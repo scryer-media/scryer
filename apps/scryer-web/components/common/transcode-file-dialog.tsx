@@ -99,7 +99,7 @@ export function OriginalReplacedBadge({
 }
 
 /** Picks the profile and queues the job; the profiles are read when it opens. */
-function TranscodeFileDialog({
+export function TranscodeFileDialog({
   id,
   mediaFileId,
   onOpenChange,
@@ -136,7 +136,7 @@ function TranscodeFileDialog({
           { level: "ERROR" },
         );
       }
-      // Remux applies to Blu-ray discs only, never to a library file.
+      // Remux applies to discs only, never to a library file.
       const loaded = (data?.transcodeProfiles ?? []).filter(
         (profile) => profile.kind !== "REMUX",
       );

@@ -1,4 +1,6 @@
 #[cfg(all(test, feature = "image-processing"))]
+mod artwork_memory_tests;
+#[cfg(all(test, feature = "image-processing"))]
 mod artwork_pool_tests;
 #[cfg(all(test, feature = "image-processing"))]
 mod artwork_tests;
@@ -75,7 +77,7 @@ pub fn normalize_title_image_source_url(source_url: &str) -> AppResult<String> {
         AppError::validation_refused(
             crate::error_reasons::MEDIA_TITLE_IMAGE_HOST_UNAPPROVED,
             "title image URL host must be image.tmdb.org, artworks.thetvdb.com, \
-             cdn.myanimelist.net, or an AniList CDN shard",
+             cdn.myanimelist.net, cdn.anidb.net, or an AniList CDN shard",
         )
     })
 }
@@ -122,7 +124,7 @@ pub(crate) fn image_source_gone(status: reqwest::StatusCode) -> Option<AppError>
     )
     .then(|| AppError::RepositoryFailed {
         message: format!("image source answered {status}"),
-        reason: scryer_application::error_reasons::media::IMAGE_SOURCE_GONE,
+        reason: scryer_application::MediaReason::ImageSourceGone.code(),
     })
 }
 

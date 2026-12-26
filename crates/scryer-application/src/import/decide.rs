@@ -332,6 +332,10 @@ pub(crate) enum ImportDecisionOutcome {
         /// The library file that already holds this scope at equal or better
         /// quality, when that is the whole reason for the refusal.
         better_library_copy: Option<BetterLibraryCopy>,
+        /// The library file the archival cap kept this candidate from
+        /// replacing. The library keeps that copy; see [`capped_library_copy`].
+        /// Boxed: it is rare, and keeps the variant small.
+        capped_library_copy: Option<Box<BetterLibraryCopy>>,
         /// A block on the release name, on every indexer, when a grab's file
         /// lost the comparison with the library: offered again, the same
         /// release would only be downloaded and refused again. Written by the
@@ -354,6 +358,8 @@ pub(crate) struct ImportAdmissionRefusal {
     pub rejection: ImportedFileRejection,
     pub disposition: RejectionDisposition,
     pub better_library_copy: Option<BetterLibraryCopy>,
+    /// The library file the archival cap kept from being replaced.
+    pub capped_library_copy: Option<BetterLibraryCopy>,
     /// The candidate lost a comparison with the library copy (see
     /// [`lost_library_comparison`]).
     pub lost_library_comparison: bool,
@@ -397,6 +403,7 @@ pub(crate) async fn decide_import(
                     rejection,
                     disposition: RejectionDisposition::Hold,
                     better_library_copy: None,
+                    capped_library_copy: None,
                     blocklist: None,
                 };
             }
@@ -408,6 +415,7 @@ pub(crate) async fn decide_import(
                     rejection: input.origin.held_rejection(rejection),
                     disposition: input.origin.rejection_disposition(),
                     better_library_copy: None,
+                    capped_library_copy: None,
                     blocklist: None,
                 };
             }
@@ -422,10 +430,23 @@ pub(crate) async fn decide_import(
                 &input.scoring_context.profile().criteria,
             );
 
+    let operator_intent = input.operator_intent || input.origin.operator_grab_wins();
+    // An automatic import keeps grab's archival cap: a pack admitted for its
+    // missing members does not replace a held member from above it.
+    let archival_tier_index = (!operator_intent && input.origin == ImportOrigin::Automatic)
+        .then(|| {
+            input
+                .scoring_context
+                .profile()
+                .criteria
+                .archival_tier_index()
+        })
+        .flatten();
     match evaluate_import_admission(
         &subject,
         candidate,
-        input.operator_intent || input.origin.operator_grab_wins(),
+        operator_intent,
+        archival_tier_index,
         &input.incumbent_rows,
         input.scope_label,
     ) {
@@ -439,6 +460,7 @@ pub(crate) async fn decide_import(
                 rejection: refusal.rejection,
                 disposition: refusal.disposition,
                 better_library_copy: refusal.better_library_copy,
+                capped_library_copy: refusal.capped_library_copy.map(Box::new),
                 blocklist,
             }
         }
@@ -469,13 +491,17 @@ pub(crate) fn evaluate_import_admission(
     subject: &crate::admission::AdmissionSubject,
     candidate: crate::admission::CandidateFacts,
     operator_intent: bool,
+    archival_tier_index: Option<usize>,
     rows: &IncumbentRows<'_>,
     scope_label: &str,
 ) -> Result<AdmittedIncumbents, Box<ImportAdmissionRefusal>> {
     let policy = if operator_intent {
         crate::admission::AdmissionPolicy::manual()
     } else {
-        crate::admission::AdmissionPolicy::not_a_downgrade()
+        crate::admission::AdmissionPolicy {
+            archival_tier_index,
+            ..crate::admission::AdmissionPolicy::not_a_downgrade()
+        }
     };
 
     let (ranked_superseded, previous_best_score) =
@@ -485,6 +511,7 @@ pub(crate) fn evaluate_import_admission(
                     rejection: admission_rejection_to_import(scope_label, &rejection),
                     disposition: disposition_for(&rejection.reason),
                     better_library_copy: better_library_copy(&rejection),
+                    capped_library_copy: capped_library_copy(&rejection),
                     lost_library_comparison: lost_library_comparison(&rejection.reason),
                 }));
             }
@@ -508,6 +535,7 @@ pub(crate) fn evaluate_import_admission(
             rejection: missing_incumbent_rejection(scope_label),
             disposition: RejectionDisposition::Hold,
             better_library_copy: None,
+            capped_library_copy: None,
             lost_library_comparison: false,
         }));
     }
@@ -582,8 +610,11 @@ pub(crate) fn disposition_for(
         // refusals' answer, and it burns nothing.
         | Reason::QueuedItemBlocksUpgrade { .. } => RejectionDisposition::Skip,
         // Reopening a scope whose profile forbids upgrades is pure churn: the
-        // search would find candidates the same guard refuses.
+        // search would find candidates the same guard refuses. The archival
+        // cap is the same shape: candidates above it are refused by rule,
+        // not by comparison.
         Reason::UpgradesDisabled
+        | Reason::AboveArchivalQuality { .. }
         // The release is fine — it just cannot be placed here without dropping
         // coverage. A double-episode file can be admitted per-member at grab but
         // refused as a span at import. Queue-aware admission keeps it from being
@@ -622,8 +653,33 @@ pub(crate) fn better_library_copy(
         | Reason::QueuedItemBlocksUpgrade { .. }
         | Reason::FormatCutoffReached { .. }
         | Reason::UpgradesDisabled
+        | Reason::AboveArchivalQuality { .. }
         | Reason::BroaderIncumbentSpan
         | Reason::SeasonIncomplete => return None,
+    }
+    let file_id = rejection.incumbent_file_id.trim();
+    let path = rejection.incumbent_file_path.trim();
+    (!file_id.is_empty() && !path.is_empty()).then(|| BetterLibraryCopy {
+        file_id: file_id.to_string(),
+        path: path.to_string(),
+    })
+}
+
+/// The library file an automatic import may not replace because the candidate
+/// lands above the profile's archival quality.
+///
+/// The cap only refuses an occupied scope, so the refusal always names the
+/// file that holds it. A season pack admitted for its missing members leaves
+/// such a member to the library copy, as it does a member that lost the
+/// comparison (see the episode import); a single file is held instead.
+pub(crate) fn capped_library_copy(
+    rejection: &crate::admission::AdmissionRejection,
+) -> Option<BetterLibraryCopy> {
+    if !matches!(
+        rejection.reason,
+        crate::admission::AdmissionRejectionReason::AboveArchivalQuality { .. }
+    ) {
+        return None;
     }
     let file_id = rejection.incumbent_file_id.trim();
     let path = rejection.incumbent_file_path.trim();
@@ -657,6 +713,7 @@ pub(crate) fn lost_library_comparison(reason: &crate::admission::AdmissionReject
         | Reason::QueuedItemBlocksUpgrade { .. }
         | Reason::FormatCutoffReached { .. }
         | Reason::UpgradesDisabled
+        | Reason::AboveArchivalQuality { .. }
         | Reason::BroaderIncumbentSpan
         | Reason::SeasonIncomplete => false,
     }
@@ -777,6 +834,14 @@ pub(crate) fn admission_rejection_to_import(
                  profile disallows upgrades"
             ),
         ),
+        Reason::AboveArchivalQuality { .. } => (
+            crate::error_reasons::admission::ABOVE_ARCHIVAL_QUALITY,
+            ImportSkipReason::PolicyMismatch,
+            format!(
+                "existing file {path} for {scope_label} cannot be replaced above the quality \
+                 profile's archival quality"
+            ),
+        ),
         Reason::QueuedEqualOrBetter { .. }
         | Reason::QueuedSameRelease { .. }
         | Reason::HeldForOtherProfile { .. }
@@ -849,7 +914,7 @@ pub(crate) fn placed_by_this_download_rejection(
         message: format!(
             "existing file {incumbent_path} for {scope_label} was placed by this download"
         ),
-        recycle_reason: crate::error_reasons::import::INCUMBENT_PLACED_BY_THIS_DOWNLOAD,
+        recycle_reason: crate::ImportReason::IncumbentPlacedByThisDownload.code(),
         skip_reason: Some(ImportSkipReason::AlreadyImported),
         blocking_rule_codes: Vec::new(),
         declared_extent: None,
@@ -1024,6 +1089,7 @@ mod tests {
             rejection: admission_rejection_to_import("this title", &rejection),
             disposition: disposition_for(&rejection.reason),
             better_library_copy: better_library_copy(&rejection),
+            capped_library_copy: capped_library_copy(&rejection),
             lost_library_comparison: lost_library_comparison(&rejection.reason),
         }
     }

@@ -20,11 +20,12 @@ use crate::media::canonical_tags::{
 };
 use crate::media::id_list_statements::{id_list_statements, max_binds_for_target};
 use crate::media::title_credits::{load_movie_entity_credits, replace_movie_entity_credits_tx};
-// Series-movie tags are the same bag with the same rules as a title's, so the
-// patch, the per-owner cap, and the reserved-namespace guard are the title
-// store's function rather than a second copy that could drift from it.
+// Series-movie labels follow the same rules as a title's, so the patch, the
+// per-owner cap and the membership write are the title store's functions
+// rather than a second copy that could drift from them.
 use crate::media::titles::owned_probe;
 use crate::media::titles::store::catalog_conditions::text_like_test;
+use crate::media::titles::store::settings_rows::{LabelOwner, MissingLabels, replace_labels_tx};
 use crate::media::titles::store::{
     TitleCatalogSqlDialect, apply_user_tag_patch, build_title_catalog_condition_sql,
     title_catalog_dialect_for_datastore,
@@ -40,7 +41,9 @@ const SERIES_MOVIE_LINK_COLUMNS: &str = "sml.id AS link_id, sml.series_title_id,
     sml.narrative_order, sml.after_season, sml.before_season, sml.linked_episode_id, \
     sml.association_confidence, sml.continuity_status, sml.movie_form, sml.confidence, \
     sml.signal_summary, sml.source, sml.monitoring_override, sml.metadata_active, \
-    sml.monitored AS link_monitored, sml.legacy_collection_id, sml.tags AS link_tags, \
+    sml.monitored AS link_monitored, sml.legacy_collection_id, \
+    (SELECT labels FROM series_movie_link_label_lists \
+      WHERE series_movie_link_id = sml.id) AS link_tags, \
     sml.created_at AS link_created_at, sml.updated_at AS link_updated_at, \
     me.id AS movie_id, me.title AS movie_title, me.sort_title AS movie_sort_title, \
     me.slug AS movie_slug, me.year AS movie_year, me.overview AS movie_overview, \
@@ -64,9 +67,10 @@ const COLLECTION_INSERT_SQL: &str = "INSERT INTO collections (
     {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
 )";
 
+/// A row of an unknown type binds no type and keeps its stored one.
 const COLLECTION_UPDATE_SQL: &str = "UPDATE collections SET
     title_id = {},
-    collection_type = {},
+    collection_type = COALESCE({}, collection_type),
     collection_index = {},
     label = {},
     ordered_path = {},
@@ -85,10 +89,11 @@ const EPISODE_INSERT_SQL: &str = "INSERT INTO episodes (
     {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
 )";
 
+/// A row of an unknown type binds no type and keeps its stored one.
 const EPISODE_UPDATE_SQL: &str = "UPDATE episodes SET
     title_id = {},
     collection_id = {},
-    episode_type = {},
+    episode_type = COALESCE({}, episode_type),
     episode_number = {},
     season_number = {},
     episode_label = {},
@@ -292,6 +297,28 @@ impl ShowRepository for ShowStore {
         .await
     }
 
+    async fn set_series_movie_links_monitored(
+        &self,
+        link_ids: &[String],
+        monitored: bool,
+    ) -> AppResult<()> {
+        if link_ids.is_empty() {
+            return Ok(());
+        }
+        let link_ids = link_ids.to_vec();
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "set_series_movie_links_monitored",
+            move |tx| {
+                let link_ids = link_ids.clone();
+                Box::pin(async move {
+                    set_series_movie_links_monitored_tx(tx, &link_ids, monitored).await
+                })
+            },
+        )
+        .await
+    }
+
     async fn delete_stale_series_movie_links(
         &self,
         title_id: &str,
@@ -353,16 +380,17 @@ impl ShowRepository for ShowStore {
                             })?;
                     let mut tags = existing.tags.clone();
                     apply_user_tag_patch(&mut tags, &add, &remove)?;
+                    replace_labels_tx(
+                        tx,
+                        LabelOwner::SeriesMovieLink,
+                        &link_id,
+                        &tags,
+                        MissingLabels::Register(&add),
+                    )
+                    .await?;
                     tx.execute(
-                        "UPDATE series_movie_links SET tags = {}, updated_at = {} WHERE id = {}",
-                        &[
-                            SqlArg::Json(
-                                serde_json::to_value(&tags)
-                                    .unwrap_or_else(|_| serde_json::Value::Array(Vec::new())),
-                            ),
-                            SqlArg::Timestamp(Utc::now()),
-                            SqlArg::Text(link_id.clone()),
-                        ],
+                        "UPDATE series_movie_links SET updated_at = {} WHERE id = {}",
+                        &[SqlArg::Timestamp(Utc::now()), SqlArg::Text(link_id.clone())],
                     )
                     .await?;
                     load_series_movie_link_tx(tx, &link_id)
@@ -530,12 +558,26 @@ impl ShowRepository for ShowStore {
         list_episodes_for_title_query(self.read_target(), title_id).await
     }
 
+    async fn shortest_episode_runtime_by_season(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Vec<(Option<String>, i64)>> {
+        shortest_episode_runtime_by_season_query(self.read_target(), title_id).await
+    }
+
     async fn list_unmonitored_episode_ids(&self, title_id: &str) -> AppResult<Vec<String>> {
         list_unmonitored_episode_ids_query(self.read_target(), title_id).await
     }
 
     async fn list_episodes_for_titles(&self, title_ids: &[String]) -> AppResult<Vec<Episode>> {
         list_episodes_for_titles_query(self.read_target(), title_ids).await
+    }
+
+    async fn list_unmonitored_episode_ids_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<String>> {
+        list_unmonitored_episode_ids_for_titles_query(self.read_target(), title_ids).await
     }
 
     async fn get_anime_numbering_bridge(
@@ -1344,14 +1386,25 @@ async fn upsert_series_movie_link_tx(
         }
     }
 
+    // The insert below also lands on a link that has this id under another
+    // series or movie, and that one is not new either.
+    let is_new = !link.tags.is_empty()
+        && SqlRuntime::fetch_optional(
+            SqlExec::Tx(tx),
+            "SELECT id FROM series_movie_links WHERE id = {}",
+            &[SqlArg::Text(link.id.clone())],
+        )
+        .await?
+        .is_none();
+
     tx.execute(
         "INSERT INTO series_movie_links (
              id, series_title_id, movie_entity_id, placement, narrative_order, after_season,
              before_season, linked_episode_id, association_confidence, continuity_status,
              movie_form, confidence, signal_summary, source, monitoring_override, metadata_active,
-             monitored, legacy_collection_id, tags, created_at, updated_at
+             monitored, legacy_collection_id, created_at, updated_at
          ) VALUES (
-             {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
+             {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
          )
          ON CONFLICT(id) DO UPDATE SET
              series_title_id = excluded.series_title_id,
@@ -1372,12 +1425,10 @@ async fn upsert_series_movie_link_tx(
              monitored = excluded.monitored,
              legacy_collection_id = COALESCE(excluded.legacy_collection_id, series_movie_links.legacy_collection_id),
              updated_at = excluded.updated_at",
-        // `tags` is deliberately absent from the DO UPDATE list. This upsert is
-        // the metadata-sync write: it runs on every hydration with whatever the
-        // provider reported, and operator tag membership is not something a
-        // provider reports. It is set on insert (so a caller creating a link
-        // with tags keeps them) and thereafter only
-        // `update_series_movie_link_user_tags` writes the column.
+        // Labels are not written here. This upsert is the metadata-sync
+        // write, and operator label membership is not something a provider
+        // reports. Only a link this call creates takes the labels it came
+        // with; an existing one keeps what the operator left, also nothing.
         &[
             SqlArg::Text(link.id.clone()),
             SqlArg::Text(link.series_title_id.clone()),
@@ -1397,15 +1448,21 @@ async fn upsert_series_movie_link_tx(
             SqlArg::Bool(link.metadata_active),
             SqlArg::Bool(link.monitored),
             SqlArg::OptText(link.legacy_collection_id.clone()),
-            SqlArg::Json(
-                serde_json::to_value(&link.tags)
-                    .unwrap_or_else(|_| serde_json::Value::Array(Vec::new())),
-            ),
             SqlArg::Timestamp(link.created_at),
             SqlArg::Timestamp(link.updated_at),
         ],
     )
     .await?;
+    if is_new {
+        replace_labels_tx(
+            tx,
+            LabelOwner::SeriesMovieLink,
+            &link.id,
+            &link.tags,
+            MissingLabels::Register(&link.tags),
+        )
+        .await?;
+    }
 
     load_series_movie_link_tx(tx, &link.id)
         .await?
@@ -1868,6 +1925,35 @@ async fn list_episodes_for_titles_query(
     Ok(episodes)
 }
 
+async fn list_unmonitored_episode_ids_for_titles_query(
+    target: SqlTarget<'_>,
+    title_ids: &[String],
+) -> AppResult<Vec<String>> {
+    if title_ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let (title_ids, per_statement) = id_list_statements(
+        title_ids,
+        1,
+        1,
+        max_binds_for_target(target),
+        SQL_BIND_CHUNK,
+    );
+    let mut ids = Vec::new();
+    for chunk in title_ids.chunks(per_statement) {
+        let placeholders = bind_placeholders(chunk.len());
+        let sql = format!(
+            "SELECT id FROM episodes WHERE title_id IN ({placeholders}) AND monitored = {{}}"
+        );
+        let mut args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+        args.push(SqlArg::Bool(false));
+        for row in SqlRuntime::fetch_all(SqlExec::Target(target), &sql, &args).await? {
+            ids.push(row.text("id")?);
+        }
+    }
+    Ok(ids)
+}
+
 async fn list_unmonitored_episode_ids_query(
     target: SqlTarget<'_>,
     title_id: &str,
@@ -1897,6 +1983,24 @@ async fn list_episodes_for_title_query(
     )
     .await?;
     rows.iter().map(row_to_episode).collect()
+}
+
+/// One grouped read over the title's episodes, served by the
+/// `(title_id, season_number)` index: one row per season.
+async fn shortest_episode_runtime_by_season_query(
+    target: SqlTarget<'_>,
+    title_id: &str,
+) -> AppResult<Vec<(Option<String>, i64)>> {
+    let rows = SqlRuntime::fetch_all(
+        SqlExec::Target(target),
+        "SELECT season_number, MIN(duration_seconds) AS shortest FROM episodes \
+         WHERE title_id = {} AND duration_seconds > 0 GROUP BY season_number",
+        &[SqlArg::Text(title_id.to_string())],
+    )
+    .await?;
+    rows.iter()
+        .map(|row| Ok((row.opt_text("season_number")?, row.i64("shortest")?)))
+        .collect()
 }
 
 async fn list_episode_external_ids_query(
@@ -2160,7 +2264,7 @@ fn calendar_filter_sql(
 /// A stored episode or season number read as a number: its trailing digits,
 /// NULL when it ends in none. SQLite would read such text as 0, so it is
 /// guarded to give NULL there as Postgres does.
-fn calendar_number(postgres: bool, column: &str) -> String {
+pub(crate) fn calendar_number(postgres: bool, column: &str) -> String {
     let number = owned_probe::probe_numeric_expression(postgres, column);
     if postgres {
         number
@@ -2244,7 +2348,10 @@ async fn insert_collection_tx(tx: &mut SqlTx<'_>, collection: &Collection) -> Ap
 async fn persist_collection_tx(tx: &mut SqlTx<'_>, collection: &Collection) -> AppResult<()> {
     let args = vec![
         SqlArg::Text(collection.title_id.clone()),
-        SqlArg::Text(collection.collection_type.as_str().to_string()),
+        SqlArg::OptText(
+            (collection.collection_type != CollectionType::Unknown)
+                .then(|| collection.collection_type.as_str().to_string()),
+        ),
         SqlArg::Text(collection.collection_index.clone()),
         SqlArg::OptText(collection.label.clone()),
         SqlArg::OptText(collection.ordered_path.clone()),
@@ -2328,8 +2435,8 @@ async fn get_anime_numbering_bridge_query(
     // back to TVDB numbering on an error, but a reader that trusts the
     // numbering completely (a scan replacing stored episode links) must be able
     // to tell "this title has no bridge" from "its bridge could not be read".
-    let seasons =
-        serde_json::from_str::<Vec<AnimeCommunitySeason>>(&seasons_json).map_err(|error| {
+    let seasons = scryer_codec::json::from_str::<Vec<AnimeCommunitySeason>>(&seasons_json)
+        .map_err(|error| {
             tracing::warn!(
                 title_id,
                 error = %error,
@@ -2370,7 +2477,7 @@ async fn replace_anime_numbering_bridge_tx(
     let Some(bridge) = bridge.filter(|bridge| !bridge.is_empty()) else {
         return Ok(());
     };
-    let seasons_json = serde_json::to_string(&bridge.seasons).map_err(|error| {
+    let seasons_json = scryer_codec::json::to_string(&bridge.seasons).map_err(|error| {
         AppError::Repository(format!("serialize anime numbering bridge seasons: {error}"))
     })?;
     tx.execute(
@@ -2474,7 +2581,12 @@ async fn persist_episode_tx(tx: &mut SqlTx<'_>, episode: &Episode) -> AppResult<
     let args = vec![
         SqlArg::Text(episode.title_id.clone()),
         SqlArg::OptText(episode.collection_id.clone()),
-        SqlArg::Text(episode.episode_type.as_str().to_string()),
+        SqlArg::OptText(
+            episode
+                .episode_type
+                .is_known()
+                .then(|| episode.episode_type.as_str().to_string()),
+        ),
         SqlArg::OptText(episode.episode_number.clone()),
         SqlArg::OptText(episode.season_number.clone()),
         SqlArg::OptText(episode.episode_label.clone()),
@@ -2527,6 +2639,34 @@ async fn set_monitored_by_ids_tx(
         let placeholders = bind_placeholders(chunk.len());
         let sql = format!("UPDATE {table} SET monitored = {{}} WHERE id IN ({placeholders})");
         let mut args = vec![SqlArg::Bool(monitored)];
+        args.extend(chunk.iter().cloned().map(SqlArg::Text));
+        tx.execute(&sql, &args).await?;
+    }
+    Ok(())
+}
+
+/// Sets the flag and the operator's override of every link in `link_ids`, in
+/// the caller's transaction.
+async fn set_series_movie_links_monitored_tx(
+    tx: &mut SqlTx<'_>,
+    link_ids: &[String],
+    monitored: bool,
+) -> AppResult<()> {
+    let limit = crate::media::id_list_statements::max_binds(&SqlExec::Tx(&mut *tx));
+    let (link_ids, per_statement) = id_list_statements(link_ids, 1, 3, limit, SQL_BIND_CHUNK);
+    let now = Utc::now();
+    for chunk in link_ids.chunks(per_statement) {
+        let placeholders = bind_placeholders(chunk.len());
+        let sql = format!(
+            "UPDATE series_movie_links
+             SET monitored = {{}}, monitoring_override = {{}}, updated_at = {{}}
+             WHERE id IN ({placeholders})"
+        );
+        let mut args = vec![
+            SqlArg::Bool(monitored),
+            SqlArg::OptBool(Some(monitored)),
+            SqlArg::Timestamp(now),
+        ];
         args.extend(chunk.iter().cloned().map(SqlArg::Text));
         tx.execute(&sql, &args).await?;
     }
@@ -2814,7 +2954,7 @@ fn normalized_scoped_external_id(
 fn summary_candidate_from_row(row: &SqlRow) -> AppResult<SummaryCandidate> {
     Ok(SummaryCandidate {
         title_id: row.text("title_id")?,
-        collection_type: CollectionType::parse(&row.text("collection_type")?).unwrap_or_default(),
+        collection_type: CollectionType::from_stored(&row.text("collection_type")?),
         collection_index: row.text("collection_index")?,
         label: row.opt_text("label")?,
         ordered_path: row.opt_text("ordered_path")?,
@@ -2822,10 +2962,13 @@ fn summary_candidate_from_row(row: &SqlRow) -> AppResult<SummaryCandidate> {
 }
 
 fn summary_candidate_should_include(candidate: &SummaryCandidate) -> bool {
-    if candidate.collection_type == CollectionType::Movie {
-        return true;
+    match candidate.collection_type {
+        CollectionType::Movie => true,
+        CollectionType::Season | CollectionType::Arc | CollectionType::Specials => {
+            candidate.collection_index.trim() == "0"
+        }
+        CollectionType::Unknown => false,
     }
-    candidate.collection_index.trim() == "0"
 }
 
 fn summary_candidate_sort_key(candidate: &SummaryCandidate) -> (String, bool, bool, u32, String) {
@@ -2870,7 +3013,7 @@ fn row_to_scoped_external_id(row: &SqlRow) -> AppResult<ScopedExternalId> {
 }
 
 fn row_to_collection(row: &SqlRow) -> AppResult<Collection> {
-    let collection_type = CollectionType::parse(&row.text("collection_type")?).unwrap_or_default();
+    let collection_type = CollectionType::from_stored(&row.text("collection_type")?);
     Ok(Collection {
         id: row.text("id")?,
         title_id: row.text("title_id")?,
@@ -2959,14 +3102,34 @@ fn row_to_series_movie_link(row: &SqlRow) -> AppResult<SeriesMovieLink> {
 /// reason to fail the whole read: the link is still a real link, so it comes
 /// back untagged and the next tag write rewrites the column.
 fn decode_series_movie_link_tags(row: &SqlRow) -> AppResult<Vec<String>> {
-    Ok(row
-        .opt_json("link_tags")?
-        .and_then(|value| serde_json::from_value::<Vec<String>>(value).ok())
-        .unwrap_or_default())
+    decode_series_movie_link_tag_column(row, "link_tags")
+}
+
+/// A stored series-movie link tag bag as read from its column: an array of
+/// strings, or any other well-formed JSON value, which carries no tags.
+#[derive(serde::Deserialize)]
+#[serde(untagged)]
+enum StoredSeriesMovieLinkTagBag {
+    Tags(Vec<String>),
+    NotTags(serde::de::IgnoredAny),
+}
+
+/// A series-movie link tag column decoded to its tags. A column that cannot
+/// be read, or text that is not JSON, is an error returned to the caller; a
+/// well-formed value that is not an array of strings, NULL or blank text read
+/// as no tags.
+pub(crate) fn decode_series_movie_link_tag_column(
+    row: &SqlRow,
+    column: &str,
+) -> AppResult<Vec<String>> {
+    Ok(match row.json_as::<StoredSeriesMovieLinkTagBag>(column)? {
+        Some(StoredSeriesMovieLinkTagBag::Tags(tags)) => tags,
+        Some(StoredSeriesMovieLinkTagBag::NotTags(_)) | None => Vec::new(),
+    })
 }
 
 fn row_to_episode(row: &SqlRow) -> AppResult<Episode> {
-    let episode_type = EpisodeType::parse(&row.text("episode_type")?).unwrap_or_default();
+    let episode_type = EpisodeType::from_stored(&row.text("episode_type")?);
     Ok(Episode {
         id: row.text("id")?,
         title_id: row.text("title_id")?,
@@ -3220,7 +3383,7 @@ mod tests {
     use super::{SqlArg, TitleCatalogSqlDialect};
     use super::{
         SqlTarget, SummaryCandidate, list_series_movie_external_id_lookup_matches_query,
-        summary_candidate_sort_key,
+        summary_candidate_should_include, summary_candidate_sort_key,
     };
     use scryer_application::{
         CalendarEntryKind, CalendarFilter, CalendarTextCondition, TitleCatalogFilter,
@@ -3228,6 +3391,58 @@ mod tests {
     };
     use scryer_domain::CollectionType;
     use sqlx::sqlite::SqlitePoolOptions;
+
+    #[tokio::test]
+    async fn shortest_episode_runtime_is_read_once_per_season_of_one_title() {
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .expect("open SQLite pool");
+        sqlx::query(
+            "CREATE TABLE episodes (id TEXT PRIMARY KEY, title_id TEXT NOT NULL, \
+             season_number TEXT, duration_seconds INTEGER)",
+        )
+        .execute(&pool)
+        .await
+        .expect("create episodes");
+        for (id, title_id, season, seconds) in [
+            ("e1", "series-a", Some("1"), Some(1440)),
+            ("e2", "series-a", Some("1"), Some(1380)),
+            ("e3", "series-a", Some("2"), Some(1500)),
+            ("e4", "series-a", Some("2"), None),
+            ("e5", "series-a", Some("0"), Some(90)),
+            ("e6", "series-a", Some("3"), Some(0)),
+            ("e7", "series-a", None, Some(1600)),
+            ("e8", "series-b", Some("1"), Some(60)),
+        ] {
+            sqlx::query(
+                "INSERT INTO episodes (id, title_id, season_number, duration_seconds) \
+                 VALUES (?, ?, ?, ?)",
+            )
+            .bind(id)
+            .bind(title_id)
+            .bind(season)
+            .bind(seconds)
+            .execute(&pool)
+            .await
+            .expect("insert episode");
+        }
+        let mut seasons =
+            super::shortest_episode_runtime_by_season_query(SqlTarget::Sqlite(&pool), "series-a")
+                .await
+                .expect("read shortest runtimes");
+        seasons.sort();
+        assert_eq!(
+            seasons,
+            vec![
+                (None, 1600),
+                (Some("0".to_string()), 90),
+                (Some("1".to_string()), 1380),
+                (Some("2".to_string()), 1500),
+            ]
+        );
+    }
 
     #[tokio::test]
     async fn series_movie_external_id_lookup_respects_parent_library_access() {
@@ -3839,6 +4054,20 @@ mod tests {
     }
 
     #[test]
+    fn a_collection_of_an_unknown_type_is_no_titles_summary() {
+        let mut candidate = SummaryCandidate {
+            title_id: "title-1".to_string(),
+            collection_type: CollectionType::Season,
+            collection_index: "0".to_string(),
+            label: None,
+            ordered_path: None,
+        };
+        assert!(summary_candidate_should_include(&candidate));
+        candidate.collection_type = CollectionType::Unknown;
+        assert!(!summary_candidate_should_include(&candidate));
+    }
+
+    #[test]
     fn movie_collection_with_path_wins_over_pathless_movie_collection() {
         let mut candidates = [
             SummaryCandidate {
@@ -3916,6 +4145,52 @@ mod tests {
                 ("ep-d".to_string(), false),
                 ("ep-e".to_string(), true),
             ]
+        );
+    }
+
+    #[tokio::test]
+    async fn series_movie_link_tag_column_returns_read_and_syntax_errors() {
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .expect("open SQLite pool");
+        let read = |sql: &'static str| {
+            let pool = pool.clone();
+            async move {
+                let row = sqlx::query(sql)
+                    .fetch_one(&pool)
+                    .await
+                    .expect("select synthetic row");
+                super::decode_series_movie_link_tag_column(&super::SqlRow::Sqlite(row), "tags")
+            }
+        };
+
+        assert_eq!(
+            read(r#"SELECT '["synthetic-a","synthetic-b"]' AS tags"#)
+                .await
+                .expect("a list of strings decodes"),
+            vec!["synthetic-a".to_string(), "synthetic-b".to_string()]
+        );
+        for sql in [
+            r#"SELECT '{"synthetic":1}' AS tags"#,
+            r#"SELECT '[1,2]' AS tags"#,
+            "SELECT NULL AS tags",
+            "SELECT '' AS tags",
+        ] {
+            assert_eq!(
+                read(sql).await.expect("no tags, not an error"),
+                Vec::<String>::new(),
+                "{sql}"
+            );
+        }
+        assert!(
+            read("SELECT 'synthetic not json' AS tags").await.is_err(),
+            "text that is not JSON is returned as an error"
+        );
+        assert!(
+            read("SELECT 1 AS other").await.is_err(),
+            "a column that cannot be read is returned as an error"
         );
     }
 }
@@ -4583,6 +4858,110 @@ mod collection_ordered_path_tests {
             created_at: chrono::DateTime::from_timestamp(1_767_225_600, 0)
                 .expect("fixture timestamp"),
         }
+    }
+
+    async fn stored_text(pool: &sqlx::SqlitePool, sql: &'static str) -> String {
+        sqlx::query_scalar(sql)
+            .fetch_one(pool)
+            .await
+            .expect("read stored text")
+    }
+
+    /// An episode whose stored type this version does not know reads as
+    /// unknown, and an update to anything else leaves the stored text alone.
+    #[tokio::test]
+    async fn an_unknown_stored_episode_type_reads_as_unknown_and_survives_an_update() {
+        let pool = episode_write_pool().await;
+        let store = sqlite_show_store(&pool);
+        sqlx::query("UPDATE episodes SET episode_type = 'chapter' WHERE id = 'stored-1'")
+            .execute(&pool)
+            .await
+            .expect("store an unknown type");
+
+        let read = store
+            .get_episode_by_id("stored-1")
+            .await
+            .expect("read episode")
+            .expect("episode present");
+        assert_eq!(read.episode_type, scryer_domain::EpisodeType::Unknown);
+
+        let retitled = EpisodeUpdate {
+            title: Some(Some("Retitled".to_string())),
+            ..Default::default()
+        };
+        store
+            .update_episode("stored-1", retitled)
+            .await
+            .expect("update title");
+        let stored = "SELECT episode_type FROM episodes WHERE id = 'stored-1'";
+        assert_eq!(stored_text(&pool, stored).await, "chapter");
+
+        // Naming a type still writes it.
+        let typed = EpisodeUpdate {
+            episode_type: Some(scryer_domain::EpisodeType::Special),
+            ..Default::default()
+        };
+        store
+            .update_episode("stored-1", typed)
+            .await
+            .expect("update type");
+        assert_eq!(stored_text(&pool, stored).await, "special");
+    }
+
+    #[tokio::test]
+    async fn an_unknown_stored_collection_type_reads_as_unknown_and_survives_an_update() {
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .expect("open SQLite pool");
+        sqlx::query(
+            "CREATE TABLE collections (
+                id TEXT PRIMARY KEY, title_id TEXT NOT NULL, collection_type TEXT NOT NULL,
+                collection_index TEXT NOT NULL, label TEXT, ordered_path TEXT,
+                narrative_order TEXT, first_episode_number TEXT, last_episode_number TEXT,
+                monitored INTEGER NOT NULL, created_at TEXT NOT NULL
+            )",
+        )
+        .execute(&pool)
+        .await
+        .expect("create collections table");
+        sqlx::query(
+            "INSERT INTO collections
+                (id, title_id, collection_type, collection_index, monitored, created_at)
+             VALUES ('volume-1', 'title-a', 'volume', '0', 1, '2026-01-01T00:00:00Z')",
+        )
+        .execute(&pool)
+        .await
+        .expect("insert collection");
+        let store = sqlite_show_store(&pool);
+
+        let read = store
+            .get_collection_by_id("volume-1")
+            .await
+            .expect("read collection")
+            .expect("collection present");
+        assert_eq!(read.collection_type, scryer_domain::CollectionType::Unknown);
+        assert!(
+            store
+                .list_primary_collection_summaries(&["title-a".to_string()])
+                .await
+                .expect("read summaries")
+                .is_empty()
+        );
+
+        let relabelled = scryer_application::CollectionUpdate {
+            label: Some("Relabelled".to_string()),
+            ..Default::default()
+        };
+        store
+            .update_collection("volume-1", relabelled)
+            .await
+            .expect("update label");
+        assert_eq!(
+            stored_text(&pool, "SELECT collection_type FROM collections").await,
+            "volume"
+        );
     }
 
     fn fixture_update(episode_id: &str, update: EpisodeUpdate) -> EpisodeWrite {

@@ -128,7 +128,7 @@ def main():
     if args.mode == "clippy":
         # The Unix launcher is built and tested by the Linux launcher lanes.
         excluded = [value for package in ["xtask", "xtask-release", "xtask-migrations", "xtask-support",
-                                          "scryer-launcher"]
+                                          "xtask-trust-root", "scryer-launcher"]
                     for value in ["--exclude", package]]
         subprocess.run(["cargo", "clippy", *target, "--workspace", *excluded,
                         "--all-targets", "--all-features", "--keep-going", "--", "-D", "warnings"],

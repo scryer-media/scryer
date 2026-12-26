@@ -5,6 +5,7 @@ import { PasswordRetryDialog } from "@/components/dialogs/password-retry-dialog"
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { DownloadQueueItem } from "@/lib/types";
+import { downloadClientTakesArchivePassword } from "@/lib/utils/download-clients";
 import { importRetrySucceeded } from "@/lib/utils/download-queue";
 
 const retryMutation = `mutation RetryDownloadPassword($input: RetryDownloadPasswordInput!) {
@@ -16,7 +17,7 @@ export function canRetryDownloadPassword(item: DownloadQueueItem): boolean {
   return (
     item.state === "FAILED" &&
     Boolean(item.downloadId) &&
-    ["sabnzbd", "nzbget", "weaver"].includes(item.clientType) &&
+    downloadClientTakesArchivePassword(item.clientType) &&
     isArchivePasswordFailure(
       item.passwordFailureCode ?? item.attentionReasonCode,
       item.attentionReason,

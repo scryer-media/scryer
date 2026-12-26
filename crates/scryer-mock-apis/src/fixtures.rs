@@ -18,6 +18,10 @@ pub fn fixtures_dir() -> PathBuf {
 }
 
 /// Load a fixture file as a String.
+// disk-guard: this crate is fixture tooling, one of the crates clippy.toml
+// exempts from the disk guard by name; the allow sits on the one item that
+// reads a file so the codec and hashing guards still apply.
+#[allow(clippy::disallowed_methods)]
 pub fn load_fixture(relative_path: &str) -> String {
     let path = fixtures_dir().join(relative_path);
     std::fs::read_to_string(&path)

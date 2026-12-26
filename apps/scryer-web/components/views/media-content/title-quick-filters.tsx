@@ -42,7 +42,7 @@ function normalizeQuickFilterStatus(
 
 export function hasActiveTitleQuickFilters(
   filters: TitleQuickFilters,
-  view: "movies" | "series" | "anime",
+  view: string,
 ) {
   return (
     filters.monitored ||

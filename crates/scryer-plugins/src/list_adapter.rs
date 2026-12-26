@@ -27,14 +27,16 @@ use scryer_plugin_sdk::{
 };
 use tracing::{info, warn};
 
+use crate::held_payload_contract::check_held_payload_contract;
 use crate::loader::{
     LoadedPlugin, LoadedPluginRecord, PluginLoadSource, allowed_hosts_for_descriptor,
     insert_loaded_plugin, load_from_bytes, operator_egress_policy_for_descriptor,
-    parse_builtin_descriptor, remove_loaded_plugin, resolve_loaded_plugin,
-    validate_descriptor_for_type,
+    remove_loaded_plugin, resolve_loaded_plugin, validate_descriptor_for_type,
 };
 use crate::runtime_backing::{PluginInstanceSpec, PluginRuntimeBacking};
 use crate::wasmtime_host::command_host::CommandHost;
+use crate::wasmtime_host::held_payload::HeldPayloads;
+use crate::wasmtime_host::held_payload_host::open_payloads;
 use crate::wasmtime_host::{ListComponentInvocation, process_list_component};
 
 const LIST_PLUGIN_TYPE: &str = "list_provider";
@@ -215,18 +217,21 @@ impl WasmListClient {
         command: PluginListCommand,
         operation: &'static str,
     ) -> AppResult<PluginListCommandResult> {
-        self.invoke_with(&self.spec, command, operation).await
+        self.invoke_with(&self.spec, command, &HeldPayloads::default(), operation)
+            .await
     }
 
     async fn invoke_with(
         &self,
         spec: &PluginInstanceSpec,
         command: PluginListCommand,
+        payloads: &HeldPayloads,
         operation: &'static str,
     ) -> AppResult<PluginListCommandResult> {
         let response = process_list_component(
             spec,
-            &PluginCommandRequest::new(PluginCommand::List(command)),
+            PluginCommandRequest::new(PluginCommand::List(command)),
+            payloads.clone(),
             ListComponentInvocation {
                 plugin_id: &self.descriptor.id,
                 plugin_version: &self.descriptor.version,
@@ -279,8 +284,16 @@ impl ListProviderClient for WasmListClient {
                 fetch_interval(&self.descriptor),
             )
             .await;
+        // The reply is typed items and names no payload: whatever is left in
+        // the store goes with it.
+        let payloads = open_payloads(&self.descriptor, &spec.command_host, 0)?;
         match self
-            .invoke_with(&spec, PluginListCommand::Fetch(request), "list_fetch")
+            .invoke_with(
+                &spec,
+                PluginListCommand::Fetch(request),
+                &payloads,
+                "list_fetch",
+            )
             .await?
         {
             PluginListCommandResult::Fetch(result) => Ok(result),
@@ -366,22 +379,11 @@ impl WasmListPluginProvider {
         ) {
             return Err("list provider descriptor rejected".to_string());
         }
+        check_held_payload_contract(&plugin.descriptor, &plugin.wasm_bytes)?;
         Ok(LoadedPluginRecord::new(
             LoadedPlugin::from_owned(plugin.descriptor, plugin.wasm_bytes)
                 .with_settings(plugin.settings),
         ))
-    }
-
-    fn prepare_builtin_asset_record(
-        asset: crate::builtins::BuiltinPluginAsset,
-    ) -> Result<LoadedPluginRecord, String> {
-        let descriptor = parse_builtin_descriptor(asset)?;
-        if !Self::validate(&descriptor, PluginLoadSource::Builtin) {
-            return Err("built-in list provider descriptor rejected".to_string());
-        }
-        Ok(LoadedPluginRecord::new(LoadedPlugin::from_builtin(
-            descriptor, asset,
-        )))
     }
 
     pub fn with_external_plugin(mut self, plugin: ExternalPluginWasm<'_>) -> Self {
@@ -407,23 +409,6 @@ impl WasmListPluginProvider {
                     insert_loaded_plugin(&mut self.plugins, &mut self.aliases, record, true, true);
             }
             Err(error) => warn!(error = %error, "failed to load runtime list provider plugin"),
-        }
-        self
-    }
-
-    /// Built-ins never displace an installed plugin of the same provider type.
-    pub fn with_builtin_asset(mut self, asset: crate::builtins::BuiltinPluginAsset) -> Self {
-        match Self::prepare_builtin_asset_record(asset) {
-            Ok(record) => {
-                let _ = insert_loaded_plugin(
-                    &mut self.plugins,
-                    &mut self.aliases,
-                    record,
-                    false,
-                    false,
-                );
-            }
-            Err(error) => warn!(error = %error, "failed to load built-in list provider plugin"),
         }
         self
     }
@@ -492,14 +477,13 @@ impl WasmListPluginProvider {
             .filter(|(key, _)| key.as_str() == "client_id" || declared.contains(key.as_str()))
             .map(|(key, value)| (key.clone(), value.clone()))
             .collect::<BTreeMap<_, _>>();
-        let config_json = serde_json::to_string(&plugin_config).unwrap_or_default();
         let base_url = loaded
             .descriptor
             .list_provider()
             .and_then(|provider| provider.default_base_url.as_deref());
         let allowed_hosts =
-            allowed_hosts_for_descriptor(&loaded.descriptor, base_url, Some(&config_json));
-        let egress_policy = operator_egress_policy_for_descriptor(None, Some(&config_json));
+            allowed_hosts_for_descriptor(&loaded.descriptor, base_url, plugin_config.values());
+        let egress_policy = operator_egress_policy_for_descriptor(None, plugin_config.values());
 
         loaded.bind_settings(&mut plugin_config);
         let command_host = CommandHost::with_archive_provider(
@@ -513,7 +497,7 @@ impl WasmListPluginProvider {
         );
         let mut client = WasmListClient::new(
             PluginInstanceSpec {
-                wasm: Arc::new(wasm_bytes),
+                wasm: wasm_bytes,
                 // List providers have no filesystem authority.
                 preopens: Vec::new(),
                 timeout: LIST_PLUGIN_TIMEOUT,
@@ -649,9 +633,6 @@ pub fn build_list_plugin_provider(
     for plugin in external_wasm_bytes {
         provider = provider.with_external_plugin(*plugin);
     }
-    for asset in crate::builtins::LIST_BUILTINS {
-        provider = provider.with_builtin_asset(*asset);
-    }
     for provider_type in disabled_builtins {
         provider = provider.without_provider_type(provider_type);
     }
@@ -665,9 +646,6 @@ pub fn build_list_plugin_provider_from_runtime_plugins(
     let mut provider = WasmListPluginProvider::empty();
     for plugin in runtime_plugins.iter().cloned() {
         provider = provider.with_runtime_plugin(plugin);
-    }
-    for asset in crate::builtins::LIST_BUILTINS {
-        provider = provider.with_builtin_asset(*asset);
     }
     for provider_type in disabled_builtins {
         provider = provider.without_provider_type(provider_type);

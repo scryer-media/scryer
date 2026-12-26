@@ -132,6 +132,8 @@ const ru: LocaleDictionary = {
     "Путь к файлу находится вне всех настроенных корней библиотеки. Исправьте корни библиотеки или папку тайтла и обновите предварительный просмотр.",
   "queue.attention.downloadPasswordRetry":
     "Повторная попытка ввода пароля для загрузки ожидает сверки. Удалите эту загрузку, если в клиенте больше нет задания.",
+  "queue.attention.importWaitsForOther":
+    "Другой импорт того же задания клиента ещё не завершён. После этого данный импорт начнётся сам.",
   "titleDelete.refusal.recycle":
     "Название удалено, но некоторые записи корзины не удалось очистить.",
   "titleDelete.refusal.retry":
@@ -205,6 +207,10 @@ const ru: LocaleDictionary = {
   "error.reason.TORBOX_REMOTE_FAILED":
     "TorBox сообщает, что эта загрузка завершилась ошибкой.",
   "error.reason.TORBOX_ITEM_MISSING": "У TorBox больше нет этой загрузки.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Этот торрент остановился: за заданное время загрузка не продвинулась.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Этот торрент перестал загружаться и так и не завершился. Он остаётся в клиенте загрузки с частично загруженными данными, потому что его профиль сидирования никогда не удаляет или клиент сообщает, что он приватный. Удалите его там вручную, если он больше не нужен.",
   "error.reason.TORBOX_STALLED": "Эта загрузка остановилась на TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Имена файлов этой загрузки TorBox нельзя сохранить в этой системе.",
@@ -374,6 +380,7 @@ const ru: LocaleDictionary = {
   "label.createEnabled": "Создать включённым",
   "label.createDisabled": "Создать отключённым",
   "unit.seconds": "секунды",
+  "unit.hours": "ч.",
   "unit.days": "дн.",
   "label.enable": "Включить",
   "label.disable": "Отключить",
@@ -415,6 +422,8 @@ const ru: LocaleDictionary = {
   "nav.mobileTrigger": "Открыть навигацию",
   "nav.group.catalogs": "Каталоги",
   "nav.group.discover": "Обзор",
+  "discovery.requesterEmpty":
+    "Здесь пока нечего просматривать. Найдите, что посмотреть, и отправьте запрос.",
   "nav.group.requests": "Запросы",
   "nav.group.automation": "Автоматизация",
   "nav.group.integrations": "Интеграции",
@@ -444,12 +453,14 @@ const ru: LocaleDictionary = {
   "discovery.studio": "Студия",
   "discovery.section.newOnStreaming": "Новинки стриминговых сервисов",
   "discovery.section.newOnPhysical": "Новинки на Blu-ray",
-  "discovery.section.allTimeFavorites": "Любимые за всё время",
+  "discovery.section.streamingFavorites": "Любимое на стриминговых сервисах",
   "discovery.section.rightNow": "Прямо сейчас",
   "discovery.section.fromYourTaste": "На основе ваших предпочтений",
+  "discovery.section.becauseYouWatched": "Потому что вы посмотрели «{{title}}»",
   "discovery.section.fromYourWatchlist": "Из вашего списка «Буду смотреть»",
   "discovery.section.almostComplete": "Почти завершено",
   "discovery.section.nextAnimeSeason": "Следующий сезон аниме",
+  "discovery.section.mostAnticipatedAnime": "Самые ожидаемые аниме",
   "discovery.section.popularInAnime": "Популярное в аниме",
   "discovery.section.thisSeasonInAnime": "Аниме текущего сезона",
   "discovery.section.comingSoonMovies": "Скоро выйдут: фильмы",
@@ -458,8 +469,38 @@ const ru: LocaleDictionary = {
   "discovery.section.topRated": "С высоким рейтингом",
   "discovery.section.recommended": "Рекомендуемое",
   "discovery.notInterested": "Не интересует",
+  "discovery.topReason.directRelation": "Связано с библиотекой",
+  "discovery.topReason.audienceOverlap": "Фанаты также смотрят",
+  "discovery.topReason.sameCollection": "Та же коллекция",
+  "discovery.topReason.sharedCollectionOrCreators":
+    "Те же создатели или коллекция",
+  "discovery.topReason.similarTaste": "Соответствует вкусу",
+  "discovery.topReason.sharedGenresAndTags": "Похожие жанры и теги",
+  "discovery.topReason.similarStory": "Похожий сюжет",
+  "discovery.topReason.popular": "Популярное",
+  "discovery.topReason.charting": "В чартах",
+  "discovery.topReason.newRelease": "Новинка",
+  "discovery.topReason.curated": "Подборка",
   "discovery.hiddenTitles": "Скрытые произведения",
   "discovery.showHidden": "Показать скрытые",
+  "discovery.dismissedToast": "«{{name}}» больше не будет вам предлагаться.",
+  "discovery.undo": "Отменить",
+  "discovery.dismissFailed": "Не удалось скрыть произведение.",
+  "discovery.restore": "Восстановить",
+  "discovery.restoreTitle": "Восстановить: {{name}}",
+  "discovery.restoreAll": "Восстановить все",
+  "discovery.restoreFailed": "Не удалось вернуть произведение.",
+  "discovery.hiddenTitlesDescription":
+    "Произведения, которые вас не интересуют. Восстановленное произведение снова может быть предложено.",
+  "discovery.hiddenTitlesEmpty": "Вы не скрыли ни одного произведения.",
+  "discovery.hiddenTitlesFailed": "Не удалось загрузить скрытые произведения.",
+  "discovery.hideWatched": "Скрывать просмотренное",
+  "discovery.hideWatchedHelp":
+    "Фильмы, досмотренные на связанном медиасервере, не попадают в ваши личные рекомендации.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Этого произведения больше нет в рекомендациях.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Слишком много произведений сразу. Попробуйте меньше.",
   "discovery.updatePending": "Ожидается обновление",
   "discovery.updatePendingHint":
     "Изменения в библиотеке появятся после следующей синхронизации.",
@@ -720,6 +761,7 @@ const ru: LocaleDictionary = {
   "settings.downloadClients": "Клиенты загрузки",
   "settings.mediaServers": "Медиасерверы",
   "settings.downloadClientRouting": "Маршрутизация клиентов загрузки",
+  "settings.indexerRouting": "Маршрутизация индексаторов",
   "settings.moviesSettings": "Настройки фильмов",
   "settings.seriesSettings": "Настройки сериалов",
   "settings.animeSettings": "Настройки аниме",
@@ -927,6 +969,8 @@ const ru: LocaleDictionary = {
     "Загрузок, архивы которых не удалось распаковать ни с одной попытки: {{blocked}}; повторите их импорт",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Объектов в папках .scry-ex корней библиотек, созданных не Scryer и оставленных на месте: {{unmarked}}",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Тайтлов: {{titles}}, библиотек: {{libraries}} с типом медиа, который эта версия Scryer не может прочитать. Для них ничего не выполняется, а их файлы остаются на месте.",
   "jobs.triggerSource.manual": "Вручную",
   "jobs.triggerSource.scheduledStartup": "Запуск по расписанию при старте",
   "jobs.triggerSource.scheduledInterval": "Запуск по интервалу",
@@ -1031,6 +1075,12 @@ const ru: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Элементов за один поиск",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Наибольшее число разыскиваемых элементов, которое просматривает один поиск по библиотеке. Сколько запросов отправляется на самом деле, решают лимиты индексаторов.",
+  "settings.stalledTorrentRecovery": "Восстановление остановившихся торрентов",
+  "settings.stalledTorrentRecoveryHelp":
+    "Если торрент, полученный Scryer, ничего не загружает в течение указанного ниже времени, Scryer помечает его как неудачный, блокирует этот релиз и ищет другой. Если в клиенте загрузки включена настройка «Удалять неудачные», торрент удаляется вместе с частично загруженными данными, кроме случаев, когда его профиль сидирования никогда не удаляет или клиент сообщает, что торрент приватный.",
+  "settings.stalledTorrentTimeout": "Считать торрент неудачным через",
+  "settings.stalledTorrentTimeoutHelp":
+    "Время без какого-либо прогресса загрузки, от 1 до 720 часов.",
   "settings.acquisitionReconvergeDays": "Искать снова через",
   "settings.acquisitionReconvergeDaysHelp":
     "Когда элемент найден у всех индексаторов, за новыми релизами следят RSS-ленты. Укажите число дней, через которое всё равно искать снова, на случай если лента что-то пропустит. 0 отключает это.",
@@ -1142,6 +1192,7 @@ const ru: LocaleDictionary = {
   "settings.downloadClientConfirmDiscardDescription":
     "Текущие изменения настроек клиента загрузки будут потеряны.",
   "settings.downloadClientUseSsl": "Использовать SSL",
+  "settings.downloadClientOptionalField": "{{label}} (необязательно)",
   "settings.downloadClientUrlBase": "Базовый URL",
   "settings.downloadClientUrlPreview": "Рассчитанный базовый URL",
   "settings.downloadClientCategory": "Категория",
@@ -1379,9 +1430,23 @@ const ru: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "Включить экспериментальные функции",
   "settings.experimentalFeaturesHelp":
     "Показывает функции, которые ещё дорабатываются для всех на этом экземпляре: перемещение тайтлов между библиотеками и корневыми каталогами, а также правила жизненного цикла.",
+  "settings.discoveryCountryLabel": "Страна рекомендаций",
+  "settings.discoveryCountryHelp":
+    "Страна, для которой составляются списки рекомендаций и определяется, где можно посмотреть тайтл. При изменении рекомендации обновляются.",
+  "settings.discoveryCountrySearch": "Поиск стран...",
+  "settings.discoveryCountryNoMatch": "Страны не найдены",
+  "settings.discoveryCountryLoadFailed":
+    "Не удалось загрузить страну рекомендаций. Перезагрузите страницу, чтобы повторить попытку.",
+  "settings.discoveryCountrySaveFailed": "Страна рекомендаций не сохранена.",
   "settings.personalizedDiscoveryLabel": "Персонализированные рекомендации",
   "settings.personalizedDiscoveryHelp":
-    "Отправляет сводку вашей библиотеки в шлюз метаданных, чтобы рекомендации могли предлагать тайтлы на основе того, что у вас есть. Отключите, чтобы ограничить рекомендации только публичными лентами.",
+    "Отправляет сводку вашей библиотеки в шлюз метаданных, чтобы рекомендации могли предлагать тайтлы на основе того, что у вас есть. Данные о просмотрах НЕ отправляются в шлюз: то, что смотрите вы и ваши пользователи, остаётся на вашем сервере. Отключите, чтобы ограничить рекомендации только публичными лентами.",
+  "settings.hiddenSubsystemsLabel": "Функции",
+  "settings.hiddenSubsystemsHelp":
+    "Отключите функцию, которой здесь никто не пользуется, и она исчезнет из меню и поиска у всех. Меняется только то, что показывается: всё уже настроенное продолжает работать, и ничего не удаляется.",
+  "settings.adultContentAllowedLabel": "Разрешить контент для взрослых",
+  "settings.adultContentAllowedHelp":
+    "Позволяет каждому пользователю самому решить, показывать ли тайтлы для взрослых в обзоре и поиске. Никто их не увидит, пока не включит эту настройку и в своём профиле. Уже добавленных тайтлов это не касается.",
   "settings.disabledFacetsLabel": "Типы медиа",
   "settings.disabledFacetsHelp":
     "Отключите тип медиа для всех. Он пропадёт из навигации, подборок, поиска и списков выбора, а его поиски, сканирования и обновления остановятся. Уже добавленные тайтлы остаются доступны.",
@@ -1619,6 +1684,11 @@ const ru: LocaleDictionary = {
   "search.monitorType.none": "Нет",
   "search.adding": "Добавление…",
   "search.request": "Запрос",
+  "search.requesterPrompt": "Найдите, что посмотреть…",
+  "search.requesterHint":
+    "Введите не менее 2 символов названия, затем запросите то, что хотите посмотреть.",
+  "search.requesterNoMatches":
+    "Не нашли? Проверьте написание или попробуйте другое название.",
   "search.requesting": "Выполнение запроса…",
   "search.facetMovie": "Фильм",
   "search.facetSeries": "Сериал",
@@ -1630,6 +1700,9 @@ const ru: LocaleDictionary = {
   "label.copied": "Скопировано",
   "label.dismiss": "Скрыть",
   "pwa.offline": "Вы не в сети. Некоторые функции могут быть недоступны.",
+  "pwa.updateAvailable":
+    "Готова новая версия Scryer. Перезагрузите страницу, чтобы перейти на неё.",
+  "pwa.reload": "Перезагрузить",
   "pwa.installApp": "Установить Scryer",
   "pwa.iosInstallHint":
     "Нажмите кнопку «Поделиться» и выберите «Добавить на экран «Домой»», чтобы установить приложение.",
@@ -1781,6 +1854,10 @@ const ru: LocaleDictionary = {
   "title.bulkDeleteDescription":
     "Удалить из каталога {{count}} выбранных материалов.",
   "title.selectTitle": "Выбрать {{name}}",
+  "title.menuOpen": "Открыть",
+  "title.menuSelect": "Выбрать",
+  "title.menuDeselect": "Снять выбор",
+  "title.menuActionsFor": "Действия: {{name}}",
   "title.selectAllTitles": "Выбрать все отображаемые материалы",
   "title.seasonMonitored": "Сезон отслеживается",
   "title.episodeMonitored": "Эпизод отслеживается",
@@ -2216,12 +2293,14 @@ const ru: LocaleDictionary = {
     "Ожидание свободного места во временной папке Scryer для перекодирования.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Кодирование раз за разом завершалось ошибкой: ffmpeg не остановился по команде. Обработчик не возьмёт другое кодирование, пока процесс не завершится.",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "Кодирование раз за разом завершалось ошибкой: выборка кадров источника, показывающая, чересстрочные ли они, не завершилась вовремя.",
   "transcoding.job.reason.sourceInterlaced":
-    "Исходное видео чересстрочное, а перекодирование пока не устраняет чересстрочность, поэтому задание не запущено.",
+    "Исходное видео чересстрочное. При кодировании с профилем «Эксперт» или источника неизвестной длительности чересстрочность не устраняется, поэтому задание не запущено.",
   "transcoding.job.reason.sourceInterlacedOrder":
-    "Исходное видео чересстрочное ({{order}}), а перекодирование пока не устраняет чересстрочность, поэтому задание не запущено.",
+    "Исходное видео чересстрочное ({{order}}). При кодировании с профилем «Эксперт» или источника неизвестной длительности чересстрочность не устраняется, поэтому задание не запущено.",
   "transcoding.job.reason.sourceInterlacedCounted":
-    "Исходное видео чересстрочное: {{interlaced}} из {{pictures}} прочитанных кадров чересстрочные. Перекодирование пока не устраняет чересстрочность, поэтому задание не запущено.",
+    "Исходное видео чересстрочное: {{interlaced}} из {{pictures}} прочитанных кадров чересстрочные. При кодировании с профилем «Эксперт» или источника неизвестной длительности чересстрочность не устраняется, поэтому задание не запущено.",
   "transcoding.job.reason.sourceScanUnknown":
     "Анализ не прочитал кадры исходного видео, поэтому не может определить, чересстрочные ли они. Повторный анализ файла это решит.",
   "transcoding.job.reason.sourceScanUnknownCodec":
@@ -2243,10 +2322,33 @@ const ru: LocaleDictionary = {
     "Очередь перекодирования заполнена: в ней не больше {{max}} незавершённых заданий.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Файл ещё не проанализирован, поэтому его дорожки неизвестны. Сначала проанализируйте его.",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "Анализ этого файла сделан более старым выпуском, а повторный анализ не удался: файл повреждён, обрывается раньше времени или не содержит видео.",
+  "transcoding.job.reason.waitingForSource":
+    "Ожидание чтения исходного файла. Задание начнётся, как только файл можно будет прочитать.",
+  "transcoding.job.reason.waitingToPlan":
+    "Scryer не удалось подготовить это задание. Оно остаётся в очереди.",
+  "transcoding.job.sourceFolderAway":
+    "Не удаётся получить содержимое его папки библиотеки. Возможно, его общий ресурс не подключён.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Если файл не удастся прочитать до {{time}}, задание завершится.",
+  "transcoding.job.reason.queueFromTitle":
+    "Поставьте файл в очередь снова со страницы его тайтла.",
+  "transcoding.job.sourceCause.readersBusy":
+    "Другие файлы ещё читаются, поэтому этот файл прочитать не пытались.",
+  "transcoding.job.sourceCause.missing": "Файла нет по его пути.",
+  "transcoding.job.sourceCause.unreachable":
+    "Диск или общий ресурс не отвечает.",
+  "transcoding.job.sourceCause.timedOut":
+    "Чтение файла заняло слишком много времени.",
+  "transcoding.job.sourceCause.permissionDenied":
+    "У Scryer нет разрешения на чтение файла.",
+  "transcoding.job.sourceCause.io":
+    "Сбой диска или общего ресурса при чтении файла.",
   "transcoding.job.reason.sourceFormatUnsupported":
     "Перекодирование не может прочитать контейнер этого файла.",
   "transcoding.job.reason.nothingToChange":
-    "Это профиль «Ремукс», который копирует только диски Blu-ray. Медиафайл он оставляет без изменений.",
+    "Это профиль «Ремукс», который копирует только диски Blu-ray и DVD. Медиафайл он оставляет без изменений.",
   "transcoding.job.reason.expertEncoderUnknown":
     "Экспертные аргументы видео не указывают кодировщик, который запускает перекодирование. Укажите кодировщик AV1 или HEVC через -c:v.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
@@ -2325,6 +2427,14 @@ const ru: LocaleDictionary = {
     "Ожидает завершения предыдущих заданий.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Ожидает повторного подключения своего обработчика.",
+  "transcoding.job.reason.waitingForDisc":
+    "Ожидает, пока диск снова вставят в привод.",
+  "transcoding.job.reason.waitingForDiscCopyWorker":
+    "Ожидает обработчика, у которого есть копия его диска.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "Ожидает свободного места на обработчике, у которого есть копия его диска.",
+  "transcoding.job.reason.waitingToReadAgain":
+    "Ожидает повторного чтения диска после неудачной попытки.",
   "transcoding.job.reason.notWorthEncoding":
     "Перекодированный файл не меньше оригинала, поэтому он не добавлен в библиотеку.",
   "transcoding.job.reason.outputRejected":
@@ -2383,10 +2493,20 @@ const ru: LocaleDictionary = {
     "Одна часть фильма с диска содержит не те же дорожки, что остальные, поэтому файл фильма не создан. Диск остался без изменений.",
   "transcoding.job.reason.discSourceChanged":
     "Видеофайлы диска изменились после постановки задания в очередь, поэтому файл фильма не создан. Импорт ожидает проверки.",
+  "transcoding.job.reason.discCopyGone":
+    "У обработчика больше нет копии диска, поэтому файл не был создан. Прочитайте диск ещё раз.",
+  "transcoding.job.reason.discTitleChanged":
+    "Файл заголовка на обработчике изменился во время перекодирования, поэтому файл не был создан. Повторите импорт.",
+  "transcoding.job.reason.discCopyDamaged":
+    "Копия диска на обработчике повреждена, поэтому файл не был создан. Прочитайте диск ещё раз.",
   "transcoding.job.reason.discAppendFailed":
     "Не удалось добавить часть фильма с диска в файл фильма. Диск остался без изменений.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Dolby Vision фильма с диска не удалось перенести в файл фильма: его слои не удалось объединить, или профиль перекодирования преобразует только звук. Файл фильма не создан. Диск остался без изменений.",
+  "transcoding.job.reason.discVideoNotCarried":
+    "Часть заголовка DVD не содержит видео, поэтому файл не создан. Диск оставлен как был.",
+  "transcoding.job.reason.discAudioNotCarried":
+    "Ни одной звуковой дорожки заголовка DVD нет в его видеофайлах, поэтому файл не создан. Диск оставлен как был.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
     "Dolby Vision этого файла нельзя перенести в это кодирование. Профили Dolby Vision 7 и 8 в HEVC можно перенести в AV1 или HEVC, а профиль 5 — только в HEVC. Выберите профиль перекодирования, который сохраняет HDR и отбрасывает Dolby Vision.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
@@ -2399,6 +2519,10 @@ const ru: LocaleDictionary = {
     "Источник в HDR, но его анализ не говорит, PQ это или HLG, поэтому преобразовать его в SDR нельзя.",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "x265 записывает Dolby Vision этого файла только с данными мастеринг-дисплея HDR10, а в источнике их нет. Оригинал сохранён. Выберите для этого тайтла профиль перекодирования, который сохраняет HDR и отбрасывает Dolby Vision, или профиль, который кодирует AV1.",
+  "transcoding.job.reason.inputSeekFailed":
+    "ffmpeg не смог перейти к начальной точке в источнике, поэтому результат начался бы не в то время.",
+  "transcoding.job.reason.inputSeekLandedLate":
+    "Переход ffmpeg в источнике дважды оказался позже запрошенного времени, поэтому кадры были бы не теми, что запрошены.",
   "transcoding.job.reason.guardDolbyVision":
     "Кодировщик не может записать Dolby Vision: его записывают только SVT-AV1, libaom и x265, в 10 битах.",
   "transcoding.job.phase.encoding": "Кодирование",
@@ -2448,6 +2572,19 @@ const ru: LocaleDictionary = {
   "activity.selectImportItem": "Выбрать элемент импорта",
   "activity.selectedImportCount": "Выбрано: {{count}}",
   "activity.importEmpty": "Нет элементов для импорта.",
+  "activity.activeImport.cancelling": "Отменяется",
+  "activity.activeImport.phase.queued": "В очереди на импорт",
+  "activity.activeImport.phase.extracting": "Извлечение",
+  "activity.activeImport.phase.placing": "Размещение",
+  "activity.activeImport.phase.copying": "Копирование",
+  "activity.activeImport.phase.verifying": "Проверка",
+  "activity.activeImport.phase.finalizing": "Завершение",
+  "activity.activeImport.showFewer": "Показать меньше активных импортов",
+  "activity.activeImport.showMore":
+    "Показать больше активных импортов ({{count}})",
+  "activity.seeding.showFewer": "Показать меньше раздаваемых загрузок",
+  "activity.seeding.showMore":
+    "Показать больше раздаваемых загрузок ({{count}})",
   "activity.activityEmpty": "Нет активных загрузок.",
   "activity.queueStale":
     "Данные очереди устарели. Отображаются результаты последнего успешного обновления.",
@@ -2493,8 +2630,23 @@ const ru: LocaleDictionary = {
   "queue.manualImportSelectMatching": "Выбрать совпадающие",
   "queue.manualImportSelectMatchingLabel": "Имя файла содержит…",
   "queue.manualImportSelectedCount": "Выбрано: {{count}}",
+  "queue.manualImportQueueFiles": "Добавить в очередь файлы: {{count}}",
+  "queue.manualImportQueueSelectedFiles":
+    "Добавить в очередь выбранные файлы: {{count}}",
+  "queue.manualImportQueueFiles.one": "Добавить в очередь файлы: {{count}}",
+  "queue.manualImportQueueSelectedFiles.one":
+    "Добавить в очередь выбранные файлы: {{count}}",
+  "queue.manualImportSelectedOnlyHint":
+    "В очередь добавляются только выбранные строки",
   "queue.manualImportSkipSelected": "Пропустить выбранные",
   "queue.manualImportAssignSelected": "Назначить цель выбранным…",
+  "queue.manualImportTargetFilterLabel": "Фильтр целей импорта",
+  "queue.manualImportTargetListLabel": "Цель импорта",
+  "queue.manualImportTargetNoMatches": "Подходящих целей нет.",
+  "queue.manualImportTargetSelectPlaceholder": "Выберите цель…",
+  "queue.manualImportScanningFiles": "Сканирование файлов…",
+  "queue.manualImportExtractingArchives":
+    "Распаковка архивов. Это может занять некоторое время…",
   "queue.manualImportVerdict.UPGRADE": "Улучшение",
   "queue.manualImportVerdict.EQUAL": "То же качество",
   "queue.manualImportVerdict.DOWNGRADE": "Ухудшение",
@@ -2652,6 +2804,12 @@ const ru: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "Подготовка диагностики…",
   "system.diagnosticsBundle.helper":
     "Журналы, метрики и сводка настроек в одном файле для разработчика. Пакет очищается по мере возможности, и его можно безопасно отправить в тикете Discord, но публиковать его в issues на GitHub или в публичных каналах Discord не рекомендуется.",
+  "system.logLevel.all": "Все уровни",
+  "system.logLevel.warn": "Предупреждение",
+  "system.logLevel.info": "Информация",
+  "system.logLevel.debug": "Отладка",
+  "system.logLevel.trace": "Трассировка",
+  "system.copyEventJson": "Копировать JSON события",
   "system.diagnosticsBundle.failed":
     "Не удалось скачать диагностический пакет.",
   "system.diagnosticsBundle.refusal.authenticationRequired":
@@ -2796,6 +2954,10 @@ const ru: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Отменить текущие изменения правила?",
   "settings.ruleConfirmDiscardDescription":
     "Все внесённые изменения будут потеряны.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "использует выведенное из эксплуатации поле input.release.guide_facts; обновите исходный код правила перед включением",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer отключил это правило по причине, неизвестной этой версии.",
   "settings.ruleDescription": "Описание",
   "settings.ruleRegoSource": "Исходный код Rego",
   "settings.ruleAppliedFacets": "Применяемые категории",
@@ -2819,6 +2981,12 @@ const ru: LocaleDictionary = {
   "settings.rulePackInstalling": "Установка…",
   "settings.rulePackTagFilter": "Фильтр по тегам",
   "settings.rulePackTagFilterAll": "Все тайтлы",
+  "settings.rulePackFacetScopeAll": "Применять весь пакет к",
+  "settings.rulePackFacetScopeLast":
+    "У правила должен оставаться хотя бы один тип медиа. Чтобы полностью остановить правило, выключите его.",
+  "settings.rulePackFacetScopeNowhere":
+    "Это правило ни к чему не применяется: пакет больше не охватывает типы медиа, которыми оно ограничено. Выберите один, чтобы снова его использовать.",
+  "settings.rulePackFacetScopeRule": "Типы медиа для {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Пакеты правил сообщества отсутствуют. Обновите реестр плагинов, чтобы проверить наличие новых пакетов.",
   "settings.refTitle": "Справочник входного контекста",
@@ -2906,6 +3074,12 @@ const ru: LocaleDictionary = {
     "Положительные голоса индексатора. Факт листинга индексатора, зафиксированный при захвате релиза; null, если индексатор не сообщил голоса, и null для файлов, которые были найдены сканированием, приняты или импортированы до того, как начали сохраняться снимки листинга",
   "settings.refReleaseThumbsDown":
     "Отрицательные голоса индексатора. Факт листинга индексатора, зафиксированный при захвате релиза; null, если индексатор не сообщил голоса, и null для файлов, которые были найдены сканированием, приняты или импортированы до того, как начали сохраняться снимки листинга",
+  "settings.refReleaseInfoHash":
+    "Инфохеш BitTorrent v1 торрента из листинга: 40 шестнадцатеричных цифр в нижнем регистре. Null для Usenet, для торрентов только v2 и если индексатор его не сообщил",
+  "settings.refReleaseTracker":
+    "Трекер, на страницу торрента которого ссылается запись: animebytes или nyaa. Для всех остальных записей null",
+  "settings.refReleaseTrackerTorrentId":
+    "Номер торрента на этом трекере в виде текста. Null, если tracker равен null",
   "settings.refReleaseExtra":
     "Атрибуты листинга, специфичные для индексатора (простые значения и списки значений), доступны через input.release.extra.<key>. Факты листинга индексатора, зафиксированные при захвате релиза; пустой объект для файлов, найденных сканированием, принятых или импортированных до того, как начали сохраняться снимки листинга, поэтому любое обращение к input.release.extra.<key> даёт undefined (а не null), и сравнение вида == null не срабатывает",
   "settings.refSectionProfile": "— Конфигурация активного профиля качества",
@@ -3118,6 +3292,39 @@ const ru: LocaleDictionary = {
   "settings.sub.autoDownload": "Автоматически загружать при импорте",
   "settings.sub.excludeAi": "Исключать субтитры, переведённые ИИ",
   "settings.sub.excludeMachine": "Исключать субтитры с машинным переводом",
+  "settings.sub.hiExclude": "Исключать для слабослышащих",
+  "settings.sub.hiAccept": "Принимать для слабослышащих",
+  "settings.sub.hiRequire": "Требовать для слабослышащих",
+  "settings.sub.forcedRow": "Принудительные",
+  "settings.sub.addForcedRow": "Нужны и принудительные",
+  "settings.sub.addFullRow": "Нужны и полные",
+  "settings.sub.profilesTitle": "Языковые профили",
+  "settings.sub.profilesDescription":
+    "Какие языки субтитров нужны каждой библиотеке. Библиотеки без профиля используют профиль по умолчанию.",
+  "settings.sub.profileNew": "Новый профиль",
+  "settings.sub.profileEdit": "Изменить профиль",
+  "settings.sub.profileDefaultBadge": "По умолчанию",
+  "settings.sub.profileNoLanguages": "Нет языков",
+  "settings.sub.libraryProfiles": "Профили библиотек",
+  "settings.sub.libraryProfileLabel": "Профиль для {{library}}",
+  "settings.sub.profileAudioCondition": "Условие по звуку",
+  "settings.sub.profileAudioAny": "Всегда",
+  "settings.sub.profileAudioSkip": "Пропускать, если звук на этом языке",
+  "settings.sub.profileAudioOnly": "Только если звук на этом языке",
+  "settings.sub.profileCutoff": "Порог",
+  "settings.sub.profileCutoffHelp": "Прекратить поиск, когда это найдено.",
+  "settings.sub.profileCutoffNone": "Все языки",
+  "settings.sub.profileCutoffAny": "Любой один язык",
+  "settings.sub.profileSaved": "Профиль {{name}} сохранён.",
+  "settings.sub.profileDeleted": "Профиль {{name}} удалён.",
+  "settings.sub.profileDeleteConfirm": "Удалить профиль субтитров {{name}}?",
+  "settings.sub.libraryProfileSaved":
+    "Профиль субтитров для {{library}} обновлён.",
+  "settings.sub.removeLanguageRow": "Удалить эту строку",
+  "settings.sub.countImageSubtitles":
+    "Учитывать встроенные графические субтитры",
+  "settings.sub.countImageSubtitlesHelp":
+    "Дорожки PGS и VobSub внутри видео считаются этим языком. Выключите, чтобы всё равно скачать текстовые субтитры. Дорожки с комментариями не учитываются никогда.",
   "settings.sub.syncEnabled":
     "Автоматически исправлять синхронизацию субтитров",
   "settings.sub.syncEnabledHelp":
@@ -3307,7 +3514,7 @@ const ru: LocaleDictionary = {
     "Выбраны все известные уровни качества.",
   "qualityProfile.archivalQuality": "Архивное качество",
   "qualityProfile.archivalQualityInfo":
-    "Уровень качества, который будет сохраняться для долгосрочного хранения. Scryer может сначала загрузить версию более высокого качества, если архивная версия ещё недоступна, а затем заменить её, когда будет найден архивный релиз.",
+    "Уровень качества, который будет сохраняться для долгосрочного хранения.",
   "qualityProfile.qualityTiers": "Уровни качества",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "Разрешить HDR",
@@ -3401,6 +3608,8 @@ const ru: LocaleDictionary = {
   "episode.numberLabel": "Эпизод",
   "episode.quality": "Качество",
   "episode.missing": "Отсутствует",
+  "episode.airingToday": "Выходит сегодня",
+  "episode.notAired": "Ещё не вышел",
   "episode.noBlockedReleases": "Для этого эпизода нет заблокированных релизов.",
   "episode.untitledRelease": "Релиз без названия",
   "episode.filler": "Филлер",
@@ -3546,6 +3755,7 @@ const ru: LocaleDictionary = {
   "subtitle.blocklisted": "Субтитры добавлены в список блокировок",
   "subtitle.deleted": "Субтитры удалены",
   "subtitle.onDisk": "На диске",
+  "subtitle.adjusted": "Скорректировано",
   "subtitle.releaseInfo": "Релиз",
   "subtitle.provider": "Провайдер",
   "subtitle.flags": "Метки",
@@ -3559,12 +3769,18 @@ const ru: LocaleDictionary = {
   "settings.monitorSpecialsLabel": "Отслеживать спецвыпуски и OVA",
   "settings.monitorSpecialsDescription":
     "Автоматически отслеживать специальные эпизоды и OVA при добавлении аниме",
+  "settings.monitorSpecialsSeriesLabel": "Отслеживать спецвыпуски",
+  "settings.monitorSpecialsSeriesDescription":
+    "Автоматически отслеживать спецвыпуски при добавлении сериалов",
   "settings.interSeasonMoviesLabel": "Межсезонные фильмы",
   "settings.interSeasonMoviesDescription":
     "Создавать сюжетные записи для канонических фильмов между сезонами",
   "settings.monitorFillerMoviesLabel": "Отслеживать фильмы-филлеры",
   "settings.monitorFillerMoviesDescription":
     "Включать фильмы, классифицированные как филлеры, в очередь загрузки",
+  "settings.afterFileDelete": "После удаления файла",
+  "settings.afterFileDeleteStopMonitoring": "Прекратить отслеживание",
+  "settings.afterFileDeleteKeepMonitoring": "Продолжить отслеживание",
   "settings.importModeLabel": "Режим импорта",
   "settings.importModeDescription":
     "Выберите, должен ли Scryer сохранять исходный файл после импорта в библиотеку или удалять его.",
@@ -3801,6 +4017,14 @@ const ru: LocaleDictionary = {
   "profile.facetVisibilityDisabledByAdmin":
     "Администратор отключил этот тип медиа для всех.",
   "profile.facetVisibilitySaved": "Настройка типов медиа сохранена.",
+  "profile.discoveryShowAdult":
+    "Показывать тайтлы для взрослых в обзоре и поиске",
+  "profile.discoveryShowAdultDescription":
+    "Тайтлы для взрослых не попадают в обзор, рекомендации и поиск тайтлов, пока вы не включите эту настройку. Уже добавленных тайтлов это не касается.",
+  "profile.discoveryShowAdultNotAllowed":
+    "Администратор не разрешил контент для взрослых на этом сервере.",
+  "profile.discoveryShowAdultSaved":
+    "Настройка тайтлов для взрослых сохранена.",
   "profile.appearanceDescription":
     "Настройте внешний вид Scryer для своей учётной записи.",
   "profile.highlightColor": "Цвет выделения",
@@ -3923,6 +4147,9 @@ const ru: LocaleDictionary = {
   "nav.requests": "Запросы",
   "requests.empty": "Для этого фильтра нет ожидающих запросов.",
   "requests.emptyMine": "Для этого фильтра нет запросов.",
+  "requests.requesterPreflightDeny": "Этот запрос был бы отклонён.",
+  "requests.requesterEmpty":
+    "Вы ещё ничего не запрашивали. Найдите, что хотите посмотреть, и отправьте запрос.",
   "requests.mode.admin": "Очередь",
   "requests.mode.mine": "Мои",
   "requests.approve": "Одобрить",
@@ -4001,6 +4228,24 @@ const ru: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "Обновление отклонено",
   "wanted.decision.pendingDelay": "Отложено",
   "wanted.decision.alreadyActive": "Уже активно",
+  "wanted.decision.parseAmbiguous": "Неоднозначное название релиза",
+  "wanted.decision.parseUnparseable": "Название релиза не распознано",
+  "wanted.decision.numberingPackUnresolved": "Неясно, какие эпизоды в пакете",
+  "wanted.decision.episodeNotMonitored": "Эпизод не отслеживается",
+  "wanted.decision.acquisitionPaused": "Получение контента приостановлено",
+  "wanted.decision.acquisitionStateUnavailable":
+    "Не удалось проверить состояние получения контента",
+  "wanted.decision.negativeScore": "Отрицательная оценка",
+  "wanted.decision.cutoffReached": "Порог качества достигнут",
+  "wanted.decision.properForOldFile":
+    "Имеющийся файл слишком старый для PROPER",
+  "wanted.decision.queuedBetterOrEqual": "Загружается равный или лучший релиз",
+  "wanted.decision.protocolDisabled": "Протокол отключён профилем задержки",
+  "wanted.decision.downloadSourceGone": "Больше нет в индексаторе",
+  "wanted.decision.repackGroupMismatch": "REPACK от другой группы",
+  "wanted.decision.movieAvailabilityBlocked": "Ожидает доступности фильма",
+  "wanted.decision.subtitlesOnly": "Только субтитры, без видео",
+  "wanted.decision.animeNumberingAmbiguous": "Неоднозначная нумерация эпизодов",
   "wanted.decision.queuedItemBlocksUpgrade": "Ожидает текущую загрузку",
   "wanted.decision.acceptInitial": "Первичное принятие",
   "wanted.decision.acceptUpgrade": "Обновление принято",
@@ -4138,6 +4383,12 @@ const ru: LocaleDictionary = {
   "pending.colDelayUntil": "Доступен",
   "pending.colReason": "Причина",
   "pending.colRole": "Роль",
+  "pending.reason.pendingDelay": "Удерживается профилем задержки",
+  "pending.reason.minimumAge": "Меньше минимального возраста для Usenet",
+  "pending.reason.releaseAgeUnknown": "Возраст релиза неизвестен",
+  "pending.reason.downloadClientUnavailable": "Нет доступного клиента загрузки",
+  "pending.reason.ambiguousIdentity":
+    "Неоднозначное совпадение, нужна проверка",
   "pending.role.primary": "Основной",
   "pending.role.fallback": "Резервный",
   "pending.status.needsReview": "Требует проверки",
@@ -4164,6 +4415,22 @@ const ru: LocaleDictionary = {
   "setup.appearanceTitle": "Выберите оформление",
   "setup.appearanceDescription":
     "Выберите стиль и цвета для своей учётной записи. Их можно изменить в любой момент в профиле.",
+  "setup.stepVisibility": "Что вы видите",
+  "setup.visibilityTitle": "Выберите, что вы видите",
+  "setup.visibilityNote":
+    "Всё, что вы отключите здесь, можно включить позже в Настройках.",
+  "setup.visibilitySubtitles":
+    "Находит и скачивает субтитры на выбранных вами языках.",
+  "setup.visibilityOverlays":
+    "Добавляет значки, например разрешение и звук, на постеры в вашем медиасервере.",
+  "setup.visibilityTranscoding":
+    "Преобразует файлы в форматы и размеры, которые воспроизводят ваши устройства.",
+  "setup.visibilityPostProcessing":
+    "Запускает ваши собственные скрипты после импорта загрузки.",
+  "setup.visibilityLists":
+    "Следит за публичными списками и чартами и автоматически добавляет их тайтлы.",
+  "setup.visibilityProxies":
+    "Направляет трафик индексаторов и загрузок через настроенные вами прокси.",
   "setup.stepPrivacy": "Конфиденциальность",
   "setup.privacyTitle": "Ваша конфиденциальность",
   "setup.privacyDescription":
@@ -4172,7 +4439,7 @@ const ru: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Отправляет в шлюз метаданных Scryer только идентификаторы метаданных (TMDB, TVDB, AniDB и подобные) тайтлов из ваших библиотек, чтобы рекомендации могли предлагать тайтлы, похожие на те, что у вас есть.",
   "setup.privacyDiscoveryIsNot":
-    "Данные обрабатываются анонимно и не сохраняются. Шлюз хранит их только пока составляет ваши рекомендации, а затем удаляет. Они никогда не содержат персональных данных, позволяющих установить личность.",
+    "Данные о просмотрах НЕ отправляются в шлюз: то, что смотрите вы и ваши пользователи, остаётся на вашем сервере. Данные библиотеки обрабатываются анонимно и не сохраняются. Шлюз хранит их только пока составляет ваши рекомендации, а затем удаляет. Они никогда не содержат персональных данных, позволяющих установить личность.",
   "setup.privacySrrdbIs":
     "Если у загрузки из SABnzbd или NZBGet запутанные имена файлов, Scryer отправляет контрольную сумму и размер каждого видеофайла на srrdb.com, чтобы узнать его настоящее имя.",
   "setup.privacySrrdbIsNot":
@@ -4266,6 +4533,7 @@ const ru: LocaleDictionary = {
   "setup.summaryMediaPaths": "Пути к медиафайлам",
   "setup.summaryDownloadClient": "Клиент загрузки",
   "setup.summaryIndexer": "Индексатор",
+  "setup.summarySkipped": "Пропущено",
   "setup.next": "Далее",
   "setup.back": "Назад",
   "setup.finish": "Завершить настройку",
@@ -4328,6 +4596,9 @@ const ru: LocaleDictionary = {
   "setup.instanceName": "Имя экземпляра",
   "setup.unnamedInstance": "Безымянный экземпляр",
   "setup.removeInstance": "Удалить экземпляр",
+  "setup.prowlarrDiscoveryFailed":
+    "Не удалось обнаружить индексаторы Prowlarr.",
+  "setup.importInstanceUrl": "URL",
   "setup.testing": "Проверка…",
   "setup.couldntConnect": "Не удалось подключиться",
   "setup.enterUrlAndKey": "Введите URL-адрес и API-ключ для проверки",
@@ -5839,6 +6110,12 @@ const ru: LocaleDictionary = {
   "requests.decisionOutcomeManualReview": "Отправлено на рассмотрение",
   "requests.decisionOutcomeDeny": "Отклонено правилом",
   "requests.denyReason": "Отклонено, потому что: {{reasons}}",
+  "requests.heldReason.titleDetails": "сведения о материале недоступны",
+  "requests.heldReason.notCollected": "ещё не собрано для этого материала",
+  "requests.heldReason.libraryRecords": "данные библиотеки недоступны",
+  "requests.heldReason.watchlist": "список «Буду смотреть» не обновлён",
+  "requests.heldReason.lists": "списки недоступны",
+  "requests.heldReason.storage": "объём свободного места неизвестен",
   "requests.policyTagsLabel": "Будут метки",
   "requests.voteApprove": "одобрить",
   "requests.voteDeny": "отклонить",
@@ -6484,6 +6761,8 @@ const ru: LocaleDictionary = {
     "Этот путь уже настроен как корень другой библиотеки.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Этот путь пересекается с пользовательской корзиной: он не должен содержать корзину или находиться внутри неё.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "У тайтла в одном из этих корней тип медиа, который эта версия Scryer не может прочитать, поэтому корень нельзя сменить.",
   "rootChange.refusal.root_change_mode_not_supported":
     "Смена корня всегда перемещает файлы; вариант «файлы уже на месте» здесь не предлагается.",
   "rootChange.refusal.root_consolidation_path_not_absolute":
@@ -7341,6 +7620,8 @@ const ru: LocaleDictionary = {
   "error.reason.EXTERNAL_ACCOUNT_LINK_FAILED":
     "Не удалось привязать внешнюю учётную запись.",
   "error.reason.CATALOG_TAG_INVALID": "Недопустимый тег тайтла.",
+  "error.reason.SETTINGS_DISCOVERY_COUNTRY_INVALID":
+    "Выберите страну по её двухбуквенному коду.",
   "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
     "Недопустимый каталог профилей задержки.",
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
@@ -7349,6 +7630,8 @@ const ru: LocaleDictionary = {
     "Недопустимый профиль сидирования.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
     "Этот клиент загрузки не может удалить файлы загрузки.",
+  "error.reason.DOWNLOAD_SUBMIT_PAYLOAD_TOO_LARGE_FOR_CLIENT":
+    "Этот клиент загрузки не может принять этот релиз: необходимый запрос больше, чем Scryer отправляет этому клиенту.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
     "Импорт всё ещё использует файлы этой загрузки. Удалите её без файлов или повторите попытку позже.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
@@ -7441,6 +7724,8 @@ const ru: LocaleDictionary = {
   "error.fallback.failedToSave": "Не удалось сохранить",
   "error.fallback.failedToUpdateFacetVisibility":
     "Не удалось обновить показываемые типы медиа.",
+  "error.fallback.failedToUpdateDiscoveryShowAdult":
+    "Не удалось обновить показ тайтлов для взрослых.",
   "error.fallback.failedToUpdateSponsorPreference":
     "Не удалось обновить настройку Sponsor.",
   "error.fallback.importFailed": "Не удалось выполнить импорт",
@@ -7762,6 +8047,36 @@ const ru: LocaleDictionary = {
   "error.reason.API_KEY_OWNER_NO_LONGER_EXISTS":
     "Владелец ключа API больше не существует.",
   "error.reason.API_KEY_VALUE_INVALID": "Недопустимый ключ API.",
+  "error.reason.API_KEY_PERMISSION_NOT_HELD":
+    "Ключу API можно выдать только разрешения, которые есть у вас.",
+  "error.reason.API_KEY_PERMISSION_NOT_OFFERED":
+    "Ключ API не может управлять пользователями или разрешениями.",
+  "error.reason.API_KEY_LIBRARY_NOT_FOUND":
+    "Библиотека, выбранная для этого ключа API, не существует.",
+  "error.reason.API_KEY_NOT_FOUND": "У вас нет активного ключа API с этим ID.",
+  "error.reason.API_KEY_OUTSIDE_KEY_PERMISSIONS":
+    "Этому ключу API не выдано разрешение на это действие.",
+  "apiKeys.permissions.selectEverything": "Выбрать всё доступное",
+  "apiKeys.permissions.description":
+    "Ключ может делать только то, что ему выдано здесь и что можете делать вы сами. Ключ никогда не может управлять пользователями или разрешениями.",
+  "apiKeys.permissions.mcpAccess": "Разрешить MCP",
+  "apiKeys.permissions.mcpAccessDescription":
+    "Разрешает ИИ-помощникам использовать этот ключ через MCP-эндпоинт Scryer.",
+  "apiKeys.permissions.chooseSome":
+    "Выберите хотя бы одно разрешение для этого ключа API.",
+  "apiKeys.permissions.unableToSave":
+    "Не удалось сохранить доступ этого ключа API.",
+  "apiKeys.permissions.fullAccess": "Полный доступ",
+  "apiKeys.permissions.limited": "Ограниченный",
+  "apiKeys.permissions.mcp": "MCP",
+  "apiKeys.permissions.editAccess": "Изменить доступ",
+  "apiKeys.permissions.editTitle": "Доступ ключа API",
+  "apiKeys.permissions.editDescription":
+    "Выберите, что может делать «{{label}}».",
+  "apiKeys.permissions.limitKey":
+    "Ограничить этот ключ выбранными разрешениями",
+  "apiKeys.permissions.limitKeyDescription":
+    "Ограниченному ключу нельзя снова дать полный доступ.",
   "error.reason.APPLICATION_UPGRADE_APPLICATION_UPDATE_NOTICE_UNAVAILABLE":
     "Уведомление об обновлении приложения недоступно.",
   "error.reason.APPLICATION_UPGRADE_BACKUP_ALREADY_EXISTS":
@@ -7812,6 +8127,16 @@ const ru: LocaleDictionary = {
     "Добавление дополнительных файлов в очередь поддерживает только область тайтла или отдельного эпизода.",
   "error.reason.CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES":
     "Добавление дополнительных файлов тайтла в очередь поддерживается только для тайтлов фильмов.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_ID_UNKNOWN":
+    "AniDB не знает этот идентификатор AniDB.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_RECORD_UNAVAILABLE":
+    "В AniDB нет пригодной записи для этого сериала.",
+  "error.reason.CATALOG_ANIME_SERIES_CREATE_DISABLED":
+    "Служба метаданных сейчас не добавляет сериалы по идентификаторам AniDB или MyAnimeList.",
+  "error.reason.CATALOG_ANIME_SERIES_MAL_ID_UNKNOWN":
+    "Для этого идентификатора MyAnimeList сериал не найден.",
+  "error.reason.CATALOG_ANIME_SERIES_PENDING":
+    "Метаданные этого аниме ещё собираются. Повторите попытку позже.",
   "error.reason.CATALOG_BEST_RELEASE_SEARCH_UNSUPPORTED":
     "Поиск лучшего релиза не поддерживается для области коллекции.",
   "error.reason.CATALOG_BLOCKLIST_ENTRY_NOT_FOUND":
@@ -7864,6 +8189,8 @@ const ru: LocaleDictionary = {
   "error.reason.CATALOG_MEDIA_FILE_DELETION_ALREADY_RUNNING":
     "Для этого медиафайла уже выполняется удаление.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND": "Медиафайл не найден.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "Этот файл не содержит этот эпизод.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "Язык метаданных должен быть одним из следующих: eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces или rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
@@ -7971,7 +8298,7 @@ const ru: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "При повторном выполнении шага действия жизненного цикла необходимо увеличить номер попытки.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "У этого правила жизненного цикла есть активные кандидаты или история действий; вместо удаления отключите его.",
+    "У этого правила жизненного цикла есть история действий; вместо удаления отключите его.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "Шаг действия жизненного цикла не соответствует сохранённому идентификатору своей последовательности.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -8246,8 +8573,12 @@ const ru: LocaleDictionary = {
     "Диск или том, на котором находится папка тайтла, отсутствует.",
   "error.missingDriveNamed":
     "Папка тайтла {{titleFolder}} недоступна: диск или том {{missingDrive}} отсутствует.",
+  "error.downloadClientFolderUnreachableNamed":
+    "Не удаётся использовать папку {{folder}} из настроек клиента загрузки. Убедитесь, что это полный путь к существующей папке, к которой у Scryer есть доступ.",
   "error.weaverVersionUnsupportedNamed":
     "Для торрентов требуется Weaver {{requiredVersion}} или новее; этот Weaver сообщает версию {{reportedVersion}}.",
+  "error.downloadSubmitPayloadTooLargeForClientNamed":
+    "Клиент загрузки {{clientName}} не может принять этот релиз: ему нужен запрос размером {{requestBytes}}, а ограничение для этого клиента — {{limitBytes}}.",
   "error.unprovenLinkLeftBehindNamed":
     "Ссылку, созданную в месте назначения, не удалось подтвердить как источник и не удалось удалить, поэтому она осталась по пути {{leftBehindPath}}. Источник сохранён; проверьте этот путь перед повторной попыткой.",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
@@ -8716,6 +9047,8 @@ const ru: LocaleDictionary = {
     "Эта повторная попытка импорта уже выполняется или ожидает сверки состояния.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Запись повторного импорта не найдена.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Этот импорт так и не был завершён, и Scryer больше не отслеживает его загрузку.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Автоматические повторы импорта остановлены: повторные попытки не дали результата. Повторите импорт после устранения причины.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -8924,6 +9257,14 @@ const ru: LocaleDictionary = {
     "Не удалось надёжно проверить месячный расход индексатора; запрос отклонён.",
   "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
     "Месячные лимиты запросов и загрузок должны быть положительными целыми числами или пустыми.",
+  "error.reason.INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED":
+    "Достигнут заданный для этого индексатора дневной лимит запросов.",
+  "error.reason.INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED":
+    "Достигнут заданный для этого индексатора дневной лимит загрузок.",
+  "error.reason.INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE":
+    "Не удалось надёжно проверить дневное использование индексатора; запрос отклонён.",
+  "error.reason.INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID":
+    "Дневные лимиты запросов и загрузок должны быть положительными целыми числами или пустыми.",
   "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
     "Нижний предел минимального числа сидов не может быть отрицательным.",
   "error.reason.INTEGRATION_NOT_DNS_SERVER_ADDRESS":
@@ -9309,6 +9650,8 @@ const ru: LocaleDictionary = {
     "Эта папка уже является корневой папкой библиотеки. Оставьте существующую корневую папку вместо повторного добавления.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Для библиотеки требуется хотя бы одна корневая папка.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "У тайтла в этой библиотеке или корневой папке тип медиа, который эта версия Scryer не может прочитать, поэтому удаление невозможно.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Тайтл в удаляемой корневой папке занят перемещением или удалением. Повторите попытку после его завершения.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -9389,6 +9732,8 @@ const ru: LocaleDictionary = {
     "Файл назначения изменился во время сравнения. Источник сохранён; повторите попытку, когда файлы перестанут изменяться.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Копия в месте назначения больше не содержит данные, тождественность которых источнику была подтверждена при этом перемещении. Источник сохранён; повторите попытку, чтобы сравнить файлы заново.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "У тайтла в месте назначения тип медиа, который эта версия Scryer не может прочитать, поэтому переместить туда тайтлы нельзя.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "В месте назначения недостаточно свободного места для этого файла. Источник сохранён; освободите место и повторите попытку.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -9630,7 +9975,7 @@ const ru: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Для удаления дочернего элемента требуется серия или сезон.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Это правило сейчас отслеживает тайтлы, и его удаление бесследно их отбросит. Вместо этого отключите его или сначала очистите список кандидатов.",
+    "Это правило прямо сейчас выполняет действие над тайтлом. Отключите его и удалите его после завершения действия.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "У действия DeleteFiles несовместимое предварительное условие Unmonitor.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
@@ -10186,6 +10531,8 @@ const ru: LocaleDictionary = {
     "Этот плагин заблокирован в этой версии Scryer, поэтому его нельзя протестировать.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Распаковка плагинов brotli не включена в эту сборку.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "Этот плагин встроен в Scryer и обновляется вместе с ним.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Это встроенный плагин; удалите загруженную замену, прежде чем загружать локальную сборку.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
@@ -10244,6 +10591,10 @@ const ru: LocaleDictionary = {
     "Замена компонента изменила идентификатор плагина.",
   "error.reason.PLUGIN_COMPONENT_UPGRADE_BLOCKED":
     "Обновление плагина заблокировано установленными компонентами.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_IMPORTED":
+    "Плагин объявляет данные, хранимые в Scryer, но его компонент не импортирует интерфейс для доступа к ним.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_DECLARED":
+    "Компонент плагина импортирует интерфейс для данных, хранимых в Scryer, но его дескриптор их не объявляет.",
   "error.reason.PLUGIN_DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
     "Распакованные данные превышают максимальный размер.",
   "error.reason.PLUGIN_DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE":
@@ -10554,6 +10905,14 @@ const ru: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Эпизод не найден.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Для проверки правила сериала или аниме необходимо указать эпизод.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Не удаётся прочитать типы медиа, которыми ограничено это правило. Выберите его типы медиа, прежде чем включать правило.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Не удаётся прочитать теги, которыми ограничено это правило. Выберите его теги, прежде чем включать правило.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Эта версия Scryer не знает, когда применяется это правило, поэтому включить его нельзя.",
+  "error.reason.RULE_FACET_INVALID":
+    "Выберите для этого правила только типы медиа, известные Scryer.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Не удалось создать движок правил.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -10576,6 +10935,10 @@ const ru: LocaleDictionary = {
     "Этот пакет правил уже установлен.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "Некорректный тип медиа пакета правил.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "Правило можно ограничить только теми типами медиа, которые охватывает его пакет.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Типы медиа одного правила заданы дважды в одном изменении.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "Установка пакета правил вступила в конфликт с другим изменением.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -10639,6 +11002,14 @@ const ru: LocaleDictionary = {
     "Версия не соответствует формату семантического версионирования.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "Количество голосов не может быть отрицательным.",
+  "error.reason.RULE_TEST_DETAILS_URL_UNSUPPORTED":
+    "Ссылка на подробности должна вести на страницу торрента на AnimeBytes или Nyaa.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "Инфохеш должен состоять из 40 шестнадцатеричных цифр или 32 символов base32.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Выберите для этого скрипта только типы медиа, известные Scryer.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Не удаётся прочитать типы медиа, которыми ограничен этот скрипт. Выберите его типы медиа, прежде чем включать скрипт.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Недопустимое расписание скрипта.",
   "error.reason.SECURITY_ACCOUNT_NO_PASSWORD_SET":
     "Для учётной записи не установлен пароль.",
@@ -11043,6 +11414,8 @@ const ru: LocaleDictionary = {
     "Интервал опроса для получения контента должен составлять не менее 1 секунды.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Пороговые значения получения контента не могут быть отрицательными.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Тайм-аут для остановившихся торрентов должен быть от 1 до 720 часов.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Интервал обхода для получения контента должен составлять не менее 1 секунды.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -11091,6 +11464,10 @@ const ru: LocaleDictionary = {
     "Доступность фильмов по умолчанию должна быть одним из значений: announced, in_cinemas или released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Необходим идентификатор профиля задержки.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Не удаётся прочитать типы медиа, которыми ограничен этот профиль задержки. Выберите его типы медиа, прежде чем включать профиль.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Выберите для этого профиля задержки только типы медиа, известные Scryer.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Профиль задержки ссылается на неизвестную библиотеку.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -11128,6 +11505,8 @@ const ru: LocaleDictionary = {
     "Язык метаданных должен иметь одно из значений: eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces или rus.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "Параметр «Отслеживать спецвыпуски и OVA» доступен только для библиотек аниме.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES":
+    "Отслеживание спецвыпусков недоступно для фильмов.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Настройки таблицы фильмов не могут включать столбец эпизодов.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -11208,6 +11587,8 @@ const ru: LocaleDictionary = {
     "Хотя бы один тип медиа должен оставаться видимым.",
   "error.reason.SETTINGS_ALL_FACETS_DISABLED":
     "Хотя бы один тип медиа должен оставаться включённым.",
+  "error.reason.SETTINGS_ADULT_CONTENT_NOT_ALLOWED":
+    "Контент для взрослых не разрешён на этом сервере.",
   "error.reason.SETTINGS_FACET_DISABLED":
     "Этот тип медиа отключён на этом сервере.",
   "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":
@@ -11224,11 +11605,24 @@ const ru: LocaleDictionary = {
     "Результат работы плагина архивов вышел за пределы корневого каталога вывода.",
   "error.reason.SUBTITLES_ARCHIVE_SUBTITLE_NOT_FOUND":
     "Архив субтитров не содержит файла субтитров поддерживаемого формата.",
+  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED":
+    "По этому пути уже лежат субтитры, которые Scryer не скачивал. Они оставлены без изменений.",
   "error.reason.SUBTITLES_FILE_TOO_SMALL_SUBTITLE_FILE_HASH":
     "Файл слишком мал для вычисления хеша файла субтитров.",
   "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND": "Медиафайл не найден.",
   "error.reason.SUBTITLES_NO_ENABLED_SUBTITLE_PROVIDERS_NOT_CONFIGURED":
     "Не настроено ни одного включённого провайдера субтитров.",
+  "error.reason.SUBTITLES_PROFILE_CUTOFF_NOT_IN_PROFILE":
+    "Порог должен быть одним из языков профиля.",
+  "error.reason.SUBTITLES_PROFILE_DEFAULT_NOT_DELETABLE":
+    "Профиль субтитров по умолчанию нельзя удалить.",
+  "error.reason.SUBTITLES_PROFILE_IN_USE":
+    "Этот профиль субтитров всё ещё назначен библиотеке или тайтлу.",
+  "error.reason.SUBTITLES_PROFILE_NAME_REQUIRED":
+    "У профиля субтитров должно быть имя.",
+  "error.reason.SUBTITLES_PROFILE_NAME_TAKEN":
+    "Другой профиль субтитров уже использует это имя.",
+  "error.reason.SUBTITLES_PROFILE_NOT_FOUND": "Профиль субтитров не найден.",
   "error.reason.SUBTITLES_SIDECAR_SYMLINK_FORBIDDEN":
     "Сопутствующий файл субтитров не должен быть символической ссылкой.",
   "error.reason.SUBTITLES_SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES":
@@ -11736,6 +12130,26 @@ const ru: LocaleDictionary = {
     "Не удалось сохранить настройки доверенных прокси.",
   "mediaInfo.discIntactImport":
     "Образ диска импортируется одним файлом. Явно сопоставьте каждый записанный на диске тайтл с эпизодами.",
+  "mediaInfo.dvdNavigation.DYNAMIC_NAVIGATION":
+    "Что воспроизводит этот тайтл, решают команды диска, поэтому его содержимое неизвестно.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAINS_NOT_LINKED":
+    "Части этого тайтла связаны не в том порядке, в котором их перечисляет диск, поэтому порядок воспроизведения неизвестен.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_REVISITED":
+    "Этот тайтл возвращается к части, которую уже покинул, поэтому порядок воспроизведения неизвестен.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_LOOP":
+    "Последняя часть этого тайтла ведёт обратно в него же, поэтому у него нет чёткого конца.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_ANGLES":
+    "У этого тайтла несколько частей и несколько ракурсов камеры, поэтому порядок воспроизведения неизвестен.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_STREAMS_DIFFER":
+    "У частей этого тайтла разные дорожки или цвета субтитров, поэтому их нельзя прочитать как один тайтл.",
+  "mediaInfo.dvdNavigation.INTERACTIVE_PROGRAM_CHAIN":
+    "Этот тайтл останавливается на неподвижном кадре или воспроизводится не по порядку.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_COMMANDS":
+    "Команды диска могут изменить то, что воспроизводит этот тайтл.",
+  "mediaInfo.dvdNavigation.INTERLEAVED_ANGLES":
+    "Ракурсы камеры этого тайтла чередуются, поэтому их нельзя различить.",
+  "mediaInfo.dvdNavigation.CELL_NAVIGATION":
+    "Часть этого тайтла останавливается на неподвижном кадре или выполняет команду диска.",
   "mediaInfo.discReviewRequired": "Результаты анализа диска требуют проверки",
   "mediaInfo.discImportMovie": "Импортировать фильм",
   "mediaInfo.discSkip": "Пропустить (не назначено)",
@@ -11747,8 +12161,10 @@ const ru: LocaleDictionary = {
   "mediaInfo.discFolderHeld":
     "Автоматический импорт удерживает этот диск: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Автоматический выбор",
-  "mediaInfo.discFolderMoreTitles":
-    "{{shown}} из {{count}} тайтлов диска достаточно длинные, чтобы быть фильмом; остальные не показаны.",
+  "mediaInfo.discFolderListedTitles":
+    "{{count}} из {{total}} тайтлов диска достаточно длинные, чтобы быть фильмом; остальные не показаны.",
+  "mediaInfo.discFolderListedTitles.one":
+    "{{count}} из {{total}} тайтлов диска достаточно длинный, чтобы быть фильмом; остальные не показаны.",
   "mediaInfo.discFolderTitleFacts":
     "Главы {{chapters}} · Клипы {{clips}} · Ракурсы {{angles}}",
   "mediaInfo.discFolderAudio": "Аудио: {{tracks}}",
@@ -12320,6 +12736,18 @@ const ru: LocaleDictionary = {
     "За этим тайтлом ошибочно закреплена корневая папка библиотеки или её родительская папка. Проверьте восстановление папки тайтла в разделе «Активность». Исходные файлы сохранены; не перемещайте файлы в записанную корневую папку.",
   "pendingImports.reason.metadata_id_lookup_unresolved":
     "Поиск метаданных не смог определить внешний идентификатор этой папки; попытка повторится при следующем сканировании",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_PENDING":
+    "Метаданные этого аниме ещё собираются; следующее сканирование проверит эту папку снова",
+  "pendingImports.reason.LIBRARY_SCAN_GATEWAY_UNAVAILABLE":
+    "Служба метаданных сейчас не смогла найти идентификатор этой папки; попытка повторится при следующем сканировании",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_RECORD_UNAVAILABLE":
+    "В AniDB нет пригодной записи для идентификатора AniDB этой папки",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_ID_UNKNOWN":
+    "AniDB не знает идентификатор AniDB этой папки",
+  "pendingImports.reason.LIBRARY_SCAN_MAL_ID_UNKNOWN":
+    "Для идентификатора MyAnimeList этой папки сериал не найден",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_CREATE_DISABLED":
+    "Служба метаданных сейчас не добавляет сериалы по идентификаторам AniDB или MyAnimeList",
   "nzb.currentFile": "Текущий файл",
   "nzb.movieAvailabilityWarning": "Автоматический поиск ожидает: {{reason}}",
   "nzb.recommended": "Рекомендуется",
@@ -12581,6 +13009,10 @@ const ru: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z или Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Положительные голоса",
   "settings.ruleTestListingThumbsDown": "Отрицательные голоса",
+  "settings.ruleTestListingInfoHash": "Инфохеш",
+  "settings.ruleTestListingDetailsUrl":
+    "Ссылка на подробности (AnimeBytes или Nyaa)",
+  "settings.ruleTestListingTrackerTorrent": "Торрент на трекере",
   "settings.ruleTestListingPasswordProtected": "Защищён паролем",
   "settings.ruleTestListingUnknown": "Неизвестно",
   "settings.ruleTestListingYes": "Да",
@@ -12592,6 +13024,8 @@ const ru: LocaleDictionary = {
     "Дата публикации должна быть датой (2024-01-31), временем RFC 3339 с секундами и часовым поясом (2024-01-31T12:00:00Z) или датой RFC 2822 (Wed, 31 Jan 2024 12:00:00 +0000).",
   "settings.ruleTestListingVotesInvalid":
     "Число голосов должно быть целым неотрицательным числом.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "Инфохеш должен состоять из 40 шестнадцатеричных цифр или 32 символов base32.",
   "settings.ruleTestListingExtraInvalid":
     "Дополнительные атрибуты должны быть объектом JSON.",
   "settings.ruleTestResultRelease": "Оценённый релиз",
@@ -12651,6 +13085,14 @@ const ru: LocaleDictionary = {
     "Максимум запросов в месяц должен быть целым числом не меньше 1 или пустым.",
   "form.indexerMaxGrabsPerMonthInvalid":
     "Максимум загрузок в месяц должен быть целым числом не меньше 1 или пустым.",
+  "form.indexerMaxRequestsPerDay": "Максимум запросов в день",
+  "form.indexerMaxGrabsPerDay": "Максимум загрузок в день",
+  "form.indexerDailyLimitHelp":
+    "Дневные лимиты считаются по календарным суткам UTC и сбрасываются каждый день в 00:00 UTC.",
+  "form.indexerMaxRequestsPerDayInvalid":
+    "Максимум запросов в день должен быть целым числом не меньше 1 или пустым.",
+  "form.indexerMaxGrabsPerDayInvalid":
+    "Максимум загрузок в день должен быть целым числом не меньше 1 или пустым.",
   "form.subtitleProviderFacetsRequired":
     "Выберите хотя бы один тип содержимого. Scryer никогда не выполняет поиск через провайдера, у которого не выбран ни один тип.",
   "qualityProfile.qualityPreference": "Приоритет качества",
@@ -12825,6 +13267,43 @@ const ru: LocaleDictionary = {
   "status.episodeFilesDeleted": "Удалено файлов эпизодов: {{count}}",
   "status.mediaFileDeleteQueued": "Удаление медиафайла поставлено в очередь",
   "status.mediaFileDeleted": "Медиафайл удалён",
+  "libraryFiles.manage": "Управление файлами",
+  "libraryFiles.openTitle": "Открыть тайтл",
+  "libraryFiles.allSeasons": "Все сезоны",
+  "libraryFiles.unassignedOnly": "Только неназначенные",
+  "libraryFiles.noMatches": "Нет файлов, соответствующих этим фильтрам.",
+  "libraryFiles.clearFilters": "Сбросить фильтры",
+  "libraryFiles.selectPage": "Выбрать все файлы на этой странице",
+  "libraryFiles.deleteFiles": "Удалить файлы",
+  "libraryFiles.deleteRecycleHint":
+    "При удалении файлы перемещаются в корзину, откуда их можно восстановить. Их файлы .nfo и субтитров остаются на месте.",
+  "libraryFiles.excludedCount": "Не будет удалено: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Этот файл общий со связанным фильмом другого тайтла.",
+  "libraryFiles.excluded.preview": "Не удалось проверить удаление этого файла.",
+  "libraryFiles.excluded.folderUnknown": "Папка тайтла неизвестна.",
+  "libraryFiles.excluded.outsideFolder":
+    "Файл или его субтитры находятся вне папки тайтла.",
+  "libraryFiles.excluded.outsideRoots":
+    "Файл или папка его тайтла не находится внутри корня библиотеки.",
+  "libraryFiles.excluded.rootUnavailable":
+    "Корень библиотеки с этим файлом недоступен.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "Корзина выключена для корня библиотеки этого файла.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Перед выбором сезона выберите тайтл.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "В фильтре выбрано слишком много значений.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Выберите хотя бы один файл.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Для одного удаления выбрано слишком много файлов.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "Все выбранные файлы должны быть одного типа медиа.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Ни один из выбранных файлов нельзя удалить.",
+  "status.mediaFilesDeleteQueued":
+    "Удаление файлов ({{count}}) поставлено в очередь",
+  "status.mediaFilesDeleted": "Удалено файлов: {{count}}",
   "status.renameQueued":
     "Переименование выполняется в фоновом режиме; ход выполнения отображается в разделе «Активность».",
   "status.searchResultsExpired":
@@ -12906,7 +13385,7 @@ const ru: LocaleDictionary = {
   "setup.addMediaFolder": "Добавить папку",
   "setup.removeMediaFolder": "Убрать папку",
   "setup.mediaPathsNoneChosen":
-    "Папки не выбраны, поэтому в этой библиотеке останутся прежние папки.",
+    "Папка не выбрана, поэтому эта библиотека останется без изменений.",
   "setup.applyingImport": "Применение импорта…",
   "setup.applyingImportDetail":
     "Импортированное состояние отслеживания записывается в ваши библиотеки. Процесс продолжится, даже если вы покинете страницу.",
@@ -13886,6 +14365,8 @@ const ru: LocaleDictionary = {
   "uiText.line": "Строка",
   "uiText.streamLive": "В реальном времени",
   "uiText.streamDisconnected": "Отключено",
+  "uiText.liveTailNotice":
+    "В режиме реального времени показаны последние строки ({{shown}}) из записей в буфере ({{buffered}}). Приостановите вывод или примените фильтр, чтобы просмотреть более раннюю историю.",
   "uiText.shown": "показано ·",
   "uiText.matching": "соответствует фильтру",
   "uiText.noLogsAvailableYet": "Журналы пока недоступны.",
@@ -14004,11 +14485,13 @@ const ru: LocaleDictionary = {
   "calendar.type.anime": "Аниме",
   "calendar.type.movie": "Фильм",
   "calendar.type.series": "Сериал",
+  "calendar.notReleased": "Ещё не вышел",
   "calendar.seasonEpisode": "Сезон {{season}}, эпизод {{episode}}",
   "calendar.episode": "Эпизод {{episode}}",
   "calendar.library": "Библиотека: {{library}}",
   "calendar.typeLabel": "Тип: {{type}}",
   "calendar.notMonitored": "(Не отслеживается)",
+  "calendar.watchOptionsFor": "Варианты просмотра: {{title}}",
   "calendar.dateAtTime": "{{date}} в {{time}}",
   "oauth.ui.OAuth_application_updated": "Приложение OAuth обновлено.",
   "oauth.ui.OAuth_application_created": "Приложение OAuth создано.",
@@ -14235,27 +14718,20 @@ const ru: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Запуск пользовательского скрипта по его собственному расписанию.",
   "jobs.builtinText.Manual_only": "Только вручную",
-  "jobs.builtinText.Every_2_hours": "Каждые 2 часа",
-  "jobs.builtinText.Every_6_hours": "Каждые 6 часов",
-  "jobs.builtinText.Every_8_hours": "Каждые 8 часов",
-  "jobs.builtinText.Every_12_hours": "Каждые 12 часов",
-  "jobs.builtinText.Every_24_hours": "Каждые 24 часа",
-  "jobs.builtinText.Every_15_minutes": "Каждые 15 минут",
-  "jobs.builtinText.Every_hour": "Каждый час",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Ежедневно в настроенное местное время",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Динамическая проверка рекомендаций с обязательным ежедневным запуском",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "Каждые 30 минут, с 02:00 до 06:00 по местному времени сервера",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, с {{start}} до {{end}} по местному времени сервера",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Повторная оценка при синхронизации RSS",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "По расписанию каждого индексатора, целевой интервал — 15 минут",
+  "jobs.scheduleText.indexerPaced":
+    "По расписанию каждого индексатора, целевой интервал — {{minutes}} минут",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "С интервалом из настроек субтитров",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "По настройкам синхронизации наложений, с 03:00 до 09:00 по местному времени сервера",
+  "jobs.scheduleText.overlaySettings":
+    "По настройкам синхронизации наложений, с {{start}} до {{end}} по местному времени сервера",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Кодирование ожидающих изображений. Ручной запуск не ограничен ночным окном. Ожидание изображений для обработки.",
   "providerConfig.Known_provider": "Известный провайдер",
@@ -14324,6 +14800,7 @@ const ru: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Управление субтитрами",
   "permissions.selectAll": "Выбрать всё",
   "permissions.unselectAll": "Снять всё",
+  "permissions.includedBy": "Входит в право «{{permission}}»",
   "permissions.facet.MOVIE": "Фильмы",
   "permissions.facet.SERIES": "Сериалы",
   "permissions.facet.ANIME": "Аниме",
@@ -14347,6 +14824,10 @@ const ru: LocaleDictionary = {
     "Кодирование ожидающих изображений. Ручной запуск не ограничен ночным окном. Ожидание ночного окна.",
   "jobs.artworkWait.scan":
     "Кодирование ожидающих изображений. Ручной запуск не ограничен ночным окном. Ожидание завершения сканирования библиотек.",
+  "jobs.artworkWait.retry":
+    "Кодирование ожидающих изображений. Ручной запуск не ограничен ночным окном. Повтор через минуту после ошибки задания.",
+  "jobs.artworkWait.repeatedErrors":
+    "Кодирование ожидающих изображений. Ручной запуск не ограничен ночным окном. Ожидание следующего окна или новых изображений после повторных ошибок задания.",
   "auth.mfaVerify": "Подтвердить",
   "auth.mfaVerifying": "Проверка",
   "oauth.authorizeClient": "Разрешить доступ для «{{name}}»",
@@ -14433,6 +14914,10 @@ const ru: LocaleDictionary = {
   "pendingImports.conflict.leftoverFiles": "Остальные файлы",
   "pendingImports.conflict.renamedFiles": "Переименовано: {{count}}",
   "pendingImports.conflict.filesBytes": "Файлов: {{count}} · {{bytes}}",
+  "pendingImports.conflict.filesBytes.one": "{{count}} файл · {{bytes}}",
+  "pendingImports.conflict.filesBytes.few": "{{count}} файла · {{bytes}}",
+  "pendingImports.conflict.filesBytes.many": "{{count}} файлов · {{bytes}}",
+  "pendingImports.conflict.filesBytes.other": "{{count}} файла · {{bytes}}",
   "pendingImports.conflict.apply": "Применить разрешение",
   "pendingImports.conflict.permanentTitle": "Удалить файлы безвозвратно?",
   "pendingImports.conflict.permanentDescription":
@@ -14494,6 +14979,10 @@ const ru: LocaleDictionary = {
     "Эта версия NZBGet слишком старая. Scryer требуется NZBGet 12.0 или новее.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
     "Проверка подключения к клиенту загрузки не пройдена.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE":
+    "Не удаётся использовать папку из настроек клиента загрузки. Убедитесь, что это полный путь к существующей папке, к которой у Scryer есть доступ.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
+    "Папка только для чтения из настроек клиента загрузки находится внутри папки, которую клиент может изменять. Выберите непересекающиеся папки.",
   "error.reason.INTERFACE_DISCOVERY_SECTION_BLANK":
     "Выберите раздел обзора, который нужно открыть.",
   "settings.publicUrlBindPending": "Адрес прослушивания после перезапуска",
@@ -14539,6 +15028,21 @@ const ru: LocaleDictionary = {
   "dashboard.recycleBinWindow": "Ближайшие 72 часа",
   "dashboard.recycleBinDueNow": "Уже пора",
   "dashboard.recycleBinDueIn": "Через {{hours}} ч",
+  "dashboard.panel.transcodingDescription":
+    "Перекодируемые файлы, сколько ожидает или завершилось ошибкой и сколько обработчиков в сети.",
+  "dashboard.transcodingEmpty": "Ничего не перекодируется и не ожидает.",
+  "dashboard.transcodingOff": "Перекодирование отключено.",
+  "dashboard.transcodingWorkers": "Обработчики в сети: {{online}} из {{total}}",
+  "dashboard.moreRows": "И ещё {{count}}",
+  "dashboard.discReading": "Чтение дисков",
+  "dashboard.panel.discReadingDescription":
+    "Диски, которые читаются и импортируются, те, что требуют вашего внимания, и диски, ожидающие проверки.",
+  "dashboard.discReadingEmpty": "Ни один диск не читается и не импортируется.",
+  "dashboard.discReadingMore":
+    "Остальные импорты показаны в разделе «Оптические диски».",
+  "dashboard.discReadingWaiting": "Ожидает проверки",
+  "dashboard.discReadingStart": "Начать импорт",
+  "dashboard.discReadingInsert": "Верните диск в привод",
   "dashboard.lifecycleUpcoming": "Предстоящие действия жизненного цикла",
   "dashboard.panel.lifecycleUpcomingDescription":
     "Действия, которые включённые правила жизненного цикла скоро выполнят, начиная с ближайших. Добавьте блок несколько раз, чтобы следить за разными действиями.",
@@ -14674,6 +15178,24 @@ const ru: LocaleDictionary = {
   "discovery.section.hideRequested": "Скрыть запрошенные",
   "discovery.section.empty": "Нет тайтлов, подходящих под эти фильтры.",
   "discovery.section.loadMore": "Загрузить ещё",
+  "discovery.panel.inLibrary": "В вашей библиотеке",
+  "discovery.panel.watchTrailer": "Смотреть трейлер",
+  "discovery.panel.becauseOf": "Рекомендовано из-за: {{titles}}",
+  "discovery.panel.partOfCollection": "Входит в коллекцию «{{collection}}»",
+  "discovery.panel.detailFailed":
+    "Не удалось загрузить дополнительные сведения об этом тайтле.",
+  "discovery.panel.seasonCount": "Сезонов: {{count}}",
+  "discovery.panel.titleUnavailable":
+    "В рекомендациях пока нет сведений об этом тайтле.",
+  "discovery.panel.collectionFilms": "Ещё из коллекции «{{collection}}»",
+  "discovery.panel.collectionFilmsFailed":
+    "Не удалось загрузить остальные фильмы.",
+  "discovery.panel.whereToWatch": "Где смотреть",
+  "discovery.panel.watchStream": "По подписке",
+  "discovery.panel.watchRent": "Аренда",
+  "discovery.panel.watchBuy": "Покупка",
+  "discovery.panel.watchAttribution":
+    "Данные о доступности предоставлены JustWatch.",
   "discovery.section.preferenceSaveFailed":
     "Не удалось сохранить настройку сетки.",
   "title.contextReleaseSearchUnroutable.noUsenetClient":
@@ -14824,15 +15346,21 @@ const ru: LocaleDictionary = {
   "tours.onboarding.welcome.title": "Добро пожаловать в Scryer",
   "tours.onboarding.welcome.body":
     "Scryer находит, скачивает и упорядочивает ваши фильмы, сериалы и аниме. Вот короткая экскурсия; её можно пропустить в любой момент.",
+  "tours.onboarding.welcome.requesterBody":
+    "Найдите, что посмотреть, и отправьте запрос. Вот краткий обзор; его можно пропустить в любой момент.",
   "tours.onboarding.search.title": "Ищите что угодно",
   "tours.onboarding.search.body":
     "Находите тайтл, настройку или действие откуда угодно. Нажмите ⌘K или Ctrl+K, чтобы открыть поиск с клавиатуры.",
+  "tours.onboarding.search.requesterBody":
+    "Находите и запрашивайте тайтлы откуда угодно. Нажмите ⌘K или Ctrl+K, чтобы открыть поиск с клавиатуры.",
   "tours.onboarding.libraries.title": "Ваши библиотеки",
   "tours.onboarding.libraries.body":
     "У фильмов, сериалов и аниме своя библиотека: что у вас есть, чего не хватает и что уже в пути.",
   "tours.onboarding.discover.title": "Находите и запрашивайте",
   "tours.onboarding.discover.body":
     "Смотрите рекомендации на основе ваших библиотек, запрашивайте тайтлы и следите за каждым запросом в разделе «Запросы».",
+  "tours.onboarding.discover.requesterBody":
+    "Просматривайте рекомендации, запрашивайте тайтлы и следите за каждым запросом в разделе «Мои запросы».",
   "tours.onboarding.lists.title": "Списки",
   "tours.onboarding.lists.body":
     "Подписывайтесь на списки из таких источников, как Trakt или ваш список Plex Watchlist. Scryer синхронизирует их и добавляет или запрашивает их тайтлы за вас.",
@@ -15125,6 +15653,7 @@ const ru: LocaleDictionary = {
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "Звук",
   "settings.overlays.badgeKindEdition": "Издание",
+  "settings.overlays.badgeKindGenre": "Жанр",
   "settings.overlays.badgeKindStatus": "Статус сериала",
   "settings.overlays.badgeKindRatings": "Рейтинги",
   "settings.overlays.ratingSources": "Источники",
@@ -15203,6 +15732,24 @@ const ru: LocaleDictionary = {
   "settings.overlays.conditionNever": "Никогда",
   "settings.overlays.editionValuesHelp":
     "Названия изданий через запятую, например Director's Cut, Extended. Оставьте «Показывать, когда» пустым, чтобы показывать для любого издания. Скрытие важнее.",
+  "settings.overlays.genreValuesHelp":
+    "Названия жанров так, как их показывает Scryer, через запятую, например Science Fiction, Comedy. Оставьте «Показывать, когда» пустым, чтобы показывать для любого жанра. Скрытие важнее.",
+  "settings.overlays.badgeKindContentRating": "Возрастной рейтинг",
+  "settings.overlays.badgeKindNetwork": "Телеканал",
+  "settings.overlays.badgeKindStudio": "Студия",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Оригинальный проект стримингового сервиса",
+  "settings.overlays.badgeKindAspectRatio": "Соотношение сторон",
+  "settings.overlays.badgeKindFrameRate": "Частота кадров",
+  "settings.overlays.badgeKindBitDepth": "Глубина цвета",
+  "settings.overlays.conditionFieldOriginalLanguage": "Язык оригинала",
+  "settings.overlays.conditionFieldCountry": "Страна",
+  "settings.overlays.conditionFieldUserTag": "Тег",
+  "settings.overlays.conditionFieldList": "Список",
+  "settings.overlays.namesValuesHelp":
+    "Названия так, как их показывает Scryer, через запятую, например HBO, A24. Оставьте «Показывать, когда» пустым, чтобы показывать для любого значения. Скрытие важнее.",
+  "settings.overlays.codeValuesHelp":
+    "Коды из двух или трёх букв через запятую, например en, ja. Оставьте «Показывать, когда» пустым, чтобы показывать для любого значения. Скрытие важнее.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Ширина",
@@ -15512,7 +16059,7 @@ const ru: LocaleDictionary = {
   "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
     "Единственные длинные тайтлы на этом диске останавливаются на неподвижном кадре или ждут ввода.",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
-    "Этот диск не Blu-ray. В файл фильма можно преобразовать только диски Blu-ray.",
+    "Этот диск не Blu-ray и не DVD. В файл фильма можно преобразовать только диски Blu-ray и DVD.",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "Диск превращается в файл фильма. Импорт продолжится, когда это закончится.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -15535,6 +16082,10 @@ const ru: LocaleDictionary = {
     "Диск этой загрузки уже поместил файл фильма в библиотеку, поэтому другие фильмы с него не копируются. Файл в библиотеке сохраняется.",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "Эта загрузка уже поместила этот фильм в библиотеку, поэтому фильм, скопированный с её диска, повторно не импортирован. Файл в библиотеке сохранён.",
+  "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE":
+    "Номер файла указывает на одну серию, но в его имени стоит название другой серии этого сериала. Назначьте правильную серию в ручном импорте.",
+  "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
+    "Папка назначения изменилась во время размещения файла, поэтому файл не добавлен в библиотеку. Импорт будет повторён.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "У этого тайтла нет такого профиля качества, или он отключён для этого тайтла.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
@@ -15663,6 +16214,8 @@ const ru: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Не удалось сохранить выбор профиля качества.",
   "qualityProfiles.title.useLibrary": "Использовать настройку библиотеки",
+  "rename.blocked.episodeTypeUnknown":
+    "Этот файл содержит эпизод типа, неизвестного этой версии Scryer, поэтому он сохраняет текущее имя.",
   "rename.blocked.qualityProfileNamesUnavailable":
     "Не удалось прочитать названия профилей качества этого тайтла, поэтому его файлы сохраняют текущие имена.",
   "settings.renameFunctionQualityProfileTitle": "Профиль качества",
@@ -15691,6 +16244,11 @@ const ru: LocaleDictionary = {
   "transcoding.localWorker.heading": "Обработчик этого компьютера",
   "transcoding.localWorker.notStarted": "Ещё не запущен",
   "transcoding.localWorker.restartingAt": "Перезапуск в {{time}}.",
+  "transcoding.localWorker.restart": "Перезапустить обработчик",
+  "transcoding.localWorker.restartStarted": "Обработчик перезапускается.",
+  "transcoding.localWorker.restartConfirmTitle": "Перезапустить обработчик?",
+  "transcoding.localWorker.restartConfirm":
+    "Он выполняет задание. Задание вернётся в очередь и начнётся заново.",
   "transcoding.localWorker.exit.ended": "Он остановился.",
   "transcoding.localWorker.exit.usage":
     "Он остановился: он отклонил аргументы, с которыми его запустил Scryer.",
@@ -15700,10 +16258,18 @@ const ru: LocaleDictionary = {
     "Он остановился: не удалось использовать его рабочую папку.",
   "transcoding.localWorker.exit.scratchLocked":
     "Он остановился: его рабочую папку использует другой процесс обработчика.",
+  "transcoding.localWorker.exit.notEnrolled":
+    "Он остановился: он не зарегистрирован в Scryer.",
+  "transcoding.localWorker.exit.refused":
+    "Он остановился: Scryer отклонил его.",
+  "transcoding.localWorker.exit.coreNotTrusted":
+    "Он остановился: ответил не тот Scryer, в котором он зарегистрирован.",
   "transcoding.localWorker.exit.failed":
     "Он остановился после ошибки. Подробности в журнале Scryer.",
   "transcoding.localWorker.exit.killed":
     "Он был внезапно остановлен. Подробности в журнале Scryer.",
+  "transcoding.localWorker.exit.linkTimeout":
+    "Scryer остановил его: он вовремя не ответил по каналу связи.",
   "transcoding.localWorker.exit.startFailed":
     "Его не удалось запустить. Подробности в журнале Scryer.",
   "transcoding.managedFfmpeg.title": "ffmpeg от Scryer",
@@ -15719,6 +16285,8 @@ const ru: LocaleDictionary = {
   "transcoding.managedFfmpeg.check": "Проверить обновления",
   "transcoding.managedFfmpeg.install": "Установить ffmpeg {{version}}",
   "transcoding.managedFfmpeg.update": "Обновить до {{version}}",
+  "transcoding.managedFfmpeg.outdated":
+    "ffmpeg от Scryer {{installed}} слишком стар, чтобы читать диски, показывать их меню и создавать предпросмотры. Остальные перекодирования он по-прежнему выполняет. Для работы с дисками обновите до {{required}}.",
   "transcoding.managedFfmpeg.installStarted":
     "ffmpeg от Scryer устанавливается в фоне.",
   "transcoding.managedFfmpeg.updateStarted":
@@ -15780,6 +16348,62 @@ const ru: LocaleDictionary = {
     "ffmpeg {{version}} от Scryer загружен, но сообщает версию старше, чем нужна Scryer, поэтому не используется. По-прежнему используется {{kept}}.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Не удалось установить ffmpeg от Scryer. Подробности — в журнале сервера.",
+  "transcoding.managedWorker.heading": "Воркер перекодирования",
+  "transcoding.managedWorker.install": "Установить воркер {{version}}",
+  "transcoding.managedWorker.installStarted":
+    "Воркер перекодирования устанавливается в фоне.",
+  "transcoding.managedWorker.updateStarted":
+    "Воркер перекодирования обновляется в фоне.",
+  "transcoding.managedWorker.autoUpdateHelp":
+    "Устанавливать новые версии воркера перекодирования по мере выхода. Установленный воркер используется, пока новый не будет проверен.",
+  "transcoding.managedWorker.binaryMissing":
+    "Воркер этой версии отсутствует. Переустановите его, чтобы снова перекодировать на этой машине.",
+  "transcoding.managedWorker.waiting":
+    "Задания перекодирования для этой машины ждут, пока воркер не будет установлен.",
+  "transcoding.managedWorker.unavailable":
+    "Для этой платформы воркер перекодирования не собирается.",
+  "transcoding.managedWorker.outdated":
+    "Воркер {{installed}} старше {{required}} — версии, которая нужна этой версии Scryer, поэтому он не запускается. Установите {{required}}, чтобы перекодировать на этом компьютере.",
+  "transcoding.refusal.managedWorkerNotInstalled":
+    "Воркер перекодирования не установлен.",
+  "transcoding.refusal.localWorkerSwitchedOff":
+    "Перекодирование на этом компьютере выключено, поэтому перезапускать нечего.",
+  "transcoding.refusal.localWorkerNoScratch":
+    "У Scryer нет рабочей папки для перекодирования, поэтому обработчик этого компьютера не может работать.",
+  "transcoding.refusal.managedWorkerInstallInProgress":
+    "Установка или обновление воркера перекодирования уже выполняется.",
+  "transcoding.refusal.managedWorkerAlreadyInstalled":
+    "Воркер перекодирования уже установлен. Чтобы изменить его, используйте обновление.",
+  "transcoding.refusal.managedWorkerNoUpdate":
+    "Более новая версия воркера перекодирования неизвестна.",
+  "transcoding.refusal.managedWorkerReleaseUnreachable":
+    "Не удалось скачать версию воркера перекодирования. Повторите попытку позже.",
+  "transcoding.refusal.managedWorkerSignatureInvalid":
+    "Не удалось проверить подпись версии воркера перекодирования, поэтому ничего не установлено.",
+  "transcoding.refusal.managedWorkerManifestInvalid":
+    "Scryer не может прочитать манифест версии воркера перекодирования, поэтому ничего не установлено.",
+  "transcoding.refusal.managedWorkerArchiveMismatch":
+    "Скачанный архив воркера перекодирования не соответствует своей версии, поэтому ничего не установлено.",
+  "transcoding.refusal.managedWorkerArchiveUnsafe":
+    "Архив воркера перекодирования содержит небезопасную запись, поэтому ничего не установлено.",
+  "transcoding.refusal.managedWorkerBinaryMismatch":
+    "Программа в архиве воркера перекодирования не соответствует своей версии, поэтому ничего не установлено.",
+  "transcoding.refusal.managedWorkerWriteFailed":
+    "Не удалось сохранить воркер перекодирования на этой машине.",
+  "transcoding.refusal.managedWorkerVerificationNotCompiled":
+    "Эта сборка Scryer не может проверять версии воркера перекодирования, поэтому не устанавливает их.",
+  "transcoding.refusal.managedWorkerGlibcTooOld":
+    "Этой сборке воркера перекодирования нужна glibc {{required}} или новее, а на этой машине glibc {{host}}, поэтому ничего не установлено.",
+  "transcoding.refusal.managedWorkerInstallFailed":
+    "Не удалось установить воркер перекодирования. Подробности в журнале сервера.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
+    "Воркер перекодирования {{version}} скачан, но не запустился, поэтому не установлен.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
+    "Воркер перекодирования {{version}} скачан, но не запустился, поэтому не используется. {{kept}} остаётся в работе.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersion":
+    "Воркер перекодирования {{version}} скачан, но сообщает другую версию, поэтому не установлен.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersionKept":
+    "Воркер перекодирования {{version}} скачан, но сообщает другую версию, поэтому не используется. {{kept}} остаётся в работе.",
   "transcoding.settings.addWindow": "Добавить окно",
   "transcoding.settings.allowedAlways": "Перекодирование сейчас разрешено.",
   "transcoding.settings.allowedUntil":
@@ -15798,7 +16422,7 @@ const ru: LocaleDictionary = {
   "transcoding.settings.saved": "Настройки перекодирования сохранены.",
   "transcoding.settings.schedule": "Расписание",
   "transcoding.settings.scheduleHelp":
-    "Перекодирование выполняется только в этих окнах, по местному времени этого экземпляра.",
+    "Перекодирование выполняется только в этих окнах, по местному времени этого экземпляра. Обработчику можно задать собственное расписание.",
   "transcoding.settings.windowEnd": "Конец",
   "transcoding.settings.windowHelp":
     "Окно, конец которого не позже начала, переходит через полночь; одинаковые начало и конец означают полные 24 часа от начала.",
@@ -15834,13 +16458,13 @@ const ru: LocaleDictionary = {
   "transcoding.profile.kindHelp.ENCODE":
     "Перекодировать видео, аудио или и то и другое.",
   "transcoding.profile.kindHelp.REMUX":
-    "Скопировать диск Blu-ray в один файл MKV. Ничего не перекодируется, а остальные файлы не затрагиваются.",
+    "Скопировать диск Blu-ray или DVD в один файл MKV. Ничего не перекодируется, а остальные файлы не затрагиваются.",
   "transcoding.profile.videoOffHelp":
     "Когда выключено, видео копируется без изменений.",
   "transcoding.profile.audioOffHelp":
     "Когда выключено, каждая звуковая дорожка копируется без изменений.",
   "transcoding.profile.appliesTo": "Применяется к",
-  "transcoding.profile.blurayDiscs": "Диски Blu-ray",
+  "transcoding.profile.blurayDiscs": "Диски Blu-ray и DVD",
   "transcoding.profile.remuxDiscs": "Копируются в один MKV",
   "transcoding.profile.otherFiles": "Любой другой файл",
   "transcoding.profile.otherFilesLeft": "Остаётся как есть",
@@ -15986,6 +16610,38 @@ const ru: LocaleDictionary = {
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR сохранён, без метаданных мастеринга",
   "transcoding.record.hdr.TONE_MAPPED": "HDR преобразован в SDR",
+  "transcoding.record.fields": "Чересстрочность",
+  "transcoding.record.fields.PROGRESSIVE": "Прогрессивное, без изменений",
+  "transcoding.record.fields.SOFT_TELECINE":
+    "Фильм с флагами pulldown, без изменений",
+  "transcoding.record.fields.HARD_TELECINE":
+    "Фильм с телесине, обратное телесине к частоте кадров фильма",
+  "transcoding.record.fields.INTERLACED":
+    "Чересстрочное, устранено с частотой полей",
+  "transcoding.record.fields.MIXED":
+    "Смешанное или неясное, устранено с частотой полей",
+  "transcoding.record.fields.UNKNOWN": "Неизвестно этой версии",
+  "transcoding.record.filmRate.APPLIED":
+    "Фильм с флагами pulldown, приведён к частоте кадров фильма",
+  "transcoding.record.filmRate.UNKNOWN":
+    "Фильм с флагами pulldown, результат неизвестен этой версии",
+  "transcoding.record.filmRate.KEPT.NO_FIRST_FRAME":
+    "Фильм с флагами pulldown, сохранены временные метки источника: у первого кадра нет временной метки",
+  "transcoding.record.filmRate.KEPT.NO_TIME":
+    "Фильм с флагами pulldown, сохранены временные метки источника: у одного из кадров нет временной метки",
+  "transcoding.record.filmRate.KEPT.UNEVEN_STEP":
+    "Фильм с флагами pulldown, сохранены временные метки источника: один из кадров показывается не 2 и не 3 поля",
+  "transcoding.record.filmRate.KEPT.OFF_RATE":
+    "Фильм с флагами pulldown, сохранены временные метки источника: один из кадров не соответствует частоте кадров фильма",
+  "transcoding.record.filmRate.KEPT.UNREAD":
+    "Фильм с флагами pulldown, сохранены временные метки источника: не удалось прочитать временные метки кадров",
+  "transcoding.record.filmRate.KEPT.OUT_OF_TIME":
+    "Фильм с флагами pulldown, сохранены временные метки источника: чтение всех кадров заняло слишком много времени",
+  "transcoding.record.filmRate.KEPT.COMPARISON":
+    "Фильм с флагами pulldown, сохранены временные метки источника: сравнения сохраняют временные метки источника",
+  "transcoding.record.filmRate.KEPT.UNKNOWN":
+    "Фильм с флагами pulldown, сохранены временные метки источника: причина неизвестна этой версии",
+  "transcoding.record.filmRate.atFrame": "{{reason}} (кадр {{frame}})",
   "transcoding.record.bitDepth.SOURCE": "Как у источника",
   "transcoding.record.sourceBitDepth": "Разрядность источника",
   "transcoding.record.bits": "{{count}} бит",
@@ -16242,6 +16898,8 @@ const ru: LocaleDictionary = {
     "У окна {{window}} недопустимое время начала или конца.",
   "transcoding.refusal.windowWithoutDays":
     "Для окна {{window}} не выбраны дни.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Здесь можно задать только собственные окна обработчика.",
   "transcoding.refusal.workerAlreadyRevoked": "Этот обработчик уже отозван.",
   "transcoding.refusal.workerLimitReached":
     "Можно зарегистрировать не более {{max}} обработчиков.",
@@ -16265,6 +16923,10 @@ const ru: LocaleDictionary = {
     "Часы обработчика расходятся с часами Scryer сильнее, чем допускает соединение.",
   "transcoding.health.sourceGuardUnavailable":
     "Обработчик не смог защитить чтение исходных файлов через ffmpeg, поэтому не принимает задания.",
+  "transcoding.health.probing":
+    "Обработчик запускается и ещё проверяет рабочую папку и ffmpeg. Он получит задания, когда проверки завершатся.",
+  "transcoding.health.paused":
+    "Обработчик приостановлен на своём компьютере. Он не получит новых заданий, пока его там не возобновят.",
   "transcoding.health.ffmpegTooOld":
     "ffmpeg {{release}} обработчика старше {{minimum}} — самой старой версии, которую использует Scryer, поэтому он не получает заданий.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16287,8 +16949,14 @@ const ru: LocaleDictionary = {
   "transcoding.workers.holdsJob": "Удерживает задание",
   "transcoding.workers.tokenExpires": "Токен истекает {{time}}",
   "transcoding.workers.lastSeen": "Последний раз на связи {{time}}",
+  "transcoding.workers.lastSeenLabel": "Последний раз на связи",
+  "transcoding.workers.linkProtocol": "Протокол связи",
+  "transcoding.workers.health": "Состояние",
+  "transcoding.workers.healthOk": "О проблемах не сообщалось",
+  "transcoding.workers.lastExit": "Последняя остановка",
   "transcoding.workers.busy": "Кодирует",
   "transcoding.workers.idle": "Простаивает",
+  "transcoding.workers.startingUp": "Запускается",
   "transcoding.workers.takesNoJobs": "Не получает заданий",
   "transcoding.workers.rename": "Переименовать",
   "transcoding.workers.revoke": "Отозвать",
@@ -16314,6 +16982,7 @@ const ru: LocaleDictionary = {
   "transcoding.workers.memory": "Память",
   "transcoding.workers.scratch": "Рабочее пространство",
   "transcoding.workers.scratchFreeOfTotal": "Свободно {{free}} из {{total}}",
+  "transcoding.workers.scratchKept": "{{kept}} сохранено от чтения дисков",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "Не найден",
   "transcoding.workers.ffmpegNoRelease": "Без номера версии",
@@ -16322,6 +16991,11 @@ const ru: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.PATH": "Найден в системном пути",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Сборка Jellyfin",
   "transcoding.workers.ffmpegSource.UNKNOWN": "Источник неизвестен",
+  "transcoding.workers.ffmpegBuild.CURRENT": "Сборка Scryer",
+  "transcoding.workers.ffmpegBuild.OUTDATED":
+    "Сборка Scryer, слишком старая для дисков и меню",
+  "transcoding.workers.ffmpegBuild.OUTSIDE":
+    "Сторонняя сборка, без дисков и меню",
   "transcoding.workers.encoders": "Кодировщики",
   "transcoding.workers.hardwareEncoders": "Аппаратные кодировщики",
   "transcoding.workers.standing.behind": "Доступно обновление: {{version}}",
@@ -16489,7 +17163,7 @@ const ru: LocaleDictionary = {
   "transcoding.refusal.sshHostProxyDisabled":
     "Включи прокси, прежде чем включать этот хост.",
   "transcoding.refusal.sshHostFfmpegPathInvalid":
-    "Укажи имя программы, например ffmpeg, или полный путь длиной не больше {{max}} символов.",
+    "Укажи полный путь длиной не больше {{max}} символов или оставь поле пустым для ffmpeg, который поставляется с обработчиком.",
   "transcoding.refusal.sshHostScratchDirRequired":
     "Укажи папку на хосте для результата кодирования.",
   "transcoding.refusal.sshHostScratchDirInvalid":
@@ -16504,6 +17178,8 @@ const ru: LocaleDictionary = {
     "Обработчик использует версию связи, которую этот Scryer не поддерживает. Установите подходящий scryer-transcode-worker.",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "Не удалось установить связь с обработчиком.",
+  "transcoding.refusal.startedWorkerLinkTimeout":
+    "Обработчик вовремя не ответил по каналу связи.",
   "transcoding.refusal.startedWorkerNotFound":
     "Scryer не запускает этот обработчик.",
   "transcoding.refusal.sshWorkerStreamsMissing":
@@ -16520,6 +17196,11 @@ const ru: LocaleDictionary = {
     "Обработчик не смог использовать рабочую папку.",
   "transcoding.refusal.sshWorkerScratchLocked":
     "Рабочую папку использует другой обработчик.",
+  "transcoding.refusal.sshWorkerNotEnrolled":
+    "Обработчик не зарегистрирован в Scryer.",
+  "transcoding.refusal.sshWorkerRefused": "Scryer отклонил обработчик.",
+  "transcoding.refusal.sshWorkerCoreNotTrusted":
+    "Ответил не тот Scryer, в котором зарегистрирован обработчик.",
   "transcoding.refusal.sshWorkerStreamNotClean":
     "Что-то на хосте вывело текст до запуска обработчика, обычно файл запуска оболочки. Сделайте так, чтобы без терминала он ничего не выводил.",
   "transcoding.refusal.sshWorkerFailed": "Обработчик завершился с ошибкой.",
@@ -16554,6 +17235,16 @@ const ru: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Путь в Scryer",
   "transcoding.mappings.hostPath": "Путь на этой машине",
   "transcoding.mappings.path": "Путь",
+  "transcoding.workerSchedule.title": "Расписание для {{name}}",
+  "transcoding.workerSchedule.help":
+    "Когда этому обработчику разрешено кодирование. Приостановка перекодирования по-прежнему останавливает все обработчики, а чтение дисков выполняется в любое время.",
+  "transcoding.workerSchedule.followInstance": "По расписанию экземпляра",
+  "transcoding.workerSchedule.ownWindows": "Собственные окна",
+  "transcoding.workerSchedule.always": "Разрешено всегда",
+  "transcoding.workerSchedule.noWindows":
+    "Окон пока нет: добавьте хотя бы одно.",
+  "transcoding.workerSchedule.outside": "Сейчас вне расписания",
+  "transcoding.workerSchedule.outsideUntil": "Вне расписания до {{time}}",
   "transcoding.threads.open": "Потоки CPU",
   "transcoding.threads.openCount": "Потоки CPU: {{count}}",
   "transcoding.threads.title": "Потоки CPU для {{name}}",
@@ -16596,10 +17287,10 @@ const ru: LocaleDictionary = {
   "transcoding.sshHosts.proxyHelp": "Показаны только прокси SSH-туннеля.",
   "transcoding.sshHosts.ffmpegPath": "Путь к ffmpeg",
   "transcoding.sshHosts.ffmpegPathHelp":
-    "Имя программы из PATH хоста или полный путь. Оставь пустым для ffmpeg.",
+    "Оставь пустым для ffmpeg, который поставляется с обработчиком. Любому другому ffmpeg нужен полный путь, он не поддерживается и не работает с дисками и меню.",
   "transcoding.sshHosts.workerPath": "Путь к обработчику",
   "transcoding.sshHosts.workerPathHelp":
-    "Полный путь к исполняемому файлу scryer-transcode-worker на хосте, например /usr/local/bin/scryer-transcode-worker.",
+    "Полный путь к исполняемому файлу scryer-transcode-worker на хосте, например /opt/scryer-transcode/scryer-transcode-worker. Держи рядом остальное содержимое архива выпуска, включая папку ffmpeg.",
   "transcoding.sshHosts.scratchDir": "Рабочая папка",
   "transcoding.sshHosts.scratchDirHelp":
     "Папка на хосте, куда кодирование записывает результат.",
@@ -16642,6 +17333,1163 @@ const ru: LocaleDictionary = {
     "Сервер изображений больше не отдаёт это изображение. Выберите другое.",
   "titleArtwork.refusal.fetchFailed":
     "Сейчас не удалось получить это изображение. Ничего не изменено; повторите попытку чуть позже.",
+  "wanted.tabSubtitles": "Субтитры",
+  "subtitleMissing.noItems":
+    "Ни одному отслеживаемому файлу не нужны недостающие субтитры.",
+  "subtitleMissing.loadFailed": "Не удалось загрузить файлы без субтитров.",
+  "subtitleMissing.totalCount": "Файлы без субтитров: {{count}}",
+  "subtitleMissing.searchSelected": "Искать выбранные ({{count}})",
+  "subtitleMissing.searchAll": "Искать все",
+  "subtitleMissing.searchAllHint":
+    "Ищет в фоне первые 1000 файлов этого списка.",
+  "subtitleMissing.selectPage": "Выбрать все файлы на этой странице",
+  "subtitleMissing.selectFile": "Выбрать {{name}}",
+  "subtitleMissing.columnFile": "Файл",
+  "subtitleMissing.columnMissing": "Недостающие языки",
+  "subtitleMissing.stateSearchDue": "Поиск ожидается",
+  "subtitleMissing.stateNothingFound":
+    "Пока ничего не найдено; следующий поиск {{time}}",
+  "subtitleMissing.selectionInvalid":
+    "Выберите от одного до 1000 файлов из этого списка.",
+  "subtitleMissing.alreadyRunning": "Поиск субтитров уже выполняется.",
+  "subtitle.titleProfileHeading": "Профиль субтитров",
+  "subtitle.titleProfileHelp":
+    "Языки субтитров, которые ищутся для этого тайтла.",
+  "subtitle.titleProfileFromLibrary": "Профиль библиотеки",
+  "subtitle.titleProfileFromLibraryNamed": "Профиль библиотеки ({{name}})",
+  "subtitle.titleProfileSaveFailed": "Не удалось изменить профиль субтитров.",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID":
+    "Этот список устарел. Загрузите его заново.",
+  "settings.sub.upgradeEnabled": "Улучшать субтитры без полного совпадения",
+  "settings.sub.upgradeEnabledHelp":
+    "Каждые 12 часов заново ищет лучшие субтитры для тех, что Scryer выбрал без полного совпадения, и заменяет их только явно лучшими. Старый файл отправляется в корзину; при выключенной корзине ничего не заменяется. Субтитры, которые вы выбрали, импортировали или отредактировали сами, никогда не затрагиваются.",
+  "settings.sub.upgradeWindowDays": "Искать улучшения в течение (дней)",
+  "settings.recycleBinReasonSubtitleUpgrade": "Улучшение субтитров",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE":
+    "Период улучшения субтитров должен составлять от 1 до 30 дней.",
+  "subtitle.tools.upload": "Загрузить субтитры",
+  "subtitle.tools.uploadHint":
+    "Субтитры сохраняются рядом с видео под именем субтитров Scryer. Существующие субтитры никогда не заменяются.",
+  "subtitle.tools.file": "Файл субтитров",
+  "subtitle.tools.language": "Код языка",
+  "subtitle.tools.uploaded": "Субтитры загружены.",
+  "subtitle.tools.open": "Инструменты субтитров",
+  "subtitle.tools.view": "Просмотр",
+  "subtitle.tools.shift": "Сдвиг",
+  "subtitle.tools.resync": "Повторная синхронизация",
+  "subtitle.tools.offsetMs": "Сдвиг в миллисекундах",
+  "subtitle.tools.previewOnly":
+    "Только предпросмотр. Файл на диске не изменяется.",
+  "subtitle.tools.runPreview": "Предпросмотр",
+  "subtitle.tools.truncated": "Показано только начало субтитров.",
+  "subtitle.tools.shiftedCues": "Сдвинуто реплик: {{count}}",
+  "subtitle.tools.audioTrack": "Звуковая дорожка",
+  "subtitle.tools.defaultAudio": "Звуковая дорожка по умолчанию",
+  "subtitle.tools.reference": "Эталонные субтитры",
+  "subtitle.tools.noReference": "Нет",
+  "subtitle.tools.embeddedTrack": "Встроенная дорожка {{number}}",
+  "subtitle.tools.aligned": "Выровнено со сдвигом {{offset}} мс.",
+  "subtitle.tools.skip.alreadyInSync": "Субтитры уже синхронизированы.",
+  "subtitle.tools.skip.offsetTooLarge":
+    "Найденный сдвиг больше допустимого максимума.",
+  "subtitle.tools.skip.audioUnreadable":
+    "Не удалось прочитать звуковую дорожку.",
+  "subtitle.tools.skip.formatUnsupported":
+    "Механизм синхронизации не может прочитать этот формат субтитров.",
+  "subtitle.tools.skip.pluginMissing":
+    "Плагин синхронизации субтитров не установлен или устарел.",
+  "subtitle.tools.skip.noMatch": "Надёжное выравнивание не найдено.",
+  "error.reason.SUBTITLES_SUBTITLE_NOT_FOUND": "Субтитры не найдены.",
+  "error.reason.SUBTITLES_UPLOAD_EMPTY": "Загруженный файл пуст.",
+  "error.reason.SUBTITLES_UPLOAD_UNREADABLE":
+    "Не удалось прочитать загруженный файл.",
+  "error.reason.SUBTITLES_UPLOAD_TOO_LARGE": "Субтитры больше 8 МиБ.",
+  "error.reason.SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED":
+    "Загрузите субтитры в формате SRT, ASS, SSA или WebVTT.",
+  "error.reason.SUBTITLES_UPLOAD_DESTINATION_TAKEN":
+    "Для этого файла уже есть субтитры с этим языком и этими флагами.",
+  "error.reason.SUBTITLES_TIMING_FORMAT_UNSUPPORTED":
+    "Сдвигать можно только субтитры SRT, WebVTT, ASS и SSA.",
+  "error.reason.SUBTITLES_SHIFT_OUT_OF_RANGE":
+    "Сдвиг не может превышать десять часов в любую сторону.",
+  "error.reason.SUBTITLES_RESYNC_REFERENCE_INVALID":
+    "Эти эталонные субтитры нельзя использовать для этих субтитров.",
+  "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
+    "Выберите звуковую дорожку с указанным языком.",
+  "settings.sub.cleanDownloaded": "Очищать загруженные и отправленные субтитры",
+  "settings.sub.cleanDownloadedHelp":
+    "Перед сохранением пропускает загруженные или отправленные субтитры SRT через правила установленного плагина очистки для их языка. Субтитры, которые уже есть на диске, не изменяются.",
+  "subtitle.generated": "Создано",
+  "subtitle.generate.title": "Создать субтитры из графических субтитров",
+  "subtitle.generate.hint":
+    "Читает субтитры PGS или VobSub и сохраняет распознанный текст рядом с видео. Существующий файл никогда не заменяется.",
+  "subtitle.generate.none": "В этом файле нет графических субтитров.",
+  "subtitle.generate.source": "Графические субтитры",
+  "subtitle.generate.start": "Запустить",
+  "subtitle.generate.started": "Создание субтитров запущено.",
+  "subtitle.generate.noPlugin": "нет плагина",
+  "subtitle.generate.kindEmbedded": "Дорожка",
+  "subtitle.generate.kindSup": "Файл SUP",
+  "subtitle.generate.kindIdxSub": "Файл IDX/SUB",
+  "error.reason.SUBTITLES_GENERATE_SOURCE_INVALID":
+    "Эти графические субтитры недоступны для этого файла.",
+  "error.reason.SUBTITLES_GENERATE_TRACK_UNSUPPORTED":
+    "Эта дорожка графических субтитров сохранена так, что её нельзя прочитать.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_UNREADABLE":
+    "Не удалось прочитать графические субтитры.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_EMPTY":
+    "В графических субтитрах нет текста для распознавания.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_TOO_LARGE":
+    "Графические субтитры слишком велики для обработки.",
+  "error.reason.SUBTITLES_GENERATE_READ_LIMIT":
+    "Для чтения этой дорожки нужно прочитать большую часть видео, чем разрешено.",
+  "error.reason.SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE":
+    "Ни один установленный плагин не может создать субтитры на этом языке из этих графических субтитров.",
+  "error.reason.SUBTITLES_GENERATE_ALREADY_RUNNING":
+    "Субтитры для этого файла уже создаются.",
+  "error.reason.SUBTITLES_GENERATE_DESTINATION_TAKEN":
+    "Для этого файла уже есть субтитры с этим языком и этими флагами.",
+  "error.reason.SUBTITLES_GENERATE_NOT_RECORDED":
+    "Не удалось записать созданные субтитры.",
+  "error.reason.SUBTITLES_GENERATE_LANGUAGE_REQUIRED":
+    "Выберите язык субтитров.",
+  "error.reason.SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE":
+    "Не удалось загрузить данные распознавания плагина.",
+  "error.reason.PLUGIN_DESCRIPTOR_RESOURCES_INVALID":
+    "Дескриптор плагина объявляет недопустимые ресурсы.",
+  "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE":
+    "Установите плагин синхронизации субтитров, чтобы повторно синхронизировать субтитры.",
+  "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT":
+    "Встроенная дорожка выходит за пределы части видео, которую читает повторная синхронизация. Выберите вместо неё звуковую дорожку или внешние субтитры.",
+  "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED":
+    "Не удалось сохранить субтитры. Попробуйте ещё раз.",
+  "subtitle.tools.apply": "Применить",
+  "subtitle.tools.applyConfirm":
+    "Текущий файл субтитров отправится в корзину, а эта версия займёт его место под тем же именем.",
+  "subtitle.tools.applied":
+    "Субтитры изменены. Старый файл находится в корзине.",
+  "settings.recycleBinReasonSubtitleAdjusted":
+    "Сдвиг или повторная синхронизация субтитров",
+  "error.reason.SUBTITLES_APPLY_BUSY":
+    "С этим файлом работает другая задача субтитров. Повторите попытку чуть позже.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE":
+    "Корзина выключена или не может принимать файлы, поэтому старые субтитры сохранить нельзя. Ничего не изменено.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED":
+    "Файл субтитров изменился во время применения. Ничего не заменено; повторите предпросмотр.",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED":
+    "Субтитры остались бы точно такими же.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED":
+    "Синхронизация не нашла нового тайминга, применять нечего.",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED":
+    "Результат больше не совпадает с предпросмотром. Перед применением откройте предпросмотр заново.",
+  "settings.groups.title": "Группы",
+  "settings.groups.description":
+    "Группа даёт своим участникам права в дополнение к правам их собственной учётной записи. Группа только добавляет доступ.",
+  "settings.groups.create": "Создать группу",
+  "settings.groups.edit": "Изменить группу",
+  "settings.groups.delete": "Удалить группу",
+  "settings.groups.empty": "Групп пока нет.",
+  "settings.groups.descriptionLabel": "Описание",
+  "settings.groups.allLibraries": "Все библиотеки, включая новые",
+  "settings.groups.members": "Участники",
+  "settings.groups.memberCount": "Участников: {{count}}",
+  "settings.groups.membersTitle": "Участники группы {{name}}",
+  "settings.groups.noMembers": "Нет участников.",
+  "settings.groups.membersMore": "Показано участников: {{shown}} из {{total}}.",
+  "settings.groups.groupsMore": "Показано групп: {{shown}} из {{total}}.",
+  "settings.groups.addMembers": "Добавить участников",
+  "settings.groups.removeMember": "Убрать из группы",
+  "settings.groups.ssoBadge": "Единый вход",
+  "settings.groups.ssoManaged":
+    "Задано единым входом. Измените это у поставщика входа.",
+  "settings.groups.userGroups": "Группы",
+  "settings.groups.summaryApp": "Приложение: {{permissions}}",
+  "settings.groups.summaryAllLibraries": "Все библиотеки: {{permissions}}",
+  "settings.groups.summaryLibraries": "Выбранные библиотеки: {{count}}",
+  "settings.groups.summaryNone": "Нет прав",
+  "settings.groups.deleteConfirm":
+    "Удалить {{name}}? Её участники ({{count}}) потеряют права, которые она даёт. Права их собственных учётных записей сохранятся.",
+  "settings.groups.created": "Группа {{name}} создана.",
+  "settings.groups.updated": "Группа {{name}} сохранена.",
+  "settings.groups.deleted": "Группа {{name}} удалена.",
+  "settings.groups.membersUpdated": "Участники группы {{name}} обновлены.",
+  "settings.groups.userGroupsUpdated":
+    "Группы пользователя {{name}} обновлены.",
+  "settings.groups.sourcesTitle": "Откуда доступ",
+  "settings.groups.sourceOwn": "Собственная учётная запись",
+  "settings.groups.sourcesEmpty": "Нет прав.",
+  "error.reason.GROUP_NAME_TAKEN": "Группа с таким названием уже есть.",
+  "error.reason.GROUP_NAME_INVALID":
+    "Дайте группе название не длиннее 100 символов.",
+  "error.reason.GROUP_DESCRIPTION_INVALID":
+    "Описание может быть не длиннее 500 символов.",
+  "error.reason.GROUP_LAST_ADMINISTRATOR":
+    "После этого изменения не останется администратора, который может войти и имеет все права приложения. Ничего не изменено.",
+  "error.reason.GROUP_OWN_ACCESS_REQUIRED":
+    "Это изменение лишит вас права управлять пользователями или правами. Ничего не изменено.",
+  "error.reason.GROUP_MEMBERSHIP_OWNED_BY_SSO":
+    "Этим членством управляет единый вход. Измените его у поставщика входа.",
+  "error.reason.GROUP_TOO_MANY_ITEMS":
+    "Слишком много пользователей или групп в одном изменении. Внесите изменение меньшими шагами.",
+  "error.reason.GROUP_NOT_FOUND": "Этой группы больше нет.",
+  "error.reason.GROUP_MEMBER_NOT_FOUND":
+    "Одного из этих пользователей больше нет.",
+  "error.reason.GROUP_LIBRARY_NOT_FOUND": "Одной из этих библиотек больше нет.",
+  "sso.title": "Единый вход",
+  "sso.description": "Разрешите вход через поставщика OpenID Connect.",
+  "sso.enabled": "Показывать единый вход на странице входа",
+  "sso.displayName": "Название поставщика",
+  "sso.issuer": "URL издателя",
+  "sso.clientId": "ID клиента",
+  "sso.clientSecret": "Секрет клиента",
+  "sso.clientSecretKept": "Сохранён. Оставьте пустым, чтобы не менять.",
+  "sso.requiredGroup": "Обязательная группа у поставщика",
+  "sso.requiredGroupHint":
+    "Если пусто, войти может любой пользователь поставщика.",
+  "sso.callbackUrl": "URL перенаправления для поставщика",
+  "sso.callbackUrlMissing":
+    "Сначала укажите публичный URL в разделе Настройки → Общие.",
+  "sso.addNewUsers": "Создавать учётную запись при первом входе",
+  "sso.startingGroups": "Группы для новых учётных записей",
+  "sso.requireSecondFactor": "Также требовать второй фактор Scryer",
+  "sso.caCertificate": "Сертификат ЦС поставщика (PEM, необязательно)",
+  "sso.backChannelNote":
+    "Укажите у поставщика URL выхода back-channel /auth/oidc/backchannel-logout, чтобы выход там завершал и сеансы Scryer. Ключи API это не затрагивает.",
+  "sso.test": "Проверить",
+  "sso.testPassed": "Документ обнаружения и ключи поставщика загружены.",
+  "sso.testFailed": "Не удалось проверить поставщика.",
+  "sso.saved": "Единый вход сохранён.",
+  "sso.delete": "Удалить поставщика",
+  "sso.deleteConfirm":
+    "Удалить поставщика единого входа? Тем, кто входит только через него, понадобится другой способ входа.",
+  "error.reason.OIDC_STEP_UP_NOT_ALLOWED":
+    "Подтвердите лучше приложением-аутентификатором или ключом доступа.",
+  "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
+    "Завершите вход в браузере, в котором вы его начали.",
+  "sso.issuerChangeTitle": "Изменить издателя?",
+  "sso.issuerChangeConfirm":
+    "Новый издатель — это другие люди. Все привязки единого входа и все членства в группах, выданные поставщиком, будут удалены.",
+  "sso.linkedAccountCount": "Потеряют единый вход: {{count}}",
+  "sso.mappings": "Сопоставления групп",
+  "sso.mappingsHint":
+    "Каждая группа поставщика даёт группу Scryer. Новые сопоставления действуют со следующего входа каждого человека. Удаление сопоставления убирает только доступ, который оно давало; доступ, выданный вручную, не меняется.",
+  "sso.mappingProviderGroup": "Группа поставщика",
+  "sso.mappingGroup": "Группа Scryer",
+  "sso.signInWith": "Войти через {{name}}",
+  "sso.signInFailed": "Единый вход не завершён. Попробуйте ещё раз.",
+  "sso.claimTitle": "Свяжите учётную запись",
+  "sso.claimDescription":
+    "Войдите через {{name}}, чтобы связать его с вашей учётной записью Scryer. Ссылка работает один раз.",
+  "sso.confirmWith": "Подтвердить через {{name}}",
+  "sso.linkWith": "Связать {{name}}",
+  "sso.linkFailed": "Не удалось начать связывание.",
+  "sso.linked": "Учётная запись единого входа связана.",
+  "sso.claimLinkCreate": "Создать ссылку единого входа",
+  "sso.claimLinkFailed": "Не удалось создать ссылку.",
+  "sso.claimLinkCopied": "Ссылка скопирована.",
+  "sso.claimLinkHint":
+    "Отправьте эту одноразовую ссылку человеку. Его следующий единый вход будет связан с этой учётной записью.",
+  "error.reason.OIDC_PROVIDER_NOT_CONFIGURED": "Единый вход не настроен.",
+  "error.reason.OIDC_PUBLIC_URL_REQUIRED":
+    "Для единого входа нужен публичный URL. Укажите его в разделе Настройки → Общие.",
+  "error.reason.OIDC_DISPLAY_NAME_INVALID":
+    "Введите название поставщика длиной до 100 символов.",
+  "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Введите секрет клиента.",
+  "error.reason.OIDC_REQUIRED_GROUP_INVALID":
+    "Название обязательной группы недопустимо.",
+  "error.reason.OIDC_GROUP_MAPPING_INVALID":
+    "Это сопоставление группы недопустимо.",
+  "error.reason.OIDC_SIGN_IN_EXPIRED":
+    "Вход занял слишком много времени или был начат в другом браузере. Попробуйте ещё раз.",
+  "error.reason.OIDC_SIGN_IN_BUSY":
+    "Выполняется слишком много входов. Повторите попытку чуть позже.",
+  "error.reason.OIDC_RETURN_PATH_INVALID": "Страница возврата недопустима.",
+  "error.reason.OIDC_ACCOUNT_NOT_LINKED":
+    "С этим входом не связана ни одна учётная запись Scryer. Попросите ссылку у администратора.",
+  "error.reason.OIDC_ACCOUNT_DISABLED":
+    "Эта учётная запись Scryer не может войти.",
+  "error.reason.OIDC_REQUIRED_GROUP_MISSING":
+    "Ваша учётная запись у поставщика не входит в группу, которой разрешён вход в Scryer.",
+  "error.reason.OIDC_GROUPS_CLAIM_TOO_MANY":
+    "Ваша учётная запись у поставщика состоит в слишком многих группах, чтобы Scryer мог их прочитать.",
+  "error.reason.OIDC_CLAIM_LINK_INVALID":
+    "Срок действия ссылки истёк или она уже использована. Запросите новую.",
+  "error.reason.OIDC_IDENTITY_ALREADY_LINKED":
+    "Эта учётная запись поставщика уже связана с другой учётной записью Scryer.",
+  "error.reason.OIDC_USER_ALREADY_LINKED":
+    "Эта учётная запись Scryer уже связана с учётной записью поставщика.",
+  "error.reason.OIDC_STEP_UP_SUBJECT_MISMATCH":
+    "Подтвердите через учётную запись поставщика, связанную с этой учётной записью Scryer.",
+  "error.reason.OIDC_AUTH_TIME_REQUIRED":
+    "Поставщик не сообщил, когда вы вошли, поэтому не может вас подтвердить.",
+  "error.reason.OIDC_CODE_INVALID":
+    "Срок действия этого входа истёк. Войдите снова.",
+  "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP":
+    "Свяжите учётную запись поставщика в профиле, прежде чем подтверждать через неё.",
+  "settings.sub.ocrTitle": "OCR графических субтитров",
+  "settings.sub.ocrEnabled": "Создавать текстовые субтитры из графических",
+  "settings.sub.ocrEnabledHelp":
+    "Если у файла есть субтитры PGS или VobSub на нужном языке, установленный плагин OCR распознаёт их и сохраняет текст рядом с видео вместо поиска у поставщиков. Новые и улучшенные файлы распознаются сразу; файлы, которые уже есть в библиотеке, ждут ночного запуска.",
+  "settings.sub.ocrLanguages": "Языки, которые он распознаёт: {{languages}}",
+  "settings.sub.ocrLanguagesAny":
+    "Установленный плагин распознаёт все языки, для которых у него есть модель.",
+  "settings.sub.ocrBacklogTime": "Время начала ночью",
+  "settings.sub.ocrBacklogHours": "Длительность запуска в часах",
+  "settings.sub.ocrBacklogHelp":
+    "Файлы, которые уже есть в библиотеке, распознаются по одному с времени начала, пока не истечёт длительность запуска. Остальные ждут следующей ночи.",
+  "settings.sub.ocrModelNote":
+    "Первый файл на каком-либо языке загружает модель для этого языка, что может занять несколько минут.",
+  "settings.sub.ocrPluginRequiredTitle": "Требуется плагин OCR",
+  "settings.sub.ocrPluginRequiredDescription":
+    "Установите {{plugin}}, чтобы создавать текстовые субтитры из графических.",
+  "settings.sub.ocrPluginUnavailable":
+    "Плагин OCR недоступен в каталоге плагинов.",
+  "settings.sub.ocrPluginDisabled":
+    "Плагин OCR установлен, но отключён. Включите его в разделе «Плагины», чтобы создавать текстовые субтитры из графических.",
+  "settings.sub.ocrPluginBlocked":
+    "Не удаётся установить плагин OCR: {{reason}}",
+  "subtitle.tools.cleanup": "Исправить ошибки OCR",
+  "subtitle.tools.cleanupHelp":
+    "Пропускает эти субтитры через правила установленного плагина очистки для их языка и показывает предпросмотр результата. «Применить» сохраняет его.",
+  "subtitle.tools.cleanupChanges": "Изменено строк: {{count}}",
+  "subtitleMissing.ocrImmediate": "Ожидает OCR",
+  "subtitleMissing.ocrBacklog": "Ночной OCR",
+  "subtitleMissing.ocrFailed": "Ошибка OCR",
+  "subtitleMissing.ocrFilter": "Состояние OCR",
+  "subtitleMissing.ocrAll": "Все состояния OCR",
+  "subtitleMissing.ocrNone": "Без OCR",
+  "jobs.builtin.SubtitleOcrBacklog.name": "OCR графических субтитров",
+  "jobs.builtin.SubtitleOcrBacklog.description":
+    "Создаёт текстовые субтитры из дорожек графических субтитров файлов, ожидающих OCR, по одному, пока не истечёт длительность запуска.",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length":
+    "Ежедневно во время начала OCR, на длительность запуска OCR",
+  "activity.jobs.services.subtitleOcrSchedule": "OCR графических субтитров",
+  "activity.jobs.subtitleOcrOutcome.windowEnded":
+    "Остановлено по истечении длительности запуска; остальное ждёт следующего запуска",
+  "activity.jobs.subtitleOcrOutcome.filesFailed":
+    "Некоторые файлы не удалось обработать; для них вместо этого выполняется поиск у поставщиков",
+  "error.reason.SUBTITLES_GENERATE_DISABLED":
+    "OCR графических субтитров отключён в настройках субтитров.",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT":
+    "В этих графических субтитрах не распознан текст.",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE":
+    "Распознанные субтитры больше допустимого размера.",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT":
+    "Распознавание этих графических субтитров заняло слишком много времени и было остановлено.",
+  "error.reason.SUBTITLES_GENERATE_FAILED":
+    "Плагину OCR не удалось создать субтитры из этих графических субтитров.",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED":
+    "Ни у одного установленного плагина очистки нет правил для языка этих субтитров.",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED":
+    "Очищать можно только субтитры SRT.",
+  "error.reason.SUBTITLES_CLEANUP_FAILED":
+    "Плагину очистки не удалось очистить эти субтитры.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID":
+    "Время начала OCR должно быть временем суток в формате ЧЧ:ММ (HH:MM).",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE":
+    "Длительность запуска OCR должна быть от 1 до 24 часов.",
+  "label.scrollDownIn": "{{label}}: прокрутить вниз",
+  "title.metadataInactive": "Метаданные неактивны",
+  "title.table.ratingScryer": "Оценка Scryer",
+  "label.notApplicable": "Неприменимо",
+  "rulePacks.changesAdded": "Добавлено ({{count}})",
+  "rulePacks.changesChanged": "Изменено ({{count}})",
+  "rulePacks.changesRemoved": "Удалено ({{count}})",
+  "rulePacks.reviewChanges":
+    "Проверьте изменения в наборе {{name}}, прежде чем применять их.",
+  "rulePacks.removeConfirm":
+    "Удалить {{name}} и его отслеживаемые правила? Пользовательские копии останутся.",
+  "manualImport.archivePluginRequired":
+    "Этот импорт заблокирован, так как загрузка содержит архивы. Установите, обновите или включите плагин распаковки архивов и повторите импорт.",
+  "pending.status.waiting": "Ожидает",
+  "pending.status.standby": "В резерве",
+  "pending.status.processing": "Обрабатывается",
+  "pending.status.superseded": "Заменено",
+  "pending.status.expired": "Истекло",
+  "pending.status.dismissed": "Отклонено",
+  "pending.phase.closed": "Закрыто",
+  "pending.phase.scheduled": "Запланировано",
+  "label.scrollRight": "Прокрутить вправо",
+  "label.scrollLeft": "Прокрутить влево",
+  "transcoding.tab.optical": "Оптические диски",
+  "activity.optical": "Оптические диски",
+  "optical.settings.title": "Оптические диски",
+  "optical.settings.help":
+    "Импорт фильмов и эпизодов с дисков Blu-ray и DVD в приводе обработчика перекодирования.",
+  "optical.settings.needsPermission":
+    "Изменять настройки оптических дисков могут только администраторы, управляющие системными настройками.",
+  "optical.settings.saved": "Настройки оптических дисков сохранены.",
+  "optical.settings.enabled": "Импорт с оптических дисков",
+  "optical.settings.enabledHelp":
+    "Пока это выключено, приводы не показываются и диски не читаются.",
+  "optical.settings.autoFallback": "Переходить на MakeMKV",
+  "optical.settings.autoFallbackHelp":
+    "Если FreeMKV не может прочитать диск, обработчик с регистрацией MakeMKV сам пробует MakeMKV.",
+  "optical.settings.ejectAfterRead": "Извлекать после чтения",
+  "optical.settings.ejectAfterReadHelp":
+    "Открывать лоток, когда диск успешно прочитан.",
+  "optical.workerDrives": "Оптические приводы",
+  "optical.driveNumber": "Привод {{number}}",
+  "optical.inspecting": "Проверка…",
+  "optical.noDrives": "Нет подключённых оптических приводов.",
+  "optical.noDrivesHelp":
+    "Приводы появятся здесь, когда импорт с оптических дисков будет включён и обработчик с приводом выйдет на связь.",
+  "optical.driveState.EMPTY": "Нет диска",
+  "optical.driveState.LOADING": "Загрузка диска",
+  "optical.driveState.READY": "Диск готов",
+  "optical.driveState.READING": "Чтение",
+  "optical.driveState.PERMISSION_DENIED": "Нет доступа к приводу",
+  "optical.driveState.UNAVAILABLE": "Не отвечает",
+  "optical.driveState.FAULTED": "Сбой привода",
+  "optical.driveState.UNKNOWN": "Неизвестно",
+  "optical.discFormat.UNKNOWN": "Другой формат",
+  "optical.refusal.disabled": "Импорт с оптических дисков выключен.",
+  "optical.refusal.driveNotFound": "Этот привод больше не подключён.",
+  "optical.refusal.driveBusy": "Привод занят чтением диска.",
+  "optical.refusal.drivePermissionDenied":
+    "У обработчика нет доступа к оптическому приводу.",
+  "optical.refusal.discChanged":
+    "Диск в приводе сменился. Проверьте его снова.",
+  "optical.refusal.discRemoved": "Привод пуст.",
+  "optical.refusal.anotherDisc":
+    "В приводе другой диск. Верните диск, который читал этот импорт.",
+  "optical.refusal.discUnreadable": "Диск не читается.",
+  "optical.refusal.discCopyProtected":
+    "Привод отказался читать информационные файлы этого диска из-за его защиты от копирования.",
+  "optical.refusal.discFormatUnsupported":
+    "Этот формат диска не поддерживается.",
+  "optical.refusal.navigationTooLarge":
+    "Файлы навигации диска слишком велики для чтения.",
+  "optical.refusal.readerUnavailable":
+    "На обработчике нет доступной программы чтения дисков.",
+  "optical.refusal.readerKeysMissing":
+    "FreeMKV не может расшифровать этот диск. Прочитайте его с помощью зарегистрированного MakeMKV или, если это Blu-ray, дайте FreeMKV файл ключей.",
+  "optical.refusal.readerRegistrationRequired":
+    "MakeMKV нужен регистрационный ключ, чтобы прочитать этот диск.",
+  "optical.refusal.readerCannotOpen":
+    "Программе чтения не удалось открыть диск.",
+  "optical.refusal.readerFailed": "Программа чтения остановилась с ошибкой.",
+  "optical.refusal.workerScratchInsufficient":
+    "У обработчика недостаточно свободного места для чтения диска.",
+  "optical.refusal.scratchInsufficient":
+    "У Scryer недостаточно свободного места для приёма диска.",
+  "optical.refusal.workerDisconnected": "Обработчик отключился.",
+  "optical.refusal.workerBusy":
+    "Обработчик отказал, так как был занят другим заданием. Повторите попытку.",
+  "optical.refusal.readIncomplete":
+    "Чтение завершилось до того, как был прочитан весь диск.",
+  "optical.refusal.uploadFailed":
+    "Не удалось скопировать данные с обработчика в Scryer. Повторите попытку.",
+  "optical.refusal.readerStalled":
+    "Программа чтения диска перестала продвигаться. При необходимости протрите диск и повторите попытку.",
+  "optical.refusal.workerFailed":
+    "В обработчике привода произошла внутренняя ошибка. Повторите попытку.",
+  "optical.refusal.workerRefused":
+    "Обработчик привода отказал из-за собственной неполадки. Проверьте обработчик и повторите попытку.",
+  "optical.refusal.uploadVerificationFailed":
+    "Копия, полученная от обработчика, не прошла проверку.",
+  "optical.refusal.selectionStale":
+    "Заголовки диска изменились. Проверьте выбор снова.",
+  "optical.refusal.selectionTooLarge": "Выбрано слишком много заголовков.",
+  "optical.refusal.copyExpired": "Срок действия копии этого диска истёк.",
+  "optical.refusal.previewUnavailable":
+    "Ни один подключённый обработчик не может создавать предпросмотры. Подключите тот, что использует ffmpeg от Scryer.",
+  "optical.refusal.previewLimit":
+    "Запущено слишком много предпросмотров. Повторите попытку чуть позже.",
+  "optical.refusal.settingInvalid":
+    "Путь слишком длинный или содержит управляющие символы.",
+  "optical.discFormat.BLU_RAY": "Blu-ray",
+  "optical.discFormat.UHD": "UHD Blu-ray",
+  "optical.discFormat.DVD": "DVD",
+  "optical.refusal.navigationTimedOut":
+    "Воркер не успел прочитать навигационные файлы диска.",
+  "optical.refusal.importNotFound": "Этот импорт с диска больше не существует.",
+  "optical.refusal.importNotReady":
+    "Диск ещё не проверен, или его чтение уже началось.",
+  "optical.refusal.importEnded": "Этот импорт диска уже завершён.",
+  "optical.refusal.cursorInvalid": "Список изменился. Загрузите его снова.",
+  "optical.refusal.ejectFailed": "Не удалось открыть лоток привода.",
+  "optical.refusal.workerDisabled":
+    "Чтение дисков для этого воркера выключено.",
+  "optical.refusal.workerFfmpegUnsupported":
+    "Этот воркер не может читать диски, показывать меню и создавать предпросмотры, потому что не использует достаточно новую сборку ffmpeg от Scryer. Обновите воркер и его ffmpeg и не задавайте ему другой ffmpeg.",
+  "optical.refusal.workerPaused":
+    "Воркер этого привода приостановлен на своём компьютере. Возобновите его там и повторите попытку.",
+  "optical.refusal.keyFileNameInvalid":
+    "Назовите файл ключей простым именем файла.",
+  "optical.refusal.makemkvKeyInvalid":
+    "Это не регистрационный ключ MakeMKV. Проверьте, что он скопирован целиком.",
+  "optical.refusal.keyFileEmpty": "Файл ключей пуст.",
+  "optical.refusal.keyFileTooLarge":
+    "Файл ключей может занимать не более 256 МиБ.",
+  "optical.refusal.keyFileLimit":
+    "Scryer хранит не более 16 файлов ключей. Сначала удалите один.",
+  "optical.refusal.keyFileNotFound": "Этот файл ключей больше не хранится.",
+  "optical.refusal.keyFileUploadBusy":
+    "Сейчас загружается другой файл ключей. Повторите попытку, когда загрузка завершится.",
+  "optical.refusal.menuPictureNotFound": "В меню диска нет такого изображения.",
+  "optical.refusal.previewNotFound": "У импорта нет такого предпросмотра.",
+  "optical.refusal.previewCannotBeRemade":
+    "Этот предпросмотр нельзя создать заново: копия диска больше не хранится.",
+  "optical.refusal.previewTimedOut": "Предпросмотр не был создан вовремя.",
+  "optical.refusal.previewTicketInvalid":
+    "Этот фрагмент больше нельзя открыть. Откройте его снова.",
+  "optical.refusal.previewTicketExpired":
+    "Доступ к этому фрагменту истёк. Откройте его снова.",
+  "optical.drive.import": "Импортировать",
+  "optical.drive.viewImport": "Открыть импорт",
+  "optical.drive.viewTitleImport": "Открыть импорт этого названия",
+  "optical.drive.eject": "Извлечь",
+  "optical.ejected": "Лоток привода открыт.",
+  "optical.importCancelled": "Импорт диска отменён.",
+  "optical.imports.title": "Импорт дисков",
+  "optical.imports.empty": "Импортов дисков пока нет.",
+  "optical.importView.title": "Импорт диска",
+  "optical.discImport.action": "Импорт с диска",
+  "optical.discImport.chooseDrive":
+    "Выберите привод, в котором находится диск.",
+  "optical.discImport.noReadyDrive":
+    "Ни в одном приводе нет диска, готового к чтению.",
+  "optical.discImport.titleHeading": "Импорт диска",
+  "optical.discImport.chooseTitle":
+    "Выберите тайтл библиотеки, в который импортировать этот диск.",
+  "optical.discImport.titlePlaceholder": "Поиск в библиотеке",
+  "optical.menu.pending": "Меню диска появится, когда диск будет скопирован.",
+  "optical.menu.fetchingAhead":
+    "Получение и отрисовка меню диска… Это может занять много минут; тем временем можно выбирать тайтлы.",
+  "optical.menu.fetchingProtected":
+    "Чтение защищённого меню с диска: {{read}} из {{total}}",
+  "optical.menu.aheadNoRegistration":
+    "Меню появится после копирования. Оно может прийти до копирования, если MakeMKV на воркере зарегистрирован.",
+  "optical.menu.aheadLibraryMissing":
+    "Меню появится после копирования: библиотека MakeMKV не установлена на воркере.",
+  "optical.menu.aheadNoRoom":
+    "Меню появится после копирования: воркеру не хватает свободного места для файлов меню.",
+  "optical.menu.aheadCopyProtected":
+    "Меню появится после копирования: защита диска от копирования не позволила воркеру прочитать его раньше.",
+  "optical.menu.aheadStalled":
+    "Меню появится после копирования: диск перестал отдавать данные, пока воркер читал меню.",
+  "optical.menu.language": "Язык меню: {{language}}",
+  "optical.menu.java":
+    "Меню этого диска — Java-меню, и что воспроизводят его пункты, неизвестно. Порядок воспроизведения, кадры глав и фрагменты по-прежнему доступны.",
+  "optical.menu.partial":
+    "Меню этого диска не удалось показать полностью, поэтому страницы, пункты или изображения могут отсутствовать.",
+  "optical.menu.nothing":
+    "В меню этого диска нет страницы, на которой можно что-то выбрать.",
+  "optical.menu.cutShort":
+    "Отрисовка меню этого диска была прервана до того, как была готова хотя бы одна его страница.",
+  "optical.menu.damaged":
+    "Не удалось показать меню этого диска: нужный файл отсутствует или повреждён.",
+  "optical.menu.scrambled":
+    "Не удалось показать меню этого диска: его файлы всё ещё зашифрованы.",
+  "optical.menu.limit":
+    "Не удалось показать меню этого диска: ему нужно больше памяти или времени, чем выделено.",
+  "optical.menu.none": "На этом диске нет меню.",
+  "optical.menu.unreadable":
+    "Не удалось прочитать меню диска. Порядок воспроизведения, кадры глав и фрагменты по-прежнему доступны.",
+  "optical.menu.page": "Страница {{number}} из {{count}}",
+  "optical.menu.buttonLabel": "Кнопка {{number}}: {{action}}",
+  "optical.menu.opensPage": "Открывает страницу меню {{number}}",
+  "optical.menu.heading": "Меню диска",
+  "optical.menu.hint":
+    "Выберите кнопку, чтобы выбрать воспроизводимый ею тайтл. Кнопки, которые ничего не выбирают, показаны, но ничего не делают.",
+  "optical.menu.selectsTitle": "Выбирает {{title}}",
+  "optical.menu.selectsTitleChapter": "Выбирает {{title}} с главы {{chapter}}",
+  "optical.menu.playAll":
+    "Воспроизводит тайтлы по очереди ({{count}}) и ничего не выбирает",
+  "optical.menu.playAllAs":
+    "Воспроизводит всё как {{title}} и ничего не выбирает",
+  "optical.menu.titleNotOffered":
+    "Воспроизводит тайтл, который не предлагается для импорта",
+  "optical.menu.selectsNothing": "Ничего не выбирает на этом диске",
+  "optical.menu.dependsOn.resume":
+    "Продолжает тайтл, который воспроизводился при открытии меню",
+  "optical.menu.dependsOn.before":
+    "Что она воспроизводит, зависит от того, что было выбрано или воспроизведено раньше",
+  "optical.menu.dependsOn.random": "Воспроизводит что-то случайное",
+  "optical.menu.dependsOn.timer": "Что она воспроизводит, зависит от таймера",
+  "optical.menu.dependsOn.selection":
+    "Что она воспроизводит, зависит от того, какая кнопка была выделена на другой странице",
+  "optical.menu.dependsOn.position":
+    "Что она воспроизводит, зависит от того, до какого места был воспроизведён тайтл",
+  "optical.menu.dependsOn.unread":
+    "Неизвестно, что она воспроизводит: часть меню не удалось прочитать",
+  "optical.menu.dependsOn.nowhere": "Никуда не ведёт на этом диске",
+  "optical.menu.dependsOn.limit":
+    "Неизвестно, что она воспроизводит: её команды слишком длинные, чтобы их проследить",
+  "optical.menu.dependsOn.unknown":
+    "Что она воспроизводит, определяется только при воспроизведении диска",
+  "optical.preview.showFrames": "Показать кадры глав",
+  "optical.preview.show": "Предпросмотр",
+  "optical.preview.hide": "Скрыть предпросмотр",
+  "optical.preview.notReadYet":
+    "Предпросмотр станет доступен после чтения диска.",
+  "optical.preview.titleNotCopiedYet":
+    "Предпросмотр станет доступен после копирования этого заголовка с диска.",
+  "optical.preview.readFailed":
+    "Не удалось прочитать диск, поэтому нет копии, из которой можно создать предпросмотр.",
+  "optical.preview.selectedTitlesOnly":
+    "Для предпросмотра нужна копия всего диска. Этот импорт копирует только выбранные заголовки.",
+  "optical.preview.discOnWorker":
+    "Для предпросмотра нужна копия диска в Scryer. Этот диск остаётся на обработчике, который его прочитал.",
+  "optical.preview.waiting": "Ожидание воркера, который делает предпросмотры…",
+  "optical.preview.running": "Предпросмотр создаётся…",
+  "optical.preview.failed": "Не удалось создать предпросмотр.",
+  "optical.preview.remake": "Создать заново",
+  "optical.preview.gone": "Этот предпросмотр больше не хранится.",
+  "optical.preview.readIncomplete":
+    "Не удалось создать этот предпросмотр: в копии диска нет нужных ему файлов.",
+  "optical.preview.sheet": "Кадры, лист {{number}}",
+  "optical.status.inspecting": "Проверка",
+  "optical.status.inspectionFailed": "Проверка не удалась",
+  "optical.status.inspected": "Проверено",
+  "optical.status.queued": "В очереди",
+  "optical.status.reading": "Чтение",
+  "optical.status.heldForDisc": "Ожидание диска",
+  "optical.status.waitingForWorker": "Ожидание воркера",
+  "optical.status.readFailed": "Чтение не удалось",
+  "optical.status.readPaused": "Приостановлено",
+  "optical.status.awaitingSelection": "Выберите названия",
+  "optical.status.importing": "Импорт",
+  "optical.status.titleFailed": "Одно название не удалось",
+  "optical.status.completed": "Завершено",
+  "optical.status.cancelled": "Отменено",
+  "optical.status.expired": "Истекло",
+  "optical.status.failed": "Ошибка",
+  "optical.status.attentionUnknown": "Этот импорт требует внимания.",
+  "optical.progress.needsYou": "Требуется ваше участие",
+  "optical.progress.starting": "Запускается чтение диска на воркере",
+  "optical.progress.workerReadOf":
+    "Чтение диска на воркере: {{read}} из {{total}}",
+  "optical.progress.checkingOf":
+    "Проверка прочитанного на воркере: {{checked}} из {{total}}",
+  "optical.progress.copyOf": "Копирование в Scryer: {{received}} из {{total}}",
+  "optical.progress.copySoFar": "Копирование в Scryer: пока {{received}}",
+  "optical.progress.resuming":
+    "Продолжение предыдущего чтения: уже получено {{received}} из {{total}}",
+  "optical.action.view": "Открыть",
+  "optical.action.review": "Проверить",
+  "optical.action.tryMakemkv": "Попробовать MakeMKV",
+  "optical.reader.freemkv": "FreeMKV",
+  "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.makemkvNetwork":
+    "MakeMKV при запуске связывается со своим разработчиком по сети, и Scryer не может это отключить.",
+  "optical.copy.heading": "Что копировать с диска",
+  "optical.copy.settingHelp":
+    "Используется, если при импорте не выбрано иное. Диск, который нельзя прочитать по заголовкам, копируется целиком.",
+  "optical.copy.wholeDisc": "Весь диск",
+  "optical.copy.wholeDiscHelp":
+    "Копирует всё содержимое диска. Заголовки можно выбрать во время чтения и позже, уже без диска.",
+  "optical.place.worker":
+    "Диск остаётся на обработчике, который его читает. Он создаёт файлы заголовков и отправляет в Scryer только их.",
+  "optical.place.profileEncodes":
+    "Весь диск отправляется в Scryer, потому что обработчик, который его читает, не может перекодировать его заголовки с профилем качества.",
+  "optical.place.discFormat":
+    "Весь диск отправляется в Scryer, потому что это DVD.",
+  "optical.place.titlesNotChosen":
+    "Весь диск отправляется в Scryer, потому что до чтения не был выбран ни один заголовок.",
+  "optical.place.workerTooOld":
+    "Весь диск отправляется в Scryer, потому что версия обработчика не умеет создавать заголовки из своей копии.",
+  "optical.place.workerCannotCopy":
+    "Весь диск отправляется в Scryer, потому что обработчик не может скопировать его заголовки.",
+  "optical.place.alreadyStarted":
+    "Весь диск отправляется в Scryer, потому что предыдущее чтение уже отправило его часть.",
+  "optical.copy.selectedTitles": "Только выбранные мной заголовки (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "Заголовки выбираются до чтения. Для меню диска, кадров и фрагментов нужен весь диск, а чтобы добавить заголовок позже, диск понадобится снова.",
+  "optical.copy.chosenBanner":
+    "Читаются только выбранные заголовки. Чтобы добавить ещё один заголовок позже, диск понадобится снова.",
+  "optical.copy.scan": "Показать заголовки",
+  "optical.copy.scanIntro":
+    "Сначала MakeMKV составит список заголовков, которые может прочитать с этого диска. Для этого он откроет диск; это занимает около минуты.",
+  "optical.copy.scanning": "MakeMKV составляет список заголовков диска…",
+  "optical.copy.scanFailed":
+    "Не удалось получить список заголовков: {{reason}}",
+  "optical.copy.notOffered": "Заголовки, которые нельзя прочитать отдельно",
+  "optical.copy.notOfferedHelp":
+    "Чтобы импортировать их, скопируйте весь диск. Например, это эпизоды, которые MakeMKV предлагает только одним длинным заголовком.",
+  "optical.copy.noneOffered":
+    "Ни один заголовок этого диска нельзя прочитать отдельно. Чтобы импортировать их, выберите весь диск.",
+  "optical.withheld.title": "Заголовки, которые Scryer не может импортировать",
+  "optical.withheld.help":
+    "Эти заголовки достаточно длинные, чтобы быть серией, поэтому среди них может быть серия с этого диска.",
+  "optical.reader.ready": "{{reader}} готов",
+  "optical.reader.missingExecutable": "{{reader}}: не установлен",
+  "optical.reader.missingKeys": "{{reader}}: нет файла ключей",
+  "optical.reader.missingRegistration": "{{reader}}: нет регистрации",
+  "optical.import.disc": "Диск",
+  "optical.import.unlabelled": "Диск без метки",
+  "optical.import.noTitle": "Название ещё не выбрано",
+  "optical.import.copyKeptUntil": "Копия хранится до {{date}}",
+  "optical.film.target": "Импорт в",
+  "optical.film.qualityProfile": "Профиль качества: {{profile}}",
+  "optical.film.readBanner":
+    "Название можно выбрать, пока диск ещё читается. Импорт начнётся, когда чтение закончится и выбор будет подтверждён.",
+  "optical.film.readDone": "Диск прочитан.",
+  "optical.film.chooseTitle":
+    "Выберите, какое название на этом диске — фильм. Импортируется только оно.",
+  "optical.mapping.discTitle": "Название на диске",
+  "optical.mapping.episodes": "Эпизоды",
+  "optical.mapping.overlap": "Эпизод есть и у другого названия",
+  "optical.split.chaptersOf": "{{title}}, главы {{chapters}}",
+  "optical.split.chapterOf": "{{title}}, глава {{chapters}}",
+  "optical.split.open": "Разделить по главам",
+  "optical.split.heading": "Разделить по главам: {{title}}",
+  "optical.split.intro":
+    "Отметьте каждую главу, с которой начинается эпизод. Каждый эпизод станет отдельным файлом.",
+  "optical.split.chapterAt": "Глава {{chapter}} · {{time}}",
+  "optical.split.cutClean": "Чистое начало",
+  "optical.split.cutInside":
+    "Эпизод может начинаться здесь, но разрез менее чистый.",
+  "optical.split.cutNotPossible":
+    "Эпизод не может начинаться здесь: на диске нет безопасного места разреза у этой главы.",
+  "optical.split.lastChapter": "Последняя используемая глава",
+  "optical.split.useWhole": "Использовать тайтл целиком",
+  "optical.split.followMenu": "Разделить как в меню диска",
+  "optical.split.listing": "Обновление тайтлов…",
+  "optical.split.unused": "Неиспользуемые главы: {{chapters}}",
+  "optical.split.parentNotOffered":
+    "Разделено по главам. Назначьте эпизоды частям ниже.",
+  "optical.split.cleared":
+    "Больше не связаны, так как их тайтл разделён иначе или его больше нет в списке: {{episodes}}",
+  "optical.split.noMenu":
+    "Не разделено: на диске нет меню, показывающего, где начинаются эпизоды.",
+  "optical.split.menuNotRead":
+    "Пока не разделено: меню диска ещё не прочитано.",
+  "optical.split.noChapterButtons":
+    "Не разделено: ни одна кнопка меню диска не ведёт к главе этого тайтла.",
+  "optical.split.startsUnclear":
+    "Не разделено: по меню диска неясно, где начинается каждый эпизод.",
+  "optical.split.separateTitles":
+    "Не разделено: эпизоды на диске идут отдельными тайтлами.",
+  "optical.split.notSplittable": "Этот тайтл нельзя разделить по главам.",
+  "optical.mapping.partOf": "Элемент {{number}} из {{title}}",
+  "optical.mapping.playsParts":
+    "Воспроизводит свои элементы по очереди: {{count}}",
+  "optical.mapping.playAllNotOffered":
+    "Воспроизвести всё: проигрывает другие тайтлы диска один за другим и не импортируется. Назначьте эпизоды этим тайтлам.",
+  "optical.mapping.possiblePlayAll":
+    "Воспроизводит подряд два заголовка из списка. Свяжите либо этот заголовок, либо те два.",
+  "optical.mapping.menuButton": "Кнопка меню для {{title}}",
+  "optical.mapping.chooseEpisodes": "Эпизоды для {{title}}",
+  "optical.mapping.chooseEpisodesPlaceholder": "Выбрать эпизоды",
+  "optical.mapping.playClip": "Воспроизвести фрагмент",
+  "optical.makemkvKey.title": "Регистрационный ключ MakeMKV",
+  "optical.makemkvKey.help":
+    "Необязательно. Отправляется каждому воркеру, который читает диски через MakeMKV и не имеет собственной регистрации. Собственная регистрация воркера имеет приоритет.",
+  "optical.makemkvKey.label": "Регистрационный ключ",
+  "optical.makemkvKey.note":
+    "Хранится в зашифрованном виде. Scryer больше никогда его не покажет.",
+  "optical.makemkvKey.set": "Регистрационный ключ сохранён.",
+  "optical.makemkvKey.replace": "Заменить",
+  "optical.makemkvKey.savedStatus": "Регистрационный ключ MakeMKV сохранён.",
+  "optical.makemkvKey.removedStatus": "Регистрационный ключ MakeMKV удалён.",
+  "optical.registration.worker": "Регистрация MakeMKV: собственная воркера",
+  "optical.registration.scryer": "Регистрация MakeMKV: ключ из Scryer",
+  "optical.registration.unregistered": "Регистрация MakeMKV: нет",
+  "optical.registration.unsupported":
+    "Регистрация MakeMKV: только на самом воркере, он не принимает ключ от Scryer",
+  "optical.registration.unknown": "Регистрация MakeMKV: источник неизвестен",
+  "optical.registration.keyUnused":
+    "MakeMKV использует регистрацию, которая уже есть на хосте обработчика. Ключ, который есть у обработчика, не используется.",
+  "optical.registration.enter": "Ввести ключ",
+  "optical.keyFiles.title": "Ваши файлы ключей",
+  "optical.keyFiles.help":
+    "Необязательно. Добавленные файлы ключей отправляются каждому воркеру, читающему диски, в дополнение к уже имеющимся у него.",
+  "optical.keyFiles.never":
+    "Scryer никогда не скачивает ключи. Отправляются только файлы, добавленные здесь.",
+  "optical.keyFiles.add": "Добавить файл ключей",
+  "optical.keyFiles.empty":
+    "Файлы ключей не добавлены. Воркеры используют уже имеющиеся ключи.",
+  "optical.keyFiles.added": "Добавлен {{date}}",
+  "optical.keyFiles.heldBy": "Есть у воркеров: {{count}}",
+  "optical.keyFiles.unrecorded": "Файл ключей без записи",
+  "optical.keyFiles.unrecordedHelp":
+    "Он есть в папке ключей Scryer, но не в базе данных, например после восстановления более старой резервной копии. Воркерам он не отправляется. Scryer хранит его, пока вы его не удалите.",
+  "optical.keyFiles.addedStatus": "Файл ключей добавлен.",
+  "optical.keyFiles.removedStatus": "Файл ключей удалён.",
+  "optical.keyFiles.uploading": "Загрузка файла ключей… {{percent}}%",
+  "optical.workers.startedWithout":
+    "Этот воркер запущен без чтения дисков, поэтому здесь его нельзя включить.",
+  "optical.workers.readDiscs": "Читать диски",
+  "optical.refusal.selectionLocked":
+    "Выбранный заголовок уже копируется или находится в библиотеке, поэтому выбор больше нельзя изменить.",
+  "optical.refusal.selectionInvalid":
+    "Эти заголовки нельзя импортировать вместе. Выберите заголовки этого диска, каждый по одному разу.",
+  "optical.refusal.episodesRequired":
+    "Назначьте каждому выбранному заголовку его эпизоды или исключите его.",
+  "optical.refusal.episodeChosenTwice":
+    "У этого заголовка есть эпизод, который есть и у другого заголовка. Назначьте каждый эпизод одному заголовку.",
+  "optical.refusal.episodeNotInTitle":
+    "Эпизод этого заголовка не входит в эпизоды сериала. Выберите его эпизоды заново.",
+  "optical.refusal.episodeSeasonsMixed":
+    "Эпизоды этого заголовка относятся к разным сезонам. Один заголовок содержит эпизоды одного сезона.",
+  "optical.refusal.titlePlayAll":
+    "Этот заголовок воспроизводит остальные выбранные заголовки один за другим. Исключите его.",
+  "optical.refusal.titleDuplicate":
+    "Этот заголовок воспроизводит то же, что и другой выбранный заголовок. Выберите один из них.",
+  "optical.refusal.titleUnsupported":
+    "Scryer не может скопировать этот заголовок: программа чтения диска не смогла описать его содержимое. Исключите его.",
+  "optical.refusal.titleNavigationUnsupported":
+    "Scryer не смог проследить, как диск воспроизводит этот заголовок, поэтому его содержимое неизвестно.",
+  "optical.refusal.titleStill": "Этот заголовок — неподвижный кадр.",
+  "optical.refusal.titleRepeatsClip":
+    "Этот заголовок воспроизводит одну и ту же часть диска несколько раз, как зацикленный фон меню.",
+  "optical.refusal.titleDeleted":
+    "Тайтл в библиотеке был удалён до того, как этот заголовок был размещён.",
+  "optical.refusal.importCancelled":
+    "Импорт был отменён до того, как этот заголовок был размещён.",
+  "optical.refusal.titleNotRetryable":
+    "Ни один заголовок не завершился без своего файла, поэтому повторять нечего.",
+  "optical.refusal.readNotAcceptable":
+    "Ни один выбранный тайтл не ожидает файла, который чтение не смогло прочитать целиком, поэтому принимать нечего.",
+  "optical.refusal.noTranscodePolicy":
+    "У профиля качества этого названия нет политики перекодирования, поэтому ни один заголовок диска нельзя скопировать.",
+  "optical.workers.title": "Чтение дисков",
+  "optical.workers.help":
+    "Читает ли Scryer диски на каждом воркере и какие считыватели есть у каждого воркера.",
+  "optical.workers.empty": "Ни один подключённый воркер не читает диски.",
+  "optical.workers.unnamed": "Воркер без имени",
+  "optical.workers.builtIn": "Встроенный",
+  "optical.title.running": "Копируется",
+  "optical.title.placed": "В библиотеке",
+  "optical.title.held": "Задержан",
+  "optical.title.failed": "Ошибка",
+  "optical.title.cancelled": "Отменён",
+  "optical.import.chosenTitles": "Выбранные заголовки",
+  "optical.import.titlesPlaced": "{{placed}} из {{total}} в библиотеке",
+  "optical.import.confirm": "Подтвердить выбор",
+  "optical.import.retry": "Повторить",
+  "optical.import.retryAll": "Повторить все",
+  "optical.import.unreadableHeld":
+    "Часть этого тайтла, возможно, не была прочитана: {{files}}. Используйте это чтение как есть или очистите диск и прочитайте его снова.",
+  "optical.import.readsDisagreeHeld":
+    "Два чтения диска дали разные данные для: {{files}}. Используйте первую копию как есть или очистите диск и прочитайте его снова.",
+  "optical.import.acceptRead": "Использовать это чтение",
+  "optical.import.acceptReadAll": "Использовать чтение для всех",
+  "optical.import.unlistedTitle":
+    "Заголовок, которого больше нет в списке диска",
+  "optical.refusal.driveReadError":
+    "Часть диска не удалось прочитать. Причиной может быть диск (царапина, пятно или пыль) или сам привод. Аккуратно протрите диск от центра к краю и прочитайте его снова. Если чтение опять остановится, попробуйте другой привод.",
+  "optical.refusal.readHashMismatch":
+    "Часть прочитанного не совпала с контрольными суммами диска. Повторное чтение обычно это исправляет.",
+  "optical.refusal.readsDisagree":
+    "Два чтения диска дали разные данные для одного и того же файла.",
+  "optical.refusal.readerAuthRefused":
+    "Привод не позволил считывателю разблокировать этот диск. Прочитайте его ещё раз или выберите ниже другой считыватель.",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV не смог определить, в каком приводе находится этот диск, поэтому ничего не прочитано. Прочитайте его ещё раз или выберите ниже другую программу чтения.",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV не предлагает этот заголовок отдельно. Чтобы импортировать его, скопируйте весь диск.",
+  "optical.refusal.titleTooLarge":
+    "Этот заголовок оказался больше отведённого для него места, поэтому он не отправлен. Прочитайте его ещё раз.",
+  "optical.refusal.titlesModeUnavailable":
+    "MakeMKV на обработчике не может читать отдельные заголовки. Вместо этого скопируйте весь диск.",
+  "optical.refusal.titleScanRequired":
+    "Сначала получите список заголовков диска с помощью MakeMKV.",
+  "optical.refusal.titleScanTimedOut":
+    "MakeMKV слишком долго составлял список заголовков диска. Повторите попытку или скопируйте весь диск.",
+  "optical.refusal.titleNotOffered":
+    "Выбранный заголовок нельзя прочитать отдельно. Выберите другие или скопируйте весь диск.",
+  "optical.refusal.titleNotListed": "MakeMKV не показывает этот заголовок.",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV предлагает это только как часть более длинного заголовка.",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV показывает несколько заголовков, которые могут быть этим.",
+  "optical.refusal.titleClipsDiffer":
+    "Версия этого заголовка в MakeMKV воспроизводит другие видеофайлы.",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV сообщает об этом заголовке слишком мало, чтобы прочитать его отдельно.",
+  "optical.refusal.pieceRangeInvalid": "Этих глав нет в этом тайтле.",
+  "optical.refusal.piecesOverlap":
+    "У двух выбранных частей тайтла есть общая глава. Каждая глава может быть только в одной части.",
+  "optical.refusal.pieceMultiAngle":
+    "В этом тайтле несколько ракурсов камеры, его нельзя разделить.",
+  "optical.refusal.pieceCutInsideClip":
+    "На диске нет безопасного места разреза у одной из этих глав. Начните эпизод с другой главы.",
+  "optical.refusal.pieceStartUnclear":
+    "Scryer не может определить, где на диске начинается одна из этих глав. Выберите другую главу.",
+  "optical.refusal.titlePartOfClip":
+    "Этот заголовок воспроизводит только часть видеофайла, которую MakeMKV не может прочитать отдельно.",
+  "optical.refusal.titleReadError":
+    "Не удалось прочитать диск для этого заголовка. Очистите диск и прочитайте его ещё раз.",
+  "optical.refusal.titleHashMismatch":
+    "Этот заголовок поступил не таким, каким его прочитал обработчик. Прочитайте его ещё раз.",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV не удалось создать файл из этого заголовка. Прочитайте его ещё раз или скопируйте весь диск.",
+  "optical.refusal.titleNotRead":
+    "Этот заголовок не был прочитан. Вставьте диск снова и прочитайте его ещё раз.",
+  "optical.refusal.workerCopyGone":
+    "У обработчика больше нет копии этого диска. Вставьте диск снова и прочитайте его ещё раз.",
+  "optical.refusal.workerCopyDamaged":
+    "Копия этого диска на обработчике повреждена. Вставьте диск снова и прочитайте его ещё раз.",
+  "optical.read.stoppedTitle": "Чтение остановилось до конца",
+  "optical.read.stoppedUnknown":
+    "Чтение остановилось по причине, которую Scryer не смог определить.",
+  "optical.read.nothingLost":
+    "Ничего не потеряно: диск и ваш выбор остаются как есть, а чтение можно начать заново.",
+  "optical.read.earlierKept":
+    "Предыдущее чтение сохранено со всеми файлами. Его по-прежнему можно использовать для названий ниже или прочитать диск ещё раз.",
+  "optical.read.triedHeading": "Опробованные считыватели",
+  "optical.read.triedFinished": "Готово",
+  "optical.read.triedSame": "Остановлено по причине, указанной выше",
+  "optical.read.workerSaid": "Что сообщил обработчик",
+  "optical.cause.driveCheck":
+    "Не удалось проверить привод перед началом чтения.",
+  "optical.cause.navigation": "Не удалось прочитать навигационные файлы диска.",
+  "optical.cause.menuClips":
+    "Воркер не смог получить файлы, из которых рисуется меню диска.",
+  "optical.cause.scratchRoom":
+    "Обработчику не хватило свободного места, чтобы скопировать диск.",
+  "optical.cause.rereadRoom":
+    "Обработчику не хватило свободного места, чтобы снова скопировать диск рядом с сохранёнными файлами.",
+  "optical.cause.scratchFolder":
+    "Обработчик не смог подготовить свою рабочую папку.",
+  "optical.cause.notStarted":
+    "Эту программу чтения нельзя использовать для этого диска, поэтому она не запускалась.",
+  "optical.cause.output":
+    "Обработчик не смог разобрать сообщения программы чтения.",
+  "optical.cause.message":
+    "Программа чтения остановилась с собственным сообщением.",
+  "optical.cause.error": "Программа чтения сообщила об ошибке.",
+  "optical.cause.exited": "Программа чтения завершилась с ошибкой.",
+  "optical.cause.killed": "Система обработчика завершила программу чтения.",
+  "optical.cause.noEnd":
+    "Программа чтения остановилась, не сообщив результата.",
+  "optical.cause.noTree":
+    "Программа чтения завершила работу, но не оставила пригодной копии диска.",
+  "optical.cause.imageNotUnpacked":
+    "Обработчик не смог распаковать копию диска, созданную программой чтения.",
+  "optical.cause.scanTimedOut":
+    "Составление списка заголовков диска заняло слишком много времени.",
+  "optical.cause.scanTooLarge":
+    "Список заголовков диска от MakeMKV оказался слишком большим или неполным.",
+  "optical.cause.fileNotReported":
+    "Программа чтения так и не сообщила о копировании одного из файлов диска.",
+  "optical.cause.fileIncomplete":
+    "Программа чтения скопировала файл только частично.",
+  "optical.cause.fileMissing": "В копии программы чтения не хватает файла.",
+  "optical.cause.fileAmbiguous":
+    "Обработчик не смог определить, какой из скопированных файлов нужен.",
+  "optical.cause.fileLength": "У скопированного файла неверный размер.",
+  "optical.cause.fileUnopened":
+    "Обработчик не смог открыть скопированный файл.",
+  "optical.cause.folder":
+    "Обработчик не смог выполнить поиск файла в копии программы чтения.",
+  "optical.cause.upload": "Не удалось отправить файл с обработчика в Scryer.",
+  "optical.cause.fileKept":
+    "Обработчик не смог удалить свою копию уже отправленного файла.",
+  "optical.cause.keptInUse":
+    "Обработчик всё ещё использовал файлы, сохранённые от предыдущей попытки этого чтения.",
+  "optical.cause.damaged":
+    "В некоторых файлах есть участки, которые программа чтения не смогла прочитать.",
+  "optical.cause.unvouched":
+    "Все файлы скопированы, но программа чтения не может подтвердить, что они верны.",
+  "optical.cause.readsDisagree":
+    "Два чтения диска дали разные данные для некоторых файлов.",
+  "optical.cause.notHeld": "Читаемого диска больше не было в приводе.",
+  "optical.cause.titleNotSent":
+    "Некоторые из выбранных заголовков не скопированы.",
+  "optical.cause.titleNotMapped":
+    "MakeMKV не предлагает одного заголовка, который соответствовал бы этому.",
+  "optical.cause.titleTooLarge": "Заголовок больше отведённого для него места.",
+  "optical.cause.titleNoFile": "MakeMKV не создал файл для этого заголовка.",
+  "optical.upload.refused": "Scryer отклонил файл.",
+  "optical.upload.busy": "Scryer был слишком занят, чтобы принять файл.",
+  "optical.upload.timedOut": "Scryer не ответил вовремя.",
+  "optical.upload.connection": "Соединение со Scryer прервалось.",
+  "optical.upload.sourceUnreadable":
+    "Обработчик не смог прочитать отправляемый файл.",
+  "optical.upload.sourceDamaged":
+    "Файл, который обработчик сохранил для отправки, изменился с момента чтения с диска.",
+  "optical.upload.storeFull":
+    "Временная папка Scryer для перекодирования заполнена.",
+  "optical.upload.storeFailed":
+    "Scryer не смог записать в свою временную папку для перекодирования.",
+  "optical.upload.chunkMismatch":
+    "Часть файла пришла не такой, какой была отправлена.",
+  "optical.upload.incomplete": "Части файла не были получены.",
+  "optical.upload.stopped": "Обработчик прекратил отправку.",
+  "optical.upload.workerFailed": "В обработчике произошла внутренняя ошибка.",
+  "optical.fact.file": "Файл: {{file}}",
+  "optical.fact.affected": "Затронуто: {{count}} из {{total}}",
+  "optical.fact.files": "Затронуто файлов: {{count}}",
+  "optical.fact.read": "Прочитано с диска: {{read}} из {{total}}",
+  "optical.fact.expected": "Ожидалось: {{size}}",
+  "optical.fact.found": "Обнаружено: {{size}}",
+  "optical.fact.needed": "Требуется: {{size}}",
+  "optical.fact.free": "Свободно: {{size}}",
+  "optical.fact.code": "Код: {{code}}",
+  "optical.read.gotAsFar":
+    "Когда чтение остановилось, в Scryer поступило {{received}} из {{total}}.",
+  "optical.read.readerLabel": "Считыватель для следующего чтения",
+  "optical.read.readerAutomatic": "Автоматически",
+  "optical.read.readerAutomaticHelp":
+    "Сначала FreeMKV, затем MakeMKV, если автоматическое переключение включено.",
+  "optical.read.readerAlone":
+    "Используется только этот считыватель, без переключения.",
+  "optical.read.again": "Прочитать ещё раз",
+  "optical.attempt.of": "Попытка {{attempt}} из {{most}}",
+  "optical.attempt.filesKept":
+    "Готовые и сохранённые файлы: {{finished}} из {{total}}",
+  "optical.attempt.nextAt": "Следующая попытка: {{time}}",
+  "optical.attempt.paused":
+    "Все попытки завершились неудачей. Готовые файлы сохранены: повторите, чтобы продолжить с них, или отмените импорт.",
+  "optical.attempt.lastFailure": "Последняя ошибка: {{reason}}",
+  "optical.read.hashesUnverified":
+    "Контрольные суммы диска не удалось проверить при этом чтении, поэтому его файлы прочитаны без этой проверки.",
+  "optical.disc.removable": "Диск можно извлечь.",
+  "optical.disc.ejected": "Диск извлечён из привода, его можно забрать.",
+  "optical.disc.ejectFailed":
+    "Диск не был извлечён: {{reason}} Его можно извлечь вручную.",
+  "optical.mapping.intro":
+    "Назначьте каждому заголовку диска, который хотите импортировать, его эпизоды. Заголовки без эпизода не импортируются.",
+  "optical.mapping.season": "Сезон",
+  "optical.mapping.allSeasons": "Все сезоны",
+  "optical.import.cancelDescription":
+    "Чтение остановится, а уже прочитанная копия диска будет удалена. Тайтлы, которые уже помещены в библиотеку, останутся на месте.",
+  "optical.import.keepImport": "Оставить импорт",
+  "optical.mapping.confirmed": "Эти эпизоды подтверждены для тайтлов диска.",
+  "optical.refusal.readUnvouched":
+    "Программа чтения закончила без сообщений о проблемах, но не может подтвердить, что прочитала этот заголовок целиком.",
+  "optical.refusal.existingFilesUnanswered":
+    "У выбранного эпизода или фильма уже есть файл. Укажите, нужно ли его заменить.",
+  "optical.refusal.existingFileKept":
+    "В библиотеке уже есть файл для этого тайтла, и в ответе указано его сохранить.",
+  "optical.refusal.dolbyVisionLost":
+    "С этим профилем качества выбранный заголовок потеряет Dolby Vision. Выберите профиль, который копирует видео без изменений, или исключите этот заголовок.",
+  "optical.refusal.profileNotEncodable":
+    "Ни один подключённый обработчик не может кодировать с этим профилем качества. Подключите подходящий или выберите другой профиль.",
+  "optical.refusal.titleFailed":
+    "Этот заголовок не удался, и Scryer не записал причину. Попробуйте ещё раз.",
+  "optical.status.titleHeld": "Один заголовок требует внимания",
+  "optical.refusal.readNotDescrambled":
+    "Часть прочитанного с этого диска всё ещё зашифрована и не воспроизведётся. Очистите диск и прочитайте его снова.",
+  "optical.refusal.readIncompleteTitle":
+    "Прочитанное с этого диска обрывается раньше конца этого заголовка. Очистите диск и прочитайте его снова.",
+  "optical.import.notDescrambledHeld":
+    "Часть этого заголовка всё ещё зашифрована и не воспроизведётся: {{files}}. Очистите диск и прочитайте его снова или используйте это чтение как есть.",
+  "optical.import.incompleteHeld":
+    "Это чтение обрывается раньше конца этого заголовка: {{files}}. Очистите диск и прочитайте его снова или используйте это чтение как есть.",
+  "optical.evidence.vouched": "Проверено: этот заголовок прочитан целиком.",
+  "optical.evidence.damaged": "Проверено: часть этого заголовка повреждена.",
+  "optical.evidence.notDescrambled":
+    "Проверено: часть этого заголовка всё ещё зашифрована.",
+  "optical.evidence.incomplete":
+    "Проверено: конец этого заголовка отсутствует.",
+  "optical.evidence.inconclusive":
+    "Проверено, но нет уверенности, что этот заголовок прочитан целиком.",
+  "optical.evidence.badAt":
+    "Повреждено {{size}}, первое место: {{file}}, сектор {{sector}}.",
+  "optical.import.unvouchedHeld":
+    "Программа чтения не сообщила о проблемах, но не может подтвердить, что прочитала этот заголовок целиком: {{files}}. Используйте это чтение как есть или прочитайте диск снова.",
+  "optical.film.inspectingNoTitle":
+    "Выберите тайтл в библиотеке, к которому относится этот диск. Затем выберите, что импортировать с диска.",
+  "optical.start.intro":
+    "Выберите, что импортировать, ответьте на вопросы ниже и начните. После этого Scryer обратится к вам, только если что-то пойдёт не так.",
+  "optical.start.underWay":
+    "Ваш выбор сохранён. Когда диск будет прочитан, его заголовки сами перекодируются и импортируются.",
+  "optical.start.series":
+    "Прочитать диск и импортировать заголовки ({{count}})",
+  "optical.start.chosenTitles":
+    "Прочитать только эти заголовки и импортировать ({{count}})",
+  "optical.start.film": "Прочитать диск и импортировать фильм",
+  "optical.start.readOnly": "Прочитать диск сейчас, выбрать заголовки позже",
+  "optical.start.cannot": "Этот импорт пока нельзя начать. {{reason}}",
+  "optical.start.profileNotEncodable":
+    "Профиль перекодирования «{{profile}}» кодирует в {{format}}, а ни один подключённый обработчик этого не умеет. Подключите подходящий или выберите другой профиль качества.",
+  "optical.start.paused":
+    "Перекодирование приостановлено. Диск можно прочитать, но его заголовки будут ждать возобновления перекодирования.",
+  "optical.start.scheduleOpens":
+    "Расписание перекодирования этого обработчика откроется {{time}}. Диск можно прочитать сейчас; его заголовки будут кодироваться с этого времени.",
+  "optical.start.scheduleNever":
+    "Расписание перекодирования этого обработчика никогда не разрешает кодирование. Диск можно прочитать, но его заголовки будут ждать изменения расписания.",
+  "optical.answers.heading": "Вопросы для этого импорта",
+  "optical.answers.profileOfTitle": "Собственный профиль тайтла",
+  "optical.answers.dolbyVision":
+    "С этим профилем качества потеряют Dolby Vision: {{titles}}. Выберите профиль, который копирует видео без изменений, или исключите эти заголовки.",
+  "optical.answers.unvouched":
+    "Использовать чтение, если о проблемах не сообщается",
+  "optical.answers.unvouchedHelp":
+    "Некоторые программы чтения не могут подтвердить, что прочитали каждый файл целиком. Заголовки, о повреждении которых сообщается, по-прежнему ждут вас.",
+  "optical.answers.existing": "В библиотеке уже есть файл для: {{titles}}",
+  "optical.answers.replace": "Заменить существующий файл",
+  "optical.answers.replaceHelp":
+    "Старый файл убирается, только когда новый уже на месте, как при любом улучшении.",
+  "optical.answers.keep": "Сохранить существующий файл",
+  "optical.answers.keepHelp":
+    "Заголовок с диска не будет импортирован, пока вы не измените этот ответ.",
+  "optical.answers.given": "Ваши ответы",
+  "optical.answers.unvouchedHeld":
+    "Заголовок, полное чтение которого не удаётся подтвердить, будет ждать вас.",
+  "optical.answers.unvouchedUsed":
+    "Если о проблемах не сообщается, чтение используется.",
+  "optical.answers.unvouchedUsedBy":
+    "Если о проблемах не сообщается, чтение используется. Принято: {{name}}, {{time}}.",
+  "optical.answers.existingReplaced": "Существующие файлы заменяются.",
+  "optical.answers.existingKept": "Существующие файлы сохраняются.",
+  "optical.answers.save": "Сохранить ответы",
+  "optical.mapping.change": "Изменить",
+  "optical.mapping.notImported": "Не импортируется",
+  "optical.assign.episode": "Эпизод для привязки",
+  "optical.assign.choose": "Выберите эпизод",
+  "optical.assign.allLinked": "Все эпизоды привязаны",
+  "optical.assign.instructions":
+    "Выберите эпизод, затем пройдите по меню до кнопки, которая его воспроизводит. Каждый щелчок привязывает его и переходит к следующему непривязанному эпизоду.",
+  "optical.assign.onTitle": "· в {{title}}",
+  "optical.assign.unlink": "Отвязать",
+  "optical.assign.undo": "Отменить",
+  "optical.assign.linked": "{{episode}} привязан к {{title}}.",
+  "optical.assign.added":
+    "{{title}} теперь содержит {{others}} и {{episode}} вместе, одним файлом.",
+  "optical.assign.moved": "{{episode}} перемещён из {{from}} в {{title}}.",
+  "optical.assign.already": "{{title}} уже содержит {{episode}}.",
+  "optical.assign.otherSeason":
+    "{{title}} содержит эпизоды другого сезона, а один заголовок — это один файл в одной папке сезона. Ничего не привязано.",
+  "optical.assign.playAll":
+    "Эта кнопка воспроизводит все эпизоды подряд, поэтому её нельзя привязать к одному эпизоду. Нажмите кнопку самого эпизода.",
+  "optical.assign.listing": "Добавление {{title}} в список перед привязкой…",
+  "optical.assign.notImportable":
+    "{{title}} нельзя импортировать, поэтому ничего не привязано.",
+  "optical.assign.unlinked": "{{episode}} больше не привязан.",
+  "optical.assign.undone": "Отменено: {{episode}} снова там, где был.",
+  "optical.assign.buttonHolds": "{{action}}; содержит {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests": "{{action}}; предложение: {{episode}}",
+  "optical.suggestions.suggested": "Предложение: {{episode}}",
+  "optical.suggestions.accept": "Принять",
+  "optical.suggestions.acceptLabel":
+    "Связать {{episode}} с {{title}}, как предложено",
+  "optical.suggestions.loading": "Запрос к TheDiscDB о сериях на диске…",
+  "optical.suggestions.noRecord": "В TheDiscDB нет серий для этого диска.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB знает этот диск, но не как этот сериал, поэтому ничего не предлагается.",
+  "optical.suggestions.noComparableId":
+    "Подсказки TheDiscDB недоступны: у этого сериала нет идентификатора TMDB или IMDb в Scryer.",
+  "optical.suggestions.unavailable":
+    "Не удалось связаться с TheDiscDB. Запрос повторится при следующем открытии этого импорта.",
+  "optical.suggestions.available":
+    "TheDiscDB предлагает серии для заголовков этого диска. Ничего не связывается, пока вы не примете предложение.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB знает этот диск, но ни одна его серия не совпадает с сериями этого сериала.",
+  "optical.suggestions.sourceTheDiscDb": "из TheDiscDB",
+  "optical.suggestions.sourceMenuText": "из меню диска",
+  "optical.suggestions.sourceMenuPageLink": "со страницы меню диска",
+  "optical.suggestions.sourceBoth": "из TheDiscDB и меню диска",
+  "optical.suggestions.menuAvailable":
+    "Текст кнопок меню диска подсказывает серии для его заголовков. Ничего не связывается, пока вы не примете предложение.",
+  "optical.suggestions.menuNoMatch":
+    "Текст кнопок меню диска не совпадает однозначно с названиями серий этого сериала.",
+  "optical.suggestions.menuNoTitles":
+    "Меню диска прочитано, но неизвестно, какие заголовки воспроизводят его кнопки, поэтому его текст ничего не предлагает.",
+  "optical.suggestions.menuUnavailable":
+    "Воркер, отрисовавший меню диска, не умеет читать текст его кнопок.",
+  "optical.suggestions.menuFailed":
+    "Не удалось прочитать текст кнопок меню диска.",
+  "optical.suggestions.useAll": "Использовать предложения",
+  "optical.suggestions.used":
+    "Предложенные серии связаны с заголовками, у которых их не было.",
+  "optical.suggestions.undone": "Отменено: предложенные связи удалены.",
 };
 
 export default ru;

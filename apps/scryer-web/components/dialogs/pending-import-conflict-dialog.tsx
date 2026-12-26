@@ -157,7 +157,7 @@ export function PendingImportConflictDialog({
     >
       <DialogContent
         id="pending-import-conflict-dialog"
-        className="max-h-[90dvh] overflow-y-auto sm:max-w-5xl"
+        className="sm:max-h-[90dvh] sm:max-w-5xl"
         aria-describedby={undefined}
         showCloseButton={!applying}
         onEscapeKeyDown={(event) => {
@@ -179,7 +179,7 @@ export function PendingImportConflictDialog({
             </Badge>
           </DialogTitle>
         </DialogHeader>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <SingleSelectField
             id="pending-import-conflict-policy"
             label={t("pendingImports.conflict.policy")}
@@ -245,7 +245,11 @@ export function PendingImportConflictDialog({
             {preview.sampled && (
               <p className="text-sm">{t("pendingImports.conflict.sampled")}</p>
             )}
-            <Table wrapperClassName="overflow-x-auto" className="min-w-[640px]">
+            <Table
+              stacked
+              wrapperClassName="overflow-x-auto"
+              className="min-w-[640px]"
+            >
               <TableHeader>
                 <TableRow>
                   {[
@@ -278,17 +282,22 @@ export function PendingImportConflictDialog({
                       )}
                     </TableCell>
                     <TableCell
+                      data-label={t("pendingImports.conflict.primary")}
                       id={`pending-import-conflict-primary-${row.pendingImportId}`}
                       className="max-w-72 break-all font-mono text-xs"
                     >
                       {row.errorReason ? "—" : row.primaryPath}
                     </TableCell>
-                    <TableCell>
+                    <TableCell
+                      data-label={t("pendingImports.conflict.moveBytes")}
+                    >
                       {row.errorReason
                         ? "—"
                         : formatByteCount(toCount(row.moveBytes))}
                     </TableCell>
-                    <TableCell>
+                    <TableCell
+                      data-label={t("pendingImports.conflict.recycleBytes")}
+                    >
                       {row.errorReason
                         ? "—"
                         : t("pendingImports.conflict.filesBytes", {
@@ -300,7 +309,9 @@ export function PendingImportConflictDialog({
                         sampled={row.filesSampled}
                       />
                     </TableCell>
-                    <TableCell>
+                    <TableCell
+                      data-label={t("pendingImports.conflict.leftoverFiles")}
+                    >
                       {row.errorReason
                         ? "—"
                         : t("pendingImports.conflict.filesBytes", {

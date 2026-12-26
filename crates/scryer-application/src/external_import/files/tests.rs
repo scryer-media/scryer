@@ -560,3 +560,200 @@ async fn sonarr_v3_and_v5_preserve_partial_file_data_and_skip_pack_grabs() {
     .await
     .expect("bounded Sonarr fixtures");
 }
+
+#[tokio::test]
+async fn a_history_page_without_a_records_list_is_a_failed_read() {
+    tokio::time::timeout(Duration::from_mins(1), async {
+        for body in [
+            r#"{"totalRecords": 1}"#,
+            r#"{"totalRecords": 1, "records": null}"#,
+            r#"{"totalRecords": 1, "records": {"0": {}}}"#,
+            r#"[{"records": []}]"#,
+            "not json",
+        ] {
+            let server = source_server("Sonarr", "4.0.15", "v3").await;
+            Mock::given(method("GET"))
+                .and(path("/api/v3/history"))
+                .respond_with(ResponseTemplate::new(200).set_body_string(body))
+                .expect(1)
+                .mount(&server)
+                .await;
+            let client = ExternalArrClient::for_sonarr_v4(server.uri(), "synthetic-key".into())
+                .expect("client");
+            let mut episodes = [sonarr_episode(1, None)];
+            let warnings = client
+                .enrich_episode_files(&mut episodes, &HashSet::new())
+                .await;
+            assert_eq!(
+                warnings,
+                ["Arr file history was incomplete for 1 titles."],
+                "{body}"
+            );
+        }
+    })
+    .await
+    .expect("bounded Sonarr fixture");
+}
+
+#[tokio::test]
+async fn history_rows_that_are_not_objects_count_and_repeated_keys_keep_their_last_value() {
+    tokio::time::timeout(Duration::from_mins(1), async {
+        let server = source_server("Sonarr", "4.0.15", "v3").await;
+        // `data` keys match ignoring case; the first spelling is the one
+        // read, and its exact repeat replaces it.
+        let body = r#"{"totalRecords": 2, "records": [
+            "junk",
+            {"id": 1, "eventType": 3, "seriesId": 1, "episodeId": 10,
+             "sourceTitle": "Wrong.Title", "sourceTitle": "Cedar.Signal.S01E01.1080p.WEB-DL-GRP",
+             "data": {"fileId": 999, "FILEID": 100, "fileId": 100,
+                      "releaseType": "seasonPack", "releaseType": "singleEpisode"}}
+        ]}"#;
+        Mock::given(method("GET"))
+            .and(path("/api/v3/history"))
+            .and(query_param("eventType", "3"))
+            .respond_with(ResponseTemplate::new(200).set_body_string(body))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let client =
+            ExternalArrClient::for_sonarr_v4(server.uri(), "synthetic-key".into()).expect("client");
+        let mut episodes = [sonarr_episode(1, None)];
+        let warnings = client
+            .enrich_episode_files(&mut episodes, &HashSet::new())
+            .await;
+        assert!(warnings.is_empty(), "{warnings:?}");
+        let [episode] = episodes;
+        let file = episode.file_evidence.expect("file");
+        assert!(file.history_enriched);
+        assert_eq!(
+            file.facts.scene_name.as_deref(),
+            Some("Cedar.Signal.S01E01.1080p.WEB-DL-GRP")
+        );
+    })
+    .await
+    .expect("bounded Sonarr fixture");
+}
+
+#[tokio::test]
+async fn a_file_batch_that_is_not_a_list_leaves_its_files_missing() {
+    tokio::time::timeout(Duration::from_mins(1), async {
+        for (body, loaded) in [
+            (
+                r#"{"id": 100, "movieId": 1, "path": "/movies/a.mkv"}"#,
+                false,
+            ),
+            ("not json", false),
+            (
+                r#"["junk", 7, {"id": 100, "movieId": "1", "path": " /movies/a.mkv "}]"#,
+                true,
+            ),
+        ] {
+            let server = source_server("Radarr", "6.0.4.10291", "v3").await;
+            Mock::given(method("GET"))
+                .and(path("/api/v3/movie"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(json!([
+                    {"id": 1, "rootFolderPath": "/movies", "movieFileId": 100, "movieFile": null}
+                ])))
+                .expect(1)
+                .mount(&server)
+                .await;
+            Mock::given(method("GET"))
+                .and(path("/api/v3/moviefile"))
+                .respond_with(ResponseTemplate::new(200).set_body_string(body))
+                .expect(1)
+                .mount(&server)
+                .await;
+            let client = ExternalArrClient::for_radarr_v6(server.uri(), "synthetic-key".into())
+                .expect("client");
+            let mut movies = client.list_movies().await.expect("movies");
+            let file = movies[0].file_evidence.as_ref().expect("a file id");
+            assert_eq!(file.id, 100);
+            assert!(!file.details_loaded);
+            let warnings = client.enrich_movie_files(&mut movies).await;
+            let file = movies[0].file_evidence.as_ref().expect("a file id");
+            assert_eq!(file.details_loaded, loaded, "{body}");
+            if loaded {
+                assert_eq!(file.path.as_deref(), Some("/movies/a.mkv"));
+                assert_eq!(movies[0].file_path.as_deref(), Some("/movies/a.mkv"));
+            } else {
+                assert_eq!(
+                    warnings,
+                    ["Could not read Arr file details for 1 file records."],
+                    "{body}"
+                );
+            }
+        }
+    })
+    .await
+    .expect("bounded Radarr fixture");
+}
+
+/// `body` followed by enough whitespace to be read on the blocking pool.
+fn past_inline_decode(body: &str) -> String {
+    let mut padded = String::from(body);
+    padded.push_str(&" ".repeat(super::super::INLINE_SOURCE_DECODE_MAX_BYTES + 1));
+    padded
+}
+
+#[tokio::test]
+async fn small_and_large_file_and_history_bodies_read_alike() {
+    // File 300 is named twice and 999 was not asked for: neither is taken.
+    let files = r#"["junk", {"id": 100, "movieId": 1, "path": "/movies/a.mkv"},
+        {"id": 300, "movieId": 3, "path": "/movies/c.mkv"},
+        {"id": 300, "movieId": 3, "path": "/movies/d.mkv"},
+        {"id": 999, "movieId": 1, "path": "/movies/z.mkv"}]"#;
+    let history = r#"{"totalRecords": 2, "records": ["junk",
+        {"id": 1, "eventType": 3, "movieId": 1,
+         "sourceTitle": "Cedar.Signal.2024.1080p.WEB-DL-GRP", "data": {"fileId": 100}}]}"#;
+    for (files, history) in [
+        (files.to_owned(), history.to_owned()),
+        (past_inline_decode(files), past_inline_decode(history)),
+    ] {
+        tokio::time::timeout(Duration::from_mins(1), async {
+            let server = source_server("Radarr", "6.0.4.10291", "v3").await;
+            Mock::given(method("GET"))
+                .and(path("/api/v3/movie"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(json!([
+                    {"id": 1, "rootFolderPath": "/movies", "movieFileId": 100, "movieFile": null},
+                    {"id": 3, "rootFolderPath": "/movies", "movieFileId": 300, "movieFile": null}
+                ])))
+                .mount(&server)
+                .await;
+            Mock::given(method("GET"))
+                .and(path("/api/v3/moviefile"))
+                .respond_with(ResponseTemplate::new(200).set_body_string(files))
+                .expect(1)
+                .mount(&server)
+                .await;
+            Mock::given(method("GET"))
+                .and(path("/api/v3/history"))
+                .and(query_param("eventType", "3"))
+                .respond_with(ResponseTemplate::new(200).set_body_string(history))
+                .expect(1)
+                .mount(&server)
+                .await;
+            let client = ExternalArrClient::for_radarr_v6(server.uri(), "synthetic-key".into())
+                .expect("client");
+            let mut movies = client.list_movies().await.expect("movies");
+            let warnings = client.enrich_movie_files(&mut movies).await;
+            assert_eq!(
+                warnings,
+                ["Could not read Arr file details for 1 file records."]
+            );
+            let [first, third] = movies.as_slice() else {
+                panic!("two movies: {}", movies.len());
+            };
+            let file = first.file_evidence.as_ref().expect("a file id");
+            assert_eq!(file.path.as_deref(), Some("/movies/a.mkv"));
+            assert!(file.history_enriched);
+            assert_eq!(
+                file.facts.scene_name.as_deref(),
+                Some("Cedar.Signal.2024.1080p.WEB-DL-GRP")
+            );
+            let file = third.file_evidence.as_ref().expect("a file id");
+            assert!(!file.details_loaded);
+        })
+        .await
+        .expect("bounded Radarr fixture");
+    }
+}

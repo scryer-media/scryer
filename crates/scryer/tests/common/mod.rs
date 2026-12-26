@@ -7,7 +7,6 @@ use std::{
     sync::{Arc, Once},
 };
 
-use async_graphql_axum::GraphQLRequest;
 use async_trait::async_trait;
 use axum::Router;
 use axum::body::{Body, to_bytes};
@@ -15,6 +14,7 @@ use axum::extract::State;
 use axum::http::{HeaderMap, Request as HttpRequest, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
+use graphql_turbo_axum::GraphQLRequest;
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tower::ServiceExt as _;
@@ -56,7 +56,10 @@ use scryer_infrastructure_identity::{
     external_identity::HttpExternalIdentityVerifier,
     media_server_signals::HttpMediaServerSignalSource,
     oauth::store::OAuthStore,
-    users::{store::UserStore, totp_store::TotpStore, webauthn_store::WebauthnStore},
+    users::{
+        oidc_store::OidcStore, store::UserStore, totp_store::TotpStore,
+        webauthn_store::WebauthnStore,
+    },
 };
 use scryer_infrastructure_library::media::{
     arr_compat_store::ArrCompatStore,
@@ -67,7 +70,7 @@ use scryer_infrastructure_library::media::{
         scanner::FileSystemLibraryScanner,
         state_store::{
             BlocklistStore, HousekeepingStore, LibraryProbeStore, PendingReleaseStore,
-            SubtitleDownloadStore, WantedStore,
+            SubtitleDownloadStore, SubtitleWantedStore, WantedStore,
         },
         store::LibraryStore,
         title_merge_store::TitleMergeStore,
@@ -160,7 +163,10 @@ pub struct TestContext {
     /// a test starts it.
     pub transcode_link: Arc<scryer_interface_transcode_link::TranscodeLink>,
     /// The managed ffmpeg the app sees: none until a test sets one.
-    pub managed_ffmpeg: Arc<scryer_application::transcoding::local_ffmpeg::InMemoryManagedFfmpeg>,
+    pub managed_ffmpeg: Arc<scryer_application::transcoding::local_ffmpeg::InMemoryManagedBinary>,
+    /// The managed worker the app starts as its own worker: none until a
+    /// test sets one.
+    pub managed_worker: Arc<scryer_application::transcoding::local_ffmpeg::InMemoryManagedBinary>,
 }
 
 #[derive(Clone)]
@@ -288,6 +294,16 @@ impl AcquisitionScopeStateRepository for TestLibraryStateStore {
         self.wanted.get_acquisition_scope_state_by_id(id).await
     }
 
+    async fn get_acquisition_scope_state_by_id_reading(
+        &self,
+        id: &str,
+        explanation: scryer_application::ExplanationRead,
+    ) -> AppResult<Option<scryer_application::AcquisitionScopeState>> {
+        self.wanted
+            .get_acquisition_scope_state_by_id_reading(id, explanation)
+            .await
+    }
+
     async fn list_acquisition_scope_states(
         &self,
         query: scryer_application::AcquisitionScopeStatesQuery,
@@ -400,9 +416,10 @@ impl AcquisitionScopeStateRepository for TestLibraryStateStore {
     async fn list_latest_release_decisions_for_acquisition_scope_states(
         &self,
         ids: &[String],
+        explanation: scryer_application::ExplanationRead,
     ) -> AppResult<std::collections::HashMap<String, scryer_application::ReleaseDecision>> {
         self.wanted
-            .list_latest_release_decisions_for_acquisition_scope_states(ids)
+            .list_latest_release_decisions_for_acquisition_scope_states(ids, explanation)
             .await
     }
 
@@ -420,9 +437,10 @@ impl AcquisitionScopeStateRepository for TestLibraryStateStore {
         title_id: &str,
         limit: i64,
         offset: i64,
+        explanation: scryer_application::ExplanationRead,
     ) -> AppResult<Vec<scryer_application::ReleaseDecision>> {
         self.wanted
-            .list_release_decisions_for_title(title_id, limit, offset)
+            .list_release_decisions_for_title(title_id, limit, offset, explanation)
             .await
     }
 
@@ -431,9 +449,15 @@ impl AcquisitionScopeStateRepository for TestLibraryStateStore {
         wanted_item_id: &str,
         limit: i64,
         offset: i64,
+        explanation: scryer_application::ExplanationRead,
     ) -> AppResult<Vec<scryer_application::ReleaseDecision>> {
         self.wanted
-            .list_release_decisions_for_acquisition_scope_state(wanted_item_id, limit, offset)
+            .list_release_decisions_for_acquisition_scope_state(
+                wanted_item_id,
+                limit,
+                offset,
+                explanation,
+            )
             .await
     }
 
@@ -861,9 +885,13 @@ impl HousekeepingRepository for TestLibraryStateStore {
         self.housekeeping.delete_media_files_by_ids(ids).await
     }
 
-    async fn prune_unreferenced_title_image_blobs(&self, limit: u32) -> AppResult<u32> {
+    async fn prune_unreferenced_title_image_blobs(
+        &self,
+        after: Option<&str>,
+        limit: u32,
+    ) -> AppResult<scryer_application::TitleImageBlobPrune> {
         self.housekeeping
-            .prune_unreferenced_title_image_blobs(limit)
+            .prune_unreferenced_title_image_blobs(after, limit)
             .await
     }
 
@@ -1066,6 +1094,25 @@ impl scryer_application::transcoding::jobs::TranscodeAssembler for KeepJoinedCop
 }
 
 impl TestContext {
+    /// Store a user's own app permissions directly, as a test's starting
+    /// state.
+    pub async fn store_app_permissions(
+        &self,
+        user_id: &str,
+        permissions: scryer_domain::AppPermissionMask,
+    ) {
+        scryer_application::AccessRepository::apply_access_change(
+            &self.users,
+            scryer_application::AccessChange::SetUserAppPermissions {
+                user_id: user_id.to_string(),
+                permissions,
+            },
+            Arc::new(|_, _| Ok(())),
+        )
+        .await
+        .expect("store test app permissions");
+    }
+
     pub async fn new() -> Self {
         Self::new_with_external_identity_verifier(Arc::new(HttpExternalIdentityVerifier::new()))
             .await
@@ -1257,6 +1304,7 @@ impl TestContext {
         let library_store = LibraryStore::new(datastore.clone());
         let user_store = UserStore::new(datastore.clone());
         let totp_store = TotpStore::new(datastore.clone(), db.encryption_key_state());
+        let oidc_store = OidcStore::new(datastore.clone(), db.encryption_key_state());
         let titles: Arc<dyn scryer_application::TitleRepository> = Arc::new(title_store.clone());
         let shows: Arc<dyn scryer_application::ShowRepository> = Arc::new(show_store.clone());
         let users: Arc<dyn scryer_application::UserRepository> = Arc::new(user_store.clone());
@@ -1327,7 +1375,10 @@ impl TestContext {
                 .with_scratch(app_data_dir.path().join("transcode-scratch")),
         );
         let managed_ffmpeg = Arc::new(
-            scryer_application::transcoding::local_ffmpeg::InMemoryManagedFfmpeg::new(None),
+            scryer_application::transcoding::local_ffmpeg::InMemoryManagedBinary::new(None),
+        );
+        let managed_worker = Arc::new(
+            scryer_application::transcoding::local_ffmpeg::InMemoryManagedBinary::new(None),
         );
         let services = AppServices::builder(
             titles,
@@ -1364,6 +1415,8 @@ impl TestContext {
         .with_image_proxy(Arc::new(image_proxy_store))
         .with_housekeeping(Arc::new(housekeeping_store))
         .with_subtitle_downloads(Arc::new(subtitle_download_store))
+        // Profiles and the missing-subtitle list over the real schema.
+        .with_subtitle_wanted(Arc::new(SubtitleWantedStore::new(datastore.clone())))
         .with_libraries(Arc::new(library_store.clone()))
         .with_delay_profiles(Arc::new(DelayProfileStore::new(datastore.clone())))
         .with_transcode_profiles(Arc::new(
@@ -1378,12 +1431,8 @@ impl TestContext {
             .with_encryption_key(db.encryption_key_state()),
         ))
         .with_transcode_worker_connections(transcode_link.clone())
-        // The local transcode worker is this package's own binary, in its
-        // hidden worker mode. Cargo names it to integration tests only.
-        .with_transcode_worker_executable(
-            option_env!("CARGO_BIN_EXE_scryer").map(std::path::PathBuf::from),
-        )
         .with_managed_ffmpeg(managed_ffmpeg.clone())
+        .with_managed_worker(managed_worker.clone())
         // Scryer's own worker is tested whatever the runner's size.
         .with_host_tier(Some(scryer_application::host_tier::HostTier::Standard))
         .with_proxy_config_store(proxy_config_store)
@@ -1399,6 +1448,8 @@ impl TestContext {
         // A runner's disk may hold less than the floor; the pieces here are small.
         .with_transcode_scratch_floor(0)
         .with_external_account_store(Arc::new(user_store.clone()))
+        .with_access_store(Arc::new(user_store.clone()))
+        .with_oidc_store(Arc::new(oidc_store))
         .with_user_ui_settings_store(ui_settings)
         .with_external_identity_verifier(external_identity_verifier)
         .with_media_server_connection_store(Arc::new(MediaServerConnectionStore::new(
@@ -1481,10 +1532,18 @@ impl TestContext {
             },
             facet_registry,
         );
+        // Turning transcoding on this machine on installs the managed worker
+        // when it is missing; a test reads its releases from a closed local
+        // port, so it never reaches GitHub. Tests that need the worker set
+        // `managed_worker` themselves.
+        scryer_application::testing::AppUseCaseTestExt::read_managed_worker_releases_from(
+            &app,
+            "http://127.0.0.1:9",
+        );
 
         // Build the GraphQL schema with authentication disabled.
         let auth_runtime = disabled_auth_runtime_handle();
-        let schema = build_schema(app.clone(), auth_runtime.clone());
+        let schema = build_schema(app.clone(), auth_runtime.clone()).expect("the schema is valid");
 
         // Start axum server on a random port
         let listener = TcpListener::bind("127.0.0.1:0")
@@ -1528,6 +1587,7 @@ impl TestContext {
             staged_nzb_dir,
             transcode_link,
             managed_ffmpeg,
+            managed_worker,
         }
     }
 
@@ -1915,6 +1975,7 @@ fn search_titles_batch_response(request: &Request) -> ResponseTemplate {
                 "total_results": 1,
                 "results": [{
                     "title_id": title_id,
+                    "is_adult": false,
                     "kind": "movie",
                     "primary_source": "tvdb",
                     "tvdb_id": tvdb_id,
@@ -2160,7 +2221,7 @@ async fn test_graphql_handler(
     {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     }
-    let mut response = async_graphql_axum::GraphQLResponse::from(graphql_response).into_response();
+    let mut response = graphql_turbo_axum::GraphQLResponse::from(graphql_response).into_response();
     *response.status_mut() = response_status;
     response
 }
@@ -2176,7 +2237,7 @@ fn authorization_token_from_headers(headers: &HeaderMap) -> Option<&str> {
     Some(token)
 }
 
-fn graphql_response_status(request: &mut async_graphql::Request) -> StatusCode {
+fn graphql_response_status(request: &mut graphql_turbo::Request) -> StatusCode {
     let _ = request;
     StatusCode::OK
 }

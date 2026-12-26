@@ -8,6 +8,7 @@ import {
   downloadImportActions,
   manualImportNeedsMapping,
   manualImportSelectionNeedsDialog,
+  isDiscImageFileName,
 } from "./manual-import-actions.ts";
 
 test("manual import season labels sort numerically", () => {
@@ -154,4 +155,9 @@ test("a Blu-ray folder sends a movie import to the dialog", () => {
     ]),
     false,
   );
+});
+
+test("disc images are recognised by extension in any case", () => {
+  assert.ok(isDiscImageFileName("Example.Film.ISO"));
+  assert.ok(!isDiscImageFileName("Example.Film.iso.mkv"));
 });

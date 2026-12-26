@@ -309,6 +309,7 @@ async fn graphql_typed_media_settings_round_trip() {
             monitorFillerMovies
             nfoWriteOnImport
             plexmatchWriteOnImport
+            afterFileDelete
           }
         }
         "#,
@@ -329,7 +330,8 @@ async fn graphql_typed_media_settings_round_trip() {
             "interSeasonMovies": false,
             "monitorFillerMovies": true,
             "nfoWriteOnImport": true,
-            "plexmatchWriteOnImport": true
+            "plexmatchWriteOnImport": true,
+            "afterFileDelete": "KEEP_MONITORING"
           }
         }),
     )
@@ -366,6 +368,7 @@ async fn graphql_typed_media_settings_round_trip() {
     assert_eq!(updated["monitorFillerMovies"], true);
     assert_eq!(updated["nfoWriteOnImport"], true);
     assert_eq!(updated["plexmatchWriteOnImport"], true);
+    assert_eq!(updated["afterFileDelete"], "KEEP_MONITORING");
 
     let read = gql(
         &ctx,
@@ -390,6 +393,7 @@ async fn graphql_typed_media_settings_round_trip() {
             monitorFillerMovies
             nfoWriteOnImport
             plexmatchWriteOnImport
+            afterFileDelete
           }
         }
         "#,
@@ -969,6 +973,71 @@ async fn graphql_acquisition_walk_intensity_defaults_and_survives_older_clients(
     assert!(
         rejected["errors"].is_array(),
         "an unknown intensity is rejected: {rejected}"
+    );
+}
+
+/// Stalled torrent recovery is off with a day's timeout until it is set, a
+/// client that predates it keeps whatever is stored, and a timeout outside
+/// the accepted range is refused with a reason.
+#[tokio::test]
+async fn graphql_stalled_torrent_recovery_defaults_bounds_and_older_clients() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    let defaults = gql(
+        &ctx,
+        "query { acquisitionSettings { stalledTorrentRecoveryEnabled stalledTorrentTimeoutHours } }",
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&defaults);
+    assert_eq!(
+        defaults["data"]["acquisitionSettings"],
+        json!({ "stalledTorrentRecoveryEnabled": false, "stalledTorrentTimeoutHours": 24 })
+    );
+
+    let mutation = r#"
+        mutation UpdateAcquisitionSettings($input: UpdateAcquisitionSettingsInput!) {
+          updateAcquisitionSettings(input: $input) {
+            stalledTorrentRecoveryEnabled
+            stalledTorrentTimeoutHours
+          }
+        }
+        "#;
+    let input = |recovery: Option<i32>| {
+        let mut input = json!({
+            "enabled": true,
+            "pollIntervalSeconds": 60,
+            "longTailBackfillMaxScopesPerCycle": 500,
+            "longTailReconvergeDays": 0
+        });
+        if let Some(hours) = recovery {
+            input["stalledTorrentRecoveryEnabled"] = json!(true);
+            input["stalledTorrentTimeoutHours"] = json!(hours);
+        }
+        json!({ "input": input })
+    };
+    for hours in [1, 720, 48] {
+        let set = gql(&ctx, mutation, input(Some(hours))).await;
+        assert_no_errors(&set);
+        assert_eq!(
+            set["data"]["updateAcquisitionSettings"],
+            json!({ "stalledTorrentRecoveryEnabled": true, "stalledTorrentTimeoutHours": hours })
+        );
+    }
+    for hours in [0, 721] {
+        let refused = gql(&ctx, mutation, input(Some(hours))).await;
+        assert_eq!(
+            refused["errors"][0]["extensions"]["reason"],
+            "SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE",
+            "{refused}"
+        );
+    }
+
+    let older_client = gql(&ctx, mutation, input(None)).await;
+    assert_no_errors(&older_client);
+    assert_eq!(
+        older_client["data"]["updateAcquisitionSettings"],
+        json!({ "stalledTorrentRecoveryEnabled": true, "stalledTorrentTimeoutHours": 48 })
     );
 }
 
@@ -1775,11 +1844,12 @@ async fn graphql_instance_features_report_transcoding_turned_off_by_the_environm
     let app = ctx
         .app
         .with_test_overrides(|builder| builder.with_transcoding_disabled_by_environment(true));
-    let schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone());
+    let schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone())
+        .expect("the schema is valid");
     let admin = app.find_or_create_default_user().await.expect("operator");
     let disabled = serde_json::to_value(
         schema
-            .execute(async_graphql::Request::new(query).data(admin))
+            .execute(graphql_turbo::Request::new(query).data(admin))
             .await,
     )
     .expect("response json");
@@ -1787,6 +1857,207 @@ async fn graphql_instance_features_report_transcoding_turned_off_by_the_environm
     assert_eq!(
         disabled["data"]["instanceFeatures"]["transcodingDisabledByEnvironment"],
         true
+    );
+}
+
+#[tokio::test]
+async fn graphql_transcode_worker_schedules_round_trip() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+
+    let registered = gql(
+        &ctx,
+        r#"mutation { registerTranscodeWorker(name: "server") {
+            worker { id schedule { workerId mode windows { days } allowedNow blockedBy changesAt } }
+        } }"#,
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&registered);
+    let worker = &registered["data"]["registerTranscodeWorker"]["worker"];
+    let id = worker["id"].as_str().expect("worker id");
+    // With no schedule of its own it follows the instance, which has no
+    // windows.
+    assert_eq!(
+        worker["schedule"],
+        json!({
+            "workerId": id, "mode": "FOLLOW_INSTANCE", "windows": [],
+            "allowedNow": true, "blockedBy": null, "changesAt": null
+        })
+    );
+
+    let set = r#"mutation Set($workerId: ID!, $schedule: TranscodeWorkerScheduleInput!) {
+        setTranscodeWorkerSchedule(workerId: $workerId, schedule: $schedule) {
+            workerId mode windows { days startLocal endLocal }
+        }
+    }"#;
+    let window = json!({"days": ["MONDAY"], "startLocal": "01:00", "endLocal": "07:00"});
+    let own = json!({"workerId": id, "mode": "OWN_WINDOWS", "windows": [window]});
+    let saved = gql(
+        &ctx,
+        set,
+        json!({"workerId": id, "schedule": {"mode": "OWN_WINDOWS", "windows": [window]}}),
+    )
+    .await;
+    assert_no_errors(&saved);
+    assert_eq!(saved["data"]["setTranscodeWorkerSchedule"], own);
+
+    let always = gql(
+        &ctx,
+        set,
+        json!({"workerId": "local", "schedule": {"mode": "ALWAYS"}}),
+    )
+    .await;
+    assert_no_errors(&always);
+
+    let read = gql(
+        &ctx,
+        r#"query {
+            transcodeWorkers { workers {
+                id schedule { workerId mode windows { days startLocal endLocal } }
+            } }
+            transcodeLocalWorker { schedule { workerId mode } }
+        }"#,
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&read);
+    let workers = read["data"]["transcodeWorkers"]["workers"]
+        .as_array()
+        .expect("workers");
+    let listed = workers
+        .iter()
+        .find(|worker| worker["id"] == id)
+        .expect("the registered worker");
+    assert_eq!(listed["schedule"], own);
+    assert_eq!(
+        read["data"]["transcodeLocalWorker"]["schedule"],
+        json!({"workerId": "local", "mode": "ALWAYS"})
+    );
+
+    for (schedule, reason) in [
+        (
+            json!({"mode": "OWN_WINDOWS", "windows": []}),
+            "TRANSCODE_WORKER_SCHEDULE_NO_WINDOWS",
+        ),
+        (
+            json!({"mode": "ALWAYS", "windows": [window]}),
+            "TRANSCODE_WORKER_SCHEDULE_WINDOWS_NOT_TAKEN",
+        ),
+    ] {
+        let refused = gql(&ctx, set, json!({"workerId": id, "schedule": schedule})).await;
+        assert_eq!(refused["errors"][0]["extensions"]["reason"], reason);
+    }
+}
+
+#[tokio::test]
+async fn graphql_hidden_subsystems_round_trip_and_reach_every_signed_in_user() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+
+    let update_mutation = r#"
+        mutation UpdateGeneralSettings($input: UpdateGeneralSettingsInput!) {
+          updateGeneralSettings(input: $input) {
+            hiddenSubsystems
+            disabledFacets
+          }
+        }
+        "#;
+    let read =
+        r#"query { generalSettings { hiddenSubsystems } instanceFeatures { hiddenSubsystems } }"#;
+
+    let defaults = gql(&ctx, read, json!({})).await;
+    assert_no_errors(&defaults);
+    assert_eq!(
+        defaults["data"]["generalSettings"]["hiddenSubsystems"],
+        json!(["TRANSCODING", "POST_PROCESSING", "PROXIES"])
+    );
+    assert_eq!(
+        defaults["data"]["instanceFeatures"]["hiddenSubsystems"],
+        json!(["TRANSCODING", "POST_PROCESSING", "PROXIES"])
+    );
+
+    // Saved in registry order without duplicates, whatever order was sent.
+    let update = gql(
+        &ctx,
+        update_mutation,
+        json!({"input": {"hiddenSubsystems": ["PROXIES", "SUBTITLES", "PROXIES"]}}),
+    )
+    .await;
+    assert_no_errors(&update);
+    assert_eq!(
+        update["data"]["updateGeneralSettings"]["hiddenSubsystems"],
+        json!(["SUBTITLES", "PROXIES"])
+    );
+
+    let saved = gql(&ctx, read, json!({})).await;
+    assert_no_errors(&saved);
+    assert_eq!(
+        saved["data"]["generalSettings"]["hiddenSubsystems"],
+        json!(["SUBTITLES", "PROXIES"])
+    );
+    assert_eq!(
+        saved["data"]["instanceFeatures"]["hiddenSubsystems"],
+        json!(["SUBTITLES", "PROXIES"])
+    );
+
+    // Saving another general setting leaves the list alone.
+    let other = gql(
+        &ctx,
+        update_mutation,
+        json!({"input": {"keepHistoryForever": true}}),
+    )
+    .await;
+    assert_no_errors(&other);
+    assert_eq!(
+        other["data"]["updateGeneralSettings"]["hiddenSubsystems"],
+        json!(["SUBTITLES", "PROXIES"])
+    );
+
+    // Every subsystem may be hidden at once, and an empty list shows them all.
+    let all = gql(
+        &ctx,
+        update_mutation,
+        json!({"input": {"hiddenSubsystems": [
+            "LISTS", "PROXIES", "POST_PROCESSING", "TRANSCODING", "POSTER_OVERLAYS", "SUBTITLES"
+        ]}}),
+    )
+    .await;
+    assert_no_errors(&all);
+    assert_eq!(
+        all["data"]["updateGeneralSettings"]["hiddenSubsystems"],
+        json!([
+            "SUBTITLES",
+            "POSTER_OVERLAYS",
+            "TRANSCODING",
+            "POST_PROCESSING",
+            "LISTS",
+            "PROXIES"
+        ])
+    );
+    // Hiding is display only: no facet is turned off by it.
+    assert_eq!(
+        all["data"]["updateGeneralSettings"]["disabledFacets"],
+        json!([])
+    );
+
+    let restore = gql(
+        &ctx,
+        update_mutation,
+        json!({"input": {"hiddenSubsystems": []}}),
+    )
+    .await;
+    assert_no_errors(&restore);
+    assert_eq!(
+        restore["data"]["updateGeneralSettings"]["hiddenSubsystems"],
+        json!([])
+    );
+    // The saved empty list stands; the default does not come back.
+    let shown = gql(&ctx, read, json!({})).await;
+    assert_no_errors(&shown);
+    assert_eq!(
+        shown["data"]["instanceFeatures"]["hiddenSubsystems"],
+        json!([])
     );
 }
 
@@ -2306,8 +2577,34 @@ async fn graphql_local_ffmpeg_switch_needs_system_settings_and_round_trips() {
     )
     .await;
     assert_graphql_field_denied(&denied, "setTranscodeLocalFfmpegEnabled");
-    let denied = schema_exec(&ctx, "{ transcodeManagedFfmpeg { enabled } }", Some(viewer)).await;
+    let denied = schema_exec(
+        &ctx,
+        "{ transcodeManagedFfmpeg { enabled } }",
+        Some(viewer.clone()),
+    )
+    .await;
     assert_graphql_field_denied(&denied, "transcodeManagedFfmpeg");
+    let denied = schema_exec(
+        &ctx,
+        "{ transcodeManagedWorker { installedVersion } }",
+        Some(viewer.clone()),
+    )
+    .await;
+    assert_graphql_field_denied(&denied, "transcodeManagedWorker");
+    let denied = schema_exec(
+        &ctx,
+        "mutation { restartTranscodeLocalWorker { restartingAt } }",
+        Some(viewer.clone()),
+    )
+    .await;
+    assert_graphql_field_denied(&denied, "restartTranscodeLocalWorker");
+    let denied = schema_exec(
+        &ctx,
+        "mutation { installTranscodeManagedWorker { installedVersion } }",
+        Some(viewer),
+    )
+    .await;
+    assert_graphql_field_denied(&denied, "installTranscodeManagedWorker");
 
     let read = || async {
         let body = gql(
@@ -2321,28 +2618,18 @@ async fn graphql_local_ffmpeg_switch_needs_system_settings_and_round_trips() {
     };
     let before = read().await;
     assert_eq!(before["enabled"], json!(false), "off by default");
+    assert_eq!(before["available"], json!(true), "offered on every host");
 
     let set = r#"mutation Set($enabled: Boolean!) {
         setTranscodeLocalFfmpegEnabled(enabled: $enabled) { enabled available }
     }"#;
     let on = gql(&ctx, set, json!({"enabled": true})).await;
-    if before["available"] == json!(true) {
-        assert_no_errors(&on);
-        assert_eq!(
-            on["data"]["setTranscodeLocalFfmpegEnabled"]["enabled"],
-            json!(true)
-        );
-        assert_eq!(read().await["enabled"], json!(true));
-    } else {
-        // A small host refuses it with its own code and keeps it off.
-        let errors = on["errors"].as_array().expect("refused");
-        assert!(
-            errors.iter().any(|error| error["extensions"]["reason"]
-                == json!("TRANSCODE_LOCAL_FFMPEG_HOST_TOO_SMALL")),
-            "{on}"
-        );
-        assert_eq!(read().await["enabled"], json!(false));
-    }
+    assert_no_errors(&on);
+    assert_eq!(
+        on["data"]["setTranscodeLocalFfmpegEnabled"]["enabled"],
+        json!(true)
+    );
+    assert_eq!(read().await["enabled"], json!(true));
 
     let off = gql(&ctx, set, json!({"enabled": false})).await;
     assert_no_errors(&off);

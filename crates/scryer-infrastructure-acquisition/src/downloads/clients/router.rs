@@ -12,11 +12,11 @@ use scryer_application::grabbed_file_names::{
     GrabbedFileName, long_file_names_from_nzb, long_file_names_from_torrent,
 };
 use scryer_application::{
-    AppError, AppResult, DownloadClient, DownloadClientAddRequest,
+    AppError, AppResult, ArtifactBytes, DownloadClient, DownloadClientAddRequest,
     DownloadClientCategorySnapshotStore, DownloadClientConfigRepository,
     DownloadClientFeedbackScope, DownloadClientListing, DownloadClientPluginProvider,
     DownloadClientRemotePathMapping, DownloadClientSnapshotOutcome, DownloadClientStatus,
-    DownloadClientStatusRepository, DownloadGrabResult, DownloadSourceKind,
+    DownloadClientStatusRepository, DownloadGrabResult, DownloadSourceKind, DownloadSubmitRefusal,
     IndexerArtifactResolutionRequest, IndexerArtifactResolver, IndexerConfigRepository,
     PersistedSeedGoals, PreparedIndexerArtifact, ProxyConfigRepository, ResolvedDownloadArtifact,
     ResolvedSeedGoals, SeedGoalRequest, SeedGoalResolver, SeedingProfileRepository,
@@ -67,14 +67,31 @@ pub(super) async fn read_staged_nzb_bytes(staged_nzb: &StagedNzbRef) -> AppResul
                 error.words()
             ))
         })?;
-    let mut decoder =
+    // A record without a size is held to what staging accepts for one NZB.
+    let limit = match staged_nzb.raw_size_bytes {
+        0 => crate::indexers::artifact_staging::MAX_NZB_BYTES,
+        recorded => recorded,
+    };
+    let decoder =
         async_compression::tokio::bufread::ZstdDecoder::new(tokio::io::BufReader::new(input));
-    let mut bytes = Vec::with_capacity(usize::try_from(staged_nzb.raw_size_bytes).unwrap_or(0));
+    let mut decoder = tokio::io::AsyncReadExt::take(decoder, limit.saturating_add(1));
+    // The recorded size saves regrowing; it does not get to reserve more than an
+    // NZB can take.
+    let expected = staged_nzb
+        .raw_size_bytes
+        .min(crate::indexers::artifact_staging::MAX_NZB_BYTES);
+    let mut bytes = Vec::with_capacity(usize::try_from(expected).unwrap_or(0));
     tokio::io::AsyncReadExt::read_to_end(&mut decoder, &mut bytes)
         .await
         .map_err(|error| {
             AppError::Repository(format!("staged nzb decompression failed: {error}"))
         })?;
+    if bytes.len() as u64 > limit {
+        return Err(AppError::Repository(format!(
+            "staged nzb {} decompresses to more than {limit} bytes",
+            staged_nzb.id
+        )));
+    }
     Ok(bytes)
 }
 
@@ -85,8 +102,8 @@ pub(super) async fn read_staged_nzb_bytes(staged_nzb: &StagedNzbRef) -> AppResul
 /// stays as the client wrote it.
 async fn grabbed_long_file_names(request: &DownloadClientAddRequest) -> Vec<GrabbedFileName> {
     enum Artifact {
-        Nzb(Vec<u8>),
-        Torrent(Vec<u8>),
+        Nzb(ArtifactBytes),
+        Torrent(ArtifactBytes),
     }
     let artifact = match request.resolved_download_artifact.as_ref() {
         Some(ResolvedDownloadArtifact::Nzb { bytes, .. }) => Artifact::Nzb(bytes.clone()),
@@ -95,7 +112,7 @@ async fn grabbed_long_file_names(request: &DownloadClientAddRequest) -> Vec<Grab
         }
         _ => match request.staged_nzb.as_ref() {
             Some(staged_nzb) => match read_staged_nzb_bytes(staged_nzb).await {
-                Ok(bytes) => Artifact::Nzb(bytes),
+                Ok(bytes) => Artifact::Nzb(bytes.into()),
                 Err(error) => {
                     debug!(error = %error, "could not read the staged nzb for its file names");
                     return Vec::new();
@@ -1583,7 +1600,7 @@ impl PrioritizedDownloadClientRouter {
     }
 
     fn parse_routing_object(raw_json: &str) -> Option<serde_json::Map<String, serde_json::Value>> {
-        serde_json::from_str::<serde_json::Value>(raw_json)
+        scryer_codec::json::from_str::<serde_json::Value>(raw_json)
             .ok()?
             .as_object()
             .cloned()
@@ -2495,7 +2512,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                     .await;
                 Ok(ResolvedDownloadArtifact::Nzb {
                     password_candidates: Default::default(),
-                    bytes: bytes?,
+                    bytes: bytes?.into(),
                     file_name: None,
                     content_type: None,
                 })
@@ -2981,6 +2998,9 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
         }
 
         let mut last_error: Option<AppError> = None;
+        // A client that cannot carry this payload, kept apart from failures
+        // another attempt could clear.
+        let mut payload_refusal: Option<AppError> = None;
         let staged_nzb = if let Some(staged_nzb) = request.staged_nzb.clone() {
             if let Err(error) = self
                 .staged_nzb_store
@@ -3299,16 +3319,37 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                             format!("download submission failed: {error}"),
                         ));
                     }
+                    match DownloadSubmitRefusal::of(&error) {
+                        Some(DownloadSubmitRefusal::PayloadTooLargeForClient) => {
+                            warn!(
+                                client_id = config.id.as_str(),
+                                client_name = config.name.as_str(),
+                                client_type = config.client_type.as_str(),
+                                reason = error.validation_reason().unwrap_or_default(),
+                                error = %error,
+                                "download client cannot carry this payload; trying the next client"
+                            );
+                            payload_refusal = Some(error);
+                            continue;
+                        }
+                        None => {}
+                    }
                     // A built-in client names what went wrong as a typed
                     // failure (a rejected key, an unreachable host); the next
                     // client may still take the release, as it did when those
                     // failures were untyped.
+                    // An unreadable Weaver reply fails over as it did
+                    // before it carried a reason.
                     let should_failover = matches!(
                         error,
                         AppError::Repository(_)
                             | AppError::RepositoryFailure { .. }
                             | AppError::DownloadSubmitUnavailable(_)
                             | AppError::PluginFailed { .. }
+                    ) || matches!(
+                        &error,
+                        AppError::RepositoryFailed { reason, .. }
+                            if super::weaver::WeaverReplyFault::from_reason(reason).is_some()
                     );
                     warn!(
                         client_id = config.id.as_str(),
@@ -3347,12 +3388,14 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
         // Every eligible client in the routing order was tried (or none was
         // eligible). The typed variant is what the acquisition layer keys its
         // retry-later decision on; the final client error rides along as
-        // display-only context.
-        Err(match last_error {
-            Some(error) => AppError::download_submit_failover_exhausted(format!(
+        // display-only context. When every client refused the payload for its
+        // size there is nothing to retry, and the refusal itself is the answer.
+        Err(match (last_error, payload_refusal) {
+            (None, Some(refusal)) => refusal,
+            (Some(error), _) => AppError::download_submit_failover_exhausted(format!(
                 "all prioritized download clients failed to enqueue this release; last client error: {error}"
             )),
-            None => AppError::download_submit_failover_exhausted(
+            (None, None) => AppError::download_submit_failover_exhausted(
                 "all prioritized download clients failed to enqueue this release",
             ),
         })
@@ -4502,6 +4545,34 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
 
+    /// A staged NZB is read back whole, and never past the size recorded for it.
+    #[tokio::test]
+    async fn a_staged_nzb_is_read_back_up_to_its_recorded_size() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let path = folder.path().join("staged.nzb.zst");
+        let nzb = b"<nzb></nzb>".repeat(1000);
+        std::fs::write(
+            &path,
+            zstd::stream::encode_all(nzb.as_slice(), 1).expect("the fixture compresses"),
+        )
+        .expect("the fixture is written");
+        let staged = |raw_size_bytes| StagedNzbRef {
+            password_candidates: Default::default(),
+            id: "staged-1".to_string(),
+            compressed_path: path.clone(),
+            raw_size_bytes,
+        };
+        for recorded in [0, nzb.len() as u64] {
+            let read = read_staged_nzb_bytes(&staged(recorded))
+                .await
+                .expect("the staged file reads");
+            assert!(read == nzb, "{recorded}");
+        }
+        read_staged_nzb_bytes(&staged(nzb.len() as u64 - 1))
+            .await
+            .expect_err("the file is longer than recorded");
+    }
+
     #[test]
     fn history_timestamps_support_seconds_milliseconds_and_rfc3339() {
         assert_eq!(
@@ -4563,6 +4634,8 @@ mod tests {
             max_queries_per_minute: None,
             max_requests_per_month: None,
             max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
             disabled_until: None,
             is_enabled: true,
             enable_interactive_search: true,
@@ -4622,7 +4695,7 @@ mod tests {
     fn resolved_nzb_fixture() -> ResolvedDownloadArtifact {
         ResolvedDownloadArtifact::Nzb {
             password_candidates: Default::default(),
-            bytes: b"<nzb></nzb>".to_vec(),
+            bytes: b"<nzb></nzb>".to_vec().into(),
             file_name: Some("fixture.nzb".to_string()),
             content_type: Some("application/x-nzb".to_string()),
         }
@@ -4873,6 +4946,8 @@ mod tests {
         SubmitUnavailable,
         /// A reached client's refusal under a named condition.
         Refused(&'static str),
+        /// The payload does not fit what this client can be sent.
+        PayloadTooLarge,
         /// A reached client's limit that clears with time.
         TemporaryLimit(&'static str),
         /// A reached client's answer that an item it needs does not exist.
@@ -4906,6 +4981,11 @@ mod tests {
                     return Err(AppError::validation_refused(
                         reason,
                         "the client refused the release",
+                    ));
+                }
+                Some(MockSubmitError::PayloadTooLarge) => {
+                    return Err(DownloadSubmitRefusal::payload_too_large_for_client(
+                        "Mock", 20, 17,
                     ));
                 }
                 Some(MockSubmitError::TemporaryLimit(reason)) => {
@@ -5386,6 +5466,8 @@ mod tests {
             MediaFacet::Anime => "/data/anime",
         });
         scryer_domain::Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-1".to_string(),
             name: "Test Title".to_string(),
             library_id: scryer_domain::default_library_id_for_facet(&facet),
@@ -6884,6 +6966,7 @@ mod tests {
 
     fn test_queue_item(id: &str) -> DownloadQueueItem {
         DownloadQueueItem {
+            post_processing_stage: None,
             supports_pause: true,
             supports_resume: true,
             client_job_protocol: None,
@@ -6905,6 +6988,7 @@ mod tests {
             import_transfer_started_at: None,
             import_transfer_updated_at: None,
             size_bytes: None,
+            downloaded_bytes: None,
             remaining_seconds: None,
             queued_at: None,
             last_updated_at: None,
@@ -7107,7 +7191,7 @@ mod tests {
                 source_hint: None,
                 staged_nzb: None,
                 resolved_download_artifact: Some(ResolvedDownloadArtifact::TorrentFile {
-                    bytes: b"d4:infod4:name4:testee".to_vec(),
+                    bytes: b"d4:infod4:name4:testee".to_vec().into(),
                     file_name: Some("file.torrent".to_string()),
                     content_type: Some("application/x-bittorrent".to_string()),
                     info_hash_hint: None,
@@ -7398,7 +7482,7 @@ mod tests {
             staged_nzb: None,
             resolved_download_artifact: Some(ResolvedDownloadArtifact::Nzb {
                 password_candidates: Default::default(),
-                bytes: ANIME_CATEGORY_NZB.to_vec(),
+                bytes: ANIME_CATEGORY_NZB.to_vec().into(),
                 file_name: Some("release.nzb".to_string()),
                 content_type: Some("application/x-nzb".to_string()),
             }),
@@ -7511,7 +7595,7 @@ mod tests {
                 source_hint: None,
                 staged_nzb: None,
                 resolved_download_artifact: Some(ResolvedDownloadArtifact::TorrentFile {
-                    bytes: b"d4:infod4:name4:testee".to_vec(),
+                    bytes: b"d4:infod4:name4:testee".to_vec().into(),
                     file_name: Some("file.torrent".to_string()),
                     content_type: Some("application/x-bittorrent".to_string()),
                     info_hash_hint: None,
@@ -7581,7 +7665,7 @@ mod tests {
                 source_hint: None,
                 staged_nzb: None,
                 resolved_download_artifact: Some(ResolvedDownloadArtifact::TorrentFile {
-                    bytes: b"d4:infod4:name4:testee".to_vec(),
+                    bytes: b"d4:infod4:name4:testee".to_vec().into(),
                     file_name: Some("file.torrent".to_string()),
                     content_type: Some("application/x-bittorrent".to_string()),
                     info_hash_hint: None,
@@ -7613,6 +7697,91 @@ mod tests {
         assert!(matches!(error, AppError::DownloadSubmitRejected(_)));
         assert_eq!(primary.submissions.lock().unwrap().len(), 1);
         assert_eq!(secondary.submissions.lock().unwrap().len(), 0);
+    }
+
+    /// Submit one torrent to two clients in order, each failing as told.
+    /// Returns the outcome and how often each was asked.
+    async fn submit_to_two(
+        primary_error: Option<MockSubmitError>,
+        secondary_error: Option<MockSubmitError>,
+    ) -> (AppResult<DownloadGrabResult>, [usize; 2]) {
+        let primary = Arc::new(MockDownloadClient::default());
+        *primary.submit_error.lock().unwrap() = primary_error;
+        let secondary = Arc::new(MockDownloadClient::default());
+        *secondary.submit_error.lock().unwrap() = secondary_error;
+        let plugin_provider: Arc<dyn DownloadClientPluginProvider> =
+            Arc::new(MockDownloadClientPluginProvider {
+                accepted_inputs: vec!["nzb_url".to_string(), "nzb_file".to_string()],
+                clients: vec![
+                    ("primary".to_string(), primary.clone()),
+                    ("secondary".to_string(), secondary.clone()),
+                ],
+            });
+        let router = PrioritizedDownloadClientRouter::new(
+            Arc::new(MockDownloadClientConfigRepository {
+                configs: vec![
+                    test_config("primary", "Primary", "qbittorrent", 0),
+                    test_config("secondary", "Secondary", "qbittorrent", 1),
+                ],
+            }),
+            Arc::new(MockSettingsRepository::default()),
+            null_staged_nzb_store(),
+            test_pipeline_limit(),
+            Some(plugin_provider),
+        );
+        let mut request = mapped_request("Test Release");
+        request.indexer_id = None;
+        request.indexer_name = None;
+        let outcome = router.submit_download(&request).await;
+        let asked = [&primary, &secondary].map(|client| client.submissions.lock().unwrap().len());
+        (outcome, asked)
+    }
+
+    #[tokio::test]
+    async fn a_payload_too_large_for_one_client_goes_to_the_next() {
+        let (outcome, asked) = submit_to_two(Some(MockSubmitError::PayloadTooLarge), None).await;
+        assert_eq!(outcome.expect("the second client takes it").job_id, "job-1");
+        assert_eq!(asked, [1, 1]);
+    }
+
+    #[tokio::test]
+    async fn a_payload_too_large_for_every_client_is_refused_and_not_retried() {
+        let (outcome, asked) = submit_to_two(
+            Some(MockSubmitError::PayloadTooLarge),
+            Some(MockSubmitError::PayloadTooLarge),
+        )
+        .await;
+        let error = outcome.expect_err("no client takes it");
+        assert_eq!(
+            DownloadSubmitRefusal::of(&error),
+            Some(DownloadSubmitRefusal::PayloadTooLargeForClient)
+        );
+        assert!(!error.is_retryable_download_submit_failure());
+        assert_eq!(asked, [1, 1]);
+    }
+
+    /// The client that failed for another reason may take it later.
+    #[tokio::test]
+    async fn a_payload_too_large_for_one_client_leaves_the_others_retryable() {
+        for errors in [
+            [
+                MockSubmitError::PayloadTooLarge,
+                MockSubmitError::SubmitUnavailable,
+            ],
+            [
+                MockSubmitError::SubmitUnavailable,
+                MockSubmitError::PayloadTooLarge,
+            ],
+        ] {
+            let (outcome, asked) = submit_to_two(Some(errors[0]), Some(errors[1])).await;
+            let error = outcome.expect_err("no client takes it now");
+            assert!(
+                matches!(error, AppError::DownloadSubmitFailoverExhausted(_)),
+                "{error:?}"
+            );
+            assert!(error.is_retryable_download_submit_failure());
+            assert_eq!(asked, [1, 1]);
+        }
     }
 
     #[tokio::test]
@@ -7653,7 +7822,7 @@ mod tests {
                 source_hint: None,
                 staged_nzb: None,
                 resolved_download_artifact: Some(ResolvedDownloadArtifact::TorrentFile {
-                    bytes: b"d4:infod4:name4:testee".to_vec(),
+                    bytes: b"d4:infod4:name4:testee".to_vec().into(),
                     file_name: Some("file.torrent".to_string()),
                     content_type: Some("application/x-bittorrent".to_string()),
                     info_hash_hint: None,
@@ -8200,7 +8369,7 @@ mod tests {
             source_hint: None,
             staged_nzb: None,
             resolved_download_artifact: Some(ResolvedDownloadArtifact::TorrentFile {
-                bytes: b"d4:infod4:name4:testee".to_vec(),
+                bytes: b"d4:infod4:name4:testee".to_vec().into(),
                 file_name: Some("file.torrent".to_string()),
                 content_type: Some("application/x-bittorrent".to_string()),
                 info_hash_hint: None,

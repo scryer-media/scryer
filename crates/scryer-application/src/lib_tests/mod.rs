@@ -2,7 +2,6 @@ use super::*;
 #[allow(unused_imports)]
 use crate::test_wait::{TEST_WAIT_DEADLINE, wait_for, wait_until, within_deadline};
 use async_trait::async_trait;
-use base64::Engine as _;
 use scryer_domain::{
     Collection, CollectionType, DomainEventFilter, DomainEventPayload, DomainEventType, Episode,
     EpisodeType, EventType, ImportSkipReason, ImportType, JobRunCompletedEventData,
@@ -24,6 +23,7 @@ mod cross_library_transfer;
 mod custom_job_shutdown;
 mod diacritic_release_matching;
 mod discovery_sync;
+mod download_attention_contract;
 mod download_enrichment;
 mod downloads;
 pub(crate) use downloads::RecordingDownloadRegistry;
@@ -68,6 +68,7 @@ mod lifecycle_watch_recheck;
 mod list_account_keys;
 mod list_accounts;
 mod list_actions;
+mod list_adult_titles;
 mod list_experimental_gate;
 mod list_provider_settings;
 mod list_user_events;
@@ -78,6 +79,8 @@ mod media_server_signals;
 mod metadata_search;
 mod multi_profile_acquisition;
 mod multilingual_title_matching;
+mod optical_key_files;
+mod optical_makemkv_key;
 mod overlay_episode_switch;
 mod overlay_settings_store;
 mod plex_collection_order;
@@ -100,14 +103,16 @@ mod russian_release_matching;
 mod score_evaluation;
 mod script_interpreter_settings;
 mod search_cutoff;
-mod security_auth;
+pub(crate) mod security_auth;
 mod seeding_gate;
 mod seeding_profiles;
 mod series_metadata;
 mod series_title_hydration;
 mod service_runs;
+mod stalled_torrents;
 mod subtitle_circuit;
 mod subtitle_permissions;
+mod subtitle_upgrades;
 mod title_artwork_picker;
 mod title_catalog_reads;
 mod title_delete_missing_folder;
@@ -121,6 +126,8 @@ mod transcoding_executors;
 mod transcoding_settings;
 mod transcoding_workers;
 mod unconfirmed_grab_release;
+mod unreadable_facets;
+mod upgrade_validation;
 mod user_permissions;
 mod users_admin_titles;
 mod verification_settings;
@@ -154,6 +161,18 @@ use support_indexers_metadata::*;
 use support_library_show::*;
 pub(crate) use support_library_show::{replace_library_roots, with_stored_root_ids};
 use support_settings_scan::*;
+
+/// A settings store holding `value` for the system setting `key_name`.
+pub(crate) async fn stored_system_setting(
+    key_name: &str,
+    value: &str,
+) -> Arc<dyn crate::SettingsRepository> {
+    let settings = StoredSettingsRepo::default();
+    settings
+        .set_value(crate::SETTINGS_SCOPE_SYSTEM, key_name, value)
+        .await;
+    Arc::new(settings)
+}
 
 /// An isolated writable acquisition ledger for fixtures that record grabs.
 pub(crate) fn in_memory_acquisition_scope_states() -> Arc<dyn AcquisitionScopeStateRepository> {
@@ -234,6 +253,9 @@ pub(super) struct RecordingScopeIndexerCoverageRepo {
     rows: Mutex<Vec<(String, String, String, String)>>,
     /// How many times `list_coverage_for_scope_keys` was called.
     list_calls: AtomicUsize,
+    /// `searched_at` overrides by `(scope_key, indexer_id)`; other rows read
+    /// as searched now.
+    searched_at: std::sync::Mutex<HashMap<(String, String), String>>,
 }
 
 impl RecordingScopeIndexerCoverageRepo {
@@ -247,6 +269,23 @@ impl RecordingScopeIndexerCoverageRepo {
 
     pub(super) fn list_calls(&self) -> usize {
         self.list_calls.load(Ordering::SeqCst)
+    }
+
+    /// Report the receipt for `(scope_key, indexer_id)` as searched at
+    /// `searched_at` instead of now.
+    pub(super) fn backdate(
+        &self,
+        scope_key: &str,
+        indexer_id: &str,
+        searched_at: chrono::DateTime<chrono::Utc>,
+    ) {
+        self.searched_at
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(
+                (scope_key.to_string(), indexer_id.to_string()),
+                searched_at.to_rfc3339(),
+            );
     }
 
     pub(super) async fn indexers_for_scope(&self, scope_key: &str) -> Vec<String> {
@@ -328,6 +367,11 @@ impl ScopeIndexerCoverageRepository for RecordingScopeIndexerCoverageRepo {
     ) -> AppResult<Vec<ScopeCoverageRow>> {
         self.list_calls.fetch_add(1, Ordering::SeqCst);
         let wanted: HashSet<&str> = scope_keys.iter().map(String::as_str).collect();
+        let searched_at = self
+            .searched_at
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
         Ok(self
             .rows
             .lock()
@@ -338,7 +382,10 @@ impl ScopeIndexerCoverageRepository for RecordingScopeIndexerCoverageRepo {
                 scope_key: scope_key.clone(),
                 indexer_id: indexer_id.clone(),
                 fingerprint: fingerprint.clone(),
-                searched_at: chrono::Utc::now().to_rfc3339(),
+                searched_at: searched_at
+                    .get(&(scope_key.clone(), indexer_id.clone()))
+                    .cloned()
+                    .unwrap_or_else(|| chrono::Utc::now().to_rfc3339()),
             })
             .collect())
     }

@@ -32,7 +32,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use scryer_application::{
-    AppError, AppResult, ClientJobLocator, DownloadClient, DownloadClientAddRequest,
+    AppError, AppResult, ArtifactBytes, ClientJobLocator, DownloadClient, DownloadClientAddRequest,
     DownloadClientObservation, DownloadGrabResult, ResolvedDownloadArtifact, torbox_refusal,
 };
 use scryer_domain::{
@@ -2292,7 +2292,7 @@ enum SubmissionSource {
         info_hash: Option<String>,
     },
     Usenet {
-        bytes: Vec<u8>,
+        bytes: ArtifactBytes,
         file_name: String,
     },
 }
@@ -2374,7 +2374,7 @@ async fn submission_source(request: &DownloadClientAddRequest) -> AppResult<Subm
                     crate::downloads::clients::router::read_staged_nzb_bytes(staged).await?;
                 check_nzb_size(&bytes)?;
                 return Ok(SubmissionSource::Usenet {
-                    bytes,
+                    bytes: bytes.into(),
                     file_name: nzb_file_name(None),
                 });
             }
@@ -2608,6 +2608,7 @@ fn remote_queue_item(
         .map(|progress| (progress * 100.0).floor().clamp(0.0, 99.0) as u8)
         .unwrap_or(0);
     DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: Some(job_protocol(record.kind)),
@@ -2628,6 +2629,11 @@ fn remote_queue_item(
         import_transfer_started_at: None,
         import_transfer_updated_at: None,
         size_bytes: snapshot.and_then(|snapshot| snapshot.size),
+        downloaded_bytes: snapshot
+            .filter(|snapshot| snapshot.state == TorboxRemoteState::Downloading)
+            .and_then(|snapshot| Some(snapshot.progress? * snapshot.size? as f64))
+            .filter(|bytes| *bytes >= 0.0)
+            .map(|bytes| bytes as i64),
         remaining_seconds: snapshot
             .and_then(|snapshot| snapshot.eta)
             .filter(|eta| *eta > 0),

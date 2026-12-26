@@ -188,7 +188,7 @@ pub(crate) async fn load_film_pair(
         .await?
         .ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::catalog::SERIES_MOVIE_LINK_NOT_FOUND,
+                crate::CatalogReason::SeriesMovieLinkNotFound,
                 format!("series movie {series_movie_link_id}"),
             )
         })?;
@@ -200,7 +200,7 @@ pub(crate) async fn load_film_pair(
         .await?
         .ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                crate::CatalogReason::TitleNotFound,
                 format!("title {}", link.series_title_id),
             )
         })?;
@@ -212,7 +212,7 @@ pub(crate) async fn load_film_pair(
         .await?
         .ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                crate::CatalogReason::TitleNotFound,
                 format!("title {movie_title_id}"),
             )
         })?;
@@ -288,10 +288,15 @@ pub(crate) async fn load_film_pairs(
     pairs
 }
 
+/// Whether the title is itself a film, rather than one that holds films.
+fn is_movie_title(title: &Title) -> bool {
+    crate::facet_definition(&title.facet).metadata_entity == crate::MetadataEntity::Movie
+}
+
 /// Whether the movie title names the film the series movie names.
 fn is_same_film(pair: &FilmPair) -> bool {
-    pair.movie.facet == MediaFacet::Movie
-        && pair.series.facet != MediaFacet::Movie
+    is_movie_title(&pair.movie)
+        && crate::facet_definition(&pair.series.facet).has_episodes
         && pair
             .link
             .movie
@@ -365,7 +370,7 @@ pub(crate) async fn place_film_link(
     }) = refusal.unproven
     {
         return Err(AppError::validation_refused_with_facts(
-            crate::error_reasons::location::UNPROVEN_LINK_NOT_REMOVED,
+            crate::LocationReason::UnprovenLinkNotRemoved,
             format!(
                 "the link made at {} could not be proven and could not be removed",
                 destination.display()
@@ -716,8 +721,7 @@ pub(crate) async fn try_follow_destination(
 /// judged from the title and the file alone: a movie title's primary file, or
 /// a primary file the title holds for one of its series movies.
 fn could_be_paired_film_file(title: &Title, file: &TitleMediaFile) -> bool {
-    file.role.is_primary()
-        && (title.facet == MediaFacet::Movie || !file.series_movie_link_ids.is_empty())
+    file.role.is_primary() && (is_movie_title(title) || !file.series_movie_link_ids.is_empty())
 }
 
 /// The recorded pair a file belongs to, when the file is the film's file on
@@ -747,7 +751,7 @@ pub(crate) async fn linked_pair_for_file(
             return Some((record, FilmSide::Series));
         }
         if record.movie_title_id == title.id
-            && title.facet == MediaFacet::Movie
+            && is_movie_title(title)
             && is_film_file(FilmSide::Movie, &record.series_movie_link_id, file)
         {
             return Some((record, FilmSide::Movie));
@@ -1538,6 +1542,68 @@ impl AppUseCase {
         Ok(LinkedFilmFollowers { items, previews })
     }
 
+    /// The ids among `files` of the film files another title also names: those
+    /// a delete needs a [`LinkedFilmChoice`] for. The pairs of every file's
+    /// title are read together; only a file that is in one is looked at
+    /// further.
+    pub(crate) async fn shared_film_file_ids<'a>(
+        &self,
+        actor: &User,
+        files: impl Iterator<Item = &'a TitleMediaFile>,
+    ) -> AppResult<std::collections::HashSet<String>> {
+        let mut shared = std::collections::HashSet::new();
+        let candidates = files
+            .filter(|file| file.role.is_primary() && file.profile_slot.is_main())
+            .collect::<Vec<_>>();
+        let title_ids = candidates
+            .iter()
+            .map(|file| file.title_id.clone())
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
+        if title_ids.is_empty() {
+            return Ok(shared);
+        }
+        let mut series_links = std::collections::HashSet::new();
+        let mut movie_titles = std::collections::HashSet::new();
+        for record in self
+            .services
+            .catalog
+            .shows
+            .list_film_file_links_for_titles(&title_ids)
+            .await?
+        {
+            series_links.insert((record.series_title_id, record.series_movie_link_id));
+            movie_titles.insert(record.movie_title_id);
+        }
+        for file in candidates {
+            let paired = if file.series_movie_link_ids.is_empty() {
+                movie_titles.contains(&file.title_id)
+            } else {
+                file.series_movie_link_ids
+                    .iter()
+                    .any(|link_id| series_links.contains(&(file.title_id.clone(), link_id.clone())))
+            };
+            if !paired {
+                continue;
+            }
+            match self
+                .linked_film_file_to_delete(actor, file, None, None)
+                .await
+            {
+                Ok(_) => {}
+                Err(error)
+                    if error.validation_reason()
+                        == Some(crate::error_reasons::film_link::DELETE_CHOICE_REQUIRED) =>
+                {
+                    shared.insert(file.id.clone());
+                }
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(shared)
+    }
+
     /// Before a file delete from disk removes anything: the other side's film
     /// file a [`LinkedFilmChoice::BothNames`] delete also removes, with the
     /// confirmation for it and the pair. None when the file is not a film
@@ -2263,7 +2329,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::SERIES_MOVIE_LINK_NOT_FOUND,
+                    crate::CatalogReason::SeriesMovieLinkNotFound,
                     format!("series movie {series_movie_link_id}"),
                 )
             })?;

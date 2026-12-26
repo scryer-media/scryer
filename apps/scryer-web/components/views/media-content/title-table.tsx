@@ -24,6 +24,13 @@ import { SearchResultBuckets } from "@/components/common/release-search-results"
 import { TitleDownloadActivityPill } from "@/components/common/title-download-activity";
 import { releaseSupportsAdditionalFileQueue } from "@/lib/utils/release-queue-scope";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  ITEM_MENU_HOLD_CLASS,
+  ItemMenuButton,
+  useItemMenuGesture,
+  type ItemMenuAsk,
+  type ItemMenuRequest,
+} from "@/components/ui/item-menu";
 import { ActionTooltip, TooltipProvider } from "@/components/ui/tooltip";
 import {
   TableCell,
@@ -34,8 +41,10 @@ import {
 import type { OverviewTitleTarget, ViewId } from "@/components/root/types";
 import type { Release, TitleRecord } from "@/lib/types";
 import { selectPosterVariantUrl } from "@/lib/utils/poster-images";
+import { useIsPhone } from "@/lib/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import {
+  selectorId,
   titleOverviewDeleteButtonId,
   titleOverviewInteractiveSearchButtonId,
   titleOverviewInteractiveSearchPanelId,
@@ -55,7 +64,6 @@ import {
   formatTitleDate,
   resolveMediaQualityColumnLabel,
   resolveQualityProfileColumnLabel,
-  resolveOverviewTargetView,
   StatusBadge,
   TitleEpisodeProgressBar,
   TitleCollectionEmptyState,
@@ -76,13 +84,22 @@ import {
   type TitleTableSortDirection,
   type TitleTableSortKey,
   type TitleTableVisibleColumns,
+  NO_TITLE_TABLE_COLUMNS,
+  TitleRowFacts,
   VirtualizedTitleTableBody,
   type VirtualizedTitleTableBodyHandle,
 } from "./title-table-shared";
+import { titleMenuContents, type TitleMenuSelection } from "./title-item-menu";
 import { LoadingMark } from "@/components/common/loading-mark";
 
+const NO_MENU_SELECTION: TitleMenuSelection = {
+  selecting: false,
+  count: 0,
+  entries: [],
+};
+
 type TitleTableProps = {
-  view: string;
+  view: ViewId;
   titles: TitleRecord[];
   titleLoading: boolean;
   catalogHasMoreTitles?: boolean;
@@ -91,6 +108,8 @@ type TitleTableProps = {
   sortKey: TitleTableSortKey;
   sortDirection: TitleTableSortDirection;
   onSortChange: (key: TitleTableSortKey) => void;
+  /** Stands in for the column headers on a phone, which has one column. */
+  phoneSortControl?: React.ReactNode;
   visibleColumns?: TitleTableVisibleColumns;
   onOpenOverview: (
     targetView: ViewId,
@@ -129,6 +148,10 @@ type TitleTableProps = {
   scanLibraryNotice?: string | null;
   /** Titles with live, pending download work — shown as a pulsing row pill. */
   activeDownloadTitleIds?: ReadonlySet<string>;
+  /** Opens the screen's one item menu; without it the rows have no menu. */
+  onOpenItemMenu?: (request: ItemMenuRequest) => void;
+  /** What a selected title's menu offers while the screen is selecting. */
+  menuSelection?: TitleMenuSelection;
 };
 
 export const TitleTable = React.memo(function TitleTable({
@@ -141,6 +164,7 @@ export const TitleTable = React.memo(function TitleTable({
   sortKey,
   sortDirection,
   onSortChange,
+  phoneSortControl,
   visibleColumns: visibleColumnsProp,
   onOpenOverview,
   selectedTitleId,
@@ -169,11 +193,16 @@ export const TitleTable = React.memo(function TitleTable({
   scanLibraryDisabled: scanLibraryDisabledProp,
   scanLibraryNotice,
   activeDownloadTitleIds,
+  onOpenItemMenu,
+  menuSelection: menuSelectionProp,
 }: TitleTableProps) {
+  const menuSelection = menuSelectionProp ?? NO_MENU_SELECTION;
   const catalogHasMoreTitles = catalogHasMoreTitlesProp ?? false;
   const catalogLoadingMoreTitles = catalogLoadingMoreTitlesProp ?? false;
-  const visibleColumns =
+  const chosenColumns =
     visibleColumnsProp ?? defaultTitleTableVisibleColumnsForView(view);
+  const isPhone = useIsPhone();
+  const visibleColumns = isPhone ? NO_TITLE_TABLE_COLUMNS : chosenColumns;
   const selectedPaneMode = selectedPaneModeProp ?? false;
   const selectionMode = selectionModeProp ?? false;
   const showScanLibraryAction = showScanLibraryActionProp ?? false;
@@ -186,7 +215,6 @@ export const TitleTable = React.memo(function TitleTable({
   const { isSearching } = useAutomaticSearch();
   const dateTimeFormat = useUiDateTimeFormat();
   const isMovieView = view === "movies";
-  const overviewTargetView: ViewId = resolveOverviewTargetView(view);
   const showActionsColumn = visibleColumns.actions;
   const showMonitoredColumn = visibleColumns.monitored;
   const showQualityColumn = isMovieView && visibleColumns.quality;
@@ -203,8 +231,7 @@ export const TitleTable = React.memo(function TitleTable({
   const showResolutionColumn = isMovieView && visibleColumns.resolution;
   const showHdrColumn = isMovieView && visibleColumns.hdr;
   const showAudioCodecColumn = isMovieView && visibleColumns.audioCodec;
-  const supportedRatingColumns =
-    titleTableSupportedRatingColumnsForView(overviewTargetView);
+  const supportedRatingColumns = titleTableSupportedRatingColumnsForView(view);
   const showRatingColumns = supportedRatingColumns.filter(
     (key) => visibleColumns[key],
   );
@@ -379,7 +406,7 @@ export const TitleTable = React.memo(function TitleTable({
         scrollStorageKeySuffix,
         titleTableScrollRef.current?.scrollTop,
       );
-      onOpenOverview(resolveOverviewTargetView(view), item);
+      onOpenOverview(view, item);
     },
     [location.pathname, onOpenOverview, scrollStorageKeySuffix, view],
   );
@@ -504,7 +531,7 @@ export const TitleTable = React.memo(function TitleTable({
         <button
           type="button"
           className={cn(
-            "inline-flex w-full items-center gap-1 text-left text-[11px] font-bold uppercase tracking-[0.05em] text-[var(--scry-faint2)] transition-colors hover:text-[var(--scry-muted2)]",
+            "touch-target inline-flex w-full items-center gap-1 text-left text-[11px] font-bold uppercase tracking-[0.05em] text-[var(--scry-faint2)] transition-colors hover:text-[var(--scry-muted2)]",
             buttonClassName,
           )}
           onClick={() => handleSort(key)}
@@ -589,6 +616,78 @@ export const TitleTable = React.memo(function TitleTable({
     ],
   );
 
+  const titlesById = React.useMemo(
+    () => new Map(titles.map((title) => [title.id, title])),
+    [titles],
+  );
+  const menuContentsFor = React.useCallback(
+    (item: TitleRecord) =>
+      titleMenuContents({
+        t,
+        title: item,
+        selected: selectedTitleIds.has(item.id),
+        selection: menuSelection,
+        actions: {
+          onOpen: () => handleOpenOverview(item),
+          onAutoSearch: () => handleQueueExisting(item),
+          autoSearchBusy:
+            autoQueueLoadingByTitle[item.id] === true || isSearching(item.id),
+          onInteractiveSearch: () => handleToggleInteractiveSearch(item),
+          onToggleMonitored: onToggleMonitored
+            ? () => void onToggleMonitored(item, !item.monitored)
+            : undefined,
+          monitorBusy: isTogglingMonitoredById?.[item.id] === true,
+          onToggleSelected: () => onToggleSelected(item.id),
+          onDelete: () => onDelete(item),
+          deleteBusy: isDeletingById[item.id] === true,
+          busy: bulkActionBusy,
+        },
+      }),
+    [
+      autoQueueLoadingByTitle,
+      bulkActionBusy,
+      handleOpenOverview,
+      handleQueueExisting,
+      handleToggleInteractiveSearch,
+      isDeletingById,
+      isSearching,
+      isTogglingMonitoredById,
+      menuSelection,
+      onDelete,
+      onToggleMonitored,
+      onToggleSelected,
+      selectedTitleIds,
+      t,
+    ],
+  );
+
+  const handleAskItemMenu = React.useCallback(
+    (ask: ItemMenuAsk) => {
+      if (!onOpenItemMenu) {
+        return;
+      }
+      const row = ask.target.closest<HTMLElement>(
+        '[data-ui="title-table-row"]',
+      );
+      const item = titlesById.get(row?.dataset.titleId ?? "");
+      if (!row || !item) {
+        return;
+      }
+      onOpenItemMenu({
+        ...menuContentsFor(item),
+        label: t("title.menuActionsFor", { name: item.name }),
+        anchor: ask.anchor,
+        byKeyboard: ask.byKeyboard,
+        opener: row,
+      });
+    },
+    [menuContentsFor, onOpenItemMenu, t, titlesById],
+  );
+  const itemMenuGesture = useItemMenuGesture(handleAskItemMenu, {
+    items: '[data-ui="title-table-row"]',
+  });
+  const hasItemMenu = onOpenItemMenu !== undefined;
+
   const renderTitleRow = (item: TitleRecord) => {
     const isPanelOpen = expandedInteractiveRows.has(item.id);
     const interactiveSearchResults =
@@ -617,6 +716,7 @@ export const TitleTable = React.memo(function TitleTable({
         <TableRow
           id={titleOverviewRowId(item.id)}
           data-ui="title-table-row"
+          data-title-id={item.id}
           data-selected={isRowHighlighted ? "true" : undefined}
           aria-selected={onSelectTitle ? isSelected : undefined}
           aria-current={isSelected ? "true" : undefined}
@@ -634,6 +734,7 @@ export const TitleTable = React.memo(function TitleTable({
             "h-[100px]",
             TITLE_TABLE_ROW_CLASS,
             selectionMode && "cursor-pointer",
+            hasItemMenu && ITEM_MENU_HOLD_CLASS,
           )}
         >
           <TableCell className="pl-3 pr-0 align-middle">
@@ -646,7 +747,7 @@ export const TitleTable = React.memo(function TitleTable({
                 onCheckedChange={() => onToggleSelected(item.id)}
                 aria-label={t("title.selectTitle", { name: item.name })}
                 disabled={bulkActionBusy}
-                size="large"
+                size={isPhone ? "table" : "large"}
               />
             </div>
           </TableCell>
@@ -681,9 +782,32 @@ export const TitleTable = React.memo(function TitleTable({
                     className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,transparent_60%,rgba(4,6,12,0.55))]"
                   />
                 </span>
-                <span className="block min-w-0 truncate">{item.name}</span>
+                {isPhone ? (
+                  <span className="min-w-0 flex-1">
+                    <span className="line-clamp-2">{item.name}</span>
+                    <TitleRowFacts
+                      item={item}
+                      columns={chosenColumns}
+                      view={view}
+                      dateTimeFormat={dateTimeFormat}
+                      t={t}
+                      className="mt-1"
+                    />
+                  </span>
+                ) : (
+                  <span className="block min-w-0 truncate">{item.name}</span>
+                )}
               </button>
               {downloadActive ? <TitleDownloadActivityPill /> : null}
+              {isPhone && onOpenItemMenu ? (
+                <ItemMenuButton
+                  id={selectorId("title-overview-menu", item.id)}
+                  menu={{ open: onOpenItemMenu }}
+                  label={t("title.menuActionsFor", { name: item.name })}
+                  request={() => menuContentsFor(item)}
+                  tooltipUseProvider={false}
+                />
+              ) : null}
             </div>
           </TableCell>
           {showYearColumn ? (
@@ -952,10 +1076,16 @@ export const TitleTable = React.memo(function TitleTable({
             />
           </div>
         </TableHead>
-        {renderSortableHeader(
-          "name",
-          t("label.name"),
-          TITLE_TABLE_HEADER_CELL_CLASS,
+        {isPhone && phoneSortControl ? (
+          <TableHead className={TITLE_TABLE_HEADER_CELL_CLASS}>
+            {phoneSortControl}
+          </TableHead>
+        ) : (
+          renderSortableHeader(
+            "name",
+            t("label.name"),
+            TITLE_TABLE_HEADER_CELL_CLASS,
+          )
         )}
         {showYearColumn
           ? renderSortableHeader(
@@ -971,7 +1101,7 @@ export const TitleTable = React.memo(function TitleTable({
         {showRatingColumns.map((columnKey) =>
           renderSortableHeader(
             columnKey as TitleTableSortKey,
-            titleTableRatingColumnLabel(columnKey),
+            titleTableRatingColumnLabel(columnKey, t),
             cn("whitespace-nowrap text-center", TITLE_TABLE_HEADER_CELL_CLASS),
             "justify-center text-center uppercase tracking-[0.05em] text-[var(--scry-faint2)]",
           ),
@@ -1181,6 +1311,7 @@ export const TitleTable = React.memo(function TitleTable({
           data-view={view}
           className="w-full table-fixed caption-bottom text-sm"
           style={{ minWidth: `${titleTableMinWidthRem}rem` }}
+          {...(hasItemMenu ? itemMenuGesture : undefined)}
         >
           {titleTableColGroup}
           {titleTableHeader}

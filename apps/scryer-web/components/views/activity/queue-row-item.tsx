@@ -1,9 +1,6 @@
 import { canRetryDownloadPassword } from "@/lib/hooks/use-download-password-retry";
 import { canReleaseHeldSources } from "@/lib/hooks/use-release-held-sources";
 import {
-  ArrowDownToLine,
-  EyeOff,
-  Eye,
   CircleOff,
   Link2,
   ListX,
@@ -12,7 +9,10 @@ import {
   Play,
   Replace,
   RotateCcw,
-  Trash2,
+  FileInput,
+  BellOff,
+  BellRing,
+  FileX,
 } from "lucide-react";
 import { memo } from "react";
 
@@ -25,6 +25,7 @@ import {
 } from "@/components/views/activity/queue-row-presentation";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ITEM_MENU_HOLD_CLASS } from "@/components/ui/item-menu";
 import type { DownloadQueueItem } from "@/lib/types";
 import {
   type ActivityTab,
@@ -33,7 +34,9 @@ import {
   type QueueRowPresentation,
   type TranslateFn,
 } from "@/lib/utils/activity-utils";
+import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
+import { downloadClientTypeLabel } from "@/lib/utils/download-clients";
 import { LoadingMark } from "@/components/common/loading-mark";
 import {
   diskSpaceReason,
@@ -100,6 +103,7 @@ export const QueueRowItem = memo(function QueueRowItem({
   onMarkFailedOnly,
   onRequestDelete,
 }: QueueRowItemProps) {
+  const clientTypeLabel = downloadClientTypeLabel(queueItem.clientType);
   return (
     <div
       id={selectorId("activity", activeTab, "row", rowSelectorKey)}
@@ -112,10 +116,13 @@ export const QueueRowItem = memo(function QueueRowItem({
       data-activity-client-id={queueItem.clientId}
       data-activity-client-name={queueItem.clientName ?? ""}
       data-activity-client-type={queueItem.clientType}
-      className="rounded-xl border border-border bg-card/40 p-3"
+      className={cn(
+        "rounded-xl border border-border bg-card/40 p-3",
+        ITEM_MENU_HOLD_CLASS,
+      )}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-1 items-start gap-3">
+      <div className="flex items-start justify-between gap-3 max-sm:flex-col max-sm:gap-2">
+        <div className="flex min-w-0 flex-1 items-start gap-3 max-sm:w-full">
           {activeTab === "import" ? (
             <Checkbox
               checked={isImportSelected}
@@ -131,8 +138,7 @@ export const QueueRowItem = memo(function QueueRowItem({
               releaseTitle={row.releaseTitle}
             />
             <p className="mt-1 text-xs text-muted-foreground">
-              {queueItem.clientName || queueItem.clientType} •{" "}
-              {queueItem.clientType}
+              {queueItem.clientName || clientTypeLabel} • {clientTypeLabel}
               {queueItem.sourceProvider ? (
                 <span
                   data-ui="activity-source-provider"
@@ -255,7 +261,7 @@ export const QueueRowItem = memo(function QueueRowItem({
             {isManualImportPending ? (
               <LoadingMark className="h-4 w-4" />
             ) : (
-              <ArrowDownToLine className="h-4 w-4" />
+              <FileInput className="h-4 w-4" />
             )}
             <span>
               {isManualImportPending
@@ -310,7 +316,7 @@ export const QueueRowItem = memo(function QueueRowItem({
           >
             <Link2 className="h-4 w-4" />
             <span>
-              {row.trackedMatchTypeKey === "unmatched" || !queueItem.titleId
+              {row.trackedMatchTypeKey === "UNMATCHED" || !queueItem.titleId
                 ? t("queue.assignTitle")
                 : t("queue.reassignTitle")}
             </span>
@@ -334,9 +340,9 @@ export const QueueRowItem = memo(function QueueRowItem({
             }}
           >
             {row.canResumeImportTracking ? (
-              <Eye className="h-4 w-4" aria-hidden="true" />
+              <BellRing className="h-4 w-4" aria-hidden="true" />
             ) : (
-              <EyeOff className="h-4 w-4" aria-hidden="true" />
+              <BellOff className="h-4 w-4" aria-hidden="true" />
             )}
             <span>
               {t(
@@ -441,7 +447,7 @@ export const QueueRowItem = memo(function QueueRowItem({
               onMarkFailedOnly();
             }}
           >
-            <Trash2 className="h-4 w-4" aria-hidden="true" />
+            <FileX className="h-4 w-4" aria-hidden="true" />
             <span>{t("queue.markFailedOnly")}</span>
           </Button>
         )}

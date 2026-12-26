@@ -20,7 +20,8 @@
 use super::*;
 
 use scryer_application::request_rules::{
-    MediaRequestPolicyFacts, RequestRuleDecisionView, RequestRulePreviewResult as AppPreviewResult,
+    MediaRequestPolicyFacts, RequestFallback, RequestHoldReason, RequestReasonOrigin,
+    RequestRuleDecisionView, RequestRulePreviewResult as AppPreviewResult,
     RequestRuleSetDetail as AppRuleSetDetail, snapshot_age_rating, us_certification_label,
 };
 use scryer_application::{MediaRequestMetadataSnapshot, RequestPreflight};
@@ -48,6 +49,77 @@ pub fn request_decision_outcome_value(
         RequestDecisionOutcome::AutoApprove => RequestDecisionOutcomeValue::AutoApprove,
         RequestDecisionOutcome::ManualReview => RequestDecisionOutcomeValue::ManualReview,
         RequestDecisionOutcome::Deny => RequestDecisionOutcomeValue::Deny,
+    }
+}
+
+fn request_hold_reason_value(value: RequestHoldReason) -> RequestHoldReasonValue {
+    match value {
+        RequestHoldReason::MetadataUnavailable => RequestHoldReasonValue::MetadataUnavailable,
+        RequestHoldReason::NotYetCollected => RequestHoldReasonValue::NotYetCollected,
+        RequestHoldReason::CatalogUnavailable => RequestHoldReasonValue::CatalogUnavailable,
+        RequestHoldReason::RequesterTitlesUnavailable => {
+            RequestHoldReasonValue::RequesterTitlesUnavailable
+        }
+        RequestHoldReason::RequestHistoryUnavailable => {
+            RequestHoldReasonValue::RequestHistoryUnavailable
+        }
+        RequestHoldReason::LifecycleClaimsUnavailable => {
+            RequestHoldReasonValue::LifecycleClaimsUnavailable
+        }
+        RequestHoldReason::QualityProfileUnavailable => {
+            RequestHoldReasonValue::QualityProfileUnavailable
+        }
+        RequestHoldReason::WatchlistNotSynced => RequestHoldReasonValue::WatchlistNotSynced,
+        RequestHoldReason::WatchlistStale => RequestHoldReasonValue::WatchlistStale,
+        RequestHoldReason::ListStoreUnreadable => RequestHoldReasonValue::ListStoreUnreadable,
+        RequestHoldReason::ListExclusionsUnavailable => {
+            RequestHoldReasonValue::ListExclusionsUnavailable
+        }
+        RequestHoldReason::StorageRootUnavailable => RequestHoldReasonValue::StorageRootUnavailable,
+        RequestHoldReason::StorageNotSampled => RequestHoldReasonValue::StorageNotSampled,
+        RequestHoldReason::StorageSampleStale => RequestHoldReasonValue::StorageSampleStale,
+        RequestHoldReason::StorageCapacityUnavailable => {
+            RequestHoldReasonValue::StorageCapacityUnavailable
+        }
+    }
+}
+
+fn request_fallback_value(value: RequestFallback) -> RequestFallbackValue {
+    match value {
+        RequestFallback::RuleManual => RequestFallbackValue::RuleManual,
+        RequestFallback::Held => RequestFallbackValue::Held,
+        RequestFallback::Error => RequestFallbackValue::Error,
+        RequestFallback::NoRuleMatched => RequestFallbackValue::NoRuleMatched,
+        RequestFallback::LibraryPermission => RequestFallbackValue::LibraryPermission,
+        RequestFallback::ShapingConflict => RequestFallbackValue::ShapingConflict,
+        RequestFallback::ShapingInvalid => RequestFallbackValue::ShapingInvalid,
+        RequestFallback::ReportConflict => RequestFallbackValue::ReportConflict,
+    }
+}
+
+/// The typed form of a recorded fallback code, unknown ones left out.
+fn request_fallback(code: Option<&str>) -> Option<RequestFallbackValue> {
+    code.and_then(RequestFallback::parse)
+        .map(request_fallback_value)
+}
+
+fn request_reason(
+    code: String,
+    origin: RequestReasonOrigin,
+    rule_name: String,
+) -> RequestPreflightReason {
+    let (kind, hold_reason) = match origin {
+        RequestReasonOrigin::Rule => (RequestReasonKindValue::Rule, None),
+        RequestReasonOrigin::Hold(reason) => (
+            RequestReasonKindValue::Hold,
+            reason.map(request_hold_reason_value),
+        ),
+    };
+    RequestPreflightReason {
+        code,
+        kind,
+        hold_reason,
+        rule_name,
     }
 }
 
@@ -200,7 +272,7 @@ pub fn from_request_rule_set_detail(
     RequestRuleSetDetail {
         rule_set: from_request_rule_set(&detail.rule_set, decision_count, declared_actions),
         revision: from_request_rule_revision(detail.revision),
-        builder_model: detail.builder_model.map(async_graphql::Json),
+        builder_model: detail.builder_model.map(graphql_turbo::Json),
     }
 }
 
@@ -292,7 +364,7 @@ pub fn from_arbitrated_shaping(
 /// The shaping a stored trace recorded. An unreadable document reads as no
 /// shaping, like an unreadable vote table: the outcome columns stay true.
 fn stored_shaping(shaping_json: Option<&str>) -> Option<scryer_application::ArbitratedShaping> {
-    shaping_json.and_then(|json| serde_json::from_str(json).ok())
+    shaping_json.and_then(|json| scryer_codec::json::from_str(json).ok())
 }
 
 /// One rule's shaping, attributed to that rule, as a preview shows it.
@@ -360,7 +432,7 @@ fn request_vote_from_storage(value: &str) -> Option<RequestVoteValue> {
 /// never as an error: the outcome and the fallback reason are stored in their
 /// own columns and stay true even when the trace's detail cannot be read.
 fn stored_votes(votes_json: &str) -> Vec<RequestRuleVote> {
-    serde_json::from_str::<Vec<StoredVote>>(votes_json)
+    scryer_codec::json::from_str::<Vec<StoredVote>>(votes_json)
         .unwrap_or_default()
         .into_iter()
         .map(|vote| RequestRuleVote {
@@ -380,9 +452,12 @@ fn reasons_from_votes(votes: &[RequestRuleVote]) -> Vec<RequestPreflightReason> 
     votes
         .iter()
         .flat_map(|vote| {
-            vote.reason_codes.iter().map(|code| RequestPreflightReason {
-                code: code.clone(),
-                rule_name: vote.rule_set_name.clone(),
+            vote.reason_codes.iter().map(|code| {
+                request_reason(
+                    code.clone(),
+                    RequestReasonOrigin::of(code, vote.held),
+                    vote.rule_set_name.clone(),
+                )
             })
         })
         .collect()
@@ -408,6 +483,7 @@ pub fn from_request_rule_decision(
         evaluated_at: record.evaluated_at,
         effective_outcome: request_decision_outcome_value(record.effective_outcome),
         policy_outcome: request_decision_outcome_value(record.policy_outcome),
+        fallback: request_fallback(record.fallback_reason.as_deref()),
         fallback_reason: record.fallback_reason,
         votes: if redacted { Vec::new() } else { votes },
         reasons,
@@ -464,10 +540,7 @@ pub fn from_request_rule_preview_result(
     let reasons: Vec<RequestPreflightReason> = result
         .reasons
         .iter()
-        .map(|reason| RequestPreflightReason {
-            code: reason.code.clone(),
-            rule_name: reason.rule_name.clone(),
-        })
+        .map(|reason| request_reason(reason.code.clone(), reason.origin, reason.rule_name.clone()))
         .collect();
     let vote = RequestRuleVote {
         rule_set_id: ID::from(result.rule_set_id.clone()),
@@ -496,6 +569,7 @@ pub fn from_request_rule_preview_result(
             evaluated_at: result.evaluated_at,
             effective_outcome: outcome,
             policy_outcome: outcome,
+            fallback: request_fallback(fallback_reason.as_deref()),
             fallback_reason,
             votes: vec![vote],
             reasons,
@@ -505,8 +579,8 @@ pub fn from_request_rule_preview_result(
         },
         metadata_partial: result.metadata_partial,
         undefined_tags: result.undefined_tags,
-        input_document: async_graphql::Json(
-            serde_json::from_str(&result.input_json).unwrap_or(serde_json::Value::Null),
+        input_document: graphql_turbo::Json(
+            scryer_codec::json::from_str(&result.input_json).unwrap_or(serde_json::Value::Null),
         ),
         report_vote: result.report_vote.map(|vote| match vote {
             scryer_rules::request::RequestReportVote::Abstain => RequestReportVoteValue::Abstain,
@@ -536,13 +610,11 @@ pub fn from_request_preflight(preflight: RequestPreflight) -> RequestPreflightPa
         reasons: preflight
             .reasons
             .into_iter()
-            .map(|reason| RequestPreflightReason {
-                code: reason.code,
-                rule_name: reason.rule_name,
-            })
+            .map(|reason| request_reason(reason.code, reason.origin, reason.rule_name))
             .collect(),
         tags: preflight.tags,
         metadata_partial: preflight.metadata_partial,
+        fallback: request_fallback(preflight.fallback_reason.as_deref()),
         fallback_reason: preflight.fallback_reason,
         // The requester's own surface: values and conflicts, never a
         // notification.
@@ -779,17 +851,13 @@ pub fn request_rule_sample_into_application(
     })
 }
 
-/// The Rules Context Reference document, as the `JSON` scalar.
-///
-/// Aliased so resolver crates can name the return type without taking a
-/// `serde_json` dependency of their own.
-pub type RequestRuleInputReference = async_graphql::Json<serde_json::Value>;
+pub use crate::types::RequestRuleInputReference;
 
 /// The request family's Rules Context Reference, served from the crate's own
 /// copy of the contract.
 pub fn request_rule_input_reference() -> RequestRuleInputReference {
-    async_graphql::Json(
-        serde_json::from_str(scryer_rules::validation::request_input_contract_json())
+    graphql_turbo::Json(
+        scryer_codec::json::from_str(scryer_rules::validation::request_input_contract_json())
             .unwrap_or(serde_json::Value::Null),
     )
 }
@@ -849,6 +917,66 @@ mod tests {
     }
 
     #[test]
+    fn a_reason_says_who_wrote_it_and_what_scryer_could_not_read() {
+        // The author's rule and Scryer's hold carry the same text; only the
+        // vote's own flag tells them apart.
+        let decision = from_request_rule_decision(
+            record(
+                r#"[
+                {"rule_set_id":"a","rule_set_name":"Author","vote":"manual","held":false,
+                 "reason_codes":["storage_not_sampled","adult_content"]},
+                {"rule_set_id":"b","rule_set_name":"Held","vote":"manual","held":true,
+                 "reason_codes":["storage_not_sampled","retired_code"]}
+            ]"#,
+            ),
+            true,
+        );
+        let reasons: Vec<_> = decision
+            .reasons
+            .iter()
+            .map(|reason| (reason.code.as_str(), reason.kind, reason.hold_reason))
+            .collect();
+        assert_eq!(
+            reasons,
+            vec![
+                ("storage_not_sampled", RequestReasonKindValue::Rule, None),
+                ("adult_content", RequestReasonKindValue::Rule, None),
+                (
+                    "storage_not_sampled",
+                    RequestReasonKindValue::Hold,
+                    Some(RequestHoldReasonValue::StorageNotSampled)
+                ),
+                ("retired_code", RequestReasonKindValue::Hold, None),
+            ]
+        );
+    }
+
+    /// Every typed value is the stored code in the API's spelling, so a client
+    /// may read either one.
+    #[test]
+    fn typed_request_codes_are_the_stored_codes_in_capitals() {
+        fn name<T: graphql_turbo::resolver_utils::EnumType>(value: T) -> String {
+            match graphql_turbo::resolver_utils::enum_value(value) {
+                graphql_turbo::Value::Enum(name) => name.to_string(),
+                other => panic!("not an enum: {other}"),
+            }
+        }
+        for reason in RequestHoldReason::ALL {
+            assert_eq!(RequestHoldReason::parse(reason.as_str()), Some(reason));
+            assert_eq!(
+                name(request_hold_reason_value(reason)),
+                reason.as_str().to_uppercase()
+            );
+        }
+        for code in scryer_application::ALL_FALLBACKS {
+            let value = request_fallback(Some(code)).expect("a known fallback");
+            assert_eq!(name(value), code.to_uppercase());
+        }
+        assert_eq!(request_fallback(Some("something_newer")), None);
+        assert_eq!(request_fallback(None), None);
+    }
+
+    #[test]
     fn an_unreadable_vote_table_leaves_the_verdict_intact() {
         let decision = from_request_rule_decision(record("not json"), false);
         assert!(decision.votes.is_empty());
@@ -897,17 +1025,13 @@ mod tests {
     /// can key its builder descriptors and its translations on either.
     #[test]
     fn every_head_is_named_as_the_head_table_names_it() {
-        use async_graphql::resolver_utils::EnumType;
+        use graphql_turbo::resolver_utils::EnumType;
         for head in RequestActionHead::ALL {
             let value = request_action_head_value(head);
-            let item = RequestActionHeadValue::items()
-                .iter()
-                .find(|item| item.value == value)
-                .expect("every head has an API value");
-            assert_eq!(item.name, head.spec().id, "{head:?}");
+            assert_eq!(EnumType::name(value), head.spec().id, "{head:?}");
         }
         assert_eq!(
-            RequestActionHeadValue::items().len(),
+            RequestActionHeadValue::VALUES.len(),
             RequestActionHead::ALL.len()
         );
     }

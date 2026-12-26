@@ -2,7 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import en from "../i18n/locales/en.ts";
-import type { RequestShaping } from "../types/request-rule-sets.ts";
+import {
+  REQUEST_FALLBACKS,
+  REQUEST_HOLD_REASONS,
+  type RequestShaping,
+} from "../types/request-rule-sets.ts";
 import {
   approvalDisabledQualityProfileKeys,
   approvalSwitchedOffKeys,
@@ -11,11 +15,16 @@ import {
   updatedApprovalProfileChoice,
   partitionRequestVotes,
   requestApprovalPrefill,
-  requestFallbackReasonLabelKey,
+  requestDecisionOutcomeText,
+  requestFallbackText,
+  requestHoldReasonText,
+  requestReasonsText,
+  requestVoteLabelKey,
   requestDeclaredActionEntries,
   requestRuleReadsRequester,
   requestShapingConflicts,
   requestShapingEntries,
+  titleClaimStateLabelKey,
 } from "./request-rule-sets.ts";
 
 test("a matcher reading requester fields raises the permission hint", () => {
@@ -258,24 +267,70 @@ test("the starter source shapes with add_tags and never the retired tag check", 
   assert.equal(REQUEST_STARTER_SOURCE.includes("import rego.v1"), false);
 });
 
-// Mirrors `ALL_FALLBACKS` in crates/scryer-application/src/request_rules/arbitration.rs.
 test("every fallback a decision can carry is said in words", () => {
-  const translations = en as Record<string, string>;
-  for (const code of [
-    "rule_manual",
-    "held",
-    "error",
-    "no_rule_matched",
-    "library_permission",
-    "shaping_conflict",
-    "shaping_invalid",
-    "report_conflict",
-  ]) {
-    const key = requestFallbackReasonLabelKey(code);
-    assert.ok(key, `${code} has a label`);
-    assert.ok(translations[key], `${key} has English text`);
+  const t = (key: string) => (en as Record<string, string>)[key] ?? key;
+  for (const fallback of REQUEST_FALLBACKS) {
+    const text = requestFallbackText(
+      { fallback, fallbackReason: fallback.toLowerCase() },
+      t,
+    );
+    assert.ok(text && !text.startsWith("requests."), fallback);
+    assert.notEqual(text, fallback.toLowerCase());
   }
-  assert.equal(requestFallbackReasonLabelKey("something_newer"), null);
+  assert.equal(
+    requestFallbackText({ fallback: null, fallbackReason: "newer" }, t),
+    "newer",
+  );
+  assert.equal(
+    requestFallbackText({ fallback: null, fallbackReason: null }, t),
+    null,
+  );
+});
+
+test("decision outcomes, votes and claim states read in words, newer ones as sent", () => {
+  const t = (key: string) => (en as Record<string, string>)[key] ?? key;
+  assert.equal(
+    requestDecisionOutcomeText("AUTO_APPROVE", t),
+    "Approved by rule",
+  );
+  assert.equal(
+    requestDecisionOutcomeText("MANUAL_REVIEW", t),
+    "Sent for review",
+  );
+  assert.equal(requestDecisionOutcomeText("DENY", t), "Denied by rule");
+  assert.equal(requestDecisionOutcomeText("ESCALATE", t), "ESCALATE");
+  assert.equal(requestDecisionOutcomeText("toString", t), "toString");
+  assert.equal(requestVoteLabelKey("MANUAL"), "requests.voteManual");
+  assert.equal(requestVoteLabelKey("NEWER"), null);
+  assert.equal(titleClaimStateLabelKey("ACTIVE"), "requests.claimStateActive");
+  assert.equal(titleClaimStateLabelKey("NEWER"), null);
+});
+
+test("every hold Scryer records is said in words", () => {
+  const t = (key: string) => (en as Record<string, string>)[key] ?? key;
+  for (const holdReason of REQUEST_HOLD_REASONS) {
+    const text = requestHoldReasonText({ holdReason }, t);
+    assert.ok(text && !text.startsWith("requests."), holdReason);
+  }
+  assert.equal(requestHoldReasonText({ holdReason: null }, t), null);
+});
+
+test("a reasons line translates holds once and keeps an author's code", () => {
+  const t = (key: string) => (en as Record<string, string>)[key] ?? key;
+  assert.equal(
+    requestReasonsText(
+      [
+        { code: "storage_not_sampled", holdReason: "STORAGE_NOT_SAMPLED" },
+        // A rule's author may spell a code like one of Scryer's own.
+        { code: "storage_not_sampled", holdReason: null },
+        { code: "adult_content", holdReason: null },
+        { code: "storage_sample_stale", holdReason: "STORAGE_SAMPLE_STALE" },
+      ],
+      t,
+    ),
+    "free space unknown, storage_not_sampled, adult_content",
+  );
+  assert.equal(requestReasonsText([], t), "");
 });
 
 test("votes sort approve, deny, review, then failed, each by name, with the rest apart", () => {

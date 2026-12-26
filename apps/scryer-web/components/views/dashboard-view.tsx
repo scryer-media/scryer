@@ -1,17 +1,19 @@
+import { Hint } from "@/components/common/hint";
 import * as React from "react";
 import {
-  ArrowDownToLine,
   ArrowUp,
   FileVideo,
   Hourglass,
   ListX,
-  Pencil,
   Puzzle,
   Replace,
   RotateCcw,
   TriangleAlert,
-  X,
   Check,
+  ArrowUpCircle,
+  Edit,
+  FileInput,
+  ThumbsDown,
 } from "lucide-react";
 import { Link } from "react-router";
 
@@ -37,12 +39,20 @@ import {
   usageTagLabelKey,
   usageToneStyle,
 } from "@/components/views/dashboard/usage-tone-style";
+import { joinMenuGroups } from "@/components/views/series-overview/series-item-menu";
 import { facetPillStyle } from "@/components/setup/import/facet-style";
 import { TitlePoster } from "@/components/title-poster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { IconButton } from "@/components/ui/icon-button";
+import {
+  ITEM_MENU_HOLD_CLASS,
+  useItemMenu,
+  useItemMenuGesture,
+  type ItemMenuEntry,
+  type ItemMenuRequest,
+} from "@/components/ui/item-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -55,7 +65,9 @@ import {
 import { useTranslate } from "@/lib/context/translate-context";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
+import { viewFromFacet } from "@/lib/facets/helpers";
 import { facetById } from "@/lib/facets/registry";
+import { resolveFacetId } from "@/lib/facets/visibility";
 import type {
   DashboardImportedItem,
   DashboardIndexerStat,
@@ -99,9 +111,19 @@ import type {
   DashboardBreakpoint,
   DashboardTier,
 } from "@/lib/utils/dashboard-layout";
+import { downloadClientTypeLabel } from "@/lib/utils/download-clients";
 import { buildOverviewDetailPath, buildViewPath } from "@/lib/utils/routing";
 import { episodeTitleOrTba } from "@/lib/utils/episode-title";
 import { useFacets } from "@/lib/facets/use-facets";
+
+/** Opens the dashboard's one item menu; omitted = rows have no menu. */
+type OpenItemMenu = (request: ItemMenuRequest) => void;
+
+/** A menu is a row's; everything around the rows keeps the browser's. */
+const PLUGIN_MENU_ITEMS = { items: "[data-dashboard-plugin-id]" };
+const REQUEST_MENU_ITEMS = { items: "[data-dashboard-request-id]" };
+const IMPORT_MENU_ITEMS = { items: "[data-dashboard-import-id]" };
+const INDEXER_MENU_ITEMS = { items: "[data-dashboard-indexer-id]" };
 
 /** List panels scroll inside whatever height their grid cell gives them. */
 const PREVIEW_PANE_CLASS = "overflow-y-auto";
@@ -138,9 +160,9 @@ const CLIENT_TYPE_COLUMN = "hidden @min-[480px]:table-cell";
  * opaque background is what the rows scroll under.
  */
 const TABLE_HEAD_CLASS =
-  "sticky top-0 z-10 h-8 bg-card px-3 text-[10px] uppercase";
+  "sticky top-0 z-10 h-8 bg-card px-3 text-[10px] max-sm:text-xs uppercase";
 const TABLE_HEAD_RIGHT_CLASS =
-  "sticky top-0 z-10 h-8 bg-card px-3 text-right text-[10px] uppercase";
+  "sticky top-0 z-10 h-8 bg-card px-3 text-right text-[10px] max-sm:text-xs uppercase";
 
 /**
  * Everything the grid's panels read and act on. The container owns the data;
@@ -176,8 +198,8 @@ export type DashboardViewProps = {
   /** Whether the grid is being arranged; the header's Edit control hides. */
   editing: boolean;
   onEdit: () => void;
-  /** The panel grid. */
-  children: React.ReactNode;
+  /** The panel grid, given the way to open the dashboard's item menu. */
+  children: (onOpenItemMenu: OpenItemMenu) => React.ReactNode;
 };
 
 /** A panel's own loading and error state around its content, filling its cell. */
@@ -233,13 +255,14 @@ export function DashboardView({
   onEdit,
   children,
 }: DashboardViewProps) {
+  const itemMenu = useItemMenu();
   const indexerHealth = React.useMemo(
     () => summarizeIndexerHealth(overview?.indexers ?? []),
     [overview?.indexers],
   );
 
   return (
-    <div className="flex w-full flex-col gap-3 px-5 pb-10 pt-4">
+    <div className="flex w-full flex-col gap-3 px-5 pb-10 pt-4 max-sm:px-2 max-sm:pt-3">
       <DashboardHeader
         username={overview?.username ?? null}
         requestCount={overview?.pendingRequestCount ?? 0}
@@ -255,9 +278,11 @@ export function DashboardView({
         updatingPluginIds={updatingPluginIds}
         onUpdatePlugin={onUpdatePlugin}
         onUpdateAllPlugins={onUpdateAllPlugins}
+        onOpenItemMenu={itemMenu.open}
       />
 
-      {children}
+      {children(itemMenu.open)}
+      {itemMenu.element}
     </div>
   );
 }
@@ -321,7 +346,7 @@ function DashboardHeader({
           aria-label={t("dashboard.layout.edit")}
           onClick={onEdit}
         >
-          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+          <Edit className="h-3.5 w-3.5" aria-hidden="true" />
           {t("label.edit")}
         </Button>
       )}
@@ -348,13 +373,42 @@ function PluginUpdateStrip({
   updatingPluginIds,
   onUpdatePlugin,
   onUpdateAllPlugins,
+  onOpenItemMenu,
 }: {
   updates: DashboardPluginUpdate[];
   updatingPluginIds: string[];
   onUpdatePlugin: (pluginId: string) => void;
   onUpdateAllPlugins: () => void;
+  onOpenItemMenu: OpenItemMenu;
 }) {
   const t = useTranslate();
+  const updatesById = React.useMemo(
+    () => new Map(updates.map((update) => [update.id, update])),
+    [updates],
+  );
+  const menuGesture = useItemMenuGesture((ask) => {
+    const row = ask.target.closest("[data-dashboard-plugin-id]");
+    const id = row?.getAttribute("data-dashboard-plugin-id");
+    const update = id ? updatesById.get(id) : undefined;
+    if (!row || !update) return;
+    onOpenItemMenu({
+      heading: update.name,
+      entries: [
+        {
+          kind: "action",
+          id: "update",
+          label: t("label.update"),
+          icon: ArrowUpCircle,
+          disabled: updatingPluginIds.includes(update.id),
+          onSelect: () => onUpdatePlugin(update.id),
+        },
+      ],
+      label: t("title.menuActionsFor", { name: update.name }),
+      anchor: ask.anchor,
+      byKeyboard: ask.byKeyboard,
+      opener: row.querySelector("button"),
+    });
+  }, PLUGIN_MENU_ITEMS);
   // The strip must occupy no space at all when nothing needs updating.
   if (updates.length === 0) {
     return null;
@@ -377,11 +431,18 @@ function PluginUpdateStrip({
           : t("dashboard.pluginUpdateCount", { count: updates.length })}
       </span>
 
-      <ul className="hidden min-w-0 flex-wrap items-center gap-2 min-[761px]:flex">
+      <ul
+        {...menuGesture}
+        className="hidden min-w-0 flex-wrap items-center gap-2 min-[761px]:flex"
+      >
         {updates.map((update) => (
           <li
             key={update.id}
-            className="flex min-w-0 items-center gap-1.5 rounded-md border border-[var(--scry-warning-border)] px-2 py-0.5 text-[11px]"
+            data-dashboard-plugin-id={update.id}
+            className={cn(
+              "flex min-w-0 items-center gap-1.5 rounded-md border border-[var(--scry-warning-border)] px-2 py-0.5 text-[11px] max-sm:text-xs",
+              ITEM_MENU_HOLD_CLASS,
+            )}
           >
             <span className="truncate text-[var(--scry-ink2)]">
               {update.name}
@@ -399,7 +460,7 @@ function PluginUpdateStrip({
             {update.breaking ? (
               <Badge
                 tone="negative"
-                className="px-1 py-0 text-[10px] uppercase"
+                className="px-1 py-0 text-[10px] max-sm:text-xs uppercase"
               >
                 {t("dashboard.pluginBreaking")}
               </Badge>
@@ -411,7 +472,7 @@ function PluginUpdateStrip({
               disabled={updatingPluginIds.includes(update.id)}
               onClick={() => onUpdatePlugin(update.id)}
             >
-              <ArrowUp className="h-3 w-3" aria-hidden="true" />
+              <ArrowUpCircle className="h-3 w-3" aria-hidden="true" />
             </IconButton>
           </li>
         ))}
@@ -429,7 +490,7 @@ function PluginUpdateStrip({
         </Button>
         <Link
           to={buildViewPath("settings", "plugins")}
-          className="whitespace-nowrap text-[11px] font-medium text-[var(--scry-warning-text)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)] focus-visible:ring-offset-0"
+          className="whitespace-nowrap text-[11px] max-sm:text-xs font-medium text-[var(--scry-warning-text)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)] focus-visible:ring-offset-0"
         >
           {t("dashboard.pluginManage")}
         </Link>
@@ -575,8 +636,8 @@ function StatTile({
   const t = useTranslate();
 
   return (
-    <Card className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2">
-      <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-[var(--scry-muted2)]">
+    <Card className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2 max-sm:gap-x-3">
+      <span className="shrink-0 text-[10px] max-sm:text-xs font-semibold uppercase tracking-wide text-[var(--scry-muted2)]">
         {label}
       </span>
       {metrics.map((metric) => {
@@ -603,24 +664,31 @@ function StatTile({
             </span>
             {/* `shrink-0` is load-bearing: without it these labels collapse to
                 zero width and the tile reads as bare numbers. */}
-            <span className="shrink-0 text-[11px] text-[var(--scry-muted)]">
+            {/* A phone has room for three facets by icon only; words would push
+                the last one out of the tile. */}
+            <span
+              className={cn(
+                "shrink-0 text-[11px] max-sm:text-xs text-[var(--scry-muted)]",
+                facet && "max-sm:sr-only",
+              )}
+            >
               {metric.label}
             </span>
           </span>
         );
       })}
       {typeof delta === "number" && delta !== 0 ? (
-        <span
-          title={t("dashboard.deltaHint")}
+        <Hint
+          hint={t("dashboard.deltaHint")}
           className={cn(
-            "ml-auto shrink-0 whitespace-nowrap text-[11px] font-semibold tabular-nums",
+            "ml-auto shrink-0 whitespace-nowrap text-[11px] max-sm:text-xs font-semibold tabular-nums",
             delta > 0
               ? "text-[var(--scry-success-text)]"
               : "text-[var(--scry-danger-text)]",
           )}
         >
           {delta > 0 ? `+${delta}` : delta}
-        </span>
+        </Hint>
       ) : null}
     </Card>
   );
@@ -634,6 +702,7 @@ export function RequestsPanel({
   actionRequestId,
   onApprove,
   onDismiss,
+  onOpenItemMenu,
   tier,
 }: {
   tier: DashboardTier;
@@ -642,8 +711,46 @@ export function RequestsPanel({
   actionRequestId: string | null;
   onApprove: (request: DashboardRequest) => void;
   onDismiss: (request: DashboardRequest) => void;
+  onOpenItemMenu?: OpenItemMenu;
 }) {
   const t = useTranslate();
+  const requestsById = React.useMemo(
+    () => new Map(requests.map((request) => [request.id, request])),
+    [requests],
+  );
+  const menuGesture = useItemMenuGesture((ask) => {
+    const row = ask.target.closest("[data-dashboard-request-id]");
+    const id = row?.getAttribute("data-dashboard-request-id");
+    const request = id ? requestsById.get(id) : undefined;
+    if (!onOpenItemMenu || !row || !request) return;
+    const name = request.title;
+    const disabled = actionRequestId === request.id;
+    onOpenItemMenu({
+      heading: name,
+      entries: [
+        {
+          kind: "action",
+          id: "approve",
+          label: t("dashboard.approveRequest", { name }),
+          icon: Check,
+          disabled,
+          onSelect: () => onApprove(request),
+        },
+        {
+          kind: "action",
+          id: "dismiss",
+          label: t("dashboard.dismissRequest", { name }),
+          icon: ThumbsDown,
+          disabled,
+          onSelect: () => onDismiss(request),
+        },
+      ],
+      label: t("title.menuActionsFor", { name }),
+      anchor: ask.anchor,
+      byKeyboard: ask.byKeyboard,
+      opener: row.querySelector("button"),
+    });
+  }, REQUEST_MENU_ITEMS);
 
   return (
     <DashboardPanel
@@ -657,21 +764,25 @@ export function RequestsPanel({
       {requests.length === 0 ? (
         <DashboardPanelEmpty message={t("dashboard.emptyRequests")} />
       ) : (
-        <ul>
+        <ul {...(onOpenItemMenu ? menuGesture : undefined)}>
           {requests.map((request) => {
             const requester = request.requesters[0];
             const busy = actionRequestId === request.id;
             return (
               <li
                 key={request.id}
-                className="flex min-w-0 items-center gap-2 border-b border-border px-3 py-[7px] last:border-b-0"
+                data-dashboard-request-id={request.id}
+                className={cn(
+                  "flex min-w-0 items-center gap-2 border-b border-border px-3 py-[7px] last:border-b-0",
+                  onOpenItemMenu && ITEM_MENU_HOLD_CLASS,
+                )}
               >
                 <RowPoster
                   posterUrl={request.posterUrl}
                   facet={request.facet}
                 />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-[12px] font-medium text-[var(--scry-ink2)]">
+                  <span className="truncate text-[12px] font-medium max-sm:text-[13px] text-[var(--scry-ink2)]">
                     {request.title}
                     {request.year ? (
                       <span className="ml-1 text-[var(--scry-muted2)]">
@@ -682,7 +793,7 @@ export function RequestsPanel({
                   {tier === "compact" ? null : (
                     <span className="flex min-w-0 items-center gap-1.5">
                       {tier === "expanded" && request.requesters.length > 1 ? (
-                        <span className="truncate text-[11px] text-[var(--scry-muted2)]">
+                        <span className="truncate text-[11px] max-sm:text-xs text-[var(--scry-muted2)]">
                           {t("dashboard.requestedBy", {
                             names: request.requesters
                               .map((entry) => entry.username)
@@ -697,7 +808,7 @@ export function RequestsPanel({
                             imageClassName="h-3.5 w-3.5 rounded-full object-cover"
                             fallbackClassName="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-muted text-[8px] text-muted-foreground"
                           />
-                          <span className="truncate text-[11px] text-[var(--scry-muted2)]">
+                          <span className="truncate text-[11px] max-sm:text-xs text-[var(--scry-muted2)]">
                             {requester.username}
                           </span>
                         </span>
@@ -725,7 +836,7 @@ export function RequestsPanel({
                   label={t("dashboard.dismissRequest", { name: request.title })}
                   onClick={() => onDismiss(request)}
                 >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  <ThumbsDown className="h-3.5 w-3.5" aria-hidden="true" />
                 </IconButton>
               </li>
             );
@@ -780,6 +891,7 @@ export function ManualImportsPanel({
   onMarkFailed,
   onRetryImportNow,
   onRemove,
+  onOpenItemMenu,
   tier,
 }: {
   tier: DashboardTier;
@@ -790,8 +902,75 @@ export function ManualImportsPanel({
   onMarkFailed: (item: DownloadQueueItem) => void;
   onRetryImportNow: (item: DownloadQueueItem) => void;
   onRemove: (item: DownloadQueueItem) => void;
+  onOpenItemMenu?: OpenItemMenu;
 }) {
   const t = useTranslate();
+  const itemsById = React.useMemo(
+    () => new Map(items.map((item) => [item.id, item])),
+    [items],
+  );
+  const menuGesture = useItemMenuGesture((ask) => {
+    const row = ask.target.closest("[data-dashboard-import-id]");
+    const id = row?.getAttribute("data-dashboard-import-id");
+    const item = id ? itemsById.get(id) : undefined;
+    if (!onOpenItemMenu || !row || !item) return;
+    const presentation = deriveQueueRowPresentation(item, t);
+    const disabled = busyItemId === item.id;
+    const actions: ItemMenuEntry[] = [];
+    if (
+      presentation.canInteractiveManualImport ||
+      presentation.canDirectManualImport
+    ) {
+      actions.push({
+        kind: "action",
+        id: "manual-import",
+        label: t("queue.manualImportTooltip"),
+        icon: FileInput,
+        disabled,
+        onSelect: () => onImport(item),
+      });
+    }
+    if (presentation.canRetryImportNow) {
+      actions.push({
+        kind: "action",
+        id: "retry-import-now",
+        label: t("queue.retryImportNow"),
+        icon: RotateCcw,
+        disabled,
+        onSelect: () => onRetryImportNow(item),
+      });
+    }
+    const destructive: ItemMenuEntry[] = [
+      {
+        kind: "action",
+        id: "delete",
+        label: t("queue.removeFromDownloader"),
+        icon: ListX,
+        tone: "danger",
+        disabled,
+        onSelect: () => onRemove(item),
+      },
+    ];
+    if (presentation.canMarkFailed) {
+      destructive.push({
+        kind: "action",
+        id: "mark-failed-search-again",
+        label: t("queue.markFailedSearchAgain"),
+        icon: Replace,
+        tone: "danger",
+        disabled,
+        onSelect: () => onMarkFailed(item),
+      });
+    }
+    onOpenItemMenu({
+      heading: presentation.displayTitle,
+      entries: joinMenuGroups([actions, destructive]),
+      label: t("title.menuActionsFor", { name: presentation.displayTitle }),
+      anchor: ask.anchor,
+      byKeyboard: ask.byKeyboard,
+      opener: row.querySelector("button"),
+    });
+  }, IMPORT_MENU_ITEMS);
 
   return (
     <DashboardPanel
@@ -805,10 +984,11 @@ export function ManualImportsPanel({
       {items.length === 0 ? (
         <DashboardPanelEmpty message={t("dashboard.emptyImports")} />
       ) : (
-        <ul>
+        <ul {...(onOpenItemMenu ? menuGesture : undefined)}>
           {items.map((item) => (
             <ImportActivityRow
               key={item.id}
+              hasMenu={onOpenItemMenu !== undefined}
               item={item}
               tier={tier}
               busy={busyItemId === item.id}
@@ -825,6 +1005,7 @@ export function ManualImportsPanel({
 }
 
 function ImportActivityRow({
+  hasMenu,
   item,
   tier,
   busy,
@@ -833,6 +1014,7 @@ function ImportActivityRow({
   onRetryImportNow,
   onRemove,
 }: {
+  hasMenu: boolean;
   item: DownloadQueueItem;
   tier: DashboardTier;
   busy: boolean;
@@ -862,25 +1044,31 @@ function ImportActivityRow({
       : "text-[var(--scry-muted)]";
 
   return (
-    <li className="flex min-w-0 items-center gap-2 border-b border-border px-3 py-[7px] last:border-b-0">
+    <li
+      data-dashboard-import-id={item.id}
+      className={cn(
+        "flex min-w-0 items-center gap-2 border-b border-border px-3 py-[7px] last:border-b-0",
+        hasMenu && ITEM_MENU_HOLD_CLASS,
+      )}
+    >
       <StateIcon
         className={cn("h-4 w-4 shrink-0", stateClass)}
         aria-hidden="true"
       />
       <span className="flex min-w-0 flex-1 flex-col">
         <span
-          className="truncate text-[12px] font-medium text-[var(--scry-ink2)]"
+          className="truncate text-[12px] font-medium max-sm:text-[13px] text-[var(--scry-ink2)]"
           title={presentation.releaseTitle || presentation.displayTitle}
         >
           {presentation.displayTitle}
         </span>
-        <span className="flex items-center gap-1.5 text-[11px]">
-          <span
+        <span className="flex items-center gap-1.5 text-[11px] max-sm:text-xs">
+          <Hint
             className={stateClass}
-            title={presentation.failureReason || undefined}
+            hint={presentation.failureReason || undefined}
           >
             {presentation.statusLabel}
-          </span>
+          </Hint>
           {tier === "compact" ? null : (
             <span className="text-[var(--scry-muted2)] tabular-nums">
               {formatBytes(item.sizeBytes)}
@@ -905,7 +1093,7 @@ function ImportActivityRow({
             disabled={busy}
             onClick={() => onImport(item)}
           >
-            <ArrowDownToLine className="h-3.5 w-3.5" aria-hidden="true" />
+            <FileInput className="h-3.5 w-3.5" aria-hidden="true" />
           </IconButton>
         ) : null}
         {presentation.canRetryImportNow ? (
@@ -956,7 +1144,7 @@ type RecentlyImportedHoverPreview = {
 function calendarEpisodeForImportedItem(
   item: DashboardImportedItem,
 ): CalendarEpisodeItem {
-  const facet = normalizeFacet(item.facet)?.toLowerCase() ?? "series";
+  const facet = resolveFacetId(item.facet)?.toLowerCase() ?? "";
   return {
     id: item.episode?.id ?? item.id,
     titleId: item.titleId,
@@ -1059,7 +1247,8 @@ export function RecentlyImportedPanel({
         ) : (
           <ul>
             {items.map((item) => {
-              const facet = normalizeFacet(item.facet);
+              const facet = resolveFacetId(item.facet);
+              const titleView = viewFromFacet(facet);
               return (
                 <li
                   key={item.id}
@@ -1080,20 +1269,26 @@ export function RecentlyImportedPanel({
                     <RowPoster posterUrl={item.posterUrl} facet={facet} />
                   )}
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <Link
-                      className="truncate text-[12px] font-medium text-[var(--scry-ink2)] hover:underline"
-                      to={`${buildOverviewDetailPath(facet === "MOVIE" ? "movies" : facet === "ANIME" ? "anime" : "series", null, null)}?id=${encodeURIComponent(item.titleId)}${item.episode ? `&episodeId=${encodeURIComponent(item.episode.id)}` : ""}`}
-                    >
-                      {item.titleName ?? item.titleId}
-                    </Link>
+                    {titleView ? (
+                      <Link
+                        className="truncate text-[12px] font-medium max-sm:text-[13px] text-[var(--scry-ink2)] hover:underline"
+                        to={`${buildOverviewDetailPath(titleView, null, null)}?id=${encodeURIComponent(item.titleId)}${item.episode ? `&episodeId=${encodeURIComponent(item.episode.id)}` : ""}`}
+                      >
+                        {item.titleName ?? item.titleId}
+                      </Link>
+                    ) : (
+                      <span className="truncate text-[12px] font-medium max-sm:text-[13px] text-[var(--scry-ink2)]">
+                        {item.titleName ?? item.titleId}
+                      </span>
+                    )}
                     {item.episode ? (
-                      <span className="truncate text-[11px]">
+                      <span className="truncate text-[11px] max-sm:text-xs">
                         {`S${item.episode.seasonNumber ?? "?"}E${item.episode.episodeNumber ?? "?"}`}{" "}
                         {episodeTitleOrTba(item.episode.title, t)}
                       </span>
                     ) : null}
                     {tier === "compact" ? null : (
-                      <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-[var(--scry-muted2)]">
+                      <span className="flex min-w-0 items-center gap-1.5 text-[11px] max-sm:text-xs text-[var(--scry-muted2)]">
                         {facet ? <FacetChip facet={facet} /> : null}
                         {item.quality ? (
                           <span className="truncate">{item.quality}</span>
@@ -1104,7 +1299,7 @@ export function RecentlyImportedPanel({
                       </span>
                     )}
                     {tier === "expanded" && item.episode?.overview ? (
-                      <span className="line-clamp-2 text-[11px] text-[var(--scry-muted)]">
+                      <span className="line-clamp-2 text-[11px] max-sm:text-xs text-[var(--scry-muted)]">
                         {item.episode.overview}
                       </span>
                     ) : null}
@@ -1112,13 +1307,13 @@ export function RecentlyImportedPanel({
                   {item.kind === "UPGRADE" ? (
                     <Badge
                       tone="info"
-                      className="shrink-0 px-1 py-0 text-[10px]"
+                      className="shrink-0 px-1 py-0 text-[10px] max-sm:text-xs"
                     >
                       <ArrowUp className="h-2.5 w-2.5" aria-hidden="true" />
                       {t("dashboard.upgradeBadge")}
                     </Badge>
                   ) : (
-                    <Badge className="shrink-0 px-1 py-0 text-[10px]">
+                    <Badge className="shrink-0 px-1 py-0 text-[10px] max-sm:text-xs">
                       {t(
                         item.kind === "NEW_IMPORT"
                           ? "dashboard.newImportBadge"
@@ -1153,8 +1348,10 @@ export function RecentlyImportedPanel({
 
 export function IndexersPanel({
   overview,
+  onOpenItemMenu,
 }: {
   overview: DashboardOverview | null;
+  onOpenItemMenu?: OpenItemMenu;
 }) {
   const t = useTranslate();
   const { user } = useAuth();
@@ -1198,6 +1395,33 @@ export function IndexersPanel({
       compareProviderRows(entry(left), entry(right)),
     );
   }, [indexers, statsById]);
+  const indexersById = React.useMemo(
+    () => new Map(indexers.map((indexer) => [indexer.id, indexer])),
+    [indexers],
+  );
+  const menuGesture = useItemMenuGesture((ask) => {
+    const row = ask.target.closest("[data-dashboard-indexer-id]");
+    const id = row?.getAttribute("data-dashboard-indexer-id");
+    const indexer = id ? indexersById.get(id) : undefined;
+    if (!onOpenItemMenu || !row || !indexer) return;
+    onOpenItemMenu({
+      heading: indexer.name,
+      entries: [
+        {
+          kind: "action",
+          id: "error-history",
+          label: t("indexerErrors.history"),
+          icon: TriangleAlert,
+          onSelect: () =>
+            setErrorHistoryIndexer({ id: indexer.id, name: indexer.name }),
+        },
+      ],
+      label: t("title.menuActionsFor", { name: indexer.name }),
+      anchor: ask.anchor,
+      byKeyboard: ask.byKeyboard,
+      opener: row.querySelector("button"),
+    });
+  }, INDEXER_MENU_ITEMS);
 
   return (
     <DashboardPanel
@@ -1227,7 +1451,11 @@ export function IndexersPanel({
       {indexers.length === 0 ? (
         <DashboardPanelEmpty message={t("dashboard.emptyIndexers")} />
       ) : (
-        <Table density="dense" wrapperClassName={PROVIDER_TABLE_PANE_CLASS}>
+        <Table
+          density="dense"
+          wrapperClassName={PROVIDER_TABLE_PANE_CLASS}
+          {...(onOpenItemMenu ? menuGesture : undefined)}
+        >
           <TableHeader>
             <TableRow>
               <TableHead className={TABLE_HEAD_CLASS}>
@@ -1263,8 +1491,23 @@ export function IndexersPanel({
             {sortedIndexers.map((indexer) => {
               const stat = statsById.get(indexer.id);
               const failed = stat?.failedLast24H ?? 0;
+              // Only a row whose status opens the error history has an action.
+              const hasMenu =
+                onOpenItemMenu !== undefined &&
+                canViewErrorHistory &&
+                indexer.isEnabled &&
+                !isProviderCoolingDown(indexer.rateLimitedUntil) &&
+                isProviderErroring(
+                  indexer.isEnabled,
+                  indexer.lastHealthStatus,
+                  indexer.lastErrorMessage,
+                );
               return (
-                <TableRow key={indexer.id}>
+                <TableRow
+                  key={indexer.id}
+                  data-dashboard-indexer-id={hasMenu ? indexer.id : undefined}
+                  className={hasMenu ? ITEM_MENU_HOLD_CLASS : undefined}
+                >
                   <TableCell className="px-3 py-[7px]">
                     <span
                       className="block max-w-[160px] truncate text-[12px] text-[var(--scry-ink2)]"
@@ -1275,7 +1518,7 @@ export function IndexersPanel({
                   </TableCell>
                   <TableCell
                     className={cn(
-                      "px-3 py-[7px] text-[11px] text-[var(--scry-muted)]",
+                      "px-3 py-[7px] text-[11px] max-sm:text-xs text-[var(--scry-muted)]",
                       INDEXER_TYPE_COLUMN,
                     )}
                   >
@@ -1364,12 +1607,12 @@ function QuotaBar({
 
   if (percent === null) {
     return (
-      <span
+      <Hint
         className="text-[12px] text-[var(--scry-muted2)]"
-        title={t("dashboard.unmetered")}
+        hint={t("dashboard.unmetered")}
       >
         ∞
-      </span>
+      </Hint>
     );
   }
 
@@ -1385,13 +1628,13 @@ function QuotaBar({
           style={{ width: `${percent}%`, background: tone.solid }}
         />
       </span>
-      <span
-        className="text-[11px] tabular-nums"
+      <Hint
+        className="text-[11px] max-sm:text-xs tabular-nums"
         style={{ color: tone.text }}
-        title={`${current}/${max}`}
+        hint={`${current}/${max}`}
       >
         {Math.round(percent)}%
-      </span>
+      </Hint>
     </span>
   );
 }
@@ -1415,7 +1658,7 @@ function ProviderStatus({
 
   if (!isEnabled) {
     return (
-      <span className="text-[11px] text-[var(--scry-muted2)]">
+      <span className="text-[11px] max-sm:text-xs text-[var(--scry-muted2)]">
         {t("label.disabled")}
       </span>
     );
@@ -1425,9 +1668,9 @@ function ProviderStatus({
   // asked for the pause and it lifts without anyone doing anything.
   if (isProviderCoolingDown(rateLimitedUntil)) {
     return (
-      <span
-        className="flex items-center gap-1 text-[11px] text-[var(--scry-muted)]"
-        title={t("settings.indexerCoolingDownHelp")}
+      <Hint
+        className="flex items-center gap-1 text-[11px] max-sm:text-xs text-[var(--scry-muted)]"
+        hint={t("settings.indexerCoolingDownHelp")}
       >
         <Hourglass className="h-3 w-3 shrink-0" aria-hidden="true" />
         <span className="truncate">
@@ -1435,7 +1678,7 @@ function ProviderStatus({
             time: formatCompactCountdown(rateLimitedUntil) ?? "",
           })}
         </span>
-      </span>
+      </Hint>
     );
   }
 
@@ -1452,7 +1695,7 @@ function ProviderStatus({
       return (
         <button
           type="button"
-          className="flex items-center gap-1 text-left text-[11px] text-[var(--scry-danger-text)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="touch-target flex items-center gap-1 text-left text-[11px] max-sm:text-xs text-[var(--scry-danger-text)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           title={lastError ?? t("indexerErrors.history")}
           onClick={onOpenErrorHistory}
         >
@@ -1461,17 +1704,17 @@ function ProviderStatus({
       );
     }
     return (
-      <span
-        className="flex items-center gap-1 text-[11px] text-[var(--scry-danger-text)]"
-        title={lastError ?? t("dashboard.statusError")}
+      <Hint
+        className="flex items-center gap-1 text-[11px] max-sm:text-xs text-[var(--scry-danger-text)]"
+        hint={lastError ?? t("dashboard.statusError")}
       >
         {contents}
-      </span>
+      </Hint>
     );
   }
 
   return (
-    <span className="text-[11px] text-[var(--scry-success-text)]">
+    <span className="text-[11px] max-sm:text-xs text-[var(--scry-success-text)]">
       {t("dashboard.statusOk")}
     </span>
   );
@@ -1586,7 +1829,7 @@ export function DownloadClientsPanel({
                       />
                       <span
                         className="max-w-[150px] truncate text-[12px] text-[var(--scry-ink2)]"
-                        title={`${client.name} · ${client.clientType}`}
+                        title={`${client.name} · ${downloadClientTypeLabel(client.clientType)}`}
                       >
                         {client.name}
                       </span>
@@ -1594,11 +1837,11 @@ export function DownloadClientsPanel({
                   </TableCell>
                   <TableCell
                     className={cn(
-                      "px-3 py-[7px] text-[11px] text-[var(--scry-muted)]",
+                      "px-3 py-[7px] text-[11px] max-sm:text-xs text-[var(--scry-muted)]",
                       CLIENT_TYPE_COLUMN,
                     )}
                   >
-                    {client.clientType}
+                    {downloadClientTypeLabel(client.clientType)}
                   </TableCell>
                   <TableCell
                     className={cn(
@@ -1686,7 +1929,7 @@ export function StoragePanel({
               key={group.libraryId}
               className="flex min-w-0 flex-col gap-1.5"
             >
-              <h3 className="flex min-w-0 items-baseline gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--scry-muted2)]">
+              <h3 className="flex min-w-0 items-baseline gap-1.5 text-[10px] max-sm:text-xs font-semibold uppercase tracking-wide text-[var(--scry-muted2)]">
                 <span className="min-w-0 truncate">{group.libraryName}</span>
                 <StorageLibrarySize root={group.roots[0]} />
               </h3>
@@ -1788,27 +2031,26 @@ function StorageRootTile({
 
   return (
     <div className="flex min-w-0 flex-[1_1_196px] items-center gap-2 rounded-lg border border-border px-2 py-1.5">
-      <span className="flex shrink-0" title={ringHint}>
+      <Hint className="flex shrink-0" hint={ringHint}>
         <StorageUsageRing
           percent={percent}
           folderPercent={folderPercent}
           folderColor={folderColor}
         />
-      </span>
+      </Hint>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="flex min-w-0 items-center gap-1.5">
-          <span
-            className="min-w-0 flex-1 truncate font-[family-name:var(--font-code)] text-[11px] text-[var(--scry-ink2)]"
-            title={root.path}
+          <Hint
+            className="min-w-0 flex-1 truncate font-[family-name:var(--font-code)] text-[11px] max-sm:text-xs text-[var(--scry-ink2)]"
+            hint={root.path}
           >
             {root.path}
-          </span>
+          </Hint>
           {caveat ? (
-            <span
+            <Hint
               className="shrink-0"
-              role="img"
               aria-label={caveat}
-              title={caveat}
+              hint={caveat}
               data-testid="storage-capacity-caveat"
             >
               <TriangleAlert
@@ -1816,10 +2058,13 @@ function StorageRootTile({
                 style={{ color: "var(--scry-warning-text)" }}
                 aria-hidden="true"
               />
-            </span>
+            </Hint>
           ) : null}
           {tagTone && tagKey ? (
-            <Badge tone={tagTone} className="shrink-0 px-1 py-0 text-[9px]">
+            <Badge
+              tone={tagTone}
+              className="shrink-0 px-1 py-0 text-[9px] max-sm:text-xs"
+            >
               {t(tagKey)}
             </Badge>
           ) : null}
@@ -1833,7 +2078,7 @@ function StorageRootTile({
           </span>
         </div>
         {compact ? null : (
-          <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-[10px] text-[var(--scry-muted2)]">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-[10px] max-sm:text-xs text-[var(--scry-muted2)]">
             <span className="flex shrink-0 items-center gap-1">
               {Icon ? (
                 <Icon
@@ -1945,10 +2190,10 @@ function QueueRow({
   return (
     <li className="flex min-w-0 flex-col gap-1 border-b border-border px-3 py-[7px] last:border-b-0">
       <div className="flex min-w-0 items-center gap-2">
-        <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-[var(--scry-ink2)]">
+        <span className="min-w-0 flex-1 truncate text-[12px] font-medium max-sm:text-[13px] text-[var(--scry-ink2)]">
           {presentation.displayTitle}
         </span>
-        <span className="shrink-0 text-[11px] text-[var(--scry-muted)]">
+        <span className="shrink-0 text-[11px] max-sm:text-xs text-[var(--scry-muted)]">
           {presentation.statusLabel}
         </span>
       </div>
@@ -1961,7 +2206,7 @@ function QueueRow({
             compact
             hideLabel
           />
-          <div className="flex min-w-0 items-center gap-2 text-[10px] text-[var(--scry-muted2)]">
+          <div className="flex min-w-0 items-center gap-2 text-[10px] max-sm:text-xs text-[var(--scry-muted2)]">
             {tier === "expanded" ? (
               <span className="min-w-0 truncate">{item.clientName}</span>
             ) : null}
@@ -1982,18 +2227,15 @@ function QueueRow({
 function FacetChip({ facet }: { facet: Facet }) {
   const t = useTranslate();
   const definition = facetById(facet);
-  if (!definition) {
-    return null;
-  }
-  const Icon = definition.icon;
+  const Icon = definition?.icon;
 
   return (
     <span
-      className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-1 py-px text-[10px]"
+      className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-1 py-px text-[10px] max-sm:text-xs"
       style={facetPillStyle(facet)}
     >
-      <Icon className="h-2.5 w-2.5" aria-hidden="true" />
-      {t(definition.navLabelKey)}
+      {Icon ? <Icon className="h-2.5 w-2.5" aria-hidden="true" /> : null}
+      {t(definition?.navLabelKey ?? "label.unknown")}
     </span>
   );
 }
@@ -2002,21 +2244,10 @@ function AgeLabel({ isoDate }: { isoDate: string | null }) {
   const age = formatCompactAge(isoDate);
   return (
     <span
-      className="shrink-0 whitespace-nowrap text-[11px] tabular-nums text-[var(--scry-muted2)]"
+      className="shrink-0 whitespace-nowrap text-[11px] max-sm:text-xs tabular-nums text-[var(--scry-muted2)]"
       title={isoDate ?? undefined}
     >
       {age ?? "—"}
     </span>
   );
-}
-
-function normalizeFacet(value: string | null): Facet | null {
-  switch (value) {
-    case "MOVIE":
-    case "SERIES":
-    case "ANIME":
-      return value;
-    default:
-      return null;
-  }
 }

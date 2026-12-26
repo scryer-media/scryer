@@ -1,5 +1,5 @@
+use quick_xml::Writer;
 use quick_xml::events::{BytesEnd, BytesStart, BytesText, Event};
-use quick_xml::{Reader, Writer};
 use scryer_domain::{Episode, Title};
 use std::io::Cursor;
 
@@ -17,11 +17,15 @@ pub(crate) struct NfoMetadata {
     pub tvdb_id: Option<String>,
     pub imdb_id: Option<String>,
     pub tmdb_id: Option<String>,
+    /// A show's AniDB id. A series with a TVDB or TMDB id can span several, so
+    /// it identifies the show only when the file names no other id.
+    pub anidb_id: Option<String>,
     pub title: Option<String>,
     pub year: Option<i32>,
 }
 
 impl NfoMetadata {
+    /// Whether the file names a TVDB, IMDb or TMDB id.
     pub(crate) fn has_external_ids(&self) -> bool {
         self.tvdb_id.is_some() || self.imdb_id.is_some() || self.tmdb_id.is_some()
     }
@@ -69,47 +73,47 @@ pub(crate) enum NfoRootKind {
 /// Unknown elements are silently ignored — extra metadata in the NFO won't
 /// cause failures.
 pub(crate) fn parse_nfo(content: &str) -> NfoMetadata {
+    parse_nfo_with_root_kind(content).1
+}
+
+/// [`parse_nfo`] and the root element's kind (`Other` when the file is not
+/// XML or fails before its first element) from one pass over the file.
+pub(crate) fn parse_nfo_with_root_kind(content: &str) -> (NfoRootKind, NfoMetadata) {
     let normalized = strip_utf8_bom(content);
     let trimmed = normalized.trim();
     if trimmed.is_empty() {
-        return NfoMetadata::default();
+        return (NfoRootKind::Other, NfoMetadata::default());
     }
 
     let mut meta = NfoMetadata::default();
 
-    if trimmed.starts_with('<') {
-        parse_xml_nfo(normalized, &mut meta);
+    let root_kind = if trimmed.starts_with('<') {
+        parse_xml_nfo(normalized, &mut meta)
     } else {
         apply_url_ids_from_text(normalized, &mut meta);
-    }
+        NfoRootKind::Other
+    };
 
-    meta
+    (root_kind, meta)
 }
 
-pub(crate) fn detect_nfo_root_kind(content: &str) -> NfoRootKind {
-    let normalized = strip_utf8_bom(content);
-    let trimmed = normalized.trim();
-    if trimmed.is_empty() || !trimmed.starts_with('<') {
-        return NfoRootKind::Other;
+fn root_kind_of(name: &str) -> NfoRootKind {
+    if name.eq_ignore_ascii_case("movie") {
+        NfoRootKind::Movie
+    } else if name.eq_ignore_ascii_case("tvshow") {
+        NfoRootKind::TvShow
+    } else if name.eq_ignore_ascii_case("episodedetails") {
+        NfoRootKind::Episode
+    } else {
+        NfoRootKind::Other
     }
+}
 
-    let mut reader = Reader::from_str(normalized);
-    loop {
-        match reader.read_event() {
-            Ok(Event::Start(ref event)) | Ok(Event::Empty(ref event)) => {
-                let name = event.name().as_ref().to_lowercase();
-                return match name.as_str() {
-                    "movie" => NfoRootKind::Movie,
-                    "tvshow" => NfoRootKind::TvShow,
-                    "episodedetails" => NfoRootKind::Episode,
-                    _ => NfoRootKind::Other,
-                };
-            }
-            Ok(Event::Eof) => return NfoRootKind::Other,
-            Err(_) => return NfoRootKind::Other,
-            _ => {}
-        }
-    }
+/// The kind of the NFO's root element: the first element, or `Other` when
+/// the file is not XML or fails before one.
+#[cfg(test)]
+pub(crate) fn detect_nfo_root_kind(content: &str) -> NfoRootKind {
+    parse_nfo_with_root_kind(content).0
 }
 
 #[cfg(test)]
@@ -121,9 +125,11 @@ fn strip_utf8_bom(content: &str) -> &str {
     content.trim_start_matches('\u{feff}')
 }
 
-fn parse_xml_nfo(content: &str, meta: &mut NfoMetadata) {
-    let mut reader = Reader::from_str(content);
-    let root_kind = detect_nfo_root_kind(content);
+/// One borrowed pass over the NFO (callers read it capped by size); the root
+/// element's kind is taken from the first element on the way and returned.
+fn parse_xml_nfo(content: &str, meta: &mut NfoMetadata) -> NfoRootKind {
+    let mut reader = scryer_codec::xml::reader(content.as_bytes());
+    let mut root_kind: Option<NfoRootKind> = None;
 
     let mut current_tag = String::new();
     let mut current_text = String::new();
@@ -135,7 +141,11 @@ fn parse_xml_nfo(content: &str, meta: &mut NfoMetadata) {
 
     loop {
         match reader.read_event() {
+            Ok(Event::Empty(ref e)) => {
+                root_kind.get_or_insert_with(|| root_kind_of(e.name().as_ref()));
+            }
             Ok(Event::Start(ref e)) => {
+                let root_kind = *root_kind.get_or_insert_with(|| root_kind_of(e.name().as_ref()));
                 depth = depth.saturating_add(1);
                 let name = e.name().as_ref().to_lowercase();
                 if depth == 2 {
@@ -154,25 +164,21 @@ fn parse_xml_nfo(content: &str, meta: &mut NfoMetadata) {
                 }
             }
             Ok(Event::Text(ref e)) => {
-                if current_depth == depth
-                    && let Ok(decoded) = quick_xml::escape::unescape(e.as_ref())
-                {
-                    current_text.push_str(&decoded);
+                if current_depth == depth {
+                    current_text.push_str(&scryer_codec::xml::text_content(e));
                 }
             }
+            // An unknown entity contributes nothing, as before.
             Ok(Event::GeneralRef(ref e)) if current_depth == depth => {
-                if let Ok(Some(ch)) = e.resolve_char_ref() {
-                    current_text.push(ch);
-                } else if let Some(entity) =
-                    quick_xml::escape::resolve_predefined_entity(e.as_ref())
-                {
-                    current_text.push_str(entity);
+                if let Ok(resolved) = scryer_codec::xml::resolve_ref(e) {
+                    resolved.push_to(&mut current_text);
                 }
             }
             Ok(Event::Comment(ref e)) if depth <= 1 => {
                 push_url_fallback_text(&mut url_fallback_text, e.as_ref());
             }
             Ok(Event::End(_)) => {
+                let root_kind = root_kind.unwrap_or(NfoRootKind::Other);
                 if current_depth != depth {
                     depth = depth.saturating_sub(1);
                     continue;
@@ -204,6 +210,13 @@ fn parse_xml_nfo(content: &str, meta: &mut NfoMetadata) {
                                     {
                                         meta.tmdb_id = Some(text);
                                     }
+                                    "anidb"
+                                        if root_kind == NfoRootKind::TvShow
+                                            && meta.anidb_id.is_none() =>
+                                    {
+                                        meta.anidb_id =
+                                            crate::normalize::normalize_numeric_id(&text);
+                                    }
                                     _ => {}
                                 }
                             }
@@ -226,6 +239,11 @@ fn parse_xml_nfo(content: &str, meta: &mut NfoMetadata) {
                                 && looks_like_numeric_id(&text) =>
                         {
                             meta.tmdb_id = Some(text);
+                        }
+                        "anidbid"
+                            if root_kind == NfoRootKind::TvShow && meta.anidb_id.is_none() =>
+                        {
+                            meta.anidb_id = crate::normalize::normalize_numeric_id(&text);
                         }
                         "title" if meta.title.is_none() => {
                             meta.title = Some(text);
@@ -251,9 +269,11 @@ fn parse_xml_nfo(content: &str, meta: &mut NfoMetadata) {
         }
     }
 
+    let root_kind = root_kind.unwrap_or(NfoRootKind::Other);
     if root_kind != NfoRootKind::Episode {
         apply_url_ids_from_text(&url_fallback_text, meta);
     }
+    root_kind
 }
 
 fn apply_id_attribute_provider_ids(event: &BytesStart<'_>, meta: &mut NfoMetadata) {
@@ -483,7 +503,7 @@ pub(crate) fn render_episodes_nfo(
     // The episode's own provider id below still names the official episode.
     let layout_episodes = episodes.iter().collect::<Vec<_>>();
     let laid_out = scryer_domain::layout_placement(
-        scryer_domain::LibraryNumbering::from_title_tags(&title.tags),
+        title.options.effective_library_numbering(),
         &layout_episodes,
     )
     .is_some();
@@ -817,6 +837,7 @@ fn write_movie_uniqueids<W: std::io::Write>(w: &mut Writer<W>, title: &Title) {
 fn write_tvshow_uniqueids<W: std::io::Write>(w: &mut Writer<W>, title: &Title) {
     let tvdb_id = title_external_id_value(title, "tvdb");
     let tmdb_id = title_external_id_value(title, "tmdb");
+    let anidb_id = title_series_anidb_id(title);
     let imdb_id = title.imdb_id.as_deref().filter(|imdb| !imdb.is_empty());
 
     if let Some(tvdb_id) = tvdb_id {
@@ -828,10 +849,30 @@ fn write_tvshow_uniqueids<W: std::io::Write>(w: &mut Writer<W>, title: &Title) {
     if let Some(imdb_id) = imdb_id {
         write_uniqueid(w, "imdb", imdb_id, false);
     }
+    if let Some(anidb_id) = anidb_id {
+        write_uniqueid(w, "anidb", anidb_id, tvdb_id.is_none() && tmdb_id.is_none());
+    }
 
     write_optional_non_empty_element(w, "tvdbid", tvdb_id);
     write_optional_non_empty_element(w, "tmdbid", tmdb_id);
     write_optional_non_empty_element(w, "imdb_id", imdb_id);
+    write_optional_non_empty_element(w, "anidbid", anidb_id);
+}
+
+/// The series' first AniDB id. One kinded as a movie names one of its films.
+fn title_series_anidb_id(title: &Title) -> Option<&str> {
+    title
+        .external_ids
+        .iter()
+        .filter(|id| {
+            crate::ExternalIdProvider::parse(&id.source) == Some(crate::ExternalIdProvider::AniDb)
+        })
+        .filter(|id| {
+            id.normalized_kind()
+                .is_none_or(|kind| kind != crate::MetadataEntity::Movie.as_str())
+        })
+        .map(|id| id.value.trim())
+        .find(|value| !value.is_empty())
 }
 
 /// The original-language title, when the catalog actually holds one.
@@ -856,15 +897,14 @@ fn title_original_title(title: &Title) -> Option<&str> {
         .map(|alias| alias.name.as_str())
 }
 
-/// Operator-facing tags only. The `scryer:` namespace inside `Title::tags` is
-/// reserved for structured per-title settings and means nothing to a media
-/// server, so it never reaches the sidecar.
+/// The title's labels. The reserved `scryer:` namespace names settings and
+/// means nothing to a media server, so it never reaches the sidecar.
 fn operator_title_tags(title: &Title) -> Vec<String> {
     title
         .tags
         .iter()
         .map(|tag| tag.trim())
-        .filter(|tag| !tag.is_empty() && !tag.starts_with("scryer:"))
+        .filter(|tag| !tag.is_empty() && !scryer_domain::is_reserved_title_tag(tag))
         .map(str::to_string)
         .collect()
 }
@@ -883,10 +923,11 @@ fn movie_premiered_date(title: &Title) -> Option<&str> {
 /// The provider a title's identity is anchored to, which is the rating that
 /// gets `default="true"` when the title carries one from that source.
 fn primary_rating_source(title: &Title) -> Option<&'static str> {
-    match title.facet {
-        scryer_domain::MediaFacet::Movie => Some("tmdb"),
-        _ => Some("tvdb"),
-    }
+    Some(
+        crate::facet_definition(&title.facet)
+            .primary_id_source
+            .as_str(),
+    )
 }
 
 /// Kodi's `<ratings>` block, as Radarr writes it.
@@ -1453,6 +1494,8 @@ mod tests {
 
     fn make_title() -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "t1".into(),
             name: "Glass Harbor".into(),
             facet: MediaFacet::Movie,
@@ -2074,10 +2117,8 @@ Pattern: Bonus/Bonus {sp,1-3,+4}.mp4
                 country: None,
             },
         ];
-        title.tags = vec![
-            "favourites".into(),
-            "scryer:release-numbering:official".into(),
-        ];
+        title.tags = vec!["favourites".into()];
+        title.options.release_numbering = Some(scryer_domain::ReleaseNumbering::Official);
         title.country = Some("Japan".into());
         title.studio = Some("Harbor Pals Studio".into());
         title.content_status = Some("Released".into());
@@ -2202,6 +2243,8 @@ Pattern: Bonus/Bonus {sp,1-3,+4}.mp4
                     name: None,
                     forced: false,
                     default: true,
+                    commentary: false,
+                    hearing_impaired: false,
                 },
                 crate::SubtitleStreamDetail {
                     codec: Some("subrip".into()),
@@ -2209,6 +2252,8 @@ Pattern: Bonus/Bonus {sp,1-3,+4}.mp4
                     name: None,
                     forced: false,
                     default: false,
+                    commentary: false,
+                    hearing_impaired: false,
                 },
             ],
             ..Default::default()
@@ -2629,6 +2674,15 @@ Pattern: Bonus/Bonus {sp,1-3,+4}.mp4
     }
 
     #[test]
+    fn the_default_rating_is_the_one_of_the_facets_own_provider() {
+        assert_eq!(
+            [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
+                .map(|facet| primary_rating_source(&bare_title(facet))),
+            [Some("tmdb"), Some("tvdb"), Some("tvdb")]
+        );
+    }
+
+    #[test]
     fn render_movie_minimal_emits_no_empty_elements() {
         let title = bare_title(MediaFacet::Movie);
         let xml = render_movie_nfo(&title, &NfoContext::default());
@@ -2982,11 +3036,11 @@ Pattern: Bonus/Bonus {sp,1-3,+4}.mp4
     #[test]
     fn reserved_scryer_tags_never_reach_the_sidecar() {
         let mut title = populated_movie_title();
-        title.tags = vec![
+        title.assign_from_tag_bag(&[
             "scryer:filler-policy:skip".into(),
             "weeknight".into(),
             "  ".into(),
-        ];
+        ]);
         let xml = render_movie_nfo(&title, &NfoContext::default());
         assert!(xml.contains("<tag>weeknight</tag>"), "{xml}");
         assert!(!xml.contains("scryer:"), "{xml}");
@@ -3030,6 +3084,84 @@ Pattern: Bonus/Bonus {sp,1-3,+4}.mp4
         title.external_ids.retain(|id| id.source != "tvdb");
         let xml = render_tvshow_nfo(&title, &NfoContext::default());
         assert!(!xml.contains("<episodeguide"), "{xml}");
+    }
+
+    fn anime_series_title(ids: &[(&str, &str)]) -> Title {
+        let mut title = bare_title(MediaFacet::Anime);
+        title.external_ids = ids
+            .iter()
+            .map(|(source, value)| scryer_domain::ExternalId::new(*source, *value))
+            .collect();
+        title
+    }
+
+    #[test]
+    fn an_anime_only_series_writes_its_anidb_id_as_the_default() {
+        let title = anime_series_title(&[("smg", "71"), ("anidb", "4321"), ("mal", "88")]);
+        let xml = render_tvshow_nfo(&title, &NfoContext::default());
+
+        assert!(
+            xml.contains(r#"<uniqueid type="anidb" default="true">4321</uniqueid>"#),
+            "{xml}"
+        );
+        assert!(xml.contains("<anidbid>4321</anidbid>"), "{xml}");
+        assert_eq!(xml.matches("<uniqueid").count(), 1, "{xml}");
+
+        let meta = parse_nfo(&xml);
+        assert_eq!(meta.anidb_id.as_deref(), Some("4321"));
+        assert!(!meta.has_external_ids(), "{meta:?}");
+    }
+
+    #[test]
+    fn an_anidb_id_is_never_the_default_beside_a_tvdb_or_tmdb_id() {
+        for source in ["tvdb", "tmdb"] {
+            let title = anime_series_title(&[("anidb", "4321"), (source, "900031")]);
+            let xml = render_tvshow_nfo(&title, &NfoContext::default());
+            assert!(
+                xml.contains(r#"<uniqueid type="anidb">4321</uniqueid>"#),
+                "{xml}"
+            );
+            assert!(
+                xml.contains(&format!(
+                    r#"<uniqueid type="{source}" default="true">900031</uniqueid>"#
+                )),
+                "{xml}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_films_anidb_id_is_not_written_as_the_series_id() {
+        let mut title = anime_series_title(&[]);
+        title.external_ids = vec![
+            scryer_domain::ExternalId::with_kind("anidb", "movie", "9"),
+            scryer_domain::ExternalId::new("anidb", "4321"),
+        ];
+        let xml = render_tvshow_nfo(&title, &NfoContext::default());
+        assert!(!xml.contains(">9<"), "{xml}");
+        assert!(xml.contains(">4321<"), "{xml}");
+    }
+
+    #[test]
+    fn an_episode_without_its_own_id_never_borrows_the_series_anidb_id() {
+        let title = anime_series_title(&[("anidb", "4321")]);
+        let mut episode = make_episode();
+        episode.tvdb_id = None;
+        episode.tmdb_id = None;
+        let xml = render_episode_nfo(&title, &episode, &NfoContext::default());
+        assert!(!xml.contains("<uniqueid"), "{xml}");
+    }
+
+    #[test]
+    fn only_a_show_document_yields_an_anidb_id() {
+        for root in ["movie", "episodedetails"] {
+            let meta = parse_nfo(&format!(
+                r#"<{root}><uniqueid type="anidb">4321</uniqueid><anidbid>4321</anidbid></{root}>"#
+            ));
+            assert_eq!(meta.anidb_id, None, "{root}");
+        }
+        let meta = parse_nfo("<tvshow><anidbid>4321</anidbid></tvshow>");
+        assert_eq!(meta.anidb_id.as_deref(), Some("4321"));
     }
 
     // -----------------------------------------------------------------------

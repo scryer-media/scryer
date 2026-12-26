@@ -179,7 +179,7 @@ fn parse_download_client_config_json(config_json: &str) -> AppResult<serde_json:
         return Ok(serde_json::json!({}));
     }
 
-    serde_json::from_str(trimmed).map_err(|error| {
+    scryer_codec::json::from_str(trimmed).map_err(|error| {
         AppError::validation_refused(crate::error_reasons::download_client_path_mappings::DOWNLOAD_CLIENT_CONFIG_JSON_INVALID, format!("invalid download client config JSON: {error}"))
     })
 }

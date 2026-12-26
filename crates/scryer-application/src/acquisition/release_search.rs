@@ -163,7 +163,8 @@ pub(crate) struct CandidateTitleMatch {
 #[derive(Clone, Debug)]
 pub(crate) struct ResolvedReleaseSearchSubject {
     pub(crate) title_id: String,
-    pub(crate) title_tags: Vec<String>,
+    /// The title's own quality profile, if it names one.
+    pub(crate) title_quality_profile_id: Option<String>,
     pub(crate) title_evidence: CanonicalTitleEvidence,
     pub(crate) queries: Vec<String>,
     pub(crate) imdb_id: Option<String>,
@@ -230,8 +231,9 @@ pub(crate) fn movie_is_pre_release(
     )
 }
 
+/// What an automatic search decided about one release.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum ReleaseAutoDecisionCode {
+pub enum ReleaseAutoDecisionCode {
     Eligible,
     ParseAmbiguous,
     ParseUnparseable,
@@ -297,7 +299,8 @@ impl ReleaseAutoDecisionCode {
         }
     }
 
-    pub(crate) fn parse(value: &str) -> Option<Self> {
+    /// `None` for a code this build does not know.
+    pub fn parse(value: &str) -> Option<Self> {
         match value {
             "eligible" => Some(Self::Eligible),
             "parse_ambiguous" => Some(Self::ParseAmbiguous),
@@ -342,7 +345,8 @@ impl ReleaseAutoDecisionCode {
         }
     }
 
-    pub(crate) fn as_str(self) -> &'static str {
+    /// The code as stored and sent.
+    pub fn as_str(self) -> &'static str {
         match self {
             Self::Eligible => "eligible",
             Self::ParseAmbiguous => "parse_ambiguous",
@@ -934,12 +938,16 @@ fn push_series_movie_alias_evidence(
 }
 
 fn media_facet_from_str(value: &str) -> Option<MediaFacet> {
-    match value.trim().to_ascii_lowercase().as_str() {
-        "movie" => Some(MediaFacet::Movie),
-        "series" => Some(MediaFacet::Series),
-        "anime" => Some(MediaFacet::Anime),
-        _ => None,
-    }
+    crate::facet_definition_by_id(&value.trim().to_ascii_lowercase())
+        .map(|definition| definition.facet.clone())
+}
+
+/// Whether the evidence is of a title with episodes. Evidence of a facet that
+/// is not known counts as one: only a title known to have none is held to the
+/// rules for a single work.
+pub(crate) fn evidence_has_episodes(evidence: &CanonicalTitleEvidence) -> bool {
+    crate::facet_definition_by_id(&evidence.spelling_identity.facet)
+        .is_none_or(|definition| definition.has_episodes)
 }
 
 fn owner_facet_for_wanted_item(title: &Title, item: &AcquisitionScopeState) -> MediaFacet {
@@ -951,7 +959,9 @@ fn owner_facet_for_wanted_item(title: &Title, item: &AcquisitionScopeState) -> M
 
 fn series_movie_newznab_categories(owner_facet: &MediaFacet) -> Vec<String> {
     let mut categories = vec!["2000".to_string()];
-    if matches!(owner_facet, MediaFacet::Anime) {
+    if crate::facet_definition(owner_facet).indexer_category_family
+        == crate::indexer_category::IndexerCategoryFamily::Anime
+    {
         categories.push("5070".to_string());
     }
     categories
@@ -1488,7 +1498,7 @@ fn trailing_leftover_release_matches_title_evidence(
     asserted_ids: Option<bool>,
     year_corroborated: bool,
 ) -> Option<TitleEvidenceMatch> {
-    if evidence.spelling_identity.facet == MediaFacet::Movie.as_str() {
+    if !evidence_has_episodes(evidence) {
         return None;
     }
     let ids = match (asserted_ids, evidence.spelling_identity.parsed_ids(parsed)) {
@@ -1724,6 +1734,7 @@ pub(crate) fn candidate_title_match(
         identity.tvdb_id.as_deref(),
         identity.tmdb_id.as_deref(),
         identity.imdb_id.as_deref(),
+        identity.anidb_id.as_deref(),
     );
     match_parsed_release_with_asserted_ids(parsed, evidence, asserted_ids).map(|evidence_match| {
         if let Some(spelling) = &evidence_match.spelling {
@@ -1810,8 +1821,9 @@ pub(crate) fn external_id_agreement(
     tvdb_id: Option<&str>,
     tmdb_id: Option<&str>,
     imdb_id: Option<&str>,
+    anidb_id: Option<&str>,
 ) -> Option<bool> {
-    external_id_comparison(response, tvdb_id, tmdb_id, imdb_id).agreement()
+    external_id_comparison(response, tvdb_id, tmdb_id, imdb_id, anidb_id).agreement()
 }
 
 /// Relaxed spelling proof requires all comparable id assertions to agree.
@@ -1820,8 +1832,9 @@ pub(crate) fn strict_external_id_agreement(
     tvdb_id: Option<&str>,
     tmdb_id: Option<&str>,
     imdb_id: Option<&str>,
+    anidb_id: Option<&str>,
 ) -> Option<bool> {
-    let comparison = external_id_comparison(response, tvdb_id, tmdb_id, imdb_id);
+    let comparison = external_id_comparison(response, tvdb_id, tmdb_id, imdb_id, anidb_id);
     if comparison.conflicts.is_empty() {
         comparison.agreement()
     } else {
@@ -1852,8 +1865,13 @@ fn external_id_comparison(
     tvdb_id: Option<&str>,
     tmdb_id: Option<&str>,
     imdb_id: Option<&str>,
+    anidb_id: Option<&str>,
 ) -> ExternalIdComparison {
     let mut comparison = ExternalIdComparison::default();
+    // AniDB numbers each cour of a series on its own, so for a title that also
+    // has a TVDB, TMDB or IMDb id a different AniDB id is another cour of the
+    // same title. It names the title only when it is the id the title has.
+    let anidb_id = anidb_id.filter(|_| tvdb_id.or(tmdb_id).or(imdb_id).is_none());
     for (kind, values) in [
         (
             "tvdb",
@@ -1866,6 +1884,10 @@ fn external_id_comparison(
         (
             "imdb",
             imdb_external_id_values(response.imdb_id.as_deref(), imdb_id),
+        ),
+        (
+            "anidb",
+            numeric_external_id_values(response.anidb_id.as_deref(), anidb_id),
         ),
     ] {
         let Some((actual, expected)) = values else {
@@ -1944,7 +1966,7 @@ fn one_word_context_agrees(
     parsed: &ParsedReleaseMetadata,
     neutral: &ParsedReleaseMetadata,
 ) -> bool {
-    let movie = evidence.spelling_identity.facet == MediaFacet::Movie.as_str();
+    let movie = !evidence_has_episodes(evidence);
     if let Some(year) = parsed.year.or(neutral.year) {
         let years: Vec<i32> = evidence
             .year
@@ -2259,7 +2281,7 @@ fn movie_exact_unique_match(
     neutral: &NeutralReleaseName,
     evidence: &CanonicalTitleEvidence,
 ) -> Option<TitleEvidenceMatch> {
-    if evidence.spelling_identity.facet != MediaFacet::Movie.as_str() {
+    if evidence_has_episodes(evidence) {
         return None;
     }
     if parsed.year.is_some() && parsed.year != evidence.year {
@@ -2303,7 +2325,7 @@ fn movie_exact_unique_match(
 /// of an episode's air year also passes.
 pub(crate) fn name_year_tolerated(parsed_year: i32, evidence: &CanonicalTitleEvidence) -> bool {
     let near = |year: i32| (parsed_year - year).abs() <= 1;
-    if evidence.spelling_identity.facet == MediaFacet::Movie.as_str() {
+    if !evidence_has_episodes(evidence) {
         return evidence.year.is_some_and(near);
     }
     let first = evidence.year.unwrap_or(parsed_year);
@@ -2331,7 +2353,7 @@ pub(crate) fn season_one_remake(
     evidence: &CanonicalTitleEvidence,
     title_year: Option<i32>,
 ) -> bool {
-    evidence.spelling_identity.facet != MediaFacet::Movie.as_str()
+    evidence_has_episodes(evidence)
         && evidence
             .episode_release_years
             .iter()
@@ -2398,6 +2420,7 @@ fn candidate_external_id_comparison(
         subject.tvdb_id.as_deref(),
         subject.tmdb_id.as_deref(),
         subject.imdb_id.as_deref(),
+        subject.anidb_id.as_deref(),
     )
 }
 
@@ -2591,38 +2614,29 @@ pub(crate) fn candidate_carries_auto_decision(
 }
 
 pub(crate) fn serialize_decision_explanation(candidate: &IndexerSearchResult) -> Option<String> {
-    serde_json::to_string(&decision_explanation_value(candidate)).ok()
+    scryer_codec::json::to_string(&decision_explanation(candidate)).ok()
 }
 
-/// The explanation a release decision records, serialized once into the
-/// form the store compresses as it is.
+/// The explanation a release decision records for `candidate` as annotated.
 #[cfg(test)]
 pub(crate) fn release_decision_explanation(
     candidate: &IndexerSearchResult,
 ) -> crate::ReleaseDecisionExplanation {
-    crate::ReleaseDecisionExplanation::from_value(&decision_explanation_value(candidate))
+    decision_explanation(candidate)
 }
 
 /// The explanation `candidate` records once annotated with `code` — what
-/// [`annotate_auto_decision`] on a copy of the candidate and then serializing
+/// [`annotate_auto_decision`] on a copy of the candidate and then building
 /// its explanation produce — without copying the candidate.
 pub(crate) fn release_decision_explanation_for(
     candidate: &IndexerSearchResult,
     code: ReleaseAutoDecisionCode,
 ) -> crate::ReleaseDecisionExplanation {
-    crate::ReleaseDecisionExplanation::from_value(&decision_explanation_value_for(candidate, code))
-}
-
-/// [`release_decision_explanation_for`] as a value.
-pub(crate) fn decision_explanation_value_for(
-    candidate: &IndexerSearchResult,
-    code: ReleaseAutoDecisionCode,
-) -> serde_json::Value {
-    explanation_value(
+    release_explanation(
         candidate,
         AutoDecisionAnnotation {
             eligible: Some(code.is_eligible()),
-            code: Some(code.as_str()),
+            code: Some(crate::Recorded::Known(code)),
             summary: Some(code.summary()),
         },
     )
@@ -2632,7 +2646,7 @@ pub(crate) fn decision_explanation_value_for(
 /// [`annotate_auto_decision`] sets them on a candidate.
 struct AutoDecisionAnnotation<'a> {
     eligible: Option<bool>,
-    code: Option<&'a str>,
+    code: Option<crate::Recorded<ReleaseAutoDecisionCode>>,
     summary: Option<&'a str>,
 }
 
@@ -2640,71 +2654,86 @@ impl<'a> AutoDecisionAnnotation<'a> {
     fn of(candidate: &'a IndexerSearchResult) -> Self {
         Self {
             eligible: candidate.auto_eligible,
-            code: candidate.auto_decision_code.as_deref(),
+            code: candidate
+                .auto_decision_code
+                .as_deref()
+                .map(crate::Recorded::from_name),
             summary: candidate.auto_decision_summary.as_deref(),
         }
     }
 }
 
-fn decision_explanation_value(candidate: &IndexerSearchResult) -> serde_json::Value {
-    explanation_value(candidate, AutoDecisionAnnotation::of(candidate))
+fn decision_explanation(candidate: &IndexerSearchResult) -> crate::ReleaseDecisionExplanation {
+    release_explanation(candidate, AutoDecisionAnnotation::of(candidate))
 }
 
-fn explanation_value(
+fn release_explanation(
     candidate: &IndexerSearchResult,
     auto_decision: AutoDecisionAnnotation<'_>,
-) -> serde_json::Value {
+) -> crate::ReleaseDecisionExplanation {
+    use crate::acquisition::decision_explanation::{
+        RecordedAutoDecision, RecordedCandidate, RecordedExternalIdConflict, RecordedParse,
+        RecordedQualityDecision, RecordedScoringEntry,
+    };
     let quality = candidate.quality_profile_decision.as_ref();
-    let scoring_log = quality
-        .map_or_default(|decision| {
-            decision
-                .scoring_log
-                .iter()
-                .map(|entry| serde_json::json!({"code": entry.code, "delta": entry.delta, "kind": entry.kind}))
-                .collect::<Vec<_>>()
+    let parsed = candidate
+        .parsed_release_metadata
+        .as_ref()
+        .map(|parsed| RecordedParse {
+            raw_title: Some(parsed.raw_title.clone()),
+            normalized_title: Some(parsed.normalized_title.clone()),
+            normalized_title_variants: Some(parsed.normalized_title_variants.clone()),
+            year: Some(parsed.year),
+            quality: Some(parsed.quality.clone()),
+            source: Some(parsed.source.map(crate::Recorded::Known)),
+            release_group: Some(parsed.release_group.clone()),
+            disposition: Some(crate::Recorded::Known(parsed.disposition)),
+            parse_family: Some(crate::Recorded::Known(parsed.parse_family)),
+            parse_confidence: Some(f64::from(parsed.parse_confidence)),
+            is_ambiguous: Some(parsed.is_ambiguous),
+            parse_hints: Some(parsed.parse_hints.clone()),
         });
-    let parsed = candidate.parsed_release_metadata.as_ref().map(|parsed| {
-        serde_json::json!({
-            "raw_title": parsed.raw_title.as_str(),
-            "normalized_title": parsed.normalized_title.as_str(),
-            "normalized_title_variants": &parsed.normalized_title_variants,
-            "year": parsed.year,
-            "quality": parsed.quality.as_deref(),
-            "source": parsed.source.as_ref().map(|source| format!("{source:?}")),
-            "release_group": parsed.release_group.as_deref(),
-            "disposition": format!("{:?}", parsed.disposition),
-            "parse_family": format!("{:?}", parsed.parse_family),
-            "parse_confidence": parsed.parse_confidence,
-            "is_ambiguous": parsed.is_ambiguous,
-            "parse_hints": &parsed.parse_hints,
-        })
-    });
-    serde_json::json!({
-        "candidate": {
-            "source": candidate.source.as_str(),
-            "source_kind": candidate.source_kind.map(|kind| kind.as_str()),
-            "guid": candidate.guid.as_deref(),
-            "download_url_present": candidate.download_url.as_deref().is_some_and(|value| !value.trim().is_empty()),
-            "link_present": candidate.link.as_deref().is_some_and(|value| !value.trim().is_empty()),
-            "external_id_conflicts": candidate.extra.get(EXTERNAL_ID_CONFLICTS_EXTRA_KEY),
-        },
-        "auto_decision": {
-            "eligible": auto_decision.eligible,
-            "code": auto_decision.code,
-            "summary": auto_decision.summary,
-            "decided_by": quality
-                .and_then(|decision| decision.decided_by)
-                .map(crate::ReleaseDecidingStep::as_str),
-        },
-        "quality_profile_decision": {
-            "allowed": quality.map(|decision| decision.allowed),
-            "block_codes": quality.map(|decision| &decision.block_codes),
-            "release_score": quality.map(|decision| decision.release_score),
-            "preference_score": quality.map(|decision| decision.preference_score),
-            "scoring_log": scoring_log,
-        },
-        "parsed": parsed,
-    })
+    let not_blank = |value: Option<&str>| value.is_some_and(|value| !value.trim().is_empty());
+    crate::ReleaseDecisionExplanation::Release(Box::new(crate::ReleaseExplanation {
+        candidate: Some(RecordedCandidate {
+            source: Some(candidate.source.clone()),
+            source_kind: Some(candidate.source_kind.map(crate::Recorded::Known)),
+            guid: Some(candidate.guid.clone()),
+            download_url_present: Some(not_blank(candidate.download_url.as_deref())),
+            link_present: Some(not_blank(candidate.link.as_deref())),
+            external_id_conflicts: Some(
+                candidate
+                    .extra
+                    .get(EXTERNAL_ID_CONFLICTS_EXTRA_KEY)
+                    .map(RecordedExternalIdConflict::list_from_extra),
+            ),
+        }),
+        auto_decision: Some(RecordedAutoDecision {
+            eligible: Some(auto_decision.eligible),
+            code: Some(auto_decision.code),
+            summary: Some(auto_decision.summary.map(str::to_owned)),
+            decided_by: Some(
+                quality
+                    .and_then(|decision| decision.decided_by)
+                    .map(crate::Recorded::Known),
+            ),
+        }),
+        quality_profile_decision: Some(RecordedQualityDecision {
+            allowed: Some(quality.map(|decision| decision.allowed)),
+            block_codes: Some(quality.map(|decision| decision.block_codes.clone())),
+            release_score: Some(quality.map(|decision| decision.release_score)),
+            preference_score: Some(quality.map(|decision| decision.preference_score)),
+            scoring_log: Some(quality.map_or_default(|decision| {
+                decision
+                    .scoring_log
+                    .iter()
+                    .map(RecordedScoringEntry::of)
+                    .collect()
+            })),
+        }),
+        parsed: Some(parsed),
+        external_announcement: None,
+    }))
 }
 
 /// Sonarr-style episode anchoring for numbering-scoped subjects: an episode or
@@ -2991,7 +3020,7 @@ pub(crate) fn automatic_candidate_delay_decision(
     };
     crate::delay_profile::grab_time_delay_decision_with_context(
         delay_profiles,
-        &title.tags,
+        &title.legacy_tag_bag(),
         &title.facet,
         &title.library_id,
         candidate.source_kind,
@@ -3029,8 +3058,8 @@ fn release_title_is_subtitles_only(release_title: &str) -> bool {
 /// "Show - Movie" name) under the series' own years, so neither movie refusal
 /// applies to it.
 fn subject_is_standalone_movie(subject: &ResolvedReleaseSearchSubject) -> bool {
-    subject.search_facet == MediaFacet::Movie
-        && subject.owner_facet == MediaFacet::Movie
+    !crate::facet_definition(&subject.search_facet).has_episodes
+        && !crate::facet_definition(&subject.owner_facet).has_episodes
         && !matches!(
             subject.submission_scope,
             SubmissionScope::SeriesMovie { .. }
@@ -3119,6 +3148,7 @@ fn movie_year_contradicts_subject(
         identity.tvdb_id.as_deref(),
         identity.tmdb_id.as_deref(),
         identity.imdb_id.as_deref(),
+        identity.anidb_id.as_deref(),
     );
     match_parsed_release_with_asserted_ids(&yearless, evidence, asserted_ids).is_some()
 }
@@ -3479,6 +3509,7 @@ fn evaluate_auto_candidate_recording(
         // The grab lanes, and only the grab lanes, treat in-flight submissions
         // as pseudo-incumbents.
         applies_to_queue: true,
+        archival_tier_index: context.profile.criteria.archival_tier_index(),
     };
     let verdict = crate::admission::evaluate_admission(context.admission, candidate_facts, &policy);
     *decided_by = verdict.decided_by(context.admission, candidate_facts);
@@ -3593,11 +3624,7 @@ impl AppUseCase {
         self.facet_registry
             .get(facet)
             .map(|handler| handler.search_category().to_string())
-            .unwrap_or_else(|| match facet {
-                MediaFacet::Movie => "movie".to_string(),
-                MediaFacet::Series => "series".to_string(),
-                MediaFacet::Anime => "anime".to_string(),
-            })
+            .unwrap_or_else(|| crate::facet_definition(facet).search_category.to_string())
     }
 
     /// The AniDB id an episode search sends in place of the title-level one,
@@ -3619,7 +3646,7 @@ impl AppUseCase {
         official: Option<(u32, u32)>,
         reads: Option<&crate::acquisition::title_reads::TitleCatalogReads>,
     ) -> Option<String> {
-        if title.facet == MediaFacet::Anime {
+        if crate::facet_definition(&title.facet).has_anime_entries {
             if let Some(episode) = episode
                 && let Ok(episode_ids) = self.episode_external_ids(episode, reads).await
                 && let Some(anidb_id) = preferred_scoped_external_id(&episode_ids, "anidb")
@@ -3878,7 +3905,7 @@ impl AppUseCase {
         let existing_files = reads.primary_file_cutoffs(self).await.unwrap_or_default();
         let delay_profiles = self.load_delay_profiles().await;
         let now = Utc::now();
-        let movie_availability = if title.facet == MediaFacet::Movie {
+        let movie_availability = if crate::facet_definition(&title.facet).has_release_windows {
             let policies = self.movie_availability_policies().await?;
             Some(
                 crate::acquisition::targets::movie_availability_decision_for_title(
@@ -3913,14 +3940,15 @@ impl AppUseCase {
 
         // One catalog read per scope, shared by the unmonitored-episode refusal
         // and by the queued pseudo-incumbents' runtime-basis calculation.
-        let (catalog_episodes, catalog_collections) = if title.facet == MediaFacet::Movie {
-            (Arc::default(), Arc::default())
-        } else {
-            (
-                reads.episodes(self).await.unwrap_or_default(),
-                reads.collections(self).await.unwrap_or_default(),
-            )
-        };
+        let (catalog_episodes, catalog_collections) =
+            if !crate::facet_definition(&title.facet).has_episodes {
+                (Arc::default(), Arc::default())
+            } else {
+                (
+                    reads.episodes(self).await.unwrap_or_default(),
+                    reads.collections(self).await.unwrap_or_default(),
+                )
+            };
         let unmonitored_episode_ids: HashSet<String> = catalog_episodes
             .iter()
             .filter(|episode| !episode.monitored)
@@ -4281,7 +4309,7 @@ impl AppUseCase {
             .as_deref()
             .and_then(crate::normalize::normalize_numeric_id);
         let category = self.release_search_category_for_facet(&title.facet);
-        let query = if title.facet == MediaFacet::Movie {
+        let query = if !crate::facet_definition(&title.facet).has_episodes {
             movie_text_search_query(&title.name, title.year)
         } else {
             title.name.trim().to_string()
@@ -4306,7 +4334,7 @@ impl AppUseCase {
 
         Ok(ResolvedReleaseSearchSubject {
             title_id: title.id.clone(),
-            title_tags: title.tags.clone(),
+            title_quality_profile_id: title.options.quality_profile_id.clone(),
             title_evidence: canonical_title_evidence(&evidence_title)
                 .with_ambiguity(self.title_identity_ambiguity(&evidence_title).await?),
             queries: vec![query],
@@ -4328,7 +4356,7 @@ impl AppUseCase {
             subject_kind: ReleaseSearchSubjectKind::Title,
             submission_scope: SubmissionScope::Title,
             episode_search_not_before: None,
-            pre_release: title.facet == MediaFacet::Movie
+            pre_release: crate::facet_definition(&title.facet).has_release_windows
                 && movie_is_pre_release(
                     title.first_aired.as_deref(),
                     title.digital_release_date.as_deref(),
@@ -4351,7 +4379,8 @@ impl AppUseCase {
             || tvdb_id.is_some()
             || anidb_id.is_some()
             // TMDB identifies movies, but does not make a series searchable.
-            || (*facet == MediaFacet::Movie && tmdb_id.is_some())
+            || (crate::facet_definition(facet).primary_id_source == crate::PrimaryIdSource::Tmdb
+                && tmdb_id.is_some())
     }
 
     pub(crate) async fn resolve_release_search_subject_for_episode(
@@ -4439,7 +4468,7 @@ impl AppUseCase {
             episode_num
         )];
         queries.push(format!("{} S{:0>2}", title.name.trim(), season_num));
-        if title.facet == MediaFacet::Anime {
+        if crate::facet_definition(&title.facet).uses_absolute_numbering {
             if let Some(absolute) = absolute_episode {
                 queries.insert(0, format!("{} {:0>3}", title.name.trim(), absolute));
             }
@@ -4487,7 +4516,7 @@ impl AppUseCase {
 
         Ok(ResolvedReleaseSearchSubject {
             title_id: title.id.clone(),
-            title_tags: title.tags.clone(),
+            title_quality_profile_id: title.options.quality_profile_id.clone(),
             title_evidence: canonical_title_evidence_for_episode(
                 &evidence_title,
                 episode_record.as_ref(),
@@ -4643,7 +4672,7 @@ impl AppUseCase {
         Ok(PendingReleaseSearchSubject {
             subject: ResolvedReleaseSearchSubject {
                 title_id: title.id.clone(),
-                title_tags: title.tags.clone(),
+                title_quality_profile_id: title.options.quality_profile_id.clone(),
                 // Replaced by `PendingReleaseSearchSubject::resolve` with evidence
                 // from the index's names.
                 title_evidence: canonical_title_evidence(title),
@@ -4714,7 +4743,7 @@ impl AppUseCase {
             search_title.clone(),
             ResolvedReleaseSearchSubject {
                 title_id: title.id.clone(),
-                title_tags: title.tags.clone(),
+                title_quality_profile_id: title.options.quality_profile_id.clone(),
                 title_evidence: canonical_title_evidence(&search_title)
                     .with_ambiguity(self.title_identity_ambiguity(&search_title).await?),
                 queries,
@@ -4845,7 +4874,7 @@ impl AppUseCase {
         Ok(PendingReleaseSearchSubject {
             subject: ResolvedReleaseSearchSubject {
                 title_id: owner_title.id.clone(),
-                title_tags: owner_title.tags.clone(),
+                title_quality_profile_id: owner_title.options.quality_profile_id.clone(),
                 title_evidence: canonical_title_evidence_for_episode(&evidence_title, episode),
                 queries: query_result.queries,
                 imdb_id: query_result.imdb_id,
@@ -4986,7 +5015,8 @@ fn absolute_scale_known_without_lookup(
     {
         return Some(contiguous);
     }
-    (title.facet != MediaFacet::Anime).then_some(scryer_domain::AbsoluteScale::Raw)
+    (!crate::facet_definition(&title.facet).uses_absolute_numbering)
+        .then_some(scryer_domain::AbsoluteScale::Raw)
 }
 
 /// The season number of an operator's whole-season search. Only a plain
@@ -5224,6 +5254,23 @@ mod tests {
         title.external_ids.clear();
         title.imdb_id = Some("tt8404614".to_string());
         title
+    }
+
+    #[test]
+    fn only_evidence_of_a_facet_known_to_have_no_episodes_is_a_single_work() {
+        let mut evidence = canonical_title_evidence(&spelling_title("Quiet Meridian", "eng"));
+        for (facet, has_episodes) in [
+            ("movie", false),
+            ("series", true),
+            ("anime", true),
+            ("", true),
+            ("Movie", true),
+            (" movie", true),
+            ("something-else", true),
+        ] {
+            evidence.spelling_identity.facet = facet.to_string();
+            assert_eq!(evidence_has_episodes(&evidence), has_episodes, "{facet:?}");
+        }
     }
 
     async fn spelling_evidence(title: &Title, library: &[Title]) -> CanonicalTitleEvidence {
@@ -5872,6 +5919,8 @@ mod tests {
 
     fn make_title() -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-1".to_string(),
             name: "Nightfall!!".to_string(),
             facet: MediaFacet::Anime,
@@ -6034,10 +6083,13 @@ mod tests {
                 let serialized = serialize_decision_explanation(&candidate)
                     .expect("explanation should serialize");
                 let recorded = release_decision_explanation(&candidate);
-                assert_eq!(recorded.as_str(), serialized);
-                assert_eq!(recorded.canonical_text(), Some(serialized.as_str()));
-                let reparsed: serde_json::Value = serde_json::from_str(&serialized).unwrap();
-                assert_eq!(serde_json::to_string(&reparsed).unwrap(), serialized);
+                let reparsed: crate::ReleaseDecisionExplanation =
+                    scryer_codec::json::from_str(&serialized).unwrap();
+                assert_eq!(reparsed, recorded);
+                assert_eq!(
+                    scryer_codec::json::to_string(&reparsed).unwrap(),
+                    serialized
+                );
             }
         }
     }
@@ -6102,18 +6154,16 @@ mod tests {
                 annotate_auto_decision(&mut annotated, code);
                 let expected = release_decision_explanation(&annotated);
                 let built = release_decision_explanation_for(candidate, code);
-                assert_eq!(built.as_str(), expected.as_str(), "code {}", code.as_str());
-                assert_eq!(built.canonical_text(), expected.canonical_text());
-                assert_eq!(
-                    decision_explanation_value_for(candidate, code),
-                    decision_explanation_value(&annotated)
-                );
+                assert_eq!(built, expected, "code {}", code.as_str());
                 // A candidate that already carries the annotation shares one
                 // text between its review park and its decision row.
                 assert!(candidate_carries_auto_decision(&annotated, code));
                 assert_eq!(
-                    serialize_decision_explanation(&annotated).as_deref(),
-                    Some(release_decision_explanation_for(&annotated, code).as_str())
+                    serialize_decision_explanation(&annotated),
+                    scryer_codec::json::to_string(&release_decision_explanation_for(
+                        &annotated, code
+                    ))
+                    .ok()
                 );
                 if candidate.auto_decision_code.is_some() {
                     assert!(!candidate_carries_auto_decision(candidate, code));
@@ -6126,6 +6176,7 @@ mod tests {
         TitleMediaFile {
             analysis_details: Default::default(),
             analysis_attempt: None,
+            analysis_attempt_of_this_source: false,
             id: "media-file-1".to_string(),
             title_id: "title-1".to_string(),
             episode_id: episode_id.map(str::to_string),
@@ -6191,7 +6242,7 @@ mod tests {
     fn episode_set_subject(title: &Title, episode_ids: &[&str]) -> ResolvedReleaseSearchSubject {
         ResolvedReleaseSearchSubject {
             title_id: title.id.clone(),
-            title_tags: title.tags.clone(),
+            title_quality_profile_id: title.options.quality_profile_id.clone(),
             title_evidence: canonical_title_evidence(title),
             queries: vec![title.name.clone()],
             imdb_id: None,
@@ -6364,7 +6415,7 @@ mod tests {
         let candidate = make_candidate("Amber.Circuit.2002.1080p.WEB-DL", None);
         let subject = ResolvedReleaseSearchSubject {
             title_id: title.id.clone(),
-            title_tags: title.tags.clone(),
+            title_quality_profile_id: title.options.quality_profile_id.clone(),
             title_evidence: canonical_title_evidence(&title),
             queries: vec!["Amber Circuit 2026".to_string()],
             imdb_id: None,
@@ -6444,7 +6495,7 @@ mod tests {
         title.year = Some(2001);
         let subject = ResolvedReleaseSearchSubject {
             title_id: title.id.clone(),
-            title_tags: title.tags.clone(),
+            title_quality_profile_id: title.options.quality_profile_id.clone(),
             title_evidence: canonical_title_evidence(&title),
             queries: vec![title.name.clone()],
             imdb_id: None,
@@ -6542,7 +6593,7 @@ mod tests {
     ) -> ResolvedReleaseSearchSubject {
         ResolvedReleaseSearchSubject {
             title_id: title.id.clone(),
-            title_tags: title.tags.clone(),
+            title_quality_profile_id: title.options.quality_profile_id.clone(),
             title_evidence: canonical_title_evidence(title),
             queries: vec![title.name.clone()],
             imdb_id: None,
@@ -8421,22 +8472,22 @@ mod tests {
         };
 
         assert_eq!(
-            external_id_agreement(&response, Some("393199"), None, None),
+            external_id_agreement(&response, Some("393199"), None, None, None),
             Some(true),
             "a trimmed numeric id agrees with the subject's own"
         );
         assert_eq!(
-            external_id_agreement(&response, None, None, Some("tt14688458")),
+            external_id_agreement(&response, None, None, Some("tt14688458"), None),
             Some(true),
             "imdb ids agree once both sides are normalized"
         );
         assert_eq!(
-            external_id_agreement(&response, Some("81189"), None, None),
+            external_id_agreement(&response, Some("81189"), None, None, None),
             Some(false),
             "a comparable id that disagrees is a disagreement"
         );
         assert_eq!(
-            external_id_agreement(&response, None, Some("140342"), None),
+            external_id_agreement(&response, None, Some("140342"), None, None),
             None,
             "the indexer asserted no tmdb id, so there is nothing to compare"
         );
@@ -8445,10 +8496,34 @@ mod tests {
                 &IndexerResponseAttributes::default(),
                 Some("393199"),
                 None,
+                None,
                 None
             ),
             None,
             "a response with no ids is not evidence either way"
+        );
+    }
+
+    #[test]
+    fn an_anidb_id_identifies_only_a_title_without_another_id() {
+        let response = IndexerResponseAttributes {
+            anidb_id: Some("70001".to_string()),
+            ..Default::default()
+        };
+
+        assert_eq!(
+            external_id_agreement(&response, None, None, None, Some("70001")),
+            Some(true),
+        );
+        assert_eq!(
+            strict_external_id_agreement(&response, None, None, None, Some("70002")),
+            Some(false),
+            "the title's only id disagrees"
+        );
+        assert_eq!(
+            strict_external_id_agreement(&response, Some("900020"), None, None, Some("70002")),
+            None,
+            "another cour of a TVDB title is not a conflict"
         );
     }
 
@@ -8649,6 +8724,7 @@ mod tests {
         let criteria = crate::QualityProfileCriteria {
             quality_tiers: vec!["2160P".into(), "720P".into(), "1080P".into()],
             cutoff_tier: Some("720P".into()),
+            archival_quality: None,
             ..Default::default()
         };
         let season = CutoffScope::Episodes(vec!["episode-1".into(), "episode-2".into()]);
@@ -8716,7 +8792,7 @@ mod tests {
         candidate.quality_profile_decision = Some(allowed_quality_decision(2400));
         let subject = ResolvedReleaseSearchSubject {
             title_id: title.id.clone(),
-            title_tags: title.tags.clone(),
+            title_quality_profile_id: title.options.quality_profile_id.clone(),
             title_evidence: canonical_title_evidence(&title),
             queries: vec!["Nightfall".to_string()],
             imdb_id: None,
@@ -8812,7 +8888,7 @@ mod tests {
         fn title_subject(title: &Title) -> ResolvedReleaseSearchSubject {
             ResolvedReleaseSearchSubject {
                 title_id: title.id.clone(),
-                title_tags: title.tags.clone(),
+                title_quality_profile_id: title.options.quality_profile_id.clone(),
                 title_evidence: canonical_title_evidence(title),
                 queries: vec![title.name.clone()],
                 imdb_id: None,
@@ -9011,6 +9087,7 @@ mod tests {
                         cutoff_score: None,
                         manual_override: false,
                         applies_to_queue: false,
+                        archival_tier_index: None,
                     },
                 );
                 assert!(verdict.is_admitted(), "{verdict:?}");
@@ -9057,6 +9134,7 @@ mod tests {
                     cutoff_score: None,
                     manual_override: false,
                     applies_to_queue: false,
+                    archival_tier_index: None,
                 },
             );
             assert_matches!(
@@ -9171,6 +9249,7 @@ mod tests {
                 cutoff_score: None,
                 manual_override: false,
                 applies_to_queue: true,
+                archival_tier_index: None,
             };
             let (mut escaped, mut held_back) = (0, 0);
             for pipeline in pipelines {

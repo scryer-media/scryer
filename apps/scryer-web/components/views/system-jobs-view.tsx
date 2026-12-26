@@ -48,6 +48,16 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useLibraryScanProgress } from "@/lib/context/library-scan-progress-context";
+import { useItemMenu, type ItemMenuEntry } from "@/components/ui/item-menu";
+import {
+  joinMenuGroups,
+  openMenuEntries,
+} from "@/components/views/series-overview/series-item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import type {
@@ -68,7 +78,7 @@ import {
   formatUiTime,
 } from "@/lib/utils/date-format";
 import {
-  describeScriptSchedule,
+  describeSchedule,
   documentUiLanguage,
   isCronDescriptionLocaleLoaded,
   loadCronDescriptionLocale,
@@ -93,7 +103,7 @@ import {
 import { SystemServicesCard } from "@/components/views/system-services-card";
 import { defaultLibraryIdForFacet } from "@/lib/utils/library-scan-sessions";
 import { cn } from "@/lib/utils";
-import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
+import { PANEL_BODY_CLASS, PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 
 const JOBS_MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
 
@@ -164,6 +174,11 @@ type JobTableRow = {
   status: JobRun["status"] | "idle";
   isDisabled: boolean;
 };
+
+/** A listed job; a user-defined one carries its script. */
+type JobMenuRow = JobTableRow & { script?: PostProcessingScript };
+
+const jobMenuRowId = (row: JobMenuRow) => row.instanceKey;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -485,7 +500,7 @@ function CustomJobCapturedOutput({
 
   return (
     <div className="space-y-3">
-      <Table>
+      <Table stacked>
         <TableHeader>
           <TableRow className="border-[var(--scry-border3)]">
             <TableHead>{t("jobs.custom.started")}</TableHead>
@@ -520,15 +535,24 @@ function CustomJobCapturedOutput({
                 <TableCell className="text-xs">
                   {formatDate(run.startedAt, t, dateTimeFormat)}
                 </TableCell>
-                <TableCell>
+                <TableCell
+                  data-label={t("jobs.column.status")}
+                  className="max-sm:text-xs"
+                >
                   <span className={`text-xs ${runStatusTone(run.status)}`}>
                     {runStatusLabel(run.status, t)}
                   </span>
                 </TableCell>
-                <TableCell className="text-xs">
+                <TableCell
+                  data-label={t("jobs.custom.duration")}
+                  className="text-xs"
+                >
                   {formatScriptRunDuration(scriptRun?.durationMs ?? null)}
                 </TableCell>
-                <TableCell className="text-xs">
+                <TableCell
+                  data-label={t("jobs.custom.exitCode")}
+                  className="text-xs"
+                >
                   {scriptRun?.exitCode ?? "--"}
                 </TableCell>
               </TableRow>
@@ -565,7 +589,7 @@ function CustomJobCapturedOutput({
         {showStdout ? (
           <div>
             {showStreamLabels ? (
-              <p className="mb-0.5 text-[10px] font-medium text-muted-foreground">
+              <p className="mb-0.5 text-[10px] max-sm:text-[11px] font-medium text-muted-foreground">
                 {t("script.output.stream.stdout")}
               </p>
             ) : null}
@@ -581,7 +605,7 @@ function CustomJobCapturedOutput({
         {showStderr ? (
           <div>
             {showStreamLabels ? (
-              <p className="mb-0.5 text-[10px] font-medium text-muted-foreground">
+              <p className="mb-0.5 text-[10px] max-sm:text-[11px] font-medium text-muted-foreground">
                 {t("script.output.stream.stderr")}
               </p>
             ) : null}
@@ -610,11 +634,15 @@ function unscheduledJob(key: JobKey): JobDefinition {
     section: "MAINTENANCE",
     manualTriggerAllowed: false,
     usesLibraryScanProgress: false,
+    waitReason: null,
     schedule: {
       kind: "MANUAL",
       description: "",
       intervalSeconds: null,
       initialDelaySeconds: null,
+      basis: null,
+      window: null,
+      hostClock: null,
       nextRunAt: null,
       lastIdleCheckAt: null,
       errorReason: null,
@@ -749,7 +777,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
       >
         <button
           type="button"
-          className="inline-flex w-full items-center gap-1 text-left font-semibold text-[var(--scry-muted2)] transition-colors hover:text-[var(--scry-ink2)]"
+          className="touch-target inline-flex w-full items-center gap-1 text-left font-semibold text-[var(--scry-muted2)] transition-colors hover:text-[var(--scry-ink2)]"
           onClick={() => handleSort(key)}
         >
           <span>{label}</span>
@@ -863,6 +891,105 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
     });
   }, [jobRows, sortDirection, sortKey, t]);
 
+  const menuRows = useMemo<JobMenuRow[]>(
+    () => [...customJobRows, ...sortedJobRows],
+    [customJobRows, sortedJobRows],
+  );
+  const itemMenu = useItemMenu();
+  const jobMenuEntries = ({
+    job,
+    script,
+    activeRun,
+    isDisabled,
+  }: JobMenuRow): ItemMenuEntry[] => {
+    const open = openMenuEntries(t, false, () => onSelectJob(jobTargetOf(job)));
+    if (script) {
+      const mutating = customJobEditor.mutatingScriptId === script.id;
+      return joinMenuGroups([
+        open,
+        [
+          {
+            kind: "action",
+            id: "run",
+            label: t("jobs.action.run"),
+            disabled: isDisabled || !script.enabled,
+            onSelect: () => onTriggerJob(jobTargetOf(job)),
+          },
+          {
+            kind: "action",
+            id: "edit",
+            label: t("jobs.custom.edit"),
+            icon: Edit,
+            disabled: mutating,
+            onSelect: () => customJobEditor.onEdit(script),
+          },
+          {
+            kind: "action",
+            id: "toggle",
+            label: t(
+              script.enabled ? "jobs.custom.disable" : "jobs.custom.enable",
+            ),
+            icon: Power,
+            disabled: mutating,
+            onSelect: () => void customJobEditor.onToggle(script),
+          },
+        ],
+        [
+          {
+            kind: "action",
+            id: "delete",
+            label: t("jobs.custom.delete"),
+            icon: Trash2,
+            tone: "danger",
+            disabled: mutating,
+            onSelect: () => customJobEditor.onDelete(script),
+          },
+        ],
+      ]);
+    }
+    if (activeRun?.jobKey === "ACQUISITION_SEARCH") {
+      return joinMenuGroups([
+        open,
+        [
+          {
+            kind: "action",
+            id: "cancel",
+            label: t("label.cancel"),
+            tone: "danger",
+            onSelect: () => void onCancelAcquisitionSearch(activeRun.id),
+          },
+        ],
+      ]);
+    }
+    return joinMenuGroups([
+      open,
+      job.manualTriggerAllowed
+        ? [
+            {
+              kind: "action",
+              id: "run",
+              label: t(
+                job.key === "ARTWORK_ENCODING"
+                  ? "jobs.action.runArtworkNow"
+                  : "jobs.action.run",
+              ),
+              disabled: isDisabled,
+              onSelect: () => onTriggerJob(jobTargetOf(job)),
+            },
+          ]
+        : [],
+    ]);
+  };
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: menuRows,
+    recordId: jobMenuRowId,
+    contents: (row) => ({
+      name: row.script?.name ?? jobDisplayName(row.job, t),
+      entries: jobMenuEntries(row),
+    }),
+  });
+
   const renderIdleCheck = (
     job: JobDefinition,
     lastRun: JobRun | null | undefined,
@@ -885,7 +1012,11 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
       <TableRow
         key={instanceKey}
         data-ui="activity-row"
-        className="cursor-pointer border-[var(--scry-border3)]"
+        {...recordMenuItem(instanceKey)}
+        className={cn(
+          RECORD_MENU_CLASS,
+          "cursor-pointer border-[var(--scry-border3)]",
+        )}
         onClick={() => onSelectJob(jobTargetOf(job))}
       >
         <TableCell className="min-w-0">
@@ -979,7 +1110,11 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
             key={instanceKey}
             id={nameId("row")}
             data-ui="activity-row"
-            className="cursor-pointer border-[var(--scry-border3)]"
+            {...recordMenuItem(instanceKey)}
+            className={cn(
+              RECORD_MENU_CLASS,
+              "cursor-pointer border-[var(--scry-border3)]",
+            )}
             onClick={() => onSelectJob(jobTargetOf(job))}
           >
             <TableCell className="min-w-0">
@@ -1005,7 +1140,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
               id={nameId("schedule")}
               className={`w-[12rem] max-w-[12rem] ${JOBS_MUTED_TEXT_CLASS}`}
             >
-              {describeCustomSchedule(script, job)}
+              {describeCustomSchedule(script)}
               {renderScheduleError(job)}
             </TableCell>
             <TableCell
@@ -1060,16 +1195,12 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
       },
     );
 
-  const describeCustomSchedule = (
-    script: PostProcessingScript,
-    job: JobTableRow["job"],
-  ) =>
-    describeScriptSchedule(
-      script.schedule,
-      script.scheduleDescription || job.schedule.description,
-      uiLanguage,
-      { use24HourTimeFormat: dateTimeFormat === "ISO24H" ? true : undefined },
-    ) ?? "--";
+  const describeCustomSchedule = (script: PostProcessingScript) =>
+    script.schedule
+      ? describeSchedule(script.schedule, t, uiLanguage, {
+          use24HourTimeFormat: dateTimeFormat === "ISO24H" ? true : undefined,
+        })
+      : "--";
 
   /** An attention line for a stored schedule the server cannot evaluate. */
   const renderScheduleError = (job: JobTableRow["job"]) => {
@@ -1140,7 +1271,12 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
           <div
             key={instanceKey}
             id={cardId()}
-            className={`${PANEL_INSET_CLASS} p-4`}
+            {...recordMenuItem(instanceKey)}
+            className={cn(
+              RECORD_MENU_CLASS,
+              PANEL_INSET_CLASS,
+              "p-4 max-sm:p-3",
+            )}
           >
             <div
               className="cursor-pointer space-y-3"
@@ -1185,15 +1321,15 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
                 </span>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div className="space-y-1">
+              <div className="grid grid-cols-1 gap-3 max-sm:grid-cols-2 sm:grid-cols-3">
+                <div className="space-y-1 max-sm:col-span-2">
                   <p
                     className={`text-[11px] font-semibold uppercase tracking-[0.12em] ${JOBS_MUTED_TEXT_CLASS}`}
                   >
                     {t("jobs.column.schedule")}
                   </p>
                   <p className="text-sm text-[var(--scry-ink2)]">
-                    {describeCustomSchedule(script, job)}
+                    {describeCustomSchedule(script)}
                   </p>
                   {renderScheduleError(job)}
                 </div>
@@ -1259,7 +1395,11 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
 
   const renderMobileCards = (rows: JobTableRow[]) =>
     rows.map(({ instanceKey, job, activeRun, lastRun, status, isDisabled }) => (
-      <div key={instanceKey} className={`${PANEL_INSET_CLASS} p-4`}>
+      <div
+        key={instanceKey}
+        {...recordMenuItem(instanceKey)}
+        className={cn(RECORD_MENU_CLASS, PANEL_INSET_CLASS, "p-4 max-sm:p-3")}
+      >
         <div
           className="cursor-pointer space-y-3"
           onClick={() => onSelectJob(jobTargetOf(job))}
@@ -1296,8 +1436,8 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
             </span>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="space-y-1">
+          <div className="grid grid-cols-1 gap-3 max-sm:grid-cols-2 sm:grid-cols-3">
+            <div className="space-y-1 max-sm:col-span-2">
               <p
                 className={`text-[11px] font-semibold uppercase tracking-[0.12em] ${JOBS_MUTED_TEXT_CLASS}`}
               >
@@ -1338,7 +1478,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
         <div className="mt-4 flex items-center justify-between gap-3 border-t border-[var(--scry-border3)] pt-3">
           <button
             type="button"
-            className={`text-xs font-medium underline-offset-4 hover:text-[var(--scry-ink2)] hover:underline ${JOBS_MUTED_TEXT_CLASS}`}
+            className={`touch-target text-xs font-medium underline-offset-4 hover:text-[var(--scry-ink2)] hover:underline ${JOBS_MUTED_TEXT_CLASS}`}
             onClick={() => onSelectJob(jobTargetOf(job))}
           >
             {t("jobs.recentRuns")}
@@ -1379,7 +1519,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
 
   return (
     <>
-      <div className="space-y-4 text-sm">
+      <div className="space-y-4 text-sm" {...menuGesture}>
         <Panel
           id="jobs-custom"
           title={t("jobs.custom.title")}
@@ -1407,7 +1547,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
             </p>
           ) : (
             <>
-              <div className="space-y-3 p-4 sm:p-5 md:hidden">
+              <div className={`space-y-3 ${PANEL_BODY_CLASS} md:hidden`}>
                 {renderCustomMobileCards()}
               </div>
               <div className="hidden overflow-x-auto md:block">
@@ -1450,7 +1590,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
         </Panel>
 
         <Panel title={t("jobs.builtin.title")} flush>
-          <div className="p-4 sm:p-5 md:p-0">
+          <div className={`${PANEL_BODY_CLASS} md:p-0`}>
             <div className="space-y-3 md:hidden">
               <div className="flex flex-wrap gap-2">
                 {(
@@ -1513,6 +1653,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
         </Panel>
         <SystemServicesCard />
       </div>
+      {itemMenu.element}
 
       <Dialog
         open={customJobEditor.isOpen}
@@ -1522,7 +1663,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
       >
         <DialogContent
           id="jobs-custom-editor"
-          className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"
+          className="sm:max-h-[90dvh] sm:max-w-2xl"
         >
           <DialogHeader>
             <DialogTitle>
@@ -1577,7 +1718,9 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
                       {t("jobs.schedule")}
                     </p>
                     <p className="mt-1 text-sm text-[var(--scry-ink2)]">
-                      {selectedJob.schedule.description}
+                      {selectedCustomScript
+                        ? describeCustomSchedule(selectedCustomScript)
+                        : jobScheduleDescription(selectedJob, t)}
                     </p>
                     <p className={`mt-1 text-xs ${JOBS_MUTED_TEXT_CLASS}`}>
                       {t("jobs.nextRunPrefix", {

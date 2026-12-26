@@ -3,13 +3,13 @@ import { Panel } from "@/components/common/panel";
 import { createPortal } from "react-dom";
 import {
   ArrowUpCircle,
-  Download,
   ExternalLink,
   Power,
   PowerOff,
   RefreshCw,
-  Trash2,
   Upload,
+  PackagePlus,
+  PackageMinus,
 } from "lucide-react";
 import { PluginLogo } from "@/components/common/plugin-visual";
 import { PluginSettingsPanel } from "./plugin-settings-panel";
@@ -34,6 +34,17 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  useItemMenu,
+  type ItemMenuEntry,
+  type ItemMenuRequest,
+} from "@/components/ui/item-menu";
+import { joinMenuGroups } from "@/components/views/series-overview/series-item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import { useTranslate } from "@/lib/context/translate-context";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { cn } from "@/lib/utils";
@@ -173,6 +184,21 @@ function uninstallLabel(plugin: RegistryPluginRecord, t: Translate): string {
     : t("settings.pluginUninstall");
 }
 
+/** A new build of the installed version, rather than a newer version. */
+function isOptimizedUpgrade(plugin: RegistryPluginRecord): boolean {
+  return (
+    plugin.updateAvailable &&
+    plugin.isInstalled &&
+    plugin.installedVersion === plugin.version
+  );
+}
+
+function upgradeLabel(plugin: RegistryPluginRecord, t: Translate): string {
+  return isOptimizedUpgrade(plugin)
+    ? t("settings.pluginInstallOptimizedBuild")
+    : t("settings.pluginUpgrade", { version: plugin.version });
+}
+
 export function formatPluginBytes(bytes?: number | null): string | null {
   if (bytes == null) {
     return null;
@@ -299,11 +325,13 @@ function applyFilters(
 }
 
 function PluginFilters({
+  officialOnlyId,
   filters,
   categories,
   leadingContent,
   onChange,
 }: {
+  officialOnlyId: string;
   filters: FilterState;
   categories: string[];
   leadingContent?: React.ReactNode;
@@ -331,7 +359,7 @@ function PluginFilters({
         ]}
       />
       <CheckboxField
-        id="settings-plugins-official-only"
+        id={officialOnlyId}
         checked={filters.officialOnly}
         onCheckedChange={(checked) =>
           onChange({ ...filters, officialOnly: !!checked })
@@ -346,6 +374,8 @@ function PluginFilters({
   );
 }
 
+const pluginId = (plugin: RegistryPluginRecord) => plugin.id;
+
 function PluginTable({
   plugins,
   mutatingPluginIds,
@@ -359,6 +389,7 @@ function PluginTable({
   installBlocked,
   upgradeBlocked,
   emptyMessage,
+  onOpenItemMenu,
 }: {
   plugins: RegistryPluginRecord[];
   mutatingPluginIds: string[];
@@ -372,12 +403,75 @@ function PluginTable({
   installBlocked: boolean;
   upgradeBlocked: boolean;
   emptyMessage: string;
+  onOpenItemMenu: (request: ItemMenuRequest) => void;
 }) {
   const t = useTranslate();
+  const menuGesture = useRecordMenuGesture({
+    menu: { open: onOpenItemMenu },
+    records: plugins,
+    recordId: pluginId,
+    contents: (plugin) => {
+      const isBusy =
+        mutatingPluginIds.includes(plugin.id) || plugin.installInProgress;
+      if (showActions === "available") {
+        return {
+          name: plugin.name,
+          entries: [
+            {
+              kind: "action",
+              id: "install",
+              label: t("settings.pluginInstall"),
+              icon: PackagePlus,
+              disabled: isBusy || installBlocked,
+              onSelect: () => onInstallPlugin(plugin),
+            },
+          ],
+        };
+      }
+      const actions: ItemMenuEntry[] = [
+        {
+          kind: "action",
+          id: "toggle",
+          label: t(plugin.isEnabled ? "label.disable" : "label.enable"),
+          icon: plugin.isEnabled ? PowerOff : Power,
+          disabled: isBusy,
+          onSelect: () => onTogglePlugin(plugin),
+        },
+      ];
+      if (plugin.updateAvailable) {
+        actions.push({
+          kind: "action",
+          id: "upgrade",
+          label: upgradeLabel(plugin, t),
+          icon: ArrowUpCircle,
+          disabled: isBusy || upgradeBlocked,
+          onSelect: () => onUpgradePlugin(plugin),
+        });
+      }
+      const remove: ItemMenuEntry[] = canUninstallPlugin(plugin)
+        ? [
+            {
+              kind: "action",
+              id: "uninstall",
+              label: uninstallLabel(plugin, t),
+              icon: PackageMinus,
+              tone: "danger",
+              disabled: isBusy,
+              onSelect: () => onUninstallPlugin(plugin),
+            },
+          ]
+        : [];
+      return {
+        name: plugin.name,
+        entries: joinMenuGroups([actions, remove]),
+      };
+    },
+  });
   // Type and size fold into the name cell when the panel is too narrow for
   // every column, so the table fits the panel instead of running off it.
   const nameColumnClass = "min-w-[220px] w-[38%]";
-  const wideOnlyClass = "hidden @[58rem]/plugin-table:table-cell";
+  const wideOnlyClass = "hidden max-sm:hidden @[58rem]/plugin-table:table-cell";
+  const installable = showActions === "available";
   const typeColumnClass = cn("min-w-[110px] text-center", wideOnlyClass);
   const versionColumnClass = "min-w-[110px] text-center";
   const sizeColumnClass = cn("w-24 min-w-[88px] text-center", wideOnlyClass);
@@ -398,12 +492,14 @@ function PluginTable({
 
   return (
     <Table
+      stacked
       id={
         showActions === "installed"
           ? "settings-plugins-installed-table"
           : "settings-plugins-available-table"
       }
       data-plugin-table={showActions}
+      {...menuGesture}
       overflow="auto"
       layout="auto"
       density="dense"
@@ -472,15 +568,12 @@ function PluginTable({
             showActions === "installed" && plugin.installedVersion
               ? plugin.installedVersion
               : plugin.version;
-          const sameVersionOptimizedUpgrade =
-            plugin.updateAvailable &&
-            plugin.isInstalled &&
-            plugin.installedVersion === plugin.version;
           const bytesLabel = formatPluginBytes(plugin.bytes);
           return (
             <TableRow
               key={plugin.id}
               id={selectorId("settings-plugin-row", plugin.name)}
+              {...recordMenuItem(plugin.id)}
               data-plugin-table={showActions}
               data-plugin-installed={plugin.isInstalled ? "true" : "false"}
               data-plugin-enabled={plugin.isEnabled ? "true" : "false"}
@@ -489,10 +582,18 @@ function PluginTable({
               }
               data-plugin-blocked={plugin.blockedReason ? "true" : "false"}
               data-ui="settings-plugin-table-row"
-              className={PLUGIN_TABLE_ROW_CLASS}
+              className={cn(
+                PLUGIN_TABLE_ROW_CLASS,
+                RECORD_MENU_CLASS,
+                "max-sm:relative",
+              )}
             >
               <TableCell
-                className={cn(nameColumnClass, PLUGIN_TABLE_CELL_CLASS)}
+                className={cn(
+                  nameColumnClass,
+                  PLUGIN_TABLE_CELL_CLASS,
+                  installable && "max-sm:pe-14",
+                )}
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <PluginLogo
@@ -518,6 +619,14 @@ function PluginTable({
                       {[categoryLabel(plugin.pluginType, t), bytesLabel]
                         .filter(Boolean)
                         .join(" · ")}
+                      {installable && (
+                        <span className="sm:hidden">
+                          {" · "}
+                          {t("settings.pluginVersion", {
+                            version: displayVersion,
+                          })}
+                        </span>
+                      )}
                     </div>
                     {plugin.isInstalled && (
                       <PluginSettingsPanel
@@ -534,13 +643,13 @@ function PluginTable({
                       </div>
                     )}
                     {(sourceLink || showDocsLink) && (
-                      <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                      <div className="mt-2 flex flex-wrap items-center gap-2 text-xs max-sm:gap-5">
                         {sourceLink && (
                           <a
                             href={sourceLink}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-primary hover:underline"
+                            className="touch-target inline-flex items-center gap-1 text-primary hover:underline max-sm:py-1"
                           >
                             {t("settings.pluginSource")}
                             <ExternalLink className="h-3 w-3" />
@@ -551,7 +660,7 @@ function PluginTable({
                             href={plugin.docsUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-primary hover:underline"
+                            className="touch-target inline-flex items-center gap-1 text-primary hover:underline max-sm:py-1"
                           >
                             {t("settings.pluginDocs")}
                             <ExternalLink className="h-3 w-3" />
@@ -563,6 +672,7 @@ function PluginTable({
                 </div>
               </TableCell>
               <TableCell
+                data-label={t("label.type")}
                 className={cn(
                   typeColumnClass,
                   PLUGIN_TABLE_CELL_CLASS,
@@ -572,16 +682,19 @@ function PluginTable({
                 {categoryLabel(plugin.pluginType, t)}
               </TableCell>
               <TableCell
+                data-label={t("label.version")}
                 className={cn(
                   versionColumnClass,
                   PLUGIN_TABLE_CELL_CLASS,
                   "text-sm",
+                  // The line under the name gives the version on phones.
+                  installable && !actionError && "max-sm:hidden",
                 )}
               >
                 {t("settings.pluginVersion", { version: displayVersion })}
                 {plugin.updateAvailable && (
                   <div className="text-xs text-[var(--scry-warning-text)]">
-                    {sameVersionOptimizedUpgrade
+                    {isOptimizedUpgrade(plugin)
                       ? t("settings.pluginOptimizedBuildAvailable")
                       : t("settings.pluginUpdateAvailable", {
                           version: plugin.version,
@@ -593,6 +706,7 @@ function PluginTable({
                 )}
               </TableCell>
               <TableCodeCell
+                data-label={t("queue.size")}
                 className={cn(
                   sizeColumnClass,
                   PLUGIN_TABLE_CELL_CLASS,
@@ -606,9 +720,14 @@ function PluginTable({
                 {bytesLabel ?? "—"}
               </TableCodeCell>
               <TableCell
-                className={cn(statusColumnClass, PLUGIN_TABLE_CELL_CLASS)}
+                data-label={installable ? undefined : t("label.status")}
+                className={cn(
+                  statusColumnClass,
+                  PLUGIN_TABLE_CELL_CLASS,
+                  installable && "max-sm:block max-sm:ps-16",
+                )}
               >
-                <div className="flex flex-wrap items-center justify-center gap-2">
+                <div className="flex flex-wrap items-center justify-center gap-2 max-sm:justify-start">
                   {plugin.builtin && (
                     <Badge tone="info">{t("settings.pluginBuiltin")}</Badge>
                   )}
@@ -643,6 +762,7 @@ function PluginTable({
               </TableCell>
               {showActions === "installed" && (
                 <TableCell
+                  data-label={t("label.enabled")}
                   className={cn(enabledColumnClass, PLUGIN_TABLE_CELL_CLASS)}
                 >
                   {plugin.blockedReason ? (
@@ -666,11 +786,19 @@ function PluginTable({
                 </TableCell>
               )}
               <TableActionsCell
-                className={cn(actionsColumnClass, PLUGIN_TABLE_CELL_CLASS)}
+                className={cn(
+                  actionsColumnClass,
+                  PLUGIN_TABLE_CELL_CLASS,
+                  // The install button sits beside the name; its progress
+                  // bar needs the whole line.
+                  installable &&
+                    !runningProgress &&
+                    "max-sm:absolute max-sm:top-2 max-sm:right-1 max-sm:w-auto max-sm:min-w-0",
+                )}
               >
                 {showActions === "installed" ? (
                   <div className="mx-auto flex w-full min-w-0 flex-col items-center gap-2">
-                    <div className="flex w-full flex-wrap items-center justify-center gap-1">
+                    <div className="flex w-full flex-wrap items-center justify-center gap-2 max-sm:justify-start sm:gap-1">
                       <PluginActionButton
                         id={selectorId("settings-plugin-toggle", plugin.name)}
                         tone={plugin.isEnabled ? "disabled" : "enabled"}
@@ -697,13 +825,7 @@ function PluginTable({
                           tone="upgrade"
                           disabled={isBusy || upgradeBlocked}
                           onClick={() => onUpgradePlugin(plugin)}
-                          label={
-                            sameVersionOptimizedUpgrade
-                              ? t("settings.pluginInstallOptimizedBuild")
-                              : t("settings.pluginUpgrade", {
-                                  version: plugin.version,
-                                })
-                          }
+                          label={upgradeLabel(plugin, t)}
                         >
                           {isUpgrading ? (
                             <LoadingMark className="h-4 w-4" />
@@ -723,7 +845,7 @@ function PluginTable({
                           onClick={() => onUninstallPlugin(plugin)}
                           label={uninstallLabel(plugin, t)}
                         >
-                          <Trash2 className="h-4 w-4" />
+                          <PackageMinus className="h-4 w-4" />
                         </PluginActionButton>
                       )}
                     </div>
@@ -753,7 +875,7 @@ function PluginTable({
                         {isBusy ? (
                           <LoadingMark className="h-4 w-4" />
                         ) : (
-                          <Download className="h-4 w-4" />
+                          <PackagePlus className="h-4 w-4" />
                         )}
                       </PluginActionButton>
                     </div>
@@ -804,6 +926,7 @@ export function SettingsPluginsSection({
   onUpgradePlugin,
 }: SettingsPluginsSectionProps) {
   const t = useTranslate();
+  const itemMenu = useItemMenu();
   const [installedFilters, setInstalledFilters] = useState<FilterState>({
     category: "all",
     officialOnly: false,
@@ -854,13 +977,13 @@ export function SettingsPluginsSection({
     <div className="flex min-h-10 items-center justify-end sm:min-w-[29rem]">
       {/* Equal columns: every action takes the width of the widest, so the
           update count badge does not make Update All the odd one out. */}
-      <div className="grid w-full grid-cols-1 gap-2 sm:w-auto sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none">
+      <div className="flex flex-wrap justify-end gap-2 sm:grid sm:auto-cols-fr sm:grid-flow-col">
         {upgradeCount > 0 || upgradingAll ? (
           <TextActionButton
             id="settings-plugins-upgrade-all"
             tone="upgrade"
             size="sm"
-            className="w-full"
+            className="sm:w-full"
             disabled={upgradingAll || remoteActionsBlocked.upgrade}
             onClick={onUpgradeAllPlugins}
             leadingIcon={
@@ -888,7 +1011,7 @@ export function SettingsPluginsSection({
           id="settings-plugins-manual-toggle"
           variant="outline"
           size="sm"
-          className="h-9 w-full"
+          className="h-9 sm:w-full"
           onClick={onToggleManualInstall}
         >
           {t("settings.pluginInstallManually")}
@@ -897,7 +1020,7 @@ export function SettingsPluginsSection({
           id="settings-plugins-refresh"
           variant="outline"
           size="sm"
-          className="h-9 w-full"
+          className="h-9 sm:w-full"
           disabled={refreshing}
           onClick={onRefreshRegistry}
         >
@@ -1132,6 +1255,7 @@ export function SettingsPluginsSection({
                   </span>
                 </span>
                 <PluginFilters
+                  officialOnlyId="settings-plugins-installed-official-only"
                   filters={installedFilters}
                   categories={allCategories}
                   onChange={setInstalledFilters}
@@ -1153,6 +1277,7 @@ export function SettingsPluginsSection({
               installBlocked={remoteActionsBlocked.install}
               upgradeBlocked={remoteActionsBlocked.upgrade}
               emptyMessage={t("settings.pluginsNoInstalled")}
+              onOpenItemMenu={itemMenu.open}
             />
           </Panel>
 
@@ -1160,6 +1285,7 @@ export function SettingsPluginsSection({
             title={t("settings.pluginsAvailable")}
             actions={
               <PluginFilters
+                officialOnlyId="settings-plugins-available-official-only"
                 filters={availableFilters}
                 categories={allCategories}
                 onChange={setAvailableFilters}
@@ -1180,10 +1306,12 @@ export function SettingsPluginsSection({
               installBlocked={remoteActionsBlocked.install}
               upgradeBlocked={remoteActionsBlocked.upgrade}
               emptyMessage={t("settings.pluginsNoAvailable")}
+              onOpenItemMenu={itemMenu.open}
             />
           </Panel>
         </>
       ) : null}
+      {itemMenu.element}
     </div>
   );
 }

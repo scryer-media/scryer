@@ -3,71 +3,63 @@ use super::*;
 #[path = "arr_compat_bridge.rs"]
 mod arr_compat_bridge;
 
-/// The explanation a parked release stores. `explanation` is the text the
-/// decision row records, `release_decision_explanation_for(candidate,
-/// decision_code)`; a parked external release also carries its announcement.
 /// Rows one page of the external pending-release read takes.
 const EXTERNAL_PENDING_PAGE_SIZE: usize = 500;
 
+/// The longest a parked announcement waits to be looked at again. A delay that
+/// runs out sooner is looked at when it does; this bounds how long one held by
+/// something else (no download client, a full queue, a changed delay profile)
+/// goes unnoticed.
+pub(crate) const PARKED_ANNOUNCEMENT_RECHECK: std::time::Duration =
+    std::time::Duration::from_mins(5);
+
+/// What one pass over the parked announcements did.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct ParkedAnnouncementRun {
+    /// Handed to a download client.
+    pub(crate) submitted: usize,
+    /// Closed because the same release had already been submitted.
+    pub(crate) settled: usize,
+}
+
+impl ParkedAnnouncementRun {
+    pub(crate) fn did_work(self) -> bool {
+        self.submitted > 0 || self.settled > 0
+    }
+}
+
+/// The explanation a parked release stores: `explanation`, the one the
+/// decision row records, with the announcement a parked external release
+/// carries.
 pub(super) fn pending_explanation_for(
     candidate: &IndexerSearchResult,
-    decision_code: ReleaseAutoDecisionCode,
-    explanation: &str,
+    explanation: &crate::ReleaseDecisionExplanation,
 ) -> Option<String> {
-    let Some(announcement) = candidate.extra.get("external_announcement") else {
-        return Some(explanation.to_owned());
-    };
-    if !explanation_reads_back_as_written(explanation) {
-        let value = serde_json::from_str(explanation).ok();
-        return Some(with_announcement(value, announcement));
+    match candidate.extra.get("external_announcement") {
+        Some(announcement) => {
+            scryer_codec::json::to_string(&explanation.clone().with_announcement(
+                crate::acquisition::decision_explanation::RecordedAnnouncement::from_extra(
+                    announcement,
+                ),
+            ))
+            .ok()
+        }
+        None => scryer_codec::json::to_string(explanation).ok(),
     }
-    // The serializer's own text reads back as the value it was written
-    // from, so the value is extended directly instead of being read back.
-    let value = decision_explanation_value_for(candidate, decision_code);
-    Some(with_announcement(Some(value), announcement))
 }
 
-fn with_announcement(value: Option<serde_json::Value>, announcement: &serde_json::Value) -> String {
-    let mut value = value.unwrap_or_else(|| serde_json::json!({}));
-    value["external_announcement"] = announcement.clone();
-    value.to_string()
+/// The announcement a stored scoring log carries, every other key skipped.
+#[derive(Default)]
+struct AnnouncementOf<'a> {
+    /// `Value` on purpose: the announcement goes back into the release's
+    /// `extra` map as given. `null` is kept.
+    external_announcement: Option<serde_json::Value>,
+    log: std::marker::PhantomData<&'a str>,
 }
 
-/// Whether reading the serializer's `text` back gives the value it was
-/// written from. It does unless an object's key is serde_json's raw-value
-/// marker, which the reader expands, or the nesting is deep enough for the
-/// reader's recursion limit; both are left to an actual read.
-fn explanation_reads_back_as_written(text: &str) -> bool {
-    const RAW_VALUE_TOKEN: &str = "$serde_json::private::RawValue";
-    const SAFE_NESTING: usize = 100;
-    if text.contains(RAW_VALUE_TOKEN) {
-        return false;
-    }
-    let (mut depth, mut in_string, mut escaped) = (0usize, false, false);
-    for byte in text.bytes() {
-        if in_string {
-            match byte {
-                _ if escaped => escaped = false,
-                b'\\' => escaped = true,
-                b'"' => in_string = false,
-                _ => {}
-            }
-            continue;
-        }
-        match byte {
-            b'"' => in_string = true,
-            b'[' | b'{' => {
-                depth += 1;
-                if depth > SAFE_NESTING {
-                    return false;
-                }
-            }
-            b']' | b'}' => depth = depth.saturating_sub(1),
-            _ => {}
-        }
-    }
-    true
-}
+scryer_codec::lenient_record!(AnnouncementOf {
+    "external_announcement" => external_announcement via scryer_codec::json::lenient::present_entry,
+});
 
 pub(super) fn restore_announcement(
     pending: &PendingRelease,
@@ -76,8 +68,13 @@ pub(super) fn restore_announcement(
     let announcement = pending
         .scoring_log_json
         .as_deref()
-        .and_then(|value| serde_json::from_str::<serde_json::Value>(value).ok())
-        .and_then(|value| value.get("external_announcement").cloned());
+        .and_then(|value| {
+            scryer_codec::json::from_str::<
+                scryer_codec::json::lenient::OptionalObject<AnnouncementOf<'_>>,
+            >(value)
+            .ok()
+        })
+        .and_then(|stored| stored.into_inner()?.external_announcement);
     let Some(announcement) = announcement else {
         return IndexerResponseAttributes::default();
     };
@@ -404,8 +401,14 @@ impl AppUseCase {
         }
         let report = self
             .evaluate_external_title_releases(title, std::slice::from_ref(&candidate), actor)
-            .await?;
-        let outcome = report
+            .await;
+        // Whatever the answer, a row may have been parked: the scheduler looks
+        // for the next one that comes due.
+        self.runtime
+            .acquisition
+            .parked_announcement_wake
+            .notify_one();
+        let outcome = report?
             .external_outcome
             .expect("external acquisition retains its outcome");
         if outcome.status == ExternalReleaseStatus::Rejected
@@ -509,10 +512,12 @@ impl AppUseCase {
         Ok(report)
     }
 
-    pub(crate) async fn process_external_pending_releases(&self) -> AppResult<usize> {
+    /// The rows an external announcement parked, earliest delay first, each
+    /// with the candidate it was announced as.
+    async fn parked_announcements(&self) -> AppResult<Vec<(PendingRelease, IndexerSearchResult)>> {
         // Only rows no indexer observed can carry an announcement; they are
         // read in pages rather than with every active row.
-        let mut pending = Vec::new();
+        let mut parked = Vec::new();
         let mut after_id: Option<String> = None;
         loop {
             let page = self
@@ -526,25 +531,54 @@ impl AppUseCase {
                 .await?;
             let full = page.len() >= EXTERNAL_PENDING_PAGE_SIZE;
             after_id = page.last().map(|row| row.id.clone());
-            pending.extend(page);
+            parked.extend(page.into_iter().filter_map(|row| {
+                let candidate = pending_release_as_rss_result(&row);
+                candidate
+                    .extra
+                    .contains_key("external_announcement")
+                    .then_some((row, candidate))
+            }));
             if !full || after_id.is_none() {
                 break;
             }
         }
         // The order the full read gave: earliest delay first.
-        pending.sort_by(|left, right| left.delay_until.cmp(&right.delay_until));
+        parked.sort_by(|(left, _), (right, _)| left.delay_until.cmp(&right.delay_until));
+        Ok(parked)
+    }
+
+    /// When the parked announcements next need looking at: when the earliest
+    /// delay still running ends, and no later than the recheck bound. `None`
+    /// with nothing parked, so an idle instance has no timer at all.
+    pub(crate) async fn next_parked_announcement_check(
+        &self,
+        now: DateTime<Utc>,
+    ) -> AppResult<Option<DateTime<Utc>>> {
+        let parked = self.parked_announcements().await?;
+        if parked.is_empty() {
+            return Ok(None);
+        }
+        let recheck = now + PARKED_ANNOUNCEMENT_RECHECK;
+        let next_delay = parked
+            .iter()
+            .filter_map(|(row, _)| DateTime::parse_from_rfc3339(&row.delay_until).ok())
+            .map(|delay_until| delay_until.with_timezone(&Utc))
+            .filter(|delay_until| *delay_until > now)
+            .min();
+        Ok(Some(next_delay.map_or(recheck, |delay| delay.min(recheck))))
+    }
+
+    pub(crate) async fn process_external_pending_releases(
+        &self,
+    ) -> AppResult<ParkedAnnouncementRun> {
         let mut grouped = HashMap::<String, Vec<(PendingRelease, IndexerSearchResult)>>::new();
-        for pending in pending {
-            let candidate = pending_release_as_rss_result(&pending);
-            if !candidate.extra.contains_key("external_announcement") {
-                continue;
-            }
+        for (pending, candidate) in self.parked_announcements().await? {
             grouped
                 .entry(pending.title_id.clone())
                 .or_default()
                 .push((pending, candidate));
         }
-        let mut grabbed = 0;
+        let mut run = ParkedAnnouncementRun::default();
         // A facet turned off for the instance is frozen: its announcements
         // stay waiting until the facet is turned back on.
         let disabled_facets = self.disabled_facets().await?;
@@ -562,7 +596,8 @@ impl AppUseCase {
                     .await?
                     .is_some()
                 {
-                    self.services
+                    let settled = self
+                        .services
                         .workflow
                         .pending_releases
                         .compare_and_set_pending_release_status(
@@ -572,42 +607,25 @@ impl AppUseCase {
                             Some(&Utc::now().to_rfc3339()),
                         )
                         .await?;
+                    run.settled += usize::from(settled);
                 } else {
                     candidates.push(candidate);
                 }
             }
             if !candidates.is_empty() {
-                grabbed += self
+                run.submitted += self
                     .evaluate_external_title_releases(&title, &candidates, None)
                     .await?
                     .releases_grabbed;
             }
         }
-        Ok(grabbed)
+        Ok(run)
     }
 }
 
 #[cfg(test)]
 mod pending_explanation_tests {
     use super::*;
-    use crate::acquisition_release_search::{
-        annotate_auto_decision, serialize_decision_explanation,
-    };
-
-    /// What a parked release stored before: the annotated copy's explanation,
-    /// read back and extended when it carries an announcement.
-    fn reparsed_pending_explanation(candidate: &IndexerSearchResult) -> Option<String> {
-        let explanation = serialize_decision_explanation(candidate);
-        let Some(announcement) = candidate.extra.get("external_announcement") else {
-            return explanation;
-        };
-        let mut value: serde_json::Value = explanation
-            .as_deref()
-            .and_then(|value| serde_json::from_str(value).ok())
-            .unwrap_or_else(|| serde_json::json!({}));
-        value["external_announcement"] = announcement.clone();
-        Some(value.to_string())
-    }
 
     fn synthetic_candidate(title: &str) -> IndexerSearchResult {
         IndexerSearchResult {
@@ -626,7 +644,7 @@ mod pending_explanation_tests {
             indexer_subtitles: None,
             indexer_grabs: None,
             password_hint: None,
-            parsed_release_metadata: Some(crate::parse_release_metadata(title)),
+            parsed_release_metadata: None,
             quality_profile_decision: None,
             extra: Default::default(),
             response_attributes: Default::default(),
@@ -643,59 +661,68 @@ mod pending_explanation_tests {
         }
     }
 
-    fn nested(depth: usize) -> serde_json::Value {
-        (0..depth).fold(serde_json::json!(1), |inner, _| serde_json::json!([inner]))
+    /// A parked release stores the decision row's explanation, and a parked
+    /// external release adds its announcement as the last member.
+    #[test]
+    fn parked_text_is_the_decision_explanation_with_its_announcement() {
+        let code = ReleaseAutoDecisionCode::PendingDelay;
+        let mut candidate = synthetic_candidate("Synthetic.Show.S01E02.1080p.WEB-DL-SYNTH");
+        let explanation = release_decision_explanation_for(&candidate, code);
+        let plain = scryer_codec::json::to_string(&explanation).expect("explanation encodes");
+        assert_eq!(
+            pending_explanation_for(&candidate, &explanation).as_deref(),
+            Some(plain.as_str())
+        );
+        candidate.extra.insert(
+            "external_announcement".into(),
+            serde_json::json!({
+                "flags": ["freeleech", "internal"],
+                "tvdb_id": "101",
+                "tmdb_id": null,
+                "imdb_id": "tt0000001",
+            }),
+        );
+        let explanation = release_decision_explanation_for(&candidate, code);
+        let expected = format!(
+            "{},\"external_announcement\":{{\"flags\":[\"freeleech\",\"internal\"],\"tvdb_id\":\"101\",\"tmdb_id\":null,\"imdb_id\":\"tt0000001\"}}}}",
+            plain.strip_suffix('}').expect("an object")
+        );
+        assert_eq!(
+            pending_explanation_for(&candidate, &explanation).as_deref(),
+            Some(expected.as_str())
+        );
+    }
+}
+
+#[cfg(test)]
+mod announcement_read_tests {
+    use super::*;
+
+    fn read(raw: &str) -> Option<serde_json::Value> {
+        scryer_codec::json::from_str::<
+            scryer_codec::json::lenient::OptionalObject<AnnouncementOf<'_>>,
+        >(raw)
+        .ok()?
+        .into_inner()?
+        .external_announcement
     }
 
     #[test]
-    fn parked_text_matches_reading_the_explanation_back() {
-        let announcement = serde_json::json!({
-            "flags": ["freeleech", "internal"],
-            "tvdb_id": 101,
-            "tmdb_id": null,
-            "imdb_id": "tt0000001",
-        });
-        let conflicts = [
-            None,
-            Some(serde_json::json!([{"kind": "tvdb", "expected": "1", "actual": "2", "f": 0.1}])),
-            Some(serde_json::json!({"$serde_json::private::RawValue": "[1,2]"})),
-            Some(nested(110)),
-            Some(nested(140)),
-        ];
-        let codes = [
-            ReleaseAutoDecisionCode::PendingDelay,
-            ReleaseAutoDecisionCode::MinimumAge,
-            ReleaseAutoDecisionCode::ReleaseAgeUnknown,
-            ReleaseAutoDecisionCode::DownloadClientUnavailable,
-        ];
-        for title in [
-            "Synthetic.Show.S01E02.1080p.WEB-DL-SYNTH",
-            "Synthetic \"Film\" é 2026",
-        ] {
-            for conflict in &conflicts {
-                for with_announcement in [false, true] {
-                    let mut candidate = synthetic_candidate(title);
-                    if let Some(conflict) = conflict {
-                        candidate
-                            .extra
-                            .insert("scryer_external_id_conflicts".into(), conflict.clone());
-                    }
-                    if with_announcement {
-                        candidate
-                            .extra
-                            .insert("external_announcement".into(), announcement.clone());
-                    }
-                    for code in codes {
-                        let mut annotated = candidate.clone();
-                        annotate_auto_decision(&mut annotated, code);
-                        let expected = reparsed_pending_explanation(&annotated);
-                        let explanation = release_decision_explanation_for(&candidate, code);
-                        let parked =
-                            pending_explanation_for(&candidate, code, explanation.as_str());
-                        assert_eq!(parked, expected, "code {}", code.as_str());
-                    }
-                }
-            }
-        }
+    fn a_stored_log_yields_its_announcement_as_given() {
+        assert_eq!(
+            read(r#"{"score":1.5,"external_announcement":{"flags":["internal"]},"rest":[1]}"#),
+            Some(serde_json::json!({"flags": ["internal"]}))
+        );
+        assert_eq!(
+            read(r#"{"external_announcement":null}"#),
+            Some(serde_json::Value::Null)
+        );
+        assert_eq!(
+            read(r#"{"external_announcement":1,"external_announcement":"last"}"#),
+            Some(serde_json::json!("last"))
+        );
+        assert_eq!(read(r#"{"score":1}"#), None);
+        assert_eq!(read(r#"[{"external_announcement":1}]"#), None);
+        assert_eq!(read("not json"), None);
     }
 }

@@ -1,0 +1,65 @@
+# Which disc titles the disc's menu buttons play, and play-all buttons.
+# `pagesOutcome` says how the worker's drawing of the menu went.
+# Variables: {"importId": "..."}
+query OpticalDiscMenu($importId: ID!) {
+  opticalDiscMenu(importId: $importId) {
+    status
+    origin
+    fetchingAhead
+    aheadFetchProgress {
+      phase
+      readBytes
+      totalBytes
+    }
+    aheadFetch
+    aheadFetchCause {
+      kind
+      file
+      expectedBytes
+      actualBytes
+      exitStatus
+      ioFault
+    }
+    pagesOutcome {
+      state
+      stopReason
+      failure
+      cause {
+        kind
+        file
+        expectedBytes
+        actualBytes
+        ioFault
+      }
+    }
+    language
+    titles {
+      titleId
+      buttons {
+        page
+        button
+      }
+    }
+    pages {
+      number
+      aspect
+      wideFit
+      buttons {
+        number
+        written
+        edge
+        dependsOn
+        targets {
+          kind
+          byRunning
+          resolved {
+            kind
+            titleIds
+            chapter
+            playAll
+          }
+        }
+      }
+    }
+  }
+}

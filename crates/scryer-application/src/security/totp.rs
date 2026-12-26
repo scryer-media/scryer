@@ -133,7 +133,7 @@ impl AppUseCase {
             .is_some()
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::TOTP_ALREADY_ENABLED,
+                crate::SecurityReason::TotpAlreadyEnabled,
                 "TOTP is already enabled",
             ));
         }
@@ -214,7 +214,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::security::TOTP_CHALLENGE_NOT_FOUND,
+                    crate::SecurityReason::TotpChallengeNotFound,
                     format!("TOTP challenge {challenge_id}"),
                 )
             })?;
@@ -226,7 +226,7 @@ impl AppUseCase {
                 .delete_enrollment_challenge(challenge_id, &actor.id)
                 .await?;
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::TOTP_ENROLLMENT_CHALLENGE_EXPIRED,
+                crate::SecurityReason::TotpEnrollmentChallengeExpired,
                 "TOTP enrollment challenge has expired",
             ));
         }
@@ -343,7 +343,7 @@ impl AppUseCase {
             .totp
             .get_credential_for_user(&actor.id)
             .await?;
-        if credential.is_none() {
+        if credential.is_none() && !self.can_step_up_with_provider(&actor.id).await? {
             return Err(AppError::TotpEnrollmentRequired(
                 "MFA enrollment is required before changing system configuration".into(),
             ));

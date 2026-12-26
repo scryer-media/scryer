@@ -1,6 +1,6 @@
-use super::{JobRunPayload, Long, MediaFacetValue, RuntimePathStyleValue};
-use async_graphql::{Enum, ID, InputObject, SimpleObject};
+use super::{JobRunPayload, Long, MediaFacetValue, RuntimePathStyleValue, SubsystemValue};
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Enum, ID, InputObject, SimpleObject};
 
 /// Audio stream metadata for a media file.
 #[derive(SimpleObject, Clone)]
@@ -318,6 +318,11 @@ pub struct InstanceFeaturesPayload {
     pub personalized_discovery_enabled: bool,
     /// Facets an administrator turned off for the whole instance.
     pub disabled_facets: Vec<MediaFacetValue>,
+    /// Subsystems an administrator hid in the web app for the whole instance.
+    pub hidden_subsystems: Vec<SubsystemValue>,
+    /// Whether an administrator allows adult content on this instance. A user
+    /// can opt in to adult titles only while this is true.
+    pub adult_content_allowed: bool,
     /// Facets the current user can view, request into, add titles to or
     /// manage a library of.
     pub viewable_facets: Vec<MediaFacetValue>,

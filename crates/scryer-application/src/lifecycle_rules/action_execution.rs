@@ -960,7 +960,7 @@ impl AppUseCase {
             .map(|run| {
                 let title_name =
                     crate::lifecycle_rules::evaluation::lifecycle_title_name(&names, &run.title_id);
-                let subject_label = serde_json::from_str::<serde_json::Value>(&run.detail)
+                let subject_label = scryer_codec::json::from_str::<serde_json::Value>(&run.detail)
                     .ok()
                     .and_then(|detail| {
                         detail
@@ -1938,7 +1938,9 @@ impl AppUseCase {
             Err(_) => return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION),
         };
         let action_subject = match candidate.subject_kind.as_str() {
-            "title" if title.facet == scryer_domain::MediaFacet::Movie => ActionSubjectKind::Movie,
+            "title" if !crate::facet_definition(&title.facet).has_episodes => {
+                ActionSubjectKind::Movie
+            }
             "title" => ActionSubjectKind::Show,
             "season" => ActionSubjectKind::Season,
             "episode" => ActionSubjectKind::Episode,
@@ -2810,12 +2812,13 @@ impl AppUseCase {
             ) {
                 return Err(execution_reason::RULE_NOT_ELIGIBLE);
             }
-            let before = serde_json::from_str::<serde_json::Value>(&run.before_state_json)
+            let before = scryer_codec::json::from_str::<serde_json::Value>(&run.before_state_json)
                 .map_err(|_| ())
                 .ok();
-            let provenance = serde_json::from_str::<serde_json::Value>(&run.provenance_json)
-                .map_err(|_| ())
-                .ok();
+            let provenance =
+                scryer_codec::json::from_str::<serde_json::Value>(&run.provenance_json)
+                    .map_err(|_| ())
+                    .ok();
             match step.kind {
                 crate::lifecycle_rules::LifecycleActionStepKind::Unmonitor => {
                     let crate::lifecycle_rules::LifecycleActionStepParameters::Unmonitor {
@@ -3169,7 +3172,7 @@ impl AppUseCase {
                 let Some(fresh_title) = self.services.catalog.titles.get_by_id(&title.id).await?
                 else {
                     return Err(AppError::not_found_reason(
-                        crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                        crate::CatalogReason::TitleNotFound,
                         format!("title {}", title.id),
                     ));
                 };
@@ -3216,7 +3219,7 @@ impl AppUseCase {
             OwnMonitoringEvidence::Catalog if title_kind => {
                 let Some(fresh) = self.services.catalog.titles.get_by_id(&title.id).await? else {
                     return Err(AppError::not_found_reason(
-                        crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                        crate::CatalogReason::TitleNotFound,
                         format!("title {}", title.id),
                     ));
                 };
@@ -3504,7 +3507,10 @@ pub(crate) fn declared_candidate_sequence(
         return Err(execution_reason::ACTIONS_NOT_RUNNABLE);
     };
     let subject = match candidate.subject_kind.as_str() {
-        "title" if candidate.facet == scryer_domain::MediaFacet::Movie.as_str() => {
+        "title"
+            if crate::facet_definition_by_id(&candidate.facet)
+                .is_some_and(|definition| !definition.has_episodes) =>
+        {
             ActionSubjectKind::Movie
         }
         "title" => ActionSubjectKind::Show,

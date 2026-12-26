@@ -8,17 +8,100 @@ import {
   canManageLibrarySettingsPage,
   canManageLibrarySubtitles,
   canReportMediaIssue,
+  canViewQualityProfiles,
   hasAnyLibraryPermission,
   hasAnyPrivilegedLibraryAccess,
   hasAppPermission,
   hasLibraryPermission,
   hasPrivilegedLibraryAccess,
   hasPrivilegedTitleAccess,
+  isRequestOnlyUser,
   libraryPermissionShadowSource,
   libraryPermissionsWithRequestShadowing,
   normalizeJwtPermissionClaims,
   normalizeLibraryPermissionsForStorage,
 } from "./permissions.ts";
+
+const requestGrant = {
+  libraryId: "library-a",
+  permissions: [LIBRARY_PERMISSIONS.request],
+};
+
+test("a user who can only request, on any number of libraries, is request-only", () => {
+  const { request, autoApproveRequests } = LIBRARY_PERMISSIONS;
+  for (const libraryPermissions of [
+    [requestGrant],
+    [{ libraryId: "library-a", permissions: [autoApproveRequests] }],
+    [{ libraryId: "library-a", permissions: [request, autoApproveRequests] }],
+    [
+      requestGrant,
+      { libraryId: "library-b", permissions: [autoApproveRequests] },
+      { libraryId: "library-c", permissions: [] },
+    ],
+  ]) {
+    assert.equal(
+      isRequestOnlyUser({ appPermissions: [], libraryPermissions }),
+      true,
+    );
+  }
+});
+
+test("a user without a request grant is not request-only", () => {
+  assert.equal(isRequestOnlyUser(null), false);
+  assert.equal(isRequestOnlyUser(undefined), false);
+  assert.equal(
+    isRequestOnlyUser({ appPermissions: [], libraryPermissions: [] }),
+    false,
+  );
+  assert.equal(
+    isRequestOnlyUser({
+      appPermissions: [],
+      libraryPermissions: [{ libraryId: "library-a", permissions: [] }],
+    }),
+    false,
+  );
+});
+
+test("any app permission keeps the full experience", () => {
+  for (const permission of Object.values(APP_PERMISSIONS)) {
+    assert.equal(
+      isRequestOnlyUser({
+        appPermissions: [permission],
+        libraryPermissions: [requestGrant],
+      }),
+      false,
+      permission,
+    );
+  }
+});
+
+test("any other library permission, on any library, keeps the full experience", () => {
+  const { request, autoApproveRequests } = LIBRARY_PERMISSIONS;
+  for (const permission of Object.values(LIBRARY_PERMISSIONS)) {
+    if (permission === request || permission === autoApproveRequests) continue;
+    assert.equal(
+      isRequestOnlyUser({
+        appPermissions: [],
+        libraryPermissions: [
+          { libraryId: "library-a", permissions: [request, permission] },
+        ],
+      }),
+      false,
+      permission,
+    );
+    assert.equal(
+      isRequestOnlyUser({
+        appPermissions: [],
+        libraryPermissions: [
+          requestGrant,
+          { libraryId: "library-b", permissions: [permission] },
+        ],
+      }),
+      false,
+      permission,
+    );
+  }
+});
 
 test("normalizeJwtPermissionClaims restores camelCase JWT permissions", () => {
   const user = normalizeJwtPermissionClaims(
@@ -303,21 +386,21 @@ test("the shadow tooltip names Manage Titles for Manage Subtitles", () => {
       [LIBRARY_PERMISSIONS.manageTitles],
       LIBRARY_PERMISSIONS.manageSubtitles,
     ),
-    "Manage Titles",
+    LIBRARY_PERMISSIONS.manageTitles,
   );
   assert.equal(
     libraryPermissionShadowSource(
       [LIBRARY_PERMISSIONS.manageTitles],
       LIBRARY_PERMISSIONS.request,
     ),
-    "Manage Titles",
+    LIBRARY_PERMISSIONS.manageTitles,
   );
   assert.equal(
     libraryPermissionShadowSource(
       [LIBRARY_PERMISSIONS.autoApproveRequests],
       LIBRARY_PERMISSIONS.request,
     ),
-    "Auto-Approve Requests",
+    LIBRARY_PERMISSIONS.autoApproveRequests,
   );
   // An explicitly ticked box is not shadowed by anything.
   assert.equal(
@@ -366,7 +449,7 @@ test("Manage Titles implies View, and a shadowed grant saves unchanged", () => {
       [LIBRARY_PERMISSIONS.manageTitles],
       LIBRARY_PERMISSIONS.view,
     ),
-    "Manage Titles",
+    LIBRARY_PERMISSIONS.manageTitles,
   );
   // What the API sends for a stored [Manage Titles] saves back unchanged.
   assert.deepEqual(
@@ -568,6 +651,44 @@ test("privileged library access mirrors the server predicate", () => {
     assert.equal(hasAnyPrivilegedLibraryAccess(user), true);
   }
   assert.equal(hasPrivilegedLibraryAccess(null, "library-movies"), false);
+});
+
+test("quality profiles are read by those who manage or request, not by viewers", () => {
+  const library = (permission: string) =>
+    normalizeJwtPermissionClaims(
+      [],
+      [{ libraryId: "library-movies", permissions: ["view", permission] }],
+    );
+  for (const permission of [
+    "manageTitles",
+    "manageLibrary",
+    "request",
+    "autoApproveRequests",
+  ]) {
+    assert.equal(canViewQualityProfiles(library(permission)), true, permission);
+  }
+  for (const permission of ["view", "resolveImports", "manageSubtitles"]) {
+    assert.equal(
+      canViewQualityProfiles(library(permission)),
+      false,
+      permission,
+    );
+  }
+  for (const permission of ["manageCatalogSettings", "manageLists"]) {
+    assert.equal(
+      canViewQualityProfiles(normalizeJwtPermissionClaims([permission], [])),
+      true,
+      permission,
+    );
+  }
+  for (const permission of ["manageSystemSettings", "manageUsers"]) {
+    assert.equal(
+      canViewQualityProfiles(normalizeJwtPermissionClaims([permission], [])),
+      false,
+      permission,
+    );
+  }
+  assert.equal(canViewQualityProfiles(null), false);
 });
 
 test("a facet's settings pages follow Manage Catalog Settings, not System Settings", () => {

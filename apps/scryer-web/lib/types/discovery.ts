@@ -15,6 +15,8 @@ export type DiscoveryHomeInput = {
   includeUnresolved?: boolean | null;
   limitPerSection?: number | null;
   filters?: DiscoveryHomeFilters | null;
+  /** Leave out the facets the user hid in their display settings. */
+  applyMyHiddenFacets?: boolean | null;
 };
 
 export type DiscoveryHomeFilters = {
@@ -176,12 +178,63 @@ export type DiscoveryNeighbors = {
   groups: DiscoveryNeighborGroup[];
 };
 
+/** A title of the library that a personalized section is named after. */
+export type DiscoverySectionSeed = {
+  title: string;
+  facet: Facet;
+};
+
+/** What a discovery section shows. */
+export const DISCOVERY_SECTION_KINDS = [
+  "TRENDING_NOW",
+  "POPULAR_RIGHT_NOW",
+  "POPULAR_FOR_YOU",
+  "POPULAR_MOVIES",
+  "POPULAR_SERIES",
+  "UPCOMING_MOVIES",
+  "UPCOMING_SERIES",
+  "UPCOMING_NEXT_SEASON",
+  "HYPE_FROM_YOUR_LIBRARY",
+  "UPCOMING_YOU_MAY_LIKE",
+  "BECAUSE_OF_YOUR_LIBRARY",
+  "COMPLETE_THE_COLLECTION",
+  "POPULAR_WITH_ANIME_FANS",
+  "ANIME_THIS_WEEK",
+  "ANIME_SEASON_STANDOUTS",
+  "MOST_ANTICIPATED_ANIME",
+  "EVERGREEN_POPULAR",
+  "TOP_RATED_FOR_YOU",
+  "NEW_ON_STREAMING",
+  "NEW_ON_PHYSICAL",
+  "CURATED",
+  "FROM_YOUR_WATCHLIST",
+  "BECAUSE_YOU_WATCHED",
+  "BECAUSE_YOU_LIKE_TAG",
+  "BECAUSE_YOU_LIKE_GENRE",
+  "TOP_MOVIES_THIS_WEEK",
+  "TOP_SERIES_THIS_WEEK",
+  "TOP_ANIME_THIS_WEEK",
+  "TOP_RATED",
+  "FOR_YOU",
+  "BROWSE_GENRE",
+  "BROWSE_THEME",
+  "BROWSE_ALL",
+  "BECAUSE_YOU_HAVE",
+  "MOVIES_FOR_YOU",
+  "SERIES_FOR_YOU",
+  "ANIME_FOR_YOU",
+] as const;
+export type DiscoverySectionKind = (typeof DISCOVERY_SECTION_KINDS)[number];
+
 export type DiscoverySection = {
   sectionId: string;
-  sectionType: string;
+  /** Null for a kind the server does not know; the section still renders. */
+  kind: DiscoverySectionKind | null;
   title: string;
   /** Rail-label key of a "because you like" section; null for the rest. */
   labelKey?: string | null;
+  /** The title a "because you watched" section is named after. */
+  seed?: DiscoverySectionSeed | null;
   surface: string;
   totalCount: number;
   items: DiscoveryItem[];
@@ -231,7 +284,23 @@ export type DiscoveryHomeCard = {
   contentType: Facet;
   isAdult: boolean;
   ownedInInput: boolean;
+  /** Why the item is recommended; null when its ranking gives no reason. */
+  topReason: DiscoveryTopReason | null;
 };
+
+/** Why a discovery item is recommended (GraphQL `DiscoveryTopReasonValue`). */
+export type DiscoveryTopReason =
+  | "DIRECT_RELATION"
+  | "AUDIENCE_OVERLAP"
+  | "SAME_COLLECTION"
+  | "SHARED_COLLECTION_OR_CREATORS"
+  | "SIMILAR_TASTE"
+  | "SHARED_GENRES_AND_TAGS"
+  | "SIMILAR_STORY"
+  | "POPULAR"
+  | "CHARTING"
+  | "NEW_RELEASE"
+  | "CURATED";
 
 export type DiscoveryHomeHero = DiscoveryHomeCard & {
   backgroundUrl: string | null;
@@ -243,12 +312,23 @@ export type DiscoveryHomeHero = DiscoveryHomeCard & {
   matchedSubjectCount: number;
 };
 
+/** One title the viewer said they are not interested in. */
+export type DismissedDiscoveryItem = {
+  targetKey: string;
+  facet: Facet;
+  displayTitle: string;
+  year: number | null;
+};
+
 export type DiscoveryHomeSection = {
   sectionId: string;
-  sectionType: string;
+  /** Null for a kind the server does not know; the section still renders. */
+  kind: DiscoverySectionKind | null;
   title: string;
   /** Rail-label key of a "because you like" section; null for the rest. */
   labelKey?: string | null;
+  /** The title a "because you watched" section is named after. */
+  seed?: DiscoverySectionSeed | null;
   surface: CatalogDiscoverySurface;
   totalCount: number;
   items: DiscoveryHomeCard[];
@@ -268,6 +348,8 @@ export type DiscoveryItemsInput = {
   includeOwned?: boolean | null;
   includeUnresolved?: boolean | null;
   includePublic?: boolean | null;
+  /** Leave out the facets the user hid in their display settings. */
+  applyMyHiddenFacets?: boolean | null;
   limit?: number | null;
   offset?: number | null;
   /** Page one home section in full; see `DiscoveryItemsPayload.section`. */

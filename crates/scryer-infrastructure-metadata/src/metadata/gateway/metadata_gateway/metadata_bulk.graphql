@@ -16,8 +16,6 @@ query MetadataBulk(
     series {
       ...SeriesFields
     }
-    missing_movie_tvdb_ids
-    missing_series_tvdb_ids
   }
 }
 
@@ -28,7 +26,6 @@ fragment MovieFields on TvdbMovie {
     source
     kind
     id
-    key
   }
   name
   slug
@@ -43,6 +40,7 @@ fragment MovieFields on TvdbMovie {
   imdb_id
   tmdb_id
   anidb_id
+  is_adult
   canonical_tags {
     affinity_signals {
       affinity_key
@@ -64,6 +62,7 @@ fragment MovieFields on TvdbMovie {
     is_spoiler
   }
   studio
+  production_companies
   tmdb_release_date
   rating
   rating_sources
@@ -114,6 +113,7 @@ fragment SeriesFields on TvdbSeries {
   poster_url
   original_language
   country
+  is_adult
   canonical_tags {
     affinity_signals {
       affinity_key

@@ -14,6 +14,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
+import { useItemMenu } from "@/components/ui/item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
+import { cn } from "@/lib/utils";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
   createTranscodeProfileMutation,
@@ -102,6 +109,9 @@ function UsedBy({ usedBy }: { usedBy: TranscodeProfileRow["usedBy"] }) {
     </div>
   );
 }
+
+const transcodeProfileId = (profile: TranscodeProfileRow) => profile.id;
+const NO_PROFILES: readonly TranscodeProfileRow[] = [];
 
 export function TranscodeProfilesPane({
   canManage,
@@ -261,6 +271,38 @@ export function TranscodeProfilesPane({
     }
   };
 
+  const disabled = !canManage || saving;
+
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: profiles ?? NO_PROFILES,
+    recordId: transcodeProfileId,
+    contents: (profile) => ({
+      name: profile.name,
+      entries: [
+        {
+          kind: "action",
+          id: "edit",
+          label: t("label.edit"),
+          icon: Edit,
+          disabled: disabled,
+          onSelect: () => openEditor(draftFromTranscodeProfile(profile)),
+        },
+        { kind: "separator" },
+        {
+          kind: "action",
+          id: "delete",
+          label: t("label.delete"),
+          icon: Trash2,
+          tone: "danger",
+          disabled: disabled,
+          onSelect: () => setDeleting(profile),
+        },
+      ],
+    }),
+  });
+
   if (loading || !profiles) {
     return (
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -269,8 +311,6 @@ export function TranscodeProfilesPane({
       </div>
     );
   }
-
-  const disabled = !canManage || saving;
 
   return (
     <div id="settings-transcoding-profiles" className="space-y-4">
@@ -290,7 +330,11 @@ export function TranscodeProfilesPane({
           )
         }
       >
-        <Table id="settings-transcoding-profiles-table">
+        <Table
+          stacked
+          id="settings-transcoding-profiles-table"
+          {...menuGesture}
+        >
           <TableHeader>
             <SectionTableHeadRow>
               <SectionTableHead>{t("label.name")}</SectionTableHead>
@@ -336,26 +380,39 @@ export function TranscodeProfilesPane({
                     key={profile.id}
                     id={idPrefix}
                     data-profile-name={profile.name}
-                    className={SECTION_TABLE_ROW_CLASS}
+                    {...recordMenuItem(profile.id)}
+                    className={cn(SECTION_TABLE_ROW_CLASS, RECORD_MENU_CLASS)}
                   >
                     <TableCell className="font-medium text-[var(--scry-ink2)]">
                       {profile.name}
                     </TableCell>
-                    <TableCell id={selectorId(idPrefix, "kind")}>
+                    <TableCell
+                      data-label={t("transcoding.field.output")}
+                      id={selectorId(idPrefix, "kind")}
+                    >
                       {t(`transcoding.profile.kind.${profile.kind}`)}
                     </TableCell>
-                    <TableCell>
+                    <TableCell data-label={t("transcoding.field.level")}>
                       {profile.level
                         ? t(`transcoding.level.${profile.level}`)
                         : null}
                     </TableCell>
-                    <TableCell className="whitespace-normal">
+                    <TableCell
+                      data-label={t("transcoding.profile.video")}
+                      className="whitespace-normal"
+                    >
                       {transcodeVideoSummary(profile, t)}
                     </TableCell>
-                    <TableCell className="whitespace-normal">
+                    <TableCell
+                      data-label={t("transcoding.profile.audio")}
+                      className="whitespace-normal"
+                    >
                       {transcodeAudioSummary(profile, t)}
                     </TableCell>
-                    <TableCell className="whitespace-normal">
+                    <TableCell
+                      data-label={t("transcoding.profile.usedBy")}
+                      className="whitespace-normal"
+                    >
                       <UsedBy usedBy={profile.usedBy} />
                     </TableCell>
                     <TableCell className="text-right">
@@ -436,6 +493,7 @@ export function TranscodeProfilesPane({
         onConfirm={remove}
         onCancel={() => setDeleting(null)}
       />
+      {itemMenu.element}
     </div>
   );
 }

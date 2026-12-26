@@ -64,7 +64,7 @@ pub fn from_smg_version_compatibility_notice(
     notice: SmgVersionCompatibilityNotice,
 ) -> SmgVersionCompatibilityNoticePayload {
     SmgVersionCompatibilityNoticePayload {
-        status: notice.status,
+        status: notice.status.into_wire(),
         minimum_version: notice.minimum_version,
         your_version: notice.your_version,
         message: notice.message,
@@ -153,19 +153,27 @@ pub fn from_application_upgrade_status(
 
 pub fn from_rule_set(rs: RuleSet) -> RuleSetPayload {
     RuleSetPayload {
+        facets_unreadable: rs.facets_unreadable(),
         id: rs.id.into(),
         name: rs.name,
         description: rs.description,
         rego_source: scryer_rules::strip_editor_source(&rs.rego_source),
         enabled: rs.enabled,
         priority: rs.priority,
-        evaluation_phase: rs.evaluation_phase.as_storage_str().to_string(),
+        evaluation_phase: rs
+            .unreadable
+            .evaluation_phase
+            .unwrap_or_else(|| rs.evaluation_phase.as_storage_str().to_string()),
         disabled_reason: rs.disabled_reason,
+        disabled_reason_code: rs
+            .disabled_reason_code
+            .as_ref()
+            .map(RuleDisabledReasonValue::from_domain),
         exclusive_group: rs.exclusive_group,
         applied_facets: rs
             .applied_facets
-            .iter()
-            .map(|f| format!("{:?}", f).to_lowercase())
+            .known()
+            .map(|facet| facet.as_str().to_string())
             .collect(),
         is_managed: rs.is_managed,
         managed_key: rs.managed_key,
@@ -173,6 +181,64 @@ pub fn from_rule_set(rs: RuleSet) -> RuleSetPayload {
         created_at: rs.created_at,
         updated_at: rs.updated_at,
         builder_model: None,
+    }
+}
+
+/// A tracked rule pack with what its members' rule sets say now.
+pub fn from_tracked_rule_pack(
+    installation: RulePackInstallation,
+    available_version: Option<String>,
+    auto_update_available: bool,
+    rule_sets: &std::collections::HashMap<String, RuleSet>,
+) -> TrackedRulePackPayload {
+    TrackedRulePackPayload {
+        pack_id: installation.pack_id,
+        name: installation.name,
+        version: installation.version,
+        digest: installation.digest,
+        customizable: installation.customizable,
+        revision: installation.revision.into(),
+        auto_update: installation.auto_update,
+        available_version,
+        auto_update_available,
+        last_error: installation.last_error,
+        last_updated: installation.last_updated,
+        members: installation
+            .members
+            .into_iter()
+            .map(|member| {
+                let rule_set = rule_sets.get(&member.rule_set_id);
+                TrackedRulePackMemberPayload {
+                    template_id: member.template_id,
+                    rule_set_id: member.rule_set_id.into(),
+                    removed: member.removed,
+                    enabled: rule_set.map(|rule_set| rule_set.enabled),
+                    priority: rule_set.map(|rule_set| rule_set.priority),
+                    name: rule_set.map(|rule_set| rule_set.name.clone()),
+                    description: rule_set.map(|rule_set| rule_set.description.clone()),
+                    applied_facets: rule_set.map_or_default(|rule_set| {
+                        rule_set
+                            .applied_facets
+                            .known()
+                            .map(|facet| facet.as_str().to_string())
+                            .collect()
+                    }),
+                    facet_scope: rule_set.map_or_default(|rule_set| {
+                        rule_set
+                            .facet_scope
+                            .known()
+                            .cloned()
+                            .map(MediaFacetValue::from_domain)
+                            .collect()
+                    }),
+                    managed_tag_filter: rule_set
+                        .and_then(|rule_set| rule_set.managed_tag_filter.clone()),
+                    tag_filter_supported: rule_set.is_some_and(|rule_set| {
+                        scryer_application::reads_configured_tags(&rule_set.rego_source)
+                    }),
+                }
+            })
+            .collect(),
     }
 }
 
@@ -409,7 +475,7 @@ pub fn from_domain_event(event: DomainEvent) -> DomainEventEnvelopePayload {
         event_type: DomainEventTypeValue::from_domain(event.payload.event_type()),
         stream_kind,
         stream_id: stream_id.map(Into::into),
-        payload_json: async_graphql::Json(
+        payload_json: graphql_turbo::Json(
             serde_json::to_value(event.payload).unwrap_or(serde_json::Value::Null),
         ),
     }
@@ -521,6 +587,9 @@ pub fn from_pending_release(pr: PendingRelease) -> PendingReleasePayload {
         seeders: pr.seeders,
         added_at: parse_required_datetime(&pr.added_at, "pending release added_at"),
         delay_until: parse_required_datetime(&pr.delay_until, "pending release delay_until"),
+        last_decision: crate::resolve::release_decision_from_recorded(
+            pr.last_decision_code.as_deref(),
+        ),
         last_decision_code: pr.last_decision_code,
         role: PendingReleaseRoleValue::from_application(pr.role),
         status: PendingReleaseStatusValue::from_application(pr.status),
@@ -529,17 +598,24 @@ pub fn from_pending_release(pr: PendingRelease) -> PendingReleasePayload {
 }
 
 pub fn from_pp_script(s: scryer_domain::PostProcessingScript) -> PostProcessingScriptPayload {
+    let enabled = s.is_effective();
+    let facets_unreadable = s.facets_unreadable();
     PostProcessingScriptPayload {
         id: s.id.into(),
         name: s.name,
         description: s.description,
         script_type: s.script_type.as_str().to_string(),
         script_content: s.script_content,
-        applied_facets: s.applied_facets,
+        enabled,
+        facets_unreadable,
+        applied_facets: if facets_unreadable {
+            Vec::new()
+        } else {
+            s.applied_facets.to_strings()
+        },
         execution_mode: s.execution_mode.into(),
         timeout_secs: s.timeout_secs as i32,
         priority: s.priority,
-        enabled: s.enabled,
         debug: s.debug,
         language: s.language.into(),
         trigger: s.trigger.into(),
@@ -579,7 +655,7 @@ pub fn from_pp_script_run(
 }
 
 fn history_scoring(json: Option<&str>) -> Option<HistoryScoringPayload> {
-    let value: serde_json::Value = serde_json::from_str(json?).ok()?;
+    let value: serde_json::Value = scryer_codec::json::from_str(json?).ok()?;
     let data = value.get("data").unwrap_or(&value);
     let snapshot = data
         .get("release_facts")
@@ -607,7 +683,7 @@ fn history_scoring(json: Option<&str>) -> Option<HistoryScoringPayload> {
         })
     })?;
     Some(HistoryScoringPayload {
-        decided_by: crate::conversions::deciding_step_from_recorded(snapshot.decided_by.as_deref()),
+        decided_by: crate::resolve::deciding_step_from_recorded(snapshot.decided_by.as_deref()),
         candidate_score: snapshot.candidate_score,
         previous_score: snapshot.previous_score,
         delta: snapshot.delta.map(Into::into),
@@ -639,7 +715,8 @@ fn history_scoring(json: Option<&str>) -> Option<HistoryScoringPayload> {
 /// The quality profile key a history event recorded. Events of the main
 /// quality profile, and events recorded before keys were, carry none.
 fn history_profile_slot(json: Option<&str>) -> scryer_domain::ProfileSlot {
-    let Some(value) = json.and_then(|json| serde_json::from_str::<serde_json::Value>(json).ok())
+    let Some(value) =
+        json.and_then(|json| scryer_codec::json::from_str::<serde_json::Value>(json).ok())
     else {
         return scryer_domain::ProfileSlot::main();
     };
@@ -772,8 +849,9 @@ pub(super) fn monitor_type_value_from_normalized(value: &str) -> Option<MonitorT
 
 /// Boundary conversion for JSON persisted as text in the application layer:
 /// the wire carries real JSON, never a string-encoded document.
-pub fn json_string_to_value(raw: String) -> async_graphql::Json<serde_json::Value> {
-    async_graphql::Json(serde_json::from_str(&raw).unwrap_or(serde_json::Value::Null))
+// graphql-turbo's JSON scalar is built on serde_json::Value.
+pub fn json_string_to_value(raw: String) -> graphql_turbo::Json<serde_json::Value> {
+    graphql_turbo::Json(scryer_codec::json::from_str(&raw).unwrap_or(serde_json::Value::Null))
 }
 
 pub fn from_script_interpreter_config(
@@ -832,7 +910,7 @@ fn from_rule_import_fact(
     ExternalRuleImportFactPayload {
         code: fact.code,
         message: fact.message,
-        details: fact.details.map(async_graphql::Json),
+        details: fact.details.map(graphql_turbo::Json),
     }
 }
 

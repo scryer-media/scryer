@@ -181,17 +181,17 @@ pub struct HeldSourcesReleaseOffer {
 
 fn import_holds_sources(record: &ImportRecord) -> bool {
     record.status == ImportStatus::Completed
-        && serde_json::from_str::<serde_json::Value>(&record.payload_json).is_ok_and(|payload| {
+        && scryer_codec::json::from_str::<serde_json::Value>(&record.payload_json).is_ok_and(|payload| {
             payload["archive_processing_pending"] == true
                 || crate::disc_download_held(&payload)
         })
 }
 
-/// Whether `record` is a disc import that placed, or will place, a file
-/// copied from its download, and still holds it. A payload that does not read
-/// counts as one.
+/// Whether `record` holds its download for a disc import that placed, or will
+/// place, a file copied from it: this one, or another of the client job. A
+/// payload that does not read counts as one.
 pub(crate) fn import_keeps_disc_download(record: &ImportRecord) -> bool {
-    serde_json::from_str::<serde_json::Value>(&record.payload_json)
+    scryer_codec::json::from_str::<serde_json::Value>(&record.payload_json)
         .map_or(true, |payload| crate::disc_download_held(&payload))
 }
 
@@ -220,7 +220,7 @@ pub(crate) async fn downloads_holding_sources(
 }
 
 fn import_hold_reason(record: &ImportRecord) -> HeldSourcesReason {
-    let payload = serde_json::from_str::<serde_json::Value>(&record.payload_json).ok();
+    let payload = scryer_codec::json::from_str::<serde_json::Value>(&record.payload_json).ok();
     HeldSourcesReason::parse(
         payload
             .as_ref()
@@ -252,7 +252,7 @@ fn result_carries_pending_warning(record: &ImportRecord) -> bool {
     let Some(result) = record
         .result_json
         .as_deref()
-        .and_then(|json| serde_json::from_str::<serde_json::Value>(json).ok())
+        .and_then(|json| scryer_codec::json::from_str::<serde_json::Value>(json).ok())
     else {
         return false;
     };
@@ -264,7 +264,7 @@ fn result_carries_pending_warning(record: &ImportRecord) -> bool {
 }
 
 fn import_hold_was_released(record: &ImportRecord) -> bool {
-    serde_json::from_str::<serde_json::Value>(&record.payload_json)
+    scryer_codec::json::from_str::<serde_json::Value>(&record.payload_json)
         .is_ok_and(|payload| payload[crate::ARCHIVE_HOLD_RELEASED_PAYLOAD_KEY] == true)
 }
 
@@ -279,7 +279,7 @@ fn import_release_pending(record: &ImportRecord) -> bool {
 
 fn held_import_title_id(record: &ImportRecord) -> Option<String> {
     let title_id = |json: &str| {
-        let value = serde_json::from_str::<serde_json::Value>(json).ok()?;
+        let value = scryer_codec::json::from_str::<serde_json::Value>(json).ok()?;
         ["title_id", "target_title_id", "manual_title_id"]
             .iter()
             .find_map(|key| {
@@ -322,7 +322,7 @@ fn source_match_key(source: &ClientJobLocator) -> (String, String, String) {
 /// Drop the pending-subtitle warning from a stored import result, keeping
 /// every other message. Returns `None` when nothing changed.
 fn result_json_without_pending_warning(result_json: &str) -> Option<String> {
-    let mut result = serde_json::from_str::<serde_json::Value>(result_json).ok()?;
+    let mut result = scryer_codec::json::from_str::<serde_json::Value>(result_json).ok()?;
     let mut changed = false;
     let mut clear = |object: &mut serde_json::Value| {
         if stored_result_has_scene_subtitle_hold(object) {
@@ -346,7 +346,7 @@ fn held_import_workspaces(record: &ImportRecord, title: &Title) -> OwnedWorkspac
     if record.import_type == ImportType::ManualImport {
         // A manual import records the workspace it was queued with; the
         // existing completion cleanup removes exactly that root.
-        let Ok(payload) = serde_json::from_str::<ManualImportRequestPayload>(&record.payload_json)
+        let Ok(payload) = scryer_codec::json::from_str::<ManualImportRequestPayload>(&record.payload_json)
         else {
             return OwnedWorkspaceLookup::default();
         };
@@ -377,18 +377,21 @@ fn held_import_workspaces(record: &ImportRecord, title: &Title) -> OwnedWorkspac
     )
 }
 
+/// The payload fields that name a folder an unfinished import works from.
+pub(crate) const WORKSPACE_PAYLOAD_KEYS: [&str; 3] = [
+    "archive_workspace_root",
+    "trusted_source_root",
+    "source_path",
+];
+
 fn import_references_workspace(record: &ImportRecord, workspace: &Path) -> bool {
-    let Ok(payload) = serde_json::from_str::<serde_json::Value>(&record.payload_json) else {
+    let Ok(payload) = scryer_codec::json::from_str::<serde_json::Value>(&record.payload_json) else {
         // An unreadable payload might reference anything.
         return true;
     };
-    [
-        "archive_workspace_root",
-        "trusted_source_root",
-        "source_path",
-    ]
-    .iter()
-    .filter_map(|key| payload[*key].as_str())
+    WORKSPACE_PAYLOAD_KEYS
+        .iter()
+        .filter_map(|key| payload[*key].as_str())
     .map(stored_path_to_path_buf)
     .any(|root| paths_overlap(&root, workspace))
 }
@@ -407,7 +410,7 @@ async fn authorized_release_titles(
     let mut titles: HashMap<String, Title> = HashMap::new();
     for record in pending {
         let title_id = held_import_title_id(record).ok_or_else(|| {
-            AppError::validation_refused(crate::error_reasons::import::DOWNLOAD_NO_TITLE_AUTHORIZE_RELEASE_AGAINST, "an import of this download has no title to authorize its release against")
+            AppError::validation_refused(crate::ImportReason::DownloadNoTitleAuthorizeReleaseAgainst, "an import of this download has no title to authorize its release against")
         })?;
         if titles.contains_key(&title_id) {
             continue;
@@ -418,7 +421,7 @@ async fn authorized_release_titles(
             .titles
             .get_by_id(&title_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {title_id}")))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::TitleNotFound, format!("title {title_id}")))?;
         match app
             .require_library_permission(
                 actor,
@@ -429,7 +432,7 @@ async fn authorized_release_titles(
         {
             Ok(()) => {}
             Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }) => {
-                return Err(AppError::unauthorized_reason(crate::error_reasons::import::RELEASING_THESE_SOURCES_ALSO_RELEASES_IMPORT_TITLE_MAY_NOT_RESOLVE_IMPORTS, "releasing these sources also releases an import for a title you may not \
+                return Err(AppError::unauthorized_reason(crate::ImportReason::ReleasingTheseSourcesAlsoReleasesImportTitleMayNotResolveImports, "releasing these sources also releases an import for a title you may not \
                      resolve imports for"
                         ));
             }
@@ -514,7 +517,7 @@ fn held_release_verification(
         if record.import_type == ImportType::ManualImport {
             // A mapping that cannot be read cannot be verified; no import
             // covers `usize::MAX` files, so the download never settles on it.
-            let mapped = serde_json::from_str::<ManualImportRequestPayload>(&record.payload_json)
+            let mapped = scryer_codec::json::from_str::<ManualImportRequestPayload>(&record.payload_json)
                 .map_or(usize::MAX, |payload| payload.files.len());
             manual = Some(manual.unwrap_or(0).saturating_add(mapped));
         } else {
@@ -737,13 +740,13 @@ pub async fn release_held_import_sources(
     let record = imports
         .get_import_by_id(import_id)
         .await?
-        .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::import::RESOURCE_NOT_FOUND, format!("import {import_id}")))?;
+        .ok_or_else(|| AppError::not_found_reason(crate::ImportReason::ResourceNotFound, format!("import {import_id}")))?;
     let source = held_import_source(&record);
     // The cleanup claim and the release serialize on the canonical download.
     // Without one there is nothing to serialize on, so the sources stay held.
     let Some(canonical_download_id) = imports.canonical_download_id_for_import(&record.id).await?
     else {
-        return Err(AppError::validation_refused(crate::error_reasons::import::DOWNLOAD_NO_STABLE_IDENTITY_YET, "this download has no stable identity yet; its sources stay held"));
+        return Err(AppError::validation_refused(crate::ImportReason::DownloadNoStableIdentityYet, "this download has no stable identity yet; its sources stay held"));
     };
     // The release covers every import of the download, including those a
     // different client locator recorded, as the store's release does.
@@ -759,14 +762,14 @@ pub async fn release_held_import_sources(
         }
     }
     if source_imports.iter().any(|other| other.status.is_active()) {
-        return Err(AppError::validation_refused(crate::error_reasons::import::DOWNLOAD_STILL_BEING_IMPORTED, "this download is still being imported; release its sources once that finishes"));
+        return Err(AppError::validation_refused(crate::ImportReason::DownloadStillBeingImported, "this download is still being imported; release its sources once that finishes"));
     }
     let pending: Vec<&ImportRecord> = source_imports
         .iter()
         .filter(|other| import_release_pending(other))
         .collect();
     if !pending.iter().any(|other| other.id == record.id) {
-        return Err(AppError::validation_refused(crate::error_reasons::import::NOT_HOLDING_SOURCES, format!(
+        return Err(AppError::validation_refused(crate::ImportReason::NotHoldingSources, format!(
             "import {import_id} is not holding its sources"
         )));
     }

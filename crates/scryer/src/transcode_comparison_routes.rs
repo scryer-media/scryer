@@ -29,7 +29,7 @@ fn status(code: StatusCode) -> Response {
 /// The bytes a `Range` header asks for, of a file of `size` bytes: one
 /// range, inclusive. `None` for no header or one this does not serve, which
 /// is answered with the whole file; `Err` for a range outside the file.
-fn requested_range(headers: &HeaderMap, size: u64) -> Option<Result<(u64, u64), ()>> {
+pub(crate) fn requested_range(headers: &HeaderMap, size: u64) -> Option<Result<(u64, u64), ()>> {
     let value = headers.get(header::RANGE)?.to_str().ok()?;
     let spec = value.trim().strip_prefix("bytes=")?;
     if spec.contains(',') {

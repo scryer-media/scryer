@@ -1,5 +1,7 @@
 import { PUBLIC_ERROR_REASON_CODES } from "./public-error-reason-codes.ts";
-import { t, loadLocaleDictionary } from "../i18n/index.ts";
+import { AVAILABLE_LANGUAGES, t, loadLocaleDictionary } from "../i18n/index.ts";
+import { MEDIA_FILES_REFUSAL_KEYS } from "../utils/media-files-refusal-keys.ts";
+import { formatByteCount } from "../utils/byte-size.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 
@@ -182,6 +184,91 @@ test("a Weaver version refusal names the required and reported versions from its
   }
 });
 
+test("an unreachable download-client folder names the folder from its facts", () => {
+  const refusal = (facts: Record<string, unknown>) => ({
+    graphQLErrors: [
+      {
+        message: "server sentence",
+        extensions: {
+          code: "VALIDATION_ERROR",
+          reason: "INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE",
+          ...facts,
+        },
+      },
+    ],
+  });
+  assert.equal(
+    userFacingGraphQlErrorMessage(
+      refusal({ fieldKey: "watch_folder", folder: "/fixture/watch" }),
+      "Failed",
+    ),
+    "The folder /fixture/watch in the download client's settings cannot be used. Check that it is the full path of an existing folder that Scryer can access.",
+  );
+  for (const facts of [{}, { folder: "" }, { folder: 7 }]) {
+    assert.equal(
+      userFacingGraphQlErrorMessage(refusal(facts), "Failed"),
+      "A folder in the download client's settings cannot be used. Check that it is the full path of an existing folder that Scryer can access.",
+    );
+  }
+});
+
+test("a payload too large for a download client names the client and both sizes", () => {
+  const refusal = (facts: Record<string, unknown>) => ({
+    graphQLErrors: [
+      {
+        message: "server sentence",
+        extensions: {
+          code: "VALIDATION_ERROR",
+          reason: "DOWNLOAD_SUBMIT_PAYLOAD_TOO_LARGE_FOR_CLIENT",
+          ...facts,
+        },
+      },
+    ],
+  });
+  const facts = {
+    clientName: "Seedbox",
+    requestBytes: "20971520",
+    limitBytes: "17825792",
+  };
+  assert.equal(
+    userFacingGraphQlErrorMessage(refusal(facts), "Failed"),
+    `The download client Seedbox cannot take this release: it needs a request of ${formatByteCount(20971520)}, and the limit for this client is ${formatByteCount(17825792)}.`,
+  );
+  for (const broken of [
+    {},
+    { ...facts, clientName: "" },
+    { ...facts, requestBytes: "many" },
+    { ...facts, limitBytes: null },
+  ]) {
+    assert.equal(
+      userFacingGraphQlErrorMessage(refusal(broken), "Failed"),
+      "This download client cannot take this release: the request it needs is larger than Scryer sends for this client.",
+    );
+  }
+});
+
+test("held payload refusals use their own copy", () => {
+  for (const reason of [
+    "PLUGIN_HELD_PAYLOAD_NOT_IMPORTED",
+    "PLUGIN_HELD_PAYLOAD_NOT_DECLARED",
+  ]) {
+    assert.equal(
+      userFacingGraphQlErrorMessage(
+        {
+          graphQLErrors: [
+            {
+              message: "server sentence",
+              extensions: { code: "VALIDATION_ERROR", reason },
+            },
+          ],
+        },
+        "Failed",
+      ),
+      t(`error.reason.${reason}`, "en"),
+    );
+  }
+});
+
 test("password refusals interpolate validated minima and localize missing or malformed facts", async () => {
   await loadLocaleDictionary("fr");
   for (const minLength of [8, 24, "16"]) {
@@ -328,6 +415,27 @@ test("known reasons use the current translator and unknown reasons keep their se
     userFacingGraphQlErrorMessage(coded("FUTURE_UNKNOWN"), "Failed"),
     "This sentence was reworded",
   );
+});
+
+test("a search no indexer answered says so instead of an internal error", () => {
+  for (const [reason, sentence] of [
+    [
+      "INDEXER_SEARCH_ALL_FAILED",
+      "No selected indexer could answer this search.",
+    ],
+    [
+      "INDEXER_SEARCH_DEFERRED",
+      "All selected indexers are cooling down. Try again later.",
+    ],
+  ] as const) {
+    assert.equal(
+      userFacingGraphQlErrorMessage(
+        coded(reason, "TEMPORARY_UNAVAILABLE"),
+        "Failed",
+      ),
+      sentence,
+    );
+  }
 });
 
 test("network failures are identified by the network field", () => {
@@ -720,4 +828,22 @@ test("a proxy an SSH transcode host uses names the host from the facts", () => {
     ),
     "Enabled SSH transcode hosts are reached through this proxy.",
   );
+});
+
+test("each media files refusal translates from its code in every language", async () => {
+  const refusals = Object.entries(MEDIA_FILES_REFUSAL_KEYS);
+  assert.equal(refusals.length, 6);
+  for (const { code } of AVAILABLE_LANGUAGES) {
+    await loadLocaleDictionary(code);
+    for (const [reason, key] of refusals) {
+      const expected = t(key, code);
+      assert.notEqual(expected, key, `${code}: ${key}`);
+      assert.equal(
+        userFacingGraphQlErrorMessage(coded(reason), "Failed", (wanted) =>
+          t(wanted, code),
+        ),
+        expected,
+      );
+    }
+  }
 });

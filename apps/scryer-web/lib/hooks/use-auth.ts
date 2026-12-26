@@ -3,6 +3,7 @@ import { backendClient } from "@/lib/graphql/urql-client";
 import { decodeJwtPayload, isTokenExpired } from "@/lib/utils/jwt";
 import { authRuntimeStateQuery, meQuery } from "@/lib/graphql/queries";
 import { loginMutation } from "@/lib/graphql/mutations";
+import { onWsReconnected } from "@/lib/graphql/ws-client";
 import { notificationCenter } from "@/lib/notification-center";
 import type { AuthRuntimeState } from "@/lib/types/settings";
 import type { UserAccountKind } from "@/lib/types/users";
@@ -18,6 +19,8 @@ import {
 } from "@/lib/utils/permissions";
 
 export const AUTH_SESSION_CHANGED_EVENT = "scryer:auth-session-changed";
+/** The signed-in user's permissions were read again from the server. */
+export const SESSION_USER_REFRESHED_EVENT = "scryer:session-user-refreshed";
 
 export type AuthUser = {
   id: string;
@@ -61,7 +64,7 @@ export function getAuthToken(): string | null {
     return null;
   }
 
-  if (!userFromToken(stored)) {
+  if (!identityFromToken(stored)) {
     clearPersistedAuthToken();
     return null;
   }
@@ -221,7 +224,11 @@ async function loadUserFromBypass(options?: { clearToken?: boolean }) {
   if (options?.clearToken) {
     clearPersistedAuthToken();
   }
+  return loadSessionUser();
+}
 
+/** The signed-in user as the server sees them now, with their permissions. */
+async function loadSessionUser(): Promise<AuthUser | null> {
   try {
     const data = await queryWithRateLimitRetry<{ me?: AuthUser | null }>(
       meQuery,
@@ -230,6 +237,56 @@ async function loadUserFromBypass(options?: { clearToken?: boolean }) {
   } catch {
     return null;
   }
+}
+
+// A refusal can repeat on every request a page makes; reading `me` again at
+// most this often keeps that from turning into a loop.
+const SESSION_USER_REFRESH_MIN_INTERVAL_MS = 5_000;
+let sessionUserRefresh: Promise<void> | null = null;
+let lastSessionUserRefreshAt = 0;
+
+/**
+ * Read the signed-in user's permissions again. Permissions come from the
+ * server, never from the token, and an administrator can change them (or the
+ * user's groups) at any time: this runs when the realtime connection comes
+ * back and when the server refuses an action for lack of permission.
+ */
+export function refreshSessionUser(options?: {
+  force?: boolean;
+}): Promise<void> {
+  if (sessionUserRefresh) {
+    return sessionUserRefresh;
+  }
+  const signedInId = authBootstrapSnapshot?.user?.id;
+  if (!signedInId) {
+    return Promise.resolve();
+  }
+  const now = Date.now();
+  if (
+    !options?.force &&
+    now - lastSessionUserRefreshAt < SESSION_USER_REFRESH_MIN_INTERVAL_MS
+  ) {
+    return Promise.resolve();
+  }
+  lastSessionUserRefreshAt = now;
+  sessionUserRefresh = loadSessionUser()
+    .then((user) => {
+      if (
+        !user ||
+        !authBootstrapSnapshot ||
+        authBootstrapSnapshot.user?.id !== user.id
+      ) {
+        return;
+      }
+      authBootstrapSnapshot = { ...authBootstrapSnapshot, user };
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent(SESSION_USER_REFRESHED_EVENT));
+      }
+    })
+    .finally(() => {
+      sessionUserRefresh = null;
+    });
+  return sessionUserRefresh;
 }
 
 function rememberAuthBootstrapSession(
@@ -350,11 +407,11 @@ async function computeAuthBootstrapSnapshot(): Promise<AuthBootstrapSnapshot> {
     if (isPasswordChangeRequiredToken(currentToken)) {
       return passwordChangeRequiredSnapshot();
     }
-    const authUser = userFromToken(currentToken);
-    if (authUser) {
+    const identity = identityFromToken(currentToken);
+    if (identity) {
       return {
         token: currentToken,
-        user: authUser,
+        user: await sessionUserFor(identity),
         passwordChangeRequired: false,
         effectiveFormLoginEnabled,
         passkeyEnabled,
@@ -377,12 +434,12 @@ async function computeAuthBootstrapSnapshot(): Promise<AuthBootstrapSnapshot> {
       currentToken = stored;
       return passwordChangeRequiredSnapshot();
     }
-    const authUser = userFromToken(stored);
-    if (authUser) {
+    const identity = identityFromToken(stored);
+    if (identity) {
       currentToken = stored;
       return {
         token: stored,
-        user: authUser,
+        user: await sessionUserFor(identity),
         passwordChangeRequired: false,
         effectiveFormLoginEnabled,
         passkeyEnabled,
@@ -472,9 +529,11 @@ export function useSessionUser(): AuthUser | null {
 
     readSession();
     window.addEventListener(AUTH_SESSION_CHANGED_EVENT, readSession);
+    window.addEventListener(SESSION_USER_REFRESHED_EVENT, readSession);
     return () => {
       cancelled = true;
       window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, readSession);
+      window.removeEventListener(SESSION_USER_REFRESHED_EVENT, readSession);
     };
   }, []);
 
@@ -520,8 +579,11 @@ export type AuthState = {
   logout: () => void;
 };
 
-/** Extract AuthUser from a JWT payload, or null if the token is invalid/expired. */
-function userFromToken(token: string): AuthUser | null {
+/**
+ * Who a full-session token names, or null if it is invalid, expired or
+ * restricted. The token carries no permissions: those come from `me`.
+ */
+function identityFromToken(token: string): AuthUser | null {
   const payload = decodeJwtPayload(token);
   if (
     !payload ||
@@ -530,15 +592,22 @@ function userFromToken(token: string): AuthUser | null {
   ) {
     return null;
   }
-  const authorization = normalizeJwtPermissionClaims(
-    payload.appPermissions,
-    payload.libraryPermissions,
-  );
   return {
     id: payload.sub,
     username: payload.username,
-    ...authorization,
+    appPermissions: [],
+    libraryPermissions: [],
   };
+}
+
+/**
+ * The signed-in user with permissions read from the server. While the server
+ * cannot be reached, the user keeps their identity and no permissions until
+ * the next read.
+ */
+async function sessionUserFor(identity: AuthUser): Promise<AuthUser> {
+  const user = await loadSessionUser();
+  return user && user.id === identity.id ? user : identity;
 }
 
 function isMfaEnrollmentToken(token: string): boolean {
@@ -612,6 +681,30 @@ export function useAuth(): AuthState {
     };
   }, []);
 
+  useEffect(() => {
+    const adoptRefreshedUser = () => {
+      const refreshed = authBootstrapSnapshot?.user ?? null;
+      setUser((current) =>
+        current && refreshed && current.id === refreshed.id
+          ? refreshed
+          : current,
+      );
+    };
+    window.addEventListener(SESSION_USER_REFRESHED_EVENT, adoptRefreshedUser);
+    // Permission changes close the user's realtime connection; reading `me`
+    // when it comes back picks up the new permissions.
+    const stopWatchingReconnects = onWsReconnected(() => {
+      void refreshSessionUser({ force: true });
+    });
+    return () => {
+      window.removeEventListener(
+        SESSION_USER_REFRESHED_EVENT,
+        adoptRefreshedUser,
+      );
+      stopWatchingReconnects();
+    };
+  }, []);
+
   const login = useCallback(
     async (username: string, password: string, options?: AuthLoginOptions) => {
       const { data, error } = await backendClient
@@ -628,8 +721,8 @@ export function useAuth(): AuthState {
         throw error ?? new Error("Login failed");
       }
       const newToken = data.login.token;
-      const nextUser =
-        normalizeAuthUser(data.login.user) ?? userFromToken(newToken);
+      const payloadUser = normalizeAuthUser(data.login.user);
+      const nextUser = payloadUser ?? identityFromToken(newToken);
 
       const persistSession = data.login.persistSession === true;
       applyAuthenticatedSession(
@@ -641,6 +734,9 @@ export function useAuth(): AuthState {
         persistSession,
       );
       rememberAuthBootstrapSession(newToken, nextUser);
+      if (!payloadUser) {
+        void refreshSessionUser({ force: true });
+      }
 
       return {
         token: newToken,
@@ -655,8 +751,8 @@ export function useAuth(): AuthState {
 
   const adoptSession = useCallback(
     (nextToken: string, nextUser: AuthUser | null, persistSession = false) => {
-      const normalizedUser =
-        normalizeAuthUser(nextUser) ?? userFromToken(nextToken);
+      const payloadUser = normalizeAuthUser(nextUser);
+      const normalizedUser = payloadUser ?? identityFromToken(nextToken);
       applyAuthenticatedSession(
         nextToken,
         normalizedUser,
@@ -666,6 +762,9 @@ export function useAuth(): AuthState {
         persistSession,
       );
       rememberAuthBootstrapSession(nextToken, normalizedUser);
+      if (!payloadUser) {
+        void refreshSessionUser({ force: true });
+      }
     },
     [],
   );

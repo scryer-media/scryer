@@ -117,12 +117,18 @@ async fn a_profile_round_trips_and_names_are_unique_ignoring_case() {
         .create(profile("tp-3", "ARCHIVE"))
         .await
         .expect_err("name taken");
-    assert_eq!(error.validation_reason(), Some(refusal::NAME_TAKEN));
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::TranscodeProfileReason::NameTaken.code())
+    );
 
     let mut renamed = audio_only.clone();
     renamed.name = "archive".to_string();
     let error = store.update(renamed).await.expect_err("name taken");
-    assert_eq!(error.validation_reason(), Some(refusal::NAME_TAKEN));
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::TranscodeProfileReason::NameTaken.code())
+    );
 
     let mut changed = archive.clone();
     changed.name = "ARCHIVE".to_string();
@@ -138,7 +144,10 @@ async fn a_profile_round_trips_and_names_are_unique_ignoring_case() {
         .update(profile("missing", "Missing"))
         .await
         .expect_err("unknown id");
-    assert_eq!(error.reason(), Some(refusal::NOT_FOUND));
+    assert_eq!(
+        error.reason(),
+        Some(refusal::TranscodeProfileReason::NotFound.code())
+    );
 }
 
 #[tokio::test]
@@ -153,7 +162,10 @@ async fn a_profile_a_quality_profile_uses_is_not_deleted() {
         .set_quality_profile_transcoding(choice("qp-a", "missing"))
         .await
         .expect_err("unknown transcode profile");
-    assert_eq!(error.reason(), Some(refusal::NOT_FOUND));
+    assert_eq!(
+        error.reason(),
+        Some(refusal::TranscodeProfileReason::NotFound.code())
+    );
 
     store
         .set_quality_profile_transcoding(choice("qp-a", "tp-1"))
@@ -178,7 +190,10 @@ async fn a_profile_a_quality_profile_uses_is_not_deleted() {
     );
 
     let error = store.delete("tp-1").await.expect_err("in use");
-    assert_eq!(error.validation_reason(), Some(refusal::IN_USE));
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::TranscodeProfileReason::InUse.code())
+    );
     assert!(error.refusal_facts().iter().any(|fact| {
         fact.key == refusal::QUALITY_PROFILE_COUNT_FACT
             && fact.value == scryer_application::RefusalFactValue::Text("2".to_string())
@@ -199,7 +214,10 @@ async fn a_profile_a_quality_profile_uses_is_not_deleted() {
     store.delete("tp-1").await.expect("deleted once unused");
     assert_eq!(store.get("tp-1").await.expect("read"), None);
     let error = store.delete("tp-1").await.expect_err("already gone");
-    assert_eq!(error.reason(), Some(refusal::NOT_FOUND));
+    assert_eq!(
+        error.reason(),
+        Some(refusal::TranscodeProfileReason::NotFound.code())
+    );
 }
 
 #[tokio::test]
@@ -224,6 +242,6 @@ async fn a_row_without_a_keep_or_delete_choice_is_refused_never_read_as_keep() {
         .expect_err("no choice to read");
     assert_eq!(
         error.validation_reason(),
-        Some(refusal::ORIGINAL_NOT_CHOSEN)
+        Some(refusal::TranscodeProfileReason::OriginalNotChosen.code())
     );
 }

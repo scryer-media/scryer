@@ -249,6 +249,13 @@ impl TranscodeWorkerRepository for TranscodeWorkerStore {
                     &[SqlArg::Text(id.clone())],
                 )
                 .await?;
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "DELETE FROM transcode_worker_schedules
+                     WHERE executor_kind = 'worker' AND executor_id = {}",
+                    &[SqlArg::Text(id.clone())],
+                )
+                .await?;
                 let rows = SqlRuntime::execute(
                     SqlExec::Tx(tx),
                     "DELETE FROM transcode_workers WHERE id = {}",
@@ -848,7 +855,7 @@ fn row_to_worker(row: &SqlRow) -> AppResult<TranscodeWorker> {
         // failing the whole list.
         check_in: row
             .opt_text("check_in_json")?
-            .and_then(|json| serde_json::from_str(&json).ok()),
+            .and_then(|json| scryer_codec::json::from_str(&json).ok()),
         cpu_threads: ExecutorThreads::from_stored(row.opt_i64("cpu_threads")?),
     })
 }

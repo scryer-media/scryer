@@ -285,7 +285,7 @@ impl AppUseCase {
             .request_rule_sets
             .get_builder_model(&detail.rule_set.id)
             .await?
-            .and_then(|json| serde_json::from_str(&json).ok());
+            .and_then(|json| scryer_codec::json::from_str(&json).ok());
         Ok(Some(detail))
     }
 
@@ -706,7 +706,8 @@ impl AppUseCase {
             )
             .await?;
         let input = build_request_input(context);
-        let input_json = serde_json::to_string_pretty(&input).unwrap_or_else(|_| "{}".to_string());
+        let input_json =
+            scryer_codec::json::to_string_pretty(&input).unwrap_or_else(|_| "{}".to_string());
 
         let source_content_hash = content_hash(&policy.rego_source);
         let rule_set_id = policy.id.clone();
@@ -735,6 +736,10 @@ impl AppUseCase {
                         .iter()
                         .map(|code| RequestDecisionReason {
                             code: code.clone(),
+                            origin: crate::request_rules::evaluation::RequestReasonOrigin::of(
+                                code,
+                                record.decision.held,
+                            ),
                             rule_name: record.rule_set_name.clone(),
                         })
                         .collect(),
@@ -825,7 +830,8 @@ impl AppUseCase {
             library,
             report,
         );
-        let input_json = serde_json::to_string_pretty(&input).unwrap_or_else(|_| "{}".to_string());
+        let input_json =
+            scryer_codec::json::to_string_pretty(&input).unwrap_or_else(|_| "{}".to_string());
 
         let source_content_hash = content_hash(&policy.rego_source);
         let engine = RequestRulesEngine::build(std::slice::from_ref(policy)).map_err(|error| {
@@ -888,6 +894,10 @@ impl AppUseCase {
                     .iter()
                     .map(|code| RequestDecisionReason {
                         code: code.clone(),
+                        origin: crate::request_rules::evaluation::RequestReasonOrigin::of(
+                            code,
+                            record.decision.held,
+                        ),
                         rule_name: record.rule_set_name.clone(),
                     })
                     .collect()
@@ -1029,7 +1039,7 @@ impl AppUseCase {
         if let Some(first) = seasons.first()
             && !facets
                 .iter()
-                .any(|facet| !matches!(facet, MediaFacet::Movie))
+                .any(|facet| crate::facet_definition(facet).has_episodes)
         {
             diagnostics.push(ValidationDiagnostic {
                 code: RULE_MONITOR_SEASONS_UNSUPPORTED,
@@ -1283,12 +1293,10 @@ fn prepare_source(rule_id: &str, rego_source: &str) -> AppResult<PreparedSource>
     })?;
     if !validation.valid {
         return Err(AppError::validation_refused_with_diagnostics(
-            if validation
-                .diagnostics
-                .iter()
-                .any(|diagnostic| diagnostic.code == crate::error_reasons::rules::TARGETS_PERSON)
-            {
-                crate::error_reasons::rules::TARGETS_PERSON
+            if validation.diagnostics.iter().any(|diagnostic| {
+                crate::RuleReason::parse(diagnostic.code) == Some(crate::RuleReason::TargetsPerson)
+            }) {
+                crate::RuleReason::TargetsPerson.code()
             } else {
                 crate::error_reasons::request_rules::RULE_VALIDATION_FAILED
             },
@@ -1345,11 +1353,7 @@ fn require_non_empty(value: &str, field: &str) -> AppResult<String> {
 /// sample's facts from its external identifiers, not its name, so the name only
 /// has to be something a rule reading `input.request.title` sees as a title.
 fn preview_sample_title(facet: &MediaFacet) -> String {
-    match facet {
-        MediaFacet::Movie => "Sample movie".to_string(),
-        MediaFacet::Series => "Sample series".to_string(),
-        MediaFacet::Anime => "Sample anime".to_string(),
-    }
+    format!("Sample {}", crate::facet_definition(facet).title_noun)
 }
 
 /// Validate a tag list a *human* supplied — an approver's override of the

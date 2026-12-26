@@ -231,7 +231,7 @@ impl LocationOperationStore {
                 PLAN_MAX_BYTES,
             )
             .and_then(|json| {
-                serde_json::from_str::<
+                scryer_codec::json::from_str::<
                     scryer_application::location::title_folder_recovery::RecoveryPlan,
                 >(&json)
                 .map_err(|e| AppError::Validation(e.to_string()))
@@ -286,8 +286,8 @@ impl LocationOperationRepository for LocationOperationStore {
     }
     async fn replace_recovery_plan(&self, operation_id: &str, plan_json: &str) -> AppResult<()> {
         use scryer_application::location::title_folder_recovery::RecoveryPlan;
-        let plan: RecoveryPlan =
-            serde_json::from_str(plan_json).map_err(|e| AppError::Validation(e.to_string()))?;
+        let plan: RecoveryPlan = scryer_codec::json::from_str(plan_json)
+            .map_err(|e| AppError::Validation(e.to_string()))?;
         if plan.operation_id() != operation_id {
             return Err(AppError::validation_refused(
                 crate::error_reasons::MEDIA_RECOVERY_IDENTITY_CHANGED,
@@ -478,7 +478,7 @@ impl LocationOperationRepository for LocationOperationStore {
         &self,
         record: &scryer_application::location::resolution::FileResolution,
     ) -> AppResult<()> {
-        let json = serde_json::to_string(record)
+        let json = scryer_codec::json::to_string(record)
             .map_err(|error| AppError::Repository(error.to_string()))?;
         SqlRuntime::execute_write(&self.datastore, "save_file_resolution",
             "INSERT INTO location_file_resolutions (operation_id, title_id, source_path, resolution_json) VALUES ({}, {}, {}, {}) ON CONFLICT (operation_id, title_id, source_path) DO UPDATE SET resolution_json = excluded.resolution_json",
@@ -502,7 +502,7 @@ impl LocationOperationRepository for LocationOperationStore {
         args.extend(sources.iter().cloned().map(SqlArg::Text));
         let placeholders = vec!["{}"; sources.len()].join(", ");
         SqlRuntime::fetch_all(self.datastore.read_exec(), &format!("SELECT resolution_json FROM location_file_resolutions WHERE operation_id = {{}} AND title_id = {{}} AND source_path IN ({placeholders})"), &args).await?
-            .into_iter().map(|row| serde_json::from_str(&row.text("resolution_json")?).map_err(|error| AppError::Repository(error.to_string()))).collect()
+            .into_iter().map(|row| scryer_codec::json::from_str(&row.text("resolution_json")?).map_err(|error| AppError::Repository(error.to_string()))).collect()
     }
 
     async fn file_resolutions(
@@ -513,7 +513,7 @@ impl LocationOperationRepository for LocationOperationStore {
         SqlRuntime::fetch_all(self.datastore.read_exec(),
             "SELECT resolution_json FROM location_file_resolutions WHERE operation_id = {} AND title_id = {}",
             &[SqlArg::Text(operation_id.into()), SqlArg::Text(title_id.into())]).await?
-            .into_iter().map(|row| serde_json::from_str(&row.text("resolution_json")?).map_err(|error| AppError::Repository(error.to_string()))).collect()
+            .into_iter().map(|row| scryer_codec::json::from_str(&row.text("resolution_json")?).map_err(|error| AppError::Repository(error.to_string()))).collect()
     }
     async fn allocate_transfer_generation(&self) -> AppResult<i64> {
         SqlRuntime::execute_write(
@@ -587,7 +587,7 @@ impl LocationOperationRepository for LocationOperationStore {
         for chunk in titles.chunks(100) {
             let mut args = Vec::with_capacity(chunk.len() * 5);
             for title in chunk {
-                let json = serde_json::to_string(title)
+                let json = scryer_codec::json::to_string(title)
                     .map_err(|error| AppError::Repository(error.to_string()))?;
                 args.extend([
                     SqlArg::Text(operation_id.to_owned()),
@@ -618,7 +618,7 @@ impl LocationOperationRepository for LocationOperationStore {
         operation_id: &str,
         title: &scryer_application::location::live::TransferTitle,
     ) -> AppResult<()> {
-        let json = serde_json::to_string(title)
+        let json = scryer_codec::json::to_string(title)
             .map_err(|error| AppError::Repository(error.to_string()))?;
         SqlRuntime::execute_write(&self.datastore, "upsert_transfer_title",
             "INSERT INTO location_transfer_titles (operation_id, title_id, sequence, hot_rank, summary_json)
@@ -638,7 +638,7 @@ impl LocationOperationRepository for LocationOperationStore {
         for chunk in titles.chunks(100) {
             let mut args = Vec::with_capacity(chunk.len() * 5);
             for title in chunk {
-                let json = serde_json::to_string(title)
+                let json = scryer_codec::json::to_string(title)
                     .map_err(|error| AppError::Repository(error.to_string()))?;
                 args.extend([
                     SqlArg::Text(operation_id.to_owned()),
@@ -685,7 +685,7 @@ impl LocationOperationRepository for LocationOperationStore {
         .await?
         .iter()
         .map(|row| {
-            serde_json::from_str(&row.text("summary_json")?)
+            scryer_codec::json::from_str(&row.text("summary_json")?)
                 .map_err(|error| AppError::Repository(error.to_string()))
         })
         .collect()
@@ -710,7 +710,7 @@ impl LocationOperationRepository for LocationOperationStore {
         SqlRuntime::fetch_optional(self.datastore.read_exec(),
             "SELECT summary_json FROM location_transfer_titles WHERE operation_id = {} AND title_id = {}",
             &[SqlArg::Text(operation_id.to_owned()), SqlArg::Text(title_id.to_owned())]).await?
-            .map(|row| serde_json::from_str(&row.text("summary_json")?).map_err(|error| AppError::Repository(error.to_string()))).transpose()
+            .map(|row| scryer_codec::json::from_str(&row.text("summary_json")?).map_err(|error| AppError::Repository(error.to_string()))).transpose()
     }
 
     async fn create_location_operation(

@@ -2,9 +2,9 @@
 //!
 //! Keep every selected operation within SMG's general limits: at most 100 root
 //! fields, 100 aggregate requested `series`/`movie`/`metadataBulk` items, and
-//! 10,000 default unweighted gqlgen complexity units. The three discovery
-//! roots (`discoverPublicFeed`, `titleRecommendations`, and
-//! `collectionCompletions`) share a combined limit of 10 root fields.
+//! 10,000 default unweighted gqlgen complexity units. The discovery
+//! roots `discoverPublicFeed` and `titleRecommendations` share a combined
+//! limit of 10 root fields.
 //!
 //! Synchronous discovery subject lists are capped at 5,000, except the
 //! library graph, which carries up to 10,000 subjects. Snapshot and context
@@ -38,8 +38,9 @@ pub const DISCOVER_PUBLIC_FEED_QUERY: &str =
     include_str!("metadata_gateway/discover_public_feed.graphql");
 pub const TITLE_RECOMMENDATIONS_QUERY: &str =
     include_str!("metadata_gateway/title_recommendations.graphql");
-pub const COLLECTION_COMPLETIONS_QUERY: &str =
-    include_str!("metadata_gateway/collection_completions.graphql");
+pub const TITLE_TRAILERS_QUERY: &str = include_str!("metadata_gateway/title_trailers.graphql");
+pub const TITLE_WATCH_PROVIDERS_QUERY: &str =
+    include_str!("metadata_gateway/title_watch_providers.graphql");
 pub const LIBRARY_GRAPH_QUERY: &str = include_str!("metadata_gateway/library_graph.graphql");
 pub const SUBMIT_DISCOVERY_CONTEXT_SNAPSHOT_QUERY: &str =
     include_str!("metadata_gateway/submit_discovery_context_snapshot.graphql");

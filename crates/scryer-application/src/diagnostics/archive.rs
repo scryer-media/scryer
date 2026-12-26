@@ -136,7 +136,7 @@ pub(crate) fn build(sanitizer: &Sanitizer, inputs: ArchiveInputs) -> AppResult<V
 
     let summary_bytes = match guarded(|| {
         sanitizer.json_values(&mut summary);
-        serde_json::to_vec_pretty(&summary)
+        scryer_codec::json::to_vec_pretty(&summary)
     }) {
         Some(Ok(bytes)) => Some(bytes),
         _ => {
@@ -147,7 +147,7 @@ pub(crate) fn build(sanitizer: &Sanitizer, inputs: ArchiveInputs) -> AppResult<V
     let mut environment = Value::Object(environment);
     let environment_bytes = match guarded(|| {
         sanitizer.json_values(&mut environment);
-        serde_json::to_vec_pretty(&environment)
+        scryer_codec::json::to_vec_pretty(&environment)
     }) {
         Some(Ok(bytes)) => Some(bytes),
         _ => {
@@ -183,7 +183,7 @@ pub(crate) fn build(sanitizer: &Sanitizer, inputs: ArchiveInputs) -> AppResult<V
             sanitizer,
         );
         sanitizer.json_values(&mut manifest);
-        let manifest_bytes = serde_json::to_vec_pretty(&manifest)
+        let manifest_bytes = scryer_codec::json::to_vec_pretty(&manifest)
             .map_err(|error| AppError::Repository(format!("diagnostics manifest: {error}")))?;
         members.insert(0, (MEMBER_MANIFEST, manifest_bytes));
 

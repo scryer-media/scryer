@@ -1,7 +1,9 @@
 import {
   TRANSCODE_WORKER_FIELDS,
+  TRANSCODE_WORKER_SCHEDULE_FIELDS,
   type TranscodeExecutorThreads,
   type TranscodeWorker,
+  type TranscodeWorkerSchedule,
 } from "@/lib/graphql/transcoding";
 
 /**
@@ -22,6 +24,8 @@ export type TranscodeSshHost = {
   createdAt: string;
   updatedAt: string;
   cpuThreads: TranscodeExecutorThreads;
+  /** When its worker may run jobs; there before the worker first starts. */
+  schedule: TranscodeWorkerSchedule;
   /** The worker Scryer started on the host, once it has started there. */
   worker: TranscodeWorker | null;
   /** Why the worker last ended with a failure, as a stable code. */
@@ -53,7 +57,7 @@ const SSH_HOST_FIELDS = `
     isEnabled
     createdAt
     updatedAt
-    cpuThreads { mode count }
+    cpuThreads { mode count }${TRANSCODE_WORKER_SCHEDULE_FIELDS}
     worker {${TRANSCODE_WORKER_FIELDS}
     }
     workerExitReason

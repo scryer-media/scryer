@@ -1,4 +1,4 @@
-//! Store round-trips for the media-server watch-signal tables (RFC 137 §7.3).
+//! Store round-trips for the media-server watch-signal tables.
 //!
 //! The invariant under test is the generation swap: a sweep's rows survive, and
 //! anything the sweep did not report disappears. That behaviour is the only
@@ -292,7 +292,7 @@ async fn an_unmapped_observation_is_stored_and_stays_out_of_every_title_read() {
         )
         .await
         .expect("sweep");
-    // Retained (RFC identity-mapping rule 4) …
+    // Retained (identity-mapping rule 4) …
     assert_eq!(written, 1);
     // … but attributed to nothing, so no subject read can pick it up.
     assert!(

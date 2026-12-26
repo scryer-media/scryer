@@ -1,58 +1,33 @@
 //! The transcode record: what a transcode was made with.
-
-use async_graphql::{Enum, ID, SimpleObject};
-use scryer_application::transcoding::content::{ContentClassification, ContentType};
-use scryer_application::transcoding::jobs::plan::{
-    PassPreset, PassRate, PlannedBitDepth, PlannedQuality, TranscodePass,
-};
-use scryer_application::transcoding::record::{
-    ArgumentsOrigin, EncoderInput, FfmpegDistribution, HdrOutcome, PresetSource, ProfileSnapshot,
-    RecordChoices, RecordExecutor, ToolIdentity, TranscodeRecord,
-};
-use scryer_application::transcoding::tuning::{TuningChange, TuningSkip};
-use scryer_interface_media::types::Long;
-
+use crate::resolve::*;
 use crate::transcode_jobs::TranscodeJobNoticePayload;
 use crate::transcode_profiles::{
     TranscodeAudioPayload, TranscodeExpert, TranscodeLevelValue, TranscodeProfileKindValue,
     TranscodeQualityPresetValue, TranscodeVideoPayload,
 };
+use graphql_turbo::{Enum, ID, SimpleObject};
+use scryer_interface_media::types::Long;
 
 /// The profile a transcode was planned from, as it stood when it was queued.
 #[derive(SimpleObject)]
 #[graphql(name = "TranscodeRecordProfile")]
 pub struct TranscodeRecordProfilePayload {
     /// The profile's id.
-    profile_id: ID,
+    pub(crate) profile_id: ID,
     /// Its name then.
-    name: String,
+    pub(crate) name: String,
     /// Encode, or Remux.
-    kind: TranscodeProfileKindValue,
+    pub(crate) kind: TranscodeProfileKindValue,
     /// How many settings it exposed; null for Remux.
-    level: Option<TranscodeLevelValue>,
+    pub(crate) level: Option<TranscodeLevelValue>,
     /// Null when the video is copied unchanged.
-    video: Option<TranscodeVideoPayload>,
+    pub(crate) video: Option<TranscodeVideoPayload>,
     /// Null when every audio track is copied unchanged.
-    audio: Option<TranscodeAudioPayload>,
+    pub(crate) audio: Option<TranscodeAudioPayload>,
     /// Its Expert ffmpeg arguments then.
-    expert: Option<TranscodeExpert>,
+    pub(crate) expert: Option<TranscodeExpert>,
     /// Its revision then.
-    revision: Long,
-}
-
-impl From<ProfileSnapshot> for TranscodeRecordProfilePayload {
-    fn from(value: ProfileSnapshot) -> Self {
-        Self {
-            profile_id: ID(value.profile_id),
-            name: value.name,
-            kind: value.kind.into(),
-            level: value.level.map(Into::into),
-            video: value.video.map(Into::into),
-            audio: value.audio.map(Into::into),
-            expert: value.expert.map(Into::into),
-            revision: Long(value.revision),
-        }
-    }
+    pub(crate) revision: Long,
 }
 
 /// How the profile's quality was given.
@@ -72,33 +47,11 @@ pub enum TranscodeRecordQualityKind {
 #[graphql(name = "TranscodeRecordQuality")]
 pub struct TranscodeRecordQualityPayload {
     /// How the quality was given.
-    kind: TranscodeRecordQualityKind,
+    pub(crate) kind: TranscodeRecordQualityKind,
     /// With `PRESET`.
-    preset: Option<TranscodeQualityPresetValue>,
+    pub(crate) preset: Option<TranscodeQualityPresetValue>,
     /// With `SCALE` and `FACTOR`.
-    value: Option<i32>,
-}
-
-impl From<PlannedQuality> for TranscodeRecordQualityPayload {
-    fn from(value: PlannedQuality) -> Self {
-        match value {
-            PlannedQuality::Preset { preset } => Self {
-                kind: TranscodeRecordQualityKind::Preset,
-                preset: Some(preset.into()),
-                value: None,
-            },
-            PlannedQuality::Scale { value } => Self {
-                kind: TranscodeRecordQualityKind::Scale,
-                preset: None,
-                value: Some(i32::from(value)),
-            },
-            PlannedQuality::Factor { value } => Self {
-                kind: TranscodeRecordQualityKind::Factor,
-                preset: None,
-                value: Some(i32::from(value)),
-            },
-        }
-    }
+    pub(crate) value: Option<i32>,
 }
 
 /// The encoder's rate control.
@@ -120,26 +73,9 @@ pub enum TranscodeRecordRateKind {
 #[graphql(name = "TranscodeRecordRate")]
 pub struct TranscodeRecordRatePayload {
     /// The rate control.
-    kind: TranscodeRecordRateKind,
+    pub(crate) kind: TranscodeRecordRateKind,
     /// Its value: the factor, the quantizer, or bits per second.
-    value: Long,
-}
-
-impl From<PassRate> for TranscodeRecordRatePayload {
-    fn from(value: PassRate) -> Self {
-        let (kind, value) = match value {
-            PassRate::Crf { value } => (TranscodeRecordRateKind::Crf, i64::from(value)),
-            PassRate::Cq { value } => (TranscodeRecordRateKind::Cq, i64::from(value)),
-            PassRate::Quality { value } => (TranscodeRecordRateKind::Quality, i64::from(value)),
-            PassRate::Bitrate { bits_per_second } => {
-                (TranscodeRecordRateKind::Bitrate, i64::from(bits_per_second))
-            }
-        };
-        Self {
-            kind,
-            value: Long(value),
-        }
-    }
+    pub(crate) value: Long,
 }
 
 /// Where a speed preset came from.
@@ -150,15 +86,6 @@ pub enum TranscodeRecordPresetSource {
     Profile,
     /// The encoder's default for the profile's effort.
     EffortDefault,
-}
-
-impl From<PresetSource> for TranscodeRecordPresetSource {
-    fn from(value: PresetSource) -> Self {
-        match value {
-            PresetSource::Profile => Self::Profile,
-            PresetSource::EffortDefault => Self::EffortDefault,
-        }
-    }
 }
 
 /// What became of the source's HDR.
@@ -177,15 +104,26 @@ pub enum TranscodeRecordHdr {
     ToneMapped,
 }
 
-impl From<HdrOutcome> for TranscodeRecordHdr {
-    fn from(value: HdrOutcome) -> Self {
-        match value {
-            HdrOutcome::Sdr => Self::Sdr,
-            HdrOutcome::Kept => Self::Kept,
-            HdrOutcome::KeptWithoutMetadata => Self::KeptWithoutMetadata,
-            HdrOutcome::ToneMapped => Self::ToneMapped,
-        }
-    }
+/// What the worker's samples of the source's pictures found, and so what
+/// the encode did with its fields.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(name = "TranscodeRecordFields")]
+pub enum TranscodeRecordFields {
+    /// Whole frames: nothing was done.
+    Progressive,
+    /// Film flagged for 3:2 pulldown: its frames are whole. `filmRate` says
+    /// what became of its rate; when that is null, nothing was done.
+    SoftTelecine,
+    /// Film with the pulldown in its pictures: inverse telecined to film
+    /// rate.
+    HardTelecine,
+    /// Interlaced video: deinterlaced at field rate.
+    Interlaced,
+    /// Telecined film and interlaced video, or too little to tell:
+    /// deinterlaced at field rate.
+    Mixed,
+    /// A class this version does not know.
+    Unknown,
 }
 
 /// The depth an encode writes.
@@ -198,16 +136,6 @@ pub enum TranscodeRecordBitDepth {
     Eight,
     /// 10 bits.
     Ten,
-}
-
-impl From<PlannedBitDepth> for TranscodeRecordBitDepth {
-    fn from(value: PlannedBitDepth) -> Self {
-        match value {
-            PlannedBitDepth::Source => Self::Source,
-            PlannedBitDepth::Eight => Self::Eight,
-            PlannedBitDepth::Ten => Self::Ten,
-        }
-    }
 }
 
 /// The kind of picture a title was classified as, for choosing encoder
@@ -225,34 +153,14 @@ pub enum TranscodeRecordContentType {
     Standard,
 }
 
-impl From<ContentType> for TranscodeRecordContentType {
-    fn from(value: ContentType) -> Self {
-        match value {
-            ContentType::Anime => Self::Anime,
-            ContentType::Animation => Self::Animation,
-            ContentType::Action => Self::Action,
-            ContentType::Standard => Self::Standard,
-        }
-    }
-}
-
 /// The title's content type, read when the transcode was queued.
 #[derive(SimpleObject)]
 #[graphql(name = "TranscodeRecordContent")]
 pub struct TranscodeRecordContentPayload {
     /// The content type.
-    content_type: TranscodeRecordContentType,
+    pub(crate) content_type: TranscodeRecordContentType,
     /// The codes of what decided it, as `TRANSCODE_CONTENT_FACET_ANIME`.
-    evidence: Vec<String>,
-}
-
-impl From<ContentClassification> for TranscodeRecordContentPayload {
-    fn from(value: ContentClassification) -> Self {
-        Self {
-            content_type: value.content_type.into(),
-            evidence: value.evidence,
-        }
-    }
+    pub(crate) evidence: Vec<String>,
 }
 
 /// An encoder setting chosen for the title's content type.
@@ -260,24 +168,13 @@ impl From<ContentClassification> for TranscodeRecordContentPayload {
 #[graphql(name = "TranscodeRecordTuningChange")]
 pub struct TranscodeRecordTuningChangePayload {
     /// The setting's stable name, as `x265.tune`.
-    setting: String,
+    pub(crate) setting: String,
     /// Its value before; null when the pass left it to the encoder.
-    before: Option<String>,
+    pub(crate) before: Option<String>,
     /// Its value as the encoder spells it.
-    after: String,
+    pub(crate) after: String,
     /// The version of the table the change came from.
-    table_version: i32,
-}
-
-impl From<TuningChange> for TranscodeRecordTuningChangePayload {
-    fn from(value: TuningChange) -> Self {
-        Self {
-            setting: value.setting,
-            before: value.before,
-            after: value.after,
-            table_version: i32::try_from(value.table_version).unwrap_or(i32::MAX),
-        }
-    }
+    pub(crate) table_version: i32,
 }
 
 /// A setting chosen for the content type that the run left out.
@@ -285,18 +182,9 @@ impl From<TuningChange> for TranscodeRecordTuningChangePayload {
 #[graphql(name = "TranscodeRecordTuningSkip")]
 pub struct TranscodeRecordTuningSkipPayload {
     /// The setting's stable name, as `svtav1.variance-boost-strength`.
-    setting: String,
+    pub(crate) setting: String,
     /// Why it was left out, as `TRANSCODE_TUNING_NOT_SCRYER_FFMPEG`.
-    reason: String,
-}
-
-impl From<TuningSkip> for TranscodeRecordTuningSkipPayload {
-    fn from(value: TuningSkip) -> Self {
-        Self {
-            setting: value.setting,
-            reason: value.reason,
-        }
-    }
+    pub(crate) reason: String,
 }
 
 /// The choices Scryer made that the profile did not spell out.
@@ -305,68 +193,41 @@ impl From<TuningSkip> for TranscodeRecordTuningSkipPayload {
 pub struct TranscodeRecordChoicesPayload {
     /// ffmpeg's name for the encoder chosen for the run, as `libsvtav1`;
     /// null before a run starts or when the video is copied.
-    encoder: Option<String>,
+    pub(crate) encoder: Option<String>,
     /// The quality the profile asked for.
-    quality: Option<TranscodeRecordQualityPayload>,
+    pub(crate) quality: Option<TranscodeRecordQualityPayload>,
     /// That quality in the chosen encoder's rate control.
-    rate: Option<TranscodeRecordRatePayload>,
+    pub(crate) rate: Option<TranscodeRecordRatePayload>,
     /// The speed preset in the encoder's own words, as `4` or `slow`.
-    preset: Option<String>,
+    pub(crate) preset: Option<String>,
     /// Where the preset came from.
-    preset_source: Option<TranscodeRecordPresetSource>,
+    pub(crate) preset_source: Option<TranscodeRecordPresetSource>,
     /// What became of the source's HDR.
-    hdr: Option<TranscodeRecordHdr>,
+    pub(crate) hdr: Option<TranscodeRecordHdr>,
+    /// What the worker found the source's pictures to be when it sampled
+    /// them, and so what the encode did with its fields; null when it did
+    /// not sample them.
+    pub(crate) fields: Option<TranscodeRecordFields>,
+    /// Whether film flagged for 3:2 pulldown was given film's rate; null
+    /// when the source was not such film or the run did not ask.
+    pub(crate) film_rate: Option<TranscodeRecordFilmRatePayload>,
     /// The depth the encode writes.
-    bit_depth: Option<TranscodeRecordBitDepth>,
+    pub(crate) bit_depth: Option<TranscodeRecordBitDepth>,
     /// The source's depth, when the analysis read it.
-    source_bit_depth: Option<i32>,
+    pub(crate) source_bit_depth: Option<i32>,
     /// What the output will not carry from the source.
-    notices: Vec<TranscodeJobNoticePayload>,
+    pub(crate) notices: Vec<TranscodeJobNoticePayload>,
     /// The title's content type; null when its title was not found.
-    content: Option<TranscodeRecordContentPayload>,
+    pub(crate) content: Option<TranscodeRecordContentPayload>,
     /// The encoder settings chosen for the content type.
-    tuning: Vec<TranscodeRecordTuningChangePayload>,
+    pub(crate) tuning: Vec<TranscodeRecordTuningChangePayload>,
     /// The code saying why no setting was chosen for the content type, as
     /// `TRANSCODE_TUNING_NONE_FOR_CONTENT`; null when one was, or before a
     /// run starts.
-    tuning_none: Option<String>,
+    pub(crate) tuning_none: Option<String>,
     /// Settings chosen for the content type but left out of the run, each
     /// with the code saying why.
-    tuning_skipped: Vec<TranscodeRecordTuningSkipPayload>,
-}
-
-fn preset_words(preset: PassPreset) -> String {
-    match preset {
-        PassPreset::SvtAv1 { level } => level.to_string(),
-        PassPreset::Aom { cpu_used } => cpu_used.to_string(),
-        PassPreset::Nvenc { level } => format!("p{level}"),
-        PassPreset::X265 { speed } | PassPreset::X264 { speed } => serde_json::to_value(speed)
-            .ok()
-            .and_then(|value| value.as_str().map(str::to_string))
-            .unwrap_or_default(),
-    }
-}
-
-impl From<RecordChoices> for TranscodeRecordChoicesPayload {
-    fn from(value: RecordChoices) -> Self {
-        Self {
-            encoder: value
-                .encoder
-                .map(|encoder| encoder.ffmpeg_name().to_string()),
-            quality: value.quality.map(Into::into),
-            rate: value.rate.map(Into::into),
-            preset: value.preset.map(preset_words),
-            preset_source: value.preset_source.map(Into::into),
-            hdr: value.hdr.map(Into::into),
-            bit_depth: value.bit_depth.map(Into::into),
-            source_bit_depth: value.source_bit_depth.map(i32::from),
-            notices: value.notices.into_iter().map(Into::into).collect(),
-            content: value.content.map(Into::into),
-            tuning: value.tuning.into_iter().map(Into::into).collect(),
-            tuning_none: value.tuning_none,
-            tuning_skipped: value.tuning_skipped.into_iter().map(Into::into).collect(),
-        }
-    }
+    pub(crate) tuning_skipped: Vec<TranscodeRecordTuningSkipPayload>,
 }
 
 /// Where the recorded arguments come from.
@@ -384,56 +245,34 @@ pub enum TranscodeRecordArgumentsOrigin {
     NotReported,
 }
 
-impl From<ArgumentsOrigin> for TranscodeRecordArgumentsOrigin {
-    fn from(value: ArgumentsOrigin) -> Self {
-        match value {
-            ArgumentsOrigin::RunByScryer => Self::RunByScryer,
-            ArgumentsOrigin::AwaitingReport => Self::AwaitingReport,
-            ArgumentsOrigin::ReportedByWorker => Self::ReportedByWorker,
-            ArgumentsOrigin::NotReported => Self::NotReported,
-        }
-    }
-}
-
 /// What the encoder was given.
 #[derive(SimpleObject)]
 #[graphql(name = "TranscodeRecordInput", complex)]
 pub struct TranscodeRecordInputPayload {
     /// Where the arguments come from.
-    origin: TranscodeRecordArgumentsOrigin,
+    pub(crate) origin: TranscodeRecordArgumentsOrigin,
     /// ffmpeg's arguments without the program name, with `<source>` for the
     /// source and devices by id; null until the run's arguments are known,
     /// or when none could be built.
-    arguments: Option<Vec<String>>,
+    pub(crate) arguments: Option<Vec<String>>,
     /// The command builder's code when it refused the pass.
-    refused: Option<String>,
+    pub(crate) refused: Option<String>,
     /// Arguments or the pass were left out or shortened past the link's
     /// bounds.
-    cut: bool,
+    pub(crate) cut: bool,
+    #[cfg(feature = "resolvers")]
     #[graphql(skip)]
-    pass: Option<TranscodePass>,
+    pub(crate) pass: Option<TranscodePass>,
 }
 
-#[async_graphql::ComplexObject]
+#[graphql_turbo::ComplexObject]
 impl TranscodeRecordInputPayload {
     /// The pass the executor was sent, as JSON; null when it was too large
     /// to keep.
     async fn pass_json(&self) -> Option<String> {
         self.pass
             .as_ref()
-            .and_then(|pass| serde_json::to_string_pretty(pass).ok())
-    }
-}
-
-impl From<EncoderInput> for TranscodeRecordInputPayload {
-    fn from(value: EncoderInput) -> Self {
-        Self {
-            origin: value.origin.into(),
-            arguments: value.arguments,
-            refused: value.refused,
-            cut: value.cut,
-            pass: value.pass,
-        }
+            .and_then(|pass| scryer_codec::json::to_string_pretty(pass).ok())
     }
 }
 
@@ -447,16 +286,6 @@ pub enum TranscodeRecordExecutor {
     SshHost,
     /// A remote transcode worker.
     RemoteWorker,
-}
-
-impl From<RecordExecutor> for TranscodeRecordExecutor {
-    fn from(value: RecordExecutor) -> Self {
-        match value {
-            RecordExecutor::ScryerFfmpeg => Self::ScryerFfmpeg,
-            RecordExecutor::SshHost => Self::SshHost,
-            RecordExecutor::RemoteWorker => Self::RemoteWorker,
-        }
-    }
 }
 
 /// Which ffmpeg build ran the pass.
@@ -479,68 +308,30 @@ pub enum TranscodeRecordFfmpegDistribution {
     Unknown,
 }
 
-impl From<FfmpegDistribution> for TranscodeRecordFfmpegDistribution {
-    fn from(value: FfmpegDistribution) -> Self {
-        match value {
-            FfmpegDistribution::ScryerManaged => Self::ScryerManaged,
-            FfmpegDistribution::ScryerFork => Self::ScryerFork,
-            FfmpegDistribution::Bundled => Self::Bundled,
-            FfmpegDistribution::Operator => Self::Operator,
-            FfmpegDistribution::Path => Self::Path,
-            FfmpegDistribution::Jellyfin => Self::Jellyfin,
-            FfmpegDistribution::Unknown => Self::Unknown,
-        }
-    }
-}
-
 /// The tools that ran the pass.
 #[derive(SimpleObject)]
 #[graphql(name = "TranscodeRecordTool")]
 pub struct TranscodeRecordToolPayload {
     /// The kind of executor.
-    executor: TranscodeRecordExecutor,
+    pub(crate) executor: TranscodeRecordExecutor,
     /// The id of the worker that ran it, which may since have been removed.
     /// Null for a run from before Scryer kept it.
-    worker_id: Option<ID>,
+    pub(crate) worker_id: Option<ID>,
     /// The worker's name when it ran it. Null for a run from before Scryer
     /// kept it.
-    worker_name: Option<String>,
+    pub(crate) worker_name: Option<String>,
     /// ffmpeg's name for the video encoder library, as `libsvtav1`.
-    encoder_library: Option<String>,
+    pub(crate) encoder_library: Option<String>,
     /// ffmpeg's version line as the executor reported it.
-    ffmpeg_version: Option<String>,
+    pub(crate) ffmpeg_version: Option<String>,
     /// The ffmpeg release, as `8.1`.
-    ffmpeg_release: Option<String>,
+    pub(crate) ffmpeg_release: Option<String>,
     /// Which ffmpeg build ran it.
-    distribution: TranscodeRecordFfmpegDistribution,
+    pub(crate) distribution: TranscodeRecordFfmpegDistribution,
     /// The scryer-ffmpeg release tag, as `n9.1-scryer.3`.
-    fork_release_tag: Option<String>,
+    pub(crate) fork_release_tag: Option<String>,
     /// The fix level of a scryer-ffmpeg build.
-    fork_level: Option<i32>,
-}
-
-impl From<ToolIdentity> for TranscodeRecordToolPayload {
-    fn from(value: ToolIdentity) -> Self {
-        let (worker_id, worker_name) = value
-            .worker
-            .map(|worker| (ID(worker.id), worker.name))
-            .unzip();
-        Self {
-            executor: value.executor.into(),
-            worker_id,
-            worker_name,
-            encoder_library: value.encoder_library,
-            ffmpeg_version: value.ffmpeg_version,
-            ffmpeg_release: value
-                .ffmpeg_release
-                .map(|release| format!("{}.{}", release.major, release.minor)),
-            distribution: value.distribution.into(),
-            fork_release_tag: value.fork_release_tag,
-            fork_level: value
-                .fork_level
-                .map(|level| i32::try_from(level).unwrap_or(i32::MAX)),
-        }
-    }
+    pub(crate) fork_level: Option<i32>,
 }
 
 /// What a transcode was made with: the profile as it was queued, the
@@ -549,25 +340,61 @@ impl From<ToolIdentity> for TranscodeRecordToolPayload {
 #[graphql(name = "TranscodeRecord")]
 pub struct TranscodeRecordPayload {
     /// The job's run the record was written for; 0 before the first.
-    run: Long,
+    pub(crate) run: Long,
     /// The profile as it was queued.
-    profile: TranscodeRecordProfilePayload,
+    pub(crate) profile: TranscodeRecordProfilePayload,
     /// The choices Scryer made.
-    choices: TranscodeRecordChoicesPayload,
+    pub(crate) choices: TranscodeRecordChoicesPayload,
     /// Null until a run starts.
-    input: Option<TranscodeRecordInputPayload>,
+    pub(crate) input: Option<TranscodeRecordInputPayload>,
     /// Null until a run starts.
-    tool: Option<TranscodeRecordToolPayload>,
+    pub(crate) tool: Option<TranscodeRecordToolPayload>,
 }
 
-impl From<TranscodeRecord> for TranscodeRecordPayload {
-    fn from(value: TranscodeRecord) -> Self {
-        Self {
-            run: Long(i64::from(value.run)),
-            profile: value.profile.into(),
-            choices: value.choices.into(),
-            input: value.input.map(Into::into),
-            tool: value.tool.map(Into::into),
-        }
-    }
+/// Whether film flagged for 3:2 pulldown was given film's rate.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(name = "TranscodeRecordFilmRateKind")]
+pub enum TranscodeRecordFilmRateKind {
+    /// Every frame fits film's rate, and the encode has it.
+    Applied,
+    /// The encode kept the source's own times.
+    Kept,
+    /// An outcome this version does not know.
+    Unknown,
+}
+
+/// Why flagged film kept its own times.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(name = "TranscodeRecordFilmRateKept")]
+pub enum TranscodeRecordFilmRateKept {
+    /// The source's first frame has no time to count from.
+    NoFirstFrame,
+    /// A frame has no time.
+    NoTime,
+    /// A frame is not shown for 2 or 3 fields.
+    UnevenStep,
+    /// A frame is too far from where film's rate would put it.
+    OffRate,
+    /// ffmpeg gave no frame times that read.
+    Unread,
+    /// Reading every frame's time took longer than the worker allows.
+    OutOfTime,
+    /// The pass was a comparison, which keeps its copy's times.
+    Comparison,
+    /// A reason this version does not know.
+    Unknown,
+}
+
+/// What became of film flagged for 3:2 pulldown when the run asked its
+/// worker for film's rate.
+#[derive(SimpleObject)]
+#[graphql(name = "TranscodeRecordFilmRate")]
+pub struct TranscodeRecordFilmRatePayload {
+    /// What became of its rate.
+    pub(crate) kind: TranscodeRecordFilmRateKind,
+    /// Why the source's times were kept; null otherwise.
+    pub(crate) kept_reason: Option<TranscodeRecordFilmRateKept>,
+    /// The frame that decided it, counted from 0; null when no one frame
+    /// did.
+    pub(crate) frame: Option<Long>,
 }

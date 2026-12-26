@@ -1,6 +1,8 @@
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
+use scryer_application::reason_codes::StoredReason;
 use scryer_application::transcode_profiles::TranscodeOriginal;
+use scryer_application::transcoding::jobs::refusal::StoredTranscodeReason;
 use scryer_application::transcoding::jobs::{
     TranscodeExecutorKind, TranscodeJob, TranscodeJobFailure, TranscodeJobFilter,
     TranscodeJobRepository, TranscodeJobState, TranscodeJobSubjectIds, TranscodeLedger,
@@ -13,9 +15,9 @@ use scryer_domain::MediaFacet;
 
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore, repo_err};
 
-const JOB_COLUMNS: &str = "id, media_file_id, import_id, title_id, facet, episode_id, profile_id, profile_revision, \
+const JOB_COLUMNS: &str = "id, media_file_id, import_id, disc_title_id, optical_import_id, title_id, facet, episode_id, profile_id, profile_revision, \
      executor, state, worker_id, run, failed_runs, confirmed_segments, plan_json, ledger_json, \
-     disc_json, source_path, source_size, output_path, output_size, output_blake3, reason, \
+     disc_json, optical_json, source_path, source_size, output_path, output_size, output_blake3, reason, \
      reason_facts_json, detail, failure_pass_end, failure_exit_code, job_run_id, queued_by, \
      queued_at, started_at, updated_at, finished_at, original_choice, started_by, \
      started_by_ref_id, placement_settle";
@@ -53,7 +55,7 @@ impl TranscodeJobStore {
 }
 
 fn json<T: serde::Serialize>(value: &T, what: &str) -> AppResult<String> {
-    serde_json::to_string(value)
+    scryer_codec::json::to_string(value)
         .map_err(|error| repo_err(format!("could not encode {what}: {error}")))
 }
 
@@ -63,11 +65,15 @@ fn opt_u64(value: Option<u64>) -> SqlArg {
 
 /// Every column but the id, the subject and the queue time, in the order
 /// [`UPDATE_TEMPLATE`] binds them.
+///
+/// An optical read has no profile and no catalog source: those columns are
+/// NULL for it, and its drive and files go in `optical_json`.
 fn mutable_args(job: &TranscodeJob) -> AppResult<Vec<SqlArg>> {
+    let catalog = job.subject.optical_import_id().is_none();
     Ok(vec![
         SqlArg::Text(job.title_id.clone()),
         SqlArg::OptText(job.episode_id.clone()),
-        SqlArg::Text(job.profile_id.clone()),
+        SqlArg::OptText(catalog.then(|| job.profile_id.clone())),
         SqlArg::I64(job.profile_revision),
         SqlArg::Text(job.executor.as_str().to_string()),
         SqlArg::Text(job.state.as_str().to_string()),
@@ -83,15 +89,25 @@ fn mutable_args(job: &TranscodeJob) -> AppResult<Vec<SqlArg>> {
                 .map(|disc| json(disc, "a disc job's title"))
                 .transpose()?,
         ),
-        SqlArg::Text(job.source_path.clone()),
-        SqlArg::I64(i64::try_from(job.source_size).unwrap_or(i64::MAX)),
+        SqlArg::OptText(
+            job.optical
+                .as_ref()
+                .map(|read| json(read, "an optical read"))
+                .transpose()?,
+        ),
+        SqlArg::OptText(catalog.then(|| job.source_path.clone())),
+        SqlArg::OptI64(catalog.then(|| i64::try_from(job.source_size).unwrap_or(i64::MAX))),
         SqlArg::OptText(job.output_path.clone()),
         opt_u64(job.output_size),
         SqlArg::OptText(job.output_blake3.clone()),
-        SqlArg::OptText(job.reason.clone()),
+        SqlArg::OptText(job.reason.as_ref().map(|reason| reason.code().to_string())),
         SqlArg::OptText(facts_to_stored(&job.reason_facts)),
         SqlArg::OptText(job.detail.clone()),
-        SqlArg::OptText(job.failure.as_ref().map(|failure| failure.pass_end.clone())),
+        SqlArg::OptText(
+            job.failure
+                .as_ref()
+                .map(|failure| failure.pass_end.code().to_string()),
+        ),
         SqlArg::OptI32(job.failure.as_ref().and_then(|failure| failure.exit_code)),
         SqlArg::OptText(job.job_run_id.clone()),
         SqlArg::OptText(job.queued_by.clone()),
@@ -106,15 +122,15 @@ fn mutable_args(job: &TranscodeJob) -> AppResult<Vec<SqlArg>> {
 /// ended: the unique indexes on open jobs per media file and per import
 /// refuse a second one, and the insert then writes nothing.
 const INSERT_IF_NONE_OPEN: &str = "INSERT INTO transcode_jobs (
-                 id, media_file_id, import_id, queued_at, title_id, episode_id, profile_id,
+                 id, media_file_id, import_id, disc_title_id, optical_import_id, queued_at, title_id, episode_id, profile_id,
                  profile_revision, executor, state, worker_id, run, failed_runs,
-                 confirmed_segments, plan_json, ledger_json, disc_json, source_path, source_size,
+                 confirmed_segments, plan_json, ledger_json, disc_json, optical_json, source_path, source_size,
                  output_path, output_size, output_blake3, reason, reason_facts_json, detail,
                  failure_pass_end, failure_exit_code, job_run_id, queued_by, started_at,
                  updated_at, finished_at, placement_settle, original_choice, started_by, started_by_ref_id, facet
-             ) VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
+             ) VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
                        {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
-                       {}, {})
+                       {}, {}, {}, {})
              ON CONFLICT DO NOTHING";
 
 /// The arguments of [`INSERT_IF_NONE_OPEN`] for a job. The original-file
@@ -124,6 +140,8 @@ fn insert_args(job: &TranscodeJob) -> AppResult<Vec<SqlArg>> {
         SqlArg::Text(job.id.clone()),
         SqlArg::OptText(job.subject.media_file_id().map(str::to_string)),
         SqlArg::OptText(job.subject.import_id().map(str::to_string)),
+        SqlArg::OptText(job.subject.disc_title_id().map(str::to_string)),
+        SqlArg::OptText(job.subject.optical_import_id().map(str::to_string)),
         SqlArg::Timestamp(job.queued_at),
     ];
     args.extend(mutable_args(job)?);
@@ -141,7 +159,7 @@ fn insert_args(job: &TranscodeJob) -> AppResult<Vec<SqlArg>> {
 const UPDATE_TEMPLATE: &str = "UPDATE transcode_jobs SET
      title_id = {}, episode_id = {}, profile_id = {}, profile_revision = {}, executor = {},
      state = {}, worker_id = {}, run = {}, failed_runs = {}, confirmed_segments = {},
-     plan_json = {}, ledger_json = {}, disc_json = {}, source_path = {}, source_size = {}, output_path = {},
+     plan_json = {}, ledger_json = {}, disc_json = {}, optical_json = {}, source_path = {}, source_size = {}, output_path = {},
      output_size = {}, output_blake3 = {}, reason = {}, reason_facts_json = {}, detail = {},
      failure_pass_end = {}, failure_exit_code = {}, job_run_id = {}, queued_by = {}, started_at = {}, updated_at = {}, finished_at = {}, placement_settle = {}
      WHERE id = {}";
@@ -151,7 +169,7 @@ const UPDATE_TEMPLATE: &str = "UPDATE transcode_jobs SET
 const UPDATE_WITH_RECORD_TEMPLATE: &str = "UPDATE transcode_jobs SET
      title_id = {}, episode_id = {}, profile_id = {}, profile_revision = {}, executor = {},
      state = {}, worker_id = {}, run = {}, failed_runs = {}, confirmed_segments = {},
-     plan_json = {}, ledger_json = {}, disc_json = {}, source_path = {}, source_size = {}, output_path = {},
+     plan_json = {}, ledger_json = {}, disc_json = {}, optical_json = {}, source_path = {}, source_size = {}, output_path = {},
      output_size = {}, output_blake3 = {}, reason = {}, reason_facts_json = {}, detail = {},
      failure_pass_end = {}, failure_exit_code = {}, job_run_id = {}, queued_by = {}, started_at = {}, updated_at = {}, finished_at = {}, placement_settle = {},
      record_json = {}, record_arguments_json = NULL, record_report_json = NULL
@@ -381,7 +399,7 @@ impl TranscodeJobRepository for TranscodeJobStore {
         SqlRuntime::fetch_all(
             self.datastore.read_exec(),
             &format!(
-                "SELECT id, media_file_id, import_id, title_id, episode_id, state, reason,
+                "SELECT id, media_file_id, import_id, disc_title_id, optical_import_id, title_id, episode_id, state, reason,
                         reason_facts_json, queued_by, queued_at, started_by
                  FROM transcode_jobs
                  WHERE job_run_id IS NULL AND state IN {WAITING_STATES} {by_user}
@@ -688,12 +706,12 @@ impl TranscodeJobRepository for TranscodeJobStore {
         let Some(stored) = row.opt_text("record_json")? else {
             return Ok(None);
         };
-        let record: TranscodeRecord = serde_json::from_str(&stored)
+        let record: TranscodeRecord = scryer_codec::json::from_str(&stored)
             .map_err(|error| repo_err(format!("could not decode a transcode record: {error}")))?;
         let arguments = row
             .opt_text("record_arguments_json")?
             .map(|kept| {
-                serde_json::from_str::<RunArguments>(&kept).map_err(|error| {
+                scryer_codec::json::from_str::<RunArguments>(&kept).map_err(|error| {
                     repo_err(format!(
                         "could not decode a transcode run's arguments: {error}"
                     ))
@@ -703,7 +721,7 @@ impl TranscodeJobRepository for TranscodeJobStore {
         let report = row
             .opt_text("record_report_json")?
             .map(|kept| {
-                serde_json::from_str::<RunReport>(&kept).map_err(|error| {
+                scryer_codec::json::from_str::<RunReport>(&kept).map_err(|error| {
                     repo_err(format!(
                         "could not decode a transcode worker's report: {error}"
                     ))
@@ -722,16 +740,32 @@ fn u32_column(row: &SqlRow, column: &str) -> AppResult<u32> {
     u32::try_from(value).map_err(|_| repo_err(format!("stored {column} {value} is out of range")))
 }
 
-/// A job's subject: its media file or its import, exactly one of which the
-/// table holds.
+/// A job's subject: its media file, its import or its optical import,
+/// exactly one of which the table holds.
 fn subject(row: &SqlRow) -> AppResult<TranscodeSubject> {
-    match (row.opt_text("media_file_id")?, row.opt_text("import_id")?) {
-        (Some(media_file_id), None) => Ok(TranscodeSubject::MediaFile { media_file_id }),
-        (None, Some(import_id)) => Ok(TranscodeSubject::DiscImport { import_id }),
+    match (
+        row.opt_text("media_file_id")?,
+        row.opt_text("import_id")?,
+        row.opt_text("optical_import_id")?,
+    ) {
+        (Some(media_file_id), None, None) => Ok(TranscodeSubject::MediaFile { media_file_id }),
+        (None, Some(import_id), None) => Ok(TranscodeSubject::DiscImport {
+            import_id,
+            disc_title_id: disc_title_id(row)?,
+        }),
+        (None, None, Some(optical_import_id)) => {
+            Ok(TranscodeSubject::OpticalDisc { optical_import_id })
+        }
         _ => Err(repo_err(
-            "a stored transcode job names neither or both of a media file and an import",
+            "a stored transcode job does not name exactly one of a media file, an import and an optical import",
         )),
     }
+}
+
+/// The disc title a disc import's job copies.
+fn disc_title_id(row: &SqlRow) -> AppResult<String> {
+    row.opt_text("disc_title_id")?
+        .ok_or_else(|| repo_err("a stored disc import job names no disc title"))
 }
 
 /// What queued a job, as the row stores it.
@@ -750,7 +784,10 @@ fn row_to_waiting_job(row: &SqlRow) -> AppResult<WaitingTranscodeJob> {
         episode_id: row.opt_text("episode_id")?,
         state: TranscodeJobState::from_stored(&state)
             .ok_or_else(|| repo_err(format!("unknown stored transcode job state {state:?}")))?,
-        reason: row.opt_text("reason")?,
+        reason: row
+            .opt_text("reason")?
+            .as_deref()
+            .map(StoredTranscodeReason::parse),
         reason_facts: facts_from_stored(row.opt_text("reason_facts_json")?.as_deref()),
         queued_by: row.opt_text("queued_by")?,
         queued_at: row.timestamp("queued_at")?,
@@ -765,8 +802,19 @@ fn row_to_job(row: &SqlRow) -> AppResult<TranscodeJob> {
     let state = row.text("state")?;
     let plan = row.text("plan_json")?;
     let facet = row.opt_text("facet")?;
+    let subject = subject(row)?;
+    // An optical read has no profile and no catalog source; any other job
+    // has both.
+    let catalog = subject.optical_import_id().is_none();
+    let catalog_text = |column: &str| -> AppResult<String> {
+        if catalog {
+            row.text(column)
+        } else {
+            Ok(row.opt_text(column)?.unwrap_or_default())
+        }
+    };
     Ok(TranscodeJob {
-        subject: subject(row)?,
+        subject,
         title_id: row.text("title_id")?,
         facet: facet
             .map(|facet| {
@@ -776,7 +824,7 @@ fn row_to_job(row: &SqlRow) -> AppResult<TranscodeJob> {
             })
             .transpose()?,
         episode_id: row.opt_text("episode_id")?,
-        profile_id: row.text("profile_id")?,
+        profile_id: catalog_text("profile_id")?,
         profile_revision: row.i64("profile_revision")?,
         executor: TranscodeExecutorKind::from_stored(&executor)
             .ok_or_else(|| repo_err(format!("unknown stored transcode executor {executor:?}")))?,
@@ -786,7 +834,7 @@ fn row_to_job(row: &SqlRow) -> AppResult<TranscodeJob> {
         run: u32_column(row, "run")?,
         failed_runs: u32_column(row, "failed_runs")?,
         confirmed_segments: u32_column(row, "confirmed_segments")?,
-        plan: serde_json::from_str(&plan).map_err(|error| {
+        plan: scryer_codec::json::from_str(&plan).map_err(|error| {
             repo_err(format!(
                 "transcode job {id} has a plan that does not decode: {error}"
             ))
@@ -795,33 +843,54 @@ fn row_to_job(row: &SqlRow) -> AppResult<TranscodeJob> {
         // over, which is what an empty ledger means.
         ledger: row
             .opt_text("ledger_json")?
-            .and_then(|json| serde_json::from_str(&json).ok())
+            .and_then(|json| scryer_codec::json::from_str(&json).ok())
             .unwrap_or_else(TranscodeLedger::default),
         disc: row
             .opt_text("disc_json")?
             .map(|disc| {
-                serde_json::from_str(&disc).map_err(|error| {
+                scryer_codec::json::from_str(&disc).map_err(|error| {
                     repo_err(format!(
                         "transcode job {id} has a disc title that does not decode: {error}"
                     ))
                 })
             })
             .transpose()?,
-        source_path: row.text("source_path")?,
-        source_size: u64::try_from(row.i64("source_size")?).unwrap_or(0),
+        optical: row
+            .opt_text("optical_json")?
+            .map(|read| {
+                scryer_application::transcoding::jobs::OpticalRead::from_stored(&read).map_err(
+                    |error| {
+                        repo_err(format!(
+                            "transcode job {id} has an optical read that does not decode: {error}"
+                        ))
+                    },
+                )
+            })
+            .transpose()?,
+        source_path: catalog_text("source_path")?,
+        source_size: if catalog {
+            u64::try_from(row.i64("source_size")?).unwrap_or(0)
+        } else {
+            row.opt_i64("source_size")?
+                .and_then(|size| u64::try_from(size).ok())
+                .unwrap_or(0)
+        },
         output_path: row.opt_text("output_path")?,
         output_size: row
             .opt_i64("output_size")?
             .and_then(|size| u64::try_from(size).ok()),
         output_blake3: row.opt_text("output_blake3")?,
-        reason: row.opt_text("reason")?,
+        reason: row
+            .opt_text("reason")?
+            .as_deref()
+            .map(StoredTranscodeReason::parse),
         reason_facts: facts_from_stored(row.opt_text("reason_facts_json")?.as_deref()),
         detail: row.opt_text("detail")?,
         failure: row
             .opt_text("failure_pass_end")?
             .map(|pass_end| -> AppResult<TranscodeJobFailure> {
                 Ok(TranscodeJobFailure {
-                    pass_end,
+                    pass_end: StoredReason::parse(&pass_end),
                     exit_code: row
                         .opt_i64("failure_exit_code")?
                         .and_then(|code| i32::try_from(code).ok()),

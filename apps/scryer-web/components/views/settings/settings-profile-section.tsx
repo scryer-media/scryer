@@ -30,6 +30,12 @@ import {
   externalAccountProviderLabel as providerLabel,
   isVisibleExternalAccountProvider,
 } from "@/lib/constants/integration-providers";
+import { useItemMenu } from "@/components/ui/item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
   useUiDateTimeFormat,
@@ -67,6 +73,10 @@ import {
   hiddenFacetsToUiSettings,
 } from "@/lib/facets/visibility";
 import { useInstanceDisabledFacets } from "@/lib/facets/use-facets";
+import {
+  useInstanceFeatures,
+  useInstanceFeaturesLoaded,
+} from "@/lib/context/instance-features-context";
 import type { UiSettingsFacet } from "@/lib/types/settings";
 import {
   PANEL_CLASS,
@@ -89,6 +99,11 @@ type Props = {
   hiddenFacets: UiSettingsFacet[];
   savingHiddenFacets: boolean;
   onHiddenFacetsChange: (value: UiSettingsFacet[]) => void;
+  discoveryShowAdult: boolean;
+  /** True until the saved settings are known. */
+  discoveryShowAdultDisabled: boolean;
+  savingDiscoveryShowAdult: boolean;
+  onDiscoveryShowAdultChange: (value: boolean) => void;
   currentPassword: string;
   newPassword: string;
   confirmPassword: string;
@@ -151,6 +166,11 @@ type Props = {
   onSubmitEmbyLink: (event: FormEvent<HTMLFormElement>) => void;
   onSubmitPlexLink: (event: FormEvent<HTMLFormElement>) => void;
   onUnlinkExternalAccount: (id: string) => void;
+  singleSignOnName?: string | null;
+  oidcLinkBusy?: boolean;
+  /** Why the last single sign-on link did not complete. */
+  oidcLinkFailure?: { reason: string; message: string } | null;
+  onStartOidcLink?: () => void;
 };
 
 function formatTimestamp(
@@ -222,6 +242,10 @@ function ServerAccountUsernameSelect({
 
 const PROFILE_CARD_CLASS = `${PANEL_CLASS} space-y-4 p-5`;
 const PROFILE_MUTED_TEXT_CLASS = "text-sm text-[var(--scry-muted3)]";
+const passkeyId = (passkey: PasskeySummary) => passkey.id;
+const oauthGrantId = (app: OAuthConnectedApp) => app.grantId;
+const linkedAccountId = (account: LinkedAccount) => account.id;
+
 const PROFILE_ROW_CARD_CLASS = `${PANEL_INSET_CLASS} flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between`;
 
 export function SettingsProfileCard({
@@ -257,6 +281,10 @@ export function SettingsProfileSection({
   hiddenFacets,
   savingHiddenFacets,
   onHiddenFacetsChange,
+  discoveryShowAdult,
+  discoveryShowAdultDisabled,
+  savingDiscoveryShowAdult,
+  onDiscoveryShowAdultChange,
   currentPassword,
   newPassword,
   confirmPassword,
@@ -318,8 +346,16 @@ export function SettingsProfileSection({
   onSubmitEmbyLink,
   onSubmitPlexLink,
   onUnlinkExternalAccount,
+  singleSignOnName = null,
+  oidcLinkBusy = false,
+  oidcLinkFailure = null,
+  onStartOidcLink,
 }: Props) {
   const t = useTranslate();
+  // While an administrator does not allow adult content the choice shows as off
+  // and cannot be turned on. What the user saved is kept.
+  const { adultContentAllowed } = useInstanceFeatures();
+  const instanceFeaturesLoaded = useInstanceFeaturesLoaded();
   const dateTimeFormat = useUiDateTimeFormat();
   const { resolvedTheme, theme } = useTheme();
   const [pendingTotpAction, setPendingTotpAction] =
@@ -375,9 +411,18 @@ export function SettingsProfileSection({
   const selectedLinkConnection = selectedLinkConnections.find(
     (connection) => connection.id === linkAccountConnectionId,
   );
-  const visibleLinkedAccounts = linkedAccounts.filter((account) =>
-    isVisibleExternalAccountProvider(account.provider),
+  const visibleLinkedAccounts = linkedAccounts.filter(
+    (account) =>
+      account.provider === "OIDC" ||
+      isVisibleExternalAccountProvider(account.provider),
   );
+  const oidcLinked = linkedAccounts.some(
+    (account) => account.provider === "OIDC",
+  );
+  const accountProviderLabel = (account: LinkedAccount) =>
+    account.provider === "OIDC"
+      ? (singleSignOnName ?? t("sso.title"))
+      : providerLabel(account.provider);
   const canSubmitJellyfinLink = canSubmitJellyfinLinkDraft({
     connectionId: linkAccountConnectionId,
     username: linkAccountUsername,
@@ -420,6 +465,62 @@ export function SettingsProfileSection({
       setSubmittedTotpAction(false);
     }
   }, [pendingTotpAction, submittedTotpAction, totpActionCode.length, totpBusy]);
+
+  const itemMenu = useItemMenu();
+  const passkeyMenuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: passkeys,
+    recordId: passkeyId,
+    contents: (passkey) => ({
+      name: passkey.friendlyName || t("profile.passkeyLabel"),
+      entries: [
+        {
+          kind: "action",
+          id: "delete",
+          label: t("label.delete"),
+          tone: "danger",
+          disabled: deletingPasskeyId === passkey.id,
+          onSelect: () => setPendingPasskeyDeletionId(passkey.id),
+        },
+      ],
+    }),
+  });
+  const oauthAppMenuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: oauthApps,
+    recordId: oauthGrantId,
+    contents: (app) => ({
+      name: app.clientName,
+      entries: [
+        {
+          kind: "action",
+          id: "revoke",
+          label: t("uiText.revoke"),
+          tone: "danger",
+          disabled: revokingOauthGrantId === app.grantId,
+          onSelect: () => onRevokeOauthApp(app.grantId),
+        },
+      ],
+    }),
+  });
+  const linkedAccountMenuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: visibleLinkedAccounts,
+    recordId: linkedAccountId,
+    contents: (account) => ({
+      name: `${accountProviderLabel(account)} · ${account.displayName || account.username}`,
+      entries: [
+        {
+          kind: "action",
+          id: "unlink",
+          label: t("profile.unlinkAccount"),
+          tone: "danger",
+          disabled: unlinkingAccountId === account.id,
+          onSelect: () => onUnlinkExternalAccount(account.id),
+        },
+      ],
+    }),
+  });
 
   return (
     <div
@@ -494,7 +595,7 @@ export function SettingsProfileSection({
                   disabled={savingHighlightColor !== null || appearanceSaving}
                   onClick={() => onSelectHighlightColor(preset.value)}
                   className={cn(
-                    "relative size-8 shrink-0 rounded-[9px] border-0 outline-none transition",
+                    "touch-target relative size-8 shrink-0 rounded-[9px] border-0 outline-none transition",
                     "focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--scry-card2)]",
                     "disabled:cursor-not-allowed",
                     selected
@@ -565,6 +666,34 @@ export function SettingsProfileSection({
           saving={savingHiddenFacets}
           onChange={onHiddenFacetsChange}
         />
+        <div className={PROFILE_ROW_CARD_CLASS}>
+          <div className="space-y-1">
+            <div className="font-medium text-[var(--scry-ink2)]">
+              {t("profile.discoveryShowAdult")}
+            </div>
+            <p className={`${PROFILE_MUTED_TEXT_CLASS} max-w-xs`}>
+              {adultContentAllowed || !instanceFeaturesLoaded
+                ? t("profile.discoveryShowAdultDescription")
+                : t("profile.discoveryShowAdultNotAllowed")}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            {savingDiscoveryShowAdult ? (
+              <LoadingMark className="h-4 w-4 text-[var(--scry-muted3)]" />
+            ) : null}
+            <SettingsToggleSwitch
+              id="settings-profile-discovery-show-adult"
+              checked={adultContentAllowed && discoveryShowAdult}
+              disabled={
+                !adultContentAllowed ||
+                discoveryShowAdultDisabled ||
+                savingDiscoveryShowAdult
+              }
+              onChange={onDiscoveryShowAdultChange}
+              ariaLabel={t("profile.discoveryShowAdult")}
+            />
+          </div>
+        </div>
       </div>
 
       <SavedFiltersProfileCard />
@@ -666,9 +795,13 @@ export function SettingsProfileSection({
                   <span>{t("label.loading")}</span>
                 </div>
               ) : passkeys.length > 0 ? (
-                <div className="space-y-3">
+                <div className="space-y-3" {...passkeyMenuGesture}>
                   {passkeys.map((passkey) => (
-                    <div key={passkey.id} className={PROFILE_ROW_CARD_CLASS}>
+                    <div
+                      key={passkey.id}
+                      {...recordMenuItem(passkey.id)}
+                      className={cn(PROFILE_ROW_CARD_CLASS, RECORD_MENU_CLASS)}
+                    >
                       <div className="space-y-1">
                         <div className="font-medium text-[var(--scry-ink2)]">
                           {passkey.friendlyName || t("profile.passkeyLabel")}
@@ -725,7 +858,7 @@ export function SettingsProfileSection({
             </div>
           ) : totpStatus?.enabled ? (
             <div className={`${PANEL_INSET_CLASS} space-y-3 p-4`}>
-              <div className="grid gap-2 text-sm text-[var(--scry-muted3)] sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-2 text-sm text-[var(--scry-muted3)] sm:grid-cols-3">
                 <div>
                   <span className="text-[var(--scry-ink2)]">
                     {t("profile.totpEnabledAt")}:{" "}
@@ -751,7 +884,7 @@ export function SettingsProfileSection({
                   <div className="mb-2 text-sm font-medium">
                     {t("profile.totpRecoveryCodes")}
                   </div>
-                  <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {totpRecoveryCodes.map((code) => (
                       <code
                         id={selectorId(
@@ -938,12 +1071,13 @@ export function SettingsProfileSection({
             {t("uiText.noConnectedApps")}
           </p>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-3" {...oauthAppMenuGesture}>
             {oauthApps.map((app) => (
               <div
                 id={selectorId("settings-profile-oauth-app-row", app.clientId)}
                 key={app.grantId}
-                className={PROFILE_ROW_CARD_CLASS}
+                {...recordMenuItem(app.grantId)}
+                className={cn(PROFILE_ROW_CARD_CLASS, RECORD_MENU_CLASS)}
               >
                 <div className="space-y-1">
                   <div className="font-medium text-[var(--scry-ink2)]">
@@ -1041,7 +1175,29 @@ export function SettingsProfileSection({
                 {t("profile.linkPlexAccount")}
               </Button>
             ) : null}
+            {singleSignOnName && !oidcLinked && onStartOidcLink ? (
+              <Button
+                id="settings-profile-link-oidc-start"
+                type="button"
+                variant="outline"
+                onClick={onStartOidcLink}
+                disabled={oidcLinkBusy}
+              >
+                {oidcLinkBusy ? <LoadingMark className="mr-2 h-4 w-4" /> : null}
+                {t("sso.linkWith", { name: singleSignOnName })}
+              </Button>
+            ) : null}
           </div>
+          {oidcLinkFailure ? (
+            <p
+              id="settings-profile-link-oidc-error"
+              role="alert"
+              data-reason={oidcLinkFailure.reason}
+              className="text-sm text-destructive"
+            >
+              {oidcLinkFailure.message}
+            </p>
+          ) : null}
         </div>
 
         {linkingProvider === "JELLYFIN" ? (
@@ -1088,7 +1244,7 @@ export function SettingsProfileSection({
                 </div>
               )}
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="profile-link-jellyfin-username">
                   {t("profile.linkAccountUsername")}
@@ -1230,7 +1386,7 @@ export function SettingsProfileSection({
                 </Button>
               </div>
             ) : null}
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="profile-link-emby-username">
                   {linkAccountEmbyMode === "CONNECT"
@@ -1395,7 +1551,7 @@ export function SettingsProfileSection({
             {t("profile.linkedAccountsEmpty")}
           </p>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-3" {...linkedAccountMenuGesture}>
             {visibleLinkedAccounts.map((account) => (
               <div
                 id={selectorId(
@@ -1404,21 +1560,24 @@ export function SettingsProfileSection({
                   account.username,
                 )}
                 key={account.id}
-                className={PROFILE_ROW_CARD_CLASS}
+                {...recordMenuItem(account.id)}
+                className={cn(PROFILE_ROW_CARD_CLASS, RECORD_MENU_CLASS)}
               >
                 <div className="flex min-w-0 items-start gap-3">
                   <LinkedAccountAvatar account={account} />
                   <div className="min-w-0 space-y-1">
                     <div className="truncate font-medium text-[var(--scry-ink2)]">
-                      {providerLabel(account.provider)} ·{" "}
+                      {accountProviderLabel(account)} ·{" "}
                       {account.displayName || account.username}
                     </div>
-                    <div className={PROFILE_MUTED_TEXT_CLASS}>
-                      {t("profile.linkedAccountConnection")}:{" "}
-                      {linkedAccountConnectionLabels[
-                        `${account.provider}:${account.connectionId}`
-                      ] ?? t("profile.linkedAccountUnknownConnection")}
-                    </div>
+                    {account.provider === "OIDC" ? null : (
+                      <div className={PROFILE_MUTED_TEXT_CLASS}>
+                        {t("profile.linkedAccountConnection")}:{" "}
+                        {linkedAccountConnectionLabels[
+                          `${account.provider}:${account.connectionId}`
+                        ] ?? t("profile.linkedAccountUnknownConnection")}
+                      </div>
+                    )}
                     <div className={PROFILE_MUTED_TEXT_CLASS}>
                       {t("profile.linkedAccountStatus")}: {account.status}
                     </div>
@@ -1461,6 +1620,7 @@ export function SettingsProfileSection({
         }}
         onCancel={() => setPendingPasskeyDeletionId(null)}
       />
+      {itemMenu.element}
     </div>
   );
 }
@@ -1495,7 +1655,7 @@ function ProfileFacetVisibility({
           {t("profile.facetVisibilityDescription")}
         </p>
       </div>
-      <div className="flex flex-col items-end gap-2">
+      <div className="flex flex-col items-end gap-2 max-sm:gap-5">
         {FACET_REGISTRY.map((facet) => {
           const disabledByInstance = instanceDisabled.has(facet.id);
           const visible = !hidden.has(facet.id) && !disabledByInstance;

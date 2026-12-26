@@ -21,7 +21,7 @@ const BULK_DELETE_PREVIEW_CONCURRENCY: usize = 4;
 /// The recycle reason of a file a person deleted into the recycle bin.
 const FILE_DELETED_RECYCLE_REASON: &str = "file_deleted";
 
-/// What authorized a file deletion past the large-delete guard (RFC 137 §9.6).
+/// What authorized a file deletion past the large-delete guard.
 ///
 /// A human confirms a large delete by typing the confirmation value; a
 /// lifecycle policy instead presents a typed authorization naming the arming
@@ -336,6 +336,42 @@ pub struct DeleteEpisodeFilesPreview {
     pub file_count: i32,
 }
 
+/// The most media files one bulk delete accepts.
+pub const MAX_BULK_DELETE_MEDIA_FILES: usize = 500;
+
+/// One media file chosen for a bulk delete.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DeleteMediaFilePreviewResult {
+    pub file_id: String,
+    /// The title that holds the file; `None` when the file was not found.
+    pub title_id: Option<String>,
+    /// The library that title is in, wherever the title is named.
+    pub library_id: Option<String>,
+    /// The file's own preview; `None` when the file is excluded.
+    pub preview: Option<DeletePreview>,
+    /// Why the delete leaves this file alone; `None` when it is part of it.
+    pub exclusion: Option<MediaFileDeletionExclusion>,
+}
+
+/// Combined preview for deleting an explicit choice of media files. Its
+/// counts and paths cover the files that are part of the delete; its
+/// fingerprint covers every chosen file, the excluded ones with their reason.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DeleteMediaFilesPreview {
+    pub preview: DeletePreview,
+    pub items: Vec<DeleteMediaFilePreviewResult>,
+}
+
+/// The chosen files of a bulk delete, each its row or why it is excluded, in
+/// file id order, and the titles that hold them.
+pub(crate) struct ChosenMediaFiles {
+    pub(crate) files: Vec<(
+        String,
+        Result<crate::TitleMediaFile, MediaFileDeletionExclusion>,
+    )>,
+    pub(crate) titles: HashMap<String, Title>,
+}
+
 /// One media file resolved from the requested episode ids.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct EpisodeFileDeleteTarget {
@@ -591,9 +627,8 @@ impl AppUseCase {
         let requested_libraries = title_ids
             .iter()
             .filter_map(|title_id| {
-                titles_by_id
-                    .get(title_id)
-                    .map(|title| (title.library_id.clone(), title.facet.clone()))
+                let title = titles_by_id.get(title_id)?;
+                Some((title.library_id.clone(), title.facet.clone().ok()?))
             })
             .collect::<HashSet<_>>();
         let mut root_folders_by_library = HashMap::new();
@@ -773,12 +808,17 @@ impl AppUseCase {
         root_folders_by_library: &HashMap<String, Result<Vec<RootFolderEntry>, String>>,
         tracked_title_folders: &[TrackedTitleFolder],
     ) -> AppResult<DeletePreview> {
-        let title = titles_by_id.get(title_id).cloned().ok_or_else(|| {
-            AppError::not_found_reason(
-                crate::error_reasons::catalog::TITLE_NOT_FOUND,
-                format!("title {}", title_id),
-            )
-        })?;
+        // A title whose facet cannot be read is not found either: it is only
+        // listed so that its folder is protected.
+        let (title, facet) = titles_by_id
+            .get(title_id)
+            .and_then(|title| Some((title.clone(), title.facet.clone().ok()?)))
+            .ok_or_else(|| {
+                AppError::not_found_reason(
+                    crate::CatalogReason::TitleNotFound,
+                    format!("title {}", title_id),
+                )
+            })?;
         self.require_library_permission(
             actor,
             &title.library_id,
@@ -825,7 +865,7 @@ impl AppUseCase {
                     .await?
                     .ok_or_else(|| {
                         AppError::not_found_reason(
-                            crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                            crate::CatalogReason::TitleNotFound,
                             format!("title {}", title.title_id),
                         )
                     })?;
@@ -842,7 +882,7 @@ impl AppUseCase {
             .build_delete_manifest(UserDeleteContext::Title(TitleDeleteContext {
                 title_id: title.title_id,
                 title_name: title.title_name,
-                facet: title.facet,
+                facet,
                 folder_path,
                 root_folders,
                 other_titles,
@@ -977,7 +1017,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", file.title_id),
                 )
             })?;
@@ -1068,35 +1108,23 @@ impl AppUseCase {
         } else {
             self.load_media_file_delete_title(title_id).await
         };
-        let mut items = Vec::with_capacity(targets.len());
-        for chunk in targets.chunks(BULK_DELETE_PREVIEW_CONCURRENCY) {
-            let mut tasks = Vec::with_capacity(chunk.len());
-            for target in chunk {
-                let app = self.clone();
-                let file_id = target.file_id.clone();
-                let episode_ids = target.episode_ids.clone();
+        let items = self
+            .preview_each(targets, move |app, target| {
                 let shared_title = shared_title.clone();
-                tasks.push(tokio::spawn(async move {
+                async move {
                     let result = app
-                        .build_media_file_delete_preview(&file_id, shared_title.as_deref())
+                        .build_media_file_delete_preview(&target.file_id, shared_title.as_deref())
                         .await;
                     DeleteEpisodeFilePreviewResult {
-                        file_id,
-                        episode_id: episode_ids[0].clone(),
-                        episode_ids,
+                        file_id: target.file_id,
+                        episode_id: target.episode_ids.first().cloned().unwrap_or_default(),
+                        episode_ids: target.episode_ids,
                         preview: result.as_ref().ok().cloned(),
                         error: result.err().map(|error| error.to_string()),
                     }
-                }));
-            }
-
-            for task in tasks {
-                let item = task.await.map_err(|error| {
-                    AppError::Repository(format!("delete preview task failed: {error}"))
-                })?;
-                items.push(item);
-            }
-        }
+                }
+            })
+            .await?;
 
         let file_count = items.len() as i32;
         let preview = aggregate_delete_episode_file_previews(&items);
@@ -1105,6 +1133,278 @@ impl AppUseCase {
             items,
             file_count,
         })
+    }
+
+    /// Build one preview per target, a few at a time, in the order given.
+    async fn preview_each<T, R, Build, Built>(
+        &self,
+        targets: Vec<T>,
+        build: Build,
+    ) -> AppResult<Vec<R>>
+    where
+        R: Send + 'static,
+        Build: Fn(AppUseCase, T) -> Built,
+        Built: std::future::Future<Output = R> + Send + 'static,
+    {
+        let mut previews = Vec::with_capacity(targets.len());
+        let mut targets = targets.into_iter();
+        loop {
+            let tasks = targets
+                .by_ref()
+                .take(BULK_DELETE_PREVIEW_CONCURRENCY)
+                .map(|target| tokio::spawn(build(self.clone(), target)))
+                .collect::<Vec<_>>();
+            if tasks.is_empty() {
+                return Ok(previews);
+            }
+            for task in tasks {
+                previews.push(task.await.map_err(|error| {
+                    AppError::Repository(format!("delete preview task failed: {error}"))
+                })?);
+            }
+        }
+    }
+
+    /// Preview deleting an explicit choice of media files, which may belong to
+    /// several titles of one facet.
+    ///
+    /// Each file is previewed as the single-file delete previews it. A file
+    /// that delete would refuse is excluded and named with the reason; so is
+    /// a film file another title also names, which only the single-file
+    /// delete can ask about. Refused as a whole when the caller may manage
+    /// none of the files.
+    pub async fn preview_delete_media_files(
+        &self,
+        actor: &User,
+        file_ids: &[String],
+    ) -> AppResult<DeleteMediaFilesPreview> {
+        let chosen = self.resolve_chosen_media_files(actor, file_ids).await?;
+        let mut roots = HashMap::<String, Option<Vec<RootFolderEntry>>>::new();
+        let mut shared_titles = HashMap::<String, Arc<MediaFileDeleteTitle>>::new();
+        for (_, file) in &chosen.files {
+            let Ok(file) = file else { continue };
+            let Some(title) = chosen.titles.get(&file.title_id) else {
+                continue;
+            };
+            if shared_titles.contains_key(&title.id) {
+                continue;
+            }
+            if !roots.contains_key(&title.library_id) {
+                let read = self
+                    .root_folders_for_library(&title.library_id, &title.facet)
+                    .await
+                    .ok();
+                roots.insert(title.library_id.clone(), read);
+            }
+            // Roots that could not be read are left to each file's own read,
+            // which reports what goes wrong.
+            if let Some(root_folders) = roots.get(&title.library_id).cloned().flatten() {
+                shared_titles.insert(
+                    title.id.clone(),
+                    Arc::new(MediaFileDeleteTitle {
+                        title: title.clone(),
+                        root_folders,
+                    }),
+                );
+            }
+        }
+        let targets = chosen
+            .files
+            .into_iter()
+            .map(|(file_id, file)| {
+                let shared_title = file
+                    .as_ref()
+                    .ok()
+                    .and_then(|file| shared_titles.get(&file.title_id).cloned());
+                (file_id, file, shared_title)
+            })
+            .collect::<Vec<_>>();
+        let previewed = self
+            .preview_each(targets, |app, (file_id, file, shared_title)| async move {
+                let (title_id, built) = match file {
+                    Err(reason) => (None, Err(reason)),
+                    Ok(file) => (
+                        Some(file.title_id.clone()),
+                        crate::library::media_file_exclusion::or_excluded(
+                            &file_id,
+                            app.build_chosen_media_file_preview(file, shared_title.as_deref())
+                                .await,
+                        ),
+                    ),
+                };
+                (file_id, title_id, built)
+            })
+            .await?;
+
+        // The bin is one setting per library root, read once for each.
+        let mut bins = HashMap::<PathBuf, bool>::new();
+        let mut items = Vec::with_capacity(previewed.len());
+        for (file_id, title_id, built) in previewed {
+            let (preview, exclusion) = match built {
+                Err(reason) => (None, Some(reason)),
+                Ok((mut preview, root)) => {
+                    let enabled = match bins.get(&root) {
+                        Some(enabled) => *enabled,
+                        None => {
+                            let enabled = self
+                                .recycle_bin_config_for_media_root_path(Some(&root))
+                                .await
+                                .enabled;
+                            bins.insert(root, enabled);
+                            enabled
+                        }
+                    };
+                    preview.fingerprint =
+                        fingerprint_with_recycle_bin_state(&preview.fingerprint, enabled);
+                    preview.recycle_bin_enabled = Some(enabled);
+                    (Some(preview), None)
+                }
+            };
+            let library_id = title_id
+                .as_ref()
+                .and_then(|title_id| chosen.titles.get(title_id))
+                .map(|title| title.library_id.clone());
+            items.push(DeleteMediaFilePreviewResult {
+                file_id,
+                title_id,
+                library_id,
+                preview,
+                exclusion,
+            });
+        }
+        Ok(DeleteMediaFilesPreview {
+            preview: aggregate_delete_media_file_previews(&items),
+            items,
+        })
+    }
+
+    /// The rows of the chosen files, each checked for what a bulk delete may
+    /// not take: a file the caller cannot see or manage, and a film file
+    /// another title also names. Permissions, titles and film pairs are read
+    /// once for the whole choice. Nothing on disk is read.
+    pub(crate) async fn resolve_chosen_media_files(
+        &self,
+        actor: &User,
+        file_ids: &[String],
+    ) -> AppResult<ChosenMediaFiles> {
+        let file_ids = file_ids
+            .iter()
+            .map(|file_id| file_id.trim())
+            .filter(|file_id| !file_id.is_empty())
+            .map(str::to_string)
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
+        if file_ids.is_empty() {
+            return Err(MediaFileRequestRefusal::NoFileChosen.into_error());
+        }
+        if file_ids.len() > MAX_BULK_DELETE_MEDIA_FILES {
+            return Err(MediaFileRequestRefusal::TooManyFilesChosen.into_error());
+        }
+        let mut rows = self
+            .services
+            .library
+            .media_files
+            .list_media_files_by_ids(&file_ids)
+            .await?
+            .into_iter()
+            .map(|file| (file.id.clone(), file))
+            .collect::<HashMap<_, _>>();
+        let title_ids = rows
+            .values()
+            .map(|file| file.title_id.clone())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
+        let titles = if title_ids.is_empty() {
+            HashMap::new()
+        } else {
+            self.services
+                .catalog
+                .titles
+                .get_by_ids(&title_ids)
+                .await?
+                .into_iter()
+                .map(|title| (title.id.clone(), title))
+                .collect::<HashMap<_, _>>()
+        };
+        let permissions = self.library_permission_context(actor, None).await?;
+        let may = |title: &Title, permission| permissions.allows(&title.library_id, permission);
+
+        let mut files = Vec::with_capacity(file_ids.len());
+        let mut unmanaged_library_id = None;
+        let mut facet: Option<MediaFacet> = None;
+        for file_id in file_ids {
+            let visible = rows.remove(&file_id).and_then(|file| {
+                titles
+                    .get(&file.title_id)
+                    .filter(|title| may(title, scryer_domain::LibraryPermission::View))
+                    .map(|title| (file, title))
+            });
+            let Some((file, title)) = visible else {
+                files.push((file_id, Err(MediaFileDeletionExclusion::NotFound)));
+                continue;
+            };
+            if facet.get_or_insert_with(|| title.facet.clone()) != &title.facet {
+                return Err(MediaFileRequestRefusal::FilesSpanFacets.into_error());
+            }
+            if may(title, scryer_domain::LibraryPermission::ManageTitles) {
+                files.push((file_id, Ok(file)));
+            } else {
+                unmanaged_library_id.get_or_insert_with(|| title.library_id.clone());
+                files.push((file_id, Err(MediaFileDeletionExclusion::PermissionDenied)));
+            }
+        }
+        if let Some(library_id) = unmanaged_library_id
+            && files.iter().all(|(_, file)| file.is_err())
+        {
+            self.require_library_permission(
+                actor,
+                &library_id,
+                scryer_domain::LibraryPermission::ManageTitles,
+            )
+            .await?;
+        }
+
+        let shared = self
+            .shared_film_file_ids(
+                actor,
+                files.iter().filter_map(|(_, file)| file.as_ref().ok()),
+            )
+            .await?;
+        for (file_id, file) in &mut files {
+            if shared.contains(file_id) {
+                *file = Err(MediaFileDeletionExclusion::SharedWithAnotherTitle);
+            }
+        }
+        Ok(ChosenMediaFiles { files, titles })
+    }
+
+    /// One chosen file's preview, built and checked as the single-file delete
+    /// does, and the library root that holds the file.
+    async fn build_chosen_media_file_preview(
+        &self,
+        file: crate::TitleMediaFile,
+        shared_title: Option<&MediaFileDeleteTitle>,
+    ) -> AppResult<(DeletePreview, PathBuf)> {
+        let context = self
+            .media_file_delete_context(file, MediaFileDeleteOrigin::SingleFile, shared_title)
+            .await?;
+        let context = run_blocking_delete_check(move || {
+            ensure_delete_context_roots_available(&context)?;
+            Ok(context)
+        })
+        .await?;
+        let manifest = self.build_delete_manifest(context.clone()).await?;
+        let UserDeleteContext::MediaFile(context) = context else {
+            return Err(AppError::Repository(
+                "the media file resolver returned another delete".into(),
+            ));
+        };
+        let path = normalize_absolute_path(&stored_path_to_path_buf(&context.file_path))?;
+        let roots = normalize_root_folders(context.root_folders, context.facet)?;
+        let root = crate::fs_safety::containing_root_for_path(&path, &roots)?;
+        Ok((manifest.to_preview(), root))
     }
 
     /// Resolve the media files of `title_id` that are linked to any of
@@ -1124,7 +1424,7 @@ impl AppUseCase {
             .all(|episode_id| episode_id.trim().is_empty())
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::EPISODE_ID_REQUIRED,
+                crate::LibraryReason::EpisodeIdRequired,
                 "at least one episode id is required",
             ));
         }
@@ -1136,7 +1436,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;
@@ -1235,7 +1535,7 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                        crate::CatalogReason::TitleNotFound,
                         format!("title {title_id}"),
                     )
                 })?;
@@ -1249,8 +1549,8 @@ impl AppUseCase {
         apply_delete_manifest(&manifest).await
     }
 
-    /// Lifecycle-policy variant of [`Self::execute_delete_title_files`]
-    /// (RFC 137 section 9.6): the deletion carries a typed authorization naming
+    /// Lifecycle-policy variant of [`Self::execute_delete_title_files`]:
+    /// the deletion carries a typed authorization naming
     /// the rule, candidate, and revision that authorized it, in place of the
     /// typed confirmation a human would give. Everything else — the fresh
     /// manifest, the fingerprint check, root availability — is identical.
@@ -1304,7 +1604,7 @@ impl AppUseCase {
         for entry in &manifest.entries {
             if entry.delete_kind == DeletePathKind::Directory {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::SCOPED_POLICY_DELETION_CANNOT_REMOVE_DIRECTORIES,
+                    crate::LibraryReason::ScopedPolicyDeletionCannotRemoveDirectories,
                     "scoped policy deletion cannot remove directories",
                 ));
             }
@@ -1339,7 +1639,7 @@ impl AppUseCase {
                 .find(|expected| expected.path == entry.path)
             else {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::LIFECYCLE_DELETION_TARGETS_CHANGED,
+                    crate::LibraryReason::LifecycleDeletionTargetsChanged,
                     "lifecycle deletion targets changed; re-evaluation required",
                 ));
             };
@@ -1347,14 +1647,14 @@ impl AppUseCase {
                 || !policy_path_still_holds(&entry.path, entry.delete_kind, &expected.proof).await
             {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::LIFECYCLE_DELETION_FILE_CHANGED,
+                    crate::LibraryReason::LifecycleDeletionFileChanged,
                     "lifecycle deletion file changed; re-evaluation required",
                 ));
             }
         }
         if manifest.entries.len() == plan.paths.len() && manifest.fingerprint != plan.fingerprint {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::LIFECYCLE_DELETION_FINGERPRINT_CHANGED,
+                crate::LibraryReason::LifecycleDeletionFingerprintChanged,
                 "lifecycle deletion fingerprint changed",
             ));
         }
@@ -1657,7 +1957,7 @@ impl AppUseCase {
         if !cfg!(unix) {
             // The persisted non-Unix version does not identify a file after a move.
             return Err(AppError::validation_refused(
-                crate::error_reasons::media::RECYCLE_UNSUPPORTED_PLATFORM,
+                crate::MediaReason::RecycleUnsupportedPlatform,
                 "recycling a reported file is not available on this platform",
             ));
         }
@@ -1823,11 +2123,18 @@ impl AppUseCase {
         crate::fs_safety::remove_file_safely_if_exists(&copy.path).await
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the receipt finishes a recycle that was cut short, and its writer stays the one every stored receipt was written with. Read back decoded, never compared as text"
+    )]
     async fn store_media_issue_recycle_receipt(
         &self,
         issue_id: &str,
         receipt: &crate::recycle_bin::MediaIssueRemovalReceipt,
     ) -> AppResult<()> {
+        // serde_json on purpose: the receipt finishes a recycle that was cut
+        // short, and its writer stays the one every stored receipt was
+        // written with. Read back decoded, never compared as text.
         let json = serde_json::to_string(receipt).map_err(|error| {
             AppError::Repository(format!("could not encode the recycle receipt: {error}"))
         })?;
@@ -1963,7 +2270,7 @@ impl AppUseCase {
         // goes to the bin.
         if !config.enabled || !config.cleanup_enabled {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::RECYCLE_BIN_PATH_UNSAFE,
+                crate::LibraryReason::RecycleBinPathUnsafe,
                 "the recycle bin is unavailable; the download copy was preserved",
             ));
         }
@@ -2106,17 +2413,20 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::library::EXTERNAL_SUBTITLE_NOT_FOUND,
+                    crate::LibraryReason::ExternalSubtitleNotFound,
                     format!("external subtitle {}", external_subtitle_id),
                 )
             })?;
 
         if matches!(mode, ExternalSubtitleRemovalMode::DeleteAndBlocklist { .. })
-            && (subtitle.source_kind != scryer_domain::ExternalSubtitleSourceKind::Downloaded
+            && (subtitle.source_kind == scryer_domain::ExternalSubtitleSourceKind::Discovered
                 || subtitle.provider.as_deref().is_none_or(str::is_empty)
                 || subtitle.provider_file_id.is_none())
         {
-            return Err(AppError::validation_refused(crate::error_reasons::library::ONLY_PROVIDER_BACKED_DOWNLOADED_SUBTITLES_BLOCKLISTED, "only provider-backed downloaded subtitles can be blocklisted"));
+            return Err(AppError::validation_refused(
+                crate::LibraryReason::OnlyProviderBackedDownloadedSubtitlesBlocklisted,
+                "only provider-backed downloaded subtitles can be blocklisted",
+            ));
         }
 
         let title = self
@@ -2127,7 +2437,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", subtitle.title_id),
                 )
             })?;
@@ -2156,7 +2466,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::library::EXTERNAL_SUBTITLE_NOT_FOUND,
+                    crate::LibraryReason::ExternalSubtitleNotFound,
                     format!("external subtitle {}", external_subtitle_id),
                 )
             })?;
@@ -2325,7 +2635,7 @@ impl AppUseCase {
                         ));
                     }
                 }
-                // RFC 137 §9.6: a policy deletion never synthesizes the human
+                // A policy deletion never synthesizes the human
                 // confirmation; the typed authorization it carries — arming
                 // record, candidate, revision — stands in for it, and is logged
                 // so the audit trail names what authorized a large delete.
@@ -2376,7 +2686,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;
@@ -2397,7 +2707,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", title_id),
                 )
             })?;
@@ -2520,10 +2830,21 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::library::MEDIA_FILE_NOT_FOUND,
+                    crate::LibraryReason::MediaFileNotFound,
                     format!("media file {}", file_id),
                 )
             })?;
+        self.media_file_delete_context(media_file, origin, shared_title)
+            .await
+    }
+
+    /// [`Self::resolve_media_file_delete_context`] for a file row just read.
+    async fn media_file_delete_context(
+        &self,
+        media_file: crate::TitleMediaFile,
+        origin: MediaFileDeleteOrigin,
+        shared_title: Option<&MediaFileDeleteTitle>,
+    ) -> AppResult<UserDeleteContext> {
         let shared_title = shared_title.filter(|shared| shared.title.id == media_file.title_id);
         let title = match shared_title {
             Some(shared) => shared.title.clone(),
@@ -2535,14 +2856,14 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                        crate::CatalogReason::TitleNotFound,
                         format!("title {}", media_file.title_id),
                     )
                 })?,
         };
         crate::folder_ownership::ensure_title_folder_is_not_a_library_root(self, &title).await?;
         let owned_folder = required_title_delete_folder(title.folder_path.clone())?;
-        let owned_path = {
+        let (owned_path, links_below_folder) = {
             let owned_folder = owned_folder.clone();
             let file_path = media_file.file_path.clone();
             run_blocking_delete_check(move || {
@@ -2562,11 +2883,18 @@ impl AppUseCase {
                 };
                 if source_path == owned_path || !source_path.starts_with(&owned_path) {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::library::RECORDED_MEDIA_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER,
+                        crate::LibraryReason::RecordedMediaPathOutsideTitleSOwnedFolder,
                         "recorded media path is outside its title's owned folder",
                     ));
                 }
-                Ok(owned_path)
+                // The file resolves to where it is spelled unless a link lies
+                // between the owned folder and the file. No probe.
+                let spelled_below_folder = file_path
+                    .strip_prefix(stored_path_to_path_buf(&owned_folder))
+                    .ok()
+                    .map(|relative| owned_path.join(relative));
+                let links_below_folder = spelled_below_folder.as_ref() != Some(&source_path);
+                Ok((owned_path, links_below_folder))
             })
             .await?
         };
@@ -2591,7 +2919,7 @@ impl AppUseCase {
                     && crate::folder_ownership::stored_title_folders_overlap(&owned_folder, &folder)
                 {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::library::TITLE_FOLDER_OVERLAPS_ANOTHER_TITLE,
+                        crate::LibraryReason::TitleFolderOverlapsAnotherTitle,
                         "title folder overlaps another title; refusing media deletion",
                     ));
                 }
@@ -2608,36 +2936,79 @@ impl AppUseCase {
             .services
             .workflow
             .subtitle_downloads
-            .list_for_media_file(file_id)
+            .list_for_media_file(&media_file.id)
             .await?;
-
-        if !subtitles.is_empty() {
-            let subtitle_paths = subtitles
-                .iter()
-                .map(|subtitle| subtitle.file_path.clone())
-                .collect::<Vec<_>>();
-            run_blocking_delete_check(move || {
-                for subtitle_path in &subtitle_paths {
-                    let path = crate::folder_ownership::resolved_folder_identity(
-                        &stored_path_to_path_buf(subtitle_path),
-                    )?;
-                    if path == owned_path || !path.starts_with(&owned_path) {
-                        return Err(AppError::validation_refused(crate::error_reasons::library::RECORDED_SUBTITLE_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER, "recorded subtitle path is outside its title's owned folder"));
-                    }
-                }
-                Ok(())
-            })
-            .await?;
+        // A subtitle in the `Subs` folder beside the file, or in the folder
+        // inside it named after the file, goes with the file like one beside
+        // it. One recorded for another media file as well stays while that
+        // row remains, and anything deeper in `Subs` stays.
+        let video_path = stored_path_to_path_buf(&media_file.file_path);
+        let mut subtitle_paths = Vec::with_capacity(subtitles.len());
+        let mut in_subs_folder = HashSet::new();
+        for subtitle in subtitles {
+            let path = stored_path_to_path_buf(&subtitle.file_path);
+            if crate::subtitles::external::is_in_videos_subtitle_folder(&video_path, &path) {
+                in_subs_folder.insert(subtitle.file_path.clone());
+            } else if crate::subtitles::external::is_in_subtitle_folder(&video_path, &path) {
+                continue;
+            }
+            subtitle_paths.push(subtitle.file_path);
         }
+        if !in_subs_folder.is_empty() {
+            // One read of the rows recorded at those paths, for any media
+            // file of any title.
+            let paths = in_subs_folder.iter().cloned().collect::<Vec<_>>();
+            let shared = self
+                .services
+                .workflow
+                .subtitle_downloads
+                .list_for_file_paths(&media_file.title_id, &paths)
+                .await?
+                .into_iter()
+                .filter(|row| row.media_file_id != media_file.id)
+                .map(|row| row.file_path)
+                .filter(|path| in_subs_folder.contains(path))
+                .collect::<HashSet<_>>();
+            subtitle_paths.retain(|path| !shared.contains(path));
+            in_subs_folder.retain(|path| !shared.contains(path));
+        }
+        let subtitle_paths = if subtitle_paths.is_empty() {
+            subtitle_paths
+        } else {
+            run_blocking_delete_check(move || {
+                // A subtitle that is a link stays with its link and target:
+                // deleting the file never reaches what such a link names.
+                // Links are looked for only where one can be recorded, beside
+                // a file a link lies below, and in the `Subs` folder; one read
+                // per such subtitle.
+                let mut kept = Vec::with_capacity(subtitle_paths.len());
+                for subtitle_path in subtitle_paths {
+                    let path = stored_path_to_path_buf(&subtitle_path);
+                    if (links_below_folder || in_subs_folder.contains(&subtitle_path))
+                        && Disk::process().uncached_blocking(&path).kind()
+                            == Some(EntryKind::Symlink)
+                    {
+                        continue;
+                    }
+                    let resolved = crate::folder_ownership::resolved_folder_identity(&path)?;
+                    if resolved == owned_path || !resolved.starts_with(&owned_path) {
+                        return Err(AppError::validation_refused(
+                            crate::LibraryReason::RecordedSubtitlePathOutsideTitleSOwnedFolder,
+                            "recorded subtitle path is outside its title's owned folder",
+                        ));
+                    }
+                    kept.push(subtitle_path);
+                }
+                Ok(kept)
+            })
+            .await?
+        };
 
         Ok(UserDeleteContext::MediaFile(MediaFileDeleteContext {
             title_id: media_file.title_id,
             file_id: media_file.id,
             file_path: media_file.file_path,
-            subtitle_paths: subtitles
-                .into_iter()
-                .map(|record| record.file_path)
-                .collect(),
+            subtitle_paths,
             root_folders,
             facet: title.facet,
         }))
@@ -2655,7 +3026,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::library::EXTERNAL_SUBTITLE_NOT_FOUND,
+                    crate::LibraryReason::ExternalSubtitleNotFound,
                     format!("external subtitle {}", subtitle_download_id),
                 )
             })?;
@@ -2667,7 +3038,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", subtitle.title_id),
                 )
             })?;
@@ -2752,11 +3123,11 @@ fn implied_title_folder(
         let path = normalize_absolute_path(&stored_path_to_path_buf(raw_path))?;
         let mut folder = path.parent().map(Path::to_path_buf).ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::library::RECORDED_MEDIA_PATH_NO_FOLDER,
+                crate::LibraryReason::RecordedMediaPathNoFolder,
                 "recorded media path has no folder",
             )
         })?;
-        if *facet == MediaFacet::Movie {
+        if !crate::facet_definition(facet).has_episodes {
             if let Some(disc_root) = folder.ancestors().find(|ancestor| {
                 ancestor
                     .file_name()
@@ -2798,7 +3169,7 @@ fn implied_title_folder(
     }
     implied.ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::library::TITLE_NO_RECORDED_MEDIA,
+            crate::LibraryReason::TitleNoRecordedMedia,
             "title has no recorded media",
         )
     })
@@ -2826,7 +3197,11 @@ async fn ensure_owned_title_delete_boundary(
                 error @ (AppError::Validation(_)
                 | AppError::ValidationRefused { .. }
                 | AppError::ValidationRefusedWithCount { .. }),
-            ) if title.facet == MediaFacet::Movie => title_delete_boundary_error(error),
+            ) if crate::facet_definition(&title.facet).metadata_entity
+                == crate::MetadataEntity::Movie =>
+            {
+                title_delete_boundary_error(error)
+            }
             Err(error) => return Err(title_delete_boundary_error(error)),
         };
     // Discovery cannot distinguish a movie's disc folders from nested titles.
@@ -3141,7 +3516,7 @@ fn ensure_leaf_paths_within_roots(
     for path in paths {
         let Some(parent) = path.parent() else {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::DELETE_TARGET_PARENT_REQUIRED,
+                crate::LibraryReason::DeleteTargetParentRequired,
                 format!(
                     "refusing to delete {label} {} because it has no parent directory",
                     path.display()
@@ -3150,7 +3525,7 @@ fn ensure_leaf_paths_within_roots(
         };
         if path.file_name().is_none() || !path_is_under_any_root(parent, &normalized_roots) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::DELETE_TARGET_OUTSIDE_ROOTS,
+                crate::LibraryReason::DeleteTargetOutsideRoots,
                 format!(
                     "refusing to delete {label} {} because it is outside the configured root folders",
                     path.display()
@@ -3169,7 +3544,7 @@ fn path_is_under_any_root(path: &Path, roots: &[PathBuf]) -> bool {
     roots.iter().any(|root| path_is_under_root(path, root))
 }
 
-fn normalize_root_folders(
+pub(crate) fn normalize_root_folders(
     root_folders: Vec<RootFolderEntry>,
     facet: MediaFacet,
 ) -> AppResult<Vec<PathBuf>> {
@@ -3178,7 +3553,7 @@ fn normalize_root_folders(
         normalized.push(
             normalize_absolute_path(&stored_path_to_path_buf(&entry.path)).map_err(|error| {
                 AppError::validation_refused(
-                    crate::error_reasons::library::CONFIGURED_ROOT_FOLDER_INVALID,
+                    crate::LibraryReason::ConfiguredRootFolderInvalid,
                     format!(
                         "configured {} root folder {} is invalid: {error}",
                         facet.as_str(),
@@ -3190,7 +3565,7 @@ fn normalize_root_folders(
     }
     if normalized.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::NO_ROOT_FOLDERS_UNAVAILABLE,
+            crate::LibraryReason::NoRootFoldersUnavailable,
             format!(
                 "no configured {} root folders are available for safe deletion",
                 facet.as_str()
@@ -3203,7 +3578,7 @@ fn normalize_root_folders(
 fn normalize_absolute_path(path: &Path) -> AppResult<PathBuf> {
     if !path.is_absolute() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::PATH_INVALID,
+            crate::LibraryReason::PathInvalid,
             format!("path must be absolute: {}", path.display()),
         ));
     }
@@ -3217,7 +3592,7 @@ fn normalize_absolute_path(path: &Path) -> AppResult<PathBuf> {
             Component::ParentDir => {
                 if !normalized.pop() {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::library::PATH_CANNOT_ESCAPE_ROOT,
+                        crate::LibraryReason::PathCannotEscapeRoot,
                         format!("path cannot escape its root: {}", path.display()),
                     ));
                 }
@@ -3301,7 +3676,7 @@ fn collect_leaf_manifest_entries(paths: BTreeSet<PathBuf>) -> AppResult<Vec<Dele
         let kind = known_kind(&path, reading)?;
         if kind == EntryKind::Directory {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::DELETE_TARGET_NOT_FILE,
+                crate::LibraryReason::DeleteTargetNotFile,
                 format!(
                     "refusing to delete directory path {} from a single-file delete flow",
                     path.display()
@@ -3445,11 +3820,67 @@ pub(crate) fn aggregate_delete_title_previews(items: &[DeleteTitlePreviewResult]
     }
 }
 
+/// What one file of a batch adds to its aggregate preview.
+#[derive(Clone, Copy)]
+enum AggregatedFile<'a> {
+    Previewed(&'a DeletePreview),
+    /// Its preview failed; the run records the file as failed.
+    Failed,
+    /// The batch leaves the file alone.
+    Excluded(MediaFileDeletionExclusion),
+}
+
 /// Aggregate the per-file previews of a batch episode-file delete into one
-/// preview. The fingerprint parts are sorted by file id so the result depends
-/// only on the set of files, never on the order the episodes were selected in.
+/// preview.
 fn aggregate_delete_episode_file_previews(
     items: &[DeleteEpisodeFilePreviewResult],
+) -> DeletePreview {
+    aggregate_file_previews(
+        "bulk_episode_file_delete",
+        format!("{} selected episode files", items.len()),
+        items.iter().map(|item| {
+            let part = match item.preview.as_ref() {
+                Some(preview) => AggregatedFile::Previewed(preview),
+                None => AggregatedFile::Failed,
+            };
+            (item.file_id.as_str(), part)
+        }),
+    )
+}
+
+/// Aggregate the previews of a bulk delete of chosen files. The recycle bin
+/// counts as on only when it is on for every file that is part of the delete.
+fn aggregate_delete_media_file_previews(items: &[DeleteMediaFilePreviewResult]) -> DeletePreview {
+    let included = items
+        .iter()
+        .filter_map(|item| item.preview.as_ref())
+        .collect::<Vec<_>>();
+    let mut aggregate = aggregate_file_previews(
+        "bulk_media_file_delete",
+        format!("{} selected media files", included.len()),
+        items.iter().map(|item| {
+            let part = match (item.preview.as_ref(), item.exclusion) {
+                (_, Some(reason)) => AggregatedFile::Excluded(reason),
+                (Some(preview), None) => AggregatedFile::Previewed(preview),
+                (None, None) => AggregatedFile::Failed,
+            };
+            (item.file_id.as_str(), part)
+        }),
+    );
+    aggregate.recycle_bin_enabled = (!included.is_empty()).then(|| {
+        included
+            .iter()
+            .all(|preview| preview.recycle_bin_enabled == Some(true))
+    });
+    aggregate
+}
+
+/// The fingerprint parts are sorted by file id so the result depends only on
+/// the set of files, never on the order they were selected in.
+fn aggregate_file_previews<'a>(
+    intent: &str,
+    target_label: String,
+    files: impl Iterator<Item = (&'a str, AggregatedFile<'a>)>,
 ) -> DeletePreview {
     let mut total_file_count = 0i32;
     let mut media_count = 0i32;
@@ -3459,18 +3890,16 @@ fn aggregate_delete_episode_file_previews(
     let mut directory_count = 0i32;
     let mut requires_typed_confirmation = false;
     let mut sample_paths = Vec::new();
-    let mut item_fingerprints = Vec::with_capacity(items.len());
 
-    let mut ordered = items.iter().collect::<Vec<_>>();
-    ordered.sort_by(|left, right| left.file_id.cmp(&right.file_id));
+    let mut ordered = files.collect::<Vec<_>>();
+    ordered.sort_by(|left, right| left.0.cmp(right.0));
+    let mut fingerprint_parts = Vec::with_capacity(ordered.len() + 1);
+    fingerprint_parts.push(format!("intent:{intent}"));
 
-    for item in ordered {
-        match item.preview.as_ref() {
-            Some(preview) => {
-                item_fingerprints.push(format!(
-                    "file:{}\npreview:{}",
-                    item.file_id, preview.fingerprint
-                ));
+    for (file_id, part) in ordered {
+        match part {
+            AggregatedFile::Previewed(preview) => {
+                fingerprint_parts.push(format!("file:{file_id}\npreview:{}", preview.fingerprint));
                 total_file_count += preview.total_file_count;
                 media_count += preview.media_count;
                 subtitle_count += preview.subtitle_count;
@@ -3485,8 +3914,11 @@ fn aggregate_delete_episode_file_previews(
                     sample_paths.push(path.clone());
                 }
             }
-            None => {
-                item_fingerprints.push(format!("file:{}\npreview:failed", item.file_id));
+            AggregatedFile::Failed => {
+                fingerprint_parts.push(format!("file:{file_id}\npreview:failed"));
+            }
+            AggregatedFile::Excluded(reason) => {
+                fingerprint_parts.push(format!("file:{file_id}\nexcluded:{}", reason.as_str()));
             }
         }
     }
@@ -3494,9 +3926,6 @@ fn aggregate_delete_episode_file_previews(
     if media_count as usize > LARGE_DELETE_MEDIA_THRESHOLD {
         requires_typed_confirmation = true;
     }
-
-    let mut fingerprint_parts = vec!["intent:bulk_episode_file_delete".to_string()];
-    fingerprint_parts.extend(item_fingerprints);
 
     DeletePreview {
         fingerprint: crate::helpers::blake3_identity_hex(
@@ -3512,7 +3941,7 @@ fn aggregate_delete_episode_file_previews(
         requires_typed_confirmation,
         typed_confirmation_prompt: requires_typed_confirmation
             .then(|| DELETE_TYPED_CONFIRMATION_PROMPT.to_string()),
-        target_label: format!("{} selected episode files", items.len()),
+        target_label,
         sample_paths,
         linked_film: None,
         recycle_bin_enabled: None,
@@ -3764,6 +4193,63 @@ mod tests {
         apply_delete_manifest(&manifest).await.unwrap();
         assert!(!folder.exists());
         assert_eq!(std::fs::read(sibling).unwrap(), b"unrelated");
+    }
+
+    /// Only a movie's own files may sit in folders that read as nested
+    /// titles; the same layout under a series or anime title is refused.
+    #[tokio::test]
+    async fn only_a_movie_delete_accepts_owned_nested_media_folders() {
+        let mut accepted = Vec::new();
+        for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
+            let root = tempfile::tempdir().unwrap();
+            let mut context = TitleDeleteContext {
+                facet,
+                ..multi_disc_context(root.path())
+            };
+            let folder = root.path().join("Movie");
+            // A folder that reads as another title, unlike the disc folders.
+            let nested = folder.join("Other Title/movie.mkv");
+            std::fs::create_dir_all(nested.parent().unwrap()).unwrap();
+            std::fs::write(&nested, b"owned media").unwrap();
+            context.recorded_paths.push(path_to_stored_string(&nested));
+            let manifest = build_title_delete_manifest(context.clone()).unwrap();
+            accepted.push(
+                ensure_owned_title_delete_boundary(&context, &folder, &[], &manifest)
+                    .await
+                    .is_ok(),
+            );
+            for path in context.recorded_paths {
+                assert_eq!(std::fs::read(path).unwrap(), b"owned media");
+            }
+        }
+        assert_eq!(accepted, [true, false, false]);
+    }
+
+    #[test]
+    fn a_title_folder_is_implied_above_a_movie_disc_or_an_episodic_season() {
+        let implied = |path: &str| {
+            [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime].map(|facet| {
+                path_to_stored_string(
+                    implied_title_folder(&facet, &[path.to_string()], &[]).unwrap(),
+                )
+            })
+        };
+        assert_eq!(
+            implied("/media/Lantern/BDMV/STREAM/00001.m2ts"),
+            [
+                "/media/Lantern",
+                "/media/Lantern/BDMV/STREAM",
+                "/media/Lantern/BDMV/STREAM"
+            ]
+        );
+        assert_eq!(
+            implied("/media/Lantern/Season 1/Lantern.mkv"),
+            [
+                "/media/Lantern/Season 1",
+                "/media/Lantern",
+                "/media/Lantern"
+            ]
+        );
     }
 
     #[tokio::test]

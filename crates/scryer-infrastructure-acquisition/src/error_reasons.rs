@@ -455,6 +455,14 @@ pub const ACQUISITION_WEAVER_SCHEMA_QUEUE_ITEM_IDS_UNSUPPORTED: &str =
 /// The Weaver is too old for torrents (or its version cannot be read). Its NZB
 /// use is unaffected; only torrent submission and removal are refused.
 pub const ACQUISITION_WEAVER_VERSION_UNSUPPORTED: &str = "ACQUISITION_WEAVER_VERSION_UNSUPPORTED";
+/// Weaver's reply was not the JSON document the request expects.
+pub const ACQUISITION_WEAVER_REPLY_UNREADABLE: &str = "ACQUISITION_WEAVER_REPLY_UNREADABLE";
+/// Weaver's GraphQL reply carried neither data nor an error.
+pub const ACQUISITION_WEAVER_REPLY_DATA_MISSING: &str = "ACQUISITION_WEAVER_REPLY_DATA_MISSING";
+/// Weaver's reply left out the field the request asked for.
+pub const ACQUISITION_WEAVER_REPLY_RESULT_MISSING: &str = "ACQUISITION_WEAVER_REPLY_RESULT_MISSING";
+/// Weaver's reply passed the size Scryer reads for that request.
+pub const ACQUISITION_WEAVER_REPLY_TOO_LARGE: &str = "ACQUISITION_WEAVER_REPLY_TOO_LARGE";
 /// Fact on [`ACQUISITION_WEAVER_VERSION_UNSUPPORTED`]: the oldest Weaver version that takes torrents.
 pub const WEAVER_REQUIRED_VERSION_FACT: &str = "requiredVersion";
 /// Fact on [`ACQUISITION_WEAVER_VERSION_UNSUPPORTED`]: the version the Weaver reports, absent when it cannot be read.
@@ -463,6 +471,10 @@ pub const WEAVER_REPORTED_VERSION_FACT: &str = "reportedVersion";
 #[cfg(test)]
 const ALL: &[&str] = &[
     ACQUISITION_WEAVER_VERSION_UNSUPPORTED,
+    ACQUISITION_WEAVER_REPLY_UNREADABLE,
+    ACQUISITION_WEAVER_REPLY_DATA_MISSING,
+    ACQUISITION_WEAVER_REPLY_RESULT_MISSING,
+    ACQUISITION_WEAVER_REPLY_TOO_LARGE,
     ACQUISITION_WEAVER_SCHEMA_SYSTEM_METRICS_UNSUPPORTED,
     ACQUISITION_WEAVER_SCHEMA_QUEUE_ITEMS_UNSUPPORTED,
     ACQUISITION_WEAVER_SCHEMA_ATTRIBUTE_EQUALS_UNSUPPORTED,

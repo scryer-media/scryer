@@ -174,7 +174,7 @@ export function PalettePicker({ idPrefix }: { idPrefix: string }) {
               aria-pressed={uiSettings.theme === theme}
               onClick={() => void select({ theme })}
               className={cn(
-                "rounded-md border px-3 py-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "touch-target rounded-md border px-3 py-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 uiSettings.theme === theme
                   ? "border-primary bg-accent text-accent-foreground"
                   : "border-border text-foreground",

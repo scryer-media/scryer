@@ -145,6 +145,11 @@ impl Arguments {
             .ok_or_else(|| invalid_argument(name, "is required"))
     }
 
+    /// Whether the call carries the named argument.
+    pub(super) fn has(&self, name: &str) -> bool {
+        self.0.contains_key(name)
+    }
+
     pub(super) fn bool(&self, name: &'static str) -> Result<Option<bool>, ErrorData> {
         match self.0.get(name) {
             None => Ok(None),
@@ -216,8 +221,8 @@ pub(super) fn invalid_argument(argument: &'static str, problem: &str) -> ErrorDa
 /// Runs one GraphQL request as the caller.
 pub(super) async fn execute(
     context: &ToolContext,
-    request: async_graphql::Request,
-) -> async_graphql::Response {
+    request: graphql_turbo::Request,
+) -> graphql_turbo::Response {
     execute_graphql_as_api_key_caller(&context.auth, &context.caller, request).await
 }
 

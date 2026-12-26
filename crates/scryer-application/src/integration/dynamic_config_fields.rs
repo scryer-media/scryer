@@ -215,7 +215,7 @@ impl AppUseCase {
             .available()
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::integration::INDEXER_PROVIDER_UNAVAILABLE,
+                    crate::IntegrationReason::IndexerProviderUnavailable,
                     "indexer provider is unavailable",
                 )
             })?;
@@ -234,7 +234,9 @@ impl AppUseCase {
         // URL, and no network grants derived from a half-typed form. The id is
         // the probe's synthetic one, so nothing can persist against it.
         let now = chrono::Utc::now();
-        let config_json = serde_json::to_string(&cache_key.values)
+        // Handed to the plugin, which decodes it; the cache key is the
+        // values themselves, never this text.
+        let config_json = scryer_codec::json::to_string(&cache_key.values)
             .map_err(|error| AppError::Repository(error.to_string()))?;
         let temp_config = IndexerConfig {
             id: crate::CONNECTION_TEST_INDEXER_ID.to_string(),
@@ -247,6 +249,8 @@ impl AppUseCase {
             max_queries_per_minute: None,
             max_requests_per_month: None,
             max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
             is_enabled: true,
             enable_interactive_search: true,
             enable_auto_search: true,
@@ -286,7 +290,7 @@ impl AppUseCase {
 fn parse_config_object(raw: Option<&str>) -> serde_json::Map<String, serde_json::Value> {
     raw.map(str::trim)
         .filter(|raw| !raw.is_empty())
-        .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+        .and_then(|raw| scryer_codec::json::from_str::<serde_json::Value>(raw).ok())
         .and_then(|value| match value {
             serde_json::Value::Object(object) => Some(object),
             _ => None,
@@ -334,7 +338,7 @@ fn trigger_values_from_map(
 
 fn invalid(message: impl std::fmt::Display) -> AppError {
     AppError::validation_refused(
-        crate::error_reasons::integration::PLUGIN_RETURNED_INVALID_CONFIG_FIELDS,
+        crate::IntegrationReason::PluginReturnedInvalidConfigFields,
         format!("plugin returned invalid config fields: {message}"),
     )
 }

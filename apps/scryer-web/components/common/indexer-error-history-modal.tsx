@@ -213,7 +213,7 @@ export function IndexerErrorHistoryModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[90vh] w-[calc(100%-1rem)] max-w-[96vw] flex-col overflow-hidden sm:max-w-6xl lg:max-w-[90rem]">
+      <DialogContent className="flex w-[calc(100%-1rem)] max-w-[96vw] flex-col overflow-hidden sm:max-h-[90dvh] sm:max-w-6xl lg:max-w-[90rem]">
         <DialogHeader>
           <div className="flex items-center justify-between gap-4 pr-8">
             <DialogTitle>{title}</DialogTitle>

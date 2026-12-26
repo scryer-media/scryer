@@ -1,9 +1,11 @@
 use async_trait::async_trait;
 use chrono::Utc;
-use scryer_application::{AppError, AppResult, LibraryRepository, LibraryRootDraft};
+use scryer_application::{
+    AppError, AppResult, LibraryRepository, LibraryRootDraft, UnreadableLibrary,
+};
 use scryer_domain::{
-    AppPermissionMask, Library, LibraryGrant, LibraryPermissionMask, LibraryRoot, MediaFacet,
-    allocate_root_folder_id, default_library_id_for_facet, normalize_library_root_path,
+    Library, LibraryRoot, MediaFacet, allocate_root_folder_id, default_library_id_for_facet,
+    normalize_library_root_path,
 };
 use std::collections::{HashMap, HashSet};
 
@@ -124,6 +126,56 @@ impl LibraryRepository for LibraryStore {
         get_library_by_id(self.datastore.read_exec(), id).await
     }
 
+    async fn list_unreadable(&self) -> AppResult<Vec<UnreadableLibrary>> {
+        let rows = SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT libraries.id, libraries.name, library_roots.path AS root_path
+               FROM libraries
+               LEFT JOIN library_roots ON library_roots.library_id = libraries.id
+              WHERE LOWER(libraries.facet) NOT IN ('anime', 'movie', 'series')
+              ORDER BY libraries.id ASC, library_roots.path ASC",
+            &[],
+        )
+        .await?;
+        let mut libraries = Vec::<UnreadableLibrary>::new();
+        for row in &rows {
+            let id = row.text("id")?;
+            let root_path = row.opt_text("root_path")?;
+            match libraries.last_mut() {
+                Some(library) if library.id == id => library.root_paths.extend(root_path),
+                _ => libraries.push(UnreadableLibrary {
+                    id,
+                    name: row.text("name")?,
+                    root_paths: root_path.into_iter().collect(),
+                }),
+            }
+        }
+        Ok(libraries)
+    }
+
+    async fn list_root_paths(&self) -> AppResult<Vec<String>> {
+        let rows = SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT library_roots.path
+               FROM library_roots
+               JOIN libraries ON libraries.id = library_roots.library_id
+              ORDER BY libraries.facet ASC, libraries.is_default DESC,
+                       LOWER(libraries.name) ASC, libraries.id ASC,
+                       library_roots.is_default DESC, library_roots.path ASC",
+            &[],
+        )
+        .await?;
+        let mut paths = Vec::with_capacity(rows.len());
+        for row in &rows {
+            let path = row.text("path")?;
+            let path = path.trim();
+            if !path.is_empty() {
+                paths.push(path.to_string());
+            }
+        }
+        Ok(paths)
+    }
+
     async fn default_for_facet(&self, facet: MediaFacet) -> AppResult<Option<Library>> {
         let expected_id = default_library_id_for_facet(&facet);
         self.get_by_id(&expected_id).await
@@ -160,9 +212,9 @@ impl LibraryRepository for LibraryStore {
             let roots = roots.clone();
             Box::pin(async move {
                 update_library_tx(tx, &library_id, name, slug, roots).await?;
-                load_library_tx(tx, &library_id).await?.ok_or_else(|| {
-                    AppError::Repository("updated library was not found".to_string())
-                })
+                load_library_tx(tx, &library_id)
+                    .await?
+                    .ok_or_else(|| library_not_found(&library_id))
             })
         })
         .await
@@ -182,9 +234,9 @@ impl LibraryRepository for LibraryStore {
             let path = path.clone();
             Box::pin(async move {
                 let library_id = set_root_path_tx(tx, &root_id, path).await?;
-                load_library_tx(tx, &library_id).await?.ok_or_else(|| {
-                    AppError::Repository("library of the relocated root was not found".to_string())
-                })
+                load_library_tx(tx, &library_id)
+                    .await?
+                    .ok_or_else(|| library_not_found(&library_id))
             })
         })
         .await
@@ -208,144 +260,6 @@ impl LibraryRepository for LibraryStore {
         .await
     }
 
-    async fn app_permission_mask_for_user(&self, user_id: &str) -> AppResult<AppPermissionMask> {
-        let row = SqlRuntime::fetch_optional(
-            self.datastore.read_exec(),
-            "SELECT permission_mask FROM user_app_permission_masks WHERE user_id = {}",
-            &[SqlArg::Text(user_id.to_string())],
-        )
-        .await?;
-        let mask = row
-            .as_ref()
-            .map(|row| row.opt_i64("permission_mask"))
-            .transpose()?
-            .flatten()
-            .unwrap_or(0);
-        Ok(AppPermissionMask::from_bits_retain(mask_from_db_value(
-            mask,
-        )))
-    }
-
-    async fn set_app_permission_mask_for_user(
-        &self,
-        user_id: &str,
-        permissions: AppPermissionMask,
-    ) -> AppResult<()> {
-        let user_id = user_id.to_string();
-        SqlRuntime::run_in_transaction(
-            &self.datastore,
-            "set_app_permission_mask_for_user",
-            move |tx| {
-                let user_id = user_id.clone();
-                Box::pin(async move {
-                    tx.execute(
-                    "INSERT INTO user_app_permission_masks (user_id, permission_mask, updated_at)
-                     VALUES ({}, {}, {})
-                     ON CONFLICT(user_id) DO UPDATE SET
-                        permission_mask = excluded.permission_mask,
-                        updated_at = excluded.updated_at",
-                    &[
-                        SqlArg::Text(user_id),
-                        SqlArg::I64(mask_to_db_value(permissions.bits())),
-                        SqlArg::Timestamp(Utc::now()),
-                    ],
-                )
-                .await?;
-                    Ok(())
-                })
-            },
-        )
-        .await
-    }
-
-    async fn permission_masks_for_user(&self, user_id: &str) -> AppResult<Vec<LibraryGrant>> {
-        let rows = SqlRuntime::fetch_all(
-            self.datastore.read_exec(),
-            "SELECT user_id, library_id, permission_mask
-             FROM user_library_permission_masks
-             WHERE user_id = {}
-             ORDER BY library_id ASC",
-            &[SqlArg::Text(user_id.to_string())],
-        )
-        .await?;
-        rows.iter().map(row_to_library_grant).collect()
-    }
-
-    async fn app_permission_masks_for_users(
-        &self,
-        user_ids: &[String],
-    ) -> AppResult<HashMap<String, AppPermissionMask>> {
-        let wanted: HashSet<&str> = user_ids.iter().map(String::as_str).collect();
-        let mut masks: HashMap<String, AppPermissionMask> = user_ids
-            .iter()
-            .map(|user_id| (user_id.clone(), AppPermissionMask::from_bits_retain(0)))
-            .collect();
-        if wanted.is_empty() {
-            return Ok(masks);
-        }
-        let rows = fetch_rows_for_user_ids(
-            &self.datastore,
-            user_ids,
-            "SELECT user_id, permission_mask FROM user_app_permission_masks
-              WHERE user_id IN ({user_ids})",
-        )
-        .await?;
-        for row in &rows {
-            let user_id = row.text("user_id")?;
-            if !wanted.contains(user_id.as_str()) {
-                continue;
-            }
-            let mask = row.opt_i64("permission_mask")?.unwrap_or(0);
-            masks.insert(
-                user_id,
-                AppPermissionMask::from_bits_retain(mask_from_db_value(mask)),
-            );
-        }
-        Ok(masks)
-    }
-
-    async fn permission_masks_for_users(
-        &self,
-        user_ids: &[String],
-    ) -> AppResult<HashMap<String, Vec<LibraryGrant>>> {
-        let wanted: HashSet<&str> = user_ids.iter().map(String::as_str).collect();
-        let mut grants: HashMap<String, Vec<LibraryGrant>> = user_ids
-            .iter()
-            .map(|user_id| (user_id.clone(), Vec::new()))
-            .collect();
-        if wanted.is_empty() {
-            return Ok(grants);
-        }
-        let rows = fetch_rows_for_user_ids(
-            &self.datastore,
-            user_ids,
-            "SELECT user_id, library_id, permission_mask
-             FROM user_library_permission_masks
-             WHERE user_id IN ({user_ids})
-             ORDER BY user_id ASC, library_id ASC",
-        )
-        .await?;
-        for row in &rows {
-            let user_id = row.text("user_id")?;
-            if !wanted.contains(user_id.as_str()) {
-                continue;
-            }
-            let grant = row_to_library_grant(row)?;
-            grants.entry(user_id).or_default().push(grant);
-        }
-        Ok(grants)
-    }
-
-    async fn set_grants_for_user(&self, user_id: &str, grants: Vec<LibraryGrant>) -> AppResult<()> {
-        let user_id = user_id.to_string();
-        SqlRuntime::run_in_transaction(&self.datastore, "set_library_grants_for_user", move |tx| {
-            let user_id = user_id.clone();
-            let grants = grants.clone();
-            Box::pin(async move { replace_library_grants_tx(tx, &user_id, grants).await })
-        })
-        .await
-    }
-
     async fn title_library_id(&self, title_id: &str) -> AppResult<Option<String>> {
         let row = SqlRuntime::fetch_optional(
             self.datastore.read_exec(),
@@ -362,7 +276,8 @@ impl LibraryRepository for LibraryStore {
     async fn root_title_counts(&self) -> AppResult<HashMap<String, i64>> {
         // One grouped read for every root. A title belongs to the root it
         // names only within its own library; a row without a library falls
-        // back to its facet's default library, as in the removal guard.
+        // back to its facet's default library, as in the removal guard. One
+        // whose facet cannot be read either counts on the root it names.
         let rows = SqlRuntime::fetch_all(
             self.datastore.read_exec(),
             "SELECT library_roots.id AS root_id, COUNT(titles.id) AS title_count
@@ -371,15 +286,48 @@ impl LibraryRepository for LibraryStore {
                  ON titles.root_folder_id = library_roots.id
                 AND COALESCE(
                         titles.library_id,
-                        CASE titles.facet
+                        CASE LOWER(titles.facet)
                             WHEN 'movie' THEN 'movie_default_library'
                             WHEN 'series' THEN 'series_default_library'
                             WHEN 'anime' THEN 'anime_default_library'
-                            ELSE 'movie_default_library'
+                            ELSE library_roots.library_id
                         END
                     ) = library_roots.library_id
               GROUP BY library_roots.id",
             &[],
+        )
+        .await?;
+        rows.into_iter()
+            .map(|row| Ok((row.text("root_id")?, row.i64("title_count")?)))
+            .collect()
+    }
+
+    async fn unreadable_title_counts_by_root(
+        &self,
+        library_id: &str,
+    ) -> AppResult<HashMap<String, i64>> {
+        // The gaps between the known facets, which the facet index answers
+        // without reading a readable title; `LOWER` then drops the known ones
+        // stored in another case. A row without a library belongs to the
+        // library of the root it names, as in `root_title_counts`.
+        let rows = SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT COALESCE(titles.root_folder_id, '') AS root_id, COUNT(*) AS title_count
+               FROM titles
+              WHERE (titles.facet < 'anime'
+                     OR (titles.facet > 'anime' AND titles.facet < 'movie')
+                     OR (titles.facet > 'movie' AND titles.facet < 'series')
+                     OR titles.facet > 'series')
+                AND LOWER(titles.facet) NOT IN ('anime', 'movie', 'series')
+                AND (titles.library_id = {}
+                     OR (titles.library_id IS NULL
+                         AND titles.root_folder_id IN (
+                             SELECT id FROM library_roots WHERE library_id = {})))
+              GROUP BY COALESCE(titles.root_folder_id, '')",
+            &[
+                SqlArg::Text(library_id.to_string()),
+                SqlArg::Text(library_id.to_string()),
+            ],
         )
         .await?;
         rows.into_iter()
@@ -710,14 +658,18 @@ async fn reject_referenced_root_removals_tx(
               WHERE root_folder_id = {}
                 AND COALESCE(
                         library_id,
-                        CASE facet
+                        CASE LOWER(facet)
                             WHEN 'movie' THEN 'movie_default_library'
                             WHEN 'series' THEN 'series_default_library'
                             WHEN 'anime' THEN 'anime_default_library'
-                            ELSE 'movie_default_library'
+                            ELSE {}
                         END
                     ) = {}",
-            &[SqlArg::Text(root_id), SqlArg::Text(library_id.to_string())],
+            &[
+                SqlArg::Text(root_id),
+                SqlArg::Text(library_id.to_string()),
+                SqlArg::Text(library_id.to_string()),
+            ],
         )
         .await?
         .map(|row| row.i64("referenced_count"))
@@ -768,49 +720,21 @@ async fn insert_library_roots_tx(
     Ok(())
 }
 
-async fn replace_library_grants_tx(
-    tx: &mut SqlTx<'_>,
-    user_id: &str,
-    grants: Vec<LibraryGrant>,
-) -> AppResult<()> {
-    tx.execute(
-        "DELETE FROM user_library_permission_masks WHERE user_id = {}",
-        &[SqlArg::Text(user_id.to_string())],
-    )
-    .await?;
-    let now = Utc::now();
-    for grant in grants {
-        if grant.permissions.is_empty() {
-            continue;
-        }
-        tx.execute(
-            "INSERT INTO user_library_permission_masks
-             (user_id, library_id, permission_mask, updated_at)
-             VALUES ({}, {}, {}, {})
-             ON CONFLICT(user_id, library_id) DO UPDATE SET
-                permission_mask = excluded.permission_mask,
-                updated_at = excluded.updated_at",
-            &[
-                SqlArg::Text(user_id.to_string()),
-                SqlArg::Text(grant.library_id),
-                SqlArg::I64(mask_to_db_value(grant.permissions.bits())),
-                SqlArg::Timestamp(now),
-            ],
-        )
-        .await?;
-    }
-    Ok(())
-}
-
+/// The libraries of rows ordered by library, each with its roots. A library
+/// whose stored facet this build cannot read is left out with its roots;
+/// [`LibraryRepository::list_unreadable`] names them.
 fn rows_to_libraries(rows: &[SqlRow]) -> AppResult<Vec<Library>> {
     let mut libraries = Vec::<Library>::new();
     for row in rows {
+        let Ok(facet) = MediaFacet::from_stored(&row.text("facet")?) else {
+            continue;
+        };
         let library_id = row.text("id")?;
         if libraries
             .last()
             .is_none_or(|library| library.id != library_id)
         {
-            libraries.push(row_to_library(row, library_id.clone())?);
+            libraries.push(row_to_library(row, library_id, facet)?);
         }
         if row.opt_text("root_id")?.is_some()
             && let Some(library) = libraries.last_mut()
@@ -821,8 +745,7 @@ fn rows_to_libraries(rows: &[SqlRow]) -> AppResult<Vec<Library>> {
     Ok(libraries)
 }
 
-fn row_to_library(row: &SqlRow, id: String) -> AppResult<Library> {
-    let facet = MediaFacet::parse(&row.text("facet")?).unwrap_or_default();
+fn row_to_library(row: &SqlRow, id: String, facet: MediaFacet) -> AppResult<Library> {
     Ok(Library {
         id,
         facet,
@@ -835,6 +758,15 @@ fn row_to_library(row: &SqlRow, id: String) -> AppResult<Library> {
     })
 }
 
+/// A write loads the library it changed, so an unreadable one is refused here
+/// and the transaction rolls back.
+fn library_not_found(library_id: &str) -> AppError {
+    AppError::not_found_reason(
+        crate::error_reasons::MEDIA_LIBRARY_NOT_FOUND,
+        format!("library {library_id}"),
+    )
+}
+
 fn row_to_root(row: &SqlRow) -> AppResult<LibraryRoot> {
     Ok(LibraryRoot {
         id: row.text("root_id")?,
@@ -844,24 +776,6 @@ fn row_to_root(row: &SqlRow) -> AppResult<LibraryRoot> {
         created_at: row.timestamp("root_created_at")?,
         updated_at: row.timestamp("root_updated_at")?,
     })
-}
-
-fn row_to_library_grant(row: &SqlRow) -> AppResult<LibraryGrant> {
-    Ok(LibraryGrant {
-        user_id: row.text("user_id")?,
-        library_id: row.text("library_id")?,
-        permissions: LibraryPermissionMask::from_bits_retain(mask_from_db_value(
-            row.i64("permission_mask")?,
-        )),
-    })
-}
-
-fn mask_to_db_value(mask: u64) -> i64 {
-    mask as i64
-}
-
-fn mask_from_db_value(mask: i64) -> u64 {
-    mask as u64
 }
 
 #[cfg(test)]
@@ -893,151 +807,6 @@ mod tests {
             StoreDatastore::Sqlite { pool, .. } => pool.clone(),
             _ => unreachable!("library store tests run on SQLite"),
         }
-    }
-
-    /// The batched mask reads return exactly what one per-user read returns
-    /// for each requested user: absent users default to no mask and no
-    /// grants, other users' rows never leak in, and grants keep their order.
-    #[tokio::test]
-    async fn batched_permission_masks_match_the_per_user_reads() {
-        let store = test_store().await;
-        let pool = store_pool(&store);
-        for (id, username) in [
-            ("user-emberfall", "emberfall"),
-            ("user-cinderwake", "cinderwake"),
-            ("user-ashgrove", "ashgrove"),
-            ("user-unrequested", "unrequested"),
-        ] {
-            sqlx::query("INSERT INTO users (id, username) VALUES (?, ?)")
-                .bind(id)
-                .bind(username)
-                .execute(&pool)
-                .await
-                .expect("user should insert");
-        }
-        for library_id in ["lib-b", "lib-a", "lib-c"] {
-            create_movie_library(&store, library_id).await;
-        }
-        store
-            .set_app_permission_mask_for_user(
-                "user-emberfall",
-                AppPermissionMask::from_bits_retain(0b1011_0110),
-            )
-            .await
-            .expect("mask should save");
-        store
-            .set_app_permission_mask_for_user(
-                "user-cinderwake",
-                AppPermissionMask::from_bits_retain(1),
-            )
-            .await
-            .expect("mask should save");
-        store
-            .set_app_permission_mask_for_user(
-                "user-unrequested",
-                AppPermissionMask::from_bits_retain(3),
-            )
-            .await
-            .expect("mask should save");
-        let grant = |user_id: &str, library_id: &str, bits: u64| LibraryGrant {
-            user_id: user_id.to_string(),
-            library_id: library_id.to_string(),
-            permissions: LibraryPermissionMask::from_bits_retain(bits),
-        };
-        store
-            .set_grants_for_user(
-                "user-emberfall",
-                vec![
-                    grant("user-emberfall", "lib-c", 1),
-                    grant("user-emberfall", "lib-a", 3),
-                    grant("user-emberfall", "lib-b", 1),
-                ],
-            )
-            .await
-            .expect("grants should save");
-        store
-            .set_grants_for_user(
-                "user-unrequested",
-                vec![grant("user-unrequested", "lib-a", 1)],
-            )
-            .await
-            .expect("grants should save");
-
-        let requested = vec![
-            "user-ashgrove".to_string(),
-            "user-cinderwake".to_string(),
-            "user-emberfall".to_string(),
-            "user-missing".to_string(),
-        ];
-        let masks = store
-            .app_permission_masks_for_users(&requested)
-            .await
-            .expect("batched masks");
-        let grants = store
-            .permission_masks_for_users(&requested)
-            .await
-            .expect("batched grants");
-        assert_eq!(masks.len(), requested.len());
-        assert_eq!(grants.len(), requested.len());
-        for user_id in &requested {
-            assert_eq!(
-                masks[user_id],
-                store
-                    .app_permission_mask_for_user(user_id)
-                    .await
-                    .expect("per-user mask"),
-                "app mask for {user_id}"
-            );
-            assert_eq!(
-                grants[user_id],
-                store
-                    .permission_masks_for_user(user_id)
-                    .await
-                    .expect("per-user grants"),
-                "grants for {user_id}"
-            );
-        }
-        assert_eq!(
-            grants["user-emberfall"]
-                .iter()
-                .map(|grant| grant.library_id.as_str())
-                .collect::<Vec<_>>(),
-            ["lib-a", "lib-b", "lib-c"]
-        );
-        {
-            // Split across statements, with a repeated id, the answer is the same.
-            let _lowered = crate::media::id_list_statements::lower_max_binds_for_tests(2);
-            let mut split_request = requested.clone();
-            split_request.push("user-emberfall".to_string());
-            assert_eq!(
-                store
-                    .app_permission_masks_for_users(&split_request)
-                    .await
-                    .expect("split masks"),
-                masks
-            );
-            assert_eq!(
-                store
-                    .permission_masks_for_users(&split_request)
-                    .await
-                    .expect("split grants"),
-                grants
-            );
-        }
-        assert!(
-            store
-                .app_permission_masks_for_users(&[])
-                .await
-                .expect("empty masks")
-                .is_empty()
-        );
-        assert!(
-            store
-                .permission_masks_for_users(&[])
-                .await
-                .expect("empty grants")
-                .is_empty()
-        );
     }
 
     async fn create_movie_library(store: &LibraryStore, id: &str) {
@@ -1504,6 +1273,216 @@ mod tests {
         assert_eq!(counts.get(&counted_root), Some(&2));
         assert_eq!(counts.get(&other_root), Some(&1));
         assert_eq!(counts.get(&default_root), Some(&1));
+    }
+
+    async fn make_library_unreadable(pool: &sqlx::SqlitePool, id: &str) {
+        sqlx::query("UPDATE libraries SET facet = 'synthetic-facet' WHERE id = ?1")
+            .bind(id)
+            .execute(pool)
+            .await
+            .expect("facet should update");
+    }
+
+    #[tokio::test]
+    async fn a_library_with_an_unreadable_facet_is_left_out_with_its_roots() {
+        let store = test_store().await;
+        let pool = store_pool(&store);
+        create_movie_library(&store, "ashen-library").await;
+        create_movie_library(&store, "kept-library").await;
+        make_library_unreadable(&pool, "ashen-library").await;
+
+        for listed in [
+            store.list(None).await.expect("list"),
+            store.list(Some(MediaFacet::Movie)).await.expect("list"),
+        ] {
+            assert!(listed.iter().any(|library| library.id == "kept-library"));
+            assert!(listed.iter().all(|library| library.id != "ashen-library"));
+            assert!(
+                listed
+                    .iter()
+                    .flat_map(|library| &library.roots)
+                    .all(|root| root.path != "/mnt/ashen-library"),
+                "its root is not given to a neighbour"
+            );
+        }
+        assert!(
+            store
+                .get_by_id("ashen-library")
+                .await
+                .expect("lookup")
+                .is_none()
+        );
+        let protected = store.list_root_paths().await.expect("root paths");
+        for path in ["/mnt/ashen-library", "/mnt/kept-library"] {
+            assert_eq!(
+                protected.iter().filter(|root| *root == path).count(),
+                1,
+                "{path} stays protected: {protected:?}"
+            );
+        }
+        assert_eq!(
+            store.list_unreadable().await.expect("unreadable"),
+            vec![UnreadableLibrary {
+                id: "ashen-library".to_string(),
+                name: "ashen-library".to_string(),
+                root_paths: vec!["/mnt/ashen-library".to_string()],
+            }]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_library_with_an_unreadable_facet_is_not_found_for_edits() {
+        let store = test_store().await;
+        let pool = store_pool(&store);
+        create_movie_library(&store, "ashen-library").await;
+        let root_id = store
+            .get_by_id("ashen-library")
+            .await
+            .expect("lookup")
+            .expect("library exists")
+            .roots[0]
+            .id
+            .clone();
+        make_library_unreadable(&pool, "ashen-library").await;
+
+        assert_matches!(
+            store
+                .update(
+                    "ashen-library",
+                    "renamed".to_string(),
+                    "renamed".to_string(),
+                    vec![draft("/mnt/elsewhere", true)],
+                )
+                .await,
+            Err(AppError::NotFound(_) | AppError::NotFoundReason { .. })
+        );
+        assert_matches!(
+            store.set_root_path(&root_id, "/mnt/elsewhere").await,
+            Err(AppError::NotFound(_) | AppError::NotFoundReason { .. })
+        );
+        let stored: Vec<(String, String)> = sqlx::query_as(
+            "SELECT libraries.name, library_roots.path
+               FROM libraries JOIN library_roots ON library_roots.library_id = libraries.id
+              WHERE libraries.id = 'ashen-library'",
+        )
+        .fetch_all(&pool)
+        .await
+        .expect("stored library");
+        assert_eq!(
+            stored,
+            [(
+                "ashen-library".to_string(),
+                "/mnt/ashen-library".to_string()
+            )],
+            "a refused edit changes nothing"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_unreadable_title_still_holds_the_root_it_names() {
+        let store = test_store().await;
+        let pool = store_pool(&store);
+        create_movie_library(&store, "held-library").await;
+        let library = store
+            .get_by_id("held-library")
+            .await
+            .expect("lookup")
+            .expect("library exists");
+        let root = library.roots[0].clone();
+        sqlx::query(
+            "INSERT INTO titles (id, library_id, root_folder_id, name, facet, created_at)
+             VALUES ('emberfall', NULL, ?1, 'Emberfall', 'synthetic-facet', ?2)",
+        )
+        .bind(&root.id)
+        .bind(Utc::now().to_rfc3339())
+        .execute(&pool)
+        .await
+        .expect("title should insert");
+
+        assert_eq!(
+            store
+                .root_title_counts()
+                .await
+                .expect("root title counts read")
+                .get(&root.id),
+            Some(&1)
+        );
+        store
+            .update(
+                "held-library",
+                library.name,
+                library.slug,
+                vec![draft("/mnt/replacement", true)],
+            )
+            .await
+            .expect_err("a root a title still names cannot be removed");
+    }
+
+    #[tokio::test]
+    async fn unreadable_titles_are_counted_on_the_root_they_name() {
+        let store = test_store().await;
+        let pool = store_pool(&store);
+        create_movie_library(&store, "held-library").await;
+        create_movie_library(&store, "other-library").await;
+        let mut root_ids = Vec::new();
+        for library_id in ["held-library", "other-library"] {
+            let library = store
+                .get_by_id(library_id)
+                .await
+                .expect("lookup")
+                .expect("library exists");
+            root_ids.push(library.roots[0].id.clone());
+        }
+        let [root_id, other_root_id] = root_ids.try_into().expect("two roots");
+        for (id, library_id, root, facet) in [
+            ("readable", Some("held-library"), root_id.as_str(), "movie"),
+            (
+                "other-case",
+                Some("held-library"),
+                root_id.as_str(),
+                "Movie",
+            ),
+            ("held-one", Some("held-library"), root_id.as_str(), "zine"),
+            // No library: it belongs to the library of the root it names.
+            ("held-two", None, root_id.as_str(), "comic"),
+            // Names a root of another library, and is still this library's title.
+            (
+                "strayed",
+                Some("held-library"),
+                other_root_id.as_str(),
+                "book",
+            ),
+            // Names another library's root: it is not that root's title.
+            ("crossed", Some("other-library"), root_id.as_str(), "audio"),
+        ] {
+            sqlx::query(
+                "INSERT INTO titles (id, library_id, root_folder_id, name, facet, created_at)
+                 VALUES (?1, ?2, ?3, ?1, ?4, ?5)",
+            )
+            .bind(id)
+            .bind(library_id)
+            .bind(root)
+            .bind(facet)
+            .bind(Utc::now().to_rfc3339())
+            .execute(&pool)
+            .await
+            .expect("title should insert");
+        }
+
+        assert_eq!(
+            store
+                .unreadable_title_counts_by_root("held-library")
+                .await
+                .expect("counts read"),
+            HashMap::from([(root_id.clone(), 2), (other_root_id, 1)])
+        );
+        assert_eq!(
+            store
+                .unreadable_title_counts_by_root("movie_default_library")
+                .await
+                .expect("counts read"),
+            HashMap::new()
+        );
     }
 
     /// US4.2, FR-021/FR-078: a root change writes the new path onto the row the

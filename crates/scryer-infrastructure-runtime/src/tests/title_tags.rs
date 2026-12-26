@@ -35,7 +35,7 @@ async fn stored_tags(catalog: &TitleStore, title_id: &str) -> Vec<String> {
 
 /// A series-movie link on `series_title_id`, with just the columns the tag
 /// bag rides on filled in.
-fn series_movie_link(id: &str, series_title_id: &str) -> scryer_domain::SeriesMovieLink {
+pub(super) fn series_movie_link(id: &str, series_title_id: &str) -> scryer_domain::SeriesMovieLink {
     let now = Utc::now();
     scryer_domain::SeriesMovieLink {
         id: id.to_string(),
@@ -119,7 +119,7 @@ async fn assert_title_tag_registry_behaviour(
     );
 
     let mut first = make_test_title("tagstore-one", None);
-    first.tags = vec!["scryer:monitor-type:all".to_string()];
+    first.assign_from_tag_bag(&["scryer:monitor-type:all".to_string()]);
     TitleRepository::create(catalog, first.clone()).await?;
     let second = make_test_title("tagstore-two", None);
     TitleRepository::create(catalog, second.clone()).await?;
@@ -133,8 +133,8 @@ async fn assert_title_tag_registry_behaviour(
     )
     .await?;
 
-    // The patch is a read-modify-write inside the transaction: the structured
-    // entry that was already on the title survives it.
+    // The patch is a read-modify-write inside the transaction: the setting
+    // that was already on the title survives it.
     let patched = TitleRepository::update_user_tags(
         catalog,
         &first.id,
@@ -144,11 +144,11 @@ async fn assert_title_tag_registry_behaviour(
     .await?;
     assert_eq!(
         patched.tags,
-        vec![
-            "scryer:monitor-type:all".to_string(),
-            "keep".to_string(),
-            "needs review".to_string(),
-        ]
+        vec!["keep".to_string(), "needs review".to_string()]
+    );
+    assert_eq!(
+        patched.options.monitor_type,
+        Some(scryer_domain::MonitorType::AllEpisodesWithoutMovies)
     );
     TitleRepository::update_user_tags(catalog, &second.id, &["keep".to_string()], &[]).await?;
 
@@ -261,13 +261,11 @@ async fn assert_title_tag_registry_behaviour(
         stored_link_tags(shows, "tagstore-link-one").await,
         vec!["archive".to_string()]
     );
+    // A membership points at the registry row, so the renamed label keeps
+    // its place.
     assert_eq!(
         stored_tags(catalog, &first.id).await,
-        vec![
-            "scryer:monitor-type:all".to_string(),
-            "needs review".to_string(),
-            "archive".to_string(),
-        ]
+        vec!["archive".to_string(), "needs review".to_string()]
     );
     assert_eq!(
         stored_tags(catalog, &second.id).await,
@@ -288,7 +286,7 @@ async fn assert_title_tag_registry_behaviour(
     assert_eq!(untouched.series_movies, 0);
 
     // Delete strips the label from every title in the same transaction and
-    // leaves the reserved entry exactly where it was.
+    // leaves the title's settings alone.
     let (deleted, stripped) =
         TitleRepository::delete_title_tag_definition(catalog, &created.id).await?;
     assert_eq!(deleted.label, "archive");
@@ -301,10 +299,15 @@ async fn assert_title_tag_registry_behaviour(
     );
     assert_eq!(
         stored_tags(catalog, &first.id).await,
-        vec![
-            "scryer:monitor-type:all".to_string(),
-            "needs review".to_string()
-        ]
+        vec!["needs review".to_string()]
+    );
+    assert_eq!(
+        TitleRepository::get_by_id(catalog, &first.id)
+            .await?
+            .expect("title should exist")
+            .options
+            .monitor_type,
+        Some(scryer_domain::MonitorType::AllEpisodesWithoutMovies)
     );
     assert!(stored_tags(catalog, &second.id).await.is_empty());
     assert_eq!(

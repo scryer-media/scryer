@@ -187,8 +187,8 @@ async fn recovery_quick_proof_holds_the_catalog_length() {
     .await
     .unwrap_err();
     assert_eq!(
-        error.reason(),
-        Some(crate::error_reasons::location::RECOVERY_DESTINATION_CONTENT_MISMATCH)
+        error.reason().and_then(crate::LocationReason::parse),
+        Some(crate::LocationReason::RecoveryDestinationContentMismatch)
     );
 }
 
@@ -234,6 +234,8 @@ async fn recovery_rejects_symlink_ancestors_and_final_files() {
 
 fn title() -> Title {
     Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: "title".into(),
         library_id: "anime".into(),
         name: "Example Series".into(),
@@ -378,6 +380,8 @@ async fn recovery_recognizes_both_external_id_spellings_and_rejects_conflicting_
     for name in [
         "Example Series (2014) - [tvdbid-123456]",
         "Example Series (2014) {tvdb-123456}",
+        "Example.Series.14.27.85 (2014) {tvdb-123456}",
+        "Example Series Vol. 2 (2014) [tvdbid-123456]",
     ] {
         let folder = base.join(name);
         tokio::fs::create_dir(&folder).await.unwrap();
@@ -551,6 +555,18 @@ async fn recovery_journaled_copy_preserves_staging_collisions_and_sources() {
 }
 
 #[tokio::test]
+async fn recovery_refuses_a_dotted_folder_naming_another_id() {
+    let temp = tempfile::tempdir().unwrap();
+    let folder = temp
+        .path()
+        .canonicalize()
+        .unwrap()
+        .join("Example.Series.14.27.85 (2014) {tvdb-999999}");
+    tokio::fs::create_dir(&folder).await.unwrap();
+    assert!(!folder_matches(&title(), &folder).await.unwrap());
+}
+
+#[tokio::test]
 async fn recovery_tracked_folder_cannot_override_conflicting_external_id() {
     let temp = tempfile::tempdir().unwrap();
     let folder = temp
@@ -622,8 +638,9 @@ async fn a_missing_source_is_located_by_name_and_size_without_reading() {
         locate_hashed_destination(&folder, 16, MissingSourceMatch::Name(name), None)
             .await
             .unwrap_err()
-            .validation_reason(),
-        Some(crate::error_reasons::location::RECOVERY_DESTINATION_NAME_SIZE_NOT_FOUND)
+            .validation_reason()
+            .and_then(crate::LocationReason::parse),
+        Some(crate::LocationReason::RecoveryDestinationNameSizeNotFound)
     );
 
     tokio::fs::write(folder.join("Synthetic Show S01E01.mkv"), b"synthetic media")
@@ -633,8 +650,9 @@ async fn a_missing_source_is_located_by_name_and_size_without_reading() {
         locate_hashed_destination(&folder, 15, MissingSourceMatch::Name(name), None)
             .await
             .unwrap_err()
-            .validation_reason(),
-        Some(crate::error_reasons::location::RECOVERY_DESTINATION_NAME_SIZE_AMBIGUOUS)
+            .validation_reason()
+            .and_then(crate::LocationReason::parse),
+        Some(crate::LocationReason::RecoveryDestinationNameSizeAmbiguous)
     );
 }
 
@@ -679,8 +697,9 @@ async fn a_name_and_size_match_is_proven_by_name_and_length_at_either_depth() {
             execute::prove_file(&file, crate::location::verify::CopyProgress::none(), depth)
                 .await
                 .unwrap_err()
-                .validation_reason(),
-            Some(crate::error_reasons::location::RECOVERY_DESTINATION_CONTENT_MISMATCH)
+                .validation_reason()
+                .and_then(crate::LocationReason::parse),
+            Some(crate::LocationReason::RecoveryDestinationContentMismatch)
         );
         file.media.size_bytes = 15;
         let renamed = base.join("recovered").join("Renamed.mkv");

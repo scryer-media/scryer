@@ -59,6 +59,34 @@ fn tmdb_primary_series(smg_id: i64, tmdb_id: i64, name: &str) -> SeriesMetadata 
     }
 }
 
+/// A series only the anime catalogues know: SMG serves it with no TVDB or TMDB
+/// id on the series, its seasons or its episodes.
+fn anime_primary_series(smg_id: i64, anidb_id: i64, name: &str) -> SeriesMetadata {
+    SeriesMetadata {
+        smg_id: Some(smg_id),
+        primary_source: "anime".to_string(),
+        name: name.to_string(),
+        sort_name: name.to_string(),
+        slug: name.to_ascii_lowercase().replace(' ', "-"),
+        year: Some(2026),
+        content_status: "continuing".to_string(),
+        first_aired: "2026-01-01".to_string(),
+        overview: "Only the anime catalogues know this one.".to_string(),
+        external_ids: vec![ExternalId::with_kind(
+            "anidb",
+            "anime",
+            anidb_id.to_string(),
+        )],
+        seasons: vec![season(0, 0, None), season(1, 0, None)],
+        episodes: vec![
+            episode(0, 1, 0, None),
+            episode(1, 1, 0, None),
+            episode(1, 2, 0, None),
+        ],
+        ..Default::default()
+    }
+}
+
 /// A TVDB-backed series, as either surface serves it.
 fn tvdb_series(tvdb_id: i64, smg_id: Option<i64>, name: &str) -> SeriesMetadata {
     SeriesMetadata {
@@ -88,6 +116,8 @@ struct SeriesTitleGateway {
     titles: Vec<SeriesMetadata>,
     redirects: Vec<(i64, i64)>,
     title_calls: Mutex<Vec<(Vec<SeriesTitleRef>, bool, bool)>>,
+    /// When set, no ref resolves and this is the reason SMG gives.
+    unresolved: std::sync::Mutex<Option<TitleResolutionReason>>,
     /// Series TVDB ids asked of the TVDB-keyed `metadataBulk` document.
     /// Series hydration never uses it, so every test expects this to stay empty.
     metadata_bulk_calls: Mutex<Vec<i64>>,
@@ -179,7 +209,13 @@ impl MetadataGateway for SeriesTitleGateway {
             redirects: self.redirects.clone(),
             ..Default::default()
         };
+        let unresolved = *self.unresolved.lock().expect("unresolved reason lock");
         for (ref_index, series_ref) in refs.iter().enumerate() {
+            if let Some(reason) = unresolved {
+                result.missing_ref_indexes.push(ref_index);
+                result.unresolved_reasons.insert(ref_index, reason);
+                continue;
+            }
             let target_smg_id = series_ref.smg_id.map(|smg_id| {
                 self.redirects
                     .iter()
@@ -194,6 +230,12 @@ impl MetadataGateway for SeriesTitleGateway {
                     || series_ref
                         .tmdb_id
                         .is_some_and(|tmdb_id| series.tmdb_id == Some(tmdb_id))
+                    || series_ref.anidb_id.is_some_and(|anidb_id| {
+                        series.external_ids.iter().any(|external_id| {
+                            external_id.source == "anidb"
+                                && external_id.value == anidb_id.to_string()
+                        })
+                    })
             });
             match series {
                 Some(series) => {
@@ -337,6 +379,161 @@ async fn a_tmdb_primary_series_hydrates_by_its_smg_title_id() {
         "single hydration asks for episodes and orders"
     );
     assert!(gateway.metadata_bulk_calls.lock().await.is_empty());
+}
+
+fn anime_title(name: &str, anidb_id: i64) -> NewTitle {
+    NewTitle {
+        facet: MediaFacet::Anime,
+        ..series_title(
+            name,
+            vec![ExternalId::with_kind(
+                "anidb",
+                "anime",
+                anidb_id.to_string(),
+            )],
+        )
+    }
+}
+
+#[tokio::test]
+async fn an_anime_primary_series_hydrates_and_refreshes_by_its_anidb_id() {
+    let smg_id = 3_110_001;
+    let anidb_id = 91_001;
+    let gateway = Arc::new(SeriesTitleGateway {
+        titles: vec![anime_primary_series(smg_id, anidb_id, "Lanternfold")],
+        ..Default::default()
+    });
+    let (app, user, _) = bootstrap_with_metadata_gateway_and_titles(gateway.clone());
+    let created = app
+        .add_title_with_outcome(&user, anime_title("Lanternfold", anidb_id))
+        .await
+        .expect("title should be created")
+        .title;
+
+    let hydrated = app
+        .hydrate_title_single_apq_with_language(target(&created), "eng")
+        .await
+        .expect("an anime-only series should hydrate by its AniDB id");
+    let expected = vec![
+        ("0".to_string(), "1".to_string(), None, None),
+        ("1".to_string(), "1".to_string(), None, None),
+        ("1".to_string(), "2".to_string(), None, None),
+    ];
+    assert!(hydrated.metadata_fetched_at.is_some());
+    assert_eq!(
+        external_id_values(&hydrated, "smg"),
+        vec![smg_id.to_string()]
+    );
+    assert!(external_id_values(&hydrated, "tvdb").is_empty());
+    assert!(external_id_values(&hydrated, "tmdb").is_empty());
+    assert_eq!(stored_episodes(&app, &user, &hydrated.id).await, expected);
+
+    let refreshed = app
+        .hydrate_title_single_apq_with_language(target(&hydrated), "eng")
+        .await
+        .expect("a refresh should find the same series");
+    assert_eq!(
+        stored_episodes(&app, &user, &refreshed.id).await,
+        expected,
+        "episodes without provider ids are matched by season and number"
+    );
+    let title_calls = gateway.title_calls.lock().await;
+    assert_eq!(title_calls[0].0[0].anidb_id, Some(anidb_id));
+    assert_eq!(title_calls[1].0[0].smg_id, Some(smg_id));
+}
+
+#[tokio::test]
+async fn a_series_the_gateway_is_filling_waits_instead_of_failing() {
+    use crate::error_reasons::catalog::AnimeSeriesReason;
+
+    let anidb_id = 91_002;
+    let gateway = Arc::new(SeriesTitleGateway {
+        titles: vec![anime_primary_series(3_110_002, anidb_id, "Tidewarden")],
+        ..Default::default()
+    });
+    let (app, user, _) = bootstrap_with_metadata_gateway_and_titles(gateway.clone());
+    let created = app
+        .add_title_with_outcome(&user, anime_title("Tidewarden", anidb_id))
+        .await
+        .expect("title should be created")
+        .title;
+
+    for (answer, expected) in [
+        (
+            TitleResolutionReason::AnimePending,
+            Some(AnimeSeriesReason::Pending),
+        ),
+        (
+            TitleResolutionReason::TemporarilyUnavailable,
+            Some(AnimeSeriesReason::Pending),
+        ),
+        (
+            TitleResolutionReason::AniDbRecordUnavailable,
+            Some(AnimeSeriesReason::AniDbRecordUnavailable),
+        ),
+        (
+            TitleResolutionReason::AniDbUnknown,
+            Some(AnimeSeriesReason::AniDbIdUnknown),
+        ),
+        (TitleResolutionReason::NotFound, None),
+    ] {
+        *gateway.unresolved.lock().expect("unresolved reason lock") = Some(answer);
+        let error = app
+            .hydrate_title_single_apq_with_language(target(&created), "eng")
+            .await
+            .expect_err("SMG has no metadata to give");
+        assert_eq!(AnimeSeriesReason::of(&error), expected, "{answer:?}");
+
+        let outcome = app
+            .hydrate_titles_bulk(vec![target(&created)])
+            .await
+            .expect("the batch should run");
+        assert!(outcome.hydrated_titles.is_empty());
+        let failure = &outcome.failed_titles[&created.id];
+        assert_eq!(failure.anime_series, expected, "{answer:?}");
+        assert_eq!(
+            failure.waiting(),
+            expected.filter(|reason| reason.is_waiting()),
+            "{answer:?}"
+        );
+    }
+
+    *gateway.unresolved.lock().expect("unresolved reason lock") = None;
+    let outcome = app
+        .hydrate_titles_bulk(vec![target(&created)])
+        .await
+        .expect("the batch should run");
+    assert!(outcome.hydrated_titles.contains_key(&created.id));
+}
+
+#[test]
+fn a_series_ref_reads_anime_ids_only_when_no_show_id_names_the_series() {
+    let ids = |external_ids: &[(&str, &str, &str)]| {
+        SeriesTitleRef::from_external_ids(
+            &external_ids
+                .iter()
+                .map(|(source, kind, value)| ExternalId::with_kind(*source, *kind, *value))
+                .collect::<Vec<_>>(),
+        )
+    };
+
+    let anime_only = ids(&[("anidb", "anime", "91003"), ("mal", "series", "92003")]);
+    assert_eq!(anime_only.anidb_id, Some(91_003));
+    assert_eq!(anime_only.mal_id, Some(92_003));
+    assert!(anime_only.has_identity());
+    assert!(anime_only.is_anime_creatable());
+
+    let anilist_only = ids(&[("anilist", "anime", "93003")]);
+    assert!(anilist_only.has_identity());
+    assert!(!anilist_only.is_anime_creatable());
+
+    let tvdb_backed = ids(&[("anidb", "anime", "91003"), ("tvdb", "series", "81003")]);
+    assert_eq!(tvdb_backed.tvdb_id, Some(81_003));
+    assert_eq!(tvdb_backed.anidb_id, None);
+    assert!(!tvdb_backed.is_anime_creatable());
+
+    let unusable = ids(&[("anidb", "movie", "91003"), ("mal", "anime", "0")]);
+    assert!(!unusable.has_identity());
 }
 
 #[tokio::test]
@@ -727,7 +924,7 @@ async fn layout_hydration_fixture(
         vec![ExternalId::new("tvdb".to_string(), tvdb_id.to_string())],
     );
     request.facet = MediaFacet::Anime;
-    request.tags = tags;
+    request.assign_from_tag_bag(&tags);
     let created = app
         .add_title_with_outcome(&user, request)
         .await
@@ -756,8 +953,12 @@ async fn episode_layouts(shows: &MockShowRepo) -> Vec<(String, Option<(i32, i32)
     rows
 }
 
+/// Whether the title's synthesised tag bag carries `tag`.
 fn has_tag(title: &Title, tag: &str) -> bool {
-    title.tags.iter().any(|candidate| candidate == tag)
+    title
+        .legacy_tag_bag()
+        .iter()
+        .any(|candidate| candidate == tag)
 }
 
 #[tokio::test]

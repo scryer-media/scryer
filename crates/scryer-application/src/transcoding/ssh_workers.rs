@@ -21,11 +21,13 @@ use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, info};
 
+use crate::reason_codes::StoredReason;
 use crate::transcoding::driven::AbortOnDrop;
 use crate::transcoding::ssh_hosts::session::{ssh_session, tunnel_error};
 use crate::transcoding::ssh_hosts::{DEFAULT_FFMPEG_PATH, TranscodeSshHost};
 use crate::transcoding::started_workers::{
-    RunOnce, StartedWorkerExit, StartedWorkerRunner, StartedWorkerSeat, started_worker_id,
+    ExitReason, RunOnce, StartedWorkerExit, StartedWorkerRunner, StartedWorkerSeat,
+    started_worker_id,
 };
 use crate::transcoding::workers::TranscodeWorkerView;
 use crate::{AppError, AppResult, AppUseCase, User};
@@ -33,42 +35,43 @@ use scryer_domain::AppPermission;
 
 /// Reason codes for starting a worker over SSH.
 pub mod refusal {
-    /// The started command gave no standard input or output to link over.
-    pub const STREAMS_MISSING: &str = "TRANSCODE_SSH_WORKER_STREAMS_MISSING";
-    /// The host's shell found no worker at the path (exit 127, or 9009
-    /// from Windows `cmd.exe`).
-    pub const NOT_FOUND: &str = "TRANSCODE_SSH_WORKER_NOT_FOUND";
-    /// The worker at the path was not found or is not executable on the
-    /// host, or is built for another architecture (exit 126; macOS's
-    /// `/bin/sh` also gives 126 for a path that does not exist).
-    pub const NOT_EXECUTABLE: &str = "TRANSCODE_SSH_WORKER_NOT_EXECUTABLE";
-    /// The worker did not accept its command line: it is a build that does
-    /// not run over standard streams.
-    pub const USAGE: &str = "TRANSCODE_SSH_WORKER_USAGE";
-    /// The worker could not use its state folder.
-    pub const STATE_UNUSABLE: &str = "TRANSCODE_SSH_WORKER_STATE_UNUSABLE";
-    /// The worker could not use the scratch folder.
-    pub const SCRATCH_UNUSABLE: &str = "TRANSCODE_SSH_WORKER_SCRATCH_UNUSABLE";
-    /// Another worker holds the scratch folder.
-    pub const SCRATCH_LOCKED: &str = "TRANSCODE_SSH_WORKER_SCRATCH_LOCKED";
-    /// The worker ended with another failure.
-    pub const FAILED: &str = "TRANSCODE_SSH_WORKER_FAILED";
-    /// Something on the host wrote to the command's output before the
-    /// worker started, usually a shell start-up file, so the link could
-    /// not be read.
-    pub const STREAM_NOT_CLEAN: &str = "TRANSCODE_SSH_WORKER_STREAM_NOT_CLEAN";
-
-    pub const ALL: &[&str] = &[
-        STREAMS_MISSING,
-        NOT_FOUND,
-        NOT_EXECUTABLE,
-        USAGE,
-        STATE_UNUSABLE,
-        SCRATCH_UNUSABLE,
-        SCRATCH_LOCKED,
-        FAILED,
-        STREAM_NOT_CLEAN,
-    ];
+    crate::reason_codes! {
+        /// Why a worker on an SSH host is not connected.
+        pub enum SshWorkerReason {
+            /// The started command gave no standard input or output to link over.
+            StreamsMissing => "TRANSCODE_SSH_WORKER_STREAMS_MISSING",
+            /// The host's shell found no worker at the path (exit 127, or 9009
+            /// from Windows `cmd.exe`).
+            NotFound => "TRANSCODE_SSH_WORKER_NOT_FOUND",
+            /// The worker at the path was not found or is not executable on the
+            /// host, or is built for another architecture (exit 126; macOS's
+            /// `/bin/sh` also gives 126 for a path that does not exist).
+            NotExecutable => "TRANSCODE_SSH_WORKER_NOT_EXECUTABLE",
+            /// The worker did not accept its command line: it is a build that does
+            /// not run over standard streams.
+            Usage => "TRANSCODE_SSH_WORKER_USAGE",
+            /// The worker could not use its state folder.
+            StateUnusable => "TRANSCODE_SSH_WORKER_STATE_UNUSABLE",
+            /// The worker could not use the scratch folder.
+            ScratchUnusable => "TRANSCODE_SSH_WORKER_SCRATCH_UNUSABLE",
+            /// Another worker holds the scratch folder.
+            ScratchLocked => "TRANSCODE_SSH_WORKER_SCRATCH_LOCKED",
+            /// The worker has no enrolment with Scryer and was given none.
+            NotEnrolled => "TRANSCODE_SSH_WORKER_NOT_ENROLLED",
+            /// Scryer refused the worker with a decision that starting it again
+            /// does not change.
+            Refused => "TRANSCODE_SSH_WORKER_REFUSED",
+            /// The Scryer that answered is not the one the worker is enrolled
+            /// with.
+            CoreNotTrusted => "TRANSCODE_SSH_WORKER_CORE_NOT_TRUSTED",
+            /// The worker ended with another failure.
+            Failed => "TRANSCODE_SSH_WORKER_FAILED",
+            /// Something on the host wrote to the command's output before the
+            /// worker started, usually a shell start-up file, so the link could
+            /// not be read.
+            StreamNotClean => "TRANSCODE_SSH_WORKER_STREAM_NOT_CLEAN",
+        }
+    }
 }
 
 /// How long the host is given to report the worker's exit once its stream
@@ -92,9 +95,18 @@ pub fn host_of(executor_id: &str) -> Option<&str> {
         .and_then(|rest| rest.strip_prefix(':'))
 }
 
+/// The one optical argument of a host's worker.
+const OPTICAL_ARG: &str = "--optical";
+
 /// The command that starts the worker on the host. Its standard error
-/// carries warnings only: its log reaches Scryer over the link.
-pub fn worker_argv(host: &TranscodeSshHost, worker_path: &str, core: &str) -> Vec<String> {
+/// carries warnings only: its log reaches Scryer over the link. `optical`
+/// starts it with disc reading.
+pub fn worker_argv(
+    host: &TranscodeSshHost,
+    worker_path: &str,
+    core: &str,
+    optical: bool,
+) -> Vec<String> {
     let mut argv = vec![
         worker_path.to_string(),
         "--link-stdio".to_string(),
@@ -108,6 +120,9 @@ pub fn worker_argv(host: &TranscodeSshHost, worker_path: &str, core: &str) -> Ve
     if host.ffmpeg_path != DEFAULT_FFMPEG_PATH {
         argv.push("--ffmpeg".to_string());
         argv.push(host.ffmpeg_path.clone());
+    }
+    if optical {
+        argv.push(OPTICAL_ARG.to_string());
     }
     argv
 }
@@ -124,33 +139,58 @@ fn exit_refusal(exit: &RemoteExit) -> Option<AppError> {
     let RemoteExit::Status(status) = exit else {
         return None;
     };
+    // The shell's own codes, which are none of the worker's.
     let (reason, message) = match *status {
-        0 => return None,
         // 9009: Windows `cmd.exe` found no such program.
-        127 | 9009 => (refusal::NOT_FOUND, "The host found no worker at that path."),
+        127 | 9009 => (
+            refusal::SshWorkerReason::NotFound,
+            "The host found no worker at that path.",
+        ),
         126 => (
-            refusal::NOT_EXECUTABLE,
+            refusal::SshWorkerReason::NotExecutable,
             "The worker at that path cannot run on the host: it was not found or is not executable, or is built for another architecture.",
         ),
-        s if s == u32::from(exit::USAGE) => (
-            refusal::USAGE,
-            "The worker did not accept Scryer's command line; it may be too old to run over SSH.",
-        ),
-        s if s == u32::from(exit::STATE_UNUSABLE) => (
-            refusal::STATE_UNUSABLE,
-            "The worker could not use its state folder in the scratch folder.",
-        ),
-        s if s == u32::from(exit::SCRATCH_UNUSABLE) => (
-            refusal::SCRATCH_UNUSABLE,
-            "The worker could not use the scratch folder.",
-        ),
-        s if s == u32::from(exit::SCRATCH_LOCKED) => (
-            refusal::SCRATCH_LOCKED,
-            "Another worker is using the scratch folder.",
-        ),
-        _ => (refusal::FAILED, "The worker ended with a failure."),
+        status => match i32::try_from(status)
+            .ok()
+            .and_then(exit::ExitReason::from_code)
+        {
+            Some(exit::ExitReason::Ended) => return None,
+            Some(exit::ExitReason::Usage) => (
+                refusal::SshWorkerReason::Usage,
+                "The worker did not accept Scryer's command line; it may be too old to run over SSH.",
+            ),
+            Some(exit::ExitReason::StateUnusable) => (
+                refusal::SshWorkerReason::StateUnusable,
+                "The worker could not use its state folder in the scratch folder.",
+            ),
+            Some(exit::ExitReason::ScratchUnusable) => (
+                refusal::SshWorkerReason::ScratchUnusable,
+                "The worker could not use the scratch folder.",
+            ),
+            Some(exit::ExitReason::ScratchLocked) => (
+                refusal::SshWorkerReason::ScratchLocked,
+                "Another worker is using the scratch folder.",
+            ),
+            Some(exit::ExitReason::NotEnrolled) => (
+                refusal::SshWorkerReason::NotEnrolled,
+                "The worker is not enrolled with Scryer.",
+            ),
+            Some(exit::ExitReason::Refused) => (
+                refusal::SshWorkerReason::Refused,
+                "Scryer refused the worker.",
+            ),
+            Some(exit::ExitReason::CoreNotTrusted) => (
+                refusal::SshWorkerReason::CoreNotTrusted,
+                "The Scryer that answered is not the one the worker is enrolled with.",
+            ),
+            // A code this build does not know is a failure.
+            Some(exit::ExitReason::Failure) | None => (
+                refusal::SshWorkerReason::Failed,
+                "The worker ended with a failure.",
+            ),
+        },
     };
-    Some(AppError::validation_refused(reason, message))
+    Some(AppError::validation_refused(reason.code(), message))
 }
 
 impl AppUseCase {
@@ -245,6 +285,16 @@ impl AppUseCase {
                 .filter(|host| host.is_enabled)
                 .collect()
         };
+        // Disc reading is read once for every host: on for the instance,
+        // and not turned off for the host's worker.
+        let (optical_on, optical_off) = if hosts.is_empty() {
+            (false, Default::default())
+        } else {
+            (
+                self.optical_enabled().await?,
+                self.optical_disabled_workers().await?,
+            )
+        };
         let started = &self.transcode_queue().started;
         let wanted: HashSet<String> = hosts.iter().map(|host| executor_id(&host.id)).collect();
         let unwanted: Vec<String> = started
@@ -265,10 +315,12 @@ impl AppUseCase {
             {
                 self.sync_started_worker(&id, host.cpu_threads).await?;
             }
-            let key = launch_key(&host);
+            let optical = optical_on && !optical_off.contains(&id);
+            let key = launch_key(&host, optical);
             let runner = Arc::new(SshWorkerRunner {
                 app: self.clone(),
                 host: host.clone(),
+                optical,
             });
             self.keep_started_worker(ssh_worker_seat(&host), key, runner)
                 .await;
@@ -370,14 +422,19 @@ pub(crate) struct SshReach {
 }
 
 /// What starting a host's worker depends on; a change starts it again.
-fn launch_key(host: &TranscodeSshHost) -> String {
-    [
+fn launch_key(host: &TranscodeSshHost, optical: bool) -> String {
+    let mut key = [
         host.proxy_config_id.as_str(),
         host.worker_path.as_str(),
         host.scratch_dir.as_str(),
         host.ffmpeg_path.as_str(),
     ]
-    .join("\n")
+    .join("\n");
+    if optical {
+        key.push('\n');
+        key.push_str(OPTICAL_ARG);
+    }
+    key
 }
 
 /// How one run of an SSH host's worker ended.
@@ -402,10 +459,10 @@ impl std::fmt::Display for SshWorkerExit {
 }
 
 impl StartedWorkerExit for SshWorkerExit {
-    fn reason(&self) -> Option<&str> {
+    fn reason(&self) -> Option<StoredReason<ExitReason>> {
         match self {
             Self::Ended => None,
-            Self::Failed(error) => error.validation_reason(),
+            Self::Failed(error) => error.validation_reason().map(StoredReason::parse),
         }
     }
 }
@@ -414,6 +471,8 @@ impl StartedWorkerExit for SshWorkerExit {
 struct SshWorkerRunner {
     app: AppUseCase,
     host: TranscodeSshHost,
+    /// Started with disc reading.
+    optical: bool,
 }
 
 #[async_trait]
@@ -434,12 +493,10 @@ impl StartedWorkerRunner for SshWorkerRunner {
     }
 
     fn exited(&self, exit: &SshWorkerExit) {
-        let (reason, message) = match exit {
-            SshWorkerExit::Ended => (None, None),
-            SshWorkerExit::Failed(error) => (
-                error.validation_reason().map(str::to_string),
-                Some(error.to_string()),
-            ),
+        let reason = exit.reason();
+        let message = match exit {
+            SshWorkerExit::Ended => None,
+            SshWorkerExit::Failed(error) => Some(error.to_string()),
         };
         self.app
             .transcode_queue()
@@ -475,14 +532,14 @@ impl SshWorkerRunner {
         let core = app.started_worker_core_fingerprint()?;
         let started = app.started_worker_seat(seat).await?;
         let session = ssh_session(app.services.integrations.proxy_configs.as_ref(), host).await?;
-        let argv = worker_argv(host, &host.worker_path, &core);
+        let argv = worker_argv(host, &host.worker_path, &core, self.optical);
         let mut command = tokio::select! {
             () = stop.cancelled() => return Ok(false),
             command = session.exec(&argv) => command.map_err(|error| tunnel_error(&error))?,
         };
         let (Some(stdin), Some(stdout)) = (command.stdin.take(), command.stdout.take()) else {
             return Err(AppError::validation_refused(
-                refusal::STREAMS_MISSING,
+                refusal::SshWorkerReason::StreamsMissing.code(),
                 "The worker started over SSH gave no streams to link over.",
             ));
         };
@@ -523,30 +580,64 @@ impl SshWorkerRunner {
         match served {
             None => Ok(false),
             Some(Ok(())) => Ok(true),
-            // A start-up exit code says more than the link did, and output
-            // that never was a link says more than the handshake's failure.
-            // A plain failure exit says less than a link refusal with a
-            // code, such as a key that does not match.
-            Some(Err(error)) => {
-                let exited = exit.as_ref().and_then(exit_refusal);
-                let plain = exited
-                    .as_ref()
-                    .is_some_and(|e| e.validation_reason() == Some(refusal::FAILED));
-                Err(match exited {
-                    Some(exited) if !plain => exited,
-                    _ if clean.get() == Some(&false) => stream_not_clean(),
-                    _ if error.validation_reason().is_some() => error,
-                    Some(exited) => exited,
-                    None => error,
-                })
-            }
+            Some(Err(error)) => Err(why_not_linked(exit.as_ref(), clean.get().copied(), error)),
         }
+    }
+}
+
+/// Why a worker whose link failed with `link` is not connected: `exit` is how
+/// the host said it ended, `clean` whether its output began as a link does.
+///
+/// A start-up exit code says more than the link did, and output that never
+/// was a link says more than the handshake's failure. A plain failure exit
+/// says less than a link refusal with a code, and an exit that says Scryer
+/// refused the worker says less than the link's own word for why, such as a
+/// key that does not match.
+fn why_not_linked(exit: Option<&RemoteExit>, clean: Option<bool>, link: AppError) -> AppError {
+    use crate::transcoding::started_workers::refusal::StartedWorkerReason;
+    use refusal::SshWorkerReason;
+    let exited = exit.and_then(exit_refusal);
+    let exit_says_more = match exited.as_ref().and_then(SshWorkerReason::of) {
+        None | Some(SshWorkerReason::Failed) => false,
+        Some(SshWorkerReason::Refused) => match StartedWorkerReason::of(&link) {
+            Some(
+                StartedWorkerReason::KeyMismatch
+                | StartedWorkerReason::Revoked
+                | StartedWorkerReason::ProtocolMismatch,
+            ) => false,
+            Some(
+                StartedWorkerReason::HandshakeFailed
+                | StartedWorkerReason::LinkTimeout
+                | StartedWorkerReason::LinkDown
+                | StartedWorkerReason::NotFound,
+            )
+            | None => true,
+        },
+        Some(
+            SshWorkerReason::StreamsMissing
+            | SshWorkerReason::NotFound
+            | SshWorkerReason::NotExecutable
+            | SshWorkerReason::Usage
+            | SshWorkerReason::StateUnusable
+            | SshWorkerReason::ScratchUnusable
+            | SshWorkerReason::ScratchLocked
+            | SshWorkerReason::NotEnrolled
+            | SshWorkerReason::CoreNotTrusted
+            | SshWorkerReason::StreamNotClean,
+        ) => true,
+    };
+    match exited {
+        Some(exited) if exit_says_more => exited,
+        _ if clean == Some(false) => stream_not_clean(),
+        _ if link.validation_reason().is_some() => link,
+        Some(exited) => exited,
+        None => link,
     }
 }
 
 fn stream_not_clean() -> AppError {
     AppError::validation_refused(
-        refusal::STREAM_NOT_CLEAN,
+        refusal::SshWorkerReason::StreamNotClean.code(),
         "Something on the host printed before the worker started, usually a shell start-up file; the link could not be read.",
     )
 }
@@ -664,6 +755,39 @@ async fn log_stderr(mut stderr: impl AsyncRead + Unpin, host_id: String) {
 mod tests {
     use super::*;
 
+    fn synthetic_host() -> TranscodeSshHost {
+        let at = chrono::DateTime::<chrono::Utc>::UNIX_EPOCH;
+        TranscodeSshHost {
+            id: "synthetic-host".to_string(),
+            name: "Synthetic host".to_string(),
+            proxy_config_id: "synthetic-proxy".to_string(),
+            ffmpeg_path: DEFAULT_FFMPEG_PATH.to_string(),
+            worker_path: "/opt/synthetic/scryer-transcode-worker".to_string(),
+            scratch_dir: "/var/tmp/synthetic-scratch".to_string(),
+            is_enabled: true,
+            created_at: at,
+            updated_at: at,
+            cpu_threads: Default::default(),
+        }
+    }
+
+    #[test]
+    fn a_host_worker_reads_discs_only_when_started_for_it() {
+        let host = synthetic_host();
+        let off = worker_argv(&host, &host.worker_path, "core", false);
+        assert!(!off.iter().any(|arg| arg == OPTICAL_ARG));
+        let on = worker_argv(&host, &host.worker_path, "core", true);
+        assert_eq!(on.last().map(String::as_str), Some(OPTICAL_ARG));
+        assert_eq!(&on[..on.len() - 1], off.as_slice(), "only the flag differs");
+    }
+
+    #[test]
+    fn turning_disc_reading_on_or_off_starts_a_host_worker_again() {
+        let host = synthetic_host();
+        assert_ne!(launch_key(&host, false), launch_key(&host, true));
+        assert_eq!(launch_key(&host, true), launch_key(&host, true));
+    }
+
     #[test]
     fn the_worker_s_exit_status_becomes_a_code() {
         let code = |status: u32| {
@@ -671,35 +795,57 @@ mod tests {
                 .and_then(|error| error.validation_reason().map(str::to_string))
         };
         assert_eq!(code(0), None, "a clean end is no refusal");
-        assert_eq!(code(127).as_deref(), Some(refusal::NOT_FOUND));
-        assert_eq!(code(126).as_deref(), Some(refusal::NOT_EXECUTABLE));
+        assert_eq!(
+            code(127).as_deref(),
+            Some(refusal::SshWorkerReason::NotFound.code())
+        );
+        assert_eq!(
+            code(126).as_deref(),
+            Some(refusal::SshWorkerReason::NotExecutable.code())
+        );
         assert_eq!(
             code(u32::from(exit::USAGE)).as_deref(),
-            Some(refusal::USAGE)
+            Some(refusal::SshWorkerReason::Usage.code())
         );
         assert_eq!(
             code(u32::from(exit::STATE_UNUSABLE)).as_deref(),
-            Some(refusal::STATE_UNUSABLE)
+            Some(refusal::SshWorkerReason::StateUnusable.code())
         );
         assert_eq!(
             code(u32::from(exit::SCRATCH_UNUSABLE)).as_deref(),
-            Some(refusal::SCRATCH_UNUSABLE)
+            Some(refusal::SshWorkerReason::ScratchUnusable.code())
         );
         assert_eq!(
             code(u32::from(exit::SCRATCH_LOCKED)).as_deref(),
-            Some(refusal::SCRATCH_LOCKED)
+            Some(refusal::SshWorkerReason::ScratchLocked.code())
         );
+        for (said, expected) in [
+            (exit::NOT_ENROLLED, refusal::SshWorkerReason::NotEnrolled),
+            (exit::REFUSED, refusal::SshWorkerReason::Refused),
+            (
+                exit::CORE_NOT_TRUSTED,
+                refusal::SshWorkerReason::CoreNotTrusted,
+            ),
+        ] {
+            assert_eq!(code(u32::from(said)).as_deref(), Some(expected.code()));
+        }
         assert_eq!(
             code(u32::from(exit::FAILURE)).as_deref(),
-            Some(refusal::FAILED)
+            Some(refusal::SshWorkerReason::Failed.code())
         );
-        assert_eq!(code(255).as_deref(), Some(refusal::FAILED));
+        assert_eq!(
+            code(255).as_deref(),
+            Some(refusal::SshWorkerReason::Failed.code())
+        );
     }
 
     #[test]
     fn windows_program_not_found_is_not_found() {
         let error = exit_refusal(&RemoteExit::Status(9009)).expect("a refusal");
-        assert_eq!(error.validation_reason(), Some(refusal::NOT_FOUND));
+        assert_eq!(
+            error.validation_reason(),
+            Some(refusal::SshWorkerReason::NotFound.code())
+        );
     }
 
     async fn verdict_of(output: &[u8]) -> Option<bool> {
@@ -729,7 +875,7 @@ mod tests {
     #[test]
     fn reason_codes_are_distinct_and_prefixed() {
         let mut seen = std::collections::HashSet::new();
-        for code in refusal::ALL {
+        for code in refusal::SshWorkerReason::CODES {
             assert!(code.starts_with("TRANSCODE_SSH_WORKER_"), "{code}");
             assert!(seen.insert(code), "{code} twice");
         }

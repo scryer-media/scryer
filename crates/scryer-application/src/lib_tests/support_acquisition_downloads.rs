@@ -430,10 +430,20 @@ pub(super) async fn title_blocklist_entries(
 }
 
 pub(super) type NotifyHandshake = (Arc<Notify>, Arc<Notify>);
+/// One download's stall record as written; `None` clears it.
+pub(super) type StallWrite = (
+    scryer_domain::download_identity::DownloadId,
+    Option<crate::DownloadStallRecord>,
+);
 pub(super) type EnrichmentCall = (&'static str, Vec<ClientJobLocator>);
 
 #[derive(Default, Clone)]
 pub(super) struct TrackingDownloadSubmissionRepo {
+    pub(super) stall_records: Arc<
+        Mutex<HashMap<scryer_domain::download_identity::DownloadId, crate::DownloadStallRecord>>,
+    >,
+    /// Every write of stall records, in order.
+    pub(super) stall_writes: Arc<Mutex<Vec<StallWrite>>>,
     /// The title and facet each download's cleanup was given, in order.
     pub(super) cleanup_attributions: Arc<Mutex<Vec<(String, String, String)>>>,
     /// Refuse to give a download's cleanup its title.
@@ -479,6 +489,11 @@ pub(super) struct TrackingDownloadSubmissionRepo {
             )>,
         >,
     >,
+    /// Stored import-blocked submissions with their recorded folders;
+    /// `list_import_blocked_submissions` returns those still import-blocked.
+    pub(super) import_blocked_submissions: Arc<Mutex<Vec<crate::ImportBlockedSubmission>>>,
+    /// Calls to `list_import_blocked_submissions`.
+    pub(super) import_blocked_reads: Arc<std::sync::atomic::AtomicUsize>,
     pub(super) pending_cleanup: Arc<Mutex<HashSet<scryer_domain::download_identity::DownloadId>>>,
     pub(super) settled_cleanup:
         Arc<Mutex<HashMap<scryer_domain::download_identity::DownloadId, String>>>,
@@ -952,6 +967,7 @@ impl AcquisitionScopeStateRepository for TrackingAcquisitionScopeStateRepo {
             offset,
             library_ids: _,
             skip_total: _,
+            explanation,
         } = query;
         let latest_decisions = self.release_decisions.lock().await.clone();
         let normalized_title_search = title_search.as_deref().map(str::to_lowercase);
@@ -989,6 +1005,14 @@ impl AcquisitionScopeStateRepository for TrackingAcquisitionScopeStateRepo {
             .skip(offset.max(0) as usize)
             .take(limit.max(0) as usize)
             .cloned()
+            .map(|mut item| {
+                if explanation == crate::ExplanationRead::Skip
+                    && let Some(decision) = item.latest_release_decision.as_mut()
+                {
+                    decision.explanation_json = None;
+                }
+                item
+            })
             .collect();
         if let Some(id) = self.update_after_each_list.lock().await.pop_front()
             && let Some(item) = store.iter_mut().find(|item| item.id == id)
@@ -1052,6 +1076,7 @@ impl AcquisitionScopeStateRepository for TrackingAcquisitionScopeStateRepo {
         title_id: &str,
         limit: i64,
         offset: i64,
+        explanation: crate::ExplanationRead,
     ) -> AppResult<Vec<ReleaseDecision>> {
         Ok(self
             .release_decisions
@@ -1062,6 +1087,12 @@ impl AcquisitionScopeStateRepository for TrackingAcquisitionScopeStateRepo {
             .skip(offset.max(0) as usize)
             .take(limit.max(0) as usize)
             .cloned()
+            .map(|mut decision| {
+                if explanation == crate::ExplanationRead::Skip {
+                    decision.explanation_json = None;
+                }
+                decision
+            })
             .collect())
     }
 
@@ -1070,6 +1101,7 @@ impl AcquisitionScopeStateRepository for TrackingAcquisitionScopeStateRepo {
         wanted_item_id: &str,
         limit: i64,
         offset: i64,
+        explanation: crate::ExplanationRead,
     ) -> AppResult<Vec<ReleaseDecision>> {
         Ok(self
             .release_decisions
@@ -1080,6 +1112,12 @@ impl AcquisitionScopeStateRepository for TrackingAcquisitionScopeStateRepo {
             .skip(offset.max(0) as usize)
             .take(limit.max(0) as usize)
             .cloned()
+            .map(|mut decision| {
+                if explanation == crate::ExplanationRead::Skip {
+                    decision.explanation_json = None;
+                }
+                decision
+            })
             .collect())
     }
     async fn count_release_decisions_for_title(&self, title_id: &str) -> AppResult<i64> {
@@ -1253,6 +1291,58 @@ impl TrackingDownloadSubmissionRepo {
 
 #[async_trait]
 impl DownloadSubmissionRepository for TrackingDownloadSubmissionRepo {
+    async fn list_download_stall_records(
+        &self,
+        download_ids: &[scryer_domain::download_identity::DownloadId],
+    ) -> AppResult<HashMap<scryer_domain::download_identity::DownloadId, crate::DownloadStallRecord>>
+    {
+        let records = self.stall_records.lock().await;
+        Ok(download_ids
+            .iter()
+            .filter_map(|id| records.get(id).map(|record| (*id, *record)))
+            .collect())
+    }
+
+    async fn save_download_stall_records(
+        &self,
+        changes: &[(
+            scryer_domain::download_identity::DownloadId,
+            Option<crate::DownloadStallRecord>,
+        )],
+    ) -> AppResult<()> {
+        let mut records = self.stall_records.lock().await;
+        for (id, record) in changes {
+            match record {
+                Some(record) => records.insert(*id, *record),
+                None => records.remove(id),
+            };
+        }
+        self.stall_writes.lock().await.extend_from_slice(changes);
+        Ok(())
+    }
+
+    async fn list_import_blocked_submissions(
+        &self,
+        after: Option<&scryer_domain::download_identity::DownloadId>,
+        limit: usize,
+    ) -> AppResult<Vec<crate::ImportBlockedSubmission>> {
+        self.import_blocked_reads
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let mut rows = self.import_blocked_submissions.lock().await.clone();
+        rows.sort_by_key(|row| row.download_id.to_string());
+        let after = after.map(ToString::to_string).unwrap_or_default();
+        let mut listed = Vec::new();
+        for row in rows {
+            if row.download_id.to_string() <= after || listed.len() >= limit {
+                continue;
+            }
+            if self.get_tracked_state(&row.source).await?.as_deref() == Some("import_blocked") {
+                listed.push(row);
+            }
+        }
+        Ok(listed)
+    }
+
     async fn set_download_cleanup_attribution(
         &self,
         id: &scryer_domain::download_identity::DownloadId,
@@ -1313,14 +1403,21 @@ impl DownloadSubmissionRepository for TrackingDownloadSubmissionRepo {
                 .await?
                 .as_deref()
                 == Some(crate::STALLED_IMPORT_PASSES_TRACKED_STATE_REASON);
+        // Mirrors the store: an import-blocked job may go missing when asked.
+        let present_state = |state: &str| {
+            matches!(state, "missing" | "downloading")
+                || (change.release_import_blocked
+                    && change.state == scryer_domain::TrackedDownloadState::Missing
+                    && state == "import_blocked")
+        };
         if previous != change.expected_state
             || (previous
                 .as_deref()
-                .is_some_and(|state| !matches!(state, "missing" | "downloading"))
+                .is_some_and(|state| !present_state(state))
                 && !counts_stalled_passes)
             || submission_state
                 .as_deref()
-                .is_some_and(|state| !matches!(state, "missing" | "downloading"))
+                .is_some_and(|state| !present_state(state))
         {
             return Ok(false);
         }
@@ -1619,6 +1716,21 @@ impl DownloadSubmissionRepository for TrackingDownloadSubmissionRepo {
             .cloned())
     }
 
+    async fn list_by_client_item_id(
+        &self,
+        identity: &ClientJobLocator,
+    ) -> AppResult<Vec<DownloadSubmission>> {
+        Ok(self
+            .store
+            .lock()
+            .await
+            .iter()
+            .rev()
+            .filter(|entry| ClientJobLocator::from_submission(entry) == *identity)
+            .cloned()
+            .collect())
+    }
+
     async fn find_by_client_item_id_for_download(
         &self,
         _canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
@@ -1684,6 +1796,7 @@ impl DownloadSubmissionRepository for TrackingDownloadSubmissionRepo {
         let entries = self.store.lock().await;
         Ok(entries
             .iter()
+            .rev()
             .filter(|entry| {
                 keys.iter()
                     .any(|key| *key == download_submission_key(entry))
@@ -2980,8 +3093,12 @@ impl HousekeepingRepository for TrackingHousekeepingRepo {
         Ok(0)
     }
 
-    async fn prune_unreferenced_title_image_blobs(&self, _limit: u32) -> AppResult<u32> {
-        Ok(0)
+    async fn prune_unreferenced_title_image_blobs(
+        &self,
+        _after: Option<&str>,
+        _limit: u32,
+    ) -> AppResult<crate::TitleImageBlobPrune> {
+        Ok(crate::TitleImageBlobPrune::default())
     }
 }
 

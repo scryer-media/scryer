@@ -1,4 +1,5 @@
 use super::*;
+use serde_json::{Value, json};
 use std::assert_matches;
 use wiremock::matchers::{body_partial_json, method};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -754,4 +755,42 @@ async fn observation_and_cleanup_lookup_each_read_history_once() {
     // Dropping the server verifies exactly one history RPC per call above.
     drop(client);
     server.verify().await;
+}
+
+/// The stages a queue row showed as post-processing were the ones whose word
+/// held one of these; the typed stage keeps that set.
+#[test]
+fn a_queue_row_has_a_stage_for_the_post_processing_words_it_always_had() {
+    use super::wire::PpStage;
+    const WORDS: [&str; 7] = [
+        "PP_QUEUED",
+        "UNPACKING",
+        "REPAIRING",
+        "VERIFYING",
+        "RENAMING",
+        "MOVING",
+        "EXECUTING_SCRIPT",
+    ];
+    for stage in [
+        PpStage::PpQueued,
+        PpStage::LoadingPars,
+        PpStage::VerifyingSources,
+        PpStage::Repairing,
+        PpStage::VerifyingRepaired,
+        PpStage::Renaming,
+        PpStage::Unpacking,
+        PpStage::Moving,
+        PpStage::PostUnpackRenaming,
+        PpStage::ExecutingScript,
+        PpStage::PpFinished,
+        PpStage::PostDownloadRenaming,
+        PpStage::QsExecuting,
+        PpStage::QsQueued,
+    ] {
+        assert_eq!(
+            stage.queue_stage().is_some(),
+            WORDS.iter().any(|word| stage.wire().contains(word)),
+            "{stage:?}",
+        );
+    }
 }

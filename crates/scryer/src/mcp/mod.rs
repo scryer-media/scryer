@@ -19,6 +19,7 @@
 mod catalog;
 mod confirm;
 mod schema_index;
+mod search;
 mod server;
 mod tools;
 
@@ -41,9 +42,9 @@ use rmcp::transport::{StreamableHttpServerConfig, StreamableHttpService};
 
 use crate::diagnostics_routes::DiagnosticsHost;
 use crate::error_reasons::{
-    HTTP_AUTHORIZATION_HEADER_INVALID, HTTP_MCP_API_KEY_INVALID, HTTP_MCP_API_KEY_REQUIRED,
-    HTTP_MCP_DISABLED, HTTP_MCP_ORIGIN_NOT_ALLOWED, HTTP_MCP_REQUEST_BODY_UNREADABLE,
-    HTTP_MCP_REQUEST_TOO_LARGE,
+    HTTP_AUTHORIZATION_HEADER_INVALID, HTTP_MCP_API_KEY_INVALID, HTTP_MCP_API_KEY_NOT_ALLOWED,
+    HTTP_MCP_API_KEY_REQUIRED, HTTP_MCP_DISABLED, HTTP_MCP_ORIGIN_NOT_ALLOWED,
+    HTTP_MCP_REQUEST_BODY_UNREADABLE, HTTP_MCP_REQUEST_TOO_LARGE,
 };
 use crate::middleware::{
     ApiKeyCallerRefusal, AuthState, admit_api_key_caller, restore_maintenance_response,
@@ -76,6 +77,7 @@ impl McpState {
     pub(crate) fn new(auth: AuthState, diagnostics: Arc<DiagnosticsHost>) -> Self {
         // The catalog is parsed once, here at startup, not on a request.
         std::sync::LazyLock::force(&catalog::CATALOG);
+        std::sync::LazyLock::force(&catalog::SEARCH);
         let factory_auth = auth.clone();
         let confirmations = Arc::new(confirm::Confirmations::default());
         // Stateless mode answers every request, `initialize` included, on its
@@ -199,6 +201,14 @@ pub(crate) async fn mcp_handler(
         Ok(caller) => caller,
         Err(refusal_kind) => return api_key_refusal(refusal_kind),
     };
+    if !caller.mcp_access() {
+        return refusal(
+            StatusCode::FORBIDDEN,
+            "FORBIDDEN",
+            HTTP_MCP_API_KEY_NOT_ALLOWED,
+            "This API key is not allowed to use the Scryer MCP endpoint.",
+        );
+    }
     request.extensions_mut().insert(caller);
     request.extensions_mut().insert(lease);
 

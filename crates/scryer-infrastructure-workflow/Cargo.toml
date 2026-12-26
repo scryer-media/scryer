@@ -1,10 +1,15 @@
 [package]
 name = "scryer-infrastructure-workflow"
-version = "0.24.0"
+version = "0.24.1"
 edition.workspace = true
 publish = false
 
+[features]
+# Seams for other crates' tests. Only dev-dependencies turn it on.
+test-support = []
+
 [dependencies]
+scryer-codec = { path = "../scryer-codec" }
 scryer-domain = { path = "../scryer-domain" }
 scryer-application = { path = "../scryer-application" }
 scryer-infrastructure-sql = { path = "../scryer-infrastructure-sql" }

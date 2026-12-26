@@ -24,8 +24,10 @@
 
 pub(crate) mod builtins;
 pub mod diagnostic_codes;
+pub(crate) mod engine_value;
 pub mod lifecycle;
 pub mod lifecycle_actions;
+mod pattern_cache;
 pub mod policy;
 mod release;
 pub mod request;

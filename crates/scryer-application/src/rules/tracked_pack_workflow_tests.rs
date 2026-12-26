@@ -1,7 +1,7 @@
 #[tokio::test]
 async fn tracked_pack_install_tracks_all_with_explicit_enable_and_no_automatic_updates() {
     let (app, repo) = build_test_app_with_rule_repo(vec![], vec![]);
-    let actor = User::system_execution_actor();
+    let actor = crate::identity::scryer_caller();
     let pack = tracked_fixture("1.0.0", &[("a", 200), ("b", 900)]);
     assert!(
         app.install_verified_rule_pack(&actor, &pack, &["unknown".into()])
@@ -66,7 +66,7 @@ async fn tracked_pack_listing_requires_catalog_permission_but_mutations_require_
             &installation.pack_id,
             &["a".into()],
             &[],
-            &[],
+            &[], &[],
             false,
             installation.revision,
         )
@@ -133,12 +133,14 @@ async fn tracked_app() -> (
         exclusive_group: None,
         disabled_reason_code: None,
         disabled_reason: None,
-        applied_facets: vec![MediaFacet::Movie],
+        applied_facets: [MediaFacet::Movie].into_iter().collect(),
         created_at: now,
         updated_at: now,
         is_managed: false,
         managed_key: None,
         managed_tag_filter: None,
+        facet_scope: Default::default(),
+        unreadable: Default::default(),
     };
     let pack = scryer_domain::RulePackInstallation {
         pack_id: "community-fixture".into(),
@@ -183,7 +185,7 @@ fn tagged_score(app: &AppUseCase, tags: &[&str]) -> i32 {
 #[tokio::test]
 async fn tracked_pack_tag_filter_narrows_a_rule_and_survives_pack_updates() {
     let (app, repo) = build_test_app_with_rule_repo(vec![], vec![]);
-    let actor = User::system_execution_actor();
+    let actor = crate::identity::scryer_caller();
     let mut pack = tracked_fixture("1.0.0", &[("locale", 200)]);
     pack.templates[0].rego_source = TAG_SCOPED_RULE.into();
     let installed = app
@@ -202,7 +204,7 @@ async fn tracked_pack_tag_filter_narrows_a_rule_and_survives_pack_updates() {
             &[
                 ("locale".into(), vec!["locale:de".into()]),
                 ("locale".into(), vec![]),
-            ],
+            ], &[],
             false,
             installed.revision,
         )
@@ -215,7 +217,7 @@ async fn tracked_pack_tag_filter_narrows_a_rule_and_survives_pack_updates() {
             &installed.pack_id,
             &["locale".into()],
             &[],
-            &[("missing".into(), vec!["locale:de".into()])],
+            &[("missing".into(), vec!["locale:de".into()])], &[],
             false,
             installed.revision,
         )
@@ -232,7 +234,7 @@ async fn tracked_pack_tag_filter_narrows_a_rule_and_survives_pack_updates() {
             &[(
                 "locale".into(),
                 vec![" Locale:DE ".into(), "locale:de".into(), "".into()],
-            )],
+            )], &[],
             false,
             installed.revision,
         )
@@ -260,7 +262,7 @@ async fn tracked_pack_tag_filter_narrows_a_rule_and_survives_pack_updates() {
             &installed.pack_id,
             &["locale".into()],
             &[],
-            &[],
+            &[], &[],
             false,
             updated.revision,
         )
@@ -274,7 +276,7 @@ async fn tracked_pack_tag_filter_narrows_a_rule_and_survives_pack_updates() {
         &installed.pack_id,
         &["locale".into()],
         &[],
-        &[("locale".into(), vec![])],
+        &[("locale".into(), vec![])], &[],
         false,
         kept.revision,
     )
@@ -283,6 +285,161 @@ async fn tracked_pack_tag_filter_narrows_a_rule_and_survives_pack_updates() {
     let stored = repo.get_rule_set(&rule_set_id).await.unwrap().unwrap();
     assert_eq!(stored.managed_tag_filter, None);
     assert_eq!(tagged_score(&app, &[]), 200);
+}
+
+fn facet_score(app: &AppUseCase, facet: &MediaFacet) -> i32 {
+    let guard = app.services.customization.user_rules.read().unwrap();
+    let result = guard
+        .evaluator()
+        .evaluate(
+            &multi_audio_rule_input("profile", false, false),
+            facet.as_str(),
+        )
+        .unwrap();
+    result.entries.iter().map(|entry| entry.delta).sum()
+}
+
+fn facet_scores(app: &AppUseCase) -> [i32; 3] {
+    [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime].map(|facet| facet_score(app, &facet))
+}
+
+fn facet_fixture(version: &str, facets: &[&str]) -> crate::plugins::plugins::VerifiedRulePack {
+    let mut pack = tracked_fixture(version, &[("a", 200)]);
+    pack.templates[0].applied_facets = facets.iter().map(|facet| (*facet).into()).collect();
+    pack
+}
+
+#[tokio::test]
+async fn tracked_pack_facet_scope_narrows_a_rule_and_survives_pack_updates() {
+    use MediaFacet::{Anime, Movie, Series};
+    let (app, repo) = build_test_app_with_rule_repo(vec![], vec![]);
+    let actor = crate::identity::scryer_caller();
+    let installed = app
+        .install_verified_rule_pack(&actor, &facet_fixture("1.0.0", &[]), &["a".into()])
+        .await
+        .unwrap();
+    let rule_set_id = installed.members[0].rule_set_id.clone();
+    assert_eq!(facet_scores(&app), [200, 200, 200]);
+    let enabled = ["a".to_string()];
+    let set = async |scopes: &[(String, Vec<MediaFacet>)], revision: i64| {
+        app.set_tracked_rule_pack_settings(
+            &actor,
+            &installed.pack_id,
+            &enabled,
+            &[],
+            &[],
+            scopes,
+            false,
+            revision,
+        )
+        .await
+    };
+    let stored_scope = async || {
+        repo.get_rule_set(&rule_set_id)
+            .await
+            .unwrap()
+            .unwrap()
+            .facet_scope
+            .known()
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+
+    let narrowed = set(
+        &[("a".into(), vec![Series, Movie, Series])],
+        installed.revision,
+    )
+    .await
+    .unwrap();
+    assert_eq!(stored_scope().await, [Movie, Series]);
+    assert_eq!(facet_scores(&app), [200, 200, 0]);
+
+    // The pack starts declaring facets: the scope stays and still narrows.
+    let updated = app
+        .apply_verified_tracked_pack_update(
+            &actor,
+            &facet_fixture("1.0.1", &["series", "anime"]),
+            narrowed.revision,
+            false,
+        )
+        .await
+        .unwrap();
+    assert_eq!(stored_scope().await, [Movie, Series]);
+    assert_eq!(facet_scores(&app), [0, 200, 0]);
+
+    // Nothing in common is nowhere, never every facet.
+    let disjoint = app
+        .apply_verified_tracked_pack_update(
+            &actor,
+            &facet_fixture("1.0.2", &["anime"]),
+            updated.revision,
+            false,
+        )
+        .await
+        .unwrap();
+    assert_eq!(stored_scope().await, [Movie, Series]);
+    assert_eq!(facet_scores(&app), [0, 0, 0]);
+
+    // Settings that leave the scope out keep it; an empty one clears it.
+    let kept = set(&[], disjoint.revision).await.unwrap();
+    assert_eq!(stored_scope().await, [Movie, Series]);
+    let widened = set(&[("a".into(), vec![Movie, Anime])], kept.revision)
+        .await
+        .unwrap();
+    assert_eq!(facet_scores(&app), [0, 0, 200]);
+    set(&[("a".into(), vec![])], widened.revision)
+        .await
+        .unwrap();
+    assert!(stored_scope().await.is_empty());
+    assert_eq!(facet_scores(&app), [0, 0, 200]);
+}
+
+#[tokio::test]
+async fn tracked_pack_facet_scope_refusals_carry_their_reason_and_change_nothing() {
+    use crate::rules::refusal::RuleRefusal;
+    let (app, repo) = build_test_app_with_rule_repo(vec![], vec![]);
+    let actor = crate::identity::scryer_caller();
+    let installed = app
+        .install_verified_rule_pack(&actor, &facet_fixture("1.0.0", &["anime"]), &["a".into()])
+        .await
+        .unwrap();
+    let anime = || vec![MediaFacet::Anime];
+    for (scopes, code) in [
+        (
+            vec![("a".to_string(), anime()), ("a".to_string(), vec![])],
+            RuleRefusal::PackFacetScopeTemplateDuplicated.code(),
+        ),
+        (
+            vec![("a".to_string(), vec![MediaFacet::Movie])],
+            RuleRefusal::PackFacetScopeOutsideDeclared.code(),
+        ),
+        (
+            vec![("missing".to_string(), anime())],
+            crate::RuleReason::PackSettingsReferenceUnknownRemovedTemplate.code(),
+        ),
+    ] {
+        let error = app
+            .set_tracked_rule_pack_settings(
+                &actor,
+                &installed.pack_id,
+                &["a".into()],
+                &[],
+                &[],
+                &scopes,
+                false,
+                installed.revision,
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(error.reason(), Some(code));
+    }
+    let stored = repo
+        .get_rule_set(&installed.members[0].rule_set_id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(stored.facet_scope.is_empty());
+    assert_eq!(facet_scores(&app), [0, 0, 200]);
 }
 
 fn tracked_score(app: &AppUseCase) -> i32 {
@@ -297,7 +454,7 @@ fn tracked_score(app: &AppUseCase) -> i32 {
 #[tokio::test]
 async fn tracked_pack_update_keeps_ids_preferences_and_disables_removed_and_reappearing_rules() {
     let (app, repo, initial) = tracked_app().await;
-    let actor = User::system_execution_actor();
+    let actor = crate::identity::scryer_caller();
     let updated = app
         .apply_verified_tracked_pack_update(
             &actor,
@@ -357,7 +514,7 @@ async fn tracked_pack_update_keeps_ids_preferences_and_disables_removed_and_reap
     );
     assert_eq!(tracked_score(&app), 0);
     assert!(
-        app.set_tracked_rule_pack_settings(&actor, &initial.pack_id, &["a".into()], &[], &[], false, 3)
+        app.set_tracked_rule_pack_settings(&actor, &initial.pack_id, &["a".into()], &[], &[], &[], false, 3)
             .await
             .is_err()
     );
@@ -394,7 +551,7 @@ async fn tracked_pack_apply_normalizes_prefixed_catalog_and_installed_versions()
 
     let updated = app
         .apply_verified_tracked_pack_update(
-            &User::system_execution_actor(),
+            &crate::identity::scryer_caller(),
             &tracked_fixture("v1.0.1", &[("a", 400)]),
             1,
             false,
@@ -409,7 +566,7 @@ async fn tracked_pack_apply_normalizes_prefixed_catalog_and_installed_versions()
 #[tokio::test]
 async fn tracked_pack_failed_validation_commit_and_stale_updates_preserve_the_active_engine() {
     let (app, repo, initial) = tracked_app().await;
-    let actor = User::system_execution_actor();
+    let actor = crate::identity::scryer_caller();
     let mut invalid = tracked_fixture("1.0.1", &[("a", 400), ("disabled", 900)]);
     invalid.templates[1].rego_source = "invalid rego !!!".into();
     assert!(
@@ -446,7 +603,7 @@ async fn tracked_pack_failed_validation_commit_and_stale_updates_preserve_the_ac
     let enabled = ["a".into()];
     let (first, second) = tokio::join!(
         app.apply_verified_tracked_pack_update(&actor, &valid, 1, false),
-        app.set_tracked_rule_pack_settings(&actor, &initial.pack_id, &enabled, &[], &[], true, 1)
+        app.set_tracked_rule_pack_settings(&actor, &initial.pack_id, &enabled, &[], &[], &[], true, 1)
     );
     assert_ne!(
         first.is_ok(),
@@ -466,7 +623,7 @@ async fn tracked_pack_failed_validation_commit_and_stale_updates_preserve_the_ac
 #[tokio::test]
 async fn tracked_pack_copy_scores_once_and_survives_uninstall() {
     let (app, repo, initial) = tracked_app().await;
-    let actor = User::system_execution_actor();
+    let actor = crate::identity::scryer_caller();
     assert!(
         app.toggle_rule_set(&actor, "tracked_fixture", false)
             .await
@@ -532,7 +689,7 @@ async fn tracked_pack_copy_scores_once_and_survives_uninstall() {
 #[tokio::test]
 async fn locked_tracked_pack_copy_rejection_preserves_source_and_installation() {
     let (app, repo, initial) = tracked_app().await;
-    let actor = User::system_execution_actor();
+    let actor = crate::identity::scryer_caller();
     let mut locked = initial.clone();
     locked.customizable = false;
     locked.revision += 1;
@@ -571,7 +728,7 @@ async fn locked_tracked_pack_copy_rejection_preserves_source_and_installation() 
 #[tokio::test]
 async fn tracked_pack_automatic_apply_rechecks_opt_in_and_version_boundary() {
     let (app, repo, initial) = tracked_app().await;
-    let actor = User::system_execution_actor();
+    let actor = crate::identity::scryer_caller();
     assert!(
         app.apply_verified_tracked_pack_update(
             &actor,
@@ -582,7 +739,7 @@ async fn tracked_pack_automatic_apply_rechecks_opt_in_and_version_boundary() {
         .await
         .is_err()
     );
-    app.set_tracked_rule_pack_settings(&actor, &initial.pack_id, &["a".into()], &[], &[], true, 1)
+    app.set_tracked_rule_pack_settings(&actor, &initial.pack_id, &["a".into()], &[], &[], &[], true, 1)
         .await
         .unwrap();
     for version in ["1.1.0", "2.0.0", "1.0.1-beta.1", "1.0.0", "0.9.9"] {
@@ -632,9 +789,9 @@ async fn builtin_trash_bootstrap_preserves_user_choices_and_rebuilds_after_resta
             .filter(|rule| rule.exclusive_group.is_some())
             .all(|rule| !rule.enabled)
     );
-    let actor = User::system_execution_actor();
+    let actor = crate::identity::scryer_caller();
     let updated = app
-        .set_tracked_rule_pack_settings(&actor, &first.pack_id, &[], &[], &[], true, first.revision)
+        .set_tracked_rule_pack_settings(&actor, &first.pack_id, &[], &[], &[], &[], true, first.revision)
         .await
         .unwrap();
     assert_eq!(tracked_score(&app), 0);
@@ -660,7 +817,7 @@ async fn builtin_trash_bootstrap_preserves_user_choices_and_rebuilds_after_resta
         &first.pack_id,
         &enabled,
         &[],
-        &[],
+        &[], &[],
         true,
         restarted.revision,
     )
@@ -693,7 +850,7 @@ async fn builtin_trash_uninstall_survives_restart_until_installed_again() {
     app.bootstrap_builtin_trash_rule_pack().await.unwrap();
     let installed = repo.list_rule_pack_installations().await.unwrap().remove(0);
     assert!(repo.list_rule_sets().await.unwrap().iter().any(|rule| rule.enabled));
-    let actor = User::system_execution_actor();
+    let actor = crate::identity::scryer_caller();
     app.uninstall_tracked_rule_pack(&actor, &installed.pack_id, installed.revision)
         .await
         .unwrap();
@@ -972,7 +1129,7 @@ async fn builtin_trash_migration_disables_retired_sources_and_requires_repair_to
         assert_eq!(saved.priority, original.priority);
         assert_eq!(saved.applied_facets, original.applied_facets);
     }
-    let actor = User::system_execution_actor();
+    let actor = crate::identity::scryer_caller();
     assert!(
         app.toggle_rule_set(&actor, &affected.id, true)
             .await
@@ -1041,7 +1198,7 @@ async fn builtin_trash_adopts_locale_scope_and_preserves_it_through_copy() {
         "My German policy",
         "package old\nimport rego.v1\nscore_entry[\"old\"] := 5",
     );
-    legacy.applied_facets = vec![MediaFacet::Movie];
+    legacy.applied_facets = [MediaFacet::Movie].into_iter().collect();
     legacy.managed_tag_filter = Some(vec!["german-library".into()]);
     legacy.priority = 37;
     let (app, repo) = build_test_app_with_rule_repo(vec![], vec![legacy.clone()]);
@@ -1083,12 +1240,12 @@ async fn builtin_trash_adopts_locale_scope_and_preserves_it_through_copy() {
     check_scope(&adopted.id);
     let copied = app
         .copy_tracked_rule_pack_rule(
-            &User::system_execution_actor(),
+            &crate::identity::scryer_caller(),
             &adopted.id,
             "Custom German".into(),
             "My preferences".into(),
             adopted.rego_source.clone(),
-            adopted.applied_facets.clone(),
+            adopted.applied_facets.known().cloned().collect(),
             38,
         )
         .await
@@ -1125,7 +1282,7 @@ async fn builtin_trash_adopts_locale_scope_and_preserves_it_through_copy() {
 #[tokio::test]
 async fn tracked_pack_custom_baseline_keeps_phase_and_exclusive_group() {
     let (app, repo) = build_test_app_with_rule_repo(vec![], vec![]);
-    let actor = User::system_execution_actor();
+    let actor = crate::identity::scryer_caller();
     let mut pack = tracked_fixture("1.0.0", &[("a", 200), ("b", 900)]);
     for template in &mut pack.templates {
         template.evaluation_phase = scryer_domain::RuleEvaluationPhase::Baseline;
@@ -1174,7 +1331,7 @@ async fn tracked_pack_custom_baseline_keeps_phase_and_exclusive_group() {
             &installed.pack_id,
             &["b".into()],
             &[],
-            &[],
+            &[], &[],
             false,
             2,
         )
@@ -1215,8 +1372,300 @@ async fn tracked_pack_custom_baseline_keeps_phase_and_exclusive_group() {
     app.toggle_rule_set(&actor, &custom.id, false)
         .await
         .unwrap();
-    app.set_tracked_rule_pack_settings(&actor, &installed.pack_id, &["b".into()], &[], &[], false, 2)
+    app.set_tracked_rule_pack_settings(&actor, &installed.pack_id, &["b".into()], &[], &[], &[], false, 2)
         .await
         .unwrap();
     assert_eq!(tracked_score(&app), 900);
+}
+
+/// A rule as the store hands it over when none of its facets can be read. Its
+/// row says it is on.
+fn unreadable_rule(id: &str) -> RuleSet {
+    let mut rule = engine_rebuild_rule(id, 7, None);
+    lose_facets(&mut rule);
+    rule
+}
+
+fn lose_facets(rule: &mut RuleSet) {
+    rule.applied_facets = StoredFacets::read(["unknown"]);
+    rule.settle();
+}
+
+#[tokio::test]
+async fn a_rule_whose_facets_are_unreadable_applies_nowhere_until_facets_are_chosen() {
+    let mut rule = unreadable_rule("lost_facets");
+    // Even handed over as enabled it applies nowhere.
+    rule.enabled = true;
+    let (app, repo) = build_test_app_with_rule_repo(vec![], vec![rule.clone()]);
+    app.rebuild_user_rules_engine().await.unwrap();
+    assert_eq!(facet_scores(&app), [0, 0, 0]);
+
+    rule.enabled = false;
+    repo.update_rule_set(&rule).await.unwrap();
+    let actor = crate::identity::scryer_caller();
+    let update = async |source: Option<&str>, facets: Option<Vec<MediaFacet>>| {
+        app.update_rule_set(
+            &actor,
+            rule.id.clone(),
+            Some("Renamed".into()),
+            None,
+            source.map(str::to_string),
+            facets,
+            Some(3),
+            None,
+        )
+        .await
+        .unwrap()
+    };
+    // Neither an unrelated edit, a new source nor an empty list says which
+    // facets were meant, and none of them loses what the row holds.
+    for (source, facets) in [
+        (None, None),
+        (None, Some(vec![])),
+        (Some("score_entry[\"edited\"] := 7"), None),
+    ] {
+        let saved = update(source, facets).await;
+        assert!(!saved.enabled);
+        assert_eq!(saved.applied_facets, StoredFacets::read(["unknown"]));
+        assert!(saved.stored_status().enabled);
+        assert_eq!(saved.stored_status().disabled_reason, None);
+        let refused = app
+            .toggle_rule_set(&actor, &rule.id, true)
+            .await
+            .unwrap_err();
+        assert_eq!(refused.reason(), Some("RULE_FACETS_UNREADABLE"));
+        assert_eq!(facet_scores(&app), [0, 0, 0]);
+    }
+
+    let chosen = update(None, Some(vec![MediaFacet::Movie])).await;
+    assert!(!chosen.enabled, "choosing facets does not enable the rule");
+    assert_eq!(chosen.disabled_reason, None);
+    assert_eq!(chosen.disabled_reason_code, None);
+    app.toggle_rule_set(&actor, &rule.id, true).await.unwrap();
+    assert_eq!(facet_scores(&app), [7, 0, 0]);
+}
+
+#[tokio::test]
+async fn an_unknown_facet_beside_known_ones_survives_every_save_but_a_new_list() {
+    let mut rule = engine_rebuild_rule("mixed", 7, None);
+    rule.applied_facets = StoredFacets::read(["unknown", "movie"]);
+    let (app, _) = build_test_app_with_rule_repo(vec![], vec![rule.clone()]);
+    let actor = crate::identity::scryer_caller();
+    let update = async |facets: Option<Vec<MediaFacet>>| {
+        app.update_rule_set(
+            &actor,
+            rule.id.clone(),
+            Some("Renamed".into()),
+            None,
+            None,
+            facets,
+            None,
+            None,
+        )
+        .await
+        .unwrap()
+        .applied_facets
+    };
+    assert_eq!(update(None).await, rule.applied_facets);
+    assert_eq!(
+        update(Some(vec![MediaFacet::Movie])).await,
+        rule.applied_facets
+    );
+    for enabled in [false, true] {
+        let toggled = app
+            .toggle_rule_set(&actor, &rule.id, enabled)
+            .await
+            .unwrap();
+        assert_eq!(toggled.applied_facets, rule.applied_facets);
+        assert_eq!(toggled.enabled, enabled);
+    }
+    assert_eq!(facet_scores(&app), [7, 0, 0]);
+    assert_eq!(
+        update(Some(vec![MediaFacet::Movie, MediaFacet::Anime])).await,
+        StoredFacets::read(["movie", "anime"])
+    );
+}
+
+#[tokio::test]
+async fn a_pack_rule_whose_facets_are_unreadable_is_not_enabled_or_copied_to_every_facet() {
+    let (app, repo, installed) = tracked_app().await;
+    let actor = crate::identity::scryer_caller();
+    let mut rule = repo.get_rule_set("tracked_fixture").await.unwrap().unwrap();
+    lose_facets(&mut rule);
+    repo.update_rule_set(&rule).await.unwrap();
+
+    let set = async |enabled: &[String], priority: i32, revision: i64| {
+        app.set_tracked_rule_pack_settings(
+            &actor,
+            &installed.pack_id,
+            enabled,
+            &[("a".into(), priority)],
+            &[],
+            &[("a".into(), vec![])],
+            false,
+            revision,
+        )
+        .await
+    };
+    let refused = set(&["a".into()], 17, installed.revision).await.unwrap_err();
+    assert_eq!(refused.reason(), Some("RULE_FACETS_UNREADABLE"));
+    // The settings show the rule as off, so submitting it as off changes only
+    // its priority.
+    set(&[], 23, installed.revision).await.unwrap();
+    let saved = repo.get_rule_set(&rule.id).await.unwrap().unwrap();
+    assert_eq!(saved.priority, 23);
+    assert_eq!(saved.applied_facets, rule.applied_facets);
+    assert_eq!(saved.stored_status(), rule.stored_status());
+
+    let copy = async |facets: Vec<MediaFacet>| {
+        app.copy_tracked_rule_pack_rule(
+            &actor,
+            &rule.id,
+            "Copy".into(),
+            String::new(),
+            rule.rego_source.clone(),
+            facets,
+            0,
+        )
+        .await
+    };
+    let refused = copy(vec![]).await.unwrap_err();
+    assert_eq!(refused.reason(), Some("RULE_FACETS_UNREADABLE"));
+    let copied = copy(vec![MediaFacet::Movie]).await.unwrap();
+    assert_eq!(copied.applied_facets, StoredFacets::read(["movie"]));
+    assert!(!copied.enabled);
+}
+
+/// A pack update restores what its template declares. The rule then follows
+/// its stored switch; it is never left off without a reason.
+#[tokio::test]
+async fn a_pack_update_restores_an_unreadable_rule_to_its_stored_switch() {
+    for stored_enabled in [true, false] {
+        let (app, repo, installed) = tracked_app().await;
+        let actor = crate::identity::scryer_caller();
+        let mut rule = repo.get_rule_set("tracked_fixture").await.unwrap().unwrap();
+        rule.enabled = stored_enabled;
+        lose_facets(&mut rule);
+        assert_eq!(
+            rule.disabled_reason_code,
+            Some(scryer_domain::RuleDisabledReason::FacetsUnreadable)
+        );
+        repo.update_rule_set(&rule).await.unwrap();
+        app.apply_verified_tracked_pack_update(
+            &actor,
+            &tracked_fixture("1.0.1", &[("a", 300)]),
+            installed.revision,
+            false,
+        )
+        .await
+        .unwrap();
+        let updated = repo.get_rule_set(&rule.id).await.unwrap().unwrap();
+        assert_eq!(updated.applied_facets, StoredFacets::read(["movie"]));
+        assert_eq!(updated.enabled, stored_enabled);
+        assert_eq!(updated.disabled_reason_code, None);
+        assert_eq!(updated.unreadable, Default::default());
+        assert_eq!(tracked_score(&app), if stored_enabled { 300 } else { 0 });
+    }
+}
+
+/// Tags are the operator's, not the template's, so an update carries a filter
+/// that cannot be read and the rule stays off with that reason. New tags
+/// replace it.
+#[tokio::test]
+async fn an_unreadable_tag_filter_survives_pack_updates_until_tags_are_chosen() {
+    let (app, repo, installed) = tracked_app().await;
+    let actor = crate::identity::scryer_caller();
+    let mut rule = repo.get_rule_set("tracked_fixture").await.unwrap().unwrap();
+    rule.unreadable.managed_tag_filter = Some("null".into());
+    rule.settle();
+    repo.update_rule_set(&rule).await.unwrap();
+    app.rebuild_user_rules_engine().await.unwrap();
+    assert_eq!(tracked_score(&app), 0);
+
+    let updated = app
+        .apply_verified_tracked_pack_update(
+            &actor,
+            &tracked_fixture("1.0.1", &[("a", 300)]),
+            installed.revision,
+            false,
+        )
+        .await
+        .unwrap();
+    let read = repo.get_rule_set(&rule.id).await.unwrap().unwrap();
+    assert!(!read.enabled);
+    assert!(read.stored_status().enabled);
+    assert_eq!(read.unreadable.managed_tag_filter, Some("null".into()));
+    assert_eq!(
+        read.disabled_reason_code,
+        Some(scryer_domain::RuleDisabledReason::TagFilterUnreadable)
+    );
+
+    let set = async |tags: Vec<String>, revision: i64| {
+        app.set_tracked_rule_pack_settings(
+            &actor,
+            &installed.pack_id,
+            &["a".into()],
+            &[],
+            &[("a".into(), tags)],
+            &[],
+            false,
+            revision,
+        )
+        .await
+    };
+    let refused = set(vec![], updated.revision).await.unwrap_err();
+    assert_eq!(refused.reason(), Some("RULE_TAG_FILTER_UNREADABLE"));
+    let refused = app
+        .copy_tracked_rule_pack_rule(
+            &actor,
+            &rule.id,
+            "Copy".into(),
+            String::new(),
+            rule.rego_source.clone(),
+            vec![MediaFacet::Movie],
+            0,
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(refused.reason(), Some("RULE_TAG_FILTER_UNREADABLE"));
+    set(vec!["fr".into()], updated.revision).await.unwrap();
+    let read = repo.get_rule_set(&rule.id).await.unwrap().unwrap();
+    assert!(read.enabled);
+    assert_eq!(read.managed_tag_filter, Some(vec!["fr".into()]));
+    assert_eq!(read.disabled_reason_code, None);
+}
+
+#[tokio::test]
+async fn a_rule_of_an_unknown_phase_is_off_and_cannot_be_turned_on() {
+    let mut rule = engine_rebuild_rule("future", 7, None);
+    rule.unreadable.evaluation_phase = Some("future_phase".into());
+    rule.settle();
+    let (app, repo) = build_test_app_with_rule_repo(vec![], vec![rule.clone()]);
+    app.rebuild_user_rules_engine().await.unwrap();
+    assert_eq!(facet_scores(&app), [0, 0, 0]);
+    let actor = crate::identity::scryer_caller();
+    let refused = app
+        .toggle_rule_set(&actor, &rule.id, true)
+        .await
+        .unwrap_err();
+    assert_eq!(refused.reason(), Some("RULE_EVALUATION_PHASE_UNREADABLE"));
+
+    // Turning it off is the operator's word and outlasts the unknown phase.
+    app.toggle_rule_set(&actor, &rule.id, false).await.unwrap();
+    let read = repo.get_rule_set(&rule.id).await.unwrap().unwrap();
+    assert!(!read.stored_status().enabled);
+    assert_eq!(read.unreadable.evaluation_phase, Some("future_phase".into()));
+}
+
+#[tokio::test]
+async fn start_up_leaves_an_unreadable_rule_as_it_was_stored() {
+    let mut rule = unreadable_rule("lost_facets");
+    rule.rego_source = scryer_rules::rewrite_package_declaration(
+        "score_entry[\"legacy\"] := 7 if { \"x\" in input.release.guide_facts }",
+        &rule.id,
+    );
+    let (app, repo) = build_test_app_with_rule_repo(vec![], vec![rule.clone()]);
+    app.bootstrap_builtin_trash_rule_pack().await.unwrap();
+    app.bootstrap_builtin_trash_rule_pack().await.unwrap();
+    assert_eq!(repo.get_rule_set(&rule.id).await.unwrap(), Some(rule));
 }

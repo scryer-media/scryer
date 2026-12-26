@@ -6,7 +6,7 @@ import {
   Info,
   Lock,
   Plus,
-  Trash2,
+  CircleMinus,
 } from "lucide-react";
 import {
   PointerReorderHandle,
@@ -145,7 +145,7 @@ export function QualityDecisionOrderEditor({
         </span>
       </summary>
       <div className={`${SECTION_BODY_CLASS} space-y-4`}>
-        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
           <ol className={LIST_CLASS} data-reorder-list={PIPELINE_LIST}>
             {pipeline.map((gate, index) => {
               const label = decisionGateLabel(gate, t);
@@ -218,7 +218,7 @@ export function QualityDecisionOrderEditor({
                         onChange(removeDecisionGate(pipeline, gate))
                       }
                     >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      <CircleMinus className="h-4 w-4" aria-hidden="true" />
                     </IconButton>
                   </div>
                 </li>
@@ -245,7 +245,7 @@ export function QualityDecisionOrderEditor({
                   {t("qualityProfile.decisionGateScoreDescription")}
                 </span>
               </span>
-              <span className="shrink-0 rounded-full border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-2 py-0.5 text-[10px] text-[var(--scry-muted3)]">
+              <span className="shrink-0 rounded-full border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-2 py-0.5 text-[10px] max-sm:text-[11px] text-[var(--scry-muted3)]">
                 {t("qualityProfile.decisionScoreLocked")}
               </span>
             </li>

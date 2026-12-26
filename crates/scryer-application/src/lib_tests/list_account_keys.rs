@@ -6,7 +6,7 @@ use super::security_auth::CapturedEvents;
 use super::*;
 use crate::lists::account_transport::*;
 use crate::lists::accounts::{ListAccountKeyLink, ListAccountView};
-use crate::lists::refusal;
+use crate::lists::refusal::ListReason;
 use crate::lists::{ListPluginProvider, ListProviderClient, UserListAccountRepository};
 use scryer_domain::ListAccountCredential;
 use scryer_plugin_sdk::{
@@ -283,8 +283,16 @@ async fn harness_with(auth: KeyAuth) -> KeyHarness {
     let auth = Arc::new(auth);
     let mut harness = bootstrap_media_request_app_with_list_plugins(plugins.clone());
     harness.app.services.lists.auth = auth.clone();
-    harness.users.create(harness.user.clone()).await.unwrap();
-    harness.users.create(harness.manager.clone()).await.unwrap();
+    harness
+        .users
+        .create(harness.user.clone(), Default::default())
+        .await
+        .unwrap();
+    harness
+        .users
+        .create(harness.manager.clone(), Default::default())
+        .await
+        .unwrap();
     super::list_experimental_gate::set_experimental_features(&harness, true).await;
     KeyHarness {
         harness,
@@ -393,7 +401,7 @@ async fn a_member_key_is_never_printed_recorded_or_logged() {
 async fn a_key_the_provider_refuses_names_the_key_and_stores_nothing() {
     let fixture = harness().await;
     let reason = refusal_reason(fixture.link(KEYED, "synthetic-wrong-key-4M").await);
-    assert_eq!(reason, refusal::ACCOUNT_KEY_REJECTED);
+    assert_eq!(reason, ListReason::AccountKeyRejected.code());
     assert!(fixture.accounts().await.is_empty());
 }
 
@@ -401,7 +409,7 @@ async fn a_key_the_provider_refuses_names_the_key_and_stores_nothing() {
 async fn an_invalid_api_key_code_names_the_key_and_stores_nothing() {
     let fixture = harness().await;
     let reason = refusal_reason(fixture.link(KEYED, "synthetic-open-api-key-2K").await);
-    assert_eq!(reason, refusal::ACCOUNT_KEY_REJECTED);
+    assert_eq!(reason, ListReason::AccountKeyRejected.code());
     assert!(fixture.accounts().await.is_empty());
 }
 
@@ -409,7 +417,7 @@ async fn an_invalid_api_key_code_names_the_key_and_stores_nothing() {
 async fn a_credential_code_for_another_credential_type_is_not_a_key_refusal() {
     let fixture = harness().await;
     let reason = refusal_reason(fixture.link(KEYED, "synthetic-open-cookie-3J").await);
-    assert_eq!(reason, refusal::ACCOUNT_IDENTITY_UNVERIFIED);
+    assert_eq!(reason, ListReason::AccountIdentityUnverified.code());
     assert!(fixture.accounts().await.is_empty());
 }
 
@@ -427,7 +435,7 @@ async fn a_malformed_key_is_refused_before_the_provider_is_asked() {
         &oversized,
     ] {
         let reason = refusal_reason(fixture.link(KEYED, key).await);
-        assert_eq!(reason, refusal::ACCOUNT_KEY_INVALID, "{key:?}");
+        assert_eq!(reason, ListReason::AccountKeyInvalid.code(), "{key:?}");
     }
     assert!(fixture.client(KEYED).seen.lock().unwrap().is_empty());
     assert!(fixture.accounts().await.is_empty());
@@ -437,7 +445,7 @@ async fn a_malformed_key_is_refused_before_the_provider_is_asked() {
 async fn a_provider_that_declares_no_member_key_takes_none() {
     let fixture = harness().await;
     let reason = refusal_reason(fixture.link("trakt", GOOD_KEY).await);
-    assert_eq!(reason, refusal::ACCOUNT_KEY_UNSUPPORTED);
+    assert_eq!(reason, ListReason::AccountKeyUnsupported.code());
     assert!(fixture.client("trakt").seen.lock().unwrap().is_empty());
     // Its own sign-in still starts as before.
     fixture
@@ -557,7 +565,7 @@ async fn a_key_refused_when_the_approval_starts_names_the_key() {
     })
     .await;
     let reason = refusal_reason(fixture.link("tmdb", "synthetic-wrong-key-4M").await);
-    assert_eq!(reason, refusal::ACCOUNT_KEY_REJECTED);
+    assert_eq!(reason, ListReason::AccountKeyRejected.code());
 
     // Started without a key there is no application to run the approval on,
     // and the provider is never asked.
@@ -570,10 +578,8 @@ async fn a_key_refused_when_the_approval_starts_names_the_key() {
         .expect("the server holds no token of its own");
     assert_matches!(
         error,
-        AppError::ValidationRefused {
-            reason: refusal::ACCOUNT_KEY_REQUIRED,
-            ..
-        }
+        AppError::ValidationRefused { reason, .. }
+            if reason == ListReason::AccountKeyRequired.code()
     );
     assert!(matches!(
         fixture.link("tmdb", GOOD_KEY).await,
@@ -589,7 +595,10 @@ async fn an_approval_started_with_a_key_needs_an_origin() {
         .app
         .link_list_account_with_key(&fixture.harness.user, "tmdb", GOOD_KEY, None)
         .await;
-    assert_eq!(refusal_reason(result), refusal::ACCOUNT_LINK_ORIGIN_INVALID);
+    assert_eq!(
+        refusal_reason(result),
+        ListReason::AccountLinkOriginInvalid.code()
+    );
     assert!(fixture.auth.start_apps.lock().unwrap().is_empty());
 }
 

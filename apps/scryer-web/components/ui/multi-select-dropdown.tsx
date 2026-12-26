@@ -149,7 +149,7 @@ function MultiSelectOptionList({
   return (
     <div
       className={cn(
-        "flex flex-col gap-1 overflow-y-auto",
+        "flex flex-col gap-1 overflow-y-auto pointer-coarse:gap-2",
         maxHeightClassName,
         className,
       )}
@@ -176,7 +176,7 @@ function MultiSelectOptionList({
       ) : null}
 
       {groups.map((group, index) => (
-        <div key={index} className="flex flex-col gap-1">
+        <div key={index} className="flex flex-col gap-1 pointer-coarse:gap-2">
           {group.label ? (
             <div
               className={cn(

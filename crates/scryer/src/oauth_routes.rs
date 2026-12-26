@@ -10,8 +10,8 @@ use url::Url;
 
 use scryer_application::public_url::{ConfigValueSource, PUBLIC_URL_ENV, PublicUrlPolicy};
 use scryer_application::{
-    AppError, AppUseCase, JwtSessionScope, OAUTH_JELLYFIN_LINK_SCOPE, OAUTH_LIBRARY_SCOPE,
-    OAuthAuthorizationSource,
+    AppError, AppUseCase, OAUTH_JELLYFIN_LINK_SCOPE, OAUTH_LIBRARY_SCOPE, OAuthAuthorizationSource,
+    OAuthAuthorizer, OAuthAuthorizerCredential, OAuthAuthorizerRefusal,
 };
 use scryer_interface::context::AuthRuntimeStateHandle;
 
@@ -167,67 +167,48 @@ async fn oauth_authorize_decision_inner(
             )?,
         });
     }
-    let (user, authorization_source, auth_session_version, security_action_verified_until) =
-        if authless_authorization {
-            if !crate::middleware::local_trust_allows_request_host(&state.app, &headers) {
-                return Err(Box::new(oauth_error(
-                    StatusCode::FORBIDDEN,
-                    "access_denied",
-                    "this host name cannot authorize OAuth clients without a login",
-                )));
-            }
-            let user = state
-                .app
-                .find_or_create_default_user()
-                .await
-                .map_err(oauth_app_error)?;
-            let auth_session_version = state
-                .app
-                .current_actor_auth_session_version(&user)
-                .await
-                .map_err(oauth_app_error)?;
-            (
-                user,
-                OAuthAuthorizationSource::Authless,
-                auth_session_version,
-                None,
-            )
-        } else {
-            let token = bearer_token_from_headers(&headers).ok_or_else(|| {
+    let credential = if authless_authorization {
+        if !crate::middleware::local_trust_allows_request_host(&state.app, &headers) {
+            return Err(Box::new(oauth_error(
+                StatusCode::FORBIDDEN,
+                "access_denied",
+                "this host name cannot authorize OAuth clients without a login",
+            )));
+        }
+        OAuthAuthorizerCredential::WithoutLogin
+    } else {
+        OAuthAuthorizerCredential::Session(bearer_token_from_headers(&headers).ok_or_else(
+            || {
                 oauth_error(
                     StatusCode::UNAUTHORIZED,
                     "invalid_request",
                     "authorization requires a logged-in Scryer session",
                 )
-            })?;
-            let (user, claims) = state
-                .app
-                .authenticate_token_with_claims(token)
-                .await
-                .map_err(|_| {
-                    oauth_error(
-                        StatusCode::UNAUTHORIZED,
-                        "invalid_request",
-                        "invalid session",
-                    )
-                })?;
-            if claims.session_scope != JwtSessionScope::Full
-                || claims.is_oauth_access_token()
-                || AppUseCase::is_reserved_recovery_username(&user.username)
-            {
-                return Err(Box::new(oauth_error(
-                    StatusCode::FORBIDDEN,
-                    "access_denied",
-                    "this session cannot authorize OAuth clients",
-                )));
-            }
-            (
-                user,
-                OAuthAuthorizationSource::Authenticated,
-                claims.auth_session_version,
-                claims.security_action_verified_until,
-            )
-        };
+            },
+        )?)
+    };
+    let OAuthAuthorizer {
+        user,
+        source: authorization_source,
+        auth_session_version,
+        security_action_verified_until,
+    } = state
+        .app
+        .identify_oauth_authorizer(credential)
+        .await
+        .map_err(|refusal| match refusal {
+            OAuthAuthorizerRefusal::InvalidSession => oauth_error(
+                StatusCode::UNAUTHORIZED,
+                "invalid_request",
+                "invalid session",
+            ),
+            OAuthAuthorizerRefusal::SessionCannotAuthorize => oauth_error(
+                StatusCode::FORBIDDEN,
+                "access_denied",
+                "this session cannot authorize OAuth clients",
+            ),
+            OAuthAuthorizerRefusal::Failed(error) => oauth_app_error(error),
+        })?;
     if authorization_source == OAuthAuthorizationSource::Authenticated
         && security_action_verified_until
             .is_none_or(|verified_until| verified_until <= chrono::Utc::now().timestamp())

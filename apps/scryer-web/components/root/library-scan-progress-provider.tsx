@@ -10,7 +10,7 @@ import { useIsMobile } from "@/lib/hooks/use-mobile";
 import type { Facet, LibraryScanStatus } from "@/lib/types";
 import type { ViewId } from "@/components/root/types";
 import { dispatchNavigationBadgesRefresh } from "@/lib/events/navigation-badges";
-import { facetById } from "@/lib/facets/registry";
+import { viewFromFacet } from "@/lib/facets/helpers";
 import { notificationCenter } from "@/lib/notification-center";
 import { buildViewPath } from "@/lib/utils/routing";
 
@@ -21,6 +21,8 @@ const TOAST_EXIT_GRACE_MS = 200;
 /** The top-right stack the library-scan and location-move toasts share. */
 export const LIBRARY_SCAN_TOASTER_ID = "library-scans";
 const MAX_VISIBLE_LIBRARY_SCAN_TOASTS = 3;
+// A toast spans a phone's width; the notification list keeps what it said.
+const PHONE_TOAST_DURATION_MS = 5_000;
 const MAX_VISIBLE_GENERAL_TOASTS = 3;
 
 // Strip the default sonner container chrome so the toast's own glass card is the
@@ -210,8 +212,7 @@ export function LibraryScanProgressProvider({
 
   React.useEffect(() => {
     for (const session of sessions) {
-      const sessionViewId = facetById(session.facet)?.viewId as
-        ViewId | undefined;
+      const sessionViewId = viewFromFacet(session.facet) ?? undefined;
       if (isTerminal(session.status)) {
         if (!refreshedPendingImportSessionsRef.current.has(session.sessionId)) {
           dispatchNavigationBadgesRefresh();
@@ -336,7 +337,7 @@ export function LibraryScanProgressProvider({
       />
       <Toaster
         position="bottom-right"
-        duration={10000}
+        duration={isMobile ? PHONE_TOAST_DURATION_MS : 10000}
         expand={false}
         visibleToasts={MAX_VISIBLE_GENERAL_TOASTS}
       />

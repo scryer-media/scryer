@@ -791,7 +791,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id} not found"),
                 )
             })?;
@@ -1522,7 +1522,7 @@ impl AppUseCase {
     /// against it.
     ///
     /// A compile failure returns before a single candidate is touched. That is
-    /// the hold the RFC asks for: a rule that cannot be evaluated must preserve
+    /// the required hold: a rule that cannot be evaluated must preserve
     /// the membership it already established rather than cancel it.
     async fn reconcile_lifecycle_rule(
         &self,
@@ -1776,7 +1776,7 @@ impl AppUseCase {
                 // A movie has no seasons or episodes: only its title is a
                 // subject. A show's subjects come from one episode inventory,
                 // read once for every evaluation of the title.
-                let inventory = if title.facet == scryer_domain::MediaFacet::Movie {
+                let inventory = if !crate::facet_definition(&title.facet).has_episodes {
                     None
                 } else if let Some(inventory) = batch_cache
                     .inventories
@@ -3007,9 +3007,18 @@ impl AppUseCase {
                 // except when the decision deletes something the stored one
                 // did not, which restarts both so every delete waits out the
                 // full grace.
-                let decided_json = Some(super::declared_actions::decided_actions_to_json(
+                let decided_json = match super::declared_actions::decided_actions_to_json(
                     &decision.actions,
-                ));
+                ) {
+                    Ok(json) => Some(json),
+                    Err(error) => {
+                        // Left for the next pass to decide again, never
+                        // stored without the actions it decided.
+                        warn!(title_id = %title.id, %error, "lifecycle decided actions could not be encoded");
+                        *incomplete = true;
+                        return Ok(None);
+                    }
+                };
                 let mut carried_clock = None;
                 let mut carried_attempts = 0;
                 if let Some(candidate) = active.as_ref() {
@@ -3505,7 +3514,7 @@ impl AppUseCase {
     ) -> AppResult<HashMap<String, Vec<LifecycleSeriesMovieDoc>>> {
         let series_title_ids: Vec<String> = titles
             .iter()
-            .filter(|title| !matches!(title.facet, scryer_domain::MediaFacet::Movie))
+            .filter(|title| crate::facet_definition(&title.facet).has_episodes)
             .map(|title| title.id.clone())
             .collect();
         if series_title_ids.is_empty() {
@@ -3548,11 +3557,7 @@ impl AppUseCase {
                     name: link.movie.title,
                     year: link.movie.year,
                     monitored: link.monitored,
-                    tags: link
-                        .tags
-                        .into_iter()
-                        .filter(|tag| !crate::is_reserved_title_tag(tag))
-                        .collect(),
+                    tags: link.tags,
                 });
         }
         Ok(by_title)
@@ -3947,12 +3952,12 @@ impl AppUseCase {
     ) -> AppResult<HashMap<String, Vec<scryer_domain::UserMediaSignal>>> {
         let title_ids: Vec<String> = titles
             .iter()
-            .filter(|title| title.facet == scryer_domain::MediaFacet::Movie)
+            .filter(|title| !crate::facet_definition(&title.facet).has_episodes)
             .map(|title| title.id.clone())
             .collect();
         let series_ids: Vec<String> = titles
             .iter()
-            .filter(|title| title.facet != scryer_domain::MediaFacet::Movie)
+            .filter(|title| crate::facet_definition(&title.facet).has_episodes)
             .map(|title| title.id.clone())
             .collect();
         let mut signals = if title_ids.is_empty() {

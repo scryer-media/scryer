@@ -5,62 +5,22 @@ import { DownloadClientTypeLogo } from "@/components/common/download-client-type
 import { ActivityProgressBar } from "@/components/views/activity-progress-bar";
 import { ActivityQueueSeedingProgress } from "@/components/views/activity/queue-row-presentation";
 import { useTranslate } from "@/lib/context/translate-context";
-import type { DownloadQueueItem } from "@/lib/types/download-queue";
+import type {
+  DownloadDisplayState,
+  DownloadQueueItem,
+} from "@/lib/types/download-queue";
 import { cn } from "@/lib/utils";
+import {
+  queueStateClasses,
+  queueStateLabels,
+} from "@/lib/utils/activity-utils";
 import { formatByteCount } from "@/lib/utils/byte-size";
 import { movieOverviewProgress } from "@/lib/utils/movie-overview-progress";
 import {
   buildQueueStatusDetail,
   downloadQueueItemIdentityKey,
 } from "@/lib/utils/download-queue";
-
-const queueStateClasses: Record<string, string> = {
-  QUEUED:
-    "border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] text-[var(--scry-warning-text)]",
-  DOWNLOADING:
-    "border-[var(--scry-info-border)] bg-[var(--scry-info-bg)] text-[var(--scry-info-text)]",
-  POST_PROCESSING:
-    "border-[var(--scry-info-border)] bg-[var(--scry-info-bg)] text-[var(--scry-info-text)]",
-  PAUSED:
-    "border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] text-[var(--scry-warning-text)]",
-  COMPLETED:
-    "border-[var(--scry-success-border)] bg-[var(--scry-success-bg)] text-[var(--scry-success-text)]",
-  IMPORTED_SEEDING:
-    "border-[var(--scry-success-border-strong)] bg-[var(--scry-success-bg)] text-[var(--scry-success-text)]",
-  IMPORTING:
-    "border-[var(--scry-info-border)] bg-[var(--scry-info-bg)] text-[var(--scry-info-text)]",
-  REMOVING:
-    "border-[var(--scry-info-border)] bg-[var(--scry-info-bg)] text-[var(--scry-info-text)]",
-  IMPORT_PENDING:
-    "border-[rgba(var(--scry-accent-rgb),0.4)] bg-[rgba(var(--scry-accent-rgb),0.1)] text-[var(--scry-accent-text)]",
-  IMPORT_BLOCKED:
-    "border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] text-[var(--scry-warning-text)]",
-  IMPORT_FAILED:
-    "border-[var(--scry-danger-border)] bg-[var(--scry-danger-bg)] text-[var(--scry-danger-text)]",
-  REMOVE_FAILED:
-    "border-[var(--scry-danger-border)] bg-[var(--scry-danger-bg)] text-[var(--scry-danger-text)]",
-  WARNING:
-    "border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] text-[var(--scry-warning-text)]",
-  FAILED:
-    "border-[var(--scry-danger-border)] bg-[var(--scry-danger-bg)] text-[var(--scry-danger-text)]",
-};
-
-const queueStateLabels: Record<string, string> = {
-  QUEUED: "queue.state.queued",
-  DOWNLOADING: "queue.state.downloading",
-  POST_PROCESSING: "queue.state.postProcessing",
-  PAUSED: "queue.state.paused",
-  COMPLETED: "queue.state.completed",
-  IMPORTED_SEEDING: "queue.state.importedSeeding",
-  IMPORTING: "queue.state.importing",
-  REMOVING: "queue.deleting",
-  IMPORT_PENDING: "queue.state.importPending",
-  IMPORT_BLOCKED: "queue.state.importBlocked",
-  IMPORT_FAILED: "queue.manualImportFailed",
-  REMOVE_FAILED: "queue.removeFailed",
-  WARNING: "queue.state.warning",
-  FAILED: "queue.state.failed",
-};
+import { episodeQueueProgressIsIndeterminate } from "@/lib/utils/episode-download-activity";
 
 function formatProgress(progressPercent: number): number {
   if (!Number.isFinite(progressPercent)) {
@@ -129,41 +89,30 @@ function formatRemainingDuration(
   return `${minutes}:${seconds.toString().padStart(2, "0")}`;
 }
 
-function getProgressBarColor(stateKey: string): string {
-  switch (stateKey) {
-    case "COMPLETED":
-    case "IMPORTED_SEEDING":
-      return "bg-[var(--scry-success-solid)]";
-    case "FAILED":
-    case "REMOVE_FAILED":
-      return "bg-[var(--scry-danger-solid)]";
-    case "PAUSED":
-    case "WARNING":
-      return "bg-[var(--scry-warning-solid)]";
-    case "IMPORT_PENDING":
-      return "bg-[rgb(var(--scry-accent-rgb))]";
-    case "DOWNLOADING":
-    case "REMOVING":
-    case "IMPORTING":
-      return "bg-[var(--scry-info-solid)]";
-    case "POST_PROCESSING":
-      return "bg-[var(--scry-info-solid)]";
-    case "QUEUED":
-      return "bg-gray-400";
-    default:
-      return "bg-muted-foreground";
-  }
-}
-
-function queueBadgeStateKey(queueItem: DownloadQueueItem): string {
-  return queueItem.displayState;
-}
+const PROGRESS_BAR_COLORS: Record<DownloadDisplayState, string> = {
+  QUEUED: "bg-gray-400",
+  DOWNLOADING: "bg-[var(--scry-info-solid)]",
+  PAUSED: "bg-[var(--scry-warning-solid)]",
+  POST_PROCESSING: "bg-[var(--scry-info-solid)]",
+  COMPLETED: "bg-[var(--scry-success-solid)]",
+  IMPORTED_SEEDING: "bg-[var(--scry-success-solid)]",
+  FAILED: "bg-[var(--scry-danger-solid)]",
+  WARNING: "bg-[var(--scry-warning-solid)]",
+  IMPORTING: "bg-[var(--scry-info-solid)]",
+  IMPORT_PENDING: "bg-[rgb(var(--scry-accent-rgb))]",
+  IMPORT_BLOCKED: "bg-muted-foreground",
+  IMPORT_FAILED: "bg-muted-foreground",
+  IGNORED: "bg-muted-foreground",
+  REMOVING: "bg-[var(--scry-info-solid)]",
+  REMOVE_FAILED: "bg-[var(--scry-danger-solid)]",
+  UNKNOWN: "bg-muted-foreground",
+};
 
 function queueStatusLabel(
   queueItem: DownloadQueueItem,
   t: ReturnType<typeof useTranslate>,
 ): string {
-  const stateKey = queueBadgeStateKey(queueItem);
+  const stateKey = queueItem.displayState;
   const stageLabel =
     queueItem.attentionReason?.trim() ??
     queueItem.trackedStatusMessages[0]?.trim() ??
@@ -186,7 +135,7 @@ function queueStatusLabel(
   if (queueItem.importTransferPhase === "WAITING") {
     return t("move.checkpointState.PENDING");
   }
-  return t(queueStateLabels[stateKey] ?? "queue.state.unknown");
+  return t(queueStateLabels[stateKey]);
 }
 
 export function MovieOverviewDownloadList({
@@ -223,8 +172,7 @@ export function MovieOverviewDownloadList({
                       <span
                         className={cn(
                           "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
-                          queueStateClasses[queueBadgeStateKey(item)] ??
-                            "border-border/70 bg-background/80 text-foreground",
+                          queueStateClasses[item.displayState],
                         )}
                       >
                         {queueStatusLabel(item, t)}
@@ -277,7 +225,7 @@ function MovieOverviewProgressBar({ item }: { item: DownloadQueueItem }) {
       key={progress.phaseKey}
       percent={progress.percent}
       remainingLabel={remainingLabel}
-      colorClass={getProgressBarColor(item.displayState)}
+      colorClass={PROGRESS_BAR_COLORS[item.displayState]}
       indeterminate={progress.indeterminate}
     />
   );
@@ -290,17 +238,17 @@ export function EpisodeQueueIndicator({
   item: DownloadQueueItem;
   className?: string;
 }) {
-  const stateKey = item.displayState;
+  const progress = queueItemProgress(item);
 
   return (
     <div className={cn("w-24", className)}>
       <ActivityProgressBar
-        percent={queueItemProgress(item).percent}
-        remainingLabel={queueItemProgress(item).remainingLabel}
-        colorClass={getProgressBarColor(stateKey)}
+        percent={progress.percent}
+        remainingLabel={progress.remainingLabel}
+        colorClass={PROGRESS_BAR_COLORS[item.displayState]}
         compact
         hideLabel
-        indeterminate={stateKey === "QUEUED"}
+        indeterminate={episodeQueueProgressIsIndeterminate(item)}
       />
     </div>
   );

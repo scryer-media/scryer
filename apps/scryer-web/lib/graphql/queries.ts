@@ -106,9 +106,13 @@ const DISCOVERY_HOME_HERO_FIELDS = `${DISCOVERY_HOME_CARD_FIELDS}
 
 export const DISCOVERY_SECTION_FIELDS = `
     sectionId
-    sectionType
+    kind
     title
     labelKey
+    seed {
+      title
+      facet
+    }
     surface
     totalCount
     items {
@@ -117,13 +121,18 @@ ${DISCOVERY_ITEM_FIELDS}
 
 const DISCOVERY_HOME_SECTION_FIELDS = `
     sectionId
-    sectionType
+    kind
     title
     labelKey
+    seed {
+      title
+      facet
+    }
     surface
     totalCount
     items {
 ${DISCOVERY_HOME_CARD_FIELDS}
+    topReason
     }`;
 
 export const discoveryHomeCardsQuery = `query DiscoveryHomeCards($input: DiscoveryHomeInput) {
@@ -194,6 +203,48 @@ ${DISCOVERY_HOME_SECTION_FIELDS}
 export const discoveryItemDetailQuery = `query DiscoveryItemDetail($input: DiscoveryItemDetailInput!) {
   discoveryItemDetail(input: $input) {
 ${DISCOVERY_ITEM_DETAIL_FIELDS}
+  }
+}`;
+
+/** What the featured panel shows beyond a card, for a card that takes it over. */
+export const discoveryItemHeroQuery = `query DiscoveryItemHero($input: DiscoveryItemDetailInput!) {
+  discoveryItemDetail(input: $input) {
+    targetKey
+    backgroundUrl
+    overview
+    rating
+    ratingSources
+    externalRatings {
+      source
+      value
+      score
+      normalized
+      votes
+      url
+    }
+    canonicalTags {
+      key
+      category
+      name
+      confidence
+      sources
+      sourceTagKeys
+      isAdult
+      isSpoiler
+    }
+    matchedSubjectCount
+  }
+}`;
+
+export const myDismissedDiscoveryItemsQuery = `query MyDismissedDiscoveryItems($limit: Int, $offset: Int) {
+  myDismissedDiscoveryItems(limit: $limit, offset: $offset) {
+    totalCount
+    items {
+      targetKey
+      facet
+      displayTitle
+      year
+    }
   }
 }`;
 
@@ -415,7 +466,7 @@ export const TITLE_MEDIA_FILE_FIELDS = `
       analysis { ${MEDIA_ANALYSIS_FIELDS} }
       analysisAttempt {
         revision attemptedAt succeeded
-        report { status bytesRead seeks elapsedMs budgetExhausted warnings { code message streamId offset } }
+        report { status bytesRead seeks elapsedMs budgetExhausted warnings { code message dvdNavigation streamId offset } }
         disc { ${MEDIA_DISC_FIELDS} }
       }
       id
@@ -665,7 +716,9 @@ const MOVIE_SIDE_PANEL_TITLE_FIELDS = `
     libraryName
     librarySlug
     monitored
-    tags
+    tags: labels
+    searchLanguages
+    searchAliases
     playbackLinks {
       connectionId
       displayName
@@ -751,7 +804,9 @@ const SERIES_SIDE_PANEL_TITLE_FIELDS = `
     libraryId
     librarySlug
     monitored
-    tags
+    tags: labels
+    searchLanguages
+    searchAliases
     playbackLinks {
       connectionId
       displayName
@@ -816,7 +871,7 @@ export const TITLE_MUTATION_RESULT_FIELDS = `
     libraryName
     librarySlug
     monitored
-    tags
+    tags: labels
     externalIds {
       source
       value
@@ -982,7 +1037,7 @@ export const SUBTITLE_SETTINGS_FIELDS = `
     enabled
     languages {
       code
-      hearingImpaired
+      hearingImpairedMode
       forced
     }
     autoDownloadOnImport
@@ -991,6 +1046,13 @@ export const SUBTITLE_SETTINGS_FIELDS = `
     searchIntervalHours
     includeAiTranslated
     includeMachineTranslated
+    countEmbeddedImageSubtitles
+    upgradeEnabled
+    upgradeWindowDays
+    cleanDownloadedSubtitles
+    ocrEnabled
+    ocrBacklogTime
+    ocrBacklogHours
     syncEnabled
     syncThresholdSeries
     syncThresholdMovie
@@ -1089,7 +1151,7 @@ export const BACKUP_INFO_FIELDS = `
     status
     errorMessage`;
 
-const DELETE_PREVIEW_FIELDS = `
+export const DELETE_PREVIEW_FIELDS = `
     fingerprint
     totalFileCount
     mediaCount
@@ -1413,6 +1475,7 @@ ${fields}
 export const deleteMediaFilePreviewQuery = `query DeleteMediaFilePreview($fileId: ID!) {
   deleteMediaFilePreview(fileId: $fileId) {${DELETE_PREVIEW_FIELDS}${LINKED_FILM_PREVIEW_FIELDS}
     recycleBinEnabled
+    stopMonitoringDefault
   }
 }`;
 
@@ -1446,11 +1509,98 @@ export const deleteEpisodeFilesPreviewQuery = `query DeleteEpisodeFilesPreview($
     }
     fileCount
     failedCount
+    stopMonitoringDefault
   }
 }`;
 
 export const deleteExternalSubtitlePreviewQuery = `query DeleteExternalSubtitlePreview($externalSubtitleId: ID!) {
   deleteExternalSubtitlePreview(externalSubtitleId: $externalSubtitleId) {${DELETE_PREVIEW_FIELDS}
+  }
+}`;
+
+const SUBTITLE_TEXT_PREVIEW_FIELDS = `
+    externalSubtitleId
+    format
+    sizeBytes
+    text
+    truncated
+    shiftedCues
+    cleanupChanges
+    contentHash`;
+
+export const subtitlePreviewQuery = `query SubtitlePreview($externalSubtitleId: ID!) {
+  subtitlePreview(externalSubtitleId: $externalSubtitleId) {${SUBTITLE_TEXT_PREVIEW_FIELDS}
+  }
+}`;
+
+export const subtitleShiftPreviewQuery = `query SubtitleShiftPreview($externalSubtitleId: ID!, $offsetMs: Int!) {
+  subtitleShiftPreview(externalSubtitleId: $externalSubtitleId, offsetMs: $offsetMs) {${SUBTITLE_TEXT_PREVIEW_FIELDS}
+  }
+}`;
+
+export const subtitleCleanupPreviewQuery = `query SubtitleCleanupPreview($externalSubtitleId: ID!) {
+  subtitleCleanupPreview(externalSubtitleId: $externalSubtitleId) {${SUBTITLE_TEXT_PREVIEW_FIELDS}
+  }
+}`;
+
+export const subtitleResyncPreviewQuery = `query SubtitleResyncPreview($input: SubtitleResyncInput!) {
+  subtitleResyncPreview(input: $input) {
+    externalSubtitleId
+    aligned
+    offsetMs
+    skippedReason
+    preview {${SUBTITLE_TEXT_PREVIEW_FIELDS}
+    }
+  }
+}`;
+
+export const subtitleGenerationAvailableQuery = `query SubtitleGenerationAvailable {
+  subtitleGenerationAvailable
+}`;
+
+export const imageSubtitleSourcesQuery = `query ImageSubtitleSources($mediaFileId: ID!) {
+  imageSubtitleSources(mediaFileId: $mediaFileId) {
+    sourceId
+    kind
+    codec
+    label
+    language
+    forced
+    hearingImpaired
+    generatorAvailable
+  }
+}`;
+
+export const uploadSubtitleMutation = `mutation UploadSubtitle($input: UploadSubtitleInput!, $file: Upload!) {
+  uploadSubtitle(input: $input, file: $file) {
+    externalSubtitleId
+    mediaFileId
+    language
+    filePath
+  }
+}`;
+
+export const applySubtitleShiftMutation = `mutation ApplySubtitleShift($input: ApplySubtitleShiftInput!) {
+  applySubtitleShift(input: $input) {
+    externalSubtitleId
+    filePath
+    synced
+  }
+}`;
+
+export const applySubtitleCleanupMutation = `mutation ApplySubtitleCleanup($input: ApplySubtitleCleanupInput!) {
+  applySubtitleCleanup(input: $input) {
+    externalSubtitleId
+    filePath
+    synced
+  }
+}`;
+
+export const applySubtitleResyncMutation = `mutation ApplySubtitleResync($input: ApplySubtitleResyncInput!) {
+  applySubtitleResync(input: $input) {
+    externalSubtitleId
+    filePath
+    synced
   }
 }`;
 
@@ -1657,7 +1807,7 @@ export const TITLE_LIST_FIELDS = `
     libraryName
     librarySlug
     monitored
-    tags
+    tags: labels
     slug
     year
     posterUrl
@@ -1709,7 +1859,7 @@ const TITLE_CATALOG_BASE_FIELDS = `
     facet
     libraryId
     monitored
-    tags
+    tags: labels
     slug
     year
     posterUrl
@@ -1838,7 +1988,7 @@ export const TITLE_CATALOG_SEARCH_FIELDS = `
     libraryName
     librarySlug
     monitored
-    tags
+    tags: labels
     slug
     sortTitle
     year
@@ -2023,6 +2173,8 @@ export const librarySettingsQuery = `query LibrarySettings($libraryId: ID!) {
     plexmatchWriteOnImport
     importModeOverride
     importMode
+    afterFileDeleteOverride
+    afterFileDelete
     setPermissionsLinuxOverride
     setPermissionsLinux
     fileChmodOverride
@@ -2253,6 +2405,69 @@ ${DISCOVERY_ITEM_DETAIL_FIELDS}
       label
       medoid
       size
+    }
+  }
+}`;
+
+/** One discovery title as a card, for a link that opens the title panel on it. */
+export const discoveryPanelSubjectQuery = `query DiscoveryPanelSubject($input: DiscoveryItemDetailInput!) {
+  discoveryItemDetail(input: $input) {
+    id
+    targetKey
+    targetKind
+    displayTitle
+    originalTitle
+    sortTitle
+    year
+    posterUrl
+    contentType
+    isAdult
+    ownedInInput
+  }
+}`;
+
+/** The cards of the other films in a film's collection, oldest first. */
+export const discoveryCollectionMemberCardsQuery = `query DiscoveryCollectionMemberCards($input: DiscoveryCollectionMembersInput!) {
+  discoveryCollectionMembers(input: $input) {
+    id
+    targetKey
+    targetKind
+    resolved
+    resolvedTitleId
+    displayTitle
+    originalTitle
+    sortTitle
+    year
+    posterUrl
+    contentType
+    isAdult
+    statusTags
+    sourceTags
+    rankScore
+    ownedInInput
+  }
+}`;
+
+/** The cards of an anchor's related titles, for a strip that shows posters only. */
+export const discoveryNeighborCardsQuery = `query DiscoveryNeighborCards($input: DiscoveryNeighborsInput!) {
+  discoveryNeighbors(input: $input) {
+    items {
+      id
+      targetKey
+      targetKind
+      resolved
+      resolvedTitleId
+      displayTitle
+      originalTitle
+      sortTitle
+      year
+      posterUrl
+      contentType
+      isAdult
+      statusTags
+      sourceTags
+      rankScore
+      ownedInInput
     }
   }
 }`;
@@ -2716,11 +2931,21 @@ export const jobsQuery = `query Jobs {
     section
     manualTriggerAllowed
     usesLibraryScanProgress
+    waitReason
     schedule {
       kind
       description
       intervalSeconds
       initialDelaySeconds
+      basis
+      window {
+        startTimeLocal
+        endTimeLocal
+      }
+      hostClock {
+        now
+        utcOffsetMinutes
+      }
       nextRunAt
       lastIdleCheckAt
       errorReason
@@ -2928,6 +3153,78 @@ export const usersQuery = `query Users($includeLinkedMediaServers: Boolean! = fa
   }
 }`;
 
+/** The user editor: the permissions stored on each account, never what
+ *  groups add, so saving a user does not copy group permissions onto it. */
+export const settingsUsersQuery = `query SettingsUsers($includeLinkedMediaServers: Boolean! = false) {
+  users {
+    id
+    username
+    loginEnabled
+    isDefaultAdmin
+    hasPassword
+    passwordChangeRequired
+    hasMfa
+    hasPasskey
+    accountKind
+    linkedMediaServers @include(if: $includeLinkedMediaServers)
+    ownAppPermissions
+    ownLibraryPermissions {
+      libraryId
+      permissions
+    }
+    groups {
+      groupId
+      groupName
+      source {
+        kind
+      }
+      group {
+        id
+        name
+        appPermissions
+        allLibrariesPermissions
+        libraryPermissions {
+          libraryId
+          permissions
+        }
+      }
+    }
+  }
+}`;
+
+export const permissionGroupsQuery = `query PermissionGroups($limit: Int, $offset: Int) {
+  permissionGroups(limit: $limit, offset: $offset) {
+    total
+    groups {
+      memberCount
+      group {
+        id
+        name
+        description
+        appPermissions
+        allLibrariesPermissions
+        libraryPermissions {
+          libraryId
+          permissions
+        }
+      }
+    }
+  }
+}`;
+
+export const permissionGroupMembersQuery = `query PermissionGroupMembers($groupId: ID!, $limit: Int, $offset: Int) {
+  permissionGroupMembers(groupId: $groupId, limit: $limit, offset: $offset) {
+    total
+    members {
+      userId
+      username
+      sources {
+        kind
+      }
+    }
+  }
+}`;
+
 export const indexersQuery = `query Indexers($providerType: String) {
   indexers(providerType: $providerType) {
     id
@@ -2946,6 +3243,8 @@ export const indexersQuery = `query Indexers($providerType: String) {
     maxQueriesPerMinute
     maxRequestsPerMonth
     maxGrabsPerMonth
+    maxRequestsPerDay
+    maxGrabsPerDay
     disabledUntil
     rateLimitedUntil
     isEnabled
@@ -3027,6 +3326,7 @@ export const proxyConfigsQuery = `query ProxyConfigs {
 
 export const downloadClientProviderTypesQuery = `query DownloadClientProviderTypes {
   downloadClientProviderTypes {${PROVIDER_TYPE_FIELDS}
+    hostFsRequired
   }
 }`;
 
@@ -3211,6 +3511,8 @@ const indexerFieldSelection = `
     maxQueriesPerMinute
     maxRequestsPerMonth
     maxGrabsPerMonth
+    maxRequestsPerDay
+    maxGrabsPerDay
     disabledUntil
     rateLimitedUntil
     isEnabled
@@ -3328,6 +3630,7 @@ const mediaSettingsFieldSelection = `
     nfoWriteOnImport
     plexmatchWriteOnImport
     importMode
+    afterFileDelete
     setPermissionsLinux
     fileChmod
     folderChmod
@@ -3438,6 +3741,7 @@ export const downloadClientsInitQuery = `query DownloadClientsInit {
   downloadClientConfigs {${settingsDownloadClientFieldSelection}
   }
   downloadClientProviderTypes {${PROVIDER_TYPE_FIELDS}
+    hostFsRequired
   }
   proxyConfigs {${proxyConfigFieldSelection}
   }
@@ -3473,6 +3777,7 @@ export const indexersInitQuery = `query IndexersInit($providerType: String) {
 
 export const setupWizardProviderTypesInitQuery = `query SetupWizardProviderTypesInit {
   downloadClientProviderTypes {${PROVIDER_TYPE_FIELDS}
+    hostFsRequired
   }
   indexerProviderTypes {${PROVIDER_TYPE_FIELDS}
   }
@@ -3624,6 +3929,8 @@ export const acquisitionSettingsQuery = `query AcquisitionSettings {
     walkIntensity
     longTailBackfillMaxScopesPerCycle
     longTailReconvergeDays
+    stalledTorrentRecoveryEnabled
+    stalledTorrentTimeoutHours
   }
 }`;
 
@@ -3644,7 +3951,7 @@ export const libraryDefaultMovieAvailabilityQuery = `query LibraryDefaultMovieAv
   }
 }`;
 
-export const libraryAnimeMonitorSpecialsQuery = `query LibraryAnimeMonitorSpecials($libraryId: ID!) {
+export const libraryMonitorSpecialsQuery = `query LibraryMonitorSpecials($libraryId: ID!) {
   librarySettings(libraryId: $libraryId) {
     monitorSpecials
   }
@@ -3658,12 +3965,22 @@ export const setupPrivacySettingsQuery = `query SetupPrivacySettings {
   }
 }`;
 
+export const setupVisibilitySettingsQuery = `query SetupVisibilitySettings {
+  generalSettings {
+    disabledFacets
+    hiddenSubsystems
+  }
+}`;
+
 export const generalSettingsQuery = `query GeneralSettings {
   generalSettings {
     disabledFacets
+    adultContentAllowed
+    hiddenSubsystems
     apiExplorerEnabled
     experimentalFeaturesEnabled
     personalizedDiscoveryEnabled
+    discoveryCountry
     srrdbFilenameRecoveryEnabled
     thediscdbLookupEnabled
     keepHistoryForever
@@ -3694,6 +4011,8 @@ export const myUiSettingsQuery = `query MyUiSettings {
     hideSponsorButton
     discoveryGridHideOwned
     discoveryGridHideRequested
+    discoveryHideWatched
+    discoveryShowAdult
     density
     sidebarMode
     defaultLandingView
@@ -3850,6 +4169,7 @@ export const delayProfilesQuery = `query DelayProfiles {
     bypassScoreThreshold
     bypassIfHighestQuality
     appliesToFacets
+    facetsUnreadable
     tags
     libraryIds
     priority
@@ -3908,6 +4228,69 @@ export const subtitleSettingsQuery = `query SubtitleSettings {
   }
 }`;
 
+export const SUBTITLE_LANGUAGE_PROFILE_FIELDS = `
+    id
+    name
+    isDefault
+    items {
+      language {
+        code
+        hearingImpairedMode
+        forced
+      }
+      audioCondition
+    }
+    cutoff
+    cutoffPosition
+    libraryIds`;
+
+export const subtitleLanguageProfilesQuery = `query SubtitleLanguageProfiles {
+  subtitleLanguageProfiles {${SUBTITLE_LANGUAGE_PROFILE_FIELDS}
+  }
+  libraries {
+    id
+    name
+    facet
+  }
+}`;
+
+/** The profiles a title can pick from, and the one it names and uses. */
+export const titleSubtitleLanguageProfileQuery = `query TitleSubtitleLanguageProfile($titleId: ID!) {
+  subtitleLanguageProfiles {
+    id
+    name
+  }
+  titleSubtitleLanguageProfile(titleId: $titleId) {
+    assignedProfileId
+    effectiveProfileId
+  }
+}`;
+
+/** One page of the Wanted subtitles list. */
+export const subtitleMissingFilesQuery = `query SubtitleMissingFiles($facets: [MediaFacetValue!], $libraryIds: [ID!], $ocrState: SubtitleMissingOcrFilterValue!, $after: String, $limit: Int!, $withTotal: Boolean!) {
+  subtitleMissingFiles(facets: $facets, libraryIds: $libraryIds, ocrState: $ocrState, after: $after, limit: $limit) {
+    items {
+      mediaFileId
+      titleId
+      titleName
+      libraryId
+      facet
+      fileName
+      missing {
+        code
+        hearingImpairedMode
+        forced
+      }
+      state
+      nextSearchAt
+      ocrState
+      ocrFailureReason
+    }
+    nextCursor
+    totalCount @include(if: $withTotal)
+  }
+}`;
+
 export const subtitleProviderTypesQuery = `query SubtitleProviderTypes {
   subtitleProviderTypes {${PROVIDER_TYPE_FIELDS}
   }
@@ -3918,8 +4301,19 @@ export const subtitleProviderConfigsQuery = `query SubtitleProviderConfigs($prov
   }
 }`;
 
+const SUBTITLE_OCR_GENERATOR_FIELDS = `
+    providerType
+    languages`;
+
+export const subtitleOcrGeneratorsQuery = `query SubtitleOcrGenerators {
+  subtitleOcrGenerators {${SUBTITLE_OCR_GENERATOR_FIELDS}
+  }
+}`;
+
 export const subtitleSettingsInitQuery = `query SubtitleSettingsInit {
   subtitleSettings {${SUBTITLE_SETTINGS_FIELDS}
+  }
+  subtitleOcrGenerators {${SUBTITLE_OCR_GENERATOR_FIELDS}
   }
   subtitleProviderTypes {${PROVIDER_TYPE_FIELDS}
   }
@@ -3932,6 +4326,24 @@ export const downloadClientRoutingInitQuery = `query DownloadClientRoutingInit($
   downloadClientConfigs {${downloadClientFieldSelection}
   }
   downloadClientRouting(scope: $scopeId) {${downloadClientRoutingFieldSelection}
+  }
+}`;
+
+/** The indexer fields a library's routing list shows. */
+export const libraryIndexersQuery = `query LibraryIndexers {
+  indexers {
+    id
+    name
+    isEnabled
+    capsCategories {
+      code
+      label
+    }
+  }
+}`;
+
+export const indexerRoutingQuery = `query IndexerRouting($scopeId: ContentScopeValue!) {
+  indexerRouting(scope: $scopeId) {${indexerRoutingFieldSelection}
   }
 }`;
 
@@ -4036,6 +4448,8 @@ export const myApiKeysQuery = `query MyApiKeys {
   canCreateMyApiKeys
   myApiKeys {
     id label actor expiresAt revokedAt lastUsedAt createdAt provisioningSource
+    accessKind mcpAccess appPermissions allLibrariesPermissions
+    libraryPermissions { libraryId permissions }
   }
 }`;
 
@@ -4351,6 +4765,8 @@ export const instanceFeaturesQuery = `query InstanceFeatures {
     personalizedDiscoveryEnabled
     transcodingDisabledByEnvironment
     disabledFacets
+    adultContentAllowed
+    hiddenSubsystems
     viewableFacets
   }
 }`;
@@ -4400,6 +4816,7 @@ export const wantedItemsQuery = `query WantedItems($wantedKind: WantedKindValue!
       currentScore
       standbyCount
       latestReleaseDecision {
+        decision
         decisionCode
         createdAt
       }
@@ -4434,6 +4851,7 @@ export const releaseDecisionsQuery = `query ReleaseDecisions($wantedItemId: ID!,
         releaseTitle
         releaseUrl
         releaseSizeBytes
+        decision
         decisionCode
         candidateScore
         currentScore
@@ -4556,6 +4974,81 @@ export const dashboardLifecycleUpcomingQuery = `query DashboardLifecycleUpcoming
   }
 }`;
 
+/** The transcoding panel's jobs: counts, and the few it lists. */
+export const dashboardTranscodeJobsQuery = `query DashboardTranscodeJobs($limit: Int!) {
+  transcodeSummary {
+    jobs {
+      running
+      queued
+      paused
+      waiting { waitingFor jobs }
+    }
+    runningJobs(limit: $limit) {
+      id
+      jobRunId
+      stage
+      progress { done total phase }
+      subject { titleName seasonNumber episodeNumber }
+    }
+    failedCount
+  }
+}`;
+
+/** Whether transcodes may run now, and the workers to run them. */
+export const dashboardTranscodeCapacityQuery = `query DashboardTranscodeCapacity {
+  transcodeSettings {
+    allowedNow
+    blockedBy
+    changesAt
+  }
+  transcodeSummary {
+    workers { online offline }
+  }
+}`;
+
+/** Only what moves a listed transcode job. */
+export const dashboardTranscodeRunEventsSubscription = `subscription DashboardTranscodeRunEvents {
+  jobRunEvents {
+    id
+    jobKey
+    status
+    completedAt
+    progress { done total phase }
+  }
+}`;
+
+/** The disc reading panel: open imports, and the drives of its workers. */
+export const dashboardDiscReadingQuery = `query DashboardDiscReading($first: Int!) {
+  opticalImports(first: $first, state: OPEN) {
+    items {
+      id
+      driveId
+      discLabel
+      state
+      readPhase
+      selectionPhase
+      attentionCode
+      readAttempts { attempt mostAttempts }
+      totalBytes
+      receivedBytes
+      readerReadBytes
+      readerTotalBytes
+      readerPhase
+      discPlace
+      titleId
+      titleName
+      progress { state stageCounts { stage count } }
+    }
+    hasNextPage
+  }
+  opticalDrives {
+    id
+    workerName
+    state
+    label
+  }
+}`;
+
 export const recycledItemHistoryQuery = `query RecycledItemHistory($id: ID!) {
   recycledItemHistory(id: $id) {
     items {
@@ -4615,6 +5108,7 @@ export const ruleSetsQuery = `query RuleSets {
     priority
     evaluationPhase
     disabledReason
+    disabledReasonCode
     exclusiveGroup
     appliedFacets
     isManaged
@@ -4635,8 +5129,10 @@ export const ruleSetQuery = `query RuleSet($id: ID!) {
     priority
     evaluationPhase
     disabledReason
+    disabledReasonCode
     exclusiveGroup
     appliedFacets
+    facetsUnreadable
     isManaged
     managedKey
     managedTagFilter
@@ -4998,6 +5494,7 @@ export const REQUEST_RULE_DECISION_FIELDS = `
     evaluatedAt
     effectiveOutcome
     policyOutcome
+    fallback
     fallbackReason
     inputSchemaVersion
     votes {
@@ -5012,6 +5509,7 @@ export const REQUEST_RULE_DECISION_FIELDS = `
     }
     reasons {
       code
+      holdReason
       ruleName
     }
     tags`;
@@ -5069,10 +5567,12 @@ export const previewMyRequestDecisionQuery = `query PreviewMyRequestDecision($in
   previewMyRequestDecision(input: $input) {
     outcome
     metadataPartial
+    fallback
     fallbackReason
     tags
     reasons {
       code
+      holdReason
       ruleName
     }
     shaping {
@@ -5154,6 +5654,7 @@ export const trackedRulePacksQuery = `query TrackedRulePacks {
       name
       description
       appliedFacets
+      facetScope
       managedTagFilter
       tagFilterSupported
     }
@@ -5433,6 +5934,100 @@ export const metadataSeriesSummaryQuery = `query MetadataSeriesSummary($input: M
   }
 }`;
 
+/** The facts and cast the discovery title panel adds to a movie's item. */
+export const metadataMoviePanelQuery = `query MetadataMoviePanel($input: MetadataMovieInput!) {
+  metadataMovie(input: $input) {
+    slug
+    status
+    runtimeMinutes
+    studio
+    tmdbReleaseDate
+    credits {
+      kind
+      personName
+      personOriginalName
+      personImageUrl
+      character
+      language
+      billingOrder
+      episodeCount
+    }
+  }
+}`;
+
+/** The same for a series, with its season numbers and no episodes. */
+export const metadataSeriesPanelQuery = `query MetadataSeriesPanel($input: MetadataSeriesInput!) {
+  metadataSeries(input: $input) {
+    slug
+    status
+    runtimeMinutes
+    network
+    firstAired
+    seasons {
+      number
+    }
+    credits {
+      kind
+      personName
+      personOriginalName
+      personImageUrl
+      character
+      language
+      billingOrder
+      episodeCount
+    }
+  }
+}`;
+
+/**
+ * A movie's trailers, asked apart from the panel's facts so that a trailer
+ * failure leaves the rest of the panel standing.
+ */
+const TITLE_WATCH_PROVIDER_FIELDS = `
+    watchProviders {
+      providerId
+      name
+      access
+    }`;
+
+export const metadataMovieWatchProvidersQuery = `query MetadataMovieWatchProviders($input: MetadataMovieInput!) {
+  metadataMovie(input: $input) {${TITLE_WATCH_PROVIDER_FIELDS}
+  }
+}`;
+
+export const metadataSeriesWatchProvidersQuery = `query MetadataSeriesWatchProviders($input: MetadataSeriesInput!) {
+  metadataSeries(input: $input) {${TITLE_WATCH_PROVIDER_FIELDS}
+  }
+}`;
+
+export const metadataMovieTrailersQuery = `query MetadataMovieTrailers($input: MetadataMovieInput!) {
+  metadataMovie(input: $input) {
+    trailers {
+      site
+      key
+      url
+      language
+      name
+      kind
+      official
+    }
+  }
+}`;
+
+export const metadataSeriesTrailersQuery = `query MetadataSeriesTrailers($input: MetadataSeriesInput!) {
+  metadataSeries(input: $input) {
+    trailers {
+      site
+      key
+      url
+      language
+      name
+      kind
+      official
+    }
+  }
+}`;
+
 export const metadataSeriesQuery = `query MetadataSeries($input: MetadataSeriesInput!) {
   metadataSeries(input: $input) {
     tvdbId
@@ -5498,6 +6093,7 @@ export const pendingReleasesQuery = `query PendingReleases($filter: PendingRelea
       seeders
       addedAt
       delayUntil
+      lastDecision
       lastDecisionCode
       role
       status
@@ -5578,6 +6174,7 @@ export const POST_PROCESSING_SCRIPT_FIELDS = `
     scriptType
     scriptContent
     appliedFacets
+    facetsUnreadable
     executionMode
     timeoutSecs
     priority
@@ -5587,7 +6184,6 @@ export const POST_PROCESSING_SCRIPT_FIELDS = `
     trigger
     schedule {${SCRIPT_SCHEDULE_FIELDS}    }
     runOnStartup
-    scheduleDescription
     createdAt
     updatedAt
 `;
@@ -5750,6 +6346,7 @@ export const mediaRequestsQuery = `query MediaRequests($facet: MediaFacetValue, 
     approvedQualityProfileName
     externalIds {
       source
+      kind
       value
     }
     requesters {
@@ -5776,6 +6373,22 @@ export const mediaRequestsQuery = `query MediaRequests($facet: MediaFacetValue, 
     decision {${REQUEST_RULE_DECISION_FIELDS}
       shaping {${REQUEST_SHAPING_FIELDS}
       }
+    }
+  }
+}`;
+
+/** Only what says which title a request is for and how it stands. */
+export const ownMediaRequestStatesQuery = `query OwnMediaRequestStates($limit: Int) {
+  myMediaRequests(limit: $limit) {
+    id
+    libraryId
+    facet
+    status
+    createdTitleId
+    externalIds {
+      source
+      kind
+      value
     }
   }
 }`;
@@ -5827,6 +6440,7 @@ export const myMediaRequestsQuery = `query MyMediaRequests($facet: MediaFacetVal
     approvedQualityProfileName
     externalIds {
       source
+      kind
       value
     }
     requesters {
@@ -6999,6 +7613,9 @@ export const overlaysQuery = `query Overlays {
       seriesStatus { token label }
       videoCodec { token label }
       source { token label }
+      frameRate { token label }
+      aspectRatio { token label }
+      streamingOriginal { token label }
     }
   }
 }`;
@@ -7066,4 +7683,58 @@ export const titleArtworkChoicesQuery = `query TitleArtworkChoices($titleId: ID!
   background: titleArtwork(titleId: $titleId, kind: BACKGROUND) {
     hasChoice
   }
+}`;
+
+export const singleSignOnSignInQuery = `query SingleSignOnSignIn {
+  singleSignOnSignIn {
+    displayName
+  }
+}`;
+
+/** The provider's name, and whether this user may confirm a protected
+ *  change there instead of with Scryer's own second factor. */
+export const oidcStepUpOfferQuery = `query OidcStepUpOffer {
+  singleSignOnSignIn {
+    displayName
+  }
+  oidcStepUpOffered
+}`;
+
+export const OIDC_PROVIDER_FIELDS = `
+    id
+    displayName
+    enabled
+    issuer
+    clientId
+    clientSecretSet
+    groupsClaim
+    requiredGroup
+    addNewUsers
+    caCertificatePem
+    requireSecondFactor
+    callbackUrl
+    startingGroupIds
+    mappings {
+      providerGroup
+      groupId
+    }`;
+
+export const oidcSettingsQuery = `query OidcSettings {
+  oidcSettings {
+    callbackUrl
+    provider {${OIDC_PROVIDER_FIELDS}
+    }
+  }
+}`;
+
+/** How many people lose single sign-on if the provider is removed or its
+ *  issuer changes, asked for only when a confirmation needs it. */
+export const oidcLinkedAccountCountQuery = `query OidcLinkedAccountCount {
+  oidcSettings {
+    linkedAccountCount
+  }
+}`;
+
+export const singleSignOnSignOutUrlQuery = `query SingleSignOnSignOutUrl {
+  singleSignOnSignOutUrl
 }`;

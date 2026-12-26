@@ -8,12 +8,12 @@ use scryer_application::{
     AcquisitionScopeCoordinates, AcquisitionScopeKey, AcquisitionScopeState,
     AcquisitionScopeStateRepository, AcquisitionScopeStatesQuery, AcquisitionScopeStatus,
     AcquisitionScopeStatusTally, AppResult, BlocklistMatch, BlocklistRepository, ConfirmMediaIssue,
-    DownloadSourceKind, HousekeepingMediaFileRootRow, HousekeepingRepository,
+    DownloadSourceKind, ExplanationRead, HousekeepingMediaFileRootRow, HousekeepingRepository,
     LibraryProbeRepository, LibraryProbeSignature, MediaIssueRecycleIntent, NewBlocklistEntry,
     NewMediaIssue, PendingRelease, PendingReleaseObservation, PendingReleasePageSort,
     PendingReleaseRepository, PendingReleaseRole, PendingReleaseStatus, PendingReleasesPageQuery,
-    ReleaseDecision, ReleaseSeedMinimums, SubtitleDownloadRepository, UnmarkedMediaIssue,
-    normalize_release_name,
+    ReleaseDecision, ReleaseSeedMinimums, SubtitleDownloadRepository, TitleImageBlobPrune,
+    UnmarkedMediaIssue, normalize_release_name,
     subtitles::{
         ExternalSubtitleDetectionSource, ExternalSubtitleProbeCacheEntry, SubtitleSearchBackoff,
         SubtitleSearchBackoffKey,
@@ -24,6 +24,7 @@ use scryer_domain::{
     MediaIssue, MediaIssueExecutionStatus, MediaIssueStatus, ProfileSlot, SubtitleBlocklistEntry,
     SubtitleDownload,
 };
+use scryer_infrastructure_sql::warning_throttle::WarningThrottle;
 use scryer_plugin_sdk::torrent::normalize_info_hash;
 
 use crate::config_store::{current_encryption_key, decrypt_optional_value, encrypt_optional_value};
@@ -398,7 +399,7 @@ fn opt_json_arg_for_datastore(
     match datastore {
         StoreDatastore::Sqlite { .. } => Ok(SqlArg::OptText(value.map(str::to_string))),
         StoreDatastore::Postgres { .. } => value
-            .map(serde_json::from_str)
+            .map(scryer_codec::json::from_str)
             .transpose()
             .map(SqlArg::OptJson)
             .map_err(repo_err),
@@ -517,20 +518,44 @@ const RELEASE_DECISION_IDENTITY_SELECT_SQL: &str = "SELECT id
       ORDER BY COALESCE(created_at, created_at) DESC, id DESC
       LIMIT 1";
 
-fn release_decision_row_to_item(row: &SqlRow) -> AppResult<ReleaseDecision> {
-    release_decision_from_row(row, "", row.text("id")?)
+/// The columns of a `release_decisions` read, without the explanation.
+const RELEASE_DECISION_COLUMNS_SQL: &str =
+    "id, wanted_item_id, title_id, release_title, release_url, release_size_bytes,
+                    decision_code, candidate_score, current_score, score_delta, created_at";
+
+/// The explanation column a `release_decisions` read adds when it reads
+/// explanations, with its leading comma.
+fn release_decision_explanation_column_sql(explanation: ExplanationRead) -> &'static str {
+    match explanation {
+        ExplanationRead::Read => ", explanation_json",
+        ExplanationRead::Skip => "",
+    }
+}
+
+fn release_decision_row_to_item(
+    row: &SqlRow,
+    explanation: ExplanationRead,
+) -> AppResult<ReleaseDecision> {
+    release_decision_from_row(row, "", row.text("id")?, explanation)
 }
 
 /// A `release_decisions` row whose columns are named `{prefix}{column}`, with
-/// its id already read. A missing candidate score reads as 0.
-fn release_decision_from_row(row: &SqlRow, prefix: &str, id: String) -> AppResult<ReleaseDecision> {
+/// its id already read. A missing candidate score reads as 0. The
+/// explanation column is read only when `explanation` asks for it.
+fn release_decision_from_row(
+    row: &SqlRow,
+    prefix: &str,
+    id: String,
+    explanation: ExplanationRead,
+) -> AppResult<ReleaseDecision> {
     let column = |name: &str| format!("{prefix}{name}");
     Ok(ReleaseDecision {
-        explanation_json: release_decision_explanation_from_row(
-            row,
-            &column("explanation_json"),
-            &id,
-        )?,
+        explanation_json: match explanation {
+            ExplanationRead::Read => {
+                release_decision_explanation_from_row(row, &column("explanation_json"), &id)?
+            }
+            ExplanationRead::Skip => None,
+        },
         id,
         wanted_item_id: row.text(&column("wanted_item_id"))?,
         title_id: row.text(&column("title_id"))?,
@@ -545,6 +570,11 @@ fn release_decision_from_row(row: &SqlRow, prefix: &str, id: String) -> AppResul
     })
 }
 
+/// Shortest gap between two warnings about an unreadable explanation: a list
+/// can hold many damaged rows and is read again on every refresh.
+static UNREADABLE_EXPLANATION_WARNING: WarningThrottle =
+    WarningThrottle::new(std::time::Duration::from_secs(60));
+
 fn release_decision_explanation_from_row(
     row: &SqlRow,
     column: &str,
@@ -554,11 +584,16 @@ fn release_decision_explanation_from_row(
     match decode_release_decision_explanation_record(encoded.as_deref()) {
         Ok(explanation) => Ok(explanation),
         Err(error) => {
-            tracing::warn!(
-                decision_id,
-                error = %error,
-                "release decision explanation could not be decoded"
-            );
+            if let Some(suppressed) =
+                UNREADABLE_EXPLANATION_WARNING.admit(std::time::Instant::now())
+            {
+                tracing::warn!(
+                    decision_id,
+                    error = %error,
+                    suppressed,
+                    "release decision explanation could not be decoded"
+                );
+            }
             Ok(None)
         }
     }
@@ -574,20 +609,23 @@ fn json_text_from_row(row: &SqlRow, column: &str) -> AppResult<Option<String>> {
 }
 
 fn wanted_row_to_item(row: &SqlRow) -> AppResult<AcquisitionScopeState> {
-    wanted_projected_row_to_item(row, WantedProjection::WithLatestDecision)
+    wanted_projected_row_to_item(
+        row,
+        WantedProjection::WithLatestDecision(ExplanationRead::Read),
+    )
 }
 
 fn wanted_projected_row_to_item(
     row: &SqlRow,
     projection: WantedProjection,
 ) -> AppResult<AcquisitionScopeState> {
-    let latest_decision_id = match projection {
-        WantedProjection::WithLatestDecision => row.opt_text("latest_decision_id")?,
+    let latest_release_decision = match projection {
+        WantedProjection::WithLatestDecision(explanation) => row
+            .opt_text("latest_decision_id")?
+            .map(|id| release_decision_from_row(row, "latest_decision_", id, explanation))
+            .transpose()?,
         WantedProjection::WithoutLatestDecision => None,
     };
-    let latest_release_decision = latest_decision_id
-        .map(|id| release_decision_from_row(row, "latest_decision_", id))
-        .transpose()?;
 
     let status = row.text("status")?;
     Ok(AcquisitionScopeState {
@@ -623,7 +661,8 @@ fn wanted_projected_row_to_item(
 /// read it.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum WantedProjection {
-    WithLatestDecision,
+    /// With the decision, and its explanation when that is read too.
+    WithLatestDecision(ExplanationRead),
     WithoutLatestDecision,
 }
 
@@ -638,9 +677,12 @@ const WANTED_LATEST_DECISION_JOIN_SQL: &str = "
             LIMIT 1
        )";
 
-/// The columns of the joined `latest_decision`, each prefixed
-/// `latest_decision_` for [`release_decision_from_row`]. Ends with a comma.
-const WANTED_LATEST_DECISION_COLUMNS_SQL: &str = "
+/// The columns of the joined `latest_decision`, prefixed `latest_decision_`,
+/// with `$explanation` before the creation time.
+macro_rules! concat_latest_decision_columns {
+    ($explanation:literal) => {
+        concat!(
+            "
             latest_decision.id AS latest_decision_id,
             latest_decision.wanted_item_id AS latest_decision_wanted_item_id,
             latest_decision.title_id AS latest_decision_title_id,
@@ -650,9 +692,32 @@ const WANTED_LATEST_DECISION_COLUMNS_SQL: &str = "
             latest_decision.decision_code AS latest_decision_decision_code,
             latest_decision.candidate_score AS latest_decision_candidate_score,
             latest_decision.current_score AS latest_decision_current_score,
-            latest_decision.score_delta AS latest_decision_score_delta,
-            latest_decision.explanation_json AS latest_decision_explanation_json,
-            latest_decision.created_at AS latest_decision_created_at,";
+            latest_decision.score_delta AS latest_decision_score_delta,",
+            $explanation,
+            "
+            latest_decision.created_at AS latest_decision_created_at,"
+        )
+    };
+}
+
+/// The columns of the joined `latest_decision`, each prefixed
+/// `latest_decision_` for [`release_decision_from_row`], with its explanation.
+/// Ends with a comma.
+const WANTED_LATEST_DECISION_COLUMNS_SQL: &str = concat_latest_decision_columns!(
+    "
+            latest_decision.explanation_json AS latest_decision_explanation_json,"
+);
+
+/// [`WANTED_LATEST_DECISION_COLUMNS_SQL`] without the explanation.
+const WANTED_LATEST_DECISION_COLUMNS_WITHOUT_EXPLANATION_SQL: &str =
+    concat_latest_decision_columns!("");
+
+fn latest_decision_columns_sql(explanation: ExplanationRead) -> &'static str {
+    match explanation {
+        ExplanationRead::Read => WANTED_LATEST_DECISION_COLUMNS_SQL,
+        ExplanationRead::Skip => WANTED_LATEST_DECISION_COLUMNS_WITHOUT_EXPLANATION_SQL,
+    }
+}
 
 /// Whether the wanted row `w` is eligible for title-mismatch recovery: it is
 /// wanted, has a release decision, and every one of its decisions is a title
@@ -675,35 +740,31 @@ const WANTED_MISMATCH_RECOVERY_ELIGIBLE_SQL: &str = "(w.status = 'wanted'
 const ID_LIST_CHUNK: usize = 1_000;
 
 fn wanted_item_select_sql() -> String {
-    wanted_item_projection_sql(WantedProjection::WithLatestDecision)
+    wanted_item_projection_sql(WantedProjection::WithLatestDecision(ExplanationRead::Read))
 }
 
 fn wanted_item_projection_sql(projection: WantedProjection) -> String {
-    let with_decision = projection == WantedProjection::WithLatestDecision;
+    let (decision_columns, decision_join) = match projection {
+        WantedProjection::WithLatestDecision(explanation) => (
+            latest_decision_columns_sql(explanation),
+            WANTED_LATEST_DECISION_JOIN_SQL,
+        ),
+        WantedProjection::WithoutLatestDecision => ("", ""),
+    };
     format!(
         "SELECT w.id, w.title_id, t.name AS title_name, t.slug AS title_slug,
             t.facet AS title_facet, t.library_id AS library_id,
             libraries.name AS library_name, libraries.slug AS library_slug,
             w.episode_id, w.collection_id, w.series_movie_link_id,
             e.season_number, e.episode_number, w.media_type,
-            w.last_search_at, w.status, w.grabbed_release, w.profile_slot,{}
+            w.last_search_at, w.status, w.grabbed_release, w.profile_slot,{decision_columns}
             CASE WHEN {WANTED_MISMATCH_RECOVERY_ELIGIBLE_SQL} THEN TRUE ELSE FALSE END
                 AS mismatch_recovery_eligible,
             w.created_at, w.updated_at
        FROM wanted_items w
        LEFT JOIN titles t ON t.id = w.title_id
        LEFT JOIN libraries ON libraries.id = t.library_id
-       LEFT JOIN episodes e ON e.id = w.episode_id{}",
-        if with_decision {
-            WANTED_LATEST_DECISION_COLUMNS_SQL
-        } else {
-            ""
-        },
-        if with_decision {
-            WANTED_LATEST_DECISION_JOIN_SQL
-        } else {
-            ""
-        }
+       LEFT JOIN episodes e ON e.id = w.episode_id{decision_join}"
     )
 }
 
@@ -1385,8 +1446,11 @@ impl AcquisitionScopeStateRepository for WantedStore {
         &self,
         title_ids: &[String],
     ) -> AppResult<Vec<AcquisitionScopeState>> {
-        self.list_states_for_title_ids(title_ids, WantedProjection::WithLatestDecision)
-            .await
+        self.list_states_for_title_ids(
+            title_ids,
+            WantedProjection::WithLatestDecision(ExplanationRead::Read),
+        )
+        .await
     }
 
     async fn list_acquisition_scope_states_for_title_ids_without_decisions(
@@ -1633,6 +1697,22 @@ impl AcquisitionScopeStateRepository for WantedStore {
         Ok(())
     }
 
+    async fn delete_acquisition_scope_states_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<()> {
+        delete_for_column_ids_shared(
+            &self.datastore,
+            "delete_acquisition_scope_states_for_titles",
+            "wanted_items",
+            "title_id",
+            title_ids,
+            ID_LIST_CHUNK,
+        )
+        .await?;
+        Ok(())
+    }
+
     async fn delete_acquisition_scope_states_for_collection(
         &self,
         collection_id: &str,
@@ -1665,6 +1745,22 @@ impl AcquisitionScopeStateRepository for WantedStore {
             "delete_acquisition_scope_states_for_series_movie_link",
             "DELETE FROM wanted_items WHERE series_movie_link_id = {}",
             vec![SqlArg::Text(series_movie_link_id.to_string())],
+        )
+        .await?;
+        Ok(())
+    }
+
+    async fn delete_acquisition_scope_states_for_series_movie_links(
+        &self,
+        series_movie_link_ids: &[String],
+    ) -> AppResult<()> {
+        delete_for_column_ids_shared(
+            &self.datastore,
+            "delete_acquisition_scope_states_for_series_movie_links",
+            "wanted_items",
+            "series_movie_link_id",
+            series_movie_link_ids,
+            ID_LIST_CHUNK,
         )
         .await?;
         Ok(())
@@ -1753,7 +1849,20 @@ impl AcquisitionScopeStateRepository for WantedStore {
         &self,
         id: &str,
     ) -> AppResult<Option<AcquisitionScopeState>> {
-        let sql = format!("{} WHERE w.id = {{}}", wanted_item_select_sql());
+        self.get_acquisition_scope_state_by_id_reading(id, ExplanationRead::Read)
+            .await
+    }
+
+    async fn get_acquisition_scope_state_by_id_reading(
+        &self,
+        id: &str,
+        explanation: ExplanationRead,
+    ) -> AppResult<Option<AcquisitionScopeState>> {
+        let projection = WantedProjection::WithLatestDecision(explanation);
+        let sql = format!(
+            "{} WHERE w.id = {{}}",
+            wanted_item_projection_sql(projection)
+        );
         SqlRuntime::fetch_optional(
             self.datastore.read_exec(),
             &sql,
@@ -1761,7 +1870,7 @@ impl AcquisitionScopeStateRepository for WantedStore {
         )
         .await?
         .as_ref()
-        .map(wanted_row_to_item)
+        .map(|row| wanted_projected_row_to_item(row, projection))
         .transpose()
     }
 
@@ -1788,16 +1897,18 @@ impl AcquisitionScopeStateRepository for WantedStore {
     async fn list_latest_release_decisions_for_acquisition_scope_states(
         &self,
         ids: &[String],
+        explanation: ExplanationRead,
     ) -> AppResult<std::collections::HashMap<String, ReleaseDecision>> {
         let mut decisions = std::collections::HashMap::new();
         if ids.is_empty() {
             return Ok(decisions);
         }
+        let columns = latest_decision_columns_sql(explanation);
         let exec = self.datastore.read_exec();
         let (ids, per_statement) = id_list_statements(ids, 1, 0, max_binds(&exec), ID_LIST_CHUNK);
         for chunk in ids.chunks(per_statement) {
             let sql = format!(
-                "SELECT{WANTED_LATEST_DECISION_COLUMNS_SQL}
+                "SELECT{columns}
                         w.id AS scope_state_id
                    FROM wanted_items w{WANTED_LATEST_DECISION_JOIN_SQL}
                   WHERE w.id IN ({})
@@ -1807,7 +1918,8 @@ impl AcquisitionScopeStateRepository for WantedStore {
             let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
             for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
                 let decision_id = row.text("latest_decision_id")?;
-                let decision = release_decision_from_row(&row, "latest_decision_", decision_id)?;
+                let decision =
+                    release_decision_from_row(&row, "latest_decision_", decision_id, explanation)?;
                 decisions.insert(row.text("scope_state_id")?, decision);
             }
         }
@@ -1842,7 +1954,8 @@ impl AcquisitionScopeStateRepository for WantedStore {
         &self,
         query: AcquisitionScopeStatesQuery,
     ) -> AppResult<Vec<AcquisitionScopeState>> {
-        let mut sql = wanted_item_select_sql();
+        let projection = WantedProjection::WithLatestDecision(query.explanation);
+        let mut sql = wanted_item_projection_sql(projection);
         sql.push_str(" WHERE 1=1");
         let mut args = Vec::new();
         let title_search = crate::queries::title_search::ResolvedTitleSearch::resolve(
@@ -1859,7 +1972,7 @@ impl AcquisitionScopeStateRepository for WantedStore {
         SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
             .await?
             .iter()
-            .map(wanted_row_to_item)
+            .map(|row| wanted_projected_row_to_item(row, projection))
             .collect()
     }
 
@@ -1948,15 +2061,18 @@ impl AcquisitionScopeStateRepository for WantedStore {
         title_id: &str,
         limit: i64,
         offset: i64,
+        explanation: ExplanationRead,
     ) -> AppResult<Vec<ReleaseDecision>> {
         let rows = SqlRuntime::fetch_all(
             self.datastore.read_exec(),
-            "SELECT id, wanted_item_id, title_id, release_title, release_url, release_size_bytes,
-                    decision_code, candidate_score, current_score, score_delta, explanation_json, created_at
-               FROM release_decisions
-              WHERE title_id = {}
-              ORDER BY created_at DESC
-              LIMIT {} OFFSET {}",
+            &format!(
+                "SELECT {RELEASE_DECISION_COLUMNS_SQL}{}
+                   FROM release_decisions
+                  WHERE title_id = {{}}
+                  ORDER BY created_at DESC
+                  LIMIT {{}} OFFSET {{}}",
+                release_decision_explanation_column_sql(explanation)
+            ),
             &[
                 SqlArg::Text(title_id.to_string()),
                 SqlArg::I64(limit),
@@ -1964,7 +2080,9 @@ impl AcquisitionScopeStateRepository for WantedStore {
             ],
         )
         .await?;
-        rows.iter().map(release_decision_row_to_item).collect()
+        rows.iter()
+            .map(|row| release_decision_row_to_item(row, explanation))
+            .collect()
     }
 
     async fn list_release_decisions_for_acquisition_scope_state(
@@ -1972,15 +2090,18 @@ impl AcquisitionScopeStateRepository for WantedStore {
         wanted_item_id: &str,
         limit: i64,
         offset: i64,
+        explanation: ExplanationRead,
     ) -> AppResult<Vec<ReleaseDecision>> {
         let rows = SqlRuntime::fetch_all(
             self.datastore.read_exec(),
-            "SELECT id, wanted_item_id, title_id, release_title, release_url, release_size_bytes,
-                    decision_code, candidate_score, current_score, score_delta, explanation_json, created_at
-               FROM release_decisions
-              WHERE wanted_item_id = {}
-              ORDER BY created_at DESC
-              LIMIT {} OFFSET {}",
+            &format!(
+                "SELECT {RELEASE_DECISION_COLUMNS_SQL}{}
+                   FROM release_decisions
+                  WHERE wanted_item_id = {{}}
+                  ORDER BY created_at DESC
+                  LIMIT {{}} OFFSET {{}}",
+                release_decision_explanation_column_sql(explanation)
+            ),
             &[
                 SqlArg::Text(wanted_item_id.to_string()),
                 SqlArg::I64(limit),
@@ -1988,7 +2109,9 @@ impl AcquisitionScopeStateRepository for WantedStore {
             ],
         )
         .await?;
-        rows.iter().map(release_decision_row_to_item).collect()
+        rows.iter()
+            .map(|row| release_decision_row_to_item(row, explanation))
+            .collect()
     }
 
     async fn count_release_decisions_for_title(&self, title_id: &str) -> AppResult<i64> {
@@ -2082,6 +2205,42 @@ async fn execute_housekeeping_delete(
     })
     .await?;
     Ok(rows_affected as u32)
+}
+
+const UNREFERENCED_TITLE_IMAGE_BLOBS_SQL: &str = "SELECT blob.digest
+   FROM title_image_blobs blob
+  WHERE blob.digest > {}
+    AND NOT EXISTS (
+        SELECT 1
+          FROM title_image_variants variant
+         WHERE variant.blob_digest = blob.digest
+    )
+  ORDER BY blob.digest
+  LIMIT {}";
+
+/// Delete the blobs in `digests` that no title image variant uses. The list was
+/// read before this write began, so a blob that has gained a variant since is
+/// kept.
+async fn delete_unreferenced_title_image_blobs(
+    datastore: &StoreDatastore,
+    digests: Vec<String>,
+) -> AppResult<u32> {
+    execute_housekeeping_delete(
+        datastore,
+        "prune_unreferenced_title_image_blobs",
+        format!(
+            "DELETE FROM title_image_blobs
+              WHERE digest IN ({})
+                AND NOT EXISTS (
+                    SELECT 1
+                      FROM title_image_variants variant
+                     WHERE variant.blob_digest = title_image_blobs.digest
+                )",
+            placeholders(digests.len())
+        ),
+        digests.into_iter().map(SqlArg::Text).collect(),
+    )
+    .await
 }
 
 /// Most rows one retention batch deletes, so a large backlog never holds the
@@ -2412,16 +2571,45 @@ impl HousekeepingRepository for HousekeepingStore {
     }
 
     async fn delete_terminal_imports_older_than(&self, days: i64) -> AppResult<u32> {
-        execute_housekeeping_delete_batched(
+        // Inspections that never started an import have no parent whose
+        // removal could cascade to them. Use the same retention boundary.
+        let cutoff = housekeeping_cutoff_arg(days);
+        let inspections = execute_housekeeping_delete_batched(
+            &self.datastore,
+            "delete_terminal_optical_inspections_older_than",
+            "optical_imports",
+            "id",
+            "import_id IS NULL AND state <> 'open' AND updated_at < {}",
+            vec![cutoff.clone()],
+        )
+        .await?;
+        // A disc import's titles have no key their import's removal
+        // cascades through; they go first, with the same boundary.
+        let titles = execute_housekeeping_delete_batched(
+            &self.datastore,
+            "delete_terminal_disc_import_titles_older_than",
+            "disc_import_titles",
+            "import_id",
+            "import_id IN (SELECT id FROM imports
+                WHERE status IN ('completed', 'failed', 'skipped') AND updated_at < {})",
+            vec![cutoff.clone()],
+        )
+        .await?;
+        let imports = execute_housekeeping_delete_batched(
             &self.datastore,
             "delete_terminal_imports_older_than",
             "imports",
             "id",
             "status IN ('completed', 'failed', 'skipped')
                 AND updated_at < {}",
-            vec![housekeeping_cutoff_arg(days)],
+            vec![cutoff],
         )
-        .await
+        .await?;
+        tracing::debug!(
+            titles,
+            "removed the disc titles of terminal imports past retention"
+        );
+        Ok(imports.saturating_add(inspections))
     }
 
     async fn delete_terminal_download_queue_commands_older_than(
@@ -2597,25 +2785,31 @@ impl HousekeepingRepository for HousekeepingStore {
         delete_media_files_by_ids_shared(&self.datastore, ids).await
     }
 
-    async fn prune_unreferenced_title_image_blobs(&self, limit: u32) -> AppResult<u32> {
-        execute_housekeeping_delete(
-            &self.datastore,
-            "prune_unreferenced_title_image_blobs",
-            "DELETE FROM title_image_blobs
-              WHERE digest IN (
-                    SELECT blob.digest
-                      FROM title_image_blobs blob
-                     WHERE NOT EXISTS (
-                            SELECT 1
-                              FROM title_image_variants variant
-                             WHERE variant.blob_digest = blob.digest
-                     )
-                     ORDER BY blob.digest
-                     LIMIT {}
-              )",
-            vec![SqlArg::I64(i64::from(limit))],
+    async fn prune_unreferenced_title_image_blobs(
+        &self,
+        after: Option<&str>,
+        limit: u32,
+    ) -> AppResult<TitleImageBlobPrune> {
+        // Walking on from the last digest keeps the whole sweep one pass over
+        // the blobs, instead of stepping over every used one again per batch.
+        let digests = SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            UNREFERENCED_TITLE_IMAGE_BLOBS_SQL,
+            &[
+                SqlArg::Text(after.unwrap_or_default().to_string()),
+                SqlArg::I64(i64::from(limit)),
+            ],
         )
-        .await
+        .await?
+        .iter()
+        .map(|row| row.text("digest"))
+        .collect::<AppResult<Vec<_>>>()?;
+        let Some(last) = digests.last().cloned() else {
+            return Ok(TitleImageBlobPrune::default());
+        };
+        let next_after = (digests.len() >= limit as usize).then_some(last);
+        let pruned = delete_unreferenced_title_image_blobs(&self.datastore, digests).await?;
+        Ok(TitleImageBlobPrune { pruned, next_after })
     }
 
     async fn run_database_maintenance(&self) -> AppResult<()> {
@@ -2779,7 +2973,7 @@ fn decode_pending_release_http_release(
     json: Option<String>,
 ) -> AppResult<Option<scryer_plugin_sdk::PluginHttpRelease>> {
     json.map(|json| {
-        serde_json::from_str(&json).map_err(|error| {
+        scryer_codec::json::from_str(&json).map_err(|error| {
             scryer_application::AppError::Repository(format!(
                 "invalid pending release http_release_json: {error}"
             ))
@@ -2793,7 +2987,7 @@ fn encode_pending_release_http_release(
 ) -> AppResult<Option<String>> {
     release
         .map(|release| {
-            serde_json::to_string(release).map_err(|error| {
+            scryer_codec::json::to_string(release).map_err(|error| {
                 scryer_application::AppError::Repository(format!(
                     "failed to encode pending release http_release_json: {error}"
                 ))
@@ -3070,20 +3264,6 @@ impl PendingReleaseRepository for PendingReleaseStore {
             encryption_key.as_ref(),
         )
         .await
-    }
-
-    async fn has_waiting_pending_releases(&self) -> AppResult<bool> {
-        // Seeks `idx_pending_releases_status`; no row is decoded.
-        Ok(SqlRuntime::fetch_optional(
-            self.datastore.read_exec(),
-            "SELECT 1 AS present
-               FROM pending_releases
-              WHERE status IN ('waiting', 'standby')
-              LIMIT 1",
-            &[],
-        )
-        .await?
-        .is_some())
     }
 
     async fn has_expired_pending_releases(&self, now: &str) -> AppResult<bool> {
@@ -4148,6 +4328,56 @@ async fn fetch_subtitle_downloads(
         .collect()
 }
 
+const INSERT_SUBTITLE_DOWNLOAD_SQL: &str = "INSERT INTO subtitle_downloads
+             (id, media_file_id, title_id, episode_id, source_kind, language, provider,
+              provider_file_id, file_path, score, hearing_impaired, forced,
+              ai_translated, machine_translated, uploader, release_info, synced, downloaded_at)
+             VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+             ON CONFLICT (id) DO UPDATE SET
+                media_file_id = excluded.media_file_id,
+                title_id = excluded.title_id,
+                episode_id = excluded.episode_id,
+                source_kind = excluded.source_kind,
+                language = excluded.language,
+                provider = excluded.provider,
+                provider_file_id = excluded.provider_file_id,
+                file_path = excluded.file_path,
+                score = excluded.score,
+                hearing_impaired = excluded.hearing_impaired,
+                forced = excluded.forced,
+                ai_translated = excluded.ai_translated,
+                machine_translated = excluded.machine_translated,
+                uploader = excluded.uploader,
+                release_info = excluded.release_info,
+                synced = excluded.synced,
+                downloaded_at = excluded.downloaded_at";
+
+fn subtitle_download_insert_args(
+    datastore: &StoreDatastore,
+    download: &SubtitleDownload,
+) -> AppResult<Vec<SqlArg>> {
+    Ok(vec![
+        SqlArg::Text(download.id.clone()),
+        SqlArg::Text(download.media_file_id.clone()),
+        SqlArg::Text(download.title_id.clone()),
+        SqlArg::OptText(download.episode_id.clone()),
+        SqlArg::Text(download.source_kind.as_str().to_string()),
+        SqlArg::Text(download.language.clone()),
+        SqlArg::Text(download.provider.clone().unwrap_or_default()),
+        SqlArg::OptText(download.provider_file_id.clone()),
+        SqlArg::Text(download.file_path.clone()),
+        SqlArg::OptI32(download.score),
+        SqlArg::Bool(download.hearing_impaired),
+        SqlArg::Bool(download.forced),
+        SqlArg::Bool(download.ai_translated),
+        SqlArg::Bool(download.machine_translated),
+        SqlArg::OptText(download.uploader.clone()),
+        SqlArg::OptText(download.release_info.clone()),
+        SqlArg::Bool(download.synced),
+        datastore.timestamp_text_arg(&download.downloaded_at)?,
+    ])
+}
+
 #[async_trait]
 impl SubtitleDownloadRepository for SubtitleDownloadStore {
     async fn list_for_title(&self, title_id: &str) -> AppResult<Vec<SubtitleDownload>> {
@@ -4240,52 +4470,50 @@ impl SubtitleDownloadRepository for SubtitleDownloadStore {
         execute_datastore_write(
             &self.datastore,
             "insert_subtitle_download",
-            "INSERT INTO subtitle_downloads
-             (id, media_file_id, title_id, episode_id, source_kind, language, provider,
-              provider_file_id, file_path, score, hearing_impaired, forced,
-              ai_translated, machine_translated, uploader, release_info, synced, downloaded_at)
-             VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
-             ON CONFLICT (id) DO UPDATE SET
-                media_file_id = excluded.media_file_id,
-                title_id = excluded.title_id,
-                episode_id = excluded.episode_id,
-                source_kind = excluded.source_kind,
-                language = excluded.language,
-                provider = excluded.provider,
-                provider_file_id = excluded.provider_file_id,
-                file_path = excluded.file_path,
-                score = excluded.score,
-                hearing_impaired = excluded.hearing_impaired,
-                forced = excluded.forced,
-                ai_translated = excluded.ai_translated,
-                machine_translated = excluded.machine_translated,
-                uploader = excluded.uploader,
-                release_info = excluded.release_info,
-                synced = excluded.synced,
-                downloaded_at = excluded.downloaded_at",
-            vec![
-                SqlArg::Text(download.id.clone()),
-                SqlArg::Text(download.media_file_id.clone()),
-                SqlArg::Text(download.title_id.clone()),
-                SqlArg::OptText(download.episode_id.clone()),
-                SqlArg::Text(download.source_kind.as_str().to_string()),
-                SqlArg::Text(download.language.clone()),
-                SqlArg::Text(download.provider.clone().unwrap_or_default()),
-                SqlArg::OptText(download.provider_file_id.clone()),
-                SqlArg::Text(download.file_path.clone()),
-                SqlArg::OptI32(download.score),
-                SqlArg::Bool(download.hearing_impaired),
-                SqlArg::Bool(download.forced),
-                SqlArg::Bool(download.ai_translated),
-                SqlArg::Bool(download.machine_translated),
-                SqlArg::OptText(download.uploader.clone()),
-                SqlArg::OptText(download.release_info.clone()),
-                SqlArg::Bool(download.synced),
-                self.datastore.timestamp_text_arg(&download.downloaded_at)?,
-            ],
+            INSERT_SUBTITLE_DOWNLOAD_SQL,
+            subtitle_download_insert_args(&self.datastore, download)?,
         )
         .await?;
         Ok(())
+    }
+
+    async fn replace_upgraded(
+        &self,
+        download: &SubtitleDownload,
+        replaced_id: &str,
+    ) -> AppResult<()> {
+        let insert_args = subtitle_download_insert_args(&self.datastore, download)?;
+        let replaced_id = replaced_id.to_string();
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "replace_upgraded_subtitle_download",
+            move |tx| {
+                let insert_args = insert_args.clone();
+                let replaced_id = replaced_id.clone();
+                Box::pin(async move {
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        INSERT_SUBTITLE_DOWNLOAD_SQL,
+                        &insert_args,
+                    )
+                    .await?;
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "DELETE FROM subtitle_upgrades WHERE subtitle_download_id = {}",
+                        &[SqlArg::Text(replaced_id.clone())],
+                    )
+                    .await?;
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "DELETE FROM subtitle_downloads WHERE id = {}",
+                        &[SqlArg::Text(replaced_id)],
+                    )
+                    .await?;
+                    Ok(())
+                })
+            },
+        )
+        .await
     }
 
     async fn upsert_probe_cache_entry(
@@ -4334,6 +4562,48 @@ impl SubtitleDownloadRepository for SubtitleDownloadStore {
         )
         .await?;
         Ok(())
+    }
+
+    async fn record_adjusted(&self, id: &str, synced: Option<bool>) -> AppResult<()> {
+        let id = id.to_string();
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "record_adjusted_subtitle_download",
+            move |tx| {
+                let id = id.clone();
+                Box::pin(async move {
+                    if let Some(synced) = synced {
+                        SqlRuntime::execute(
+                            SqlExec::Tx(tx),
+                            "UPDATE subtitle_downloads SET synced = {} WHERE id = {}",
+                            &[SqlArg::Bool(synced), SqlArg::Text(id.clone())],
+                        )
+                        .await?;
+                    }
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "UPDATE subtitle_downloads SET source_kind = {} \
+                         WHERE id = {} AND source_kind = {}",
+                        &[
+                            SqlArg::Text(ExternalSubtitleSourceKind::Adjusted.as_str().to_string()),
+                            SqlArg::Text(id.clone()),
+                            SqlArg::Text(
+                                ExternalSubtitleSourceKind::Downloaded.as_str().to_string(),
+                            ),
+                        ],
+                    )
+                    .await?;
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "DELETE FROM subtitle_upgrades WHERE subtitle_download_id = {}",
+                        &[SqlArg::Text(id)],
+                    )
+                    .await?;
+                    Ok(())
+                })
+            },
+        )
+        .await
     }
 
     async fn delete(&self, id: &str) -> AppResult<Option<SubtitleDownload>> {
@@ -4430,6 +4700,64 @@ impl SubtitleDownloadRepository for SubtitleDownloadStore {
         )
         .await?;
         Ok(())
+    }
+
+    async fn list_for_media_files(
+        &self,
+        media_file_ids: &[String],
+    ) -> AppResult<Vec<SubtitleDownload>> {
+        if media_file_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let exec = self.datastore.read_exec();
+        let (ids, per_statement) = id_list_statements(
+            media_file_ids,
+            1,
+            0,
+            max_binds(&exec),
+            SEARCH_BACKOFF_ID_CHUNK,
+        );
+        let mut downloads = Vec::new();
+        for chunk in ids.chunks(per_statement) {
+            let sql = format!(
+                "SELECT {SUBTITLE_DOWNLOAD_COLUMNS}
+                   FROM subtitle_downloads
+                  WHERE media_file_id IN ({})
+                  ORDER BY media_file_id, downloaded_at DESC",
+                placeholders(chunk.len())
+            );
+            let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+            downloads
+                .extend(fetch_subtitle_downloads(self.datastore.read_exec(), &sql, &args).await?);
+        }
+        Ok(downloads)
+    }
+
+    async fn list_for_file_paths(
+        &self,
+        _title_id: &str,
+        file_paths: &[String],
+    ) -> AppResult<Vec<SubtitleDownload>> {
+        if file_paths.is_empty() {
+            return Ok(Vec::new());
+        }
+        let exec = self.datastore.read_exec();
+        let (paths, per_statement) =
+            id_list_statements(file_paths, 1, 0, max_binds(&exec), SEARCH_BACKOFF_ID_CHUNK);
+        let mut downloads = Vec::new();
+        for chunk in paths.chunks(per_statement) {
+            let sql = format!(
+                "SELECT {SUBTITLE_DOWNLOAD_COLUMNS}
+                   FROM subtitle_downloads
+                  WHERE file_path IN ({})
+                  ORDER BY file_path, downloaded_at DESC",
+                placeholders(chunk.len())
+            );
+            let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+            downloads
+                .extend(fetch_subtitle_downloads(self.datastore.read_exec(), &sql, &args).await?);
+        }
+        Ok(downloads)
     }
 
     async fn list_search_backoffs_for_media_files(
@@ -5178,9 +5506,10 @@ mod index_plan_tests {
     use std::sync::Arc;
 
     use super::{
-        RELEASE_DECISION_IDENTITY_SELECT_SQL, WantedProjection,
-        active_release_age_unknown_pending_releases_sql, grabbed_scopes_for_titles_sql,
-        mismatch_recovery_scopes_for_title_statement, wanted_item_projection_sql,
+        RELEASE_DECISION_IDENTITY_SELECT_SQL, UNREFERENCED_TITLE_IMAGE_BLOBS_SQL, WantedProjection,
+        active_release_age_unknown_pending_releases_sql, delete_unreferenced_title_image_blobs,
+        grabbed_scopes_for_titles_sql, mismatch_recovery_scopes_for_title_statement,
+        wanted_item_projection_sql,
     };
     use crate::queries::sql_runtime::{SqlArg, SqlRuntime, StoreDatastore};
 
@@ -5210,6 +5539,73 @@ mod index_plan_tests {
         .iter()
         .map(|row| row.text("detail").expect("plan detail"))
         .collect()
+    }
+
+    #[tokio::test]
+    async fn unused_image_blobs_are_walked_by_digest_and_checked_by_index() {
+        let datastore = datastore().await;
+        let args = [SqlArg::Text("blob-1".to_string()), SqlArg::I64(100)];
+        let plan = query_plan(&datastore, UNREFERENCED_TITLE_IMAGE_BLOBS_SQL, &args).await;
+        assert!(
+            plan.iter()
+                .any(|line| line.starts_with("SEARCH blob ") && line.contains("(digest>?)")),
+            "the walk must seek past the last digest: {plan:#?}"
+        );
+        assert!(
+            plan.iter()
+                .any(|line| line.contains("idx_title_image_variants_blob_digest")),
+            "a blob's variants must be sought by digest: {plan:#?}"
+        );
+        assert!(
+            !plan
+                .iter()
+                .any(|line| line.starts_with("SCAN") || line.contains("TEMP B-TREE")),
+            "neither table may be scanned or sorted: {plan:#?}"
+        );
+    }
+
+    /// The list of unused blobs is read before the delete takes the write lock,
+    /// so artwork stored in between may use a listed blob.
+    #[tokio::test]
+    async fn a_listed_blob_that_gained_a_variant_is_not_deleted() {
+        let datastore = datastore().await;
+        for sql in [
+            "PRAGMA foreign_keys = OFF",
+            "INSERT INTO title_image_blobs (digest, format, width, height, bytes, created_at, updated_at)
+             VALUES ('reused', 'avif', 1, 1, x'00', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'),
+                    ('unused', 'avif', 1, 1, x'00', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+        ] {
+            SqlRuntime::execute(datastore.read_exec(), sql, &[])
+                .await
+                .expect("seed blobs");
+        }
+        let listed = vec!["reused".to_string(), "unused".to_string()];
+        SqlRuntime::execute(
+            datastore.read_exec(),
+            "INSERT INTO title_image_variants
+                 (id, title_image_id, variant_key, blob_digest, created_at, updated_at)
+             VALUES ('variant', 'image', 'w250', 'reused',
+                     '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            &[],
+        )
+        .await
+        .expect("store a variant");
+
+        let pruned = delete_unreferenced_title_image_blobs(&datastore, listed)
+            .await
+            .expect("the delete succeeds");
+        assert_eq!(pruned, 1);
+        let left = SqlRuntime::fetch_all(
+            datastore.read_exec(),
+            "SELECT digest FROM title_image_blobs",
+            &[],
+        )
+        .await
+        .expect("blobs should list")
+        .iter()
+        .map(|row| row.text("digest").expect("digest"))
+        .collect::<Vec<_>>();
+        assert_eq!(left, ["reused"]);
     }
 
     #[tokio::test]

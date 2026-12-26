@@ -31,3 +31,5 @@ pub mod queries {
 }
 
 mod error_reasons;
+#[cfg(test)]
+mod test_alloc;

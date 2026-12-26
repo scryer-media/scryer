@@ -9,6 +9,7 @@ import {
   Edit,
   Plus,
   Trash2,
+  CircleMinus,
 } from "lucide-react";
 import { AddNewButton } from "@/components/common/add-new-button";
 import { Button } from "@/components/ui/button";
@@ -34,6 +35,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useItemMenu } from "@/components/ui/item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
+import { cn } from "@/lib/utils";
 import { useTranslate } from "@/lib/context/translate-context";
 import { PERSONA_OVERRIDE_DEFAULTS } from "@/lib/constants/quality-profiles";
 import { selectorId } from "@/lib/utils/dom-ids";
@@ -495,6 +503,8 @@ function dedupeOrdered(values: string[]): string[] {
   return result;
 }
 
+const qualityProfileRecordId = (profile: ParsedQualityProfile) => profile.id;
+
 export function SettingsQualityProfilesSection({
   qualityProfiles,
   qualityProfileParseError,
@@ -815,6 +825,40 @@ export function SettingsQualityProfilesSection({
     startNewQualityProfileDraft,
   ]);
 
+  const isProfileInUse = (profileId: string) =>
+    profileId === globalQualityProfileId ||
+    Object.values(categoryQualityProfileOverrides).some((v) => v === profileId);
+
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: qualityProfiles,
+    recordId: qualityProfileRecordId,
+    contents: (profile) => ({
+      name: profile.name,
+      entries: [
+        {
+          kind: "action",
+          id: "edit",
+          label: t("label.edit"),
+          icon: Edit,
+          onSelect: () => handleEditProfile(profile.id),
+        },
+        { kind: "separator" },
+        {
+          kind: "action",
+          id: "delete",
+          label: t("label.delete"),
+          icon: Trash2,
+          tone: "danger",
+          disabled: qualityProfilesSaving || isProfileInUse(profile.id),
+          onSelect: () =>
+            setPendingDeleteProfile({ id: profile.id, name: profile.name }),
+        },
+      ],
+    }),
+  });
+
   return (
     <>
       <form
@@ -842,7 +886,11 @@ export function SettingsQualityProfilesSection({
           flush
         >
           <div className="overflow-x-auto">
-            <Table id="settings-quality-profiles-table">
+            <Table
+              stacked
+              id="settings-quality-profiles-table"
+              {...menuGesture}
+            >
               <TableHeader>
                 <TableRow className="border-[var(--scry-border3)] bg-[var(--scry-inset)] hover:bg-[var(--scry-inset)]">
                   <TableHead
@@ -901,12 +949,16 @@ export function SettingsQualityProfilesSection({
                         "settings-quality-profile-row",
                         profile.name,
                       )}
-                      className="border-[var(--scry-border3)] hover:bg-[var(--scry-rowHover)]"
+                      {...recordMenuItem(profile.id)}
+                      className={cn(
+                        "border-[var(--scry-border3)] hover:bg-[var(--scry-rowHover)]",
+                        RECORD_MENU_CLASS,
+                      )}
                     >
                       <TableCell className="font-medium text-[var(--scry-ink2)]">
                         {profile.name}
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label={t("qualityProfile.qualityTiers")}>
                         <div className="flex flex-wrap gap-1">
                           {(() => {
                             const criteria = getQualityProfileCriteria(
@@ -927,7 +979,7 @@ export function SettingsQualityProfilesSection({
                             return tiers.map((tier) => (
                               <span
                                 key={`${profile.id}-${tier}`}
-                                className="rounded-full border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-2 py-0.5 text-[10px] text-[var(--scry-ink2)]"
+                                className="rounded-full border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-2 py-0.5 text-[10px] max-sm:text-[11px] text-[var(--scry-ink2)]"
                               >
                                 {getQualityTierLabel(tier)}
                               </span>
@@ -935,25 +987,27 @@ export function SettingsQualityProfilesSection({
                           })()}
                         </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell
+                        data-label={t("qualityProfile.archivalQuality")}
+                      >
                         {(() => {
                           const criteria = getQualityProfileCriteria(
                             profile.id,
                           ) as QualityProfileCriteriaPayload | undefined;
                           return (
-                            <span className="inline-flex rounded-full border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-2 py-0.5 text-[10px] text-[var(--scry-ink2)]">
-                              {getQualityTierLabel(
-                                typeof criteria?.archival_quality ===
-                                  "string" &&
-                                  criteria?.archival_quality?.trim().length
-                                  ? criteria.archival_quality
-                                  : "2160P",
-                              )}
+                            <span className="inline-flex rounded-full border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-2 py-0.5 text-[10px] max-sm:text-[11px] text-[var(--scry-ink2)]">
+                              {typeof criteria?.archival_quality === "string" &&
+                              criteria.archival_quality.trim().length
+                                ? getQualityTierLabel(criteria.archival_quality)
+                                : t("qualityProfile.useDefaultQualityFallback")}
                             </span>
                           );
                         })()}
                       </TableCell>
-                      <TableCell className="text-center">
+                      <TableCell
+                        data-label={t("qualityProfile.allowBdDisk")}
+                        className="text-center"
+                      >
                         <RenderBooleanIcon
                           value={
                             getQualityProfileBoolean(
@@ -965,7 +1019,10 @@ export function SettingsQualityProfilesSection({
                           label={t("qualityProfile.allowBdDisk")}
                         />
                       </TableCell>
-                      <TableCell className="text-center">
+                      <TableCell
+                        data-label={t("qualityProfile.allowHdr")}
+                        className="text-center"
+                      >
                         <RenderBooleanIcon
                           value={
                             getQualityProfileBoolean(
@@ -977,7 +1034,10 @@ export function SettingsQualityProfilesSection({
                           label={t("qualityProfile.detectedHdrAllowed")}
                         />
                       </TableCell>
-                      <TableCell className="text-center">
+                      <TableCell
+                        data-label={t("qualityProfile.allowDv")}
+                        className="text-center"
+                      >
                         <RenderBooleanIcon
                           value={
                             getQualityProfileBoolean(
@@ -1003,11 +1063,7 @@ export function SettingsQualityProfilesSection({
                             <Edit className="h-4 w-4" />
                           </QualityProfileActionButton>
                           {(() => {
-                            const isInUse =
-                              profile.id === globalQualityProfileId ||
-                              Object.values(
-                                categoryQualityProfileOverrides,
-                              ).some((v) => v === profile.id);
+                            const isInUse = isProfileInUse(profile.id);
                             const deleteButton = (
                               <QualityProfileActionButton
                                 id={selectorId(
@@ -1097,7 +1153,7 @@ export function SettingsQualityProfilesSection({
                 <div
                   className={`${QUALITY_EDITOR_SECTION_BODY_CLASS} space-y-4`}
                 >
-                  <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+                  <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
                     <div>
                       <Label className="mb-2 block text-[var(--scry-ink2)]">
                         {t("qualityProfile.qualityPreference")}
@@ -1201,7 +1257,7 @@ export function SettingsQualityProfilesSection({
                                     value: getQualityTierLabel(qualityTier),
                                   })}
                                 >
-                                  <Trash2
+                                  <CircleMinus
                                     className="h-4 w-4"
                                     aria-hidden="true"
                                   />
@@ -1583,7 +1639,7 @@ export function SettingsQualityProfilesSection({
                   </details>
 
                   {/* Pack thresholds */}
-                  <div className="grid gap-3 md:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                     <label className="space-y-2">
                       <Label className="inline-flex items-center gap-2">
                         {t("qualityProfile.minMissingEpisodesForPack")}
@@ -1678,7 +1734,7 @@ export function SettingsQualityProfilesSection({
                         />
                       </span>
                     </label>
-                    <div className="grid gap-3 md:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                       <label className="space-y-2">
                         <Label className="inline-flex items-center gap-2">
                           {t("qualityProfile.cutoffTier")}
@@ -1887,7 +1943,7 @@ export function SettingsQualityProfilesSection({
                 </p>
               ) : null}
 
-              <div className="-mx-4 -mb-4 border-t border-[var(--scry-border3)] bg-[var(--scry-inset)] px-4 py-3 sm:-mx-5 sm:-mb-5 sm:px-5">
+              <div className="-mx-[var(--panel-gutter)] -mb-[var(--panel-gutter)] border-t border-[var(--scry-border3)] bg-[var(--scry-inset)] px-[var(--panel-gutter)] py-3">
                 <div className="flex justify-end gap-2">
                   <Button
                     id="settings-quality-profile-cancel"
@@ -2049,7 +2105,7 @@ export function SettingsQualityProfilesSection({
                   <Label className="text-[var(--scry-ink2)]">
                     {qualityCategoryLabels[scopeId]}
                   </Label>
-                  <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     <Select
                       value={categoryQualityProfileDrafts[scopeId]}
                       onValueChange={(v) =>
@@ -2222,6 +2278,7 @@ export function SettingsQualityProfilesSection({
         }}
         onCancel={() => setPendingDeleteProfile(null)}
       />
+      {itemMenu.element}
     </>
   );
 }

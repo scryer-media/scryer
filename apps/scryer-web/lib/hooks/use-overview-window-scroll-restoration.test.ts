@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
+import ts from "typescript";
 
 import {
   anchoredScrollTop,
@@ -7,6 +9,7 @@ import {
   pickScrollAnchors,
   resolveAnchoredScrollTop,
   type ScrollTarget,
+  type useOverviewWindowScrollRestoration,
 } from "./use-overview-window-scroll-restoration.ts";
 
 const ROW_HEIGHT = 100;
@@ -85,6 +88,7 @@ test("the anchored offset never goes above the top", () => {
 });
 
 const ANCHOR_ATTRIBUTE = "data-catalog-title-id";
+const GRID_SELECTOR = "[data-catalog-poster-grid='true']";
 
 /** A container holding rows laid out like `gridRows`, as the DOM reports them. */
 function fakeRowRoot(keys: string[], firstTop: number) {
@@ -156,4 +160,278 @@ test("window mode restores to the row found in the list's container", () => {
   } finally {
     css.CSS = previousCss;
   }
+});
+
+type EffectPhase = "layout" | "passive";
+type EffectSlot = {
+  phase: EffectPhase;
+  deps: unknown[];
+  run: (() => void | (() => void)) | null;
+  cleanup: (() => void) | undefined;
+};
+
+/**
+ * Runs the real hook against a page that scrolls. Effects commit in React's
+ * order: every changed layout cleanup, then the layout effects, then the
+ * passive cleanups and effects. The page reports a scroll as it happens, so a
+ * listener that is still attached while a layout effect scrolls is caught.
+ */
+function pageHarness(t: test.TestContext) {
+  const slots: unknown[] = [];
+  let cursor = 0;
+  let pathname = "/movies";
+  const scrollListeners = new Set<() => void>();
+  const storage = new Map<string, string>();
+  const frames = new Map<number, () => void>();
+  let nextFrame = 0;
+  const timers = new Map<number, () => void>();
+  let nextTimer = 0;
+  const page = {
+    scrollY: 0,
+    innerHeight: 800,
+    addEventListener(type: string, listener: () => void) {
+      if (type === "scroll") scrollListeners.add(listener);
+    },
+    removeEventListener(type: string, listener: () => void) {
+      if (type === "scroll") scrollListeners.delete(listener);
+    },
+    scrollTo({ top }: { top: number }) {
+      page.scrollY = top;
+      for (const listener of [...scrollListeners]) listener();
+    },
+    sessionStorage: {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        storage.set(key, value);
+      },
+    },
+    requestAnimationFrame(callback: () => void) {
+      frames.set(++nextFrame, callback);
+      return nextFrame;
+    },
+    cancelAnimationFrame(id: number) {
+      frames.delete(id);
+    },
+    setTimeout(callback: () => void) {
+      timers.set(++nextTimer, callback);
+      return nextTimer;
+    },
+    clearTimeout(id: number) {
+      timers.delete(id);
+    },
+    performance: { now: () => 0 },
+  };
+  // The grid's rows on the page, when a test lays them out.
+  let gridTop: number | null = null;
+  const globals: Record<string, unknown> = {
+    window: page,
+    document: {
+      documentElement: { scrollHeight: 10_000 },
+      querySelector: (selector: string) => {
+        assert.equal(selector, GRID_SELECTOR);
+        return gridTop === null
+          ? null
+          : fakeRowRoot(["a", "b", "c", "d", "e", "f"], gridTop - page.scrollY);
+      },
+    },
+    CSS: { escape: (value: string) => value },
+  };
+  for (const [name, value] of Object.entries(globals)) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, name, previous);
+      else Reflect.deleteProperty(globalThis, name);
+    });
+  }
+
+  const same = (a: unknown[], b: unknown[]) =>
+    a.length === b.length &&
+    a.every((value, index) => Object.is(value, b[index]));
+  const effectHook =
+    (phase: EffectPhase) =>
+    (run: () => void | (() => void), deps: unknown[]) => {
+      const index = cursor++;
+      const prior = slots[index] as EffectSlot | undefined;
+      if (prior && same(prior.deps, deps)) return;
+      slots[index] = { phase, deps, run, cleanup: prior?.cleanup };
+    };
+  const react = {
+    useRef(initial: unknown) {
+      const index = cursor++;
+      slots[index] ??= { current: initial };
+      return slots[index];
+    },
+    useMemo<T>(create: () => T, deps: unknown[]) {
+      const index = cursor++;
+      const prior = slots[index] as { deps: unknown[]; value: T } | undefined;
+      if (prior && same(prior.deps, deps)) return prior.value;
+      const value = create();
+      slots[index] = { deps, value };
+      return value;
+    },
+    useCallback<T>(callback: T, deps: unknown[]) {
+      return react.useMemo(() => callback, deps);
+    },
+    useLayoutEffect: effectHook("layout"),
+    useEffect: effectHook("passive"),
+  };
+  const commit = (phase: EffectPhase) => {
+    const changed = slots.filter(
+      (slot): slot is EffectSlot =>
+        (slot as Partial<EffectSlot>).phase === phase &&
+        (slot as EffectSlot).run !== null,
+    );
+    for (const slot of changed) {
+      slot.cleanup?.();
+      slot.cleanup = undefined;
+    }
+    for (const slot of changed) {
+      slot.cleanup = slot.run?.() ?? undefined;
+      slot.run = null;
+    }
+  };
+
+  const code = ts.transpileModule(
+    readFileSync(
+      new URL("./use-overview-window-scroll-restoration.ts", import.meta.url),
+      "utf8",
+    ),
+    {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2022,
+      },
+    },
+  ).outputText;
+  const module = {
+    exports: {} as {
+      useOverviewWindowScrollRestoration: typeof useOverviewWindowScrollRestoration;
+    },
+  };
+  new Function("require", "module", "exports", code)(
+    (id: string) =>
+      id === "react" ? react : { useLocation: () => ({ pathname }) },
+    module,
+    module.exports,
+  );
+
+  return {
+    page,
+    savedOffset: (path: string) =>
+      storage.get(`scryer:overview-scroll:${path}:window`),
+    render(path: string, openTitleId: string | null, titleShowing: boolean) {
+      pathname = path;
+      cursor = 0;
+      const saveScroll = module.exports.useOverviewWindowScrollRestoration({
+        enabled: true,
+        ready: true,
+        openTitleId,
+        titleShowing,
+        anchorAttribute: ANCHOR_ATTRIBUTE,
+        anchorRootSelector: GRID_SELECTOR,
+      });
+      commit("layout");
+      commit("passive");
+      return saveScroll;
+    },
+    layOutGrid(top: number | null) {
+      gridTop = top;
+    },
+    runTimers() {
+      const due = [...timers.values()];
+      timers.clear();
+      for (const callback of due) callback();
+    },
+  };
+}
+
+test("a title opens at the top, and going back returns to the grid's position", (t) => {
+  const { page, render, savedOffset } = pageHarness(t);
+  render("/movies", null, false);
+  page.scrollTo({ top: 2400 });
+
+  render("/movies/films/sample-title", "title-a", true);
+  assert.equal(page.scrollY, 0);
+  assert.equal(savedOffset("/movies"), "2400");
+
+  page.scrollTo({ top: 600 });
+  render("/movies", null, false);
+  assert.equal(page.scrollY, 2400);
+});
+
+test("the reset keeps the grid's offset when the title id opens without a new path", (t) => {
+  // A title without a slug opens by query parameter, so the grid and the
+  // title share a pathname, and with it the saved position.
+  const { page, render, savedOffset } = pageHarness(t);
+  render("/movies", null, false);
+  page.scrollTo({ top: 2400 });
+
+  render("/movies", "title-a", true);
+  assert.equal(page.scrollY, 0);
+  assert.equal(savedOffset("/movies"), "2400");
+
+  render("/movies", null, false);
+  assert.equal(page.scrollY, 2400);
+});
+
+test("scrolling while a title is still being looked up is not the grid's", (t) => {
+  const { page, render, savedOffset } = pageHarness(t);
+  render("/movies", null, false);
+  page.scrollTo({ top: 2400 });
+
+  render("/movies", null, true);
+  page.scrollTo({ top: 150 });
+  assert.equal(savedOffset("/movies"), "2400");
+});
+
+test("moving from one title to another starts the next one at the top", (t) => {
+  const { page, render } = pageHarness(t);
+  render("/movies/films/sample-title", "title-a", true);
+  page.scrollTo({ top: 900 });
+
+  render("/movies/films/other-title", "title-b", true);
+  assert.equal(page.scrollY, 0);
+
+  // Reading on in the same title is left alone.
+  page.scrollTo({ top: 500 });
+  render("/movies/films/other-title", "title-b", true);
+  assert.equal(page.scrollY, 500);
+});
+
+test("opening a title from another title's list keeps the grid's offset", (t) => {
+  // The open title shares the grid's pathname, and the list drawer over it
+  // holds the same posters, which save the position as they open a title.
+  const { page, render, savedOffset } = pageHarness(t);
+  const saveScroll = render("/movies", null, false);
+  page.scrollTo({ top: 2400 });
+  page.scrollY = 2500;
+  saveScroll();
+  assert.equal(savedOffset("/movies"), "2500", "the grid's own tap is saved");
+
+  assert.equal(render("/movies", "title-a", true), saveScroll);
+  page.scrollTo({ top: 700 });
+  saveScroll();
+  assert.equal(savedOffset("/movies"), "2500");
+
+  render("/movies", "title-b", true);
+  render("/movies", null, false);
+  assert.equal(page.scrollY, 2500);
+});
+
+test("going back returns to the same row after the rows above it grew", (t) => {
+  const { page, render, layOutGrid, runTimers } = pageHarness(t);
+  layOutGrid(2300);
+  render("/movies", null, false);
+  page.scrollTo({ top: 2450 });
+  runTimers();
+
+  // Row "d" sat 50px above the top of the page. The title replaces the grid,
+  // whose rows sit 120px lower when it comes back.
+  layOutGrid(null);
+  render("/movies/films/sample-title", "title-a", true);
+  assert.equal(page.scrollY, 0);
+  layOutGrid(2420);
+  render("/movies", null, false);
+  assert.equal(page.scrollY, 2570);
 });

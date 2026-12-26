@@ -275,7 +275,7 @@ async fn concurrent_initial_password_claims_allow_exactly_one_winner() {
         .services
         .identity
         .users
-        .create(user)
+        .create(user, Default::default())
         .await
         .expect("create passwordless user");
 
@@ -327,7 +327,7 @@ async fn set_initial_own_password_rejects_password_shorter_than_minimum() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .expect("create passwordless user");
 
@@ -356,7 +356,7 @@ async fn set_initial_own_password_requires_own_account_capability() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .expect("create passwordless user");
 
@@ -946,4 +946,120 @@ async fn a_manage_titles_grant_read_back_shadowed_saves_the_same_mask() {
         .await
         .expect("load authorization");
     assert_eq!(authorization.libraries.get(&library_id), Some(&stored));
+}
+
+async fn enable_form_login(app: &AppUseCase, actor: &User) {
+    app.update_security_settings(
+        actor,
+        UpdateSecuritySettings {
+            session_duration_days: None,
+            form_login_enabled: true,
+            password_min_length: 8,
+            skip_login_for_local_ips: false,
+            api_keys_restrict_to_system_settings_users: Some(false),
+            mcp_enabled: None,
+            mfa_require_config_step_up: false,
+            mfa_require_password_login: false,
+            totp_require_jellyfin_login: false,
+            totp_require_emby_login: Some(false),
+            local_trust_allowed_hosts: None,
+            restrict_local_trust_to_trusted_proxies: None,
+            request_host: None,
+        },
+    )
+    .await
+    .expect("enable form login");
+}
+
+#[tokio::test]
+async fn form_login_prevents_demoting_or_deleting_the_last_usable_full_admin() {
+    let (app, actor) = bootstrap();
+    let full_admin = app
+        .create_user(
+            &actor,
+            "only-login-admin".to_string(),
+            "password123".to_string(),
+            scryer_domain::UserAuthorization::full_admin().app,
+            vec![],
+        )
+        .await
+        .expect("create full admin");
+    enable_form_login(&app, &actor).await;
+
+    let demotion = app
+        .set_user_app_permissions(&actor, &full_admin.id, AppPermissionMask::NONE)
+        .await
+        .unwrap_err();
+    assert_eq!(
+        crate::SecurityReason::of(&demotion),
+        Some(crate::SecurityReason::CannotDemoteLastFullAdministrator)
+    );
+    let deletion = app.delete_user(&actor, &full_admin.id).await.unwrap_err();
+    assert_eq!(
+        crate::SecurityReason::of(&deletion),
+        Some(crate::SecurityReason::CannotDeleteLastFullAdministrator)
+    );
+    let stored = app
+        .load_user_authorization(&full_admin)
+        .await
+        .expect("admin keeps its permissions");
+    assert_eq!(
+        stored.app,
+        scryer_domain::UserAuthorization::full_admin().app
+    );
+}
+
+#[derive(Default)]
+struct RecordingRevoker(std::sync::Mutex<Vec<String>>);
+
+impl crate::ConnectionRevoker for RecordingRevoker {
+    fn revoke_user_connections(&self, user_id: &str) {
+        self.0.lock().unwrap().push(user_id.to_string());
+    }
+}
+
+#[tokio::test]
+async fn permission_changes_close_the_users_live_connections() {
+    let (app, actor) = bootstrap();
+    let revoker = Arc::new(RecordingRevoker::default());
+    app.set_connection_revoker(revoker.clone());
+    let user = create_user_with_permissions(
+        &app,
+        &actor,
+        "reconnecting-user",
+        "password123",
+        vec![TestPermissionPreset::CatalogView],
+    )
+    .await
+    .expect("create user");
+    revoker.0.lock().unwrap().clear();
+
+    app.set_user_app_permissions(&actor, &user.id, AppPermissionMask::MANAGE_LISTS)
+        .await
+        .expect("change app permissions");
+    assert_eq!(*revoker.0.lock().unwrap(), std::slice::from_ref(&user.id));
+
+    app.set_user_login_enabled(&actor, &user.id, false, false)
+        .await
+        .expect("disable login");
+    app.delete_user(&actor, &user.id)
+        .await
+        .expect("delete user");
+    assert_eq!(
+        *revoker.0.lock().unwrap(),
+        [user.id.clone(), user.id.clone(), user.id.clone()]
+    );
+}
+
+/// Before any library is stored, the default library of every facet stands in.
+#[tokio::test]
+async fn an_administrator_sees_every_facet_in_order_before_any_library_is_stored() {
+    let (app, admin) = bootstrap();
+    let app = app.with_test_overrides(|services| {
+        services.with_libraries(Arc::new(MockLibraryRepo::with_libraries(Vec::new())))
+    });
+    assert_eq!(
+        app.viewable_facets(&admin).await.expect("viewable facets"),
+        [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
+    );
 }

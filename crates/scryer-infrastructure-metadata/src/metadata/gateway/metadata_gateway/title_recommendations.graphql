@@ -4,6 +4,8 @@ query TitleRecommendations(
   $limit: Int!
   $language: String!
   $includeUnresolved: Boolean!
+  $relationTypes: [String!]
+  $includeGroups: Boolean!
 ) {
   titleRecommendations(
     subject: $subject
@@ -11,6 +13,7 @@ query TitleRecommendations(
     limit: $limit
     language: $language
     includeUnresolved: $includeUnresolved
+    relationTypes: $relationTypes
   ) {
     subject_key
     query
@@ -19,7 +22,6 @@ query TitleRecommendations(
       target_key
       target_kind
       resolved
-      resolved_title_id
       display_title
       original_title
       year
@@ -51,10 +53,6 @@ query TitleRecommendations(
         category
         key
         name
-        rank
-        weight
-        is_adult
-        is_spoiler
       }
       affinity_signals {
         affinity_key
@@ -91,40 +89,14 @@ query TitleRecommendations(
       relation_types
       relation_subtypes
       chart_signals {
-        source
         chart_key
-        scope
-        country_iso2
-        observed_week
-        category
-        rank
-        score
-        score_percent
-        signal_kind
-        ranking_body_key
-        ranking_body_name
-        ranking_body_kind
-        source_url
-        source_title
-        source_published_at
-        source_total_votes
-        anime_season
-        anime_season_year
-        anime_season_week
-        anime_signal_phase
-        anime_signal_category
-        attribution
       }
       provider_signals {
         key
-        name
-        source
-        region
-        kind
-        access_type
       }
       rank_components {
-        name
+        kind
+        source
         value
       }
       source_count
@@ -133,9 +105,9 @@ query TitleRecommendations(
       source_subject_count
       rank_score
       best_source
-      group_id
+      group_id @include(if: $includeGroups)
     }
-    groups {
+    groups @include(if: $includeGroups) {
       id
       label_key
       label

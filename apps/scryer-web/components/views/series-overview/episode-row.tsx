@@ -12,6 +12,7 @@ import {
 import { TextActionButton } from "@/components/ui/text-action-button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ITEM_MENU_HOLD_CLASS } from "@/components/ui/item-menu";
 import {
   TableActionsCell,
   TableCell,
@@ -60,6 +61,14 @@ import {
   type TranslateFn,
 } from "./season-section-utils";
 import { LoadingMark } from "@/components/common/loading-mark";
+import {
+  episodeMenuContents,
+  openMenuEntries,
+  selectMenuEntry,
+  seriesMenuItemKey,
+  useRegisterSeriesItemMenu,
+  type RegisterSeriesItemMenu,
+} from "./series-item-menu";
 
 function renderEpisodeTypeBadges(episode: CollectionEpisode, t: TranslateFn) {
   return (
@@ -139,7 +148,10 @@ export type EpisodeRowProps = {
   onAutoSearchEpisode?: (episode: CollectionEpisode) => void;
   onClearReleaseBlocklistEntry?: (entryId: string) => Promise<void> | void;
   onDeleteFile?: (fileId: string) => void;
-  onMakePrimaryFile?: (fileId: string) => Promise<void> | void;
+  onMakePrimaryFile?: (
+    fileId: string,
+    episodeId?: string,
+  ) => Promise<void> | void;
   onAssignFileToEpisode?: (fileId: string) => void;
   onOpenHistory?: (episode: CollectionEpisode) => void;
   onQueueFromEpisodeSearch?: (
@@ -161,6 +173,8 @@ export type EpisodeRowProps = {
   selected?: boolean;
   /** True while a deletion job is working through this episode's media files. */
   selectionPending?: boolean;
+  /** Hands this row's menu to the screen, whose gesture opens it. */
+  registerItemMenu?: RegisterSeriesItemMenu;
   queueItem?: DownloadQueueItem;
   releaseBlocklistEntries: TitleReleaseBlocklistEntry[];
   searchBlocked: boolean;
@@ -199,6 +213,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
   onToggleSelected,
   selected = false,
   selectionPending = false,
+  registerItemMenu,
   queueItem,
   releaseBlocklistEntries,
   searchBlocked,
@@ -318,6 +333,73 @@ export const EpisodeRow = React.memo(function EpisodeRow({
     );
   }, [episode.id, episode.monitored, onSetEpisodeMonitored]);
 
+  const canInteractiveSearch = Boolean(
+    onRunEpisodeSearch && onQueueFromEpisodeSearch,
+  );
+  const menuItemKey = seriesMenuItemKey("episode", episode.id);
+  useRegisterSeriesItemMenu(registerItemMenu, menuItemKey, {
+    name: episodeDisplayTitle(episode, t),
+    // The table's title cell takes no focus; the card's is a button.
+    openerId: selectorId(
+      isMobile
+        ? "series-overview-episode-details-toggle"
+        : "series-overview-episode-monitor",
+      episode.id,
+    ),
+    contents: (selection) =>
+      episodeMenuContents({
+        t,
+        name: episodeDisplayTitle(episode, t),
+        selected,
+        selection,
+        open: openMenuEntries(
+          t,
+          isPanelOpen && activeTab === "details",
+          handleToggleEpisodeDetails,
+        ),
+        actions: [
+          {
+            kind: "action",
+            id: "monitor",
+            label: t("title.episodeMonitored"),
+            icon: episode.monitored ? Eye : EyeOff,
+            disabled: !onSetEpisodeMonitored || episodeToggling,
+            onSelect: handleToggleEpisodeMonitored,
+          },
+          ...(onAutoSearchEpisode
+            ? [
+                {
+                  kind: "action",
+                  id: "auto-search",
+                  label: t("label.search"),
+                  icon: Zap,
+                  disabled: autoSearching,
+                  onSelect: handleAutoSearchClick,
+                } as const,
+              ]
+            : []),
+          ...(canInteractiveSearch
+            ? [
+                {
+                  kind: "action",
+                  id: "interactive-search",
+                  label: t("label.interactiveSearch"),
+                  icon: Search,
+                  onSelect: handleOpenEpisodeSearch,
+                } as const,
+              ]
+            : []),
+        ],
+        select: onToggleSelected
+          ? [
+              selectMenuEntry(t, selected, selectionPending, () =>
+                onToggleSelected(episode.id),
+              ),
+            ]
+          : [],
+      }),
+  });
+
   const panelContent = isPanelOpen ? (
     <EpisodePanelContent
       activeTab={activeTab}
@@ -405,9 +487,15 @@ export const EpisodeRow = React.memo(function EpisodeRow({
           episode.absoluteNumber,
         )}
         data-episode-id={episode.id}
-        className="@container rounded-lg border border-border bg-card/50 p-3"
+        className="@container rounded-lg border border-border bg-card/50 p-3 max-sm:p-2.5"
       >
-        <div className="flex items-start gap-3">
+        <div
+          data-series-menu-item={registerItemMenu ? menuItemKey : undefined}
+          className={cn(
+            "flex items-start gap-3",
+            registerItemMenu && ITEM_MENU_HOLD_CLASS,
+          )}
+        >
           {selectionCheckbox ? (
             <div className={cn("mt-1 shrink-0", cardDimClass)}>
               {selectionCheckbox}
@@ -419,7 +507,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
             disabled={!onSetEpisodeMonitored || episodeToggling}
             aria-label={t("title.episodeMonitored")}
             className={cn(
-              "mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded transition-colors",
+              "touch-target mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded transition-colors",
               cardDimClass,
               episodeToggling && "opacity-50",
               episode.monitored
@@ -464,7 +552,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
             </div>
             <div
               className={cn(
-                "col-span-2 mt-2 flex flex-wrap gap-2 @md:col-span-1",
+                "col-span-2 mt-2 flex flex-wrap gap-2 max-sm:empty:hidden @md:col-span-1",
                 cardDimClass,
               )}
             >
@@ -490,7 +578,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
             </div>
             <div
               className={cn(
-                "col-span-2 mt-3 flex flex-col gap-2 empty:hidden @md:col-span-1 @md:col-start-2 @md:row-span-2 @md:row-start-2 @md:mt-2 @md:w-44 @lg:col-start-3 @lg:row-span-3 @lg:row-start-1 @lg:mt-0 @lg:w-48 @lg:self-center",
+                "col-span-2 mt-3 flex flex-col gap-2 empty:hidden max-sm:mt-2 max-sm:@max-md:flex-row max-sm:@max-md:flex-wrap @md:col-span-1 @md:col-start-2 @md:row-span-2 @md:row-start-2 @md:mt-2 @md:w-44 @lg:col-start-3 @lg:row-span-3 @lg:row-start-1 @lg:mt-0 @lg:w-48 @lg:self-center",
                 cardDimClass,
               )}
             >
@@ -505,7 +593,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
                   type="button"
                   size="sm"
                   tone="auto"
-                  className="w-full"
+                  className="w-full max-sm:@max-md:w-auto max-sm:@max-md:flex-auto max-sm:@max-md:gap-1.5 max-sm:@max-md:px-2"
                   onClick={handleAutoSearchClick}
                   disabled={autoSearching}
                   leadingIcon={
@@ -519,7 +607,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
                   <span>{t("label.search")}</span>
                 </TextActionButton>
               ) : null}
-              {onRunEpisodeSearch && onQueueFromEpisodeSearch ? (
+              {canInteractiveSearch ? (
                 <TextActionButton
                   id={seriesOverviewEpisodeInteractiveSearchId(
                     facet,
@@ -528,13 +616,19 @@ export const EpisodeRow = React.memo(function EpisodeRow({
                     episode.absoluteNumber,
                   )}
                   type="button"
+                  aria-label={t("label.interactiveSearch")}
                   size="sm"
                   tone="search"
-                  className="w-full"
+                  className="w-full max-sm:@max-md:w-auto max-sm:@max-md:flex-auto max-sm:@max-md:gap-1.5 max-sm:@max-md:px-2"
                   onClick={handleOpenEpisodeSearch}
                   leadingIcon={<Search className="h-4 w-4" />}
                 >
-                  <span>{t("label.interactiveSearch")}</span>
+                  <span className="hidden max-sm:@max-md:inline">
+                    {t("label.interactive")}
+                  </span>
+                  <span className="max-sm:@max-md:hidden">
+                    {t("label.interactiveSearch")}
+                  </span>
                 </TextActionButton>
               ) : null}
             </div>
@@ -564,7 +658,11 @@ export const EpisodeRow = React.memo(function EpisodeRow({
         )}
         data-episode-id={episode.id}
         data-ui="episode-row"
-        className="cv-auto-row-sm"
+        data-series-menu-item={registerItemMenu ? menuItemKey : undefined}
+        className={cn(
+          "cv-auto-row-sm",
+          registerItemMenu && ITEM_MENU_HOLD_CLASS,
+        )}
       >
         {selectionCheckbox ? (
           <TableCell
@@ -585,7 +683,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
               disabled={episodeToggling}
               aria-label={t("title.episodeMonitored")}
               className={cn(
-                "inline-flex size-6 translate-x-2 items-center justify-center rounded transition-colors",
+                "touch-target inline-flex size-6 translate-x-2 items-center justify-center rounded transition-colors",
                 episodeToggling && "opacity-50",
                 episode.monitored
                   ? "text-[var(--scry-success-text-soft)]"
@@ -684,7 +782,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
                 )}
               </EpisodeTableActionButton>
             ) : null}
-            {onRunEpisodeSearch && onQueueFromEpisodeSearch ? (
+            {canInteractiveSearch ? (
               <EpisodeTableActionButton
                 id={seriesOverviewEpisodeInteractiveSearchId(
                   facet,

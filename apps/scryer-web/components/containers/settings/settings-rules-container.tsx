@@ -36,6 +36,7 @@ import {
   RULE_SET_INITIAL_DRAFT,
   copyRuleSetDraft,
   createRuleSetInput,
+  isMissingRuleSetFacets,
   newScoringRuleBuilderDraft,
   ruleSetDraftFromRecord,
   scoringRuleBuilder,
@@ -58,6 +59,10 @@ import {
   SCORING_RULE_BUILDER_SCHEMA,
 } from "@/lib/utils/scoring-rule-builder-schema";
 import { conflictingFrenchPack } from "@/lib/utils/trash-packs";
+import {
+  copiedFacets,
+  type FacetScopeChange,
+} from "@/lib/utils/rule-pack-facet-scope";
 import { resolveRuleDetailRequest } from "@/lib/utils/rule-detail-request";
 import {
   ruleSetQuery,
@@ -453,10 +458,14 @@ export function SettingsRulesContainer({
         () => editorStateRef.current,
       );
       if (result.type === "ignore") return;
+      const record = {
+        ...result.detail,
+        appliedFacets: copiedFacets(member),
+      };
       if (result.type === "open") {
-        openTrackedRuleCopyEditor(result.detail);
+        openTrackedRuleCopyEditor(record);
       } else {
-        setPendingEditorAction({ type: "tracked-copy", record: result.detail });
+        setPendingEditorAction({ type: "tracked-copy", record });
       }
     },
     [loadRuleSetDetail, openTrackedRuleCopyEditor],
@@ -543,6 +552,7 @@ export function SettingsRulesContainer({
         Pick<TrackedRulePackRecord, "autoUpdate" | "members">
       > & {
         tagFilters?: { templateId: string; tags: string[] }[];
+        facetScopes?: FacetScopeChange[];
       },
       ruleSetId?: string | null,
     ) => {
@@ -564,6 +574,7 @@ export function SettingsRulesContainer({
             autoUpdate: changes.autoUpdate ?? pack.autoUpdate,
             expectedRevision: pack.revision,
             tagFilters: changes.tagFilters ?? [],
+            facetScopes: changes.facetScopes ?? [],
           })
           .toPromise();
         if (error) throw error;
@@ -702,6 +713,25 @@ export function SettingsRulesContainer({
       );
     },
     [updateTrackedRulePackSettings],
+  );
+
+  const setTrackedRulePackFacetScopes = useCallback(
+    async (
+      pack: TrackedRulePackRecord,
+      facetScopes: FacetScopeChange[] | null,
+      member?: TrackedRulePackMember,
+    ) => {
+      if (facetScopes === null) {
+        setGlobalStatus(t("settings.rulePackFacetScopeLast"));
+        return false;
+      }
+      return updateTrackedRulePackSettings(
+        pack,
+        { facetScopes },
+        member?.ruleSetId,
+      );
+    },
+    [setGlobalStatus, t, updateTrackedRulePackSettings],
   );
 
   const toggleTrackedRulePackMember = useCallback(
@@ -856,6 +886,14 @@ export function SettingsRulesContainer({
       return;
     }
 
+    if (isMissingRuleSetFacets(ruleSetDraft)) {
+      setValidationResult({
+        valid: false,
+        errors: [t("error.reason.RULE_FACETS_UNREADABLE")],
+      });
+      return;
+    }
+
     const validation = await validateDraft();
     if (!validation?.valid) {
       return;
@@ -1000,6 +1038,7 @@ export function SettingsRulesContainer({
             onUninstall={uninstallTrackedRulePack}
             onToggleMember={toggleTrackedRulePackMember}
             onSetMemberTagFilter={setTrackedRulePackMemberTagFilter}
+            onSetFacetScopes={setTrackedRulePackFacetScopes}
             onCopyMember={(member) => {
               // The editor lives on the Rules pane, so the copy opens there.
               navigate(buildRulesPath("scoring", "rules"));

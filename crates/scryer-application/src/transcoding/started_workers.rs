@@ -21,6 +21,7 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 
+use crate::reason_codes::StoredReason;
 use crate::transcoding::threads::ExecutorThreads;
 use crate::transcoding::workers::{
     ENROLMENT_TOKEN_LIFETIME, FfmpegSource, TranscodeWorker, WorkerEnrolment, enrolment_token_hash,
@@ -30,28 +31,26 @@ use crate::{AppError, AppResult, AppUseCase};
 
 /// Reason codes for serving a worker Scryer started.
 pub mod refusal {
-    /// Scryer's worker link is not up, so there is nothing to serve a
-    /// started worker on.
-    pub const LINK_DOWN: &str = "TRANSCODE_STARTED_WORKER_LINK_DOWN";
-    /// The worker's record was revoked; it is not started.
-    pub const REVOKED: &str = "TRANSCODE_STARTED_WORKER_REVOKED";
-    /// The worker presented a key other than the one its record keeps.
-    pub const KEY_MISMATCH: &str = "TRANSCODE_STARTED_WORKER_KEY_MISMATCH";
-    /// The worker speaks a link protocol Scryer does not.
-    pub const PROTOCOL_MISMATCH: &str = "TRANSCODE_STARTED_WORKER_PROTOCOL_MISMATCH";
-    /// The worker's link handshake failed for another reason.
-    pub const HANDSHAKE_FAILED: &str = "TRANSCODE_STARTED_WORKER_HANDSHAKE_FAILED";
-    /// There is no started worker with this executor id.
-    pub const NOT_FOUND: &str = "TRANSCODE_STARTED_WORKER_NOT_FOUND";
-
-    pub const ALL: &[&str] = &[
-        LINK_DOWN,
-        REVOKED,
-        KEY_MISMATCH,
-        PROTOCOL_MISMATCH,
-        HANDSHAKE_FAILED,
-        NOT_FOUND,
-    ];
+    crate::reason_codes! {
+        /// Why a worker Scryer started is not connected.
+        pub enum StartedWorkerReason {
+            /// Scryer's worker link is not up, so there is nothing to serve a
+            /// started worker on.
+            LinkDown => "TRANSCODE_STARTED_WORKER_LINK_DOWN",
+            /// The worker's record was revoked; it is not started.
+            Revoked => "TRANSCODE_STARTED_WORKER_REVOKED",
+            /// The worker presented a key other than the one its record keeps.
+            KeyMismatch => "TRANSCODE_STARTED_WORKER_KEY_MISMATCH",
+            /// The worker speaks a link protocol Scryer does not.
+            ProtocolMismatch => "TRANSCODE_STARTED_WORKER_PROTOCOL_MISMATCH",
+            /// The worker's link handshake failed for another reason.
+            HandshakeFailed => "TRANSCODE_STARTED_WORKER_HANDSHAKE_FAILED",
+            /// The worker did not answer on its link in time.
+            LinkTimeout => "TRANSCODE_STARTED_WORKER_LINK_TIMEOUT",
+            /// There is no started worker with this executor id.
+            NotFound => "TRANSCODE_STARTED_WORKER_NOT_FOUND",
+        }
+    }
 }
 
 /// The executor id of a worker Scryer starts: `<kind>:<id>`. An enrolled
@@ -150,13 +149,16 @@ impl StartedWorkerSeat {
 
 pub fn link_down() -> AppError {
     AppError::validation_refused(
-        refusal::LINK_DOWN,
+        refusal::StartedWorkerReason::LinkDown.code(),
         "The transcode worker link is not running, so a started worker cannot be served.",
     )
 }
 
 pub fn revoked() -> AppError {
-    AppError::validation_refused(refusal::REVOKED, "This worker was revoked.")
+    AppError::validation_refused(
+        refusal::StartedWorkerReason::Revoked.code(),
+        "This worker was revoked.",
+    )
 }
 
 impl AppUseCase {
@@ -248,7 +250,7 @@ impl AppUseCase {
         let workers = &self.services.config.transcode_workers;
         let Some(worker) = workers.get(executor_id).await? else {
             return Err(AppError::validation_refused(
-                refusal::NOT_FOUND,
+                refusal::StartedWorkerReason::NotFound.code(),
                 "There is no started worker to give a new key.",
             ));
         };
@@ -319,7 +321,7 @@ impl AppUseCase {
         let workers = &self.services.config.transcode_workers;
         match workers.get(executor_id).await? {
             None => Err(AppError::validation_refused(
-                refusal::NOT_FOUND,
+                refusal::StartedWorkerReason::NotFound.code(),
                 "There is no started worker to reset.",
             )),
             Some(worker) if worker.revoked_at.is_some() => Err(revoked()),
@@ -378,17 +380,31 @@ pub enum RunOnce<E> {
     /// a wait.
     Exited(E),
     /// The worker ended and must not be started again: the loop returns.
-    /// An exit whose reason is [`refusal::REVOKED`] or
-    /// [`refusal::KEY_MISMATCH`] is final either way.
+    /// An exit whose reason is [`refusal::StartedWorkerReason::Revoked`] or
+    /// [`refusal::StartedWorkerReason::KeyMismatch`] is final either way.
     Final(E),
+}
+
+crate::reason_union! {
+    /// Why a started worker's last run ended.
+    pub enum ExitReason {
+        /// A reason every started worker shares.
+        Started(refusal::StartedWorkerReason),
+        /// How the local worker's process ended.
+        Local(crate::transcoding::local_worker::LocalWorkerExit),
+        /// Why an SSH host's worker could not run.
+        SshWorker(crate::transcoding::ssh_workers::refusal::SshWorkerReason),
+        /// Why the SSH host could not be used.
+        SshHost(crate::transcoding::ssh_hosts::refusal::SshHostReason),
+    }
 }
 
 /// How one run of a started worker ended, as the loop reads it.
 pub trait StartedWorkerExit: std::fmt::Display + Send {
     /// The run's reason code, when it failed with one. A run that ended
-    /// with [`refusal::REVOKED`] or [`refusal::KEY_MISMATCH`] is never
+    /// with [`refusal::StartedWorkerReason::Revoked`] or [`refusal::StartedWorkerReason::KeyMismatch`] is never
     /// started again.
-    fn reason(&self) -> Option<&str>;
+    fn reason(&self) -> Option<StoredReason<ExitReason>>;
 }
 
 /// How a started worker is run: over an SSH session, as a child process, or
@@ -436,7 +452,7 @@ pub trait StartedWorkerRunner: Send + Sync + 'static {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct StartedWorkerState {
     /// The code of the last failed run; `None` after a clean end.
-    pub last_exit_reason: Option<String>,
+    pub last_exit_reason: Option<StoredReason<ExitReason>>,
     /// That failure's sentence, for people.
     pub last_exit_message: Option<String>,
     /// When the worker is started again, while Scryer waits to.
@@ -661,14 +677,16 @@ async fn run_started_worker_loop<R: StartedWorkerRunner + ?Sized>(
 ) {
     let mut backoff = FIRST_BACKOFF;
     // The last exit's reason: the same one again is logged at debug.
-    let mut last_reason: Option<String> = None;
+    let mut last_reason: Option<StoredReason<ExitReason>> = None;
     while !stop.is_cancelled() {
         seat.set_cpu_threads(runner.cpu_threads(seat).await);
         let started = tokio::time::Instant::now();
         match runner.run_once(seat, stop).await {
             RunOnce::Stopped => return,
-            RunOnce::Exited(exit) if !exit.reason().is_some_and(is_final_reason) => {
-                let reason = exit.reason().map(str::to_string);
+            RunOnce::Exited(exit)
+                if !exit.reason().is_some_and(|reason| is_final_reason(&reason)) =>
+            {
+                let reason = exit.reason();
                 if reason.is_some() && reason == last_reason {
                     debug!(worker_id = %seat.executor_id, exit = %exit, "a started transcode worker ended again for the same reason");
                 } else {
@@ -703,8 +721,13 @@ async fn run_started_worker_loop<R: StartedWorkerRunner + ?Sized>(
 /// A run that ended for this reason is never started again by the loop:
 /// the record was revoked, or it keeps another key until an administrator
 /// resets it.
-fn is_final_reason(reason: &str) -> bool {
-    reason == refusal::REVOKED || reason == refusal::KEY_MISMATCH
+fn is_final_reason(reason: &StoredReason<ExitReason>) -> bool {
+    matches!(
+        reason.known(),
+        Some(ExitReason::Started(
+            refusal::StartedWorkerReason::Revoked | refusal::StartedWorkerReason::KeyMismatch
+        ))
+    )
 }
 
 async fn copy_threads(
@@ -765,8 +788,8 @@ mod tests {
     }
 
     impl StartedWorkerExit for String {
-        fn reason(&self) -> Option<&str> {
-            self.strip_prefix("reason:")
+        fn reason(&self) -> Option<StoredReason<ExitReason>> {
+            self.strip_prefix("reason:").map(StoredReason::parse)
         }
     }
 
@@ -862,7 +885,10 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn a_revoked_or_mismatched_key_end_is_never_started_again() {
-        for reason in [refusal::REVOKED, refusal::KEY_MISMATCH] {
+        for reason in [
+            refusal::StartedWorkerReason::Revoked.code(),
+            refusal::StartedWorkerReason::KeyMismatch.code(),
+        ] {
             let seat =
                 StartedWorkerSeat::new("ssh:synthetic-host".into(), ExecutorThreads::Automatic);
             let end = format!("reason:{reason}");
@@ -950,7 +976,7 @@ mod tests {
     #[test]
     fn reason_codes_are_distinct_and_prefixed() {
         let mut seen = std::collections::HashSet::new();
-        for code in refusal::ALL {
+        for code in refusal::StartedWorkerReason::CODES {
             assert!(code.starts_with("TRANSCODE_STARTED_WORKER_"), "{code}");
             assert!(seen.insert(code), "{code} twice");
         }

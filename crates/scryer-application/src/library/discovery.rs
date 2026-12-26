@@ -5,7 +5,7 @@ use std::time::{Instant, UNIX_EPOCH};
 
 use super::*;
 use crate::disk::{Disk, DiskError, EntryKind, Listed, PathReading, Visited};
-use crate::library::linked_adoption::{self, LinkedFolder};
+use crate::library::linked_adoption::{self, LinkedFolder, LinkedFolderReason};
 #[cfg(test)]
 use crate::library_filename_parser::library_title_walk;
 #[cfg(test)]
@@ -103,7 +103,7 @@ pub(crate) struct TitleFolderBoundary {
     pub(crate) rejection: Option<String>,
     /// The reason code of a rejection a client tells apart; `None` for the
     /// plain boundary rejections.
-    pub(crate) rejection_code: Option<&'static str>,
+    pub(crate) rejection_code: Option<LinkedFolderReason>,
     pub(crate) evidence: Option<DiscoveredBoundaryEvidence>,
     /// Linked folders of this boundary, its own path first when it is one:
     /// converted into real folders of links once a title is matched to it.
@@ -386,7 +386,7 @@ impl DiscoveredBoundaryEvidence {
         ids: &[scryer_domain::ExternalId],
     ) -> AppResult<bool> {
         if self.path != path
-            || self.episodic != (*facet != MediaFacet::Movie)
+            || self.episodic != crate::facet_definition(facet).has_episodes
             || boundary_stamps(path, self.episodic).await.as_ref() != Some(&self.stamps)
         {
             return Ok(false);
@@ -405,7 +405,7 @@ impl DiscoveredBoundaryEvidence {
             })
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::MEDIA_IDENTITY_CONFLICTS_PROPOSED_TITLE_FOLDER,
+                crate::LibraryReason::MediaIdentityConflictsProposedTitleFolder,
                 "media identity conflicts with the proposed title folder",
             ));
         }
@@ -468,14 +468,10 @@ impl TitleFolderBoundaryPolicy {
             .filter(|path| Self::key_contains_folder(root_key, path))
             .collect();
         let mut other_roots: Vec<_> = app
-            .services
-            .catalog
-            .libraries
-            .list(None)
+            .all_library_root_paths()
             .await?
             .into_iter()
-            .flat_map(|library| library.roots)
-            .map(|root| stored_path_to_path_buf(&root.path))
+            .map(|root| stored_path_to_path_buf(&root))
             .filter(|path| Self::key_contains_folder(root_key, path))
             .collect();
         other_roots.extend(
@@ -604,7 +600,7 @@ pub(crate) async fn episode_folder_patterns(
     app: &AppUseCase,
     facet: &MediaFacet,
 ) -> AppResult<Vec<regex::Regex>> {
-    if *facet == MediaFacet::Movie {
+    if !crate::facet_definition(facet).has_episodes {
         return Ok(Vec::new());
     }
     let season = crate::library::rename::normalize_season_folder_template_or_default(
@@ -635,6 +631,9 @@ const MAX_UNOWNED_TITLE_DEPTH: usize = 8;
 struct BoundaryEvidence {
     has_media: bool,
     title: Option<String>,
+    /// IMDb, TMDB and TVDB, which give a title one id each. AniDB, AniList and
+    /// MyAnimeList give every cour its own, so different ones under one title
+    /// are no contradiction and are not compared here.
     ids: [Option<String>; 3],
     conflict: bool,
     names_differ: bool,
@@ -687,7 +686,8 @@ impl BoundaryEvidence {
     fn title_from_name(name: &str) -> Option<String> {
         #[cfg(test)]
         BOUNDARY_TITLE_PARSES.update(|count| count + 1);
-        crate::helpers::parse_usable_release_title(name)
+        let name = crate::library_filename_parser::strip_parser_unknown_id_tags(name);
+        crate::helpers::parse_usable_release_title(&name)
             .map(|parsed| crate::title_matching::canonical_lookup_key(&parsed.normalized_title))
             .filter(|title| !title.is_empty())
     }
@@ -1467,7 +1467,7 @@ async fn discover_title_folder_boundaries(
 ) -> AppResult<()> {
     if batch_size == 0 {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::BATCH_SIZE_OUT_OF_RANGE,
+            crate::LibraryReason::BatchSizeOutOfRange,
             "batch size must be positive",
         ));
     }
@@ -1475,7 +1475,7 @@ async fn discover_title_folder_boundaries(
         .canonicalize(&root)
         .await
         .map_err(|error| AppError::Repository(error.words().to_string()))?;
-    let episodic = policy.facet != MediaFacet::Movie;
+    let episodic = crate::facet_definition(&policy.facet).has_episodes;
     let ownership_index = FolderOwnershipIndex::new(&policy);
     let mut root_frame =
         BoundaryFrame::open(root, 0, false, false, episodic, false, false, true, cancel).await?;
@@ -1650,8 +1650,7 @@ async fn discover_title_folder_boundaries(
                 note_boundary_probe(&path, BoundaryProbe::Canonicalize);
                 match Disk::process().canonicalize(&path).await {
                     Err(error) => {
-                        rejection_code =
-                            Some(crate::error_reasons::library::LINKED_FOLDER_TARGET_UNAVAILABLE);
+                        rejection_code = Some(LinkedFolderReason::TargetUnavailable);
                         rejection = Some(format!(
                             "the folder this link points at cannot be read: {}",
                             error.words()
@@ -1669,9 +1668,7 @@ async fn discover_title_folder_boundaries(
                             }),
                         };
                         if linked_adoption::overlaps_a_root(&resolved, roots) {
-                            rejection_code = Some(
-                                crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_LIBRARY,
-                            );
+                            rejection_code = Some(LinkedFolderReason::TargetInLibrary);
                             rejection = Some(
                                 "linked folder points at a library root or a folder inside one"
                                     .to_owned(),
@@ -1682,9 +1679,7 @@ async fn discover_title_folder_boundaries(
                                 .as_ref()
                                 .is_some_and(|walked| walked.starts_with(&resolved))
                         }) {
-                            rejection_code = Some(
-                                crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_TITLE_FOLDER,
-                            );
+                            rejection_code = Some(LinkedFolderReason::TargetInTitleFolder);
                             rejection = Some(
                                 "linked folder points back at a folder that holds it".to_owned(),
                             );
@@ -1694,9 +1689,7 @@ async fn discover_title_folder_boundaries(
                                     .iter()
                                     .any(|frame| frame.resolved.as_ref() == Some(walked))
                         }) {
-                            rejection_code = Some(
-                                crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_TITLE_FOLDER,
-                            );
+                            rejection_code = Some(LinkedFolderReason::TargetInTitleFolder);
                             rejection = Some(
                                 "linked folder points at a folder another linked folder here already leads to"
                                     .to_owned(),
@@ -1788,9 +1781,7 @@ async fn discover_title_folder_boundaries(
                             rejection: Some(format!(
                                 "the folder this link points at cannot be read: {error}"
                             )),
-                            rejection_code: Some(
-                                crate::error_reasons::library::LINKED_FOLDER_TARGET_UNAVAILABLE,
-                            ),
+                            rejection_code: Some(LinkedFolderReason::TargetUnavailable),
                             linked: Vec::new(),
                         });
                     }
@@ -2072,7 +2063,7 @@ pub(crate) async fn ensure_title_boundary_holding_media_unless(
 
 pub(crate) fn existing_title_boundary_refusal() -> AppError {
     AppError::validation_refused(
-        crate::error_reasons::library::SELECTED_FOLDER_ORGANIZING_FOLDER_MIXED_TITLE_LAYOUT,
+        crate::LibraryReason::SelectedFolderOrganizingFolderMixedTitleLayout,
         "selected folder is an organizing folder or mixed title layout; select the title folder containing its media",
     )
 }
@@ -2090,7 +2081,7 @@ pub(crate) async fn ensure_folder_holds_no_child_titles(
     .await?;
     if content.has_child_titles {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::FOLDER_NOT_TITLE_BOUNDARY,
+            crate::LibraryReason::FolderNotTitleBoundary,
             "destination folder already contains other title folders; it is an organizing folder, not a title folder",
         ));
     }
@@ -2183,11 +2174,11 @@ async fn verify_scan_boundary(
             .is(crate::disk::EntryKind::Symlink)
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING,
+            crate::LibraryReason::LinkedFolderRequiresExplicitOwnershipResolutionBeforeScanning,
             "linked folder requires explicit ownership resolution before scanning",
         ));
     }
-    let episodic = *facet != MediaFacet::Movie;
+    let episodic = crate::facet_definition(facet).has_episodes;
     let cancel = tokio_util::sync::CancellationToken::new();
     timing.frames_opened += 1;
     let mut stack = vec![
@@ -2220,7 +2211,7 @@ async fn verify_scan_boundary(
                 .is_some_and(|identity| identity.conflicts_with(&owner.identity))
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::MEDIA_IDENTITY_CONFLICTS_PROPOSED_TITLE_FOLDER,
+                crate::LibraryReason::MediaIdentityConflictsProposedTitleFolder,
                 "media identity conflicts with the proposed title folder",
             ));
         }
@@ -2249,7 +2240,7 @@ async fn verify_scan_boundary(
             // refuses it.
             if kind.is_symlink() && !linked_adoption::linked_child_accepted(&child) {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING,
+                    crate::LibraryReason::LinkedFolderRequiresExplicitOwnershipResolutionBeforeScanning,
                     "linked folder requires explicit ownership resolution before scanning",
                 ));
             }
@@ -2259,7 +2250,7 @@ async fn verify_scan_boundary(
             let depth = frame.depth + 1;
             if depth > MAX_UNOWNED_TITLE_DEPTH {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::AUTOMATIC_TITLE_DISCOVERY_DEPTH_LIMIT_REACHED,
+                    crate::LibraryReason::AutomaticTitleDiscoveryDepthLimitReached,
                     "automatic title discovery depth limit reached",
                 ));
             }
@@ -2292,11 +2283,11 @@ async fn verify_scan_boundary(
                 continue;
             }
             if parent.part {
-                return Err(AppError::validation_refused(crate::error_reasons::library::DESTINATION_FOLDER_CONTAINS_INDEPENDENT_UNRESOLVED_TITLE_BOUNDARY, "destination folder contains an independent or unresolved title boundary"
+                return Err(AppError::validation_refused(crate::LibraryReason::DestinationFolderContainsIndependentUnresolvedTitleBoundary, "destination folder contains an independent or unresolved title boundary"
                         ));
             }
             if !episodic || !child.is_episode_container_of(parent, Some(&owner)) {
-                return Err(AppError::validation_refused(crate::error_reasons::library::DESTINATION_FOLDER_CONTAINS_INDEPENDENT_UNRESOLVED_TITLE_BOUNDARY, "destination folder contains an independent or unresolved title boundary"
+                return Err(AppError::validation_refused(crate::LibraryReason::DestinationFolderContainsIndependentUnresolvedTitleBoundary, "destination folder contains an independent or unresolved title boundary"
                         ));
             }
             parent.evidence.merge(child.evidence);
@@ -3178,8 +3169,10 @@ mod tests {
             .await
             .unwrap_err();
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::library::MEDIA_IDENTITY_CONFLICTS_PROPOSED_TITLE_FOLDER)
+            error
+                .validation_reason()
+                .and_then(crate::LibraryReason::parse),
+            Some(crate::LibraryReason::MediaIdentityConflictsProposedTitleFolder)
         );
     }
 
@@ -3216,8 +3209,9 @@ mod tests {
             verify_new_scan_title_boundary_with_evidence(&folder, &title, Some(&evidence))
                 .await
                 .unwrap_err()
-                .validation_reason(),
-            Some(crate::error_reasons::library::MEDIA_IDENTITY_CONFLICTS_PROPOSED_TITLE_FOLDER)
+                .validation_reason()
+                .and_then(crate::LibraryReason::parse),
+            Some(crate::LibraryReason::MediaIdentityConflictsProposedTitleFolder)
         );
     }
 
@@ -3281,8 +3275,9 @@ mod tests {
             )
             .await
             .unwrap_err()
-            .validation_reason(),
-            Some(crate::error_reasons::library::MEDIA_IDENTITY_CONFLICTS_PROPOSED_TITLE_FOLDER)
+            .validation_reason()
+            .and_then(crate::LibraryReason::parse),
+            Some(crate::LibraryReason::MediaIdentityConflictsProposedTitleFolder)
         );
     }
 
@@ -3367,7 +3362,10 @@ mod tests {
 
     /// The rejection a linked folder at `relative` under `root` gets.
     #[cfg(unix)]
-    fn linked_rejection(boundaries: &[TitleFolderBoundary], path: &Path) -> Option<&'static str> {
+    fn linked_rejection(
+        boundaries: &[TitleFolderBoundary],
+        path: &Path,
+    ) -> Option<LinkedFolderReason> {
         boundaries
             .iter()
             .find(|boundary| boundary.path == path)
@@ -3389,7 +3387,7 @@ mod tests {
             collect_nested_boundaries(&root, discovery_policy(MediaFacet::Movie)).await;
         assert_eq!(
             linked_rejection(&boundaries, &root.join("Film Beta (2021)")),
-            Some(crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_LIBRARY)
+            Some(LinkedFolderReason::TargetInLibrary)
         );
     }
 
@@ -3408,7 +3406,7 @@ mod tests {
             collect_nested_boundaries(&root, discovery_policy(MediaFacet::Series)).await;
         assert_eq!(
             linked_rejection(&boundaries, &root.join("Show Theta/Again")),
-            Some(crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_TITLE_FOLDER),
+            Some(LinkedFolderReason::TargetInTitleFolder),
             "{boundaries:?}"
         );
     }
@@ -3449,7 +3447,7 @@ mod tests {
         std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).unwrap();
         assert!(failed.is_none(), "{failed:?}");
         let unavailable = linked_rejection(&entries, &root.join("Film Gamma (2022)"))
-            == Some(crate::error_reasons::library::LINKED_FOLDER_TARGET_UNAVAILABLE);
+            == Some(LinkedFolderReason::TargetUnavailable);
         assert_eq!(unavailable, unreadable, "{entries:?}");
         assert!(
             entries
@@ -5115,6 +5113,8 @@ mod tests {
     fn derive_movie_probe_path_ignores_stale_folder_path_from_other_root() {
         let root = Path::new("/Volumes/Media/Movies");
         let title = Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-1".into(),
             name: "Existing Movie".into(),
             facet: MediaFacet::Movie,
@@ -5287,7 +5287,9 @@ mod tests {
         let discovered = (probes_for(&beta), probes_for(&gamma));
         let before = (probes_for(&beta), probes_for(&gamma));
         let conflict = Err(
-            crate::error_reasons::library::MEDIA_IDENTITY_CONFLICTS_PROPOSED_TITLE_FOLDER.into(),
+            crate::LibraryReason::MediaIdentityConflictsProposedTitleFolder
+                .code()
+                .into(),
         );
         for (folder, name, id, expected) in [
             (&beta, "Show Beta", "111", Ok(())),
@@ -5472,7 +5474,11 @@ mod tests {
                 &[]
             )
             .await,
-            Err(crate::error_reasons::library::DESTINATION_FOLDER_CONTAINS_INDEPENDENT_UNRESOLVED_TITLE_BOUNDARY.into())
+            Err(
+                crate::LibraryReason::DestinationFolderContainsIndependentUnresolvedTitleBoundary
+                    .code()
+                    .into()
+            )
         );
     }
 
@@ -5548,7 +5554,11 @@ mod tests {
 
         assert_eq!(
             scan_verify_outcome(&link, "Film Kappa", MediaFacet::Movie, &[]).await,
-            Err(crate::error_reasons::library::LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING.into())
+            Err(
+                crate::LibraryReason::LinkedFolderRequiresExplicitOwnershipResolutionBeforeScanning
+                    .code()
+                    .into()
+            )
         );
         assert_eq!(
             linked_adoption::adopting(
@@ -5627,7 +5637,11 @@ mod tests {
                 &[]
             )
             .await,
-            Err(crate::error_reasons::library::LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING.into())
+            Err(
+                crate::LibraryReason::LinkedFolderRequiresExplicitOwnershipResolutionBeforeScanning
+                    .code()
+                    .into()
+            )
         );
         assert_eq!(
             linked_adoption::adopting(
@@ -5819,7 +5833,8 @@ mod tests {
             scan_verify_outcome(&kappa, "Show Kappa", MediaFacet::Series, &[("tvdb", "999")]).await,
             if resolves {
                 Err(
-                    crate::error_reasons::library::MEDIA_IDENTITY_CONFLICTS_PROPOSED_TITLE_FOLDER
+                    crate::LibraryReason::MediaIdentityConflictsProposedTitleFolder
+                        .code()
                         .into(),
                 )
             } else {

@@ -796,7 +796,9 @@ pub(super) fn find_completed_download_in_lookup(
 
     match (canonical_download_id, canonical, legacy) {
         (Some(canonical_download_id), Some(canonical), Some(legacy)) => {
-            if serde_json::to_vec(&canonical).ok() != serde_json::to_vec(&legacy).ok() {
+            if scryer_codec::json::to_vec(&canonical).ok()
+                != scryer_codec::json::to_vec(&legacy).ok()
+            {
                 tracing::warn!(
                     target: "download_identity_resolver",
                     canonical_download_id = %canonical_download_id,
@@ -888,7 +890,7 @@ pub(super) async fn maybe_resolve_title_from_completed_download(
             matcher
                 .resolve_episode(
                     &parsed,
-                    td.client_item.facet.as_deref().or(td.facet.as_deref()),
+                    td.client_item.facet.as_deref().or(td.facet.as_stored()),
                 )
                 .await
         } else {
@@ -921,7 +923,7 @@ pub(super) async fn maybe_resolve_title_from_completed_download(
 
             clear_id_only_conflict(td);
             td.title_id = Some(resolved.title.id.clone());
-            td.facet = Some(resolved.title.facet.as_str().to_string());
+            td.facet = crate::RecordedFacet::from(&resolved.title.facet);
             td.source_title = Some(release_title);
             if td.match_type != TitleMatchType::IdOnly {
                 td.match_type = resolved.match_type;
@@ -945,16 +947,14 @@ pub(super) fn with_tracked_metadata(
     td: &TrackedDownload,
     mut completed: CompletedDownload,
 ) -> CompletedDownload {
-    upsert_parameter(
-        &mut completed.parameters,
-        "*scryer_title_id",
-        td.title_id.clone().unwrap_or_default(),
-    );
-    upsert_parameter(
-        &mut completed.parameters,
-        "*scryer_facet",
-        td.facet.clone().unwrap_or_default(),
-    );
+    // A fact the tracked download does not have is not written: the download
+    // keeps whatever the client reported, or none.
+    if let Some(title_id) = td.title_id.clone() {
+        upsert_parameter(&mut completed.parameters, "*scryer_title_id", title_id);
+    }
+    if let Some(facet) = td.facet.to_stored() {
+        upsert_parameter(&mut completed.parameters, "*scryer_facet", facet);
+    }
     completed
 }
 

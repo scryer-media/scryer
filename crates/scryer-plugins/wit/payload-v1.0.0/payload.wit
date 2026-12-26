@@ -1,0 +1,203 @@
+package scryer:payload@1.0.0;
+
+/// Content the host keeps while a plugin works on it.
+///
+/// A torrent, an NZB, a subtitle or an image does not have to cross into the
+/// guest and back. The host holds it, and the two sides name it by a number:
+///
+/// - **Into the plugin.** A request names content the host already holds. The
+///   guest reads what it needs of it, or has it sent as part of an HTTP body.
+/// - **Out of the plugin.** `http` leaves the response body on the host and
+///   returns its number. Content the guest makes itself is written piece by
+///   piece with `create` and `append`. The reply then names the number instead
+///   of carrying the bytes.
+///
+/// Every family's contract imports this same interface. A plugin that uses it
+/// declares `host_held_payload` in its descriptor's capabilities; for any other
+/// plugin, and in an operation that takes no payload, every call answers
+/// `not-available` and nothing is held.
+///
+/// A number is valid for one operation. When the operation ends, the host takes
+/// the payloads the reply names and drops the rest. Numbers are never reused
+/// within an operation, so a released one stays unknown.
+///
+/// All payloads of one operation together are bounded by the size the host
+/// accepts for that family.
+interface held {
+  type payload-id = u32;
+
+  record header {
+    name: string,
+    value: string,
+  }
+
+  /// One piece of a request body. Pieces are sent in order with nothing
+  /// between them.
+  variant part {
+    /// Bytes the guest supplies: a form field, a multipart boundary, the JSON
+    /// or XML around a payload.
+    bytes(list<u8>),
+    /// A payload as it is.
+    payload(payload-id),
+    /// A payload in base64: the standard alphabet, padded, no line breaks.
+    payload-base64(payload-id),
+  }
+
+  record http-request {
+    method: string,
+    url: string,
+    /// The host sets `content-length` from the body and ignores one supplied
+    /// here.
+    headers: list<header>,
+    /// Empty sends no body.
+    body: list<part>,
+    /// The largest response body wanted. The host's own bound applies as well,
+    /// and is the only one when this is absent.
+    max-response-bytes: option<u64>,
+  }
+
+  /// A response whose body stayed on the host. Every status has a body, which
+  /// may be empty, so an error page can be read before the payload is used.
+  record http-response {
+    status: u16,
+    headers: list<header>,
+    body: payload-id,
+    length: u64,
+  }
+
+  record size-refusal {
+    size: u64,
+    limit: u64,
+  }
+
+  variant payload-error {
+    /// The plugin does not declare `host_held_payload`, or this operation takes
+    /// no payload.
+    not-available,
+    /// No payload has this number.
+    unknown-payload,
+    /// The payload can no longer be written: it has been sent, or it is a
+    /// response body or content the host supplied.
+    read-only,
+    /// The payloads of this operation would exceed the host's bound, in bytes.
+    too-large(u64),
+    /// Too many payloads at once. `release` the ones no longer needed.
+    too-many,
+  }
+
+  variant http-error {
+    /// A part or the response body could not be held.
+    payload(payload-error),
+    /// The body names one payload more than once.
+    repeated-payload,
+    /// The URL, the headers and the `bytes` parts together are too large.
+    /// Payloads do not count towards this. Sending the same request again
+    /// cannot succeed.
+    request-too-large(size-refusal),
+    /// The response body exceeds this many bytes.
+    response-too-large(u64),
+    /// The method, the URL or a header is not valid. Sending the same request
+    /// again cannot succeed.
+    invalid-request,
+    /// The plugin may not reach this host.
+    forbidden-origin,
+    /// The route the operator chose for this traffic cannot carry the request
+    /// now: the proxy is disabled, or it does not take this method.
+    route-unavailable,
+    /// The server redirected too often or to an address that is not valid.
+    redirect-failed,
+    /// The operation's time is used up.
+    timeout,
+    /// The host stopped the operation.
+    cancelled,
+    /// A request limit the operator set for this service is reached.
+    quota-refused,
+    /// Too many requests are in flight.
+    capacity,
+    /// No response came back.
+    transport,
+  }
+
+  /// The size of a payload in bytes.
+  length: func(payload: payload-id) -> result<u64, payload-error>;
+
+  /// Up to `length` bytes from `offset`, and at most 1 MiB in one call. A list
+  /// shorter than `length` does not mark the end. An empty one does.
+  read: func(payload: payload-id, offset: u64, length: u32) -> result<list<u8>, payload-error>;
+
+  /// A new, empty payload to write to.
+  create: func() -> result<payload-id, payload-error>;
+
+  /// Add bytes at the end of a payload made with `create`.
+  append: func(payload: payload-id, bytes: list<u8>) -> result<_, payload-error>;
+
+  /// Drop a payload the reply will not name. An unknown number is ignored.
+  release: func(payload: payload-id);
+
+  /// Perform one HTTP request and keep the response body on the host.
+  ///
+  /// The same allowed hosts, proxy, redirect rules, request accounting and
+  /// deadline apply as for the family's other `http` function. The request body
+  /// goes out in pieces with an exact `content-length`.
+  http: async func(request: http-request) -> result<http-response, http-error>;
+}
+
+/// Host-owned archive extraction on payloads: a subtitle pack is opened without
+/// the archive or its files passing through the plugin.
+///
+/// Available where the family's contract imports it and the operation has
+/// payloads.
+interface archive {
+  use held.{payload-id, payload-error};
+
+  enum format {
+    rar,
+    zip,
+    seven-zip,
+    xz,
+  }
+
+  record extract-request {
+    /// The archive. It stays held, and is released like any other payload.
+    archive: payload-id,
+    format: format,
+    /// The archive's name, for extractors that go by it.
+    filename: option<string>,
+    password: option<string>,
+  }
+
+  /// One extracted file. Its content is a payload that cannot be written.
+  record extracted-file {
+    /// The path within the archive, with `/` between its parts.
+    path: string,
+    content: payload-id,
+    length: u64,
+  }
+
+  variant extract-error {
+    /// The archive or an extracted file could not be held. The files count
+    /// towards the bound on this operation's payloads together with the
+    /// archive: `too-large` when they do not fit.
+    payload(payload-error),
+    /// The archive has more than this many files.
+    too-many-files(u32),
+    /// No installed extractor handles the format, or not this archive of it.
+    unsupported,
+    password-required,
+    password-invalid,
+    /// The extractor refused the archive. The same call cannot succeed.
+    refused,
+    /// The extraction did not finish. It may on another attempt.
+    failed,
+  }
+
+  /// Extract every regular file of an archive, ordered by path. Links are left
+  /// out. When this fails, no file of the archive is held.
+  extract: async func(request: extract-request) -> result<list<extracted-file>, extract-error>;
+}
+
+/// What a host binds to serve the interfaces. No plugin implements this world.
+world held-payloads {
+  import held;
+  import archive;
+}

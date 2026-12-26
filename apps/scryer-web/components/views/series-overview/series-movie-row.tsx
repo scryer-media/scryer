@@ -12,6 +12,7 @@ import {
 import { SearchResultBuckets } from "@/components/common/release-search-results";
 import { InteractiveSearchDialog } from "@/components/common/interactive-search-dialog";
 import { TitleSearchDownloadClientNotice } from "@/components/common/title-search-download-client-notice";
+import { ITEM_MENU_HOLD_CLASS } from "@/components/ui/item-menu";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { Release } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -43,6 +44,13 @@ import {
 import type { SameFilmPlace } from "@/lib/utils/same-film";
 import { FilmFileLinkControl } from "@/components/common/film-file-link-control";
 import type { SameFilmPairing } from "@/lib/types/titles";
+import {
+  joinMenuGroups,
+  openMenuEntries,
+  seriesMenuItemKey,
+  useRegisterSeriesItemMenu,
+  type RegisterSeriesItemMenu,
+} from "./series-item-menu";
 
 export type SeriesMovieTimelineContentProps = {
   link: SeriesMovieLink;
@@ -86,6 +94,8 @@ export type SeriesMovieTimelineContentProps = {
   sameFilmPairings?: readonly SameFilmPairing[];
   /** Reloads the series after a file is shared or stops being shared; present when the viewer manages it. */
   onFilmLinkChanged?: () => Promise<void> | void;
+  /** Hands this row's menu to the screen, whose gesture opens it. */
+  registerItemMenu?: RegisterSeriesItemMenu;
 };
 
 function SeriesMovieTimelineContent({
@@ -266,6 +276,7 @@ export function SeriesMovieTimelineSection(
     onAutoSearchSeriesMovie,
     onRunSeriesMovieSearch,
     onSetSeriesMovieMonitored,
+    registerItemMenu,
   } = props;
   const t = useTranslate();
   const Chevron = expanded ? ChevronDown : ChevronRight;
@@ -291,37 +302,72 @@ export function SeriesMovieTimelineSection(
     }
   }, [expanded, loadSeriesMovieDetail]);
 
-  const handleToggleSeriesMovieMonitored = React.useCallback(
-    (event: React.MouseEvent<HTMLButtonElement>) => {
-      event.stopPropagation();
-      if (!onSetSeriesMovieMonitored) {
-        return;
-      }
+  const handleToggleSeriesMovieMonitored = React.useCallback(() => {
+    if (!onSetSeriesMovieMonitored) {
+      return;
+    }
 
-      setSeriesMovieToggling(true);
-      onSetSeriesMovieMonitored(link.id, !link.monitored).finally(() =>
-        setSeriesMovieToggling(false),
-      );
-    },
-    [link.id, link.monitored, onSetSeriesMovieMonitored],
-  );
+    setSeriesMovieToggling(true);
+    onSetSeriesMovieMonitored(link.id, !link.monitored).finally(() =>
+      setSeriesMovieToggling(false),
+    );
+  }, [link.id, link.monitored, onSetSeriesMovieMonitored]);
 
-  const handleAutoSearch = React.useCallback(
-    (event: React.MouseEvent<HTMLButtonElement>) => {
-      event.stopPropagation();
-      onAutoSearchSeriesMovie?.(link);
-    },
-    [link, onAutoSearchSeriesMovie],
-  );
+  const handleAutoSearch = React.useCallback(() => {
+    onAutoSearchSeriesMovie?.(link);
+  }, [link, onAutoSearchSeriesMovie]);
 
-  const handleInteractiveSearch = React.useCallback(
-    (event: React.MouseEvent<HTMLButtonElement>) => {
-      event.stopPropagation();
-      setSearchOpen(true);
-      onRunSeriesMovieSearch?.(link);
-    },
-    [link, onRunSeriesMovieSearch],
-  );
+  const handleInteractiveSearch = React.useCallback(() => {
+    setSearchOpen(true);
+    onRunSeriesMovieSearch?.(link);
+  }, [link, onRunSeriesMovieSearch]);
+
+  const headerId = selectorId("series-overview-series-movie-toggle", link.id);
+  const menuItemKey = seriesMenuItemKey("series-movie", link.id);
+  useRegisterSeriesItemMenu(registerItemMenu, menuItemKey, {
+    name: link.movie.title,
+    openerId: headerId,
+    contents: () => ({
+      heading: link.movie.title,
+      entries: joinMenuGroups([
+        openMenuEntries(t, expanded, onToggle),
+        [
+          {
+            kind: "action",
+            id: "monitor",
+            label: t("title.seriesMovieMonitored"),
+            icon: link.monitored ? Eye : EyeOff,
+            disabled: !onSetSeriesMovieMonitored || seriesMovieToggling,
+            onSelect: handleToggleSeriesMovieMonitored,
+          },
+          ...(onAutoSearchSeriesMovie
+            ? [
+                {
+                  kind: "action",
+                  id: "auto-search",
+                  label: t("title.queueLatest"),
+                  icon: Zap,
+                  disabled: autoSearchLoading,
+                  onSelect: handleAutoSearch,
+                } as const,
+              ]
+            : []),
+          ...(onRunSeriesMovieSearch
+            ? [
+                {
+                  kind: "action",
+                  id: "interactive-search",
+                  label: t("title.searchReleasesAction"),
+                  icon: Search,
+                  disabled: searchLoading,
+                  onSelect: handleInteractiveSearch,
+                } as const,
+              ]
+            : []),
+        ],
+      ]),
+    }),
+  });
 
   return (
     <div
@@ -332,6 +378,8 @@ export function SeriesMovieTimelineSection(
       className="overflow-hidden rounded-lg border border-border bg-background/40"
     >
       <div
+        id={headerId}
+        data-series-menu-item={registerItemMenu ? menuItemKey : undefined}
         role="button"
         tabIndex={0}
         aria-expanded={expanded}
@@ -348,6 +396,7 @@ export function SeriesMovieTimelineSection(
         className={cn(
           "flex w-full cursor-pointer flex-wrap items-center justify-between gap-3 bg-card/60 px-4 py-2 text-left transition hover:bg-accent/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--scry-focus)]",
           expanded ? "rounded-t-[inherit]" : "rounded-[inherit]",
+          registerItemMenu && ITEM_MENU_HOLD_CLASS,
         )}
       >
         <div className="flex min-w-0 items-center gap-2">
@@ -356,13 +405,16 @@ export function SeriesMovieTimelineSection(
             disabled={!onSetSeriesMovieMonitored || seriesMovieToggling}
             aria-label={t("title.seriesMovieMonitored")}
             className={cn(
-              "inline-flex size-6 shrink-0 items-center justify-center rounded transition-colors",
+              "touch-target inline-flex size-6 shrink-0 items-center justify-center rounded transition-colors",
               seriesMovieToggling && "opacity-50",
               link.monitored
                 ? "text-[var(--scry-success-text-soft)]"
                 : "text-muted-foreground/60",
             )}
-            onClick={handleToggleSeriesMovieMonitored}
+            onClick={(event) => {
+              event.stopPropagation();
+              handleToggleSeriesMovieMonitored();
+            }}
           >
             {link.monitored ? (
               <Eye className="size-5" />
@@ -373,7 +425,7 @@ export function SeriesMovieTimelineSection(
           <Chevron className="h-4 w-4 shrink-0 text-muted-foreground" />
           <Film className="h-4 w-4 shrink-0 text-muted-foreground" />
           <div className="flex min-w-0 items-center gap-1.5">
-            <p className="truncate text-sm font-semibold text-foreground">
+            <p className="truncate text-sm font-semibold text-foreground max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere]">
               {link.movie.title}
             </p>
             {(props.sameFilmPlaces?.length ?? 0) > 0 ? (
@@ -399,7 +451,10 @@ export function SeriesMovieTimelineSection(
               <EpisodeTableActionButton
                 id={seriesOverviewSeriesMovieAutoSearchId(link.id)}
                 tone="auto"
-                onClick={handleAutoSearch}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  handleAutoSearch();
+                }}
                 disabled={autoSearchLoading}
                 label={t("title.queueLatest")}
                 tooltip={t("help.autoSearchTooltip")}
@@ -416,7 +471,10 @@ export function SeriesMovieTimelineSection(
               <EpisodeTableActionButton
                 id={seriesOverviewSeriesMovieInteractiveSearchId(link.id)}
                 tone="search"
-                onClick={handleInteractiveSearch}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  handleInteractiveSearch();
+                }}
                 disabled={searchLoading}
                 label={t("title.searchReleasesAction")}
                 tooltip={t("help.interactiveSearchTooltip")}

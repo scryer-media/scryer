@@ -1385,7 +1385,7 @@ async fn graphql_introspection_exposes_core_graph_relationship_fields() {
             "SUPERSEDED",
             "EXPIRED",
             "DISMISSED",
-            // Pillar A3: a candidate parked because the canonical title is
+            // A candidate parked because the canonical title is
             // ambiguous. No delay timer, resolved only by grab-now / dismiss.
             "NEEDS_REVIEW",
         ]
@@ -1398,6 +1398,8 @@ async fn graphql_traverses_core_graph_relationships() {
     let media_root = tempfile::tempdir().expect("media root tempdir");
 
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: Id::new().0,
         name: "Graph Traversal Show".to_string(),
         facet: MediaFacet::Series,
@@ -1565,9 +1567,12 @@ async fn graphql_traverses_core_graph_relationships() {
         candidate_score: 90,
         current_score: Some(120),
         score_delta: Some(-30),
-        explanation_json: Some(scryer_application::ReleaseDecisionExplanation::from_value(
-            &json!({ "auto_decision": { "decided_by": "quality_tier" } }),
-        )),
+        explanation_json: Some(
+            scryer_codec::json::from_str::<scryer_application::ReleaseDecisionExplanation>(
+                r#"{"auto_decision":{"decided_by":"quality_tier"}}"#,
+            )
+            .expect("an explanation"),
+        ),
         created_at: "2026-03-20T00:04:00Z".to_string(),
     };
     let decision_store =
@@ -1984,6 +1989,8 @@ async fn graphql_wanted_latest_decision_explanation_follows_the_selection() {
     let title = ctx
         .titles
         .create(Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: Id::new().0,
             name: "Selection Probe Film".to_string(),
             facet: MediaFacet::Movie,
@@ -2064,9 +2071,12 @@ async fn graphql_wanted_latest_decision_explanation_follows_the_selection() {
         candidate_score: 90,
         current_score: None,
         score_delta: None,
-        explanation_json: Some(scryer_application::ReleaseDecisionExplanation::from_value(
-            &json!({ "auto_decision": { "decided_by": "quality_tier" } }),
-        )),
+        explanation_json: Some(
+            scryer_codec::json::from_str::<scryer_application::ReleaseDecisionExplanation>(
+                r#"{"auto_decision":{"decided_by":"quality_tier"}}"#,
+            )
+            .expect("an explanation"),
+        ),
         created_at: "2026-03-20T00:04:00Z".to_string(),
     };
     scryer_infrastructure_library::media::libraries::state_store::WantedStore::new(
@@ -2660,6 +2670,7 @@ async fn graphql_download_import_exposes_background_import_blocked_state_from_ca
     let source_dir = tempfile::tempdir().expect("source tempdir");
     std::fs::write(source_dir.path().join("fixture.mkv"), b"video").expect("write fixture video");
     let item = DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -2684,6 +2695,7 @@ async fn graphql_download_import_exposes_background_import_blocked_state_from_ca
         import_transfer_started_at: None,
         import_transfer_updated_at: None,
         size_bytes: Some(5),
+        downloaded_bytes: None,
         remaining_seconds: Some(0),
         queued_at: Some(Utc::now().to_rfc3339()),
         last_updated_at: Some(Utc::now().to_rfc3339()),
@@ -3852,6 +3864,7 @@ async fn drive_unlinked_completed_grab(with_identity: bool, staged: u8) -> Optio
     let source_dir = tempfile::tempdir().expect("source tempdir");
     std::fs::write(source_dir.path().join("fixture.mkv"), b"video").expect("write fixture video");
     let item = DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -3873,6 +3886,7 @@ async fn drive_unlinked_completed_grab(with_identity: bool, staged: u8) -> Optio
         import_transfer_started_at: None,
         import_transfer_updated_at: None,
         size_bytes: Some(5),
+        downloaded_bytes: None,
         remaining_seconds: Some(0),
         queued_at: Some(Utc::now().to_rfc3339()),
         last_updated_at: Some(Utc::now().to_rfc3339()),

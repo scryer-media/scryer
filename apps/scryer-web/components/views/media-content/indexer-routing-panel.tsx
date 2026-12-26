@@ -6,10 +6,8 @@ import { ChevronDown, ChevronUp, SlidersVertical } from "lucide-react";
 import { IndexerCategoryPicker } from "./indexer-category-picker";
 import type { ViewCategoryId } from "./indexer-category-picker";
 import { getDefaultIndexerRouting } from "@/lib/constants/indexers";
-import type {
-  IndexerCategoryRoutingSettings,
-  IndexerRecord,
-} from "@/lib/types";
+import type { IndexerCategoryRoutingSettings } from "@/lib/types";
+import type { RoutingIndexer } from "@/lib/utils/indexer-routing";
 import { useTranslate } from "@/lib/context/translate-context";
 import { selectorId } from "@/lib/utils/dom-ids";
 import type { BoxedActionButtonTone } from "@/lib/utils/action-button-styles";
@@ -36,7 +34,7 @@ function IndexerRoutingActionButton({
 type IndexerRoutingPanelProps = {
   scopeLabel: string;
   activeQualityScopeId: ViewCategoryId;
-  indexers: IndexerRecord[];
+  indexers: RoutingIndexer[];
   activeScopeIndexerRouting: IndexerRoutingRecord;
   activeScopeIndexerRoutingOrder: string[];
   indexerRoutingLoading: boolean;
@@ -80,7 +78,7 @@ export const IndexerRoutingPanel = React.memo(function IndexerRoutingPanel({
   return (
     <section
       id="indexer-routing-panel"
-      className="rounded-[16px] border border-[var(--scry-border)] bg-[var(--scry-surf)] p-5 sm:p-6"
+      className="rounded-[16px] border border-[var(--scry-border)] bg-[var(--scry-surf)] p-3 sm:p-6"
     >
       <div className="flex items-center gap-2.5">
         <SlidersVertical className="h-[17px] w-[17px] text-[var(--scry-accent-text)]" />

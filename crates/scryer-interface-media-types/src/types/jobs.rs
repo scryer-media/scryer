@@ -1,10 +1,7 @@
 use super::{LibraryScanSummaryPayload, Long, MediaFacetValue};
-use async_graphql::{
-    ComplexObject, Context, Enum, ID, InputObject, Json, Result as GqlResult, SimpleObject,
-};
 use chrono::{DateTime, Utc};
-use scryer_interface_core::{
-    actor_from_ctx, app_from_ctx, loaders::loaders_from_ctx, to_gql_error,
+use graphql_turbo::{
+    ComplexObject, Context, Enum, ID, InputObject, Json, Result as GqlResult, SimpleObject,
 };
 
 /// Stable key identifying a scheduled or manually triggered job.
@@ -27,6 +24,8 @@ pub enum JobKeyValue {
     RssSync,
     /// Subtitle search.
     SubtitleSearch,
+    /// The nightly OCR of image subtitles for files waiting for it.
+    SubtitleOcrBacklog,
     /// Plugin registry refresh.
     PluginRegistryRefresh,
     /// Housekeeping work.
@@ -152,6 +151,50 @@ pub enum JobScheduleKindValue {
     WeeklyAtTime,
 }
 
+/// What decides when a built-in job runs. The numbers it needs are in the
+/// other fields of the schedule.
+#[derive(Enum, Copy, Clone, Debug, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum JobScheduleBasisValue {
+    /// Runs only when someone starts it.
+    Manual,
+    /// Runs every `intervalSeconds`, inside `window` when there is one.
+    FixedInterval,
+    /// The scheduler paces each indexer, aiming at `intervalSeconds`.
+    IndexerPaced,
+    /// Runs on the interval in the subtitle settings.
+    SubtitleSettings,
+    /// Runs daily at the start time, and for the run length, in the OCR settings.
+    OcrSettings,
+    /// Runs daily at the time in the backup settings.
+    BackupSettings,
+    /// Runs daily inside `window`.
+    DailyWindow,
+    /// Runs as part of every RSS sync.
+    RssSync,
+    /// Runs when the discovery evaluator asks for it, and at least every
+    /// `intervalSeconds`.
+    DiscoveryEvaluator,
+    /// Runs on the interval in the overlay sync settings, inside `window`.
+    OverlaySettings,
+}
+
+/// Why a built-in job is waiting instead of running.
+#[derive(Enum, Copy, Clone, Debug, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum JobWaitReasonValue {
+    /// Waiting for the nightly window to open.
+    NightlyWindow,
+    /// Waiting for library scans to finish.
+    LibraryScans,
+    /// Waiting for work to become pending.
+    PendingWork,
+    /// Waiting a minute to try again after an error.
+    RetryAfterError,
+    /// Waiting for the next window or new work after repeated errors.
+    RepeatedErrors,
+}
+
 /// Source that started a job run.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
@@ -257,20 +300,6 @@ pub struct TranscodeJobFactPayload {
     pub values: Vec<String>,
 }
 
-impl From<scryer_application::RefusalFact> for TranscodeJobFactPayload {
-    fn from(fact: scryer_application::RefusalFact) -> Self {
-        let (value, values) = match fact.value {
-            scryer_application::RefusalFactValue::Text(value) => (Some(value), Vec::new()),
-            scryer_application::RefusalFactValue::List(values) => (None, values),
-        };
-        Self {
-            key: fact.key.to_string(),
-            value,
-            values,
-        }
-    }
-}
-
 /// Where a transcode run's source is read from.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
@@ -319,6 +348,8 @@ pub enum ServiceKeyValue {
     SubtitleSchedule,
     /// Starts the automatic backup when it is due.
     AutoBackupSchedule,
+    /// Starts the nightly image subtitle OCR when it is due.
+    SubtitleOcrSchedule,
     /// Starts scheduled user scripts.
     CustomJobSchedule,
     /// Runs queued manual imports.
@@ -422,6 +453,8 @@ pub enum LibraryScanModeValue {
     Full,
     /// Add newly discovered content without a full reconciliation.
     Additive,
+    /// The stored mode is one this version does not know.
+    Unknown,
 }
 
 /// Lifecycle state of a library scan.
@@ -440,6 +473,8 @@ pub enum LibraryScanStatusValue {
     Warning,
     /// Scan failed.
     Failed,
+    /// Scan ended, and its stored outcome is one this version does not know.
+    Unknown,
 }
 
 /// Counts for one phase of a library scan.
@@ -488,6 +523,24 @@ pub struct LibraryScanProgressPayload {
     pub summary: Option<LibraryScanSummaryPayload>,
 }
 
+/// Hours of the day a scheduled job is held to, in the host's local time.
+#[derive(SimpleObject, Clone, Debug, Eq, PartialEq)]
+pub struct JobScheduleWindowPayload {
+    /// Host-local time the window opens, as 24-hour `HH:MM`.
+    pub start_time_local: String,
+    /// Host-local time the window closes, as 24-hour `HH:MM`.
+    pub end_time_local: String,
+}
+
+/// The host's clock when a job was listed.
+#[derive(SimpleObject, Clone, Debug, Eq, PartialEq)]
+pub struct JobHostClockPayload {
+    /// The time on the host as a UTC timestamp.
+    pub now: DateTime<Utc>,
+    /// Minutes the host's local time is ahead of UTC; negative when behind.
+    pub utc_offset_minutes: i32,
+}
+
 /// Schedule details for a job definition.
 #[derive(SimpleObject, Clone)]
 pub struct JobScheduleInfoPayload {
@@ -499,6 +552,14 @@ pub struct JobScheduleInfoPayload {
     pub interval_seconds: Option<i32>,
     /// Initial delay in seconds, or null when not applicable.
     pub initial_delay_seconds: Option<i32>,
+    /// What decides when a built-in job runs, or null for a user-defined job,
+    /// whose own schedule says so.
+    pub basis: Option<JobScheduleBasisValue>,
+    /// Host-local hours scheduled runs are held to, or null when they may
+    /// start at any hour.
+    pub window: Option<JobScheduleWindowPayload>,
+    /// The host's clock, or null when the schedule is not worded against it.
+    pub host_clock: Option<JobHostClockPayload>,
     /// Next scheduled run as a UTC timestamp, or null when no run is scheduled.
     pub next_run_at: Option<DateTime<Utc>>,
     /// UTC time the scheduler last visited the job and found nothing to do, so
@@ -531,6 +592,9 @@ pub struct JobDefinitionPayload {
     pub manual_trigger_allowed: bool,
     /// Whether the run reports library-scan progress.
     pub uses_library_scan_progress: bool,
+    /// Why the job is waiting instead of running, or null when it is running or
+    /// does not report it.
+    pub wait_reason: Option<JobWaitReasonValue>,
     /// Configured schedule details.
     pub schedule: JobScheduleInfoPayload,
 }
@@ -561,12 +625,14 @@ pub struct JobRunPayload {
     /// UTC completion time, or null while the run is active.
     pub completed_at: Option<DateTime<Utc>>,
     /// Structured result summary, or null before completion or when unavailable.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub summary_json: Option<Json<serde_json::Value>>,
     /// Human-readable result summary, or null when unavailable.
     pub summary_text: Option<String>,
     /// Failure detail, or null when the run has not failed.
     pub error_text: Option<String>,
     /// Structured progress data, or null when the job does not expose it.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub progress_json: Option<Json<serde_json::Value>>,
     /// Library-scan progress, or null for jobs without scan progress.
     pub library_scan_progress: Option<LibraryScanProgressPayload>,
@@ -625,46 +691,4 @@ pub struct JobSubjectPayload {
     pub season_number: Option<String>,
     /// Number of the episode in its season, or null for a whole title.
     pub episode_number: Option<String>,
-}
-
-impl JobSubjectPayload {
-    /// Name a job's title and episode, through the request's loaders when
-    /// there are any, so the rows of a list share one read of each.
-    pub async fn load(
-        ctx: &Context<'_>,
-        title_id: Option<&str>,
-        episode_id: Option<&str>,
-    ) -> GqlResult<Option<Self>> {
-        let Some(title_id) = title_id else {
-            return Ok(None);
-        };
-        let (title, episode) = if let Some(loaders) = loaders_from_ctx(ctx) {
-            let title = loaders.title.load_one(title_id.to_owned()).await?;
-            let episode = match episode_id {
-                Some(id) => loaders.episode.load_one(id.to_owned()).await?,
-                None => None,
-            };
-            (title, episode)
-        } else {
-            let app = app_from_ctx(ctx)?;
-            let actor = actor_from_ctx(ctx)?;
-            let title = Box::pin(app.get_title(&actor, title_id))
-                .await
-                .map_err(to_gql_error)?;
-            let episode = match episode_id {
-                Some(id) => Box::pin(app.get_episode(&actor, id))
-                    .await
-                    .map_err(to_gql_error)?,
-                None => None,
-            };
-            (title, episode)
-        };
-        Ok(title.map(|title| Self {
-            title_name: title.name,
-            season_number: episode
-                .as_ref()
-                .and_then(|episode| episode.season_number.clone()),
-            episode_number: episode.and_then(|episode| episode.episode_number),
-        }))
-    }
 }

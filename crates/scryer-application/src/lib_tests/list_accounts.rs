@@ -273,8 +273,16 @@ impl ListPluginProvider for Plugins {
 async fn harness(auth: Arc<Auth>) -> MediaRequestTestHarness {
     let mut harness = bootstrap_media_request_app_with_list_plugins(Arc::new(Plugins::new()));
     harness.app.services.lists.auth = auth;
-    harness.users.create(harness.user.clone()).await.unwrap();
-    harness.users.create(harness.manager.clone()).await.unwrap();
+    harness
+        .users
+        .create(harness.user.clone(), Default::default())
+        .await
+        .unwrap();
+    harness
+        .users
+        .create(harness.manager.clone(), Default::default())
+        .await
+        .unwrap();
     super::list_experimental_gate::set_experimental_features(&harness, true).await;
     harness
 }
@@ -563,7 +571,10 @@ async fn private_account_poll_ends_on_a_definitive_provider_refusal() {
             panic!("{code} must end the link with the provider's reason");
         };
         assert!(message.ends_with(code), "{message}");
-        assert_eq!(Some(reason), auth_failure_reason(code));
+        assert_eq!(
+            Some(reason),
+            auth_failure_reason(code).map(|reason| reason.code())
+        );
         assert!(matches!(
             harness
                 .app
@@ -1520,15 +1531,14 @@ fn every_auth_failure_code_names_its_own_reason() {
     for &code in AUTH_FAILURE_CODES {
         let reason = auth_failure_reason(code).unwrap_or_else(|| panic!("{code} has no reason"));
         assert_eq!(
-            reason,
+            reason.code(),
             format!("LIST_ACCOUNT_AUTH_{}", code.to_ascii_uppercase())
         );
-        assert!(crate::lists::refusal::ALL.contains(&reason), "{reason}");
         assert!(reasons.insert(reason), "{reason} names two codes");
 
         let error = auth_failure(code);
         assert_eq!(auth_failure_code(&error), Some(code));
-        assert_eq!(error.validation_reason(), Some(reason));
+        assert_eq!(error.validation_reason(), Some(reason.code()));
         assert_eq!(
             error.to_string(),
             format!("validation: list account authentication failed: {code}")
@@ -1548,7 +1558,7 @@ fn every_auth_failure_code_names_its_own_reason() {
     assert_eq!(limited.validation_reason(), None);
     assert_eq!(
         temporary_failure_reason(&limited),
-        Some(crate::lists::refusal::ACCOUNT_AUTH_RATE_LIMITED)
+        Some(crate::lists::refusal::ListReason::AccountAuthRateLimited.code())
     );
     assert_eq!(
         temporary_failure_reason(&AppError::temporary_unavailable(
@@ -2073,7 +2083,6 @@ async fn byo_trakt_link_without_a_secret_proves_a_fresh_s256_verifier() {
     assert_eq!(verifiers.len(), 2);
     assert_ne!(verifiers[0], verifiers[1]);
     for ((provider, challenge, app), verifier) in starts.iter().zip(&verifiers) {
-        use base64::Engine as _;
         assert_eq!(provider, "trakt");
         let app = app.as_ref().unwrap();
         assert_eq!(app.client_id, "issuing-client");
@@ -2084,7 +2093,7 @@ async fn byo_trakt_link_without_a_secret_proves_a_fresh_s256_verifier() {
                 .bytes()
                 .all(|byte| byte.is_ascii_alphanumeric() || b"-._~".contains(&byte))
         );
-        let expected = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(
+        let expected = base64_simd::URL_SAFE_NO_PAD.encode_to_string(
             aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, verifier.as_bytes()).as_ref(),
         );
         assert_eq!(challenge, &expected);
@@ -2247,7 +2256,12 @@ async fn private_follow_lifecycle_waits_for_fetch_then_stale_sync_snapshot_is_sk
         ListSubscriptionRepository::create(harness.lists.as_ref(), snapshot.clone())
             .await
             .unwrap();
-        let resolver = FixtureResolver::default();
+        // The gateway answers for the title, which is not adult: the owner here
+        // is not shown adult titles, so an unknown one would stay out.
+        let resolver = FixtureResolver {
+            facts: std::sync::Mutex::new(Some(Default::default())),
+            ..Default::default()
+        };
         let charts = ScriptedCharts::default();
         let configs = crate::lists::provider_settings::ListProviderConfigs::default();
         let actions = crate::lists::AppListActions::new(&harness.app);
@@ -2496,7 +2510,7 @@ async fn private_account_simkl_issuer_is_required_before_single_use_exchange() {
                     issuer
                 )
                 .await, Err(error) if error.validation_reason()
-                == Some(crate::lists::refusal::ACCOUNT_LINK_ISSUER_INVALID)));
+                == Some(crate::lists::refusal::ListReason::AccountLinkIssuerInvalid.code())));
         assert_eq!(auth.exchanges.load(Ordering::SeqCst), 0);
         // A rejected issuer consumes the receipt; correcting it cannot replay it.
         assert!(matches!(

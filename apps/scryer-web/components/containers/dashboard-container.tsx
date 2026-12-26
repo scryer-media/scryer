@@ -51,6 +51,7 @@ import {
   initialDashboardPanelStates,
 } from "@/lib/utils/dashboard-refresh";
 import { isHistoryQueueState } from "@/lib/utils/download-queue";
+import { downloadQueueItemsFromWire } from "@/lib/utils/download-queue-wire";
 
 /**
  * The arrangeable grid and react-grid-layout load only with the dashboard, in
@@ -276,8 +277,7 @@ export function DashboardContainer() {
             .toPromise();
           if (error) throw error;
 
-          const items = (data?.downloadImport?.items ??
-            []) as DownloadQueueItem[];
+          const items = downloadQueueItemsFromWire(data?.downloadImport?.items);
           // Oldest first: the download that has been stuck longest leads.
           return () => {
             setImportActivity(
@@ -330,7 +330,7 @@ export function DashboardContainer() {
 
           return () => {
             setQueueItems(
-              (data?.downloadQueuePage?.items ?? []) as DownloadQueueItem[],
+              downloadQueueItemsFromWire(data?.downloadQueuePage?.items),
             );
             setQueueTotal(data?.downloadQueuePage?.totalCount ?? 0);
           };
@@ -695,13 +695,16 @@ export function DashboardContainer() {
         editing={editingLayout}
         onEdit={() => setEditingLayout(true)}
       >
-        <React.Suspense fallback={<DashboardGridFallback />}>
-          <DashboardGrid
-            data={panelData}
-            editing={editingLayout}
-            onEditingChange={setEditingLayout}
-          />
-        </React.Suspense>
+        {(onOpenItemMenu) => (
+          <React.Suspense fallback={<DashboardGridFallback />}>
+            <DashboardGrid
+              data={panelData}
+              editing={editingLayout}
+              onEditingChange={setEditingLayout}
+              onOpenItemMenu={onOpenItemMenu}
+            />
+          </React.Suspense>
+        )}
       </DashboardView>
       <DownloadRemovalDialog
         item={deleteConfirmItem}

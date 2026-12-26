@@ -26,7 +26,12 @@ import {
   WifiOff,
   X,
 } from "lucide-react";
-import { useLocation, useNavigate, useSearchParams } from "react-router";
+import {
+  Navigate,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from "react-router";
 import { useAuth, type AuthUser } from "@/lib/hooks/use-auth";
 import { usePermissions } from "@/lib/hooks/use-permissions";
 import {
@@ -40,6 +45,7 @@ import { useNavigationBadges } from "@/lib/hooks/use-navigation-badges";
 import { useAutoBackupNotice } from "@/lib/hooks/use-auto-backup-notice";
 import { useConfigStepUp } from "@/lib/hooks/use-config-step-up";
 import { useTranscodingAvailable } from "@/lib/hooks/use-transcoding-available";
+import { useHiddenSubsystems } from "@/lib/subsystems/use-subsystems";
 
 import { TranslateContext } from "@/lib/context/translate-context";
 import { GlobalStatusContext } from "@/lib/context/global-status-context";
@@ -48,6 +54,7 @@ import {
   useInstanceFeatures,
   useInstanceFeaturesLoaded,
 } from "@/lib/context/instance-features-context";
+import { AppUpdatePrompt } from "@/components/root/app-update-prompt";
 import { RootHeader } from "@/components/root/root-header";
 import { buildRouteCommands } from "@/components/root/route-commands";
 import { JobRunProvider } from "@/components/root/job-run-provider";
@@ -90,7 +97,6 @@ import type {
   SystemSection,
   WantedSection,
 } from "@/components/root/types";
-import type { Facet } from "@/lib/types";
 import type { UiDateTimeFormat } from "@/lib/types/settings";
 import { formatUiDate } from "@/lib/utils/date-format";
 import {
@@ -107,6 +113,10 @@ import {
   buildViewPath,
   resolveAppRoute,
 } from "@/lib/utils/routing";
+import {
+  parseLibraryFilesUrl,
+  withoutLibraryFilesParams,
+} from "@/lib/utils/library-files-url";
 import {
   canAccessApiExplorer,
   canAccessDashboard,
@@ -142,6 +152,12 @@ const MediaContentContainer = lazy(() =>
   })),
 );
 
+const LibraryFilesContainer = lazy(() =>
+  import("@/components/containers/library-files-container").then((m) => ({
+    default: m.LibraryFilesContainer,
+  })),
+);
+
 const RequestsContainer = lazy(() =>
   import("@/components/containers/requests-container").then((m) => ({
     default: m.RequestsContainer,
@@ -159,6 +175,12 @@ const NotFoundPage = lazy(() => import("@/src/pages/not-found"));
 const ActivityContainer = lazy(() =>
   import("@/components/containers/activity-container").then((m) => ({
     default: m.ActivityContainer,
+  })),
+);
+
+const OpticalDiscsContainer = lazy(() =>
+  import("@/components/containers/optical-discs-container").then((m) => ({
+    default: m.OpticalDiscsContainer,
   })),
 );
 
@@ -405,6 +427,28 @@ const ApiExplorerContainer = lazy(
   () => import("@/components/containers/api-explorer-container"),
 );
 
+const TitleCollectionEmptyState = lazy(() =>
+  import("@/components/views/media-content/title-table-shared").then((m) => ({
+    default: m.TitleCollectionEmptyState,
+  })),
+);
+
+/**
+ * Sends a view that is not a catalog to the first visible catalog, or says
+ * there is nothing to show when no catalog is visible.
+ */
+function CatalogRedirect({ view }: { view: string }) {
+  const t = useTranslate();
+  const target = useCatalogFacets().redirectFor(view);
+  return target ? (
+    <Navigate replace to={buildViewPath(target as ViewId)} />
+  ) : (
+    <div className="flex min-h-[18rem] items-center justify-center px-6 py-12">
+      <TitleCollectionEmptyState t={t} />
+    </div>
+  );
+}
+
 function MainContent({
   view,
   overviewTitleId,
@@ -512,6 +556,10 @@ function MainContent({
     if (!canAccessActivity) {
       return <ViewLoadingFallback />;
     }
+    // Optical drives are for anyone who resolves imports.
+    if (activitySection === "optical" && canResolveImports) {
+      return <OpticalDiscsContainer key="activity-optical" />;
+    }
     // Download activity and history are privileged; a caller who can only
     // resolve imports lands on the import queue instead.
     if (!canViewLibraryInternals) {
@@ -527,10 +575,13 @@ function MainContent({
         />
       );
     }
+    // Without import rights the optical page has nothing to show.
+    const downloadSection =
+      activitySection === "optical" ? "activity" : activitySection;
     return (
       <ActivityContainer
-        key={`activity-${activitySection}`}
-        activitySection={activitySection}
+        key={`activity-${downloadSection}`}
+        activitySection={downloadSection}
         canManageSystemSettings={canManageSystemSettings}
       />
     );
@@ -622,10 +673,21 @@ function MainContent({
   }
   if (
     isMediaView(view) &&
-    contentSettingsSection === "overview" &&
+    (contentSettingsSection === "overview" ||
+      contentSettingsSection === "files") &&
     !canViewCatalog
   ) {
     return <ViewLoadingFallback />;
+  }
+  if (isMediaView(view) && contentSettingsSection === "files") {
+    return (
+      <LibraryFilesContainer
+        key={`${view}-files`}
+        view={view}
+        canManageTitlesInLibrary={canManageTitlesInLibrary}
+        onOpenOverview={handleOpenOverview}
+      />
+    );
   }
   if (view === "settings") {
     const resolvedSettingsSection = canAccessSettingsSection(
@@ -659,6 +721,11 @@ function MainContent({
       />
     );
   }
+  // Only a catalog is left. A view no facet owns has none to show.
+  const facet = facetForView(view);
+  if (!facet) {
+    return <CatalogRedirect view={view} />;
+  }
   const effectiveContentSettingsSection = canAccessMediaSettingsSection(
     contentSettingsSection,
     canManageConfig,
@@ -676,6 +743,7 @@ function MainContent({
     <MediaContentContainer
       key={`${view}-${effectiveContentSettingsSection}`}
       view={view}
+      facet={facet}
       contentSettingsSection={effectiveContentSettingsSection}
       canManageConfig={canManageConfig}
       canManageSystemSettings={canManageSystemSettings}
@@ -1002,11 +1070,18 @@ function AuthenticatedHomePage({
     }
   }, []);
 
-  const activeFacet = useMemo<Facet>(
-    () => facetForView(view)?.id ?? "MOVIE",
-    [view],
-  );
+  // The facet whose catalog is open; null on every other page.
+  const activeFacet = facetForView(view)?.id ?? null;
   const queueFacet = activeFacet;
+
+  // The Files page's filters are its own: they stay behind on the way out.
+  const carriedParams = useMemo(
+    () =>
+      contentSettingsSection === "files"
+        ? withoutLibraryFilesParams(searchParams)
+        : searchParams,
+    [contentSettingsSection, searchParams],
+  );
 
   const navigateTo = useCallback(
     (
@@ -1038,7 +1113,7 @@ function AuthenticatedHomePage({
           ? (nextOverviewTitleId as string).trim()
           : null;
 
-      const nextParams = new URLSearchParams(searchParams.toString());
+      const nextParams = new URLSearchParams(carriedParams.toString());
       nextParams.delete(URL_PARAM_VIEW_DEPRECATED);
       nextParams.delete(URL_PARAM_SETTINGS_SECTION_DEPRECATED);
       nextParams.delete(URL_PARAM_CONTENT_SECTION_DEPRECATED);
@@ -1067,7 +1142,7 @@ function AuthenticatedHomePage({
         navigate(nextPathWithQuery);
       }
     },
-    [navigate, searchParams, pathname],
+    [carriedParams, navigate, searchParams, pathname],
   );
 
   const navigateToOverview = useCallback(
@@ -1095,7 +1170,7 @@ function AuthenticatedHomePage({
         normalizedLibrarySlug,
         normalizedSlug,
       );
-      const nextParams = new URLSearchParams(searchParams.toString());
+      const nextParams = new URLSearchParams(carriedParams.toString());
       nextParams.delete(URL_PARAM_VIEW_DEPRECATED);
       nextParams.delete(URL_PARAM_SETTINGS_SECTION_DEPRECATED);
       nextParams.delete(URL_PARAM_CONTENT_SECTION_DEPRECATED);
@@ -1131,7 +1206,7 @@ function AuthenticatedHomePage({
         navigate(nextPathWithQuery, { replace, state });
       }
     },
-    [navigate, pathname, searchParams],
+    [carriedParams, navigate, pathname, searchParams],
   );
 
   useEffect(() => {
@@ -1381,6 +1456,7 @@ function AuthenticatedHomePage({
     [t, facetVisibility.facets],
   );
   const {
+    requestOnly,
     canViewCatalog,
     canManageTitle,
     canRequestMedia,
@@ -1441,6 +1517,7 @@ function AuthenticatedHomePage({
   const viewingBackupsSettings =
     view === "settings" && settingsSection === "backups";
   const transcodingAvailable = useTranscodingAvailable();
+  const hiddenSubsystems = useHiddenSubsystems();
   const globalSearchRouteCommands = useMemo(
     () =>
       buildRouteCommands({
@@ -1449,6 +1526,7 @@ function AuthenticatedHomePage({
         facets: facetVisibility.facets,
         personalListsRefused,
         transcodingAvailable,
+        hiddenSubsystems,
         activityImportCount: manualImportRequiredCount,
         onNavigate: navigateTo,
         onNavigatePath: (path: string) => navigate(path),
@@ -1456,6 +1534,7 @@ function AuthenticatedHomePage({
     [
       authenticatedUser,
       facetVisibility.facets,
+      hiddenSubsystems,
       manualImportRequiredCount,
       navigate,
       navigateTo,
@@ -1519,6 +1598,7 @@ function AuthenticatedHomePage({
       canManageSystemSettings,
       canManageCatalogSettings,
       canManageLibrarySettings,
+      requestOnly,
     );
     // The catalog a user lands on must be one they have not hidden.
     const facet = facetForView(route.view)?.id;
@@ -1535,6 +1615,7 @@ function AuthenticatedHomePage({
     canResolveImports,
     canRequestMedia,
     canViewCatalog,
+    requestOnly,
   ]);
 
   const navigateToAccessibleDefault = useCallback(() => {
@@ -1582,6 +1663,8 @@ function AuthenticatedHomePage({
     settingsStepUpBlocksContent,
     handleCancelSettingsStepUp,
     handleSettingsStepUpSubmit,
+    singleSignOnName,
+    handleSettingsStepUpWithProvider,
   } = useConfigStepUp({
     authToken,
     initialMfaRequireConfigStepUp: mfaRequireConfigStepUp,
@@ -1620,25 +1703,27 @@ function AuthenticatedHomePage({
     routeIsLanding,
   ]);
 
-  // A hidden facet's catalog list is not a destination: send it to the first
-  // visible catalog. Title pages under that facet still open, since a hidden
-  // facet never hides what the user already has.
+  // A hidden facet's catalog list and its files are not destinations: send them
+  // to the first visible catalog. Title pages under that facet still open, and
+  // so do one title's files, since a hidden facet never hides what the user
+  // already has.
+  const titleFilesRoute =
+    contentSettingsSection === "files" &&
+    parseLibraryFilesUrl(searchParams).titleId !== null;
   useEffect(() => {
     if (
       !routeIsCanonical ||
       !isMediaView(view) ||
-      facetVisibility.isVisible(view) ||
-      contentSettingsSection !== "overview" ||
+      (contentSettingsSection !== "overview" &&
+        contentSettingsSection !== "files") ||
       parsedOverviewSlug ||
-      legacyOverviewTitleId
+      legacyOverviewTitleId ||
+      titleFilesRoute
     ) {
       return;
     }
-    const facet = facetForView(view)?.id;
-    const target = facet
-      ? facetById(facetVisibility.visibleOr(facet))?.viewId
-      : undefined;
-    if (target && target !== view) {
+    const target = facetVisibility.redirectFor(view);
+    if (target) {
       navigate(buildViewPath(target as ViewId), { replace: true });
     }
   }, [
@@ -1648,6 +1733,7 @@ function AuthenticatedHomePage({
     navigate,
     parsedOverviewSlug,
     routeIsCanonical,
+    titleFilesRoute,
     view,
   ]);
 
@@ -1679,6 +1765,12 @@ function AuthenticatedHomePage({
 
     navigateToAccessibleDefault();
   }, [canAccessLists, navigateToAccessibleDefault, routeIsCanonical, view]);
+
+  useEffect(() => {
+    if (routeIsCanonical && view === "api-explorer" && requestOnly) {
+      navigateToAccessibleDefault();
+    }
+  }, [navigateToAccessibleDefault, requestOnly, routeIsCanonical, view]);
 
   useEffect(() => {
     if (!routeIsCanonical || view !== "activity" || canAccessActivity) {
@@ -1737,13 +1829,14 @@ function AuthenticatedHomePage({
     if (
       !routeIsCanonical ||
       !isMediaView(view) ||
-      contentSettingsSection !== "overview" ||
+      (contentSettingsSection !== "overview" &&
+        contentSettingsSection !== "files") ||
       canViewCatalog
     ) {
       return;
     }
 
-    if (canRequestMedia) {
+    if (canRequestMedia && !requestOnly) {
       navigateTo("requests");
       return;
     }
@@ -1768,6 +1861,7 @@ function AuthenticatedHomePage({
     contentSettingsSection,
     navigateTo,
     navigateToAccessibleDefault,
+    requestOnly,
     routeIsCanonical,
     view,
   ]);
@@ -1808,6 +1902,11 @@ function AuthenticatedHomePage({
       return;
     }
 
+    if (requestOnly) {
+      navigateToAccessibleDefault();
+      return;
+    }
+
     navigateTo(
       "settings",
       defaultSettingsSection(
@@ -1823,6 +1922,8 @@ function AuthenticatedHomePage({
     canManageUserAccounts,
     canManageUsers,
     navigateTo,
+    navigateToAccessibleDefault,
+    requestOnly,
     routeIsCanonical,
     settingsSection,
     view,
@@ -1830,7 +1931,7 @@ function AuthenticatedHomePage({
 
   const handleBackToList = useCallback(() => {
     const targetPath = buildViewPath(view, undefined, "overview");
-    const nextParams = new URLSearchParams(searchParams.toString());
+    const nextParams = new URLSearchParams(carriedParams.toString());
     nextParams.delete(URL_PARAM_VIEW_DEPRECATED);
     nextParams.delete(URL_PARAM_SETTINGS_SECTION_DEPRECATED);
     nextParams.delete(URL_PARAM_CONTENT_SECTION_DEPRECATED);
@@ -1844,7 +1945,7 @@ function AuthenticatedHomePage({
     navigate(nextPathWithQuery, {
       state: { restoreOverviewScroll: true },
     });
-  }, [navigate, searchParams, view]);
+  }, [carriedParams, navigate, view]);
 
   return (
     <ScryerGraphqlProvider language={uiLanguage}>
@@ -1857,6 +1958,7 @@ function AuthenticatedHomePage({
             {serviceRestarting && <BackendRestartOverlay />}
             <Suspense fallback={<ViewLoadingFallback />}>
               <LibraryScanProgressProvider>
+                <AppUpdatePrompt />
                 {/* Every signed-in user receives job events: the server sends
                     a system manager every run and anyone else only the runs
                     they started and may still see. */}
@@ -1873,7 +1975,7 @@ function AuthenticatedHomePage({
                         uiLanguage={uiLanguage}
                       >
                         <TourProvider user={authenticatedUser}>
-                          {smgVersionCompatibilityNotice ? (
+                          {smgVersionCompatibilityNotice && !requestOnly ? (
                             <SmgUpgradeBanner
                               notice={smgVersionCompatibilityNotice}
                               t={t}
@@ -1881,6 +1983,7 @@ function AuthenticatedHomePage({
                           ) : null}
 
                           {showSmgScryerUpdateReminder &&
+                          !requestOnly &&
                           smgScryerUpdateNotice &&
                           updateNoticeMatchesRunningVersion ? (
                             <SmgScryerUpdateBanner
@@ -1979,6 +2082,21 @@ function AuthenticatedHomePage({
                                 onSubmit={handleSettingsStepUpSubmit}
                                 onCancel={handleCancelSettingsStepUp}
                               />
+                              {singleSignOnName ? (
+                                <Button
+                                  id="settings-mfa-step-up-oidc"
+                                  type="button"
+                                  variant="secondary"
+                                  disabled={settingsStepUpBusy}
+                                  onClick={() =>
+                                    void handleSettingsStepUpWithProvider()
+                                  }
+                                >
+                                  {t("sso.confirmWith", {
+                                    name: singleSignOnName,
+                                  })}
+                                </Button>
+                              ) : null}
                               {settingsStepUpError ? (
                                 <p
                                   id="settings-mfa-step-up-error"

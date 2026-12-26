@@ -134,7 +134,7 @@ export function ScriptEditorForm({
   return (
     <form id={formId} className="space-y-4" onSubmit={onSubmit}>
       {/* Name + Description */}
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <label id={nameIds.wrapper}>
           <Label className="mb-2 block">{t("settings.pp.name")}</Label>
           <Input
@@ -285,8 +285,11 @@ export function ScriptEditorForm({
             }
           />
         </LabeledFieldset>
-      ) : (
-        /* Facets */
+      ) : null}
+
+      {/* Facets. A scheduled script ignores them, unless its stored list has to
+          be replaced before it runs again. */}
+      {isScheduled && !draft.facetsUnreadable ? null : (
         <div>
           <Label className="mb-2 block">{t("settings.pp.facets")}</Label>
           <FacetSelect
@@ -297,6 +300,15 @@ export function ScriptEditorForm({
               setDraft((prev) => ({ ...prev, appliedFacets: next }));
             }}
           />
+          {draft.facetsUnreadable && draft.appliedFacets.length === 0 ? (
+            <p
+              id="script-editor-facets-unreadable"
+              role="status"
+              className="mt-2 text-sm text-amber-400"
+            >
+              {t("error.reason.SCRIPTS_FACETS_UNREADABLE")}
+            </p>
+          ) : null}
         </div>
       )}
 
@@ -321,7 +333,7 @@ export function ScriptEditorForm({
 
         {/* Timeout + Priority (only for blocking; priority only after imports) */}
         {draft.executionMode === "BLOCKING" ? (
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <div id={timeoutIds.wrapper}>
               {/* The same label row on both fields keeps their inputs level. */}
               <div className="mb-1.5 flex h-5 items-center">

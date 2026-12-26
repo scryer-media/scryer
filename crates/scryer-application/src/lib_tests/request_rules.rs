@@ -816,17 +816,13 @@ async fn deleting_a_rule_set_keeps_the_decisions_it_made() {
 #[tokio::test]
 async fn previewing_lists_every_app_permission_the_requester_holds() {
     let harness = bootstrap_media_request_app();
-    harness
-        .app
-        .services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(
-            &harness.user.id,
-            scryer_domain::AppPermissionMask::MANAGE_LISTS,
-        )
-        .await
-        .expect("grant the requester one app permission");
+    set_test_app_permissions(
+        &harness.app,
+        &harness.user.id,
+        scryer_domain::AppPermissionMask::MANAGE_LISTS,
+    )
+    .await
+    .expect("grant the requester one app permission");
     harness.users.store.lock().await.push(harness.user.clone());
     let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
 
@@ -1067,12 +1063,8 @@ async fn an_enforced_approval_creates_the_title_with_the_policy_tags_and_a_dorma
     let titles = harness.titles.store.lock().await;
     assert_eq!(titles.len(), 1, "the enforced approval created the title");
     let title = &titles[0];
-    assert!(
-        title.tags.iter().any(|tag| tag == "auto-approved"),
-        "policy tags land on the title as plain labels: {:?}",
-        title.tags
-    );
-    assert!(title.tags.iter().any(|tag| tag.starts_with("scryer:")));
+    assert_eq!(title.tags, vec!["auto-approved"]);
+    assert_eq!(title.options.quality_profile_id.as_deref(), Some("1080p"));
     let title_id = title.id.clone();
     drop(titles);
 
@@ -3018,11 +3010,11 @@ async fn the_builder_model_round_trips_and_is_bounded() {
     for (bad, code) in [
         (
             serde_json::json!(["not", "an", "object"]),
-            crate::error_reasons::rules::BUILDER_MODEL_INVALID,
+            crate::RuleReason::BuilderModelInvalid,
         ),
         (
             serde_json::json!({ "family": "lifecycle", "version": 1 }),
-            crate::error_reasons::rules::BUILDER_MODEL_INVALID,
+            crate::RuleReason::BuilderModelInvalid,
         ),
         (
             serde_json::json!({
@@ -3030,7 +3022,7 @@ async fn the_builder_model_round_trips_and_is_bounded() {
                 "version": 1,
                 "blob": "x".repeat(crate::rules::builder_model::MAX_BUILDER_MODEL_BYTES),
             }),
-            crate::error_reasons::rules::BUILDER_MODEL_TOO_LARGE,
+            crate::RuleReason::BuilderModelTooLarge,
         ),
     ] {
         let refusal = harness
@@ -3038,7 +3030,12 @@ async fn the_builder_model_round_trips_and_is_bounded() {
             .update_request_rule_source(&harness.manager, &id, DENY_EVERYTHING, Some(Some(bad)))
             .await
             .expect_err("refused");
-        assert_eq!(refusal.validation_reason(), Some(code));
+        assert_eq!(
+            refusal
+                .validation_reason()
+                .and_then(crate::RuleReason::parse),
+            Some(code)
+        );
     }
 
     // Null clears it.
@@ -3381,7 +3378,7 @@ async fn an_automatic_approval_applies_the_shaped_monitor_and_audio_languages() 
     assert!(!title.monitored);
     assert!(
         title
-            .tags
+            .legacy_tag_bag()
             .iter()
             .any(|tag| tag == "scryer:monitor-type:unmonitored"),
         "{:?}",
@@ -3585,26 +3582,23 @@ approve if {
         ..Default::default()
     };
     harness.users.store.lock().await.push(owner.clone());
-    harness
-        .libraries
-        .set_app_permission_mask_for_user(&owner.id, AppPermissionMask::MANAGE_LISTS)
+    set_test_app_permissions(&harness.app, &owner.id, AppPermissionMask::MANAGE_LISTS)
         .await
         .unwrap();
-    harness
-        .libraries
-        .set_grants_for_user(
-            &owner.id,
-            vec![scryer_domain::LibraryGrant {
-                user_id: owner.id.clone(),
-                library_id: library_id.clone(),
-                permissions: scryer_domain::LibraryPermissionMask::from_permissions([
-                    scryer_domain::LibraryPermission::View,
-                    scryer_domain::LibraryPermission::Request,
-                ]),
-            }],
-        )
-        .await
-        .unwrap();
+    set_test_library_grants(
+        &harness.app,
+        &owner.id,
+        vec![scryer_domain::LibraryGrant {
+            user_id: owner.id.clone(),
+            library_id: library_id.clone(),
+            permissions: scryer_domain::LibraryPermissionMask::from_permissions([
+                scryer_domain::LibraryPermission::View,
+                scryer_domain::LibraryPermission::Request,
+            ]),
+        }],
+    )
+    .await
+    .unwrap();
 
     let mut list = crate::lists::test_support::subscription("public-list-one");
     list.owner_user_id = owner.id.clone();
@@ -3627,8 +3621,8 @@ approve if {
     drop(requests);
     assert_eq!(
         harness
-            .libraries
-            .app_permission_reads
+            .users
+            .permission_reads
             .lock()
             .unwrap()
             .get(&owner.id)
@@ -3796,7 +3790,7 @@ async fn an_automatic_approval_monitors_only_the_seasons_a_rule_picked() {
         .expect("title stored");
     assert!(
         title
-            .tags
+            .legacy_tag_bag()
             .iter()
             .any(|tag| tag == "scryer:monitor-type:advanced"),
         "{:?}",

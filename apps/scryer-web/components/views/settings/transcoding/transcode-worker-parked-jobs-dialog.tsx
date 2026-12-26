@@ -26,6 +26,12 @@ import {
   SectionTableHeadRow,
 } from "@/components/views/settings/transcoding/transcode-section-card";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
+import { useItemMenu } from "@/components/ui/item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import {
@@ -56,6 +62,8 @@ function parkedJobName(
     episode: subject.episodeNumber,
   })}`;
 }
+
+const parkedJobId = (job: TranscodeWorkerParkedJob) => job.jobId;
 
 /** Parked jobs read per page. */
 const PAGE_SIZE = 50;
@@ -92,6 +100,25 @@ export function TranscodeWorkerParkedJobsDialog({
     null,
   );
   const workerId = worker.id;
+
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: jobs,
+    recordId: parkedJobId,
+    contents: (job) => ({
+      name: parkedJobName(job.subject, t),
+      entries: [
+        {
+          kind: "action",
+          id: "release",
+          label: t("transcoding.workers.parkedRelease"),
+          disabled: !canManage || busy,
+          onSelect: () => setReleasing(job),
+        },
+      ],
+    }),
+  });
 
   const loadPage = useCallback(
     async (offset: number) => {
@@ -165,7 +192,7 @@ export function TranscodeWorkerParkedJobsDialog({
     >
       <DialogContent
         id="settings-transcoding-parked-dialog"
-        className="max-h-[85vh] overflow-y-auto sm:max-w-4xl"
+        className="sm:max-h-[85dvh] sm:max-w-4xl"
       >
         <DialogHeader>
           <DialogTitle>
@@ -177,7 +204,11 @@ export function TranscodeWorkerParkedJobsDialog({
         </DialogHeader>
 
         <div className={SECTION_FRAME_CLASS}>
-          <Table id="settings-transcoding-parked-table">
+          <Table
+            stacked
+            id="settings-transcoding-parked-table"
+            {...menuGesture}
+          >
             <TableHeader>
               <SectionTableHeadRow>
                 <SectionTableHead>
@@ -222,19 +253,34 @@ export function TranscodeWorkerParkedJobsDialog({
                     <TableRow
                       id={rowId}
                       data-reason={job.reason}
-                      className={cn(SECTION_TABLE_ROW_CLASS, "border-b-0")}
+                      {...recordMenuItem(job.jobId)}
+                      className={cn(
+                        SECTION_TABLE_ROW_CLASS,
+                        "border-b-0",
+                        RECORD_MENU_CLASS,
+                      )}
                     >
                       <TableCell className="whitespace-normal break-words font-medium text-[var(--scry-ink2)]">
                         {parkedJobName(job.subject, t)}
                       </TableCell>
-                      <TableCell>{job.run}</TableCell>
-                      <TableCell className="whitespace-normal">
+                      <TableCell
+                        data-label={t("transcoding.workers.parkedRun")}
+                      >
+                        {job.run}
+                      </TableCell>
+                      <TableCell
+                        data-label={t("transcoding.workers.parkedReason")}
+                        className="whitespace-normal"
+                      >
                         {transcodeParkedReasonMessage(job.reason, t)}
                       </TableCell>
-                      <TableCell className="text-right tabular-nums">
+                      <TableCell
+                        data-label={t("transcoding.workers.parkedStrikes")}
+                        className="text-right tabular-nums"
+                      >
                         {job.strikes}
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label={t("transcoding.workers.parkedAt")}>
                         {formatUiDateTime(job.parkedAt, dateTimeFormat)}
                       </TableCell>
                       <TableCell className="text-right">
@@ -321,6 +367,7 @@ export function TranscodeWorkerParkedJobsDialog({
           onConfirm={release}
           onCancel={() => setReleasing(null)}
         />
+        {itemMenu.element}
       </DialogContent>
     </Dialog>
   );

@@ -1,3 +1,5 @@
+use scryer_domain::MediaFacet;
+
 use super::*;
 
 fn facts() -> OverlayMediaFacts {
@@ -308,13 +310,16 @@ fn sample_values_resolve_through_the_same_vocabulary_as_titles() {
         series_status: None,
         video_codec: None,
         source: None,
+        genre: None,
         lifecycle_days_left: None,
     };
     let from_sample = OverlayFields::from_sample(&sample).expect("valid sample");
-    let from_title = OverlayFields::aggregate(&[OverlayMediaFacts {
+    let mut from_title = OverlayFields::aggregate(&[OverlayMediaFacts {
         edition: Some("Director's Cut".into()),
         ..uhd_dv_atmos()
     }]);
+    // A sample has no picture shape; the preview fills one in.
+    from_title.aspect_ratio = None;
     assert_eq!(from_sample.template_values(), from_title.template_values());
 }
 
@@ -415,46 +420,74 @@ fn every_option_token_round_trips() {
 fn series_status_maps_tvdb_and_tmdb_statuses_for_series_only() {
     for (facet, raw, expected) in [
         (
-            "series",
+            MediaFacet::Series,
             "Continuing",
             Some(OverlaySeriesStatus::Continuing),
         ),
-        ("series", "Ended", Some(OverlaySeriesStatus::Ended)),
-        ("anime", "Upcoming", Some(OverlaySeriesStatus::Upcoming)),
         (
-            "series",
+            MediaFacet::Series,
+            "Ended",
+            Some(OverlaySeriesStatus::Ended),
+        ),
+        (
+            MediaFacet::Anime,
+            "Upcoming",
+            Some(OverlaySeriesStatus::Upcoming),
+        ),
+        (
+            MediaFacet::Series,
             "Returning Series",
             Some(OverlaySeriesStatus::Continuing),
         ),
         (
-            "series",
+            MediaFacet::Series,
             "In Production",
             Some(OverlaySeriesStatus::Upcoming),
         ),
-        ("series", "Planned", Some(OverlaySeriesStatus::Upcoming)),
-        ("series", "Pilot", Some(OverlaySeriesStatus::Upcoming)),
-        ("series", "Canceled", Some(OverlaySeriesStatus::Canceled)),
-        ("series", "cancelled", Some(OverlaySeriesStatus::Canceled)),
-        ("series", "something new", None),
+        (
+            MediaFacet::Series,
+            "Planned",
+            Some(OverlaySeriesStatus::Upcoming),
+        ),
+        (
+            MediaFacet::Series,
+            "Pilot",
+            Some(OverlaySeriesStatus::Upcoming),
+        ),
+        (
+            MediaFacet::Series,
+            "Canceled",
+            Some(OverlaySeriesStatus::Canceled),
+        ),
+        (
+            MediaFacet::Series,
+            "cancelled",
+            Some(OverlaySeriesStatus::Canceled),
+        ),
+        (MediaFacet::Series, "something new", None),
         // A movie's release state uses some of the same words; it is not a
         // series status.
-        ("movie", "Canceled", None),
-        ("movie", "Planned", None),
+        (MediaFacet::Movie, "Canceled", None),
+        (MediaFacet::Movie, "Planned", None),
     ] {
         assert_eq!(
-            OverlaySeriesStatus::resolve(Some(facet), Some(raw)),
+            OverlaySeriesStatus::resolve(Some(&facet), Some(raw)),
             expected,
-            "{facet} {raw}"
+            "{facet:?} {raw}"
         );
     }
-    assert_eq!(OverlaySeriesStatus::resolve(Some("series"), None), None);
+    assert_eq!(
+        OverlaySeriesStatus::resolve(Some(&MediaFacet::Series), None),
+        None
+    );
 }
 
 #[test]
 fn series_status_reaches_template_values_and_the_input_hash() {
-    let continuing =
-        OverlayFields::aggregate(&[hd_sdr_ac3()]).with_title(Some("series"), Some("Continuing"));
-    let ended = OverlayFields::aggregate(&[hd_sdr_ac3()]).with_title(Some("series"), Some("Ended"));
+    let continuing = OverlayFields::aggregate(&[hd_sdr_ac3()])
+        .with_title(Some(&MediaFacet::Series), Some("Continuing"));
+    let ended = OverlayFields::aggregate(&[hd_sdr_ac3()])
+        .with_title(Some(&MediaFacet::Series), Some("Ended"));
     let values = ended.template_values();
     assert_eq!(values["series_status"], "ended");
     assert_eq!(values["series_status_label"], "ENDED");
@@ -838,6 +871,14 @@ fn a_change_key_follows_the_day_and_the_countdown_template() {
 }
 
 #[test]
+fn held_push_posters_are_bounded_by_the_host_tier() {
+    use super::service::max_held_push_bases;
+    use crate::host_tier::HostTier;
+    assert_eq!(max_held_push_bases(HostTier::Small), 2);
+    assert_eq!(max_held_push_bases(HostTier::Standard), 8);
+}
+
+#[test]
 fn renders_in_flight_never_exceed_the_cores_or_four() {
     use super::service::renders_in_flight;
     assert_eq!(
@@ -891,4 +932,222 @@ fn a_countdown_copy_saved_during_a_refresh_keeps_the_route_open() {
     flag.finish_read(read, false);
     flag.note_saved(std::slice::from_ref(&copy));
     assert!(flag.may_exist());
+}
+
+fn genres(pairs: &[(&str, &str)]) -> Vec<OverlayGenre> {
+    pairs
+        .iter()
+        .map(|(key, name)| OverlayGenre::from_tag(key, name).expect("genre key"))
+        .collect()
+}
+
+#[test]
+fn genre_fields_list_every_genre_and_label_the_first_ones() {
+    let fields = OverlayFields::default().with_genres(&genres(&[
+        ("canonical:genre:science-fiction", "Science Fiction"),
+        ("canonical:genre:action", "Action"),
+        ("canonical:genre:drama", "Drama"),
+        ("canonical:genre:thriller", "Thriller"),
+    ]));
+    let values = fields.template_values();
+    assert_eq!(values["genre"], "science-fiction,action,drama,thriller");
+    assert_eq!(values["genre_label"], "Science Fiction");
+    assert_eq!(values["genres_label"], "Science Fiction / Action / Drama");
+    assert_eq!(
+        condition_value_set("genre", &values["genre"]),
+        ["science-fiction", "action", "drama", "thriller"]
+    );
+    assert!(!fields.is_empty());
+}
+
+#[test]
+fn genre_tags_need_a_canonical_genre_key_and_a_slug() {
+    assert_eq!(
+        OverlayGenre::from_tag("Canonical:Genre:Boys-Love", "  "),
+        Some(OverlayGenre {
+            token: "boys-love".into(),
+            name: "boys-love".into(),
+        })
+    );
+    for key in [
+        "canonical:theme:space",
+        "canonical:genre:",
+        "canonical:genre:sci fi",
+        "canonical:genre:a--b",
+        "genre:drama",
+    ] {
+        assert_eq!(OverlayGenre::from_tag(key, "Name"), None, "{key}");
+    }
+    assert!(is_possible_condition_value("genre", "science-fiction"));
+    assert!(!is_possible_condition_value("genre", "Science Fiction"));
+    assert!(!is_possible_condition_value("genre", ""));
+    assert_eq!(genre_token(" Science Fiction "), "science-fiction");
+    assert_eq!(genre_token("Boys' Love"), "boys-love");
+}
+
+fn full_title_facts() -> OverlayTitleFacts {
+    let mut facts = OverlayTitleFacts {
+        network: OverlayName::from_name("HBO Max"),
+        studio: OverlayName::from_name("A24"),
+        original_language: overlay_code("ja"),
+        country: overlay_code("JP"),
+        ..OverlayTitleFacts::default()
+    };
+    facts.add_certification("US", "TV-MA");
+    facts.add_certification("DE", "16");
+    facts.add_user_tag("kids");
+    facts.add_user_tag("4k remaster");
+    facts.add_list("IMDb Top 250");
+    facts
+}
+
+/// Every later field set: genres, title facts and video facts.
+fn every_later_field() -> OverlayFields {
+    OverlayFields::aggregate(&[OverlayMediaFacts {
+        video_bit_depth: Some(10),
+        video_frame_rate: Some("23.976".into()),
+        ..uhd_dv_atmos()
+    }])
+    .with_genres(&genres(&[("canonical:genre:drama", "Drama")]))
+    .with_title_facts(&full_title_facts())
+}
+
+#[test]
+fn posters_without_later_fields_keep_their_input_hash() {
+    // A template naming no later field hashes the first release's lines,
+    // whatever the title and its files carry.
+    let plain = "<svg/>";
+    let first = OverlayFields::aggregate(&[uhd_dv_atmos()]).for_template(plain);
+    let canonical = first.canonical();
+    assert_eq!(canonical.lines().count(), FIRST_RELEASE_FIELDS.len());
+    for line in canonical.lines() {
+        let key = line.split('=').next().unwrap_or_default();
+        assert!(FIRST_RELEASE_FIELDS.contains(&key), "{line}");
+    }
+    let version = template_version(plain);
+    assert_eq!(
+        input_hash(
+            "original",
+            &version,
+            &every_later_field().for_template(plain)
+        ),
+        input_hash("original", &version, &first)
+    );
+
+    // A template naming a field of a group redraws when that group changes.
+    for template in [
+        "{{genre_label}}",
+        "{{content_rating_us}}",
+        "{{network_label}}",
+        "{{studio}}",
+        "{{original_language}}",
+        "{{country}}",
+        r#"<g data-scryer-if="user_tag=kids"/>"#,
+        r#"<g data-scryer-if="list=imdb-top-250"/>"#,
+        "{{bit_depth}}",
+        "{{frame_rate}}",
+        "{{aspect_ratio_label}}",
+    ] {
+        let svg = format!("<svg>{template}</svg>");
+        let version = template_version(&svg);
+        assert_ne!(
+            input_hash(
+                "original",
+                &version,
+                &every_later_field().for_template(&svg)
+            ),
+            input_hash("original", &version, &first.clone().for_template(&svg)),
+            "{template}"
+        );
+    }
+}
+
+#[test]
+fn later_fields_fill_their_template_values() {
+    let values = every_later_field().template_values();
+    assert_eq!(values["content_rating_us"], "TV-MA");
+    assert_eq!(values["content_rating_de"], "16");
+    assert_eq!(values["content_rating_gb"], "");
+    assert_eq!(values["network"], "hbo-max");
+    assert_eq!(values["network_label"], "HBO Max");
+    assert_eq!(values["studio_label"], "A24");
+    assert_eq!(values["original_language"], "ja");
+    assert_eq!(values["country"], "jp");
+    assert_eq!(values["user_tag"], "kids,4k-remaster");
+    assert_eq!(values["list"], "imdb-top-250");
+    assert_eq!(values["bit_depth"], "10");
+    assert_eq!(values["frame_rate"], "23.976");
+    assert_eq!(values["aspect_ratio"], "2.39");
+    assert_eq!(values["aspect_ratio_label"], "2.39:1");
+    assert_eq!(
+        condition_value_set("user_tag", &values["user_tag"]),
+        ["kids", "4k-remaster"]
+    );
+}
+
+#[test]
+fn video_facts_come_from_the_best_file() {
+    // The deepest bit depth of any file; frame rate and shape of the first
+    // file of the best resolution.
+    let fields = OverlayFields::aggregate(&[
+        OverlayMediaFacts {
+            video_bit_depth: Some(8),
+            video_frame_rate: Some("25.000".into()),
+            ..hd_sdr_ac3()
+        },
+        OverlayMediaFacts {
+            video_bit_depth: Some(10),
+            video_frame_rate: Some("23.976".into()),
+            ..uhd_dv_atmos()
+        },
+        OverlayMediaFacts {
+            video_bit_depth: Some(12),
+            video_frame_rate: Some("60.000".into()),
+            video_width: Some(1280),
+            video_height: Some(720),
+            ..facts()
+        },
+        OverlayMediaFacts {
+            video_bit_depth: Some(64),
+            ..facts()
+        },
+    ]);
+    assert_eq!(fields.bit_depth, Some(12));
+    assert_eq!(fields.frame_rate, Some(OverlayFrameRate::Fps23976));
+    assert_eq!(fields.aspect_ratio, Some(OverlayAspectRatio::Ratio239));
+}
+
+#[test]
+fn later_condition_values_are_checked() {
+    assert!(is_possible_condition_value("frame_rate", "23.976"));
+    assert!(!is_possible_condition_value("frame_rate", "23.98"));
+    assert!(is_possible_condition_value("aspect_ratio", "1.78"));
+    assert!(is_possible_condition_value("aspect_ratio_label", "16:9"));
+    assert!(is_possible_condition_value("bit_depth", "10"));
+    assert!(!is_possible_condition_value("bit_depth", "010"));
+    assert!(!is_possible_condition_value("bit_depth", "99"));
+    assert!(is_possible_condition_value("network", "hbo-max"));
+    assert!(!is_possible_condition_value("network", "HBO Max"));
+    assert!(is_possible_condition_value("original_language", "en"));
+    assert!(!is_possible_condition_value("original_language", "EN"));
+    assert!(is_possible_condition_value("content_rating_us", "PG-13"));
+}
+
+#[test]
+fn sample_genres_are_named_and_bounded() {
+    let fields = OverlayFields::from_sample(&OverlaySampleValues {
+        genre: Some("Science Fiction, Action, science fiction".into()),
+        ..OverlaySampleValues::default()
+    })
+    .expect("valid sample");
+    assert_eq!(fields.template_values()["genre"], "science-fiction,action");
+    let error = OverlayFields::from_sample(&OverlaySampleValues {
+        genre: Some("x".repeat(MAX_SAMPLE_GENRE_CHARS + 1)),
+        ..OverlaySampleValues::default()
+    })
+    .expect_err("refused");
+    assert_eq!(
+        error.validation_reason(),
+        Some(reasons::PREVIEW_SAMPLE_INVALID)
+    );
 }

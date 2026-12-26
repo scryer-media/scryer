@@ -113,9 +113,9 @@ async fn handle(
         if let Operation::Get(reference) = request.operation {
             let plaintext = state.cipher.open(&reference)?;
             let reference: IndexerClientArtifactReference =
-                serde_json::from_slice(&plaintext).map_err(|_| invalid_reference())?;
+                scryer_codec::json::from_slice(&plaintext).map_err(|_| invalid_reference())?;
             if let Some(key) = request.key {
-                let authenticated = state.app.authenticate_indexer_client(&key).await?;
+                let authenticated = state.app.identify_indexer_client(&key).await?;
                 reference.require_authenticated_client(&authenticated, protocol)?;
             }
             return artifact_response(
@@ -129,7 +129,7 @@ async fn handle(
         let authenticated = Arc::new(
             state
                 .app
-                .authenticate_indexer_client(request.key.as_deref().ok_or_else(invalid_key)?)
+                .identify_indexer_client(request.key.as_deref().ok_or_else(invalid_key)?)
                 .await?,
         );
         usage = Some(authenticated.clone());
@@ -140,7 +140,7 @@ async fn handle(
                     .indexer_client_caps(&authenticated, protocol)
                     .await?;
                 let mut count = ByteCount(0);
-                serde_json::to_writer(&mut count, &caps).map_err(|_| unavailable())?;
+                scryer_codec::json::to_writer(&mut count, &caps).map_err(|_| unavailable())?;
                 let scratch = count.0.saturating_mul(32).saturating_add(16 * 1024);
                 state.app.revalidate_indexer_client(&authenticated).await?;
                 let body =

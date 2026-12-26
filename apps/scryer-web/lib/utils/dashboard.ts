@@ -5,6 +5,7 @@
  * app tokens and an i18n key, so the thresholds and the sorting rules stay in
  * one testable place instead of being re-derived per panel.
  */
+import type { DownloadDisplayState } from "../types/download-queue.ts";
 import { scaleByteCount, type ScaledByteCount } from "./byte-size.ts";
 
 export type UsageTag = "none" | "low" | "crit";
@@ -324,7 +325,19 @@ export type IndexerHealthSummary = {
  * the same distinction, and treating only one of them as a failure would let a
  * broken client show as OK.
  */
-const ERRORING_PROVIDER_STATUSES = new Set(["unhealthy", "error", "failed"]);
+const ERRORING_PROVIDER_STATUSES = ["unhealthy", "error", "failed"] as const;
+
+type ErroringProviderStatus = (typeof ERRORING_PROVIDER_STATUSES)[number];
+
+/** The failure a stored status names; `null` for any status that is not one. */
+function erroringProviderStatus(
+  status: string | null | undefined,
+): ErroringProviderStatus | null {
+  const normalized = status?.trim().toLowerCase();
+  return (
+    ERRORING_PROVIDER_STATUSES.find((known) => known === normalized) ?? null
+  );
+}
 
 /** True when an enabled provider is currently reporting a failure. */
 export function isProviderErroring(
@@ -335,8 +348,7 @@ export function isProviderErroring(
   if (!isEnabled) {
     return false;
   }
-  const status = lastHealthStatus?.trim().toLowerCase();
-  if (status && ERRORING_PROVIDER_STATUSES.has(status)) {
+  if (erroringProviderStatus(lastHealthStatus)) {
     return true;
   }
   return Boolean(lastError?.trim());
@@ -396,19 +408,28 @@ export type ClientActivityCounts = {
   queued: number;
 };
 
-const ACTIVE_CLIENT_DISPLAY_STATES = new Set([
-  "DOWNLOADING",
-  "POST_PROCESSING",
-  "IMPORTING",
-  "REMOVING",
-]);
-
-const QUEUED_CLIENT_DISPLAY_STATES = new Set([
-  "QUEUED",
-  "PAUSED",
-  "IMPORT_PENDING",
-  "IMPORT_BLOCKED",
-]);
+/** Which column a state counts in; `null` for one that counts in neither. */
+const CLIENT_ACTIVITY_COLUMN: Record<
+  DownloadDisplayState,
+  keyof ClientActivityCounts | null
+> = {
+  DOWNLOADING: "active",
+  POST_PROCESSING: "active",
+  IMPORTING: "active",
+  REMOVING: "active",
+  QUEUED: "queued",
+  PAUSED: "queued",
+  IMPORT_PENDING: "queued",
+  IMPORT_BLOCKED: "queued",
+  COMPLETED: null,
+  IMPORTED_SEEDING: null,
+  FAILED: null,
+  WARNING: null,
+  IMPORT_FAILED: null,
+  IGNORED: null,
+  REMOVE_FAILED: null,
+  UNKNOWN: null,
+};
 
 /**
  * Fold the queue into per-client ACTIVE and QUEUE counts.
@@ -418,7 +439,10 @@ const QUEUED_CLIENT_DISPLAY_STATES = new Set([
  * of finished history must not inflate either column.
  */
 export function aggregateClientActivity(
-  items: readonly { clientId: string; displayState: string }[],
+  items: readonly {
+    clientId: string;
+    displayState: DownloadDisplayState;
+  }[],
 ): Map<string, ClientActivityCounts> {
   const counts = new Map<string, ClientActivityCounts>();
   for (const item of items) {
@@ -426,12 +450,10 @@ export function aggregateClientActivity(
     if (!clientId) {
       continue;
     }
-    const state = item.displayState?.trim().toUpperCase() ?? "";
     const bucket = counts.get(clientId) ?? { active: 0, queued: 0 };
-    if (ACTIVE_CLIENT_DISPLAY_STATES.has(state)) {
-      bucket.active += 1;
-    } else if (QUEUED_CLIENT_DISPLAY_STATES.has(state)) {
-      bucket.queued += 1;
+    const column = CLIENT_ACTIVITY_COLUMN[item.displayState];
+    if (column) {
+      bucket[column] += 1;
     }
     counts.set(clientId, bucket);
   }

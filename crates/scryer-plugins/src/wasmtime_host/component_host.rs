@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use bytes::Bytes;
 use scryer_application::{
     CALL_SOLVER, CapturedIndexerHttpHeader, CapturedIndexerHttpResponse, IndexerRequestResult,
     IndexerRequestTally, challenge_solver as solver, classify_indexer_http_response,
@@ -19,9 +20,14 @@ use wasmtime::component::{Component, HasSelf, Linker, ResourceTable};
 use wasmtime::{Engine, Store};
 use wasmtime_wasi::{WasiCtx, WasiCtxBuilder, WasiCtxView, WasiView};
 
+use crate::http_body::HttpBody;
 use crate::plugin_http_host::{
-    IndexerErrorCaptureContext, IndexerRequestAccountingContext, PluginHttpHost, ProxyPolicy,
-    enforce_allowed_hosts, shared_plugin_http_runtime,
+    HostHttpErrorKind, IndexerErrorCaptureContext, IndexerRequestAccountingContext, PluginHttpHost,
+    ProxyPolicy, enforce_allowed_hosts, shared_plugin_http_runtime,
+};
+use crate::wasmtime_host::held_payload::{ComposedHead, HeldPayloadScope, HeldPayloads};
+use crate::wasmtime_host::held_payload_host::{
+    self, HeldAccess, HeldAnswer, HoldsPayloads, PayloadEgress,
 };
 use crate::wasmtime_host::sandbox::HostLimits;
 pub(crate) use crate::wasmtime_host::sandbox::{INDEXER_MEMORY_CAP_ENV, IndexerMemoryPolicy};
@@ -128,8 +134,12 @@ struct ComponentHostInner {
     endpoint_resolution: bool,
     egress_policy: scryer_outbound_http::PluginEgressPolicy,
     proxy_policy: Option<ProxyPolicy>,
+    /// Set for a Prowlarr child indexer, see [`ComponentHost::keep_prowlarr_refusal`].
+    destination_cooldown_key: Option<scryer_outbound_http::DestinationKey>,
     timeout: Duration,
     max_response_bytes: usize,
+    /// Takes payloads only while an operation that can use them runs.
+    held_payloads: HeldPayloads,
     /// Per-Store linear-memory cap (see `DEFAULT_INDEXER_MEMORY_CAP_BYTES`).
     memory_max_bytes: usize,
     clock_origin: std::time::Instant,
@@ -210,6 +220,12 @@ impl Drop for StrategyPlanScope {
     }
 }
 
+/// The reason in a Prowlarr refusal body. Read lossily, so a body with an
+/// invalid byte elsewhere still yields its reason; valid UTF-8 is borrowed.
+fn prowlarr_refusal_in(body: &[u8]) -> Option<&'static str> {
+    scryer_outbound_http::prowlarr_refusal_reason(&scryer_codec::text::utf8_lossy(body))
+}
+
 impl ComponentHost {
     #[cfg(test)]
     pub(crate) fn for_indexer(
@@ -251,10 +267,12 @@ impl ComponentHost {
                 endpoint_resolution: false,
                 egress_policy,
                 proxy_policy,
+                destination_cooldown_key: None,
                 timeout,
                 max_response_bytes: max_http_response_bytes
                     .and_then(|value| usize::try_from(value).ok())
                     .unwrap_or(DEFAULT_MAX_HTTP_RESPONSE_BYTES),
+                held_payloads: HeldPayloads::default(),
                 memory_max_bytes: memory_max_bytes
                     .unwrap_or_else(|| IndexerMemoryPolicy::from_env().cap_bytes),
                 clock_origin: std::time::Instant::now(),
@@ -269,6 +287,50 @@ impl ComponentHost {
                 request_clients: scryer_outbound_http::PinnedPluginHttpClientCache::default(),
             }),
         })
+    }
+
+    /// Sets the cooldown key of a host that is not shared yet; a shared host
+    /// is refused rather than changed under its other users.
+    pub(crate) fn with_destination_cooldown_key(
+        mut self,
+        key: Option<String>,
+    ) -> Result<Self, String> {
+        let inner = Arc::get_mut(&mut self.inner)
+            .ok_or_else(|| "indexer host is already shared".to_string())?;
+        inner.destination_cooldown_key = key.map(scryer_outbound_http::DestinationKey::from);
+        Ok(self)
+    }
+
+    /// Prowlarr's refusal of an indexer it has disabled is kept as a cooldown
+    /// with its reason, so both waits can be lifted once Prowlarr has the
+    /// indexer working again. Every other answer is left to the search client.
+    async fn keep_prowlarr_refusal(&self, response: &HostHttpResponse) {
+        let Some(destination) = self.inner.destination_cooldown_key.as_ref() else {
+            return;
+        };
+        if response.status != 429 {
+            return;
+        }
+        let registry = scryer_outbound_http::RateLimitRegistry::indexers();
+        let Some(reason) = prowlarr_refusal_in(&response.body) else {
+            // Not Prowlarr's refusal of a disabled indexer: a limit's wait
+            // carries no reason, so a lift never ends it.
+            registry.annotate_destination_cooldown(destination, response.status, None);
+            return;
+        };
+        let retry_after = response
+            .headers
+            .iter()
+            .find(|header| header.name.eq_ignore_ascii_case("retry-after"))
+            .and_then(|header| scryer_outbound_http::parse_retry_after(&header.value));
+        // Without a usable `Retry-After` the registry picks the wait.
+        let (delay, source) = retry_after.unwrap_or((
+            std::time::Duration::ZERO,
+            scryer_outbound_http::RetryAfterSource::FallbackBackoff,
+        ));
+        registry
+            .record_destination_refusal(destination, delay, source, Some(reason))
+            .await;
     }
 
     /// A disposable resolver gets configuration but no network or writable state.
@@ -363,7 +425,7 @@ impl ComponentHost {
             .unwrap_or_else(|poisoned| poisoned.into_inner().clone())
     }
 
-    fn remaining_operation_timeout(&self) -> Result<Duration, TransportError> {
+    fn remaining_operation_timeout(&self) -> Result<Duration, HostHttpErrorKind> {
         let deadline = self
             .inner
             .operation_deadline
@@ -373,7 +435,7 @@ impl ComponentHost {
         deadline
             .checked_duration_since(Instant::now())
             .filter(|remaining| !remaining.is_zero())
-            .ok_or(TransportError::Timeout)
+            .ok_or(HostHttpErrorKind::Timeout)
     }
 
     fn provider_profile(&self) -> Option<Vec<u8>> {
@@ -455,28 +517,93 @@ impl ComponentHost {
         ));
     }
 
-    async fn http(&self, request: HttpRequest) -> Result<HttpResponse, TransportError> {
+    /// Let the plugin leave payloads on the host until the returned scope
+    /// ends. Together they may hold what one response may.
+    pub(crate) fn hold_payloads(&self) -> HeldPayloadScope {
+        self.inner
+            .held_payloads
+            .scope(self.inner.max_response_bytes)
+    }
+
+    pub(crate) fn held_payloads(&self) -> &HeldPayloads {
+        &self.inner.held_payloads
+    }
+
+    pub(crate) fn max_response_bytes(&self) -> usize {
+        self.inner.max_response_bytes
+    }
+
+    /// One request whose response stays on the host, through the same path as
+    /// [`Self::http`].
+    pub(crate) async fn http_held(
+        &self,
+        head: ComposedHead,
+        body: Option<HttpBody>,
+        max_response_bytes: usize,
+    ) -> Result<HeldAnswer, HostHttpErrorKind> {
+        // The typed `http` door reports such a URL as a forbidden origin, which
+        // released guests rely on. This contract has a case of its own for it.
+        if url::Url::parse(&head.url).is_err() {
+            return Err(HostHttpErrorKind::InvalidRequest);
+        }
+        let response = self
+            .send(OutgoingRequest {
+                method: head.method,
+                url: head.url,
+                headers: head
+                    .headers
+                    .into_iter()
+                    .map(|(name, value)| Header { name, value })
+                    .collect(),
+                body,
+                max_response_bytes: max_response_bytes.min(self.inner.max_response_bytes),
+            })
+            .await?;
+        Ok(HeldAnswer {
+            status: response.status,
+            headers: response
+                .headers
+                .into_iter()
+                .map(|header| (header.name, header.value))
+                .collect(),
+            body: response.body,
+        })
+    }
+
+    /// The door of the typed `http` import, whose errors are fixed.
+    async fn http(&self, request: HttpRequest) -> Result<HostHttpResponse, TransportError> {
+        self.send(OutgoingRequest {
+            method: request.method,
+            url: request.url,
+            headers: request.headers,
+            body: (!request.body.is_empty()).then(|| Bytes::from(request.body).into()),
+            max_response_bytes: self.inner.max_response_bytes,
+        })
+        .await
+        .map_err(guest_transport_error)
+    }
+
+    async fn send(&self, request: OutgoingRequest) -> Result<HostHttpResponse, HostHttpErrorKind> {
         if self.inner.endpoint_resolution {
-            return Err(TransportError::ForbiddenOrigin);
+            return Err(HostHttpErrorKind::ForbiddenOrigin);
         }
         if self.cancellation().is_cancelled() {
-            return Err(TransportError::Cancelled);
+            return Err(HostHttpErrorKind::Cancelled);
         }
         let per_actor = self.inner.active.fetch_add(1, Ordering::AcqRel) + 1;
         if per_actor > MAX_COMPONENT_HTTP_PER_ACTOR {
             self.inner.active.fetch_sub(1, Ordering::AcqRel);
-            return Err(TransportError::Capacity);
+            return Err(HostHttpErrorKind::Capacity);
         }
         let process = ACTIVE_COMPONENT_HTTP.fetch_add(1, Ordering::AcqRel) + 1;
         if process > MAX_COMPONENT_HTTP_PROCESS {
             ACTIVE_COMPONENT_HTTP.fetch_sub(1, Ordering::AcqRel);
             self.inner.active.fetch_sub(1, Ordering::AcqRel);
-            return Err(TransportError::Capacity);
+            return Err(HostHttpErrorKind::Capacity);
         }
         let _guard = ActiveRequestGuard {
             actor: &self.inner.active,
         };
-
         if !self.request_host_allowed(&request.url) {
             let mut capture = self
                 .inner
@@ -493,11 +620,11 @@ impl ComponentHost {
                         .map(str::to_owned)
                 });
             }
-            return Err(TransportError::ForbiddenOrigin);
+            return Err(HostHttpErrorKind::ForbiddenOrigin);
         }
         let extra_ca_bundle_pem = shared_plugin_http_runtime()
             .extra_ca_bundle_pem()
-            .map_err(|_| TransportError::Transport)?;
+            .map_err(|_| HostHttpErrorKind::Transport)?;
 
         // A transport proxy carries bytes and solves nothing, so it only
         // changes which client dials. It is decided before the destination is
@@ -518,7 +645,7 @@ impl ComponentHost {
             let transported = self
                 .send_transport_proxied_request(policy, &request, &extra_ca_bundle_pem)
                 .await?;
-            self.capture_indexer_response(transported.captured_response.clone());
+            self.capture_indexer_response(transported.captured_response);
             return Ok(transported.response);
         }
 
@@ -536,7 +663,7 @@ impl ComponentHost {
                 transport_proxy::solver_reach_through(&policy.config).map_err(|message| {
                     solver::SolverHealthLedger::shared()
                         .record_failure(&policy.config.id, &message);
-                    TransportError::Transport
+                    HostHttpErrorKind::Transport
                 })?
             }
             None => None,
@@ -554,7 +681,7 @@ impl ComponentHost {
         } else {
             let cancellation = self.cancellation();
             let target = tokio::select! {
-                _ = cancellation.cancelled() => return Err(TransportError::Cancelled),
+                _ = cancellation.cancelled() => return Err(HostHttpErrorKind::Cancelled),
                 result = scryer_outbound_http::prepare_plugin_http_target_with_extra_ca_cached(
                     &request.url,
                     &extra_ca_bundle_pem,
@@ -577,7 +704,7 @@ impl ComponentHost {
             let direct = self
                 .send_direct_request(&target_client, &target_url, &request, &[])
                 .await?;
-            self.capture_indexer_response(direct.captured_response.clone());
+            self.capture_indexer_response(direct.captured_response);
             return Ok(direct.response);
         };
 
@@ -610,12 +737,12 @@ impl ComponentHost {
                 solver::SolvedSessionCache::shared()
                     .invalidate(&solver::solved_session_scope(&policy.config), &request.url);
             } else {
-                self.capture_indexer_response(direct.captured_response.clone());
+                self.capture_indexer_response(direct.captured_response);
                 return Ok(direct.response);
             }
         }
         if !request.method.eq_ignore_ascii_case("GET") {
-            return Err(TransportError::Transport);
+            return Err(HostHttpErrorKind::RouteUnavailable);
         }
         let solved = self
             .solve_proxy_request(
@@ -627,7 +754,7 @@ impl ComponentHost {
                 &extra_ca_bundle_pem,
             )
             .await?;
-        self.capture_indexer_response(solved.captured_response.clone());
+        self.capture_indexer_response(solved.captured_response);
         Ok(solved.response)
     }
 
@@ -640,11 +767,11 @@ impl ComponentHost {
     async fn send_transport_proxied_request(
         &self,
         policy: &ProxyPolicy,
-        request: &HttpRequest,
+        request: &OutgoingRequest,
         extra_ca_bundle_pem: &str,
-    ) -> Result<ComponentHttpResult, TransportError> {
+    ) -> Result<ComponentHttpResult, HostHttpErrorKind> {
         if !policy.config.is_enabled {
-            return Err(TransportError::Transport);
+            return Err(HostHttpErrorKind::RouteUnavailable);
         }
         let url =
             scryer_outbound_http::validate_operator_http_url(&request.url, "component plugin HTTP")
@@ -661,7 +788,7 @@ impl ComponentHost {
         &self,
         config: &scryer_domain::ProxyConfig,
         extra_ca_bundle_pem: &str,
-    ) -> Result<reqwest::Client, TransportError> {
+    ) -> Result<reqwest::Client, HostHttpErrorKind> {
         let revision = transport_proxy::transport_proxy_revision(config);
         let mut cached = self
             .inner
@@ -686,7 +813,7 @@ impl ComponentHost {
         )
         .map_err(|message| {
             transport_proxy::record_transport_proxy_failure(config, &message);
-            TransportError::Transport
+            HostHttpErrorKind::Transport
         })?;
         *cached = Some(CachedTransportProxyClient {
             revision,
@@ -700,9 +827,9 @@ impl ComponentHost {
         &self,
         client: &reqwest::Client,
         url: &reqwest::Url,
-        request: &HttpRequest,
+        request: &OutgoingRequest,
         extra_headers: &[(String, String)],
-    ) -> Result<ComponentHttpResult, TransportError> {
+    ) -> Result<ComponentHttpResult, HostHttpErrorKind> {
         self.send_direct_request_via(client, url, request, extra_headers, None)
             .await
     }
@@ -714,12 +841,12 @@ impl ComponentHost {
         &self,
         client: &reqwest::Client,
         url: &reqwest::Url,
-        request: &HttpRequest,
+        request: &OutgoingRequest,
         extra_headers: &[(String, String)],
         transport_proxy_config: Option<&scryer_domain::ProxyConfig>,
-    ) -> Result<ComponentHttpResult, TransportError> {
+    ) -> Result<ComponentHttpResult, HostHttpErrorKind> {
         let method = reqwest::Method::from_bytes(request.method.as_bytes())
-            .map_err(|_| TransportError::InvalidRequest)?;
+            .map_err(|_| HostHttpErrorKind::InvalidRequest)?;
         let timeout = self.remaining_operation_timeout()?;
         let mut builder = client.request(method, url.clone()).timeout(timeout);
         let merged_cookie = component_merged_cookie(request, extra_headers);
@@ -741,8 +868,14 @@ impl ComponentHost {
                 builder = builder.header(name, value);
             }
         }
-        if !request.body.is_empty() {
-            builder = builder.body(request.body.clone());
+        match request.body.clone() {
+            None => {}
+            Some(HttpBody::Whole(bytes)) => builder = builder.body(bytes),
+            Some(HttpBody::Pieces(pieces)) => {
+                builder = builder
+                    .header(reqwest::header::CONTENT_LENGTH, pieces.length())
+                    .body(pieces.into_client_body());
+            }
         }
         let tally = self.request_tally();
         let cancellation = self.cancellation();
@@ -752,15 +885,14 @@ impl ComponentHost {
                 if let Some(tally) = tally.as_ref() {
                     tally.note_result(IndexerRequestResult::Cancelled);
                 }
-                return Err(TransportError::Cancelled);
+                return Err(HostHttpErrorKind::Cancelled);
             }
             result = async {
                 let request = builder.build().map_err(component_transport_error)?;
                 if let Some(tally) = tally.as_ref()
                     && !tally.try_note_sent_async(request.url().as_str()).await
                 {
-                    self.capture_local_dispatch_refusal(tally.take_dispatch_error());
-                    return Err(TransportError::Cancelled);
+                    return Err(self.local_dispatch_refused(tally));
                 }
                 client.execute(request).await.map_err(|error| {
                     if let Some(config) = transport_proxy_config
@@ -781,7 +913,12 @@ impl ComponentHost {
                 }
             },
         };
-        let result = self.read_response(response).await;
+        let result = self
+            .read_response(response, request.max_response_bytes)
+            .await;
+        if let Ok(result) = &result {
+            self.keep_prowlarr_refusal(&result.response).await;
+        }
         if let Some(tally) = tally.as_ref() {
             match &result {
                 Ok(result) => tally.note_response(&result.captured_response),
@@ -795,13 +932,13 @@ impl ComponentHost {
         &self,
         target_client: &reqwest::Client,
         target_url: &reqwest::Url,
-        request: &HttpRequest,
+        request: &OutgoingRequest,
         policy: &ProxyPolicy,
         solver_route: Option<&scryer_domain::ProxyConfig>,
         extra_ca_bundle_pem: &str,
-    ) -> Result<ComponentHttpResult, TransportError> {
+    ) -> Result<ComponentHttpResult, HostHttpErrorKind> {
         if !policy.config.is_enabled {
-            return Err(TransportError::Transport);
+            return Err(HostHttpErrorKind::RouteUnavailable);
         }
         let provider = policy.config.provider_type;
         let solver_timeout = scryer_outbound_http::effective_proxy_request_timeout(
@@ -826,7 +963,7 @@ impl ComponentHost {
                 &policy.config.id,
                 solver::solver_error_message(provider, solver::SolverErrorKind::Unreachable),
             );
-            TransportError::Transport
+            HostHttpErrorKind::Transport
         })?;
         let endpoint = solver::solver_solve_endpoint(&policy.config.base_url);
         // The solve payload is `request.get` against `request.url`, so the
@@ -841,14 +978,13 @@ impl ComponentHost {
                 if let Some(tally) = solve_tally.as_ref() {
                     tally.note_result(IndexerRequestResult::Cancelled);
                 }
-                return Err(TransportError::Cancelled);
+                return Err(HostHttpErrorKind::Cancelled);
             }
             result = async {
                 if let Some(tally) = solve_tally.as_ref()
                     && !tally.try_note_sent_call_async(CALL_SOLVER).await
                 {
-                    self.capture_local_dispatch_refusal(tally.take_dispatch_error());
-                    return Err(TransportError::Cancelled);
+                    return Err(self.local_dispatch_refused(tally));
                 }
                 proxy_client
                     .post(&endpoint)
@@ -867,10 +1003,13 @@ impl ComponentHost {
                     if let Some(tally) = solve_tally.as_ref() {
                         tally.note_result(IndexerRequestResult::NoResponse);
                     }
-                    if matches!(error, TransportError::Cancelled) {
+                    if matches!(
+                        error,
+                        HostHttpErrorKind::Cancelled | HostHttpErrorKind::QuotaRefused
+                    ) {
                         return Err(error);
                     }
-                    let kind = if matches!(error, TransportError::Timeout) {
+                    let kind = if matches!(error, HostHttpErrorKind::Timeout) {
                         solver::SolverErrorKind::Timeout
                     } else {
                         solver::SolverErrorKind::Unreachable
@@ -893,17 +1032,19 @@ impl ComponentHost {
                 &policy.config.id,
                 solver::solver_error_message(provider, solver::SolverErrorKind::Unavailable),
             );
-            return Err(TransportError::Transport);
+            return Err(HostHttpErrorKind::Transport);
         }
-        let (_, _, _, solver_body) = self.read_raw_response(response).await?;
-        let solution = match solver::parse_solver_solution(&solver_body) {
+        let (_, _, _, solver_body) = self
+            .read_raw_response(response, self.inner.max_response_bytes)
+            .await?;
+        let mut solution = match solver::parse_solver_solution(&solver_body) {
             Ok(solution) => solution,
             Err(error) => {
                 let message = error.message(provider);
                 if solver::is_solver_service_error_message(message) {
                     solver::SolverHealthLedger::shared().record_failure(&policy.config.id, message);
                 }
-                return Err(TransportError::Transport);
+                return Err(HostHttpErrorKind::Transport);
             }
         };
         solver::SolverHealthLedger::shared().record_success(&policy.config.id);
@@ -919,9 +1060,9 @@ impl ComponentHost {
             });
         }
         let headers = solver::safe_solution_response_headers(solution.headers.as_ref());
-        let body = solution.response.clone().unwrap_or_default().into_bytes();
-        if body.len() > self.inner.max_response_bytes {
-            return Err(TransportError::ResponseTooLarge);
+        let body = Bytes::from(solution.response.take().unwrap_or_default());
+        if body.len() > request.max_response_bytes {
+            return Err(HostHttpErrorKind::ResponseTooLarge);
         }
         let retry_headers = solver::solution_retry_headers(&solution);
         if !retry_headers.is_empty() {
@@ -953,15 +1094,17 @@ impl ComponentHost {
     async fn read_response(
         &self,
         response: reqwest::Response,
-    ) -> Result<ComponentHttpResult, TransportError> {
-        let (status, headers, captured_headers, body) = self.read_raw_response(response).await?;
+        max_response_bytes: usize,
+    ) -> Result<ComponentHttpResult, HostHttpErrorKind> {
+        let (status, headers, captured_headers, body) =
+            self.read_raw_response(response, max_response_bytes).await?;
         Ok(ComponentHttpResult {
             captured_response: CapturedIndexerHttpResponse {
                 status,
                 headers: captured_headers,
                 body: body.clone(),
             },
-            response: HttpResponse {
+            response: HostHttpResponse {
                 status,
                 headers,
                 body,
@@ -971,14 +1114,9 @@ impl ComponentHost {
 
     async fn read_raw_response(
         &self,
-        mut response: reqwest::Response,
-    ) -> Result<(u16, Vec<Header>, Vec<CapturedIndexerHttpHeader>, Vec<u8>), TransportError> {
-        if response
-            .content_length()
-            .is_some_and(|length| length > self.inner.max_response_bytes as u64)
-        {
-            return Err(TransportError::ResponseTooLarge);
-        }
+        response: reqwest::Response,
+        max_response_bytes: usize,
+    ) -> Result<(u16, Vec<Header>, Vec<CapturedIndexerHttpHeader>, Bytes), HostHttpErrorKind> {
         let status = response.status().as_u16();
         let headers = response
             .headers()
@@ -998,25 +1136,17 @@ impl ComponentHost {
                 value: value.as_bytes().to_vec(),
             })
             .collect();
-        let mut body = Vec::new();
-        loop {
-            let cancellation = self.cancellation();
-            let chunk = tokio::select! {
-                _ = cancellation.cancelled() => return Err(TransportError::Cancelled),
-                result = response.chunk() => result.map_err(component_transport_error)?,
-            };
-            let Some(chunk) = chunk else {
-                break;
-            };
-            if body
-                .len()
-                .checked_add(chunk.len())
-                .is_none_or(|length| length > self.inner.max_response_bytes)
-            {
-                return Err(TransportError::ResponseTooLarge);
-            }
-            body.extend_from_slice(&chunk);
-        }
+        // A read stopped by the cancellation drops the connection and what
+        // was read of the body.
+        let cancellation = self.cancellation();
+        let body = tokio::select! {
+            _ = cancellation.cancelled() => return Err(HostHttpErrorKind::Cancelled),
+            result = scryer_outbound_http::read_body_bounded(
+                response,
+                max_response_bytes,
+            ) => result.map_err(component_body_error)?,
+        };
+        let body = Bytes::from(body);
         Ok((status, headers, captured_headers, body))
     }
 
@@ -1085,15 +1215,18 @@ impl ComponentHost {
         ))
     }
 
-    fn capture_local_dispatch_refusal(&self, error: Option<scryer_application::AppError>) {
-        let Some(error) = error else {
-            return;
+    /// A request that was not sent: refused by a limit, whose reason is kept
+    /// for the operation, or stopped with the operation.
+    fn local_dispatch_refused(&self, tally: &IndexerRequestTally) -> HostHttpErrorKind {
+        let Some(error) = tally.take_dispatch_error() else {
+            return HostHttpErrorKind::Cancelled;
         };
         if let Ok(mut capture) = self.inner.indexer_error_capture.lock()
             && let Some(capture) = capture.as_mut()
         {
             capture.local_dispatch_refusal.get_or_insert(error);
         }
+        HostHttpErrorKind::QuotaRefused
     }
 
     pub(crate) fn captured_local_dispatch_refusal(&self) -> Option<scryer_application::AppError> {
@@ -1140,6 +1273,9 @@ impl ComponentHost {
         })
     }
 
+    /// Keep `response` as the operation's last, sharing its body with the
+    /// caller. A success is recorded only if the operation fails; a failure is
+    /// recorded now.
     fn capture_indexer_response(&self, response: CapturedIndexerHttpResponse) {
         let immediate_capture = match self.inner.indexer_error_capture.lock() {
             Ok(mut capture) => {
@@ -1203,7 +1339,7 @@ impl ComponentHost {
         let Ok(mut state) = self.inner.state.lock() else {
             return false;
         };
-        if state.values.get(&key).cloned() != expected {
+        if state.values.get(&key) != expected.as_ref() {
             return false;
         }
         let old = state
@@ -1234,41 +1370,291 @@ impl ComponentHost {
         state.bytes = total;
         true
     }
+
+    /// Milliseconds since this host was built, the guest's monotonic clock.
+    fn monotonic_now_ms(&self) -> u64 {
+        self.inner
+            .clock_origin
+            .elapsed()
+            .as_millis()
+            .try_into()
+            .unwrap_or(u64::MAX)
+    }
+
+    /// The current operation's deadline on the guest's monotonic clock.
+    fn operation_deadline_monotonic_ms(&self) -> u64 {
+        let deadline = self
+            .inner
+            .operation_deadline
+            .lock()
+            .map(|deadline| *deadline)
+            .unwrap_or_else(|poisoned| *poisoned.into_inner());
+        deadline
+            .saturating_duration_since(self.inner.clock_origin)
+            .as_millis()
+            .try_into()
+            .unwrap_or(u64::MAX)
+    }
+
+    /// A message the indexer's own code logs, at the guest log target. Kept
+    /// quiet while resolving endpoints and once a host policy refused the
+    /// operation.
+    fn log_guest_message(&self, level: scryer_nab::LogLevel, message: &str) {
+        if self.inner.endpoint_resolution || self.captured_host_policy_error().is_some() {
+            return;
+        }
+        match level {
+            scryer_nab::LogLevel::Trace => {
+                tracing::trace!(target: "scryer_plugins::component", "{message}")
+            }
+            scryer_nab::LogLevel::Debug => {
+                tracing::debug!(target: "scryer_plugins::component", "{message}")
+            }
+            scryer_nab::LogLevel::Info => {
+                tracing::info!(target: "scryer_plugins::component", "{message}")
+            }
+            scryer_nab::LogLevel::Warn => {
+                tracing::warn!(target: "scryer_plugins::component", "{message}")
+            }
+            scryer_nab::LogLevel::Error => {
+                tracing::error!(target: "scryer_plugins::component", "{message}")
+            }
+        }
+    }
+
+    /// Sleep for `duration_ms`, ending early when the operation is cancelled.
+    async fn guest_sleep(&self, duration_ms: u64) {
+        let cancellation = self.cancellation();
+        tokio::select! {
+            _ = cancellation.cancelled() => (),
+            _ = tokio::time::sleep(Duration::from_millis(duration_ms)) => (),
+        }
+    }
+}
+
+/// The capabilities a built-in indexer running natively reaches: the very
+/// functions the component imports use, so policy, egress, accounting and
+/// limits are the same on both backends.
+impl ComponentHost {
+    /// Start a native operation's time budget, as entering the guest does.
+    pub(crate) fn begin_native_operation(&self) {
+        if let Ok(mut operation_deadline) = self.inner.operation_deadline.lock() {
+            *operation_deadline = std::time::Instant::now() + self.inner.timeout;
+        }
+    }
+
+    /// One HTTP attempt through [`ComponentHost::http`]. Repeated response
+    /// fields keep their last value, as the plugin runtime merges them. The
+    /// body is the buffer error capture keeps.
+    pub(crate) async fn native_http(
+        &self,
+        request: scryer_plugin_sdk::host::PluginHttpRequest,
+    ) -> Result<scryer_nab::SharedHttpResponse, scryer_nab::TransportError> {
+        let response = self
+            .http(HttpRequest {
+                method: request.method.unwrap_or_else(|| "GET".to_string()),
+                url: request.url,
+                headers: request
+                    .headers
+                    .into_iter()
+                    .map(|(name, value)| Header { name, value })
+                    .collect(),
+                body: request.body,
+            })
+            .await
+            .map_err(native_transport_error)?;
+        Ok(scryer_nab::SharedHttpResponse {
+            status: response.status,
+            headers: response
+                .headers
+                .into_iter()
+                .map(|header| (header.name, header.value))
+                .collect(),
+            body: response.body,
+        })
+    }
+
+    pub(crate) async fn native_sleep(&self, duration_ms: u64) {
+        self.guest_sleep(duration_ms).await;
+    }
+
+    pub(crate) fn native_monotonic_now_ms(&self) -> u64 {
+        self.monotonic_now_ms()
+    }
+
+    pub(crate) fn native_operation_deadline_monotonic_ms(&self) -> u64 {
+        self.operation_deadline_monotonic_ms()
+    }
+
+    pub(crate) fn native_config_get(&self, key: &str) -> Option<String> {
+        self.inner.config.get(key).cloned()
+    }
+
+    pub(crate) fn native_state_get(&self, key: &str) -> Option<Vec<u8>> {
+        self.state_get(key)
+    }
+
+    pub(crate) fn native_state_cas(
+        &self,
+        key: &str,
+        expected: Option<&[u8]>,
+        replacement: Option<&[u8]>,
+    ) -> bool {
+        self.state_cas(
+            key.to_string(),
+            expected.map(<[u8]>::to_vec),
+            replacement.map(<[u8]>::to_vec),
+        )
+    }
+
+    pub(crate) fn native_log(&self, level: scryer_nab::LogLevel, message: &str) {
+        self.log_guest_message(level, message);
+    }
+
+    pub(crate) fn native_is_cancelled(&self) -> bool {
+        self.cancellation().is_cancelled()
+    }
+
+    /// What ends the current operation, owned, so a read running away from
+    /// the operation's task can stop itself: the operation's cancellation
+    /// and its deadline.
+    pub(crate) fn native_read_stop(&self) -> NativeReadStop {
+        NativeReadStop {
+            cancellation: self.cancellation(),
+            deadline: self
+                .inner
+                .operation_deadline
+                .lock()
+                .map(|deadline| *deadline)
+                .unwrap_or_else(|poisoned| *poisoned.into_inner()),
+        }
+    }
+}
+
+/// The cancellation and deadline of one operation, for a read that outlives
+/// its hold on the host.
+#[derive(Clone)]
+pub(crate) struct NativeReadStop {
+    cancellation: tokio_util::sync::CancellationToken,
+    deadline: Instant,
+}
+
+impl NativeReadStop {
+    /// Why the read should stop, if it should. A cancel is reported as one
+    /// even when the deadline has passed too.
+    pub(crate) fn reason(&self) -> Option<scryer_nab::ReadStop> {
+        if self.cancellation.is_cancelled() {
+            Some(scryer_nab::ReadStop::Cancelled)
+        } else if Instant::now() >= self.deadline {
+            Some(scryer_nab::ReadStop::DeadlinePassed)
+        } else {
+            None
+        }
+    }
+}
+
+fn native_transport_error(error: TransportError) -> scryer_nab::TransportError {
+    match error {
+        TransportError::InvalidRequest => scryer_nab::TransportError::InvalidRequest,
+        TransportError::ForbiddenOrigin => scryer_nab::TransportError::ForbiddenOrigin,
+        TransportError::Timeout => scryer_nab::TransportError::Timeout,
+        TransportError::Cancelled => scryer_nab::TransportError::Cancelled,
+        TransportError::ResponseTooLarge => scryer_nab::TransportError::ResponseTooLarge,
+        TransportError::Capacity => scryer_nab::TransportError::Capacity,
+        TransportError::Transport => scryer_nab::TransportError::Transport,
+    }
+}
+
+/// One guest request on its way out. Every attempt it takes, redirect or
+/// replay, sends the one body the guest handed over.
+struct OutgoingRequest {
+    method: String,
+    url: String,
+    headers: Vec<Header>,
+    body: Option<HttpBody>,
+    max_response_bytes: usize,
+}
+
+/// The released `transport-error` has fewer cases than the host tells apart.
+fn guest_transport_error(kind: HostHttpErrorKind) -> TransportError {
+    match kind {
+        HostHttpErrorKind::InvalidRequest | HostHttpErrorKind::RequestTooLarge => {
+            TransportError::InvalidRequest
+        }
+        HostHttpErrorKind::ForbiddenOrigin => TransportError::ForbiddenOrigin,
+        HostHttpErrorKind::Timeout => TransportError::Timeout,
+        HostHttpErrorKind::ResponseTooLarge => TransportError::ResponseTooLarge,
+        HostHttpErrorKind::Cancelled | HostHttpErrorKind::QuotaRefused => TransportError::Cancelled,
+        HostHttpErrorKind::Capacity => TransportError::Capacity,
+        HostHttpErrorKind::RouteUnavailable
+        | HostHttpErrorKind::RedirectFailed
+        | HostHttpErrorKind::Transport => TransportError::Transport,
+    }
+}
+
+/// One answered attempt. The body is the buffer it was read into, shared with
+/// the captured response, so a caller that keeps it shared holds no copy.
+#[derive(Debug)]
+struct HostHttpResponse {
+    status: u16,
+    headers: Vec<Header>,
+    body: Bytes,
+}
+
+impl From<HostHttpResponse> for HttpResponse {
+    /// The component interface hands a guest an owned list: the one copy of
+    /// the body, made only while error capture still holds it.
+    fn from(response: HostHttpResponse) -> Self {
+        Self {
+            status: response.status,
+            headers: response.headers,
+            body: response.body.into(),
+        }
+    }
 }
 
 struct ComponentHttpResult {
-    response: HttpResponse,
+    response: HostHttpResponse,
     captured_response: CapturedIndexerHttpResponse,
 }
 
-fn component_transport_error(error: reqwest::Error) -> TransportError {
+fn component_body_error(error: scryer_outbound_http::BoundedBodyError) -> HostHttpErrorKind {
+    match error {
+        scryer_outbound_http::BoundedBodyError::TooLarge { .. } => {
+            HostHttpErrorKind::ResponseTooLarge
+        }
+        scryer_outbound_http::BoundedBodyError::Read(error) => component_transport_error(error),
+    }
+}
+
+fn component_transport_error(error: reqwest::Error) -> HostHttpErrorKind {
     if error.is_timeout() {
-        TransportError::Timeout
+        HostHttpErrorKind::Timeout
     } else if error.is_builder() {
-        TransportError::InvalidRequest
+        HostHttpErrorKind::InvalidRequest
     } else {
-        TransportError::Transport
+        HostHttpErrorKind::Transport
     }
 }
 
 fn component_outbound_destination_error(
     error: scryer_outbound_http::OutboundDestinationError,
-) -> TransportError {
+) -> HostHttpErrorKind {
     use scryer_outbound_http::OutboundDestinationError;
 
     match error {
         OutboundDestinationError::InvalidUrl { .. }
         | OutboundDestinationError::UnsupportedScheme { .. }
-        | OutboundDestinationError::MissingHost { .. } => TransportError::InvalidRequest,
+        | OutboundDestinationError::MissingHost { .. } => HostHttpErrorKind::InvalidRequest,
         OutboundDestinationError::EmbeddedCredentials { .. }
         | OutboundDestinationError::ForbiddenAddress { .. }
         | OutboundDestinationError::BlockedLinkLocalOrMetadata { .. } => {
-            TransportError::ForbiddenOrigin
+            HostHttpErrorKind::ForbiddenOrigin
         }
         OutboundDestinationError::ResolveFailed { .. }
         | OutboundDestinationError::NoResolvedAddresses { .. }
         | OutboundDestinationError::ClientBuild { .. }
-        | OutboundDestinationError::TrustBundle { .. } => TransportError::Transport,
+        | OutboundDestinationError::TrustBundle { .. } => HostHttpErrorKind::Transport,
     }
 }
 
@@ -1280,7 +1666,7 @@ fn component_header_map(headers: &[Header]) -> BTreeMap<String, String> {
 }
 
 fn component_merged_cookie(
-    request: &HttpRequest,
+    request: &OutgoingRequest,
     extra_headers: &[(String, String)],
 ) -> Option<String> {
     let solved_cookie = extra_headers
@@ -1329,7 +1715,7 @@ fn component_merged_cookie(
 fn component_solved_response(
     status: u16,
     headers: BTreeMap<String, String>,
-    body: Vec<u8>,
+    body: Bytes,
 ) -> ComponentHttpResult {
     let headers: Vec<_> = headers
         .into_iter()
@@ -1348,7 +1734,7 @@ fn component_solved_response(
             headers: captured_headers,
             body: body.clone(),
         },
-        response: HttpResponse {
+        response: HostHttpResponse {
             status,
             headers,
             body,
@@ -1383,15 +1769,18 @@ impl WasiView for ComponentCtx {
     }
 }
 
+impl HoldsPayloads for ComponentCtx {
+    fn held_access(&self) -> HeldAccess {
+        HeldAccess {
+            payloads: self.host.inner.held_payloads.clone(),
+            egress: PayloadEgress::Indexer(self.host.clone()),
+        }
+    }
+}
+
 impl Host for ComponentCtx {
     fn monotonic_now_ms(&mut self) -> u64 {
-        self.host
-            .inner
-            .clock_origin
-            .elapsed()
-            .as_millis()
-            .try_into()
-            .unwrap_or(u64::MAX)
+        self.host.monotonic_now_ms()
     }
 
     fn wall_now_ms(&mut self) -> u64 {
@@ -1404,18 +1793,7 @@ impl Host for ComponentCtx {
     }
 
     fn operation_deadline_monotonic_ms(&mut self) -> u64 {
-        let deadline = self
-            .host
-            .inner
-            .operation_deadline
-            .lock()
-            .map(|deadline| *deadline)
-            .unwrap_or_else(|poisoned| *poisoned.into_inner());
-        deadline
-            .saturating_duration_since(self.host.inner.clock_origin)
-            .as_millis()
-            .try_into()
-            .unwrap_or(u64::MAX)
+        self.host.operation_deadline_monotonic_ms()
     }
 
     fn config_get(&mut self, key: String) -> Option<String> {
@@ -1436,28 +1814,20 @@ impl Host for ComponentCtx {
     }
 
     fn log(&mut self, level: LogLevel, message: String) {
-        if self.host.inner.endpoint_resolution || self.host.captured_host_policy_error().is_some() {
-            return;
-        }
-        match level {
-            LogLevel::Trace => tracing::trace!(target: "scryer_plugins::component", "{message}"),
-            LogLevel::Debug => tracing::debug!(target: "scryer_plugins::component", "{message}"),
-            LogLevel::Info => tracing::info!(target: "scryer_plugins::component", "{message}"),
-            LogLevel::Warn => tracing::warn!(target: "scryer_plugins::component", "{message}"),
-            LogLevel::Error => tracing::error!(target: "scryer_plugins::component", "{message}"),
-        }
+        let level = match level {
+            LogLevel::Trace => scryer_nab::LogLevel::Trace,
+            LogLevel::Debug => scryer_nab::LogLevel::Debug,
+            LogLevel::Info => scryer_nab::LogLevel::Info,
+            LogLevel::Warn => scryer_nab::LogLevel::Warn,
+            LogLevel::Error => scryer_nab::LogLevel::Error,
+        };
+        self.host.log_guest_message(level, &message);
     }
 }
 
 impl contract_v1_1::scryer::indexer::host::Host for ComponentCtx {
     fn monotonic_now_ms(&mut self) -> u64 {
-        self.host
-            .inner
-            .clock_origin
-            .elapsed()
-            .as_millis()
-            .try_into()
-            .unwrap_or(u64::MAX)
+        self.host.monotonic_now_ms()
     }
 
     fn wall_now_ms(&mut self) -> u64 {
@@ -1470,18 +1840,7 @@ impl contract_v1_1::scryer::indexer::host::Host for ComponentCtx {
     }
 
     fn operation_deadline_monotonic_ms(&mut self) -> u64 {
-        let deadline = self
-            .host
-            .inner
-            .operation_deadline
-            .lock()
-            .map(|deadline| *deadline)
-            .unwrap_or_else(|poisoned| *poisoned.into_inner());
-        deadline
-            .saturating_duration_since(self.host.inner.clock_origin)
-            .as_millis()
-            .try_into()
-            .unwrap_or(u64::MAX)
+        self.host.operation_deadline_monotonic_ms()
     }
 
     fn config_get(&mut self, key: String) -> Option<String> {
@@ -1506,18 +1865,16 @@ impl contract_v1_1::scryer::indexer::host::Host for ComponentCtx {
     }
 
     fn log(&mut self, level: contract_v1_1::scryer::indexer::host::LogLevel, message: String) {
-        if self.host.inner.endpoint_resolution || self.host.captured_host_policy_error().is_some() {
-            return;
-        }
         use contract_v1_1::scryer::indexer::host::LogLevel as V1LogLevel;
 
-        match level {
-            V1LogLevel::Trace => tracing::trace!(target: "scryer_plugins::component", "{message}"),
-            V1LogLevel::Debug => tracing::debug!(target: "scryer_plugins::component", "{message}"),
-            V1LogLevel::Info => tracing::info!(target: "scryer_plugins::component", "{message}"),
-            V1LogLevel::Warn => tracing::warn!(target: "scryer_plugins::component", "{message}"),
-            V1LogLevel::Error => tracing::error!(target: "scryer_plugins::component", "{message}"),
-        }
+        let level = match level {
+            V1LogLevel::Trace => scryer_nab::LogLevel::Trace,
+            V1LogLevel::Debug => scryer_nab::LogLevel::Debug,
+            V1LogLevel::Info => scryer_nab::LogLevel::Info,
+            V1LogLevel::Warn => scryer_nab::LogLevel::Warn,
+            V1LogLevel::Error => scryer_nab::LogLevel::Error,
+        };
+        self.host.log_guest_message(level, &message);
     }
 }
 
@@ -1527,20 +1884,15 @@ impl HostWithStore<ComponentCtx> for HasSelf<ComponentCtx> {
         request: HttpRequest,
     ) -> impl std::future::Future<Output = Result<HttpResponse, TransportError>> + Send {
         let host = accessor.with(|mut access| access.get().host.clone());
-        async move { host.http(request).await }
+        async move { host.http(request).await.map(HttpResponse::from) }
     }
 
     fn sleep(
         accessor: &wasmtime::component::Accessor<ComponentCtx, Self>,
         duration_ms: u64,
     ) -> impl std::future::Future<Output = ()> + Send {
-        let cancellation = accessor.with(|mut access| access.get().host.cancellation());
-        async move {
-            tokio::select! {
-                _ = cancellation.cancelled() => (),
-                _ = tokio::time::sleep(Duration::from_millis(duration_ms)) => (),
-            }
-        }
+        let host = accessor.with(|mut access| access.get().host.clone());
+        async move { host.guest_sleep(duration_ms).await }
     }
 }
 
@@ -1582,7 +1934,7 @@ impl contract_v1_1::scryer::indexer::host::HostWithStore<ComponentCtx> for HasSe
                                 value: header.value,
                             })
                             .collect(),
-                        body: response.body,
+                        body: response.body.into(),
                     },
                 )
                 .map_err(v1_1_transport_error)
@@ -1593,13 +1945,8 @@ impl contract_v1_1::scryer::indexer::host::HostWithStore<ComponentCtx> for HasSe
         accessor: &wasmtime::component::Accessor<ComponentCtx, Self>,
         duration_ms: u64,
     ) -> impl std::future::Future<Output = ()> + Send {
-        let cancellation = accessor.with(|mut access| access.get().host.cancellation());
-        async move {
-            tokio::select! {
-                _ = cancellation.cancelled() => (),
-                _ = tokio::time::sleep(Duration::from_millis(duration_ms)) => (),
-            }
-        }
+        let host = accessor.with(|mut access| access.get().host.clone());
+        async move { host.guest_sleep(duration_ms).await }
     }
 
     fn emit_strategy_event(
@@ -1684,6 +2031,10 @@ impl ComponentRuntime {
             |ctx| ctx,
         )
         .map_err(|error| format!("failed to register indexer 1.1 component host: {error:#}"))?;
+        // Contract 1.2 is 1.1 plus this import, so its exports are read
+        // through the 1.1 binding. Older artifacts never name it.
+        held_payload_host::add_to_linker(&mut linker)
+            .map_err(|error| format!("failed to register the held payload host: {error:#}"))?;
         let raw_instance_pre = linker
             .instantiate_pre(&component)
             .map_err(|error| format!("failed to preinstantiate indexer component: {error:#}"))?;
@@ -1936,11 +2287,12 @@ mod tests {
             stats: Arc::new(QuotaRefusingStats),
         });
         let url = reqwest::Url::parse("http://127.0.0.1:9/api").unwrap();
-        let request = HttpRequest {
+        let request = OutgoingRequest {
             method: "GET".into(),
             url: url.to_string(),
             headers: Vec::new(),
-            body: Vec::new(),
+            body: None,
+            max_response_bytes: 1024 * 1024,
         };
         let result = tokio::time::timeout(
             Duration::from_mins(1),
@@ -1954,7 +2306,7 @@ mod tests {
         .await
         .expect("local quota admission should finish");
 
-        assert!(matches!(result, Err(TransportError::Cancelled)));
+        assert!(matches!(result, Err(HostHttpErrorKind::QuotaRefused)));
         assert_eq!(
             host.captured_local_dispatch_refusal()
                 .expect("the adapter must receive the local refusal")
@@ -1963,6 +2315,190 @@ mod tests {
         );
         host.finish_indexer_error_capture(true);
         assert_eq!(recorder.0.load(Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_response_is_held_once_natively_and_copied_once_for_a_component() {
+        use wiremock::matchers::path;
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        #[derive(Default)]
+        struct Recorder(Mutex<Vec<scryer_application::NewIndexerError>>);
+        impl scryer_application::IndexerErrorRecorder for Recorder {
+            fn record(
+                &self,
+                error: scryer_application::NewIndexerError,
+            ) -> scryer_application::AppResult<()> {
+                self.0.lock().unwrap().push(error);
+                Ok(())
+            }
+        }
+
+        // The mock server answers from its own thread; this thread holds only
+        // what the host reads and keeps.
+        const BODY_BYTES: usize = 8 * 1024 * 1024 + 4_321;
+        let server = MockServer::start().await;
+        Mock::given(path("/api"))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(vec![b'x'; BODY_BYTES]))
+            .mount(&server)
+            .await;
+        let host = ComponentHost::for_indexer(
+            BTreeMap::new(),
+            vec!["127.0.0.1".to_string()],
+            None,
+            Duration::from_mins(1),
+            None,
+        )
+        .expect("component host should build");
+        let recorder = Arc::new(Recorder::default());
+        host.begin_indexer_error_capture(IndexerErrorCaptureContext {
+            indexer_id: "memory-fixture".into(),
+            indexer_name: "Fixture".into(),
+            operation: scryer_application::IndexerErrorOperation::InteractiveSearch,
+            recorder: recorder.clone(),
+            stats: Arc::new(scryer_application::NullIndexerStatsTracker),
+        });
+
+        let baseline = crate::test_alloc::live_bytes();
+        crate::test_alloc::reset_peak();
+        let response = host
+            .http(HttpRequest {
+                method: "GET".into(),
+                url: format!("{}/api", server.uri()),
+                headers: Vec::new(),
+                body: Vec::new(),
+            })
+            .await
+            .expect("the body is answered");
+        assert_eq!(response.body.len(), BODY_BYTES);
+
+        // Natively the caller and error capture read one buffer, grown to the
+        // declared length: one body, the eighth of it copied by the last
+        // growth, and the transport's own buffers.
+        let body = isize::try_from(BODY_BYTES).unwrap();
+        let native = crate::test_alloc::peak_bytes() - baseline;
+        assert!(
+            (body..body * 5 / 4).contains(&native),
+            "held {native} bytes for a {BODY_BYTES}-byte body"
+        );
+
+        // A component is handed an owned list, which is the one copy.
+        let response = HttpResponse::from(response);
+        assert_eq!(response.body.len(), BODY_BYTES);
+        let component = crate::test_alloc::peak_bytes() - baseline;
+        assert!(
+            (body * 2..body * 9 / 4).contains(&component),
+            "held {component} bytes for a {BODY_BYTES}-byte body handed to a component"
+        );
+
+        // Capture still keeps the whole body: a failed operation records it.
+        drop(response);
+        host.finish_indexer_error_capture(true);
+        let errors = recorder.0.lock().unwrap();
+        assert_eq!(errors.len(), 1);
+        let recorded = errors[0].response.as_ref().expect("the response is kept");
+        assert_eq!(recorded.status, 200);
+        assert_eq!(recorded.body.len(), BODY_BYTES);
+    }
+
+    #[test]
+    fn prowlarr_refusal_is_found_in_valid_and_damaged_bodies() {
+        let phrase = b"Indexer is disabled till 1/1/2099 due to recent failures.";
+        assert!(super::prowlarr_refusal_in(phrase).is_some());
+        let mut damaged = vec![0xff, 0xfe];
+        damaged.extend_from_slice(phrase);
+        assert_eq!(
+            super::prowlarr_refusal_in(&damaged),
+            super::prowlarr_refusal_in(phrase)
+        );
+        assert_eq!(super::prowlarr_refusal_in(b"\xffQuery Limit reached"), None);
+    }
+
+    #[tokio::test]
+    async fn only_a_disabled_prowlarr_refusal_leaves_a_cooldown_with_its_reason() {
+        use wiremock::matchers::path;
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let server = MockServer::start().await;
+        for (route, words) in [
+            (
+                "/disabled",
+                "Indexer is disabled till 1/1/2099 due to recent failures.",
+            ),
+            (
+                "/limit",
+                "User configurable Indexer Query Limit of 10 reached.",
+            ),
+        ] {
+            Mock::given(path(route))
+                .respond_with(
+                    ResponseTemplate::new(429)
+                        .insert_header("retry-after", "3600")
+                        .set_body_string(format!(r#"<error code="429" description="{words}" />"#)),
+                )
+                .mount(&server)
+                .await;
+        }
+        let registry = scryer_outbound_http::RateLimitRegistry::indexers();
+        for (route, kept) in [("/disabled", true), ("/limit", false)] {
+            let key = format!("component-refusal{route}:{}", server.address().port());
+            let host = strategy_test_host(None)
+                .with_destination_cooldown_key(Some(key.clone()))
+                .expect("a new host is not shared");
+            let url = reqwest::Url::parse(&format!("{}{route}", server.uri())).unwrap();
+            let request = OutgoingRequest {
+                method: "GET".into(),
+                url: url.to_string(),
+                headers: Vec::new(),
+                body: None,
+                max_response_bytes: 1024 * 1024,
+            };
+            host.send_direct_request(
+                &scryer_outbound_http::no_redirect_reqwest_client(),
+                &url,
+                &request,
+                &[],
+            )
+            .await
+            .expect("the refusal is still answered");
+
+            let destination = scryer_outbound_http::DestinationKey::from(key);
+            assert_eq!(
+                registry.destination_cooldown_reason(&destination).is_some(),
+                kept,
+                "{route}"
+            );
+            assert_eq!(
+                registry.active_destination_cooldown(&destination).is_some(),
+                kept,
+                "{route}"
+            );
+        }
+
+        // A limit after the disabled refusal, on the same indexer.
+        let key = format!("component-refusal/disabled:{}", server.address().port());
+        let host = strategy_test_host(None)
+            .with_destination_cooldown_key(Some(key.clone()))
+            .expect("a new host is not shared");
+        let url = reqwest::Url::parse(&format!("{}/limit", server.uri())).unwrap();
+        let request = OutgoingRequest {
+            method: "GET".into(),
+            url: url.to_string(),
+            headers: Vec::new(),
+            body: None,
+            max_response_bytes: 1024 * 1024,
+        };
+        host.send_direct_request(
+            &scryer_outbound_http::no_redirect_reqwest_client(),
+            &url,
+            &request,
+            &[],
+        )
+        .await
+        .expect("the refusal is still answered");
+        let destination = scryer_outbound_http::DestinationKey::from(key);
+        assert!(registry.destination_cooldown_reason(&destination).is_none());
+        assert!(registry.active_destination_cooldown(&destination).is_some());
     }
 
     fn strategy_test_host(provider_profile: Option<Vec<u8>>) -> ComponentHost {
@@ -2225,32 +2761,32 @@ mod tests {
                 label: "test",
                 message: "invalid".to_string(),
             }),
-            TransportError::InvalidRequest
+            HostHttpErrorKind::InvalidRequest
         );
         assert_eq!(
             component_outbound_destination_error(OutboundDestinationError::UnsupportedScheme {
                 label: "test",
             }),
-            TransportError::InvalidRequest
+            HostHttpErrorKind::InvalidRequest
         );
         assert_eq!(
             component_outbound_destination_error(OutboundDestinationError::MissingHost {
                 label: "test",
             }),
-            TransportError::InvalidRequest
+            HostHttpErrorKind::InvalidRequest
         );
         assert_eq!(
             component_outbound_destination_error(OutboundDestinationError::EmbeddedCredentials {
                 label: "test",
             }),
-            TransportError::ForbiddenOrigin
+            HostHttpErrorKind::ForbiddenOrigin
         );
         assert_eq!(
             component_outbound_destination_error(OutboundDestinationError::ForbiddenAddress {
                 label: "test",
                 host: "127.0.0.1".to_string(),
             }),
-            TransportError::ForbiddenOrigin
+            HostHttpErrorKind::ForbiddenOrigin
         );
         assert_eq!(
             component_outbound_destination_error(
@@ -2259,7 +2795,7 @@ mod tests {
                     host: "169.254.169.254".to_string(),
                 },
             ),
-            TransportError::ForbiddenOrigin
+            HostHttpErrorKind::ForbiddenOrigin
         );
         assert_eq!(
             component_outbound_destination_error(OutboundDestinationError::ResolveFailed {
@@ -2267,21 +2803,21 @@ mod tests {
                 host: "unresolvable.invalid".to_string(),
                 source: std::io::Error::other("unavailable"),
             }),
-            TransportError::Transport
+            HostHttpErrorKind::Transport
         );
         assert_eq!(
             component_outbound_destination_error(OutboundDestinationError::NoResolvedAddresses {
                 label: "test",
                 host: "empty.example".to_string(),
             }),
-            TransportError::Transport
+            HostHttpErrorKind::Transport
         );
         assert_eq!(
             component_outbound_destination_error(OutboundDestinationError::TrustBundle {
                 label: "test",
                 message: "unavailable".to_string(),
             }),
-            TransportError::Transport
+            HostHttpErrorKind::Transport
         );
     }
 
@@ -2670,7 +3206,7 @@ mod tests {
             .expect("the proxied component request should succeed");
 
         assert_eq!(response.status, 200);
-        assert_eq!(response.body, b"<rss>through</rss>");
+        assert_eq!(response.body.as_ref(), b"<rss>through</rss>");
         let seen = seen.lock().expect("proxy recorder lock").clone();
         assert_eq!(seen.len(), 1, "expected one proxied request: {seen:?}");
         assert!(
@@ -2965,9 +3501,9 @@ mod tests {
             .expect("cached solver clearance should replay the origin");
 
         assert_eq!(first.status, 200);
-        assert_eq!(first.body, br#"{"origin":true}"#);
+        assert_eq!(first.body.as_ref(), br#"{"origin":true}"#);
         assert_eq!(second.status, 200);
-        assert_eq!(second.body, br#"{"origin":true}"#);
+        assert_eq!(second.body.as_ref(), br#"{"origin":true}"#);
         assert_eq!(
             server
                 .received_requests()
@@ -3112,7 +3648,7 @@ mod tests {
                 .await
                 .expect("the routed solver should replay the origin through the route");
             assert_eq!(response.status, 200);
-            assert_eq!(response.body, br#"{"origin":true}"#);
+            assert_eq!(response.body.as_ref(), br#"{"origin":true}"#);
         }
 
         let requests = route.received_requests().await.expect("recorded requests");
@@ -3249,8 +3785,8 @@ mod tests {
             .await
             .expect("the challenged search should invoke the solver");
 
-        assert_eq!(connection.body, b"connection origin");
-        assert_eq!(search.body, b"search origin");
+        assert_eq!(connection.body.as_ref(), b"connection origin");
+        assert_eq!(search.body.as_ref(), b"search origin");
         assert_eq!(
             server
                 .received_requests()
@@ -3336,9 +3872,9 @@ mod tests {
             .expect("the refreshed clearance should be cached");
 
         assert_eq!(recovered.status, 200);
-        assert_eq!(recovered.body, b"fresh origin response");
+        assert_eq!(recovered.body.as_ref(), b"fresh origin response");
         assert_eq!(cached.status, 200);
-        assert_eq!(cached.body, b"fresh origin response");
+        assert_eq!(cached.body.as_ref(), b"fresh origin response");
         assert_eq!(
             server
                 .received_requests()
@@ -3470,7 +4006,10 @@ mod tests {
             .expect("terminal solver response should remain supported");
 
         assert_eq!(response.status, 200);
-        assert_eq!(response.body, b"<rss>terminal-solver-response</rss>");
+        assert_eq!(
+            response.body.as_ref(),
+            b"<rss>terminal-solver-response</rss>"
+        );
         assert_eq!(
             server
                 .received_requests()
@@ -3581,7 +4120,7 @@ mod tests {
             .expect("origin rate limit should be returned to the guest");
 
         assert_eq!(response.status, 429);
-        assert_eq!(response.body, b"Request limit reached");
+        assert_eq!(response.body.as_ref(), b"Request limit reached");
         assert!(response.headers.iter().any(|header| {
             header.name.eq_ignore_ascii_case("retry-after") && header.value == "120"
         }));
@@ -3629,6 +4168,6 @@ mod tests {
             .expect("origin failure should be returned to the guest");
 
         assert_eq!(response.status, 502);
-        assert_eq!(response.body, b"origin unavailable");
+        assert_eq!(response.body.as_ref(), b"origin unavailable");
     }
 }

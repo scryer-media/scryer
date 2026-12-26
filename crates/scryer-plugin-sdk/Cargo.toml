@@ -1,6 +1,6 @@
 [package]
 name = "scryer-plugin-sdk"
-version = "3.22.0"
+version = "3.24.0"
 edition.workspace = true
 description = "Deprecated direct plugin SDK; use scryer-plugin-pdk for new Scryer plugins"
 license = "GPL-3.0-only"
@@ -11,7 +11,7 @@ readme = "README.md"
 default = []
 
 [dependencies]
-base64 = { workspace = true }
+base64-simd = { workspace = true }
 schemars = "1"
 semver = { workspace = true }
 serde = { workspace = true }

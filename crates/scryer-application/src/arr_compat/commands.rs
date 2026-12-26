@@ -130,7 +130,7 @@ fn parse_time(value: Option<&str>) -> Option<DateTime<Utc>> {
 }
 
 fn scope_key(progress_json: Option<&str>) -> Option<String> {
-    let progress: serde_json::Value = serde_json::from_str(progress_json?).ok()?;
+    let progress: serde_json::Value = scryer_codec::json::from_str(progress_json?).ok()?;
     progress["search"]["scopeKey"].as_str().map(str::to_owned)
 }
 

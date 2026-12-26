@@ -14,7 +14,7 @@
 use std::collections::{HashMap, HashSet};
 
 use scryer_domain::{
-    ClientJobProtocol, DownloadQueueItem, DownloadQueueState, MediaFacet, TrackedDownloadState,
+    ClientJobProtocol, DownloadQueueItem, DownloadQueueState, TrackedDownloadState,
     TrackedDownloadStatus,
 };
 use tracing::info;
@@ -344,7 +344,10 @@ impl AppUseCase {
             .arr_compat_queued_items(actor, &scope.library_ids)
             .await?;
         items.sort_by_key(|item| (item.remaining_seconds.is_none(), item.remaining_seconds));
-        let episodic = scope.facets.iter().any(|facet| *facet != MediaFacet::Movie);
+        let episodic = scope
+            .facets
+            .iter()
+            .any(|facet| crate::facet_definition(facet).has_episodes);
         let episodes = if episodic {
             self.arr_compat_queue_episodes(&items).await?
         } else {

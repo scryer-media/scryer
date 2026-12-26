@@ -163,11 +163,11 @@ fn refusal(reason: &'static str, message: &'static str) -> AppError {
     AppError::validation_refused(reason, message)
 }
 fn encode<T: Serialize>(value: &T) -> AppResult<String> {
-    serde_json::to_string(value)
+    scryer_codec::json::to_string(value)
         .map_err(|_| AppError::Repository("source import state encoding failed".into()))
 }
 fn decode<T: serde::de::DeserializeOwned>(value: &str) -> AppResult<T> {
-    serde_json::from_str(value)
+    scryer_codec::json::from_str(value)
         .map_err(|_| AppError::Repository("source import state is invalid".into()))
 }
 
@@ -348,7 +348,9 @@ impl AppUseCase {
                         config
                             .config_json
                             .as_deref()
-                            .and_then(|value| serde_json::from_str::<serde_json::Value>(value).ok())
+                            .and_then(|value| {
+                                scryer_codec::json::from_str::<serde_json::Value>(value).ok()
+                            })
                             .is_some_and(|value| {
                                 stored_config_base_url(&value) == stored_config_base_url(&wanted)
                             })
@@ -947,12 +949,7 @@ impl AppUseCase {
         }
         let installed = match self.install_plugin(actor, provider).await {
             Ok(installed) => installed,
-            Err(error)
-                if error.validation_reason()
-                    == Some(
-                        crate::error_reasons::plugins::NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND,
-                    ) =>
-            {
+            Err(error) if plugin_missing_from_catalog(&error) => {
                 self.refresh_plugin_catalog_internal().await?;
                 self.install_plugin(actor, provider).await?
             }
@@ -1029,6 +1026,8 @@ impl AppUseCase {
                     max_queries_per_minute: None,
                     max_requests_per_month: None,
                     max_grabs_per_month: None,
+                    max_requests_per_day: None,
+                    max_grabs_per_day: None,
                     is_enabled: true,
                     enable_auto_search: true,
                     enable_interactive_search: true,
@@ -1211,6 +1210,12 @@ pub fn imported_indexer_config_json(
         object.insert(field.key.clone(), api_path.into());
     }
     serde_json::Value::Object(object).to_string()
+}
+
+/// Whether an install failed because the cached catalog does not list the
+/// plugin, which a catalog refresh may cure.
+pub(crate) fn plugin_missing_from_catalog(error: &AppError) -> bool {
+    crate::PluginReason::of(error) == Some(crate::PluginReason::NotAvailablePluginCatalogNotFound)
 }
 
 #[cfg(test)]

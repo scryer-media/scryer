@@ -6,7 +6,7 @@
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use scryer_application::lists::refusal::{self, refused};
+use scryer_application::lists::refusal::{ListReason, refused};
 use scryer_application::lists::{ListSubscriptionQuery, ListSubscriptionRepository};
 use scryer_application::{AppError, AppResult};
 use scryer_domain::{
@@ -109,7 +109,7 @@ impl ListSubscriptionRepository for ListStore {
                     && public_source_followed_tx(tx, &source).await?
                 {
                     return Err(refused(
-                        refusal::ALREADY_FOLLOWED,
+                        ListReason::AlreadyFollowed,
                         "this list is already followed",
                     ));
                 }

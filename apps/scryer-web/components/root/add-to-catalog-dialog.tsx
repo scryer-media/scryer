@@ -24,6 +24,7 @@ import type {
   CatalogQualityProfileOption,
   MetadataCatalogAddOptions,
   MetadataCatalogMonitorType,
+  MonitorSpecialsByFacet,
 } from "@/lib/hooks/use-global-search";
 import type { LibraryRecord, RootFolderOption } from "@/lib/types/titles";
 import {
@@ -44,7 +45,7 @@ import {
 import { LoadingMark } from "@/components/common/loading-mark";
 import { NewTitleQualityProfilesFields } from "@/components/common/new-title-quality-profiles-fields";
 import {
-  libraryAnimeMonitorSpecialsQuery,
+  libraryMonitorSpecialsQuery,
   libraryDefaultMovieAvailabilityQuery,
   filmLinkAddCandidatesQuery,
   seriesMoviesTrackingFilmQuery,
@@ -91,28 +92,11 @@ type AddToCatalogDialogProps = {
     options: MetadataCatalogAddOptions,
   ) => Promise<string | null>;
   /**
-   * The instance's anime "Monitor Specials & OVAs" setting, or null while it
-   * is unread. Advanced seeds from the chosen library's resolved value and
-   * uses this only when that cannot be read.
+   * The Series and Anime facets' "Monitor specials" settings, null while
+   * unread. Advanced seeds from the chosen library's resolved value and uses
+   * these only when that cannot be read.
    */
-  animeMonitorSpecials?: boolean | null;
-};
-
-/** Sentinel used by callers when the dialog is closed so they don't need to pass null. */
-export const EMPTY_SEARCH_RESULT: MetadataTvdbSearchItem = {
-  tvdbId: "",
-  name: "",
-  imdbId: null,
-  slug: null,
-  type: null,
-  year: null,
-  status: null,
-  overview: null,
-  popularity: null,
-  posterUrl: null,
-  language: null,
-  runtimeMinutes: null,
-  sortTitle: null,
+  monitorSpecialsByFacet?: MonitorSpecialsByFacet;
 };
 
 function buildDefaultDraft(
@@ -159,7 +143,7 @@ export function AddToCatalogDialog({
   manageableLibraries,
   rootFolderOptions,
   onAdd,
-  animeMonitorSpecials = null,
+  monitorSpecialsByFacet,
 }: AddToCatalogDialogProps) {
   const t = useTranslate();
   const client = useClient();
@@ -268,12 +252,12 @@ export function AddToCatalogDialog({
     value: boolean | null;
   } | null>(null);
   React.useEffect(() => {
-    if (!open || facet !== "ANIME" || !selectedLibraryId) return;
+    if (!open || facet === "MOVIE" || !selectedLibraryId) return;
     let current = true;
     void client
       .query<{
         librarySettings?: { monitorSpecials?: boolean | null } | null;
-      }>(libraryAnimeMonitorSpecialsQuery, { libraryId: selectedLibraryId })
+      }>(libraryMonitorSpecialsQuery, { libraryId: selectedLibraryId })
       .toPromise()
       .then(({ data }) => {
         const value = data?.librarySettings?.monitorSpecials;
@@ -295,7 +279,8 @@ export function AddToCatalogDialog({
       loadedLibrarySpecials?.libraryId === selectedLibraryId
         ? loadedLibrarySpecials.value
         : undefined,
-    instanceSpecials: animeMonitorSpecials,
+    instanceSpecials:
+      facet === "MOVIE" ? null : (monitorSpecialsByFacet?.[facet] ?? null),
   });
   // A film another show already holds as a series movie is named before the
   // add, so the user knows it would be tracked twice.
@@ -556,11 +541,11 @@ export function AddToCatalogDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         id="add-to-catalog-dialog"
-        className="max-h-[90vh] gap-0 overflow-y-auto p-0 sm:max-w-5xl"
+        className="gap-0 p-0 sm:max-h-[90dvh] sm:max-w-5xl"
       >
         <CatalogActionDialogSummary result={result} facet={facet} mode="add" />
 
-        <div className="space-y-6 p-5 sm:p-7">
+        <div className="space-y-6 p-4 sm:p-7">
           <SameFilmNotice
             places={trackingSeriesMoviePlaces}
             sentence={t("title.sameFilmBeforeAdd", {
@@ -568,7 +553,7 @@ export function AddToCatalogDialog({
             })}
             className="rounded-[10px] border border-[var(--scry-border2)] bg-[var(--scry-inset)] px-3 py-2.5 text-[12.5px] leading-5"
           />
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {libraries.length >= 1 ? (
               <label className="space-y-1 sm:col-span-2">
                 <span className="block text-xs font-medium text-card-foreground">

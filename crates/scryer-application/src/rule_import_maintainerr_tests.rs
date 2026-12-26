@@ -1,6 +1,14 @@
 use super::*;
-use crate::lifecycle_rules::maintainerr::{MaintainerrTranslateContext, codes};
+use crate::lifecycle_rules::maintainerr::{
+    MaintainerrArrProfiles, MaintainerrCatalogue, MaintainerrRuleGroups,
+    MaintainerrTranslateContext, codes,
+};
 use serde_json::Value;
+
+/// A fact's details as the wire and stored form carry them.
+fn details_json(fact: &RuleImportFact) -> serde_json::Value {
+    serde_json::to_value(fact.details.as_ref().expect("details")).expect("details encode")
+}
 
 const LIVE_RULES: &str = include_str!("lifecycle_rules/maintainerr/fixtures/live-shape-rules.json");
 const LIVE_CONSTANTS: &str =
@@ -14,17 +22,35 @@ fn parsed(text: &str) -> Value {
     serde_json::from_str(text).expect("fixture parses")
 }
 
+fn groups(document: &Value) -> MaintainerrRuleGroups {
+    MaintainerrRuleGroups::from_body(&document.to_string())
+        .expect("valid JSON")
+        .expect("groups are an array")
+}
+
+fn profiles(body: &str) -> MaintainerrArrProfiles {
+    MaintainerrArrProfiles::from_body(body).expect("valid JSON")
+}
+
 fn fetched() -> FetchedMaintainerrRules {
+    fetched_with_groups(&parsed(LIVE_RULES))
+}
+
+fn fetched_with_groups(document: &Value) -> FetchedMaintainerrRules {
     FetchedMaintainerrRules {
         version: "2.19.0".into(),
-        rule_groups: parsed(LIVE_RULES)
-            .as_array()
-            .expect("groups are an array")
-            .clone(),
-        constants: parsed(LIVE_CONSTANTS),
-        radarr_profiles: vec![(1, parsed(LIVE_RADARR_PROFILES))],
-        sonarr_profiles: vec![(1, parsed(LIVE_SONARR_PROFILES))],
+        rule_groups: groups(document),
+        constants: MaintainerrCatalogue::from_body(LIVE_CONSTANTS).expect("valid JSON"),
+        radarr_profiles: vec![(1, profiles(LIVE_RADARR_PROFILES))],
+        sonarr_profiles: vec![(1, profiles(LIVE_SONARR_PROFILES))],
     }
+}
+
+/// The live rule groups with the first group edited.
+fn with_first_group(edit: impl FnOnce(&mut serde_json::Map<String, Value>)) -> Value {
+    let mut document = parsed(LIVE_RULES);
+    edit(document[0].as_object_mut().expect("group is an object"));
+    document
 }
 
 fn plan_context() -> RuleImportPlanContext {
@@ -82,10 +108,7 @@ fn every_group_plans_one_lifecycle_rule_matching_the_translator() {
             .collect();
         assert_eq!(scope_warnings.len(), usize::from(scoped));
         for fact in scope_warnings {
-            assert_eq!(
-                fact.details.as_ref().expect("details")["severity"],
-                "WARNING"
-            );
+            assert_eq!(details_json(fact)["severity"], "WARNING");
         }
         assert_eq!(item.source_name, rule.display_name);
         let display = &item.source_name;
@@ -123,7 +146,7 @@ fn diagnostics_become_facts_with_severity_and_rule_index() {
         .iter()
         .find(|fact| fact.code == codes::PROPERTY_UNMAPPED)
         .expect("an unmapped property");
-    let details = unmapped.details.as_ref().expect("details");
+    let details = details_json(unmapped);
     assert_eq!(details["severity"], "ERROR");
     assert!(details["ruleIndex"].is_u64());
 
@@ -133,16 +156,13 @@ fn diagnostics_become_facts_with_severity_and_rule_index() {
         .iter()
         .find(|fact| fact.code == codes::FACT_APPROXIMATE)
         .expect("a warning");
-    assert_eq!(
-        approximate.details.as_ref().expect("details")["severity"],
-        "WARNING"
-    );
+    assert_eq!(details_json(approximate)["severity"], "WARNING");
 }
 
 #[test]
 fn unreadable_sources_are_refused_with_their_codes() {
     let mut bad_profiles = fetched();
-    bad_profiles.radarr_profiles = vec![(1, serde_json::json!({"not": "a list"}))];
+    bad_profiles.radarr_profiles = vec![(1, profiles(r#"{"not": "a list"}"#))];
     assert_eq!(
         plan_maintainerr_rule_import(&bad_profiles, &plan_context())
             .expect_err("profiles are unreadable")
@@ -151,7 +171,10 @@ fn unreadable_sources_are_refused_with_their_codes() {
     );
 
     let mut too_many = fetched();
-    too_many.rule_groups = vec![serde_json::json!({"id": 1}); MAX_ITEMS + 1];
+    too_many.rule_groups = groups(&Value::Array(vec![
+        serde_json::json!({"id": 1});
+        MAX_ITEMS + 1
+    ]));
     assert_eq!(
         plan_maintainerr_rule_import(&too_many, &plan_context())
             .expect_err("too many groups")
@@ -162,18 +185,16 @@ fn unreadable_sources_are_refused_with_their_codes() {
 
 #[test]
 fn remote_text_reaching_a_name_or_description_is_cleaned() {
-    let mut source = fetched();
-    let group = source.rule_groups[0]
-        .as_object_mut()
-        .expect("group is an object");
-    group.insert(
-        "name".into(),
-        Value::String("Sample\u{0}Rule\u{2028}Alpha\u{7}".into()),
-    );
-    group.insert(
-        "description".into(),
-        Value::String("Line one\r\nLine\u{0} two\u{2029}end".into()),
-    );
+    let source = fetched_with_groups(&with_first_group(|group| {
+        group.insert(
+            "name".into(),
+            Value::String("Sample\u{0}Rule\u{2028}Alpha\u{7}".into()),
+        );
+        group.insert(
+            "description".into(),
+            Value::String("Line one\r\nLine\u{0} two\u{2029}end".into()),
+        );
+    }));
     let planned = plan_maintainerr_rule_import(&source, &plan_context()).expect("plans");
     let rule = lifecycle(&planned[0]);
     assert_eq!(planned[0].source_name, "Sample Rule Alpha");
@@ -193,12 +214,10 @@ fn remote_text_reaching_a_name_or_description_is_cleaned() {
 
 #[test]
 fn only_a_group_tied_to_a_library_warns_that_scope_widens() {
-    let mut source = fetched();
     for value in [Value::Null, Value::String("  ".into())] {
-        source.rule_groups[0]
-            .as_object_mut()
-            .expect("group is an object")
-            .insert("libraryId".into(), value);
+        let source = fetched_with_groups(&with_first_group(|group| {
+            group.insert("libraryId".into(), value);
+        }));
         let planned = plan_maintainerr_rule_import(&source, &plan_context()).expect("plans");
         assert!(
             !lifecycle(&planned[0])
@@ -222,11 +241,9 @@ fn only_a_group_tied_to_a_library_warns_that_scope_widens() {
 
 #[test]
 fn a_group_named_like_a_failed_import_keeps_its_own_name() {
-    let mut source = fetched();
-    source.rule_groups[0]
-        .as_object_mut()
-        .expect("group is an object")
-        .insert("name".into(), Value::String("FAILED - Sample Rule".into()));
+    let source = fetched_with_groups(&with_first_group(|group| {
+        group.insert("name".into(), Value::String("FAILED - Sample Rule".into()));
+    }));
     let planned = plan_maintainerr_rule_import(&source, &plan_context()).expect("plans");
     assert_eq!(planned[0].source_name, "FAILED - Sample Rule");
     assert_eq!(

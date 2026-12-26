@@ -10,6 +10,20 @@ export const BUILT_IN_DOWNLOAD_CLIENT_TYPES = [
   "torbox",
 ] as const;
 
+/// Every client type the web gives its own fields, help or links: the
+/// built-in ones and the plugin clients it knows by name. Any other type is a
+/// plugin client drawn from its descriptor alone.
+export const KNOWN_DOWNLOAD_CLIENT_TYPES = [
+  ...BUILT_IN_DOWNLOAD_CLIENT_TYPES,
+  "qbittorrent",
+  "deluge",
+  "transmission",
+  "rtorrent",
+] as const;
+
+export type KnownDownloadClientType =
+  (typeof KNOWN_DOWNLOAD_CLIENT_TYPES)[number];
+
 /// Built-in server clients that authenticate with an API key alone.
 export const API_KEY_DOWNLOAD_CLIENT_TYPES: ReadonlySet<string> = new Set([
   "sabnzbd",
@@ -35,7 +49,11 @@ export const BETA_DOWNLOAD_CLIENT_TYPES: ReadonlySet<string> = new Set([
 
 export const DEFAULT_DOWNLOAD_CLIENT_TYPE = "weaver";
 
-export const BUILT_IN_DOWNLOAD_CLIENT_TYPE_LABELS: Record<string, string> = {
+/// The name of each client type the web knows.
+export const KNOWN_DOWNLOAD_CLIENT_TYPE_LABELS: Record<
+  KnownDownloadClientType,
+  string
+> = {
   nzbget: "NZBGet",
   sabnzbd: "SABnzbd",
   weaver: "Weaver",
@@ -43,6 +61,9 @@ export const BUILT_IN_DOWNLOAD_CLIENT_TYPE_LABELS: Record<string, string> = {
   http: "HTTP",
   torbox: "TorBox",
   infinidysk: "InfiniDysk",
+  deluge: "Deluge",
+  transmission: "Transmission",
+  rtorrent: "rTorrent",
 };
 
 function builtInField(

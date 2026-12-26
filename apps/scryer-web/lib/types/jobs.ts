@@ -33,6 +33,11 @@ export type JobRunStatus =
   | "CANCELLING"
   | "CANCELLED";
 
+/**
+ * `UNKNOWN` stands for a key this client does not know. It names no job: such a
+ * run is shown under the name the server sent, and nothing is asked of the
+ * server by it.
+ */
 export type JobKey =
   | "LIBRARY_SCAN_MOVIES"
   | "LIBRARY_SCAN_SERIES"
@@ -42,6 +47,7 @@ export type JobKey =
   | "BACKGROUND_LIBRARY_REFRESH_ANIME"
   | "RSS_SYNC"
   | "SUBTITLE_SEARCH"
+  | "SUBTITLE_OCR_BACKLOG"
   | "PLUGIN_REGISTRY_REFRESH"
   | "HOUSEKEEPING"
   | "HEALTH_CHECKS"
@@ -79,13 +85,51 @@ export type JobKey =
   | "INTERACTIVE_RELEASE_SEARCH"
   | "EXTERNAL_IMPORT_WARMUP"
   | "TRANSCODE"
-  | "CUSTOM_JOB";
+  | "CUSTOM_JOB"
+  | "UNKNOWN";
+
+/** What decides when a built-in job runs. */
+export const JOB_SCHEDULE_BASES = [
+  "MANUAL",
+  "FIXED_INTERVAL",
+  "INDEXER_PACED",
+  "SUBTITLE_SETTINGS",
+  "OCR_SETTINGS",
+  "BACKUP_SETTINGS",
+  "DAILY_WINDOW",
+  "RSS_SYNC",
+  "DISCOVERY_EVALUATOR",
+  "OVERLAY_SETTINGS",
+] as const;
+export type JobScheduleBasis = (typeof JOB_SCHEDULE_BASES)[number];
+
+/** Why a job is waiting instead of running. */
+export const JOB_WAIT_REASONS = [
+  "NIGHTLY_WINDOW",
+  "LIBRARY_SCANS",
+  "PENDING_WORK",
+  "RETRY_AFTER_ERROR",
+  "REPEATED_ERRORS",
+] as const;
+export type JobWaitReason = (typeof JOB_WAIT_REASONS)[number];
+
+/** Host-local opening and closing times, each `HH:MM`. */
+export type JobScheduleWindow = {
+  startTimeLocal: string;
+  endTimeLocal: string;
+};
+
+export type JobHostClock = { now: string; utcOffsetMinutes: number };
 
 export type JobScheduleInfo = {
   kind: JobScheduleKind;
   description: string;
   intervalSeconds: number | null;
   initialDelaySeconds: number | null;
+  /** Null for a user script, or a basis this build does not know. */
+  basis: JobScheduleBasis | null;
+  window: JobScheduleWindow | null;
+  hostClock: JobHostClock | null;
   nextRunAt: string | null;
   /** The scheduler's last visit that found nothing to do and recorded no run. */
   lastIdleCheckAt: string | null;
@@ -103,6 +147,7 @@ export type JobDefinition = {
   section: JobSection;
   manualTriggerAllowed: boolean;
   usesLibraryScanProgress: boolean;
+  waitReason: JobWaitReason | null;
   schedule: JobScheduleInfo;
 };
 

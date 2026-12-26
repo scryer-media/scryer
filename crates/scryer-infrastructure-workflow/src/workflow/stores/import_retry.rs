@@ -10,7 +10,10 @@ pub(super) async fn lock_retry_download(tx: &mut SqlTx<'_>, id: &str) -> AppResu
     )
     .await?;
     if rows != 1 {
-        return Err(AppError::not_found_reason(crate::error_reasons::WORKFLOW_IMPORT_RETRY_DOWNLOAD_NOT_FOUND, "canonical download for import retry"));
+        return Err(AppError::not_found_reason(
+            crate::error_reasons::WORKFLOW_IMPORT_RETRY_DOWNLOAD_NOT_FOUND,
+            "canonical download for import retry",
+        ));
     }
     Ok(())
 }
@@ -101,7 +104,7 @@ impl ImportStore {
                 let previous = SqlRuntime::fetch_optional(SqlExec::Tx(tx),
                     "SELECT payload_json FROM imports WHERE id = {}",
                     &[SqlArg::Text(claim.import_id.clone())]).await?;
-                let mut payload: serde_json::Value = serde_json::from_str(&payload_json)
+                let mut payload: serde_json::Value = scryer_codec::json::from_str(&payload_json)
                     .map_err(|_| AppError::Repository("retry payload is unavailable".into()))?;
                 // That the download's file is the library file is preservation
                 // evidence too: the client must still never remove its data.
@@ -111,7 +114,7 @@ impl ImportStore {
                     .as_ref()
                     .map(import_payload_json)
                     .transpose()?
-                    .and_then(|json| serde_json::from_str::<serde_json::Value>(&json).ok());
+                    .and_then(|json| scryer_codec::json::from_str::<serde_json::Value>(&json).ok());
                 let library_holds_payload = previous_payload.as_ref().is_some_and(|previous| {
                     previous[scryer_application::LIBRARY_HOLDS_PAYLOAD_KEY].as_bool() == Some(true)
                 });
@@ -139,7 +142,20 @@ impl ImportStore {
                 }
                 // A disc import's mark that the download is kept travels too:
                 // the library holds a file copied from it.
-                if previous_payload.as_ref().is_some_and(payload_keeps_disc_download) {
+                // One made for another import of the client job stays that.
+                let own_disc_held = previous_payload
+                    .as_ref()
+                    .is_some_and(scryer_application::own_disc_download_held);
+                if previous_payload.as_ref().is_some_and(scryer_application::client_job_keeps_disc) {
+                    payload
+                        .as_object_mut()
+                        .ok_or_else(|| AppError::Repository("invalid retry payload".into()))?
+                        .insert(
+                            scryer_application::CLIENT_JOB_KEEPS_DISC_PAYLOAD_KEY.into(),
+                            serde_json::Value::Bool(true),
+                        );
+                }
+                if own_disc_held {
                     payload
                         .as_object_mut()
                         .ok_or_else(|| AppError::Repository("invalid retry payload".into()))?
@@ -148,19 +164,15 @@ impl ImportStore {
                             serde_json::Value::Bool(true),
                         );
                 }
-                if previous.as_ref().map(archive_import_has_pending_sources).transpose()?.unwrap_or(false) {
+                if previous.as_ref().map(import_delivery_pending).transpose()?.unwrap_or(false) || own_disc_held {
                     // The reason travels with the hold so the operator is
                     // still told why the sources are kept.
-                    let previous_reason = previous
-                        .as_ref()
-                        .map(import_payload_json)
-                        .transpose()?
-                        .and_then(|json| serde_json::from_str::<serde_json::Value>(&json).ok())
-                        .and_then(|previous| {
-                            previous[scryer_application::ARCHIVE_HOLD_REASON_PAYLOAD_KEY]
-                                .as_str()
-                                .map(str::to_string)
-                        });
+                    // Read from the previous payload decoded once above.
+                    let previous_reason = previous_payload.as_ref().and_then(|previous| {
+                        previous[scryer_application::ARCHIVE_HOLD_REASON_PAYLOAD_KEY]
+                            .as_str()
+                            .map(str::to_string)
+                    });
                     let object = payload.as_object_mut().ok_or_else(|| AppError::Repository("invalid retry payload".into()))?;
                     object.insert("archive_processing_pending".into(), serde_json::Value::Bool(true));
                     if let Some(reason) = previous_reason {
@@ -170,7 +182,7 @@ impl ImportStore {
                         );
                     }
                 }
-                let payload_json = serde_json::to_string(&payload).map_err(|error| AppError::Repository(error.to_string()))?;
+                let payload_json = scryer_codec::json::to_string(&payload).map_err(|error| AppError::Repository(error.to_string()))?;
                 let payload_arg = json_arg_for_tx(tx, Some(&payload_json))?;
                 let changed = SqlRuntime::execute(SqlExec::Tx(tx),
                     "UPDATE imports SET status = 'processing', result_json = NULL, payload_json = {}, started_at = {}, finished_at = NULL, updated_at = {}
@@ -178,7 +190,7 @@ impl ImportStore {
                     &[payload_arg, SqlArg::Timestamp(claim.started_at), SqlArg::Timestamp(claim.started_at),
                       SqlArg::Text(claim.import_id.clone()), SqlArg::Text(id), SqlArg::Timestamp(expected_updated_at)]).await?;
                 if changed != 1 { return Ok(scryer_application::ImportRetryClaimOutcome::Busy); }
-                let detail = serde_json::to_string(&claim).map_err(|e| AppError::Repository(e.to_string()))?;
+                let detail = scryer_codec::json::to_string(&claim).map_err(|e| AppError::Repository(e.to_string()))?;
                 write_retry_state(tx, &claim, "importing", Some(IMPORT_RETRY_TRACKED_STATE_REASON.into()), Some(detail)).await?;
                 Ok(scryer_application::ImportRetryClaimOutcome::Claimed)
             })
@@ -206,7 +218,7 @@ impl ImportStore {
                     "SELECT detail FROM download_identity_states WHERE identity_key = {} AND reason = {}",
                     &[SqlArg::Text(format!("download:{id}")), SqlArg::Text(IMPORT_RETRY_TRACKED_STATE_REASON.into())]).await?;
                 let stored = row.and_then(|row| row.opt_text("detail").ok().flatten())
-                    .and_then(|detail| serde_json::from_str::<ImportRetryClaim>(&detail).ok());
+                    .and_then(|detail| scryer_codec::json::from_str::<ImportRetryClaim>(&detail).ok());
                 if !stored.is_some_and(|stored| stored.attempt_id == claim.attempt_id && stored.import_id == claim.import_id) {
                     return Ok(scryer_application::ImportRetryFinishOutcome::Superseded);
                 }
@@ -215,15 +227,17 @@ impl ImportStore {
                     &[SqlArg::Text(claim.import_id.clone())]).await?
                     .ok_or_else(|| AppError::Repository("retry import disappeared".into()))?;
                 let mut result: serde_json::Value = json_text_from_row(&import, "result_json")?
-                    .and_then(|json| serde_json::from_str(&json).ok())
+                    .and_then(|json| scryer_codec::json::from_str(&json).ok())
                     .ok_or_else(|| AppError::Repository("retry result is not recorded yet".into()))?;
                 if let Some(previous) = claim.previous_result_json.as_deref() {
-                    result["previous_attempt"] = serde_json::from_str(previous).unwrap_or_else(|_| serde_json::Value::String(previous.into()));
+                    result["previous_attempt"] = scryer_codec::json::from_str(previous).unwrap_or_else(|_| serde_json::Value::String(previous.into()));
                 }
                 let status = if state.counts_as_imported() { "completed" }
                     else if state == scryer_domain::TrackedDownloadState::ImportBlocked { "skipped" }
                     else { "failed" };
-                let result_arg = json_arg_for_tx(tx, Some(&result.to_string()))?;
+                let result_json = scryer_codec::json::to_string(&result)
+                    .map_err(|error| AppError::Repository(error.to_string()))?;
+                let result_arg = json_arg_for_tx(tx, Some(&result_json))?;
                 SqlRuntime::execute(SqlExec::Tx(tx),
                     "UPDATE imports SET status = {}, result_json = {}, finished_at = {}, updated_at = {} WHERE id = {}",
                     &[SqlArg::Text(status.into()), result_arg, SqlArg::Timestamp(Utc::now()),
@@ -251,7 +265,7 @@ impl ImportStore {
         rows.iter()
             .map(|row| {
                 let detail = row.text("detail")?;
-                serde_json::from_str(&detail).map_err(|e| {
+                scryer_codec::json::from_str(&detail).map_err(|e| {
                     AppError::Repository(format!("invalid import retry recovery marker: {e}"))
                 })
             })

@@ -1,5 +1,6 @@
-import { resolveDefaultMonitorType } from "../utils/default-monitor-type";
-import { facetById, facetForView } from "./registry";
+import { resolveDefaultMonitorType } from "../utils/default-monitor-type.ts";
+import { facetById, facetForView } from "./registry.ts";
+import { resolveFacetId } from "./visibility.ts";
 import type { Translate } from "@/components/root/types";
 import type { Facet } from "@/lib/types/titles";
 import type { ViewId } from "@/components/root/types";
@@ -10,9 +11,20 @@ export function sectionLabelForFacet(t: Translate, facetId: Facet): string {
   return def ? t(def.searchLabelKey) : facetId;
 }
 
-export function viewFromFacet(facetId: Facet): ViewId {
-  const def = facetById(facetId);
-  return (def?.viewId ?? "movies") as ViewId;
+/** i18n key of a title's facet badge; a generic one for an unknown facet. */
+export function facetBadgeLabelKey(facet: Facet): string {
+  return facetById(facet)?.searchLabelKey ?? "label.unknown";
+}
+
+/**
+ * The catalog view of a facet in any spelling. Null for a facet this build
+ * does not know: there is no page to open for it.
+ */
+export function viewFromFacet(facet: string | null | undefined): ViewId | null {
+  const facetId = resolveFacetId(facet);
+  return facetId
+    ? ((facetById(facetId)?.viewId ?? null) as ViewId | null)
+    : null;
 }
 
 export function defaultMonitorTypeForFacet(

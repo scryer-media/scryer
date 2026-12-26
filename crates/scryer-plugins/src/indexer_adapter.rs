@@ -6,9 +6,10 @@ use scryer_application::{
     IndexerSearchIncompleteReason as HostIncompleteReason, IndexerSearchPlanCapability,
     IndexerSearchPlanRequest, IndexerSearchPlanSummary, IndexerSearchResponse, IndexerSearchResult,
     IndexerSearchStrategyEvent, IndexerSearchStrategyEventSink, IndexerSearchStrategyRequest,
-    IndexerStatsTracker, NullIndexerStatsTracker, PluginDynamicConfigFields, PluginFailureReason,
-    ResolvedDownloadArtifact, SearchMode, extract_magnet_info_hash, is_password_protection_marker,
-    is_valid_magnet_uri, normalize_release_password,
+    IndexerStatsTracker, MetadataEntity, NullIndexerStatsTracker, PluginDynamicConfigFields,
+    PluginFailureReason, ResolvedDownloadArtifact, SearchMode, extract_magnet_info_hash,
+    facet_definition_by_id, is_password_protection_marker, is_valid_magnet_uri,
+    normalize_release_password,
 };
 use scryer_domain::{IndexerConfig, ProxyConfig, TaggedAlias};
 use scryer_plugin_sdk::command::{
@@ -26,8 +27,10 @@ use std::{collections::BTreeMap, sync::Arc};
 use tokio_util::sync::CancellationToken;
 use tracing::warn;
 
+use crate::indexer_actions::{ActionReplyFault, MaybeEmpty, decode_action_reply, encode_action};
 use crate::loader::{allowed_hosts_for_descriptor, parse_config_json_entries};
 use crate::login_session_carry::{LoginSessionCarry, LoginSessionKey};
+use crate::native_indexer::{IndexerBackend, IndexerBackendKind, NativeIndexer, record_operation};
 use crate::plugin_http_host::{IndexerErrorCaptureContext, ProxyPolicy};
 use crate::types::{
     ConfigFieldRole, IndexerProtocol, IndexerSourceKind, PluginDescriptor, PluginSearchContext,
@@ -40,6 +43,7 @@ use crate::wasmtime_host::component_host::{
     INDEXER_MEMORY_CAP_ENV, IndexerMemoryPolicy, component_strategy_event_channel,
 };
 use crate::wasmtime_host::engine;
+use crate::wasmtime_host::held_payload::{HeldPayloadScope, HeldPayloads};
 
 /// One configured indexer, backed by its `scryer:indexer` component.
 pub struct WasmIndexerClient {
@@ -64,7 +68,7 @@ pub struct WasmIndexerClient {
 /// serialized at this boundary, while the component may drive as much
 /// upstream HTTP fanout as its own policy allows.
 struct ComponentIndexer {
-    runtime: Arc<ComponentRuntime>,
+    backend: IndexerBackend,
     host: ComponentHost,
     timeout: std::time::Duration,
     /// Store cap (already applied to `host`) and the retention watermark
@@ -132,6 +136,99 @@ struct PluginSearchCallResponse {
     completion: IndexerSearchCompletion,
 }
 
+/// What one configured indexer runs.
+enum IndexerArtifact {
+    /// A `scryer:indexer` component's bytes.
+    Component(Arc<Vec<u8>>),
+    /// The native engine of an embedded built-in artifact.
+    Native(scryer_nab::providers::NabProvider),
+}
+
+/// One strategy of a native plan, as the plugin runtime runs it.
+async fn run_native_strategy(
+    provider: scryer_nab::providers::NabProvider,
+    ctx: &crate::native_indexer::NativeNabContext<'_>,
+    strategy: &scryer_plugin_sdk::PluginSearchStrategyRequest,
+) -> PluginSearchStrategyEvent {
+    PluginSearchStrategyEvent {
+        strategy_id: strategy.strategy_id.clone(),
+        result: native_plugin_result(provider.search(ctx, &strategy.request).await),
+    }
+}
+
+/// An engine result in the shape a component returns, classified the way
+/// the plugin runtime classifies a guest error.
+fn native_plugin_result<T>(result: Result<T, scryer_nab::NabError>) -> PluginResult<T> {
+    match result {
+        Ok(value) => PluginResult::Ok(value),
+        Err(error) => PluginResult::Err(error.into_plugin_error()),
+    }
+}
+
+/// The export one component call runs.
+#[derive(Clone, Copy)]
+enum ComponentExport {
+    Search,
+    Action,
+}
+
+/// The payload of an action that reads the host's search capabilities.
+#[derive(serde::Serialize)]
+struct QueryActionPayload<'a> {
+    query: BTreeMap<String, String>,
+    host_caps: Option<&'a scryer_plugin_sdk::PluginSearchCaps>,
+}
+
+/// The payload of the `grab` action.
+#[derive(serde::Serialize)]
+struct GrabActionPayload<'a> {
+    url: &'a str,
+}
+
+/// The reply of the Newznab connection probe.
+#[derive(serde::Deserialize)]
+struct ConnectionProbeReply {
+    #[serde(default)]
+    version: Option<u64>,
+    #[serde(default)]
+    validated: Option<bool>,
+}
+
+/// An action request for the native engine, which takes its payload as open
+/// JSON in memory: nothing is encoded or parsed.
+fn native_action_request<P: serde::Serialize>(
+    action: &str,
+    payload: &P,
+) -> AppResult<PluginActionRequest> {
+    Ok(PluginActionRequest {
+        action: action.to_string(),
+        payload: serde_json::to_value(payload).map_err(component_request_error)?,
+    })
+}
+
+/// A native action reply as the payload's own type. The engine answers in
+/// memory, so there are no bytes for the codec to read.
+fn native_action_reply<T: serde::de::DeserializeOwned>(
+    result: PluginResult<PluginActionResponse>,
+) -> Result<PluginResult<T>, serde_json::Error> {
+    match result {
+        PluginResult::Ok(response) => T::deserialize(response.payload).map(PluginResult::Ok),
+        PluginResult::Err(error) => Ok(PluginResult::Err(error)),
+    }
+}
+
+fn component_request_error(error: impl std::fmt::Display) -> AppError {
+    AppError::Repository(format!(
+        "failed to encode indexer component request: {error}"
+    ))
+}
+
+fn wrong_native_result(operation: &str) -> AppError {
+    AppError::Repository(format!(
+        "indexer component returned the wrong result for {operation}"
+    ))
+}
+
 fn endpoint_resolution_error() -> AppError {
     AppError::validation_refused(
         crate::error_reasons::PLUGIN_NETWORK_ENDPOINT_RESOLUTION_FAILED,
@@ -149,14 +246,11 @@ fn validate_network_endpoints(bytes: &[u8]) -> AppResult<Vec<String>> {
     if bytes.len() > MAX_NETWORK_ENDPOINTS_RESPONSE_BYTES {
         return Err(endpoint_resolution_error());
     }
-    let PluginResult::Ok(response) =
-        serde_json::from_slice::<PluginResult<PluginActionResponse>>(bytes)
-            .map_err(|_| endpoint_resolution_error())?
+    let Ok(PluginResult::Ok(response)) =
+        decode_action_reply::<ResolveNetworkEndpointsResponse>(bytes)
     else {
         return Err(endpoint_resolution_error());
     };
-    let response: ResolveNetworkEndpointsResponse =
-        serde_json::from_value(response.payload).map_err(|_| endpoint_resolution_error())?;
     let mut origins = BTreeSet::new();
     let mut hosts = BTreeSet::new();
     for origin in response.origins {
@@ -203,7 +297,62 @@ impl WasmIndexerClient {
         reason = "construction requires the component, indexer configuration, and host context"
     )]
     pub(crate) fn new_component_with_plugin_settings(
-        wasm_bytes: Vec<u8>,
+        wasm_bytes: impl Into<Arc<Vec<u8>>>,
+        descriptor: PluginDescriptor,
+        indexer_name: String,
+        config: IndexerConfig,
+        proxy_config: Option<ProxyConfig>,
+        indexer_error_recorder: Arc<dyn IndexerErrorRecorder>,
+        settings: &BTreeMap<String, String>,
+        now: chrono::DateTime<chrono::Utc>,
+    ) -> Result<Self, AppError> {
+        Self::with_artifact(
+            IndexerArtifact::Component(wasm_bytes.into()),
+            descriptor,
+            indexer_name,
+            config,
+            proxy_config,
+            indexer_error_recorder,
+            settings,
+            now,
+        )
+    }
+
+    /// Build an indexer that runs the in-process engine of an embedded
+    /// built-in artifact. Everything around the search operation is the
+    /// component client's: only how one operation runs differs.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "construction requires the engine, indexer configuration, and host context"
+    )]
+    pub(crate) fn new_native_with_plugin_settings(
+        provider: scryer_nab::providers::NabProvider,
+        descriptor: PluginDescriptor,
+        indexer_name: String,
+        config: IndexerConfig,
+        proxy_config: Option<ProxyConfig>,
+        indexer_error_recorder: Arc<dyn IndexerErrorRecorder>,
+        settings: &BTreeMap<String, String>,
+        now: chrono::DateTime<chrono::Utc>,
+    ) -> Result<Self, AppError> {
+        Self::with_artifact(
+            IndexerArtifact::Native(provider),
+            descriptor,
+            indexer_name,
+            config,
+            proxy_config,
+            indexer_error_recorder,
+            settings,
+            now,
+        )
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "construction requires the artifact, indexer configuration, and host context"
+    )]
+    fn with_artifact(
+        artifact: IndexerArtifact,
         descriptor: PluginDescriptor,
         indexer_name: String,
         config: IndexerConfig,
@@ -216,21 +365,15 @@ impl WasmIndexerClient {
         let indexer_base_url = resolve_connection_url(&descriptor, Some(&inputs.config_entries))
             .unwrap_or_else(|| config.base_url.clone());
         let provider_profile = if descriptor.provider_type() == "newznab" {
-            let normalized_config_json =
-                serde_json::to_string(&inputs.config_entries).map_err(|error| {
-                    AppError::Repository(format!(
-                        "failed to serialize normalized Newznab configuration: {error}"
-                    ))
-                })?;
             Some(
-                crate::newznab_profiles::resolve_newznab_profile(
+                crate::newznab_profiles::resolve_newznab_profile_from_entries(
                     descriptor.indexer().ok_or_else(|| {
                         AppError::Repository(
                             "Newznab plugin descriptor is not an indexer".to_string(),
                         )
                     })?,
                     &config.provider_type,
-                    Some(&normalized_config_json),
+                    &inputs.config_entries,
                 )
                 .map_err(|error| {
                     AppError::Repository(format!(
@@ -244,14 +387,26 @@ impl WasmIndexerClient {
         let credential_parameter = provider_profile
             .as_ref()
             .map(|profile| profile.api_key_parameter.clone());
-        let provider_profile = provider_profile
-            .map(|profile| {
-                serde_json::to_vec(&scryer_plugin_sdk::PluginProviderProfile::Newznab(profile))
-            })
-            .transpose()
-            .map_err(|error| {
-                AppError::Repository(format!("failed to serialize Newznab profile: {error}"))
-            })?;
+        // A component reads the profile through its import; the native
+        // engine is handed the resolved profile itself.
+        let (native_profile, provider_profile) = match &artifact {
+            IndexerArtifact::Native(_) => (provider_profile.map(Arc::new), None),
+            IndexerArtifact::Component(_) => (
+                None,
+                provider_profile
+                    .map(|profile| {
+                        scryer_codec::json::to_vec(
+                            &scryer_plugin_sdk::PluginProviderProfile::Newznab(profile),
+                        )
+                    })
+                    .transpose()
+                    .map_err(|error| {
+                        AppError::Repository(format!(
+                            "failed to serialize Newznab profile: {error}"
+                        ))
+                    })?,
+            ),
+        };
         let mut host_config = inputs
             .config_entries
             .into_iter()
@@ -285,6 +440,12 @@ impl WasmIndexerClient {
             Some(memory_policy.cap_bytes),
             provider_profile,
         )
+        .map_err(AppError::Repository)?
+        .with_destination_cooldown_key(
+            inputs
+                .destination_cooldown_key
+                .filter(|_| config.is_prowlarr_nab_proxy()),
+        )
         .map_err(AppError::Repository)?;
         // A sign-in session left by a login challenge for these same settings
         // starts this client, so the answer meets the session that showed it.
@@ -294,26 +455,29 @@ impl WasmIndexerClient {
         {
             host.seed_state(carried);
         }
-        let runtime = ComponentRuntime::new(engine::shared_async_engine(), &wasm_bytes)
-            .map_err(AppError::Repository)?;
+        let backend = match artifact {
+            IndexerArtifact::Component(wasm_bytes) => IndexerBackend::Component(Arc::new(
+                ComponentRuntime::new(engine::shared_async_engine(), &wasm_bytes)
+                    .map_err(AppError::Repository)?,
+            )),
+            IndexerArtifact::Native(provider) => IndexerBackend::Native(NativeIndexer {
+                provider,
+                profile: native_profile,
+            }),
+        };
 
         tracing::debug!(
             indexer = indexer_name.as_str(),
             plugin = descriptor.name.as_str(),
-            "WASI Preview 2 indexer component registered"
+            backend = backend.kind().as_str(),
+            "indexer registered"
         );
 
         let host_caps = if config.is_direct_nab() || config.is_prowlarr_nab_proxy() {
             let snapshot = scryer_application::cached_indexer_caps(&config, now)
                 .snapshot
                 .unwrap_or_default();
-            Some(
-                serde_json::from_value(
-                    serde_json::to_value(snapshot)
-                        .map_err(|error| AppError::Repository(error.to_string()))?,
-                )
-                .map_err(|error| AppError::Repository(error.to_string()))?,
-            )
+            Some(crate::types::indexer_caps_to_sdk(snapshot))
         } else {
             None
         };
@@ -329,7 +493,7 @@ impl WasmIndexerClient {
             indexer_stats: Arc::new(NullIndexerStatsTracker),
             login_session,
             component: Arc::new(ComponentIndexer {
-                runtime: Arc::new(runtime),
+                backend,
                 host,
                 timeout: inputs.timeout,
                 memory_policy,
@@ -391,8 +555,20 @@ impl WasmIndexerClient {
         }
     }
 
+    /// The component runtime; the native backend has none to instantiate.
+    fn component_runtime(&self) -> AppResult<&Arc<ComponentRuntime>> {
+        match &self.component.backend {
+            IndexerBackend::Component(runtime) => Ok(runtime),
+            IndexerBackend::Native(_) => Err(AppError::Repository(format!(
+                "indexer {} runs natively and has no component to instantiate",
+                self.descriptor.id
+            ))),
+        }
+    }
+
     async fn initialize_component(&self, token: &CancellationToken) -> AppResult<ComponentActor> {
         let indexer = &self.component;
+        let runtime = self.component_runtime()?;
         let resolve = self
             .descriptor
             .indexer()
@@ -408,16 +584,12 @@ impl WasmIndexerClient {
                         .endpoint_resolver()
                         .map_err(|_| endpoint_resolution_error())?;
                     resolver.bind_cancellation(token.clone());
-                    let mut actor = indexer
-                        .runtime
+                    let mut actor = runtime
                         .instantiate(&resolver)
                         .await
                         .map_err(|_| endpoint_resolution_error())?;
-                    let request = serde_json::to_vec(&PluginActionRequest {
-                        action: "resolve_network_endpoints".into(),
-                        payload: serde_json::Value::Null,
-                    })
-                    .expect("static action request");
+                    let request = encode_action("resolve_network_endpoints", &())
+                        .map_err(|_| endpoint_resolution_error())?;
                     let bytes = actor
                         .action(request)
                         .await
@@ -430,7 +602,7 @@ impl WasmIndexerClient {
                 .await
                 .map_err(|_| endpoint_resolution_error())??;
             }
-            tokio::time::timeout_at(deadline, indexer.runtime.instantiate(&indexer.host))
+            tokio::time::timeout_at(deadline, runtime.instantiate(&indexer.host))
                 .await
                 .map_err(|_| {
                     AppError::Repository("Indexer component initialization timed out".into())
@@ -461,22 +633,42 @@ impl WasmIndexerClient {
         if release.drops_actor() {
             actor.take();
         }
-        tracing::info!(
-            indexer_id = %self.indexer_id,
-            indexer = %self.indexer_name,
-            plugin = %self.descriptor.id,
-            operation,
-            context = context.as_str(),
-            duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
-            response_bytes,
-            guest_memory_bytes = usage.map_or_default(|usage| usage.resident_bytes),
-            guest_largest_memory_bytes = usage.map_or_default(|usage| usage.largest_memory_bytes),
-            guest_memory_cap_bytes = usage.map_or_default(|usage| usage.cap_bytes),
-            guest_memory_denied = usage.is_some_and(|usage| usage.denied),
-            retain_watermark_bytes = self.component.memory_policy.retain_watermark_bytes,
-            actor = release.as_str(),
-            "indexer component invocation finished"
-        );
+        let duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+        match self.component.backend.kind() {
+            // A component reports the bytes of its serialized answer and the
+            // memory of the guest that produced it.
+            IndexerBackendKind::Component => tracing::info!(
+                indexer_id = %self.indexer_id,
+                indexer = %self.indexer_name,
+                plugin = %self.descriptor.id,
+                operation,
+                context = context.as_str(),
+                backend = IndexerBackendKind::Component.as_str(),
+                duration_ms,
+                response_bytes,
+                guest_memory_bytes = usage.map_or_default(|usage| usage.resident_bytes),
+                guest_largest_memory_bytes =
+                    usage.map_or_default(|usage| usage.largest_memory_bytes),
+                guest_memory_cap_bytes = usage.map_or_default(|usage| usage.cap_bytes),
+                guest_memory_denied = usage.is_some_and(|usage| usage.denied),
+                retain_watermark_bytes = self.component.memory_policy.retain_watermark_bytes,
+                actor = release.as_str(),
+                "indexer component invocation finished"
+            ),
+            // The engine runs in-process: there is no guest whose memory to
+            // report, and the bytes are the response bodies it read.
+            IndexerBackendKind::Native => tracing::info!(
+                indexer_id = %self.indexer_id,
+                indexer = %self.indexer_name,
+                plugin = %self.descriptor.id,
+                operation,
+                context = context.as_str(),
+                backend = IndexerBackendKind::Native.as_str(),
+                duration_ms,
+                response_bytes,
+                "indexer component invocation finished"
+            ),
+        }
         usage
     }
 
@@ -504,28 +696,135 @@ impl WasmIndexerClient {
         }
     }
 
-    /// Invoke one retained component operation. Store ownership remains inside
+    /// Search with the retained instance or the native engine.
+    async fn invoke_search(
+        &self,
+        request: PluginSearchRequest,
+        operation: &'static str,
+        context: IndexerErrorOperation,
+        cancel_token: &CancellationToken,
+    ) -> AppResult<PluginResult<PluginSearchResponse>> {
+        if let IndexerBackend::Native(native) = &self.component.backend {
+            return match self
+                .invoke_native(
+                    native,
+                    PluginIndexerCommand::Search(request),
+                    operation,
+                    context,
+                    Some(cancel_token),
+                )
+                .await?
+            {
+                PluginIndexerCommandResult::Search(result) => Ok(result),
+                PluginIndexerCommandResult::Action(_) => Err(wrong_native_result(operation)),
+            };
+        }
+        let encoded = scryer_codec::json::to_vec(&request).map_err(component_request_error)?;
+        drop(request);
+        let bytes = self
+            .invoke_component(
+                ComponentExport::Search,
+                encoded,
+                operation,
+                context,
+                Some(cancel_token),
+            )
+            .await?;
+        // Plugin-produced JSON: decoded with the tolerance plugins were built against.
+        let result = scryer_codec::json::legacy::from_slice(&bytes)
+            .map_err(|error| self.unreadable_reply(operation, &error))?;
+        self.share_login_session();
+        Ok(result)
+    }
+
+    /// Run one action with the retained instance or the native engine, and
+    /// decode its reply as `T`. `wrong_shape` words the refusal of a reply
+    /// that is JSON of another shape.
+    async fn invoke_action<P, T>(
+        &self,
+        action: &str,
+        payload: &P,
+        operation: &'static str,
+        context: IndexerErrorOperation,
+        wrong_shape: impl FnOnce(&dyn std::fmt::Display) -> AppError + Send,
+    ) -> AppResult<PluginResult<T>>
+    where
+        P: serde::Serialize + Sync,
+        T: serde::de::DeserializeOwned,
+    {
+        if let IndexerBackend::Native(native) = &self.component.backend {
+            let request = native_action_request(action, payload)?;
+            return match self
+                .invoke_native(
+                    native,
+                    PluginIndexerCommand::Action(request),
+                    operation,
+                    context,
+                    None,
+                )
+                .await?
+            {
+                PluginIndexerCommandResult::Action(result) => {
+                    native_action_reply(result).map_err(|error| wrong_shape(&error))
+                }
+                PluginIndexerCommandResult::Search(_) => Err(wrong_native_result(operation)),
+            };
+        }
+        let encoded = encode_action(action, payload).map_err(component_request_error)?;
+        let bytes = self
+            .invoke_component(ComponentExport::Action, encoded, operation, context, None)
+            .await?;
+        let result = match decode_action_reply(&bytes) {
+            Ok(result) => Ok(result),
+            Err(ActionReplyFault::WrongShape(error)) => Err(wrong_shape(&error)),
+            Err(ActionReplyFault::Unreadable(error)) => {
+                return Err(self.unreadable_reply(operation, &error));
+            }
+        };
+        self.share_login_session();
+        result
+    }
+
+    fn unreadable_reply(
+        &self,
+        operation: &'static str,
+        error: &scryer_codec::json::JsonError,
+    ) -> AppError {
+        AppError::Repository(format!(
+            "indexer component {} {operation} returned invalid JSON response: {error}",
+            self.descriptor.id
+        ))
+    }
+
+    /// Where a call took a carried sign-in session (a connection test signing
+    /// in with the answer) is where the next client of the same settings, the
+    /// saved indexer, picks it up.
+    fn share_login_session(&self) {
+        if let Some(key) = self.login_session.as_ref() {
+            LoginSessionCarry::shared().refresh(
+                key,
+                self.component.host.state_snapshot(),
+                std::time::Instant::now(),
+            );
+        }
+    }
+
+    /// Invoke one retained component operation with its encoded request and
+    /// return the encoded reply. Store ownership remains inside
     /// the actor for ordinary calls. Cancellation, timeout, and a component
     /// trap remove the actor while holding its serialization lock, which drops
     /// the Store and therefore every in-flight async host HTTP future before a
     /// subsequent request recreates the instance.
     async fn invoke_component(
         &self,
-        command: PluginIndexerCommand,
+        export: ComponentExport,
+        request: Vec<u8>,
         operation: &'static str,
         context: IndexerErrorOperation,
         cancel_token: Option<&CancellationToken>,
-    ) -> AppResult<PluginIndexerCommandResult> {
+    ) -> AppResult<Vec<u8>> {
         let indexer = &self.component;
-        let (request, is_search) = match command {
-            PluginIndexerCommand::Search(request) => (serde_json::to_vec(&request), true),
-            PluginIndexerCommand::Action(request) => (serde_json::to_vec(&request), false),
-        };
-        let request = request.map_err(|error| {
-            AppError::Repository(format!(
-                "failed to encode indexer component request: {error}"
-            ))
-        })?;
+        record_operation(indexer.backend.kind(), operation);
         let token = cancel_token.cloned().unwrap_or_else(CancellationToken::new);
         let _guard = indexer.actor.lock().await;
         indexer.host.bind_cancellation(token.clone());
@@ -541,10 +840,9 @@ impl WasmIndexerClient {
                 unreachable!("component actor was initialized above");
             };
             tokio::time::timeout(indexer.timeout, async move {
-                if is_search {
-                    actor.search(request).await
-                } else {
-                    actor.action(request).await
+                match export {
+                    ComponentExport::Search => actor.search(request).await,
+                    ComponentExport::Action => actor.action(request).await,
                 }
             })
             .await
@@ -591,44 +889,182 @@ impl WasmIndexerClient {
             response_bytes,
             false,
         );
-        let bytes = match response {
-            Ok(bytes) => bytes,
-            Err(error) => {
-                return Err(self.component_call_error(
-                    operation,
-                    usage,
-                    PluginFailureReason::HostFailure,
-                    format!(
-                        "indexer component {} {operation} returned invocation error {error:?}",
-                        self.descriptor.id
-                    ),
-                ));
+        response.map_err(|error| {
+            self.component_call_error(
+                operation,
+                usage,
+                PluginFailureReason::HostFailure,
+                format!(
+                    "indexer component {} {operation} returned invocation error {error:?}",
+                    self.descriptor.id
+                ),
+            )
+        })
+    }
+
+    /// Run one operation on the native engine, under the same cancellation,
+    /// time budget and sign-in carry as a component invocation.
+    async fn invoke_native(
+        &self,
+        native: &NativeIndexer,
+        command: PluginIndexerCommand,
+        operation: &'static str,
+        context: IndexerErrorOperation,
+        cancel_token: Option<&CancellationToken>,
+    ) -> AppResult<PluginIndexerCommandResult> {
+        let indexer = &self.component;
+        record_operation(indexer.backend.kind(), operation);
+        let token = cancel_token.cloned().unwrap_or_else(CancellationToken::new);
+        indexer.host.bind_cancellation(token.clone());
+        indexer.host.begin_native_operation();
+        let ctx = native.context(&indexer.host);
+        let started = std::time::Instant::now();
+        let call = async {
+            match command {
+                PluginIndexerCommand::Search(request) => PluginIndexerCommandResult::Search(
+                    native_plugin_result(native.provider.search(&ctx, &request).await),
+                ),
+                PluginIndexerCommand::Action(request) => PluginIndexerCommandResult::Action(
+                    native_plugin_result(native.provider.action(&ctx, request).await),
+                ),
             }
         };
-        let result = if is_search {
-            serde_json::from_slice::<PluginResult<PluginSearchResponse>>(&bytes)
-                .map(PluginIndexerCommandResult::Search)
-        } else {
-            serde_json::from_slice::<PluginResult<PluginActionResponse>>(&bytes)
-                .map(PluginIndexerCommandResult::Action)
+        // The host answers HTTP with a transport error once the token fires,
+        // so the engine can finish first; a canceled operation still reports
+        // cancellation, as a component's does.
+        let result = tokio::select! {
+            biased;
+            _ = token.cancelled() => Err(AppError::canceled("plugin indexer component search canceled")),
+            result = tokio::time::timeout(indexer.timeout, call) => result.map_err(|_| {
+                AppError::plugin_host_failed(
+                    PluginFailureReason::TimedOut,
+                    format!(
+                        "indexer component {} {operation} timed out after {} ms",
+                        self.descriptor.id,
+                        indexer.timeout.as_millis(),
+                    ),
+                )
+            }),
+        };
+        // No guest: the shared completion log and release decision run with
+        // no actor; the bytes logged are the response bodies the engine read.
+        self.finish_actor_invocation(
+            &mut None,
+            operation,
+            context,
+            started,
+            ctx.feed_bytes(),
+            result.is_err() || token.is_cancelled(),
+        );
+        if token.is_cancelled() {
+            return Err(AppError::canceled(
+                "plugin indexer component search canceled",
+            ));
         }
-        .map_err(|error| {
-            AppError::Repository(format!(
-                "indexer component {} {operation} returned invalid JSON response: {error}",
-                self.descriptor.id
-            ))
-        })?;
-        // Where this call took a carried sign-in session (a connection test
-        // signing in with the answer) is where the next client of the same
-        // settings, the saved indexer, picks it up.
-        if let Some(key) = self.login_session.as_ref() {
-            LoginSessionCarry::shared().refresh(
-                key,
-                indexer.host.state_snapshot(),
-                std::time::Instant::now(),
-            );
-        }
+        let result = result?;
+        self.share_login_session();
         Ok(result)
+    }
+
+    /// Run a strategy plan on the native engine: the strategies in a rolling
+    /// window of the declared parallelism, each handed on as it finishes.
+    async fn run_native_search_plan(
+        &self,
+        native: &NativeIndexer,
+        plan: &PluginSearchPlanRequest,
+        attested: bool,
+        context: IndexerErrorOperation,
+        cancel_token: &CancellationToken,
+        event_sink: &IndexerSearchStrategyEventSink,
+    ) -> AppResult<PluginSearchPlanSummary> {
+        use futures_util::StreamExt as _;
+
+        const PLAN_OPERATION: &str = "strategy_plan";
+        let indexer = &self.component;
+        let invalid_plan = || {
+            AppError::plugin_host_failed(
+                PluginFailureReason::HostFailure,
+                format!(
+                    "indexer component {} strategy plan returned invocation error InvalidResponse",
+                    self.descriptor.id
+                ),
+            )
+        };
+        let mut strategy_ids = std::collections::BTreeSet::new();
+        if plan.plan_id.trim().is_empty()
+            || plan.strategies.iter().any(|strategy| {
+                strategy.strategy_id.trim().is_empty()
+                    || !strategy_ids.insert(strategy.strategy_id.as_str())
+            })
+        {
+            return Err(invalid_plan());
+        }
+        let parallelism = self
+            .declared_search_plan_capability()
+            .map_or(1, |capability| capability.max_parallel_strategies.max(1));
+        let parallelism = usize::try_from(parallelism).unwrap_or(1);
+        indexer.host.begin_native_operation();
+        let ctx = native.context(&indexer.host);
+        let shared_ctx = &ctx;
+        let started = std::time::Instant::now();
+        let provider = native.provider;
+        let run = async move {
+            let mut pending = plan.strategies.iter();
+            let mut running = futures_util::stream::FuturesUnordered::new();
+            let mut emitted_strategy_ids = Vec::with_capacity(plan.strategies.len());
+            loop {
+                while running.len() < parallelism {
+                    let Some(strategy) = pending.next() else {
+                        break;
+                    };
+                    running.push(run_native_strategy(provider, shared_ctx, strategy));
+                }
+                let Some(event) = running.next().await else {
+                    break;
+                };
+                let strategy_id = event.strategy_id.clone();
+                forward_strategy_event(self, event, attested, event_sink).await?;
+                emitted_strategy_ids.push(strategy_id);
+            }
+            Ok(PluginSearchPlanSummary {
+                plan_id: plan.plan_id.clone(),
+                emitted_strategy_ids,
+            })
+        };
+        let result = tokio::select! {
+            biased;
+            _ = cancel_token.cancelled() => Err(AppError::canceled("plugin indexer strategy plan canceled")),
+            result = tokio::time::timeout(indexer.timeout, run) => match result {
+                Ok(result) => result,
+                Err(_) => Err(AppError::plugin_host_failed(
+                    PluginFailureReason::TimedOut,
+                    format!(
+                        "indexer component {} strategy plan timed out after {} ms",
+                        self.descriptor.id,
+                        indexer.timeout.as_millis(),
+                    ),
+                )),
+            },
+        };
+        let result = if cancel_token.is_cancelled() {
+            Err(AppError::canceled("plugin indexer strategy plan canceled"))
+        } else {
+            result
+        };
+        if result.is_err() {
+            // A strategy left unfinished must not run on once the caller
+            // has stopped listening.
+            cancel_token.cancel();
+        }
+        self.finish_actor_invocation(
+            &mut None,
+            PLAN_OPERATION,
+            context,
+            started,
+            ctx.feed_bytes(),
+            result.is_err(),
+        );
+        result
     }
 
     async fn invoke_component_search_plan(
@@ -639,17 +1075,41 @@ impl WasmIndexerClient {
         event_sink: &IndexerSearchStrategyEventSink,
     ) -> AppResult<PluginSearchPlanSummary> {
         let indexer = &self.component;
-        let request = serde_json::to_vec(request).map_err(|error| {
-            AppError::Repository(format!(
-                "failed to encode indexer component strategy plan: {error}"
-            ))
-        })?;
         let attested = matches!(
             &self.descriptor.provider,
             ProviderDescriptor::Indexer(descriptor)
                 if descriptor.search_semantics_version.is_some()
         );
         let _operation_guard = indexer.invocation_lock.lock().await;
+        record_operation(indexer.backend.kind(), "strategy_plan");
+        if let IndexerBackend::Native(native) = &indexer.backend {
+            indexer.host.bind_cancellation(cancel_token.clone());
+            indexer
+                .host
+                .begin_indexer_error_capture(self.indexer_error_capture(operation));
+            let result = self
+                .run_native_search_plan(
+                    native,
+                    request,
+                    attested,
+                    operation,
+                    &cancel_token,
+                    event_sink,
+                )
+                .await;
+            let result = indexer
+                .host
+                .captured_host_policy_error()
+                .or_else(|| indexer.host.captured_local_dispatch_refusal())
+                .map_or(result, Err);
+            indexer.host.finish_indexer_error_capture(result.is_err());
+            return result;
+        }
+        let request = scryer_codec::json::to_vec(request).map_err(|error| {
+            AppError::Repository(format!(
+                "failed to encode indexer component strategy plan: {error}"
+            ))
+        })?;
         let mut actor = indexer.actor.lock().await;
         indexer.host.bind_cancellation(cancel_token.clone());
         indexer
@@ -791,38 +1251,29 @@ impl WasmIndexerClient {
                 ),
             )
         })?;
-        let summary = serde_json::from_slice::<PluginSearchPlanSummary>(&bytes).map_err(|error| {
-            AppError::Repository(format!(
-                "indexer component {} returned an invalid strategy summary: {error}",
-                self.descriptor.id
-            ))
-        });
+        // Plugin-produced JSON: decoded with the tolerance plugins were built against.
+        let summary = scryer_codec::json::legacy::from_slice::<PluginSearchPlanSummary>(&bytes)
+            .map_err(|error| {
+                AppError::Repository(format!(
+                    "indexer component {} returned an invalid strategy summary: {error}",
+                    self.descriptor.id
+                ))
+            });
         indexer.host.finish_indexer_error_capture(summary.is_err());
         summary
     }
 
-    #[allow(dead_code)]
-    pub async fn indexer_action(
+    /// Run one action that takes no query, for a connection test. `None` is a
+    /// plugin that does not offer the action.
+    /// `read` turns the reply into its result while the payloads it names are
+    /// still held.
+    async fn connection_test_action<T: serde::de::DeserializeOwned, R>(
         &self,
         action: &str,
-        query: BTreeMap<String, String>,
-    ) -> AppResult<Option<serde_json::Value>> {
-        self.indexer_action_with_operation(
-            action,
-            query,
-            IndexerErrorOperation::IndexerAction,
-            false,
-        )
-        .await
-    }
-
-    async fn indexer_action_with_operation(
-        &self,
-        action: &str,
-        query: BTreeMap<String, String>,
-        operation: IndexerErrorOperation,
-        unsupported_is_absent: bool,
-    ) -> AppResult<Option<serde_json::Value>> {
+        wrong_shape: impl FnOnce(&dyn std::fmt::Display) -> AppError + Send,
+        read: impl FnOnce(T, &HeldPayloads) -> R + Send,
+    ) -> AppResult<Option<R>> {
+        let operation = IndexerErrorOperation::ConnectionTest;
         let indexer = &self.component;
         // Capture state and request accounting are owned by the component
         // host, while actor serialization is owned by `invoke_component`. Hold
@@ -833,38 +1284,29 @@ impl WasmIndexerClient {
         indexer
             .host
             .begin_indexer_error_capture(self.indexer_error_capture(operation));
+        let held = self.hold_payloads();
         let result = match self
-            .invoke_component(
-                PluginIndexerCommand::Action(PluginActionRequest {
-                    action: action.to_string(),
-                    payload: serde_json::json!({ "query": query, "host_caps": self.host_caps }),
-                }),
+            .invoke_action(
+                action,
+                &QueryActionPayload {
+                    query: BTreeMap::new(),
+                    host_caps: self.host_caps.as_ref(),
+                },
                 "indexer_action",
                 operation,
-                None,
+                wrong_shape,
             )
             .await
         {
             // The connection probe is optional for installed components. An
             // explicit `Unsupported` reply therefore selects the established
             // generic-search fallback instead of failing the connection test.
-            Ok(PluginIndexerCommandResult::Action(PluginResult::Err(error)))
-                if unsupported_is_absent && error.code == PluginErrorCode::Unsupported =>
-            {
-                Ok(None)
-            }
-            Ok(PluginIndexerCommandResult::Action(result)) => {
-                decode_command_result::<PluginActionResponse>(
-                    result,
-                    "indexer indexer_action component",
-                )
-                .map(|response| Some(response.payload))
-            }
-            Ok(_) => Err(AppError::Repository(
-                "indexer component returned the wrong result for indexer_action".to_string(),
-            )),
+            Ok(PluginResult::Err(error)) if error.code == PluginErrorCode::Unsupported => Ok(None),
+            Ok(result) => decode_command_result(result, "indexer indexer_action component")
+                .map(|reply| Some(read(reply, indexer.host.held_payloads()))),
             Err(error) => Err(error),
         };
+        drop(held);
         let result = indexer
             .host
             .captured_host_policy_error()
@@ -896,20 +1338,12 @@ impl WasmIndexerClient {
             .host
             .begin_indexer_error_capture(self.indexer_error_capture(operation));
         let result = match self
-            .invoke_component(
-                PluginIndexerCommand::Search(request),
-                "indexer_search",
-                operation,
-                Some(&cancel_token),
-            )
+            .invoke_search(request, "indexer_search", operation, &cancel_token)
             .await
         {
-            Ok(PluginIndexerCommandResult::Search(result)) => {
+            Ok(result) => {
                 decode_search_result(result, attested, "indexer indexer_search component")
             }
-            Ok(_) => Err(AppError::Repository(
-                "indexer component returned the wrong result for indexer_search".to_string(),
-            )),
             Err(error) => Err(error),
         };
         let result = match result {
@@ -937,20 +1371,15 @@ impl WasmIndexerClient {
 /// The image a `checkCaptcha` reply carries, as `(content type, base64)`, or
 /// `None` when the sign-in asks for nothing. Only raster images of a bounded
 /// size are passed on to a browser.
+///
+/// An image the plugin left on the host is taken from `payloads` and encoded
+/// here, for the one place that shows it.
 fn decode_login_challenge(
-    plugin_id: &str,
-    payload: serde_json::Value,
+    response: LoginChallengeResponse,
+    payloads: &HeldPayloads,
 ) -> AppResult<Option<(String, String)>> {
-    use base64::Engine as _;
     use scryer_application::login_challenge_refusal as refusal;
 
-    let response: LoginChallengeResponse = serde_json::from_value(payload).map_err(|error| {
-        warn!(plugin = plugin_id, error = %error, "login challenge reply was malformed");
-        AppError::validation_refused(
-            refusal::MALFORMED,
-            "The indexer plugin's sign-in challenge could not be read.",
-        )
-    })?;
     let Some(request) = response.captcha_request else {
         return Ok(None);
     };
@@ -978,14 +1407,32 @@ fn decode_login_challenge(
             ),
         ));
     }
-    let encoded = request.image_data.trim();
+    if let Some(id) = request.held_image {
+        let image = payloads
+            .take(id)
+            .ok()
+            .filter(|image| !image.is_empty() && request.image_data.is_empty())
+            .ok_or_else(|| {
+                AppError::validation_refused(
+                    refusal::MALFORMED,
+                    "The indexer plugin's sign-in challenge image could not be read.",
+                )
+            })?;
+        if image.len() > refusal::MAX_IMAGE_BYTES {
+            return Err(image_too_large());
+        }
+        let encoded = scryer_codec::base64::STANDARD.encode(&image);
+        return Ok(Some((content_type, encoded)));
+    }
+    let mut encoded = request.image_data;
+    trim_in_place(&mut encoded);
     // Base64 needs four characters for every three bytes, so a reply this
     // long is over the limit without decoding it.
     if encoded.len() > refusal::MAX_IMAGE_BYTES.div_ceil(3) * 4 {
         return Err(image_too_large());
     }
-    let image = base64::engine::general_purpose::STANDARD
-        .decode(encoded)
+    let image = scryer_codec::base64::STANDARD
+        .decode(&encoded)
         .map_err(|_| {
             AppError::validation_refused(
                 refusal::MALFORMED,
@@ -1001,10 +1448,15 @@ fn decode_login_challenge(
     if image.len() > refusal::MAX_IMAGE_BYTES {
         return Err(image_too_large());
     }
-    Ok(Some((
-        content_type,
-        base64::engine::general_purpose::STANDARD.encode(image),
-    )))
+    // The decoder accepts only the canonical padded form, so the text the
+    // plugin sent is the text to show.
+    Ok(Some((content_type, encoded)))
+}
+
+fn trim_in_place(text: &mut String) {
+    text.truncate(text.trim_end().len());
+    let leading = text.len() - text.trim_start().len();
+    text.drain(..leading);
 }
 
 fn image_too_large() -> AppError {
@@ -1030,6 +1482,9 @@ struct IndexerGrabPayload {
     url: String,
     #[serde(default)]
     body: Vec<u8>,
+    /// The artifact as a payload the host holds, in place of `body`.
+    #[serde(default)]
+    held_body: Option<u32>,
     #[serde(default)]
     file_name: Option<String>,
     #[serde(default)]
@@ -1039,9 +1494,25 @@ struct IndexerGrabPayload {
     #[serde(default)]
     source_kind: Option<String>,
     #[serde(default)]
-    response_headers: std::collections::BTreeMap<String, serde_json::Value>,
+    response_headers: std::collections::BTreeMap<String, GrabHeaderValue>,
     #[serde(default)]
     password_candidates: Vec<String>,
+}
+
+/// One header of a `grab` payload, as text or a list. Other JSON is ignored.
+#[derive(serde::Deserialize)]
+#[serde(untagged)]
+enum GrabHeaderValue {
+    One(String),
+    Many(Vec<GrabHeaderText>),
+    Other(serde::de::IgnoredAny),
+}
+
+#[derive(serde::Deserialize)]
+#[serde(untagged)]
+enum GrabHeaderText {
+    Text(String),
+    Other(serde::de::IgnoredAny),
 }
 
 /// Turn one `grab` action result into a router artifact.
@@ -1052,10 +1523,16 @@ struct IndexerGrabPayload {
 /// propagate: silently falling back would fetch the tracker's login page and
 /// hand it to a download client as a torrent.
 fn decode_grab_result(
-    result: PluginResult<PluginActionResponse>,
+    result: PluginResult<MaybeEmpty<IndexerGrabPayload>>,
+    payloads: &HeldPayloads,
 ) -> AppResult<Option<ResolvedDownloadArtifact>> {
     let payload = match result {
-        PluginResult::Ok(response) => response.payload,
+        // Shipped Newznab-family plugins report unknown actions with an empty
+        // object. Treat only that legacy reply as Unsupported; nonempty
+        // malformed replies must still fail instead of triggering another
+        // download.
+        PluginResult::Ok(MaybeEmpty::Empty) => return Ok(None),
+        PluginResult::Ok(MaybeEmpty::Filled(payload)) => payload,
         PluginResult::Err(error) if error.code == PluginErrorCode::Unsupported => return Ok(None),
         PluginResult::Err(error) => {
             return Err(AppError::plugin_failed(
@@ -1064,18 +1541,6 @@ fn decode_grab_result(
             ));
         }
     };
-    // Shipped Newznab-family plugins report unknown actions with an empty
-    // object. Treat only that legacy reply as Unsupported; nonempty malformed
-    // replies must still fail instead of triggering another download.
-    if payload
-        .as_object()
-        .is_some_and(|payload| payload.is_empty())
-    {
-        return Ok(None);
-    }
-    let payload: IndexerGrabPayload = serde_json::from_value(payload).map_err(|_| {
-        AppError::Repository("indexer download resolution returned an invalid grab payload".into())
-    })?;
     let url = payload.url.trim().to_string();
     if is_valid_magnet_uri(&url) {
         let info_hash_hint = extract_magnet_info_hash(&url)
@@ -1085,7 +1550,19 @@ fn decode_grab_result(
             info_hash_hint,
         }));
     }
-    if payload.body.is_empty() {
+    let body = match payload.held_body {
+        None => bytes::Bytes::from(payload.body),
+        Some(id) => payloads
+            .take(id)
+            .ok()
+            .filter(|_| payload.body.is_empty())
+            .ok_or_else(|| {
+                AppError::Repository(
+                    "indexer download resolution returned an invalid grab payload".to_string(),
+                )
+            })?,
+    };
+    if body.is_empty() {
         return Err(AppError::Repository(
             "indexer download resolution returned an empty grab payload".to_string(),
         ));
@@ -1109,21 +1586,21 @@ fn decode_grab_result(
         for (name, value) in &payload.response_headers {
             if name.eq_ignore_ascii_case("x-dnzb-password") {
                 match value {
-                    serde_json::Value::String(value) => {
+                    GrabHeaderValue::One(value) => {
                         if !is_password_protection_marker(value) {
                             password_candidates.push(value);
                         }
                     }
-                    serde_json::Value::Array(values) => {
-                        for value in values
-                            .iter()
-                            .filter_map(serde_json::Value::as_str)
-                            .filter(|value| !is_password_protection_marker(value))
-                        {
-                            password_candidates.push(value);
+                    GrabHeaderValue::Many(values) => {
+                        for value in values {
+                            if let GrabHeaderText::Text(value) = value
+                                && !is_password_protection_marker(value)
+                            {
+                                password_candidates.push(value);
+                            }
                         }
                     }
-                    _ => {}
+                    GrabHeaderValue::Other(_) => {}
                 }
             }
         }
@@ -1135,7 +1612,7 @@ fn decode_grab_result(
                 .filter(|value| !is_password_protection_marker(value)),
         );
         return Ok(Some(ResolvedDownloadArtifact::Nzb {
-            bytes: payload.body,
+            bytes: body,
             file_name: payload.file_name,
             content_type: payload.content_type,
             password_candidates,
@@ -1143,7 +1620,7 @@ fn decode_grab_result(
     }
 
     Ok(Some(ResolvedDownloadArtifact::TorrentFile {
-        bytes: payload.body,
+        bytes: body,
         file_name: payload.file_name,
         content_type: payload.content_type,
         info_hash_hint: payload.info_hash_hint,
@@ -1229,7 +1706,9 @@ fn indexer_search_plugin_error(error: PluginError, context: &str) -> AppError {
 }
 
 fn local_monthly_quota_error(error: &PluginError) -> Option<AppError> {
-    use scryer_application::error_reasons::indexer_monthly_quota as reason;
+    use scryer_application::error_reasons::{
+        indexer_daily_quota as daily, indexer_monthly_quota as reason,
+    };
 
     match error.code.as_str() {
         reason::REQUEST_LIMIT_REACHED => Some(AppError::validation_refused(
@@ -1243,6 +1722,19 @@ fn local_monthly_quota_error(error: &PluginError) -> Option<AppError> {
         reason::ACCOUNTING_UNAVAILABLE => Some(AppError::temporary_unavailable_reason(
             reason::ACCOUNTING_UNAVAILABLE,
             "Monthly indexer usage could not be durably checked; the request was refused.",
+            None,
+        )),
+        daily::REQUEST_LIMIT_REACHED => Some(AppError::validation_refused(
+            daily::REQUEST_LIMIT_REACHED,
+            "This indexer's locally configured daily request limit has been reached.",
+        )),
+        daily::GRAB_LIMIT_REACHED => Some(AppError::validation_refused(
+            daily::GRAB_LIMIT_REACHED,
+            "This indexer's locally configured daily grab limit has been reached.",
+        )),
+        daily::ACCOUNTING_UNAVAILABLE => Some(AppError::temporary_unavailable_reason(
+            daily::ACCOUNTING_UNAVAILABLE,
+            "Daily indexer usage could not be durably checked; the request was refused.",
             None,
         )),
         _ => None,
@@ -1281,13 +1773,8 @@ struct IndexerRuntimeInputs {
     /// Managed-destination cooldown key: a shared upstream (a Prowlarr parent,
     /// say) must throttle as ONE destination rather than once per child.
     ///
-    /// Computed but not consumed: `CommandHost::for_indexer` carried it into
-    /// the HTTP host, and that constructor died with the command-ABI indexer.
-    /// `ComponentHost::for_indexer_with_provider_profile` has no equivalent
-    /// parameter, so the component indexer has no cooldown-key seam at all.
-    /// Kept — and computed, and covered by `build_runtime_inputs`'s tests — so
-    /// the gap stays visible for whoever adds that seam to the component host.
-    #[allow(dead_code)]
+    /// The component host takes it for Prowlarr child indexers only, to keep
+    /// why Prowlarr refused one.
     destination_cooldown_key: Option<String>,
 }
 
@@ -1301,16 +1788,21 @@ fn build_runtime_inputs(
         !config.is_prowlarr_nab_proxy()
             && !config.provider_type.trim().eq_ignore_ascii_case("prowlarr")
     });
-    let config_entries = build_config_entries(descriptor, indexer_name, config);
+    // What the operator typed decides the grants; the plugin reads the
+    // normalized form of the same settings.
+    let saved = saved_config_entries(indexer_name, config);
+    let config_entries = saved
+        .clone()
+        .map(|entries| normalize_indexer_config_entries(descriptor, config, entries));
     let connection_url = resolve_connection_url(descriptor, config_entries.as_ref());
     let allowed_hosts = allowed_hosts_for_descriptor(
         descriptor,
         connection_url.as_deref(),
-        config.config_json.as_deref(),
+        saved.iter().flat_map(|entries| entries.values()),
     );
     let egress_policy = crate::loader::operator_egress_policy_for_descriptor(
         connection_url.as_deref(),
-        config.config_json.as_deref(),
+        saved.iter().flat_map(|entries| entries.values()),
     );
     let timeout = scryer_outbound_http::effective_indexer_timeout(
         proxy_config
@@ -1331,14 +1823,13 @@ fn build_runtime_inputs(
     }
 }
 
-fn build_config_entries(
-    descriptor: &PluginDescriptor,
+fn saved_config_entries(
     indexer_name: &str,
     config: &IndexerConfig,
 ) -> Option<std::collections::HashMap<String, String>> {
     match config.config_json.as_deref() {
         Some(json_str) => match parse_config_json_entries(json_str) {
-            Ok(map) => Some(normalize_indexer_config_entries(descriptor, config, map)),
+            Ok(entries) => Some(entries),
             Err(error) => {
                 warn!(
                     indexer = indexer_name,
@@ -1641,6 +2132,10 @@ fn build_search_context(
         .map(str::trim)
         .filter(|value| !value.is_empty())
         .map(|value| value.to_ascii_lowercase());
+    // `None` for the subject words a plugin request takes besides a facet.
+    let definition = normalized_facet.as_deref().and_then(facet_definition_by_id);
+    let is_movie =
+        definition.is_some_and(|definition| definition.metadata_entity == MetadataEntity::Movie);
 
     // A release year only describes a whole-title movie subject. A
     // season/episode-scoped search has no single release year, and a series
@@ -1651,19 +2146,22 @@ fn build_search_context(
         season.is_none()
             && episode.is_none()
             && absolute_episode.is_none()
-            && matches!(normalized_facet.as_deref(), None | Some("movie"))
+            && (normalized_facet.is_none() || is_movie)
     });
 
     let subject_kind = match normalized_facet.as_deref() {
-        Some("movie") => PluginSearchSubjectKind::Movie,
-        Some("anime") if episode.is_some() || absolute_episode.is_some() => {
+        _ if is_movie => PluginSearchSubjectKind::Movie,
+        _ if definition.is_some_and(|definition| definition.uses_absolute_numbering)
+            && (episode.is_some() || absolute_episode.is_some()) =>
+        {
             PluginSearchSubjectKind::AnimeEpisode
         }
         Some("special") => PluginSearchSubjectKind::Special,
         _ if episode.is_some() || absolute_episode.is_some() => PluginSearchSubjectKind::Episode,
         _ if season.is_some() => PluginSearchSubjectKind::Season,
         Some("collection") => PluginSearchSubjectKind::Collection,
-        Some("series") | Some("anime") | Some("title") => PluginSearchSubjectKind::Title,
+        Some("title") => PluginSearchSubjectKind::Title,
+        _ if definition.is_some() => PluginSearchSubjectKind::Title,
         _ => PluginSearchSubjectKind::Unknown,
     };
 
@@ -1788,10 +2286,20 @@ fn generic_search_fallback_request(
     fallback
 }
 
+#[cfg(test)]
 fn merge_result_extra(
     result: &scryer_plugin_sdk::PluginSearchResult,
 ) -> std::collections::HashMap<String, serde_json::Value> {
-    let provider_extra = result.provider_extra.clone();
+    merge_result_extra_from(result, result.provider_extra.clone())
+}
+
+/// The result's typed fields as extra entries, with `provider_extra` (taken
+/// out of the result by the caller, never copied) filling every key the typed
+/// fields left unset.
+fn merge_result_extra_from(
+    result: &scryer_plugin_sdk::PluginSearchResult,
+    provider_extra: std::collections::HashMap<String, serde_json::Value>,
+) -> std::collections::HashMap<String, serde_json::Value> {
     let mut extra = std::collections::HashMap::new();
 
     insert_value(&mut extra, "source_kind", result.source_kind);
@@ -1909,6 +2417,7 @@ fn merge_result_extra(
 /// read covers every plugin shape without touching the ABI.
 fn response_attributes(
     extra: &std::collections::HashMap<String, serde_json::Value>,
+    standard_category_names: bool,
 ) -> IndexerResponseAttributes {
     let external_ids = extra
         .get("external_ids")
@@ -1924,9 +2433,17 @@ fn response_attributes(
         tvdb_id: response_id("tvdb_id", "response_tvdbid"),
         tmdb_id: response_id("tmdb_id", "response_tmdbid"),
         imdb_id: response_id("imdb_id", "response_imdbid"),
-        categories: response_attribute_categories(extra),
+        anidb_id: response_id("anidb_id", "response_anidbid"),
+        categories: response_attribute_categories(extra, standard_category_names),
         ..Default::default()
     }
+}
+
+/// The Cardigann engine names a result's categories with the standard Newznab
+/// names its definition maps to; no other plugin's category names are read as
+/// standard ones.
+fn names_standard_categories(descriptor: &PluginDescriptor) -> bool {
+    descriptor.id == "cardigann-engine" && descriptor.provider_type() == "cardigann"
 }
 
 /// Newznab writes `0` for "no id", so it is treated as absence rather than as a
@@ -1938,8 +2455,13 @@ fn response_attribute_id(value: &serde_json::Value) -> Option<String> {
 /// Categories from both the SDK-typed field and the provider-specific list, in
 /// indexer order, deduped — a dual-categorized item keeps every value so the
 /// set-level rule can find the compatible one.
+///
+/// With `standard_category_names`, a standard Newznab category the result
+/// names (`Audio/Lossless`) becomes its id (`3040`); site categories stay as
+/// the site gives them.
 fn response_attribute_categories(
     extra: &std::collections::HashMap<String, serde_json::Value>,
+    standard_category_names: bool,
 ) -> Vec<String> {
     let mut categories: Vec<String> = Vec::new();
     for key in ["categories", "provider_categories"] {
@@ -1947,6 +2469,12 @@ fn response_attribute_categories(
             continue;
         };
         for category in values.iter().filter_map(response_attribute_text) {
+            let category = if standard_category_names && key == "categories" {
+                scryer_domain::newznab_categories::newznab_standard_category_id(&category)
+                    .map_or(category, |id| id.to_string())
+            } else {
+                category
+            };
             if !categories.contains(&category) {
                 categories.push(category);
             }
@@ -2098,9 +2626,11 @@ fn host_search_response(
     let results = response
         .results
         .into_iter()
-        .map(|result| {
-            let extra = merge_result_extra(&result);
-            let mut response_attributes = response_attributes(&extra);
+        .map(|mut result| {
+            let provider_extra = std::mem::take(&mut result.provider_extra);
+            let extra = merge_result_extra_from(&result, provider_extra);
+            let mut response_attributes =
+                response_attributes(&extra, names_standard_categories(&client.descriptor));
             let password_hint = plugin_password_hint(&result, &extra);
             let source_kind = explicit_source_kind(&result, &extra).or_else(|| {
                 DownloadSourceKind::infer_from_indexer_result(
@@ -2167,12 +2697,24 @@ async fn forward_component_strategy_event(
     attested: bool,
     sink: &IndexerSearchStrategyEventSink,
 ) -> AppResult<()> {
-    let event = serde_json::from_slice::<PluginSearchStrategyEvent>(bytes).map_err(|error| {
-        AppError::Repository(format!(
-            "indexer component {} emitted an invalid strategy event: {error}",
-            client.descriptor.id
-        ))
-    })?;
+    // Plugin-produced JSON: decoded with the tolerance plugins were built against.
+    let event = scryer_codec::json::legacy::from_slice::<PluginSearchStrategyEvent>(bytes)
+        .map_err(|error| {
+            AppError::Repository(format!(
+                "indexer component {} emitted an invalid strategy event: {error}",
+                client.descriptor.id
+            ))
+        })?;
+    forward_strategy_event(client, event, attested, sink).await
+}
+
+/// Hand one finished strategy to the caller, decoded as a search result.
+async fn forward_strategy_event(
+    client: &WasmIndexerClient,
+    event: PluginSearchStrategyEvent,
+    attested: bool,
+    sink: &IndexerSearchStrategyEventSink,
+) -> AppResult<()> {
     let response = decode_search_result(
         event.result,
         attested,
@@ -2412,6 +2954,15 @@ impl PagedRead {
 }
 
 impl WasmIndexerClient {
+    /// Lets this plugin leave payloads on the host until the returned scope
+    /// ends, if it declares that it does. Held under `invocation_lock`, so the
+    /// payloads belong to the one operation it serializes.
+    fn hold_payloads(&self) -> Option<HeldPayloadScope> {
+        self.descriptor
+            .host_held_payload()
+            .then(|| self.component.host.hold_payloads())
+    }
+
     /// Whether the plugin answers searches one provider page at a time and
     /// resumes from a cursor it returns.
     fn paged_search(&self) -> bool {
@@ -2429,8 +2980,11 @@ impl WasmIndexerClient {
     /// The strategy-plan capability the plugin declares, whether or not the
     /// host routes searches through it.
     fn declared_search_plan_capability(&self) -> Option<IndexerSearchPlanCapability> {
-        let component = &self.component;
-        if component.runtime.contract_version() != ComponentContractVersion::V1_1 {
+        // The native engine serves the 1.1 world its built-in artifact
+        // targets; a component reports its own.
+        if let IndexerBackend::Component(runtime) = &self.component.backend
+            && runtime.contract_version() != ComponentContractVersion::V1_1
+        {
             return None;
         }
         let ProviderDescriptor::Indexer(descriptor) = &self.descriptor.provider else {
@@ -2565,23 +3119,28 @@ impl WasmIndexerClient {
     /// skips endpoint resolution (no network grants are derived from draft
     /// values) and is dropped afterwards instead of replacing the retained
     /// actor.
-    async fn call_config_fields_action(&self, request: Vec<u8>) -> AppResult<Vec<u8>> {
+    async fn call_config_fields_action(
+        &self,
+        payload: &ConfigFieldsRequest,
+    ) -> AppResult<PluginResult<ConfigFieldsResponse>> {
         let indexer = &self.component;
         let _operation_guard = indexer.invocation_lock.lock().await;
         let _actor_guard = indexer.actor.lock().await;
         let token = CancellationToken::new();
         indexer.host.bind_cancellation(token);
         let plugin = self.descriptor.id.as_str();
+        if let IndexerBackend::Native(native) = &indexer.backend {
+            return self.native_config_fields_action(native, payload).await;
+        }
+        let request = encode_action(CONFIG_FIELDS_ACTION, payload)
+            .map_err(|error| AppError::Repository(error.to_string()))?;
+        let runtime = self.component_runtime()?;
         let call = async {
-            let mut actor = indexer
-                .runtime
-                .instantiate(&indexer.host)
-                .await
-                .map_err(|error| {
-                    AppError::Repository(format!(
-                        "indexer component {plugin} config_fields initialization failed: {error}"
-                    ))
-                })?;
+            let mut actor = runtime.instantiate(&indexer.host).await.map_err(|error| {
+                AppError::Repository(format!(
+                    "indexer component {plugin} config_fields initialization failed: {error}"
+                ))
+            })?;
             actor
                 .action(request)
                 .await
@@ -2596,46 +3155,81 @@ impl WasmIndexerClient {
                     ))
                 })
         };
-        tokio::time::timeout(indexer.timeout, call)
+        let bytes = tokio::time::timeout(indexer.timeout, call)
             .await
             .map_err(|_| {
                 AppError::Repository(format!(
                     "indexer component {plugin} config_fields timed out after {} ms",
                     indexer.timeout.as_millis()
                 ))
-            })?
+            })??;
+        read_config_fields_reply(plugin, &bytes)
     }
 }
 
-/// Decode one `config_fields` answer. An `unsupported` error means the plugin
-/// has no fields to add, not that the form is broken.
-fn decode_config_fields_response(
+impl WasmIndexerClient {
+    /// The `config_fields` action on the native engine.
+    async fn native_config_fields_action(
+        &self,
+        native: &NativeIndexer,
+        payload: &ConfigFieldsRequest,
+    ) -> AppResult<PluginResult<ConfigFieldsResponse>> {
+        let indexer = &self.component;
+        let plugin = self.descriptor.id.as_str();
+        let request = native_action_request(CONFIG_FIELDS_ACTION, payload)?;
+        indexer.host.begin_native_operation();
+        let ctx = native.context(&indexer.host);
+        let result = tokio::time::timeout(indexer.timeout, native.provider.action(&ctx, request))
+            .await
+            .map_err(|_| {
+                AppError::plugin_host_failed(
+                    PluginFailureReason::TimedOut,
+                    format!(
+                        "indexer component {plugin} config_fields timed out after {} ms",
+                        indexer.timeout.as_millis()
+                    ),
+                )
+            })?;
+        native_action_reply(native_plugin_result(result))
+            .map_err(|error| invalid_config_fields_payload(plugin, &error))
+    }
+}
+
+fn invalid_config_fields_payload(plugin: &str, error: &dyn std::fmt::Display) -> AppError {
+    AppError::Repository(format!(
+        "indexer component {plugin} config_fields returned an invalid payload: {error}"
+    ))
+}
+
+/// Read one component's `config_fields` reply, bounded before it is decoded.
+fn read_config_fields_reply(
     plugin: &str,
     bytes: &[u8],
-) -> AppResult<Option<PluginDynamicConfigFields>> {
+) -> AppResult<PluginResult<ConfigFieldsResponse>> {
     if bytes.len() > MAX_CONFIG_FIELDS_RESPONSE_BYTES {
         return Err(AppError::Repository(format!(
             "indexer component {plugin} config_fields response exceeds {MAX_CONFIG_FIELDS_RESPONSE_BYTES} bytes"
         )));
     }
-    let result =
-        serde_json::from_slice::<PluginResult<PluginActionResponse>>(bytes).map_err(|error| {
-            AppError::Repository(format!(
-                "indexer component {plugin} config_fields returned invalid JSON response: {error}"
-            ))
-        })?;
+    decode_action_reply(bytes).map_err(|fault| match fault {
+        ActionReplyFault::Unreadable(error) => AppError::Repository(format!(
+            "indexer component {plugin} config_fields returned invalid JSON response: {error}"
+        )),
+        ActionReplyFault::WrongShape(error) => invalid_config_fields_payload(plugin, &error),
+    })
+}
+
+/// The fields of one `config_fields` answer. An `unsupported` error means the
+/// plugin has no fields to add, not that the form is broken.
+fn dynamic_config_fields(
+    result: PluginResult<ConfigFieldsResponse>,
+) -> AppResult<Option<PluginDynamicConfigFields>> {
     if let PluginResult::Err(error) = &result
         && error.code == PluginErrorCode::Unsupported
     {
         return Ok(None);
     }
     let response = decode_command_result(result, "indexer config_fields component")?;
-    let response: ConfigFieldsResponse =
-        serde_json::from_value(response.payload).map_err(|error| {
-            AppError::Repository(format!(
-                "indexer component {plugin} config_fields returned an invalid payload: {error}"
-            ))
-        })?;
     Ok(Some(PluginDynamicConfigFields {
         fields: crate::types::config_fields_to_domain(&response.fields),
         hidden_field_keys: response.hidden_field_keys,
@@ -2656,17 +3250,10 @@ impl IndexerClient for WasmIndexerClient {
         {
             return Ok(None);
         }
-        let payload = serde_json::to_value(ConfigFieldsRequest {
+        let payload = ConfigFieldsRequest {
             values: values.clone(),
-        })
-        .map_err(|error| AppError::Repository(error.to_string()))?;
-        let request = serde_json::to_vec(&PluginActionRequest {
-            action: CONFIG_FIELDS_ACTION.to_string(),
-            payload,
-        })
-        .map_err(|error| AppError::Repository(error.to_string()))?;
-        let bytes = self.call_config_fields_action(request).await?;
-        decode_config_fields_response(&self.descriptor.id, &bytes)
+        };
+        dynamic_config_fields(self.call_config_fields_action(&payload).await?)
     }
 
     async fn login_challenge(&self) -> AppResult<Option<IndexerLoginChallenge>> {
@@ -2679,18 +3266,20 @@ impl IndexerClient for WasmIndexerClient {
         else {
             return Ok(None);
         };
-        let Some(payload) = self
-            .indexer_action_with_operation(
+        let challenge = self
+            .connection_test_action(
                 LOGIN_CHALLENGE_ACTION,
-                BTreeMap::new(),
-                IndexerErrorOperation::ConnectionTest,
-                true,
+                |error| {
+                    warn!(plugin = self.descriptor.id, error = %error, "login challenge reply was malformed");
+                    AppError::validation_refused(
+                        scryer_application::login_challenge_refusal::MALFORMED,
+                        "The indexer plugin's sign-in challenge could not be read.",
+                    )
+                },
+                decode_login_challenge,
             )
-            .await?
-        else {
-            return Ok(None);
-        };
-        let Some(challenge) = decode_login_challenge(&self.descriptor.id, payload)? else {
+            .await?;
+        let Some(challenge) = challenge.transpose()?.flatten() else {
             return Ok(None);
         };
         if let Some(key) = self.login_session.as_ref() {
@@ -2716,34 +3305,26 @@ impl IndexerClient for WasmIndexerClient {
             return Ok(false);
         }
 
-        let payload = self
-            .indexer_action_with_operation(
+        let invalid = || {
+            AppError::Repository(
+                "indexer connection probe returned an invalid response".to_string(),
+            )
+        };
+        let reply = self
+            .connection_test_action(
                 "newznabConnectionTest",
-                BTreeMap::new(),
-                IndexerErrorOperation::ConnectionTest,
-                true,
+                |_| invalid(),
+                |reply: MaybeEmpty<ConnectionProbeReply>, _| reply,
             )
             .await?;
-        let Some(payload) = payload else {
-            return Ok(false);
-        };
-        let Some(values) = payload.as_object() else {
-            return Err(AppError::Repository(
-                "indexer connection probe returned an invalid response".to_string(),
-            ));
-        };
-        if values.is_empty() {
-            return Ok(false);
+        match reply {
+            None | Some(MaybeEmpty::Empty) => Ok(false),
+            Some(MaybeEmpty::Filled(ConnectionProbeReply {
+                version: Some(1),
+                validated: Some(true),
+            })) => Ok(true),
+            Some(MaybeEmpty::Filled(_)) => Err(invalid()),
         }
-        if values.get("version").and_then(serde_json::Value::as_u64) == Some(1)
-            && values.get("validated").and_then(serde_json::Value::as_bool) == Some(true)
-        {
-            return Ok(true);
-        }
-
-        Err(AppError::Repository(
-            "indexer connection probe returned an invalid response".to_string(),
-        ))
     }
 
     fn search_plan_capability(&self) -> Option<IndexerSearchPlanCapability> {
@@ -2898,7 +3479,7 @@ impl IndexerClient for WasmIndexerClient {
                 && (!self.paged_search() || (!exact_nab && request.query.trim().is_empty())))
         {
             return Err(AppError::validation_refused(
-                scryer_application::error_reasons::catalog::RAW_SEARCH_PAGING_UNSUPPORTED,
+                scryer_application::CatalogReason::RawSearchPagingUnsupported,
                 "This indexer adapter does not support this raw page read",
             ));
         }
@@ -3008,25 +3589,22 @@ impl IndexerClient for WasmIndexerClient {
         indexer.host.begin_indexer_error_capture(
             self.indexer_error_capture(IndexerErrorOperation::IndexerAction),
         );
-        let request = PluginActionRequest {
-            action: "grab".to_string(),
-            payload: serde_json::json!({ "url": download_url }),
-        };
+        let held = self.hold_payloads();
         let result = self
-            .invoke_component(
-                PluginIndexerCommand::Action(request),
+            .invoke_action(
+                "grab",
+                &GrabActionPayload { url: download_url },
                 "indexer_grab",
                 IndexerErrorOperation::IndexerAction,
-                None,
+                |_| {
+                    AppError::Repository(
+                        "indexer download resolution returned an invalid grab payload".into(),
+                    )
+                },
             )
-            .await;
-        let result = match result {
-            Ok(PluginIndexerCommandResult::Action(result)) => decode_grab_result(result),
-            Ok(_) => Err(AppError::Repository(
-                "Indexer component returned the wrong result for grab".into(),
-            )),
-            Err(error) => Err(error),
-        };
+            .await
+            .and_then(|result| decode_grab_result(result, indexer.host.held_payloads()));
+        drop(held);
         let result = indexer
             .host
             .captured_host_policy_error()
@@ -3042,35 +3620,25 @@ impl IndexerClient for WasmIndexerClient {
         let Some(resolve) = release.resolve.as_ref() else {
             return Ok(None);
         };
-        let payload = serde_json::to_value(release).map_err(|error| {
-            AppError::Repository(format!(
-                "failed to encode http release for resolve: {error}"
-            ))
-        })?;
         let indexer = &self.component;
         let _operation_guard = indexer.invocation_lock.lock().await;
         indexer.host.begin_indexer_error_capture(
             self.indexer_error_capture(IndexerErrorOperation::IndexerAction),
         );
-        let request = PluginActionRequest {
-            action: resolve.action.clone(),
-            payload,
-        };
         let result = self
-            .invoke_component(
-                PluginIndexerCommand::Action(request),
+            .invoke_action(
+                &resolve.action,
+                release,
                 "indexer_http_resolve",
                 IndexerErrorOperation::IndexerAction,
-                None,
+                |error| {
+                    AppError::Repository(format!(
+                        "indexer http resolve returned an invalid release: {error}"
+                    ))
+                },
             )
-            .await;
-        let result = match result {
-            Ok(PluginIndexerCommandResult::Action(result)) => decode_http_resolve_result(result),
-            Ok(_) => Err(AppError::Repository(
-                "Indexer component returned the wrong result for http resolve".into(),
-            )),
-            Err(error) => Err(error),
-        };
+            .await
+            .and_then(decode_http_resolve_result);
         let result = indexer
             .host
             .captured_host_policy_error()
@@ -3084,26 +3652,38 @@ impl IndexerClient for WasmIndexerClient {
 /// the plugin reports the action as unsupported. A malformed reply fails the
 /// grab rather than submitting a release the indexer did not describe.
 fn decode_http_resolve_result(
-    result: PluginResult<PluginActionResponse>,
+    result: PluginResult<scryer_plugin_sdk::PluginHttpRelease>,
 ) -> AppResult<Option<scryer_plugin_sdk::PluginHttpRelease>> {
-    let payload = match result {
-        PluginResult::Ok(response) => response.payload,
-        PluginResult::Err(error) if error.code == PluginErrorCode::Unsupported => return Ok(None),
-        PluginResult::Err(error) => {
-            return Err(AppError::plugin_failed(&error, "indexer http resolve"));
-        }
-    };
-    serde_json::from_value(payload).map(Some).map_err(|error| {
-        AppError::Repository(format!(
-            "indexer http resolve returned an invalid release: {error}"
-        ))
-    })
+    match result {
+        PluginResult::Ok(release) => Ok(Some(release)),
+        PluginResult::Err(error) if error.code == PluginErrorCode::Unsupported => Ok(None),
+        PluginResult::Err(error) => Err(AppError::plugin_failed(&error, "indexer http resolve")),
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::assert_matches;
+
+    use crate::held_guest_tests::{self, FAULT, GuestReply, GuestWorld, HeldPart, HeldStep, guest};
+    use crate::wasmtime_host::held_payload::PayloadError;
+
+    /// The reply a component sends for one action, read as the host reads it.
+    fn action_reply<T: serde::de::DeserializeOwned>(
+        payload: serde_json::Value,
+    ) -> Result<PluginResult<T>, ActionReplyFault> {
+        let bytes =
+            serde_json::to_vec(&PluginResult::Ok(PluginActionResponse { payload })).unwrap();
+        decode_action_reply(&bytes)
+    }
+
+    fn config_fields_reply(
+        plugin: &str,
+        bytes: &[u8],
+    ) -> AppResult<Option<PluginDynamicConfigFields>> {
+        read_config_fields_reply(plugin, bytes).and_then(dynamic_config_fields)
+    }
 
     fn endpoint_response(origins: Vec<String>) -> Vec<u8> {
         serde_json::to_vec(&PluginResult::Ok(PluginActionResponse {
@@ -3136,6 +3716,28 @@ mod tests {
     }
 
     #[test]
+    fn local_daily_quota_plugin_codes_remain_local_refusals() {
+        use scryer_application::error_reasons::indexer_daily_quota as daily;
+        for code in [
+            daily::REQUEST_LIMIT_REACHED,
+            daily::GRAB_LIMIT_REACHED,
+            daily::ACCOUNTING_UNAVAILABLE,
+        ] {
+            let error = PluginError {
+                code: PluginErrorCode::from(code),
+                public_message: "daily limit reached".to_string(),
+                debug_message: None,
+                retry_after_seconds: None,
+                details: None,
+            };
+            let mapped = local_monthly_quota_error(&error).expect("known local quota code");
+            assert_eq!(mapped.reason(), Some(code));
+            assert!(mapped.is_indexer_monthly_limit_refusal(), "{code}");
+            assert!(mapped.plugin_failure().is_none(), "{code}");
+        }
+    }
+
+    #[test]
     fn http_resolve_reply_decodes_a_release_and_treats_unsupported_as_none() {
         let release = scryer_plugin_sdk::PluginHttpRelease {
             provider: "mediathek".to_string(),
@@ -3143,9 +3745,9 @@ mod tests {
             page_url: "https://provider.invalid/watch/item-1".to_string(),
             ..Default::default()
         };
-        let decoded = decode_http_resolve_result(PluginResult::Ok(PluginActionResponse {
-            payload: serde_json::to_value(&release).unwrap(),
-        }))
+        let decoded = decode_http_resolve_result(
+            action_reply(serde_json::to_value(&release).unwrap()).unwrap(),
+        )
         .unwrap();
         assert_eq!(decoded, Some(release));
 
@@ -3159,41 +3761,51 @@ mod tests {
         .unwrap();
         assert_eq!(unsupported, None);
 
-        let malformed = decode_http_resolve_result(PluginResult::Ok(PluginActionResponse {
-            payload: serde_json::json!({"provider": "mediathek"}),
-        }));
-        assert!(malformed.is_err());
+        assert_matches!(
+            action_reply::<scryer_plugin_sdk::PluginHttpRelease>(
+                serde_json::json!({"provider": "mediathek"})
+            ),
+            Err(ActionReplyFault::WrongShape(_))
+        );
     }
 
     /// A challenge reaches the browser only as a bounded raster image, and
     /// every refusal names its reason.
     #[test]
     fn login_challenge_reply_is_shown_only_as_a_bounded_raster_image() {
-        use base64::Engine as _;
         use scryer_application::login_challenge_refusal as refusal;
 
-        let reply = |kind: &str, content_type: &str, data: &str| {
-            serde_json::json!({
-                "captchaRequest": { "type": kind, "contentType": content_type, "imageData": data }
-            })
+        let reply = |kind: &str, content_type: &str, data: &str| match action_reply::<
+            LoginChallengeResponse,
+        >(serde_json::json!({
+            "captchaRequest": { "type": kind, "contentType": content_type, "imageData": data }
+        })) {
+            Ok(PluginResult::Ok(response)) => response,
+            other => panic!("a challenge reply, not {other:?}"),
         };
         assert_eq!(
-            decode_login_challenge("synthetic", reply("image", "Image/PNG; q=1", "iVBORw=="))
-                .unwrap(),
+            decode_login_challenge(
+                reply("image", "Image/PNG; q=1", " iVBORw==\n"),
+                &HeldPayloads::default()
+            )
+            .unwrap(),
             Some(("image/png".to_string(), "iVBORw==".to_string()))
         );
         assert_eq!(
-            decode_login_challenge("synthetic", serde_json::json!({})).unwrap(),
+            decode_login_challenge(LoginChallengeResponse::default(), &HeldPayloads::default())
+                .unwrap(),
             None
         );
         let reason = |payload| {
-            decode_login_challenge("synthetic", payload)
+            decode_login_challenge(payload, &HeldPayloads::default())
                 .unwrap_err()
                 .validation_reason()
         };
-        assert_eq!(
-            reason(serde_json::json!({"captchaRequest": {"type": "image"}})),
-            Some(refusal::MALFORMED)
+        assert_matches!(
+            action_reply::<LoginChallengeResponse>(
+                serde_json::json!({"captchaRequest": {"type": "image"}})
+            ),
+            Err(ActionReplyFault::WrongShape(_))
         );
         assert_eq!(
             reason(reply("image", "image/png", "not base64!")),
@@ -3215,16 +3827,17 @@ mod tests {
             reason(reply("image", "text/html", "PGh0bWw+")),
             Some(refusal::IMAGE_TYPE_UNSUPPORTED)
         );
-        let at_limit =
-            base64::engine::general_purpose::STANDARD.encode(vec![0u8; refusal::MAX_IMAGE_BYTES]);
+        let at_limit = scryer_codec::base64::STANDARD.encode(vec![0u8; refusal::MAX_IMAGE_BYTES]);
         assert!(
-            decode_login_challenge("synthetic", reply("image", "image/png", &at_limit))
-                .unwrap()
-                .is_some()
+            decode_login_challenge(
+                reply("image", "image/png", &at_limit),
+                &HeldPayloads::default()
+            )
+            .unwrap()
+            .is_some()
         );
         let over_limit =
-            base64::engine::general_purpose::STANDARD
-                .encode(vec![0u8; refusal::MAX_IMAGE_BYTES + 1]);
+            scryer_codec::base64::STANDARD.encode(vec![0u8; refusal::MAX_IMAGE_BYTES + 1]);
         assert_eq!(
             reason(reply("image", "image/png", &over_limit)),
             Some(refusal::IMAGE_TOO_LARGE)
@@ -3247,9 +3860,7 @@ mod tests {
             payload: serde_json::to_value(&response).unwrap(),
         }))
         .unwrap();
-        let decoded = decode_config_fields_response("cardigann", &bytes)
-            .unwrap()
-            .unwrap();
+        let decoded = config_fields_reply("cardigann", &bytes).unwrap().unwrap();
         assert_eq!(decoded.fields.len(), 1);
         assert_eq!(decoded.fields[0].key, "cookie");
         assert_eq!(
@@ -3268,7 +3879,7 @@ mod tests {
             }))
             .unwrap();
         assert_eq!(
-            decode_config_fields_response("cardigann", &unsupported).unwrap(),
+            config_fields_reply("cardigann", &unsupported).unwrap(),
             None
         );
 
@@ -3280,15 +3891,28 @@ mod tests {
             retry_after_seconds: None,
         }))
         .unwrap();
-        assert!(decode_config_fields_response("cardigann", &failed).is_err());
+        assert!(config_fields_reply("cardigann", &failed).is_err());
+
+        // A reply field the host does not read may hold bytes that are not UTF-8.
+        let raw_bytes = [
+            &br#"{"ok":{"future_field":""#[..],
+            &[0xff, 0xfe],
+            br#"","payload":{"fields":[],"hidden_field_keys":["username"]}}}"#,
+        ]
+        .concat();
+        let decoded = config_fields_reply("cardigann", &raw_bytes)
+            .unwrap()
+            .unwrap();
+        assert_eq!(decoded.fields.len(), 0);
+        assert_eq!(decoded.hidden_field_keys, vec!["username".to_string()]);
 
         let malformed = serde_json::to_vec(&PluginResult::Ok(PluginActionResponse {
             payload: serde_json::json!({"fields": "nope"}),
         }))
         .unwrap();
-        assert!(decode_config_fields_response("cardigann", &malformed).is_err());
+        assert!(config_fields_reply("cardigann", &malformed).is_err());
         assert!(
-            decode_config_fields_response(
+            config_fields_reply(
                 "cardigann",
                 &vec![b' '; MAX_CONFIG_FIELDS_RESPONSE_BYTES + 1]
             )
@@ -3749,7 +4373,7 @@ mod tests {
 
     #[tokio::test]
     async fn the_host_refuses_recent_paging_with_an_rss_marker_before_the_plugin_runs() {
-        let client = builtin_newznab_client(IndexerMemoryPolicy::default());
+        let client = test_component_client(IndexerMemoryPolicy::default());
         let request = PluginSearchRequest {
             recent_paging: true,
             rss_catch_up: Some(synthetic_rss_marker()),
@@ -3804,15 +4428,17 @@ mod tests {
     #[test]
     fn grab_nzb_payload_preserves_headers_and_opaque_bytes() {
         let bytes = b"<nzb><head><meta type=\"password\">untouched</meta></head></nzb>";
-        let artifact = decode_grab_result(PluginResult::Ok(PluginActionResponse {
-            payload: serde_json::json!({
+        let artifact = decode_grab_result(
+            action_reply(serde_json::json!({
                 "url": "https://indexer.example/download/1",
                 "body": bytes.to_vec(),
                 "source_kind": "nzb",
                 "response_headers": {"X-DNZB-Password": [" synthetic ", " synthetic "]},
                 "password_candidates": ["second-synthetic", " synthetic "]
-            }),
-        }))
+            }))
+            .unwrap(),
+            &HeldPayloads::default(),
+        )
         .unwrap()
         .unwrap();
         let ResolvedDownloadArtifact::Nzb {
@@ -3823,7 +4449,7 @@ mod tests {
         else {
             panic!("expected NZB artifact");
         };
-        assert_eq!(actual, bytes);
+        assert_eq!(actual.as_ref(), bytes);
         assert_eq!(
             password_candidates
                 .iter()
@@ -3836,15 +4462,17 @@ mod tests {
 
     #[test]
     fn grab_nzb_payload_drops_protection_markers_from_password_candidates() {
-        let artifact = decode_grab_result(PluginResult::Ok(PluginActionResponse {
-            payload: serde_json::json!({
+        let artifact = decode_grab_result(
+            action_reply(serde_json::json!({
                 "url": "https://indexer.example/download/1",
                 "body": b"<nzb></nzb>".to_vec(),
                 "source_kind": "nzb",
                 "response_headers": {"X-DNZB-Password": ["-1", "1", " synthetic "]},
                 "password_candidates": ["true", "0", " -1 ", "second-synthetic"]
-            }),
-        }))
+            }))
+            .unwrap(),
+            &HeldPayloads::default(),
+        )
         .unwrap()
         .unwrap();
         let ResolvedDownloadArtifact::Nzb {
@@ -3866,12 +4494,14 @@ mod tests {
     #[test]
     fn grab_magnet_payload_resolves_without_torrent_bytes() {
         let uri = "magnet:?xt=urn:btih:ABCDEF0123456789ABCDEF0123456789ABCDEF01";
-        let artifact = decode_grab_result(PluginResult::Ok(PluginActionResponse {
-            payload: serde_json::json!({
+        let artifact = decode_grab_result(
+            action_reply(serde_json::json!({
                 "url": uri,
                 "body": [],
-            }),
-        }))
+            }))
+            .unwrap(),
+            &HeldPayloads::default(),
+        )
         .expect("magnet payload should decode")
         .expect("grab should resolve a magnet artifact");
 
@@ -3885,15 +4515,17 @@ mod tests {
 
     #[test]
     fn grab_torrent_payload_carries_bytes_and_hints() {
-        let artifact = decode_grab_result(PluginResult::Ok(PluginActionResponse {
-            payload: serde_json::json!({
+        let artifact = decode_grab_result(
+            action_reply(serde_json::json!({
                 "url": "https://tracker.example/download/1",
                 "method": "GET",
                 "headers": {"cookie": "session=one"},
                 "body": [1, 2, 3],
                 "file_name": "release.torrent",
-            }),
-        }))
+            }))
+            .unwrap(),
+            &HeldPayloads::default(),
+        )
         .expect("torrent payload should decode")
         .expect("grab should resolve a torrent artifact");
 
@@ -3907,9 +4539,10 @@ mod tests {
     #[test]
     fn grab_empty_legacy_reply_keeps_host_fetch_available() {
         // Newznab, Torznab, and AnimeTosho return {} for unknown actions.
-        let resolved = decode_grab_result(PluginResult::Ok(PluginActionResponse {
-            payload: serde_json::json!({}),
-        }))
+        let resolved = decode_grab_result(
+            action_reply(serde_json::json!({})).unwrap(),
+            &HeldPayloads::default(),
+        )
         .expect("a legacy unsupported grab must retain the host fetch path");
 
         assert!(resolved.is_none());
@@ -3925,7 +4558,7 @@ mod tests {
             serde_json::json!({"error": "authentication failed"}),
         ] {
             assert!(
-                decode_grab_result(PluginResult::Ok(PluginActionResponse { payload })).is_err(),
+                action_reply::<MaybeEmpty<IndexerGrabPayload>>(payload).is_err(),
                 "a malformed grab response must not trigger a second download"
             );
         }
@@ -3933,13 +4566,16 @@ mod tests {
 
     #[test]
     fn grab_unsupported_keeps_router_fallback_available() {
-        let resolved = decode_grab_result(PluginResult::Err(PluginError {
-            code: PluginErrorCode::Unsupported,
-            public_message: "grab is not implemented".to_string(),
-            debug_message: None,
-            retry_after_seconds: None,
-            details: None,
-        }))
+        let resolved = decode_grab_result(
+            PluginResult::Err(PluginError {
+                code: PluginErrorCode::Unsupported,
+                public_message: "grab is not implemented".to_string(),
+                debug_message: None,
+                retry_after_seconds: None,
+                details: None,
+            }),
+            &HeldPayloads::default(),
+        )
         .expect("unsupported grab is an optional capability");
 
         assert!(resolved.is_none());
@@ -3947,13 +4583,16 @@ mod tests {
 
     #[test]
     fn grab_transport_or_auth_failure_propagates() {
-        let error = decode_grab_result(PluginResult::Err(PluginError {
-            code: PluginErrorCode::AuthFailed,
-            public_message: "login expired".to_string(),
-            debug_message: None,
-            retry_after_seconds: None,
-            details: None,
-        }))
+        let error = decode_grab_result(
+            PluginResult::Err(PluginError {
+                code: PluginErrorCode::AuthFailed,
+                public_message: "login expired".to_string(),
+                debug_message: None,
+                retry_after_seconds: None,
+                details: None,
+            }),
+            &HeldPayloads::default(),
+        )
         .expect_err("real grab failures must not silently fall back");
 
         assert!(error.to_string().contains("AuthFailed"));
@@ -3962,12 +4601,14 @@ mod tests {
 
     #[test]
     fn grab_without_bytes_or_magnet_is_rejected() {
-        let error = decode_grab_result(PluginResult::Ok(PluginActionResponse {
-            payload: serde_json::json!({
+        let error = decode_grab_result(
+            action_reply(serde_json::json!({
                 "url": "https://tracker.example/login",
                 "body": [],
-            }),
-        }))
+            }))
+            .unwrap(),
+            &HeldPayloads::default(),
+        )
         .expect_err("an empty non-magnet grab must never reach a download client");
 
         assert!(error.to_string().contains("empty grab payload"));
@@ -4252,6 +4893,122 @@ mod tests {
     }
 
     #[test]
+    fn each_facet_keeps_its_search_subject() {
+        use PluginSearchSubjectKind as Subject;
+        // Facet, then the subject of a title, a season, an episode and an
+        // absolute episode, and whether a title carries its year.
+        for (facet, title, season, episode, absolute, year) in [
+            (
+                Some("movie"),
+                Subject::Movie,
+                Subject::Movie,
+                Subject::Movie,
+                Subject::Movie,
+                true,
+            ),
+            (
+                Some("series"),
+                Subject::Title,
+                Subject::Season,
+                Subject::Episode,
+                Subject::Episode,
+                false,
+            ),
+            (
+                Some("anime"),
+                Subject::Title,
+                Subject::Season,
+                Subject::AnimeEpisode,
+                Subject::AnimeEpisode,
+                false,
+            ),
+            (
+                Some(" Movie "),
+                Subject::Movie,
+                Subject::Movie,
+                Subject::Movie,
+                Subject::Movie,
+                true,
+            ),
+            (
+                Some("special"),
+                Subject::Special,
+                Subject::Special,
+                Subject::Special,
+                Subject::Special,
+                false,
+            ),
+            (
+                Some("collection"),
+                Subject::Collection,
+                Subject::Season,
+                Subject::Episode,
+                Subject::Episode,
+                false,
+            ),
+            (
+                Some("title"),
+                Subject::Title,
+                Subject::Season,
+                Subject::Episode,
+                Subject::Episode,
+                false,
+            ),
+            (
+                Some("other"),
+                Subject::Unknown,
+                Subject::Season,
+                Subject::Episode,
+                Subject::Episode,
+                false,
+            ),
+            (
+                None,
+                Subject::Unknown,
+                Subject::Season,
+                Subject::Episode,
+                Subject::Episode,
+                true,
+            ),
+        ] {
+            let context = |season, episode, absolute| {
+                build_search_context(
+                    "Example",
+                    &std::collections::HashMap::new(),
+                    facet,
+                    SearchMode::Auto,
+                    season,
+                    episode,
+                    absolute,
+                    Some(2013),
+                )
+            };
+            assert_eq!(context(None, None, None).subject_kind, title, "{facet:?}");
+            assert_eq!(
+                context(Some(1), None, None).subject_kind,
+                season,
+                "{facet:?}"
+            );
+            assert_eq!(
+                context(Some(1), Some(2), None).subject_kind,
+                episode,
+                "{facet:?}"
+            );
+            assert_eq!(
+                context(None, None, Some(14)).subject_kind,
+                absolute,
+                "{facet:?}"
+            );
+            assert_eq!(
+                context(None, None, None).year,
+                year.then_some(2013),
+                "{facet:?}"
+            );
+            assert_eq!(context(Some(1), Some(2), None).year, None, "{facet:?}");
+        }
+    }
+
+    #[test]
     fn omits_year_on_movie_search_without_a_known_year() {
         let context = build_search_context(
             "Amber Circuit",
@@ -4427,12 +5184,12 @@ mod tests {
     #[test]
     fn captures_newznab_response_ids_and_categories() {
         let dual = newznab_item(Some("393199"), &["5000", "5070"]);
-        let attributes = response_attributes(&merge_result_extra(&dual));
+        let attributes = response_attributes(&merge_result_extra(&dual), false);
         assert_eq!(attributes.tvdb_id.as_deref(), Some("393199"));
         assert_eq!(attributes.categories, vec!["5000", "5070"]);
 
         let anime_only = newznab_item(None, &["5070"]);
-        let attributes = response_attributes(&merge_result_extra(&anime_only));
+        let attributes = response_attributes(&merge_result_extra(&anime_only), false);
         assert_eq!(attributes.tvdb_id, None);
         assert_eq!(attributes.categories, vec!["5070"]);
     }
@@ -4450,7 +5207,7 @@ mod tests {
             ..scryer_plugin_sdk::PluginSearchResult::default()
         };
 
-        let attributes = response_attributes(&merge_result_extra(&result));
+        let attributes = response_attributes(&merge_result_extra(&result), false);
         assert_eq!(attributes.tvdb_id.as_deref(), Some("393199"));
         assert_eq!(attributes.tmdb_id.as_deref(), Some("111110"));
         assert_eq!(attributes.imdb_id.as_deref(), Some("tt14688458"));
@@ -4458,10 +5215,43 @@ mod tests {
     }
 
     #[test]
+    fn standard_category_names_become_ids_and_site_categories_stay() {
+        // A Cardigann result: mapped standard names, then the site's own ids.
+        let result = scryer_plugin_sdk::PluginSearchResult {
+            categories: vec![
+                "Audio/Lossless".to_string(),
+                "audio".to_string(),
+                "Site Special".to_string(),
+            ],
+            provider_categories: vec!["104".to_string(), "Music".to_string(), "3040".to_string()],
+            ..scryer_plugin_sdk::PluginSearchResult::default()
+        };
+
+        let extra = merge_result_extra(&result);
+        assert_eq!(
+            response_attributes(&extra, true).categories,
+            vec!["3040", "3000", "Site Special", "104", "Music"]
+        );
+        // Any other plugin's category names are kept as it gives them.
+        assert_eq!(
+            response_attributes(&extra, false).categories,
+            vec![
+                "Audio/Lossless",
+                "audio",
+                "Site Special",
+                "104",
+                "Music",
+                "3040"
+            ]
+        );
+    }
+
+    #[test]
     fn response_attributes_are_empty_without_indexer_assertions() {
-        let attributes = response_attributes(&merge_result_extra(
-            &scryer_plugin_sdk::PluginSearchResult::default(),
-        ));
+        let attributes = response_attributes(
+            &merge_result_extra(&scryer_plugin_sdk::PluginSearchResult::default()),
+            false,
+        );
 
         assert!(!attributes.has_external_ids());
         assert!(attributes.categories.is_empty());
@@ -4470,7 +5260,8 @@ mod tests {
     #[test]
     fn response_attributes_treat_a_zero_id_as_absent() {
         // Newznab writes `0` for "no id"; it must not read as a disagreement.
-        let attributes = response_attributes(&merge_result_extra(&newznab_item(Some("0"), &[])));
+        let attributes =
+            response_attributes(&merge_result_extra(&newznab_item(Some("0"), &[])), false);
 
         assert_eq!(attributes.tvdb_id, None);
     }
@@ -4684,6 +5475,8 @@ mod tests {
             max_queries_per_minute: None,
             max_requests_per_month: None,
             max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
             disabled_until: None,
             is_enabled: true,
             enable_interactive_search: true,
@@ -4909,7 +5702,7 @@ mod tests {
 
     #[test]
     fn memory_cap_failures_name_the_indexer_and_the_cap() {
-        let client = builtin_newznab_client(IndexerMemoryPolicy::default());
+        let client = test_component_client(IndexerMemoryPolicy::default());
         let error = client.component_call_error(
             "indexer_search",
             Some(usage(64 * 1024 * 1024, true)),
@@ -4941,14 +5734,11 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
-    async fn raw_search_page_reads_once_and_resumes_without_gaps() {
+    async fn native_raw_search_page_reads_once_and_resumes_without_gaps() {
         use scryer_application::{RawTextSearchPage, RawTextSearchRequest};
         use wiremock::{Mock, MockServer, ResponseTemplate, matchers::query_param};
 
-        for (kind, asset) in [
-            ("newznab", crate::builtins::NEWZNAB),
-            ("torznab", crate::builtins::TORZNAB),
-        ] {
+        for kind in ["newznab", "torznab"] {
             let server = MockServer::start().await;
             Mock::given(query_param("t", "caps"))
                 .respond_with(ResponseTemplate::new(200).set_body_raw(
@@ -4971,24 +5761,8 @@ mod tests {
                 })
                 .mount(&server)
                 .await;
-            let wasm = crate::builtins::decode_builtin_wasm(asset).expect("bundled wasm");
-            let descriptor: PluginDescriptor = serde_json::from_str(asset.descriptor_json).unwrap();
-            let mut config = sample_indexer_config(kind, None);
-            config.base_url = server.uri();
-            config.config_json = Some(
-                serde_json::json!({"base_url": server.uri(), "api_key": "fixture-key"}).to_string(),
-            );
-            let client = WasmIndexerClient::new_component_with_plugin_settings(
-                wasm,
-                descriptor,
-                "Raw page fixture".into(),
-                config,
-                None,
-                Arc::new(scryer_application::NullIndexerErrorRecorder),
-                &BTreeMap::new(),
-                chrono::Utc::now(),
-            )
-            .expect("bundled client");
+            let client = native_fixture_client(kind, &server.uri());
+            assert_eq!(client.component.backend.kind(), IndexerBackendKind::Native);
             let mut cursor = None;
             let mut seen = std::collections::HashSet::new();
             // A large limit must not accumulate pages. Nab adapters bound a
@@ -5062,24 +5836,668 @@ mod tests {
         }
     }
 
-    /// The bundled Newznab component, configured against a closed local port.
-    /// The probes below are actions the component answers without HTTP.
-    fn builtin_newznab_client(policy: IndexerMemoryPolicy) -> WasmIndexerClient {
-        builtin_newznab_client_with_config(policy, None)
+    /// How many releases the listing fixture holds: three provider pages.
+    const LISTING_ITEMS: usize = 250;
+
+    /// A provider listing of [`LISTING_ITEMS`] releases, a hundred per page.
+    async fn mount_listing(server: &wiremock::MockServer) {
+        use wiremock::{Mock, ResponseTemplate, matchers::query_param};
+        Mock::given(query_param("t", "caps"))
+            .respond_with(ResponseTemplate::new(200).set_body_raw(
+                r#"<caps><limits default="100" max="100"/><searching><search available="yes" supportedParams="q"/></searching></caps>"#,
+                "application/xml",
+            ))
+            .mount(server)
+            .await;
+        Mock::given(query_param("t", "search"))
+            .respond_with(|request: &wiremock::Request| {
+                let offset = search_offset(request);
+                let items = (offset..(offset + 100).min(LISTING_ITEMS)).map(|item| format!(
+                    "<item><title>Example.Result.{item}</title><guid>release-{item}</guid><enclosure url=\"https://indexer.invalid/{item}\" length=\"1000\" type=\"application/x-nzb\"/></item>"
+                )).collect::<String>();
+                ResponseTemplate::new(200).set_body_raw(format!(
+                    "<rss xmlns:newznab=\"http://www.newznab.com/DTD/2010/feeds/attributes/\"><channel><newznab:response offset=\"{offset}\" total=\"{LISTING_ITEMS}\"/>{items}</channel></rss>"
+                ), "application/xml")
+            })
+            .mount(server)
+            .await;
     }
 
-    fn builtin_newznab_client_with_config(
-        policy: IndexerMemoryPolicy,
-        config_json: Option<String>,
+    fn search_offset(request: &wiremock::Request) -> usize {
+        request
+            .url
+            .query_pairs()
+            .find(|(key, _)| key == "offset")
+            .map_or_default(|(_, value)| value.parse::<usize>().unwrap())
+    }
+
+    /// The offsets of the provider searches the server answered, in order.
+    async fn searched_offsets(server: &wiremock::MockServer) -> Vec<usize> {
+        server
+            .received_requests()
+            .await
+            .unwrap()
+            .iter()
+            .filter(|request| {
+                request
+                    .url
+                    .query_pairs()
+                    .any(|(key, value)| key == "t" && value == "search")
+            })
+            .map(search_offset)
+            .collect()
+    }
+
+    fn listing_strategy(
+        page_cursor: Option<String>,
+        page_budget: Option<u32>,
+    ) -> IndexerSearchStrategyRequest {
+        IndexerSearchStrategyRequest {
+            strategy_id: "listing".into(),
+            labels: vec!["freetext".into()],
+            query: LISTING_QUERY.into(),
+            ids: std::collections::HashMap::new(),
+            category: None,
+            facet: None,
+            id_search_facet: None,
+            newznab_categories: None,
+            season: None,
+            episode: None,
+            absolute_episode: None,
+            year: None,
+            tagged_aliases: vec![],
+            rss_catch_up: None,
+            page_cursor,
+            page_budget,
+            result_limit: None,
+            first_page_gate: None,
+        }
+    }
+
+    /// The query the test component answers with the listing. The built-ins
+    /// send it to the provider like any other.
+    const LISTING_QUERY: &str = "Paged listing";
+
+    /// Each backend that pages: the tracked test component, and the native
+    /// engine under both built-in protocols.
+    const PAGED_FIXTURES: [(IndexerBackendKind, &str); 3] = [
+        (IndexerBackendKind::Component, "test"),
+        (IndexerBackendKind::Native, "newznab"),
+        (IndexerBackendKind::Native, "torznab"),
+    ];
+
+    fn paged_fixture_client(
+        backend: IndexerBackendKind,
+        kind: &str,
+        base_url: &str,
     ) -> WasmIndexerClient {
-        let asset = crate::builtins::NEWZNAB;
-        let wasm = crate::builtins::decode_builtin_wasm(asset).expect("bundled Newznab wasm");
+        match backend {
+            IndexerBackendKind::Component => paged_component_client(base_url),
+            IndexerBackendKind::Native => native_fixture_client(kind, base_url),
+        }
+    }
+
+    /// The application plans a strategy tier only for a client that offers a
+    /// plan. A paged indexer offers none on either backend, so its searches
+    /// come through `search_strategy`, which follows the cursor.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_strategy_search_gathers_every_page_on_both_backends() {
+        for (backend, kind) in PAGED_FIXTURES {
+            let server = wiremock::MockServer::start().await;
+            mount_listing(&server).await;
+            let client = paged_fixture_client(backend, kind, &server.uri());
+            assert_eq!(client.component.backend.kind(), backend);
+            assert_eq!(client.search_plan_capability(), None, "{backend:?} {kind}");
+
+            let search = async |cursor, budget| {
+                tokio::time::timeout(
+                    std::time::Duration::from_mins(1),
+                    client.search_strategy(
+                        listing_strategy(cursor, budget),
+                        SearchMode::Auto,
+                        IndexerErrorOperation::AutomaticSearch,
+                        CancellationToken::new(),
+                    ),
+                )
+                .await
+                .expect("search deadline")
+                .expect("strategy search")
+            };
+
+            // With no page budget one search reads the whole listing.
+            let whole = search(None, None).await;
+            assert_eq!(whole.results.len(), 250, "{backend:?} {kind}");
+            assert_eq!(whole.completion, IndexerSearchCompletion::Complete);
+            assert_eq!(whole.next_cursor, None);
+            assert_eq!(searched_offsets(&server).await, [0, 100, 200]);
+
+            // A budget of two pages stops with the cursor of the third,
+            // and the resumed search reads only what is left.
+            let first = search(None, Some(2)).await;
+            assert_eq!(first.results.len(), 200, "{backend:?} {kind}");
+            assert_eq!(
+                first.completion,
+                IndexerSearchCompletion::Partial {
+                    reason: None,
+                    retry_after: None,
+                }
+            );
+            assert_eq!(first.next_cursor.as_deref(), Some("offset:200"));
+            let rest = search(first.next_cursor, Some(2)).await;
+            assert_eq!(rest.results.len(), 50, "{backend:?} {kind}");
+            assert_eq!(rest.completion, IndexerSearchCompletion::Complete);
+            assert_eq!(rest.next_cursor, None);
+            assert_eq!(
+                searched_offsets(&server).await,
+                [0, 100, 200, 0, 100, 200],
+                "{backend:?} {kind}"
+            );
+        }
+    }
+
+    /// Run directly, a plan answers each strategy with one provider page and
+    /// where the next one starts, the same from both backends.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_plan_answers_one_page_and_its_cursor_on_both_backends() {
+        for (backend, kind) in PAGED_FIXTURES {
+            let server = wiremock::MockServer::start().await;
+            mount_listing(&server).await;
+            let client = paged_fixture_client(backend, kind, &server.uri());
+            let (sender, mut receiver) = tokio::sync::mpsc::channel(8);
+            let plan = PluginSearchPlanRequest {
+                plan_id: "plan-fixture".into(),
+                strategies: vec![PluginSearchStrategyRequest {
+                    strategy_id: "listing".into(),
+                    labels: Vec::new(),
+                    request: PluginSearchRequest {
+                        query: LISTING_QUERY.into(),
+                        limit: 1000,
+                        ..Default::default()
+                    },
+                }],
+            };
+            tokio::time::timeout(
+                std::time::Duration::from_mins(1),
+                client.invoke_component_search_plan(
+                    &plan,
+                    IndexerErrorOperation::AutomaticSearch,
+                    CancellationToken::new(),
+                    &IndexerSearchStrategyEventSink::new(sender),
+                ),
+            )
+            .await
+            .expect("plan deadline")
+            .expect("plan summary");
+            let event = receiver.recv().await.expect("one event");
+            let response = event.response.expect("strategy result");
+            assert_eq!(response.results.len(), 100, "{backend:?} {kind}");
+            assert_eq!(
+                response.completion,
+                IndexerSearchCompletion::Partial {
+                    reason: None,
+                    retry_after: None,
+                },
+                "{backend:?} {kind}"
+            );
+            assert_eq!(response.next_cursor.as_deref(), Some("offset:100"));
+            assert!(receiver.recv().await.is_none(), "{backend:?} {kind}");
+            assert_eq!(searched_offsets(&server).await, [0], "{backend:?} {kind}");
+        }
+    }
+
+    /// A built-in indexer on the native engine, against a local fixture.
+    fn native_fixture_client(kind: &str, base_url: &str) -> WasmIndexerClient {
+        native_fixture_client_with_config(
+            kind,
+            base_url,
+            serde_json::json!({"base_url": base_url, "api_key": "fake-key-0123456789"}).to_string(),
+        )
+    }
+
+    fn native_fixture_client_with_config(
+        kind: &str,
+        base_url: &str,
+        config_json: String,
+    ) -> WasmIndexerClient {
+        let builtin = match kind {
+            "torznab" => crate::builtins::TORZNAB,
+            _ => crate::builtins::NEWZNAB,
+        };
         let descriptor: PluginDescriptor =
-            serde_json::from_str(asset.descriptor_json).expect("bundled Newznab descriptor");
-        let mut config = sample_indexer_config("newznab", None);
-        config.base_url = "http://127.0.0.1:9".to_string();
-        config.config_json = config_json;
-        let mut client = WasmIndexerClient::new_component_with_plugin_settings(
+            serde_json::from_str(builtin.descriptor_json()).expect("built-in descriptor");
+        let mut config = sample_indexer_config(kind, None);
+        config.base_url = base_url.to_string();
+        config.config_json = Some(config_json);
+        WasmIndexerClient::with_artifact(
+            IndexerArtifact::Native(builtin.engine),
+            descriptor,
+            "Built-in fixture".into(),
+            config,
+            None,
+            Arc::new(scryer_application::NullIndexerErrorRecorder),
+            &BTreeMap::new(),
+            chrono::Utc::now(),
+        )
+        .expect("built-in client")
+    }
+
+    async fn mount_fixture_feed(server: &wiremock::MockServer, body: &'static str) {
+        use wiremock::{Mock, ResponseTemplate, matchers::query_param};
+        Mock::given(query_param("t", "caps"))
+            .respond_with(ResponseTemplate::new(200).set_body_raw(
+                r#"<caps><limits default="100" max="100"/><searching><search available="yes" supportedParams="q"/></searching></caps>"#,
+                "application/xml",
+            ))
+            .mount(server)
+            .await;
+        Mock::given(query_param("t", "search"))
+            .respond_with(ResponseTemplate::new(200).set_body_raw(body, "application/xml"))
+            .mount(server)
+            .await;
+    }
+
+    const ONE_ITEM_FEED: &str = r#"<rss><channel><item><title>Example.Result.One</title><guid>one</guid><enclosure url="https://indexer.invalid/one" length="1000" type="application/x-nzb"/></item></channel></rss>"#;
+
+    fn fixture_search_request() -> PluginSearchRequest {
+        PluginSearchRequest {
+            query: "Example".into(),
+            limit: 50,
+            ..Default::default()
+        }
+    }
+
+    async fn fixture_search_requests(server: &wiremock::MockServer) -> usize {
+        server
+            .received_requests()
+            .await
+            .unwrap_or_default()
+            .iter()
+            .filter(|request| {
+                request
+                    .url
+                    .query_pairs()
+                    .any(|(key, value)| key == "t" && value == "search")
+            })
+            .count()
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn native_search_plan_emits_each_strategy_once() {
+        let server = wiremock::MockServer::start().await;
+        mount_fixture_feed(&server, ONE_ITEM_FEED).await;
+        let client = native_fixture_client("newznab", &server.uri());
+        let strategy = |id: &str| PluginSearchStrategyRequest {
+            strategy_id: id.to_string(),
+            labels: Vec::new(),
+            request: fixture_search_request(),
+        };
+        let (sender, mut receiver) = tokio::sync::mpsc::channel(8);
+        let sink = IndexerSearchStrategyEventSink::new(sender);
+        let plan = PluginSearchPlanRequest {
+            plan_id: "plan-fixture".into(),
+            strategies: vec![strategy("first"), strategy("second")],
+        };
+        let summary = tokio::time::timeout(
+            std::time::Duration::from_mins(1),
+            client.invoke_component_search_plan(
+                &plan,
+                IndexerErrorOperation::AutomaticSearch,
+                CancellationToken::new(),
+                &sink,
+            ),
+        )
+        .await
+        .expect("plan deadline")
+        .expect("plan summary");
+        assert_eq!(summary.plan_id, "plan-fixture");
+        let mut emitted = summary.emitted_strategy_ids.clone();
+        emitted.sort();
+        assert_eq!(emitted, ["first", "second"]);
+        drop(sink);
+        let mut events = Vec::new();
+        while let Some(event) = receiver.recv().await {
+            let response = event.response.expect("strategy result");
+            assert_eq!(response.results.len(), 1);
+            events.push(event.strategy_id);
+        }
+        events.sort();
+        assert_eq!(events, ["first", "second"]);
+
+        // A plan with a repeated strategy is refused before any request.
+        let before = fixture_search_requests(&server).await;
+        let (sender, _receiver) = tokio::sync::mpsc::channel(8);
+        let duplicate = PluginSearchPlanRequest {
+            plan_id: "plan-fixture".into(),
+            strategies: vec![strategy("same"), strategy("same")],
+        };
+        let refused = client
+            .invoke_component_search_plan(
+                &duplicate,
+                IndexerErrorOperation::AutomaticSearch,
+                CancellationToken::new(),
+                &IndexerSearchStrategyEventSink::new(sender),
+            )
+            .await;
+        assert!(refused.is_err());
+        assert_eq!(fixture_search_requests(&server).await, before);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn native_search_canceled_before_dispatch_sends_nothing() {
+        let server = wiremock::MockServer::start().await;
+        mount_fixture_feed(&server, ONE_ITEM_FEED).await;
+        let client = native_fixture_client("newznab", &server.uri());
+        let token = CancellationToken::new();
+        token.cancel();
+        let result = client
+            .call_search_request(
+                &fixture_search_request(),
+                IndexerErrorOperation::AutomaticSearch,
+                token,
+            )
+            .await;
+        assert!(matches!(result, Err(ref error) if error.is_canceled()));
+        assert_eq!(fixture_search_requests(&server).await, 0);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn native_search_canceled_during_http_returns_canceled() {
+        use wiremock::{Mock, ResponseTemplate, matchers::query_param};
+        let server = wiremock::MockServer::start().await;
+        Mock::given(query_param("t", "caps"))
+            .respond_with(ResponseTemplate::new(200).set_body_raw(
+                r#"<caps><limits default="100" max="100"/><searching><search available="yes" supportedParams="q"/></searching></caps>"#,
+                "application/xml",
+            ))
+            .mount(&server)
+            .await;
+        // The provider never answers within the test; the search must end on
+        // cancellation, not on the response.
+        Mock::given(query_param("t", "search"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_raw(ONE_ITEM_FEED, "application/xml")
+                    .set_delay(std::time::Duration::from_hours(1)),
+            )
+            .mount(&server)
+            .await;
+        let client = Arc::new(native_fixture_client("newznab", &server.uri()));
+        let token = CancellationToken::new();
+        let search = tokio::spawn({
+            let client = Arc::clone(&client);
+            let token = token.clone();
+            async move {
+                client
+                    .call_search_request(
+                        &fixture_search_request(),
+                        IndexerErrorOperation::AutomaticSearch,
+                        token,
+                    )
+                    .await
+            }
+        });
+        tokio::time::timeout(std::time::Duration::from_mins(1), async {
+            while fixture_search_requests(&server).await == 0 {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("search reached the provider");
+        token.cancel();
+        let result = tokio::time::timeout(std::time::Duration::from_mins(1), search)
+            .await
+            .expect("cancellation ends the search")
+            .expect("search task");
+        assert!(
+            matches!(result, Err(ref error) if error.is_canceled()),
+            "{:?}",
+            result.err()
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn native_malformed_feed_fails_alone() {
+        let broken = wiremock::MockServer::start().await;
+        mount_fixture_feed(&broken, "<rss><channel><item><title>Cut").await;
+        let healthy = wiremock::MockServer::start().await;
+        mount_fixture_feed(&healthy, ONE_ITEM_FEED).await;
+        let broken_client = native_fixture_client("newznab", &broken.uri());
+        let healthy_client = native_fixture_client("torznab", &healthy.uri());
+        let request = fixture_search_request();
+        let (broken_result, healthy_result) = tokio::join!(
+            broken_client.call_search_request(
+                &request,
+                IndexerErrorOperation::AutomaticSearch,
+                CancellationToken::new(),
+            ),
+            healthy_client.call_search_request(
+                &request,
+                IndexerErrorOperation::AutomaticSearch,
+                CancellationToken::new(),
+            ),
+        );
+        assert!(broken_result.is_err());
+        let Ok(healthy) = healthy_result else {
+            panic!("healthy feed failed");
+        };
+        assert_eq!(healthy.response.results.len(), 1);
+        assert_eq!(healthy.response.results[0].title, "Example.Result.One");
+    }
+
+    /// Log lines written while a test holds the subscriber, as text.
+    #[derive(Clone, Default)]
+    struct CapturedLog(Arc<std::sync::Mutex<Vec<u8>>>);
+
+    impl std::io::Write for CapturedLog {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().expect("log buffer").extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    impl CapturedLog {
+        fn lines_containing(&self, needle: &str) -> Vec<String> {
+            String::from_utf8(self.0.lock().expect("log buffer").clone())
+                .expect("utf-8 log")
+                .lines()
+                .filter(|line| line.contains(needle))
+                .map(str::to_owned)
+                .collect()
+        }
+    }
+
+    // A current-thread runtime, so the thread-local subscriber sees every
+    // line the operation writes.
+    #[tokio::test]
+    async fn native_completion_log_reports_the_bodies_read_and_no_guest() {
+        let server = wiremock::MockServer::start().await;
+        mount_fixture_feed(&server, ONE_ITEM_FEED).await;
+        let client = native_fixture_client("newznab", &server.uri());
+        let log = CapturedLog::default();
+        let subscriber = tracing_subscriber::fmt()
+            .with_ansi(false)
+            .with_max_level(tracing::Level::INFO)
+            .with_writer({
+                let log = log.clone();
+                move || log.clone()
+            })
+            .finish();
+        let _subscriber = tracing::subscriber::set_default(subscriber);
+
+        let result = client
+            .call_search_request(
+                &fixture_search_request(),
+                IndexerErrorOperation::AutomaticSearch,
+                CancellationToken::new(),
+            )
+            .await
+            .expect("native search");
+        assert_eq!(result.response.results.len(), 1);
+
+        let searches = fixture_search_requests(&server).await;
+        assert!(searches >= 1);
+        let finished = log.lines_containing("indexer component invocation finished");
+        let search_line = finished
+            .iter()
+            .find(|line| line.contains("operation=\"indexer_search\""))
+            .unwrap_or_else(|| panic!("no search completion line in {finished:?}"));
+        assert!(search_line.contains("backend=\"native\""), "{search_line}");
+        assert!(
+            search_line.contains(&format!(
+                "response_bytes={}",
+                ONE_ITEM_FEED.len() * searches
+            )),
+            "{search_line}"
+        );
+        for line in &finished {
+            assert!(!line.contains("guest_"), "{line}");
+            assert!(!line.contains("retain_watermark_bytes"), "{line}");
+        }
+    }
+
+    /// A native client whose operations get `timeout` instead of the
+    /// configured budget, against a provider that never answers a search.
+    async fn native_client_against_a_silent_provider(
+        timeout: std::time::Duration,
+    ) -> (wiremock::MockServer, WasmIndexerClient) {
+        use wiremock::{Mock, ResponseTemplate, matchers::query_param};
+        let server = wiremock::MockServer::start().await;
+        Mock::given(query_param("t", "caps"))
+            .respond_with(ResponseTemplate::new(200).set_body_raw(
+                r#"<caps><limits default="100" max="100"/><searching><search available="yes" supportedParams="q"/></searching></caps>"#,
+                "application/xml",
+            ))
+            .mount(&server)
+            .await;
+        Mock::given(query_param("t", "search"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_raw(ONE_ITEM_FEED, "application/xml")
+                    .set_delay(std::time::Duration::from_hours(1)),
+            )
+            .mount(&server)
+            .await;
+        let mut client = native_fixture_client("newznab", &server.uri());
+        Arc::get_mut(&mut client.component)
+            .expect("the client is not shared yet")
+            .timeout = timeout;
+        (server, client)
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn native_search_past_its_budget_is_a_typed_timeout() {
+        let (_server, client) =
+            native_client_against_a_silent_provider(std::time::Duration::from_millis(50)).await;
+        let result = tokio::time::timeout(
+            std::time::Duration::from_mins(1),
+            client.call_search_request(
+                &fixture_search_request(),
+                IndexerErrorOperation::AutomaticSearch,
+                CancellationToken::new(),
+            ),
+        )
+        .await
+        .expect("the operation budget ends the search");
+        let Err(error) = result else {
+            panic!("a search past its budget must fail");
+        };
+        assert_eq!(
+            error.plugin_failure().map(|failure| failure.reason.clone()),
+            Some(PluginFailureReason::TimedOut),
+            "{error}"
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn native_plan_past_its_budget_is_a_typed_timeout() {
+        let (_server, client) =
+            native_client_against_a_silent_provider(std::time::Duration::from_millis(50)).await;
+        let (sender, _receiver) = tokio::sync::mpsc::channel(8);
+        let plan = PluginSearchPlanRequest {
+            plan_id: "plan-fixture".into(),
+            strategies: vec![PluginSearchStrategyRequest {
+                strategy_id: "only".into(),
+                labels: Vec::new(),
+                request: fixture_search_request(),
+            }],
+        };
+        let result = tokio::time::timeout(
+            std::time::Duration::from_mins(1),
+            client.invoke_component_search_plan(
+                &plan,
+                IndexerErrorOperation::AutomaticSearch,
+                CancellationToken::new(),
+                &IndexerSearchStrategyEventSink::new(sender),
+            ),
+        )
+        .await
+        .expect("the operation budget ends the plan");
+        let Err(error) = result else {
+            panic!("a plan past its budget must fail");
+        };
+        assert_eq!(
+            error.plugin_failure().map(|failure| failure.reason.clone()),
+            Some(PluginFailureReason::TimedOut),
+            "{error}"
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn native_quota_answer_surfaces_as_the_captured_quota_error() {
+        let server = wiremock::MockServer::start().await;
+        mount_fixture_feed(
+            &server,
+            r#"<?xml version="1.0" encoding="UTF-8"?><error code="500" description="Request limit reached"/>"#,
+        )
+        .await;
+        let client = native_fixture_client("newznab", &server.uri());
+        let result = client
+            .call_search_request(
+                &fixture_search_request(),
+                IndexerErrorOperation::AutomaticSearch,
+                CancellationToken::new(),
+            )
+            .await;
+        assert!(
+            matches!(
+                result,
+                Err(AppError::NewznabQuotaExceeded { code: 500, .. })
+            ),
+            "{:?}",
+            result.err()
+        );
+    }
+
+    /// The tracked test indexer component (`test-plugins/test-indexer`), which
+    /// the nextest setup script builds, and its descriptor.
+    fn test_component() -> (Vec<u8>, PluginDescriptor) {
+        let fixtures = std::env::var_os("SCRYER_TEST_PLUGIN_FIXTURES_DIR")
+            .map(std::path::PathBuf::from)
+            .expect("cargo nextest must build the test plugin fixture before this test");
+        let wasm = std::fs::read(fixtures.join("test-indexer").join("plugin.wasm"))
+            .expect("test indexer fixture");
+        let descriptor =
+            scryer_application::PluginDescriptorLoader::load_descriptor_from_wasm_bytes(
+                &crate::WasmPluginDescriptorLoader,
+                &wasm,
+            )
+            .expect("test indexer descriptor");
+        (wasm, descriptor)
+    }
+
+    fn component_client(
+        wasm: Vec<u8>,
+        descriptor: PluginDescriptor,
+        base_url: &str,
+    ) -> WasmIndexerClient {
+        let mut config = sample_indexer_config(descriptor.provider_type(), None);
+        config.base_url = base_url.to_string();
+        config.config_json = Some(serde_json::json!({"base_url": base_url}).to_string());
+        WasmIndexerClient::new_component_with_plugin_settings(
             wasm,
             descriptor,
             "Test".to_string(),
@@ -5089,18 +6507,464 @@ mod tests {
             &BTreeMap::new(),
             chrono::Utc::now(),
         )
-        .expect("bundled Newznab client");
+        .expect("test indexer client")
+    }
+
+    /// The test component against a closed local port. The probes that use it
+    /// are actions the component answers without HTTP.
+    fn test_component_client(policy: IndexerMemoryPolicy) -> WasmIndexerClient {
+        let (wasm, descriptor) = test_component();
+        let mut client = component_client(wasm, descriptor, "http://127.0.0.1:9");
         Arc::get_mut(&mut client.component)
             .expect("fresh component")
             .memory_policy = policy;
         client
     }
 
+    /// The test component declaring that it pages and takes strategy plans, as
+    /// a paged catalog plugin does.
+    fn paged_component_client(base_url: &str) -> WasmIndexerClient {
+        let (wasm, mut descriptor) = test_component();
+        let ProviderDescriptor::Indexer(indexer) = &mut descriptor.provider else {
+            panic!("the test indexer is an indexer");
+        };
+        indexer
+            .capabilities
+            .limits
+            .get_or_insert_default()
+            .paged_search = true;
+        indexer.strategy_plan = Some(scryer_plugin_sdk::IndexerStrategyPlanCapability {
+            version: 1,
+            max_parallel_strategies: 1,
+        });
+        component_client(wasm, descriptor, base_url)
+    }
+
+    /// The reply a guest gives when the host refuses one of its steps.
+    fn step_failed() -> String {
+        serde_json::to_string(&PluginResult::<()>::Err(scryer_plugin_sdk::PluginError {
+            code: PluginErrorCode::Permanent,
+            public_message: format!("refused {FAULT}"),
+            debug_message: None,
+            retry_after_seconds: None,
+            details: None,
+        }))
+        .expect("the reply serializes")
+    }
+
+    fn action_text(payload: serde_json::Value) -> String {
+        serde_json::to_string(&PluginResult::Ok(PluginActionResponse { payload }))
+            .expect("the reply serializes")
+    }
+
+    /// A client of a guest that runs `steps` in every operation.
+    fn guest_client(
+        world: GuestWorld,
+        base_url: &str,
+        host_held_payload: bool,
+        steps: &[HeldStep<'_>],
+        reply: GuestReply<'_>,
+    ) -> WasmIndexerClient {
+        let (_, mut descriptor) = test_component();
+        let ProviderDescriptor::Indexer(indexer) = &mut descriptor.provider else {
+            panic!("the test indexer is an indexer");
+        };
+        indexer.capabilities.host_held_payload = host_held_payload;
+        indexer
+            .config_fields
+            .push(scryer_plugin_sdk::ConfigFieldDef {
+                role: Some(ConfigFieldRole::LoginChallengeAnswer),
+                ..indexer
+                    .config_fields
+                    .first()
+                    .cloned()
+                    .expect("a config field")
+            });
+        let wasm = guest(world, &descriptor, steps, reply, &step_failed());
+        component_client(wasm, descriptor, base_url)
+    }
+
+    const TORRENT: &[u8] = b"d8:announce3:urle";
+
+    async fn file_server(body: &'static [u8], requests: u64) -> wiremock::MockServer {
+        let server = wiremock::MockServer::start().await;
+        wiremock::Mock::given(wiremock::matchers::any())
+            .respond_with(wiremock::ResponseTemplate::new(200).set_body_bytes(body))
+            .expect(requests)
+            .mount(&server)
+            .await;
+        server
+    }
+
+    fn fetch(url: &str) -> HeldStep<'_> {
+        HeldStep::Http {
+            url,
+            body: &[],
+            max_response_bytes: None,
+        }
+    }
+
+    fn torrent_bytes(artifact: Option<ResolvedDownloadArtifact>) -> bytes::Bytes {
+        match artifact {
+            Some(ResolvedDownloadArtifact::TorrentFile { bytes, .. }) => bytes,
+            _ => panic!("a torrent file"),
+        }
+    }
+
+    #[tokio::test]
+    async fn a_grab_names_the_download_the_host_holds() {
+        let server = file_server(TORRENT, 2).await;
+        let url = format!("{}/release.torrent", server.uri());
+        let reply = action_text(serde_json::json!({
+            "url": url, "held_body": 0, "file_name": "release.torrent",
+        }));
+        let client = guest_client(
+            GuestWorld::Indexer,
+            &server.uri(),
+            true,
+            &[fetch(&url)],
+            GuestReply::whole(&reply),
+        );
+
+        let artifact = client.resolve_download(&url).await.expect("the grab");
+        assert_eq!(torrent_bytes(artifact), TORRENT);
+        assert_eq!(
+            client.component.host.held_payloads().room(),
+            Err(PayloadError::NotAvailable),
+            "nothing is held after the operation"
+        );
+
+        // The second grab holds its download under another number, so the one
+        // this reply repeats names nothing.
+        client
+            .resolve_download(&url)
+            .await
+            .expect_err("a number from an earlier operation");
+    }
+
+    #[tokio::test]
+    async fn a_grab_can_be_content_the_guest_wrote() {
+        let server = file_server(TORRENT, 1).await;
+        let url = format!("{}/release.torrent", server.uri());
+        let reply = action_text(serde_json::json!({
+            "url": url, "held_body": 1, "file_name": "release.torrent",
+        }));
+        let client = guest_client(
+            GuestWorld::Indexer,
+            &server.uri(),
+            true,
+            &[
+                fetch(&url),
+                HeldStep::Create,
+                HeldStep::Append {
+                    payload: 1,
+                    bytes: b"<",
+                },
+                HeldStep::Copy { from: 0, to: 1 },
+                HeldStep::Release { payload: 0 },
+                HeldStep::Append {
+                    payload: 1,
+                    bytes: b">",
+                },
+            ],
+            GuestReply::whole(&reply),
+        );
+
+        let artifact = client.resolve_download(&url).await.expect("the grab");
+        assert_eq!(torrent_bytes(artifact), b"<d8:announce3:urle>".as_slice());
+    }
+
+    #[tokio::test]
+    async fn a_guest_posts_what_the_host_holds() {
+        let server = wiremock::MockServer::start().await;
+        wiremock::Mock::given(wiremock::matchers::method("POST"))
+            .and(wiremock::matchers::header("content-length", "9"))
+            .and(wiremock::matchers::body_string("[abc|ZGU="))
+            .respond_with(wiremock::ResponseTemplate::new(200).set_body_bytes(TORRENT))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let url = format!("{}/add", server.uri());
+        let reply = action_text(serde_json::json!({"url": url, "held_body": 2}));
+        let client = guest_client(
+            GuestWorld::Indexer,
+            &server.uri(),
+            true,
+            &[
+                HeldStep::Create,
+                HeldStep::Append {
+                    payload: 0,
+                    bytes: b"abc",
+                },
+                HeldStep::Create,
+                HeldStep::Append {
+                    payload: 1,
+                    bytes: b"de",
+                },
+                HeldStep::Http {
+                    url: &url,
+                    body: &[
+                        HeldPart::Bytes(b"["),
+                        HeldPart::Payload(0),
+                        HeldPart::Bytes(b"|"),
+                        HeldPart::PayloadBase64(1),
+                    ],
+                    max_response_bytes: None,
+                },
+            ],
+            GuestReply::whole(&reply),
+        );
+        let artifact = client.resolve_download(&url).await.expect("the grab");
+        assert_eq!(torrent_bytes(artifact), TORRENT);
+    }
+
+    /// The letters are the cases of `http-error` and what they carry, in the
+    /// order of the contract.
+    #[tokio::test]
+    async fn a_refused_step_reaches_the_guest_as_its_own_case() {
+        let server = file_server(TORRENT, 1).await;
+        let url = format!("{}/release.torrent", server.uri());
+        for (step, host_held_payload, fault) in [
+            // Not declared: payload(not-available), before anything is sent.
+            (fetch(&url), false, "refused aa"),
+            // response-too-large(4)
+            (
+                HeldStep::Http {
+                    url: &url,
+                    body: &[],
+                    max_response_bytes: Some(4),
+                },
+                true,
+                "refused de",
+            ),
+            // invalid-request
+            (fetch("not a url"), true, "refused e"),
+            // forbidden-origin. The host's own refusal, which names the host
+            // the operator can allow, stands before what the guest makes of it.
+            (
+                fetch("http://elsewhere.invalid/x"),
+                true,
+                "indexer_host_not_allowed: Host elsewhere.invalid",
+            ),
+            // payload(unknown-payload)
+            (
+                HeldStep::Http {
+                    url: &url,
+                    body: &[HeldPart::Payload(7)],
+                    max_response_bytes: None,
+                },
+                true,
+                "refused ab",
+            ),
+            // unknown-payload
+            (
+                HeldStep::Append {
+                    payload: 7,
+                    bytes: b"x",
+                },
+                true,
+                "refused b",
+            ),
+        ] {
+            let client = guest_client(
+                GuestWorld::Indexer,
+                &server.uri(),
+                host_held_payload,
+                &[step],
+                GuestReply::whole("{}"),
+            );
+            let error = client
+                .resolve_download(&url)
+                .await
+                .expect_err("the step is refused")
+                .to_string();
+            assert!(error.contains(fault), "{fault}: {error}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_search_holds_no_payloads() {
+        let client = guest_client(
+            GuestWorld::Indexer,
+            "http://127.0.0.1:9",
+            true,
+            &[HeldStep::Create],
+            GuestReply::whole("{}"),
+        );
+        let error = client
+            .call_search_request(
+                &fixture_search_request(),
+                IndexerErrorOperation::AutomaticSearch,
+                CancellationToken::new(),
+            )
+            .await
+            .err()
+            .expect("the step is refused")
+            .to_string();
+        assert!(error.contains("refused a"), "{error}");
+    }
+
+    #[tokio::test]
+    async fn a_sign_in_image_left_on_the_host_is_shown() {
+        let server = file_server(&[1, 2, 3], 1).await;
+        let url = format!("{}/captcha.png", server.uri());
+        let reply = action_text(serde_json::json!({
+            "captchaRequest": {"type": "image", "contentType": "image/png", "heldImage": 0},
+        }));
+        let client = guest_client(
+            GuestWorld::Indexer,
+            &server.uri(),
+            true,
+            &[fetch(&url)],
+            GuestReply::whole(&reply),
+        );
+        let challenge = client
+            .login_challenge()
+            .await
+            .expect("the challenge")
+            .expect("an image");
+        assert_eq!(challenge.content_type, "image/png");
+        assert_eq!(challenge.image_base64, "AQID");
+    }
+
+    /// Released plugins carry the download in the reply, on either contract.
+    #[tokio::test]
+    async fn a_grab_from_a_released_contract_is_read_as_before() {
+        let reply = action_text(serde_json::json!({
+            "url": "https://tracker.invalid/1", "body": [1, 2, 3], "file_name": "a.torrent",
+        }));
+        for world in [GuestWorld::Indexer, GuestWorld::IndexerV1_0] {
+            let client = guest_client(
+                world,
+                "http://127.0.0.1:9",
+                false,
+                &[],
+                GuestReply::whole(&reply),
+            );
+            let artifact = client
+                .resolve_download("https://tracker.invalid/1")
+                .await
+                .expect("the grab");
+            assert_eq!(torrent_bytes(artifact), [1, 2, 3].as_slice());
+        }
+    }
+
+    #[tokio::test]
+    async fn a_grab_with_two_bodies_or_an_undeclared_one_is_refused() {
+        for payload in [
+            serde_json::json!({"url": "https://tracker.invalid/1", "held_body": 0}),
+            serde_json::json!({"url": "https://tracker.invalid/1", "held_body": 0, "body": [1]}),
+        ] {
+            let payloads = HeldPayloads::default();
+            decode_grab_result(action_reply(payload.clone()).unwrap(), &payloads)
+                .expect_err("nothing is held");
+            if payload.get("body").is_some() {
+                let payloads = HeldPayloads::open(8);
+                payloads.supply(TORRENT[..4].into()).expect("it fits");
+                decode_grab_result(action_reply(payload).unwrap(), &payloads)
+                    .expect_err("two bodies");
+            }
+        }
+    }
+
+    /// Prints what the host holds at its peak during one grab.
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "a measurement, not a check"]
+    async fn measure_a_grab() {
+        const MIB: usize = 1024 * 1024;
+        for raw in [MIB, 10 * MIB] {
+            let whole = action_text(serde_json::json!({
+                "url": "https://t.invalid/1", "file_name": "a.torrent", "body": [32],
+            }));
+            let split = whole.find("32]").expect("the array") + 2;
+            let reply = GuestReply {
+                head: &whole[..split],
+                unit: ",32",
+                count: raw - 1,
+                tail: &whole[split..],
+            };
+            let client = guest_client(GuestWorld::Indexer, "http://127.0.0.1:9", false, &[], reply);
+            let (artifact, peak) =
+                held_guest_tests::peak_while(client.resolve_download("https://t.invalid/1")).await;
+            assert_eq!(torrent_bytes(artifact.expect("the grab")).len(), raw);
+            println!(
+                "MEASURE grab contract=1.1 reply=numbers (without its fetch) raw={raw} peak={peak} ({:.2} x raw)",
+                peak as f64 / raw as f64
+            );
+
+            let (url, server) = held_guest_tests::serve_once(raw);
+            let reply = action_text(serde_json::json!({
+                "url": url, "file_name": "a.torrent", "held_body": 0,
+            }));
+            let client = guest_client(
+                GuestWorld::Indexer,
+                &url,
+                true,
+                &[fetch(&url)],
+                GuestReply::whole(&reply),
+            );
+            let (artifact, peak) =
+                held_guest_tests::peak_while(client.resolve_download(&url)).await;
+            assert_eq!(torrent_bytes(artifact.expect("the grab")).len(), raw);
+            server.join().expect("the server finishes");
+            println!(
+                "MEASURE grab contract=1.2 fetched and held raw={raw} peak={peak} ({:.2} x raw)",
+                peak as f64 / raw as f64
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn host_results_carry_provider_extra_under_the_typed_fields() {
+        let client = native_fixture_client("torznab", "https://indexer.invalid");
+        let result = |title: &str| scryer_plugin_sdk::PluginSearchResult {
+            title: title.to_owned(),
+            seeders: Some(42),
+            provider_extra: std::collections::HashMap::from([
+                // A typed field wins over the provider's own value.
+                ("seeders".to_owned(), serde_json::Value::from(7)),
+                (
+                    "provider_specific".to_owned(),
+                    serde_json::Value::from("kept"),
+                ),
+            ]),
+            ..scryer_plugin_sdk::PluginSearchResult::default()
+        };
+        let response = host_search_response(
+            &client,
+            PluginSearchCallResponse {
+                response: PluginSearchResponse {
+                    results: vec![result("Example.One"), result("Example.Two")],
+                    ..PluginSearchResponse::default()
+                },
+                completion: IndexerSearchCompletion::Complete,
+            },
+        );
+        let expected = std::collections::HashMap::from([
+            ("seeders".to_owned(), serde_json::Value::from(42)),
+            (
+                "provider_specific".to_owned(),
+                serde_json::Value::from("kept"),
+            ),
+        ]);
+        assert_eq!(response.results.len(), 2);
+        for (host, title) in response.results.iter().zip(["Example.One", "Example.Two"]) {
+            assert_eq!(host.title, title);
+            assert_eq!(
+                host.source,
+                format!("Built-in fixture ({})", client.descriptor.provider_type())
+            );
+            assert_eq!(host.extra, expected);
+        }
+    }
+
     #[tokio::test]
     async fn configured_credential_parameter_reaches_host_search_metadata() {
-        let client = builtin_newznab_client_with_config(
-            IndexerMemoryPolicy::default(),
-            Some(serde_json::json!({"provider_profile": "custom", "api_key_parameter": "access.key"}).to_string()),
+        let client = native_fixture_client_with_config(
+            "newznab",
+            "http://127.0.0.1:9",
+            serde_json::json!({"provider_profile": "custom", "api_key_parameter": "access.key"})
+                .to_string(),
         );
         assert_eq!(client.credential_parameter.as_deref(), Some("access.key"));
         let response = serde_json::from_value(serde_json::json!({
@@ -5130,18 +6994,19 @@ mod tests {
         // Unknown actions are answered in-guest; the reply itself is irrelevant
         // here, only that the invocation returned to the host.
         let _ = client
-            .indexer_action_with_operation(
+            .invoke_action::<_, serde_json::Value>(
                 "scryer_memory_release_probe",
-                BTreeMap::new(),
+                &BTreeMap::<String, String>::new(),
+                "scryer_memory_release_probe",
                 operation,
-                true,
+                |error| AppError::Repository(error.to_string()),
             )
             .await;
     }
 
     #[tokio::test(flavor = "multi_thread")]
     async fn small_interactive_store_is_retained_between_calls() {
-        let client = builtin_newznab_client(IndexerMemoryPolicy::default());
+        let client = test_component_client(IndexerMemoryPolicy::default());
         run_probe_action(&client, IndexerErrorOperation::InteractiveSearch).await;
         let actor = client.component.actor.lock().await;
         let usage = actor
@@ -5159,7 +7024,7 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn store_above_the_watermark_is_dropped_after_the_call() {
-        let client = builtin_newznab_client(IndexerMemoryPolicy {
+        let client = test_component_client(IndexerMemoryPolicy {
             retain_watermark_bytes: 1,
             ..IndexerMemoryPolicy::default()
         });
@@ -5175,7 +7040,7 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn rss_invocation_always_drops_the_store() {
-        let client = builtin_newznab_client(IndexerMemoryPolicy::default());
+        let client = test_component_client(IndexerMemoryPolicy::default());
         run_probe_action(&client, IndexerErrorOperation::InteractiveSearch).await;
         assert!(client.component.actor.lock().await.is_some());
         run_probe_action(&client, IndexerErrorOperation::RssSync).await;

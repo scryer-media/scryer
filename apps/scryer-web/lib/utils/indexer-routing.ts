@@ -1,9 +1,21 @@
 import type {
   IndexerCategoryRoutingSettings,
+  IndexerRecord,
+  IndexerRoutingEntry,
   IndexerRoutingSettingsByIndexer,
-} from "@/lib/types";
-import { INDEXER_ROUTING_EMPTY } from "@/lib/constants/indexers";
-import { readConfigValueAsBoolean } from "@/lib/utils/download-clients";
+} from "../types/index.ts";
+import type { ViewCategoryId } from "../types/quality-profiles.ts";
+import {
+  INDEXER_ROUTING_EMPTY,
+  getDefaultIndexerRouting,
+} from "../constants/indexers.ts";
+import { readConfigValueAsBoolean } from "./download-clients.ts";
+
+/** The indexer fields a routing list shows. */
+export type RoutingIndexer = Pick<
+  IndexerRecord,
+  "id" | "name" | "isEnabled" | "capsCategories"
+>;
 
 function parseIndexerCategories(rawValue: unknown): string[] {
   if (Array.isArray(rawValue)) {
@@ -157,4 +169,121 @@ export function buildIndexerRoutingOrder(
   });
 
   return [...sorted, ...missingIds];
+}
+
+/**
+ * A scope's routing for every listed indexer, and their order. An indexer the
+ * entries leave out gets the scope's defaults, the way the search treats it.
+ */
+export function buildIndexerRoutingState(
+  indexerIds: string[],
+  routingEntries: IndexerRoutingEntry[],
+  scope: ViewCategoryId,
+): { routing: IndexerRoutingSettingsByIndexer; order: string[] } {
+  const parsed = new Map(
+    routingEntries.map((entry) => [
+      entry.indexerId,
+      {
+        categories: entry.categories,
+        enabled: entry.enabled,
+        priority: entry.priority,
+      },
+    ]),
+  );
+  const scopeDefaults = getDefaultIndexerRouting(scope);
+  const routing: IndexerRoutingSettingsByIndexer = {};
+  for (const indexerId of indexerIds) {
+    const entry = parsed.get(indexerId);
+    routing[indexerId] = entry
+      ? { ...scopeDefaults, ...entry }
+      : { ...scopeDefaults };
+  }
+  return { routing, order: buildIndexerRoutingOrder(indexerIds, routing) };
+}
+
+/**
+ * The entries that save a scope's routing: every listed indexer once, in the
+ * given order with the rest after it, numbered by position.
+ */
+export function serializeIndexerRoutingEntries(
+  indexerIds: string[],
+  routing: IndexerRoutingSettingsByIndexer,
+  order: string[],
+  scope: ViewCategoryId,
+): IndexerRoutingEntry[] {
+  const scopeDefaults = getDefaultIndexerRouting(scope);
+  const seen = new Set<string>();
+  const entries: IndexerRoutingEntry[] = [];
+  const push = (
+    indexerId: string,
+    settings: IndexerCategoryRoutingSettings,
+  ) => {
+    seen.add(indexerId);
+    entries.push({
+      indexerId,
+      enabled: settings.enabled,
+      categories: settings.categories,
+      priority: entries.length + 1,
+    });
+  };
+  for (const indexerId of order) {
+    const settings = routing[indexerId];
+    if (settings && !seen.has(indexerId)) {
+      push(indexerId, settings);
+    }
+  }
+  for (const indexerId of indexerIds) {
+    if (!seen.has(indexerId)) {
+      push(indexerId, routing[indexerId] ?? scopeDefaults);
+    }
+  }
+  return entries;
+}
+
+/**
+ * The `indexerRouting` a library save sends.
+ *
+ * `undefined` leaves the field out, so the library keeps its stored routing:
+ * when the user cannot manage it, and while the indexer list has not loaded,
+ * since a custom routing that cannot be shown must not be rewritten. `null`
+ * inherits the catalog's routing. A custom list keeps every saved entry whose
+ * indexer the loaded list does not show (deleted, or not visible here), after
+ * the listed ones, so saving the library does not drop it.
+ */
+export function libraryIndexerRoutingInput(input: {
+  canManage: boolean;
+  indexersLoaded: boolean;
+  mode: "inherit" | "custom";
+  indexerIds: string[];
+  routing: IndexerRoutingSettingsByIndexer;
+  order: string[];
+  scope: ViewCategoryId;
+  savedEntries: IndexerRoutingEntry[] | null;
+}): IndexerRoutingEntry[] | null | undefined {
+  if (!input.canManage || !input.indexersLoaded) {
+    return undefined;
+  }
+  if (input.mode !== "custom") {
+    return null;
+  }
+  const entries = serializeIndexerRoutingEntries(
+    input.indexerIds,
+    input.routing,
+    input.order,
+    input.scope,
+  );
+  const listed = new Set(entries.map((entry) => entry.indexerId));
+  const unlisted = [...(input.savedEntries ?? [])]
+    .filter((entry) => !listed.has(entry.indexerId))
+    .sort((left, right) => left.priority - right.priority);
+  for (const entry of unlisted) {
+    listed.add(entry.indexerId);
+    entries.push({
+      indexerId: entry.indexerId,
+      enabled: entry.enabled,
+      categories: entry.categories,
+      priority: entries.length + 1,
+    });
+  }
+  return entries;
 }

@@ -273,7 +273,9 @@ pub struct TitleClassificationFacts {
     /// default so plans persisted before FR-055 landed still deserialize.
     #[serde(default)]
     pub destination_identity: Option<DestinationIdentityOutcome>,
-    /// The title's tags, reserved `scryer:*` namespace included. Read only to
+    /// The title's labels and settings in tag form
+    /// ([`scryer_domain::Title::legacy_tag_bag`]), the shape persisted plans
+    /// hold. Read only to
     /// enumerate what a series↔anime facet conversion invalidates, resets, or
     /// gives a new meaning (FR-057).
     #[serde(default)]
@@ -406,13 +408,9 @@ impl TitleClassificationFacts {
 /// title-level dispositions handled by the cross-library phase, not a facet
 /// rule).
 pub fn facets_are_compatible(source: &MediaFacet, destination: &MediaFacet) -> bool {
-    match (source, destination) {
-        (MediaFacet::Movie, MediaFacet::Movie) => true,
-        (MediaFacet::Movie, _) | (_, MediaFacet::Movie) => false,
-        // Series and anime are both episodic; a crossover converts the facet
-        // automatically (FR-057).
-        _ => true,
-    }
+    // Series and anime are both episodic; a crossover converts the facet
+    // automatically (FR-057).
+    source == destination || crate::facet_definition(source).converts_to(destination)
 }
 
 /// One classified title carrying the machine-readable reason beside the prose.
@@ -1303,6 +1301,21 @@ mod tests {
             &MediaFacet::Anime,
             &MediaFacet::Movie
         ));
+    }
+
+    #[test]
+    fn every_pair_of_facets_keeps_its_compatibility() {
+        let facets = [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime];
+        assert_eq!(
+            facets.each_ref().map(|source| facets
+                .each_ref()
+                .map(|destination| facets_are_compatible(source, destination))),
+            [
+                [true, false, false],
+                [false, true, true],
+                [false, true, true]
+            ]
+        );
     }
 
     /// A root that belongs to another library is rejected rather than silently

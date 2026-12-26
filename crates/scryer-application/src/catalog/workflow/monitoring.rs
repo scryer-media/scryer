@@ -22,11 +22,11 @@ const MONITOR_APPLY_TITLE_ACTIVITY_LIMIT: usize = 200;
 fn parse_external_import_monitor_snapshot_line<T: serde::de::DeserializeOwned>(
     line: &str,
 ) -> AppResult<T> {
-    serde_json::from_str(line).map_err(|err| {
-        AppError::validation_refused(crate::error_reasons::catalog::SNAPSHOT_JSON_COLUMN_INVALID, format!(
+    scryer_codec::json::from_str(line).map_err(|err| {
+        AppError::validation_refused(crate::CatalogReason::SnapshotJsonColumnInvalid, format!(
             "invalid snapshot JSON ({:?}, column {})",
-            err.classify(),
-            err.column()
+            err.kind(),
+            err.column().unwrap_or(0)
         ))
     })
 }
@@ -123,29 +123,18 @@ fn title_policy_monitors_series_movie(
     monitor_selection: Option<&MonitorSelection>,
     movie_external_ids: &[ExternalId],
 ) -> bool {
-    if title.facet != MediaFacet::Anime || !title.monitored || !metadata_active {
+    if !crate::facet_definition(&title.facet).has_filler_policies || !title.monitored || !metadata_active {
         return false;
     }
     if !continuity_status.eq_ignore_ascii_case("canon") {
         return false;
     }
-    let monitor_type = title
-        .tags
-        .iter()
-        .find_map(|tag| tag.strip_prefix("scryer:monitor-type:"))
-        .map(|value| value.trim().to_ascii_lowercase())
-        .unwrap_or_default();
-    if monitor_type == MONITOR_TYPE_ADVANCED {
-        // Advanced monitoring monitors exactly the movies the user picked; a
-        // movie that only shows up in a later metadata refresh is not in the
-        // stored selection and therefore stays unmonitored.
-        return monitor_selection
-            .is_some_and(|selection| selection.monitors_series_movie(movie_external_ids));
-    }
-    matches!(
-        monitor_type.as_str(),
-        "allepisodes" | "monitored" | "missing" | "missingandfutureepisodes"
-    )
+    // Advanced monitoring monitors exactly the movies the user picked; a
+    // movie that only shows up in a later metadata refresh is not in the
+    // stored selection and therefore stays unmonitored.
+    let selected = monitor_selection
+        .is_some_and(|selection| selection.monitors_series_movie(movie_external_ids));
+    title.options.monitors_series_movie(selected)
 }
 
 impl AppUseCase {
@@ -153,7 +142,7 @@ impl AppUseCase {
         &self,
         title: &Title,
     ) -> AppResult<()> {
-        if title.facet != MediaFacet::Anime {
+        if !crate::facet_definition(&title.facet).has_filler_policies {
             return Ok(());
         }
 
@@ -220,7 +209,7 @@ impl AppUseCase {
             .titles
             .get_by_id(title_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {}", title_id)))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::TitleNotFound, format!("title {}", title_id)))?;
         if current_title.monitored == monitored {
             return Ok(current_title);
         }
@@ -423,11 +412,12 @@ impl AppUseCase {
             .await?;
         let mut primary = HashMap::<String, Vec<Title>>::new();
         let mut imdb = HashMap::<String, Vec<Title>>::new();
-        let movie = *facet == MediaFacet::Movie;
+        let definition = crate::facet_definition(facet);
+        let movie = definition.metadata_entity == crate::MetadataEntity::Movie;
         for title in &titles {
             push_title_external_id_index(
                 &mut primary,
-                title_external_id_value(title, if movie { "tmdb" } else { "tvdb" }),
+                title_external_id_value(title, definition.primary_id_source.as_str()),
                 title,
             );
             if movie {
@@ -463,6 +453,9 @@ impl AppUseCase {
                     "consumed snapshot chunks are missing".into(),
                 ));
             }
+            // Titles changed past the activity cap raise no event; the
+            // missing-subtitle list hears of them through one batched mark.
+            let mut unannounced = Vec::new();
             for chunk in chunks {
                 after_chunk_index = Some(chunk.chunk_index);
                 for (line_index, line) in chunk.payload_ndjson.lines().enumerate() {
@@ -500,7 +493,7 @@ impl AppUseCase {
                         };
                         operation = "match_title";
                         let matched = matched.ok_or_else(|| {
-                            AppError::validation_refused(crate::error_reasons::catalog::SNAPSHOT_TITLE_MISSING_AMBIGUOUS, "snapshot title is missing or ambiguous")
+                            AppError::validation_refused(crate::CatalogReason::SnapshotTitleMissingAmbiguous, "snapshot title is missing or ambiguous")
                         })?;
                         // Re-read monitoring so repeated entries see earlier successful writes.
                         operation = "read_title";
@@ -511,7 +504,7 @@ impl AppUseCase {
                             .get_by_id(&matched.id)
                             .await?
                             .ok_or_else(|| {
-                                AppError::validation_refused(crate::error_reasons::catalog::SNAPSHOT_TITLE_NO_LONGER_EXISTS, "snapshot title no longer exists")
+                                AppError::validation_refused(crate::CatalogReason::SnapshotTitleNoLongerExists, "snapshot title no longer exists")
                             })?;
                         let title = applied_title.insert(title);
                         operation = "apply_children";
@@ -534,6 +527,8 @@ impl AppUseCase {
                         if emitted < MONITOR_APPLY_TITLE_ACTIVITY_LIMIT {
                             emitted += 1;
                             self.emit_title_updated_activity(None, &title).await;
+                        } else {
+                            unannounced.push(title.id.clone());
                         }
                         self.runtime.acquisition.target_cache.mark_title(&title.id);
                         self.runtime.acquisition.acquisition_wake.notify_one();
@@ -548,6 +543,7 @@ impl AppUseCase {
                 }
                 report.unprocessed_chunks = report.unprocessed_chunks.saturating_sub(1);
             }
+            self.mark_subtitle_missing_titles(&unannounced).await;
         }
         Ok(())
     }
@@ -693,10 +689,9 @@ impl AppUseCase {
         facet: &MediaFacet,
         library_id: &str,
     ) -> AppResult<bool> {
-        let entry_kind = if *facet == MediaFacet::Movie {
-            ExternalImportMonitorSnapshotEntryKind::Movie
-        } else {
-            ExternalImportMonitorSnapshotEntryKind::Series
+        let entry_kind = match crate::facet_definition(facet).metadata_entity {
+            crate::MetadataEntity::Movie => ExternalImportMonitorSnapshotEntryKind::Movie,
+            crate::MetadataEntity::Series => ExternalImportMonitorSnapshotEntryKind::Series,
         };
         let chunks = self
             .services
@@ -828,7 +823,7 @@ impl AppUseCase {
             .shows
             .get_collection_by_id(collection_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::COLLECTION_NOT_FOUND, format!("collection {}", collection_id)))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::CollectionNotFound, format!("collection {}", collection_id)))?;
         let collection_changed = current_collection.monitored != monitored;
         let episode_propagation_changed = if propagate_to_episodes {
             self.services
@@ -863,7 +858,7 @@ impl AppUseCase {
                 .titles
                 .get_by_id(&collection.title_id)
                 .await?
-                .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {}", collection.title_id)))?;
+                .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::TitleNotFound, format!("title {}", collection.title_id)))?;
 
             if !title.monitored {
                 final_title = Some(self.persist_title_monitoring(&title.id, true).await?);
@@ -914,7 +909,7 @@ impl AppUseCase {
             .shows
             .get_episode_by_id(episode_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::EPISODE_NOT_FOUND, format!("episode {}", episode_id)))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::EpisodeNotFound, format!("episode {}", episode_id)))?;
         let episode_changed = current_episode.monitored != monitored;
         let episode = if episode_changed {
             self.persist_episode_monitoring(episode_id, monitored)
@@ -934,7 +929,7 @@ impl AppUseCase {
                     .shows
                     .get_collection_by_id(collection_id)
                     .await?
-                    .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::COLLECTION_NOT_FOUND, format!("collection {}", collection_id)))?;
+                    .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::CollectionNotFound, format!("collection {}", collection_id)))?;
 
                 if !collection.monitored {
                     self.persist_collection_monitoring(
@@ -958,7 +953,7 @@ impl AppUseCase {
                 .titles
                 .get_by_id(&episode.title_id)
                 .await?
-                .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {}", episode.title_id)))?;
+                .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::TitleNotFound, format!("title {}", episode.title_id)))?;
 
             if !title.monitored {
                 final_title = Some(self.persist_title_monitoring(&title.id, true).await?);
@@ -1005,14 +1000,14 @@ impl AppUseCase {
             .shows
             .get_series_movie_link_by_id(series_movie_link_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::SERIES_MOVIE_NOT_FOUND, format!("series movie {}", series_movie_link_id)))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::SeriesMovieNotFound, format!("series movie {}", series_movie_link_id)))?;
         let title = self
             .services
             .catalog
             .titles
             .get_by_id(&link.series_title_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {}", link.series_title_id)))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::TitleNotFound, format!("title {}", link.series_title_id)))?;
         self.require_library_permission(
             actor,
             &title.library_id,
@@ -1086,7 +1081,7 @@ impl AppUseCase {
             .libraries
             .title_library_id(id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {id}")))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::TitleNotFound, format!("title {id}")))?;
         self.require_library_permission(
             actor,
             &library_id,
@@ -1102,6 +1097,214 @@ impl AppUseCase {
             .await?;
         self.apply_title_monitoring_change(actor, id, monitored)
             .await
+    }
+}
+impl AppUseCase {
+    /// [`Self::set_title_monitored`] to `false` for many film titles, with the
+    /// same permission and ownership checks, wanted-row cleanup and title
+    /// events, each done once for the batch. Returns the ids it unmonitored; a
+    /// film another operation holds is logged and left as it is.
+    ///
+    /// Only for films: a series also has films of its own to reconcile.
+    async fn stop_monitoring_films(
+        &self,
+        actor: &User,
+        films: Vec<Title>,
+    ) -> AppResult<Vec<String>> {
+        if films.is_empty() {
+            return Ok(Vec::new());
+        }
+        let permissions = self.library_permission_context(actor, None).await?;
+        if films.iter().any(|film| {
+            !permissions.allows(
+                &film.library_id,
+                scryer_domain::LibraryPermission::ManageTitles,
+            )
+        }) {
+            return Err(AppError::unauthorized_reason(
+                crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
+                "You do not have access to this library".to_string(),
+            ));
+        }
+
+        let film_ids = films.iter().map(|film| film.id.clone()).collect::<Vec<_>>();
+        let admissions = self
+            .acquire_location_title_mutations(
+                &crate::location::ownership_guard::TITLE_MONITOR_EDIT_ENTRY,
+                &film_ids,
+            )
+            .await;
+        let mut location_guards = Vec::with_capacity(films.len());
+        let mut admitted = Vec::with_capacity(films.len());
+        for (mut film, admission) in films.into_iter().zip(admissions) {
+            match admission {
+                Ok(guard) => {
+                    location_guards.push(guard);
+                    film.monitored = false;
+                    admitted.push(film);
+                }
+                Err(error) => warn!(
+                    title_id = %film.id,
+                    error = %error,
+                    "could not unmonitor a film another operation holds"
+                ),
+            }
+        }
+        if admitted.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let film_ids = admitted
+            .iter()
+            .map(|film| film.id.clone())
+            .collect::<Vec<_>>();
+        self.services
+            .catalog
+            .titles
+            .set_titles_monitored(&film_ids, false)
+            .await?;
+        for film_id in &film_ids {
+            self.runtime.acquisition.target_cache.mark_title(film_id);
+        }
+        self.invalidate_monitored_title_matcher().await;
+        if let Err(error) = self
+            .services
+            .workflow
+            .acquisition_scope_states
+            .delete_acquisition_scope_states_for_titles(&film_ids)
+            .await
+        {
+            warn!(
+                title_count = film_ids.len(),
+                error = %error,
+                "failed to delete wanted items after disabling monitoring"
+            );
+        }
+        let events = admitted
+            .iter()
+            .map(|film| crate::events::activity_api::title_updated_domain_event(actor, film))
+            .collect::<Vec<_>>();
+        if let Err(error) = self.append_domain_events(events).await {
+            warn!(
+                title_count = film_ids.len(),
+                error = %error,
+                "failed to append title updated domain events"
+            );
+        }
+        Ok(film_ids)
+    }
+
+    /// [`Self::set_series_movie_monitored`] to `false` for the series movies
+    /// `link_ids` names by series title, with the same permission and
+    /// ownership checks, wanted-row cleanup and title events, each done once
+    /// for the batch. `series` are the titles. Returns the ids it unmonitored;
+    /// one that was not monitored is left as it is, and one of a series
+    /// another operation holds is logged and left.
+    async fn stop_monitoring_series_movies(
+        &self,
+        actor: &User,
+        series: Vec<Title>,
+        link_ids: &std::collections::BTreeMap<String, std::collections::BTreeSet<String>>,
+    ) -> AppResult<Vec<String>> {
+        if series.is_empty() {
+            return Ok(Vec::new());
+        }
+        let permissions = self.library_permission_context(actor, None).await?;
+        if series.iter().any(|title| {
+            !permissions.allows(
+                &title.library_id,
+                scryer_domain::LibraryPermission::ManageTitles,
+            )
+        }) {
+            return Err(AppError::unauthorized_reason(
+                crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
+                "You do not have access to this library".to_string(),
+            ));
+        }
+
+        let title_ids = series
+            .iter()
+            .map(|title| title.id.clone())
+            .collect::<Vec<_>>();
+        let admissions = self
+            .acquire_location_title_mutations(
+                &crate::location::ownership_guard::SERIES_MOVIE_MONITOR_EDIT_ENTRY,
+                &title_ids,
+            )
+            .await;
+        let mut location_guards = Vec::with_capacity(series.len());
+        let mut admitted_ids = Vec::with_capacity(series.len());
+        for (title_id, admission) in title_ids.into_iter().zip(admissions) {
+            match admission {
+                Ok(guard) => {
+                    location_guards.push(guard);
+                    admitted_ids.push(title_id);
+                }
+                Err(error) => warn!(
+                    title_id = %title_id,
+                    error = %error,
+                    "could not unmonitor the films of a series another operation holds"
+                ),
+            }
+        }
+        if admitted_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let mut unmonitored_ids = Vec::new();
+        let mut changed_title_ids = std::collections::BTreeSet::new();
+        for link in self
+            .services
+            .catalog
+            .shows
+            .list_series_movie_links_for_titles(&admitted_ids)
+            .await?
+        {
+            let named = link_ids
+                .get(&link.series_title_id)
+                .is_some_and(|ids| ids.contains(&link.id));
+            if named && link.monitored {
+                changed_title_ids.insert(link.series_title_id);
+                unmonitored_ids.push(link.id);
+            }
+        }
+        if unmonitored_ids.is_empty() {
+            return Ok(unmonitored_ids);
+        }
+        self.services
+            .catalog
+            .shows
+            .set_series_movie_links_monitored(&unmonitored_ids, false)
+            .await?;
+        for title_id in &changed_title_ids {
+            self.runtime.acquisition.target_cache.mark_title(title_id);
+        }
+        if let Err(error) = self
+            .services
+            .workflow
+            .acquisition_scope_states
+            .delete_acquisition_scope_states_for_series_movie_links(&unmonitored_ids)
+            .await
+        {
+            warn!(
+                series_movie_link_ids = ?unmonitored_ids,
+                error = %error,
+                "failed to delete wanted items after disabling series movie monitoring"
+            );
+        }
+        let events = series
+            .iter()
+            .filter(|title| changed_title_ids.contains(&title.id))
+            .map(|title| crate::events::activity_api::title_updated_domain_event(actor, title))
+            .collect::<Vec<_>>();
+        if let Err(error) = self.append_domain_events(events).await {
+            warn!(
+                title_ids = ?changed_title_ids,
+                error = %error,
+                "failed to append title updated domain events"
+            );
+        }
+        Ok(unmonitored_ids)
     }
 }
 impl AppUseCase {
@@ -1121,14 +1324,14 @@ impl AppUseCase {
             .shows
             .get_collection_by_id(collection_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::COLLECTION_NOT_FOUND, format!("collection {}", collection_id)))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::CollectionNotFound, format!("collection {}", collection_id)))?;
         let library_id = self
             .services
             .catalog
             .libraries
             .title_library_id(&collection.title_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {}", collection.title_id)))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::TitleNotFound, format!("title {}", collection.title_id)))?;
         self.require_library_permission(
             actor,
             &library_id,
@@ -1161,14 +1364,14 @@ impl AppUseCase {
             .shows
             .get_episode_by_id(episode_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::EPISODE_NOT_FOUND, format!("episode {}", episode_id)))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::EpisodeNotFound, format!("episode {}", episode_id)))?;
         let library_id = self
             .services
             .catalog
             .libraries
             .title_library_id(&episode.title_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {}", episode.title_id)))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::TitleNotFound, format!("title {}", episode.title_id)))?;
         self.require_library_permission(
             actor,
             &library_id,
@@ -1207,7 +1410,7 @@ impl AppUseCase {
         episode_ids: &[String],
         monitored: bool,
     ) -> AppResult<Vec<Episode>> {
-        use crate::error_reasons::catalog as reasons;
+        use crate::error_reasons::catalog as facts;
 
         let mut seen = HashSet::new();
         let requested = episode_ids
@@ -1217,17 +1420,17 @@ impl AppUseCase {
             .collect::<Vec<_>>();
         if requested.len() > EPISODE_MONITOR_BATCH_MAX {
             return Err(AppError::validation_refused_with_facts(
-                reasons::EPISODE_MONITOR_BATCH_TOO_LARGE,
+                crate::CatalogReason::EpisodeMonitorBatchTooLarge,
                 format!(
                     "one request may change monitoring for at most {EPISODE_MONITOR_BATCH_MAX} episodes"
                 ),
                 vec![
                     crate::RefusalFact::new(
-                        reasons::EPISODE_MONITOR_BATCH_MAX_IDS_FACT,
+                        facts::EPISODE_MONITOR_BATCH_MAX_IDS_FACT,
                         EPISODE_MONITOR_BATCH_MAX.to_string(),
                     ),
                     crate::RefusalFact::new(
-                        reasons::EPISODE_MONITOR_BATCH_REQUESTED_IDS_FACT,
+                        facts::EPISODE_MONITOR_BATCH_REQUESTED_IDS_FACT,
                         requested.len().to_string(),
                     ),
                 ],
@@ -1279,7 +1482,7 @@ impl AppUseCase {
             .find(|title_id| !titles_by_id.contains_key(title_id.as_str()))
         {
             return Err(AppError::not_found_reason(
-                reasons::TITLE_NOT_FOUND,
+                crate::CatalogReason::TitleNotFound,
                 format!("title {missing}"),
             ));
         }
@@ -1313,10 +1516,10 @@ impl AppUseCase {
                 return Err(access_denied());
             }
             return Err(AppError::validation_refused_with_facts(
-                reasons::EPISODE_MONITOR_BATCH_UNKNOWN_EPISODES,
+                crate::CatalogReason::EpisodeMonitorBatchUnknownEpisodes,
                 format!("{} of the requested episodes do not exist", unknown.len()),
                 vec![crate::RefusalFact::list(
-                    reasons::EPISODE_MONITOR_BATCH_UNKNOWN_IDS_FACT,
+                    facts::EPISODE_MONITOR_BATCH_UNKNOWN_IDS_FACT,
                     unknown,
                 )],
             ));
@@ -1350,7 +1553,7 @@ impl AppUseCase {
                 .find(|collection_id| !found.contains(collection_id.as_str()))
             {
                 return Err(AppError::not_found_reason(
-                    reasons::COLLECTION_NOT_FOUND,
+                    crate::CatalogReason::CollectionNotFound,
                     format!("collection {missing}"),
                 ));
             }
@@ -1524,7 +1727,7 @@ impl AppUseCase {
             .shows
             .get_collection_by_id(&collection_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::COLLECTION_NOT_FOUND, format!("collection {collection_id}")))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::CollectionNotFound, format!("collection {collection_id}")))?;
         let _location_guard = self
             .acquire_location_title_mutation(
                 &crate::location::ownership_guard::COLLECTION_EDIT_ENTRY,
@@ -1534,12 +1737,12 @@ impl AppUseCase {
         if let Some(raw) = &collection_type
             && raw.trim().is_empty()
         {
-            return Err(AppError::validation_refused(crate::error_reasons::catalog::COLLECTION_TYPE_REQUIRED, "collection type cannot be empty"));
+            return Err(AppError::validation_refused(crate::CatalogReason::CollectionTypeRequired, "collection type cannot be empty"));
         }
         let parsed_type = collection_type
             .map(|raw| {
                 CollectionType::parse(raw.trim().to_lowercase().as_str()).ok_or_else(|| {
-                    AppError::validation_refused(crate::error_reasons::catalog::COLLECTION_TYPE_UNKNOWN, format!("unknown collection type: {}", raw))
+                    AppError::validation_refused(crate::CatalogReason::CollectionTypeUnknown, format!("unknown collection type: {}", raw))
                 })
             })
             .transpose()?;
@@ -1547,7 +1750,7 @@ impl AppUseCase {
         if let Some(raw) = &collection_index
             && raw.trim().is_empty()
         {
-            return Err(AppError::validation_refused(crate::error_reasons::catalog::COLLECTION_INDEX_REQUIRED, "collection index cannot be empty"));
+            return Err(AppError::validation_refused(crate::CatalogReason::CollectionIndexRequired, "collection index cannot be empty"));
         }
 
         let update = CollectionUpdate {
@@ -1561,7 +1764,7 @@ impl AppUseCase {
             monitored,
         };
         if !update.has_changes() {
-            return Err(AppError::validation_refused(crate::error_reasons::catalog::COLLECTION_FIELD_REQUIRED, "at least one collection field must be provided"));
+            return Err(AppError::validation_refused(crate::CatalogReason::CollectionFieldRequired, "at least one collection field must be provided"));
         }
 
         let has_non_monitor_updates = update.has_non_monitor_changes();
@@ -1596,7 +1799,7 @@ impl AppUseCase {
         }
 
         let collection = collection.ok_or_else(|| {
-            AppError::validation_refused(crate::error_reasons::catalog::COLLECTION_FIELD_REQUIRED, "at least one collection field must be provided")
+            AppError::validation_refused(crate::CatalogReason::CollectionFieldRequired, "at least one collection field must be provided")
         })?;
 
         Ok(collection)
@@ -1637,7 +1840,7 @@ impl AppUseCase {
             .shows
             .get_episode_by_id(&episode_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::EPISODE_NOT_FOUND, format!("episode {episode_id}")))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::EpisodeNotFound, format!("episode {episode_id}")))?;
         let _location_guard = self
             .acquire_location_title_mutation(
                 &crate::location::ownership_guard::EPISODE_EDIT_ENTRY,
@@ -1647,13 +1850,13 @@ impl AppUseCase {
         if let Some(raw) = &episode_type
             && raw.trim().is_empty()
         {
-            return Err(AppError::validation_refused(crate::error_reasons::catalog::EPISODE_TYPE_REQUIRED, "episode type cannot be empty"));
+            return Err(AppError::validation_refused(crate::CatalogReason::EpisodeTypeRequired, "episode type cannot be empty"));
         }
 
         let parsed_episode_type = episode_type
             .map(|value| {
                 scryer_domain::EpisodeType::parse(value.trim().to_lowercase().as_str())
-                    .ok_or_else(|| AppError::validation_refused(crate::error_reasons::catalog::EPISODE_TYPE_UNKNOWN, format!("unknown episode type: {}", value)))
+                    .ok_or_else(|| AppError::validation_refused(crate::CatalogReason::EpisodeTypeUnknown, format!("unknown episode type: {}", value)))
             })
             .transpose()?;
 
@@ -1673,7 +1876,7 @@ impl AppUseCase {
             ..Default::default()
         };
         if !update.has_changes() {
-            return Err(AppError::validation_refused(crate::error_reasons::catalog::EPISODE_FIELD_REQUIRED, "at least one episode field must be provided"));
+            return Err(AppError::validation_refused(crate::CatalogReason::EpisodeFieldRequired, "at least one episode field must be provided"));
         }
 
         let has_non_monitor_updates = update.has_non_monitor_changes();
@@ -1701,127 +1904,44 @@ impl AppUseCase {
         }
 
         let episode = episode.ok_or_else(|| {
-            AppError::validation_refused(crate::error_reasons::catalog::EPISODE_FIELD_REQUIRED, "at least one episode field must be provided")
+            AppError::validation_refused(crate::CatalogReason::EpisodeFieldRequired, "at least one episode field must be provided")
         })?;
 
         Ok(episode)
     }
 }
-/// Extract the monitor type from title tags (e.g. "scryer:monitor-type:none").
-/// Defaults to "allEpisodes" when no tag is present for backward compatibility.
-fn extract_monitor_type(tags: &[String]) -> String {
-    // Tags are lowercased by normalize_tag(), so values like "futureEpisodes"
-    // become "futureepisodes". We return the lowercased value.
-    for tag in tags {
-        if let Some(value) = tag.strip_prefix("scryer:monitor-type:") {
-            let trimmed = value.trim();
-            if !trimmed.is_empty() {
-                return trimmed.to_string();
-            }
-        }
-    }
-    "allepisodes".to_string()
-}
-/// The monitor type stored on a title, or `None` when it has none.
-fn stored_monitor_type(tags: &[String]) -> Option<&str> {
-    tags.iter()
-        .filter_map(|tag| tag.strip_prefix("scryer:monitor-type:"))
-        .map(str::trim)
-        .find(|value| !value.is_empty())
-}
-/// Determine whether an individual episode should be monitored based on
-/// the user's monitor type selection and the episode's air date.
-///
-/// NOTE: All values are lowercase because tags go through `normalize_tag`
-/// which calls `.to_lowercase()`. The frontend sends camelCase values like
-/// "futureEpisodes" which become "futureepisodes" after normalization.
-fn should_monitor_season(
-    monitor_type: &str,
-    season_number: i32,
-    monitor_specials: bool,
-    monitor_selection: Option<&MonitorSelection>,
-) -> bool {
-    if monitor_type == MONITOR_TYPE_ADVANCED {
-        // Everything the user did not pick is unmonitored, specials included:
-        // under advanced the selection list replaces the monitor-specials rule.
-        // Seasons that only appear in a later metadata refresh are absent from
-        // the stored selection and are therefore created unmonitored.
-        return monitor_selection.is_some_and(|selection| selection.monitors_season(season_number));
-    }
-
-    if season_number == 0 {
-        return monitor_specials;
-    }
-
-    match monitor_type {
-        "none" | "unmonitored" => false,
-        // The season reads monitored while only its first episode is: that
-        // is the state hand-monitoring one episode already produces.
-        MONITOR_TYPE_PILOT | MONITOR_TYPE_FIRST_SEASON => season_number == 1,
-        _ => true,
-    }
-}
-fn should_monitor_episode(
-    monitor_type: &str,
-    season_number: i32,
-    episode_number: i32,
-    air_date: Option<&str>,
-    today: &str,
-    monitor_specials: bool,
-    monitor_selection: Option<&MonitorSelection>,
-) -> bool {
-    if monitor_type == MONITOR_TYPE_ADVANCED {
-        // Every episode of a selected season is monitored regardless of air
-        // date; filler/recap policies are applied by the caller.
-        return monitor_selection.is_some_and(|selection| selection.monitors_season(season_number));
-    }
-
-    if season_number == 0 {
-        return monitor_specials;
-    }
-
-    match monitor_type {
-        "none" | "unmonitored" => false,
-        "allepisodes" | "monitored" => true,
-        MONITOR_TYPE_PILOT => season_number == 1 && episode_number == 1,
-        MONITOR_TYPE_ALL_SEASON_PILOTS => episode_number == 1,
-        MONITOR_TYPE_FIRST_SEASON => season_number == 1,
-        "futureepisodes" => {
-            // Monitor only episodes that haven't aired yet
-            match air_date {
-                Some(date) if !date.is_empty() => date >= today,
-                _ => true, // no air date = assume future
-            }
-        }
-        "missingandfutureepisodes" => {
-            // Monitor episodes that haven't aired or are missing (not on disk).
-            // At add time, no episodes are on disk yet, so all are "missing" — monitor all.
-            true
-        }
-        _ => true,
-    }
-}
-
 impl AppUseCase {
-    /// Whether `title` monitors its specials: its own setting, else the
-    /// anime library setting. Series specials stay unmonitored by default.
+    /// Whether `title` monitors its specials: its own setting, else its
+    /// library's, else its facet's. Off unless set; movies have none.
     pub(crate) async fn resolve_title_monitor_specials(&self, title: &Title) -> bool {
-        if title.facet != MediaFacet::Movie
-            && let Some(per_title) = extract_tag_bool(&title.tags, "scryer:monitor-specials:")
-        {
-            per_title
-        } else if title.facet == MediaFacet::Anime {
-            self.resolve_library_bool_setting(
-                "anime.monitor_specials",
-                Some(&title.library_id),
-                Some(title.facet.as_str()),
-                false,
-            )
-            .await
-            .unwrap_or(false)
-        } else {
-            false
+        let Some(key_name) = crate::settings::keys::monitor_specials_key(&title.facet) else {
+            return false;
+        };
+        if let Some(per_title) = title.options.monitor_specials {
+            return per_title;
         }
+        self.resolve_library_bool_setting(
+            key_name,
+            Some(&title.library_id),
+            Some(title.facet.as_str()),
+            false,
+        )
+        .await
+        .unwrap_or(false)
+    }
+
+    /// [`Self::resolve_title_monitor_specials`], read at most once into `cache`.
+    pub(crate) async fn monitor_specials_once(
+        &self,
+        cache: &mut Option<bool>,
+        title: &Title,
+    ) -> bool {
+        if let Some(resolved) = *cache {
+            return resolved;
+        }
+        let resolved = self.resolve_title_monitor_specials(title).await;
+        *cache = Some(resolved);
+        resolved
     }
 
     /// Applies a series or anime title's monitor type to the seasons, episodes
@@ -1832,7 +1952,7 @@ impl AppUseCase {
     /// unmonitored.
     ///
     /// It runs only on an explicit change: when the title's stored monitor
-    /// type now differs from the one in `previous_tags` (a title that had
+    /// type now differs from `previous_monitor_type` (a title that had
     /// none and now has one counts), or when the title is on
     /// advanced monitoring and the edit supplied a selection. An edit that
     /// leaves the policy alone keeps every per-episode choice.
@@ -1843,7 +1963,7 @@ impl AppUseCase {
         &self,
         actor: &User,
         title_id: &str,
-        previous_tags: &[String],
+        previous_monitor_type: Option<MonitorType>,
         selection_supplied: bool,
     ) -> AppResult<Title> {
         let title = self
@@ -1854,7 +1974,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;
@@ -1864,13 +1984,12 @@ impl AppUseCase {
             scryer_domain::LibraryPermission::ManageTitles,
         )
         .await?;
-        let monitor_type = extract_monitor_type(&title.tags);
+        let monitor_type = title.options.effective_monitor_type();
         // Compare what is stored, not the default it reads as: a title saved
         // before it carried a monitor type gets one now, and that is a change.
-        let explicit_change = stored_monitor_type(&title.tags)
-            != stored_monitor_type(previous_tags)
-            || (monitor_type == MONITOR_TYPE_ADVANCED && selection_supplied);
-        if title.facet == MediaFacet::Movie || !explicit_change {
+        let explicit_change = title.options.monitor_type != previous_monitor_type
+            || (monitor_type.uses_selection() && selection_supplied);
+        if !crate::facet_definition(&title.facet).has_episodes || !explicit_change {
             return Ok(title);
         }
         let _location_guard = self
@@ -1895,7 +2014,7 @@ impl AppUseCase {
         };
 
         let episode_ids_with_files: HashSet<String> =
-            if monitor_type == "missingandfutureepisodes" && !episodes.is_empty() {
+            if monitor_type.skips_aired_episodes_with_files() && !episodes.is_empty() {
                 self.services
                     .library
                     .media_files
@@ -1927,9 +2046,13 @@ impl AppUseCase {
                 continue;
             };
             seasons_with_episodes.insert(season_number);
+            // No monitor type names an episode of an unknown type either. Its
+            // season still has an episode.
+            if !episode.episode_type.is_known() {
+                continue;
+            }
             let desired = !skips.skips(episode)
-                && should_monitor_episode(
-                    &monitor_type,
+                && monitor_type.monitors_episode(
                     season_number,
                     episode_number,
                     episode.air_date.as_deref(),
@@ -1937,7 +2060,7 @@ impl AppUseCase {
                     monitor_specials,
                     monitor_selection.as_ref(),
                 )
-                && !(monitor_type == "missingandfutureepisodes"
+                && !(monitor_type.skips_aired_episodes_with_files()
                     && has_aired(episode)
                     && episode_ids_with_files.contains(&episode.id));
             if episode.monitored != desired {
@@ -1958,12 +2081,11 @@ impl AppUseCase {
                     Ok(number) => number,
                     Err(_) => continue,
                 },
-                _ => continue,
+                CollectionType::Movie | CollectionType::Arc | CollectionType::Unknown => continue,
             };
             // As at add time, an empty specials season is never monitored.
             let desired = (season_number != 0 || seasons_with_episodes.contains(&0))
-                && should_monitor_season(
-                    &monitor_type,
+                && monitor_type.monitors_season(
                     season_number,
                     monitor_specials,
                     monitor_selection.as_ref(),
@@ -2035,6 +2157,106 @@ impl AppUseCase {
         Ok(title)
     }
 
+    /// Monitor the picks a request approval added to an `advanced` title that
+    /// was already in the library: each added season's collection and every
+    /// episode of it the skip policy keeps, plus the added series movies. This
+    /// is what a fresh approval monitors for those picks. Nothing the title
+    /// already monitored, or left unmonitored, changes, and the title's own
+    /// monitored flag is never touched: on an unmonitored title the added
+    /// seasons and episodes are monitored and the title stays unmonitored.
+    pub(crate) async fn monitor_selection_added_to_existing_title(
+        &self,
+        title: &Title,
+        added: &MonitorSelection,
+    ) -> AppResult<()> {
+        if !crate::facet_definition(&title.facet).has_episodes
+            || !title.options.effective_monitor_type().uses_selection()
+            || added.is_empty()
+        {
+            return Ok(());
+        }
+        let _location_guard = self
+            .acquire_location_title_mutation(
+                &crate::location::ownership_guard::TITLE_MONITOR_SELECTION_ENTRY,
+                &title.id,
+            )
+            .await?;
+        let shows = &self.services.catalog.shows;
+        let mut episodes_to_enable = Vec::new();
+        let mut collections_to_enable = Vec::new();
+        if !added.seasons.is_empty() {
+            let skips = self.episode_skip_policy(title).await?;
+            let collections = shows.list_collections_for_title(&title.id).await?;
+            let episodes = shows.list_episodes_for_title(&title.id).await?;
+            let mut seasons_with_episodes = HashSet::new();
+            for episode in &episodes {
+                let Some(season_number) = episode
+                    .season_number
+                    .as_deref()
+                    .and_then(|value| value.trim().parse::<i32>().ok())
+                else {
+                    continue;
+                };
+                seasons_with_episodes.insert(season_number);
+                // An episode of an unknown type counts as one its season has,
+                // and keeps its own state.
+                if added.monitors_season(season_number)
+                    && episode.episode_type.is_known()
+                    && !episode.monitored
+                    && !skips.skips(episode)
+                {
+                    episodes_to_enable.push(episode.clone());
+                }
+            }
+            for collection in &collections {
+                let season_number = match collection.collection_type {
+                    CollectionType::Specials => 0,
+                    CollectionType::Season => {
+                        match collection.collection_index.trim().parse::<i32>() {
+                            Ok(number) => number,
+                            Err(_) => continue,
+                        }
+                    }
+                    CollectionType::Movie | CollectionType::Arc | CollectionType::Unknown => {
+                        continue;
+                    }
+                };
+                // As at add time, an empty specials season is never monitored.
+                if added.monitors_season(season_number)
+                    && !collection.monitored
+                    && (season_number != 0 || seasons_with_episodes.contains(&0))
+                {
+                    collections_to_enable.push(collection.id.clone());
+                }
+            }
+        }
+
+        if !collections_to_enable.is_empty() {
+            shows
+                .set_collections_monitored(&collections_to_enable, true)
+                .await?;
+        }
+        if !episodes_to_enable.is_empty() {
+            let ids = episodes_to_enable
+                .iter()
+                .map(|episode| episode.id.clone())
+                .collect::<Vec<_>>();
+            shows.set_episodes_monitored(&ids, true).await?;
+            let enabled = episodes_to_enable.iter().collect::<Vec<_>>();
+            self.after_episodes_monitoring_persisted(&enabled, true)
+                .await;
+        }
+        let enabled_any = !collections_to_enable.is_empty() || !episodes_to_enable.is_empty();
+        self.reconcile_series_movie_link_monitoring_for_title(title)
+            .await?;
+        if enabled_any {
+            self.runtime.acquisition.target_cache.mark_title(&title.id);
+            // Wakes acquisition only for a monitored title.
+            self.sync_title_for_immediate_acquisition(title).await;
+        }
+        Ok(())
+    }
+
     /// The stored season/series-movie picks, but only when the title actually
     /// uses the `advanced` monitor type. Every other monitor type ignores the
     /// selection entirely.
@@ -2042,7 +2264,7 @@ impl AppUseCase {
         &self,
         title: &Title,
     ) -> AppResult<Option<MonitorSelection>> {
-        if extract_monitor_type(&title.tags) != MONITOR_TYPE_ADVANCED {
+        if !title.options.effective_monitor_type().uses_selection() {
             return Ok(None);
         }
         self.services
@@ -2069,7 +2291,7 @@ impl AppUseCase {
             .titles
             .get_by_id(title_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {title_id}")))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::TitleNotFound, format!("title {title_id}")))?;
         self.require_library_permission(
             actor,
             &title.library_id,
@@ -2100,7 +2322,7 @@ impl AppUseCase {
         title: &Title,
         options_patch: &TitleOptionsPatch,
     ) -> AppResult<()> {
-        if extract_monitor_type(&title.tags) != MONITOR_TYPE_ADVANCED {
+        if !title.options.effective_monitor_type().uses_selection() {
             return self
                 .services
                 .catalog

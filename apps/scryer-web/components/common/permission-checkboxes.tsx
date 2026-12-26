@@ -1,4 +1,5 @@
 import type * as React from "react";
+import type { Translate } from "@/components/root/types";
 import { useTranslate } from "@/lib/context/translate-context";
 import { ChevronDown } from "lucide-react";
 
@@ -138,12 +139,13 @@ function changedPermissionValue(previous: string[], next: string[]) {
   );
 }
 
-function shadowTitle(source: string | null): string | undefined {
-  return source ? `Included by ${source}` : undefined;
-}
-
-function selectedCountLabel(count: number) {
-  return count === 1 ? "1 selected" : `${count} selected`;
+function shadowTitle(
+  source: LibraryPermission | null,
+  t: Translate,
+): string | undefined {
+  return source
+    ? t("permissions.includedBy", { permission: permissionLabel(source, t) })
+    : undefined;
 }
 
 function PermissionDropdownTrigger({
@@ -159,6 +161,7 @@ function PermissionDropdownTrigger({
   disabled?: boolean;
   readOnly?: boolean;
 }) {
+  const t = useTranslate();
   return (
     <button
       type="button"
@@ -180,7 +183,9 @@ function PermissionDropdownTrigger({
           count === 0 && "text-[var(--scry-faint)]",
         )}
       >
-        {count === 0 ? label : `${label}: ${selectedCountLabel(count)}`}
+        {count === 0
+          ? label
+          : `${label}: ${t("title.catalogFilters.selectedCount", { count })}`}
       </span>
       <ChevronDown className="h-4 w-4 shrink-0 text-[var(--scry-faint)]" />
     </button>
@@ -369,7 +374,7 @@ function FacetPermissionDropdown({
                             ? `${idPrefix}-${facet.toLowerCase()}-${library.id}-${permissionIdToken(permission.value)}`
                             : undefined,
                           disabled: shadowSource !== null,
-                          title: shadowTitle(shadowSource),
+                          title: shadowTitle(shadowSource, t),
                         };
                       }),
                     },
@@ -429,7 +434,7 @@ export function PermissionDropdowns({
 }) {
   const t = useTranslate();
   return (
-    <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
       <AppPermissionDropdown
         permissions={appPermissions}
         selected={selectedAppPermissions}
@@ -454,4 +459,78 @@ export function PermissionDropdowns({
       ))}
     </div>
   );
+}
+
+/** Library permissions held on every library, including libraries created
+ *  later. Implied permissions show as selected and cannot be cleared on
+ *  their own, as in the per-library lists. */
+export function AllLibrariesPermissionDropdown({
+  label,
+  selected,
+  disabled,
+  idPrefix,
+  onChange,
+}: {
+  label: string;
+  selected: string[];
+  disabled?: boolean;
+  idPrefix?: string;
+  onChange: (next: string[]) => void;
+}) {
+  const t = useTranslate();
+  const options = permissionOptions(undefined, LIBRARY_PERMISSION_VALUES, t);
+  const effectiveSelected = libraryPermissionsWithRequestShadowing(selected);
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <PermissionDropdownTrigger
+          id={idPrefix ? `${idPrefix}-all-libraries-trigger` : undefined}
+          label={label}
+          count={effectiveSelected.length}
+          readOnly={disabled}
+        />
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        className="w-max min-w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)] p-2"
+      >
+        <MultiSelectOptionList
+          groups={[
+            {
+              options: options.map((permission) => {
+                const shadowSource = libraryPermissionShadowSource(
+                  selected,
+                  permission.value,
+                );
+                return {
+                  ...permission,
+                  id: idPrefix
+                    ? `${idPrefix}-all-libraries-${permissionIdToken(permission.value)}`
+                    : undefined,
+                  disabled: shadowSource !== null,
+                  title: shadowTitle(shadowSource, t),
+                };
+              }),
+            },
+          ]}
+          selectedValues={effectiveSelected}
+          onSelectedValuesChange={(next) => {
+            const permission = changedPermissionValue(effectiveSelected, next);
+            if (permission) {
+              onChange(togglePermissionValue(selected, permission));
+            }
+          }}
+          disabled={disabled}
+          optionClassName="min-w-max"
+          optionLabelClassName="whitespace-nowrap"
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** A permission's translated label. */
+export function usePermissionLabel() {
+  const t = useTranslate();
+  return (permission: string) => permissionLabel(permission, t);
 }

@@ -7,6 +7,7 @@
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
+use scryer_domain::MediaFacet;
 
 use crate::AppResult;
 
@@ -282,12 +283,12 @@ impl EpisodeDating {
 /// episode countdowns come from. Without dating no episode is dated.
 #[derive(Clone, Default)]
 pub struct EpisodeMasterContext {
-    pub excluded_facets: Vec<String>,
+    pub excluded_facets: Vec<MediaFacet>,
     pub(crate) dating: Option<EpisodeDating>,
 }
 
-impl From<Vec<String>> for EpisodeMasterContext {
-    fn from(excluded_facets: Vec<String>) -> Self {
+impl From<Vec<MediaFacet>> for EpisodeMasterContext {
+    fn from(excluded_facets: Vec<MediaFacet>) -> Self {
         Self {
             excluded_facets,
             dating: None,
@@ -815,7 +816,7 @@ impl crate::AppUseCase {
         };
         Ok(libraries
             .into_iter()
-            .filter(|library| library.episodes_enabled)
+            .filter(|library| library.episodes_enabled && library.facet.is_ok())
             .map(|library| {
                 let mut row = counts.remove(&library.library_id).unwrap_or_else(|| {
                     EpisodeMasterLibraryCounts {
@@ -1111,7 +1112,7 @@ impl super::AppPosterOverlayServices {
     pub async fn run_episode_master_request(
         &self,
         request: &EpisodeMasterRequest,
-        excluded_facets: &[String],
+        excluded_facets: &[MediaFacet],
     ) -> AppResult<EpisodeMasterPassCounts> {
         self.run_episode_master_request_in(request, &excluded_facets.to_vec().into())
             .await
@@ -1155,7 +1156,7 @@ impl super::AppPosterOverlayServices {
     async fn remove_masters_without_file(
         &self,
         title_ids: &[String],
-        excluded_facets: &[String],
+        excluded_facets: &[MediaFacet],
     ) -> AppResult<()> {
         let mut removed = 0;
         for page in title_ids.chunks(CLEANUP_TITLE_PAGE) {
@@ -1365,7 +1366,7 @@ impl super::AppPosterOverlayServices {
     pub async fn fetch_episode_masters(
         &self,
         scope: EpisodeMasterScope<'_>,
-        excluded_facets: &[String],
+        excluded_facets: &[MediaFacet],
     ) -> AppResult<EpisodeMasterPassCounts> {
         self.fetch_episode_masters_in(scope, &excluded_facets.to_vec().into())
             .await
@@ -1592,14 +1593,15 @@ impl super::AppPosterOverlayServices {
             // an overlay drawn before is no longer named.
             let mut plain = Vec::new();
             for candidate in candidates {
-                let fields = facts
-                    .get(&candidate.episode_id)
-                    .map(|files| super::OverlayFields::aggregate(files))
-                    .unwrap_or_default();
                 let Some(template) = templates.for_candidate(&candidate) else {
                     continue;
                 };
                 let template = template.clone();
+                let fields = facts
+                    .get(&candidate.episode_id)
+                    .map(|files| super::OverlayFields::aggregate(files))
+                    .unwrap_or_default()
+                    .for_template(&template.svg);
                 let countdown = countdowns.get(&candidate.episode_id).copied();
                 // Undated, the key is the one drawn before countdowns were.
                 let hash = super::push_change_key(

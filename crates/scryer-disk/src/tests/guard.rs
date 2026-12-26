@@ -1074,3 +1074,95 @@ fn strings_and_block_comments_are_not_code_and_what_follows_them_is() {
     assert_eq!(tailed[1], "    ; std::fs::read(path);");
     assert!(direct(&tailed[1]));
 }
+
+/// The disk service keeps its crate-wide allow of `disallowed_methods`, which
+/// would also hide a direct JSON or XML call from the codec guard. Its
+/// manifest links no JSON or XML parser in the forms [`linked_parsers`] reads.
+#[test]
+fn the_disk_service_links_no_json_or_xml_parser() {
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
+    let manifest = std::fs::read_to_string(&manifest).expect("the crate manifest reads");
+    let linked = linked_parsers(&manifest);
+    assert!(
+        linked.is_empty(),
+        "the disk service links a JSON or XML parser: {linked:?}"
+    );
+}
+
+/// The lines of a crate manifest that link a JSON or XML parser, read line by
+/// line in the forms this workspace writes: `name = ..`,
+/// `name.workspace = true`, a `[dependencies.name]` table of any dependency
+/// kind or target, or a rename with `package = ..`.
+///
+/// It is not a TOML parser. It does not see a dotted key from the top of the
+/// file (`dependencies.serde_json = "1"`), a whole dependency table written
+/// inline (`dependencies = { serde_json = "1" }`), or a parser the workspace
+/// manifest itself renames.
+fn linked_parsers(manifest: &str) -> Vec<&str> {
+    const PARSERS: [&str; 4] = ["serde_json", "sonic_rs", "quick_xml", "simd_json"];
+    let is_parser = |name: &str| {
+        let name = name.trim().trim_matches(['"', '\'']).replace('-', "_");
+        PARSERS.contains(&name.as_str())
+    };
+    manifest
+        .lines()
+        .filter(|line| {
+            let code = line.split('#').next().unwrap_or_default().trim();
+            if let Some(table) = code
+                .strip_prefix('[')
+                .and_then(|table| table.strip_suffix(']'))
+            {
+                return table.rsplit('.').next().is_some_and(is_parser);
+            }
+            let Some((key, value)) = code.split_once('=') else {
+                return false;
+            };
+            if key.split('.').next().is_some_and(is_parser) {
+                return true;
+            }
+            // `package = ".."` is its own line in a dependency's table and
+            // sits among others in an inline one.
+            let renamed = if key.trim() == "package" {
+                Some(value)
+            } else {
+                value
+                    .split(['{', ','])
+                    .filter_map(|field| field.split_once('='))
+                    .find(|(field, _)| field.trim() == "package")
+                    .map(|(_, package)| package)
+            };
+            renamed.is_some_and(|package| is_parser(package.trim_end_matches([' ', '}'])))
+        })
+        .collect()
+}
+
+#[test]
+fn every_manifest_form_that_links_a_parser_is_seen() {
+    for line in [
+        r#"serde_json = "1""#,
+        "serde_json.workspace = true",
+        "serde_json . workspace = true",
+        r#""serde_json" = { workspace = true }"#,
+        "[dependencies.serde_json]",
+        "[ dependencies.\"serde_json\" ] # why",
+        "[dev-dependencies.quick-xml]",
+        "[target.'cfg(unix)'.dependencies.sonic-rs]",
+        r#"json = { package = "serde_json", version = "1" }"#,
+        r#"json = { version = "1", package="simd-json" }"#,
+        r#"package = "quick-xml""#,
+    ] {
+        let manifest = format!("[dependencies]\n{line}\ntokio = \"1\"");
+        assert_eq!(linked_parsers(&manifest), [line]);
+    }
+    for line in [
+        "[dependencies]",
+        "[package]",
+        r#"name = "scryer-disk""#,
+        "# serde_json = \"1\"",
+        "serde_json_path = \"1\"",
+        "tokio = { workspace = true, features = [\"test-util\"] }",
+        "[target.'cfg(unix)'.dependencies]",
+    ] {
+        assert!(linked_parsers(line).is_empty(), "{line}");
+    }
+}

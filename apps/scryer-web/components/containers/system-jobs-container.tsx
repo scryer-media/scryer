@@ -26,17 +26,20 @@ import {
   jobTargetOf,
   mergeLatestJobRun,
   normalizeCustomJobId,
+  normalizeJobKey,
   normalizeJobRun,
   preferJobRunSnapshot,
   runAwaitingScriptOutput,
   SCRIPT_OUTPUT_POLL_DELAYS_MS,
 } from "@/lib/utils/job-runs";
+import { JOB_SCHEDULE_BASES, JOB_WAIT_REASONS } from "@/lib/types/jobs";
 import type {
   JobCategory,
   JobDefinition,
-  JobKey,
+  JobHostClock,
   JobRun,
   JobScheduleKind,
+  JobScheduleWindow,
   JobSection,
   JobTarget,
   PostProcessingScript,
@@ -44,10 +47,6 @@ import type {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function normalizeJobKey(value: unknown): JobKey {
-  return typeof value === "string" ? (value as JobKey) : "RSS_SYNC";
 }
 
 function normalizeCategory(value: unknown): JobCategory {
@@ -81,15 +80,40 @@ function normalizeScheduleKind(value: unknown): JobScheduleKind {
   }
 }
 
+function normalizeScheduleWindow(value: unknown): JobScheduleWindow | null {
+  return isRecord(value) &&
+    typeof value.startTimeLocal === "string" &&
+    typeof value.endTimeLocal === "string"
+    ? {
+        startTimeLocal: value.startTimeLocal,
+        endTimeLocal: value.endTimeLocal,
+      }
+    : null;
+}
+
+function normalizeHostClock(value: unknown): JobHostClock | null {
+  return isRecord(value) &&
+    typeof value.now === "string" &&
+    typeof value.utcOffsetMinutes === "number"
+    ? { now: value.now, utcOffsetMinutes: value.utcOffsetMinutes }
+    : null;
+}
+
 function normalizeJobDefinition(value: unknown): JobDefinition | null {
   if (!isRecord(value) || typeof value.key !== "string") {
+    return null;
+  }
+
+  // A job this client does not know cannot be started or matched to its runs.
+  const key = normalizeJobKey(value.key);
+  if (key === "UNKNOWN") {
     return null;
   }
 
   const schedule = isRecord(value.schedule) ? value.schedule : {};
 
   return {
-    key: normalizeJobKey(value.key),
+    key,
     customJobId: normalizeCustomJobId(value.customJobId),
     displayName:
       typeof value.displayName === "string" ? value.displayName : value.key,
@@ -98,6 +122,8 @@ function normalizeJobDefinition(value: unknown): JobDefinition | null {
     section: normalizeSection(value.section),
     manualTriggerAllowed: value.manualTriggerAllowed === true,
     usesLibraryScanProgress: value.usesLibraryScanProgress === true,
+    waitReason:
+      JOB_WAIT_REASONS.find((reason) => reason === value.waitReason) ?? null,
     schedule: {
       kind: normalizeScheduleKind(schedule.kind),
       description:
@@ -110,6 +136,10 @@ function normalizeJobDefinition(value: unknown): JobDefinition | null {
         typeof schedule.initialDelaySeconds === "number"
           ? schedule.initialDelaySeconds
           : null,
+      basis:
+        JOB_SCHEDULE_BASES.find((basis) => basis === schedule.basis) ?? null,
+      window: normalizeScheduleWindow(schedule.window),
+      hostClock: normalizeHostClock(schedule.hostClock),
       nextRunAt:
         typeof schedule.nextRunAt === "string" ? schedule.nextRunAt : null,
       lastIdleCheckAt:
@@ -152,11 +182,15 @@ function customJobDefinition(
     section: "PRIMARY",
     manualTriggerAllowed: script.enabled,
     usesLibraryScanProgress: false,
+    waitReason: null,
     schedule: {
       kind: "MANUAL",
-      description: script.scheduleDescription ?? "",
+      description: "",
       intervalSeconds: null,
       initialDelaySeconds: null,
+      basis: null,
+      window: null,
+      hostClock: null,
       nextRunAt: null,
       lastIdleCheckAt: null,
       errorReason: null,
@@ -172,8 +206,7 @@ export const SystemJobsContainer = memo(function SystemJobsContainer() {
     useJobRunToasts();
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedJobRunId = searchParams.get("jobRun")?.trim() || null;
-  const linkedJobKey = (searchParams.get("job")?.trim() ||
-    null) as JobKey | null;
+  const linkedJobKey = normalizeJobKey(searchParams.get("job")?.trim());
   const [jobs, setJobs] = useState<JobDefinition[]>([]);
   const [activeRunsById, setActiveRunsById] = useState<Record<string, JobRun>>(
     {},
@@ -274,8 +307,9 @@ export const SystemJobsContainer = memo(function SystemJobsContainer() {
       (candidate) => candidate.id === selectedJobRunId,
     );
     if (run) {
-      setSelectedJob(jobTargetOf(run));
-    } else if (linkedJobKey) {
+      // The history is listed by job key, so an unknown job has none to open.
+      if (run.jobKey !== "UNKNOWN") setSelectedJob(jobTargetOf(run));
+    } else if (linkedJobKey !== "UNKNOWN") {
       // The run is older than the recent ones; its job's history has it.
       setSelectedJob({ jobKey: linkedJobKey, customJobId: null });
     }

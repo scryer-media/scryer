@@ -1,8 +1,6 @@
-use aws_lc_rs::digest;
 use aws_lc_rs::hmac;
 use aws_lc_rs::rand::{SecureRandom, SystemRandom};
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64_simd::URL_SAFE_NO_PAD;
 use chrono::{Duration, Utc};
 use scryer_domain::{Id, MediaServerProvider, User};
 use std::collections::BTreeSet;
@@ -1146,7 +1144,7 @@ fn random_oauth_secret() -> AppResult<String> {
     let mut bytes = [0_u8; OAUTH_SECRET_BYTES];
     rng.fill(&mut bytes)
         .map_err(|_| AppError::Repository("failed to generate OAuth token".into()))?;
-    Ok(URL_SAFE_NO_PAD.encode(bytes))
+    Ok(URL_SAFE_NO_PAD.encode_to_string(bytes))
 }
 
 pub(crate) fn oauth_scope_has_jellyfin_link(scope: &str) -> bool {
@@ -1278,32 +1276,21 @@ fn oauth_token_id(token: &str, prefix: &str) -> AppResult<String> {
 }
 
 fn validate_pkce_code_challenge(code_challenge: &str) -> AppResult<()> {
-    if code_challenge.len() != 43 || !code_challenge.bytes().all(is_base64url_byte) {
-        return Err(AppError::validation_refused(
+    scryer_oauth::pkce::validate_s256_challenge(code_challenge).map_err(|_| {
+        AppError::validation_refused(
             crate::error_reasons::oauth::CODE_CHALLENGE_INVALID,
             "code_challenge must be a valid S256 base64url value",
-        ));
-    }
-    Ok(())
+        )
+    })
 }
 
 fn validate_pkce_code_verifier(code_verifier: &str) -> AppResult<()> {
-    let len = code_verifier.len();
-    if !(43..=128).contains(&len) || !code_verifier.bytes().all(is_pkce_verifier_byte) {
-        return Err(AppError::validation_refused(
+    scryer_oauth::pkce::validate_verifier(code_verifier).map_err(|_| {
+        AppError::validation_refused(
             crate::error_reasons::oauth::CODE_VERIFIER_INVALID,
             "code_verifier must be 43-128 RFC7636 unreserved characters",
-        ));
-    }
-    Ok(())
-}
-
-fn is_base64url_byte(byte: u8) -> bool {
-    byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_')
-}
-
-fn is_pkce_verifier_byte(byte: u8) -> bool {
-    byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~')
+        )
+    })
 }
 
 fn reject_redirect_uri_fragment(url: &Url) -> AppResult<()> {
@@ -1316,10 +1303,8 @@ fn reject_redirect_uri_fragment(url: &Url) -> AppResult<()> {
     Ok(())
 }
 
-// OAuth PKCE S256 challenge, fixed by RFC 7636.
-#[allow(clippy::disallowed_methods)]
 fn pkce_s256_challenge(code_verifier: &str) -> String {
-    URL_SAFE_NO_PAD.encode(digest::digest(&digest::SHA256, code_verifier.as_bytes()).as_ref())
+    scryer_oauth::pkce::s256_challenge(code_verifier)
 }
 
 fn is_loopback_redirect(url: &Url) -> bool {

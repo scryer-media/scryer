@@ -81,6 +81,9 @@ fn poster(format: ImageFormat, width: u32, height: u32) -> Vec<u8> {
     let image = RgbImage::from_fn(width, height, |x, y| {
         Rgb([(x % 256) as u8, (y % 256) as u8, 96])
     });
+    if format == ImageFormat::Jpeg {
+        return crate::test_jpeg::rgb(&image, crate::test_jpeg::QUALITY);
+    }
     let mut out = Cursor::new(Vec::new());
     image
         .write_to(&mut out, format)
@@ -219,7 +222,7 @@ fn shipped_episode_template_satisfies_the_contract_and_draws_on_a_still() {
         )
         .expect("compose");
     assert_eq!((composed.width(), composed.height()), (1280, 720));
-    let source = image::load_from_memory(&original).unwrap().to_rgba8();
+    let source = crate::test_jpeg::load(&original).unwrap().to_rgba8();
     // The resolution badge sits over the top-left corner.
     assert_ne!(composed.get_pixel(60, 40), *source.get_pixel(60, 40));
     // The bottom band is left to the countdown.
@@ -266,7 +269,7 @@ fn webp_copies_are_lossy_and_close_to_the_source() {
     assert_eq!(&webp[12..16], b"VP8X");
     assert!(webp.windows(4).any(|chunk| chunk == b"VP8 "));
     assert!(!webp.windows(4).any(|chunk| chunk == b"VP8L"));
-    let decoded = image::load_from_memory(&webp).unwrap().to_rgba8();
+    let decoded = crate::test_jpeg::load(&webp).unwrap().to_rgba8();
     assert_eq!(decoded.dimensions(), image.dimensions());
     let error: u64 = decoded
         .as_raw()
@@ -284,26 +287,14 @@ fn png_copies_are_lossless_and_keep_alpha() {
     image.put_pixel(3, 5, image::Rgba([10, 20, 30, 40]));
     let png = encode_image(rgba8(&image).view(), PushImageFormat::Png, Some("h")).unwrap();
     assert_eq!(image::guess_format(&png).unwrap(), ImageFormat::Png);
-    let decoded = image::load_from_memory(&png).unwrap().to_rgba8();
+    let decoded = crate::test_jpeg::load(&png).unwrap().to_rgba8();
     assert_eq!(decoded, image, "every pixel survives");
 }
 
 /// A JPEG carrying the overlay marker, as another tool's render might.
 fn marked_jpeg(width: u32, height: u32, input_hash: &str) -> Vec<u8> {
     let image = RgbImage::from_pixel(width, height, Rgb([90, 120, 150]));
-    let mut out = Vec::new();
-    let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 90);
-    image::ImageEncoder::set_exif_metadata(&mut encoder, super::render::marker_exif(input_hash))
-        .unwrap();
-    image::ImageEncoder::write_image(
-        encoder,
-        image.as_raw(),
-        width,
-        height,
-        image::ExtendedColorType::Rgb8,
-    )
-    .unwrap();
-    out
+    crate::test_jpeg::rgb_with_exif(&image, 90, &super::render::marker_exif(input_hash))
 }
 
 #[test]
@@ -333,21 +324,11 @@ fn unmarked_images_and_other_descriptions_are_not_markers() {
     assert!(!has_marker(&[]));
 
     let rgb = image::DynamicImage::ImageRgba8(noisy(10, 10)).to_rgb8();
-    let mut described = Vec::new();
-    let mut encoder = image::codecs::jpeg::JpegEncoder::new(&mut described);
-    image::ImageEncoder::set_exif_metadata(
-        &mut encoder,
-        description_exif(b"made with some editor"),
-    )
-    .unwrap();
-    image::ImageEncoder::write_image(
-        encoder,
-        rgb.as_raw(),
-        10,
-        10,
-        image::ExtendedColorType::Rgb8,
-    )
-    .unwrap();
+    let described = crate::test_jpeg::rgb_with_exif(
+        &rgb,
+        crate::test_jpeg::QUALITY,
+        &description_exif(b"made with some editor"),
+    );
     assert!(!has_marker(&described));
 }
 
@@ -355,7 +336,7 @@ fn unmarked_images_and_other_descriptions_are_not_markers() {
 
 fn webp_pixels(bytes: &[u8]) -> image::RgbaImage {
     assert_eq!(image::guess_format(bytes).unwrap(), ImageFormat::WebP);
-    image::load_from_memory(bytes).unwrap().to_rgba8()
+    crate::test_jpeg::load(bytes).unwrap().to_rgba8()
 }
 
 #[test]
@@ -381,7 +362,7 @@ fn push_copies_are_downscaled_with_the_artwork_resize() {
     )
     .unwrap();
     assert_eq!(
-        image::load_from_memory(&png).unwrap().to_rgba8(),
+        crate::test_jpeg::load(&png).unwrap().to_rgba8(),
         artwork_resized(&source, 1000, 1500)
     );
 
@@ -417,7 +398,7 @@ fn push_copies_are_never_enlarged() {
     )
     .unwrap();
     assert_eq!(
-        image::load_from_memory(&png).unwrap().to_rgba8(),
+        crate::test_jpeg::load(&png).unwrap().to_rgba8(),
         source,
         "same size, same pixels"
     );
@@ -464,7 +445,7 @@ fn an_oversized_copy_is_shrunk_then_refused_in_the_same_format() {
     .unwrap();
     assert_eq!(image::guess_format(&shrunk).unwrap(), ImageFormat::Png);
     assert_eq!(
-        image::load_from_memory(&shrunk).unwrap().to_rgba8(),
+        crate::test_jpeg::load(&shrunk).unwrap().to_rgba8(),
         artwork_resized(&source, 300, 450)
     );
     let error = encode_push(
@@ -510,7 +491,7 @@ fn compose_draws_badges_at_the_source_size() {
     let composed = rgba_image(composed);
     assert_eq!(composed.dimensions(), (500, 750));
     // The resolution badge sits over the top-left corner.
-    let source = image::load_from_memory(&original).unwrap().to_rgba8();
+    let source = crate::test_jpeg::load(&original).unwrap().to_rgba8();
     assert_ne!(
         composed.get_pixel(60, 40),
         source.get_pixel(60, 40),
@@ -551,16 +532,13 @@ const PEAK_SLACK: usize = 1024 * 1024;
 
 #[test]
 fn rendering_a_poster_measures_its_peak_memory() {
-    let mut jpeg = Cursor::new(Vec::new());
-    image::DynamicImage::ImageRgba8(noisy(1000, 1500))
-        .to_rgb8()
-        .write_to(&mut jpeg, ImageFormat::Jpeg)
-        .unwrap();
+    let jpeg = crate::test_jpeg::rgb(
+        &image::DynamicImage::ImageRgba8(noisy(1000, 1500)).to_rgb8(),
+        crate::test_jpeg::QUALITY,
+    );
     let pool = crate::media::images::processor::artwork_pool(2).unwrap();
     let before = crate::test_alloc::reset_peak();
-    let master = pool
-        .install(|| encode_master(jpeg.get_ref()))
-        .expect("master");
+    let master = pool.install(|| encode_master(&jpeg)).expect("master");
     let master_peak = crate::test_alloc::peak() - before;
     eprintln!("master encode peak from a 1000x1500 JPEG: {master_peak} bytes");
     let pixels = noisy(1000, 1500);
@@ -570,6 +548,7 @@ fn rendering_a_poster_measures_its_peak_memory() {
             rgba8(&pixels).view(),
             crate::media::images::encode_policy::POSTER_AVIF_SPEED,
             crate::media::images::encode_policy::POSTER_AVIF_QUALITY,
+            scryer_image_processing::codec::avif::pool_threads(),
         )
     })
     .expect("encode");
@@ -605,7 +584,7 @@ fn masters_are_avif_within_the_bounds_and_never_enlarged() {
         let master = encode_master(&poster(ImageFormat::Png, width, height)).expect("master");
         assert_eq!(image::guess_format(&master).unwrap(), ImageFormat::Avif);
         assert!(!has_marker(&master), "a master never carries a marker");
-        let picture = scryer_image_processing::codec::avif_decode::decode_avif(&master, u64::MAX)
+        let picture = scryer_image_processing::codec::avif_decode::read_avif(&master, u64::MAX)
             .expect("decode master");
         assert_eq!(
             (picture.width(), picture.height()),
@@ -800,7 +779,7 @@ async fn pushed_copies_carry_the_marker_in_every_format() {
             Some("input-7"),
             "{format:?}"
         );
-        let decoded = image::load_from_memory(&bytes).unwrap();
+        let decoded = crate::test_jpeg::load(&bytes).unwrap();
         assert_eq!((decoded.width(), decoded.height()), (1000, 1500));
     }
     assert!(
@@ -1045,7 +1024,7 @@ fn a_dated_episode_overlay_is_drawn_as_its_pushed_badge() {
             PushImageFormat::Png,
         )
         .expect("pushed badge");
-    let pushed = image::load_from_memory(&pushed).unwrap().to_rgba8();
+    let pushed = crate::test_jpeg::load(&pushed).unwrap().to_rgba8();
     assert_eq!(pushed.dimensions(), (stored.width(), stored.height()));
     assert!(pushed.as_raw() == stored.as_bytes(), "the same pixels");
 }
@@ -1241,7 +1220,7 @@ fn preview_draws_on_the_placeholder_without_a_marker() {
         "previews are never stored, so carry no marker"
     );
     assert_eq!(image::guess_format(&jpeg).unwrap(), ImageFormat::WebP);
-    let image = image::load_from_memory(&jpeg).unwrap().to_rgb8();
+    let image = crate::test_jpeg::load(&jpeg).unwrap().to_rgb8();
     assert_eq!(image.dimensions(), (PREVIEW_WIDTH, PREVIEW_HEIGHT));
     // viewBox (500, 750) is preview pixel (250, 375): the block covers the
     // top-left quarter and nothing else.
@@ -1273,7 +1252,7 @@ fn a_preview_layer_is_a_transparent_webp_of_the_template_alone() {
 
     assert_eq!(image::guess_format(&webp).unwrap(), ImageFormat::WebP);
     assert!(!has_marker(&webp), "previews are never stored");
-    let image = image::load_from_memory(&webp).unwrap();
+    let image = crate::test_jpeg::load(&webp).unwrap();
     assert!(
         image.color().has_alpha(),
         "the editor stacks the layer over a poster, so it keeps its alpha"
@@ -1295,7 +1274,7 @@ fn a_preview_layer_is_a_transparent_webp_of_the_template_alone() {
     let empty = OverlayRenderer::new()
         .render_preview_layer(&preview_template(), COUNTDOWN_TEMPLATE, &empty_values())
         .expect("layer");
-    let empty = image::load_from_memory(&empty).unwrap().to_rgba8();
+    let empty = crate::test_jpeg::load(&empty).unwrap().to_rgba8();
     assert!(empty.pixels().all(|pixel| pixel.0[3] == 0));
 }
 
@@ -1309,7 +1288,7 @@ fn preview_skips_elements_whose_sample_value_is_unset() {
             &empty_values(),
         )
         .expect("preview");
-    let image = image::load_from_memory(&jpeg).unwrap().to_rgb8();
+    let image = crate::test_jpeg::load(&jpeg).unwrap().to_rgb8();
     assert!(
         image
             .get_pixel(100, 100)
@@ -1330,7 +1309,7 @@ fn preview_crops_a_library_poster_to_the_template_shape() {
             &empty_values(),
         )
         .expect("preview");
-    let image = image::load_from_memory(&jpeg).unwrap();
+    let image = crate::test_jpeg::load(&jpeg).unwrap();
     assert_eq!(
         (image.width(), image.height()),
         (PREVIEW_WIDTH, PREVIEW_HEIGHT)
@@ -1347,7 +1326,7 @@ fn preview_falls_back_to_the_placeholder_for_an_unreadable_poster() {
             &empty_values(),
         )
         .expect("an unreadable background must not fail the preview");
-    let image = image::load_from_memory(&jpeg).unwrap();
+    let image = crate::test_jpeg::load(&jpeg).unwrap();
     assert_eq!(
         (image.width(), image.height()),
         (PREVIEW_WIDTH, PREVIEW_HEIGHT)
@@ -1602,7 +1581,7 @@ fn fitted_text_stays_inside_its_box_when_rendered() {
             &values(&[("edition_label", "DIRECTOR'S CUT EXTENDED")]),
         )
         .expect("preview");
-    let image = image::load_from_memory(&jpeg).unwrap().to_rgb8();
+    let image = crate::test_jpeg::load(&jpeg).unwrap().to_rgb8();
     let red = |pixel: &image::Rgb<u8>| pixel.0[0] > 200 && pixel.0[1] < 80 && pixel.0[2] < 80;
     let mut inside = 0;
     for (x, y, pixel) in image.enumerate_pixels() {
@@ -1626,7 +1605,7 @@ fn render_collection(logo: Option<&str>, custom: Option<&[u8]>, text: &str) -> i
     let png = OverlayRenderer::new()
         .render_collection_poster([0x7a, 0x62, 0x00], logo, custom, text, PushImageFormat::Png)
         .unwrap();
-    image::load_from_memory(&png).unwrap().to_rgb8()
+    crate::test_jpeg::load(&png).unwrap().to_rgb8()
 }
 
 /// A wide red logo on a transparent background, as a PNG.
@@ -1987,7 +1966,7 @@ fn a_format_logo_is_drawn_where_its_label_was() {
             &values(&[("audio_codec", "dtshd_ma"), ("audio_label", "DTS-HD MA")]),
         )
         .expect("preview");
-    let image = image::load_from_memory(&jpeg).unwrap().to_rgb8();
+    let image = crate::test_jpeg::load(&jpeg).unwrap().to_rgb8();
     let (width, height) = image.dimensions();
     let red = |pixel: &image::Rgb<u8>| pixel.0[0] > 180 && pixel.0[1] < 90 && pixel.0[2] < 90;
     let (mut inside, mut left, mut right) = (0, u32::MAX, 0);
@@ -2180,8 +2159,14 @@ fn measured_source(translucent: bool) -> Vec<u8> {
 fn measure_a_full_poster_render() {
     use crate::media::images::encode_policy::{POSTER_AVIF_QUALITY, POSTER_AVIF_SPEED};
     use crate::media::images::processor::artwork_pool;
-    let encode =
-        |image: &Rgba8| artwork::encode_avif(image.view(), POSTER_AVIF_SPEED, POSTER_AVIF_QUALITY);
+    let encode = |image: &Rgba8| {
+        artwork::encode_avif(
+            image.view(),
+            POSTER_AVIF_SPEED,
+            POSTER_AVIF_QUALITY,
+            scryer_image_processing::codec::avif::pool_threads(),
+        )
+    };
     const RUNS: usize = 5;
     let renderer = OverlayRenderer::new();
     let values = sample_fields();
@@ -2324,13 +2309,13 @@ fn thumbnails_are_small_lossy_webp_of_each_shape_with_the_badges_drawn() {
             .expect("thumbnail");
         assert!(is_lossy_webp(&drawn));
         assert!(!has_marker(&drawn), "thumbnails are never stored");
-        let image = image::load_from_memory(&drawn).unwrap();
+        let image = crate::test_jpeg::load(&drawn).unwrap();
         assert_eq!((image.width(), image.height()), size, "{shape:?}");
 
         let bare = renderer
             .render_thumbnail(template, countdown, &empty_values(), shape)
             .expect("bare thumbnail");
-        let bare = image::load_from_memory(&bare).unwrap();
+        let bare = crate::test_jpeg::load(&bare).unwrap();
         assert_ne!(
             image.to_rgb8().into_raw(),
             bare.to_rgb8().into_raw(),
@@ -2352,7 +2337,7 @@ fn episode_previews_are_landscape_lossy_webp() {
         )
         .expect("placeholder preview");
     assert!(is_lossy_webp(&placeholder));
-    let image = image::load_from_memory(&placeholder).unwrap();
+    let image = crate::test_jpeg::load(&placeholder).unwrap();
     assert_eq!(
         (image.width(), image.height()),
         (EPISODE_PREVIEW_WIDTH, EPISODE_PREVIEW_HEIGHT)
@@ -2364,7 +2349,7 @@ fn episode_previews_are_landscape_lossy_webp() {
         .render_episode_preview_still(&still)
         .expect("fitted still");
     assert!(is_lossy_webp(&fitted));
-    let image = image::load_from_memory(&fitted).unwrap();
+    let image = crate::test_jpeg::load(&fitted).unwrap();
     assert_eq!(
         (image.width(), image.height()),
         (EPISODE_PREVIEW_WIDTH, EPISODE_PREVIEW_HEIGHT)

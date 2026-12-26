@@ -78,7 +78,8 @@ class MatrixTests(unittest.TestCase):
 
     def test_exclusions_and_non_members(self):
         data = document(package("app"), package("xtask"), package("xtask-release"),
-                        package("xtask-support"), package("xtask-migrations"))
+                        package("xtask-support"), package("xtask-migrations"),
+                        package("xtask-trust-root"))
         data["packages"].append(package("external"))
         self.assertEqual([lane["package"] for lane in matrix(data)["include"]], ["app"])
 

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useFacets } from "@/lib/facets/use-facets";
 import type { CSSProperties } from "react";
 import {
   CircleAlert,
@@ -7,7 +8,7 @@ import {
   KeyRound,
   Pencil,
   Plus,
-  X,
+  CircleMinus,
 } from "lucide-react";
 
 import { AddNewButton } from "@/components/common/add-new-button";
@@ -24,6 +25,7 @@ import type {
   UseExternalImportSetupReturn,
 } from "@/lib/hooks/use-external-import-setup";
 import { LoadingMark } from "@/components/common/loading-mark";
+import { focusesFieldOnOpen } from "@/lib/utils/open-focus";
 
 interface SetupImportConnectViewProps {
   wizard: UseExternalImportSetupReturn;
@@ -32,7 +34,7 @@ interface SetupImportConnectViewProps {
 
 interface KindColumn {
   kind: ImportInstanceKind;
-  /** Brand-ish heading accent for the product column (design spec §3). */
+  /** Brand-ish heading accent for the product column. */
   /** Literal brand product name (acceptable per task — these are brand names). */
   productName: string;
   urlPlaceholder: string;
@@ -67,7 +69,7 @@ const FIELD_LABEL_STYLE: CSSProperties = {
 };
 
 const MONO_INPUT_CLASS =
-  "h-[38px] rounded-md font-[family-name:var(--font-code)] text-[12.5px] text-[var(--scry-ink2)]";
+  "h-[38px] pointer-coarse:h-10 rounded-md font-[family-name:var(--font-code)] text-[12.5px] text-[var(--scry-ink2)]";
 
 export function SetupImportConnectView({
   wizard,
@@ -82,6 +84,23 @@ export function SetupImportConnectView({
     verifyInstance,
     connectionReady,
   } = wizard;
+
+  // Sonarr feeds Series and Anime, Radarr feeds Movies. A product whose media
+  // types are all turned off is not offered, unless a connection to it was
+  // already entered.
+  const { isVisible } = useFacets();
+  const shownColumns = KIND_COLUMNS.filter((column) => {
+    const offered =
+      column.kind === "SONARR"
+        ? isVisible("SERIES") || isVisible("ANIME")
+        : column.kind === "RADARR"
+          ? isVisible("MOVIE")
+          : true;
+    return (
+      offered ||
+      instancesByKind(column.kind).some((inst) => inst.baseUrl.trim() !== "")
+    );
+  });
 
   /** Fire verification on blur of URL/key — only when the connection is ready. */
   const handleVerifyBlur = (inst: ImportInstance) => {
@@ -110,28 +129,30 @@ export function SetupImportConnectView({
       ) : null}
       <div
         data-r="conngrid"
-        className="grid items-start gap-4"
-        style={{
-          marginTop: 26,
-          gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-        }}
+        className="grid items-start gap-4 max-sm:gap-6 sm:[grid-template-columns:repeat(var(--import-columns),minmax(0,1fr))]"
+        style={
+          {
+            marginTop: 26,
+            "--import-columns": shownColumns.length,
+          } as CSSProperties
+        }
       >
-        {KIND_COLUMNS.map((column) => {
+        {shownColumns.map((column) => {
           const instances = instancesByKind(column.kind);
           return (
             <div
               key={column.kind}
-              className="flex flex-col gap-3"
+              className="flex min-w-0 flex-col gap-3"
               data-slot="import-connect-column"
               data-kind={column.kind}
             >
-              {/* Column header — product logo + name (design spec §3). */}
-              <div className="flex flex-col items-center gap-2.5 text-center">
+              {/* Column header — product logo + name. */}
+              <div className="flex items-center gap-2.5 text-center sm:flex-col">
                 <img
                   src={productLogoUrl(column.kind) ?? undefined}
                   alt=""
                   aria-hidden
-                  style={{ width: 64, height: 64, objectFit: "contain" }}
+                  className="size-10 object-contain sm:size-16"
                 />
                 <span
                   style={{
@@ -237,7 +258,7 @@ function InstanceCard({
       }}
     >
       {/* Top row: status dot + name (+ rename) + remove. */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 pointer-coarse:gap-5">
         <span
           aria-hidden
           style={{
@@ -251,7 +272,7 @@ function InstanceCard({
         />
         {editingName ? (
           <Input
-            autoFocus
+            autoFocus={focusesFieldOnOpen()}
             value={inst.name}
             placeholder={t("setup.instanceName")}
             onChange={(e) => onName(e.target.value)}
@@ -261,7 +282,7 @@ function InstanceCard({
                 e.currentTarget.blur();
               }
             }}
-            className="h-7 flex-1 rounded-md text-[13.5px] font-semibold text-[var(--scry-ink2)]"
+            className="h-7 pointer-coarse:h-10 flex-1 rounded-md text-[13.5px] font-semibold text-[var(--scry-ink2)]"
             style={{
               border: "1px solid var(--scry-accent)",
               background: "var(--scry-chip)",
@@ -300,13 +321,13 @@ function InstanceCard({
           tone="delete"
           className="ml-auto h-[26px] w-[26px] flex-none rounded-[7px] text-[var(--scry-faint)] hover:text-[var(--scry-danger-text-soft)]"
         >
-          <X className="h-3.5 w-3.5" />
+          <CircleMinus className="h-3.5 w-3.5" />
         </IconButton>
       </div>
 
       {/* URL field. */}
       <div>
-        <label style={FIELD_LABEL_STYLE}>URL</label>
+        <label style={FIELD_LABEL_STYLE}>{t("setup.importInstanceUrl")}</label>
         <Input
           id={fieldId("url")}
           value={inst.baseUrl}
@@ -321,7 +342,7 @@ function InstanceCard({
 
       {/* API Key field. */}
       <div>
-        <div className="mb-[5px] flex items-center justify-between gap-3">
+        <div className="mb-[5px] flex items-center justify-between gap-3 pointer-coarse:mt-4 pointer-coarse:mb-3">
           <label style={{ ...FIELD_LABEL_STYLE, marginBottom: 0 }}>
             {t("apiExplorer.apiKey")}
           </label>
@@ -330,7 +351,7 @@ function InstanceCard({
               href={apiKeyHelpUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline"
+              className="touch-target inline-flex items-center gap-1 text-[11px] text-primary hover:underline"
             >
               {t("setup.findApiKey")}
               <ExternalLink className="h-3 w-3" />

@@ -41,7 +41,7 @@ impl AppUseCase {
                     self.services
                         .library
                         .media_files
-                        .get_media_file_by_id(id)
+                        .get_media_file_summary_by_id(id)
                         .await?
                         .ok_or_else(|| {
                             AppError::not_found_reason(
@@ -59,7 +59,7 @@ impl AppUseCase {
                         .await?
                         .ok_or_else(|| {
                             AppError::not_found_reason(
-                                crate::error_reasons::catalog::EPISODE_NOT_FOUND,
+                                crate::CatalogReason::EpisodeNotFound,
                                 "selected episode",
                             )
                         })?

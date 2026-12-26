@@ -64,10 +64,7 @@ impl PairFixture {
         let app = base.with_test_overrides(|services| services.with_media_files(media_files));
         // A delete reloads the actor's grants, so the administrator's are
         // stored as well as carried.
-        app.services
-            .catalog
-            .libraries
-            .set_app_permission_mask_for_user(&user.id, user.authorization.app)
+        set_test_app_permissions(&app, &user.id, user.authorization.app)
             .await
             .expect("store the administrator's permissions");
 
@@ -351,7 +348,7 @@ async fn linking_content_the_empty_title_marked_bad_places_nothing_and_records_n
 
     assert_eq!(
         refusal_code(&error),
-        Some(crate::error_reasons::media::IMPORT_MATCHES_BAD_FILE)
+        Some(crate::MediaReason::ImportMatchesBadFile.code())
     );
     assert!(fixture.files(&fixture.movie).await.is_empty());
     let entries = std::fs::read_dir(&fixture.movie_folder)
@@ -489,7 +486,7 @@ async fn linking_while_either_facet_is_off_is_refused() {
     let error = fixture.link().await.expect_err("a frozen facet is refused");
     assert_eq!(
         refusal_code(&error),
-        Some(crate::error_reasons::settings::FACET_DISABLED)
+        Some(crate::SettingsReason::FacetDisabled.code())
     );
     assert!(fixture.record().await.is_none());
 }
@@ -849,7 +846,7 @@ async fn a_follow_of_content_the_paired_title_marked_bad_places_nothing_and_brea
     assert_eq!(record.state, FilmFileLinkState::Broken);
     assert_eq!(
         record.reason.as_deref(),
-        Some(crate::error_reasons::media::IMPORT_MATCHES_BAD_FILE)
+        Some(crate::MediaReason::ImportMatchesBadFile.code())
     );
 }
 
@@ -1030,8 +1027,10 @@ impl PairFixture {
                     typed_confirmation: None,
                 }),
                 linked,
+                None,
             )
             .await
+            .map(|_| ())
     }
 
     async fn title_exists(&self, title: &Title) -> bool {
@@ -1043,6 +1042,52 @@ impl PairFixture {
             .await
             .expect("load title")
             .is_some()
+    }
+}
+
+/// Two titles name the film; each follows its own name under the Stop default.
+#[tokio::test]
+async fn deleting_one_name_of_a_shared_film_stops_monitoring_that_side_only() {
+    for (series_side, both) in [(true, false), (false, false), (true, true), (false, true)] {
+        let case = format!("series side: {series_side}, both names: {both}");
+        let fixture = PairFixture::new().await;
+        let (series_id, _, movie_id, _) = linked_pair(&fixture).await;
+        let (chosen, other) = if series_side {
+            (&series_id, &movie_id)
+        } else {
+            (&movie_id, &series_id)
+        };
+        let choice = if both {
+            both_names(other, fixture.file_fingerprint(other).await)
+        } else {
+            this_name_only()
+        };
+        fixture
+            .delete_file(chosen, choice)
+            .await
+            .expect("delete the name");
+
+        let link = fixture
+            .app
+            .services
+            .catalog
+            .shows
+            .get_series_movie_link_by_id(&fixture.link.id)
+            .await
+            .expect("read the series movie")
+            .expect("the series movie stays");
+        assert_eq!(link.monitored, !(series_side || both), "{case}");
+        assert_eq!(
+            title_by_id(&fixture.app, &fixture.movie.id).await.monitored,
+            series_side && !both,
+            "{case}"
+        );
+        assert!(
+            title_by_id(&fixture.app, &fixture.series.id)
+                .await
+                .monitored,
+            "{case}"
+        );
     }
 }
 
@@ -1234,6 +1279,10 @@ async fn deleting_the_series_with_both_names_removes_only_the_movie_titles_film_
     assert_eq!(
         std::fs::read(&extra_path).expect("read the extra"),
         b"Featurettes/Synthetic.Featurette.mkv"
+    );
+    assert!(
+        title_by_id(&fixture.app, &fixture.movie.id).await.monitored,
+        "deleting a whole title leaves the other title's monitoring alone"
     );
     assert!(fixture.record().await.is_none(), "the pair is cleared");
 }
@@ -1769,7 +1818,7 @@ async fn a_batch_file_delete_refuses_a_shared_film_file_and_removes_nothing() {
 
     let error = fixture
         .app
-        .delete_preapproved_media_file(&fixture.user, &series_id, true)
+        .delete_preapproved_media_file(&fixture.user, &series_id, &[], true)
         .await
         .expect_err("a batch carries no shared-film choice");
     assert_eq!(refusal_code(&error), Some(reason::DELETE_CHOICE_REQUIRED));
@@ -1777,6 +1826,96 @@ async fn a_batch_file_delete_refuses_a_shared_film_file_and_removes_nothing() {
     assert!(movie_path.exists());
     assert_eq!(fixture.files(&fixture.series).await.len(), 1);
     assert_eq!(fixture.files(&fixture.movie).await.len(), 1);
+}
+
+#[tokio::test]
+async fn a_bulk_delete_of_chosen_files_leaves_a_shared_film_file_alone() {
+    let fixture = PairFixture::new().await;
+    let (series_id, series_path, movie_id, movie_path) = linked_pair(&fixture).await;
+    let extra_path = fixture.series_folder.join("Quillwater.Harbour.extra.mkv");
+    std::fs::write(&extra_path, b"extra").expect("write the extra file");
+    let extra_id = fixture
+        .app
+        .services
+        .library
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: fixture.series.id.clone(),
+            file_path: extra_path.to_string_lossy().into_owned(),
+            size_bytes: 5,
+            role: MediaFileRole::Primary,
+            ..Default::default()
+        })
+        .await
+        .expect("catalog the extra file");
+    let chosen = vec![series_id.clone(), extra_id.clone()];
+
+    let preview = fixture
+        .app
+        .preview_delete_media_files(&fixture.user, &chosen)
+        .await
+        .expect("preview the choice");
+    let shared = preview
+        .items
+        .iter()
+        .find(|item| item.file_id == series_id)
+        .expect("the film is previewed");
+    assert_eq!(
+        shared.exclusion,
+        Some(crate::MediaFileDeletionExclusion::SharedWithAnotherTitle)
+    );
+    assert!(shared.preview.is_none());
+
+    // From disk, and then the same film by its catalog record alone.
+    let accepted = fixture
+        .app
+        .start_delete_media_files_job(
+            &fixture.user,
+            &chosen,
+            true,
+            Some(DeleteExecutionConfirmation {
+                preview_fingerprint: preview.preview.fingerprint,
+                typed_confirmation: None,
+            }),
+            crate::MediaFileDisposal::Permanent,
+            None,
+        )
+        .await
+        .expect("the other file is accepted");
+    assert_eq!(accepted.accepted_file_ids, vec![extra_id]);
+    assert_eq!(accepted.excluded.len(), 1);
+    assert_eq!(accepted.excluded[0].file_id, series_id);
+    wait_for("the extra file to go", || async {
+        (fixture.files(&fixture.series).await.len() == 1).then_some(())
+    })
+    .await;
+    assert!(!extra_path.exists());
+    for film in [series_id, movie_id] {
+        let error = fixture
+            .app
+            .start_delete_media_files_job(
+                &fixture.user,
+                &[film],
+                false,
+                None,
+                crate::MediaFileDisposal::Permanent,
+                None,
+            )
+            .await
+            .expect_err("only the shared film is named");
+        assert_eq!(
+            refusal_code(&error),
+            Some(crate::MediaFileRequestRefusal::NoFileDeletable.as_str())
+        );
+    }
+    assert_eq!(std::fs::read(&series_path).expect("read"), b"one film");
+    assert_eq!(std::fs::read(&movie_path).expect("read"), b"one film");
+    assert_eq!(fixture.files(&fixture.series).await.len(), 1);
+    assert_eq!(fixture.files(&fixture.movie).await.len(), 1);
+    assert_eq!(
+        fixture.record().await.map(|record| record.state),
+        Some(FilmFileLinkState::Linked)
+    );
 }
 
 #[tokio::test]

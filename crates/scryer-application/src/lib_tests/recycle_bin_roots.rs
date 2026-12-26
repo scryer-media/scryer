@@ -41,31 +41,18 @@ impl LibraryRepository for UnreadableLibraryRepo {
     async fn delete_library(&self, _library_id: &str) -> AppResult<bool> {
         Err(unreadable())
     }
-    async fn app_permission_mask_for_user(&self, _user_id: &str) -> AppResult<AppPermissionMask> {
-        Err(unreadable())
-    }
-    async fn set_app_permission_mask_for_user(
-        &self,
-        _user_id: &str,
-        _permissions: AppPermissionMask,
-    ) -> AppResult<()> {
-        Err(unreadable())
-    }
-    async fn permission_masks_for_user(&self, _user_id: &str) -> AppResult<Vec<LibraryGrant>> {
-        Err(unreadable())
-    }
-    async fn set_grants_for_user(
-        &self,
-        _user_id: &str,
-        _grants: Vec<LibraryGrant>,
-    ) -> AppResult<()> {
-        Err(unreadable())
-    }
     async fn title_library_id(&self, _title_id: &str) -> AppResult<Option<String>> {
         Err(unreadable())
     }
 
     async fn root_title_counts(&self) -> AppResult<std::collections::HashMap<String, i64>> {
+        Err(unreadable())
+    }
+
+    async fn unreadable_title_counts_by_root(
+        &self,
+        _library_id: &str,
+    ) -> AppResult<std::collections::HashMap<String, i64>> {
         Err(unreadable())
     }
 }
@@ -145,6 +132,13 @@ fn removal_manifest(source: &Path) -> crate::recycle_bin::RecycleManifest {
         media_row: None,
         link_target: None,
     }
+}
+
+/// Root changes any folder, so one locked by its mode would refuse nothing.
+#[cfg(unix)]
+fn runs_as_root() -> bool {
+    // SAFETY: geteuid has no preconditions.
+    unsafe { libc::geteuid() == 0 }
 }
 
 fn assert_untouched(path: &Path, content: &str) {
@@ -398,30 +392,19 @@ impl LibraryRepository for LibraryReadFailsAfterFirstList {
     async fn delete_library(&self, library_id: &str) -> AppResult<bool> {
         self.inner.delete_library(library_id).await
     }
-    async fn app_permission_mask_for_user(&self, user_id: &str) -> AppResult<AppPermissionMask> {
-        self.inner.app_permission_mask_for_user(user_id).await
-    }
-    async fn set_app_permission_mask_for_user(
-        &self,
-        user_id: &str,
-        permissions: AppPermissionMask,
-    ) -> AppResult<()> {
-        self.inner
-            .set_app_permission_mask_for_user(user_id, permissions)
-            .await
-    }
-    async fn permission_masks_for_user(&self, user_id: &str) -> AppResult<Vec<LibraryGrant>> {
-        self.inner.permission_masks_for_user(user_id).await
-    }
-    async fn set_grants_for_user(&self, user_id: &str, grants: Vec<LibraryGrant>) -> AppResult<()> {
-        self.inner.set_grants_for_user(user_id, grants).await
-    }
     async fn title_library_id(&self, title_id: &str) -> AppResult<Option<String>> {
         self.inner.title_library_id(title_id).await
     }
 
     async fn root_title_counts(&self) -> AppResult<std::collections::HashMap<String, i64>> {
         self.inner.root_title_counts().await
+    }
+
+    async fn unreadable_title_counts_by_root(
+        &self,
+        library_id: &str,
+    ) -> AppResult<std::collections::HashMap<String, i64>> {
+        self.inner.unreadable_title_counts_by_root(library_id).await
     }
 }
 
@@ -934,10 +917,7 @@ async fn title_delete_rechecks_revoked_permissions_before_purging_files() {
     fixture.seed_bin(&bin).await;
     let app = fixture.with_bin_setting(None);
     // The request actor still carries its old administrator projection.
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&fixture.user.id, AppPermissionMask::NONE)
+    set_test_app_permissions(&app, &fixture.user.id, AppPermissionMask::NONE)
         .await
         .unwrap();
     let before = snapshot_tree(&bin);
@@ -1822,6 +1802,241 @@ fn bin_contents(bin: &Path) -> Vec<(String, Option<Vec<u8>>, Option<String>)> {
     contents
 }
 
+/// An expired entry that cannot be removed is left in place, and the other
+/// expired entries of its bin are still purged and counted. Nothing that is
+/// not due goes with them.
+#[cfg(unix)]
+#[tokio::test]
+async fn housekeeping_purges_past_an_expired_entry_it_cannot_remove() {
+    use std::os::unix::fs::PermissionsExt;
+
+    if runs_as_root() {
+        return;
+    }
+    let fixture = TitleDeleteFixture::new().await;
+    let root = fixture.fixture.root_a();
+    let bin = root.join(".scryer-recycle");
+    let title_id = fixture.kept.id.clone();
+    let days_ago = |days| (Utc::now() - chrono::Duration::days(days)).to_rfc3339();
+    // A bin is read in directory order, which the filesystem picks. The stuck
+    // entry sits between the others in age and in name, and the count below
+    // holds for any other order too: a pass the entry ends reports nothing
+    // purged, even when the others went before it.
+    let newer = seed_entry(&bin, &root, &title_id, "synthetic-newer", |manifest| {
+        manifest.recycled_at = days_ago(50);
+    })
+    .await;
+    let stuck = seed_entry(&bin, &root, &title_id, "synthetic-stuck", |manifest| {
+        manifest.recycled_at = days_ago(60);
+    })
+    .await;
+    let older = seed_entry(&bin, &root, &title_id, "synthetic-older", |manifest| {
+        manifest.recycled_at = days_ago(70);
+    })
+    .await;
+    let not_due = seed_entry(&bin, &root, &title_id, "synthetic-not-due", |_| {}).await;
+    std::fs::write(bin.join("unrelated.txt"), "unrelated bin content").unwrap();
+    let stuck_before = snapshot_tree(&stuck);
+    let not_due_before = snapshot_tree(&not_due);
+    let app = fixture.with_bin_setting(None);
+
+    // The entry directory refuses changes, so nothing in it can be removed.
+    std::fs::set_permissions(&stuck, std::fs::Permissions::from_mode(0o555)).unwrap();
+    let purged = app.purge_recycle_bins_for_housekeeping().await;
+    std::fs::set_permissions(&stuck, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    assert_eq!(purged, 2, "both removable expired entries are counted");
+    assert!(!newer.exists());
+    assert!(!older.exists());
+    assert_eq!(snapshot_tree(&stuck), stuck_before);
+    assert_eq!(snapshot_tree(&not_due), not_due_before);
+    assert_untouched(&bin.join("unrelated.txt"), "unrelated bin content");
+
+    assert_eq!(
+        app.purge_recycle_bins_for_housekeeping().await,
+        1,
+        "a later pass takes the entry once it can be removed"
+    );
+    assert!(!stuck.exists());
+    assert_eq!(snapshot_tree(&not_due), not_due_before);
+}
+
+/// An entry that cannot be removed holds back no other title's record. Of two
+/// deleted titles sharing a bin with a living title's stuck entry, the one
+/// whose entries are all gone is cleared, and the one with an entry left stays
+/// recorded until a later pass takes it.
+#[cfg(unix)]
+#[tokio::test]
+async fn housekeeping_keeps_only_the_record_of_a_title_with_an_entry_left() {
+    use std::os::unix::fs::PermissionsExt;
+
+    if runs_as_root() {
+        return;
+    }
+    let fixture = TitleDeleteFixture::new().await;
+    let root = fixture.fixture.root_a();
+    let bin = root.join(".scryer-recycle");
+    let held_folder = root.join("Synthetic Held Feature (2003)");
+    std::fs::create_dir_all(&held_folder).unwrap();
+    let held = create_movie_title_with_folder(
+        &fixture.app,
+        &fixture.user,
+        "Synthetic Held Feature",
+        &held_folder,
+    )
+    .await;
+    let cleared = fixture.deleted.id.clone();
+    let living = fixture.kept.id.clone();
+
+    let cleared_entry = seed_entry(&bin, &root, &cleared, "synthetic-cleared", |_| {}).await;
+    let living_stuck = seed_entry(&bin, &root, &living, "synthetic-stuck", |manifest| {
+        manifest.recycled_at = (Utc::now() - chrono::Duration::days(60)).to_rfc3339();
+    })
+    .await;
+    let held_free = seed_entry(&bin, &root, &held.id, "synthetic-held-free", |_| {}).await;
+    let held_stuck = seed_entry(&bin, &root, &held.id, "synthetic-held-stuck", |_| {}).await;
+    let living_recent = seed_entry(&bin, &root, &living, "synthetic-recent", |_| {}).await;
+    std::fs::write(bin.join("unrelated.txt"), "unrelated bin content").unwrap();
+    let stays = [&living_stuck, &held_stuck, &living_recent];
+    let before = stays.map(|entry| snapshot_tree(entry));
+
+    let app = fixture.with_bin_setting(None);
+    for title_id in [&cleared, &held.id] {
+        app.delete_title(&fixture.user, title_id, false, None)
+            .await
+            .unwrap();
+    }
+    let mut recorded = recorded_recycle_purges(&app).await;
+    recorded.sort();
+    let mut both = vec![cleared.clone(), held.id.clone()];
+    both.sort();
+    assert_eq!(recorded, both);
+
+    let stuck = [&living_stuck, &held_stuck];
+    for entry in stuck {
+        std::fs::set_permissions(entry, std::fs::Permissions::from_mode(0o555)).unwrap();
+    }
+    let purged = app.purge_recycle_bins_for_housekeeping().await;
+    for entry in stuck {
+        std::fs::set_permissions(entry, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    assert_eq!(purged, 2);
+    assert!(!cleared_entry.exists());
+    assert!(!held_free.exists());
+    assert_eq!(stays.map(|entry| snapshot_tree(entry)), before);
+    assert_untouched(&bin.join("unrelated.txt"), "unrelated bin content");
+    assert_eq!(
+        recorded_recycle_purges(&app).await,
+        vec![held.id.clone()],
+        "only the title with an entry left stays recorded"
+    );
+
+    assert_eq!(app.purge_recycle_bins_for_housekeeping().await, 2);
+    assert!(!living_stuck.exists());
+    assert!(!held_stuck.exists());
+    assert_eq!(snapshot_tree(&living_recent), before[2]);
+    assert_untouched(&bin.join("unrelated.txt"), "unrelated bin content");
+    assert!(recorded_recycle_purges(&app).await.is_empty());
+}
+
+/// Entries that fail to purge, of a recorded deleted title and of a living
+/// one alike, and entries quarantined by validation share one bound on the
+/// warnings a pass logs for their bin. Every entry is still handled.
+#[cfg(unix)]
+#[tokio::test]
+async fn housekeeping_bounds_its_warnings_about_one_bin() {
+    use std::os::unix::fs::PermissionsExt;
+
+    if runs_as_root() {
+        return;
+    }
+    let fixture = TitleDeleteFixture::new().await;
+    let root = fixture.fixture.root_a();
+    let bin = root.join(".scryer-recycle");
+    let long_ago = (Utc::now() - chrono::Duration::days(60)).to_rfc3339();
+    let mut stuck = Vec::new();
+    let mut unsafe_upgrades = Vec::new();
+    for index in 0..5 {
+        for (title_id, name) in [(&fixture.deleted.id, "deleted"), (&fixture.kept.id, "kept")] {
+            let name = format!("synthetic-{name}-{index}");
+            stuck.push(
+                seed_entry(&bin, &root, title_id, &name, |manifest| {
+                    manifest.recycled_at = long_ago.clone();
+                })
+                .await,
+            );
+        }
+        let name = format!("synthetic-upgraded-{index}");
+        unsafe_upgrades.push(
+            seed_entry(&bin, &root, &fixture.kept.id, &name, |manifest| {
+                manifest.recycled_at = long_ago.clone();
+                manifest.reason = "upgrade_replaced".to_string();
+            })
+            .await,
+        );
+    }
+    let stuck_before = stuck
+        .iter()
+        .map(|entry| snapshot_tree(entry))
+        .collect::<Vec<_>>();
+    let app = fixture.with_bin_setting(None);
+    app.delete_title(&fixture.user, &fixture.deleted.id, false, None)
+        .await
+        .unwrap();
+
+    for entry in &stuck {
+        std::fs::set_permissions(entry, std::fs::Permissions::from_mode(0o555)).unwrap();
+    }
+    let captured = super::security_auth::CapturedEvents::default();
+    // The test runtime is single-threaded, so the thread-local default
+    // subscriber sees every event the pass emits.
+    let guard = tracing::subscriber::set_default(captured.clone());
+    let purged = app.purge_recycle_bins_for_housekeeping().await;
+    drop(guard);
+    for entry in &stuck {
+        std::fs::set_permissions(entry, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    assert_eq!(purged, 0);
+    let events = captured.0.lock().unwrap().clone();
+    let logged = |message: &str| {
+        events
+            .iter()
+            .filter(|fields| fields.get("message").is_some_and(|text| text == message))
+            .collect::<Vec<_>>()
+    };
+    let named = [
+        "cannot purge title recycle entry",
+        "failed to purge an expired recycle entry",
+        "quarantining recycle entry that failed purge validation",
+    ]
+    .map(|message| logged(message).len());
+    assert_eq!(named.iter().sum::<usize>(), 10, "{named:?}");
+    let summary = logged("more recycle purge warnings were raised than were logged");
+    assert_eq!(summary.len(), 1);
+    assert_eq!(summary[0].get("unlogged").map(String::as_str), Some("5"));
+
+    let stuck_after = stuck
+        .iter()
+        .map(|entry| snapshot_tree(entry))
+        .collect::<Vec<_>>();
+    assert_eq!(stuck_after, stuck_before);
+    for entry in &unsafe_upgrades {
+        let manifest: crate::recycle_bin::RecycleManifest =
+            serde_json::from_slice(&std::fs::read(entry.join("manifest.json")).unwrap()).unwrap();
+        assert_eq!(
+            manifest.status.as_deref(),
+            Some(crate::recycle_bin::RECYCLE_STATUS_QUARANTINED),
+            "an entry is quarantined whether or not its warning was logged"
+        );
+    }
+    assert_eq!(
+        recorded_recycle_purges(&app).await,
+        vec![fixture.deleted.id.clone()]
+    );
+}
+
 /// One housekeeping pass after a title delete purges exactly the deleted
 /// title's free entries in its own library's bins. The bins hold, for the
 /// deleted title, a plain removal, an upgrade whose replacement row is gone,
@@ -2280,10 +2495,7 @@ async fn restoring_a_file_marked_bad_needs_confirmation_and_clears_the_mark() {
     let AppError::ValidationRefused { reason, facts, .. } = &refusal else {
         panic!("expected a coded refusal, got {refusal:?}");
     };
-    assert_eq!(
-        *reason,
-        crate::error_reasons::media::RESTORE_MATCHES_BAD_FILE
-    );
+    assert_eq!(*reason, crate::MediaReason::RestoreMatchesBadFile.code());
     assert_eq!(
         facts,
         &vec![crate::RefusalFact::new(
@@ -3673,4 +3885,108 @@ async fn a_replacement_reopens_the_reported_episode_of_a_long_series() {
         .expect("replacement");
 
     assert_eq!(outcome, scryer_domain::MediaIssueExecutionStatus::Searching);
+}
+
+/// A movie is wanted as a whole title. A series or anime is wanted by episode,
+/// so a scope that names none is not the reported file's.
+#[tokio::test]
+async fn a_replacement_reopens_a_whole_title_scope_for_a_movie_only() {
+    use scryer_domain::MediaIssueExecutionStatus::{NoEligibleRelease, Searching};
+
+    let report = DownloadCopyFixture::new().await.issue;
+    for (facet, expected) in [
+        (MediaFacet::Movie, Searching),
+        (MediaFacet::Series, NoEligibleRelease),
+        (MediaFacet::Anime, NoEligibleRelease),
+    ] {
+        let (app, user) = bootstrap();
+        let scopes = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+        let app = app
+            .with_test_overrides(|services| services.with_acquisition_scope_states(scopes.clone()));
+        let title = app
+            .add_title(
+                &user,
+                NewTitle {
+                    name: "Synthetic Reported Title".to_string(),
+                    facet: facet.clone(),
+                    monitored: true,
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("create title");
+        {
+            let mut store = scopes.store.lock().await;
+            store.clear();
+            let mut scope = episode_scope(&title.id, "unused", "2020-01-01T00:00:00Z");
+            scope.episode_id = None;
+            store.push(scope);
+        }
+        let issue = scryer_domain::MediaIssue {
+            library_id: title.library_id.clone(),
+            title_id: title.id.clone(),
+            ..report.clone()
+        };
+
+        let outcome = app
+            .queue_media_issue_replacement(&issue)
+            .await
+            .expect("replacement");
+        assert_eq!(outcome, expected, "{facet:?}");
+    }
+}
+
+/// Only an item of a title with episodes is linked to the episode it held.
+#[tokio::test]
+async fn a_recycled_item_names_its_episode_only_when_its_title_has_episodes() {
+    use crate::domain_events::{new_title_domain_event, title_context_snapshot};
+
+    for (facet, expected) in [
+        (MediaFacet::Movie, None),
+        (MediaFacet::Series, Some("episode-1")),
+        (MediaFacet::Anime, Some("episode-1")),
+    ] {
+        let harness = bootstrap_media_request_app();
+        let title = make_due_hydration_title("title-recycled", facet.clone(), 9080);
+        harness
+            .app
+            .append_domain_event(new_title_domain_event(
+                &harness.manager,
+                &title,
+                DomainEventPayload::MediaFileDeleted(scryer_domain::MediaFileDeletedEventData {
+                    title: title_context_snapshot(&title),
+                    media_updates: Vec::new(),
+                    file_id: Some("synthetic-file".to_string()),
+                    reason: scryer_domain::MediaFileDeletedReason::UpgradeCleanup,
+                    episode_ids: vec!["episode-1".to_string()],
+                    profile_slot: scryer_domain::ProfileSlot::main(),
+                }),
+            ))
+            .await
+            .expect("append event");
+        let mut items = [crate::RecycledItem {
+            id: "synthetic-item".to_string(),
+            original_path: "/synthetic/file.mkv".to_string(),
+            file_name: "file.mkv".to_string(),
+            size_bytes: 1,
+            title_id: Some(title.id.clone()),
+            title_name: Some(title.name.clone()),
+            title_facet: Some(facet.clone()),
+            episode_id: None,
+            original_file_id: Some("synthetic-file".to_string()),
+            replacement_file_id: None,
+            reason: "deleted".to_string(),
+            recycled_at: Utc::now().to_rfc3339(),
+            scheduled_deletion_at: Utc::now().to_rfc3339(),
+            media_root: "/synthetic".to_string(),
+            library_id: title.library_id.clone(),
+            library_name: "Synthetic".to_string(),
+        }];
+        harness
+            .app
+            .populate_recycled_item_episode_ids(&harness.manager, &mut items)
+            .await
+            .expect("episode ids");
+        assert_eq!(items[0].episode_id.as_deref(), expected, "{facet:?}");
+    }
 }

@@ -3,7 +3,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use scryer_application::subtitles::scoring::{
     MOVIE_WEIGHTS, SERIES_WEIGHTS, SubtitleScoreKind, compute_verified_score,
     normalized_score_percent,
@@ -16,6 +15,7 @@ use scryer_application::{
     RateLimitCooldownAction, SubtitleGenerationInput, SubtitleProviderClient,
     SubtitleProviderValidationResult, parse_release_metadata,
 };
+use scryer_codec::base64::STANDARD as BASE64;
 use scryer_domain::{PluginHostBindingId, SubtitleProviderConfig};
 use scryer_plugin_sdk::command::{
     PluginCommand, PluginCommandRequest, PluginCommandResult, PluginSubtitleCommand,
@@ -35,12 +35,23 @@ use crate::types::{
     SubtitleValidateConfigStatus, host_binding_to_domain,
 };
 use crate::wasmtime_host::command_host::CommandHost;
+use crate::wasmtime_host::held_payload::{HeldPayloads, PayloadError};
+use crate::wasmtime_host::held_payload_host::open_payloads;
 use crate::wasmtime_host::{SubtitleComponentInvocation, process_subtitle_component};
 
 const GENERATOR_MAX_INPUT_SIZE_BYTES: i64 = 512 * 1024 * 1024;
 const GENERATOR_MAX_DURATION_SECONDS: i64 = 4 * 60 * 60;
 const GUEST_INPUT_ROOT: &str = "/input";
+const GUEST_RESOURCE_ROOT: &str = "/resources";
 const SUBTITLE_PLUGIN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+/// A generate call reads a whole film or track, so it gets its own, far larger
+/// budget. The epoch deadline still interrupts a guest that runs past it.
+const SUBTITLE_GENERATE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30 * 60);
+
+/// A cleanup call runs every rule over a whole subtitle. The largest one a
+/// plugin accepts takes tens of seconds, so it gets far more than a catalog
+/// call.
+const SUBTITLE_CLEANUP_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5 * 60);
 
 pub struct WasmSubtitleClient {
     /// The spec every catalog invocation is instantiated from. Components are
@@ -61,7 +72,7 @@ pub struct WasmSubtitleClient {
 impl WasmSubtitleClient {
     #[cfg(test)]
     fn new_with_archive_provider(
-        wasm_bytes: Vec<u8>,
+        wasm_bytes: impl Into<Arc<Vec<u8>>>,
         descriptor: PluginDescriptor,
         config: SubtitleProviderConfig,
         host_bindings: HashMap<PluginHostBindingId, String>,
@@ -78,22 +89,24 @@ impl WasmSubtitleClient {
     }
 
     pub(crate) fn new_with_plugin_settings(
-        wasm_bytes: Vec<u8>,
+        wasm_bytes: impl Into<Arc<Vec<u8>>>,
         descriptor: PluginDescriptor,
         config: SubtitleProviderConfig,
         host_bindings: HashMap<PluginHostBindingId, String>,
         archive_provider: Option<Arc<dyn ArchiveExtractorPluginProvider>>,
         settings: std::collections::BTreeMap<String, String>,
     ) -> Result<Self, AppError> {
+        let wasm_bytes = wasm_bytes.into();
         let missing_host_bindings = missing_host_bindings(&descriptor, &host_bindings);
         let spec = build_subtitle_spec(
             &wasm_bytes,
             &descriptor,
             &config.config_json,
             &host_bindings,
-            None,
+            &[],
             archive_provider.clone(),
             &settings,
+            SUBTITLE_PLUGIN_TIMEOUT,
         )?;
         // Classify from the artifact, not the descriptor: a subtitle descriptor
         // is identical whether the artifact is a stale pre-component build or a
@@ -105,7 +118,7 @@ impl WasmSubtitleClient {
 
         Ok(Self {
             spec,
-            wasm_bytes: Arc::new(wasm_bytes),
+            wasm_bytes,
             descriptor,
             provider_name: config.provider_type,
             config_name: config.name,
@@ -149,11 +162,13 @@ impl WasmSubtitleClient {
         &self,
         spec: &PluginInstanceSpec,
         command: PluginSubtitleCommand,
+        payloads: &HeldPayloads,
         operation: &'static str,
     ) -> AppResult<PluginSubtitleCommandResult> {
         let response = process_subtitle_component(
             spec,
-            &PluginCommandRequest::new(PluginCommand::Subtitle(command)),
+            PluginCommandRequest::new(PluginCommand::Subtitle(command)),
+            payloads.clone(),
             SubtitleComponentInvocation {
                 plugin_id: &self.descriptor.id,
                 plugin_version: &self.descriptor.version,
@@ -168,6 +183,48 @@ impl WasmSubtitleClient {
                 self.descriptor.id
             ))),
         }
+    }
+
+    /// The store for one operation that has content.
+    fn held_payloads(
+        &self,
+        spec: &PluginInstanceSpec,
+        supplied_bytes: usize,
+    ) -> AppResult<HeldPayloads> {
+        open_payloads(&self.descriptor, &spec.command_host, supplied_bytes)
+    }
+}
+
+/// The content of a reply, which either carries it in base64 or names what the
+/// host holds. `payload` says which reply, for the error.
+fn reply_content(
+    content_base64: String,
+    held_content: Option<u32>,
+    payloads: &HeldPayloads,
+    payload: &str,
+) -> AppResult<Vec<u8>> {
+    match held_content {
+        None => BASE64.decode(content_base64).map_err(|_| {
+            AppError::Repository(format!(
+                "subtitle plugin returned invalid base64 {payload} payload"
+            ))
+        }),
+        Some(_) if !content_base64.is_empty() => Err(AppError::Repository(format!(
+            "subtitle plugin returned a {payload} payload both in the reply and on the host"
+        ))),
+        Some(id) => payloads.take(id).map(Vec::from).map_err(|error| {
+            AppError::Repository(match error {
+                PayloadError::NotAvailable => format!(
+                    "subtitle plugin left its {payload} payload on the host without declaring it"
+                ),
+                PayloadError::UnknownPayload
+                | PayloadError::ReadOnly
+                | PayloadError::TooLarge { .. }
+                | PayloadError::TooMany => {
+                    format!("subtitle plugin named a {payload} payload the host does not hold")
+                }
+            })
+        }),
     }
 }
 
@@ -245,7 +302,12 @@ impl SubtitleProviderClient for WasmSubtitleClient {
             include_machine_translated: query.include_machine_translated,
         };
         let result = self
-            .invoke_component(&self.spec, PluginSubtitleCommand::Search(request), "Search")
+            .invoke_component(
+                &self.spec,
+                PluginSubtitleCommand::Search(request),
+                &HeldPayloads::default(),
+                "Search",
+            )
             .await?;
         let PluginSubtitleCommandResult::Search(result) = result else {
             return Err(wrong_operation_error(&self.descriptor.id, "search"));
@@ -271,10 +333,12 @@ impl SubtitleProviderClient for WasmSubtitleClient {
             provider_file_id: provider_file_id.to_string(),
         };
 
+        let payloads = self.held_payloads(&self.spec, 0)?;
         let result = self
             .invoke_component(
                 &self.spec,
                 PluginSubtitleCommand::Download(request),
+                &payloads,
                 "Download",
             )
             .await?;
@@ -285,11 +349,12 @@ impl SubtitleProviderClient for WasmSubtitleClient {
             decode_component_result(result, EXPORT_SUBTITLE_DOWNLOAD)?;
 
         Ok(SubtitleFile {
-            content: BASE64.decode(response.content_base64).map_err(|error| {
-                AppError::Repository(format!(
-                    "subtitle plugin returned invalid base64 download payload: {error}"
-                ))
-            })?,
+            content: reply_content(
+                response.content_base64,
+                response.held_content,
+                &payloads,
+                "download",
+            )?,
             format: response.format,
             filename: response.filename,
             content_type: response.content_type,
@@ -309,6 +374,7 @@ impl SubtitleProviderClient for WasmSubtitleClient {
             .invoke_component(
                 &self.spec,
                 PluginSubtitleCommand::ValidateConfig(request),
+                &HeldPayloads::default(),
                 "ValidateConfig",
             )
             .await?;
@@ -345,35 +411,72 @@ impl SubtitleProviderClient for WasmSubtitleClient {
                 self.provider_name
             )));
         }
-        if request.size_bytes > GENERATOR_MAX_INPUT_SIZE_BYTES {
-            return Err(AppError::validation_refused(
-                crate::error_reasons::PLUGIN_SUBTITLE_INPUT_TOO_LARGE,
-                format!(
-                    "subtitle generator input exceeds size limit ({} > {})",
-                    request.size_bytes, GENERATOR_MAX_INPUT_SIZE_BYTES
-                ),
-            ));
-        }
-        if request.duration_seconds > GENERATOR_MAX_DURATION_SECONDS {
-            return Err(AppError::validation_refused(
-                crate::error_reasons::PLUGIN_SUBTITLE_INPUT_TOO_LONG,
-                format!(
-                    "subtitle generator input exceeds duration limit ({} > {})",
-                    request.duration_seconds, GENERATOR_MAX_DURATION_SECONDS
-                ),
-            ));
-        }
+        check_generator_input_bounds(request)?;
 
         let guest_input_path = guest_input_path(&request.input_path)?;
+        let image = match &request.image {
+            Some(image) => {
+                let codec = sdk_image_codec(image.codec);
+                if !subtitle.capabilities.generates_from_image_codec(codec) {
+                    return Err(AppError::validation_refused(
+                        scryer_application::SubtitleReason::GenerateGeneratorUnavailable,
+                        format!(
+                            "subtitle provider '{}' does not read {} subtitle streams",
+                            self.provider_name,
+                            image.codec.as_str()
+                        ),
+                    ));
+                }
+                Some((image, codec))
+            }
+            None => None,
+        };
+        let input_root = generator_input_root(request)?;
+        let staged_resources = self
+            .stage_resources(
+                &subtitle.capabilities.generator_resources,
+                &request.languages,
+            )
+            .await?;
+        let mut allowed_paths = vec![(input_root, GUEST_INPUT_ROOT)];
+        if let Some((dir, _)) = &staged_resources {
+            allowed_paths.push((dir.as_path(), GUEST_RESOURCE_ROOT));
+        }
         let spec = build_subtitle_spec(
-            self.wasm_bytes.as_slice(),
+            &self.wasm_bytes,
             &self.descriptor,
             &self.config_json,
             &self.host_bindings,
-            Some((request.input_path.as_path(), GUEST_INPUT_ROOT)),
+            &allowed_paths,
             self.archive_provider.clone(),
             &self.settings,
+            SUBTITLE_GENERATE_TIMEOUT,
         )?;
+        let (kind, image_codec, track, codec_header_path, codec_header_size_bytes) = match image {
+            Some((image, codec)) => (
+                crate::types::SubtitleGeneratorInputKind::ImageSubtitleStream,
+                Some(codec),
+                Some(crate::types::SubtitleGeneratorTrack {
+                    language: image.track_language.clone(),
+                    title: image.track_title.clone(),
+                    forced: image.forced,
+                    hearing_impaired: image.hearing_impaired,
+                }),
+                image
+                    .header_path
+                    .as_deref()
+                    .map(self::guest_input_path)
+                    .transpose()?,
+                image.header_size_bytes,
+            ),
+            None => (
+                crate::types::SubtitleGeneratorInputKind::MediaFile,
+                None,
+                None,
+                None,
+                None,
+            ),
+        };
         let generate_request = SubtitlePluginGenerateRequest {
             media_kind: match request.media_kind.as_str() {
                 "episode" => SubtitleQueryMediaKind::Episode,
@@ -386,18 +489,28 @@ impl SubtitleProviderClient for WasmSubtitleClient {
                 duration_seconds: request.duration_seconds,
                 size_bytes: request.size_bytes,
                 checksum: request.checksum.clone(),
+                kind,
+                image_codec,
+                track,
+                codec_header_path,
+                codec_header_size_bytes,
             },
             languages: request.languages.clone(),
+            resources: staged_resources
+                .map(|(_, resources)| resources)
+                .unwrap_or_default(),
         };
 
         // A generator invocation is the one subtitle operation with filesystem
         // authority: the spec built above carries the read-only input preopen,
         // so this invocation uses *that* spec rather than the client's ambient
         // one.
+        let payloads = self.held_payloads(&spec, 0)?;
         let result = self
             .invoke_component(
                 &spec,
                 PluginSubtitleCommand::Generate(generate_request),
+                &payloads,
                 "Generate",
             )
             .await?;
@@ -408,14 +521,93 @@ impl SubtitleProviderClient for WasmSubtitleClient {
             decode_component_result(result, EXPORT_SUBTITLE_GENERATE)?;
 
         Ok(SubtitleFile {
-            content: BASE64.decode(response.content_base64).map_err(|error| {
-                AppError::Repository(format!(
-                    "subtitle plugin returned invalid base64 generation payload: {error}"
-                ))
-            })?,
+            content: reply_content(
+                response.content_base64,
+                response.held_content,
+                &payloads,
+                "generation",
+            )?,
             format: response.format,
             filename: None,
             content_type: None,
+        })
+    }
+
+    async fn cleanup(
+        &self,
+        request: &scryer_application::SubtitleCleanupInput,
+    ) -> AppResult<scryer_application::SubtitleCleanupOutput> {
+        let supported = self
+            .descriptor
+            .subtitle()
+            .is_some_and(|subtitle| subtitle.capabilities.supports_text_cleanup);
+        if !supported {
+            return Err(AppError::Repository(format!(
+                "subtitle provider '{}' does not support subtitle cleanup",
+                self.provider_name
+            )));
+        }
+        let spec = build_subtitle_spec(
+            &self.wasm_bytes,
+            &self.descriptor,
+            &self.config_json,
+            &self.host_bindings,
+            &[],
+            self.archive_provider.clone(),
+            &self.settings,
+            SUBTITLE_CLEANUP_TIMEOUT,
+        )?;
+        let payloads = self.held_payloads(&spec, request.content.len())?;
+        let (content_base64, held_content) = match payloads.supply(request.content.clone()) {
+            Ok(id) => (String::new(), Some(id)),
+            Err(PayloadError::NotAvailable) => (BASE64.encode(&request.content), None),
+            Err(
+                error @ (PayloadError::UnknownPayload
+                | PayloadError::ReadOnly
+                | PayloadError::TooLarge { .. }
+                | PayloadError::TooMany),
+            ) => {
+                return Err(AppError::Repository(format!(
+                    "the subtitle to clean could not be held for the plugin: {error:?}"
+                )));
+            }
+        };
+        let cleanup_request = crate::types::SubtitlePluginCleanupRequest {
+            content_base64,
+            held_content,
+            format: request.format.clone(),
+            language: request.language.clone(),
+            source: match request.source {
+                scryer_application::SubtitleCleanupOrigin::Ocr => {
+                    crate::types::SubtitleCleanupSource::Ocr
+                }
+                scryer_application::SubtitleCleanupOrigin::Download => {
+                    crate::types::SubtitleCleanupSource::Download
+                }
+            },
+        };
+        let result = self
+            .invoke_component(
+                &spec,
+                PluginSubtitleCommand::Cleanup(cleanup_request),
+                &payloads,
+                "Cleanup",
+            )
+            .await?;
+        let PluginSubtitleCommandResult::Cleanup(result) = result else {
+            return Err(wrong_operation_error(&self.descriptor.id, "cleanup"));
+        };
+        let response: crate::types::SubtitlePluginCleanupResponse =
+            decode_component_result(result, "cleanup")?;
+        Ok(scryer_application::SubtitleCleanupOutput {
+            content: reply_content(
+                response.content_base64,
+                response.held_content,
+                &payloads,
+                "cleanup",
+            )?,
+            format: response.format,
+            changes: response.changes,
         })
     }
 
@@ -424,18 +616,85 @@ impl SubtitleProviderClient for WasmSubtitleClient {
     }
 }
 
+impl WasmSubtitleClient {
+    /// Fetches, or finds in the cache, the declared resources that serve one
+    /// of `languages`, and says where the plugin reads them. `None` when no
+    /// resource serves the call.
+    async fn stage_resources(
+        &self,
+        declared: &[crate::types::PluginResource],
+        languages: &[String],
+    ) -> AppResult<Option<(PathBuf, Vec<crate::types::StagedPluginResource>)>> {
+        let wanted: Vec<_> = declared
+            .iter()
+            .filter(|resource| {
+                languages.is_empty()
+                    || languages
+                        .iter()
+                        .any(|language| resource.serves_language(language))
+            })
+            .collect();
+        if wanted.is_empty() {
+            return Ok(None);
+        }
+        let unavailable = |message: String| {
+            AppError::validation_refused(
+                scryer_application::SubtitleReason::GenerateResourceUnavailable,
+                message,
+            )
+        };
+        let cache = crate::resource_cache::shared()
+            .ok_or_else(|| unavailable("the plugin resource cache is not configured".into()))?;
+        let mut staged = Vec::with_capacity(wanted.len());
+        for resource in wanted {
+            cache
+                .ensure(
+                    &self.descriptor.id,
+                    resource,
+                    &crate::resource_cache::EgressTransport,
+                )
+                .await
+                .map_err(|error| {
+                    unavailable(format!(
+                        "plugin resource '{}' is not available: {error}",
+                        resource.id
+                    ))
+                })?;
+            staged.push(crate::types::StagedPluginResource {
+                id: resource.id.clone(),
+                path: PathBuf::from(crate::guest_path::guest_child_path(
+                    GUEST_RESOURCE_ROOT,
+                    &crate::resource_cache::ResourceCache::relative_path(resource),
+                )),
+                size_bytes: resource.size_bytes,
+                blake3: resource.blake3.clone(),
+            });
+        }
+        Ok(Some((cache.plugin_dir(&self.descriptor.id), staged)))
+    }
+}
+
+fn sdk_image_codec(
+    codec: scryer_application::subtitles::image_input::ImageSubtitleCodec,
+) -> crate::types::SubtitleImageCodec {
+    use scryer_application::subtitles::image_input::ImageSubtitleCodec;
+    match codec {
+        ImageSubtitleCodec::Pgs => crate::types::SubtitleImageCodec::Pgs,
+        ImageSubtitleCodec::Vobsub => crate::types::SubtitleImageCodec::Vobsub,
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 fn build_subtitle_spec(
-    wasm_bytes: &[u8],
+    wasm_bytes: &Arc<Vec<u8>>,
     descriptor: &PluginDescriptor,
     config_json: &str,
     host_bindings: &HashMap<PluginHostBindingId, String>,
-    allowed_path: Option<(&Path, &str)>,
+    allowed_paths: &[(&Path, &str)],
     archive_provider: Option<Arc<dyn ArchiveExtractorPluginProvider>>,
     settings: &std::collections::BTreeMap<String, String>,
+    timeout: std::time::Duration,
 ) -> AppResult<PluginInstanceSpec> {
-    let allowed_hosts = allowed_hosts_for_descriptor(descriptor, None, Some(config_json));
-    let timeout = SUBTITLE_PLUGIN_TIMEOUT;
-
     let mut config = std::collections::BTreeMap::new();
     match parse_config_json_entries(config_json) {
         Ok(entries) => {
@@ -451,6 +710,8 @@ fn build_subtitle_spec(
         }
     }
 
+    let allowed_hosts = allowed_hosts_for_descriptor(descriptor, None, config.values());
+
     for field in descriptor.config_fields() {
         if let Some(binding) = field.host_binding
             && let Some(value) = host_bindings.get(&host_binding_to_domain(binding))
@@ -461,12 +722,12 @@ fn build_subtitle_spec(
 
     crate::loader::bind_plugin_settings(&mut config, settings);
     let mut preopens = Vec::new();
-    if let Some((host_path, guest_root)) = allowed_path {
-        preopens.push(PreopenSpec::read_only(host_path.to_path_buf(), guest_root));
+    for (host_path, guest_root) in allowed_paths {
+        preopens.push(PreopenSpec::read_only(host_path.to_path_buf(), *guest_root));
     }
 
     Ok(PluginInstanceSpec {
-        wasm: Arc::new(wasm_bytes.to_vec()),
+        wasm: Arc::clone(wasm_bytes),
         preopens,
         timeout,
         memory_max_bytes: None,
@@ -624,6 +885,7 @@ fn map_candidate_to_match(
         uploader: candidate.uploader,
         download_count: candidate.download_count,
         hash_matched: matches.contains("hash"),
+        provider_config_id: None,
     }
 }
 
@@ -966,6 +1228,52 @@ fn audio_codec_matches(left: Option<&str>, parsed: &ParsedReleaseMetadata) -> bo
         .any(|codec| normalize_audio_codec(codec.as_str()) == wanted)
 }
 
+/// The directory a generator sees as its input root. Scryer stages an image
+/// subtitle stream alone in a private scratch directory and preopens that
+/// directory. A request without a staged image stream is refused: a media
+/// file cannot be preopened as a directory, and its own folder is the
+/// operator's library.
+fn generator_input_root(request: &SubtitleGenerationInput) -> AppResult<&Path> {
+    if request.image.is_none() {
+        return Err(AppError::validation_refused(
+            crate::error_reasons::PLUGIN_SUBTITLE_INPUT_NOT_STAGED,
+            "subtitle generators read only image subtitle streams Scryer has staged".to_string(),
+        ));
+    }
+    request.input_path.parent().ok_or_else(|| {
+        AppError::validation_refused(
+            crate::error_reasons::PLUGIN_SUBTITLE_INPUT_FILENAME_REQUIRED,
+            "staged subtitle input has no directory".to_string(),
+        )
+    })
+}
+
+/// Refuses a generator input over the host's bounds. The duration bound is
+/// for generators that decode a whole media file; an image subtitle stream is
+/// bounded by its staged size alone, since a long film's subtitle track is
+/// still a small stream.
+fn check_generator_input_bounds(request: &SubtitleGenerationInput) -> AppResult<()> {
+    if request.size_bytes > GENERATOR_MAX_INPUT_SIZE_BYTES {
+        return Err(AppError::validation_refused(
+            crate::error_reasons::PLUGIN_SUBTITLE_INPUT_TOO_LARGE,
+            format!(
+                "subtitle generator input exceeds size limit ({} > {})",
+                request.size_bytes, GENERATOR_MAX_INPUT_SIZE_BYTES
+            ),
+        ));
+    }
+    if request.image.is_none() && request.duration_seconds > GENERATOR_MAX_DURATION_SECONDS {
+        return Err(AppError::validation_refused(
+            crate::error_reasons::PLUGIN_SUBTITLE_INPUT_TOO_LONG,
+            format!(
+                "subtitle generator input exceeds duration limit ({} > {})",
+                request.duration_seconds, GENERATOR_MAX_DURATION_SECONDS
+            ),
+        ));
+    }
+    Ok(())
+}
+
 fn guest_input_path(input_path: &Path) -> AppResult<PathBuf> {
     // The SDK field is a `PathBuf`, but its contents are the guest's
     // `/`-separated spelling, never a host join.
@@ -987,6 +1295,75 @@ fn guest_input_path(input_path: &Path) -> AppResult<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn generation_input(input_path: PathBuf, staged: bool) -> SubtitleGenerationInput {
+        SubtitleGenerationInput {
+            media_kind: "movie".to_string(),
+            facet: None,
+            input_path,
+            mime_type: "application/octet-stream".to_string(),
+            duration_seconds: 0,
+            size_bytes: 0,
+            checksum: String::new(),
+            languages: vec!["eng".to_string()],
+            image: staged.then_some(scryer_application::SubtitleGenerationImage {
+                codec: scryer_application::subtitles::image_input::ImageSubtitleCodec::Pgs,
+                header_path: None,
+                header_size_bytes: None,
+                track_language: None,
+                track_title: None,
+                forced: false,
+                hearing_impaired: false,
+            }),
+        }
+    }
+
+    #[test]
+    fn a_staged_image_stream_preopens_only_its_scratch_directory() {
+        let scratch = std::env::temp_dir().join("synthetic-generate-scratch");
+        let request = generation_input(scratch.join("stream.sup"), true);
+        assert_eq!(
+            generator_input_root(&request).expect("input root"),
+            scratch.as_path()
+        );
+    }
+
+    #[test]
+    fn a_long_film_does_not_bound_its_staged_image_stream() {
+        let scratch = std::env::temp_dir().join("synthetic-generate-scratch");
+        let mut staged = generation_input(scratch.join("stream.sup"), true);
+        staged.duration_seconds = GENERATOR_MAX_DURATION_SECONDS + 1;
+        assert!(check_generator_input_bounds(&staged).is_ok());
+        staged.size_bytes = GENERATOR_MAX_INPUT_SIZE_BYTES + 1;
+        assert_eq!(
+            check_generator_input_bounds(&staged)
+                .expect_err("an oversized stream is refused")
+                .validation_reason(),
+            Some(crate::error_reasons::PLUGIN_SUBTITLE_INPUT_TOO_LARGE)
+        );
+
+        let mut media = generation_input(scratch.join("synthetic-feature.mkv"), false);
+        media.duration_seconds = GENERATOR_MAX_DURATION_SECONDS + 1;
+        assert_eq!(
+            check_generator_input_bounds(&media)
+                .expect_err("an overlong media file is refused")
+                .validation_reason(),
+            Some(crate::error_reasons::PLUGIN_SUBTITLE_INPUT_TOO_LONG)
+        );
+    }
+
+    #[test]
+    fn a_media_file_is_refused_rather_than_preopened() {
+        let video = std::env::temp_dir()
+            .join("Synthetic Library")
+            .join("synthetic-feature.mkv");
+        let error = generator_input_root(&generation_input(video, false))
+            .expect_err("unstaged input is refused");
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::PLUGIN_SUBTITLE_INPUT_NOT_STAGED)
+        );
+    }
 
     #[test]
     fn generator_input_guest_path_uses_forward_slashes_on_every_host() {
@@ -1309,6 +1686,7 @@ mod tests {
 #[cfg(test)]
 mod component_routing_tests {
     use super::*;
+    use crate::held_guest_tests::{self, FAULT, GuestReply, GuestWorld, HeldStep, guest};
     use crate::wasmtime_host::subtitle_component_host::tests::fixture_component;
 
     fn subtitle_descriptor() -> PluginDescriptor {
@@ -1340,7 +1718,7 @@ mod component_routing_tests {
             name: "Fixture".to_string(),
             provider_type: "fixture-subtitles".to_string(),
             config_json: "{\"api_key\":\"fixture-host-call-secret\"}".to_string(),
-            enabled_facets: Vec::new(),
+            enabled_facets: Default::default(),
             is_enabled: true,
             last_health_status: None,
             last_error: None,
@@ -1399,5 +1777,403 @@ mod component_routing_tests {
             message.contains("scryer:subtitle/subtitle-provider@1.0.0"),
             "{message}"
         );
+    }
+
+    fn step_failed() -> String {
+        reply(PluginSubtitleCommandResult::Download(PluginResult::Err(
+            PluginError {
+                code: scryer_plugin_sdk::PluginErrorCode::Permanent,
+                public_message: format!("refused {FAULT}"),
+                debug_message: None,
+                retry_after_seconds: None,
+                details: None,
+            },
+        )))
+    }
+
+    fn reply(result: PluginSubtitleCommandResult) -> String {
+        serde_json::to_string(&scryer_plugin_sdk::command::PluginCommandResponse::new(
+            PluginCommandResult::Subtitle(result),
+        ))
+        .expect("the reply serializes")
+    }
+
+    fn download_reply(content_base64: &str, held_content: Option<u32>) -> String {
+        reply(PluginSubtitleCommandResult::Download(PluginResult::Ok(
+            SubtitlePluginDownloadResponse {
+                content_base64: content_base64.to_string(),
+                held_content,
+                format: "srt".to_string(),
+                filename: None,
+                content_type: None,
+            },
+        )))
+    }
+
+    fn cleanup_reply(content_base64: &str, held_content: Option<u32>) -> String {
+        reply(PluginSubtitleCommandResult::Cleanup(PluginResult::Ok(
+            crate::types::SubtitlePluginCleanupResponse {
+                content_base64: content_base64.to_string(),
+                held_content,
+                format: "srt".to_string(),
+                changes: 2,
+            },
+        )))
+    }
+
+    /// A client of a guest that runs `steps` in every operation.
+    fn guest_client(
+        host_held_payload: bool,
+        mode: SubtitleProviderMode,
+        steps: &[HeldStep<'_>],
+        reply: GuestReply<'_>,
+    ) -> WasmSubtitleClient {
+        guest_client_with_extractor(host_held_payload, mode, steps, reply, None)
+    }
+
+    fn guest_client_with_extractor(
+        host_held_payload: bool,
+        mode: SubtitleProviderMode,
+        steps: &[HeldStep<'_>],
+        reply: GuestReply<'_>,
+        extractor: Option<Arc<dyn ArchiveExtractorPluginProvider>>,
+    ) -> WasmSubtitleClient {
+        let mut descriptor = subtitle_descriptor();
+        let crate::types::ProviderDescriptor::Subtitle(subtitle) = &mut descriptor.provider else {
+            panic!("the fixture is a subtitle provider");
+        };
+        subtitle.allowed_hosts = vec!["127.0.0.1".to_string()];
+        subtitle.capabilities.mode = mode;
+        subtitle.capabilities.supports_text_cleanup = true;
+        subtitle.capabilities.host_held_payload = host_held_payload;
+        subtitle.capabilities.generator_inputs =
+            vec![scryer_plugin_sdk::SubtitleGeneratorInputKind::ImageSubtitleStream];
+        subtitle.capabilities.image_subtitle_codecs =
+            vec![scryer_plugin_sdk::SubtitleImageCodec::Pgs];
+        let wasm = guest(
+            GuestWorld::Subtitle,
+            &descriptor,
+            steps,
+            reply,
+            &step_failed(),
+        );
+        WasmSubtitleClient::new_with_archive_provider(
+            wasm,
+            descriptor,
+            provider_config(),
+            HashMap::new(),
+            extractor,
+        )
+        .expect("the guest builds a client")
+    }
+
+    fn fetch(url: &str) -> HeldStep<'_> {
+        HeldStep::Http {
+            url,
+            body: &[],
+            max_response_bytes: None,
+        }
+    }
+
+    fn dirty_subtitle() -> scryer_application::SubtitleCleanupInput {
+        scryer_application::SubtitleCleanupInput {
+            content: b"I Iike it".as_slice().into(),
+            format: "srt".to_string(),
+            language: "eng".to_string(),
+            source: scryer_application::SubtitleCleanupOrigin::Download,
+        }
+    }
+
+    #[tokio::test]
+    async fn a_download_names_the_content_the_host_holds() {
+        let server = wiremock::MockServer::start().await;
+        wiremock::Mock::given(wiremock::matchers::any())
+            .respond_with(wiremock::ResponseTemplate::new(200).set_body_bytes(b"cue".as_slice()))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let url = format!("{}/subtitle.srt", server.uri());
+        let client = guest_client(
+            true,
+            SubtitleProviderMode::Catalog,
+            &[fetch(&url)],
+            GuestReply::whole(&download_reply("", Some(0))),
+        );
+        let file = client.download("1").await.expect("the download");
+        assert_eq!(file.content, b"cue");
+        assert_eq!(file.format, "srt");
+    }
+
+    /// Extracts every archive into one subtitle.
+    struct OneSubtitlePack;
+
+    #[async_trait]
+    impl scryer_application::ArchiveExtractorClient for OneSubtitlePack {
+        async fn process(
+            &self,
+            request: scryer_plugin_sdk::ArchivePluginProcessRequest,
+        ) -> AppResult<scryer_plugin_sdk::ArchivePluginProcessResponse> {
+            let scryer_plugin_sdk::ArchivePluginOperation::ExtractArchive {
+                archive_path,
+                output_dir,
+                ..
+            } = &request.operation
+            else {
+                panic!("the host asks for an extraction");
+            };
+            assert_eq!(std::fs::read(archive_path).expect("staged"), b"pack");
+            std::fs::write(Path::new(output_dir).join("one.srt"), b"cue").expect("extracted");
+            Ok(scryer_plugin_sdk::ArchivePluginProcessResponse {
+                status: scryer_plugin_sdk::ArchivePluginStatus::Ok,
+                files: Vec::new(),
+                replaced_source_paths: Vec::new(),
+                processed_recovery_paths: Vec::new(),
+                expanded_bytes: None,
+                copied_bytes: None,
+                staged_bytes: None,
+                error_code: None,
+                message: None,
+            })
+        }
+    }
+
+    impl ArchiveExtractorPluginProvider for OneSubtitlePack {
+        fn client_for_format(
+            &self,
+            _: scryer_plugin_sdk::ArchivePluginFormat,
+        ) -> Option<Arc<dyn scryer_application::ArchiveExtractorClient>> {
+            Some(Arc::new(Self))
+        }
+
+        fn available_provider_types(&self) -> Vec<String> {
+            vec!["one-subtitle-pack".to_string()]
+        }
+    }
+
+    /// The archive is payload 0 and its one file payload 1.
+    #[tokio::test]
+    async fn a_subtitle_can_come_out_of_a_held_archive() {
+        let steps = [
+            HeldStep::Create,
+            HeldStep::Append {
+                payload: 0,
+                bytes: b"pack",
+            },
+            HeldStep::Extract { archive: 0 },
+            HeldStep::Release { payload: 0 },
+        ];
+        let reply = download_reply("", Some(1));
+        let client = guest_client_with_extractor(
+            true,
+            SubtitleProviderMode::Catalog,
+            &steps,
+            GuestReply::whole(&reply),
+            Some(Arc::new(OneSubtitlePack)),
+        );
+        assert_eq!(client.download("1").await.expect("read").content, b"cue");
+
+        // Without an extractor the guest learns that, the third case.
+        let client = guest_client(
+            true,
+            SubtitleProviderMode::Catalog,
+            &steps,
+            GuestReply::whole(&reply),
+        );
+        let error = client.download("1").await.expect_err("no extractor");
+        assert!(error.to_string().contains("refused c"), "{error}");
+    }
+
+    #[tokio::test]
+    async fn a_generated_subtitle_can_stay_on_the_host() {
+        let input = tempfile::tempdir().expect("an input folder");
+        let path = input.path().join("stream.sup");
+        std::fs::write(&path, b"audio").expect("the input");
+        let client = guest_client(
+            true,
+            SubtitleProviderMode::Generator,
+            &[
+                HeldStep::Create,
+                HeldStep::Append {
+                    payload: 0,
+                    bytes: b"one ",
+                },
+                HeldStep::Append {
+                    payload: 0,
+                    bytes: b"two",
+                },
+            ],
+            GuestReply::whole(&reply(PluginSubtitleCommandResult::Generate(
+                PluginResult::Ok(SubtitlePluginGenerateResponse {
+                    content_base64: String::new(),
+                    held_content: Some(0),
+                    format: "srt".to_string(),
+                }),
+            ))),
+        );
+        let file = client
+            .generate(&SubtitleGenerationInput {
+                media_kind: "movie".to_string(),
+                facet: None,
+                input_path: path,
+                mime_type: "application/octet-stream".to_string(),
+                duration_seconds: 0,
+                size_bytes: 5,
+                checksum: String::new(),
+                languages: vec!["eng".to_string()],
+                image: Some(scryer_application::SubtitleGenerationImage {
+                    codec: scryer_application::subtitles::image_input::ImageSubtitleCodec::Pgs,
+                    header_path: None,
+                    header_size_bytes: None,
+                    track_language: None,
+                    track_title: None,
+                    forced: false,
+                    hearing_impaired: false,
+                }),
+            })
+            .await
+            .expect("the generated subtitle");
+        assert_eq!(file.content, b"one two");
+    }
+
+    /// The guest builds its answer from payload 0, which is the subtitle the
+    /// host supplied.
+    #[tokio::test]
+    async fn cleanup_reads_and_answers_content_on_the_host() {
+        let client = guest_client(
+            true,
+            SubtitleProviderMode::Catalog,
+            &[
+                HeldStep::Create,
+                HeldStep::Append {
+                    payload: 1,
+                    bytes: b"> ",
+                },
+                HeldStep::Copy { from: 0, to: 1 },
+            ],
+            GuestReply::whole(&cleanup_reply("", Some(1))),
+        );
+        let cleaned = client.cleanup(&dirty_subtitle()).await.expect("cleaned");
+        assert_eq!(cleaned.content, b"> I Iike it");
+        assert_eq!(cleaned.changes, 2);
+
+        // An unchanged subtitle is answered with the number it came under.
+        let client = guest_client(
+            true,
+            SubtitleProviderMode::Catalog,
+            &[],
+            GuestReply::whole(&cleanup_reply("", Some(0))),
+        );
+        let cleaned = client.cleanup(&dirty_subtitle()).await.expect("cleaned");
+        assert_eq!(cleaned.content, b"I Iike it");
+    }
+
+    /// Released plugins carry the content in the reply.
+    #[tokio::test]
+    async fn a_plugin_without_held_payloads_exchanges_base64_as_before() {
+        let client = guest_client(
+            false,
+            SubtitleProviderMode::Catalog,
+            &[],
+            GuestReply::whole(&download_reply("Y3Vl", None)),
+        );
+        assert_eq!(client.download("1").await.expect("read").content, b"cue");
+
+        let client = guest_client(
+            false,
+            SubtitleProviderMode::Catalog,
+            &[],
+            GuestReply::whole(&cleanup_reply("Y3Vl", None)),
+        );
+        let cleaned = client.cleanup(&dirty_subtitle()).await.expect("cleaned");
+        assert_eq!(cleaned.content, b"cue");
+    }
+
+    #[tokio::test]
+    async fn nothing_is_held_without_the_capability_or_outside_a_content_operation() {
+        let client = guest_client(
+            false,
+            SubtitleProviderMode::Catalog,
+            &[HeldStep::Create],
+            GuestReply::whole(&download_reply("", Some(0))),
+        );
+        let error = client.download("1").await.expect_err("not declared");
+        assert!(error.to_string().contains("refused a"), "{error}");
+
+        // The failure is a download result, which validation does not accept,
+        // so the step was refused there too.
+        let client = guest_client(
+            true,
+            SubtitleProviderMode::Catalog,
+            &[HeldStep::Create],
+            GuestReply::whole(&reply(PluginSubtitleCommandResult::ValidateConfig(
+                PluginResult::Ok(SubtitlePluginValidateConfigResponse {
+                    status: SubtitleValidateConfigStatus::Valid,
+                    message: None,
+                    retry_after_seconds: None,
+                }),
+            ))),
+        );
+        client
+            .validate_connection()
+            .await
+            .expect_err("validation holds nothing");
+    }
+
+    #[test]
+    fn a_reply_with_two_contents_or_an_unknown_one_is_refused() {
+        let held = || {
+            let payloads = HeldPayloads::open(8);
+            payloads
+                .supply(b"cue".as_slice().into())
+                .expect("the content fits");
+            payloads
+        };
+        assert_eq!(
+            reply_content(String::new(), Some(0), &held(), "download").expect("held"),
+            b"cue"
+        );
+        reply_content("Y3Vl".to_string(), Some(0), &held(), "download").expect_err("two contents");
+        reply_content(String::new(), Some(1), &held(), "download").expect_err("an unknown number");
+        reply_content(String::new(), Some(0), &HeldPayloads::default(), "download")
+            .expect_err("not declared");
+    }
+
+    /// Prints what the host holds at its peak during one download.
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "a measurement, not a check"]
+    async fn measure_a_subtitle_download() {
+        const KIB: usize = 1024;
+        for raw in [192 * KIB, 9 * KIB * KIB] {
+            let whole = download_reply("ICAg", None);
+            let at = whole.find("ICAg").expect("the content");
+            let reply = GuestReply {
+                head: &whole[..at],
+                unit: "ICAg",
+                count: raw / 3,
+                tail: &whole[at + 4..],
+            };
+            let client = guest_client(false, SubtitleProviderMode::Catalog, &[], reply);
+            let (file, peak) = held_guest_tests::peak_while(client.download("1")).await;
+            assert_eq!(file.expect("the download").content.len(), raw);
+            println!(
+                "MEASURE subtitle download contract=1.1 reply=base64 (without its fetch) raw={raw} peak={peak} ({:.2} x raw)",
+                peak as f64 / raw as f64
+            );
+
+            let (url, server) = held_guest_tests::serve_once(raw);
+            let client = guest_client(
+                true,
+                SubtitleProviderMode::Catalog,
+                &[fetch(&url)],
+                GuestReply::whole(&download_reply("", Some(0))),
+            );
+            let (file, peak) = held_guest_tests::peak_while(client.download("1")).await;
+            assert_eq!(file.expect("the download").content.len(), raw);
+            server.join().expect("the server finishes");
+            println!(
+                "MEASURE subtitle download contract=1.2 fetched and held raw={raw} peak={peak} ({:.2} x raw)",
+                peak as f64 / raw as f64
+            );
+        }
     }
 }

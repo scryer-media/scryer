@@ -1,7 +1,20 @@
 use std::path::PathBuf;
 
+use super::unreadable::MediaSourceUnreadable;
 use crate::{AppError, AppResult, AppUseCase, MediaAnalysisOutcome, TitleMediaFile};
-use scryer_domain::User;
+use scryer_domain::{OpticalDiscType, User};
+use scryer_media_types::DiscMetadata;
+
+/// The disc's type, from the name the disc reader gives it; `None` for a
+/// disc that is neither a Blu-ray nor a DVD.
+pub(crate) fn disc_type(disc: &DiscMetadata) -> Option<OpticalDiscType> {
+    match disc.disc_type.as_str() {
+        "bluray" => Some(OpticalDiscType::BluRay),
+        "uhd_bluray" => Some(OpticalDiscType::Uhd),
+        "dvd" => Some(OpticalDiscType::Dvd),
+        _ => None,
+    }
+}
 
 #[derive(Clone, Debug)]
 pub(crate) struct MediaSourceVersion(crate::disk::Mark);
@@ -24,17 +37,12 @@ impl MediaSourceVersion {
     /// such. It must never be folded into an `Option` and compared, because a
     /// transient metadata failure would then read as "the source changed"
     /// and blame the file for a fault of the mount.
-    pub(crate) async fn read(path: &std::path::Path) -> AppResult<Self> {
+    pub(crate) async fn read(path: &std::path::Path) -> Result<Self, MediaSourceUnreadable> {
         let disk = crate::disk::Disk::process();
         disk.fingerprint_followed(path)
             .await
             .map(Self)
-            .map_err(|_| {
-                AppError::Repository(format!(
-                    "failed to read media source metadata for {}",
-                    path.display()
-                ))
-            })
+            .map_err(|reading| MediaSourceUnreadable::of_reading(path, reading))
     }
 }
 
@@ -127,18 +135,21 @@ impl AppUseCase {
             .as_ref()
             .and_then(|file| file.analysis_details.disc.as_ref())
             .map_or_default(|disc| disc.selection.clone());
-        let source = MediaSourceVersion::read(&path).await?;
+        let source = MediaSourceVersion::read(&path)
+            .await
+            .map_err(MediaSourceUnreadable::into_error)?;
         let outcome = self
             .services
             .library
             .media_analyzer
             .analyze_file_with_selection(path.clone(), selection)
             .await?;
-        if source != MediaSourceVersion::read(&path).await? {
-            return Err(AppError::validation_refused(
-                crate::error_reasons::media::SOURCE_CHANGED_DURING_INSPECTION,
-                "media source changed during inspection",
-            ));
+        if source
+            != MediaSourceVersion::read(&path)
+                .await
+                .map_err(MediaSourceUnreadable::into_error)?
+        {
+            return Err(MediaSourceUnreadable::changed().into_error());
         }
         Ok(CataloguedMediaAnalysis {
             outcome,
@@ -156,7 +167,7 @@ impl AppUseCase {
             .services
             .library
             .media_files
-            .get_media_file_by_id(file_id)
+            .get_media_file_summary_by_id(file_id)
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
@@ -173,7 +184,7 @@ impl AppUseCase {
                     format!("title {}", file.title_id),
                 )
             })?;
-        if title.facet == scryer_domain::MediaFacet::Movie {
+        if !crate::facet_definition(&title.facet).has_episodes {
             return Ok(Vec::new());
         }
         self.services
@@ -314,11 +325,12 @@ impl AppUseCase {
             )
         })?;
         let validation = self.validate_disc_episode_mappings(title, disc).await;
-        if *source != MediaSourceVersion::read(path).await? {
-            return Err(AppError::validation_refused(
-                crate::error_reasons::media::SOURCE_CHANGED_DURING_INSPECTION,
-                "media source changed during inspection",
-            ));
+        if *source
+            != MediaSourceVersion::read(path)
+                .await
+                .map_err(MediaSourceUnreadable::into_error)?
+        {
+            return Err(MediaSourceUnreadable::changed().into_error());
         }
         if let Err(error) = validation {
             analysis.details.report.status = scryer_media_types::ProbeStatus::Incomplete;
@@ -370,7 +382,7 @@ impl AppUseCase {
                     format!("title {}", expected.title_id),
                 )
             })?;
-        if title.facet == scryer_domain::MediaFacet::Movie {
+        if !crate::facet_definition(&title.facet).has_episodes {
             return Err(AppError::validation_refused(
                 crate::error_reasons::media::EPISODE_MAPPINGS_REQUIRE_SERIES_TITLE,
                 "episode mappings require a series title",
@@ -389,18 +401,21 @@ impl AppUseCase {
             .as_ref()
             .map_or_default(|disc| disc.selection.clone());
         selection.episode_mappings = mappings;
-        let source = MediaSourceVersion::read(&path).await?;
+        let source = MediaSourceVersion::read(&path)
+            .await
+            .map_err(MediaSourceUnreadable::into_error)?;
         let outcome = self
             .services
             .library
             .media_analyzer
             .analyze_file_with_selection(path.clone(), selection)
             .await?;
-        if source != MediaSourceVersion::read(&path).await? {
-            return Err(AppError::validation_refused(
-                crate::error_reasons::media::SOURCE_CHANGED_DURING_INSPECTION,
-                "media source changed during inspection",
-            ));
+        if source
+            != MediaSourceVersion::read(&path)
+                .await
+                .map_err(MediaSourceUnreadable::into_error)?
+        {
+            return Err(MediaSourceUnreadable::changed().into_error());
         }
         let mut analysis = match outcome {
             MediaAnalysisOutcome::Valid(analysis) => analysis,
@@ -422,6 +437,7 @@ impl AppUseCase {
                     error,
                 ));
             }
+            MediaAnalysisOutcome::Unreadable(unreadable) => return Err(unreadable.into_error()),
         };
         self.validate_disc_selection_update(&title, &expected, &path, &source, &mut analysis)
             .await?;
@@ -486,18 +502,21 @@ impl AppUseCase {
             .as_ref()
             .map_or_default(|disc| disc.selection.clone());
         selection.title_id = title_id;
-        let source = MediaSourceVersion::read(&path).await?;
+        let source = MediaSourceVersion::read(&path)
+            .await
+            .map_err(MediaSourceUnreadable::into_error)?;
         let outcome = self
             .services
             .library
             .media_analyzer
             .analyze_file_with_selection(path.clone(), selection)
             .await?;
-        if source != MediaSourceVersion::read(&path).await? {
-            return Err(AppError::validation_refused(
-                crate::error_reasons::media::SOURCE_CHANGED_DURING_INSPECTION,
-                "media source changed during inspection",
-            ));
+        if source
+            != MediaSourceVersion::read(&path)
+                .await
+                .map_err(MediaSourceUnreadable::into_error)?
+        {
+            return Err(MediaSourceUnreadable::changed().into_error());
         }
         let mut analysis = match outcome {
             MediaAnalysisOutcome::Valid(analysis) => analysis,
@@ -522,6 +541,7 @@ impl AppUseCase {
                     error,
                 ));
             }
+            MediaAnalysisOutcome::Unreadable(unreadable) => return Err(unreadable.into_error()),
         };
         if analysis
             .details
@@ -566,8 +586,9 @@ mod media_source_version_tests {
         let error = MediaSourceVersion::read(&missing)
             .await
             .expect_err("missing file must fail");
+        assert_eq!(error.cause, crate::MediaSourceUnreadableCause::Missing);
 
-        match error {
+        match error.into_error() {
             AppError::Repository(message)
             | AppError::RepositoryFailure { message, .. }
             | AppError::RepositoryFailed { message, .. } => {

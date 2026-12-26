@@ -138,6 +138,8 @@
   --scry-warning-solid: #d97706;
   --scry-warning-solid-hover: #b45309;
   --scry-warning-on-solid: #451a03;
+  --scry-yellow-solid: #facc15;
+  --scry-yellow-on-solid: #422006;
   --scry-success: #059669;
   --scry-success-rgb: 5, 150, 105;
   --scry-success-bg: rgba(var(--scry-success-rgb), 0.11);
@@ -312,6 +314,8 @@
   --scry-warning-solid: #f59e0b;
   --scry-warning-solid-hover: #d97706;
   --scry-warning-on-solid: #451a03;
+  --scry-yellow-solid: #fde047;
+  --scry-yellow-on-solid: #422006;
   --scry-success: #34d399;
   --scry-success-rgb: 52, 211, 153;
   --scry-success-bg: rgba(var(--scry-success-rgb), 0.12);
@@ -902,7 +906,10 @@ body {
 :is(.rounded, [class*="rounded-"]):not(
     [class*="overflow-auto"],
     [class*="overflow-x-auto"],
-    [class*="overflow-scroll"]
+    [class*="overflow-y-auto"],
+    [class*="overflow-scroll"],
+    [class*="overflow-x-scroll"],
+    [class*="overflow-y-scroll"]
   ):has(> [data-slot="table-wrapper"], > * > [data-slot="table-wrapper"]) {
   overflow: clip;
 }
@@ -983,6 +990,67 @@ body {
   [data-ui="settings-user-table-row"]:hover
   > [data-slot="table-actions-cell"][data-ui="settings-user-actions-cell"] {
   background: var(--scry-card2);
+}
+
+/* Columns that stay at the right edge while a table wider than its frame
+ * scrolls. Each cell is opaque, painting what its panel shows (the panel's
+ * tint over the page), so the cells scrolling under it do not show through.
+ * The row's hover and selection are drawn over that, as its other cells show
+ * them: the row's fill, then in dark the band each cell carries. */
+[data-pinned-column] {
+  position: sticky;
+  z-index: 1;
+}
+
+[data-pinned-column="first"] {
+  box-shadow:
+    inset 1px 0 0 var(--scry-line2),
+    -10px 0 12px -12px rgba(15, 23, 42, 0.45);
+}
+
+.dark [data-pinned-column="first"] {
+  box-shadow:
+    inset 1px 0 0 var(--scry-line2),
+    -10px 0 12px -12px rgba(0, 0, 0, 0.8);
+}
+
+.dark [data-slot="table-header"] [data-pinned-column="first"] {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    inset 1px 0 0 var(--scry-line2),
+    -10px 0 12px -12px rgba(0, 0, 0, 0.8);
+}
+
+[data-slot="table-body"] [data-pinned-column] {
+  background:
+    linear-gradient(var(--scry-surfC), var(--scry-surfC)), var(--scry-shell-bg) !important;
+  background-size: cover !important;
+  background-position: center !important;
+  background-repeat: no-repeat !important;
+  background-attachment: fixed !important;
+}
+
+[data-slot="table-body"] [data-pinned-column]::before,
+[data-slot="table-body"] [data-pinned-column]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+[data-slot="table-body"] [data-pinned-column]::before {
+  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+[data-slot="table-body"]
+  > :is(:hover, [data-state="selected"])
+  > [data-pinned-column]::before {
+  background-color: var(--scry-rowHover);
+}
+
+.dark [data-slot="table-body"] > :hover > [data-pinned-column]::after {
+  background: var(--scry-table-hover-bg);
 }
 
 /* Standard tables keep the original per-cell dark hover gradient. Catalog and
@@ -1755,6 +1823,25 @@ body {
   letter-spacing: 0.02em;
   padding: 1px 6px;
 }
+/* An entry with no file: red once aired, blue before, yellow on the day. */
+.fc-scryer .fc-scryer-event-badge.is-missing,
+.fc-scryer-hover-card-meta-badge.is-missing {
+  background: var(--scry-danger-solid);
+  border-color: transparent;
+  color: var(--scry-danger-on-solid);
+}
+.fc-scryer .fc-scryer-event-badge.is-not-aired,
+.fc-scryer-hover-card-meta-badge.is-not-aired {
+  background: var(--scry-info-solid);
+  border-color: transparent;
+  color: var(--scry-info-on-solid);
+}
+.fc-scryer .fc-scryer-event-badge.is-airing-today,
+.fc-scryer-hover-card-meta-badge.is-airing-today {
+  background: var(--scry-yellow-solid);
+  border-color: transparent;
+  color: var(--scry-yellow-on-solid);
+}
 .fc-scryer .fc-scryer-event-time {
   color: rgb(255 255 255 / 0.78);
   font-size: 10.5px;
@@ -1919,7 +2006,7 @@ body {
   border-radius: 0.875rem;
   box-shadow: var(--scry-hover-card-shadow);
   color: var(--popover-foreground);
-  max-height: calc(100vh - 1.5rem);
+  max-height: calc(100dvh - 1.5rem);
   overflow: hidden;
   pointer-events: auto;
   position: fixed;
@@ -2169,6 +2256,108 @@ body {
   }
 }
 
+/* On touch, a small control answers taps over at least 44px of height, and of
+   width where it stands alone. The control itself keeps its size: an unseen
+   box around it takes the taps. Beside other controls the box grows by at most
+   6px a side, about half the usual gap, so it does not cover its neighbour.
+   In the base layer, so a control placed with `absolute` stays where it is. */
+@layer base {
+  @media (pointer: coarse) {
+    :is(
+      [data-slot="button"],
+      [data-slot="add-new-button"],
+      [data-slot="checkbox"],
+      [data-slot="radio-group-item"],
+      [data-slot="switch"],
+      [data-slot="select-trigger"],
+      [data-slot="popover-trigger"],
+      [data-slot="dropdown-menu-trigger"],
+      [data-slot="table-disclosure-button"],
+      [data-slot="filter-tab"],
+      [data-slot="dialog-close"],
+      [data-slot="sheet-close"],
+      .touch-target
+    ) {
+      position: relative;
+      --touch-spread: 6px;
+      --touch-reach: 12px;
+    }
+    [data-slot="popover-trigger"] {
+      --touch-spread: 4px;
+    }
+    /* Table rows leave room for the full height; tight checkbox lists do not. */
+    :is([data-slot="table-cell"], [data-slot="table-head"])
+      [data-slot="checkbox"] {
+      --touch-reach: 14px;
+    }
+    [data-slot="radio-group-item"] {
+      --touch-reach: 13px;
+    }
+    /* Switches stack in rows 40px apart. */
+    [data-slot="switch"] {
+      --touch-reach: 9px;
+    }
+    :is(
+      [data-slot="checkbox"],
+      [data-slot="radio-group-item"],
+      [data-slot="switch"]
+    ),
+    :is(
+      [data-slot="button"],
+      [data-slot="popover-trigger"],
+      [data-slot="dialog-close"],
+      [data-slot="sheet-close"],
+      .touch-target
+    ):only-child {
+      --touch-spread: 13px;
+    }
+    :is(
+      [data-slot="button"],
+      [data-slot="add-new-button"],
+      [data-slot="checkbox"],
+      [data-slot="radio-group-item"],
+      [data-slot="switch"],
+      [data-slot="select-trigger"],
+      [data-slot="popover-trigger"],
+      [data-slot="dropdown-menu-trigger"],
+      [data-slot="table-disclosure-button"],
+      [data-slot="filter-tab"],
+      [data-slot="dialog-close"],
+      [data-slot="sheet-close"],
+      .touch-target
+    )::after {
+      content: "";
+      position: absolute;
+      inset-block: clamp(-1 * var(--touch-reach), (100% - 44px) / 2, 0px);
+      inset-inline: clamp(-1 * var(--touch-spread), (100% - 44px) / 2, 0px);
+    }
+    /* An info icon stands after its label and usually right above a field, so
+       its box leans up, off the field. In a switch's row it stays level. */
+    [data-slot="info-help"]::after {
+      inset: -18px -12px -4px -10px;
+    }
+    div:has(> [data-slot="switch"]) [data-slot="info-help"]::after {
+      inset-block: -11px;
+    }
+    /* A text field shows no `::after`, so the label around it takes the taps
+       beside it and leaves those on it alone. */
+    .touch-target > [data-slot="input"] {
+      position: relative;
+      z-index: 1;
+    }
+  }
+}
+
+/* Truncating hides overflow, which would cut the touch box down to the text.
+   Clipping sideways alone keeps the ellipsis and the box's full height. */
+@layer utilities {
+  @media (pointer: coarse) {
+    .touch-target.truncate {
+      overflow: clip visible;
+    }
+  }
+}
+
 /* A row dragged by a PointerReorderHandle grabs anywhere but its controls. */
 [data-reorder-grab] {
   cursor: grab;
@@ -2179,4 +2368,44 @@ body {
 }
 [data-reorder-grab] :is(button, input, select, textarea):disabled {
   cursor: not-allowed;
+}
+
+/* iOS zooms the page into any focused text control under 16px and stays
+   zoomed, so on a touch phone, either way up, they are all 16px. Unlayered,
+   so it wins over the text size utilities on each control. */
+@media (pointer: coarse) and (max-width: 767px),
+  (pointer: coarse) and (max-height: 499px) {
+  :is(input, textarea):not([class~="text-2xl"]),
+  select,
+  [contenteditable="true"]:not(.cm-content),
+  .cm-editor {
+    font-size: 16px;
+  }
+}
+
+/* While an on-screen keyboard is up (lib/pwa/keyboard-viewport.ts), dialogs
+   and sheets sit in the strip above it. Unlayered, so it wins over each one's
+   own size and position. */
+html[data-keyboard="open"] {
+  [data-slot="dialog-content"] {
+    top: var(--visible-top);
+    bottom: calc(100% - var(--visible-top) - var(--visible-height));
+    max-height: calc(var(--visible-height) - 1rem);
+  }
+  [data-slot="confirm-overlay"] {
+    top: var(--visible-top);
+    bottom: auto;
+    height: var(--visible-height);
+  }
+  [data-slot="sheet-content"] {
+    max-height: var(--visible-height);
+  }
+  [data-slot="sheet-content"]:is([data-side="left"], [data-side="right"]) {
+    top: var(--visible-top);
+    bottom: auto;
+    height: var(--visible-height);
+  }
+  [data-slot="sheet-content"][data-side="bottom"] {
+    bottom: calc(100% - var(--visible-top) - var(--visible-height));
+  }
 }

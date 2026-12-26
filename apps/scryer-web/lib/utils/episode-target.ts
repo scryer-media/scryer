@@ -1,3 +1,4 @@
+import type { Translate } from "@/components/root/types";
 import { episodeTitleOrTba } from "./episode-title.ts";
 import { compareManualImportSeasonLabels } from "./manual-import-actions.ts";
 
@@ -30,11 +31,7 @@ export function episodeTargetLabel(
   ep: EpisodeTargetEpisode,
   t?: (key: string) => string,
 ): string {
-  const season = ep.seasonNumber?.replace(/\D/g, "") ?? "";
-  const episode = ep.episodeNumber?.replace(/\D/g, "") ?? "";
-  const seasonTag = season ? season.padStart(2, "0") : "??";
-  const episodeTag = episode ? episode.padStart(2, "0") : "??";
-  const tag = `S${seasonTag}E${episodeTag}`;
+  const tag = episodeTargetTag(ep);
   const absolute = ep.absoluteNumber?.trim();
   const title = t ? episodeTitleOrTba(ep.title, t) : ep.title?.trim();
   if (absolute) {
@@ -43,11 +40,25 @@ export function episodeTargetLabel(
   return title ? `${tag} - ${title}` : tag;
 }
 
+/** An episode's short tag, `S01E03`, with `??` for a number not known. */
+export function episodeTargetTag(
+  ep: Pick<EpisodeTargetEpisode, "seasonNumber" | "episodeNumber">,
+): string {
+  const season = ep.seasonNumber?.replace(/\D/g, "") ?? "";
+  const episode = ep.episodeNumber?.replace(/\D/g, "") ?? "";
+  const seasonTag = season ? season.padStart(2, "0") : "??";
+  const episodeTag = episode ? episode.padStart(2, "0") : "??";
+  return `S${seasonTag}E${episodeTag}`;
+}
+
 export function seriesMovieTargetLabel(
   movie: EpisodeTargetSeriesMovie,
+  t: Translate,
 ): string {
   const year = movie.year ? ` (${movie.year})` : "";
-  const runtime = movie.runtimeMinutes ? ` • ${movie.runtimeMinutes} min` : "";
+  const runtime = movie.runtimeMinutes
+    ? ` • ${t("wanted.timeMinutes", { minutes: movie.runtimeMinutes })}`
+    : "";
   return `${movie.movieTitle}${year}${runtime}`;
 }
 
@@ -134,7 +145,7 @@ export function buildEpisodeTargetRows<TEpisode extends EpisodeTargetEpisode>(
   groupedEpisodes: ReadonlyMap<string, readonly TEpisode[]>,
   seriesMovies: readonly EpisodeTargetSeriesMovie[],
   query: string,
-  t: (key: string) => string,
+  t: Translate,
   labels: EpisodeTargetRowLabels,
 ): EpisodeTargetRow[] {
   const normalizedQuery = query.trim().toLocaleLowerCase();
@@ -153,7 +164,7 @@ export function buildEpisodeTargetRows<TEpisode extends EpisodeTargetEpisode>(
   }
 
   const matchingSeriesMovies = seriesMovies.filter((movie) =>
-    matches(seriesMovieTargetLabel(movie), labels.seriesMovies),
+    matches(seriesMovieTargetLabel(movie, t), labels.seriesMovies),
   );
   if (matchingSeriesMovies.length > 0) {
     rows.push({
@@ -166,7 +177,7 @@ export function buildEpisodeTargetRows<TEpisode extends EpisodeTargetEpisode>(
       rows.push({
         kind: "option",
         key: value,
-        label: seriesMovieTargetLabel(movie),
+        label: seriesMovieTargetLabel(movie, t),
         value,
       });
     });

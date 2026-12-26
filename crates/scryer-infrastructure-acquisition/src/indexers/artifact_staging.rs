@@ -7,7 +7,8 @@ use quick_xml::Reader;
 use quick_xml::events::Event;
 use scryer_application::disk::{Disk, Open, Remove};
 use scryer_application::{
-    AppError, AppResult, NZB_HEAD_PROBE_BYTES, StagedNzbStore, enforce_nzb_category_gate,
+    AppError, AppResult, ArtifactBytes, NZB_HEAD_PROBE_BYTES, StagedNzbStore,
+    enforce_nzb_category_gate,
 };
 use scryer_domain::MediaFacet;
 use tokio::sync::Semaphore;
@@ -60,8 +61,9 @@ pub async fn stage_or_buffer_nzb_response(
                 },
             )
             .collect(),
-        body: Vec::new(),
+        body: Default::default(),
     };
+    let mut captured_body = Vec::new();
     let mut body_failed = false;
     let result = async {
         let status = response.status();
@@ -72,10 +74,8 @@ pub async fn stage_or_buffer_nzb_response(
         }
         let mut stream = response.bytes_stream().inspect(|chunk| match chunk {
             Ok(bytes) => {
-                let remaining = (64 * 1024usize).saturating_sub(captured.body.len());
-                captured
-                    .body
-                    .extend_from_slice(&bytes[..remaining.min(bytes.len())]);
+                let remaining = (64 * 1024usize).saturating_sub(captured_body.len());
+                captured_body.extend_from_slice(&bytes[..remaining.min(bytes.len())]);
             }
             Err(_) => body_failed = true,
         });
@@ -120,6 +120,7 @@ pub async fn stage_or_buffer_nzb_response(
         } else if body_failed {
             tally.note_result(scryer_application::IndexerRequestResult::NoResponse);
         } else {
+            captured.body = captured_body.into();
             tally.note_response(&captured);
         }
     }
@@ -166,7 +167,7 @@ pub async fn stage_nzb_from_bytes(
     title_id: Option<&str>,
     expected_facet: Option<&MediaFacet>,
     cancellation: &CancellationToken,
-    bytes: Vec<u8>,
+    bytes: impl AsRef<[u8]> + Into<ArtifactBytes> + Send,
 ) -> AppResult<StagedNzbLease> {
     stage_nzb_from_stream(
         futures_util::stream::iter(vec![Ok::<_, std::io::Error>(bytes)]),
@@ -198,7 +199,7 @@ async fn stage_nzb_from_stream<S, B, E>(
 ) -> AppResult<StagedNzbLease>
 where
     S: Stream<Item = Result<B, E>> + Unpin + Send,
-    B: AsRef<[u8]> + Send,
+    B: AsRef<[u8]> + Into<ArtifactBytes> + Send,
     E: std::fmt::Display,
 {
     let (packaging, head, rest) = sniff_nzb_stream(stream, cancellation).await?;
@@ -383,7 +384,7 @@ impl std::error::Error for RawNzbBodyError {}
 fn decode_nzb_stream<'a, S, B>(
     compression: NzbCompression,
     raw: S,
-) -> impl Stream<Item = AppResult<Vec<u8>>> + Send + 'a
+) -> impl Stream<Item = AppResult<ArtifactBytes>> + Send + 'a
 where
     S: Stream<Item = AppResult<B>> + Send + 'a,
     B: AsRef<[u8]> + Send + 'a,
@@ -393,14 +394,13 @@ where
     let mut compressed_bytes = 0u64;
     let input = raw.map(move |chunk| {
         let chunk = chunk.map_err(|error| std::io::Error::other(RawNzbBodyError(error)))?;
-        let bytes = chunk.as_ref();
-        compressed_bytes = compressed_bytes.saturating_add(bytes.len() as u64);
+        compressed_bytes = compressed_bytes.saturating_add(chunk.as_ref().len() as u64);
         if compressed_bytes > MAX_NZB_BYTES {
             return Err(std::io::Error::other(RawNzbBodyError(payload_exceeded(
                 "compressed nzb download",
             ))));
         }
-        Ok(Cursor::new(bytes.to_vec()))
+        Ok(Cursor::new(chunk))
     });
     let reader = tokio_util::io::StreamReader::new(input);
     let decoder: std::pin::Pin<Box<dyn tokio::io::AsyncRead + Send + 'a>> = match compression {
@@ -416,11 +416,8 @@ where
             Box::pin(decoder)
         }
     };
-    tokio_util::io::ReaderStream::new(decoder).map(move |chunk| {
-        chunk
-            .map(|bytes| bytes.to_vec())
-            .map_err(|error| decoded_chunk_error(compression, error))
-    })
+    tokio_util::io::ReaderStream::new(decoder)
+        .map(move |chunk| chunk.map_err(|error| decoded_chunk_error(compression, error)))
 }
 
 fn decoded_chunk_error(compression: NzbCompression, error: std::io::Error) -> AppError {
@@ -448,7 +445,10 @@ fn decoded_chunk_error(compression: NzbCompression, error: std::io::Error) -> Ap
 /// Inflate a gzip-, zlib- or zstd-compressed NZB held in memory, such as one
 /// an indexer plugin returned from its own fetch. Any other payload comes back
 /// unchanged for the caller to classify.
-pub(crate) async fn inflate_compressed_nzb(bytes: Vec<u8>) -> AppResult<Vec<u8>> {
+pub(crate) async fn inflate_compressed_nzb(
+    bytes: impl Into<ArtifactBytes>,
+) -> AppResult<ArtifactBytes> {
+    let bytes: ArtifactBytes = bytes.into();
     let Some(NzbPackaging::Compressed(compression)) = sniff_nzb_packaging(&bytes, true) else {
         return Ok(bytes);
     };
@@ -464,7 +464,7 @@ pub(crate) async fn inflate_compressed_nzb(bytes: Vec<u8>) -> AppResult<Vec<u8>>
         }
         decoded.extend_from_slice(&chunk);
     }
-    Ok(decoded)
+    Ok(decoded.into())
 }
 
 /// Archive containers need the archive-extractor plugin and a workspace on
@@ -490,7 +490,7 @@ async fn stage_validated_nzb_stream<S, B>(
 ) -> AppResult<StagedNzbLease>
 where
     S: Stream<Item = AppResult<B>> + Unpin,
-    B: AsRef<[u8]>,
+    B: Into<ArtifactBytes>,
 {
     let permit = tokio::select! {
         _ = cancellation.cancelled() => return cancellation_error(),
@@ -504,7 +504,7 @@ where
     let partial_path = pending.partial_path.clone();
     let partial_cleanup = Arc::new(PartialArtifactCleanup(partial_path.clone()));
     let stage_result = async {
-        let (validator_tx, validator_rx) = tokio::sync::mpsc::channel::<Vec<u8>>(4);
+        let (validator_tx, validator_rx) = tokio::sync::mpsc::channel::<ArtifactBytes>(4);
         let validator_path = partial_path.clone();
         let validator_cleanup = Arc::clone(&partial_cleanup);
         let validator_task = tokio::task::spawn_blocking(move || {
@@ -531,7 +531,7 @@ where
                 Ok(chunk) => chunk,
                 Err(error) => break Err(error),
             };
-            let bytes = chunk.as_ref();
+            let bytes: ArtifactBytes = chunk.into();
             if bytes.is_empty() {
                 continue;
             }
@@ -545,13 +545,13 @@ where
                 break Err(error);
             }
             if let Some(probe) = category_probe.as_mut()
-                && let Err(error) = probe.observe(bytes)
+                && let Err(error) = probe.observe(&bytes)
             {
                 break Err(error);
             }
             tokio::select! {
                 _ = cancellation.cancelled() => break cancellation_error(),
-                sent = validator_tx.send(bytes.to_vec()) => match sent {
+                sent = validator_tx.send(bytes) => match sent {
                     Ok(()) => {},
                     Err(_) => {
                         validator_stopped = true;
@@ -716,16 +716,16 @@ fn is_nzb_root_name(name: &str) -> bool {
 }
 
 struct MpscChunkReader {
-    receiver: tokio::sync::mpsc::Receiver<Vec<u8>>,
-    current: Cursor<Vec<u8>>,
+    receiver: tokio::sync::mpsc::Receiver<ArtifactBytes>,
+    current: Cursor<ArtifactBytes>,
     closed: bool,
 }
 
 impl MpscChunkReader {
-    fn new(receiver: tokio::sync::mpsc::Receiver<Vec<u8>>) -> Self {
+    fn new(receiver: tokio::sync::mpsc::Receiver<ArtifactBytes>) -> Self {
         Self {
             receiver,
-            current: Cursor::new(Vec::new()),
+            current: Cursor::new(ArtifactBytes::new()),
             closed: false,
         }
     }
@@ -803,8 +803,12 @@ impl<R: Read> Read for TeeZstdReader<R> {
     }
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "streamed NZB validation: the NZB flows through the staging channel and is never held whole in memory"
+)]
 fn stream_validate_and_compress_nzb(
-    receiver: tokio::sync::mpsc::Receiver<Vec<u8>>,
+    receiver: tokio::sync::mpsc::Receiver<ArtifactBytes>,
     output_path: &Path,
 ) -> AppResult<()> {
     let source = MpscChunkReader::new(receiver);
@@ -812,8 +816,11 @@ fn stream_validate_and_compress_nzb(
     // The staged copy keeps the original bytes; only the validator reads the
     // Latin-1 bytes of an older NZB as text.
     let text = scryer_application::nzb_text::Utf8OrLatin1::new(StdBufReader::new(tee));
-    let mut reader = Reader::from_reader(StdBufReader::new(text));
-    reader.config_mut().trim_text(false);
+    // Streaming reader, not a codec slice reader: the NZB flows through the
+    // staging channel and is never held whole in memory. The project reader
+    // configuration still applies.
+    let mut reader = Reader::from_reader(StdBufReader::new(text)); // codec exception: streamed NZB validation
+    scryer_codec::xml::configure(reader.config_mut());
     let reader = validate_nzb_reader(reader)?;
     reader
         .into_inner()
@@ -832,7 +839,7 @@ fn validate_nzb_reader<R: BufRead>(mut reader: Reader<R>) -> AppResult<Reader<R>
             Ok(Event::Comment(_)) | Ok(Event::PI(_)) => {}
             Ok(Event::Decl(_)) | Ok(Event::DocType(_)) if !saw_root => {}
             Ok(Event::Text(text)) if depth == 0 => {
-                let text = quick_xml::escape::unescape(text.as_ref()).map_err(|error| {
+                let text = scryer_codec::xml::unescape(text.as_ref()).map_err(|error| {
                     AppError::validation_refused(
                         crate::error_reasons::ACQUISITION_NZB_TEXT_DECODE_FAILED,
                         format!("nzb XML text decode failed: {error}"),
@@ -894,6 +901,10 @@ fn validate_nzb_reader<R: BufRead>(mut reader: Reader<R>) -> AppResult<Reader<R>
             }
             Ok(_) => {}
             Err(error) => {
+                let error = scryer_codec::xml::XmlError::from_quick_xml(
+                    error,
+                    Some(reader.error_position()),
+                );
                 return Err(AppError::validation_refused(
                     crate::error_reasons::ACQUISITION_NZB_XML_INVALID,
                     format!("nzb download payload was not valid xml: {error}"),
@@ -969,6 +980,18 @@ mod tests {
             let reader = quick_xml::Reader::from_str(&xml);
             assert!(super::validate_nzb_reader(reader).is_ok());
         }
+    }
+
+    #[test]
+    fn a_malformed_staged_nzb_names_the_byte_it_stopped_at() {
+        let reader = quick_xml::Reader::from_reader(&b"<nzb><file></nzb>"[..]);
+        let error = super::validate_nzb_reader(reader).expect_err("mismatched tag");
+        assert!(
+            error
+                .to_string()
+                .contains(" at byte 11: a closing tag does not match the open element"),
+            "{error}"
+        );
     }
 
     fn contains_partial(path: &std::path::Path) -> bool {

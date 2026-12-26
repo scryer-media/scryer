@@ -228,6 +228,11 @@ fn document(context: RequestInputContext) -> serde_json::Value {
     serde_json::to_value(build_request_input(context)).expect("input serializes")
 }
 
+/// What request rules read for a request whose title has `snapshot`.
+pub(super) fn document_with_snapshot(snapshot: MediaRequestMetadataSnapshot) -> serde_json::Value {
+    document(context_with(snapshot))
+}
+
 fn status_of(document: &serde_json::Value, fact: &str) -> String {
     document["observations"][fact]["status"]
         .as_str()
@@ -595,6 +600,32 @@ fn fact_reason_codes_are_distinct() {
         assert!(seen.insert(*code), "{code} repeated");
         assert!(
             code.chars().all(|c| c.is_ascii_lowercase() || c == '_'),
+            "{code}"
+        );
+    }
+}
+
+/// Every reason a fact can be missing is either an answer or a hold, so a new
+/// one has to be sorted into the enum the API reads.
+#[test]
+fn every_fact_reason_is_a_hold_or_an_answer() {
+    use crate::request_rules::RequestHoldReason;
+    let answers = [
+        fact_reason::NOT_A_SERIES,
+        fact_reason::NOT_A_MOVIE,
+        fact_reason::NO_SCHEDULED_EPISODE,
+        fact_reason::NO_THEATRICAL_RELEASE_DATE,
+        fact_reason::NO_DIGITAL_RELEASE_DATE,
+        fact_reason::NO_PHYSICAL_RELEASE_DATE,
+        fact_reason::NO_RELEASE_DATE,
+        fact_reason::ALREADY_RELEASED,
+        fact_reason::NO_WATCHLIST_LINKED,
+        fact_reason::NOT_ON_A_WATCHLIST,
+    ];
+    for code in fact_reason::ALL {
+        assert_ne!(
+            RequestHoldReason::parse(code).is_some(),
+            answers.contains(code),
             "{code}"
         );
     }

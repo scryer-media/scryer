@@ -1147,6 +1147,26 @@ async fn walk_selected_scopes(
     }
     Some(round)
 }
+
+/// Submissions whose deferral was already logged at info. A submission
+/// defers every scope it covers on every walk until its state is known, so
+/// only the first deferral is worth an info line. Bounded: the set starts
+/// over once it holds this many.
+const LOGGED_DEFERRALS_CAP: usize = 4_096;
+static LOGGED_DEFERRALS: std::sync::LazyLock<
+    std::sync::Mutex<HashSet<scryer_domain::download_identity::DownloadId>>,
+> = std::sync::LazyLock::new(Default::default);
+
+fn first_deferral_of(download_id: scryer_domain::download_identity::DownloadId) -> bool {
+    let mut logged = LOGGED_DEFERRALS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if logged.len() >= LOGGED_DEFERRALS_CAP && !logged.contains(&download_id) {
+        logged.clear();
+    }
+    logged.insert(download_id)
+}
+
 /// Whether an in-flight submission should stop this scope being searched again.
 ///
 /// `scope_is_occupied` says whether a primary file already sits in the scope. It
@@ -1212,12 +1232,21 @@ fn submission_blocks_search_for_wanted_item(
                 && !scope_is_occupied
                 && tracked_state.is_some_and(|state| state.counts_as_imported())))
     {
-        tracing::info!(
-            client_id = ?submission.download_client_id,
-            download_id = %submission.download_id,
-            title_id = %item.title_id,
-            "client state unknown; acquisition deferred"
-        );
+        if first_deferral_of(submission.download_id) {
+            tracing::info!(
+                client_id = ?submission.download_client_id,
+                download_id = %submission.download_id,
+                title_id = %item.title_id,
+                "client state unknown; acquisition deferred"
+            );
+        } else {
+            tracing::debug!(
+                client_id = ?submission.download_client_id,
+                download_id = %submission.download_id,
+                title_id = %item.title_id,
+                "client state unknown; acquisition deferred"
+            );
+        }
         return true;
     }
 
@@ -4619,7 +4648,7 @@ where
         .await?
         .ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                crate::CatalogReason::TitleNotFound,
                 format!("title {title_id}"),
             )
         })?;
@@ -5162,7 +5191,7 @@ async fn process_single_target(
     // A season-scoped walk skips it: a whole-series release answers for seasons
     // the operator never asked about.
     if target.media_type == "episode"
-        && title.facet != MediaFacet::Movie
+        && crate::facet_definition(&title.facet).has_episodes
         && session.options.season_filter.is_none()
         && let Some(target_episode) = episode.as_ref()
         && cycle.begin_title_pack(&profile_title_key(&title.id, profile_slot))
@@ -5519,7 +5548,7 @@ async fn process_single_target(
                             SearchMode::Auto,
                             session.options.search_cancellation(),
                             pack_restriction.map(|uncovered| uncovered.into_iter().collect()),
-                            // The pack shares the target's recency lane (§D3);
+                            // The pack shares the target's recency lane;
                             // an interactive walk takes the operator lane.
                             intent.background_value(target),
                             *now,
@@ -5949,7 +5978,7 @@ async fn process_single_target(
             )
         });
         let review_explanation = match &shared {
-            Some(explanation) => Some(explanation.as_str().to_owned()),
+            Some(explanation) => scryer_codec::json::to_string(explanation).ok(),
             None => serialize_decision_explanation(candidate),
         };
         app.park_pending_release_for_review(
@@ -6108,7 +6137,7 @@ async fn process_single_target(
                     | ReleaseAutoDecisionCode::ReleaseAgeUnknown
             ) {
                 let scoring_json = candidate.quality_profile_decision.as_ref().map(|decision| {
-                    serde_json::to_string(
+                    scryer_codec::json::to_string(
                         &decision
                             .scoring_log
                             .iter()
@@ -6139,7 +6168,7 @@ async fn process_single_target(
                     if matches!(decision_code, ReleaseAutoDecisionCode::ReleaseAgeUnknown) {
                         crate::delay_profile::resolve_delay_profile(
                             &delay_profiles,
-                            &search_title.tags,
+                            &search_title.legacy_tag_bag(),
                             &search_title.facet,
                             &search_title.library_id,
                         )
@@ -7081,6 +7110,7 @@ async fn commit_scope_grab(
                         Some(failure_reason),
                         Some(format!("grab failed: {err}")),
                         source_password.clone(),
+                        None,
                     )
                     .await;
                 }
@@ -7361,11 +7391,6 @@ async fn advertise_acquisition_job_schedule(
             Utc::now() + rss_sync_next_run_delta(rss_sync_tick),
         )
         .await;
-        app.advertise_job_next_run_at(
-            JobKey::PendingReleaseProcessing,
-            Utc::now() + chrono::Duration::minutes(1),
-        )
-        .await;
     } else {
         app.clear_job_next_run_at(JobKey::RssSync).await;
         app.clear_job_next_run_at(JobKey::PendingReleaseProcessing)
@@ -7373,9 +7398,33 @@ async fn advertise_acquisition_job_schedule(
     }
 }
 
+/// When to look at the parked announcements again, advertised as the job's
+/// next run. `None` with none parked: the job is then not scheduled at all.
+async fn arm_parked_announcement_check(app: &AppUseCase) -> Option<tokio::time::Instant> {
+    let now = Utc::now();
+    let next = match app.next_parked_announcement_check(now).await {
+        Ok(next) => next,
+        Err(error) => {
+            warn!(error = %error, "failed to read the parked announcements; looking again later");
+            Some(now + crate::acquisition::rss::external::PARKED_ANNOUNCEMENT_RECHECK)
+        }
+    };
+    let Some(next) = next else {
+        app.clear_job_next_run_at(JobKey::PendingReleaseProcessing)
+            .await;
+        return None;
+    };
+    app.advertise_job_next_run_at(JobKey::PendingReleaseProcessing, next)
+        .await;
+    Some(tokio::time::Instant::now() + (next - now).to_std().unwrap_or_default())
+}
+
 /// The background acquisition cycle's task name; one cycle runs at a time no
 /// matter which trigger started it.
 const BACKGROUND_ACQUISITION_CYCLE_TASK: &str = "background_acquisition_cycle";
+
+/// The parked announcement pass's task name.
+const PENDING_RELEASES_TASK: &str = "pending_releases";
 
 /// The scheduled RSS sync's task name. A walk does not start while it runs.
 const RSS_SYNC_TASK: &str = "rss_sync";
@@ -7604,6 +7653,9 @@ pub async fn start_background_acquisition_poller(
                     crate::acquisition::convergence::DEFAULT_LONG_TAIL_BACKFILL_MAX_SCOPES_PER_CYCLE
                         as i32,
                 long_tail_reconverge_days: 0,
+                stalled_torrent_recovery_enabled: false,
+                stalled_torrent_timeout_hours:
+                    crate::settings::runtime::DEFAULT_STALLED_TORRENT_TIMEOUT_HOURS,
             }
         }
     };
@@ -7665,7 +7717,7 @@ pub async fn start_background_acquisition_poller(
     {
         let app = app.clone();
         tokio::spawn(async move {
-            let actor = scryer_domain::User::new_admin("system-indexer-caps");
+            let actor = crate::identity::scryer_caller();
             if let Err(error) = app.refresh_enabled_direct_nab_caps_snapshots(&actor).await {
                 warn!(error = %error, "initial direct indexer caps refresh failed");
             }
@@ -7807,7 +7859,6 @@ pub async fn start_background_acquisition_poller(
     // therefore pulls the tick down with it, and the tick knob moves it
     // directly.
     let mut rss_sync_interval = tokio::time::interval(rss_sync_tick);
-    let mut pending_release_interval = tokio::time::interval(std::time::Duration::from_mins(1));
     let mut lifecycle_evaluation_interval = tokio::time::interval_at(
         tokio::time::Instant::now() + lifecycle_evaluation_offset,
         lifecycle_evaluation_cadence,
@@ -7833,7 +7884,6 @@ pub async fn start_background_acquisition_poller(
     prowlarr_sync_interval.tick().await;
     direct_indexer_caps_interval.tick().await;
     rss_sync_interval.tick().await;
-    pending_release_interval.tick().await;
     watchdog_interval.tick().await;
 
     {
@@ -7864,6 +7914,12 @@ pub async fn start_background_acquisition_poller(
     }
 
     let wake = app.runtime.acquisition.acquisition_wake.clone();
+    // Armed only while an external announcement is parked. One whose delay ran
+    // out while Scryer was down is due shortly after start, not a recheck away.
+    let parked_announcement_wake = app.runtime.acquisition.parked_announcement_wake.clone();
+    let mut parked_announcement_at = arm_parked_announcement_check(&app)
+        .await
+        .map(|at| at.min(tokio::time::Instant::now() + std::time::Duration::from_mins(1)));
     // The walk interval and the stored acquisition switch apply without a
     // restart. The poll interval, and so the failure check's cadence, is
     // still read once at startup.
@@ -8014,12 +8070,21 @@ pub async fn start_background_acquisition_poller(
         // the select never pushes the re-arm further out.
         let deferred_retry_deadline = deferred_retry_at
             .unwrap_or_else(|| tokio::time::Instant::now() + std::time::Duration::from_hours(1));
+        let parked_announcement_deadline = parked_announcement_at
+            .unwrap_or_else(|| tokio::time::Instant::now() + std::time::Duration::from_hours(1));
         tokio::select! {
             _ = token.cancelled() => {
                 info!("background acquisition poller shutting down");
                 break;
             }
             Some(completion) = supervisor.join_next(), if !supervisor.is_empty() => {
+                // Each of these can change which announcements are parked.
+                if matches!(
+                    completion.name,
+                    PENDING_RELEASES_TASK | RSS_SYNC_TASK | BACKGROUND_ACQUISITION_CYCLE_TASK
+                ) {
+                    parked_announcement_wake.notify_one();
+                }
                 if completion.name == BACKGROUND_ACQUISITION_CYCLE_TASK
                     && let Some((trigger, pass)) = acquisition_cycle.take()
                 {
@@ -8113,7 +8178,7 @@ pub async fn start_background_acquisition_poller(
                                     // restart them so missed ticks do not
                                     // fire back to back.
                                     rss_sync_interval.reset();
-                                    pending_release_interval.reset();
+                                    parked_announcement_wake.notify_one();
                                     // A no-op once seeded, so an instance
                                     // started with acquisition off still gets
                                     // its seed before the first walk.
@@ -8180,15 +8245,16 @@ pub async fn start_background_acquisition_poller(
                     }
                 }).await;
             }
-            _ = pending_release_interval.tick(), if acquisition_enabled => {
-                admit_scheduled_job(&app, &mut supervisor, "pending_releases", std::time::Duration::from_mins(1), Some((JobKey::PendingReleaseProcessing, chrono::Duration::minutes(1))), move |app| async move {
-                    app.advertise_job_next_run_at(
-                        JobKey::PendingReleaseProcessing,
-                        Utc::now() + chrono::Duration::minutes(1),
-                    ).await;
+            _ = parked_announcement_wake.notified(), if acquisition_enabled => {
+                parked_announcement_at = arm_parked_announcement_check(&app).await;
+            }
+            _ = tokio::time::sleep_until(parked_announcement_deadline), if acquisition_enabled && parked_announcement_at.is_some() => {
+                // The pass re-arms this when it ends.
+                parked_announcement_at = None;
+                admit_scheduled_job(&app, &mut supervisor, PENDING_RELEASES_TASK, crate::acquisition::rss::external::PARKED_ANNOUNCEMENT_RECHECK, None, move |app| async move {
                     if let Err(e) = app.run_scheduled_job_now(JobKey::PendingReleaseProcessing, JobTriggerSource::ScheduledInterval).await {
                         warn!(error = %e, "pending release processor failed");
-                        metrics::counter!("scryer_task_errors_total", "task" => "pending_releases").increment(1);
+                        metrics::counter!("scryer_task_errors_total", "task" => PENDING_RELEASES_TASK).increment(1);
                     }
                 }).await;
             }
@@ -8206,7 +8272,7 @@ pub async fn start_background_acquisition_poller(
             }
             _ = direct_indexer_caps_interval.tick() => {
                 admit_scheduled_job(&app, &mut supervisor, "direct_indexer_caps", std::time::Duration::from_hours(24), None, move |app| async move {
-                    let actor = scryer_domain::User::new_admin("system-indexer-caps");
+                    let actor = crate::identity::scryer_caller();
                     if let Err(error) = app.refresh_enabled_direct_nab_caps_snapshots(&actor).await {
                         warn!(error = %error, "periodic direct indexer caps refresh failed");
                         metrics::counter!("scryer_task_errors_total", "task" => "direct_indexer_caps").increment(1);

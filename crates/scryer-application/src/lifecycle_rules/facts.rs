@@ -31,11 +31,6 @@ use scryer_rules::lifecycle::{
 use crate::ports::AudiencePlay;
 use crate::types::TitleMediaFile;
 
-/// Structured tag prefix carrying a title's quality profile. Kept in sync with
-/// [`crate::ports::TitleRepository::count_by_quality_profile_id`], which
-/// defines the trim-after-strip resolver semantics reused here.
-pub(crate) const QUALITY_PROFILE_TAG_PREFIX: &str = "scryer:quality-profile:";
-
 /// Stable reason codes for facts Scryer cannot observe.
 ///
 /// These are part of the rule-authoring contract twice over: they are the
@@ -697,10 +692,7 @@ pub fn build_title_input(
         },
         // The evaluation that knows the title's quality profiles names the
         // one it is for; until then it is the main profile the title names.
-        quality_profile: LifecycleQualityProfileDoc::main(
-            title_quality_profile_id(&title.tags),
-            None,
-        ),
+        quality_profile: LifecycleQualityProfileDoc::main(title_quality_profile_id(title), None),
         facts: build_facts(
             evaluation_time,
             title,
@@ -739,7 +731,7 @@ fn build_facts(
     let claim_facts = claim_observations(evaluation_time, claims);
     // A show's progress needs its episodes, which the subject builder lays
     // over this; a movie has none to make progress through.
-    let progress = if matches!(title.facet, MediaFacet::Movie) {
+    let progress = if !crate::facet_definition(&title.facet).has_episodes {
         WatchProgressObservations::all_absent(unknown_reason::NOT_A_SERIES)
     } else {
         WatchProgressObservations::all_unknown(unknown_reason::SHOW_WATCH_ROLLUP_UNAVAILABLE)
@@ -747,8 +739,8 @@ fn build_facts(
 
     LifecycleFactsDoc {
         monitored: Observation::known(title.monitored),
-        tags: Observation::known(user_title_tags(&title.tags)),
-        quality_profile_id: quality_profile_observation(&title.tags),
+        tags: Observation::known(title.tags.clone()),
+        quality_profile_id: quality_profile_observation(title),
         added_at: Observation::known(title.created_at.to_rfc3339()),
         added_by_user_id,
         added_by_username,
@@ -815,12 +807,12 @@ fn build_facts(
         storage_roots: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
         runtime_minutes: optional_known(title.runtime_minutes.map(i64::from)),
         original_language: optional_text(title.language.as_deref()),
-        series_status: if matches!(title.facet, MediaFacet::Movie) {
+        series_status: if !crate::facet_definition(&title.facet).has_episodes {
             Observation::absent()
         } else {
             optional_text(title.content_status.as_deref())
         },
-        first_aired: if matches!(title.facet, MediaFacet::Movie) {
+        first_aired: if !crate::facet_definition(&title.facet).has_episodes {
             Observation::absent()
         } else {
             optional_text(title.first_aired.as_deref())
@@ -855,7 +847,7 @@ fn build_facts(
         certification_rank: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
         award_count: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
         awards: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
-        play_count_total: if matches!(title.facet, MediaFacet::Movie) {
+        play_count_total: if !crate::facet_definition(&title.facet).has_episodes {
             play_count_total_observation(watch, |play| {
                 play.kind == scryer_domain::MediaServerSignalKind::Movie
             })
@@ -886,11 +878,10 @@ fn build_facts(
 /// Absent for a movie, which has no episodes. A show's shape is read per
 /// batch, only for a rule that reads it, and laid over this by the caller.
 fn episode_shape_default<T: serde::Serialize>(facet: &MediaFacet) -> Observation<T> {
-    match facet {
-        MediaFacet::Movie => Observation::absent(),
-        MediaFacet::Series | MediaFacet::Anime => {
-            Observation::unknown(unknown_reason::NOT_YET_COLLECTED)
-        }
+    if crate::facet_definition(facet).has_episodes {
+        Observation::unknown(unknown_reason::NOT_YET_COLLECTED)
+    } else {
+        Observation::absent()
     }
 }
 
@@ -936,7 +927,7 @@ fn max_video_height_observation(files: &[TitleMediaFile]) -> Observation<i64> {
 /// none; unknown for a movie with no date on the row whose release dates were
 /// never fetched.
 fn release_date_observation(title: &Title) -> Observation<String> {
-    if !matches!(title.facet, MediaFacet::Movie) {
+    if !crate::facet_definition(&title.facet).has_release_windows {
         return Observation::absent();
     }
     let fetched = title
@@ -1091,39 +1082,31 @@ fn series_movies_observation(
     facet: &MediaFacet,
     series_movies: &[LifecycleSeriesMovieDoc],
 ) -> Observation<Vec<LifecycleSeriesMovieDoc>> {
-    match facet {
-        MediaFacet::Movie => Observation::absent(),
-        MediaFacet::Series | MediaFacet::Anime => Observation::known(series_movies.to_vec()),
+    if crate::facet_definition(facet).has_episodes {
+        Observation::known(series_movies.to_vec())
+    } else {
+        Observation::absent()
     }
 }
 
-/// The user-defined half of a title's tag bag.
-///
-/// `input.facts.tags` is the rule author's tag vocabulary, and that vocabulary
-/// is the admin registry. Reserved `scryer:` entries are per-title *settings*
-/// stored in the same bag; surfacing them here would let a rule read a quality
-/// profile or a monitor type through a fact named "tags", and every one of
-/// those settings already has its own fact or none at all on purpose.
-pub(super) fn user_title_tags(tags: &[String]) -> Vec<String> {
-    tags.iter()
-        .filter(|tag| !crate::is_reserved_title_tag(tag))
-        .cloned()
-        .collect()
+/// Known when the title names its own quality profile; absent when it
+/// inherits one, which is a confirmed "no profile assigned" rather than a
+/// lookup Scryer failed to perform.
+pub(super) fn quality_profile_observation(title: &Title) -> Observation<String> {
+    title_quality_profile_id(title).map_or_else(Observation::absent, Observation::known)
 }
 
-/// Known when the structured tag is present and non-empty; absent when the
-/// title carries no such tag, which is a confirmed "no profile assigned"
-/// rather than a lookup Scryer failed to perform.
-pub(super) fn quality_profile_observation(tags: &[String]) -> Observation<String> {
-    title_quality_profile_id(tags).map_or_else(Observation::absent, Observation::known)
-}
-
-/// The quality profile a title names in its tags, if any.
-pub(crate) fn title_quality_profile_id(tags: &[String]) -> Option<String> {
-    tags.iter()
-        .find_map(|tag| tag.strip_prefix(QUALITY_PROFILE_TAG_PREFIX))
+/// The quality profile a title names for itself, if any. Inheriting is no
+/// profile id.
+pub(crate) fn title_quality_profile_id(title: &Title) -> Option<String> {
+    title
+        .options
+        .quality_profile_id
+        .as_deref()
         .map(str::trim)
-        .filter(|profile_id| !profile_id.is_empty())
+        .filter(|profile_id| {
+            !profile_id.is_empty() && *profile_id != crate::QUALITY_PROFILE_INHERIT_VALUE
+        })
         .map(str::to_string)
 }
 
@@ -1425,7 +1408,7 @@ fn watch_observations(
     usernames: &HashMap<String, String>,
     watch: LifecycleTitleWatch<'_>,
 ) -> WatchObservations {
-    if !matches!(facet, MediaFacet::Movie) {
+    if crate::facet_definition(facet).has_episodes {
         return WatchObservations::all_unknown(unknown_reason::SHOW_WATCH_ROLLUP_UNAVAILABLE);
     }
     if let Some(reason) = watch.context.unavailable_reason() {
@@ -1588,11 +1571,10 @@ pub(crate) fn first_imported_instant(files: &[TitleMediaFile]) -> Option<DateTim
 /// Unknown for series and anime until an episode-count port exists that a
 /// batched preview can afford.
 fn episode_count_observation(facet: &MediaFacet) -> Observation<i64> {
-    match facet {
-        MediaFacet::Movie => Observation::absent(),
-        MediaFacet::Series | MediaFacet::Anime => {
-            Observation::unknown(unknown_reason::NOT_YET_COLLECTED)
-        }
+    if crate::facet_definition(facet).has_episodes {
+        Observation::unknown(unknown_reason::NOT_YET_COLLECTED)
+    } else {
+        Observation::absent()
     }
 }
 
@@ -1794,8 +1776,8 @@ pub(crate) fn build_subject_input_with_episode_watch(
         input.facts.added_at = Observation::known(created_at.to_rfc3339());
         input.facts.days_since_added = days_since(evaluation_time, created_at);
     }
-    let has_episode_inventory = subject.kind != Scope::Title
-        || matches!(title.facet, MediaFacet::Series | MediaFacet::Anime);
+    let has_episode_inventory =
+        subject.kind != Scope::Title || crate::facet_definition(&title.facet).has_episodes;
     if has_episode_inventory {
         input.facts.episode_count = Observation::known(subject.episodes.len() as i64);
         input.facts.monitored_episode_count = Observation::known(
@@ -1843,7 +1825,7 @@ pub(crate) fn build_subject_input_with_episode_watch(
             .collect();
         input.facts.play_count_total =
             scoped_play_count_total_observation(watch, by_episode, &episode_ids);
-        if !matches!(title.facet, MediaFacet::Movie) {
+        if crate::facet_definition(&title.facet).has_episodes {
             watch_progress_observations(
                 evaluation_time,
                 &title.id,
@@ -2505,6 +2487,8 @@ pub(crate) mod tests {
 
     pub(crate) fn faceted_title(created_by: Option<&str>, facet: MediaFacet) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-1".to_string(),
             library_id: scryer_domain::default_library_id_for_facet(&facet),
             name: "Provenance Fixture".to_string(),
@@ -3480,12 +3464,12 @@ pub(crate) mod tests {
     #[test]
     fn structured_settings_entries_never_appear_in_the_tags_fact() {
         let mut subject = title(Some("user-1"));
-        subject.tags = vec![
+        subject.assign_from_tag_bag(&[
             "scryer:quality-profile:profile-one".to_string(),
             "keep".to_string(),
             "scryer:monitor-type:all".to_string(),
             "needs review".to_string(),
-        ];
+        ]);
 
         let doc = document(&subject, None, &usernames(&[]));
 
@@ -3498,12 +3482,30 @@ pub(crate) mod tests {
         assert_eq!(doc["facts"]["quality_profile_id"], "profile-one");
     }
 
+    /// A title that inherits its quality profile reports no profile id. Rows
+    /// written before the split stored the inherit choice as the literal
+    /// `__inherit__`, which the fact used to report as if it were a profile.
+    #[test]
+    fn an_inherited_quality_profile_is_not_reported_as_a_profile_id() {
+        let mut subject = title(Some("user-1"));
+        subject.assign_from_tag_bag(&["scryer:quality-profile:__inherit__".to_string()]);
+        let doc = document(&subject, None, &usernames(&[]));
+        assert_ne!(doc["facts"]["quality_profile_id"], "__inherit__");
+        assert!(title_quality_profile_id(&subject).is_none());
+
+        subject.options.quality_profile_id = Some("__inherit__".to_string());
+        assert!(
+            title_quality_profile_id(&subject).is_none(),
+            "an inherit choice that reached the row unparsed is still no profile"
+        );
+    }
+
     /// A title carrying settings and no user labels reports an empty list, not
     /// a hold: "this title has no tags" is a confirmed answer.
     #[test]
     fn a_title_with_only_structured_entries_reports_an_empty_tags_fact() {
         let mut subject = title(Some("user-1"));
-        subject.tags = vec!["scryer:monitor-specials:false".to_string()];
+        subject.assign_from_tag_bag(&["scryer:monitor-specials:false".to_string()]);
 
         let doc = document(&subject, None, &usernames(&[]));
 
@@ -3568,6 +3570,68 @@ pub(crate) mod tests {
         subject.id = "title-1".into();
         subject.label = "Title 1".into();
         subject
+    }
+
+    /// Which facts a movie answers and a show leaves to its episodes, and the
+    /// other way round. A rule that deletes reads these.
+    #[test]
+    fn each_facet_answers_the_same_facts_it_always_did() {
+        for (facet, movie) in [
+            (MediaFacet::Movie, true),
+            (MediaFacet::Series, false),
+            (MediaFacet::Anime, false),
+        ] {
+            let mut title = faceted_title(None, facet.clone());
+            title.content_status = Some("Ended".into());
+            title.first_aired = Some("2001-02-03".into());
+            title.digital_release_date = Some("2001-02-03".into());
+            let context = fresh_context(&["alice"]);
+            let doc = watch_document(&title, None, &HashMap::new(), &context, Some(&[]));
+            for (fact, of_movie, of_show) in [
+                ("series_status", "absent", "known"),
+                ("first_aired", "absent", "known"),
+                ("release_date", "known", "absent"),
+                ("episode_count", "absent", "unknown"),
+                ("season_count", "absent", "unknown"),
+                ("series_movies", "absent", "known"),
+                ("play_count_total", "known", "unknown"),
+                ("watched_by_user_ids", "known", "unknown"),
+                ("season_progress", "absent", "unknown"),
+            ] {
+                assert_eq!(
+                    doc["observations"][fact]["status"],
+                    if movie { of_movie } else { of_show },
+                    "{facet:?} {fact}"
+                );
+            }
+
+            let usernames = HashMap::new();
+            let watch = LifecycleTitleWatch {
+                context: &context,
+                signals: Some(&[]),
+                audience: None,
+            };
+            let scoped = build_subject_input(
+                Utc::now(),
+                &title,
+                &library(),
+                &scoped_title(&[Some("2001-02-03")]),
+                LifecycleTitlePeople {
+                    requester_user_ids: None,
+                    requested_at: None,
+                    usernames: &usernames,
+                },
+                watch,
+                LifecycleTitleClaims::none(),
+                &[],
+            );
+            let scoped = serde_json::to_value(scoped).expect("input serializes");
+            assert_eq!(
+                scoped["observations"]["episode_count"]["status"],
+                if movie { "absent" } else { "known" },
+                "{facet:?}"
+            );
+        }
     }
 
     /// The per-episode pass reads the signal rows a second time, so it has to

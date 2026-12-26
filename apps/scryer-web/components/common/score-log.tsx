@@ -196,7 +196,7 @@ export function ScoreStat({
             aria-label={
               expanded ? t("nzb.hideScoringLog") : t("nzb.showScoringLog")
             }
-            className="underline-offset-2 hover:underline"
+            className="touch-target underline-offset-2 hover:underline"
           >
             <ScoreValue score={score} />
           </button>

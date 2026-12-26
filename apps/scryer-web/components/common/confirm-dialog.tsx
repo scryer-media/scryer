@@ -2,6 +2,8 @@ import { useRef, type ComponentProps, type ReactNode } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useDialogOnBack } from "@/lib/hooks/use-back-layer";
+import { DIALOG_MAX_HEIGHT_CLASS } from "@/lib/utils/panel-styles";
 
 type ConfirmDialogProps = {
   open: boolean;
@@ -54,6 +56,8 @@ export function ConfirmDialog({
   const contentRef = useRef<HTMLElement>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
 
+  useDialogOnBack({ open });
+
   if (!open) {
     return null;
   }
@@ -68,7 +72,10 @@ export function ConfirmDialog({
       }}
     >
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 px-4">
+        <DialogPrimitive.Overlay
+          data-slot="confirm-overlay"
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 px-4"
+        >
           <DialogPrimitive.Content
             asChild
             onOpenAutoFocus={(event) => {
@@ -99,15 +106,16 @@ export function ConfirmDialog({
               aria-label={title}
               {...(description ? {} : { "aria-describedby": undefined })}
               className={cn(
-                "flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-lg border border-border bg-card p-4 shadow-lg outline-none",
+                "flex w-full max-w-md flex-col overflow-hidden rounded-lg border border-border bg-card p-4 shadow-lg outline-none",
+                DIALOG_MAX_HEIGHT_CLASS,
                 contentClassName,
               )}
             >
-              <DialogPrimitive.Title className="mb-2 shrink-0 text-sm font-semibold">
+              <DialogPrimitive.Title className="mb-2 shrink-0 text-sm font-semibold wrap-break-word">
                 {title}
               </DialogPrimitive.Title>
               {description ? (
-                <DialogPrimitive.Description className="mb-3 shrink-0 text-xs text-muted-foreground">
+                <DialogPrimitive.Description className="mb-3 shrink-0 text-xs text-muted-foreground wrap-break-word">
                   {description}
                 </DialogPrimitive.Description>
               ) : null}
@@ -116,7 +124,7 @@ export function ConfirmDialog({
                   {children}
                 </div>
               ) : null}
-              <div className="flex shrink-0 justify-end gap-2">
+              <div className="flex shrink-0 flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
                 <Button
                   id={cancelButtonId}
                   type="button"

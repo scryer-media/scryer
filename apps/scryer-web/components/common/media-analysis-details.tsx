@@ -7,6 +7,7 @@ import type {
 } from "@/lib/types/media-analysis";
 import { MediaStructuralDiagnostics } from "./media-structural-diagnostics";
 import { useTranslate } from "@/lib/context/translate-context";
+import { probeWarningText } from "@/lib/utils/probe-warning";
 
 type Translate = (
   key: string,
@@ -193,7 +194,7 @@ export function DiscTitleDetailBody({ title }: { title: MediaDiscTitle }) {
       ) : null}
       {title.report.warnings.map((warning, index) => (
         <p key={`${warning.code}-${index}`} className="text-amber-500">
-          {warning.message}
+          {probeWarningText(warning, t)}
         </p>
       ))}
       <p className="font-medium">{t("mediaFile.discTitleStreams")}</p>
@@ -309,7 +310,9 @@ export function MediaAnalysisTechnicalDetails({
             <p>{t("mediaFile.analysisBudgetExhausted")}</p>
           ) : null}
           {attempt.report.warnings.map((warning, index) => (
-            <p key={`${warning.code}-${index}`}>{warning.message}</p>
+            <p key={`${warning.code}-${index}`}>
+              {probeWarningText(warning, t)}
+            </p>
           ))}
         </div>
       ) : null}
@@ -325,7 +328,7 @@ export function MediaAnalysisTechnicalDetails({
       ) : null}
       {analysis.report.warnings.map((warning, index) => (
         <p key={`${warning.code}-${index}`} className="text-amber-500">
-          {warning.message}
+          {probeWarningText(warning, t)}
         </p>
       ))}
       {analysis.programs.map((program) => (

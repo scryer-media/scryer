@@ -35,6 +35,8 @@ struct ScriptedIndexerClient {
     /// them.
     outcomes: Arc<Mutex<HashMap<String, crate::IndexerSearchOutcome>>>,
     failed_query_prefix: Option<String>,
+    /// Indexers that ask to be left alone for this long.
+    deferrals: Arc<Mutex<HashMap<String, Duration>>>,
 }
 
 impl ScriptedIndexerClient {
@@ -54,6 +56,14 @@ impl ScriptedIndexerClient {
         self
     }
 
+    async fn with_deferral(self, indexer_id: &str, delay: Duration) -> Self {
+        self.deferrals
+            .lock()
+            .await
+            .insert(indexer_id.to_string(), delay);
+        self
+    }
+
     async fn calls(&self) -> Vec<RecordedSearchCall> {
         self.calls.lock().await.clone()
     }
@@ -67,6 +77,13 @@ impl ScriptedIndexerClient {
         let Some(indexer_id) = indexer_id else {
             return Err(AppError::Repository("no indexer routed".to_string()));
         };
+        if let Some(delay) = self.deferrals.lock().await.get(&indexer_id).copied() {
+            return Err(AppError::temporary_unavailable_reason(
+                crate::IndexerSearchFailureReason::Deferred.as_str(),
+                "synthetic deferral",
+                Some(delay),
+            ));
+        }
         let outcome = self.outcomes.lock().await.get(&indexer_id).copied();
         // An indexer scripted with both answers with its releases and
         // reports the outcome beside them, as a partly searched indexer does.
@@ -889,8 +906,10 @@ async fn in_flight_raw_queries_count_toward_the_per_actor_running_cap() {
         .await
         .expect_err("a raw query over the cap is refused while the others are in flight");
     assert_eq!(
-        refused.validation_reason(),
-        Some(crate::error_reasons::catalog::TOO_MANY_CONCURRENT_INTERACTIVE_SEARCHES)
+        refused
+            .validation_reason()
+            .and_then(crate::CatalogReason::parse),
+        Some(crate::CatalogReason::TooManyConcurrentInteractiveSearches)
     );
     for id in &jobs {
         let snapshot = app
@@ -2049,6 +2068,68 @@ async fn an_unlinked_grab_records_an_orphan_scoped_submission_and_history() {
     );
 }
 
+/// A grab the client already accepted is only recorded on the retry. When its
+/// facet cannot be read, the retry is refused instead of filing it as a movie.
+#[tokio::test]
+async fn an_unlinked_grab_with_an_unreadable_facet_is_refused_not_recorded_as_a_movie() {
+    let client = ScriptedIndexerClient::default()
+        .with_releases(
+            "idx-a",
+            vec![nzb_release("Emberfall.2012.1080p.WEB-DL", "g1")],
+        )
+        .await;
+    let (app, user) = bootstrap_search(
+        Arc::new(StoredSettingsRepo::default()),
+        client,
+        vec![synthetic_direct_nab_indexer_config("idx-a", "newznab")],
+    );
+    let submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
+    let app =
+        app.with_test_overrides(|services| services.with_download_submissions(submissions.clone()));
+    let download_client =
+        create_enabled_download_client_config(&app, &user, "Primary", "nzbget").await;
+    let start = app
+        .start_interactive_release_search(&user, query_request("emberfall"))
+        .await
+        .expect("start");
+    let done = await_completion(&app, &user, &start.id).await;
+    let download_url = done.results[0].download_url.clone().expect("download url");
+
+    *submissions.record_submission_error.lock().await = Some("temporary catalog outage".into());
+    app.queue_unlinked_release_with_category(
+        &user,
+        &start.id,
+        &download_url,
+        &download_client.id,
+        None,
+    )
+    .await
+    .expect_err("the grab is accepted but not recorded");
+    *submissions.record_submission_error.lock().await = None;
+    app.runtime
+        .acquisition
+        .download_submission_guards
+        .set_accepted_facets_for_tests("synthetic-facet");
+
+    let error = app
+        .queue_unlinked_release_with_category(
+            &user,
+            &start.id,
+            &download_url,
+            &download_client.id,
+            None,
+        )
+        .await
+        .expect_err("an unreadable facet is refused");
+    assert_eq!(
+        error
+            .validation_reason()
+            .and_then(crate::CatalogReason::parse),
+        Some(crate::CatalogReason::TitleFacetUnsupported)
+    );
+    assert!(submissions.store.lock().await.is_empty());
+}
+
 /// The download-client router refuses an indexer URL it has to fetch itself,
 /// so an unlinked grab must resolve the indexer artifact first, exactly as
 /// the canonical submission path does, and hold the artifact lease until the
@@ -2700,7 +2781,7 @@ impl DownloadClient for ArtifactDownloadClient {
 
 fn nzb_artifact(marker: &str) -> ResolvedDownloadArtifact {
     ResolvedDownloadArtifact::Nzb {
-        bytes: format!("<nzb>{marker}</nzb>").into_bytes(),
+        bytes: format!("<nzb>{marker}</nzb>").into(),
         password_candidates: Default::default(),
         file_name: None,
         content_type: None,
@@ -2844,7 +2925,7 @@ async fn one_release_downloads_its_own_file_and_records_a_grab() {
         .expect("single release download");
     assert_eq!(bundle.file_name, "Paperman.2012.1080p.WEB-DL.nzb");
     assert_eq!(bundle.content_type, "application/x-nzb");
-    assert_eq!(bundle.bytes, b"<nzb>one</nzb>");
+    assert_eq!(bundle.bytes.as_ref(), b"<nzb>one</nzb>");
 
     assert_eq!(
         grabbed_release_titles(&app).await,
@@ -2906,7 +2987,7 @@ async fn browser_download_rejects_an_oversized_aggregate_without_grab_history() 
             (
                 url.clone(),
                 ResolvedDownloadArtifact::Nzb {
-                    bytes: vec![b'x'; 24 * 1024 * 1024],
+                    bytes: vec![b'x'; 24 * 1024 * 1024].into(),
                     password_candidates: Default::default(),
                     file_name: None,
                     content_type: None,
@@ -2953,7 +3034,7 @@ async fn several_releases_download_as_one_tar_gz_and_record_a_grab_each() {
     );
     assert_eq!(bundle.content_type, "application/gzip");
 
-    let mut archive = tar::Archive::new(flate2::read::GzDecoder::new(bundle.bytes.as_slice()));
+    let mut archive = tar::Archive::new(flate2::read::GzDecoder::new(bundle.bytes.as_ref()));
     let mut members = Vec::new();
     for entry in archive.entries().expect("archive entries") {
         let mut entry = entry.expect("archive entry");
@@ -3139,10 +3220,10 @@ async fn localized_search_rounds_follow_acceptance_and_interactive_policy() {
                     // An unhydrated fixture has no release dates to wait on.
                     min_availability: Some("announced".into()),
                     year: Some(2019),
-                    tags: vec![format!(
+                    options: scryer_domain::TitleOptions::from_tag_bag(&[format!(
                         "{}Svensk Titel",
                         scryer_domain::SEARCH_ALIASES_TAG_PREFIX
-                    )],
+                    )]),
                     ..Default::default()
                 },
             )
@@ -3241,11 +3322,7 @@ async fn localized_search_languages_inherit_override_and_ignore_metadata_languag
         (Some(vec![]), false),
         (Some(vec!["swe".into()]), true),
     ] {
-        scryer_domain::set_title_search_option(
-            &mut title.tags,
-            scryer_domain::SEARCH_LANGUAGES_TAG_PREFIX,
-            override_languages,
-        );
+        title.options.search_languages = override_languages;
         indexer.searches.lock().await.clear();
         let subject = app
             .resolve_release_search_subject_for_title(&title)
@@ -3305,10 +3382,10 @@ async fn localized_search_failure_retains_primary_results() {
                 name: "Primary Title".into(),
                 facet: MediaFacet::Movie,
                 year: Some(2019),
-                tags: vec![format!(
+                options: scryer_domain::TitleOptions::from_tag_bag(&[format!(
                     "{}Svensk Titel",
                     scryer_domain::SEARCH_ALIASES_TAG_PREFIX
-                )],
+                )]),
                 ..Default::default()
             },
         )
@@ -3414,4 +3491,64 @@ async fn download_enrichment_unlinked_grab_invalidates_before_filename_persisten
         .unwrap()
         .unwrap()
         .unwrap();
+}
+
+#[tokio::test]
+async fn a_title_search_no_indexer_answered_keeps_the_reason_and_the_delay() {
+    // The scripted client answers for the indexers a routing plan names.
+    let settings = Arc::new(StoredSettingsRepo::default());
+    settings
+        .set_scoped_value(
+            SETTINGS_SCOPE_SYSTEM,
+            INDEXER_ROUTING_SETTINGS_KEY,
+            "movie",
+            &serde_json::json!({
+                "idx-deferred": { "enabled": true, "categories": ["2000"], "priority": 1 }
+            })
+            .to_string(),
+        )
+        .await;
+    let client = ScriptedIndexerClient::default()
+        .with_deferral("idx-deferred", Duration::from_secs(90))
+        .await;
+    let (app, user) = bootstrap_search(
+        settings,
+        client,
+        vec![synthetic_direct_nab_indexer_config(
+            "idx-deferred",
+            "newznab",
+        )],
+    );
+    let title = budget_movie(&app, &user).await;
+    let subject = app
+        .resolve_release_search_subject_for_title(&title)
+        .await
+        .expect("subject");
+
+    let error = app
+        .search_and_evaluate_subject(
+            &title,
+            &subject,
+            "deferral-test",
+            SearchMode::Interactive,
+            tokio_util::sync::CancellationToken::new(),
+            Utc::now(),
+        )
+        .await
+        .expect_err("no indexer answered");
+
+    assert_matches!(error, AppError::TemporaryUnavailable { .. }, "{error:?}");
+    assert_eq!(error.reason(), Some("INDEXER_SEARCH_DEFERRED"));
+    assert_eq!(error.retry_delay(), Some(Duration::from_secs(90)));
+
+    let start = app
+        .start_interactive_release_search(&user, title_request(&title.id))
+        .await
+        .expect("start");
+    let done = await_completion(&app, &user, &start.id).await;
+    let view = indexer_view(&done, "idx-deferred");
+    assert_eq!(view.status, InteractiveReleaseSearchIndexerStatus::Failed);
+    assert_eq!(view.failure_reason_code, Some("INDEXER_SEARCH_DEFERRED"));
+    assert_eq!(view.retry_after, Some(Duration::from_secs(90)));
+    assert_eq!(view.failure_reason.as_deref(), Some("synthetic deferral"));
 }

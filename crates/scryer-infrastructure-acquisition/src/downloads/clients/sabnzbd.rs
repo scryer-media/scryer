@@ -22,8 +22,15 @@ use tokio::sync::{OnceCell, Semaphore};
 use tokio_util::io::ReaderStream;
 use tracing::{debug, info, warn};
 
-use super::{
-    extract_f64_value, extract_i64_value, parse_duration_seconds, resolve_staged_nzb_for_request,
+use super::{lenient_f64, lenient_i64};
+use super::{parse_duration_seconds, reply_text, resolve_staged_nzb_for_request};
+use scryer_codec::json::lenient::Scalar;
+
+#[path = "sabnzbd_reply.rs"]
+mod reply;
+use reply::{
+    SabAttention, SabJobStatus, SabListing, SabMode, SabPriority, SabReply, SabSlot,
+    SabSlotElement, SabSlotName, SabStatusFlag, reply_matches_mode, reply_reports_empty_removal,
 };
 
 /// Rows requested when this adapter reads history on its own account.
@@ -40,27 +47,30 @@ const SABNZBD_HISTORY_PAGE_SIZE: usize = 100;
 /// a reply that could not be read.
 const SABNZBD_MAX_REPLY_BYTES: usize = 32 * 1024 * 1024;
 
+/// Largest reply read for `mode=queue` or `mode=history`. The queue mode
+/// answers with the whole queue, and a history page grows with the page size a
+/// caller asks for, so the bound only refuses a reply no real listing reaches.
+/// It equals the codec's default decode bound, so a reply this read accepts
+/// is one the decode accepts.
+const SABNZBD_MAX_LISTING_REPLY_BYTES: usize = scryer_codec::json::Limits::DEFAULT.max_bytes;
+
 /// The reply limit for one API call. `mode=queue` answers with the whole queue
 /// and `mode=history` with pages a caller may size by the history it is
-/// listing, so both legitimately grow with what the backend holds and are read
-/// whole, as before.
-fn sab_reply_limit(request_mode: Option<&str>) -> Option<usize> {
-    match request_mode {
-        Some("queue" | "history") => None,
-        _ => Some(SABNZBD_MAX_REPLY_BYTES),
+/// listing, so both legitimately grow with what the backend holds and take the
+/// listing bound.
+fn sab_reply_limit(mode: SabMode) -> usize {
+    if mode.is_listing() {
+        SABNZBD_MAX_LISTING_REPLY_BYTES
+    } else {
+        SABNZBD_MAX_REPLY_BYTES
     }
 }
 
-/// A reply body as text, refused once it passes `limit` bytes.
-async fn read_sab_reply(
-    response: reqwest::Response,
-    limit: Option<usize>,
-) -> Result<String, String> {
-    let Some(limit) = limit else {
-        return response.text().await.map_err(|err| err.to_string());
-    };
+/// A reply body as text, refused once it passes `limit` bytes. Invalid UTF-8
+/// is replaced rather than refused; a valid body is not copied.
+async fn read_sab_reply(response: reqwest::Response, limit: usize) -> Result<String, String> {
     match scryer_outbound_http::read_body_bounded(response, limit).await {
-        Ok(bytes) => Ok(String::from_utf8_lossy(&bytes).into_owned()),
+        Ok(bytes) => Ok(reply_text(bytes)),
         Err(scryer_outbound_http::BoundedBodyError::TooLarge { limit }) => {
             Err(format!("reply exceeded {limit} bytes"))
         }
@@ -87,70 +97,85 @@ pub struct SabnzbdDownloadClient {
     resolved_api_url: Arc<OnceCell<String>>,
 }
 
-#[derive(Debug, Deserialize)]
-struct SabnzbdConfigEnvelope {
-    config: SabnzbdConfig,
+// The replies below keep the last value of a repeated key and skip keys the
+// client does not read. A field of the wrong type still refuses the reply.
+scryer_codec::lenient_object! {
+    #[derive(Debug)]
+    struct SabnzbdConfigReply (exact) {
+        config: Option<SabnzbdConfig> = "config",
+    }
 }
 
-#[derive(Debug, Default, Deserialize)]
-struct SabnzbdConfig {
-    #[serde(default)]
-    misc: SabnzbdConfigMisc,
-    #[serde(default)]
-    categories: Vec<SabnzbdCategory>,
-    #[serde(default)]
-    sorters: Vec<SabnzbdSorter>,
+scryer_codec::lenient_object! {
+    #[derive(Debug)]
+    struct SabnzbdConfig (exact) {
+        misc: SabnzbdConfigMisc = "misc",
+        categories: Vec<SabnzbdCategory> = "categories",
+        sorters: Vec<SabnzbdSorter> = "sorters",
+    }
 }
 
-#[derive(Debug, Default, Deserialize)]
-struct SabnzbdConfigMisc {
-    #[serde(default)]
-    complete_dir: String,
-    #[serde(default, deserialize_with = "deserialize_sab_string_list")]
-    tv_categories: Vec<String>,
-    #[serde(default)]
-    enable_tv_sorting: bool,
-    #[serde(default, deserialize_with = "deserialize_sab_string_list")]
-    movie_categories: Vec<String>,
-    #[serde(default)]
-    enable_movie_sorting: bool,
-    #[serde(default, deserialize_with = "deserialize_sab_string_list")]
-    date_categories: Vec<String>,
-    #[serde(default)]
-    enable_date_sorting: bool,
-    #[serde(default)]
-    history_retention: String,
-    #[serde(default)]
-    history_retention_option: String,
-    #[serde(default)]
-    history_retention_number: i64,
+scryer_codec::lenient_object! {
+    #[derive(Debug)]
+    struct SabnzbdConfigMisc (exact) {
+        complete_dir: String = "complete_dir",
+        tv_categories: SabStringList = "tv_categories",
+        enable_tv_sorting: bool = "enable_tv_sorting",
+        movie_categories: SabStringList = "movie_categories",
+        enable_movie_sorting: bool = "enable_movie_sorting",
+        date_categories: SabStringList = "date_categories",
+        enable_date_sorting: bool = "enable_date_sorting",
+        history_retention: String = "history_retention",
+        history_retention_option: String = "history_retention_option",
+        history_retention_number: i64 = "history_retention_number",
+    }
 }
 
-#[derive(Debug, Default, Deserialize)]
-struct SabnzbdCategory {
-    #[serde(default, alias = "Name")]
-    _name: String,
-    #[serde(default, alias = "Dir")]
-    dir: String,
+scryer_codec::lenient_object! {
+    #[derive(Debug)]
+    struct SabnzbdCategory (exact) {
+        dir: Option<String> = "dir",
+        capitalized_dir: Option<String> = "Dir",
+    }
 }
 
-#[derive(Debug, Default, Deserialize)]
-struct SabnzbdSorter {
-    #[serde(default, deserialize_with = "deserialize_sab_string_list")]
-    sort_cats: Vec<String>,
-    #[serde(default)]
-    is_active: bool,
+impl SabnzbdCategory {
+    /// The category's folder, sent as `dir` or `Dir`; empty when neither was.
+    fn dir(&self) -> &str {
+        self.dir
+            .as_deref()
+            .or(self.capitalized_dir.as_deref())
+            .unwrap_or_default()
+    }
 }
 
-#[derive(Debug, Deserialize)]
-struct SabnzbdFullStatusEnvelope {
-    status: SabnzbdFullStatus,
+scryer_codec::lenient_object! {
+    #[derive(Debug)]
+    struct SabnzbdSorter (exact) {
+        sort_cats: SabStringList = "sort_cats",
+        is_active: bool = "is_active",
+    }
 }
 
-#[derive(Debug, Default, Deserialize)]
-struct SabnzbdFullStatus {
-    #[serde(default, rename = "completedir")]
-    complete_dir: String,
+scryer_codec::lenient_object! {
+    #[derive(Debug)]
+    struct SabnzbdFullStatusReply (exact) {
+        status: Option<SabnzbdFullStatus> = "status",
+    }
+}
+
+scryer_codec::lenient_object! {
+    #[derive(Debug)]
+    struct SabnzbdFullStatus (exact) {
+        complete_dir: String = "completedir",
+    }
+}
+
+scryer_codec::lenient_object! {
+    #[derive(Debug)]
+    struct SabnzbdCategoriesReply (exact) {
+        categories: Option<Vec<String>> = "categories",
+    }
 }
 
 #[derive(Clone)]
@@ -344,30 +369,66 @@ impl SabnzbdDownloadClient {
         build_sab_api_urls(&self.base_url)
     }
 
-    async fn api_get(&self, params: &[(&str, &str)]) -> AppResult<Value> {
-        self.api_get_with_policy(params, self.read_policy("sabnzbd_api"))
+    async fn api_get(&self, mode: SabMode, params: &[(&str, &str)]) -> AppResult<Value> {
+        self.api_call(mode, params, self.read_policy("sabnzbd_api"))
+            .await
+    }
+
+    /// A `queue` or `history` read, decoded with its slots typed.
+    async fn api_listing(&self, mode: SabMode, params: &[(&str, &str)]) -> AppResult<SabListing> {
+        self.api_call(mode, params, self.read_policy("sabnzbd_api"))
             .await
     }
 
     async fn api_get_mutation(
         &self,
+        mode: SabMode,
         params: &[(&str, &str)],
         request_label: &'static str,
     ) -> AppResult<Value> {
-        self.api_get_with_policy(params, self.mutation_policy(request_label))
+        self.api_call(mode, params, self.mutation_policy(request_label))
             .await
     }
 
-    async fn api_get_with_policy(
+    /// A read whose reply decodes into `P`. The reply's status, error and
+    /// shape are judged first, as for every other call, so a refusal is
+    /// reported as one and not as an unreadable payload.
+    async fn api_payload<P: serde::de::DeserializeOwned>(
         &self,
+        mode: SabMode,
+        params: &[(&str, &str)],
+        unreadable: &'static str,
+    ) -> AppResult<P> {
+        let (_, body) = self
+            .api_call_with_body::<SabListing>(mode, params, self.read_policy("sabnzbd_api"))
+            .await?;
+        scryer_codec::json::from_str(&body)
+            .map_err(|error| AppError::Repository(format!("{unreadable}: {error}")))
+    }
+
+    async fn api_call<R: SabReply>(
+        &self,
+        mode: SabMode,
         params: &[(&str, &str)],
         policy: RequestPolicy,
-    ) -> AppResult<Value> {
+    ) -> AppResult<R> {
+        self.api_call_with_body(mode, params, policy)
+            .await
+            .map(|(reply, _)| reply)
+    }
+
+    /// The judged reply and the text it was read from.
+    async fn api_call_with_body<R: SabReply>(
+        &self,
+        mode: SabMode,
+        params: &[(&str, &str)],
+        policy: RequestPolicy,
+    ) -> AppResult<(R, String)> {
         let urls = self.api_urls();
-        let request_mode = params
-            .iter()
-            .find_map(|(key, value)| (*key == "mode").then_some(*value));
-        let mut form_or_query = vec![("output".to_string(), "json".to_string())];
+        let mut form_or_query = vec![
+            ("output".to_string(), "json".to_string()),
+            ("mode".to_string(), mode.wire().to_string()),
+        ];
         form_or_query.extend(
             params
                 .iter()
@@ -417,22 +478,22 @@ impl SabnzbdDownloadClient {
             .map_err(|error| map_sabnzbd_outbound_error("sabnzbd api call", error))?;
 
             let status = response.status();
-            let body = read_sab_reply(response, sab_reply_limit(request_mode))
+            let body = read_sab_reply(response, sab_reply_limit(mode))
                 .await
                 .map_err(|err| {
                     sab_transport_failure(&format!("sabnzbd response read failed: {err}"))
                 })?;
 
-            match evaluate_sab_api_response("sabnzbd api", request_mode, status, &body) {
+            match evaluate_sab_api_response::<R>("sabnzbd api", mode, status, &body) {
                 SabApiResponseEvaluation::Success(json) => {
                     // Remember which API path this backend answers on so the
                     // addfile mutation can be pinned to it (set-if-empty).
                     let _ = self.resolved_api_url.set(url.clone());
-                    return Ok(json);
+                    return Ok((json, body));
                 }
                 SabApiResponseEvaluation::Retry(error) if index + 1 < urls.len() => {
                     debug!(
-                        request_mode,
+                        request_mode = mode.wire(),
                         url,
                         error = %error,
                         "retrying sab-compatible endpoint with alternate api path"
@@ -458,44 +519,27 @@ impl SabnzbdDownloadClient {
     /// which is exactly what this client read before. Either way the rows are
     /// filtered again upstream, so the parameter is bandwidth, never contract.
     async fn queue_items(&self, category: Option<&str>) -> AppResult<Vec<DownloadQueueItem>> {
-        let mut params = vec![("mode", "queue")];
+        let mut params = Vec::new();
         if let Some(category) = category {
             params.push(("category", category));
         }
-        let json = self.api_get(&params).await?;
+        let mut listing = self.api_listing(SabMode::Queue, &params).await?;
 
-        let paused = json
-            .get("queue")
-            .and_then(|queue| queue.get("paused"))
-            .and_then(Value::as_bool)
-            .unwrap_or(false);
-        let slots = json
-            .get("queue")
-            .and_then(slots_from_api_section)
-            .or_else(|| json.get("slots").and_then(Value::as_array));
-
-        let slots = match slots {
-            Some(s) => s,
-            None => {
-                return Err(AppError::Repository(
-                    "invalid SABnzbd queue response".into(),
-                ));
-            }
-        };
+        let paused = listing.queue_paused().unwrap_or(false);
+        let total = lenient_i64(listing.queue_total());
+        let slots = listing
+            .take_slots(SabMode::Queue)
+            .ok_or_else(|| AppError::Repository("invalid SABnzbd queue response".into()))?;
         // A filtered read legitimately returns fewer slots than the queue
         // holds, and a backend that reports the unfiltered total alongside a
         // filtered page would otherwise look truncated, so the shortfall check
         // only applies to the unfiltered read.
-        let shortfall_is_truncation = category.is_none()
-            && json
-                .get("queue")
-                .and_then(|queue| extract_i64_value(queue.get("noofslots_total")))
-                .is_some_and(|total| total > slots.len() as i64);
-        if slots.iter().any(|slot| {
-            slot.get("nzo_id")
-                .and_then(Value::as_str)
-                .is_none_or(str::is_empty)
-        }) || shortfall_is_truncation
+        let shortfall_is_truncation =
+            category.is_none() && total.is_some_and(|total| total > slots.len() as i64);
+        if slots
+            .iter()
+            .any(|slot| slot.nzo_id().is_none_or(str::is_empty))
+            || shortfall_is_truncation
         {
             return Err(AppError::Repository(
                 "incomplete SABnzbd queue response".into(),
@@ -504,125 +548,9 @@ impl SabnzbdDownloadClient {
 
         Ok(slots
             .iter()
-            .filter_map(|slot| {
-                let slot = slot.as_object()?;
-
-                let nzo_id = slot.get("nzo_id").and_then(Value::as_str)?.to_string();
-
-                let raw_filename = slot
-                    .get("filename")
-                    .and_then(Value::as_str)
-                    .unwrap_or("Unnamed download");
-                let (title_name, is_encrypted) =
-                    if let Some(stripped) = raw_filename.strip_prefix("ENCRYPTED / ") {
-                        (stripped.to_string(), true)
-                    } else {
-                        (raw_filename.to_string(), false)
-                    };
-
-                let status = slot.get("status").and_then(Value::as_str).unwrap_or("");
-                let mut state = sabnzbd_queue_state(status)?;
-                // A global pause stops downloading only; verification, repair,
-                // extraction, moving and scripts keep running. This deliberately
-                // diverges from Sonarr, which reports every slot as paused.
-                if paused
-                    && sabnzbd_queue_status_is_download_phase(status)
-                    && sabnzbd_queue_priority(slot.get("priority").and_then(Value::as_str)) != 2
-                {
-                    state = DownloadQueueState::Paused;
-                }
-
-                let percentage = slot
-                    .get("percentage")
-                    .and_then(|v| v.as_str().or_else(|| v.as_u64().map(|_| "")))
-                    .and_then(|s| {
-                        if s.is_empty() {
-                            slot.get("percentage")
-                                .and_then(Value::as_u64)
-                                .map(|v| v as u8)
-                        } else {
-                            s.parse::<u8>().ok()
-                        }
-                    })
-                    .unwrap_or(0);
-
-                let size_bytes = extract_f64_value(slot.get("mb")).map(|mb| {
-                    if !mb.is_finite() || mb <= 0.0 {
-                        0
-                    } else {
-                        (mb * 1_048_576f64).round() as i64
-                    }
-                });
-
-                let remaining_seconds = slot
-                    .get("timeleft")
-                    .and_then(Value::as_str)
-                    .and_then(parse_duration_seconds);
-
-                let pp_status = if state == DownloadQueueState::Downloading {
-                    sabnzbd_postprocessing_stage(status)
-                } else {
-                    None
-                };
-
-                let attention_required = is_encrypted;
-                let attention_reason = if is_encrypted {
-                    Some("ENCRYPTED".to_string())
-                } else {
-                    pp_status
-                };
-                let category = extract_sabnzbd_category(slot);
-
-                Some(DownloadQueueItem {
-                    supports_pause: true,
-                    supports_resume: true,
-                    client_job_protocol: None,
-                    attention_reason_code: None,
-                    id: nzo_id.clone(),
-                    title_id: None,
-                    episode_id: None,
-                    title_name,
-                    facet: None,
-                    category,
-                    client_id: String::new(),
-                    client_name: String::new(),
-                    client_type: "sabnzbd".to_string(),
-                    state,
-                    progress_percent: percentage,
-                    import_transfer_phase: None,
-                    import_transfer_bytes: None,
-                    import_transfer_total_bytes: None,
-                    import_transfer_started_at: None,
-                    import_transfer_updated_at: None,
-                    size_bytes,
-                    remaining_seconds,
-                    queued_at: None,
-                    last_updated_at: None,
-                    attention_required,
-                    attention_reason,
-                    download_client_item_id: nzo_id.clone(),
-                    download_id: Some(nzo_id),
-                    import_status: None,
-                    import_type: None,
-                    import_error_code: None,
-                    import_error_message: None,
-                    imported_at: None,
-                    delete_status: None,
-                    delete_error_message: None,
-                    source_provider: None,
-                    is_scryer_origin: false,
-                    tracked_state: None,
-                    tracked_status: None,
-                    tracked_status_messages: Vec::new(),
-                    tracked_match_type: None,
-                    tracked_import_retry_at: None,
-                    seeding: None,
-                    attention_declared_extent: None,
-                })
-            })
+            .filter_map(|slot| queue_item_from_sab_slot(slot, paused))
             .collect())
     }
-
     /// The recent-history projection, optionally narrowed to one category.
     async fn history_items(&self, category: Option<&str>) -> AppResult<Vec<DownloadQueueItem>> {
         let slots = self.history_slots_page_in_category(0, 50, category).await?;
@@ -630,84 +558,20 @@ impl SabnzbdDownloadClient {
 
         Ok(slots
             .iter()
-            .filter_map(|slot| {
-                let slot = slot.as_object()?;
-
-                let nzo_id = slot.get("nzo_id").and_then(Value::as_str)?.to_string();
-
-                let completed_ts = extract_i64_value(slot.get("completed"));
-                if let Some(ts) = completed_ts
-                    && ts < cutoff_ts
-                {
-                    return None;
-                }
-
-                let title_name = slot
-                    .get("name")
-                    .and_then(Value::as_str)
-                    .unwrap_or("Unnamed download")
-                    .to_string();
-
-                let status = slot.get("status").and_then(Value::as_str).unwrap_or("");
-                let fail_message = slot.get("fail_message").and_then(Value::as_str);
-                let (state, attention_reason) = sabnzbd_history_state(status, fail_message)?;
-                let category = extract_sabnzbd_category(slot);
-
-                Some(DownloadQueueItem {
-                    supports_pause: true,
-                    supports_resume: true,
-                    client_job_protocol: None,
-                    attention_reason_code: None,
-                    id: nzo_id.clone(),
-                    title_id: None,
-                    episode_id: None,
-                    title_name,
-                    facet: None,
-                    category,
-                    client_id: String::new(),
-                    client_name: String::new(),
-                    client_type: "sabnzbd".to_string(),
-                    state,
-                    progress_percent: if state == DownloadQueueState::Completed {
-                        100
-                    } else {
-                        0
-                    },
-                    import_transfer_phase: None,
-                    import_transfer_bytes: None,
-                    import_transfer_total_bytes: None,
-                    import_transfer_started_at: None,
-                    import_transfer_updated_at: None,
-                    size_bytes: extract_i64_value(slot.get("bytes")),
-                    remaining_seconds: None,
-                    queued_at: extract_i64_value(slot.get("time_added")).map(|v| v.to_string()),
-                    last_updated_at: completed_ts.map(|v| v.to_string()),
-                    attention_required: matches!(state, DownloadQueueState::Failed),
-                    attention_reason,
-                    download_client_item_id: nzo_id.clone(),
-                    download_id: Some(nzo_id),
-                    import_status: None,
-                    import_type: None,
-                    import_error_code: None,
-                    import_error_message: None,
-                    imported_at: None,
-                    delete_status: None,
-                    delete_error_message: None,
-                    source_provider: None,
-                    is_scryer_origin: false,
-                    tracked_state: None,
-                    tracked_status: None,
-                    tracked_status_messages: Vec::new(),
-                    tracked_match_type: None,
-                    tracked_import_retry_at: None,
-                    seeding: None,
-                    attention_declared_extent: None,
-                })
+            .filter(|slot| {
+                slot.as_slot()
+                    .and_then(|slot| lenient_i64(slot.completed.as_ref()))
+                    .is_none_or(|completed| completed >= cutoff_ts)
             })
+            .filter_map(history_queue_item_from_sab_slot)
             .collect())
     }
 
-    async fn history_slots_page(&self, start: usize, limit: usize) -> AppResult<Vec<Value>> {
+    async fn history_slots_page(
+        &self,
+        start: usize,
+        limit: usize,
+    ) -> AppResult<Vec<SabSlotElement>> {
         self.history_slots_page_in_category(start, limit, None)
             .await
     }
@@ -722,43 +586,35 @@ impl SabnzbdDownloadClient {
         start: usize,
         limit: usize,
         category: Option<&str>,
-    ) -> AppResult<Vec<Value>> {
+    ) -> AppResult<Vec<SabSlotElement>> {
         let start_param = start.to_string();
         let limit_param = limit.to_string();
         let mut params = vec![
-            ("mode", "history"),
             ("start", start_param.as_str()),
             ("limit", limit_param.as_str()),
         ];
         if let Some(category) = category {
             params.push(("category", category));
         }
-        let json = self.api_get(&params).await?;
+        let listing = self.api_listing(SabMode::History, &params).await?;
 
-        Self::history_slots_from_response(&json)
+        Self::history_slots_from_response(listing)
     }
 
-    fn history_slots_from_response(json: &Value) -> AppResult<Vec<Value>> {
-        let slots = json
-            .get("history")
-            .and_then(slots_from_api_section)
-            .or_else(|| json.get("slots").and_then(Value::as_array))
-            .cloned()
+    fn history_slots_from_response(mut listing: SabListing) -> AppResult<Vec<SabSlotElement>> {
+        let slots = listing
+            .take_slots(SabMode::History)
             .ok_or_else(|| AppError::Repository("invalid SABnzbd history response".into()))?;
-        if slots.iter().any(|slot| {
-            slot.get("nzo_id")
-                .and_then(Value::as_str)
-                .is_none_or(str::is_empty)
-        }) {
+        if slots
+            .iter()
+            .any(|slot| slot.nzo_id().is_none_or(str::is_empty))
+        {
             return Err(AppError::Repository(
                 "SABnzbd history contains an invalid job identity".into(),
             ));
         }
         let mut seen = std::collections::HashSet::new();
-        if slots
-            .iter()
-            .any(|slot| !seen.insert(slot.get("nzo_id").and_then(Value::as_str)))
-        {
+        if slots.iter().any(|slot| !seen.insert(slot.nzo_id())) {
             return Err(AppError::Repository(
                 "duplicate nzo_id in SABnzbd history response".into(),
             ));
@@ -810,21 +666,17 @@ impl SabnzbdDownloadClient {
         const HISTORY_PAGE_SIZE: usize = 50;
 
         let targeted = self
-            .api_get(&[
-                ("mode", "history"),
-                ("nzo_ids", download_client_item_id),
-                ("start", "0"),
-                ("limit", "1"),
-            ])
+            .api_listing(
+                SabMode::History,
+                &[
+                    ("nzo_ids", download_client_item_id),
+                    ("start", "0"),
+                    ("limit", "1"),
+                ],
+            )
             .await
             .ok()
-            .map(|json| {
-                json.get("history")
-                    .and_then(slots_from_api_section)
-                    .or_else(|| json.get("slots").and_then(Value::as_array))
-                    .cloned()
-                    .unwrap_or_default()
-            })
+            .map(|mut listing| listing.take_slots(SabMode::History).unwrap_or_default())
             .and_then(|slots| {
                 completed_downloads_from_sab_slots(&slots, None)
                     .into_iter()
@@ -850,10 +702,7 @@ impl SabnzbdDownloadClient {
                 return Ok(None);
             }
             let mut progressed = false;
-            for id in slots
-                .iter()
-                .filter_map(|slot| slot.get("nzo_id").and_then(Value::as_str))
-            {
+            for id in slots.iter().filter_map(SabSlotElement::nzo_id) {
                 progressed |= seen_ids.insert(id.to_string());
             }
             if !progressed {
@@ -869,23 +718,29 @@ impl SabnzbdDownloadClient {
     }
 
     async fn get_config(&self) -> AppResult<SabnzbdConfig> {
-        let json = self.api_get(&[("mode", "get_config")]).await?;
-        serde_json::from_value::<SabnzbdConfigEnvelope>(json)
-            .map(|response| response.config)
-            .map_err(|error| {
-                AppError::Repository(format!("sabnzbd config response parse failed: {error}"))
-            })
+        self.api_payload::<SabnzbdConfigReply>(
+            SabMode::GetConfig,
+            &[],
+            "sabnzbd config response parse failed",
+        )
+        .await?
+        .config
+        .ok_or_else(|| {
+            AppError::Repository("sabnzbd config response is missing its config".to_string())
+        })
     }
 
     async fn get_full_status(&self) -> AppResult<SabnzbdFullStatus> {
-        let json = self
-            .api_get(&[("mode", "fullstatus"), ("skip_dashboard", "1")])
-            .await?;
-        serde_json::from_value::<SabnzbdFullStatusEnvelope>(json)
-            .map(|response| response.status)
-            .map_err(|error| {
-                AppError::Repository(format!("sabnzbd fullstatus response parse failed: {error}"))
-            })
+        self.api_payload::<SabnzbdFullStatusReply>(
+            SabMode::FullStatus,
+            &[("skip_dashboard", "1")],
+            "sabnzbd fullstatus response parse failed",
+        )
+        .await?
+        .status
+        .ok_or_else(|| {
+            AppError::Repository("sabnzbd fullstatus response is missing its status".to_string())
+        })
     }
 
     fn api_auth(&self) -> AppResult<SabApiAuth> {
@@ -997,7 +852,7 @@ impl SabnzbdDownloadClient {
             .map_err(|error| map_sabnzbd_addfile_send_error("sabnzbd addfile call", error))?;
 
         let status = response.status();
-        let body = read_sab_reply(response, Some(SABNZBD_MAX_REPLY_BYTES))
+        let body = read_sab_reply(response, SABNZBD_MAX_REPLY_BYTES)
             .await
             .map_err(|err| {
                 // The request was fully sent; a reply that cannot be read, or
@@ -1016,17 +871,17 @@ impl SabnzbdDownloadClient {
         if config
             .sorters
             .iter()
-            .any(|sorter| sorter.is_active && !sorter.sort_cats.is_empty())
-            || (config.misc.enable_tv_sorting && !config.misc.tv_categories.is_empty())
+            .any(|sorter| sorter.is_active && !sorter.sort_cats.0.is_empty())
+            || (config.misc.enable_tv_sorting && !config.misc.tv_categories.0.is_empty())
         {
             return Some("TV".to_string());
         }
 
-        if config.misc.enable_movie_sorting && !config.misc.movie_categories.is_empty() {
+        if config.misc.enable_movie_sorting && !config.misc.movie_categories.0.is_empty() {
             return Some("Movie".to_string());
         }
 
-        if config.misc.enable_date_sorting && !config.misc.date_categories.is_empty() {
+        if config.misc.enable_date_sorting && !config.misc.date_categories.0.is_empty() {
             return Some("Date".to_string());
         }
 
@@ -1066,7 +921,7 @@ impl SabnzbdDownloadClient {
         }
 
         for category in &config.categories {
-            let path = category_output_root(&complete_dir, &category.dir);
+            let path = category_output_root(&complete_dir, category.dir());
             if !path.is_empty() {
                 roots.push(path);
             }
@@ -1077,8 +932,9 @@ impl SabnzbdDownloadClient {
 
     pub async fn test_connection(&self) -> AppResult<String> {
         let json = self
-            .api_get_with_policy(
-                &[("mode", "version")],
+            .api_call::<Value>(
+                SabMode::Version,
+                &[],
                 self.read_policy("sabnzbd_test_connection"),
             )
             .await?;
@@ -1099,7 +955,7 @@ impl SabnzbdDownloadClient {
         }
 
         // Validate the configured auth mode by making an authenticated request.
-        self.api_get(&[("mode", "queue"), ("limit", "0")])
+        self.api_get(SabMode::Queue, &[("limit", "0")])
             .await
             .map_err(map_sabnzbd_auth_validation_error)?;
 
@@ -1114,13 +970,17 @@ impl SabnzbdDownloadClient {
 #[async_trait]
 impl DownloadClient for SabnzbdDownloadClient {
     async fn discover_categories(&self, _client_id: &str) -> AppResult<Option<Vec<String>>> {
-        let value = self.api_get(&[("mode", "get_cats")]).await?;
-        let categories = value.get("categories").cloned().ok_or_else(|| {
-            AppError::Repository("SABnzbd category response is missing categories".into())
-        })?;
-        let names: Vec<String> = serde_json::from_value(categories).map_err(|error| {
-            AppError::Repository(format!("invalid SABnzbd categories: {error}"))
-        })?;
+        let names = self
+            .api_payload::<SabnzbdCategoriesReply>(
+                SabMode::GetCats,
+                &[],
+                "invalid SABnzbd categories",
+            )
+            .await?
+            .categories
+            .ok_or_else(|| {
+                AppError::Repository("SABnzbd category response is missing categories".into())
+            })?;
         Ok(Some(names))
     }
 
@@ -1142,22 +1002,25 @@ impl DownloadClient for SabnzbdDownloadClient {
         // A compatible backend that ignores the filter returns an ordinary
         // nonempty page; a different row must never establish absence.
         match self
-            .api_get(&[
-                ("mode", "history"),
-                ("nzo_ids", locator.item_id.as_str()),
-                ("start", "0"),
-                ("limit", "1"),
-            ])
+            .api_listing(
+                SabMode::History,
+                &[
+                    ("nzo_ids", locator.item_id.as_str()),
+                    ("start", "0"),
+                    ("limit", "1"),
+                ],
+            )
             .await
         {
-            Ok(json) => {
-                let slots = Self::history_slots_from_response(&json)?;
+            Ok(listing) => {
+                let slots = Self::history_slots_from_response(listing)?;
                 if slots.is_empty() {
                     return Ok(DownloadClientObservation::Absent);
                 }
-                if let Some(slot) = slots.iter().find(|slot| {
-                    slot.get("nzo_id").and_then(Value::as_str) == Some(locator.item_id.as_str())
-                }) {
+                if let Some(slot) = slots
+                    .iter()
+                    .find(|slot| slot.nzo_id() == Some(locator.item_id.as_str()))
+                {
                     return Ok(match history_queue_item_from_sab_slot(slot) {
                         Some(item) => DownloadClientObservation::Present(Box::new(item)),
                         None => DownloadClientObservation::Unknown {
@@ -1177,7 +1040,7 @@ impl DownloadClient for SabnzbdDownloadClient {
             let count = slots.len();
             if slots
                 .iter()
-                .any(|slot| slot.get("nzo_id").and_then(Value::as_str) == Some(&locator.item_id))
+                .any(|slot| slot.nzo_id() == Some(locator.item_id.as_str()))
             {
                 if let Some(item) = slots
                     .iter()
@@ -1233,8 +1096,9 @@ impl DownloadClient for SabnzbdDownloadClient {
                 .map(str::to_string);
             let password = request.password_candidates().first().map(str::to_string);
             let nzb_name_owned = nzb_name.to_string();
-            let queue_priority =
-                sabnzbd_queue_priority(request.queue_priority.as_deref()).to_string();
+            let queue_priority = SabPriority::from_wire(request.queue_priority.as_deref())
+                .value()
+                .to_string();
             let (nzb_path, nzb_len) = self
                 .build_transient_nzb_artifact(&staged.staged_nzb)
                 .await?;
@@ -1508,7 +1372,8 @@ impl DownloadClient for SabnzbdDownloadClient {
 
     async fn pause_queue_item(&self, id: &str) -> AppResult<()> {
         self.api_get_mutation(
-            &[("mode", "queue"), ("name", "pause"), ("value", id)],
+            SabMode::Queue,
+            &[("name", "pause"), ("value", id)],
             "sabnzbd_pause_queue_item",
         )
         .await?;
@@ -1517,7 +1382,8 @@ impl DownloadClient for SabnzbdDownloadClient {
 
     async fn resume_queue_item(&self, id: &str) -> AppResult<()> {
         self.api_get_mutation(
-            &[("mode", "queue"), ("name", "resume"), ("value", id)],
+            SabMode::Queue,
+            &[("name", "resume"), ("value", id)],
             "sabnzbd_resume_queue_item",
         )
         .await?;
@@ -1539,7 +1405,7 @@ impl DownloadClient for SabnzbdDownloadClient {
         let url = self.resolve_addfile_url().await?;
         let mut fields = vec![
             ("output", "json".to_string()),
-            ("mode", "retry".to_string()),
+            ("mode", SabMode::Retry.wire().to_string()),
             ("value", id.to_string()),
             ("password", password.to_string()),
         ];
@@ -1572,21 +1438,12 @@ impl DownloadClient for SabnzbdDownloadClient {
         if !response.status().is_success() {
             return Ok(Outcome::Uncertain);
         }
-        let Ok(response) = response.json::<Value>().await else {
+        let Ok(body) =
+            scryer_outbound_http::read_body_bounded(response, SABNZBD_MAX_REPLY_BYTES).await
+        else {
             return Ok(Outcome::Uncertain);
         };
-        match response.get("status").and_then(Value::as_bool) {
-            Some(false) => Ok(Outcome::Refused),
-            Some(true) => Ok(response
-                .get("nzo_id")
-                .and_then(Value::as_str)
-                .filter(|id| !id.is_empty())
-                .map(|id| Outcome::Accepted {
-                    item_id: id.to_string(),
-                })
-                .unwrap_or(Outcome::Uncertain)),
-            None => Ok(Outcome::Uncertain),
-        }
+        Ok(sab_retry_outcome(&body))
     }
 
     /// A history delete includes `del_files=1` only when `remove_data` is
@@ -1694,27 +1551,26 @@ impl SabnzbdDownloadClient {
             // Only an exact job mapped to Failed authorizes permanent history removal.
             // Unknown states and compatible APIs retain the archive default.
             let failed = self
-                .api_get(&[
-                    ("mode", "history"),
-                    ("nzo_ids", id),
-                    ("start", "0"),
-                    ("limit", "1"),
-                ])
+                .api_listing(
+                    SabMode::History,
+                    &[("nzo_ids", id), ("start", "0"), ("limit", "1")],
+                )
                 .await
                 .ok()
-                .and_then(|json| Self::history_slots_from_response(&json).ok())
+                .and_then(|listing| Self::history_slots_from_response(listing).ok())
                 .is_some_and(|slots| {
                     slots.iter().any(|slot| {
-                        slot.get("nzo_id").and_then(Value::as_str) == Some(id)
-                            && sabnzbd_history_state(
-                                slot.get("status").and_then(Value::as_str).unwrap_or(""),
-                                slot.get("fail_message").and_then(Value::as_str),
-                            )
-                            .is_some_and(|(state, _)| state == DownloadQueueState::Failed)
+                        slot.nzo_id() == Some(id)
+                            && slot.as_slot().is_some_and(|slot| {
+                                sabnzbd_history_state(
+                                    SabSlot::text(&slot.status).unwrap_or(""),
+                                    SabSlot::text(&slot.fail_message),
+                                )
+                                .is_some_and(|(state, _)| state == DownloadQueueState::Failed)
+                            })
                     })
                 });
             let mut params = vec![
-                ("mode", "history"),
                 ("name", "delete"),
                 ("value", id),
                 ("archive", if failed { "0" } else { "1" }),
@@ -1730,12 +1586,12 @@ impl SabnzbdDownloadClient {
                 // everywhere else.
                 params.push(("del_completed_files", "1"));
             }
-            self.api_get_mutation(&params, "sabnzbd_delete_history_item")
+            self.api_get_mutation(SabMode::History, &params, "sabnzbd_delete_history_item")
                 .await
         } else {
             self.api_get_mutation(
+                SabMode::Queue,
                 &[
-                    ("mode", "queue"),
                     ("name", "delete"),
                     ("value", id),
                     ("del_files", if remove_data { "1" } else { "0" }),
@@ -1753,17 +1609,10 @@ impl SabnzbdDownloadClient {
     /// SAB-compatible backends ignore unknown filters and answer with the whole
     /// queue, which a server-side check would read as a match for anything.
     async fn queue_contains_nzo_id(&self, id: &str) -> AppResult<bool> {
-        let json = self.api_get(&[("mode", "queue")]).await?;
-        let slots = json
-            .get("queue")
-            .and_then(slots_from_api_section)
-            .or_else(|| json.get("slots").and_then(Value::as_array));
-
-        Ok(slots.is_some_and(|slots| {
-            slots
-                .iter()
-                .any(|slot| slot.get("nzo_id").and_then(Value::as_str) == Some(id))
-        }))
+        let mut listing = self.api_listing(SabMode::Queue, &[]).await?;
+        Ok(listing
+            .take_slots(SabMode::Queue)
+            .is_some_and(|slots| slots.iter().any(|slot| slot.nzo_id() == Some(id))))
     }
 
     fn read_policy(&self, request_label: &'static str) -> RequestPolicy {
@@ -1797,7 +1646,7 @@ impl SabnzbdDownloadClient {
             return Ok(url.clone());
         }
 
-        let _ = self.api_get(&[("mode", "queue"), ("limit", "0")]).await;
+        let _ = self.api_get(SabMode::Queue, &[("limit", "0")]).await;
 
         Ok(self
             .resolved_api_url
@@ -1843,17 +1692,13 @@ impl SabnzbdDownloadClient {
             // next cycle would re-submit into a duplicate — exactly what this
             // reconciliation exists to prevent. Fetch the (small) queue
             // unfiltered and match client-side via `normalize_sab_job_name`.
-            match self.api_get(&[("mode", "queue"), ("limit", "0")]).await {
-                Ok(json) => {
-                    let matched = json
-                        .get("queue")
-                        .and_then(slots_from_api_section)
-                        .or_else(|| json.get("slots").and_then(Value::as_array))
-                        .and_then(|slots| {
-                            slots.iter().find_map(|slot| {
-                                sab_reconcile_slot_nzo_id(slot, "filename", &expected)
-                            })
-                        });
+            match self.api_listing(SabMode::Queue, &[("limit", "0")]).await {
+                Ok(mut listing) => {
+                    let matched = listing.take_slots(SabMode::Queue).and_then(|slots| {
+                        slots.iter().find_map(|slot| {
+                            sab_reconcile_slot_nzo_id(slot, SabSlotName::Filename, &expected)
+                        })
+                    });
                     if let Some(nzo_id) = matched {
                         info!(
                             nzo_id = nzo_id.as_str(),
@@ -1878,19 +1723,15 @@ impl SabnzbdDownloadClient {
             // client-side. `limit=50` bounds the recent window (the just-added
             // job is always recent).
             match self
-                .api_get(&[("mode", "history"), ("start", "0"), ("limit", "50")])
+                .api_listing(SabMode::History, &[("start", "0"), ("limit", "50")])
                 .await
             {
-                Ok(json) => {
-                    let matched = json
-                        .get("history")
-                        .and_then(slots_from_api_section)
-                        .or_else(|| json.get("slots").and_then(Value::as_array))
-                        .and_then(|slots| {
-                            slots
-                                .iter()
-                                .find_map(|slot| sab_reconcile_slot_nzo_id(slot, "name", &expected))
-                        });
+                Ok(mut listing) => {
+                    let matched = listing.take_slots(SabMode::History).and_then(|slots| {
+                        slots.iter().find_map(|slot| {
+                            sab_reconcile_slot_nzo_id(slot, SabSlotName::Name, &expected)
+                        })
+                    });
                     if let Some(nzo_id) = matched {
                         info!(
                             nzo_id = nzo_id.as_str(),
@@ -2033,7 +1874,7 @@ fn sab_addfile_query_params(
     password: Option<&str>,
 ) -> Vec<(&'static str, String)> {
     let mut fields = vec![
-        ("mode", "addfile".to_string()),
+        ("mode", SabMode::AddFile.wire().to_string()),
         ("output", "json".to_string()),
         ("nzbname", nzb_name.to_string()),
         ("priority", queue_priority.to_string()),
@@ -2157,18 +1998,18 @@ fn is_sab_auth_failure(error: &AppError) -> bool {
         .is_some_and(|failure| failure.reason == PluginFailureReason::AuthFailed)
 }
 
-enum SabApiResponseEvaluation {
-    Success(Value),
+enum SabApiResponseEvaluation<R> {
+    Success(R),
     Retry(AppError),
     Failure(AppError),
 }
 
-fn evaluate_sab_api_response(
+fn evaluate_sab_api_response<R: SabReply>(
     operation: &str,
-    request_mode: Option<&str>,
+    mode: SabMode,
     status: StatusCode,
     body: &str,
-) -> SabApiResponseEvaluation {
+) -> SabApiResponseEvaluation<R> {
     if !status.is_success() {
         let error = map_sabnzbd_response_error(operation, status, body);
         // A rejected credential fails the same way on the alternate path, so
@@ -2180,7 +2021,7 @@ fn evaluate_sab_api_response(
         };
     }
 
-    let json: Value = match serde_json::from_str(body) {
+    let json: R = match scryer_codec::json::from_str(body) {
         Ok(json) => json,
         Err(err) => {
             return SabApiResponseEvaluation::Retry(AppError::Repository(format!(
@@ -2189,15 +2030,14 @@ fn evaluate_sab_api_response(
         }
     };
 
-    if !sab_api_mode_matches_response(request_mode, &json) {
+    if !reply_matches_mode(mode, &json) {
         return SabApiResponseEvaluation::Retry(AppError::Repository(format!(
-            "{operation} returned unexpected response shape for mode '{}'",
-            request_mode.unwrap_or("unknown")
+            "{operation} returned unexpected response shape for mode '{mode}'"
         )));
     }
 
-    if sab_api_status_is_false(&json) && !sab_api_reports_empty_removal(&json) {
-        let error_msg = sab_api_error_message(&json).unwrap_or("unknown error");
+    if json.status() == SabStatusFlag::False && !reply_reports_empty_removal(&json) {
+        let error_msg = json.error_message().unwrap_or("unknown error");
         return SabApiResponseEvaluation::Failure(map_sabnzbd_api_error(
             operation,
             Some(status),
@@ -2206,15 +2046,6 @@ fn evaluate_sab_api_response(
     }
 
     SabApiResponseEvaluation::Success(json)
-}
-
-/// SAB's queue delete answers `{"status": bool(removed), "nzo_ids": removed}`
-/// (`sabnzbd/api.py::_api_queue_delete`), so a delete that matched nothing is
-/// `status: false` with an empty `nzo_ids` and no error text. That is an
-/// answer, not a failure: the caller reads `nzo_ids` to learn nothing was
-/// removed and tries the other list.
-fn sab_api_reports_empty_removal(json: &Value) -> bool {
-    sab_api_error_message(json).is_none() && json.get("nzo_ids").is_some_and(Value::is_array)
 }
 
 /// Classification of a fully-received SABnzbd addfile HTTP response.
@@ -2257,7 +2088,7 @@ fn evaluate_sab_addfile_response(status: StatusCode, body: &str) -> SabAddfileOu
         )));
     }
 
-    let json: Value = match serde_json::from_str(body) {
+    let json: Value = match scryer_codec::json::from_str(body) {
         Ok(json) => json,
         Err(err) => {
             return SabAddfileOutcome::Ambiguous(AppError::DownloadSubmitAmbiguous(format!(
@@ -2266,14 +2097,14 @@ fn evaluate_sab_addfile_response(status: StatusCode, body: &str) -> SabAddfileOu
         }
     };
 
-    if !sab_api_mode_matches_response(Some("addfile"), &json) {
+    if !reply_matches_mode(SabMode::AddFile, &json) {
         return SabAddfileOutcome::Ambiguous(AppError::DownloadSubmitAmbiguous(format!(
             "{OPERATION} returned an unexpected response shape after the upload was sent"
         )));
     }
 
-    if sab_api_status_is_false(&json) {
-        let detail = sab_api_error_message(&json).unwrap_or("unknown error");
+    if json.status() == SabStatusFlag::False {
+        let detail = json.error_message().unwrap_or("unknown error");
         if classify_sab_failure(None, detail) == PluginFailureReason::AuthFailed {
             return SabAddfileOutcome::Auth(format!("sabnzbd authentication failed: {detail}"));
         }
@@ -2330,32 +2161,6 @@ fn build_sab_api_url_with_suffix(base_url: &str, suffix: &[&str]) -> String {
     url.to_string().trim_end_matches('/').to_string()
 }
 
-fn sab_api_mode_matches_response(request_mode: Option<&str>, json: &Value) -> bool {
-    match request_mode {
-        Some("version") => json.get("version").is_some() || sab_api_status_is_false(json),
-        Some("queue") => {
-            json.get("queue").is_some()
-                || json.get("slots").is_some()
-                || sab_api_status_is_true(json)
-                || sab_api_status_is_false(json)
-        }
-        Some("history") => {
-            json.get("history").is_some()
-                || json.get("slots").is_some()
-                || sab_api_status_is_true(json)
-                || sab_api_status_is_false(json)
-        }
-        Some("get_config") => json.get("config").is_some() || sab_api_status_is_false(json),
-        Some("fullstatus") => json.get("status").is_some() || sab_api_status_is_false(json),
-        Some("addfile") => {
-            json.get("nzo_ids").is_some()
-                || json.get("status").is_some()
-                || sab_api_status_is_false(json)
-        }
-        _ => true,
-    }
-}
-
 /// Whether a delete response says it removed `id`.
 ///
 /// SAB reports the ids a queue delete actually removed in `nzo_ids`, so an
@@ -2368,34 +2173,26 @@ fn sab_delete_removed_hinted_id(response: &Value, id: &str) -> Option<bool> {
     Some(reported.iter().any(|value| value.as_str() == Some(id)))
 }
 
-fn slots_from_api_section(section: &Value) -> Option<&Vec<Value>> {
-    match section {
-        Value::Array(slots) => Some(slots),
-        Value::Object(_) => section.get("slots").and_then(Value::as_array),
-        _ => None,
+/// What a `mode=retry` reply says. The body is decoded as JSON straight from
+/// its bytes, so a reply that is not valid UTF-8 is unreadable and the retry's
+/// fate stays uncertain.
+fn sab_retry_outcome(body: &[u8]) -> scryer_application::DownloadClientRetryOutcome {
+    use scryer_application::DownloadClientRetryOutcome as Outcome;
+    let Ok(response) = scryer_codec::json::from_slice::<Value>(body) else {
+        return Outcome::Uncertain;
+    };
+    match response.get("status").and_then(Value::as_bool) {
+        Some(false) => Outcome::Refused,
+        Some(true) => response
+            .get("nzo_id")
+            .and_then(Value::as_str)
+            .filter(|id| !id.is_empty())
+            .map(|id| Outcome::Accepted {
+                item_id: id.to_string(),
+            })
+            .unwrap_or(Outcome::Uncertain),
+        None => Outcome::Uncertain,
     }
-}
-
-fn sab_api_status_is_false(json: &Value) -> bool {
-    match json.get("status") {
-        Some(Value::Bool(false)) => true,
-        Some(Value::String(value)) => value.eq_ignore_ascii_case("false"),
-        _ => false,
-    }
-}
-
-fn sab_api_status_is_true(json: &Value) -> bool {
-    match json.get("status") {
-        Some(Value::Bool(true)) => true,
-        Some(Value::String(value)) => value.eq_ignore_ascii_case("true"),
-        _ => false,
-    }
-}
-
-fn sab_api_error_message(json: &Value) -> Option<&str> {
-    json.get("error")
-        .and_then(Value::as_str)
-        .or_else(|| json.get("message").and_then(Value::as_str))
 }
 
 fn sab_addfile_nzo_id(json: &Value) -> Option<&str> {
@@ -2446,8 +2243,14 @@ fn normalize_sab_job_name(value: &str) -> String {
 
 fn strip_sab_nzb_extension(value: &str) -> &str {
     for ext in [".nzb", ".par2", ".par"] {
-        if value.len() > ext.len() && value[value.len() - ext.len()..].eq_ignore_ascii_case(ext) {
-            return &value[..value.len() - ext.len()];
+        // `get` keeps a name whose last bytes split a character from
+        // panicking; such a name cannot end in an ASCII extension anyway.
+        let stem_len = value.len().saturating_sub(ext.len());
+        if stem_len > 0
+            && let (Some(stem), Some(tail)) = (value.get(..stem_len), value.get(stem_len..))
+            && tail.eq_ignore_ascii_case(ext)
+        {
+            return stem;
         }
     }
     value
@@ -2456,17 +2259,20 @@ fn strip_sab_nzb_extension(value: &str) -> &str {
 /// Return the `nzo_id` of a queue/history slot whose name matches `expected`
 /// after normalization. `name_key` is `filename` for queue slots and `name`
 /// for history slots.
-fn sab_reconcile_slot_nzo_id(slot: &Value, name_key: &str, expected: &str) -> Option<String> {
-    let slot = slot.as_object()?;
-    let nzo_id = slot.get("nzo_id").and_then(Value::as_str)?;
-    let name = slot.get(name_key).and_then(Value::as_str)?;
+fn sab_reconcile_slot_nzo_id(
+    slot: &SabSlotElement,
+    name_key: SabSlotName,
+    expected: &str,
+) -> Option<String> {
+    let nzo_id = slot.nzo_id()?;
+    let name = slot.as_slot()?.name_for(name_key)?;
     (normalize_sab_job_name(name) == expected).then(|| nzo_id.to_string())
 }
 
 fn extract_sab_error_detail(body: &str) -> String {
-    serde_json::from_str::<Value>(body)
+    scryer_codec::json::from_str::<Value>(body)
         .ok()
-        .and_then(|json| sab_api_error_message(&json).map(str::to_string))
+        .and_then(|json| json.error_message().map(str::to_string))
         .filter(|detail| !detail.trim().is_empty())
         .unwrap_or_else(|| body.chars().take(600).collect())
 }
@@ -2504,54 +2310,69 @@ fn sab_detail_names_authentication(message: &str) -> bool {
         || normalized.contains("invalid credentials")
 }
 
-fn sabnzbd_queue_priority(raw_priority: Option<&str>) -> i32 {
-    match raw_priority
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(|value| value.to_ascii_lowercase())
-        .as_deref()
-    {
-        Some("force") => 2,
-        Some("very high") | Some("high") => 1,
-        Some("normal") => 0,
-        Some("low") | Some("very low") => -1,
-        _ => -1,
-    }
-}
-
 fn sabnzbd_queue_state(status: &str) -> Option<DownloadQueueState> {
-    let normalized = status.to_ascii_uppercase();
-    match normalized.as_str() {
-        "DELETED" => None,
-        "DOWNLOADING" | "CHECKING" | "FETCHING" => Some(DownloadQueueState::Downloading),
-        "QUEUED" | "PROPAGATING" | "GRABBING" => Some(DownloadQueueState::Queued),
-        "PAUSED" => Some(DownloadQueueState::Paused),
+    use SabJobStatus as S;
+    match SabJobStatus::from_wire(status) {
+        S::Deleted => None,
+        S::Downloading | S::Checking | S::Fetching => Some(DownloadQueueState::Downloading),
+        S::Queued | S::Propagating | S::Grabbing => Some(DownloadQueueState::Queued),
+        S::Paused => Some(DownloadQueueState::Paused),
         // Post-processing stages reported in queue (SABnzbd 4.x can show these)
-        "VERIFYING" | "QUICKCHECK" => Some(DownloadQueueState::Verifying),
-        "REPAIRING" => Some(DownloadQueueState::Repairing),
-        "EXTRACTING" => Some(DownloadQueueState::Extracting),
-        "MOVING" | "RUNNING" => Some(DownloadQueueState::Downloading),
-        _ => Some(DownloadQueueState::Queued),
+        S::Verifying | S::QuickCheck => Some(DownloadQueueState::Verifying),
+        S::Repairing => Some(DownloadQueueState::Repairing),
+        S::Extracting => Some(DownloadQueueState::Extracting),
+        S::Moving | S::Running => Some(DownloadQueueState::Downloading),
+        S::Idle | S::Completed | S::Failed | S::Missing | S::Unrecognized => {
+            Some(DownloadQueueState::Queued)
+        }
     }
 }
 
-fn sabnzbd_queue_status_is_download_phase(status: &str) -> bool {
-    matches!(
-        status.to_ascii_uppercase().as_str(),
-        "DOWNLOADING" | "CHECKING" | "FETCHING" | "QUEUED" | "PROPAGATING" | "GRABBING"
-    )
+fn sabnzbd_queue_status_is_download_phase(status: SabJobStatus) -> bool {
+    use SabJobStatus as S;
+    match status {
+        S::Downloading | S::Checking | S::Fetching | S::Queued | S::Propagating | S::Grabbing => {
+            true
+        }
+        S::Deleted
+        | S::Paused
+        | S::Verifying
+        | S::QuickCheck
+        | S::Repairing
+        | S::Extracting
+        | S::Moving
+        | S::Running
+        | S::Idle
+        | S::Completed
+        | S::Failed
+        | S::Missing
+        | S::Unrecognized => false,
+    }
 }
 
-fn sabnzbd_postprocessing_stage(status: &str) -> Option<String> {
-    let normalized = status.to_ascii_uppercase();
-    match normalized.as_str() {
-        "VERIFYING" | "QUICKCHECK" => Some("VERIFYING".to_string()),
-        "REPAIRING" => Some("REPAIRING".to_string()),
-        "EXTRACTING" => Some("UNPACKING".to_string()),
-        "MOVING" => Some("MOVING".to_string()),
-        "RUNNING" => Some("EXECUTING_SCRIPT".to_string()),
-        _ => None,
-    }
+fn sabnzbd_postprocessing_stage(status: &str) -> Option<SabAttention> {
+    use SabJobStatus as S;
+    let stage = match SabJobStatus::from_wire(status) {
+        S::Verifying | S::QuickCheck => SabAttention::Verifying,
+        S::Repairing => SabAttention::Repairing,
+        S::Extracting => SabAttention::Unpacking,
+        S::Moving => SabAttention::Moving,
+        S::Running => SabAttention::ExecutingScript,
+        S::Deleted
+        | S::Downloading
+        | S::Checking
+        | S::Fetching
+        | S::Queued
+        | S::Propagating
+        | S::Grabbing
+        | S::Paused
+        | S::Idle
+        | S::Completed
+        | S::Failed
+        | S::Missing
+        | S::Unrecognized => return None,
+    };
+    Some(stage)
 }
 
 fn sabnzbd_history_state(
@@ -2560,27 +2381,29 @@ fn sabnzbd_history_state(
 ) -> Option<(DownloadQueueState, Option<String>)> {
     const UNPACK_WRITE_FAILURE: &str = "Unpacking failed, write error or disk is full?";
 
-    let normalized = status.to_ascii_uppercase();
-    if normalized == "DELETED" {
-        return None;
-    }
-
-    let (state, mut reason) = match normalized.as_str() {
-        "COMPLETED" => (DownloadQueueState::Completed, None),
-        "FAILED" => (DownloadQueueState::Failed, None),
-        "QUEUED" => (DownloadQueueState::Queued, None),
+    use SabJobStatus as S;
+    let (state, mut reason) = match SabJobStatus::from_wire(status) {
+        S::Deleted => return None,
+        S::Completed => (DownloadQueueState::Completed, None),
+        S::Failed => (DownloadQueueState::Failed, None),
+        S::Queued => (DownloadQueueState::Queued, None),
         // Active post-processing stages in history
-        "VERIFYING" | "QUICKCHECK" => (DownloadQueueState::Verifying, None),
-        "REPAIRING" => (DownloadQueueState::Repairing, None),
-        "EXTRACTING" => (DownloadQueueState::Extracting, None),
-        "MOVING" | "RUNNING" => (DownloadQueueState::Downloading, None),
-        "IDLE" | "CHECKING" | "DOWNLOADING" | "FETCHING" | "GRABBING" | "PAUSED"
-        | "PROPAGATING" => (DownloadQueueState::Downloading, None),
-        "" => (
+        S::Verifying | S::QuickCheck => (DownloadQueueState::Verifying, None),
+        S::Repairing => (DownloadQueueState::Repairing, None),
+        S::Extracting => (DownloadQueueState::Extracting, None),
+        S::Moving | S::Running => (DownloadQueueState::Downloading, None),
+        S::Idle
+        | S::Checking
+        | S::Downloading
+        | S::Fetching
+        | S::Grabbing
+        | S::Paused
+        | S::Propagating => (DownloadQueueState::Downloading, None),
+        S::Missing => (
             DownloadQueueState::Warning,
             Some("SABnzbd history entry has no status".to_string()),
         ),
-        _ => (
+        S::Unrecognized => (
             DownloadQueueState::Warning,
             Some(format!("Unrecognized SABnzbd history status: {status}")),
         ),
@@ -2618,10 +2441,11 @@ fn sabnzbd_history_state(
     Some((state, reason))
 }
 
-fn extract_sabnzbd_category(slot: &serde_json::Map<String, Value>) -> Option<String> {
-    slot.get("cat")
-        .or_else(|| slot.get("category"))
-        .and_then(Value::as_str)
+fn extract_sabnzbd_category(slot: &SabSlot) -> Option<String> {
+    slot.cat
+        .as_ref()
+        .or(slot.category.as_ref())
+        .and_then(Scalar::as_str)
         .map(str::trim)
         .filter(|value| !value.is_empty() && *value != "*")
         .map(str::to_string)
@@ -2635,31 +2459,147 @@ fn extract_sabnzbd_category(slot: &serde_json::Map<String, Value>) -> Option<Str
 /// almost always carries the `.nzb` (or `.par2`) extension, which would
 /// otherwise parse into the release group (`-NTb.nzb` → group `NTb.nzb`), so
 /// strip it exactly the way SAB's own `create_work_name` does.
-fn extract_sabnzbd_release_name(slot: &serde_json::Map<String, Value>) -> Option<String> {
-    slot.get("nzb_name")
-        .or_else(|| slot.get("nzbName"))
-        .or_else(|| slot.get("nzbname"))
-        .and_then(Value::as_str)
+fn extract_sabnzbd_release_name(slot: &SabSlot) -> Option<String> {
+    slot.nzb_name
+        .as_ref()
+        .or(slot.nzb_name_camel.as_ref())
+        .or(slot.nzbname.as_ref())
+        .and_then(Scalar::as_str)
         .map(str::trim)
         .map(|value| strip_sab_nzb_extension(value.trim_end_matches(['.', ' '])).trim())
         .filter(|value| !value.is_empty())
         .map(str::to_string)
 }
 
-fn history_queue_item_from_sab_slot(slot: &Value) -> Option<DownloadQueueItem> {
-    let slot = slot.as_object()?;
-    let nzo_id = slot.get("nzo_id").and_then(Value::as_str)?.to_string();
-    let completed_ts = extract_i64_value(slot.get("completed"));
-    let title_name = slot
-        .get("name")
-        .and_then(Value::as_str)
+/// One `mode=queue` slot as a queue row; `None` for a slot the queue view
+/// does not show. `paused` is the queue's global pause.
+fn queue_item_from_sab_slot(slot: &SabSlotElement, paused: bool) -> Option<DownloadQueueItem> {
+    let slot = slot.as_slot()?;
+
+    let nzo_id = SabSlot::text(&slot.nzo_id)?.to_string();
+
+    let raw_filename = SabSlot::text(&slot.filename).unwrap_or("Unnamed download");
+    let (title_name, is_encrypted) =
+        if let Some(stripped) = raw_filename.strip_prefix("ENCRYPTED / ") {
+            (stripped.to_string(), true)
+        } else {
+            (raw_filename.to_string(), false)
+        };
+
+    let status_text = SabSlot::text(&slot.status).unwrap_or("");
+    let status = SabJobStatus::from_wire(status_text);
+    let mut state = sabnzbd_queue_state(status_text)?;
+    // A global pause stops downloading only; verification, repair,
+    // extraction, moving and scripts keep running. This deliberately
+    // diverges from Sonarr, which reports every slot as paused.
+    if paused
+        && sabnzbd_queue_status_is_download_phase(status)
+        && SabPriority::from_wire(SabSlot::text(&slot.priority)) != SabPriority::Force
+    {
+        state = DownloadQueueState::Paused;
+    }
+
+    let percentage = sab_queue_percentage(slot.percentage.as_ref());
+
+    let size_bytes = lenient_f64(slot.mb.as_ref()).map(|mb| {
+        if !mb.is_finite() || mb <= 0.0 {
+            0
+        } else {
+            (mb * 1_048_576f64).round() as i64
+        }
+    });
+
+    let remaining_seconds = SabSlot::text(&slot.timeleft).and_then(parse_duration_seconds);
+
+    let pp_status = if state == DownloadQueueState::Downloading {
+        sabnzbd_postprocessing_stage(status_text)
+    } else {
+        None
+    };
+
+    let attention_required = is_encrypted;
+    let attention = if is_encrypted {
+        Some(SabAttention::Encrypted)
+    } else {
+        pp_status
+    };
+    let attention_reason = attention.map(|attention| attention.wire().to_string());
+    let post_processing_stage = attention.and_then(SabAttention::queue_stage);
+    let category = extract_sabnzbd_category(slot);
+
+    Some(DownloadQueueItem {
+        post_processing_stage,
+        supports_pause: true,
+        supports_resume: true,
+        client_job_protocol: None,
+        attention_reason_code: None,
+        id: nzo_id.clone(),
+        title_id: None,
+        episode_id: None,
+        title_name,
+        facet: None,
+        category,
+        client_id: String::new(),
+        client_name: String::new(),
+        client_type: "sabnzbd".to_string(),
+        state,
+        progress_percent: percentage,
+        import_transfer_phase: None,
+        import_transfer_bytes: None,
+        import_transfer_total_bytes: None,
+        import_transfer_started_at: None,
+        import_transfer_updated_at: None,
+        size_bytes,
+        downloaded_bytes: None,
+        remaining_seconds,
+        queued_at: None,
+        last_updated_at: None,
+        attention_required,
+        attention_reason,
+        download_client_item_id: nzo_id.clone(),
+        download_id: Some(nzo_id),
+        import_status: None,
+        import_type: None,
+        import_error_code: None,
+        import_error_message: None,
+        imported_at: None,
+        delete_status: None,
+        delete_error_message: None,
+        source_provider: None,
+        is_scryer_origin: false,
+        tracked_state: None,
+        tracked_status: None,
+        tracked_status_messages: Vec::new(),
+        tracked_match_type: None,
+        tracked_import_retry_at: None,
+        seeding: None,
+        attention_declared_extent: None,
+    })
+}
+
+/// A queue slot's `percentage`: a whole-number string, or a non-negative JSON
+/// integer (truncated to `u8` as before); anything else reads as 0.
+fn sab_queue_percentage(value: Option<&Scalar<'static>>) -> u8 {
+    match value {
+        Some(Scalar::Str(text)) if !text.is_empty() => text.parse::<u8>().unwrap_or(0),
+        Some(other) => other.as_u64().map_or(0, |value| value as u8),
+        None => 0,
+    }
+}
+
+fn history_queue_item_from_sab_slot(slot: &SabSlotElement) -> Option<DownloadQueueItem> {
+    let slot = slot.as_slot()?;
+    let nzo_id = SabSlot::text(&slot.nzo_id)?.to_string();
+    let completed_ts = lenient_i64(slot.completed.as_ref());
+    let title_name = SabSlot::text(&slot.name)
         .unwrap_or("Unnamed download")
         .to_string();
-    let status = slot.get("status").and_then(Value::as_str).unwrap_or("");
-    let fail_message = slot.get("fail_message").and_then(Value::as_str);
+    let status = SabSlot::text(&slot.status).unwrap_or("");
+    let fail_message = SabSlot::text(&slot.fail_message);
     let (state, attention_reason) = sabnzbd_history_state(status, fail_message)?;
     let category = extract_sabnzbd_category(slot);
     Some(DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -2684,9 +2624,10 @@ fn history_queue_item_from_sab_slot(slot: &Value) -> Option<DownloadQueueItem> {
         import_transfer_total_bytes: None,
         import_transfer_started_at: None,
         import_transfer_updated_at: None,
-        size_bytes: extract_i64_value(slot.get("bytes")),
+        size_bytes: lenient_i64(slot.bytes.as_ref()),
+        downloaded_bytes: None,
         remaining_seconds: None,
-        queued_at: extract_i64_value(slot.get("time_added")).map(|value| value.to_string()),
+        queued_at: lenient_i64(slot.time_added.as_ref()).map(|value| value.to_string()),
         last_updated_at: completed_ts.map(|value| value.to_string()),
         attention_required: matches!(state, DownloadQueueState::Failed),
         attention_reason,
@@ -2712,22 +2653,22 @@ fn history_queue_item_from_sab_slot(slot: &Value) -> Option<DownloadQueueItem> {
 }
 
 fn completed_downloads_from_sab_slots(
-    slots: &[Value],
+    slots: &[SabSlotElement],
     cutoff_ts: Option<i64>,
 ) -> Vec<CompletedDownload> {
     slots
         .iter()
         .filter_map(|slot| {
-            let slot = slot.as_object()?;
+            let slot = slot.as_slot()?;
 
-            let status = slot.get("status").and_then(Value::as_str).unwrap_or("");
-            if !status.eq_ignore_ascii_case("Completed") {
+            let status = SabSlot::text(&slot.status).unwrap_or("");
+            if SabJobStatus::from_wire(status) != SabJobStatus::Completed {
                 return None;
             }
 
-            let nzo_id = slot.get("nzo_id").and_then(Value::as_str)?.to_string();
+            let nzo_id = SabSlot::text(&slot.nzo_id)?.to_string();
 
-            let completed_ts = extract_i64_value(slot.get("completed"));
+            let completed_ts = lenient_i64(slot.completed.as_ref());
             if let Some(cutoff_ts) = cutoff_ts
                 && let Some(ts) = completed_ts
                 && ts < cutoff_ts
@@ -2736,9 +2677,10 @@ fn completed_downloads_from_sab_slots(
             }
 
             let dest_dir = slot
-                .get("storage")
-                .or_else(|| slot.get("path"))
-                .and_then(Value::as_str)
+                .storage
+                .as_ref()
+                .or(slot.path.as_ref())
+                .and_then(Scalar::as_str)
                 .unwrap_or("")
                 .to_string();
 
@@ -2746,14 +2688,12 @@ fn completed_downloads_from_sab_slots(
                 return None;
             }
 
-            let name = slot
-                .get("name")
-                .and_then(Value::as_str)
+            let name = SabSlot::text(&slot.name)
                 .unwrap_or("Unnamed download")
                 .to_string();
 
             let category = extract_sabnzbd_category(slot);
-            let size_bytes = extract_i64_value(slot.get("bytes"));
+            let size_bytes = lenient_i64(slot.bytes.as_ref());
             let completed_at =
                 completed_ts.map(|ts| DateTime::from_timestamp(ts, 0).unwrap_or_else(Utc::now));
 
@@ -2777,12 +2717,19 @@ fn completed_downloads_from_sab_slots(
         .collect()
 }
 
-fn deserialize_sab_string_list<'de, D>(deserializer: D) -> Result<Vec<String>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    let value = Value::deserialize(deserializer)?;
-    Ok(match value {
+/// A list SABnzbd sends as an array or as comma-separated text. Blank and
+/// non-text entries are dropped, and any other value is an empty list.
+#[derive(Debug, Default, PartialEq)]
+struct SabStringList(Vec<String>);
+
+impl<'de> Deserialize<'de> for SabStringList {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Value::deserialize(deserializer).map(|value| Self(sab_string_list(value)))
+    }
+}
+
+fn sab_string_list(value: Value) -> Vec<String> {
+    match value {
         Value::Null => Vec::new(),
         Value::String(value) => value
             .split(',')
@@ -2797,8 +2744,8 @@ where
             .filter(|value| !value.is_empty())
             .map(str::to_string)
             .collect(),
-        _ => Vec::new(),
-    })
+        Value::Bool(_) | Value::Number(_) | Value::Object(_) => Vec::new(),
+    }
 }
 
 fn normalize_optional_auth_value(value: Option<String>) -> Option<String> {
@@ -2877,6 +2824,10 @@ fn is_localhost_base_url(base_url: &str) -> Option<bool> {
 }
 
 #[cfg(test)]
+#[path = "sabnzbd_reply_tests.rs"]
+mod reply_tests;
+
+#[cfg(test)]
 mod tests {
     #[test]
     fn sab_authentication_diagnostics_have_one_typed_boundary() {
@@ -2909,14 +2860,27 @@ mod tests {
         );
     }
 
+    use super::reply::{SabMode, SabSlot, SabSlotElement, SabSlotName};
     use super::{
         SAB_ADDFILE_UPLOAD_FIELD, SabAddfileOutcome, SabApiAuth, SabApiResponseEvaluation,
         SabnzbdDownloadClient, build_sab_api_urls, completed_downloads_from_sab_slots,
         evaluate_sab_addfile_response, evaluate_sab_api_response, extract_sabnzbd_category,
         map_sabnzbd_outbound_error, normalize_sab_job_name, redact_sab_secret_values,
-        sab_addfile_query_params, sab_api_mode_matches_response, sab_delete_removed_hinted_id,
+        reply_matches_mode, sab_addfile_query_params, sab_delete_removed_hinted_id,
         sab_reconcile_slot_nzo_id, sabnzbd_history_state, sabnzbd_queue_state,
     };
+
+    /// One slot decoded the way a reply's slot array decodes it.
+    fn sab_slot(value: Value) -> SabSlotElement {
+        scryer_codec::json::from_str(&value.to_string()).expect("slot decodes")
+    }
+
+    fn sab_slot_fields(value: Value) -> SabSlot {
+        match sab_slot(value) {
+            SabSlotElement::Object(slot) => slot,
+            SabSlotElement::Other => panic!("expected an object slot"),
+        }
+    }
     use chrono::Utc;
     use reqwest::StatusCode;
     use scryer_application::{
@@ -2925,7 +2889,7 @@ mod tests {
     };
     use scryer_domain::{DownloadQueueState, MediaFacet, Title};
     use scryer_outbound_http::OutboundHttpError;
-    use serde_json::json;
+    use serde_json::{Value, json};
     use std::assert_matches;
     use std::sync::Arc;
     use std::time::Duration;
@@ -3309,6 +3273,8 @@ mod tests {
         DownloadClientAddRequest {
             http: None,
             title: Title {
+                options: Default::default(),
+                anime_facts: Default::default(),
                 id: "title-1".to_string(),
                 name: "Test Title".to_string(),
                 library_id: scryer_domain::default_library_id_for_facet(&facet),
@@ -3357,7 +3323,7 @@ mod tests {
             staged_nzb: None,
             resolved_download_artifact: Some(ResolvedDownloadArtifact::Nzb {
                 password_candidates: Default::default(),
-                bytes: b"<nzb></nzb>".to_vec(),
+                bytes: b"<nzb></nzb>".to_vec().into(),
                 file_name: Some("Test Release.nzb".to_string()),
                 content_type: Some("application/x-nzb".to_string()),
             }),
@@ -3529,13 +3495,13 @@ mod tests {
 
     #[test]
     fn exact_completed_lookup_keeps_old_retained_history() {
-        let slots = vec![json!({
+        let slots = vec![sab_slot(json!({
             "status": "Completed",
             "nzo_id": "old-nzo",
             "completed": 0,
             "storage": "/downloads/complete/retained",
             "name": "Retained download",
-        })];
+        }))];
 
         assert!(
             completed_downloads_from_sab_slots(
@@ -3680,17 +3646,14 @@ mod tests {
 
     #[test]
     fn extract_sabnzbd_category_trims_and_ignores_star() {
-        let slot = json!({"cat": " movies "});
-        let slot = slot.as_object().expect("object");
-        assert_eq!(extract_sabnzbd_category(slot).as_deref(), Some("movies"));
+        let slot = sab_slot_fields(json!({"cat": " movies "}));
+        assert_eq!(extract_sabnzbd_category(&slot).as_deref(), Some("movies"));
 
-        let slot = json!({"category": "*"});
-        let slot = slot.as_object().expect("object");
-        assert_eq!(extract_sabnzbd_category(slot), None);
+        let slot = sab_slot_fields(json!({"category": "*"}));
+        assert_eq!(extract_sabnzbd_category(&slot), None);
 
-        let slot = json!({"category": ""});
-        let slot = slot.as_object().expect("object");
-        assert_eq!(extract_sabnzbd_category(slot), None);
+        let slot = sab_slot_fields(json!({"category": ""}));
+        assert_eq!(extract_sabnzbd_category(&slot), None);
     }
 
     #[test]
@@ -3778,21 +3741,21 @@ mod tests {
     #[test]
     fn sab_api_mode_match_rejects_non_sab_version_shape() {
         let json = json!({"data": {"api_key": "abc123"}});
-        assert!(!sab_api_mode_matches_response(Some("version"), &json));
+        assert!(!reply_matches_mode(SabMode::Version, &json));
     }
 
     #[test]
     fn sab_api_mode_match_accepts_success_status_for_queue_mutations() {
         let json = json!({"status": true});
-        assert!(sab_api_mode_matches_response(Some("queue"), &json));
-        assert!(sab_api_mode_matches_response(Some("history"), &json));
+        assert!(reply_matches_mode(SabMode::Queue, &json));
+        assert!(reply_matches_mode(SabMode::History, &json));
     }
 
     #[test]
     fn evaluate_sab_api_response_marks_non_sab_shape_retryable() {
-        let outcome = evaluate_sab_api_response(
+        let outcome = evaluate_sab_api_response::<Value>(
             "sabnzbd api",
-            Some("queue"),
+            SabMode::Queue,
             StatusCode::OK,
             r#"{"data":{"api_key":"abc123"}}"#,
         );
@@ -3802,11 +3765,15 @@ mod tests {
 
     #[test]
     fn evaluate_sab_api_response_retries_non_auth_unsuccessful_statuses() {
-        let not_found =
-            evaluate_sab_api_response("sabnzbd api", Some("queue"), StatusCode::NOT_FOUND, "");
-        let server_error = evaluate_sab_api_response(
+        let not_found = evaluate_sab_api_response::<Value>(
             "sabnzbd api",
-            Some("queue"),
+            SabMode::Queue,
+            StatusCode::NOT_FOUND,
+            "",
+        );
+        let server_error = evaluate_sab_api_response::<Value>(
+            "sabnzbd api",
+            SabMode::Queue,
             StatusCode::INTERNAL_SERVER_ERROR,
             "failed",
         );
@@ -3820,9 +3787,9 @@ mod tests {
     // POST classification below changes.
     #[test]
     fn evaluate_sab_api_response_get_success_is_unchanged() {
-        let outcome = evaluate_sab_api_response(
+        let outcome = evaluate_sab_api_response::<Value>(
             "sabnzbd api",
-            Some("queue"),
+            SabMode::Queue,
             StatusCode::OK,
             r#"{"queue":{"slots":[]}}"#,
         );
@@ -3974,20 +3941,21 @@ mod tests {
 
     #[test]
     fn sab_reconcile_slot_matches_normalized_name() {
-        let slot = json!({"nzo_id": "SABnzbd_nzo_1", "filename": "My.Movie.2024.1080p"});
+        let slot = sab_slot(json!({"nzo_id": "SABnzbd_nzo_1", "filename": "My.Movie.2024.1080p"}));
         let expected = normalize_sab_job_name("My.Movie.2024.1080p.nzb");
         assert_eq!(
-            sab_reconcile_slot_nzo_id(&slot, "filename", &expected).as_deref(),
+            sab_reconcile_slot_nzo_id(&slot, SabSlotName::Filename, &expected).as_deref(),
             Some("SABnzbd_nzo_1")
         );
         assert_eq!(
-            sab_reconcile_slot_nzo_id(&slot, "filename", "different.release"),
+            sab_reconcile_slot_nzo_id(&slot, SabSlotName::Filename, "different.release"),
             None
         );
 
-        let history_slot = json!({"nzo_id": "SABnzbd_nzo_2", "name": "My.Movie.2024.1080p"});
+        let history_slot =
+            sab_slot(json!({"nzo_id": "SABnzbd_nzo_2", "name": "My.Movie.2024.1080p"}));
         assert_eq!(
-            sab_reconcile_slot_nzo_id(&history_slot, "name", &expected).as_deref(),
+            sab_reconcile_slot_nzo_id(&history_slot, SabSlotName::Name, &expected).as_deref(),
             Some("SABnzbd_nzo_2")
         );
     }
@@ -4576,18 +4544,18 @@ mod tests {
     #[test]
     fn evaluate_sab_api_response_accepts_empty_removal_report() {
         // Real SAB: `_api_queue_delete` answers status=false when no id matched.
-        let outcome = evaluate_sab_api_response(
+        let outcome = evaluate_sab_api_response::<Value>(
             "sabnzbd api",
-            Some("queue"),
+            SabMode::Queue,
             StatusCode::OK,
             r#"{"status": false, "nzo_ids": []}"#,
         );
         assert!(matches!(outcome, SabApiResponseEvaluation::Success(_)));
 
         // A status=false that carries an error is still a failure.
-        let outcome = evaluate_sab_api_response(
+        let outcome = evaluate_sab_api_response::<Value>(
             "sabnzbd api",
-            Some("queue"),
+            SabMode::Queue,
             StatusCode::OK,
             r#"{"status": false, "nzo_ids": [], "error": "API Key Incorrect"}"#,
         );
@@ -4851,6 +4819,208 @@ mod tests {
             .clone()
     }
 
+    /// A client whose backend answers `mode` with `body`, on both API paths.
+    async fn sab_answering(mode: &str, body: &str) -> (MockServer, SabnzbdDownloadClient) {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(query_param("mode", mode))
+            .respond_with(ResponseTemplate::new(200).set_body_string(body))
+            .mount(&server)
+            .await;
+        let client = SabnzbdDownloadClient::new(server.uri(), "fixture-key".into());
+        (server, client)
+    }
+
+    async fn sab_config(body: &str) -> Result<super::SabnzbdConfig, String> {
+        let (_server, client) = sab_answering("get_config", body).await;
+        client.get_config().await.map_err(|error| error.to_string())
+    }
+
+    #[tokio::test]
+    async fn a_config_reply_with_missing_members_reads_with_defaults() {
+        for body in [
+            r#"{"config":{}}"#,
+            r#"{"config":{"misc":{},"categories":[],"sorters":[]}}"#,
+            r#"{"version":"4","config":{"servers":[{"port":563}],"misc":{"unread":{"a":[1]}}}}"#,
+        ] {
+            let config = sab_config(body).await.expect(body);
+            assert_eq!(config.misc.complete_dir, "", "{body}");
+            assert_eq!(config.misc.tv_categories.0, Vec::<String>::new(), "{body}");
+            assert!(!config.misc.enable_tv_sorting, "{body}");
+            assert_eq!(config.misc.history_retention, "", "{body}");
+            assert_eq!(config.misc.history_retention_number, 0, "{body}");
+            assert!(config.categories.is_empty(), "{body}");
+            assert!(config.sorters.is_empty(), "{body}");
+        }
+    }
+
+    #[tokio::test]
+    async fn config_category_lists_read_as_an_array_or_as_text() {
+        for (value, expected) in [
+            (r#"["tv"," anime ",""]"#, vec!["tv", "anime"]),
+            (r#""tv, anime,,""#, vec!["tv", "anime"]),
+            (r#"["tv",7,null,["x"]]"#, vec!["tv"]),
+            ("null", vec![]),
+            ("7", vec![]),
+            ("true", vec![]),
+            (r#"{"a":1}"#, vec![]),
+        ] {
+            let body = format!(
+                r#"{{"config":{{"misc":{{"tv_categories":{value},"movie_categories":{value},"date_categories":{value}}},"sorters":[{{"sort_cats":{value},"is_active":true}}]}}}}"#
+            );
+            let config = sab_config(&body).await.expect(value);
+            assert_eq!(config.misc.tv_categories.0, expected, "{value}");
+            assert_eq!(config.misc.movie_categories.0, expected, "{value}");
+            assert_eq!(config.misc.date_categories.0, expected, "{value}");
+            assert_eq!(config.sorters[0].sort_cats.0, expected, "{value}");
+            assert!(config.sorters[0].is_active, "{value}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_config_category_folder_reads_under_either_spelling() {
+        let config = sab_config(
+            r#"{"config":{"categories":[
+                {"name":"tv","dir":"shows"},
+                {"Name":"movies","Dir":"films"},
+                {"name":"*","order":0}
+            ]}}"#,
+        )
+        .await
+        .expect("config");
+        let folders: Vec<&str> = config
+            .categories
+            .iter()
+            .map(super::SabnzbdCategory::dir)
+            .collect();
+        assert_eq!(folders, ["shows", "films", ""]);
+    }
+
+    #[tokio::test]
+    async fn a_repeated_config_member_keeps_its_last_value() {
+        let config =
+            sab_config(r#"{"config":{"misc":{"complete_dir":"/old","complete_dir":"/new"}}}"#)
+                .await
+                .expect("config");
+        assert_eq!(config.misc.complete_dir, "/new");
+    }
+
+    #[tokio::test]
+    async fn an_unreadable_config_names_the_fault_and_quotes_nothing() {
+        for body in [
+            r#"{"config":{"misc":{"complete_dir":{"private-folder":1}}}}"#,
+            r#"{"config":{"misc":{"enable_tv_sorting":"private-folder"}}}"#,
+            r#"{"config":{"misc":{"history_retention_number":"private-folder"}}}"#,
+            r#"{"config":"private-folder"}"#,
+        ] {
+            let error = sab_config(body).await.expect_err(body);
+            assert!(
+                error.contains("sabnzbd config response parse failed: "),
+                "{error}"
+            );
+            assert!(!error.contains("private-folder"), "{error}");
+        }
+        let error = sab_config(r#"{"config":null}"#).await.expect_err("null");
+        assert!(
+            error.contains("sabnzbd config response is missing its config"),
+            "{error}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_refused_config_read_is_a_refusal_not_an_unreadable_reply() {
+        for status in ["false", r#""False""#] {
+            let (_server, client) = sab_answering(
+                "get_config",
+                &format!(r#"{{"status":{status},"error":"API Key Incorrect"}}"#),
+            )
+            .await;
+            let error = client.get_config().await.expect_err("refused");
+            assert_eq!(
+                failure_reason(&error),
+                scryer_application::PluginFailureReason::AuthFailed
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_config_read_uses_the_path_that_answers_with_a_config() {
+        let server = MockServer::start().await;
+        // This backend serves its own application at `/api`.
+        Mock::given(method("GET"))
+            .and(path("/api"))
+            .respond_with(ResponseTemplate::new(200).set_body_string(r#"{"success":true}"#))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/sabnzbd/api"))
+            .and(query_param("mode", "get_config"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_string(r#"{"config":{"misc":{"complete_dir":"/complete"}}}"#),
+            )
+            .mount(&server)
+            .await;
+        let client = SabnzbdDownloadClient::new(server.uri(), "fixture-key".into());
+
+        let config = client.get_config().await.expect("config");
+
+        assert_eq!(config.misc.complete_dir, "/complete");
+    }
+
+    #[tokio::test]
+    async fn a_full_status_reads_its_folder_and_refuses_another_shape() {
+        for (body, expected) in [
+            (
+                r#"{"status":{"completedir":"/complete"}}"#,
+                Some("/complete"),
+            ),
+            (r#"{"status":{"loadavg":"0.1","folders":[]}}"#, Some("")),
+            (r#"{"status":true}"#, None),
+            (r#"{"status":{"completedir":7}}"#, None),
+        ] {
+            let (_server, client) = sab_answering("fullstatus", body).await;
+            let folder = client
+                .get_full_status()
+                .await
+                .ok()
+                .map(|status| status.complete_dir);
+            assert_eq!(folder.as_deref(), expected, "{body}");
+        }
+    }
+
+    #[tokio::test]
+    async fn unreadable_categories_name_the_fault_and_quote_nothing() {
+        for (body, sentence) in [
+            (
+                r#"{"categories":"private-name"}"#,
+                "invalid SABnzbd categories: ",
+            ),
+            (
+                r#"{"categories":[{"private-name":1}]}"#,
+                "invalid SABnzbd categories: ",
+            ),
+            (r#"["private-name"]"#, "invalid SABnzbd categories: "),
+            (
+                r#"{"private-name":[]}"#,
+                "SABnzbd category response is missing categories",
+            ),
+            (
+                r#"{"categories":null}"#,
+                "SABnzbd category response is missing categories",
+            ),
+        ] {
+            let (_server, client) = sab_answering("get_cats", body).await;
+            let error = client
+                .discover_categories("client")
+                .await
+                .expect_err(body)
+                .to_string();
+            assert!(error.contains(sentence), "{error}");
+            assert!(!error.contains("private-name"), "{error}");
+        }
+    }
+
     #[tokio::test]
     async fn an_incorrect_api_key_is_an_auth_failure() {
         for response in [
@@ -4876,9 +5046,9 @@ mod tests {
 
     #[test]
     fn a_status_false_refusal_is_permanent_and_keeps_its_sentence() {
-        let outcome = evaluate_sab_api_response(
+        let outcome = evaluate_sab_api_response::<Value>(
             "sabnzbd api",
-            Some("queue"),
+            SabMode::Queue,
             StatusCode::OK,
             r#"{"status": false, "error": "queue is paused"}"#,
         );

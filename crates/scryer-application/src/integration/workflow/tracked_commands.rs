@@ -279,8 +279,13 @@ fn apply_tracked_download_queue_metadata(
     item.tracked_state = Some(tracked.state);
     item.tracked_status = Some(tracked.status);
     item.tracked_status_messages.clone_from(&tracked.status_messages);
+    if let Some(stalled) = tracked.stalled.as_ref() {
+        item.attention_reason = Some(stalled.text().to_string());
+        item.attention_reason_code = Some(stalled.code().to_string());
+    }
     item.tracked_match_type = Some(tracked.match_type);
     item.tracked_import_retry_at = tracked.import_retry_at.map(|at| at.to_rfc3339());
+    apply_running_import_wait(item, tracked);
     if let Some(source_title) = tracked
         .source_title
         .as_deref()
@@ -292,8 +297,8 @@ fn apply_tracked_download_queue_metadata(
     if item.title_id.is_none() && tracked.title_id.is_some() {
         item.title_id.clone_from(&tracked.title_id);
     }
-    if item.facet.is_none() && tracked.facet.is_some() {
-        item.facet.clone_from(&tracked.facet);
+    if item.facet.is_none() {
+        item.facet = tracked.facet.to_stored();
     }
     // Same rule the tracker itself uses when a refresh arrives without one: a
     // known observation is better than none, and a present one always wins.
@@ -304,6 +309,25 @@ fn apply_tracked_download_queue_metadata(
         item.seeding.clone_from(&tracked.client_item.seeding);
     }
 }
+/// Names the wait for another import of the client job by its code, and takes
+/// it back once the wait is over. An import's own error keeps its reason.
+fn apply_running_import_wait(item: &mut DownloadQueueItem, tracked: &TrackedDownloadQueueMetadata) {
+    const WAITING: crate::ImportReason = crate::ImportReason::DownloadAlreadyBeingImported;
+    if tracked.waits_for_running_import {
+        item.attention_reason_code = Some(WAITING.code().to_string());
+        item.attention_reason = tracked.status_messages.first().cloned();
+        item.attention_declared_extent = None;
+    } else if item.import_error_message.is_none()
+        && item.attention_reason_code
+            .as_deref()
+            .and_then(crate::ImportReason::parse)
+            == Some(WAITING)
+    {
+        item.attention_reason_code = None;
+        item.attention_reason = None;
+    }
+}
+
 fn apply_tracked_download_activity_projection(
     item: &mut DownloadQueueItem,
     tracked: &TrackedDownloadQueueMetadata,
@@ -623,7 +647,7 @@ pub(crate) enum FinalizeIgnoredOutcome {
 }
 
 fn preserved_terminal_ignore_error(state: &str) -> AppError {
-    AppError::validation_refused(crate::error_reasons::integration::DOWNLOAD_ALREADY_RESOLVED, format!(
+    AppError::validation_refused(crate::IntegrationReason::DownloadAlreadyResolved, format!(
         "download already resolved as {state}; nothing to ignore"
     ))
 }
@@ -909,7 +933,7 @@ pub(crate) fn scope_rows_released_by_ignored_submission<'a>(
                     && row
                         .grabbed_release
                         .as_deref()
-                        .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+                        .and_then(|raw| scryer_codec::json::from_str::<serde_json::Value>(raw).ok())
                         .and_then(|value| value.get("missing_download_id").cloned())
                         == Some(serde_json::json!(submission.download_id));
             }
@@ -931,7 +955,7 @@ pub(crate) fn scope_rows_released_by_ignored_submission<'a>(
             if let Some(recorded_id) = row
                 .grabbed_release
                 .as_deref()
-                .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+                .and_then(|raw| scryer_codec::json::from_str::<serde_json::Value>(raw).ok())
                 .and_then(|value| {
                     value
                         .get("download_id")
@@ -1109,7 +1133,7 @@ impl AppUseCase {
             .titles
             .get_by_id(title_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {title_id}")))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::TitleNotFound, format!("title {title_id}")))?;
         self.require_library_permission(
             actor,
             &title.library_id,
@@ -1251,13 +1275,19 @@ async fn process_tracked_download_snapshot(
     // settled row and a re-grab of the same torrent share one info-hash id
     // string — so a string lookup here could inspect or advance the sibling
     // instead of the row this item just refreshed.
+    let title_matcher = app.new_title_matcher();
     for item in items.iter() {
         let id = tracked_download_id_for_item(item);
         seen_ids.insert(id.clone());
 
         let Some(outcome) = runtime
             .tracker
-            .track_with_origin(app, item.clone(), enrichment.origin_is_unknown(item))
+            .track_with_origin(
+                app,
+                item.clone(),
+                enrichment.origin_is_unknown(item),
+                &title_matcher,
+            )
             .await
         else {
             continue;
@@ -1337,6 +1367,16 @@ async fn process_tracked_download_snapshot(
         }
     }
 
+    // Only downloads whose client answered are in `seen_order`, so one whose
+    // client is down keeps its clock as it was.
+    crate::integration::stall_clock::observe_stalled_torrents(
+        app,
+        &mut runtime.tracker,
+        &seen_order,
+        cycle_started_at,
+    )
+    .await;
+
     reconcile_retired_tracked_downloads(app, runtime).await;
 
     // Phase 1 served most rows from the observation memo, so the binding
@@ -1397,6 +1437,7 @@ async fn process_tracked_download_snapshot(
             }
         }
     }
+    release_absent_import_blocked_downloads(app, runtime, &mut left_client).await;
     // A download gone from its client has ended: its archive workspace goes a
     // day later.
     crate::import::archive_extraction::settle_download_extractions(app, &left_client).await;
@@ -1404,6 +1445,14 @@ async fn process_tracked_download_snapshot(
     if full_authoritative_listing && let Some(authoritative_client_ids) = authoritative_client_ids {
         drop_submissions_never_listed_by_client(
             app,
+            &items,
+            authoritative_client_ids,
+            excluded_client_type_refs,
+        )
+        .await;
+        release_untracked_import_blocked_submissions(
+            app,
+            runtime,
             &items,
             authoritative_client_ids,
             excluded_client_type_refs,
@@ -1637,7 +1686,20 @@ pub(crate) async fn drop_source_removed_from_client(
     app: &AppUseCase,
     locator: &crate::ClientJobLocator,
 ) -> bool {
-    if let Err(error) = record_missing_client_download(app, locator).await {
+    drop_source_removed_from_client_with_output(app, locator, false).await
+}
+
+/// As [`drop_source_removed_from_client`], for a job whose own files are
+/// known to be gone as well. An import-blocked job then has nothing left to
+/// import or to retry, so it takes the same exit as any vanished job instead
+/// of holding its scope for good. While its files may still exist it is kept,
+/// so an operator can still fix and retry the import.
+pub(crate) async fn drop_source_removed_from_client_with_output(
+    app: &AppUseCase,
+    locator: &crate::ClientJobLocator,
+    blocked_output_gone: bool,
+) -> bool {
+    if let Err(error) = record_missing_client_download(app, locator, blocked_output_gone).await {
         tracing::warn!(error = %error, item_id = %locator.item_id,
             "failed to record client download absence; retaining its acquisition claim");
         return false;
@@ -1648,6 +1710,7 @@ pub(crate) async fn drop_source_removed_from_client(
 async fn record_missing_client_download(
     app: &AppUseCase,
     locator: &crate::ClientJobLocator,
+    blocked_output_gone: bool,
 ) -> AppResult<()> {
     let Some(binding) = app
         .services
@@ -1733,13 +1796,15 @@ async fn record_missing_client_download(
             .await?
             .as_deref()
             == Some(crate::STALLED_IMPORT_PASSES_TRACKED_STATE_REASON);
+    let is_preserved = |state: &str| {
+        preserved.contains(&state)
+            && !(blocked_output_gone && state == TrackedDownloadState::ImportBlocked.as_str())
+    };
     let submission_state = repository.get_tracked_state(locator).await?;
     if existing
         .as_deref()
-        .is_some_and(|state| preserved.contains(&state) && !existing_counts_stalled_passes)
-        || submission_state
-            .as_deref()
-            .is_some_and(|state| preserved.contains(&state))
+        .is_some_and(|state| is_preserved(state) && !existing_counts_stalled_passes)
+        || submission_state.as_deref().is_some_and(is_preserved)
     {
         if existing
             .as_deref()
@@ -1796,12 +1861,12 @@ async fn record_missing_client_download(
             .ok_or_else(|| {
                 AppError::Repository("missing download has no durable event intent".into())
             })?;
-        serde_json::from_str(&detail).map_err(|error| AppError::Repository(error.to_string()))?
+        scryer_codec::json::from_str(&detail).map_err(|error| AppError::Repository(error.to_string()))?
     } else {
         event
     };
     let detail =
-        serde_json::to_string(&event).map_err(|error| AppError::Repository(error.to_string()))?;
+        scryer_codec::json::to_string(&event).map_err(|error| AppError::Repository(error.to_string()))?;
     let mut scopes = Vec::new();
     let rows = app
         .services
@@ -1823,7 +1888,7 @@ async fn record_missing_client_download(
             continue;
         }
         let mut record: serde_json::Value = match row.grabbed_release.as_deref() {
-            Some(raw) => serde_json::from_str(raw)
+            Some(raw) => scryer_codec::json::from_str(raw)
                 .map_err(|error| AppError::Repository(error.to_string()))?,
             None => {
                 serde_json::json!({"title": submission.source_title, "grabbed_at": binding.created_at})
@@ -1849,6 +1914,7 @@ async fn record_missing_client_download(
             reason: Some(scryer_domain::download_reason::CLIENT_ITEM_MISSING.into()),
             detail: Some(detail),
             scopes,
+            release_import_blocked: blocked_output_gone,
         })
         .await?
     {
@@ -1868,6 +1934,276 @@ async fn record_missing_client_download(
         .acquisition
         .invalidate_download_registry_observations();
     Ok(())
+}
+
+/// The folder an import-blocked job left its files in, as its client last
+/// reported it.
+fn import_blocked_output_dir(
+    tracked: &crate::tracked_downloads::TrackedDownload,
+) -> Option<String> {
+    if tracked.state != TrackedDownloadState::ImportBlocked {
+        return None;
+    }
+    tracked
+        .completed_source
+        .as_ref()
+        .map(|completed| completed.dest_dir.clone())
+}
+
+/// Whether a job's folder is known to be gone. Two filesystem reads: one
+/// entry of the parent folder, then the job folder itself.
+///
+/// A folder that is a URL (a debrid or other remote client) is never called
+/// gone, and neither is one whose parent cannot be read or lists nothing: a
+/// share that is not mounted shows an empty or missing parent, and every
+/// job folder under it would look gone. A probe that cannot tell (an
+/// unreachable share, a permission error) is not "gone" either.
+pub(crate) async fn output_dir_is_gone(dir: &str) -> bool {
+    let dir = dir.trim();
+    if dir.is_empty() || dir.contains("://") {
+        return false;
+    }
+    let path = std::path::Path::new(dir);
+    let Some(parent) = path.parent().filter(|parent| !parent.as_os_str().is_empty()) else {
+        return false;
+    };
+    let disk = crate::disk::Disk::process();
+    if !matches!(disk.has_entries(parent.to_path_buf()).await, Ok(true)) {
+        return false;
+    }
+    disk.follow(path.to_path_buf()).await.exists() == Some(false)
+}
+
+/// The one exit an import-blocked download takes once its client and its
+/// files have both let go of it: the exit of any download that vanished from
+/// its client. Returns whether the download is now recorded missing.
+async fn release_vanished_import_blocked(
+    app: &AppUseCase,
+    source: &crate::ClientJobLocator,
+) -> bool {
+    if !drop_source_removed_from_client_with_output(app, source, true).await {
+        return false;
+    }
+    matches!(
+        app.services
+            .workflow
+            .download_submissions
+            .get_tracked_state(source)
+            .await,
+        Ok(Some(state)) if state == TrackedDownloadState::Missing.as_str()
+    )
+}
+
+/// Import-blocked downloads the tracker holds that an authoritative listing
+/// stopped carrying. Each is checked once per absence: at most two
+/// filesystem reads per such download. One whose folder is gone takes the
+/// vanished-download exit; one whose files may remain stays import-blocked.
+async fn release_absent_import_blocked_downloads(
+    app: &AppUseCase,
+    runtime: &mut TrackedDownloadRuntimeState,
+    left_client: &mut Vec<crate::import::archive_extraction::DownloadExtractionKey>,
+) {
+    for download_id in runtime.tracker.take_absent_import_blocked() {
+        let Some(tracked) = runtime.tracker.get_by_download_id(download_id) else {
+            continue;
+        };
+        let Some(dir) = import_blocked_output_dir(tracked) else {
+            continue;
+        };
+        let source = crate::ClientJobLocator::new(
+            Some(tracked.client_id.as_str()),
+            &tracked.client_type,
+            &tracked.client_item.download_client_item_id,
+        );
+        if !output_dir_is_gone(&dir).await {
+            continue;
+        }
+        if !release_vanished_import_blocked(app, &source).await {
+            // Check it again on the next authoritative listing.
+            runtime.tracker.forget_import_blocked_absence(download_id);
+            continue;
+        }
+        if let Some(key) =
+            crate::import::archive_extraction::DownloadExtractionKey::for_source(&source)
+        {
+            left_client.push(key);
+        }
+        if let Some(tracked) = runtime.tracker.get_mut_by_download_id(download_id) {
+            tracked.state = TrackedDownloadState::Missing;
+            tracked.is_trackable = false;
+        }
+    }
+}
+
+/// Stored import-blocked submissions the tracker does not hold, such as one
+/// whose job left its client while Scryer was down.
+///
+/// One bounded read per full listing, paged by download id so every row is
+/// reached in turn. A row whose client answered this listing in full without
+/// it, and whose import request recorded a folder, has that folder checked at
+/// most once per [`TrackedDownloadService::IMPORT_BLOCKED_RECHECK_INTERVAL`]:
+/// at most two filesystem reads each time. A gone folder takes the
+/// vanished-download exit. A row with no recorded folder is left alone.
+///
+/// When a whole sweep meets no row it may act on later, the next listing does
+/// not read the rows again until the tracker lets go of a download that is not
+/// settled.
+///
+/// [`TrackedDownloadService::IMPORT_BLOCKED_RECHECK_INTERVAL`]: crate::tracked_downloads::TrackedDownloadService::IMPORT_BLOCKED_RECHECK_INTERVAL
+async fn release_untracked_import_blocked_submissions(
+    app: &AppUseCase,
+    runtime: &mut TrackedDownloadRuntimeState,
+    items: &[DownloadQueueItem],
+    authoritative_client_ids: &HashSet<String>,
+    excluded_client_types: &[&str],
+) {
+    if authoritative_client_ids.is_empty() {
+        return;
+    }
+    let limit = crate::IMPORT_BLOCKED_SUBMISSIONS_PER_PASS;
+    let after = runtime.tracker.import_blocked_sweep_after;
+    if after.is_none() {
+        if runtime.tracker.import_blocked_sweep_idle {
+            return;
+        }
+        runtime.tracker.import_blocked_sweep_pending = Some(false);
+    }
+    let submissions = match app
+        .services
+        .workflow
+        .download_submissions
+        .list_import_blocked_submissions(after.as_ref(), limit)
+        .await
+    {
+        Ok(submissions) => submissions,
+        Err(error) => {
+            tracing::warn!(error = %error, "failed to list import-blocked submissions");
+            return;
+        }
+    };
+    let sweep_complete = submissions.len() < limit;
+    runtime.tracker.import_blocked_sweep_after = if sweep_complete {
+        None
+    } else {
+        submissions.last().map(|submission| submission.download_id)
+    };
+    let listed_jobs = items
+        .iter()
+        .map(|item| listed_job_key(&item.client_id, &item.download_client_item_id))
+        .collect::<HashSet<_>>();
+    let now = Utc::now();
+    let recheck = crate::tracked_downloads::TrackedDownloadService::IMPORT_BLOCKED_RECHECK_INTERVAL;
+    let mut left_client = Vec::new();
+    let mut without_folder = 0usize;
+    // Whether this page holds a row a later sweep may act on.
+    let mut left_to_check = false;
+    for submission in submissions {
+        // Never acted on: no client to answer for it, a client type left
+        // out, or a download the tracker holds (it rings the sweep if it
+        // lets go of one still import-blocked).
+        let Some(client_id) = submission.source.client_id.as_deref() else {
+            continue;
+        };
+        if crate::tracked_downloads::tracked_client_type_is_excluded(
+            &submission.source.client_type,
+            excluded_client_types,
+        ) || listed_jobs.contains(&listed_job_key(client_id, &submission.source.item_id))
+            || runtime
+                .tracker
+                .get_by_download_id(submission.download_id)
+                .is_some()
+        {
+            continue;
+        }
+        let Some(dir) = submission.output_dir.as_deref() else {
+            without_folder += 1;
+            continue;
+        };
+        if !authoritative_client_ids.contains(client_id)
+            || runtime
+                .tracker
+                .untracked_import_blocked_checked
+                .get(&submission.download_id)
+                .is_some_and(|checked_at| now - *checked_at < recheck)
+        {
+            left_to_check = true;
+            continue;
+        }
+        let checked = &mut runtime.tracker.untracked_import_blocked_checked;
+        if checked.len()
+            >= crate::tracked_downloads::TrackedDownloadService::UNTRACKED_IMPORT_BLOCKED_CHECKED_CAP
+        {
+            checked.retain(|_, checked_at| now - *checked_at < recheck);
+            if checked.len()
+                >= crate::tracked_downloads::TrackedDownloadService::UNTRACKED_IMPORT_BLOCKED_CHECKED_CAP
+            {
+                checked.clear();
+            }
+        }
+        checked.insert(submission.download_id, now);
+        if !(output_dir_is_gone(dir).await
+            && release_vanished_import_blocked(app, &submission.source).await)
+        {
+            left_to_check = true;
+            continue;
+        }
+        if let Some(key) =
+            crate::import::archive_extraction::DownloadExtractionKey::for_source(&submission.source)
+        {
+            left_client.push(key);
+        }
+    }
+    if let Some(pending) = runtime.tracker.import_blocked_sweep_pending.as_mut() {
+        *pending |= left_to_check;
+    }
+    if sweep_complete {
+        runtime.tracker.import_blocked_sweep_idle =
+            runtime.tracker.import_blocked_sweep_pending.take() == Some(false);
+    }
+    if without_folder > 0 {
+        tracing::debug!(
+            count = without_folder,
+            "import-blocked downloads gone from their client record no folder to check; left as they are"
+        );
+    }
+    crate::import::archive_extraction::settle_download_extractions(app, &left_client).await;
+}
+
+/// Runs one full poller listing through the tracked-download pipeline, the
+/// way the poller does after both reads of every client in
+/// `authoritative_client_ids` succeeded, and hands the tracker back.
+#[cfg(test)]
+pub(crate) async fn run_full_listing_for_tests(
+    app: &AppUseCase,
+    actor: &User,
+    tracker: crate::tracked_downloads::TrackedDownloadService,
+    items: Vec<DownloadQueueItem>,
+    authoritative_client_ids: &HashSet<String>,
+) -> crate::tracked_downloads::TrackedDownloadService {
+    let mut runtime = TrackedDownloadRuntimeState::new();
+    runtime.tracker = tracker;
+    let (result_tx, _result_rx) = tokio::sync::mpsc::unbounded_channel();
+    let mut enrichment = DownloadEnrichmentPass::default();
+    process_tracked_download_snapshot(
+        app,
+        actor,
+        &mut runtime,
+        &result_tx,
+        items,
+        None,
+        TrackedDownloadSnapshotPrune::GlobalExcludingClientTypes,
+        TrackedDownloadSnapshotProjection::UpsertOnly,
+        TrackedDownloadSnapshotDispatch::Seen {
+            completed_lookup: Default::default(),
+        },
+        false,
+        &[],
+        Some(authoritative_client_ids),
+        "test",
+        &mut enrichment,
+    )
+    .await;
+    runtime.tracker
 }
 
 /// How long a submitted job may go unlisted before its absence is believed.
@@ -2146,7 +2482,7 @@ pub async fn start_download_queue_poller_with_options(
 ) {
     use crate::tracked_downloads::publish_runtime_tracked_download_snapshot_cache;
 
-    let actor = User::system_execution_actor();
+    let actor = crate::identity::scryer_caller();
 
     let mut runtime = TrackedDownloadRuntimeState::new();
     let (tracked_work_result_tx, mut tracked_work_result_rx) =
@@ -2492,12 +2828,12 @@ pub(crate) async fn assign_tracked_download_title_command(
     actor_snapshot: crate::DownloadSubmissionActorSnapshot,
 ) -> AppResult<()> {
     let Some((id, download_id)) = resolve_tracked_command_download(tracker, &requested_id) else {
-        return Err(AppError::not_found_reason(crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_FOUND, format!(
+        return Err(AppError::not_found_reason(crate::IntegrationReason::TrackedDownloadNotFound, format!(
             "tracked download {requested_id}"
         )));
     };
     if tracked_work_in_flight.contains(&id) {
-        return Err(AppError::validation_refused(crate::error_reasons::integration::TRACKED_DOWNLOAD_BUSY_PROCESSING, format!(
+        return Err(AppError::validation_refused(crate::IntegrationReason::TrackedDownloadBusyProcessing, format!(
             "tracked download {requested_id} is busy processing"
         )));
     }
@@ -2514,12 +2850,8 @@ pub(crate) async fn assign_tracked_download_title_command(
         .as_deref()
         .is_none_or(|value| value.trim().is_empty());
     if (missing_source_title || submission.release_listing_json.is_none())
-        && let Some(existing) = app
-            .services
-            .workflow
-            .download_submissions
-            .find_by_client_item_id(&source_identity)
-            .await?
+        && let Some(existing) =
+            submission_owning_client_job(app, Some(&download_id), &source_identity).await?
     {
         if missing_source_title {
             submission.source_title = existing
@@ -2596,7 +2928,7 @@ async fn handle_tracked_download_command(
             let target = resolve_history_retry_target(tracker, download_id);
             let id = target.as_ref().map_or(id, |(id, _)| id.clone());
             if tracked_work_in_flight.contains(&id) {
-                let _ = reply.send(Err(AppError::validation_refused(crate::error_reasons::integration::DOWNLOAD_ALREADY_BEING_PROCESSED, "this download is already being processed")));
+                let _ = reply.send(Err(AppError::validation_refused(crate::IntegrationReason::DownloadAlreadyBeingProcessed, "this download is already being processed")));
                 return;
             }
             let snapshot = target
@@ -2665,7 +2997,7 @@ async fn handle_tracked_download_command(
                 &requested_id,
             );
             if target.is_some() && tracked_work_in_flight.contains(&id) {
-                let _ = reply.send(Err(AppError::validation_refused(crate::error_reasons::integration::TRACKED_DOWNLOAD_BUSY_PROCESSING, format!(
+                let _ = reply.send(Err(AppError::validation_refused(crate::IntegrationReason::TrackedDownloadBusyProcessing, format!(
                     "tracked download {requested_id} is busy processing"
                 ))));
                 return;
@@ -2676,7 +3008,7 @@ async fn handle_tracked_download_command(
                     .and_then(|download_id| tracker.get_by_download_id(download_id))
                     .cloned()
                     .ok_or_else(|| {
-                        AppError::not_found_reason(crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_FOUND, format!("tracked download {requested_id}"))
+                        AppError::not_found_reason(crate::IntegrationReason::TrackedDownloadNotFound, format!("tracked download {requested_id}"))
                     })?;
                 if !crate::completed_download_handler::verify_manual_import(
                     app,
@@ -2753,7 +3085,7 @@ async fn handle_tracked_download_command(
                 &requested_id,
             );
             if target.is_some() && tracked_work_in_flight.contains(&id) {
-                let _ = reply.send(Err(AppError::validation_refused(crate::error_reasons::integration::TRACKED_DOWNLOAD_BUSY_PROCESSING, format!(
+                let _ = reply.send(Err(AppError::validation_refused(crate::IntegrationReason::TrackedDownloadBusyProcessing, format!(
                     "tracked download {requested_id} is busy processing"
                 ))));
                 return;
@@ -2782,7 +3114,7 @@ async fn handle_tracked_download_command(
                 .await;
                 Ok(())
             } else {
-                Err(AppError::not_found_reason(crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_FOUND, format!(
+                Err(AppError::not_found_reason(crate::IntegrationReason::TrackedDownloadNotFound, format!(
                     "tracked download {requested_id}"
                 )))
             };
@@ -2806,7 +3138,7 @@ async fn handle_tracked_download_command(
                 &requested_id,
             );
             if target.is_some() && tracked_work_in_flight.contains(&id) {
-                let _ = reply.send(Err(AppError::validation_refused(crate::error_reasons::integration::TRACKED_DOWNLOAD_BUSY_PROCESSING, format!(
+                let _ = reply.send(Err(AppError::validation_refused(crate::IntegrationReason::TrackedDownloadBusyProcessing, format!(
                     "tracked download {requested_id} is busy processing"
                 ))));
                 return;
@@ -2814,7 +3146,7 @@ async fn handle_tracked_download_command(
             let Some(download_id) =
                 target.filter(|download_id| tracker.get_by_download_id(*download_id).is_some())
             else {
-                let _ = reply.send(Err(AppError::not_found_reason(crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_FOUND, format!(
+                let _ = reply.send(Err(AppError::not_found_reason(crate::IntegrationReason::TrackedDownloadNotFound, format!(
                     "tracked download {requested_id}"
                 ))));
                 return;
@@ -2832,7 +3164,7 @@ async fn handle_tracked_download_command(
                 return;
             }
             let Some(td) = tracker.get_mut_by_download_id(download_id) else {
-                let _ = reply.send(Err(AppError::not_found_reason(crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_FOUND, format!(
+                let _ = reply.send(Err(AppError::not_found_reason(crate::IntegrationReason::TrackedDownloadNotFound, format!(
                     "tracked download {requested_id}"
                 ))));
                 return;
@@ -2852,7 +3184,7 @@ async fn handle_tracked_download_command(
                     // not read as an untracked download: the release stays
                     // resumable.
                     let error = match error {
-                        AppError::NotFound(message) | AppError::NotFoundReason { message, .. } => AppError::validation_refused(crate::error_reasons::integration::HELD_SOURCES_COULD_NOT_SETTLED, format!(
+                        AppError::NotFound(message) | AppError::NotFoundReason { message, .. } => AppError::validation_refused(crate::IntegrationReason::HeldSourcesCouldNotSettled, format!(
                             "held sources could not be settled: {message}"
                         )),
                         other => other,
@@ -2970,7 +3302,7 @@ async fn handle_tracked_download_command(
             let result = async {
                 let (runtime_id, download_id) = resolve_tracked_command_download(tracker, &id)
                     .ok_or_else(|| AppError::not_found_reason(
-                        crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_FOUND,
+                        crate::IntegrationReason::TrackedDownloadNotFound,
                         format!("tracked download {id}")))?;
                 let tracked = tracker.get_by_download_id(download_id)
                     .expect("resolved tracked download disappeared").clone();
@@ -2979,7 +3311,7 @@ async fn handle_tracked_download_command(
                     tracked.client_item.download_id.as_deref())
                 {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::integration::IMPORT_TRACKING_DOWNLOAD_CHANGED,
+                        crate::IntegrationReason::ImportTrackingDownloadChanged,
                         "The client item now belongs to a different download"));
                 }
                 if tracked_work_in_flight.contains(&runtime_id)
@@ -2989,7 +3321,7 @@ async fn handle_tracked_download_command(
                         &tracked.client_item.download_client_item_id).await?.is_some()
                 {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::integration::TRACKED_DOWNLOAD_BUSY_PROCESSING,
+                        crate::IntegrationReason::TrackedDownloadBusyProcessing,
                         "Import work is active for this source"));
                 }
                 // Resume restores the block it dismissed. The blocked-row checks
@@ -3007,7 +3339,7 @@ async fn handle_tracked_download_command(
                     else { TrackedDownloadState::ImportDismissed };
                 if tracked.state != expected {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::integration::IMPORT_TRACKING_STATE_NOT_ELIGIBLE,
+                        crate::IntegrationReason::ImportTrackingStateNotEligible,
                         "Only a blocked import can be dismissed, and only a dismissed import can be resumed"));
                 }
                 let source = tracked_download_source_identity(&tracked);
@@ -3032,7 +3364,7 @@ async fn handle_tracked_download_command(
                     }, next.as_str(), &preserved, reason.as_deref(), detail.as_deref()).await?;
                 if previous.as_deref().is_some_and(|state| preserved.contains(&state)) {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::integration::IMPORT_TRACKING_ALREADY_RESOLVED,
+                        crate::IntegrationReason::ImportTrackingAlreadyResolved,
                         "The download has already been resolved"));
                 }
                 // The canonical identity marker is the authoritative durable write.
@@ -3065,7 +3397,7 @@ async fn handle_tracked_download_command(
             if let Some((id, _)) = &target
                 && tracked_work_in_flight.contains(id)
             {
-                let _ = reply.send(Err(AppError::validation_refused(crate::error_reasons::integration::TRACKED_DOWNLOAD_BUSY_PROCESSING, format!(
+                let _ = reply.send(Err(AppError::validation_refused(crate::IntegrationReason::TrackedDownloadBusyProcessing, format!(
                     "tracked download {requested_id} is busy processing"
                 ))));
                 return;
@@ -3081,7 +3413,7 @@ async fn handle_tracked_download_command(
             let mut activity_item = None;
             let result = async {
                 let Some((download_id, source_identity)) = tracked else {
-                    return Err(AppError::not_found_reason(crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_FOUND, format!(
+                    return Err(AppError::not_found_reason(crate::IntegrationReason::TrackedDownloadNotFound, format!(
                         "tracked download {requested_id}"
                     )));
                 };
@@ -3201,7 +3533,7 @@ async fn handle_tracked_download_command(
                 && tracked_work_in_flight.contains(id)
             {
                 let _ = reply.send(Err(AppError::validation_refused(
-                    crate::error_reasons::integration::TRACKED_DOWNLOAD_BUSY_PROCESSING,
+                    crate::IntegrationReason::TrackedDownloadBusyProcessing,
                     format!("tracked download {requested_id} is busy processing"),
                 )));
                 return;
@@ -3211,7 +3543,7 @@ async fn handle_tracked_download_command(
                 .cloned()
             else {
                 let _ = reply.send(Err(AppError::not_found_reason(
-                    crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_FOUND,
+                    crate::IntegrationReason::TrackedDownloadNotFound,
                     format!("tracked download {requested_id}"),
                 )));
                 return;
@@ -3240,7 +3572,7 @@ async fn handle_tracked_download_command(
                 };
             if !has_grabbed_submission {
                 let _ = reply.send(Err(AppError::validation_refused(
-                    crate::error_reasons::integration::DOWNLOAD_NOT_GRABBED,
+                    crate::IntegrationReason::DownloadNotGrabbed,
                     "This download has no verified Scryer grab history. It was not blocklisted or deleted, and no replacement search was requested.",
                 )));
                 return;
@@ -3284,7 +3616,7 @@ async fn handle_tracked_download_command(
                 Ok(())
             } else {
                 Err(AppError::not_found_reason(
-                    crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_FOUND,
+                    crate::IntegrationReason::TrackedDownloadNotFound,
                     format!("tracked download {requested_id}"),
                 ))
             };
@@ -3303,7 +3635,7 @@ async fn handle_tracked_download_command(
             if let Some((id, _)) = &target
                 && tracked_work_in_flight.contains(id)
             {
-                let _ = reply.send(Err(AppError::validation_refused(crate::error_reasons::integration::TRACKED_DOWNLOAD_BUSY_PROCESSING, format!(
+                let _ = reply.send(Err(AppError::validation_refused(crate::IntegrationReason::TrackedDownloadBusyProcessing, format!(
                     "tracked download {requested_id} is busy processing"
                 ))));
                 return;
@@ -3312,7 +3644,7 @@ async fn handle_tracked_download_command(
                 .and_then(|(_, download_id)| tracker.get_by_download_id(download_id))
                 .cloned()
             else {
-                let _ = reply.send(Err(AppError::not_found_reason(crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_FOUND, format!(
+                let _ = reply.send(Err(AppError::not_found_reason(crate::IntegrationReason::TrackedDownloadNotFound, format!(
                     "tracked download {requested_id}"
                 ))));
                 return;
@@ -3397,13 +3729,13 @@ async fn retry_waiting_tracked_import_now(
         .await
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED,
+            crate::ImportReason::DownloadAlreadyBeingImported,
             "this download is already being imported",
         ));
     }
     let Some(live) = tracker.get_mut_by_download_id(td.download_id) else {
         return Err(AppError::not_found_reason(
-            crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_FOUND,
+            crate::IntegrationReason::TrackedDownloadNotFound,
             format!("tracked download {}", td.id),
         ));
     };
@@ -4297,11 +4629,16 @@ async fn apply_terminal_cleanup_outcome(
         if state == TrackedDownloadState::Failed
             && tracker
                 .get_by_download_id(download_id)
-                .is_some_and(|tracked| tracked.burned_by_import_gate)
+                .is_some_and(|tracked| {
+                    tracked.burned_by_import_gate
+                        || crate::integration::stall_clock::failed_by_stall(tracked)
+                })
         {
-            // Keep the burned release visibly failed while its torrent remains
-            // under the same seeding obligation as an imported download; it
-            // deliberately records no seeding history while it is held.
+            // Keep the burned release, or the stalled one that finished since,
+            // visibly failed while its torrent remains under the same seeding
+            // obligation as an imported download; it deliberately records no
+            // seeding history while it is held. Neither was imported, so
+            // neither may graduate to it.
             const HELD_BURNED_TORRENT_MESSAGE: &str = "Kept in the download client until its seeding goal is met; the entry and its data are removed then.";
             if let Some(tracked) = tracker.get_mut_by_download_id(download_id)
                 && !tracked
@@ -4348,6 +4685,19 @@ async fn apply_terminal_cleanup_outcome(
         // recovery reads `imported`, not `imported_seeding`.
         if state == TrackedDownloadState::ImportedSeeding {
             promote_imported_seeding_to_imported(app, tracker, download_id).await;
+        }
+        if cleanup.outcome == crate::import::import::TerminalDownloadCleanupOutcome::StalledEntryKept
+            && let Some(td) = tracker.get_mut_by_download_id(download_id)
+            && !td.status_messages.iter().any(|message| {
+                message.kind == crate::tracked_downloads::TrackedStatusMessageKind::StalledEntryKept
+            })
+        {
+            const STALLED_ENTRY_KEPT_MESSAGE: &str = "This torrent stopped downloading and never finished. It stays in the download client with its partial data because its seeding profile never removes or the client reports it as private. Remove it there yourself if you no longer want it.";
+            td.status_messages
+                .push(crate::tracked_downloads::TrackedStatusMessage::new(
+                    crate::tracked_downloads::TrackedStatusMessageKind::StalledEntryKept,
+                    STALLED_ENTRY_KEPT_MESSAGE,
+                ));
         }
         // An entry cleanup deliberately left in the client is not gone, so the
         // row cannot be forgotten: nothing else would notice the operator

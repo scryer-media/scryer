@@ -39,14 +39,17 @@ fn test_job_run_record(
 
 async fn seed_user(users: &UserStore, id: &str) {
     users
-        .create(User {
-            id: id.to_string(),
-            username: id.to_string(),
-            password_hash: None,
-            password_change_required: false,
-            account_kind: Default::default(),
-            authorization: Default::default(),
-        })
+        .create(
+            User {
+                id: id.to_string(),
+                username: id.to_string(),
+                password_hash: None,
+                password_change_required: false,
+                account_kind: Default::default(),
+                authorization: Default::default(),
+            },
+            Default::default(),
+        )
         .await
         .expect("seed user");
 }
@@ -1401,6 +1404,16 @@ async fn undismissed_failures_are_listed_until_dismissed() {
         "the limit keeps the newest"
     );
     assert_eq!(list(Some("user-a"), 10).await, ["f-1", "f-5"]);
+    let count = async |keys: &[JobKey], actor: Option<&str>| {
+        store
+            .count_undismissed_failed_job_runs(keys, actor)
+            .await
+            .expect("count failures")
+    };
+    assert_eq!(count(&keys, None).await, 3);
+    assert_eq!(count(&keys, Some("user-a")).await, 2);
+    assert_eq!(count(&[JobKey::Transcode], None).await, 1);
+    assert_eq!(count(&[], None).await, 0);
 
     let ids = ["f-1", "f-2", "f-3", "missing"].map(str::to_string);
     assert_eq!(
@@ -1420,6 +1433,7 @@ async fn undismissed_failures_are_listed_until_dismissed() {
         1
     );
     assert_eq!(list(None, 10).await, ["f-5"]);
+    assert_eq!(count(&keys, None).await, 1, "dismissed runs do not count");
     assert_eq!(
         store
             .dismiss_failed_job_runs(&[], None)

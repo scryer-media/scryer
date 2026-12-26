@@ -157,7 +157,7 @@ export function AssignEpisodeFileDialog({
     >
       <DialogContent
         id={`${idPrefix}-dialog`}
-        className="max-h-[90dvh] overflow-y-auto sm:max-w-lg"
+        className="sm:max-h-[90dvh] sm:max-w-lg"
         aria-describedby={description ? `${idPrefix}-description` : undefined}
       >
         <DialogHeader>

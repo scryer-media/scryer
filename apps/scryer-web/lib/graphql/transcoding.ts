@@ -122,11 +122,30 @@ export type TranscodeWindow = {
   endLocal: string;
 };
 
+/** Why transcoding may not run now. */
+export type TranscodeBlock = "PAUSED" | "OUTSIDE_WINDOW";
+
 export type TranscodeSettings = {
   paused: boolean;
   windows: TranscodeWindow[];
   allowedNow: boolean;
-  blockedBy: "PAUSED" | "OUTSIDE_WINDOW" | null;
+  blockedBy: TranscodeBlock | null;
+  changesAt: string | null;
+};
+
+/** Which schedule a transcode worker keeps to. */
+export type TranscodeWorkerScheduleMode =
+  "FOLLOW_INSTANCE" | "OWN_WINDOWS" | "ALWAYS";
+
+/** When a transcode worker may run jobs, and whether it may now. */
+export type TranscodeWorkerSchedule = {
+  /** Names the worker to `setTranscodeWorkerSchedule`. */
+  workerId: string;
+  mode: TranscodeWorkerScheduleMode;
+  /** Its own windows; empty unless `mode` is `OWN_WINDOWS`. */
+  windows: TranscodeWindow[];
+  allowedNow: boolean;
+  blockedBy: TranscodeBlock | null;
   changesAt: string | null;
 };
 
@@ -142,6 +161,13 @@ export type TranscodeManagedFfmpeg = {
   /** The installed release's binary is gone; install or update puts it back. */
   binaryMissing: boolean;
   defaultVersion: string;
+  /**
+   * Why the installed release is held back; null when it is not. For ffmpeg
+   * `TRANSCODE_LOCAL_FFMPEG_OUTDATED`: it encodes but does no disc or menu
+   * work. For the worker `TRANSCODE_MANAGED_WORKER_OUTDATED`: it is not
+   * started.
+   */
+  heldReason: string | null;
   updateVersion: string | null;
   autoUpdate: boolean;
   progress: {
@@ -157,6 +183,12 @@ export type TranscodeManagedFfmpeg = {
   /** False on a host too small to transcode itself. */
   available: boolean;
 };
+
+/** The managed transcode worker Scryer installs and runs on this machine. */
+export type TranscodeManagedWorker = Omit<
+  TranscodeManagedFfmpeg,
+  "enabled" | "available"
+>;
 
 /** The last install, update or check of Scryer's ffmpeg that failed. */
 export type TranscodeManagedFfmpegFailure = {
@@ -217,6 +249,10 @@ export type TranscodeWorkerProblem = {
 export type TranscodeWorkerFfmpegSource =
   "BUNDLED" | "OPERATOR" | "PATH" | "JELLYFIN" | "UNKNOWN";
 
+/** Whose build a worker's ffmpeg is; only `CURRENT` does disc and menu work. */
+export type TranscodeWorkerFfmpegBuild =
+  "CURRENT" | "OUTDATED" | "OUTSIDE" | "UNKNOWN";
+
 export type TranscodeWorker = {
   id: string;
   name: string;
@@ -225,13 +261,18 @@ export type TranscodeWorker = {
   enrolmentExpiresAt: string | null;
   lastSeenAt: string | null;
   workerVersion: string | null;
+  /** The worker link version agreed with it when it last connected. */
+  protocolVersion: number | null;
   busy: boolean;
   takesJobs: boolean;
   /** Whether the worker link holds a connection from it now. */
   connected: boolean;
+  /** Bytes of disc reads kept on its scratch to go on with; a Long scalar. */
+  scratchKeptBytes: number | string;
   problems: TranscodeWorkerProblem[];
   ffmpegRelease: string | null;
   ffmpegSource: TranscodeWorkerFfmpegSource;
+  ffmpegBuild: TranscodeWorkerFfmpegBuild;
   checkIn: TranscodeWorkerCheckIn | null;
   /** Jobs it parked that wait for an administrator to release them. */
   parkedJobCount: number;
@@ -241,6 +282,11 @@ export type TranscodeWorker = {
   dispatchRefusalReason: string | null;
   /** The CPU threads it gives a pass's software work. */
   cpuThreads: TranscodeExecutorThreads;
+};
+
+/** A worker as the workers list shows it, with its schedule. */
+export type ListedTranscodeWorker = TranscodeWorker & {
+  schedule: TranscodeWorkerSchedule;
 };
 
 /** A job a worker parked after its passes kept failing. */
@@ -367,7 +413,7 @@ export type TranscodeWorkerCapabilities = {
 };
 
 export type TranscodeWorkers = {
-  workers: TranscodeWorker[];
+  workers: ListedTranscodeWorker[];
   latestVersion: string | null;
 };
 
@@ -392,6 +438,12 @@ const SETTINGS_FIELDS = `
     blockedBy
     changesAt`;
 
+export const TRANSCODE_WORKER_SCHEDULE_FIELDS = `
+    schedule {
+      workerId mode windows { days startLocal endLocal }
+      allowedNow blockedBy changesAt
+    }`;
+
 export const TRANSCODE_WORKER_FIELDS = `
     id
     name
@@ -400,12 +452,15 @@ export const TRANSCODE_WORKER_FIELDS = `
     enrolmentExpiresAt
     lastSeenAt
     workerVersion
+    protocolVersion
     busy
     takesJobs
     connected
+    scratchKeptBytes
     problems { code ffmpegRelease minimumFfmpegRelease }
     ffmpegRelease
     ffmpegSource
+    ffmpegBuild
     checkIn {
       runtime osName osVersion architecture cpuModel cpuThreads memoryTotalBytes
       scratchTotalBytes scratchFreeBytes ffmpegFound
@@ -526,6 +581,32 @@ export type TranscodeRecordRateKind = "CRF" | "CQ" | "QUALITY" | "BITRATE";
 export type TranscodeRecordPresetSource = "PROFILE" | "EFFORT_DEFAULT";
 export type TranscodeRecordHdr =
   "SDR" | "KEPT" | "KEPT_WITHOUT_METADATA" | "TONE_MAPPED";
+/** What the worker's samples found the source's pictures to be. */
+export type TranscodeRecordFields =
+  | "PROGRESSIVE"
+  | "SOFT_TELECINE"
+  | "HARD_TELECINE"
+  | "INTERLACED"
+  | "MIXED"
+  | "UNKNOWN";
+/** What became of film flagged for pulldown when film's rate was asked for. */
+export type TranscodeRecordFilmRateKind = "APPLIED" | "KEPT" | "UNKNOWN";
+/** Why flagged film kept its own times. */
+export type TranscodeRecordFilmRateKept =
+  | "NO_FIRST_FRAME"
+  | "NO_TIME"
+  | "UNEVEN_STEP"
+  | "OFF_RATE"
+  | "UNREAD"
+  | "OUT_OF_TIME"
+  | "COMPARISON"
+  | "UNKNOWN";
+export type TranscodeRecordFilmRate = {
+  kind: TranscodeRecordFilmRateKind;
+  keptReason: TranscodeRecordFilmRateKept | null;
+  /** The frame that decided it, counted from 0. */
+  frame: number | null;
+};
 export type TranscodeRecordBitDepth = "SOURCE" | "EIGHT" | "TEN";
 export type TranscodeRecordArgumentsOrigin =
   "RUN_BY_SCRYER" | "AWAITING_REPORT" | "REPORTED_BY_WORKER" | "NOT_REPORTED";
@@ -563,6 +644,8 @@ export type TranscodeRecord = {
     preset: string | null;
     presetSource: TranscodeRecordPresetSource | null;
     hdr: TranscodeRecordHdr | null;
+    fields: TranscodeRecordFields | null;
+    filmRate: TranscodeRecordFilmRate | null;
     bitDepth: TranscodeRecordBitDepth | null;
     sourceBitDepth: number | null;
     notices: Array<{
@@ -628,6 +711,8 @@ export const mediaFileTranscodeRecordQuery = `query MediaFileTranscodeRecord($me
       preset
       presetSource
       hdr
+      fields
+      filmRate { kind keptReason frame }
       bitDepth
       sourceBitDepth
       notices { code facts { key value values } }
@@ -681,6 +766,7 @@ const MANAGED_FFMPEG_FIELDS = `
     path
     binaryMissing
     defaultVersion
+    heldReason
     updateVersion
     autoUpdate
     progress {
@@ -702,6 +788,58 @@ const MANAGED_FFMPEG_FIELDS = `
     }
     enabled
     available`;
+
+const MANAGED_WORKER_FIELDS = `
+    target
+    installedVersion
+    path
+    binaryMissing
+    defaultVersion
+    heldReason
+    updateVersion
+    autoUpdate
+    progress {
+      version
+      phase
+      downloadedBytes
+      totalBytes
+    }
+    lastCheckedAt
+    lastFailure {
+      code
+      message
+      at
+      hostGlibc
+      requiredGlibc
+      version
+      keptVersion
+      checkReason
+    }`;
+
+export const transcodeManagedWorkerQuery = `query TranscodeManagedWorker {
+  transcodeManagedWorker {${MANAGED_WORKER_FIELDS}
+  }
+}`;
+
+export const installTranscodeManagedWorkerMutation = `mutation InstallTranscodeManagedWorker {
+  installTranscodeManagedWorker {${MANAGED_WORKER_FIELDS}
+  }
+}`;
+
+export const checkTranscodeManagedWorkerUpdateMutation = `mutation CheckTranscodeManagedWorkerUpdate {
+  checkTranscodeManagedWorkerUpdate {${MANAGED_WORKER_FIELDS}
+  }
+}`;
+
+export const updateTranscodeManagedWorkerMutation = `mutation UpdateTranscodeManagedWorker {
+  updateTranscodeManagedWorker {${MANAGED_WORKER_FIELDS}
+  }
+}`;
+
+export const setTranscodeManagedWorkerAutoUpdateMutation = `mutation SetTranscodeManagedWorkerAutoUpdate($enabled: Boolean!) {
+  setTranscodeManagedWorkerAutoUpdate(enabled: $enabled) {${MANAGED_WORKER_FIELDS}
+  }
+}`;
 
 export const transcodeManagedFfmpegQuery = `query TranscodeManagedFfmpeg {
   transcodeManagedFfmpeg {${MANAGED_FFMPEG_FIELDS}
@@ -737,6 +875,8 @@ export const setTranscodeLocalFfmpegEnabledMutation = `mutation SetTranscodeLoca
 export type TranscodeLocalWorker = {
   /** Its worker record; null before it first started. */
   worker: TranscodeWorker | null;
+  /** When it may run jobs; there before it first starts. */
+  schedule: TranscodeWorkerSchedule;
   /** How its last process ended (`TRANSCODE_LOCAL_WORKER_EXIT_*`). */
   lastExitReason: string | null;
   /** When it starts again, while it waits after ending. */
@@ -746,7 +886,16 @@ export type TranscodeLocalWorker = {
 export const transcodeLocalWorkerQuery = `query TranscodeLocalWorker {
   transcodeLocalWorker {
     worker {${TRANSCODE_WORKER_FIELDS}
-    }
+    }${TRANSCODE_WORKER_SCHEDULE_FIELDS}
+    lastExitReason
+    restartingAt
+  }
+}`;
+
+export const restartTranscodeLocalWorkerMutation = `mutation RestartTranscodeLocalWorker {
+  restartTranscodeLocalWorker {
+    worker {${TRANSCODE_WORKER_FIELDS}
+    }${TRANSCODE_WORKER_SCHEDULE_FIELDS}
     lastExitReason
     restartingAt
   }
@@ -764,7 +913,7 @@ export const transcodeWorkersChangedSubscription = `subscription TranscodeWorker
 export const transcodeWorkersQuery = `query TranscodeWorkers {
   transcodeWorkers {
     latestVersion
-    workers {${TRANSCODE_WORKER_FIELDS}
+    workers {${TRANSCODE_WORKER_FIELDS}${TRANSCODE_WORKER_SCHEDULE_FIELDS}
     }
   }
 }`;
@@ -858,7 +1007,7 @@ export const registerTranscodeWorkerMutation = `mutation RegisterTranscodeWorker
   registerTranscodeWorker(name: $name) {
     enrolmentToken
     enrolmentString
-    worker {${TRANSCODE_WORKER_FIELDS}
+    worker {${TRANSCODE_WORKER_FIELDS}${TRANSCODE_WORKER_SCHEDULE_FIELDS}
     }
   }
 }`;
@@ -928,6 +1077,17 @@ export const setTranscodeExecutorThreadsMutation = `mutation SetTranscodeExecuto
   setTranscodeExecutorThreads(executorKind: $executorKind, executorId: $executorId, threads: $threads) {
     mode
     count
+  }
+}`;
+
+export const setTranscodeWorkerScheduleMutation = `mutation SetTranscodeWorkerSchedule($workerId: ID!, $schedule: TranscodeWorkerScheduleInput!) {
+  setTranscodeWorkerSchedule(workerId: $workerId, schedule: $schedule) {
+    workerId
+    mode
+    windows { days startLocal endLocal }
+    allowedNow
+    blockedBy
+    changesAt
   }
 }`;
 

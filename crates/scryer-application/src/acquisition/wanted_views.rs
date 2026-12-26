@@ -147,14 +147,31 @@ pub struct WantedScopeView {
     pub availability_hold: Option<crate::types::MovieAvailabilityProjection>,
 }
 
-/// Resolved `(fingerprint, facet, routed indexers)` for one title — identical
-/// across all of a title's scopes (same profile, routing and match identity), so
-/// it is resolved once per title and reused for every scope of that title (#12).
+/// Resolved `(fingerprint, routed indexers)` for one [`ConvergenceContextKey`]:
+/// identical across the scopes that share it (same quality profile, routing
+/// and match identity), so it is resolved once per key and reused.
 #[derive(Clone)]
 struct TitleConvergenceContext {
     fingerprint: String,
     routed_indexer_ids: Vec<String>,
 }
+
+/// One scope a page shows convergence for.
+#[derive(Clone, Debug)]
+pub struct PageConvergenceScope {
+    pub title_id: String,
+    pub scope_key: String,
+    /// The quality profile the scope is searched under; an added profile's
+    /// coverage is recorded under its own fingerprint.
+    pub profile_slot: scryer_domain::ProfileSlot,
+    /// The episode the scope covers, whose search phase (before or after its
+    /// air date settles) is part of the walk's fingerprint.
+    pub episode_id: Option<String>,
+}
+
+/// What the walk's fingerprint for a scope depends on beyond the title:
+/// the quality profile slot and whether the search is pre-release.
+type ConvergenceContextKey = (String, scryer_domain::ProfileSlot, bool);
 
 fn wanted_projection_time_bucket(kind: WantedKind, now: chrono::DateTime<Utc>) -> Option<i64> {
     match kind {
@@ -218,6 +235,7 @@ impl AppUseCase {
         mut filter: WantedViewFilter,
         limit: i64,
         offset: i64,
+        explanation: crate::ExplanationRead,
     ) -> AppResult<(Vec<WantedScopeView>, i64)> {
         let mut authorized_ids: HashSet<String> = self
             .require_privileged_library_ids(actor, facet.clone())
@@ -289,7 +307,7 @@ impl AppUseCase {
             .collect();
 
         // Join the state row + derive convergence for the sliced page only.
-        self.attach_state_rows(&mut page).await?;
+        self.attach_state_rows(&mut page, explanation).await?;
         self.attach_page_convergence(&mut page).await?;
 
         Ok((page, total))
@@ -610,7 +628,11 @@ impl AppUseCase {
     }
 
     /// Attach the activity-driven state rows with one repository read for the page.
-    async fn attach_state_rows(&self, page: &mut [WantedScopeView]) -> AppResult<()> {
+    async fn attach_state_rows(
+        &self,
+        page: &mut [WantedScopeView],
+        explanation: crate::ExplanationRead,
+    ) -> AppResult<()> {
         if page.is_empty() {
             return Ok(());
         }
@@ -659,7 +681,7 @@ impl AppUseCase {
             .services
             .workflow
             .acquisition_scope_states
-            .list_latest_release_decisions_for_acquisition_scope_states(&kept_ids)
+            .list_latest_release_decisions_for_acquisition_scope_states(&kept_ids, explanation)
             .await?;
         for state in states_by_scope.values_mut() {
             state.latest_release_decision = latest_decisions.remove(&state.id);
@@ -733,10 +755,15 @@ impl AppUseCase {
             return Ok(());
         }
         // A held movie is not searched, so it has no coverage to derive.
-        let scopes: Vec<(String, String)> = page
+        let scopes: Vec<PageConvergenceScope> = page
             .iter()
             .filter(|view| view.availability_hold.is_none())
-            .map(|view| (view.title_id.clone(), view.scope_key.clone()))
+            .map(|view| PageConvergenceScope {
+                title_id: view.title_id.clone(),
+                scope_key: view.scope_key.clone(),
+                profile_slot: view.profile_slot.clone(),
+                episode_id: view.episode_id.clone(),
+            })
             .collect();
         let by_scope = self.page_convergence_by_scope_key(&scopes).await;
         for view in page.iter_mut() {
@@ -748,48 +775,136 @@ impl AppUseCase {
     }
 
     /// Batched per-scope convergence progress for a page, keyed by
-    /// scope key. Resolves `(fingerprint, routed indexers)` once per title, fetches
+    /// scope key. Resolves `(fingerprint, routed indexers)` once per title,
+    /// quality profile slot and search phase, the inputs the walk's
+    /// fingerprint depends on, reads the page's episodes once, fetches
     /// all coverage rows for the page's scope keys in one round-trip, computes
     /// covered/routed counts in memory, and folds in the scheduler availability
     /// snapshot to distinguish `Deferred` from `Queued`. Shared by the Missing /
     /// Upgrades views and the cutoff-unmet page so both show identical convergence.
     pub async fn page_convergence_by_scope_key(
         &self,
-        scopes: &[(String, String)],
+        scopes: &[PageConvergenceScope],
     ) -> HashMap<String, WantedViewConvergence> {
         let mut result = HashMap::new();
         if scopes.is_empty() {
             return result;
         }
 
-        // One (fingerprint, routed) resolution per unique title — identical across a
-        // title's scopes.
         let title_ids = scopes
             .iter()
-            .map(|(title_id, _)| title_id.clone())
+            .map(|scope| scope.title_id.clone())
             .collect::<HashSet<_>>()
             .into_iter()
             .collect::<Vec<_>>();
-        let titles = self
+        let titles: HashMap<String, scryer_domain::Title> = self
             .services
             .catalog
             .titles
             .get_by_ids(&title_ids)
             .await
-            .unwrap_or_default();
-        let mut title_context: HashMap<String, Option<TitleConvergenceContext>> = HashMap::new();
-        // Titles of one page mostly share their routing inputs, so the routed
-        // indexer set is resolved once per distinct input, not once per title.
+            .unwrap_or_default()
+            .into_iter()
+            .map(|title| (title.id.clone(), title))
+            .collect();
+        // An episode's search phase comes from its air date, as in the walk:
+        // one read for the page's episodes.
+        let episode_ids = scopes
+            .iter()
+            .filter_map(|scope| scope.episode_id.clone())
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
+        let now = Utc::now();
+        let pre_release_episodes: HashSet<String> = if episode_ids.is_empty() {
+            HashSet::new()
+        } else {
+            self.services
+                .catalog
+                .shows
+                .get_episodes_by_ids(&episode_ids)
+                .await
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|episode| {
+                    crate::acquisition::release_search::episode_is_pre_release(
+                        episode.air_date.as_deref(),
+                        &now,
+                    )
+                })
+                .map(|episode| episode.id)
+                .collect()
+        };
+        let context_key = |scope: &PageConvergenceScope| -> ConvergenceContextKey {
+            (
+                scope.title_id.clone(),
+                scope.profile_slot.clone(),
+                scope
+                    .episode_id
+                    .as_ref()
+                    .is_some_and(|id| pre_release_episodes.contains(id)),
+            )
+        };
+        // One (fingerprint, routed) resolution per distinct key. Titles of
+        // one page mostly share their routing inputs, so the routed indexer
+        // set is resolved once per distinct input, not once per title.
         let memo = crate::acquisition::convergence::ConvergenceInputMemo::default();
-        for title in titles {
-            let context = self
-                .resolve_title_convergence_context_for_title(&title, &memo)
-                .await;
-            title_context.insert(title.id.clone(), context);
+        // The quality profiles of every title with a scope under an added
+        // profile, in one read for the page. A failed read seeds nothing,
+        // and each title then reads its own.
+        let added_profile_title_ids = scopes
+            .iter()
+            .filter(|scope| !scope.profile_slot.is_main() && titles.contains_key(&scope.title_id))
+            .map(|scope| scope.title_id.clone())
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
+        if !added_profile_title_ids.is_empty() {
+            match self
+                .services
+                .library
+                .quality_profile_slots
+                .effective_profile_slots_for_titles(&added_profile_title_ids)
+                .await
+            {
+                Ok(mut slots_by_title) => {
+                    for title_id in &added_profile_title_ids {
+                        memo.seed_profile_slots(
+                            title_id,
+                            slots_by_title.remove(title_id).unwrap_or_default(),
+                        );
+                    }
+                }
+                Err(error) => tracing::debug!(
+                    error = %error,
+                    "convergence: page quality profiles unavailable; titles read their own"
+                ),
+            }
+        }
+        let mut title_context: HashMap<ConvergenceContextKey, Option<TitleConvergenceContext>> =
+            HashMap::new();
+        for scope in scopes {
+            let key = context_key(scope);
+            if title_context.contains_key(&key) {
+                continue;
+            }
+            let context = match titles.get(&scope.title_id) {
+                Some(title) => {
+                    self.resolve_title_convergence_context_for_title(
+                        title,
+                        &scope.profile_slot,
+                        key.2,
+                        &memo,
+                    )
+                    .await
+                }
+                None => None,
+            };
+            title_context.insert(key, context);
         }
 
         // One coverage fetch for the whole page.
-        let scope_keys: Vec<String> = scopes.iter().map(|(_, key)| key.clone()).collect();
+        let scope_keys: Vec<String> = scopes.iter().map(|scope| scope.scope_key.clone()).collect();
         let coverage_rows = self
             .services
             .integrations
@@ -805,11 +920,23 @@ impl AppUseCase {
                 .push(row);
         }
 
+        // A coverage row holds its indexer's own coverage fingerprint, so the
+        // page counts coverage with the walk's decision: the same per-indexer
+        // fingerprints and the same long-tail staleness window.
+        let configs = self.walk_indexer_configs(&memo).await.unwrap_or_default();
+        let stale_before = self
+            .convergence_settings()
+            .await
+            .ok()
+            .and_then(|settings| settings.long_tail_reconverge)
+            .map(|window| chrono::Utc::now() - window);
+
         let availability = self.scheduler_availability().await;
         let destination_keys = self.indexer_scheduler_destination_keys().await;
 
-        for (title_id, scope_key) in scopes {
-            let Some(Some(context)) = title_context.get(title_id) else {
+        for scope in scopes {
+            let scope_key = &scope.scope_key;
+            let Some(Some(context)) = title_context.get(&context_key(scope)) else {
                 // No routing/profile resolvable — nothing to converge; present as
                 // converged (0/0) so the UI does not show a perpetual sweep.
                 result.insert(
@@ -823,21 +950,17 @@ impl AppUseCase {
                 continue;
             };
             let routed = &context.routed_indexer_ids;
-            let covered: HashSet<&str> = coverage_by_scope.get(scope_key).map_or_default(|rows| {
-                rows.iter()
-                    .filter(|row| row.fingerprint == context.fingerprint)
-                    .map(|row| row.indexer_id.as_str())
-                    .collect()
-            });
-            let covered_count = routed
-                .iter()
-                .filter(|id| covered.contains(id.as_str()))
-                .count();
+            let uncovered = self.uncovered_among(
+                &context.fingerprint,
+                routed,
+                coverage_by_scope
+                    .get(scope_key)
+                    .map_or(&[][..], Vec::as_slice),
+                &configs,
+                stale_before,
+            );
             let routed_count = routed.len();
-            let uncovered: Vec<&String> = routed
-                .iter()
-                .filter(|id| !covered.contains(id.as_str()))
-                .collect();
+            let covered_count = routed_count - uncovered.len();
 
             let state = if uncovered.is_empty() {
                 WantedConvergenceState::Converged
@@ -865,18 +988,23 @@ impl AppUseCase {
         result
     }
 
-    /// Resolve `(fingerprint, routed indexers)` for a title via its title-level
-    /// search subject — the values every scope of the title shares. `None` when the
-    /// title is gone or nothing is routed.
+    /// Resolve `(fingerprint, routed indexers)` for a title's scopes under
+    /// `profile_slot`, via its title-level search subject in that slot and
+    /// search phase: the values the walk's own subject for each of those
+    /// scopes gives. `None` when nothing is routed.
     async fn resolve_title_convergence_context_for_title(
         &self,
         title: &scryer_domain::Title,
+        profile_slot: &scryer_domain::ProfileSlot,
+        episode_pre_release: bool,
         memo: &crate::acquisition::convergence::ConvergenceInputMemo,
     ) -> Option<TitleConvergenceContext> {
-        let subject = self
+        let mut subject = self
             .resolve_release_search_subject_for_title(title)
             .await
             .ok()?;
+        subject.profile_slot = profile_slot.clone();
+        subject.pre_release |= episode_pre_release;
         let convergence = self
             .resolve_scope_convergence_memoized(title, &subject, memo)
             .await?;
@@ -1205,7 +1333,8 @@ fn acquisition_search_job_status(
 /// The single item a waiting or running search was started for, when it was
 /// started for one.
 fn acquisition_search_run_scope_key(run: &JobRun) -> Option<String> {
-    let progress: serde_json::Value = serde_json::from_str(run.progress_json.as_deref()?).ok()?;
+    let progress: serde_json::Value =
+        scryer_codec::json::from_str(run.progress_json.as_deref()?).ok()?;
     progress["search"]["scopeKey"].as_str().map(str::to_string)
 }
 impl AppUseCase {
@@ -1229,7 +1358,8 @@ fn progress_with_search_context(
     previous: Option<&str>,
 ) -> Option<String> {
     let mut value = serde_json::to_value(progress).ok()?;
-    let previous = previous.and_then(|json| serde_json::from_str::<serde_json::Value>(json).ok());
+    let previous =
+        previous.and_then(|json| scryer_codec::json::from_str::<serde_json::Value>(json).ok());
     value["revision"] = serde_json::json!(
         previous
             .as_ref()
@@ -1240,13 +1370,13 @@ fn progress_with_search_context(
     if let Some(search) = previous.and_then(|value| value.get("search").cloned()) {
         value["search"] = search;
     }
-    serde_json::to_string(&value).ok()
+    scryer_codec::json::to_string(&value).ok()
 }
 
 fn summary_with_search_progress(previous: Option<&str>, progress: &serde_json::Value) -> String {
     let mut summary = previous
         .and_then(|json| {
-            serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(json).ok()
+            scryer_codec::json::from_str::<serde_json::Map<String, serde_json::Value>>(json).ok()
         })
         .unwrap_or_default();
     if let Some(fields) = progress.as_object() {
@@ -1278,10 +1408,9 @@ mod acquisition_search_state_tests {
             "maintenance_action_request": {"wanted_kind": "missing", "title_id": "title"},
         });
         let progress = serde_json::json!({"outcome": "no_eligible_work", "processed": 0});
-        let summary: serde_json::Value = serde_json::from_str(&summary_with_search_progress(
-            Some(&original.to_string()),
-            &progress,
-        ))
+        let summary: serde_json::Value = scryer_codec::json::from_str(
+            &summary_with_search_progress(Some(&original.to_string()), &progress),
+        )
         .unwrap();
         assert_eq!(
             summary["maintenance_action_request"],
@@ -1303,18 +1432,18 @@ mod acquisition_search_state_tests {
         };
         let old = serde_json::json!({"search": {"titleId": "t", "seasonNumber": 0, "intent": "AUTOMATIC"}, "revision": 4});
         let next = progress_with_search_context(&progress, Some(&old.to_string())).unwrap();
-        let value: serde_json::Value = serde_json::from_str(&next).unwrap();
+        let value: serde_json::Value = scryer_codec::json::from_str(&next).unwrap();
         assert_eq!(value["search"], old["search"]);
         assert_eq!(value["revision"], 5);
         assert_eq!(
-            serde_json::from_str::<AcquisitionSearchProgress>(&next)
+            scryer_codec::json::from_str::<AcquisitionSearchProgress>(&next)
                 .unwrap()
                 .processed,
             1
         );
         let legacy = serde_json::to_string(&progress).unwrap();
         assert_eq!(
-            serde_json::from_str::<AcquisitionSearchProgress>(&legacy)
+            scryer_codec::json::from_str::<AcquisitionSearchProgress>(&legacy)
                 .unwrap()
                 .total,
             2
@@ -1498,7 +1627,7 @@ impl AppUseCase {
             },
             trigger_source: JobTriggerSource::Manual,
             actor_user_id: Some(actor.id.clone()),
-            progress_json: serde_json::to_string(&AcquisitionSearchProgress {
+            progress_json: scryer_codec::json::to_string(&AcquisitionSearchProgress {
                 state: "running".to_string(),
                 total: plan.scope_count(),
                 processed: 0,
@@ -1516,7 +1645,7 @@ impl AppUseCase {
             updated_at: now,
         };
         let mut progress: serde_json::Value =
-            serde_json::from_str(run.progress_json.as_deref().unwrap_or("{}"))
+            scryer_codec::json::from_str(run.progress_json.as_deref().unwrap_or("{}"))
                 .map_err(|error| AppError::Repository(error.to_string()))?;
         progress["search"] = serde_json::json!({
             "titleId": request.title_id,
@@ -1749,8 +1878,8 @@ impl AppUseCase {
             trigger_source: JobTriggerSource::SystemInternal,
             // The synthetic system actor has no `users` row, and the job's
             // actor column references one. The summary records it instead.
-            actor_user_id: (!actor.is_system_execution_actor()).then(|| actor.id.clone()),
-            progress_json: serde_json::to_string(&AcquisitionSearchProgress {
+            actor_user_id: crate::WorkOwner::of(actor).user_id().map(str::to_string),
+            progress_json: scryer_codec::json::to_string(&AcquisitionSearchProgress {
                 state: "running".to_string(),
                 total: plan.scope_count(),
                 processed: 0,
@@ -1762,7 +1891,8 @@ impl AppUseCase {
             summary_json: Some({
                 let mut summary = serde_json::json!({
                     "schema_version": 1,
-                    "system_actor": actor.is_system_execution_actor(),
+                    "system_actor": crate::WorkOwner::of(actor).is_scryer(),
+                    "permission_limit": crate::WorkOwner::of(actor).limit(),
                     "maintenance_action_request": {
                         "automatic": request.automatic,
                         "wanted_kind": request.wanted_kind.as_str(),
@@ -1900,7 +2030,7 @@ impl AppUseCase {
                         profile_slot: Option<String>,
                     }
                     let summary: serde_json::Value =
-                        serde_json::from_str(persisted.summary_json.as_deref().unwrap_or(""))
+                        scryer_codec::json::from_str(persisted.summary_json.as_deref().unwrap_or(""))
                             .map_err(|e| {
                                 AppError::Repository(format!("invalid saved search: {e}"))
                             })?;
@@ -1908,7 +2038,7 @@ impl AppUseCase {
                         return Err(AppError::validation_refused(crate::error_reasons::acquisition::SEARCH_VERSION_UNSUPPORTED, "unsupported saved search version"));
                     }
                     let saved: SavedRequest =
-                        serde_json::from_value(summary["maintenance_action_request"].clone())
+                        <SavedRequest as serde::Deserialize>::deserialize(&summary["maintenance_action_request"])
                             .map_err(|e| {
                                 AppError::Repository(format!("invalid saved search request: {e}"))
                             })?;
@@ -1944,26 +2074,27 @@ impl AppUseCase {
                     // `users`; the id form is still read for older rows.
                     let system_actor = summary["system_actor"].as_bool() == Some(true)
                         || persisted.actor_user_id.as_deref() == Some(User::SYSTEM_EXECUTION_ID);
-                    let actor = if system_actor {
-                        User::system_execution_actor()
+                    let owner = if system_actor {
+                        crate::WorkOwner::Scryer
                     } else {
                         let actor_id = persisted.actor_user_id.as_deref().ok_or_else(|| {
                             AppError::validation_refused(crate::error_reasons::acquisition::SEARCH_ACTOR_UNAVAILABLE, "search actor is unavailable")
                         })?;
-                        let actor = app
-                            .services
-                            .identity
-                            .users
-                            .get_by_id(actor_id)
-                            .await?
-                            .ok_or_else(|| {
-                                AppError::validation_refused(crate::error_reasons::acquisition::SEARCH_ACTOR_NO_LONGER_EXISTS, "search actor no longer exists")
-                            })?;
-                        if !actor.login_status().is_enabled() {
-                            return Err(AppError::unauthorized_reason(crate::error_reasons::acquisition::SEARCH_ACTOR_DISABLED, "search actor is disabled"));
-                        }
-                        actor
+                        // A search an API key queued keeps that key's limit.
+                        let stored_limit = summary
+                            .get("permission_limit")
+                            .map(<Option<scryer_domain::PermissionSet> as serde::Deserialize>::deserialize)
+                            .transpose()
+                            .map_err(|error| AppError::Repository(error.to_string()))?
+                            .flatten();
+                        crate::WorkOwner::from_stored_user_id(Some(actor_id)).with_limit(stored_limit)
                     };
+                    let actor = app.caller_for_work(&owner).await?.ok_or_else(|| {
+                        AppError::validation_refused(crate::error_reasons::acquisition::SEARCH_ACTOR_NO_LONGER_EXISTS, "search actor no longer exists")
+                    })?;
+                    if !owner.is_scryer() && !actor.login_status().is_enabled() {
+                        return Err(AppError::unauthorized_reason(crate::error_reasons::acquisition::SEARCH_ACTOR_DISABLED, "search actor is disabled"));
+                    }
                     app.authorize_acquisition_search(&actor, &request).await?;
                     let scopes = app
                         .resolve_acquisition_search_scopes(&actor, &request)
@@ -2107,7 +2238,7 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                        crate::CatalogReason::TitleNotFound,
                         format!("title {title_id}"),
                     )
                 })?;
@@ -2792,7 +2923,7 @@ impl AppUseCase {
         let automatic = run
             .progress_json
             .as_deref()
-            .and_then(|json| serde_json::from_str::<serde_json::Value>(json).ok())
+            .and_then(|json| scryer_codec::json::from_str::<serde_json::Value>(json).ok())
             .is_some_and(|value| value["search"]["intent"] == "AUTOMATIC");
         // The writer owns its own copy of the run row while it is running; the
         // record it hands back at the end is what the caller keeps.
@@ -2948,7 +3079,7 @@ impl AppUseCase {
         if let Some(mut progress) = run
             .progress_json
             .as_deref()
-            .and_then(|json| serde_json::from_str::<serde_json::Value>(json).ok())
+            .and_then(|json| scryer_codec::json::from_str::<serde_json::Value>(json).ok())
         {
             progress["outcome"] = serde_json::json!(if cancelled {
                 "cancelled"
@@ -3047,7 +3178,7 @@ impl AppUseCase {
         let progress = run
             .progress_json
             .as_deref()
-            .and_then(|json| serde_json::from_str::<AcquisitionSearchProgress>(json).ok());
+            .and_then(|json| scryer_codec::json::from_str::<AcquisitionSearchProgress>(json).ok());
         let state = progress
             .as_ref()
             .map(|progress| progress.state.clone())

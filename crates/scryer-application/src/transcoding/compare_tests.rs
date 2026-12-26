@@ -1,6 +1,8 @@
 use std::path::Path;
 
 use super::*;
+use scryer_transcode_link::messages::PassEnd;
+
 use crate::transcoding::jobs::{TranscodePassEnd, TranscodePassOutcome};
 
 fn compare_id() -> String {
@@ -22,19 +24,23 @@ fn comparison(id: &str, worker_id: &str) -> Comparison {
     }
 }
 
-fn end(outcome: TranscodePassOutcome, code: &str, guard: Option<&str>) -> TranscodePassEnd {
+fn end(outcome: TranscodePassOutcome, code: PassEnd, guard: Option<&str>) -> TranscodePassEnd {
     TranscodePassEnd {
+        title: None,
+        phases: Vec::new(),
         outcome,
-        code: code.to_string(),
+        code: PassEndCode::Pass(code),
         facts: Vec::new(),
         guard: guard.map(str::to_string),
         detail: "ffmpeg said no".to_string(),
         source: None,
         attachments: None,
+        carried: None,
         guard_filter: None,
         guard_stream: None,
         exit_code: None,
         ran: None,
+        fields_found: None,
     }
 }
 
@@ -74,36 +80,47 @@ fn a_start_must_lie_inside_the_source() {
         (f64::INFINITY, None),
     ] {
         let error = start_us(start, duration).expect_err("refused");
-        assert_eq!(error.validation_reason(), Some(refusal::START_OUT_OF_RANGE));
+        assert_eq!(
+            error.validation_reason(),
+            Some(refusal::ArgumentsTestReason::StartOutOfRange.code())
+        );
     }
 }
 
 #[test]
 fn a_pass_end_decides_how_the_comparison_ends() {
-    let done = end(TranscodePassOutcome::Done, "PASS_DONE", None);
+    let done = end(TranscodePassOutcome::Done, PassEnd::PassDone, None);
     assert!(matches!(ending_of(&done, true), Ending::Ready));
     assert!(matches!(
         ending_of(&done, false),
-        Ending::Failed { reason, .. } if reason == refusal::NO_ANSWER
+        Ending::Failed { reason, .. } if reason == ComparisonReason::Test(refusal::ArgumentsTestReason::NoAnswer)
     ));
     let refused = end(
         TranscodePassOutcome::Refused,
-        "PASS_REFUSED",
+        PassEnd::PassRefused,
         Some("GUARD_MUXER"),
     );
     assert!(matches!(
         ending_of(&refused, false),
-        Ending::Failed { reason, error_output: Some(_) } if reason == "GUARD_MUXER"
+        Ending::Failed { reason, error_output: Some(_) } if reason.code() == "GUARD_MUXER"
     ));
-    let failed = end(TranscodePassOutcome::Failed, "PASS_FFMPEG_FAILED", None);
+    let failed = end(
+        TranscodePassOutcome::Failed,
+        PassEnd::PassFfmpegFailed,
+        None,
+    );
     assert!(matches!(
         ending_of(&failed, false),
-        Ending::Failed { reason, .. } if reason == "PASS_FFMPEG_FAILED"
+        Ending::Failed { reason, .. } if reason.code() == "PASS_FFMPEG_FAILED"
     ));
-    let cancelled = end(TranscodePassOutcome::Cancelled, "PASS_CANCELLED", None);
+    let cancelled = end(
+        TranscodePassOutcome::Cancelled,
+        PassEnd::PassCancelled,
+        None,
+    );
     assert!(matches!(
         ending_of(&cancelled, false),
-        Ending::Failed { reason, .. } if reason == refusal::CONNECTION_LOST
+        Ending::Failed { reason, .. } if reason == ComparisonReason::Test(refusal::ArgumentsTestReason::ConnectionLost)
     ));
 }
 
@@ -180,7 +197,7 @@ fn a_comparison_made_of_a_jobs_pass_carries_only_its_video() {
     );
     let spec = compare_spec(spec, 1234, COMPARE_LENGTH_US, CompareCodec::Hevc);
     assert_eq!(spec.kind, command::PassKind::Compare);
-    assert_eq!(spec.source.seek_cs, 1234);
+    assert_eq!(spec.source.unwrap().seek_cs, 1234);
     assert_eq!(spec.length_us, Some(COMPARE_LENGTH_US));
     assert!(spec.tracks.is_empty() && spec.audio_arguments.is_empty());
     spec.validate().expect("a comparison pass the worker takes");
@@ -296,7 +313,7 @@ fn only_a_users_own_running_comparison_is_taken_to_stop_it() {
     let ended = compare_id();
     store.replace("user-a", comparison(&ended, "w1"));
     let failed = Ending::Failed {
-        reason: refusal::NO_ANSWER.to_string(),
+        reason: ComparisonReason::Test(refusal::ArgumentsTestReason::NoAnswer),
         error_output: None,
     };
     assert!(store.end(Some("w1"), &ended, failed));

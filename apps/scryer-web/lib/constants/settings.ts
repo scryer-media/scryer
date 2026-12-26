@@ -1,5 +1,4 @@
 import type { ViewCategoryId } from "@/lib/types/quality-profiles";
-import type { Facet } from "@/lib/types/titles";
 import { FACET_REGISTRY, SCOPE_IDS } from "@/lib/facets/registry";
 
 // --- Non-facet constants (unchanged) ---
@@ -26,6 +25,7 @@ export const QUALITY_PROFILE_INHERIT_VALUE = "__inherit__";
 export const ANIME_FILLER_POLICY_KEY = "anime.filler_policy";
 export const ANIME_RECAP_POLICY_KEY = "anime.recap_policy";
 export const ANIME_MONITOR_SPECIALS_KEY = "anime.monitor_specials";
+export const SERIES_MONITOR_SPECIALS_KEY = "series.monitor_specials";
 export const ANIME_INTER_SEASON_MOVIES_KEY = "anime.inter_season_movies";
 export const ANIME_MONITOR_FILLER_MOVIES_KEY = "anime.monitor_filler_movies";
 
@@ -40,6 +40,7 @@ export const PLEXMATCH_WRITE_ON_IMPORT_SERIES_KEY =
 export const PLEXMATCH_WRITE_ON_IMPORT_ANIME_KEY =
   "plexmatch.write_on_import.anime";
 export const IMPORT_MODE_KEY = "import.mode";
+export const AFTER_FILE_DELETE_KEY = "media.after_file_delete";
 export const SET_PERMISSIONS_LINUX_KEY = "permissions.set_linux";
 export const FILE_CHMOD_KEY = "permissions.file_chmod";
 export const FOLDER_CHMOD_KEY = "permissions.folder_chmod";
@@ -50,15 +51,9 @@ export const CHOWN_GROUP_KEY = "permissions.chown_group";
 export const MOVIE_FOLDER_KEY = FACET_REGISTRY.find(
   (f) => f.id === "MOVIE",
 )!.folderSettingKey;
-export const DEFAULT_MOVIE_LIBRARY_PATH = FACET_REGISTRY.find(
-  (f) => f.id === "MOVIE",
-)!.defaultLibraryPath;
 export const SERIES_FOLDER_KEY = FACET_REGISTRY.find(
   (f) => f.id === "SERIES",
 )!.folderSettingKey;
-export const DEFAULT_SERIES_LIBRARY_PATH = FACET_REGISTRY.find(
-  (f) => f.id === "SERIES",
-)!.defaultLibraryPath;
 
 export const RENAME_TEMPLATE_MOVIE_GLOBAL_KEY = FACET_REGISTRY.find(
   (f) => f.id === "MOVIE",
@@ -84,10 +79,3 @@ export const URL_PARAM_LANGUAGE = "lang";
 export const URL_PARAM_VIEW_DEPRECATED = "view";
 export const URL_PARAM_SETTINGS_SECTION_DEPRECATED = "settingsSection";
 export const URL_PARAM_CONTENT_SECTION_DEPRECATED = "contentSection";
-
-export const viewToFacet: Record<string, Facet> = Object.fromEntries(
-  FACET_REGISTRY.map((f) => [f.viewId, f.id]),
-);
-
-export const CATEGORY_SCOPE_MAP: Record<string, ViewCategoryId> =
-  Object.fromEntries(FACET_REGISTRY.map((f) => [f.viewId, f.scopeId]));

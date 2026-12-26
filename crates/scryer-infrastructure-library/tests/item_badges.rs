@@ -18,6 +18,10 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use chrono::{DateTime, NaiveDate, Utc};
+#[path = "../src/test_jpeg.rs"]
+#[allow(dead_code)]
+mod test_jpeg;
+
 use image::{ImageFormat, Rgb, RgbImage};
 use scryer_application::MediaServerConnectionRepository;
 use scryer_application::overlays::{
@@ -37,7 +41,7 @@ use scryer_application::overlays::{
 };
 use scryer_application::{AppError, AppResult};
 use scryer_domain::{
-    AppPermissionMask, MediaServerConnection, MediaServerPlaybackEntityKind,
+    AppPermissionMask, MediaFacet, MediaServerConnection, MediaServerPlaybackEntityKind,
     MediaServerPlaybackItem, MediaServerProvider,
 };
 use scryer_infrastructure_datastore::SqliteServices;
@@ -82,9 +86,7 @@ fn art(shade: u8, width: u32, height: u32) -> Vec<u8> {
     let image = RgbImage::from_fn(width, height, |x, y| {
         Rgb([shade, (x % 256) as u8, (y % 256) as u8])
     });
-    let mut out = Cursor::new(Vec::new());
-    image.write_to(&mut out, ImageFormat::Jpeg).unwrap();
-    out.into_inner()
+    test_jpeg::rgb(&image, test_jpeg::QUALITY)
 }
 
 fn season_art(shade: u8) -> Vec<u8> {
@@ -760,11 +762,15 @@ impl PosterOverlayRepository for CountingStore {
     async fn load_inputs_many(&self, title_ids: &[String]) -> AppResult<Vec<PosterOverlayInputs>> {
         self.inner.load_inputs_many(title_ids).await
     }
+    async fn has_unreadable_facets(&self) -> AppResult<bool> {
+        self.inner.has_unreadable_facets().await
+    }
+
     async fn list_enabled_title_ids(
         &self,
         after_title_id: Option<&str>,
         limit: usize,
-        excluded_facets: &[String],
+        excluded_facets: &[MediaFacet],
     ) -> AppResult<Vec<String>> {
         self.inner
             .list_enabled_title_ids(after_title_id, limit, excluded_facets)
@@ -847,7 +853,7 @@ impl PosterOverlayRepository for CountingStore {
         &self,
         after: Option<(&str, &str, &str)>,
         limit: usize,
-        frozen_facets: &[String],
+        frozen_facets: &[MediaFacet],
     ) -> AppResult<Vec<PosterPushState>> {
         self.inner
             .list_inactive_push_states(after, limit, frozen_facets)
@@ -922,7 +928,7 @@ impl PosterOverlayRepository for CountingStore {
         library_id: &str,
         after_title_id: Option<&str>,
         limit: usize,
-        excluded_facets: &[String],
+        excluded_facets: &[MediaFacet],
     ) -> AppResult<Vec<String>> {
         self.inner
             .list_countdown_served_title_ids(library_id, after_title_id, limit, excluded_facets)
@@ -933,7 +939,7 @@ impl PosterOverlayRepository for CountingStore {
         library_id: &str,
         after_title_id: Option<&str>,
         limit: usize,
-        excluded_facets: &[String],
+        excluded_facets: &[MediaFacet],
     ) -> AppResult<Vec<String>> {
         self.inner
             .list_countdown_episode_title_ids(library_id, after_title_id, limit, excluded_facets)
@@ -941,7 +947,7 @@ impl PosterOverlayRepository for CountingStore {
     }
     async fn list_frozen_countdown_title_ids(
         &self,
-        frozen_facets: &[String],
+        frozen_facets: &[MediaFacet],
         after_title_id: Option<&str>,
         limit: usize,
     ) -> AppResult<Vec<String>> {
@@ -1039,7 +1045,7 @@ impl PosterOverlayRepository for CountingStore {
         &self,
         _after_title_id: Option<&str>,
         _limit: usize,
-        _excluded_facets: &[String],
+        _excluded_facets: &[MediaFacet],
         _library_id: Option<&str>,
     ) -> AppResult<Vec<String>> {
         unimplemented!("not read by item badge passes")
@@ -1047,7 +1053,7 @@ impl PosterOverlayRepository for CountingStore {
     async fn list_due_episode_master_retries(
         &self,
         _after: Option<&(DateTime<Utc>, String)>,
-        _excluded_facets: &[String],
+        _excluded_facets: &[MediaFacet],
         _now: DateTime<Utc>,
         _limit: usize,
     ) -> AppResult<Vec<EpisodeMasterDueRetry>> {
@@ -1056,7 +1062,7 @@ impl PosterOverlayRepository for CountingStore {
     async fn list_episode_master_candidates(
         &self,
         _title_ids: &[String],
-        _excluded_facets: &[String],
+        _excluded_facets: &[MediaFacet],
         _now: DateTime<Utc>,
         _limit: usize,
     ) -> AppResult<Vec<EpisodeMasterCandidate>> {
@@ -1080,7 +1086,7 @@ impl PosterOverlayRepository for CountingStore {
     async fn remove_episode_masters_without_file(
         &self,
         _title_ids: &[String],
-        _excluded_facets: &[String],
+        _excluded_facets: &[MediaFacet],
     ) -> AppResult<Vec<(String, String)>> {
         unimplemented!("not read by item badge passes")
     }
@@ -1093,7 +1099,7 @@ impl PosterOverlayRepository for CountingStore {
     async fn list_episode_overlay_candidates(
         &self,
         _title_ids: &[String],
-        _excluded_facets: &[String],
+        _excluded_facets: &[MediaFacet],
     ) -> AppResult<Vec<EpisodeOverlayCandidate>> {
         unimplemented!("not read by item badge passes")
     }
@@ -1203,6 +1209,7 @@ impl PosterOverlayRepository for CountingStore {
 struct Harness {
     _dir: tempfile::TempDir,
     data_dir: PathBuf,
+    datastore: StoreDatastore,
     store: Arc<PosterOverlayStore>,
     counting: Arc<CountingStore>,
     overlays: AppPosterOverlayServices,
@@ -1250,6 +1257,7 @@ impl Harness {
         let harness = Self {
             _dir: dir,
             data_dir,
+            datastore,
             store,
             counting,
             overlays,
@@ -1371,7 +1379,7 @@ async fn captures_the_original_first_then_skips_until_the_day_changes() {
     assert!(h.original("episode", "episode-1").is_some());
     let shown = h.server.shown("jf-season-1").unwrap();
     assert!(has_marker(&shown));
-    let card = image::load_from_memory(&h.server.shown("jf-episode-1").unwrap()).unwrap();
+    let card = test_jpeg::load(&h.server.shown("jf-episode-1").unwrap()).unwrap();
     assert!(card.width() > card.height(), "a title card stays landscape");
     let row = h.row("season-1").await.unwrap();
     assert!(row.has_original() && row.is_badged());
@@ -1979,7 +1987,7 @@ async fn a_turned_off_facet_gets_every_original_back_and_no_new_badge() {
     // The facet goes off while the episode is still dated: its original
     // goes back, and the badge is not drawn again.
     let frozen = OverlayPass {
-        excluded_facets: vec!["series".to_string()],
+        excluded_facets: vec![MediaFacet::Series],
         ..h.pass()
     };
     let summary = h.overlays.reconcile_in(&frozen).await.unwrap();
@@ -2003,6 +2011,53 @@ async fn a_turned_off_facet_gets_every_original_back_and_no_new_badge() {
     let summary = h.overlays.reconcile_in(&h.pass()).await.unwrap();
     assert_eq!(summary.items.badged, 1, "{:?}", summary.items);
     assert!(has_marker(&h.server.shown("jf-episode-1").unwrap()));
+}
+
+#[tokio::test]
+async fn a_title_whose_facet_cannot_be_read_keeps_its_badge_and_gets_no_new_one() {
+    for table in ["titles", "libraries"] {
+        let h = Harness::new(&[TITLE]).await;
+        h.server.show("jf-episode-1", Some(card_art(40)));
+        h.source.set(plan(vec![target(
+            TITLE,
+            ItemArtworkKind::Episode,
+            "episode-1",
+            3,
+        )]));
+        h.run(&[TITLE]).await;
+        let badged = h.server.shown("jf-episode-1");
+        assert!(has_marker(badged.as_ref().unwrap()));
+        let rows = format!("{:?}", h.rows().await);
+        let calls = h.server.calls();
+
+        // The date moves, then goes away, while the facet cannot be read:
+        // neither pass reaches the server or writes a row.
+        exec(
+            &h.datastore,
+            &format!("UPDATE {table} SET facet = 'synthetic-facet'"),
+            vec![],
+        )
+        .await;
+        for next in [
+            plan(vec![target(
+                TITLE,
+                ItemArtworkKind::Episode,
+                "episode-1",
+                2,
+            )]),
+            plan(vec![]),
+        ] {
+            h.source.set(next);
+            let direct = h.run(&[TITLE]).await;
+            assert!(direct.is_quiet(), "{table}: {direct:?}");
+            let summary = h.overlays.reconcile_in(&h.pass()).await.unwrap();
+            assert!(summary.items.is_quiet(), "{table}: {:?}", summary.items);
+        }
+        assert_eq!(h.server.calls(), calls, "{table}");
+        assert_eq!(h.server.shown("jf-episode-1"), badged, "{table}");
+        assert_eq!(format!("{:?}", h.rows().await), rows, "{table}");
+        assert!(h.original("episode", "episode-1").is_some(), "{table}");
+    }
 }
 
 #[tokio::test]
@@ -2499,8 +2554,8 @@ async fn episode_images_are_sent_as_stored_and_dated_ones_are_drawn_from_the_mas
     let dated = server.shown("jf-episode-1").unwrap();
     assert!(has_marker(&dated));
     assert_ne!(dated, master);
-    let drawn = image::load_from_memory(&dated).unwrap().to_rgb8();
-    let plain = image::load_from_memory(&master).unwrap().to_rgb8();
+    let drawn = test_jpeg::load(&dated).unwrap().to_rgb8();
+    let plain = test_jpeg::load(&master).unwrap().to_rgb8();
     assert_eq!(drawn.dimensions(), plain.dimensions());
     // The middle of the card carries no badge: it is the master's.
     let (x, y) = (drawn.width() / 2, drawn.height() / 2);

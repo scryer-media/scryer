@@ -35,6 +35,14 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { useItemMenu } from "@/components/ui/item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
+import { cn } from "@/lib/utils";
+import { formatUiRelativeTime } from "@/lib/utils/date-format";
 import { useTranslate } from "@/lib/context/translate-context";
 import type {
   ConfigFieldDef,
@@ -113,32 +121,6 @@ function SubtitleProviderActionButton({
   );
 }
 
-function formatRelativeTime(isoDate: string): string {
-  const date = new Date(isoDate);
-  const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
-  const absDiffMs = Math.abs(diffMs);
-  const isFuture = diffMs < 0;
-
-  const minutes = Math.floor(absDiffMs / 60_000);
-  const hours = Math.floor(absDiffMs / 3_600_000);
-  const days = Math.floor(absDiffMs / 86_400_000);
-
-  let relative: string;
-  if (minutes < 1) relative = "just now";
-  else if (minutes < 60) relative = `${minutes}m ago`;
-  else if (hours < 24) relative = `${hours}h ago`;
-  else relative = `${days}d ago`;
-
-  if (isFuture) {
-    if (minutes < 60) relative = `in ${minutes}m`;
-    else if (hours < 24) relative = `in ${hours}h`;
-    else relative = `in ${days}d`;
-  }
-
-  return relative;
-}
-
 function SubtitleProviderStatusCell({
   provider,
 }: {
@@ -160,7 +142,7 @@ function SubtitleProviderStatusCell({
           title={provider.disabledUntil}
         >
           {t("settings.subtitleProviderDisabledUntil", {
-            time: formatRelativeTime(provider.disabledUntil),
+            time: formatUiRelativeTime(provider.disabledUntil),
           })}
         </span>
       );
@@ -175,7 +157,7 @@ function SubtitleProviderStatusCell({
           title={provider.lastErrorAt}
         >
           {t("settings.subtitleProviderLastError", {
-            time: formatRelativeTime(provider.lastErrorAt),
+            time: formatUiRelativeTime(provider.lastErrorAt),
           })}
         </span>
         {provider.lastError ? (
@@ -370,6 +352,9 @@ function DynamicSubtitleConfigField({
   );
 }
 
+const providerRecordId = (provider: SubtitleProviderConfigRecord) =>
+  provider.id;
+
 export function SettingsSubtitleProvidersSection({
   editingProviderId,
   providerDraft,
@@ -504,6 +489,44 @@ export function SettingsSubtitleProvidersSection({
     [setProviderDraft],
   );
 
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: providerConfigs,
+    recordId: providerRecordId,
+    contents: (provider) => ({
+      name: provider.name,
+      entries: [
+        {
+          kind: "action",
+          id: "edit",
+          label: t("label.edit"),
+          icon: Edit,
+          disabled: mutatingProviderId !== null,
+          onSelect: () => editProvider(provider),
+        },
+        {
+          kind: "action",
+          id: "toggle",
+          label: t(provider.isEnabled ? "label.disable" : "label.enable"),
+          icon: provider.isEnabled ? Power : PowerOff,
+          disabled: mutatingProviderId !== null,
+          onSelect: () => void toggleProviderEnabled(provider),
+        },
+        { kind: "separator" },
+        {
+          kind: "action",
+          id: "delete",
+          label: t("label.delete"),
+          icon: Trash2,
+          tone: "danger",
+          disabled: mutatingProviderId !== null,
+          onSelect: () => void deleteProvider(provider),
+        },
+      ],
+    }),
+  });
+
   return (
     <div id="settings-subtitle-providers-section" className="space-y-4">
       <Panel
@@ -528,7 +551,13 @@ export function SettingsSubtitleProvidersSection({
         flush
       >
         <div className="overflow-hidden">
-          <Table overflow="clip" layout="fixed" density="dense">
+          <Table
+            stacked
+            overflow="clip"
+            layout="fixed"
+            density="dense"
+            {...menuGesture}
+          >
             <TableHeader>
               <TableRow className="border-[var(--scry-border3)] bg-[var(--scry-inset)] hover:bg-[var(--scry-inset)]">
                 <TableHead
@@ -574,12 +603,19 @@ export function SettingsSubtitleProvidersSection({
                       "settings-subtitle-provider-row",
                       provider.name,
                     )}
-                    className="border-[var(--scry-border3)] hover:bg-[var(--scry-rowHover)]"
+                    {...recordMenuItem(provider.id)}
+                    className={cn(
+                      "border-[var(--scry-border3)] hover:bg-[var(--scry-rowHover)]",
+                      RECORD_MENU_CLASS,
+                    )}
                   >
                     <TableCell className="truncate font-medium text-[var(--scry-ink2)]">
                       {provider.name}
                     </TableCell>
-                    <TableCell className="text-center text-[var(--scry-ink2)]">
+                    <TableCell
+                      data-label={t("settings.subtitleProviderType")}
+                      className="text-center text-[var(--scry-ink2)]"
+                    >
                       <span className="inline-flex justify-center">
                         <PluginVisualLabel
                           providerType={provider.providerType}
@@ -588,7 +624,10 @@ export function SettingsSubtitleProvidersSection({
                         />
                       </span>
                     </TableCell>
-                    <TableCell className="text-center">
+                    <TableCell
+                      data-label={t("label.enabled")}
+                      className="text-center"
+                    >
                       <span
                         className={
                           provider.isEnabled
@@ -601,12 +640,18 @@ export function SettingsSubtitleProvidersSection({
                           : t("label.disabled")}
                       </span>
                     </TableCell>
-                    <TableCell className="text-center">
+                    <TableCell
+                      data-label={t("settings.subtitleProviderFacets")}
+                      className="text-center"
+                    >
                       <SubtitleProviderFacetChips
                         facets={provider.enabledFacets ?? []}
                       />
                     </TableCell>
-                    <TableCell className="text-center">
+                    <TableCell
+                      data-label={t("settings.subtitleProviderStatus")}
+                      className="text-center"
+                    >
                       <SubtitleProviderStatusCell provider={provider} />
                     </TableCell>
                     <TableActionsCell className="w-36">
@@ -679,7 +724,7 @@ export function SettingsSubtitleProvidersSection({
               }
               bodyClassName="space-y-4"
             >
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <label>
                   <Label className="mb-2 block text-[var(--scry-ink2)]">
                     {t("settings.subtitleProviderType")}
@@ -800,7 +845,7 @@ export function SettingsSubtitleProvidersSection({
               </div>
 
               {selectedProviderFields.length > 0 ? (
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   {selectedProviderFields.map((field) => (
                     <DynamicSubtitleConfigField
                       key={`${normalizedProviderType}:${field.key}`}
@@ -860,6 +905,7 @@ export function SettingsSubtitleProvidersSection({
           </form>
         </>
       ) : null}
+      {itemMenu.element}
     </div>
   );
 }

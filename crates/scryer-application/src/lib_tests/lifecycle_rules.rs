@@ -340,7 +340,11 @@ impl LifecycleRuleSetRepository for InMemoryLifecycleRuleRepo {
         Ok(())
     }
 
-    async fn delete_rule_set_if_unused(&self, id: &str) -> AppResult<()> {
+    async fn delete_rule_set_if_unused(
+        &self,
+        id: &str,
+        _lease_stale_before: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<()> {
         // Application guard tests use the separate in-memory evaluation store;
         // SQL concurrency and atomic guard behavior are covered by store tests.
         self.delete_rule_set(id).await
@@ -773,8 +777,10 @@ async fn builder_model_rides_each_revision_and_carries_forward_when_kept() {
         .await
         .expect_err("wrong family is refused");
     assert_eq!(
-        refused.validation_reason(),
-        Some(crate::error_reasons::rules::BUILDER_MODEL_INVALID)
+        refused
+            .validation_reason()
+            .and_then(crate::RuleReason::parse),
+        Some(crate::RuleReason::BuilderModelInvalid)
     );
     assert_eq!(
         rules
@@ -1079,10 +1085,11 @@ async fn a_disabled_rule_with_a_history_is_still_refused() {
     );
 }
 
-/// Live candidates are membership an operator can currently see; the cascade
-/// would drop them without a trace.
+/// A rule with no action history never acted on anything: its candidates
+/// only record what it matched, so they go with it. A Disabled rule, which
+/// never evaluates again, is deletable too.
 #[tokio::test]
-async fn deleting_a_rule_with_live_candidates_is_refused() {
+async fn a_rule_that_never_acted_is_deleted_with_its_live_candidates() {
     let LifecycleFixture {
         app,
         user,
@@ -1098,21 +1105,20 @@ async fn deleting_a_rule_with_live_candidates_is_refused() {
         .create_candidate(&active_candidate(&created.rule_set.id, "title-1"))
         .await
         .expect("open a candidate");
+    super::lifecycle_rules::set_rule_state(
+        &app,
+        &user,
+        &created.rule_set.id,
+        scryer_domain::LifecycleRuleState::Disabled,
+        None,
+    )
+    .await;
 
-    let error = app
-        .delete_lifecycle_rule_set(&user, &created.rule_set.id)
+    app.delete_lifecycle_rule_set(&user, &created.rule_set.id)
         .await
-        .expect_err("a rule still tracking subjects must not be deletable");
+        .expect("a rule that never acted is deletable whatever it tracks");
 
-    assert_matches!(
-        error,
-        AppError::Validation(_)
-            | AppError::ValidationRefused { .. }
-            | AppError::ValidationRefusedWithCount { .. },
-        "{error:?}"
-    );
-    assert!(error.to_string().contains("tracking 1"), "{error}");
-    assert_eq!(rules.list_rule_sets().await.unwrap().len(), 1);
+    assert!(rules.list_rule_sets().await.unwrap().is_empty());
 }
 
 #[tokio::test]
@@ -1700,7 +1706,10 @@ async fn validate_reports_undefined_tags_the_save_would_refuse() {
         .result
         .diagnostics
         .iter()
-        .filter(|diagnostic| diagnostic.code == crate::error_reasons::catalog::NOT_DEFINED_TAG)
+        .filter(|diagnostic| {
+            crate::CatalogReason::parse(diagnostic.code)
+                == Some(crate::CatalogReason::NotDefinedTag)
+        })
         .collect();
     assert_eq!(
         tag_diagnostics.len(),

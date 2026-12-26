@@ -1,4 +1,4 @@
-//! Scheduled media-server signal synchronization (RFC 137 sections 4.4, 7.3).
+//! Scheduled media-server signal synchronization.
 //!
 //! One pass over every Jellyfin, Emby, and Plex connection. Per connection: resolve the
 //! participant set, read each participant's played items through the adapter,
@@ -48,6 +48,9 @@ use crate::media_server_signals::mapping::{
     ScryerLibraryPaths, TitleExternalIdIndex, is_foreign_item, resolve_subject_with_episode_ids,
 };
 use crate::media_server_signals::reasons;
+use crate::media_server_signals::watched_identities::{
+    WATCHED_IDENTITY_RETENTION_DAYS, watched_identities,
+};
 use crate::ports::{
     AudiencePlay, MediaServerSignalReader, ProviderPlayedItem, SignalReadFailure, SignalRosterLink,
     TitleExternalIdLookup,
@@ -204,6 +207,21 @@ pub struct MediaServerSignalSyncReport {
     pub participants_failed: usize,
     pub signals_written: u64,
     pub signals_unmapped: u64,
+    /// Connections whose audience read failed. The connection still counts
+    /// as synced, but its "watched by anyone" facts are unknown until a read
+    /// succeeds.
+    pub audience_reads_failed: usize,
+}
+
+/// How a connection's audience read ended.
+enum AudienceOutcome {
+    /// Read and stored.
+    Stored,
+    /// The read failed and the connection's read marker was removed.
+    Failed,
+    /// The read failed and its marker could not be removed: the connection's
+    /// own failure.
+    FailedUnmarked(SignalReadFailure),
 }
 
 /// One connection's outcome, folded into the report and the stored state.
@@ -214,6 +232,7 @@ struct ConnectionOutcome {
     participants_failed: usize,
     signals: u64,
     unmapped: u64,
+    audience_failed: bool,
     /// First failure, kept for the state row as its code and its sentence. A
     /// later failure does not overwrite it: the first one is usually the cause
     /// and the rest the consequence.
@@ -277,13 +296,8 @@ impl AppUseCase {
         // Where Scryer keeps files, read once for the sweep. Without it no
         // played file can be shown to lie outside Scryer's libraries, so an
         // unmatched movie with a file path then keeps the read incomplete.
-        let library_roots = match self.services.catalog.libraries.list(None).await {
-            Ok(libraries) => Some(
-                libraries
-                    .into_iter()
-                    .flat_map(|library| library.roots.into_iter().map(|root| root.path))
-                    .collect::<Vec<_>>(),
-            ),
+        let library_roots = match self.all_library_root_paths().await {
+            Ok(roots) => Some(roots),
             Err(error) => {
                 warn!(
                     error = %error,
@@ -301,7 +315,15 @@ impl AppUseCase {
             if !connection.enabled {
                 report.connections_skipped_disabled += 1;
                 // Still recorded: "off" is an answer, and without it a reader
-                // cannot tell a disabled connection from a silent one.
+                // cannot tell a disabled connection from a silent one. Once.
+                if prior.is_some_and(|state| {
+                    !state.enabled
+                        && state.last_error.is_none()
+                        && state.last_error_code.is_none()
+                        && state.provider == connection.provider
+                }) {
+                    continue;
+                }
                 self.record_signal_sync_state(MediaServerSignalSyncState {
                     connection_id: connection.id.clone(),
                     provider: connection.provider.clone(),
@@ -327,6 +349,7 @@ impl AppUseCase {
             report.participants_failed += outcome.participants_failed;
             report.signals_written += outcome.signals;
             report.signals_unmapped += outcome.unmapped;
+            report.audience_reads_failed += usize::from(outcome.audience_failed);
 
             let clean = outcome.error.is_none();
             if clean {
@@ -370,7 +393,28 @@ impl AppUseCase {
             .await;
         }
 
+        self.prune_watched_identities(Utc::now()).await;
+
         Ok(report)
+    }
+
+    /// Remove watched identities no sweep has seen within the retention.
+    /// Only discovery reads them, so a failure is logged and never the job's.
+    async fn prune_watched_identities(&self, now: chrono::DateTime<Utc>) {
+        let Some(unseen_since) =
+            now.checked_sub_signed(chrono::Duration::days(WATCHED_IDENTITY_RETENTION_DAYS))
+        else {
+            return;
+        };
+        if let Err(error) = self
+            .services
+            .integrations
+            .media_server_signals
+            .prune_watched_identities(unseen_since)
+            .await
+        {
+            warn!(error = %error, "could not remove expired watched identities");
+        }
     }
 
     /// Sweep one enabled connection. Never returns an error: everything that
@@ -511,11 +555,16 @@ impl AppUseCase {
             }
         }
 
-        if let Some(failure) = self
+        match self
             .sync_connection_audience(connection, reader.as_ref(), library, started_at)
             .await
         {
-            outcome.record_error(failure);
+            AudienceOutcome::Stored => {}
+            AudienceOutcome::Failed => outcome.audience_failed = true,
+            AudienceOutcome::FailedUnmarked(failure) => {
+                outcome.audience_failed = true;
+                outcome.record_error(failure);
+            }
         }
         if connection.provider.has_favorites()
             && let Some(failure) = self
@@ -696,12 +745,12 @@ impl AppUseCase {
         reader: &dyn MediaServerSignalReader,
         library: &ScryerLibraryPaths,
         started_at: chrono::DateTime<Utc>,
-    ) -> Option<SignalReadFailure> {
+    ) -> AudienceOutcome {
         let result = self
             .read_connection_audience(connection, reader, library, started_at)
             .await;
         let Err(failure) = result else {
-            return None;
+            return AudienceOutcome::Stored;
         };
         warn!(
             connection_id = connection.id.as_str(),
@@ -721,12 +770,12 @@ impl AppUseCase {
                 error = %error,
                 "could not clear the audience read marker; the sweep is recorded as incomplete"
             );
-            return Some(store_failure(
+            return AudienceOutcome::FailedUnmarked(store_failure(
                 "could not clear the audience read marker after a failed audience read",
                 error,
             ));
         }
-        None
+        AudienceOutcome::Failed
     }
 
     async fn read_connection_audience(
@@ -784,8 +833,7 @@ impl AppUseCase {
             .map_err(|error| store_failure("could not store audience plays", error))
     }
 
-    /// The participant set: verified linked accounts on this connection
-    /// (RFC 137, "Participant sets and multi-user identity").
+    /// The participant set: verified linked accounts on this connection.
     async fn signal_participants(
         &self,
         provider: ExternalAccountProvider,
@@ -881,6 +929,29 @@ impl AppUseCase {
             )
             .await
             .map_err(|error| store_failure("could not store signals", error))?;
+
+        // Discovery's record of what was finished. The watch gate never reads
+        // it, so failing to store it does not make the read incomplete; the
+        // next sweep writes whatever this one could not.
+        if let Err(error) = self
+            .services
+            .integrations
+            .media_server_signals
+            .merge_watched_identities(
+                &connection.id,
+                external_user_id,
+                scryer_user_id,
+                &watched_identities(&items),
+                observed_at,
+            )
+            .await
+        {
+            warn!(
+                connection_id = connection.id.as_str(),
+                error = %error,
+                "could not store watched identities; discovery may suggest titles already watched"
+            );
+        }
 
         Ok(ParticipantOutcome {
             written,
@@ -989,12 +1060,12 @@ impl AppUseCase {
             let Some(lookup) = lookups.get(matched.lookup_index) else {
                 continue;
             };
-            if scryer_domain::LibraryNumbering::from_title_tags(&matched.title.tags)
+            if matched.title.options.effective_library_numbering()
                 == scryer_domain::LibraryNumbering::Community
             {
                 community_titles.insert(
                     matched.title.id.clone(),
-                    scryer_domain::library_layout_applied(&matched.title.tags),
+                    matched.title.options.library_layout_applied,
                 );
             }
             index
@@ -1081,6 +1152,7 @@ pub fn log_signal_sync_report(report: &MediaServerSignalSyncReport) {
         participants_failed = report.participants_failed,
         signals_written = report.signals_written,
         signals_unmapped = report.signals_unmapped,
+        audience_reads_failed = report.audience_reads_failed,
         "media-server signal sync finished"
     );
 }

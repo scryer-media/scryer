@@ -4,14 +4,18 @@ import {
   graphQlErrorExtension,
   userFacingGraphQlErrorMessage,
 } from "../graphql/error-message.ts";
+import { knownCode } from "./known-code.ts";
+import { OPTICAL_REFUSAL_KEYS } from "./optical-error-message.ts";
 import {
   transcodeErrorMessage,
   transcodeJobReasonMessage,
   type TranscodeJobReasonFact,
 } from "./transcode-error-message.ts";
+import { TRANSCODE_JOB_REASON_KEYS } from "./transcode-job-reasons.ts";
 import {
   isTerminalJobRunStatus,
   normalizeCustomJobId,
+  normalizeJobKey,
   normalizeJobRunStatus,
   normalizeTriggerSource,
 } from "./job-runs.ts";
@@ -177,7 +181,7 @@ export function normalizeActivityJobRun(value: unknown): ActivityJobRun | null {
       : null;
   return {
     id: value.id,
-    jobKey: value.jobKey as JobKey,
+    jobKey: normalizeJobKey(value.jobKey),
     customJobId: normalizeCustomJobId(value.customJobId),
     displayName:
       typeof value.displayName === "string" ? value.displayName : value.jobKey,
@@ -545,14 +549,15 @@ export function transcodeJobErrorMessage(
   const reason =
     graphQlErrorExtension(error, "VALIDATION_ERROR", "reason") ??
     graphQlErrorExtension(error, "NOT_FOUND", "reason");
-  if (reason !== null && Object.hasOwn(TRANSCODE_JOB_REASON_KEYS, reason)) {
+  const known = knownCode(TRANSCODE_JOB_REASON_KEYS, reason);
+  if (known !== null) {
     const filled = transcodeReasonText(
-      reason,
-      graphQlErrorFacts(error, reason),
+      known,
+      graphQlErrorFacts(error, known),
       t,
       formatTime,
     );
-    return filled ?? t(TRANSCODE_JOB_REASON_KEYS[reason]);
+    return filled ?? t(TRANSCODE_JOB_REASON_KEYS[known]);
   }
   return transcodeErrorMessage(error, t, fallback);
 }
@@ -605,139 +610,43 @@ export const IMAGE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
 };
 
 /**
- * What a transcode job waits for, why it is held, or why it ended, by the
- * reason code the server records
- * (`crates/scryer-application/src/transcoding/jobs/refusal.rs`).
+ * Why a run that made text subtitles from image subtitles fell short: the
+ * nightly run's outcome, or the reason one file failed
+ * (`crates/scryer-application/src/error_reasons.rs`, `subtitles`).
  */
-export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
-  TRANSCODE_JOB_PASS_FAILED: "transcoding.job.reason.passFailed",
-  // How the last pass of a job that kept failing ended, as its run shows.
-  PASS_FFMPEG_FAILED: "transcoding.job.reason.passEnd.ffmpegFailed",
-  PASS_STALLED: "transcoding.job.reason.passEnd.stalled",
-  PASS_UPLOAD_FAILED: "transcoding.job.reason.passEnd.uploadFailed",
-  PASS_WORKER_ERROR: "transcoding.job.reason.passEnd.workerError",
-  PASS_SOURCE_FAILED: "transcoding.job.reason.passEnd.sourceFailed",
-  PASS_SCRATCH_LOW: "transcoding.job.reason.passEnd.scratchLow",
-  PASS_WORKER_PANICKED: "transcoding.job.reason.passEnd.workerPanicked",
-  PASS_STOP_TIMED_OUT: "transcoding.job.reason.passEnd.stopTimedOut",
-  TRANSCODE_JOB_PASS_REFUSED: "transcoding.job.reason.passRefused",
-  TRANSCODE_JOB_WORKER_REFUSED: "transcoding.job.reason.workerRefused",
-  TRANSCODE_JOB_SOURCE_SIZE_OUT_OF_RANGE:
-    "transcoding.job.reason.sourceSizeOutOfRange",
-  TRANSCODE_JOB_SOURCE_UNREADABLE: "transcoding.job.reason.sourceUnreadable",
-  TRANSCODE_JOB_SOURCE_CHANGED: "transcoding.job.reason.sourceChanged",
-  TRANSCODE_JOB_SOURCE_MOVED: "transcoding.job.reason.sourceMoved",
-  TRANSCODE_JOB_ASSEMBLY_UNAVAILABLE:
-    "transcoding.job.reason.assemblyUnavailable",
-  TRANSCODE_JOB_ASSEMBLY_FAILED: "transcoding.job.reason.assemblyFailed",
-  TRANSCODE_JOB_WAITING_FOR_FFMPEG_FIX:
-    "transcoding.job.reason.waitingForFfmpegFix",
-  TRANSCODE_JOB_WAITING_FOR_SCRATCH_SPACE:
-    "transcoding.job.reason.waitingForScratchSpace",
-  TRANSCODE_JOB_PAUSED_BY_OPERATOR: "transcoding.job.reason.pausedByOperator",
-  TRANSCODE_JOB_PAUSED_BY_SCHEDULE: "transcoding.job.reason.pausedBySchedule",
-  TRANSCODE_JOB_PAUSED_BY_PAUSE_SWITCH:
-    "transcoding.job.reason.pausedByPauseSwitch",
-  TRANSCODE_DISABLED_BY_ENVIRONMENT:
-    "transcoding.refusal.disabledByEnvironment",
-  TRANSCODE_JOB_WAITING_FOR_SCHEDULE:
-    "transcoding.job.reason.waitingForSchedule",
-  TRANSCODE_JOB_WAITING_FOR_PAUSE_SWITCH:
-    "transcoding.job.reason.waitingForPauseSwitch",
-  TRANSCODE_JOB_WAITING_FOR_WORKER: "transcoding.job.reason.waitingForWorker",
-  TRANSCODE_JOB_WAITING_FOR_FREE_WORKER:
-    "transcoding.job.reason.waitingForFreeWorker",
-  TRANSCODE_JOB_WAITING_FOR_CAPABLE_WORKER:
-    "transcoding.job.reason.waitingForCapableWorker",
-  TRANSCODE_JOB_WAITING_FOR_TEN_BIT_ENCODER:
-    "transcoding.job.reason.waitingForTenBitEncoder",
-  TRANSCODE_JOB_WAITING_FOR_DOLBY_VISION_ENCODER:
-    "transcoding.job.reason.waitingForDolbyVisionEncoder",
-  TRANSCODE_JOB_WAITING_FOR_NEWER_WORKER:
-    "transcoding.job.reason.waitingForNewerWorker",
-  TRANSCODE_JOB_ATTACHMENTS_LOST: "transcoding.job.reason.attachmentsLost",
-  // A run the worker refused under one of these pass-builder guards records
-  // the guard's code as its outcome.
-  GUARD_BIT_DEPTH: "transcoding.job.reason.guardBitDepth",
-  GUARD_DOLBY_VISION: "transcoding.job.reason.guardDolbyVision",
-  GUARD_FILTER: "transcoding.job.reason.guardFilter",
-  GUARD_SUBTITLE: "transcoding.job.reason.guardSubtitle",
-  TRANSCODE_JOB_WAITING_IN_QUEUE: "transcoding.job.reason.waitingInQueue",
-  TRANSCODE_JOB_WAITING_FOR_WORKER_RETURN:
-    "transcoding.job.reason.waitingForWorkerReturn",
-  TRANSCODE_JOB_NOT_WORTH_ENCODING: "transcoding.job.reason.notWorthEncoding",
-  TRANSCODE_JOB_OUTPUT_REJECTED: "transcoding.job.reason.outputRejected",
-  TRANSCODE_JOB_OUTPUT_TRACK_MISMATCH:
-    "transcoding.job.reason.outputTrackMismatch",
-  TRANSCODE_JOB_PLACEMENT_FAILED: "transcoding.job.reason.placementFailed",
-  TRANSCODE_JOB_PLACEMENT_WAITING_FOR_SPACE:
-    "transcoding.job.reason.placementWaitingForSpace",
-  TRANSCODE_JOB_PLACEMENT_WAITING: "transcoding.job.reason.placementWaiting",
-  TRANSCODE_JOB_DESTINATION_TAKEN: "transcoding.job.reason.destinationTaken",
-  TRANSCODE_JOB_ORIGINAL_NOT_CHOSEN: "transcoding.job.reason.originalNotChosen",
-  TRANSCODE_JOB_EPISODE_UNLINKED: "transcoding.job.reason.episodeUnlinked",
-  TRANSCODE_JOB_DIED_WITH_SCRYER: "transcoding.job.reason.diedWithScryer",
-  TRANSCODE_JOB_WAITING_AFTER_LOST_RUN:
-    "transcoding.job.reason.waitingAfterLostRun",
-  TRANSCODE_JOB_RUNS_KEPT_BEING_LOST:
-    "transcoding.job.reason.runsKeptBeingLost",
-  TRANSCODE_JOB_WORKER_AWAY_TOO_LONG:
-    "transcoding.job.reason.workerAwayTooLong",
-  TRANSCODE_JOB_RUN_PANICKED: "transcoding.job.reason.runPanicked",
-  TRANSCODE_JOB_FFMPEG_CRASHED: "transcoding.job.reason.ffmpegCrashed",
-  TRANSCODE_JOB_DISC_SEAM_CHECK_FAILED:
-    "transcoding.job.reason.discSeamCheckFailed",
-  TRANSCODE_JOB_DISC_TRACK_MISMATCH: "transcoding.job.reason.discTrackMismatch",
-  TRANSCODE_JOB_DISC_SOURCE_CHANGED: "transcoding.job.reason.discSourceChanged",
-  TRANSCODE_JOB_DISC_APPEND_FAILED: "transcoding.job.reason.discAppendFailed",
-  TRANSCODE_JOB_DISC_DOLBY_VISION_NOT_CARRIED:
-    "transcoding.job.reason.discDolbyVisionNotCarried",
-  TRANSCODE_JOB_DOLBY_VISION_SOURCE_UNSUPPORTED:
-    "transcoding.job.reason.dolbyVisionSourceUnsupported",
-  TRANSCODE_JOB_DOLBY_VISION_SETTING_UNSUPPORTED:
-    "transcoding.job.reason.dolbyVisionSettingUnsupported",
-  TRANSCODE_JOB_DOLBY_VISION_LOST: "transcoding.job.reason.dolbyVisionLost",
-  TRANSCODE_JOB_TONEMAP_DOLBY_VISION_IPT:
-    "transcoding.job.reason.tonemapDolbyVisionIpt",
-  TRANSCODE_JOB_TONEMAP_SOURCE_UNKNOWN:
-    "transcoding.job.reason.tonemapSourceUnknown",
-  TRANSCODE_JOB_DOLBY_VISION_NEEDS_MASTERING_DISPLAY:
-    "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay",
-  TRANSCODE_JOB_NOT_FOUND: "transcoding.job.reason.notFound",
-  TRANSCODE_JOB_MEDIA_FILE_NOT_FOUND:
-    "transcoding.job.reason.mediaFileNotFound",
-  TRANSCODE_JOB_PROFILE_NOT_FOUND: "transcoding.job.reason.profileNotFound",
-  TRANSCODE_JOB_ALREADY_QUEUED: "transcoding.job.reason.alreadyQueued",
-  TRANSCODE_JOB_QUEUE_FULL: "transcoding.job.reason.queueFull",
-  TRANSCODE_JOB_SOURCE_NOT_ANALYZED: "transcoding.job.reason.sourceNotAnalyzed",
-  TRANSCODE_JOB_SOURCE_FORMAT_UNSUPPORTED:
-    "transcoding.job.reason.sourceFormatUnsupported",
-  TRANSCODE_JOB_NOTHING_TO_CHANGE: "transcoding.job.reason.nothingToChange",
-  TRANSCODE_JOB_ATTACHMENTS_WITHOUT_SIDE_TRACK:
-    "transcoding.job.reason.attachmentsWithoutSideTrack",
-  TRANSCODE_JOB_SETTING_UNSUPPORTED:
-    "transcoding.job.reason.settingUnsupported",
-  TRANSCODE_JOB_STATE_CONFLICT: "transcoding.job.reason.stateConflict",
-  TRANSCODE_JOB_SCRATCH_PATH_OUTSIDE:
-    "transcoding.job.reason.scratchPathOutside",
-  TRANSCODE_JOB_RETRY_UNSUPPORTED_SUBJECT:
-    "transcoding.job.reason.retryUnsupportedSubject",
-  TRANSCODE_JOB_SOURCE_INTERLACED: "transcoding.job.reason.sourceInterlaced",
-  TRANSCODE_JOB_SOURCE_SCAN_UNKNOWN: "transcoding.job.reason.sourceScanUnknown",
-  TRANSCODE_JOB_EXPERT_ENCODER_UNKNOWN:
-    "transcoding.job.reason.expertEncoderUnknown",
-  TRANSCODE_JOB_EXPERT_DURATION_UNKNOWN:
-    "transcoding.job.reason.expertDurationUnknown",
-  TRANSCODE_JOB_EXPERT_OUTPUT_FORMAT:
-    "transcoding.job.reason.expertOutputFormat",
-  TRANSCODE_JOB_RESUME_SETTINGS_CHANGED:
-    "transcoding.job.reason.resumeSettingsChanged",
-  TRANSCODE_JOB_RESUME_OPUS_NO_GRID: "transcoding.job.reason.resumeOpusNoGrid",
-  TRANSCODE_JOB_RESUME_OPUS_NO_CUES: "transcoding.job.reason.resumeOpusNoCues",
-  TRANSCODE_JOB_RESUME_OPUS_PHASE_BREAK:
-    "transcoding.job.reason.resumeOpusPhaseBreak",
-  // A queued job whose facet was turned off for the instance.
-  SETTINGS_FACET_DISABLED: "error.reason.SETTINGS_FACET_DISABLED",
+export const SUBTITLE_OCR_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
+  SUBTITLES_OCR_BACKLOG_WINDOW_ENDED:
+    "activity.jobs.subtitleOcrOutcome.windowEnded",
+  SUBTITLES_OCR_BACKLOG_FILES_FAILED:
+    "activity.jobs.subtitleOcrOutcome.filesFailed",
+  SUBTITLES_GENERATE_SOURCE_INVALID:
+    "error.reason.SUBTITLES_GENERATE_SOURCE_INVALID",
+  SUBTITLES_GENERATE_TRACK_UNSUPPORTED:
+    "error.reason.SUBTITLES_GENERATE_TRACK_UNSUPPORTED",
+  SUBTITLES_GENERATE_INPUT_UNREADABLE:
+    "error.reason.SUBTITLES_GENERATE_INPUT_UNREADABLE",
+  SUBTITLES_GENERATE_INPUT_EMPTY: "error.reason.SUBTITLES_GENERATE_INPUT_EMPTY",
+  SUBTITLES_GENERATE_INPUT_TOO_LARGE:
+    "error.reason.SUBTITLES_GENERATE_INPUT_TOO_LARGE",
+  SUBTITLES_GENERATE_READ_LIMIT: "error.reason.SUBTITLES_GENERATE_READ_LIMIT",
+  SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE:
+    "error.reason.SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE",
+  SUBTITLES_GENERATE_ALREADY_RUNNING:
+    "error.reason.SUBTITLES_GENERATE_ALREADY_RUNNING",
+  SUBTITLES_GENERATE_DESTINATION_TAKEN:
+    "error.reason.SUBTITLES_GENERATE_DESTINATION_TAKEN",
+  SUBTITLES_GENERATE_NOT_RECORDED:
+    "error.reason.SUBTITLES_GENERATE_NOT_RECORDED",
+  SUBTITLES_GENERATE_LANGUAGE_REQUIRED:
+    "error.reason.SUBTITLES_GENERATE_LANGUAGE_REQUIRED",
+  SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE:
+    "error.reason.SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE",
+  SUBTITLES_GENERATE_DISABLED: "error.reason.SUBTITLES_GENERATE_DISABLED",
+  SUBTITLES_GENERATE_NO_TEXT: "error.reason.SUBTITLES_GENERATE_NO_TEXT",
+  SUBTITLES_GENERATE_OUTPUT_TOO_LARGE:
+    "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE",
+  SUBTITLES_GENERATE_TIMED_OUT: "error.reason.SUBTITLES_GENERATE_TIMED_OUT",
+  SUBTITLES_GENERATE_FAILED: "error.reason.SUBTITLES_GENERATE_FAILED",
 };
 
 /** Why a transcode run reads its source over the link, by its code. */
@@ -776,7 +685,8 @@ function keyFor(
   table: Readonly<Record<string, string>>,
   code: string | null,
 ): string | null {
-  return code !== null && Object.hasOwn(table, code) ? table[code] : null;
+  const known = knownCode(table, code);
+  return known === null ? null : table[known];
 }
 
 /** The translation key for a run's outcome reason, or null when unknown. */
@@ -784,8 +694,23 @@ export function jobRunOutcomeKey(reason: string | null): string | null {
   return (
     keyFor(JOB_RUN_OUTCOME_KEYS, reason) ??
     keyFor(IMAGE_JOB_REASON_KEYS, reason) ??
-    keyFor(TRANSCODE_JOB_REASON_KEYS, reason)
+    keyFor(SUBTITLE_OCR_JOB_REASON_KEYS, reason) ??
+    keyFor(TRANSCODE_JOB_REASON_KEYS, reason) ??
+    keyFor(OPTICAL_REFUSAL_KEYS, reason)
   );
+}
+
+/**
+ * The worker's own words on a disc read that failed, kept with the run's
+ * reason: shown as they are, and only when this client cannot name the
+ * reason. Null otherwise, and when it said nothing.
+ */
+export function jobRunWorkerSaid(
+  run: Pick<ActivityJobRun, "outcomeReason" | "outcomeFacts">,
+): string | null {
+  if (jobRunOutcomeKey(run.outcomeReason) !== null) return null;
+  const said = run.outcomeFacts.find((fact) => fact.key === "workerSaid");
+  return said?.values?.[0] || null;
 }
 
 /**
@@ -799,12 +724,24 @@ export function jobRunOutcomeText(
 ): string | null {
   const key = jobRunOutcomeKey(run.outcomeReason);
   if (key === null || run.outcomeReason === null) return null;
-  return (
-    (Object.hasOwn(TRANSCODE_JOB_REASON_KEYS, run.outcomeReason)
+  const text =
+    (knownCode(TRANSCODE_JOB_REASON_KEYS, run.outcomeReason)
       ? transcodeReasonText(run.outcomeReason, run.outcomeFacts, t, formatTime)
-      : null) ?? t(key)
-  );
+      : null) ?? t(key);
+  return QUEUED_AGAIN_FROM_TITLE.has(run.outcomeReason)
+    ? `${text} ${t("transcoding.job.reason.queueFromTitle")}`
+    : text;
 }
+
+/**
+ * The reasons that end a waiting transcode over its source file. The server
+ * retries failed and cancelled jobs only, so such a file is queued again from
+ * its title.
+ */
+const QUEUED_AGAIN_FROM_TITLE: ReadonlySet<string> = new Set([
+  "TRANSCODE_JOB_SOURCE_ANALYSIS_FAILED",
+  "TRANSCODE_JOB_SOURCE_UNREADABLE",
+]);
 
 /**
  * Whether a failed row offers Retry: a transcode run that failed or was
@@ -826,11 +763,11 @@ export function jobRunRetryOffered(
 }
 
 /** The part of a job Scryer ran itself, as the `phase` fact names it. */
-const SCRYER_PHASE_KEYS: Readonly<Record<string, string>> = {
+const SCRYER_PHASE_KEYS = {
   PASS: "transcoding.job.phase.encoding",
   JOIN: "transcoding.job.phase.assembling",
   PLACEMENT: "transcoding.job.phase.placing",
-};
+} as const satisfies Readonly<Record<string, string>>;
 
 /**
  * A transcode job reason filled from its facts: the lost-run waits and
@@ -857,7 +794,7 @@ export function transcodeReasonText(
       : t("transcoding.job.reason.placementRetryAt", {
           time: formatTime(retryAt),
         });
-  switch (code) {
+  switch (knownCode(TRANSCODE_JOB_REASON_KEYS, code)) {
     case "TRANSCODE_JOB_WAITING_AFTER_LOST_RUN": {
       const lost = count("lostRuns");
       const text =

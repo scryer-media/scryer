@@ -11,6 +11,7 @@ export const HEALTH_CHECK_REASON_KEYS: Record<string, string> = {
     "jobs.healthCheckReason.ARCHIVE_WORKSPACE_EXTRACTIONS_BLOCKED",
   ARCHIVE_WORKSPACE_UNMARKED_ENTRIES:
     "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES",
+  CATALOG_FACET_UNREADABLE: "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE",
 };
 
 export type HealthCheckFacts = Record<string, number>;

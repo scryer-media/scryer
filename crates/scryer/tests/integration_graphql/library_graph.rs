@@ -22,7 +22,8 @@ async fn library_graph_context() -> TestContext {
     let app = ctx
         .app
         .with_test_overrides(|builder| builder.with_discovery_store(discovery));
-    ctx.schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone());
+    ctx.schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone())
+        .expect("the schema is valid");
     ctx.app = app;
     ctx
 }
@@ -219,6 +220,7 @@ fn graph_viewer(library_id: &str) -> User {
             actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
             login_status: Default::default(),
             loaded: true,
+            caller: Default::default(),
         },
     }
 }
@@ -404,8 +406,8 @@ async fn graphql_library_graph_is_not_unchanged_when_the_viewers_libraries_chang
             if let Some(known) = known {
                 input["knownViewKey"] = json!(known);
             }
-            let request = async_graphql::Request::new(QUERY)
-                .variables(async_graphql::Variables::from_json(
+            let request = graphql_turbo::Request::new(QUERY)
+                .variables(graphql_turbo::Variables::from_json(
                     json!({ "input": input }),
                 ))
                 .data(viewer);
@@ -681,7 +683,7 @@ fn cached_neighbor_item(
         "chart_signals": [],
         "provider_signals": [],
         "rank_components": [],
-        "matched_subject_keys": [],
+        "matched_subjects": [],
         "matched_subject_titles": [],
         "matched_subject_count": 0,
         "library_provenance": [],

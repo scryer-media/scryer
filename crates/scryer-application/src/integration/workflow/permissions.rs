@@ -11,14 +11,14 @@ impl AppUseCase {
             .titles
             .get_by_id(title_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {title_id}")))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::TitleNotFound, format!("title {title_id}")))?;
         self.require_library_permission(actor, &title.library_id, permission)
             .await?;
         Ok(title)
     }
 }
 impl AppUseCase {
-    async fn require_any_library_permission(
+    pub(crate) async fn require_any_library_permission(
         &self,
         actor: &User,
         permission: scryer_domain::LibraryPermission,
@@ -28,7 +28,7 @@ impl AppUseCase {
             .await?
             .is_empty()
         {
-            Err(AppError::unauthorized_reason(crate::error_reasons::integration::LIBRARY_ACCESS_DENIED, "You do not have access to this library".to_string()))
+            Err(AppError::unauthorized_reason(crate::IntegrationReason::LibraryAccessDenied, "You do not have access to this library".to_string()))
         } else {
             Ok(())
         }
@@ -49,7 +49,7 @@ impl AppUseCase {
             .collect::<HashSet<_>>();
         if library_ids.is_empty() {
             Err(AppError::unauthorized_reason(
-                crate::error_reasons::integration::LIBRARY_ACCESS_DENIED,
+                crate::IntegrationReason::LibraryAccessDenied,
                 "You do not have access to this library".to_string(),
             ))
         } else {
@@ -283,7 +283,7 @@ fn download_history_item_from_terminal_row(
         value.map(|value| value.timestamp().to_string())
     };
 
-    Some(DownloadQueueItem { client_job_protocol: None,
+    Some(DownloadQueueItem { post_processing_stage: None, client_job_protocol: None, downloaded_bytes: None,
         supports_pause: true,
         supports_resume: true,
         id,

@@ -242,6 +242,9 @@ impl MediaRequestRepository for MediaRequestStore {
         let Some(row) = row else {
             return Ok(None);
         };
+        if !facet_readable(&row)? {
+            return Ok(None);
+        }
 
         let mut request = row_to_media_request(&row)?;
         request.external_ids =
@@ -319,19 +322,39 @@ impl MediaRequestRepository for MediaRequestStore {
                     }
                     let advanced = created
                         .title
-                        .tags
-                        .iter()
-                        .any(|tag| tag == "scryer:monitor-type:advanced");
+                        .options
+                        .effective_monitor_type()
+                        .uses_selection();
                     if !movie_only && (!advanced || options.monitor_selection.is_some()) {
+                        let requested = if advanced {
+                            options.monitor_selection.clone().flatten()
+                        } else {
+                            None
+                        };
+                        // A title already in the library keeps what it
+                        // monitors: the approval adds its picks to the stored
+                        // ones instead of replacing them.
+                        let selection = if advanced && created.reused_existing {
+                            let stored = load_monitor_selection(
+                                SqlExec::Tx(tx),
+                                crate::media::monitor_selections::OWNER_KIND_TITLE,
+                                &title.id,
+                            )
+                            .await?;
+                            match (stored, requested) {
+                                (Some(stored), Some(requested)) => {
+                                    Some(stored.union(&requested))
+                                }
+                                (stored, requested) => stored.or(requested),
+                            }
+                        } else {
+                            requested
+                        };
                         replace_monitor_selection_tx(
                             tx,
                             crate::media::monitor_selections::OWNER_KIND_TITLE,
                             &title.id,
-                            if advanced {
-                                options.monitor_selection.as_ref().and_then(Option::as_ref)
-                            } else {
-                                None
-                            },
+                            selection.as_ref(),
                         )
                         .await?;
                     }
@@ -546,11 +569,8 @@ impl MediaRequestRepository for MediaRequestStore {
                 Some(MediaFacet::Movie) => counts.movie = count,
                 Some(MediaFacet::Series) => counts.series = count,
                 Some(MediaFacet::Anime) => counts.anime = count,
-                None => {
-                    return Err(AppError::Repository(format!(
-                        "unknown media request facet {facet_raw}"
-                    )));
-                }
+                // A request whose facet cannot be read is in no count.
+                None => {}
             }
         }
         Ok(counts)
@@ -590,11 +610,8 @@ impl MediaRequestRepository for MediaRequestStore {
                     Some(MediaFacet::Movie) => counts.movie = count,
                     Some(MediaFacet::Series) => counts.series = count,
                     Some(MediaFacet::Anime) => counts.anime = count,
-                    None => {
-                        return Err(AppError::Repository(format!(
-                            "unknown media request facet {facet_raw}"
-                        )));
-                    }
+                    // A request whose facet cannot be read is in no count.
+                    None => {}
                 }
             }
         }
@@ -720,6 +737,7 @@ impl MediaRequestRepository for MediaRequestStore {
             "SELECT {REQUEST_COLUMNS}
                FROM media_requests
               WHERE identity_fingerprint = {{}}
+                AND {READABLE_FACET_SQL}
               ORDER BY created_at DESC, id DESC"
         );
         let rows = SqlRuntime::fetch_all(
@@ -1200,9 +1218,10 @@ async fn insert_media_request_tx(
     request: &NewMediaRequest,
     now: chrono::DateTime<Utc>,
 ) -> AppResult<()> {
-    let rating_summary_json = serde_json::to_string(&request.rating_summary).map_err(|error| {
-        AppError::Repository(format!("serialize media request rating summary: {error}"))
-    })?;
+    let rating_summary_json =
+        scryer_codec::json::to_string(&request.rating_summary).map_err(|error| {
+            AppError::Repository(format!("serialize media request rating summary: {error}"))
+        })?;
     // The column is NOT NULL with a `{}` default; an empty snapshot string from
     // a caller that captured nothing must land as that same empty object rather
     // than as invalid JSON.
@@ -1347,7 +1366,10 @@ async fn resolve_pending_overlapping_tx(
         args.push(SqlArg::Text(request.library_id.clone()));
         args.push(SqlArg::Text(request.identity_fingerprint.clone()));
         "status = 'pending' AND library_id = {} AND identity_fingerprint = {}".to_string()
-    } else if request.external_ids.is_empty() {
+    } else if request.external_ids.is_empty()
+        || (resolution.status == MediaRequestStatus::Rejected
+            && request.requested_monitor_type.as_deref() == Some("advanced"))
+    {
         args.push(SqlArg::Text(request.id.clone()));
         args.push(SqlArg::Text(
             MediaRequestStatus::Pending.as_str().to_string(),
@@ -1359,6 +1381,17 @@ async fn resolve_pending_overlapping_tx(
         ));
         args.push(SqlArg::Text(request.library_id.clone()));
         args.push(SqlArg::Text(request.facet.as_str().to_string()));
+        // An advanced request asks for its own seasons: approving one leaves
+        // other advanced requests pending, and rejecting a whole-title
+        // request does not reject them.
+        let selection_filter = if request.requested_monitor_type.as_deref() == Some("advanced") {
+            args.push(SqlArg::Text(request.id.clone()));
+            "AND (id = {} OR COALESCE(requested_monitor_type, '') <> 'advanced')"
+        } else if resolution.status == MediaRequestStatus::Rejected {
+            "AND COALESCE(requested_monitor_type, '') <> 'advanced'"
+        } else {
+            ""
+        };
         args.push(SqlArg::Text(request.library_id.clone()));
         let overlap_clauses = std::iter::repeat_n(
             "(source = {} AND external_id = {})",
@@ -1375,6 +1408,7 @@ async fn resolve_pending_overlapping_tx(
              AND library_id = {{}}
              AND facet = {{}}
              AND identity_fingerprint NOT LIKE 'list-movie:%'
+             {selection_filter}
              AND id IN (
                  SELECT DISTINCT request_id
                    FROM media_request_external_ids
@@ -1630,6 +1664,9 @@ async fn load_media_request_tx(
     let Some(row) = row else {
         return Ok(None);
     };
+    if !facet_readable(&row)? {
+        return Ok(None);
+    }
 
     let mut request = row_to_media_request(&row)?;
     request.external_ids = load_media_request_external_ids(SqlExec::Tx(tx), request_id).await?;
@@ -1804,6 +1841,9 @@ fn build_media_request_list_sql(query: &MediaRequestQuery) -> (String, Vec<SqlAr
     if let Some(facet) = &query.facet {
         sql.push_str(" AND facet = {}");
         args.push(SqlArg::Text(facet.as_str().to_string()));
+    } else {
+        sql.push_str(" AND ");
+        sql.push_str(READABLE_FACET_SQL);
     }
 
     if let Some(status) = query.status {
@@ -1850,6 +1890,14 @@ fn build_media_request_list_sql(query: &MediaRequestQuery) -> (String, Vec<SqlAr
     (sql, args)
 }
 
+/// The requests whose stored facet this build can read. Another request is
+/// left out of the lists and looked up as not found.
+const READABLE_FACET_SQL: &str = "LOWER(facet) IN ('anime', 'movie', 'series')";
+
+fn facet_readable(row: &SqlRow) -> AppResult<bool> {
+    Ok(MediaFacet::from_stored(&row.text("facet")?).is_ok())
+}
+
 fn row_to_media_request(row: &SqlRow) -> AppResult<MediaRequest> {
     let facet_raw = row.text("facet")?;
     let facet = MediaFacet::parse(&facet_raw)
@@ -1875,7 +1923,7 @@ fn row_to_media_request(row: &SqlRow) -> AppResult<MediaRequest> {
         runtime_minutes: row.opt_i32("runtime_minutes")?,
         language: row.opt_text("language")?,
         content_status: row.opt_text("content_status")?,
-        rating_summary: serde_json::from_str(&row.text("rating_summary_json")?).map_err(
+        rating_summary: scryer_codec::json::from_str(&row.text("rating_summary_json")?).map_err(
             |error| AppError::Repository(format!("parse media request rating summary: {error}")),
         )?,
         requested_quality_profile_id: row.opt_text("requested_quality_profile_id")?,
@@ -1933,12 +1981,12 @@ fn audio_languages_json(languages: Option<&[String]>) -> AppResult<Option<String
 fn parse_audio_languages(row: &SqlRow, column: &str) -> AppResult<Option<Vec<String>>> {
     Ok(row
         .opt_text(column)?
-        .and_then(|raw| serde_json::from_str::<Vec<String>>(&raw).ok()))
+        .and_then(|raw| scryer_codec::json::from_str::<Vec<String>>(&raw).ok()))
 }
 
 fn parse_json_array(row: &SqlRow, column: &str) -> AppResult<Vec<String>> {
     let raw = json_text_or(row, column, "[]")?;
-    Ok(serde_json::from_str(&raw).unwrap_or_default())
+    Ok(scryer_codec::json::from_str(&raw).unwrap_or_default())
 }
 
 #[cfg(test)]
@@ -2095,6 +2143,72 @@ mod tests {
         assert_eq!(
             policy_tags_of(&store, "pending-carrier").await,
             vec!["keep".to_string()]
+        );
+    }
+
+    /// One request whose facet this build cannot read never takes the others
+    /// down with it, and is itself in no list and not found.
+    #[tokio::test]
+    async fn a_request_with_an_unreadable_facet_is_left_out_of_every_read() {
+        let store = test_store().await;
+        seed_owners(&store).await;
+        for id in ["kept-one", "ashen", "kept-two"] {
+            seed_request(&store, id, "pending", &[]).await;
+        }
+        SqlRuntime::execute_write(
+            &store.datastore,
+            "set_request_facet",
+            // A build with more facets has a wider check on this column.
+            "PRAGMA ignore_check_constraints = ON;
+             UPDATE media_requests SET identity_fingerprint = 'shared',
+                    facet = CASE WHEN id = 'ashen' THEN 'synthetic-facet' ELSE facet END;
+             PRAGMA ignore_check_constraints = OFF",
+            vec![],
+        )
+        .await
+        .expect("facet should update");
+
+        let mut listed = Vec::new();
+        for offset in 0..3 {
+            let page = store
+                .list(MediaRequestQuery {
+                    order: MediaRequestOrder::OldestCreated,
+                    limit: Some(1),
+                    offset,
+                    ..Default::default()
+                })
+                .await
+                .expect("the page reads");
+            listed.extend(page.into_iter().map(|request| request.id));
+        }
+        assert_eq!(listed, ["kept-one", "kept-two"]);
+        assert!(store.get("ashen").await.expect("lookup").is_none());
+        assert!(store.get("kept-one").await.expect("lookup").is_some());
+        assert_eq!(
+            store
+                .history_for_fingerprint("shared")
+                .await
+                .expect("history")
+                .len(),
+            2
+        );
+        let libraries = ["library-under-test".to_string()];
+        assert_eq!(
+            store
+                .count_pending_by_facet(&libraries)
+                .await
+                .expect("counts")
+                .movie,
+            1,
+            "one identity is pending"
+        );
+        assert_eq!(
+            store
+                .count_pending_by_library_and_facet(&libraries)
+                .await
+                .expect("counts")["library-under-test"]
+                .movie,
+            1
         );
     }
 

@@ -3,9 +3,9 @@
 //! title's blocklist. Reports are kept as audit records.
 
 use scryer_domain::{
-    BlocklistContentIdentity, Library, LibraryPermission, MediaFacet, MediaIssue,
-    MediaIssueEventData, MediaIssueExecutionStatus, MediaIssueReason, MediaIssueRemediation,
-    MediaIssueStatus, MediaIssueUnmarkRoute, MediaRequest, MediaRequestStatus, Title, User,
+    BlocklistContentIdentity, Library, LibraryPermission, MediaIssue, MediaIssueEventData,
+    MediaIssueExecutionStatus, MediaIssueReason, MediaIssueRemediation, MediaIssueStatus,
+    MediaIssueUnmarkRoute, MediaRequest, MediaRequestStatus, Title, User,
 };
 use scryer_rules::request::Observation;
 
@@ -142,7 +142,7 @@ pub(crate) fn require_linked_copy_choice(
         recycle_both_names,
     ) {
         (true, false) => Err(AppError::validation_refused(
-            crate::error_reasons::media::RECYCLE_HARDLINKED_DOWNLOAD_COPY,
+            crate::MediaReason::RecycleHardlinkedDownloadCopy,
             "the reported file is hard-linked to its download copy; delete both names or cancel",
         )),
         (false, true) => Err(AppError::validation_refused(
@@ -157,10 +157,10 @@ pub(crate) fn require_linked_copy_choice(
 #[derive(Clone, Debug)]
 pub struct MediaIssueRecyclePreview {
     pub preview: crate::DeletePreview,
-    /// [`crate::error_reasons::media::RECYCLE_HARDLINKED_DOWNLOAD_COPY`] when
+    /// [`crate::MediaReason::RecycleHardlinkedDownloadCopy`] when
     /// the reported file's only other name is its download copy, so
     /// both names go or neither does.
-    pub hard_link_reason: Option<&'static str>,
+    pub hard_link_reason: Option<crate::MediaReason>,
     /// The recycle bin is turned off, so the files are deleted for good.
     pub permanent: bool,
 }
@@ -192,13 +192,13 @@ pub fn validate_media_issue_details(
     let details = details.map(str::trim).filter(|details| !details.is_empty());
     if details.is_some_and(|details| details.chars().count() > MAX_MEDIA_ISSUE_DETAILS_LENGTH) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::media::DETAILS_TOO_LONG,
+            crate::MediaReason::DetailsTooLong,
             "media issue details exceed the 4096-character limit",
         ));
     }
     if reason == MediaIssueReason::Other && details.is_none() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::media::REASON_REQUIRES_DETAILS,
+            crate::MediaReason::ReasonRequiresDetails,
             "describe the problem when the reason is other",
         ));
     }
@@ -209,7 +209,7 @@ pub fn validate_media_issue_details(
 pub fn parse_media_issue_reason(value: &str) -> AppResult<MediaIssueReason> {
     MediaIssueReason::parse(value.trim()).ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::media::REASON_UNKNOWN,
+            crate::MediaReason::ReasonUnknown,
             format!("unknown media issue reason {value:?}"),
         )
     })
@@ -404,7 +404,7 @@ pub(crate) async fn reporter_requested_affected_media(
             Observation::known(false)
         };
     }
-    if title.facet == MediaFacet::Movie {
+    if !crate::facet_definition(&title.facet).has_episodes {
         return Observation::known(true);
     }
     if affected_episode_ids.is_empty() && series_movie_link_ids.is_empty() {
@@ -554,18 +554,7 @@ fn can_report_in_library(
 /// Whether the actor can report a file in any library: one it is granted by
 /// name, or any other through its default library access.
 fn can_report_in_some_library(authorization: &scryer_domain::UserAuthorization) -> bool {
-    if authorization
-        .libraries
-        .keys()
-        .any(|library_id| can_report_in_library(authorization, library_id))
-    {
-        return true;
-    }
-    let unnamed = scryer_domain::UserAuthorization {
-        libraries: std::collections::HashMap::new(),
-        ..authorization.clone()
-    };
-    can_report_in_library(&unnamed, "")
+    crate::authorization::effective_library_access_anywhere(authorization, can_report_in_library)
 }
 
 impl AppUseCase {
@@ -588,12 +577,8 @@ impl AppUseCase {
                 "You do not have access to this library".to_string(),
             ));
         }
-        let not_found = || {
-            AppError::not_found_reason(
-                crate::error_reasons::media::FILE_NOT_FOUND,
-                "media file not found",
-            )
-        };
+        let not_found =
+            || AppError::not_found_reason(crate::MediaReason::FileNotFound, "media file not found");
         let file = self
             .services
             .library
@@ -677,7 +662,7 @@ impl AppUseCase {
         let own_delete = match (manages, input.remediation, confirmation.as_ref()) {
             (true, MediaIssueRemediation::RecycleAndSearch, None) => {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::media::RECYCLE_CONFIRMATION_REQUIRED,
+                    crate::MediaReason::RecycleConfirmationRequired,
                     "confirm the recycle preview to delete the file",
                 ));
             }
@@ -978,7 +963,7 @@ impl AppUseCase {
         let path = crate::stored_paths::stored_path_to_path_buf(&file.file_path);
         let changed = || {
             AppError::validation_refused(
-                crate::error_reasons::media::SOURCE_CHANGED_DURING_INSPECTION,
+                crate::MediaReason::SourceChangedDuringInspection,
                 "could not verify the selected media file identity",
             )
         };
@@ -1013,7 +998,7 @@ impl AppUseCase {
         let path = crate::stored_paths::stored_path_to_path_buf(&file.file_path);
         let changed = || {
             AppError::validation_refused(
-                crate::error_reasons::media::SOURCE_CHANGED_DURING_INSPECTION,
+                crate::MediaReason::SourceChangedDuringInspection,
                 "the reported media file identity changed before approval",
             )
         };
@@ -1052,7 +1037,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::media::FILE_NOT_FOUND,
+                    crate::MediaReason::FileNotFound,
                     "reported media file no longer exists",
                 )
             })?;
@@ -1078,14 +1063,14 @@ impl AppUseCase {
             || u64::try_from(file.size_bytes).ok() != Some(issue.content.size_bytes)
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media::REGISTERED_MEDIA_PATH_CHANGED_BEFORE_INSPECTION,
+                crate::MediaReason::RegisteredMediaPathChangedBeforeInspection,
                 "the reported media file changed before approval",
             ));
         }
         let version = self.inspect_media_issue_file_held_to(&file, issue).await?;
         if !Disk::process().version_holds(&version, &issue.file_version) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media::SOURCE_CHANGED_DURING_INSPECTION,
+                crate::MediaReason::SourceChangedDuringInspection,
                 "the reported media file identity changed before approval",
             ));
         }
@@ -1113,6 +1098,7 @@ impl AppUseCase {
             .confirm_media_issue(crate::ConfirmMediaIssue {
                 issue_id: &issue.id,
                 reviewer_user_id: reviewer.map(|actor| actor.id.as_str()),
+                reviewer_limit: reviewer.and_then(User::permission_limit),
                 remediation,
                 title_id: &issue.title_id,
                 content: &issue.content,
@@ -1313,7 +1299,7 @@ impl AppUseCase {
         let (config, _) = self.media_issue_bin_config(issue).await?;
         if config.enabled && !config.cleanup_enabled {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::RECYCLE_BIN_PATH_UNSAFE,
+                crate::LibraryReason::RecycleBinPathUnsafe,
                 "the recycle bin is turned on but cannot be used",
             ));
         }
@@ -1343,8 +1329,7 @@ impl AppUseCase {
                 linked_film: None,
                 recycle_bin_enabled: None,
             },
-            hard_link_reason: linked
-                .then_some(crate::error_reasons::media::RECYCLE_HARDLINKED_DOWNLOAD_COPY),
+            hard_link_reason: linked.then_some(crate::MediaReason::RecycleHardlinkedDownloadCopy),
             permanent,
         })
     }
@@ -1424,7 +1409,7 @@ impl AppUseCase {
             // The stored file version does not identify a file after a move
             // on this platform, so the move could not be verified.
             return Err(AppError::validation_refused(
-                crate::error_reasons::media::RECYCLE_UNSUPPORTED_PLATFORM,
+                crate::MediaReason::RecycleUnsupportedPlatform,
                 "deleting a reported file is not available on this platform",
             ));
         }
@@ -1436,7 +1421,7 @@ impl AppUseCase {
     /// another.
     pub(crate) fn hardlinked_file_refusal() -> AppError {
         AppError::validation_refused(
-            crate::error_reasons::media::RECYCLE_HARDLINKED_FILE,
+            crate::MediaReason::RecycleHardlinkedFile,
             "the reported file has other hard links; deleting it would leave the content in place",
         )
     }
@@ -1570,8 +1555,10 @@ impl AppUseCase {
         {
             Ok(_) => Ok(()),
             Err(error)
-                if error.validation_reason()
-                    == Some(crate::error_reasons::catalog::MEDIA_FILE_DELETION_ALREADY_RUNNING) =>
+                if error
+                    .validation_reason()
+                    .and_then(crate::CatalogReason::parse)
+                    == Some(crate::CatalogReason::MediaFileDeletionAlreadyRunning) =>
             {
                 Ok(())
             }
@@ -1595,16 +1582,15 @@ impl AppUseCase {
             .await?;
         for intent in intents {
             let issue = self.load_media_issue(&intent.issue_id).await?;
+            let owner = crate::WorkOwner::from_stored_user_id(Some(&intent.actor_id))
+                .with_limit(intent.actor_limit.clone());
             let actor = self
-                .services
-                .identity
-                .users
-                .get_by_id(&intent.actor_id)
+                .caller_for_work(&owner)
                 .await?
                 .filter(|actor| actor.login_status().is_enabled());
             let Some(actor) = actor else {
                 let error = AppError::validation_refused(
-                    crate::error_reasons::media::REMEDIATION_NOT_AVAILABLE,
+                    crate::MediaReason::RemediationNotAvailable,
                     "the original media issue reviewer is no longer authorized",
                 );
                 self.record_media_issue_recycle_failure(&intent.issue_id, &error)
@@ -1652,7 +1638,7 @@ impl AppUseCase {
                 Some(
                     error
                         .validation_reason()
-                        .unwrap_or(crate::error_reasons::media::RECYCLE_FAILED),
+                        .unwrap_or(crate::MediaReason::RecycleFailed.code()),
                 ),
             )
             .await?;
@@ -1679,7 +1665,7 @@ impl AppUseCase {
         let issue = self.load_media_issue(issue_id).await?;
         let unavailable = || {
             AppError::validation_refused(
-                crate::error_reasons::media::REMEDIATION_NOT_AVAILABLE,
+                crate::MediaReason::RemediationNotAvailable,
                 "recycle authorization is unavailable",
             )
         };
@@ -1691,10 +1677,7 @@ impl AppUseCase {
         }
         let confirmation = confirmation.ok_or_else(unavailable)?;
         let actor = self
-            .services
-            .identity
-            .users
-            .get_by_id(&actor.id)
+            .refreshed_caller(actor)
             .await?
             .filter(|actor| actor.login_status().is_enabled())
             .ok_or_else(unavailable)?;
@@ -1716,7 +1699,7 @@ impl AppUseCase {
             .get_media_issue_recycle_receipt(issue_id)
             .await?
             .map(|json| {
-                serde_json::from_str::<MediaIssueRemovalReceipt>(&json).map_err(|error| {
+                scryer_codec::json::from_str::<MediaIssueRemovalReceipt>(&json).map_err(|error| {
                     AppError::Repository(format!("invalid recycle receipt: {error}"))
                 })
             })
@@ -1810,7 +1793,8 @@ impl AppUseCase {
                 &issue.title_id,
             ))
             .await?;
-        let wanted_episode_ids = if title.facet == MediaFacet::Movie {
+        let has_episodes = crate::facet_definition(&title.facet).has_episodes;
+        let wanted_episode_ids = if !has_episodes {
             std::collections::HashSet::new()
         } else {
             self.services
@@ -1826,7 +1810,7 @@ impl AppUseCase {
         let mut saw_searching = false;
         let mut saw_queued = false;
         for scope in &scope_states {
-            let affected = if title.facet == MediaFacet::Movie {
+            let affected = if !has_episodes {
                 scope.title_id == issue.title_id
                     && scope.episode_id.is_none()
                     && scope.series_movie_link_id.is_none()
@@ -1949,20 +1933,20 @@ mod tests {
             validate_media_issue_details(reason, details)
                 .unwrap_err()
                 .validation_reason()
-                .map(str::to_owned)
+                .and_then(crate::MediaReason::parse)
         };
         assert_eq!(
-            refusal(MediaIssueReason::Other, None).as_deref(),
-            Some(crate::error_reasons::media::REASON_REQUIRES_DETAILS)
+            refusal(MediaIssueReason::Other, None),
+            Some(crate::MediaReason::ReasonRequiresDetails)
         );
         assert_eq!(
-            refusal(MediaIssueReason::Other, Some("   ")).as_deref(),
-            Some(crate::error_reasons::media::REASON_REQUIRES_DETAILS)
+            refusal(MediaIssueReason::Other, Some("   ")),
+            Some(crate::MediaReason::ReasonRequiresDetails)
         );
         let long = "x".repeat(MAX_MEDIA_ISSUE_DETAILS_LENGTH + 1);
         assert_eq!(
-            refusal(MediaIssueReason::Corrupted, Some(&long)).as_deref(),
-            Some(crate::error_reasons::media::DETAILS_TOO_LONG)
+            refusal(MediaIssueReason::Corrupted, Some(&long)),
+            Some(crate::MediaReason::DetailsTooLong)
         );
         assert!(validate_media_issue_details(MediaIssueReason::Corrupted, None).is_ok());
         assert!(validate_media_issue_details(MediaIssueReason::Other, Some("hiss")).is_ok());
@@ -1977,8 +1961,9 @@ mod tests {
         assert_eq!(
             parse_media_issue_reason("melted")
                 .unwrap_err()
-                .validation_reason(),
-            Some(crate::error_reasons::media::REASON_UNKNOWN)
+                .validation_reason()
+                .and_then(crate::MediaReason::parse),
+            Some(crate::MediaReason::ReasonUnknown)
         );
     }
 
@@ -2038,8 +2023,9 @@ mod tests {
         assert_eq!(
             require_linked_copy_choice(linked, false)
                 .unwrap_err()
-                .validation_reason(),
-            Some(crate::error_reasons::media::RECYCLE_HARDLINKED_DOWNLOAD_COPY)
+                .validation_reason()
+                .and_then(crate::MediaReason::parse),
+            Some(crate::MediaReason::RecycleHardlinkedDownloadCopy)
         );
         require_linked_copy_choice(linked, true).unwrap();
         for confirmed in [None, separate] {

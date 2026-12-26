@@ -145,7 +145,10 @@ fn manual_pick_files(
             let candidate = candidates
                 .get(mapping.candidate_id.as_str())
                 .ok_or_else(|| {
-                    AppError::validation_refused(crate::error_reasons::integration::MANUAL_IMPORT_CANDIDATE_UNAVAILABLE, "manual import candidate is unavailable".to_string())
+                    AppError::validation_refused(
+                        crate::IntegrationReason::ManualImportCandidateUnavailable,
+                        "manual import candidate is unavailable".to_string(),
+                    )
                 })?;
             Ok(crate::ManualImportFileMapping {
                 file_path: candidate.canonical_path.clone(),
@@ -173,7 +176,10 @@ impl AppUseCase {
             .get_manual_import_selection(&selection_id, &actor.id)
             .await?
             .ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::integration::MANUAL_IMPORT_SELECTION_UNAVAILABLE, "manual import selection is unavailable; reopen the import dialog".to_string())
+                AppError::validation_refused(
+                    crate::IntegrationReason::ManualImportSelectionUnavailable,
+                    "manual import selection is unavailable; reopen the import dialog".to_string(),
+                )
             })?;
         // Validate AFTER loading the selection: whether a mapping needs an
         // explicit target depends on the title's facet (a movie has no
@@ -186,7 +192,10 @@ impl AppUseCase {
             .get_by_id(&selection.title_id)
             .await?
             .ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::integration::MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE, "manual import selection title is unavailable".to_string())
+                AppError::validation_refused(
+                    crate::IntegrationReason::ManualImportSelectionTitleUnavailable,
+                    "manual import selection title is unavailable".to_string(),
+                )
             })?;
         crate::import_workflow::validate_manual_import_candidate_mapping_targets(
             &mappings,
@@ -205,7 +214,10 @@ impl AppUseCase {
             .map(str::trim)
             .filter(|value| !value.is_empty())
             .ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::integration::DOWNLOAD_UNAVAILABLE, "download is no longer available for manual import".to_string())
+                AppError::validation_refused(
+                    crate::IntegrationReason::DownloadUnavailable,
+                    "download is no longer available for manual import".to_string(),
+                )
             })?;
         let completed = crate::import_workflow::resolve_current_manual_import_source(
             self,
@@ -217,10 +229,13 @@ impl AppUseCase {
         )
         .await
         .map_err(|_| {
-            AppError::validation_refused(crate::error_reasons::integration::DOWNLOAD_UNAVAILABLE, "download is no longer available for manual import".to_string())
+            AppError::validation_refused(
+                crate::IntegrationReason::DownloadUnavailable,
+                "download is no longer available for manual import".to_string(),
+            )
         })?;
         let release_evidence = match selection.release_evidence_json.as_deref() {
-            Some(snapshot) => serde_json::from_str(snapshot).map_err(|error| {
+            Some(snapshot) => scryer_codec::json::from_str(snapshot).map_err(|error| {
                 AppError::Repository(format!(
                     "manual import release-evidence snapshot is invalid: {error}"
                 ))
@@ -235,7 +250,7 @@ impl AppUseCase {
         if let Some(submission_title_id) = release_evidence.title_id()
             && submission_title_id != selection.title_id
         {
-            return Err(AppError::validation_refused(crate::error_reasons::integration::MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD, "manual import title does not match the Scryer submission that grabbed this download"
+            return Err(AppError::validation_refused(crate::IntegrationReason::ManualImportTitleDoesNotMatchScryerSubmissionGrabbedDownload, "manual import title does not match the Scryer submission that grabbed this download"
                     .to_string()));
         }
         let disk = crate::disk::Disk::process();
@@ -248,7 +263,10 @@ impl AppUseCase {
             .await
         }
         .map_err(|_| {
-            AppError::validation_refused(crate::error_reasons::integration::MANUAL_IMPORT_FILES_UNAVAILABLE, "manual import files are no longer available".to_string())
+            AppError::validation_refused(
+                crate::IntegrationReason::ManualImportFilesUnavailable,
+                "manual import files are no longer available".to_string(),
+            )
         })?;
         let download_root = disk.canonicalize(&completed.dest_dir).await.ok();
         let mapped_candidate_ids = mappings
@@ -261,10 +279,10 @@ impl AppUseCase {
             .filter(|candidate| mapped_candidate_ids.contains(candidate.id.as_str()))
             .collect::<Vec<_>>();
         drop(mapped_candidate_ids);
-        // A pick that maps a clip of a Blu-ray folder is a disc pick.
+        // A pick that maps a file of a disc folder is a disc pick.
         let pick_is_disc = mapped_candidates.iter().any(|candidate| {
             let path = crate::stored_paths::stored_path_to_path_buf(&candidate.canonical_path);
-            crate::import::disc_folder_pick::blu_ray_folder_root(&path).is_some()
+            crate::import::disc_folder_pick::disc_folder_root(&path).is_some()
         });
         // A disc pick is copied by a transcode job: while the host turned
         // transcoding off it is refused before anything is queued or marked.
@@ -280,10 +298,16 @@ impl AppUseCase {
             )
             .await
             .map_err(|_| {
-                AppError::validation_refused(crate::error_reasons::integration::DOWNLOAD_UNAVAILABLE, "download is no longer available for manual import".to_string())
+                AppError::validation_refused(
+                    crate::IntegrationReason::DownloadUnavailable,
+                    "download is no longer available for manual import".to_string(),
+                )
             })?;
             if qualified.is_none() {
-                return Err(AppError::validation_refused(crate::error_reasons::integration::DOWNLOAD_UNAVAILABLE, "download is no longer available for manual import".to_string()));
+                return Err(AppError::validation_refused(
+                    crate::IntegrationReason::DownloadUnavailable,
+                    "download is no longer available for manual import".to_string(),
+                ));
             }
         }
 
@@ -343,12 +367,16 @@ impl AppUseCase {
             .consume_manual_import_selection(&selection_id, &actor.id, &candidate_ids)
             .await?
             .ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::integration::MANUAL_IMPORT_SELECTION_CHANGED, "manual import selection changed; reopen the import dialog".to_string())
+                AppError::validation_refused(
+                    crate::IntegrationReason::ManualImportSelectionChanged,
+                    "manual import selection changed; reopen the import dialog".to_string(),
+                )
             })?;
         let files = manual_pick_files(&selection, mappings)?;
         let source_identity = selection.source_identity.clone();
-        let payload_json = serde_json::to_string(&crate::ManualImportRequestPayload {
+        let payload_json = scryer_codec::json::to_string(&crate::ManualImportRequestPayload {
             requested_by_user_id: Some(actor.id.clone()),
+            requested_by_limit: crate::WorkOwner::of(actor).limit().cloned(),
             title_id: Some(selection.title_id.clone()),
             download_client_item_id: source_identity.item_id.clone(),
             client_id: source_identity.client_id.clone(),

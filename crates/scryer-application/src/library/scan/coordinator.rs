@@ -6,8 +6,7 @@ use crate::{
 use scryer_domain::{
     DomainEventFilter, DomainEventPayload, DomainEventType, LibraryScanCanceledEventData,
     LibraryScanCompletedEventData, LibraryScanDeltaRecordedEventData, LibraryScanFailedEventData,
-    LibraryScanProgressedEventData, LibraryScanStartedEventData, LibraryScanSummaryEventData,
-    MediaFacet, NewDomainEvent,
+    LibraryScanStartedEventData, LibraryScanSummaryEventData, MediaFacet, NewDomainEvent,
 };
 use tracing::{debug, trace, warn};
 
@@ -81,18 +80,15 @@ impl LibraryScanCoordinator {
             DomainEventPayload::LibraryScanStarted(LibraryScanStartedEventData {
                 session_id: session.session_id.clone(),
                 library_id: session.library_id.clone(),
-                mode: session.mode.as_str().to_string(),
+                mode: session.mode.clone(),
             }),
         ));
-        let _ = self.app.append_domain_events(events).await;
+        self.append_events(events).await;
     }
 
     pub(crate) async fn publish_progress(&self) {
         let events = self.prepare_progress_events().await;
-        if events.is_empty() {
-            return;
-        }
-        let _ = self.app.append_domain_events(events).await;
+        self.append_events(events).await;
     }
 
     /// Takes the session's coalesced delta, if one is pending, and builds its
@@ -125,50 +121,43 @@ impl LibraryScanCoordinator {
         vec![self.scan_event(facet, DomainEventPayload::LibraryScanDeltaRecorded(delta))]
     }
 
-    /// The flushed coalesced delta, if any, followed by the coalesced progress
-    /// event `publish_progress` would append.
+    /// The flushed coalesced delta, if one is pending. Progress itself is live
+    /// state in the tracker: the log holds the same counters in its deltas,
+    /// and the terminal event restates the totals. While the session's events
+    /// are held there is no reader to keep current, so deltas go on merging.
     async fn prepare_progress_events(&self) -> Vec<NewDomainEvent> {
-        let mut events = self.take_pending_delta_events().await;
-        if let Some(event) = self.prepare_progress_event().await {
-            events.push(event);
-        }
-        events
-    }
-
-    /// Builds the coalesced progress event `publish_progress` would append,
-    /// without appending it, so a caller that just recorded deltas can put
-    /// every event of one flush into a single transaction.
-    async fn prepare_progress_event(&self) -> Option<NewDomainEvent> {
-        let Some(session) = self
+        if self
             .app
             .runtime
             .library
             .library_scan_tracker
-            .get_session(self.session_id())
-            .await
-        else {
-            trace!(
-                session_id = %self.session_id,
-                "library scan coordinator publish_progress skipped for inactive session"
-            );
-            return None;
-        };
-
-        if session.is_ready_to_complete() {
-            trace!(
-                session_id = %self.session_id,
-                "library scan coordinator publish_progress deferred to completion path"
-            );
-            return None;
+            .holds_events(self.session_id())
+        {
+            return Vec::new();
         }
-
-        Some(coalesced_library_scan_state_event(&session))
+        self.take_pending_delta_events().await
     }
 
-    /// Records `delta` and publishes the coalesced progress state, appending
-    /// both events in one transaction. Same events, same contents, same order
-    /// as `record_delta` followed by `publish_progress`; only the commit
-    /// boundary between them is removed.
+    /// Append the session's events, unless its caller is holding them until it
+    /// knows whether the scan did anything.
+    async fn append_events(&self, events: Vec<NewDomainEvent>) {
+        if events.is_empty() {
+            return;
+        }
+        let Some(events) = self
+            .app
+            .runtime
+            .library
+            .library_scan_tracker
+            .hold_or_return(self.session_id(), events)
+        else {
+            return;
+        };
+        let _ = self.app.append_domain_events(events).await;
+    }
+
+    /// Records `delta` and flushes the session's pending progress, in one
+    /// transaction.
     pub(crate) async fn record_delta_and_publish_progress(
         &self,
         delta: LibraryScanDeltaRecordedEventData,
@@ -188,10 +177,7 @@ impl LibraryScanCoordinator {
             events.extend(self.prepare_delta_events(delta).await);
         }
         events.extend(self.prepare_progress_events().await);
-        if events.is_empty() {
-            return;
-        }
-        let _ = self.app.append_domain_events(events).await;
+        self.append_events(events).await;
     }
 
     pub(crate) async fn register_discovery_batch(
@@ -323,10 +309,7 @@ impl LibraryScanCoordinator {
         if due {
             events.extend(self.prepare_progress_events().await);
         }
-        if events.is_empty() {
-            return;
-        }
-        let _ = self.app.append_domain_events(events).await;
+        self.append_events(events).await;
     }
 
     /// `mark_file_failed` followed by `publish_progress`, in one transaction.
@@ -425,17 +408,15 @@ impl LibraryScanCoordinator {
                 session_id = %self.session_id,
                 "library scan coordinator maybe_complete found no terminal session"
             );
-            if !events.is_empty() {
-                let _ = self.app.append_domain_events(events).await;
-            }
+            self.append_events(events).await;
             return;
         };
 
         self.app
             .clear_library_scan_cancellation_token(self.session_id())
             .await;
-        events.push(coalesced_library_scan_state_event(&session));
-        let _ = self.app.append_domain_events(events).await;
+        events.push(library_scan_completed_event(&session));
+        self.append_events(events).await;
     }
 
     pub(crate) async fn fail(&self) {
@@ -455,9 +436,7 @@ impl LibraryScanCoordinator {
             None => {
                 let Some(facet) = self.resolve_facet().await else {
                     warn!(session_id = %self.session_id, "failed to resolve facet for library scan failure event");
-                    if !events.is_empty() {
-                        let _ = self.app.append_domain_events(events).await;
-                    }
+                    self.append_events(events).await;
                     return;
                 };
                 facet
@@ -471,7 +450,7 @@ impl LibraryScanCoordinator {
                 error_message: "library scan failed".to_string(),
             }),
         ));
-        let _ = self.app.append_domain_events(events).await;
+        self.append_events(events).await;
     }
 
     pub(crate) async fn cancel(&self) {
@@ -491,9 +470,7 @@ impl LibraryScanCoordinator {
                 session_id = %self.session_id,
                 "library scan coordinator cancel skipped for inactive session"
             );
-            if !events.is_empty() {
-                let _ = self.app.append_domain_events(events).await;
-            }
+            self.append_events(events).await;
             return;
         };
 
@@ -501,7 +478,7 @@ impl LibraryScanCoordinator {
             session.facet.clone(),
             DomainEventPayload::LibraryScanCanceled(library_scan_canceled_event_data(&session)),
         ));
-        let _ = self.app.append_domain_events(events).await;
+        self.append_events(events).await;
     }
 
     fn scan_event(&self, facet: MediaFacet, payload: DomainEventPayload) -> NewDomainEvent {
@@ -510,10 +487,7 @@ impl LibraryScanCoordinator {
 
     async fn record_delta(&self, delta: LibraryScanDeltaRecordedEventData) {
         let events = self.prepare_delta_events(delta).await;
-        if events.is_empty() {
-            return;
-        }
-        let _ = self.app.append_domain_events(events).await;
+        self.append_events(events).await;
     }
 
     /// Applies `delta` to the tracker and returns the delta events that have
@@ -533,9 +507,9 @@ impl LibraryScanCoordinator {
     /// merged since that flush, so a replay of the log can land behind the
     /// live session by up to one flush interval. That is bounded by
     /// `LIBRARY_SCAN_PENDING_DELTA_MERGE_LIMIT` titles, only affects a run
-    /// that died mid-scan (whose session is abandoned anyway), and every
-    /// progress and terminal event restates the phase counters absolutely, so
-    /// a surviving scan re-converges at its next publish.
+    /// that died mid-scan (whose session is abandoned anyway), and the
+    /// terminal event restates the phase counters absolutely, so a surviving
+    /// scan converges when it ends.
     async fn prepare_delta_events(
         &self,
         delta: LibraryScanDeltaRecordedEventData,
@@ -696,65 +670,31 @@ pub(crate) async fn load_projected_library_scan_session(
         .await
 }
 
-/// Builds the coalesced progress/completion event for `session`, including the
-/// diagnostic logging the publishing path emits, without appending it.
-fn coalesced_library_scan_state_event(session: &LibraryScanSession) -> NewDomainEvent {
-    let ready_to_complete = session.is_ready_to_complete();
-    if ready_to_complete {
-        debug!(
-            session_id = %session.session_id,
-            facet = %session.facet.as_str(),
-            status = %session.status.as_str(),
-            found_titles = session.found_titles,
-            title_match_total = session.title_match_progress.total,
-            title_match_completed = session.title_match_progress.completed,
-            title_match_failed = session.title_match_progress.failed,
-            metadata_total = session.metadata_progress.total,
-            metadata_completed = session.metadata_progress.completed,
-            metadata_failed = session.metadata_progress.failed,
-            file_total = session.file_progress.total,
-            file_completed = session.file_progress.completed,
-            file_failed = session.file_progress.failed,
-            summary_present = session.summary.is_some(),
-            emitted_event_type = "library_scan_completed",
-            "library scan coordinator publishing coalesced state"
-        );
-    } else {
-        trace!(
-            session_id = %session.session_id,
-            facet = %session.facet.as_str(),
-            status = %session.status.as_str(),
-            found_titles = session.found_titles,
-            title_match_total_known = session.title_match_total_known,
-            title_match_total = session.title_match_progress.total,
-            title_match_completed = session.title_match_progress.completed,
-            title_match_failed = session.title_match_progress.failed,
-            metadata_total_known = session.metadata_total_known,
-            metadata_total = session.metadata_progress.total,
-            metadata_completed = session.metadata_progress.completed,
-            metadata_failed = session.metadata_progress.failed,
-            file_total_known = session.file_total_known,
-            file_total = session.file_progress.total,
-            file_completed = session.file_progress.completed,
-            file_failed = session.file_progress.failed,
-            summary_present = session.summary.is_some(),
-            ready_to_complete,
-            emitted_event_type = "library_scan_progressed",
-            "library scan coordinator publishing coalesced state"
-        );
-    }
-
-    let payload = if ready_to_complete {
-        DomainEventPayload::LibraryScanCompleted(library_scan_completed_event_data(session))
-    } else {
-        DomainEventPayload::LibraryScanProgressed(library_scan_progressed_event_data(session))
-    };
+/// The completion event for `session`, which has just finished.
+fn library_scan_completed_event(session: &LibraryScanSession) -> NewDomainEvent {
+    debug!(
+        session_id = %session.session_id,
+        facet = %session.facet.as_str(),
+        status = %session.status.as_str(),
+        found_titles = session.found_titles,
+        title_match_total = session.title_match_progress.total,
+        title_match_completed = session.title_match_progress.completed,
+        title_match_failed = session.title_match_progress.failed,
+        metadata_total = session.metadata_progress.total,
+        metadata_completed = session.metadata_progress.completed,
+        metadata_failed = session.metadata_progress.failed,
+        file_total = session.file_progress.total,
+        file_completed = session.file_progress.completed,
+        file_failed = session.file_progress.failed,
+        summary_present = session.summary.is_some(),
+        "library scan completed"
+    );
 
     new_library_scan_domain_event(
         None,
         session.session_id.clone(),
         session.facet.clone(),
-        payload,
+        DomainEventPayload::LibraryScanCompleted(library_scan_completed_event_data(session)),
     )
 }
 
@@ -832,33 +772,12 @@ fn delta_has_effect(delta: &LibraryScanDeltaRecordedEventData) -> bool {
         || delta.summary.is_some()
 }
 
-fn library_scan_progressed_event_data(
-    session: &LibraryScanSession,
-) -> LibraryScanProgressedEventData {
-    LibraryScanProgressedEventData {
-        session_id: session.session_id.clone(),
-        status: session.status.as_str().to_string(),
-        found_titles: session.found_titles as i64,
-        title_match_completed: session.title_match_progress.completed as i64,
-        title_match_total_known: session.title_match_total_known,
-        titles_completed: session.metadata_progress.completed as i64,
-        titles_total: session
-            .metadata_total_known
-            .then_some(session.metadata_progress.total as i64),
-        files_completed: session.file_progress.completed as i64,
-        files_total: session
-            .file_total_known
-            .then_some(session.file_progress.total as i64),
-        warning_message: session.warning_message.clone(),
-    }
-}
-
 fn library_scan_completed_event_data(
     session: &LibraryScanSession,
 ) -> LibraryScanCompletedEventData {
     LibraryScanCompletedEventData {
         session_id: session.session_id.clone(),
-        status: session.completion_status().as_str().to_string(),
+        status: session.completion_status(),
         found_titles: session.found_titles as i64,
         title_match_completed: session.title_match_progress.completed as i64,
         title_match_total_known: true,
@@ -877,7 +796,7 @@ fn library_scan_completed_event_data(
 fn library_scan_canceled_event_data(session: &LibraryScanSession) -> LibraryScanCanceledEventData {
     LibraryScanCanceledEventData {
         session_id: session.session_id.clone(),
-        status: session.status.as_str().to_string(),
+        status: session.status.clone(),
         found_titles: session.found_titles as i64,
         title_match_completed: session.title_match_progress.completed as i64,
         title_match_total_known: session.title_match_total_known,

@@ -1,47 +1,48 @@
-#[derive(Clone, Copy, Debug)]
-pub struct BuiltinPluginAsset {
-    pub wasm_zstd: &'static [u8],
-    pub descriptor_json: &'static str,
-    pub description: &'static str,
+//! The built-in indexers. Each runs on the native Nab engine; none is a
+//! WebAssembly component. Their descriptors and descriptions are tracked
+//! beside the engine and versioned with it.
+
+use scryer_nab::providers::NabProvider;
+
+/// One built-in indexer: the engine provider that runs it, and the
+/// descriptor and description the engine ships for it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BuiltinIndexer {
+    pub engine: NabProvider,
 }
 
-/// Built-in generic Newznab indexer plugin asset pair.
-pub const NEWZNAB: BuiltinPluginAsset = BuiltinPluginAsset {
-    wasm_zstd: include_bytes!("../builtins/newznab_indexer.wasm.zst"),
-    descriptor_json: include_str!("../builtins/newznab_indexer.descriptor.json"),
-    description: include_str!("../builtins/newznab_indexer.description.txt"),
-};
+impl BuiltinIndexer {
+    pub const fn new(engine: NabProvider) -> Self {
+        Self { engine }
+    }
 
-/// Built-in Torznab indexer plugin asset pair.
-pub const TORZNAB: BuiltinPluginAsset = BuiltinPluginAsset {
-    wasm_zstd: include_bytes!("../builtins/torznab_indexer.wasm.zst"),
-    descriptor_json: include_str!("../builtins/torznab_indexer.descriptor.json"),
-    description: include_str!("../builtins/torznab_indexer.description.txt"),
-};
+    pub fn descriptor_json(self) -> &'static str {
+        self.engine.builtin_descriptor_json()
+    }
 
-pub const INDEXER_BUILTINS: &[BuiltinPluginAsset] = &[NEWZNAB, TORZNAB];
-pub const SUBTITLE_BUILTINS: &[BuiltinPluginAsset] = &[];
-pub const DOWNLOAD_CLIENT_BUILTINS: &[BuiltinPluginAsset] = &[];
-pub const NOTIFICATION_BUILTINS: &[BuiltinPluginAsset] = &[];
-pub const LIST_BUILTINS: &[BuiltinPluginAsset] = &[];
-
-pub fn decode_builtin_wasm(asset: BuiltinPluginAsset) -> Result<Vec<u8>, String> {
-    zstd::decode_all(asset.wasm_zstd)
-        .map_err(|error| format!("failed to decompress built-in WASM asset: {error}"))
+    pub fn description(self) -> &'static str {
+        self.engine.builtin_description()
+    }
 }
+
+/// Built-in generic Newznab indexer.
+pub const NEWZNAB: BuiltinIndexer = BuiltinIndexer::new(NabProvider::Newznab);
+
+/// Built-in Torznab indexer.
+pub const TORZNAB: BuiltinIndexer = BuiltinIndexer::new(NabProvider::Torznab);
+
+pub const INDEXER_BUILTINS: &[BuiltinIndexer] = &[NEWZNAB, TORZNAB];
 
 pub fn builtin_description_for_provider(provider_type: &str) -> Option<&'static str> {
-    let key = provider_type.trim().to_ascii_lowercase();
-    INDEXER_BUILTINS
-        .iter()
-        .chain(SUBTITLE_BUILTINS.iter())
-        .chain(DOWNLOAD_CLIENT_BUILTINS.iter())
-        .chain(NOTIFICATION_BUILTINS.iter())
-        .chain(LIST_BUILTINS.iter())
-        .find_map(|asset| {
-            let descriptor: serde_json::Value = serde_json::from_str(asset.descriptor_json).ok()?;
-            let provider = descriptor.get("provider")?;
-            let actual = provider.get("provider_type")?.as_str()?;
-            (actual.eq_ignore_ascii_case(&key)).then_some(asset.description.trim())
-        })
+    INDEXER_BUILTINS.iter().find_map(|builtin| {
+        let descriptor = crate::loader::parse_builtin_descriptor(*builtin).ok()?;
+        descriptor
+            .provider_type()
+            .eq_ignore_ascii_case(provider_type.trim())
+            .then_some(builtin.description())
+    })
 }
+
+#[cfg(test)]
+#[path = "builtins_tests.rs"]
+mod tests;

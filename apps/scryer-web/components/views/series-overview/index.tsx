@@ -1,18 +1,31 @@
+import { useTitleDiscImport } from "@/components/containers/optical-disc-import";
 import * as React from "react";
-import { RefreshScoresButton } from "@/components/common/refresh-scores-button";
+import {
+  RefreshScoresButton,
+  scoreRefreshMenuEntries,
+  useScoreRefresh,
+} from "@/components/common/refresh-scores-button";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { canManageLibrarySubtitles } from "@/lib/utils/permissions";
 import { useEpisodeSubtitleSearch } from "@/lib/hooks/use-episode-subtitle-search";
 import { episodeSelectionActions } from "@/lib/utils/episode-subtitle-search";
-import { FolderOpen, Trash2, Search, X } from "lucide-react";
+import { FolderOpen, Trash2, X, Captions } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
+import {
+  useItemMenu,
+  useItemMenuGesture,
+  type ItemMenuEntry,
+} from "@/components/ui/item-menu";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Clapperboard } from "lucide-react";
+import { useNavigate } from "react-router";
 import { useClient } from "urql";
 import { useGrab } from "@/lib/hooks/use-grab";
 import type { Release } from "@/lib/types";
 import { useTranslate } from "@/lib/context/translate-context";
+import { facetById } from "@/lib/facets/registry";
+import { titleFilesPath } from "@/lib/utils/library-files-url";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import { useDownloadConflictConfirmation } from "@/components/common/download-conflict-confirmation";
@@ -45,7 +58,10 @@ import type {
   TitleHistoryEvent,
   TitleReleaseBlocklistEntry,
 } from "@/components/containers/series-overview-container";
-import type { DownloadQueueItem } from "@/lib/types/download-queue";
+import type {
+  DownloadDisplayState,
+  DownloadQueueItem,
+} from "@/lib/types/download-queue";
 import { TitleHistoryModal } from "@/components/common/title-history-modal";
 import { TitleSearchDownloadClientNotice } from "@/components/common/title-search-download-client-notice";
 import { TitleBlockedReleasesSection } from "@/components/common/title-blocked-releases-section";
@@ -72,7 +88,10 @@ import {
   formatDate,
   formatFileSize,
 } from "./helpers";
-import { TitleOverviewActions } from "../title-overview-actions";
+import {
+  TitleDiscImportAction,
+  TitleOverviewActions,
+} from "../title-overview-actions";
 import { OverviewBackLink } from "../overview-back-link";
 import {
   TitleMoreLikeThisStrip,
@@ -108,26 +127,34 @@ import {
   coveredEpisodeIdsForQueueItem,
 } from "@/lib/utils/episode-download-activity";
 import { LoadingMark } from "@/components/common/loading-mark";
+import {
+  joinMenuGroups,
+  SERIES_MENU_ITEM_SELECTOR,
+  type RegisterSeriesItemMenu,
+  type SeriesItemMenu,
+} from "./series-item-menu";
 
-const EPISODE_QUEUE_PRECEDENCE: Record<string, number> = {
-  downloading: 0,
-  post_processing: 1,
-  queued: 2,
-  paused: 3,
-  import_pending: 4,
-  importing: 5,
-};
+const TIMELINE_MENU_ITEMS = { items: SERIES_MENU_ITEM_SELECTOR };
+
+/** The states an episode shows first; every other one ranks after them. */
+const EPISODE_QUEUE_PRECEDENCE: Partial<Record<DownloadDisplayState, number>> =
+  {
+    DOWNLOADING: 0,
+    POST_PROCESSING: 1,
+    QUEUED: 2,
+    PAUSED: 3,
+    IMPORT_PENDING: 4,
+    IMPORTING: 5,
+  };
 
 function compareEpisodeQueueItems(
   left: DownloadQueueItem,
   right: DownloadQueueItem,
 ): number {
   const leftRank =
-    EPISODE_QUEUE_PRECEDENCE[left.displayState.toLowerCase()] ??
-    Number.MAX_SAFE_INTEGER;
+    EPISODE_QUEUE_PRECEDENCE[left.displayState] ?? Number.MAX_SAFE_INTEGER;
   const rightRank =
-    EPISODE_QUEUE_PRECEDENCE[right.displayState.toLowerCase()] ??
-    Number.MAX_SAFE_INTEGER;
+    EPISODE_QUEUE_PRECEDENCE[right.displayState] ?? Number.MAX_SAFE_INTEGER;
   if (leftRank !== rightRank) {
     return leftRank - rightRank;
   }
@@ -228,7 +255,10 @@ type Props = {
   onRequestDeleteTitle?: () => void;
   deleteLoading?: boolean;
   onDeleteFile?: (fileId: string) => void;
-  onMakePrimaryFile?: (fileId: string) => Promise<void> | void;
+  onMakePrimaryFile?: (
+    fileId: string,
+    episodeId?: string,
+  ) => Promise<void> | void;
   onAssignFileToEpisode?: (fileId: string) => void;
   primaryMovieFileUpdatingId?: string | null;
   /**
@@ -528,6 +558,13 @@ function SeriesOverviewViewImpl({
   }, [onRequestDeleteEpisodeFiles, selectedEpisodeIds]);
 
   const { user } = useAuth();
+  // The series' import opens for its episodes to be mapped; it never starts
+  // a read on its own.
+  const discImport = useTitleDiscImport(
+    title
+      ? { id: title.id, facet: title.facet, libraryId: title.libraryId }
+      : null,
+  );
   const episodeActions = episodeSelectionActions(
     canManageTitle && Boolean(onRequestDeleteEpisodeFiles),
     canManageLibrarySubtitles(user, title?.libraryId),
@@ -659,6 +696,17 @@ function SeriesOverviewViewImpl({
       setHistoryOpen(true);
     },
     [t],
+  );
+
+  const navigate = useNavigate();
+  const filesTitleId = title?.id;
+  const filesViewId = title ? facetById(title.facet)?.viewId : undefined;
+  const handleManageFiles = React.useCallback(
+    (seasonNumber?: number) => {
+      if (!filesTitleId || !filesViewId) return;
+      void navigate(titleFilesPath(filesViewId, filesTitleId, seasonNumber));
+    },
+    [filesTitleId, filesViewId, navigate],
   );
 
   const defaultExpandedRef = React.useRef(false);
@@ -1305,6 +1353,84 @@ function SeriesOverviewViewImpl({
     [hasDownloadClients, onAutoSearchSeriesMovie, setGlobalStatus, t],
   );
 
+  const itemMenu = useItemMenu();
+  const itemMenusByKeyRef = React.useRef(new Map<string, SeriesItemMenu>());
+  const registerItemMenu = React.useCallback<RegisterSeriesItemMenu>(
+    (key, menu) => {
+      const menus = itemMenusByKeyRef.current;
+      menus.set(key, menu);
+      return () => {
+        if (menus.get(key) === menu) menus.delete(key);
+      };
+    },
+    [],
+  );
+  const selectionScoreRefresh = useScoreRefresh();
+  const scoreSelection = wholeSeasonsSelected
+    ? { seasonIds: selectedSeasons.map(([id]) => id) }
+    : { episodeIds: [...selectedEpisodeIds] };
+  const handleSearchSelectedSubtitles = () => {
+    if (!title) return;
+    void subtitleBatch.start(
+      title.id,
+      [...selectedEpisodeIds],
+      handleClearEpisodeSelection,
+    );
+  };
+  // The bulk bar's actions, in its order, for the menu of a selected episode.
+  const selectionMenuEntries = (): ItemMenuEntry[] =>
+    joinMenuGroups([
+      [
+        ...(canManageTitle
+          ? scoreRefreshMenuEntries(t, selectionScoreRefresh, scoreSelection)
+          : []),
+        ...(episodeActions.canSearchSubtitles
+          ? [
+              {
+                kind: "action",
+                id: "bulk-subtitles",
+                label: t("subtitle.batchSearch"),
+                icon: Captions,
+                disabled: subtitleBatch.pending,
+                onSelect: handleSearchSelectedSubtitles,
+              } as const,
+            ]
+          : []),
+      ],
+      episodeActions.canDelete
+        ? [
+            {
+              kind: "action",
+              id: "bulk-delete",
+              label: t("seriesOverview.deleteSelectedEpisodeFiles", {
+                count: selectedEpisodeIds.size,
+              }),
+              icon: Trash2,
+              tone: "danger",
+              onSelect: handleDeleteSelectedEpisodeFiles,
+            },
+          ]
+        : [],
+    ]);
+  const timelineMenuGesture = useItemMenuGesture((ask) => {
+    const key = ask.target
+      .closest(SERIES_MENU_ITEM_SELECTOR)
+      ?.getAttribute("data-series-menu-item");
+    const menu = key ? itemMenusByKeyRef.current.get(key) : undefined;
+    if (!menu) return;
+    itemMenu.open({
+      ...menu.contents({
+        selecting: episodeSelectionEnabled && selectedEpisodeIds.size > 0,
+        count: selectedEpisodeIds.size,
+        entries: selectionMenuEntries(),
+      }),
+      label: t("title.menuActionsFor", { name: menu.name }),
+      anchor: ask.anchor,
+      byKeyboard: ask.byKeyboard,
+      opener: document.getElementById(menu.openerId),
+    });
+  }, TIMELINE_MENU_ITEMS);
+
   const settingsFocus = useTitleSettingsFocusRequest(title?.id ?? "");
   const canEditTitleSettings = canManageTitle && Boolean(onUpdateTitleOptions);
 
@@ -1360,7 +1486,7 @@ function SeriesOverviewViewImpl({
           data-full-bleed={fullBleedHero || undefined}
           className={
             fullBleedHero
-              ? "relative -mx-4 -mt-4 overflow-hidden rounded-none border-0 p-0 sm:-mx-5 sm:-mt-5"
+              ? "relative -mx-4 max-sm:-mx-2 -mt-4 overflow-hidden rounded-none border-0 p-0 sm:-mx-5 sm:-mt-5"
               : "relative overflow-hidden p-0"
           }
           style={{
@@ -1592,6 +1718,7 @@ function SeriesOverviewViewImpl({
               refreshLoading={refreshAndScanLoading}
               onRefresh={() => void onRefreshAndScan?.()}
               onHistory={handleOpenTitleHistory}
+              onManageFiles={() => handleManageFiles()}
               openSettingsRequest={settingsFocus.request?.nonce ?? null}
               settingsPanel={
                 onUpdateTitleOptions ? (
@@ -1627,7 +1754,17 @@ function SeriesOverviewViewImpl({
               }
               deleteLoading={deleteLoading}
               onDelete={onRequestDeleteTitle}
+              discImport={
+                discImport.available ? { onClick: discImport.open } : null
+              }
             />
+            {discImport.dialogs}
+          </div>
+        ) : discImport.available ? (
+          // A viewer who may resolve imports here but not manage the title.
+          <div>
+            <TitleDiscImportAction onClick={discImport.open} />
+            {discImport.dialogs}
           </div>
         ) : null}
 
@@ -1644,21 +1781,18 @@ function SeriesOverviewViewImpl({
             >
               {/* min-h matches the action buttons so the header keeps one
                 height whether or not the selection controls are showing. */}
-              <div className="flex min-h-9 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex min-h-9 flex-col gap-3 max-sm:justify-center sm:flex-row sm:items-center sm:justify-between">
                 <CardTitle className="flex items-center gap-2 text-base">
                   <FolderOpen className="h-4 w-4" />
                   {t("title.seasonsAndEpisodes")}
                 </CardTitle>
-                <div className="flex flex-wrap items-center gap-2 sm:justify-end [&_button]:h-9">
+                <div className="flex flex-wrap items-center gap-2 max-sm:empty:hidden sm:justify-end [&_button]:h-9">
                   {episodeSelectionEnabled && selectedEpisodeIds.size > 0 ? (
                     <>
                       {canManageTitle ? (
                         <RefreshScoresButton
-                          selection={
-                            wholeSeasonsSelected
-                              ? { seasonIds: selectedSeasons.map(([id]) => id) }
-                              : { episodeIds: [...selectedEpisodeIds] }
-                          }
+                          selection={scoreSelection}
+                          refresh={selectionScoreRefresh}
                         />
                       ) : null}
                       {episodeActions.canSearchSubtitles && title ? (
@@ -1668,15 +1802,9 @@ function SeriesOverviewViewImpl({
                           variant="outline"
                           size="sm"
                           disabled={subtitleBatch.pending}
-                          onClick={() =>
-                            void subtitleBatch.start(
-                              title.id,
-                              [...selectedEpisodeIds],
-                              handleClearEpisodeSelection,
-                            )
-                          }
+                          onClick={handleSearchSelectedSubtitles}
                         >
-                          <Search className="mr-1.5 h-4 w-4" />
+                          <Captions className="mr-1.5 h-4 w-4" />
                           {t("subtitle.batchSearch")}
                         </Button>
                       ) : null}
@@ -1706,7 +1834,7 @@ function SeriesOverviewViewImpl({
                 </div>
               </div>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="space-y-4" {...timelineMenuGesture}>
               {timelineItems.length > 0 ? (
                 <>
                   {timelineItems.map((item) => {
@@ -1714,6 +1842,7 @@ function SeriesOverviewViewImpl({
                       return (
                         <SeriesMovieTimelineSection
                           key={item.key}
+                          registerItemMenu={registerItemMenu}
                           link={item.link}
                           sameFilmPlaces={sameFilmPlacesByLink.get(
                             item.link.id,
@@ -1813,6 +1942,8 @@ function SeriesOverviewViewImpl({
                     return (
                       <SeasonSection
                         key={item.key}
+                        registerItemMenu={registerItemMenu}
+                        onOpenItemMenu={itemMenu.open}
                         collection={collection}
                         episodes={sortedEpisodes}
                         episodesReady={collection.id in episodesByCollection}
@@ -1866,6 +1997,9 @@ function SeriesOverviewViewImpl({
                         }
                         onOpenSeasonHistory={
                           canManageTitle ? handleOpenSeasonHistory : undefined
+                        }
+                        onManageSeasonFiles={
+                          canManageTitle ? handleManageFiles : undefined
                         }
                         onQueueFromEpisodeSearch={
                           canManageTitle
@@ -2001,6 +2135,7 @@ function SeriesOverviewViewImpl({
           />
         ) : null}
         {replaceConflictDialog}
+        {itemMenu.element}
       </div>
     </>
   );

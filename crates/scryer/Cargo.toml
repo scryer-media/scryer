@@ -1,6 +1,6 @@
 [package]
 name = "scryer"
-version = "0.24.0"
+version = "0.24.1"
 edition.workspace = true
 
 [features]
@@ -18,11 +18,9 @@ e2e-harness = []
 jemalloc-prof = ["dep:tikv-jemalloc-ctl"]
 
 [dependencies]
-application-updater = { git = "https://github.com/scryer-media/application-updater.git", tag = "v0.1.4" }
+scryer-codec = { path = "../scryer-codec" }
+application-updater = { git = "https://github.com/scryer-media/application-updater.git", tag = "v0.1.6" }
 scryer-application = { path = "../scryer-application", features = ["runtime"] }
-# The transcode worker Scryer runs as its own child for "Transcode on this
-# machine" (`__transcode-worker`); tests also start it over SSH.
-scryer-transcode-worker = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "c3fd34e97399c50139d7bfe1ffbf70d43eaaf7bb" }
 scryer-domain = { path = "../scryer-domain" }
 scryer-interface = { path = "../scryer-interface" }
 scryer-infrastructure-acquisition = { path = "../scryer-infrastructure-acquisition" }
@@ -42,8 +40,8 @@ scryer-outbound-http = { path = "../scryer-outbound-http" }
 scryer-plugins = { path = "../scryer-plugins" }
 scryer-rules = { path = "../scryer-rules" }
 scryer-runtime-info = { path = "../scryer-runtime-info" }
-async-graphql = { workspace = true }
-async-graphql-axum = "=8.0.0-rc.5"
+graphql-turbo = { workspace = true, features = ["resolvers", "tempfile"] }
+graphql-turbo-axum = { version = "1.0.0", features = ["ws"] }
 axum = { version = "0.8", features = ["macros", "http1", "http2", "json", "multipart", "ws"] }
 futures-util = "0.3"
 axum-server = { version = "0.9", features = ["tls-rustls-no-provider"] }
@@ -103,10 +101,14 @@ tikv-jemalloc-ctl = { version = "0.8", features = ["use_std"] }
 
 [dev-dependencies]
 async-trait = { workspace = true }
+# The transcode worker, which tests start as Scryer's own worker and over
+# SSH. Scryer itself installs the worker's release and does not link it.
+scryer-transcode-worker = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "639258ef1c467925a16054620f789879bbfe141e" }
 # Synthetic Matroska pieces a test worker uploads for the join.
-scryer-matroska-join = { path = "../scryer-matroska-join", features = ["test-support"] }
+scryer-matroska-join = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "639258ef1c467925a16054620f789879bbfe141e", features = ["test-support"] }
 # The in-process SSH server the worker is started through.
 scryer-tunnel = { workspace = true, features = ["test-support"] }
+scryer-infrastructure-workflow = { path = "../scryer-infrastructure-workflow", features = ["test-support"] }
 # `test-util` gives tests a paused clock: a test observes a timer by the
 # virtual time it advances rather than by wall-clock elapsed time.
 tokio = { workspace = true, features = ["test-util"] }
@@ -158,6 +160,8 @@ windows-sys = { version = "0.61.2", features = [
   # but this crate must not compile only by that accident of feature
   # unification.
   "Win32_Security",
+  # `GetFileType`, to tell the tray's pipes from a console or a file.
+  "Win32_Storage_FileSystem",
   # `WM_MOUSELEAVE`, which the tray flyout tracks the pointer with. The message
   # is defined beside the common controls that first raised it, not beside the
   # `TrackMouseEvent` that asks for it.

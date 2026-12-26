@@ -1,0 +1,20 @@
+[package]
+name = "scryer-oauth"
+version = "0.24.1"
+edition.workspace = true
+
+[dependencies]
+aws-lc-rs = { workspace = true }
+base64-simd = { workspace = true }
+jsonwebtoken = { workspace = true }
+reqwest = { version = "0.13", default-features = false }
+scryer-outbound-http = { path = "../scryer-outbound-http" }
+scryer-codec = { path = "../scryer-codec" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+wiremock = { workspace = true }

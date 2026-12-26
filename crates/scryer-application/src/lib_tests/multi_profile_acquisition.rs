@@ -781,10 +781,10 @@ async fn series_profiles_fixture_with_alias(
                 name: name.into(),
                 facet: MediaFacet::Series,
                 monitored: true,
-                tags: search_alias
-                    .map(|alias| format!("{}{alias}", scryer_domain::SEARCH_ALIASES_TAG_PREFIX))
-                    .into_iter()
-                    .collect(),
+                options: scryer_domain::TitleOptions {
+                    search_aliases: search_alias.map(str::to_owned).into_iter().collect(),
+                    ..Default::default()
+                },
                 ..Default::default()
             },
         )
@@ -1349,6 +1349,7 @@ async fn the_wanted_list_keeps_each_profile_view_and_row_apart() {
             crate::WantedViewFilter::default(),
             50,
             0,
+            crate::ExplanationRead::Read,
         )
         .await
         .expect("wanted list");
@@ -1374,6 +1375,7 @@ async fn missing_view_keys(fixture: &MultiProfileFixture) -> Vec<String> {
             crate::WantedViewFilter::default(),
             50,
             0,
+            crate::ExplanationRead::Read,
         )
         .await
         .expect("wanted list");

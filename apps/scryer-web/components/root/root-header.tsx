@@ -1,4 +1,7 @@
 import { useFacets } from "@/lib/facets/use-facets";
+import { useGlobalSearchCopy } from "@/components/root/use-global-search-copy";
+import { useRequester } from "@/lib/context/requester-context";
+import { requestKeysForExternalIds } from "@/lib/utils/own-request-state";
 import * as React from "react";
 import { useAuthenticatedAvatarSource } from "@/components/common/authenticated-avatar";
 import {
@@ -28,6 +31,8 @@ import {
 } from "@/components/common/route-command-types";
 import { UnderlineFilterButton } from "@/components/common/underline-filter-button";
 import { IconButton } from "@/components/ui/icon-button";
+import { useItemMenu } from "@/components/ui/item-menu";
+import { useRecordMenuGesture } from "@/components/views/settings/record-menu";
 import {
   SearchCatalogResultCard,
   SearchEmptyState,
@@ -35,6 +40,9 @@ import {
   SearchMetadataPosterButton,
   SearchRouteCommandButton,
   SearchSectionLoading,
+  catalogResultId,
+  searchCatalogResultMenuEntries,
+  type SearchCatalogResultActions,
 } from "@/components/root/global-search-parts";
 import type { LibraryRecord } from "@/lib/types/titles";
 import {
@@ -56,6 +64,7 @@ import {
   getMetadataSectionFacetsForFilters,
   getVisibleCatalogFacetsForFilters,
   getVisibleCatalogResultsForFilters,
+  type VisibleCatalogResult,
   getVisibleRouteCommandResultsForFilters,
   isGlobalSearchFilterSelected,
   normalizeGlobalSearchFilterSelection,
@@ -64,7 +73,10 @@ import {
   type GlobalSearchTabKey,
 } from "@/components/root/global-search-model";
 import { useTranslate } from "@/lib/context/translate-context";
-import { linkedAccountsQuery } from "@/lib/graphql/queries";
+import {
+  linkedAccountsQuery,
+  singleSignOnSignOutUrlQuery,
+} from "@/lib/graphql/queries";
 import type { MetadataTvdbSearchItem } from "@/lib/graphql/smg-queries";
 import type { Facet } from "@/lib/types";
 import type { LinkedAccount } from "@/lib/types/settings";
@@ -80,6 +92,9 @@ import {
 import { MobileSearchOverlay } from "@/components/root/mobile-search-overlay";
 import { NotificationCenterButton } from "@/components/root/notification-center-button";
 import { sectionLabelForFacet, viewFromFacet } from "@/lib/facets/helpers";
+import { discoveryTargetKeys } from "@/lib/utils/discovery-target-keys";
+import { metadataResultExternalIds } from "@/lib/utils/metadata-result-external-ids";
+import { useOpenDiscoveryTitle } from "@/lib/hooks/use-open-discovery-title";
 import { selectPosterVariantUrl } from "@/lib/utils/poster-images";
 import { useSearchContext } from "@/lib/context/search-context";
 import { cn } from "@/lib/utils";
@@ -97,10 +112,10 @@ import {
 import { TourSearchInvitation } from "@/components/tours/tour-search-invitation";
 import { globalSearchMetadataResultId, selectorId } from "@/lib/utils/dom-ids";
 import {
-  AddToCatalogDialog,
-  EMPTY_SEARCH_RESULT,
-} from "@/components/root/add-to-catalog-dialog";
-import { RequestMediaDialog } from "@/components/root/request-media-dialog";
+  CatalogAddDialog,
+  CatalogRequestDialog,
+} from "@/components/root/catalog-action-dialogs";
+import type { CatalogDialogTarget } from "@/lib/utils/catalog-dialog-target";
 
 type RootHeaderProps = {
   mobileNavigation?: React.ReactNode;
@@ -153,7 +168,6 @@ export const RootHeader = React.memo(function RootHeader({
 }: RootHeaderProps) {
   const searchState = useSearchContext();
   const {
-    resolveDefaultQualityProfileIdForFacet,
     addMetadataSearchResultToCatalog,
     requestMetadataSearchResult,
     clearGlobalSearch,
@@ -170,7 +184,6 @@ export const RootHeader = React.memo(function RootHeader({
     isCatalogConfigReady,
     librariesByFacet,
     rootFoldersByFacet,
-    animeCatalogDefaults,
     requestableLibrariesByFacet,
     catalogSearchResults,
     catalogSearchLoading,
@@ -193,27 +206,8 @@ export const RootHeader = React.memo(function RootHeader({
   const canEnableFormLogin =
     effectiveFormLoginEnabled === false &&
     hasAnyAppPermission(user, [APP_PERMISSIONS.manageUsers]);
-  const searchTriggerPlaceholder = canViewCatalog
-    ? t("search.globalPlaceholder")
-    : t("search.globalPlaceholderNoLibrary");
-  const searchOverlayPlaceholder = canViewCatalog
-    ? t("search.overlayPlaceholder")
-    : t("search.overlayPlaceholderNoLibrary");
-  const searchSubtitle = canViewCatalog
-    ? t("search.subtitle")
-    : t("search.subtitleNoLibrary");
-  const searchMinimumQueryHint = canViewCatalog
-    ? t("search.minimumQueryHint")
-    : t("search.minimumQueryHintNoLibrary");
-  const searchEmptyHint = canViewCatalog
-    ? t("search.emptyHint")
-    : t("search.emptyHintNoLibrary");
-  const searchTipTitles = canViewCatalog
-    ? t("search.tipTitles")
-    : t("search.tipTitlesNoLibrary");
-  const searchTipTabs = canViewCatalog
-    ? t("search.tipTabs")
-    : t("search.tipTabsNoLibrary");
+  const requester = useRequester();
+  const searchCopy = useGlobalSearchCopy(canViewCatalog);
   const trimmedGlobalSearch = globalSearch.trim();
   const hasMinimumGlobalSearchQuery = trimmedGlobalSearch.length >= 2;
   const searchShortcutHint = React.useMemo(() => {
@@ -291,6 +285,7 @@ export const RootHeader = React.memo(function RootHeader({
       document.body?.scrollTop ?? 0,
     );
   }, []);
+  const itemMenu = useItemMenu();
   const catalogSearchSections = React.useMemo(
     () => buildCatalogSearchSections(catalogSearchResults, globalSearch),
     [catalogSearchResults, globalSearch],
@@ -410,10 +405,10 @@ export const RootHeader = React.memo(function RootHeader({
       (canViewCatalog && catalogSearchLoading) ||
       metadataSearchLoading;
     if (!trimmedGlobalSearch) {
-      return searchSubtitle;
+      return searchCopy.subtitle;
     }
     if (!hasMinimumGlobalSearchQuery && routeCommandResults.length === 0) {
-      return searchMinimumQueryHint;
+      return searchCopy.minimumQueryHint;
     }
     if (isLoading) {
       return t("search.statusLoading", { query: trimmedGlobalSearch });
@@ -438,8 +433,8 @@ export const RootHeader = React.memo(function RootHeader({
     hasMinimumGlobalSearchQuery,
     metadataResultCount,
     metadataSearchLoading,
-    searchMinimumQueryHint,
-    searchSubtitle,
+    searchCopy.minimumQueryHint,
+    searchCopy.subtitle,
     searching,
     routeCommandResults.length,
     t,
@@ -448,16 +443,10 @@ export const RootHeader = React.memo(function RootHeader({
   ]);
   // `libraries` narrows the dialog to the libraries that may take the title;
   // absent, the dialog offers every library of the facet the viewer may use.
-  const [addDialogTarget, setAddDialogTarget] = React.useState<{
-    result: MetadataTvdbSearchItem;
-    facet: Facet;
-    libraries?: LibraryRecord[];
-  } | null>(null);
-  const [requestDialogTarget, setRequestDialogTarget] = React.useState<{
-    result: MetadataTvdbSearchItem;
-    facet: Facet;
-    libraries?: LibraryRecord[];
-  } | null>(null);
+  const [addDialogTarget, setAddDialogTarget] =
+    React.useState<CatalogDialogTarget | null>(null);
+  const [requestDialogTarget, setRequestDialogTarget] =
+    React.useState<CatalogDialogTarget | null>(null);
   const closingRequestDialogAfterSuccessfulActionRef = React.useRef(false);
   const isAddDialogConfigReady = addDialogTarget
     ? isCatalogConfigReady(addDialogTarget.facet)
@@ -497,33 +486,21 @@ export const RootHeader = React.memo(function RootHeader({
     });
   }, [globalSearchInputRef, isMobile]);
 
-  const handleAddDialogOpenChange = React.useCallback(
-    (open: boolean) => {
-      if (open) {
-        return;
-      }
-      setAddDialogTarget(null);
-      // Adding no longer navigates away, so the caret always goes back to the
-      // search box ready for the next title.
-      restoreGlobalSearchInputFocus();
-    },
-    [restoreGlobalSearchInputFocus],
-  );
+  const handleAddDialogClose = React.useCallback(() => {
+    setAddDialogTarget(null);
+    // Adding no longer navigates away, so the caret always goes back to the
+    // search box ready for the next title.
+    restoreGlobalSearchInputFocus();
+  }, [restoreGlobalSearchInputFocus]);
 
-  const handleRequestDialogOpenChange = React.useCallback(
-    (open: boolean) => {
-      if (open) {
-        return;
-      }
-      setRequestDialogTarget(null);
-      if (closingRequestDialogAfterSuccessfulActionRef.current) {
-        closingRequestDialogAfterSuccessfulActionRef.current = false;
-        return;
-      }
-      restoreGlobalSearchInputFocus();
-    },
-    [restoreGlobalSearchInputFocus],
-  );
+  const handleRequestDialogClose = React.useCallback(() => {
+    setRequestDialogTarget(null);
+    if (closingRequestDialogAfterSuccessfulActionRef.current) {
+      closingRequestDialogAfterSuccessfulActionRef.current = false;
+      return;
+    }
+    restoreGlobalSearchInputFocus();
+  }, [restoreGlobalSearchInputFocus]);
 
   const handleAddDialogSubmit = React.useCallback(
     async (
@@ -533,26 +510,30 @@ export const RootHeader = React.memo(function RootHeader({
     ) => {
       // The panel stays open so a second title can go straight in; the success
       // toast owns the jump to the one that was just added.
-      const selectedLibrary = librariesByFacet[facet].find(
+      const selectedLibrary = (librariesByFacet[facet] ?? []).find(
         (library) => library.id === options.libraryId,
       );
+      const view = viewFromFacet(facet);
       return addMetadataSearchResultToCatalog(result, facet, options, {
         onViewInCatalog: (titleId) => {
           resetGlobalSearch();
           globalSearchInputRef.current?.blur();
-          onOpenOverview?.(viewFromFacet(facet), {
-            id: titleId,
-            slug: result.slug ?? null,
-            libraryId: selectedLibrary?.id ?? options.libraryId ?? null,
-            librarySlug: selectedLibrary?.slug ?? null,
-          });
+          if (view)
+            onOpenOverview?.(view, {
+              id: titleId,
+              slug: result.slug ?? null,
+              libraryId: selectedLibrary?.id ?? options.libraryId ?? null,
+              librarySlug: selectedLibrary?.slug ?? null,
+            });
         },
         titlePath: (titleId) =>
-          overviewTitlePath(viewFromFacet(facet), {
-            id: titleId,
-            slug: result.slug ?? null,
-            librarySlug: selectedLibrary?.slug ?? null,
-          }),
+          view
+            ? overviewTitlePath(view, {
+                id: titleId,
+                slug: result.slug ?? null,
+                librarySlug: selectedLibrary?.slug ?? null,
+              })
+            : null,
       });
     },
     [
@@ -585,6 +566,12 @@ export const RootHeader = React.memo(function RootHeader({
     [globalSearchInputRef, requestMetadataSearchResult, resetGlobalSearch],
   );
 
+  const openDiscoveryTitle = useOpenDiscoveryTitle();
+  const closeSearchForTitle = React.useCallback(() => {
+    resetGlobalSearch();
+    globalSearchInputRef.current?.blur();
+  }, [globalSearchInputRef, resetGlobalSearch]);
+
   const handleRouteCommandSelect = React.useCallback(
     (item: RouteCommandItem) => {
       resetGlobalSearch();
@@ -606,11 +593,26 @@ export const RootHeader = React.memo(function RootHeader({
     });
   }, [navigate]);
 
-  const handleLogout = React.useCallback(() => {
+  const handleLogout = React.useCallback(async () => {
     setAccountMenuOpen(false);
+    // A single sign-on session also ends at the provider. Ask for its
+    // sign-out address while this session can still read it.
+    const providerSignOut = await client
+      .query<{ singleSignOnSignOutUrl?: string | null }>(
+        singleSignOnSignOutUrlQuery,
+        {},
+        { requestPolicy: "network-only" },
+      )
+      .toPromise()
+      .then(({ data }) => data?.singleSignOnSignOutUrl ?? null)
+      .catch(() => null);
     logout();
+    if (providerSignOut) {
+      window.location.assign(providerSignOut);
+      return;
+    }
     navigate("/login", { replace: true });
-  }, [logout, navigate]);
+  }, [client, logout, navigate]);
 
   const handleSearchChange = React.useCallback(
     (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -1102,52 +1104,102 @@ export const RootHeader = React.memo(function RootHeader({
     [handleRouteCommandSelect, handleSearchResultKeyDown],
   );
 
+  const catalogResultActions = React.useCallback(
+    ({ facet, title }: VisibleCatalogResult): SearchCatalogResultActions => {
+      const facetLabel = sectionLabelForFacet(t, facet);
+      const presentation = buildCatalogResultPresentation({
+        title,
+        libraryMembers: catalogLibraryMembers,
+        manageableLibraries: librariesByFacet[facet] ?? [],
+        requestableLibraries: requestableLibrariesByFacet[facet] ?? [],
+        canAdd: catalogQualityProfileOptions.length > 0,
+      });
+      const searchItem = presentation.action
+        ? metadataSearchItemFromCatalogTitle(title)
+        : null;
+      const action =
+        presentation.action && searchItem
+          ? {
+              kind: presentation.action,
+              label:
+                presentation.action === "add"
+                  ? t("search.addToAnotherLibrary")
+                  : t("search.requestForAnotherLibrary"),
+              onClick: () => {
+                if (presentation.action === "add") {
+                  handleOpenAddDialog(
+                    searchItem,
+                    facet,
+                    presentation.addableLibraries,
+                  );
+                  return;
+                }
+                handleOpenRequestDialog(
+                  searchItem,
+                  facet,
+                  presentation.requestableLibraries,
+                );
+              },
+            }
+          : null;
+      return {
+        action,
+        libraries: presentation.members.map((member) => ({
+          titleId: member.id,
+          libraryId: member.libraryId,
+          libraryName: member.libraryName?.trim() || facetLabel,
+        })),
+        onView: (library) => {
+          const member =
+            presentation.members.find(
+              (candidate) => candidate.id === library.titleId,
+            ) ?? title;
+          const view = viewFromFacet(facet);
+          resetGlobalSearch();
+          globalSearchInputRef.current?.blur();
+          if (view)
+            onOpenOverview?.(view, {
+              id: member.id,
+              slug: member.slug ?? null,
+              libraryId: member.libraryId,
+              librarySlug: member.librarySlug ?? null,
+            });
+        },
+      };
+    },
+    [
+      catalogLibraryMembers,
+      catalogQualityProfileOptions.length,
+      globalSearchInputRef,
+      handleOpenAddDialog,
+      handleOpenRequestDialog,
+      librariesByFacet,
+      onOpenOverview,
+      requestableLibrariesByFacet,
+      resetGlobalSearch,
+      t,
+    ],
+  );
+  const catalogMenuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: visibleCatalogResults,
+    recordId: catalogResultId,
+    contents: (result) => ({
+      name: result.title.name,
+      entries: searchCatalogResultMenuEntries(t, catalogResultActions(result)),
+    }),
+  });
+
   const renderCatalogSection = React.useCallback(
     (items: import("@/lib/types").TitleRecord[], facet: Facet) => {
       return items.map((title) => {
-        const targetView: ViewId = viewFromFacet(facet);
         const posterUrl = selectPosterVariantUrl(title.posterUrl, "w70");
         const facetLabel = sectionLabelForFacet(t, facet);
-        const presentation = buildCatalogResultPresentation({
-          title,
-          libraryMembers: catalogLibraryMembers,
-          manageableLibraries: librariesByFacet[facet],
-          requestableLibraries: requestableLibrariesByFacet[facet],
-          canAdd: catalogQualityProfileOptions.length > 0,
-        });
-        const searchItem = presentation.action
-          ? metadataSearchItemFromCatalogTitle(title)
-          : null;
-        const action =
-          presentation.action && searchItem
-            ? {
-                kind: presentation.action,
-                label:
-                  presentation.action === "add"
-                    ? t("search.addToAnotherLibrary")
-                    : t("search.requestForAnotherLibrary"),
-                onClick: () => {
-                  if (presentation.action === "add") {
-                    handleOpenAddDialog(
-                      searchItem,
-                      facet,
-                      presentation.addableLibraries,
-                    );
-                    return;
-                  }
-                  handleOpenRequestDialog(
-                    searchItem,
-                    facet,
-                    presentation.requestableLibraries,
-                  );
-                },
-              }
-            : null;
         return (
           <SearchCatalogResultCard
             id={selectorId("global-search-catalog-result", facet, title.id)}
             key={title.id}
-            action={action}
+            {...catalogResultActions({ facet, title })}
             chooseLibraryLabel={t("search.chooseLibraryToView", {
               name: title.name,
             })}
@@ -1156,31 +1208,12 @@ export const RootHeader = React.memo(function RootHeader({
             externalIds={title.externalIds}
             facet={facet}
             facetLabel={facetLabel}
-            libraries={presentation.members.map((member) => ({
-              titleId: member.id,
-              libraryId: member.libraryId,
-              libraryName: member.libraryName?.trim() || facetLabel,
-            }))}
             metadataFetchedAt={title.metadataFetchedAt}
             monitored={title.monitored}
             monitoredLabel={
               title.monitored ? t("search.monitored") : t("search.unmonitored")
             }
             onKeyDown={handleSearchResultKeyDown}
-            onView={(library) => {
-              const member =
-                presentation.members.find(
-                  (candidate) => candidate.id === library.titleId,
-                ) ?? title;
-              resetGlobalSearch();
-              globalSearchInputRef.current?.blur();
-              onOpenOverview?.(targetView, {
-                id: member.id,
-                slug: member.slug ?? null,
-                libraryId: member.libraryId,
-                librarySlug: member.librarySlug ?? null,
-              });
-            }}
             posterAlt={t("media.posterAlt", { name: title.name })}
             posterUrl={posterUrl}
             resultAttribute="data-global-search-result"
@@ -1193,19 +1226,7 @@ export const RootHeader = React.memo(function RootHeader({
         );
       });
     },
-    [
-      catalogLibraryMembers,
-      catalogQualityProfileOptions.length,
-      globalSearchInputRef,
-      handleOpenAddDialog,
-      handleOpenRequestDialog,
-      handleSearchResultKeyDown,
-      librariesByFacet,
-      onOpenOverview,
-      requestableLibrariesByFacet,
-      resetGlobalSearch,
-      t,
-    ],
+    [catalogResultActions, handleSearchResultKeyDown, t],
   );
 
   const handleSearchPanelBackdropMouseDown = handleCloseGlobalSearchPanel;
@@ -1226,7 +1247,7 @@ export const RootHeader = React.memo(function RootHeader({
       }
       if (
         targetElement?.closest(
-          "[data-slot='select-content'], [data-slot='popover-content']",
+          "[data-slot='select-content'], [data-slot='popover-content'], [data-slot='dropdown-menu-content']",
         )
       ) {
         return;
@@ -1261,6 +1282,13 @@ export const RootHeader = React.memo(function RootHeader({
       if (addDialogTarget !== null || requestDialogTarget !== null) {
         return;
       }
+      // Escape in a result's menu closes that menu alone.
+      if (
+        event.target instanceof Element &&
+        event.target.closest("[data-slot='dropdown-menu-content']")
+      ) {
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
       handleCloseGlobalSearchPanel();
@@ -1282,23 +1310,33 @@ export const RootHeader = React.memo(function RootHeader({
       return items.map((result) => {
         const requestPresentation = buildMetadataResultRequestPresentation(
           result,
-          requestableLibrariesByFacet[facet],
+          requestableLibrariesByFacet[facet] ?? [],
+        );
+        const ownRequest = requester.presentationFor(
+          requestKeysForExternalIds(
+            metadataResultExternalIds(result, facet),
+            facet,
+          ),
+          requestPresentation.requestableLibraries,
         );
         const {
           actionTitle,
           disabled,
           isInCatalog,
+          isRequested,
           isUnavailable,
           opensRequestDialog,
         } = buildMetadataSearchActionState({
           isInCatalog: isMetadataSearchResultInCatalog(facet, result),
           canAdd:
             catalogQualityProfileOptions.length > 0 &&
-            (librariesByFacet[facet].length > 0 ||
-              rootFoldersByFacet[facet].some((rootFolder) =>
+            ((librariesByFacet[facet] ?? []).length > 0 ||
+              (rootFoldersByFacet[facet] ?? []).some((rootFolder) =>
                 Boolean(rootFolder.path.trim()),
               )),
-          canRequest: requestPresentation.requestableLibraries.length > 0,
+          canRequest: ownRequest.requestableLibraries.length > 0,
+          ownRequestState: ownRequest.state,
+          requestOnly: requester.requestOnly,
           resultName: result.name,
           t,
         });
@@ -1312,7 +1350,7 @@ export const RootHeader = React.memo(function RootHeader({
             handleOpenRequestDialog(
               result,
               facet,
-              requestPresentation.requestableLibraries,
+              ownRequest.requestableLibraries,
             );
             return;
           }
@@ -1321,20 +1359,45 @@ export const RootHeader = React.memo(function RootHeader({
         };
         const actionKind = isInCatalog
           ? "inCatalog"
-          : isUnavailable
-            ? "unavailable"
-            : opensRequestDialog
-              ? "request"
-              : "add";
+          : isRequested
+            ? "requested"
+            : isUnavailable
+              ? "unavailable"
+              : opensRequestDialog
+                ? "request"
+                : "add";
+        const targetKeys = isInCatalog
+          ? []
+          : discoveryTargetKeys(
+              facet,
+              metadataResultExternalIds(result, facet),
+            );
         return (
           <SearchMetadataPosterButton
             id={globalSearchMetadataResultId(facet, result)}
             key={`${facet}-${result.smgId ?? result.tvdbId ?? result.name}`}
             onClick={handleMetadataAction}
             onKeyDown={handleSearchResultKeyDown}
+            onOpenDetails={
+              targetKeys.length > 0
+                ? () =>
+                    void openDiscoveryTitle(
+                      facet,
+                      targetKeys,
+                      closeSearchForTitle,
+                    )
+                : undefined
+            }
             disabled={disabled}
             actionKind={actionKind}
             actionTitle={actionTitle}
+            ownTitleState={
+              !requester.requestOnly
+                ? null
+                : isInCatalog
+                  ? "IN_LIBRARY"
+                  : ownRequest.state
+            }
             facet={facet}
             imdbId={result.imdbId}
             name={result.name}
@@ -1349,9 +1412,12 @@ export const RootHeader = React.memo(function RootHeader({
       });
     },
     [
+      closeSearchForTitle,
+      openDiscoveryTitle,
       handleOpenAddDialog,
       handleOpenRequestDialog,
       handleSearchResultKeyDown,
+      requester,
       isMetadataSearchResultInCatalog,
       catalogQualityProfileOptions.length,
       librariesByFacet,
@@ -1414,7 +1480,7 @@ export const RootHeader = React.memo(function RootHeader({
                 >
                   <Search className="absolute left-4 top-1/2 z-10 h-5 w-5 -translate-y-1/2 shrink-0 text-primary" />
                   <span className="relative z-10 min-w-0 flex-1 truncate">
-                    {globalSearch.trim() || searchTriggerPlaceholder}
+                    {globalSearch.trim() || searchCopy.triggerPlaceholder}
                   </span>
                 </button>
               ) : (
@@ -1437,7 +1503,7 @@ export const RootHeader = React.memo(function RootHeader({
                 >
                   <Search className="absolute left-4 top-1/2 z-10 h-5 w-5 -translate-y-1/2 shrink-0 text-primary" />
                   <span className="relative z-10 min-w-0 flex-1 truncate">
-                    {globalSearch.trim() || searchTriggerPlaceholder}
+                    {globalSearch.trim() || searchCopy.triggerPlaceholder}
                   </span>
                   <kbd className="relative z-10 rounded-md border border-primary/45 bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
                     {searchShortcutHint}
@@ -1473,6 +1539,10 @@ export const RootHeader = React.memo(function RootHeader({
                             <input
                               type="text"
                               id="global-search-input"
+                              enterKeyHint="search"
+                              autoCapitalize="none"
+                              autoCorrect="off"
+                              spellCheck={false}
                               ref={globalSearchInputRef}
                               autoFocus
                               value={globalSearch}
@@ -1489,8 +1559,8 @@ export const RootHeader = React.memo(function RootHeader({
                                 boxShadow: "none",
                                 outline: 0,
                               }}
-                              placeholder={searchOverlayPlaceholder}
-                              aria-label={searchOverlayPlaceholder}
+                              placeholder={searchCopy.overlayPlaceholder}
+                              aria-label={searchCopy.overlayPlaceholder}
                               aria-controls="global-search-results-panel"
                               aria-describedby="global-search-description global-search-status"
                               autoComplete="off"
@@ -1518,7 +1588,7 @@ export const RootHeader = React.memo(function RootHeader({
                               ? t("search.subtitleWithQuery", {
                                   query: globalSearch.trim(),
                                 })
-                              : searchSubtitle}
+                              : searchCopy.subtitle}
                           </p>
                           <p
                             id="global-search-status"
@@ -1630,11 +1700,14 @@ export const RootHeader = React.memo(function RootHeader({
                                   ) : visibleCatalogResults.length === 0 ? (
                                     <p className="rounded-[12px] border border-dashed border-[var(--scry-border2)] bg-[var(--scry-surfC)] px-4 py-5 text-sm text-[var(--scry-muted3)]">
                                       {!hasMinimumGlobalSearchQuery
-                                        ? searchMinimumQueryHint
+                                        ? searchCopy.minimumQueryHint
                                         : t("search.noCatalogMatches")}
                                     </p>
                                   ) : (
-                                    <div className="grid gap-3 xl:grid-cols-2">
+                                    <div
+                                      className="grid grid-cols-1 gap-3 xl:grid-cols-2"
+                                      {...catalogMenuGesture}
+                                    >
                                       {visibleCatalogResults.flatMap(
                                         ({ facet, title }) =>
                                           renderCatalogSection([title], facet),
@@ -1683,7 +1756,7 @@ export const RootHeader = React.memo(function RootHeader({
                                           />
                                         ) : items.length === 0 ? (
                                           <p className="rounded-[12px] border border-dashed border-[var(--scry-border2)] bg-[var(--scry-surfC)] px-4 py-5 text-sm text-[var(--scry-muted3)]">
-                                            {t("search.noMetadataMatches")}
+                                            {searchCopy.noSectionMatches}
                                           </p>
                                         ) : desktopSearchFilters.includes(
                                             f.id,
@@ -1759,7 +1832,7 @@ export const RootHeader = React.memo(function RootHeader({
                                             {group.groupLabel}
                                           </p>
                                         ) : null}
-                                        <div className="grid gap-2 sm:grid-cols-2">
+                                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                                           {group.items.map(
                                             renderRouteCommandItem,
                                           )}
@@ -1771,12 +1844,11 @@ export const RootHeader = React.memo(function RootHeader({
                               ) : null}
                               <SearchFooterTip
                                 canViewCatalog={canViewCatalog}
-                                footerTip={t("search.footerTip")}
+                                footerTip={searchCopy.footerTip}
                                 searchTipsLabel={t("search.searchTips")}
                                 surface="desktop"
                                 tipIndexers={t("search.tipIndexers")}
-                                tipTabs={searchTipTabs}
-                                tipTitles={searchTipTitles}
+                                tips={searchCopy.tips}
                               />
                             </div>
                           ) : searching ? (
@@ -1791,8 +1863,10 @@ export const RootHeader = React.memo(function RootHeader({
                               description={
                                 trimmedGlobalSearch &&
                                 !hasMinimumGlobalSearchQuery
-                                  ? searchMinimumQueryHint
-                                  : searchEmptyHint
+                                  ? searchCopy.minimumQueryHint
+                                  : trimmedGlobalSearch
+                                    ? searchCopy.noMatchesHint
+                                    : searchCopy.emptyHint
                               }
                               icon={
                                 hasMinimumGlobalSearchQuery
@@ -1806,7 +1880,7 @@ export const RootHeader = React.memo(function RootHeader({
                                     })
                                   : trimmedGlobalSearch
                                     ? t("search.minimumQueryTitle")
-                                    : searchOverlayPlaceholder
+                                    : searchCopy.overlayPlaceholder
                               }
                             />
                           )}
@@ -1905,7 +1979,7 @@ export const RootHeader = React.memo(function RootHeader({
                         type="button"
                         variant="ghost"
                         className="h-11 w-full justify-start rounded-[9px] px-3 text-sm font-medium text-destructive transition hover:bg-destructive/10 hover:text-destructive focus-visible:ring-destructive/25"
-                        onClick={handleLogout}
+                        onClick={() => void handleLogout()}
                       >
                         <LogOut className="mr-2 h-4 w-4" />
                         {t("auth.logoutButton")}
@@ -1934,42 +2008,18 @@ export const RootHeader = React.memo(function RootHeader({
           routeCommandItems={routeCommandItems}
         />
       ) : null}
-      <AddToCatalogDialog
-        open={addDialogTarget !== null}
-        onOpenChange={handleAddDialogOpenChange}
-        result={addDialogTarget?.result ?? EMPTY_SEARCH_RESULT}
-        facet={addDialogTarget?.facet ?? "SERIES"}
-        catalogQualityProfileOptions={catalogQualityProfileOptions}
-        catalogConfigLoading={
-          Boolean(addDialogTarget) &&
-          catalogConfigLoading &&
-          !isAddDialogConfigReady
-        }
-        defaultQualityProfileId={resolveDefaultQualityProfileIdForFacet(
-          addDialogTarget?.facet ?? "SERIES",
-        )}
-        manageableLibraries={
-          addDialogTarget?.libraries ??
-          librariesByFacet[addDialogTarget?.facet ?? "SERIES"]
-        }
-        rootFolderOptions={
-          rootFoldersByFacet[addDialogTarget?.facet ?? "SERIES"]
-        }
+      <CatalogAddDialog
+        target={addDialogTarget}
+        catalogConfigLoading={catalogConfigLoading && !isAddDialogConfigReady}
+        onClose={handleAddDialogClose}
         onAdd={handleAddDialogSubmit}
-        animeMonitorSpecials={animeCatalogDefaults.monitorSpecials}
       />
-      <RequestMediaDialog
-        open={requestDialogTarget !== null}
-        onOpenChange={handleRequestDialogOpenChange}
-        result={requestDialogTarget?.result ?? EMPTY_SEARCH_RESULT}
-        facet={requestDialogTarget?.facet ?? "SERIES"}
-        requestableLibraries={
-          requestDialogTarget?.libraries ??
-          requestableLibrariesByFacet[requestDialogTarget?.facet ?? "SERIES"]
-        }
-        qualityProfileOptions={catalogQualityProfileOptions}
+      <CatalogRequestDialog
+        target={requestDialogTarget}
+        onClose={handleRequestDialogClose}
         onRequest={handleRequestDialogSubmit}
       />
+      {itemMenu.element}
     </>
   );
 });

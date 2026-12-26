@@ -4,13 +4,13 @@
 
 mod common;
 
-use async_graphql::Request;
 use async_trait::async_trait;
 use chrono::Utc;
 use common::{
     TestContext, WAIT_UNTIL_TIMEOUT, disabled_auth_runtime_handle,
     initialize_wasm_runtime_for_tests, wait_until,
 };
+use graphql_turbo::Request;
 use scryer_application::DomainEventRepository as _;
 use scryer_application::testing::AppUseCaseTestExt;
 use scryer_application::{
@@ -363,7 +363,8 @@ async fn schema_exec(
     _ctx: &TestContext,
     query: &str,
 ) -> Value {
-    let schema = build_schema(app.clone(), disabled_auth_runtime_handle());
+    let schema =
+        build_schema(app.clone(), disabled_auth_runtime_handle()).expect("the schema is valid");
     let user = default_user(app).await;
     let response = schema.execute(Request::new(query).data(user)).await;
     serde_json::to_value(&response).expect("serialize GraphQL response")
@@ -2449,7 +2450,11 @@ async fn notification_dispatcher_delivers_subtitle_downloaded() {
         payload.file,
         Some(NotificationFilePayload {
             primary_path: Some("/library/Subtitle Show/S01E01.en.srt".to_string()),
-            media_updates: Vec::new(),
+            // Media servers refresh the subtitle's own path.
+            media_updates: vec![NotificationMediaUpdatePayload {
+                path: "/library/Subtitle Show/S01E01.en.srt".to_string(),
+                update_type: NotificationMediaUpdateTypePayload::Created,
+            }],
         })
     );
     // A subtitle path is not a media file, so nothing is looked up on disk for it.
@@ -3123,7 +3128,10 @@ async fn notification_dispatcher_prefers_local_catalog_metadata_over_snapshot() 
     let metadata = &captured[0].metadata;
     assert_eq!(metadata.get("title_name"), Some(&json!("Canonical Show")));
     assert_eq!(metadata.get("title_year"), Some(&json!(2024)));
-    assert_eq!(metadata.get("title_tags"), Some(&json!(title.tags)));
+    assert_eq!(
+        metadata.get("title_tags"),
+        Some(&json!(title.legacy_tag_bag()))
+    );
     assert_eq!(
         metadata.get("external_ids"),
         Some(&json!({
@@ -3175,7 +3183,7 @@ async fn notification_dispatcher_replays_notifications_after_operational_burst()
             "movie",
             DomainEventPayload::LibraryScanProgressed(LibraryScanProgressedEventData {
                 session_id: format!("scan-{i}"),
-                status: "running".to_string(),
+                status: scryer_domain::LibraryScanStatus::Running,
                 found_titles: i as i64 + 1,
                 title_match_completed: 0,
                 title_match_total_known: false,
@@ -3272,7 +3280,7 @@ async fn notification_dispatcher_ignores_operational_burst_while_running() {
             "movie",
             DomainEventPayload::LibraryScanProgressed(LibraryScanProgressedEventData {
                 session_id: format!("scan-live-{i}"),
-                status: "running".to_string(),
+                status: scryer_domain::LibraryScanStatus::Running,
                 found_titles: i as i64 + 1,
                 title_match_completed: 0,
                 title_match_total_known: false,

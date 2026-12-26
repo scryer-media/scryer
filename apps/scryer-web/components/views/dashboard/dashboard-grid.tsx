@@ -2,7 +2,7 @@ import "react-grid-layout/css/styles.css";
 import "./dashboard-grid.css";
 
 import * as React from "react";
-import { GripVertical, Plus, RotateCcw, Settings2, X } from "lucide-react";
+import { GripVertical, Plus, Settings2, X, Undo2 } from "lucide-react";
 import {
   ReactGridLayout,
   noCompactor,
@@ -30,6 +30,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
+import type { ItemMenuRequest } from "@/components/ui/item-menu";
 import {
   Sheet,
   SheetContent,
@@ -44,6 +45,7 @@ import {
   resetMyDashboardLayoutMutation,
   setMyDashboardLayoutMutation,
 } from "@/lib/graphql/mutations";
+import { useTranscodingAvailable } from "@/lib/hooks/use-transcoding-available";
 import type { UiSettings } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import {
@@ -52,7 +54,6 @@ import {
   DASHBOARD_COLUMNS,
   DASHBOARD_MARGIN,
   DASHBOARD_PANELS,
-  DASHBOARD_PANEL_KINDS,
   DASHBOARD_ROW_HEIGHT,
   appendDashboardPanel,
   changedDashboardBreakpoints,
@@ -65,6 +66,7 @@ import {
   effectiveDashboardLayouts,
   isInstancedDashboardPanelKind,
   newDashboardPanelId,
+  offeredDashboardPanelKinds,
   placeDashboardPanel,
   removeDashboardPanel,
   sameDashboardItems,
@@ -293,6 +295,8 @@ type DashboardGridProps = {
   data: DashboardPanelData;
   editing: boolean;
   onEditingChange: (editing: boolean) => void;
+  /** Opens the dashboard's one item menu for a row in a panel. */
+  onOpenItemMenu?: (request: ItemMenuRequest) => void;
 };
 
 function toGridLayout(
@@ -347,6 +351,7 @@ export function DashboardGrid({
   data,
   editing,
   onEditingChange,
+  onOpenItemMenu,
 }: DashboardGridProps) {
   const t = useTranslate();
   const client = useClient();
@@ -764,6 +769,8 @@ export function DashboardGrid({
                 breakpoint,
                 panelId,
                 settings: entry.settings,
+                // A held finger drags a panel while the grid is arranged.
+                onOpenItemMenu: editing ? undefined : onOpenItemMenu,
               })}
               {editing ? (
                 <div
@@ -818,7 +825,7 @@ export function DashboardGrid({
           (element): element is React.ReactElement<Record<string, unknown>> =>
             element !== null,
         ),
-    [breakpoint, data, editing, items, t, updateDraft],
+    [breakpoint, data, editing, items, onOpenItemMenu, t, updateDraft],
   );
 
   // The panel whose settings dialog is open, while it is still placed here.
@@ -865,7 +872,7 @@ export function DashboardGrid({
             disabled={saving}
             onClick={() => setConfirmReset(true)}
           >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
             {t("dashboard.layout.reset")}
           </Button>
           <Button
@@ -1050,6 +1057,10 @@ function DashboardPanelTray({
   onAddPanel: (kind: DashboardPanelKind) => void;
 }) {
   const t = useTranslate();
+  const kinds = offeredDashboardPanelKinds(
+    useTranscodingAvailable(),
+    isKindPlaced,
+  );
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange} modal={false}>
@@ -1065,7 +1076,7 @@ function DashboardPanelTray({
           </SheetDescription>
         </SheetHeader>
         <ul className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 pb-4">
-          {DASHBOARD_PANEL_KINDS.map((panelId) => {
+          {kinds.map((panelId) => {
             const Icon = DASHBOARD_PANEL_ICONS[panelId];
             const spec = DASHBOARD_PANELS[panelId];
             const title = t(spec.titleKey);

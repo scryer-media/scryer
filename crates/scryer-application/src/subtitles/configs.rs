@@ -7,7 +7,7 @@ use crate::{
     AppError, AppResult, AppUseCase, Id, SubtitleProviderClient, SubtitleProviderConfig,
     SubtitleProviderConfigUpdate, SubtitleProviderValidationResult, User,
 };
-use scryer_domain::PluginHostBindingId;
+use scryer_domain::{MediaFacet, PluginHostBindingId, StoredFacets};
 
 const OPENSUBTITLES_PROVIDER_TYPE: &str = "opensubtitles";
 const OPENSUBTITLES_PROVIDER_NAME: &str = "OpenSubtitles";
@@ -41,7 +41,7 @@ impl AppUseCase {
         name: String,
         provider_type: String,
         config_json: String,
-        enabled_facets: Option<Vec<String>>,
+        enabled_facets: Option<StoredFacets>,
         is_enabled: bool,
     ) -> AppResult<SubtitleProviderConfig> {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
@@ -50,7 +50,7 @@ impl AppUseCase {
         let name = name.trim().to_string();
         if name.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::subtitles::SUBTITLE_PROVIDER_CONFIG_NAME_REQUIRED,
+                crate::SubtitleReason::SubtitleProviderConfigNameRequired,
                 "subtitle provider config name must not be empty".to_string(),
             ));
         }
@@ -58,7 +58,7 @@ impl AppUseCase {
         let provider_type = provider_type.trim().to_ascii_lowercase();
         if provider_type.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::subtitles::SUBTITLE_PROVIDER_TYPE_REQUIRED,
+                crate::SubtitleReason::SubtitleProviderTypeRequired,
                 "subtitle provider type must not be empty".to_string(),
             ));
         }
@@ -68,7 +68,8 @@ impl AppUseCase {
             Some(facets) => normalize_subtitle_provider_facets(facets),
             None => self.subtitle_provider_recommended_facets(&provider_type),
         };
-        self.subtitle_provider_configs_repo()?
+        let created = self
+            .subtitle_provider_configs_repo()?
             .create(SubtitleProviderConfig {
                 id: Id::new().0,
                 name,
@@ -83,7 +84,13 @@ impl AppUseCase {
                 created_at: now,
                 updated_at: now,
             })
-            .await
+            .await?;
+        // The providers asked for a facet decide which nothing-found
+        // backoffs still hold, so when each file is next due.
+        if created.is_enabled {
+            self.request_subtitle_missing_rebuild(None).await;
+        }
+        Ok(created)
     }
 
     pub async fn update_subtitle_provider_config(
@@ -95,7 +102,7 @@ impl AppUseCase {
             .await?;
         if !update.has_changes() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::subtitles::SUBTITLE_PROVIDER_CONFIG_FIELD_REQUIRED,
+                crate::SubtitleReason::SubtitleProviderConfigFieldRequired,
                 "at least one subtitle provider config field must be provided".to_string(),
             ));
         }
@@ -106,7 +113,7 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::subtitles::SUBTITLE_PROVIDER_CONFIG_NOT_FOUND,
+                        crate::SubtitleReason::SubtitleProviderConfigNotFound,
                         format!("subtitle provider config {}", update.id),
                     )
                 })?;
@@ -123,15 +130,37 @@ impl AppUseCase {
             }
         }
         if let Some(enabled_facets) = update.enabled_facets.take() {
-            update.enabled_facets = Some(normalize_subtitle_provider_facets(enabled_facets));
+            let submitted = normalize_subtitle_provider_facets(enabled_facets);
+            // Clients are not shown the entries this build cannot read, so
+            // they stay unless the submission names other facets.
+            let stored = self
+                .subtitle_provider_configs_repo()?
+                .get_by_id(&update.id)
+                .await?;
+            update.enabled_facets = Some(match stored {
+                Some(stored) => stored.enabled_facets.updated_with(submitted),
+                None => submitted,
+            });
         }
-        self.subtitle_provider_configs_repo()?.update(update).await
+        let providers_asked_may_change = update.is_enabled.is_some()
+            || update.enabled_facets.is_some()
+            || update.provider_type.is_some();
+        let updated = self
+            .subtitle_provider_configs_repo()?
+            .update(update)
+            .await?;
+        if providers_asked_may_change {
+            self.request_subtitle_missing_rebuild(None).await;
+        }
+        Ok(updated)
     }
 
     pub async fn delete_subtitle_provider_config(&self, actor: &User, id: &str) -> AppResult<()> {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
             .await?;
-        self.subtitle_provider_configs_repo()?.delete(id).await
+        self.subtitle_provider_configs_repo()?.delete(id).await?;
+        self.request_subtitle_missing_rebuild(None).await;
+        Ok(())
     }
 
     pub fn available_subtitle_provider_types(&self) -> Vec<String> {
@@ -169,15 +198,16 @@ impl AppUseCase {
             .and_then(|provider| provider.plugin_name_for_provider(provider_type))
     }
 
-    pub fn subtitle_provider_recommended_facets(&self, provider_type: &str) -> Vec<String> {
+    pub fn subtitle_provider_recommended_facets(&self, provider_type: &str) -> StoredFacets {
         self.services
             .integrations
             .subtitle_plugin_provider
             .available()
             .map_or_default(|provider| {
-                normalize_subtitle_provider_facets(
-                    provider.recommended_facets_for_provider(provider_type),
-                )
+                let recommended = provider.recommended_facets_for_provider(provider_type);
+                normalize_subtitle_provider_facets(StoredFacets::read(
+                    recommended.iter().map(|facet| facet.trim()),
+                ))
             })
     }
 
@@ -202,7 +232,7 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::subtitles::SUBTITLE_PROVIDER_CONFIG_NOT_FOUND,
+                        crate::SubtitleReason::SubtitleProviderConfigNotFound,
                         format!("subtitle provider config {id}"),
                     )
                 })?;
@@ -221,7 +251,7 @@ impl AppUseCase {
                 name: "transient".to_string(),
                 provider_type: normalized_provider_type,
                 config_json,
-                enabled_facets: Vec::new(),
+                enabled_facets: StoredFacets::default(),
                 is_enabled: true,
                 last_health_status: None,
                 last_error: None,
@@ -286,7 +316,7 @@ impl AppUseCase {
             .and_then(|provider| provider.client_for_config(config, &bindings))
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::subtitles::SUBTITLE_PLUGIN_PROVIDER_TYPE_NOT_FOUND,
+                    crate::SubtitleReason::SubtitlePluginProviderTypeNotFound,
                     format!(
                         "no subtitle plugin for provider type '{}'",
                         config.provider_type
@@ -310,9 +340,10 @@ impl AppUseCase {
 
         let mut incoming = parse_config_object(config_json)?;
         let Some(existing_config_json) = existing_config_json else {
-            return serde_json::to_string(&incoming).map_err(|error| {
+            // Stored, then decoded when read; never compared as text.
+            return scryer_codec::json::to_string(&incoming).map_err(|error| {
                 AppError::validation_refused(
-                    crate::error_reasons::subtitles::SUBTITLE_PROVIDER_CONFIG_JSON_INVALID,
+                    crate::SubtitleReason::SubtitleProviderConfigJsonInvalid,
                     format!("invalid subtitle provider config_json: {error}"),
                 )
             });
@@ -341,9 +372,10 @@ impl AppUseCase {
             }
         }
 
-        serde_json::to_string(&incoming).map_err(|error| {
+        // Stored, then decoded when read; never compared as text.
+        scryer_codec::json::to_string(&incoming).map_err(|error| {
             AppError::validation_refused(
-                crate::error_reasons::subtitles::SUBTITLE_PROVIDER_CONFIG_JSON_INVALID,
+                crate::SubtitleReason::SubtitleProviderConfigJsonInvalid,
                 format!("invalid subtitle provider config_json: {error}"),
             )
         })
@@ -407,7 +439,9 @@ impl AppUseCase {
             name: OPENSUBTITLES_PROVIDER_NAME.to_string(),
             provider_type: OPENSUBTITLES_PROVIDER_TYPE.to_string(),
             config_json,
-            enabled_facets: vec!["movie".to_string(), "series".to_string()],
+            enabled_facets: [MediaFacet::Movie, MediaFacet::Series]
+                .into_iter()
+                .collect(),
             is_enabled: settings.enabled,
             last_health_status: None,
             last_error: None,
@@ -439,7 +473,8 @@ impl AppUseCase {
             .and_then(normalize_non_empty)
             .unwrap_or_default();
 
-        serde_json::to_string(&json!({
+        // Stored, then decoded when read; never compared as text.
+        scryer_codec::json::to_string(&json!({
             "username": username,
             "password": password,
             "enable_hash_lookup": true,
@@ -449,19 +484,13 @@ impl AppUseCase {
     }
 }
 
-fn normalize_subtitle_provider_facets(raw: Vec<String>) -> Vec<String> {
+/// The known facets, each once.
+fn normalize_subtitle_provider_facets(facets: StoredFacets) -> StoredFacets {
     let mut seen = HashSet::new();
-    raw.into_iter()
-        .filter_map(|facet| {
-            let normalized = facet.trim().to_ascii_lowercase();
-            if matches!(normalized.as_str(), "movie" | "series" | "anime")
-                && seen.insert(normalized.clone())
-            {
-                Some(normalized)
-            } else {
-                None
-            }
-        })
+    facets
+        .known()
+        .filter(|facet| seen.insert(*facet))
+        .cloned()
         .collect()
 }
 
@@ -481,14 +510,14 @@ fn parse_config_object(config_json: &str) -> AppResult<Map<String, Value>> {
         return Ok(Map::new());
     }
 
-    match serde_json::from_str::<Value>(trimmed) {
+    match scryer_codec::json::from_str::<Value>(trimmed) {
         Ok(Value::Object(map)) => Ok(map),
         Ok(_) => Err(AppError::validation_refused(
-            crate::error_reasons::subtitles::SUBTITLE_PROVIDER_CONFIG_JSON_INVALID,
+            crate::SubtitleReason::SubtitleProviderConfigJsonInvalid,
             "subtitle provider config_json must be a JSON object".to_string(),
         )),
         Err(error) => Err(AppError::validation_refused(
-            crate::error_reasons::subtitles::SUBTITLE_PROVIDER_CONFIG_JSON_INVALID,
+            crate::SubtitleReason::SubtitleProviderConfigJsonInvalid,
             format!("invalid subtitle provider config_json: {error}"),
         )),
     }

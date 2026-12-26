@@ -41,6 +41,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
+import { useLocalDay } from "@/lib/hooks/use-local-day";
 import type { LibraryRecord } from "@/lib/types";
 import { artworkFallbackStyle } from "@/lib/utils/artwork-fallback";
 import {
@@ -55,7 +56,7 @@ import {
   writeStoredCalendarViewMode,
 } from "@/lib/utils/calendar-view-mode";
 import {
-  episodeAvailabilityPill,
+  calendarAvailabilityPill,
   type EpisodeMediaAvailability,
 } from "@/lib/utils/episode-media-availability";
 import { episodeTitleOrTba } from "@/lib/utils/episode-title";
@@ -120,7 +121,7 @@ function CalendarMonitoringFilterControl({
         value="monitored"
         variant="outline"
         size="sm"
-        className="gap-1.5"
+        className="gap-1.5 max-sm:flex-1"
       >
         <Eye
           aria-hidden="true"
@@ -129,7 +130,7 @@ function CalendarMonitoringFilterControl({
         <span>{t("search.monitored")}</span>
         <Badge
           tone="neutral"
-          className="h-4 min-w-5 rounded-full px-1 py-0 text-[10px]"
+          className="h-4 min-w-5 rounded-full px-1 py-0 text-[10px] max-sm:text-[11px]"
         >
           {counts.monitored}
         </Badge>
@@ -138,7 +139,7 @@ function CalendarMonitoringFilterControl({
         value="unmonitored"
         variant="outline"
         size="sm"
-        className="gap-1.5"
+        className="gap-1.5 max-sm:flex-1"
       >
         <EyeOff
           aria-hidden="true"
@@ -147,7 +148,7 @@ function CalendarMonitoringFilterControl({
         <span>{t("search.unmonitored")}</span>
         <Badge
           tone="neutral"
-          className="h-4 min-w-5 rounded-full px-1 py-0 text-[10px]"
+          className="h-4 min-w-5 rounded-full px-1 py-0 text-[10px] max-sm:text-[11px]"
         >
           {counts.unmonitored}
         </Badge>
@@ -202,7 +203,7 @@ function startOfMonth(date: Date): Date {
 }
 
 function calendarButtonClass(arg: { isSelected: boolean }): string {
-  return `fc-scryer-button${arg.isSelected ? " is-selected" : ""}`;
+  return `touch-target fc-scryer-button max-sm:text-xs!${arg.isSelected ? " is-selected" : ""}`;
 }
 
 function episodeTileClass(ep: CalendarEpisodeItem): string {
@@ -263,7 +264,7 @@ function CalendarLibraryFacetFilters({
         selectedLibraryIds={selectedLibraryIds}
         onSelectedLibraryIdsChange={onSelectedLibraryIdsChange}
         disabled={librariesLoading || libraries.length === 0}
-        triggerClassName="h-8 w-full rounded-[10px] text-[12.5px] sm:w-[150px]"
+        triggerClassName="h-8 w-full rounded-[10px] text-[12.5px] max-sm:w-auto max-sm:min-w-0 max-sm:flex-1 sm:w-[150px]"
       />
       {filterControl}
       <ToggleGroup
@@ -341,18 +342,34 @@ function formatEpisodeBadge(
   return ep.titleFacet === "movie" ? t("calendar.type.movie") : null;
 }
 
+function calendarPillOf(
+  ep: CalendarEpisodeItem,
+  t: ReturnType<typeof useTranslate>,
+  today: string,
+) {
+  return calendarAvailabilityPill(ep.mediaAvailability, t, {
+    airDate: ep.airDate,
+    today,
+    isMovie: ep.titleFacet === "movie",
+  });
+}
+
 /** A run has a pill only when all of its episodes share it. */
 function availabilityPillOf(
   ep: CalendarEpisodeItem,
   t: ReturnType<typeof useTranslate>,
+  today: string,
 ) {
-  const pill = episodeAvailabilityPill(ep.mediaAvailability, t);
+  const pill = calendarPillOf(ep, t, today);
   const shared = ep.run?.every(
-    (other) =>
-      episodeAvailabilityPill(other.mediaAvailability, t)?.label ===
-      pill?.label,
+    (other) => calendarPillOf(other, t, today)?.label === pill?.label,
   );
   return shared === false ? null : pill;
+}
+
+/** The colour class of a badge for an entry with no file. */
+function airStateClass(pill: { airState: string | null } | null): string {
+  return pill?.airState ? ` is-${pill.airState}` : "";
 }
 
 // The comp chip shows an air time next to the code badge. Only render it when
@@ -402,19 +419,32 @@ function formatTooltip(
   return lines.join("\n");
 }
 
+/**
+ * A phone's month cell is too narrow for one line of a title, so there it
+ * wraps to three lines and takes the icon's room.
+ */
+const PHONE_MONTH_TITLE_CLASS =
+  "max-sm:text-[11px]! max-sm:[.is-month_&]:line-clamp-3! max-sm:[.is-month_&]:whitespace-normal! max-sm:[.is-month_&]:hyphens-auto max-sm:[.is-month_&]:[overflow-wrap:anywhere]";
+const PHONE_BADGE_CLASS = "max-sm:text-[11px]!";
+
+const PHONE_MONTH_ICON_CLASS = "max-sm:[.is-month_&]:hidden!";
+
 function EpisodeTile({ ep }: { ep: CalendarEpisodeItem }) {
   const t = useTranslate();
+  const today = useLocalDay();
   const badge = formatEpisodeBadge(ep, t);
-  const availabilityPill = availabilityPillOf(ep, t);
+  const availabilityPill = availabilityPillOf(ep, t, today);
   const time = formatAirTime(ep.airDate);
 
   return (
-    <div className="fc-scryer-event-card">
+    <div className="fc-scryer-event-card max-sm:[.is-month_&]:pr-0.5! max-sm:[.is-month_&]:pl-1!">
       <div className="fc-scryer-event-title-row">
         <span
           role="img"
-          aria-label={ep.monitored ? "Monitored" : "Unmonitored"}
-          className={`fc-scryer-event-monitoring-icon${
+          aria-label={t(
+            ep.monitored ? "search.monitored" : "search.unmonitored",
+          )}
+          className={`fc-scryer-event-monitoring-icon ${PHONE_MONTH_ICON_CLASS}${
             ep.monitored ? " is-monitored" : " is-unmonitored"
           }`}
         >
@@ -424,24 +454,34 @@ function EpisodeTile({ ep }: { ep: CalendarEpisodeItem }) {
             <EyeOff aria-hidden="true" />
           )}
         </span>
-        <div className="fc-scryer-event-title">{ep.titleName}</div>
+        <div className={`fc-scryer-event-title ${PHONE_MONTH_TITLE_CLASS}`}>
+          {ep.titleName}
+        </div>
       </div>
       {badge || availabilityPill || time ? (
         <div className="fc-scryer-event-meta">
           {badge ? (
-            <span className="fc-scryer-event-badge">{badge}</span>
+            <span className={`fc-scryer-event-badge ${PHONE_BADGE_CLASS}`}>
+              {badge}
+            </span>
           ) : null}
           {ep.airDateEstimated ? (
-            <span className="fc-scryer-event-badge">
+            <span className={`fc-scryer-event-badge ${PHONE_BADGE_CLASS}`}>
               {t("settings.movieAvailability.estimated")}
             </span>
           ) : null}
           {availabilityPill ? (
-            <span className="fc-scryer-event-badge">
+            <span
+              className={`fc-scryer-event-badge ${PHONE_BADGE_CLASS}${airStateClass(availabilityPill)}`}
+            >
               {availabilityPill.label}
             </span>
           ) : null}
-          {time ? <span className="fc-scryer-event-time">{time}</span> : null}
+          {time ? (
+            <span className="fc-scryer-event-time max-sm:text-[11px]!">
+              {time}
+            </span>
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -490,6 +530,7 @@ export function CalendarEventHoverCard({
   onMouseLeave: () => void;
 }) {
   const t = useTranslate();
+  const today = useLocalDay();
   const { episode, anchor } = preview;
   const [failedImages, setFailedImages] = useState<string[]>([]);
   const cardRef = useRef<HTMLElement | null>(null);
@@ -515,7 +556,9 @@ export function CalendarEventHoverCard({
     ? "MOVIE"
     : episode.titleFacet === "anime"
       ? "ANIME"
-      : "SERIES";
+      : episode.titleFacet === "series"
+        ? "SERIES"
+        : "neutral";
   const gap = 12;
   const viewportPadding = 12;
   const width = Math.min(
@@ -540,7 +583,7 @@ export function CalendarEventHoverCard({
     ),
   );
   const badge = formatEpisodeBadge(episode, t);
-  const availabilityPill = availabilityPillOf(episode, t);
+  const availabilityPill = availabilityPillOf(episode, t, today);
   // A run lists all of its episodes once any of them has details of its own.
   const runHasDetails = episode.run?.some(
     (ep) =>
@@ -554,7 +597,7 @@ export function CalendarEventHoverCard({
     <aside
       ref={cardRef}
       role="dialog"
-      aria-label={`Watch options for ${episode.titleName}`}
+      aria-label={t("calendar.watchOptionsFor", { title: episode.titleName })}
       className={`fc-scryer-hover-card${isMovie ? " is-movie" : " is-episode"}`}
       style={{ left, top, width }}
       onMouseEnter={onMouseEnter}
@@ -583,16 +626,20 @@ export function CalendarEventHoverCard({
       </div>
       <div className="fc-scryer-hover-card-copy">
         <div className="fc-scryer-hover-card-badges">
-          <span className="fc-scryer-hover-card-meta-badge">
-            {FACET_LABELS[episode.titleFacet]
-              ? t(FACET_LABELS[episode.titleFacet])
-              : episode.titleFacet}
-          </span>
+          {episode.titleFacet ? (
+            <span className="fc-scryer-hover-card-meta-badge">
+              {FACET_LABELS[episode.titleFacet]
+                ? t(FACET_LABELS[episode.titleFacet])
+                : episode.titleFacet}
+            </span>
+          ) : null}
           {badge ? (
             <span className="fc-scryer-hover-card-meta-badge">{badge}</span>
           ) : null}
           {availabilityPill ? (
-            <span className="fc-scryer-hover-card-meta-badge">
+            <span
+              className={`fc-scryer-hover-card-meta-badge${airStateClass(availabilityPill)}`}
+            >
               {availabilityPill.label}
             </span>
           ) : null}
@@ -896,7 +943,7 @@ export function CalendarView({
 
   const renderDayHeaderContent = useCallback(
     (arg: DayHeaderInfo) => (
-      <span className="fc-scryer-header-label">{arg.text}</span>
+      <span className="fc-scryer-header-label max-sm:text-xs">{arg.text}</span>
     ),
     [],
   );
@@ -912,7 +959,9 @@ export function CalendarView({
 
     return (
       <div className="fc-scryer-day-chip">
-        <span className="fc-scryer-day-pill">{arg.dayNumberText}</span>
+        <span className="fc-scryer-day-pill max-sm:text-xs!">
+          {arg.dayNumberText}
+        </span>
       </div>
     );
   }, []);
@@ -951,7 +1000,7 @@ export function CalendarView({
 
   const renderMoreLinkContent = useCallback(
     (arg: MoreLinkInfo) => (
-      <span className="fc-scryer-more-link-text">
+      <span className="fc-scryer-more-link-text max-sm:text-[11px]">
         {isMobile ? `+${arg.num}` : `+${arg.num} ${t("uiText.more")}`}
       </span>
     ),
@@ -1116,7 +1165,7 @@ export function CalendarView({
               locale={t("calendar.locale")}
               initialView={initialCalendarView}
               initialDate={initialCalendarDate}
-              headerToolbarClass="fc-scryer-header-toolbar"
+              headerToolbarClass="fc-scryer-header-toolbar max-sm:mb-0!"
               toolbarSectionClass="fc-scryer-toolbar-section"
               toolbarTitleClass="fc-scryer-toolbar-title"
               buttonClass={calendarButtonClass}
@@ -1134,11 +1183,11 @@ export function CalendarView({
               dayCellTopContent={renderDayCellContent}
               dayCellTopClass="fc-scryer-day-cell-top"
               dayCellTopInnerClass="fc-scryer-day-cell-top-inner"
-              dayCellInnerClass="fc-scryer-day-cell-inner"
+              dayCellInnerClass="fc-scryer-day-cell-inner max-sm:mx-0! max-sm:px-0.5!"
               dayCellBottomClass="fc-scryer-day-cell-bottom"
               dayCellClass={dayCellClass}
               moreLinkClick={handleMoreLinkClick}
-              moreLinkClass="fc-scryer-more-link"
+              moreLinkClass="fc-scryer-more-link max-sm:px-1.5!"
               moreLinkContent={renderMoreLinkContent}
               buttonGroupClass="fc-scryer-button-group"
               buttons={calendarButtons}

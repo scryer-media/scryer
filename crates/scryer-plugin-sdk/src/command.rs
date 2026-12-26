@@ -19,11 +19,11 @@ use crate::{
     PluginDownloadClientStatus, PluginDownloadItem, PluginDownloadScopedListRequest,
     PluginDownloadScopedListResponse, PluginDownloadScopedRecentCompletedRequest,
     PluginNotificationRequest, PluginNotificationResponse, PluginResult, PluginSearchRequest,
-    PluginSearchResponse, SubtitlePluginDownloadRequest, SubtitlePluginDownloadResponse,
-    SubtitlePluginGenerateRequest, SubtitlePluginGenerateResponse, SubtitlePluginSearchRequest,
-    SubtitlePluginSearchResponse, SubtitlePluginValidateConfigRequest,
-    SubtitlePluginValidateConfigResponse, SubtitleSyncPluginProcessRequest,
-    SubtitleSyncPluginProcessResponse,
+    PluginSearchResponse, SubtitlePluginCleanupRequest, SubtitlePluginCleanupResponse,
+    SubtitlePluginDownloadRequest, SubtitlePluginDownloadResponse, SubtitlePluginGenerateRequest,
+    SubtitlePluginGenerateResponse, SubtitlePluginSearchRequest, SubtitlePluginSearchResponse,
+    SubtitlePluginValidateConfigRequest, SubtitlePluginValidateConfigResponse,
+    SubtitleSyncPluginProcessRequest, SubtitleSyncPluginProcessResponse,
 };
 
 /// WebAssembly custom section which opts an artifact into the native command ABI.
@@ -189,8 +189,14 @@ pub struct LoginCaptchaRequest {
     pub challenge_type: String,
     /// The image's media type, as the tracker sent it.
     pub content_type: String,
-    /// The image bytes, standard base64.
+    /// The image bytes, standard base64. Empty when `held_image` names them.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub image_data: String,
+    /// The image as a payload the host holds, in place of `image_data`. Only
+    /// for an indexer that declares
+    /// [`host_held_payload`](crate::IndexerCapabilities::host_held_payload).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held_image: Option<u32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -296,6 +302,9 @@ pub enum PluginSubtitleCommand {
     /// UTF-8 JSON. Adding the operation here therefore needs no WIT revision,
     /// no new world, and no new component host.
     Sync(SubtitleSyncPluginProcessRequest),
+    /// Repair recognition errors in a text subtitle. Sent only to a plugin
+    /// whose capabilities set `supports_text_cleanup`. Added in SDK 3.23.0.
+    Cleanup(SubtitlePluginCleanupRequest),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -309,6 +318,8 @@ pub enum PluginSubtitleCommandResult {
     /// [`PluginResult`] every other operation uses so a catalog-only provider
     /// asked to align can refuse in-band rather than by trapping.
     Sync(PluginResult<SubtitleSyncPluginProcessResponse>),
+    /// The answer to [`PluginSubtitleCommand::Cleanup`].
+    Cleanup(PluginResult<SubtitlePluginCleanupResponse>),
 }
 
 /// List-provider operations. The member credential, when one is needed,

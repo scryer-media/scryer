@@ -40,12 +40,20 @@ pub struct LibrarySettingsOverrideDraft {
     pub nfo_write_on_import: Option<bool>,
     pub plexmatch_write_on_import: Option<bool>,
     pub import_mode: Option<ImportMode>,
+    /// What deleting a file does to monitoring; `None` inherits the facet's.
+    pub after_file_delete: Option<AfterFileDelete>,
     pub set_permissions_linux: Option<bool>,
     pub file_chmod: Option<String>,
     pub folder_chmod: Option<String>,
     pub chown_group: Option<String>,
-    pub indexer_routing: Option<Vec<IndexerRoutingSettingsEntry>>,
-    pub download_client_routing: Option<Vec<DownloadClientRoutingSettingsEntry>>,
+    /// Indexer routing override: `None` keeps the stored rules,
+    /// `Some(None)` or an empty list clears them so the library inherits its
+    /// catalog's, and a list replaces them.
+    pub indexer_routing: Option<Option<Vec<IndexerRoutingSettingsEntry>>>,
+    /// Download-client routing override: `None` keeps the stored rules,
+    /// `Some(None)` clears them so the library inherits its catalog's, and a
+    /// list replaces them.
+    pub download_client_routing: Option<Option<Vec<DownloadClientRoutingSettingsEntry>>>,
     /// Movie availability gate overrides; an unset field inherits the Movie
     /// facet value. Valid only for Movie libraries.
     pub movie_availability: MovieAvailabilityOverrides,
@@ -116,6 +124,8 @@ pub struct LibrarySettings {
     pub plexmatch_write_on_import: Option<bool>,
     pub import_mode_override: Option<ImportMode>,
     pub import_mode: ImportMode,
+    pub after_file_delete_override: Option<AfterFileDelete>,
+    pub after_file_delete: AfterFileDelete,
     pub set_permissions_linux_override: Option<bool>,
     pub set_permissions_linux: bool,
     pub file_chmod_override: Option<String>,
@@ -145,7 +155,7 @@ fn download_client_routing_payload(
     for (index, entry) in entries.into_iter().enumerate() {
         let client_id = entry.client_id.trim();
         if client_id.is_empty() {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::DOWNLOAD_CLIENT_ROUTING_ENTRY_REQUIRES_CLIENT_ID, "download client routing entry requires client_id".to_string()));
+            return Err(AppError::validation_refused(crate::SettingsReason::DownloadClientRoutingEntryRequiresClientId, "download client routing entry requires client_id".to_string()));
         }
 
         payload.insert(
@@ -216,7 +226,7 @@ fn normalize_download_client_routing_settings_entry(
 ) -> AppResult<DownloadClientRoutingSettingsEntry> {
     let client_id = entry.client_id.trim().to_string();
     if client_id.is_empty() {
-        return Err(AppError::validation_refused(crate::error_reasons::settings::DOWNLOAD_CLIENT_ROUTING_ENTRY_REQUIRES_CLIENT_ID, "download client routing entry requires client_id".to_string()));
+        return Err(AppError::validation_refused(crate::SettingsReason::DownloadClientRoutingEntryRequiresClientId, "download client routing entry requires client_id".to_string()));
     }
 
     Ok(DownloadClientRoutingSettingsEntry {
@@ -237,7 +247,7 @@ fn indexer_routing_payload(
     for entry in entries {
         let indexer_id = entry.indexer_id.trim();
         if indexer_id.is_empty() {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::INDEXER_ROUTING_ENTRY_REQUIRES_INDEXER_ID, "indexer routing entry requires indexer_id".to_string()));
+            return Err(AppError::validation_refused(crate::SettingsReason::IndexerRoutingEntryRequiresIndexerId, "indexer routing entry requires indexer_id".to_string()));
         }
 
         let categories = entry
@@ -538,7 +548,7 @@ impl AppUseCase {
                 Some(scope_id.to_string()),
                 serde_json::Value::Object(payload).to_string(),
                 SETTINGS_SOURCE_TYPED_GRAPHQL,
-                (!actor.is_system_execution_actor()).then(|| actor.id.clone()),
+                crate::WorkOwner::of(actor).user_id().map(str::to_string),
             )
             .await?;
 
@@ -567,7 +577,8 @@ impl AppUseCase {
             .await?;
 
         let mut changed = false;
-        for scope_id in ["movie", "series", "anime"] {
+        for definition in crate::facet_definitions() {
+            let scope_id = definition.id;
             let current = self.load_download_client_routing_json(scope_id).await?;
             let mut payload = current
                 .as_deref()
@@ -593,7 +604,7 @@ impl AppUseCase {
                     Some(scope_id.to_string()),
                     serde_json::Value::Object(payload).to_string(),
                     "admin_graphql",
-                    (!actor.is_system_execution_actor()).then(|| actor.id.clone()),
+                    crate::WorkOwner::of(actor).user_id().map(str::to_string),
                 )
                 .await?;
             changed = true;
@@ -619,7 +630,7 @@ impl AppUseCase {
         self.ensure_indexer_routing_entry_for_indexer_internal(
             indexer_id,
             "admin_graphql",
-            (!actor.is_system_execution_actor()).then(|| actor.id.clone()),
+            crate::WorkOwner::of(actor).user_id().map(str::to_string),
         )
         .await
     }
@@ -634,10 +645,11 @@ impl AppUseCase {
         let _routing = self.runtime.integrations.routing_settings_write_lock.lock().await;
         let indexer_id = indexer_id.trim();
         if indexer_id.is_empty() {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::INDEXER_ROUTING_ENTRY_REQUIRES_INDEXER_ID, "indexer routing entry requires indexer_id".to_string()));
+            return Err(AppError::validation_refused(crate::SettingsReason::IndexerRoutingEntryRequiresIndexerId, "indexer routing entry requires indexer_id".to_string()));
         }
 
-        for scope_id in ["movie", "series", "anime"] {
+        for definition in crate::facet_definitions() {
+            let scope_id = definition.id;
             let current = self
                 .read_setting_string_value(INDEXER_ROUTING_SETTINGS_KEY, Some(scope_id))
                 .await?;
@@ -704,7 +716,8 @@ impl AppUseCase {
             return Ok(());
         }
 
-        for scope_id in ["movie", "series", "anime"] {
+        for definition in crate::facet_definitions() {
+            let scope_id = definition.id;
             let Some(raw_json) = self
                 .read_setting_string_value(INDEXER_ROUTING_SETTINGS_KEY, Some(scope_id))
                 .await?
@@ -800,7 +813,7 @@ impl AppUseCase {
         for entry in entries {
             let indexer_id = entry.indexer_id.trim();
             if indexer_id.is_empty() {
-                return Err(AppError::validation_refused(crate::error_reasons::settings::INDEXER_ROUTING_ENTRY_REQUIRES_INDEXER_ID, "indexer routing entry requires indexer_id".to_string()));
+                return Err(AppError::validation_refused(crate::SettingsReason::IndexerRoutingEntryRequiresIndexerId, "indexer routing entry requires indexer_id".to_string()));
             }
 
             let categories = entry
@@ -829,7 +842,7 @@ impl AppUseCase {
                 Some(scope_id.to_string()),
                 serde_json::Value::Object(payload).to_string(),
                 SETTINGS_SOURCE_TYPED_GRAPHQL,
-                (!actor.is_system_execution_actor()).then(|| actor.id.clone()),
+                crate::WorkOwner::of(actor).user_id().map(str::to_string),
             )
             .await?;
 
@@ -882,7 +895,8 @@ impl AppUseCase {
         let _routing = self.runtime.integrations.routing_settings_write_lock.lock().await;
         const NORMALIZE_SOURCE: &str = "startup_normalize_routing";
 
-        for scope_id in ["movie", "series", "anime"] {
+        for definition in crate::facet_definitions() {
+            let scope_id = definition.id;
             if let Some(raw_json) = self.load_download_client_routing_json(scope_id).await?
                 && let Some(mut payload) = parse_json_object(&raw_json)
             {
@@ -916,7 +930,8 @@ impl AppUseCase {
             }
         }
 
-        for scope_id in ["movie", "series", "anime"] {
+        for definition in crate::facet_definitions() {
+            let scope_id = definition.id;
             if let Some(raw_json) = self
                 .read_setting_string_value(INDEXER_ROUTING_SETTINGS_KEY, Some(scope_id))
                 .await?
@@ -982,9 +997,9 @@ impl AppUseCase {
     pub async fn flip_explicit_remove_failed_defaults(&self) -> AppResult<usize> {
         const MIGRATION_SOURCE: &str = "startup_remove_failed_default_flip";
 
-        let mut scope_ids = ["movie", "series", "anime"]
-            .into_iter()
-            .map(str::to_string)
+        let mut scope_ids = crate::facet_definitions()
+            .iter()
+            .map(|definition| definition.id.to_string())
             .collect::<Vec<_>>();
         scope_ids.extend(
             self.services

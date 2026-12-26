@@ -3211,6 +3211,7 @@ fn infer_release_group_for_candidate(
                         && bit_depth_suffix(tokens, index)
                 })
                 && !closing_paren_word_without_tags(tokens, g)
+                && !closing_paren_of_untagged_episode_title(state, tokens, g)
                 && !groups::cjk_note_group(raw_input, g)
         })
         // `[X & Y]` reads `&` as ` and `; the group keeps single spaces.
@@ -3280,6 +3281,101 @@ fn closing_paren_word_without_tags(tokens: &[Token], group: &str) -> bool {
         })
         .unwrap_or(false)
         && !name_has_technical_tag(tokens)
+}
+
+/// `Show (2000) S01E04 Original Name (Translated Name)`: in a
+/// single-episode name, a parenthesis closing the name, after episode-title
+/// words that follow the episode marker, with no tag (quality, source,
+/// codec, language, edition and the like) after the marker, is part of the
+/// episode title, not a group. A parenthesis straight after the marker
+/// (`Show - 01 (Group)`) or after a tag stays a group, and so does a known
+/// release group, and so does one after a name that already holds a
+/// bracketed part (`Title (Part 1) (Group)`). Season packs and movies are
+/// never read this way.
+fn closing_paren_of_untagged_episode_title(
+    state: &ParseState,
+    tokens: &[Token],
+    group: &str,
+) -> bool {
+    let single_episode = match &state.identity {
+        ReleaseIdentity::StandardEpisodeIdentity {
+            episode_numbers, ..
+        } => episode_numbers.len() == 1,
+        ReleaseIdentity::AbsoluteIdentity {
+            absolute_episode_numbers,
+            ..
+        } => absolute_episode_numbers.len() == 1,
+        _ => false,
+    };
+    if !single_episode
+        || crate::convention::groups::known_groups()
+            .contains_key(&crate::convention::groups::fold_known_key(group))
+    {
+        return false;
+    }
+    // A file name's extension follows the parenthesis as its own token.
+    let tokens = match tokens.split_last() {
+        Some((ext, head))
+            if ext.bracket_depth == 0
+                && crate::convention::groups::strip_media_extension(&format!("x.{}", ext.raw))
+                    == "x" =>
+        {
+            head
+        }
+        _ => tokens,
+    };
+    let Some(last) = tokens.last() else {
+        return false;
+    };
+    if last.bracket_depth != 1 || last.group_id.is_none() {
+        return false;
+    }
+    let Some(marker) = state.identity_token_mask.ones().next_back() else {
+        return false;
+    };
+    // The closing parenthesis's own tokens, and the pick must be exactly them.
+    let paren_start = tokens
+        .iter()
+        .rposition(|token| token.group_id != last.group_id)
+        .map_or(0, |index| index + 1);
+    // Compared on letters and digits alone, so `(Part-One)` and `(Pt. 1)`
+    // match their tokens however the parenthesis was split.
+    let fold = |text: &str| {
+        text.chars()
+            .filter(|c| c.is_alphanumeric())
+            .flat_map(char::to_lowercase)
+            .collect::<String>()
+    };
+    let paren_text = tokens[paren_start..]
+        .iter()
+        .map(|token| fold(&token.raw))
+        .collect::<String>();
+    if paren_start <= marker || paren_text.is_empty() || fold(group) != paren_text {
+        return false;
+    }
+    let between = marker + 1..paren_start;
+    if between
+        .clone()
+        .any(|index| state.metadata_token_mask.contains(index))
+    {
+        return false;
+    }
+    // A bracketed part already between the marker and the closing
+    // parenthesis (`Title (Part 1) (Group)`) carries the title's own
+    // parenthesis, so the closing one stays a group.
+    if tokens[between.clone()]
+        .iter()
+        .any(|token| token.bracket_depth > 0)
+    {
+        return false;
+    }
+    let titled = tokens[between].iter().any(|token| token.bracket_depth == 0);
+    titled
+        && crate::convention::with_input(|input| {
+            Some(crate::convention::groups::strip_media_extension(input.trim()).ends_with(')'))
+        })
+        .unwrap_or(false)
+        && !name_has_technical_tag(&tokens[marker + 1..])
 }
 
 fn bare_last_word_without_tags(tokens: &[Token], group: &str) -> bool {
@@ -11147,10 +11243,116 @@ fn previous_numeric_token_is_context_title(
     if parse_numeric_token(previous.normalized.as_str()).is_none() {
         return false;
     }
-    context
-        .aliases
-        .iter()
-        .any(|alias| alias.tokens.len() == 1 && alias.tokens[0] == previous.normalized)
+    // The whole name has to stand right before the number: a name that only
+    // shares its closing number says nothing about this one. A longer name
+    // also needs a spaced separator: `Name 7-12` is a range of `Name`.
+    let spaced = tokens
+        .get(index)
+        .is_some_and(|token| token.separator_before_has_space);
+    context.aliases.iter().any(|alias| {
+        !alias.tokens.is_empty()
+            && (spaced || alias.tokens.len() == 1)
+            && index
+                .checked_sub(alias.tokens.len())
+                .and_then(|start| tokens.get(start..index))
+                .is_some_and(|written| {
+                    written
+                        .iter()
+                        .map(|token| &token.normalized)
+                        .eq(alias.tokens.iter())
+                })
+    })
+}
+
+#[cfg(test)]
+mod number_ending_name_tests {
+    use super::*;
+
+    fn number_at(raw: &str, index: usize, name: &str) -> Option<(Vec<u32>, Option<u32>)> {
+        let context = build_context_index(&ReleaseParseContext {
+            facet_hint: ContextFacetHint::Anime,
+            title: crate::ContextTitle {
+                name: name.to_string(),
+            },
+            aliases: Vec::new(),
+            known_years: Vec::new(),
+            imdb_ids: Vec::new(),
+            episodes: Vec::new(),
+        });
+        parse_anime_absolute_at(&crate::lex::lex_lossless(raw).tokens, index, &context)
+    }
+
+    #[test]
+    fn the_number_after_a_whole_known_name_is_the_episode() {
+        for (raw, index, name) in [
+            ("1978 - 01 [1080p]", 1, "1978"),
+            ("Harbor 1978 - 01 [1080p]", 2, "Harbor 1978"),
+            ("Harbor Watch 1978 - 01 [1080p]", 3, "Harbor Watch 1978"),
+            ("Harbor Watch 0080 - 01 [1080p]", 3, "Harbor Watch 0080"),
+        ] {
+            assert_eq!(number_at(raw, index, name), Some((vec![1], None)), "{raw}");
+            // The number of the name itself is no episode.
+            assert_eq!(number_at(raw, index - 1, name), None, "{raw}");
+        }
+    }
+
+    /// A tight hyphen after a number is a range, even when the number also
+    /// closes a longer known name. A name that is only a number has no such
+    /// shorter reading.
+    #[test]
+    fn a_tight_range_after_a_known_name_stays_a_range() {
+        let absolutes = |raw: &str, name: &str, alias: Option<&str>| {
+            crate::best_parse_for_target(
+                raw,
+                &ReleaseParseContext {
+                    facet_hint: ContextFacetHint::Anime,
+                    title: crate::ContextTitle {
+                        name: name.to_string(),
+                    },
+                    aliases: alias
+                        .into_iter()
+                        .map(|name| crate::ContextAlias {
+                            name: name.to_string(),
+                            season: None,
+                        })
+                        .collect(),
+                    known_years: Vec::new(),
+                    imdb_ids: Vec::new(),
+                    episodes: Vec::new(),
+                },
+            )
+            .episode
+            .expect(raw)
+            .absolute_episode_numbers
+        };
+        let alias = Some("Harbor Watch 7");
+        for raw in ["Harbor Watch 7-12", "[Grp] Harbor Watch 7-12 [1080p]"] {
+            assert_eq!(
+                absolutes(raw, "Harbor Watch", alias),
+                vec![7, 8, 9, 10, 11, 12],
+                "{raw}"
+            );
+        }
+        assert_eq!(
+            absolutes("Harbor Watch 7 - 12", "Harbor Watch", alias),
+            vec![12]
+        );
+        assert_eq!(absolutes("1978-01 [1080p]", "1978", None), vec![1]);
+    }
+
+    #[test]
+    fn a_number_after_another_name_stays_unread() {
+        let raw = "Harbor Watch 1978 - 01 [1080p]";
+        for name in [
+            "Copper Lantern",
+            "Harbor Watch",
+            "Tower Watch 1978",
+            "The Harbor Watch 1978",
+            "Harbor Watch 1979",
+        ] {
+            assert_eq!(number_at(raw, 3, name), None, "{name}");
+        }
+    }
 }
 
 pub(crate) fn parse_special_kind(token: &str) -> Option<ParsedSpecialKind> {

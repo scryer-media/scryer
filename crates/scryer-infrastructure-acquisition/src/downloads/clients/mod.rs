@@ -18,8 +18,8 @@ use quick_xml::Reader;
 use quick_xml::events::Event;
 use scryer_application::disk::{Disk, Open, Remove};
 use scryer_application::{
-    AppError, AppResult, DownloadClientAddRequest, ResolvedDownloadArtifact, StagedNzbRef,
-    StagedNzbStore, enforce_nzb_category_gate,
+    AppError, AppResult, ArtifactBytes, DownloadClientAddRequest, ResolvedDownloadArtifact,
+    StagedNzbRef, StagedNzbStore, enforce_nzb_category_gate,
 };
 use scryer_domain::MediaFacet;
 use serde_json::{Value, json};
@@ -224,7 +224,7 @@ fn parse_download_client_config_json(raw: &str) -> AppResult<Value> {
     if trimmed.is_empty() {
         return Ok(json!({}));
     }
-    serde_json::from_str::<Value>(trimmed).map_err(|error| {
+    scryer_codec::json::from_str::<Value>(trimmed).map_err(|error| {
         AppError::validation_refused(
             crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_CONFIG_INVALID,
             format!("invalid download client config JSON: {error}"),
@@ -338,6 +338,15 @@ impl StagedNzbLease {
     }
 }
 
+/// A download-client reply body as text, the way reading it with reqwest's
+/// `text()` always has in this build (reqwest without its `charset`
+/// feature): invalid UTF-8 is replaced, never refused, and a declared
+/// Content-Type charset is not consulted. A valid body is not copied.
+fn reply_text(bytes: Vec<u8>) -> String {
+    String::from_utf8(bytes)
+        .unwrap_or_else(|error| String::from_utf8_lossy(error.as_bytes()).into_owned())
+}
+
 pub fn extract_i64_value(value: Option<&Value>) -> Option<i64> {
     value.and_then(|value| {
         value.as_i64().or_else(|| {
@@ -435,16 +444,16 @@ fn is_nzb_root_name(name: &str) -> bool {
 }
 
 struct MpscChunkReader {
-    receiver: tokio::sync::mpsc::Receiver<Vec<u8>>,
-    current: Cursor<Vec<u8>>,
+    receiver: tokio::sync::mpsc::Receiver<ArtifactBytes>,
+    current: Cursor<ArtifactBytes>,
     closed: bool,
 }
 
 impl MpscChunkReader {
-    fn new(receiver: tokio::sync::mpsc::Receiver<Vec<u8>>) -> Self {
+    fn new(receiver: tokio::sync::mpsc::Receiver<ArtifactBytes>) -> Self {
         Self {
             receiver,
-            current: Cursor::new(Vec::new()),
+            current: Cursor::new(ArtifactBytes::new()),
             closed: false,
         }
     }
@@ -535,7 +544,7 @@ fn validate_nzb_reader<R: BufRead>(mut reader: Reader<R>) -> AppResult<Reader<R>
             | Ok(Event::PI(_))
             | Ok(Event::DocType(_)) => {}
             Ok(Event::Text(text)) if !saw_root => {
-                let text = quick_xml::escape::unescape(text.as_ref()).map_err(|err| {
+                let text = scryer_codec::xml::unescape(text.as_ref()).map_err(|err| {
                     AppError::validation_refused(
                         crate::error_reasons::ACQUISITION_NZB_TEXT_DECODE_FAILED,
                         format!("nzb XML text decode failed: {err}"),
@@ -594,6 +603,10 @@ fn validate_nzb_reader<R: BufRead>(mut reader: Reader<R>) -> AppResult<Reader<R>
             }
             Ok(_) => {}
             Err(error) => {
+                let error = scryer_codec::xml::XmlError::from_quick_xml(
+                    error,
+                    Some(reader.error_position()),
+                );
                 return Err(AppError::validation_refused(
                     crate::error_reasons::ACQUISITION_NZB_XML_INVALID,
                     format!("nzb download payload was not valid xml: {error}"),
@@ -604,8 +617,12 @@ fn validate_nzb_reader<R: BufRead>(mut reader: Reader<R>) -> AppResult<Reader<R>
     }
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "streamed NZB validation: the NZB flows through the staging channel and is never held whole in memory"
+)]
 fn stream_validate_and_compress_nzb(
-    receiver: tokio::sync::mpsc::Receiver<Vec<u8>>,
+    receiver: tokio::sync::mpsc::Receiver<ArtifactBytes>,
     output_path: &Path,
 ) -> AppResult<()> {
     let source = MpscChunkReader::new(receiver);
@@ -674,7 +691,7 @@ pub async fn stage_nzb_from_bytes(
     title_id: Option<&str>,
     expected_facet: Option<&MediaFacet>,
     cancellation: &tokio_util::sync::CancellationToken,
-    bytes: Vec<u8>,
+    bytes: ArtifactBytes,
 ) -> AppResult<StagedNzbLease> {
     if cancellation.is_cancelled() {
         return Err(AppError::TemporaryUnavailable {
@@ -717,7 +734,7 @@ pub async fn stage_nzb_from_bytes(
     let partial_path = pending.partial_path.clone();
     let raw_size_bytes = bytes.len() as u64;
     let stage_result = async {
-        let (validator_tx, validator_rx) = tokio::sync::mpsc::channel::<Vec<u8>>(1);
+        let (validator_tx, validator_rx) = tokio::sync::mpsc::channel::<ArtifactBytes>(1);
         let validator_path = partial_path.clone();
         let validator_task = tokio::task::spawn_blocking(move || {
             stream_validate_and_compress_nzb(validator_rx, &validator_path)
@@ -771,7 +788,7 @@ pub async fn resolve_staged_nzb_for_request(
     }
 
     let Some(ResolvedDownloadArtifact::Nzb { bytes, .. }) =
-        request.resolved_download_artifact.clone()
+        request.resolved_download_artifact.as_ref()
     else {
         return Err(AppError::DownloadSubmitUnavailable(
             "The indexer did not stage this NZB before it reached a download client.".into(),
@@ -789,11 +806,23 @@ pub async fn resolve_staged_nzb_for_request(
         Some(&request.title.id),
         request.search_facet.as_ref().or(Some(&request.title.facet)),
         &tokio_util::sync::CancellationToken::new(),
-        bytes,
+        bytes.clone(),
     )
     .await?;
     staged.self_staged = true;
     Ok(staged)
+}
+
+/// An integer field of a download-client reply: a JSON integer, or a
+/// trimmed string holding one.
+fn lenient_i64(value: Option<&scryer_codec::json::lenient::Scalar<'_>>) -> Option<i64> {
+    value?.integer(scryer_codec::json::lenient::IntegerRule::NUMBER_OR_TEXT)
+}
+
+/// A numeric field of a download-client reply: any JSON number, or a
+/// trimmed string holding one.
+fn lenient_f64(value: Option<&scryer_codec::json::lenient::Scalar<'_>>) -> Option<f64> {
+    value?.float(scryer_codec::json::lenient::FloatRule::NUMBER_OR_TEXT)
 }
 
 #[cfg(test)]
@@ -840,7 +869,9 @@ mod tests {
         let partial_path = pending.partial_path.clone();
         let raw_nzb = load_real_nzb_fixture_bytes();
         let raw_size_bytes = raw_nzb.len() as u64;
-        let (tx, rx) = tokio::sync::mpsc::channel::<Vec<u8>>(2);
+        use scryer_application::ArtifactBytes;
+
+        let (tx, rx) = tokio::sync::mpsc::channel::<ArtifactBytes>(2);
         let validator = tokio::task::spawn_blocking(move || {
             stream_validate_and_compress_nzb(rx, &partial_path)
         });
@@ -851,7 +882,7 @@ mod tests {
         while offset < raw_nzb.len() {
             let chunk_size = chunk_sizes[chunk_index % chunk_sizes.len()];
             let end = (offset + chunk_size).min(raw_nzb.len());
-            tx.send(raw_nzb[offset..end].to_vec())
+            tx.send(ArtifactBytes::copy_from_slice(&raw_nzb[offset..end]))
                 .await
                 .expect("fixture stream receiver should stay alive");
             offset = end;
@@ -882,6 +913,17 @@ mod tests {
             .expect_err("malformed xml should fail");
 
         assert!(error.to_string().contains("unexpected end of file"));
+    }
+
+    #[test]
+    fn malformed_nzb_xml_names_the_byte_it_stopped_at() {
+        let error = validate_nzb_xml(b"<nzb><file></nzb>").expect_err("mismatched tag");
+        assert!(
+            error
+                .to_string()
+                .contains(" at byte 11: a closing tag does not match the open element"),
+            "{error}"
+        );
     }
 
     #[test]

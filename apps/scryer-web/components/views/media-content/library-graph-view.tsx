@@ -4,7 +4,10 @@ import Graph from "graphology";
 import Sigma, { DEFAULT_STYLES } from "sigma";
 import { sdfRectangle } from "sigma/rendering";
 import { useClient } from "urql";
-import { ArrowUpRight, Undo2 } from "lucide-react";
+import {
+  ArrowUpRight,
+  ArrowLeft,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { LibraryGraphSelectionCard } from "./library-graph-selection-card";
@@ -3973,7 +3976,7 @@ export default function LibraryGraphView({
             onClick={exitFocus}
             className="ml-auto h-7 gap-1.5 rounded-[8px] border-[var(--scry-border2)] bg-[var(--scry-inset)] px-2.5 text-[12px] shadow-none"
           >
-            <Undo2 className="h-3.5 w-3.5" />
+            <ArrowLeft className="h-3.5 w-3.5" />
             {t("libraryGraph.backToOverview")}
           </Button>
         </nav>

@@ -8,6 +8,7 @@ use scryer_application::{AppUseCase, IndexerConfigRepository, SETTINGS_SCOPE_SYS
 use scryer_infrastructure_configuration::settings::{
     quality_profile_store::QualityProfileStore, settings_store::SettingsStore,
 };
+use scryer_infrastructure_datastore::migrations::{MigrationProgress, MigrationStage};
 use scryer_infrastructure_runtime::DatastoreCustomizationStore;
 use scryer_infrastructure_sql::runtime::{SqlArg, SqlRuntime, StoreDatastore};
 
@@ -26,6 +27,7 @@ use super::{
     _0013_indexer_request_accounting as migration_0013,
     _0016_maintenance_show_fact_rearm as migration_0016,
     _0017_empty_duplicate_title_folders as migration_0017,
+    _0026_hidden_subsystems_existing_installs as migration_0026,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -33,6 +35,19 @@ enum MigrationPhase {
     Early,
     ApplicationReady,
     Compatibility,
+    /// Started once the application is ready and left running: startup does
+    /// not wait for it, so the upgrade screen does not count it.
+    Background,
+}
+
+impl MigrationPhase {
+    /// Whether startup waits for the migration before the instance is ready.
+    const fn blocks_startup(self) -> bool {
+        match self {
+            Self::Early | Self::ApplicationReady | Self::Compatibility => true,
+            Self::Background => false,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -71,7 +86,7 @@ const MIGRATIONS: &[MigrationSpec] = &[
     MigrationSpec {
         id: "0005_title_metadata_rehydration_017",
         description: "rehydrate title metadata for the 0.17 upgrade",
-        phase: MigrationPhase::ApplicationReady,
+        phase: MigrationPhase::Background,
         legacy_state_key: Some(migration_0005::TITLE_METADATA_REHYDRATION_017_STATE_KEY),
     },
     MigrationSpec {
@@ -89,7 +104,7 @@ const MIGRATIONS: &[MigrationSpec] = &[
     MigrationSpec {
         id: "0008_title_credits_rehydration_018",
         description: "rehydrate title credits for the 0.18 upgrade",
-        phase: MigrationPhase::ApplicationReady,
+        phase: MigrationPhase::Background,
         legacy_state_key: Some(migration_0008::TITLE_CREDITS_REHYDRATION_018_STATE_KEY),
     },
     MigrationSpec {
@@ -139,49 +154,73 @@ const MIGRATIONS: &[MigrationSpec] = &[
     MigrationSpec {
         id: migration_0017::ID,
         description: "remove the empty title folders an old rename left behind",
-        phase: MigrationPhase::ApplicationReady,
+        phase: MigrationPhase::Background,
         legacy_state_key: None,
     },
     MigrationSpec {
         id: super::_0018_title_folder_recovery::ID,
         description: "recover root title ownership while preserving original files",
-        phase: MigrationPhase::ApplicationReady,
+        phase: MigrationPhase::Background,
         legacy_state_key: None,
     },
     MigrationSpec {
         id: super::_0019_show_tmdb_refresh::ID,
         description: super::_0019_show_tmdb_refresh::DESCRIPTION,
-        phase: MigrationPhase::ApplicationReady,
+        phase: MigrationPhase::Background,
         legacy_state_key: None,
     },
     MigrationSpec {
         id: super::_0020_payload_blob_compression::ID,
         description: super::_0020_payload_blob_compression::DESCRIPTION,
-        phase: MigrationPhase::ApplicationReady,
+        phase: MigrationPhase::Background,
         legacy_state_key: None,
     },
     MigrationSpec {
         id: super::_0021_title_content_ratings_refresh::ID,
         description: super::_0021_title_content_ratings_refresh::DESCRIPTION,
-        phase: MigrationPhase::ApplicationReady,
+        phase: MigrationPhase::Background,
         legacy_state_key: None,
     },
     MigrationSpec {
         id: super::_0022_title_awards_refresh::ID,
         description: super::_0022_title_awards_refresh::DESCRIPTION,
-        phase: MigrationPhase::ApplicationReady,
+        phase: MigrationPhase::Background,
         legacy_state_key: None,
     },
     MigrationSpec {
         id: super::_0023_empty_failed_import_files::ID,
         description: super::_0023_empty_failed_import_files::DESCRIPTION,
-        phase: MigrationPhase::ApplicationReady,
+        phase: MigrationPhase::Background,
         legacy_state_key: None,
     },
     MigrationSpec {
         id: super::_0024_title_artwork_catalog_refresh::ID,
         description: super::_0024_title_artwork_catalog_refresh::DESCRIPTION,
-        phase: MigrationPhase::ApplicationReady,
+        phase: MigrationPhase::Background,
+        legacy_state_key: None,
+    },
+    MigrationSpec {
+        id: super::_0025_rule_history_source_compression::ID,
+        description: super::_0025_rule_history_source_compression::DESCRIPTION,
+        phase: MigrationPhase::Background,
+        legacy_state_key: None,
+    },
+    MigrationSpec {
+        id: migration_0026::ID,
+        description: migration_0026::DESCRIPTION,
+        phase: MigrationPhase::Early,
+        legacy_state_key: None,
+    },
+    MigrationSpec {
+        id: super::_0027_media_file_audio_languages::ID,
+        description: super::_0027_media_file_audio_languages::DESCRIPTION,
+        phase: MigrationPhase::Background,
+        legacy_state_key: None,
+    },
+    MigrationSpec {
+        id: super::_0028_media_analysis_attempt_move::ID,
+        description: super::_0028_media_analysis_attempt_move::DESCRIPTION,
+        phase: MigrationPhase::Background,
         legacy_state_key: None,
     },
 ];
@@ -239,12 +278,16 @@ pub(crate) struct ApplicationMigrator {
     ledger: MigrationLedger,
     applied: HashSet<String>,
     settings: Arc<SettingsStore>,
+    progress: MigrationProgress,
 }
 
 impl ApplicationMigrator {
+    /// Reads which migrations are done and counts the ones startup will wait
+    /// for into `progress`, where the upgrade screen reads them.
     pub(crate) async fn load(
         datastore: StoreDatastore,
         settings: Arc<SettingsStore>,
+        progress: MigrationProgress,
     ) -> Result<Self, String> {
         validate_registry(MIGRATIONS)?;
         let ledger = MigrationLedger { datastore };
@@ -253,8 +296,16 @@ impl ApplicationMigrator {
             ledger,
             applied,
             settings,
+            progress,
         };
         migrator.adopt_legacy_completion_markers().await?;
+        let pending = MIGRATIONS
+            .iter()
+            .filter(|spec| spec.phase.blocks_startup() && !migrator.applied.contains(spec.id))
+            .count();
+        migrator
+            .progress
+            .begin(MigrationStage::Application, pending);
         Ok(migrator)
     }
 
@@ -277,7 +328,7 @@ impl ApplicationMigrator {
                     )
                 })?
                 .and_then(|record| {
-                    serde_json::from_str::<String>(&record.effective_value_json).ok()
+                    scryer_codec::json::from_str::<String>(&record.effective_value_json).ok()
                 });
             if state.as_deref() == Some("completed") {
                 self.ledger.record(*spec, 0).await?;
@@ -304,6 +355,7 @@ impl ApplicationMigrator {
             if self.applied.contains(spec.id) {
                 continue;
             }
+            self.progress.begin_step(spec.description);
             match spec.id {
                 "0001_legacy_history_retention_forever_override" => {
                     let settings = self.settings.clone();
@@ -347,8 +399,17 @@ impl ApplicationMigrator {
                     migration_0016::migrate(&self.ledger.datastore).await?;
                     self.record_success(spec, started).await?;
                 }
+                // Required, not retryable: a start that went on without the
+                // recorded decision could take a new install, set up or given
+                // titles in the meantime, for an old one on the next start.
+                migration_0026::ID => {
+                    let started = Instant::now();
+                    migration_0026::migrate(&self.ledger.datastore, &self.settings).await?;
+                    self.record_success(spec, started).await?;
+                }
                 _ => unreachable!("early migration registry and dispatcher must agree"),
             }
+            self.progress.complete_step();
         }
         Ok(())
     }
@@ -362,9 +423,16 @@ impl ApplicationMigrator {
             .iter()
             .find(|spec| spec.id == super::_0015_proxy_compatibility_020::ID)
             .unwrap();
+        let pending = !self.applied.contains(spec.id);
+        if pending {
+            self.progress.begin_step(spec.description);
+        }
         let started = Instant::now();
         if super::_0015_proxy_compatibility_020::migrate(&datastore, proxies).await? {
             self.record_success(spec, started).await?;
+        }
+        if pending {
+            self.progress.complete_step();
         }
         Ok(())
     }
@@ -387,9 +455,16 @@ impl ApplicationMigrator {
             .iter()
             .find(|spec| spec.id == super::_0014_plugin_components_020::ID)
             .unwrap();
+        let pending = !self.applied.contains(spec.id);
+        if pending {
+            self.progress.begin_step(spec.description);
+        }
         let started = Instant::now();
         if super::_0014_plugin_components_020::migrate(app, &datastore, &store).await? {
             self.record_success(spec, started).await?;
+        }
+        if pending {
+            self.progress.complete_step();
         }
         Ok(())
     }
@@ -408,13 +483,17 @@ impl ApplicationMigrator {
         if let Err(error) = app.resume_pending_title_tag_renames().await {
             tracing::warn!(error = %error, "title tag rename recovery remains pending; retry the tag update after correcting the repository failure");
         }
-        for spec in MIGRATIONS
-            .iter()
-            .copied()
-            .filter(|spec| spec.phase == MigrationPhase::ApplicationReady)
-        {
+        for spec in MIGRATIONS.iter().copied().filter(|spec| {
+            matches!(
+                spec.phase,
+                MigrationPhase::ApplicationReady | MigrationPhase::Background
+            )
+        }) {
             if self.applied.contains(spec.id) {
                 continue;
+            }
+            if spec.phase.blocks_startup() {
+                self.progress.begin_step(spec.description);
             }
             match spec.id {
                 "0002_enhanced_subsync_plugin_016" => {
@@ -545,15 +624,37 @@ impl ApplicationMigrator {
                         super::_0024_title_artwork_catalog_refresh::migrate(&datastore).await
                     }));
                 }
+                super::_0025_rule_history_source_compression::ID => {
+                    let datastore = datastore.clone();
+                    let restore = app.restore_coordinator().clone();
+                    std::mem::drop(self.spawn_retryable(restore, spec, async move {
+                        super::_0025_rule_history_source_compression::migrate(&datastore).await
+                    }));
+                }
+                super::_0027_media_file_audio_languages::ID => {
+                    let datastore = datastore.clone();
+                    let restore = app.restore_coordinator().clone();
+                    std::mem::drop(self.spawn_retryable(restore, spec, async move {
+                        super::_0027_media_file_audio_languages::migrate(&datastore).await
+                    }));
+                }
                 super::_0020_payload_blob_compression::ID => {
                     std::mem::drop(
                         self.spawn_payload_blob_compression(app.restore_coordinator().clone()),
+                    );
+                }
+                super::_0028_media_analysis_attempt_move::ID => {
+                    std::mem::drop(
+                        self.spawn_media_analysis_attempt_move(app.restore_coordinator().clone()),
                     );
                 }
                 // Starts from `spawn_empty_duplicate_title_folder_cleanup`, once
                 // the library roots are reconciled.
                 migration_0017::ID | super::_0018_title_folder_recovery::ID => {}
                 _ => unreachable!("application-ready migration registry and dispatcher must agree"),
+            }
+            if spec.phase.blocks_startup() {
+                self.progress.complete_step();
             }
         }
         Ok(())
@@ -576,6 +677,26 @@ impl ApplicationMigrator {
         let datastore = self.ledger.datastore.clone();
         Some(self.spawn_retryable(restore, spec, async move {
             super::_0020_payload_blob_compression::migrate(&datastore).await
+        }))
+    }
+
+    /// Starts the background move of failed analysis attempts into their own
+    /// table, unless an earlier start already completed it. The receiver
+    /// resolves when the pass ends, whether or not it finished.
+    fn spawn_media_analysis_attempt_move(
+        &self,
+        restore: Arc<scryer_application::RestoreCoordinator>,
+    ) -> Option<tokio::sync::oneshot::Receiver<()>> {
+        let spec = *MIGRATIONS
+            .iter()
+            .find(|spec| spec.id == super::_0028_media_analysis_attempt_move::ID)
+            .unwrap();
+        if self.applied.contains(spec.id) {
+            return None;
+        }
+        let datastore = self.ledger.datastore.clone();
+        Some(self.spawn_retryable(restore, spec, async move {
+            super::_0028_media_analysis_attempt_move::migrate(&datastore).await
         }))
     }
 
@@ -629,6 +750,7 @@ impl ApplicationMigrator {
             ledger: self.ledger.clone(),
             applied: self.applied.clone(),
             settings: self.settings.clone(),
+            progress: self.progress.clone(),
         };
         let previous_version = previous_version.map(str::to_owned);
         restore.spawn_worker(async move {
@@ -768,9 +890,13 @@ mod tests {
         seed_service_setting_definitions(settings.clone())
             .await
             .expect("seed setting definitions");
-        let migrator = ApplicationMigrator::load(services.datastore(), settings.clone())
-            .await
-            .expect("load application migrator");
+        let migrator = ApplicationMigrator::load(
+            services.datastore(),
+            settings.clone(),
+            MigrationProgress::default(),
+        )
+        .await
+        .expect("load application migrator");
         (temp, settings, migrator)
     }
 
@@ -782,6 +908,57 @@ mod tests {
                 .array_windows::<2>()
                 .all(|pair| pair[0].id < pair[1].id)
         );
+    }
+
+    #[tokio::test]
+    async fn the_upgrade_screen_counts_only_the_migrations_startup_waits_for() {
+        let (_temp, settings, migrator) = test_migrator().await;
+        let datastore = migrator.ledger.datastore.clone();
+        let blocking = MIGRATIONS
+            .iter()
+            .copied()
+            .filter(|spec| spec.phase.blocks_startup())
+            .collect::<Vec<_>>();
+        assert_eq!((blocking.len(), MIGRATIONS.len()), (14, 27));
+
+        for spec in &blocking[1..] {
+            migrator.ledger.record(*spec, 0).await.expect("record");
+        }
+        let progress = MigrationProgress::default();
+        let mut migrator =
+            ApplicationMigrator::load(datastore.clone(), settings.clone(), progress.clone())
+                .await
+                .expect("load migrator");
+        let snapshot = progress.snapshot().expect("one migration is pending");
+        assert_eq!(snapshot.stage, MigrationStage::Application);
+        assert_eq!((snapshot.completed, snapshot.total), (0, 1));
+
+        let indexers = Arc::new(
+            scryer_infrastructure_acquisition::indexers::config_store::IndexerConfigStore::new(
+                datastore.clone(),
+                Arc::new(std::sync::RwLock::new(None)),
+            ),
+        );
+        migrator
+            .run_early(
+                indexers,
+                &DatastoreCustomizationStore::new(datastore.clone()),
+            )
+            .await
+            .expect("early migrations");
+        let snapshot = progress.snapshot().expect("the stage has ended");
+        assert_eq!((snapshot.completed, snapshot.total), (1, 1));
+
+        migrator
+            .ledger
+            .record(blocking[0], 0)
+            .await
+            .expect("record");
+        let progress = MigrationProgress::default();
+        ApplicationMigrator::load(datastore, settings, progress.clone())
+            .await
+            .expect("load migrator");
+        assert_eq!(progress.snapshot(), None, "only background work is pending");
     }
 
     #[test]
@@ -817,9 +994,13 @@ mod tests {
                 .contains(spec.id)
         );
 
-        let restarted = ApplicationMigrator::load(migrator.ledger.datastore.clone(), settings)
-            .await
-            .expect("reload application migrator");
+        let restarted = ApplicationMigrator::load(
+            migrator.ledger.datastore.clone(),
+            settings,
+            MigrationProgress::default(),
+        )
+        .await
+        .expect("reload application migrator");
         assert!(restarted.applied.contains(spec.id));
     }
 
@@ -829,9 +1010,13 @@ mod tests {
         let datastore = migrator.ledger.datastore.clone();
 
         // A second process that loaded the ledger before the first claimed it.
-        let mut racing = ApplicationMigrator::load(datastore.clone(), settings.clone())
-            .await
-            .expect("load racing migrator");
+        let mut racing = ApplicationMigrator::load(
+            datastore.clone(),
+            settings.clone(),
+            MigrationProgress::default(),
+        )
+        .await
+        .expect("load racing migrator");
 
         assert!(
             migrator
@@ -859,9 +1044,10 @@ mod tests {
             "the row already existed"
         );
 
-        let mut restarted = ApplicationMigrator::load(datastore, settings)
-            .await
-            .expect("reload application migrator");
+        let mut restarted =
+            ApplicationMigrator::load(datastore, settings, MigrationProgress::default())
+                .await
+                .expect("reload application migrator");
         assert!(
             !restarted
                 .claim_empty_duplicate_title_folder_cleanup(Some("0.21.13"))
@@ -988,6 +1174,64 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_new_install_set_up_after_its_first_start_keeps_the_hidden_default() {
+        let (_temp, settings, mut migrator) = test_migrator().await;
+        let datastore = migrator.ledger.datastore.clone();
+        let indexers = Arc::new(
+            scryer_infrastructure_acquisition::indexers::config_store::IndexerConfigStore::new(
+                datastore.clone(),
+                Arc::new(std::sync::RwLock::new(None)),
+            ),
+        );
+        let plugins = DatastoreCustomizationStore::new(datastore.clone());
+        migrator
+            .run_early(indexers.clone(), &plugins)
+            .await
+            .expect("first start");
+        assert!(
+            migrator
+                .ledger
+                .applied_ids()
+                .await
+                .unwrap()
+                .contains(migration_0026::ID)
+        );
+
+        settings
+            .upsert_setting_value(
+                SETTINGS_SCOPE_SYSTEM,
+                scryer_application::SETUP_COMPLETE_KEY,
+                None,
+                "true",
+                "setup-wizard",
+                None,
+            )
+            .await
+            .expect("complete setup");
+        ApplicationMigrator::load(datastore, settings.clone(), MigrationProgress::default())
+            .await
+            .expect("reload application migrator")
+            .run_early(indexers, &plugins)
+            .await
+            .expect("second start");
+
+        let record = settings
+            .get_setting_with_defaults(
+                SETTINGS_SCOPE_SYSTEM,
+                scryer_application::HIDDEN_SUBSYSTEMS_KEY,
+                None,
+            )
+            .await
+            .expect("read hidden subsystems")
+            .expect("definition is seeded");
+        assert!(!record.has_override());
+        assert_eq!(
+            record.effective_value_json,
+            scryer_application::HIDDEN_SUBSYSTEMS_DEFAULT_JSON
+        );
+    }
+
+    #[tokio::test]
     async fn completed_legacy_marker_is_adopted_without_dispatch() {
         let (temp, settings, migrator) = test_migrator().await;
         drop(migrator);
@@ -1009,9 +1253,10 @@ mod tests {
         )
         .await
         .expect("reopen sqlite services");
-        let restarted = ApplicationMigrator::load(services.datastore(), settings)
-            .await
-            .expect("load application migrator");
+        let restarted =
+            ApplicationMigrator::load(services.datastore(), settings, MigrationProgress::default())
+                .await
+                .expect("load application migrator");
         assert!(
             restarted
                 .applied
@@ -1142,9 +1387,13 @@ mod tests {
         seed_service_setting_definitions(settings.clone())
             .await
             .expect("seed setting definitions");
-        let migrator = ApplicationMigrator::load(services.datastore(), settings.clone())
-            .await
-            .expect("load application migrator");
+        let migrator = ApplicationMigrator::load(
+            services.datastore(),
+            settings.clone(),
+            MigrationProgress::default(),
+        )
+        .await
+        .expect("load application migrator");
         let restore = Arc::new(scryer_application::RestoreCoordinator::default());
         let completion = migrator
             .spawn_payload_blob_compression(restore.clone())
@@ -1162,10 +1411,52 @@ mod tests {
             .execute(services.pool())
             .await
             .expect("drop payload tables");
-        let restarted = ApplicationMigrator::load(services.datastore(), settings)
-            .await
-            .expect("reload application migrator");
+        let restarted =
+            ApplicationMigrator::load(services.datastore(), settings, MigrationProgress::default())
+                .await
+                .expect("reload application migrator");
         assert!(restarted.spawn_payload_blob_compression(restore).is_none());
+    }
+
+    #[tokio::test]
+    async fn attempt_move_records_completion_and_never_runs_again() {
+        use super::super::_0028_media_analysis_attempt_move::{ID, tests as pass};
+
+        let (_temp, services, expected) = pass::seeded().await;
+        let settings = Arc::new(SettingsStore::new(
+            services.datastore(),
+            services.encryption_key_state(),
+        ));
+        seed_service_setting_definitions(settings.clone())
+            .await
+            .expect("seed setting definitions");
+        let migrator = ApplicationMigrator::load(
+            services.datastore(),
+            settings.clone(),
+            MigrationProgress::default(),
+        )
+        .await
+        .expect("load application migrator");
+        let restore = Arc::new(scryer_application::RestoreCoordinator::default());
+        let completion = migrator
+            .spawn_media_analysis_attempt_move(restore.clone())
+            .expect("an unrecorded pass starts");
+        tokio::time::timeout(std::time::Duration::from_mins(1), completion)
+            .await
+            .expect("pass completion must be bounded")
+            .expect("pass completion signal");
+        assert_eq!(pass::stored(&services).await, (expected, 0));
+        assert!(migrator.ledger.applied_ids().await.unwrap().contains(ID));
+
+        let restarted =
+            ApplicationMigrator::load(services.datastore(), settings, MigrationProgress::default())
+                .await
+                .expect("reload application migrator");
+        assert!(
+            restarted
+                .spawn_media_analysis_attempt_move(restore)
+                .is_none()
+        );
     }
 
     #[tokio::test]

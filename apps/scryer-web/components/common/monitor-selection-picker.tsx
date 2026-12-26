@@ -195,7 +195,7 @@ export function MonitorSelectionPicker({
   const client = useClient();
   const normalizedTvdbId = tvdbId.trim();
   const normalizedSmgId = smgId != null && smgId > 0 ? smgId : null;
-  // A TMDB-primary series has no TVDB id: its SMG title id identifies it.
+  // A series TVDB does not have is identified by its SMG title id.
   const seriesIdentityKey = normalizedSmgId
     ? `smg:${normalizedSmgId}`
     : normalizedTvdbId
@@ -414,7 +414,7 @@ export function MonitorSelectionPicker({
           <button
             type="button"
             id={`${idPrefix}-monitor-selection-retry`}
-            className="text-xs font-medium text-[var(--scry-accent-text)] underline underline-offset-2"
+            className="touch-target text-xs font-medium text-[var(--scry-accent-text)] underline underline-offset-2"
             onClick={() => setRetryCount((count) => count + 1)}
           >
             {t("monitorSelection.retry")}
@@ -434,7 +434,7 @@ export function MonitorSelectionPicker({
                   <button
                     type="button"
                     id={`${idPrefix}-monitor-selection-seasons-all`}
-                    className="text-xs font-medium text-[var(--scry-accent-text)] underline underline-offset-2 disabled:opacity-50"
+                    className="touch-target text-xs font-medium text-[var(--scry-accent-text)] underline underline-offset-2 disabled:opacity-50"
                     disabled={disabled}
                     onClick={() =>
                       emit({
@@ -450,7 +450,7 @@ export function MonitorSelectionPicker({
                   <button
                     type="button"
                     id={`${idPrefix}-monitor-selection-seasons-clear`}
-                    className="text-xs font-medium text-[var(--scry-accent-text)] underline underline-offset-2 disabled:opacity-50"
+                    className="touch-target text-xs font-medium text-[var(--scry-accent-text)] underline underline-offset-2 disabled:opacity-50"
                     disabled={disabled}
                     onClick={() => emit({ ...value, seasonNumbers: [] })}
                   >
@@ -495,7 +495,7 @@ export function MonitorSelectionPicker({
                   <button
                     type="button"
                     id={`${idPrefix}-monitor-selection-movies-all`}
-                    className="text-xs font-medium text-[var(--scry-accent-text)] underline underline-offset-2 disabled:opacity-50"
+                    className="touch-target text-xs font-medium text-[var(--scry-accent-text)] underline underline-offset-2 disabled:opacity-50"
                     disabled={disabled}
                     onClick={() =>
                       emit({
@@ -512,7 +512,7 @@ export function MonitorSelectionPicker({
                   <button
                     type="button"
                     id={`${idPrefix}-monitor-selection-movies-clear`}
-                    className="text-xs font-medium text-[var(--scry-accent-text)] underline underline-offset-2 disabled:opacity-50"
+                    className="touch-target text-xs font-medium text-[var(--scry-accent-text)] underline underline-offset-2 disabled:opacity-50"
                     disabled={disabled}
                     onClick={() => emit({ ...value, seriesMovies: [] })}
                   >

@@ -339,6 +339,7 @@ async fn update_rename_settings(
             nfo_write_on_import: None,
             plexmatch_write_on_import: None,
             import_mode: None,
+            after_file_delete: None,
             set_permissions_linux: None,
             file_chmod: None,
             folder_chmod: None,
@@ -792,7 +793,8 @@ async fn an_added_profile_import_onto_mains_file_is_held_not_completed() {
     assert_eq!(
         codes,
         vec![Some(
-            scryer_application::error_reasons::import::DESTINATION_OTHER_QUALITY_PROFILE
+            scryer_application::ImportReason::DestinationOtherQualityProfile
+                .code()
                 .to_string()
         )]
     );
@@ -849,7 +851,7 @@ async fn an_import_for_a_profile_the_title_lacks_is_held() {
     assert_eq!(result.decision, ImportDecision::Skipped, "{result:?}");
     assert_eq!(
         result.reason_code.as_deref(),
-        Some(scryer_application::error_reasons::import::QUALITY_PROFILE_NOT_ON_TITLE)
+        Some(scryer_application::ImportReason::QualityProfileNotOnTitle.code())
     );
     assert!(source.exists());
     assert!(title_files(&ctx, &title).await.is_empty());
@@ -1102,8 +1104,10 @@ async fn a_manual_import_naming_a_profile_the_title_lacks_is_refused() {
     .expect_err("an unknown quality profile is refused");
 
     assert_eq!(
-        error.validation_reason(),
-        Some(scryer_application::error_reasons::import::QUALITY_PROFILE_NOT_ON_TITLE)
+        error
+            .validation_reason()
+            .and_then(scryer_application::ImportReason::parse),
+        Some(scryer_application::ImportReason::QualityProfileNotOnTitle)
     );
     assert!(movie.exists());
     assert!(title_files(&ctx, &title).await.is_empty());
@@ -2647,7 +2651,7 @@ async fn an_unreadable_quality_profile_read_holds_only_titles_with_added_files()
         let item = item_for(path.as_deref().unwrap(), &held_files);
         assert_eq!(
             item.reason_code,
-            scryer_application::RENAME_QUALITY_PROFILE_NAMES_UNAVAILABLE,
+            scryer_application::RenameReason::QualityProfileNamesUnavailable.into(),
             "{item:#?}"
         );
         assert!(item.proposed_path.is_none(), "{item:#?}");
@@ -2656,7 +2660,7 @@ async fn an_unreadable_quality_profile_read_holds_only_titles_with_added_files()
     let item = item_for(other.dest_path.as_deref().unwrap(), &other_files);
     assert_ne!(
         item.reason_code,
-        scryer_application::RENAME_QUALITY_PROFILE_NAMES_UNAVAILABLE,
+        scryer_application::RenameReason::QualityProfileNamesUnavailable.into(),
         "{item:#?}"
     );
     assert!(item.proposed_path.is_some(), "{item:#?}");
@@ -2679,8 +2683,10 @@ async fn a_template_without_the_quality_profile_token_is_refused_while_a_library
     .await
     .expect_err("a template that cannot tell the profiles apart");
     assert_eq!(
-        error.validation_reason(),
-        Some(scryer_application::error_reasons::library::TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED)
+        error
+            .validation_reason()
+            .and_then(scryer_application::LibraryReason::parse),
+        Some(scryer_application::LibraryReason::TemplateQualityProfileTokenRequired)
     );
 
     let saved = update_rename_settings(
@@ -2759,8 +2765,10 @@ async fn adding_a_same_folder_quality_profile_waits_for_a_template_that_names_it
     .await
     .expect_err("the quality profile directly after a dot");
     assert_eq!(
-        error.validation_reason(),
-        Some(scryer_application::error_reasons::library::TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT)
+        error
+            .validation_reason()
+            .and_then(scryer_application::LibraryReason::parse),
+        Some(scryer_application::LibraryReason::TemplateQualityProfileTokenAfterDot)
     );
     update_rename_settings(
         &ctx,

@@ -12,7 +12,8 @@ async fn media_issue_graphql_permissions_and_stale_identity() {
     let app = ctx
         .app
         .with_test_overrides(|builder| builder.with_blocklist_repo(store));
-    let schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone());
+    let schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone())
+        .expect("the schema is valid");
     let admin = app.find_or_create_default_user().await.expect("operator");
     let mut requester = admin.clone();
     requester.authorization = scryer_domain::UserAuthorization {
@@ -29,8 +30,8 @@ async fn media_issue_graphql_permissions_and_stale_identity() {
     };
     let execute = |query, variables, actor: User| {
         schema.execute(
-            async_graphql::Request::new(query)
-                .variables(async_graphql::Variables::from_json(variables))
+            graphql_turbo::Request::new(query)
+                .variables(graphql_turbo::Variables::from_json(variables))
                 .data(actor),
         )
     };
@@ -346,6 +347,16 @@ async fn a_reported_file_is_recycled_or_deleted_outright_by_the_recycle_bin_sett
             std::fs::read(&neighbour).expect("neighbour kept"),
             b"synthetic neighbour"
         );
+        // A replacement is wanted, so the setting that stops monitoring after
+        // a delete, on by default, does not apply here.
+        assert!(
+            ctx.shows
+                .get_episode_by_id(&fixture.episodes[index].id)
+                .await
+                .expect("read the episode")
+                .expect("the episode stays")
+                .monitored
+        );
     }
 }
 
@@ -478,6 +489,7 @@ async fn an_interrupted_permanent_delete_follows_its_receipt_and_the_bin_setting
                 .confirm_media_issue(scryer_application::ConfirmMediaIssue {
                     issue_id: &issue.id,
                     reviewer_user_id: Some(&operator.id),
+                    reviewer_limit: None,
                     remediation: MediaIssueRemediation::RecycleAndSearch,
                     title_id: &issue.title_id,
                     content: &issue.content,
@@ -590,7 +602,8 @@ async fn a_title_manager_can_report_a_file_and_a_viewer_cannot() {
     let app = ctx
         .app
         .with_test_overrides(|builder| builder.with_blocklist_repo(store));
-    let schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone());
+    let schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone())
+        .expect("the schema is valid");
     let operator = app.find_or_create_default_user().await.expect("operator");
     let member = |permissions: &[LibraryPermission]| {
         let mut actor = operator.clone();
@@ -607,12 +620,12 @@ async fn a_title_manager_can_report_a_file_and_a_viewer_cannot() {
     };
     let submit_as = |actor: User, file_id: &str, remediation: &str| {
         schema.execute(
-            async_graphql::Request::new(
+            graphql_turbo::Request::new(
                 "mutation($input: SubmitMediaIssueInput!) {
                     submitMediaIssue(input: $input) { id status authorizedRemediation }
                 }",
             )
-            .variables(async_graphql::Variables::from_json(json!({
+            .variables(graphql_turbo::Variables::from_json(json!({
                 "input": {"mediaFileId": file_id, "reasonCode": "corrupted", "remediation": remediation}
             })))
             .data(actor),
@@ -657,14 +670,14 @@ async fn a_title_manager_can_report_a_file_and_a_viewer_cannot() {
     let preview = serde_json::to_value(
         schema
             .execute(
-                async_graphql::Request::new(
+                graphql_turbo::Request::new(
                     "query($id: ID!) {
                         mediaFileBadRecyclePreview(mediaFileId: $id) {
                             preview { fingerprint }
                         }
                     }",
                 )
-                .variables(async_graphql::Variables::from_json(
+                .variables(graphql_turbo::Variables::from_json(
                     json!({"id": recycle_file_id}),
                 ))
                 .data(manager_actor.clone()),
@@ -680,12 +693,12 @@ async fn a_title_manager_can_report_a_file_and_a_viewer_cannot() {
     let confirmed = serde_json::to_value(
         schema
             .execute(
-                async_graphql::Request::new(
+                graphql_turbo::Request::new(
                     "mutation($input: SubmitMediaIssueInput!) {
                         submitMediaIssue(input: $input) { id status authorizedRemediation }
                     }",
                 )
-                .variables(async_graphql::Variables::from_json(json!({
+                .variables(graphql_turbo::Variables::from_json(json!({
                     "input": {
                         "mediaFileId": recycle_file_id,
                         "reasonCode": "corrupted",
@@ -708,10 +721,10 @@ async fn a_title_manager_can_report_a_file_and_a_viewer_cannot() {
     let listed = serde_json::to_value(
         schema
             .execute(
-                async_graphql::Request::new(
+                graphql_turbo::Request::new(
                     "query($library: ID!) { mediaIssues(libraryId: $library) { id } }",
                 )
-                .variables(async_graphql::Variables::from_json(
+                .variables(graphql_turbo::Variables::from_json(
                     json!({"library": fixture.title.library_id}),
                 ))
                 .data(manager_actor),
@@ -732,7 +745,8 @@ async fn reporting_a_file_never_tells_an_existing_file_from_a_missing_one() {
     let fixture = reassign_fixture(&ctx, "Report Probe Fixture", "97111").await;
     let (file_id, _path) =
         seed_primary_file(&ctx, &fixture, "synthetic.mkv", &fixture.episodes[0]).await;
-    let schema = scryer_interface::build_schema(ctx.app.clone(), ctx.auth_runtime.clone());
+    let schema = scryer_interface::build_schema(ctx.app.clone(), ctx.auth_runtime.clone())
+        .expect("the schema is valid");
     let operator = ctx
         .app
         .find_or_create_default_user()
@@ -757,12 +771,12 @@ async fn reporting_a_file_never_tells_an_existing_file_from_a_missing_one() {
             let response = serde_json::to_value(
                 schema
                     .execute(
-                        async_graphql::Request::new(
+                        graphql_turbo::Request::new(
                             "mutation($input: SubmitMediaIssueInput!) {
                                 submitMediaIssue(input: $input) { id }
                             }",
                         )
-                        .variables(async_graphql::Variables::from_json(json!({
+                        .variables(graphql_turbo::Variables::from_json(json!({
                             "input": {
                                 "mediaFileId": media_file_id,
                                 "reasonCode": "corrupted",

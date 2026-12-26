@@ -1,0 +1,8 @@
+# Whether titles of the disc can be previewed yet, at most 200 at a time.
+# Variables: {"importId": "...", "ids": ["..."]}
+query OpticalPreviewAvailability($importId: ID!, $ids: [String!]!) {
+  opticalPreviewAvailability(importId: $importId, ids: $ids) {
+    titleId
+    availability
+  }
+}

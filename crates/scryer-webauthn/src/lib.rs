@@ -2,7 +2,7 @@ use std::io::Cursor;
 use std::ops::Deref;
 
 use aws_lc_rs::{digest, rand::SecureRandom, rand::SystemRandom, signature};
-use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use base64_simd::URL_SAFE_NO_PAD;
 use ciborium::value::Value as CborValue;
 use coset::{AsCborValue, CborSerializable, CoseKey, CoseKeyBuilder, iana};
 use passkey_types::{
@@ -588,6 +588,7 @@ pub struct RegisterPublicKeyCredential {
     pub response: AuthenticatorAttestationResponseRaw,
     #[serde(rename = "type")]
     pub type_: String,
+    // Client extension results are an open map defined per extension.
     #[serde(default, alias = "clientExtensionResults", alias = "extensions")]
     pub extensions: serde_json::Value,
 }
@@ -608,6 +609,7 @@ pub struct PublicKeyCredential {
     #[serde(rename = "rawId")]
     pub raw_id: Base64UrlSafeData,
     pub response: AuthenticatorAssertionResponseRaw,
+    // Client extension results are an open map defined per extension.
     #[serde(default, alias = "clientExtensionResults")]
     pub extensions: serde_json::Value,
     #[serde(rename = "type")]
@@ -665,7 +667,7 @@ impl Serialize for Base64UrlSafeData {
     where
         S: Serializer,
     {
-        serializer.serialize_str(&URL_SAFE_NO_PAD.encode(&self.0))
+        serializer.serialize_str(&URL_SAFE_NO_PAD.encode_to_string(&self.0))
     }
 }
 
@@ -689,8 +691,8 @@ impl<'de> Deserialize<'de> for Base64UrlSafeData {
             {
                 let value = value.trim();
                 URL_SAFE_NO_PAD
-                    .decode(value)
-                    .or_else(|_| base64::engine::general_purpose::STANDARD.decode(value))
+                    .decode_to_vec(value)
+                    .or_else(|_| base64_simd::STANDARD.decode_to_vec(value))
                     .map(Base64UrlSafeData)
                     .map_err(|_| E::invalid_value(serde::de::Unexpected::Str(value), &self))
             }
@@ -763,8 +765,11 @@ impl<'de> Deserialize<'de> for Passkey {
     where
         D: Deserializer<'de>,
     {
+        // A stored passkey is either the current wire record or a legacy one
+        // whose fields are read leniently one by one, so the record is held
+        // as a value while the current shape is tried against it in place.
         let value = serde_json::Value::deserialize(deserializer)?;
-        if let Ok(wire) = serde_json::from_value::<PasskeyWire>(value.clone()) {
+        if let Ok(wire) = PasskeyWire::deserialize(&value) {
             return Ok(Self {
                 version: wire.version,
                 cred_id: wire.cred_id.into(),
@@ -778,7 +783,7 @@ impl<'de> Deserialize<'de> for Passkey {
             });
         }
 
-        legacy_passkey_from_value(value).map_err(serde::de::Error::custom)
+        legacy_passkey_from_value(value).map_err(|fault| scryer_codec::json::refuse(fault.reason()))
     }
 }
 
@@ -897,18 +902,28 @@ struct ClientData {
     cross_origin: Option<bool>,
 }
 
+/// Bounds on the browser's `clientDataJSON`.
+const CLIENT_DATA_JSON_LIMITS: scryer_codec::json::Limits = scryer_codec::json::Limits {
+    max_bytes: 64 * 1024,
+    max_depth: 8,
+    ..scryer_codec::json::Limits::DEFAULT
+};
+
 fn validate_client_data_json(
     client_data_json: &[u8],
     expected_type: &str,
     expected_challenge: &[u8],
     expected_origin: &str,
 ) -> WebauthnResult<()> {
+    // Sent by the browser: bounded well above any real client data, which is
+    // a small flat object.
     let client_data: ClientData =
-        serde_json::from_slice(client_data_json).map_err(|_| WebauthnError::InvalidClientData)?;
+        scryer_codec::json::from_slice_bounded(client_data_json, CLIENT_DATA_JSON_LIMITS)
+            .map_err(|_| WebauthnError::InvalidClientData)?;
     if client_data.ty != expected_type {
         return Err(WebauthnError::InvalidClientData);
     }
-    if client_data.challenge != URL_SAFE_NO_PAD.encode(expected_challenge) {
+    if client_data.challenge != URL_SAFE_NO_PAD.encode_to_string(expected_challenge) {
         return Err(WebauthnError::InvalidClientData);
     }
     if client_data.origin != expected_origin {
@@ -1134,42 +1149,77 @@ fn cbor_map_is_empty_field(entries: &[(CborValue, CborValue)], name: &str) -> We
         .ok_or(WebauthnError::InvalidAttestationObject)
 }
 
-fn legacy_passkey_from_value(value: serde_json::Value) -> Result<Passkey, String> {
+/// Why a stored value is not a legacy passkey either.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LegacyPasskeyFault {
+    MissingCredential,
+    MissingPublicKey,
+    MissingAlgorithm,
+    UnsupportedAlgorithm,
+    MissingKey,
+    MissingCurve,
+    UnsupportedCurve,
+    UnreadableCoordinate,
+    UnreadableCredentialId,
+    UnencodableKey,
+}
+
+impl LegacyPasskeyFault {
+    fn reason(self) -> &'static str {
+        match self {
+            Self::MissingCredential => "missing legacy credential",
+            Self::MissingPublicKey => "missing legacy public key",
+            Self::MissingAlgorithm => "missing legacy algorithm",
+            Self::UnsupportedAlgorithm => "unsupported legacy algorithm",
+            Self::MissingKey => "missing legacy ES256 key",
+            Self::MissingCurve => "missing legacy key curve",
+            Self::UnsupportedCurve => "unsupported legacy ES256 curve",
+            Self::UnreadableCoordinate => "missing or invalid legacy key coordinate",
+            Self::UnreadableCredentialId => "missing or invalid legacy credential id",
+            Self::UnencodableKey => "could not encode legacy public key",
+        }
+    }
+}
+
+fn legacy_passkey_from_value(value: serde_json::Value) -> Result<Passkey, LegacyPasskeyFault> {
     let cred = value
         .get("cred")
-        .ok_or_else(|| "missing legacy credential".to_string())?;
+        .ok_or(LegacyPasskeyFault::MissingCredential)?;
     let credential = cred
         .get("cred")
-        .ok_or_else(|| "missing legacy public key".to_string())?;
+        .ok_or(LegacyPasskeyFault::MissingPublicKey)?;
     let algorithm = credential
         .get("type_")
         .and_then(serde_json::Value::as_str)
-        .ok_or_else(|| "missing legacy algorithm".to_string())?;
+        .ok_or(LegacyPasskeyFault::MissingAlgorithm)?;
     if algorithm != "ES256" {
-        return Err(format!("unsupported legacy algorithm {algorithm}"));
+        return Err(LegacyPasskeyFault::UnsupportedAlgorithm);
     }
     let key = credential
         .get("key")
         .and_then(|value| value.get("EC_EC2"))
-        .ok_or_else(|| "missing legacy ES256 key".to_string())?;
+        .ok_or(LegacyPasskeyFault::MissingKey)?;
     let curve = key
         .get("curve")
         .and_then(serde_json::Value::as_str)
-        .ok_or_else(|| "missing legacy key curve".to_string())?;
+        .ok_or(LegacyPasskeyFault::MissingCurve)?;
     if curve != "SECP256R1" {
-        return Err(format!("unsupported legacy ES256 curve {curve}"));
+        return Err(LegacyPasskeyFault::UnsupportedCurve);
     }
-    let x = decode_json_base64_url_field(key, "x")?;
-    let y = decode_json_base64_url_field(key, "y")?;
+    let x =
+        decode_json_base64_url_field(key, "x").ok_or(LegacyPasskeyFault::UnreadableCoordinate)?;
+    let y =
+        decode_json_base64_url_field(key, "y").ok_or(LegacyPasskeyFault::UnreadableCoordinate)?;
     let public_key_cose = CoseKeyBuilder::new_ec2_pub_key(iana::EllipticCurve::P_256, x, y)
         .algorithm(iana::Algorithm::ES256)
         .build()
         .to_vec()
-        .map_err(|error| format!("could not encode legacy public key: {error}"))?;
+        .map_err(|_| LegacyPasskeyFault::UnencodableKey)?;
 
     Ok(Passkey {
         version: 1,
-        cred_id: decode_json_base64_url_field(cred, "cred_id")?,
+        cred_id: decode_json_base64_url_field(cred, "cred_id")
+            .ok_or(LegacyPasskeyFault::UnreadableCredentialId)?,
         public_key_cose,
         user_handle: Vec::new(),
         counter: cred
@@ -1193,13 +1243,10 @@ fn legacy_passkey_from_value(value: serde_json::Value) -> Result<Passkey, String
     })
 }
 
-fn decode_json_base64_url_field(value: &serde_json::Value, field: &str) -> Result<Vec<u8>, String> {
-    let raw = value
-        .get(field)
-        .ok_or_else(|| format!("missing legacy field {field}"))?;
-    serde_json::from_value::<Base64UrlSafeData>(raw.clone())
+fn decode_json_base64_url_field(value: &serde_json::Value, field: &str) -> Option<Vec<u8>> {
+    Base64UrlSafeData::deserialize(value.get(field)?)
+        .ok()
         .map(Vec::from)
-        .map_err(|error| format!("invalid legacy byte field {field}: {error}"))
 }
 
 #[cfg(test)]
@@ -1210,6 +1257,26 @@ mod tests {
         signature::{ECDSA_P256_SHA256_ASN1_SIGNING, EcdsaKeyPair, KeyPair},
     };
     use std::assert_matches;
+
+    #[test]
+    fn binary_fields_accept_unpadded_url_safe_or_padded_standard_base64() {
+        let read = |text: &str| {
+            Base64UrlSafeData::deserialize(serde::de::value::StrDeserializer::<
+                serde::de::value::Error,
+            >::new(text))
+            .map(Vec::from)
+        };
+        let raw = vec![0xfb, 0xff, 0xbf, 0xfb];
+        for accepted in ["-_-_-w", "+/+/+w==", " -_-_-w\n"] {
+            assert_eq!(read(accepted).as_ref(), Ok(&raw), "{accepted:?}");
+        }
+        assert_eq!(read(""), Ok(Vec::new()));
+        // Neither form: padded URL-safe, unpadded standard, both alphabets
+        // at once, an invalid byte, and bits past the last byte.
+        for refused in ["-_-_-w==", "+/+/+w", "-/-_-w", "-_!_-w", "-_-_-x"] {
+            assert!(read(refused).is_err(), "{refused:?}");
+        }
+    }
 
     // WebAuthn fixes rpIdHash and clientDataHash as SHA-256.
     #[allow(clippy::disallowed_methods)]
@@ -1343,7 +1410,7 @@ mod tests {
         assert!(payload["publicKey"]["challenge"].as_str().unwrap().len() > 20);
         assert_eq!(
             payload["publicKey"]["user"]["id"],
-            URL_SAFE_NO_PAD.encode(user_uuid.as_bytes())
+            URL_SAFE_NO_PAD.encode_to_string(user_uuid.as_bytes())
         );
         assert_eq!(
             payload["publicKey"]["authenticatorSelection"]["residentKey"],
@@ -1505,12 +1572,12 @@ mod tests {
         );
         let client_data_json = serde_json::json!({
             "type": "webauthn.create",
-            "challenge": URL_SAFE_NO_PAD.encode(&state.challenge),
+            "challenge": URL_SAFE_NO_PAD.encode_to_string(&state.challenge),
             "origin": "https://scryer.test"
         })
         .to_string();
         let credential = RegisterPublicKeyCredential {
-            id: URL_SAFE_NO_PAD.encode(&credential_id),
+            id: URL_SAFE_NO_PAD.encode_to_string(&credential_id),
             raw_id: credential_id.into(),
             response: AuthenticatorAttestationResponseRaw {
                 attestation_object: attestation_object.into(),
@@ -1735,6 +1802,30 @@ mod tests {
             runtime.finish_passkey_authentication(&credential, &username_auth_state(), &passkey),
             Err(WebauthnError::InvalidCredential)
         );
+    }
+
+    #[test]
+    fn an_unreadable_stored_passkey_says_why_and_quotes_nothing() {
+        for (stored, reason) in [
+            (r#"{"other":1}"#, "missing legacy credential"),
+            (
+                r#"{"cred":{"cred":{"type_":"synthetic-secret"}}}"#,
+                "unsupported legacy algorithm",
+            ),
+            (
+                r#"{"cred":{"cred":{"type_":"ES256","key":{"EC_EC2":{"curve":"SECP256R1","x":7}}}}}"#,
+                "missing or invalid legacy key coordinate",
+            ),
+        ] {
+            let error = scryer_codec::json::from_str::<Passkey>(stored)
+                .map(|_| ())
+                .unwrap_err();
+            assert_eq!(
+                error.cause(),
+                Some(&scryer_codec::json::JsonCause::RefusedBecause(reason)),
+                "{stored}"
+            );
+        }
     }
 
     #[test]

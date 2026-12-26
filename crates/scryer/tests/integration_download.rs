@@ -170,6 +170,8 @@ async fn assert_host_nab_artifacts(use_solver: bool) {
                 max_queries_per_minute: None,
                 max_requests_per_month: None,
                 max_grabs_per_month: None,
+                max_requests_per_day: None,
+                max_grabs_per_day: None,
                 disabled_until: None,
                 is_enabled: true,
                 enable_interactive_search: true,
@@ -354,6 +356,8 @@ async fn resolve_direct_nzb_request(
 
 fn test_title(name: &str) -> scryer_domain::Title {
     scryer_domain::Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: format!("title-{}", name.replace(' ', "-").to_ascii_lowercase()),
         name: name.to_string(),
         facet: scryer_domain::MediaFacet::Movie,
@@ -711,7 +715,7 @@ fn request_with_resolved_nzb(
     request.staged_nzb = None;
     request.resolved_download_artifact = Some(scryer_application::ResolvedDownloadArtifact::Nzb {
         password_candidates: Default::default(),
-        bytes,
+        bytes: bytes.into(),
         file_name: None,
         content_type: Some("application/x-nzb".into()),
     });

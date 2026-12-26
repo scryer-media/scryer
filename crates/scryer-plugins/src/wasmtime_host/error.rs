@@ -11,7 +11,7 @@ use scryer_application::AppError;
 use wasmtime::Trap;
 use wasmtime_wasi::I32Exit;
 
-/// The §7.2.8 error categories, kept as a discriminated value so the
+/// The invocation failure categories, kept as a discriminated value so the
 /// classification logic can be unit-tested without a running guest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum FailureKind {

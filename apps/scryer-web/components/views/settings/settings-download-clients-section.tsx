@@ -1,12 +1,12 @@
 import * as React from "react";
 import { useFacets } from "@/lib/facets/use-facets";
 import {
-  ChevronDown,
   ChevronRight,
-  ChevronUp,
   Edit,
   Plus,
   Trash2,
+  ArrowDown,
+  ArrowUp,
 } from "lucide-react";
 import { AddNewButton } from "@/components/common/add-new-button";
 import { DownloadClientConfigField } from "@/components/common/download-client-config-field";
@@ -39,9 +39,11 @@ import {
   buildUrlPreview,
   defaultDownloadClientConfigValuesForFields,
   downloadClientConfigFieldValue,
+  downloadClientCredentialUse,
   isApiKeyDownloadClientType,
+  knownDownloadClientType,
   isBetaDownloadClientType,
-  isHostlessDownloadClientType,
+  isHostlessDownloadClient,
   localizedDownloadClientConfigFields,
   supportsRoutingSeedingProfile,
 } from "@/lib/utils/download-clients";
@@ -55,6 +57,17 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { IconButton } from "@/components/ui/icon-button";
+import { useItemMenu } from "@/components/ui/item-menu";
+import {
+  joinMenuGroups,
+  openMenuEntries,
+} from "@/components/views/series-overview/series-item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
+import { formatUiRelativeTime } from "@/lib/utils/date-format";
 import { useTranslate } from "@/lib/context/translate-context";
 import type {
   DownloadClientRecord,
@@ -79,6 +92,8 @@ import type { BoxedActionButtonTone } from "@/lib/utils/action-button-styles";
 import type { LocalPathStyle } from "@/lib/utils/local-path-style";
 import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
+const downloadClientId = (client: DownloadClientRecord) => client.id;
+
 function DownloadClientActionButton({
   label,
   tone,
@@ -94,22 +109,6 @@ function DownloadClientActionButton({
       {children}
     </IconButton>
   );
-}
-
-function formatRelativeTime(isoDate: string): string {
-  const date = new Date(isoDate);
-  const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
-  const isFuture = diffMs < 0;
-  const absMs = Math.abs(diffMs);
-  const minutes = Math.max(1, Math.floor(absMs / 60000));
-  const hours = Math.floor(absMs / 3600000);
-  const days = Math.floor(absMs / 86400000);
-
-  const amount =
-    minutes < 60 ? `${minutes}m` : hours < 24 ? `${hours}h` : `${days}d`;
-
-  return isFuture ? `in ${amount}` : `${amount} ago`;
 }
 
 function DownloadClientStatusCell({
@@ -141,7 +140,7 @@ function DownloadClientStatusCell({
     return (
       <span title={client.lastSeenAt}>
         {t("settings.downloadClientLastSeen", {
-          time: formatRelativeTime(client.lastSeenAt),
+          time: formatUiRelativeTime(client.lastSeenAt),
         })}
       </span>
     );
@@ -249,11 +248,12 @@ function DownloadClientRoutingDisclosure({
   return (
     <>
       <Table
+        stacked
         overflow="auto"
         layout="fixed"
         density="dense"
         wrapperClassName={TABLE_FRAME_CLASS}
-        className="min-w-[1080px] [&_td]:align-middle [&_th]:align-middle"
+        className="sm:min-w-[1080px] [&_td]:align-middle [&_th]:align-middle"
       >
         <TableHeader>
           <TableRow>
@@ -298,8 +298,13 @@ function DownloadClientRoutingDisclosure({
                 data-ui="settings-table-row"
                 data-subtable-row="download-client-routing"
               >
-                <TableCell className="font-medium">{facetLabel}</TableCell>
-                <TableCell className="text-center">
+                <TableCell data-label={t("label.name")} className="font-medium">
+                  {facetLabel}
+                </TableCell>
+                <TableCell
+                  data-label={t("settings.downloadClientRoutingEnabled")}
+                  className="text-center"
+                >
                   <Checkbox
                     id={selectorId(
                       "settings-download-client-routing-enabled",
@@ -317,7 +322,7 @@ function DownloadClientRoutingDisclosure({
                     }
                   />
                 </TableCell>
-                <TableCell>
+                <TableCell data-label={t("settings.downloadClientCategory")}>
                   <Input
                     id={selectorId(
                       "settings-download-client-routing-category",
@@ -344,7 +349,9 @@ function DownloadClientRoutingDisclosure({
                     }
                   />
                 </TableCell>
-                <TableCell>
+                <TableCell
+                  data-label={t("settings.downloadClientRecentPriority")}
+                >
                   <Select
                     value={normalizeDownloadClientRoutingPriority(
                       routing.recentQueuePriority,
@@ -375,7 +382,9 @@ function DownloadClientRoutingDisclosure({
                     </SelectContent>
                   </Select>
                 </TableCell>
-                <TableCell>
+                <TableCell
+                  data-label={t("settings.downloadClientOlderPriority")}
+                >
                   <Select
                     value={normalizeDownloadClientRoutingPriority(
                       routing.olderQueuePriority,
@@ -406,7 +415,10 @@ function DownloadClientRoutingDisclosure({
                     </SelectContent>
                   </Select>
                 </TableCell>
-                <TableCell className="text-center">
+                <TableCell
+                  data-label={t("settings.downloadClientRemoveCompleted")}
+                  className="text-center"
+                >
                   <Checkbox
                     id={selectorId(
                       "settings-download-client-routing-remove-completed",
@@ -424,7 +436,10 @@ function DownloadClientRoutingDisclosure({
                     }
                   />
                 </TableCell>
-                <TableCell className="text-center">
+                <TableCell
+                  data-label={t("settings.downloadClientRemoveFailed")}
+                  className="text-center"
+                >
                   <Checkbox
                     id={selectorId(
                       "settings-download-client-routing-remove-failed",
@@ -443,7 +458,7 @@ function DownloadClientRoutingDisclosure({
                   />
                 </TableCell>
                 {supportsSeedingProfile ? (
-                  <TableCell>
+                  <TableCell data-label={t("settings.seedingProfileColumn")}>
                     <Select
                       value={seedingProfileSelectValue(
                         routing.seedingProfileId,
@@ -616,13 +631,14 @@ export function SettingsDownloadClientsSection({
   const normalizedClientType = downloadClientDraft.clientType
     .trim()
     .toLowerCase();
+  const knownClientType = knownDownloadClientType(normalizedClientType);
   const configuredClientLabel = downloadClientDraft.clientType.trim();
   const selectedDownloadClientTypeOption = downloadClientTypeOptions.find(
     (option) => option.value === normalizedClientType,
   );
   const selectedDownloadClientLabel =
     selectedDownloadClientTypeOption?.label ??
-    (configuredClientLabel || "Download client");
+    (configuredClientLabel || t("settings.indexerDownloadClient"));
   const selectedConfigFields =
     selectedDownloadClientTypeOption?.configFields ?? [];
   const dynamicConfigFields = localizedDownloadClientConfigFields(
@@ -630,7 +646,10 @@ export function SettingsDownloadClientsSection({
     selectedConfigFields,
     t,
   );
-  const isHostless = isHostlessDownloadClientType(normalizedClientType);
+  const isHostless = isHostlessDownloadClient(
+    normalizedClientType,
+    downloadClientTypeOptions,
+  );
   const selectedFieldKeys = new Set(
     selectedConfigFields.map((field) => field.key),
   );
@@ -643,11 +662,9 @@ export function SettingsDownloadClientsSection({
     isApiKeyDownloadClientType(normalizedClientType);
   const showCredentialFields =
     !hasDescriptorCredentialFields &&
-    (normalizedClientType === "nzbget" ||
-      normalizedClientType === "qbittorrent" ||
-      normalizedClientType === "sabnzbd");
+    downloadClientCredentialUse(knownClientType) !== "none";
   const weaverApiKeyUrl =
-    normalizedClientType === "weaver"
+    knownClientType === "weaver"
       ? buildWeaverApiKeyUrl(downloadClientDraft)
       : "";
   const [
@@ -731,9 +748,12 @@ export function SettingsDownloadClientsSection({
     }
     return ordered;
   }, [downloadClientOrder, clientById, settingsDownloadClients]);
-  const hasOptionalCredentials =
-    normalizedClientType === "nzbget" || normalizedClientType === "sabnzbd";
-  const optionalCredentialLabel = hasOptionalCredentials ? " (optional)" : "";
+  const credentialsAreOptional =
+    downloadClientCredentialUse(knownClientType) === "optional";
+  const credentialLabel = (label: string) =>
+    credentialsAreOptional
+      ? t("settings.downloadClientOptionalField", { label })
+      : label;
   const isEditing = editorMode === "edit";
   const [areRemotePathMappingsValid, setAreRemotePathMappingsValid] =
     React.useState(true);
@@ -780,6 +800,69 @@ export function SettingsDownloadClientsSection({
     [areRemotePathMappingsValid, submitDownloadClient],
   );
 
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: orderedClients,
+    recordId: downloadClientId,
+    contents: (client, index) => {
+      const mutating = mutatingDownloadClientId === client.id;
+      return {
+        name: client.name,
+        entries: joinMenuGroups([
+          openMenuEntries(
+            t,
+            expandedDownloadClientRoutingIds.has(client.id),
+            () => toggleDownloadClientRouting(client.id),
+          ),
+          [
+            {
+              kind: "action",
+              id: "move-up",
+              label: t("label.moveUp"),
+              icon: ArrowUp,
+              disabled: isSavingOrder || index === 0,
+              onSelect: () => moveDownloadClient(client.id, "up"),
+            },
+            {
+              kind: "action",
+              id: "move-down",
+              label: t("label.moveDown"),
+              icon: ArrowDown,
+              disabled: isSavingOrder || index >= orderedClients.length - 1,
+              onSelect: () => moveDownloadClient(client.id, "down"),
+            },
+            {
+              kind: "action",
+              id: client.isEnabled ? "disable" : "enable",
+              label: t(client.isEnabled ? "label.disable" : "label.enable"),
+              disabled: mutating,
+              onSelect: () => void toggleDownloadClientEnabled(client),
+            },
+            {
+              kind: "action",
+              id: "edit",
+              label: t("label.edit"),
+              icon: Edit,
+              onSelect: () => editDownloadClient(client),
+            },
+          ],
+          [
+            {
+              kind: "action",
+              id: "delete",
+              label: t(mutating ? "label.deleting" : "label.delete"),
+              icon: Trash2,
+              tone: "danger",
+              disabled: mutating,
+              onSelect: () => void deleteDownloadClient(client),
+            },
+          ],
+        ]),
+      };
+    },
+  });
+
   return (
     <div id="settings-download-clients-section" className="space-y-4 text-sm">
       <Panel
@@ -800,7 +883,7 @@ export function SettingsDownloadClientsSection({
         flush
       >
         <div className="overflow-x-auto">
-          <Table id="settings-download-clients-table">
+          <Table stacked id="settings-download-clients-table" {...menuGesture}>
             <TableHeader>
               <TableRow>
                 <TableHead>{t("settings.downloadClientPriority")}</TableHead>
@@ -832,7 +915,8 @@ export function SettingsDownloadClientsSection({
                         "settings-download-client-row",
                         client.name,
                       )}
-                      className="cursor-pointer"
+                      {...recordMenuItem(client.id)}
+                      className={cn("cursor-pointer", RECORD_MENU_CLASS)}
                       onClick={(event) => {
                         if (
                           event.target instanceof Element &&
@@ -845,11 +929,13 @@ export function SettingsDownloadClientsSection({
                         toggleDownloadClientRouting(client.id);
                       }}
                     >
-                      <TableCell>
+                      <TableCell
+                        data-label={t("settings.downloadClientPriority")}
+                      >
                         <div className="flex items-center gap-1">
                           <button
                             type="button"
-                            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                            className="touch-target inline-flex h-9 w-9 shrink-0 sm:h-6 sm:w-6 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                             aria-label={t(
                               "settings.downloadClientRoutingScope",
                               {
@@ -883,12 +969,12 @@ export function SettingsDownloadClientsSection({
                             variant="ghost"
                             size="sm"
                             type="button"
-                            className="border border-border bg-card/80 hover:bg-accent h-7 w-7 p-0"
+                            className="border border-border bg-card/80 hover:bg-accent h-9 w-9 p-0 sm:h-7 sm:w-7"
                             aria-label={`${t("label.moveUp")} ${client.name}`}
                             onClick={() => moveDownloadClient(client.id, "up")}
                             disabled={isSavingOrder || index === 0}
                           >
-                            <ChevronUp className="h-4 w-4" />
+                            <ArrowUp className="h-4 w-4" />
                           </Button>
                           <Button
                             id={selectorId(
@@ -898,7 +984,7 @@ export function SettingsDownloadClientsSection({
                             variant="ghost"
                             size="sm"
                             type="button"
-                            className="border border-border bg-card/80 hover:bg-accent h-7 w-7 p-0"
+                            className="border border-border bg-card/80 hover:bg-accent h-9 w-9 p-0 sm:h-7 sm:w-7"
                             aria-label={`${t("label.moveDown")} ${client.name}`}
                             onClick={() =>
                               moveDownloadClient(client.id, "down")
@@ -908,12 +994,17 @@ export function SettingsDownloadClientsSection({
                               index >= orderedClients.length - 1
                             }
                           >
-                            <ChevronDown className="h-4 w-4" />
+                            <ArrowDown className="h-4 w-4" />
                           </Button>
                         </div>
                       </TableCell>
-                      <TableCell>{client.name}</TableCell>
-                      <TableCell className="text-center align-middle">
+                      <TableCell data-label={t("label.name")}>
+                        {client.name}
+                      </TableCell>
+                      <TableCell
+                        data-label={t("label.type")}
+                        className="text-center align-middle"
+                      >
                         <span className="inline-flex items-center justify-center gap-2">
                           <PluginLogo
                             providerType={client.clientType}
@@ -928,14 +1019,19 @@ export function SettingsDownloadClientsSection({
                           ) : null}
                         </span>
                       </TableCell>
-                      <TableCell>{client.baseUrl || "—"}</TableCell>
-                      <TableCell>
+                      <TableCell data-label={t("settings.baseUrl")}>
+                        {client.baseUrl || "—"}
+                      </TableCell>
+                      <TableCell data-label={t("settings.proxyAssignment")}>
                         <DownloadClientProxyCell
                           client={client}
                           proxiesById={proxiesById}
                         />
                       </TableCell>
-                      <TableCell className="text-center">
+                      <TableCell
+                        data-label={t("label.enabled")}
+                        className="text-center"
+                      >
                         <Checkbox
                           id={selectorId(
                             "settings-download-client-enabled",
@@ -950,11 +1046,16 @@ export function SettingsDownloadClientsSection({
                           }
                         />
                       </TableCell>
-                      <TableCell>
+                      <TableCell
+                        data-label={t("settings.downloadClientStatus")}
+                      >
                         <DownloadClientStatusCell client={client} />
                       </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-2">
+                      <TableCell
+                        data-label={t("label.actions")}
+                        className="text-right"
+                      >
+                        <div className="flex gap-2 sm:justify-end">
                           <DownloadClientActionButton
                             id={selectorId(
                               "settings-download-client-edit",
@@ -992,7 +1093,10 @@ export function SettingsDownloadClientsSection({
                           client.id,
                         )}
                       >
-                        <TableCell colSpan={8} className="bg-muted/20 p-3">
+                        <TableCell
+                          colSpan={8}
+                          className="bg-muted/20 p-3 max-sm:p-2"
+                        >
                           {downloadClientRoutingLoaded ? (
                             <div className="mx-auto w-full max-w-6xl">
                               <DownloadClientRoutingDisclosure
@@ -1065,7 +1169,7 @@ export function SettingsDownloadClientsSection({
               className="space-y-3"
               onSubmit={handleSubmitDownloadClient}
             >
-              <div className="grid gap-3 md:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                 <div>
                   <Label
                     className="mb-2 block"
@@ -1227,7 +1331,7 @@ export function SettingsDownloadClientsSection({
                     </label>
                   </div>
                 )}
-                <div className="grid gap-3 md:col-span-3 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 md:col-span-3 md:grid-cols-2">
                   {isHostless ? null : (
                     <label>
                       <Label className="mb-2 block">
@@ -1264,7 +1368,7 @@ export function SettingsDownloadClientsSection({
                     >
                       <span className="inline-flex items-center gap-1">
                         {t("settings.apiKey")}
-                        {normalizedClientType === "sabnzbd" ? (
+                        {knownClientType === "sabnzbd" ? (
                           <InfoHelp
                             ariaLabel={t("settings.apiKey")}
                             text={[
@@ -1275,7 +1379,7 @@ export function SettingsDownloadClientsSection({
                               ),
                             ].join(" ")}
                           />
-                        ) : normalizedClientType === "infinidysk" ? (
+                        ) : knownClientType === "infinidysk" ? (
                           <InfoHelp
                             ariaLabel={t("settings.apiKey")}
                             text={t(
@@ -1299,7 +1403,7 @@ export function SettingsDownloadClientsSection({
                       type="password"
                       ignorePasswordManagers
                     />
-                    {normalizedClientType === "weaver" ? (
+                    {knownClientType === "weaver" ? (
                       <p className="mt-2 text-xs text-muted-foreground">
                         {t("uiText.createAnIntegrationAPIKeyInWeaver")}{" "}
                         {weaverApiKeyUrl ? (
@@ -1334,8 +1438,7 @@ export function SettingsDownloadClientsSection({
                         className="mb-2 block"
                         htmlFor="settings-download-client-username"
                       >
-                        {t("settings.username")}
-                        {optionalCredentialLabel}
+                        {credentialLabel(t("settings.username"))}
                       </Label>
                       <Input
                         id="settings-download-client-username"
@@ -1356,8 +1459,7 @@ export function SettingsDownloadClientsSection({
                         className="mb-2 block"
                         htmlFor="settings-download-client-password"
                       >
-                        {t("settings.password")}
-                        {optionalCredentialLabel}
+                        {credentialLabel(t("settings.password"))}
                       </Label>
                       <Input
                         id="settings-download-client-password"
@@ -1375,7 +1477,7 @@ export function SettingsDownloadClientsSection({
                         ignorePasswordManagers
                       />
                     </div>
-                    {normalizedClientType === "qbittorrent" ? (
+                    {knownClientType === "qbittorrent" ? (
                       <p className="md:col-span-3 text-xs text-muted-foreground">
                         {t("settings.downloadClientQbittorrentDecypharrHelp")}
                       </p>
@@ -1430,7 +1532,7 @@ export function SettingsDownloadClientsSection({
                     </div>
                   );
                 })}
-                {normalizedClientType === "qbittorrent" ? (
+                {knownClientType === "qbittorrent" ? (
                   <p className="md:col-span-3 text-xs text-muted-foreground">
                     {t("settings.downloadClientDecypharrFilesystemHelp")}
                   </p>
@@ -1472,7 +1574,7 @@ export function SettingsDownloadClientsSection({
                   </div>
                 </details>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button
                   id="settings-download-client-save"
                   type="submit"
@@ -1517,6 +1619,7 @@ export function SettingsDownloadClientsSection({
           </Panel>
         </>
       ) : null}
+      {itemMenu.element}
     </div>
   );
 }

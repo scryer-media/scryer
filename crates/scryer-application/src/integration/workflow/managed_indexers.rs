@@ -1,13 +1,19 @@
-const MANAGED_INDEXER_SCOPE_IDS: &[&str] = &["movie", "series", "anime"];
+/// The routing scopes a managed indexer's categories are kept under, one per
+/// facet.
+fn managed_indexer_scope_ids() -> impl Iterator<Item = &'static str> {
+    crate::facet_definitions()
+        .iter()
+        .map(|definition| definition.id)
+}
 fn normalize_managed_child_routing_scopes(
     scopes: Vec<ManagedIndexerRoutingScope>,
 ) -> AppResult<HashMap<String, Vec<String>>> {
     let mut routing_by_scope = HashMap::new();
     for scope in scopes {
         let scope_id = scope.scope_id.trim().to_ascii_lowercase();
-        if !MANAGED_INDEXER_SCOPE_IDS.contains(&scope_id.as_str()) {
+        if !managed_indexer_scope_ids().any(|id| id == scope_id) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::MANAGED_CHILD_ROUTING_SCOPE_UNSUPPORTED,
+                crate::IntegrationReason::ManagedChildRoutingScopeUnsupported,
                 format!(
                     "managed child routing scope '{}' is not supported",
                     scope.scope_id
@@ -16,7 +22,7 @@ fn normalize_managed_child_routing_scopes(
         }
         if routing_by_scope.contains_key(&scope_id) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::MANAGED_CHILD_ROUTING_CONTAINS_DUPLICATE_SCOPE,
+                crate::IntegrationReason::ManagedChildRoutingContainsDuplicateScope,
                 format!(
                     "managed child routing contains duplicate scope '{}'",
                     scope_id
@@ -32,15 +38,15 @@ fn apply_managed_child_routing(
     indexer_id: &str,
     desired_scopes: &HashMap<String, Vec<String>>,
 ) {
-    for scope_id in MANAGED_INDEXER_SCOPE_IDS {
-        let Some(categories) = desired_scopes.get(*scope_id).cloned() else {
-            if let Some(entries) = routing_by_scope.get_mut(*scope_id) {
+    for scope_id in managed_indexer_scope_ids() {
+        let Some(categories) = desired_scopes.get(scope_id).cloned() else {
+            if let Some(entries) = routing_by_scope.get_mut(scope_id) {
                 entries.retain(|entry| entry.indexer_id != indexer_id || !entry.enabled);
             }
             continue;
         };
         upsert_indexer_routing_entry(
-            routing_by_scope.entry((*scope_id).to_string()).or_default(),
+            routing_by_scope.entry(scope_id.to_string()).or_default(),
             indexer_id,
             categories,
         );
@@ -50,8 +56,8 @@ fn remove_indexer_routing_entries(
     routing_by_scope: &mut HashMap<String, Vec<IndexerRoutingSettingsEntry>>,
     indexer_id: &str,
 ) {
-    for scope_id in MANAGED_INDEXER_SCOPE_IDS {
-        if let Some(entries) = routing_by_scope.get_mut(*scope_id) {
+    for scope_id in managed_indexer_scope_ids() {
+        if let Some(entries) = routing_by_scope.get_mut(scope_id) {
             entries.retain(|entry| entry.indexer_id != indexer_id);
         }
     }
@@ -121,7 +127,7 @@ impl AppUseCase {
         let indexer_configs = &self.services.integrations.indexer_configs;
         let parent = indexer_configs.get_by_id(config_id).await?.ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::integration::INDEXER_CONFIG_NOT_FOUND,
+                crate::IntegrationReason::IndexerConfigNotFound,
                 format!("indexer config '{config_id}' not found"),
             )
         })?;
@@ -195,7 +201,7 @@ impl AppUseCase {
         let client = provider
             .management_client_for_provider(&parent)
             .ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::integration::NO_INDEXER_MANAGEMENT_CLIENT_AVAILABLE_PROVIDER_TYPE, format!(
+                AppError::validation_refused(crate::IntegrationReason::NoIndexerManagementClientAvailableProviderType, format!(
                     "no indexer management client available for provider type '{}'",
                     parent.provider_type
                 ))
@@ -222,27 +228,23 @@ impl AppUseCase {
             let Some(existing) = existing_by_key.get(&desired.child_key) else {
                 continue;
             };
-            let caps_snapshot_json =
-                match serde_json::from_str::<scryer_domain::IndexerCapsSnapshot>(
-                    &provider_snapshot_json,
-                )
-                .map_err(|error| AppError::Repository(error.to_string()))
-                .and_then(|snapshot| {
-                    crate::integration::indexer_caps_cache::serialize_snapshot(
-                        &snapshot,
-                        Utc::now(),
-                    )
-                }) {
-                    Ok(snapshot_json) => snapshot_json,
-                    Err(error) => {
-                        tracing::warn!(
-                            config_id = %existing.id,
-                            error = %error,
-                            "managed child caps snapshot could not be stored"
-                        );
-                        continue;
-                    }
-                };
+            let caps_snapshot_json = match scryer_codec::json::from_str::<
+                scryer_domain::IndexerCapsSnapshot,
+            >(&provider_snapshot_json)
+            .map_err(|error| AppError::Repository(error.to_string()))
+            .and_then(|snapshot| {
+                crate::integration::indexer_caps_cache::serialize_snapshot(&snapshot, Utc::now())
+            }) {
+                Ok(snapshot_json) => snapshot_json,
+                Err(error) => {
+                    tracing::warn!(
+                        config_id = %existing.id,
+                        error = %error,
+                        "managed child caps snapshot could not be stored"
+                    );
+                    continue;
+                }
+            };
             let managed_metadata_json = merge_managed_child_metadata(
                 existing.managed_metadata_json.as_deref(),
                 desired.managed_metadata_json.as_deref(),
@@ -318,12 +320,12 @@ impl AppUseCase {
             let child_key = child.child_key.trim().to_string();
             if child_key.is_empty() {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::integration::MANAGED_CHILD_PLAN_ENTRIES_REQUIRE_CHILD_KEY,
+                    crate::IntegrationReason::ManagedChildPlanEntriesRequireChildKey,
                     "managed child plan entries require child_key",
                 ));
             }
             if !seen_child_keys.insert(child_key.clone()) {
-                return Err(AppError::validation_refused(crate::error_reasons::integration::MANAGED_CHILD_PLAN_CONTAINS_DUPLICATE_CHILD_KEY, format!(
+                return Err(AppError::validation_refused(crate::IntegrationReason::ManagedChildPlanContainsDuplicateChildKey, format!(
                     "managed child plan contains duplicate child_key '{}'",
                     child_key
                 )));
@@ -332,7 +334,7 @@ impl AppUseCase {
             let name = child.name.trim().to_string();
             if name.is_empty() {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::integration::MANAGED_CHILD_REQUIRES_NAME,
+                    crate::IntegrationReason::ManagedChildRequiresName,
                     format!("managed child '{}' requires a name", child_key),
                 ));
             }
@@ -340,7 +342,7 @@ impl AppUseCase {
             let provider_type = child.provider_type.trim().to_ascii_lowercase();
             if provider_type.is_empty() {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::integration::MANAGED_CHILD_REQUIRES_PROVIDER_TYPE,
+                    crate::IntegrationReason::ManagedChildRequiresProviderType,
                     format!("managed child '{}' requires provider_type", child_key),
                 ));
             }

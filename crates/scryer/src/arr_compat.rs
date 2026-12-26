@@ -1,3 +1,5 @@
+use std::sync::LazyLock;
+
 use axum::{
     Json, Router,
     body::Body,
@@ -10,7 +12,7 @@ use futures_util::stream;
 use scryer_application::arr_compat::{ARR_COMPAT_TITLE_PROJECTION, ArrTitleView};
 use scryer_application::{
     AppError, ExternalReleaseInput, ExternalReleaseProtocol, ExternalReleaseStatus,
-    IndexerResponseAttributes,
+    IndexerResponseAttributes, MetadataEntity, facet_definition, facet_definitions,
 };
 use scryer_domain::{Library, MediaFacet, User};
 use serde::Deserialize;
@@ -28,6 +30,14 @@ mod repair;
 enum Flavor {
     Sonarr,
     Radarr,
+}
+
+fn served_by(flavor: Flavor) -> Vec<MediaFacet> {
+    facet_definitions()
+        .iter()
+        .filter(|definition| flavor.serves(&definition.facet))
+        .map(|definition| definition.facet.clone())
+        .collect()
 }
 
 #[derive(Clone)]
@@ -106,10 +116,24 @@ pub(crate) fn router(auth: AuthState) -> Router {
 }
 
 impl Flavor {
-    fn facets(self) -> &'static [MediaFacet] {
+    /// The kind of entity the emulated application manages.
+    fn metadata_entity(self) -> MetadataEntity {
         match self {
-            Self::Sonarr => &[MediaFacet::Series, MediaFacet::Anime],
-            Self::Radarr => &[MediaFacet::Movie],
+            Self::Sonarr => MetadataEntity::Series,
+            Self::Radarr => MetadataEntity::Movie,
+        }
+    }
+
+    fn serves(self, facet: &MediaFacet) -> bool {
+        facet_definition(facet).metadata_entity == self.metadata_entity()
+    }
+
+    fn facets(self) -> &'static [MediaFacet] {
+        static SONARR: LazyLock<Vec<MediaFacet>> = LazyLock::new(|| served_by(Flavor::Sonarr));
+        static RADARR: LazyLock<Vec<MediaFacet>> = LazyLock::new(|| served_by(Flavor::Radarr));
+        match self {
+            Self::Sonarr => &SONARR,
+            Self::Radarr => &RADARR,
         }
     }
 }
@@ -158,7 +182,7 @@ async fn scoped_libraries(
         .await
         .map_err(map_app_error)?
         .into_iter()
-        .filter(|library| state.flavor.facets().contains(&library.facet))
+        .filter(|library| state.flavor.serves(&library.facet))
         .filter(|library| id.as_ref().is_none_or(|id| *id == library.id))
         .collect();
     if id.is_some() && libraries.is_empty() {
@@ -704,7 +728,7 @@ async fn titles(
             let items = page
                 .items
                 .into_iter()
-                .filter(|title| state.flavor.facets().contains(&title.facet))
+                .filter(|title| state.flavor.serves(&title.facet))
                 .collect();
             let views = state
                 .auth
@@ -826,10 +850,10 @@ mod tests {
                 .app
                 .create_api_key(
                     &admin,
-                    scryer_application::CreateApiKey {
-                        label: "Fixture".into(),
-                        expiry: scryer_application::ApiKeyExpiryPreset::Never,
-                    },
+                    scryer_application::CreateApiKey::with_everything_offered(
+                        "Fixture",
+                        scryer_application::ApiKeyExpiryPreset::Never,
+                    ),
                 )
                 .await
                 .unwrap();
@@ -896,9 +920,7 @@ mod tests {
             let context = TestContext::new().await;
             let admin = context.app.find_or_create_default_user().await.unwrap();
             let (scopes, _) = duplicate_library_fixture(&context, &admin).await;
-            let key = context.app.create_api_key(&admin, scryer_application::CreateApiKey {
-                label: "Scoped fixture".into(), expiry: scryer_application::ApiKeyExpiryPreset::Never,
-            }).await.unwrap();
+            let key = context.app.create_api_key(&admin, scryer_application::CreateApiKey::with_everything_offered("Scoped fixture", scryer_application::ApiKeyExpiryPreset::Never)).await.unwrap();
             let router = test_router(&context);
             for (flavor, scope, list) in [("radarr", "RADARR_PRIMARY", "movie"), ("sonarr", "SONARR_PRIMARY", "series")] {
                 let id = scopes[scope].as_str().unwrap();
@@ -1070,9 +1092,7 @@ mod tests {
                 .expect("supply the isolated application driver");
             let context = TestContext::new().await;
             let admin = context.app.find_or_create_default_user().await.unwrap();
-            let key = context.app.create_api_key(&admin, scryer_application::CreateApiKey {
-                label: "Autobrr fixture".into(), expiry: scryer_application::ApiKeyExpiryPreset::Never,
-            }).await.unwrap();
+            let key = context.app.create_api_key(&admin, scryer_application::CreateApiKey::with_everything_offered("Autobrr fixture", scryer_application::ApiKeyExpiryPreset::Never)).await.unwrap();
             let jobs = Arc::new(Mutex::new(Vec::<Value>::new()));
             let jobs_rpc = jobs.clone();
             let unexpected_rpc = Arc::new(Mutex::new(Vec::<String>::new()));
@@ -1163,7 +1183,7 @@ mod tests {
         tokio::time::timeout(std::time::Duration::from_mins(2), async {
             let context = TestContext::new().await;
             let admin = context.app.find_or_create_default_user().await.unwrap();
-            let key = context.app.create_api_key(&admin, scryer_application::CreateApiKey { label:"Fixture".into(), expiry:scryer_application::ApiKeyExpiryPreset::Never }).await.unwrap();
+            let key = context.app.create_api_key(&admin, scryer_application::CreateApiKey::with_everything_offered("Fixture", scryer_application::ApiKeyExpiryPreset::Never)).await.unwrap();
             for number in 0..301 {
                 context.app.add_title(&admin, scryer_domain::NewTitle { name:format!("Catalog Movie {number:04}"), facet:MediaFacet::Movie, monitored:number % 2 == 0, ..Default::default() }).await.unwrap();
             }
@@ -1211,10 +1231,10 @@ mod tests {
                 .app
                 .create_api_key(
                     &admin,
-                    scryer_application::CreateApiKey {
-                        label: "Fixture".into(),
-                        expiry: scryer_application::ApiKeyExpiryPreset::Never,
-                    },
+                    scryer_application::CreateApiKey::with_everything_offered(
+                        "Fixture",
+                        scryer_application::ApiKeyExpiryPreset::Never,
+                    ),
                 )
                 .await
                 .unwrap();
@@ -1275,5 +1295,22 @@ mod tests {
         })
         .await
         .expect("bounded series fixture");
+    }
+
+    #[test]
+    fn each_flavor_serves_the_facets_its_application_manages() {
+        assert_eq!(Flavor::Radarr.facets(), [MediaFacet::Movie]);
+        assert_eq!(
+            Flavor::Sonarr.facets(),
+            [MediaFacet::Series, MediaFacet::Anime]
+        );
+        for (facet, radarr, sonarr) in [
+            (MediaFacet::Movie, true, false),
+            (MediaFacet::Series, false, true),
+            (MediaFacet::Anime, false, true),
+        ] {
+            assert_eq!(Flavor::Radarr.serves(&facet), radarr);
+            assert_eq!(Flavor::Sonarr.serves(&facet), sonarr);
+        }
     }
 }

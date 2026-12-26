@@ -3,18 +3,17 @@
 use std::{sync::Arc, time::Duration};
 
 use async_trait::async_trait;
-use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
+use base64_simd::URL_SAFE_NO_PAD;
 use chrono::{DateTime, Utc};
 use reqwest::{Client, RequestBuilder, StatusCode};
 use scryer_application::lists::account_transport::{
-    ListAccountAuthGateway, ListAccountCompleteRequest, ListAccountStartRequest,
+    ACCESS_DENIED, ListAccountAuthGateway, ListAccountCompleteRequest, ListAccountStartRequest,
     ListAccountStartResponse, ListProviderAppConfig, PROVIDER_REJECTED, RECONNECT_REQUIRED,
     rate_limited_failure,
 };
 use scryer_application::{AppError, AppResult};
 use scryer_domain::ListAccountCredential;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
-use serde_json::{Value, json};
 use url::Url;
 
 use super::{MetadataGatewayClient, apply_instance_auth_headers};
@@ -86,7 +85,7 @@ impl HttpListAccountAuthGateway {
             .retry(reqwest::retry::never())
             .user_agent(concat!("Scryer/list-oauth/", env!("CARGO_PKG_VERSION")))
             .build()
-            .map_err(|_| failure("transport_unavailable"))?;
+            .map_err(|_| failure(AuthFailure::TransportUnavailable))?;
         Ok(Self {
             gateway,
             http,
@@ -102,23 +101,26 @@ impl HttpListAccountAuthGateway {
         provider: &str,
         operation: &str,
     ) -> AppResult<Reply> {
-        let _permit = self.inflight.try_acquire().map_err(|_| failure("busy"))?;
+        let _permit = self
+            .inflight
+            .try_acquire()
+            .map_err(|_| failure(AuthFailure::Busy))?;
         let request = request
             .header("Accept", "application/json")
             .build()
-            .map_err(|_| failure("invalid_request"))?;
+            .map_err(|_| failure(AuthFailure::InvalidRequest))?;
         if request
             .body()
             .and_then(|body| body.as_bytes())
             .is_some_and(|body| body.len() > REQUEST_LIMIT)
         {
-            return Err(failure("invalid_request"));
+            return Err(failure(AuthFailure::InvalidRequest));
         }
-        let mut response = self
+        let response = self
             .http
             .execute(request)
             .await
-            .map_err(|_| failure("transport_unavailable"))?;
+            .map_err(|_| failure(AuthFailure::TransportUnavailable))?;
         let status = response.status();
         let retry_after = response
             .headers()
@@ -133,23 +135,16 @@ impl HttpListAccountAuthGateway {
             status = status.as_u16(),
             "list OAuth response"
         );
-        if response
-            .content_length()
-            .is_some_and(|len| len > RESPONSE_LIMIT as u64)
-        {
-            return Err(failure("invalid_provider_response"));
-        }
-        let mut body = Vec::new();
-        while let Some(chunk) = response
-            .chunk()
+        let body = scryer_outbound_http::read_body_bounded(response, RESPONSE_LIMIT)
             .await
-            .map_err(|_| failure("transport_unavailable"))?
-        {
-            if chunk.len() > RESPONSE_LIMIT.saturating_sub(body.len()) {
-                return Err(failure("invalid_provider_response"));
-            }
-            body.extend_from_slice(&chunk);
-        }
+            .map_err(|error| match error {
+                scryer_outbound_http::BoundedBodyError::TooLarge { .. } => {
+                    failure(AuthFailure::InvalidProviderResponse)
+                }
+                scryer_outbound_http::BoundedBodyError::Read(_) => {
+                    failure(AuthFailure::TransportUnavailable)
+                }
+            })?;
         Ok(Reply {
             status,
             body,
@@ -166,30 +161,37 @@ impl HttpListAccountAuthGateway {
     ) -> AppResult<T> {
         let reply = self.send(request, provider, operation).await?;
         ensure_success(&reply, source)?;
-        serde_json::from_slice(&reply.body).map_err(|_| failure("invalid_provider_response"))
+        scryer_codec::json::from_slice(&reply.body)
+            .map_err(|_| failure(AuthFailure::InvalidProviderResponse))
     }
 
-    async fn relay(&self, provider: &str, operation: &str, body: Value) -> AppResult<Reply> {
+    async fn relay(
+        &self,
+        provider: &str,
+        operation: &str,
+        body: &impl Serialize,
+    ) -> AppResult<Reply> {
         if !matches!(provider, "trakt" | "anilist" | "mal" | "simkl")
             || !matches!(operation, "start" | "exchange" | "renew" | "revoke")
         {
-            return Err(failure("unsupported_provider"));
+            return Err(failure(AuthFailure::UnsupportedProvider));
         }
         let url = Url::parse(&format!(
             "{}/auth/v1/{provider}/{operation}",
             self.endpoints.relay
         ))
-        .map_err(|_| failure("transport_unavailable"))?;
-        let body = serde_json::to_vec(&body).map_err(|_| failure("invalid_request"))?;
+        .map_err(|_| failure(AuthFailure::TransportUnavailable))?;
+        let body =
+            scryer_codec::json::to_vec(body).map_err(|_| failure(AuthFailure::InvalidRequest))?;
         if body.len() > REQUEST_LIMIT {
-            return Err(failure("invalid_request"));
+            return Err(failure(AuthFailure::InvalidRequest));
         }
         let (_, auth) = self
             .gateway
             .get_http_client()
             .await
-            .map_err(|_| failure("instance_auth_unavailable"))?;
-        let auth = auth.ok_or_else(|| failure("instance_auth_required"))?;
+            .map_err(|_| failure(AuthFailure::InstanceAuthUnavailable))?;
+        let auth = auth.ok_or_else(|| failure(AuthFailure::InstanceAuthRequired))?;
         let request = self
             .http
             .post(url.clone())
@@ -202,7 +204,7 @@ impl HttpListAccountAuthGateway {
             .body(body.clone());
         let request = apply_instance_auth_headers(request, &auth, "POST", &url, &body)
             .await
-            .map_err(|_| failure("instance_auth_unavailable"))?;
+            .map_err(|_| failure(AuthFailure::InstanceAuthUnavailable))?;
         self.send(request, provider, operation).await
     }
 
@@ -210,11 +212,12 @@ impl HttpListAccountAuthGateway {
         &self,
         provider: &str,
         operation: &str,
-        body: Value,
+        body: &impl Serialize,
     ) -> AppResult<T> {
         let reply = self.relay(provider, operation, body).await?;
         ensure_success(&reply, Source::Relay)?;
-        serde_json::from_slice(&reply.body).map_err(|_| failure("invalid_provider_response"))
+        scryer_codec::json::from_slice(&reply.body)
+            .map_err(|_| failure(AuthFailure::InvalidProviderResponse))
     }
 
     fn token_request(
@@ -236,7 +239,7 @@ impl HttpListAccountAuthGateway {
             "trakt" => &self.endpoints.trakt,
             "anilist" => &self.endpoints.anilist,
             "mal" => &self.endpoints.mal,
-            _ => return Err(failure("unsupported_provider")),
+            _ => return Err(failure(AuthFailure::UnsupportedProvider)),
         };
         // Token requests are exchanges and renews: the provider may be slow, and
         // abandoning one mid-flight can spend a single-use code or token.
@@ -278,7 +281,7 @@ impl HttpListAccountAuthGateway {
             .await?;
         require_value(&pin.code, 256)?;
         if pin.id == 0 || pin.expires_in == 0 {
-            return Err(failure("invalid_provider_response"));
+            return Err(failure(AuthFailure::InvalidProviderResponse));
         }
         let mut query = url::form_urlencoded::Serializer::new(String::new());
         query
@@ -306,14 +309,14 @@ impl HttpListAccountAuthGateway {
                 self.http
                     .post(format!("{}/auth/request_token", self.endpoints.tmdb))
                     .bearer_auth(token)
-                    .json(&json!({})),
+                    .json(&EmptyBody {}),
                 "tmdb",
                 "start",
                 Source::Provider,
             )
             .await?;
         if !reply.success {
-            return Err(failure("invalid_provider_response"));
+            return Err(failure(AuthFailure::InvalidProviderResponse));
         }
         require_value(&reply.request_token, 8192)?;
         let mut url = Url::parse("https://www.themoviedb.org/auth/access").expect("constant URL");
@@ -337,7 +340,7 @@ impl ListAccountAuthGateway for HttpListAccountAuthGateway {
             "trakt" | "anilist" | "mal" | "simkl" => {
                 if let Some(app) = request.app.as_ref() {
                     if provider == "simkl" {
-                        return Err(failure("unsupported_provider_app"));
+                        return Err(failure(AuthFailure::UnsupportedProviderApp));
                     }
                     let url = direct_authorize_url(provider, app, &request)?;
                     return Ok(ListAccountStartResponse {
@@ -346,12 +349,20 @@ impl ListAccountAuthGateway for HttpListAccountAuthGateway {
                         expires_in: 600,
                     });
                 }
-                let reply: RelayStart = self.relay_json(provider, "start", json!({
-                    "origin": request.origin, "state": request.state, "code_challenge": request.code_challenge,
-                })).await?;
+                let reply: RelayStart = self
+                    .relay_json(
+                        provider,
+                        "start",
+                        &RelayStartBody {
+                            origin: &request.origin,
+                            state: &request.state,
+                            code_challenge: &request.code_challenge,
+                        },
+                    )
+                    .await?;
                 let client_id = validate_authorize_url(provider, &reply.authorize_url)?;
                 if reply.expires_in == 0 || reply.expires_in > 600 {
-                    return Err(failure("invalid_provider_response"));
+                    return Err(failure(AuthFailure::InvalidProviderResponse));
                 }
                 Ok(ListAccountStartResponse {
                     authorize_url: reply.authorize_url,
@@ -359,7 +370,7 @@ impl ListAccountAuthGateway for HttpListAccountAuthGateway {
                     expires_in: reply.expires_in,
                 })
             }
-            _ => Err(failure("unsupported_provider")),
+            _ => Err(failure(AuthFailure::UnsupportedProvider)),
         }
     }
 
@@ -375,7 +386,7 @@ impl ListAccountAuthGateway for HttpListAccountAuthGateway {
                 require_value(&poll.client_id, 512)?;
                 require_value(&poll.code, 256)?;
                 if poll.id == 0 {
-                    return Err(failure("invalid_request"));
+                    return Err(failure(AuthFailure::InvalidRequest));
                 }
                 let reply: PlexPin = self
                     .json(
@@ -390,7 +401,7 @@ impl ListAccountAuthGateway for HttpListAccountAuthGateway {
                     )
                     .await?;
                 if reply.id != poll.id || reply.code != poll.code {
-                    return Err(failure("invalid_provider_response"));
+                    return Err(failure(AuthFailure::InvalidProviderResponse));
                 }
                 match reply.auth_token.filter(|value| !value.is_empty()) {
                     Some(token) => {
@@ -411,7 +422,9 @@ impl ListAccountAuthGateway for HttpListAccountAuthGateway {
                     .http
                     .post(format!("{}/auth/access_token", self.endpoints.tmdb))
                     .bearer_auth(tmdb_app_token(app)?)
-                    .json(&json!({"request_token": poll_token}));
+                    .json(&TmdbAccessTokenBody {
+                        request_token: poll_token,
+                    });
                 let answer = self.send(request, provider, "poll").await?;
                 // TMDb's documented status 41 means the user has not approved
                 // yet. TMDb documents it on a 422; a 401 is accepted with it. Any
@@ -420,16 +433,16 @@ impl ListAccountAuthGateway for HttpListAccountAuthGateway {
                 if matches!(
                     answer.status,
                     StatusCode::UNPROCESSABLE_ENTITY | StatusCode::UNAUTHORIZED
-                ) && serde_json::from_slice::<TmdbAccessToken>(&answer.body)
+                ) && scryer_codec::json::from_slice::<TmdbAccessToken>(&answer.body)
                     .is_ok_and(|reply| reply.status_code == Some(41))
                 {
                     return Ok(None);
                 }
                 ensure_success(&answer, Source::Provider)?;
-                let reply: TmdbAccessToken = serde_json::from_slice(&answer.body)
-                    .map_err(|_| failure("invalid_provider_response"))?;
+                let reply: TmdbAccessToken = scryer_codec::json::from_slice(&answer.body)
+                    .map_err(|_| failure(AuthFailure::InvalidProviderResponse))?;
                 if !reply.success {
-                    return Err(failure("authorization_failed"));
+                    return Err(failure(AuthFailure::AuthorizationFailed));
                 }
                 require_value(&reply.access_token, 8192)?;
                 require_value(&reply.account_id, 512)?;
@@ -441,7 +454,7 @@ impl ListAccountAuthGateway for HttpListAccountAuthGateway {
                     ..Default::default()
                 }))
             }
-            _ => Err(failure("unsupported_poll")),
+            _ => Err(failure(AuthFailure::UnsupportedPoll)),
         }
     }
 
@@ -452,16 +465,17 @@ impl ListAccountAuthGateway for HttpListAccountAuthGateway {
         let provider = request.provider.as_str();
         require_value(&request.code, 12000)?;
         if matches!(provider, "plex" | "tmdb") {
-            return Err(failure("unsupported_exchange"));
+            return Err(failure(AuthFailure::UnsupportedExchange));
         }
         if request.app.is_none() && matches!(provider, "trakt" | "anilist" | "simkl") {
             let tokens: Tokens = self
                 .relay_json(
                     provider,
                     "exchange",
-                    json!({
-                        "exchange_code": request.code, "code_verifier": request.code_verifier,
-                    }),
+                    &RelayExchangeBody {
+                        exchange_code: &request.code,
+                        code_verifier: &request.code_verifier,
+                    },
                 )
                 .await?;
             let mut credential = tokens.credential(provider, false, TokenGrant::Exchange)?;
@@ -469,7 +483,7 @@ impl ListAccountAuthGateway for HttpListAccountAuthGateway {
                 request
                     .poll_token
                     .as_deref()
-                    .ok_or_else(|| failure("invalid_request"))?,
+                    .ok_or_else(|| failure(AuthFailure::InvalidRequest))?,
             )?;
             credential.client_id = Some(poll.client_id);
             return Ok(credential);
@@ -480,7 +494,7 @@ impl ListAccountAuthGateway for HttpListAccountAuthGateway {
                 request
                     .poll_token
                     .as_deref()
-                    .ok_or_else(|| failure("invalid_request"))?,
+                    .ok_or_else(|| failure(AuthFailure::InvalidRequest))?,
             )?;
             app.client_id = poll.client_id;
             app.redirect_uri = format!("{RELAY_ORIGIN}/auth/v1/mal/auth");
@@ -530,10 +544,16 @@ impl ListAccountAuthGateway for HttpListAccountAuthGateway {
                 .refresh_handle
                 .as_deref()
                 .filter(|handle| !handle.is_empty())
-                .ok_or_else(|| failure("reconnect_required"))?;
+                .ok_or_else(|| failure(AuthFailure::ReconnectRequired))?;
             require_value(handle, 12000)?;
             let tokens: Tokens = self
-                .relay_json(provider, "renew", json!({"refresh_handle": handle}))
+                .relay_json(
+                    provider,
+                    "renew",
+                    &RefreshHandleBody {
+                        refresh_handle: handle,
+                    },
+                )
                 .await?;
             tokens.credential(provider, false, TokenGrant::Renew)?
         } else if credential.direct && matches!(provider, "trakt" | "mal") {
@@ -541,21 +561,21 @@ impl ListAccountAuthGateway for HttpListAccountAuthGateway {
                 .refresh_token
                 .as_deref()
                 .filter(|token| !token.is_empty())
-                .ok_or_else(|| failure("reconnect_required"))?;
+                .ok_or_else(|| failure(AuthFailure::ReconnectRequired))?;
             require_value(refresh_token, 8192)?;
             let mut app = app.cloned().unwrap_or_default();
             if provider == "mal" && app.client_id.is_empty() {
                 app.client_id = credential
                     .client_id
                     .clone()
-                    .ok_or_else(|| failure("reconnect_required"))?;
+                    .ok_or_else(|| failure(AuthFailure::ReconnectRequired))?;
             }
             if credential
                 .client_id
                 .as_deref()
                 .is_some_and(|id| id != app.client_id)
             {
-                return Err(failure("reconnect_required"));
+                return Err(failure(AuthFailure::ReconnectRequired));
             }
             let mut fields = vec![
                 ("grant_type", "refresh_token".into()),
@@ -574,7 +594,7 @@ impl ListAccountAuthGateway for HttpListAccountAuthGateway {
                 .await?;
             tokens.credential(provider, true, TokenGrant::Renew)?
         } else {
-            return Err(failure("reconnect_required"));
+            return Err(failure(AuthFailure::ReconnectRequired));
         };
         renewed.client_id = credential.client_id.clone();
         renewed.account_id = credential.account_id.clone();
@@ -591,10 +611,16 @@ impl ListAccountAuthGateway for HttpListAccountAuthGateway {
             let handle = credential
                 .refresh_handle
                 .as_deref()
-                .ok_or_else(|| failure("reconnect_required"))?;
+                .ok_or_else(|| failure(AuthFailure::ReconnectRequired))?;
             require_value(handle, 12000)?;
             let reply = self
-                .relay(provider, "revoke", json!({"refresh_handle": handle}))
+                .relay(
+                    provider,
+                    "revoke",
+                    &RefreshHandleBody {
+                        refresh_handle: handle,
+                    },
+                )
                 .await?;
             ensure_success(&reply, Source::Relay)?;
         }
@@ -692,18 +718,18 @@ impl Tokens {
             || self.expires_in <= 0
             || self.scope.as_ref().is_some_and(|s| s.len() > 512)
         {
-            return Err(failure("invalid_provider_response"));
+            return Err(failure(AuthFailure::InvalidProviderResponse));
         }
         if direct {
             if self.refresh_handle.is_some() {
-                return Err(failure("invalid_provider_response"));
+                return Err(failure(AuthFailure::InvalidProviderResponse));
             }
             if matches!(provider, "trakt" | "mal") {
                 require_value(self.refresh_token.as_deref().unwrap_or_default(), 8192)?;
             }
         } else {
             if self.refresh_token.is_some() {
-                return Err(failure("invalid_provider_response"));
+                return Err(failure(AuthFailure::InvalidProviderResponse));
             }
             if matches!(provider, "trakt" | "simkl") {
                 require_value(self.refresh_handle.as_deref().unwrap_or_default(), 12000)?;
@@ -716,7 +742,7 @@ impl Tokens {
                 (_, None) => false,
             };
             if self.scope.as_deref() != Some("media:read") || !refresh_lifetime_ok {
-                return Err(failure("invalid_provider_response"));
+                return Err(failure(AuthFailure::InvalidProviderResponse));
             }
         }
         // Allow small provider clock skew, but never extend a token lifetime by
@@ -727,28 +753,28 @@ impl Tokens {
                 DateTime::from_timestamp(v, 0)
                     .filter(|at| v >= 0 && *at <= now + chrono::Duration::minutes(5))
                     .map(|at| at.min(now))
-                    .ok_or_else(|| failure("invalid_provider_response"))
+                    .ok_or_else(|| failure(AuthFailure::InvalidProviderResponse))
             })
             .transpose()?
             .unwrap_or(now);
         let lifetime = chrono::Duration::try_seconds(self.expires_in)
-            .ok_or_else(|| failure("invalid_provider_response"))?;
+            .ok_or_else(|| failure(AuthFailure::InvalidProviderResponse))?;
         let expires_at = created
             .checked_add_signed(lifetime)
-            .ok_or_else(|| failure("invalid_provider_response"))?;
+            .ok_or_else(|| failure(AuthFailure::InvalidProviderResponse))?;
         if expires_at <= now {
-            return Err(failure("invalid_provider_response"));
+            return Err(failure(AuthFailure::InvalidProviderResponse));
         }
         let refresh_expires_at = self
             .refresh_expires_in
             .map(|v| {
                 if v <= 0 {
-                    return Err(failure("invalid_provider_response"));
+                    return Err(failure(AuthFailure::InvalidProviderResponse));
                 }
                 let lifetime = chrono::Duration::try_seconds(v)
-                    .ok_or_else(|| failure("invalid_provider_response"))?;
+                    .ok_or_else(|| failure(AuthFailure::InvalidProviderResponse))?;
                 now.checked_add_signed(lifetime)
-                    .ok_or_else(|| failure("invalid_provider_response"))
+                    .ok_or_else(|| failure(AuthFailure::InvalidProviderResponse))
             })
             .transpose()?;
         Ok(ListAccountCredential {
@@ -765,12 +791,61 @@ impl Tokens {
     }
 }
 
-fn failure(code: &str) -> AppError {
-    scryer_application::lists::account_transport::auth_failure(code)
+/// The account authentication failure codes this gateway raises. Each
+/// [`AuthFailure::code`] is one of the application's `AUTH_FAILURE_CODES`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum AuthFailure {
+    AccessDenied,
+    AuthorizationFailed,
+    Busy,
+    InstanceAuthRequired,
+    InstanceAuthUnavailable,
+    InvalidProviderApp,
+    InvalidProviderResponse,
+    InvalidRequest,
+    ProviderNotConfigured,
+    ProviderRejected,
+    ProviderUnavailable,
+    ReconnectRequired,
+    RelayUnavailable,
+    TransportUnavailable,
+    UnsupportedExchange,
+    UnsupportedPoll,
+    UnsupportedProvider,
+    UnsupportedProviderApp,
+}
+
+impl AuthFailure {
+    fn code(self) -> &'static str {
+        match self {
+            Self::AccessDenied => ACCESS_DENIED,
+            Self::AuthorizationFailed => "authorization_failed",
+            Self::Busy => "busy",
+            Self::InstanceAuthRequired => "instance_auth_required",
+            Self::InstanceAuthUnavailable => "instance_auth_unavailable",
+            Self::InvalidProviderApp => "invalid_provider_app",
+            Self::InvalidProviderResponse => "invalid_provider_response",
+            Self::InvalidRequest => "invalid_request",
+            Self::ProviderNotConfigured => "provider_not_configured",
+            Self::ProviderRejected => PROVIDER_REJECTED,
+            Self::ProviderUnavailable => "provider_unavailable",
+            Self::ReconnectRequired => RECONNECT_REQUIRED,
+            Self::RelayUnavailable => "relay_unavailable",
+            Self::TransportUnavailable => "transport_unavailable",
+            Self::UnsupportedExchange => "unsupported_exchange",
+            Self::UnsupportedPoll => "unsupported_poll",
+            Self::UnsupportedProvider => "unsupported_provider",
+            Self::UnsupportedProviderApp => "unsupported_provider_app",
+        }
+    }
+}
+
+fn failure(code: AuthFailure) -> AppError {
+    scryer_application::lists::account_transport::auth_failure(code.code())
 }
 fn require_value(value: &str, max: usize) -> AppResult<()> {
     if value.is_empty() || value.len() > max || value.bytes().any(|b| b <= 32 || b == 127) {
-        return Err(failure("invalid_request"));
+        return Err(failure(AuthFailure::InvalidRequest));
     }
     Ok(())
 }
@@ -801,48 +876,68 @@ fn ensure_success(reply: &Reply, source: Source) -> AppResult<()> {
     if status == StatusCode::TOO_MANY_REQUESTS {
         return Err(rate_limited_failure(reply.retry_after));
     }
-    let error = serde_json::from_slice::<Value>(&reply.body)
+    let error = scryer_codec::json::from_slice::<OAuthErrorBody>(&reply.body)
         .ok()
-        .and_then(|body| body.get("error").and_then(Value::as_str).map(str::to_owned));
-    let code = match error.as_deref() {
-        Some("invalid_grant" | "invalid_refresh_handle" | "expired_token") => {
-            Some(RECONNECT_REQUIRED)
-        }
-        Some("access_denied") => Some("access_denied"),
+        .and_then(|body| body.error);
+    let code = match error {
+        Some(
+            RemoteErrorCode::InvalidGrant
+            | RemoteErrorCode::InvalidRefreshHandle
+            | RemoteErrorCode::ExpiredToken,
+        ) => Some(AuthFailure::ReconnectRequired),
+        Some(RemoteErrorCode::AccessDenied) => Some(AuthFailure::AccessDenied),
         // The relay's documented transient answers about itself, whatever
         // status carries them. They say nothing about the provider or the grant.
-        Some("relay_busy" | "relay_key_unavailable" | "relay_unavailable")
-            if source == Source::Relay =>
-        {
-            Some("relay_unavailable")
-        }
-        Some("relay_busy" | "relay_key_unavailable" | "relay_unavailable") => {
-            Some("provider_unavailable")
-        }
+        Some(
+            RemoteErrorCode::RelayBusy
+            | RemoteErrorCode::RelayKeyUnavailable
+            | RemoteErrorCode::RelayUnavailable,
+        ) if source == Source::Relay => Some(AuthFailure::RelayUnavailable),
+        Some(
+            RemoteErrorCode::RelayBusy
+            | RemoteErrorCode::RelayKeyUnavailable
+            | RemoteErrorCode::RelayUnavailable,
+        ) => Some(AuthFailure::ProviderUnavailable),
         // A rotated or mistyped client secret is the app's fault, not the
         // grant's, so it never expires the accounts linked through that app.
         Some(
-            "provider_not_configured"
-            | "relay_not_configured"
-            | "provider_configuration_error"
-            | "invalid_client"
-            | "unauthorized_client",
-        ) => Some("provider_not_configured"),
+            RemoteErrorCode::ProviderNotConfigured
+            | RemoteErrorCode::RelayNotConfigured
+            | RemoteErrorCode::ProviderConfigurationError
+            | RemoteErrorCode::InvalidClient
+            | RemoteErrorCode::UnauthorizedClient,
+        ) => Some(AuthFailure::ProviderNotConfigured),
         // The relay's own refusals say nothing about the provider grant.
         Some(code) if source == Source::Relay => match code {
-            "instance_auth_required" => Some("instance_auth_required"),
-            "invalid_request" | "request_too_large" => Some("invalid_request"),
-            "not_found" | "method_not_allowed" => Some("unsupported_provider"),
-            "invalid_exchange" => Some("authorization_failed"),
+            RemoteErrorCode::InstanceAuthRequired => Some(AuthFailure::InstanceAuthRequired),
+            RemoteErrorCode::InvalidRequest | RemoteErrorCode::RequestTooLarge => {
+                Some(AuthFailure::InvalidRequest)
+            }
+            RemoteErrorCode::NotFound | RemoteErrorCode::MethodNotAllowed => {
+                Some(AuthFailure::UnsupportedProvider)
+            }
+            RemoteErrorCode::InvalidExchange => Some(AuthFailure::AuthorizationFailed),
             // The provider's own trouble, relayed: it counts against the grant.
             // That includes a renewed token whose scope the relay refuses.
-            "provider_unavailable"
-            | "invalid_provider_response"
-            | "invalid_scope"
-            | "invalid_provider_scope" => Some("provider_unavailable"),
-            _ => None,
+            RemoteErrorCode::ProviderUnavailable
+            | RemoteErrorCode::InvalidProviderResponse
+            | RemoteErrorCode::InvalidScope
+            | RemoteErrorCode::InvalidProviderScope => Some(AuthFailure::ProviderUnavailable),
+            RemoteErrorCode::InvalidGrant
+            | RemoteErrorCode::InvalidRefreshHandle
+            | RemoteErrorCode::ExpiredToken
+            | RemoteErrorCode::AccessDenied
+            | RemoteErrorCode::RelayBusy
+            | RemoteErrorCode::RelayKeyUnavailable
+            | RemoteErrorCode::RelayUnavailable
+            | RemoteErrorCode::ProviderNotConfigured
+            | RemoteErrorCode::RelayNotConfigured
+            | RemoteErrorCode::ProviderConfigurationError
+            | RemoteErrorCode::InvalidClient
+            | RemoteErrorCode::UnauthorizedClient
+            | RemoteErrorCode::Other => None,
         },
-        _ => None,
+        Some(_) | None => None,
     };
     if let Some(code) = code {
         return Err(failure(code));
@@ -854,34 +949,103 @@ fn ensure_success(reply: &Reply, source: Source) -> AppResult<()> {
         // key, replayed nonce); any other unrecognised answer, 4xx or 5xx, is
         // relay trouble that says nothing about the provider grant.
         Source::Relay if matches!(status, StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN) => {
-            "instance_auth_required"
+            AuthFailure::InstanceAuthRequired
         }
-        Source::Relay => "relay_unavailable",
-        Source::DirectRenew if refused && error.is_some() => PROVIDER_REJECTED,
-        Source::DirectRenew => "provider_unavailable",
-        Source::Provider if refused => PROVIDER_REJECTED,
-        Source::Provider => "provider_unavailable",
+        Source::Relay => AuthFailure::RelayUnavailable,
+        Source::DirectRenew if refused && error.is_some() => AuthFailure::ProviderRejected,
+        Source::DirectRenew => AuthFailure::ProviderUnavailable,
+        Source::Provider if refused => AuthFailure::ProviderRejected,
+        Source::Provider => AuthFailure::ProviderUnavailable,
     };
     Err(failure(code))
 }
+/// The `error` code of an OAuth or relay refusal; any other field is ignored.
+#[derive(Deserialize)]
+struct OAuthErrorBody {
+    #[serde(default)]
+    error: Option<RemoteErrorCode>,
+}
+
+/// The `error` codes a provider or the relay sends that change how a refusal
+/// is read. Any other string is [`RemoteErrorCode::Other`].
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+enum RemoteErrorCode {
+    InvalidGrant,
+    InvalidRefreshHandle,
+    ExpiredToken,
+    AccessDenied,
+    RelayBusy,
+    RelayKeyUnavailable,
+    RelayUnavailable,
+    ProviderNotConfigured,
+    RelayNotConfigured,
+    ProviderConfigurationError,
+    InvalidClient,
+    UnauthorizedClient,
+    InstanceAuthRequired,
+    InvalidRequest,
+    RequestTooLarge,
+    NotFound,
+    MethodNotAllowed,
+    InvalidExchange,
+    ProviderUnavailable,
+    InvalidProviderResponse,
+    InvalidScope,
+    InvalidProviderScope,
+    #[serde(other)]
+    Other,
+}
+
+/// `{}`, the body TMDb's request-token call takes.
+#[derive(Serialize)]
+struct EmptyBody {}
+
+/// TMDb `/auth/access_token` request body.
+#[derive(Serialize)]
+struct TmdbAccessTokenBody<'a> {
+    request_token: &'a str,
+}
+
+/// Relay `start` request body.
+#[derive(Serialize)]
+struct RelayStartBody<'a> {
+    origin: &'a str,
+    state: &'a str,
+    code_challenge: &'a str,
+}
+
+/// Relay `exchange` request body.
+#[derive(Serialize)]
+struct RelayExchangeBody<'a> {
+    exchange_code: &'a str,
+    code_verifier: &'a str,
+}
+
+/// Relay `renew` and `revoke` request body.
+#[derive(Serialize)]
+struct RefreshHandleBody<'a> {
+    refresh_handle: &'a str,
+}
+
 fn encode<T: Serialize>(value: &T) -> AppResult<String> {
-    serde_json::to_vec(value)
-        .map(|v| URL_SAFE_NO_PAD.encode(v))
-        .map_err(|_| failure("invalid_request"))
+    scryer_codec::json::to_vec(value)
+        .map(|v| URL_SAFE_NO_PAD.encode_to_string(v))
+        .map_err(|_| failure(AuthFailure::InvalidRequest))
 }
 fn decode<T: DeserializeOwned>(value: &str) -> AppResult<T> {
     if value.len() > 16000 {
-        return Err(failure("invalid_request"));
+        return Err(failure(AuthFailure::InvalidRequest));
     }
     let bytes = URL_SAFE_NO_PAD
-        .decode(value)
-        .map_err(|_| failure("invalid_request"))?;
-    serde_json::from_slice(&bytes).map_err(|_| failure("invalid_request"))
+        .decode_to_vec(value)
+        .map_err(|_| failure(AuthFailure::InvalidRequest))?;
+    scryer_codec::json::from_slice(&bytes).map_err(|_| failure(AuthFailure::InvalidRequest))
 }
 fn tmdb_app_token(app: Option<&ListProviderAppConfig>) -> AppResult<&str> {
     let token = app
         .and_then(|app| app.access_token.as_deref())
-        .ok_or_else(|| failure("provider_not_configured"))?;
+        .ok_or_else(|| failure(AuthFailure::ProviderNotConfigured))?;
     require_value(token, 8192)?;
     Ok(token)
 }
@@ -891,14 +1055,14 @@ fn authorize_endpoint(provider: &str) -> AppResult<&'static str> {
         "anilist" => Ok("https://anilist.co/api/v2/oauth/authorize"),
         "mal" => Ok("https://myanimelist.net/v1/oauth2/authorize"),
         "simkl" => Ok("https://simkl.com/oauth2/authorize"),
-        _ => Err(failure("unsupported_provider")),
+        _ => Err(failure(AuthFailure::UnsupportedProvider)),
     }
 }
 fn validate_authorize_url(provider: &str, raw: &str) -> AppResult<String> {
     if raw.len() > 16000 {
-        return Err(failure("invalid_provider_response"));
+        return Err(failure(AuthFailure::InvalidProviderResponse));
     }
-    let parsed = Url::parse(raw).map_err(|_| failure("invalid_provider_response"))?;
+    let parsed = Url::parse(raw).map_err(|_| failure(AuthFailure::InvalidProviderResponse))?;
     let expected = Url::parse(authorize_endpoint(provider)?).expect("constant URL");
     if parsed.origin() != expected.origin()
         || parsed.path() != expected.path()
@@ -906,7 +1070,7 @@ fn validate_authorize_url(provider: &str, raw: &str) -> AppResult<String> {
         || parsed.password().is_some()
         || parsed.fragment().is_some()
     {
-        return Err(failure("invalid_provider_response"));
+        return Err(failure(AuthFailure::InvalidProviderResponse));
     }
     let values = parsed
         .query_pairs()
@@ -914,14 +1078,14 @@ fn validate_authorize_url(provider: &str, raw: &str) -> AppResult<String> {
         .map(|(_, value)| value.into_owned())
         .collect::<Vec<_>>();
     if values.len() != 1 {
-        return Err(failure("invalid_provider_response"));
+        return Err(failure(AuthFailure::InvalidProviderResponse));
     }
     require_value(&values[0], 512)?;
     Ok(values[0].clone())
 }
 fn validate_redirect(raw: &str, origin: &str) -> AppResult<()> {
-    let callback = Url::parse(raw).map_err(|_| failure("invalid_provider_app"))?;
-    let origin = Url::parse(origin).map_err(|_| failure("invalid_provider_app"))?;
+    let callback = Url::parse(raw).map_err(|_| failure(AuthFailure::InvalidProviderApp))?;
+    let origin = Url::parse(origin).map_err(|_| failure(AuthFailure::InvalidProviderApp))?;
     if !matches!(callback.scheme(), "http" | "https")
         || callback.origin() != origin.origin()
         || !callback.path().ends_with("/lists/oauth/callback")
@@ -930,7 +1094,7 @@ fn validate_redirect(raw: &str, origin: &str) -> AppResult<()> {
         || callback.query().is_some()
         || callback.fragment().is_some()
     {
-        return Err(failure("invalid_provider_app"));
+        return Err(failure(AuthFailure::InvalidProviderApp));
     }
     Ok(())
 }

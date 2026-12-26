@@ -13,7 +13,7 @@ fn parse_download_client_config_json(raw: &str) -> AppResult<Value> {
     if trimmed.is_empty() {
         return Ok(json!({}));
     }
-    serde_json::from_str::<Value>(trimmed).map_err(|error| {
+    scryer_codec::json::from_str::<Value>(trimmed).map_err(|error| {
         AppError::validation_refused(
             crate::error_reasons::download_client_config::JSON_INVALID,
             format!("invalid download client config JSON: {error}"),

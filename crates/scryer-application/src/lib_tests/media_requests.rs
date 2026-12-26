@@ -167,7 +167,11 @@ impl MetadataGateway for MediaRequestMetadataGateway {
                     redirected_from: None,
                     created: create_missing && smg_id.is_some(),
                     external_ids: Vec::new(),
-                    reason: String::new(),
+                    reason: if smg_id.is_some() {
+                        crate::TitleResolutionReason::ExternalId
+                    } else {
+                        crate::TitleResolutionReason::NotFound
+                    },
                 }
             })
             .collect())
@@ -584,14 +588,9 @@ async fn series_request_without_monitor_type_gets_default_monitoring() {
         .find(|title| title.id == outcome.title_id)
         .expect("approved title should be stored");
     assert!(title.monitored);
-    let monitor_tags = title
-        .tags
-        .iter()
-        .filter(|tag| tag.starts_with("scryer:monitor-type:"))
-        .collect::<Vec<_>>();
     assert_eq!(
-        monitor_tags,
-        vec!["scryer:monitor-type:missingandfutureepisodes"],
+        title.options.monitor_type,
+        Some(scryer_domain::MonitorType::MissingAndFutureEpisodes),
         "an absent monitor type takes the library's default monitoring"
     );
 }
@@ -2029,7 +2028,7 @@ async fn approve_media_request_creates_title_and_resolves_overlapping_pending_re
     );
     assert!(
         title
-            .tags
+            .legacy_tag_bag()
             .iter()
             .any(|tag| tag == "scryer:quality-profile:1080p")
     );
@@ -2105,7 +2104,7 @@ async fn approve_media_request_accepts_legacy_case_profile_id_and_persists_canon
         .expect("approved title should exist");
     assert!(
         title
-            .tags
+            .legacy_tag_bag()
             .iter()
             .any(|tag| tag == "scryer:quality-profile:wizard-SERIES")
     );
@@ -2153,7 +2152,7 @@ async fn approve_series_media_request_applies_requested_monitor_type() {
     assert!(title.monitored);
     assert!(
         title
-            .tags
+            .legacy_tag_bag()
             .iter()
             .any(|tag| tag == "scryer:monitor-type:missingandfutureepisodes")
     );
@@ -2196,7 +2195,7 @@ async fn approve_series_media_request_can_override_requested_monitor_type() {
     assert!(!title.monitored);
     assert!(
         title
-            .tags
+            .legacy_tag_bag()
             .iter()
             .any(|tag| tag == "scryer:monitor-type:none")
     );
@@ -2361,6 +2360,262 @@ fn advanced_monitor_selection() -> scryer_domain::MonitorSelection {
 }
 
 #[tokio::test]
+async fn dismiss_advanced_season_request_leaves_another_season_approvable() {
+    let harness = bootstrap_media_request_app();
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
+    let mut input = media_request_input(library_id, 9060);
+    input.facet = MediaFacet::Series;
+    input.requested_monitor_type = Some("advanced".to_string());
+    input.requested_monitor_selection = Some(scryer_domain::MonitorSelection {
+        seasons: vec![1],
+        series_movies: vec![],
+    });
+    harness
+        .app
+        .submit_media_request(&harness.user, input.clone())
+        .await
+        .unwrap();
+    let mut other_requester = User::new_admin("other-requester");
+    other_requester.authorization = harness.user.authorization.clone();
+    input.requested_monitor_selection.as_mut().unwrap().seasons = vec![5];
+    harness
+        .app
+        .submit_media_request(&other_requester, input)
+        .await
+        .unwrap();
+
+    let requests = harness.media_requests.requests.lock().await.clone();
+    assert_ne!(requests[0].id, requests[1].id);
+    assert_eq!(
+        harness
+            .app
+            .dismiss_media_request(&harness.manager, &requests[0].id)
+            .await
+            .unwrap(),
+        1
+    );
+    assert!(harness.titles.store.lock().await.is_empty());
+    let pending = harness
+        .media_requests
+        .get(&requests[1].id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(pending.status, MediaRequestStatus::Pending);
+    assert_eq!(pending.requested_monitor_selection.unwrap().seasons, [5]);
+
+    harness
+        .app
+        .approve_media_request(
+            &harness.manager,
+            &requests[1].id,
+            "1080p",
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .expect("the other season remains independently approvable");
+    let requests = harness.media_requests.requests.lock().await;
+    assert_eq!(requests[0].status, MediaRequestStatus::Rejected);
+    assert_eq!(requests[1].status, MediaRequestStatus::Approved);
+}
+
+/// Season 1 and season 2 Advanced requests for one series, the first
+/// approved, so the title exists with a season 1 episode monitored, another
+/// season 1 episode unmonitored by hand, and season 2 not monitored.
+/// Returns the season 2 request and the three episode ids in that order.
+async fn advanced_title_awaiting_a_second_season(
+    harness: &MediaRequestTestHarness,
+    tvdb_id: i64,
+) -> (String, String, [String; 3]) {
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
+    let mut input = media_request_input(library_id, tvdb_id);
+    input.facet = MediaFacet::Series;
+    input.requested_monitor_type = Some("advanced".to_string());
+    input.requested_monitor_selection = Some(scryer_domain::MonitorSelection {
+        seasons: vec![1],
+        series_movies: vec![],
+    });
+    harness
+        .app
+        .submit_media_request(&harness.user, input.clone())
+        .await
+        .unwrap();
+    let mut other_requester = User::new_admin("other-requester");
+    other_requester.authorization = harness.user.authorization.clone();
+    input.requested_monitor_selection.as_mut().unwrap().seasons = vec![2];
+    harness
+        .app
+        .submit_media_request(&other_requester, input)
+        .await
+        .unwrap();
+    let requests = harness.media_requests.requests.lock().await.clone();
+    let outcome = harness
+        .app
+        .approve_media_request(
+            &harness.manager,
+            &requests[0].id,
+            "1080p",
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .expect("the season 1 approval creates the title");
+    let title_id = outcome.title_id;
+
+    let shows = &harness.app.services.catalog.shows;
+    let mut season_ids = Vec::new();
+    for season in ["1", "2"] {
+        let collection = harness
+            .app
+            .create_collection(
+                &harness.manager,
+                title_id.clone(),
+                "season".into(),
+                season.into(),
+                Some(format!("Season {season}")),
+                None,
+                Some(season.into()),
+                Some(season.into()),
+            )
+            .await
+            .expect("create season collection");
+        shows
+            .set_collections_monitored(std::slice::from_ref(&collection.id), season == "1")
+            .await
+            .unwrap();
+        season_ids.push(collection.id);
+    }
+    let mut episode_ids = Vec::new();
+    for (collection, season, number, monitored) in [
+        (0, "1", "1", true),
+        (0, "1", "2", false),
+        (1, "2", "1", false),
+    ] {
+        let episode = harness
+            .app
+            .create_episode(
+                &harness.manager,
+                title_id.clone(),
+                Some(season_ids[collection].clone()),
+                "standard".into(),
+                Some(number.into()),
+                Some(season.into()),
+                Some(format!("S0{season}E0{number}")),
+                None,
+                None,
+                Some(1_500),
+                false,
+                false,
+            )
+            .await
+            .expect("create episode");
+        shows
+            .set_episodes_monitored(std::slice::from_ref(&episode.id), monitored)
+            .await
+            .unwrap();
+        episode_ids.push(episode.id);
+    }
+    (
+        title_id,
+        requests[1].id.clone(),
+        episode_ids.try_into().unwrap(),
+    )
+}
+
+async fn episode_monitored(
+    harness: &MediaRequestTestHarness,
+    title_id: &str,
+) -> HashMap<String, bool> {
+    harness
+        .app
+        .services
+        .catalog
+        .shows
+        .list_episodes_for_title(title_id)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|episode| (episode.id, episode.monitored))
+        .collect()
+}
+
+async fn season_collections_monitored(
+    harness: &MediaRequestTestHarness,
+    title_id: &str,
+) -> HashMap<String, bool> {
+    harness
+        .app
+        .services
+        .catalog
+        .shows
+        .list_collections_for_title(title_id)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|collection| (collection.collection_index, collection.monitored))
+        .collect()
+}
+
+/// Approving a second Advanced season request on a title an earlier approval
+/// created monitors the added season and its episodes, and nothing else: the
+/// other season keeps an episode unmonitored by hand, and the title's own
+/// monitored flag is left as it was, also when the title is unmonitored and
+/// when its facet is turned off for the instance (approval does not refuse a
+/// turned-off facet; the background passes skip it).
+#[tokio::test]
+async fn approving_another_advanced_season_monitors_only_that_season() {
+    for (title_monitored, facet_disabled) in [(true, false), (false, false), (true, true)] {
+        let harness = bootstrap_media_request_app();
+        let (title_id, second_request, [kept, hand_unmonitored, added]) =
+            advanced_title_awaiting_a_second_season(&harness, 9066).await;
+        if !title_monitored {
+            let mut titles = harness.titles.store.lock().await;
+            let title = titles
+                .iter_mut()
+                .find(|title| title.id == title_id)
+                .unwrap();
+            title.monitored = false;
+        }
+        if facet_disabled {
+            super::facet_disabled_jobs::set_disabled_facets(&harness.app, &[MediaFacet::Series])
+                .await;
+        }
+
+        let outcome = harness
+            .app
+            .approve_media_request(
+                &harness.manager,
+                &second_request,
+                "1080p",
+                None,
+                None,
+                None,
+                None,
+            )
+            .await
+            .expect("the season 2 approval reuses the title");
+        assert_eq!(outcome.title_id, title_id);
+
+        let case = format!("title monitored {title_monitored}, facet disabled {facet_disabled}");
+        let episodes = episode_monitored(&harness, &title_id).await;
+        assert!(episodes[&added], "{case}");
+        assert!(episodes[&kept], "{case}");
+        assert!(!episodes[&hand_unmonitored], "{case}");
+        let seasons = season_collections_monitored(&harness, &title_id).await;
+        assert!(seasons["2"], "{case}");
+        assert!(seasons["1"], "{case}");
+        let titles = harness.titles.store.lock().await;
+        let title = titles.iter().find(|title| title.id == title_id).unwrap();
+        assert_eq!(title.monitored, title_monitored, "{case}");
+    }
+}
+
+#[tokio::test]
 async fn submit_advanced_series_request_persists_the_monitor_selection() {
     let harness = bootstrap_media_request_app();
     let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
@@ -2484,7 +2739,7 @@ async fn approve_advanced_series_request_applies_the_selection_to_the_created_ti
         .expect("approved title should exist");
     assert!(
         title
-            .tags
+            .legacy_tag_bag()
             .iter()
             .any(|tag| tag == "scryer:monitor-type:advanced")
     );
@@ -2609,7 +2864,7 @@ fn widen_movie_for_snapshot(movie: &mut MovieMetadata) {
     movie.tmdb_vote_average = Some(7.25);
     movie.tmdb_vote_count = Some(4321);
     movie.popularity = Some(19.5);
-    movie.canonical_tags = vec![adult_canonical_tag()];
+    movie.is_adult = true;
 }
 
 fn widen_series_for_snapshot(series: &mut SeriesMetadata) {
@@ -2617,7 +2872,7 @@ fn widen_series_for_snapshot(series: &mut SeriesMetadata) {
     series.content_ratings = snapshot_content_ratings();
     series.mdblist = Some(snapshot_mdblist());
     series.awards = vec![snapshot_award()];
-    series.canonical_tags = vec![adult_canonical_tag()];
+    series.is_adult = true;
 }
 
 #[test]
@@ -2649,13 +2904,30 @@ fn media_request_snapshot_round_trips_a_movie() {
     assert_eq!(snapshot.studio.as_deref(), Some("Test Studio"));
     assert_eq!(snapshot.release_date.as_deref(), Some("2026-01-01"));
     assert!(snapshot.first_aired.is_none(), "movies have no first_aired");
-    assert!(
-        snapshot.is_adult,
-        "an adult canonical tag makes the title adult"
-    );
+    assert!(snapshot.is_adult);
 
     let reparsed = crate::MediaRequestMetadataSnapshot::parse(&snapshot.to_json());
     assert_eq!(reparsed, snapshot);
+}
+
+/// The gateway answers for the title. A tag flagged adult, such as Nudity,
+/// does not make the title adult, and a title without one can be.
+#[test]
+fn media_request_snapshot_takes_the_gateways_adult_answer_and_not_the_tags() {
+    let captured_at = chrono::Utc::now();
+    for (is_adult, canonical_tags) in [(false, vec![adult_canonical_tag()]), (true, vec![])] {
+        let mut movie = make_movie_metadata(92_003, "Snapshot Movie");
+        movie.is_adult = is_adult;
+        movie.canonical_tags = canonical_tags.clone();
+        let snapshot = crate::MediaRequestMetadataSnapshot::from_movie(&movie, captured_at);
+        assert_eq!(snapshot.is_adult, is_adult);
+
+        let mut series = make_series_metadata(92_004, "Snapshot Series");
+        series.is_adult = is_adult;
+        series.canonical_tags = canonical_tags;
+        let snapshot = crate::MediaRequestMetadataSnapshot::from_series(&series, &[], captured_at);
+        assert_eq!(snapshot.is_adult, is_adult);
+    }
 }
 
 #[test]
@@ -2815,6 +3087,41 @@ async fn submit_media_request_persists_a_full_movie_metadata_snapshot() {
     assert_eq!(snapshot.tmdb_vote_count, Some(4321));
     assert!(snapshot.is_adult);
     assert!(snapshot.captured_at.is_some());
+}
+
+/// Asking for one title by its own id is not a listing: neither adult switch
+/// gates it, and the request rules decide with the gateway's answer.
+#[tokio::test]
+async fn an_adult_title_can_be_requested_by_its_id_by_someone_not_shown_them() {
+    let harness = bootstrap_media_request_app();
+    let tvdb_id = 92_011;
+    let mut movie = make_movie_metadata(tvdb_id, "Snapshot Movie");
+    movie.is_adult = true;
+    let app = harness.app.with_test_overrides(|builder| {
+        builder.with_metadata_gateway(Arc::new(MediaRequestMetadataGateway {
+            movies: HashMap::from([(tvdb_id, movie)]),
+            ..Default::default()
+        }))
+    });
+    assert!(!app.adult_content_allowed().await.unwrap());
+    assert_eq!(
+        app.adult_titles_for(&harness.user).await.unwrap(),
+        crate::AdultTitles::LeaveOut
+    );
+
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    let mut input = media_request_input(library_id, tvdb_id);
+    input.external_ids = vec![external_id("TVDB", tvdb_id)];
+    app.submit_media_request(&harness.user, input)
+        .await
+        .expect("an adult title is requested by its id like any other");
+
+    let requests = harness.media_requests.requests.lock().await;
+    assert_eq!(requests.len(), 1);
+    let snapshot = crate::MediaRequestMetadataSnapshotExt::metadata_snapshot(&requests[0]);
+    drop(requests);
+    let document = super::request_rules_facts::document_with_snapshot(snapshot);
+    assert_eq!(document["facts"]["is_adult"], true);
 }
 
 #[tokio::test]
@@ -3247,7 +3554,8 @@ fn batch_staging_subjects() -> Vec<(MediaFacet, Vec<ExternalId>)> {
         (MediaFacet::Series, vec![external_id("tvdb", 94_999)]),
         (MediaFacet::Series, vec![external_id("tmdb", 2_094_003)]),
         (MediaFacet::Movie, vec![external_id("tvdb", 93_003)]),
-        (MediaFacet::Series, vec![external_id("mal", 7)]),
+        // A source that names no title.
+        (MediaFacet::Series, vec![external_id("unlisted", 7)]),
         // Named twice: staged once.
         (MediaFacet::Movie, vec![external_id("tvdb", 93_001)]),
     ]
@@ -3319,7 +3627,7 @@ async fn a_staging_batch_reads_smg_once_per_kind_and_stages_what_single_staging_
     // settles it without SMG; single staging stores that answer.
     let unidentifiable = crate::media_requests::media_request_staging_key(
         &MediaFacet::Series,
-        &[external_id("mal", 7)],
+        &[external_id("unlisted", 7)],
     );
     assert!(single_payloads.remove(&unidentifiable).is_some());
     assert_eq!(batch_payloads.len(), 8);
@@ -3778,8 +4086,10 @@ async fn a_request_with_an_unknown_audio_language_is_refused() {
         .await
         .expect_err("refused");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::settings::AUDIO_LANGUAGE_UNKNOWN),
+        error
+            .validation_reason()
+            .and_then(crate::SettingsReason::parse),
+        Some(crate::SettingsReason::AudioLanguageUnknown),
         "{error:?}"
     );
     assert!(harness.media_requests.requests.lock().await.is_empty());
@@ -3857,8 +4167,10 @@ async fn an_approver_audio_override_is_validated_before_the_title_is_created() {
         .await
         .expect_err("refused");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::settings::AUDIO_LANGUAGE_UNKNOWN),
+        error
+            .validation_reason()
+            .and_then(crate::SettingsReason::parse),
+        Some(crate::SettingsReason::AudioLanguageUnknown),
         "{error:?}"
     );
     let requests = harness.media_requests.requests.lock().await;
@@ -3869,4 +4181,66 @@ async fn an_approver_audio_override_is_validated_before_the_title_is_created() {
         harness.titles.store.lock().await.is_empty(),
         "a refused override creates no title"
     );
+}
+
+#[test]
+fn only_a_title_without_episodes_refuses_the_advanced_monitor_type() {
+    use crate::media_requests::normalize_requested_monitor_type;
+
+    let accepted = [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
+        .map(|facet| normalize_requested_monitor_type(&facet, Some("Advanced".to_string())).ok());
+    assert_eq!(
+        accepted,
+        [
+            None,
+            Some(Some("advanced".to_string())),
+            Some(Some("advanced".to_string()))
+        ]
+    );
+}
+
+/// An approved request for a movie asked for its one file. For a title with
+/// episodes it says nothing until the affected episodes are known.
+#[tokio::test]
+async fn a_reporter_s_request_covers_a_movie_and_needs_episodes_for_the_rest() {
+    use scryer_rules::request::Observation;
+
+    for (facet, covered) in [
+        (MediaFacet::Movie, true),
+        (MediaFacet::Series, false),
+        (MediaFacet::Anime, false),
+    ] {
+        let harness = bootstrap_media_request_app();
+        let mut title = make_due_hydration_title("title-reported", facet.clone(), 9070);
+        title.library_id = scryer_domain::default_library_id_for_facet(&facet);
+        let mut input = media_request_input(title.library_id.clone(), 9070);
+        input.facet = facet.clone();
+        harness
+            .app
+            .submit_media_request(&harness.user, input)
+            .await
+            .expect("submit request");
+        {
+            let mut requests = harness.media_requests.requests.lock().await;
+            requests[0].status = MediaRequestStatus::Approved;
+            requests[0].created_title_id = Some(title.id.clone());
+        }
+
+        let answer = crate::media_issues::reporter_requested_affected_media(
+            &harness.app,
+            &harness.user,
+            &title,
+            &[],
+            &[],
+        )
+        .await;
+        match answer {
+            Observation::Known { value, .. } => assert!(value && covered, "{facet:?}"),
+            Observation::Unknown { reason } => {
+                assert!(!covered, "{facet:?}");
+                assert_eq!(reason, "affected_media_scope_missing", "{facet:?}");
+            }
+            other => panic!("{facet:?}: {other:?}"),
+        }
+    }
 }

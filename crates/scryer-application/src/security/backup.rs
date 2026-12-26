@@ -194,7 +194,7 @@ fn list_backup_files(backup_dir: &Path) -> Vec<BackupInfo> {
         match disk
             .read_blocking(&path)
             .ok()
-            .and_then(|bytes| serde_json::from_slice::<BackupInfo>(&bytes).ok())
+            .and_then(|bytes| scryer_codec::json::from_slice::<BackupInfo>(&bytes).ok())
         {
             Some(info) => entries.push(normalize_backup_info(info, backup_dir)),
             None => warn!(path = %path.display(), "failed to load backup metadata entry"),
@@ -211,7 +211,7 @@ fn list_backup_files(backup_dir: &Path) -> Vec<BackupInfo> {
 
 fn write_backup_metadata(backup_dir: &Path, info: &BackupInfo) -> AppResult<()> {
     let path = metadata_path(backup_dir, &info.filename);
-    let payload = serde_json::to_vec_pretty(info).map_err(|error| {
+    let payload = scryer_codec::json::to_vec_pretty(info).map_err(|error| {
         AppError::Repository(format!("failed to encode backup metadata: {error}"))
     })?;
     let (replace, access) = (Replace::Allowed, Access::OwnerOnly);
@@ -352,7 +352,7 @@ fn cleanup_partial_backup_bundle(backup_dir: &Path, filename: &str) {
 fn validate_backup_passphrase(passphrase: &str) -> AppResult<()> {
     if passphrase.trim().is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::security::BACKUP_PASSWORD_REQUIRED_FULL_BACKUPS,
+            crate::SecurityReason::BackupPasswordRequiredFullBackups,
             "backup password is required for full backups".to_string(),
         ));
     }
@@ -445,7 +445,10 @@ impl AppUseCase {
             .current_encryption_key_base64()
             .await?
             .ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::security::BACKUP_EXPORT_REQUIRES_CONFIGURED_ENCRYPTION_MASTER_KEY, "backup export requires a configured encryption master key")
+                AppError::validation_refused(
+                    crate::SecurityReason::BackupExportRequiresConfiguredEncryptionMasterKey,
+                    "backup export requires a configured encryption master key",
+                )
             })?;
 
         let smg_registration_secret = self.services.config.smg_registration_secret.clone();
@@ -596,7 +599,7 @@ impl AppUseCase {
             .await
         else {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::MANUAL_BACKUP_ALREADY_RUNNING,
+                crate::SecurityReason::ManualBackupAlreadyRunning,
                 "a manual backup is already running".to_string(),
             ));
         };
@@ -604,7 +607,7 @@ impl AppUseCase {
         let backup_dir = self.effective_backup_dir().await?;
         if has_creating_backup_for_trigger(&list_backup_files(&backup_dir), BackupTrigger::Manual) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::MANUAL_BACKUP_ALREADY_RUNNING,
+                crate::SecurityReason::ManualBackupAlreadyRunning,
                 "a manual backup is already running".to_string(),
             ));
         }
@@ -658,7 +661,7 @@ impl AppUseCase {
 
         if !is_supported_backup_filename(filename) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::BACKUP_FILENAME_INVALID,
+                crate::SecurityReason::BackupFilenameInvalid,
                 "invalid backup filename",
             ));
         }
@@ -669,7 +672,7 @@ impl AppUseCase {
             .find(|entry| entry.filename == filename)
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::security::BACKUP_METADATA_NOT_FOUND,
+                    crate::SecurityReason::BackupMetadataNotFound,
                     "backup metadata could not be found",
                 )
             })?;
@@ -677,20 +680,20 @@ impl AppUseCase {
         match info.status {
             BackupStatus::Creating => {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::security::BACKUP_BUNDLE_STILL_BEING_CREATED,
+                    crate::SecurityReason::BackupBundleStillBeingCreated,
                     "backup bundle is still being created",
                 ));
             }
             BackupStatus::Failed => {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::security::BACKUP_CREATION_FAILED,
+                    crate::SecurityReason::BackupCreationFailed,
                     info.error_message
                         .unwrap_or_else(|| "backup bundle creation failed".to_string()),
                 ));
             }
             BackupStatus::Invalid => {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::security::BACKUP_BUNDLE_INVALID,
+                    crate::SecurityReason::BackupBundleInvalid,
                     info.error_message
                         .unwrap_or_else(|| "backup bundle is invalid".to_string()),
                 ));
@@ -701,7 +704,7 @@ impl AppUseCase {
         let bundle = bundle_path(&backup_dir, filename);
         if Disk::process().follow(&bundle).await.kind() != Some(EntryKind::File) {
             return Err(AppError::not_found_reason(
-                crate::error_reasons::security::BACKUP_BUNDLE_NOT_FOUND,
+                crate::SecurityReason::BackupBundleNotFound,
                 "backup bundle could not be found",
             ));
         }
@@ -715,7 +718,7 @@ impl AppUseCase {
 
         if !is_supported_backup_filename(filename) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::BACKUP_FILENAME_INVALID,
+                crate::SecurityReason::BackupFilenameInvalid,
                 "invalid backup filename",
             ));
         }
@@ -846,7 +849,7 @@ pub(crate) fn compute_next_auto_backup_run_at(
     let today = now_local.date_naive();
     let today_run = resolve_local_scheduled_time(today, hour, minute).ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::security::FAILED_RESOLVE_CONFIGURED_LOCAL_BACKUP_TIME,
+            crate::SecurityReason::FailedResolveConfiguredLocalBackupTime,
             "failed to resolve the configured local backup time".to_string(),
         )
     })?;
@@ -856,13 +859,13 @@ pub(crate) fn compute_next_auto_backup_run_at(
 
     let tomorrow = today.succ_opt().ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::security::FAILED_COMPUTE_NEXT_BACKUP_DAY,
+            crate::SecurityReason::FailedComputeNextBackupDay,
             "failed to compute next backup day".to_string(),
         )
     })?;
     let tomorrow_run = resolve_local_scheduled_time(tomorrow, hour, minute).ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::security::FAILED_RESOLVE_CONFIGURED_LOCAL_BACKUP_TIME,
+            crate::SecurityReason::FailedResolveConfiguredLocalBackupTime,
             "failed to resolve the configured local backup time".to_string(),
         )
     })?;
@@ -902,7 +905,7 @@ async fn schedule_auto_backup_job(
                 return None;
             }
         };
-    app.set_job_next_run_at(JobKey::AutoBackup, next_run_at)
+    app.advertise_job_next_run_at(JobKey::AutoBackup, next_run_at)
         .await;
     Some(next_run_at)
 }

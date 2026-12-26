@@ -215,7 +215,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::location::LIBRARY_NOT_FOUND,
+                    crate::LocationReason::LibraryNotFound,
                     format!("library {}", call.library_id),
                 )
             })?;
@@ -226,7 +226,7 @@ impl AppUseCase {
             .cloned()
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::location::ROOT_NOT_FOUND,
+                    crate::LocationReason::RootNotFound,
                     format!("root {} in library {}", call.root_id, call.library_id),
                 )
             })?;
@@ -274,6 +274,13 @@ impl AppUseCase {
                 code: crate::location::root_scope::refusal_codes::CHANGE_DESTINATION_CONFLICTS_WITH_RECYCLE_BIN,
             });
         }
+
+        self.refuse_unreadable_titles_on_roots(
+            &library.id,
+            std::iter::once(call.root_id.as_str())
+                .chain(destination_root.iter().map(|root| root.id.as_str())),
+        )
+        .await?;
 
         // One read of the library's titles answers both questions: which titles
         // the operation accounts for (FR-023) and which titles the destination
@@ -420,12 +427,7 @@ impl AppUseCase {
         // The folder walks and stats behind each title's facts are the
         // preview's cost; a bounded fan-out overlaps them, and `buffered` hands
         // the drafts back in title order.
-        let all_root_paths = self
-            .all_library_root_folders()
-            .await?
-            .into_iter()
-            .map(|root| root.path)
-            .collect::<Vec<_>>();
+        let all_root_paths = self.all_library_root_paths().await?;
         // The per-title ledger and catalog reads, once for the root's titles in
         // bounded chunks rather than several round trips per title.
         let scope_title_ids: Vec<String> = titles.iter().map(|title| title.id.clone()).collect();
@@ -601,7 +603,8 @@ impl AppUseCase {
             same_volume,
             case_rule,
             naming,
-        });
+        })
+        .map_err(super::preview::unconfirmable_plan)?;
 
         let assigned_title_ids: Vec<String> = titles.iter().map(|title| title.id.clone()).collect();
         planned.execution.root_change = Some(match &destination_root {
@@ -671,7 +674,7 @@ impl AppUseCase {
                 let path = path.trim();
                 if path.is_empty() {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::location::ROOT_NEW_PATH_REQUIRED,
+                        crate::LocationReason::RootNewPathRequired,
                         "choose a new path for this root".to_string(),
                     ));
                 }
@@ -709,7 +712,7 @@ impl AppUseCase {
                     .cloned()
                     .ok_or_else(|| {
                         AppError::not_found_reason(
-                            crate::error_reasons::location::ROOT_NOT_FOUND,
+                            crate::LocationReason::RootNotFound,
                             format!("root {root_id} in library {}", library.id),
                         )
                     })?;
@@ -767,7 +770,16 @@ impl AppUseCase {
                             continue;
                         }
                         configured_roots.push((
-                            root.id,
+                            Some(root.id),
+                            canonical_or_lexical(&stored_path_to_path_buf(path)).await,
+                        ));
+                    }
+                }
+                for path in self.unreadable_library_root_paths().await? {
+                    let path = path.trim();
+                    if !path.is_empty() {
+                        configured_roots.push((
+                            None,
                             canonical_or_lexical(&stored_path_to_path_buf(path)).await,
                         ));
                     }
@@ -840,6 +852,67 @@ impl AppUseCase {
         Ok(warnings)
     }
 
+    /// Refuses a root-scoped operation while one of its roots holds a title
+    /// whose facet cannot be read: no title read returns it, so its folder
+    /// would stay behind under a path that is no longer a root, or be planned
+    /// around as if it were free.
+    async fn refuse_unreadable_titles_on_roots(
+        &self,
+        library_id: &str,
+        root_ids: impl Iterator<Item = &str>,
+    ) -> AppResult<()> {
+        match self
+            .unreadable_titles_on_roots(library_id, root_ids)
+            .await?
+        {
+            None => Ok(()),
+            Some(held) => Err(AppError::LocationRootRefused {
+                message: format!("{held}, so the root cannot be changed"),
+                code: crate::location::root_scope::RootScopeTitleRefusal::UnreadableTitles.as_str(),
+            }),
+        }
+    }
+
+    /// How many titles on these roots have a facet that cannot be read, in
+    /// words, or `None` when there are none.
+    async fn unreadable_titles_on_roots(
+        &self,
+        library_id: &str,
+        root_ids: impl Iterator<Item = &str>,
+    ) -> AppResult<Option<String>> {
+        let counts = self
+            .services
+            .catalog
+            .libraries
+            .unreadable_title_counts_by_root(library_id)
+            .await?;
+        let held = root_ids
+            .filter_map(|root_id| counts.get(root_id))
+            .sum::<i64>();
+        Ok((held != 0).then(|| {
+            format!(
+                "{held} title(s) under this root have a media type this version of Scryer cannot read"
+            )
+        }))
+    }
+
+    /// The same question for an operation that is about to be resumed: the
+    /// titles its stored plan names may have become unreadable since.
+    pub(super) async fn unreadable_titles_holding_resume(
+        &self,
+        tail: &RootScopeTail,
+    ) -> AppResult<Option<String>> {
+        self.unreadable_titles_on_roots(
+            &tail.library_id,
+            std::iter::once(tail.root_id.as_str()).chain(
+                tail.consolidation
+                    .iter()
+                    .map(|fold| fold.destination_root_id.as_str()),
+            ),
+        )
+        .await
+    }
+
     /// FR-028: remove the empty directories the confirmed plan named, and the
     /// source root itself only when nothing unexplained is left standing.
     async fn retire_source_location(&self, tail: &RootScopeTail) -> Vec<String> {
@@ -910,7 +983,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::location::LIBRARY_NOT_FOUND,
+                    crate::LocationReason::LibraryNotFound,
                     format!("library {}", tail.library_id),
                 )
             })?;
@@ -920,7 +993,7 @@ impl AppUseCase {
             .find(|root| root.id == tail.root_id)
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::location::LIBRARY_ROOT_NOT_FOUND,
+                    crate::LocationReason::LibraryRootNotFound,
                     format!("library root {}", tail.root_id),
                 )
             })?;
@@ -1169,7 +1242,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::location::LIBRARY_NOT_FOUND,
+                    crate::LocationReason::LibraryNotFound,
                     format!("library {}", tail.library_id),
                 )
             })?;

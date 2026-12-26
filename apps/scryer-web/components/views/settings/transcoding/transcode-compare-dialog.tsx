@@ -6,7 +6,7 @@ import {
   Pause,
   Play,
   SplitSquareHorizontal,
-  X,
+  XCircle,
 } from "lucide-react";
 import * as React from "react";
 import { useClient } from "urql";
@@ -58,8 +58,8 @@ import {
   type TranscodeComparisonHalf,
 } from "@/lib/utils/transcode-compare";
 import {
-  TRANSCODE_REFUSAL_KEYS,
   transcodeErrorMessage,
+  transcodeRefusalReasonMessage,
 } from "@/lib/utils/transcode-error-message";
 import { useTranscodeTestMachines } from "./transcode-expert-command";
 
@@ -251,7 +251,7 @@ export function TranscodeCompareDialog({
         <p id={field("caveat")} className="text-sm text-muted-foreground">
           {t("transcoding.compare.caveat")}
         </p>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="min-w-0 space-y-1.5 lg:col-span-2">
             <Label>{t("transcoding.compare.titleField")}</Label>
             <TitleAutocompletePicker
@@ -356,7 +356,7 @@ export function TranscodeCompareDialog({
               </Select>
             )}
           </div>
-          <div className="flex items-end gap-2 lg:col-span-2">
+          <div className="flex flex-wrap items-end gap-2 lg:col-span-2">
             <Button
               id={field("run")}
               type="button"
@@ -373,7 +373,7 @@ export function TranscodeCompareDialog({
                 variant="outline"
                 onClick={() => void cancel()}
               >
-                <X className="h-4 w-4" />
+                <XCircle className="h-4 w-4" />
                 {t("label.cancel")}
               </Button>
             ) : null}
@@ -437,9 +437,7 @@ function ComparisonFailure({
   const t = useTranslate();
   const reason = comparison.reason;
   const message =
-    reason && Object.hasOwn(TRANSCODE_REFUSAL_KEYS, reason)
-      ? t(TRANSCODE_REFUSAL_KEYS[reason])
-      : t("transcoding.compare.failed");
+    transcodeRefusalReasonMessage(reason, t) ?? t("transcoding.compare.failed");
   return (
     <div className="space-y-2">
       <p className="inline-flex items-center gap-2 text-sm text-destructive">
@@ -756,7 +754,7 @@ function ComparisonPlayers({
           style={
             // The picture is as wide as the screen's height allows.
             fullScreen
-              ? { maxWidth: "calc((100vh - 7rem) * 16 / 9)" }
+              ? { maxWidth: "calc((100dvh - 7rem) * 16 / 9)" }
               : undefined
           }
         >

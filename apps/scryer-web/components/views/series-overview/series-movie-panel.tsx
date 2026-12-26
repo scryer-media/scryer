@@ -161,7 +161,7 @@ function buildMovieBadges(
   }
 
   if (link.metadataActive === false) {
-    badges.push({ label: "Metadata inactive", tone: "amber" });
+    badges.push({ label: t("title.metadataInactive"), tone: "amber" });
   }
 
   if (link.movieForm === "recap") {

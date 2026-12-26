@@ -11,7 +11,7 @@ export const libraryScanStatusValues = [
 
 export type LibraryScanStatus = (typeof libraryScanStatusValues)[number];
 
-export const libraryScanModeValues = ["FULL", "ADDITIVE"] as const;
+export const libraryScanModeValues = ["FULL", "ADDITIVE", "UNKNOWN"] as const;
 export type LibraryScanMode = (typeof libraryScanModeValues)[number];
 
 export type LibraryScanPhaseProgress = {
@@ -22,7 +22,8 @@ export type LibraryScanPhaseProgress = {
 
 export type LibraryScanProgress = {
   sessionId: string;
-  facet: Facet;
+  /** Null when the scan names a facet this build does not know. */
+  facet: Facet | null;
   libraryId?: string | null;
   mode: LibraryScanMode;
   status: LibraryScanStatus;

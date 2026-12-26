@@ -59,7 +59,7 @@ fn scan_progress_event(session_id: &str, sequence_hint: i64) -> NewDomainEvent {
         payload: DomainEventPayload::LibraryScanProgressed(
             scryer_domain::LibraryScanProgressedEventData {
                 session_id: session_id.to_string(),
-                status: "running".to_string(),
+                status: scryer_domain::LibraryScanStatus::Running,
                 found_titles: sequence_hint,
                 title_match_completed: sequence_hint,
                 title_match_total_known: true,
@@ -149,7 +149,7 @@ async fn sqlite_connections_use_normal_sync_and_the_decided_cache() {
         .await
         .expect("pragma should read");
     let decided = scryer_infrastructure_datastore::sqlite::services::sqlite_cache_size_kib();
-    assert!(decided == 2048 || decided == 4096, "{decided}");
+    assert_eq!(decided, 2048);
     assert_eq!(cache_size, -decided);
 }
 

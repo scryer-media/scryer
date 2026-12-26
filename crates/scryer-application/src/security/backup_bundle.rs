@@ -101,7 +101,7 @@ impl BackupEncryptionMetadataV1 {
     fn from_bytes(bytes: &[u8]) -> AppResult<Self> {
         if bytes.len() != BACKUP_ENCRYPTION_METADATA_V1_LEN {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::BACKUP_ENCRYPTION_METADATA_INVALID,
+                crate::SecurityReason::BackupEncryptionMetadataInvalid,
                 "backup encryption metadata is invalid",
             ));
         }
@@ -335,7 +335,7 @@ impl<R: Read> AeadChunkReader<R> {
         let mut in_out = vec![0_u8; ciphertext_len];
         self.reader.read_exact(&mut in_out).map_err(|error| {
             AppError::validation_refused(
-                crate::error_reasons::security::ENCRYPTED_BACKUP_PAYLOAD_TRUNCATED_INVALID,
+                crate::SecurityReason::EncryptedBackupPayloadTruncatedInvalid,
                 format!("encrypted backup payload is truncated or invalid: {error}"),
             )
         })?;
@@ -351,7 +351,7 @@ impl<R: Read> AeadChunkReader<R> {
             .open_in_place(nonce, Aad::from(aad.as_slice()), &mut in_out)
             .map_err(|_| {
                 AppError::validation_refused(
-                    crate::error_reasons::security::FAILED_DECRYPT_BACKUP_BUNDLE,
+                    crate::SecurityReason::FailedDecryptBackupBundle,
                     "failed to decrypt backup bundle: wrong password or corrupted data",
                 )
             })?;
@@ -599,7 +599,15 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
+        table: "title_production_companies",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
         table: "title_content_ratings",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "title_content_certifications",
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
@@ -631,11 +639,23 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::ResetOnRestore,
     },
     BackupTableCatalogEntry {
+        table: "discovery_title_content_ratings",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
+        table: "discovery_title_content_certifications",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
         table: "discovery_facets",
         classification: BackupTableClassification::ResetOnRestore,
     },
     BackupTableCatalogEntry {
         table: "discovery_item_library_provenance",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
+        table: "discovery_item_rank_blobs",
         classification: BackupTableClassification::ResetOnRestore,
     },
     BackupTableCatalogEntry {
@@ -852,6 +872,10 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
     // instance relearns it within a few background searches.
     BackupTableCatalogEntry {
         table: "indexer_facet_learning",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
+        table: "indexer_facet_learning_titles",
         classification: BackupTableClassification::ResetOnRestore,
     },
     BackupTableCatalogEntry {
@@ -1094,6 +1118,24 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         table: "title_tag_definitions",
         classification: BackupTableClassification::Export,
     },
+    // A title's labels and search overrides are operator intent, kept as
+    // ordered rows beside the title.
+    BackupTableCatalogEntry {
+        table: "title_tags",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "series_movie_link_tags",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "title_search_languages",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "title_search_aliases",
+        classification: BackupTableClassification::Export,
+    },
     // A manual-import selection is deliberate user intent — the files a user
     // picked and the targets they mapped them to — held until the import
     // executes, so it is backed up like every other download/import lifecycle
@@ -1120,6 +1162,10 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
     },
     BackupTableCatalogEntry {
         table: "media_file_analyses",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "media_file_analysis_attempts",
         classification: BackupTableClassification::Export,
     },
     // What an encode was made from is acquisition provenance: the file is
@@ -1189,6 +1235,11 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
     // local snapshot that the next provider sweep can regenerate.
     BackupTableCatalogEntry {
         table: "media_server_user_media_signals",
+        classification: BackupTableClassification::Export,
+    },
+    // Holds titles the server no longer does, so no sweep can rebuild it.
+    BackupTableCatalogEntry {
+        table: "media_server_watched_identities",
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
@@ -1271,8 +1322,41 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         table: "oauth_refresh_tokens",
         classification: BackupTableClassification::Export,
     },
+    // Single-use links are short-lived credentials; a restore drops them.
+    BackupTableCatalogEntry {
+        table: "oidc_claim_links",
+        classification: BackupTableClassification::Ignore,
+    },
+    BackupTableCatalogEntry {
+        table: "oidc_group_mappings",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "oidc_provider_starting_groups",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "oidc_providers",
+        classification: BackupTableClassification::Export,
+    },
     BackupTableCatalogEntry {
         table: "pending_releases",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "permission_group_members",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "permission_groups",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "permission_set_libraries",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "permission_sets",
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
@@ -1412,6 +1496,10 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
+        table: "rule_set_history_sources",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
         table: "rule_pack_dismissals",
         classification: BackupTableClassification::Export,
     },
@@ -1442,6 +1530,43 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
     BackupTableCatalogEntry {
         table: "subtitle_downloads",
         classification: BackupTableClassification::Export,
+    },
+    // Subtitle language profiles and the profile each library and title
+    // names: operator configuration, restored with them.
+    BackupTableCatalogEntry {
+        table: "subtitle_language_profiles",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "library_subtitle_profiles",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "title_subtitle_profiles",
+        classification: BackupTableClassification::Export,
+    },
+    // Subtitles Scryer chose below a full match and still searches a better
+    // one for. The score and the hash of the file as Scryer left it cannot
+    // be worked out again, so the rows travel with their downloads.
+    BackupTableCatalogEntry {
+        table: "subtitle_upgrades",
+        classification: BackupTableClassification::Export,
+    },
+    // The list of files missing a wanted subtitle is worked out from the
+    // restored titles, files and profiles. A restore clears the list and
+    // the work queued against the old catalog, then asks for one full
+    // rebuild.
+    BackupTableCatalogEntry {
+        table: "subtitle_missing",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
+        table: "subtitle_missing_marks",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
+        table: "subtitle_missing_rebuilds",
+        classification: BackupTableClassification::ResetOnRestore,
     },
     // Automatic-search delays only; a restore starts every file fresh.
     BackupTableCatalogEntry {
@@ -1532,17 +1657,25 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         table: "totp_recovery_codes",
         classification: BackupTableClassification::Export,
     },
+    // Dropped by 0389, which copies it into `permission_sets`. The entry
+    // stays so a schema that still has the table is not rejected.
     BackupTableCatalogEntry {
         table: "user_app_permission_masks",
+        classification: BackupTableClassification::Ignore,
+    },
+    BackupTableCatalogEntry {
+        table: "user_discovery_dismissals",
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
         table: "user_external_accounts",
         classification: BackupTableClassification::Export,
     },
+    // Dropped by 0389, which copies it into `permission_sets`. The entry
+    // stays so a schema that still has the table is not rejected.
     BackupTableCatalogEntry {
         table: "user_library_permission_masks",
-        classification: BackupTableClassification::Export,
+        classification: BackupTableClassification::Ignore,
     },
     BackupTableCatalogEntry {
         table: "user_saved_filter_defaults",
@@ -1630,6 +1763,10 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
+        table: "transcode_worker_schedules",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
         table: "transcode_worker_parked_jobs",
         classification: BackupTableClassification::Export,
     },
@@ -1642,6 +1779,49 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
     BackupTableCatalogEntry {
         table: "transcode_worker_enrolment_tokens",
         classification: BackupTableClassification::Ignore,
+    },
+    // Disc imports go with the import records and the jobs that read and
+    // transcode them. A restore checks at start-up that the disc copy each
+    // one names is still there.
+    BackupTableCatalogEntry {
+        table: "disc_import_titles",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "optical_imports",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "optical_unreadable_files",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "optical_read_evidence",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "optical_title_evidence",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "optical_title_checks",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "optical_title_faults",
+        classification: BackupTableClassification::Export,
+    },
+    // The operator's disc key files by name, size and digest. Their bytes are
+    // never in the database, so no backup holds a key.
+    BackupTableCatalogEntry {
+        table: "optical_key_files",
+        classification: BackupTableClassification::Export,
+    },
+    // Previews waiting, running or failed for a disc copy on this host; the
+    // operator asks for one again.
+    BackupTableCatalogEntry {
+        table: "optical_previews",
+        classification: BackupTableClassification::ResetOnRestore,
     },
 ];
 
@@ -1720,7 +1900,6 @@ pub const RESTORE_VERSION_CONTRACT_HINT: &str = "A backup restores only into the
 pub fn validate_restore_manifest_table_set(
     row_counts: &BTreeMap<String, u64>,
     export_tables: &[String],
-    source_migration_key: Option<&str>,
 ) -> AppResult<()> {
     let expected_tables = export_tables.iter().cloned().collect::<BTreeSet<_>>();
     let manifest_tables = row_counts.keys().cloned().collect::<BTreeSet<_>>();
@@ -1736,64 +1915,15 @@ pub fn validate_restore_manifest_table_set(
         .difference(&expected_tables)
         .cloned()
         .collect::<Vec<_>>();
-    if unexpected.is_empty()
-        && source_migration_key
-            .and_then(migration_number)
-            .is_some_and(|number| {
-                missing.iter().all(|table| match table.as_str() {
-                    "rule_pack_installations" | "rule_pack_members" => number < 225,
-                    "location_transfer_progress" | "location_transfer_titles" => number < 234,
-                    "location_file_resolutions" => number < 235,
-                    "user_list_accounts"
-                    | "list_subscriptions"
-                    | "list_subscription_routes"
-                    | "list_memberships"
-                    | "list_exclusions"
-                    | "list_exclusion_external_ids"
-                    | "user_list_policies"
-                    | "list_sync_runs" => number < 259,
-                    "quality_profile_transcoding"
-                    | "rule_pack_dismissals"
-                    | "transcode_jobs"
-                    | "transcode_link_identity"
-                    | "transcode_profiles"
-                    | "transcode_ssh_hosts"
-                    | "transcode_storage_mappings"
-                    | "transcode_worker_capabilities"
-                    | "transcode_worker_parked_jobs"
-                    | "transcode_workers" => number < 377,
-                    // Poster overlays and Plex collections arrive with 0378.
-                    "poster_overlay_libraries"
-                    | "poster_overlay_settings"
-                    | "poster_overlay_state"
-                    | "poster_overlay_templates"
-                    | "poster_overlay_push_connections"
-                    | "poster_overlay_push_state"
-                    | "plex_collection_lists"
-                    | "plex_collection_members"
-                    | "plex_collection_providers"
-                    | "plex_collection_titles" => number < 378,
-                    "poster_overlay_item_state" => number < 380,
-                    "poster_overlay_episode_masters" => number < 395,
-                    "user_saved_filters" => number < 382,
-                    "user_saved_filter_defaults" => number < 383,
-                    "library_quality_profile_slots" | "title_quality_profile_slots" => number < 384,
-                    "title_artwork_choices" => number < 382,
-                    "arr_compat_ids" | "arr_compat_commands" | "arr_compat_command_runs" => {
-                        number < 384
-                    }
-                    _ => false,
-                })
-            })
-    {
-        return Ok(());
-    }
-    Err(AppError::validation_refused(crate::error_reasons::security::BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG, format!(
-        "backup bundle table set does not match the current restore catalog: missing [{}], unexpected [{}]. {}",
-        missing.join(", "),
-        unexpected.join(", "),
-        RESTORE_VERSION_CONTRACT_HINT
-    )))
+    Err(AppError::validation_refused(
+        crate::SecurityReason::BackupBundleTableSetDoesNotMatchCurrentRestoreCatalog,
+        format!(
+            "backup bundle table set does not match the current restore catalog: missing [{}], unexpected [{}]. {}",
+            missing.join(", "),
+            unexpected.join(", "),
+            RESTORE_VERSION_CONTRACT_HINT
+        ),
+    ))
 }
 
 /// Apply the restore gate to an inspected bundle before the operator commits to it.
@@ -1804,19 +1934,7 @@ pub fn validate_restore_manifest_table_set(
 pub fn validate_inspected_bundle_is_restorable(
     summary: &BackupBundleInspectSummary,
 ) -> AppResult<()> {
-    validate_restore_manifest_table_set(
-        &summary.row_counts,
-        &backup_export_table_names(),
-        summary.source_migration_key.as_deref(),
-    )
-}
-
-fn migration_number(migration_key: &str) -> Option<u32> {
-    migration_key
-        .split_once('_')
-        .map_or(migration_key, |(number, _)| number)
-        .parse()
-        .ok()
+    validate_restore_manifest_table_set(&summary.row_counts, &backup_export_table_names())
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -2066,7 +2184,7 @@ impl BackupBundleStaging {
     ) -> AppResult<BackupExportOutcome> {
         if request.passphrase.trim().is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::BACKUP_EXPORT_REQUIRES_NON_EMPTY_PASSWORD,
+                crate::SecurityReason::BackupExportRequiresNonEmptyPassword,
                 "backup export requires a non-empty password",
             ));
         }
@@ -2230,7 +2348,7 @@ fn write_json_file(path: &Path, value: &impl Serialize) -> AppResult<()> {
             AppError::Repository(format!("failed to create {}: {error}", path.display()))
         })?;
     let writer = BufWriter::new(file);
-    serde_json::to_writer_pretty(writer, value).map_err(|error| {
+    scryer_codec::json::to_writer_pretty(writer, value).map_err(|error| {
         AppError::Repository(format!("failed to serialize {}: {error}", path.display()))
     })
 }
@@ -2351,7 +2469,7 @@ fn unpack_bundle_entries<R: Read>(
     dst: &Path,
     mut scratch_space: impl FnMut(&Path) -> io::Result<crate::helpers::FilesystemSpace>,
 ) -> AppResult<()> {
-    use crate::error_reasons::security as reasons;
+    use crate::SecurityReason;
     let invalid = |error: io::Error| {
         map_streaming_bundle_error(error, "backup payload is not a valid tar archive")
     };
@@ -2365,7 +2483,7 @@ fn unpack_bundle_entries<R: Read>(
         entries_seen += 1;
         if entries_seen > MAX_BUNDLE_ENTRIES {
             return Err(AppError::validation_refused_with_facts(
-                reasons::BACKUP_BUNDLE_TOO_MANY_ENTRIES,
+                SecurityReason::BackupBundleTooManyEntries,
                 format!("backup payload has more than {MAX_BUNDLE_ENTRIES} entries"),
                 vec![crate::RefusalFact::new(
                     "maxEntries",
@@ -2381,7 +2499,7 @@ fn unpack_bundle_entries<R: Read>(
             tar::EntryType::Regular => {}
             _ => {
                 return Err(AppError::validation_refused(
-                    reasons::BACKUP_BUNDLE_ENTRY_TYPE_UNSUPPORTED,
+                    SecurityReason::BackupBundleEntryTypeUnsupported,
                     "backup payload holds an entry that is not a regular file or directory",
                 ));
             }
@@ -2425,7 +2543,7 @@ fn ensure_scratch_room(
     let reserve = scratch_reserve_bytes(space.total_bytes);
     if space.available_bytes.saturating_sub(pending) < reserve {
         return Err(AppError::validation_refused_with_facts(
-            crate::error_reasons::security::BACKUP_BUNDLE_SCRATCH_SPACE_LOW,
+            crate::SecurityReason::BackupBundleScratchSpaceLow,
             format!(
                 "unpacking this backup would leave less than {reserve} bytes free for restore scratch space"
             ),
@@ -2469,7 +2587,7 @@ fn open_bundle_payload_reader(
     if read == ENCRYPTED_BUNDLE_MAGIC.len() && prefix == ENCRYPTED_BUNDLE_MAGIC {
         let passphrase = passphrase.ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::security::BACKUP_BUNDLE_ENCRYPTED_REQUIRES_PASSWORD,
+                crate::SecurityReason::BackupBundleEncryptedRequiresPassword,
                 "this backup bundle is encrypted and requires a password",
             )
         })?;
@@ -2478,7 +2596,7 @@ fn open_bundle_payload_reader(
         Ok(Box::new(reader))
     } else {
         Err(AppError::validation_refused(
-            crate::error_reasons::security::BACKUP_BUNDLE_INVALID,
+            crate::SecurityReason::BackupBundleInvalid,
             "restore requires an encrypted backup bundle",
         ))
     }
@@ -2506,13 +2624,13 @@ fn parse_encrypted_bundle_header_after_magic(
     let mut version = [0_u8; 1];
     reader.read_exact(&mut version).map_err(|error| {
         AppError::validation_refused(
-            crate::error_reasons::security::ENCRYPTED_BACKUP_HEADER_TRUNCATED,
+            crate::SecurityReason::EncryptedBackupHeaderTruncated,
             format!("encrypted backup header is truncated: {error}"),
         )
     })?;
     if version[0] != BACKUP_ENCRYPTION_VERSION_1 {
         return Err(AppError::validation_refused(
-            crate::error_reasons::security::ENCRYPTED_BACKUP_VERSION_UNSUPPORTED,
+            crate::SecurityReason::EncryptedBackupVersionUnsupported,
             format!("unsupported encrypted backup version {}", version[0]),
         ));
     }
@@ -2520,14 +2638,14 @@ fn parse_encrypted_bundle_header_after_magic(
     let mut metadata_len = [0_u8; 4];
     reader.read_exact(&mut metadata_len).map_err(|error| {
         AppError::validation_refused(
-            crate::error_reasons::security::ENCRYPTED_BACKUP_METADATA_HEADER_TRUNCATED,
+            crate::SecurityReason::EncryptedBackupMetadataHeaderTruncated,
             format!("encrypted backup metadata header is truncated: {error}"),
         )
     })?;
     let metadata_len = u32::from_be_bytes(metadata_len) as usize;
     if metadata_len != BACKUP_ENCRYPTION_METADATA_V1_LEN {
         return Err(AppError::validation_refused(
-            crate::error_reasons::security::BACKUP_ENCRYPTION_METADATA_INVALID,
+            crate::SecurityReason::BackupEncryptionMetadataInvalid,
             "backup encryption metadata is invalid",
         ));
     }
@@ -2535,7 +2653,7 @@ fn parse_encrypted_bundle_header_after_magic(
     let mut metadata_bytes = [0_u8; BACKUP_ENCRYPTION_METADATA_V1_LEN];
     reader.read_exact(&mut metadata_bytes).map_err(|error| {
         AppError::validation_refused(
-            crate::error_reasons::security::ENCRYPTED_BACKUP_METADATA_TRUNCATED,
+            crate::SecurityReason::EncryptedBackupMetadataTruncated,
             format!("encrypted backup metadata is truncated: {error}"),
         )
     })?;
@@ -2566,7 +2684,7 @@ fn derive_backup_encryption_key(
         .hash_password_into(passphrase.as_bytes(), salt, &mut key)
         .map_err(|error| {
             AppError::validation_refused(
-                crate::error_reasons::security::FAILED_DERIVE_BACKUP_ENCRYPTION_KEY_PASSWORD,
+                crate::SecurityReason::FailedDeriveBackupEncryptionKeyPassword,
                 format!("failed to derive backup encryption key from password: {error}"),
             )
         })?;
@@ -2603,7 +2721,7 @@ fn read_encrypted_chunk_len(reader: &mut impl Read) -> AppResult<Option<usize>> 
     let mut len = [0_u8; 4];
     let read = reader.read(&mut len[..1]).map_err(|error| {
         AppError::validation_refused(
-            crate::error_reasons::security::ENCRYPTED_BACKUP_PAYLOAD_LENGTH_INVALID,
+            crate::SecurityReason::EncryptedBackupPayloadLengthInvalid,
             format!("encrypted backup payload length is invalid: {error}"),
         )
     })?;
@@ -2613,7 +2731,7 @@ fn read_encrypted_chunk_len(reader: &mut impl Read) -> AppResult<Option<usize>> 
 
     reader.read_exact(&mut len[1..]).map_err(|error| {
         AppError::validation_refused(
-            crate::error_reasons::security::ENCRYPTED_BACKUP_PAYLOAD_LENGTH_TRUNCATED,
+            crate::SecurityReason::EncryptedBackupPayloadLengthTruncated,
             format!("encrypted backup payload length is truncated: {error}"),
         )
     })?;
@@ -2622,7 +2740,7 @@ fn read_encrypted_chunk_len(reader: &mut impl Read) -> AppResult<Option<usize>> 
         .contains(&chunk_len)
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::security::ENCRYPTED_BACKUP_PAYLOAD_LENGTH_INVALID,
+            crate::SecurityReason::EncryptedBackupPayloadLengthInvalid,
             "encrypted backup payload length is invalid",
         ));
     }
@@ -2658,37 +2776,45 @@ where
     AppError::Validation(format!("{fallback}: {error}"))
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "streams the manifest from its file; the codec decodes only text held in memory"
+)]
 fn load_manifest(root: &Path) -> AppResult<BackupBundleManifest> {
     let path = root.join(MANIFEST_FILENAME);
     let file = Disk::process()
         .open_blocking(&path, Open::read())
         .map_err(|error| {
             AppError::validation_refused(
-                crate::error_reasons::security::BACKUP_MANIFEST_MISSING,
+                crate::SecurityReason::BackupManifestMissing,
                 format!("backup manifest missing: {error}"),
             )
         })?;
     serde_json::from_reader(BufReader::new(file)).map_err(|error| {
         AppError::validation_refused(
-            crate::error_reasons::security::BACKUP_MANIFEST_INVALID,
+            crate::SecurityReason::BackupManifestInvalid,
             format!("backup manifest is invalid: {error}"),
         )
     })
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "streams the secrets payload from its file; the codec decodes only text held in memory"
+)]
 fn load_instance_secrets(root: &Path) -> AppResult<BackupInstanceSecrets> {
     let path = root.join(INSTANCE_SECRETS_FILENAME);
     let file = Disk::process()
         .open_blocking(&path, Open::read())
         .map_err(|error| {
             AppError::validation_refused(
-                crate::error_reasons::security::BACKUP_SECRETS_PAYLOAD_MISSING,
+                crate::SecurityReason::BackupSecretsPayloadMissing,
                 format!("backup secrets payload missing: {error}"),
             )
         })?;
     serde_json::from_reader(BufReader::new(file)).map_err(|error| {
         AppError::validation_refused(
-            crate::error_reasons::security::BACKUP_SECRETS_PAYLOAD_INVALID,
+            crate::SecurityReason::BackupSecretsPayloadInvalid,
             format!("backup secrets payload is invalid: {error}"),
         )
     })
@@ -2749,10 +2875,13 @@ fn copy_directory_contents(source: &Path, target: &Path) -> AppResult<()> {
                 ))
             })?;
         } else {
-            return Err(AppError::validation_refused(crate::error_reasons::security::PREPARED_BACKUP_DIRECTORY_CONTAINS_UNSUPPORTED_ENTRY, format!(
-                "prepared backup directory contains unsupported entry {}",
-                entry.path.display()
-            )));
+            return Err(AppError::validation_refused(
+                crate::SecurityReason::PreparedBackupDirectoryContainsUnsupportedEntry,
+                format!(
+                    "prepared backup directory contains unsupported entry {}",
+                    entry.path.display()
+                ),
+            ));
         }
     }
 
@@ -2762,7 +2891,7 @@ fn copy_directory_contents(source: &Path, target: &Path) -> AppResult<()> {
 fn validate_extracted_bundle(root: &Path, manifest: &BackupBundleManifest) -> AppResult<()> {
     if manifest.format_version != BACKUP_FORMAT_VERSION {
         return Err(AppError::validation_refused(
-            crate::error_reasons::security::BACKUP_FORMAT_VERSION_UNSUPPORTED,
+            crate::SecurityReason::BackupFormatVersionUnsupported,
             format!(
                 "unsupported backup format version {}",
                 manifest.format_version
@@ -2782,7 +2911,7 @@ fn validate_extracted_bundle(root: &Path, manifest: &BackupBundleManifest) -> Ap
         let part_path = Path::new(part);
         if part_path.is_absolute() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::BACKUP_PART_PATH_INVALID,
+                crate::SecurityReason::BackupPartPathInvalid,
                 format!("backup part path must be relative: {part}"),
             ));
         }
@@ -2791,7 +2920,7 @@ fn validate_extracted_bundle(root: &Path, manifest: &BackupBundleManifest) -> Ap
             .any(|component| matches!(component, std::path::Component::ParentDir))
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::BACKUP_PART_PATH_ESCAPES_BUNDLE_ROOT,
+                crate::SecurityReason::BackupPartPathEscapesBundleRoot,
                 format!("backup part path escapes the bundle root: {part}"),
             ));
         }
@@ -2800,13 +2929,13 @@ fn validate_extracted_bundle(root: &Path, manifest: &BackupBundleManifest) -> Ap
             disk.canonicalize_blocking(&root.join(part_path))
                 .map_err(|error| {
                     AppError::validation_refused(
-                        crate::error_reasons::security::BACKUP_PART_PATH_INVALID,
+                        crate::SecurityReason::BackupPartPathInvalid,
                         format!("backup part path is invalid: {part}: {error}"),
                     )
                 })?;
         if !canonical_part.starts_with(&canonical_root) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::BACKUP_PART_PATH_ESCAPES_BUNDLE_ROOT,
+                crate::SecurityReason::BackupPartPathEscapesBundleRoot,
                 format!("backup part path escapes the bundle root: {part}"),
             ));
         }
@@ -2817,13 +2946,13 @@ fn validate_extracted_bundle(root: &Path, manifest: &BackupBundleManifest) -> Ap
             } => {}
             PathReading::Known { .. } => {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::security::BACKUP_PART_PATH_INVALID,
+                    crate::SecurityReason::BackupPartPathInvalid,
                     format!("backup part path must be a regular file: {part}"),
                 ));
             }
             _ => {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::security::BACKUP_PART_PATH_UNREADABLE,
+                    crate::SecurityReason::BackupPartPathUnreadable,
                     format!("backup part path is unreadable: {part}"),
                 ));
             }
@@ -2832,7 +2961,7 @@ fn validate_extracted_bundle(root: &Path, manifest: &BackupBundleManifest) -> Ap
         let actual_checksum = checksum_hex(&canonical_part)?;
         if &actual_checksum != expected_checksum {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::BACKUP_CHECKSUM_MISMATCH,
+                crate::SecurityReason::BackupChecksumMismatch,
                 format!("backup checksum mismatch for {part}"),
             ));
         }
@@ -2854,7 +2983,7 @@ fn validate_extracted_bundle(root: &Path, manifest: &BackupBundleManifest) -> Ap
             .cloned()
             .collect::<Vec<_>>();
         return Err(AppError::validation_refused(
-            crate::error_reasons::security::BACKUP_CHECKSUM_MANIFEST_INCOMPLETE,
+            crate::SecurityReason::BackupChecksumManifestIncomplete,
             format!(
                 "backup checksum manifest is incomplete: missing [{}], unexpected [{}]",
                 missing.join(", "),
@@ -3101,7 +3230,9 @@ mod tests {
             "title_metadata_rating_sources",
             "title_metadata_external_ratings",
             "title_credits",
+            "title_production_companies",
             "title_content_ratings",
+            "title_content_certifications",
             "title_awards",
         ] {
             let classification = BACKUP_TABLE_CATALOG
@@ -3152,7 +3283,7 @@ mod tests {
 
         let encoded = serde_json::to_string(&secrets).expect("encode secrets");
         assert!(!encoded.contains("jwt_signing_secret"));
-        let older: BackupInstanceSecrets = serde_json::from_str(
+        let older: BackupInstanceSecrets = scryer_codec::json::from_str(
             r#"{"encryption_master_key":"enc","jwt_signing_secret":"jwt","smg_registration_secret":null,"smg_gateway_url":null}"#,
         )
         .expect("decode older secrets");
@@ -3416,8 +3547,10 @@ mod tests {
         let error = unpack_bundle_entries(past_limit, &fresh_dir(&temp, "past"), roomy_scratch)
             .expect_err("a payload past the limit is refused");
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::security::BACKUP_BUNDLE_TOO_MANY_ENTRIES)
+            error
+                .validation_reason()
+                .and_then(crate::SecurityReason::parse),
+            Some(crate::SecurityReason::BackupBundleTooManyEntries)
         );
         assert_eq!(
             error.refusal_facts(),
@@ -3437,8 +3570,10 @@ mod tests {
             let error = unpack_bundle_entries(archive, temp.path(), roomy_scratch)
                 .expect_err("a link entry is refused");
             assert_eq!(
-                error.validation_reason(),
-                Some(crate::error_reasons::security::BACKUP_BUNDLE_ENTRY_TYPE_UNSUPPORTED),
+                error
+                    .validation_reason()
+                    .and_then(crate::SecurityReason::parse),
+                Some(crate::SecurityReason::BackupBundleEntryTypeUnsupported),
                 "{kind:?}"
             );
             assert!(temp.path().join("linked.json").symlink_metadata().is_err());
@@ -3492,8 +3627,10 @@ mod tests {
         let error = unpack_bundle_entries(too_big, &fresh_dir(&temp, "too-big"), tight)
             .expect_err("an entry that eats into the reserve is refused");
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::security::BACKUP_BUNDLE_SCRATCH_SPACE_LOW)
+            error
+                .validation_reason()
+                .and_then(crate::SecurityReason::parse),
+            Some(crate::SecurityReason::BackupBundleScratchSpaceLow)
         );
         assert!(
             error
@@ -3593,14 +3730,19 @@ mod tests {
     #[test]
     fn streaming_backup_errors_preserve_typed_reasons_through_nested_io() {
         for reason in [
-            crate::error_reasons::security::FAILED_DECRYPT_BACKUP_BUNDLE,
-            crate::error_reasons::security::ENCRYPTED_BACKUP_PAYLOAD_TRUNCATED_INVALID,
-            crate::error_reasons::security::ENCRYPTED_BACKUP_PAYLOAD_LENGTH_INVALID,
+            crate::SecurityReason::FailedDecryptBackupBundle,
+            crate::SecurityReason::EncryptedBackupPayloadTruncatedInvalid,
+            crate::SecurityReason::EncryptedBackupPayloadLengthInvalid,
         ] {
             let original = AppError::validation_refused(reason, "rewritten diagnostic");
             let wrapped = io::Error::other(app_error_to_io_error(original.clone()));
             let recovered = map_streaming_bundle_error(wrapped, "outer diagnostic");
-            assert_eq!(recovered.validation_reason(), Some(reason));
+            assert_eq!(
+                recovered
+                    .validation_reason()
+                    .and_then(crate::SecurityReason::parse),
+                Some(reason)
+            );
             assert_eq!(recovered.to_string(), original.to_string());
         }
         let repository = AppError::repository_failure(
@@ -3630,8 +3772,10 @@ mod tests {
         let error = inspect_backup_bundle(&bundle_path, Some("wrong"))
             .expect_err("wrong password should fail");
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::security::FAILED_DECRYPT_BACKUP_BUNDLE)
+            error
+                .validation_reason()
+                .and_then(crate::SecurityReason::parse),
+            Some(crate::SecurityReason::FailedDecryptBackupBundle)
         );
         assert!(
             error
@@ -3720,8 +3864,10 @@ mod tests {
         let error = inspect_backup_bundle(&bundle_path, Some("correct"))
             .expect_err("truncated chunk should fail");
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::security::ENCRYPTED_BACKUP_PAYLOAD_TRUNCATED_INVALID)
+            error
+                .validation_reason()
+                .and_then(crate::SecurityReason::parse),
+            Some(crate::SecurityReason::EncryptedBackupPayloadTruncatedInvalid)
         );
         assert!(
             error
@@ -3741,8 +3887,10 @@ mod tests {
                 let error =
                     inspect_backup_bundle(&bundle_path, password).expect_err("plaintext refused");
                 assert_eq!(
-                    error.validation_reason(),
-                    Some(crate::error_reasons::security::BACKUP_BUNDLE_INVALID)
+                    error
+                        .validation_reason()
+                        .and_then(crate::SecurityReason::parse),
+                    Some(crate::SecurityReason::BackupBundleInvalid)
                 );
                 assert!(extract_bundle_to_tempdir(&bundle_path, password).is_err());
             }
@@ -3895,8 +4043,10 @@ mod tests {
         let error =
             inspect_backup_bundle(&rebuilt_path, Some("password")).expect_err("legacy format");
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::security::BACKUP_FORMAT_VERSION_UNSUPPORTED)
+            error
+                .validation_reason()
+                .and_then(crate::SecurityReason::parse),
+            Some(crate::SecurityReason::BackupFormatVersionUnsupported)
         );
     }
 
@@ -3923,8 +4073,10 @@ mod tests {
         let error = inspect_backup_bundle(&bundle_path, Some("correct"))
             .expect_err("oversized chunk should fail");
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::security::ENCRYPTED_BACKUP_PAYLOAD_LENGTH_INVALID)
+            error
+                .validation_reason()
+                .and_then(crate::SecurityReason::parse),
+            Some(crate::SecurityReason::EncryptedBackupPayloadLengthInvalid)
         );
         assert!(error.to_string().contains("payload length is invalid"));
     }
@@ -4148,45 +4300,24 @@ mod restore_gate_tests {
     }
 
     #[test]
-    fn late_0_20_tolerance_list_still_applies_at_inspect_time() {
-        let mut row_counts = backup_export_table_names()
-            .into_iter()
-            .map(|table| (table, 0))
-            .collect::<BTreeMap<_, _>>();
-        for table in [
-            "rule_pack_installations",
-            "rule_pack_members",
-            "location_transfer_progress",
-            "location_transfer_titles",
-            "location_file_resolutions",
-        ] {
-            row_counts.remove(table);
-        }
-
-        validate_inspected_bundle_is_restorable(&summary_with(
-            row_counts.clone(),
-            Some("0224_prior_change"),
-        ))
-        .expect("bundles predating those tables must keep restoring");
-
-        validate_inspected_bundle_is_restorable(&summary_with(row_counts, Some("0235_later")))
-            .expect_err("a bundle new enough to carry them must still provide them");
-    }
-
-    #[test]
-    fn a_bundle_from_before_artwork_choices_still_restores() {
+    fn a_bundle_missing_an_export_table_is_refused_whatever_its_age() {
         let mut row_counts = backup_export_table_names()
             .into_iter()
             .map(|table| (table, 0))
             .collect::<BTreeMap<_, _>>();
         row_counts.remove("title_artwork_choices");
 
-        validate_inspected_bundle_is_restorable(&summary_with(
-            row_counts.clone(),
-            Some("0381_prior_change"),
-        ))
-        .expect("a bundle from before artwork choices restores without them");
-        validate_inspected_bundle_is_restorable(&summary_with(row_counts, Some("0382_later")))
-            .expect_err("a bundle new enough to carry them must provide them");
+        for source_migration_key in [Some("0224_prior_change"), Some("0381_prior_change"), None] {
+            let error = validate_inspected_bundle_is_restorable(&summary_with(
+                row_counts.clone(),
+                source_migration_key,
+            ))
+            .expect_err("a bundle from another schema version does not restore");
+            assert!(matches!(
+                &error,
+                AppError::ValidationRefused { reason, .. }
+                    if crate::SecurityReason::parse(reason) == Some(crate::SecurityReason::BackupBundleTableSetDoesNotMatchCurrentRestoreCatalog)
+            ));
+        }
     }
 }

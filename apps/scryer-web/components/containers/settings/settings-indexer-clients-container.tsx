@@ -10,15 +10,15 @@ import { Panel } from "@/components/common/panel";
 import { createPortal } from "react-dom";
 import { useClient } from "urql";
 import {
-  Ban,
-  CheckCircle2,
-  Clipboard,
   Edit,
   KeyRound,
   Lock,
   Plus,
   RefreshCw,
   ShieldAlert,
+  Check,
+  Copy,
+  ShieldX,
 } from "lucide-react";
 import { AddNewButton } from "@/components/common/add-new-button";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -54,6 +54,12 @@ import { FilteredPluginList } from "@/components/views/settings/filtered-plugin-
 import { INDEXER_NARROW_CELL_CLASS as NARROW_CELL } from "@/components/views/settings/settings-indexers-section";
 import { cn } from "@/lib/utils";
 import { SETTINGS_REFERENCE_SLOT_ID } from "@/components/containers/settings/settings-container";
+import { useItemMenu } from "@/components/ui/item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import { useAuth, type AuthUser } from "@/lib/hooks/use-auth";
@@ -129,20 +135,16 @@ function EndpointField({
         value={value}
         size={value.length + 2}
         onFocus={(event) => event.currentTarget.select()}
-        className="h-9 w-auto min-w-0 max-w-full rounded-r-none font-[family-name:var(--font-code)] text-sm text-[var(--scry-ink2)]"
+        className="h-9 pointer-coarse:h-10 w-auto min-w-0 max-w-full rounded-r-none font-[family-name:var(--font-code)] text-sm text-[var(--scry-ink2)]"
       />
       <IconButton
         id={`${id}-copy`}
         label={copied ? t("label.copied") : t("label.copy")}
         tone={copied ? "enabled" : "neutral"}
-        className="-ml-px h-9 shrink-0 rounded-l-none"
+        className="-ml-px h-9 [--touch-spread:0px] pointer-coarse:size-10 shrink-0 rounded-l-none"
         onClick={onCopy}
       >
-        {copied ? (
-          <CheckCircle2 className="h-4 w-4" />
-        ) : (
-          <Clipboard className="h-4 w-4" />
-        )}
+        {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
       </IconButton>
     </div>
   );
@@ -174,6 +176,9 @@ type MutationData = {
   createIndexerClient?: { apiKey: string; client: { id: string } };
   rotateIndexerClientKey?: { apiKey: string; client: { id: string } };
 };
+
+const indexerClientId = (client: IndexerClientRecord) => client.id;
+const NO_CLIENTS: readonly IndexerClientRecord[] = [];
 
 export function SettingsIndexerClientsContainer() {
   const api = useClient();
@@ -467,6 +472,44 @@ export function SettingsIndexerClientsContainer() {
     setDraft(configurationOf(client));
     setEditorOpen(true);
   };
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: sortedClients ?? NO_CLIENTS,
+    recordId: indexerClientId,
+    contents: (client) => ({
+      name: client.name,
+      entries: [
+        {
+          kind: "action",
+          id: "edit",
+          label: t("indexerClients.edit"),
+          icon: Edit,
+          disabled: busy,
+          onSelect: () => startEdit(client),
+        },
+        {
+          kind: "action",
+          id: "rotate",
+          label: t("indexerClients.rotate"),
+          icon: KeyRound,
+          disabled: busy,
+          onSelect: () => setConfirmation({ client, operation: "rotate" }),
+        },
+        { kind: "separator" },
+        {
+          kind: "action",
+          id: "revoke",
+          label: t("indexerClients.revoke"),
+          icon: ShieldX,
+          tone: "danger",
+          disabled: busy || !client.keyActive,
+          onSelect: () => setConfirmation({ client, operation: "revoke" }),
+        },
+      ],
+    }),
+  });
+
   const toggleEnabled = (client: IndexerClientRecord, enabled: boolean) =>
     void mutate(updateIndexerClientMutation, {
       id: client.id,
@@ -594,6 +637,7 @@ export function SettingsIndexerClientsContainer() {
         ) : (
           <Table
             id="settings-indexer-clients-table"
+            {...menuGesture}
             overflow="clip"
             layout="fixed"
             density="dense"
@@ -625,7 +669,8 @@ export function SettingsIndexerClientsContainer() {
                 <Fragment key={client.id}>
                   <TableRow
                     id={selectorId("settings-indexer-client-row", client.id)}
-                    className={NARROW_ROW}
+                    {...recordMenuItem(client.id)}
+                    className={cn(NARROW_ROW, RECORD_MENU_CLASS)}
                     data-ui="settings-table-row"
                     data-client-name={client.name}
                   >
@@ -764,7 +809,7 @@ export function SettingsIndexerClientsContainer() {
                             setConfirmation({ client, operation: "revoke" })
                           }
                         >
-                          <Ban className="h-4 w-4" />
+                          <ShieldX className="h-4 w-4" />
                         </IconButton>
                       </div>
                     </TableActionsCell>
@@ -801,7 +846,7 @@ export function SettingsIndexerClientsContainer() {
                               size={revealed.apiKey.length + 2}
                               autoComplete="off"
                               onFocus={(event) => event.currentTarget.select()}
-                              className="h-9 w-auto max-w-full rounded-r-none font-[family-name:var(--font-code)] text-sm text-[var(--scry-ink2)]"
+                              className="h-9 pointer-coarse:h-10 w-auto max-w-full rounded-r-none font-[family-name:var(--font-code)] text-sm text-[var(--scry-ink2)]"
                             />
                             <IconButton
                               id="indexer-client-revealed-copy"
@@ -811,13 +856,13 @@ export function SettingsIndexerClientsContainer() {
                                   : t("label.copy")
                               }
                               tone={revealedCopied ? "enabled" : "neutral"}
-                              className="-ml-px h-9 shrink-0 rounded-l-none"
+                              className="-ml-px h-9 [--touch-spread:0px] pointer-coarse:size-10 shrink-0 rounded-l-none"
                               onClick={() => void copyRevealed()}
                             >
                               {revealedCopied ? (
-                                <CheckCircle2 className="h-4 w-4" />
+                                <Check className="h-4 w-4" />
                               ) : (
-                                <Clipboard className="h-4 w-4" />
+                                <Copy className="h-4 w-4" />
                               )}
                             </IconButton>
                           </div>
@@ -1216,6 +1261,7 @@ export function SettingsIndexerClientsContainer() {
           ) : null}
         </DialogContent>
       </Dialog>
+      {itemMenu.element}
     </div>
   );
 }

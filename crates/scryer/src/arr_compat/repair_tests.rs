@@ -30,15 +30,22 @@ pub(crate) fn test_router(context: &TestContext) -> Router {
     })
 }
 
+/// A key holding everything its owner holds, so it acts as its owner does.
 pub(crate) async fn api_key(context: &TestContext, admin: &User) -> String {
+    let owner = context
+        .app
+        .attach_user_authorization(admin.clone())
+        .await
+        .unwrap();
     context
         .app
         .create_api_key(
-            admin,
-            scryer_application::CreateApiKey {
-                label: "Repair fixture".into(),
-                expiry: scryer_application::ApiKeyExpiryPreset::Never,
-            },
+            &owner,
+            scryer_application::CreateApiKey::with_everything_held(
+                "Repair fixture",
+                scryer_application::ApiKeyExpiryPreset::Never,
+                &owner,
+            ),
         )
         .await
         .unwrap()
@@ -1068,4 +1075,196 @@ async fn arr_compat_episode_reads_by_id_and_camel_case_paths() {
     })
     .await
     .expect("bounded episode read fixture");
+}
+
+#[tokio::test]
+async fn arr_compat_movie_files_read_several_movies_in_one_request() {
+    tokio::time::timeout(BOUND, async {
+        let context = TestContext::new().await;
+        let admin = context.app.find_or_create_default_user().await.unwrap();
+        let key = api_key(&context, &admin).await;
+        let near = library(&context, &admin, MediaFacet::Movie, "/fixture/near").await;
+        let far = library(&context, &admin, MediaFacet::Movie, "/fixture/far").await;
+        let harbour = title(&context, &admin, &near, MediaFacet::Movie, "Quiet Harbour").await;
+        let lantern = title(&context, &admin, &near, MediaFacet::Movie, "Paper Lantern").await;
+        let outside = title(&context, &admin, &far, MediaFacet::Movie, "Glass Orchard").await;
+        for (movie, name, role) in [
+            (&harbour, "Quiet Harbour (2024).mkv", MediaFileRole::Primary),
+            (
+                &harbour,
+                "Quiet Harbour (2024) alt.mkv",
+                MediaFileRole::Additional,
+            ),
+            (&lantern, "Paper Lantern (2024).mkv", MediaFileRole::Primary),
+            (&outside, "Glass Orchard (2024).mkv", MediaFileRole::Primary),
+        ] {
+            file(&context, movie, name, 10, role).await;
+        }
+        let router = test_router(&context);
+        let (_, list) = get(&router, &key, "/compat/radarr/api/v3/movie").await;
+        let movie_id = |name: &str| {
+            id(list
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|row| row["title"] == name)
+                .unwrap())
+        };
+        let (harbour_id, lantern_id, outside_id) = (
+            movie_id("Quiet Harbour"),
+            movie_id("Paper Lantern"),
+            movie_id("Glass Orchard"),
+        );
+        let rows = |files: &Value| -> Vec<(i64, String)> {
+            files
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|row| {
+                    (
+                        row["movieId"].as_i64().unwrap(),
+                        row["relativePath"].as_str().unwrap().to_owned(),
+                    )
+                })
+                .collect()
+        };
+        let harbour_rows = [
+            (harbour_id, "Quiet Harbour (2024) alt.mkv".to_owned()),
+            (harbour_id, "Quiet Harbour (2024).mkv".to_owned()),
+        ];
+        let lantern_row = (lantern_id, "Paper Lantern (2024).mkv".to_owned());
+        let harbour_first = [
+            harbour_rows[0].clone(),
+            harbour_rows[1].clone(),
+            lantern_row.clone(),
+        ];
+        let lantern_first = [
+            lantern_row.clone(),
+            harbour_rows[0].clone(),
+            harbour_rows[1].clone(),
+        ];
+
+        // Movies come in the order asked, whether ids repeat the parameter,
+        // share one or do both; a movie named twice is listed once.
+        let base = "/compat/radarr/api/v3/moviefile";
+        for (query, expected) in [
+            (
+                format!("movieId={harbour_id}&movieId={lantern_id}"),
+                &harbour_first,
+            ),
+            (
+                format!("movieId={lantern_id}&movieId={harbour_id}"),
+                &lantern_first,
+            ),
+            (format!("movieId={harbour_id},{lantern_id}"), &harbour_first),
+            (
+                format!("movieId={lantern_id},{harbour_id}&movieId={lantern_id}"),
+                &lantern_first,
+            ),
+        ] {
+            let (status, files) = get(&router, &key, &format!("{base}?{query}")).await;
+            assert_eq!(status, StatusCode::OK, "{query}");
+            assert_eq!(rows(&files), *expected, "{query}");
+        }
+
+        // A list leaves out ids that name nothing and movies of a library the
+        // endpoint or the key does not reach.
+        let scoped = format!("/compat/radarr/library/{}/api/v3/moviefile", near.id);
+        let (status, files) = get(
+            &router,
+            &key,
+            &format!("{scoped}?movieId={outside_id}&movieId={lantern_id}&movieId=999999"),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(rows(&files), std::slice::from_ref(&lantern_row));
+        let viewer = context
+            .app
+            .create_user(
+                &admin,
+                "moviefile-fixture-viewer".into(),
+                "moviefile-fixture-viewer-password".into(),
+                scryer_domain::AppPermissionMask::NONE,
+                vec![scryer_domain::LibraryGrant {
+                    user_id: String::new(),
+                    library_id: near.id.clone(),
+                    permissions: scryer_domain::LibraryPermissionMask::from_permissions([
+                        scryer_domain::LibraryPermission::View,
+                    ]),
+                }],
+            )
+            .await
+            .unwrap();
+        let viewer_key = api_key(&context, &viewer).await;
+        let (status, files) = get(
+            &router,
+            &viewer_key,
+            &format!("{base}?movieId={outside_id}&movieId={lantern_id}"),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(rows(&files), [lantern_row]);
+        let (status, files) = get(
+            &router,
+            &key,
+            &format!("{base}?movieId=999998&movieId=999999"),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(files, json!([]));
+
+        // One id still answers for that movie alone, 404 when unreadable.
+        let (status, files) = get(&router, &key, &format!("{base}?movieId={harbour_id}")).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(rows(&files), harbour_rows);
+        for uri in [
+            format!("{base}?movieId=999999"),
+            format!("{base}?movieId=999999&movieId=999999"),
+            format!("{base}?movieId=999999,999999"),
+            format!("{scoped}?movieId={outside_id}"),
+        ] {
+            assert_eq!(
+                get(&router, &key, &uri).await.0,
+                StatusCode::NOT_FOUND,
+                "{uri}"
+            );
+        }
+
+        // A repeated id counts once, however often it is named.
+        let repeated = vec![harbour_id.to_string(); 1_001].join(",");
+        let (status, files) = get(&router, &key, &format!("{base}?movieId={repeated}")).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(rows(&files), harbour_rows);
+
+        // The list is bounded, and every id is an integer.
+        let ids = |count: usize| {
+            (0..count)
+                .map(|offset| (1_000_000 + offset).to_string())
+                .collect::<Vec<_>>()
+                .join(",")
+        };
+        let (status, _) = get(&router, &key, &format!("{base}?movieId={}", ids(1_000))).await;
+        assert_eq!(status, StatusCode::OK);
+        for query in [
+            format!("movieId={}", ids(1_001)),
+            format!("movieId={lantern_id}&movieId=lantern"),
+            "movieId=".to_owned(),
+        ] {
+            let (status, body) = get(&router, &key, &format!("{base}?{query}")).await;
+            assert_eq!(status, StatusCode::BAD_REQUEST);
+            assert!(body["message"].is_string());
+        }
+    })
+    .await
+    .expect("bounded movie file list fixture");
+}
+
+#[test]
+fn an_id_list_keeps_each_id_once_in_the_order_first_named() {
+    let query = Some("ids=7,3&ids=7&other=9&ids=5,3,1");
+    assert_eq!(
+        super::query_ids(query, "ids", 4).expect("four distinct ids fit"),
+        [7, 3, 5, 1]
+    );
+    assert!(super::query_ids(query, "ids", 3).is_err());
 }

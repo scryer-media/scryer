@@ -2019,7 +2019,7 @@ async fn apply_media_rename_for_anime_rolls_back_when_media_file_update_fails() 
         .to_string();
     let item = &result.items[0];
     assert_eq!(item.status.as_str(), "failed");
-    assert_eq!(item.reason_code, "db_update_failed");
+    assert_eq!(item.reason_code.code(), "db_update_failed");
     assert_eq!(
         item.final_path.as_deref(),
         Some(source_path.to_string_lossy().as_ref())
@@ -3019,7 +3019,10 @@ async fn rename_preview_skips_a_title_whose_files_are_under_no_configured_root()
         .expect("preview rename plan");
     assert_eq!(preview.renamable, 0);
     assert_eq!(preview.items.len(), 1);
-    assert_eq!(preview.items[0].reason_code, "title_outside_library_roots");
+    assert_eq!(
+        preview.items[0].reason_code.code(),
+        "title_outside_library_roots"
+    );
     assert!(preview.items[0].proposed_path.is_none());
     assert!(std::fs::metadata(&source_path).is_ok(), "nothing moved");
 }
@@ -3074,7 +3077,10 @@ async fn rename_preview_refuses_an_item_whose_destination_leaves_its_source_root
         .await
         .expect("preview rename plan");
     assert_eq!(preview.renamable, 0);
-    assert_eq!(preview.items[0].reason_code, "cross_root_rename_refused");
+    assert_eq!(
+        preview.items[0].reason_code.code(),
+        "cross_root_rename_refused"
+    );
 
     ctx.app
         .apply_rename_for_title(&actor, &title.id, MediaFacet::Movie, &preview.fingerprint)
@@ -3290,7 +3296,7 @@ async fn a_rename_whose_folder_cannot_be_recorded_fails_and_keeps_both_folders()
         result
             .items
             .iter()
-            .all(|item| item.reason_code == "folder_record_failed"),
+            .all(|item| item.reason_code.code() == "folder_record_failed"),
         "every item of the title is reported failed: {:?}",
         result.items
     );
@@ -3885,7 +3891,7 @@ async fn apply_media_rename_skips_an_occupied_companion_target_without_blocking_
         .iter()
         .find(|item| item.current_path.ends_with(".hi.srt"))
         .expect("companion item");
-    assert_eq!(companion.reason_code, "target_exists");
+    assert_eq!(companion.reason_code.code(), "target_exists");
     assert_eq!(
         std::fs::read(&occupied).expect("occupied companion intact"),
         b"someone-elses-subs"
@@ -3976,14 +3982,17 @@ async fn apply_media_rename_leaves_companions_behind_when_the_primary_cannot_mov
         .iter()
         .find(|item| item.current_path.ends_with(".mkv"))
         .expect("primary item");
-    assert_eq!(primary.reason_code, "target_exists");
+    assert_eq!(primary.reason_code.code(), "target_exists");
     for companion in result
         .items
         .iter()
         .filter(|item| !item.current_path.ends_with(".mkv"))
     {
         assert_eq!(companion.status.as_str(), "skipped");
-        assert_eq!(companion.reason_code, "companion_primary_not_applied");
+        assert_eq!(
+            companion.reason_code.code(),
+            "companion_primary_not_applied"
+        );
     }
 
     assert!(source_path.is_file(), "the media file stayed put");
@@ -4061,7 +4070,7 @@ async fn apply_media_rename_rolls_companions_back_with_their_primary_on_a_db_fai
         .iter()
         .find(|item| item.current_path.ends_with(".mkv"))
         .expect("primary item");
-    assert_eq!(primary.reason_code, "db_update_failed");
+    assert_eq!(primary.reason_code.code(), "db_update_failed");
     assert!(
         primary
             .error_message
@@ -4076,7 +4085,10 @@ async fn apply_media_rename_rolls_companions_back_with_their_primary_on_a_db_fai
         .filter(|item| !item.current_path.ends_with(".mkv"))
     {
         assert_eq!(companion.status.as_str(), "failed");
-        assert_eq!(companion.reason_code, "companion_rolled_back_with_primary");
+        assert_eq!(
+            companion.reason_code.code(),
+            "companion_rolled_back_with_primary"
+        );
     }
 
     assert!(source_path.is_file(), "the media file is back");
@@ -4211,7 +4223,7 @@ async fn apply_media_rename_reports_a_companion_that_could_not_be_rolled_back_at
         .find(|item| item.current_path.ends_with(".srt"))
         .expect("subtitle item");
     assert_eq!(srt.status.as_str(), "failed");
-    assert_eq!(srt.reason_code, "companion_rollback_failed");
+    assert_eq!(srt.reason_code.code(), "companion_rollback_failed");
     let stranded_at = srt.final_path.clone().expect("destination kept");
     assert_ne!(stranded_at, srt.current_path);
     assert!(
@@ -4231,7 +4243,7 @@ async fn apply_media_rename_reports_a_companion_that_could_not_be_rolled_back_at
         .iter()
         .find(|item| item.current_path.ends_with(".nfo"))
         .expect("sidecar item");
-    assert_eq!(nfo.reason_code, "companion_rolled_back_with_primary");
+    assert_eq!(nfo.reason_code.code(), "companion_rolled_back_with_primary");
     assert_eq!(nfo.final_path.as_deref(), Some(nfo.current_path.as_str()));
     assert!(source_nfo.is_file(), "the sidecar is back");
     assert!(source_path.is_file(), "the media file is back");
@@ -4302,6 +4314,94 @@ async fn apply_media_rename_removes_the_title_folder_but_not_the_directory_above
         std::fs::read_dir(&organising_dir)
             .expect("read organising dir")
             .count(),
+        0
+    );
+}
+
+/// A library root is never cleaned up, even one that sits inside the renamed
+/// title's folder and belongs to a library whose facet cannot be read.
+#[tokio::test]
+async fn apply_media_rename_keeps_an_emptied_folder_that_is_a_library_root() {
+    let mut ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    set_folder_template(&ctx, "MOVIE", "{title} ({year})").await;
+    ctx.app = ctx.app.with_test_overrides(|builder| {
+        builder.with_library_renamer(std::sync::Arc::new(FileSystemLibraryRenamer::new()))
+    });
+    let media_root = tempfile::tempdir().expect("media root tempdir");
+    configure_default_library_root(&ctx, MediaFacet::Movie, media_root.path()).await;
+
+    let title = create_catalog_title(
+        &ctx,
+        "Kestrel Hollow",
+        MediaFacet::Movie,
+        vec![ExternalId::new("tvdb".to_string(), "94109".to_string())],
+        vec![],
+        true,
+    )
+    .await;
+
+    let old_dir = media_root.path().join("Kestrel Hollow");
+    let nested_root = old_dir.join("Annex");
+    std::fs::create_dir_all(&nested_root).expect("create nested root");
+    set_title_folder_path(&ctx, &title.id, &old_dir).await;
+    let now = Utc::now().to_rfc3339();
+    sqlx::query(
+        "INSERT INTO libraries (id, facet, name, slug, is_default, created_at, updated_at) \
+         VALUES ('annex-library', 'synthetic-facet', 'Annex', 'annex', 0, ?, ?)",
+    )
+    .bind(&now)
+    .bind(&now)
+    .execute(ctx.db.pool())
+    .await
+    .expect("insert library");
+    let nested_path = nested_root.to_string_lossy().to_string();
+    sqlx::query(
+        "INSERT INTO library_roots (id, library_id, path, normalized_path, is_default, created_at, updated_at) \
+         VALUES ('annex-root', 'annex-library', ?, ?, 1, ?, ?)",
+    )
+    .bind(&nested_path)
+    .bind(&nested_path)
+    .bind(&now)
+    .bind(&now)
+    .execute(ctx.db.pool())
+    .await
+    .expect("insert root");
+    let source_path = nested_root.join("Kestrel.Hollow.2024.1080p.WEB-DL.mkv");
+    std::fs::write(&source_path, b"kestrel-hollow").expect("write movie file");
+    seed_movie_file(&ctx, &title, &source_path).await;
+
+    let actor = ctx
+        .app
+        .find_or_create_default_user()
+        .await
+        .expect("default user");
+    let preview = ctx
+        .app
+        .preview_rename_for_title(&actor, &title.id, MediaFacet::Movie)
+        .await
+        .expect("preview rename plan");
+    let result = ctx
+        .app
+        .apply_rename_for_title(&actor, &title.id, MediaFacet::Movie, &preview.fingerprint)
+        .await
+        .expect("apply rename");
+    assert_eq!(result.applied, 1);
+
+    let final_path = std::path::PathBuf::from(
+        result.items[0]
+            .final_path
+            .as_deref()
+            .expect("the item records its new path"),
+    );
+    assert!(final_path.is_file());
+    assert!(
+        !final_path.starts_with(&old_dir),
+        "the file left the old folder: {final_path:?}"
+    );
+    assert!(nested_root.is_dir(), "the emptied root is kept");
+    assert_eq!(
+        std::fs::read_dir(&nested_root).expect("read root").count(),
         0
     );
 }
@@ -4662,8 +4762,7 @@ async fn first_movie_rename_after_adoption_preserves_additional_media_and_compan
                 "Additional-backed movie collections must not generate rename actions"
             );
         }
-        let blocked =
-            scryer_application::error_reasons::library::RENAME_ADDITIONAL_FOLDER_MOVE_BLOCKED;
+        let blocked = scryer_application::LibraryReason::RenameAdditionalFolderMoveBlocked.code();
         if relocate_folder {
             assert_eq!(
                 preview.renamable, 0,
@@ -4672,7 +4771,7 @@ async fn first_movie_rename_after_adoption_preserves_additional_media_and_compan
             assert!(
                 preview.items.iter().any(|item| {
                     item.write_action == scryer_application::RenameWriteAction::Error
-                        && item.reason_code == blocked
+                        && item.reason_code.code() == blocked
                 }),
                 "the preview names the blocked title's items"
             );
@@ -4692,7 +4791,7 @@ async fn first_movie_rename_after_adoption_preserves_additional_media_and_compan
             assert!(
                 result.items.iter().any(|item| item.status
                     == scryer_application::RenameApplyStatus::Failed
-                    && item.reason_code == blocked),
+                    && item.reason_code.code() == blocked),
                 "the blocked Primary is reported failed with the blocking reason"
             );
             assert_eq!(
@@ -4847,12 +4946,12 @@ async fn an_additional_movie_folder_target_collision_preserves_the_whole_title()
         .preview_rename_for_title(&actor, &title.id, MediaFacet::Movie)
         .await
         .unwrap();
-    let blocked = scryer_application::error_reasons::library::RENAME_ADDITIONAL_FOLDER_MOVE_BLOCKED;
+    let blocked = scryer_application::LibraryReason::RenameAdditionalFolderMoveBlocked.code();
     assert_eq!(preview.renamable, 0);
     assert!(
         preview.items.iter().any(|item| item.write_action
             == scryer_application::RenameWriteAction::Error
-            && item.reason_code == blocked),
+            && item.reason_code.code() == blocked),
         "the preview names the blocked title"
     );
     let result = ctx
@@ -4932,7 +5031,7 @@ async fn a_facet_rename_blocks_only_the_title_whose_additional_would_be_stranded
         .preview_rename_for_facet(&actor, MediaFacet::Movie)
         .await
         .expect("preview the facet");
-    let blocked = scryer_application::error_reasons::library::RENAME_ADDITIONAL_FOLDER_MOVE_BLOCKED;
+    let blocked = scryer_application::LibraryReason::RenameAdditionalFolderMoveBlocked.code();
     let blocked_primary = blocked_folder.join("Emberfall.2024.1080p.WEB-DL.mkv");
     let blocked_item = preview
         .items
@@ -4943,7 +5042,7 @@ async fn a_facet_rename_blocks_only_the_title_whose_additional_would_be_stranded
         blocked_item.write_action,
         scryer_application::RenameWriteAction::Error
     );
-    assert_eq!(blocked_item.reason_code, blocked);
+    assert_eq!(blocked_item.reason_code.code(), blocked);
     assert!(preview.errors > 0, "the blocked title counts as an error");
     assert!(
         preview.renamable > 0,
@@ -4957,7 +5056,8 @@ async fn a_facet_rename_blocks_only_the_title_whose_additional_would_be_stranded
         .expect("a blocked title does not refuse the whole batch");
     assert!(result.applied > 0);
     assert!(result.items.iter().any(|item| {
-        item.reason_code == blocked && item.status == scryer_application::RenameApplyStatus::Failed
+        item.reason_code.code() == blocked
+            && item.status == scryer_application::RenameApplyStatus::Failed
     }));
 
     assert_eq!(
@@ -5099,7 +5199,7 @@ async fn layout_applied(ctx: &TestContext, title_id: &str) -> bool {
         .await
         .expect("load title")
         .expect("title exists");
-    scryer_domain::library_layout_applied(&title.tags)
+    title.options.library_layout_applied
 }
 
 #[tokio::test]
@@ -5178,4 +5278,165 @@ async fn a_rename_apply_that_leaves_a_laid_out_file_behind_keeps_the_rename_pend
         b"untracked"
     );
     assert!(!layout_applied(&ctx, &title_id).await);
+}
+
+/// A rename takes the subtitles discovery finds in the `Subs` folder: those
+/// named after the file, those named by language alone (the file is the only
+/// one in its folder and the folder changes), and those in the folder named
+/// after the file. Anything else in `Subs` stays where it is.
+#[tokio::test]
+async fn apply_media_rename_moves_subtitles_in_the_subs_folder() {
+    let mut ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    set_folder_template(&ctx, "MOVIE", "{title} ({year})").await;
+    ctx.app = ctx.app.with_test_overrides(|builder| {
+        builder.with_library_renamer(std::sync::Arc::new(FileSystemLibraryRenamer::new()))
+    });
+    let media_root = tempfile::tempdir().expect("media root tempdir");
+    configure_default_library_root(&ctx, MediaFacet::Movie, media_root.path()).await;
+    let title = create_catalog_title(
+        &ctx,
+        "Copper Estuary",
+        MediaFacet::Movie,
+        vec![ExternalId::new("tvdb".to_string(), "94131".to_string())],
+        vec![],
+        true,
+    )
+    .await;
+
+    let old_dir = media_root.path().join("Copper Estuary");
+    let source_stem = "Copper.Estuary.2024.1080p.WEB-DL";
+    let subs = old_dir.join("Subs");
+    std::fs::create_dir_all(subs.join(source_stem)).expect("create subs folders");
+    set_title_folder_path(&ctx, &title.id, &old_dir).await;
+    let source_path = old_dir.join(format!("{source_stem}.mkv"));
+    std::fs::write(&source_path, b"copper-estuary").expect("write movie file");
+    std::fs::write(subs.join(format!("{source_stem}.eng.srt")), b"named").expect("write");
+    std::fs::write(subs.join("2_English.srt"), b"language").expect("write");
+    std::fs::write(subs.join(source_stem).join("3_French.srt"), b"own folder").expect("write");
+    std::fs::write(subs.join("readme.txt"), b"unrelated").expect("write");
+    seed_movie_file(&ctx, &title, &source_path).await;
+
+    let actor = ctx
+        .app
+        .find_or_create_default_user()
+        .await
+        .expect("default user");
+    let preview = ctx
+        .app
+        .preview_rename_for_title(&actor, &title.id, MediaFacet::Movie)
+        .await
+        .expect("preview rename plan");
+    assert_eq!(
+        preview
+            .items
+            .iter()
+            .filter(|item| item.companion_of.is_some())
+            .count(),
+        3,
+        "{:?}",
+        preview.items
+    );
+    let result = ctx
+        .app
+        .apply_rename_for_title(&actor, &title.id, MediaFacet::Movie, &preview.fingerprint)
+        .await
+        .expect("apply rename");
+    assert_eq!(result.failed, 0);
+    assert_eq!(result.applied, 4);
+
+    let new_subs = media_root.path().join("Copper Estuary (2024)").join("Subs");
+    let new_stem = "Copper Estuary (2024) - 1080p";
+    assert_eq!(
+        std::fs::read(new_subs.join(format!("{new_stem}.eng.srt"))).unwrap(),
+        b"named"
+    );
+    assert_eq!(
+        std::fs::read(new_subs.join("2_English.srt")).unwrap(),
+        b"language"
+    );
+    assert_eq!(
+        std::fs::read(new_subs.join(new_stem).join("3_French.srt")).unwrap(),
+        b"own folder"
+    );
+    assert_eq!(
+        std::fs::read(subs.join("readme.txt")).unwrap(),
+        b"unrelated"
+    );
+    assert!(
+        !subs.join(source_stem).exists(),
+        "the emptied folder named after the file is removed"
+    );
+}
+
+/// Beside a linked file, a linked subtitle is renamed as a link with it, and
+/// neither link's target is touched.
+#[cfg(unix)]
+#[tokio::test]
+async fn apply_media_rename_moves_a_linked_subtitle_beside_a_linked_file() {
+    let mut ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    set_folder_template(&ctx, "MOVIE", "{title} ({year})").await;
+    ctx.app = ctx.app.with_test_overrides(|builder| {
+        builder.with_library_renamer(std::sync::Arc::new(FileSystemLibraryRenamer::new()))
+    });
+    let media_root = tempfile::tempdir().expect("media root tempdir");
+    let store = tempfile::tempdir().expect("store tempdir");
+    configure_default_library_root(&ctx, MediaFacet::Movie, media_root.path()).await;
+    let title = create_catalog_title(
+        &ctx,
+        "Slate Harbour",
+        MediaFacet::Movie,
+        vec![ExternalId::new("tvdb".to_string(), "94132".to_string())],
+        vec![],
+        true,
+    )
+    .await;
+
+    let folder = media_root.path().join("Slate Harbour (2024)");
+    std::fs::create_dir_all(&folder).expect("create movie dir");
+    set_title_folder_path(&ctx, &title.id, &folder).await;
+    let source_stem = "Slate.Harbour.2024.1080p.WEB-DL";
+    let video_target = store.path().join(format!("{source_stem}.mkv"));
+    let subtitle_target = store.path().join(format!("{source_stem}.en.srt"));
+    std::fs::write(&video_target, b"slate-harbour").expect("write store video");
+    std::fs::write(&subtitle_target, b"linked subs").expect("write store subtitle");
+    let source_path = folder.join(format!("{source_stem}.mkv"));
+    std::os::unix::fs::symlink(&video_target, &source_path).expect("link video");
+    std::os::unix::fs::symlink(
+        &subtitle_target,
+        folder.join(format!("{source_stem}.en.srt")),
+    )
+    .expect("link subtitle");
+    seed_movie_file(&ctx, &title, &source_path).await;
+
+    let actor = ctx
+        .app
+        .find_or_create_default_user()
+        .await
+        .expect("default user");
+    let preview = ctx
+        .app
+        .preview_rename_for_title(&actor, &title.id, MediaFacet::Movie)
+        .await
+        .expect("preview rename plan");
+    let result = ctx
+        .app
+        .apply_rename_for_title(&actor, &title.id, MediaFacet::Movie, &preview.fingerprint)
+        .await
+        .expect("apply rename");
+    assert_eq!(result.failed, 0);
+    assert_eq!(result.applied, 2, "{:?}", preview.items);
+
+    let new_stem = "Slate Harbour (2024) - 1080p";
+    assert_eq!(
+        std::fs::read_link(folder.join(format!("{new_stem}.mkv"))).unwrap(),
+        video_target
+    );
+    assert_eq!(
+        std::fs::read_link(folder.join(format!("{new_stem}.en.srt"))).unwrap(),
+        subtitle_target
+    );
+    assert_eq!(std::fs::read(&video_target).unwrap(), b"slate-harbour");
+    assert_eq!(std::fs::read(&subtitle_target).unwrap(), b"linked subs");
 }

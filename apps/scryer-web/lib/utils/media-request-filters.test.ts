@@ -3,6 +3,7 @@ import test from "node:test";
 
 import type { MediaRequestRecord } from "../types/titles.ts";
 import {
+  facetPassesToggles,
   requestCountByFacet,
   requestCountByStatus,
   requesterFilterOptions,
@@ -97,5 +98,16 @@ test("a selected requester keeps the options seen before the selection", () => {
   assert.deepEqual(
     whileFiltered.map((option) => option.userId),
     ["user-a", "user-b"],
+  );
+});
+
+test("a toggle filters its own facet, and a facet without one is kept", () => {
+  const toggles = { MOVIE: true, SERIES: false, ANIME: true };
+  assert.equal(facetPassesToggles(toggles, "MOVIE"), true);
+  assert.equal(facetPassesToggles(toggles, "SERIES"), false);
+  assert.equal(facetPassesToggles(toggles, "ANIME"), true);
+  assert.equal(
+    facetPassesToggles(toggles, "BOOK" as MediaRequestRecord["facet"]),
+    true,
   );
 });

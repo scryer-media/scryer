@@ -12,7 +12,7 @@ use scryer_application::{
     TitleCatalogValueField, TitleCredit, TitleDeletePreviewInfo, TitleExternalIdLookup,
     TitleExternalIdLookupMatch, TitleFolderWrite, TitleListProjection, TitleMetadataUpdate,
     TitleOptionsPatch, TitleRatingSummary, TitleRepository, TitleSqlPredicate,
-    TitleTagDefinitionSummary, TitleTagMembershipCounts, is_reserved_title_tag,
+    TitleTagDefinitionSummary, TitleTagMembershipCounts,
     persisted_records::{
         PersistedTitleDecodeOptions, PersistedTitleReadMode, finalize_persisted_title,
     },
@@ -20,13 +20,13 @@ use scryer_application::{
         TitleFolderOccupant, plan_title_folder_writes, title_folder_key,
         title_folder_key_ancestors, title_folder_key_descendant_bounds,
     },
+    title_tag_count_allowed,
 };
 use scryer_domain::{
     ExternalId, MediaFacet, MonitorSelection, Title, TitleTagDefinition,
     title_catalog_name_tie_key, title_catalog_sort_key,
 };
 use serde::de::DeserializeOwned;
-use serde_json::Value as JsonValue;
 use sqlx::{QueryBuilder, Row, Sqlite, postgres::PgRow};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -58,42 +58,72 @@ use crate::queries::{
 };
 use crate::title_images::normalized_base_path;
 
+use self::settings_rows::{MissingLabels, replace_title_settings_rows_tx};
+
 const TITLE_INSERT_SQL: &str = "INSERT INTO titles (
-    id, library_id, name, facet, monitored, tags, external_ids, root_folder_id, created_by, created_at,
+    id, library_id, name, facet, monitored, external_ids, root_folder_id, created_by, created_at,
     year, overview, poster_url, background_url, sort_title, catalog_sort_key, catalog_name_tie_key, slug, imdb_id,
     runtime_minutes, popularity, content_status, language, first_aired, network, studio,
     country, aliases, metadata_language, metadata_fetched_at, min_availability,
     digital_release_date, movie_release_dates_json, tagged_aliases_json,
+    quality_profile_id, release_numbering, monitor_type, monitor_specials, inter_season_movies,
+    filler_policy, recap_policy, search_languages_override, use_season_folders, library_numbering,
+    library_layout_applied, community_layout_available, anime_mal_score, anime_media_type, anime_status,
     metadata_hydration_next_attempt_at, metadata_hydration_attempt_count
 ) VALUES (
-    {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
     {}, {}, {}, {}, {}, {}, {}, {}, {},
-    {}, {}, {}, {}, {}, {}, {}, {},
-    {}, {}, {}, {}, {}, {},
-    {}, {}, {}
+    {}, {}, {}, {}, {}, {}, {}, {}, {},
+    {}, {}, {}, {}, {}, {}, {},
+    {}, {}, {}, {}, {},
+    {}, {}, {},
+    {}, {}, {}, {}, {},
+    {}, {}, {}, {}, {},
+    {}, {}, {}, {}, {},
+    {}, {}
 )";
 
 const TITLE_UPSERT_SQL: &str = "INSERT INTO titles (
-    id, library_id, name, facet, monitored, tags, external_ids, root_folder_id, created_by, created_at,
+    id, library_id, name, facet, monitored, external_ids, root_folder_id, created_by, created_at,
     year, overview, poster_url, background_url, sort_title, catalog_sort_key, catalog_name_tie_key, slug, imdb_id,
     runtime_minutes, popularity, content_status, language, first_aired, network, studio,
     country, aliases, metadata_language, metadata_fetched_at, min_availability,
     digital_release_date, movie_release_dates_json, tagged_aliases_json,
+    quality_profile_id, release_numbering, monitor_type, monitor_specials, inter_season_movies,
+    filler_policy, recap_policy, search_languages_override, use_season_folders, library_numbering,
+    library_layout_applied, community_layout_available, anime_mal_score, anime_media_type, anime_status,
     metadata_hydration_next_attempt_at, metadata_hydration_attempt_count
 ) VALUES (
-    {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
     {}, {}, {}, {}, {}, {}, {}, {}, {},
-    {}, {}, {}, {}, {}, {}, {}, {},
-    {}, {}, {}, {}, {}, {},
-    {}, {}, {}
+    {}, {}, {}, {}, {}, {}, {}, {}, {},
+    {}, {}, {}, {}, {}, {}, {},
+    {}, {}, {}, {}, {},
+    {}, {}, {},
+    {}, {}, {}, {}, {},
+    {}, {}, {}, {}, {},
+    {}, {}, {}, {}, {},
+    {}, {}
 )
 ON CONFLICT (id) DO UPDATE SET
     library_id = excluded.library_id,
     name = excluded.name,
     facet = excluded.facet,
     monitored = excluded.monitored,
-    tags = excluded.tags,
     external_ids = excluded.external_ids,
+    quality_profile_id = excluded.quality_profile_id,
+    release_numbering = excluded.release_numbering,
+    monitor_type = excluded.monitor_type,
+    monitor_specials = excluded.monitor_specials,
+    inter_season_movies = excluded.inter_season_movies,
+    filler_policy = excluded.filler_policy,
+    recap_policy = excluded.recap_policy,
+    search_languages_override = excluded.search_languages_override,
+    use_season_folders = excluded.use_season_folders,
+    library_numbering = excluded.library_numbering,
+    library_layout_applied = excluded.library_layout_applied,
+    community_layout_available = excluded.community_layout_available,
+    anime_mal_score = excluded.anime_mal_score,
+    anime_media_type = excluded.anime_media_type,
+    anime_status = excluded.anime_status,
     root_folder_id = excluded.root_folder_id,
     created_by = excluded.created_by,
     created_at = excluded.created_at,
@@ -146,7 +176,6 @@ const RECYCLE_BIN_PATH_SEGMENT: &str = "/.scryer-recycle/";
 // same-path upgrade's staged replacement row is not a library file until the
 // rename and the DB swap commit, so the title catalog must not count it either.
 use scryer_application::{LEGACY_UPGRADE_REPLACEMENT_PREFIX, UPGRADE_REPLACEMENT_PREFIX};
-const TITLE_QUALITY_PROFILE_TAG_PREFIX: &str = "scryer:quality-profile:";
 
 /// Advances once after every transaction that wrote a title's folder, gave a
 /// new title a folder, or deleted a title. One counter for the process, shared
@@ -360,7 +389,7 @@ impl TitleStore {
                         &requested_root_folder_id,
                     )
                     .await?;
-                    let previous_tags = title.tags.clone();
+                    let previous_options = title.options.clone();
                     apply_reused_title_options_patch(
                         &mut title,
                         &options_patch,
@@ -369,19 +398,25 @@ impl TitleStore {
                     keep_numbering_for_reused_title_with_files_tx(
                         tx,
                         &title.id,
-                        &previous_tags,
-                        &mut title.tags,
+                        &previous_options,
+                        &mut title.options,
                     )
                     .await?;
                     reconcile_library_numbering_change_tx(
                         tx,
                         &title.id,
-                        &previous_tags,
-                        &mut title.tags,
+                        &previous_options,
+                        &mut title.options,
                         NumberingChange::NoFiles,
                     )
                     .await?;
-                    persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await?;
+                    persist_title_tx(
+                        tx,
+                        &title,
+                        HydrationStateWrite::Preserve,
+                        MissingLabels::LeaveOut,
+                    )
+                    .await?;
                     let title = load_title_tx_or_not_found(tx, &title.id, true).await?;
                     Ok(CreateTitleOutcome {
                         title,
@@ -482,6 +517,44 @@ impl TitleStore {
             attach_metadata_tags_to_titles(self.datastore.read_exec(), &mut titles).await?;
         }
         Ok(titles)
+    }
+
+    /// One page of titles after an id. A row can be read and then dropped: its
+    /// facet cannot be read, it has no library and its facet's default falls
+    /// outside `library_ids`, or its stored facet decodes to an excluded one.
+    /// That would leave a short page, which callers take for the end of the
+    /// catalog, so read on until the page is full or the catalog ends.
+    async fn title_page_after_id(
+        &self,
+        after_id: Option<String>,
+        library_ids: &[String],
+        excluded_facets: &[MediaFacet],
+        limit: usize,
+    ) -> AppResult<Vec<Title>> {
+        let mut selected = Vec::new();
+        let mut cursor = after_id;
+        loop {
+            let (sql, args) = build_title_page_after_id_sql(
+                cursor.as_deref(),
+                library_ids,
+                excluded_facets,
+                limit,
+            );
+            let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await?;
+            let titles = decode_runtime_title_rows(&rows, PersistedTitleReadMode::Canonical, true)?;
+            selected.extend(titles.into_iter().filter(|title| {
+                (library_ids.is_empty() || library_ids.contains(&title.library_id))
+                    && !excluded_facets.contains(&title.facet)
+            }));
+            // The last row read, not the last title kept: a page of rows that
+            // are all dropped still moves on.
+            cursor = rows.last().map(|row| row.text("id")).transpose()?;
+            if rows.len() < limit || selected.len() >= limit {
+                break;
+            }
+        }
+        selected.truncate(limit);
+        Ok(selected)
     }
 
     async fn get_by_id_internal(
@@ -824,7 +897,7 @@ fn title_name_candidate_from_row(
 ) -> AppResult<scryer_application::TitleNameCandidate> {
     Ok(scryer_application::TitleNameCandidate {
         title_id: row.text("title_id")?,
-        facet: row.text("facet")?,
+        facet: MediaFacet::from_stored(&row.text("facet")?),
         raw_term: row.text("raw_term")?,
         literal_term: row.text("literal_term")?,
         match_term: row.text("match_term")?,
@@ -851,6 +924,7 @@ impl TitleStore {
                 }
                 delete_title_search_projection_sql_tx(tx, &id).await?;
                 delete_indexer_search_learning_for_title_tx(tx, &id).await?;
+                end_disc_titles_of_titles_tx(tx, std::slice::from_ref(&id), Utc::now()).await?;
                 // `monitor_selections` is keyed by (owner_kind, owner_id) with
                 // no foreign key, so the cascade has to be explicit.
                 replace_monitor_selection_tx(tx, OWNER_KIND_TITLE, &id, None).await?;
@@ -878,16 +952,44 @@ impl TitleStore {
 }
 
 impl TitleStore {
+    /// How many titles and series-movie links carry the registry row `tag_id`,
+    /// for the reply of a rename. Membership is stored by the row's id,
+    /// so a rename moves every membership with it and nothing else is written.
+    async fn title_tag_membership_counts(
+        &self,
+        tag_id: &str,
+    ) -> AppResult<TitleTagMembershipCounts> {
+        let row = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT (SELECT COUNT(*) FROM title_tags WHERE tag_id = {}) AS title_count, \
+                    (SELECT COUNT(*) FROM series_movie_link_tags WHERE tag_id = {}) AS link_count",
+            &[
+                SqlArg::Text(tag_id.to_string()),
+                SqlArg::Text(tag_id.to_string()),
+            ],
+        )
+        .await?;
+        let Some(row) = row else {
+            return Ok(TitleTagMembershipCounts::default());
+        };
+        Ok(TitleTagMembershipCounts {
+            titles: row.i64("title_count")?.max(0) as u64,
+            series_movies: row.i64("link_count")?.max(0) as u64,
+        })
+    }
+}
+
+impl TitleStore {
     async fn update_metadata_with(
         &self,
         id: &str,
         name: Option<String>,
         facet: Option<MediaFacet>,
-        tags: Option<Vec<String>>,
+        settings: Option<scryer_domain::TitleSettingsPatch>,
         root_folder_id: Option<String>,
         numbering_change: NumberingChange,
     ) -> AppResult<Title> {
-        if name.is_none() && facet.is_none() && tags.is_none() && root_folder_id.is_none() {
+        if name.is_none() && facet.is_none() && settings.is_none() && root_folder_id.is_none() {
             return Err(AppError::validation_refused(
                 crate::error_reasons::MEDIA_TITLE_UPDATE_EMPTY,
                 "at least one title field must be provided".to_string(),
@@ -905,7 +1007,7 @@ impl TitleStore {
             let id = id.clone();
             let name = name.clone();
             let facet = facet.clone();
-            let tags = tags.clone();
+            let settings = settings.clone();
             let root_folder_id = root_folder_id.clone();
             Box::pin(async move {
                 let mut title = load_title_canonical_tx_or_not_found(tx, &id, true).await?;
@@ -923,16 +1025,34 @@ impl TitleStore {
                     }
                     title.facet = facet;
                 }
-                let previous_tags = title.tags.clone();
-                if let Some(tags) = tags {
-                    title.tags = tags;
+                let previous_options = title.options.clone();
+                let mut states_labels = false;
+                if let Some(settings) = settings {
+                    // Applied to the title just read, so what the caller left
+                    // out keeps its stored value.
+                    settings.apply_to_options(&mut title.options);
+                    if let Some(labels) = settings.labels {
+                        title.tags = labels;
+                        states_labels = true;
+                    }
                 }
                 if let Some(root_folder_id) = root_folder_id {
                     title.root_folder_id = root_folder_id;
                 }
-                reconcile_library_numbering_change_tx(tx, &title.id, &previous_tags, &mut title.tags, numbering_change)
-                    .await?;
-                persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await?;
+                reconcile_library_numbering_change_tx(
+                    tx,
+                    &title.id,
+                    &previous_options,
+                    &mut title.options,
+                    numbering_change,
+                )
+                .await?;
+                let missing_labels = if states_labels {
+                    MissingLabels::Register(&title.tags)
+                } else {
+                    MissingLabels::LeaveOut
+                };
+                persist_title_tx(tx, &title, HydrationStateWrite::Preserve, missing_labels).await?;
                 load_title_tx_or_not_found(tx, &id, true).await
             })
         })
@@ -1011,15 +1131,15 @@ impl TitleRepository for TitleStore {
             .await?;
         Ok(identities
             .into_iter()
-            .map(
-                |(id, (facet, language, country))| scryer_application::DiscoveryAffinityTitle {
+            .filter_map(|(id, (facet, language, country))| {
+                Some(scryer_application::DiscoveryAffinityTitle {
+                    facet: MediaFacet::from_stored(&facet).ok()?,
                     canonical_tags: tags.remove(&id).unwrap_or_default(),
                     id,
-                    facet: parse_facet(&facet),
                     language,
                     country,
-                },
-            )
+                })
+            })
             .collect())
     }
 
@@ -1043,8 +1163,13 @@ impl TitleRepository for TitleStore {
         )
         .await?;
         rows.iter()
-            .map(|row| {
-                let facet = parse_facet(&row.text("facet")?);
+            .filter_map(|row| {
+                readable_facet(row)
+                    .transpose()
+                    .map(|facet| facet.map(|facet| (row, facet)))
+            })
+            .map(|entry| {
+                let (row, facet) = entry?;
                 Ok(scryer_application::DiscoveryContextTitle {
                     id: row.text("id")?,
                     library_id: row
@@ -1069,14 +1194,17 @@ impl TitleRepository for TitleStore {
         let mut counts = scryer_application::TitleCounts::default();
         for row in rows {
             let total = row.i64("total")? as usize;
+            match MediaFacet::from_stored(&row.text("facet")?) {
+                Ok(MediaFacet::Movie) => counts.movie += total,
+                Ok(MediaFacet::Series) => counts.series += total,
+                Ok(MediaFacet::Anime) => counts.anime += total,
+                Err(scryer_domain::UnreadableFacet) => {
+                    counts.unreadable += total;
+                    continue;
+                }
+            }
             counts.total += total;
             counts.monitored += row.i64("monitored")? as usize;
-            match row.text("facet")?.as_str() {
-                "movie" => counts.movie += total,
-                "series" => counts.series += total,
-                "anime" => counts.anime += total,
-                _ => {}
-            }
         }
         Ok(counts)
     }
@@ -1108,14 +1236,14 @@ impl TitleRepository for TitleStore {
         library_id: &str,
         exclude_title_id: &str,
         match_candidates: &[String],
-    ) -> AppResult<Vec<Title>> {
+    ) -> AppResult<Vec<TitleDeletePreviewInfo>> {
         if match_candidates.is_empty() {
             return Ok(Vec::new());
         }
         let (predicate, candidate_args) =
             folder_path_owner_predicate(match_candidates, cfg!(windows));
         let sql = format!(
-            "SELECT {TITLE_COLUMNS} FROM titles \
+            "SELECT id, library_id, name, facet, folder_path FROM titles \
              WHERE library_id = {{}} AND id <> {{}} AND {predicate} \
              ORDER BY LOWER(name), id"
         );
@@ -1126,7 +1254,7 @@ impl TitleRepository for TitleStore {
         args.extend(candidate_args);
 
         let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await?;
-        decode_runtime_title_rows(&rows, PersistedTitleReadMode::Presentation, false)
+        rows.iter().map(delete_preview_info_from_row).collect()
     }
 
     /// One scalar, in SQL. The port's default reads every title row in the
@@ -1155,57 +1283,32 @@ impl TitleRepository for TitleStore {
         if profile_id.is_empty() {
             return Ok(0);
         }
-        let sql = match &self.datastore {
-            StoreDatastore::Sqlite { .. } => {
-                "SELECT tags
-                   FROM titles
-                  WHERE EXISTS (
-                      SELECT 1
-                        FROM json_each(titles.tags) AS title_tag
-                       WHERE SUBSTR(title_tag.value, 1, LENGTH('scryer:quality-profile:')) = 'scryer:quality-profile:'
-                  )"
-            }
-            StoreDatastore::Postgres { .. } => {
-                "SELECT tags
-                   FROM titles
-                  WHERE EXISTS (
-                      SELECT 1
-                        FROM jsonb_array_elements_text(titles.tags) AS title_tag(value)
-                       WHERE SUBSTRING(title_tag.value FROM 1 FOR LENGTH('scryer:quality-profile:')) = 'scryer:quality-profile:'
-                  )"
-            }
-        };
-        let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), sql, &[]).await?;
-        let mut count = 0_u64;
-        for row in rows {
-            let tags = row.opt_json("tags")?.unwrap_or_default();
-            if tags.as_array().is_some_and(|tags| {
-                tags.iter().any(|tag| {
-                    tag.as_str()
-                        .and_then(|tag| tag.strip_prefix("scryer:quality-profile:"))
-                        .is_some_and(|value| value.trim().eq_ignore_ascii_case(profile_id))
-                })
-            }) {
-                count += 1;
-            }
-        }
-        Ok(count)
+        // `idx_titles_quality_profile_id` serves the lowered comparison.
+        let row = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT COUNT(*) AS title_count FROM titles \
+              WHERE LOWER(quality_profile_id) = LOWER({})",
+            &[SqlArg::Text(profile_id.to_string())],
+        )
+        .await?;
+        Ok(row
+            .map(|row| row.i64("title_count"))
+            .transpose()?
+            .unwrap_or(0)
+            .max(0) as u64)
     }
 
     async fn list_title_tag_definitions(&self) -> AppResult<Vec<TitleTagDefinitionSummary>> {
-        let dialect = title_catalog_dialect_for_datastore(&self.datastore);
         let sql = format!(
             "SELECT {TITLE_TAG_DEFINITION_COLUMNS},
                     (SELECT COUNT(*)
-                       FROM titles
-                      WHERE {}) AS title_count,
+                       FROM title_tags
+                      WHERE title_tags.tag_id = tag_definition.id) AS title_count,
                     (SELECT COUNT(*)
-                       FROM series_movie_links
-                      WHERE {}) AS series_movie_count
+                       FROM series_movie_link_tags
+                      WHERE series_movie_link_tags.tag_id = tag_definition.id) AS series_movie_count
                FROM title_tag_definitions AS tag_definition
-              ORDER BY tag_definition.label",
-            title_tag_membership_predicate(dialect, "tag_definition.label"),
-            series_movie_link_tag_membership_predicate(dialect, "tag_definition.label")
+              ORDER BY tag_definition.label"
         );
         let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &[]).await?;
         rows.iter()
@@ -1288,55 +1391,57 @@ impl TitleRepository for TitleStore {
         updated_at: DateTime<Utc>,
     ) -> AppResult<(TitleTagDefinition, TitleTagMembershipCounts)> {
         let id = id.to_string();
-        SqlRuntime::run_in_transaction(&self.datastore, "update_title_tag_definition", move |tx| {
-            let id = id.clone();
-            let label = label.clone();
-            let description = description.clone();
-            Box::pin(async move {
-                let existing = load_title_tag_definition_tx_or_not_found(tx, &id).await?;
-                let next_label = label.clone().unwrap_or_else(|| existing.label.clone());
-                if next_label != existing.label
-                    && let Some(conflict) =
-                        load_title_tag_definition_by_label_tx(tx, &next_label).await?
-                    && conflict.id != existing.id
-                {
-                    return Err(duplicate_title_tag_label_error(&next_label));
-                }
+        let (definition, renamed) = SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "update_title_tag_definition",
+            move |tx| {
+                let id = id.clone();
+                let label = label.clone();
+                let description = description.clone();
+                Box::pin(async move {
+                    let existing = load_title_tag_definition_tx_or_not_found(tx, &id).await?;
+                    let next_label = label.clone().unwrap_or_else(|| existing.label.clone());
+                    if next_label != existing.label
+                        && let Some(conflict) =
+                            load_title_tag_definition_by_label_tx(tx, &next_label).await?
+                        && conflict.id != existing.id
+                    {
+                        return Err(duplicate_title_tag_label_error(&next_label));
+                    }
 
-                tx.execute(
-                    "UPDATE title_tag_definitions
+                    tx.execute(
+                        "UPDATE title_tag_definitions
                         SET label = {}, description = {}, updated_at = {}
                       WHERE id = {}",
-                    &[
-                        SqlArg::Text(next_label.clone()),
-                        SqlArg::OptText(
-                            description
-                                .clone()
-                                .unwrap_or_else(|| existing.description.clone()),
-                        ),
-                        SqlArg::Timestamp(updated_at),
-                        SqlArg::Text(existing.id.clone()),
-                    ],
-                )
-                .await?;
+                        &[
+                            SqlArg::Text(next_label.clone()),
+                            SqlArg::OptText(
+                                description
+                                    .clone()
+                                    .unwrap_or_else(|| existing.description.clone()),
+                            ),
+                            SqlArg::Timestamp(updated_at),
+                            SqlArg::Text(existing.id.clone()),
+                        ],
+                    )
+                    .await?;
 
-                // Membership is stored by label, so a rename is only real once
-                // every bag carrying the old label carries the new one. Both
-                // halves are in this transaction: a partial rename would orphan
-                // memberships against a registry row that no longer names them.
-                let membership = if next_label == existing.label {
-                    TitleTagMembershipCounts::default()
-                } else {
-                    rewrite_title_tag_label_tx(tx, &existing.label, Some(&next_label)).await?
-                };
-
-                Ok((
-                    load_title_tag_definition_tx_or_not_found(tx, &existing.id).await?,
-                    membership,
-                ))
-            })
-        })
-        .await
+                    Ok((
+                        load_title_tag_definition_tx_or_not_found(tx, &existing.id).await?,
+                        next_label != existing.label,
+                    ))
+                })
+            },
+        )
+        .await?;
+        // Membership is stored by id, so the rename wrote no membership row;
+        // the counts are for the reply only.
+        let membership = if renamed {
+            self.title_tag_membership_counts(&definition.id).await?
+        } else {
+            TitleTagMembershipCounts::default()
+        };
+        Ok((definition, membership))
     }
 
     async fn delete_title_tag_definition(
@@ -1348,13 +1453,30 @@ impl TitleRepository for TitleStore {
             let id = id.clone();
             Box::pin(async move {
                 let existing = load_title_tag_definition_tx_or_not_found(tx, &id).await?;
-                let membership = rewrite_title_tag_label_tx(tx, &existing.label, None).await?;
+                let titles = tx
+                    .execute(
+                        "DELETE FROM title_tags WHERE tag_id = {}",
+                        &[SqlArg::Text(existing.id.clone())],
+                    )
+                    .await?;
+                let series_movies = tx
+                    .execute(
+                        "DELETE FROM series_movie_link_tags WHERE tag_id = {}",
+                        &[SqlArg::Text(existing.id.clone())],
+                    )
+                    .await?;
                 tx.execute(
                     "DELETE FROM title_tag_definitions WHERE id = {}",
                     &[SqlArg::Text(existing.id.clone())],
                 )
                 .await?;
-                Ok((existing, membership))
+                Ok((
+                    existing,
+                    TitleTagMembershipCounts {
+                        titles,
+                        series_movies,
+                    },
+                ))
             })
         })
         .await
@@ -1375,21 +1497,17 @@ impl TitleRepository for TitleStore {
             let remove = remove.clone();
             Box::pin(async move {
                 // Read-modify-write inside the transaction, never a whole-bag
-                // replace from a value the caller read earlier: an options save
-                // that rewrote a `scryer:` entry between the two must not be
-                // clobbered by a tag save, and vice versa.
+                // replace from a value the caller read earlier: two concurrent
+                // tag saves must not lose each other's half.
                 let mut title = load_title_canonical_tx_or_not_found(tx, &title_id, true).await?;
-                let previous_tags = title.tags.clone();
                 apply_user_tag_patch(&mut title.tags, &add, &remove)?;
-                reconcile_library_numbering_change_tx(
+                persist_title_tx(
                     tx,
-                    &title.id,
-                    &previous_tags,
-                    &mut title.tags,
-                    NumberingChange::NoFiles,
+                    &title,
+                    HydrationStateWrite::Preserve,
+                    MissingLabels::Register(&add),
                 )
                 .await?;
-                persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await?;
                 load_title_tx_or_not_found(tx, &title_id, true).await
             })
         })
@@ -1471,13 +1589,18 @@ impl TitleRepository for TitleStore {
             let base_path = normalized_base_path();
             let mut titles = rows
                 .iter()
-                .map(|row| {
+                .filter_map(|row| {
                     title_from_projection_row(
-                        &SelectedTitleRow { row, projection },
+                        &SelectedTitleRow {
+                            row,
+                            projection,
+                            child_lists: ChildLists::InRow,
+                        },
                         PersistedTitleReadMode::Presentation,
                         false,
                         &base_path,
                     )
+                    .transpose()
                 })
                 .collect::<AppResult<Vec<_>>>()?;
             if projection.include_canonical_tags {
@@ -1504,20 +1627,7 @@ impl TitleRepository for TitleStore {
         )
         .await?;
 
-        rows.into_iter()
-            .map(|row| {
-                let facet = parse_facet(&row.text("facet")?);
-                Ok(TitleDeletePreviewInfo {
-                    title_id: row.text("id")?,
-                    library_id: row
-                        .opt_text("library_id")?
-                        .unwrap_or_else(|| scryer_domain::default_library_id_for_facet(&facet)),
-                    title_name: row.text("name")?,
-                    facet,
-                    folder_path: row.opt_text("folder_path")?,
-                })
-            })
-            .collect()
+        rows.iter().map(delete_preview_info_from_row).collect()
     }
 
     async fn list_page_after_id(
@@ -1528,9 +1638,7 @@ impl TitleRepository for TitleStore {
         if limit == 0 {
             return Ok(Vec::new());
         }
-        let (sql, args) = build_title_page_after_id_sql(after_id.as_deref(), &[], &[], limit);
-        let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await?;
-        decode_runtime_title_rows(&rows, PersistedTitleReadMode::Canonical, true)
+        self.title_page_after_id(after_id, &[], &[], limit).await
     }
 
     async fn list_page_after_id_in_libraries(
@@ -1546,33 +1654,8 @@ impl TitleRepository for TitleStore {
         if library_ids.is_empty() && excluded_facets.is_empty() {
             return self.list_page_after_id(after_id, limit).await;
         }
-        // Rows with no library decode to a facet default that may fall outside
-        // `library_ids`, and a stored facet the statement keeps can still
-        // decode to an excluded one; dropping those can leave a short page,
-        // so read on until the page is full or the catalog ends.
-        let mut selected = Vec::new();
-        let mut cursor = after_id;
-        loop {
-            let (sql, args) = build_title_page_after_id_sql(
-                cursor.as_deref(),
-                library_ids,
-                excluded_facets,
-                limit,
-            );
-            let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await?;
-            let read = rows.len();
-            let titles = decode_runtime_title_rows(&rows, PersistedTitleReadMode::Canonical, true)?;
-            cursor = titles.last().map(|title| title.id.clone());
-            selected.extend(titles.into_iter().filter(|title| {
-                (library_ids.is_empty() || library_ids.contains(&title.library_id))
-                    && !excluded_facets.contains(&title.facet)
-            }));
-            if read < limit || selected.len() >= limit {
-                break;
-            }
-        }
-        selected.truncate(limit);
-        Ok(selected)
+        self.title_page_after_id(after_id, library_ids, excluded_facets, limit)
+            .await
     }
 
     async fn update_title_artwork_urls(&self, updates: &[TitleArtworkUrlUpdate]) -> AppResult<u64> {
@@ -1803,6 +1886,34 @@ impl TitleRepository for TitleStore {
 
     /// Served by `idx_titles_library_name` (`library_id, lower(name), id`),
     /// which covers the filter, the order and the id.
+    async fn list_title_ids_after(
+        &self,
+        library_id: Option<&str>,
+        after: &str,
+        limit: usize,
+    ) -> AppResult<Vec<String>> {
+        let limit = SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX));
+        let (sql, args) = match library_id {
+            Some(library_id) => (
+                "SELECT id FROM titles WHERE id > {} AND library_id = {} ORDER BY id LIMIT {}",
+                vec![
+                    SqlArg::Text(after.to_string()),
+                    SqlArg::Text(library_id.to_string()),
+                    limit,
+                ],
+            ),
+            None => (
+                "SELECT id FROM titles WHERE id > {} ORDER BY id LIMIT {}",
+                vec![SqlArg::Text(after.to_string()), limit],
+            ),
+        };
+        SqlRuntime::fetch_all(self.datastore.read_exec(), sql, &args)
+            .await?
+            .iter()
+            .map(|row| row.text("id"))
+            .collect()
+    }
+
     async fn list_title_ids_for_libraries(
         &self,
         library_ids: &[String],
@@ -1946,15 +2057,23 @@ impl TitleRepository for TitleStore {
         let base_path = normalized_base_path();
         let mut items = rows
             .iter()
-            .map(|row| {
+            .filter_map(|row| {
                 title_from_projection_row(
-                    &SelectedTitleRow { row, projection },
+                    &SelectedTitleRow {
+                        row,
+                        projection,
+                        child_lists: ChildLists::ReadAfter,
+                    },
                     PersistedTitleReadMode::Presentation,
                     projection.include_external_ids,
                     &base_path,
                 )
+                .transpose()
             })
             .collect::<AppResult<Vec<_>>>()?;
+        if projection.row.tags {
+            attach_title_child_lists(&self.datastore, &mut items).await?;
+        }
         if projection.include_canonical_tags {
             attach_metadata_tags_to_titles(self.datastore.read_exec(), &mut items).await?;
         }
@@ -2132,20 +2251,22 @@ impl TitleRepository for TitleStore {
 
         let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await?;
         let base_path = normalized_base_path();
-        let mut matches = rows
-            .iter()
-            .map(|row| {
-                Ok(TitleExternalIdLookupMatch {
-                    lookup_index: row.i64("lookup_index")? as usize,
-                    title: title_from_projection_row(
-                        row,
-                        PersistedTitleReadMode::Presentation,
-                        true,
-                        &base_path,
-                    )?,
-                })
-            })
-            .collect::<AppResult<Vec<_>>>()?;
+        let mut matches = Vec::with_capacity(rows.len());
+        for row in &rows {
+            let Some(title) = title_from_projection_row(
+                row,
+                PersistedTitleReadMode::Presentation,
+                true,
+                &base_path,
+            )?
+            else {
+                continue;
+            };
+            matches.push(TitleExternalIdLookupMatch {
+                lookup_index: row.i64("lookup_index")? as usize,
+                title,
+            });
+        }
         let title_ids = matches
             .iter()
             .map(|matched| matched.title.id.clone())
@@ -2204,6 +2325,43 @@ impl TitleRepository for TitleStore {
         self.titles_for_matching_by_ids(&ids).await
     }
 
+    /// The name index is read first, by its (kind, literal) key; only the
+    /// titles it finds are looked up.
+    async fn unreadable_title_years_by_lookup_keys(
+        &self,
+        keys: &[String],
+    ) -> AppResult<Vec<Option<i32>>> {
+        if keys.is_empty() {
+            return Ok(Vec::new());
+        }
+        let sql = format!(
+            "SELECT id, year FROM titles \
+             WHERE monitored = {{}} \
+             AND id IN (SELECT title_id FROM title_search_terms \
+                        WHERE term_kind IN ('name', 'alias', 'tagged_alias') \
+                        AND literal_term IN ({}) \
+                        AND facet NOT IN ('anime', 'movie', 'series'))",
+            sql_placeholders(keys.len())
+        );
+        let mut args = vec![SqlArg::Bool(true)];
+        args.extend(keys.iter().cloned().map(SqlArg::Text));
+        SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
+            .await?
+            .iter()
+            .map(|row| row.opt_i32("year"))
+            .collect()
+    }
+
+    async fn may_hold_unreadable_titles(&self) -> AppResult<bool> {
+        Ok(SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            crate::media::overlays::UNREADABLE_FACET_EXISTS_SQL,
+            &[],
+        )
+        .await?
+        .is_some())
+    }
+
     async fn find_titles_by_lookup_key_shapes(&self, keys: &[String]) -> AppResult<Vec<Title>> {
         if keys.is_empty() {
             return Ok(Vec::new());
@@ -2232,7 +2390,7 @@ impl TitleRepository for TitleStore {
         self.titles_for_matching_by_ids(&ids).await
     }
 
-    async fn monitored_library_scopes(&self) -> AppResult<Vec<(String, String)>> {
+    async fn monitored_library_scopes(&self) -> AppResult<Vec<(String, MediaFacet)>> {
         let rows = SqlRuntime::fetch_all(
             self.datastore.read_exec(),
             "SELECT DISTINCT library_id, facet FROM titles WHERE monitored = TRUE \
@@ -2242,17 +2400,17 @@ impl TitleRepository for TitleStore {
         .await?;
         // Same library and facet values the full title decode yields: a NULL
         // library falls back to the facet's default library.
-        let mut scopes = rows
-            .iter()
-            .map(|row| {
-                let facet = parse_facet(&row.text("facet")?);
-                let library_id = row
-                    .opt_text("library_id")?
-                    .unwrap_or_else(|| scryer_domain::default_library_id_for_facet(&facet));
-                Ok((library_id, facet.as_str().to_string()))
-            })
-            .collect::<AppResult<Vec<_>>>()?;
-        scopes.sort();
+        let mut scopes = Vec::with_capacity(rows.len());
+        for row in &rows {
+            let Some(facet) = readable_facet(row)? else {
+                continue;
+            };
+            let library_id = row
+                .opt_text("library_id")?
+                .unwrap_or_else(|| scryer_domain::default_library_id_for_facet(&facet));
+            scopes.push((library_id, facet));
+        }
+        scryer_application::sort_library_scopes(&mut scopes);
         scopes.dedup();
         Ok(scopes)
     }
@@ -2479,7 +2637,7 @@ impl TitleRepository for TitleStore {
         for row in &rows {
             let name = scryer_application::TitleNameCandidate {
                 title_id: row.text("title_id")?,
-                facet: row.text("facet")?,
+                facet: MediaFacet::from_stored(&row.text("facet")?),
                 raw_term: row.text("raw_term")?,
                 literal_term: row.text("literal_term")?,
                 match_term: row.text("match_term")?,
@@ -2813,8 +2971,12 @@ impl TitleRepository for TitleStore {
             let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
             let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await?;
             for row in &rows {
-                titles.push(title_from_projection_row(
-                    &SelectedTitleRow { row, projection },
+                titles.extend(title_from_projection_row(
+                    &SelectedTitleRow {
+                        row,
+                        projection,
+                        child_lists: ChildLists::InRow,
+                    },
                     PersistedTitleReadMode::Presentation,
                     false,
                     &base_path,
@@ -2847,14 +3009,11 @@ impl TitleRepository for TitleStore {
                 format!("SELECT id, library_id, facet FROM titles WHERE id IN ({placeholders})");
             let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
             for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
-                // A NULL library falls back to the facet's default, as the
-                // full title decode does.
-                let library_id = match row.opt_text("library_id")? {
-                    Some(library_id) => library_id,
-                    None => scryer_domain::default_library_id_for_facet(&parse_facet(
-                        &row.text("facet")?,
-                    )),
-                };
+                // A title whose facet cannot be read still exists, and callers
+                // take an absent id for a deleted title, so it stays listed.
+                let facet = MediaFacet::from_stored(&row.text("facet")?);
+                let library_id =
+                    stored_title_library_id(row.opt_text("library_id")?, facet.as_ref().ok());
                 pairs.push((row.text("id")?, library_id));
             }
         }
@@ -2906,6 +3065,14 @@ impl TitleRepository for TitleStore {
         today: chrono::NaiveDate,
     ) -> AppResult<Vec<(String, scryer_application::TitleEpisodeShape)>> {
         load_title_episode_shapes(&self.datastore, title_ids, today).await
+    }
+
+    async fn list_title_aired_episode_counts(
+        &self,
+        title_ids: &[String],
+        today: chrono::NaiveDate,
+    ) -> AppResult<Vec<(String, i64)>> {
+        load_title_aired_episode_counts(&self.datastore, title_ids, today).await
     }
 
     async fn list_title_match_episodes(
@@ -2963,14 +3130,20 @@ impl TitleRepository for TitleStore {
                 .collect::<Vec<_>>()
                 .join(", ");
             let sql = format!(
-                "SELECT id, facet, tags, external_ids FROM titles WHERE id IN ({placeholders})"
+                "SELECT id, facet, \
+                        (SELECT labels FROM title_label_lists WHERE title_id = id) AS tags, \
+                        external_ids \
+                   FROM titles WHERE id IN ({placeholders})"
             );
             let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
             for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
+                let Some(facet) = readable_facet(&row)? else {
+                    continue;
+                };
                 signals.push(
                     scryer_application::transcoding::content::TitleContentSignals {
                         title_id: row.text("id")?,
-                        facet: parse_facet(&row.text("facet")?),
+                        facet,
                         tags: decode_title_json_or_default(&row, "tags")?,
                         external_ids: decode_title_json_or_default(&row, "external_ids")?,
                         genre_tags: Vec::new(),
@@ -3080,6 +3253,7 @@ impl TitleRepository for TitleStore {
                      WHERE LOWER(source) = LOWER({{}})
                        AND external_id = {{}}
               )
+                AND {READABLE_FACET_SQL}
               ORDER BY id
               LIMIT 1"
         );
@@ -3582,7 +3756,8 @@ impl TitleRepository for TitleStore {
             "SELECT {TITLE_COLUMNS}, metadata_hydration_attempt_count
                FROM titles
               WHERE metadata_hydration_next_attempt_at IS NOT NULL
-                AND metadata_hydration_next_attempt_at <= {{}}"
+                AND metadata_hydration_next_attempt_at <= {{}}
+                AND {READABLE_FACET_SQL}"
         );
         let mut args = vec![SqlArg::Timestamp(Utc::now())];
         if !excluded_facets.is_empty() {
@@ -3600,23 +3775,22 @@ impl TitleRepository for TitleStore {
         args.push(SqlArg::I64(limit as i64));
 
         let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await?;
-        rows.into_iter()
-            .map(|row| {
-                Ok(PendingTitleHydration {
-                    title: decode_optional_runtime_title_row(
-                        Some(&row),
-                        PersistedTitleReadMode::Canonical,
-                        true,
-                    )?
-                    .ok_or_else(|| {
-                        AppError::Repository(
-                            "title hydration query returned an empty row projection".to_string(),
-                        )
-                    })?,
-                    attempt_count: row.i64("metadata_hydration_attempt_count")?,
-                })
-            })
-            .collect()
+        let mut pending = Vec::with_capacity(rows.len());
+        for row in &rows {
+            let Some(title) = decode_optional_runtime_title_row(
+                Some(row),
+                PersistedTitleReadMode::Canonical,
+                true,
+            )?
+            else {
+                continue;
+            };
+            pending.push(PendingTitleHydration {
+                title,
+                attempt_count: row.i64("metadata_hydration_attempt_count")?,
+            });
+        }
+        Ok(pending)
     }
 
     async fn list_movie_titles_missing_smg_id_after_id(
@@ -3660,21 +3834,7 @@ impl TitleRepository for TitleStore {
             ],
         )
         .await?;
-        rows.iter()
-            .map(|row| {
-                decode_optional_runtime_title_row(
-                    Some(row),
-                    PersistedTitleReadMode::Canonical,
-                    true,
-                )?
-                .ok_or_else(|| {
-                    AppError::Repository(
-                        "movie SMG identity backfill query returned an empty row projection"
-                            .to_string(),
-                    )
-                })
-            })
-            .collect()
+        decode_runtime_title_rows(&rows, PersistedTitleReadMode::Canonical, true)
     }
 
     async fn record_movie_smg_identity_backfill_unresolved(&self, title_id: &str) -> AppResult<()> {
@@ -3712,11 +3872,12 @@ impl TitleRepository for TitleStore {
             return Ok(Vec::new());
         }
 
-        let mut sql = String::from(
+        let mut sql = format!(
             "SELECT id
                FROM titles
               WHERE metadata_hydration_next_attempt_at IS NOT NULL
-                AND metadata_hydration_next_attempt_at <= {}",
+                AND metadata_hydration_next_attempt_at <= {{}}
+                AND {READABLE_FACET_SQL}"
         );
         let mut args = vec![SqlArg::Timestamp(Utc::now())];
         if let Some(facet) = facet {
@@ -3869,7 +4030,13 @@ impl TitleRepository for TitleStore {
                     &mut title.external_ids,
                     vec![ExternalId::new("smg".to_string(), smg_id.to_string())],
                 );
-                persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await
+                persist_title_tx(
+                    tx,
+                    &title,
+                    HydrationStateWrite::Preserve,
+                    MissingLabels::LeaveOut,
+                )
+                .await
             })
         })
         .await
@@ -3882,7 +4049,13 @@ impl TitleRepository for TitleStore {
             Box::pin(async move {
                 let mut title = load_title_canonical_tx_or_not_found(tx, &id, true).await?;
                 title.monitored = monitored;
-                persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await?;
+                persist_title_tx(
+                    tx,
+                    &title,
+                    HydrationStateWrite::Preserve,
+                    MissingLabels::LeaveOut,
+                )
+                .await?;
                 load_title_tx_or_not_found(tx, &id, true).await
             })
         })
@@ -3918,14 +4091,14 @@ impl TitleRepository for TitleStore {
         id: &str,
         name: Option<String>,
         facet: Option<MediaFacet>,
-        tags: Option<Vec<String>>,
+        settings: Option<scryer_domain::TitleSettingsPatch>,
         root_folder_id: Option<String>,
     ) -> AppResult<Title> {
         self.update_metadata_with(
             id,
             name,
             facet,
-            tags,
+            settings,
             root_folder_id,
             NumberingChange::NoFiles,
         )
@@ -3937,14 +4110,14 @@ impl TitleRepository for TitleStore {
         id: &str,
         name: Option<String>,
         facet: Option<MediaFacet>,
-        tags: Option<Vec<String>>,
+        settings: Option<scryer_domain::TitleSettingsPatch>,
         root_folder_id: Option<String>,
     ) -> AppResult<Title> {
         self.update_metadata_with(
             id,
             name,
             facet,
-            tags,
+            settings,
             root_folder_id,
             NumberingChange::Switch,
         )
@@ -3970,6 +4143,7 @@ impl TitleRepository for TitleStore {
                 Box::pin(async move {
                     let ratings = metadata.ratings.clone();
                     let content_ratings = metadata.content_ratings.clone();
+                    let production_companies = metadata.production_companies.clone();
                     let awards = metadata.awards.clone();
                     let credits = metadata.credits.clone();
                     let canonical_tags = metadata.canonical_tags.clone();
@@ -3990,7 +4164,7 @@ impl TitleRepository for TitleStore {
                     } else {
                         HydrationStateWrite::Preserve
                     };
-                    persist_title_tx(tx, &title, hydration_state).await?;
+                    persist_title_tx(tx, &title, hydration_state, MissingLabels::LeaveOut).await?;
                     // A fetched metadata payload is authoritative even when the gateway
                     // returns no normalized tags. Partial/manual updates omit the fetched
                     // marker and preserve the existing title-owned snapshot.
@@ -4022,6 +4196,14 @@ impl TitleRepository for TitleStore {
                         crate::media::title_awards::replace_title_awards_tx(tx, &title.id, &awards)
                             .await?;
                     }
+                    if let Some(production_companies) = production_companies {
+                        crate::media::title_production_companies::replace_title_production_companies_tx(
+                            tx,
+                            &title.id,
+                            &production_companies,
+                        )
+                        .await?;
+                    }
                     if let Some(artworks) = artworks {
                         replace_and_resolve_title_artworks_tx(
                             tx,
@@ -4045,17 +4227,16 @@ impl TitleRepository for TitleStore {
         &self,
         id: &str,
         external_ids: Vec<ExternalId>,
-        tags: Vec<String>,
     ) -> AppResult<Title> {
         let id = id.to_string();
         SqlRuntime::run_in_transaction(&self.datastore, "replace_title_match_state", move |tx| {
             let id = id.clone();
             let external_ids = external_ids.clone();
-            let tags = tags.clone();
             Box::pin(async move {
                 let mut title = load_title_canonical_tx_or_not_found(tx, &id, true).await?;
                 title.external_ids = external_ids;
-                title.tags = tags;
+                // The anime facts were of the old match.
+                title.anime_facts = scryer_domain::AnimeFacts::default();
                 title.year = None;
                 title.overview = None;
                 title.poster_url = None;
@@ -4096,7 +4277,13 @@ impl TitleRepository for TitleStore {
                     &[SqlArg::Text(title.id.clone())],
                 )
                 .await?;
-                persist_title_tx(tx, &title, HydrationStateWrite::Reschedule).await?;
+                persist_title_tx(
+                    tx,
+                    &title,
+                    HydrationStateWrite::Reschedule,
+                    MissingLabels::LeaveOut,
+                )
+                .await?;
                 replace_title_metadata_tags_tx(tx, &title.id, &[]).await?;
                 replace_title_metadata_ratings_tx(tx, &title.id, &TitleRatingSummary::default())
                     .await?;
@@ -4106,6 +4293,12 @@ impl TitleRepository for TitleStore {
                 crate::media::title_content_ratings::clear_title_content_ratings_tx(tx, &title.id)
                     .await?;
                 crate::media::title_awards::clear_title_awards_tx(tx, &title.id).await?;
+                crate::media::title_production_companies::replace_title_production_companies_tx(
+                    tx,
+                    &title.id,
+                    &[],
+                )
+                .await?;
                 // Frozen layout seasons belong to the old match's entries.
                 SqlRuntime::execute(
                     SqlExec::Tx(tx),
@@ -4311,6 +4504,7 @@ impl TitleRepository for TitleStore {
                             )
                             .await?;
                         }
+                        end_disc_titles_of_titles_tx(tx, chunk, Utc::now()).await?;
                         for id in chunk {
                             delete_title_search_projection_sql_tx(tx, id).await?;
                         }
@@ -4458,11 +4652,7 @@ impl TitleRepository for TitleStore {
                     // Values hydrated under the facet being left. The caller
                     // supplies the list; the store only applies it.
                     if !drop_tag_prefixes.is_empty() {
-                        title.tags.retain(|tag| {
-                            !drop_tag_prefixes
-                                .iter()
-                                .any(|prefix| tag.starts_with(prefix.as_str()))
-                        });
+                        drop_title_values_by_legacy_prefix(&mut title, &drop_tag_prefixes);
                     }
                 }
                 // `persist_title_tx` rewrites the search and external-id
@@ -4470,7 +4660,13 @@ impl TitleRepository for TitleStore {
                 // `title_external_ids.library_id` *and* `.facet` follow the
                 // title in the same transaction rather than being left pointing
                 // at the library and facet it left (FR-055's match key).
-                persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await?;
+                persist_title_tx(
+                    tx,
+                    &title,
+                    HydrationStateWrite::Preserve,
+                    MissingLabels::LeaveOut,
+                )
+                .await?;
                 // Claims belong to the title's current library, including
                 // historical claims surfaced to library-scoped operators.
                 SqlRuntime::execute(
@@ -4724,11 +4920,14 @@ fn catalog_owned_title_records_from_rows(
 ) -> AppResult<Vec<CatalogOwnedTitleRecord>> {
     let mut titles = Vec::<CatalogOwnedTitleRecord>::new();
     for row in rows {
+        let Some(facet) = readable_facet(&row)? else {
+            continue;
+        };
         let title_id = row.text("title_id")?;
         if titles.last().is_none_or(|title| title.id != title_id) {
             titles.push(CatalogOwnedTitleRecord {
                 id: title_id.clone(),
-                facet: parse_facet(&row.text("facet")?),
+                facet,
                 imdb_id: row.opt_text("imdb_id")?,
                 external_ids: Vec::new(),
             });
@@ -4770,9 +4969,67 @@ fn external_id_key(source: &str, kind: &str, value: &str) -> String {
     }
 }
 
+/// The name a selected column is read by: its alias for a list read through a
+/// view.
+fn title_column_name(column: &str) -> &str {
+    column
+        .rsplit_once(" AS ")
+        .map_or(column, |(_, alias)| alias)
+}
+
+/// Whether a column is a list kept in child rows.
+fn is_title_child_list(name: &str) -> bool {
+    matches!(name, "tags" | "search_languages" | "search_aliases")
+}
+
+/// Fill in the labels, search languages and search aliases of titles whose
+/// rows were read without them.
+async fn attach_title_child_lists(
+    datastore: &StoreDatastore,
+    titles: &mut [Title],
+) -> AppResult<()> {
+    let columns = TITLE_COLUMNS
+        .split(',')
+        .map(str::trim)
+        .filter(|column| is_title_child_list(title_column_name(column)))
+        .collect::<Vec<_>>()
+        .join(", ");
+    for titles in titles.chunks_mut(max_binds(&datastore.read_exec())) {
+        let ids = titles
+            .iter()
+            .map(|title| SqlArg::Text(title.id.clone()))
+            .collect::<Vec<_>>();
+        let placeholders = std::iter::repeat_n("{}", ids.len())
+            .collect::<Vec<_>>()
+            .join(", ");
+        let rows = SqlRuntime::fetch_all(
+            datastore.read_exec(),
+            &format!("SELECT id, {columns} FROM titles WHERE id IN ({placeholders})"),
+            &ids,
+        )
+        .await?;
+        let mut lists = std::collections::HashMap::with_capacity(rows.len());
+        for row in &rows {
+            lists.insert(row.text("id")?, row);
+        }
+        for title in titles {
+            // A title deleted since its page was read keeps empty lists.
+            let Some(row) = lists.get(&title.id).copied() else {
+                continue;
+            };
+            title.tags = decode_title_json_or_default(row, "tags")?;
+            if let Some(languages) = title.options.search_languages.as_mut() {
+                *languages = decode_title_json_or_default(row, "search_languages")?;
+            }
+            title.options.search_aliases = decode_title_json_or_default(row, "search_aliases")?;
+        }
+    }
+    Ok(())
+}
+
 fn title_column_selected(column: &str, projection: TitleListProjection) -> bool {
     let p = projection.row;
-    match column {
+    match title_column_name(column) {
         "id" | "library_id" | "facet" => true,
         "external_ids" => projection.include_external_ids,
         "name" => p.name,
@@ -4805,6 +5062,24 @@ fn title_column_selected(column: &str, projection: TitleListProjection) -> bool 
         "digital_release_date" => p.digital_release_date,
         "movie_release_dates_json" => p.movie_release_dates,
         "folder_path" => p.folder_path,
+        // The title's settings and anime facts travel with its labels.
+        "quality_profile_id"
+        | "release_numbering"
+        | "monitor_type"
+        | "monitor_specials"
+        | "inter_season_movies"
+        | "filler_policy"
+        | "recap_policy"
+        | "search_languages_override"
+        | "search_languages"
+        | "search_aliases"
+        | "use_season_folders"
+        | "library_numbering"
+        | "library_layout_applied"
+        | "community_layout_available"
+        | "anime_mal_score"
+        | "anime_media_type"
+        | "anime_status" => p.tags,
         _ => unreachable!("unknown title projection column"),
     }
 }
@@ -4814,6 +5089,16 @@ fn title_column_selected(column: &str, projection: TitleListProjection) -> bool 
 struct SelectedTitleRow<'a> {
     row: &'a SqlRow,
     projection: TitleListProjection,
+    child_lists: ChildLists,
+}
+
+/// Where a title row's label and search lists come from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ChildLists {
+    /// The row holds them.
+    InRow,
+    /// [`attach_title_child_lists`] fills them in.
+    ReadAfter,
 }
 
 impl TitleProjectionRow for SelectedTitleRow<'_> {
@@ -4866,9 +5151,17 @@ impl TitleProjectionRow for SelectedTitleRow<'_> {
             Ok(None)
         }
     }
-    fn opt_json_value(&self, column: &str) -> AppResult<Option<serde_json::Value>> {
+    fn opt_bool(&self, column: &str) -> AppResult<Option<bool>> {
         if title_column_selected(column, self.projection) {
-            TitleProjectionRow::opt_json_value(self.row, column)
+            TitleProjectionRow::opt_bool(self.row, column)
+        } else {
+            Ok(None)
+        }
+    }
+    fn opt_json_as<T: DeserializeOwned>(&self, column: &str) -> AppResult<Option<T>> {
+        let read_after = self.child_lists == ChildLists::ReadAfter && is_title_child_list(column);
+        if !read_after && title_column_selected(column, self.projection) {
+            TitleProjectionRow::opt_json_as(self.row, column)
         } else {
             Ok(None)
         }
@@ -4883,7 +5176,8 @@ trait TitleProjectionRow {
     fn opt_timestamp(&self, column: &str) -> AppResult<Option<DateTime<Utc>>>;
     fn opt_i32(&self, column: &str) -> AppResult<Option<i32>>;
     fn opt_f64(&self, column: &str) -> AppResult<Option<f64>>;
-    fn opt_json_value(&self, column: &str) -> AppResult<Option<serde_json::Value>>;
+    fn opt_bool(&self, column: &str) -> AppResult<Option<bool>>;
+    fn opt_json_as<T: DeserializeOwned>(&self, column: &str) -> AppResult<Option<T>>;
 }
 
 impl TitleProjectionRow for sqlx::sqlite::SqliteRow {
@@ -4921,12 +5215,13 @@ impl TitleProjectionRow for sqlx::sqlite::SqliteRow {
         self.try_get(column).map_err(repo_err)
     }
 
-    fn opt_json_value(&self, column: &str) -> AppResult<Option<serde_json::Value>> {
-        let raw: Option<String> = self.try_get(column).map_err(repo_err)?;
-        match raw {
-            Some(raw) => serde_json::from_str(&raw).map(Some).map_err(repo_err),
-            None => Ok(None),
-        }
+    fn opt_bool(&self, column: &str) -> AppResult<Option<bool>> {
+        let value: Option<i64> = self.try_get(column).map_err(repo_err)?;
+        Ok(value.map(|value| value != 0))
+    }
+
+    fn opt_json_as<T: DeserializeOwned>(&self, column: &str) -> AppResult<Option<T>> {
+        decode_sqlite_title_json(self, column)
     }
 }
 
@@ -4959,8 +5254,12 @@ impl TitleProjectionRow for PgRow {
         self.try_get(column).map_err(repo_err)
     }
 
-    fn opt_json_value(&self, column: &str) -> AppResult<Option<serde_json::Value>> {
+    fn opt_bool(&self, column: &str) -> AppResult<Option<bool>> {
         self.try_get(column).map_err(repo_err)
+    }
+
+    fn opt_json_as<T: DeserializeOwned>(&self, column: &str) -> AppResult<Option<T>> {
+        scryer_infrastructure_sql::runtime::postgres_row_json_as(self, column)
     }
 }
 
@@ -5010,16 +5309,33 @@ impl TitleProjectionRow for SqlRow {
         SqlRow::opt_f64(self, column)
     }
 
-    fn opt_json_value(&self, column: &str) -> AppResult<Option<serde_json::Value>> {
+    fn opt_bool(&self, column: &str) -> AppResult<Option<bool>> {
         match self {
-            SqlRow::Sqlite(row) => {
-                let raw: Option<String> = row.try_get(column).map_err(repo_err)?;
-                raw.map(|value| serde_json::from_str(&value).map_err(repo_err))
-                    .transpose()
-            }
-            SqlRow::Postgres(row) => row.try_get(column).map_err(repo_err),
+            SqlRow::Sqlite(row) => TitleProjectionRow::opt_bool(row, column),
+            SqlRow::Postgres(row) => TitleProjectionRow::opt_bool(row, column),
         }
     }
+
+    fn opt_json_as<T: DeserializeOwned>(&self, column: &str) -> AppResult<Option<T>> {
+        match self {
+            SqlRow::Sqlite(row) => decode_sqlite_title_json(row, column),
+            SqlRow::Postgres(row) => {
+                scryer_infrastructure_sql::runtime::postgres_row_json_as(row, column)
+            }
+        }
+    }
+}
+
+/// A title JSON column on SQLite: NULL reads as absent, and any other text,
+/// blank included, must be JSON. Every title writer binds a serialized value,
+/// so blank text is a corrupt row and is returned as an error.
+fn decode_sqlite_title_json<T: DeserializeOwned>(
+    row: &sqlx::sqlite::SqliteRow,
+    column: &str,
+) -> AppResult<Option<T>> {
+    let raw: Option<&str> = row.try_get(column).map_err(repo_err)?;
+    raw.map(scryer_infrastructure_sql::json::decode_stored_json)
+        .transpose()
 }
 
 fn decode_title_json_or_default<T, R>(row: &R, column: &str) -> AppResult<T>
@@ -5027,10 +5343,7 @@ where
     T: DeserializeOwned + Default,
     R: TitleProjectionRow,
 {
-    match row.opt_json_value(column)? {
-        Some(value) => serde_json::from_value(value).map_err(repo_err),
-        None => Ok(T::default()),
-    }
+    Ok(row.opt_json_as(column)?.unwrap_or_default())
 }
 
 fn decode_runtime_title_rows(
@@ -5040,7 +5353,9 @@ fn decode_runtime_title_rows(
 ) -> AppResult<Vec<Title>> {
     let base_path = normalized_base_path();
     rows.iter()
-        .map(|row| title_from_projection_row(row, mode, include_external_ids, &base_path))
+        .filter_map(|row| {
+            title_from_projection_row(row, mode, include_external_ids, &base_path).transpose()
+        })
         .collect()
 }
 
@@ -5052,18 +5367,23 @@ fn decode_optional_runtime_title_row(
     let base_path = normalized_base_path();
     row.map(|row| title_from_projection_row(row, mode, include_external_ids, &base_path))
         .transpose()
+        .map(Option::flatten)
 }
 
+/// `None` for a row whose stored facet this build cannot read: no title can be
+/// made of it, so lists leave it out and single reads answer not found.
 fn title_from_projection_row<R>(
     row: &R,
     mode: PersistedTitleReadMode,
     include_external_ids: bool,
     base_path: &str,
-) -> AppResult<Title>
+) -> AppResult<Option<Title>>
 where
     R: TitleProjectionRow,
 {
-    let facet = parse_facet(&row.text("facet")?);
+    let Ok(facet) = MediaFacet::from_stored(&row.text("facet")?) else {
+        return Ok(None);
+    };
     let title = Title {
         id: row.text("id")?,
         library_id: row
@@ -5108,15 +5428,27 @@ where
         digital_release_date: row.opt_text("digital_release_date")?,
         movie_release_dates: row
             .opt_text("movie_release_dates_json")?
-            .map(|value| serde_json::from_str(&value).map_err(repo_err))
+            .map(|value| scryer_codec::json::from_str(&value).map_err(repo_err))
             .transpose()?,
         folder_path: row.opt_text("folder_path")?,
+        options: decode_title_options(row)?,
+        anime_facts: scryer_domain::AnimeFacts {
+            mal_score: row.opt_f64("anime_mal_score")?,
+            media_type: row
+                .opt_text("anime_media_type")?
+                .as_deref()
+                .map(scryer_domain::AnimeMediaType::from_code),
+            status: row
+                .opt_text("anime_status")?
+                .as_deref()
+                .map(scryer_domain::AnimeStatus::from_code),
+        },
     };
 
     let poster_local_path = row.opt_text("poster_local_path")?;
     let background_local_path = row.opt_text("background_local_path")?;
 
-    Ok(finalize_persisted_title(
+    Ok(Some(finalize_persisted_title(
         title,
         PersistedTitleDecodeOptions {
             mode,
@@ -5125,11 +5457,90 @@ where
             poster_local_path: poster_local_path.as_deref(),
             background_local_path: background_local_path.as_deref(),
         },
-    ))
+    )))
 }
 
-fn parse_facet(raw: &str) -> MediaFacet {
-    MediaFacet::parse(raw).unwrap_or_default()
+/// A title's own settings from its columns and list views. A stored code
+/// this build does not know reads as unset, so the title falls back to the
+/// default the setting has when unset.
+fn decode_title_options<R: TitleProjectionRow>(row: &R) -> AppResult<scryer_domain::TitleOptions> {
+    use scryer_domain::{
+        FillerPolicy, LibraryNumbering, MonitorType, RecapPolicy, ReleaseNumbering,
+    };
+    let code = |column: &str| row.opt_text(column);
+    Ok(scryer_domain::TitleOptions {
+        quality_profile_id: code("quality_profile_id")?,
+        release_numbering: code("release_numbering")?
+            .as_deref()
+            .and_then(ReleaseNumbering::from_code),
+        monitor_type: code("monitor_type")?
+            .as_deref()
+            .and_then(MonitorType::from_code),
+        monitor_specials: row.opt_bool("monitor_specials")?,
+        inter_season_movies: row.opt_bool("inter_season_movies")?,
+        filler_policy: code("filler_policy")?
+            .as_deref()
+            .and_then(FillerPolicy::from_code),
+        recap_policy: code("recap_policy")?
+            .as_deref()
+            .and_then(RecapPolicy::from_code),
+        search_languages: if row.bool("search_languages_override")? {
+            Some(decode_title_json_or_default(row, "search_languages")?)
+        } else {
+            None
+        },
+        search_aliases: decode_title_json_or_default(row, "search_aliases")?,
+        use_season_folders: row.opt_bool("use_season_folders")?,
+        library_numbering: code("library_numbering")?
+            .as_deref()
+            .and_then(LibraryNumbering::from_code),
+        library_layout_applied: row.bool("library_layout_applied")?,
+        community_layout_available: row.bool("community_layout_available")?,
+    })
+}
+
+/// A `titles` row whose stored facet this build can read. For a statement that
+/// has already narrowed its rows and pages, limits or returns bare ids.
+const READABLE_FACET_SQL: &str = "LOWER(facet) IN ('anime', 'movie', 'series')";
+
+/// The same condition for the catalog's page and counts, which can cover the
+/// whole table: the few unreadable rows are found once, by the gaps between
+/// the known facets in the facet index, so the count of a library still reads
+/// only its own index.
+const CATALOG_READABLE_FACET_SQL: &str = "titles.id NOT IN (SELECT unreadable.id FROM titles unreadable \
+     WHERE (unreadable.facet < 'anime' \
+        OR (unreadable.facet > 'anime' AND unreadable.facet < 'movie') \
+        OR (unreadable.facet > 'movie' AND unreadable.facet < 'series') \
+        OR unreadable.facet > 'series') \
+       AND LOWER(unreadable.facet) NOT IN ('anime', 'movie', 'series'))";
+
+/// The row's facet, or `None` when this build cannot read it.
+fn readable_facet(row: &SqlRow) -> AppResult<Option<MediaFacet>> {
+    Ok(MediaFacet::from_stored(&row.text("facet")?).ok())
+}
+
+/// The library a stored title belongs to. A row without one falls back to its
+/// facet's default library; when the facet cannot be read either, the title
+/// belongs to no library this build knows, which the empty id says.
+fn stored_title_library_id(library_id: Option<String>, facet: Option<&MediaFacet>) -> String {
+    library_id.unwrap_or_else(|| {
+        facet
+            .map(scryer_domain::default_library_id_for_facet)
+            .unwrap_or_default()
+    })
+}
+
+/// Keeps a row whose facet cannot be read: these reads decide whose folder a
+/// path is, and a title left out would leave its folder unprotected.
+fn delete_preview_info_from_row(row: &SqlRow) -> AppResult<TitleDeletePreviewInfo> {
+    let facet = MediaFacet::from_stored(&row.text("facet")?);
+    Ok(TitleDeletePreviewInfo {
+        title_id: row.text("id")?,
+        library_id: stored_title_library_id(row.opt_text("library_id")?, facet.as_ref().ok()),
+        title_name: row.text("name")?,
+        facet,
+        folder_path: row.opt_text("folder_path")?,
+    })
 }
 
 fn apply_title_metadata_update(title: &mut Title, metadata: TitleMetadataUpdate) -> AppResult<()> {
@@ -5182,14 +5593,19 @@ fn apply_title_metadata_update(title: &mut Title, metadata: TitleMetadataUpdate)
         title.movie_release_dates = Some(movie_release_dates);
     }
     merge_title_external_ids(&mut title.external_ids, metadata.extra_external_ids);
-    for prefix in metadata
-        .removed_tag_prefixes
-        .iter()
-        .filter(|prefix| is_reserved_title_tag(prefix))
-    {
-        title.tags.retain(|tag| !tag.starts_with(prefix.as_str()));
+    let facts = metadata.anime_facts;
+    if facts.mal_score.is_some() {
+        title.anime_facts.mal_score = facts.mal_score;
     }
-    merge_title_tags(&mut title.tags, metadata.extra_tags);
+    if facts.media_type.is_some() {
+        title.anime_facts.media_type = facts.media_type;
+    }
+    if facts.status.is_some() {
+        title.anime_facts.status = facts.status;
+    }
+    if let Some(available) = metadata.community_layout_available {
+        title.options.community_layout_available = available;
+    }
     Ok(())
 }
 
@@ -5216,10 +5632,33 @@ fn external_ids_support_title_hydration(facet: &MediaFacet, external_ids: &[Exte
             // A series or anime title also carries its mapped movies' TMDB and
             // IMDb ids, so only ids not kinded as something else name it.
             "tmdb" | "imdb" => {
-                facet == &MediaFacet::Movie
+                scryer_application::facet_definition(facet).metadata_entity
+                    == scryer_application::MetadataEntity::Movie
                     || external_id.kind.as_deref().is_none_or(|kind| {
                         let kind = kind.trim();
-                        kind.is_empty() || kind.eq_ignore_ascii_case("series")
+                        kind.is_empty()
+                            || kind.eq_ignore_ascii_case(
+                                scryer_application::MetadataEntity::Series.as_str(),
+                            )
+                    })
+            }
+            // The anime catalogues name a series SMG can answer or create; a
+            // movie is never looked up by them.
+            "anidb" | "mal" | "anilist" => {
+                scryer_application::facet_definition(facet).metadata_entity
+                    == scryer_application::MetadataEntity::Series
+                    && external_id
+                        .value
+                        .trim()
+                        .parse::<i64>()
+                        .is_ok_and(|id| id > 0)
+                    && external_id.kind.as_deref().is_none_or(|kind| {
+                        let kind = kind.trim();
+                        kind.is_empty()
+                            || kind.eq_ignore_ascii_case(
+                                scryer_application::MetadataEntity::Series.as_str(),
+                            )
+                            || kind.eq_ignore_ascii_case(ExternalId::ANIME_KIND)
                     })
             }
             _ => false,
@@ -5250,31 +5689,6 @@ fn merge_title_external_ids(target: &mut Vec<ExternalId>, incoming: Vec<External
     }
 }
 
-/// Merge incoming tags into an existing bag.
-///
-/// Reserved `scryer:` entries are single-valued settings, so an incoming
-/// `scryer:monitor-type:all` replaces whatever `scryer:monitor-type:` the bag
-/// already carried. User tags have no such structure: `needs review` shares no
-/// namespace with anything, and treating the last colon in an arbitrary label as
-/// a namespace separator would let one user tag silently evict another. So the
-/// prefix replacement is confined to the reserved namespace, and an incoming
-/// user tag is a plain set insert.
-fn merge_title_tags(target: &mut Vec<String>, incoming: Vec<String>) {
-    for tag in incoming {
-        if is_reserved_title_tag(&tag) {
-            if let Some(colon_pos) = tag.rfind(':') {
-                let prefix = &tag[..=colon_pos];
-                target.retain(|candidate| !candidate.starts_with(prefix));
-            }
-            target.push(tag);
-            continue;
-        }
-        if !target.iter().any(|candidate| candidate == &tag) {
-            target.push(tag);
-        }
-    }
-}
-
 const TITLE_TAG_DEFINITION_COLUMNS: &str = "tag_definition.id AS id,
     tag_definition.label AS label,
     tag_definition.description AS description,
@@ -5298,52 +5712,6 @@ fn duplicate_title_tag_label_error(label: &str) -> AppError {
         crate::error_reasons::TAG_ALREADY_EXISTS,
         format!("a tag named '{label}' already exists"),
     )
-}
-
-/// `EXISTS` predicate over one title's tag bag, comparing every element against
-/// `value_expression`. The JSON-bag idiom is the only thing that differs between
-/// the two engines here.
-fn title_tag_membership_predicate(
-    dialect: TitleCatalogSqlDialect,
-    value_expression: &str,
-) -> String {
-    tag_membership_predicate(dialect, "titles.tags", value_expression)
-}
-
-/// The same predicate over a series-movie link's own bag.
-///
-/// A series movie is a link row, not a title, so registry counts, renames, and
-/// deletes have to reach two bags rather than one.
-fn series_movie_link_tag_membership_predicate(
-    dialect: TitleCatalogSqlDialect,
-    value_expression: &str,
-) -> String {
-    tag_membership_predicate(dialect, "series_movie_links.tags", value_expression)
-}
-
-/// `EXISTS` predicate over any JSON tag bag, comparing every element against
-/// `value_expression`.
-fn tag_membership_predicate(
-    dialect: TitleCatalogSqlDialect,
-    bag_expression: &str,
-    value_expression: &str,
-) -> String {
-    match dialect {
-        TitleCatalogSqlDialect::Sqlite => format!(
-            "EXISTS (
-                SELECT 1
-                  FROM json_each({bag_expression}) AS membership_tag
-                 WHERE membership_tag.value = {value_expression}
-            )"
-        ),
-        TitleCatalogSqlDialect::Postgres => format!(
-            "EXISTS (
-                SELECT 1
-                  FROM jsonb_array_elements_text({bag_expression}) AS membership_tag(value)
-                 WHERE membership_tag.value = {value_expression}
-            )"
-        ),
-    }
 }
 
 async fn load_title_tag_definition_tx(
@@ -5390,154 +5758,25 @@ async fn load_title_tag_definition_by_label_tx(
         .transpose()
 }
 
-/// Rewrite `label` to `replacement` (or drop it) in every title bag and every
-/// series-movie link bag carrying it, returning how many of each changed.
-///
-/// The title bag is rewritten through the normal title write rather than with
-/// engine-specific JSON surgery: rename and delete are admin-only and rare, and
-/// going through `persist_title_tx` keeps the search and external-id projections
-/// consistent with the row, which raw JSON mutation would silently skip. A link
-/// row has no projections at all, so its bag is written directly.
-async fn rewrite_title_tag_label_tx(
-    tx: &mut SqlTx<'_>,
-    label: &str,
-    replacement: Option<&str>,
-) -> AppResult<TitleTagMembershipCounts> {
-    let dialect = match &*tx {
-        SqlTx::Sqlite(_) => TitleCatalogSqlDialect::Sqlite,
-        SqlTx::Postgres(_) => TitleCatalogSqlDialect::Postgres,
-    };
-    let sql = format!(
-        "SELECT id FROM titles WHERE {} ORDER BY id",
-        title_tag_membership_predicate(dialect, "{}")
-    );
-    let rows =
-        SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &[SqlArg::Text(label.to_string())]).await?;
-    let title_ids = rows
-        .iter()
-        .map(|row| row.text("id"))
-        .collect::<AppResult<Vec<_>>>()?;
-
-    let mut rewritten = 0_u64;
-    for title_id in title_ids {
-        let mut title = load_title_canonical_tx_or_not_found(tx, &title_id, true).await?;
-        let before = title.tags.clone();
-        title.tags.retain(|tag| tag != label);
-        if let Some(replacement) = replacement
-            && !title.tags.iter().any(|tag| tag == replacement)
-        {
-            title.tags.push(replacement.to_string());
-        }
-        if title.tags == before {
-            continue;
-        }
-        persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await?;
-        rewritten += 1;
-    }
-
-    let series_movies = rewrite_series_movie_link_tag_label_tx(tx, label, replacement).await?;
-    Ok(TitleTagMembershipCounts {
-        titles: rewritten,
-        series_movies,
-    })
-}
-
-/// The series-movie half of a rename or delete: rewrite `label` in every link
-/// bag carrying it, returning how many links changed.
-async fn rewrite_series_movie_link_tag_label_tx(
-    tx: &mut SqlTx<'_>,
-    label: &str,
-    replacement: Option<&str>,
-) -> AppResult<u64> {
-    let dialect = match &*tx {
-        SqlTx::Sqlite(_) => TitleCatalogSqlDialect::Sqlite,
-        SqlTx::Postgres(_) => TitleCatalogSqlDialect::Postgres,
-    };
-    let sql = format!(
-        "SELECT id, tags FROM series_movie_links WHERE {} ORDER BY id",
-        series_movie_link_tag_membership_predicate(dialect, "{}")
-    );
-    let rows =
-        SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &[SqlArg::Text(label.to_string())]).await?;
-    let links = rows
-        .iter()
-        .map(|row| {
-            let id = row.text("id")?;
-            let tags = decode_series_movie_link_tag_bag(row)?;
-            Ok((id, tags))
-        })
-        .collect::<AppResult<Vec<_>>>()?;
-
-    let mut rewritten = 0_u64;
-    for (link_id, mut tags) in links {
-        let before = tags.clone();
-        tags.retain(|tag| tag != label);
-        if let Some(replacement) = replacement
-            && !tags.iter().any(|tag| tag == replacement)
-        {
-            tags.push(replacement.to_string());
-        }
-        if tags == before {
-            continue;
-        }
-        write_series_movie_link_tag_bag_tx(tx, &link_id, &tags).await?;
-        rewritten += 1;
-    }
-    Ok(rewritten)
-}
-
-/// One series-movie link's stored bag. A malformed value reads as empty rather
-/// than failing the whole rename: the rewrite's job is to remove a label, and a
-/// bag that cannot be parsed does not carry one.
-fn decode_series_movie_link_tag_bag(row: &SqlRow) -> AppResult<Vec<String>> {
-    Ok(row
-        .opt_json("tags")?
-        .and_then(|value| serde_json::from_value::<Vec<String>>(value).ok())
-        .unwrap_or_default())
-}
-
-async fn write_series_movie_link_tag_bag_tx(
-    tx: &mut SqlTx<'_>,
-    link_id: &str,
-    tags: &[String],
-) -> AppResult<()> {
-    tx.execute(
-        "UPDATE series_movie_links SET tags = {}, updated_at = {} WHERE id = {}",
-        &[
-            SqlArg::Json(
-                serde_json::to_value(tags).unwrap_or_else(|_| JsonValue::Array(Vec::new())),
-            ),
-            SqlArg::Timestamp(Utc::now()),
-            SqlArg::Text(link_id.to_string()),
-        ],
-    )
-    .await?;
-    Ok(())
-}
-
-/// Apply an add/remove patch to a stored tag bag.
+/// Apply an add/remove patch to an owner's labels.
 ///
 /// Removals run first so a label named in both lists survives, which is what an
-/// "add these, remove those" form submitting its whole state means. Reserved
-/// entries are never removed and never counted against the per-title ceiling:
-/// they are settings, not membership.
+/// "add these, remove those" form submitting its whole state means.
 pub(crate) fn apply_user_tag_patch(
     tags: &mut Vec<String>,
     add: &[String],
     remove: &[String],
 ) -> AppResult<()> {
-    tags.retain(|tag| is_reserved_title_tag(tag) || !remove.iter().any(|removed| removed == tag));
+    let stored = tags.len();
+    tags.retain(|tag| !remove.iter().any(|removed| removed == tag));
     for label in add {
         if !tags.iter().any(|tag| tag == label) {
             tags.push(label.clone());
         }
     }
 
-    let user_tag_count = tags
-        .iter()
-        .filter(|tag| !is_reserved_title_tag(tag))
-        .count();
-    if user_tag_count > MAX_USER_TAGS_PER_TITLE {
+    let user_tag_count = tags.len();
+    if !title_tag_count_allowed(user_tag_count, stored) {
         return Err(AppError::validation_refused(
             crate::error_reasons::MEDIA_TITLE_TAG_LIMIT_EXCEEDED,
             format!(
@@ -6131,6 +6370,8 @@ fn build_title_catalog_options_scope_sql(
     if let Some(facet) = facet {
         clauses.push("titles.facet = {}".to_string());
         args.push(SqlArg::Text(facet.as_str().to_string()));
+    } else {
+        clauses.push(CATALOG_READABLE_FACET_SQL.to_string());
     }
     if !root_folder_ids.is_empty() {
         let root_placeholders = std::iter::repeat_n("{}", root_folder_ids.len())
@@ -6158,10 +6399,14 @@ fn build_title_catalog_page_sql(
     dialect: TitleCatalogSqlDialect,
     projection: TitleListProjection,
 ) -> (String, Vec<SqlArg>) {
+    // A sorted page reads its label and search lists afterwards, for the
+    // titles it shows ([`attach_title_child_lists`]): as columns, SQLite would
+    // read them for every title it ranks ahead of the page's end.
     let columns = TITLE_COLUMNS
         .split(',')
         .map(str::trim)
         .filter(|column| title_column_selected(column, projection))
+        .filter(|column| !is_title_child_list(title_column_name(column)))
         .collect::<Vec<_>>()
         .join(", ");
     let (where_sql, mut args) =
@@ -6363,6 +6608,8 @@ fn build_title_catalog_where_sql_scoped(
     if let Some(facet) = facet {
         clauses.push("facet = {}".to_string());
         args.push(SqlArg::Text(facet.as_str().to_string()));
+    } else {
+        clauses.push(CATALOG_READABLE_FACET_SQL.to_string());
     }
 
     if let Some(query) = query {
@@ -6407,9 +6654,7 @@ fn build_title_catalog_where_sql_scoped(
         clauses.push(clause);
     }
 
-    if let Some(clause) =
-        title_catalog_user_tag_filter_clause(dialect, &filter.user_tags, &mut args)
-    {
+    if let Some(clause) = title_catalog_user_tag_filter_clause(&filter.user_tags, &mut args) {
         clauses.push(clause);
     }
 
@@ -6546,13 +6791,8 @@ fn title_catalog_tag_filter_clause(
     ))
 }
 
-/// Any-of over the user-tag half of `titles.tags`.
-///
-/// Membership is stored by label, so this compares the bag directly instead of
-/// joining `title_tag_definitions`: a filter is a read, and a label the registry
-/// no longer defines simply matches nothing once the delete has stripped it.
+/// Any-of over the title's labels, joined to the registry by id.
 fn title_catalog_user_tag_filter_clause(
-    dialect: TitleCatalogSqlDialect,
     labels: &[String],
     args: &mut Vec<SqlArg>,
 ) -> Option<String> {
@@ -6563,22 +6803,16 @@ fn title_catalog_user_tag_filter_clause(
         .collect::<Vec<_>>()
         .join(", ");
     args.extend(labels.iter().cloned().map(SqlArg::Text));
-    Some(match dialect {
-        TitleCatalogSqlDialect::Sqlite => format!(
-            "EXISTS (
-                SELECT 1
-                  FROM json_each(titles.tags) AS catalog_user_tag
-                 WHERE catalog_user_tag.value IN ({placeholders})
-            )"
-        ),
-        TitleCatalogSqlDialect::Postgres => format!(
-            "EXISTS (
-                SELECT 1
-                  FROM jsonb_array_elements_text(titles.tags) AS catalog_user_tag(value)
-                 WHERE catalog_user_tag.value IN ({placeholders})
-            )"
-        ),
-    })
+    Some(format!(
+        "EXISTS (
+            SELECT 1
+              FROM title_tags AS catalog_user_tag
+              JOIN title_tag_definitions AS catalog_user_tag_definition
+                ON catalog_user_tag_definition.id = catalog_user_tag.tag_id
+             WHERE catalog_user_tag.title_id = titles.id
+               AND catalog_user_tag_definition.label IN ({placeholders})
+        )"
+    ))
 }
 
 fn title_catalog_content_status_values(statuses: &[TitleCatalogContentStatus]) -> Vec<String> {
@@ -6737,8 +6971,8 @@ fn build_title_catalog_order_sql(
         }
         TitleCatalogSortKey::Profile => {
             let names = sort.profile_names.as_ref();
-            let missing = title_catalog_profile_name_expression(names, dialect, args);
-            let name = title_catalog_profile_name_expression(names, dialect, args);
+            let missing = title_catalog_profile_name_expression(names, args);
+            let name = title_catalog_profile_name_expression(names, args);
             format!(
                 "ORDER BY CASE WHEN {missing} IS NULL THEN 1 ELSE 0 END ASC, \
                  LOWER({name}) {direction}, {}",
@@ -6936,26 +7170,9 @@ fn title_catalog_bool_column_is_true(dialect: TitleCatalogSqlDialect, column: &s
     }
 }
 
-fn title_catalog_quality_profile_expression(dialect: TitleCatalogSqlDialect) -> String {
-    match dialect {
-        TitleCatalogSqlDialect::Sqlite => format!(
-            "COALESCE((
-                SELECT LOWER(TRIM(SUBSTR(tag.value, LENGTH('{TITLE_QUALITY_PROFILE_TAG_PREFIX}') + 1)))
-                  FROM json_each(titles.tags) AS tag
-                 WHERE tag.value LIKE '{TITLE_QUALITY_PROFILE_TAG_PREFIX}%'
-                 LIMIT 1
-            ), '')"
-        ),
-        TitleCatalogSqlDialect::Postgres => format!(
-            "COALESCE((
-                SELECT LOWER(TRIM(SUBSTR(tag.value, LENGTH('{TITLE_QUALITY_PROFILE_TAG_PREFIX}') + 1)))
-                  FROM jsonb_array_elements_text(titles.tags) AS tag(value)
-                 WHERE tag.value LIKE '{TITLE_QUALITY_PROFILE_TAG_PREFIX}%'
-                 LIMIT 1
-            ), '')"
-        ),
-    }
-}
+/// A title's own quality profile, as `idx_titles_quality_profile_id` is built;
+/// NULL when it follows its library. Stored values carry no outer whitespace.
+const TITLE_CATALOG_QUALITY_PROFILE_SQL: &str = "LOWER(titles.quality_profile_id)";
 
 /// The title's effective quality-profile name, resolved through the same
 /// scopes as `TitleCatalogProfileNames::name_for`. NULL when nothing resolves.
@@ -6963,7 +7180,6 @@ fn title_catalog_quality_profile_expression(dialect: TitleCatalogSqlDialect) -> 
 /// Pushes its bind values onto `args`, so build one per use in the SQL.
 fn title_catalog_profile_name_expression(
     profile_names: Option<&TitleCatalogProfileNames>,
-    dialect: TitleCatalogSqlDialect,
     args: &mut Vec<SqlArg>,
 ) -> String {
     let Some(profile_names) = profile_names else {
@@ -6986,7 +7202,7 @@ fn title_catalog_profile_name_expression(
         scopes.push(format!("CASE {subject} {arms} END"));
     };
     push_case(
-        title_catalog_quality_profile_expression(dialect),
+        TITLE_CATALOG_QUALITY_PROFILE_SQL.to_string(),
         &profile_names.by_profile_id,
     );
     push_case(
@@ -7526,7 +7742,12 @@ async fn find_existing_title_for_create_tx(
                 .await?;
         match title_ids.as_slice() {
             [] => {}
-            [existing_id] => return load_title_tx(tx, existing_id, true).await,
+            // Refused, never created beside a title that cannot be read.
+            [existing_id] => {
+                return load_title_tx_or_not_found(tx, existing_id, true)
+                    .await
+                    .map(Some);
+            }
             _ => {
                 return Err(AppError::validation_refused(
                     crate::error_reasons::MEDIA_EXTERNAL_ID_AMBIGUOUS,
@@ -7549,12 +7770,7 @@ pub(crate) async fn create_or_get_title_preserving_options_tx(
         // Several movies can be admitted before their shared container hydrates.
         // Extend only its advanced selection, retaining seasons and siblings.
         // Existing links (including explicit unmonitored overrides) are untouched.
-        if existing.monitored
-            && existing
-                .tags
-                .iter()
-                .any(|tag| tag == "scryer:monitor-type:advanced")
-        {
+        if existing.monitored && existing.options.effective_monitor_type().uses_selection() {
             SqlRuntime::execute(
                 SqlExec::Tx(tx),
                 "UPDATE titles SET id = id WHERE id = {}",
@@ -7562,12 +7778,7 @@ pub(crate) async fn create_or_get_title_preserving_options_tx(
             )
             .await?;
             let current = load_title_tx_or_not_found(tx, &existing.id, true).await?;
-            if !current.monitored
-                || !current
-                    .tags
-                    .iter()
-                    .any(|tag| tag == "scryer:monitor-type:advanced")
-            {
+            if !current.monitored || !current.options.effective_monitor_type().uses_selection() {
                 return Ok(CreateTitleOutcome {
                     title: current,
                     reused_existing: true,
@@ -7640,24 +7851,30 @@ pub(crate) async fn create_or_get_title_tx(
             &title.root_folder_id,
         )
         .await?;
-        let previous_tags = existing.tags.clone();
+        let previous_options = existing.options.clone();
         apply_reused_title_options_patch(&mut existing, options_patch, &title.root_folder_id);
         keep_numbering_for_reused_title_with_files_tx(
             tx,
             &existing.id,
-            &previous_tags,
-            &mut existing.tags,
+            &previous_options,
+            &mut existing.options,
         )
         .await?;
         reconcile_library_numbering_change_tx(
             tx,
             &existing.id,
-            &previous_tags,
-            &mut existing.tags,
+            &previous_options,
+            &mut existing.options,
             NumberingChange::NoFiles,
         )
         .await?;
-        persist_title_tx(tx, &existing, HydrationStateWrite::Preserve).await?;
+        persist_title_tx(
+            tx,
+            &existing,
+            HydrationStateWrite::Preserve,
+            MissingLabels::LeaveOut,
+        )
+        .await?;
         return Ok(CreateTitleOutcome {
             title: load_title_tx_or_not_found(tx, &existing.id, true).await?,
             reused_existing: true,
@@ -7720,6 +7937,7 @@ async fn create_title_tx(
     if let Some(folder) = folder {
         assign_title_folders_tx(tx, proof, &[TitleFolderWrite::assign(&title.id, folder)]).await?;
     }
+    replace_title_settings_rows_tx(tx, title, MissingLabels::Register(&title.tags)).await?;
     replace_title_search_projection_sql_tx(tx, title).await?;
     replace_title_external_ids_projection_sql_tx(tx, title).await?;
     Ok(())
@@ -7923,7 +8141,7 @@ async fn resolve_pending_import_for_created_title_tx(
     pending_import_id: &str,
     title: &Title,
 ) -> AppResult<()> {
-    if title.facet == MediaFacet::Movie {
+    if !scryer_application::facet_definition(&title.facet).has_episodes {
         // A folder ownership conflict row is bound to the title that already
         // owns another folder; matching it to a new title replaces that
         // binding, and the other title is not touched.
@@ -7938,7 +8156,11 @@ async fn resolve_pending_import_for_created_title_tx(
                 SqlArg::Text(pending_import_id.to_string()),
                 SqlArg::Text(title.library_id.clone()),
                 SqlArg::Text(title.facet.as_str().to_string()),
-                SqlArg::Text(scryer_application::location::conflicts::PENDING_REASON.to_string()),
+                SqlArg::Text(
+                    scryer_application::location::conflicts::PENDING_REASON
+                        .code()
+                        .to_owned(),
+                ),
             ],
         )
         .await?;
@@ -7993,13 +8215,6 @@ enum HydrationStateWrite {
     Preserve,
     Reschedule,
     Clear,
-}
-
-fn set_reused_title_option_tag(tags: &mut Vec<String>, prefix: &str, value: Option<String>) {
-    tags.retain(|tag| !tag.starts_with(prefix));
-    if let Some(value) = value.filter(|value| !value.trim().is_empty()) {
-        tags.push(format!("{prefix}{}", value.trim()));
-    }
 }
 
 /// Whether the title still owns at least one live file on disk, using the same
@@ -8057,102 +8272,43 @@ fn apply_reused_title_options_patch(
     if let Some(value) = &patch.min_availability {
         title.min_availability = value.clone();
     }
-    if let Some(value) = &patch.quality_profile_id {
-        set_reused_title_option_tag(&mut title.tags, "scryer:quality-profile:", value.clone());
-    }
-    for (prefix, patch) in [
-        (
-            scryer_domain::SEARCH_LANGUAGES_TAG_PREFIX,
-            &patch.search_languages,
-        ),
-        (
-            scryer_domain::SEARCH_ALIASES_TAG_PREFIX,
-            &patch.search_aliases,
-        ),
-    ] {
-        if let Some(value) = patch {
-            scryer_domain::set_title_search_option(&mut title.tags, prefix, value.clone());
-        }
-    }
-    if let Some(value) = &patch.monitor_type {
-        set_reused_title_option_tag(&mut title.tags, "scryer:monitor-type:", value.clone());
-    }
-    if let Some(value) = &patch.filler_policy {
-        set_reused_title_option_tag(&mut title.tags, "scryer:filler-policy:", value.clone());
-    }
-    if let Some(value) = &patch.recap_policy {
-        set_reused_title_option_tag(&mut title.tags, "scryer:recap-policy:", value.clone());
-    }
-    if let Some(value) = &patch.release_numbering {
-        set_reused_title_option_tag(
-            &mut title.tags,
-            scryer_domain::RELEASE_NUMBERING_TAG_PREFIX,
-            value.clone(),
-        );
-    }
-    if let Some(value) = &patch.library_numbering {
-        set_reused_title_option_tag(
-            &mut title.tags,
-            scryer_domain::LIBRARY_NUMBERING_TAG_PREFIX,
-            value
-                .clone()
-                .filter(|value| value != scryer_domain::LibraryNumbering::Official.as_str()),
-        );
-    }
-    if let Some(value) = patch.use_season_folders {
-        set_reused_title_option_tag(
-            &mut title.tags,
-            "scryer:season-folder:",
-            value.map(|enabled| if enabled { "enabled" } else { "disabled" }.to_string()),
-        );
-    }
-    if let Some(value) = patch.monitor_specials {
-        set_reused_title_option_tag(
-            &mut title.tags,
-            "scryer:monitor-specials:",
-            value.map(|enabled| if enabled { "true" } else { "false" }.to_string()),
-        );
-    }
-    if let Some(value) = patch.inter_season_movies {
-        set_reused_title_option_tag(
-            &mut title.tags,
-            "scryer:inter-season-movies:",
-            value.map(|enabled| if enabled { "true" } else { "false" }.to_string()),
-        );
-    }
+    patch.apply_to(&mut title.options);
     if patch.root_folder_id.is_some() {
         title.root_folder_id = requested_root_folder_id.to_string();
     }
 }
 
-/// Add or remove one title's [`scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG`]
-/// inside `tx`, writing the title only when the tag changes. Returns whether
-/// the title now carries it.
+/// Set or clear one title's layout-applied flag inside `tx`, writing only
+/// when it changes. Returns whether the title now has it.
 pub(crate) async fn set_library_layout_applied_tx(
     tx: &mut SqlTx<'_>,
     title_id: &str,
     applied: bool,
 ) -> AppResult<bool> {
-    let Some(mut title) =
-        load_title_tx_with_mode(tx, title_id, true, PersistedTitleReadMode::Canonical).await?
-    else {
-        return Ok(false);
-    };
-    let present = scryer_domain::library_layout_applied(&title.tags);
-    if applied == present {
-        return Ok(present);
+    let changed = tx
+        .execute(
+            "UPDATE titles SET library_layout_applied = {} \
+              WHERE id = {} AND library_layout_applied <> {}",
+            &[
+                SqlArg::Bool(applied),
+                SqlArg::Text(title_id.to_string()),
+                SqlArg::Bool(applied),
+            ],
+        )
+        .await?;
+    if changed > 0 {
+        return Ok(applied);
     }
-    if applied {
-        title
-            .tags
-            .push(scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG.to_string());
-    } else {
-        title
-            .tags
-            .retain(|tag| tag != scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG);
-    }
-    persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await?;
-    Ok(applied)
+    let present = SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        "SELECT library_layout_applied FROM titles WHERE id = {}",
+        &[SqlArg::Text(title_id.to_string())],
+    )
+    .await?;
+    Ok(match present {
+        Some(row) => row.bool("library_layout_applied")?,
+        None => false,
+    })
 }
 
 /// Keep the stored Library numbering when re-adding an existing title would
@@ -8163,11 +8319,10 @@ pub(crate) async fn set_library_layout_applied_tx(
 async fn keep_numbering_for_reused_title_with_files_tx(
     tx: &mut SqlTx<'_>,
     title_id: &str,
-    previous_tags: &[String],
-    tags: &mut Vec<String>,
+    previous: &scryer_domain::TitleOptions,
+    options: &mut scryer_domain::TitleOptions,
 ) -> AppResult<()> {
-    use scryer_domain::LibraryNumbering;
-    if LibraryNumbering::from_title_tags(previous_tags) == LibraryNumbering::from_title_tags(tags) {
+    if previous.effective_library_numbering() == options.effective_library_numbering() {
         return Ok(());
     }
     let has_files = SqlRuntime::fetch_optional(
@@ -8178,14 +8333,7 @@ async fn keep_numbering_for_reused_title_with_files_tx(
     .await?
     .is_some();
     if has_files {
-        let prefix = scryer_domain::LIBRARY_NUMBERING_TAG_PREFIX;
-        tags.retain(|tag| !tag.starts_with(prefix));
-        tags.extend(
-            previous_tags
-                .iter()
-                .filter(|tag| tag.starts_with(prefix))
-                .cloned(),
-        );
+        options.library_numbering = previous.library_numbering;
     }
     Ok(())
 }
@@ -8215,26 +8363,24 @@ enum NumberingChange {
 /// `numbering_change` is [`NumberingChange::Switch`]; the read that decides it
 /// is the one that decides the tag, inside the write's transaction.
 ///
-/// Only the store decides the applied tag. Whatever bag the caller wrote,
-/// the tag's presence is first put back to what the stored row had, so a
-/// whole-bag `tags` write can neither add nor drop it.
+/// Only the store decides the applied flag. Whatever the caller wrote, the
+/// flag is first put back to what the stored row had, so a settings write can
+/// neither set nor clear it.
 async fn reconcile_library_numbering_change_tx(
     tx: &mut SqlTx<'_>,
     title_id: &str,
-    previous_tags: &[String],
-    tags: &mut Vec<String>,
+    previous: &scryer_domain::TitleOptions,
+    options: &mut scryer_domain::TitleOptions,
     numbering_change: NumberingChange,
 ) -> AppResult<()> {
     use scryer_domain::LibraryNumbering;
-    tags.retain(|tag| tag != scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG);
-    let previous = LibraryNumbering::from_title_tags(previous_tags);
-    let next = LibraryNumbering::from_title_tags(tags);
+    options.library_layout_applied = previous.library_layout_applied;
+    let previous = previous.effective_library_numbering();
+    let next = options.effective_library_numbering();
     if previous == next {
-        if scryer_domain::library_layout_applied(previous_tags) {
-            tags.push(scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG.to_string());
-        }
         return Ok(());
     }
+    options.library_layout_applied = false;
     let has_files = SqlRuntime::fetch_optional(
         SqlExec::Tx(tx),
         "SELECT 1 AS present FROM media_files WHERE title_id = {} LIMIT 1",
@@ -8246,13 +8392,13 @@ async fn reconcile_library_numbering_change_tx(
     // switch, which renames them, may change the numbering of such a title.
     if has_files && numbering_change == NumberingChange::NoFiles {
         return Err(AppError::validation_refused(
-            scryer_application::error_reasons::library::NUMBERING_CHANGE_REQUIRES_RENAME,
+            scryer_application::LibraryReason::NumberingChangeRequiresRename,
             "this title has files; change its library numbering from the rename preview",
         ));
     }
     if next == LibraryNumbering::Community {
         if !has_files {
-            tags.push(scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG.to_string());
+            options.library_layout_applied = true;
         }
         return Ok(());
     }
@@ -8272,10 +8418,14 @@ async fn reconcile_library_numbering_change_tx(
     Ok(())
 }
 
+/// Write a whole title. `missing_labels` is [`MissingLabels::Register`] only
+/// for the labels the operator supplied in this write; a title read from
+/// storage and saved again must not bring a deleted tag back.
 async fn persist_title_tx(
     tx: &mut SqlTx<'_>,
     title: &Title,
     hydration_state: HydrationStateWrite,
+    missing_labels: MissingLabels<'_>,
 ) -> AppResult<()> {
     // Another title in this library may already own one of these ids (an
     // upstream mapping error, or an anime mapping that points at a sibling
@@ -8339,9 +8489,30 @@ async fn persist_title_tx(
     args.push(SqlArg::Bool(preserve_hydration_state));
     args.push(SqlArg::Bool(preserve_hydration_state));
     SqlRuntime::execute(SqlExec::Tx(tx), TITLE_UPSERT_SQL, &args).await?;
+    replace_title_settings_rows_tx(tx, title, missing_labels).await?;
     replace_title_search_projection_sql_tx(tx, title).await?;
     replace_title_external_ids_projection_sql_tx(tx, title).await?;
     Ok(())
+}
+
+/// Drop the labels, settings and anime facts whose bag entries start with
+/// one of `prefixes`, the form a facet conversion plan names them in. The
+/// title is read back through its bag so a plan recorded by an older release
+/// drops exactly what it named.
+fn drop_title_values_by_legacy_prefix(title: &mut Title, prefixes: &[String]) {
+    let library_layout_applied = title.options.library_layout_applied;
+    let mut bag = title.legacy_tag_bag();
+    bag.retain(|tag| {
+        !prefixes
+            .iter()
+            .any(|prefix| tag.starts_with(prefix.as_str()))
+    });
+    let parsed = scryer_domain::parse_title_tag_bag(&bag, scryer_domain::TitleTagBagSource::Stored);
+    title.tags = parsed.labels;
+    title.options = parsed.options;
+    // The store alone decides the layout flag.
+    title.options.library_layout_applied = library_layout_applied;
+    title.anime_facts = parsed.anime_facts;
 }
 
 fn scheduled_hydration_attempt(title: &Title) -> Option<chrono::DateTime<Utc>> {
@@ -8357,16 +8528,14 @@ fn title_write_args(
     metadata_hydration_next_attempt_at: Option<chrono::DateTime<Utc>>,
     metadata_hydration_attempt_count: i64,
 ) -> Vec<SqlArg> {
+    let options = &title.options;
     vec![
         SqlArg::Text(title.id.clone()),
         SqlArg::Text(title.library_id.clone()),
         SqlArg::Text(title.name.clone()),
         SqlArg::Text(title.facet.as_str().to_string()),
         SqlArg::Bool(title.monitored),
-        SqlArg::Json(serde_json::to_value(&title.tags).unwrap_or(JsonValue::Array(Vec::new()))),
-        SqlArg::Json(
-            serde_json::to_value(&title.external_ids).unwrap_or(JsonValue::Array(Vec::new())),
-        ),
+        scryer_infrastructure_sql::json::json_list_arg(&title.external_ids),
         SqlArg::Text(title.root_folder_id.clone()),
         SqlArg::OptText(title.created_by.clone()),
         SqlArg::Timestamp(title.created_at),
@@ -8390,7 +8559,7 @@ fn title_write_args(
         SqlArg::OptText(title.network.clone()),
         SqlArg::OptText(title.studio.clone()),
         SqlArg::OptText(title.country.clone()),
-        SqlArg::Json(serde_json::to_value(&title.aliases).unwrap_or(JsonValue::Array(Vec::new()))),
+        scryer_infrastructure_sql::json::json_list_arg(&title.aliases),
         SqlArg::OptText(title.metadata_language.clone()),
         SqlArg::OptTimestamp(title.metadata_fetched_at),
         SqlArg::OptText(title.min_availability.clone()),
@@ -8399,10 +8568,41 @@ fn title_write_args(
             title
                 .movie_release_dates
                 .as_ref()
-                .and_then(|dates| serde_json::to_string(dates).ok()),
+                .and_then(|dates| scryer_codec::json::to_string(dates).ok()),
         ),
-        SqlArg::Json(
-            serde_json::to_value(&title.tagged_aliases).unwrap_or(JsonValue::Array(Vec::new())),
+        scryer_infrastructure_sql::json::json_list_arg(&title.tagged_aliases),
+        SqlArg::OptText(options.quality_profile_id.clone()),
+        SqlArg::OptText(
+            options
+                .release_numbering
+                .map(|value| value.as_str().to_owned()),
+        ),
+        SqlArg::OptText(options.monitor_type.map(|value| value.code().to_owned())),
+        SqlArg::OptBool(options.monitor_specials),
+        SqlArg::OptBool(options.inter_season_movies),
+        SqlArg::OptText(options.filler_policy.map(|value| value.code().to_owned())),
+        SqlArg::OptText(options.recap_policy.map(|value| value.code().to_owned())),
+        SqlArg::Bool(options.search_languages.is_some()),
+        SqlArg::OptBool(options.use_season_folders),
+        SqlArg::OptText(
+            options
+                .library_numbering
+                .map(|value| value.as_str().to_owned()),
+        ),
+        SqlArg::Bool(options.library_layout_applied),
+        SqlArg::Bool(options.community_layout_available),
+        SqlArg::OptF64(title.anime_facts.mal_score),
+        SqlArg::OptText(
+            title
+                .anime_facts
+                .media_type
+                .map(|value| value.code().to_owned()),
+        ),
+        SqlArg::OptText(
+            title
+                .anime_facts
+                .status
+                .map(|value| value.code().to_owned()),
         ),
         SqlArg::OptTimestamp(metadata_hydration_next_attempt_at),
         SqlArg::I64(metadata_hydration_attempt_count),
@@ -8459,6 +8659,48 @@ async fn load_title_match_episodes(
         }
     }
     Ok(episodes)
+}
+
+/// The grouped read behind [`TitleRepository::list_title_aired_episode_counts`]:
+/// the aired count of [`load_title_episode_shapes`] over the same episodes,
+/// served by the same two keys, without its file probes.
+async fn load_title_aired_episode_counts(
+    datastore: &StoreDatastore,
+    title_ids: &[String],
+    today: chrono::NaiveDate,
+) -> AppResult<Vec<(String, i64)>> {
+    if title_ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let today = today.format("%Y-%m-%d").to_string();
+    let (ids, per_statement) = id_list_statements(
+        title_ids,
+        1,
+        1,
+        max_binds(&datastore.read_exec()),
+        TITLE_ID_LIST_BIND_CHUNK,
+    );
+    let aired = episode_aired_by_sql("e", "{}");
+    let mut counts = Vec::new();
+    for chunk in ids.chunks(per_statement) {
+        let placeholders = vec!["{}"; chunk.len()].join(", ");
+        let sql = format!(
+            "SELECT e.title_id,
+                    COUNT(CASE WHEN {aired} THEN 1 END) AS aired_episode_count
+               FROM episodes e
+              INNER JOIN collections c ON c.id = e.collection_id
+              WHERE e.title_id IN ({placeholders})
+                AND c.collection_type <> 'specials'
+                AND c.collection_index <> '0'
+              GROUP BY e.title_id"
+        );
+        let mut args = vec![SqlArg::Text(today.clone())];
+        args.extend(chunk.iter().cloned().map(SqlArg::Text));
+        for row in &SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args).await? {
+            counts.push((row.text("title_id")?, row.i64("aired_episode_count")?));
+        }
+    }
+    Ok(counts)
 }
 
 /// The grouped read behind [`TitleRepository::list_title_episode_shapes`].
@@ -8807,6 +9049,59 @@ async fn record_title_recycle_purges_tx(
     Ok(())
 }
 
+/// End, as cancelled with `OPTICAL_TITLE_DELETED`, every disc title still to
+/// copy or copying for an import of the titles `ids`: those an optical
+/// import read for them, and those a copy job of theirs runs. One statement
+/// per bind-limit chunk.
+async fn end_disc_titles_of_titles_tx(
+    tx: &mut SqlTx<'_>,
+    ids: &[String],
+    at: DateTime<Utc>,
+) -> AppResult<()> {
+    // Each id binds twice, beside two other binds: a list the caller's
+    // statements fit in one may need two here.
+    let per_statement = (max_binds(&SqlExec::Tx(tx)).saturating_sub(2) / 2).max(1);
+    for chunk in ids.chunks(per_statement) {
+        end_disc_titles_of_title_chunk_tx(tx, chunk, at).await?;
+    }
+    Ok(())
+}
+
+async fn end_disc_titles_of_title_chunk_tx(
+    tx: &mut SqlTx<'_>,
+    ids: &[String],
+    at: DateTime<Utc>,
+) -> AppResult<()> {
+    let placeholders = sql_placeholders(ids.len());
+    let mut args = vec![
+        SqlArg::Text(
+            scryer_application::optical::refusal::OpticalReason::TitleDeleted
+                .code()
+                .to_string(),
+        ),
+        SqlArg::Timestamp(at),
+    ];
+    args.extend(ids.iter().cloned().map(SqlArg::Text));
+    args.extend(ids.iter().cloned().map(SqlArg::Text));
+    SqlRuntime::execute(
+        SqlExec::Tx(tx),
+        &format!(
+            "UPDATE disc_import_titles SET state = 'cancelled', reason_code = {{}}, updated_at = {{}}
+             WHERE state IN ('pending', 'running')
+               AND import_id IN (
+                 SELECT import_id FROM optical_imports
+                  WHERE title_id IN ({placeholders}) AND import_id IS NOT NULL
+                 UNION
+                 SELECT import_id FROM transcode_jobs
+                  WHERE title_id IN ({placeholders}) AND import_id IS NOT NULL
+               )"
+        ),
+        &args,
+    )
+    .await?;
+    Ok(())
+}
+
 async fn delete_indexer_search_learning_for_title_tx(
     tx: &mut SqlTx<'_>,
     title_id: &str,
@@ -8826,16 +9121,23 @@ pub mod catalog_conditions;
 #[cfg(test)]
 mod catalog_presence_tests;
 #[cfg(test)]
+mod disc_title_delete_tests;
+#[cfg(test)]
 mod external_id_presence_tests;
+pub(crate) mod settings_rows;
 
 #[cfg(test)]
 mod catalog_order_tests;
 #[cfg(test)]
 mod catalog_sort_scope_tests;
 #[cfg(test)]
+mod production_company_tests;
+#[cfg(test)]
 mod release_day_tests;
 #[cfg(test)]
 mod search_lane_tests;
+#[cfg(test)]
+mod unreadable_facet_tests;
 #[cfg(test)]
 mod wanted_list_tests;
 
@@ -8909,6 +9211,23 @@ mod tests {
     use scryer_domain::CanonicalMediaTag;
     use sqlx::sqlite::SqlitePoolOptions;
 
+    /// The compiler cannot see a value list that fell out of step with its
+    /// columns, and every title insert fails when it does.
+    #[test]
+    fn a_title_write_binds_one_value_per_column() {
+        let title = catalog_order_tests::fixture_title("title-heron", "Heron Lane", None);
+        let binds = title_write_args(&title, None, 0).len();
+        for sql in [TITLE_INSERT_SQL, TITLE_UPSERT_SQL] {
+            let (columns, rest) = sql
+                .split_once('(')
+                .and_then(|(_, list)| list.split_once(") VALUES ("))
+                .expect("an insert names its columns");
+            let values = rest.split_once(')').expect("the values end").0;
+            assert_eq!(columns.split(',').count(), binds);
+            assert_eq!(values.matches("{}").count(), binds);
+        }
+    }
+
     #[test]
     fn catalog_projection_omits_columns_without_changing_filters_or_sorting() {
         let full = TitleListProjection::default();
@@ -8944,6 +9263,8 @@ mod tests {
             };
             let (full_sql, full_args) = build(full);
             let (narrow_sql, narrow_args) = build(narrow);
+            // A page never reads the child-row lists as sorted columns.
+            assert!(!full_sql.contains("_lists"), "{full_sql}");
             let (selected, narrow_tail) = narrow_sql.split_once(" FROM titles").unwrap();
             assert_eq!(narrow_tail, full_sql.split_once(" FROM titles").unwrap().1);
             assert_eq!(full_args.len(), narrow_args.len());
@@ -8972,6 +9293,32 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// A conversion plan names the entries it drops by their legacy prefix.
+    /// Labels, one an operator named `root-folder:...` included, all stay.
+    #[test]
+    fn a_facet_conversion_drops_the_named_entries_and_keeps_every_label() {
+        let mut title = catalog_order_tests::fixture_title("title-ember", "Emberfall", None);
+        title.tags = vec![
+            "cinder".to_owned(),
+            "root-folder:north".to_owned(),
+            "ember".to_owned(),
+        ];
+        title.options.monitor_type = Some(scryer_domain::MonitorType::Pilot);
+        title.anime_facts.mal_score = Some(8.25);
+
+        drop_title_values_by_legacy_prefix(
+            &mut title,
+            &[
+                "scryer:mal-score:".to_owned(),
+                "scryer:monitor-type:".to_owned(),
+            ],
+        );
+
+        assert_eq!(title.tags, vec!["cinder", "root-folder:north", "ember"]);
+        assert_eq!(title.options, scryer_domain::TitleOptions::default());
+        assert_eq!(title.anime_facts, scryer_domain::AnimeFacts::default());
     }
 
     #[test]
@@ -9370,7 +9717,7 @@ mod tests {
             .into_iter()
             .map(|(id, facet)| {
                 let canonical_tags = tags.remove(&id).unwrap_or_default();
-                (id, parse_facet(&facet), canonical_tags)
+                (id, MediaFacet::from_stored(&facet).unwrap(), canonical_tags)
             })
             .collect()
     }
@@ -9420,11 +9767,22 @@ mod tests {
     async fn title_content_signals_carry_only_what_classifies_a_title() {
         let (datastore, pool) = metadata_tag_store(&[("title", "title_id")]).await;
         sqlx::raw_sql(
-            "CREATE TABLE titles (id TEXT PRIMARY KEY, facet TEXT, tags TEXT, external_ids TEXT);
+            "CREATE TABLE titles (id TEXT PRIMARY KEY, facet TEXT, external_ids TEXT);
+             CREATE TABLE title_tag_definitions (id TEXT PRIMARY KEY, label TEXT NOT NULL UNIQUE);
+             CREATE TABLE title_tags (title_id TEXT, tag_id TEXT, position INTEGER,
+                                      PRIMARY KEY (title_id, tag_id));
+             CREATE VIEW title_label_lists AS
+                 SELECT owner.id AS title_id,
+                        (SELECT json_group_array(title_tag_definitions.label ORDER BY title_tags.position)
+                           FROM title_tags
+                           JOIN title_tag_definitions ON title_tag_definitions.id = title_tags.tag_id
+                          WHERE title_tags.title_id = owner.id) AS labels
+                   FROM titles AS owner;
              INSERT INTO titles VALUES
-                 ('emberfall', 'series', '[\"scryer:anime\"]',
-                  '[{\"source\":\"anidb\",\"value\":\"4242\"}]'),
-                 ('ashgrove', 'movie', NULL, NULL);",
+                 ('emberfall', 'series', '[{\"source\":\"anidb\",\"value\":\"4242\"}]'),
+                 ('ashgrove', 'movie', NULL);
+             INSERT INTO title_tag_definitions VALUES ('tag-anime-hd', 'anime-hd');
+             INSERT INTO title_tags VALUES ('emberfall', 'tag-anime-hd', 0);",
         )
         .execute(&pool)
         .await
@@ -9485,7 +9843,7 @@ mod tests {
         let emberfall = &signals[1];
         assert_eq!(emberfall.title_id, "emberfall");
         assert_eq!(emberfall.facet, MediaFacet::Series);
-        assert_eq!(emberfall.tags, vec!["scryer:anime".to_string()]);
+        assert_eq!(emberfall.tags, vec!["anime-hd".to_string()]);
         assert_eq!(emberfall.external_ids.len(), 1);
         assert_eq!(emberfall.external_ids[0].source, "anidb");
         assert_eq!(emberfall.external_ids[0].value, "4242");
@@ -9672,7 +10030,7 @@ mod tests {
             .into_iter()
             .map(|(id, facet)| {
                 let canonical_tags = tags.remove(&id).unwrap_or_default();
-                (id, parse_facet(&facet), canonical_tags)
+                (id, MediaFacet::from_stored(&facet).unwrap(), canonical_tags)
             })
             .collect()
     }
@@ -10367,6 +10725,30 @@ mod tests {
                     &hydration_identity(source, "  ")
                 ));
             }
+            for source in ["anidb", "mal", "anilist"] {
+                for kind in ["", "series", "anime"] {
+                    assert!(external_ids_support_title_hydration(
+                        &facet,
+                        &[ExternalId::with_kind(source, kind, "4242")]
+                    ));
+                }
+                assert!(!external_ids_support_title_hydration(
+                    &facet,
+                    &[ExternalId::with_kind(source, "movie", "4242")]
+                ));
+                for value in ["  ", "0", "not-a-number"] {
+                    assert!(!external_ids_support_title_hydration(
+                        &facet,
+                        &hydration_identity(source, value)
+                    ));
+                }
+            }
+        }
+        for source in ["anidb", "mal", "anilist"] {
+            assert!(!external_ids_support_title_hydration(
+                &MediaFacet::Movie,
+                &hydration_identity(source, "4242")
+            ));
         }
 
         // An anime row carries its mapped movies' ids; those alone do not
@@ -10491,6 +10873,26 @@ mod tests {
         .execute(&pool)
         .await
         .expect("monitor_selections table should be created");
+        // Title delete cancels the title's disc import titles that have not
+        // ended, found through its imports and its transcode jobs, so those
+        // three tables have to exist here too.
+        for table in [
+            "CREATE TABLE optical_imports (id TEXT PRIMARY KEY, title_id TEXT, import_id TEXT)",
+            "CREATE TABLE transcode_jobs (id TEXT PRIMARY KEY, title_id TEXT, import_id TEXT)",
+            "CREATE TABLE disc_import_titles (
+                import_id TEXT NOT NULL,
+                disc_title_id TEXT NOT NULL,
+                state TEXT NOT NULL,
+                reason_code TEXT,
+                updated_at TEXT NOT NULL,
+                PRIMARY KEY (import_id, disc_title_id)
+            )",
+        ] {
+            sqlx::query(table)
+                .execute(&pool)
+                .await
+                .expect("the disc import tables should be created");
+        }
 
         let store = TitleStore::new(StoreDatastore::Sqlite {
             pool: pool.clone(),
@@ -10581,6 +10983,8 @@ mod tests {
         .await
         .expect("default movie root should exist");
         let title = Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "redirected-smg-title".to_string(),
             library_id: library_id.clone(),
             name: "Redirected SMG Title".to_string(),
@@ -10799,6 +11203,20 @@ mod tests {
                 next_episode_air_date: None,
             }
         );
+
+        let aired: std::collections::HashMap<_, _> = store
+            .list_title_aired_episode_counts(&ids, today)
+            .await
+            .expect("aired episode counts load")
+            .into_iter()
+            .collect();
+        assert_eq!(
+            aired,
+            std::collections::HashMap::from([
+                ("show-ember".to_string(), 5),
+                ("show-ash".to_string(), 1),
+            ])
+        );
     }
 
     fn external_id(source: &str, value: &str) -> ExternalId {
@@ -10830,6 +11248,8 @@ mod tests {
         external_ids: Vec<ExternalId>,
     ) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: id.to_string(),
             library_id: library_id.to_string(),
             name: name.to_string(),
@@ -11671,12 +12091,12 @@ mod tests {
             TitleCatalogSqlDialect::Sqlite,
         );
         assert!(
-            sqlite_sql.contains("FROM json_each(titles.tags) AS catalog_user_tag"),
+            sqlite_sql.contains("FROM title_tags AS catalog_user_tag"),
             "{sqlite_sql}"
         );
-        assert!(sqlite_sql.contains("catalog_user_tag.value IN ({}, {})"));
-        // The label bag is the only thing consulted: a user-tag filter must not
-        // reach for the SMG-owned canonical tag table.
+        assert!(sqlite_sql.contains("catalog_user_tag_definition.label IN ({}, {})"));
+        // The label rows are the only thing consulted: a user-tag filter must
+        // not reach for the SMG-owned canonical tag table.
         assert!(!sqlite_sql.contains("title_metadata_tags"));
         assert_eq!(sqlite_args.len(), 3);
 
@@ -11688,8 +12108,7 @@ mod tests {
             TitleCatalogSqlDialect::Postgres,
         );
         assert!(
-            postgres_sql
-                .contains("FROM jsonb_array_elements_text(titles.tags) AS catalog_user_tag(value)"),
+            postgres_sql.contains("FROM title_tags AS catalog_user_tag"),
             "{postgres_sql}"
         );
         assert_eq!(postgres_args.len(), 3);
@@ -11707,55 +12126,8 @@ mod tests {
     }
 
     #[test]
-    fn merging_tags_replaces_reserved_settings_but_never_evicts_a_user_tag() {
-        // `scryer:` entries are single-valued settings: a new monitor type
-        // replaces the old one.
-        let mut tags = vec![
-            "scryer:monitor-type:all".to_string(),
-            "keep".to_string(),
-            "season 1: the beginning".to_string(),
-        ];
-        merge_title_tags(
-            &mut tags,
-            vec![
-                "scryer:monitor-type:future".to_string(),
-                "needs review".to_string(),
-            ],
-        );
-        assert_eq!(
-            tags,
-            vec![
-                "keep".to_string(),
-                // A colon inside a user label is just a character. Before the
-                // narrowing, this tag's "season 1:" prefix would have evicted
-                // nothing here but would evict any sibling sharing it.
-                "season 1: the beginning".to_string(),
-                "scryer:monitor-type:future".to_string(),
-                "needs review".to_string(),
-            ]
-        );
-
-        // Two user labels sharing a colon prefix coexist.
-        let mut colliding = vec!["arc 1: setup".to_string()];
-        merge_title_tags(&mut colliding, vec!["arc 1: payoff".to_string()]);
-        assert_eq!(
-            colliding,
-            vec!["arc 1: setup".to_string(), "arc 1: payoff".to_string()]
-        );
-
-        // Re-adding a user tag is idempotent rather than duplicating it.
-        let mut repeated = vec!["keep".to_string()];
-        merge_title_tags(&mut repeated, vec!["keep".to_string()]);
-        assert_eq!(repeated, vec!["keep".to_string()]);
-    }
-
-    #[test]
-    fn user_tag_patch_preserves_reserved_entries_and_enforces_the_ceiling() {
-        let mut tags = vec![
-            "scryer:quality-profile:1080p".to_string(),
-            "keep".to_string(),
-            "needs review".to_string(),
-        ];
+    fn user_tag_patch_removes_first_and_enforces_the_ceiling() {
+        let mut tags = vec!["keep".to_string(), "needs review".to_string()];
         apply_user_tag_patch(
             &mut tags,
             &["watched".to_string(), "keep".to_string()],
@@ -11763,26 +12135,10 @@ mod tests {
         )
         .expect("patch should apply");
         // Removals run first and the additions are re-appended, so a label
-        // named in both lists survives (at the end of the bag); the reserved
-        // entry is untouched by either list.
-        assert_eq!(
-            tags,
-            vec![
-                "scryer:quality-profile:1080p".to_string(),
-                "watched".to_string(),
-                "keep".to_string(),
-            ]
-        );
+        // named in both lists survives, at the end.
+        assert_eq!(tags, vec!["watched".to_string(), "keep".to_string()]);
 
-        // A caller cannot remove a reserved settings entry through the tag door.
-        let mut reserved = vec!["scryer:monitor-type:all".to_string()];
-        apply_user_tag_patch(&mut reserved, &[], &["scryer:monitor-type:all".to_string()])
-            .expect("patch should apply");
-        assert_eq!(reserved, vec!["scryer:monitor-type:all".to_string()]);
-
-        // Reserved entries do not count against the per-title ceiling.
         let mut full = Vec::from_fn(MAX_USER_TAGS_PER_TITLE, |index| format!("tag {index}"));
-        full.push("scryer:monitor-type:all".to_string());
         assert!(apply_user_tag_patch(&mut full, &[], &[]).is_ok());
         let error = apply_user_tag_patch(&mut full, &["one too many".to_string()], &[])
             .expect_err("the ceiling must be enforced");
@@ -11791,6 +12147,29 @@ mod tests {
                 .to_string()
                 .contains(&MAX_USER_TAGS_PER_TITLE.to_string()),
             "{error}"
+        );
+    }
+
+    #[test]
+    fn user_tag_patch_lets_a_title_over_the_ceiling_keep_or_shrink_only() {
+        let sixty = Vec::from_fn(60, |index| format!("tag {index}"));
+
+        let mut swapped = sixty.clone();
+        apply_user_tag_patch(&mut swapped, &["new".to_string()], &["tag 0".to_string()])
+            .expect("as many labels as before are accepted");
+        assert_eq!(swapped.len(), 60);
+
+        let mut fewer = sixty.clone();
+        apply_user_tag_patch(&mut fewer, &[], &["tag 0".to_string()])
+            .expect("fewer labels are accepted");
+        assert_eq!(fewer.len(), 59);
+
+        let mut more = sixty;
+        let error = apply_user_tag_patch(&mut more, &["new".to_string()], &[])
+            .expect_err("one more label is refused");
+        assert_eq!(
+            error.validation_reason(),
+            Some("MEDIA_TITLE_TAG_LIMIT_EXCEEDED")
         );
     }
 
@@ -12027,7 +12406,10 @@ mod tests {
             &id,
             None,
             None,
-            Some(vec!["synthetic-plain-tag".to_string()]),
+            Some(scryer_domain::TitleSettingsPatch {
+                labels: Some(vec!["synthetic-plain-tag".to_string()]),
+                ..Default::default()
+            }),
             None,
         )
         .await
@@ -12077,5 +12459,45 @@ mod tests {
                 .any(|row| row.contains("'synthetic renamed title'")),
             "the renamed spelling is projected: {after:?}"
         );
+    }
+
+    #[tokio::test]
+    async fn sqlite_title_json_columns_reject_blank_text() {
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .expect("open SQLite pool");
+        let row = sqlx::query(
+            r#"SELECT '["synthetic-tag"]' AS tags, NULL AS aliases, '' AS external_ids,
+                      '  ' AS genres"#,
+        )
+        .fetch_one(&pool)
+        .await
+        .expect("select synthetic row");
+
+        let tags: Vec<String> =
+            decode_title_json_or_default(&row, "tags").expect("stored list decodes");
+        assert_eq!(tags, vec!["synthetic-tag".to_string()]);
+        let aliases: Vec<String> =
+            decode_title_json_or_default(&row, "aliases").expect("NULL reads as the default");
+        assert!(aliases.is_empty());
+        assert!(
+            decode_title_json_or_default::<Vec<String>, _>(&row, "external_ids").is_err(),
+            "blank text is a corrupt row"
+        );
+        assert!(
+            decode_title_json_or_default::<Vec<String>, _>(&row, "genres").is_err(),
+            "whitespace-only text is a corrupt row"
+        );
+
+        let wrapped = SqlRow::Sqlite(row);
+        assert!(
+            decode_title_json_or_default::<Vec<String>, _>(&wrapped, "external_ids").is_err(),
+            "blank text is a corrupt row through the shared row type too"
+        );
+        let tags: Vec<String> =
+            decode_title_json_or_default(&wrapped, "tags").expect("stored list decodes");
+        assert_eq!(tags, vec!["synthetic-tag".to_string()]);
     }
 }

@@ -560,7 +560,7 @@ async fn conflict_file_import_refuses_symlink_and_symlink_parent() {
         assert_eq!(
             reason,
             if link_parent {
-                scryer_application::error_reasons::location::RECOVERY_SYMLINK_FORBIDDEN
+                scryer_application::LocationReason::RecoverySymlinkForbidden.code()
             } else {
                 refusal::FOLDER_UNSAFE
             }
@@ -2775,8 +2775,8 @@ async fn order_the_fixture_title(fixture: &ConflictFixture, decision_pipeline: O
     )
     .await;
     assert_no_errors(&saved);
-    sqlx::query("UPDATE titles SET tags = ? WHERE id = ?")
-        .bind(r#"["scryer:quality-profile:keeper-order"]"#)
+    sqlx::query("UPDATE titles SET quality_profile_id = ? WHERE id = ?")
+        .bind("keeper-order")
         .bind(&fixture.title.id)
         .execute(fixture.ctx.db.pool())
         .await

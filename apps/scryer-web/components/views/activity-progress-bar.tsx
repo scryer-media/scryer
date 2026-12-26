@@ -19,11 +19,13 @@ export function ActivityProgressBar({
   return (
     <div>
       {hideLabel ? null : (
-        <div className="mb-1 flex items-center justify-between text-xs">
+        <div className="mb-1 flex items-center justify-between gap-2 text-xs">
           <p className="font-semibold tabular-nums text-foreground">
             {indeterminate ? "\u2014" : `${percent}%`}
           </p>
-          <p className="text-muted-foreground">{remainingLabel ?? "\u2014"}</p>
+          <p className="text-right text-muted-foreground">
+            {remainingLabel ?? "\u2014"}
+          </p>
         </div>
       )}
       <Progress

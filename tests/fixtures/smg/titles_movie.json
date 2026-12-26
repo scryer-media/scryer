@@ -22,6 +22,7 @@
           "tmdb_id": 111,
           "tmdb_popularity": 85.5,
           "anidb_id": null,
+          "is_adult": false,
           "canonical_tags": [],
           "external_ids": [
             { "source": "smg", "kind": "movie", "id": "101", "key": "smg:title:101" },
@@ -55,6 +56,7 @@
           "tmdb_id": 2020,
           "tmdb_popularity": 12.0,
           "anidb_id": null,
+          "is_adult": false,
           "canonical_tags": [],
           "external_ids": [
             { "source": "smg", "kind": "movie", "id": "202", "key": "smg:title:202" },
@@ -90,6 +92,7 @@
           "original_language": "eng",
           "country": "usa",
           "genres": [],
+          "is_adult": false,
           "canonical_tags": [],
           "rating": null,
           "rating_sources": [],
@@ -112,6 +115,122 @@
               "episode_number": 1,
               "season_number": 1,
               "name": "Pilot",
+              "aired": "2024-01-01",
+              "runtime_minutes": 42,
+              "is_filler": false,
+              "is_recap": false,
+              "overview": "",
+              "absolute_number": "",
+              "contiguous_absolute_number": null,
+              "image_url": ""
+            }
+          ],
+          "episode_orders": [],
+          "anime_mappings": [],
+          "anime_numbering_bridge": null,
+          "anime_movies": []
+        },
+        {
+          "id": 404,
+          "kind": "series",
+          "primary_source": "anime",
+          "tvdb_id": null,
+          "tmdb_id": null,
+          "name": "Anime Primary Series",
+          "sort_name": "Anime Primary Series",
+          "slug": "anime-primary-series",
+          "status": "Continuing",
+          "year": 2024,
+          "first_aired": "2024-01-01",
+          "overview": "A series only the anime catalogues know.",
+          "network": "Test Network",
+          "runtime_minutes": 42,
+          "poster_url": "",
+          "original_language": "jpn",
+          "country": "jpn",
+          "genres": [],
+          "is_adult": false,
+          "canonical_tags": [],
+          "rating": null,
+          "rating_sources": [],
+          "external_ratings": [],
+          "credits": [],
+          "aliases": [],
+          "tagged_aliases": [],
+          "artworks": [],
+          "external_ids": [
+            {
+              "source": "smg",
+              "kind": "series",
+              "id": "404",
+              "key": "smg:title:404"
+            },
+            {
+              "source": "anidb",
+              "kind": "anime",
+              "id": "4040",
+              "key": "anidb:anime:4040"
+            },
+            {
+              "source": "mal",
+              "kind": "anime",
+              "id": "5040",
+              "key": "mal:anime:5040"
+            }
+          ],
+          "seasons": [
+            {
+              "tvdb_id": null,
+              "tmdb_id": null,
+              "number": 0,
+              "label": "Specials",
+              "episode_type": "official"
+            },
+            {
+              "tvdb_id": null,
+              "tmdb_id": null,
+              "number": 1,
+              "label": "Season 1",
+              "episode_type": "official"
+            }
+          ],
+          "episodes": [
+            {
+              "tvdb_id": null,
+              "tmdb_id": null,
+              "episode_number": 1,
+              "season_number": 0,
+              "name": "First Special",
+              "aired": "2024-01-01",
+              "runtime_minutes": 42,
+              "is_filler": false,
+              "is_recap": false,
+              "overview": "",
+              "absolute_number": "",
+              "contiguous_absolute_number": null,
+              "image_url": ""
+            },
+            {
+              "tvdb_id": null,
+              "tmdb_id": null,
+              "episode_number": 1,
+              "season_number": 1,
+              "name": "First Episode",
+              "aired": "2024-01-01",
+              "runtime_minutes": 42,
+              "is_filler": false,
+              "is_recap": false,
+              "overview": "",
+              "absolute_number": "",
+              "contiguous_absolute_number": null,
+              "image_url": ""
+            },
+            {
+              "tvdb_id": null,
+              "tmdb_id": null,
+              "episode_number": 2,
+              "season_number": 1,
+              "name": "Second Episode",
               "aired": "2024-01-01",
               "runtime_minutes": 42,
               "is_filler": false,

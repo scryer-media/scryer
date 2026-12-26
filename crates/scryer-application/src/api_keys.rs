@@ -1,12 +1,13 @@
 use aws_lc_rs::hmac;
 use aws_lc_rs::rand::{SecureRandom, SystemRandom};
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64_simd::URL_SAFE_NO_PAD;
 use chrono::{Duration, Utc};
-use scryer_domain::{ActorCapability, AppPermissionMask, Id, User};
+use scryer_domain::{ActorCapability, Id, User};
 use std::collections::HashSet;
 
-use crate::{ApiKeyProvisioningSource, ApiKeyRecord, AppError, AppResult, AppUseCase};
+use crate::{
+    ApiKeyAccess, ApiKeyProvisioningSource, ApiKeyRecord, AppError, AppResult, AppUseCase,
+};
 
 pub const API_KEY_PREFIX: &str = "ska";
 const API_KEY_LOOKUP_BYTES: usize = 16;
@@ -36,6 +37,65 @@ impl ApiKeyExpiryPreset {
 pub struct CreateApiKey {
     pub label: String,
     pub expiry: ApiKeyExpiryPreset,
+    /// What the key may do, from what its owner holds. Every new key is
+    /// limited to its own set.
+    pub permissions: scryer_domain::PermissionSet,
+    /// Whether the key may use the MCP endpoint.
+    pub mcp_access: bool,
+}
+
+impl CreateApiKey {
+    /// A key given everything a key may hold, as the "select everything"
+    /// choice does: every application permission except those never on a
+    /// key, every library permission on every library, and MCP use. It still
+    /// holds no more than its owner.
+    pub fn with_everything_offered(label: impl Into<String>, expiry: ApiKeyExpiryPreset) -> Self {
+        use scryer_domain::{AppPermissionMask, LibraryPermission, LibraryPermissionMask};
+        Self {
+            label: label.into(),
+            expiry,
+            permissions: scryer_domain::PermissionSet {
+                app: AppPermissionMask::from_bits_retain(
+                    AppPermissionMask::ALL.bits() & !crate::identity::never_on_a_key().bits(),
+                ),
+                all_libraries: LibraryPermissionMask::from_permissions([
+                    LibraryPermission::View,
+                    LibraryPermission::ManageTitles,
+                    LibraryPermission::ResolveImports,
+                    LibraryPermission::ManageLibrary,
+                    LibraryPermission::Request,
+                    LibraryPermission::AutoApproveRequests,
+                    LibraryPermission::ManageSubtitles,
+                ]),
+                libraries: Default::default(),
+            },
+            mcp_access: true,
+        }
+    }
+
+    /// A key given everything `owner` holds now, with MCP use.
+    pub fn with_everything_held(
+        label: impl Into<String>,
+        expiry: ApiKeyExpiryPreset,
+        owner: &scryer_domain::User,
+    ) -> Self {
+        Self {
+            label: label.into(),
+            expiry,
+            permissions: crate::identity::everything_held_by(owner),
+            mcp_access: true,
+        }
+    }
+}
+
+/// A change to what one of the owner's keys may do.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UpdateApiKeyAccess {
+    pub id: String,
+    /// The key's new set. A full access key given one becomes limited, and
+    /// stays limited. `None` keeps the key's access as it is.
+    pub permissions: Option<scryer_domain::PermissionSet>,
+    pub mcp_access: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -47,6 +107,8 @@ pub struct ApiKeySummary {
     pub last_used_at: Option<chrono::DateTime<Utc>>,
     pub created_at: chrono::DateTime<Utc>,
     pub provisioning_source: ApiKeyProvisioningSource,
+    pub access: ApiKeyAccess,
+    pub mcp_access: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -60,6 +122,8 @@ pub struct ApiKeyAuthentication {
     pub user: User,
     pub key_id: String,
     pub key_label: String,
+    pub access: crate::ApiKeyAccess,
+    pub mcp_access: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -93,6 +157,9 @@ impl AppUseCase {
             .await?;
         self.ensure_api_key_owner_is_eligible(actor).await?;
         let label = validate_api_key_label(input.label)?;
+        let permissions = self
+            .checked_key_permissions(actor, input.permissions)
+            .await?;
         let (lookup_id, secret) = generate_api_key_material()?;
         let now = Utc::now();
         let record = ApiKeyRecord {
@@ -106,12 +173,51 @@ impl AppUseCase {
             last_used_at: None,
             created_at: now,
             provisioning_source: ApiKeyProvisioningSource::User,
+            access: ApiKeyAccess::Limited(permissions),
+            mcp_access: input.mcp_access,
         };
         let record = self.services.identity.oauth.create_api_key(record).await?;
         Ok(CreatedApiKey {
             api_key: api_key_summary(record)?,
             raw_key: format!("{API_KEY_PREFIX}_{lookup_id}.{secret}"),
         })
+    }
+
+    /// Change what one of the actor's own keys may do. A key made from the
+    /// development environment variable is managed there and refused.
+    pub async fn update_api_key_access(
+        &self,
+        actor: &User,
+        input: UpdateApiKeyAccess,
+    ) -> AppResult<ApiKeySummary> {
+        self.require_actor_capability(actor, ActorCapability::ManageOwnAccount)
+            .await?;
+        let keys = self
+            .services
+            .identity
+            .oauth
+            .list_api_keys(&actor.id)
+            .await?;
+        let Some(current) = keys.into_iter().find(|key| key.id == input.id) else {
+            return Err(api_key_not_found());
+        };
+        if current.provisioning_source == ApiKeyProvisioningSource::Environment {
+            return Err(AppError::validation_refused(crate::error_reasons::api_keys::ENVIRONMENT_SEEDED_API_KEYS_MANAGED_SCRYER_DEV_API_KEYS, "environment-seeded API keys are managed by SCRYER_DEV_API_KEYS"));
+        }
+        let access = match input.permissions {
+            Some(permissions) => {
+                ApiKeyAccess::Limited(self.checked_key_permissions(actor, permissions).await?)
+            }
+            None => current.access,
+        };
+        let record = self
+            .services
+            .identity
+            .oauth
+            .set_api_key_access(&input.id, &actor.id, access, input.mcp_access)
+            .await?
+            .ok_or_else(api_key_not_found)?;
+        api_key_summary(record)
     }
 
     pub async fn revoke_api_key(&self, actor: &User, id: &str) -> AppResult<bool> {
@@ -133,86 +239,6 @@ impl AppUseCase {
             .oauth
             .revoke_api_key(id, &actor.id, Utc::now())
             .await
-    }
-
-    pub async fn authenticate_api_key(&self, raw_key: &str) -> AppResult<ApiKeyAuthentication> {
-        let (lookup_id, secret) = parse_api_key(raw_key).ok_or_else(|| {
-            AppError::unauthorized_reason(
-                crate::error_reasons::api_keys::VALUE_INVALID,
-                "invalid API key",
-            )
-        })?;
-        let record = self
-            .services
-            .identity
-            .oauth
-            .get_api_key_by_lookup_id(&lookup_id)
-            .await?
-            .ok_or_else(|| {
-                AppError::unauthorized_reason(
-                    crate::error_reasons::api_keys::VALUE_INVALID,
-                    "invalid API key",
-                )
-            })?;
-        if record.revoked_at.is_some()
-            || record
-                .expires_at
-                .is_some_and(|expires_at| expires_at <= Utc::now())
-        {
-            return Err(AppError::unauthorized_reason(
-                crate::error_reasons::api_keys::EXPIRED_REVOKED,
-                "API key is expired or revoked",
-            ));
-        }
-        if !verify_key_material(
-            &self.auth.jwt_signing_salt,
-            "api-key",
-            &lookup_id,
-            &secret,
-            &record.secret_hash,
-        ) {
-            return Err(AppError::unauthorized_reason(
-                crate::error_reasons::api_keys::VALUE_INVALID,
-                "invalid API key",
-            ));
-        }
-        let user = self
-            .services
-            .identity
-            .users
-            .get_by_id(&record.user_id)
-            .await?
-            .ok_or_else(|| {
-                AppError::unauthorized_reason(
-                    crate::error_reasons::api_keys::OWNER_NO_LONGER_EXISTS,
-                    "API key owner no longer exists",
-                )
-            })?;
-        if !user.login_status().is_enabled() {
-            return Err(AppError::unauthorized_reason(
-                crate::error_reasons::api_keys::OWNER_DISABLED,
-                "API key owner is disabled",
-            ));
-        }
-        let user = self.attach_user_authorization(user).await?;
-        self.ensure_api_key_owner_is_eligible(&user).await?;
-        let still_active = self
-            .services
-            .identity
-            .oauth
-            .touch_api_key_last_used(&record.id, Utc::now())
-            .await?;
-        if !still_active {
-            return Err(AppError::unauthorized_reason(
-                crate::error_reasons::api_keys::EXPIRED_REVOKED,
-                "API key is expired or revoked",
-            ));
-        }
-        Ok(ApiKeyAuthentication {
-            user,
-            key_id: record.id,
-            key_label: record.label,
-        })
     }
 
     pub async fn sync_development_api_keys(
@@ -276,6 +302,8 @@ impl AppUseCase {
                     last_used_at: existing.last_used_at,
                     created_at: existing.created_at,
                     provisioning_source: ApiKeyProvisioningSource::Environment,
+                    access: ApiKeyAccess::Full,
+                    mcp_access: true,
                 },
                 None => ApiKeyRecord {
                     id: Id::new().0,
@@ -288,6 +316,8 @@ impl AppUseCase {
                     last_used_at: None,
                     created_at: now,
                     provisioning_source: ApiKeyProvisioningSource::Environment,
+                    access: ApiKeyAccess::Full,
+                    mcp_access: true,
                 },
             };
             records.push(record);
@@ -325,8 +355,7 @@ impl AppUseCase {
             .api_keys_restrict_to_system_settings_users
             && !actor
                 .authorization
-                .app
-                .contains(AppPermissionMask::MANAGE_SYSTEM_SETTINGS)
+                .has_app_permission(scryer_domain::AppPermission::ManageSystemSettings)
         {
             return Err(AppError::unauthorized_reason(crate::error_reasons::api_keys::API_KEYS_RESTRICTED_USERS_WHO_MANAGE_SYSTEM_SETTINGS, "API keys are restricted to users who manage system settings"));
         }
@@ -340,8 +369,7 @@ impl AppUseCase {
         Ok(!settings.api_keys_restrict_to_system_settings_users
             || actor
                 .authorization
-                .app
-                .contains(AppPermissionMask::MANAGE_SYSTEM_SETTINGS))
+                .has_app_permission(scryer_domain::AppPermission::ManageSystemSettings))
     }
 
     fn api_key_hash(&self, lookup_id: &str, secret: &str) -> String {
@@ -358,7 +386,16 @@ fn api_key_summary(record: ApiKeyRecord) -> AppResult<ApiKeySummary> {
         last_used_at: record.last_used_at,
         created_at: record.created_at,
         provisioning_source: record.provisioning_source,
+        access: record.access,
+        mcp_access: record.mcp_access,
     })
+}
+
+fn api_key_not_found() -> AppError {
+    AppError::validation_refused(
+        crate::error_reasons::api_keys::NOT_FOUND,
+        "you have no active API key with this id",
+    )
 }
 
 pub fn parse_api_key(raw_key: &str) -> Option<(String, String)> {
@@ -371,8 +408,8 @@ pub(crate) fn parse_key_material(raw_key: &str, prefix: &str) -> Option<(String,
     if lookup_id.is_empty() || secret.is_empty() || secret.contains('.') {
         return None;
     }
-    let lookup_bytes = URL_SAFE_NO_PAD.decode(lookup_id).ok()?;
-    let secret_bytes = URL_SAFE_NO_PAD.decode(secret).ok()?;
+    let lookup_bytes = URL_SAFE_NO_PAD.decode_to_vec(lookup_id).ok()?;
+    let secret_bytes = URL_SAFE_NO_PAD.decode_to_vec(secret).ok()?;
     (lookup_bytes.len() == API_KEY_LOOKUP_BYTES && secret_bytes.len() == API_KEY_SECRET_BYTES)
         .then(|| (lookup_id.to_string(), secret.to_string()))
 }
@@ -381,8 +418,9 @@ pub(crate) fn parse_key_material(raw_key: &str, prefix: &str) -> Option<(String,
 #[allow(clippy::disallowed_methods)]
 pub(crate) fn hash_key_material(salt: &str, domain: &str, lookup_id: &str, secret: &str) -> String {
     let key = hmac::Key::new(hmac::HMAC_SHA256, salt.as_bytes());
-    URL_SAFE_NO_PAD
-        .encode(hmac::sign(&key, format!("{domain}:{lookup_id}:{secret}").as_bytes()).as_ref())
+    URL_SAFE_NO_PAD.encode_to_string(
+        hmac::sign(&key, format!("{domain}:{lookup_id}:{secret}").as_bytes()).as_ref(),
+    )
 }
 
 // HMAC-SHA256 API-key material is a documented signing contract; see helpers.rs.
@@ -394,7 +432,7 @@ pub(crate) fn verify_key_material(
     secret: &str,
     stored: &str,
 ) -> bool {
-    let Ok(tag) = URL_SAFE_NO_PAD.decode(stored) else {
+    let Ok(tag) = URL_SAFE_NO_PAD.decode_to_vec(stored) else {
         return false;
     };
     hmac::verify(
@@ -416,8 +454,8 @@ pub(crate) fn generate_api_key_material() -> AppResult<(String, String)> {
         .fill(&mut secret)
         .map_err(|_| AppError::Repository("failed to generate API key secret".into()))?;
     Ok((
-        URL_SAFE_NO_PAD.encode(lookup),
-        URL_SAFE_NO_PAD.encode(secret),
+        URL_SAFE_NO_PAD.encode_to_string(lookup),
+        URL_SAFE_NO_PAD.encode_to_string(secret),
     ))
 }
 
@@ -448,8 +486,7 @@ fn validate_api_key_label(label: String) -> AppResult<String> {
 mod tests {
     use std::collections::HashSet;
 
-    use base64::Engine as _;
-    use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+    use base64_simd::URL_SAFE_NO_PAD;
 
     use super::{
         API_KEY_LOOKUP_BYTES, API_KEY_PREFIX, API_KEY_SECRET_BYTES, generate_api_key_material,
@@ -474,11 +511,36 @@ mod tests {
 
     #[test]
     fn parser_requires_exact_lookup_and_secret_lengths() {
-        let lookup = URL_SAFE_NO_PAD.encode([0_u8; API_KEY_LOOKUP_BYTES]);
-        let secret = URL_SAFE_NO_PAD.encode([0_u8; API_KEY_SECRET_BYTES]);
+        let lookup = URL_SAFE_NO_PAD.encode_to_string([0_u8; API_KEY_LOOKUP_BYTES]);
+        let secret = URL_SAFE_NO_PAD.encode_to_string([0_u8; API_KEY_SECRET_BYTES]);
         assert!(parse_api_key(&format!("{API_KEY_PREFIX}_{lookup}.{secret}")).is_some());
         assert!(parse_api_key(&format!("{API_KEY_PREFIX}_{lookup}.short")).is_none());
         assert!(parse_api_key("ska_invalid").is_none());
+    }
+
+    #[test]
+    fn parser_accepts_only_unpadded_url_safe_base64() {
+        let lookup = URL_SAFE_NO_PAD.encode_to_string([0xfb_u8; API_KEY_LOOKUP_BYTES]);
+        let secret = URL_SAFE_NO_PAD.encode_to_string([0xfb_u8; API_KEY_SECRET_BYTES]);
+        assert!(lookup.contains('-') && secret.contains('-'));
+        let parse = |lookup: &str| parse_api_key(&format!("{API_KEY_PREFIX}_{lookup}.{secret}"));
+        assert!(parse(&lookup).is_some());
+
+        // The last character holds two bits of the key and four that must be
+        // zero, so another character there names the same key and is refused.
+        let mut trailing_bits = lookup.clone();
+        assert_eq!(trailing_bits.pop(), Some('w'));
+        trailing_bits.push('x');
+        for refused in [
+            format!("{lookup}=="),
+            lookup.replace('-', "+"),
+            lookup.replacen('-', "!", 1),
+            format!("{lookup} "),
+            trailing_bits,
+            String::new(),
+        ] {
+            assert!(parse(&refused).is_none(), "{refused:?}");
+        }
     }
 
     #[test]

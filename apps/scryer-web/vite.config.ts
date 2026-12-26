@@ -1,8 +1,15 @@
 import { defineConfig, type Plugin } from "vite";
 import babel from "@rolldown/plugin-babel";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
+import { readFileSync } from "node:fs";
 import { constants as zlibConstants } from "node:zlib";
 import { compression, defineAlgorithm } from "vite-plugin-compression2";
+import {
+  decodeRgbaPng,
+  drawStartupImage,
+  parseHexColor,
+  STARTUP_IMAGES,
+} from "./lib/pwa/startup-images.ts";
 
 const DEV_PROXY_TARGET =
   process.env.SCRYER_DEV_PROXY_TARGET?.trim() || "http://127.0.0.1:8080";
@@ -76,6 +83,61 @@ function serviceWorkerPrecacheManifest(): Plugin {
   };
 }
 
+/**
+ * Draws the iOS start screens from the app icon on the manifest's background
+ * color, and links them from the page.
+ */
+function appleStartupImages(): Plugin {
+  const publicFile = (name: string) =>
+    readFileSync(new URL(`./public/${name}`, import.meta.url));
+  return {
+    name: "scryer-apple-startup-images",
+    apply: "build",
+    transformIndexHtml: () =>
+      STARTUP_IMAGES.map((image) => ({
+        tag: "link",
+        attrs: {
+          rel: "apple-touch-startup-image",
+          media: image.media,
+          href: `./${image.fileName}`,
+        },
+        injectTo: "head",
+      })),
+    generateBundle() {
+      const icon = decodeRgbaPng(publicFile("scryer-icon-512.png"));
+      const manifest = JSON.parse(
+        publicFile("manifest.json").toString("utf8"),
+      ) as { background_color: string };
+      const background = parseHexColor(manifest.background_color);
+      for (const image of STARTUP_IMAGES) {
+        this.emitFile({
+          type: "asset",
+          fileName: image.fileName,
+          source: drawStartupImage(image, icon, background),
+        });
+      }
+    },
+  };
+}
+
+/**
+ * Turns dependency prebundling off for servers the tests create. They render
+ * on the server only, which never reads the browser bundles, and test files
+ * run at once: writing those bundles into one shared folder made them delete
+ * each other's. A plugin, listed last, because other plugins add dependencies
+ * of their own to the list, and one entry is enough to start a prebundle.
+ */
+function skipPrebundleInTests(): Plugin {
+  return {
+    name: "scryer-skip-prebundle-in-tests",
+    apply: () => !startedByViteCommand(),
+    enforce: "post",
+    config(config) {
+      config.optimizeDeps = { noDiscovery: true, include: [] };
+    },
+  };
+}
+
 export default defineConfig(({ command, mode }) => ({
   base: command === "serve" ? "/" : "./",
   // Each dev server prebundles into its own folder. Servers sharing one
@@ -90,6 +152,7 @@ export default defineConfig(({ command, mode }) => ({
   plugins: [
     react(),
     serviceWorkerPrecacheManifest(),
+    appleStartupImages(),
     ...(mode === "production"
       ? [babel({ presets: [reactCompilerPreset()] })]
       : []),
@@ -105,6 +168,7 @@ export default defineConfig(({ command, mode }) => ({
       ],
       skipIfLargerOrEqual: false,
     }),
+    skipPrebundleInTests(),
   ],
   resolve: {
     alias: {

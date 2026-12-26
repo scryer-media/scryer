@@ -8,6 +8,7 @@ import { UnderlineFilterButton } from "@/components/common/underline-filter-butt
 import type { ListsSection } from "@/components/root/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useItemMenu } from "@/components/ui/item-menu";
 import {
   GutterPanel,
   GutterPanelButton,
@@ -36,6 +37,7 @@ import type {
 } from "@/lib/types/lists";
 import type { LibraryRecord } from "@/lib/types/titles";
 import { listParamInput, type AddListExclusionInput } from "@/lib/utils/lists";
+import { PAGE_GUTTER_CLASS } from "@/lib/utils/panel-styles";
 
 import { ExclusionsTable } from "./exclusions-table";
 import { FollowListDialog, type FollowListTarget } from "./follow-list-dialog";
@@ -147,6 +149,8 @@ export function ListsView(props: ListsViewProps) {
     detail,
   } = props;
   const t = useTranslate();
+  const itemMenu = useItemMenu();
+  const openItemMenu = itemMenu.open;
   const [followTarget, setFollowTarget] =
     React.useState<FollowListTarget | null>(null);
   const canManageSubscriptions = canManageLists || section === "personal";
@@ -230,7 +234,9 @@ export function ListsView(props: ListsViewProps) {
       id="lists-view"
       className="scry-scroll flex min-h-0 flex-1 overflow-y-auto bg-transparent [scrollbar-gutter:stable]"
     >
-      <div className="w-full px-4 py-5 pb-[calc(env(safe-area-inset-bottom)+5rem)] sm:px-6 md:px-[30px] md:py-[26px] md:pb-[60px]">
+      <div
+        className={`w-full pb-[calc(env(safe-area-inset-bottom)+5rem)] md:pb-[60px] ${PAGE_GUTTER_CLASS}`}
+      >
         <div
           ref={contentRef}
           className="mx-auto flex max-w-[1280px] flex-col gap-4"
@@ -346,6 +352,7 @@ export function ListsView(props: ListsViewProps) {
               busyIds={busyIds}
               onAdd={props.onAddExclusion}
               onRemove={props.onRemoveExclusion}
+              onOpenItemMenu={openItemMenu}
             />
           ) : (
             <div className="space-y-8">
@@ -390,6 +397,7 @@ export function ListsView(props: ListsViewProps) {
                     }
                     onSetEnabled={props.onSetEnabled}
                     onSyncNow={props.onSyncNow}
+                    onOpenItemMenu={openItemMenu}
                   />
                 )}
               </section>
@@ -411,6 +419,7 @@ export function ListsView(props: ListsViewProps) {
                   onManage={props.onManageAccounts}
                   onUnlink={props.onUnlinkAccount}
                   onPreviewSource={props.onPreviewSource}
+                  onOpenItemMenu={openItemMenu}
                   onFollow={(manifest, item, source, name) =>
                     setFollowTarget({
                       kind: "new",
@@ -439,6 +448,7 @@ export function ListsView(props: ListsViewProps) {
                     onPreviewSource={props.onPreviewSource}
                     providerSettings={props.providerSettings}
                     onSaveProviderSettings={props.onSaveProviderSettings}
+                    onOpenItemMenu={openItemMenu}
                   />
                 </section>
               ) : null}
@@ -457,6 +467,8 @@ export function ListsView(props: ListsViewProps) {
           {plugins}
         </GutterPanel>
       ) : null}
+
+      {itemMenu.element}
 
       <ListDetailPanel
         detail={detail}

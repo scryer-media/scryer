@@ -43,7 +43,7 @@ pub(crate) async fn download_indexer_search_artifacts_handler(
         return unauthorized();
     }
 
-    let request = match serde_json::from_slice::<DownloadArtifactsRequest>(&body) {
+    let request = match scryer_codec::json::from_slice::<DownloadArtifactsRequest>(&body) {
         Ok(request) => request,
         Err(error) => {
             return map_app_error(AppError::validation_refused(

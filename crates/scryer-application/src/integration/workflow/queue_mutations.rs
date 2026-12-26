@@ -10,7 +10,7 @@ impl AppUseCase {
         let submission = repository
             .find_by_canonical_download_id(&download_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::integration::DOWNLOAD_SUBMISSION_NOT_FOUND, "download submission not found"))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::IntegrationReason::DownloadSubmissionNotFound, "download submission not found"))?;
         if submission.title_id.is_empty() {
             self.require_any_library_permission(
                 actor,
@@ -31,14 +31,14 @@ impl AppUseCase {
             });
         }
         if !matches!(source.client_type.as_str(), "sabnzbd" | "nzbget" | "weaver") {
-            return Err(AppError::validation_refused(crate::error_reasons::integration::DOWNLOAD_CLIENT_DOES_NOT_SUPPORT_PASSWORD_RETRIES, "this download client does not support password retries"));
+            return Err(AppError::validation_refused(crate::IntegrationReason::DownloadClientDoesNotSupportPasswordRetries, "this download client does not support password retries"));
         }
         let client_id = source
             .client_id
             .as_deref()
             .filter(|value| !value.is_empty())
             .ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::integration::PASSWORD_RETRY_REQUIRES_EXACT_DOWNLOAD_CLIENT, "password retry requires an exact download client")
+                AppError::validation_refused(crate::IntegrationReason::PasswordRetryRequiresExactDownloadClient, "password retry requires an exact download client")
             })?
             .to_owned();
         self.runtime
@@ -74,7 +74,7 @@ impl AppUseCase {
         let claimed = repository.claim_password_retry(&claim, password).await;
         self.invalidate_download_queue_read_model().await;
         if claimed? != crate::DownloadPasswordRetryClaimOutcome::Claimed {
-            return Err(AppError::validation_refused(crate::error_reasons::integration::DOWNLOAD_UNAVAILABLE, "download is not eligible for a password retry or is awaiting reconciliation"
+            return Err(AppError::validation_refused(crate::IntegrationReason::DownloadUnavailable, "download is not eligible for a password retry or is awaiting reconciliation"
                     ));
         }
         drop(title_guard);
@@ -236,8 +236,7 @@ impl AppUseCase {
         if remove_data
             && let Some(reason) = crate::import::workflow::operator_file_deletion_refusal(
                 self,
-                client_id,
-                &client_type,
+                &locator,
                 canonical_download_id.as_ref(),
                 true,
             )
@@ -313,8 +312,7 @@ impl AppUseCase {
             .map(|binding| binding.download_id);
         let refusal = crate::import::workflow::operator_file_deletion_refusal(
             self,
-            client_id,
-            &client_type,
+            &locator,
             download_id.as_ref(),
             false,
         )
@@ -364,13 +362,12 @@ impl AppUseCase {
 }
 
 /// The sentence beside a refused request to delete a download's files.
-fn download_file_deletion_refusal_message(reason: &str) -> &'static str {
-    use crate::error_reasons::integration as reasons;
+fn download_file_deletion_refusal_message(reason: crate::IntegrationReason) -> &'static str {
     match reason {
-        reasons::DOWNLOAD_FILES_DELETE_UNSUPPORTED => {
+        crate::IntegrationReason::DownloadFilesDeleteUnsupported => {
             "This download client cannot delete a download's files."
         }
-        reasons::DOWNLOAD_FILES_IN_USE => {
+        crate::IntegrationReason::DownloadFilesInUse => {
             "An import is still using this download's files; remove it without them or try again later."
         }
         _ => {

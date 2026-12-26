@@ -1,11 +1,5 @@
-use async_graphql::{Enum, InputValueError, InputValueResult, Scalar, ScalarType, Value};
 use chrono::NaiveDate;
-use scryer_domain::{
-    AppPermission, CollectionType, DomainEventActorKind, DomainEventType, DownloadQueueState,
-    EpisodeType, ExecutionMode, ImportDecision, ImportErrorCode, ImportMode, ImportSkipReason,
-    ImportStatus, ImportTransferPhase, ImportType, LibraryPermission, MediaFacet,
-    MediaRequestStatus, TitleMatchType, TrackedDownloadState, TrackedDownloadStatus,
-};
+use graphql_turbo::{Enum, InputValueError, InputValueResult, Scalar, ScalarType, Value};
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Ord, PartialOrd)]
 pub struct Long(pub i64);
@@ -39,10 +33,6 @@ impl ScalarType for Long {
                 .ok_or_else(|| InputValueError::custom("Long must be a signed 64-bit integer")),
             other => Err(InputValueError::expected_type(other)),
         }
-    }
-
-    fn is_valid(value: &Value) -> bool {
-        matches!(value, Value::Number(number) if number.as_i64().is_some())
     }
 
     fn to_value(&self) -> Value {
@@ -88,10 +78,6 @@ impl ScalarType for Date {
         }
     }
 
-    fn is_valid(value: &Value) -> bool {
-        matches!(value, Value::String(value) if Self::parse_iso(value).is_ok())
-    }
-
     fn to_value(&self) -> Value {
         Value::String(self.to_iso_string())
     }
@@ -107,6 +93,24 @@ pub enum MediaFacetValue {
     Series,
     /// Anime content.
     Anime,
+}
+
+/// A part of Scryer an administrator can hide in the web app for the whole instance. Hiding changes what the web app offers and nothing else: the API, background work and saved data are unaffected.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum SubsystemValue {
+    /// External subtitle search, download and sync.
+    Subtitles,
+    /// Poster overlays, their collections and media-server sync.
+    PosterOverlays,
+    /// Transcoding and its workers.
+    Transcoding,
+    /// Scripts that run after an import.
+    PostProcessing,
+    /// List subscriptions.
+    Lists,
+    /// Outbound proxies.
+    Proxies,
 }
 
 /// Library permission granted within a specific library.
@@ -156,100 +160,6 @@ pub enum UserAccountKindValue {
     ExternalAutoProvisioned,
 }
 
-impl UserAccountKindValue {
-    pub fn from_domain(kind: scryer_domain::UserAccountKind) -> Self {
-        match kind {
-            scryer_domain::UserAccountKind::Local => Self::Local,
-            scryer_domain::UserAccountKind::ExternalAutoProvisioned => {
-                Self::ExternalAutoProvisioned
-            }
-        }
-    }
-}
-
-impl AppPermissionValue {
-    pub fn into_domain(self) -> AppPermission {
-        match self {
-            Self::ManageUsers => AppPermission::ManageUsers,
-            Self::ManagePermissions => AppPermission::ManagePermissions,
-            Self::ManageSystemSettings => AppPermission::ManageSystemSettings,
-            Self::ManageCatalogSettings => AppPermission::ManageCatalogSettings,
-            Self::ManageLists => AppPermission::ManageLists,
-        }
-    }
-
-    pub fn from_domain(permission: AppPermission) -> Self {
-        match permission {
-            AppPermission::ManageUsers => Self::ManageUsers,
-            AppPermission::ManagePermissions => Self::ManagePermissions,
-            AppPermission::ManageSystemSettings => Self::ManageSystemSettings,
-            AppPermission::ManageCatalogSettings => Self::ManageCatalogSettings,
-            AppPermission::ManageLists => Self::ManageLists,
-        }
-    }
-}
-
-impl LibraryPermissionValue {
-    pub fn into_domain(self) -> LibraryPermission {
-        match self {
-            Self::View => LibraryPermission::View,
-            Self::ManageTitles => LibraryPermission::ManageTitles,
-            Self::ResolveImports => LibraryPermission::ResolveImports,
-            Self::ManageLibrary => LibraryPermission::ManageLibrary,
-            Self::Request => LibraryPermission::Request,
-            Self::AutoApproveRequests => LibraryPermission::AutoApproveRequests,
-            Self::ManageSubtitles => LibraryPermission::ManageSubtitles,
-        }
-    }
-
-    pub fn from_domain(permission: LibraryPermission) -> Self {
-        match permission {
-            LibraryPermission::View => Self::View,
-            LibraryPermission::ManageTitles => Self::ManageTitles,
-            LibraryPermission::ResolveImports => Self::ResolveImports,
-            LibraryPermission::ManageLibrary => Self::ManageLibrary,
-            LibraryPermission::Request => Self::Request,
-            LibraryPermission::AutoApproveRequests => Self::AutoApproveRequests,
-            LibraryPermission::ManageSubtitles => Self::ManageSubtitles,
-        }
-    }
-}
-
-impl MediaFacetValue {
-    pub fn as_scope_id(self) -> &'static str {
-        match self {
-            Self::Movie => "movie",
-            Self::Series => "series",
-            Self::Anime => "anime",
-        }
-    }
-
-    pub fn into_domain(self) -> MediaFacet {
-        match self {
-            Self::Movie => MediaFacet::Movie,
-            Self::Series => MediaFacet::Series,
-            Self::Anime => MediaFacet::Anime,
-        }
-    }
-
-    pub fn from_domain(value: MediaFacet) -> Self {
-        match value {
-            MediaFacet::Movie => Self::Movie,
-            MediaFacet::Series => Self::Series,
-            MediaFacet::Anime => Self::Anime,
-        }
-    }
-
-    pub fn parse(value: &str) -> Option<Self> {
-        match value.trim().to_ascii_lowercase().as_str() {
-            "movie" => Some(Self::Movie),
-            "series" => Some(Self::Series),
-            "anime" => Some(Self::Anime),
-            _ => None,
-        }
-    }
-}
-
 /// State of a pending import record.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
@@ -284,35 +194,6 @@ pub enum MediaRequestOrderValue {
     OldestCreated,
 }
 
-impl MediaRequestOrderValue {
-    pub fn into_application(self) -> scryer_application::MediaRequestOrder {
-        match self {
-            Self::RecentlyUpdated => scryer_application::MediaRequestOrder::RecentlyUpdated,
-            Self::OldestCreated => scryer_application::MediaRequestOrder::OldestCreated,
-        }
-    }
-}
-
-impl MediaRequestStatusValue {
-    pub fn from_domain(value: MediaRequestStatus) -> Self {
-        match value {
-            MediaRequestStatus::Pending => Self::Pending,
-            MediaRequestStatus::Approved => Self::Approved,
-            MediaRequestStatus::Rejected => Self::Rejected,
-            MediaRequestStatus::Canceled => Self::Canceled,
-        }
-    }
-
-    pub fn into_domain(self) -> MediaRequestStatus {
-        match self {
-            Self::Pending => MediaRequestStatus::Pending,
-            Self::Approved => MediaRequestStatus::Approved,
-            Self::Rejected => MediaRequestStatus::Rejected,
-            Self::Canceled => MediaRequestStatus::Canceled,
-        }
-    }
-}
-
 /// Content scope used by settings and catalog operations.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
@@ -323,33 +204,6 @@ pub enum ContentScopeValue {
     Series,
     /// Anime scope.
     Anime,
-}
-
-impl ContentScopeValue {
-    pub fn as_scope_id(self) -> &'static str {
-        match self {
-            Self::Movie => "movie",
-            Self::Series => "series",
-            Self::Anime => "anime",
-        }
-    }
-
-    pub fn into_media_facet(self) -> MediaFacet {
-        match self {
-            Self::Movie => MediaFacet::Movie,
-            Self::Series => MediaFacet::Series,
-            Self::Anime => MediaFacet::Anime,
-        }
-    }
-
-    pub fn parse(value: &str) -> Option<Self> {
-        match value.trim().to_ascii_lowercase().as_str() {
-            "movie" => Some(Self::Movie),
-            "series" => Some(Self::Series),
-            "anime" => Some(Self::Anime),
-            _ => None,
-        }
-    }
 }
 
 /// Scoring persona that selects a quality-scoring strategy.
@@ -406,6 +260,7 @@ macro_rules! decision_step_values {
             Score,
         }
 
+        #[cfg(feature = "resolvers")]
         impl QualityDecisionGateValue {
             pub fn from_gate(gate: scryer_application::DecisionGate) -> Self {
                 match gate {
@@ -420,6 +275,7 @@ macro_rules! decision_step_values {
             }
         }
 
+        #[cfg(feature = "resolvers")]
         impl ReleaseDecidingStepValue {
             pub fn from_step(step: scryer_application::ReleaseDecidingStep) -> Self {
                 use scryer_application::{DecisionGate, ReleaseDecidingStep};
@@ -483,6 +339,46 @@ decision_step_values! {
     }
 }
 
+/// The kind of anime MyAnimeList lists a title as.
+#[derive(Enum, Copy, Clone, Debug, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum AnimeMediaTypeValue {
+    /// A television series.
+    Tv,
+    /// A television special.
+    TvSpecial,
+    /// A film.
+    Movie,
+    /// An original video animation, released on disc first.
+    Ova,
+    /// An original net animation, released online first.
+    Ona,
+    /// A special released with or beside a series.
+    Special,
+    /// A music video.
+    Music,
+    /// A commercial.
+    Cm,
+    /// A promotional video.
+    Pv,
+    /// Metadata named a type this version does not know.
+    Unknown,
+}
+
+/// Whether an anime has aired, as MyAnimeList reports it.
+#[derive(Enum, Copy, Clone, Debug, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum AnimeStatusValue {
+    /// Every episode has aired.
+    FinishedAiring,
+    /// Episodes are airing now.
+    CurrentlyAiring,
+    /// No episode has aired yet.
+    NotYetAired,
+    /// Metadata named a status this version does not know.
+    Unknown,
+}
+
 /// Monitoring mode applied to episodic content.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
@@ -508,41 +404,6 @@ pub enum MonitorTypeValue {
     /// Explicitly select no episodes; exposed as `NONE` in GraphQL.
     #[graphql(name = "NONE")]
     NoneSelected,
-}
-
-impl MonitorTypeValue {
-    pub fn as_tag_value(self) -> &'static str {
-        match self {
-            Self::Monitored => "monitored",
-            Self::Unmonitored => "unmonitored",
-            Self::FutureEpisodes => "futureepisodes",
-            Self::MissingAndFutureEpisodes => "missingandfutureepisodes",
-            Self::AllEpisodes => "allepisodes",
-            Self::Advanced => "advanced",
-            Self::Pilot => "pilot",
-            Self::AllSeasonPilots => "allseasonpilots",
-            Self::FirstSeason => "firstseason",
-            Self::NoneSelected => "none",
-        }
-    }
-
-    pub fn from_tag_value(value: &str) -> Option<Self> {
-        match value.trim() {
-            "monitored" => Some(Self::Monitored),
-            "unmonitored" => Some(Self::Unmonitored),
-            "futureepisodes" | "futureEpisodes" => Some(Self::FutureEpisodes),
-            "missingandfutureepisodes" | "missingAndFutureEpisodes" => {
-                Some(Self::MissingAndFutureEpisodes)
-            }
-            "allepisodes" | "allEpisodes" => Some(Self::AllEpisodes),
-            "advanced" => Some(Self::Advanced),
-            "pilot" => Some(Self::Pilot),
-            "allseasonpilots" | "allSeasonPilots" => Some(Self::AllSeasonPilots),
-            "firstseason" | "firstSeason" => Some(Self::FirstSeason),
-            "none" => Some(Self::NoneSelected),
-            _ => None,
-        }
-    }
 }
 
 /// Source form used to acquire a release.
@@ -616,23 +477,6 @@ pub enum DownloadQueueStateValue {
     Warning,
     /// Download failed.
     Failed,
-}
-
-impl DownloadQueueStateValue {
-    pub fn from_domain(value: DownloadQueueState) -> Self {
-        match value {
-            DownloadQueueState::Queued => Self::Queued,
-            DownloadQueueState::Downloading => Self::Downloading,
-            DownloadQueueState::Verifying => Self::Verifying,
-            DownloadQueueState::Repairing => Self::Repairing,
-            DownloadQueueState::Extracting => Self::Extracting,
-            DownloadQueueState::Paused => Self::Paused,
-            DownloadQueueState::Completed => Self::Completed,
-            DownloadQueueState::ImportPending => Self::ImportPending,
-            DownloadQueueState::Warning => Self::Warning,
-            DownloadQueueState::Failed => Self::Failed,
-        }
-    }
 }
 
 /// Display state combining download and post-processing lifecycle information.
@@ -780,6 +624,74 @@ pub enum SortDirectionValue {
     Asc,
     /// Highest or latest values first.
     Desc,
+}
+
+/// Role of a media file: the one a title or episode is played from, or an additional one.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum MediaFileRoleValue {
+    /// The file its title or episode is played from.
+    Primary,
+    /// A further file kept beside the primary one.
+    Additional,
+}
+
+/// What the media-file page is ordered by. Every order ends with the file ID, so pages are stable.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum LibraryMediaFileSortValue {
+    /// Title sort name, then season, episode and file path.
+    Title,
+    /// File size.
+    Size,
+    /// Quality tier; an unknown quality is the lowest.
+    Quality,
+    /// Release group, ignoring case; a file without one is the lowest.
+    ReleaseGroup,
+    /// When the file was added to the catalog.
+    Added,
+}
+
+/// Why a bulk media-file delete leaves one of the chosen files alone.
+#[derive(Enum, Copy, Clone, Debug, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum MediaFileDeletionExclusionValue {
+    /// No such file, or it is in a library the caller cannot see.
+    MediaFileDeleteNotFound,
+    /// The caller may not manage the library the file is in.
+    MediaFileDeletePermissionDenied,
+    /// The file is a film another title also names; delete it on its own to choose which names go.
+    MediaFileDeleteSharedWithAnotherTitle,
+    /// The title has no folder on record, so nothing proves the file is its.
+    MediaFileDeleteTitleFolderUnknown,
+    /// The recorded path of the file, or of a subtitle that goes with it, is outside its title's folder.
+    MediaFileDeleteOutsideTitleFolder,
+    /// The file or its title's folder is outside the library's root folders, or the title's folder is itself a root.
+    MediaFileDeleteOutsideLibraryRoots,
+    /// The library root that holds the file cannot be reached.
+    MediaFileDeleteLibraryRootUnavailable,
+    /// `RECYCLE` was chosen and the recycle bin of the file's library root is turned off.
+    MediaFileDeleteRecycleBinDisabled,
+    /// What deleting the file would remove could not be determined.
+    MediaFileDeletePreviewFailed,
+}
+
+#[cfg(test)]
+mod media_file_deletion_exclusion_tests {
+    use super::MediaFileDeletionExclusionValue;
+
+    #[test]
+    fn every_exclusion_is_sent_under_its_code() {
+        for reason in scryer_application::MediaFileDeletionExclusion::ALL {
+            let sent = graphql_turbo::resolver_utils::enum_value(
+                MediaFileDeletionExclusionValue::from_application(*reason),
+            );
+            assert_eq!(
+                sent,
+                graphql_turbo::Value::Enum(graphql_turbo::Name::new(reason.as_str()))
+            );
+        }
+    }
 }
 
 /// Domain event name emitted by the application.
@@ -935,164 +847,6 @@ pub enum DomainEventTypeValue {
     TitleArtworkChanged,
 }
 
-impl DomainEventTypeValue {
-    pub fn from_domain(value: DomainEventType) -> Self {
-        match value {
-            DomainEventType::ImportSpaceBlocked => Self::ImportSpaceBlocked,
-            DomainEventType::ImportSpaceRestored => Self::ImportSpaceRestored,
-            DomainEventType::MediaRequestSubmitted => Self::MediaRequestSubmitted,
-            DomainEventType::MediaRequestUpdated => Self::MediaRequestUpdated,
-            DomainEventType::MediaRequestReopened => Self::MediaRequestReopened,
-            DomainEventType::MediaRequestApproved => Self::MediaRequestApproved,
-            DomainEventType::MediaRequestRejected => Self::MediaRequestRejected,
-            DomainEventType::MediaRequestCanceled => Self::MediaRequestCanceled,
-            DomainEventType::MediaIssueSubmitted => Self::MediaIssueSubmitted,
-            DomainEventType::MediaIssueApproved => Self::MediaIssueApproved,
-            DomainEventType::MediaIssueRejected => Self::MediaIssueRejected,
-            DomainEventType::MediaIssueRecycleExecution => Self::MediaIssueRecycleExecution,
-            DomainEventType::MediaIssueUnmarked => Self::MediaIssueUnmarked,
-            DomainEventType::TitleAdded => Self::TitleAdded,
-            DomainEventType::TitleUpdated => Self::TitleUpdated,
-            DomainEventType::TitleRematched => Self::TitleRematched,
-            DomainEventType::TitleMoved => Self::TitleMoved,
-            DomainEventType::TitleDeleted => Self::TitleDeleted,
-            DomainEventType::ConfigurationChanged => Self::ConfigurationChanged,
-            DomainEventType::DiscoverySearchCompleted => Self::DiscoverySearchCompleted,
-            DomainEventType::MetadataHydrationUpdated => Self::MetadataHydrationUpdated,
-            DomainEventType::ReleaseGrabbed => Self::ReleaseGrabbed,
-            DomainEventType::DownloadFailed => Self::DownloadFailed,
-            DomainEventType::DownloadIgnored => Self::DownloadIgnored,
-            DomainEventType::DownloadMissing => Self::DownloadMissing,
-            DomainEventType::ReleaseBlocklisted => Self::ReleaseBlocklisted,
-            DomainEventType::ImportCompleted => Self::ImportCompleted,
-            DomainEventType::ImportRejected => Self::ImportRejected,
-            DomainEventType::MediaFileImported => Self::MediaFileImported,
-            DomainEventType::MediaFileAnalyzed => Self::MediaFileAnalyzed,
-            DomainEventType::MediaFileRenamed => Self::MediaFileRenamed,
-            DomainEventType::MediaFileReassigned => Self::MediaFileReassigned,
-            DomainEventType::FilmFileLinked => Self::FilmFileLinked,
-            DomainEventType::FilmFileLinkBroken => Self::FilmFileLinkBroken,
-            DomainEventType::FilmFileLinkCleared => Self::FilmFileLinkCleared,
-            DomainEventType::MediaFileDeleted => Self::MediaFileDeleted,
-            DomainEventType::MediaFileRestored => Self::MediaFileRestored,
-            DomainEventType::MediaFileUpgraded => Self::MediaFileUpgraded,
-            DomainEventType::AcquisitionSearchCompleted => Self::AcquisitionSearchCompleted,
-            DomainEventType::AcquisitionCandidateRejected => Self::AcquisitionCandidateRejected,
-            DomainEventType::ImportRequested => Self::ImportRequested,
-            DomainEventType::ImportRecoveryCompleted => Self::ImportRecoveryCompleted,
-            DomainEventType::DownloadQueueItemCommandIssued => Self::DownloadQueueItemCommandIssued,
-            DomainEventType::PostProcessingCompleted => Self::PostProcessingCompleted,
-            DomainEventType::SubtitleDownloaded => Self::SubtitleDownloaded,
-            DomainEventType::SubtitleSearchFailed => Self::SubtitleSearchFailed,
-            DomainEventType::SubtitleDeleted => Self::SubtitleDeleted,
-            DomainEventType::SubtitleBlocklisted => Self::SubtitleBlocklisted,
-            DomainEventType::LibraryScanStarted => Self::LibraryScanStarted,
-            DomainEventType::LibraryScanTitleDiscovered => Self::LibraryScanTitleDiscovered,
-            DomainEventType::LibraryScanDeltaRecorded => Self::LibraryScanDeltaRecorded,
-            DomainEventType::LibraryScanProgressed => Self::LibraryScanProgressed,
-            DomainEventType::LibraryScanCompleted => Self::LibraryScanCompleted,
-            DomainEventType::LibraryScanCanceled => Self::LibraryScanCanceled,
-            DomainEventType::LibraryScanFailed => Self::LibraryScanFailed,
-            DomainEventType::JobRunStarted => Self::JobRunStarted,
-            DomainEventType::JobRunCompleted => Self::JobRunCompleted,
-            DomainEventType::JobRunFailed => Self::JobRunFailed,
-            DomainEventType::JobNextRunUpdated => Self::JobNextRunUpdated,
-            DomainEventType::DownloadQueueItemUpserted => Self::DownloadQueueItemUpserted,
-            DomainEventType::DownloadQueueItemRemoved => Self::DownloadQueueItemRemoved,
-            DomainEventType::SeedingStarted => Self::SeedingStarted,
-            DomainEventType::SeedingCompleted => Self::SeedingCompleted,
-            DomainEventType::ListTitleAdded => Self::ListTitleAdded,
-            DomainEventType::ListRequestSubmitted => Self::ListRequestSubmitted,
-            DomainEventType::ListTitleLeft => Self::ListTitleLeft,
-            DomainEventType::ListSyncFailed => Self::ListSyncFailed,
-            DomainEventType::ListUnfollowed => Self::ListUnfollowed,
-            DomainEventType::ListSyncFinished => Self::ListSyncFinished,
-            DomainEventType::ListSubscriptionChanged => Self::ListSubscriptionChanged,
-            DomainEventType::LifecycleRuleNotified => Self::LifecycleRuleNotified,
-            DomainEventType::LifecycleDeletionDatesChanged => Self::LifecycleDeletionDatesChanged,
-            DomainEventType::TitleArtworkChanged => Self::TitleArtworkChanged,
-        }
-    }
-
-    pub fn into_domain(self) -> DomainEventType {
-        match self {
-            Self::ImportSpaceBlocked => DomainEventType::ImportSpaceBlocked,
-            Self::ImportSpaceRestored => DomainEventType::ImportSpaceRestored,
-            Self::MediaRequestSubmitted => DomainEventType::MediaRequestSubmitted,
-            Self::MediaRequestUpdated => DomainEventType::MediaRequestUpdated,
-            Self::MediaRequestReopened => DomainEventType::MediaRequestReopened,
-            Self::MediaRequestApproved => DomainEventType::MediaRequestApproved,
-            Self::MediaRequestRejected => DomainEventType::MediaRequestRejected,
-            Self::MediaRequestCanceled => DomainEventType::MediaRequestCanceled,
-            Self::MediaIssueSubmitted => DomainEventType::MediaIssueSubmitted,
-            Self::MediaIssueApproved => DomainEventType::MediaIssueApproved,
-            Self::MediaIssueRejected => DomainEventType::MediaIssueRejected,
-            Self::MediaIssueRecycleExecution => DomainEventType::MediaIssueRecycleExecution,
-            Self::MediaIssueUnmarked => DomainEventType::MediaIssueUnmarked,
-            Self::TitleAdded => DomainEventType::TitleAdded,
-            Self::TitleUpdated => DomainEventType::TitleUpdated,
-            Self::TitleRematched => DomainEventType::TitleRematched,
-            Self::TitleMoved => DomainEventType::TitleMoved,
-            Self::TitleDeleted => DomainEventType::TitleDeleted,
-            Self::ConfigurationChanged => DomainEventType::ConfigurationChanged,
-            Self::DiscoverySearchCompleted => DomainEventType::DiscoverySearchCompleted,
-            Self::MetadataHydrationUpdated => DomainEventType::MetadataHydrationUpdated,
-            Self::ReleaseGrabbed => DomainEventType::ReleaseGrabbed,
-            Self::DownloadFailed => DomainEventType::DownloadFailed,
-            Self::DownloadIgnored => DomainEventType::DownloadIgnored,
-            Self::DownloadMissing => DomainEventType::DownloadMissing,
-            Self::ReleaseBlocklisted => DomainEventType::ReleaseBlocklisted,
-            Self::ImportCompleted => DomainEventType::ImportCompleted,
-            Self::ImportRejected => DomainEventType::ImportRejected,
-            Self::MediaFileImported => DomainEventType::MediaFileImported,
-            Self::MediaFileAnalyzed => DomainEventType::MediaFileAnalyzed,
-            Self::MediaFileRenamed => DomainEventType::MediaFileRenamed,
-            Self::MediaFileReassigned => DomainEventType::MediaFileReassigned,
-            Self::FilmFileLinked => DomainEventType::FilmFileLinked,
-            Self::FilmFileLinkBroken => DomainEventType::FilmFileLinkBroken,
-            Self::FilmFileLinkCleared => DomainEventType::FilmFileLinkCleared,
-            Self::MediaFileDeleted => DomainEventType::MediaFileDeleted,
-            Self::MediaFileRestored => DomainEventType::MediaFileRestored,
-            Self::MediaFileUpgraded => DomainEventType::MediaFileUpgraded,
-            Self::AcquisitionSearchCompleted => DomainEventType::AcquisitionSearchCompleted,
-            Self::AcquisitionCandidateRejected => DomainEventType::AcquisitionCandidateRejected,
-            Self::ImportRequested => DomainEventType::ImportRequested,
-            Self::ImportRecoveryCompleted => DomainEventType::ImportRecoveryCompleted,
-            Self::DownloadQueueItemCommandIssued => DomainEventType::DownloadQueueItemCommandIssued,
-            Self::PostProcessingCompleted => DomainEventType::PostProcessingCompleted,
-            Self::SubtitleDownloaded => DomainEventType::SubtitleDownloaded,
-            Self::SubtitleSearchFailed => DomainEventType::SubtitleSearchFailed,
-            Self::SubtitleDeleted => DomainEventType::SubtitleDeleted,
-            Self::SubtitleBlocklisted => DomainEventType::SubtitleBlocklisted,
-            Self::LibraryScanStarted => DomainEventType::LibraryScanStarted,
-            Self::LibraryScanTitleDiscovered => DomainEventType::LibraryScanTitleDiscovered,
-            Self::LibraryScanDeltaRecorded => DomainEventType::LibraryScanDeltaRecorded,
-            Self::LibraryScanProgressed => DomainEventType::LibraryScanProgressed,
-            Self::LibraryScanCompleted => DomainEventType::LibraryScanCompleted,
-            Self::LibraryScanCanceled => DomainEventType::LibraryScanCanceled,
-            Self::LibraryScanFailed => DomainEventType::LibraryScanFailed,
-            Self::JobRunStarted => DomainEventType::JobRunStarted,
-            Self::JobRunCompleted => DomainEventType::JobRunCompleted,
-            Self::JobRunFailed => DomainEventType::JobRunFailed,
-            Self::JobNextRunUpdated => DomainEventType::JobNextRunUpdated,
-            Self::DownloadQueueItemUpserted => DomainEventType::DownloadQueueItemUpserted,
-            Self::DownloadQueueItemRemoved => DomainEventType::DownloadQueueItemRemoved,
-            Self::SeedingStarted => DomainEventType::SeedingStarted,
-            Self::SeedingCompleted => DomainEventType::SeedingCompleted,
-            Self::ListTitleAdded => DomainEventType::ListTitleAdded,
-            Self::ListRequestSubmitted => DomainEventType::ListRequestSubmitted,
-            Self::ListTitleLeft => DomainEventType::ListTitleLeft,
-            Self::ListSyncFailed => DomainEventType::ListSyncFailed,
-            Self::ListUnfollowed => DomainEventType::ListUnfollowed,
-            Self::ListSyncFinished => DomainEventType::ListSyncFinished,
-            Self::ListSubscriptionChanged => DomainEventType::ListSubscriptionChanged,
-            Self::LifecycleRuleNotified => DomainEventType::LifecycleRuleNotified,
-            Self::LifecycleDeletionDatesChanged => DomainEventType::LifecycleDeletionDatesChanged,
-            Self::TitleArtworkChanged => DomainEventType::TitleArtworkChanged,
-        }
-    }
-}
-
 /// Lifecycle state of a tracked download.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
@@ -1122,24 +876,6 @@ pub enum TrackedDownloadStateValue {
     Ignored,
 }
 
-impl TrackedDownloadStateValue {
-    pub fn from_domain(value: TrackedDownloadState) -> Self {
-        match value {
-            TrackedDownloadState::Downloading => Self::Downloading,
-            TrackedDownloadState::Missing => Self::Missing,
-            TrackedDownloadState::ImportPending => Self::ImportPending,
-            TrackedDownloadState::Importing => Self::Importing,
-            TrackedDownloadState::Imported => Self::Imported,
-            TrackedDownloadState::ImportedSeeding => Self::ImportedSeeding,
-            TrackedDownloadState::ImportBlocked => Self::ImportBlocked,
-            TrackedDownloadState::FailedPending => Self::FailedPending,
-            TrackedDownloadState::Failed => Self::Failed,
-            TrackedDownloadState::ImportDismissed => Self::ImportDismissed,
-            TrackedDownloadState::Ignored => Self::Ignored,
-        }
-    }
-}
-
 /// Severity of a tracked-download health result.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
@@ -1150,16 +886,6 @@ pub enum TrackedDownloadStatusValue {
     Warning,
     /// The item has an error.
     Error,
-}
-
-impl TrackedDownloadStatusValue {
-    pub fn from_domain(value: TrackedDownloadStatus) -> Self {
-        match value {
-            TrackedDownloadStatus::Ok => Self::Ok,
-            TrackedDownloadStatus::Warning => Self::Warning,
-            TrackedDownloadStatus::Error => Self::Error,
-        }
-    }
 }
 
 /// Source used to match a release to a title.
@@ -1178,18 +904,6 @@ pub enum TitleMatchTypeValue {
     Unmatched,
 }
 
-impl TitleMatchTypeValue {
-    pub fn from_domain(value: TitleMatchType) -> Self {
-        match value {
-            TitleMatchType::Submission => Self::Submission,
-            TitleMatchType::ClientParameter => Self::ClientParameter,
-            TitleMatchType::TitleParse => Self::TitleParse,
-            TitleMatchType::IdOnly => Self::IdOnly,
-            TitleMatchType::Unmatched => Self::Unmatched,
-        }
-    }
-}
-
 /// Lifecycle state of an import operation.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
@@ -1206,19 +920,6 @@ pub enum ImportStatusValue {
     Failed,
     /// Import was skipped.
     Skipped,
-}
-
-impl ImportStatusValue {
-    pub fn from_domain(value: ImportStatus) -> Self {
-        match value {
-            ImportStatus::Pending => Self::Pending,
-            ImportStatus::Running => Self::Running,
-            ImportStatus::Processing => Self::Processing,
-            ImportStatus::Completed => Self::Completed,
-            ImportStatus::Failed => Self::Failed,
-            ImportStatus::Skipped => Self::Skipped,
-        }
-    }
 }
 
 /// Kind of import or rename operation.
@@ -1245,23 +946,8 @@ pub enum ImportTypeValue {
     RenameMove,
     /// Rename plan was stale.
     RenameStalePlan,
-}
-
-impl ImportTypeValue {
-    pub fn from_domain(value: ImportType) -> Self {
-        match value {
-            ImportType::MovieDownload => Self::MovieDownload,
-            ImportType::SeriesDownload => Self::SeriesDownload,
-            ImportType::ManualImport => Self::ManualImport,
-            ImportType::RenamePreview => Self::RenamePreview,
-            ImportType::RenameApplyTitle => Self::RenameApplyTitle,
-            ImportType::RenameApplyFacet => Self::RenameApplyFacet,
-            ImportType::RenameApplyResult => Self::RenameApplyResult,
-            ImportType::RenameIoFailed => Self::RenameIoFailed,
-            ImportType::RenameMove => Self::RenameMove,
-            ImportType::RenameStalePlan => Self::RenameStalePlan,
-        }
-    }
+    /// The titles of a disc read from a worker's drive.
+    OpticalDisc,
 }
 
 /// Machine-readable reason an import failed.
@@ -1290,23 +976,6 @@ pub enum ImportErrorCodeValue {
     Unknown,
 }
 
-impl ImportErrorCodeValue {
-    pub fn from_domain(value: ImportErrorCode) -> Self {
-        match value {
-            ImportErrorCode::FileNotFound => Self::FileNotFound,
-            ImportErrorCode::EpisodeNotFound => Self::EpisodeNotFound,
-            ImportErrorCode::EpisodeLookupFailed => Self::EpisodeLookupFailed,
-            ImportErrorCode::SourceJobFailed => Self::SourceJobFailed,
-            ImportErrorCode::PolicyMismatch => Self::PolicyMismatch,
-            ImportErrorCode::IoFailed => Self::IoFailed,
-            ImportErrorCode::PermissionDenied => Self::PermissionDenied,
-            ImportErrorCode::SceneSubtitlePending => Self::SceneSubtitlePending,
-            ImportErrorCode::DiskFull => Self::DiskFull,
-            ImportErrorCode::Unknown => Self::Unknown,
-        }
-    }
-}
-
 /// Password-related reason a download failed; never contains credentials.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
@@ -1315,17 +984,6 @@ pub enum DownloadPasswordFailureCodeValue {
     ArchivePasswordRequired,
     /// The password may be incorrect or the archive may be damaged.
     ArchivePasswordOrCorruption,
-}
-
-impl DownloadPasswordFailureCodeValue {
-    pub fn from_domain(value: scryer_domain::DownloadPasswordFailure) -> Self {
-        match value {
-            scryer_domain::DownloadPasswordFailure::Required => Self::ArchivePasswordRequired,
-            scryer_domain::DownloadPasswordFailure::PasswordOrCorruption => {
-                Self::ArchivePasswordOrCorruption
-            }
-        }
-    }
 }
 
 /// State of a queued download deletion request.
@@ -1340,17 +998,6 @@ pub enum DownloadQueueDeleteStatusValue {
     Completed,
     /// Deletion failed.
     Failed,
-}
-
-impl DownloadQueueDeleteStatusValue {
-    pub fn from_domain(value: scryer_domain::DownloadQueueDeleteStatus) -> Self {
-        match value {
-            scryer_domain::DownloadQueueDeleteStatus::Queued => Self::Queued,
-            scryer_domain::DownloadQueueDeleteStatus::Running => Self::Running,
-            scryer_domain::DownloadQueueDeleteStatus::Completed => Self::Completed,
-            scryer_domain::DownloadQueueDeleteStatus::Failed => Self::Failed,
-        }
-    }
 }
 
 /// Outcome of an import decision.
@@ -1369,19 +1016,6 @@ pub enum ImportDecisionValue {
     Unmatched,
     /// Import failed.
     Failed,
-}
-
-impl ImportDecisionValue {
-    pub fn from_domain(value: ImportDecision) -> Self {
-        match value {
-            ImportDecision::Imported => Self::Imported,
-            ImportDecision::Rejected => Self::Rejected,
-            ImportDecision::Skipped => Self::Skipped,
-            ImportDecision::Conflict => Self::Conflict,
-            ImportDecision::Unmatched => Self::Unmatched,
-            ImportDecision::Failed => Self::Failed,
-        }
-    }
 }
 
 /// Reason an import candidate was skipped.
@@ -1428,34 +1062,6 @@ pub enum ImportSkipReasonValue {
     TitleFolderConflict,
 }
 
-impl ImportSkipReasonValue {
-    pub fn from_domain(value: ImportSkipReason) -> Self {
-        match value {
-            ImportSkipReason::AlreadyImported => Self::AlreadyImported,
-            ImportSkipReason::DuplicateFile => Self::DuplicateFile,
-            ImportSkipReason::PostDownloadRuleBlocked => Self::PostDownloadRuleBlocked,
-            ImportSkipReason::PolicyMismatch => Self::PolicyMismatch,
-            ImportSkipReason::UnresolvedIdentity => Self::UnresolvedIdentity,
-            ImportSkipReason::UnparseableEpisode => Self::UnparseableEpisode,
-            ImportSkipReason::NoVideoFiles => Self::NoVideoFiles,
-            ImportSkipReason::UnwantedExecutables => Self::UnwantedExecutables,
-            ImportSkipReason::DownloadInProgress => Self::DownloadInProgress,
-            ImportSkipReason::SourceChanged => Self::SourceChanged,
-            ImportSkipReason::SourceUnavailable => Self::SourceUnavailable,
-            ImportSkipReason::SceneSubtitlePending => Self::SceneSubtitlePending,
-            ImportSkipReason::DiskFull => Self::DiskFull,
-            ImportSkipReason::PermissionDenied => Self::PermissionDenied,
-            ImportSkipReason::PasswordRequired => Self::PasswordRequired,
-            ImportSkipReason::ArchiveExtractionPluginRequired => {
-                Self::ArchiveExtractionPluginRequired
-            }
-            ImportSkipReason::ArchiveExtractionTimedOut => Self::ArchiveExtractionTimedOut,
-            ImportSkipReason::ArchiveExtractionBlocked => Self::ArchiveExtractionBlocked,
-            ImportSkipReason::TitleFolderConflict => Self::TitleFolderConflict,
-        }
-    }
-}
-
 /// Policy for filler episodes or scenes.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
@@ -1464,24 +1070,6 @@ pub enum FillerPolicyValue {
     DownloadAll,
     /// Skip filler content.
     SkipFiller,
-}
-
-impl FillerPolicyValue {
-    // Stored as a settings string / structured title tag by the application.
-    pub fn as_app_str(self) -> &'static str {
-        match self {
-            Self::DownloadAll => "download_all",
-            Self::SkipFiller => "skip_filler",
-        }
-    }
-
-    pub fn from_app_str(value: &str) -> Option<Self> {
-        match value {
-            "download_all" => Some(Self::DownloadAll),
-            "skip_filler" => Some(Self::SkipFiller),
-            _ => None,
-        }
-    }
 }
 
 /// Which episode numbering a title's releases are read in.
@@ -1499,28 +1087,6 @@ pub enum ReleaseNumberingValue {
     Dvd,
 }
 
-impl ReleaseNumberingValue {
-    // Stored as the `scryer:release-numbering:` structured title tag.
-    pub fn as_app_str(self) -> &'static str {
-        match self {
-            Self::Auto => "auto",
-            Self::Official => "official",
-            Self::Alternate => "alternate",
-            Self::Dvd => "dvd",
-        }
-    }
-
-    pub fn from_app_str(value: &str) -> Option<Self> {
-        match value {
-            "auto" => Some(Self::Auto),
-            "official" => Some(Self::Official),
-            "alternate" => Some(Self::Alternate),
-            "dvd" => Some(Self::Dvd),
-            _ => None,
-        }
-    }
-}
-
 /// How a title's episodes are laid out in the library.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
@@ -1534,24 +1100,6 @@ pub enum LibraryNumberingValue {
     Community,
 }
 
-impl LibraryNumberingValue {
-    // Stored as the `scryer:library-numbering:` structured title tag.
-    pub fn as_app_str(self) -> &'static str {
-        match self {
-            Self::Official => "official",
-            Self::Community => "community",
-        }
-    }
-
-    pub fn from_app_str(value: &str) -> Option<Self> {
-        match value {
-            "official" => Some(Self::Official),
-            "community" => Some(Self::Community),
-            _ => None,
-        }
-    }
-}
-
 /// Policy for recap episodes or scenes.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
@@ -1560,23 +1108,6 @@ pub enum RecapPolicyValue {
     DownloadAll,
     /// Skip recap content.
     SkipRecap,
-}
-
-impl RecapPolicyValue {
-    pub fn as_app_str(self) -> &'static str {
-        match self {
-            Self::DownloadAll => "download_all",
-            Self::SkipRecap => "skip_recap",
-        }
-    }
-
-    pub fn from_app_str(value: &str) -> Option<Self> {
-        match value {
-            "download_all" => Some(Self::DownloadAll),
-            "skip_recap" => Some(Self::SkipRecap),
-            _ => None,
-        }
-    }
 }
 
 /// Phase of transferring an imported file.
@@ -1593,18 +1124,6 @@ pub enum ImportTransferPhaseValue {
     Verifying,
     /// Transfer is finalizing metadata and filesystem state.
     Finalizing,
-}
-
-impl From<ImportTransferPhase> for ImportTransferPhaseValue {
-    fn from(value: ImportTransferPhase) -> Self {
-        match value {
-            ImportTransferPhase::Extracting => Self::Extracting,
-            ImportTransferPhase::Waiting => Self::Waiting,
-            ImportTransferPhase::Copying => Self::Copying,
-            ImportTransferPhase::Verifying => Self::Verifying,
-            ImportTransferPhase::Finalizing => Self::Finalizing,
-        }
-    }
 }
 
 /// Health state reported by the plugin catalog runtime.
@@ -1656,22 +1175,26 @@ pub enum ImportModeValue {
     Move,
 }
 
-impl From<ImportMode> for ImportModeValue {
-    fn from(value: ImportMode) -> Self {
-        match value {
-            ImportMode::HardlinkOrCopy => Self::HardlinkOrCopy,
-            ImportMode::Move => Self::Move,
-        }
-    }
+/// What deleting a library file does to the monitoring of what it belonged to.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum AfterFileDeleteValue {
+    /// Stop monitoring an episode or film once its files are gone.
+    StopMonitoring,
+    /// Leave monitoring as it is.
+    KeepMonitoring,
 }
 
-impl From<ImportModeValue> for ImportMode {
-    fn from(value: ImportModeValue) -> Self {
-        match value {
-            ImportModeValue::HardlinkOrCopy => Self::HardlinkOrCopy,
-            ImportModeValue::Move => Self::Move,
-        }
-    }
+/// What a file delete does to monitoring when the request does not say.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum StopMonitoringDefaultValue {
+    /// Every file is in a library that stops monitoring.
+    Stop,
+    /// Every file is in a library that keeps monitoring.
+    Keep,
+    /// The files are in libraries with different settings; each follows its own.
+    Mixed,
 }
 
 /// Action when a rename destination already exists.
@@ -1748,17 +1271,8 @@ pub enum CollectionTypeValue {
     Arc,
     /// A specials grouping.
     Specials,
-}
-
-impl From<CollectionType> for CollectionTypeValue {
-    fn from(value: CollectionType) -> Self {
-        match value {
-            CollectionType::Season => Self::Season,
-            CollectionType::Movie => Self::Movie,
-            CollectionType::Arc => Self::Arc,
-            CollectionType::Specials => Self::Specials,
-        }
-    }
+    /// The stored type is not one this version knows.
+    Unknown,
 }
 
 /// Episode classification.
@@ -1777,19 +1291,8 @@ pub enum EpisodeTypeValue {
     Ona,
     /// Alternate episode version.
     Alternate,
-}
-
-impl From<EpisodeType> for EpisodeTypeValue {
-    fn from(value: EpisodeType) -> Self {
-        match value {
-            EpisodeType::Standard => Self::Standard,
-            EpisodeType::Special => Self::Special,
-            EpisodeType::Official => Self::Official,
-            EpisodeType::Ova => Self::Ova,
-            EpisodeType::Ona => Self::Ona,
-            EpisodeType::Alternate => Self::Alternate,
-        }
-    }
+    /// The stored type is not one this version knows.
+    Unknown,
 }
 
 /// Actor origin attached to an event.
@@ -1804,16 +1307,6 @@ pub enum ActorKindValue {
     System,
 }
 
-impl From<DomainEventActorKind> for ActorKindValue {
-    fn from(value: DomainEventActorKind) -> Self {
-        match value {
-            DomainEventActorKind::User => Self::User,
-            DomainEventActorKind::Anonymous => Self::Anonymous,
-            DomainEventActorKind::System => Self::System,
-        }
-    }
-}
-
 /// Execution strategy for a job or script.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
@@ -1822,24 +1315,6 @@ pub enum ExecutionModeValue {
     Blocking,
     /// Start work and return without waiting for completion.
     FireAndForget,
-}
-
-impl From<ExecutionMode> for ExecutionModeValue {
-    fn from(value: ExecutionMode) -> Self {
-        match value {
-            ExecutionMode::Blocking => Self::Blocking,
-            ExecutionMode::FireAndForget => Self::FireAndForget,
-        }
-    }
-}
-
-impl From<ExecutionModeValue> for ExecutionMode {
-    fn from(value: ExecutionModeValue) -> Self {
-        match value {
-            ExecutionModeValue::Blocking => Self::Blocking,
-            ExecutionModeValue::FireAndForget => Self::FireAndForget,
-        }
-    }
 }
 
 /// Kind of activity event shown to clients.

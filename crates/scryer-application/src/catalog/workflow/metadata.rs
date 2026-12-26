@@ -1,11 +1,6 @@
 const REMATCH_REPLACED_EXTERNAL_ID_SOURCES: &[&str] = &[
     "smg", "tvdb", "imdb", "tmdb", "mal", "anilist", "anidb", "kitsu",
 ];
-const REMATCH_DERIVED_TAG_PREFIXES: &[&str] = &[
-    "scryer:mal-score:",
-    "scryer:anime-media-type:",
-    "scryer:anime-status:",
-];
 
 impl AppUseCase {
     /// Movie metadata with release dates for the Movie facet's market, for
@@ -98,7 +93,7 @@ impl AppUseCase {
         let Some(title) = self.get_title(actor, title_id).await? else {
             return Ok(None);
         };
-        if title.facet != MediaFacet::Movie {
+        if !crate::facet_definition(&title.facet).has_release_windows {
             return Ok(None);
         }
         // The resolved threshold already includes the title's own, so the
@@ -148,7 +143,7 @@ impl AppUseCase {
             .await?;
         let title_ids = titles
             .into_iter()
-            .filter(|title| title.facet == MediaFacet::Movie)
+            .filter(|title| crate::facet_definition(&title.facet).has_release_windows)
             .map(|title| title.id)
             .collect::<Vec<_>>();
         if !title_ids.is_empty() {
@@ -354,7 +349,12 @@ impl AppUseCase {
             .titles
             .get_by_id(title_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {title_id}")))?;
+            .ok_or_else(|| {
+                AppError::not_found_reason(
+                    crate::CatalogReason::TitleNotFound,
+                    format!("title {title_id}"),
+                )
+            })?;
         Ok(self.resolve_metadata_language_for_title(&title).await)
     }
 
@@ -365,7 +365,12 @@ impl AppUseCase {
             .titles
             .get_by_id(title_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {title_id}")))?;
+            .ok_or_else(|| {
+                AppError::not_found_reason(
+                    crate::CatalogReason::TitleNotFound,
+                    format!("title {title_id}"),
+                )
+            })?;
         self.resolve_use_season_folders(&title).await
     }
 
@@ -391,7 +396,12 @@ impl AppUseCase {
             .titles
             .get_by_id(title_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {title_id}")))
+            .ok_or_else(|| {
+                AppError::not_found_reason(
+                    crate::CatalogReason::TitleNotFound,
+                    format!("title {title_id}"),
+                )
+            })
     }
 
     /// `title`'s filler policy: its own tag, else the library setting.
@@ -399,8 +409,10 @@ impl AppUseCase {
     pub(crate) async fn effective_filler_policy(&self, title: &Title) -> AppResult<Option<String>> {
         self.effective_anime_episode_policy(
             title,
-            "scryer:filler-policy:",
-            "skip_filler",
+            title
+                .options
+                .filler_policy
+                .map(scryer_domain::FillerPolicy::code),
             "anime.filler_policy",
         )
         .await
@@ -410,8 +422,10 @@ impl AppUseCase {
     pub(crate) async fn effective_recap_policy(&self, title: &Title) -> AppResult<Option<String>> {
         self.effective_anime_episode_policy(
             title,
-            "scryer:recap-policy:",
-            "skip_recap",
+            title
+                .options
+                .recap_policy
+                .map(scryer_domain::RecapPolicy::code),
             "anime.recap_policy",
         )
         .await
@@ -424,7 +438,7 @@ impl AppUseCase {
         &self,
         title: &Title,
     ) -> AppResult<scryer_domain::EpisodeSkipPolicy> {
-        if title.facet != MediaFacet::Anime {
+        if !crate::facet_definition(&title.facet).has_filler_policies {
             return Ok(scryer_domain::EpisodeSkipPolicy::NONE);
         }
         Ok(scryer_domain::EpisodeSkipPolicy {
@@ -436,18 +450,14 @@ impl AppUseCase {
     async fn effective_anime_episode_policy(
         &self,
         title: &Title,
-        tag_prefix: &str,
-        skip_value: &str,
+        own_policy: Option<&'static str>,
         setting_key: &str,
     ) -> AppResult<Option<String>> {
-        if title.facet != MediaFacet::Anime {
+        if !crate::facet_definition(&title.facet).has_filler_policies {
             return Ok(None);
         }
-        let policy = extract_tag_string(&title.tags, tag_prefix)
-            .filter(|value| *value == "download_all" || *value == skip_value)
-            .map(str::to_owned);
-        Ok(Some(match policy {
-            Some(policy) => policy,
+        Ok(Some(match own_policy {
+            Some(policy) => policy.to_owned(),
             None => {
                 self.resolve_library_string_setting(
                     setting_key,
@@ -472,7 +482,12 @@ impl AppUseCase {
             .titles
             .get_by_id(title_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {title_id}")))?;
+            .ok_or_else(|| {
+                AppError::not_found_reason(
+                    crate::CatalogReason::TitleNotFound,
+                    format!("title {title_id}"),
+                )
+            })?;
         self.require_library_permission(
             actor,
             &title.library_id,
@@ -490,7 +505,13 @@ impl AppUseCase {
             .filter(|language| !language.trim().is_empty())
             .map(|language| {
                 crate::normalize_metadata_language_code(&language).ok_or_else(|| {
-                    AppError::validation_refused(crate::error_reasons::catalog::METADATA_LANGUAGE_INVALID, format!("metadata language must be one of {}", crate::metadata_language_choices()))
+                    AppError::validation_refused(
+                        crate::CatalogReason::MetadataLanguageInvalid,
+                        format!(
+                            "metadata language must be one of {}",
+                            crate::metadata_language_choices()
+                        ),
+                    )
                 })
             })
             .transpose()?;
@@ -502,7 +523,7 @@ impl AppUseCase {
                     SETTINGS_SCOPE_SYSTEM,
                     TITLE_METADATA_LANGUAGE_OVERRIDE_KEY,
                     Some(title.id.clone()),
-                    serde_json::to_string(&language)
+                    scryer_codec::json::to_string(&language)
                         .map_err(|error| AppError::Repository(error.to_string()))?,
                     SETTINGS_SOURCE_TYPED_GRAPHQL,
                     Some(actor.id.clone()),
@@ -569,11 +590,11 @@ impl AppUseCase {
     }
 
     pub(crate) async fn resolve_use_season_folders(&self, title: &Title) -> AppResult<bool> {
-        if !matches!(title.facet, MediaFacet::Series | MediaFacet::Anime) {
+        if !crate::facet_definition(&title.facet).has_episodes {
             return Ok(true);
         }
 
-        if let Some(value) = crate::import_workflow::season_folder_tag_override(title) {
+        if let Some(value) = crate::import_workflow::season_folder_override(title) {
             return Ok(value);
         }
 
@@ -593,26 +614,17 @@ impl AppUseCase {
         .await
     }
 
-    /// Discovery region seam. Mirrors `metadata_language` so a
-    /// future preferences UI only has to write `DISCOVERY_REGION_KEY`. Defaults
-    /// to "US" (the previous hardcoded value) so behavior is unchanged until set.
-    pub(crate) async fn discovery_region(&self) -> String {
-        self.read_setting_string_value_for_scope(SETTINGS_SCOPE_SYSTEM, DISCOVERY_REGION_KEY, None)
-            .await
-            .ok()
-            .flatten()
-            .filter(|v| !v.trim().is_empty())
-            .unwrap_or_else(|| "US".to_string())
-    }
-
     pub async fn title_ratings(
         &self,
         actor: &User,
         title_id: &str,
     ) -> AppResult<TitleRatingSummary> {
-        self.get_title(actor, title_id)
-            .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {title_id}")))?;
+        self.get_title(actor, title_id).await?.ok_or_else(|| {
+            AppError::not_found_reason(
+                crate::CatalogReason::TitleNotFound,
+                format!("title {title_id}"),
+            )
+        })?;
         self.services
             .catalog
             .titles
@@ -632,9 +644,12 @@ impl AppUseCase {
         kinds: Option<&[String]>,
         limit: i64,
     ) -> AppResult<Vec<TitleCredit>> {
-        self.get_title(actor, title_id)
-            .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {title_id}")))?;
+        self.get_title(actor, title_id).await?.ok_or_else(|| {
+            AppError::not_found_reason(
+                crate::CatalogReason::TitleNotFound,
+                format!("title {title_id}"),
+            )
+        })?;
         let limit = limit.clamp(0, TITLE_CREDITS_MAX_LIMIT) as usize;
         if limit == 0 {
             return Ok(Vec::new());
@@ -702,13 +717,13 @@ impl AppUseCase {
         id: &str,
         name: Option<String>,
         facet: Option<MediaFacet>,
-        tags: Option<Vec<String>>,
+        settings: Option<scryer_domain::TitleSettingsPatch>,
     ) -> AppResult<Title> {
         let title = self
             .services
             .catalog
             .titles
-            .update_metadata(id, name, facet, tags, None)
+            .update_metadata(id, name, facet, settings, None)
             .await?;
         // Name/facet/tag edits change the matcher's keys. Invalidated here and
         // not only through the `TitleUpdated` event below, because that append
@@ -725,9 +740,9 @@ impl AppUseCase {
         id: &str,
         name: Option<String>,
         facet: Option<MediaFacet>,
-        tags: Option<Vec<String>>,
+        settings: Option<scryer_domain::TitleSettingsPatch>,
     ) -> AppResult<Title> {
-        self.update_title_metadata_with_root_folder_id(actor, id, name, facet, tags, None)
+        self.update_title_metadata_with_root_folder_id(actor, id, name, facet, settings, None)
             .await
     }
 
@@ -751,7 +766,7 @@ impl AppUseCase {
             .services
             .library
             .media_files
-            .list_media_files_for_title(&title.id)
+            .list_media_file_summaries_for_title(&title.id)
             .await?;
         if tracked_files.is_empty() {
             return Ok(());
@@ -769,7 +784,7 @@ impl AppUseCase {
         id: &str,
         name: Option<String>,
         facet: Option<MediaFacet>,
-        tags: Option<Vec<String>>,
+        settings: Option<scryer_domain::TitleSettingsPatch>,
         root_folder_id: Option<Option<String>>,
     ) -> AppResult<Title> {
         self.update_title_metadata_checked(
@@ -777,7 +792,7 @@ impl AppUseCase {
             id,
             name,
             facet,
-            tags,
+            settings,
             root_folder_id,
             false,
             false,
@@ -797,16 +812,23 @@ impl AppUseCase {
         id: &str,
         name: Option<String>,
         facet: Option<MediaFacet>,
-        tags: Option<Vec<String>>,
+        settings: Option<scryer_domain::TitleSettingsPatch>,
         root_folder_id: Option<Option<String>>,
         numbering_switch: bool,
         caller_writes_layout: bool,
     ) -> AppResult<Title> {
-        if name.is_none() && facet.is_none() && tags.is_none() && root_folder_id.is_none() {
-            return Err(AppError::validation_refused(crate::error_reasons::catalog::TITLE_FIELD_REQUIRED, "at least one title field must be provided"));
+        if name.is_none() && facet.is_none() && settings.is_none() && root_folder_id.is_none() {
+            return Err(AppError::validation_refused(
+                crate::CatalogReason::TitleFieldRequired,
+                "at least one title field must be provided",
+            ));
         }
         // Match registry writers' lock order: registry, then title ownership.
-        let _registry_guard = if tags.is_some() {
+        // Only a write that states labels depends on the registry.
+        let states_labels = settings
+            .as_ref()
+            .is_some_and(|settings| settings.labels.is_some());
+        let _registry_guard = if states_labels {
             Some(TITLE_TAG_REGISTRY_MUTATION.lock().await)
         } else {
             None
@@ -817,7 +839,12 @@ impl AppUseCase {
             .titles
             .get_by_id(id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {id}")))?;
+            .ok_or_else(|| {
+                AppError::not_found_reason(
+                    crate::CatalogReason::TitleNotFound,
+                    format!("title {id}"),
+                )
+            })?;
         self.require_library_permission(
             actor,
             &title.library_id,
@@ -839,8 +866,10 @@ impl AppUseCase {
         if let Some(facet) = facet.as_ref()
             && facet != &title.facet
         {
-            return Err(AppError::validation_refused(crate::error_reasons::catalog::CHANGING_TITLE_FACET_UNSUPPORTED, "changing a title facet is not supported because titles cannot move between libraries"
-                    ));
+            return Err(AppError::validation_refused(
+                crate::CatalogReason::ChangingTitleFacetUnsupported,
+                "changing a title facet is not supported because titles cannot move between libraries",
+            ));
         }
         let resolved_root_folder_id = match root_folder_id {
             Some(Some(root_folder_id)) => Some(
@@ -860,26 +889,29 @@ impl AppUseCase {
             self.refuse_direct_root_write_for_tracked_title(&title, resolved_root_folder_id)
                 .await?;
         }
-        let previous_release_numbering =
-            scryer_domain::ReleaseNumbering::from_title_tags(&title.tags);
-        let previous_library_numbering =
-            scryer_domain::LibraryNumbering::from_title_tags(&title.tags);
-        let mut tags = tags.map(|tags| crate::helpers::normalize_tags(&tags));
-        if let Some(tags) = tags.as_mut() {
-            self.canonicalize_title_quality_profile_tags(tags).await?;
-            // The whole-bag write is the other door into `titles.tags`, and it
-            // has to be gated exactly like the tag patch is. Reserved `scryer:`
-            // entries pass through untouched — this path is how per-title
-            // options are stored — but an unprefixed label the registry does not
-            // define is refused by name.
-            self.require_registered_title_tags(tags).await?;
+        let previous_release_numbering = title.options.effective_release_numbering();
+        let previous_library_numbering = title.options.effective_library_numbering();
+        let mut settings = settings;
+        if let Some(settings) = settings.as_mut() {
+            if let Some(quality_profile_id) = settings.quality_profile_id.as_mut() {
+                self.canonicalize_title_quality_profile_id(quality_profile_id)
+                    .await?;
+            }
+            if let Some(labels) = settings.labels.as_mut() {
+                *labels = crate::helpers::normalize_tags(labels);
+                crate::require_title_tag_count(labels.len(), title.tags.len())?;
+                // A label the registry does not define is refused by name.
+                self.require_registered_title_tags(labels).await?;
+            }
         }
 
-        let numbering_changes = tags.as_deref().is_some_and(|tags| {
-            title.facet != MediaFacet::Movie
-                && scryer_domain::LibraryNumbering::from_title_tags(tags)
-                    != previous_library_numbering
-        });
+        let numbering_changes = crate::facet_definition(&title.facet).has_episodes
+            && settings
+                .as_ref()
+                .and_then(|settings| settings.library_numbering)
+                .is_some_and(|numbering| {
+                    numbering.unwrap_or_default() != previous_library_numbering
+                });
         // Changing the numbering of a title with files would leave every file
         // named for the old one, so that goes through the switch, which
         // renames them. The store decides this again inside the write; this
@@ -894,7 +926,7 @@ impl AppUseCase {
                 .await?
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::NUMBERING_CHANGE_REQUIRES_RENAME,
+                crate::LibraryReason::NumberingChangeRequiresRename,
                 "this title has files; change its library numbering from the rename preview",
             ));
         }
@@ -908,11 +940,17 @@ impl AppUseCase {
         let titles = &self.services.catalog.titles;
         let title = if numbering_switch {
             titles
-                .update_metadata_for_numbering_switch(id, name, facet, tags, resolved_root_folder_id)
+                .update_metadata_for_numbering_switch(
+                    id,
+                    name,
+                    facet,
+                    settings,
+                    resolved_root_folder_id,
+                )
                 .await?
         } else {
             titles
-                .update_metadata(id, name, facet, tags, resolved_root_folder_id)
+                .update_metadata(id, name, facet, settings, resolved_root_folder_id)
                 .await?
         };
         drop(layout_writes);
@@ -923,9 +961,9 @@ impl AppUseCase {
             .await?;
         // The stored numbering bridge was built for the old setting; bring it
         // in line now rather than at some later hydration.
-        let release_numbering = scryer_domain::ReleaseNumbering::from_title_tags(&title.tags);
+        let release_numbering = title.options.effective_release_numbering();
         let release_numbering_changed =
-            title.facet != MediaFacet::Movie && release_numbering != previous_release_numbering;
+            crate::facet_definition(&title.facet).has_episodes && release_numbering != previous_release_numbering;
         if release_numbering_changed {
             self.reconcile_numbering_bridge_after_setting_change(&title)
                 .await;
@@ -934,9 +972,8 @@ impl AppUseCase {
         // release numbering change above already queued a hydration unless
         // it pinned `official`, and that hydration writes the layout too.
         if !caller_writes_layout
-            && title.facet != MediaFacet::Movie
-            && scryer_domain::LibraryNumbering::from_title_tags(&title.tags)
-                != previous_library_numbering
+            && crate::facet_definition(&title.facet).has_episodes
+            && title.options.effective_library_numbering() != previous_library_numbering
             && let Err(error) = self
                 .reconcile_library_layout_after_setting_change(
                     &title,
@@ -970,20 +1007,32 @@ impl AppUseCase {
             .titles
             .get_by_id(title_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {title_id}")))?;
+            .ok_or_else(|| {
+                AppError::not_found_reason(
+                    crate::CatalogReason::TitleNotFound,
+                    format!("title {title_id}"),
+                )
+            })?;
         self.require_library_permission(
             actor,
             &title.library_id,
             scryer_domain::LibraryPermission::ManageTitles,
         )
         .await?;
-        if title.facet != MediaFacet::Movie {
-            return Err(AppError::validation_refused(crate::error_reasons::catalog::MINIMUM_AVAILABILITY_ONLY_VALID_MOVIE_TITLES, "minimum availability is only valid for movie titles"));
+        if !crate::facet_definition(&title.facet).has_release_windows {
+            return Err(AppError::validation_refused(
+                crate::CatalogReason::MinimumAvailabilityOnlyValidMovieTitles,
+                "minimum availability is only valid for movie titles",
+            ));
         }
-        if min_availability.as_deref().is_some_and(|value| {
-            !matches!(value, "announced" | "in_cinemas" | "released")
-        }) {
-            return Err(AppError::validation_refused(crate::error_reasons::catalog::MINIMUM_AVAILABILITY_INVALID, "minimum availability must be announced, in_cinemas, or released"));
+        if min_availability
+            .as_deref()
+            .is_some_and(|value| !matches!(value, "announced" | "in_cinemas" | "released"))
+        {
+            return Err(AppError::validation_refused(
+                crate::CatalogReason::MinimumAvailabilityInvalid,
+                "minimum availability must be announced, in_cinemas, or released",
+            ));
         }
         if title.min_availability == min_availability {
             return Ok(title);
@@ -1012,6 +1061,7 @@ impl AppUseCase {
         actor: &User,
         title_id: &str,
         file_id: &str,
+        episode_id: Option<&str>,
     ) -> AppResult<Title> {
         let title = self
             .services
@@ -1019,7 +1069,12 @@ impl AppUseCase {
             .titles
             .get_by_id(title_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {title_id}")))?;
+            .ok_or_else(|| {
+                AppError::not_found_reason(
+                    crate::CatalogReason::TitleNotFound,
+                    format!("title {title_id}"),
+                )
+            })?;
         self.require_library_permission(
             actor,
             &title.library_id,
@@ -1039,13 +1094,30 @@ impl AppUseCase {
             .services
             .library
             .media_files
-            .list_media_files_for_title(&title.id)
+            .list_media_file_summaries_for_title(&title.id)
             .await?;
+        // One row per episode a file holds: a file that holds several
+        // episodes takes its role for the episode the operator chose.
+        if !media_files.iter().any(|file| file.id == file_id) {
+            return Err(AppError::not_found_reason(
+                crate::CatalogReason::MediaFileNotFound,
+                format!("media file {file_id}"),
+            ));
+        }
         let selected_file = media_files
             .iter()
-            .find(|file| file.id == file_id)
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::MEDIA_FILE_NOT_FOUND, format!("media file {file_id}")))?;
-        if title.facet != MediaFacet::Movie {
+            .find(|file| {
+                file.id == file_id
+                    && episode_id
+                        .is_none_or(|episode_id| file.episode_id.as_deref() == Some(episode_id))
+            })
+            .ok_or_else(|| {
+                AppError::validation_refused(
+                    crate::CatalogReason::MediaFileNotLinkedToEpisode,
+                    "This file does not hold that episode.",
+                )
+            })?;
+        if crate::facet_definition(&title.facet).has_episodes {
             if let Some(episode_id) = selected_file.episode_id.as_deref() {
                 let additional_file_ids = media_files
                     .iter()
@@ -1071,7 +1143,7 @@ impl AppUseCase {
 
             let series_movie_link_id =
                 selected_file.series_movie_link_ids.first().ok_or_else(|| {
-                    AppError::validation_refused(crate::error_reasons::catalog::PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES, "primary movie file can only be set for movie titles, series movie files, or episode files"
+                    AppError::validation_refused(crate::CatalogReason::PrimaryMovieFileOnlySetMovieTitlesSeriesMovieFilesEpisodeFiles, "primary movie file can only be set for movie titles, series movie files, or episode files"
                             .to_string())
                 })?;
             let additional_file_ids = media_files
@@ -1100,10 +1172,16 @@ impl AppUseCase {
                 &selected_file.file_path,
             )
             .ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::catalog::MOVIE_TITLE_DOES_NOT_CANONICAL_FOLDER_PATH, "movie title does not have a canonical folder path".to_string())
+                AppError::validation_refused(
+                    crate::CatalogReason::MovieTitleDoesNotCanonicalFolderPath,
+                    "movie title does not have a canonical folder path".to_string(),
+                )
             })?;
         if !movie_scope.file_is_inside_canonical_folder(&selected_file.file_path) {
-            return Err(AppError::validation_refused(crate::error_reasons::catalog::SELECTED_FILE_OUTSIDE_TITLE_S_CANONICAL_MOVIE_FOLDER, "selected file is outside the title's canonical movie folder".to_string()));
+            return Err(AppError::validation_refused(
+                crate::CatalogReason::SelectedFileOutsideTitleSCanonicalMovieFolder,
+                "selected file is outside the title's canonical movie folder".to_string(),
+            ));
         }
 
         let additional_file_ids = media_files
@@ -1137,9 +1215,12 @@ impl AppUseCase {
             .filter(|value| !value.is_empty());
         let target_tvdb_numeric = target_tvdb_id
             .map(|value| {
-                value
-                    .parse::<i64>()
-                    .map_err(|_| AppError::validation_refused(crate::error_reasons::catalog::TVDB_ID_INVALID, "tvdb id must be numeric"))
+                value.parse::<i64>().map_err(|_| {
+                    AppError::validation_refused(
+                        crate::CatalogReason::TvdbIdInvalid,
+                        "tvdb id must be numeric",
+                    )
+                })
             })
             .transpose()?;
 
@@ -1149,7 +1230,12 @@ impl AppUseCase {
             .titles
             .get_by_id(title_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {title_id}")))?;
+            .ok_or_else(|| {
+                AppError::not_found_reason(
+                    crate::CatalogReason::TitleNotFound,
+                    format!("title {title_id}"),
+                )
+            })?;
         self.require_library_permission(
             actor,
             &existing_title.library_id,
@@ -1163,10 +1249,13 @@ impl AppUseCase {
                 title_id,
             )
             .await?;
-        let (replacement_identity_ids, requested_movie_ref) = match existing_title.facet {
-            MediaFacet::Movie => {
+        let (replacement_identity_ids, requested_movie_ref) = match crate::facet_definition(&existing_title.facet).metadata_entity {
+            crate::MetadataEntity::Movie => {
                 if target_smg_id.is_some_and(|id| id <= 0) {
-                    return Err(AppError::validation_refused(crate::error_reasons::catalog::SMG_ID_OUT_OF_RANGE, "smg id must be positive"));
+                    return Err(AppError::validation_refused(
+                        crate::CatalogReason::SmgIdOutOfRange,
+                        "smg id must be positive",
+                    ));
                 }
                 let requested_ref = MovieTitleRef {
                     smg_id: target_smg_id,
@@ -1175,7 +1264,10 @@ impl AppUseCase {
                     imdb_id: None,
                 };
                 if requested_ref.smg_id.is_none() && requested_ref.tvdb_id.is_none() {
-                    return Err(AppError::validation_refused(crate::error_reasons::catalog::TITLE_IDENTITY_REQUIRED, "a title identity is required"));
+                    return Err(AppError::validation_refused(
+                        crate::CatalogReason::TitleIdentityRequired,
+                        "a title identity is required",
+                    ));
                 }
 
                 if requested_ref.smg_id.is_none() {
@@ -1205,7 +1297,7 @@ impl AppUseCase {
                         .get(&0)
                         .cloned()
                         .ok_or_else(|| {
-                            AppError::not_found_reason(crate::error_reasons::catalog::MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND, "movie metadata response missing title")
+                            AppError::not_found_reason(crate::CatalogReason::MovieMetadataResponseMissingTitleNotFound, "movie metadata response missing title")
                         })?;
                     let resolved_ref = MovieTitleRef {
                         smg_id: movie.smg_id.or(requested_ref.smg_id),
@@ -1247,7 +1339,7 @@ impl AppUseCase {
                     (identity_ids, Some(resolved_ref))
                 }
             }
-            MediaFacet::Series | MediaFacet::Anime => match (target_tvdb_id, target_smg_id) {
+            crate::MetadataEntity::Series => match (target_tvdb_id, target_smg_id) {
                 // A TVDB id keeps the rematch exactly as it always was.
                 (Some(tvdb_id), _) => (
                     vec![ExternalId::with_kind("tvdb", "series", tvdb_id.to_string())],
@@ -1261,10 +1353,16 @@ impl AppUseCase {
                     None,
                 ),
                 (None, Some(_)) => {
-                    return Err(AppError::validation_refused(crate::error_reasons::catalog::SMG_ID_OUT_OF_RANGE, "smg id must be positive"));
+                    return Err(AppError::validation_refused(
+                        crate::CatalogReason::SmgIdOutOfRange,
+                        "smg id must be positive",
+                    ));
                 }
                 (None, None) => {
-                    return Err(AppError::validation_refused(crate::error_reasons::catalog::TITLE_IDENTITY_REQUIRED, "a title identity is required"));
+                    return Err(AppError::validation_refused(
+                        crate::CatalogReason::TitleIdentityRequired,
+                        "a title identity is required",
+                    ));
                 }
             },
         };
@@ -1283,17 +1381,25 @@ impl AppUseCase {
                 .await?
                 .filter(|title| title.id != existing_title.id);
             if let Some(duplicate) = duplicate {
-                return Err(AppError::validation_refused(crate::error_reasons::catalog::ID_ALREADY_ASSIGNED_TITLE, format!(
-                    "{} id {} is already assigned to title {}",
-                    identity_id.source, identity_id.value, duplicate.name
-                )));
+                return Err(AppError::validation_refused(
+                    crate::CatalogReason::IdAlreadyAssignedTitle,
+                    format!(
+                        "{} id {} is already assigned to title {}",
+                        identity_id.source, identity_id.value, duplicate.name
+                    ),
+                ));
             }
         }
 
         let handler = self
             .facet_registry
             .get(&existing_title.facet)
-            .ok_or_else(|| AppError::validation_refused(crate::error_reasons::catalog::TITLE_FACET_UNSUPPORTED, "unsupported title facet"))?;
+            .ok_or_else(|| {
+                AppError::validation_refused(
+                    crate::CatalogReason::TitleFacetUnsupported,
+                    "unsupported title facet",
+                )
+            })?;
         let has_episodes = handler.has_episodes();
 
         if has_episodes {
@@ -1325,8 +1431,6 @@ impl AppUseCase {
             &replacement_identity_ids,
             REMATCH_REPLACED_EXTERNAL_ID_SOURCES,
         );
-        let replacement_tags =
-            strip_derived_match_tags(&existing_title.tags, REMATCH_DERIVED_TAG_PREFIXES);
 
         let mut reset_title = {
             let _title_image_maintenance_guard = self
@@ -1338,14 +1442,10 @@ impl AppUseCase {
             self.services
                 .catalog
                 .titles
-                .replace_match_state(
-                    &existing_title.id,
-                    replacement_external_ids,
-                    replacement_tags,
-                )
+                .replace_match_state(&existing_title.id, replacement_external_ids)
                 .await?
         };
-        // A rematch replaces the external ids and tags the matcher indexes.
+        // A rematch replaces the external ids the matcher indexes.
         self.invalidate_monitored_title_matcher().await;
 
         reset_title.folder_path = existing_title.folder_path.clone();
@@ -1353,7 +1453,8 @@ impl AppUseCase {
         let mut hydration_outcome = self
             .hydrate_titles_bulk(vec![HydrationTarget {
                 title: reset_title.clone(),
-                requested_tvdb_id: (reset_title.facet != MediaFacet::Movie)
+                requested_tvdb_id: (crate::facet_definition(&reset_title.facet).metadata_entity
+                    == crate::MetadataEntity::Series)
                     .then_some(target_tvdb_numeric)
                     .flatten(),
                 requested_movie_ref,
@@ -1432,29 +1533,6 @@ impl AppUseCase {
         })
     }
 }
-/// Extract a boolean from a `scryer:{prefix}:true/false` tag.
-/// Returns `None` when no matching tag exists (caller falls back to global setting).
-fn extract_tag_bool(tags: &[String], prefix: &str) -> Option<bool> {
-    for tag in tags {
-        if let Some(value) = tag.strip_prefix(prefix) {
-            return Some(!value.trim().eq_ignore_ascii_case("false"));
-        }
-    }
-    None
-}
-/// Extract a string value from a `scryer:{prefix}:{value}` tag.
-/// Returns `None` when no matching tag exists (caller falls back to global setting).
-fn extract_tag_string<'a>(tags: &'a [String], prefix: &str) -> Option<&'a str> {
-    for tag in tags {
-        if let Some(value) = tag.strip_prefix(prefix) {
-            let trimmed = value.trim();
-            if !trimmed.is_empty() {
-                return Some(trimmed);
-            }
-        }
-    }
-    None
-}
 /// Upper bound on one `title_credits` response. Keeps a hostile `limit` from
 /// turning a rail query into a full-cast dump.
 pub(crate) const TITLE_CREDITS_MAX_LIMIT: i64 = 50;
@@ -1515,7 +1593,10 @@ mod metadata_language_tests {
             (None, Some("ces"), "eng"),
             (None, None, "ces"),
         ] {
-            assert_eq!(resolve_metadata_language_overrides(title, library, global), "ces");
+            assert_eq!(
+                resolve_metadata_language_overrides(title, library, global),
+                "ces"
+            );
         }
     }
 
@@ -1526,7 +1607,10 @@ mod metadata_language_tests {
             (None, Some("rus"), "eng"),
             (None, None, "rus"),
         ] {
-            assert_eq!(resolve_metadata_language_overrides(title, library, global), "rus");
+            assert_eq!(
+                resolve_metadata_language_overrides(title, library, global),
+                "rus"
+            );
         }
     }
 

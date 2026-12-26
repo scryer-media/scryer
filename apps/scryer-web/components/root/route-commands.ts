@@ -42,6 +42,11 @@ import type {
 import { FACET_REGISTRY } from "../../lib/facets/registry.ts";
 import type { FacetDefinition } from "../../lib/facets/registry.ts";
 import { buildListsPath } from "../../lib/utils/routing.ts";
+import {
+  NO_HIDDEN_SUBSYSTEMS,
+  isRouteCommandHidden,
+  type HiddenSubsystems,
+} from "../../lib/subsystems/subsystems.ts";
 import type { AuthUser } from "@/lib/hooks/use-auth";
 import {
   APP_PERMISSIONS,
@@ -51,6 +56,7 @@ import {
   hasAnyAppPermission,
   hasAnyLibraryPermission,
   hasAnyPrivilegedLibraryAccess,
+  isRequestOnlyUser,
 } from "../../lib/utils/permissions.ts";
 import {
   canAccessDashboard,
@@ -78,6 +84,8 @@ type BuildRouteCommandsArgs = {
   personalListsRefused?: boolean;
   /** Transcoding is offered on this instance (`useTranscodingAvailable()`). */
   transcodingAvailable?: boolean;
+  /** Subsystems hidden for the instance (`useHiddenSubsystems()`). */
+  hiddenSubsystems?: HiddenSubsystems;
   activityImportCount?: number;
   /**
    * Navigates to a canonical path. Panes that `onNavigate` has no section
@@ -125,10 +133,13 @@ export function buildRouteCommands({
   facets = FACET_REGISTRY,
   personalListsRefused = false,
   transcodingAvailable = false,
+  hiddenSubsystems = NO_HIDDEN_SUBSYSTEMS,
   activityImportCount = 0,
   onNavigatePath,
   onNavigate,
 }: BuildRouteCommandsArgs): RouteCommand[] {
+  // Their navigation already lists every page they have.
+  if (isRequestOnlyUser(user)) return [];
   const canViewCatalog = hasAnyLibraryPermission(
     user,
     LIBRARY_PERMISSIONS.view,
@@ -201,6 +212,25 @@ export function buildRouteCommands({
               f.viewId as ViewId,
               undefined,
               "overview",
+            ),
+          }) satisfies RouteCommand,
+      )
+    : [];
+  const mediaFilesCommands = canViewCatalog
+    ? facets.map(
+        (f) =>
+          ({
+            id: `${f.viewId}-files`,
+            label: `${t(f.navLabelKey)} / ${t("title.files")}`,
+            description: t("title.files"),
+            groupLabel: catalogsGroupLabel,
+            keywords: [f.viewId, f.id, "files", "media files", "disk", "size"],
+            icon: f.icon,
+            onSelect: buildNavigate(
+              onNavigate,
+              f.viewId as ViewId,
+              undefined,
+              "files",
             ),
           }) satisfies RouteCommand,
       )
@@ -320,7 +350,7 @@ export function buildRouteCommands({
         })
       : [];
 
-  return [
+  const commands: RouteCommand[] = [
     ...(canAccessDashboard(canManageSystemSettings)
       ? [
           {
@@ -343,6 +373,7 @@ export function buildRouteCommands({
         ]
       : []),
     ...mediaOverviewCommands,
+    ...mediaFilesCommands,
     ...(canManageTitle || canRequestMedia
       ? [
           {
@@ -527,6 +558,22 @@ export function buildRouteCommands({
               undefined,
               undefined,
               "pending",
+            ),
+          } satisfies RouteCommand,
+          {
+            id: "wanted-subtitles",
+            label: `${t("nav.wanted")} / ${t("wanted.tabSubtitles")}`,
+            description: t("wanted.tabSubtitles"),
+            groupLabel: automationGroupLabel,
+            keywords: ["wanted", "subtitles", "missing", "captions"],
+            icon: ListChecks,
+            onSelect: buildNavigate(
+              onNavigate,
+              "wanted",
+              undefined,
+              undefined,
+              undefined,
+              "subtitles",
             ),
           } satisfies RouteCommand,
         ]
@@ -983,4 +1030,9 @@ export function buildRouteCommands({
         ]
       : []),
   ];
+  return hiddenSubsystems.size === 0
+    ? commands
+    : commands.filter(
+        (command) => !isRouteCommandHidden(command.id, hiddenSubsystems),
+      );
 }

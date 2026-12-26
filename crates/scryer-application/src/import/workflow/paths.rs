@@ -99,6 +99,15 @@ pub(crate) enum ReleaseEvidence {
         #[serde(default, skip_serializing_if = "scryer_domain::ProfileSlot::is_main")]
         profile_slot: scryer_domain::ProfileSlot,
     },
+    /// A title of a disc an operator read from a worker's drive for this
+    /// library title: the release name is built from the disc's own facts.
+    OpticalDisc {
+        release_name: String,
+        title_id: String,
+        facet: String,
+        #[serde(default, skip_serializing_if = "scryer_domain::ProfileSlot::is_main")]
+        profile_slot: scryer_domain::ProfileSlot,
+    },
 }
 
 /// The persisted indexer release title of a Scryer grab, or `None` when the
@@ -174,7 +183,8 @@ impl ReleaseEvidence {
     pub(crate) fn profile_slot(&self) -> &scryer_domain::ProfileSlot {
         match self {
             Self::ScryerSubmission { profile_slot, .. }
-            | Self::DownloaderObservation { profile_slot, .. } => profile_slot,
+            | Self::DownloaderObservation { profile_slot, .. }
+            | Self::OpticalDisc { profile_slot, .. } => profile_slot,
         }
     }
 
@@ -184,21 +194,24 @@ impl ReleaseEvidence {
         let mut evidence = self.clone();
         match &mut evidence {
             Self::ScryerSubmission { profile_slot, .. }
-            | Self::DownloaderObservation { profile_slot, .. } => *profile_slot = slot.clone(),
+            | Self::DownloaderObservation { profile_slot, .. }
+            | Self::OpticalDisc { profile_slot, .. } => *profile_slot = slot.clone(),
         }
         evidence
     }
 
     pub(crate) fn title_id(&self) -> Option<&str> {
         match self {
-            Self::ScryerSubmission { title_id, .. } => Some(title_id),
+            Self::ScryerSubmission { title_id, .. } | Self::OpticalDisc { title_id, .. } => {
+                Some(title_id)
+            }
             Self::DownloaderObservation { .. } => None,
         }
     }
 
     pub(crate) fn facet(&self) -> Option<&str> {
         match self {
-            Self::ScryerSubmission { facet, .. } => Some(facet),
+            Self::ScryerSubmission { facet, .. } | Self::OpticalDisc { facet, .. } => Some(facet),
             Self::DownloaderObservation { .. } => None,
         }
     }
@@ -206,7 +219,7 @@ impl ReleaseEvidence {
     pub(crate) fn scope(&self) -> Option<&SubmissionScope> {
         match self {
             Self::ScryerSubmission { scope, .. } => Some(scope),
-            Self::DownloaderObservation { .. } => None,
+            Self::DownloaderObservation { .. } | Self::OpticalDisc { .. } => None,
         }
     }
 
@@ -217,7 +230,7 @@ impl ReleaseEvidence {
             Self::ScryerSubmission {
                 release_size_bytes, ..
             } => *release_size_bytes,
-            Self::DownloaderObservation { .. } => None,
+            Self::DownloaderObservation { .. } | Self::OpticalDisc { .. } => None,
         }
     }
 
@@ -229,7 +242,7 @@ impl ReleaseEvidence {
                 release_listing_json,
                 ..
             } => release_listing_json.as_deref(),
-            Self::DownloaderObservation { .. } => None,
+            Self::DownloaderObservation { .. } | Self::OpticalDisc { .. } => None,
         }
     }
 
@@ -238,14 +251,16 @@ impl ReleaseEvidence {
     pub(crate) fn submission_source_title(&self) -> Option<&str> {
         match self {
             Self::ScryerSubmission { source_title, .. } => source_title.as_deref(),
-            Self::DownloaderObservation { .. } => None,
+            Self::DownloaderObservation { .. } | Self::OpticalDisc { .. } => None,
         }
     }
 
     pub(crate) fn purpose(&self) -> crate::DownloadSubmissionPurpose {
         match self {
             Self::ScryerSubmission { purpose, .. } => *purpose,
-            Self::DownloaderObservation { .. } => crate::DownloadSubmissionPurpose::Standard,
+            Self::DownloaderObservation { .. } | Self::OpticalDisc { .. } => {
+                crate::DownloadSubmissionPurpose::Standard
+            }
         }
     }
 
@@ -259,6 +274,8 @@ impl ReleaseEvidence {
             Self::DownloaderObservation { .. } => {
                 crate::import_decide::ImportOrigin::DownloaderObservation
             }
+            // The operator chose this disc for the title.
+            Self::OpticalDisc { .. } => crate::import_decide::ImportOrigin::OperatorChosen,
         }
     }
 
@@ -278,6 +295,7 @@ impl ReleaseEvidence {
             Self::DownloaderObservation { release_name, .. } => release_name
                 .clone()
                 .or_else(|| source_video_stem(source_video)),
+            Self::OpticalDisc { release_name, .. } => Some(release_name.clone()),
         }
     }
 }
@@ -306,7 +324,15 @@ pub(crate) async fn resolve_release_evidence_for_completed_download(
     completed: &CompletedDownload,
     item: Option<&DownloadQueueItem>,
 ) -> AppResult<ReleaseEvidence> {
-    let resolution = resolve_completed_download_submission(app, completed, item).await?;
+    let canonical_download_id =
+        active_canonical_download_id(app, &completed_download_identity(completed)).await?;
+    let resolution = resolve_completed_download_submission(
+        app,
+        completed,
+        item,
+        canonical_download_id.as_ref(),
+    )
+    .await?;
     Ok(release_evidence_for_resolution(completed, &resolution))
 }
 
@@ -354,50 +380,88 @@ fn submission_source_identity(submission: &DownloadSubmission) -> ClientJobLocat
     ClientJobLocator::from_submission(submission)
 }
 
+/// The download that owns a client job now, or `None` for a job bound to none.
+async fn active_canonical_download_id(
+    app: &AppUseCase,
+    locator: &ClientJobLocator,
+) -> AppResult<Option<scryer_domain::download_identity::DownloadId>> {
+    Ok(app
+        .services
+        .workflow
+        .download_registry
+        .find_active_binding_by_locator(locator)
+        .await?
+        .map(|binding| binding.download_id))
+}
+
+/// The grab recorded under a download's own id, when it names a title.
+async fn titled_submission_of_download(
+    app: &AppUseCase,
+    canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
+) -> AppResult<Option<DownloadSubmission>> {
+    let Some(canonical_download_id) = canonical_download_id else {
+        return Ok(None);
+    };
+    Ok(app
+        .services
+        .workflow
+        .download_submissions
+        .find_by_canonical_download_id(canonical_download_id)
+        .await?
+        .filter(|submission| !submission.title_id.trim().is_empty()))
+}
+
+/// Finds the grab a completed download came from.
+///
+/// The grab recorded under the download's own id (`canonical_download_id`)
+/// is the answer when there is one. What the client reports is only a
+/// fallback: a torrent grabbed for two titles has the same hash and the same
+/// client job id both times, so those lookups return both grabs. Without the
+/// download's own id such a pair stays ambiguous; neither grab is preferred.
+/// Grabs that all name one title are not ambiguous.
 async fn resolve_completed_download_submission(
     app: &AppUseCase,
     completed: &CompletedDownload,
     item: Option<&DownloadQueueItem>,
+    canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
 ) -> AppResult<CompletedDownloadSubmissionResolution> {
     let observed_identity = completed_download_observed_identity(completed);
+    if let Some(submission) = titled_submission_of_download(app, canonical_download_id).await? {
+        return matched_completed_download_submission(app, submission, &observed_identity).await;
+    }
     if let Some(download_id) = observed_identity.download_id.as_deref().and_then(|value| {
         let trimmed = value.trim();
         (!trimmed.is_empty()).then_some(trimmed)
     }) {
-        let download_id_submissions = app
-            .services
-            .workflow
-            .download_submissions
-            .list_by_download_id(
-                Some(completed.client_id.as_str()),
-                &completed.client_type,
-                download_id,
-            )
-            .await?;
-
-        if download_id_submissions.is_empty() {
-            if let Some(submission) =
-                hash_keyed_round_trip_submission(app, completed, item).await?
-            {
-                return matched_completed_download_submission(app, submission, &observed_identity)
-                    .await;
-            }
-            return Ok(CompletedDownloadSubmissionResolution::MissingDownloadId {
-                identity: observed_identity,
-            });
-        }
-        if let Some(submission) =
-            crate::download_identity::coalesce_download_submissions_by_release_attempt(
-                &download_id_submissions,
-            )
+        return match crate::download_identity::ClientJobGrab::by_reported_download_id(
+            app,
+            &completed.client_id,
+            &completed.client_type,
+            download_id,
+        )
+        .await?
         {
-            return matched_completed_download_submission(app, submission, &observed_identity)
-                .await;
-        }
-        return Ok(CompletedDownloadSubmissionResolution::AmbiguousDownloadId {
-            download_id: download_id.to_string(),
-            matches: download_id_submissions.len(),
-        });
+            crate::download_identity::ClientJobGrab::Grab(submission) => {
+                matched_completed_download_submission(app, *submission, &observed_identity).await
+            }
+            crate::download_identity::ClientJobGrab::Ambiguous(grabs) => {
+                Ok(CompletedDownloadSubmissionResolution::AmbiguousDownloadId {
+                    download_id: download_id.to_string(),
+                    matches: grabs.len(),
+                })
+            }
+            crate::download_identity::ClientJobGrab::Unrecorded => {
+                match hash_keyed_round_trip_submission(app, completed, item).await? {
+                    Some(submission) => {
+                        matched_completed_download_submission(app, submission, &observed_identity)
+                            .await
+                    }
+                    None => Ok(CompletedDownloadSubmissionResolution::MissingDownloadId {
+                        identity: observed_identity,
+                    }),
+                }
+            }
+        };
     }
 
     if !download_submission_identity_is_empty(&observed_identity) {
@@ -415,16 +479,18 @@ async fn resolve_completed_download_submission(
         ));
     }
     for source_identity in source_identities {
-        if let Some(submission) = app
-            .services
-            .workflow
-            .download_submissions
-            .find_by_client_item_id(&source_identity)
-            .await?
-        {
-            return matched_completed_download_submission(app, submission, &observed_identity)
-                .await;
-        }
+        return match crate::download_identity::ClientJobGrab::by_client_job(app, &source_identity).await? {
+            crate::download_identity::ClientJobGrab::Unrecorded => continue,
+            crate::download_identity::ClientJobGrab::Grab(submission) => {
+                matched_completed_download_submission(app, *submission, &observed_identity).await
+            }
+            crate::download_identity::ClientJobGrab::Ambiguous(grabs) => {
+                Ok(CompletedDownloadSubmissionResolution::AmbiguousDownloadId {
+                    download_id: source_identity.item_id,
+                    matches: grabs.len(),
+                })
+            }
+        };
     }
 
     Ok(CompletedDownloadSubmissionResolution::DownloaderObservation)
@@ -433,8 +499,10 @@ async fn resolve_completed_download_submission(
 pub(crate) async fn recent_download_submission_persistence_is_pending(
     app: &AppUseCase,
     completed: &CompletedDownload,
+    canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
 ) -> AppResult<bool> {
-    let resolution = resolve_completed_download_submission(app, completed, None).await?;
+    let resolution =
+        resolve_completed_download_submission(app, completed, None, canonical_download_id).await?;
     Ok(download_submission_persistence_may_be_in_flight(
         completed,
         &resolution,
@@ -477,12 +545,8 @@ async fn hash_keyed_round_trip_submission(
         ));
     }
     for source_identity in source_identities {
-        let Some(submission) = app
-            .services
-            .workflow
-            .download_submissions
-            .find_by_client_item_id(&source_identity)
-            .await?
+        let crate::download_identity::ClientJobGrab::Grab(submission) =
+            crate::download_identity::ClientJobGrab::by_client_job(app, &source_identity).await?
         else {
             continue;
         };
@@ -495,7 +559,7 @@ async fn hash_keyed_round_trip_submission(
         if crate::normalize_torrent_info_hash(stored_identity.download_id.as_deref())
             == Some(recorded_hash)
         {
-            return Ok(Some(submission));
+            return Ok(Some(*submission));
         }
     }
     Ok(None)
@@ -534,6 +598,7 @@ pub(crate) async fn resolve_completed_download_origin_for_import(
     app: &AppUseCase,
     completed: &CompletedDownload,
     item: Option<&DownloadQueueItem>,
+    canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
 ) -> AppResult<ResolvedCompletedDownloadOriginForImport> {
     let provenance = resolve_import_provenance(
         app,
@@ -541,6 +606,7 @@ pub(crate) async fn resolve_completed_download_origin_for_import(
         ImportProvenanceRequest {
             identity_policy: CompletedImportIdentityPolicy::RequireSubmission,
             queue_item: item,
+            canonical_download_id,
             requested_target_title_id: None,
             release_evidence_override: None,
             // The tracked path decides its import target from the LIVE row

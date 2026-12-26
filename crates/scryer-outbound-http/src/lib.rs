@@ -1,3 +1,5 @@
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
+
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::convert::Infallible;
@@ -78,6 +80,10 @@ pub fn describe_outbound_http_metrics() {
     metrics::describe_counter!(
         "scryer_outbound_http_429_total",
         "Outbound HTTP 429 responses received, labelled by rate-limit scope, request label and the source of the retry-after hint."
+    );
+    metrics::describe_counter!(
+        "scryer_outbound_http_body_rejected_total",
+        "Response bodies refused while being read or decoded, labelled by reason: read_failed, too_large, invalid_utf8, decode_failed or decode_aborted."
     );
 }
 
@@ -175,6 +181,17 @@ pub struct DestinationCooldownSnapshotEntry {
     pub available_in: Duration,
 }
 
+/// Cooldown reason: Prowlarr refused because it has disabled the indexer itself.
+pub const INDEXER_PROWLARR_DISABLED: &str = "INDEXER_PROWLARR_DISABLED";
+
+/// The one place Prowlarr's wording is read. Its query and grab limits answer
+/// 429 too, with other words, and get no reason.
+pub fn prowlarr_refusal_reason(refusal: &str) -> Option<&'static str> {
+    refusal
+        .contains("Indexer is disabled till")
+        .then_some(INDEXER_PROWLARR_DISABLED)
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct PersistedDestinationCooldown {
     pub destination_key: DestinationKey,
@@ -183,6 +200,9 @@ pub struct PersistedDestinationCooldown {
     pub source: RetryAfterSource,
     pub status_code: Option<u16>,
     pub message: Option<String>,
+    /// Why the destination refused, as a stable code such as
+    /// [`INDEXER_PROWLARR_DISABLED`]; `None` for a wait with no known reason.
+    pub reason_code: Option<String>,
     pub observed_at: DateTime<Utc>,
 }
 
@@ -210,6 +230,9 @@ pub struct RequestPolicy {
     pub redirect_mode: RedirectMode,
     pub host_rps_override: Option<HostRpsRequestOverride>,
     pub destination_cooldown_override: Option<DestinationKey>,
+    /// Set for a Prowlarr child: the reason of a 429, read by the response
+    /// observer, is recorded together with the cooldown it starts.
+    pub prowlarr_refusal: Option<Arc<ProwlarrRefusal>>,
 }
 
 impl RequestPolicy {
@@ -237,6 +260,7 @@ impl RequestPolicy {
             },
             host_rps_override: None,
             destination_cooldown_override: None,
+            prowlarr_refusal: None,
         }
     }
 
@@ -304,6 +328,11 @@ impl RequestPolicy {
         self
     }
 
+    pub fn with_prowlarr_refusal(mut self, refusal: Arc<ProwlarrRefusal>) -> Self {
+        self.prowlarr_refusal = Some(refusal);
+        self
+    }
+
     fn retry_allowed(&self, attempt: u32) -> bool {
         !matches!(self.retry_mode, RetryMode::NoRetry) && attempt <= self.max_retries
     }
@@ -318,6 +347,10 @@ impl RequestPolicy {
 /// quota legitimately resets a day out — so the ceiling only guards against a
 /// nonsense header parking a destination forever.
 pub const MAX_DESTINATION_COOLDOWN: Duration = Duration::from_hours(24);
+/// How far past a refusal's deadline a plain report of that same wait may
+/// land and still count as the same wait: whole-second `Retry-After` values
+/// and the report's own delay keep it from landing exactly on it.
+const SAME_WAIT_REPORT_GRACE: Duration = Duration::from_secs(2);
 
 /// What a destination waits out after a 429 that named no `Retry-After`, per
 /// consecutive rate limit.
@@ -918,13 +951,172 @@ impl RateLimitRegistry {
             .unwrap_or_else(|| classify_host_rps_profile(host.as_str()))
     }
 
+    /// Replaces the reason kept beside a cooldown already recorded. A refusal
+    /// that also starts the wait uses [`Self::record_destination_refusal`].
+    /// Does nothing when no cooldown was ever recorded.
+    pub fn annotate_destination_cooldown(
+        &self,
+        destination: &DestinationKey,
+        status_code: u16,
+        reason: Option<&str>,
+    ) {
+        let mut metadata = self
+            .state
+            .destination_cooldowns
+            .lock()
+            .expect("destination cooldown metadata lock poisoned");
+        let Some(cooldown) = metadata.get_mut(destination) else {
+            return;
+        };
+        cooldown.status_code = Some(status_code);
+        cooldown.reason_code = reason.map(str::to_string);
+        // A later refusal can keep a longer deadline; it is still newer.
+        cooldown.observed_at = Utc::now();
+        self.state
+            .dirty_destination_cooldowns
+            .lock()
+            .expect("dirty destination cooldown lock poisoned")
+            .insert(destination.clone(), cooldown.clone());
+    }
+
+    /// The reason kept for a destination's latest cooldown, expired or not,
+    /// and when that cooldown was observed.
+    pub fn destination_cooldown_reason(
+        &self,
+        destination: &DestinationKey,
+    ) -> Option<(String, DateTime<Utc>)> {
+        let metadata = self
+            .state
+            .destination_cooldowns
+            .lock()
+            .expect("destination cooldown metadata lock poisoned");
+        let cooldown = metadata.get(destination)?;
+        Some((cooldown.reason_code.clone()?, cooldown.observed_at))
+    }
+
+    /// Every destination whose latest cooldown, running or not, was recorded
+    /// with `reason`, and when it was observed. Reads memory only, so a caller
+    /// can skip all other work while nothing waits for that reason.
+    pub fn destinations_with_cooldown_reason(
+        &self,
+        reason: &str,
+    ) -> Vec<(DestinationKey, DateTime<Utc>)> {
+        self.state
+            .destination_cooldowns
+            .lock()
+            .expect("destination cooldown metadata lock poisoned")
+            .iter()
+            .filter(|(_, cooldown)| cooldown.reason_code.as_deref() == Some(reason))
+            .map(|(destination, cooldown)| (destination.clone(), cooldown.observed_at))
+            .collect()
+    }
+
+    /// Drops the reason once every wait it explains has run out, so it cannot
+    /// be read against a later, unrelated one. A cooldown recorded again since
+    /// `observed_at` keeps its own.
+    pub fn forget_destination_cooldown_reason(
+        &self,
+        destination: &DestinationKey,
+        observed_at: DateTime<Utc>,
+    ) {
+        if let Some(cooldown) = self
+            .state
+            .destination_cooldowns
+            .lock()
+            .expect("destination cooldown metadata lock poisoned")
+            .get_mut(destination)
+            .filter(|cooldown| cooldown.observed_at == observed_at)
+        {
+            cooldown.reason_code = None;
+        }
+    }
+
+    /// Lifts a destination's cooldown before its time, for a caller that has
+    /// learned from the destination itself that the reason is gone.
+    pub fn clear_destination_cooldown(&self, destination: &DestinationKey) {
+        self.state
+            .destination_deadlines
+            .lock()
+            .expect("destination deadline lock poisoned")
+            .remove(destination);
+        self.state
+            .destination_cooldowns
+            .lock()
+            .expect("destination cooldown metadata lock poisoned")
+            .remove(destination);
+        self.state
+            .destination_fallback_levels
+            .lock()
+            .expect("destination fallback level lock poisoned")
+            .remove(destination);
+        self.state
+            .dirty_destination_cooldowns
+            .lock()
+            .expect("dirty destination cooldown lock poisoned")
+            .remove(destination);
+        record_destination_cooldown_until(destination, Utc::now());
+    }
+
+    /// [`Self::clear_destination_cooldown`], unless something was recorded
+    /// since `observed_at`. Says whether it cleared.
+    pub fn clear_destination_cooldown_if_observed(
+        &self,
+        destination: &DestinationKey,
+        observed_at: DateTime<Utc>,
+    ) -> bool {
+        // The deadline lock first, as recording takes it.
+        let mut deadlines = self
+            .state
+            .destination_deadlines
+            .lock()
+            .expect("destination deadline lock poisoned");
+        let mut cooldowns = self
+            .state
+            .destination_cooldowns
+            .lock()
+            .expect("destination cooldown metadata lock poisoned");
+        if cooldowns
+            .get(destination)
+            .is_none_or(|cooldown| cooldown.observed_at != observed_at)
+        {
+            return false;
+        }
+        cooldowns.remove(destination);
+        deadlines.remove(destination);
+        self.state
+            .destination_fallback_levels
+            .lock()
+            .expect("destination fallback level lock poisoned")
+            .remove(destination);
+        self.state
+            .dirty_destination_cooldowns
+            .lock()
+            .expect("dirty destination cooldown lock poisoned")
+            .remove(destination);
+        record_destination_cooldown_until(destination, Utc::now());
+        true
+    }
+
     pub async fn record_destination_cooldown(
         &self,
         destination: &DestinationKey,
         delay: Duration,
         source: RetryAfterSource,
     ) -> (Duration, RetryAfterSource) {
-        self.record_destination_cooldown_inner(destination, delay, source)
+        self.record_destination_cooldown_inner(destination, delay, source, None)
+    }
+
+    /// Records a refusal that said why, or that did not (`None`), in one step
+    /// with its wait. A reason is kept only if every wait still running has it,
+    /// so lifting it cannot end a wait of another kind.
+    pub async fn record_destination_refusal(
+        &self,
+        destination: &DestinationKey,
+        delay: Duration,
+        source: RetryAfterSource,
+        reason: Option<&str>,
+    ) -> (Duration, RetryAfterSource) {
+        self.record_destination_cooldown_inner(destination, delay, source, Some(reason))
     }
 
     pub fn record_destination_cooldown_blocking(
@@ -933,7 +1125,7 @@ impl RateLimitRegistry {
         delay: Duration,
         source: RetryAfterSource,
     ) -> (Duration, RetryAfterSource) {
-        self.record_destination_cooldown_inner(destination, delay, source)
+        self.record_destination_cooldown_inner(destination, delay, source, None)
     }
 
     /// Records the escalating cooldown for a rate limit that named no delay of
@@ -947,6 +1139,7 @@ impl RateLimitRegistry {
             destination,
             Duration::ZERO,
             RetryAfterSource::FallbackBackoff,
+            None,
         )
     }
 
@@ -1026,6 +1219,8 @@ impl RateLimitRegistry {
         destination: &DestinationKey,
         delay: Duration,
         source: RetryAfterSource,
+        // `Some` for a refusal that was read, with its reason if it had one.
+        refusal: Option<Option<&str>>,
     ) -> (Duration, RetryAfterSource) {
         let now_instant = Instant::now();
         let observed_at = Utc::now();
@@ -1066,24 +1261,59 @@ impl RateLimitRegistry {
             _ => source,
         };
 
-        if effective_source != RetryAfterSource::ExistingCooldown
+        if (effective_source != RetryAfterSource::ExistingCooldown || refusal.is_some())
             && let Ok(effective_chrono_delay) = chrono::Duration::from_std(effective_delay)
         {
+            let mut metadata = self
+                .state
+                .destination_cooldowns
+                .lock()
+                .expect("destination cooldown metadata lock poisoned");
+            // A caller reporting the same refusal again, without its words,
+            // must not erase them while that cooldown is still running.
+            let (mut status_code, message, mut reason_code) = existing_deadline
+                .and(metadata.get(destination))
+                .map(|kept| {
+                    (
+                        kept.status_code,
+                        kept.message.clone(),
+                        kept.reason_code.clone(),
+                    )
+                })
+                .unwrap_or_default();
+            if let Some(reason) = refusal {
+                status_code = Some(StatusCode::TOO_MANY_REQUESTS.as_u16());
+                reason_code = reason
+                    .filter(|reason| {
+                        existing_deadline.is_none() || reason_code.as_deref() == Some(*reason)
+                    })
+                    .map(str::to_string);
+            } else if let Some(existing) = existing_deadline {
+                // A caller reporting the refusal's own wait again lands just
+                // past its deadline, by the time since it was recorded. A
+                // plain wait that runs longer than that is no longer the
+                // refusal's: lifting it on the refusal's reason would end an
+                // ordinary backoff early.
+                let since_kept = metadata
+                    .get(destination)
+                    .and_then(|kept| (observed_at - kept.observed_at).to_std().ok())
+                    .unwrap_or_default();
+                if new_deadline > existing + since_kept + SAME_WAIT_REPORT_GRACE {
+                    reason_code = None;
+                }
+            }
             let cooldown = PersistedDestinationCooldown {
                 destination_key: destination.clone(),
                 cooldown_until: observed_at + effective_chrono_delay,
                 retry_after: Some(delay),
                 source,
-                status_code: None,
-                message: None,
+                status_code,
+                message,
+                reason_code,
                 observed_at,
             };
             record_destination_cooldown_until(destination, cooldown.cooldown_until);
-            self.state
-                .destination_cooldowns
-                .lock()
-                .expect("destination cooldown metadata lock poisoned")
-                .insert(destination.clone(), cooldown.clone());
+            metadata.insert(destination.clone(), cooldown.clone());
             self.state
                 .dirty_destination_cooldowns
                 .lock()
@@ -1188,6 +1418,56 @@ pub enum BoundedBodyError {
     Read(#[source] reqwest::Error),
 }
 
+/// The most a response body's buffer reserves before any of the body arrives.
+const BODY_FIRST_RESERVATION_BYTES: usize = 64 * 1024;
+
+/// How much to reserve for a body the server says is `declared` bytes long.
+/// The figure is the server's claim, so it never reserves more than
+/// [`BODY_FIRST_RESERVATION_BYTES`]; the rest is reserved as bytes arrive.
+fn first_body_reservation(declared: Option<u64>) -> usize {
+    declared.map_or_default(|length| {
+        usize::try_from(length).map_or(BODY_FIRST_RESERVATION_BYTES, |length| {
+            length.min(BODY_FIRST_RESERVATION_BYTES)
+        })
+    })
+}
+
+/// How far past the bytes in hand a body's buffer may grow toward its declared
+/// length, as a factor.
+const BODY_GROWTH_FACTOR: usize = 8;
+
+/// The capacity to grow a body's buffer to when it must hold `needed` bytes:
+/// the declared length divided by [`BODY_GROWTH_FACTOR`] as often as still
+/// fits `needed`. The grown capacity stays within that factor of the bytes
+/// that arrived, and the last move, straight to the declared length, copies at most
+/// that fraction of the body. `None` when no declared length covers `needed`.
+fn grown_body_capacity(declared: Option<u64>, needed: usize) -> Option<usize> {
+    let mut capacity = usize::try_from(declared?)
+        .ok()
+        .filter(|declared| *declared >= needed)?;
+    while capacity / BODY_GROWTH_FACTOR >= needed.max(1) {
+        capacity /= BODY_GROWTH_FACTOR;
+    }
+    Some(capacity)
+}
+
+/// Appends the next piece of a response body, growing the buffer the way
+/// [`read_body_bounded`] documents. `declared` is the length the server stated.
+pub fn append_body_piece(body: &mut Vec<u8>, piece: &[u8], declared: Option<u64>) {
+    let needed = body.len().saturating_add(piece.len());
+    if needed > body.capacity() {
+        let capacity = if body.capacity() == 0 {
+            Some(first_body_reservation(declared).max(needed))
+        } else {
+            grown_body_capacity(declared, needed)
+        };
+        if let Some(capacity) = capacity {
+            body.reserve_exact(capacity - body.len());
+        }
+    }
+    body.extend_from_slice(piece);
+}
+
 /// Reads a response body whole, refusing it as soon as it passes `limit`
 /// bytes.
 ///
@@ -1196,6 +1476,10 @@ pub enum BoundedBodyError {
 /// header, so a small compressed body that expands past the limit is refused
 /// while it is read, never after it is held in memory. A declared length past
 /// the limit is refused before any of the body is read.
+///
+/// The buffer reserves up to 64 KiB of the declared length before any byte
+/// arrives. Only growth past that first reservation is held to
+/// [`BODY_GROWTH_FACTOR`] times the bytes in hand.
 pub async fn read_body_bounded(
     mut response: Response,
     limit: usize,
@@ -1204,14 +1488,194 @@ pub async fn read_body_bounded(
     if declared.is_some_and(|length| length > limit as u64) {
         return Err(BoundedBodyError::TooLarge { limit });
     }
-    let mut body = Vec::with_capacity(declared.map_or_default(|length| length as usize));
+    let mut body = Vec::with_capacity(first_body_reservation(declared));
     while let Some(chunk) = response.chunk().await.map_err(BoundedBodyError::Read)? {
         if body.len().saturating_add(chunk.len()) > limit {
             return Err(BoundedBodyError::TooLarge { limit });
         }
-        body.extend_from_slice(&chunk);
+        append_body_piece(&mut body, &chunk, declared);
     }
     Ok(body)
+}
+
+/// Why a response body could not be read and decoded.
+///
+/// Every decode of a response body goes through [`read_json`], [`read_text`],
+/// [`read_body_with`] or [`read_body_bounded`], so this is the one place a
+/// body failure is told apart. Callers match the variant, never the text.
+#[derive(Debug, Error)]
+pub enum BodyDecodeError {
+    /// The connection failed while the body was read.
+    #[error("failed to read response body: {0}")]
+    Read(#[source] reqwest::Error),
+    /// The body is larger than the caller's limit.
+    #[error("response body is larger than {limit} bytes")]
+    TooLarge { limit: usize },
+    /// The body was read whole but is not valid UTF-8.
+    #[error("response body is not valid UTF-8")]
+    InvalidUtf8,
+    /// The body was read whole but does not decode to the expected JSON.
+    #[error("response body is not the expected JSON: {0}")]
+    Json(#[source] scryer_codec::json::JsonError),
+    /// The off-runtime decode of a large body stopped before it finished.
+    #[error("response body decode did not finish")]
+    DecodeAborted,
+}
+
+impl BodyDecodeError {
+    /// The codec's classification when the body failed to decode as JSON.
+    pub fn json_kind(&self) -> Option<scryer_codec::json::JsonErrorKind> {
+        match self {
+            Self::Json(error) => Some(error.kind()),
+            Self::Read(_) | Self::TooLarge { .. } | Self::InvalidUtf8 | Self::DecodeAborted => None,
+        }
+    }
+
+    fn metric_reason(&self) -> &'static str {
+        match self {
+            Self::Read(_) => "read_failed",
+            Self::TooLarge { .. } => "too_large",
+            Self::InvalidUtf8 => "invalid_utf8",
+            Self::Json(_) => "decode_failed",
+            Self::DecodeAborted => "decode_aborted",
+        }
+    }
+}
+
+impl From<BoundedBodyError> for BodyDecodeError {
+    fn from(error: BoundedBodyError) -> Self {
+        match error {
+            BoundedBodyError::TooLarge { limit } => Self::TooLarge { limit },
+            BoundedBodyError::Read(error) => Self::Read(error),
+        }
+    }
+}
+
+/// Bodies at or under this size decode on the calling task; larger ones
+/// decode on the blocking pool so a big answer does not stall the runtime.
+const INLINE_BODY_DECODE_MAX_BYTES: usize = 512 * 1024;
+
+fn record_body_rejected(error: &BodyDecodeError) {
+    counter!(
+        "scryer_outbound_http_body_rejected_total",
+        "reason" => error.metric_reason()
+    )
+    .increment(1);
+}
+
+/// Reads a response body within `limit` bytes and decodes it as JSON into
+/// `T` in one pass over the bytes.
+///
+/// `limit` is required: pick it from what the endpoint can legitimately
+/// return, well above any real answer.
+pub async fn read_json<T>(response: Response, limit: usize) -> Result<T, BodyDecodeError>
+where
+    T: serde::de::DeserializeOwned + Send + 'static,
+{
+    let body = read_body_bounded(response, limit).await.map_err(|error| {
+        let error = BodyDecodeError::from(error);
+        record_body_rejected(&error);
+        error
+    })?;
+    decode_json_body(body).await
+}
+
+/// Decodes a body already read with [`read_body_bounded`] as JSON into `T`,
+/// for a caller that also keeps the bytes (a cache, say). A large body
+/// decodes on the blocking pool. `body` is the bytes or a shared handle to
+/// them (`Vec<u8>`, `Arc<Vec<u8>>`, `Arc<[u8]>`).
+pub async fn decode_json_body<T, B>(body: B) -> Result<T, BodyDecodeError>
+where
+    T: serde::de::DeserializeOwned + Send + 'static,
+    B: std::ops::Deref + Send + 'static,
+    B::Target: AsRef<[u8]>,
+{
+    let result = if (*body).as_ref().len() <= INLINE_BODY_DECODE_MAX_BYTES {
+        decode_json::<T>((*body).as_ref())
+    } else {
+        tokio::task::spawn_blocking(move || decode_json::<T>((*body).as_ref()))
+            .await
+            .unwrap_or(Err(BodyDecodeError::DecodeAborted))
+    };
+    if let Err(error) = &result {
+        record_body_rejected(error);
+    }
+    result
+}
+
+/// Reads a response body within `limit` bytes as UTF-8 text, for a caller
+/// that hands it to an XML reader or another text parser. The bytes become
+/// the string without a copy; invalid UTF-8 is refused, never replaced.
+pub async fn read_text(response: Response, limit: usize) -> Result<String, BodyDecodeError> {
+    let result = async {
+        let body = read_body_bounded(response, limit).await?;
+        scryer_codec::text::utf8_owned(body).map_err(|_| BodyDecodeError::InvalidUtf8)
+    }
+    .await;
+    if let Err(error) = &result {
+        record_body_rejected(error);
+    }
+    result
+}
+
+/// Reads a response body within `limit` bytes and hands the bytes to
+/// `decode`, so the decoded value may borrow from the body instead of copying
+/// out of it. Use [`decode_json`] inside `decode` for a borrowed JSON decode.
+pub async fn read_body_with<R>(
+    response: Response,
+    limit: usize,
+    decode: impl FnOnce(&[u8]) -> R,
+) -> Result<R, BodyDecodeError> {
+    match read_body_bounded(response, limit).await {
+        Ok(body) => Ok(decode(&body)),
+        Err(error) => {
+            let error = BodyDecodeError::from(error);
+            record_body_rejected(&error);
+            Err(error)
+        }
+    }
+}
+
+/// Decodes a body already read by [`read_body_with`] or
+/// [`read_body_bounded`]. `T` may borrow from `body`.
+pub fn decode_json<'a, T: serde::Deserialize<'a>>(body: &'a [u8]) -> Result<T, BodyDecodeError> {
+    scryer_codec::json::from_slice(body).map_err(BodyDecodeError::Json)
+}
+
+/// The first bytes of a response body, read for a diagnostic preview.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BodyPrefix {
+    /// At most the requested number of bytes from the start of the body.
+    pub bytes: Vec<u8>,
+    /// Whether the body continued past `bytes`, or its declared length did.
+    pub truncated: bool,
+}
+
+/// Reads at most `limit` bytes from the start of a response body and drops
+/// the rest, for a log preview of an answer that is not decoded.
+pub async fn read_body_prefix(
+    mut response: Response,
+    limit: usize,
+) -> Result<BodyPrefix, reqwest::Error> {
+    let declared = response.content_length();
+    let mut bytes = Vec::new();
+    let mut truncated = false;
+    while bytes.len() < limit {
+        let Some(chunk) = response.chunk().await? else {
+            break;
+        };
+        let remaining = limit - bytes.len();
+        if chunk.len() > remaining {
+            bytes.extend_from_slice(&chunk[..remaining]);
+            truncated = true;
+            break;
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    if bytes.len() == limit && declared.is_none_or(|length| length > limit as u64) {
+        truncated = true;
+    }
+    Ok(BodyPrefix { bytes, truncated })
 }
 
 #[derive(Debug, Error)]
@@ -2416,6 +2880,19 @@ pub fn no_redirect_reqwest_client() -> Client {
     CLIENT.clone()
 }
 
+/// Client that never follows a redirect and trusts the operator's private CA
+/// bundle on top of the platform roots. An empty bundle gives the platform
+/// roots alone. For services the operator names, such as an identity
+/// provider, where a redirect is a protocol error rather than a hop to take.
+pub fn no_redirect_reqwest_client_with_extra_ca(
+    extra_ca_bundle_pem: &str,
+) -> Result<Client, String> {
+    reqwest_client_builder_with_extra_ca(extra_ca_bundle_pem)?
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|error| format!("failed to build no-redirect client: {error}"))
+}
+
 /// The longest a release download may take in all.
 pub const RELEASE_DOWNLOAD_TIMEOUT: Duration = Duration::from_hours(2);
 /// The longest a release download may go without receiving a byte.
@@ -2713,63 +3190,158 @@ fn send_blocking_reqwest_request_with_cooldown_policy_inner(
 ) -> Result<reqwest::blocking::Response, BlockingOutboundHttpError> {
     let (request_client, request) = request.build_split();
     let mut request = request?;
-    let has_destination_override = destination_cooldown_override.is_some();
-    let destination =
-        destination_cooldown_override.or_else(|| destination_key_from_url(request.url()));
-    let host = host_key_from_url(request.url());
-
-    if let Some(destination) = destination.as_ref() {
-        if let Some(remaining) = registry.active_destination_cooldown(destination) {
-            // No budget still means a bounded wait: this thread is blocked for
-            // every second of it, and a recorded cooldown can run for hours.
-            let max_wait = max_cooldown_wait.unwrap_or_else(default_max_inline_cooldown_wait);
-            if remaining > max_wait {
-                return Err(BlockingOutboundHttpError::CooldownBudgetExceeded {
-                    destination: destination.clone(),
-                    remaining,
-                    budget: max_wait,
-                });
-            }
-            if deadline.is_some_and(|deadline| {
-                remaining >= deadline.saturating_duration_since(std::time::Instant::now())
-            }) {
-                return Err(BlockingOutboundHttpError::DeadlineExceeded);
-            }
-        }
-        let _ = registry.wait_for_destination_if_needed_blocking(destination);
-    }
-    if let Some(host) = host.as_ref() {
-        match deadline {
-            Some(deadline) => registry
-                .acquire_host_rps_blocking_until(host, deadline)
-                .map_err(|()| BlockingOutboundHttpError::DeadlineExceeded)?,
-            None => registry.acquire_host_rps_blocking(host),
-        };
-    }
-    if let Some(deadline) = deadline {
-        let remaining = deadline.saturating_duration_since(std::time::Instant::now());
-        if remaining.is_zero() {
-            return Err(BlockingOutboundHttpError::DeadlineExceeded);
-        }
+    let admission = BlockingAdmission::wait(
+        registry,
+        request.url(),
+        max_cooldown_wait,
+        destination_cooldown_override,
+        deadline,
+    )?;
+    if let Some(remaining) = admission.remaining {
         *request.timeout_mut() = Some(remaining);
     }
 
     observe_dispatch()?;
     let response = request_client.execute(request)?;
-    let response_destination = if has_destination_override {
-        destination
-    } else {
-        destination_key_from_url(response.url()).or(destination)
-    };
-    if let Some(destination) = response_destination {
-        if response.status() == StatusCode::TOO_MANY_REQUESTS {
-            let (delay, source) = retry_after_delay(response.headers(), Duration::from_secs(1));
+    admission.record(
+        registry,
+        response.url(),
+        response.status(),
+        response.headers(),
+    );
+    Ok(response)
+}
+
+/// Sends an async client's request from a thread that may block, under the
+/// gates, the accounting and the errors of
+/// [`send_blocking_reqwest_request_with_cooldown_policy_until_and_dispatch_observer`].
+///
+/// It exists for request bodies written in pieces. The blocking client reports
+/// such a body as failed when the server answers before it has read all of it,
+/// and loses the answer; the async client returns the answer. `runtime` drives
+/// the request and must outlive the response. The caller must not be inside an
+/// async runtime.
+pub fn send_reqwest_request_on_runtime_with_cooldown_policy_and_dispatch_observer<F>(
+    runtime: &tokio::runtime::Runtime,
+    registry: &RateLimitRegistry,
+    request: RequestBuilder,
+    max_cooldown_wait: Option<Duration>,
+    destination_cooldown_override: Option<DestinationKey>,
+    deadline: Option<std::time::Instant>,
+    observe_dispatch: F,
+) -> Result<Response, BlockingOutboundHttpError>
+where
+    F: FnOnce() -> Result<(), BlockingOutboundHttpError>,
+{
+    let (request_client, request) = request.build_split();
+    let mut request = request?;
+    let admission = BlockingAdmission::wait(
+        registry,
+        request.url(),
+        max_cooldown_wait,
+        destination_cooldown_override,
+        deadline,
+    )?;
+    if let Some(remaining) = admission.remaining {
+        *request.timeout_mut() = Some(remaining);
+    }
+
+    observe_dispatch()?;
+    // `execute` arms the request's timer when it is called, so the call itself has
+    // to happen inside the runtime.
+    let response = runtime.block_on(async { request_client.execute(request).await })?;
+    admission.record(
+        registry,
+        response.url(),
+        response.status(),
+        response.headers(),
+    );
+    Ok(response)
+}
+
+/// The local gates one request from a blocking thread has passed.
+struct BlockingAdmission {
+    destination: Option<DestinationKey>,
+    has_destination_override: bool,
+    /// What the deadline leaves for the request itself.
+    remaining: Option<Duration>,
+}
+
+impl BlockingAdmission {
+    fn wait(
+        registry: &RateLimitRegistry,
+        url: &reqwest::Url,
+        max_cooldown_wait: Option<Duration>,
+        destination_cooldown_override: Option<DestinationKey>,
+        deadline: Option<std::time::Instant>,
+    ) -> Result<Self, BlockingOutboundHttpError> {
+        let has_destination_override = destination_cooldown_override.is_some();
+        let destination = destination_cooldown_override.or_else(|| destination_key_from_url(url));
+        let host = host_key_from_url(url);
+
+        if let Some(destination) = destination.as_ref() {
+            if let Some(remaining) = registry.active_destination_cooldown(destination) {
+                // No budget still means a bounded wait: this thread is blocked for
+                // every second of it, and a recorded cooldown can run for hours.
+                let max_wait = max_cooldown_wait.unwrap_or_else(default_max_inline_cooldown_wait);
+                if remaining > max_wait {
+                    return Err(BlockingOutboundHttpError::CooldownBudgetExceeded {
+                        destination: destination.clone(),
+                        remaining,
+                        budget: max_wait,
+                    });
+                }
+                if deadline.is_some_and(|deadline| {
+                    remaining >= deadline.saturating_duration_since(std::time::Instant::now())
+                }) {
+                    return Err(BlockingOutboundHttpError::DeadlineExceeded);
+                }
+            }
+            let _ = registry.wait_for_destination_if_needed_blocking(destination);
+        }
+        if let Some(host) = host.as_ref() {
+            match deadline {
+                Some(deadline) => registry
+                    .acquire_host_rps_blocking_until(host, deadline)
+                    .map_err(|()| BlockingOutboundHttpError::DeadlineExceeded)?,
+                None => registry.acquire_host_rps_blocking(host),
+            };
+        }
+        let remaining =
+            deadline.map(|deadline| deadline.saturating_duration_since(std::time::Instant::now()));
+        if remaining.is_some_and(|remaining| remaining.is_zero()) {
+            return Err(BlockingOutboundHttpError::DeadlineExceeded);
+        }
+        Ok(Self {
+            destination,
+            has_destination_override,
+            remaining,
+        })
+    }
+
+    /// Records what the answer says about the destination.
+    fn record(
+        self,
+        registry: &RateLimitRegistry,
+        response_url: &reqwest::Url,
+        status: StatusCode,
+        headers: &HeaderMap,
+    ) {
+        let destination = if self.has_destination_override {
+            self.destination
+        } else {
+            destination_key_from_url(response_url).or(self.destination)
+        };
+        let Some(destination) = destination else {
+            return;
+        };
+        if status == StatusCode::TOO_MANY_REQUESTS {
+            let (delay, source) = retry_after_delay(headers, Duration::from_secs(1));
             let _ = registry.record_destination_cooldown_blocking(&destination, delay, source);
         } else {
             registry.note_destination_success(&destination);
         }
     }
-    Ok(response)
 }
 
 #[derive(Debug, Error)]
@@ -3260,13 +3832,27 @@ impl OutboundHttpClient {
                     observe_rate_limited_response(response).await;
                     let (effective_delay, effective_source) =
                         if let Some(destination) = response_destination.as_ref() {
-                            self.registry
-                                .record_destination_cooldown(
-                                    destination,
-                                    candidate_delay,
-                                    candidate_source,
-                                )
-                                .await
+                            match policy.prowlarr_refusal.as_ref() {
+                                Some(refusal) => {
+                                    self.registry
+                                        .record_destination_refusal(
+                                            destination,
+                                            candidate_delay,
+                                            candidate_source,
+                                            refusal.reason(),
+                                        )
+                                        .await
+                                }
+                                None => {
+                                    self.registry
+                                        .record_destination_cooldown(
+                                            destination,
+                                            candidate_delay,
+                                            candidate_source,
+                                        )
+                                        .await
+                                }
+                            }
                         } else {
                             (candidate_delay, candidate_source)
                         };
@@ -4960,6 +5546,7 @@ mod tests {
             source: RetryAfterSource::FallbackBackoff,
             status_code: Some(429),
             message: None,
+            reason_code: None,
             observed_at: Utc::now(),
         }]);
         registry
@@ -5045,6 +5632,7 @@ mod tests {
             source: RetryAfterSource::ExistingCooldown,
             status_code: Some(429),
             message: Some("rate limited".to_string()),
+            reason_code: None,
             observed_at: Utc::now(),
         }]);
 
@@ -5118,6 +5706,7 @@ mod tests {
                 source: RetryAfterSource::ExistingCooldown,
                 status_code: Some(429),
                 message: Some("rate limited".to_string()),
+                reason_code: None,
                 observed_at: Utc::now(),
             }]);
         });
@@ -6052,6 +6641,54 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_declared_body_length_reserves_no_more_than_the_first_figure() {
+        for (declared, reserved) in [
+            (None, 0),
+            (Some(0), 0),
+            (Some(512), 512),
+            (Some(65_536), 65_536),
+            (Some(65_537), 65_536),
+            (Some(256 * 1024 * 1024), 65_536),
+            (Some(u64::MAX), 65_536),
+        ] {
+            assert_eq!(first_body_reservation(declared), reserved, "{declared:?}");
+        }
+    }
+
+    #[test]
+    fn a_body_grows_toward_its_declared_length_in_bounded_steps() {
+        const MIB: usize = 1024 * 1024;
+        for (declared, needed, grown) in [
+            (Some(64 * MIB as u64), 65_537, Some(131_072)),
+            (Some(64 * MIB as u64), MIB, Some(MIB)),
+            (Some(64 * MIB as u64), MIB + 1, Some(8 * MIB)),
+            (Some(64 * MIB as u64), 8 * MIB + 1, Some(64 * MIB)),
+            (Some(100_000), 65_537, Some(100_000)),
+            (Some(10), 11, None),
+            (None, 65_537, None),
+        ] {
+            assert_eq!(
+                grown_body_capacity(declared, needed),
+                grown,
+                "{declared:?} {needed}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn bounded_body_grows_past_its_first_reservation() {
+        let sent: Vec<u8> = (0..=u8::MAX).cycle().take(300_000).collect();
+        let url = spawn_raw_http_server(sent.clone()).await;
+        let response = generic_reqwest_client().get(&url).send().await.unwrap();
+        assert_eq!(response.content_length(), Some(300_000));
+        let body = read_body_bounded(response, 300_000)
+            .await
+            .expect("fits exactly");
+        assert!(body == sent, "the body arrives whole");
+        assert_eq!(body.capacity(), 300_000);
+    }
+
     #[tokio::test]
     async fn bounded_body_refuses_an_unlengthed_body_once_it_passes_the_limit() {
         let (url, _) = spawn_http_server(vec![chunked_response(&["abcd", "efgh", "i"])]).await;
@@ -6071,6 +6708,164 @@ mod tests {
             .await
             .expect_err("declared past the limit");
         assert_matches!(error, BoundedBodyError::TooLarge { limit: 8 });
+    }
+
+    #[derive(Debug, PartialEq, serde::Deserialize)]
+    struct DecodedAnswer {
+        value: u32,
+    }
+
+    #[derive(Debug, PartialEq, serde::Deserialize)]
+    struct BorrowedAnswer<'a> {
+        name: &'a str,
+    }
+
+    /// Serves one answer whose body is raw bytes, which need not be UTF-8.
+    async fn spawn_raw_http_server(body: Vec<u8>) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("listener should bind");
+        let address = listener.local_addr().expect("listener should have addr");
+        tokio::spawn(async move {
+            let Ok((mut stream, _)) = listener.accept().await else {
+                return;
+            };
+            if read_request(&mut stream).await.is_err() {
+                return;
+            }
+            let head = format!(
+                "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: {}\r\n\r\n",
+                body.len()
+            );
+            let _ = stream.write_all(head.as_bytes()).await;
+            let _ = stream.write_all(&body).await;
+            let _ = stream.shutdown().await;
+        });
+        format!("http://{address}/test")
+    }
+
+    #[tokio::test]
+    async fn read_json_decodes_a_typed_answer() {
+        let (url, _) = spawn_http_server(vec![http_response(200, &[], r#"{"value":7}"#)]).await;
+        let response = generic_reqwest_client().get(&url).send().await.unwrap();
+        let answer: DecodedAnswer = read_json(response, 64).await.expect("valid answer");
+        assert_eq!(answer, DecodedAnswer { value: 7 });
+    }
+
+    #[tokio::test]
+    async fn read_json_refuses_an_answer_past_the_limit() {
+        let (url, _) = spawn_http_server(vec![chunked_response(&[r#"{"value":"#, "7}"])]).await;
+        let response = generic_reqwest_client().get(&url).send().await.unwrap();
+        let error = read_json::<DecodedAnswer>(response, 8)
+            .await
+            .expect_err("past the limit");
+        assert_matches!(error, BodyDecodeError::TooLarge { limit: 8 });
+        assert_eq!(error.json_kind(), None);
+    }
+
+    #[tokio::test]
+    async fn read_json_reports_the_codec_kind_for_a_wrong_shape() {
+        let (url, _) =
+            spawn_http_server(vec![http_response(200, &[], r#"{"value":"seven"}"#)]).await;
+        let response = generic_reqwest_client().get(&url).send().await.unwrap();
+        let error = read_json::<DecodedAnswer>(response, 64)
+            .await
+            .expect_err("a string is not a number");
+        assert_eq!(
+            error.json_kind(),
+            Some(scryer_codec::json::JsonErrorKind::Data)
+        );
+    }
+
+    #[tokio::test]
+    async fn read_json_reports_the_codec_kind_for_broken_syntax() {
+        let (url, _) = spawn_http_server(vec![http_response(200, &[], r#"{"value":nope}"#)]).await;
+        let response = generic_reqwest_client().get(&url).send().await.unwrap();
+        let error = read_json::<DecodedAnswer>(response, 64)
+            .await
+            .expect_err("not JSON");
+        assert_eq!(
+            error.json_kind(),
+            Some(scryer_codec::json::JsonErrorKind::Syntax)
+        );
+    }
+
+    #[tokio::test]
+    async fn read_json_decodes_a_large_answer_off_the_runtime() {
+        let padding = " ".repeat(INLINE_BODY_DECODE_MAX_BYTES + 1);
+        let body = format!(r#"{{"value":9}}{padding}"#);
+        let (url, _) = spawn_http_server(vec![http_response(200, &[], &body)]).await;
+        let response = generic_reqwest_client().get(&url).send().await.unwrap();
+        let answer: DecodedAnswer = read_json(response, body.len())
+            .await
+            .expect("large valid answer");
+        assert_eq!(answer, DecodedAnswer { value: 9 });
+    }
+
+    #[tokio::test]
+    async fn read_text_refuses_invalid_utf8() {
+        let url = spawn_raw_http_server(vec![b'o', b'k', 0xff, 0xfe]).await;
+        let response = generic_reqwest_client().get(&url).send().await.unwrap();
+        let error = read_text(response, 64).await.expect_err("not UTF-8");
+        assert_matches!(error, BodyDecodeError::InvalidUtf8);
+    }
+
+    #[tokio::test]
+    async fn read_text_returns_valid_utf8_whole() {
+        let (url, _) = spawn_http_server(vec![http_response(200, &[], "<a>é</a>")]).await;
+        let response = generic_reqwest_client().get(&url).send().await.unwrap();
+        assert_eq!(read_text(response, 64).await.expect("UTF-8"), "<a>é</a>");
+    }
+
+    #[tokio::test]
+    async fn read_body_with_lets_the_decoded_value_borrow_the_body() {
+        let (url, _) =
+            spawn_http_server(vec![http_response(200, &[], r#"{"name":"borrowed"}"#)]).await;
+        let response = generic_reqwest_client().get(&url).send().await.unwrap();
+        let name = read_body_with(response, 64, |body| {
+            decode_json::<BorrowedAnswer<'_>>(body).map(|answer| answer.name.len())
+        })
+        .await
+        .expect("read within the limit")
+        .expect("decodes borrowing the body");
+        assert_eq!(name, "borrowed".len());
+    }
+
+    #[tokio::test]
+    async fn read_body_with_refuses_a_body_past_the_limit() {
+        let (url, _) = spawn_http_server(vec![http_response(200, &[], "abcdefghi")]).await;
+        let response = generic_reqwest_client().get(&url).send().await.unwrap();
+        let error = read_body_with(response, 8, |body| body.len())
+            .await
+            .expect_err("declared past the limit");
+        assert_matches!(error, BodyDecodeError::TooLarge { limit: 8 });
+    }
+
+    #[tokio::test]
+    async fn body_prefix_keeps_the_start_and_marks_the_rest_truncated() {
+        let (url, _) = spawn_http_server(vec![
+            chunked_response(&["abcd", "efgh"]),
+            http_response(200, &[], "abc"),
+        ])
+        .await;
+        let response = generic_reqwest_client().get(&url).send().await.unwrap();
+        let prefix = read_body_prefix(response, 6).await.expect("prefix");
+        assert_eq!(
+            prefix,
+            BodyPrefix {
+                bytes: b"abcdef".to_vec(),
+                truncated: true
+            }
+        );
+        let response = generic_reqwest_client().get(&url).send().await.unwrap();
+        let prefix = read_body_prefix(response, 6).await.expect("prefix");
+        assert_eq!(
+            prefix,
+            BodyPrefix {
+                bytes: b"abc".to_vec(),
+                truncated: false
+            }
+        );
     }
 
     fn bound_url_socket_addr(url: &str) -> SocketAddr {
@@ -6101,5 +6896,178 @@ mod tests {
             }
         }
         Ok(())
+    }
+}
+
+/// What the last 429 of a request said, for a Prowlarr child indexer. Any 429
+/// counts: one that is not the "disabled" refusal drops an earlier reason, so
+/// a query or grab limit is never lifted with it.
+#[derive(Debug, Default)]
+pub struct ProwlarrRefusal(Mutex<Option<&'static str>>);
+
+impl ProwlarrRefusal {
+    /// Far above the size of Prowlarr's error answers.
+    const BODY_LIMIT: usize = 64 * 1024;
+    /// A body that stalls must not keep the wait from being recorded.
+    const BODY_WAIT: Duration = Duration::from_secs(2);
+
+    /// Reads a 429's body, within a limit, and notes what it said.
+    pub async fn read(&self, response: Response) {
+        let body = tokio::time::timeout(
+            Self::BODY_WAIT,
+            read_body_bounded(response, Self::BODY_LIMIT),
+        )
+        .await;
+        // Prowlarr answers in UTF-8 JSON; a body that is not UTF-8 says no
+        // known reason.
+        self.note(
+            body.ok()
+                .and_then(Result::ok)
+                .and_then(|body| prowlarr_refusal_reason(scryer_codec::text::utf8(&body).ok()?)),
+        );
+    }
+
+    /// Notes the reason of a 429 whose body the caller already read.
+    pub fn note(&self, reason: Option<&'static str>) {
+        *self.0.lock().expect("Prowlarr refusal lock poisoned") = reason;
+    }
+
+    /// What the last noted 429 said.
+    pub fn reason(&self) -> Option<&'static str> {
+        *self.0.lock().expect("Prowlarr refusal lock poisoned")
+    }
+}
+
+#[cfg(test)]
+mod destination_cooldown_reason_tests {
+    use super::*;
+
+    const HOUR: Duration = Duration::from_secs(3600);
+    const DISABLED: Option<&str> = Some(INDEXER_PROWLARR_DISABLED);
+
+    async fn refuse(
+        registry: &RateLimitRegistry,
+        destination: &DestinationKey,
+        wait: Duration,
+        reason: Option<&str>,
+    ) {
+        registry
+            .record_destination_refusal(destination, wait, RetryAfterSource::Seconds, reason)
+            .await;
+    }
+
+    #[tokio::test]
+    async fn a_disabled_refusal_does_not_label_a_limit_still_running() {
+        let registry = RateLimitRegistry::isolated();
+        let destination = DestinationKey::from("reason:longer-limit");
+
+        refuse(&registry, &destination, HOUR, None).await;
+        refuse(&registry, &destination, Duration::from_secs(60), DISABLED).await;
+
+        assert_eq!(registry.destination_cooldown_reason(&destination), None);
+    }
+
+    #[tokio::test]
+    async fn a_longer_plain_wait_drops_the_refusal_reason() {
+        let registry = RateLimitRegistry::isolated();
+        let destination = DestinationKey::from("reason:plain-backoff");
+        refuse(&registry, &destination, Duration::from_secs(60), DISABLED).await;
+
+        // A shorter plain wait runs inside the refusal's and changes nothing.
+        registry
+            .record_destination_cooldown(
+                &destination,
+                Duration::from_secs(30),
+                RetryAfterSource::Seconds,
+            )
+            .await;
+        assert!(registry.destination_cooldown_reason(&destination).is_some());
+
+        // A plain wait that outlasts the refusal's is an ordinary backoff,
+        // which the recovery check must not lift.
+        registry
+            .record_destination_cooldown(&destination, HOUR, RetryAfterSource::Seconds)
+            .await;
+        assert_eq!(registry.destination_cooldown_reason(&destination), None);
+        assert!(
+            registry
+                .destinations_with_cooldown_reason(INDEXER_PROWLARR_DISABLED)
+                .is_empty()
+        );
+        assert!(registry.active_destination_cooldown(&destination).is_some());
+    }
+
+    #[tokio::test]
+    async fn a_limit_drops_the_reason_and_a_lift_skips_newer_refusals() {
+        let registry = RateLimitRegistry::isolated();
+        let destination = DestinationKey::from("reason:limit");
+        refuse(&registry, &destination, HOUR, DISABLED).await;
+        let (_, judged) = registry
+            .destination_cooldown_reason(&destination)
+            .expect("the refusal is kept");
+
+        // Refused again, for less time, while the first answer was being judged.
+        refuse(&registry, &destination, Duration::from_secs(60), DISABLED).await;
+        assert!(!registry.clear_destination_cooldown_if_observed(&destination, judged));
+        assert!(registry.destination_cooldown_reason(&destination).is_some());
+
+        refuse(&registry, &destination, Duration::from_secs(60), None).await;
+        assert_eq!(registry.destination_cooldown_reason(&destination), None);
+        assert!(registry.active_destination_cooldown(&destination).is_some());
+    }
+
+    #[tokio::test]
+    async fn a_reason_survives_a_repeat_report_and_goes_when_the_cooldown_is_lifted() {
+        let registry = RateLimitRegistry::isolated();
+        let destination = DestinationKey::from("reason:1");
+        let hour = Duration::from_secs(3600);
+
+        let reason = Some(INDEXER_PROWLARR_DISABLED);
+        let kept = |registry: &RateLimitRegistry| {
+            registry
+                .destination_cooldown_reason(&destination)
+                .map(|(reason, _)| reason)
+        };
+
+        registry.annotate_destination_cooldown(&destination, 429, reason);
+        assert_eq!(kept(&registry), None);
+
+        registry
+            .record_destination_cooldown(&destination, hour, RetryAfterSource::Seconds)
+            .await;
+        registry.annotate_destination_cooldown(&destination, 429, reason);
+        // The same refusal reported again without words, ending a little later.
+        registry
+            .record_destination_cooldown(
+                &destination,
+                hour + Duration::from_secs(1),
+                RetryAfterSource::Seconds,
+            )
+            .await;
+
+        let persisted = registry.drain_dirty_destination_cooldowns();
+        assert_eq!(persisted.len(), 1);
+        assert_eq!(persisted[0].status_code, Some(429));
+        assert_eq!(persisted[0].reason_code.as_deref(), reason);
+
+        registry.clear_destination_cooldown(&destination);
+        assert_eq!(registry.active_destination_cooldown(&destination), None);
+        assert_eq!(kept(&registry), None);
+        assert!(registry.drain_dirty_destination_cooldowns().is_empty());
+    }
+
+    #[test]
+    fn only_a_disabled_indexer_refusal_gets_a_reason() {
+        assert_eq!(
+            prowlarr_refusal_reason("Indexer is disabled till 1/1/2099 due to recent failures."),
+            Some(INDEXER_PROWLARR_DISABLED)
+        );
+        for other in [
+            "User configurable Indexer Query Limit of 10 in last 24 hour(s) reached.",
+            "User configurable Indexer Grab Limit of 10 in last 24 hour(s) reached.",
+            "Indexer is disabled",
+        ] {
+            assert_eq!(prowlarr_refusal_reason(other), None, "{other}");
+        }
     }
 }

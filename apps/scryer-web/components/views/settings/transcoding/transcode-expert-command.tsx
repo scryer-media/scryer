@@ -1,4 +1,4 @@
-import { CircleCheck, CircleX, Play, X } from "lucide-react";
+import { CircleCheck, CircleX, XCircle, FlaskConical } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useClient } from "urql";
 import { LoadingMark } from "@/components/common/loading-mark";
@@ -25,9 +25,10 @@ import { cn } from "@/lib/utils";
 import { graphQlErrorExtension } from "@/lib/graphql/error-message";
 import { selectorId } from "@/lib/utils/dom-ids";
 import {
-  TRANSCODE_REFUSAL_KEYS,
+  TRANSCODE_TEST_CANCELLED,
   transcodeErrorMessage,
   transcodeExpertRefusalMessage,
+  transcodeRefusalReasonMessage,
 } from "@/lib/utils/transcode-error-message";
 import { STATUS_TONE_CLASS } from "./transcode-section-card";
 import {
@@ -248,7 +249,7 @@ export function TranscodeExpertCommand({
       if (error) throw error;
       const result = data?.testTranscodeArguments;
       if (!result) throw new Error("no result");
-      if (result.reason === "TRANSCODE_TEST_CANCELLED") {
+      if (result.reason === TRANSCODE_TEST_CANCELLED) {
         // Stopped on request: there is no verdict to show.
         setTest(null);
         return;
@@ -397,7 +398,7 @@ export function TranscodeExpertCommand({
               {test?.state === "running" ? (
                 <LoadingMark className="h-4 w-4" />
               ) : (
-                <Play className="h-4 w-4" />
+                <FlaskConical className="h-4 w-4" />
               )}
               {t("transcoding.expert.test")}
             </Button>
@@ -408,7 +409,7 @@ export function TranscodeExpertCommand({
                 variant="outline"
                 onClick={cancelTest}
               >
-                <X className="h-4 w-4" />
+                <XCircle className="h-4 w-4" />
                 {t("label.cancel")}
               </Button>
             ) : null}
@@ -482,9 +483,8 @@ function TestResult({ test }: { test: TestOutcome }) {
     test.state === "failed"
       ? test.message
       : (expertRefusal ??
-        (reason && Object.hasOwn(TRANSCODE_REFUSAL_KEYS, reason)
-          ? t(TRANSCODE_REFUSAL_KEYS[reason])
-          : t("transcoding.expert.testFailed", { machine: test.machine })));
+        transcodeRefusalReasonMessage(reason, t) ??
+        t("transcoding.expert.testFailed", { machine: test.machine }));
   const output = test.state === "done" ? test.result.errorOutput : null;
   return (
     <div className="space-y-2">

@@ -6,22 +6,33 @@ pub mod builtins;
 mod download_client_adapter;
 mod embedded_descriptor;
 mod guest_path;
+#[cfg(test)]
+mod held_guest_tests;
+mod held_payload_contract;
+mod http_body;
+mod indexer_actions;
 mod indexer_adapter;
 mod list_adapter;
 mod loader;
 mod login_session_carry;
+mod native_indexer;
 pub mod newznab_profiles;
 mod notification_adapter;
 mod plugin_http_host;
 mod process_host;
+pub mod resource_cache;
 mod runtime_backing;
 mod runtime_features;
 mod seeding_trust;
 mod socket_host;
 mod subtitle_adapter;
 mod subtitle_sync_adapter;
+#[cfg(test)]
+mod test_alloc;
 mod types;
 mod wasmtime_host;
+#[cfg(test)]
+mod wire_pin_tests;
 
 pub use list_adapter::{
     DynamicListPluginProvider, WasmListPluginProvider, build_list_plugin_provider,

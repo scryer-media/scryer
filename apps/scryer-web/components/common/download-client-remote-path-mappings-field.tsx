@@ -1,5 +1,5 @@
 import * as React from "react";
-import { FolderOpen, Plus, Trash2 } from "lucide-react";
+import { FolderOpen, Plus, CircleMinus } from "lucide-react";
 import { FolderBrowserDialog } from "@/components/setup/folder-browser-dialog";
 import type { Translate } from "@/components/root/types";
 import { Button } from "@/components/ui/button";
@@ -366,7 +366,7 @@ export function DownloadClientRemotePathMappingsField({
                 id={rowId}
                 className="space-y-2"
               >
-                <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
                   <div className="space-y-1">
                     <Label
                       htmlFor={remoteInputId}
@@ -443,7 +443,7 @@ export function DownloadClientRemotePathMappingsField({
                       className="h-9 w-9 shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
                       onClick={() => removeRow(index)}
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <CircleMinus className="h-4 w-4" />
                     </IconButton>
                   </div>
                 </div>

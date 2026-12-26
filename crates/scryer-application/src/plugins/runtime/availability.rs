@@ -62,6 +62,22 @@ impl AppUseCase {
     }
 }
 impl AppUseCase {
+    /// Whether a download-client provider type works through folders on
+    /// Scryer's host rather than a server, as its plugin declares.
+    ///
+    /// The plugin's `host_fs_required` flag is read as "works through host
+    /// folders and has no server address": the client's form then takes no
+    /// host, port, URL base or SSL. A plugin that needs both host folders and
+    /// a server address must not set it.
+    pub fn download_client_provider_requires_host_fs(&self, provider_type: &str) -> bool {
+        self.services
+            .integrations
+            .download_client_plugin_provider
+            .available()
+            .is_some_and(|provider| provider.host_fs_required_for_provider(provider_type))
+    }
+}
+impl AppUseCase {
     /// Probe a download client. When the test names a stored client and the
     /// client answers, its failure run ends the way an answering refresh ends
     /// it, so a corrected client is routed again without waiting out its
@@ -151,9 +167,9 @@ impl AppUseCase {
             .proxy_configs
             .get_by_id(id)
             .await?
-            .ok_or_else(|| AppError::validation_refused(crate::error_reasons::plugins::PROXY_CONFIGURATION_NOT_FOUND, "Proxy configuration was not found."))?;
+            .ok_or_else(|| AppError::validation_refused(crate::PluginReason::ProxyConfigurationNotFound, "Proxy configuration was not found."))?;
         if !config.is_enabled {
-            return Err(AppError::validation_refused(crate::error_reasons::plugins::PROXY_DISABLED_DOWNLOAD_CLIENT, "Proxy is disabled for this download client."));
+            return Err(AppError::validation_refused(crate::PluginReason::ProxyDisabledDownloadClient, "Proxy is disabled for this download client."));
         }
         Ok(Some(config))
     }
@@ -175,7 +191,7 @@ impl AppUseCase {
             .download_client_plugin_provider
             .available()
             .ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::plugins::TEST_CONNECTION_UNSUPPORTED, format!(
+                AppError::validation_refused(crate::PluginReason::TestConnectionUnsupported, format!(
                     "test connection is not supported for client type '{}'",
                     client_type.trim()
                 ))
@@ -186,12 +202,12 @@ impl AppUseCase {
         let config_json = if config_json.is_empty() {
             "{}".to_string()
         } else {
-            serde_json::to_string(
-                &serde_json::from_str::<serde_json::Value>(config_json).map_err(|error| {
-                    AppError::validation_refused(crate::error_reasons::plugins::CLIENT_CONFIG_JSON_INVALID, format!("invalid client config_json: {error}"))
+            scryer_codec::json::to_string(
+                &scryer_codec::json::from_str::<serde_json::Value>(config_json).map_err(|error| {
+                    AppError::validation_refused(crate::PluginReason::ClientConfigJsonInvalid, format!("invalid client config_json: {error}"))
                 })?,
             )
-            .map_err(|error| AppError::validation_refused(crate::error_reasons::plugins::CLIENT_CONFIG_JSON_INVALID, format!("invalid client config_json: {error}")))?
+            .map_err(|error| AppError::validation_refused(crate::PluginReason::ClientConfigJsonInvalid, format!("invalid client config_json: {error}")))?
         };
 
         let now = chrono::Utc::now();
@@ -212,7 +228,7 @@ impl AppUseCase {
         let client = provider
             .client_for_config_with_proxy(&config, proxy_config)
             .ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::plugins::TEST_CONNECTION_UNSUPPORTED, format!(
+                AppError::validation_refused(crate::PluginReason::TestConnectionUnsupported, format!(
                     "test connection is not supported for client type '{client_type}'"
                 ))
             })?;
@@ -254,7 +270,7 @@ fn map_native_download_client_test_error(error: AppError) -> AppError {
                 other => other.to_string(),
             };
             AppError::validation_refused(
-                crate::error_reasons::integration::DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED,
+                crate::IntegrationReason::DownloadClientConnectionTestFailed,
                 crate::url_redaction::redact_url_credentials(&format!(
                     "download client connection test failed: {message}"
                 )),

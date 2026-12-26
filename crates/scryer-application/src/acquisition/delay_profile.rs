@@ -1,8 +1,9 @@
-use crate::DownloadSourceKind;
+use crate::{AppError, DownloadSourceKind};
 use chrono::{DateTime, Utc};
-use scryer_domain::MediaFacet;
+use scryer_domain::{MediaFacet, StoredFacets};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
+use thiserror::Error;
 
 /// The settings key delay profiles were stored under before they moved to
 /// their own tables. It is still the key `settings_changed` events carry when
@@ -110,8 +111,9 @@ pub struct DelayProfile {
     pub enable_torrent: bool,
     #[serde(default)]
     pub bypass_if_highest_quality: bool,
+    /// Empty applies to every facet.
     #[serde(default)]
-    pub applies_to_facets: Vec<String>,
+    pub applies_to_facets: StoredFacets,
     #[serde(default)]
     pub tags: Vec<String>,
     /// Libraries this profile is limited to. Empty applies to every library.
@@ -137,7 +139,7 @@ impl Default for DelayProfile {
             enable_usenet: true,
             enable_torrent: true,
             bypass_if_highest_quality: false,
-            applies_to_facets: Vec::new(),
+            applies_to_facets: StoredFacets::default(),
             tags: Vec::new(),
             library_ids: Vec::new(),
             priority: 0,
@@ -154,12 +156,61 @@ fn default_preferred_protocol() -> PreferredProtocol {
     PreferredProtocol::Usenet
 }
 
-pub fn parse_delay_profile_catalog(raw_json: &str) -> Result<Vec<DelayProfile>, serde_json::Error> {
-    serde_json::from_str::<Vec<DelayProfile>>(raw_json)
+pub fn parse_delay_profile_catalog(
+    raw_json: &str,
+) -> Result<Vec<DelayProfile>, scryer_codec::json::JsonError> {
+    scryer_codec::json::from_str::<Vec<DelayProfile>>(raw_json)
 }
 
-/// Trim the id and name, keep only valid facets in their canonical spelling,
-/// and drop blank or repeated tags and library ids.
+/// Why a delay profile change was refused.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DelayProfileRefusal {
+    /// A submitted facet list names a facet Scryer does not know.
+    FacetInvalid,
+    /// None of the profile's stored facets can be read, so it cannot be
+    /// enabled until facets are chosen for it.
+    FacetsUnreadable,
+}
+
+impl DelayProfileRefusal {
+    pub const ALL: &'static [Self] = &[Self::FacetInvalid, Self::FacetsUnreadable];
+
+    /// The stable code clients read.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::FacetInvalid => "SETTINGS_DELAY_PROFILE_FACET_INVALID",
+            Self::FacetsUnreadable => "SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE",
+        }
+    }
+
+    /// The refusal a code names, or `None` for a code this build does not know.
+    pub fn parse(code: &str) -> Option<Self> {
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|refusal| refusal.code() == code)
+    }
+
+    const fn message(self) -> &'static str {
+        match self {
+            Self::FacetInvalid => "a delay profile's facets must be movie, series or anime",
+            Self::FacetsUnreadable => {
+                "none of the facets this delay profile is limited to can be read; choose its facets first"
+            }
+        }
+    }
+
+    pub(crate) fn into_app_error(self) -> AppError {
+        AppError::validation_refused(self.code(), self.message())
+    }
+}
+
+/// Trim the id and name, keep each facet once in its canonical spelling, and
+/// drop blank or repeated tags and library ids.
+///
+/// A facet this build cannot read is kept: it matches nothing (see
+/// [`DelayProfile::facets_unreadable`]), and dropping it could leave an empty
+/// list, which means every facet.
 pub fn normalize_delay_profile(mut profile: DelayProfile) -> DelayProfile {
     profile.id = profile.id.trim().to_string();
     profile.name = profile.name.trim().to_string();
@@ -168,8 +219,7 @@ pub fn normalize_delay_profile(mut profile: DelayProfile) -> DelayProfile {
     profile.applies_to_facets = profile
         .applies_to_facets
         .into_iter()
-        .filter_map(|facet| MediaFacet::parse(&facet).map(|parsed| parsed.as_str().to_string()))
-        .filter(|facet| seen_facets.insert(facet.clone()))
+        .filter(|entry| seen_facets.insert(entry.clone()))
         .collect();
 
     let mut seen_tags = HashSet::new();
@@ -193,59 +243,68 @@ pub fn normalize_delay_profile(mut profile: DelayProfile) -> DelayProfile {
     profile
 }
 
-pub fn validate_delay_profile_catalog(profiles: &[DelayProfile]) -> Result<(), String> {
+/// Why a set of delay profiles cannot be used. Each variant but the first
+/// holds the id of the profile at fault.
+#[derive(Clone, Debug, PartialEq, Eq, Error)]
+pub enum DelayProfileCatalogError {
+    #[error("delay profile id is required")]
+    IdRequired,
+    #[error("duplicate delay profile id '{0}'")]
+    IdDuplicated(String),
+    #[error("delay profile '{0}' must have a name")]
+    NameRequired(String),
+    #[error("delay profile '{0}' has a negative usenet delay")]
+    UsenetDelayNegative(String),
+    #[error("delay profile '{0}' has a negative torrent delay")]
+    TorrentDelayNegative(String),
+    #[error("delay profile '{0}' has a negative minimum usenet age")]
+    MinimumAgeNegative(String),
+    #[error("delay profile '{0}' must enable at least one protocol")]
+    NoProtocolEnabled(String),
+    #[error("delay profile '{0}' has a negative bypass score threshold")]
+    BypassScoreThresholdNegative(String),
+}
+
+pub fn validate_delay_profile_catalog(
+    profiles: &[DelayProfile],
+) -> Result<(), DelayProfileCatalogError> {
     let mut ids = HashSet::new();
 
     for profile in profiles {
         if profile.id.trim().is_empty() {
-            return Err("delay profile id is required".to_string());
+            return Err(DelayProfileCatalogError::IdRequired);
         }
         if !ids.insert(profile.id.to_ascii_lowercase()) {
-            return Err(format!("duplicate delay profile id '{}'", profile.id));
+            return Err(DelayProfileCatalogError::IdDuplicated(profile.id.clone()));
         }
         if profile.name.trim().is_empty() {
-            return Err(format!("delay profile '{}' must have a name", profile.id));
+            return Err(DelayProfileCatalogError::NameRequired(profile.id.clone()));
         }
         if profile.usenet_delay_minutes < 0 {
-            return Err(format!(
-                "delay profile '{}' has a negative usenet delay",
-                profile.id
+            return Err(DelayProfileCatalogError::UsenetDelayNegative(
+                profile.id.clone(),
             ));
         }
         if profile.torrent_delay_minutes < 0 {
-            return Err(format!(
-                "delay profile '{}' has a negative torrent delay",
-                profile.id
+            return Err(DelayProfileCatalogError::TorrentDelayNegative(
+                profile.id.clone(),
             ));
         }
         if profile.min_age_minutes < 0 {
-            return Err(format!(
-                "delay profile '{}' has a negative minimum usenet age",
-                profile.id
+            return Err(DelayProfileCatalogError::MinimumAgeNegative(
+                profile.id.clone(),
             ));
         }
         if !profile.enable_usenet && !profile.enable_torrent {
-            return Err(format!(
-                "delay profile '{}' must enable at least one protocol",
-                profile.id
+            return Err(DelayProfileCatalogError::NoProtocolEnabled(
+                profile.id.clone(),
             ));
         }
         if let Some(threshold) = profile.bypass_score_threshold
             && threshold < 0
         {
-            return Err(format!(
-                "delay profile '{}' has a negative bypass score threshold",
-                profile.id
-            ));
-        }
-        if let Some(invalid_facet) = profile
-            .applies_to_facets
-            .iter()
-            .find(|facet| MediaFacet::parse(facet).is_none())
-        {
-            return Err(format!(
-                "delay profile '{}' has an invalid facet '{}'",
-                profile.id, invalid_facet
+            return Err(DelayProfileCatalogError::BypassScoreThresholdNegative(
+                profile.id.clone(),
             ));
         }
     }
@@ -259,7 +318,10 @@ pub fn validate_delay_profile_catalog(profiles: &[DelayProfile]) -> Result<(), S
 /// Profiles are evaluated in `priority ASC` order. A profile matches if:
 /// 1. It is enabled.
 /// 2. Its `tags` overlap with the title's tags, OR it has no tags (catch-all).
+///    Callers pass [`scryer_domain::Title::legacy_tag_bag`]: a profile naming
+///    a reserved settings entry keeps matching the titles that hold it.
 /// 3. Its `applies_to_facets` contains the title's facet, OR it has no facet filter.
+///    A list whose entries are all unknown is a filter no title passes.
 /// 4. Its `library_ids` contains the title's library, OR it has no library filter.
 ///
 /// Returns `None` if no profile matches — caller should grab immediately.
@@ -279,13 +341,7 @@ pub fn resolve_delay_profile<'a>(
         }
 
         // Check facet filter
-        if !profile.applies_to_facets.is_empty()
-            && !profile
-                .applies_to_facets
-                .iter()
-                .filter_map(|value| MediaFacet::parse(value))
-                .any(|profile_facet| profile_facet == *facet)
-        {
+        if !profile.applies_to_facets.is_empty_or_names(facet) {
             continue;
         }
 
@@ -384,6 +440,17 @@ pub(crate) fn grab_time_delay_decision_with_context(
 }
 
 impl DelayProfile {
+    /// Whether the profile is limited to facets this build knows none of. It
+    /// then applies to no title. An empty list limits nothing.
+    pub fn facets_unreadable(&self) -> bool {
+        self.applies_to_facets.unreadable()
+    }
+
+    /// Whether the profile is on and can match a title at all.
+    pub fn is_effective(&self) -> bool {
+        self.enabled && !self.facets_unreadable()
+    }
+
     /// Get the delay in minutes for the given source kind's protocol.
     pub fn get_protocol_delay(&self, source_kind: Option<DownloadSourceKind>) -> i64 {
         if is_usenet_source(source_kind) {
@@ -604,7 +671,7 @@ mod tests {
             enable_usenet: true,
             enable_torrent: true,
             bypass_if_highest_quality: false,
-            applies_to_facets: vec![],
+            applies_to_facets: StoredFacets::default(),
             tags: vec![],
             library_ids: vec![],
             priority,
@@ -638,7 +705,7 @@ mod tests {
     #[test]
     fn facet_filter_excludes() {
         let mut profile = make_profile("movies-only", 10, 360, 360);
-        profile.applies_to_facets = vec!["movie".to_string()];
+        profile.applies_to_facets = StoredFacets::read(["movie"]);
         let profiles = vec![profile];
         let result = resolve_delay_profile(&profiles, &[], &MediaFacet::Series, LIBRARY);
         assert!(result.is_none());
@@ -647,7 +714,7 @@ mod tests {
     #[test]
     fn facet_filter_includes() {
         let mut profile = make_profile("movies-only", 10, 360, 360);
-        profile.applies_to_facets = vec!["movie".to_string()];
+        profile.applies_to_facets = StoredFacets::read(["movie"]);
         let profiles = vec![profile];
         let result = resolve_delay_profile(&profiles, &[], &MediaFacet::Movie, LIBRARY);
         assert_eq!(result.unwrap().id, "movies-only");
@@ -720,7 +787,7 @@ mod tests {
     fn library_filter_combines_with_facet_and_tags() {
         let mut profile = make_profile("scoped", 10, 360, 360);
         profile.library_ids = vec![LIBRARY.to_string()];
-        profile.applies_to_facets = vec!["movie".to_string()];
+        profile.applies_to_facets = StoredFacets::read(["movie"]);
         profile.tags = vec!["4k".to_string()];
         let profiles = vec![profile];
         let tags = ["4k".to_string()];
@@ -729,6 +796,40 @@ mod tests {
         assert!(resolve_delay_profile(&profiles, &tags, &MediaFacet::Series, LIBRARY).is_none());
         assert!(
             resolve_delay_profile(&profiles, &tags, &MediaFacet::Movie, "library-other").is_none()
+        );
+    }
+
+    #[test]
+    fn refusal_codes_are_distinct_prefixed_and_read_back() {
+        let codes: HashSet<_> = DelayProfileRefusal::ALL
+            .iter()
+            .map(|it| it.code())
+            .collect();
+        assert_eq!(codes.len(), DelayProfileRefusal::ALL.len());
+        for refusal in DelayProfileRefusal::ALL {
+            assert!(refusal.code().starts_with("SETTINGS_DELAY_PROFILE_"));
+            assert_eq!(DelayProfileRefusal::parse(refusal.code()), Some(*refusal));
+        }
+        assert_eq!(DelayProfileRefusal::parse("SETTINGS_SOMETHING_ELSE"), None);
+    }
+
+    #[test]
+    fn unknown_facets_never_widen_a_profile() {
+        let matched = |facets: &[&str]| {
+            let mut profile = make_profile("p1", 0, 60, 60);
+            profile.applies_to_facets = StoredFacets::read(facets.iter().copied());
+            let profiles = [normalize_delay_profile(profile)];
+            [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
+                .into_iter()
+                .filter(|facet| resolve_delay_profile(&profiles, &[], facet, LIBRARY).is_some())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(matched(&["unknown"]), []);
+        assert_eq!(matched(&["unknown", "", "unknown"]), []);
+        assert_eq!(matched(&["unknown", "Series"]), [MediaFacet::Series]);
+        assert_eq!(
+            matched(&[]),
+            [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
         );
     }
 
@@ -813,7 +914,7 @@ mod tests {
     #[test]
     fn resolve_profile_accepts_series_facet_value() {
         let mut profile = make_profile("series", 10, 60, 360);
-        profile.applies_to_facets = vec!["series".to_string()];
+        profile.applies_to_facets = StoredFacets::read(["series"]);
         let profiles = vec![profile];
 
         let result = resolve_delay_profile(&profiles, &[], &MediaFacet::Series, LIBRARY);
@@ -1120,12 +1221,14 @@ mod tests {
         assert!(validate_delay_profile_catalog(&profiles).is_err());
     }
 
+    /// A stored facet this build does not know is dealt with by its own profile:
+    /// it does not make the other profiles invalid.
     #[test]
-    fn validation_rejects_invalid_facet() {
+    fn validation_accepts_a_stored_unknown_facet() {
         let mut profile = make_profile("bad", 10, 60, 60);
-        profile.applies_to_facets = vec!["documentary".to_string()];
+        profile.applies_to_facets = StoredFacets::read(["documentary"]);
         let profiles = vec![profile];
-        assert!(validate_delay_profile_catalog(&profiles).is_err());
+        assert!(validate_delay_profile_catalog(&profiles).is_ok());
     }
 
     #[test]
@@ -1135,5 +1238,49 @@ mod tests {
         profile.enable_torrent = false;
 
         assert!(validate_delay_profile_catalog(&[profile]).is_err());
+    }
+
+    #[test]
+    fn a_catalog_error_names_the_profile_at_fault() {
+        let refused = |edit: fn(&mut DelayProfile)| {
+            let mut profile = make_profile("faulty", 10, 60, 60);
+            edit(&mut profile);
+            validate_delay_profile_catalog(&[profile])
+                .unwrap_err()
+                .to_string()
+        };
+        for (error, expected) in [
+            (refused(|it| it.id.clear()), "delay profile id is required"),
+            (
+                refused(|it| it.name.clear()),
+                "delay profile 'faulty' must have a name",
+            ),
+            (
+                refused(|it| it.usenet_delay_minutes = -1),
+                "delay profile 'faulty' has a negative usenet delay",
+            ),
+            (
+                refused(|it| it.torrent_delay_minutes = -1),
+                "delay profile 'faulty' has a negative torrent delay",
+            ),
+            (
+                refused(|it| it.min_age_minutes = -1),
+                "delay profile 'faulty' has a negative minimum usenet age",
+            ),
+            (
+                refused(|it| it.bypass_score_threshold = Some(-1)),
+                "delay profile 'faulty' has a negative bypass score threshold",
+            ),
+        ] {
+            assert_eq!(error, expected);
+        }
+        let twins = [
+            make_profile("twin", 10, 60, 60),
+            make_profile("twin", 20, 60, 60),
+        ];
+        assert_eq!(
+            validate_delay_profile_catalog(&twins),
+            Err(DelayProfileCatalogError::IdDuplicated("twin".to_string()))
+        );
     }
 }

@@ -1,3 +1,4 @@
+import { Hint } from "@/components/common/hint";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { ConvergenceState, RecencyLane } from "@/lib/types";
 
@@ -53,13 +54,13 @@ export function ConvergenceBadge({
   }
 
   return (
-    <span
+    <Hint
       className={`inline-block rounded px-2 py-0.5 text-xs font-medium ${className}`}
-      title={hint}
+      hint={hint}
       data-ui="wanted-convergence-badge"
       data-convergence-state={state}
     >
       {label}
-    </span>
+    </Hint>
   );
 }

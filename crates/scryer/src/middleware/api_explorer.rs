@@ -30,9 +30,9 @@ impl AccessMode {
 
     /// Shared with real credentials so the explorer follows the same RBAC policy.
     pub(super) fn restrict(self, user: &mut scryer_domain::User) {
-        user.authorization.actor_capabilities = ActorCapabilityMask::NONE;
-        if self == Self::OAuth {
-            user.authorization.app = AppPermissionMask::NONE;
+        match self {
+            Self::ApiKey => scryer_application::restrict_to_api_key_access(user),
+            Self::OAuth => scryer_application::restrict_to_oauth_access(user),
         }
     }
 }
@@ -113,9 +113,7 @@ pub(super) async fn validate_session(
     let current = app.load_user_for_auth_payload(&original.user).await?;
     require_access(app, &current).await?;
     // End subscriptions on permission changes rather than retaining old library grants.
-    if current.authorization.app != original.user.authorization.app
-        || current.authorization.libraries != original.user.authorization.libraries
-        || current.authorization.default_library != original.user.authorization.default_library
+    if !scryer_application::same_permissions(&current, &original.user)
         || current.login_status() != original.user.login_status()
         || (original.is_interactive_session()
             && app.current_actor_auth_session_version(&current).await?
@@ -199,7 +197,7 @@ mod tests {
     }
 
     async fn set_enabled(ctx: &TestContext, actor: &ResolvedActor, enabled: bool) {
-        let result = ctx.schema.execute(async_graphql::Request::new(format!(
+        let result = ctx.schema.execute(graphql_turbo::Request::new(format!(
             "mutation {{ updateGeneralSettings(input: {{apiExplorerEnabled: {enabled}}}) {{ apiExplorerEnabled }} }}"
         )).data(actor.user.clone()).data(AuthlessDefaultSession)).await;
         assert!(result.errors.is_empty(), "{:?}", result.errors);
@@ -236,7 +234,7 @@ mod tests {
                 .unwrap()
                 .api_explorer_enabled
         );
-        let denied = ctx.schema.execute(async_graphql::Request::new(
+        let denied = ctx.schema.execute(graphql_turbo::Request::new(
             "mutation { updateGeneralSettings(input: {apiExplorerEnabled: false}) { apiExplorerEnabled } }"
         ).data(ordinary.user.clone()).data(AuthlessDefaultSession)).await;
         assert!(!denied.errors.is_empty());
@@ -503,13 +501,8 @@ mod tests {
             .expect("disabling the explorer should end the session at its next recheck")
             .expect("revocation task");
         set_enabled(&ctx, &admin, true).await;
-        scryer_application::LibraryRepository::set_app_permission_mask_for_user(
-            &ctx.libraries,
-            &admin.user.id,
-            AppPermissionMask::NONE,
-        )
-        .await
-        .unwrap();
+        ctx.store_app_permissions(&admin.user.id, AppPermissionMask::NONE)
+            .await;
         assert!(validate_session(&ctx.app, &session).await.is_err());
     }
 }

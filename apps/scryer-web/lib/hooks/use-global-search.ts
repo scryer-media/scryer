@@ -42,6 +42,7 @@ import {
   QUALITY_PROFILE_INHERIT_VALUE,
   REQUEST_QUALITY_PROFILE_IDS_KEY,
   REQUIRED_AUDIO_LANGUAGES_KEY,
+  SERIES_MONITOR_SPECIALS_KEY,
 } from "@/lib/constants/settings";
 import {
   coerceProfileSetting,
@@ -55,6 +56,7 @@ import type { AuthUser } from "@/lib/hooks/use-auth";
 import {
   authorizationCacheSignature,
   APP_PERMISSIONS,
+  canViewQualityProfiles,
   hasAnyLibraryPermission,
   hasAppPermission,
   LIBRARY_PERMISSIONS,
@@ -121,7 +123,7 @@ export type CatalogAddFeedback = {
    */
   onViewInCatalog?: (titleId: string) => void;
   /** The new title's page, kept with the notification for later. */
-  titlePath?: (titleId: string) => string;
+  titlePath?: (titleId: string) => string | null;
 };
 
 export type MetadataCatalogRequestOptions = {
@@ -139,9 +141,14 @@ export type MetadataCatalogRequestOptions = {
   requestedPreferredAudioLanguages?: string[];
 };
 
-export type AnimeCatalogDefaults = {
-  /** Null until the instance's anime settings have been read. */
-  monitorSpecials: boolean | null;
+/** Each facet's "Monitor specials" setting, null until it has been read. */
+export type MonitorSpecialsByFacet = {
+  SERIES: boolean | null;
+  ANIME: boolean | null;
+};
+
+export type CatalogAddDefaults = {
+  monitorSpecials: MonitorSpecialsByFacet;
   interSeasonMovies: boolean;
 };
 
@@ -352,7 +359,7 @@ const EMPTY_QUERY_CATALOG_LIMIT = 12;
 
 type UseGlobalSearchArgs = {
   authenticatedUser: AuthUser;
-  queueFacet: Facet;
+  queueFacet: Facet | null;
   uiLanguage: LocaleCode;
 };
 
@@ -388,7 +395,7 @@ export interface UseGlobalSearchResult {
   ensureCatalogConfigReady: (facet: Facet) => Promise<void>;
   isCatalogConfigReady: (facet: Facet) => boolean;
   resolveDefaultQualityProfileIdForFacet: (facet: Facet) => string;
-  animeCatalogDefaults: AnimeCatalogDefaults;
+  catalogAddDefaults: CatalogAddDefaults;
   addMetadataSearchResultToCatalog: (
     result: MetadataTvdbSearchItem,
     facet: Facet,
@@ -407,8 +414,9 @@ export interface UseGlobalSearchResult {
   rootFoldersByFacet: Record<Facet, RootFolderOption[]>;
   librariesByFacet: Record<Facet, LibraryRecord[]>;
   requestableLibrariesByFacet: Record<Facet, LibraryRecord[]>;
-  queueFacet: Facet;
-  setQueueFacet: (value: Facet) => void;
+  /** The facet a manual add searches; null while no catalog is open. */
+  queueFacet: Facet | null;
+  setQueueFacet: (value: Facet | null) => void;
   catalogChangeSignal: number;
 }
 
@@ -593,6 +601,7 @@ export function useGlobalSearch({
     authenticatedUser,
     APP_PERMISSIONS.manageCatalogSettings,
   );
+  const canReadQualityProfiles = canViewQualityProfiles(authenticatedUser);
   const canViewCatalog = hasAnyLibraryPermission(
     authenticatedUser,
     LIBRARY_PERMISSIONS.view,
@@ -601,7 +610,7 @@ export function useGlobalSearch({
   // is one they cannot View, so the catalog merge cannot see it.
   const needsLibraryPresence =
     selectMetadataSearchQueryVariant(authenticatedUser) === "requester";
-  const [queueFacet, setQueueFacet] = useState<Facet>(initialQueueFacet);
+  const [queueFacet, setQueueFacet] = useState<Facet | null>(initialQueueFacet);
   const catalogChangeSignal = 0;
 
   const [globalSearch, setGlobalSearch] = useState("");
@@ -627,9 +636,9 @@ export function useGlobalSearch({
   const [globalQualityProfileId, setGlobalQualityProfileId] = useState<string>(
     QUALITY_PROFILE_INHERIT_VALUE,
   );
-  const [animeCatalogDefaults, setAnimeCatalogDefaults] =
-    useState<AnimeCatalogDefaults>({
-      monitorSpecials: null,
+  const [catalogAddDefaults, setCatalogAddDefaults] =
+    useState<CatalogAddDefaults>({
+      monitorSpecials: { SERIES: null, ANIME: null },
       interSeasonMovies: true,
     });
   const [categoryQualityProfileOverrides, setCategoryQualityProfileOverrides] =
@@ -715,10 +724,10 @@ export function useGlobalSearch({
 
   const resolveDefaultQualityProfileIdForFacet = useCallback(
     (facet: Facet) => {
-      const scopeId = facetById(facet)?.scopeId ?? "MOVIE";
-      const overrideProfileId = coerceProfileSetting(
-        categoryQualityProfileOverrides[scopeId],
-      );
+      const scopeId = facetById(facet)?.scopeId;
+      const overrideProfileId = scopeId
+        ? coerceProfileSetting(categoryQualityProfileOverrides[scopeId])
+        : null;
       if (
         overrideProfileId &&
         overrideProfileId !== QUALITY_PROFILE_INHERIT_VALUE &&
@@ -750,10 +759,10 @@ export function useGlobalSearch({
 
   const isCatalogConfigReady = useCallback(
     (facet: Facet) =>
-      visibleRequestableLibrariesByFacet[facet].length > 0 ||
+      (visibleRequestableLibrariesByFacet[facet] ?? []).length > 0 ||
       (catalogQualityProfileOptions.length > 0 &&
-        (visibleLibrariesByFacet[facet].length > 0 ||
-          rootFoldersByFacet[facet].length > 0)),
+        ((visibleLibrariesByFacet[facet] ?? []).length > 0 ||
+          (rootFoldersByFacet[facet] ?? []).length > 0)),
     [
       catalogQualityProfileOptions,
       visibleLibrariesByFacet,
@@ -763,6 +772,15 @@ export function useGlobalSearch({
   );
 
   const refreshCatalogQualityProfileState = useCallback(async () => {
+    // Without the quality profiles there is no library to add or request to
+    // either, so there is nothing to load and the server would refuse to.
+    if (!canReadQualityProfiles) {
+      setCatalogQualityProfileOptions([]);
+      catalogConfigLoadedRef.current = true;
+      setCatalogConfigAuthorizationSignature(catalogAuthorizationSignature);
+      return;
+    }
+
     const accessMode: CatalogConfigAccessMode = canManageTitle
       ? "manager"
       : "requester";
@@ -838,15 +856,21 @@ export function useGlobalSearch({
         );
 
         if (canManageTitle) {
-          const nextAnimeDefaults: AnimeCatalogDefaults = {
-            monitorSpecials: data.animeSettings?.monitorSpecials ?? false,
+          const nextAddDefaults: CatalogAddDefaults = {
+            monitorSpecials: {
+              SERIES: data.seriesSettings?.monitorSpecials ?? false,
+              ANIME: data.animeSettings?.monitorSpecials ?? false,
+            },
             interSeasonMovies: data.animeSettings?.interSeasonMovies ?? true,
           };
-          setAnimeCatalogDefaults((previous) =>
-            previous.monitorSpecials === nextAnimeDefaults.monitorSpecials &&
-            previous.interSeasonMovies === nextAnimeDefaults.interSeasonMovies
+          setCatalogAddDefaults((previous) =>
+            previous.monitorSpecials.SERIES ===
+              nextAddDefaults.monitorSpecials.SERIES &&
+            previous.monitorSpecials.ANIME ===
+              nextAddDefaults.monitorSpecials.ANIME &&
+            previous.interSeasonMovies === nextAddDefaults.interSeasonMovies
               ? previous
-              : nextAnimeDefaults,
+              : nextAddDefaults,
           );
 
           const nextRootFolders: Record<Facet, RootFolderOption[]> = {
@@ -954,6 +978,7 @@ export function useGlobalSearch({
   }, [
     canManageTitle,
     canReadCatalogSettings,
+    canReadQualityProfiles,
     catalogAuthorizationSignature,
     client,
     setGlobalStatus,
@@ -1010,6 +1035,7 @@ export function useGlobalSearch({
         ...FACET_REGISTRY.map((f) => f.rootFoldersKey),
         ...FACET_REGISTRY.map((f) => f.folderSettingKey),
         ANIME_MONITOR_SPECIALS_KEY,
+        SERIES_MONITOR_SPECIALS_KEY,
         ANIME_INTER_SEASON_MOVIES_KEY,
       ]),
     [],
@@ -1042,7 +1068,7 @@ export function useGlobalSearch({
         inCatalogMerge:
           canViewCatalog && isMetadataSearchResultInAnyCatalog(result),
         result,
-        requestableLibraries: visibleRequestableLibrariesByFacet[facet],
+        requestableLibraries: visibleRequestableLibrariesByFacet[facet] ?? [],
       }),
     [
       canViewCatalog,
@@ -1050,10 +1076,6 @@ export function useGlobalSearch({
       visibleRequestableLibrariesByFacet,
     ],
   );
-
-  const mapFacetToTvdbType = useCallback((facet: Facet) => {
-    return facetById(facet)?.tvdbSearchType ?? "series";
-  }, []);
 
   const resolveCatalogPosterUrl = useCallback(
     async (title: TitleRecord): Promise<TitleRecord> => {
@@ -1194,6 +1216,12 @@ export function useGlobalSearch({
 
   const runTvdbSearch = useCallback(
     async (query: string) => {
+      const searchType = queueFacet && facetById(queueFacet)?.tvdbSearchType;
+      if (!searchType) {
+        setGlobalStatus(t("status.facetRequired"));
+        setTvdbCandidates([]);
+        return [];
+      }
       setGlobalStatus(t("status.searchingTvdb", { query }));
       try {
         const { data: searchData, error: searchError } = await client
@@ -1203,7 +1231,7 @@ export function useGlobalSearch({
               : searchMetadataQuery,
             {
               query,
-              type: mapFacetToTvdbType(queueFacet),
+              type: searchType,
               limit: 12,
               language: metadataLanguageForUi(uiLanguage),
             },
@@ -1223,7 +1251,7 @@ export function useGlobalSearch({
               inCatalogMerge: isMetadataResultCataloged(catalogLookup, item),
               result: item,
               requestableLibraries:
-                visibleRequestableLibrariesByFacet[queueFacet],
+                visibleRequestableLibrariesByFacet[queueFacet] ?? [],
             }),
         );
         setTvdbCandidates(matches);
@@ -1246,7 +1274,6 @@ export function useGlobalSearch({
       client,
       canViewCatalog,
       lookupCatalogTitlesForMetadataResults,
-      mapFacetToTvdbType,
       needsLibraryPresence,
       queueFacet,
       setGlobalStatus,
@@ -1394,7 +1421,7 @@ export function useGlobalSearch({
           const animeResults = canViewCatalog
             ? filterCatalogedMetadataResults(rankedAnime, nextCatalogLookup)
             : rankedAnime;
-          // A TMDB-primary result has no TVDB id, so results are told apart
+          // A result TVDB does not have has no TVDB id, so results are told apart
           // by SMG id first; an empty key never joins the set, or every
           // TVDB-less series would be dropped as a duplicate of one anime.
           const animeIdentityKeys = new Set(
@@ -1982,7 +2009,7 @@ export function useGlobalSearch({
     ensureCatalogConfigReady,
     isCatalogConfigReady,
     resolveDefaultQualityProfileIdForFacet,
-    animeCatalogDefaults,
+    catalogAddDefaults,
     addMetadataSearchResultToCatalog,
     requestMetadataSearchResult,
     isMetadataSearchResultInCatalog,

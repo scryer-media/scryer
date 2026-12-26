@@ -18,6 +18,8 @@ mutation CreateIndexer($input: CreateIndexerConfigInput!) {
     maxQueriesPerMinute
     maxRequestsPerMonth
     maxGrabsPerMonth
+    maxRequestsPerDay
+    maxGrabsPerDay
     storedSecretKeys
     lastHealthStatus
     lastErrorAt

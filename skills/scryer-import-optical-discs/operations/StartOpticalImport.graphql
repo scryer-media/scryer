@@ -1,0 +1,12 @@
+# Queue the read of an inspected disc for a library title. Needs the
+# operator's yes. Check it with OpticalStartCheck first. Variables:
+# {"importId": "...", "titleId": "...", "copyMode": "WHOLE_DISC",
+# "titles": [{"discTitleId": "...", "episodeIds": []}], where a "discTitleId"
+# may be a run of a title's chapters, such as "1.6-10", when the whole disc is read,
+# "answers": {"acceptUnvouched": false, "existingFiles": null}}. To read the
+# chosen titles alone: "copyMode": "SELECTED_TITLES". existingFiles is
+# "REPLACE", "KEEP" or null. Add
+# "qualityProfileId" only to copy with another profile than the title's own.
+mutation StartOpticalImport($importId: ID!, $titleId: ID!, $qualityProfileId: ID, $copyMode: OpticalCopyMode, $titles: [OpticalSelectedTitleInput!], $answers: OpticalImportAnswersInput) {
+  startOpticalImport(importId: $importId, titleId: $titleId, qualityProfileId: $qualityProfileId, copyMode: $copyMode, titles: $titles, answers: $answers)
+}

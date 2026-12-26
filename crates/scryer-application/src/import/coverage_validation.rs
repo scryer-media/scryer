@@ -1,5 +1,5 @@
 use crate::acquisition_coverage::{self, ReleaseCoverage};
-use scryer_domain::{Episode, MediaFacet, Title};
+use scryer_domain::{Episode, Title};
 
 pub(crate) const COVERAGE_RUNTIME_MISMATCH_CODE: &str = "coverage_runtime_mismatch";
 
@@ -51,7 +51,7 @@ pub(crate) fn validate_broad_episode_coverage(
     target_episodes: &[Episode],
     accepted: &crate::post_download_gate::ImportedFileAcceptance,
 ) -> Result<(), CoverageValidationIssue> {
-    if title.facet == MediaFacet::Anime
+    if !crate::facet_definition(&title.facet).checks_episode_runtime_coverage
         || accepted.scan_error.is_some()
         || target_episodes.is_empty()
     {
@@ -269,10 +269,12 @@ where
 mod tests {
     use super::*;
     use chrono::Utc;
-    use scryer_domain::{EpisodeType, Title};
+    use scryer_domain::{EpisodeType, MediaFacet, Title};
 
     fn title(facet: MediaFacet) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-1".to_string(),
             name: "Coverage Show".to_string(),
             library_id: scryer_domain::default_library_id_for_facet(&facet),

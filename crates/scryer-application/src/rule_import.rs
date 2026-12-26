@@ -7,17 +7,19 @@
 //! it finishes. `plan` turns the fetched data into one planned item per source
 //! object. `save` writes each planned item and records its outcome in the run's
 //! per-item report, which survives a restart.
+use crate::arr_custom_format::ArrCustomFormat;
 use crate::external_import::{
     ArrQualityProfileFormatScores, ExternalArrClient, ExternalMaintainerrClient,
     RULE_IMPORT_ARR_MAX_RESPONSE_BYTES,
+};
+use crate::lifecycle_rules::maintainerr::{
+    ArrKind, MaintainerrArrProfiles, MaintainerrCatalogue, MaintainerrRuleGroups,
 };
 use crate::{
     AppError, AppResult, AppUseCase, JobKey, JobRun, JobRunRecord, JobRunStatus, JobTriggerSource,
 };
 use scryer_domain::{AppPermission, Id, User};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
-use std::collections::BTreeSet;
 use tokio::sync::Mutex;
 
 pub mod refusal {
@@ -174,8 +176,8 @@ impl std::fmt::Debug for RuleImportConnection {
 pub struct FetchedArrRules {
     pub app_name: String,
     pub version: String,
-    /// `GET /api/v3/customformat`, unchanged.
-    pub custom_formats: Vec<Value>,
+    /// `GET /api/v3/customformat`, each format as read.
+    pub custom_formats: Vec<ArrCustomFormat>,
     /// Each quality profile with the score it gives every custom format.
     pub quality_profiles: Vec<ArrQualityProfileFormatScores>,
 }
@@ -184,14 +186,14 @@ pub struct FetchedArrRules {
 #[derive(Clone, Debug)]
 pub struct FetchedMaintainerrRules {
     pub version: String,
-    /// `GET /api/rules`: rule groups with their rules, unchanged.
-    pub rule_groups: Vec<Value>,
+    /// `GET /api/rules`: rule groups with their rules.
+    pub rule_groups: MaintainerrRuleGroups,
     /// `GET /api/rules/constants`.
-    pub constants: Value,
+    pub constants: MaintainerrCatalogue,
     /// Quality profiles per Radarr settings id the rule groups name.
-    pub radarr_profiles: Vec<(i64, Value)>,
+    pub radarr_profiles: Vec<(i64, MaintainerrArrProfiles)>,
     /// Quality profiles per Sonarr settings id the rule groups name.
-    pub sonarr_profiles: Vec<(i64, Value)>,
+    pub sonarr_profiles: Vec<(i64, MaintainerrArrProfiles)>,
 }
 
 /// Everything one fetch read. It lives in memory for the run only.
@@ -210,7 +212,100 @@ pub struct RuleImportFact {
     pub code: String,
     pub message: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub details: Option<Value>,
+    pub details: Option<RuleImportFactDetails>,
+}
+
+/// The values one fact carries. Each kind of fact sets its own members and
+/// leaves the rest absent; a member a fact reports as unknown is written as
+/// `null`, so the stored and wire form is the one earlier releases wrote.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RuleImportFactDetails {
+    /// A translator diagnostic's severity.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub severity: Option<RuleImportFactSeverity>,
+    /// Where in the pasted document a custom-format diagnostic points.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::present_or_null"
+    )]
+    pub location: Option<Option<String>>,
+    /// The custom-format specification a diagnostic is about.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::present_or_null"
+    )]
+    pub specification_index: Option<Option<usize>>,
+    /// The Maintainerr rule a diagnostic is about.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::present_or_null"
+    )]
+    pub rule_index: Option<Option<usize>>,
+    /// The application whose quality profiles a fact is about.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub application: Option<RuleImportApplication>,
+    /// How many profile sources the rule groups name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub count: Option<usize>,
+    /// How many profile sources one import reads.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<usize>,
+    /// The Maintainerr settings id whose profiles could not be read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub settings_id: Option<i64>,
+    /// The reason code of the failed profile read, when it carried one.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::present_or_null"
+    )]
+    pub source_reason: Option<Option<String>>,
+    /// Profile names the source uses that match no Scryer profile.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unmatched_profiles: Option<Vec<String>>,
+    /// Profile names the source repeats with different scores.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duplicate_profiles: Option<Vec<String>>,
+    /// The score each source profile gives the format.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scores: Option<Vec<RuleImportProfileScore>>,
+}
+
+/// A translator diagnostic's severity, as its wire string.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum RuleImportFactSeverity {
+    Error,
+    Warning,
+    Info,
+}
+
+/// The *arr application a profile fact names, as its wire string.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RuleImportApplication {
+    Radarr,
+    Sonarr,
+}
+
+impl From<ArrKind> for RuleImportApplication {
+    fn from(kind: ArrKind) -> Self {
+        match kind {
+            ArrKind::Radarr => Self::Radarr,
+            ArrKind::Sonarr => Self::Sonarr,
+        }
+    }
+}
+
+/// One source profile's score for a format.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RuleImportProfileScore {
+    pub profile: String,
+    pub score: i32,
 }
 
 impl RuleImportFact {
@@ -222,7 +317,7 @@ impl RuleImportFact {
         }
     }
 
-    pub fn with_details(mut self, details: Value) -> Self {
+    pub fn with_details(mut self, details: RuleImportFactDetails) -> Self {
         self.details = Some(details);
         self
     }
@@ -502,12 +597,19 @@ async fn fetch_maintainerr(
     let version = client.test_connection().await?;
     let rule_groups = client.list_rule_groups().await?;
     let constants = client.rule_constants().await?;
-    let (radarr_ids, sonarr_ids) = maintainerr_profile_sources(&rule_groups);
     let mut radarr_profiles = Vec::new();
     let mut sonarr_profiles = Vec::new();
-    for (application, ids, profiles) in [
-        ("radarr", radarr_ids, &mut radarr_profiles),
-        ("sonarr", sonarr_ids, &mut sonarr_profiles),
+    for (kind, ids, profiles) in [
+        (
+            ArrKind::Radarr,
+            rule_groups.radarr_settings_ids(),
+            &mut radarr_profiles,
+        ),
+        (
+            ArrKind::Sonarr,
+            rule_groups.sonarr_settings_ids(),
+            &mut sonarr_profiles,
+        ),
     ] {
         if ids.len() > MAX_PROFILE_SOURCES {
             facts.push(
@@ -515,28 +617,29 @@ async fn fetch_maintainerr(
                     refusal::TOO_MANY_PROFILE_SOURCES,
                     "rule groups name more servers than one import reads profiles for",
                 )
-                .with_details(serde_json::json!({
-                    "application": application,
-                    "count": ids.len(),
-                    "limit": MAX_PROFILE_SOURCES,
-                })),
+                .with_details(RuleImportFactDetails {
+                    application: Some(kind.into()),
+                    count: Some(ids.len()),
+                    limit: Some(MAX_PROFILE_SOURCES),
+                    ..RuleImportFactDetails::default()
+                }),
             );
         }
-        for settings_id in ids.into_iter().take(MAX_PROFILE_SOURCES) {
-            let result = if application == "radarr" {
-                client.radarr_profiles(settings_id).await
-            } else {
-                client.sonarr_profiles(settings_id).await
+        for &settings_id in ids.iter().take(MAX_PROFILE_SOURCES) {
+            let result = match kind {
+                ArrKind::Radarr => client.radarr_profiles(settings_id).await,
+                ArrKind::Sonarr => client.sonarr_profiles(settings_id).await,
             };
             match result {
                 Ok(value) => profiles.push((settings_id, value)),
                 Err(error) if error.reason().is_some() => facts.push(
                     RuleImportFact::new(refusal::PROFILES_UNAVAILABLE, bounded_message(&error))
-                        .with_details(serde_json::json!({
-                            "application": application,
-                            "settingsId": settings_id,
-                            "sourceReason": error.reason(),
-                        })),
+                        .with_details(RuleImportFactDetails {
+                            application: Some(kind.into()),
+                            settings_id: Some(settings_id),
+                            source_reason: Some(error.reason().map(str::to_owned)),
+                            ..RuleImportFactDetails::default()
+                        }),
                 ),
                 Err(error) => return Err(error),
             }
@@ -552,24 +655,6 @@ async fn fetch_maintainerr(
         },
         facts,
     ))
-}
-
-/// Distinct Radarr and Sonarr settings ids the rule groups use. Maintainerr
-/// keeps them on the group's collection; newer versions repeat them on the group.
-fn maintainerr_profile_sources(groups: &[Value]) -> (BTreeSet<i64>, BTreeSet<i64>) {
-    let mut radarr = BTreeSet::new();
-    let mut sonarr = BTreeSet::new();
-    for group in groups {
-        for holder in [Some(group), group.get("collection")].into_iter().flatten() {
-            if let Some(id) = holder.get("radarrSettingsId").and_then(Value::as_i64) {
-                radarr.insert(id);
-            }
-            if let Some(id) = holder.get("sonarrSettingsId").and_then(Value::as_i64) {
-                sonarr.insert(id);
-            }
-        }
-    }
-    (radarr, sonarr)
 }
 
 /// Turns fetched data into one planned item per source object. A source whose
@@ -603,12 +688,12 @@ pub(crate) fn bounded_message(error: &AppError) -> String {
 }
 
 fn encode<T: Serialize>(value: &T) -> AppResult<String> {
-    serde_json::to_string(value)
+    scryer_codec::json::to_string(value)
         .map_err(|_| AppError::Repository("rule import state encoding failed".into()))
 }
 
 fn decode<T: serde::de::DeserializeOwned>(value: &str) -> AppResult<T> {
-    serde_json::from_str(value)
+    scryer_codec::json::from_str(value)
         .map_err(|_| AppError::Repository("rule import state is invalid".into()))
 }
 
@@ -622,7 +707,7 @@ fn apply_summary(run: &mut JobRunRecord, progress: &RuleImportProgress) {
         counts.skipped_exists,
         counts.failed
     ));
-    run.summary_json = serde_json::to_string(&counts).ok();
+    run.summary_json = scryer_codec::json::to_string(&counts).ok();
 }
 
 impl AppUseCase {
@@ -1266,8 +1351,12 @@ mod tests {
             &[RuleImportItemState::SavedNeedsReview],
         );
         report.items[0].facts.push(
-            RuleImportFact::new(refusal::ITEM_FAILED, "synthetic")
-                .with_details(serde_json::json!({"line": 1})),
+            RuleImportFact::new(refusal::ITEM_FAILED, "synthetic").with_details(
+                RuleImportFactDetails {
+                    count: Some(1),
+                    ..RuleImportFactDetails::default()
+                },
+            ),
         );
         report.counts = RuleImportCounts::of(&report.items);
         let value = serde_json::to_value(&report).expect("report json");
@@ -1275,10 +1364,54 @@ mod tests {
         assert_eq!(value["phase"], "FINISHED");
         assert_eq!(value["items"][0]["state"], "SAVED_NEEDS_REVIEW");
         assert_eq!(value["items"][0]["sourceName"], "Synthetic format 0");
-        assert_eq!(value["items"][0]["facts"][0]["details"]["line"], 1);
+        assert_eq!(
+            value["items"][0]["facts"][0]["details"],
+            serde_json::json!({"count": 1})
+        );
         assert_eq!(value["counts"]["savedNeedsReview"], 1);
         let back: RuleImportProgress = serde_json::from_value(value).expect("round trip");
         assert_eq!(back, report);
+    }
+
+    /// Every details shape 0.24.0 wrote, as the run report stored it. Each
+    /// reads into the typed details and writes back to the same bytes.
+    #[test]
+    fn details_written_by_0_24_0_read_and_write_back_byte_for_byte() {
+        let documents = [
+            r#"{"severity":"ERROR","location":"specifications[1].fields.value","specificationIndex":1}"#,
+            r#"{"severity":"WARNING","location":null,"specificationIndex":null}"#,
+            r#"{"severity":"INFO","location":null,"specificationIndex":0}"#,
+            r#"{"severity":"ERROR","ruleIndex":2}"#,
+            r#"{"severity":"WARNING","ruleIndex":null}"#,
+            r#"{"application":"radarr","count":9,"limit":8}"#,
+            r#"{"application":"sonarr","settingsId":2,"sourceReason":"EXTERNAL_IMPORT_SOURCE_UNREACHABLE"}"#,
+            r#"{"application":"radarr","settingsId":3,"sourceReason":null}"#,
+            r#"{"scores":[{"profile":"Sample Profile A","score":25},{"profile":"Sample Profile B","score":-10}]}"#,
+            r#"{"unmatchedProfiles":["Sample Profile B"],"duplicateProfiles":[],"scores":[{"profile":"Sample Profile A","score":0}]}"#,
+        ];
+        for document in documents {
+            let details: RuleImportFactDetails =
+                scryer_codec::json::from_str(document).expect(document);
+            assert_eq!(
+                scryer_codec::json::to_string(&details).expect("encode"),
+                document
+            );
+        }
+        let typed: RuleImportFactDetails =
+            scryer_codec::json::from_str(documents[6]).expect("read");
+        assert_eq!(
+            typed,
+            RuleImportFactDetails {
+                application: Some(RuleImportApplication::Sonarr),
+                settings_id: Some(2),
+                source_reason: Some(Some("EXTERNAL_IMPORT_SOURCE_UNREACHABLE".to_owned())),
+                ..RuleImportFactDetails::default()
+            }
+        );
+        let typed: RuleImportFactDetails =
+            scryer_codec::json::from_str(documents[1]).expect("read");
+        assert_eq!(typed.location, Some(None));
+        assert_eq!(typed.rule_index, None);
     }
 
     #[test]
@@ -1307,8 +1440,10 @@ mod tests {
     fn an_unreadable_maintainerr_export_is_refused_with_its_code() {
         let maintainerr = FetchedMaintainerrRules {
             version: "2.19.0".into(),
-            rule_groups: Vec::new(),
-            constants: Value::Null,
+            rule_groups: MaintainerrRuleGroups::from_body("[]")
+                .expect("valid JSON")
+                .expect("a list"),
+            constants: MaintainerrCatalogue::from_body("null").expect("valid JSON"),
             radarr_profiles: Vec::new(),
             sonarr_profiles: Vec::new(),
         };
@@ -1325,14 +1460,31 @@ mod tests {
 
     #[test]
     fn profile_sources_come_from_groups_and_their_collections() {
-        let groups = vec![
-            serde_json::json!({"id": 1, "collection": {"radarrSettingsId": 4, "sonarrSettingsId": null}}),
-            serde_json::json!({"id": 2, "sonarrSettingsId": 7, "collection": {"sonarrSettingsId": 7}}),
-            serde_json::json!({"id": 3, "radarrSettingsId": 4}),
-        ];
-        let (radarr, sonarr) = maintainerr_profile_sources(&groups);
-        assert_eq!(radarr.into_iter().collect::<Vec<_>>(), vec![4]);
-        assert_eq!(sonarr.into_iter().collect::<Vec<_>>(), vec![7]);
+        let groups = MaintainerrRuleGroups::from_body(
+            r#"[
+                {"id": 1, "collection": {"radarrSettingsId": 4, "sonarrSettingsId": null}},
+                {"id": 2, "sonarrSettingsId": 7, "collection": {"sonarrSettingsId": 7}},
+                {"id": 3, "radarrSettingsId": 4}
+            ]"#,
+        )
+        .expect("valid JSON")
+        .expect("a list");
+        assert_eq!(
+            groups
+                .radarr_settings_ids()
+                .iter()
+                .copied()
+                .collect::<Vec<_>>(),
+            vec![4]
+        );
+        assert_eq!(
+            groups
+                .sonarr_settings_ids()
+                .iter()
+                .copied()
+                .collect::<Vec<_>>(),
+            vec![7]
+        );
     }
 
     #[test]

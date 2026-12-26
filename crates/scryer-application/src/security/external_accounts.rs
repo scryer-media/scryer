@@ -104,7 +104,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::security::CONNECTION_NOT_CONFIGURED,
+                    crate::SecurityReason::ConnectionNotConfigured,
                     format!("{} connection is not configured", provider.as_str()),
                 )
             })?;
@@ -118,10 +118,17 @@ impl AppUseCase {
             scryer_domain::ExternalAccountProvider::Emby => {
                 scryer_domain::MediaServerProvider::Emby
             }
+            // The single sign-on provider is not a media server connection.
+            scryer_domain::ExternalAccountProvider::Oidc => {
+                return Err(AppError::validation_refused(
+                    crate::SecurityReason::ConnectionNotConfigured,
+                    "single sign-on accounts are not linked through a media server connection",
+                ));
+            }
         };
         if connection.provider != expected_provider {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::CONNECTION_NOT_CONFIGURED,
+                crate::SecurityReason::ConnectionNotConfigured,
                 format!(
                     "{} connection is not configured for external auth",
                     provider.as_str()
@@ -130,7 +137,7 @@ impl AppUseCase {
         }
         if !connection.enabled {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::CONNECTION_DISABLED,
+                crate::SecurityReason::ConnectionDisabled,
                 format!("{} connection is disabled", provider.as_str()),
             ));
         }
@@ -140,7 +147,7 @@ impl AppUseCase {
         };
         if !enabled {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::NOT_ENABLED,
+                crate::SecurityReason::NotEnabled,
                 format!(
                     "{} is not enabled for {}",
                     provider.as_str(),
@@ -155,7 +162,10 @@ impl AppUseCase {
         if provider == scryer_domain::ExternalAccountProvider::Plex
             && connection.machine_id.is_none()
         {
-            return Err(AppError::validation_refused(crate::error_reasons::security::PLEX_SERVER_DISCOVERY_REQUIRED_BEFORE_USING_PLEX_AUTH, "Plex server discovery is required before using Plex for auth"));
+            return Err(AppError::validation_refused(
+                crate::SecurityReason::PlexServerDiscoveryRequiredBeforeUsingPlexAuth,
+                "Plex server discovery is required before using Plex for auth",
+            ));
         }
         Ok(connection)
     }
@@ -167,10 +177,13 @@ impl AppUseCase {
         verified: &VerifiedExternalIdentity,
     ) -> AppResult<()> {
         if &verified.provider != expected_provider {
-            return Err(AppError::validation_refused(crate::error_reasons::security::VERIFIED_EXTERNAL_IDENTITY_PROVIDER_DID_NOT_MATCH_REQUESTED_PROVIDER, "verified external identity provider did not match the requested provider"));
+            return Err(AppError::validation_refused(
+                crate::SecurityReason::VerifiedExternalIdentityProviderDidNotMatchRequestedProvider,
+                "verified external identity provider did not match the requested provider",
+            ));
         }
         if verified.connection_id.trim() != expected_connection_id.trim() {
-            return Err(AppError::validation_refused(crate::error_reasons::security::VERIFIED_EXTERNAL_IDENTITY_CONNECTION_DID_NOT_MATCH_REQUESTED_CONNECTION, "verified external identity connection did not match the requested connection"
+            return Err(AppError::validation_refused(crate::SecurityReason::VerifiedExternalIdentityConnectionDidNotMatchRequestedConnection, "verified external identity connection did not match the requested connection"
                     ));
         }
         Ok(())
@@ -400,7 +413,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::security::USER_NOT_FOUND,
+                    crate::SecurityReason::UserNotFound,
                     format!("user {user_id}"),
                 )
             })?;
@@ -412,11 +425,11 @@ impl AppUseCase {
                     .map(str::trim)
                     .filter(|value| !value.is_empty())
                     .ok_or_else(|| {
-                        AppError::validation_refused(crate::error_reasons::security::JELLYFIN_INVITES_REQUIRE_SELECTING_JELLYFIN_USER_PICKER, "Jellyfin invites require selecting a Jellyfin user from the picker"
+                        AppError::validation_refused(crate::SecurityReason::JellyfinInvitesRequireSelectingJellyfinUserPicker, "Jellyfin invites require selecting a Jellyfin user from the picker"
                                 )
                     })?;
                 let api_key = connection.api_key.as_deref().ok_or_else(|| {
-                    AppError::validation_refused(crate::error_reasons::security::JELLYFIN_INVITE_API_KEY_REQUIRED, "Jellyfin invites require a saved Jellyfin API key so Scryer can resolve the immutable user id")
+                    AppError::validation_refused(crate::SecurityReason::JellyfinInviteApiKeyRequired, "Jellyfin invites require a saved Jellyfin API key so Scryer can resolve the immutable user id")
                 })?;
                 let user = self
                     .services
@@ -427,7 +440,10 @@ impl AppUseCase {
                     .into_iter()
                     .find(|user| user.id.eq_ignore_ascii_case(jellyfin_user_id))
                     .ok_or_else(|| {
-                        AppError::validation_refused(crate::error_reasons::security::SELECTED_JELLYFIN_USER_NOT_FOUND_CONFIGURED_SERVER, "selected Jellyfin user was not found on the configured server")
+                        AppError::validation_refused(
+                            crate::SecurityReason::SelectedJellyfinUserNotFoundConfiguredServer,
+                            "selected Jellyfin user was not found on the configured server",
+                        )
                     })?;
                 if self
                     .services
@@ -438,7 +454,7 @@ impl AppUseCase {
                     .is_some()
                 {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::security::JELLYFIN_ACCOUNT_ALREADY_LINKED_INVITED,
+                        crate::SecurityReason::JellyfinAccountAlreadyLinkedInvited,
                         "Jellyfin account is already linked or invited",
                     ));
                 }
@@ -455,10 +471,13 @@ impl AppUseCase {
                     .map(str::trim)
                     .filter(|value| !value.is_empty())
                     .ok_or_else(|| {
-                        AppError::validation_refused(crate::error_reasons::security::PLEX_INVITES_REQUIRE_SELECTING_PLEX_USER_PICKER, "Plex invites require selecting a Plex user from the picker")
+                        AppError::validation_refused(
+                            crate::SecurityReason::PlexInvitesRequireSelectingPlexUserPicker,
+                            "Plex invites require selecting a Plex user from the picker",
+                        )
                     })?;
                 let plex_auth_token = connection.api_key.as_deref().ok_or_else(|| {
-                    AppError::validation_refused(crate::error_reasons::security::PLEX_INVITE_TOKEN_REQUIRED, "Plex invites require a saved Plex token so Scryer can resolve the immutable user id")
+                    AppError::validation_refused(crate::SecurityReason::PlexInviteTokenRequired, "Plex invites require a saved Plex token so Scryer can resolve the immutable user id")
                 })?;
                 let user = self
                     .services
@@ -469,7 +488,10 @@ impl AppUseCase {
                     .into_iter()
                     .find(|user| user.id.eq_ignore_ascii_case(plex_user_id))
                     .ok_or_else(|| {
-                        AppError::validation_refused(crate::error_reasons::security::SELECTED_PLEX_USER_NOT_FOUND_CONFIGURED_ACCOUNT, "selected Plex user was not found on the configured account")
+                        AppError::validation_refused(
+                            crate::SecurityReason::SelectedPlexUserNotFoundConfiguredAccount,
+                            "selected Plex user was not found on the configured account",
+                        )
                     })?;
                 if self
                     .services
@@ -480,7 +502,7 @@ impl AppUseCase {
                     .is_some()
                 {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::security::PLEX_ACCOUNT_ALREADY_LINKED_INVITED,
+                        crate::SecurityReason::PlexAccountAlreadyLinkedInvited,
                         "Plex account is already linked or invited",
                     ));
                 }
@@ -497,10 +519,16 @@ impl AppUseCase {
                     .map(str::trim)
                     .filter(|value| !value.is_empty())
                     .ok_or_else(|| {
-                        AppError::validation_refused(crate::error_reasons::security::EMBY_INVITES_REQUIRE_SELECTING_EMBY_USER_PICKER, "Emby invites require selecting an Emby user from the picker")
+                        AppError::validation_refused(
+                            crate::SecurityReason::EmbyInvitesRequireSelectingEmbyUserPicker,
+                            "Emby invites require selecting an Emby user from the picker",
+                        )
                     })?;
                 let api_key = connection.api_key.as_deref().ok_or_else(|| {
-                    AppError::validation_refused(crate::error_reasons::security::EMBY_INVITES_REQUIRE_SAVED_INTEGRATION_API_KEY, "Emby invites require a saved integration API key")
+                    AppError::validation_refused(
+                        crate::SecurityReason::EmbyInvitesRequireSavedIntegrationApiKey,
+                        "Emby invites require a saved integration API key",
+                    )
                 })?;
                 let user = self
                     .services
@@ -516,7 +544,10 @@ impl AppUseCase {
                     .into_iter()
                     .find(|user| user.id.eq_ignore_ascii_case(emby_user_id))
                     .ok_or_else(|| {
-                        AppError::validation_refused(crate::error_reasons::security::SELECTED_EMBY_USER_NOT_FOUND_CONFIGURED_SERVER, "selected Emby user was not found on the configured server")
+                        AppError::validation_refused(
+                            crate::SecurityReason::SelectedEmbyUserNotFoundConfiguredServer,
+                            "selected Emby user was not found on the configured server",
+                        )
                     })?;
                 if self
                     .services
@@ -527,7 +558,7 @@ impl AppUseCase {
                     .is_some()
                 {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::security::EMBY_ACCOUNT_ALREADY_LINKED_INVITED,
+                        crate::SecurityReason::EmbyAccountAlreadyLinkedInvited,
                         "Emby account is already linked or invited",
                     ));
                 }
@@ -537,6 +568,13 @@ impl AppUseCase {
                     user.display_name,
                     user.avatar_url,
                 )
+            }
+            // Refused above: single sign-on uses claim links, not invites.
+            scryer_domain::ExternalAccountProvider::Oidc => {
+                return Err(AppError::validation_refused(
+                    crate::SecurityReason::ConnectionNotConfigured,
+                    "single sign-on accounts are not invited through a media server connection",
+                ));
             }
         };
 
@@ -627,13 +665,13 @@ impl AppUseCase {
             .await
             .map_err(|_| {
                 AppError::unauthorized_reason(
-                    crate::error_reasons::security::EMBY_SIGN_FAILED,
+                    crate::SecurityReason::EmbySignFailed,
                     "Emby sign-in failed",
                 )
             })?;
         if password.is_empty() && verified.remote_password_configured != Some(false) {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::EMBY_SIGN_FAILED,
+                crate::SecurityReason::EmbySignFailed,
                 "Emby sign-in failed",
             ));
         }
@@ -652,7 +690,7 @@ impl AppUseCase {
     ) -> AppResult<(VerifiedExternalIdentity, Option<String>)> {
         let server_id = connection.emby_server_id.as_deref().ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::security::EMBY_CONNECTION_NO_VERIFIED_SERVER_IDENTITY,
+                crate::SecurityReason::EmbyConnectionNoVerifiedServerIdentity,
                 "Emby connection has no verified server identity",
             )
         })?;
@@ -673,7 +711,7 @@ impl AppUseCase {
             EmbyConnectionMode::Connect => {
                 if !connection.emby_connect_enabled {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::security::EMBY_CONNECT_SIGN_DISABLED_CONNECTION,
+                        crate::SecurityReason::EmbyConnectSignDisabledConnection,
                         "Emby Connect sign-in is disabled for this connection",
                     ));
                 }
@@ -853,7 +891,7 @@ impl AppUseCase {
     ) -> AppResult<scryer_domain::UserExternalAccount> {
         if existing.user_id != actor.id {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::EXTERNAL_ACCOUNT_LINKED_ELSEWHERE,
+                crate::SecurityReason::ExternalAccountLinkedElsewhere,
                 "external account is already linked to another Scryer user",
             ));
         }
@@ -862,7 +900,7 @@ impl AppUseCase {
             scryer_domain::ExternalAccountStatus::Disabled
         ) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::EXTERNAL_ACCOUNT_DISABLED_INVALID,
+                crate::SecurityReason::ExternalAccountDisabledInvalid,
                 "external account is disabled and must be repaired by an administrator",
             ));
         }
@@ -893,7 +931,7 @@ impl AppUseCase {
         let canonical_jellyfin_user_id = crate::canonicalize_jellyfin_user_id(jellyfin_user_id)
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::security::JELLYFIN_USER_ID_INVALID,
+                    crate::SecurityReason::JellyfinUserIdInvalid,
                     "Jellyfin user ID is invalid",
                 )
             })?;
@@ -905,7 +943,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::unauthorized_reason(
-                    crate::error_reasons::security::OAUTH_GRANT_UNAVAILABLE,
+                    crate::SecurityReason::OauthGrantUnavailable,
                     "OAuth grant is unavailable",
                 )
             })?;
@@ -916,37 +954,37 @@ impl AppUseCase {
             || !crate::oauth::oauth_scope_has_jellyfin_link(&grant.scope)
         {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::OAUTH_GRANT_UNAVAILABLE,
+                crate::SecurityReason::OauthGrantUnavailable,
                 "OAuth grant is not eligible for Jellyfin linking",
             ));
         }
         let connection_id = grant.jellyfin_connection_id.clone().ok_or_else(|| {
             AppError::unauthorized_reason(
-                crate::error_reasons::security::OAUTH_GRANT_UNAVAILABLE,
+                crate::SecurityReason::OauthGrantUnavailable,
                 "OAuth grant is not eligible for Jellyfin linking",
             )
         })?;
         let external_url = grant.jellyfin_external_url.clone().ok_or_else(|| {
             AppError::unauthorized_reason(
-                crate::error_reasons::security::OAUTH_GRANT_UNAVAILABLE,
+                crate::SecurityReason::OauthGrantUnavailable,
                 "OAuth grant is not eligible for Jellyfin linking",
             )
         })?;
         let base_url = grant.jellyfin_base_url.clone().ok_or_else(|| {
             AppError::unauthorized_reason(
-                crate::error_reasons::security::OAUTH_GRANT_UNAVAILABLE,
+                crate::SecurityReason::OauthGrantUnavailable,
                 "OAuth grant is not eligible for Jellyfin linking",
             )
         })?;
         let api_key_hash = grant.jellyfin_api_key_hash.clone().ok_or_else(|| {
             AppError::unauthorized_reason(
-                crate::error_reasons::security::OAUTH_GRANT_UNAVAILABLE,
+                crate::SecurityReason::OauthGrantUnavailable,
                 "OAuth grant is not eligible for Jellyfin linking",
             )
         })?;
         let client = self.oauth_client_info(client_id).await?.ok_or_else(|| {
             AppError::unauthorized_reason(
-                crate::error_reasons::security::OAUTH_CLIENT_UNAVAILABLE,
+                crate::SecurityReason::OauthClientUnavailable,
                 "OAuth client is unavailable",
             )
         })?;
@@ -962,7 +1000,7 @@ impl AppUseCase {
             || grant.redirect_uri != expected_redirect
         {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::OAUTH_GRANT_UNAVAILABLE,
+                crate::SecurityReason::OauthGrantUnavailable,
                 "OAuth grant is not eligible for Jellyfin linking",
             ));
         }
@@ -974,7 +1012,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::unauthorized_reason(
-                    crate::error_reasons::security::JELLYFIN_CONNECTION_UNAVAILABLE,
+                    crate::SecurityReason::JellyfinConnectionUnavailable,
                     "Jellyfin connection is unavailable",
                 )
             })?;
@@ -989,7 +1027,7 @@ impl AppUseCase {
                 != Some(external_url.trim_end_matches('/'))
         {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::JELLYFIN_CONNECTION_UNAVAILABLE,
+                crate::SecurityReason::JellyfinConnectionUnavailable,
                 "Jellyfin connection is unavailable",
             ));
         }
@@ -999,13 +1037,13 @@ impl AppUseCase {
             .filter(|key| !key.trim().is_empty())
             .ok_or_else(|| {
                 AppError::unauthorized_reason(
-                    crate::error_reasons::security::JELLYFIN_CONNECTION_UNAVAILABLE,
+                    crate::SecurityReason::JellyfinConnectionUnavailable,
                     "Jellyfin connection is unavailable",
                 )
             })?;
         if self.oauth_token_hash("jellyfin_link_api_key", api_key) != api_key_hash {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::JELLYFIN_CONNECTION_AUTHORIZATION_CHANGED,
+                crate::SecurityReason::JellyfinConnectionAuthorizationChanged,
                 "Jellyfin connection authorization changed",
             ));
         }
@@ -1025,7 +1063,7 @@ impl AppUseCase {
             || verified.external_user_id != canonical_jellyfin_user_id
         {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::JELLYFIN_USER_VERIFICATION_FAILED,
+                crate::SecurityReason::JellyfinUserVerificationFailed,
                 "Jellyfin user verification failed",
             ));
         }
@@ -1039,13 +1077,13 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::unauthorized_reason(
-                    crate::error_reasons::security::OAUTH_GRANT_UNAVAILABLE,
+                    crate::SecurityReason::OauthGrantUnavailable,
                     "OAuth grant is unavailable",
                 )
             })?;
         let current_client = self.oauth_client_info(client_id).await?.ok_or_else(|| {
             AppError::unauthorized_reason(
-                crate::error_reasons::security::OAUTH_CLIENT_UNAVAILABLE,
+                crate::SecurityReason::OauthClientUnavailable,
                 "OAuth client is unavailable",
             )
         })?;
@@ -1057,7 +1095,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::unauthorized_reason(
-                    crate::error_reasons::security::JELLYFIN_CONNECTION_UNAVAILABLE,
+                    crate::SecurityReason::JellyfinConnectionUnavailable,
                     "Jellyfin connection is unavailable",
                 )
             })?;
@@ -1081,7 +1119,7 @@ impl AppUseCase {
             })
         {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::JELLYFIN_LINK_AUTHORIZATION_CHANGED,
+                crate::SecurityReason::JellyfinLinkAuthorizationChanged,
                 "Jellyfin link authorization changed",
             ));
         }
@@ -1089,10 +1127,20 @@ impl AppUseCase {
             .await
             .map_err(|error| match error {
                 error
-                    if matches!(error.validation_reason(),
-                        Some(crate::error_reasons::security::EXTERNAL_ACCOUNT_LINKED_ELSEWHERE | crate::error_reasons::security::EXTERNAL_ACCOUNT_IDENTITY_MISMATCH)) =>
+                    if matches!(
+                        error
+                            .validation_reason()
+                            .and_then(crate::SecurityReason::parse),
+                        Some(
+                            crate::SecurityReason::ExternalAccountLinkedElsewhere
+                                | crate::SecurityReason::ExternalAccountIdentityMismatch
+                        )
+                    ) =>
                 {
-                    AppError::validation_refused(crate::error_reasons::security::EXTERNAL_ACCOUNT_LINK_FAILED, "Jellyfin account could not be linked")
+                    AppError::validation_refused(
+                        crate::SecurityReason::ExternalAccountLinkFailed,
+                        "Jellyfin account could not be linked",
+                    )
                 }
                 other => other,
             })
@@ -1139,7 +1187,7 @@ impl AppUseCase {
         // whether it happens to be passwordless.
         if password.trim().is_empty() {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::JELLYFIN_CREDENTIALS_INVALID,
+                crate::SecurityReason::JellyfinCredentialsInvalid,
                 "invalid Jellyfin credentials",
             ));
         }
@@ -1161,7 +1209,7 @@ impl AppUseCase {
         // passwordless.
         if verified.remote_password_configured == Some(false) {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::JELLYFIN_CREDENTIALS_INVALID,
+                crate::SecurityReason::JellyfinCredentialsInvalid,
                 "invalid Jellyfin credentials",
             ));
         }
@@ -1179,7 +1227,7 @@ impl AppUseCase {
     ) -> AppResult<(User, Option<String>)> {
         if password.is_empty() {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::EMBY_SIGN_FAILED,
+                crate::SecurityReason::EmbySignFailed,
                 "Emby sign-in failed",
             ));
         }
@@ -1193,13 +1241,13 @@ impl AppUseCase {
             .await
             .map_err(|_| {
                 AppError::unauthorized_reason(
-                    crate::error_reasons::security::EMBY_SIGN_FAILED,
+                    crate::SecurityReason::EmbySignFailed,
                     "Emby sign-in failed",
                 )
             })?;
         if mode == EmbyConnectionMode::Local && verified.remote_password_configured == Some(false) {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::EMBY_SIGN_FAILED,
+                crate::SecurityReason::EmbySignFailed,
                 "Emby sign-in failed",
             ));
         }
@@ -1238,7 +1286,7 @@ impl AppUseCase {
             account
         } else {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::EXTERNAL_ACCOUNT_NOT_INVITED,
+                crate::SecurityReason::ExternalAccountNotInvited,
                 "external account is not invited",
             ));
         };
@@ -1253,14 +1301,14 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::security::USER_NOT_FOUND,
+                        crate::SecurityReason::UserNotFound,
                         format!("user {}", account.user_id),
                     )
                 })?
         };
         if !user.login_status().is_enabled() {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::CREDENTIALS_UNAVAILABLE,
+                crate::SecurityReason::CredentialsUnavailable,
                 "credentials unavailable",
             ));
         }
@@ -1268,7 +1316,7 @@ impl AppUseCase {
         let claimed = match account.status {
             scryer_domain::ExternalAccountStatus::Disabled => {
                 return Err(AppError::unauthorized_reason(
-                    crate::error_reasons::security::EXTERNAL_ACCOUNT_DISABLED,
+                    crate::SecurityReason::ExternalAccountDisabled,
                     "external account is disabled",
                 ));
             }
@@ -1312,7 +1360,7 @@ impl AppUseCase {
     ) -> AppResult<(User, scryer_domain::UserExternalAccount)> {
         if !connection.auto_add_enabled {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::EXTERNAL_ACCOUNT_NOT_INVITED,
+                crate::SecurityReason::ExternalAccountNotInvited,
                 "external account is not invited",
             ));
         }
@@ -1325,15 +1373,16 @@ impl AppUseCase {
             account_kind: scryer_domain::UserAccountKind::ExternalAutoProvisioned,
             authorization: Default::default(),
         };
-        let grants = connection
-            .default_library_grants
-            .iter()
-            .map(|grant| scryer_domain::LibraryGrant {
-                user_id: user.id.clone(),
-                library_id: grant.library_id.clone(),
-                permissions: grant.permissions,
-            })
-            .collect();
+        let permissions = scryer_domain::PermissionSet {
+            app: connection.default_app_permissions,
+            all_libraries: scryer_domain::LibraryPermissionMask::NONE,
+            libraries: connection
+                .default_library_grants
+                .iter()
+                .map(|grant| (grant.library_id.clone(), grant.permissions))
+                .collect(),
+        }
+        .normalized_for_storage();
 
         let now = Utc::now();
         self.services
@@ -1341,8 +1390,7 @@ impl AppUseCase {
             .external_accounts
             .create_auto_added_user_with_account(
                 user.clone(),
-                connection.default_app_permissions,
-                grants,
+                permissions,
                 scryer_domain::UserExternalAccount {
                     id: scryer_domain::Id::new().0,
                     user_id: user.id,
@@ -1362,7 +1410,10 @@ impl AppUseCase {
             .await
     }
 
-    async fn unique_auto_added_username(&self, provider_username: &str) -> AppResult<String> {
+    pub(crate) async fn unique_auto_added_username(
+        &self,
+        provider_username: &str,
+    ) -> AppResult<String> {
         let base = provider_username.trim();
         let base = if base.is_empty() { "media-user" } else { base };
         if !Self::is_reserved_recovery_username(base)
@@ -1393,7 +1444,7 @@ impl AppUseCase {
             }
         }
         Err(AppError::validation_refused(
-            crate::error_reasons::security::COULD_NOT_ALLOCATE_SCRYER_USERNAME_EXTERNAL_ACCOUNT,
+            crate::SecurityReason::CouldNotAllocateScryerUsernameExternalAccount,
             "could not allocate a Scryer username for the external account",
         ))
     }
@@ -1411,7 +1462,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::security::EXTERNAL_ACCOUNT_NOT_FOUND,
+                    crate::SecurityReason::ExternalAccountNotFound,
                     format!("external account {linked_account_id}"),
                 )
             })?;
@@ -1440,6 +1491,20 @@ impl AppUseCase {
                     .await?;
             }
         }
+        if account.provider == scryer_domain::ExternalAccountProvider::Oidc {
+            // The memberships the provider set leave with the link, in the
+            // same write, under the administrator guard.
+            self.apply_access_change(
+                Some(actor),
+                crate::identity::AccessChange::UnlinkOidcIdentity {
+                    account_id: linked_account_id.to_string(),
+                },
+                crate::identity::GuardRefusals::groups(),
+                false,
+            )
+            .await?;
+            return Ok(());
+        }
         self.services
             .identity
             .external_accounts
@@ -1456,7 +1521,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::security::USER_NOT_FOUND,
+                    crate::SecurityReason::UserNotFound,
                     format!("user {user_id}"),
                 )
             })?;
@@ -1474,7 +1539,7 @@ impl AppUseCase {
             return Ok(());
         }
         Err(AppError::validation_refused(
-            crate::error_reasons::security::LAST_EXTERNAL_LOGIN_REMOVAL_FORBIDDEN,
+            crate::SecurityReason::LastExternalLoginRemovalForbidden,
             "cannot unlink the last external login without a local password or passkey",
         ))
     }
@@ -1865,8 +1930,7 @@ mod tests {
         async fn create_auto_added_user_with_account(
             &self,
             user: User,
-            _app_permissions: AppPermissionMask,
-            _library_grants: Vec<scryer_domain::LibraryGrant>,
+            _permissions: scryer_domain::PermissionSet,
             account: UserExternalAccount,
         ) -> AppResult<(User, UserExternalAccount)> {
             let account = self.create(account).await?;
@@ -1886,6 +1950,16 @@ mod tests {
     impl OAuthRepository for TestOAuthRepository {
         async fn create_api_key(&self, _: crate::ApiKeyRecord) -> AppResult<crate::ApiKeyRecord> {
             Err(AppError::Repository("not configured".into()))
+        }
+
+        async fn set_api_key_access(
+            &self,
+            _: &str,
+            _: &str,
+            _: crate::ApiKeyAccess,
+            _: bool,
+        ) -> AppResult<Option<crate::ApiKeyRecord>> {
+            Ok(None)
         }
 
         async fn get_api_key_by_lookup_id(
@@ -2425,7 +2499,11 @@ mod tests {
                 .cloned())
         }
 
-        async fn create(&self, user: User) -> AppResult<User> {
+        async fn create(
+            &self,
+            user: User,
+            _permissions: scryer_domain::PermissionSet,
+        ) -> AppResult<User> {
             self.users.lock().await.push(user.clone());
             Ok(user)
         }
@@ -2744,6 +2822,7 @@ mod tests {
                 actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
                 login_status: Default::default(),
                 loaded: true,
+                caller: Default::default(),
             },
         }
     }
@@ -2762,6 +2841,7 @@ mod tests {
                 actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
                 login_status: Default::default(),
                 loaded: true,
+                caller: Default::default(),
             },
         }
     }
@@ -3899,6 +3979,7 @@ mod tests {
                 actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
                 login_status: Default::default(),
                 loaded: true,
+                caller: Default::default(),
             },
         };
         let now = Utc::now();
@@ -3981,6 +4062,7 @@ mod tests {
                 actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
                 login_status: Default::default(),
                 loaded: true,
+                caller: Default::default(),
             },
         };
         let now = Utc::now();
@@ -4583,7 +4665,7 @@ mod tests {
                 .await;
             assert_matches!(
                 result, Err(ref error)
-                    if error.reason() == Some(crate::error_reasons::security::JELLYFIN_LINK_AUTHORIZATION_CHANGED),
+                    if crate::SecurityReason::of(error) == Some(crate::SecurityReason::JellyfinLinkAuthorizationChanged),
                 "changed {name} must reject after verification, got {result:?}"
             );
         }
@@ -4630,7 +4712,7 @@ mod tests {
 
         assert_matches!(
             result, Err(ref error)
-                if error.reason() == Some(crate::error_reasons::security::JELLYFIN_LINK_AUTHORIZATION_CHANGED),
+                if crate::SecurityReason::of(error) == Some(crate::SecurityReason::JellyfinLinkAuthorizationChanged),
             "redirect changes during verification must reject before durable linking, got {result:?}"
         );
     }
@@ -4673,17 +4755,19 @@ mod tests {
             .await;
         assert_matches!(
             result, Err(ref error)
-                if error.validation_reason() == Some(crate::error_reasons::security::EXTERNAL_ACCOUNT_LINK_FAILED)
+                if error.validation_reason().and_then(crate::SecurityReason::parse) == Some(crate::SecurityReason::ExternalAccountLinkFailed)
                     && error.to_string() == "validation: Jellyfin account could not be linked",
             "cross-user conflict must stay generic, got {result:?}"
         );
         let error = result.expect_err("the account belongs to another user");
         assert!(
             !matches!(
-                error.validation_reason(),
+                error
+                    .validation_reason()
+                    .and_then(crate::SecurityReason::parse),
                 Some(
-                    crate::error_reasons::security::EXTERNAL_ACCOUNT_LINKED_ELSEWHERE
-                        | crate::error_reasons::security::EXTERNAL_ACCOUNT_IDENTITY_MISMATCH
+                    crate::SecurityReason::ExternalAccountLinkedElsewhere
+                        | crate::SecurityReason::ExternalAccountIdentityMismatch
                 )
             ),
             "the public error must not reveal a hidden identity condition"

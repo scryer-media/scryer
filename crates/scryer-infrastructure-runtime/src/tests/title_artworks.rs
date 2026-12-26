@@ -669,8 +669,10 @@ async fn choosing_an_artwork_marked_gone_clears_the_mark() {
         .await
         .expect_err("a poster is not a background");
     assert_eq!(
-        missing.reason(),
-        Some(scryer_application::error_reasons::catalog::TITLE_ARTWORK_NOT_FOUND)
+        missing
+            .reason()
+            .and_then(scryer_application::CatalogReason::parse),
+        Some(scryer_application::CatalogReason::TitleArtworkNotFound)
     );
     let _ = std::fs::remove_file(db);
 }
@@ -701,7 +703,7 @@ async fn rematching_forgets_artworks_and_choices() {
         .await
         .expect("choose");
     catalog
-        .replace_match_state(&title.id, vec![], vec![])
+        .replace_match_state(&title.id, vec![])
         .await
         .expect("rematch");
     let left: i64 = sqlx::query(

@@ -5,7 +5,12 @@
 
 pub mod configs;
 pub mod download;
-mod external;
+#[cfg(feature = "runtime-media-analysis")]
+mod encoding;
+#[cfg(not(feature = "runtime-media-analysis"))]
+#[path = "encoding_stub.rs"]
+mod encoding;
+pub(crate) mod external;
 #[cfg(feature = "runtime-media-analysis")]
 mod external_probe;
 #[cfg(not(feature = "runtime-media-analysis"))]
@@ -16,9 +21,16 @@ pub mod extraction;
 #[cfg(not(feature = "runtime-archives"))]
 #[path = "extraction_stub.rs"]
 pub mod extraction;
+pub mod generation;
+pub mod generation_auto;
+pub mod image_input;
 pub mod language;
+pub mod manual;
+pub mod missing;
 pub mod orchestration;
+pub mod profiles;
 pub mod provider;
+pub(crate) mod refusal;
 pub mod scoring;
 pub mod search;
 pub mod search_backoff;
@@ -27,6 +39,9 @@ pub mod sync;
 #[cfg(not(feature = "runtime-media-analysis"))]
 #[path = "sync_stub.rs"]
 pub mod sync;
+mod sync_targets;
+pub mod timing;
+pub mod upgrade;
 pub mod wanted;
 
 pub(crate) use external::{

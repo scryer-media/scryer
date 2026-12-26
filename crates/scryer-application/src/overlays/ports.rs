@@ -4,6 +4,8 @@ use chrono::{DateTime, Utc};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+use scryer_domain::{MediaFacet, UnreadableFacet};
+
 use super::collections::LogoChoice;
 use super::episode_masters::{
     EpisodeMasterCandidate, EpisodeMasterDueRetry, EpisodeMasterFetch, EpisodeMasterLibraryCounts,
@@ -95,7 +97,10 @@ pub struct PosterPushConnection {
 pub struct PosterOverlayLibraryConfig {
     pub library_id: String,
     pub library_name: String,
-    pub facet: String,
+    /// What the library holds. Overlays of a library whose facet cannot be
+    /// read are left as they are: nothing is drawn or pushed for it, and
+    /// nothing it has is taken away until someone switches it off.
+    pub facet: Result<MediaFacet, UnreadableFacet>,
     pub enabled: bool,
     /// Every episode with a file carries an overlay of its own. Only series
     /// and anime libraries take it.
@@ -256,11 +261,19 @@ pub struct PosterOverlayInputs {
     pub poster_source_url: Option<String>,
     pub poster_source_etag: Option<String>,
     /// `titles.facet`; series status only applies to series and anime.
-    pub facet: Option<String>,
+    pub facet: Option<MediaFacet>,
+    /// The facet of the title, or of its library, is not one this version
+    /// can read. The title is left exactly as it is: nothing is drawn or
+    /// pushed for it, and nothing it shows is taken away.
+    pub facet_unreadable: bool,
     /// `titles.content_status`, as metadata supplied it.
     pub content_status: Option<String>,
     /// The title's stored external ratings.
     pub ratings: Vec<crate::TitleExternalRating>,
+    /// The title's genres, primary first.
+    pub genres: Vec<super::OverlayGenre>,
+    /// Facts about the title, not its files, that templates can show.
+    pub title_facts: super::OverlayTitleFacts,
     /// `titles.name`, for finding a movie's versions in Plex.
     pub title_name: Option<String>,
     /// The title's TMDB id, which confirms a Plex item is this title.
@@ -289,8 +302,10 @@ impl PosterOverlayInputs {
             return OverlayFields::default().with_countdown(self.countdown);
         }
         OverlayFields::aggregate(files)
-            .with_title(self.facet.as_deref(), self.content_status.as_deref())
+            .with_title(self.facet.as_ref(), self.content_status.as_deref())
             .with_ratings(&self.ratings)
+            .with_genres(&self.genres)
+            .with_title_facts(&self.title_facts)
             .with_countdown(self.countdown)
     }
 
@@ -552,6 +567,8 @@ pub trait PosterOverlayRepository: Send + Sync {
     async fn get_settings(&self) -> AppResult<PosterOverlaySettings>;
     async fn save_settings(&self, settings: &PosterOverlaySettings) -> AppResult<()>;
 
+    /// Every library with its overlay settings, one with a facet that
+    /// cannot be read included.
     async fn list_library_configs(&self) -> AppResult<Vec<PosterOverlayLibraryConfig>>;
     /// Write a library's overlay settings in one transaction. Switching
     /// posters or episodes off marks the library's rendered files for
@@ -592,13 +609,18 @@ pub trait PosterOverlayRepository: Send + Sync {
         &self,
         title_ids: &[String],
     ) -> AppResult<Vec<PosterOverlayInputs>>;
+    /// Whether any title or library has a facet this version cannot read.
+    /// One bounded read, whatever the size of the catalog.
+    async fn has_unreadable_facets(&self) -> AppResult<bool>;
     /// Titles in overlay-enabled libraries, keyset-paged by id, leaving out
-    /// titles of `excluded_facets`.
+    /// titles of `excluded_facets`. This and every read below that takes
+    /// `excluded_facets` also leaves out a title whose own facet or whose
+    /// library's facet cannot be read.
     async fn list_enabled_title_ids(
         &self,
         after_title_id: Option<&str>,
         limit: usize,
-        excluded_facets: &[String],
+        excluded_facets: &[MediaFacet],
     ) -> AppResult<Vec<String>>;
     /// Overlay state rows, keyset-paged by title id.
     async fn list_states(
@@ -629,7 +651,7 @@ pub trait PosterOverlayRepository: Send + Sync {
         library_id: &str,
         after_title_id: Option<&str>,
         limit: usize,
-        excluded_facets: &[String],
+        excluded_facets: &[MediaFacet],
     ) -> AppResult<Vec<String>>;
     /// Titles of `library_id` with an episode overlay that shows a deletion
     /// countdown, keyset-paged by id, leaving out titles of
@@ -639,7 +661,7 @@ pub trait PosterOverlayRepository: Send + Sync {
         library_id: &str,
         after_title_id: Option<&str>,
         limit: usize,
-        excluded_facets: &[String],
+        excluded_facets: &[MediaFacet],
     ) -> AppResult<Vec<String>>;
     /// Titles of `frozen_facets`, turned off for the instance, that still
     /// carry a countdown Scryer drew: a stored copy or episode overlay that
@@ -647,7 +669,7 @@ pub trait PosterOverlayRepository: Send + Sync {
     /// is brought back to its plain poster none is listed.
     async fn list_frozen_countdown_title_ids(
         &self,
-        frozen_facets: &[String],
+        frozen_facets: &[MediaFacet],
         after_title_id: Option<&str>,
         limit: usize,
     ) -> AppResult<Vec<String>>;
@@ -745,7 +767,7 @@ pub trait PosterOverlayRepository: Send + Sync {
         &self,
         after_title_id: Option<&str>,
         limit: usize,
-        excluded_facets: &[String],
+        excluded_facets: &[MediaFacet],
         library_id: Option<&str>,
     ) -> AppResult<Vec<String>>;
     /// Up to `limit` failed masters whose retry is due by `now`, in the
@@ -756,7 +778,7 @@ pub trait PosterOverlayRepository: Send + Sync {
     async fn list_due_episode_master_retries(
         &self,
         after: Option<&(DateTime<Utc>, String)>,
-        excluded_facets: &[String],
+        excluded_facets: &[MediaFacet],
         now: DateTime<Utc>,
         limit: usize,
     ) -> AppResult<Vec<EpisodeMasterDueRetry>>;
@@ -770,7 +792,7 @@ pub trait PosterOverlayRepository: Send + Sync {
     async fn list_episode_master_candidates(
         &self,
         title_ids: &[String],
-        excluded_facets: &[String],
+        excluded_facets: &[MediaFacet],
         now: DateTime<Utc>,
         limit: usize,
     ) -> AppResult<Vec<EpisodeMasterCandidate>>;
@@ -800,7 +822,7 @@ pub trait PosterOverlayRepository: Send + Sync {
     async fn remove_episode_masters_without_file(
         &self,
         title_ids: &[String],
-        excluded_facets: &[String],
+        excluded_facets: &[MediaFacet],
     ) -> AppResult<Vec<(String, String)>>;
     /// The master rows whose episode id equals one of `episode_ids` when
     /// ASCII letter case is ignored, read in chunks through an index on the
@@ -816,7 +838,7 @@ pub trait PosterOverlayRepository: Send + Sync {
     async fn list_episode_overlay_candidates(
         &self,
         title_ids: &[String],
-        excluded_facets: &[String],
+        excluded_facets: &[MediaFacet],
     ) -> AppResult<Vec<EpisodeOverlayCandidate>>;
     /// Up to `limit` title ids, after `after_title_id` in id order, of
     /// `library_id` alone when given, with an episode overlay drawn in a
@@ -888,7 +910,7 @@ pub trait PosterOverlayRepository: Send + Sync {
         &self,
         after: Option<(&str, &str, &str)>,
         limit: usize,
-        frozen_facets: &[String],
+        frozen_facets: &[MediaFacet],
     ) -> AppResult<Vec<PosterPushState>>;
     /// Push records on one connection, keyset-paged by
     /// `(title_id, provider_item_id)`.

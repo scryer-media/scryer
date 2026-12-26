@@ -80,8 +80,9 @@ pub enum EdgeFormat {
 }
 
 impl SourceTiming {
-    /// The timing of `source`, whose stream `video` is its main video.
-    pub fn of(source: &AnalysisDetails, video: Option<u32>) -> Self {
+    /// The timing of `source`, read as `format`, whose stream `video` is
+    /// its main video.
+    pub fn of(source: &AnalysisDetails, format: PlannedSourceFormat, video: Option<u32>) -> Self {
         let ns = |seconds: f64| {
             (seconds.is_finite() && seconds > 0.0).then(|| (seconds * 1e9).round() as u64)
         };
@@ -90,14 +91,16 @@ impl SourceTiming {
             .and_then(|stream| stream.metadata.declared_frame_rate.as_ref())
             .filter(|rate| rate.numerator > 0 && rate.denominator > 0)
             .map(|rate| (1e9 * rate.denominator as f64 / rate.numerator as f64).round() as u64);
-        let edge_format = match source
-            .container_format
-            .as_deref()
-            .and_then(PlannedSourceFormat::from_container)
-        {
-            Some(PlannedSourceFormat::Matroska) => Some(EdgeFormat::Matroska),
-            Some(PlannedSourceFormat::Mov) => Some(EdgeFormat::Mp4),
-            _ => None,
+        let edge_format = match format {
+            PlannedSourceFormat::Matroska => Some(EdgeFormat::Matroska),
+            PlannedSourceFormat::Mov => Some(EdgeFormat::Mp4),
+            PlannedSourceFormat::Mpegts
+            | PlannedSourceFormat::Avi
+            | PlannedSourceFormat::Flv
+            | PlannedSourceFormat::Asf
+            | PlannedSourceFormat::Ogg
+            | PlannedSourceFormat::Mxf
+            | PlannedSourceFormat::Mpeg => None,
         };
         let indexed = || {
             source
@@ -173,7 +176,7 @@ pub struct SourceEdges {
 pub struct TrackMismatch {
     /// The source stream, or `None` when the track count differs.
     pub stream: Option<u32>,
-    pub check: &'static str,
+    pub check: TrackCheck,
     pub source: String,
     pub output: String,
 }
@@ -188,20 +191,25 @@ pub enum Verdict {
     NeedsSource,
 }
 
-/// The joined file holds another number of tracks than the plan.
-pub const CHECK_TRACKS: &str = "tracks";
-/// A track starts apart from where it starts in the source.
-pub const CHECK_START: &str = "start";
-/// A track ends earlier or later than in the source.
-pub const CHECK_END: &str = "end";
-/// A video track holds no frames.
-pub const CHECK_PACKETS: &str = "packets";
-/// The run's video segments are not all in the join.
-pub const CHECK_SEGMENTS: &str = "segments";
-/// A copied track does not hold the packets served of its source track.
-pub const CHECK_CONTENT: &str = "content";
-/// The encoded video does not carry the source's display turn.
-pub const CHECK_TURN: &str = "turn";
+crate::reason_codes! {
+    /// What a joined track, or the join, was checked for.
+    pub enum TrackCheck {
+        /// The joined file holds another number of tracks than the plan.
+        Tracks => "tracks",
+        /// A track starts apart from where it starts in the source.
+        Start => "start",
+        /// A track ends earlier or later than in the source.
+        End => "end",
+        /// A video track holds no frames.
+        Packets => "packets",
+        /// The run's video segments are not all in the join.
+        Segments => "segments",
+        /// A copied track does not hold the packets served of its source track.
+        Content => "content",
+        /// The encoded video does not carry the source's display turn.
+        Turn => "turn",
+    }
+}
 
 /// A track of the joined file that copies a source track: checked against
 /// the source bytes its run was served.
@@ -227,7 +235,7 @@ impl OutputCheck {
         if tracks.len() != self.tracks.len() {
             return Verdict::Differs(TrackMismatch {
                 stream: None,
-                check: CHECK_TRACKS,
+                check: TrackCheck::Tracks,
                 source: self.tracks.len().to_string(),
                 output: tracks.len().to_string(),
             });
@@ -240,7 +248,7 @@ impl OutputCheck {
         {
             return Verdict::Differs(TrackMismatch {
                 stream: self.encoded,
-                check: CHECK_TURN,
+                check: TrackCheck::Turn,
                 source: turn.degrees().to_string(),
                 output: tracks[at]
                     .turn
@@ -280,7 +288,7 @@ impl OutputCheck {
                 if video {
                     return Verdict::Differs(TrackMismatch {
                         stream: Some(stream),
-                        check: CHECK_PACKETS,
+                        check: TrackCheck::Packets,
                         source: "1".into(),
                         output: track.packets.to_string(),
                     });
@@ -298,7 +306,7 @@ impl OutputCheck {
                         from
                     };
                     if first < from - tolerance || first > to + tolerance {
-                        return differs(stream, CHECK_START, from, first);
+                        return differs(stream, TrackCheck::Start, from, first);
                     }
                 }
                 None if !sparse && first > tolerance => needs_source = true,
@@ -310,7 +318,7 @@ impl OutputCheck {
             let span = last + if video { frame } else { 0.0 } - first;
             if let Some(source) = edge(|e| &e.last_ns, stream) {
                 if (last - source).abs() > tolerance {
-                    return differs(stream, CHECK_END, source, last);
+                    return differs(stream, TrackCheck::End, source, last);
                 }
             } else if let Some(source) = (!sparse)
                 .then(|| timing.stream_durations_ns.get(&stream))
@@ -319,7 +327,7 @@ impl OutputCheck {
             {
                 if (span - source).abs() > tolerance {
                     if timing.edge_format.is_none() {
-                        return differs(stream, CHECK_END, source, span);
+                        return differs(stream, TrackCheck::End, source, span);
                     }
                     needs_source = true;
                 }
@@ -462,7 +470,7 @@ mod tests {
         }
     }
 
-    fn differs(verdict: Verdict) -> (Option<u32>, &'static str) {
+    fn differs(verdict: Verdict) -> (Option<u32>, TrackCheck) {
         match verdict {
             Verdict::Differs(m) => (m.stream, m.check),
             other => panic!("{other:?}"),
@@ -502,13 +510,13 @@ mod tests {
             // The first ten seconds of video missing.
             assert_eq!(
                 differs(clip.verdict(Some((0.0, clip.video.0 + 10.0)))),
-                (Some(0), CHECK_START),
+                (Some(0), TrackCheck::Start),
                 "clip {i} start"
             );
             // The last ten seconds of video missing.
             assert_eq!(
                 differs(clip.verdict(Some((clip.video.1 - 10.0, 99.0)))),
-                (Some(0), CHECK_END),
+                (Some(0), TrackCheck::End),
                 "clip {i} end"
             );
         }
@@ -555,7 +563,7 @@ mod tests {
             // The blocks still catch a cut-short video.
             assert_eq!(
                 differs(clip_settle(&clip, &check, Some((50.0, 99.0)))),
-                (Some(0), CHECK_END),
+                (Some(0), TrackCheck::End),
                 "{stated}"
             );
         }
@@ -589,7 +597,7 @@ mod tests {
         };
         assert_eq!(
             (m.stream, m.check, m.source.as_str(), m.output.as_str()),
-            (Some(0), CHECK_END, "60000", "50000")
+            (Some(0), TrackCheck::End, "60000", "50000")
         );
     }
 
@@ -618,7 +626,7 @@ mod tests {
         }
         assert_eq!(
             differs(settle(&check, &starting(10.0), &edges)),
-            (Some(0), CHECK_START)
+            (Some(0), TrackCheck::Start)
         );
         // A copied video is judged by its first block.
         let copied = OutputCheck {
@@ -628,7 +636,7 @@ mod tests {
         assert_eq!(settle(&copied, &starting(0.0), &edges), Verdict::Matches);
         assert_eq!(
             differs(settle(&copied, &starting(3.0), &edges)),
-            (Some(0), CHECK_START)
+            (Some(0), TrackCheck::Start)
         );
     }
 
@@ -646,13 +654,13 @@ mod tests {
         };
         assert_eq!(
             (m.stream, m.check, m.source.as_str(), m.output.as_str()),
-            (None, CHECK_TRACKS, "3", "2")
+            (None, TrackCheck::Tracks, "3", "2")
         );
         let mut empty = joined.clone();
         empty[0] = OutputTrackTiming::default();
         assert_eq!(
             differs(check.verify(&empty, None)),
-            (Some(0), CHECK_PACKETS)
+            (Some(0), TrackCheck::Packets)
         );
     }
 
@@ -681,7 +689,7 @@ mod tests {
             };
             assert_eq!(
                 (m.stream, m.check, m.source.as_str(), m.output.as_str()),
-                (Some(0), CHECK_TURN, "90", stated)
+                (Some(0), TrackCheck::Turn, "90", stated)
             );
         }
 
@@ -726,13 +734,12 @@ mod tests {
         sound.metadata.duration_seconds = Some(59.5);
         sound.metadata.id = Some("2".into());
         sound.metadata.id_source = Some(StreamIdSource::Container);
-        let mut source = AnalysisDetails {
-            container_format: Some("matroska".into()),
+        let source = AnalysisDetails {
             duration_seconds: Some(60.0),
             streams: vec![picture, sound],
             ..AnalysisDetails::default()
         };
-        let timing = SourceTiming::of(&source, Some(0));
+        let timing = SourceTiming::of(&source, PlannedSourceFormat::Matroska, Some(0));
         assert_eq!(timing.duration_ns, Some(60 * SECOND as u64));
         assert_eq!(
             timing.stream_durations_ns,
@@ -742,12 +749,10 @@ mod tests {
         assert_eq!(timing.video_streams, BTreeSet::from([0]));
         assert_eq!(timing.edge_format, Some(EdgeFormat::Matroska));
         assert_eq!(timing.track_numbers, BTreeMap::from([(0, 1), (1, 2)]));
-        source.container_format = Some("mp4".into());
-        let mp4 = SourceTiming::of(&source, Some(0));
+        let mp4 = SourceTiming::of(&source, PlannedSourceFormat::Mov, Some(0));
         assert_eq!(mp4.edge_format, Some(EdgeFormat::Mp4));
         assert_eq!(mp4.track_numbers, BTreeMap::from([(0, 1), (1, 2)]));
-        source.container_format = Some("avi".into());
-        let avi = SourceTiming::of(&source, Some(0));
+        let avi = SourceTiming::of(&source, PlannedSourceFormat::Avi, Some(0));
         assert_eq!((avi.edge_format, avi.track_numbers.len()), (None, 0));
     }
 }

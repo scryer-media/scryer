@@ -1,3 +1,4 @@
+import { grabDecision } from "@/lib/utils/release-decision-code";
 import { isArchivePasswordFailure } from "@/lib/utils/archive-password-reason";
 import * as React from "react";
 import { Link } from "react-router";
@@ -21,6 +22,13 @@ import {
 } from "@/components/ui/table";
 import { ActionTooltip } from "@/components/ui/tooltip";
 import type { TitleHistoryEvent } from "@/lib/types";
+import { useItemMenu, type ItemMenuRequest } from "@/components/ui/item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
+import { cn } from "@/lib/utils";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
@@ -115,12 +123,17 @@ function historyTypeLabel(
   event: TitleHistoryEvent,
   t: ReturnType<typeof useTranslate>,
 ): string {
-  if (event.scoring?.decisionCode === "upgrade") return t("history.upgrade");
-  if (event.scoring?.decisionCode === "manual_override")
-    return t("scoring.manualOverride");
-  return event.eventType === "file_upgraded"
-    ? t("history.upgrade")
-    : t("history.initial");
+  switch (grabDecision(event.scoring?.decisionCode)) {
+    case "upgrade":
+      return t("history.upgrade");
+    case "manual_override":
+      return t("scoring.manualOverride");
+    case "initial":
+    case null:
+      return event.eventType === "file_upgraded"
+        ? t("history.upgrade")
+        : t("history.initial");
+  }
 }
 
 // What the title column shows. An unlinked grab has no catalog title, so its
@@ -170,7 +183,7 @@ function calendarEpisodeForHistoryEvent(
     libraryId: libraryName ?? "Scryer",
     libraryName,
     titleName: historyEventTitleLabel(event),
-    titleFacet: details.facet?.toLowerCase() ?? "series",
+    titleFacet: details.facet?.toLowerCase() ?? "",
     seasonNumber: null,
     episodeNumber: null,
     episodeTitle: episodeLabel ?? null,
@@ -420,6 +433,8 @@ function canRetryEvent(
   );
 }
 
+const historyEventId = (event: TitleHistoryEvent) => event.id;
+
 export function HistoryEventTable({
   events,
   showTitle = false,
@@ -428,6 +443,7 @@ export function HistoryEventTable({
   emptyMessage,
   onRetry,
   focusEventId,
+  onOpenItemMenu,
 }: {
   events: TitleHistoryEvent[];
   showTitle?: boolean;
@@ -437,9 +453,12 @@ export function HistoryEventTable({
   onRetry?: (importId: string, password?: string) => Promise<void>;
   /** Row a link opened: expanded, marked and scrolled to once it loads. */
   focusEventId?: string | null;
+  /** The screen's menu, when it has one; otherwise the table has its own. */
+  onOpenItemMenu?: (request: ItemMenuRequest) => void;
 }) {
   const t = useTranslate();
   const dateTimeFormat = useUiDateTimeFormat();
+  const itemMenu = useItemMenu();
   const [expandedRows, setExpandedRows] = React.useState<
     Record<string, boolean>
   >({});
@@ -529,6 +548,27 @@ export function HistoryEventTable({
     [onRetry, requestDownloadPassword],
   );
 
+  const menuGesture = useRecordMenuGesture({
+    menu: { open: onOpenItemMenu ?? itemMenu.open },
+    records: events,
+    recordId: historyEventId,
+    contents: (event) => ({
+      name: primarySourceLabel(event),
+      entries: canRetryEvent(event, onRetry)
+        ? [
+            {
+              kind: "action",
+              id: "retry",
+              label: t("importHistory.retry"),
+              icon: RotateCcw,
+              disabled: retryingId === event.id,
+              onSelect: () => void handleRetry(event),
+            },
+          ]
+        : [],
+    }),
+  });
+
   if (events.length === 0) {
     return (
       <p className="px-4 py-4 text-sm text-muted-foreground">
@@ -540,6 +580,7 @@ export function HistoryEventTable({
   return (
     <div className="@container/history min-w-0 overflow-hidden">
       <Table
+        {...menuGesture}
         overflow="auto"
         layout="fixed"
         density="dense"
@@ -612,7 +653,11 @@ export function HistoryEventTable({
                       : (event.qualityProfile?.key ?? "")
                   }
                   data-focused={event.id === focusEventId || undefined}
-                  className="data-[focused]:bg-[rgba(var(--scry-accent-rgb),0.12)] @max-[64rem]/history:relative @max-[64rem]/history:grid @max-[64rem]/history:grid-cols-2 @max-[64rem]/history:gap-3 @max-[64rem]/history:p-3 @max-[64rem]/history:[&>td]:min-w-0 @max-[64rem]/history:[&>td]:p-0 @max-[64rem]/history:[&>td]:text-left @max-[64rem]/history:[&>td]:[overflow-wrap:anywhere]"
+                  {...recordMenuItem(event.id)}
+                  className={cn(
+                    RECORD_MENU_CLASS,
+                    "data-[focused]:bg-[rgba(var(--scry-accent-rgb),0.12)] @max-[64rem]/history:relative @max-[64rem]/history:grid @max-[64rem]/history:grid-cols-2 @max-[64rem]/history:gap-3 @max-[64rem]/history:p-3 @max-[64rem]/history:[&>td]:min-w-0 @max-[64rem]/history:[&>td]:p-0 @max-[64rem]/history:[&>td]:text-left @max-[64rem]/history:[&>td]:[overflow-wrap:anywhere]",
+                  )}
                 >
                   <TableCell className="align-middle text-center @max-[64rem]/history:absolute @max-[64rem]/history:right-3 @max-[64rem]/history:top-3">
                     {hasExpandableContent ? (
@@ -885,6 +930,7 @@ export function HistoryEventTable({
         }}
       />
       {downloadPasswordDialog}
+      {itemMenu.element}
     </div>
   );
 }

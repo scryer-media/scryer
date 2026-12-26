@@ -213,6 +213,22 @@ pub fn normalize_metadata_language_code(code: &str) -> Option<String> {
         .then_some(normalized)
 }
 
+/// The two-letter ISO 639-1 code of an ISO 639-2 language, terminological
+/// or bibliographic, as a DVD names its menu languages; `None` for a
+/// language that has none.
+pub fn two_letter_language_code(code: &str) -> Option<&'static str> {
+    let code = code.trim();
+    crate::media_language_data::ISO6392_LANGUAGE_ENTRIES
+        .iter()
+        .find(|entry| {
+            entry.canonical.eq_ignore_ascii_case(code)
+                || (!entry.bibliographic.is_empty()
+                    && entry.bibliographic.eq_ignore_ascii_case(code))
+        })
+        .map(|entry| entry.two_letter.trim())
+        .filter(|two| two.len() == 2)
+}
+
 /// Languages a library or title may search release names under.
 ///
 /// This is the option list of Scryer's language picker
@@ -255,7 +271,7 @@ pub fn normalize_search_languages(
     let mut normalized = Vec::new();
     for language in languages {
         let code = normalize_search_language_code(&language).ok_or_else(|| {
-            crate::AppError::validation_refused(crate::error_reasons::media::SEARCH_LANGUAGE_CHOOSE_LANGUAGE_OFFERED_SEARCH_LANGUAGE_PICKER_UNKNOWN, format!(
+            crate::AppError::validation_refused(crate::MediaReason::SearchLanguageChooseLanguageOfferedSearchLanguagePickerUnknown, format!(
                 "unknown search language {:?}; choose a language offered by the search language picker",
                 language.trim()
             ))
@@ -266,7 +282,7 @@ pub fn normalize_search_languages(
     }
     if normalized.len() > MAX_SEARCH_LANGUAGES {
         return Err(crate::AppError::validation_refused(
-            crate::error_reasons::media::MOST_SEARCH_LANGUAGES_ALLOWED,
+            crate::MediaReason::MostSearchLanguagesAllowed,
             format!("at most {MAX_SEARCH_LANGUAGES} search languages are allowed"),
         ));
     }
@@ -285,6 +301,18 @@ pub fn normalize_detected_audio_languages<'a>(
         }
     }
     normalized
+}
+
+/// A file's audio languages as `media_files.audio_languages` holds them: the
+/// normalized codes, comma separated, and empty when the audio names none.
+pub fn stored_audio_languages(languages: &[String]) -> String {
+    normalize_detected_audio_languages(languages.iter().map(String::as_str)).join(",")
+}
+
+/// Reads what [`stored_audio_languages`] wrote. `None`, a file whose
+/// languages were never recorded, reads as none.
+pub fn audio_languages_from_stored(stored: Option<&str>) -> Vec<String> {
+    normalize_detected_audio_languages(stored.unwrap_or_default().split(','))
 }
 
 pub fn normalize_detected_subtitle_language_code(code: &str) -> Option<String> {
@@ -309,6 +337,23 @@ pub fn normalize_detected_subtitle_languages<'a>(
         }
     }
     normalized
+}
+
+#[cfg(test)]
+mod two_letter_tests {
+    use super::two_letter_language_code;
+
+    #[test]
+    fn every_metadata_language_has_the_two_letter_code_a_dvd_names() {
+        for code in super::METADATA_LANGUAGE_CODES {
+            assert!(two_letter_language_code(code).is_some(), "{code}");
+        }
+        assert_eq!(two_letter_language_code("eng"), Some("en"));
+        assert_eq!(two_letter_language_code("FRE"), Some("fr"));
+        assert_eq!(two_letter_language_code("deu"), Some("de"));
+        assert_eq!(two_letter_language_code("und"), None);
+        assert_eq!(two_letter_language_code(""), None);
+    }
 }
 
 #[cfg(test)]

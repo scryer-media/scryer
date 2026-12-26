@@ -134,7 +134,7 @@ async fn mark_manual_import_reconciliation(app: &AppUseCase, import_id: &str, me
             return;
         }
     };
-    let Ok(payload) = serde_json::from_str::<ManualImportRequestPayload>(&record.payload_json)
+    let Ok(payload) = scryer_codec::json::from_str::<ManualImportRequestPayload>(&record.payload_json)
     else {
         tracing::error!(import_id, "interrupted manual import payload is invalid");
         return;
@@ -142,7 +142,7 @@ async fn mark_manual_import_reconciliation(app: &AppUseCase, import_id: &str, me
     let file_results = record
         .result_json
         .as_deref()
-        .and_then(|json| serde_json::from_str::<ManualImportExecutionResult>(json).ok())
+        .and_then(|json| scryer_codec::json::from_str::<ManualImportExecutionResult>(json).ok())
         .map(|result| result.file_results)
         .unwrap_or_default();
     let result_json = manual_import_pending_result_json(
@@ -178,7 +178,7 @@ impl ManualImportResultGate {
 
     fn parse_json(result_json: Option<&str>) -> Option<Self> {
         use serde::Deserialize as _;
-        let value = serde_json::from_str::<serde_json::Value>(result_json?).ok()?;
+        let value = scryer_codec::json::from_str::<serde_json::Value>(result_json?).ok()?;
         let result = ManualImportExecutionResult::deserialize(&value).ok()?;
         Some(Self {
             result,
@@ -213,13 +213,14 @@ pub(crate) fn manual_import_record_requires_reconciliation(
 }
 
 async fn process_pending_manual_import(app: AppUseCase, record: scryer_domain::ImportRecord) {
-    let payload = match serde_json::from_str::<ManualImportRequestPayload>(&record.payload_json) {
+    let payload = match scryer_codec::json::from_str::<ManualImportRequestPayload>(&record.payload_json) {
         Ok(payload) => payload,
         Err(error) => {
             let result_json = manual_import_result_json(
                 &record.id,
                 &ManualImportRequestPayload {
                     requested_by_user_id: None,
+                    requested_by_limit: None,
                     title_id: None,
                     download_client_item_id: record.source_ref.clone(),
                     client_id: None,
@@ -246,7 +247,7 @@ async fn process_pending_manual_import(app: AppUseCase, record: scryer_domain::I
     let previous_result = record
         .result_json
         .as_deref()
-        .and_then(|json| serde_json::from_str::<ManualImportExecutionResult>(json).ok());
+        .and_then(|json| scryer_codec::json::from_str::<ManualImportExecutionResult>(json).ok());
     let previous_file_results = previous_result
         .as_ref()
         .map(|result| result.file_results.clone())
@@ -342,7 +343,7 @@ async fn process_pending_manual_import(app: AppUseCase, record: scryer_domain::I
     let subtitles_pending = outcome
         .result_json
         .as_deref()
-        .and_then(|json| serde_json::from_str::<ManualImportExecutionResult>(json).ok())
+        .and_then(|json| scryer_codec::json::from_str::<ManualImportExecutionResult>(json).ok())
         .is_some_and(|result| {
             result
                 .file_results
@@ -543,7 +544,7 @@ pub(crate) async fn maybe_remove_completed_manual_import_download(
             .services
             .workflow
             .imports
-            .download_import_sources(&download_id)
+            .download_import_sources(Some(&download_id), &locator)
             .await
         {
             Ok(sources) if sources.held => return,
@@ -641,7 +642,7 @@ pub struct ManualImportSelectionFilePreview {
     pub file_name: String,
     pub size_bytes: i64,
     pub video_facts: Option<ManualImportVideoFacts>,
-    /// For a movie, on the largest clip of a Blu-ray folder: the folder's
+    /// For a movie, on the largest file of a disc folder: the folder's
     /// titles to pick the film from. That clip stands for the disc.
     pub disc_folder: Option<crate::DiscFolderTitles>,
     pub quality: Option<String>,
@@ -721,7 +722,10 @@ async fn manual_import_preview_targets(
 }
 
 fn manual_import_source_unavailable() -> AppError {
-    AppError::not_found_reason(crate::error_reasons::import::SOURCE_UNAVAILABLE, MANUAL_IMPORT_SOURCE_UNAVAILABLE.to_string())
+    AppError::not_found_reason(
+        crate::ImportReason::SourceUnavailable,
+        MANUAL_IMPORT_SOURCE_UNAVAILABLE.to_string(),
+    )
 }
 
 pub(crate) async fn resolve_current_manual_import_source(
@@ -749,6 +753,8 @@ pub(crate) async fn resolve_current_manual_import_source(
 
 struct AuthorizedManualImportSource {
     identity: ClientJobLocator,
+    /// The download that owns the client job now, when one is bound to it.
+    canonical_download_id: Option<scryer_domain::download_identity::DownloadId>,
     title: scryer_domain::Title,
 }
 
@@ -780,21 +786,32 @@ async fn authorize_manual_import_source(
     )
     .await?;
 
-    let submission = app
-        .services
-        .workflow
-        .download_submissions
-        .find_by_client_item_id(&source_identity)
-        .await?;
-    if let Some(submission) = submission
-        && !matches!(&submission.scope, crate::SubmissionScope::Orphan)
-        && (submission.title_id.trim().is_empty() || submission.title_id != title.id)
-    {
+    // The grab the download was made by names the only title it may go to.
+    // When that grab is unknown, the job's recorded grabs do: a torrent grabbed
+    // for two titles may be imported into either, and into no third one.
+    let canonical_download_id = active_canonical_download_id(app, &source_identity).await?;
+    let submissions =
+        match titled_submission_of_download(app, canonical_download_id.as_ref()).await? {
+            Some(submission) => vec![submission],
+            None => {
+                app.services
+                    .workflow
+                    .download_submissions
+                    .list_by_client_item_id(&source_identity)
+                    .await?
+            }
+        };
+    let mut grabs = submissions
+        .iter()
+        .filter(|submission| !matches!(&submission.scope, crate::SubmissionScope::Orphan))
+        .peekable();
+    if grabs.peek().is_some() && !grabs.any(|submission| submission.title_id == title.id) {
         return Err(manual_import_source_unavailable());
     }
 
     Ok(AuthorizedManualImportSource {
         identity: source_identity,
+        canonical_download_id,
         title,
     })
 }
@@ -892,7 +909,7 @@ fn import_record_proves_prior_import(record: &ImportRecord, current_import_id: &
     let canonical_result = record
         .result_json
         .as_deref()
-        .and_then(|json| serde_json::from_str::<scryer_domain::ImportResult>(json).ok());
+        .and_then(|json| scryer_codec::json::from_str::<scryer_domain::ImportResult>(json).ok());
     match record.status {
         ImportStatus::Completed if record.import_type != ImportType::ManualImport => true,
         ImportStatus::Completed => canonical_result.is_some_and(|result| {
@@ -924,7 +941,10 @@ async fn manual_import_source_was_already_imported(
         .as_deref()
         .and_then(TrackedDownloadState::from_str_opt)
         .is_some_and(TrackedDownloadState::counts_as_imported);
-    if !tracked_imported && source.title.facet != MediaFacet::Movie {
+    if !tracked_imported
+        && crate::facet_definition(&source.title.facet).title_files
+            != crate::TitleFiles::OnePrimary
+    {
         return Ok(false);
     }
 
@@ -934,11 +954,20 @@ async fn manual_import_source_was_already_imported(
         .imports
         .list_imports_for_identities(std::slice::from_ref(&source.identity))
         .await?;
+    // Another title's import of the same torrent proves nothing about this
+    // download.
     let proven = tracked_imported
-        || (source.title.facet == MediaFacet::Movie
-            && records
+        || !import_records_of_download(
+            app,
+            records
                 .iter()
-                .any(|record| import_record_proves_prior_import(record, current_import_id)));
+                .filter(|record| import_record_proves_prior_import(record, current_import_id))
+                .cloned()
+                .collect(),
+            source.canonical_download_id.as_ref(),
+        )
+        .await?
+        .is_empty();
     if !proven {
         return Ok(false);
     }
@@ -968,7 +997,7 @@ fn unresolved_reconciliation(record: &ImportRecord, current_import_id: &str) -> 
     let result = record
         .result_json
         .as_deref()
-        .and_then(|json| serde_json::from_str::<scryer_domain::ImportResult>(json).ok())
+        .and_then(|json| scryer_codec::json::from_str::<scryer_domain::ImportResult>(json).ok())
         .filter(|result| result.needs_reconciliation)?;
     let reason = result.reason_code.as_deref().and_then(|code| {
         crate::error_reasons::import::ALL
@@ -1003,16 +1032,22 @@ fn source_path_canonical(source_path: &Path) -> AppResult<PathBuf> {
 
 fn source_entry_location_under_parent(source_path: &Path) -> AppResult<PathBuf> {
     let parent = source_path.parent().ok_or_else(|| {
-        AppError::validation_refused(crate::error_reasons::import::MANUAL_IMPORT_FILE_INVALID, format!(
-            "manual import file must have a parent directory: {}",
-            source_path.display()
-        ))
+        AppError::validation_refused(
+            crate::ImportReason::ManualImportFileInvalid,
+            format!(
+                "manual import file must have a parent directory: {}",
+                source_path.display()
+            ),
+        )
     })?;
     let file_name = source_path.file_name().ok_or_else(|| {
-        AppError::validation_refused(crate::error_reasons::import::MANUAL_IMPORT_FILE_INVALID, format!(
-            "manual import file must have a file name: {}",
-            source_path.display()
-        ))
+        AppError::validation_refused(
+            crate::ImportReason::ManualImportFileInvalid,
+            format!(
+                "manual import file must have a file name: {}",
+                source_path.display()
+            ),
+        )
     })?;
     let parent = source_path_canonical(parent)?;
     Ok(parent.join(file_name))
@@ -1049,7 +1084,6 @@ fn canonical_manual_import_source_with_metadata(
     source_path: &Path,
     trusted_root: &Path,
 ) -> AppResult<(PathBuf, u64)> {
-    use crate::error_reasons::import as import_reason;
     let disk = Disk::process();
     let root_error = |err: std::io::Error| {
         manual_import_io_error(
@@ -1077,7 +1111,7 @@ fn canonical_manual_import_source_with_metadata(
         .map_err(|err| file_error(err.into()))?;
     let outside = || {
         AppError::validation_refused(
-            import_reason::MANUAL_IMPORT_FILE_OUTSIDE_TRUSTED_SOURCE_ROOT,
+            crate::ImportReason::ManualImportFileOutsideTrustedSourceRoot,
             format!(
                 "manual import file is outside the trusted source root: {}",
                 source_path.display()
@@ -1086,7 +1120,7 @@ fn canonical_manual_import_source_with_metadata(
     };
     let not_file_or_directory = || {
         AppError::validation_refused(
-            import_reason::MANUAL_IMPORT_SOURCE_ROOT_NOT_FILE_DIRECTORY,
+            crate::ImportReason::ManualImportSourceRootNotFileDirectory,
             format!(
                 "manual import source root is not a file or directory: {}",
                 trusted_root.display()
@@ -1095,7 +1129,7 @@ fn canonical_manual_import_source_with_metadata(
     };
     let not_file = || {
         AppError::validation_refused(
-            import_reason::MANUAL_IMPORT_SOURCE_NOT_FILE,
+            crate::ImportReason::ManualImportSourceNotFile,
             format!(
                 "manual import source is not a file: {}",
                 source_path.display()
@@ -1108,7 +1142,7 @@ fn canonical_manual_import_source_with_metadata(
             return Ok(entry);
         }
         Err(AppError::validation_refused(
-            import_reason::MANUAL_IMPORT_FILE_PATH_OUTSIDE_TRUSTED_SOURCE_ROOT,
+            crate::ImportReason::ManualImportFilePathOutsideTrustedSourceRoot,
             format!(
                 "manual import file path is outside the trusted source root: {}",
                 source_path.display()
@@ -1246,10 +1280,13 @@ async fn qualify_manual_import_video_canonical(
     .await
     .map_err(|error| AppError::Repository(format!("manual import media probe failed: {error}")))?
     .map_err(|error| {
-        AppError::validation_refused(crate::error_reasons::import::MANUAL_IMPORT_FILE_UNAVAILABLE, format!(
-            "manual import file is not accessible: {} ({error})",
-            source_path.display()
-        ))
+        AppError::validation_refused(
+            crate::ImportReason::ManualImportFileUnavailable,
+            format!(
+                "manual import file is not accessible: {} ({error})",
+                source_path.display()
+            ),
+        )
     })?;
     let Some(video_facts) = video_facts else {
         return Ok(None);
@@ -1344,7 +1381,7 @@ async fn preview_manual_import(
     // size-filter either, and a legitimately small movie must stay importable
     // by hand.
     let mut video_files = discover_manual_import_video_candidates(source_dir).await?;
-    if *facet == MediaFacet::Movie {
+    if crate::facet_definition(facet).title_files == crate::TitleFiles::OnePrimary {
         video_files.retain(|candidate| !is_sample_named_file(&candidate.source_entry_path));
     }
     let mut grabbed_episode_ids = match release_evidence.scope() {
@@ -1486,7 +1523,7 @@ async fn preview_manual_import(
     // Foreign downloads have no grabbed sub-target. Use the catalog's full movie
     // names before allowing their numeric title tokens to suggest an episode.
     let series_movie_links = if release_evidence.scope().is_none()
-        && matches!(facet, MediaFacet::Series | MediaFacet::Anime)
+        && crate::facet_definition(facet).has_episodes
     {
         app.services
             .catalog
@@ -1500,12 +1537,12 @@ async fn preview_manual_import(
     // A title laid out by community seasons names its files by the layout;
     // index the laid-out episodes once so a file named that way is suggested
     // directly.
-    let layout_episodes = if scryer_domain::LibraryNumbering::from_title_tags(&title.tags)
+    let layout_episodes = if title.options.effective_library_numbering()
         == scryer_domain::LibraryNumbering::Community
     {
         manual_import_layout_index(
             available_episodes,
-            scryer_domain::library_layout_applied(&title.tags),
+            title.options.library_layout_applied,
         )
     } else {
         HashMap::new()
@@ -2161,7 +2198,7 @@ fn reusable_manual_archive_workspace(
         .then(|| (existing_root, workspace.to_string()))
 }
 
-/// The titles of each Blu-ray folder among a movie's preview files, keyed by
+/// The titles of each disc folder among a movie's preview files, keyed by
 /// the index of the folder's largest clip, judged as the import judges them.
 /// Each folder is read once, all of them in one task off the async runtime.
 /// Empty for series and anime, whose disc folders are held per member, and
@@ -2180,12 +2217,12 @@ pub(crate) async fn manual_import_disc_folder_titles(
     title: &scryer_domain::Title,
     clips: &[(PathBuf, i64)],
 ) -> HashMap<usize, crate::DiscFolderTitles> {
-    if title.facet != MediaFacet::Movie {
+    if crate::facet_definition(&title.facet).title_files != crate::TitleFiles::OnePrimary {
         return HashMap::new();
     }
     #[cfg(feature = "runtime-media-analysis")]
     {
-        use crate::error_reasons::import as reason;
+        use crate::error_reasons::disc::DiscImportReason;
         use crate::import::disc_folder_pick;
         use crate::media::disc_selection;
         let disc_folder_pick::DiscFolders {
@@ -2206,11 +2243,11 @@ pub(crate) async fn manual_import_disc_folder_titles(
             .map(|(at, _)| at)
             .collect();
         let download_hold = if more {
-            Some(reason::DISC_TITLE_UNCLEAR)
+            Some(DiscImportReason::TitleUnclear)
         } else if discs.iter().any(Option::is_none) {
-            Some(reason::DISC_NAVIGATION_INCOMPLETE)
+            Some(DiscImportReason::NavigationIncomplete)
         } else if films.len() > 1 {
-            Some(reason::DISC_TITLE_UNCLEAR)
+            Some(DiscImportReason::TitleUnclear)
         } else {
             None
         };
@@ -2234,7 +2271,7 @@ pub(crate) async fn manual_import_disc_folder_titles(
                 let mut listed = disc_folder_pick::list_titles(&disc, &evidence);
                 if let Some(hold) = download_hold {
                     listed.automatic_title_id = None;
-                    listed.hold_reason = Some(hold);
+                    listed.hold_reason = Some(hold.into());
                 }
                 (index, listed)
             })
@@ -2250,7 +2287,7 @@ pub(crate) async fn manual_import_disc_folder_titles(
 /// Creates a durable, server-owned selection for files from a tracked completed download.
 /// The caller receives opaque candidate IDs; canonical source paths remain in workflow storage.
 ///
-/// `list_disc_folders` reads each Blu-ray folder of a movie download to list
+/// `list_disc_folders` reads each disc folder of a movie download to list
 /// its titles; a caller that shows no titles passes `false` and no disc is
 /// read.
 #[expect(
@@ -2293,7 +2330,7 @@ pub async fn begin_manual_import_selection(
         }
         crate::download_identity::ObservedClientJobResolution::Conflict
         | crate::download_identity::ObservedClientJobResolution::BindingAlreadyEnded => {
-            return Err(AppError::validation_refused(crate::error_reasons::import::MANUAL_IMPORT_SOURCE_CONFLICTING_CANONICAL_DOWNLOAD_IDENTITY, "manual import source has a conflicting canonical download identity".to_string()));
+            return Err(AppError::validation_refused(crate::ImportReason::ManualImportSourceConflictingCanonicalDownloadIdentity, "manual import source has a conflicting canonical download identity".to_string()));
         }
         crate::download_identity::ObservedClientJobResolution::Unavailable => None,
     };
@@ -2302,10 +2339,10 @@ pub async fn begin_manual_import_selection(
     if let Some(submission_title_id) = release_evidence.title_id()
         && submission_title_id != title_id
     {
-        return Err(AppError::validation_refused(crate::error_reasons::import::MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD, "manual import title does not match the Scryer submission that grabbed this download"
+        return Err(AppError::validation_refused(crate::ImportReason::ManualImportTitleDoesNotMatchScryerSubmissionGrabbedDownload, "manual import title does not match the Scryer submission that grabbed this download"
                 .to_string()));
     }
-    let release_evidence_json = serde_json::to_string(&release_evidence)
+    let release_evidence_json = scryer_codec::json::to_string(&release_evidence)
         .map_err(|error| AppError::Repository(error.to_string()))?;
     let download_root = Disk::process()
         .canonicalize(&completed.dest_dir)
@@ -2354,7 +2391,8 @@ pub async fn begin_manual_import_selection(
 
     // A tracked download has one extraction, shared with its automatic
     // imports: one already made is read again, and one running is waited for.
-    let download = crate::import::archive_extraction::DownloadExtractionKey::for_completed(&completed);
+    let download =
+        crate::import::archive_extraction::DownloadExtractionKey::for_completed(&completed);
     // Not removed while the selection is built from it.
     let workspace_reader =
         crate::import::archive_extraction::read_download_workspace(app, &completed)?;
@@ -2433,7 +2471,7 @@ pub async fn begin_manual_import_selection(
                 .await
                 .map_err(|error| {
                     AppError::validation_refused(
-                        crate::error_reasons::import::EXTRACTED_ARCHIVE_WORKSPACE_UNAVAILABLE,
+                        crate::ImportReason::ExtractedArchiveWorkspaceUnavailable,
                         format!(
                             "extracted archive workspace is not accessible: {} ({error})",
                             extracted_root.display()
@@ -2681,10 +2719,13 @@ fn manual_import_mapping_target<'a>(
     let episode_ids = manual_import_mapping_episode_ids(mapping);
     let series_movie_link_id =
         normalize_manual_import_target(mapping.series_movie_link_id.as_deref());
+    // A title with one primary file is addressed by the title alone.
+    let one_primary =
+        crate::facet_definition(facet).title_files == crate::TitleFiles::OnePrimary;
 
     if let Some(selection) = &mapping.disc_selection {
         if !episode_ids.is_empty() || series_movie_link_id.is_some() {
-            return Err(AppError::validation_refused(crate::error_reasons::import::DISC_SELECTION_CANNOT_INCLUDE_SEPARATE_EPISODE_SERIES_MOVIE_TARGET, "disc selection cannot include a separate episode or series-movie target"));
+            return Err(AppError::validation_refused(crate::ImportReason::DiscSelectionCannotIncludeSeparateEpisodeSeriesMovieTarget, "disc selection cannot include a separate episode or series-movie target"));
         }
         let valid_id = |id: &str| {
             !id.is_empty() && id.len() <= 16 && id.bytes().all(|byte| byte.is_ascii_digit())
@@ -2695,7 +2736,10 @@ fn manual_import_mapping_target<'a>(
             .is_some_and(|id| !valid_id(id))
             || selection.episode_mappings.len() > 512
         {
-            return Err(AppError::validation_refused(crate::error_reasons::import::DISC_SELECTION_MAPPING_LIMIT_EXCEEDED_INVALID, "invalid disc selection or mapping limit exceeded"));
+            return Err(AppError::validation_refused(
+                crate::ImportReason::DiscSelectionMappingLimitExceededInvalid,
+                "invalid disc selection or mapping limit exceeded",
+            ));
         }
         let mut episodes = std::collections::HashSet::new();
         for mapping in &selection.episode_mappings {
@@ -2704,21 +2748,23 @@ fn manual_import_mapping_target<'a>(
                 || mapping.episode_ids[0].trim().is_empty()
                 || !episodes.insert(&mapping.episode_ids[0])
             {
-                return Err(AppError::validation_refused(crate::error_reasons::import::DISC_TITLES_REQUIRE_DISTINCT_EXPLICIT_SINGLE_EPISODE_MAPPINGS, "disc titles require distinct, explicit single-episode mappings"));
+                return Err(AppError::validation_refused(crate::ImportReason::DiscTitlesRequireDistinctExplicitSingleEpisodeMappings, "disc titles require distinct, explicit single-episode mappings"));
             }
         }
-        if matches!(facet, MediaFacet::Movie) && selection.episode_mappings.is_empty() {
+        if one_primary && selection.episode_mappings.is_empty() {
             return Ok(ManualImportMappingTarget::Movie);
         }
-        if !matches!(facet, MediaFacet::Movie)
+        if !one_primary
             && let Some(first) = selection.episode_mappings.first()
         {
             return Ok(ManualImportMappingTarget::Episode(vec![
                 first.episode_ids[0].as_str(),
             ]));
         }
-        return Err(AppError::validation_refused(crate::error_reasons::import::EPISODIC_DISCS_REQUIRE_PLAYBACK_TITLE_MAPPINGS, "episodic discs require playback-title mappings; movie discs cannot map episodes"
-                ));
+        return Err(AppError::validation_refused(
+            crate::ImportReason::EpisodicDiscsRequirePlaybackTitleMappings,
+            "episodic discs require playback-title mappings; movie discs cannot map episodes",
+        ));
     }
 
     match (episode_ids.is_empty(), series_movie_link_id) {
@@ -2726,9 +2772,9 @@ fn manual_import_mapping_target<'a>(
         (true, Some(series_movie_link_id)) => {
             Ok(ManualImportMappingTarget::SeriesMovie(series_movie_link_id))
         }
-        (true, None) if matches!(facet, MediaFacet::Movie) => Ok(ManualImportMappingTarget::Movie),
-        (true, None) => Err(AppError::validation_refused(crate::error_reasons::import::MANUAL_IMPORT_MAPPING_REQUIRES_EPISODE_ID_SERIES_MOVIE_LINK_ID, "manual import mapping requires episode_id or series_movie_link_id".to_string())),
-        (false, Some(_)) => Err(AppError::validation_refused(crate::error_reasons::import::MANUAL_IMPORT_MAPPING_CANNOT_INCLUDE_BOTH_EPISODE_ID_SERIES_MOVIE_LINK_ID, "manual import mapping cannot include both episode_id and series_movie_link_id"
+        (true, None) if one_primary => Ok(ManualImportMappingTarget::Movie),
+        (true, None) => Err(AppError::validation_refused(crate::ImportReason::ManualImportMappingRequiresEpisodeIdSeriesMovieLinkId, "manual import mapping requires episode_id or series_movie_link_id".to_string())),
+        (false, Some(_)) => Err(AppError::validation_refused(crate::ImportReason::ManualImportMappingCannotIncludeBothEpisodeIdSeriesMovieLinkId, "manual import mapping cannot include both episode_id and series_movie_link_id"
                 .to_string())),
     }
 }
@@ -2792,16 +2838,25 @@ pub(crate) fn validate_manual_import_candidate_mapping_targets(
     facet: &MediaFacet,
 ) -> AppResult<()> {
     if files.is_empty() {
-        return Err(AppError::validation_refused(crate::error_reasons::import::MANUAL_IMPORT_CANDIDATE_REQUIRED, "at least one manual import candidate is required".to_string()));
+        return Err(AppError::validation_refused(
+            crate::ImportReason::ManualImportCandidateRequired,
+            "at least one manual import candidate is required".to_string(),
+        ));
     }
     let mut candidate_ids = std::collections::HashSet::new();
     for mapping in files {
         let candidate_id = mapping.candidate_id.trim();
         if candidate_id.is_empty() {
-            return Err(AppError::validation_refused(crate::error_reasons::import::MANUAL_IMPORT_CANDIDATE_ID_REQUIRED, "manual import candidate id is required".to_string()));
+            return Err(AppError::validation_refused(
+                crate::ImportReason::ManualImportCandidateIdRequired,
+                "manual import candidate id is required".to_string(),
+            ));
         }
         if !candidate_ids.insert(candidate_id) {
-            return Err(AppError::validation_refused(crate::error_reasons::import::MANUAL_IMPORT_CANDIDATE_IDS_INVALID, "manual import candidate ids must be unique".to_string()));
+            return Err(AppError::validation_refused(
+                crate::ImportReason::ManualImportCandidateIdsInvalid,
+                "manual import candidate ids must be unique".to_string(),
+            ));
         }
         let target = ManualImportFileMapping {
             file_path: String::new(),
@@ -2898,13 +2953,13 @@ fn check_manual_import_episode_target(
     };
     let episode_title_id = episode_titles.get(episode_id).ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::import::MANUAL_IMPORT_EPISODE_TARGET_UNAVAILABLE,
+            crate::ImportReason::ManualImportEpisodeTargetUnavailable,
             format!("manual import episode target is unavailable: {episode_id}"),
         )
     })?;
     if episode_title_id != title_id {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::MANUAL_IMPORT_EPISODE_TARGET_DOES_NOT_BELONG_TITLE,
+            crate::ImportReason::ManualImportEpisodeTargetDoesNotBelongTitle,
             format!(
                 "manual import episode target {episode_id} does not belong to title {title_id}"
             ),
@@ -2927,14 +2982,18 @@ async fn validate_manual_import_target_scope(
             .get_episode_by_id(episode_id)
             .await?
             .ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::import::MANUAL_IMPORT_EPISODE_TARGET_UNAVAILABLE, format!(
-                    "manual import episode target is unavailable: {episode_id}"
-                ))
+                AppError::validation_refused(
+                    crate::ImportReason::ManualImportEpisodeTargetUnavailable,
+                    format!("manual import episode target is unavailable: {episode_id}"),
+                )
             })?;
         if episode.title_id != title_id {
-            return Err(AppError::validation_refused(crate::error_reasons::import::MANUAL_IMPORT_EPISODE_TARGET_DOES_NOT_BELONG_TITLE, format!(
-                "manual import episode target {episode_id} does not belong to title {title_id}"
-            )));
+            return Err(AppError::validation_refused(
+                crate::ImportReason::ManualImportEpisodeTargetDoesNotBelongTitle,
+                format!(
+                    "manual import episode target {episode_id} does not belong to title {title_id}"
+                ),
+            ));
         }
     }
 
@@ -2946,12 +3005,15 @@ async fn validate_manual_import_target_scope(
             .get_series_movie_link_by_id(series_movie_link_id)
             .await?
             .ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::import::MANUAL_IMPORT_SERIES_MOVIE_TARGET_UNAVAILABLE, format!(
-                    "manual import series movie target is unavailable: {series_movie_link_id}"
-                ))
+                AppError::validation_refused(
+                    crate::ImportReason::ManualImportSeriesMovieTargetUnavailable,
+                    format!(
+                        "manual import series movie target is unavailable: {series_movie_link_id}"
+                    ),
+                )
             })?;
         if link.series_title_id != title_id {
-            return Err(AppError::validation_refused(crate::error_reasons::import::MANUAL_IMPORT_SERIES_MOVIE_TARGET_DOES_NOT_BELONG_TITLE, format!(
+            return Err(AppError::validation_refused(crate::ImportReason::ManualImportSeriesMovieTargetDoesNotBelongTitle, format!(
                 "manual import series movie target {series_movie_link_id} does not belong to title {title_id}"
             )));
         }
@@ -3029,7 +3091,9 @@ fn with_container_truncation(
     reason_code: Option<&str>,
     declared_extent: Option<scryer_media_types::DeclaredExtent>,
 ) -> ManualImportFileResult {
-    if reason_code == Some(crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED) {
+    if reason_code.and_then(crate::MediaReason::parse)
+        == Some(crate::MediaReason::ProbeContainerTruncated)
+    {
         result.reason_code = reason_code.map(str::to_string);
         result.declared_extent = declared_extent;
     }
@@ -3051,7 +3115,9 @@ fn with_movie_import_reason(
         && result.reason_code.is_none()
         && let Some(code) = crate::integration::workflow::known_import_reason_code(reason_code)
     {
-        if code == crate::error_reasons::import::DISC_REMUX_QUEUED {
+        if crate::error_reasons::disc::DiscImportReason::parse(&code)
+            == Some(crate::error_reasons::disc::DiscImportReason::RemuxQueued)
+        {
             result.error_code = None;
         }
         result.reason_code = Some(code);
@@ -3062,7 +3128,7 @@ fn with_movie_import_reason(
 /// Whether a file result is a disc title whose copy a disc job runs: the
 /// import places it when the job ends.
 fn manual_file_disc_copy_queued(result: &ManualImportFileResult) -> bool {
-    result.reason_code.as_deref() == Some(crate::error_reasons::import::DISC_REMUX_QUEUED)
+    result.reason_code.as_deref().and_then(crate::error_reasons::disc::DiscImportReason::parse) == Some(crate::error_reasons::disc::DiscImportReason::RemuxQueued)
 }
 
 fn manual_import_skipped_file_result(
@@ -3079,6 +3145,10 @@ fn manual_import_skipped_file_result(
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct ManualImportRequestPayload {
     pub requested_by_user_id: Option<String>,
+    /// A copy of the limit of the API key that queued the import, so it
+    /// runs with no more than that key may do.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub requested_by_limit: Option<scryer_domain::PermissionSet>,
     pub title_id: Option<String>,
     pub download_client_item_id: String,
     #[serde(default)]
@@ -3140,12 +3210,11 @@ fn manual_import_error_from_skip_reason(skip_reason: Option<ImportSkipReason>) -
     }
 }
 fn manual_import_io_error(error: &std::io::Error, message: String) -> AppError {
-    use crate::error_reasons::import as reason;
     let code = match error.kind() {
-        std::io::ErrorKind::NotFound => reason::FILE_NOT_FOUND,
-        std::io::ErrorKind::PermissionDenied => reason::PERMISSION_DENIED,
-        std::io::ErrorKind::StorageFull => reason::DISK_FULL,
-        _ => reason::IO_FAILED,
+        std::io::ErrorKind::NotFound => crate::ImportReason::FileNotFound,
+        std::io::ErrorKind::PermissionDenied => crate::ImportReason::PermissionDenied,
+        std::io::ErrorKind::StorageFull => crate::ImportReason::DiskFull,
+        _ => crate::ImportReason::IoFailed,
     };
     AppError::validation_refused(code, message)
 }
@@ -3160,13 +3229,13 @@ fn classify_manual_import_io_error(error: &std::io::Error) -> ImportErrorCode {
 }
 
 fn classify_manual_import_error(error: &AppError) -> ImportErrorCode {
-    match error.reason() {
-        Some("IMPORT_FILE_NOT_FOUND") => ImportErrorCode::FileNotFound,
-        Some("IMPORT_EPISODE_NOT_FOUND") => ImportErrorCode::EpisodeNotFound,
-        Some("IMPORT_EPISODE_LOOKUP_FAILED") => ImportErrorCode::EpisodeLookupFailed,
-        Some("IMPORT_SOURCE_JOB_FAILED") => ImportErrorCode::SourceJobFailed,
-        Some("IMPORT_PERMISSION_DENIED") => ImportErrorCode::PermissionDenied,
-        Some("IMPORT_DISK_FULL") => ImportErrorCode::DiskFull,
+    match crate::ImportReason::of(error) {
+        Some(crate::ImportReason::FileNotFound) => ImportErrorCode::FileNotFound,
+        Some(crate::ImportReason::EpisodeNotFound) => ImportErrorCode::EpisodeNotFound,
+        Some(crate::ImportReason::EpisodeLookupFailed) => ImportErrorCode::EpisodeLookupFailed,
+        Some(crate::ImportReason::SourceJobFailed) => ImportErrorCode::SourceJobFailed,
+        Some(crate::ImportReason::PermissionDenied) => ImportErrorCode::PermissionDenied,
+        Some(crate::ImportReason::DiskFull) => ImportErrorCode::DiskFull,
         _ => ImportErrorCode::IoFailed,
     }
 }
@@ -3179,7 +3248,7 @@ pub(crate) fn manual_import_result_json(
     error_message: Option<String>,
     file_results: Vec<ManualImportFileResult>,
 ) -> Option<String> {
-    serde_json::to_string(&ManualImportExecutionResult {
+    scryer_codec::json::to_string(&ManualImportExecutionResult {
         import_id: import_id.to_string(),
         client_type: payload.client_type.clone(),
         download_client_item_id: payload.download_client_item_id.clone(),
@@ -3207,7 +3276,7 @@ fn manual_import_pending_result_json(
     next_retry_at: Option<DateTime<Utc>>,
     file_results: Vec<ManualImportFileResult>,
 ) -> Option<String> {
-    serde_json::to_string(&ManualImportExecutionResult {
+    scryer_codec::json::to_string(&ManualImportExecutionResult {
         import_id: import_id.to_string(),
         client_type: payload.client_type.clone(),
         download_client_item_id: payload.download_client_item_id.clone(),
@@ -3302,7 +3371,7 @@ fn manual_pick_request(
 /// queued or runs.
 pub fn manual_import_other_pick_queued() -> AppError {
     AppError::validation_refused(
-        crate::error_reasons::integration::MANUAL_IMPORT_OTHER_PICK_QUEUED,
+        crate::IntegrationReason::ManualImportOtherPickQueued,
         "Another manual import of this download is already queued or running, with other choices. This one was not used: wait for that import to finish, then import again.",
     )
 }
@@ -3329,7 +3398,7 @@ pub(crate) fn manual_pick_is_queued(
     }
     // A request that does not read cannot run; a new pick replaces it.
     let Some(queued) = payload_json
-        .and_then(|payload| serde_json::from_str::<ManualImportRequestPayload>(payload).ok())
+        .and_then(|payload| scryer_codec::json::from_str::<ManualImportRequestPayload>(payload).ok())
     else {
         return Ok(false);
     };
@@ -3348,7 +3417,7 @@ pub fn manual_pick_payload_is_queued(
     result_json: Option<&str>,
     pick_payload_json: &str,
 ) -> AppResult<bool> {
-    match serde_json::from_str::<ManualImportRequestPayload>(pick_payload_json) {
+    match scryer_codec::json::from_str::<ManualImportRequestPayload>(pick_payload_json) {
         Ok(pick) => manual_pick_is_queued(
             status,
             payload_json,
@@ -3386,7 +3455,7 @@ pub(crate) async fn find_active_manual_import_for_source(
     Ok(records.into_iter().find(|record| {
         record.import_type == ImportType::ManualImport
             && record.status.is_active()
-            && serde_json::from_str::<ManualImportRequestPayload>(&record.payload_json)
+            && scryer_codec::json::from_str::<ManualImportRequestPayload>(&record.payload_json)
                 .ok()
                 .is_some_and(|payload| {
                     manual_import_request_matches_source(
@@ -3423,9 +3492,10 @@ pub(crate) async fn fail_active_manual_import_for_source(
         }
     };
 
-    let payload = serde_json::from_str::<ManualImportRequestPayload>(&record.payload_json)
+    let payload = scryer_codec::json::from_str::<ManualImportRequestPayload>(&record.payload_json)
         .unwrap_or_else(|_| ManualImportRequestPayload {
             requested_by_user_id: None,
+            requested_by_limit: None,
             title_id: tracked.title_id.clone(),
             download_client_item_id: tracked.client_item.download_client_item_id.clone(),
             client_id: Some(tracked.client_id.clone()).filter(|value| !value.is_empty()),
@@ -3495,7 +3565,10 @@ fn manual_import_terminal_status_and_error(
     match first_failure {
         None if succeeded > 0 => (
             ImportStatus::Completed,
-            results.iter().any(manual_file_has_scene_subtitle_hold).then_some(ImportErrorCode::SceneSubtitlePending),
+            results
+                .iter()
+                .any(manual_file_has_scene_subtitle_hold)
+                .then_some(ImportErrorCode::SceneSubtitlePending),
             results
                 .iter()
                 .any(manual_file_has_scene_subtitle_hold)
@@ -4075,27 +4148,27 @@ pub(crate) async fn run_manual_import_with_release_evidence(
         .iter()
         .filter(|file| !file.skipped)
         .all(|file| file.success)
-        && !results
-            .iter()
-            .any(manual_file_has_scene_subtitle_hold);
+        && !results.iter().any(manual_file_has_scene_subtitle_hold);
     if can_release {
-        let cleanup_succeeded = match complete_deferred_import_source_cleanup(app, import_id, cleanups, archive_source).await
-        {
-            Ok(()) => true,
-            // Ends the import needing reconciliation, with no hold recorded
-            // that an operator could release.
-            Err(DeferredCleanupFailure::NeedsReconciliation(error)) => return Err(error),
-            // No sources are held, so nothing waits for a release: the files
-            // are placed and cataloged, so the pass waits for a retry rather
-            // than failing the import.
-            Err(DeferredCleanupFailure::Failed(error)) => {
-                return Ok(ManualImportRun {
-                    results,
-                    cleanup_retry: Some(error),
-                });
-            }
-            Err(DeferredCleanupFailure::Held(_)) => false,
-        };
+        let cleanup_succeeded =
+            match complete_deferred_import_source_cleanup(app, import_id, cleanups, archive_source)
+                .await
+            {
+                Ok(()) => true,
+                // Ends the import needing reconciliation, with no hold recorded
+                // that an operator could release.
+                Err(DeferredCleanupFailure::NeedsReconciliation(error)) => return Err(error),
+                // No sources are held, so nothing waits for a release: the files
+                // are placed and cataloged, so the pass waits for a retry rather
+                // than failing the import.
+                Err(DeferredCleanupFailure::Failed(error)) => {
+                    return Ok(ManualImportRun {
+                        results,
+                        cleanup_retry: Some(error),
+                    });
+                }
+                Err(DeferredCleanupFailure::Held(_)) => false,
+            };
         let hold_released = cleanup_succeeded
             && (!archive_source
                 || app
@@ -4118,10 +4191,7 @@ pub(crate) async fn run_manual_import_with_release_evidence(
             )
             .await;
         }
-    } else if results
-        .iter()
-        .any(manual_file_has_scene_subtitle_hold)
-    {
+    } else if results.iter().any(manual_file_has_scene_subtitle_hold) {
         record_manual_hold_reason(
             app,
             import_id,
@@ -4200,7 +4270,7 @@ async fn ensure_manual_import_profile_slots_on_title(
             .any(|slot| &slot.profile_slot() == *profile_slot)
     }) {
         Some(missing) => Err(AppError::validation_refused_with_facts(
-            crate::error_reasons::import::QUALITY_PROFILE_NOT_ON_TITLE,
+            crate::ImportReason::QualityProfileNotOnTitle,
             "A file is mapped to a quality profile this title does not have.",
             vec![crate::RefusalFact::new(
                 crate::error_reasons::import::PROFILE_SLOT_FACT,
@@ -4233,7 +4303,7 @@ async fn execute_manual_import_with_release_evidence_inner(
     if let Some(submission_title_id) = release_evidence.title_id()
         && submission_title_id != title_id
     {
-        return Err(AppError::validation_refused(crate::error_reasons::import::MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD, "manual import title does not match the Scryer submission that grabbed this download"
+        return Err(AppError::validation_refused(crate::ImportReason::ManualImportTitleDoesNotMatchScryerSubmissionGrabbedDownload, "manual import title does not match the Scryer submission that grabbed this download"
                 .to_string()));
     }
     let title = app
@@ -4242,7 +4312,12 @@ async fn execute_manual_import_with_release_evidence_inner(
         .titles
         .get_by_id(title_id)
         .await?
-        .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title not found: {}", title_id)))?;
+        .ok_or_else(|| {
+            AppError::not_found_reason(
+                crate::CatalogReason::TitleNotFound,
+                format!("title not found: {}", title_id),
+            )
+        })?;
     app.require_library_permission(
         actor,
         &title.library_id,
@@ -4275,9 +4350,12 @@ async fn execute_manual_import_with_release_evidence_inner(
         .await?;
     }
     ensure_manual_import_profile_slots_on_title(app, &title, release_evidence, &files).await?;
-    let trusted_source_root = trusted_source_root
-        .as_deref()
-        .ok_or_else(|| AppError::validation_refused(crate::error_reasons::import::MANUAL_IMPORT_SOURCE_ROOT_REQUIRED, "manual import source root is required".to_string()))?;
+    let trusted_source_root = trusted_source_root.as_deref().ok_or_else(|| {
+        AppError::validation_refused(
+            crate::ImportReason::ManualImportSourceRootRequired,
+            "manual import source root is required".to_string(),
+        )
+    })?;
     let disk = Disk::process();
     let trusted_source_root = disk
         .canonicalize(trusted_source_root)
@@ -4320,7 +4398,7 @@ async fn execute_manual_import_with_release_evidence_inner(
                 crate::archive_extractor::replaced_archive_sources(&trusted_source_root)?;
             for root in &subtitle_roots {
                 subtitle_videos.extend(
-                    find_video_files(root, title.facet != MediaFacet::Movie)?
+                    find_video_files(root, listing_leaves_out_samples(&title.facet))?
                         .into_iter()
                         .filter(|video| !replaced_sources.contains(video))
                         .map(|video| (video.clone(), video)),
@@ -4377,7 +4455,8 @@ async fn execute_manual_import_with_release_evidence_inner(
     // Added quality profiles a mapping names, resolved once each.
     let mut added_quality_profiles: HashMap<scryer_domain::ProfileSlot, crate::QualityProfile> =
         HashMap::new();
-    let movie_primary_index = (title.facet == MediaFacet::Movie)
+    let movie_primary_index = (crate::facet_definition(&title.facet).title_files
+        == crate::TitleFiles::OnePrimary)
         .then(|| {
             std::iter::once(&trusted_source_root)
                 .chain(download_root.iter())
@@ -4401,8 +4480,7 @@ async fn execute_manual_import_with_release_evidence_inner(
     let mut self_notified_results: HashSet<usize> = HashSet::new();
     // How each file this manual import landed was placed, by its index into
     // `results`.
-    let mut result_placements: HashMap<usize, scryer_domain::ImportFilePlacement> =
-        HashMap::new();
+    let mut result_placements: HashMap<usize, scryer_domain::ImportFilePlacement> = HashMap::new();
     let placed_files =
         DownloadPlacedFiles::load_for_manual_import(app, import_id, completed).await?;
     let bad_files = crate::post_download_gate::TitleBadFiles::for_title(&title.id);
@@ -4713,7 +4791,7 @@ async fn execute_manual_import_with_release_evidence_inner(
             let episodes = app.services.catalog.shows.get_episodes_by_ids(&ids).await?;
             if episodes.len() != ids.len() || episodes.iter().any(|item| item.title_id != title.id)
             {
-                return Err(AppError::validation_refused(crate::error_reasons::import::MAPPED_DISC_EPISODE_NO_LONGER_BELONGS_IMPORT_TITLE, "a mapped disc episode no longer belongs to the import title"));
+                return Err(AppError::validation_refused(crate::ImportReason::MappedDiscEpisodeNoLongerBelongsImportTitle, "a mapped disc episode no longer belongs to the import title"));
             }
             episodes
         } else {
@@ -4775,6 +4853,8 @@ async fn execute_manual_import_with_release_evidence_inner(
             &placed_files,
             &bad_files,
             mapping_profile_slot,
+            false,
+            false,
         )
         .await
         {
@@ -5003,7 +5083,7 @@ async fn execute_manual_import_with_release_evidence_inner(
     // import can be the first — or only — file a series ever receives, so it
     // owes them exactly as the automatic path does. Movies have no series
     // document; the movie sidecar is the per-file one already written above.
-    if success_count > 0 && title.facet != MediaFacet::Movie {
+    if success_count > 0 && crate::facet_definition(&title.facet).has_episodes {
         let nfo_enabled = match app
             .resolve_nfo_write_on_import(Some(&title.library_id), &title.facet)
             .await
@@ -5309,7 +5389,7 @@ fn completed_manual_import_recovery(
         return None;
     }
     let result_json = record.result_json.as_deref()?;
-    let Ok(result) = serde_json::from_str::<ManualImportExecutionResult>(result_json) else {
+    let Ok(result) = scryer_codec::json::from_str::<ManualImportExecutionResult>(result_json) else {
         return placed_disc_pick_recovery(record, result_json);
     };
     // Skipped mappings (movie samples/extras beside the primary) were never
@@ -5322,9 +5402,9 @@ fn completed_manual_import_recovery(
     if result.import_id != record.id
         || result.status != ImportStatus::Completed
         || attempted.is_empty()
-        || attempted.iter().any(|file| {
-            !file.success || manual_file_has_scene_subtitle_hold(file)
-        })
+        || attempted
+            .iter()
+            .any(|file| !file.success || manual_file_has_scene_subtitle_hold(file))
         || !result
             .client_type
             .eq_ignore_ascii_case(&record.source_system)
@@ -5361,13 +5441,13 @@ fn placed_disc_pick_recovery(
     record: &ImportRecord,
     result_json: &str,
 ) -> Option<CompletedManualImportRecovery> {
-    let result = serde_json::from_str::<ImportResult>(result_json).ok()?;
-    let kept = serde_json::from_str::<serde_json::Value>(&record.payload_json)
+    let result = scryer_codec::json::from_str::<ImportResult>(result_json).ok()?;
+    let kept = scryer_codec::json::from_str::<serde_json::Value>(&record.payload_json)
         .is_ok_and(|payload| payload[crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY] == true);
     let placed = result.decision == ImportDecision::Imported
         || (result.skip_reason == Some(ImportSkipReason::AlreadyImported)
-            && result.reason_code.as_deref()
-                == Some(crate::error_reasons::import::INCUMBENT_PLACED_BY_THIS_DOWNLOAD));
+            && result.reason_code.as_deref().and_then(crate::ImportReason::parse)
+                == Some(crate::ImportReason::IncumbentPlacedByThisDownload));
     if !kept
         || !placed
         || result.import_id != record.id
@@ -5463,7 +5543,7 @@ impl ManualCleanupRetry {
         payload: &ManualImportRequestPayload,
         retry_attempts: u32,
     ) -> Option<String> {
-        serde_json::to_string(&ManualImportExecutionResult {
+        scryer_codec::json::to_string(&ManualImportExecutionResult {
             import_id: import_id.to_string(),
             client_type: payload.client_type.clone(),
             download_client_item_id: payload.download_client_item_id.clone(),
@@ -5474,7 +5554,7 @@ impl ManualCleanupRetry {
                 "{} (gave up after {retry_attempts} attempts)",
                 self.message
             )),
-            reason_code: Some(crate::error_reasons::import::RETRY_LIMIT_REACHED.to_string()),
+            reason_code: Some(crate::ImportReason::RetryLimitReached.code().to_string()),
             requires_reconciliation: false,
             retry_attempts,
             next_retry_at: None,
@@ -5539,7 +5619,7 @@ impl QueuedManualImportOutcome {
         };
         Self {
             status: ImportStatus::Skipped,
-            result_json: serde_json::to_string(&result).ok(),
+            result_json: scryer_codec::json::to_string(&result).ok(),
             files_imported_this_pass: 0,
             completed: None,
             title_id: payload.title_id.clone(),
@@ -5588,7 +5668,7 @@ async fn execute_queued_manual_import_pass(
         .await
         .ok()
         .flatten()
-        .and_then(|record| serde_json::from_str::<serde_json::Value>(&record.payload_json).ok())
+        .and_then(|record| scryer_codec::json::from_str::<serde_json::Value>(&record.payload_json).ok())
         .is_none_or(|payload| payload["archive_processing_pending"].as_bool() == Some(true));
     if outcome
         .as_ref()
@@ -5611,19 +5691,20 @@ async fn execute_queued_manual_import_with_outcome_inner(
     import_id: &str,
     payload: &ManualImportRequestPayload,
 ) -> AppResult<QueuedManualImportOutcome> {
-    let user_id = payload
-        .requested_by_user_id
-        .as_deref()
-        .ok_or_else(|| AppError::validation_refused(crate::error_reasons::import::MANUAL_IMPORT_REQUEST_MISSING_ACTOR, "manual import request is missing an actor"))?;
-    let actor = app
-        .services
-        .identity
-        .users
-        .get_by_id(user_id)
-        .await?
-        .ok_or_else(|| {
-            AppError::validation_refused(crate::error_reasons::import::MANUAL_IMPORT_REQUEST_ACTOR_NO_LONGER_EXISTS, "manual import request actor no longer exists")
-        })?;
+    let user_id = payload.requested_by_user_id.as_deref().ok_or_else(|| {
+        AppError::validation_refused(
+            crate::ImportReason::ManualImportRequestMissingActor,
+            "manual import request is missing an actor",
+        )
+    })?;
+    let owner = crate::WorkOwner::from_stored_user_id(Some(user_id))
+        .with_limit(payload.requested_by_limit.clone());
+    let actor = app.caller_for_work(&owner).await?.ok_or_else(|| {
+        AppError::validation_refused(
+            crate::ImportReason::ManualImportRequestActorNoLongerExists,
+            "manual import request actor no longer exists",
+        )
+    })?;
 
     let Some(title_id) = payload
         .title_id
@@ -5696,7 +5777,7 @@ async fn execute_queued_manual_import_with_outcome_inner(
     if let Some(submission_title_id) = release_evidence.title_id()
         && submission_title_id != title_id
     {
-        return Err(AppError::validation_refused(crate::error_reasons::import::MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD, "manual import title does not match the Scryer submission that grabbed this download"
+        return Err(AppError::validation_refused(crate::ImportReason::ManualImportTitleDoesNotMatchScryerSubmissionGrabbedDownload, "manual import title does not match the Scryer submission that grabbed this download"
                 .to_string()));
     }
     let trusted_source_root_result = match payload.trusted_source_root.as_deref() {
@@ -5889,15 +5970,15 @@ mod manual_archive_workspace_tests {
         };
         assert_eq!(
             code(unreachable(reason::DISK_PERMISSION_DENIED)),
-            Some(crate::error_reasons::import::PERMISSION_DENIED)
+            Some(crate::ImportReason::PermissionDenied.code())
         );
         assert_eq!(
             code(unreachable(reason::DISK_TIMED_OUT)),
-            Some(crate::error_reasons::import::IO_FAILED)
+            Some(crate::ImportReason::IoFailed.code())
         );
         assert_eq!(
             code(PathReading::NotObserved),
-            Some(crate::error_reasons::import::IO_FAILED)
+            Some(crate::ImportReason::IoFailed.code())
         );
     }
 }
@@ -6142,7 +6223,7 @@ mod manual_import_recovery_tests {
     fn reconciliation_pending_manual_import_is_not_automatically_requeued() {
         let mut record = completed_manual_import_record("weaver", true);
         record.status = ImportStatus::Pending;
-        let mut result = serde_json::from_str::<ManualImportExecutionResult>(
+        let mut result = scryer_codec::json::from_str::<ManualImportExecutionResult>(
             record.result_json.as_deref().expect("result JSON"),
         )
         .expect("parse result JSON");
@@ -6161,7 +6242,7 @@ mod manual_import_recovery_tests {
     fn reconciliation_is_read_from_its_flag_and_from_text_only_in_old_results() {
         let mut record = completed_manual_import_record("weaver", true);
         record.status = ImportStatus::Pending;
-        let mut result = serde_json::from_str::<ManualImportExecutionResult>(
+        let mut result = scryer_codec::json::from_str::<ManualImportExecutionResult>(
             record.result_json.as_deref().expect("result JSON"),
         )
         .expect("parse result JSON");
@@ -6197,6 +6278,7 @@ mod manual_import_recovery_tests {
     fn every_reconciliation_result_written_sets_the_flag() {
         let payload = ManualImportRequestPayload {
             requested_by_user_id: None,
+            requested_by_limit: None,
             title_id: Some("title-1".to_string()),
             download_client_item_id: "download-1".to_string(),
             client_id: None,
@@ -6218,7 +6300,7 @@ mod manual_import_recovery_tests {
             Vec::new(),
         )
         .expect("result JSON");
-        let value = serde_json::from_str::<serde_json::Value>(&json).expect("JSON");
+        let value = scryer_codec::json::from_str::<serde_json::Value>(&json).expect("JSON");
         assert_eq!(value["requires_reconciliation"], serde_json::json!(true));
     }
 
@@ -6229,6 +6311,7 @@ mod manual_import_recovery_tests {
     fn manual_cleanup_retries_stop_at_the_retry_limit() {
         let payload = ManualImportRequestPayload {
             requested_by_user_id: None,
+            requested_by_limit: None,
             title_id: Some("title-1".to_string()),
             download_client_item_id: "download-1".to_string(),
             client_id: None,
@@ -6247,7 +6330,7 @@ mod manual_import_recovery_tests {
         for attempt in 1..MANUAL_IMPORT_CLEANUP_RETRY_LIMIT {
             let (status, json) = retry.settle("manual-import-1", &payload, attempt);
             assert_eq!(status, ImportStatus::Pending, "attempt {attempt}");
-            let result = serde_json::from_str::<ManualImportExecutionResult>(
+            let result = scryer_codec::json::from_str::<ManualImportExecutionResult>(
                 json.as_deref().expect("result JSON"),
             )
             .expect("parse result JSON");
@@ -6261,7 +6344,7 @@ mod manual_import_recovery_tests {
             MANUAL_IMPORT_CLEANUP_RETRY_LIMIT,
         );
         assert_eq!(status, ImportStatus::Failed);
-        let result = serde_json::from_str::<ManualImportExecutionResult>(
+        let result = scryer_codec::json::from_str::<ManualImportExecutionResult>(
             json.as_deref().expect("result JSON"),
         )
         .expect("parse result JSON");
@@ -6270,7 +6353,7 @@ mod manual_import_recovery_tests {
         assert_eq!(result.retry_attempts, MANUAL_IMPORT_CLEANUP_RETRY_LIMIT);
         assert_eq!(
             result.reason_code.as_deref(),
-            Some(crate::error_reasons::import::RETRY_LIMIT_REACHED)
+            Some(crate::ImportReason::RetryLimitReached.code())
         );
 
         let mut record = completed_manual_import_record("weaver", true);
@@ -6278,7 +6361,7 @@ mod manual_import_recovery_tests {
         let overlay = crate::import_record_result_overlay(&record);
         assert_eq!(
             overlay.reason_code.as_deref(),
-            Some(crate::error_reasons::import::RETRY_LIMIT_REACHED)
+            Some(crate::ImportReason::RetryLimitReached.code())
         );
     }
 
@@ -6288,7 +6371,7 @@ mod manual_import_recovery_tests {
         assert!(completed_manual_import_recovery(&failed).is_none());
 
         let mut empty = completed_manual_import_record("nzbget", true);
-        let mut result = serde_json::from_str::<ManualImportExecutionResult>(
+        let mut result = scryer_codec::json::from_str::<ManualImportExecutionResult>(
             empty.result_json.as_deref().expect("result JSON"),
         )
         .expect("parse result JSON");
@@ -6361,7 +6444,7 @@ mod manual_import_recovery_tests {
     #[test]
     fn completed_manual_import_recovery_ignores_skipped_movie_extras() {
         let mut record = completed_manual_import_record("qbittorrent", true);
-        let mut result = serde_json::from_str::<ManualImportExecutionResult>(
+        let mut result = scryer_codec::json::from_str::<ManualImportExecutionResult>(
             record.result_json.as_deref().expect("result JSON"),
         )
         .expect("parse result JSON");
@@ -6380,7 +6463,7 @@ mod manual_import_recovery_tests {
 
         // Skipped mappings alone prove nothing was imported.
         let mut only_skipped = completed_manual_import_record("qbittorrent", true);
-        let mut result = serde_json::from_str::<ManualImportExecutionResult>(
+        let mut result = scryer_codec::json::from_str::<ManualImportExecutionResult>(
             only_skipped.result_json.as_deref().expect("result JSON"),
         )
         .expect("parse result JSON");
@@ -6433,7 +6516,7 @@ mod manual_import_recovery_tests {
         assert_eq!(message.as_deref(), Some(SCENE_SUBTITLE_PENDING_WARNING));
         let mut record = completed_manual_import_record("qbittorrent", true);
         let mut result: ManualImportExecutionResult =
-            serde_json::from_str(record.result_json.as_deref().unwrap()).unwrap();
+            scryer_codec::json::from_str(record.result_json.as_deref().unwrap()).unwrap();
         result.file_results = results.to_vec();
         record.result_json = Some(serde_json::to_string(&result).unwrap());
         assert!(completed_manual_import_recovery(&record).is_none());
@@ -6505,12 +6588,12 @@ mod manual_import_recovery_tests {
     #[test]
     fn a_queued_disc_copy_is_skipped_with_its_reason_code() {
         let queued = disc_movie_result(
-            crate::error_reasons::import::DISC_REMUX_QUEUED,
+            crate::error_reasons::disc::DiscImportReason::RemuxQueued.code(),
             "a disc job copies the title",
         );
         assert_eq!(
             queued.reason_code.as_deref(),
-            Some(crate::error_reasons::import::DISC_REMUX_QUEUED)
+            Some(crate::error_reasons::disc::DiscImportReason::RemuxQueued.code())
         );
         assert_eq!(queued.error_code, None);
 
@@ -6522,7 +6605,7 @@ mod manual_import_recovery_tests {
 
         let mut record = completed_manual_import_record("qbittorrent", true);
         let mut result: ManualImportExecutionResult =
-            serde_json::from_str(record.result_json.as_deref().unwrap()).unwrap();
+            scryer_codec::json::from_str(record.result_json.as_deref().unwrap()).unwrap();
         result.status = status;
         result.file_results = results.to_vec();
         record.status = status;
@@ -6531,14 +6614,13 @@ mod manual_import_recovery_tests {
             crate::import_record_result_overlay(&record)
                 .reason_code
                 .as_deref(),
-            Some(crate::error_reasons::import::DISC_REMUX_QUEUED)
+            Some(crate::error_reasons::disc::DiscImportReason::RemuxQueued.code())
         );
         assert!(completed_manual_import_recovery(&record).is_none());
 
         // The stored result names the wait on its file only; another pick of
         // the kept download is refused by it.
-        let kept =
-            serde_json::json!({ crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY: true }).to_string();
+        let kept = serde_json::json!({ crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY: true }).to_string();
         assert_eq!(
             crate::disc_pick_refusal(
                 record.status,
@@ -6548,7 +6630,7 @@ mod manual_import_recovery_tests {
             )
             .and_then(|refusal| refusal.validation_reason().map(str::to_string))
             .as_deref(),
-            Some(crate::error_reasons::import::DISC_OTHER_TITLE_QUEUED)
+            Some(crate::error_reasons::disc::DiscImportReason::OtherTitleQueued.code())
         );
     }
 
@@ -6557,7 +6639,7 @@ mod manual_import_recovery_tests {
     #[test]
     fn a_disc_hold_fails_with_its_reason_code() {
         for code in [
-            crate::error_reasons::import::DISC_TITLE_UNCLEAR,
+            crate::error_reasons::disc::DiscImportReason::TitleUnclear.code(),
             crate::error_reasons::media::REQUESTED_DISC_TITLE_DOES_NOT_EXIST,
         ] {
             let held = disc_movie_result(code, "the disc is held");
@@ -6571,7 +6653,7 @@ mod manual_import_recovery_tests {
 
         let (status, _, message) = manual_import_terminal_status_and_error(&[
             disc_movie_result(
-                crate::error_reasons::import::DISC_REMUX_QUEUED,
+                crate::error_reasons::disc::DiscImportReason::RemuxQueued.code(),
                 "a disc job copies the title",
             ),
             attempted("other.mkv", false, Some("no space left on device")),
@@ -6671,7 +6753,10 @@ mod manual_movie_primary_selection_tests {
         let root = std::fs::canonicalize(dir.path()).expect("canonical root");
         const { assert!(1024 * 1024 < SAMPLE_SIZE_THRESHOLD) };
         let small_movie = write_video(&root, "Short.Film.1998.480p.DVDRip.mkv", 1024 * 1024);
-        assert_eq!(std::fs::metadata(&small_movie.file_path).unwrap().len(), 1024 * 1024);
+        assert_eq!(
+            std::fs::metadata(&small_movie.file_path).unwrap().len(),
+            1024 * 1024
+        );
         assert!(!is_sample_file(Path::new(&small_movie.file_path)));
         assert!(!is_sample_named_file(Path::new(&small_movie.file_path)));
 
@@ -6744,8 +6829,8 @@ mod manual_source_validation_tests {
             .expect_err("symlink path outside root should be rejected");
 
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::import::MANUAL_IMPORT_FILE_PATH_OUTSIDE_TRUSTED_SOURCE_ROOT)
+            error.validation_reason().and_then(crate::ImportReason::parse),
+            Some(crate::ImportReason::ManualImportFilePathOutsideTrustedSourceRoot)
         );
     }
 
@@ -6769,7 +6854,10 @@ mod manual_source_validation_tests {
         let (path, len) = canonical_manual_import_source_with_metadata(&link, &trusted_root)
             .expect("link under root to a file outside it should validate");
 
-        assert_eq!(path, trusted_root.join("Quiet.Harbor.2031.1080p.WEB-DL.mkv"));
+        assert_eq!(
+            path,
+            trusted_root.join("Quiet.Harbor.2031.1080p.WEB-DL.mkv")
+        );
         assert_eq!(len, 5);
         // The returned location validates again, as it does when a stored
         // selection is executed.
@@ -6796,8 +6884,8 @@ mod manual_source_validation_tests {
             .expect_err("regular file outside root should be rejected");
 
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::import::MANUAL_IMPORT_FILE_PATH_OUTSIDE_TRUSTED_SOURCE_ROOT)
+            error.validation_reason().and_then(crate::ImportReason::parse),
+            Some(crate::ImportReason::ManualImportFilePathOutsideTrustedSourceRoot)
         );
     }
 
@@ -6816,8 +6904,8 @@ mod manual_source_validation_tests {
             .expect_err("link to a directory outside root should be rejected");
 
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::import::MANUAL_IMPORT_FILE_OUTSIDE_TRUSTED_SOURCE_ROOT)
+            error.validation_reason().and_then(crate::ImportReason::parse),
+            Some(crate::ImportReason::ManualImportFileOutsideTrustedSourceRoot)
         );
     }
 
@@ -6827,16 +6915,15 @@ mod manual_source_validation_tests {
         let root = dir.path().join("downloads");
         std::fs::create_dir_all(&root).expect("create root");
         let link = root.join("Quiet.Harbor.2031.1080p.WEB-DL.mkv");
-        std::os::unix::fs::symlink(dir.path().join("missing.mkv"), &link)
-            .expect("create symlink");
+        std::os::unix::fs::symlink(dir.path().join("missing.mkv"), &link).expect("create symlink");
         let trusted_root = std::fs::canonicalize(&root).expect("canonical root");
 
         let error = validate_manual_import_source_under_trusted_root(&link, &trusted_root)
             .expect_err("dangling link should be rejected");
 
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::import::FILE_NOT_FOUND)
+            error.validation_reason().and_then(crate::ImportReason::parse),
+            Some(crate::ImportReason::FileNotFound)
         );
     }
 }
@@ -6847,15 +6934,44 @@ mod reason_code_tests {
     #[test]
     fn manual_import_classification_uses_native_kind_and_reason_after_rewording() {
         for (kind, expected, reason) in [
-            (std::io::ErrorKind::NotFound, ImportErrorCode::FileNotFound, crate::error_reasons::import::FILE_NOT_FOUND),
-            (std::io::ErrorKind::PermissionDenied, ImportErrorCode::PermissionDenied, crate::error_reasons::import::PERMISSION_DENIED),
-            (std::io::ErrorKind::StorageFull, ImportErrorCode::DiskFull, crate::error_reasons::import::DISK_FULL),
+            (
+                std::io::ErrorKind::NotFound,
+                ImportErrorCode::FileNotFound,
+                crate::ImportReason::FileNotFound.code(),
+            ),
+            (
+                std::io::ErrorKind::PermissionDenied,
+                ImportErrorCode::PermissionDenied,
+                crate::ImportReason::PermissionDenied.code(),
+            ),
+            (
+                std::io::ErrorKind::StorageFull,
+                ImportErrorCode::DiskFull,
+                crate::ImportReason::DiskFull.code(),
+            ),
         ] {
             let native = std::io::Error::new(kind, "translated filesystem diagnostic");
             assert_eq!(classify_manual_import_io_error(&native), expected);
-            assert_eq!(classify_manual_import_error(&manual_import_io_error(&native, "translated context".into())), expected);
-            assert_eq!(classify_manual_import_error(&AppError::RepositoryFailed { reason, message: "rewritten provider text".into() }), expected);
+            assert_eq!(
+                classify_manual_import_error(&manual_import_io_error(
+                    &native,
+                    "translated context".into()
+                )),
+                expected
+            );
+            assert_eq!(
+                classify_manual_import_error(&AppError::RepositoryFailed {
+                    reason,
+                    message: "rewritten provider text".into()
+                }),
+                expected
+            );
         }
-        assert_eq!(classify_manual_import_error(&AppError::Repository("permission denied and disk full are only prose".into())), ImportErrorCode::IoFailed);
+        assert_eq!(
+            classify_manual_import_error(&AppError::Repository(
+                "permission denied and disk full are only prose".into()
+            )),
+            ImportErrorCode::IoFailed
+        );
     }
 }

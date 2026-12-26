@@ -1,3 +1,6 @@
+// disk-guard: test code may call the filesystem directly; the codec guard
+// exempts test code too.
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -7,6 +10,13 @@ use uuid::Uuid;
 pub mod download_identity;
 pub mod import_space;
 pub mod lists;
+pub mod newznab_categories;
+mod optical;
+mod optical_read_cause;
+mod optical_read_evidence;
+pub use optical::*;
+pub use optical_read_cause::*;
+pub use optical_read_evidence::*;
 pub mod publish_time;
 pub mod title_naming;
 pub mod title_normalization;
@@ -16,8 +26,17 @@ pub use profile_slot::{
     EffectiveProfileSlot, LibraryProfileSlot, LifecycleEvaluationKey, ProfileSlot,
     ProfileSlotPlacement, TitleProfileSlotOverride, effective_profile_slots,
 };
+pub mod number_words;
 mod season_numbering;
 pub use season_numbering::season_ordinal_from_title;
+mod stored_facets;
+pub use stored_facets::{StoredFacet, StoredFacets};
+pub mod title_options;
+pub use title_options::{
+    AnimeFacts, AnimeMediaType, AnimeStatus, FillerPolicy, MonitorType, ParsedTitleTagBag,
+    RecapPolicy, TitleOptions, TitleSettings, TitleSettingsPatch, TitleTagBagSource,
+    is_reserved_title_tag, parse_title_tag_bag,
+};
 mod title_sort;
 pub mod title_spelling;
 pub use title_sort::{
@@ -72,7 +91,27 @@ impl MediaFacet {
             _ => None,
         }
     }
+
+    /// Reads a stored facet. A value this build does not know is an error the
+    /// caller must answer: it is never read as one of the known facets.
+    pub fn from_stored(value: &str) -> Result<Self, UnreadableFacet> {
+        Self::parse(value).ok_or(UnreadableFacet)
+    }
 }
+
+/// A stored facet this build cannot read, as a newer build may have written.
+/// Workflow reads leave such a row out; reads that protect folders and files
+/// keep it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct UnreadableFacet;
+
+impl std::fmt::Display for UnreadableFacet {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("the stored facet is not one this version can read")
+    }
+}
+
+impl std::error::Error for UnreadableFacet {}
 
 pub fn default_library_id_for_facet(facet: &MediaFacet) -> String {
     format!("{}_default_library", facet.as_str())
@@ -256,17 +295,8 @@ pub struct MediaRequestRequester {
     pub requested_at: DateTime<Utc>,
 }
 
-/// Monitor type tag value that turns on explicit season/series-movie selection.
-pub const MONITOR_TYPE_ADVANCED: &str = "advanced";
-
-/// Monitor type tag value that monitors the first episode of season 1 only.
-pub const MONITOR_TYPE_PILOT: &str = "pilot";
-
-/// Monitor type tag value that monitors the first episode of every season.
-pub const MONITOR_TYPE_ALL_SEASON_PILOTS: &str = "allseasonpilots";
-
-/// Monitor type tag value that monitors every episode of season 1 only.
-pub const MONITOR_TYPE_FIRST_SEASON: &str = "firstseason";
+/// [`MonitorType::Advanced`]'s code, as media requests and list routes store it.
+pub const MONITOR_TYPE_ADVANCED: &str = MonitorType::Advanced.code();
 
 /// External-id sources consulted, in order, when deriving a stable key for a
 /// selected series movie.
@@ -357,6 +387,39 @@ impl MonitorSelection {
 
     pub fn monitors_season(&self, season_number: i32) -> bool {
         self.seasons.contains(&season_number)
+    }
+
+    /// Everything either selection monitors, in normalized form.
+    pub fn union(&self, other: &Self) -> Self {
+        let mut merged = self.clone();
+        merged.seasons.extend_from_slice(&other.seasons);
+        merged
+            .series_movies
+            .extend(other.series_movies.iter().cloned());
+        merged.normalized()
+    }
+
+    /// What this selection monitors that `previous` did not: its seasons
+    /// missing from `previous`, and its movies sharing no id with one there.
+    pub fn added_since(&self, previous: Option<&Self>) -> Self {
+        let Some(previous) = previous else {
+            return self.normalized();
+        };
+        Self {
+            seasons: self
+                .seasons
+                .iter()
+                .copied()
+                .filter(|season| !previous.monitors_season(*season))
+                .collect(),
+            series_movies: self
+                .series_movies
+                .iter()
+                .filter(|movie| !previous.monitors_series_movie(&movie.external_ids))
+                .cloned()
+                .collect(),
+        }
+        .normalized()
     }
 
     /// True when any selected movie shares an external id with the candidate.
@@ -808,6 +871,96 @@ impl LibraryPermissionMask {
     }
 }
 
+/// What kind of caller a request or a piece of work comes from. A display
+/// name never decides this.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum CallerKind {
+    /// A person, by any sign-in method, or a user whose stored work is run.
+    #[default]
+    Person,
+    /// An API key acting for its owner.
+    ApiKey,
+    /// An OAuth client acting for a user.
+    OAuthClient,
+    /// An indexer client, which has no user of its own.
+    IndexerClient,
+    /// Access without login, acting as the default administrator.
+    AccessWithoutLogin,
+    /// Scryer's own work.
+    Scryer,
+}
+
+/// How a caller proved who it is.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum CallerAuthentication {
+    /// No credential: the account was read from storage, for stored work or
+    /// an account view.
+    #[default]
+    StoredAccount,
+    /// A Scryer session token.
+    SessionToken,
+    /// A Scryer session token from a sign-in at the single sign-on
+    /// provider.
+    SingleSignOnSession,
+    /// An API key.
+    ApiKey,
+    /// An OAuth access token granted by a signed-in person.
+    OAuthAccessToken,
+    /// An OAuth access token granted without a login.
+    OAuthAccessTokenWithoutLogin,
+    /// An indexer client key.
+    IndexerClientKey,
+    /// Sign-in is turned off for this instance.
+    LoginDisabled,
+    /// The request came from an address trusted to skip sign-in.
+    TrustedLocalAddress,
+    /// Scryer itself; nothing was presented.
+    Internal,
+}
+
+/// Who a caller is: its kind and how it was authenticated. Only the
+/// identity module sets this; everything else reads it through `User`.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq, Hash)]
+pub struct CallerIdentity {
+    pub kind: CallerKind,
+    pub authentication: CallerAuthentication,
+}
+
+impl CallerIdentity {
+    pub const fn new(kind: CallerKind, authentication: CallerAuthentication) -> Self {
+        Self {
+            kind,
+            authentication,
+        }
+    }
+
+    /// Scryer's own work.
+    pub const SCRYER: Self = Self::new(CallerKind::Scryer, CallerAuthentication::Internal);
+
+    /// True when the caller acts without anyone having signed in: access
+    /// without login, or an OAuth client authorized that way.
+    pub const fn acts_without_login(self) -> bool {
+        matches!(self.kind, CallerKind::AccessWithoutLogin)
+            || matches!(
+                self.authentication,
+                CallerAuthentication::OAuthAccessTokenWithoutLogin
+            )
+    }
+}
+
+/// The caller a [`User`] acts as: who it is, and the limit its credential
+/// puts on its owner's permissions. Set by the identity module only.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CallerState {
+    pub identity: CallerIdentity,
+    /// The permissions an API key was given, expanded. The caller holds only
+    /// what both its owner and this set allow. `None` for every other
+    /// caller and for an API key with full access.
+    pub limit: Option<std::sync::Arc<PermissionSet>>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct LibraryGrant {
     pub user_id: String,
@@ -827,6 +980,11 @@ pub struct UserAuthorization {
     #[serde(default)]
     pub login_status: UserLoginStatus,
     pub loaded: bool,
+    /// Who the caller is and any limit on it, set by the identity module;
+    /// read through `User::caller` and `User::permission_limit`. Never
+    /// stored or sent: a deserialized value always starts as the default.
+    #[serde(skip)]
+    pub caller: CallerState,
 }
 
 impl Default for UserAuthorization {
@@ -838,6 +996,7 @@ impl Default for UserAuthorization {
             actor_capabilities: ActorCapabilityMask::NONE,
             login_status: UserLoginStatus::Enabled,
             loaded: false,
+            caller: CallerState::default(),
         }
     }
 }
@@ -865,6 +1024,7 @@ impl UserAuthorization {
             actor_capabilities: ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
             login_status: UserLoginStatus::Enabled,
             loaded: true,
+            caller: CallerState::default(),
         }
     }
 
@@ -878,6 +1038,18 @@ impl UserAuthorization {
     pub fn has_app_permission(&self, permission: AppPermission) -> bool {
         self.app
             .contains(AppPermissionMask::from_permission(permission))
+    }
+
+    /// The app permissions held, for display.
+    pub fn app_permissions(&self) -> AppPermissionMask {
+        self.app
+    }
+
+    /// The permissions held on each library granted by name, for display.
+    pub fn into_named_library_permissions(
+        self,
+    ) -> std::collections::HashMap<String, LibraryPermissionMask> {
+        self.libraries
     }
 
     pub fn has_any_app_permission(&self, permissions: AppPermissionMask) -> bool {
@@ -929,6 +1101,116 @@ impl UserAuthorization {
     }
 }
 
+/// Where a user's membership of a group comes from.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum GroupMembershipSource {
+    /// Set by hand, by someone who manages users and permissions.
+    Manual,
+    /// Set by a single sign-on provider when the user signs in.
+    Oidc { provider_id: String },
+}
+
+impl GroupMembershipSource {
+    pub const MANUAL_KIND: &'static str = "manual";
+    pub const OIDC_KIND: &'static str = "oidc";
+
+    /// The stored `source_kind`.
+    pub fn kind_str(&self) -> &'static str {
+        match self {
+            Self::Manual => Self::MANUAL_KIND,
+            Self::Oidc { .. } => Self::OIDC_KIND,
+        }
+    }
+
+    /// The stored `source_id`: the provider's id, or empty for a manual
+    /// membership.
+    pub fn source_id(&self) -> &str {
+        match self {
+            Self::Manual => "",
+            Self::Oidc { provider_id } => provider_id,
+        }
+    }
+
+    pub fn from_storage(kind: &str, source_id: &str) -> Option<Self> {
+        match kind {
+            Self::MANUAL_KIND => Some(Self::Manual),
+            Self::OIDC_KIND => Some(Self::Oidc {
+                provider_id: source_id.to_string(),
+            }),
+            _ => None,
+        }
+    }
+}
+
+/// App permissions, permissions on every library and permissions on chosen
+/// libraries: what a user, a group or a key holds. The one value every
+/// holder of permissions stores.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PermissionSet {
+    pub app: AppPermissionMask,
+    /// Held on every library, including libraries created later.
+    pub all_libraries: LibraryPermissionMask,
+    /// Held on each chosen library.
+    pub libraries: BTreeMap<String, LibraryPermissionMask>,
+}
+
+impl PermissionSet {
+    /// Add everything `other` holds, both expanded first.
+    pub fn add(&mut self, other: &PermissionSet) {
+        *self = std::mem::take(self).expanded();
+        self.app.insert(other.app);
+        self.all_libraries
+            .insert(other.all_libraries.with_request_shadowing());
+        for (library_id, mask) in &other.libraries {
+            self.libraries
+                .entry(library_id.clone())
+                .or_default()
+                .insert(mask.with_request_shadowing());
+        }
+    }
+
+    /// Every mask with its implied permissions added.
+    pub fn expanded(mut self) -> Self {
+        self.all_libraries = self.all_libraries.with_request_shadowing();
+        for mask in self.libraries.values_mut() {
+            *mask = mask.with_request_shadowing();
+        }
+        self
+    }
+
+    /// Every mask with its implied permissions removed, and libraries that
+    /// hold nothing dropped: the form that is stored.
+    pub fn normalized_for_storage(mut self) -> Self {
+        self.all_libraries = self.all_libraries.normalized_for_storage();
+        self.libraries = self
+            .libraries
+            .into_iter()
+            .map(|(library_id, mask)| (library_id, mask.normalized_for_storage()))
+            .filter(|(_, mask)| !mask.is_empty())
+            .collect();
+        self
+    }
+
+    /// Whether the set holds nothing at all.
+    pub fn is_empty(&self) -> bool {
+        self.app.is_empty()
+            && self.all_libraries.is_empty()
+            && self.libraries.values().all(|mask| mask.is_empty())
+    }
+}
+
+/// A named set of permissions its members hold on top of their own.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PermissionGroup {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    /// As stored: implied permissions removed.
+    pub permissions: PermissionSet,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
 /// One external identity for a title.
 ///
 /// `kind` is the entity kind the id names at its source: the same provider
@@ -946,6 +1228,10 @@ pub struct ExternalId {
 }
 
 impl ExternalId {
+    /// The kind of an id from an anime catalogue (AniDB, MyAnimeList, AniList).
+    /// It names an entry in that catalogue, not a facet.
+    pub const ANIME_KIND: &'static str = "anime";
+
     /// An id whose entity kind is unknown: user input, plugins, legacy rows.
     pub fn new(source: impl Into<String>, value: impl Into<String>) -> Self {
         Self {
@@ -1114,9 +1400,8 @@ impl NumberingBridgeSource {
 
 /// Which numbering an operator has pinned a title's releases to.
 ///
-/// Stored as the reserved `scryer:release-numbering:` entry in `Title::tags`,
-/// alongside the other per-title structured settings. `Auto` (the absence of
-/// the tag) leaves the decision to hydration and to the corroboration rules.
+/// Stored in the title's own release numbering column. `Auto` (no value stored)
+/// leaves the decision to hydration and to the corroboration rules.
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum ReleaseNumbering {
@@ -1132,19 +1417,11 @@ pub enum ReleaseNumbering {
     Dvd,
 }
 
-/// Reserved `Title::tags` entry carrying [`ReleaseNumbering`], alongside the
-/// other structured per-title settings (`scryer:filler-policy:` and friends).
+/// Prefix [`ReleaseNumbering`] has in a legacy tag bag: the deprecated `tags`
+/// API field and bags stored by earlier versions.
 pub const RELEASE_NUMBERING_TAG_PREFIX: &str = "scryer:release-numbering:";
 
 impl ReleaseNumbering {
-    /// The setting a title's tag bag carries; `Auto` when it carries none.
-    #[must_use]
-    pub fn from_title_tags(tags: &[String]) -> Self {
-        tags.iter()
-            .find_map(|tag| tag.strip_prefix(RELEASE_NUMBERING_TAG_PREFIX))
-            .map_or(Self::Auto, Self::from_str_or_default)
-    }
-
     #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
@@ -1152,6 +1429,19 @@ impl ReleaseNumbering {
             Self::Official => "official",
             Self::Alternate => "alternate",
             Self::Dvd => "dvd",
+        }
+    }
+
+    /// The setting a stored code names; `None` for a code this build does
+    /// not know.
+    #[must_use]
+    pub fn from_code(code: &str) -> Option<Self> {
+        match code {
+            "auto" => Some(Self::Auto),
+            "official" => Some(Self::Official),
+            "alternate" => Some(Self::Alternate),
+            "dvd" => Some(Self::Dvd),
+            _ => None,
         }
     }
 
@@ -1194,10 +1484,9 @@ impl ReleaseNumbering {
 /// episode numbers the catalog shows and sorts by, beside the official ones.
 ///
 /// Independent of [`ReleaseNumbering`], which only governs how release names
-/// are read. Stored as the reserved `scryer:library-numbering:` entry in
-/// `Title::tags`; `Official` (the absence of the tag) keeps every episode on
-/// the catalog's official numbers. Further orders become new values of this
-/// enum and of the tag, with no change to the storage.
+/// are read. Stored in the title's own library numbering column; `Official` (no
+/// value stored) keeps every episode on the catalog's official numbers. Further
+/// orders become new values of this enum, with no change to the storage.
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum LibraryNumbering {
@@ -1223,19 +1512,22 @@ pub const COMMUNITY_LAYOUT_TAG_PREFIX: &str = "scryer:community-layout:";
 pub const COMMUNITY_LAYOUT_AVAILABLE: &str = "available";
 
 impl LibraryNumbering {
-    /// The setting a title's tag bag carries; `Official` when it carries none.
-    #[must_use]
-    pub fn from_title_tags(tags: &[String]) -> Self {
-        tags.iter()
-            .find_map(|tag| tag.strip_prefix(LIBRARY_NUMBERING_TAG_PREFIX))
-            .map_or(Self::Official, Self::from_str_or_default)
-    }
-
     #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Official => "official",
             Self::Community => "community",
+        }
+    }
+
+    /// The layout a stored code names; `None` for a code this build does
+    /// not know.
+    #[must_use]
+    pub fn from_code(code: &str) -> Option<Self> {
+        match code {
+            "official" => Some(Self::Official),
+            "community" => Some(Self::Community),
+            _ => None,
         }
     }
 
@@ -1259,12 +1551,6 @@ impl LibraryNumbering {
 /// files and planning renames; on an Official title it changes nothing. A
 /// first scan judges the files' names whether or not it is present.
 pub const LIBRARY_LAYOUT_APPLIED_TAG: &str = "scryer:library-layout:applied";
-
-/// Whether a title's files are known to follow its current library layout.
-#[must_use]
-pub fn library_layout_applied(tags: &[String]) -> bool {
-    tags.iter().any(|tag| tag == LIBRARY_LAYOUT_APPLIED_TAG)
-}
 
 /// What the files found on a title's first scan say about the numbering they
 /// were named in. See [`judge_library_layout_evidence`].
@@ -1363,15 +1649,6 @@ pub fn official_episode_pair(episode: &Episode) -> Option<(u32, u32)> {
         .parse::<u32>()
         .ok()?;
     (season > 0 && number > 0).then_some((season, number))
-}
-
-/// Whether a title's tag bag says SMG serves a community layout for it.
-#[must_use]
-pub fn title_has_community_layout(tags: &[String]) -> bool {
-    tags.iter().any(|tag| {
-        tag.strip_prefix(COMMUNITY_LAYOUT_TAG_PREFIX)
-            .is_some_and(|value| value == COMMUNITY_LAYOUT_AVAILABLE)
-    })
 }
 
 /// Where an episode sits in the title's chosen library layout, when that
@@ -2185,12 +2462,20 @@ pub struct Title {
     pub name: String,
     pub facet: MediaFacet,
     pub monitored: bool,
+    /// The operator's labels, in the order the title holds them. Settings
+    /// live in [`Self::options`].
     pub tags: Vec<String>,
+    /// The title's own settings.
+    #[serde(default)]
+    pub options: TitleOptions,
     pub external_ids: Vec<ExternalId>,
     pub root_folder_id: String,
     pub created_by: Option<String>,
     pub created_at: DateTime<Utc>,
     // rich metadata (hydrated from metadata gateway)
+    /// MyAnimeList facts hydration records for an anime title.
+    #[serde(default)]
+    pub anime_facts: AnimeFacts,
     pub year: Option<i32>,
     pub overview: Option<String>,
     pub poster_url: Option<String>,
@@ -2225,52 +2510,44 @@ pub const SEARCH_LANGUAGES_TAG_PREFIX: &str = "scryer:search-languages:";
 pub const SEARCH_ALIASES_TAG_PREFIX: &str = "scryer:search-aliases:";
 
 impl Title {
-    /// User-owned options live with the other structured title options, not
-    /// in provider metadata that a hydration may replace.
+    /// The languages the title's searches use instead of its library's;
+    /// `Some(vec![])` searches in none.
     pub fn search_languages_override(&self) -> Option<Vec<String>> {
-        let values: Vec<_> = self
-            .tags
-            .iter()
-            .filter_map(|tag| tag.strip_prefix(SEARCH_LANGUAGES_TAG_PREFIX))
-            .collect();
-        (!values.is_empty()).then(|| {
-            values
-                .into_iter()
-                .filter(|value| !value.is_empty())
-                .map(str::to_owned)
-                .collect()
-        })
+        self.options.search_languages.clone()
     }
 
     pub fn custom_search_aliases(&self) -> Vec<String> {
-        self.tags
-            .iter()
-            .filter_map(|tag| tag.strip_prefix(SEARCH_ALIASES_TAG_PREFIX))
-            .filter(|value| !value.is_empty())
-            .map(str::to_owned)
-            .collect()
+        self.options.search_aliases.clone()
     }
 
     pub fn with_custom_search_aliases(&self) -> Self {
         let mut title = self.clone();
-        for alias in self.custom_search_aliases() {
-            if !title.aliases.contains(&alias) {
-                title.aliases.push(alias);
+        for alias in &self.options.search_aliases {
+            if !title.aliases.contains(alias) {
+                title.aliases.push(alias.clone());
             }
         }
         title
     }
-}
 
-/// Replace a user-owned list while retaining an explicit empty override.
-pub fn set_title_search_option(tags: &mut Vec<String>, prefix: &str, values: Option<Vec<String>>) {
-    tags.retain(|tag| !tag.starts_with(prefix));
-    if let Some(values) = values {
-        if values.is_empty() {
-            tags.push(prefix.to_owned());
-        } else {
-            tags.extend(values.into_iter().map(|value| format!("{prefix}{value}")));
-        }
+    /// The labels followed by the settings and anime facts as tag entries:
+    /// the bag the deprecated `tags` field reports, and the strings delay
+    /// profiles and notification plugins match against.
+    pub fn legacy_tag_bag(&self) -> Vec<String> {
+        let mut bag = self.tags.clone();
+        bag.extend(self.options.legacy_tag_entries());
+        bag.extend(self.anime_facts.legacy_tag_entries());
+        bag
+    }
+
+    /// Take the labels, settings and anime facts a stored tag bag holds, the
+    /// way a row written before the split is read. Unknown reserved entries
+    /// are dropped.
+    pub fn assign_from_tag_bag(&mut self, bag: &[String]) {
+        let parsed = parse_title_tag_bag(bag, TitleTagBagSource::Stored);
+        self.tags = parsed.labels;
+        self.options = parsed.options;
+        self.anime_facts = parsed.anime_facts;
     }
 }
 
@@ -2304,6 +2581,94 @@ pub struct TitleCredit {
     pub language: String,
     pub billing_order: i32,
     pub episode_count: Option<i32>,
+}
+
+/// The video site a trailer is hosted on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TitleTrailerSite {
+    Youtube,
+    Vimeo,
+    Dailymotion,
+    /// Hosted somewhere the gateway does not key by video id; only the link
+    /// is usable.
+    Other,
+}
+
+impl TitleTrailerSite {
+    /// The one conversion from the gateway's wire value. A site this build
+    /// does not know is `Other`, which still carries a usable link.
+    pub fn from_gateway(value: &str) -> Self {
+        match value {
+            "youtube" => Self::Youtube,
+            "vimeo" => Self::Vimeo,
+            "dailymotion" => Self::Dailymotion,
+            _ => Self::Other,
+        }
+    }
+}
+
+/// Whether a video is a full trailer or a teaser.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TitleTrailerKind {
+    Trailer,
+    Teaser,
+}
+
+impl TitleTrailerKind {
+    /// The one conversion from the gateway's wire value; a value this build
+    /// does not know reads as unstated.
+    pub fn from_gateway(value: &str) -> Option<Self> {
+        match value {
+            "trailer" => Some(Self::Trailer),
+            "teaser" => Some(Self::Teaser),
+            _ => None,
+        }
+    }
+}
+
+/// One trailer or teaser of a title, in the order the gateway gave it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TitleTrailer {
+    pub site: TitleTrailerSite,
+    /// The video id on `site`; empty when the site is `Other`.
+    pub key: String,
+    pub url: String,
+    /// ISO 639-1 code, when the provider states one.
+    pub language: Option<String>,
+    pub name: Option<String>,
+    pub kind: Option<TitleTrailerKind>,
+    pub official: Option<bool>,
+}
+
+/// How a service offers a title.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TitleWatchAccess {
+    /// Included in a subscription to the service.
+    Stream,
+    Rent,
+    Buy,
+}
+
+impl TitleWatchAccess {
+    /// The one conversion from the gateway's wire value; a value this build
+    /// does not know is not an offer it can describe.
+    pub fn from_gateway(value: &str) -> Option<Self> {
+        match value {
+            "flatrate" => Some(Self::Stream),
+            "rent" => Some(Self::Rent),
+            "buy" => Some(Self::Buy),
+            _ => None,
+        }
+    }
+}
+
+/// One service offering a title in one country, in the gateway's order.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TitleWatchProvider {
+    /// The service's id at the gateway's source for it.
+    pub provider_id: i32,
+    pub name: String,
+    pub access: TitleWatchAccess,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -2377,16 +2742,37 @@ pub enum CollectionType {
     Movie,
     Arc,
     Specials,
+    /// The stored text names no type this version has. The row keeps its
+    /// stored text and is left alone: not a season, not a movie, not specials.
+    Unknown,
 }
 
 impl CollectionType {
+    /// Whether a collection of this type takes a place among a title's
+    /// seasons. One of an unknown type does: nothing acts on it, and the
+    /// seasons beside it keep the positions they have with it there.
+    pub fn takes_season_place(self) -> bool {
+        match self {
+            Self::Season | Self::Unknown => true,
+            Self::Movie | Self::Arc | Self::Specials => false,
+        }
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Season => "season",
             Self::Movie => "movie",
             Self::Arc => "arc",
             Self::Specials => "specials",
+            Self::Unknown => "unknown",
         }
+    }
+
+    /// The type a stored text names, [`CollectionType::Unknown`] when it names
+    /// none. Input from a caller goes through [`CollectionType::parse`], which
+    /// refuses it instead.
+    pub fn from_stored(value: &str) -> Self {
+        Self::parse(value).unwrap_or(Self::Unknown)
     }
 
     pub fn parse(value: &str) -> Option<Self> {
@@ -2435,9 +2821,18 @@ pub enum EpisodeType {
     Ova,
     Ona,
     Alternate,
+    /// The stored text names no type this version has. The row keeps its
+    /// stored text and is left alone: not searched for, not renamed, never
+    /// deleted on its own. It still takes its place beside the others.
+    Unknown,
 }
 
 impl EpisodeType {
+    /// Every stored text that names a type, for a statement that must leave
+    /// out rows whose type is [`EpisodeType::Unknown`].
+    pub const STORED_NAMES: [&'static str; 6] =
+        ["standard", "special", "official", "ova", "ona", "alternate"];
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Standard => "standard",
@@ -2446,6 +2841,37 @@ impl EpisodeType {
             Self::Ova => "ova",
             Self::Ona => "ona",
             Self::Alternate => "alternate",
+            Self::Unknown => "unknown",
+        }
+    }
+
+    /// The type a stored text names, [`EpisodeType::Unknown`] when it names
+    /// none. Input from a caller goes through [`EpisodeType::parse`], which
+    /// refuses it instead.
+    pub fn from_stored(value: &str) -> Self {
+        Self::parse(value).unwrap_or(Self::Unknown)
+    }
+
+    pub fn is_known(self) -> bool {
+        match self {
+            Self::Standard
+            | Self::Special
+            | Self::Official
+            | Self::Ova
+            | Self::Ona
+            | Self::Alternate => true,
+            Self::Unknown => false,
+        }
+    }
+
+    /// Whether an episode of this type takes a place among a season's regular
+    /// episodes. One of an unknown type does: nothing acts on it, and the
+    /// counts, shares and mappings of the episodes beside it stay as they are
+    /// with it there.
+    pub fn takes_regular_place(self) -> bool {
+        match self {
+            Self::Standard | Self::Unknown => true,
+            Self::Special | Self::Official | Self::Ova | Self::Ona | Self::Alternate => false,
         }
     }
 
@@ -2631,6 +3057,13 @@ pub struct IndexerConfig {
     /// is uncertain.
     #[serde(default)]
     pub max_grabs_per_month: Option<i64>,
+    /// Maximum Scryer-observed HTTP requests in a UTC calendar day.
+    #[serde(default)]
+    pub max_requests_per_day: Option<i64>,
+    /// Maximum Scryer-initiated grabs in a UTC calendar day, reserved the same
+    /// way as the monthly grab slot.
+    #[serde(default)]
+    pub max_grabs_per_day: Option<i64>,
     pub disabled_until: Option<DateTime<Utc>>,
     pub is_enabled: bool,
     pub enable_interactive_search: bool,
@@ -2959,6 +3392,10 @@ pub struct NewIndexerConfig {
     pub max_requests_per_month: Option<i64>,
     #[serde(default)]
     pub max_grabs_per_month: Option<i64>,
+    #[serde(default)]
+    pub max_requests_per_day: Option<i64>,
+    #[serde(default)]
+    pub max_grabs_per_day: Option<i64>,
     pub is_enabled: bool,
     pub enable_interactive_search: bool,
     pub enable_auto_search: bool,
@@ -3227,7 +3664,8 @@ pub struct SubtitleProviderConfig {
     pub provider_type: String,
     pub config_json: String,
     #[serde(default)]
-    pub enabled_facets: Vec<String>,
+    /// Empty means no facet.
+    pub enabled_facets: StoredFacets,
     pub is_enabled: bool,
     pub last_health_status: Option<String>,
     pub last_error: Option<String>,
@@ -3243,7 +3681,8 @@ pub struct NewSubtitleProviderConfig {
     pub provider_type: String,
     pub config_json: String,
     #[serde(default)]
-    pub enabled_facets: Vec<String>,
+    /// Empty means no facet.
+    pub enabled_facets: StoredFacets,
     pub is_enabled: bool,
 }
 
@@ -3612,6 +4051,22 @@ impl DownloadQueueItem {
     }
 }
 
+/// A stage of a download client's own post-processing that has no queue state
+/// of its own, so the job still counts as downloading while it runs.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum DownloadPostProcessingStage {
+    /// Waiting for the client's post-processing to start.
+    Queued,
+    Verifying,
+    Repairing,
+    Renaming,
+    Unpacking,
+    Moving,
+    /// Running the client's own post-processing script.
+    ExecutingScript,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct DownloadQueueItem {
     pub id: String,
@@ -3637,6 +4092,13 @@ pub struct DownloadQueueItem {
     #[serde(default)]
     pub import_transfer_updated_at: Option<String>,
     pub size_bytes: Option<i64>,
+    /// How many of the item's bytes the client reports as downloaded. `None`
+    /// when the client reports nothing it can be read from, which is not the
+    /// same as nothing downloaded. Exactly `size_bytes` when the client has
+    /// nothing left to download. A client's running total can pass
+    /// `size_bytes` before that, because it includes data fetched twice.
+    #[serde(default)]
+    pub downloaded_bytes: Option<i64>,
     pub remaining_seconds: Option<i64>,
     pub queued_at: Option<String>,
     pub last_updated_at: Option<String>,
@@ -3696,6 +4158,11 @@ pub struct DownloadQueueItem {
     /// for every other client.
     #[serde(default)]
     pub client_job_protocol: Option<ClientJobProtocol>,
+    /// The post-processing stage the client reports for a job it still lists
+    /// as downloading. `None` when it reports none, and for every client that
+    /// gives such a stage a queue state instead.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub post_processing_stage: Option<DownloadPostProcessingStage>,
     /// Whether the client can pause this item, as it stands. Each client
     /// answers for its own items; the queue offers Pause only when this
     /// holds and the item is downloading or queued.
@@ -4026,6 +4493,9 @@ pub enum ImportType {
     RenameIoFailed,
     RenameMove,
     RenameStalePlan,
+    /// The titles of a disc read from a worker's drive, each placed as its
+    /// own library file. No download is involved.
+    OpticalDisc,
 }
 
 impl ImportType {
@@ -4041,6 +4511,7 @@ impl ImportType {
             Self::RenameIoFailed => "rename_io_failed",
             Self::RenameMove => "rename_move",
             Self::RenameStalePlan => "rename_stale_plan",
+            Self::OpticalDisc => "optical_disc",
         }
     }
 
@@ -4056,6 +4527,7 @@ impl ImportType {
             "rename_io_failed" => Some(Self::RenameIoFailed),
             "rename_move" => Some(Self::RenameMove),
             "rename_stale_plan" => Some(Self::RenameStalePlan),
+            "optical_disc" => Some(Self::OpticalDisc),
             _ => None,
         }
     }
@@ -4090,6 +4562,19 @@ pub enum ImportErrorCode {
 }
 
 impl ImportErrorCode {
+    pub const ALL: [Self; 10] = [
+        Self::FileNotFound,
+        Self::EpisodeNotFound,
+        Self::EpisodeLookupFailed,
+        Self::SourceJobFailed,
+        Self::SceneSubtitlePending,
+        Self::PolicyMismatch,
+        Self::IoFailed,
+        Self::PermissionDenied,
+        Self::DiskFull,
+        Self::Unknown,
+    ];
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::FileNotFound => "file_not_found",
@@ -4224,6 +4709,36 @@ impl ImportMode {
             "hardlink_or_copy" => Ok(Self::HardlinkOrCopy),
             "move" => Ok(Self::Move),
             other => Err(format!("unsupported import mode: {other}")),
+        }
+    }
+}
+
+/// What deleting a library file does to the monitoring of what it belonged to.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum AfterFileDelete {
+    /// Stop monitoring an episode or film once its files are gone.
+    #[default]
+    StopMonitoring,
+    /// Leave monitoring as it is.
+    KeepMonitoring,
+}
+
+impl AfterFileDelete {
+    /// The value stored for the setting.
+    pub fn as_stored(self) -> &'static str {
+        match self {
+            Self::StopMonitoring => "stop_monitoring",
+            Self::KeepMonitoring => "keep_monitoring",
+        }
+    }
+
+    /// The choice a stored value names; `None` for one this version does not
+    /// know.
+    pub fn from_stored(value: &str) -> Option<Self> {
+        match value {
+            "stop_monitoring" => Some(Self::StopMonitoring),
+            "keep_monitoring" => Some(Self::KeepMonitoring),
+            _ => None,
         }
     }
 }
@@ -5252,7 +5767,11 @@ pub struct NewTitle {
     pub name: String,
     pub facet: MediaFacet,
     pub monitored: bool,
+    /// Operator labels. Settings go in [`Self::options`].
     pub tags: Vec<String>,
+    /// The new title's own settings.
+    #[serde(default)]
+    pub options: TitleOptions,
     pub external_ids: Vec<ExternalId>,
     #[serde(default)]
     pub root_folder_id: Option<String>,
@@ -5277,12 +5796,21 @@ pub struct NewTitle {
 }
 
 impl NewTitle {
+    /// Take the labels and settings a stored tag bag holds. Anime facts and
+    /// unknown reserved entries are dropped.
+    pub fn assign_from_tag_bag(&mut self, bag: &[String]) {
+        let parsed = parse_title_tag_bag(bag, TitleTagBagSource::Stored);
+        self.tags = parsed.labels;
+        self.options = parsed.options;
+    }
+
     pub fn with_defaults(name: impl Into<String>, facet: MediaFacet) -> Self {
         Self {
             name: name.into(),
             facet,
             monitored: true,
             tags: vec![],
+            options: TitleOptions::default(),
             external_ids: vec![],
             root_folder_id: None,
             min_availability: None,
@@ -6361,11 +6889,115 @@ pub struct SubtitleRemovedEventData {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(from = "String", into = "&'static str")]
+pub enum LibraryScanStatus {
+    Discovering,
+    Running,
+    Completed,
+    Canceled,
+    Warning,
+    Failed,
+    /// The scan ended and the outcome stored for it is one this version cannot
+    /// read. It is never taken for a scan that succeeded.
+    Unknown,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(from = "String", into = "&'static str")]
+pub enum LibraryScanMode {
+    Full,
+    Additive,
+    /// The stored mode is one this version cannot read. No scan is started
+    /// under it, and one read back under it is not taken for a full scan.
+    Unknown,
+}
+
+impl LibraryScanStatus {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Discovering => "discovering",
+            Self::Running => "running",
+            Self::Completed => "completed",
+            Self::Canceled => "canceled",
+            Self::Warning => "warning",
+            Self::Failed => "failed",
+            Self::Unknown => "unknown",
+        }
+    }
+
+    /// The status a stored text names, [`LibraryScanStatus::Unknown`] when it
+    /// names none.
+    pub fn from_stored(value: &str) -> Self {
+        match value {
+            "discovering" => Self::Discovering,
+            "running" => Self::Running,
+            "completed" => Self::Completed,
+            "canceled" => Self::Canceled,
+            "warning" => Self::Warning,
+            "failed" => Self::Failed,
+            _ => Self::Unknown,
+        }
+    }
+
+    /// Whether the scan has ended, however it ended.
+    pub fn is_terminal(&self) -> bool {
+        match self {
+            Self::Discovering | Self::Running => false,
+            Self::Completed | Self::Canceled | Self::Warning | Self::Failed | Self::Unknown => true,
+        }
+    }
+}
+
+impl LibraryScanMode {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Full => "full",
+            Self::Additive => "additive",
+            Self::Unknown => "unknown",
+        }
+    }
+
+    /// The mode a stored text names, [`LibraryScanMode::Unknown`] when it
+    /// names none.
+    pub fn from_stored(value: &str) -> Self {
+        match value {
+            "full" => Self::Full,
+            "additive" => Self::Additive,
+            _ => Self::Unknown,
+        }
+    }
+}
+
+impl From<String> for LibraryScanStatus {
+    fn from(value: String) -> Self {
+        Self::from_stored(&value)
+    }
+}
+
+impl From<LibraryScanStatus> for &'static str {
+    fn from(value: LibraryScanStatus) -> Self {
+        value.as_str()
+    }
+}
+
+impl From<String> for LibraryScanMode {
+    fn from(value: String) -> Self {
+        Self::from_stored(&value)
+    }
+}
+
+impl From<LibraryScanMode> for &'static str {
+    fn from(value: LibraryScanMode) -> Self {
+        value.as_str()
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct LibraryScanStartedEventData {
     pub session_id: String,
     #[serde(default)]
     pub library_id: Option<String>,
-    pub mode: String,
+    pub mode: LibraryScanMode,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -6412,7 +7044,7 @@ pub struct LibraryScanDeltaRecordedEventData {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct LibraryScanProgressedEventData {
     pub session_id: String,
-    pub status: String,
+    pub status: LibraryScanStatus,
     pub found_titles: i64,
     #[serde(default)]
     pub title_match_completed: i64,
@@ -6446,7 +7078,7 @@ pub struct LibraryScanSummaryEventData {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct LibraryScanCompletedEventData {
     pub session_id: String,
-    pub status: String,
+    pub status: LibraryScanStatus,
     pub found_titles: i64,
     #[serde(default)]
     pub title_match_completed: i64,
@@ -6465,7 +7097,7 @@ pub struct LibraryScanCompletedEventData {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct LibraryScanCanceledEventData {
     pub session_id: String,
-    pub status: String,
+    pub status: LibraryScanStatus,
     pub found_titles: i64,
     #[serde(default)]
     pub title_match_completed: i64,
@@ -7073,6 +7705,135 @@ impl RuleEvaluationPhase {
     }
 }
 
+/// Why Scryer turned a rule off on its own.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RuleDisabledReason {
+    /// The rule's source reads an input field that no longer exists.
+    InputRetired,
+    /// The rule was limited to facets and none of them can be read, so nobody
+    /// can say what it applies to.
+    FacetsUnreadable,
+    /// The tags the rule is limited to cannot be read.
+    TagFilterUnreadable,
+    /// This build cannot tell when the rule is evaluated.
+    EvaluationPhaseUnreadable,
+    /// A stored code this build does not know, exactly as it is stored.
+    Unrecognized(String),
+}
+
+impl RuleDisabledReason {
+    /// Every reason this build knows.
+    pub const ALL: &'static [Self] = &[
+        Self::InputRetired,
+        Self::FacetsUnreadable,
+        Self::TagFilterUnreadable,
+        Self::EvaluationPhaseUnreadable,
+    ];
+
+    /// The stable code stored with the rule.
+    pub const fn code(&self) -> &str {
+        match self {
+            Self::InputRetired => "RULE_INPUT_RETIRED",
+            Self::FacetsUnreadable => Self::FACETS_UNREADABLE_CODE,
+            Self::TagFilterUnreadable => Self::TAG_FILTER_UNREADABLE_CODE,
+            Self::EvaluationPhaseUnreadable => Self::EVALUATION_PHASE_UNREADABLE_CODE,
+            Self::Unrecognized(code) => code.as_str(),
+        }
+    }
+
+    pub const FACETS_UNREADABLE_CODE: &'static str = "RULE_FACETS_UNREADABLE";
+    pub const TAG_FILTER_UNREADABLE_CODE: &'static str = "RULE_TAG_FILTER_UNREADABLE";
+    pub const EVALUATION_PHASE_UNREADABLE_CODE: &'static str = "RULE_EVALUATION_PHASE_UNREADABLE";
+
+    /// The reason a stored code names, or `None` for a code this build does
+    /// not know.
+    pub fn parse(code: &str) -> Option<Self> {
+        Self::ALL
+            .iter()
+            .find(|reason| reason.code() == code)
+            .cloned()
+    }
+
+    /// The reason a stored code names. A code this build does not know is kept.
+    pub fn from_stored(code: String) -> Self {
+        Self::parse(&code).unwrap_or(Self::Unrecognized(code))
+    }
+
+    /// Whether this build knows the reason.
+    pub const fn is_recognized(&self) -> bool {
+        match self {
+            Self::InputRetired
+            | Self::FacetsUnreadable
+            | Self::TagFilterUnreadable
+            | Self::EvaluationPhaseUnreadable => true,
+            Self::Unrecognized(_) => false,
+        }
+    }
+}
+
+impl Serialize for RuleDisabledReason {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.code())
+    }
+}
+
+impl<'de> Deserialize<'de> for RuleDisabledReason {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        String::deserialize(deserializer).map(Self::from_stored)
+    }
+}
+
+/// The part of a rule's row that this build cannot read and that says where or
+/// when the rule applies.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UnreadableRulePart {
+    Facets,
+    TagFilter,
+    EvaluationPhase,
+}
+
+impl UnreadableRulePart {
+    pub const fn reason(self) -> RuleDisabledReason {
+        match self {
+            Self::Facets => RuleDisabledReason::FacetsUnreadable,
+            Self::TagFilter => RuleDisabledReason::TagFilterUnreadable,
+            Self::EvaluationPhase => RuleDisabledReason::EvaluationPhaseUnreadable,
+        }
+    }
+
+    const fn sentence(self) -> &'static str {
+        match self {
+            Self::Facets => {
+                "none of the facets this rule is limited to can be read; choose its facets before enabling it"
+            }
+            Self::TagFilter => "the tags this rule is limited to cannot be read",
+            Self::EvaluationPhase => {
+                "this version of Scryer does not know when this rule is evaluated"
+            }
+        }
+    }
+}
+
+/// Whether a rule is on and why Scryer turned it off, as its row says.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct StoredRuleStatus {
+    pub enabled: bool,
+    pub disabled_reason: Option<String>,
+    pub disabled_reason_code: Option<RuleDisabledReason>,
+}
+
+/// What a rule's row holds that this build cannot use, kept so that saving the
+/// rule writes it back unchanged.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct UnreadableRuleParts {
+    /// The stored tag filter, when it is not a list of tags.
+    pub managed_tag_filter: Option<String>,
+    /// The stored evaluation phase, when this build does not know it.
+    pub evaluation_phase: Option<String>,
+    /// The stored status of a rule that [`RuleSet::settle`] turned off.
+    pub status: Option<StoredRuleStatus>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct RuleSet {
     pub id: String,
@@ -7089,9 +7850,14 @@ pub struct RuleSet {
     pub disabled_reason: Option<String>,
     /// Stable policy condition that disabled this rule.
     #[serde(default)]
-    pub disabled_reason_code: Option<String>,
+    pub disabled_reason_code: Option<RuleDisabledReason>,
     /// Facets this rule applies to. Empty = all facets.
-    pub applied_facets: Vec<MediaFacet>,
+    pub applied_facets: StoredFacets,
+    /// Facets the operator narrowed an installed pack's rule to. Empty = not
+    /// narrowed. It never widens `applied_facets`; read both through
+    /// [`RuleSet::facet_reach`].
+    #[serde(default)]
+    pub facet_scope: StoredFacets,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub is_managed: bool,
@@ -7100,6 +7866,129 @@ pub struct RuleSet {
     /// applies wherever its facts match; tags restrict it to titles carrying
     /// one of them. Only meaningful for managed rows.
     pub managed_tag_filter: Option<Vec<String>>,
+    /// Stored values this build cannot use. While it holds any, the rule is
+    /// off; see [`RuleSet::settle`].
+    #[serde(default)]
+    pub unreadable: UnreadableRuleParts,
+}
+
+/// The facets a rule is evaluated for once its declared facets and the
+/// operator's narrowing are combined.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RuleFacetReach {
+    /// Neither side names a facet, so the rule applies to every one.
+    Every,
+    /// The rule applies to these facets only. Never empty.
+    Only(Vec<MediaFacet>),
+    /// The narrowing and the declared facets have nothing in common, which a
+    /// pack update can cause. The rule applies nowhere rather than widening.
+    Nowhere,
+}
+
+impl RuleFacetReach {
+    /// Combine a rule's declared facets with the operator's narrowing. An
+    /// empty side does not restrict the other. An entry this build cannot read
+    /// covers nothing, so a side that holds only such entries leaves nothing.
+    pub fn of(declared: &StoredFacets, scope: &StoredFacets) -> Self {
+        if declared.is_empty() && scope.is_empty() {
+            return Self::Every;
+        }
+        let named = if declared.is_empty() { scope } else { declared };
+        let shared = named
+            .known()
+            .filter(|facet| declared.is_empty_or_names(facet) && scope.is_empty_or_names(facet))
+            .cloned()
+            .collect::<Vec<_>>();
+        if shared.is_empty() {
+            Self::Nowhere
+        } else {
+            Self::Only(shared)
+        }
+    }
+
+    pub fn covers(&self, facet: &MediaFacet) -> bool {
+        match self {
+            Self::Every => true,
+            Self::Only(facets) => facets.contains(facet),
+            Self::Nowhere => false,
+        }
+    }
+}
+
+impl RuleSet {
+    /// Where the rule is evaluated. Nowhere while a part of its row that says
+    /// so cannot be read: guessing could widen what it applies to.
+    pub fn facet_reach(&self) -> RuleFacetReach {
+        if self.unreadable_part().is_some() {
+            return RuleFacetReach::Nowhere;
+        }
+        RuleFacetReach::of(&self.applied_facets, &self.facet_scope)
+    }
+
+    /// Whether the rule is limited to facets and none of them can be read.
+    pub fn facets_unreadable(&self) -> bool {
+        self.applied_facets.unreadable() || self.facet_scope.unreadable()
+    }
+
+    /// The part of the row that keeps the rule from running, or `None` when
+    /// all of it can be read.
+    pub fn unreadable_part(&self) -> Option<UnreadableRulePart> {
+        if self.facets_unreadable() {
+            Some(UnreadableRulePart::Facets)
+        } else if self.unreadable.managed_tag_filter.is_some() {
+            Some(UnreadableRulePart::TagFilter)
+        } else if self.unreadable.evaluation_phase.is_some() {
+            Some(UnreadableRulePart::EvaluationPhase)
+        } else {
+            None
+        }
+    }
+
+    /// The status to store: what the row said before [`RuleSet::settle`]
+    /// turned the rule off.
+    pub fn stored_status(&self) -> StoredRuleStatus {
+        self.unreadable
+            .status
+            .clone()
+            .unwrap_or_else(|| StoredRuleStatus {
+                enabled: self.enabled,
+                disabled_reason: self.disabled_reason.clone(),
+                disabled_reason_code: self.disabled_reason_code.clone(),
+            })
+    }
+
+    /// Put the stored status back, so that an edit applies to it. Call
+    /// [`RuleSet::settle`] once the edit is done.
+    pub fn restore_stored_status(&mut self) {
+        if let Some(status) = self.unreadable.status.take() {
+            self.enabled = status.enabled;
+            self.disabled_reason = status.disabled_reason;
+            self.disabled_reason_code = status.disabled_reason_code;
+        }
+    }
+
+    /// Turn the rule off while part of its row cannot be read, and undo that
+    /// once all of it can. The stored status is kept apart, so saving the rule
+    /// never replaces it. A rule already off for a stored reason keeps showing
+    /// that reason.
+    pub fn settle(&mut self) {
+        self.restore_stored_status();
+        let Some(part) = self.unreadable_part() else {
+            return;
+        };
+        let has_reason = self.disabled_reason_code.is_some()
+            || self
+                .disabled_reason
+                .as_ref()
+                .is_some_and(|reason| !reason.is_empty());
+        if !self.enabled && has_reason {
+            return;
+        }
+        self.unreadable.status = Some(self.stored_status());
+        self.enabled = false;
+        self.disabled_reason = Some(part.sentence().to_string());
+        self.disabled_reason_code = Some(part.reason());
+    }
 }
 
 /// A rule pack installed from a tracked source.
@@ -8601,6 +9490,8 @@ pub enum ExternalAccountProvider {
     Plex,
     Jellyfin,
     Emby,
+    /// The single sign-on provider (OpenID Connect).
+    Oidc,
 }
 
 impl ExternalAccountProvider {
@@ -8609,6 +9500,7 @@ impl ExternalAccountProvider {
             Self::Plex => "plex",
             Self::Jellyfin => "jellyfin",
             Self::Emby => "emby",
+            Self::Oidc => "oidc",
         }
     }
 
@@ -8617,6 +9509,7 @@ impl ExternalAccountProvider {
             "plex" => Some(Self::Plex),
             "jellyfin" => Some(Self::Jellyfin),
             "emby" => Some(Self::Emby),
+            "oidc" => Some(Self::Oidc),
             _ => None,
         }
     }
@@ -8654,6 +9547,8 @@ pub struct UserExternalAccount {
     pub id: String,
     pub user_id: String,
     pub provider: ExternalAccountProvider,
+    /// Where the account lives: the media server connection, or for
+    /// [`ExternalAccountProvider::Oidc`] the single sign-on provider.
     pub connection_id: String,
     pub external_user_id: Option<String>,
     pub username: String,
@@ -8704,6 +9599,22 @@ impl User {
         self.authorization.login_status = status;
     }
 
+    /// Who this caller is and how it was authenticated.
+    pub const fn caller(&self) -> CallerIdentity {
+        self.authorization.caller.identity
+    }
+
+    /// Records who this caller is. Only the identity module calls this.
+    pub fn set_caller(&mut self, caller: CallerIdentity) {
+        self.authorization.caller.identity = caller;
+    }
+
+    /// The limit this caller's credential puts on its owner's permissions,
+    /// expanded. `None` when there is none.
+    pub fn permission_limit(&self) -> Option<&PermissionSet> {
+        self.authorization.caller.limit.as_deref()
+    }
+
     pub fn new_admin(username: impl Into<String>) -> Self {
         Self {
             id: Id::new().0,
@@ -8722,7 +9633,13 @@ impl User {
             password_hash: None,
             password_change_required: false,
             account_kind: UserAccountKind::Local,
-            authorization: UserAuthorization::full_admin(),
+            authorization: UserAuthorization {
+                caller: CallerState {
+                    identity: CallerIdentity::SCRYER,
+                    limit: None,
+                },
+                ..UserAuthorization::full_admin()
+            },
         }
     }
 
@@ -9874,7 +10791,8 @@ pub struct PostProcessingScript {
     pub description: String,
     pub script_type: ScriptType,
     pub script_content: String,
-    pub applied_facets: Vec<String>,
+    /// Empty applies to every facet.
+    pub applied_facets: StoredFacets,
     pub execution_mode: ExecutionMode,
     pub timeout_secs: i64,
     pub priority: i32,
@@ -9892,6 +10810,19 @@ pub struct PostProcessingScript {
     pub run_on_startup: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+}
+
+impl PostProcessingScript {
+    /// Whether the stored facet list is not a list of facets, so nobody can
+    /// say what the script is limited to. It then never runs.
+    pub fn facets_unreadable(&self) -> bool {
+        self.applied_facets.is_malformed()
+    }
+
+    /// Whether the script is on and may run at all.
+    pub fn is_effective(&self) -> bool {
+        self.enabled && !self.facets_unreadable()
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -9969,6 +10900,34 @@ pub fn normalize_tags(tags: &[String]) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
+    mod caller_identity {
+        use super::super::{CallerAuthentication, CallerIdentity, CallerKind, User};
+
+        #[test]
+        fn a_deserialized_user_never_carries_a_caller_kind() {
+            let mut user = User::new_admin("stored-account");
+            user.set_caller(CallerIdentity::SCRYER);
+            user.authorization.caller.limit = Some(std::sync::Arc::new(Default::default()));
+            let mut json = serde_json::to_value(&user).expect("serialize user");
+            assert!(
+                json["authorization"].get("caller").is_none(),
+                "the caller is never written out"
+            );
+            json["authorization"]["caller"] = serde_json::json!({
+                "kind": "scryer",
+                "authentication": "internal",
+            });
+            let read: User = serde_json::from_value(json).expect("deserialize user");
+            assert_eq!(read.caller(), CallerIdentity::default());
+            assert_eq!(read.caller().kind, CallerKind::Person);
+            assert_eq!(
+                read.caller().authentication,
+                CallerAuthentication::StoredAccount
+            );
+            assert!(read.permission_limit().is_none(), "nor is a key's limit");
+        }
+    }
+
     mod layout_evidence {
         use super::super::{
             LibraryLayoutEvidence, LibraryNumbering, judge_library_layout_evidence,
@@ -10564,8 +11523,17 @@ mod tests {
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub enum ExternalSubtitleSourceKind {
+    /// Saved by Scryer from a provider, and unchanged since.
     Downloaded,
+    /// Found beside the video, or uploaded; never written by a download.
     Discovered,
+    /// Downloaded, then shifted or re-synced by an operator. It keeps its
+    /// provider details, so it can still be blocklisted, but no download or
+    /// upgrade replaces it.
+    Adjusted,
+    /// Written by Scryer from a generator plugin, such as text recognised
+    /// from an image subtitle track. No download or upgrade replaces it.
+    Generated,
 }
 
 impl ExternalSubtitleSourceKind {
@@ -10573,6 +11541,8 @@ impl ExternalSubtitleSourceKind {
         match self {
             Self::Downloaded => "downloaded",
             Self::Discovered => "discovered",
+            Self::Adjusted => "adjusted",
+            Self::Generated => "generated",
         }
     }
 
@@ -10580,6 +11550,8 @@ impl ExternalSubtitleSourceKind {
         match value.trim().to_ascii_lowercase().as_str() {
             "downloaded" => Some(Self::Downloaded),
             "discovered" => Some(Self::Discovered),
+            "adjusted" => Some(Self::Adjusted),
+            "generated" => Some(Self::Generated),
             _ => None,
         }
     }
@@ -10621,3 +11593,40 @@ pub struct SubtitleBlocklistEntry {
 #[cfg(test)]
 #[path = "domain_tests.rs"]
 mod domain_tests;
+
+#[cfg(test)]
+mod stored_catalog_type_tests {
+    use super::{CollectionType, EpisodeType};
+
+    #[test]
+    fn a_stored_type_this_version_does_not_know_is_not_taken_for_a_season_or_an_episode() {
+        for text in ["volume", "", "Season", "unknown"] {
+            assert_eq!(CollectionType::from_stored(text), CollectionType::Unknown);
+            assert_eq!(CollectionType::parse(text), None);
+            assert_eq!(EpisodeType::from_stored(text), EpisodeType::Unknown);
+            assert_eq!(EpisodeType::parse(text), None);
+        }
+        assert!(!EpisodeType::Unknown.is_known());
+    }
+
+    #[test]
+    fn every_stored_type_name_reads_as_a_known_type() {
+        for known in [
+            CollectionType::Season,
+            CollectionType::Movie,
+            CollectionType::Arc,
+            CollectionType::Specials,
+        ] {
+            assert_eq!(CollectionType::from_stored(known.as_str()), known);
+        }
+        assert_ne!(
+            CollectionType::from_stored("interstitial"),
+            CollectionType::Unknown
+        );
+        for text in EpisodeType::STORED_NAMES {
+            let known = EpisodeType::from_stored(text);
+            assert!(known.is_known());
+            assert_eq!(known.as_str(), text);
+        }
+    }
+}

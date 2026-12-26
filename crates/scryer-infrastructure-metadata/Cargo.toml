@@ -1,6 +1,6 @@
 [package]
 name = "scryer-infrastructure-metadata"
-version = "0.24.0"
+version = "0.24.1"
 edition.workspace = true
 publish = false
 build = "build.rs"
@@ -9,11 +9,12 @@ build = "build.rs"
 scryer-domain = { path = "../scryer-domain" }
 scryer-application = { path = "../scryer-application" }
 scryer-outbound-http = { path = "../scryer-outbound-http" }
+scryer-codec = { path = "../scryer-codec" }
 scryer-infrastructure-library = { path = "../scryer-infrastructure-library" }
 scryer-infrastructure-sql = { path = "../scryer-infrastructure-sql" }
 async-trait = { workspace = true }
 aws-lc-rs = { workspace = true }
-base64 = { workspace = true }
+base64-simd = { workspace = true }
 blake3 = "1"
 zstd = { version = "0.14", default-features = false }
 chrono = { workspace = true }
@@ -29,8 +30,10 @@ uuid = { workspace = true }
 [dev-dependencies]
 scryer-infrastructure-datastore = { path = "../scryer-infrastructure-datastore" }
 wiremock = { workspace = true }
+# Dictionary training for the rank-blob size measurement only.
+zstd = { version = "0.14", default-features = false, features = ["zdict_builder"] }
 
 [build-dependencies]
 # Build-time validation of the GraphQL documents, with the parser the server
 # already ships.
-async-graphql-parser.workspace = true
+graphql-turbo-parser.workspace = true

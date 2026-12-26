@@ -1,12 +1,27 @@
 [package]
 name = "scryer-interface-acquisition"
-version = "0.24.0"
+version = "0.24.1"
 edition.workspace = true
 
+[features]
+default = ["resolvers"]
+# The bodies of the resolvers and what only they use. A build without it is the
+# one that exports the SDL.
+resolvers = [
+    "chrono/clock",
+    "chrono/serde",
+    "graphql-turbo/serde_json",
+    "graphql-turbo/resolvers",
+    "dep:scryer-application",
+    "dep:scryer-domain",
+    "dep:scryer-interface-core",
+    "scryer-interface-media/resolvers",
+]
+
 [dependencies]
-scryer-application = { path = "../scryer-application" }
-scryer-domain = { path = "../scryer-domain" }
-scryer-interface-core = { path = "../scryer-interface-core" }
-scryer-interface-media = { path = "../scryer-interface-media" }
-async-graphql = { workspace = true }
-chrono = { workspace = true }
+scryer-application = { path = "../scryer-application", optional = true }
+scryer-domain = { path = "../scryer-domain", optional = true }
+scryer-interface-core = { path = "../scryer-interface-core", optional = true }
+scryer-interface-media = { path = "../scryer-interface-media", default-features = false }
+graphql-turbo = { workspace = true }
+chrono = { version = "0.4", default-features = false, features = ["std"] }

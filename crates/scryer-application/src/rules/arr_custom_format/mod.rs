@@ -6,6 +6,7 @@
 //! [`translate_arr_custom_format`] turns one format read from a running
 //! instance into a module of its own.
 
+mod document;
 mod inspection;
 mod js;
 mod onig;
@@ -18,6 +19,8 @@ mod tests;
 
 use crate::error_reasons::arr_custom_formats as reasons;
 use crate::{AppError, RefusalFact};
+use scryer_codec::json::JsonError;
+use scryer_codec::json::lenient::{Array, OptionalObject, Scalar};
 use std::collections::HashMap;
 
 /// The largest paste accepted, in UTF-8 bytes.
@@ -130,6 +133,25 @@ pub mod codes {
 pub enum ArrSourceApplication {
     Sonarr,
     Radarr,
+}
+
+impl ArrSourceApplication {
+    /// The product name the application reports as `appName`.
+    pub const fn product_name(self) -> &'static str {
+        match self {
+            Self::Sonarr => "Sonarr",
+            Self::Radarr => "Radarr",
+        }
+    }
+
+    /// The application a reported `appName` names: trimmed, ASCII case
+    /// ignored. `None` for an empty or any other name.
+    pub fn from_reported_name(name: &str) -> Option<Self> {
+        let name = name.trim();
+        [Self::Sonarr, Self::Radarr]
+            .into_iter()
+            .find(|app| name.eq_ignore_ascii_case(app.product_name()))
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -272,13 +294,54 @@ pub struct ArrSingleFormatTranslation {
     pub diagnostics: Vec<ArrDiagnostic>,
 }
 
-/// The facets a rule translated from `source` applies to.
+/// One custom format as `GET /api/v3/customformat` lists it, read once and
+/// kept in memory for the run.
+#[derive(Debug, Clone)]
+pub struct ArrCustomFormat(OptionalObject<document::FormatDocument<'static>>);
+
+impl ArrCustomFormat {
+    /// Reads a list body in one pass. `Ok(None)` when it is not a list; the
+    /// error is only ever invalid JSON. A list element that is not an object
+    /// reads, and translates as unreadable.
+    pub fn list_from_body(body: &str) -> Result<Option<Vec<Self>>, JsonError> {
+        let list = scryer_codec::json::from_str::<
+            Array<OptionalObject<document::FormatDocument<'_>>>,
+        >(body)?;
+        Ok(list.into_items().map(|formats| {
+            formats
+                .into_iter()
+                .map(|format| {
+                    Self(OptionalObject(
+                        format.0.map(document::FormatDocument::into_owned),
+                    ))
+                })
+                .collect()
+        }))
+    }
+
+    /// The format's `id`, when it is an integer.
+    pub fn id(&self) -> Option<i64> {
+        self.0.0.as_ref()?.id.as_ref().and_then(Scalar::as_i64)
+    }
+
+    /// The format's `name` as sent, when it is a string.
+    pub fn name(&self) -> Option<&str> {
+        self.0.0.as_ref()?.name.as_ref().and_then(Scalar::as_str)
+    }
+}
+
+/// The facets a rule translated from `source` applies to: those whose titles
+/// that application manages.
 pub fn arr_source_facets(source: ArrSourceApplication) -> Vec<String> {
-    let facets: &[&str] = match source {
-        ArrSourceApplication::Radarr => &["movie"],
-        ArrSourceApplication::Sonarr => &["series", "anime"],
+    let entity = match source {
+        ArrSourceApplication::Radarr => crate::MetadataEntity::Movie,
+        ArrSourceApplication::Sonarr => crate::MetadataEntity::Series,
     };
-    facets.iter().map(|facet| facet.to_string()).collect()
+    crate::facet_definitions()
+        .iter()
+        .filter(|definition| definition.metadata_entity == entity)
+        .map(|definition| definition.id.to_string())
+        .collect()
 }
 
 /// Inspects and translates one custom format, as `GET /api/v3/customformat`
@@ -287,7 +350,7 @@ pub fn arr_source_facets(source: ArrSourceApplication) -> Vec<String> {
 /// [`ArrFormatScoring::ReviewTable`].
 pub fn translate_arr_custom_format(
     source: ArrSourceApplication,
-    raw: &serde_json::Value,
+    raw: &ArrCustomFormat,
     scoring: &ArrFormatScoring,
     notes: &[String],
     review_notes: &[String],
@@ -305,11 +368,11 @@ pub fn translate_arr_custom_format(
             specification_index: None,
         }],
     };
-    if !raw.is_object() {
+    if raw.0.0.is_none() {
         return unreadable();
     }
     // One object is one format, so the batch refusals cannot occur.
-    let Ok(inspected) = inspection::inspect_document(raw, source) else {
+    let Ok(inspected) = inspection::inspect_format(&raw.0, source) else {
         return unreadable();
     };
     let Some(format) = inspected.formats.into_iter().next() else {

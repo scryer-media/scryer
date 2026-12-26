@@ -382,7 +382,7 @@ impl AppUseCase {
 
         if planned.planned.execution.titles.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::location::SELECTION_NOTHING_MOVE,
+                crate::LocationReason::SelectionNothingMove,
                 "this selection has nothing to move".to_string(),
             ));
         }
@@ -504,7 +504,7 @@ impl AppUseCase {
             // `RootScopeTail`): resume needs the recycle allowlist and the
             // retirement contract, and neither can be re-derived once the
             // configuration has changed.
-            let plan_json = serde_json::to_string(&execution)
+            let plan_json = scryer_codec::json::to_string(&execution)
                 .map_err(|error| AppError::Repository(error.to_string()))?;
             self.services
                 .library
@@ -575,7 +575,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::location::OPERATION_NOT_FOUND,
+                    crate::LocationReason::OperationNotFound,
                     format!("location operation {operation_id}"),
                 )
             })?;
@@ -653,7 +653,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::location::OPERATION_NOT_FOUND,
+                    crate::LocationReason::OperationNotFound,
                     format!("location operation {operation_id}"),
                 )
             })?;
@@ -671,7 +671,7 @@ impl AppUseCase {
         // way a second resume is.
         let Some(_reservation) = self.runtime.library.location_runners.begin(operation_id) else {
             return Err(AppError::validation_refused(
-                crate::error_reasons::location::OPERATION_STILL_RUNNING,
+                crate::LocationReason::OperationStillRunning,
                 format!(
                     "location operation {operation_id} is still running; cancel it instead of abandoning it"
                 ),
@@ -794,7 +794,7 @@ impl AppUseCase {
         let Some(plan_json) = store.get_location_operation_plan_json(operation_id).await? else {
             return Ok(None);
         };
-        let plan: RootMoveExecutionPlan = match serde_json::from_str(&plan_json) {
+        let plan: RootMoveExecutionPlan = match scryer_codec::json::from_str(&plan_json) {
             Ok(plan) => plan,
             Err(error) => {
                 tracing::warn!(
@@ -957,7 +957,7 @@ impl AppUseCase {
         // down would stop a second runner from walking the same plan.
         if self.runtime.library.location_runners.is_live(operation_id) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::location::OPERATION_STILL_RUNNING,
+                crate::LocationReason::OperationStillRunning,
                 format!(
                     "location operation {operation_id} is still running; wait for it to stop before resuming it"
                 ),
@@ -983,7 +983,7 @@ impl AppUseCase {
         // report it as a failure to read rather than as a move left for the
         // user. The row stays interrupted either way, so a build that can read
         // the plan still resumes it.
-        let plan: RootMoveExecutionPlan = match serde_json::from_str(&plan_json) {
+        let plan: RootMoveExecutionPlan = match scryer_codec::json::from_str(&plan_json) {
             Ok(plan) => plan,
             Err(error) => {
                 tracing::warn!(
@@ -1011,36 +1011,25 @@ impl AppUseCase {
                     "{unavailable} is not available right now, so this operation stays interrupted and can be resumed once it is back"
                 )
             };
-            // The one refusal that changes the row: the reason goes onto it,
-            // with the `root_unavailable` code, so Activity can say why the
-            // operation is sitting there instead of "Moving" with nothing
-            // moving. The state is untouched — it stays interrupted — and a
-            // write failure is logged rather than raised, because the decline
-            // itself is the answer this caller needs.
-            if !operation.state.is_terminal()
-                && let Err(error) = self
-                    .services
-                    .library
-                    .location_operations
-                    .update_location_operation_progress(&LocationOperationProgress {
-                        operation_id: operation.id.clone(),
-                        state: operation.state,
-                        counters: operation.counters,
-                        verification_fallback_count: operation.verification_fallback_count,
-                        detail: Some(reason.clone()),
-                        clear_detail: false,
-                        reason_code: Some(LocationReasonCode::RootUnavailable),
-                        started_at: operation.started_at,
-                        completed_at: None,
-                    })
-                    .await
-            {
-                tracing::warn!(
-                    operation_id = %operation_id,
-                    error = %error,
-                    "could not record why an interrupted location operation was not resumed"
-                );
-            }
+            self.record_resume_refusal(&operation, &reason, LocationReasonCode::RootUnavailable)
+                .await;
+            return Ok(LocationResumeDecision::not_resumable(reason));
+        }
+
+        // Nothing has been reopened or moved yet, so the operation stays as it
+        // was found and can be resumed by a version that reads every title.
+        if let Some(tail) = plan.root_change.as_ref()
+            && let Some(held) = self.unreadable_titles_holding_resume(tail).await?
+        {
+            let reason = if operation.state.is_terminal() {
+                format!("{held}, so this operation cannot be retried by this version")
+            } else {
+                format!(
+                    "{held}, so this operation stays interrupted and can be resumed by a version that reads them"
+                )
+            };
+            self.record_resume_refusal(&operation, &reason, LocationReasonCode::UnreadableTitles)
+                .await;
             return Ok(LocationResumeDecision::not_resumable(reason));
         }
 
@@ -1081,6 +1070,45 @@ impl AppUseCase {
             .await?;
 
         Ok(LocationResumeDecision::Resume(Box::new(plan)))
+    }
+
+    /// Put the reason an interrupted operation was not resumed onto its row,
+    /// so Activity can say why the operation is sitting there instead of
+    /// "Moving" with nothing moving. The state is untouched, a terminal row
+    /// keeps the explanation it stopped with, and a write failure is logged
+    /// rather than raised: the decline itself is the answer the caller needs.
+    async fn record_resume_refusal(
+        &self,
+        operation: &LocationOperation,
+        reason: &str,
+        reason_code: LocationReasonCode,
+    ) {
+        if operation.state.is_terminal() {
+            return;
+        }
+        if let Err(error) = self
+            .services
+            .library
+            .location_operations
+            .update_location_operation_progress(&LocationOperationProgress {
+                operation_id: operation.id.clone(),
+                state: operation.state,
+                counters: operation.counters,
+                verification_fallback_count: operation.verification_fallback_count,
+                detail: Some(reason.to_string()),
+                clear_detail: false,
+                reason_code: Some(reason_code),
+                started_at: operation.started_at,
+                completed_at: None,
+            })
+            .await
+        {
+            tracing::warn!(
+                operation_id = %operation.id,
+                error = %error,
+                "could not record why an interrupted location operation was not resumed"
+            );
+        }
     }
 
     /// Boot hook, first half: let go of ownership claims whose operation has
@@ -1308,7 +1336,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::location::OPERATION_NOT_FOUND,
+                    crate::LocationReason::OperationNotFound,
                     format!("location operation {operation_id} not found"),
                 )
             })?;
@@ -1561,7 +1589,7 @@ impl AppUseCase {
         .owner(actor.actor_user_id())
         .initial_status(crate::JobRunStatus::Running)
         .progress_json(
-            serde_json::to_string(&serde_json::json!({
+            scryer_codec::json::to_string(&serde_json::json!({
                 "status": crate::JobRunStatus::Running.as_str(),
                 "phase": "queued",
                 "operationId": operation_id,
@@ -1670,7 +1698,7 @@ impl AppUseCase {
         }
 
         let counters = &snapshot.counters;
-        run.progress_json = serde_json::to_string(&serde_json::json!({
+        run.progress_json = scryer_codec::json::to_string(&serde_json::json!({
             "status": run.status.as_str(),
             "phase": snapshot.state.as_str(),
             "operationId": snapshot.operation_id,
@@ -1739,7 +1767,7 @@ impl AppUseCase {
         let now = chrono::Utc::now();
         run.status = status;
         if run.operation_type != "pending_import_conflicts" {
-            run.progress_json = serde_json::to_string(&serde_json::json!({
+            run.progress_json = scryer_codec::json::to_string(&serde_json::json!({
                 "status": status.as_str(),
                 "phase": "completed",
                 "titlesTotal": counters.map_or_default(|counters| counters.titles_total),
@@ -1747,7 +1775,8 @@ impl AppUseCase {
             }))
             .ok();
         }
-        run.summary_json = counters.and_then(|counters| serde_json::to_string(counters).ok());
+        run.summary_json =
+            counters.and_then(|counters| scryer_codec::json::to_string(counters).ok());
         run.summary_text = Some(summary_text.clone());
         run.error_text = error_text.clone();
         run.completed_at = Some(now);
@@ -1846,17 +1875,17 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::location::OPERATION_SOURCE_LIBRARIES_UNAVAILABLE,
+                        crate::LocationReason::OperationSourceLibrariesUnavailable,
                         "location operation source libraries are unavailable",
                     )
                 })?;
             let plan: RootMoveExecutionPlan =
-                serde_json::from_str(&plan_json).map_err(|error| {
+                scryer_codec::json::from_str(&plan_json).map_err(|error| {
                     AppError::Repository(format!("cannot read location operation scope: {error}"))
                 })?;
             if plan.titles.is_empty() {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::location::OPERATION_SOURCE_LIBRARIES_UNAVAILABLE,
+                    crate::LocationReason::OperationSourceLibrariesUnavailable,
                     "location operation source libraries are unavailable",
                 ));
             }
@@ -2123,7 +2152,9 @@ impl RootMoveFactsPayload {
         self.0.push('\n');
     }
 
+    #[expect(clippy::disallowed_methods, reason = "hashed")]
     fn feed_json(&mut self, part: &impl serde::Serialize) {
+        // serde_json on purpose: hashed.
         self.feed(&serde_json::to_string(part).unwrap_or_default());
     }
 
@@ -2208,13 +2239,13 @@ impl AppUseCase {
         let planning_started = std::time::Instant::now();
         if request.title_ids.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::location::TITLE_SELECTION_REQUIRED,
+                crate::LocationReason::TitleSelectionRequired,
                 "select at least one title to move".to_string(),
             ));
         }
         if request.destination.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::location::DESTINATION_REQUIRED,
+                crate::LocationReason::DestinationRequired,
                 "choose a destination library or root".to_string(),
             ));
         }
@@ -2244,7 +2275,7 @@ impl AppUseCase {
                     .await?
                     .ok_or_else(|| {
                         AppError::not_found_reason(
-                            crate::error_reasons::location::LIBRARY_NOT_FOUND,
+                            crate::LocationReason::LibraryNotFound,
                             format!("library {}", title.library_id),
                         )
                     })?;
@@ -2263,7 +2294,7 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::location::LIBRARY_NOT_FOUND,
+                        crate::LocationReason::LibraryNotFound,
                         format!("library {library_id}"),
                     )
                 })?,
@@ -2277,12 +2308,12 @@ impl AppUseCase {
                 match ids.as_slice() {
                     [only] => libraries.get(*only).cloned().ok_or_else(|| {
                         AppError::not_found_reason(
-                            crate::error_reasons::location::LIBRARY_NOT_FOUND,
+                            crate::LocationReason::LibraryNotFound,
                             format!("library {only}"),
                         )
                     })?,
                     _ => {
-                        return Err(AppError::validation_refused(crate::error_reasons::location::ROOT_MOVE_SPANS_ONE_LIBRARY, "a root move spans one library; choose a destination library for a selection that spans several"
+                        return Err(AppError::validation_refused(crate::LocationReason::RootMoveSpansOneLibrary, "a root move spans one library; choose a destination library for a selection that spans several"
                                 .to_string()));
                     }
                 }
@@ -2317,6 +2348,13 @@ impl AppUseCase {
                 .or_else(|| destination_library.roots.first())
                 .map(|root| root.id.clone()),
         };
+
+        self.refuse_unreadable_titles_at_destination(
+            &titles,
+            &destination_library.id,
+            request.destination.root_id.as_deref(),
+        )
+        .await?;
 
         // FR-055: what the destination library already holds, for the titles
         // that are crossing into it. Costs nothing for a same-library root
@@ -2389,7 +2427,7 @@ impl AppUseCase {
             )
             .with_name(title.name.clone())
             .with_library_name(library_name)
-            .with_tags(title.tags.clone())
+            .with_tags(title.legacy_tag_bag())
             .with_associations(
                 association_facts
                     .get(&title.id)
@@ -2455,12 +2493,7 @@ impl AppUseCase {
             .await?;
         let depth = self.resolve_verification_depth().await;
         let probe = SystemVolumeProbe;
-        let all_root_paths = self
-            .all_library_root_folders()
-            .await?
-            .into_iter()
-            .map(|root| root.path)
-            .collect::<Vec<_>>();
+        let all_root_paths = self.all_library_root_paths().await?;
 
         // The destination titles a merge lands in: their folder and root place
         // the merged files, and their names feed the folder naming.
@@ -2631,7 +2664,8 @@ impl AppUseCase {
             free_space,
             case_rule,
             naming: CollisionNaming::from_source_library(source_library_label(&libraries)),
-        });
+        })
+        .map_err(super::preview::unconfirmable_plan)?;
 
         let planning = RootMovePlanning {
             planned,
@@ -2928,7 +2962,7 @@ impl AppUseCase {
                     .services
                     .library
                     .media_files
-                    .list_media_files_for_title(&destination_title.id)
+                    .list_media_file_summaries_for_title(&destination_title.id)
                     .await?
                 {
                     mapped_paths.insert(
@@ -2944,10 +2978,13 @@ impl AppUseCase {
                     .as_ref()
                     .and_then(|folder| path.strip_prefix(folder).ok());
                 let Some(relative) = relative else {
-                    return Err(AppError::validation_refused(crate::error_reasons::location::CATALOG_CANNOT_MAP_FILE_OUTSIDE_RECORDED_FOLDER, format!(
-                        "The catalog cannot map a file outside the recorded folder for {}. Correct its folder mapping first.",
-                        title.name
-                    )));
+                    return Err(AppError::validation_refused(
+                        crate::LocationReason::CatalogCannotMapFileOutsideRecordedFolder,
+                        format!(
+                            "The catalog cannot map a file outside the recorded folder for {}. Correct its folder mapping first.",
+                            title.name
+                        ),
+                    ));
                 };
                 if relative.is_empty()
                     || relative
@@ -2955,7 +2992,7 @@ impl AppUseCase {
                         .any(|component| !matches!(component, std::path::Component::Normal(_)))
                 {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::location::CATALOG_PATH_AMBIGUOUS,
+                        crate::LocationReason::CatalogPathAmbiguous,
                         format!(
                             "The catalog path for {} is ambiguous. Correct its folder mapping before moving it.",
                             title.name
@@ -2966,7 +3003,7 @@ impl AppUseCase {
                 if !mapped_paths.insert(PathCaseRule::platform_default().fold(&mapped).into_owned())
                 {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::location::MORE_ONE_CATALOG_RECORD_WOULD_POINT,
+                        crate::LocationReason::MoreOneCatalogRecordWouldPoint,
                         format!(
                             "More than one catalog record would point at {mapped}. Resolve that catalog conflict before confirming the manual move."
                         ),
@@ -3040,6 +3077,41 @@ impl AppUseCase {
                 .map(|path| path.to_string_lossy().to_string()),
             ..RootMoveTitleOutcome::settled(draft, downgraded)
         })
+    }
+
+    /// Refuses a title move whose destination holds a title whose facet cannot
+    /// be read. No title read returns it, so a transfer would not see that it
+    /// is the title being moved and would leave a duplicate beside it. A move
+    /// inside one library answers for its destination root only.
+    async fn refuse_unreadable_titles_at_destination(
+        &self,
+        titles: &[Title],
+        library_id: &str,
+        root_id: Option<&str>,
+    ) -> AppResult<()> {
+        let crosses = titles.iter().any(|title| title.library_id != library_id);
+        if !crosses && root_id.is_none() {
+            return Ok(());
+        }
+        let held = self
+            .services
+            .catalog
+            .libraries
+            .unreadable_title_counts_by_root(library_id)
+            .await?
+            .into_iter()
+            .filter(|(held_root_id, _)| crosses || root_id == Some(held_root_id.as_str()))
+            .map(|(_, count)| count)
+            .sum::<i64>();
+        if held == 0 {
+            return Ok(());
+        }
+        Err(AppError::validation_refused(
+            crate::error_reasons::location::HeldDestinationReason::UnreadableTitles.as_str(),
+            format!(
+                "{held} title(s) at the destination have a media type this version of Scryer cannot read, so titles cannot be moved there"
+            ),
+        ))
     }
 
     async fn detect_destination_titles_for(
@@ -3141,7 +3213,7 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::location::DESTINATION_TITLE_NOT_FOUND,
+                        crate::LocationReason::DestinationTitleNotFound,
                         format!("destination title {destination_title_id}"),
                     )
                 })?;
@@ -3212,7 +3284,8 @@ impl AppUseCase {
         let crossing: Vec<String> = titles
             .iter()
             .filter(|title| {
-                title.library_id != destination_library.id && title.facet != MediaFacet::Movie
+                title.library_id != destination_library.id
+                    && crate::facet_definition(&title.facet).has_episodes
             })
             .map(|title| title.id.clone())
             .collect();
@@ -3272,14 +3345,11 @@ impl AppUseCase {
         let raw = self
             .read_setting_string_value(crate::FOLDER_TEMPLATE_KEY, Some(facet.as_str()))
             .await?;
-        let default_template = match facet {
-            MediaFacet::Movie => crate::DEFAULT_FOLDER_TEMPLATE_MOVIE,
-            MediaFacet::Series => crate::DEFAULT_FOLDER_TEMPLATE_SERIES,
-            MediaFacet::Anime => crate::DEFAULT_FOLDER_TEMPLATE_ANIME,
-        };
         Ok(crate::normalize_title_folder_template_or_default(
             raw,
-            default_template,
+            crate::facet_definition(facet)
+                .settings
+                .default_folder_template,
             facet.as_str(),
         ))
     }
@@ -3299,7 +3369,7 @@ impl AppUseCase {
             .map(|title_id| {
                 by_id.remove(title_id).ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                        crate::CatalogReason::TitleNotFound,
                         format!("title {title_id}"),
                     )
                 })
@@ -3898,7 +3968,7 @@ impl RootMoveCatalog for AppUseCaseRootMoveCatalog {
             .services
             .library
             .media_files
-            .list_media_files_for_title(title_id)
+            .list_media_file_summaries_for_title(title_id)
             .await?;
         Ok(Some(TitlePlacementSnapshot {
             root_folder_id: title.root_folder_id.clone(),

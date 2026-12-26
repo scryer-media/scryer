@@ -59,6 +59,7 @@ pub(crate) struct ExternalSubtitleProbeResolution {
     pub cache_entry: ExternalSubtitleProbeCacheEntry,
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn resolve_external_subtitle(
     media_file_id: &str,
     subtitle_path: &Path,
@@ -66,6 +67,7 @@ pub(crate) async fn resolve_external_subtitle(
     filename_language: Option<&str>,
     forced: bool,
     filename_hearing_impaired: bool,
+    _links_accepted: bool,
     existing_cache: Option<&ExternalSubtitleProbeCacheEntry>,
 ) -> AppResult<ExternalSubtitleProbeResolution> {
     if let Some(cache_entry) = existing_cache {

@@ -158,9 +158,11 @@ impl AppUseCase {
         if crate::is_external_import_monitor_apply_session_id(session_id) {
             return Ok(());
         }
-        for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
+        for definition in crate::facet_definitions() {
             self.clear_external_import_monitor_snapshot_chunks_for_session(
-                actor, session_id, facet,
+                actor,
+                session_id,
+                definition.facet.clone(),
             )
             .await?;
         }
@@ -441,7 +443,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::import::ARR_SOURCE_WARMUP_RESULT_NOT_FOUND,
+                    crate::ImportReason::ArrSourceWarmupResultNotFound,
                     format!("no arr source warmup result '{session_id}'"),
                 )
             })
@@ -462,7 +464,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::import::PROWLARR_WARMUP_RESULT_NOT_FOUND,
+                    crate::ImportReason::ProwlarrWarmupResultNotFound,
                     format!("no prowlarr warmup result '{session_id}'"),
                 )
             })
@@ -495,15 +497,18 @@ fn validate_external_import_setup_secret_draft(
 ) -> AppResult<ExternalImportSetupSecretDraftInput> {
     if draft.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_CANNOT_EMPTY,
+            crate::ImportReason::ExternalImportSetupSecretDraftCannotEmpty,
             "external import setup secret draft cannot be empty; clear the draft instead"
                 .to_string(),
         ));
     }
     if draft.instance_api_keys.len() > MAX_IMPORT_SETUP_SECRET_INSTANCES {
-        return Err(AppError::validation_refused(crate::error_reasons::import::EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_SUPPORTS_MOST_INSTANCE_API_KEYS, format!(
-            "external import setup secret draft supports at most {MAX_IMPORT_SETUP_SECRET_INSTANCES} instance API keys"
-        )));
+        return Err(AppError::validation_refused(
+            crate::ImportReason::ExternalImportSetupSecretDraftSupportsMostInstanceApiKeys,
+            format!(
+                "external import setup secret draft supports at most {MAX_IMPORT_SETUP_SECRET_INSTANCES} instance API keys"
+            ),
+        ));
     }
     for (label, len) in [
         (
@@ -521,7 +526,7 @@ fn validate_external_import_setup_secret_draft(
     ] {
         if len > MAX_IMPORT_SETUP_SECRET_OVERRIDES {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_SUPPORTS_MOST,
+                crate::ImportReason::ExternalImportSetupSecretDraftSupportsMost,
                 format!(
                     "external import setup secret draft supports at most {MAX_IMPORT_SETUP_SECRET_OVERRIDES} {label}"
                 ),
@@ -540,7 +545,7 @@ fn validate_external_import_setup_secret_draft(
         let api_key = required_trimmed(entry.api_key, "apiKey", MAX_IMPORT_SETUP_SECRET_VALUE_LEN)?;
         if !instance_ids.insert(instance_id.clone()) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::EXTERNAL_IMPORT_SETUP_INSTANCEID_DUPLICATED,
+                crate::ImportReason::ExternalImportSetupInstanceidDuplicated,
                 format!("duplicate external import setup instanceId: {instance_id}"),
             ));
         }
@@ -583,7 +588,7 @@ fn validate_secret_overrides(
         let secret = required_trimmed(entry.secret, label, MAX_IMPORT_SETUP_SECRET_VALUE_LEN)?;
         if !keys.insert(dedup_key.clone()) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::EXTERNAL_IMPORT_SETUP_DEDUPKEY_DUPLICATED,
+                crate::ImportReason::ExternalImportSetupDedupkeyDuplicated,
                 format!("duplicate external import setup dedupKey in {label}: {dedup_key}"),
             ));
         }
@@ -596,13 +601,13 @@ fn required_trimmed(value: String, label: &str, max_len: usize) -> AppResult<Str
     let value = value.trim().to_string();
     if value.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_REQUIRED,
+            crate::ImportReason::ExternalImportSetupSecretDraftRequired,
             format!("external import setup secret draft {label} cannot be empty"),
         ));
     }
     if value.len() > max_len {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_OUT_OF_RANGE,
+            crate::ImportReason::ExternalImportSetupSecretDraftOutOfRange,
             format!("external import setup secret draft {label} must be at most {max_len} bytes"),
         ));
     }

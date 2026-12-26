@@ -41,6 +41,9 @@ pub struct AppRuntimeEventState {
     pub indexers_changed_broadcast: broadcast::Sender<()>,
     pub provider_catalog_changed_broadcast: broadcast::Sender<Vec<ProviderCatalogFamily>>,
     pub settings_changed_broadcast: broadcast::Sender<Vec<String>>,
+    /// An optical import whose state changed, with who may see it. Lossy:
+    /// a receiver that lags reads the row again.
+    pub optical_import_changed_broadcast: broadcast::Sender<crate::optical::OpticalImportChanged>,
 }
 
 #[derive(Clone)]
@@ -74,7 +77,8 @@ pub struct AppRuntimeCatalogState {
     pub(crate) title_recommendation_refresh_wake: Arc<tokio::sync::Notify>,
     pub(crate) artwork_job_start_lock: Arc<tokio::sync::Mutex<()>>,
     pub(crate) artwork_shutdown: tokio_util::sync::CancellationToken,
-    pub(crate) artwork_wait_reason: Arc<tokio::sync::RwLock<String>>,
+    pub(crate) artwork_job_state:
+        Arc<tokio::sync::RwLock<crate::catalog::title_images::ArtworkJobState>>,
     pub title_image_maintenance_lock: Arc<tokio::sync::RwLock<()>>,
     pub title_image_cache_clear_scheduled: Arc<std::sync::atomic::AtomicBool>,
     /// Test seam: times the hydration worker yielded to a scan-owned facet,
@@ -453,6 +457,7 @@ impl DownloadQueueSnapshotCache {
         let crate::integration::workflow::ImportRecordResultOverlay {
             reason_code,
             declared_extent,
+            skip_reason,
             ..
         } = overlay;
         let mut pending = self.pending.lock().await;
@@ -478,8 +483,9 @@ impl DownloadQueueSnapshotCache {
         };
 
         if item.attention_reason_code.as_deref().is_some_and(|code| {
-            code.starts_with("IMPORT_")
-                || code == crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED
+            crate::import::attention_code::is_import_attention_code(code)
+                || crate::MediaReason::parse(code)
+                    == Some(crate::MediaReason::ProbeContainerTruncated)
         }) {
             item.attention_reason = None;
             item.attention_reason_code = None;
@@ -492,9 +498,13 @@ impl DownloadQueueSnapshotCache {
         if error_message.is_some() {
             item.attention_reason = error_message;
             item.attention_reason_code = Some(reason_code.unwrap_or_else(|| {
-                error_code
-                    .map(|code| format!("IMPORT_{}", code.as_str().to_ascii_uppercase()))
-                    .unwrap_or_else(|| "IMPORT_FAILED".to_string())
+                use crate::import::attention_code::{
+                    ImportResultAttentionCode, import_result_attention_code,
+                };
+                import_result_attention_code(error_code, skip_reason.as_ref())
+                    .unwrap_or(ImportResultAttentionCode::Failed)
+                    .as_str()
+                    .to_string()
             }));
             item.attention_declared_extent = declared_extent;
         }
@@ -715,6 +725,7 @@ mod download_queue_snapshot_cache_tests {
     fn item(index: usize) -> DownloadQueueItem {
         let id = format!("item-{index}");
         DownloadQueueItem {
+            post_processing_stage: None,
             supports_pause: true,
             supports_resume: true,
             client_job_protocol: None,
@@ -735,6 +746,7 @@ mod download_queue_snapshot_cache_tests {
             import_transfer_started_at: None,
             import_transfer_updated_at: None,
             size_bytes: Some(index as i64),
+            downloaded_bytes: None,
             remaining_seconds: None,
             queued_at: None,
             last_updated_at: None,
@@ -1045,6 +1057,10 @@ pub(crate) struct CachedCutoffUnmetItems {
 pub struct AppRuntimeAcquisitionState {
     pub(crate) titles_in_deletion: Arc<std::sync::RwLock<HashSet<String>>>,
     pub acquisition_wake: Arc<tokio::sync::Notify>,
+    /// Signalled when an external announcement may have been parked, and when
+    /// a pass over the parked ones ends, so the scheduler works out when the
+    /// next one comes due instead of polling for it.
+    pub(crate) parked_announcement_wake: Arc<tokio::sync::Notify>,
     /// Signalled when a queue delete is queued, so the delete poller runs it
     /// without polling the command table while nothing is queued.
     pub(crate) download_delete_wake: Arc<tokio::sync::Notify>,
@@ -1641,13 +1657,22 @@ const MAX_CONCURRENT_IMPORT_FINALIZATIONS: usize = 8;
 /// the source, never wait for it. An import releases its preparation permit
 /// before it waits for archive extraction and takes it again afterwards, and
 /// no holder of the extraction permit waits for any other import permit.
+/// The in-memory identity of a download's source permit. Never stored or
+/// hashed, so it is the parts themselves rather than an encoding of them.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+struct SourcePermitKey {
+    client_id: String,
+    client_type: String,
+    download_client_item_id: String,
+}
+
 #[derive(Clone)]
 pub(crate) struct ImportExecutionCoordinator {
     pub(crate) retry_recovery_cursor:
         Arc<tokio::sync::Mutex<Option<scryer_domain::download_identity::DownloadId>>>,
     source_permits: Arc<
         tokio::sync::Mutex<
-            std::collections::HashMap<String, std::sync::Weak<tokio::sync::Mutex<()>>>,
+            std::collections::HashMap<SourcePermitKey, std::sync::Weak<tokio::sync::Mutex<()>>>,
         >,
     >,
 
@@ -1741,12 +1766,11 @@ impl ImportExecutionCoordinator {
         client_type: &str,
         download_client_item_id: &str,
     ) -> Arc<tokio::sync::Mutex<()>> {
-        let key = serde_json::to_string(&(
-            client_id.trim(),
-            client_type.trim().to_ascii_lowercase(),
-            download_client_item_id.trim(),
-        ))
-        .expect("source identity serializes");
+        let key = SourcePermitKey {
+            client_id: client_id.trim().to_string(),
+            client_type: client_type.trim().to_ascii_lowercase(),
+            download_client_item_id: download_client_item_id.trim().to_string(),
+        };
         let mut permits = self.source_permits.lock().await;
         permits.retain(|_, permit| permit.strong_count() > 0);
         match permits.get(&key).and_then(std::sync::Weak::upgrade) {
@@ -2250,6 +2274,9 @@ struct ActiveImportStreamState {
     last_published_at: HashMap<String, std::time::Instant>,
     /// The job run of each import that runs as one, by import id.
     import_runs: HashMap<String, ImportRunLink>,
+    /// Imports closed without a run: every stream they start begins
+    /// cancelled, until the closing forgets them.
+    closed_imports: std::collections::HashSet<String>,
 }
 
 /// An import's job run, as its streams see it.
@@ -2341,10 +2368,11 @@ impl ActiveImportStreamTracker {
         };
         let mut state = self.state.lock().await;
         let mut stream = stream;
-        if state
-            .import_runs
-            .get(import_id)
-            .is_some_and(|link| link.cancel_requested)
+        if state.closed_imports.contains(import_id)
+            || state
+                .import_runs
+                .get(import_id)
+                .is_some_and(|link| link.cancel_requested)
         {
             // The import's run was cancelled: this stream stops at its
             // queued point, where a cancelled stream already stops.
@@ -2548,6 +2576,24 @@ impl ActiveImportStreamTracker {
         cancelled.len()
     }
 
+    /// Close an import that runs without a job run, as an optical import's
+    /// cancel does: its streams are cancelled as [`Self::cancel_import`]
+    /// cancels them, and every stream it starts until
+    /// [`Self::forget_closed_import`] begins cancelled.
+    pub(crate) async fn close_import(&self, import_id: &str) -> usize {
+        self.state
+            .lock()
+            .await
+            .closed_imports
+            .insert(import_id.to_string());
+        self.cancel_import(import_id).await
+    }
+
+    /// Forget a closed import once nothing of it can start a stream.
+    pub(crate) async fn forget_closed_import(&self, import_id: &str) {
+        self.state.lock().await.closed_imports.remove(import_id);
+    }
+
     /// The progress of the reporting stream's import run: bytes across all
     /// of the import's streams, in the phase of the stream that reported.
     fn run_progress(
@@ -2658,6 +2704,35 @@ pub struct AppRuntimeImportState {
     pub(crate) archive_extractions_in_flight:
         crate::import::archive_extraction::ArchiveExtractionsInFlight,
     pub(crate) archive_workspace_upkeep: crate::import::archive_extraction::ArchiveWorkspaceUpkeep,
+    /// The optical inspections a task of this process is running now, by id.
+    pub(crate) optical_inspections: Arc<std::sync::Mutex<HashSet<String>>>,
+    /// Ends the scan of an import's disc for MakeMKV's titles, by import.
+    pub(crate) optical_title_scans:
+        Arc<std::sync::Mutex<HashMap<String, tokio_util::sync::CancellationToken>>>,
+    /// The menu fetches this process runs, by import.
+    pub(crate) optical_menu_fetches: Arc<crate::optical::early_menu::MenuFetches>,
+    /// Held while a read's scratch space is checked and reserved.
+    pub(crate) optical_reservations: Arc<tokio::sync::Mutex<()>>,
+    /// Each optical import's lock over its titles.
+    pub(crate) optical_import_locks: Arc<crate::optical::ImportLocks>,
+    /// The operator's key files as workers are told of them, read once and
+    /// read again after each change; held while one is added or removed.
+    pub(crate) optical_key_files:
+        Arc<tokio::sync::Mutex<Option<Arc<Vec<scryer_transcode_link::keys::KeyFile>>>>>,
+    /// Held through one key file upload, from its count check to its row, so
+    /// uploads never stage more files than the count allows.
+    pub(crate) optical_key_file_upload: Arc<tokio::sync::Mutex<()>>,
+    /// Whether disc import is on and the workers Scryer reads no disc on,
+    /// as key file fetches check them: read once and read again after
+    /// each change of the optical settings; held while one is stored.
+    pub(crate) optical_key_access:
+        Arc<tokio::sync::Mutex<Option<Arc<crate::optical::settings::OpticalKeyAccess>>>>,
+    /// The operator's MakeMKV registration key as workers are handed it:
+    /// read once and read again after each change; held while one is stored.
+    pub(crate) optical_makemkv_key:
+        Arc<tokio::sync::Mutex<crate::optical::makemkv_key::KeptMakeMkvKey>>,
+    /// Optical previews waiting or running, and the kept menus' indexes.
+    pub(crate) optical_previews: Arc<crate::optical::previews::OpticalPreviews>,
 }
 
 #[derive(Clone)]
@@ -2758,6 +2833,14 @@ pub struct AppRuntimePluginState {
     /// opens it again at once, a success clears it. In memory on purpose; a
     /// restart simply gives every provider a fresh start.
     pub(crate) subtitle_providers_on_probation: Arc<std::sync::Mutex<HashSet<String>>>,
+    /// Rung when titles are marked for the stored missing-subtitle list to be
+    /// worked out again, or a rebuild of it is asked for.
+    pub(crate) subtitle_missing_wake: Arc<tokio::sync::Notify>,
+    /// Rung when a missing row is written that OCR is to serve now.
+    pub(crate) subtitle_ocr_wake: Arc<tokio::sync::Notify>,
+    /// One subtitle generation at a time across the whole process: the
+    /// manual action, the immediate lane and the nightly run share it.
+    pub(crate) subtitle_generation_permit: Arc<tokio::sync::Semaphore>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -2967,6 +3050,8 @@ pub struct AppRuntimeSecurityState {
     pub(crate) public_url: crate::public_url::PublicUrlRuntime,
     pub(crate) local_trust: crate::local_trust::LocalTrustRuntime,
     pub(crate) service_settings_lock: Arc<tokio::sync::Mutex<()>>,
+    pub(crate) connection_revocation: crate::identity::ConnectionRevocation,
+    pub(crate) oidc: crate::identity::oidc::OidcRuntime,
 }
 
 #[derive(Clone)]
@@ -3002,6 +3087,8 @@ impl AppRuntimeState {
         let (indexers_changed_tx, _) = broadcast::channel::<()>(16);
         let (provider_catalog_changed_tx, _) = broadcast::channel::<Vec<ProviderCatalogFamily>>(16);
         let (settings_changed_tx, _) = broadcast::channel::<Vec<String>>(16);
+        let (optical_import_changed_tx, _) =
+            broadcast::channel::<crate::optical::OpticalImportChanged>(64);
 
         Self {
             environment: AppRuntimeEnvironmentState::new(
@@ -3016,6 +3103,8 @@ impl AppRuntimeState {
                 public_url: Default::default(),
                 local_trust: Default::default(),
                 service_settings_lock: Default::default(),
+                connection_revocation: Default::default(),
+                oidc: Default::default(),
             },
             events: AppRuntimeEventState {
                 domain_event_broadcast: domain_event_tx,
@@ -3024,6 +3113,7 @@ impl AppRuntimeState {
                 indexers_changed_broadcast: indexers_changed_tx,
                 provider_catalog_changed_broadcast: provider_catalog_changed_tx,
                 settings_changed_broadcast: settings_changed_tx,
+                optical_import_changed_broadcast: optical_import_changed_tx,
             },
             catalog: AppRuntimeCatalogState {
                 quality_profile_reference_lock: Arc::new(tokio::sync::Mutex::new(())),
@@ -3040,8 +3130,10 @@ impl AppRuntimeState {
                 title_recommendation_refresh_wake: Arc::new(tokio::sync::Notify::new()),
                 artwork_job_start_lock: Arc::new(tokio::sync::Mutex::new(())),
                 artwork_shutdown: tokio_util::sync::CancellationToken::new(),
-                artwork_wait_reason: Arc::new(tokio::sync::RwLock::new(
-                    "Waiting for the nightly window".to_string(),
+                artwork_job_state: Arc::new(tokio::sync::RwLock::new(
+                    crate::catalog::title_images::ArtworkJobState::Waiting(
+                        crate::JobWaitReason::NightlyWindow,
+                    ),
                 )),
                 title_image_maintenance_lock: Arc::new(tokio::sync::RwLock::new(())),
                 title_image_cache_clear_scheduled: Arc::new(std::sync::atomic::AtomicBool::new(
@@ -3053,6 +3145,7 @@ impl AppRuntimeState {
             acquisition: AppRuntimeAcquisitionState {
                 titles_in_deletion: Arc::default(),
                 acquisition_wake: Arc::new(tokio::sync::Notify::new()),
+                parked_announcement_wake: Arc::new(tokio::sync::Notify::new()),
                 download_delete_wake: Arc::new(tokio::sync::Notify::new()),
                 scope_reopened_since_walk: Arc::new(std::sync::atomic::AtomicBool::new(false)),
                 process_started_at: chrono::Utc::now(),
@@ -3108,6 +3201,16 @@ impl AppRuntimeState {
                 same_path_upgrade_guard_lock: Arc::new(tokio::sync::Mutex::new(())),
                 archive_extractions_in_flight: Default::default(),
                 archive_workspace_upkeep: Default::default(),
+                optical_inspections: Default::default(),
+                optical_title_scans: Default::default(),
+                optical_menu_fetches: Arc::default(),
+                optical_reservations: Default::default(),
+                optical_import_locks: Default::default(),
+                optical_key_files: Default::default(),
+                optical_key_file_upload: Default::default(),
+                optical_key_access: Default::default(),
+                optical_makemkv_key: Default::default(),
+                optical_previews: Default::default(),
             },
             library: AppRuntimeLibraryState {
                 library_scan_tracker: LibraryScanTracker::new(),
@@ -3162,6 +3265,9 @@ impl AppRuntimeState {
                 compatibility_blockers: Arc::new(tokio::sync::RwLock::new(HashMap::new())),
                 dynamic_config_fields_cache: Arc::default(),
                 subtitle_providers_on_probation: Arc::default(),
+                subtitle_missing_wake: Arc::default(),
+                subtitle_ocr_wake: Arc::default(),
+                subtitle_generation_permit: Arc::new(tokio::sync::Semaphore::new(1)),
             },
             integrations: AppRuntimeIntegrationState {
                 routing_settings_write_lock: Default::default(),

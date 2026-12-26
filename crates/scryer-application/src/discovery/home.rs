@@ -4,10 +4,6 @@ pub(super) fn discovery_section_limit(limit: usize) -> usize {
     if limit == 0 { 25 } else { limit.clamp(1, 100) }
 }
 
-pub(super) fn public_home_candidate_limit(section_limit: usize) -> usize {
-    (section_limit.max(1) * 4).clamp(section_limit, 100)
-}
-
 pub(super) fn top_rated_home_candidate_limit(section_limit: usize) -> usize {
     (section_limit.max(25) * 80).clamp(DISCOVERY_HOME_MIN_CANDIDATES, DISCOVERY_HOME_MAX_CANDIDATES)
 }
@@ -47,6 +43,7 @@ pub(super) fn section_items_record_to_result(
         total_count: record.total_count,
         items: record.items,
         label_key: None,
+        seed: None,
     })
 }
 
@@ -82,7 +79,7 @@ pub(super) fn home_candidate_selection_item(
     candidate: &DiscoveryHomeCandidate,
 ) -> DiscoveryItemRecord {
     let mut item = candidate.item.clone();
-    item.matched_subject_keys = candidate.matched_subject_keys.clone();
+    item.matched_subjects = candidate.matched_subjects.clone();
     item.facet_terms = candidate.affinity_terms.clone();
     item
 }
@@ -120,7 +117,8 @@ pub(super) fn discovery_home_subject_keys(result: &DiscoveryHomeResult) -> BTree
                 .iter()
                 .flat_map(|section| section.items.iter()),
         )
-        .flat_map(|item| item.matched_subject_keys.iter().cloned())
+        .flat_map(|item| item.matched_subjects.iter())
+        .map(|subject| subject.key.clone())
         .collect()
 }
 
@@ -240,11 +238,33 @@ pub(super) fn discovery_home_elapsed_ms(started_at: Instant) -> u128 {
     started_at.elapsed().as_millis()
 }
 
-pub(super) fn filter_discovery_sections_for_owned_items(
+/// Gives each of `items` the matched subjects its copy in the `resolved` pool
+/// carries. Top Rated reads its titles without their subjects, and whatever
+/// judges one by its evidence needs the ones the viewer may read.
+pub(super) fn adopt_resolved_matched_subjects(
+    items: &mut [DiscoveryItemRecord],
+    resolved: &[DiscoveryItemRecord],
+) {
+    let resolved_by_id = resolved
+        .iter()
+        .map(|item| (item.id.as_str(), item))
+        .collect::<HashMap<_, _>>();
+    for item in items {
+        if let Some(resolved) = resolved_by_id.get(item.id.as_str()) {
+            item.matched_subjects = resolved.matched_subjects.clone();
+            item.matched_subject_titles = resolved.matched_subject_titles.clone();
+            item.matched_subject_count = resolved.matched_subject_count;
+        }
+    }
+}
+
+/// Leaves in each section what the viewer may see and does not own, at the
+/// depth it was read. The rails are cut to size once each has claimed its
+/// titles, in [`fill_discovery_public_rails`].
+pub(super) fn visible_unowned_discovery_sections(
     sections: Vec<DiscoverySectionResult>,
     owned_visibility: &CatalogOwnedVisibility,
     visibility: &DiscoveryVisibility,
-    limit: usize,
 ) -> Vec<DiscoverySectionResult> {
     sections
         .into_iter()
@@ -253,9 +273,6 @@ pub(super) fn filter_discovery_sections_for_owned_items(
             section.items.retain(|item| {
                 visibility.allows_item(item) && !owned_visibility.item_is_owned(item)
             });
-            if section.items.len() > limit {
-                section.items.truncate(limit);
-            }
             if section.items.is_empty() {
                 return None;
             }
@@ -278,17 +295,28 @@ pub(super) fn select_discovery_home_hero(
         public_sections,
         personalized_sections,
         &HashMap::new(),
+        usize::MAX,
+        None,
     )
 }
 
+/// `public_window` is how many leading titles of each public section may be
+/// featured: the sections are deeper than the rails they fill.
 pub(super) fn select_discovery_home_hero_with_candidates(
     public_sections: &[DiscoverySectionResult],
     personalized_sections: &[DiscoverySectionResult],
     candidates_by_id: &HashMap<String, DiscoveryHomeCandidate>,
+    public_window: usize,
+    preference: Option<&DiscoveryHeroPreference<'_>>,
 ) -> Option<DiscoveryItemRecord> {
-    select_personalized_discovery_home_hero(personalized_sections, candidates_by_id).or_else(|| {
-        select_public_discovery_home_hero_with_candidates(public_sections, candidates_by_id)
-    })
+    select_personalized_discovery_home_hero(personalized_sections, candidates_by_id, preference)
+        .or_else(|| {
+            select_public_discovery_home_hero_with_candidates(
+                public_sections,
+                candidates_by_id,
+                public_window,
+            )
+        })
 }
 
 #[cfg(test)]
@@ -303,6 +331,10 @@ pub(super) fn top_rated_discovery_home_section(
         live_public_sections,
         &HashMap::new(),
         include_unresolved,
+        DiscoveryTopRatedAdmission {
+            rating_floor: true,
+            now: Utc::now(),
+        },
         limit,
     )
 }
@@ -312,6 +344,7 @@ pub(super) fn top_rated_discovery_home_section_with_candidates(
     live_public_sections: &[DiscoverySectionResult],
     candidates_by_id: &HashMap<String, DiscoveryHomeCandidate>,
     include_unresolved: bool,
+    admission: DiscoveryTopRatedAdmission,
     limit: usize,
 ) -> Option<DiscoverySectionResult> {
     let candidates = ranked_top_rated_discovery_items(
@@ -323,6 +356,7 @@ pub(super) fn top_rated_discovery_home_section_with_candidates(
         candidates_by_id,
         include_unresolved,
         false,
+        admission,
     );
     section_result(
         "top_rated".to_string(),
@@ -334,20 +368,34 @@ pub(super) fn top_rated_discovery_home_section_with_candidates(
     )
 }
 
-/// Top-rated order over `items`, distinct by identity. Owned titles take part
-/// only when `include_owned` is set.
+/// Top-rated order over the `items` that `admission` lets in, distinct by
+/// identity. Owned titles take part only when `include_owned` is set. A title
+/// found through the library as another version of one it holds takes no part,
+/// in any copy.
 pub(super) fn ranked_top_rated_discovery_items<'a>(
     items: impl Iterator<Item = &'a DiscoveryItemRecord>,
     candidates_by_id: &HashMap<String, DiscoveryHomeCandidate>,
     include_unresolved: bool,
     include_owned: bool,
+    admission: DiscoveryTopRatedAdmission,
 ) -> Vec<DiscoveryItemRecord> {
     let mut candidates = items
         .filter(|item| {
-            (include_owned || !item.owned_in_input) && (include_unresolved || item.resolved)
+            (include_owned || !item.owned_in_input)
+                && (include_unresolved || item.resolved)
+                && admission.admits(item, candidates_by_id)
         })
         .cloned()
         .collect::<Vec<_>>();
+    let other_versions = candidates
+        .iter()
+        .filter(|item| {
+            discovery_home_item_is_personalized(item)
+                && discovery_item_is_other_version(item, candidates_by_id)
+        })
+        .map(|item| discovery_item_identity_key(item).to_string())
+        .collect::<HashSet<_>>();
+    candidates.retain(|item| !other_versions.contains(discovery_item_identity_key(item)));
     candidates.sort_by(|left, right| {
         compare_top_rated_discovery_home_items(left, right, candidates_by_id)
     });
@@ -357,15 +405,71 @@ pub(super) fn ranked_top_rated_discovery_items<'a>(
 }
 
 pub(super) fn discovery_home_item_is_personalized(item: &DiscoveryItemRecord) -> bool {
-    !item
-        .source_run_kind
-        .trim()
-        .eq_ignore_ascii_case("public_feed")
+    match item.source_run_kind.known() {
+        Some(DiscoveryItemRunKind::PublicFeed) => false,
+        Some(
+            DiscoveryItemRunKind::ContextSnapshot
+            | DiscoveryItemRunKind::ContextIncremental
+            | DiscoveryItemRunKind::TitleMoreLikeThis
+            | DiscoveryItemRunKind::Watchlist
+            | DiscoveryItemRunKind::GatewayTitle,
+        )
+        | None => true,
+    }
 }
 
+/// What the viewer watched, as far as it decides which personalized title the
+/// home features.
+pub(super) struct DiscoveryHeroPreference<'a> {
+    /// The watched titles that name a rail on this home.
+    pub(super) shown_seeds: Vec<&'a DiscoveryWatchedSeed>,
+    pub(super) viewer: &'a DiscoveryViewerTaste,
+    pub(super) evidence_gate: bool,
+    pub(super) median_base_rank: Option<f64>,
+    pub(super) language_profile: &'a DiscoveryLibraryLanguageProfile,
+}
+
+impl DiscoveryHeroPreference<'_> {
+    /// The hero is held to the same evidence floor as the rails.
+    fn admits(
+        &self,
+        item: &DiscoveryItemRecord,
+        candidates_by_id: &HashMap<String, DiscoveryHomeCandidate>,
+    ) -> bool {
+        !self.evidence_gate
+            || discovery_home_item_passes_evidence_floor(
+                item,
+                candidates_by_id,
+                self.median_base_rank,
+                self.language_profile,
+            )
+    }
+
+    fn matches_shown_seed(&self, item: &DiscoveryItemRecord) -> bool {
+        self.shown_seeds.iter().any(|seed| seed.matches(item))
+    }
+
+    /// A title related to one of the home's watched rails first, then the
+    /// order the rails themselves use.
+    fn compare(
+        &self,
+        left: &DiscoveryItemRecord,
+        right: &DiscoveryItemRecord,
+        candidates_by_id: &HashMap<String, DiscoveryHomeCandidate>,
+    ) -> Ordering {
+        self.matches_shown_seed(right)
+            .cmp(&self.matches_shown_seed(left))
+            .then_with(|| {
+                compare_discovery_home_relevance_items(left, right, candidates_by_id, self.viewer)
+            })
+    }
+}
+
+/// `preference` is absent while viewer weighting is switched off.
 pub(super) fn select_personalized_discovery_home_hero(
     sections: &[DiscoverySectionResult],
     candidates_by_id: &HashMap<String, DiscoveryHomeCandidate>,
+    preference: Option<&DiscoveryHeroPreference<'_>>,
 ) -> Option<DiscoveryItemRecord> {
     let mut candidates = sections
         .iter()
@@ -373,10 +477,14 @@ pub(super) fn select_personalized_discovery_home_hero(
         .filter(|item| discovery_home_item_is_personalized(item))
         .filter(|item| !item.owned_in_input)
         .filter(|item| discovery_home_item_has_hero_backdrop(item, candidates_by_id))
+        .filter(|item| {
+            preference.is_none_or(|preference| preference.admits(item, candidates_by_id))
+        })
         .cloned()
         .collect::<Vec<_>>();
-    candidates.sort_by(|left, right| {
-        compare_personalized_discovery_home_hero_items(left, right, candidates_by_id)
+    candidates.sort_by(|left, right| match preference {
+        Some(preference) => preference.compare(left, right, candidates_by_id),
+        None => compare_personalized_discovery_home_hero_items(left, right, candidates_by_id),
     });
     candidates.into_iter().next()
 }
@@ -385,16 +493,17 @@ pub(super) fn select_personalized_discovery_home_hero(
 pub(super) fn select_public_discovery_home_hero(
     sections: &[DiscoverySectionResult],
 ) -> Option<DiscoveryItemRecord> {
-    select_public_discovery_home_hero_with_candidates(sections, &HashMap::new())
+    select_public_discovery_home_hero_with_candidates(sections, &HashMap::new(), usize::MAX)
 }
 
 pub(super) fn select_public_discovery_home_hero_with_candidates(
     sections: &[DiscoverySectionResult],
     candidates_by_id: &HashMap<String, DiscoveryHomeCandidate>,
+    window: usize,
 ) -> Option<DiscoveryItemRecord> {
     let mut candidates = sections
         .iter()
-        .flat_map(|section| section.items.iter())
+        .flat_map(|section| section.items.iter().take(window))
         .filter(|item| discovery_home_item_has_hero_backdrop(item, candidates_by_id))
         .cloned()
         .collect::<Vec<_>>();
@@ -659,15 +768,18 @@ pub(super) fn personalized_section_results(
     limit: usize,
 ) -> Vec<DiscoverySectionResult> {
     let visible_items = discovery_home_visible_items(items, include_unresolved);
+    let viewer = DiscoveryViewerTaste::default();
     let context = DiscoveryRailContext::new(
         candidates_by_id,
         settings,
         library_profile,
         &visible_items,
         limit,
+        &viewer,
     );
     personalized_section_results_in_context(
         visible_items,
+        &[],
         library_profile,
         &context,
         claimed_item_keys,
@@ -691,6 +803,7 @@ pub(super) fn discovery_home_visible_items(
 /// shelf composes; no personalized rail repeats them.
 pub(super) fn personalized_section_results_in_context(
     visible_items: Vec<DiscoveryItemRecord>,
+    watched_seeds: &[DiscoveryWatchedSeed],
     library_profile: &DiscoveryLibraryAffinityProfile,
     context: &DiscoveryRailContext<'_>,
     claimed_item_keys: &HashSet<String>,
@@ -700,6 +813,16 @@ pub(super) fn personalized_section_results_in_context(
     // count as emitted before the first rail composes, so no reason rail and
     // not FOR_YOU can show them again.
     let mut emitted_item_keys = claimed_item_keys.clone();
+
+    // One title the viewer watched is a more specific reason than any theme,
+    // and direct evidence however small the library, so these rails compose
+    // first and outside the label budget.
+    sections.extend(watched_section_results(
+        &visible_items,
+        watched_seeds,
+        context,
+        &mut emitted_item_keys,
+    ));
 
     // A library too small to have said anything gets the one honest rail.
     // Composing a "Because you like crime" out of four titles is the failure
@@ -743,6 +866,7 @@ pub(super) fn personalized_section_results_in_context(
         "FOR_YOU".to_string(),
         "For You".to_string(),
         visible_items,
+        DiscoveryRail::ForYou,
         context,
         &mut emitted_item_keys,
     ));
@@ -755,9 +879,13 @@ pub(super) struct DiscoveryRailContext<'a> {
     pub(super) candidates_by_id: &'a HashMap<String, DiscoveryHomeCandidate>,
     pub(super) settings: DiscoveryRailCompositionSettings,
     pub(super) medium_mix: DiscoveryLibraryMediumMix,
+    /// What the viewer finished lately, which the share caps lean towards.
+    pub(super) viewer_mediums: DiscoveryViewerMediumMix,
     pub(super) language_profile: &'a DiscoveryLibraryLanguageProfile,
     pub(super) median_base_rank: Option<f64>,
     pub(super) limit: usize,
+    /// What the viewer's own watching adds to the relevance order.
+    pub(super) viewer: &'a DiscoveryViewerTaste,
 }
 
 impl<'a> DiscoveryRailContext<'a> {
@@ -767,11 +895,13 @@ impl<'a> DiscoveryRailContext<'a> {
         library_profile: &'a DiscoveryLibraryAffinityProfile,
         visible_items: &[DiscoveryItemRecord],
         limit: usize,
+        viewer: &'a DiscoveryViewerTaste,
     ) -> Self {
         Self {
             candidates_by_id,
             settings,
             medium_mix: library_profile.medium_mix,
+            viewer_mediums: DiscoveryViewerMediumMix::default(),
             language_profile: &library_profile.language_profile,
             // The evidence floor's popularity arm is relative to the pool it
             // is filtering, so the median is taken once over everything
@@ -779,7 +909,26 @@ impl<'a> DiscoveryRailContext<'a> {
             // being thin.
             median_base_rank: discovery_pool_median_base_rank(visible_items),
             limit,
+            viewer,
         }
+    }
+
+    /// Lets the share caps follow `history`, unless weighing what a viewer
+    /// watched is switched off.
+    pub(super) fn following_history(
+        mut self,
+        history: &[crate::ports::ViewerTitleHistory],
+        library_profile: &DiscoveryLibraryAffinityProfile,
+        now: DateTime<Utc>,
+    ) -> Self {
+        if self.settings.viewer_weighting {
+            self.viewer_mediums = DiscoveryViewerMediumMix::from_history(
+                history,
+                &library_profile.title_mediums,
+                now,
+            );
+        }
+        self
     }
 }
 
@@ -792,6 +941,8 @@ pub(crate) struct DiscoveryRailCompositionSettings {
     pub(super) genre_rail_corroboration: bool,
     pub(super) evidence_gate: bool,
     pub(super) rail_order: DiscoveryRailOrder,
+    pub(super) viewer_weighting: bool,
+    pub(super) rating_floor: bool,
 }
 
 impl Default for DiscoveryRailCompositionSettings {
@@ -801,6 +952,8 @@ impl Default for DiscoveryRailCompositionSettings {
             genre_rail_corroboration: true,
             evidence_gate: true,
             rail_order: DiscoveryRailOrder::Relevance,
+            viewer_weighting: true,
+            rating_floor: true,
         }
     }
 }
@@ -816,7 +969,7 @@ pub(super) enum DiscoveryRailOrder {
     Legacy,
 }
 
-/// Per-rail composition counters (WP7). These are the numbers that make a bad
+/// Per-rail composition counters. These are the numbers that make a bad
 /// rail diagnosable from a log line instead of a database session: how much of
 /// what shipped was backed by a real relation edge, how much was carried by
 /// ratings alone, what the rail's medium mix came out as, and how many
@@ -832,7 +985,10 @@ pub(super) struct DiscoveryRailStats {
     pub(super) anime: usize,
     pub(super) medium_gate_dropped: usize,
     pub(super) medium_cap_dropped: usize,
+    pub(super) franchise_cap_dropped: usize,
     pub(super) evidence_floor_dropped: usize,
+    pub(super) rating_floor_dropped: usize,
+    pub(super) other_version_dropped: usize,
 }
 
 impl DiscoveryRailStats {
@@ -872,14 +1028,22 @@ pub(super) fn compose_personalized_section(
     section_type: String,
     title: String,
     items: Vec<DiscoveryItemRecord>,
+    rail: DiscoveryRail<'_>,
     context: &DiscoveryRailContext<'_>,
     emitted_item_keys: &mut HashSet<String>,
 ) -> Option<DiscoverySectionResult> {
     let mut stats = DiscoveryRailStats::default();
-    let eligible = eligible_discovery_rail_items(items, context, emitted_item_keys, &mut stats);
+    let eligible =
+        eligible_discovery_rail_items(items, context, rail.lead(), emitted_item_keys, &mut stats);
 
     let total_count = eligible.len() as i64;
-    let (first_window, _) = take_discovery_rail_window(eligible, context, Some(&mut stats));
+    let (first_window, _) = take_discovery_rail_window(
+        eligible,
+        context,
+        rail.medium_policy(),
+        DiscoveryFranchiseCap::Always,
+        Some(&mut stats),
+    );
     let rail_len = first_window.len();
     let mut emitted = Vec::with_capacity(rail_len);
     for (key, item) in first_window {
@@ -888,7 +1052,7 @@ pub(super) fn compose_personalized_section(
         emitted.push(item);
     }
 
-    log_discovery_rail_stats(&section_id, &section_type, &stats, context);
+    log_discovery_rail_stats(rail.log_name(&section_id), &section_type, &stats, context);
 
     // Never pad. A rail ships with whatever passed, and if that is too little to
     // be a rail it does not ship at all — an eight-item floor, or the caller's
@@ -908,14 +1072,17 @@ pub(super) fn compose_personalized_section(
         total_count,
         items: emitted,
         label_key: None,
+        seed: None,
     })
 }
 
 /// The items a rail may hold, in rail order: unclaimed, distinct, through the
-/// medium gate and the evidence floor.
+/// medium gate, the evidence floor and the rating floor, and no other version
+/// of a library title.
 fn eligible_discovery_rail_items(
     items: Vec<DiscoveryItemRecord>,
     context: &DiscoveryRailContext<'_>,
+    lead: DiscoveryRailLead<'_>,
     claimed_item_keys: &HashSet<String>,
     stats: &mut DiscoveryRailStats,
 ) -> Vec<(String, DiscoveryItemRecord)> {
@@ -943,10 +1110,24 @@ fn eligible_discovery_rail_items(
             stats.evidence_floor_dropped += 1;
             continue;
         }
+        if context.settings.rating_floor
+            && discovery_item_shown_rating(&item, context.candidates_by_id)
+                .is_some_and(|rating| rating < DISCOVERY_RAIL_RATING_FLOOR)
+        {
+            stats.rating_floor_dropped += 1;
+            continue;
+        }
+        if discovery_item_is_other_version(&item, context.candidates_by_id) {
+            stats.other_version_dropped += 1;
+            continue;
+        }
         eligible.push((key, item));
     }
     sort_personalized_discovery_items(&mut eligible, context);
-    eligible
+    match lead {
+        DiscoveryRailLead::MostRelevant => eligible,
+        DiscoveryRailLead::ClosestToTitle(seed) => seed.closest_first(eligible),
+    }
 }
 
 /// Every eligible item not in `claimed_item_keys`, in rail windows: the
@@ -956,13 +1137,21 @@ fn eligible_discovery_rail_items(
 pub(super) fn compose_discovery_browse_items(
     items: Vec<DiscoveryItemRecord>,
     context: &DiscoveryRailContext<'_>,
+    rail: DiscoveryRail<'_>,
     claimed_item_keys: &HashSet<String>,
 ) -> Vec<DiscoveryItemRecord> {
     let mut stats = DiscoveryRailStats::default();
-    let mut pending = eligible_discovery_rail_items(items, context, claimed_item_keys, &mut stats);
+    let mut pending =
+        eligible_discovery_rail_items(items, context, rail.lead(), claimed_item_keys, &mut stats);
     let mut emitted = Vec::with_capacity(pending.len());
     while !pending.is_empty() {
-        let (window, rest) = take_discovery_rail_window(pending, context, None);
+        let (window, rest) = take_discovery_rail_window(
+            pending,
+            context,
+            rail.medium_policy(),
+            DiscoveryFranchiseCap::WhileOthersRemain,
+            None,
+        );
         if window.is_empty() {
             break;
         }
@@ -972,42 +1161,138 @@ pub(super) fn compose_discovery_browse_items(
     emitted
 }
 
+/// What a rail window does with a third card of one franchise.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DiscoveryFranchiseCap {
+    /// The home's rail: leave it out, even from a rail with room for it.
+    Always,
+    /// A page that lists everything: put it off while anything else is left.
+    WhileOthersRemain,
+}
+
 /// One rail window: up to `context.limit` items in order, each medium held to
-/// its slot cap. Items the window could not take keep their order and are
-/// returned for the next window.
+/// its slot cap where `medium_policy` sets one and each franchise to
+/// [`DISCOVERY_RAIL_FRANCHISE_MAX_ITEMS`]. Items the window could not take
+/// keep their order and are returned for the next window.
+///
+/// Refills rather than truncates: a capped item is passed over for the next one
+/// the rail may show. Caps that follow the viewer are tighter than the
+/// library's, so a rail they leave short is filled up to the library's.
 #[allow(clippy::type_complexity)]
 fn take_discovery_rail_window(
     eligible: Vec<(String, DiscoveryItemRecord)>,
     context: &DiscoveryRailContext<'_>,
-    mut stats: Option<&mut DiscoveryRailStats>,
+    medium_policy: DiscoveryRailMediumPolicy,
+    franchise_cap: DiscoveryFranchiseCap,
+    stats: Option<&mut DiscoveryRailStats>,
 ) -> (
     Vec<(String, DiscoveryItemRecord)>,
     Vec<(String, DiscoveryItemRecord)>,
 ) {
-    let mut taken_per_medium = DiscoveryLibraryMediumMix::default();
-    let mut window = Vec::new();
-    let mut deferred = Vec::new();
-    for (key, item) in eligible {
-        if window.len() >= context.limit {
-            deferred.push((key, item));
-            continue;
+    let share_capped = match medium_policy {
+        DiscoveryRailMediumPolicy::ShareCapped => context.settings.medium_affinity_gate,
+        DiscoveryRailMediumPolicy::AdmittedOnly => false,
+    };
+    let library_caps = share_capped.then(|| context.medium_mix.slot_caps(context.limit));
+    let viewer_caps = library_caps.and_then(|_| {
+        context
+            .viewer_mediums
+            .slot_caps(&context.medium_mix, context.limit)
+    });
+    let (taken, len) = {
+        let mut selection = DiscoveryWindowSelection::new(&eligible, context);
+        selection.take(viewer_caps.or(library_caps), true);
+        if let Some(stats) = stats {
+            stats.medium_cap_dropped += selection.passed_over_medium;
+            stats.franchise_cap_dropped += selection.passed_over_franchise;
         }
-        let medium = discovery_item_medium(&item);
-        if context.settings.medium_affinity_gate
-            && taken_per_medium.count(medium) >= context.medium_mix.slot_cap(medium, context.limit)
-        {
-            // Refill rather than truncate: the rail keeps looking down the list
-            // for something it is allowed to show.
-            if let Some(stats) = stats.as_deref_mut() {
-                stats.medium_cap_dropped += 1;
-            }
-            deferred.push((key, item));
-            continue;
+        if viewer_caps.is_some() {
+            selection.take(library_caps, true);
         }
-        taken_per_medium.add(medium);
-        window.push((key, item));
+        match franchise_cap {
+            DiscoveryFranchiseCap::Always => {}
+            DiscoveryFranchiseCap::WhileOthersRemain => selection.take(library_caps, false),
+        }
+        (selection.taken, selection.len)
+    };
+    let mut window = Vec::with_capacity(len);
+    let mut deferred = Vec::with_capacity(eligible.len() - len);
+    for (entry, taken) in eligible.into_iter().zip(taken) {
+        if taken {
+            window.push(entry);
+        } else {
+            deferred.push(entry);
+        }
     }
     (window, deferred)
+}
+
+/// Which of a rail's eligible items its window holds so far.
+struct DiscoveryWindowSelection<'a> {
+    eligible: &'a [(String, DiscoveryItemRecord)],
+    context: &'a DiscoveryRailContext<'a>,
+    taken: Vec<bool>,
+    len: usize,
+    taken_per_medium: DiscoveryMediumSlots,
+    /// At most the franchises of `context.limit` items.
+    taken_per_franchise: HashMap<DiscoveryFranchiseKey<'a>, usize>,
+    passed_over_medium: usize,
+    passed_over_franchise: usize,
+}
+
+impl<'a> DiscoveryWindowSelection<'a> {
+    fn new(
+        eligible: &'a [(String, DiscoveryItemRecord)],
+        context: &'a DiscoveryRailContext<'a>,
+    ) -> Self {
+        Self {
+            eligible,
+            context,
+            taken: vec![false; eligible.len()],
+            len: 0,
+            taken_per_medium: DiscoveryMediumSlots::default(),
+            taken_per_franchise: HashMap::new(),
+            passed_over_medium: 0,
+            passed_over_franchise: 0,
+        }
+    }
+
+    /// Takes the next items `medium_caps` and, if `cap_franchises`, the
+    /// franchise cap leave room for, until the window is full.
+    fn take(&mut self, medium_caps: Option<DiscoveryMediumSlots>, cap_franchises: bool) {
+        for ((_, item), taken) in self.eligible.iter().zip(&mut self.taken) {
+            if self.len >= self.context.limit {
+                break;
+            }
+            if *taken {
+                continue;
+            }
+            let medium = discovery_item_medium(item);
+            if medium_caps
+                .is_some_and(|caps| self.taken_per_medium.count(medium) >= caps.count(medium))
+            {
+                self.passed_over_medium += 1;
+                continue;
+            }
+            let franchises = discovery_item_franchises(item, self.context.candidates_by_id);
+            if cap_franchises
+                && franchises.iter().any(|franchise| {
+                    self.taken_per_franchise
+                        .get(franchise)
+                        .is_some_and(|count| *count >= DISCOVERY_RAIL_FRANCHISE_MAX_ITEMS)
+                })
+            {
+                self.passed_over_franchise += 1;
+                continue;
+            }
+            for franchise in franchises {
+                *self.taken_per_franchise.entry(franchise).or_default() += 1;
+            }
+            self.taken_per_medium.add(medium);
+            *taken = true;
+            self.len += 1;
+        }
+    }
 }
 
 fn sort_personalized_discovery_items(
@@ -1016,7 +1301,12 @@ fn sort_personalized_discovery_items(
 ) {
     match context.settings.rail_order {
         DiscoveryRailOrder::Relevance => items.sort_by(|left, right| {
-            compare_discovery_home_relevance_items(&left.1, &right.1, context.candidates_by_id)
+            compare_discovery_home_relevance_items(
+                &left.1,
+                &right.1,
+                context.candidates_by_id,
+                context.viewer,
+            )
         }),
         DiscoveryRailOrder::Legacy => {
             items.sort_by(|left, right| compare_discovery_items(&left.1, &right.1))
@@ -1027,17 +1317,19 @@ fn sort_personalized_discovery_items(
 /// Relevance order for personalized rails.
 ///
 /// `recommendation_score` is the only field that means "SMG thinks this is
-/// relevant to your library", so it leads. `rank_score` is the strength of a
-/// single edge, not relevance and not popularity, which is why it sits near the
-/// bottom — ordering by it is what put four tag-inflated titles above three
-/// well-evidenced ones. Title is the very last tiebreak: a rail that falls into
+/// relevant to your library", so it leads, scaled by what the viewer watched:
+/// scores are fine-grained enough that anything after them almost never
+/// decides. `rank_score` is the strength of a single edge, not relevance and
+/// not popularity, which is why it sits near the bottom — ordering by it is
+/// what put four tag-inflated titles above three well-evidenced ones. Title is the very last tiebreak: a rail that falls into
 /// alphabetical order has told the user it has nothing to say.
 pub(super) fn compare_discovery_home_relevance_items(
     left: &DiscoveryItemRecord,
     right: &DiscoveryItemRecord,
     candidates_by_id: &HashMap<String, DiscoveryHomeCandidate>,
+    viewer: &DiscoveryViewerTaste,
 ) -> Ordering {
-    compare_optional_f64_desc(left.recommendation_score, right.recommendation_score)
+    compare_optional_f64_desc(viewer.weighted_score(left), viewer.weighted_score(right))
         .then_with(|| right.matched_subject_count.cmp(&left.matched_subject_count))
         .then_with(|| compare_discovery_home_rating_evidence(left, right, candidates_by_id))
         .then_with(|| compare_optional_f64_desc(left.base_rank, right.base_rank))
@@ -1149,7 +1441,10 @@ fn log_discovery_rail_stats(
         library_anime = context.medium_mix.anime,
         medium_gate_dropped = stats.medium_gate_dropped,
         medium_cap_dropped = stats.medium_cap_dropped,
+        franchise_cap_dropped = stats.franchise_cap_dropped,
         evidence_floor_dropped = stats.evidence_floor_dropped,
+        rating_floor_dropped = stats.rating_floor_dropped,
+        other_version_dropped = stats.other_version_dropped,
         "composed personalized discovery rail"
     );
 }
@@ -1257,6 +1552,7 @@ pub(super) fn label_affinity_sections(
             section_type.to_string(),
             rail_label.title.to_string(),
             section_items,
+            DiscoveryRail::Label(family),
             context,
             emitted_item_keys,
         ) {
@@ -1295,6 +1591,10 @@ pub(crate) struct DiscoveryLibraryAffinityProfile {
     /// This is the whole medium law in one field: zero excludes, and the share
     /// caps.
     pub(super) medium_mix: DiscoveryLibraryMediumMix,
+    /// The medium of each owned title, so a watched one can be placed without
+    /// reading it again. One entry per owned title, shared between the
+    /// requests that use a cached profile rather than copied for each.
+    pub(super) title_mediums: Arc<HashMap<String, DiscoveryMedium>>,
     /// Owned titles per original language, per movie, series and anime. An
     /// item in a language the library holds little or none of loses the
     /// standing popularity and ratings would otherwise give it.

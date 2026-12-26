@@ -1,6 +1,10 @@
 use super::*;
 use crate::plugins::plugins::VerifiedRulePack;
-use scryer_domain::{AppPermission, Id, MediaFacet, RulePackInstallation, RulePackMember, RuleSet};
+use crate::rules::refusal::{RuleRefusal, require_copyable, require_readable};
+use scryer_domain::{
+    AppPermission, Id, MediaFacet, RuleDisabledReason, RulePackInstallation, RulePackMember,
+    RuleSet, StoredFacets, UnreadableRuleParts,
+};
 use scryer_rules::validation::{retired_release_input_fields, validate_user_rule};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -58,8 +62,12 @@ impl AppUseCase {
             installation.revision += 1;
             installation.last_updated = Utc::now();
             let engine = self.prospective_engine(&retired, &[]).await?;
-            let actor = User::system_execution_actor();
-            let history = history_for(&retired, "builtin_policy_updated", &actor.id);
+            let actor = crate::identity::scryer_caller();
+            let history = history_for(
+                &retired,
+                RuleSetHistoryAction::BuiltinPolicyUpdated,
+                &actor.id,
+            );
             if !self
                 .services
                 .customization
@@ -117,15 +125,19 @@ impl AppUseCase {
         )?);
 
         let engine = self.prospective_engine(&changed, &[]).await?;
-        let actor = User::system_execution_actor();
-        let mut history = history_for(&changed, "builtin_trash_seeded", &actor.id);
+        let actor = crate::identity::scryer_caller();
+        let mut history = history_for(
+            &changed,
+            RuleSetHistoryAction::BuiltinTrashSeeded,
+            &actor.id,
+        );
         for change in &mut history {
             if adopted_ids.contains(change.rule_set_id.as_str()) {
-                change.action = "rule_pack_adopted".to_string();
+                change.action = RuleSetHistoryAction::RulePackAdopted;
             } else if changed.iter().any(|rule| {
                 rule.id == change.rule_set_id && !rule.enabled && rule.disabled_reason.is_some()
             }) {
-                change.action = "retired_input_disabled".to_string();
+                change.action = RuleSetHistoryAction::RetiredInputDisabled;
             }
         }
         if !self
@@ -135,7 +147,10 @@ impl AppUseCase {
             .apply_rule_pack_installation(&installation, None, &changed, &history)
             .await?
         {
-            return Err(AppError::validation_refused(crate::error_reasons::rules::BUNDLED_RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE, "bundled rule pack installation conflicted with another change".to_string()));
+            return Err(AppError::validation_refused(
+                crate::RuleReason::BundledRulePackInstallationConflictedAnotherChange,
+                "bundled rule pack installation conflicted with another change".to_string(),
+            ));
         }
         self.swap_user_rules_engine(engine);
         Ok(())
@@ -202,7 +217,7 @@ impl AppUseCase {
                 .any(|id| !pack.templates.iter().any(|template| &template.id == *id))
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::ENABLED_TEMPLATES_INVALID,
+                crate::RuleReason::EnabledTemplatesInvalid,
                 "enabled templates must be unique members of the selected pack",
             ));
         }
@@ -216,7 +231,7 @@ impl AppUseCase {
             .is_some()
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::PACK_ALREADY_INSTALLED,
+                crate::RuleReason::PackAlreadyInstalled,
                 format!("rule pack {pack_id} is already installed"),
             ));
         }
@@ -224,7 +239,7 @@ impl AppUseCase {
         let (installation, changed) =
             prepare_pack_rules(pack, installation, &[], enabled_template_ids, &[])?;
         let engine = self.prospective_engine(&changed, &[]).await?;
-        let history = history_for(&changed, "rule_pack_installed", &actor.id);
+        let history = history_for(&changed, RuleSetHistoryAction::RulePackInstalled, &actor.id);
         if !self
             .services
             .customization
@@ -233,7 +248,7 @@ impl AppUseCase {
             .await?
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE,
+                crate::RuleReason::PackInstallationConflictedAnotherChange,
                 "rule pack installation conflicted with another change".to_string(),
             ));
         }
@@ -253,8 +268,11 @@ impl AppUseCase {
             .fetch_verified_rule_pack_version(actor, pack_id, version)
             .await?;
         if pack.registry.version != version || pack.registry.digest != digest {
-            return Err(AppError::validation_refused(crate::error_reasons::rules::PACK_VERSION_DIGEST_DID_NOT_MATCH_VERIFIED_CATALOG_RELEASE, "rule pack version or digest did not match the verified catalog release"
-                    .to_string()));
+            return Err(AppError::validation_refused(
+                crate::RuleReason::PackVersionDigestDidNotMatchVerifiedCatalogRelease,
+                "rule pack version or digest did not match the verified catalog release"
+                    .to_string(),
+            ));
         }
         self.apply_verified_tracked_pack_update(actor, &pack, expected_revision, false)
             .await
@@ -268,6 +286,7 @@ impl AppUseCase {
         enabled_template_ids: &[String],
         priorities: &[(String, i32)],
         tag_filters: &[(String, Vec<String>)],
+        facet_scopes: &[(String, Vec<MediaFacet>)],
         auto_update: bool,
         expected_revision: i64,
     ) -> AppResult<RulePackInstallation> {
@@ -281,7 +300,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::rules::TRACKED_RULE_PACK_NOT_FOUND,
+                    crate::RuleReason::TrackedRulePackNotFound,
                     format!("tracked rule pack {pack_id}"),
                 )
             })?;
@@ -291,14 +310,14 @@ impl AppUseCase {
         let enabled: BTreeSet<_> = enabled_template_ids.iter().cloned().collect();
         if enabled.len() != enabled_template_ids.len() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::PACK_TEMPLATE_ID_DUPLICATED,
+                crate::RuleReason::PackTemplateIdDuplicated,
                 "duplicate rule pack template ID".to_string(),
             ));
         }
         let priority_by_template: BTreeMap<_, _> = priorities.iter().cloned().collect();
         if priority_by_template.len() != priorities.len() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::PACK_PRIORITY_TEMPLATE_ID_DUPLICATED,
+                crate::RuleReason::PackPriorityTemplateIdDuplicated,
                 "duplicate rule pack priority template ID".to_string(),
             ));
         }
@@ -308,9 +327,16 @@ impl AppUseCase {
             .collect();
         if tag_filter_by_template.len() != tag_filters.len() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::PACK_TAG_FILTER_TEMPLATE_ID_DUPLICATED,
+                crate::RuleReason::PackTagFilterTemplateIdDuplicated,
                 "duplicate rule pack tag filter template ID".to_string(),
             ));
+        }
+        let facet_scope_by_template: BTreeMap<_, _> = facet_scopes
+            .iter()
+            .map(|(template_id, facets)| (template_id.clone(), normalized_facet_scope(facets)))
+            .collect();
+        if facet_scope_by_template.len() != facet_scopes.len() {
+            return Err(RuleRefusal::PackFacetScopeTemplateDuplicated.into_app_error());
         }
         let active: BTreeSet<_> = installation
             .members
@@ -325,9 +351,12 @@ impl AppUseCase {
             || tag_filter_by_template
                 .keys()
                 .any(|id| !active.contains(id.as_str()))
+            || facet_scope_by_template
+                .keys()
+                .any(|id| !active.contains(id.as_str()))
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::PACK_SETTINGS_REFERENCE_UNKNOWN_REMOVED_TEMPLATE,
+                crate::RuleReason::PackSettingsReferenceUnknownRemovedTemplate,
                 "rule pack settings reference an unknown or removed template".to_string(),
             ));
         }
@@ -342,34 +371,50 @@ impl AppUseCase {
             if member.removed {
                 continue;
             }
-            let mut rule = all
+            let stored = all
                 .iter()
                 .find(|rule| rule.id == member.rule_set_id)
-                .cloned()
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::rules::TRACKED_RULE_REQUIRED,
+                        crate::RuleReason::TrackedRuleRequired,
                         format!("tracked rule {} is missing", member.rule_set_id),
                     )
                 })?;
-            let next_enabled = enabled.contains(&member.template_id);
-            let next_priority = priority_by_template
-                .get(&member.template_id)
-                .copied()
-                .unwrap_or(rule.priority);
-            let next_tag_filter = tag_filter_by_template
-                .get(&member.template_id)
-                .cloned()
-                .unwrap_or_else(|| rule.managed_tag_filter.clone());
-            if rule.enabled == next_enabled
-                && rule.priority == next_priority
-                && rule.managed_tag_filter == next_tag_filter
-            {
+            let mut rule = stored.clone();
+            rule.restore_stored_status();
+            if let Some(priority) = priority_by_template.get(&member.template_id) {
+                rule.priority = *priority;
+            }
+            if let Some(tags) = tag_filter_by_template.get(&member.template_id) {
+                // The settings show a filter that cannot be read as an empty
+                // one, so submitting an empty one for it says nothing.
+                if tags.is_some() {
+                    rule.unreadable.managed_tag_filter = None;
+                }
+                rule.managed_tag_filter = tags.clone();
+            }
+            if let Some(scope) = facet_scope_by_template.get(&member.template_id) {
+                rule.facet_scope = rule.facet_scope.updated_with(scope.clone());
+            }
+            // A facet a pack update stopped declaring may stay in a saved
+            // scope, but it cannot be added to one.
+            if rule.facet_scope.known().any(|facet| {
+                !rule.applied_facets.is_empty_or_names(facet) && !stored.facet_scope.names(facet)
+            }) {
+                return Err(RuleRefusal::PackFacetScopeOutsideDeclared.into_app_error());
+            }
+            // A rule that cannot be read is shown off, so submitting it as off
+            // leaves the stored switch as it is.
+            if enabled.contains(&member.template_id) {
+                require_readable(&rule)?;
+                rule.enabled = true;
+            } else if rule.unreadable_part().is_none() {
+                rule.enabled = false;
+            }
+            rule.settle();
+            if rule == *stored {
                 continue;
             }
-            rule.enabled = next_enabled;
-            rule.priority = next_priority;
-            rule.managed_tag_filter = next_tag_filter;
             rule.updated_at = Utc::now();
             changed.push(rule);
         }
@@ -385,7 +430,7 @@ impl AppUseCase {
             .iter()
             .map(|rule| RuleSetHistoryChange {
                 rule_set_id: rule.id.clone(),
-                action: "rule_pack_settings_updated".into(),
+                action: RuleSetHistoryAction::RulePackSettingsUpdated,
                 rego_source: None,
                 actor_id: Some(actor.id.clone()),
             })
@@ -434,13 +479,13 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::rules::SET_NOT_TRACKED_RULE_PACK,
+                    crate::RuleReason::SetNotTrackedRulePack,
                     "rule set is not tracked by a rule pack".to_string(),
                 )
             })?;
         if !installation.customizable {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::RULES_PACK_CANNOT_COPIED,
+                crate::RuleReason::RulesPackCannotCopied,
                 "rules from this pack cannot be copied".to_string(),
             ));
         }
@@ -452,10 +497,11 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::rules::SET_NOT_FOUND,
+                    crate::RuleReason::SetNotFound,
                     format!("rule set {rule_set_id}"),
                 )
             })?;
+        require_copyable(&original, !facets.is_empty())?;
         let id = Id::new_rego_safe().0;
         let source = validate_pack_source(&source, &id)?;
         let now = Utc::now();
@@ -470,12 +516,14 @@ impl AppUseCase {
             exclusive_group: original.exclusive_group.clone(),
             disabled_reason_code: None,
             disabled_reason: None,
-            applied_facets: facets,
+            applied_facets: facets.into_iter().collect(),
             created_at: now,
             updated_at: now,
             is_managed: false,
             managed_key: None,
             managed_tag_filter: original.managed_tag_filter.clone(),
+            facet_scope: StoredFacets::default(),
+            unreadable: UnreadableRuleParts::default(),
         };
         let mut disabled_original = original;
         disabled_original.enabled = false;
@@ -485,12 +533,12 @@ impl AppUseCase {
             .await?;
         let mut history = history_for(
             std::slice::from_ref(&custom),
-            "rule_pack_rule_copied",
+            RuleSetHistoryAction::RulePackRuleCopied,
             &actor.id,
         );
         history.push(RuleSetHistoryChange {
             rule_set_id: rule_set_id.to_string(),
-            action: "rule_pack_rule_disabled_after_copy".to_string(),
+            action: RuleSetHistoryAction::RulePackRuleDisabledAfterCopy,
             rego_source: None,
             actor_id: Some(actor.id.clone()),
         });
@@ -529,7 +577,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::rules::TRACKED_RULE_PACK_NOT_FOUND,
+                    crate::RuleReason::TrackedRulePackNotFound,
                     format!("tracked rule pack {pack_id}"),
                 )
             })?;
@@ -547,7 +595,7 @@ impl AppUseCase {
             .iter()
             .map(|member| RuleSetHistoryChange {
                 rule_set_id: member.rule_set_id.clone(),
-                action: "rule_pack_uninstalled".to_string(),
+                action: RuleSetHistoryAction::RulePackUninstalled,
                 rego_source: None,
                 actor_id: Some(actor.id.clone()),
             })
@@ -608,7 +656,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::rules::TRACKED_RULE_PACK_NOT_FOUND,
+                    crate::RuleReason::TrackedRulePackNotFound,
                     format!("tracked rule pack {}", pack.registry.id),
                 )
             })?;
@@ -617,7 +665,7 @@ impl AppUseCase {
         }
         if automatic && !current.auto_update {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::TRACKED_RULE_PACK_AUTOMATIC_UPDATES_DISABLED,
+                crate::RuleReason::TrackedRulePackAutomaticUpdatesDisabled,
                 "tracked rule pack automatic updates are disabled".to_string(),
             ));
         }
@@ -625,7 +673,7 @@ impl AppUseCase {
         let current_version = parse_rule_pack_version(&current.version, "installed rule pack")?;
         if !next_version.cmp_precedence(&current_version).is_gt() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::PACK_UPDATE_INVALID,
+                crate::RuleReason::PackUpdateInvalid,
                 "rule pack update must be a newer version".to_string(),
             ));
         }
@@ -635,8 +683,10 @@ impl AppUseCase {
                 || next_version.major != current_version.major
                 || next_version.minor != current_version.minor)
         {
-            return Err(AppError::validation_refused(crate::error_reasons::rules::AUTOMATIC_RULE_PACK_UPDATES_REQUIRE_STABLE_PATCH_INSTALLED_MAJOR_MINOR, "automatic rule pack updates require a stable patch on the installed major/minor"
-                    ));
+            return Err(AppError::validation_refused(
+                crate::RuleReason::AutomaticRulePackUpdatesRequireStablePatchInstalledMajorMinor,
+                "automatic rule pack updates require a stable patch on the installed major/minor",
+            ));
         }
         let existing_rules = self
             .services
@@ -652,11 +702,11 @@ impl AppUseCase {
                 .find(|rule| rule.id == member.rule_set_id)
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::rules::TRACKED_RULE_REQUIRED,
+                        crate::RuleReason::TrackedRuleRequired,
                         format!("tracked rule {} is missing", member.rule_set_id),
                     )
                 })?;
-            if !member.removed && rule.enabled {
+            if !member.removed && rule.stored_status().enabled {
                 enabled.push(member.template_id.clone());
             }
             priorities.push((member.template_id.clone(), rule.priority));
@@ -679,6 +729,7 @@ impl AppUseCase {
                 preserve_adopted_metadata(rule, existing);
             }
         }
+        let mut history = history_for(&changed, RuleSetHistoryAction::RulePackUpdated, &actor.id);
         for member in current.members.iter().filter(|member| {
             !member.removed
                 && !pack
@@ -691,13 +742,20 @@ impl AppUseCase {
                 .find(|rule| rule.id == member.rule_set_id)
                 .cloned()
             {
+                rule.restore_stored_status();
                 rule.enabled = false;
+                rule.settle();
                 rule.updated_at = Utc::now();
+                history.push(RuleSetHistoryChange {
+                    rule_set_id: rule.id.clone(),
+                    action: RuleSetHistoryAction::RulePackRuleDropped,
+                    rego_source: None,
+                    actor_id: Some(actor.id.clone()),
+                });
                 changed.push(rule);
             }
         }
         let engine = self.prospective_engine(&changed, &[]).await?;
-        let history = history_for(&changed, "rule_pack_updated", &actor.id);
         if !self
             .services
             .customization
@@ -730,7 +788,7 @@ fn new_installation(pack: &VerifiedRulePack) -> RulePackInstallation {
 fn parse_rule_pack_version(raw: &str, subject: &str) -> AppResult<semver::Version> {
     semver::Version::parse(raw.trim().trim_start_matches('v')).map_err(|_| {
         AppError::validation_refused(
-            crate::error_reasons::rules::VERSION_INVALID,
+            crate::RuleReason::VersionInvalid,
             format!("{subject} version is not valid semantic version"),
         )
     })
@@ -761,7 +819,7 @@ fn adopted_legacy_locale_members(
         }
         if by_template.insert(template_id.to_string(), rule).is_some() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::CANNOT_ADOPT_DUPLICATE_LEGACY_LOCALE_RULES,
+                crate::RuleReason::CannotAdoptDuplicateLegacyLocaleRules,
                 format!("cannot adopt duplicate legacy locale rules for {template_id}"),
             ));
         }
@@ -770,7 +828,7 @@ fn adopted_legacy_locale_members(
     let mut members = Vec::new();
     let mut priorities = Vec::new();
     for (template_id, rule) in by_template {
-        if rule.enabled {
+        if rule.stored_status().enabled {
             enabled.push(template_id.clone());
         }
         priorities.push((template_id.clone(), rule.priority));
@@ -800,14 +858,20 @@ fn legacy_locale_template_id(managed_key: Option<&str>) -> Option<&'static str> 
     }
 }
 
+/// Carry what belongs to the operator from the rule a template replaces. What
+/// the template restores is readable again and the rule returns to its stored
+/// switch; what is carried unreadable keeps it off with its reason.
 fn preserve_adopted_metadata(adopted: &mut RuleSet, legacy: &RuleSet) {
     adopted.created_at = legacy.created_at;
+    adopted.unreadable.managed_tag_filter = legacy.unreadable.managed_tag_filter.clone();
     adopted.managed_tag_filter = legacy.managed_tag_filter.clone();
+    adopted.facet_scope = legacy.facet_scope.clone();
     if legacy.is_managed {
         adopted.is_managed = true;
         adopted.applied_facets = legacy.applied_facets.clone();
         adopted.managed_key = legacy.managed_key.clone();
     }
+    adopted.settle();
 }
 
 /// The stored form of a tag filter: lowercase, trimmed, without blanks or
@@ -822,23 +886,38 @@ fn normalized_tag_filter(tags: &[String]) -> Option<Vec<String>> {
     (!tags.is_empty()).then_some(tags)
 }
 
+/// The stored form of a facet scope: each facet once, in a fixed order.
+fn normalized_facet_scope(facets: &[MediaFacet]) -> StoredFacets {
+    crate::facet_definitions()
+        .iter()
+        .map(|definition| definition.facet.clone())
+        .filter(|facet| facets.contains(facet))
+        .collect()
+}
+
 fn retired_rules(existing: &[RuleSet]) -> AppResult<Vec<RuleSet>> {
     existing
         .iter()
         .filter_map(|rule| {
             let fields = retired_release_input_fields(&rule.rego_source)
-                .map_err(|error| AppError::validation_refused(crate::error_reasons::rules::VALIDATION_FAILED, format!("rule validation failed: {error}")));
+                .map_err(|error| AppError::validation_refused(crate::RuleReason::ValidationFailed, format!("rule validation failed: {error}")));
             match fields {
                 Ok(fields) if fields.is_empty() => None,
                 Err(_) if !rule.enabled => None,
                 Ok(_) => {
                     const REASON: &str = "uses retired input.release.guide_facts; update the rule source before enabling it";
-                    if !rule.enabled && rule.disabled_reason_code.as_deref() == Some(crate::error_reasons::rules::INPUT_RETIRED) {
+                    // A rule already off for a reason of its own is left as it is.
+                    if !rule.enabled
+                        && rule
+                            .disabled_reason_code
+                            .as_ref()
+                            .is_some_and(RuleDisabledReason::is_recognized)
+                    {
                         return None;
                     }
                     let mut retired = rule.clone();
                     retired.enabled = false;
-                    retired.disabled_reason_code = Some(crate::error_reasons::rules::INPUT_RETIRED.to_string());
+                    retired.disabled_reason_code = Some(RuleDisabledReason::InputRetired);
                     retired.disabled_reason = Some(match rule.disabled_reason.as_deref() {
                         Some(reason) if !reason.is_empty() => format!("{reason}; {REASON}"),
                         _ => REASON.to_string(),
@@ -859,7 +938,7 @@ fn rule_pack_preview(
 ) -> AppResult<TrackedRulePackPreview> {
     let installation = installation.ok_or_else(|| {
         AppError::not_found_reason(
-            crate::error_reasons::rules::TRACKED_RULE_PACK_NOT_FOUND,
+            crate::RuleReason::TrackedRulePackNotFound,
             format!("tracked rule pack {}", pack.registry.id),
         )
     })?;
@@ -867,7 +946,7 @@ fn rule_pack_preview(
     let installed = parse_rule_pack_version(&installation.version, "installed rule pack")?;
     if !version.cmp_precedence(&installed).is_gt() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::rules::PACK_UP_TO_DATE,
+            crate::RuleReason::PackUpToDate,
             "rule pack is already up to date",
         ));
     }
@@ -973,6 +1052,8 @@ fn prepare_pack_rules(
             is_managed: false,
             managed_key: None,
             managed_tag_filter: None,
+            facet_scope: StoredFacets::default(),
+            unreadable: UnreadableRuleParts::default(),
         });
         members.push(RulePackMember {
             template_id: template.id.clone(),
@@ -996,13 +1077,13 @@ fn prepare_pack_rules(
     Ok((installation, rules))
 }
 
-fn parse_facets(values: &[String]) -> AppResult<Vec<MediaFacet>> {
+fn parse_facets(values: &[String]) -> AppResult<StoredFacets> {
     values
         .iter()
         .map(|value| {
             MediaFacet::parse(value).ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::rules::PACK_FACET_INVALID,
+                    crate::RuleReason::PackFacetInvalid,
                     format!("invalid rule pack facet {value}"),
                 )
             })
@@ -1013,7 +1094,7 @@ fn validate_pack_source(source: &str, id: &str) -> AppResult<String> {
     let source = scryer_rules::rewrite_package_declaration(source, id);
     let result = validate_user_rule(&source, id).map_err(|error| {
         AppError::validation_refused(
-            crate::error_reasons::rules::VALIDATION_FAILED,
+            crate::RuleReason::ValidationFailed,
             format!("rule validation failed: {error}"),
         )
     })?;
@@ -1021,17 +1102,21 @@ fn validate_pack_source(source: &str, id: &str) -> AppResult<String> {
         Ok(source)
     } else {
         Err(AppError::validation_refused(
-            crate::error_reasons::rules::VALIDATION_FAILED,
+            crate::RuleReason::ValidationFailed,
             format!("rule validation failed: {}", result.errors.join("; ")),
         ))
     }
 }
-fn history_for(rules: &[RuleSet], action: &str, actor_id: &str) -> Vec<RuleSetHistoryChange> {
+fn history_for(
+    rules: &[RuleSet],
+    action: RuleSetHistoryAction,
+    actor_id: &str,
+) -> Vec<RuleSetHistoryChange> {
     rules
         .iter()
         .map(|rule| RuleSetHistoryChange {
             rule_set_id: rule.id.clone(),
-            action: action.to_string(),
+            action,
             rego_source: Some(rule.rego_source.clone()),
             actor_id: Some(actor_id.to_string()),
         })
@@ -1039,7 +1124,7 @@ fn history_for(rules: &[RuleSet], action: &str, actor_id: &str) -> Vec<RuleSetHi
 }
 fn stale_pack_revision() -> AppError {
     AppError::validation_refused(
-        crate::error_reasons::rules::TRACKED_RULE_PACK_CHANGED,
+        crate::RuleReason::TrackedRulePackChanged,
         "tracked rule pack changed; reload and retry".to_string(),
     )
 }
@@ -1062,12 +1147,14 @@ mod builtin_trash_tests {
             exclusive_group: None,
             disabled_reason_code: None,
             disabled_reason: None,
-            applied_facets: vec![],
+            applied_facets: StoredFacets::default(),
             created_at: now,
             updated_at: now,
             is_managed: true,
             managed_key: Some("trash-guides:locale:german".to_string()),
             managed_tag_filter: Some(vec!["locale:german".to_string()]),
+            facet_scope: StoredFacets::default(),
+            unreadable: UnreadableRuleParts::default(),
         };
         let pack = super::super::builtin_trash::verified_pack().expect("bundled pack parses");
         let AdoptedLocaleMembers {
@@ -1086,11 +1173,19 @@ mod builtin_trash_tests {
         adopted.is_managed = false;
         adopted.managed_key = None;
         adopted.managed_tag_filter = None;
-        adopted.applied_facets = vec![];
+        adopted.applied_facets = StoredFacets::default();
         preserve_adopted_metadata(&mut adopted, &legacy);
         assert!(adopted.is_managed);
         assert_eq!(adopted.managed_key, legacy.managed_key);
         assert_eq!(adopted.managed_tag_filter, legacy.managed_tag_filter);
         assert_eq!(adopted.applied_facets, legacy.applied_facets);
+        assert!(adopted.enabled);
+
+        let mut unreadable = legacy.clone();
+        unreadable.applied_facets = StoredFacets::read(["unknown"]);
+        unreadable.settle();
+        preserve_adopted_metadata(&mut adopted, &unreadable);
+        assert!(!adopted.enabled);
+        assert!(adopted.facets_unreadable());
     }
 }

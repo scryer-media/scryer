@@ -62,7 +62,8 @@ async fn load_library_scan_visibility(
     actor: &User,
 ) -> AppResult<HashMap<MediaFacet, HashSet<String>>> {
     let mut visibility = HashMap::new();
-    for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
+    for definition in crate::facet_definitions() {
+        let facet = definition.facet.clone();
         let library_ids = app
             .authorized_library_ids(actor, Some(facet.clone()), LibraryPermission::View)
             .await?;
@@ -1017,7 +1018,7 @@ fn media_request_title_history_records(
     if matching.peek().is_none() {
         return Vec::new();
     }
-    let data_json = serde_json::to_string(&event.payload).ok();
+    let data_json = scryer_codec::json::to_string(&event.payload).ok();
 
     matching
         .map(|title| TitleHistoryRecord {
@@ -1624,7 +1625,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", input.title_id),
                 )
             })?;
@@ -1675,7 +1676,7 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                        crate::CatalogReason::TitleNotFound,
                         format!("title {title_id}"),
                     )
                 })?;
@@ -2598,7 +2599,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", title_id),
                 )
             })?;
@@ -2656,7 +2657,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", episode.title_id),
                 )
             })?;

@@ -34,22 +34,22 @@ const fn default_customizable() -> bool {
 }
 
 pub(crate) fn verified_pack() -> AppResult<VerifiedRulePack> {
-    let manifest: BuiltinPackManifest = serde_json::from_str(include_str!("builtin_trash.json"))
-        .map_err(|error| {
+    let manifest: BuiltinPackManifest =
+        scryer_codec::json::from_str(include_str!("builtin_trash.json")).map_err(|error| {
             AppError::validation_refused(
-                crate::error_reasons::rules::BUNDLED_TRASH_PACK_INVALID,
+                crate::RuleReason::BundledTrashPackInvalid,
                 format!("invalid bundled TRaSH pack: {error}"),
             )
         })?;
     if manifest.schema_version != 1 || manifest.id != BUILTIN_TRASH_PACK_ID {
         return Err(AppError::validation_refused(
-            crate::error_reasons::rules::BUNDLED_TRASH_PACK_UNSUPPORTED_IDENTITY_SCHEMA,
+            crate::RuleReason::BundledTrashPackUnsupportedIdentitySchema,
             "bundled TRaSH pack has an unsupported identity or schema".to_string(),
         ));
     }
     if manifest.rules.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::rules::BUNDLED_TRASH_PACK_CONTAINS_NO_TEMPLATES,
+            crate::RuleReason::BundledTrashPackContainsNoTemplates,
             "bundled TRaSH pack contains no templates".to_string(),
         ));
     }
@@ -181,6 +181,8 @@ pub(crate) fn baseline_rule_sets() -> Vec<RuleSet> {
                 is_managed: false,
                 managed_key: None,
                 managed_tag_filter: None,
+                facet_scope: Default::default(),
+                unreadable: Default::default(),
             }
         })
         .collect()
@@ -271,7 +273,7 @@ mod tests {
         original.rego_source = scryer_rules::rewrite_package_declaration(legacy, id);
         original.enabled = false;
         original.priority = 37;
-        original.applied_facets = vec![MediaFacet::Series];
+        original.applied_facets = [MediaFacet::Series].into_iter().collect();
         let mut installation = scryer_domain::RulePackInstallation {
             pack_id: BUILTIN_TRASH_PACK_ID.into(),
             name: pack.registry.name.clone(),

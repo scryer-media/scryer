@@ -1,10 +1,11 @@
 [package]
 name = "scryer-logging"
-version = "0.24.0"
+version = "0.24.1"
 edition.workspace = true
 
 [dependencies]
 chrono = { workspace = true }
+scryer-codec = { path = "../scryer-codec" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tracing = { workspace = true }

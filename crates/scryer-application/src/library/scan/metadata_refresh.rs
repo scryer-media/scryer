@@ -253,8 +253,8 @@ fn title_refresh_class(
     MetadataRefreshTransport,
     chrono::Duration,
 )> {
-    match title.facet {
-        MediaFacet::Series | MediaFacet::Anime => {
+    match crate::facet_definition(&title.facet).metadata_entity {
+        crate::MetadataEntity::Series => {
             if episodic_status_is_inactive(title.content_status.as_deref()) {
                 Some((
                     MetadataRefreshClass::EpisodicInactive,
@@ -274,7 +274,7 @@ fn title_refresh_class(
                 ))
             }
         }
-        MediaFacet::Movie => {
+        crate::MetadataEntity::Movie => {
             if movie_is_prerelease(title, now) {
                 return Some((
                     MetadataRefreshClass::MoviePrerelease,
@@ -367,6 +367,8 @@ mod tests {
 
     fn title(facet: MediaFacet) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-1".to_string(),
             library_id: "library-1".to_string(),
             name: "Example Title".to_string(),

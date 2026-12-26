@@ -125,6 +125,8 @@ fn indexer_config(
         max_queries_per_minute: None,
         max_requests_per_month: None,
         max_grabs_per_month: None,
+        max_requests_per_day: None,
+        max_grabs_per_day: None,
         disabled_until: None,
         last_health_status: None,
         last_error_message: None,
@@ -718,8 +720,8 @@ score_entry["preferred_release_group"] := 400 if {
                 serde_json::to_string(&rule.id).unwrap(),
                 serde_json::to_string(release).unwrap(),
             );
-            let schema = scryer_interface::build_schema(app.clone(), common::disabled_auth_runtime_handle());
-            let response = schema.execute(async_graphql::Request::new(query).data(user.clone())).await;
+            let schema = scryer_interface::build_schema(app.clone(), common::disabled_auth_runtime_handle()).expect("the schema is valid");
+            let response = schema.execute(graphql_turbo::Request::new(query).data(user.clone())).await;
             assert!(response.errors.is_empty(), "{:?}", response.errors);
             let value = response.data.into_json().unwrap();
             let preview = &value["testRuleSet"];
@@ -1197,7 +1199,7 @@ async fn interactive_search_dispatches_all_scope_enabled_indexers_only() {
 // ── 7. GraphQL smoke: start → poll → cancel-after-completion ──────────────
 
 async fn schema_exec(ctx: &TestContext, query: &str, user: &User) -> Value {
-    let req = async_graphql::Request::new(query).data(user.clone());
+    let req = graphql_turbo::Request::new(query).data(user.clone());
     let resp = ctx.schema.execute(req).await;
     serde_json::to_value(&resp).expect("serialize gql response")
 }

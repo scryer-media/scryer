@@ -21,7 +21,7 @@ use super::fetch::ListFailure;
 use super::gateway::{GatewayListChartSource, GatewayListItemResolver, ListLibraryLookup};
 use super::rejection::remember_rejected_request;
 use super::resolve::ResolvedItem;
-use super::route_options::{route_monitor_type, route_option_tags};
+use super::route_options::{route_monitor_type, route_title_options};
 use super::sync::{ListSyncContext, ListSyncReport, sync_due_subscriptions};
 use crate::events::domain_events::{
     new_global_domain_event, new_title_domain_event, title_context_snapshot,
@@ -31,21 +31,28 @@ use crate::{
     TitleOptionsPatch,
 };
 
-/// The name a list item is created or requested under: its own title when the
-/// provider sent one, otherwise its first id. Metadata hydration replaces it.
+/// The ids a linked movie's parent series is created or requested with. A
+/// series TVDB does not list has only the gateway's.
 fn series_movie_parent_ids(target: &scryer_domain::ListSeriesMovieTarget) -> Vec<ExternalId> {
-    vec![
-        ExternalId {
-            source: "smg".into(),
-            kind: Some("series".into()),
-            value: target.parent_smg_id.to_string(),
-        },
-        ExternalId {
-            source: "tvdb".into(),
-            kind: Some("series".into()),
-            value: target.parent_tvdb_id.to_string(),
-        },
-    ]
+    let series_id = |source: &str, id: i64| ExternalId::with_kind(source, "series", id.to_string());
+    std::iter::once(series_id("smg", target.parent_smg_id))
+        .chain(target.parent_tvdb_id.map(|id| series_id("tvdb", id)))
+        .collect()
+}
+
+/// The one id a linked movie's parent series is looked up in the library by.
+fn series_movie_parent_lookup(
+    lookup_index: usize,
+    target: &scryer_domain::ListSeriesMovieTarget,
+) -> crate::TitleExternalIdLookup {
+    let (source, id) = target
+        .parent_tvdb_id
+        .map_or(("smg", target.parent_smg_id), |id| ("tvdb", id));
+    crate::TitleExternalIdLookup {
+        lookup_index,
+        source: source.into(),
+        external_id: id.to_string(),
+    }
 }
 
 fn series_movie_selection(item: &ResolvedItem) -> scryer_domain::MonitorSelection {
@@ -109,27 +116,18 @@ impl<'a> AppListActions<'a> {
 
     /// The subscription's owner, read fresh on every call, with the owner's
     /// authorization attached so the permission checks of one action share a
-    /// single read instead of each loading it again. A disabled owner is
-    /// returned without it: callers stop at the disabled check, and one that
-    /// does not loads it on demand as before.
+    /// single read instead of each loading it again. Callers stop at the
+    /// disabled check.
     async fn list_owner(&self, subscription: &ListSubscription) -> AppResult<User> {
-        let owner = self
-            .app
-            .services
-            .identity
-            .users
-            .get_by_id(&subscription.owner_user_id)
+        self.app
+            .caller_for_work(&crate::WorkOwner::user(subscription.owner_user_id.clone()))
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
                     crate::error_reasons::lists::OWNER_NOT_FOUND,
                     "list owner".to_string(),
                 )
-            })?;
-        if !owner.authorization.login_status.is_enabled() || owner.authorization.loaded {
-            return Ok(owner);
-        }
-        self.app.attach_user_authorization(owner).await
+            })
     }
 }
 
@@ -144,6 +142,22 @@ impl ListActions for AppListActions<'_> {
             .get_by_id(&subscription.owner_user_id)
             .await?
             .is_some_and(|owner| owner.authorization.login_status.is_enabled()))
+    }
+    async fn owner_adult_titles(
+        &self,
+        subscription: &ListSubscription,
+    ) -> AppResult<crate::AdultTitles> {
+        let owner = self
+            .app
+            .services
+            .identity
+            .users
+            .get_by_id(&subscription.owner_user_id)
+            .await?;
+        match owner {
+            Some(owner) => self.app.adult_titles_for(&owner).await,
+            None => Ok(crate::AdultTitles::LeaveOut),
+        }
     }
     async fn lock_account(
         &self,
@@ -218,7 +232,7 @@ impl ListActions for AppListActions<'_> {
                 )
                 .await?;
         }
-        let actor = User::system_execution_actor();
+        let actor = crate::identity::scryer_caller();
         if let Some(target) = &item.series_movie {
             let mut parent_route = route.clone();
             parent_route.monitor_type = "advanced".into();
@@ -226,7 +240,7 @@ impl ListActions for AppListActions<'_> {
                 name: target.parent_name.clone(),
                 facet: route.kind.clone(),
                 monitored: true,
-                tags: route_option_tags(&parent_route),
+                options: route_title_options(&parent_route),
                 external_ids: series_movie_parent_ids(target),
                 root_folder_id: route.root_folder_id.clone(),
                 ..NewTitle::default()
@@ -311,21 +325,23 @@ impl ListActions for AppListActions<'_> {
             });
         }
         let monitor_type = route_monitor_type(route);
-        // A new title takes its options from its tags, as the add dialog's
-        // titles do; the patch below only reaches a title that already exists.
-        let mut tags = route_option_tags(route);
-        tags.extend(super::route_options::episode_policy_tags(
+        // A new title takes its options from the request; the patch below
+        // only reaches a title that already exists.
+        let mut options = route_title_options(route);
+        super::route_options::apply_episode_policy_options(
             &subscription.filters,
             &route.kind,
-        ));
-        tags.extend(route.tags.iter().cloned());
+            &mut options,
+        );
+        let tags = route.tags.clone();
         let request = NewTitle {
             name: item_name(item),
             facet: route.kind.clone(),
-            monitored: monitor_type
-                .as_deref()
-                .is_none_or(crate::media_requests::monitor_type_to_monitored),
+            monitored: monitor_type.is_none_or(|monitor_type| {
+                crate::media_requests::monitor_type_to_monitored(monitor_type.code())
+            }),
             tags,
+            options,
             external_ids: item.external_ids.clone(),
             root_folder_id: route.root_folder_id.clone(),
             min_availability: route.min_availability.clone(),
@@ -338,7 +354,7 @@ impl ListActions for AppListActions<'_> {
             use_season_folders: route.use_season_folders.map(Some),
             release_numbering: route.release_numbering.as_deref().map(|value| {
                 let numbering = ReleaseNumbering::from_str_or_default(value);
-                (numbering != ReleaseNumbering::Auto).then(|| numbering.as_str().to_string())
+                (numbering != ReleaseNumbering::Auto).then_some(numbering)
             }),
             // An inheriting route leaves the title's audio settings alone.
             required_audio_languages: route.required_audio_languages.clone().map(Some),
@@ -493,7 +509,7 @@ impl ListActions for AppListActions<'_> {
                     )
                 } else {
                     new_global_domain_event(
-                        &User::system_execution_actor(),
+                        &crate::identity::scryer_caller(),
                         DomainEventPayload::ListRequestSubmitted(ListRequestSubmittedEventData {
                             list: ListEventSubject::of(subscription),
                             request_id: committed.request_id.clone(),
@@ -541,7 +557,7 @@ impl ListActions for AppListActions<'_> {
 
     async fn set_title_monitored(&self, title_id: &str, monitored: bool) -> AppResult<()> {
         self.app
-            .set_title_monitored(&User::system_execution_actor(), title_id, monitored)
+            .set_title_monitored(&crate::identity::scryer_caller(), title_id, monitored)
             .await
             .map(|_| ())
     }
@@ -552,7 +568,7 @@ impl ListActions for AppListActions<'_> {
             .await?;
         self.app
             .update_title_tags(
-                &User::system_execution_actor(),
+                &crate::identity::scryer_caller(),
                 &[title_id.to_string()],
                 &[tag.to_string()],
                 &[],
@@ -661,7 +677,7 @@ impl ListActions for AppListActions<'_> {
             if let Some(title) = self.app.services.catalog.titles.get_by_id(title_id).await? {
                 self.app
                     .append_domain_event(crate::events::domain_events::new_user_domain_event(
-                        &User::system_execution_actor(),
+                        &crate::identity::scryer_caller(),
                         subscription.owner_user_id.clone(),
                         DomainEventPayload::ListTitleLeft(ListTitleLeftEventData {
                             list: ListEventSubject::of(subscription),
@@ -679,7 +695,7 @@ impl ListActions for AppListActions<'_> {
         };
         self.app
             .append_domain_event(new_title_domain_event(
-                &User::system_execution_actor(),
+                &crate::identity::scryer_caller(),
                 &title,
                 DomainEventPayload::ListTitleLeft(ListTitleLeftEventData {
                     list: ListEventSubject::of(subscription),
@@ -700,7 +716,7 @@ impl ListActions for AppListActions<'_> {
             return self
                 .app
                 .append_domain_event(crate::events::domain_events::new_user_domain_event(
-                    &User::system_execution_actor(),
+                    &crate::identity::scryer_caller(),
                     subscription.owner_user_id.clone(),
                     DomainEventPayload::ListSyncFailed(ListSyncFailedEventData {
                         list: ListEventSubject::of(subscription),
@@ -713,7 +729,7 @@ impl ListActions for AppListActions<'_> {
         }
         self.app
             .append_domain_event(new_global_domain_event(
-                &User::system_execution_actor(),
+                &crate::identity::scryer_caller(),
                 DomainEventPayload::ListSyncFailed(ListSyncFailedEventData {
                     list: ListEventSubject::of(subscription),
                     reason: failure.message.clone(),
@@ -733,7 +749,7 @@ impl ListActions for AppListActions<'_> {
             list: ListEventSubject::of(subscription),
             outcome,
         });
-        let actor = User::system_execution_actor();
+        let actor = crate::identity::scryer_caller();
         let event = if subscription.is_personal() {
             crate::events::domain_events::new_user_domain_event(
                 &actor,
@@ -772,11 +788,7 @@ impl ListLibraryLookup for AppListLibraryLookup<'_> {
             let lookups = targets
                 .iter()
                 .enumerate()
-                .map(|(index, (target, _))| crate::TitleExternalIdLookup {
-                    lookup_index: index,
-                    source: "tvdb".into(),
-                    external_id: target.parent_tvdb_id.to_string(),
-                })
+                .map(|(index, (target, _))| series_movie_parent_lookup(index, target))
                 .collect::<Vec<_>>();
             let parents = self
                 .app
@@ -787,7 +799,7 @@ impl ListLibraryLookup for AppListLibraryLookup<'_> {
                 .await?;
             let parent_ids = parents
                 .iter()
-                .filter(|entry| entry.title.facet != MediaFacet::Movie)
+                .filter(|entry| crate::facet_definition(&entry.title.facet).has_episodes)
                 .map(|entry| entry.title.id.clone())
                 .collect::<Vec<_>>();
             let links = self
@@ -798,7 +810,7 @@ impl ListLibraryLookup for AppListLibraryLookup<'_> {
                 .list_series_movie_links_for_titles(&parent_ids)
                 .await?;
             for parent in &parents {
-                if parent.title.facet == MediaFacet::Movie {
+                if !crate::facet_definition(&parent.title.facet).has_episodes {
                     continue;
                 }
                 let Some((_, ids)) = targets.get(parent.lookup_index) else {

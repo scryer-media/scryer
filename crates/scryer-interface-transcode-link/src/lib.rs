@@ -20,6 +20,7 @@
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
 
 mod assemble;
+mod chunk_store;
 mod config;
 mod convert;
 mod crc;
@@ -27,7 +28,11 @@ mod gate;
 mod handler;
 mod jobs;
 mod policy;
+mod read_evidence;
+mod read_record;
+mod refusals;
 mod registry;
+mod released;
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -35,6 +40,7 @@ use std::sync::{Arc, OnceLock};
 
 use async_trait::async_trait;
 use scryer_application::AppUseCase;
+use scryer_application::optical::OpticalEjectCode;
 use scryer_application::transcoding::started_workers::{self, StartedWorker, WorkerStream};
 use scryer_application::transcoding::trials::{TrialStop, TrialUnavailable};
 use scryer_application::transcoding::workers::{
@@ -192,6 +198,7 @@ impl TranscodeLink {
             .transcode_link_identity_seed()
             .await
             .map_err(|error| format!("could not load the link identity: {error}"))?;
+        self.jobs.set_sink(Arc::new(app.clone()));
         let serving = self.serving.get_or_init(|| Serving {
             identity: Arc::new(Identity::from_seed(seed)),
             handler: Arc::new(LinkHandler::new(
@@ -240,6 +247,109 @@ impl TranscodeWorkerConnections for TranscodeLink {
         self.registry.live()
     }
 
+    fn optical_workers(&self) -> Vec<scryer_application::optical::inventory::OpticalWorker> {
+        self.registry.optical_workers()
+    }
+
+    fn announce_optical_key_files(
+        &self,
+        files: &[scryer_transcode_link::keys::KeyFile],
+        disabled: &std::collections::BTreeSet<String>,
+    ) {
+        self.registry
+            .announce_key_files(self.jobs.leases(), files, disabled, None);
+    }
+
+    fn announce_makemkv_key(
+        &self,
+        offer: &scryer_application::optical::makemkv_key::MakeMkvKeyOffer,
+    ) {
+        self.registry.announce_makemkv_key(offer, None);
+    }
+
+    fn optical_key_files_held(&self) -> Vec<(String, Vec<String>)> {
+        self.registry.held_key_files()
+    }
+
+    async fn optical_navigation(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        drive_id: &str,
+        generation: u64,
+    ) -> Result<Vec<u8>, scryer_application::optical::refusal::FailedNavigation> {
+        self.jobs
+            .optical_navigation(worker_id, job_id, drive_id, generation)
+            .await
+    }
+
+    async fn optical_title_scan(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        drive_id: &str,
+        generation: u64,
+        fingerprint: [u8; 32],
+    ) -> Result<
+        scryer_transcode_link::titles::TitleScan,
+        scryer_application::optical::refusal::DriveRequestError,
+    > {
+        self.jobs
+            .optical_title_scan(worker_id, job_id, drive_id, generation, fingerprint)
+            .await
+    }
+
+    async fn optical_menu_clips(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        drive_id: &str,
+        generation: u64,
+        fingerprint: [u8; 32],
+        language: Option<&str>,
+    ) -> Result<
+        scryer_application::optical::early_menu::FetchedMenu,
+        scryer_application::optical::early_menu::MenuFetchEnd,
+    > {
+        self.jobs
+            .optical_menu_clips(
+                worker_id,
+                job_id,
+                drive_id,
+                generation,
+                fingerprint,
+                language,
+            )
+            .await
+    }
+
+    async fn eject_optical_disc(
+        &self,
+        worker_id: &str,
+        drive_id: &str,
+        generation: u64,
+        request: &str,
+    ) -> Result<(), OpticalEjectCode> {
+        let pending = self
+            .registry
+            .begin_eject(worker_id, drive_id, generation, request)?;
+        // Dropping this future stops the wait; the worker's outcome then
+        // finds no waiter.
+        struct Forget<'a>(&'a Registry, &'a str);
+        impl Drop for Forget<'_> {
+            fn drop(&mut self) {
+                self.0.forget_eject(self.1);
+            }
+        }
+        let _forget = Forget(&self.registry, request);
+        tokio::select! {
+            outcome = pending.outcome => {
+                outcome.unwrap_or(Err(OpticalEjectCode::WorkerDisconnected))
+            }
+            _ = pending.control.closed() => Err(OpticalEjectCode::WorkerDisconnected),
+        }
+    }
+
     fn release_parked(&self, worker_id: &str, job_id: &str) -> bool {
         // The next beat reconciles the worker's list again, so a worker that
         // missed this push is told once more while it still lists the job.
@@ -260,8 +370,52 @@ impl TranscodeWorkerConnections for TranscodeLink {
         self.jobs.start(worker_id, start)
     }
 
+    fn start_optical_read(
+        &self,
+        worker_id: &str,
+        start: &scryer_application::transcoding::jobs::OpticalReadStart,
+    ) -> bool {
+        self.jobs.start_optical_read(worker_id, start)
+    }
+
+    async fn held_optical_read(
+        &self,
+        start: &scryer_application::transcoding::jobs::OpticalReadStart,
+    ) -> scryer_application::transcoding::jobs::OpticalReadHeld {
+        self.jobs.held_of(start).await
+    }
+
+    async fn settled_optical_read(
+        &self,
+        start: &scryer_application::transcoding::jobs::OpticalReadStart,
+    ) -> Option<scryer_application::transcoding::jobs::SettledOpticalRead> {
+        self.jobs.settled_read(start).await
+    }
+
+    async fn release_optical_reads(&self, import_id: &str) {
+        self.jobs.release_import(import_id).await;
+    }
+
     fn stop_transcode_job(&self, worker_id: &str, job_id: &str) {
         self.jobs.stop(worker_id, job_id);
+    }
+
+    fn disc_and_menu_workers(&self) -> Vec<String> {
+        let mut workers: Vec<String> = self
+            .registry
+            .disc_and_menu_check_ins()
+            .into_keys()
+            .collect();
+        workers.sort_unstable();
+        workers
+    }
+
+    fn start_optical_preview(
+        &self,
+        worker_id: &str,
+        start: &scryer_application::optical::OpticalPreviewStart,
+    ) -> bool {
+        self.jobs.start_optical_preview(worker_id, start)
     }
 
     fn start_transcode_compare(
@@ -344,17 +498,20 @@ fn started_link_error(error: scryer_transcode_link::LinkError) -> scryer_applica
     use scryer_transcode_link::ErrorKind;
     use started_workers::refusal;
     let reason = if error.protocol().is_some() {
-        refusal::PROTOCOL_MISMATCH
+        refusal::StartedWorkerReason::ProtocolMismatch
     } else {
         match error.kind() {
-            ErrorKind::WorkerUnknown => refusal::KEY_MISMATCH,
-            ErrorKind::WorkerRevoked => refusal::REVOKED,
-            ErrorKind::ProtocolTooOld | ErrorKind::ProtocolTooNew => refusal::PROTOCOL_MISMATCH,
-            _ => refusal::HANDSHAKE_FAILED,
+            ErrorKind::WorkerUnknown => refusal::StartedWorkerReason::KeyMismatch,
+            ErrorKind::WorkerRevoked => refusal::StartedWorkerReason::Revoked,
+            ErrorKind::ProtocolTooOld | ErrorKind::ProtocolTooNew => {
+                refusal::StartedWorkerReason::ProtocolMismatch
+            }
+            ErrorKind::Timeout => refusal::StartedWorkerReason::LinkTimeout,
+            _ => refusal::StartedWorkerReason::HandshakeFailed,
         }
     };
     scryer_application::AppError::validation_refused(
-        reason,
+        reason.code(),
         format!("The started worker did not link: {error}"),
     )
 }
@@ -362,6 +519,27 @@ fn started_link_error(error: scryer_transcode_link::LinkError) -> scryer_applica
 #[cfg(test)]
 mod tests {
     use scryer_application::transcoding::{worker_logs, workers};
+
+    /// A started worker whose link timed out is told apart from one whose
+    /// handshake failed another way.
+    #[test]
+    fn a_started_workers_timed_out_link_has_its_own_reason() {
+        use scryer_application::transcoding::started_workers::refusal;
+        use scryer_transcode_link::{ErrorKind, LinkError};
+        for (kind, reason) in [
+            (
+                ErrorKind::Timeout,
+                refusal::StartedWorkerReason::LinkTimeout.code(),
+            ),
+            (
+                ErrorKind::Protocol,
+                refusal::StartedWorkerReason::HandshakeFailed.code(),
+            ),
+        ] {
+            let error = super::started_link_error(LinkError::new(kind, "synthetic"));
+            assert_eq!(error.validation_reason(), Some(reason));
+        }
+    }
 
     /// Scryer judges workers by protocol versions and bounds it keeps
     /// itself; they must be the link's.
@@ -382,10 +560,6 @@ mod tests {
         assert_eq!(
             worker_logs::MAX_BATCH_RECORDS,
             scryer_transcode_link::log::MAX_BATCH_RECORDS
-        );
-        assert_eq!(
-            workers::check_in::health::ALL,
-            scryer_transcode_link::checkin::codes::ALL
         );
         assert_eq!(
             workers::parked::MAX_PARKED_ERROR_BYTES,

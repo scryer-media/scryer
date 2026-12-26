@@ -1,10 +1,11 @@
 [package]
 name = "scryer-infrastructure-configuration"
-version = "0.24.0"
+version = "0.24.1"
 edition.workspace = true
 publish = false
 
 [dependencies]
+scryer-codec = { path = "../scryer-codec" }
 scryer-domain = { path = "../scryer-domain" }
 scryer-application = { path = "../scryer-application" }
 scryer-rules = { path = "../scryer-rules" }

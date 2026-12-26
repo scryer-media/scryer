@@ -1,26 +1,41 @@
 import * as React from "react";
-import { useLocation } from "react-router";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { OverviewTitleTarget, ViewId } from "@/components/root/types";
-import {
-  persistOverviewWindowScroll,
-  useOverviewElementScrollRestoration,
-} from "@/lib/hooks/use-overview-window-scroll-restoration";
+import { useOverviewElementScrollRestoration } from "@/lib/hooks/use-overview-window-scroll-restoration";
 import type { TitleRecord } from "@/lib/types";
 import { selectPosterVariantUrl } from "@/lib/utils/poster-images";
 import { TitleCard } from "@/components/title-card";
 import { titleDownloadActivityCornerBadge } from "@/components/common/title-download-activity";
 import {
+  selectorId,
   titleOverviewOpenButtonId,
   titleOverviewSelectId,
 } from "@/lib/utils/dom-ids";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  ITEM_MENU_HOLD_CLASS,
+  ItemMenuButton,
+  useItemMenuGesture,
+  type ItemMenuRequest,
+} from "@/components/ui/item-menu";
 import { cn } from "@/lib/utils";
 import { useScrollOverflow } from "@/components/views/media-content/catalog-filters-panel";
 import {
   TitleCollectionEmptyState,
   TitleCollectionLoadingState,
 } from "./title-table-shared";
+import { titleMenuContents, type TitleMenuSelection } from "./title-item-menu";
+
+/** The menu is a card's; the gaps between cards keep the browser's. */
+const GRID_MENU_ITEMS = { items: "[data-catalog-title-id]" };
+
+const NO_MENU_SELECTION: TitleMenuSelection = {
+  selecting: false,
+  count: 0,
+  entries: [],
+};
+
+type TitleMenuContents = ReturnType<typeof titleMenuContents>;
 
 type PosterGridProps = {
   titles: TitleRecord[];
@@ -35,9 +50,12 @@ type PosterGridProps = {
   selectedTitleId?: string | null;
   contextPanelId?: string;
   onSelectTitle?: (title: TitleRecord) => void;
+  saveCatalogPageScroll: () => void;
   onDelete: (title: TitleRecord) => void;
   onAutoQueue: (title: TitleRecord) => void;
   isDeletingById: Record<string, boolean>;
+  onToggleMonitored?: (title: TitleRecord, monitored: boolean) => void;
+  isTogglingMonitoredById?: Record<string, boolean>;
   overviewTargetView: ViewId;
   showScanLibraryAction?: boolean;
   showConfigureRootsAction?: boolean;
@@ -56,6 +74,9 @@ type PosterGridProps = {
   /** While on, activating a card toggles its selection instead of opening it. */
   selectionMode?: boolean;
   bulkActionBusy?: boolean;
+  /** Opens the screen's one item menu; omitted = cards have no menu. */
+  onOpenItemMenu?: (request: ItemMenuRequest) => void;
+  menuSelection?: TitleMenuSelection;
 };
 
 export const PosterGrid = React.memo(function PosterGrid({
@@ -68,6 +89,12 @@ export const PosterGrid = React.memo(function PosterGrid({
   selectedTitleId,
   contextPanelId,
   onSelectTitle,
+  saveCatalogPageScroll,
+  onDelete,
+  onAutoQueue,
+  isDeletingById,
+  onToggleMonitored,
+  isTogglingMonitoredById,
   overviewTargetView,
   showScanLibraryAction = false,
   showConfigureRootsAction = false,
@@ -83,6 +110,8 @@ export const PosterGrid = React.memo(function PosterGrid({
   onToggleSelected,
   selectionMode = false,
   bulkActionBusy = false,
+  onOpenItemMenu,
+  menuSelection = NO_MENU_SELECTION,
 }: PosterGridProps) {
   const t = useTranslate();
   const endSentinelRef = React.useRef<HTMLDivElement | null>(null);
@@ -134,6 +163,70 @@ export const PosterGrid = React.memo(function PosterGrid({
     titles.length,
   ]);
 
+  const openTitle = React.useCallback(
+    (title: TitleRecord) => {
+      saveCatalogPageScroll();
+      if (onSelectTitle) {
+        onSelectTitle(title);
+        return;
+      }
+      onOpenOverview(overviewTargetView, title);
+    },
+    [onOpenOverview, onSelectTitle, overviewTargetView, saveCatalogPageScroll],
+  );
+
+  const menuContentsFor = (title: TitleRecord): TitleMenuContents =>
+    titleMenuContents({
+      t,
+      title,
+      selected: selectedTitleIds?.has(title.id) ?? false,
+      selection: menuSelection,
+      actions: {
+        onOpen: () => openTitle(title),
+        onAutoSearch: () => onAutoQueue(title),
+        onToggleMonitored: onToggleMonitored
+          ? () => onToggleMonitored(title, !title.monitored)
+          : undefined,
+        monitorBusy: isTogglingMonitoredById?.[title.id] === true,
+        onToggleSelected: onToggleSelected
+          ? () => onToggleSelected(title.id)
+          : undefined,
+        onDelete: () => onDelete(title),
+        deleteBusy: isDeletingById[title.id] === true,
+        busy: bulkActionBusy,
+      },
+    });
+  // Cards read their menu when it is asked for, through a callback that never
+  // changes, so a new selection does not re-render every card.
+  const latestMenuContentsFor = React.useRef(menuContentsFor);
+  React.useEffect(() => {
+    latestMenuContentsFor.current = menuContentsFor;
+  });
+  const readMenuContents = React.useCallback(
+    (title: TitleRecord) => latestMenuContentsFor.current(title),
+    [],
+  );
+
+  const titlesById = React.useMemo(
+    () => new Map(titles.map((title) => [title.id, title])),
+    [titles],
+  );
+  const menuGesture = useItemMenuGesture((ask) => {
+    if (!onOpenItemMenu) return;
+    const titleId = ask.target
+      .closest("[data-catalog-title-id]")
+      ?.getAttribute("data-catalog-title-id");
+    const title = titleId ? titlesById.get(titleId) : undefined;
+    if (!title) return;
+    onOpenItemMenu({
+      ...menuContentsFor(title),
+      label: t("title.menuActionsFor", { name: title.name }),
+      anchor: ask.anchor,
+      byKeyboard: ask.byKeyboard,
+      opener: document.getElementById(titleOverviewOpenButtonId(title.id)),
+    });
+  }, GRID_MENU_ITEMS);
+
   if (!catalogInitialLoadComplete) {
     return <TitleCollectionLoadingState />;
   }
@@ -156,6 +249,7 @@ export const PosterGrid = React.memo(function PosterGrid({
 
   return (
     <div
+      {...menuGesture}
       ref={gridRef}
       data-catalog-poster-grid="true"
       data-catalog-scroll-root={scrollContainer ? "true" : undefined}
@@ -170,16 +264,16 @@ export const PosterGrid = React.memo(function PosterGrid({
           <PosterCard
             key={title.id}
             title={title}
-            onOpenOverview={onOpenOverview}
+            onOpenTitle={openTitle}
             selected={selectedTitleId === title.id}
-            contextPanelId={contextPanelId}
-            onSelectTitle={onSelectTitle}
-            overviewTargetView={overviewTargetView}
+            contextPanelId={onSelectTitle ? contextPanelId : undefined}
             downloadActive={activeDownloadTitleIds?.has(title.id) ?? false}
             checked={selectedTitleIds?.has(title.id) ?? false}
             onToggleSelected={onToggleSelected}
             selectionMode={selectionMode}
             selectionDisabled={bulkActionBusy}
+            onOpenItemMenu={onOpenItemMenu}
+            readMenuContents={readMenuContents}
           />
         ))}
       </div>
@@ -192,63 +286,47 @@ export const PosterGrid = React.memo(function PosterGrid({
 
 type PosterCardProps = {
   title: TitleRecord;
-  onOpenOverview: (
-    targetView: ViewId,
-    overviewTarget: OverviewTitleTarget,
-  ) => void;
+  onOpenTitle: (title: TitleRecord) => void;
   selected: boolean;
   contextPanelId?: string;
-  onSelectTitle?: (title: TitleRecord) => void;
-  overviewTargetView: ViewId;
   downloadActive: boolean;
   checked: boolean;
   onToggleSelected?: (titleId: string) => void;
   selectionMode: boolean;
   selectionDisabled: boolean;
+  onOpenItemMenu?: (request: ItemMenuRequest) => void;
+  readMenuContents: (title: TitleRecord) => TitleMenuContents;
 };
 
 const PosterCard = React.memo(function PosterCard({
   title,
-  onOpenOverview,
+  onOpenTitle,
   selected,
   contextPanelId,
-  onSelectTitle,
-  overviewTargetView,
   downloadActive,
   checked,
   onToggleSelected,
   selectionMode,
   selectionDisabled,
+  onOpenItemMenu,
+  readMenuContents,
 }: PosterCardProps) {
-  const location = useLocation();
   const t = useTranslate();
   const posterUrl = selectPosterVariantUrl(title.posterUrl, "w250");
-  const contextPanelControlsId =
-    selected && onSelectTitle ? contextPanelId : undefined;
+  const contextPanelControlsId = selected ? contextPanelId : undefined;
   const handleActivate = React.useCallback(() => {
     if (selectionMode && onToggleSelected) {
       onToggleSelected(title.id);
       return;
     }
-    if (onSelectTitle) {
-      persistOverviewWindowScroll(location.pathname);
-      onSelectTitle(title);
-      return;
-    }
-    persistOverviewWindowScroll(location.pathname);
-    onOpenOverview(overviewTargetView, title);
-  }, [
-    location.pathname,
-    onOpenOverview,
-    onSelectTitle,
-    onToggleSelected,
-    overviewTargetView,
-    selectionMode,
-    title,
-  ]);
+    onOpenTitle(title);
+  }, [onOpenTitle, onToggleSelected, selectionMode, title]);
 
   return (
-    <div className="cv-auto-poster" data-catalog-title-id={title.id}>
+    <div
+      className={cn("cv-auto-poster", ITEM_MENU_HOLD_CLASS)}
+      data-catalog-title-id={title.id}
+    >
       <TitleCard
         title={title.name}
         year={title.year ?? null}
@@ -279,6 +357,17 @@ const PosterCard = React.memo(function PosterCard({
                   ? "opacity-100"
                   : "opacity-0",
               )}
+            />
+          ) : null
+        }
+        menuControl={
+          onOpenItemMenu ? (
+            <ItemMenuButton
+              id={selectorId("title-overview-menu", title.id)}
+              menu={{ open: onOpenItemMenu }}
+              label={t("title.menuActionsFor", { name: title.name })}
+              request={() => readMenuContents(title)}
+              className="h-7 w-7 bg-[var(--scry-bg)] no-hover:h-9 no-hover:w-9"
             />
           ) : null
         }

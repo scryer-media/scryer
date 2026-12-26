@@ -17,14 +17,20 @@ import { BackendRestartOverlay } from "@/components/common/backend-restart-overl
 import { isVisibleExternalAccountProvider } from "@/lib/constants/integration-providers";
 import {
   backendClient,
+  withoutSessionToken,
   mfaEnrollmentClient,
   passwordChangeRequiredClient,
 } from "@/lib/graphql/urql-client";
-import { externalAuthRuntimeSettingsQuery } from "@/lib/graphql/queries";
+import {
+  externalAuthRuntimeSettingsQuery,
+  singleSignOnSignInQuery,
+} from "@/lib/graphql/queries";
 import {
   completeRequiredPasswordChangeMutation,
   completeLoginMfaEnrollmentMutation,
+  completeOidcSignInMutation,
   loginVerificationTotpCompleteMutation,
+  startOidcClaimMutation,
   loginWithEmbyMutation,
   loginWithJellyfinMutation,
   loginWithPlexMutation,
@@ -44,6 +50,11 @@ import {
 import { authenticateWithPlexPin } from "@/lib/utils/plex-oauth";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { cn } from "@/lib/utils";
+import { getRuntimeBackendUrl } from "@/lib/runtime-config";
+import {
+  oidcRefusalKey,
+  oidcRefusalReason,
+} from "@/lib/utils/oidc-refusal-keys";
 import { LoadingMark } from "@/components/common/loading-mark";
 
 type LoginMethod = "password" | "jellyfin" | "emby" | null;
@@ -75,6 +86,28 @@ function resolveRedirectTarget(value: string | null): string {
   }
 
   return value;
+}
+
+/** Where the browser goes to start a single sign-on sign-in. */
+function singleSignOnStartUrl(params: Record<string, string>): string {
+  return `${getRuntimeBackendUrl("/auth/oidc/start")}?${new URLSearchParams(params).toString()}`;
+}
+
+/** The values the single sign-on callback put in the address fragment. */
+function readSingleSignOnFragment(): URLSearchParams | null {
+  if (typeof window === "undefined") return null;
+  const fragment = window.location.hash.replace(/^#/, "");
+  if (!fragment) return null;
+  const values = new URLSearchParams(fragment);
+  if (!values.has("oidc_code") && !values.has("oidc_claim")) return null;
+  // The code and claim token are single-use secrets; keep them out of the
+  // history entry once read.
+  window.history.replaceState(
+    window.history.state,
+    "",
+    `${window.location.pathname}${window.location.search}`,
+  );
+  return values;
 }
 
 function connectionOptionLabel(connection: { displayName: string }): string {
@@ -274,7 +307,32 @@ export default function LoginPage() {
   const [loginEnrollmentPasskeyBusy, setLoginEnrollmentPasskeyBusy] =
     useState(false);
   const [plexSubmitting, setPlexSubmitting] = useState(false);
-  const redirectTarget = resolveRedirectTarget(searchParams.get("redirect"));
+  const [errorReason, setErrorReason] = useState<string | null>(null);
+  const [singleSignOn, setSingleSignOn] = useState<{
+    displayName: string;
+  } | null>(null);
+  const [singleSignOnBusy, setSingleSignOnBusy] = useState(false);
+  // Set as soon as a code is read, before the busy state has rendered.
+  const singleSignOnTrade = useRef(false);
+  const [oidcClaimToken, setOidcClaimToken] = useState<string | null>(null);
+  // Why the claim page cannot go on: the single sign-on settings did not
+  // load, or the claim link was refused. A reason code.
+  const [oidcClaimRefusal, setOidcClaimRefusal] = useState<string | null>(null);
+  const [oidcReturnTo, setOidcReturnTo] = useState<string | null>(null);
+  const redirectTarget =
+    oidcReturnTo ?? resolveRedirectTarget(searchParams.get("redirect"));
+
+  useEffect(() => {
+    if (error === null) setErrorReason(null);
+  }, [error]);
+
+  const showRefusal = useCallback(
+    (reason: string) => {
+      setError(t(oidcRefusalKey(reason)));
+      setErrorReason(reason);
+    },
+    [t],
+  );
 
   useEffect(() => {
     if (!authLoading && !persistSessionInitialized.current) {
@@ -339,7 +397,8 @@ export default function LoginPage() {
     embySubmitting ||
     jellyfinMfaBusy ||
     loginEnrollmentPasskeyBusy ||
-    plexSubmitting;
+    plexSubmitting ||
+    singleSignOnBusy;
 
   const beginLoginVerification = useCallback((error: unknown): boolean => {
     const challenge = loginVerificationFromError(error);
@@ -474,13 +533,135 @@ export default function LoginPage() {
     verificationTotpCode,
   ]);
 
-  // Redirect to home if already authenticated
   useEffect(() => {
+    const refusal = searchParams.get("oidc_error");
+    if (refusal) showRefusal(refusal);
+  }, [searchParams, showRefusal]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void backendClient
+      .query<{ singleSignOnSignIn?: { displayName: string } | null }>(
+        singleSignOnSignInQuery,
+        {},
+        { requestPolicy: "network-only" },
+      )
+      .toPromise()
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) {
+          // The sign-in button stays hidden; a claim link says why.
+          setOidcClaimRefusal(oidcRefusalReason(error) ?? "UNKNOWN");
+          return;
+        }
+        setSingleSignOn(data?.singleSignOnSignIn ?? null);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setOidcClaimRefusal(oidcRefusalReason(err) ?? "UNKNOWN");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const startOidcClaim = useCallback(async (token: string) => {
+    setSingleSignOnBusy(true);
+    try {
+      const { data, error } = await backendClient
+        .mutation<{ startOidcClaim?: string }>(startOidcClaimMutation, {
+          token,
+        })
+        .toPromise();
+      if (error || !data?.startOidcClaim) {
+        throw error ?? new Error("claim link could not start");
+      }
+      // Only a short-lived ticket goes in the address; the claim token
+      // stays in this page.
+      window.location.assign(
+        singleSignOnStartUrl({ ticket: data.startOidcClaim }),
+      );
+    } catch (err) {
+      setOidcClaimRefusal(oidcRefusalReason(err) ?? "UNKNOWN");
+      setSingleSignOnBusy(false);
+    }
+  }, []);
+
+  // The callback and claim links put their values in the fragment. A link
+  // opened in a tab already on this page changes only the fragment, so the
+  // page reads it on every change as well as when it opens. Reading it
+  // clears it, so each value is handled once.
+  const handleSingleSignOnFragment = useCallback(() => {
+    const values = readSingleSignOnFragment();
+    if (!values) return;
+    const claim = values.get("oidc_claim");
+    if (claim) {
+      setOidcClaimToken(claim);
+      setOidcClaimRefusal((current) =>
+        current === "OIDC_CLAIM_LINK_INVALID" ? null : current,
+      );
+      return;
+    }
+    const code = values.get("oidc_code");
+    if (!code) return;
+    setOidcReturnTo(resolveRedirectTarget(values.get("return_to")));
+    singleSignOnTrade.current = true;
+    setSingleSignOnBusy(true);
+    void (async () => {
+      try {
+        const { data, error } = await backendClient
+          .mutation<{ completeOidcSignIn?: LoginPayload }>(
+            completeOidcSignInMutation,
+            { input: { code, totpCode: null, persistSession: null } },
+            withoutSessionToken(),
+          )
+          .toPromise();
+        if (error || !data?.completeOidcSignIn) {
+          throw error ?? new Error("single sign-on failed");
+        }
+        const result = data.completeOidcSignIn;
+        if (result.mfaEnrollmentRequired) {
+          setJellyfinMfaSetupActive(true);
+          adoptSession(
+            result.token,
+            result.user ?? null,
+            result.persistSession,
+          );
+          return;
+        }
+        adoptCompletedLogin(result);
+      } catch (err) {
+        if (!beginLoginVerification(err)) {
+          showRefusal(oidcRefusalReason(err) ?? "UNKNOWN");
+        }
+      } finally {
+        singleSignOnTrade.current = false;
+        setSingleSignOnBusy(false);
+      }
+    })();
+  }, [adoptCompletedLogin, adoptSession, beginLoginVerification, showRefusal]);
+
+  useEffect(() => {
+    handleSingleSignOnFragment();
+    window.addEventListener("hashchange", handleSingleSignOnFragment);
+    return () => {
+      window.removeEventListener("hashchange", handleSingleSignOnFragment);
+    };
+  }, [handleSingleSignOnFragment]);
+
+  // Redirect to home if already authenticated. A single sign-on code is
+  // traded first: someone confirming a protected change arrives signed in,
+  // and the session that code starts is the one that carries the
+  // confirmation and knows where to return to.
+  useEffect(() => {
+    if (singleSignOnTrade.current || singleSignOnBusy) return;
     if (!serviceRestarting && !authLoading && user && !jellyfinMfaSetupActive) {
       navigate(redirectTarget, { replace: true });
     }
   }, [
     authLoading,
+    singleSignOnBusy,
     jellyfinMfaSetupActive,
     user,
     navigate,
@@ -963,7 +1144,11 @@ export default function LoginPage() {
           </div>
 
           {error ? (
-            <div id="login-error" className={AUTH_ERROR_CLASS}>
+            <div
+              id="login-error"
+              data-reason={errorReason ?? undefined}
+              className={AUTH_ERROR_CLASS}
+            >
               {error}
             </div>
           ) : null}
@@ -1064,7 +1249,11 @@ export default function LoginPage() {
           </div>
 
           {error ? (
-            <div id="login-error" className={AUTH_ERROR_CLASS}>
+            <div
+              id="login-error"
+              data-reason={errorReason ?? undefined}
+              className={AUTH_ERROR_CLASS}
+            >
               {error}
             </div>
           ) : null}
@@ -1213,7 +1402,11 @@ export default function LoginPage() {
             {error ?? ""}
           </div>
           {error ? (
-            <div id="login-error" className={AUTH_ERROR_CLASS}>
+            <div
+              id="login-error"
+              data-reason={errorReason ?? undefined}
+              className={AUTH_ERROR_CLASS}
+            >
               {error}
             </div>
           ) : null}
@@ -1287,6 +1480,44 @@ export default function LoginPage() {
     );
   }
 
+  if (oidcClaimToken && (singleSignOn || oidcClaimRefusal)) {
+    return (
+      <div className={AUTH_PAGE_CLASS}>
+        <div className={AUTH_PANEL_CLASS}>
+          <AuthBrand />
+          <h1 className={AUTH_HEADING_CLASS}>{t("sso.claimTitle")}</h1>
+          {oidcClaimRefusal ? (
+            <div
+              id="oidc-claim-error"
+              role="alert"
+              data-reason={oidcClaimRefusal}
+              className={AUTH_ERROR_CLASS}
+            >
+              {t(oidcRefusalKey(oidcClaimRefusal))}
+            </div>
+          ) : null}
+          {singleSignOn ? (
+            <>
+              <p className={AUTH_MUTED_TEXT_CLASS}>
+                {t("sso.claimDescription", { name: singleSignOn.displayName })}
+              </p>
+              <button
+                id="oidc-claim-start"
+                type="button"
+                onClick={() => void startOidcClaim(oidcClaimToken)}
+                disabled={singleSignOnBusy}
+                className={AUTH_PRIMARY_BUTTON_CLASS}
+              >
+                {singleSignOnBusy ? <LoadingMark className="h-4 w-4" /> : null}
+                {t("sso.signInWith", { name: singleSignOn.displayName })}
+              </button>
+            </>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={AUTH_PAGE_CLASS}>
       <div className={AUTH_PANEL_CLASS}>
@@ -1294,7 +1525,11 @@ export default function LoginPage() {
         <h1 className={AUTH_HEADING_CLASS}>{t("auth.signIn")}</h1>
 
         {error && (
-          <div id="login-error" className={AUTH_ERROR_CLASS}>
+          <div
+            id="login-error"
+            data-reason={errorReason ?? undefined}
+            className={AUTH_ERROR_CLASS}
+          >
             {error}
           </div>
         )}
@@ -1625,6 +1860,28 @@ export default function LoginPage() {
                 className="h-4 w-4"
               />
               {t("uiText.signInWithEmby")}
+            </button>
+          ) : null}
+
+          {singleSignOn ? (
+            <button
+              id="login-oidc-start"
+              type="button"
+              onClick={() => {
+                setSingleSignOnBusy(true);
+                window.location.assign(
+                  singleSignOnStartUrl({ return_to: redirectTarget }),
+                );
+              }}
+              disabled={anySubmitting}
+              className={AUTH_SECONDARY_BUTTON_CLASS}
+            >
+              {singleSignOnBusy ? (
+                <LoadingMark className="h-4 w-4" />
+              ) : (
+                <KeyRound className="h-4 w-4" aria-hidden="true" />
+              )}
+              {t("sso.signInWith", { name: singleSignOn.displayName })}
             </button>
           ) : null}
 

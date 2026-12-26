@@ -6,7 +6,7 @@
 //! beside its complete count, and paths are converted from their stored
 //! encoding to the real filesystem spelling on the way out.
 
-use async_graphql::ID;
+use graphql_turbo::ID;
 use scryer_application::AppError;
 use scryer_application::location::asset_listing::{
     DeduplicatedAsset, LocationOperationAssetListing, RenamedAsset, TitleAssetListing,
@@ -98,7 +98,7 @@ pub fn from_location_transfer_title_outcome(
     let (refusal_reason, refusal_facts) = match outcome.refusal {
         Some(refusal) => {
             let facts = (!refusal.facts.is_empty()).then(|| {
-                async_graphql::Json(serde_json::Value::Object(
+                graphql_turbo::Json(serde_json::Value::Object(
                     refusal
                         .facts
                         .into_iter()
@@ -636,8 +636,10 @@ fn from_merge_summary(summary: &MergePreviewSummary) -> LocationMergePreviewPayl
                 file_id: ID::from(block.file_id.clone()),
                 file_name: block.file_name.clone(),
                 quality_profile_key: block.profile_slot.as_str().to_string(),
-                reason_code: scryer_application::error_reasons::location::MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION
-                    .to_string(),
+                reason_code:
+                    scryer_application::LocationReason::MergeQualityProfileNotOnDestination
+                        .code()
+                        .to_string(),
             })
             .collect(),
     }

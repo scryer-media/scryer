@@ -3,9 +3,10 @@ use std::io::Read;
 use std::sync::{Arc, LazyLock, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
+use crate::http_body::HttpBody;
+use bytes::Bytes;
 use glob::Pattern;
 use quick_xml::events::Event;
-use quick_xml::{Reader, XmlVersion};
 use reqwest::blocking::Client;
 use reqwest::{Method, StatusCode};
 use scryer_application::{
@@ -30,10 +31,23 @@ type HostResult<T> = Result<T, HostHttpError>;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum HostHttpErrorKind {
     ForbiddenOrigin,
+    /// The URL, method or headers do not make a request.
     InvalidRequest,
+    /// The request is larger than the host sends for a guest.
+    RequestTooLarge,
+    /// The proxy or challenge solver assigned to this plugin cannot carry the
+    /// request now: it is disabled, or it only takes GET requests.
+    RouteUnavailable,
+    /// The server redirected too often, or to something that is no URL.
+    RedirectFailed,
     Timeout,
     ResponseTooLarge,
+    /// A request limit the operator set refused it.
     QuotaRefused,
+    /// The operation this request belongs to was stopped.
+    Cancelled,
+    /// Too many requests are in flight.
+    Capacity,
     Transport,
 }
 
@@ -252,9 +266,19 @@ pub(crate) struct PluginHttpRequest {
     pub(crate) headers: BTreeMap<String, String>,
 }
 
+/// One answered request.
+#[derive(Debug)]
+pub(crate) struct PluginHttpResponse {
+    pub(crate) status: u16,
+    pub(crate) headers: BTreeMap<String, String>,
+    pub(crate) body: Bytes,
+}
+
 #[derive(Clone, Default)]
 struct PluginHttpLastResponse {
+    #[cfg(test)]
     status_code: u16,
+    #[cfg(test)]
     headers: BTreeMap<String, String>,
     rate_limit_message: Option<String>,
 }
@@ -262,9 +286,11 @@ struct PluginHttpLastResponse {
 struct PluginHttpWork {
     plugin_id: String,
     request: PluginHttpRequest,
-    body: Option<Vec<u8>>,
+    body: Option<HttpBody>,
     timeout: Duration,
-    response: mpsc::SyncSender<HostResult<Vec<u8>>>,
+    /// Tightens the host's own bound for this response.
+    max_response_bytes: Option<u64>,
+    response: mpsc::SyncSender<HostResult<PluginHttpResponse>>,
 }
 
 #[derive(Default)]
@@ -331,7 +357,7 @@ pub(crate) struct ProxyPolicy {
 struct ProxiedHttpResponse {
     status_code: u16,
     headers: BTreeMap<String, String>,
-    body: Vec<u8>,
+    body: Bytes,
     captured_response: CapturedIndexerHttpResponse,
     terminal_error: Option<String>,
 }
@@ -554,13 +580,37 @@ impl PluginHttpHost {
         }
     }
 
+    /// The largest response body this host reads for its plugin.
+    pub(crate) fn max_response_bytes(&self) -> u64 {
+        self.state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .max_http_response_bytes
+            .unwrap_or(DEFAULT_MAX_HTTP_RESPONSE_BYTES)
+    }
+
+    #[cfg(test)]
     pub(crate) fn request(
         &self,
         plugin_id: &str,
         request: PluginHttpRequest,
-        body: Option<Vec<u8>>,
+        body: Option<HttpBody>,
         timeout: Duration,
-    ) -> HostResult<Vec<u8>> {
+    ) -> HostResult<Bytes> {
+        self.exchange(plugin_id, request, body, timeout, None)
+            .map(|response| response.body)
+    }
+
+    /// Send one request and return its answer. `max_response_bytes` can only
+    /// tighten the host's own bound.
+    pub(crate) fn exchange(
+        &self,
+        plugin_id: &str,
+        request: PluginHttpRequest,
+        body: Option<HttpBody>,
+        timeout: Duration,
+        max_response_bytes: Option<u64>,
+    ) -> HostResult<PluginHttpResponse> {
         let worker_key = plugin_http_request_client_key(&request.url)?;
         let allowed_hosts = self
             .state
@@ -577,6 +627,7 @@ impl PluginHttpHost {
                 request,
                 body,
                 timeout,
+                max_response_bytes,
                 response: response_sender,
             })
             .map_err(|_| {
@@ -721,6 +772,7 @@ impl PluginHttpHost {
                         request,
                         body,
                         timeout,
+                        max_response_bytes,
                         response,
                     } = work;
                     match std::thread::Builder::new()
@@ -733,6 +785,7 @@ impl PluginHttpHost {
                                 request,
                                 body,
                                 timeout,
+                                max_response_bytes,
                             );
                             let _ = response.send(result);
                         }) {
@@ -772,9 +825,10 @@ impl PluginHttpHost {
         worker_runtime: &Arc<Mutex<PluginHttpWorkerRuntime>>,
         plugin_id: &str,
         request: PluginHttpRequest,
-        body: Option<Vec<u8>>,
+        body: Option<HttpBody>,
         timeout: Duration,
-    ) -> HostResult<Vec<u8>> {
+        max_response_bytes: Option<u64>,
+    ) -> HostResult<PluginHttpResponse> {
         let (
             runtime,
             allowed_hosts,
@@ -798,6 +852,10 @@ impl PluginHttpHost {
                 host_state.max_http_response_bytes,
             )
         };
+
+        let max_http_response_bytes = max_response_bytes.map_or(max_http_response_bytes, |max| {
+            Some(max.min(max_http_response_bytes.unwrap_or(DEFAULT_MAX_HTTP_RESPONSE_BYTES)))
+        });
 
         enforce_allowed_hosts(allowed_hosts.as_deref(), &request.url)?;
 
@@ -837,10 +895,11 @@ impl PluginHttpHost {
             .map(|policy| &policy.config)
             .or(solver_route);
 
+        let driver = StreamDriver::for_body(body.as_ref())?;
         let request_client = if let Some(egress_config) = egress_config {
             if !egress_config.is_enabled {
                 return Err(HostHttpError::new(
-                    HostHttpErrorKind::InvalidRequest,
+                    HostHttpErrorKind::RouteUnavailable,
                     format!("Proxy {} is disabled.", egress_config.name.trim()),
                 ));
             }
@@ -851,26 +910,35 @@ impl PluginHttpHost {
             // explicitly routed this indexer through a proxy they configured.
             scryer_outbound_http::validate_operator_http_url(&request.url, "plugin HTTP")
                 .map_err(HostHttpError::from)?;
-            worker_runtime
-                .lock()
-                .map_err(|error| format!("plugin HTTP worker runtime lock poisoned: {error}"))?
-                .transport_proxy_client(&runtime, egress_config, allowed_hosts.clone())?
+            match &driver {
+                Some(driver) => {
+                    driver.transport_proxy_client(&runtime, egress_config, allowed_hosts.clone())?
+                }
+                None => worker_runtime
+                    .lock()
+                    .map_err(|error| format!("plugin HTTP worker runtime lock poisoned: {error}"))?
+                    .transport_proxy_client(&runtime, egress_config, allowed_hosts.clone())
+                    .map(EgressClient::Blocking)?,
+            }
         } else {
             // The allowlist is the primary boundary; the guarded, DNS-pinned
             // client is the second layer that keeps a declared host from
             // reaching link-local / cloud-metadata space.
-            worker_runtime
-                .lock()
-                .map_err(|error| format!("plugin HTTP worker runtime lock poisoned: {error}"))?
-                .pinned_request_client(&runtime, &request.url, &egress_policy)
-                .inspect_err(|error| {
-                    tracing::warn!(
-                        plugin = plugin_id,
-                        url = %solver::sanitized_url_for_log(&request.url),
-                        error = %error,
-                        "plugin HTTP destination rejected"
-                    );
-                })?
+            pinned_egress_client(
+                driver.as_ref(),
+                &runtime,
+                worker_runtime,
+                &request.url,
+                &egress_policy,
+            )
+            .inspect_err(|error| {
+                tracing::warn!(
+                    plugin = plugin_id,
+                    url = %solver::sanitized_url_for_log(&request.url),
+                    error = %error,
+                    "plugin HTTP destination rejected"
+                );
+            })?
         };
         let started_at = Instant::now();
         let request_is_get = request
@@ -889,13 +957,20 @@ impl PluginHttpHost {
                     .session_headers(&solver::solved_session_scope(&policy.config), &request.url)
             });
         let tally = Self::request_tally(state);
-        let redirect_context = DirectPluginRedirects {
-            runtime: &runtime,
-            worker_runtime,
+        let redirects = PluginRedirects {
             allowed_hosts: allowed_hosts.as_deref(),
-            egress_policy: &egress_policy,
+            route: if egress_config.is_some() {
+                RedirectRoute::Proxied(&request_client)
+            } else {
+                RedirectRoute::Direct {
+                    driver: driver.as_ref(),
+                    runtime: &runtime,
+                    worker_runtime,
+                    egress_policy: &egress_policy,
+                }
+            },
         };
-        let redirects = egress_config.is_none().then_some(&redirect_context);
+        let redirects = Some(&redirects);
         let response = execute_request_with_extra_headers(
             &request_client,
             &request,
@@ -914,7 +989,7 @@ impl PluginHttpHost {
         let status_code = status.as_u16();
         let headers = response_headers(&response);
         let captured_headers = captured_response_headers(&response);
-        let direct_body = read_response_body(response, max_http_response_bytes)?;
+        let direct_body = Bytes::from(read_response_body(response, max_http_response_bytes)?);
         let captured = CapturedIndexerHttpResponse {
             status: status_code,
             headers: captured_headers,
@@ -928,7 +1003,8 @@ impl PluginHttpHost {
         if status == StatusCode::TOO_MANY_REQUESTS {
             let response_bytes = direct_body.len();
             let rate_limit_message = direct_rate_limit_message(&headers, &direct_body);
-            Self::store_last_response(state, plugin_id, status_code, headers)?;
+            #[cfg(test)]
+            Self::store_last_response(state, plugin_id, status_code, headers.clone())?;
             Self::store_rate_limit_message(state, plugin_id, rate_limit_message)?;
             tracing::debug!(
                 plugin_id,
@@ -937,7 +1013,11 @@ impl PluginHttpHost {
                 response_bytes,
                 "plugin HTTP request skipped proxy after direct rate limit"
             );
-            return Ok(direct_body);
+            return Ok(PluginHttpResponse {
+                status: status_code,
+                headers,
+                body: direct_body,
+            });
         }
 
         if let Some(policy) = proxy_policy
@@ -948,7 +1028,7 @@ impl PluginHttpHost {
             let method = request.method.as_deref().unwrap_or("GET");
             if !method.eq_ignore_ascii_case("GET") {
                 return Err(HostHttpError::new(
-                    HostHttpErrorKind::InvalidRequest,
+                    HostHttpErrorKind::RouteUnavailable,
                     format!(
                         "proxy only supports GET challenge solving for plugin HTTP requests; got {method}"
                     ),
@@ -1012,7 +1092,13 @@ impl PluginHttpHost {
             };
             let response_bytes = solved.body.len();
             Self::capture_indexer_response(state, solved.captured_response.clone());
-            Self::store_last_response(state, plugin_id, solved.status_code, solved.headers)?;
+            #[cfg(test)]
+            Self::store_last_response(
+                state,
+                plugin_id,
+                solved.status_code,
+                solved.headers.clone(),
+            )?;
             tracing::debug!(
                 plugin_id,
                 proxy_consumer_id = policy.consumer_id.as_str(),
@@ -1025,11 +1111,16 @@ impl PluginHttpHost {
             if let Some(error) = solved.terminal_error {
                 return Err(error.into());
             }
-            return Ok(solved.body);
+            return Ok(PluginHttpResponse {
+                status: solved.status_code,
+                headers: solved.headers,
+                body: solved.body,
+            });
         }
 
         let response_bytes = direct_body.len();
-        Self::store_last_response(state, plugin_id, status_code, headers)?;
+        #[cfg(test)]
+        Self::store_last_response(state, plugin_id, status_code, headers.clone())?;
         tracing::debug!(
             plugin_id,
             status = status_code,
@@ -1037,11 +1128,16 @@ impl PluginHttpHost {
             response_bytes,
             "plugin HTTP request completed"
         );
-        // Every status keeps its body: a plugin reads the status separately,
-        // and an error body is often the only account of what went wrong.
-        Ok(direct_body)
+        // Every status keeps its body: an error body is often the only account
+        // of what went wrong.
+        Ok(PluginHttpResponse {
+            status: status_code,
+            headers,
+            body: direct_body,
+        })
     }
 
+    #[cfg(test)]
     pub(crate) fn status_code(&self, plugin_id: &str) -> HostResult<u16> {
         let host_state = self
             .state
@@ -1053,6 +1149,7 @@ impl PluginHttpHost {
             .map_or_default(|response| response.status_code))
     }
 
+    #[cfg(test)]
     pub(crate) fn headers(&self, plugin_id: &str) -> HostResult<Option<BTreeMap<String, String>>> {
         let host_state = self
             .state
@@ -1237,6 +1334,8 @@ impl PluginHttpHost {
         Ok(())
     }
 
+    /// For the tests that ask a host what it last received.
+    #[cfg(test)]
     fn store_last_response(
         state: &Arc<Mutex<PluginHttpHostState>>,
         plugin_id: &str,
@@ -1340,20 +1439,180 @@ fn merge_cookie_headers(original: Option<&str>, solved: &str) -> Option<String> 
     })
 }
 
-struct DirectPluginRedirects<'a> {
-    runtime: &'a PluginHttpRuntime,
-    worker_runtime: &'a Mutex<PluginHttpWorkerRuntime>,
-    allowed_hosts: Option<&'a [String]>,
-    egress_policy: &'a scryer_outbound_http::PluginEgressPolicy,
+/// The client a request goes out on.
+#[derive(Clone)]
+enum EgressClient {
+    Blocking(Client),
+    /// For a body sent in pieces. The blocking client loses the answer of a
+    /// server that replies before it has read all of such a body.
+    Streaming {
+        client: reqwest::Client,
+        driver: StreamDriver,
+    },
 }
 
-impl DirectPluginRedirects<'_> {
-    fn client_for(&self, url: &str) -> HostResult<Client> {
-        enforce_allowed_hosts(self.allowed_hosts, url)?;
-        self.worker_runtime
+/// Drives the async client from the request's own thread, for one request and
+/// the redirects it follows.
+#[derive(Clone, Debug)]
+struct StreamDriver(Arc<tokio::runtime::Runtime>);
+
+impl StreamDriver {
+    /// A driver when `body` is sent in pieces, and none otherwise.
+    fn for_body(body: Option<&HttpBody>) -> HostResult<Option<Self>> {
+        match body {
+            Some(HttpBody::Pieces(_)) => tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .map(|runtime| Some(Self(Arc::new(runtime))))
+                .map_err(|error| format!("failed to start a plugin HTTP request: {error}").into()),
+            Some(HttpBody::Whole(_)) | None => Ok(None),
+        }
+    }
+
+    fn client(&self, client: reqwest::Client) -> EgressClient {
+        EgressClient::Streaming {
+            client,
+            driver: self.clone(),
+        }
+    }
+
+    /// As [`PluginHttpWorkerRuntime::pinned_request_client`].
+    fn pinned_request_client(
+        &self,
+        runtime: &PluginHttpRuntime,
+        request_url: &str,
+        egress_policy: &scryer_outbound_http::PluginEgressPolicy,
+    ) -> HostResult<EgressClient> {
+        let extra_ca_bundle_pem = runtime.extra_ca_bundle_pem()?;
+        let target = self
+            .0
+            .block_on(
+                scryer_outbound_http::prepare_plugin_http_target_with_extra_ca(
+                    request_url,
+                    &extra_ca_bundle_pem,
+                    "plugin HTTP",
+                    egress_policy,
+                ),
+            )
+            .map_err(HostHttpError::from)?;
+        Ok(self.client(target.client().clone()))
+    }
+
+    /// As [`PluginHttpWorkerRuntime::transport_proxy_client`].
+    fn transport_proxy_client(
+        &self,
+        runtime: &PluginHttpRuntime,
+        config: &scryer_domain::ProxyConfig,
+        allowed_hosts: Option<Vec<String>>,
+    ) -> HostResult<EgressClient> {
+        let extra_ca_bundle_pem = runtime.extra_ca_bundle_pem()?;
+        let client = transport_proxy::transport_proxied_reqwest_client_with_redirect_policy(
+            config,
+            &extra_ca_bundle_pem,
+            plugin_transport_redirect_policy(allowed_hosts),
+        )
+        .inspect_err(|message| {
+            transport_proxy::record_transport_proxy_failure(config, message);
+        })?;
+        Ok(self.client(client))
+    }
+}
+
+/// The client pinned to the origin of `url`, blocking unless `driver` sends the
+/// request.
+fn pinned_egress_client(
+    driver: Option<&StreamDriver>,
+    runtime: &PluginHttpRuntime,
+    worker_runtime: &Mutex<PluginHttpWorkerRuntime>,
+    url: &str,
+    egress_policy: &scryer_outbound_http::PluginEgressPolicy,
+) -> HostResult<EgressClient> {
+    match driver {
+        Some(driver) => driver.pinned_request_client(runtime, url, egress_policy),
+        None => worker_runtime
             .lock()
             .map_err(|error| format!("plugin HTTP worker runtime lock poisoned: {error}"))?
-            .pinned_request_client(self.runtime, url, self.egress_policy)
+            .pinned_request_client(runtime, url, egress_policy)
+            .map(EgressClient::Blocking),
+    }
+}
+
+/// An answer, from whichever client sent the request.
+#[derive(Debug)]
+enum EgressResponse {
+    Blocking(reqwest::blocking::Response),
+    Streaming {
+        response: reqwest::Response,
+        driver: StreamDriver,
+    },
+}
+
+impl EgressResponse {
+    fn status(&self) -> StatusCode {
+        match self {
+            Self::Blocking(response) => response.status(),
+            Self::Streaming { response, .. } => response.status(),
+        }
+    }
+
+    fn headers(&self) -> &reqwest::header::HeaderMap {
+        match self {
+            Self::Blocking(response) => response.headers(),
+            Self::Streaming { response, .. } => response.headers(),
+        }
+    }
+
+    fn url(&self) -> &reqwest::Url {
+        match self {
+            Self::Blocking(response) => response.url(),
+            Self::Streaming { response, .. } => response.url(),
+        }
+    }
+}
+
+/// How the host follows a redirect itself.
+struct PluginRedirects<'a> {
+    allowed_hosts: Option<&'a [String]>,
+    route: RedirectRoute<'a>,
+}
+
+enum RedirectRoute<'a> {
+    /// Each hop gets a client pinned to its own origin.
+    Direct {
+        driver: Option<&'a StreamDriver>,
+        runtime: &'a PluginHttpRuntime,
+        worker_runtime: &'a Mutex<PluginHttpWorkerRuntime>,
+        egress_policy: &'a scryer_outbound_http::PluginEgressPolicy,
+    },
+    /// Every hop goes through the operator's proxy. Its client follows
+    /// redirects under [`plugin_transport_redirect_policy`], except where the
+    /// body has to be sent again and the client cannot rewind it.
+    Proxied(&'a EgressClient),
+}
+
+impl PluginRedirects<'_> {
+    fn follows_for(&self, body: Option<&HttpBody>) -> bool {
+        match self.route {
+            RedirectRoute::Direct { .. } => true,
+            RedirectRoute::Proxied(_) => body.is_some_and(|body| !body.client_can_resend()),
+        }
+    }
+
+    fn client_for(&self, url: &str) -> HostResult<EgressClient> {
+        enforce_allowed_hosts(self.allowed_hosts, url)?;
+        match &self.route {
+            RedirectRoute::Direct {
+                driver,
+                runtime,
+                worker_runtime,
+                egress_policy,
+            } => pinned_egress_client(*driver, runtime, worker_runtime, url, egress_policy),
+            RedirectRoute::Proxied(client) => {
+                scryer_outbound_http::validate_operator_http_url(url, "plugin HTTP")
+                    .map_err(HostHttpError::from)?;
+                Ok((*client).clone())
+            }
+        }
     }
 }
 
@@ -1375,18 +1634,18 @@ const CROSS_ORIGIN_REDIRECT_STRIPPED_HEADERS: &[&str] = &[
     reason = "the shared dispatch boundary carries request, proxy, redirect and accounting context explicitly"
 )]
 fn execute_request_with_extra_headers(
-    client: &Client,
+    client: &EgressClient,
     request: &PluginHttpRequest,
-    body: Option<Vec<u8>>,
+    body: Option<HttpBody>,
     timeout: Option<Duration>,
     extra_headers: &[(String, String)],
     destination_cooldown_key: Option<&scryer_outbound_http::DestinationKey>,
     transport_proxy_config: Option<&scryer_domain::ProxyConfig>,
     tally: Option<&IndexerRequestTally>,
-    redirects: Option<&DirectPluginRedirects<'_>>,
-) -> HostResult<reqwest::blocking::Response> {
+    redirects: Option<&PluginRedirects<'_>>,
+) -> HostResult<EgressResponse> {
     let deadline = timeout.map(|timeout| Instant::now() + timeout);
-    let Some(redirects) = redirects else {
+    let Some(redirects) = redirects.filter(|redirects| redirects.follows_for(body.as_ref())) else {
         return execute_single_request_with_extra_headers(
             client,
             request,
@@ -1411,7 +1670,7 @@ fn execute_request_with_extra_headers(
             deadline,
             &extra_headers,
             destination_cooldown_key,
-            None,
+            transport_proxy_config,
             tally,
         )?;
         let status = response.status();
@@ -1423,7 +1682,7 @@ fn execute_request_with_extra_headers(
         };
         if hops >= scryer_outbound_http::DEFAULT_TRUSTED_REDIRECT_HOPS {
             return Err(HostHttpError::new(
-                HostHttpErrorKind::InvalidRequest,
+                HostHttpErrorKind::RedirectFailed,
                 "plugin HTTP redirect limit exceeded",
             ));
         }
@@ -1433,7 +1692,7 @@ fn execute_request_with_extra_headers(
             .and_then(|location| response.url().join(location).ok())
             .ok_or_else(|| {
                 HostHttpError::new(
-                    HostHttpErrorKind::InvalidRequest,
+                    HostHttpErrorKind::RedirectFailed,
                     "plugin HTTP redirect location is invalid",
                 )
             })?;
@@ -1501,9 +1760,9 @@ fn execute_request_with_extra_headers(
     reason = "the shared dispatch boundary carries request, proxy, and accounting context explicitly"
 )]
 fn execute_single_request_with_extra_headers(
-    client: &Client,
+    client: &EgressClient,
     request: &PluginHttpRequest,
-    body: Option<Vec<u8>>,
+    body: Option<HttpBody>,
     deadline: Option<Instant>,
     extra_headers: &[(String, String)],
     destination_cooldown_key: Option<&scryer_outbound_http::DestinationKey>,
@@ -1512,7 +1771,7 @@ fn execute_single_request_with_extra_headers(
     // as "the proxy is unreachable" rather than "the indexer is down".
     transport_proxy_config: Option<&scryer_domain::ProxyConfig>,
     tally: Option<&IndexerRequestTally>,
-) -> HostResult<reqwest::blocking::Response> {
+) -> HostResult<EgressResponse> {
     let method = Method::from_bytes(
         request
             .method
@@ -1540,7 +1799,7 @@ fn execute_single_request_with_extra_headers(
     let merged_cookie =
         solved_cookie.and_then(|solved| merge_cookie_headers(original_cookie, solved));
 
-    let mut builder = client.request(method, &request.url);
+    let mut headers = Vec::with_capacity(request.headers.len() + extra_headers.len());
     for (name, value) in &request.headers {
         // Solver-session headers replace matching plugin headers, except Cookie:
         // preserve unrelated indexer cookies and overlay solved cookie names.
@@ -1550,19 +1809,16 @@ fn execute_single_request_with_extra_headers(
         {
             continue;
         }
-        builder = builder.header(name, value);
+        headers.push((name.as_str(), value.as_str()));
     }
     for (name, value) in extra_headers {
         if name.eq_ignore_ascii_case("cookie") {
             if let Some(value) = merged_cookie.as_deref() {
-                builder = builder.header(name, value);
+                headers.push((name.as_str(), value));
             }
         } else {
-            builder = builder.header(name, value);
+            headers.push((name.as_str(), value.as_str()));
         }
-    }
-    if let Some(body) = body {
-        builder = builder.body(body);
     }
 
     // Only indexer adapters give their host a destination cooldown key, and it
@@ -1581,22 +1837,70 @@ fn execute_single_request_with_extra_headers(
         }
         Ok(())
     };
-    let result = match deadline {
-        Some(deadline) => scryer_outbound_http::send_blocking_reqwest_request_with_cooldown_policy_until_and_dispatch_observer(
-            &registry,
-            builder,
-            Some(deadline.saturating_duration_since(Instant::now())),
-            destination_cooldown_key.cloned(),
-            deadline,
-            observe_dispatch,
-        ),
-        None => scryer_outbound_http::send_blocking_reqwest_request_with_cooldown_policy_and_dispatch_observer(
-            &registry,
-            builder,
-            None,
-            destination_cooldown_key.cloned(),
-            observe_dispatch,
-        ),
+    let budget = deadline.map(|deadline| deadline.saturating_duration_since(Instant::now()));
+    let result = match client {
+        EgressClient::Blocking(client) => {
+            let mut builder = client.request(method, &request.url);
+            for (name, value) in headers {
+                builder = builder.header(name, value);
+            }
+            match body {
+                Some(HttpBody::Whole(bytes)) => builder = builder.body(bytes),
+                Some(HttpBody::Pieces(_)) => {
+                    return Err(HostHttpError::new(
+                        HostHttpErrorKind::Transport,
+                        "a body in pieces needs the streaming client",
+                    ));
+                }
+                None => {}
+            }
+            match deadline {
+                Some(deadline) => scryer_outbound_http::send_blocking_reqwest_request_with_cooldown_policy_until_and_dispatch_observer(
+                    &registry,
+                    builder,
+                    budget,
+                    destination_cooldown_key.cloned(),
+                    deadline,
+                    observe_dispatch,
+                ),
+                None => scryer_outbound_http::send_blocking_reqwest_request_with_cooldown_policy_and_dispatch_observer(
+                    &registry,
+                    builder,
+                    None,
+                    destination_cooldown_key.cloned(),
+                    observe_dispatch,
+                ),
+            }
+            .map(EgressResponse::Blocking)
+        }
+        EgressClient::Streaming { client, driver } => {
+            let mut builder = client.request(method, &request.url);
+            for (name, value) in headers {
+                builder = builder.header(name, value);
+            }
+            match body {
+                Some(HttpBody::Whole(bytes)) => builder = builder.body(bytes),
+                Some(HttpBody::Pieces(pieces)) => {
+                    builder = builder
+                        .header(reqwest::header::CONTENT_LENGTH, pieces.length())
+                        .body(pieces.into_client_body());
+                }
+                None => {}
+            }
+            scryer_outbound_http::send_reqwest_request_on_runtime_with_cooldown_policy_and_dispatch_observer(
+                &driver.0,
+                &registry,
+                builder,
+                budget,
+                destination_cooldown_key.cloned(),
+                deadline,
+                observe_dispatch,
+            )
+            .map(|response| EgressResponse::Streaming {
+                response,
+                driver: driver.clone(),
+            })
+        }
     };
 
     if let Some(tally) = tally {
@@ -1657,7 +1961,7 @@ fn execute_single_request_with_extra_headers(
     })
 }
 
-fn response_headers(response: &reqwest::blocking::Response) -> BTreeMap<String, String> {
+fn response_headers(response: &EgressResponse) -> BTreeMap<String, String> {
     let mut headers = BTreeMap::new();
     for (name, value) in response.headers() {
         if let Ok(value) = value.to_str() {
@@ -1667,9 +1971,7 @@ fn response_headers(response: &reqwest::blocking::Response) -> BTreeMap<String, 
     headers
 }
 
-fn captured_response_headers(
-    response: &reqwest::blocking::Response,
-) -> Vec<CapturedIndexerHttpHeader> {
+fn captured_response_headers(response: &EgressResponse) -> Vec<CapturedIndexerHttpHeader> {
     response
         .headers()
         .iter()
@@ -1709,11 +2011,11 @@ fn direct_rate_limit_message(headers: &BTreeMap<String, String>, body: &[u8]) ->
 fn prowlarr_xml_error_description(body: &[u8]) -> Option<String> {
     // Prowlarr's NewznabController::CreateErrorXML emits an XML declaration followed by
     // one root element: <error code="429" description="..." />.
-    let mut reader = Reader::from_reader(body);
-    reader.config_mut().trim_text(true);
-    let mut buffer = Vec::new();
+    // The body is the bounded reply already read; the reader stops at the
+    // first element.
+    let mut reader = scryer_codec::xml::reader(body);
     loop {
-        match reader.read_event_into(&mut buffer).ok()? {
+        match reader.read_event().ok()? {
             Event::Start(element) | Event::Empty(element) => {
                 if element.name().as_ref() != "error" {
                     return None;
@@ -1723,8 +2025,7 @@ fn prowlarr_xml_error_description(body: &[u8]) -> Option<String> {
                 let mut description = None;
                 for attribute in element.attributes() {
                     let attribute = attribute.ok()?;
-                    let value = attribute
-                        .normalized_value(XmlVersion::Explicit1_0)
+                    let value = scryer_codec::xml::attr_value(&attribute)
                         .ok()?
                         .trim()
                         .to_string();
@@ -1742,32 +2043,71 @@ fn prowlarr_xml_error_description(body: &[u8]) -> Option<String> {
             Event::Eof => return None,
             _ => {}
         }
-        buffer.clear();
     }
 }
 
 fn read_response_body(
-    response: reqwest::blocking::Response,
+    response: EgressResponse,
     max_http_response_bytes: Option<u64>,
 ) -> HostResult<Vec<u8>> {
-    let mut body = Vec::new();
     let max = max_http_response_bytes.unwrap_or(DEFAULT_MAX_HTTP_RESPONSE_BYTES);
-    response
-        .take(max + 1)
-        .read_to_end(&mut body)
-        .map_err(|error| error.to_string())?;
-    if body.len() > max as usize {
-        return Err(HostHttpError::new(
+    let too_large = || {
+        HostHttpError::new(
             HostHttpErrorKind::ResponseTooLarge,
             format!("HTTP response exceeds the configured maximum number of bytes: {max}"),
-        ));
+        )
+    };
+    match response {
+        EgressResponse::Blocking(response) => {
+            let declared = response.content_length();
+            if declared.is_some_and(|length| length > max) {
+                return Err(too_large());
+            }
+            read_blocking_body(response, declared, max)
+                .map_err(|error| error.to_string())?
+                .ok_or_else(too_large)
+        }
+        EgressResponse::Streaming { response, driver } => {
+            let limit = usize::try_from(max).unwrap_or(usize::MAX);
+            driver
+                .0
+                .block_on(scryer_outbound_http::read_body_bounded(response, limit))
+                .map_err(|error| match error {
+                    scryer_outbound_http::BoundedBodyError::TooLarge { .. } => too_large(),
+                    scryer_outbound_http::BoundedBodyError::Read(error) => error.to_string().into(),
+                })
+        }
     }
-    Ok(body)
+}
+
+/// Reads a body whole without a runtime, in buffers that grow as
+/// [`scryer_outbound_http::read_body_bounded`] grows them. `None` when it passes
+/// `max` bytes.
+fn read_blocking_body(
+    mut reader: impl Read,
+    declared: Option<u64>,
+    max: u64,
+) -> std::io::Result<Option<Vec<u8>>> {
+    let mut body = Vec::new();
+    let mut piece = [0u8; 16 * 1024];
+    loop {
+        let read = match reader.read(&mut piece) {
+            Ok(0) => return Ok(Some(body)),
+            Ok(read) => read,
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(error) => return Err(error),
+        };
+        if (body.len() as u64).saturating_add(read as u64) > max {
+            return Ok(None);
+        }
+        let piece = piece.get(..read).unwrap_or_default();
+        scryer_outbound_http::append_body_piece(&mut body, piece, declared);
+    }
 }
 
 #[derive(Default)]
 struct ChallengeSolverRequestOptions<'a> {
-    original_body: Option<Vec<u8>>,
+    original_body: Option<HttpBody>,
     original_timeout: Option<Duration>,
     max_http_response_bytes: Option<u64>,
     destination_cooldown_key: Option<&'a scryer_outbound_http::DestinationKey>,
@@ -1775,7 +2115,7 @@ struct ChallengeSolverRequestOptions<'a> {
     /// two requests, and both are counted: the solver fetches the indexer URL
     /// itself, API key and all, and then we replay the request ourselves.
     tally: Option<&'a IndexerRequestTally>,
-    redirects: Option<&'a DirectPluginRedirects<'a>>,
+    redirects: Option<&'a PluginRedirects<'a>>,
     /// The route the solver is reached through, when it has one. The replay
     /// then goes through it as well; `request_client` already dials it.
     replay_route: Option<&'a scryer_domain::ProxyConfig>,
@@ -1783,7 +2123,7 @@ struct ChallengeSolverRequestOptions<'a> {
 
 fn execute_challenge_solver_request(
     proxy_client: &Client,
-    request_client: &Client,
+    request_client: &EgressClient,
     policy: &ProxyPolicy,
     request: &PluginHttpRequest,
     options: ChallengeSolverRequestOptions<'_>,
@@ -1799,7 +2139,7 @@ fn execute_challenge_solver_request(
     } = options;
     if !policy.config.is_enabled {
         return Err(HostHttpError::new(
-            HostHttpErrorKind::InvalidRequest,
+            HostHttpErrorKind::RouteUnavailable,
             format!("Proxy {} is disabled.", policy.config.name.trim()),
         ));
     }
@@ -1912,8 +2252,9 @@ fn execute_challenge_solver_request(
         ));
     }
 
-    let response_body = read_response_body(response, max_http_response_bytes)?;
-    let solution = solver::parse_solver_solution(&response_body).map_err(|error| {
+    let response_body =
+        read_response_body(EgressResponse::Blocking(response), max_http_response_bytes)?;
+    let mut solution = solver::parse_solver_solution(&response_body).map_err(|error| {
         HostHttpError::solver(HostHttpErrorKind::Transport, error.message(provider))
     })?;
 
@@ -1928,7 +2269,7 @@ fn execute_challenge_solver_request(
         });
     }
     let solved_final_url = solution.url.as_deref().map(solver::sanitized_url_for_log);
-    let solved_body = solution.response.clone().unwrap_or_default().into_bytes();
+    let solved_body = Bytes::from(solution.response.take().unwrap_or_default());
     let headers = solver::safe_solution_response_headers(solution.headers.as_ref());
     let solved_response = |terminal_error| ProxiedHttpResponse {
         status_code: solution_status,
@@ -2010,7 +2351,7 @@ fn execute_challenge_solver_request(
         let status = retry.status();
         let headers = response_headers(&retry);
         let captured_headers = captured_response_headers(&retry);
-        let body = read_response_body(retry, max_http_response_bytes)?;
+        let body = Bytes::from(read_response_body(retry, max_http_response_bytes)?);
         if let Some(tally) = tally {
             tally.note_response(&CapturedIndexerHttpResponse {
                 status: status.as_u16(),
@@ -2208,7 +2549,7 @@ mod tests {
         .expect("blocking task should join")
         .expect("the proxied request should succeed");
 
-        assert_eq!(body, b"<rss>through the proxy</rss>");
+        assert_eq!(body.as_ref(), b"<rss>through the proxy</rss>");
         let seen = proxy.request_lines();
         assert_eq!(
             seen.len(),
@@ -2302,7 +2643,7 @@ mod tests {
         .expect("redirect request must finish")
         .expect("blocking request must join")
         .expect("redirected feed must be readable");
-        assert_eq!(result.0, b"<rss><channel/></rss>");
+        assert_eq!(result.0.as_ref(), b"<rss><channel/></rss>");
         assert_eq!(result.1, 200);
         assert_eq!(
             result.2.unwrap().get("content-type").map(String::as_str),
@@ -2455,7 +2796,7 @@ mod tests {
                             method: Some(method.into()),
                             headers: BTreeMap::from([("Content-Type".into(), "text/plain".into())]),
                         },
-                        Some(b"fixture".to_vec()),
+                        Some(Bytes::from_static(b"fixture").into()),
                         Duration::from_secs(30),
                     )
                 }),
@@ -2464,7 +2805,7 @@ mod tests {
             .expect("redirect request must finish")
             .expect("blocking request must join")
             .expect("redirected request must succeed");
-            assert_eq!(body, b"ok", "{status}");
+            assert_eq!(body.as_ref(), b"ok", "{status}");
             let requests = origin.received_requests().await.unwrap();
             assert_eq!(requests.len(), 2, "{status}");
             assert_eq!(requests[1].method.as_str(), expected_method, "{status}");
@@ -2474,6 +2815,184 @@ mod tests {
                 !expected_body.is_empty(),
                 "{status}"
             );
+        }
+    }
+
+    /// What [`pieced_body`] puts on the wire.
+    const PIECED_BODY: &[u8] = b"{\"metainfo\":\"dG9ycmVudA==\"}";
+
+    /// A body the HTTP client cannot rewind.
+    fn pieced_body() -> Option<HttpBody> {
+        use crate::http_body::BodyPiece;
+
+        HttpBody::from_pieces(vec![
+            BodyPiece::Raw(Bytes::from_static(b"{\"metainfo\":\"")),
+            BodyPiece::Base64(Bytes::from_static(b"torrent")),
+            BodyPiece::Raw(Bytes::from_static(b"\"}")),
+        ])
+    }
+
+    /// A pieced body is sent again from its first byte when a redirect keeps
+    /// it, whether the host or the operator's proxy carries the request, and
+    /// the destination is checked before either.
+    #[tokio::test]
+    async fn redirects_resend_a_pieced_body_direct_and_proxied() {
+        use wiremock::{Mock, MockServer, ResponseTemplate, matchers::path};
+
+        for proxied in [false, true] {
+            for (status, destination, expected) in [
+                (307, "/final", Some(("POST", PIECED_BODY))),
+                (308, "/final", Some(("POST", PIECED_BODY))),
+                (303, "/final", Some(("GET", b"".as_slice()))),
+                (307, "http://outside.example/final", None),
+            ] {
+                let case = format!("proxied={proxied} {status} {destination}");
+                let server = MockServer::start().await;
+                Mock::given(path("/start"))
+                    .respond_with(
+                        ResponseTemplate::new(status).insert_header("Location", destination),
+                    )
+                    .mount(&server)
+                    .await;
+                Mock::given(path("/final"))
+                    .respond_with(ResponseTemplate::new(200).set_body_string("ok"))
+                    .mount(&server)
+                    .await;
+                let (policy, base) = if proxied {
+                    let policy = transport_proxy_policy(
+                        scryer_domain::ProxyProviderType::Http,
+                        server.uri(),
+                    );
+                    (Some(policy), "http://client.example".to_string())
+                } else {
+                    (None, server.uri())
+                };
+                let result = tokio::task::spawn_blocking(move || {
+                    let host = PluginHttpHost::new(
+                        vec!["127.0.0.1".into(), "client.example".into()],
+                        scryer_outbound_http::PluginEgressPolicy::default(),
+                        policy,
+                        None,
+                        Some(64 * 1024),
+                    );
+                    host.request(
+                        "download-client",
+                        PluginHttpRequest {
+                            url: format!("{base}/start"),
+                            method: Some("POST".into()),
+                            headers: BTreeMap::new(),
+                        },
+                        pieced_body(),
+                        Duration::from_secs(30),
+                    )
+                })
+                .await
+                .expect("blocking request must join");
+                let requests = server.received_requests().await.expect("recorded requests");
+                assert_eq!(requests[0].body, PIECED_BODY, "{case}");
+                assert_eq!(
+                    requests[0]
+                        .headers
+                        .get("content-length")
+                        .and_then(|value| value.to_str().ok()),
+                    Some("27"),
+                    "{case}"
+                );
+                let Some((method, body)) = expected else {
+                    assert!(result.is_err(), "{case}: {result:?}");
+                    assert_eq!(requests.len(), 1, "{case}");
+                    continue;
+                };
+                assert_eq!(
+                    result.expect("a followed redirect").as_ref(),
+                    b"ok",
+                    "{case}"
+                );
+                assert_eq!(requests.len(), 2, "{case}");
+                assert_eq!(requests[1].method.as_str(), method, "{case}");
+                assert_eq!(requests[1].body, body, "{case}");
+            }
+        }
+    }
+
+    /// Answers from the request head alone, says the connection ends there,
+    /// and then drops what else arrives without replying again.
+    async fn early_answer_server(status_line: &'static str, body: &'static str) -> String {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind the fixture server");
+        let address = listener.local_addr().expect("fixture address");
+        tokio::spawn(async move {
+            while let Ok((mut stream, _)) = listener.accept().await {
+                let mut head = Vec::new();
+                while !head.windows(4).any(|window| window == b"\r\n\r\n") {
+                    match stream.read_buf(&mut head).await {
+                        Ok(0) | Err(_) => break,
+                        Ok(_) => {}
+                    }
+                }
+                let answer = format!(
+                    "HTTP/1.1 {status_line}\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = stream.write_all(answer.as_bytes()).await;
+                let _ = stream.shutdown().await;
+                let _ = tokio::io::copy(&mut stream, &mut tokio::io::sink()).await;
+            }
+        });
+        format!("http://{address}")
+    }
+
+    /// A server may refuse an upload from its headers. Its status and message
+    /// reach the plugin, whether or not the rest of the body went out, direct
+    /// and through the operator's proxy.
+    #[tokio::test]
+    async fn an_answer_that_precedes_the_whole_pieced_body_is_kept() {
+        use crate::http_body::BodyPiece;
+
+        for proxied in [false, true] {
+            let server = early_answer_server("413 Payload Too Large", "torrent too big").await;
+            let (policy, url) = if proxied {
+                let policy = transport_proxy_policy(scryer_domain::ProxyProviderType::Http, server);
+                (Some(policy), "http://client.example/add".to_string())
+            } else {
+                (None, format!("{server}/add"))
+            };
+            let (status, body) = tokio::task::spawn_blocking(move || {
+                let host = PluginHttpHost::new(
+                    vec!["127.0.0.1".into(), "client.example".into()],
+                    scryer_outbound_http::PluginEgressPolicy::default(),
+                    policy,
+                    None,
+                    Some(64 * 1024),
+                );
+                // More than the connection's buffers hold.
+                let payload = Bytes::from(vec![7u8; 32 * 1024 * 1024]);
+                let body = host.request(
+                    "download-client",
+                    PluginHttpRequest {
+                        url,
+                        method: Some("POST".into()),
+                        headers: BTreeMap::new(),
+                    },
+                    HttpBody::from_pieces(vec![
+                        BodyPiece::Raw(Bytes::from_static(b"torrent=")),
+                        BodyPiece::Raw(payload),
+                    ]),
+                    Duration::from_secs(60),
+                );
+                (host.status_code("download-client"), body)
+            })
+            .await
+            .expect("blocking request must join");
+            assert_eq!(
+                body.expect("the server answered").as_ref(),
+                b"torrent too big",
+                "proxied={proxied}"
+            );
+            assert_eq!(status.expect("a status"), 413, "proxied={proxied}");
         }
     }
 
@@ -2531,7 +3050,7 @@ mod tests {
             .expect("blocking request must join");
             assert_eq!(result.is_ok(), succeeds, "{status}/{max_bytes}: {result:?}");
             if succeeds {
-                assert_eq!(result.unwrap(), b"fixture");
+                assert_eq!(result.unwrap().as_ref(), b"fixture");
                 assert_eq!(last_status.unwrap(), status);
                 assert_eq!(
                     headers
@@ -2891,8 +3410,8 @@ mod tests {
         .await
         .expect("blocking task should join");
 
-        assert_eq!(bodies.0, b"<rss>routed</rss>");
-        assert_eq!(bodies.1, b"<rss>routed</rss>");
+        assert_eq!(bodies.0.as_ref(), b"<rss>routed</rss>");
+        assert_eq!(bodies.1.as_ref(), b"<rss>routed</rss>");
         let seen = route_proxy.requests();
         let lines: Vec<&str> = seen.iter().map(|(line, _)| line.as_str()).collect();
         assert_eq!(seen.len(), 4, "every hop must cross the route: {seen:?}");
@@ -3015,8 +3534,6 @@ mod tests {
     /// resolution to it.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_wireguard_proxy_carries_a_blocking_host_request_through_the_tunnel() {
-        use base64::Engine as _;
-
         let peer = scryer_tunnel::test_support::WireGuardTestPeer::start().await;
         let private_key = scryer_tunnel::test_support::test_client_private_key();
 
@@ -3026,7 +3543,7 @@ mod tests {
         );
         policy.config.id = "wireguard-blocking-host".to_string();
         policy.config.private_key_encrypted =
-            Some(base64::prelude::BASE64_STANDARD.encode(private_key));
+            Some(scryer_codec::base64::STANDARD.encode(private_key));
         policy.config.peer_public_key = Some(scryer_tunnel::public_key_of(
             &scryer_tunnel::test_support::test_peer_private_key(),
         ));
@@ -3221,6 +3738,7 @@ mod tests {
                     headers: BTreeMap::new(),
                 };
                 let client = scryer_outbound_http::blocking_plugin_host_client("")
+                    .map(EgressClient::Blocking)
                     .expect("plugin HTTP client should build");
                 execute_single_request_with_extra_headers(
                     &client,
@@ -3292,7 +3810,7 @@ mod tests {
         CapturedIndexerHttpResponse {
             status: 401,
             headers: Vec::new(),
-            body: b"unauthorized".to_vec(),
+            body: b"unauthorized".to_vec().into(),
         }
     }
 
@@ -3467,13 +3985,36 @@ mod tests {
         assert_eq!(errors.len(), 2);
         assert_eq!(errors[1].response.as_ref().unwrap().status, 200);
         assert_eq!(
-            errors[1].response.as_ref().unwrap().body,
+            errors[1].response.as_ref().unwrap().body.as_ref(),
             b"malformed plugin result"
         );
         assert_eq!(
             errors[1].classification,
             scryer_application::IndexerErrorClassification::Unknown
         );
+    }
+
+    #[test]
+    fn a_blocking_body_is_read_whole_in_a_buffer_of_its_own_size() {
+        const LENGTH: usize = 9 * 1024 * 1024;
+        let content = vec![7u8; LENGTH];
+        let body = read_blocking_body(content.as_slice(), Some(LENGTH as u64), LENGTH as u64)
+            .expect("the body")
+            .expect("within the bound");
+        assert_eq!(body, content);
+        assert_eq!(body.capacity(), LENGTH);
+
+        // A length that was not stated, or stated wrong, changes no content.
+        for declared in [None, Some(3)] {
+            let body = read_blocking_body(&content[..100_000], declared, 100_000)
+                .expect("the body")
+                .expect("within the bound");
+            assert_eq!(body, content[..100_000]);
+        }
+        let over = read_blocking_body(&content[..100_001], None, 100_000).expect("the body");
+        assert_eq!(over, None);
+        let empty = read_blocking_body(&b""[..], Some(0), 0).expect("the body");
+        assert_eq!(empty, Some(Vec::new()));
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -3510,7 +4051,7 @@ mod tests {
                     method: Some("POST".to_string()),
                     headers: BTreeMap::new(),
                 },
-                Some(b"{}".to_vec()),
+                Some(Bytes::from_static(b"{}").into()),
                 Duration::from_secs(30),
             )
             .expect("a 400 is a response, not a host failure");
@@ -3644,7 +4185,7 @@ mod tests {
                     errored_children.push(child);
                     assert!(String::from_utf8_lossy(&body).contains("Indexer Query Limit"));
                 } else {
-                    assert_eq!(body, b"ok");
+                    assert_eq!(body.as_ref(), b"ok");
                 }
             }
             errored_children
@@ -3744,7 +4285,7 @@ mod tests {
                 )
                 .expect("plugin HTTP request should succeed from an async runtime");
 
-            assert_eq!(body, b"ok");
+            assert_eq!(body.as_ref(), b"ok");
         }
     }
 
@@ -3976,7 +4517,7 @@ mod tests {
             .expect("request should answer")
             .expect("blocking task should join")
             .expect("the in-flight request should still succeed");
-        assert_eq!(body, b"served");
+        assert_eq!(body.as_ref(), b"served");
         server.join().expect("fixture server should finish");
     }
 
@@ -4134,8 +4675,9 @@ mod tests {
             move || {
                 let proxy_client =
                     scryer_outbound_http::blocking_proxy_reqwest_client("").expect("proxy client");
-                let request_client =
-                    scryer_outbound_http::blocking_plugin_host_client("").expect("request client");
+                let request_client = EgressClient::Blocking(
+                    scryer_outbound_http::blocking_plugin_host_client("").expect("request client"),
+                );
                 let tally = IndexerRequestTally::new(
                     "indexer-1".to_string(),
                     "Test indexer".to_string(),
@@ -4160,7 +4702,7 @@ mod tests {
         .expect("Trawl plugin solve should succeed");
 
         assert_eq!(solved.status_code, 200);
-        assert_eq!(solved.body, b"<html>Trawl</html>");
+        assert_eq!(solved.body.as_ref(), b"<html>Trawl</html>");
         assert!(solved.headers.is_empty());
         assert_eq!(
             stats.sent(),
@@ -4266,8 +4808,11 @@ mod tests {
             move || {
                 let proxy_client =
                     scryer_outbound_http::blocking_proxy_reqwest_client("").expect("proxy client");
-                let request_client =
-                    scryer_outbound_http::blocking_plugin_host_client("").expect("request client");
+                let body = pieced_body();
+                let request_client = StreamDriver::for_body(body.as_ref())
+                    .expect("stream driver")
+                    .expect("a pieced body has a driver")
+                    .client(scryer_outbound_http::no_redirect_reqwest_client());
                 let tally = IndexerRequestTally::new(
                     "indexer-1".to_string(),
                     "Test indexer".to_string(),
@@ -4282,6 +4827,7 @@ mod tests {
                     ChallengeSolverRequestOptions {
                         max_http_response_bytes: Some(1024 * 1024),
                         tally: Some(&tally),
+                        original_body: body,
                         ..Default::default()
                     },
                 )
@@ -4292,7 +4838,11 @@ mod tests {
         .expect("Byparr session refetch should succeed");
 
         assert_eq!(solved.status_code, 200);
-        assert_eq!(solved.body, b"<rss></rss>");
+        assert_eq!(solved.body.as_ref(), b"<rss></rss>");
+        let requests = server.received_requests().await.expect("recorded requests");
+        let refetch = requests.last().expect("the refetch");
+        assert_eq!(refetch.method.as_str(), "GET");
+        assert_eq!(refetch.body, PIECED_BODY);
         assert_eq!(
             stats.sent(),
             2,
@@ -4373,8 +4923,9 @@ mod tests {
         let result = tokio::task::spawn_blocking(move || {
             let proxy_client =
                 scryer_outbound_http::blocking_proxy_reqwest_client("").expect("proxy client");
-            let request_client =
-                scryer_outbound_http::blocking_plugin_host_client("").expect("request client");
+            let request_client = EgressClient::Blocking(
+                scryer_outbound_http::blocking_plugin_host_client("").expect("request client"),
+            );
             execute_challenge_solver_request(
                 &proxy_client,
                 &request_client,

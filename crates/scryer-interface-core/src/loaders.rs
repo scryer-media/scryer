@@ -18,10 +18,9 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::Duration;
 
-use async_graphql::dataloader::{DataLoader, Loader};
-use async_graphql::runtime::{TokioSpawner, TokioTimer};
+use graphql_turbo::dataloader::{DataLoader, Loader, in_order};
+use graphql_turbo::runtime::{TokioSpawner, TokioTimer};
 use scryer_application::{
     AcquisitionScopeState, AppUseCase, CollectionEpisodeProgressSummary,
     CollectionMediaSizeSummary, EpisodeMediaAvailability, EpisodeMediaSizeSummary,
@@ -33,7 +32,7 @@ use scryer_domain::{Collection, Episode, Library, SeriesMovieLink, Title, User};
 
 use crate::to_gql_error;
 
-type GqlError = async_graphql::Error;
+type GqlError = graphql_turbo::Error;
 
 /// Shared per-request context captured by every loader.
 struct LoaderCtx {
@@ -70,9 +69,6 @@ fn per_library_outcomes<T>(
         .collect()
 }
 
-/// Coalescing window for batching key lookups within one request.
-const LOAD_DELAY: Duration = Duration::from_millis(1);
-
 macro_rules! loader {
     ($name:ident, $key:ty, $value:ty, |$ctx:ident, $keys:ident| $body:expr) => {
         pub struct $name(Arc<LoaderCtx>);
@@ -81,12 +77,10 @@ macro_rules! loader {
             type Value = $value;
             type Error = GqlError;
 
-            async fn load(
-                &self,
-                $keys: &[$key],
-            ) -> Result<HashMap<$key, Self::Value>, Self::Error> {
+            async fn load(&self, $keys: &[$key]) -> Result<Vec<Option<Self::Value>>, Self::Error> {
                 let $ctx = &*self.0;
-                $body
+                let values: Result<HashMap<$key, Self::Value>, Self::Error> = async { $body }.await;
+                Ok(in_order($keys, values?))
             }
         }
     };
@@ -664,6 +658,55 @@ loader!(
     }
 );
 
+// One read of the permissions stored on every user a query lists. The field
+// that listed the users already decided the actor may see them.
+loader!(
+    UserOwnAuthorizationLoader,
+    String,
+    scryer_domain::PermissionSet,
+    |ctx, keys| {
+        Ok(ctx
+            .app
+            .user_permission_sets(keys)
+            .await
+            .map_err(to_gql_error)?
+            .into_iter()
+            .map(|(user_id, sets)| (user_id, sets.own))
+            .collect())
+    }
+);
+
+// One membership read for every user a query lists. The field that listed
+// the users already decided the actor may see them.
+loader!(
+    UserGroupMembershipsLoader,
+    String,
+    Vec<scryer_application::UserGroupMembership>,
+    |ctx, keys| {
+        ctx.app
+            .permission_group_memberships_for_users(keys)
+            .await
+            .map_err(to_gql_error)
+    }
+);
+
+// One read of every group the listed users' memberships name. The field
+// that listed the users already decided the actor may see them.
+loader!(
+    PermissionGroupLoader,
+    String,
+    scryer_domain::PermissionGroup,
+    |ctx, keys| {
+        Ok(by_id(
+            ctx.app
+                .permission_groups_by_ids(keys)
+                .await
+                .map_err(to_gql_error)?,
+            |group| group.id.clone(),
+        ))
+    }
+);
+
 // Keyed by queue item: one import listing covers every row of the queue.
 loader!(
     HeldSourcesOfferLoader,
@@ -692,6 +735,23 @@ loader!(
             .map_err(to_gql_error)?
             .into_iter()
             .map(|(title_id, profiles)| (title_id, Arc::new(profiles)))
+            .collect())
+    }
+);
+
+loader!(
+    TranscodeWorkerScheduleLoader,
+    String,
+    scryer_application::transcoding::worker_schedule::WorkerScheduleState,
+    |ctx, keys| {
+        let schedules = ctx
+            .app
+            .transcode_worker_schedules()
+            .await
+            .map_err(to_gql_error)?;
+        Ok(keys
+            .iter()
+            .map(|worker_id| (worker_id.clone(), schedules.of(worker_id)))
             .collect())
     }
 );
@@ -740,7 +800,11 @@ pub struct RequestLoaders {
     pub episode_media_files: DataLoader<EpisodeMediaFilesLoader>,
     pub held_sources_offer: DataLoader<HeldSourcesOfferLoader>,
     pub linked_media_servers: DataLoader<LinkedMediaServersLoader>,
+    pub user_own_authorization: DataLoader<UserOwnAuthorizationLoader>,
+    pub user_group_memberships: DataLoader<UserGroupMembershipsLoader>,
+    pub permission_groups: DataLoader<PermissionGroupLoader>,
     pub title_quality_profiles: DataLoader<TitleQualityProfilesLoader>,
+    pub transcode_worker_schedule: DataLoader<TranscodeWorkerScheduleLoader>,
 }
 
 impl RequestLoaders {
@@ -757,7 +821,6 @@ impl RequestLoaders {
                     TokioSpawner::current(),
                     TokioTimer::default(),
                 )
-                .delay(LOAD_DELAY)
             };
         }
         Arc::new(Self {
@@ -801,7 +864,11 @@ impl RequestLoaders {
             episode_media_files: dl!(EpisodeMediaFilesLoader),
             held_sources_offer: dl!(HeldSourcesOfferLoader),
             linked_media_servers: dl!(LinkedMediaServersLoader),
+            user_own_authorization: dl!(UserOwnAuthorizationLoader),
+            user_group_memberships: dl!(UserGroupMembershipsLoader),
+            permission_groups: dl!(PermissionGroupLoader),
             title_quality_profiles: dl!(TitleQualityProfilesLoader),
+            transcode_worker_schedule: dl!(TranscodeWorkerScheduleLoader),
         })
     }
 }
@@ -811,7 +878,7 @@ impl RequestLoaders {
 /// `None` on the WebSocket/subscription path (and any other path that does
 /// not inject loaders) — callers must fall back to direct application calls.
 pub fn loaders_from_ctx<'a>(
-    ctx: &'a async_graphql::Context<'_>,
+    ctx: &'a graphql_turbo::Context<'_>,
 ) -> Option<&'a Arc<RequestLoaders>> {
     ctx.data_opt::<Arc<RequestLoaders>>()
 }

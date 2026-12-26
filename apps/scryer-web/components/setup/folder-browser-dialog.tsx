@@ -27,7 +27,15 @@ import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { useFolderBrowserHistory } from "@/lib/hooks/use-folder-browser-history";
+import {
+  FOLDER_BROWSER_START,
+  folderPathSegments,
+  isDriveList,
+  isNoSuchFolderError,
+  parentFolderPath,
+} from "@/lib/utils/folder-browser-path";
 import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
+import { focusesFieldOnOpen } from "@/lib/utils/open-focus";
 
 interface DirectoryEntry {
   name: string;
@@ -102,21 +110,36 @@ export function FolderBrowserDialog({
   }, []);
 
   const browse = useCallback(
-    async (path: string) => {
+    async (path: string, orStart = false) => {
       const nextPath = path.trim() || "/";
       const request = ++browseRequest.current;
       closeNewFolder();
       setCurrentPath(nextPath);
       setLoading(true);
       setError(null);
-      const { data, error: gqlError } = await client
-        .query(browsePathQuery, {
-          path: nextPath,
-          includeFiles: canSelectFiles,
-        })
-        .toPromise();
+      const list = (folder: string) =>
+        client
+          .query(browsePathQuery, {
+            path: folder,
+            includeFiles: canSelectFiles,
+          })
+          .toPromise();
+      let shownPath = nextPath;
+      let { data, error: gqlError } = await list(nextPath);
       if (request !== browseRequest.current) {
         return;
+      }
+      if (
+        orStart &&
+        nextPath !== FOLDER_BROWSER_START &&
+        isNoSuchFolderError(gqlError)
+      ) {
+        shownPath = FOLDER_BROWSER_START;
+        setCurrentPath(shownPath);
+        ({ data, error: gqlError } = await list(shownPath));
+        if (request !== browseRequest.current) {
+          return;
+        }
       }
       setLoading(false);
       if (gqlError) {
@@ -128,14 +151,16 @@ export function FolderBrowserDialog({
         return;
       }
       setEntries(data?.browsePath ?? []);
-      setBrowsedPath(nextPath);
+      setBrowsedPath(shownPath);
     },
     [canSelectFiles, client, closeNewFolder, t],
   );
 
   useEffect(() => {
     if (open) {
-      browse(initialPath || "/");
+      // The folder a setting holds may not exist on this machine: start where
+      // there is something to choose from.
+      browse(initialPath || FOLDER_BROWSER_START, true);
     } else {
       closeNewFolder();
     }
@@ -169,11 +194,13 @@ export function FolderBrowserDialog({
     row.scrollLeft = row.scrollWidth;
   }, [open, currentPath]);
 
-  const parentPath =
-    currentPath === "/" ? null : currentPath.replace(/\/[^/]+\/?$/, "") || "/";
-
-  const pathSegments = currentPath.split("/").filter(Boolean);
-  const canSelect = !loading && error === null && browsedPath === currentPath;
+  const parentPath = parentFolderPath(currentPath);
+  const pathSegments = folderPathSegments(currentPath);
+  const canSelect =
+    !loading &&
+    error === null &&
+    browsedPath === currentPath &&
+    !isDriveList(currentPath, entries);
 
   const createFolder = async () => {
     if (newFolderName === null || creatingFolder || browsedPath === null) {
@@ -252,7 +279,7 @@ export function FolderBrowserDialog({
             if (!creatingFolder) closeNewFolder();
           }
         }}
-        className="w-[calc(100vw-2rem)] overflow-hidden border-[var(--scry-border)] bg-[var(--scry-surf)] p-0 text-[var(--scry-ink2)] shadow-[0_24px_80px_rgba(0,0,0,0.55)] sm:max-w-[42rem]"
+        className="w-[calc(100vw-2rem)] max-sm:w-[calc(100vw-1rem)] overflow-hidden border-[var(--scry-border)] bg-[var(--scry-surf)] p-0 text-[var(--scry-ink2)] shadow-[0_24px_80px_rgba(0,0,0,0.55)] sm:max-w-[42rem]"
       >
         <DialogHeader className="border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.04),rgba(255,255,255,0))] px-4 py-3 sm:px-5">
           <DialogTitle className="flex items-center gap-2 text-[15px] font-semibold text-[var(--scry-ink2)]">
@@ -276,7 +303,7 @@ export function FolderBrowserDialog({
                 type="button"
                 onClick={() => navigateTo("/")}
                 className={cn(
-                  "shrink-0 rounded-[8px] border px-2 py-1 font-[family-name:var(--font-code)] transition-colors",
+                  "touch-target shrink-0 rounded-[8px] border px-2 py-1 font-[family-name:var(--font-code)] transition-colors",
                   pathSegments.length === 0
                     ? "border-[var(--scry-baccent)] bg-[rgba(var(--scry-accent-rgb),0.14)] text-[var(--scry-accent-text)]"
                     : "border-transparent text-[var(--scry-muted3)] hover:border-[var(--scry-border3)] hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)]",
@@ -284,8 +311,7 @@ export function FolderBrowserDialog({
               >
                 /
               </button>
-              {pathSegments.map((segment, i) => {
-                const segPath = "/" + pathSegments.slice(0, i + 1).join("/");
+              {pathSegments.map(({ label: segment, path: segPath }, i) => {
                 const isLast = i === pathSegments.length - 1;
                 return (
                   <span
@@ -297,7 +323,7 @@ export function FolderBrowserDialog({
                       type="button"
                       onClick={() => navigateTo(segPath)}
                       className={cn(
-                        "max-w-[14rem] shrink-0 truncate rounded-[8px] border px-2 py-1 font-[family-name:var(--font-code)] transition-colors",
+                        "max-w-[14rem] shrink-0 truncate rounded-[8px] max-sm:py-2 border px-2 py-1 font-[family-name:var(--font-code)] transition-colors",
                         isLast
                           ? "border-[var(--scry-baccent)] bg-[rgba(var(--scry-accent-rgb),0.14)] font-medium text-[var(--scry-accent-text)]"
                           : "border-transparent text-[var(--scry-muted3)] hover:border-[var(--scry-border3)] hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)]",
@@ -313,6 +339,10 @@ export function FolderBrowserDialog({
             <div className="mt-2 flex min-w-0 max-w-full gap-2">
               <Input
                 id="folder-browser-path-input"
+                enterKeyHint="go"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 value={currentPath}
                 onChange={(e) => {
                   closeNewFolder();
@@ -363,7 +393,8 @@ export function FolderBrowserDialog({
                 <div className="flex min-w-0 max-w-full gap-2">
                   <Input
                     id="folder-browser-new-folder-name"
-                    autoFocus
+                    enterKeyHint="done"
+                    autoFocus={focusesFieldOnOpen()}
                     ignorePasswordManagers
                     autoComplete="off"
                     spellCheck={false}

@@ -92,7 +92,8 @@ pub(crate) fn build_search_queries(
                     queries.push(format!("{} S{:0>2}", query_title, season_num));
                 }
 
-                if season_num == 0 && title.facet == scryer_domain::MediaFacet::Anime {
+                if season_num == 0 && crate::facet_definition(&title.facet).uses_absolute_numbering
+                {
                     if let Some(label) = episode
                         .episode_label
                         .as_deref()
@@ -101,15 +102,24 @@ pub(crate) fn build_search_queries(
                         queries.push(format!("{} {}", query_title, label));
                     }
                     if episode_num > 0 {
-                        if episode.episode_type == EpisodeType::Ova {
-                            queries.push(format!("{} OVA {:0>2}", query_title, episode_num));
-                        } else {
-                            queries.push(format!("{} Special {:0>2}", query_title, episode_num));
+                        match episode.episode_type {
+                            EpisodeType::Ova => {
+                                queries.push(format!("{} OVA {:0>2}", query_title, episode_num));
+                            }
+                            EpisodeType::Standard
+                            | EpisodeType::Special
+                            | EpisodeType::Official
+                            | EpisodeType::Ona
+                            | EpisodeType::Alternate => {
+                                queries
+                                    .push(format!("{} Special {:0>2}", query_title, episode_num));
+                            }
+                            EpisodeType::Unknown => {}
                         }
                     }
                 }
 
-                if title.facet == scryer_domain::MediaFacet::Anime
+                if crate::facet_definition(&title.facet).uses_absolute_numbering
                     && let Some(absolute) = absolute_scale
                         .episode_absolute(episode)
                         .map(|value| value as usize)
@@ -118,7 +128,9 @@ pub(crate) fn build_search_queries(
                     queries.insert(0, format!("{} {:0>3}", query_title, absolute));
                 }
 
-                if title.facet == scryer_domain::MediaFacet::Anime && !title.name.is_empty() {
+                if crate::facet_definition(&title.facet).uses_absolute_numbering
+                    && !title.name.is_empty()
+                {
                     queries.push(query_title.clone());
                 }
 
@@ -196,7 +208,7 @@ pub(crate) fn build_search_queries(
 /// absolute number from; the bridge's own `absolute_start` covers that case.
 /// Where a wanted TVDB episode sits in the bridge's numbering, or `None` when
 /// the title, the bridge or the episode puts it out of scope. The stored
-/// bridge, not the title's facet, is the gate: WP2 stores bridges for ordinary
+/// bridge, not the title's facet, is the gate: bridges are stored for ordinary
 /// series built from TVDB's alternate and DVD orders too.
 ///
 /// The queries the search dispatches and the numberings the indexer-side guard
@@ -293,7 +305,11 @@ pub(crate) fn community_numbering_queries(
             })
         && coordinates.episode > 0
     {
-        queries.push(format!("{season_title} - {:0>2}", coordinates.episode));
+        queries.push(format!(
+            "{} - {:0>2}",
+            without_trailing_year(season_title),
+            coordinates.episode
+        ));
     }
     // The absolute number the catalog carries, or the one the bridge's season
     // start implies when the catalog has none — both on the title's scale.
@@ -309,9 +325,49 @@ pub(crate) fn community_numbering_queries(
                 .filter(|&value| value > 0)
         })
     {
-        queries.push(format!("{} - {:0>2}", query_title, absolute));
+        let absolute_query = format!("{} - {:0>2}", query_title, absolute);
+        // A cour named for the series plus a year asks the same thing here
+        // when its episode number is also the absolute one.
+        if !queries
+            .iter()
+            .any(|query| query.eq_ignore_ascii_case(&absolute_query))
+        {
+            queries.push(absolute_query);
+        }
     }
     queries
+}
+
+/// `name` without the bracketed year that ends it, as in `Name (2026)` or
+/// `Name [2026]`. The metadata adds the year to tell entries apart; release
+/// names rarely carry it, and an indexer matches every word it is asked for.
+///
+/// Only a year that ends the name goes. One followed by more words, as in
+/// `Name (2026) Part 2`, is part of the name, and a name that is nothing but
+/// a year stays whole.
+fn without_trailing_year(name: &str) -> &str {
+    let name = name.trim();
+    let Some((stem, year)) = name
+        .strip_suffix(')')
+        .and_then(|name| name.rsplit_once('('))
+        .or_else(|| {
+            name.strip_suffix(']')
+                .and_then(|name| name.rsplit_once('['))
+        })
+    else {
+        return name;
+    };
+    let is_year = year.len() == 4
+        && year.bytes().all(|byte| byte.is_ascii_digit())
+        && year
+            .parse::<u16>()
+            .is_ok_and(|year| (1888..=2100).contains(&year));
+    let stem = stem.trim_end();
+    if is_year && !stem.is_empty() {
+        stem
+    } else {
+        name
+    }
 }
 
 /// The `(season, episode)` numberings that all denote one wanted TVDB episode:
@@ -612,6 +668,8 @@ mod tests {
 
     fn anime_title() -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-1".to_string(),
             name: SERIES_NAME.to_string(),
             facet: scryer_domain::MediaFacet::Anime,
@@ -760,6 +818,21 @@ mod tests {
     }
 
     #[test]
+    fn a_season_zero_episode_of_an_unknown_type_is_not_searched_as_a_special() {
+        let special = |episode_type| {
+            let mut episode = official_episode(2, None);
+            episode.season_number = Some("0".to_string());
+            episode.episode_type = episode_type;
+            queries_for(&episode, None)
+                .iter()
+                .any(|query| query.contains(" Special ") || query.contains(" OVA "))
+        };
+        assert!(special(EpisodeType::Special));
+        assert!(special(EpisodeType::Ova));
+        assert!(!special(EpisodeType::Unknown));
+    }
+
+    #[test]
     fn a_wanted_episode_inside_a_later_cour_is_also_searched_in_community_numbering() {
         // Official S01E56 is community S04E20 (cour 4 starts at official 37).
         let episode = official_episode(56, Some(56));
@@ -877,6 +950,34 @@ mod tests {
     }
 
     #[test]
+    fn an_anidb_only_series_searches_by_its_anidb_id() {
+        let mut title = anime_title();
+        title.imdb_id = None;
+        title.external_ids = vec![
+            ExternalId::with_kind("smg", "title", "404"),
+            ExternalId::with_kind("anidb", "anime", "70001"),
+        ];
+        let episode = official_episode(2, None);
+        let item = wanted_episode_item(&episode);
+
+        let result = build_search_queries(
+            &title,
+            &item,
+            Some(&episode),
+            &FacetRegistry::new(),
+            None,
+            AbsoluteScale::for_catalog([&episode]),
+            None,
+        );
+
+        assert_eq!(result.anidb_id.as_deref(), Some("70001"));
+        assert_eq!(result.tvdb_id, None);
+        assert_eq!(result.tmdb_id, None);
+        assert_eq!(result.imdb_id, None);
+        assert_eq!((result.season, result.episode), (Some(1), Some(2)));
+    }
+
+    #[test]
     fn an_episode_no_community_season_covers_adds_nothing() {
         // Official season 2 is outside every bridge range.
         let mut episode = official_episode(1, None);
@@ -951,7 +1052,7 @@ mod tests {
         assert!(community_numbering_admissible_pairs(&title, 1, 3, Some(&bridge), None).is_empty());
     }
 
-    /// WP2 made the stored bridge, not the title's facet, the gate: an ordinary
+    /// The stored bridge, not the title's facet, is the gate: an ordinary
     /// series carrying an *anime community* bridge widens exactly as anime
     /// does, and one without a bridge still never widens.
     #[test]
@@ -998,10 +1099,7 @@ mod tests {
         );
 
         let mut pinned = unpinned.clone();
-        pinned.tags = vec![format!(
-            "{}alternate",
-            scryer_domain::RELEASE_NUMBERING_TAG_PREFIX
-        )];
+        pinned.options.release_numbering = Some(scryer_domain::ReleaseNumbering::Alternate);
         assert_eq!(
             community_numbering_queries(
                 &pinned,
@@ -1193,6 +1291,91 @@ mod tests {
             None,
         );
         assert!(!queries.iter().any(|query| query.contains("S05E01")));
+    }
+
+    /// The queries for official S01E20 of a series whose second entry, from
+    /// official episode 13, carries `cour_title`.
+    fn queries_for_cour_titled(cour_title: &str) -> Vec<String> {
+        let bridge = bridge_of(vec![
+            entry(1, &["Ashen Ledger"], 1, 1, 12),
+            entry(2, &[cour_title], 1, 13, 24),
+        ]);
+        community_numbering_queries(
+            &titled(SPLIT_SERIES_NAME),
+            Some(&episode_in(1, 20)),
+            1,
+            20,
+            Some(&bridge),
+            AbsoluteScale::Raw,
+            None,
+        )
+    }
+
+    #[test]
+    fn a_cour_title_is_searched_without_the_year_that_ends_it() {
+        let plain = queries_for_cour_titled("Ashen Ledger: Cinder Court");
+        assert!(plain.contains(&"Ashen Ledger: Cinder Court - 08".to_string()));
+
+        for dated in [
+            "Ashen Ledger: Cinder Court (2031)",
+            "Ashen Ledger: Cinder Court [2031]",
+            " Ashen Ledger: Cinder Court (2031) ",
+        ] {
+            assert_eq!(queries_for_cour_titled(dated), plain, "{dated}");
+        }
+
+        // The entry may be the series name and a year alone.
+        let named_for_the_series = queries_for_cour_titled("Ashen Ledger (2031)");
+        assert!(named_for_the_series.contains(&"Ashen Ledger - 08".to_string()));
+        assert!(
+            !named_for_the_series
+                .iter()
+                .any(|query| query.contains("2031")),
+            "{named_for_the_series:?}"
+        );
+    }
+
+    #[test]
+    fn only_a_bracketed_year_that_ends_the_name_is_dropped() {
+        for (name, expected) in [
+            ("Ashen Ledger (2031)", "Ashen Ledger"),
+            ("Ashen Ledger [2031]", "Ashen Ledger"),
+            ("Ashen Ledger (2031) Part 2", "Ashen Ledger (2031) Part 2"),
+            ("Ashen Ledger 2031", "Ashen Ledger 2031"),
+            ("Ashen Ledger (Part 2)", "Ashen Ledger (Part 2)"),
+            ("Ashen Ledger (0042)", "Ashen Ledger (0042)"),
+            ("Ashen Ledger (20311)", "Ashen Ledger (20311)"),
+            ("(2031)", "(2031)"),
+            ("Ashen Ledger (2031]", "Ashen Ledger (2031]"),
+            ("灰の帳簿 (2031)", "灰の帳簿"),
+            ("", ""),
+        ] {
+            assert_eq!(without_trailing_year(name), expected, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_dated_cour_whose_episode_is_the_absolute_one_is_asked_for_once() {
+        // The dated entry opens the series, so its episode 8 is absolute 8.
+        let mut opening = entry(1, &["Ashen Ledger (2031)"], 1, 1, 12);
+        opening.absolute_start = Some(1);
+        let queries = community_numbering_queries(
+            &titled(SPLIT_SERIES_NAME),
+            None,
+            1,
+            8,
+            Some(&bridge_of(vec![opening])),
+            AbsoluteScale::Raw,
+            None,
+        );
+        assert_eq!(
+            queries
+                .iter()
+                .filter(|query| query.as_str() == "Ashen Ledger - 08")
+                .count(),
+            1,
+            "{queries:?}"
+        );
     }
 
     #[test]

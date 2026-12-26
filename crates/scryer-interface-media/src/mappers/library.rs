@@ -1,4 +1,3 @@
-use super::acquisition::{extract_tag_bool, extract_tag_string};
 use super::runtime::monitor_type_value_from_normalized;
 use super::*;
 
@@ -25,12 +24,7 @@ fn import_facet_from_payload(payload: &Value) -> Option<MediaFacetValue> {
         let Some(value) = value else {
             continue;
         };
-        return match value.trim().to_ascii_lowercase().as_str() {
-            "movie" => Some(MediaFacetValue::Movie),
-            "series" => Some(MediaFacetValue::Series),
-            "anime" => Some(MediaFacetValue::Anime),
-            _ => None,
-        };
+        return MediaFacetValue::parse(value);
     }
     None
 }
@@ -97,42 +91,40 @@ pub fn from_title_projected(
     title: Title,
     projection: scryer_application::TitleRowProjection,
 ) -> TitlePayload {
-    let quality_profile_id = extract_tag_string(&title.tags, "scryer:quality-profile:");
-    let monitor_type = extract_tag_string(&title.tags, "scryer:monitor-type:")
-        .as_deref()
-        .and_then(MonitorTypeValue::from_tag_value);
-    let use_season_folders = if title.facet == MediaFacet::Movie {
-        None
+    // The deprecated `tags` field is the labels followed by the settings and
+    // anime facts in their legacy entry form, in a fixed order.
+    let legacy_tags = title.legacy_tag_bag();
+    let options = &title.options;
+    let quality_profile_id = options.quality_profile_id.clone();
+    let monitor_type = options.monitor_type.and_then(MonitorTypeValue::from_domain);
+    let has_episodes = scryer_application::facet_definition(&title.facet).has_episodes;
+    let use_season_folders = if has_episodes {
+        options.use_season_folders
     } else {
-        extract_tag_string(&title.tags, "scryer:season-folder:")
-            .map(|value| !value.eq_ignore_ascii_case("disabled"))
+        None
     };
-    let monitor_specials = extract_tag_bool(&title.tags, "scryer:monitor-specials:");
-    let inter_season_movies = extract_tag_bool(&title.tags, "scryer:inter-season-movies:");
-    let filler_policy = extract_tag_string(&title.tags, "scryer:filler-policy:")
-        .as_deref()
-        .and_then(FillerPolicyValue::from_app_str);
-    let recap_policy = extract_tag_string(&title.tags, "scryer:recap-policy:")
-        .as_deref()
-        .and_then(RecapPolicyValue::from_app_str);
-    let release_numbering =
-        extract_tag_string(&title.tags, scryer_domain::RELEASE_NUMBERING_TAG_PREFIX)
-            .as_deref()
-            .and_then(ReleaseNumberingValue::from_app_str);
-    let (library_numbering, community_layout_available, library_layout_applied) =
-        if title.facet == MediaFacet::Movie {
-            (None, false, false)
-        } else {
-            (
-                extract_tag_string(&title.tags, scryer_domain::LIBRARY_NUMBERING_TAG_PREFIX)
-                    .as_deref()
-                    .and_then(LibraryNumberingValue::from_app_str),
-                scryer_domain::title_has_community_layout(&title.tags),
-                scryer_domain::LibraryNumbering::from_title_tags(&title.tags)
-                    == scryer_domain::LibraryNumbering::Community
-                    && scryer_domain::library_layout_applied(&title.tags),
-            )
-        };
+    let monitor_specials = options.monitor_specials;
+    let inter_season_movies = options.inter_season_movies;
+    let filler_policy = options.filler_policy.map(FillerPolicyValue::from_domain);
+    let recap_policy = options.recap_policy.map(RecapPolicyValue::from_domain);
+    let release_numbering = options
+        .release_numbering
+        .map(ReleaseNumberingValue::from_domain);
+    let search_languages = options.search_languages.clone();
+    let search_aliases = options.search_aliases.clone();
+    let (library_numbering, community_layout_available, library_layout_applied) = if !has_episodes {
+        (None, false, false)
+    } else {
+        (
+            options
+                .library_numbering
+                .map(LibraryNumberingValue::from_domain),
+            options.community_layout_available,
+            options.effective_library_numbering() == scryer_domain::LibraryNumbering::Community
+                && options.library_layout_applied,
+        )
+    };
+    let anime_facts = title.anime_facts.clone();
     let poster_upstream = title.poster_source_url.as_deref().or(title
         .poster_url
         .as_deref()
@@ -172,7 +164,13 @@ pub fn from_title_projected(
         name: title.name,
         facet: MediaFacetValue::from_domain(title.facet),
         monitored: title.monitored,
-        tags: title.tags,
+        tags: legacy_tags,
+        labels: title.tags,
+        search_languages,
+        search_aliases,
+        mal_score: anime_facts.mal_score,
+        anime_media_type: anime_facts.media_type.map(AnimeMediaTypeValue::from_domain),
+        anime_status: anime_facts.status.map(AnimeStatusValue::from_domain),
         external_ids: title
             .external_ids
             .into_iter()
@@ -274,7 +272,7 @@ pub fn from_title_credit(
     title_id: &str,
     credit: TitleCredit,
 ) -> TitleCreditPayload {
-    from_credit(app, ImageProxyOwnerType::Title, title_id, credit)
+    from_credit(app, ImageProxyOwnerType::Title, Some(title_id), credit)
 }
 
 pub fn from_movie_entity_credit(
@@ -282,13 +280,33 @@ pub fn from_movie_entity_credit(
     movie_entity_id: &str,
     credit: TitleCredit,
 ) -> TitleCreditPayload {
-    from_credit(app, ImageProxyOwnerType::Movie, movie_entity_id, credit)
+    from_credit(
+        app,
+        ImageProxyOwnerType::Movie,
+        Some(movie_entity_id),
+        credit,
+    )
+}
+
+/// Map the credits of a title read straight from the metadata gateway, one
+/// that need not be in the library. Portraits are registered against the
+/// metadata owner the title's poster uses.
+pub fn from_metadata_credits(
+    app: &AppUseCase,
+    owner_type: ImageProxyOwnerType,
+    owner_id: Option<&str>,
+    credits: Vec<TitleCredit>,
+) -> Vec<TitleCreditPayload> {
+    credits
+        .into_iter()
+        .map(|credit| from_credit(app, owner_type, owner_id, credit))
+        .collect()
 }
 
 fn from_credit(
     app: &AppUseCase,
     owner_type: ImageProxyOwnerType,
-    owner_id: &str,
+    owner_id: Option<&str>,
     credit: TitleCredit,
 ) -> TitleCreditPayload {
     let person_image_url = Some(credit.person_image_url.trim())
@@ -297,7 +315,7 @@ fn from_credit(
             app.media_image_url(
                 Some(url),
                 Some(owner_type),
-                Some(owner_id),
+                owner_id,
                 ImageProxyKind::Person,
                 "w185",
             )
@@ -580,7 +598,7 @@ pub fn from_pending_import_item(
         folder_path: item.folder_path,
         query: item.query,
         year_hint: item.year_hint,
-        reason: item.reason,
+        reason: item.reason.code().to_owned(),
         reason_class: PendingImportReasonClassValue::from_application(item.reason_class),
         search_attempts: item
             .search_attempts
@@ -628,7 +646,7 @@ pub fn from_ignore_pending_import_result(
     result: IgnorePendingImportResult,
 ) -> IgnorePendingImportPayload {
     IgnorePendingImportPayload {
-        id: async_graphql::ID::from(result.id),
+        id: graphql_turbo::ID::from(result.id),
         status: PendingImportStatusValue::from_application(result.status),
     }
 }
@@ -637,7 +655,7 @@ pub fn from_cancel_library_scan_result(
     result: scryer_application::CancelLibraryScanResult,
 ) -> CancelLibraryScanPayload {
     CancelLibraryScanPayload {
-        session_id: async_graphql::ID::from(result.session_id),
+        session_id: graphql_turbo::ID::from(result.session_id),
         accepted: result.accepted,
     }
 }
@@ -684,6 +702,9 @@ pub fn from_job_definition(definition: JobDefinition) -> JobDefinitionPayload {
         section: JobSectionValue::from_application(definition.section),
         manual_trigger_allowed: definition.manual_trigger_allowed,
         uses_library_scan_progress: definition.uses_library_scan_progress,
+        wait_reason: definition
+            .wait_reason
+            .map(JobWaitReasonValue::from_application),
         schedule: JobScheduleInfoPayload {
             kind: JobScheduleKindValue::from_application(definition.schedule.kind),
             description: definition.schedule.description,
@@ -695,10 +716,41 @@ pub fn from_job_definition(definition: JobDefinition) -> JobDefinitionPayload {
                 .schedule
                 .initial_delay_seconds
                 .map(|value| value as i32),
+            basis: definition
+                .schedule
+                .basis
+                .map(JobScheduleBasisValue::from_application),
+            window: definition
+                .schedule
+                .window
+                .map(|window| JobScheduleWindowPayload {
+                    start_time_local: format!("{:02}:00", window.start_hour),
+                    end_time_local: format!("{:02}:00", window.end_hour),
+                }),
+            host_clock: definition
+                .schedule
+                .host_clock
+                .map(|clock| JobHostClockPayload {
+                    now: clock.with_timezone(&chrono::Utc),
+                    utc_offset_minutes: clock.offset().local_minus_utc() / 60,
+                }),
             next_run_at: definition.schedule.next_run_at,
             last_idle_check_at: definition.schedule.last_idle_check_at,
             error_reason: definition.schedule.error_reason,
         },
+    }
+}
+
+pub fn from_job_run_progress(
+    progress: scryer_application::JobRunProgress,
+) -> JobRunProgressPayload {
+    JobRunProgressPayload {
+        done: progress.done.map(Long),
+        total: progress.total.map(Long),
+        unit: progress.unit.map(JobProgressUnitValue::from_application),
+        rate: progress.rate,
+        estimated_finish_at: progress.estimated_finish_at,
+        phase: progress.phase,
     }
 }
 
@@ -728,18 +780,7 @@ pub fn from_job_run(run: JobRun) -> JobRunPayload {
         runs_on: JobRunsOnPayload {
             worker: run.activity.runs_on.worker().map(str::to_owned),
         },
-        progress: JobRunProgressPayload {
-            done: run.activity.progress.done.map(Long),
-            total: run.activity.progress.total.map(Long),
-            unit: run
-                .activity
-                .progress
-                .unit
-                .map(JobProgressUnitValue::from_application),
-            rate: run.activity.progress.rate,
-            estimated_finish_at: run.activity.progress.estimated_finish_at,
-            phase: run.activity.progress.phase,
-        },
+        progress: from_job_run_progress(run.activity.progress),
         queue: run.activity.queue.map(|slot| JobRunQueuePayload {
             position: slot
                 .position
@@ -839,7 +880,7 @@ fn from_media_rename_plan_item(item: RenamePlanItem) -> MediaRenamePlanItemPaylo
         proposed_path: item.proposed_path,
         normalized_filename: item.normalized_filename,
         collision: item.collision,
-        reason_code: item.reason_code,
+        reason_code: item.reason_code.code().to_owned(),
         write_action: item.write_action.as_str().to_string(),
         source_size_bytes: item.source_size_bytes.map(Long::from_u64_saturating),
         source_mtime_unix_ms: item.source_mtime_unix_ms.map(Long::from),
@@ -876,7 +917,7 @@ fn from_media_rename_apply_item(item: RenameApplyItemResult) -> MediaRenameApply
         final_path: item.final_path,
         write_action: item.write_action.as_str().to_string(),
         status: item.status.as_str().to_string(),
-        reason_code: item.reason_code,
+        reason_code: item.reason_code.code().to_owned(),
         error_message: item.error_message,
     }
 }
@@ -972,8 +1013,8 @@ pub fn from_episode(app: &AppUseCase, episode: Episode) -> EpisodePayload {
         overview: episode.overview,
         air_date: parse_date(episode.air_date),
         duration_seconds: episode.duration_seconds,
-        has_multi_audio: episode.has_multi_audio,
-        has_subtitle: episode.has_subtitle,
+        recorded_multi_audio: episode.has_multi_audio,
+        recorded_subtitle: episode.has_subtitle,
         is_filler: episode.is_filler,
         is_recap: episode.is_recap,
         absolute_number: episode.absolute_number,
@@ -1029,7 +1070,8 @@ pub fn from_calendar_episode(
     let media_availability = availability
         .map(from_episode_media_availability)
         .unwrap_or_else(|| fallback_episode_media_availability(ep.monitored));
-    let is_movie = ep.title_facet == "movie";
+    let is_movie = scryer_application::facet_definition_by_id(&ep.title_facet)
+        .is_some_and(|definition| !definition.has_episodes);
     let image_url = app.media_image_url(
         ep.image_url.as_deref(),
         Some(if is_movie {
@@ -1093,6 +1135,52 @@ pub fn from_reassign_episode_file_result(
         episode_ids: ids(result.episode_ids),
         demoted_file_ids: ids(result.demoted_file_ids),
         promoted_file_ids: ids(result.promoted_file_ids),
+    }
+}
+
+pub fn from_library_media_file_page(
+    page: scryer_application::LibraryMediaFilePage,
+) -> crate::types::LibraryMediaFileConnectionPayload {
+    crate::types::LibraryMediaFileConnectionPayload {
+        items: page
+            .items
+            .into_iter()
+            .map(from_library_media_file_row)
+            .collect(),
+        total_count: i32::try_from(page.totals.count).unwrap_or(i32::MAX),
+        total_size_bytes: Long::from(page.totals.size_bytes),
+    }
+}
+
+fn from_library_media_file_row(
+    row: scryer_application::LibraryMediaFileRow,
+) -> crate::types::LibraryMediaFileRowPayload {
+    crate::types::LibraryMediaFileRowPayload {
+        id: row.id.into(),
+        title_id: row.title_id.into(),
+        title_name: row.title_name,
+        title_year: row.title_year,
+        library_id: row.library_id.into(),
+        facet: MediaFacetValue::from_domain(row.facet),
+        episode_id: row.episode_id.map(Into::into),
+        season_number: row.season_number,
+        episode_number: row.episode_number,
+        episode_title: row.episode_title,
+        episode_count: row.episode_count,
+        role: MediaFileRoleValue::from_application(row.role),
+        file_path: row.file_path,
+        size_bytes: Long::from(row.size_bytes),
+        quality_label: row.quality_label,
+        release_group: row.release_group,
+        audio_languages: row.audio_languages,
+        video_codec: row.video_codec.map(|codec| codec.to_string()),
+        video_width: row.video_width,
+        video_height: row.video_height,
+        video_hdr_format: row.video_hdr_format,
+        audio_codec: row.audio_codec,
+        audio_channels: row.audio_channels,
+        quality_profile_name: row.quality_profile_name,
+        created_at: parse_required_datetime(&row.created_at, "library media file created_at"),
     }
 }
 
@@ -1232,7 +1320,7 @@ fn release_listing_payload(raw: &str) -> Option<crate::types::ReleaseListingPayl
         thumbs_down: view.thumbs_down,
         is_password_protected: view.is_password_protected,
         indexer_languages: view.indexer_languages,
-        extra: async_graphql::Json(serde_json::Value::Object(view.extra.into_iter().collect())),
+        extra: graphql_turbo::Json(serde_json::Value::Object(view.extra.into_iter().collect())),
         captured_at: view.captured_at,
     })
 }
@@ -1251,7 +1339,7 @@ pub fn from_import_record(record: scryer_domain::ImportRecord) -> ImportRecordPa
         overlay.dest_path,
     );
 
-    let payload = serde_json::from_str::<serde_json::Value>(&record.payload_json).ok();
+    let payload = scryer_codec::json::from_str::<serde_json::Value>(&record.payload_json).ok();
     let source_title = payload.as_ref().and_then(|payload| {
         import_source_title_from_payload(
             payload,
@@ -1342,7 +1430,7 @@ fn from_displaced_title_repair(displaced: DisplacedTitleRepair) -> DisplacedTitl
         id: ID::from(displaced.title_id),
         name: displaced.title_name,
         previous_folder_path: display_path(&displaced.previous_folder_path),
-        repair_reason_code: displaced.repair_reason_code,
+        repair_reason_code: displaced.repair_reason_code.code().to_owned(),
     }
 }
 
@@ -1433,5 +1521,37 @@ pub fn monitor_selection_from_input(
                     .collect(),
             })
             .collect(),
+    }
+}
+
+#[cfg(test)]
+mod job_definition_tests {
+    use super::*;
+    use scryer_application::{JobKey, JobWaitReason};
+
+    #[test]
+    fn a_job_schedule_reaches_the_api_as_typed_parts() {
+        let mut definition = JobDefinition::from_key(JobKey::ArtworkEncoding, None);
+        definition.wait_reason = Some(JobWaitReason::LibraryScans);
+        definition.schedule.host_clock =
+            chrono::DateTime::parse_from_rfc3339("2031-04-11T08:31:00-03:30").ok();
+
+        let payload = from_job_definition(definition);
+
+        assert_eq!(payload.wait_reason, Some(JobWaitReasonValue::LibraryScans));
+        assert_eq!(
+            payload.schedule.basis,
+            Some(JobScheduleBasisValue::DailyWindow)
+        );
+        assert_eq!(
+            payload.schedule.window,
+            Some(JobScheduleWindowPayload {
+                start_time_local: "03:00".into(),
+                end_time_local: "09:00".into(),
+            })
+        );
+        let clock = payload.schedule.host_clock.expect("host clock");
+        assert_eq!(clock.now.to_rfc3339(), "2031-04-11T12:01:00+00:00");
+        assert_eq!(clock.utc_offset_minutes, -210);
     }
 }

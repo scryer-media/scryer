@@ -1,0 +1,40 @@
+package scryer:subtitle@1.2.0;
+
+/// The subtitle-provider contract, revision 1.2.
+///
+/// The exports, their JSON, `scryer:host/services` and `scryer:runtime/host`
+/// are those of 1.1. The addition is held payloads: through
+/// `scryer:payload/held`, a plugin that
+/// declares `host_held_payload` works on subtitle content the host keeps, and
+/// names it by number instead of carrying it in base64:
+///
+/// - `download`: the reply's `held_content` in place of `content_base64`.
+/// - `generate`: the same.
+/// - `cleanup`: the request names the subtitle to repair in `held_content`, and
+///   its `content_base64` is empty. The reply names the repaired one, which may
+///   be the same number when nothing changed.
+///
+/// `scryer:payload/archive` extracts a held archive, such as a season pack, into
+/// payloads, in place of the `archive-extract` host call.
+///
+/// Payloads are available in those three operations. In `search`,
+/// `validate-config` and `sync` both interfaces answer `not-available`; `sync`
+/// already exchanges its content through preopened directories.
+///
+/// The host reads what an artifact speaks from its imports, and keeps serving
+/// 1.0 and 1.1 artifacts as before.
+world subtitle-provider {
+  import scryer:host/services@1.0.0;
+  import scryer:runtime/host@1.0.0;
+  import scryer:payload/held@1.0.0;
+  import scryer:payload/archive@1.0.0;
+
+  enum invocation-error {
+    failed,
+    cancelled,
+    invalid-response,
+  }
+
+  export describe: func() -> list<u8>;
+  export process: async func(request: list<u8>) -> result<list<u8>, invocation-error>;
+}

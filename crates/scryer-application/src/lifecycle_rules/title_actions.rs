@@ -8,7 +8,7 @@
 //! verified copier places and verifies every file before the source is
 //! released.
 
-use scryer_domain::{LifecycleCandidate, LifecycleRuleSubjectKind as Scope, Title, User};
+use scryer_domain::{LifecycleCandidate, LifecycleRuleSubjectKind as Scope, Title};
 
 use super::action_execution::execution_reason;
 use crate::location::classify::DestinationRequest;
@@ -127,7 +127,7 @@ impl AppUseCase {
         rule_name: &str,
         context: LifecycleNotifyContext,
     ) {
-        let actor = User::system_execution_actor();
+        let actor = crate::identity::scryer_caller();
         let mut event = crate::events::domain_events::new_title_domain_event(
             &actor,
             &context.title,
@@ -166,7 +166,7 @@ impl AppUseCase {
         candidate: &LifecycleCandidate,
         title: &Title,
     ) -> AppResult<()> {
-        let actor = User::system_execution_actor();
+        let actor = crate::identity::scryer_caller();
         if candidate.subject_kind == Scope::Title.as_storage_str() {
             if !title.monitored {
                 self.set_title_monitored(&actor, &title.id, true).await?;
@@ -208,7 +208,7 @@ impl AppUseCase {
         if candidate.subject_kind == Scope::Title.as_storage_str() {
             let Some(fresh) = self.services.catalog.titles.get_by_id(&title.id).await? else {
                 return Err(AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", title.id),
                 ));
             };
@@ -230,7 +230,13 @@ impl AppUseCase {
         title: &Title,
     ) -> AppResult<usize> {
         let settings = self.subtitle_settings().await?;
-        if !settings.enabled || settings.languages.is_empty() {
+        if !settings.enabled
+            || self
+                .subtitle_profile_for_title(title)
+                .await?
+                .items
+                .is_empty()
+        {
             return Ok(0);
         }
         let mut files_by_title = self
@@ -308,7 +314,9 @@ impl AppUseCase {
             .filter(|step| step.kind.is_move())
             .filter_map(|step| runs.iter().find(|run| run.key.step_id == step.id))
             .filter(|run| run.state.is_completion_success())
-            .filter_map(|run| serde_json::from_str::<serde_json::Value>(&run.provenance_json).ok())
+            .filter_map(|run| {
+                scryer_codec::json::from_str::<serde_json::Value>(&run.provenance_json).ok()
+            })
             .filter(|provenance| super::sequence_execution::sequence_move_landed(provenance, title))
             .filter_map(|provenance| {
                 provenance
@@ -452,7 +460,7 @@ impl AppUseCase {
             library_id,
             root_id,
         } = planned;
-        let actor = User::system_execution_actor();
+        let actor = crate::identity::scryer_caller();
         let preview = match self
             .preview_root_move(
                 &actor,

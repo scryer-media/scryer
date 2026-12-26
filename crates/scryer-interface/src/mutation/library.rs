@@ -1,124 +1,21 @@
-use async_graphql::{Context, ID, Object, Result as GqlResult};
-use scryer_application::{AppError, DeleteExecutionConfirmation};
-use scryer_domain::AppPermission;
+use crate::resolve::*;
+use graphql_turbo::{Context, ID, MaybeUndefined, Object, Result as GqlResult};
+
 use std::collections::HashSet;
 use std::sync::{LazyLock, Mutex};
 
-use crate::context::{actor_from_ctx, app_from_ctx, require_config_app_permission, to_gql_error};
-use crate::mappers::{
-    from_cancel_library_scan_result, from_delete_episode_files_job_accepted,
-    from_ignore_pending_import_result, from_job_run, from_library, from_library_scan_session,
-    from_library_scan_summary, from_media_rename_apply, from_reassign_episode_file_result,
-    from_resolve_pending_import_result,
-};
 use crate::types::*;
-use crate::utils::map_add_input;
 
-static RENAME_IDEMPOTENCY_KEYS: LazyLock<Mutex<HashSet<String>>> =
+pub(crate) static RENAME_IDEMPOTENCY_KEYS: LazyLock<Mutex<HashSet<String>>> =
     LazyLock::new(|| Mutex::new(HashSet::new()));
 
-fn claim_rename_idempotency_key(scope: &str, key: Option<String>) -> GqlResult<Option<String>> {
-    let Some(raw_key) = key else {
-        return Ok(None);
-    };
-
-    let normalized = raw_key.trim();
-    if normalized.is_empty() {
-        return Err(to_gql_error(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_IDEMPOTENCY_KEY_REQUIRED,
-            "idempotencyKey cannot be empty",
-        )));
+/// `None` when the field was left out, `Some(None)` for an explicit null.
+pub(crate) fn maybe_undefined_to_patch<T>(value: MaybeUndefined<T>) -> Option<Option<T>> {
+    match value {
+        MaybeUndefined::Undefined => None,
+        MaybeUndefined::Null => Some(None),
+        MaybeUndefined::Value(value) => Some(Some(value)),
     }
-
-    let composite = format!("{scope}:{normalized}");
-    let store = &*RENAME_IDEMPOTENCY_KEYS;
-    let mut guard = store.lock().map_err(|_| {
-        to_gql_error(AppError::Repository(
-            "failed to lock rename idempotency key store".to_string(),
-        ))
-    })?;
-    if !guard.insert(composite.clone()) {
-        return Err(to_gql_error(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_IDEMPOTENCY_KEY_DUPLICATE,
-            "duplicate idempotencyKey",
-        )));
-    }
-
-    Ok(Some(composite))
-}
-
-fn library_settings_draft(
-    input: LibrarySettingsInput,
-) -> GqlResult<scryer_application::LibrarySettingsOverrideDraft> {
-    let import_mode = input.import_mode.map(scryer_domain::ImportMode::from);
-
-    Ok(scryer_application::LibrarySettingsOverrideDraft {
-        search_languages: input.search_languages,
-        required_audio_languages: input.required_audio_languages,
-        preferred_audio_languages: input.preferred_audio_languages,
-        optional_audio_languages: input.optional_audio_languages,
-        optional_audio_languages_keep_searching: input.optional_audio_languages_keep_searching,
-        metadata_language: input.metadata_language,
-        use_season_folders: input.use_season_folders,
-        default_monitor_type: input.default_monitor_type,
-        default_title_tags: input.default_title_tags,
-        quality_profile_id: input.quality_profile_id.map(String::from),
-        request_quality_profile_ids: input
-            .request_quality_profile_ids
-            .map(|ids| ids.into_iter().map(String::from).collect()),
-        scoring_persona: input
-            .scoring_persona
-            .map(ScoringPersonaValue::into_application),
-        filler_policy: input
-            .filler_policy
-            .map(|policy| policy.as_app_str().to_string()),
-        recap_policy: input
-            .recap_policy
-            .map(|policy| policy.as_app_str().to_string()),
-        monitor_specials: input.monitor_specials,
-        inter_season_movies: input.inter_season_movies,
-        monitor_filler_movies: input.monitor_filler_movies,
-        nfo_write_on_import: input.nfo_write_on_import,
-        plexmatch_write_on_import: input.plexmatch_write_on_import,
-        import_mode,
-        set_permissions_linux: input.set_permissions_linux,
-        file_chmod: input.file_chmod,
-        folder_chmod: input.folder_chmod,
-        chown_group: input.chown_group,
-        indexer_routing: input.indexer_routing.map(|entries| {
-            entries
-                .into_iter()
-                .map(|entry| scryer_application::IndexerRoutingSettingsEntry {
-                    indexer_id: entry.indexer_id.to_string(),
-                    enabled: entry.enabled,
-                    categories: entry.categories,
-                    priority: entry.priority,
-                })
-                .collect()
-        }),
-        download_client_routing: input.download_client_routing.map(|entries| {
-            entries
-                .into_iter()
-                .map(
-                    |entry| scryer_application::DownloadClientRoutingSettingsEntry {
-                        client_id: entry.client_id.to_string(),
-                        enabled: entry.enabled,
-                        category: entry.category,
-                        recent_queue_priority: entry.recent_queue_priority,
-                        older_queue_priority: entry.older_queue_priority,
-                        remove_completed: entry.remove_completed,
-                        remove_failed: entry.remove_failed,
-                        seeding_profile_id: entry.seeding_profile_id.map(|value| value.to_string()),
-                    },
-                )
-                .collect()
-        }),
-        movie_availability: scryer_application::MovieAvailabilityOverrides {
-            default_availability: input.default_movie_availability,
-            release_market: input.movie_release_market,
-            delay_days: input.movie_availability_delay_days,
-        },
-    })
 }
 
 #[derive(Default)]
@@ -392,9 +289,7 @@ impl LibraryMutations {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let pending_import_id = input.pending_import_id.to_string();
-        let numbering = scryer_domain::LibraryNumbering::from_str_or_default(
-            input.library_numbering.as_app_str(),
-        );
+        let numbering = input.library_numbering.into_domain();
         let result = app
             .choose_pending_import_library_numbering(&actor, &pending_import_id, numbering)
             .await
@@ -452,14 +347,10 @@ impl LibraryMutations {
                 .map(|(id, error)| {
                     let error = to_gql_error(error);
                     let extension = |name: &str| {
-                        error
-                            .extensions
-                            .as_ref()
-                            .and_then(|extensions| extensions.get(name))
-                            .and_then(|value| match value {
-                                async_graphql::Value::String(value) => Some(value.clone()),
-                                _ => None,
-                            })
+                        error.extensions().get(name).and_then(|value| match value {
+                            graphql_turbo::Value::String(value) => Some(value.clone()),
+                            _ => None,
+                        })
                     };
                     IgnorePendingImportFailurePayload {
                         id: ID::from(id),
@@ -535,15 +426,13 @@ impl LibraryMutations {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let facet = input.facet.into_domain();
-        if facet == scryer_domain::MediaFacet::Movie {
+        if !scryer_application::facet_definition(&facet).has_episodes {
             return Err(to_gql_error(AppError::validation_refused(
                 scryer_interface_core::refusal::INTERFACE_LIBRARY_NUMBERING_FACET_UNSUPPORTED,
                 "libraryNumbering is only valid for series and anime titles",
             )));
         }
-        let numbering = scryer_domain::LibraryNumbering::from_str_or_default(
-            input.library_numbering.as_app_str(),
-        );
+        let numbering = input.library_numbering.into_domain();
         let title_id = input.title_id.to_string();
         let facet_name = facet.as_str();
         let result = app
@@ -724,16 +613,16 @@ impl LibraryMutations {
             // A confirmed delete from disk checks the recycle bin state the
             // preview recorded; an omitted disposal is permanent.
             Some(confirmation) if delete_from_disk => {
-                let disposal = match input.disposal {
-                    Some(MediaFileDisposalValue::Recycle) => {
-                        scryer_application::MediaFileDisposal::Recycle
-                    }
-                    Some(MediaFileDisposalValue::Permanent) | None => {
-                        scryer_application::MediaFileDisposal::Permanent
-                    }
-                };
-                app.start_dispose_media_file_job(&actor, &file_id, confirmation, linked, disposal)
-                    .await
+                let disposal = crate::mappers::to_media_file_disposal(input.disposal);
+                app.start_dispose_media_file_job(
+                    &actor,
+                    &file_id,
+                    confirmation,
+                    linked,
+                    disposal,
+                    input.stop_monitoring,
+                )
+                .await
             }
             confirmation => {
                 app.start_delete_media_file_job_with_linked_film(
@@ -742,6 +631,7 @@ impl LibraryMutations {
                     delete_from_disk,
                     confirmation,
                     linked,
+                    input.stop_monitoring,
                 )
                 .await
             }
@@ -818,10 +708,55 @@ impl LibraryMutations {
                         preview_fingerprint,
                         typed_confirmation: input.typed_confirmation,
                     }),
+                input.stop_monitoring,
             )
             .await
             .map_err(to_gql_error)?;
         Ok(from_delete_episode_files_job_accepted(accepted))
+    }
+
+    /// Accept a background job deleting an explicit choice of media files,
+    /// which may belong to several titles of one facet.
+    ///
+    /// The aggregate preview from `deleteMediaFilesPreview` must still match
+    /// when files are removed from disk; send it the same file IDs. A file the
+    /// preview excludes is left alone and returned with its reason. Per-file
+    /// results land on the returned job run: a file that fails is recorded
+    /// there while the rest still run.
+    async fn delete_media_files(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(
+            desc = "Media-file identities, disk-deletion choice, disposal, and the aggregate preview fingerprint with optional typed confirmation."
+        )]
+        input: DeleteMediaFilesInput,
+    ) -> GqlResult<DeleteMediaFilesPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let file_ids = input
+            .file_ids
+            .into_iter()
+            .map(String::from)
+            .collect::<Vec<_>>();
+        let accepted = app
+            .start_delete_media_files_job(
+                &actor,
+                &file_ids,
+                input.delete_from_disk.unwrap_or(false),
+                input
+                    .preview_fingerprint
+                    .map(|preview_fingerprint| DeleteExecutionConfirmation {
+                        preview_fingerprint,
+                        typed_confirmation: input.typed_confirmation,
+                    }),
+                crate::mappers::to_media_file_disposal(input.disposal),
+                input.stop_monitoring,
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(crate::mappers::from_delete_media_files_job_accepted(
+            accepted,
+        ))
     }
 
     /// Start a background job renaming the files of the given titles.

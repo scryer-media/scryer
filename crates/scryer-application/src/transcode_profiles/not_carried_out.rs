@@ -1,9 +1,9 @@
 //! Profile settings no transcode carries out yet.
 //!
 //! One list serves both sides: a profile is refused when it is saved with
-//! one of these set ([`super::refusal::SETTING_NOT_CARRIED_OUT`]), and the
+//! one of these set ([`super::refusal::TranscodeProfileReason::SettingNotCarriedOut`]), and the
 //! planner refuses a job that would need one
-//! ([`crate::transcoding::jobs::refusal::SETTING_UNSUPPORTED`]). A setting
+//! ([`crate::transcoding::jobs::refusal::JobReason::SettingUnsupported`]). A setting
 //! leaves the list when passes carry it out, which opens it to both at once.
 //!
 //! The web editor keeps the same list in

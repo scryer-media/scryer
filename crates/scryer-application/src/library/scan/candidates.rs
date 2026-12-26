@@ -1,12 +1,15 @@
 use super::*;
+use crate::library_scan_metadata::series_id_lookup_reason;
 use crate::library_scan_titles::MetadataMatchNameFallback;
 use crate::library_scan_titles::find_existing_movie_title_index_for_metadata_match;
-use crate::library_scan_titles::find_existing_series_title_index_for_metadata_match;
+use crate::library_scan_titles::{
+    SeriesProviderIdIndex, find_existing_series_title_index_for_metadata_match,
+    series_title_index_by_provider_ids,
+};
 use crate::library_scan_unmatched::{
-    IgnoredLibraryScanItemArgs, LIBRARY_SCAN_SKIPPED_UNUSABLE_TITLE_EVIDENCE,
-    LIBRARY_SCAN_TITLE_ALREADY_OWNS_ANOTHER_FOLDER, build_title_bound_unmatched_scan_item,
-    persist_ignored_library_scan_item, persist_library_scan_unmatched_item,
-    series_unmatched_display_name,
+    AnimeIdLookupReason, IgnoredLibraryScanItemArgs, LibraryScanReason,
+    build_title_bound_unmatched_scan_item, persist_ignored_library_scan_item,
+    persist_library_scan_unmatched_item, series_unmatched_display_name,
 };
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
 use scryer_domain::Library;
@@ -41,7 +44,7 @@ async fn persist_title_folder_ownership_conflict(
         display_name,
         query,
         year_hint,
-        LIBRARY_SCAN_TITLE_ALREADY_OWNS_ANOTHER_FOLDER,
+        LibraryScanReason::TitleAlreadyOwnsAnotherFolder,
         // Folder-ownership conflicts are recorded against a folder, not a file.
         None,
     );
@@ -88,7 +91,7 @@ async fn recorded_at_a_library_root_with_media_in(
         .services
         .library
         .media_files
-        .list_media_files_for_title(&title.id)
+        .list_media_file_summaries_for_title(&title.id)
         .await?;
     Ok(!media_files.is_empty()
         && media_files.iter().all(|media_file| {
@@ -560,29 +563,46 @@ fn validate_owned_series_import_identity(
     else {
         return Ok(());
     };
-    for (source, expected) in [
-        ("tvdb", hint.tvdb_id.as_deref()),
-        ("imdb", hint.imdb_id.as_deref()),
-        ("tmdb", hint.tmdb_id.as_deref()),
-    ] {
-        // Missing provider IDs are incomplete metadata, not a conflicting identity.
-        if let Some(expected) = expected
-            && owner
-                .external_ids
-                .iter()
-                .any(|id| id.source.eq_ignore_ascii_case(source))
-            && !owner
-                .external_ids
-                .iter()
-                .any(|id| id.source.eq_ignore_ascii_case(source) && id.value == expected)
-        {
-            return Err(AppError::validation_refused(
-                crate::error_reasons::library::FOLDER_OWNERSHIP_CONFLICT,
-                "Imported identity conflicts with the existing folder owner; resolve the title identity before scanning.",
-            ));
-        }
+    if series_identity_conflicts(hint, owner) {
+        return Err(AppError::validation_refused(
+            crate::LibraryReason::FolderOwnershipConflict,
+            "Imported identity conflicts with the existing folder owner; resolve the title identity before scanning.",
+        ));
     }
     Ok(())
+}
+
+/// Whether `title` carries another provider id where the hint names one.
+///
+/// An id the title lacks is incomplete metadata, not a conflicting identity.
+/// AniDB, MyAnimeList and AniList ids are judged only when the hint names no
+/// TVDB, IMDb or TMDB id: they are then the whole identity, while a TVDB
+/// series legitimately spans several of them.
+fn series_identity_conflicts(
+    hint: &crate::library_scan_metadata::MetadataIdentityHint,
+    title: &Title,
+) -> bool {
+    let conflicts = |provider: ExternalIdProvider, expected: &str| {
+        let mut stored = title
+            .external_ids
+            .iter()
+            .filter(|id| ExternalIdProvider::parse(&id.source) == Some(provider))
+            .peekable();
+        stored.peek().is_some() && !stored.any(|id| id.value == expected)
+    };
+    let primary_ids = [
+        (ExternalIdProvider::Tvdb, hint.tvdb_id.as_deref()),
+        (ExternalIdProvider::Imdb, hint.imdb_id.as_deref()),
+        (ExternalIdProvider::Tmdb, hint.tmdb_id.as_deref()),
+    ];
+    if primary_ids.iter().any(|(_, expected)| expected.is_some()) {
+        return primary_ids
+            .into_iter()
+            .any(|(provider, expected)| expected.is_some_and(|id| conflicts(provider, id)));
+    }
+    hint.other_ids
+        .iter()
+        .any(|id| conflicts(id.provider, &id.value))
 }
 
 fn find_existing_series_title_index(
@@ -592,6 +612,7 @@ fn find_existing_series_title_index(
     existing_titles_by_tvdb_id: &HashMap<String, usize>,
     existing_titles_by_imdb_id: &HashMap<String, usize>,
     existing_titles_by_tmdb_id: &HashMap<String, usize>,
+    existing_titles_by_provider_id: &SeriesProviderIdIndex,
 ) -> Option<usize> {
     if let Some(identity_hint) = candidate
         .identity_hint
@@ -613,7 +634,15 @@ fn find_existing_series_title_index(
         {
             return Some(index);
         }
-        return None;
+        return series_title_index_by_provider_ids(
+            &identity_hint.other_ids,
+            existing_titles_by_provider_id,
+        )
+        .filter(|index| {
+            existing_titles
+                .get(*index)
+                .is_some_and(|title| !series_identity_conflicts(identity_hint, title))
+        });
     }
 
     if let Some(tvdb_id) = candidate
@@ -669,7 +698,15 @@ fn find_existing_series_title_index(
         {
             return Some(index);
         }
-        return None;
+        return series_title_index_by_provider_ids(
+            &identity_hint.other_ids,
+            existing_titles_by_provider_id,
+        )
+        .filter(|index| {
+            existing_titles
+                .get(*index)
+                .is_some_and(|title| !series_identity_conflicts(identity_hint, title))
+        });
     }
 
     candidate
@@ -693,7 +730,7 @@ async fn load_existing_title_for_media_file_path(
         .services
         .library
         .media_files
-        .get_media_file_by_path(file_path)
+        .get_media_file_summary_by_path(file_path)
         .await?
     else {
         return Ok(None);
@@ -971,6 +1008,7 @@ async fn append_series_title_and_merge_work(
     existing_titles_by_tvdb_id: &mut HashMap<String, usize>,
     existing_titles_by_imdb_id: &mut HashMap<String, usize>,
     existing_titles_by_tmdb_id: &mut HashMap<String, usize>,
+    existing_titles_by_provider_id: &mut SeriesProviderIdIndex,
     title: Title,
     folder_path: &Path,
     mode: LibraryScanTitleWalkMode,
@@ -982,6 +1020,7 @@ async fn append_series_title_and_merge_work(
         existing_titles_by_tvdb_id,
         existing_titles_by_imdb_id,
         existing_titles_by_tmdb_id,
+        existing_titles_by_provider_id,
         title,
     );
     merge_series_title_work_for_index(
@@ -1266,7 +1305,7 @@ pub(super) async fn process_movie_full_scan_candidate(
                 display_name,
                 query,
                 year_hint: candidate.year_hint,
-                reason_code: LIBRARY_SCAN_SKIPPED_UNUSABLE_TITLE_EVIDENCE,
+                reason_code: LibraryScanReason::SkippedUnusableTitleEvidence.into(),
                 error_message: None,
                 size_bytes: candidate.file.size_bytes,
             },
@@ -1369,6 +1408,7 @@ pub(super) async fn process_series_full_scan_candidate(
     existing_titles_by_tvdb_id: &mut HashMap<String, usize>,
     existing_titles_by_imdb_id: &mut HashMap<String, usize>,
     existing_titles_by_tmdb_id: &mut HashMap<String, usize>,
+    existing_titles_by_provider_id: &mut SeriesProviderIdIndex,
     executor: &mut dyn LibraryScanTitleWorkQueue,
     summary: &mut LibraryScanSummary,
     _unmatched_items: &mut Vec<LibraryScanUnmatchedItem>,
@@ -1387,7 +1427,7 @@ pub(super) async fn process_series_full_scan_candidate(
                 display_name: &item_path,
                 query: &item_path,
                 year_hint: candidate.year_hint,
-                reason_code: LIBRARY_SCAN_SKIPPED_UNUSABLE_TITLE_EVIDENCE,
+                reason_code: LibraryScanReason::SkippedUnusableTitleEvidence.into(),
                 error_message: None,
                 // Series candidates are folder-shaped; no single file size.
                 size_bytes: None,
@@ -1436,6 +1476,7 @@ pub(super) async fn process_series_full_scan_candidate(
         existing_titles_by_tvdb_id,
         existing_titles_by_imdb_id,
         existing_titles_by_tmdb_id,
+        existing_titles_by_provider_id,
     ) {
         if let Some(conflict) = prepare_series_title_for_candidate(
             app,
@@ -1496,7 +1537,7 @@ pub(super) async fn process_series_full_scan_candidate(
                 display_name,
                 query,
                 year_hint: candidate.year_hint,
-                reason_code: LIBRARY_SCAN_SKIPPED_UNUSABLE_TITLE_EVIDENCE,
+                reason_code: LibraryScanReason::SkippedUnusableTitleEvidence.into(),
                 error_message: None,
                 // Series candidates are folder-shaped; no single file size.
                 size_bytes: None,
@@ -1658,7 +1699,7 @@ pub(super) async fn process_resolved_movie_full_scan_candidate(
                 library_path,
                 &candidate,
                 batch_search_results,
-                Some("title_create_from_search_failed"),
+                Some(LibraryScanReason::TitleCreateFromSearchFailed),
                 Some(error.to_string()),
             );
             persist_library_scan_unmatched_item(app, &unmatched_item).await?;
@@ -1774,6 +1815,7 @@ pub(super) async fn process_resolved_series_full_scan_candidate(
     existing_titles_by_tvdb_id: &mut HashMap<String, usize>,
     existing_titles_by_imdb_id: &mut HashMap<String, usize>,
     existing_titles_by_tmdb_id: &mut HashMap<String, usize>,
+    existing_titles_by_provider_id: &mut SeriesProviderIdIndex,
     summary: &mut LibraryScanSummary,
     unmatched_items: &mut Vec<LibraryScanUnmatchedItem>,
 ) -> AppResult<()> {
@@ -1791,7 +1833,7 @@ pub(super) async fn process_resolved_series_full_scan_candidate(
                 display_name: &item_path,
                 query: &item_path,
                 year_hint: candidate.year_hint,
-                reason_code: LIBRARY_SCAN_SKIPPED_UNUSABLE_TITLE_EVIDENCE,
+                reason_code: LibraryScanReason::SkippedUnusableTitleEvidence.into(),
                 error_message: None,
                 // Series candidates are folder-shaped; no single file size.
                 size_bytes: None,
@@ -1833,7 +1875,15 @@ pub(super) async fn process_resolved_series_full_scan_candidate(
         persist_library_scan_unmatched_item(app, &unmatched_item).await?;
         timing.persist_unmatched_ms = elapsed_ms(stage);
         unmatched_items.push(unmatched_item);
-        summary.unmatched += 1;
+        // A folder whose series the gateway is still collecting waits for the next
+        // scan, which asks for it again; it has not failed to match.
+        if series_id_lookup_reason(&candidate, batch_search_results)
+            .is_some_and(AnimeIdLookupReason::is_held)
+        {
+            summary.skipped += 1;
+        } else {
+            summary.unmatched += 1;
+        }
         let stage = std::time::Instant::now();
         coordinator.mark_title_match_completed(1).await;
         timing.mark_completed_ms = elapsed_ms(stage);
@@ -1845,6 +1895,7 @@ pub(super) async fn process_resolved_series_full_scan_candidate(
         existing_titles,
         existing_titles_by_name,
         existing_titles_by_tvdb_id,
+        existing_titles_by_provider_id,
         MetadataMatchNameFallback::for_candidate(
             candidate.identity_hint.as_ref(),
             candidate.year_hint,
@@ -1913,7 +1964,7 @@ pub(super) async fn process_resolved_series_full_scan_candidate(
             library_path,
             &candidate,
             batch_search_results,
-            Some("title_folder_boundary_unresolved"),
+            Some(LibraryScanReason::TitleFolderBoundaryUnresolved),
             Some(error.to_string()),
         );
         let stage = std::time::Instant::now();
@@ -1983,6 +2034,7 @@ pub(super) async fn process_resolved_series_full_scan_candidate(
                 existing_titles_by_tvdb_id,
                 existing_titles_by_imdb_id,
                 existing_titles_by_tmdb_id,
+                existing_titles_by_provider_id,
                 created_title,
                 &candidate_folder,
                 LibraryScanTitleWalkMode::Full,
@@ -2019,7 +2071,7 @@ pub(super) async fn process_resolved_series_full_scan_candidate(
                 library_path,
                 &candidate,
                 batch_search_results,
-                Some("title_create_from_search_failed"),
+                Some(LibraryScanReason::TitleCreateFromSearchFailed),
                 Some(error.to_string()),
             );
             let stage = std::time::Instant::now();
@@ -2101,6 +2153,7 @@ pub(super) async fn process_series_refresh_candidate(
     existing_titles_by_tvdb_id: &mut HashMap<String, usize>,
     existing_titles_by_imdb_id: &mut HashMap<String, usize>,
     existing_titles_by_tmdb_id: &mut HashMap<String, usize>,
+    existing_titles_by_provider_id: &mut SeriesProviderIdIndex,
     existing_titles_by_folder_path: &mut HashMap<String, usize>,
     summary: &mut LibraryScanSummary,
 ) -> AppResult<Option<PreparedSeriesLibraryScanCandidate>> {
@@ -2116,6 +2169,7 @@ pub(super) async fn process_series_refresh_candidate(
         existing_titles_by_tvdb_id,
         existing_titles_by_imdb_id,
         existing_titles_by_tmdb_id,
+        existing_titles_by_provider_id,
     ) {
         refresh_existing_series_title_match(
             app,
@@ -2135,7 +2189,8 @@ pub(super) async fn process_series_refresh_candidate(
         return Ok(None);
     }
 
-    if candidate.query.trim().is_empty() {
+    // A folder named only by an id has no query text and is looked up by it.
+    if !candidate.metadata_lookup_attempted {
         summary.skipped += 1;
         return Ok(None);
     }
@@ -2163,6 +2218,7 @@ pub(super) async fn process_resolved_series_refresh_candidate(
     existing_titles_by_tvdb_id: &mut HashMap<String, usize>,
     existing_titles_by_imdb_id: &mut HashMap<String, usize>,
     existing_titles_by_tmdb_id: &mut HashMap<String, usize>,
+    existing_titles_by_provider_id: &mut SeriesProviderIdIndex,
     existing_titles_by_folder_path: &mut HashMap<String, usize>,
     summary: &mut LibraryScanSummary,
 ) -> AppResult<()> {
@@ -2175,7 +2231,13 @@ pub(super) async fn process_resolved_series_refresh_candidate(
     let selected_metadata =
         select_series_metadata_from_batch_results(&candidate, batch_search_results)?;
     let Some(selected) = selected_metadata else {
-        summary.unmatched += 1;
+        if series_id_lookup_reason(&candidate, batch_search_results)
+            .is_some_and(AnimeIdLookupReason::is_held)
+        {
+            summary.skipped += 1;
+        } else {
+            summary.unmatched += 1;
+        }
         return Ok(());
     };
 
@@ -2184,6 +2246,7 @@ pub(super) async fn process_resolved_series_refresh_candidate(
         existing_titles,
         existing_titles_by_name,
         existing_titles_by_tvdb_id,
+        existing_titles_by_provider_id,
         MetadataMatchNameFallback::for_candidate(
             candidate.identity_hint.as_ref(),
             candidate.year_hint,
@@ -2226,7 +2289,7 @@ pub(super) async fn process_resolved_series_refresh_candidate(
             library_path,
             &candidate,
             batch_search_results,
-            Some("title_folder_boundary_unresolved"),
+            Some(LibraryScanReason::TitleFolderBoundaryUnresolved),
             Some(error.to_string()),
         );
         let stage = std::time::Instant::now();
@@ -2287,6 +2350,7 @@ pub(super) async fn process_resolved_series_refresh_candidate(
                 existing_titles_by_tvdb_id,
                 existing_titles_by_imdb_id,
                 existing_titles_by_tmdb_id,
+                existing_titles_by_provider_id,
                 created_title,
                 &candidate.folder_path,
                 LibraryScanTitleWalkMode::Additive,
@@ -2752,6 +2816,8 @@ mod tests {
 
     fn build_series_title(id: &str) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: id.to_string(),
             library_id: "library".to_string(),
             name: "Test Series".to_string(),
@@ -2822,7 +2888,8 @@ mod tests {
             "55555".to_string(),
         )];
         let existing_titles = vec![imdb_title, tmdb_title];
-        let (by_name, by_tvdb, by_imdb, by_tmdb) = build_series_title_indexes(&existing_titles);
+        let (by_name, by_tvdb, by_imdb, by_tmdb, by_provider) =
+            build_series_title_indexes(&existing_titles);
 
         // A re-scanned series whose tvdb isn't locally indexed still resolves via
         // its NFO imdb/tmdb id, mirroring the movie scan (no SMG round-trip).
@@ -2838,6 +2905,7 @@ mod tests {
                 &by_tvdb,
                 &by_imdb,
                 &by_tmdb,
+                &by_provider,
             ),
             Some(0)
         );
@@ -2854,6 +2922,7 @@ mod tests {
                 &by_tvdb,
                 &by_imdb,
                 &by_tmdb,
+                &by_provider,
             ),
             Some(1)
         );
@@ -2916,6 +2985,7 @@ mod tests {
         candidate.identity_hint = Some(crate::library_scan_metadata::MetadataIdentityHint {
             source: crate::library_scan_metadata::MetadataIdentitySource::ExternalImportSonarr,
             tvdb_id: Some("900002".into()),
+            other_ids: Vec::new(),
             imdb_id: None,
             tmdb_id: None,
             title: None,
@@ -2932,8 +3002,10 @@ mod tests {
         let error = validate_owned_series_import_identity(&candidate, &owner)
             .expect_err("different source identity must be refused");
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::library::FOLDER_OWNERSHIP_CONFLICT)
+            error
+                .validation_reason()
+                .and_then(crate::LibraryReason::parse),
+            Some(crate::LibraryReason::FolderOwnershipConflict)
         );
         assert_eq!(owner.folder_path, original.folder_path);
         assert_eq!(owner.external_ids, original.external_ids);
@@ -2951,6 +3023,7 @@ mod tests {
         candidate.identity_hint = Some(crate::library_scan_metadata::MetadataIdentityHint {
             source: crate::library_scan_metadata::MetadataIdentitySource::ExternalImportSonarr,
             tvdb_id: Some("900001".into()),
+            other_ids: Vec::new(),
             imdb_id: Some("tt900001".into()),
             tmdb_id: Some("800001".into()),
             title: None,
@@ -2968,8 +3041,9 @@ mod tests {
             assert_eq!(
                 validate_owned_series_import_identity(&candidate, &owner)
                     .expect_err("a known provider disagreement still conflicts")
-                    .validation_reason(),
-                Some(crate::error_reasons::library::FOLDER_OWNERSHIP_CONFLICT)
+                    .validation_reason()
+                    .and_then(crate::LibraryReason::parse),
+                Some(crate::LibraryReason::FolderOwnershipConflict)
             );
         }
     }
@@ -3097,7 +3171,8 @@ mod tests {
         revival_show.year = Some(2021);
         revival_show.folder_path = Some("/library/Namesake Show (2021)".to_string());
         let existing_series = vec![revival_show, original_show];
-        let (by_name, by_tvdb, by_imdb, by_tmdb) = build_series_title_indexes(&existing_series);
+        let (by_name, by_tvdb, by_imdb, by_tmdb, by_provider) =
+            build_series_title_indexes(&existing_series);
         assert_eq!(
             find_existing_series_title_index(
                 &series_candidate("Namesake Show", None),
@@ -3106,6 +3181,7 @@ mod tests {
                 &by_tvdb,
                 &by_imdb,
                 &by_tmdb,
+                &by_provider,
             ),
             Some(1),
             "the series that owns the scanned folder wins"
@@ -3118,6 +3194,7 @@ mod tests {
                 &by_tvdb,
                 &by_imdb,
                 &by_tmdb,
+                &by_provider,
             ),
             Some(0),
             "year rules the folder owner out"
@@ -3139,6 +3216,7 @@ mod tests {
         let existing_titles = vec![remake_2019];
         let (by_name, _by_smg, by_tvdb, _, _) = build_movie_title_indexes(&existing_titles);
         let selected = |tvdb_id: &str, year: Option<i32>| MetadataSearchItem {
+            is_adult: false,
             tvdb_id: tvdb_id.to_string(),
             smg_id: None,
             primary_source: None,
@@ -3200,6 +3278,7 @@ mod tests {
 
     fn yearless_metadata_item(name: &str, tmdb_id: &str) -> MetadataSearchItem {
         MetadataSearchItem {
+            is_adult: false,
             tvdb_id: String::new(),
             smg_id: Some(990_001),
             primary_source: Some("tmdb".to_string()),
@@ -3223,6 +3302,7 @@ mod tests {
             imdb_id: None,
             tmdb_id: Some(tmdb_id.to_string()),
             tvdb_id: None,
+            other_ids: Vec::new(),
             title: Some("Quiet Meridian".to_string()),
             year,
         }
@@ -3328,6 +3408,7 @@ mod tests {
             imdb_id: Some("tt9007770".to_string()),
             tmdb_id: None,
             tvdb_id: None,
+            other_ids: Vec::new(),
             title: None,
             year: None,
         });
@@ -3420,7 +3501,8 @@ mod tests {
         older.year = Some(1998);
         older.external_ids = vec![scryer_domain::ExternalId::new("tvdb", "700111")];
         let existing_series = vec![older];
-        let (by_name, by_tvdb, by_imdb, by_tmdb) = build_series_title_indexes(&existing_series);
+        let (by_name, by_tvdb, by_imdb, by_tmdb, by_provider) =
+            build_series_title_indexes(&existing_series);
 
         let mut candidate = series_candidate("Quiet Meridian", None);
         candidate.identity_hint = Some(crate::library_scan_metadata::MetadataIdentityHint {
@@ -3428,6 +3510,7 @@ mod tests {
             imdb_id: None,
             tmdb_id: None,
             tvdb_id: Some("700999".to_string()),
+            other_ids: Vec::new(),
             title: Some("Quiet Meridian".to_string()),
             year: None,
         });
@@ -3439,11 +3522,13 @@ mod tests {
                 &by_tvdb,
                 &by_imdb,
                 &by_tmdb,
+                &by_provider,
             ),
             None,
             "an unmatched tvdb tag goes to the metadata lookup"
         );
         let selected = MetadataSearchItem {
+            is_adult: false,
             tvdb_id: "700999".to_string(),
             smg_id: None,
             primary_source: Some("tvdb".to_string()),
@@ -3459,6 +3544,7 @@ mod tests {
                 &existing_series,
                 &by_name,
                 &by_tvdb,
+                &by_provider,
                 MetadataMatchNameFallback::for_candidate(
                     candidate.identity_hint.as_ref(),
                     candidate.year_hint,
@@ -3477,6 +3563,7 @@ mod tests {
                 &by_tvdb,
                 &by_imdb,
                 &by_tmdb,
+                &by_provider,
             ),
             Some(0),
             "the hint's tvdb id still binds"
@@ -3499,6 +3586,7 @@ mod tests {
         let (by_name, by_smg, by_tvdb, by_imdb, by_tmdb) =
             build_movie_title_indexes(&existing_titles);
         let selected = MetadataSearchItem {
+            is_adult: false,
             tvdb_id: "movie-902".to_string(),
             smg_id: Some(901),
             primary_source: Some("tmdb".to_string()),
@@ -3543,8 +3631,9 @@ mod tests {
             scryer_domain::ExternalId::with_kind("tmdb", "series", "5150"),
         ];
         let existing_titles = vec![anime_with_movie, tmdb_series];
-        let (by_name, by_tvdb, _, _) = build_series_title_indexes(&existing_titles);
+        let (by_name, by_tvdb, _, _, by_provider) = build_series_title_indexes(&existing_titles);
         let selected = MetadataSearchItem {
+            is_adult: false,
             tvdb_id: String::new(),
             smg_id: None,
             primary_source: Some("tmdb".to_string()),
@@ -3563,6 +3652,7 @@ mod tests {
                 &existing_titles,
                 &by_name,
                 &by_tvdb,
+                &by_provider,
                 TEXT_MATCH,
             ),
             Some(1),
@@ -3570,17 +3660,174 @@ mod tests {
         );
 
         let only_the_anime = existing_titles[..1].to_vec();
-        let (by_name, by_tvdb, _, _) = build_series_title_indexes(&only_the_anime);
+        let (by_name, by_tvdb, _, _, by_provider) = build_series_title_indexes(&only_the_anime);
         assert_eq!(
             find_existing_series_title_index_for_metadata_match(
                 &selected,
                 &only_the_anime,
                 &by_name,
                 &by_tvdb,
+                &by_provider,
                 TEXT_MATCH,
             ),
             None,
             "a movie-kinded TMDB id alone never binds a series result"
+        );
+    }
+
+    fn anime_title_with_ids(id: &str, ids: &[(&str, &str)]) -> Title {
+        let mut title = build_series_title(id);
+        title.name = "Copper Meridian".to_string();
+        title.facet = MediaFacet::Anime;
+        title.external_ids = ids
+            .iter()
+            .map(|(source, value)| scryer_domain::ExternalId::new(*source, *value))
+            .collect();
+        title
+    }
+
+    fn anidb_tagged_candidate(anidb_id: &str) -> PreparedSeriesLibraryScanCandidate {
+        let mut candidate = series_candidate("Copper Meridian", None);
+        candidate.identity_hint = Some(crate::library_scan_metadata::MetadataIdentityHint {
+            source: crate::library_scan_metadata::MetadataIdentitySource::Filename,
+            imdb_id: None,
+            tmdb_id: None,
+            tvdb_id: None,
+            other_ids: ExternalIdHint::normalized(ExternalIdProvider::AniDb, anidb_id)
+                .into_iter()
+                .collect(),
+            title: Some("Copper Meridian".to_string()),
+            year: None,
+        });
+        candidate
+    }
+
+    fn anidb_metadata_item(tvdb_id: &str, anidb_id: &str) -> MetadataSearchItem {
+        MetadataSearchItem {
+            is_adult: false,
+            tvdb_id: tvdb_id.to_string(),
+            smg_id: Some(990_100),
+            primary_source: Some("anime".to_string()),
+            external_ids: vec![scryer_domain::ExternalId::with_kind(
+                "anidb", "anime", anidb_id,
+            )],
+            name: "Another Metadata Name".to_string(),
+            year: None,
+            auto_match_safe: true,
+            auto_match_signals: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn an_anidb_tagged_folder_binds_only_to_the_title_with_that_id() {
+        let find = |titles: &[Title], anidb_id: &str| {
+            let (by_name, by_tvdb, by_imdb, by_tmdb, by_provider) =
+                build_series_title_indexes(titles);
+            find_existing_series_title_index(
+                &anidb_tagged_candidate(anidb_id),
+                titles,
+                &by_name,
+                &by_tvdb,
+                &by_imdb,
+                &by_tmdb,
+                &by_provider,
+            )
+        };
+        let titles = vec![
+            anime_title_with_ids("second", &[("anidb", "70002")]),
+            anime_title_with_ids("first", &[("anidb", "70001")]),
+        ];
+
+        assert_eq!(find(&titles, "70001"), Some(1));
+        assert_eq!(
+            find(&titles[..1], "70001"),
+            None,
+            "the same name under another AniDB id is another title"
+        );
+
+        let shared = vec![
+            anime_title_with_ids("one", &[("tvdb", "900001"), ("anidb", "70003")]),
+            anime_title_with_ids("two", &[("tvdb", "900002"), ("anidb", "70003")]),
+        ];
+        assert_eq!(
+            find(&shared, "70003"),
+            None,
+            "an id two titles carry names neither"
+        );
+    }
+
+    #[test]
+    fn a_folder_owner_with_another_anidb_id_is_a_conflict() {
+        let owner = anime_title_with_ids("owner", &[("anidb", "70002")]);
+        let hint = |id: &str| anidb_tagged_candidate(id).identity_hint.unwrap();
+
+        assert!(series_identity_conflicts(&hint("70001"), &owner));
+        assert!(!series_identity_conflicts(&hint("70002"), &owner));
+
+        let without_id = anime_title_with_ids("owner", &[("tvdb", "900001")]);
+        assert!(
+            !series_identity_conflicts(&hint("70001"), &without_id),
+            "a missing id is incomplete metadata"
+        );
+    }
+
+    #[test]
+    fn an_anime_metadata_match_binds_by_its_anidb_id() {
+        let find = |titles: &[Title], selected: &MetadataSearchItem| {
+            let (by_name, by_tvdb, _, _, by_provider) = build_series_title_indexes(titles);
+            find_existing_series_title_index_for_metadata_match(
+                selected,
+                titles,
+                &by_name,
+                &by_tvdb,
+                &by_provider,
+                TEXT_MATCH,
+            )
+        };
+        let anime_only = [anime_title_with_ids("anime-only", &[("anidb", "70001")])];
+
+        assert_eq!(
+            find(&anime_only, &anidb_metadata_item("", "70001")),
+            Some(0)
+        );
+        assert_eq!(find(&anime_only, &anidb_metadata_item("", "70002")), None);
+        assert_eq!(
+            find(&anime_only, &anidb_metadata_item("900001", "70001")),
+            Some(0),
+            "the series gained a TVDB id since the title was added"
+        );
+
+        let other_series = [anime_title_with_ids(
+            "other-series",
+            &[("tvdb", "900002"), ("anidb", "70001")],
+        )];
+        assert_eq!(
+            find(&other_series, &anidb_metadata_item("900001", "70001")),
+            None,
+            "another TVDB series is never bound by a shared AniDB id"
+        );
+    }
+
+    #[test]
+    fn a_new_title_keeps_anime_ids_only_when_they_are_its_identity() {
+        let ids = |selected: &MetadataSearchItem| {
+            crate::library_scan_titles::build_new_title_from_metadata_match(
+                &MediaFacet::Anime,
+                selected,
+            )
+            .external_ids
+            .into_iter()
+            .map(|id| format!("{}:{}", id.source, id.value))
+            .collect::<Vec<_>>()
+        };
+
+        assert_eq!(
+            ids(&anidb_metadata_item("", "70001")),
+            ["smg:990100", "anidb:70001"]
+        );
+        assert_eq!(
+            ids(&anidb_metadata_item("900001", "70001")),
+            ["smg:990100", "tvdb:900001"]
         );
     }
 

@@ -512,7 +512,7 @@ impl LocationOperationRunner<'_> {
                             }
                             Some(Ok((false, detail))) => Some(Err((
                                 LocationReasonCode::VerificationMismatch,
-                                AppError::validation_refused(crate::error_reasons::location::VERIFICATION_MISMATCH, detail.unwrap_or_else(|| "destination verification failed".into())),
+                                AppError::validation_refused(crate::LocationReason::VerificationMismatch, detail.unwrap_or_else(|| "destination verification failed".into())),
                             ))),
                             Some(Err(failure)) => Some(Err(failure)),
                         };

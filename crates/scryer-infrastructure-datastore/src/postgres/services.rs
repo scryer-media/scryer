@@ -141,9 +141,7 @@ mod tests {
         TitleImageRepository, TitleImageSourceResult, TitleImageVariantRecord, TitleMetadataUpdate,
         TitleRepository, UserRepository, builtin_4k_profile,
     };
-    use scryer_domain::{
-        Id, LibraryGrant, LibraryPermission, LibraryPermissionMask, MediaFacet, Title, User,
-    };
+    use scryer_domain::{Id, LibraryPermission, LibraryPermissionMask, MediaFacet, Title, User};
     use sqlx::Row;
     use tokio::task::JoinSet;
 
@@ -294,6 +292,7 @@ mod tests {
                         first_aired: Some("2024-01-01".to_string()),
                         network: Some("Example Network".to_string()),
                         studio: Some("Example Studio".to_string()),
+                        production_companies: None,
                         country: Some("US".to_string()),
                         aliases: vec!["Smoke Movie".to_string()],
                         tagged_aliases: Vec::new(),
@@ -308,8 +307,8 @@ mod tests {
                         awards: None,
                         artworks: None,
                         extra_external_ids: Vec::new(),
-                        extra_tags: Vec::new(),
-                        removed_tag_prefixes: Vec::new(),
+                        anime_facts: Default::default(),
+                        community_layout_available: None,
                     },
                 )
                 .await?;
@@ -1101,9 +1100,12 @@ mod tests {
                 display_name: "Test Movie (2024)".to_string(),
                 query: "Test Movie".to_string(),
                 year_hint: Some(2024),
-                reason_code: "title_binding_check".to_string(),
+                reason_code: scryer_application::StoredPendingImportReason::parse(
+                    "title_binding_check",
+                ),
                 error_message: Some("no exact metadata match".to_string()),
                 search_attempts: vec![LibraryScanUnmatchedSearchAttempt {
+                    adult_results: Default::default(),
                     query: "Test Movie".to_string(),
                     result_count: 1,
                     top_results: vec!["Test Movie (2024)".to_string()],
@@ -1160,7 +1162,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn postgres_set_grants_for_user_is_idempotent_under_concurrency() -> AppResult<()> {
+    async fn postgres_user_library_permission_writes_are_idempotent_under_concurrency()
+    -> AppResult<()> {
         let Some(raw_url) = std::env::var("SCRYER_TEST_POSTGRES_URL")
             .ok()
             .map(|value| value.trim().to_string())
@@ -1198,7 +1201,12 @@ mod tests {
             assert_eq!(movie_library.roots.len(), 1);
             assert!(movie_library.roots[0].is_default);
             assert_eq!(movie_library.roots[0].path, "/data/movies");
-            let user = UserRepository::create(&users, User::new_admin("admin-concurrency")).await?;
+            let user = UserRepository::create(
+                &users,
+                User::new_admin("admin-concurrency"),
+                Default::default(),
+            )
+            .await?;
             let user_id = user.id.clone();
             let permissions = LibraryPermissionMask::from_permissions([
                 LibraryPermission::View,
@@ -1212,17 +1220,16 @@ mod tests {
 
             let mut tasks = JoinSet::new();
             for _ in 0..8 {
-                let libraries = libraries.clone();
+                let users = users.clone();
                 let user_id = user_id.clone();
                 tasks.spawn(async move {
-                    LibraryRepository::set_grants_for_user(
-                        &libraries,
-                        &user_id,
-                        vec![LibraryGrant {
-                            user_id: user_id.clone(),
-                            library_id: "movie_default_library".to_string(),
-                            permissions,
-                        }],
+                    scryer_application::AccessRepository::apply_access_change(
+                        &users,
+                        scryer_application::AccessChange::SetUserLibraryPermissions {
+                            user_id,
+                            libraries: [("movie_default_library".to_string(), permissions)].into(),
+                        },
+                        std::sync::Arc::new(|_, _| Ok(())),
                     )
                     .await
                 });
@@ -1234,10 +1241,20 @@ mod tests {
                     .map_err(|error| AppError::Repository(error.to_string()))?;
             }
 
-            let grants = LibraryRepository::permission_masks_for_user(&libraries, &user.id).await?;
-            assert_eq!(grants.len(), 1, "expected exactly one library grant row");
-            assert_eq!(grants[0].library_id, "movie_default_library");
-            assert_eq!(grants[0].permissions, permissions);
+            let sets = scryer_application::AccessRepository::permission_sets_for_users(
+                &users,
+                std::slice::from_ref(&user.id),
+            )
+            .await?;
+            assert_eq!(
+                sets[&user.id].own.libraries,
+                [(
+                    "movie_default_library".to_string(),
+                    permissions.normalized_for_storage()
+                )]
+                .into(),
+                "expected exactly one library row"
+            );
 
             services.pool().close().await;
             Ok::<_, AppError>(())
@@ -1484,6 +1501,8 @@ mod tests {
 
     fn sample_title(id: &str) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: id.to_string(),
             library_id: "movie_default_library".to_string(),
             name: "Postgres Blank Install Smoke".to_string(),

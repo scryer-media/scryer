@@ -128,6 +128,8 @@ struct ExternalSubtitleFingerprint {
     size_bytes: i64,
     modified_at: Option<String>,
     probe_version: i32,
+    /// Whether the mark is of what a link resolves to.
+    linked: bool,
 }
 
 struct DecodedSubtitleText {
@@ -138,6 +140,7 @@ struct DecodedSubtitleText {
     nul_byte_count: usize,
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn resolve_external_subtitle(
     media_file_id: &str,
     subtitle_path: &Path,
@@ -145,6 +148,7 @@ pub(crate) async fn resolve_external_subtitle(
     filename_language: Option<&str>,
     forced: bool,
     filename_hearing_impaired: bool,
+    links_accepted: bool,
     existing_cache: Option<&ExternalSubtitleProbeCacheEntry>,
 ) -> AppResult<ExternalSubtitleProbeResolution> {
     resolve_external_subtitle_with_detector(
@@ -154,6 +158,7 @@ pub(crate) async fn resolve_external_subtitle(
         filename_language,
         forced,
         filename_hearing_impaired,
+        links_accepted,
         existing_cache,
         &DEFAULT_SUBTITLE_LANGUAGE_DETECTOR,
     )
@@ -171,10 +176,11 @@ async fn resolve_external_subtitle_with_detector(
     filename_language: Option<&str>,
     forced: bool,
     filename_hearing_impaired: bool,
+    links_accepted: bool,
     existing_cache: Option<&ExternalSubtitleProbeCacheEntry>,
     detector: &dyn SubtitleLanguageDetector,
 ) -> AppResult<ExternalSubtitleProbeResolution> {
-    let fingerprint = collect_fingerprint(subtitle_path).await?;
+    let fingerprint = collect_fingerprint(subtitle_path, links_accepted).await?;
     if let Some(cache_entry) =
         existing_cache.filter(|cache_entry| cache_matches_fingerprint(cache_entry, &fingerprint))
     {
@@ -227,7 +233,7 @@ async fn resolve_external_subtitle_with_detector(
                 "skipping external subtitle content probe because the file exceeds the size ceiling"
             );
         } else {
-            match read_subtitle_to_string(subtitle_path).await {
+            match read_subtitle_to_string(subtitle_path, fingerprint.linked).await {
                 Ok(decoded) => {
                     if decoded.had_errors && has_excessive_replacement_chars(&decoded.text) {
                         metrics::counter!("scryer_subtitle_external_probe_decode_failed_total")
@@ -335,12 +341,22 @@ fn text_probe_capable_extension(extension: &str) -> bool {
 
 // disk-guard: the fingerprint decides whether a sidecar edited moments ago is
 // probed again, so it needs a current lstat; the owner's readings may be
-// reused for up to a second.
+// reused for up to a second. A link, accepted only beside a linked video, is
+// fingerprinted by what it resolves to: one more stat.
 #[allow(clippy::disallowed_methods)]
-async fn collect_fingerprint(path: &Path) -> AppResult<ExternalSubtitleFingerprint> {
-    let metadata = fs::symlink_metadata(path)
+async fn collect_fingerprint(
+    path: &Path,
+    links_accepted: bool,
+) -> AppResult<ExternalSubtitleFingerprint> {
+    let mut metadata = fs::symlink_metadata(path)
         .await
         .map_err(|error| AppError::Repository(format!("cannot stat subtitle file: {error}")))?;
+    let linked = links_accepted && metadata.file_type().is_symlink();
+    if linked {
+        metadata = fs::metadata(path)
+            .await
+            .map_err(|error| AppError::Repository(format!("cannot stat subtitle file: {error}")))?;
+    }
     validate_regular_subtitle_sidecar(&metadata)?;
     let size_bytes = i64::try_from(metadata.len())
         .map_err(|_| AppError::Repository("subtitle file is too large to fingerprint".into()))?;
@@ -353,6 +369,7 @@ async fn collect_fingerprint(path: &Path) -> AppResult<ExternalSubtitleFingerpri
         size_bytes,
         modified_at,
         probe_version: EXTERNAL_SUBTITLE_PROBE_VERSION,
+        linked,
     })
 }
 
@@ -360,22 +377,27 @@ fn validate_regular_subtitle_sidecar(metadata: &std::fs::Metadata) -> AppResult<
     let file_type = metadata.file_type();
     if file_type.is_symlink() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::subtitles::SIDECAR_SYMLINK_FORBIDDEN,
+            crate::SubtitleReason::SidecarSymlinkForbidden,
             "subtitle sidecar must not be a symlink",
         ));
     }
     if !file_type.is_file() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::subtitles::SUBTITLE_SIDECAR_INVALID,
+            crate::SubtitleReason::SubtitleSidecarInvalid,
             "subtitle sidecar must be a regular file",
         ));
     }
     Ok(())
 }
 
-async fn open_subtitle_sidecar(path: &Path) -> AppResult<fs::File> {
+async fn open_subtitle_sidecar(path: &Path, linked: bool) -> AppResult<fs::File> {
+    let open = if linked {
+        Open::read()
+    } else {
+        Open::read().without_following_links()
+    };
     Disk::process()
-        .open(path, Open::read().without_following_links())
+        .open(path, open)
         .await
         .map_err(|error| AppError::Repository(format!("cannot open subtitle file: {error}")))
 }
@@ -390,9 +412,15 @@ fn cache_matches_fingerprint(
 }
 
 /// The path's own mark, never a cached reading, is compared with the opened
-/// handle's metadata to catch a swap between the two.
-async fn read_subtitle_to_string(path: &Path) -> AppResult<DecodedSubtitleText> {
-    let fingerprint = Disk::process().fingerprint(path).await.map_err(|reading| {
+/// handle's metadata to catch a swap between the two. A `linked` sidecar is
+/// marked and opened through its link.
+async fn read_subtitle_to_string(path: &Path, linked: bool) -> AppResult<DecodedSubtitleText> {
+    let fingerprint = if linked {
+        Disk::process().fingerprint_followed(path).await
+    } else {
+        Disk::process().fingerprint(path).await
+    };
+    let fingerprint = fingerprint.map_err(|reading| {
         AppError::Repository(format!(
             "cannot stat subtitle file: {}",
             reading.describe_absence()
@@ -402,25 +430,25 @@ async fn read_subtitle_to_string(path: &Path) -> AppResult<DecodedSubtitleText> 
         Some(EntryKind::File) => {}
         Some(EntryKind::Symlink) => {
             return Err(AppError::validation_refused(
-                crate::error_reasons::subtitles::SIDECAR_SYMLINK_FORBIDDEN,
+                crate::SubtitleReason::SidecarSymlinkForbidden,
                 "subtitle sidecar must not be a symlink",
             ));
         }
         _ => {
             return Err(AppError::validation_refused(
-                crate::error_reasons::subtitles::SUBTITLE_SIDECAR_INVALID,
+                crate::SubtitleReason::SubtitleSidecarInvalid,
                 "subtitle sidecar must be a regular file",
             ));
         }
     }
     if fingerprint.exceeds(MAX_TEXT_PROBE_SIZE_BYTES as u64) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::subtitles::SUBTITLE_SIDECAR_EXCEEDS_CONTENT_PROBE_SIZE_LIMIT,
+            crate::SubtitleReason::SubtitleSidecarExceedsContentProbeSizeLimit,
             "subtitle sidecar exceeds content probe size limit",
         ));
     }
 
-    let file = open_subtitle_sidecar(path).await?;
+    let file = open_subtitle_sidecar(path, linked).await?;
     let opened_metadata = file
         .metadata()
         .await
@@ -431,13 +459,13 @@ async fn read_subtitle_to_string(path: &Path) -> AppResult<DecodedSubtitleText> 
         .is_unwritten()
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::subtitles::SUBTITLE_SIDECAR_CHANGED_DURING_CONTENT_PROBE,
+            crate::SubtitleReason::SubtitleSidecarChangedDuringContentProbe,
             "subtitle sidecar changed during content probe",
         ));
     }
     if opened_metadata.len() > MAX_TEXT_PROBE_SIZE_BYTES as u64 {
         return Err(AppError::validation_refused(
-            crate::error_reasons::subtitles::SUBTITLE_SIDECAR_EXCEEDS_CONTENT_PROBE_SIZE_LIMIT,
+            crate::SubtitleReason::SubtitleSidecarExceedsContentProbeSizeLimit,
             "subtitle sidecar exceeds content probe size limit",
         ));
     }
@@ -450,7 +478,7 @@ async fn read_subtitle_to_string(path: &Path) -> AppResult<DecodedSubtitleText> 
         .map_err(|error| AppError::Repository(format!("cannot read subtitle file: {error}")))?;
     if bytes.len() > MAX_TEXT_PROBE_SIZE_BYTES as usize {
         return Err(AppError::validation_refused(
-            crate::error_reasons::subtitles::SUBTITLE_SIDECAR_EXCEEDS_CONTENT_PROBE_SIZE_LIMIT,
+            crate::SubtitleReason::SubtitleSidecarExceedsContentProbeSizeLimit,
             "subtitle sidecar exceeds content probe size limit",
         ));
     }
@@ -807,10 +835,95 @@ mod tests {
         let symlink = tempdir.path().join("linked.srt");
         std::os::unix::fs::symlink(&target, &symlink).expect("symlink");
 
-        let error = resolve_external_subtitle("media-1", &symlink, "srt", None, false, false, None)
-            .await
-            .expect_err("symlink should be rejected");
+        let error =
+            resolve_external_subtitle("media-1", &symlink, "srt", None, false, false, false, None)
+                .await
+                .expect_err("symlink should be rejected");
         assert!(error.to_string().contains("must not be a symlink"));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_linked_sidecar_is_read_through_its_link_when_links_are_accepted() {
+        let tempdir = tempfile::tempdir().expect("tempdir");
+        let target = tempdir.path().join("store").join("Fixture.Movie.eng.srt");
+        fs::create_dir_all(target.parent().expect("parent")).expect("store");
+        fs::write(&target, "1\n00:00:01,000 --> 00:00:02,000\nHello\n").expect("subtitle");
+        let link = tempdir.path().join("Fixture.Movie.eng.srt");
+        std::os::unix::fs::symlink(&target, &link).expect("symlink");
+
+        let refused = resolve_external_subtitle(
+            "media-1",
+            &link,
+            "srt",
+            Some("eng"),
+            false,
+            false,
+            false,
+            None,
+        )
+        .await
+        .expect_err("a link beside a regular video is refused");
+        assert_eq!(
+            refused
+                .validation_reason()
+                .and_then(crate::SubtitleReason::parse),
+            Some(crate::SubtitleReason::SidecarSymlinkForbidden)
+        );
+
+        let resolved = resolve_external_subtitle(
+            "media-1",
+            &link,
+            "srt",
+            Some("eng"),
+            false,
+            false,
+            true,
+            None,
+        )
+        .await
+        .expect("a link beside a linked video is read");
+        assert_eq!(resolved.language.as_deref(), Some("eng"));
+        assert_eq!(
+            resolved.cache_entry.size_bytes,
+            fs::metadata(&target).expect("target").len() as i64
+        );
+        assert!(
+            fs::symlink_metadata(&link)
+                .expect("link")
+                .file_type()
+                .is_symlink()
+        );
+        assert!(target.exists(), "the link's target is left in place");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_link_to_a_folder_is_refused_even_when_links_are_accepted() {
+        let tempdir = tempfile::tempdir().expect("tempdir");
+        let folder = tempdir.path().join("folder");
+        fs::create_dir_all(&folder).expect("folder");
+        let link = tempdir.path().join("Fixture.Movie.eng.srt");
+        std::os::unix::fs::symlink(&folder, &link).expect("symlink");
+
+        let refused = resolve_external_subtitle(
+            "media-1",
+            &link,
+            "srt",
+            Some("eng"),
+            false,
+            false,
+            true,
+            None,
+        )
+        .await
+        .expect_err("a link to a folder is refused");
+        assert_eq!(
+            refused
+                .validation_reason()
+                .and_then(crate::SubtitleReason::parse),
+            Some(crate::SubtitleReason::SubtitleSidecarInvalid)
+        );
     }
 
     #[tokio::test]
@@ -824,7 +937,7 @@ mod tests {
         .expect("subtitle");
 
         let resolved =
-            resolve_external_subtitle("media-1", &subtitle, "srt", None, false, false, None)
+            resolve_external_subtitle("media-1", &subtitle, "srt", None, false, false, false, None)
                 .await
                 .expect("resolve");
 
@@ -843,7 +956,7 @@ mod tests {
         fs::write(&subtitle, bytes).expect("subtitle");
 
         let resolved =
-            resolve_external_subtitle("media-1", &subtitle, "srt", None, false, false, None)
+            resolve_external_subtitle("media-1", &subtitle, "srt", None, false, false, false, None)
                 .await
                 .expect("resolve");
 
@@ -865,6 +978,7 @@ mod tests {
             &subtitle,
             "srt",
             None,
+            false,
             false,
             false,
             None,
@@ -906,10 +1020,18 @@ mod tests {
         )
         .expect("subtitle");
 
-        let resolved =
-            resolve_external_subtitle("media-1", &subtitle, "srt", Some("eng"), false, false, None)
-                .await
-                .expect("resolve");
+        let resolved = resolve_external_subtitle(
+            "media-1",
+            &subtitle,
+            "srt",
+            Some("eng"),
+            false,
+            false,
+            false,
+            None,
+        )
+        .await
+        .expect("resolve");
 
         assert!(resolved.hearing_impaired);
         assert_eq!(
@@ -928,10 +1050,18 @@ mod tests {
         )
         .expect("subtitle");
 
-        let resolved =
-            resolve_external_subtitle("media-1", &subtitle, "srt", Some("ara"), false, false, None)
-                .await
-                .expect("resolve");
+        let resolved = resolve_external_subtitle(
+            "media-1",
+            &subtitle,
+            "srt",
+            Some("ara"),
+            false,
+            false,
+            false,
+            None,
+        )
+        .await
+        .expect("resolve");
 
         assert!(!resolved.hearing_impaired);
     }
@@ -947,7 +1077,7 @@ mod tests {
         .expect("subtitle");
 
         let resolved =
-            resolve_external_subtitle("media-1", &subtitle, "srt", None, false, false, None)
+            resolve_external_subtitle("media-1", &subtitle, "srt", None, false, false, false, None)
                 .await
                 .expect("resolve");
 
@@ -968,7 +1098,7 @@ mod tests {
         .expect("subtitle");
 
         let resolved =
-            resolve_external_subtitle("media-1", &subtitle, "srt", None, false, false, None)
+            resolve_external_subtitle("media-1", &subtitle, "srt", None, false, false, false, None)
                 .await
                 .expect("resolve");
 
@@ -990,7 +1120,7 @@ mod tests {
         fs::write(&subtitle, contents).expect("subtitle");
 
         let resolved =
-            resolve_external_subtitle("media-1", &subtitle, "srt", None, false, false, None)
+            resolve_external_subtitle("media-1", &subtitle, "srt", None, false, false, false, None)
                 .await
                 .expect("resolve");
 
@@ -1012,7 +1142,7 @@ mod tests {
         .expect("subtitle");
 
         let initial =
-            resolve_external_subtitle("media-1", &subtitle, "srt", None, false, false, None)
+            resolve_external_subtitle("media-1", &subtitle, "srt", None, false, false, false, None)
                 .await
                 .expect("resolve");
         let cached = resolve_external_subtitle(
@@ -1020,6 +1150,7 @@ mod tests {
             &subtitle,
             "srt",
             None,
+            false,
             false,
             false,
             Some(&initial.cache_entry),
@@ -1069,6 +1200,7 @@ mod tests {
             None,
             false,
             false,
+            false,
             None,
             &StubSubtitleLanguageDetector {
                 detected: Some(("eng", 0.99)),
@@ -1097,6 +1229,7 @@ mod tests {
             &subtitle,
             "srt",
             None,
+            false,
             false,
             false,
             Some(&initial.cache_entry),

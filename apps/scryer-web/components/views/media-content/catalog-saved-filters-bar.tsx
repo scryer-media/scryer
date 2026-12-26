@@ -24,6 +24,7 @@ import {
 import type { SavedFilterRecord, SavedFilterScope } from "@/lib/types/settings";
 import { cn } from "@/lib/utils";
 import { savedFiltersBarId } from "@/lib/utils/dom-ids";
+import { focusesFieldOnOpen } from "@/lib/utils/open-focus";
 
 /** Longest name the server accepts for a saved filter. */
 const MAX_SAVED_FILTER_NAME_CHARS = 120;
@@ -62,6 +63,7 @@ function openWithKey(scope: SavedFilterScope): string {
     case "WANTED":
     case "CALENDAR":
     case "HISTORY":
+    case "FILES":
       return "savedFilters.openPageWithThis";
     default:
       return "savedFilters.openWithThis";
@@ -80,8 +82,10 @@ const LINK_CLASS =
 /** Saved filters for one catalog, kept on the user's profile. */
 export function CatalogSavedFiltersBar({
   binding,
+  className,
 }: {
   binding: CatalogSavedFiltersBinding;
+  className?: string;
 }) {
   const t = useTranslate();
   const client = useClient();
@@ -186,7 +190,7 @@ export function CatalogSavedFiltersBar({
   return (
     <div
       id={savedFiltersBarId(scope)}
-      className="mb-4"
+      className={cn("mb-4", className)}
       data-testid="catalog-saved-filters"
     >
       <div className="mb-2 flex items-center justify-between gap-2">
@@ -297,7 +301,7 @@ export function CatalogSavedFiltersBar({
             </div>
             <Input
               id={savedFiltersBarId(scope, "name")}
-              autoFocus
+              autoFocus={focusesFieldOnOpen()}
               value={name}
               maxLength={MAX_SAVED_FILTER_NAME_CHARS}
               aria-label={t("savedFilters.namePlaceholder")}
@@ -378,7 +382,7 @@ export function CatalogSavedFiltersBar({
           <button
             id={savedFiltersBarId(scope, "revert")}
             type="button"
-            className="text-xs font-semibold text-[var(--scry-text2)] hover:underline"
+            className="touch-target text-xs font-semibold text-[var(--scry-text2)] hover:underline"
             onClick={() => apply(active)}
           >
             {t("savedFilters.revert")}

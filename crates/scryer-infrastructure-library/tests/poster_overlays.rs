@@ -7,29 +7,32 @@
 #![allow(clippy::disallowed_methods)]
 
 use std::collections::{HashMap, HashSet};
-use std::io::Cursor;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use chrono::{DateTime, Duration, Utc};
-use image::{ImageFormat, Rgb, RgbImage};
+#[path = "../src/test_jpeg.rs"]
+#[allow(dead_code)]
+mod test_jpeg;
+
+use image::{Rgb, RgbImage};
 use scryer_application::MediaServerConnectionRepository;
 use scryer_application::overlays::{
     AppPosterOverlayServices, Countdowns, DEFAULT_POSTER_TEMPLATE_ID, ItemArtwork, ItemArtworkRead,
-    ItemBadges, OverlayPass, PageDeletionDates, PlexMaintenanceWindow, PlexMovieVersion,
-    PlexPosterItem, PlexPosterUpload, PosterCountdownStyle, PosterOverlayDeletionDates,
-    PosterOverlayImage, PosterOverlayImageRead, PosterOverlayJellyfinClient,
-    PosterOverlayLibraryUpdate, PosterOverlayPlexClient, PosterOverlayRepository,
-    PosterOverlayTemplate, PosterPushState, PushImageFormat, change_key_countdown,
-    image_content_type, overlay_title_for_proxy_source, reasons,
+    ItemBadges, OverlayPass, OverlayStreamingOriginal, PageDeletionDates, PlexMaintenanceWindow,
+    PlexMovieVersion, PlexPosterItem, PlexPosterUpload, PosterCountdownStyle,
+    PosterOverlayDeletionDates, PosterOverlayImage, PosterOverlayImageRead,
+    PosterOverlayJellyfinClient, PosterOverlayLibraryUpdate, PosterOverlayPlexClient,
+    PosterOverlayRepository, PosterOverlayTemplate, PosterPushState, PushImageFormat,
+    change_key_countdown, image_content_type, overlay_title_for_proxy_source, reasons,
 };
 use scryer_application::{
     AppError, AppResult, ImageProxyKind, ImageProxyOwnerType, ImageProxyRegistration,
     ImageProxyRepository, TitleExternalRating, TitleRatingSummary,
 };
 use scryer_domain::{
-    AppPermissionMask, MediaServerConnection, MediaServerPlaybackEntityKind,
+    AppPermissionMask, MediaFacet, MediaServerConnection, MediaServerPlaybackEntityKind,
     MediaServerPlaybackItem, MediaServerProvider,
 };
 use scryer_infrastructure_datastore::postgres::PostgresServices;
@@ -90,9 +93,7 @@ fn poster(shade: u8) -> Vec<u8> {
     let image = RgbImage::from_fn(400, 600, |x, y| {
         Rgb([shade, (x % 256) as u8, (y % 256) as u8])
     });
-    let mut out = Cursor::new(Vec::new());
-    image.write_to(&mut out, ImageFormat::Jpeg).unwrap();
-    out.into_inner()
+    test_jpeg::rgb(&image, test_jpeg::QUALITY)
 }
 
 /// A JPEG poster carrying the overlay marker, as another tool's render might.
@@ -100,18 +101,7 @@ fn marked_poster(shade: u8, input_hash: &str) -> Vec<u8> {
     let image = RgbImage::from_fn(400, 600, |x, y| {
         Rgb([shade, (x % 256) as u8, (y % 256) as u8])
     });
-    let mut out = Vec::new();
-    let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 90);
-    image::ImageEncoder::set_exif_metadata(&mut encoder, marker_exif(input_hash)).unwrap();
-    image::ImageEncoder::write_image(
-        encoder,
-        image.as_raw(),
-        400,
-        600,
-        image::ExtendedColorType::Rgb8,
-    )
-    .unwrap();
-    out
+    test_jpeg::rgb_with_exif(&image, 90, &marker_exif(input_hash))
 }
 
 async fn exec(datastore: &StoreDatastore, sql: &str, args: Vec<SqlArg>) {
@@ -505,6 +495,167 @@ async fn render_then_rebuild_only_when_inputs_change(
     assert_eq!(
         overlays.reconcile_in(&plain_pass()).await.unwrap().rendered,
         1
+    );
+
+    // Genres are read primary first, other tags left out, and a template
+    // that names no genre field is not redrawn when they arrive.
+    exec(
+        &datastore,
+        "INSERT INTO title_metadata_tags
+            (title_id, tag_key, category, name, confidence, affinity_signals_json, is_adult, is_spoiler, sort_index)
+         VALUES
+            ('title-1', 'canonical:genre:drama', 'genre', 'Drama', NULL, '[]', 0, 0, 1),
+            ('title-1', 'canonical:theme:space', 'theme', 'Space', NULL, '[]', 0, 0, 0),
+            ('title-1', 'canonical:genre:science-fiction', 'genre', 'Science Fiction', NULL, '[]', 0, 0, 0)",
+        vec![],
+    )
+    .await;
+    let inputs = store.load_inputs(TITLE).await.unwrap().unwrap();
+    assert_eq!(
+        inputs
+            .genres
+            .iter()
+            .map(|genre| (genre.token.as_str(), genre.name.as_str()))
+            .collect::<Vec<_>>(),
+        [("science-fiction", "Science Fiction"), ("drama", "Drama")]
+    );
+
+    // Title facts: columns, the operator's labels, certifications of the
+    // countries a template can name, and public lists the title is on now.
+    exec(
+        &datastore,
+        "UPDATE titles SET network = 'HBO Max', studio = 'A24', language = 'EN', country = 'us'
+          WHERE id = 'title-1'",
+        vec![],
+    )
+    .await;
+    exec(
+        &datastore,
+        "INSERT INTO title_tag_definitions (id, label) VALUES ('tag-kids', 'kids'), ('tag-attic', 'attic')",
+        vec![],
+    )
+    .await;
+    exec(
+        &datastore,
+        "INSERT INTO title_tags (title_id, tag_id, position)
+         VALUES ('title-1', 'tag-kids', 0), ('title-1', 'tag-attic', 1)",
+        vec![],
+    )
+    .await;
+    exec(
+        &datastore,
+        "INSERT INTO title_content_ratings (title_id, sort_index, country, certifications_json)
+         VALUES ('title-1', 0, 'US', '[]'), ('title-1', 1, 'ZZ', '[]'), ('title-1', 2, 'DE', '[]')",
+        vec![],
+    )
+    .await;
+    exec(
+        &datastore,
+        "INSERT INTO title_content_certifications
+            (title_id, sort_index, position, country, value, source)
+         VALUES ('title-1', 0, 0, 'US', '', 'tmdb'), ('title-1', 0, 1, 'US', 'R', 'tmdb'),
+                ('title-1', 0, 2, 'US', 'NC-17', 'tmdb'), ('title-1', 1, 0, 'ZZ', 'X', 'tmdb'),
+                ('title-1', 2, 0, 'DE', '16', 'tmdb')",
+        vec![],
+    )
+    .await;
+    let now = SqlArg::Timestamp(Utc::now());
+    exec(
+        &datastore,
+        "INSERT INTO users (id, username, created_at, updated_at)
+         VALUES ('list-owner', 'list-owner', {}, {})",
+        vec![now.clone(), now.clone()],
+    )
+    .await;
+    for (id, scope, name) in [
+        ("list-public", "public", "IMDb Top 250"),
+        ("list-personal", "personal", "My Watchlist"),
+        ("list-left", "public", "Trending"),
+    ] {
+        exec(
+            &datastore,
+            "INSERT INTO list_subscriptions (id, scope, owner_user_id, provider, source_type,
+                                             source_origin, name, mode, interval_seconds,
+                                             created_at, updated_at)
+             VALUES ({}, {}, 'list-owner', 'imdb', 'chart', 'smg_chart', {}, 'add', 86400, {}, {})",
+            vec![
+                SqlArg::Text(id.into()),
+                SqlArg::Text(scope.into()),
+                SqlArg::Text(name.into()),
+                now.clone(),
+                now.clone(),
+            ],
+        )
+        .await;
+        exec(
+            &datastore,
+            "INSERT INTO list_memberships (subscription_id, item_key, kind, state, title_id,
+                                           first_seen_at, last_seen_at, left_at)
+             VALUES ({}, 'item-1', 'movie', 'in_library', 'title-1', {}, {}, {})",
+            vec![
+                SqlArg::Text(id.into()),
+                now.clone(),
+                now.clone(),
+                if id == "list-left" {
+                    now.clone()
+                } else {
+                    SqlArg::OptText(None)
+                },
+            ],
+        )
+        .await;
+    }
+    let facts = store.load_inputs(TITLE).await.unwrap().unwrap().title_facts;
+    assert_eq!(facts.network.map(|name| name.name), Some("HBO Max".into()));
+    assert_eq!(facts.studio.map(|name| name.token), Some("a24".into()));
+    assert_eq!(facts.original_language.as_deref(), Some("en"));
+    assert_eq!(facts.country.as_deref(), Some("us"));
+    assert_eq!(facts.user_tags, ["kids", "attic"]);
+    assert_eq!(facts.lists, ["imdb-top-250"]);
+    assert_eq!(
+        facts
+            .content_ratings
+            .iter()
+            .map(|(country, rating)| (country.code(), rating.as_str()))
+            .collect::<Vec<_>>(),
+        [("US", "R"), ("DE", "16")]
+    );
+    // The series network is the most telling maker; without one, the studio
+    // and then the production companies in order decide.
+    assert_eq!(
+        facts.streaming_original,
+        Some(OverlayStreamingOriginal::Hbo)
+    );
+    exec(
+        &datastore,
+        "INSERT INTO title_production_companies (title_id, sort_index, name)
+         VALUES ('title-1', 0, 'Partner Pictures'), ('title-1', 1, 'Netflix'),
+                ('title-1', 2, 'Apple Studios')",
+        vec![],
+    )
+    .await;
+    exec(
+        &datastore,
+        "UPDATE titles SET network = NULL WHERE id = 'title-1'",
+        vec![],
+    )
+    .await;
+    let facts = store.load_inputs(TITLE).await.unwrap().unwrap().title_facts;
+    assert_eq!(
+        facts.streaming_original,
+        Some(OverlayStreamingOriginal::Netflix)
+    );
+    exec(
+        &datastore,
+        "UPDATE titles SET network = 'HBO Max' WHERE id = 'title-1'",
+        vec![],
+    )
+    .await;
+
+    // The template names none of them: nothing is redrawn.
+    assert_eq!(
+        overlays.reconcile_in(&plain_pass()).await.unwrap().rendered,
+        0
     );
     let state = store.state_of(TITLE).await.unwrap().unwrap();
     let current = state.output_hash.clone().unwrap();
@@ -954,6 +1105,27 @@ async fn renders_from_the_title_poster_url_when_the_image_cache_is_empty(
         fixture,
         "an unusable pin falls back to a random poster"
     );
+    // A title whose facet cannot be read is in no preview, pinned or not.
+    let set_facet = |facet: &'static str| {
+        exec(
+            &datastore,
+            "UPDATE titles SET facet = {} WHERE id = {}",
+            vec![SqlArg::Text(facet.into()), SqlArg::Text(TITLE.into())],
+        )
+    };
+    set_facet("synthetic-facet").await;
+    assert!(pick(None, None).await.is_empty());
+    assert!(pick(None, Some(TITLE)).await.is_empty());
+    for pinned in [None, Some(TITLE)] {
+        assert!(
+            store
+                .preview_library_posters(None, pinned, 8)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+    }
+    set_facet("movie").await;
 
     // The catalog reaches posters through the image proxy: register the
     // title's poster exactly as the GraphQL mapper does, then follow its
@@ -2667,8 +2839,8 @@ fn assert_source_put_back(shown: &[u8]) {
         image_content_type(shown).is_some(),
         "an image the server takes"
     );
-    let shown = image::load_from_memory(shown).unwrap().to_rgb8();
-    let source = image::load_from_memory(&source()).unwrap().to_rgb8();
+    let shown = test_jpeg::load(shown).unwrap().to_rgb8();
+    let source = test_jpeg::load(&source()).unwrap().to_rgb8();
     assert_eq!(shown.dimensions(), source.dimensions());
     let total: u64 = shown
         .as_raw()
@@ -2679,7 +2851,7 @@ fn assert_source_put_back(shown: &[u8]) {
     let mean = total as f64 / source.as_raw().len() as f64;
     assert!(mean < 4.0, "mean difference {mean} from the source");
     // Far from the server's own poster, which differs only in one channel.
-    let own = image::load_from_memory(&servers_own()).unwrap().to_rgb8();
+    let own = test_jpeg::load(&servers_own()).unwrap().to_rgb8();
     let to_own: u64 = shown
         .as_raw()
         .iter()
@@ -3962,7 +4134,7 @@ async fn turning_the_date_switch_off_restores_overlays_off_libraries_only() {
 /// The dated pass with the fixture's facet turned off.
 fn frozen_pass(dates: &Arc<ScriptedDates>, now: DateTime<Utc>) -> OverlayPass {
     OverlayPass {
-        excluded_facets: vec!["movie".to_string()],
+        excluded_facets: vec![MediaFacet::Movie],
         ..dated_pass(dates, now)
     }
 }
@@ -4064,7 +4236,7 @@ async fn a_turned_off_facet_gets_back_an_undated_pushed_poster_too() {
 
     // The server gets the stored poster back; Scryer keeps its overlay.
     let frozen = OverlayPass {
-        excluded_facets: vec!["movie".to_string()],
+        excluded_facets: vec![MediaFacet::Movie],
         ..plain_pass()
     };
     let summary = f.overlays.reconcile_in(&frozen).await.unwrap();
@@ -4082,6 +4254,226 @@ async fn a_turned_off_facet_gets_back_an_undated_pushed_poster_too() {
     let summary = f.overlays.reconcile_in(&frozen).await.unwrap();
     assert_eq!(summary.push, Default::default(), "{summary:?}");
     assert_eq!(plex.snapshot().2, uploads);
+}
+
+/// Makes the facet of [`TITLE`], or of its library, one this build cannot
+/// read. `title-2` stays readable: in the second case it is moved to a
+/// library of its own first.
+async fn make_facet_unreadable(f: &KeptFixture, table: &str) {
+    if table == "libraries" {
+        exec(
+            &f.datastore,
+            "INSERT INTO libraries (id, facet, name, slug, created_at, updated_at)
+             VALUES ('library-2', 'movie', 'Beside', 'beside', {}, {})",
+            vec![SqlArg::Timestamp(Utc::now()), SqlArg::Timestamp(Utc::now())],
+        )
+        .await;
+        f.store
+            .set_library_config(&library_switches("library-2", true, false))
+            .await
+            .unwrap();
+        exec(
+            &f.datastore,
+            "UPDATE titles SET library_id = 'library-2' WHERE id = 'title-2'",
+            vec![],
+        )
+        .await;
+        exec(
+            &f.datastore,
+            "UPDATE libraries SET facet = 'synthetic-facet' WHERE id = {}",
+            vec![SqlArg::Text(LIBRARY.into())],
+        )
+        .await;
+    } else {
+        exec(
+            &f.datastore,
+            "UPDATE titles SET facet = 'synthetic-facet' WHERE id = {}",
+            vec![SqlArg::Text(TITLE.into())],
+        )
+        .await;
+    }
+}
+
+/// Encodes AVIF on the artwork pool.
+#[tokio::test]
+async fn a_title_whose_facet_cannot_be_read_is_left_alone_beside_one_that_can() {
+    for table in ["titles", "libraries"] {
+        let (f, server) = jellyfin_kept_fixture().await;
+        let now = local_noon();
+        let dates = Arc::new(ScriptedDates::default());
+        dates
+            .dates
+            .lock()
+            .unwrap()
+            .insert(TITLE.into(), now + Duration::days(3));
+        let summary = f
+            .overlays
+            .reconcile_in(&dated_pass(&dates, now))
+            .await
+            .unwrap();
+        assert_eq!(
+            (summary.rendered, summary.push.pushed),
+            (1, 1),
+            "{summary:?}"
+        );
+        let shown = server.snapshot();
+        let state = stored_state(&f, TITLE).await;
+        let pushes = format!("{:?}", push_records(&f.store, JELLYFIN_CONNECTION).await);
+        let copy = f
+            .overlays
+            .served_image(TITLE, "w250")
+            .await
+            .unwrap()
+            .expect("drawn")
+            .etag;
+
+        // Its picture would now change, twice over, and a title beside it
+        // has yet to be drawn.
+        seed_titles(&f.datastore, 1).await;
+        make_facet_unreadable(&f, table).await;
+        f.redraw(3840).await;
+        dates.dates.lock().unwrap().clear();
+        let summary = f
+            .overlays
+            .reconcile_in(&dated_pass(&dates, now))
+            .await
+            .unwrap();
+        assert_eq!(
+            (summary.rendered, summary.failed),
+            (1, 0),
+            "{table}: {summary:?}"
+        );
+        assert!(
+            f.store
+                .state_of("title-2")
+                .await
+                .unwrap()
+                .unwrap()
+                .output_hash
+                .is_some(),
+            "{table}: the title beside it is drawn"
+        );
+
+        // Asked for by name, dated, and on the day's rollover.
+        dates
+            .dates
+            .lock()
+            .unwrap()
+            .insert(TITLE.into(), now + Duration::days(2));
+        let pass = dated_pass(&dates, now + Duration::days(1));
+        let summary = f
+            .overlays
+            .process_titles_in(vec![TITLE.to_string()], &pass)
+            .await;
+        assert_eq!(
+            (summary.rendered, summary.failed, summary.push),
+            (0, 0, Default::default()),
+            "{table}: {summary:?}"
+        );
+        let summary = f
+            .overlays
+            .process_library_titles(LIBRARY, &pass)
+            .await
+            .unwrap();
+        assert_eq!(
+            (summary.rendered, summary.failed, summary.push),
+            (0, 0, Default::default()),
+            "{table}: {summary:?}"
+        );
+
+        // What was drawn, pushed and recorded before is as it was, and the
+        // copy is still served after a restart reads the switches again.
+        assert_eq!(server.snapshot(), shown, "{table}");
+        assert_eq!(stored_state(&f, TITLE).await, state, "{table}");
+        assert_eq!(
+            format!("{:?}", push_records(&f.store, JELLYFIN_CONNECTION).await),
+            pushes,
+            "{table}"
+        );
+        f.overlays.refresh_enabled_flag().await.unwrap();
+        assert_eq!(
+            f.overlays
+                .served_image(TITLE, "w250")
+                .await
+                .unwrap()
+                .expect("still served")
+                .etag,
+            copy,
+            "{table}"
+        );
+    }
+}
+
+/// Encodes AVIF on the artwork pool.
+#[tokio::test]
+async fn a_known_title_is_drawn_and_pushed_beside_one_whose_facet_cannot_be_read() {
+    let (f, server) = jellyfin_kept_fixture().await;
+    seed_titles(&f.datastore, 1).await;
+    exec(
+        &f.datastore,
+        "UPDATE titles SET facet = 'synthetic-facet' WHERE id = 'title-2'",
+        vec![],
+    )
+    .await;
+    assert!(f.store.has_unreadable_facets().await.unwrap());
+    let summary = f.overlays.reconcile_in(&plain_pass()).await.unwrap();
+    assert_eq!(
+        (summary.rendered, summary.failed, summary.push.pushed),
+        (1, 0, 1),
+        "{summary:?}"
+    );
+    assert!(marker_input_hash(&server.snapshot().0).is_some());
+    assert!(f.store.state_of("title-2").await.unwrap().is_none());
+}
+
+/// The check for an unreadable facet finds one in either table, below,
+/// between and above the readable ones, and none among those in any case.
+#[tokio::test]
+async fn an_unreadable_facet_is_found_in_titles_and_libraries() {
+    let (f, _server) = jellyfin_kept_fixture().await;
+    for table in ["titles", "libraries"] {
+        for (facet, unreadable) in [
+            ("anime", false),
+            ("series", false),
+            ("Movie", false),
+            ("aaa", true),
+            ("book", true),
+            ("music", true),
+            ("synthetic-facet", true),
+            ("movie", false),
+        ] {
+            exec(
+                &f.datastore,
+                &format!("UPDATE {table} SET facet = {{}}"),
+                vec![SqlArg::Text(facet.into())],
+            )
+            .await;
+            assert_eq!(
+                f.store.has_unreadable_facets().await.unwrap(),
+                unreadable,
+                "{table} {facet}"
+            );
+        }
+    }
+    let plan = SqlRuntime::fetch_all(
+        f.datastore.read_exec(),
+        &format!(
+            "EXPLAIN QUERY PLAN {}",
+            scryer_infrastructure_library::overlays::UNREADABLE_FACET_EXISTS_SQL
+        ),
+        &[],
+    )
+    .await
+    .unwrap()
+    .iter()
+    .map(|row| row.text("detail").unwrap())
+    .collect::<Vec<_>>();
+    assert!(
+        !plan
+            .iter()
+            .any(|step| step.starts_with("SCAN unreadable_title")),
+        "{plan:?}"
+    );
 }
 
 /// Encodes AVIF on the artwork pool.
@@ -4310,7 +4702,7 @@ async fn a_new_day_redraws_only_the_dated_copies_scryer_serves() {
     let first_etag = state.output_hash.clone().unwrap();
     let first_copy = served_copy(&f, TITLE);
     // The rollover walk lists the dated copies, and none of a frozen facet.
-    let walk = |excluded: Vec<String>| {
+    let walk = |excluded: Vec<MediaFacet>| {
         let store = f.store.clone();
         async move {
             store
@@ -4320,7 +4712,7 @@ async fn a_new_day_redraws_only_the_dated_copies_scryer_serves() {
         }
     };
     assert_eq!(walk(Vec::new()).await, dated);
-    assert!(walk(vec!["movie".to_string()]).await.is_empty());
+    assert!(walk(vec![MediaFacet::Movie]).await.is_empty());
     let mut undated_before = Vec::new();
     for title in &undated {
         undated_before.push((stored_state(&f, title).await, served_copy(&f, title)));
@@ -4977,7 +5369,7 @@ async fn store_walks_match_their_reference_statements() {
     const PAGE: usize = 7;
 
     // Titles of overlay-enabled libraries, in id order.
-    for excluded in [Vec::new(), vec!["series".to_string()]] {
+    for excluded in [Vec::new(), vec![MediaFacet::Series]] {
         let mut walked = Vec::new();
         let mut after: Option<String> = None;
         loop {
@@ -4998,7 +5390,7 @@ async fn store_walks_match_their_reference_statements() {
               ORDER BY t.id",
             vec![
                 SqlArg::Bool(true),
-                SqlArg::Text(excluded.first().cloned().unwrap_or_default()),
+                SqlArg::Text(excluded.first().map_or("", MediaFacet::as_str).to_string()),
             ],
         )
         .await

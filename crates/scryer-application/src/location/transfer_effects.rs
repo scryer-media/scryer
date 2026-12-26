@@ -15,12 +15,15 @@
 //! FR-057's "converts the facet automatically" is the only correct behavior,
 //! and the conversion has to land in the same transaction as the library flip.
 //!
-//! # Facet-sensitivity is a property of the *reader*, not the tag
+//! # Facet-sensitivity is a property of the *reader*, not the setting
 //!
-//! Every reserved `scryer:*` tag survives the transfer — FR-056 preserves the
+//! Each setting is named here by its legacy tag prefix, the name persisted plans
+//! use; the title stores it in a typed field of its own.
+//!
+//! Every setting survives the transfer — FR-056 preserves the
 //! title's own settings, and dropping a value because it is momentarily inert
 //! would make a transfer back to the source library lossy. What changes is
-//! whether anything reads it. Four of the reserved settings are read inside an
+//! whether anything reads it. Three of the reserved settings are read inside an
 //! `if title.facet == MediaFacet::Anime` branch, so crossing the boundary turns
 //! them on or off wholesale:
 //!
@@ -28,10 +31,11 @@
 //! |---|---|
 //! | `scryer:filler-policy:` | `catalog/workflow/collections.rs:531`, `catalog/workflow/metadata.rs:229` |
 //! | `scryer:recap-policy:` | `catalog/workflow/collections.rs:548`, `catalog/workflow/metadata.rs:261` |
-//! | `scryer:monitor-specials:` | `catalog/workflow/collections.rs:371` |
 //! | `scryer:inter-season-movies:` | `catalog/workflow/collections.rs:389` |
 //!
-//! Two more change meaning without changing validity.
+//! `scryer:monitor-specials:` is read for both episodic facets, so it is not a
+//! consequence of the conversion. Two more change meaning without changing
+//! validity.
 //! `scryer:monitor-type:` keeps deciding episode monitoring either way, but only
 //! on an anime title does it also decide whether linked series movies are
 //! monitored (`catalog/workflow/monitoring.rs:55`), so it is a meaning change
@@ -39,13 +43,12 @@
 //! episodic facets, but when the title carries no explicit value the default is
 //! resolved *per facet*
 //! (`catalog/workflow/metadata.rs`, `resolve_use_season_folders`), so the absence
-//! of the tag is what the conversion changes.
+//! of a value is what the conversion changes.
 //!
-//! The three metadata-derived anime tags are the one group that is genuinely
+//! The three metadata-derived anime facts are the one group that is genuinely
 //! reset rather than re-interpreted: they are hydrated from anime mappings
 //! (`catalog/workflow/hydration.rs:1155`) and are stripped on conversion the way
-//! a re-match strips them (`REMATCH_DERIVED_TAG_PREFIXES`,
-//! `catalog/workflow/metadata.rs:4`).
+//! a re-match clears them.
 //!
 //! # Folders, not files (FR-058)
 //!
@@ -60,13 +63,11 @@ use serde::{Deserialize, Serialize};
 
 use scryer_domain::MediaFacet;
 
-/// The reserved tag prefixes whose values are derived from anime metadata and
+/// The legacy tag prefixes whose values are derived from anime metadata and
 /// therefore cannot survive a facet conversion.
 ///
-/// The same list a re-match strips (`REMATCH_DERIVED_TAG_PREFIXES` in
-/// `crate::catalog::workflow::metadata`). Re-declared here rather than shared
-/// because the two are the same set for the same reason, not by coupling: both
-/// drop values that were hydrated under an identity that no longer applies.
+/// The anime facts a re-match clears, in tag form: persisted plans name them
+/// by these prefixes.
 pub const FACET_DERIVED_TAG_PREFIXES: &[&str] = &[
     "scryer:mal-score:",
     "scryer:anime-media-type:",
@@ -105,7 +106,7 @@ impl SettingDisposition {
 pub struct ConvertedSetting {
     /// Stable machine key, for grouping and translation.
     pub setting: String,
-    /// The reserved tag prefix this setting lives under.
+    /// The legacy tag prefix that names this setting.
     pub tag_prefix: String,
     /// Human-readable name of the setting.
     pub label: String,
@@ -154,7 +155,7 @@ pub struct FacetConversion {
     pub to: MediaFacet,
     /// Every affected setting, in a stable order.
     pub settings: Vec<ConvertedSetting>,
-    /// Reserved tag prefixes the conversion strips from the title row.
+    /// Legacy tag prefixes naming the values the conversion clears.
     pub dropped_tag_prefixes: Vec<String>,
 }
 
@@ -198,10 +199,7 @@ impl FacetConversion {
 /// converts. Movie is not episodic, so it is never one half of a conversion —
 /// the classifier has already refused that pairing (FR-017).
 pub fn converts_facet(source: &MediaFacet, destination: &MediaFacet) -> bool {
-    matches!(
-        (source, destination),
-        (MediaFacet::Series, MediaFacet::Anime) | (MediaFacet::Anime, MediaFacet::Series)
-    )
+    crate::facet_definition(source).converts_to(destination)
 }
 
 /// One reserved setting's identity, so the table below reads as data.
@@ -211,7 +209,8 @@ struct ReservedSetting {
     label: &'static str,
 }
 
-/// The four settings only anime titles read.
+/// The settings only anime titles read. Specials monitoring is not one:
+/// series and anime titles both read it.
 const ANIME_ONLY_SETTINGS: &[ReservedSetting] = &[
     ReservedSetting {
         key: "filler_policy",
@@ -222,11 +221,6 @@ const ANIME_ONLY_SETTINGS: &[ReservedSetting] = &[
         key: "recap_policy",
         prefix: "scryer:recap-policy:",
         label: "recap handling",
-    },
-    ReservedSetting {
-        key: "monitor_specials",
-        prefix: "scryer:monitor-specials:",
-        label: "specials monitoring",
     },
     ReservedSetting {
         key: "inter_season_movies",
@@ -287,10 +281,10 @@ pub fn plan_facet_conversion(
     if !converts_facet(source, destination) {
         return None;
     }
-    let into_anime = *destination == MediaFacet::Anime;
+    let into_anime = crate::facet_definition(destination).has_filler_policies;
     let mut settings = Vec::new();
 
-    // The four anime-gated settings. Entering anime they start being read;
+    // The anime-gated settings. Entering anime they start being read;
     // leaving it they stop. Either way the stored value stays on the title.
     for setting in ANIME_ONLY_SETTINGS {
         let Some(value) = tag_value(tags, setting.prefix) else {
@@ -543,12 +537,7 @@ mod tests {
         )
         .expect("anime → series converts");
 
-        for key in [
-            "filler_policy",
-            "recap_policy",
-            "monitor_specials",
-            "inter_season_movies",
-        ] {
+        for key in ["filler_policy", "recap_policy", "inter_season_movies"] {
             let setting =
                 settings_named(&conversion, key).unwrap_or_else(|| panic!("{key} is enumerated"));
             assert_eq!(
@@ -562,9 +551,11 @@ mod tests {
                 setting.detail
             );
         }
-        // An explicit season-folder override is honoured on both episodic
-        // facets, so it is not a consequence of the conversion.
+        // An explicit season-folder override and a title's own specials
+        // monitoring are honoured on both episodic facets, so neither is a
+        // consequence of the conversion.
         assert!(settings_named(&conversion, "season_folder").is_none());
+        assert!(settings_named(&conversion, "monitor_specials").is_none());
     }
 
     #[test]
@@ -581,16 +572,15 @@ mod tests {
         )
         .expect("series → anime converts");
 
-        for key in ["filler_policy", "monitor_specials"] {
-            let setting =
-                settings_named(&conversion, key).unwrap_or_else(|| panic!("{key} is enumerated"));
-            assert_eq!(setting.disposition, SettingDisposition::ChangesMeaning);
-            assert!(
-                setting.detail.contains("takes effect"),
-                "{key}: {}",
-                setting.detail
-            );
-        }
+        assert!(settings_named(&conversion, "monitor_specials").is_none());
+        let setting =
+            settings_named(&conversion, "filler_policy").expect("filler_policy is enumerated");
+        assert_eq!(setting.disposition, SettingDisposition::ChangesMeaning);
+        assert!(
+            setting.detail.contains("takes effect"),
+            "filler_policy: {}",
+            setting.detail
+        );
         assert!(settings_named(&conversion, "recap_policy").is_none());
     }
 

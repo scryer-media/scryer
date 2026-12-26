@@ -22,7 +22,7 @@ fn bound_series_movie_keeps_parent_but_can_complete_its_link_reference() {
     previous.title_id = Some("original-parent".into());
     previous.series_movie = Some(scryer_domain::ListSeriesMovieTarget {
         parent_smg_id: 42,
-        parent_tvdb_id: 43,
+        parent_tvdb_id: Some(43),
         parent_name: "Parent".into(),
         link_id: None,
     });
@@ -302,6 +302,132 @@ async fn enrichment_failure_preserves_memberships_and_never_runs_departures() {
             .count(),
         1
     );
+}
+
+#[tokio::test]
+async fn a_sync_adds_an_adult_title_only_once_the_owner_is_shown_them() {
+    let harness = Harness::new(vec![subscription("list-a")]);
+    let leaves_out = &harness.actions.owner_leaves_out_adult;
+    leaves_out.store(true, std::sync::atomic::Ordering::SeqCst);
+    harness.lists.serve("list-a", &["alpha"]);
+    let reason = || harness.store.row("list-a", "alpha").state_reason;
+
+    // The gateway knows nothing of the title yet, so it stays out.
+    assert_eq!(harness.sync_at(at(0)).await.added, 0);
+    assert_eq!(reason().as_deref(), Some("missing_adult"));
+
+    // Asked again although the list did not change, it says adult.
+    *harness.resolver.facts.lock().unwrap() = Some(super::super::resolve::ListMetadataFacts {
+        is_adult: true,
+        ..Default::default()
+    });
+    assert_eq!(harness.sync_at(at(360)).await.added, 0);
+    let row = harness.store.row("list-a", "alpha");
+    assert_eq!(row.state, ListMembershipState::Filtered);
+    assert_eq!(row.state_reason.as_deref(), Some("adult"));
+    assert!(harness.actions.calls().is_empty());
+
+    // The owner is shown adult titles from now on.
+    leaves_out.store(false, std::sync::atomic::Ordering::SeqCst);
+    assert_eq!(harness.sync_at(at(720)).await.added, 1);
+    assert_eq!(
+        harness.store.row("list-a", "alpha").state,
+        ListMembershipState::Added
+    );
+
+    // Turning them off again takes nothing back that is in the library.
+    leaves_out.store(true, std::sync::atomic::Ordering::SeqCst);
+    harness.sync_at(at(1080)).await;
+    assert_eq!(
+        harness.store.row("list-a", "alpha").state,
+        ListMembershipState::Added
+    );
+}
+
+fn adult_answer(is_adult: bool) -> Option<super::super::resolve::ListMetadataFacts> {
+    Some(super::super::resolve::ListMetadataFacts {
+        is_adult,
+        ..Default::default()
+    })
+}
+
+/// A list of `keys` that resolve to gateway ids, owned by someone shown adult
+/// titles, so nothing but the stored answer needs the gateway's details.
+fn harness_with_gateway_ids(keys: &[&str]) -> Harness {
+    let mut harness = Harness::new(vec![subscription("list-a")]);
+    harness.lists.serve("list-a", keys);
+    harness.resolver.smg_title_ids = keys
+        .iter()
+        .zip(1..)
+        .map(|(key, id)| (format!("{key}-id"), id))
+        .collect();
+    harness
+}
+
+#[tokio::test]
+async fn a_sync_stores_the_adult_answer_and_asks_once_for_every_title() {
+    for is_adult in [true, false] {
+        let harness = harness_with_gateway_ids(&["alpha", "beta"]);
+        *harness.resolver.facts.lock().unwrap() = adult_answer(is_adult);
+
+        assert_eq!(harness.sync_at(at(0)).await.added, 2);
+
+        for key in ["alpha", "beta"] {
+            assert_eq!(harness.store.row("list-a", key).is_adult, Some(is_adult));
+        }
+        harness.sync_at(at(360)).await;
+        assert_eq!(
+            *harness.resolver.enriched.lock().unwrap(),
+            [["alpha", "beta"]],
+            "one ask for the list, and none again once answered"
+        );
+    }
+}
+
+#[tokio::test]
+async fn an_unchanged_list_learns_missing_adult_answers_without_reading_it_again() {
+    let harness = harness_with_gateway_ids(&["alpha"]);
+    let is_adult = || harness.store.row("list-a", "alpha").is_adult;
+
+    // The gateway has no answer, and then cannot be asked: neither is a "no",
+    // and neither fails the sync.
+    assert_eq!(harness.sync_at(at(0)).await.added, 1);
+    assert_eq!(is_adult(), None);
+    let fails = &harness.resolver.fail_enrichment;
+    fails.store(true, std::sync::atomic::Ordering::SeqCst);
+    assert_eq!(harness.sync_at(at(360)).await.unchanged, 1);
+    assert_eq!(is_adult(), None);
+
+    fails.store(false, std::sync::atomic::Ordering::SeqCst);
+    *harness.resolver.facts.lock().unwrap() = adult_answer(true);
+    assert_eq!(harness.sync_at(at(720)).await.unchanged, 1);
+    let row = harness.store.row("list-a", "alpha");
+    assert_eq!(row.is_adult, Some(true));
+    assert_eq!(row.state, ListMembershipState::Added);
+    assert_eq!(
+        harness.lists.fetched.lock().unwrap().len(),
+        3,
+        "one provider request a sync"
+    );
+}
+
+#[test]
+fn an_adult_answer_lasts_as_long_as_the_entry_names_the_same_title() {
+    use crate::lists::test_support::{membership, resolved_item};
+    let list = subscription("list-a");
+    let mut previous = membership("list-a", "alpha", ListMembershipState::Added);
+    previous.smg_title_id = Some(1);
+    previous.is_adult = Some(false);
+    let mut item = resolved_item("alpha");
+    item.smg_title_id = Some(1);
+    let answer = |item: &_| membership_row(&list, item, Some(&previous), at(1)).is_adult;
+
+    assert_eq!(answer(&item), Some(false));
+    item.facts = adult_answer(true);
+    assert_eq!(answer(&item), Some(true), "a newer answer replaces it");
+    item.facts = None;
+    item.smg_title_id = Some(2);
+    assert_eq!(answer(&item), None, "another title was never asked about");
 }
 
 #[tokio::test]

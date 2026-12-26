@@ -12,7 +12,7 @@ import { useRefreshInstanceFeatures } from "@/lib/context/instance-features-cont
 import { SingleSelectField } from "@/components/ui/select";
 import { PageHeader } from "@/components/common/page-header";
 import { cn } from "@/lib/utils";
-import { PANEL_CLASS } from "@/lib/utils/panel-styles";
+import { PAGE_GUTTER_CLASS, PANEL_CLASS } from "@/lib/utils/panel-styles";
 import { ViewLoadingFallback } from "@/components/common/view-loading-fallback";
 import { getAuthToken } from "@/lib/hooks/use-auth";
 import { getAuthlessWebClientProof } from "@/lib/authless-web-client";
@@ -87,7 +87,7 @@ export default function ApiExplorerContainer() {
   const [mode, setMode] = useState<ApiExplorerMode>("api-key");
   return (
     <section
-      className="scryer-api-explorer flex h-[calc(100dvh-5rem)] min-h-[32rem] flex-col px-4 py-5 sm:px-6 md:px-[30px] md:py-[26px]"
+      className={`scryer-api-explorer flex h-[calc(100dvh-5rem)] min-h-[32rem] flex-col ${PAGE_GUTTER_CLASS}`}
       aria-label={t("uiAttr.API_explorer")}
     >
       <PageHeader

@@ -218,6 +218,19 @@ async fn an_entry_of_an_upgrade_chain_purges_while_the_last_file_is_live() {
     assert!(fixture.purge(&b_entry).await);
     assert!(!a_entry.exists() && !b_entry.exists());
     assert!(c_path.exists(), "the live file is untouched");
+    let title = fixture
+        .app
+        .services
+        .catalog
+        .titles
+        .get_by_id(&title_id)
+        .await
+        .expect("read the title")
+        .expect("the title stays");
+    assert_eq!(
+        title.monitored, fixture.title.monitored,
+        "a purge never changes monitoring"
+    );
 }
 
 #[tokio::test]
@@ -352,11 +365,20 @@ async fn an_entry_whose_original_path_belongs_to_another_title_is_quarantined() 
 /// series does not stand in for it.
 #[tokio::test]
 async fn a_series_entry_whose_replacement_row_is_gone_is_quarantined() {
+    an_episodic_entry_whose_replacement_row_is_gone_is_quarantined(MediaFacet::Series).await;
+}
+
+#[tokio::test]
+async fn an_anime_entry_whose_replacement_row_is_gone_is_quarantined() {
+    an_episodic_entry_whose_replacement_row_is_gone_is_quarantined(MediaFacet::Anime).await;
+}
+
+async fn an_episodic_entry_whose_replacement_row_is_gone_is_quarantined(facet: MediaFacet) {
     let fixture = UpgradeFixture::new().await;
     let series = Title {
         id: "synthetic-series".to_string(),
         name: "Lanternfall Series".to_string(),
-        facet: MediaFacet::Series,
+        facet,
         folder_path: Some(
             fixture
                 .root()
@@ -1669,8 +1691,10 @@ async fn free_space_clearing_settings_round_trip_and_refuse_values_out_of_range(
             .await
             .expect_err("a value out of range is refused");
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::settings::RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE)
+            error
+                .validation_reason()
+                .and_then(crate::SettingsReason::parse),
+            Some(crate::SettingsReason::RecycleBinFreeSpaceThresholdOutOfRange)
         );
     }
     assert_eq!(fixture.app.recycle_bin_free_space_clearing().await, chosen);

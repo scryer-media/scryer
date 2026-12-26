@@ -1,28 +1,33 @@
 [package]
 name = "scryer-plugins"
-version = "0.24.0"
+version = "0.24.1"
 edition.workspace = true
 
 [dependencies]
 scryer-application = { path = "../scryer-application" }
+scryer-codec = { path = "../scryer-codec" }
 scryer-domain = { path = "../scryer-domain" }
 scryer-outbound-http = { path = "../scryer-outbound-http" }
 scryer-plugin-sdk = { path = "../scryer-plugin-sdk" }
+scryer-nab = { path = "../scryer-nab" }
 scryer-rules = { path = "../scryer-rules" }
 semver = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 postcard = { version = "1", default-features = false, features = ["use-std"] }
+# An indexer response body, shared with error capture and the native engine.
+bytes = "1"
 tokio = { workspace = true }
 tokio-util = { workspace = true }
 tracing = { workspace = true }
+metrics = { workspace = true }
 async-trait = { workspace = true }
+futures-util = "0.3"
 chrono = { workspace = true }
 aws-lc-rs = { workspace = true }
 crc-turbo = "1.13.1"
-reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls-no-provider", "http2"] }
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls-no-provider", "http2", "stream"] }
 quick-xml = { workspace = true }
-base64 = { workspace = true }
 glob = "0.3"
 rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "logging", "std", "tls12"] }
 rustls-native-certs = "0.8"
@@ -30,7 +35,7 @@ url = "2"
 uuid = { workspace = true }
 zstd = { version = "0.14", default-features = false }
 blake3 = "1"
-# RFC 123 WP1: native wasmtime archive host (crypto ABI + command protocol).
+# Native wasmtime archive host (crypto ABI + command protocol).
 wasmparser = "0.263"
 wasmtime = { workspace = true }
 wasmtime-wasi = { workspace = true }
@@ -44,6 +49,8 @@ wat = "1"
 # Tests translate inline WAT fixtures to bytes.
 wat = "1"
 tempfile = "3"
+# The paused clock, for tests of time bounds.
+tokio = { workspace = true, features = ["test-util"] }
 # The in-process SSH server double, so tunnel tests prove egress really
 # travelled through a tunnel rather than merely failing to go direct.
 scryer-tunnel = { workspace = true, features = ["test-support"] }

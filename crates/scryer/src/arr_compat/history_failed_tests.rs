@@ -624,7 +624,8 @@ async fn marking_failed_needs_resolve_imports_and_manage_titles() {
             assert_eq!(status, StatusCode::FORBIDDEN, "{name}: {body}");
             assert_eq!(
                 body["reason"],
-                scryer_application::error_reasons::authorization::LIBRARY_ACCESS_DENIED
+                // The key holds what its owner holds, so the refusal names the key.
+                scryer_application::error_reasons::api_keys::OUTSIDE_KEY_PERMISSIONS
             );
         }
         assert!(fixture.blocklist().await.is_empty());

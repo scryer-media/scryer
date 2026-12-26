@@ -10,24 +10,17 @@ import { SETTINGS_REFERENCE_SLOT_ID } from "@/components/containers/settings/set
 import { FilteredPluginList } from "@/components/views/settings/filtered-plugin-list";
 import { SettingsSubtitleProvidersSection } from "@/components/views/settings/settings-subtitle-providers-section";
 import { SettingsSubtitlesSection } from "@/components/views/settings/settings-subtitles-section";
-import type {
-  PluginInstallProgressRecord,
-  RegistryPluginRecord,
-} from "@/components/views/settings/settings-plugins-section";
-import { useBackoffPoller } from "@/lib/hooks/use-backoff-poller";
+import { SettingsSubtitleProfilesContainer } from "@/components/containers/settings/settings-subtitle-profiles-container";
+import type { RegistryPluginRecord } from "@/components/views/settings/settings-plugins-section";
+import { usePluginInstall } from "@/lib/hooks/use-plugin-install";
 import {
-  createPluginOperations,
-  PLUGIN_OPERATION_RECONCILE_DELAYS_MS,
-} from "@/lib/utils/plugin-install-state";
-import {
-  pluginInstallProgressSubscription,
   pluginsQuery,
+  subtitleOcrGeneratorsQuery,
   subtitleProviderConfigsQuery,
   subtitleSettingsInitQuery,
   subtitleProviderTypesQuery,
 } from "@/lib/graphql/queries";
 import {
-  beginInstallPluginMutation,
   createSubtitleProviderConfigMutation,
   deleteSubtitleProviderConfigMutation,
   testSubtitleProviderConnectionMutation,
@@ -37,7 +30,6 @@ import {
 import { providerConfigRecordToValues } from "@/lib/utils/provider-config";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
-import { wsClient } from "@/lib/graphql/ws-client";
 import {
   isReportedConnectionFeedbackError,
   runConnectionFeedback,
@@ -50,6 +42,7 @@ import type {
   SubtitleProviderValidationResult,
   SubtitleSettings,
 } from "@/lib/types";
+import type { SubtitleOcrGenerator } from "@/lib/types/subtitles";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { PANEL_BODY_CLASS } from "@/lib/utils/panel-styles";
 
@@ -62,6 +55,13 @@ const DEFAULTS: SubtitleSettings = {
   searchIntervalHours: 6,
   includeAiTranslated: false,
   includeMachineTranslated: false,
+  countEmbeddedImageSubtitles: true,
+  upgradeEnabled: true,
+  upgradeWindowDays: 7,
+  cleanDownloadedSubtitles: false,
+  ocrEnabled: false,
+  ocrBacklogTime: "01:00",
+  ocrBacklogHours: 5,
   syncEnabled: true,
   syncThresholdSeries: 99,
   syncThresholdMovie: 98,
@@ -70,12 +70,8 @@ const DEFAULTS: SubtitleSettings = {
 
 const ENHANCED_SUBTITLE_SYNC_PLUGIN_ID = "enhanced-subtitle-sync";
 const ENHANCED_SUBTITLE_SYNC_PLUGIN_NAME = "Enhanced Subtitle Sync";
-
-type PluginInstallProgressSubscriptionResult = {
-  data?: {
-    pluginInstallProgress?: PluginInstallProgressRecord;
-  };
-};
+const OCR_PLUGIN_ID = "ocr-tesseract";
+const OCR_PLUGIN_NAME = "OCR (Tesseract)";
 
 const DEFAULT_PROVIDER_DRAFT: SubtitleProviderDraft = {
   name: "",
@@ -220,12 +216,12 @@ export function SettingsSubtitlesContainer({
     null,
   );
   const [pluginsLoading, setPluginsLoading] = React.useState(true);
-  const [syncPluginInstallError, setSyncPluginInstallError] = React.useState<
+  const [pluginsLoadError, setPluginsLoadError] = React.useState<
     string | null
   >(null);
-  const [syncPluginProgress, setSyncPluginProgress] =
-    React.useState<PluginInstallProgressRecord | null>(null);
-  const [installingSyncPlugin, setInstallingSyncPlugin] = React.useState(false);
+  const [ocrGenerators, setOcrGenerators] = React.useState<
+    SubtitleOcrGenerator[]
+  >([]);
   const [providerTypes, setProviderTypes] = React.useState<
     SubtitleProviderTypeInfo[]
   >([]);
@@ -257,15 +253,12 @@ export function SettingsSubtitlesContainer({
   const [awaitingProviderBaselineSync, setAwaitingProviderBaselineSync] =
     React.useState(false);
   const [subtitlesExpanded, setSubtitlesExpanded] = React.useState(true);
+  // Bumped when saved settings change the default profile's languages, so
+  // the profile list shows them.
+  const [profilesReloadKey, setProfilesReloadKey] = React.useState(0);
   const loadedRef = React.useRef(false);
   const lastSubmittedSettingsRef = React.useRef<SubtitleSettings | null>(null);
   const providerCatalogVersionRef = React.useRef(providerCatalogVersion);
-  const syncPluginProgressSubscriptionRef = React.useRef<(() => void) | null>(
-    null,
-  );
-  // The sync plugin install this page follows. Its progress stream reports
-  // it; the plugin list settles it when the stream leaves it unfinished.
-  const [syncPluginOperations] = React.useState(createPluginOperations);
 
   React.useEffect(() => {
     setPluginsTarget(document.getElementById(SETTINGS_REFERENCE_SLOT_ID));
@@ -301,50 +294,6 @@ export function SettingsSubtitlesContainer({
     }
     return (data?.plugins ?? []) as RegistryPluginRecord[];
   }, [client]);
-
-  const stopSyncPluginProgressSubscription = React.useCallback(() => {
-    const unsubscribe = syncPluginProgressSubscriptionRef.current;
-    if (unsubscribe) {
-      unsubscribe();
-      syncPluginProgressSubscriptionRef.current = null;
-    }
-  }, []);
-
-  // End the install once a plugin list loaded after `mark` shows it finished.
-  const settleSyncPluginInstall = React.useCallback(
-    (nextPlugins: RegistryPluginRecord[], mark: number) => {
-      for (const { pluginId, operation } of syncPluginOperations.settledBy(
-        nextPlugins,
-        mark,
-      )) {
-        if (!syncPluginOperations.end(pluginId, operation)) continue;
-        stopSyncPluginProgressSubscription();
-        setInstallingSyncPlugin(false);
-        setSyncPluginProgress(null);
-      }
-    },
-    [stopSyncPluginProgressSubscription, syncPluginOperations],
-  );
-
-  const reloadPluginsAndSettle = React.useCallback(async () => {
-    const mark = syncPluginOperations.mark();
-    const nextPlugins = await loadPlugins();
-    setPlugins(nextPlugins);
-    settleSyncPluginInstall(nextPlugins, mark);
-  }, [loadPlugins, settleSyncPluginInstall, syncPluginOperations]);
-
-  // While the install is followed, the plugin list is loaded now and then,
-  // so progress ends even when its stream never connects, drops, or misses
-  // the last step. Stops once nothing is followed and while the tab is hidden.
-  const pollSyncPluginInstall = React.useCallback(async () => {
-    if (syncPluginOperations.size() === 0) return false;
-    await reloadPluginsAndSettle();
-    return syncPluginOperations.size() > 0;
-  }, [reloadPluginsAndSettle, syncPluginOperations]);
-  const syncPluginInstallPoller = useBackoffPoller(
-    PLUGIN_OPERATION_RECONCILE_DELAYS_MS,
-    pollSyncPluginInstall,
-  );
 
   const refreshProviderConfigs = React.useCallback(async () => {
     const { data, error } = await client
@@ -383,7 +332,7 @@ export function SettingsSubtitlesContainer({
           return;
         }
         setPlugins(nextPlugins);
-        setSyncPluginInstallError(null);
+        setPluginsLoadError(null);
       })
       .catch((error: unknown) => {
         if (cancelled) {
@@ -395,7 +344,7 @@ export function SettingsSubtitlesContainer({
           t,
         );
         setPlugins([]);
-        setSyncPluginInstallError(message);
+        setPluginsLoadError(message);
       })
       .finally(() => {
         if (!cancelled) {
@@ -407,13 +356,6 @@ export function SettingsSubtitlesContainer({
       cancelled = true;
     };
   }, [loadPlugins, t]);
-
-  React.useEffect(
-    () => () => {
-      stopSyncPluginProgressSubscription();
-    },
-    [stopSyncPluginProgressSubscription],
-  );
 
   React.useEffect(() => {
     if (editingProviderId || providerTypes.length === 0) {
@@ -491,6 +433,9 @@ export function SettingsSubtitlesContainer({
           (data?.subtitleProviderConfigs ??
             []) as SubtitleProviderConfigRecord[],
         );
+        setOcrGenerators(
+          (data?.subtitleOcrGenerators ?? []) as SubtitleOcrGenerator[],
+        );
         loadedRef.current = true;
       } catch {
         // Keep defaults on failure.
@@ -522,188 +467,67 @@ export function SettingsSubtitlesContainer({
     });
   }, [providerCatalogVersion, refreshProviderTypes, setGlobalStatus, t]);
 
-  const syncPlugin = React.useMemo(
-    () =>
-      plugins.find(
-        (plugin) =>
-          plugin.id === ENHANCED_SUBTITLE_SYNC_PLUGIN_ID ||
-          plugin.providerType === ENHANCED_SUBTITLE_SYNC_PLUGIN_ID,
-      ) ?? null,
-    [plugins],
-  );
-  const syncPluginName = syncPlugin?.name ?? ENHANCED_SUBTITLE_SYNC_PLUGIN_NAME;
-  const syncPluginActive =
-    syncPlugin?.isInstalled === true && syncPlugin.isEnabled;
-  const syncPluginInstallBusy =
-    installingSyncPlugin || syncPlugin?.installInProgress === true;
-  const syncPluginBlockedReason =
-    syncPlugin?.isInstalled === true && !syncPlugin.isEnabled
-      ? t("settings.sub.syncPluginDisabled")
-      : syncPlugin?.blockedReason
-        ? t("settings.sub.syncPluginBlocked", {
-            reason: syncPlugin.blockedReason,
-          })
+  const refreshOcrGenerators = React.useCallback(async () => {
+    const { data, error } = await client
+      .query(
+        subtitleOcrGeneratorsQuery,
+        {},
+        { requestPolicy: "network-only" },
+      )
+      .toPromise();
+    if (error) {
+      throw error;
+    }
+    setOcrGenerators(
+      (data?.subtitleOcrGenerators ?? []) as SubtitleOcrGenerator[],
+    );
+  }, [client]);
+
+  const syncInstall = usePluginInstall({
+    pluginId: ENHANCED_SUBTITLE_SYNC_PLUGIN_ID,
+    fallbackName: ENHANCED_SUBTITLE_SYNC_PLUGIN_NAME,
+    plugins,
+    loadPlugins,
+    setPlugins,
+    onInstalled: refreshProviderTypes,
+  });
+  const ocrInstall = usePluginInstall({
+    pluginId: OCR_PLUGIN_ID,
+    fallbackName: OCR_PLUGIN_NAME,
+    plugins,
+    loadPlugins,
+    setPlugins,
+    onInstalled: refreshOcrGenerators,
+  });
+  const pluginBlockedReason = (
+    install: typeof syncInstall,
+    disabledKey: string,
+    blockedKey: string,
+  ) =>
+    install.plugin?.isInstalled === true && !install.plugin.isEnabled
+      ? t(disabledKey)
+      : install.plugin?.blockedReason
+        ? t(blockedKey, { reason: install.plugin.blockedReason })
         : null;
-
-  const beginSyncPluginProgress = React.useCallback(
-    (
-      plugin: RegistryPluginRecord,
-      initialSnapshot: PluginInstallProgressRecord,
-    ) => {
-      stopSyncPluginProgressSubscription();
-      const operation = syncPluginOperations.begin(plugin.id);
-      const isCurrent = () =>
-        syncPluginOperations.isCurrent(plugin.id, operation);
-      setSyncPluginProgress(initialSnapshot);
-      syncPluginInstallPoller.restart();
-      const unsubscribe = wsClient.subscribe(
-        {
-          query: pluginInstallProgressSubscription,
-          variables: { pluginId: plugin.id },
-        },
-        {
-          next: (result: PluginInstallProgressSubscriptionResult) => {
-            const snapshot = result.data?.pluginInstallProgress;
-            if (!snapshot || !isCurrent()) {
-              return;
-            }
-            setSyncPluginProgress(snapshot);
-
-            if (snapshot.state === "SUCCEEDED" || snapshot.state === "FAILED") {
-              if (!syncPluginOperations.end(plugin.id, operation)) {
-                return;
-              }
-              syncPluginInstallPoller.stop();
-              stopSyncPluginProgressSubscription();
-              void (async () => {
-                try {
-                  if (snapshot.state === "SUCCEEDED") {
-                    setSyncPluginInstallError(null);
-                    const nextPlugins = await loadPlugins();
-                    setPlugins(nextPlugins);
-                    await refreshProviderTypes();
-                    setGlobalStatus(
-                      t("settings.sub.syncPluginInstalled", {
-                        plugin: plugin.name,
-                      }),
-                    );
-                  } else {
-                    const detail = snapshot.error ?? snapshot.label;
-                    const message = t("settings.sub.syncPluginInstallFailed", {
-                      plugin: plugin.name,
-                      error: detail,
-                    });
-                    setSyncPluginInstallError(message);
-                    setGlobalStatus(message, { level: "ERROR" });
-                  }
-                } catch (error: unknown) {
-                  const detail = userFacingGraphQlErrorMessage(
-                    error,
-                    String(error),
-                    t,
-                  );
-                  const message = t("settings.sub.syncPluginInstallFailed", {
-                    plugin: plugin.name,
-                    error: detail,
-                  });
-                  setSyncPluginInstallError(message);
-                  setGlobalStatus(message, { level: "ERROR" });
-                } finally {
-                  setInstallingSyncPlugin(false);
-                  setSyncPluginProgress(null);
-                }
-              })();
-            }
-          },
-          // A stream that fails or ends before the last step (it could not
-          // connect, the finished snapshot aged out before it attached, an
-          // auth change closed the socket) says nothing about the install
-          // itself: the plugin list says whether it is still running.
-          error: (error) => {
-            if (!isCurrent()) {
-              return;
-            }
-            console.error("[plugins] install progress stream failed:", error);
-            syncPluginProgressSubscriptionRef.current = null;
-            void reloadPluginsAndSettle().catch(() => undefined);
-          },
-          complete: () => {
-            if (!isCurrent()) {
-              return;
-            }
-            syncPluginProgressSubscriptionRef.current = null;
-            void reloadPluginsAndSettle().catch(() => undefined);
-          },
-        },
-      );
-      if (isCurrent()) {
-        syncPluginProgressSubscriptionRef.current = unsubscribe;
-      } else {
-        unsubscribe();
-      }
-    },
-    [
-      loadPlugins,
-      refreshProviderTypes,
-      reloadPluginsAndSettle,
-      setGlobalStatus,
-      stopSyncPluginProgressSubscription,
-      syncPluginInstallPoller,
-      syncPluginOperations,
-      t,
-    ],
+  const syncPluginBlockedReason = pluginBlockedReason(
+    syncInstall,
+    "settings.sub.syncPluginDisabled",
+    "settings.sub.syncPluginBlocked",
   );
-
-  const installSyncPlugin = React.useCallback(async () => {
-    if (
-      !syncPlugin ||
-      syncPlugin.blockedReason ||
-      syncPlugin.isInstalled ||
-      syncPlugin.installInProgress
-    ) {
-      return;
-    }
-
-    setInstallingSyncPlugin(true);
-    setSyncPluginInstallError(null);
-    setSyncPluginProgress(null);
-    try {
-      const { data, error } = await client
-        .mutation(beginInstallPluginMutation, { pluginId: syncPlugin.id })
-        .toPromise();
-      if (error) {
-        throw error;
-      }
-      const snapshot = data?.beginInstallPlugin as
-        PluginInstallProgressRecord | undefined;
-      if (!snapshot) {
-        throw new Error("plugin install did not return progress");
-      }
-      beginSyncPluginProgress(syncPlugin, snapshot);
-    } catch (error: unknown) {
-      const detail = userFacingGraphQlErrorMessage(error, String(error), t);
-      const message = t("settings.sub.syncPluginInstallFailed", {
-        plugin: syncPluginName,
-        error: detail,
-      });
-      setSyncPluginInstallError(message);
-      setGlobalStatus(message, { level: "ERROR" });
-      setInstallingSyncPlugin(false);
-    }
-  }, [
-    beginSyncPluginProgress,
-    client,
-    setGlobalStatus,
-    syncPlugin,
-    syncPluginName,
-    t,
-  ]);
+  const ocrPluginBlockedReason = pluginBlockedReason(
+    ocrInstall,
+    "settings.sub.ocrPluginDisabled",
+    "settings.sub.ocrPluginBlocked",
+  );
 
   React.useEffect(() => {
     if (!loadedRef.current || settings === lastSubmittedSettingsRef.current) {
       return;
     }
 
+    const languagesChanged =
+      lastSubmittedSettingsRef.current !== null &&
+      lastSubmittedSettingsRef.current.languages !== settings.languages;
     lastSubmittedSettingsRef.current = settings;
     setSaving(true);
     client
@@ -712,7 +536,7 @@ export function SettingsSubtitlesContainer({
           enabled: settings.enabled,
           languages: settings.languages.map((language) => ({
             code: language.code,
-            hearingImpaired: language.hearingImpaired,
+            hearingImpairedMode: language.hearingImpairedMode,
             forced: language.forced,
           })),
           autoDownloadOnImport: settings.autoDownloadOnImport,
@@ -721,6 +545,13 @@ export function SettingsSubtitlesContainer({
           searchIntervalHours: settings.searchIntervalHours,
           includeAiTranslated: settings.includeAiTranslated,
           includeMachineTranslated: settings.includeMachineTranslated,
+          countEmbeddedImageSubtitles: settings.countEmbeddedImageSubtitles,
+          upgradeEnabled: settings.upgradeEnabled,
+          upgradeWindowDays: settings.upgradeWindowDays,
+          cleanDownloadedSubtitles: settings.cleanDownloadedSubtitles,
+          ocrEnabled: settings.ocrEnabled,
+          ocrBacklogTime: settings.ocrBacklogTime,
+          ocrBacklogHours: settings.ocrBacklogHours,
           syncEnabled: settings.syncEnabled,
           syncThresholdSeries: settings.syncThresholdSeries,
           syncThresholdMovie: settings.syncThresholdMovie,
@@ -736,6 +567,8 @@ export function SettingsSubtitlesContainer({
             t,
           );
           setGlobalStatus(message, { level: "ERROR" });
+        } else if (languagesChanged) {
+          setProfilesReloadKey((key) => key + 1);
         }
       })
       .catch((error: unknown) => {
@@ -748,6 +581,19 @@ export function SettingsSubtitlesContainer({
       })
       .finally(() => setSaving(false));
   }, [client, setGlobalStatus, settings, t]);
+
+  // The default profile was saved in its editor: show its languages here
+  // without saving them again.
+  const applyDefaultProfileLanguages = React.useCallback(
+    (languages: SubtitleSettings["languages"]) => {
+      setSettings((current) => {
+        const next = { ...current, languages };
+        lastSubmittedSettingsRef.current = next;
+        return next;
+      });
+    },
+    [],
+  );
 
   // Throws when the provider rejects the values, so saving and the Test button
   // share one definition of "working".
@@ -1169,7 +1015,7 @@ export function SettingsSubtitlesContainer({
           title={
             <button
               type="button"
-              className="flex items-center gap-2 text-left"
+              className="touch-target flex items-center gap-2 text-left"
               onClick={() => setSubtitlesExpanded((current) => !current)}
               aria-expanded={subtitlesExpanded}
             >
@@ -1201,16 +1047,35 @@ export function SettingsSubtitlesContainer({
                 settings={settings}
                 setSettings={setSettings}
                 loading={loading}
-                syncPluginActive={syncPluginActive}
-                syncPluginAvailable={syncPlugin !== null}
-                syncPluginBlockedReason={syncPluginBlockedReason}
-                syncPluginError={syncPluginInstallError}
-                syncPluginInstalling={syncPluginInstallBusy}
-                syncPluginLoading={pluginsLoading}
-                syncPluginName={syncPluginName}
-                syncPluginProgress={syncPluginProgress}
-                onInstallSyncPlugin={installSyncPlugin}
+                pluginsLoading={pluginsLoading}
+                syncPlugin={{
+                  active: syncInstall.active,
+                  available: syncInstall.plugin !== null,
+                  blockedReason: syncPluginBlockedReason,
+                  error: syncInstall.error ?? pluginsLoadError,
+                  installing: syncInstall.busy,
+                  name: syncInstall.name,
+                  progress: syncInstall.progress,
+                  onInstall: () => void syncInstall.install(),
+                }}
+                ocrPlugin={{
+                  active: ocrInstall.active,
+                  available: ocrInstall.plugin !== null,
+                  blockedReason: ocrPluginBlockedReason,
+                  error: ocrInstall.error ?? pluginsLoadError,
+                  installing: ocrInstall.busy,
+                  name: ocrInstall.name,
+                  progress: ocrInstall.progress,
+                  onInstall: () => void ocrInstall.install(),
+                }}
+                ocrGenerators={ocrGenerators}
               />
+              {!loading ? (
+                <SettingsSubtitleProfilesContainer
+                  reloadKey={profilesReloadKey}
+                  onDefaultLanguagesSaved={applyDefaultProfileLanguages}
+                />
+              ) : null}
               {!loading ? (
                 <SettingsSubtitleProvidersSection
                   editingProviderId={editingProviderId}

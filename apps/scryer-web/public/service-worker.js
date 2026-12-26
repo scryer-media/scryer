@@ -317,6 +317,10 @@ self.addEventListener("message", (event) => {
   if (event.data?.type === "scryer:precache-assets") {
     event.waitUntil(schedulePrecache());
   }
+  // Sent when the user accepts the update prompt, just before the page reloads.
+  if (event.data?.type === "scryer:activate-update") {
+    void self.skipWaiting();
+  }
 });
 
 self.addEventListener("install", (event) => {

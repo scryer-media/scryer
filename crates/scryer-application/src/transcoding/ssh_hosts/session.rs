@@ -15,25 +15,25 @@ use scryer_tunnel::{SshTunnelProvider, TunnelError};
 use super::{TranscodeSshHost, refusal};
 use crate::{AppError, AppResult, ProxyConfigRepository};
 
-/// The code for a [`TunnelError`]. It goes by the error's variant; the
+/// The reason for a [`TunnelError`]. It goes by the error's variant; the
 /// sentence is the tunnel crate's own, for people.
-pub fn tunnel_error_reason(error: &TunnelError) -> &'static str {
+pub fn tunnel_error_reason(error: &TunnelError) -> refusal::SshHostReason {
     match error {
-        TunnelError::Configuration(_) => refusal::PROXY_UNUSABLE,
-        TunnelError::HostKeyMismatch { .. } => refusal::HOST_KEY_MISMATCH,
-        TunnelError::Auth { .. } => refusal::AUTH_FAILED,
-        TunnelError::ExecRefused { .. } => refusal::EXEC_REFUSED,
-        TunnelError::ChannelClosed { .. } => refusal::CHANNEL_CLOSED,
-        TunnelError::ConnectionLost { .. } => refusal::CONNECTION_LOST,
+        TunnelError::Configuration(_) => refusal::SshHostReason::ProxyUnusable,
+        TunnelError::HostKeyMismatch { .. } => refusal::SshHostReason::HostKeyMismatch,
+        TunnelError::Auth { .. } => refusal::SshHostReason::AuthFailed,
+        TunnelError::ExecRefused { .. } => refusal::SshHostReason::ExecRefused,
+        TunnelError::ChannelClosed { .. } => refusal::SshHostReason::ChannelClosed,
+        TunnelError::ConnectionLost { .. } => refusal::SshHostReason::ConnectionLost,
         // Everything else is the session not coming up: the transport, a
         // channel to a destination, or the engine itself.
-        _ => refusal::CONNECT_FAILED,
+        _ => refusal::SshHostReason::ConnectFailed,
     }
 }
 
 /// A [`TunnelError`] as a coded refusal.
 pub fn tunnel_error(error: &TunnelError) -> AppError {
-    AppError::validation_refused(tunnel_error_reason(error), error.to_string())
+    AppError::validation_refused(tunnel_error_reason(error).code(), error.to_string())
 }
 
 /// A session to the host, through the proxy configuration it names. Refuses
@@ -49,25 +49,25 @@ pub async fn ssh_session(
         .await?
         .ok_or_else(|| {
             AppError::validation_refused(
-                refusal::PROXY_NOT_FOUND,
+                refusal::SshHostReason::ProxyNotFound.code(),
                 "The SSH tunnel proxy this host is reached through no longer exists.",
             )
         })?;
     if proxy.provider_type != scryer_domain::ProxyProviderType::SshTunnel {
         return Err(AppError::validation_refused(
-            refusal::PROXY_NOT_SSH_TUNNEL,
+            refusal::SshHostReason::ProxyNotSshTunnel.code(),
             "An SSH transcode host is reached through an SSH tunnel proxy.",
         ));
     }
     if !proxy.is_enabled {
         return Err(AppError::validation_refused(
-            refusal::PROXY_DISABLED,
+            refusal::SshHostReason::ProxyDisabled.code(),
             "The SSH tunnel proxy this host is reached through is turned off.",
         ));
     }
     let provider = crate::tunnel_proxy::ssh_command_provider(&proxy).map_err(|detail| {
         AppError::validation_refused(
-            refusal::PROXY_UNUSABLE,
+            refusal::SshHostReason::ProxyUnusable.code(),
             format!("The SSH tunnel proxy cannot be used to reach this host: {detail}"),
         )
     })?;

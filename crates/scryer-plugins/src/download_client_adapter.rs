@@ -1,17 +1,19 @@
 use std::{
     collections::HashMap,
+    io::Read,
     sync::{Arc, Mutex},
 };
 
 use async_trait::async_trait;
-use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use chrono::{DateTime, Utc};
+use scryer_application::disk::{Disk, Open};
 use scryer_application::{
-    AppError, AppResult, ClientJobLocator, DownloadClient, DownloadClientAddRequest,
+    AppError, AppResult, ArtifactBytes, ClientJobLocator, DownloadClient, DownloadClientAddRequest,
     DownloadClientFeedbackScope, DownloadClientMarkImportedRequest, DownloadClientObservation,
-    DownloadClientStatus, DownloadGrabResult, DownloadSourceKind, ResolvedDownloadArtifact,
-    StagedNzbRef, is_reserved_title_tag, plugin_codes,
+    DownloadClientStatus, DownloadGrabResult, DownloadSourceKind, DownloadSubmitRefusal,
+    ResolvedDownloadArtifact, StagedNzbRef, plugin_codes,
 };
+use scryer_codec::base64::STANDARD as BASE64;
 use scryer_domain::{
     CompletedDownload, DownloadQueueItem, DownloadQueueState, DownloadSeedingSnapshot,
 };
@@ -27,7 +29,7 @@ use scryer_plugin_sdk::{
 };
 use tracing::{debug, info, warn};
 
-use crate::runtime_backing::PluginInstanceSpec;
+use crate::runtime_backing::{ClientFolderOrigin, PluginInstanceSpec, PreopenSpec};
 use crate::seeding_trust::apply_seeding_trust_floor;
 use crate::types::{
     DownloadControlAction, DownloadInputKind, DownloadIsolationMode, DownloadItemState,
@@ -37,8 +39,11 @@ use crate::types::{
     PluginDownloadListRecentCompletedRequest, PluginDownloadRelease, PluginDownloadRouting,
     PluginDownloadSource, PluginDownloadTitle, PluginTorrentOptions, PluginTorrentQueuePlacement,
 };
-use crate::wasmtime_host::command_host::CommandHost;
-use crate::wasmtime_host::{DownloadClientComponentInvocation, process_download_client_component};
+use crate::wasmtime_host::command_host::{CommandHost, RequestSizeRefusal};
+use crate::wasmtime_host::{
+    DownloadClientComponentInvocation, SCRATCH_GUEST_PATH, client_folder_unreachable,
+    process_download_client_component,
+};
 
 // Keep plugin work below the outer download-feedback gate while leaving enough
 // room for large client responses on slower hosts.
@@ -49,9 +54,9 @@ pub(crate) const DOWNLOAD_CLIENT_PLUGIN_TIMEOUT: std::time::Duration =
 /// The legacy reactor is instantiated once and re-entered under a mutex. The
 /// other two arms carry *identical* state — the artifact bytes and the
 /// client-scoped [`CommandHost`] — because the wasip1 command ABI and the
-/// `scryer:download-client/download-client@1.0.0` component world differ only
+/// `scryer:download-client/download-client` component worlds differ only
 /// in transport: the same `PluginCommandRequest` envelope, the same host
-/// services, the same absence of filesystem authority. Everything a client
+/// services, the same folders from the client's settings. Everything a client
 /// observes across invocations, the [`CommandHost`] state map included, is
 /// therefore the same object on both.
 pub struct WasmDownloadClient {
@@ -126,34 +131,204 @@ impl SeedingObservationCache {
     }
 }
 
-/// State for one `scryer:download-client/download-client@1.0.0` client.
+/// State for one `scryer:download-client/download-client` client, of either
+/// contract version.
 struct ComponentDownloadClient {
     wasm: Arc<Vec<u8>>,
     command_host: CommandHost,
+    folders: Vec<ClientFolderGrant>,
     invocation_lock: tokio::sync::Mutex<()>,
 }
 
 impl ComponentDownloadClient {
-    fn new(wasm: Vec<u8>, command_host: CommandHost) -> Arc<Self> {
+    fn new(
+        wasm: Arc<Vec<u8>>,
+        command_host: CommandHost,
+        folders: Vec<ClientFolderGrant>,
+    ) -> Arc<Self> {
         Arc::new(Self {
-            wasm: Arc::new(wasm),
+            wasm,
             command_host,
+            folders,
             invocation_lock: tokio::sync::Mutex::new(()),
         })
     }
 }
 
+/// A folder a download client's own settings name, opened to its plugin
+/// because the plugin's descriptor asks for that setting's folder.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ClientFolderGrant {
+    /// The setting's key.
+    pub(crate) setting: String,
+    /// The folder as saved, without surrounding blanks.
+    pub(crate) folder: String,
+    pub(crate) writable: bool,
+}
+
+/// The folders a download-client plugin may reach: the saved value of each
+/// `Path` setting its descriptor marks with `folder_access`, and nothing else.
+///
+/// Settings of any other type, settings without `folder_access`, blank
+/// values, and plugins of other families grant nothing. Two settings naming
+/// the same folder share one grant, writable if either asks for writing.
+pub(crate) fn client_folder_grants(
+    descriptor: &PluginDescriptor,
+    saved: &HashMap<String, String>,
+) -> Vec<ClientFolderGrant> {
+    let Some(provider) = descriptor.download_client() else {
+        return Vec::new();
+    };
+    let mut grants: Vec<ClientFolderGrant> = Vec::new();
+    for field in &provider.config_fields {
+        if field.field_type != crate::types::ConfigFieldType::Path {
+            continue;
+        }
+        let Some(access) = field.folder_access else {
+            continue;
+        };
+        let Some(folder) = saved
+            .get(&field.key)
+            .map(|value| value.trim())
+            .filter(|value| !value.is_empty())
+        else {
+            continue;
+        };
+        let writable = access == crate::types::ConfigFolderAccess::ReadWrite;
+        if let Some(grant) = grants.iter_mut().find(|grant| grant.folder == folder) {
+            grant.writable |= writable;
+            continue;
+        }
+        grants.push(ClientFolderGrant {
+            setting: field.key.clone(),
+            folder: folder.to_string(),
+            writable,
+        });
+    }
+    grants
+}
+
+/// The preopens for a client's granted folders.
+///
+/// Each folder must be a full path below the filesystem root with no `.` or
+/// `..` parts: a relative path would resolve against Scryer's own working
+/// folder, `..` could climb to the root, and the root would open the whole
+/// disk. The plugin's private scratch folder already owns its path. A folder
+/// the plugin may only read must not lie inside one it may write, or it would
+/// be writable through the outer folder. Grants that name the same folder in
+/// different spellings share one preopen, writable if either is. Lexical
+/// only; the sandbox opens the folders.
+fn client_folder_preopens(grants: &[ClientFolderGrant]) -> AppResult<Vec<PreopenSpec>> {
+    let scratch = std::path::Path::new(SCRATCH_GUEST_PATH);
+    let mut folders: Vec<(std::path::PathBuf, &ClientFolderGrant, bool)> = Vec::new();
+    for grant in grants {
+        let Some(path) = normal_client_folder(&grant.folder).filter(|path| path != scratch) else {
+            return Err(client_folder_unreachable(
+                &grant.setting,
+                &grant.folder,
+                None,
+            ));
+        };
+        if let Some(existing) = folders.iter_mut().find(|(seen, _, _)| *seen == path) {
+            existing.2 |= grant.writable;
+            continue;
+        }
+        folders.push((path, grant, grant.writable));
+    }
+    for (path, grant, writable) in &folders {
+        if *writable {
+            continue;
+        }
+        if folders
+            .iter()
+            .any(|(outer, _, outer_writable)| *outer_writable && path.starts_with(outer))
+        {
+            return Err(read_only_folder_inside_writable(
+                &grant.setting,
+                &grant.folder,
+            ));
+        }
+    }
+    folders
+        .into_iter()
+        .map(|(path, grant, writable)| {
+            let Some(path) = path.to_str() else {
+                return Err(client_folder_unreachable(
+                    &grant.setting,
+                    &grant.folder,
+                    None,
+                ));
+            };
+            Ok(PreopenSpec::client_folder(
+                path,
+                writable,
+                ClientFolderOrigin {
+                    setting: grant.setting.clone(),
+                    folder: grant.folder.clone(),
+                },
+            ))
+        })
+        .collect()
+}
+
+/// `folder` in normal form: absolute, with at least one name below the root
+/// and no `.` or `..` parts. Repeated and trailing separators fall away.
+fn normal_client_folder(folder: &str) -> Option<std::path::PathBuf> {
+    use std::path::Component;
+
+    let path = std::path::Path::new(folder);
+    // `components()` quietly drops a `.` after the first part, so look at
+    // every part as written.
+    if !path.is_absolute()
+        || folder
+            .split(std::path::is_separator)
+            .any(|part| part == "." || part == "..")
+    {
+        return None;
+    }
+    let mut normal = std::path::PathBuf::new();
+    let mut names = 0usize;
+    for component in path.components() {
+        match component {
+            Component::Prefix(_) | Component::RootDir => normal.push(component),
+            Component::Normal(name) => {
+                names += 1;
+                normal.push(name);
+            }
+            Component::CurDir | Component::ParentDir => return None,
+        }
+    }
+    (names > 0).then_some(normal)
+}
+
+fn read_only_folder_inside_writable(setting: &str, folder: &str) -> AppError {
+    use scryer_application::RefusalFact;
+    use scryer_application::error_reasons::integration;
+
+    AppError::validation_refused_with_facts(
+        scryer_application::IntegrationReason::DownloadClientReadOnlyFolderInsideWritable,
+        format!(
+            "The folder in the download client's {setting} setting is read-only but lies inside a folder the client may change."
+        ),
+        vec![
+            RefusalFact::new(integration::DOWNLOAD_CLIENT_FOLDER_FIELD_FACT, setting),
+            RefusalFact::new(integration::DOWNLOAD_CLIENT_FOLDER_FACT, folder),
+        ],
+    )
+}
+
 impl WasmDownloadClient {
-    /// A `scryer:download-client/download-client@1.0.0` component client.
+    /// A `scryer:download-client/download-client` component client.
     pub fn new_component(
-        wasm: Vec<u8>,
+        wasm: impl Into<Arc<Vec<u8>>>,
         descriptor: PluginDescriptor,
         client_id: String,
         client_name: String,
         command_host: CommandHost,
+        folders: Vec<ClientFolderGrant>,
     ) -> Self {
         Self {
-            runtime: ComponentDownloadClient::new(wasm, command_host),
+            runtime: ComponentDownloadClient::new(wasm.into(), command_host, folders),
             descriptor,
             client_name,
             client_id,
@@ -238,29 +413,66 @@ impl WasmDownloadClient {
         items
     }
 
+    /// The history projection of rows the caller keeps for another use.
+    fn history_items_from_completed_rows(
+        &self,
+        items: &[PluginCompletedDownload],
+    ) -> Vec<DownloadQueueItem> {
+        let mut rows = items
+            .iter()
+            .map(|item| {
+                history_item_from_completed(
+                    item,
+                    item.name.clone(),
+                    item.completed_at.clone(),
+                    &self.client_id,
+                    &self.client_name,
+                    self.descriptor.provider_type(),
+                )
+            })
+            .collect::<Vec<_>>();
+        self.seeding_observations.apply(&mut rows);
+        rows
+    }
+
     async fn invoke_command(
         &self,
         command: PluginDownloadClientCommand,
         operation: &'static str,
+    ) -> AppResult<PluginDownloadClientCommandResult> {
+        self.invoke_on(&self.runtime.command_host, command, operation, None)
+            .await
+    }
+
+    /// Run one command against `command_host`, this client's own or a clone of
+    /// it. `payload` is what the host holds for the command.
+    async fn invoke_on(
+        &self,
+        command_host: &CommandHost,
+        command: PluginDownloadClientCommand,
+        operation: &'static str,
+        payload: Option<ArtifactBytes>,
     ) -> AppResult<PluginDownloadClientCommandResult> {
         let client = &self.runtime;
         // One invocation at a time: the component is instance-per-request, but
         // the client's `CommandHost` state map — where it keeps the session
         // cookie it re-uses between calls — is not.
         let _guard = client.invocation_lock.lock().await;
+        // The only filesystem authority this family gets: the folders the
+        // client's own settings name, for a plugin that asks for them.
+        let preopens = client_folder_preopens(&client.folders)?;
         let spec = PluginInstanceSpec {
             wasm: Arc::clone(&client.wasm),
-            // This family has never been granted filesystem authority on any
-            // runtime; see the world docs.
-            preopens: Vec::new(),
+            preopens,
             timeout: DOWNLOAD_CLIENT_PLUGIN_TIMEOUT,
             memory_max_bytes: None,
-            command_host: client.command_host.clone(),
+            command_host: command_host.clone(),
         };
         let request = PluginCommandRequest::new(PluginCommand::DownloadClient(command));
         let response = process_download_client_component(
             &spec,
-            &request,
+            request,
+            payload,
             DownloadClientComponentInvocation {
                 plugin_id: &self.descriptor.id,
                 plugin_version: &self.descriptor.version,
@@ -417,15 +629,62 @@ fn parse_timestamp(raw: Option<String>) -> Option<DateTime<Utc>> {
         })
 }
 
+/// Where a plugin finds the torrent or NZB of an add.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum AddBytesPlacement {
+    /// In the request, as base64.
+    InRequest,
+    /// On the host, for a plugin that declares `host_held_payload`.
+    Held,
+}
+
+/// The torrent or NZB of an add, in the one form its plugin takes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum AddBytes {
+    TorrentBase64(String),
+    NzbBase64(String),
+    HeldTorrent(ArtifactBytes),
+    HeldNzb(ArtifactBytes),
+}
+
+impl AddBytes {
+    fn torrent(bytes: &ArtifactBytes, placement: AddBytesPlacement) -> Self {
+        match placement {
+            AddBytesPlacement::InRequest => Self::TorrentBase64(BASE64.encode(bytes)),
+            AddBytesPlacement::Held => Self::HeldTorrent(bytes.clone()),
+        }
+    }
+
+    fn nzb(bytes: &ArtifactBytes, placement: AddBytesPlacement) -> Self {
+        match placement {
+            AddBytesPlacement::InRequest => Self::NzbBase64(BASE64.encode(bytes)),
+            AddBytesPlacement::Held => Self::HeldNzb(bytes.clone()),
+        }
+    }
+
+    fn input_kind(&self) -> DownloadInputKind {
+        match self {
+            Self::TorrentBase64(_) | Self::HeldTorrent(_) => DownloadInputKind::TorrentBytes,
+            Self::NzbBase64(_) | Self::HeldNzb(_) => DownloadInputKind::Nzb,
+        }
+    }
+
+    fn held(&self) -> Option<ArtifactBytes> {
+        match self {
+            Self::HeldTorrent(bytes) | Self::HeldNzb(bytes) => Some(bytes.clone()),
+            Self::TorrentBase64(_) | Self::NzbBase64(_) => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 struct ResolvedTorrentSource {
     download_url: Option<String>,
     magnet_uri: Option<String>,
-    torrent_bytes_base64: Option<String>,
+    bytes: Option<AddBytes>,
     torrent_url: Option<String>,
     torrent_file_name: Option<String>,
     torrent_content_type: Option<String>,
-    nzb_bytes_base64: Option<String>,
     nzb_file_name: Option<String>,
     nzb_content_type: Option<String>,
 }
@@ -606,7 +865,9 @@ fn map_queue_item(
         },
     );
     let seeding = seeding_snapshot_for_item(&item);
+    let downloaded_bytes = downloaded_bytes_for_item(&item);
     DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -638,6 +899,7 @@ fn map_queue_item(
         import_transfer_started_at: None,
         import_transfer_updated_at: None,
         size_bytes: item.total_size_bytes,
+        downloaded_bytes,
         remaining_seconds: item.eta_seconds,
         queued_at: parse_timestamp(item.added_at).map(|added_at| added_at.to_rfc3339()),
         last_updated_at: None,
@@ -662,6 +924,39 @@ fn map_queue_item(
         seeding,
         attention_declared_extent: None,
     }
+}
+
+/// How much of the item the client says it has: all of a known size when
+/// nothing is left, else the torrent's own count when it reports one, else
+/// what its size and remainder leave. A negative figure is a client's way of
+/// saying it does not know.
+///
+/// The torrent's own count is a running total. It passes the size when data is
+/// fetched twice and stays below it when the data was already on disk, so it
+/// says that nothing is left only when the client reports neither a remainder
+/// nor a progress.
+fn downloaded_bytes_for_item(item: &PluginDownloadItem) -> Option<i64> {
+    let known = |value: Option<i64>| value.filter(|value| *value >= 0);
+    let count = known(
+        item.torrent
+            .as_ref()
+            .and_then(|torrent| torrent.downloaded_bytes),
+    );
+    if let Some(total) = known(item.total_size_bytes).filter(|total| *total > 0) {
+        let nothing_left = match (known(item.remaining_size_bytes), item.progress_percent) {
+            (Some(remaining), _) => remaining == 0,
+            (None, Some(progress)) => progress >= 100,
+            (None, None) => count.is_some_and(|count| count >= total),
+        };
+        if nothing_left {
+            return Some(total);
+        }
+    }
+    count.or_else(|| {
+        let total = known(item.total_size_bytes)?;
+        let remaining = known(item.remaining_size_bytes)?;
+        Some(total.saturating_sub(remaining).max(0))
+    })
 }
 
 /// The queue item message, with the HTTP download phase in front when the
@@ -743,8 +1038,45 @@ fn map_completed_download(
     }
 }
 
+/// The first `limit` rows, in order, without the capacity of the rest.
+fn first_rows<T>(mut rows: Vec<T>, limit: usize) -> Vec<T> {
+    rows.truncate(limit);
+    rows.shrink_to_fit();
+    rows
+}
+
+/// Rows `offset..offset + limit`, in order, in a vector of their own size; the
+/// rest are dropped with `rows`.
+fn page_rows<T>(mut rows: Vec<T>, offset: usize, limit: usize) -> Vec<T> {
+    let start = offset.min(rows.len());
+    let end = start.saturating_add(limit).min(rows.len());
+    rows.drain(start..end).collect()
+}
+
 fn map_history_item_from_completed(
-    item: PluginCompletedDownload,
+    mut item: PluginCompletedDownload,
+    client_id: &str,
+    client_name: &str,
+    client_type: &str,
+) -> DownloadQueueItem {
+    let title_name = std::mem::take(&mut item.name);
+    let completed_at = item.completed_at.take();
+    history_item_from_completed(
+        &item,
+        title_name,
+        completed_at,
+        client_id,
+        client_name,
+        client_type,
+    )
+}
+
+/// The history row of a completed download, given its name and completion
+/// time already owned.
+fn history_item_from_completed(
+    item: &PluginCompletedDownload,
+    title_name: String,
+    completed_at: Option<String>,
     client_id: &str,
     client_name: &str,
     client_type: &str,
@@ -760,6 +1092,7 @@ fn map_history_item_from_completed(
     );
     let download_client_item_id = info_hash.unwrap_or_else(|| item.client_item_id.clone());
     DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -767,7 +1100,7 @@ fn map_history_item_from_completed(
         id: format!("{client_type}:{download_client_item_id}"),
         title_id: None,
         episode_id: None,
-        title_name: item.name,
+        title_name,
         facet: None,
         category: item
             .category
@@ -786,9 +1119,10 @@ fn map_history_item_from_completed(
         import_transfer_started_at: None,
         import_transfer_updated_at: None,
         size_bytes: item.size_bytes,
+        downloaded_bytes: item.size_bytes,
         remaining_seconds: Some(0),
         queued_at: None,
-        last_updated_at: item.completed_at,
+        last_updated_at: completed_at,
         attention_required: false,
         attention_reason: None,
         download_client_item_id,
@@ -864,40 +1198,125 @@ fn derive_nzb_file_name(request: &DownloadClientAddRequest) -> Option<String> {
     })
 }
 
-async fn load_staged_nzb_payload(staged_nzb: &StagedNzbRef) -> AppResult<String> {
-    let compressed = scryer_application::disk::Disk::process()
-        .read(&staged_nzb.compressed_path)
+/// The most a staged NZB may inflate to when its record carries no size: what
+/// staging itself accepts for one NZB.
+const UNSIZED_STAGED_NZB_MAX_BYTES: u64 = 32 * 1024 * 1024;
+
+/// The staged NZB, in the form the plugin takes.
+async fn load_staged_nzb(
+    staged_nzb: &StagedNzbRef,
+    placement: AddBytesPlacement,
+) -> AppResult<AddBytes> {
+    let file = Disk::process()
+        .open(&staged_nzb.compressed_path, Open::read())
         .await
         .map_err(|error| {
             AppError::Repository(format!("failed to open staged nzb artifact: {error}"))
-        })?;
-    let bytes = zstd::stream::decode_all(compressed.as_slice()).map_err(|error| {
+        })?
+        .into_std()
+        .await;
+    let staged_nzb = staged_nzb.clone();
+    tokio::task::spawn_blocking(move || read_staged_nzb(file, &staged_nzb, placement))
+        .await
+        .map_err(|error| {
+            AppError::Repository(format!("staged nzb decompression did not finish: {error}"))
+        })?
+}
+
+/// Inflate a staged NZB straight into the form the plugin takes. The
+/// compressed file is never held whole, nor is the plain NZB beside its base64.
+fn read_staged_nzb(
+    compressed: impl Read,
+    staged_nzb: &StagedNzbRef,
+    placement: AddBytesPlacement,
+) -> AppResult<AddBytes> {
+    // Room for the recorded size, which is a real file's; never for more than
+    // staging accepts, whatever the record says.
+    let reserved =
+        usize::try_from(staged_nzb.raw_size_bytes.min(UNSIZED_STAGED_NZB_MAX_BYTES)).unwrap_or(0);
+    match placement {
+        AddBytesPlacement::InRequest => {
+            let mut encoded = String::with_capacity(BASE64.encoded_len(reserved).unwrap_or(0));
+            inflate_staged_nzb(compressed, staged_nzb, |piece| {
+                BASE64.encode_onto(piece, &mut encoded);
+            })?;
+            Ok(AddBytes::NzbBase64(encoded))
+        }
+        AddBytesPlacement::Held => {
+            let mut plain = Vec::with_capacity(reserved);
+            inflate_staged_nzb(compressed, staged_nzb, |piece| {
+                plain.extend_from_slice(piece);
+            })?;
+            Ok(AddBytes::HeldNzb(plain.into()))
+        }
+    }
+}
+
+/// Hand `take` the staged NZB piece by piece. Every piece but the last is a
+/// multiple of three bytes long, so each can be encoded on its own. Inflating
+/// stops one byte past the size staging recorded.
+fn inflate_staged_nzb(
+    compressed: impl Read,
+    staged_nzb: &StagedNzbRef,
+    mut take: impl FnMut(&[u8]),
+) -> AppResult<()> {
+    const PIECE_BYTES: usize = 48 * 1024;
+
+    let decompression_failed = |error: std::io::Error| {
         AppError::Repository(format!(
             "failed to decompress staged nzb artifact {}: {error}",
             staged_nzb.compressed_path.display()
         ))
-    })?;
-    if staged_nzb.raw_size_bytes > 0 && bytes.len() as u64 != staged_nzb.raw_size_bytes {
+    };
+    let recorded = (staged_nzb.raw_size_bytes > 0).then_some(staged_nzb.raw_size_bytes);
+    let limit = recorded.unwrap_or(UNSIZED_STAGED_NZB_MAX_BYTES);
+    let mut inflated = zstd::stream::read::Decoder::new(compressed)
+        .map_err(decompression_failed)?
+        .take(limit.saturating_add(1));
+
+    let mut piece = Vec::with_capacity(PIECE_BYTES);
+    let mut total = 0u64;
+    loop {
+        piece.clear();
+        let read = inflated
+            .by_ref()
+            .take(PIECE_BYTES as u64)
+            .read_to_end(&mut piece)
+            .map_err(decompression_failed)?;
+        if read == 0 {
+            break;
+        }
+        total = total.saturating_add(read as u64);
+        if total > limit {
+            return Err(AppError::Repository(format!(
+                "staged nzb artifact {} decompresses to more than {limit} bytes",
+                staged_nzb.id
+            )));
+        }
+        take(&piece);
+    }
+    if let Some(expected) = recorded
+        && total != expected
+    {
         return Err(AppError::Repository(format!(
-            "staged nzb artifact {} decompressed to {} bytes, expected {}",
-            staged_nzb.id,
-            bytes.len(),
-            staged_nzb.raw_size_bytes
+            "staged nzb artifact {} decompressed to {total} bytes, expected {expected}",
+            staged_nzb.id
         )));
     }
-    Ok(BASE64.encode(bytes))
+    Ok(())
 }
 
 fn select_plugin_input_kind(
     source_kind: DownloadSourceKind,
     resolved: &ResolvedTorrentSource,
 ) -> DownloadInputKind {
-    if resolved.nzb_bytes_base64.is_some() {
+    let carried = resolved.bytes.as_ref().map(AddBytes::input_kind);
+    if carried == Some(DownloadInputKind::Nzb) {
         DownloadInputKind::Nzb
     } else if resolved.magnet_uri.is_some() {
         DownloadInputKind::MagnetUri
-    } else if resolved.torrent_bytes_base64.is_some() {
-        DownloadInputKind::TorrentBytes
+    } else if let Some(kind) = carried {
+        kind
     } else if resolved.torrent_url.is_some() {
         DownloadInputKind::TorrentUrl
     } else {
@@ -905,57 +1324,99 @@ fn select_plugin_input_kind(
     }
 }
 
+fn resolved_artifact_kind(artifact: &ResolvedDownloadArtifact) -> DownloadSourceKind {
+    match artifact {
+        ResolvedDownloadArtifact::Nzb { .. } => DownloadSourceKind::NzbFile,
+        ResolvedDownloadArtifact::Magnet { .. } => DownloadSourceKind::MagnetUri,
+        ResolvedDownloadArtifact::TorrentFile { .. } => DownloadSourceKind::TorrentFile,
+    }
+}
+
 fn resolved_artifact_source(
     artifact: &ResolvedDownloadArtifact,
-) -> (DownloadSourceKind, ResolvedTorrentSource) {
+    placement: AddBytesPlacement,
+) -> ResolvedTorrentSource {
     match artifact {
         ResolvedDownloadArtifact::Nzb {
             bytes,
             file_name,
             content_type,
             ..
-        } => (
-            DownloadSourceKind::NzbFile,
-            ResolvedTorrentSource {
-                download_url: None,
-                nzb_bytes_base64: Some(BASE64.encode(bytes)),
-                nzb_file_name: file_name.clone(),
-                nzb_content_type: content_type
-                    .clone()
-                    .or_else(|| Some("application/x-nzb".to_string())),
-                ..ResolvedTorrentSource::default()
-            },
-        ),
+        } => ResolvedTorrentSource {
+            bytes: Some(AddBytes::nzb(bytes, placement)),
+            nzb_file_name: file_name.clone(),
+            nzb_content_type: content_type
+                .clone()
+                .or_else(|| Some("application/x-nzb".to_string())),
+            ..ResolvedTorrentSource::default()
+        },
         ResolvedDownloadArtifact::Magnet {
             uri,
             info_hash_hint: _,
-        } => (
-            DownloadSourceKind::MagnetUri,
-            ResolvedTorrentSource {
-                download_url: None,
-                magnet_uri: Some(uri.clone()),
-                ..ResolvedTorrentSource::default()
-            },
-        ),
+        } => ResolvedTorrentSource {
+            magnet_uri: Some(uri.clone()),
+            ..ResolvedTorrentSource::default()
+        },
         ResolvedDownloadArtifact::TorrentFile {
             bytes,
             file_name,
             content_type,
             info_hash_hint: _,
-        } => (
-            DownloadSourceKind::TorrentFile,
-            ResolvedTorrentSource {
-                download_url: None,
-                torrent_url: None,
-                torrent_bytes_base64: Some(BASE64.encode(bytes)),
-                torrent_file_name: file_name.clone(),
-                torrent_content_type: content_type
-                    .clone()
-                    .or_else(|| Some("application/x-bittorrent".to_string())),
-                ..ResolvedTorrentSource::default()
-            },
-        ),
+        } => ResolvedTorrentSource {
+            bytes: Some(AddBytes::torrent(bytes, placement)),
+            torrent_file_name: file_name.clone(),
+            torrent_content_type: content_type
+                .clone()
+                .or_else(|| Some("application/x-bittorrent".to_string())),
+            ..ResolvedTorrentSource::default()
+        },
     }
+}
+
+/// What the plugin is handed for this grab. The payload is taken once, and
+/// a staged NZB stands in for resolved NZB bytes rather than joining them.
+async fn plugin_add_source(
+    request: &DownloadClientAddRequest,
+    placement: AddBytesPlacement,
+) -> AppResult<(DownloadSourceKind, ResolvedTorrentSource)> {
+    let source_hint = request.source_hint.as_deref();
+    let artifact = request.resolved_download_artifact.as_ref();
+    let source_kind = artifact
+        .map(resolved_artifact_kind)
+        .or(request.source_kind)
+        .or_else(|| DownloadSourceKind::infer_from_hint(source_hint))
+        .unwrap_or(DownloadSourceKind::TorrentFile);
+    let staged_nzb = request.staged_nzb.as_ref().filter(|_| {
+        matches!(
+            source_kind,
+            DownloadSourceKind::NzbFile | DownloadSourceKind::NzbUrl
+        )
+    });
+
+    let mut source = match (staged_nzb, artifact) {
+        (None, Some(artifact)) => resolved_artifact_source(artifact, placement),
+        (Some(_), Some(_)) => ResolvedTorrentSource::default(),
+        // Nothing was resolved: the client is told where the release is.
+        (_, None) => ResolvedTorrentSource {
+            download_url: request.source_hint.clone(),
+            torrent_url: request.source_hint.clone().filter(|url| {
+                matches!(source_kind, DownloadSourceKind::TorrentFile)
+                    && (url.starts_with("http://") || url.starts_with("https://"))
+            }),
+            ..ResolvedTorrentSource::default()
+        },
+    };
+    if let Some(staged_nzb) = staged_nzb {
+        source.bytes = Some(load_staged_nzb(staged_nzb, placement).await?);
+        source.nzb_file_name = derive_nzb_file_name(request);
+        source.nzb_content_type = Some("application/x-nzb".to_string());
+    }
+    if source.magnet_uri.is_none() {
+        source.magnet_uri = source_hint
+            .filter(|hint| hint.starts_with("magnet:"))
+            .map(str::to_string);
+    }
+    Ok((source_kind, source))
 }
 
 fn build_plugin_add_request(
@@ -969,19 +1430,19 @@ fn build_plugin_add_request(
         info_hash_v2: request.info_hash_hint.clone(),
         ..PluginDownloadRelease::default()
     });
+    let kind = select_plugin_input_kind(source_kind, &resolved);
+    let carries_torrent =
+        resolved.bytes.as_ref().map(AddBytes::input_kind) == Some(DownloadInputKind::TorrentBytes);
     let source_preference = [
         (resolved.magnet_uri.is_some(), DownloadInputKind::MagnetUri),
-        (
-            resolved.torrent_bytes_base64.is_some(),
-            DownloadInputKind::TorrentBytes,
-        ),
+        (carries_torrent, DownloadInputKind::TorrentBytes),
         (
             resolved.torrent_url.is_some(),
             DownloadInputKind::TorrentUrl,
         ),
         (
             matches!(source_kind, DownloadSourceKind::TorrentFile)
-                && (resolved.torrent_bytes_base64.is_some()
+                && (carries_torrent
                     || resolved.torrent_url.is_some()
                     || resolved.download_url.is_some()),
             DownloadInputKind::TorrentFile,
@@ -991,19 +1452,25 @@ fn build_plugin_add_request(
     .filter_map(|(enabled, kind)| enabled.then_some(kind))
     .collect::<Vec<_>>();
     let isolation = build_isolation_entries(request.category.as_deref());
+    // Bytes held on the host are named by `kind` alone.
+    let (torrent_bytes_base64, nzb_bytes_base64) = match resolved.bytes {
+        Some(AddBytes::TorrentBase64(encoded)) => (Some(encoded), None),
+        Some(AddBytes::NzbBase64(encoded)) => (None, Some(encoded)),
+        Some(AddBytes::HeldTorrent(_) | AddBytes::HeldNzb(_)) | None => (None, None),
+    };
 
     PluginDownloadClientAddRequest {
         source: PluginDownloadSource {
-            kind: select_plugin_input_kind(source_kind, &resolved),
+            kind,
             download_url: resolved.download_url,
             magnet_uri: resolved.magnet_uri,
-            torrent_bytes_base64: resolved.torrent_bytes_base64,
+            torrent_bytes_base64,
             torrent_url: resolved.torrent_url,
             torrent_file_name: resolved
                 .torrent_file_name
                 .or_else(|| derive_torrent_file_name(request)),
             torrent_content_type: resolved.torrent_content_type,
-            nzb_bytes_base64: resolved.nzb_bytes_base64,
+            nzb_bytes_base64,
             nzb_file_name: resolved.nzb_file_name,
             nzb_content_type: resolved.nzb_content_type,
             source_title: request.source_title_without_password(),
@@ -1034,15 +1501,8 @@ fn build_plugin_add_request(
             year: request.title.year,
             language: request.title.language.clone(),
             network: request.title.network.clone(),
-            // Reserved `scryer:` entries are title settings (quality profile,
-            // monitor type, ...), not membership; clients only see user tags.
-            tags: request
-                .title
-                .tags
-                .iter()
-                .filter(|tag| !is_reserved_title_tag(tag))
-                .cloned()
-                .collect(),
+            // The title's labels; its settings are not membership.
+            tags: request.title.tags.clone(),
         },
         routing: PluginDownloadRouting {
             isolation_value: request.category.clone(),
@@ -1120,99 +1580,50 @@ impl DownloadClient for WasmDownloadClient {
         &self,
         request: &DownloadClientAddRequest,
     ) -> AppResult<DownloadGrabResult> {
-        let source_hint = request.source_hint.clone();
-        let source_kind = request
-            .source_kind
-            .or_else(|| DownloadSourceKind::infer_from_hint(source_hint.as_deref()))
-            .unwrap_or(DownloadSourceKind::TorrentFile);
-        let resolved_artifact = request
-            .resolved_download_artifact
-            .as_ref()
-            .map(resolved_artifact_source);
-        let source_kind = resolved_artifact
-            .as_ref()
-            .map(|(source_kind, _)| *source_kind)
-            .unwrap_or(source_kind);
-
-        // When the source is a .torrent HTTP URL and we have no info_hash_hint,
-        // pre-fetch the torrent file so the plugin can compute the hash directly.
-        // Some trackers redirect .torrent URLs to magnet URIs — detect that and
-        // switch to the magnet path.
-        let torrent_bytes_base64 = resolved_artifact
-            .as_ref()
-            .and_then(|(_, resolved)| resolved.torrent_bytes_base64.clone());
-        let resolved_magnet_uri: Option<String> = resolved_artifact
-            .as_ref()
-            .and_then(|(_, resolved)| resolved.magnet_uri.clone());
-        let resolved_download_url = resolved_artifact
-            .is_none()
-            .then(|| source_hint.clone())
-            .flatten();
-        let torrent_url = if resolved_artifact.is_none() {
-            source_hint.clone().filter(|url| {
-                matches!(source_kind, DownloadSourceKind::TorrentFile)
-                    && (url.starts_with("http://") || url.starts_with("https://"))
-            })
+        let placement = if self.descriptor.host_held_payload() {
+            AddBytesPlacement::Held
         } else {
-            None
+            AddBytesPlacement::InRequest
         };
-        let torrent_content_type = resolved_artifact
-            .as_ref()
-            .and_then(|(_, resolved)| resolved.torrent_content_type.clone());
-        let torrent_file_name = resolved_artifact
-            .as_ref()
-            .and_then(|(_, resolved)| resolved.torrent_file_name.clone());
-        let mut nzb_bytes_base64 = resolved_artifact
-            .as_ref()
-            .and_then(|(_, resolved)| resolved.nzb_bytes_base64.clone());
-        let mut nzb_file_name = resolved_artifact
-            .as_ref()
-            .and_then(|(_, resolved)| resolved.nzb_file_name.clone());
-        let mut nzb_content_type = resolved_artifact
-            .as_ref()
-            .and_then(|(_, resolved)| resolved.nzb_content_type.clone());
-        if matches!(
-            source_kind,
-            DownloadSourceKind::NzbFile | DownloadSourceKind::NzbUrl
-        ) && let Some(staged_nzb) = request.staged_nzb.as_ref()
-        {
-            nzb_bytes_base64 = Some(load_staged_nzb_payload(staged_nzb).await?);
-            nzb_file_name = derive_nzb_file_name(request);
-            nzb_content_type = Some("application/x-nzb".to_string());
-        }
+        let (source_kind, source) = plugin_add_source(request, placement).await?;
+        let payload = source.bytes.as_ref().and_then(AddBytes::held);
+        let plugin_request = build_plugin_add_request(request, source_kind, source);
 
-        let magnet_uri = resolved_magnet_uri.or_else(|| {
-            source_hint
-                .as_ref()
-                .filter(|v| v.starts_with("magnet:"))
-                .cloned()
-        });
-
-        let plugin_request = build_plugin_add_request(
-            request,
-            source_kind,
-            ResolvedTorrentSource {
-                download_url: resolved_download_url,
-                magnet_uri,
-                torrent_bytes_base64,
-                torrent_url,
-                torrent_file_name,
-                torrent_content_type,
-                nzb_bytes_base64,
-                nzb_file_name,
-                nzb_content_type,
-            },
-        );
-
-        let result = self
-            .invoke_command(PluginDownloadClientCommand::Add(plugin_request), "add")
-            .await?;
-        let PluginDownloadClientCommandResult::Add(result) = result else {
-            return Err(AppError::Repository(
-                "download-client command returned the wrong result for add".to_string(),
-            ));
-        };
-        let response = decode_download_add_result(result, "download add")?;
+        let size_refusal = RequestSizeRefusal::default();
+        let command_host = self.runtime.command_host.noting_size_refusal(&size_refusal);
+        let added = self
+            .invoke_on(
+                &command_host,
+                PluginDownloadClientCommand::Add(plugin_request),
+                "add",
+                payload,
+            )
+            .await
+            .and_then(|result| match result {
+                PluginDownloadClientCommandResult::Add(result) => {
+                    decode_download_add_result(result, "download add")
+                }
+                _ => Err(AppError::Repository(
+                    "download-client command returned the wrong result for add".to_string(),
+                )),
+            });
+        // The host refused the request itself, so the add failed for its size
+        // whatever the plugin calls it.
+        let response = added.map_err(|error| match size_refusal.refused() {
+            Some(refused) => {
+                tracing::debug!(
+                    client_id = %self.client_id,
+                    error = %error,
+                    "download client add failed after its request was refused for its size"
+                );
+                DownloadSubmitRefusal::payload_too_large_for_client(
+                    &self.client_name,
+                    refused.request_bytes,
+                    refused.limit_bytes,
+                )
+            }
+            None => error,
+        })?;
         Ok(map_add_response_to_grab_result(
             response,
             request,
@@ -1327,17 +1738,15 @@ impl DownloadClient for WasmDownloadClient {
         if limit == 0 {
             return Ok((Vec::new(), Some(Vec::new())));
         }
-        let items = self.history_completed_items(Some(scope)).await?;
-        let mut completed = items
-            .iter()
-            .cloned()
+        // Both projections keep the plugin's first `limit` rows.
+        let items = first_rows(self.history_completed_items(Some(scope)).await?, limit);
+        let activity = self.history_items_from_completed_rows(&items);
+        let completed = items
+            .into_iter()
             .map(|item| {
                 map_completed_download(item, &self.client_id, self.descriptor.provider_type())
             })
             .collect::<Vec<_>>();
-        completed.truncate(limit);
-        let mut activity = self.history_items_from_completed(items);
-        activity.truncate(limit);
         Ok((activity, Some(completed)))
     }
 
@@ -1350,13 +1759,12 @@ impl DownloadClient for WasmDownloadClient {
         if limit == 0 {
             return Ok(Vec::new());
         }
-        Ok(self
-            .list_history_with_feedback_scope(scope)
-            .await?
-            .into_iter()
-            .skip(offset)
-            .take(limit)
-            .collect())
+        let page = page_rows(
+            self.history_completed_items(Some(scope)).await?,
+            offset,
+            limit,
+        );
+        Ok(self.history_items_from_completed(page))
     }
 
     async fn list_recent_activity_with_feedback_scope(
@@ -1722,6 +2130,10 @@ impl DownloadClient for WasmDownloadClient {
 }
 
 #[cfg(test)]
+#[path = "download_client_payload_tests.rs"]
+mod payload_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use chrono::Utc;
@@ -2051,11 +2463,13 @@ mod tests {
         assert_eq!(history[0].seeding, None);
     }
 
-    fn sample_request() -> DownloadClientAddRequest {
+    pub(super) fn sample_request() -> DownloadClientAddRequest {
         DownloadClientAddRequest {
             http: None,
             search_facet: None,
             title: scryer_domain::Title {
+                options: Default::default(),
+                anime_facts: Default::default(),
                 id: "title-1".to_string(),
                 name: "Example".to_string(),
                 facet: scryer_domain::MediaFacet::Series,
@@ -2170,11 +2584,10 @@ mod tests {
             ResolvedTorrentSource {
                 download_url: request.source_hint.clone(),
                 magnet_uri: None,
-                torrent_bytes_base64: Some("dG9ycmVudA==".to_string()),
+                bytes: Some(AddBytes::TorrentBase64("dG9ycmVudA==".to_string())),
                 torrent_url: request.source_hint.clone(),
                 torrent_file_name: Some("Example.Release.torrent".to_string()),
                 torrent_content_type: Some("application/x-bittorrent".to_string()),
-                nzb_bytes_base64: None,
                 nzb_file_name: None,
                 nzb_content_type: None,
             },
@@ -2442,11 +2855,10 @@ mod tests {
                 magnet_uri: Some(
                     "magnet:?xt=urn:btih:abcdef0123456789abcdef0123456789abcdef01".to_string(),
                 ),
-                torrent_bytes_base64: None,
+                bytes: None,
                 torrent_url: None,
                 torrent_file_name: None,
                 torrent_content_type: None,
-                nzb_bytes_base64: None,
                 nzb_file_name: None,
                 nzb_content_type: None,
             },
@@ -2465,12 +2877,12 @@ mod tests {
     #[test]
     fn build_plugin_add_request_sends_only_user_title_tags() {
         let mut request = sample_request();
-        request.title.tags = vec![
+        request.title.assign_from_tag_bag(&[
             "scryer:quality-profile:4k".to_string(),
             "favorites".to_string(),
             "scryer:monitor-type:all".to_string(),
             "needs review".to_string(),
-        ];
+        ]);
         let plugin_request = build_plugin_add_request(
             &request,
             DownloadSourceKind::MagnetUri,
@@ -2479,11 +2891,10 @@ mod tests {
                 magnet_uri: Some(
                     "magnet:?xt=urn:btih:abcdef0123456789abcdef0123456789abcdef01".to_string(),
                 ),
-                torrent_bytes_base64: None,
+                bytes: None,
                 torrent_url: None,
                 torrent_file_name: None,
                 torrent_content_type: None,
-                nzb_bytes_base64: None,
                 nzb_file_name: None,
                 nzb_content_type: None,
             },
@@ -2508,11 +2919,10 @@ mod tests {
             ResolvedTorrentSource {
                 download_url: request.source_hint.clone(),
                 magnet_uri: None,
-                torrent_bytes_base64: None,
+                bytes: None,
                 torrent_url: None,
                 torrent_file_name: None,
                 torrent_content_type: None,
-                nzb_bytes_base64: None,
                 nzb_file_name: None,
                 nzb_content_type: None,
             },
@@ -2540,11 +2950,10 @@ mod tests {
             ResolvedTorrentSource {
                 download_url: request.source_hint.clone(),
                 magnet_uri: None,
-                torrent_bytes_base64: None,
+                bytes: Some(AddBytes::NzbBase64("bmti".to_string())),
                 torrent_url: None,
                 torrent_file_name: None,
                 torrent_content_type: None,
-                nzb_bytes_base64: Some("bmti".to_string()),
                 nzb_file_name: Some("Example.Release.nzb".to_string()),
                 nzb_content_type: Some("application/x-nzb".to_string()),
             },
@@ -2623,11 +3032,10 @@ mod tests {
             ResolvedTorrentSource {
                 download_url: request.source_hint.clone(),
                 magnet_uri: None,
-                torrent_bytes_base64: None,
+                bytes: None,
                 torrent_url: None,
                 torrent_file_name: None,
                 torrent_content_type: None,
-                nzb_bytes_base64: None,
                 nzb_file_name: None,
                 nzb_content_type: None,
             },
@@ -2701,6 +3109,71 @@ mod tests {
                 "/downloads/series/Example.Episode.deu.srt".to_string(),
             ]
         );
+    }
+
+    #[test]
+    fn first_rows_keeps_the_leading_rows_in_order_without_spare_capacity() {
+        let rows: Vec<u32> = (0..10_000).collect();
+        let kept = first_rows(rows, 3);
+        assert_eq!(kept, vec![0, 1, 2]);
+        assert_eq!(kept.capacity(), 3);
+        assert_eq!(first_rows(vec![7, 8], 5), vec![7, 8]);
+        assert!(first_rows(vec![7, 8], 0).is_empty());
+    }
+
+    #[test]
+    fn page_rows_returns_the_window_in_order() {
+        let rows: Vec<u32> = (0..10).collect();
+        assert_eq!(page_rows(rows.clone(), 0, 3), vec![0, 1, 2]);
+        assert_eq!(page_rows(rows.clone(), 4, 3), vec![4, 5, 6]);
+        assert_eq!(page_rows(rows.clone(), 8, 5), vec![8, 9]);
+        assert!(page_rows(rows.clone(), 10, 5).is_empty());
+        assert!(page_rows(rows.clone(), 50, 5).is_empty());
+        assert_eq!(page_rows(rows, 2, usize::MAX), (2..10).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn row_projection_matches_the_owned_projection() {
+        let row = PluginCompletedDownload {
+            client_item_id: "native-7".to_string(),
+            download_id: Some("scryer-download:sample".to_string()),
+            info_hash: None,
+            name: "Sample.Release".to_string(),
+            release_name: None,
+            dest_dir: "/downloads/sample".to_string(),
+            category: Some("movies".to_string()),
+            output_kind: None,
+            content_paths: Vec::new(),
+            size_bytes: Some(42),
+            completed_at: Some("2026-05-02T00:00:00Z".to_string()),
+            parameters: vec![],
+            subtitle_paths: Vec::new(),
+        };
+        let borrowed = history_item_from_completed(
+            &row,
+            row.name.clone(),
+            row.completed_at.clone(),
+            "client-1",
+            "Sample",
+            "sample",
+        );
+        let owned = map_history_item_from_completed(row, "client-1", "Sample", "sample");
+        for item in [&borrowed, &owned] {
+            assert_eq!(item.id, "sample:native-7");
+            assert_eq!(item.download_client_item_id, "native-7");
+            assert_eq!(item.title_name, "Sample.Release");
+            assert_eq!(
+                item.last_updated_at.as_deref(),
+                Some("2026-05-02T00:00:00Z")
+            );
+            assert_eq!(item.download_id.as_deref(), Some("scryer-download:sample"));
+            assert_eq!(item.category.as_deref(), Some("movies"));
+            assert_eq!(item.size_bytes, Some(42));
+            assert_eq!(item.client_id, "client-1");
+            assert_eq!(item.client_name, "Sample");
+            assert_eq!(item.client_type, "sample");
+            assert_eq!(item.state, DownloadQueueState::Completed);
+        }
     }
 
     #[test]
@@ -2814,6 +3287,76 @@ mod tests {
         let completed = map_completed_download(legacy, "client-1", "qbittorrent");
         assert_eq!(completed.name, "Mutable qBit Display Label");
         assert_eq!(completed.release_name, None);
+    }
+
+    #[test]
+    fn downloaded_bytes_prefer_the_torrent_count_then_size_less_remainder() {
+        let item = |downloaded: Option<i64>, total: Option<i64>, remaining: Option<i64>| {
+            serde_json::from_value::<PluginDownloadItem>(serde_json::json!({
+                "client_item_id": "item-1",
+                "title": "Example.Show.S01E01",
+                "state": "downloading",
+                "torrent": { "downloaded_bytes": downloaded },
+                "total_size_bytes": total,
+                "remaining_size_bytes": remaining,
+            }))
+            .expect("plugin item")
+        };
+        for (downloaded, total, remaining, expected) in [
+            (Some(700), Some(1000), Some(900), Some(700)),
+            (None, Some(1000), Some(900), Some(100)),
+            (Some(-1), Some(1000), Some(1000), Some(0)),
+            (None, Some(1000), Some(1200), Some(0)),
+            (None, Some(-1), Some(0), None),
+            (None, Some(1000), None, None),
+            (None, None, None, None),
+        ] {
+            assert_eq!(
+                map_queue_item(
+                    item(downloaded, total, remaining),
+                    "client-1",
+                    "Torrents",
+                    "qbittorrent",
+                )
+                .downloaded_bytes,
+                expected,
+                "{downloaded:?} {total:?} {remaining:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn downloaded_bytes_are_the_whole_size_only_when_nothing_is_left() {
+        for (downloaded, total, remaining, progress, expected) in [
+            // The data was already on disk, so the count never reached the size.
+            (Some(0), Some(1000), Some(0), Some(100), Some(1000)),
+            (Some(1300), Some(1000), Some(0), None, Some(1000)),
+            (Some(0), Some(1000), None, Some(100), Some(1000)),
+            (Some(1300), Some(1000), None, None, Some(1000)),
+            // Data fetched twice and a rounded progress leave a remainder.
+            (Some(1300), Some(1000), Some(4), Some(100), Some(1300)),
+            (Some(996), Some(1000), Some(4), Some(100), Some(996)),
+            // Without a size there is no telling.
+            (Some(0), Some(0), Some(0), Some(0), Some(0)),
+            (Some(0), None, Some(0), None, Some(0)),
+            (Some(0), Some(-1), Some(0), Some(100), Some(0)),
+        ] {
+            let item = serde_json::from_value::<PluginDownloadItem>(serde_json::json!({
+                "client_item_id": "item-1",
+                "title": "Example.Show.S01E01",
+                "state": "downloading",
+                "torrent": { "downloaded_bytes": downloaded },
+                "total_size_bytes": total,
+                "remaining_size_bytes": remaining,
+                "progress_percent": progress,
+            }))
+            .expect("plugin item");
+            assert_eq!(
+                map_queue_item(item, "client-1", "Torrents", "qbittorrent").downloaded_bytes,
+                expected,
+                "{downloaded:?} {total:?} {remaining:?} {progress:?}"
+            );
+        }
     }
 
     #[test]
@@ -3154,7 +3697,7 @@ mod component_routing_tests {
         FIXTURE_STATE_VALUE, fixture_component,
     };
 
-    fn descriptor() -> PluginDescriptor {
+    pub(super) fn descriptor() -> PluginDescriptor {
         PluginDescriptor {
             settings: Vec::new(),
             id: "fixture-download-client".to_string(),
@@ -3191,13 +3734,424 @@ mod component_routing_tests {
     }
 
     fn component_client(wasm: Vec<u8>) -> WasmDownloadClient {
+        component_client_with_folders(wasm, Vec::new())
+    }
+
+    fn component_client_with_folders(
+        wasm: Vec<u8>,
+        folders: Vec<ClientFolderGrant>,
+    ) -> WasmDownloadClient {
         WasmDownloadClient::new_component(
             wasm,
             descriptor(),
             "config-1".to_string(),
             "Fixture".to_string(),
             command_host(),
+            folders,
         )
+    }
+
+    fn path_field(
+        key: &str,
+        access: Option<crate::types::ConfigFolderAccess>,
+    ) -> crate::types::ConfigFieldDef {
+        crate::types::ConfigFieldDef {
+            key: key.to_string(),
+            label: key.to_string(),
+            field_type: crate::types::ConfigFieldType::Path,
+            folder_access: access,
+            ..crate::types::ConfigFieldDef::default()
+        }
+    }
+
+    /// A blackhole-shaped descriptor: two folders it asks for, and settings
+    /// that must never open anything.
+    fn folder_descriptor() -> PluginDescriptor {
+        use crate::types::{ConfigFieldDef, ConfigFieldType, ConfigFolderAccess};
+
+        let mut descriptor = descriptor();
+        let crate::types::ProviderDescriptor::DownloadClient(provider) = &mut descriptor.provider
+        else {
+            unreachable!("the fixture is a download client");
+        };
+        provider.config_fields = vec![
+            path_field("torrent_folder", Some(ConfigFolderAccess::ReadWrite)),
+            path_field("watch_folder", Some(ConfigFolderAccess::ReadWrite)),
+            path_field("unmarked_folder", None),
+            ConfigFieldDef {
+                key: "magnet_file_extension".to_string(),
+                label: "Magnet File Extension".to_string(),
+                field_type: ConfigFieldType::String,
+                folder_access: Some(ConfigFolderAccess::ReadWrite),
+                ..ConfigFieldDef::default()
+            },
+        ];
+        descriptor
+    }
+
+    fn saved(entries: &[(&str, &str)]) -> HashMap<String, String> {
+        entries
+            .iter()
+            .map(|(key, value)| (key.to_string(), value.to_string()))
+            .collect()
+    }
+
+    fn grant(setting: &str, folder: &str, writable: bool) -> ClientFolderGrant {
+        ClientFolderGrant {
+            setting: setting.to_string(),
+            folder: folder.to_string(),
+            writable,
+        }
+    }
+
+    /// Only the saved values of the Path settings the plugin marks are
+    /// granted: not an unmarked Path setting, not a marked setting of another
+    /// type, and not a setting left blank.
+    #[test]
+    fn only_the_marked_folder_settings_are_granted() {
+        let grants = client_folder_grants(
+            &folder_descriptor(),
+            &saved(&[
+                ("torrent_folder", " /fixture/drop "),
+                ("watch_folder", "/fixture/watch"),
+                ("unmarked_folder", "/fixture/other"),
+                ("magnet_file_extension", "/fixture/not-a-folder"),
+                ("base_url", "/fixture/elsewhere"),
+            ]),
+        );
+
+        assert_eq!(
+            grants,
+            vec![
+                grant("torrent_folder", "/fixture/drop", true),
+                grant("watch_folder", "/fixture/watch", true),
+            ]
+        );
+
+        let blank = client_folder_grants(
+            &folder_descriptor(),
+            &saved(&[("torrent_folder", "  "), ("watch_folder", "/fixture/watch")]),
+        );
+        assert_eq!(blank, vec![grant("watch_folder", "/fixture/watch", true)]);
+    }
+
+    /// A read-only request stays read-only, and two settings naming the same
+    /// folder open it once, writable if either asks to write.
+    #[test]
+    fn grants_keep_the_access_each_setting_asked_for() {
+        use crate::types::ConfigFolderAccess;
+
+        let mut descriptor = descriptor();
+        let crate::types::ProviderDescriptor::DownloadClient(provider) = &mut descriptor.provider
+        else {
+            unreachable!("the fixture is a download client");
+        };
+        provider.config_fields = vec![
+            path_field("source", Some(ConfigFolderAccess::Read)),
+            path_field("shared_read", Some(ConfigFolderAccess::Read)),
+            path_field("shared_write", Some(ConfigFolderAccess::ReadWrite)),
+        ];
+
+        let grants = client_folder_grants(
+            &descriptor,
+            &saved(&[
+                ("source", "/fixture/source"),
+                ("shared_read", "/fixture/shared"),
+                ("shared_write", "/fixture/shared"),
+            ]),
+        );
+
+        assert_eq!(
+            grants,
+            vec![
+                grant("source", "/fixture/source", false),
+                grant("shared_read", "/fixture/shared", true),
+            ]
+        );
+    }
+
+    /// A download client whose plugin marks no folder setting reaches no
+    /// folder, whatever its settings hold.
+    #[test]
+    fn a_plugin_without_folder_settings_is_granted_nothing() {
+        assert!(
+            client_folder_grants(&descriptor(), &saved(&[("watch_folder", "/fixture/watch")]))
+                .is_empty()
+        );
+    }
+
+    fn only_preopen(grant: ClientFolderGrant) -> AppResult<PreopenSpec> {
+        let mut preopens = client_folder_preopens(&[grant])?;
+        assert_eq!(preopens.len(), 1);
+        Ok(preopens.remove(0))
+    }
+
+    #[test]
+    fn a_folder_is_opened_at_its_path_in_normal_form() {
+        for (saved, path) in [
+            ("/fixture/watch/", "/fixture/watch"),
+            ("/fixture/watch", "/fixture/watch"),
+            ("//fixture//watch//", "/fixture/watch"),
+            ("/tmp-like/watch", "/tmp-like/watch"),
+            ("/tmp/watch", "/tmp/watch"),
+        ] {
+            let preopen = only_preopen(grant("watch_folder", saved, true)).unwrap();
+
+            assert_eq!(preopen.host_path, std::path::PathBuf::from(path), "{saved}");
+            assert_eq!(preopen.guest_path, path, "{saved}");
+            assert!(preopen.writable);
+            assert_eq!(
+                preopen.client_folder,
+                Some(ClientFolderOrigin {
+                    setting: "watch_folder".to_string(),
+                    folder: saved.to_string(),
+                })
+            );
+        }
+    }
+
+    /// A relative path, any `.` or `..` part, the filesystem root and the
+    /// scratch folder's own path in any spelling are refused with the
+    /// folder's setting and the folder as saved, before anything is opened.
+    #[test]
+    fn a_folder_that_is_not_a_full_path_below_the_root_is_refused() {
+        use scryer_application::error_reasons::integration;
+
+        for folder in [
+            "fixture/watch",
+            "./watch",
+            "/",
+            "//",
+            "/..",
+            "/a/..",
+            "/tmp/x/..",
+            "/fixture/../etc",
+            "/fixture/./watch",
+            SCRATCH_GUEST_PATH,
+            "/tmp/",
+            "/tmp/.",
+            "/tmp/./",
+            "//tmp",
+            "/./tmp",
+        ] {
+            let error = only_preopen(grant("watch_folder", folder, true))
+                .expect_err(&format!("{folder:?} must be refused"));
+            assert_eq!(
+                error
+                    .validation_reason()
+                    .and_then(scryer_application::IntegrationReason::parse),
+                Some(scryer_application::IntegrationReason::DownloadClientFolderUnreachable),
+                "{folder:?}"
+            );
+            assert_eq!(
+                error.refusal_facts(),
+                &[
+                    scryer_application::RefusalFact::new(
+                        integration::DOWNLOAD_CLIENT_FOLDER_FIELD_FACT,
+                        "watch_folder"
+                    ),
+                    scryer_application::RefusalFact::new(
+                        integration::DOWNLOAD_CLIENT_FOLDER_FACT,
+                        folder
+                    ),
+                ]
+            );
+        }
+    }
+
+    /// A folder the plugin may only read cannot lie inside one it may write.
+    /// The same folder in two spellings is one preopen, writable if either
+    /// grant is, and unrelated or merely similar folders are left alone.
+    #[test]
+    fn a_read_only_folder_inside_a_writable_one_is_refused() {
+        use scryer_application::error_reasons::integration;
+
+        for (outer, inner) in [
+            ("/fixture/watch", "/fixture/watch/source"),
+            ("/fixture/watch/", "//fixture/watch/deep/source/"),
+        ] {
+            let error = client_folder_preopens(&[
+                grant("watch_folder", outer, true),
+                grant("source", inner, false),
+            ])
+            .expect_err(&format!("{inner} inside {outer} must be refused"));
+            assert_eq!(
+                error.validation_reason().and_then(scryer_application::IntegrationReason::parse),
+                Some(scryer_application::IntegrationReason::DownloadClientReadOnlyFolderInsideWritable)
+            );
+            assert_eq!(
+                error.refusal_facts()[1],
+                scryer_application::RefusalFact::new(
+                    integration::DOWNLOAD_CLIENT_FOLDER_FACT,
+                    inner
+                )
+            );
+        }
+
+        let merged = client_folder_preopens(&[
+            grant("source", "/fixture/shared/", false),
+            grant("output", "/fixture/shared", true),
+        ])
+        .unwrap();
+        assert_eq!(merged.len(), 1);
+        assert!(merged[0].writable);
+        assert_eq!(merged[0].guest_path, "/fixture/shared");
+
+        let apart = client_folder_preopens(&[
+            grant("output", "/fixture/watch", true),
+            grant("source", "/fixture/watchers", false),
+            grant("parent", "/fixture", false),
+        ])
+        .unwrap();
+        assert_eq!(
+            apart
+                .iter()
+                .map(|preopen| (preopen.guest_path.as_str(), preopen.writable))
+                .collect::<Vec<_>>(),
+            vec![
+                ("/fixture/watch", true),
+                ("/fixture/watchers", false),
+                ("/fixture", false),
+            ]
+        );
+    }
+
+    fn saved_client(
+        id: &str,
+        config_json: serde_json::Value,
+    ) -> scryer_domain::DownloadClientConfig {
+        let now = chrono::Utc::now();
+        scryer_domain::DownloadClientConfig {
+            id: id.to_string(),
+            name: format!("Fixture {id}"),
+            client_type: "fixture-download-client".to_string(),
+            config_json: config_json.to_string(),
+            client_priority: 0,
+            is_enabled: true,
+            status: scryer_domain::DownloadClientStatus::Healthy,
+            last_error: None,
+            last_seen_at: None,
+            proxy_config_id: None,
+            created_at: now,
+            updated_at: now,
+        }
+    }
+
+    /// The loader opens each client's own saved folders: two clients of the
+    /// same plugin, one whose watch folder is gone and one whose folders
+    /// exist, each get exactly their own result.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_loader_grants_each_client_its_own_saved_folders() {
+        use scryer_application::error_reasons::integration;
+
+        let root = tempfile::tempdir().expect("fixture root");
+        let drop = root.path().join("drop");
+        let watch = root.path().join("watch");
+        std::fs::create_dir_all(&drop).unwrap();
+        std::fs::create_dir_all(&watch).unwrap();
+        let gone = root.path().join("gone").to_string_lossy().into_owned();
+        let loaded =
+            crate::loader::LoadedPlugin::from_owned(folder_descriptor(), fixture_component());
+        let create = |config: &scryer_domain::DownloadClientConfig| {
+            crate::loader::WasmDownloadClientPluginProvider::create_download_client(
+                &loaded, config, None, None,
+            )
+            .expect("the fixture loads as a download client")
+        };
+
+        let missing = create(&saved_client(
+            "client-missing",
+            serde_json::json!({
+                "torrent_folder": drop.to_string_lossy(),
+                "watch_folder": gone,
+            }),
+        ));
+        let present = create(&saved_client(
+            "client-present",
+            serde_json::json!({
+                "torrent_folder": drop.to_string_lossy(),
+                "watch_folder": watch.to_string_lossy(),
+            }),
+        ));
+
+        let error = missing
+            .test_connection()
+            .await
+            .expect_err("the gone watch folder refuses the test");
+        assert_eq!(
+            error
+                .validation_reason()
+                .and_then(scryer_application::IntegrationReason::parse),
+            Some(scryer_application::IntegrationReason::DownloadClientFolderUnreachable)
+        );
+        assert_eq!(
+            error.refusal_facts(),
+            &[
+                scryer_application::RefusalFact::new(
+                    integration::DOWNLOAD_CLIENT_FOLDER_FIELD_FACT,
+                    "watch_folder"
+                ),
+                scryer_application::RefusalFact::new(
+                    integration::DOWNLOAD_CLIENT_FOLDER_FACT,
+                    gone.as_str()
+                ),
+            ]
+        );
+        assert_eq!(
+            present
+                .test_connection()
+                .await
+                .expect("this client's folders exist"),
+            format!("host-call:{FIXTURE_STATE_VALUE}")
+        );
+    }
+
+    /// Test Connection with a folder that is gone answers with the coded
+    /// refusal before the plugin runs.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn test_connection_reports_an_unreachable_folder_by_reason() {
+        let root = tempfile::tempdir().expect("fixture root");
+        let missing = root.path().join("gone").to_string_lossy().into_owned();
+        let client = component_client_with_folders(
+            fixture_component(),
+            vec![grant("watch_folder", &missing, true)],
+        );
+
+        let error = client
+            .test_connection()
+            .await
+            .expect_err("an unreachable folder must fail the test");
+
+        assert_eq!(
+            error
+                .validation_reason()
+                .and_then(scryer_application::IntegrationReason::parse),
+            Some(scryer_application::IntegrationReason::DownloadClientFolderUnreachable)
+        );
+    }
+
+    /// With its folders in place, the same client completes the exchange.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_component_client_runs_with_its_folders_open() {
+        let root = tempfile::tempdir().expect("fixture root");
+        let drop = root.path().join("drop");
+        let watch = root.path().join("watch");
+        std::fs::create_dir_all(&drop).unwrap();
+        std::fs::create_dir_all(&watch).unwrap();
+        let client = component_client_with_folders(
+            fixture_component(),
+            vec![
+                grant("torrent_folder", &drop.to_string_lossy(), true),
+                grant("watch_folder", &watch.to_string_lossy(), true),
+            ],
+        );
+
+        let message = client
+            .test_connection()
+            .await
+            .expect("the exchange completes with the folders open");
+
+        assert_eq!(message, format!("host-call:{FIXTURE_STATE_VALUE}"));
     }
 
     /// A component client answers a real `DownloadClient` trait call through

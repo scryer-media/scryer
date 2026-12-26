@@ -75,7 +75,7 @@ pub(crate) fn quality_profile_by_id<'a>(
         return Ok(None);
     };
     if matches.next().is_some() {
-        return Err(AppError::validation_refused(crate::error_reasons::settings::QUALITY_PROFILE_ID_AMBIGUOUS_PROFILE_IDS_DIFFER_ONLY_ASCII_CASE, format!(
+        return Err(AppError::validation_refused(crate::SettingsReason::QualityProfileIdAmbiguousProfileIdsDifferOnlyAsciiCase, format!(
             "quality profile id '{profile_id}' is ambiguous because profile ids differ only by ASCII case"
         )));
     }
@@ -87,11 +87,11 @@ fn ensure_unique_quality_profile_ids(profiles: &[crate::QualityProfile]) -> AppR
     for profile in profiles {
         let profile_id = profile.id.trim();
         if profile_id.is_empty() {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::QUALITY_PROFILE_ID_REQUIRED, "quality profile id is required".to_string()));
+            return Err(AppError::validation_refused(crate::SettingsReason::QualityProfileIdRequired, "quality profile id is required".to_string()));
         }
         let identity = profile_id.to_ascii_lowercase();
         if let Some(existing) = seen.insert(identity, profile_id.to_string()) {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::QUALITY_PROFILE_IDS_DIFFER_ONLY_ASCII_CASE, format!(
+            return Err(AppError::validation_refused(crate::SettingsReason::QualityProfileIdsDifferOnlyAsciiCase, format!(
                 "quality profile ids '{existing}' and '{profile_id}' differ only by ASCII case"
             )));
         }
@@ -100,13 +100,13 @@ fn ensure_unique_quality_profile_ids(profiles: &[crate::QualityProfile]) -> AppR
 }
 
 fn profile_id_from_setting_json(raw: &str) -> Option<String> {
-    let value = serde_json::from_str::<String>(raw).unwrap_or_else(|_| raw.trim().to_string());
+    let value = scryer_codec::json::from_str::<String>(raw).unwrap_or_else(|_| raw.trim().to_string());
     normalize_optional_string(Some(value))
         .filter(|profile_id| profile_id != QUALITY_PROFILE_INHERIT_VALUE)
 }
 
 fn request_profile_ids_from_setting_json(raw: &str) -> Vec<String> {
-    serde_json::from_str::<Vec<String>>(raw)
+    scryer_codec::json::from_str::<Vec<String>>(raw)
         .unwrap_or_default()
         .into_iter()
         .filter_map(|profile_id| normalize_optional_string(Some(profile_id)))
@@ -346,7 +346,7 @@ impl AppUseCase {
             .await?
             .into_iter()
             .filter_map(|(library_id, raw_value)| {
-                serde_json::from_str::<String>(&raw_value)
+                scryer_codec::json::from_str::<String>(&raw_value)
                     .ok()
                     .and_then(|profile_id| name_for_id(&profile_id))
                     .map(|name| (library_id, name))
@@ -391,7 +391,7 @@ impl AppUseCase {
             .iter()
             .find(|library_id| !known.contains(*library_id))
         {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY, format!(
+            return Err(AppError::validation_refused(crate::SettingsReason::DelayProfileNamesUnknownLibrary, format!(
                 "delay profile '{}' names an unknown library '{unknown}'",
                 profile.id
             )));
@@ -428,7 +428,8 @@ impl AppUseCase {
 
         let mut category_selections = Vec::with_capacity(3);
         let mut category_persona_selections = Vec::with_capacity(3);
-        for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
+        for definition in crate::facet_definitions() {
+            let facet = definition.facet.clone();
             let override_profile_id = self
                 .read_setting_string_value_explicit(QUALITY_PROFILE_ID_KEY, Some(facet.as_str()))
                 .await?
@@ -499,7 +500,7 @@ impl AppUseCase {
             && !can_request
             && !can_manage_lists
         {
-            return Err(AppError::unauthorized_reason(crate::error_reasons::settings::VIEW_QUALITY_PROFILES_PERMISSION_DENIED, "You do not have permission to view quality profiles".to_string()));
+            return Err(AppError::unauthorized_reason(crate::SettingsReason::ViewQualityProfilesPermissionDenied, "You do not have permission to view quality profiles".to_string()));
         }
         self.load_quality_profile_settings().await
     }
@@ -508,7 +509,7 @@ impl AppUseCase {
     pub async fn canonical_quality_profile_id(&self, profile_id: &str) -> AppResult<String> {
         let profile_id = profile_id.trim();
         if profile_id.is_empty() {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::QUALITY_PROFILE_ID_REQUIRED, "quality profile id is required".to_string()));
+            return Err(AppError::validation_refused(crate::SettingsReason::QualityProfileIdRequired, "quality profile id is required".to_string()));
         }
         let profiles = ensure_quality_profiles_exist(
             self.services
@@ -519,7 +520,7 @@ impl AppUseCase {
         );
         quality_profile_by_id(&profiles, profile_id)?
             .map(|profile| profile.id.clone())
-            .ok_or_else(|| AppError::validation_refused(crate::error_reasons::settings::QUALITY_PROFILE_UNKNOWN, format!("unknown quality profile '{profile_id}'")))
+            .ok_or_else(|| AppError::validation_refused(crate::SettingsReason::QualityProfileUnknown, format!("unknown quality profile '{profile_id}'")))
     }
 
     pub async fn validate_quality_profile_id(&self, profile_id: &str) -> AppResult<()> {
@@ -528,23 +529,21 @@ impl AppUseCase {
             .map(|_| ())
     }
 
-    pub(crate) async fn canonicalize_title_quality_profile_tags(
+    /// Rewrite a title's quality profile override to the profile's stored id.
+    /// A blank or `__inherit__` override is no override.
+    pub(crate) async fn canonicalize_title_quality_profile_id(
         &self,
-        tags: &mut [String],
+        profile_id: &mut Option<String>,
     ) -> AppResult<()> {
-        for tag in tags {
-            let Some(profile_id) = tag
-                .strip_prefix("scryer:quality-profile:")
-                .map(str::trim)
-                .filter(|profile_id| {
-                    !profile_id.is_empty() && *profile_id != QUALITY_PROFILE_INHERIT_VALUE
-                })
-            else {
-                continue;
-            };
-            let canonical_id = self.canonical_quality_profile_id(profile_id).await?;
-            *tag = format!("scryer:quality-profile:{canonical_id}");
-        }
+        let Some(requested) = profile_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|requested| !requested.is_empty() && *requested != QUALITY_PROFILE_INHERIT_VALUE)
+        else {
+            *profile_id = None;
+            return Ok(());
+        };
+        *profile_id = Some(self.canonical_quality_profile_id(requested).await?);
         Ok(())
     }
 
@@ -563,7 +562,7 @@ impl AppUseCase {
                 .any(|removed| quality_profile_ids_equal(removed, profile_id))
         };
         if referenced(&current.global_profile_id) {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::CANNOT_REMOVE_QUALITY_PROFILE_GLOBAL_DEFAULT, format!(
+            return Err(AppError::validation_refused(crate::SettingsReason::CannotRemoveQualityProfileGlobalDefault, format!(
                 "cannot remove quality profile '{}' because it is the global default",
                 current.global_profile_id
             )));
@@ -574,7 +573,7 @@ impl AppUseCase {
                 .as_deref()
                 .is_some_and(referenced)
         }) {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::CANNOT_REMOVE_QUALITY_PROFILE_NOT_CONFIGURED, format!(
+            return Err(AppError::validation_refused(crate::SettingsReason::CannotRemoveQualityProfileNotConfigured, format!(
                 "cannot remove quality profile '{}' because it is configured for {}",
                 selection.override_profile_id.as_deref().unwrap_or_default(),
                 selection.facet.as_str()
@@ -603,7 +602,7 @@ impl AppUseCase {
             })
             .find(|(_, profile_id)| referenced(profile_id))
         {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::CANNOT_REMOVE_QUALITY_PROFILE_LIBRARY_REFERENCES, format!(
+            return Err(AppError::validation_refused(crate::SettingsReason::CannotRemoveQualityProfileLibraryReferences, format!(
                 "cannot remove quality profile '{profile_id}' because library '{library_id}' references it"
             )));
         }
@@ -626,7 +625,7 @@ impl AppUseCase {
                     .map(|profile_id| (library_id, profile_id))
             })
         {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::CANNOT_REMOVE_QUALITY_PROFILE_LIBRARY_ALLOWS_REQUESTS, format!(
+            return Err(AppError::validation_refused(crate::SettingsReason::CannotRemoveQualityProfileLibraryAllowsRequests, format!(
                 "cannot remove quality profile '{profile_id}' because library '{library_id}' allows it for requests"
             )));
         }
@@ -658,7 +657,7 @@ impl AppUseCase {
                 }
             };
             return Err(AppError::validation_refused_with_facts(
-                reasons::CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES,
+                crate::SettingsReason::CannotRemoveQualityProfileAddedProfileReferences,
                 message,
                 facts,
             ));
@@ -672,7 +671,7 @@ impl AppUseCase {
                 .count_by_quality_profile_id(profile_id)
                 .await?;
             if title_count > 0 {
-                return Err(AppError::validation_refused(crate::error_reasons::settings::CANNOT_REMOVE_QUALITY_PROFILE_TITLE_S_REFERENCE, format!(
+                return Err(AppError::validation_refused(crate::SettingsReason::CannotRemoveQualityProfileTitleSReference, format!(
                     "cannot remove quality profile '{profile_id}' because {title_count} title(s) reference it"
                 )));
             }
@@ -683,7 +682,7 @@ impl AppUseCase {
                 .count_quality_profile_references(profile_id)
                 .await?;
             if request_references.pending_requested > 0 {
-                return Err(AppError::validation_refused(crate::error_reasons::settings::CANNOT_REMOVE_QUALITY_PROFILE_PENDING_MEDIA_REQUEST_S_REFERENCE, format!(
+                return Err(AppError::validation_refused(crate::SettingsReason::CannotRemoveQualityProfilePendingMediaRequestSReference, format!(
                     "cannot remove quality profile '{profile_id}' because {} pending media request(s) reference it",
                     request_references.pending_requested
                 )));
@@ -737,7 +736,7 @@ impl AppUseCase {
             .map(|profile_id| {
                 quality_profile_by_id(&current_profiles, &profile_id)?.map_or_else(
                     || {
-                        Err(AppError::validation_refused(crate::error_reasons::settings::QUALITY_PROFILE_UNKNOWN, format!(
+                        Err(AppError::validation_refused(crate::SettingsReason::QualityProfileUnknown, format!(
                             "unknown quality profile '{profile_id}'"
                         )))
                     },
@@ -753,10 +752,10 @@ impl AppUseCase {
                     .map(str::trim)
                     .filter(|value| !value.is_empty())
                     .ok_or_else(|| {
-                        AppError::validation_refused(crate::error_reasons::settings::PROFILE_ID_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE, "profile_id is required when inherit_global is false".to_string())
+                        AppError::validation_refused(crate::SettingsReason::ProfileIdRequiredWhenInheritGlobalFalse, "profile_id is required when inherit_global is false".to_string())
                     })?;
                 quality_profile_by_id(&current_profiles, profile_id)?.ok_or_else(|| {
-                    AppError::validation_refused(crate::error_reasons::settings::QUALITY_PROFILE_UNKNOWN, format!("unknown quality profile '{profile_id}'"))
+                    AppError::validation_refused(crate::SettingsReason::QualityProfileUnknown, format!("unknown quality profile '{profile_id}'"))
                 })?;
             }
         }
@@ -863,11 +862,11 @@ impl AppUseCase {
                     .map(str::trim)
                     .filter(|value| !value.is_empty())
                     .ok_or_else(|| {
-                        AppError::validation_refused(crate::error_reasons::settings::PROFILE_ID_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE, "profile_id is required when inherit_global is false".to_string())
+                        AppError::validation_refused(crate::SettingsReason::ProfileIdRequiredWhenInheritGlobalFalse, "profile_id is required when inherit_global is false".to_string())
                     })?;
                 quality_profile_by_id(&current_profiles, profile_id)?
                     .ok_or_else(|| {
-                        AppError::validation_refused(crate::error_reasons::settings::QUALITY_PROFILE_UNKNOWN, format!("unknown quality profile '{profile_id}'"))
+                        AppError::validation_refused(crate::SettingsReason::QualityProfileUnknown, format!("unknown quality profile '{profile_id}'"))
                     })?
                     .id
                     .clone()
@@ -907,7 +906,7 @@ impl AppUseCase {
                 QUALITY_PROFILE_INHERIT_VALUE.to_string()
             } else {
                 global_persona_as_setting(&selection.persona.ok_or_else(|| {
-                    AppError::validation_refused(crate::error_reasons::settings::PERSONA_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE, "persona is required when inherit_global is false".to_string())
+                    AppError::validation_refused(crate::SettingsReason::PersonaRequiredWhenInheritGlobalFalse, "persona is required when inherit_global is false".to_string())
                 })?)
                 .to_string()
             };
@@ -960,13 +959,13 @@ impl AppUseCase {
 
         let requested_profile_id = profile_id.trim();
         if requested_profile_id.is_empty() {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::PROFILE_ID_REQUIRED, "profile_id is required".to_string()));
+            return Err(AppError::validation_refused(crate::SettingsReason::ProfileIdRequired, "profile_id is required".to_string()));
         }
 
         let current = self.load_quality_profile_settings().await?;
         let profile_id = quality_profile_by_id(&current.profiles, requested_profile_id)?
             .map(|profile| profile.id.clone())
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::settings::QUALITY_PROFILE_NOT_FOUND, format!("quality profile {requested_profile_id}")))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::SettingsReason::QualityProfileNotFound, format!("quality profile {requested_profile_id}")))?;
         self.ensure_quality_profiles_are_unreferenced(
             &HashSet::from([profile_id.clone()]),
             &current,
@@ -1014,9 +1013,14 @@ impl AppUseCase {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
             .await?;
 
-        let profile = crate::normalize_delay_profile(profile);
+        // Dropping an unknown facet could leave an empty list, which means
+        // every facet.
+        if profile.applies_to_facets.has_unreadable() {
+            return Err(crate::DelayProfileRefusal::FacetInvalid.into_app_error());
+        }
+        let mut profile = crate::normalize_delay_profile(profile);
         if profile.id.is_empty() {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::DELAY_PROFILE_ID_REQUIRED, "delay profile id is required".to_string()));
+            return Err(AppError::validation_refused(crate::SettingsReason::DelayProfileIdRequired, "delay profile id is required".to_string()));
         }
 
         let mut profiles = self.delay_profiles().await?;
@@ -1024,12 +1028,25 @@ impl AppUseCase {
             .iter_mut()
             .find(|existing| existing.id == profile.id)
         {
+            // Clients are not shown the entries this build cannot read, so
+            // they stay unless the submission names other facets.
+            profile.applies_to_facets = existing
+                .applies_to_facets
+                .updated_with(profile.applies_to_facets);
+            // A profile without one readable facet is shown off, so submitting
+            // it as off leaves the stored switch as it is.
+            if profile.facets_unreadable() {
+                if profile.enabled {
+                    return Err(crate::DelayProfileRefusal::FacetsUnreadable.into_app_error());
+                }
+                profile.enabled = existing.enabled;
+            }
             *existing = profile.clone();
         } else {
             profiles.push(profile.clone());
         }
 
-        crate::validate_delay_profile_catalog(&profiles).map_err(|message| AppError::validation_refused(crate::error_reasons::settings::DELAY_PROFILE_CATALOG_INVALID, message))?;
+        crate::validate_delay_profile_catalog(&profiles).map_err(|error| AppError::validation_refused(crate::SettingsReason::DelayProfileCatalogInvalid, error.to_string()))?;
         self.validate_delay_profile_libraries(&profile).await?;
         self.services
             .config
@@ -1059,7 +1076,7 @@ impl AppUseCase {
 
         let profile_id = profile_id.trim().to_string();
         if profile_id.is_empty() {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::DELAY_PROFILE_ID_REQUIRED, "delay profile id is required".to_string()));
+            return Err(AppError::validation_refused(crate::SettingsReason::DelayProfileIdRequired, "delay profile id is required".to_string()));
         }
 
         if !self
@@ -1069,7 +1086,7 @@ impl AppUseCase {
             .delete(&profile_id)
             .await?
         {
-            return Err(AppError::not_found_reason(crate::error_reasons::settings::DELAY_PROFILE_NOT_FOUND, format!("delay profile {profile_id}")));
+            return Err(AppError::not_found_reason(crate::SettingsReason::DelayProfileNotFound, format!("delay profile {profile_id}")));
         }
 
         self.emit_configuration_changed_event(

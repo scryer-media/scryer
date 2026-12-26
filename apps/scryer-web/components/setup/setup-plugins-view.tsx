@@ -1,5 +1,11 @@
 import type { ReactNode } from "react";
-import { Blocks, Download, PlugZap, RefreshCw, Trash2 } from "lucide-react";
+import {
+  Blocks,
+  PlugZap,
+  RefreshCw,
+  PackagePlus,
+  PackageMinus,
+} from "lucide-react";
 
 import { PluginLogo } from "@/components/common/plugin-visual";
 import { Badge } from "@/components/ui/badge";
@@ -19,6 +25,7 @@ import {
   resolveSetupPluginRecommendations,
 } from "@/lib/utils/setup-recommendations";
 import {
+  SETUP_FOOTER_CLASS,
   SetupBackButton,
   SetupPanel,
   SetupPrimaryButton,
@@ -195,7 +202,7 @@ function SetupPluginAction({
         {busy ? (
           <LoadingMark className="h-3.5 w-3.5" />
         ) : (
-          <Trash2 className="h-3.5 w-3.5" />
+          <PackageMinus className="h-3.5 w-3.5" />
         )}
       </IconButton>
     );
@@ -213,7 +220,7 @@ function SetupPluginAction({
       {busy ? (
         <LoadingMark className="h-3.5 w-3.5" />
       ) : (
-        <Download className="h-3.5 w-3.5" />
+        <PackagePlus className="h-3.5 w-3.5" />
       )}
     </IconButton>
   );
@@ -598,7 +605,7 @@ export function SetupPluginsView({
         </section>
       ) : null}
 
-      <div className="flex items-center justify-between pt-2">
+      <div className={`${SETUP_FOOTER_CLASS} pt-2`}>
         <SetupBackButton id="setup-plugins-back" onClick={onBack}>
           {t("setup.back")}
         </SetupBackButton>

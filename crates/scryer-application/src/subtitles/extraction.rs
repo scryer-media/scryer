@@ -18,7 +18,7 @@ const MAX_ARTIFACT_BYTES: usize = 64 * 1024 * 1024;
 const MAX_EXPANDED_BYTES: usize = 128 * 1024 * 1024;
 const MAX_ARCHIVE_FILES: usize = 512;
 
-const SUPPORTED_SUBTITLE_FORMATS: &[&str] = &["srt", "ass", "ssa", "vtt", "sub", "idx"];
+pub(crate) const SUPPORTED_SUBTITLE_FORMATS: &[&str] = &["srt", "ass", "ssa", "vtt", "sub", "idx"];
 
 #[derive(Debug, Clone, Default)]
 pub struct SubtitleExtractionContext {
@@ -118,7 +118,7 @@ pub async fn normalize_downloaded_subtitle_with_passwords(
     .map_err(redact_subtitle_archive_error)?
     .ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::subtitles::ARCHIVE_SUBTITLE_NOT_FOUND,
+            crate::SubtitleReason::ArchiveSubtitleNotFound,
             "subtitle archive did not contain a supported subtitle file",
         )
     })
@@ -174,7 +174,7 @@ async fn normalize_recursive(
 ) -> AppResult<Option<SubtitleFile>> {
     if depth > MAX_RECURSION_DEPTH || file.content.len() > MAX_ARTIFACT_BYTES {
         return Err(AppError::validation_refused(
-            crate::error_reasons::subtitles::SUBTITLE_ARTIFACT_EXCEEDS_NESTING_INPUT_LIMITS,
+            crate::SubtitleReason::SubtitleArtifactExceedsNestingInputLimits,
             "subtitle artifact exceeds nesting or input limits",
         ));
     }
@@ -231,7 +231,7 @@ async fn normalize_recursive(
         budget.entries += 1;
         if budget.entries > MAX_ARCHIVE_FILES {
             return Err(AppError::validation_refused(
-                crate::error_reasons::subtitles::SUBTITLE_ARTIFACTS_CONTAIN_TOO_MANY_FILES,
+                crate::SubtitleReason::SubtitleArtifactsContainTooManyFiles,
                 "subtitle artifacts contain too many files",
             ));
         }
@@ -257,10 +257,10 @@ async fn normalize_recursive(
             // the members beside it.
             Err(error)
                 if matches!(
-                    error.validation_reason(),
+                    error.validation_reason().and_then(crate::SubtitleReason::parse),
                     Some(
-                        crate::error_reasons::subtitles::ARCHIVE_SUBTITLE_NOT_FOUND
-                            | crate::error_reasons::subtitles::SUBTITLE_ARCHIVE_MULTIPLE_EQUALLY_RANKED_SUBTITLE_FILES
+                        crate::SubtitleReason::ArchiveSubtitleNotFound
+                            | crate::SubtitleReason::SubtitleArchiveMultipleEquallyRankedSubtitleFiles
                     )
                 ) =>
             {
@@ -414,7 +414,10 @@ fn handle_subtitle_archive_plugin_response(
 ) -> AppResult<()> {
     match response.status {
         ArchivePluginStatus::Ok => Ok(()),
-        ArchivePluginStatus::UnsupportedFormat => Err(AppError::validation_refused(crate::error_reasons::subtitles::ARCHIVE_PLUGIN_DOES_NOT_SUPPORT_SUBTITLE_ARCHIVE_FORMAT, "archive plugin does not support this subtitle archive format".to_string())),
+        ArchivePluginStatus::UnsupportedFormat => Err(AppError::validation_refused(
+            crate::SubtitleReason::ArchivePluginDoesNotSupportSubtitleArchiveFormat,
+            "archive plugin does not support this subtitle archive format".to_string(),
+        )),
         ArchivePluginStatus::PasswordRequired => Err(AppError::ArchivePasswordRequired {
             message: "subtitle archive requires a password".to_string(),
         }),
@@ -438,7 +441,7 @@ fn handle_subtitle_archive_plugin_response(
 fn finalize_subtitle(mut file: SubtitleFile) -> AppResult<SubtitleFile> {
     let Some(format) = final_subtitle_format(&file) else {
         return Err(AppError::validation_refused(
-            crate::error_reasons::subtitles::SUBTITLE_ARTIFACT_FORMAT_UNSUPPORTED,
+            crate::SubtitleReason::SubtitleArtifactFormatUnsupported,
             format!(
                 "unsupported subtitle artifact format: {}",
                 file.filename
@@ -466,7 +469,7 @@ fn select_normalized_candidate(
 ) -> AppResult<SubtitleFile> {
     if normalized.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::subtitles::ARCHIVE_SUBTITLE_NOT_FOUND,
+            crate::SubtitleReason::ArchiveSubtitleNotFound,
             "subtitle archive did not contain a supported subtitle file".to_string(),
         ));
     }
@@ -524,7 +527,7 @@ fn members_for_episode(
             return Ok(members);
         }
         return Err(AppError::validation_refused(
-            crate::error_reasons::subtitles::ARCHIVE_SUBTITLE_NOT_FOUND,
+            crate::SubtitleReason::ArchiveSubtitleNotFound,
             "subtitle archive did not contain a subtitle for the requested episode".to_string(),
         ));
     }
@@ -584,7 +587,7 @@ fn strip_stream_index(stem: &str) -> Option<&str> {
 
 fn equally_ranked_members(members: &[(String, SubtitleFile)]) -> AppError {
     AppError::validation_refused(
-        crate::error_reasons::subtitles::SUBTITLE_ARCHIVE_MULTIPLE_EQUALLY_RANKED_SUBTITLE_FILES,
+        crate::SubtitleReason::SubtitleArchiveMultipleEquallyRankedSubtitleFiles,
         format!(
             "subtitle archive has multiple equally ranked subtitle files: {}, {}",
             members[0].0, members[1].0
@@ -772,7 +775,7 @@ fn extract_tar_candidates(content: Vec<u8>) -> AppResult<Vec<ArchiveCandidate>> 
         entry_count += 1;
         if entry_count > MAX_ARCHIVE_FILES {
             return Err(AppError::validation_refused(
-                crate::error_reasons::subtitles::SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES,
+                crate::SubtitleReason::SubtitleArchiveContainsTooManyFiles,
                 "subtitle archive contains too many files".to_string(),
             ));
         }
@@ -825,7 +828,7 @@ fn collect_plugin_output_candidates(output_dir: &Path) -> AppResult<Vec<ArchiveC
             entry_count += 1;
             if entry_count > MAX_ARCHIVE_FILES {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::subtitles::SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES,
+                    crate::SubtitleReason::SubtitleArchiveContainsTooManyFiles,
                     "subtitle archive contains too many files".to_string(),
                 ));
             }
@@ -833,7 +836,7 @@ fn collect_plugin_output_candidates(output_dir: &Path) -> AppResult<Vec<ArchiveC
             let path = entry.path;
             let relative = path.strip_prefix(output_dir).map_err(|_| {
                 AppError::validation_refused(
-                    crate::error_reasons::subtitles::ARCHIVE_PLUGIN_OUTPUT_ESCAPED_OUTPUT_ROOT,
+                    crate::SubtitleReason::ArchivePluginOutputEscapedOutputRoot,
                     format!(
                         "archive plugin output escaped output root: {}",
                         path.display()
@@ -1181,7 +1184,7 @@ fn read_limited_with_context<R: Read>(reader: R, in_memory: bool) -> AppResult<V
 fn ensure_expanded_size(size: usize) -> AppResult<()> {
     if size > MAX_EXPANDED_BYTES {
         return Err(AppError::validation_refused(
-            crate::error_reasons::subtitles::SUBTITLE_ARTIFACT_EXPANDS_BEYOND_BYTE_LIMIT,
+            crate::SubtitleReason::SubtitleArtifactExpandsBeyondByteLimit,
             format!(
                 "subtitle artifact expands beyond the {} byte limit",
                 MAX_EXPANDED_BYTES
@@ -1501,8 +1504,10 @@ mod tests {
                 .await
                 .unwrap_err();
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::subtitles::ARCHIVE_SUBTITLE_NOT_FOUND)
+            error
+                .validation_reason()
+                .and_then(crate::SubtitleReason::parse),
+            Some(crate::SubtitleReason::ArchiveSubtitleNotFound)
         );
     }
 
@@ -1515,8 +1520,10 @@ mod tests {
         ] {
             let error = select(&names, &episode_context(1, 3)).unwrap_err();
             assert_eq!(
-                error.validation_reason(),
-                Some(crate::error_reasons::subtitles::ARCHIVE_SUBTITLE_NOT_FOUND),
+                error
+                    .validation_reason()
+                    .and_then(crate::SubtitleReason::parse),
+                Some(crate::SubtitleReason::ArchiveSubtitleNotFound),
                 "{names:?}"
             );
         }
@@ -1527,8 +1534,10 @@ mod tests {
         let context = episode_context(1, 3);
         let error = select(&["Pilot.srt", "Finale.srt"], &context).unwrap_err();
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::subtitles::SUBTITLE_ARCHIVE_MULTIPLE_EQUALLY_RANKED_SUBTITLE_FILES)
+            error
+                .validation_reason()
+                .and_then(crate::SubtitleReason::parse),
+            Some(crate::SubtitleReason::SubtitleArchiveMultipleEquallyRankedSubtitleFiles)
         );
         let dated = [
             "Synthetic.Show.2024.02.03.srt",

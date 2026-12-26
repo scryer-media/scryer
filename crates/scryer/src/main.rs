@@ -1,4 +1,4 @@
-// async-graphql schema expansion exceeded the default macro recursion depth.
+// graphql-turbo schema expansion exceeded the default macro recursion depth.
 #![recursion_limit = "256"]
 // disk-guard: test, example and build-script code may call the filesystem directly.
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
@@ -81,6 +81,9 @@ mod metrics_setup;
 mod middleware;
 mod nab_api;
 mod oauth_routes;
+mod oidc_routes;
+mod optical_key_file_routes;
+mod optical_preview_routes;
 mod rate_limit;
 mod runtime_health;
 mod settings_bootstrap;
@@ -88,6 +91,10 @@ mod splash;
 mod startup_auth;
 mod startup_migrations;
 mod transcode_comparison_routes;
+mod tray_commands;
+/// The messages the desktop wrapper and the server it started exchange. Both
+/// binaries compile this file so they cannot drift apart.
+mod tray_control;
 /// The window class and messages `scryer-tray.exe` listens on. Both binaries
 /// compile this file so they cannot drift apart.
 #[cfg(windows)]
@@ -111,7 +118,7 @@ use std::sync::{
 use std::time::Duration;
 
 use axum::Router;
-use axum::extract::{DefaultBodyLimit, Path as AxumPath, Query, State};
+use axum::extract::{Path as AxumPath, Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -153,6 +160,7 @@ use scryer_infrastructure_acquisition::{
 use scryer_infrastructure_configuration::settings::settings_store::SettingsStore;
 use scryer_infrastructure_crypto::EncryptionKey;
 use scryer_infrastructure_datastore::MigrationMode;
+use scryer_infrastructure_datastore::migrations::MigrationProgress;
 use scryer_infrastructure_library::media::{
     images::{ImageProxyAnswer, ImageProxyBlob, ImageProxyRuntime},
     libraries::{renamer::FileSystemLibraryRenamer, scanner::FileSystemLibraryScanner},
@@ -197,6 +205,7 @@ use middleware::{
     rate_limit_http_api,
 };
 use oauth_routes::{OAuthRouteState, oauth_router};
+use oidc_routes::{OidcRouteState, oidc_router};
 use rate_limit::ScryerRateLimiter;
 use settings_bootstrap::{
     MOVIES_PATH_KEY, SERIES_PATH_KEY, extract_pending_migration_ids,
@@ -648,7 +657,11 @@ fn log_smg_version_incompatibility(
     } else {
         "binary"
     };
-    let blocked = incompat.status.eq_ignore_ascii_case("blocked");
+    use scryer_infrastructure_metadata::metadata::enrollment::VersionCompatibilityStatus as Status;
+    let blocked = match incompat.status {
+        Status::Blocked => true,
+        Status::Supported | Status::Deprecated | Status::Unknown | Status::Unrecognized(_) => false,
+    };
     let level_message = if blocked {
         "SMG upgrade required"
     } else {
@@ -657,7 +670,7 @@ fn log_smg_version_incompatibility(
 
     if blocked {
         tracing::error!(
-            status = %incompat.status,
+            status = incompat.status.as_wire(),
             minimum_version = %incompat.minimum_version,
             your_version = %incompat.your_version,
             upgrade_deadline = ?incompat.upgrade_deadline,
@@ -666,7 +679,7 @@ fn log_smg_version_incompatibility(
         );
     } else {
         tracing::warn!(
-            status = %incompat.status,
+            status = incompat.status.as_wire(),
             minimum_version = %incompat.minimum_version,
             your_version = %incompat.your_version,
             upgrade_deadline = ?incompat.upgrade_deadline,
@@ -723,17 +736,6 @@ fn install_panic_logging_hook() {
     }));
 }
 
-/// The executable "Transcode on this machine" starts as its worker: the
-/// running one. On Linux that is `/proc/self/exe`, which stays this build
-/// when an upgrade replaces the file in place.
-fn transcode_worker_executable() -> Option<std::path::PathBuf> {
-    if cfg!(target_os = "linux") {
-        Some(std::path::PathBuf::from("/proc/self/exe"))
-    } else {
-        std::env::current_exe().ok()
-    }
-}
-
 fn main() -> std::process::ExitCode {
     #[cfg(target_os = "linux")]
     configure_jemalloc();
@@ -743,16 +745,6 @@ fn main() -> std::process::ExitCode {
         std::process::exit(
             scryer_infrastructure_workflow::workflow::file_importer::run_import_file_worker(),
         );
-    }
-    // The transcode worker Scryer starts as its own child for "Transcode on
-    // this machine", with its link on the standard streams. It runs before
-    // any of Scryer's own start-up and ends with the worker's exit code.
-    if mode.as_deref()
-        == Some(std::ffi::OsStr::new(
-            scryer_application::transcoding::local_worker::WORKER_MODE,
-        ))
-    {
-        return scryer_transcode_worker::cli::run(std::env::args_os().skip(2));
     }
     match application_upgrade_helper::maybe_run_upgrade_helper() {
         Ok(true) => return std::process::ExitCode::SUCCESS,
@@ -769,6 +761,9 @@ fn main() -> std::process::ExitCode {
     unsafe {
         windows_sys::Win32::System::Console::SetConsoleCtrlHandler(None, 0)
     };
+    // Before any other thread runs, and before the environment is read for a
+    // later restart.
+    let tray = tray_commands::TrayChannel::inherited();
     if let Err(error) = load_startup_environment() {
         eprintln!("{error}");
         std::process::exit(1);
@@ -777,12 +772,12 @@ fn main() -> std::process::ExitCode {
     fd_limit::raise_at_startup();
     #[cfg(all(feature = "jemalloc-prof", not(target_os = "windows")))]
     jemalloc_prof::spawn_dump_thread();
-    run_application();
+    run_application(tray);
     std::process::ExitCode::SUCCESS
 }
 
 #[tokio::main]
-async fn run_application() {
+async fn run_application(tray: tray_commands::TrayChannel) {
     // Phase 1: Extract startup path flags before subcommand dispatch.
     let mut args: Vec<String> = std::env::args().collect();
     let data_dir_override = match extract_data_dir(&mut args) {
@@ -1004,14 +999,20 @@ async fn run_application() {
     }
 
     let migration_mode = parse_migration_mode(std::env::var("SCRYER_DB_MIGRATION_MODE").ok());
-    let pre_restore_datastore_config =
-        match resolve_datastore_config_from_env(data_dir.clone(), migration_mode) {
-            Ok(config) => config,
-            Err(error) => {
-                tracing::error!("{error}");
-                std::process::exit(1);
-            }
-        };
+    // One handle for the whole process: the upgrade screen reads it, and every
+    // datastore resolved below reports into it.
+    let migration_progress = MigrationProgress::default();
+    let pre_restore_datastore_config = match resolve_datastore_config_from_env(
+        data_dir.clone(),
+        migration_mode,
+        migration_progress.clone(),
+    ) {
+        Ok(config) => config,
+        Err(error) => {
+            tracing::error!("{error}");
+            std::process::exit(1);
+        }
+    };
 
     let restore_coordinator = Arc::new(
         scryer_application::RestoreCoordinator::recover(&data_dir).unwrap_or_else(|error| {
@@ -1028,8 +1029,11 @@ async fn run_application() {
         std::process::exit(1);
     }
 
-    let datastore_config = match resolve_datastore_config_from_env(data_dir.clone(), migration_mode)
-    {
+    let datastore_config = match resolve_datastore_config_from_env(
+        data_dir.clone(),
+        migration_mode,
+        migration_progress.clone(),
+    ) {
         Ok(config) => config,
         Err(error) => {
             tracing::error!(error = %error, "failed to resolve datastore configuration");
@@ -1089,10 +1093,9 @@ async fn run_application() {
 
     // Create the watch channel for bootstrap status communication.
     let (status_tx, status_rx) = watch::channel(BootstrapStatus::Migrating);
-    let migration_progress = datastore_config.migration_progress.clone();
     let splash_state = SplashState {
         status_rx,
-        migration_progress,
+        migration_progress: migration_progress.clone(),
         restore: restore_coordinator.clone(),
     };
     let cors = CorsConfig::from_env();
@@ -1138,6 +1141,7 @@ async fn run_application() {
     let bootstrap_indexer_accounting_shutdown = indexer_accounting_shutdown.clone();
     let script_shutdown = ScriptShutdown::default();
     let bootstrap_script_shutdown = script_shutdown.clone();
+    let (tray_input, tray_commands) = tray.split();
     let bootstrap_bind = bind_state;
     let bootstrap_development_mode = development_mode;
     let runtime_handle = tokio::runtime::Handle::current();
@@ -1227,15 +1231,18 @@ async fn run_application() {
                         return;
                     }
                 }
-                let datastore_config =
-                    match resolve_datastore_config_from_env(data_dir.clone(), migration_mode) {
-                        Ok(config) => config,
-                        Err(error) => {
-                            restore_coordinator.fail_startup();
-                            let _ = status_tx.send(BootstrapStatus::Failed(error.to_string()));
-                            return;
-                        }
-                    };
+                let datastore_config = match resolve_datastore_config_from_env(
+                    data_dir.clone(),
+                    migration_mode,
+                    migration_progress,
+                ) {
+                    Ok(config) => config,
+                    Err(error) => {
+                        restore_coordinator.fail_startup();
+                        let _ = status_tx.send(BootstrapStatus::Failed(error.to_string()));
+                        return;
+                    }
+                };
                 let bootstrapped = bootstrap_application(
                     datastore_config,
                     migration_mode,
@@ -1247,6 +1254,7 @@ async fn run_application() {
                     bootstrap_shutdown,
                     bootstrap_indexer_accounting_shutdown,
                     bootstrap_script_shutdown,
+                    tray_commands,
                     log_ring_buffer,
                     metrics_handle,
                     data_dir,
@@ -1287,7 +1295,7 @@ async fn run_application() {
             let shutdown_handle = handle.clone();
             let shutdown_token_tls = shutdown_token.clone();
             tokio::spawn(async move {
-                shutdown_signal(shutdown_token_tls, shutdown_restore).await;
+                shutdown_signal(shutdown_token_tls, shutdown_restore, tray_input).await;
                 shutdown_handle.graceful_shutdown(Some(std::time::Duration::from_secs(5)));
             });
             tracing::info!("scryer service listening on {addr} with TLS");
@@ -1324,7 +1332,11 @@ async fn run_application() {
                 listener,
                 splash_app.into_make_service_with_connect_info::<SocketAddr>(),
             )
-            .with_graceful_shutdown(shutdown_signal(shutdown_token.clone(), shutdown_restore))
+            .with_graceful_shutdown(shutdown_signal(
+                shutdown_token.clone(),
+                shutdown_restore,
+                tray_input,
+            ))
             .await
             {
                 tracing::error!(error = %error, "server failed");
@@ -1426,6 +1438,7 @@ async fn bootstrap_application(
     shutdown_token: CancellationToken,
     indexer_accounting_shutdown: IndexerAccountingShutdown,
     script_shutdown: ScriptShutdown,
+    tray_commands: tray_commands::TrayCommandRunner,
     log_ring_buffer: log_buffer::LogRingBuffer,
     metrics_handle: Option<metrics_exporter_prometheus::PrometheusHandle>,
     data_dir: PathBuf,
@@ -1443,6 +1456,7 @@ async fn bootstrap_application(
 
     let t = std::time::Instant::now();
     let backup_datastore_config = datastore_config.clone();
+    let migration_progress = datastore_config.migration_progress.clone();
     let datastore = match DatastoreAssembly::connect(datastore_config).await {
         Ok(datastore) => datastore,
         // An unreachable server is the one datastore failure a restart can
@@ -1514,6 +1528,7 @@ async fn bootstrap_application(
     let mut application_migrator = startup_migrations::runner::ApplicationMigrator::load(
         datastore.datastore(),
         bootstrap_settings_store.clone(),
+        migration_progress,
     )
     .await
     .map_err(|error| format!("failed to initialize application migrator: {error}"))?;
@@ -1625,7 +1640,7 @@ async fn bootstrap_application(
         .await
         .map_err(|error| format!("failed to load plugin HTTP trusted certificates: {error}"))?
     {
-        Some(value_json) => match serde_json::from_str::<String>(&value_json) {
+        Some(value_json) => match scryer_codec::json::from_str::<String>(&value_json) {
             Ok(value) => value,
             Err(error) => {
                 tracing::warn!(
@@ -1789,11 +1804,15 @@ async fn bootstrap_application(
     )
     .with_proxy_config_repository(datastore.proxy_configs())
     .with_search_learning_repository(indexer_learning)
+    .with_blocklist_repository(datastore.blocklist())
     .with_indexer_error_repository(indexer_errors.clone())
     .with_upstream_scheduler(upstream_scheduler.clone())
     .with_caps_resolution(indexer_caps_cache.clone(), indexer_caps_refresher.clone());
 
     let indexer_client = Arc::new(indexer_client);
+    let _prowlarr_recovery_checks = indexer_client
+        .clone()
+        .spawn_prowlarr_recovery_checks(std::time::Duration::from_secs(60), shutdown_token.clone());
     let title_images_for_route: Arc<dyn TitleImageRepository> = datastore.title_images();
     let image_proxy_runtime = Arc::new(ImageProxyRuntime::new(
         datastore.image_proxy(),
@@ -1931,8 +1950,6 @@ async fn bootstrap_application(
     let services = datastore
         .app_services_builder(indexer_client, download_client)
         .with_transcode_worker_connections(transcode_link.clone())
-        // "Transcode on this machine" starts this executable as its worker.
-        .with_transcode_worker_executable(transcode_worker_executable())
         .with_transcode_assembler(Arc::new(
             scryer_interface_transcode_link::MatroskaJoinAssembler,
         ))
@@ -2146,6 +2163,9 @@ async fn bootstrap_application(
             }
         });
     }
+    // Uploads left unfinished in the key folder by an add that stopped half
+    // way, before any worker is handed the kept ones.
+    app_use_case.sweep_optical_key_folder().await;
     if !transcoding_disabled {
         start_transcode_link(&transcode_link, &app_use_case, &restore_workers).await;
     }
@@ -2154,11 +2174,25 @@ async fn bootstrap_application(
     if let Err(error) = app_use_case.load_managed_ffmpeg().await {
         tracing::warn!(error = %error, "could not load the installed managed ffmpeg");
     }
+    // The installed managed worker, from the settings alone. One older than
+    // the release this build is made against is not started.
+    if let Err(error) = app_use_case.load_managed_worker().await {
+        tracing::warn!(error = %error, "could not load the installed managed worker");
+    }
+    // With the installed releases known and before any install starts: what
+    // earlier runs left in the managed folders goes, by Scryer's own names.
+    app_use_case.sweep_managed_installs().await;
     if !transcoding_disabled {
-        // Auto-update of the managed ffmpeg. While it is off or nothing is
-        // installed a pass makes no request and writes nothing; while it is
-        // on the newest release is looked up at most once per freshness
-        // period.
+        // Once at startup: with "Transcode on this machine" on and the worker
+        // Scryer needs not in place (none installed, an older release, or its
+        // binary gone), install it in the background. The worker starts once
+        // it is in place; a failure shows on its status, where the operator
+        // retries.
+        app_use_case.ensure_managed_worker().await;
+        // Auto-update of the managed ffmpeg and worker. While it is off or
+        // nothing is installed a pass makes no request and writes nothing;
+        // while it is on the newest release is looked up at most once per
+        // freshness period.
         let update_app = app_use_case.clone();
         let update_shutdown = restore_workers.shutdown_workers.child_token();
         restore_workers.spawn_worker(async move {
@@ -2172,6 +2206,7 @@ async fn bootstrap_application(
                     _ = async {
                         interval.tick().await;
                         update_app.managed_ffmpeg_auto_update_pass().await;
+                        update_app.managed_worker_auto_update_pass().await;
                     } => {}
                 }
             }
@@ -2372,6 +2407,10 @@ async fn bootstrap_application(
                 .run_transcode_dispatcher(dispatch_shutdown)
                 .await;
         });
+        restore_workers.spawn_worker(tray_commands.run(
+            app_use_case.clone(),
+            restore_workers.shutdown_workers.child_token(),
+        ));
     }
 
     if let Err(e) = app_use_case.reconcile_default_library_roots().await {
@@ -2511,7 +2550,7 @@ async fn bootstrap_application(
     );
     let log_buf_snapshot = log_ring_buffer.clone();
     let log_buf_subscribe = log_ring_buffer.clone();
-    let schema = build_schema_with_log_buffer_and_restore_and_application_upgrade(
+    let schema = match build_schema_with_log_buffer_and_restore_and_application_upgrade(
         app_use_case.clone(),
         auth_runtime.clone(),
         Some(LogBuffer::new(
@@ -2525,7 +2564,13 @@ async fn bootstrap_application(
             restart: restore_restart_controller.handle(app_use_case.restore_coordinator().clone()),
         }),
         application_upgrade_assessment,
-    );
+    ) {
+        Ok(schema) => schema,
+        Err(error) => {
+            tracing::error!(%error, "the GraphQL schema is not valid");
+            std::process::exit(1);
+        }
+    };
     let authless_access_allowlist_raw =
         normalize_env_option(UNAUTHENTICATED_PUBLIC_ACCESS_ALLOWLIST_ENV).unwrap_or_default();
     let authless_access_allowlist_env_configured =
@@ -2687,6 +2732,24 @@ async fn bootstrap_application(
         app_use_case.clone(),
         restore_workers.shutdown_workers.child_token(),
     ));
+    restore_workers.spawn_worker(
+        scryer_application::subtitles::missing::start_subtitle_missing_worker(
+            app_use_case.clone(),
+            restore_workers.shutdown_workers.child_token(),
+        ),
+    );
+    restore_workers.spawn_worker(
+        scryer_application::subtitles::generation_auto::start_subtitle_ocr_worker(
+            app_use_case.clone(),
+            restore_workers.shutdown_workers.child_token(),
+        ),
+    );
+    restore_workers.spawn_worker(
+        scryer_application::subtitles::generation_auto::start_subtitle_ocr_backlog_scheduler(
+            app_use_case.clone(),
+            restore_workers.shutdown_workers.child_token(),
+        ),
+    );
     restore_workers.spawn_worker(start_background_auto_backup_scheduler(
         app_use_case.clone(),
         restore_workers.shutdown_workers.child_token(),
@@ -2813,6 +2876,10 @@ async fn bootstrap_application(
         base_path: base_path.clone(),
         auth_runtime: auth_runtime.clone(),
     };
+    let oidc_route_state = OidcRouteState {
+        app: app_use_case.clone(),
+        base_path: base_path.clone(),
+    };
     let nab_key = bootstrap_settings_store
         .current_encryption_key_base64()
         .await?
@@ -2869,14 +2936,15 @@ async fn bootstrap_application(
                 .with_state(authless_web_client_proof_route_state),
         )
         .merge(oauth_router(oauth_route_state))
+        .merge(oidc_router(oidc_route_state))
         .merge(arr_compat::router(auth_state.clone()))
         .merge(nab_api::router(nab_route_state))
         .route("/oauth/authorize", get(ui_fallback))
         .route(
             "/graphql",
-            post(graphql_handler)
-                .with_state(auth_state.clone())
-                .layer(DefaultBodyLimit::max(middleware::GRAPHQL_MAX_MESSAGE_BYTES)),
+            post(graphql_handler).with_state(auth_state.clone()).layer(
+                graphql_turbo_axum::GraphQLOptions(middleware::graphql_request_options()),
+            ),
         )
         .route(
             mcp::MCP_PATH,
@@ -2930,6 +2998,11 @@ async fn bootstrap_application(
         get(transcode_comparison_routes::transcode_comparison_file_handler)
             .with_state(auth_state.clone()),
     );
+    // An import's menu pictures, preview files and key file upload, mounted
+    // beside it for the same reason and metered by the API rate limit.
+    compressed_router = compressed_router.merge(optical_preview_routes::optical_file_router(
+        auth_state.clone(),
+    ));
 
     // Mounted after the rate-limit and compression layers on purpose: a scraper on a fixed
     // interval must not be throttled, and the route does its own API-key check.
@@ -3358,27 +3431,9 @@ where
 async fn shutdown_signal(
     token: CancellationToken,
     restore: Arc<scryer_application::RestoreCoordinator>,
+    tray_input: tray_commands::TrayInput,
 ) {
-    #[cfg(windows)]
-    if std::env::var("SCRYER_TRAY_SUPERVISED").as_deref() == Ok("1") {
-        let tray_token = token.clone();
-        // A dedicated thread keeps a blocking pipe read off Tokio workers and
-        // does not prevent runtime shutdown when another signal wins.
-        if let Err(error) = std::thread::Builder::new()
-            .name("tray-shutdown".into())
-            .spawn(
-                move || match wait_for_tray_shutdown(std::io::stdin().lock()) {
-                    Ok(()) => {
-                        tracing::info!("tray closed its control pipe, shutting down");
-                        tray_token.cancel();
-                    }
-                    Err(error) => tracing::warn!(%error, "tray control pipe failed"),
-                },
-            )
-        {
-            tracing::warn!(%error, "could not start tray shutdown listener");
-        }
-    }
+    tray_input.listen(token.clone());
     let ctrl_c = tokio::signal::ctrl_c();
 
     #[cfg(unix)]
@@ -3413,19 +3468,6 @@ async fn shutdown_signal(
         tracing::warn!("graceful shutdown timed out, forcing exit");
         std::process::exit(0);
     });
-}
-
-#[cfg(any(windows, test))]
-fn wait_for_tray_shutdown(mut input: impl std::io::Read) -> std::io::Result<()> {
-    let mut byte = [0];
-    loop {
-        match input.read(&mut byte) {
-            Ok(0) => return Ok(()),
-            Ok(_) => {}
-            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
-            Err(error) => return Err(error),
-        }
-    }
 }
 
 /// Extract `--data-dir <path>` or `--data-dir=<path>` from the arg list,
@@ -4218,10 +4260,10 @@ async fn read_saved_public_url(settings_store: Arc<SettingsStore>) -> Option<Str
 }
 
 fn parse_optional_setting_string(value_json: &str) -> Option<String> {
-    serde_json::from_str::<Option<String>>(value_json)
+    scryer_codec::json::from_str::<Option<String>>(value_json)
         .ok()
         .flatten()
-        .or_else(|| serde_json::from_str::<String>(value_json).ok())
+        .or_else(|| scryer_codec::json::from_str::<String>(value_json).ok())
         .map(|value| value.trim().to_string())
         .filter(|value| !value.is_empty())
 }
@@ -4257,7 +4299,16 @@ async fn record_post_upgrade_auto_backup_pending_if_needed(
         return;
     }
 
-    let value_json = serde_json::to_string(VERSION).expect("VERSION serializes");
+    let value_json = match scryer_codec::json::to_string(VERSION) {
+        Ok(value_json) => value_json,
+        Err(error) => {
+            tracing::warn!(
+                error = %error,
+                "failed to encode post-upgrade automatic backup marker"
+            );
+            return;
+        }
+    };
     if let Err(error) = settings_store
         .upsert_setting_value(
             SETTINGS_SCOPE_SYSTEM,
@@ -4364,7 +4415,7 @@ async fn check_version_upgrade(settings_store: Arc<SettingsStore>) -> VersionLif
         .ok()
         .flatten()
         .and_then(|r| r.value_json)
-        .and_then(|v| serde_json::from_str::<String>(&v).ok());
+        .and_then(|v| scryer_codec::json::from_str::<String>(&v).ok());
 
     let lifecycle = match previous.as_deref() {
         Some(prev) if prev == VERSION => {
@@ -4387,12 +4438,18 @@ async fn check_version_upgrade(settings_store: Arc<SettingsStore>) -> VersionLif
         }
     };
 
-    let version_json = serde_json::to_string(VERSION).unwrap();
-    if let Err(error) = settings_store
-        .upsert_setting_value(SCOPE, KEY, None, version_json, "system", None)
-        .await
-    {
-        tracing::warn!(error = %error, "failed to persist last_run_version");
+    match scryer_codec::json::to_string(VERSION) {
+        Ok(version_json) => {
+            if let Err(error) = settings_store
+                .upsert_setting_value(SCOPE, KEY, None, version_json, "system", None)
+                .await
+            {
+                tracing::warn!(error = %error, "failed to persist last_run_version");
+            }
+        }
+        Err(error) => {
+            tracing::warn!(error = %error, "failed to encode last_run_version");
+        }
     }
 
     lifecycle
@@ -4421,7 +4478,7 @@ async fn load_runtime_plugins_at_boot(app: &AppUseCase) -> Result<(), String> {
         .load_runtime_plugins_at_boot()
         .await
         .map_err(|error| format!("failed to load runtime plugins at boot: {error}"))?;
-    scryer_plugins::schedule_plugin_rehydration(&report.loaded, &report.disabled_builtins);
+    scryer_plugins::schedule_plugin_rehydration(&report.loaded);
     Ok(())
 }
 
@@ -4430,14 +4487,18 @@ async fn load_runtime_plugins_at_boot(app: &AppUseCase) -> Result<(), String> {
 async fn disabled_builtin_provider_types(
     customization_store: &DatastoreCustomizationStore,
 ) -> Result<Vec<String>, String> {
-    Ok(customization_store
+    let installations = customization_store
         .list_plugin_installations()
         .await
-        .map_err(|error| error.to_string())?
-        .into_iter()
-        .filter(|installation| installation.is_builtin && !installation.is_enabled)
-        .map(|installation| installation.provider_type)
-        .collect())
+        .map_err(|error| error.to_string())?;
+    Ok(scryer_application::disabled_builtin_provider_types(
+        &installations,
+        |plugin_type, provider_type| {
+            scryer_application::is_indexer_plugin_type(plugin_type)
+                && scryer_plugins::builtins::builtin_description_for_provider(provider_type)
+                    .is_some()
+        },
+    ))
 }
 
 async fn bootstrap_plugin_installations(
@@ -4619,32 +4680,6 @@ async fn seed_builtin_plugin_installations(
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn tray_control_pipe_waits_for_eof_and_propagates_errors() {
-        struct InterruptedOnce(bool);
-        impl std::io::Read for InterruptedOnce {
-            fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
-                if std::mem::replace(&mut self.0, false) {
-                    Err(std::io::ErrorKind::Interrupted.into())
-                } else {
-                    Ok(0)
-                }
-            }
-        }
-        struct Failed;
-        impl std::io::Read for Failed {
-            fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
-                Err(std::io::ErrorKind::BrokenPipe.into())
-            }
-        }
-        super::wait_for_tray_shutdown(std::io::Cursor::new(b"ignored input")).unwrap();
-        super::wait_for_tray_shutdown(InterruptedOnce(true)).unwrap();
-        assert_eq!(
-            super::wait_for_tray_shutdown(Failed).unwrap_err().kind(),
-            std::io::ErrorKind::BrokenPipe
-        );
-    }
-
     #[test]
     fn disable_transcoding_reads_false_values_as_on_and_anything_else_as_off() {
         use super::{TranscodingSwitch, resolve_transcoding_disabled};
@@ -5162,7 +5197,7 @@ mod tests {
         blob: Option<TitleImageBlob>,
     }
 
-    #[async_graphql::async_trait::async_trait]
+    #[async_trait::async_trait]
     impl TitleImageRepository for MockTitleImageRepository {
         async fn list_title_image_refresh_work(
             &self,

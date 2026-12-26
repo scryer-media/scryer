@@ -17,7 +17,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use chrono::Utc;
 use scryer_domain::{
-    AppPermission, ListScope, ListSubscription, MediaServerConnection,
+    AppPermission, ListScope, ListSubscription, MediaFacet, MediaServerConnection,
     MediaServerPlaybackEntityKind, User,
 };
 
@@ -280,7 +280,7 @@ impl AppPosterOverlayServices {
     pub async fn sync_plex_collections(
         &self,
         sources: &[PlexCollectionSource],
-        excluded_facets: &[String],
+        excluded_facets: &[MediaFacet],
     ) -> PlexCollectionCounts {
         super::pass_memo::in_pass(self.sync_plex_collections_pass(sources, excluded_facets)).await
     }
@@ -288,7 +288,7 @@ impl AppPosterOverlayServices {
     async fn sync_plex_collections_pass(
         &self,
         sources: &[PlexCollectionSource],
-        excluded_facets: &[String],
+        excluded_facets: &[MediaFacet],
     ) -> PlexCollectionCounts {
         let mut counts = PlexCollectionCounts::default();
         let Some(plex) = self.plex.as_ref() else {
@@ -547,18 +547,19 @@ impl AppPosterOverlayServices {
         Ok(mapped)
     }
 
-    /// The titles of `excluded_facets` among those on the mirrored lists or
-    /// recorded in one of their collections. Nothing is read while no facet
-    /// is turned off.
+    /// The titles of `excluded_facets`, and those whose facet cannot be read,
+    /// among those on the mirrored lists or recorded in one of their
+    /// collections. Only one bounded read is made while no facet is turned
+    /// off and every one can be read.
     async fn frozen_titles(
         &self,
         sources: &[PlexCollectionSource],
         members: &[PlexCollectionMember],
         mirrored: &HashSet<&str>,
-        excluded_facets: &[String],
+        excluded_facets: &[MediaFacet],
     ) -> AppResult<HashSet<String>> {
         let mut frozen = HashSet::new();
-        if excluded_facets.is_empty() {
+        if excluded_facets.is_empty() && !self.repository.has_unreadable_facets().await? {
             return Ok(frozen);
         }
         let title_ids = sources
@@ -581,10 +582,11 @@ impl AppPosterOverlayServices {
                     .await?
                     .into_iter()
                     .filter(|inputs| {
-                        inputs
-                            .facet
-                            .as_deref()
-                            .is_some_and(|facet| excluded_facets.iter().any(|f| f == facet))
+                        inputs.facet_unreadable
+                            || inputs
+                                .facet
+                                .as_ref()
+                                .is_some_and(|facet| excluded_facets.contains(facet))
                     })
                     .map(|inputs| inputs.title_id),
             );
@@ -1719,6 +1721,7 @@ mod tests {
             year: None,
             external_ids: Vec::new(),
             smg_title_id: None,
+            is_adult: None,
             title_id: title.map(str::to_string),
             request_id: None,
             kind: scryer_domain::MediaFacet::Movie,

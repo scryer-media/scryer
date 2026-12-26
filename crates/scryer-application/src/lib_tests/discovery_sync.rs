@@ -8,7 +8,8 @@ use crate::ports::{
     CatalogDiscoveryCandidatesRecord, CatalogDiscoverySectionCandidatesRecord,
     DiscoveryHomeCandidate, DiscoveryHomeSectionCandidatesRecord,
     DiscoveryItemLibraryProvenanceRecord, DiscoveryItemsPageRecord, DiscoveryItemsStorageQuery,
-    DiscoverySourceTagRecord,
+    DiscoveryMatchedSubject, DiscoveryProgrammeType, DiscoveryRelationKind,
+    DiscoveryRelationSubtype, DiscoveryReleaseState, DiscoverySourceTagRecord,
 };
 use crate::settings::keys::{
     DISCOVERY_PERSONALIZED_ENABLED_KEY, DISCOVERY_REGION_KEY, METADATA_LANGUAGE_KEY,
@@ -24,17 +25,17 @@ use crate::{
     DiscoveryContextSnapshotSubmitInput, DiscoveryContextSnapshotSubmitResult,
     DiscoveryDashboardResult, DiscoveryDashboardSection, DiscoveryFacetRecord,
     DiscoveryHomeFilterOptions, DiscoveryHomeFilters, DiscoveryHomeQuery, DiscoveryItemDetailQuery,
-    DiscoveryItemRecord, DiscoveryItemsQuery, DiscoveryPendingContextChangeRecord,
-    DiscoveryPublicFeedCommit, DiscoveryPublicFeedInput, DiscoveryRelatedResult,
-    DiscoveryRepository, DiscoverySectionRecord, DiscoverySnapshotFacetGroup,
-    DiscoverySnapshotFacetValue, DiscoverySubmittedSubjectRecord, DiscoverySyncRunRecord,
-    DiscoverySyncStateRecord, DiscoveryTitle, DomainEventRepository, JobCategory, JobKey, JobRun,
-    JobRunStatus, JobSection, JobTriggerSource, LibraryRootDraft, MetadataGateway,
-    MetadataSearchItem, MetadataSearchQuery, MovieMetadata, MultiMetadataSearchResult,
-    RichMetadataSearchItem, TitleRecommendationsInput,
+    DiscoveryItemRecord, DiscoveryItemRunKind, DiscoveryItemsQuery,
+    DiscoveryPendingContextChangeRecord, DiscoveryPublicFeedCommit, DiscoveryPublicFeedInput,
+    DiscoveryRelatedResult, DiscoveryRepository, DiscoverySectionRecord,
+    DiscoverySnapshotFacetGroup, DiscoverySnapshotFacetValue, DiscoverySubmittedSubjectRecord,
+    DiscoverySyncRunRecord, DiscoverySyncStateRecord, DiscoveryTitle, DomainEventRepository,
+    JobCategory, JobKey, JobRun, JobRunStatus, JobSection, JobTriggerSource, LibraryRootDraft,
+    MetadataGateway, MetadataSearchItem, MetadataSearchQuery, MovieMetadata,
+    MultiMetadataSearchResult, RichMetadataSearchItem, TitleRecommendationsInput,
 };
 use async_trait::async_trait;
-use chrono::{DateTime, TimeZone, Utc};
+use chrono::{DateTime, Datelike, TimeZone, Utc};
 use scryer_domain::{
     CanonicalMediaTag, DomainEventPayload, DomainExternalIds, ExternalId, JobRunStartedEventData,
     LibraryScanCanceledEventData, LibraryScanCompletedEventData, LibraryScanFailedEventData,
@@ -43,6 +44,15 @@ use scryer_domain::{
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use tokio::sync::{Mutex, Notify};
+
+mod adult_titles;
+mod dismissals;
+mod gateway_items;
+pub(super) mod hidden_facets;
+mod rail_screening;
+mod viewer_lowering;
+mod watched_rails;
+mod watched_titles;
 
 fn canonical_genre_tags(labels: &[&str]) -> Vec<CanonicalMediaTag> {
     labels
@@ -136,7 +146,7 @@ fn rail_floor_padding_items(
                 .iter()
                 .map(|theme| format!("canonical:theme:{}", theme.to_ascii_lowercase())),
         );
-        item.matched_subject_keys = vec!["tmdb:movie:603".to_string()];
+        item.matched_subjects = vec![DiscoveryMatchedSubject::unmeasured("tmdb:movie:603")];
         item.affinity_signals = themes
             .iter()
             .map(|theme| crate::DiscoveryAffinitySignalRecord {
@@ -418,7 +428,7 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
         .push(discovery_section_record(
             "public-run",
             "trending",
-            "TRENDING",
+            "TRENDING_NOW",
             "public",
         ));
     discovery.submitted_subjects.lock().await.extend([
@@ -489,8 +499,10 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
         false,
         true,
     );
-    private_recommendation.matched_subject_keys =
-        vec!["tmdb:movie:603".to_string(), "tmdb:movie:999".to_string()];
+    private_recommendation.matched_subjects = vec![
+        DiscoveryMatchedSubject::unmeasured("tmdb:movie:603"),
+        DiscoveryMatchedSubject::unmeasured("tmdb:movie:999"),
+    ];
     private_recommendation.matched_subject_titles = vec!["SMG should not leak this".to_string()];
     private_recommendation.matched_subject_count = 2;
     private_recommendation.library_provenance = vec![
@@ -505,7 +517,7 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
             library_id: Some(hidden_movie_library_id.clone()),
         },
     ];
-    let linked_subject_keys = vec!["tmdb:movie:603".to_string()];
+    let linked_subjects = vec![DiscoveryMatchedSubject::unmeasured("tmdb:movie:603")];
     let top_context_terms = vec!["weekly".to_string(), "popular".to_string()];
     let mut sci_fi_one = discovery_item_record(
         "context-run",
@@ -520,7 +532,7 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
         false,
         true,
     );
-    sci_fi_one.matched_subject_keys = linked_subject_keys.clone();
+    sci_fi_one.matched_subjects = linked_subjects.clone();
     sci_fi_one.context_terms = top_context_terms.clone();
     let mut sci_fi_two = discovery_item_record(
         "context-run",
@@ -535,7 +547,7 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
         false,
         true,
     );
-    sci_fi_two.matched_subject_keys = linked_subject_keys.clone();
+    sci_fi_two.matched_subjects = linked_subjects.clone();
     sci_fi_two.context_terms = top_context_terms.clone();
     let mut drama_one = discovery_item_record(
         "context-run",
@@ -550,7 +562,7 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
         false,
         true,
     );
-    drama_one.matched_subject_keys = linked_subject_keys.clone();
+    drama_one.matched_subjects = linked_subjects.clone();
     drama_one.context_terms = top_context_terms.clone();
     let mut drama_two = discovery_item_record(
         "context-run",
@@ -565,7 +577,7 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
         false,
         true,
     );
-    drama_two.matched_subject_keys = linked_subject_keys.clone();
+    drama_two.matched_subjects = linked_subjects.clone();
     drama_two.rating = Some(8.7);
     let mut high_rated_sci_fi = discovery_item_record(
         "context-run",
@@ -580,7 +592,7 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
         false,
         true,
     );
-    high_rated_sci_fi.matched_subject_keys = linked_subject_keys.clone();
+    high_rated_sci_fi.matched_subjects = linked_subjects.clone();
     high_rated_sci_fi.rating = Some(9.1);
     let mut horror_item = discovery_item_record(
         "context-run",
@@ -595,7 +607,7 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
         false,
         true,
     );
-    horror_item.matched_subject_keys = linked_subject_keys.clone();
+    horror_item.matched_subjects = linked_subjects.clone();
     let mut isekai_item = discovery_item_record(
         "context-run",
         "context-run",
@@ -609,7 +621,7 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
         false,
         true,
     );
-    isekai_item.matched_subject_keys = linked_subject_keys.clone();
+    isekai_item.matched_subjects = linked_subjects.clone();
     isekai_item.affinity_signals = vec![crate::DiscoveryAffinitySignalRecord {
         affinity_key: "affinity:theme:isekai".to_string(),
         category: "theme".to_string(),
@@ -707,7 +719,7 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
         "movie",
         82.0,
         &["Adventure"],
-        &["tmdb.collection"],
+        &["collection:tmdb:123"],
         false,
         true,
     );
@@ -726,7 +738,8 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
         false,
         true,
     );
-    hidden_recommendation.matched_subject_keys = vec!["tmdb:movie:999".to_string()];
+    hidden_recommendation.matched_subjects =
+        vec![DiscoveryMatchedSubject::unmeasured("tmdb:movie:999")];
     hidden_recommendation.library_provenance = vec![DiscoveryItemLibraryProvenanceRecord {
         subject_key: "tmdb:movie:999".to_string(),
         title_id: Some("hidden-title".to_string()),
@@ -770,7 +783,7 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
             "movie",
             95.0,
             &["Adventure"],
-            &["tmdb.collection"],
+            &["collection:tmdb:123"],
             false,
             true,
         ),
@@ -819,8 +832,10 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
                 include_public: true,
                 include_personalized: true,
                 include_unresolved: false,
-                limit_per_section: 10,
+                // The feed holds one title; a longer rail would be too thin.
+                limit_per_section: 1,
                 filters: DiscoveryHomeFilters::default(),
+                apply_my_hidden_facets: false,
             },
         )
         .await
@@ -831,14 +846,16 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
         .iter()
         .map(|section| section.section_type.as_str())
         .collect::<Vec<_>>();
-    assert!(public_section_types.contains(&"TOP_RATED"));
-    assert!(public_home.public_sections.iter().any(|section| {
-        section.section_type != "TOP_RATED"
-            && section
-                .items
-                .iter()
-                .any(|item| item.display_title == "Public Movie")
-    }));
+    // The feed's rail shows its only title, so Top Rated has none left.
+    assert_eq!(public_section_types, ["TRENDING_NOW"]);
+    assert_eq!(
+        public_home.public_sections[0]
+            .items
+            .iter()
+            .map(|item| item.display_title.as_str())
+            .collect::<Vec<_>>(),
+        ["Public Movie"]
+    );
     assert!(public_home.personalized_sections.is_empty());
     assert!(public_home.complete_collection.is_none());
     assert!(
@@ -858,6 +875,7 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
                 include_unresolved: false,
                 limit_per_section: 10,
                 filters: DiscoveryHomeFilters::default(),
+                apply_my_hidden_facets: false,
             },
         )
         .await
@@ -931,7 +949,7 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
         .discovery_items(
             &viewer_actor,
             DiscoveryItemsQuery {
-                relation_subtypes: vec!["tmdb.collection".to_string()],
+                relation_subtypes: vec!["collection:tmdb:123".to_string()],
                 ..DiscoveryItemsQuery::default()
             },
         )
@@ -1173,8 +1191,10 @@ async fn discovery_filters_every_read_path_by_request_or_manage_facet() {
                 include_public: true,
                 include_personalized: true,
                 include_unresolved: true,
-                limit_per_section: 10,
+                // The rails hold a single title each once the hero takes one.
+                limit_per_section: 1,
                 filters: DiscoveryHomeFilters::default(),
+                apply_my_hidden_facets: false,
             },
         )
         .await
@@ -1182,8 +1202,18 @@ async fn discovery_filters_every_read_path_by_request_or_manage_facet() {
     let home_titles = home
         .public_sections
         .iter()
-        .flat_map(|section| section.items.iter().map(|item| item.display_title.as_str()))
+        .flat_map(|section| section.items.iter())
+        .chain(home.hero_item.iter())
+        .map(|item| item.display_title.as_str())
         .collect::<HashSet<_>>();
+    assert_eq!(
+        home.public_sections
+            .iter()
+            .map(|section| section.total_count)
+            .collect::<Vec<_>>(),
+        [1],
+        "a title the requester may not see is not counted either"
+    );
     assert_eq!(
         home_titles,
         HashSet::from(["Visible Movie", "Visible Series"])
@@ -1236,6 +1266,7 @@ async fn discovery_filters_every_read_path_by_request_or_manage_facet() {
             DiscoveryItemDetailQuery {
                 target_key: "tmdb:movie:100".to_string(),
                 include_unresolved: true,
+                look_up_facet: None,
             },
         )
         .await
@@ -1248,6 +1279,7 @@ async fn discovery_filters_every_read_path_by_request_or_manage_facet() {
                 DiscoveryItemDetailQuery {
                     target_key: target_key.to_string(),
                     include_unresolved: true,
+                    look_up_facet: None,
                 },
             )
             .await
@@ -1304,7 +1336,13 @@ async fn discovery_filters_every_read_path_by_request_or_manage_facet() {
         &[scryer_domain::LibraryPermission::ManageTitles],
     );
     let manager_home = app
-        .discovery_home(&anime_manager, DiscoveryHomeQuery::default())
+        .discovery_home(
+            &anime_manager,
+            DiscoveryHomeQuery {
+                limit_per_section: 1,
+                ..DiscoveryHomeQuery::default()
+            },
+        )
         .await
         .expect("manager discovery home should load");
     let manager_titles = manager_home
@@ -1379,7 +1417,7 @@ async fn discovery_home_hydrates_only_selected_cards_from_large_candidate_set() 
         item.background_url = Some(format!(
             "https://example.invalid/candidate-{index}-backdrop.jpg"
         ));
-        item.matched_subject_keys = vec!["tmdb:movie:9000".to_string()];
+        item.matched_subjects = vec![DiscoveryMatchedSubject::unmeasured("tmdb:movie:9000")];
         item.library_provenance = vec![DiscoveryItemLibraryProvenanceRecord {
             subject_key: "tmdb:movie:9000".to_string(),
             title_id: Some("selected-hydration-library-title".to_string()),
@@ -1399,6 +1437,7 @@ async fn discovery_home_hydrates_only_selected_cards_from_large_candidate_set() 
                 include_unresolved: true,
                 limit_per_section: 1,
                 filters: DiscoveryHomeFilters::default(),
+                apply_my_hidden_facets: false,
             },
         )
         .await
@@ -1443,6 +1482,7 @@ async fn discovery_home_hydrates_only_selected_cards_from_large_candidate_set() 
                 include_unresolved: true,
                 limit_per_section: 1,
                 filters: DiscoveryHomeFilters::default(),
+                apply_my_hidden_facets: false,
             },
         )
         .await
@@ -1495,6 +1535,7 @@ async fn discovery_home_hydrates_only_selected_cards_from_large_candidate_set() 
                 include_unresolved: true,
                 limit_per_section: 1,
                 filters: DiscoveryHomeFilters::default(),
+                apply_my_hidden_facets: false,
             },
             crate::DiscoveryHomeProjection::default(),
         )
@@ -1591,7 +1632,7 @@ async fn discovery_home_cards_personalized_hero_keeps_presentation_hydration() {
     );
     item.background_url =
         Some("https://example.invalid/hero-presentation-backdrop.jpg".to_string());
-    item.matched_subject_keys = vec!["tmdb:movie:9100".to_string()];
+    item.matched_subjects = vec![DiscoveryMatchedSubject::unmeasured("tmdb:movie:9100")];
     item.library_provenance = vec![DiscoveryItemLibraryProvenanceRecord {
         subject_key: "tmdb:movie:9100".to_string(),
         title_id: Some("hero-presentation-library-title".to_string()),
@@ -1616,6 +1657,7 @@ async fn discovery_home_cards_personalized_hero_keeps_presentation_hydration() {
                 include_unresolved: true,
                 limit_per_section: 5,
                 filters: DiscoveryHomeFilters::default(),
+                apply_my_hidden_facets: false,
             },
         )
         .await
@@ -2296,8 +2338,10 @@ async fn catalog_discovery_excludes_public_rows_owned_by_normalized_external_id(
                 include_public: true,
                 include_personalized: false,
                 include_unresolved: true,
-                limit_per_section: 10,
+                // The feed holds one title; a longer rail would be too thin.
+                limit_per_section: 1,
                 filters: DiscoveryHomeFilters::default(),
+                apply_my_hidden_facets: false,
             },
         )
         .await
@@ -2460,6 +2504,103 @@ fn neighbor_discovery_title(target_key: &str, display_title: &str) -> DiscoveryT
         matched_subject_titles: Vec::new(),
         ..test_discovery_title()
     }
+}
+
+#[tokio::test]
+async fn discovery_collection_members_serves_only_the_collection_by_year_and_marks_owned_films() {
+    let gateway = Arc::new(SnapshotMetadataGateway::default());
+    let (app, _admin, titles) = bootstrap_with_metadata_gateway_and_titles(gateway.clone());
+    let discovery = Arc::new(RecordingDiscoveryRepository::default());
+    let app = app.with_test_overrides(|builder| builder.with_discovery_store(discovery.clone()));
+    let movie_library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    let viewer = library_permission_user_with_grants(
+        "discovery-collection-viewer",
+        &[(
+            &movie_library_id,
+            &[
+                scryer_domain::LibraryPermission::View,
+                scryer_domain::LibraryPermission::Request,
+            ],
+        )],
+    );
+    let mut owned_title = test_title(
+        "owned-title",
+        "Synthetic Second Film",
+        MediaFacet::Movie,
+        vec![("tmdb_movie", "602")],
+    );
+    owned_title.library_id = movie_library_id;
+    titles.store.lock().await.push(owned_title);
+    let film = |target_key: &str, year: Option<i32>, relation_subtypes: &[&str]| DiscoveryTitle {
+        year,
+        relation_subtypes: relation_subtypes
+            .iter()
+            .map(|value| value.to_string())
+            .collect(),
+        // A display title that reads as an identifier is not served.
+        ..neighbor_discovery_title(target_key, &format!("Synthetic Film {}", target_key.len()))
+    };
+    *gateway.title_recommendation_results.lock().await = vec![
+        film("tmdb:movie:604", None, &["collection:tmdb:500"]),
+        film("tmdb:movie:603", Some(2009), &["collection:tmdb:500"]),
+        // The gateway may mix in titles that are only alike.
+        film("tmdb:movie:900", Some(1990), &[]),
+        film("tmdb:movie:602", Some(2004), &["collection:tmdb:500"]),
+        film("tmdb:movie:601", Some(1999), &["collection:tmdb:500"]),
+    ];
+
+    let query = crate::DiscoveryCollectionMembersQuery {
+        target_key: "tmdb:movie:601".to_string(),
+        facet: MediaFacet::Movie,
+        limit: crate::DISCOVERY_COLLECTION_MEMBERS_DEFAULT_LIMIT,
+    };
+    let members = app
+        .discovery_collection_members(&viewer, query.clone())
+        .await
+        .expect("collection members should load");
+    assert_eq!(
+        members
+            .iter()
+            .map(|item| (
+                item.target_key.as_str(),
+                item.resolved_title_id.as_deref(),
+                item.owned_in_input,
+            ))
+            .collect::<Vec<_>>(),
+        vec![
+            ("tmdb:movie:602", Some("owned-title"), true),
+            ("tmdb:movie:603", None, false),
+            ("tmdb:movie:604", None, false),
+        ]
+    );
+    let inputs = gateway.title_recommendation_inputs.lock().await.clone();
+    assert_eq!(inputs.len(), 1);
+    assert_eq!(
+        inputs[0].relation,
+        Some(crate::TitleRecommendationRelation::Collection)
+    );
+
+    // Opening the same film again asks the gateway for nothing.
+    let again = app
+        .discovery_collection_members(&viewer, query)
+        .await
+        .expect("cached collection members should load");
+    assert_eq!(again, members);
+    assert_eq!(gateway.title_recommendation_inputs.lock().await.len(), 1);
+
+    // The same film's related titles are a separate entry.
+    let neighbors = app
+        .discovery_neighbors(
+            &viewer,
+            crate::DiscoveryNeighborsQuery {
+                target_key: "tmdb:movie:601".to_string(),
+                facet: MediaFacet::Movie,
+                limit: crate::DISCOVERY_NEIGHBORS_DEFAULT_LIMIT,
+            },
+        )
+        .await
+        .expect("discovery neighbors should load");
+    assert_eq!(neighbors.items.len(), 4);
 }
 
 #[tokio::test]
@@ -3074,7 +3215,8 @@ async fn catalog_discovery_scopes_personalized_rows_to_selected_readable_library
         title_id: Some("title-library-a".to_string()),
         library_id: Some(library_a_id.clone()),
     }];
-    library_a_recommendation.matched_subject_keys = vec!["tmdb:movie:603".to_string()];
+    library_a_recommendation.matched_subjects =
+        vec![DiscoveryMatchedSubject::unmeasured("tmdb:movie:603")];
     library_a_recommendation.matched_subject_count = 1;
     let mut library_b_recommendation = discovery_item_record(
         "context-run",
@@ -3094,7 +3236,8 @@ async fn catalog_discovery_scopes_personalized_rows_to_selected_readable_library
         title_id: Some("title-library-b".to_string()),
         library_id: Some(library_b.id.clone()),
     }];
-    library_b_recommendation.matched_subject_keys = vec!["tmdb:movie:604".to_string()];
+    library_b_recommendation.matched_subjects =
+        vec![DiscoveryMatchedSubject::unmeasured("tmdb:movie:604")];
     library_b_recommendation.matched_subject_count = 1;
     discovery
         .items
@@ -3172,6 +3315,7 @@ async fn discovery_home_never_uses_live_public_feed_when_snapshots_are_missing()
                 include_unresolved: true,
                 limit_per_section: 18,
                 filters: DiscoveryHomeFilters::default(),
+                apply_my_hidden_facets: false,
             },
         )
         .await
@@ -3191,6 +3335,7 @@ async fn discovery_home_never_uses_live_public_feed_when_snapshots_are_missing()
                 include_unresolved: true,
                 limit_per_section: 18,
                 filters: DiscoveryHomeFilters::default(),
+                apply_my_hidden_facets: false,
             },
         )
         .await
@@ -3420,6 +3565,134 @@ async fn metadata_language_change_refreshes_public_discovery_feed() {
     assert_eq!(
         public_run.trigger_source,
         JobTriggerSource::SystemInternal.as_str()
+    );
+}
+
+fn update_discovery_country(country: &str) -> crate::UpdateGeneralSettings {
+    crate::UpdateGeneralSettings {
+        api_explorer_enabled: None,
+        experimental_features_enabled: None,
+        disabled_facets: None,
+        hidden_subsystems: None,
+        personalized_discovery_enabled: None,
+        discovery_country: Some(
+            crate::DiscoveryCountry::parse(country).expect("assigned country code"),
+        ),
+        srrdb_filename_recovery_enabled: None,
+        thediscdb_lookup_enabled: None,
+        adult_content_allowed: None,
+        keep_history_forever: None,
+        history_retention_days: None,
+        image_cache_max_size_mb: None,
+        plugin_http_ca_bundle_pem: None,
+    }
+}
+
+#[tokio::test]
+async fn the_discovery_country_defaults_when_unset_or_not_a_country_code() {
+    let settings = Arc::new(StoredSettingsRepo::default());
+    let (app, _admin, _titles) = bootstrap_with_metadata_gateway_settings_and_titles(
+        Arc::new(SnapshotMetadataGateway::default()),
+        settings.clone(),
+    );
+    let read = || async { app.discovery_country().await.expect("setting reads") };
+    assert_eq!(read().await.as_str(), "US");
+
+    settings
+        .set_value(SETTINGS_SCOPE_SYSTEM, DISCOVERY_REGION_KEY, "\"Canada\"")
+        .await;
+    assert_eq!(read().await.as_str(), "US");
+
+    settings
+        .set_value(SETTINGS_SCOPE_SYSTEM, DISCOVERY_REGION_KEY, "\"CA\"")
+        .await;
+    assert_eq!(read().await.as_str(), "CA");
+}
+
+#[tokio::test]
+async fn changing_the_discovery_country_fetches_the_feed_for_the_new_country() {
+    let gateway = Arc::new(SnapshotMetadataGateway::default());
+    let settings = Arc::new(StoredSettingsRepo::default());
+    let (app, admin, _titles) =
+        bootstrap_with_metadata_gateway_settings_and_titles(gateway.clone(), settings.clone());
+    let discovery = Arc::new(RecordingDiscoveryRepository::default());
+    let app = app.with_test_overrides(|builder| builder.with_discovery_store(discovery.clone()));
+    let now = Utc::now();
+    *discovery.state.lock().await = Some(DiscoverySyncStateRecord {
+        last_public_feed_generation_id: Some("public-old".to_string()),
+        next_public_feed_eligible_at: Some(now + chrono::Duration::hours(24)),
+        updated_at: now,
+        ..DiscoverySyncStateRecord::default()
+    });
+
+    // The country already in use changes nothing.
+    app.update_general_settings(&admin, update_discovery_country("us"))
+        .await
+        .expect("saving the same country");
+    assert_eq!(
+        settings
+            .get_value(SETTINGS_SCOPE_SYSTEM, DISCOVERY_REGION_KEY)
+            .await,
+        None
+    );
+
+    let saved = app
+        .update_general_settings(&admin, update_discovery_country("ca"))
+        .await
+        .expect("saving a new country");
+    assert_eq!(saved.discovery_country.as_str(), "CA");
+    wait_until("the feed for the new country to be stored", || async {
+        !discovery.public_feed_commits.lock().await.is_empty()
+    })
+    .await;
+
+    let inputs = gateway.public_feed_inputs.lock().await;
+    assert_eq!(inputs.len(), 1);
+    assert_eq!(inputs[0].region, "CA");
+    drop(inputs);
+    assert_eq!(
+        discovery.public_feed_commits.lock().await[0].run.region,
+        "CA"
+    );
+}
+
+/// A change that landed while a run was building, or just before the process
+/// stopped, leaves the previous country's feed stored on a full schedule.
+#[tokio::test]
+async fn a_feed_stored_for_another_country_is_due_at_the_next_evaluation() {
+    let gateway = Arc::new(SnapshotMetadataGateway::default());
+    let settings = Arc::new(StoredSettingsRepo::default());
+    let (app, _admin, _titles) =
+        bootstrap_with_metadata_gateway_settings_and_titles(gateway.clone(), settings.clone());
+    let discovery = Arc::new(RecordingDiscoveryRepository::default());
+    let app = app.with_test_overrides(|builder| builder.with_discovery_store(discovery.clone()));
+
+    app.run_scheduled_job_now(JobKey::DiscoverySync, JobTriggerSource::ScheduledInterval)
+        .await
+        .expect("first evaluation");
+    app.run_scheduled_job_now(JobKey::DiscoverySync, JobTriggerSource::ScheduledInterval)
+        .await
+        .expect("second evaluation");
+    assert_eq!(
+        gateway.public_feed_inputs.lock().await.len(),
+        1,
+        "a feed for the current country keeps its schedule"
+    );
+
+    settings
+        .set_value(SETTINGS_SCOPE_SYSTEM, DISCOVERY_REGION_KEY, "\"CA\"")
+        .await;
+    app.run_scheduled_job_now(JobKey::DiscoverySync, JobTriggerSource::ScheduledInterval)
+        .await
+        .expect("third evaluation");
+
+    let inputs = gateway.public_feed_inputs.lock().await;
+    assert_eq!(
+        inputs
+            .iter()
+            .map(|input| input.region.as_str())
+            .collect::<Vec<_>>(),
+        ["US", "CA"]
     );
 }
 
@@ -4017,7 +4290,7 @@ async fn discovery_sync_failed_canceled_or_empty_scan_does_not_accelerate_first_
         MediaFacet::Movie,
         DomainEventPayload::LibraryScanCanceled(LibraryScanCanceledEventData {
             session_id: "scan-canceled".to_string(),
-            status: "canceled".to_string(),
+            status: scryer_domain::LibraryScanStatus::Canceled,
             found_titles: 1,
             title_match_completed: 1,
             title_match_total_known: true,
@@ -4273,7 +4546,10 @@ async fn discovery_sync_incremental_reload_calls_smg_and_commits_patch() {
     );
     assert_eq!(commit.tombstone_target_keys, vec!["tmdb:movie:604"]);
     assert_eq!(commit.items.len(), 1);
-    assert_eq!(commit.items[0].source_run_kind, "context_incremental");
+    assert_eq!(
+        commit.items[0].source_run_kind.known(),
+        Some(DiscoveryItemRunKind::ContextIncremental)
+    );
     assert_eq!(commit.clear_pending_through_sequence, Some(12));
     assert_eq!(commit.state.last_seen_domain_event_sequence, Some(12));
     drop(commits);
@@ -5235,6 +5511,7 @@ async fn discovery_sync_public_feed_runs_while_scan_and_context_backoff_are_acti
         public_feed_inputs[0].section_types.is_empty(),
         "public feed input should let SMG choose its public default sections"
     );
+    assert_eq!(public_feed_inputs[0].limit_per_section, 100);
     drop(public_feed_inputs);
     assert!(gateway.submitted_inputs.lock().await.is_empty());
     assert!(gateway.change_inputs.lock().await.is_empty());
@@ -5246,8 +5523,11 @@ async fn discovery_sync_public_feed_runs_while_scan_and_context_backoff_are_acti
     assert_eq!(commit.sections.len(), 1);
     assert_eq!(commit.sections[0].section_type, "TRENDING_NOW");
     assert_eq!(commit.items.len(), 1);
-    assert_eq!(commit.items[0].source_run_kind, "public_feed");
-    assert!(commit.items[0].matched_subject_keys.is_empty());
+    assert_eq!(
+        commit.items[0].source_run_kind.known(),
+        Some(DiscoveryItemRunKind::PublicFeed)
+    );
+    assert!(commit.items[0].matched_subjects.is_empty());
     assert!(commit.items[0].matched_subject_titles.is_empty());
     assert_eq!(commit.items[0].matched_subject_count, 0);
     assert_eq!(
@@ -5619,7 +5899,7 @@ async fn discovery_sync_defers_smg_work_for_projected_active_scan() {
         DomainEventPayload::LibraryScanStarted(LibraryScanStartedEventData {
             session_id: "scan-1".to_string(),
             library_id: Some("library".to_string()),
-            mode: "full".to_string(),
+            mode: scryer_domain::LibraryScanMode::Full,
         }),
     );
     event.occurred_at = scan_at;
@@ -5937,6 +6217,7 @@ async fn discovery_sync_quiet_run_does_not_report_an_elapsed_incremental_window(
     };
     *discovery.state.lock().await = Some(seeded_state.clone());
 
+    let mut live_runs = app.runtime.jobs.job_run_tracker.subscribe();
     app.run_scheduled_job_now(JobKey::DiscoverySync, JobTriggerSource::ScheduledInterval)
         .await
         .expect("discovery sync should run");
@@ -5947,11 +6228,20 @@ async fn discovery_sync_quiet_run_does_not_report_an_elapsed_incremental_window(
         crate::JobRunRepository::list_job_runs(job_runs.as_ref(), Some(JobKey::DiscoverySync), 10)
             .await
             .expect("job runs should list");
-    assert_eq!(runs.len(), 1);
-    let summary = runs[0]
+    assert!(runs.is_empty(), "a quiet scheduled run is not recorded");
+    let ended = tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        loop {
+            let run = live_runs.recv().await.expect("live runs should stay open");
+            if run.job_key == JobKey::DiscoverySync && run.status.is_terminal() {
+                break run;
+            }
+        }
+    })
+    .await
+    .expect("the quiet run should end for live subscribers");
+    let summary = ended
         .summary_text
-        .as_deref()
-        .expect("discovery sync should record a summary");
+        .expect("the live end of the run should carry its summary");
     assert!(
         !summary.contains(&elapsed_window.to_rfc3339()),
         "summary must not report an elapsed window: {summary}"
@@ -6569,6 +6859,13 @@ struct RecordingDiscoveryRepository {
 
 #[async_trait]
 impl DiscoveryRepository for RecordingDiscoveryRepository {
+    async fn discovery_item_rank_components(
+        &self,
+        _item_id: &str,
+    ) -> AppResult<Vec<crate::discovery_rank::DiscoveryRankComponent>> {
+        Ok(Vec::new())
+    }
+
     async fn get_discovery_sync_state(
         &self,
         _scope_key: &str,
@@ -7000,7 +7297,8 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         section_ids: &[String],
         allowed_media_kinds: &[String],
         include_unresolved: bool,
-        _filters: &DiscoveryHomeFilters,
+        excluded_identity_keys: &[String],
+        filters: &DiscoveryHomeFilters,
         limit_per_section: i64,
     ) -> AppResult<Vec<DiscoveryHomeSectionCandidatesRecord>> {
         let sections = self.list_discovery_sections(run_id, Some("public")).await?;
@@ -7024,7 +7322,8 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
                 .filter(|item| item.section_id.as_deref() == Some(section.section_id.as_str()))
                 .filter(|item| !item.owned_in_input)
                 .filter(|item| include_unresolved || item.resolved)
-                .filter(|item| recording_item_is_allowed(item, allowed_media_kinds))
+                .filter(|item| recording_item_is_listed(item, allowed_media_kinds, filters))
+                .filter(|item| !recording_item_is_excluded(item, excluded_identity_keys))
                 .cloned()
                 .collect::<Vec<_>>();
             recording_dedupe_preserving_order(&mut items);
@@ -7048,7 +7347,8 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         allowed_media_kinds: &[String],
         include_unresolved: bool,
         include_owned: bool,
-        _filters: &DiscoveryHomeFilters,
+        excluded_identity_keys: &[String],
+        filters: &DiscoveryHomeFilters,
         limit: i64,
     ) -> AppResult<Vec<DiscoveryHomeCandidate>> {
         let mut items = recording_visible_personalized_items(
@@ -7059,7 +7359,8 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         )
         .into_iter()
         .filter(|item| include_owned || !item.owned_in_input)
-        .filter(|item| recording_item_is_allowed(item, allowed_media_kinds))
+        .filter(|item| recording_item_is_listed(item, allowed_media_kinds, filters))
+        .filter(|item| !recording_item_is_excluded(item, excluded_identity_keys))
         .collect::<Vec<_>>();
         recording_dedupe_and_sort(&mut items);
         items.truncate(limit.max(1) as usize);
@@ -7072,7 +7373,8 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         readable_library_ids: &[String],
         allowed_media_kinds: &[String],
         include_unresolved: bool,
-        _filters: &DiscoveryHomeFilters,
+        excluded_identity_keys: &[String],
+        filters: &DiscoveryHomeFilters,
         limit: i64,
     ) -> AppResult<Vec<DiscoveryHomeCandidate>> {
         let mut items = recording_visible_personalized_items(
@@ -7082,10 +7384,11 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
             include_unresolved,
         )
         .into_iter()
-        .filter(|item| recording_item_is_allowed(item, allowed_media_kinds))
+        .filter(|item| recording_item_is_listed(item, allowed_media_kinds, filters))
+        .filter(|item| !recording_item_is_excluded(item, excluded_identity_keys))
         .filter(|item| recording_item_media_kind(item) == Some("movie"))
         .filter(|item| !item.owned_in_input)
-        .filter(recording_item_has_collection_signal)
+        .filter(recording_item_shares_collection)
         .collect::<Vec<_>>();
         recording_dedupe_and_sort(&mut items);
         items.truncate(limit.max(1) as usize);
@@ -7098,6 +7401,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         readable_library_ids: &[String],
         allowed_media_kinds: &[String],
         include_unresolved: bool,
+        leave_out_adult: bool,
     ) -> AppResult<Vec<DiscoveryFacetRecord>> {
         *self.personalized_facet_calls.lock().await += 1;
         let items = recording_visible_personalized_items(
@@ -7108,6 +7412,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         )
         .into_iter()
         .filter(|item| recording_item_is_allowed(item, allowed_media_kinds))
+        .filter(|item| !(leave_out_adult && item.is_adult))
         .collect::<Vec<_>>();
         Ok(recording_canonical_facet_records(run_id, &items))
     }
@@ -7121,7 +7426,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         _owned_library_ids: &[String],
         excluded_identity_keys: &[String],
         include_unresolved: bool,
-        _filters: &DiscoveryHomeFilters,
+        filters: &DiscoveryHomeFilters,
         limit: i64,
     ) -> AppResult<Vec<DiscoveryHomeCandidate>> {
         let excluded_identity_keys = excluded_identity_keys
@@ -7138,7 +7443,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
                     .filter(|item| item.tombstoned_at.is_none())
                     .filter(|item| !item.owned_in_input)
                     .filter(|item| include_unresolved || item.resolved)
-                    .filter(|item| recording_item_is_allowed(item, allowed_media_kinds))
+                    .filter(|item| recording_item_is_listed(item, allowed_media_kinds, filters))
                     .filter(|item| {
                         !excluded_identity_keys.contains(
                             &recording_item_identity_key(item)
@@ -7159,7 +7464,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
                 )
                 .into_iter()
                 .filter(|item| !item.owned_in_input)
-                .filter(|item| recording_item_is_allowed(item, allowed_media_kinds))
+                .filter(|item| recording_item_is_listed(item, allowed_media_kinds, filters))
                 .filter(|item| {
                     !excluded_identity_keys.contains(
                         &recording_item_identity_key(item)
@@ -7216,6 +7521,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         _readable_library_ids: &[String],
         allowed_media_kinds: &[String],
         _include_unresolved: bool,
+        _leave_out_adult: bool,
     ) -> AppResult<DiscoveryHomeFilterOptions> {
         self.filter_option_context_run_ids
             .lock()
@@ -7235,6 +7541,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         excluded_identity_keys: &[String],
         media_kind: &str,
         include_unresolved: bool,
+        leave_out_adult: bool,
         limit: i64,
     ) -> AppResult<CatalogDiscoveryCandidatesRecord> {
         let excluded_identity_keys = excluded_identity_keys
@@ -7259,6 +7566,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
             })
             .filter(|item| include_unresolved || item.resolved)
             .filter(|item| recording_discovery_item_media_kind(item).as_deref() == Some(media_kind))
+            .filter(|item| !(leave_out_adult && item.is_adult))
             .cloned()
             .collect::<Vec<_>>();
         recording_dedupe_and_sort(&mut items);
@@ -7275,6 +7583,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         excluded_identity_keys: &[String],
         media_kind: &str,
         include_unresolved: bool,
+        leave_out_adult: bool,
         limit_per_section: i64,
     ) -> AppResult<Vec<CatalogDiscoverySectionCandidatesRecord>> {
         let excluded_identity_keys = excluded_identity_keys
@@ -7311,6 +7620,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
                 .filter(|item| {
                     recording_discovery_item_media_kind(item).as_deref() == Some(media_kind)
                 })
+                .filter(|item| !(leave_out_adult && item.is_adult))
                 .cloned()
                 .collect::<Vec<_>>();
             recording_dedupe_preserving_order(&mut items);
@@ -7333,8 +7643,10 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         &self,
         run_id: &str,
         readable_library_ids: &[String],
+        excluded_identity_keys: &[String],
         media_kind: &str,
         include_unresolved: bool,
+        leave_out_adult: bool,
         limit: i64,
     ) -> AppResult<CatalogDiscoveryCandidatesRecord> {
         let mut items = recording_visible_personalized_items(
@@ -7346,6 +7658,8 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         items.retain(|item| {
             recording_discovery_item_media_kind(item).as_deref() == Some(media_kind)
         });
+        items.retain(|item| !recording_item_is_excluded(item, excluded_identity_keys));
+        items.retain(|item| !(leave_out_adult && item.is_adult));
         recording_dedupe_and_sort(&mut items);
         let total_count = items.len() as i64;
         let limit = limit.max(0) as usize;
@@ -7382,7 +7696,13 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
                     .allowed_media_kinds
                     .iter()
                     .any(|allowed| allowed.eq_ignore_ascii_case(&media_kind))
-            }) && recording_item_matches_query(item, &query.filters)
+                    || recording_item_is_listed(
+                        item,
+                        &query.allowed_media_kinds,
+                        &query.home_filters,
+                    )
+            }) && !(query.home_filters.leave_out_adult && item.is_adult)
+                && recording_item_matches_query(item, &query.filters)
                 && query.browse_label.as_ref().is_none_or(|(kind, label)| {
                     recording_canonical_facet_values_match(item, kind, std::slice::from_ref(label))
                 })
@@ -7850,8 +8170,28 @@ fn recording_home_candidate(item: DiscoveryItemRecord) -> DiscoveryHomeCandidate
         .unwrap_or_default();
     DiscoveryHomeCandidate {
         discovery_title_id: format!("recording:{}", item.id),
-        matched_subject_keys: item.matched_subject_keys.clone(),
+        matched_subjects: item.matched_subjects.clone(),
         affinity_terms: item.facet_terms.clone(),
+        relation_kinds: item
+            .relation_types
+            .iter()
+            .map(|value| DiscoveryRelationKind::from_wire(value))
+            .collect(),
+        relation_subtypes: item
+            .relation_subtypes
+            .iter()
+            .map(|value| DiscoveryRelationSubtype::from_wire(value))
+            .collect(),
+        release_states: item
+            .status_tags
+            .iter()
+            .filter_map(|value| DiscoveryReleaseState::from_wire(value))
+            .collect(),
+        programme_types: item
+            .facet_terms
+            .iter()
+            .filter_map(|value| DiscoveryProgrammeType::from_facet_term(value))
+            .collect(),
         has_hero_backdrop,
         rating_source_count,
         best_external_rating,
@@ -7990,6 +8330,35 @@ fn recording_item_media_kind(item: &DiscoveryItemRecord) -> Option<&str> {
     }
 }
 
+/// Whether a read's exclusion list, which holds lower-case keys, names `item`.
+fn recording_item_is_excluded(
+    item: &DiscoveryItemRecord,
+    excluded_identity_keys: &[String],
+) -> bool {
+    excluded_identity_keys.contains(
+        &recording_item_identity_key(item)
+            .trim()
+            .to_ascii_lowercase(),
+    )
+}
+
+/// [`recording_item_is_allowed`], listing anime films as Movies when the
+/// filters say so.
+fn recording_item_is_listed(
+    item: &DiscoveryItemRecord,
+    allowed_media_kinds: &[String],
+    filters: &DiscoveryHomeFilters,
+) -> bool {
+    if filters.leave_out_adult && item.is_adult {
+        return false;
+    }
+    recording_item_is_allowed(item, allowed_media_kinds)
+        || (filters.anime_films_as_movies
+            && recording_item_media_kind(item) == Some("anime")
+            && item.target_kind.eq_ignore_ascii_case("movie")
+            && allowed_media_kinds.iter().any(|kind| kind == "movie"))
+}
+
 fn recording_item_is_allowed(item: &DiscoveryItemRecord, allowed_media_kinds: &[String]) -> bool {
     recording_item_media_kind(item).is_some_and(|media_kind| {
         allowed_media_kinds
@@ -8007,22 +8376,10 @@ fn recording_normalized_media_kind(value: Option<&str>) -> Option<&'static str> 
     }
 }
 
-fn recording_item_has_collection_signal(item: &DiscoveryItemRecord) -> bool {
-    item.tmdb_collection_id.is_some()
-        || item
-            .tmdb_collection_name
-            .as_deref()
-            .is_some_and(|name| !name.trim().is_empty())
-        || item
-            .relation_types
-            .iter()
-            .chain(item.relation_subtypes.iter())
-            .any(|value| {
-                let value = value.trim().to_ascii_lowercase();
-                value == "tmdb.collection"
-                    || value.contains("collection")
-                    || value.contains("franchise")
-            })
+fn recording_item_shares_collection(item: &DiscoveryItemRecord) -> bool {
+    item.relation_subtypes
+        .iter()
+        .any(|value| DiscoveryRelationSubtype::tmdb_collection_id(value).is_some())
 }
 
 fn recording_canonical_facet_records(
@@ -8238,9 +8595,9 @@ fn discovery_item_record(
         run_id: run_id.to_string(),
         base_generation_id: Some(base_generation_id.to_string()),
         source_run_kind: if run_id == base_generation_id && run_id.starts_with("public") {
-            "public_feed".to_string()
+            DiscoveryItemRunKind::PublicFeed.into()
         } else {
-            "context_snapshot".to_string()
+            DiscoveryItemRunKind::ContextSnapshot.into()
         },
         section_id: section_id.map(str::to_string),
         sort_index: 0,
@@ -8253,7 +8610,8 @@ fn discovery_item_record(
         original_language: None,
         origin_country: None,
         sort_title: Some(display_title.to_string()),
-        year: Some(2026),
+        // A title of the current year belongs in every rail.
+        year: Some(Utc::now().year()),
         poster_path: None,
         poster_url: None,
         background_url: None,
@@ -8279,6 +8637,7 @@ fn discovery_item_record(
         chart_signals: Vec::new(),
         provider_signals: Vec::new(),
         rank_components: Vec::new(),
+        top_reason: None,
         source_count: Some(1),
         edge_count: Some(1),
         relation_count: Some(relation_subtypes.len() as i32),
@@ -8286,15 +8645,15 @@ fn discovery_item_record(
         rank_score: Some(rank_score),
         recommendation_score: Some(rank_score),
         base_rank: Some(0.0),
-        matched_subject_keys: Vec::new(),
+        matched_subjects: Vec::new(),
         matched_subject_titles: Vec::new(),
         matched_subject_count: 0,
         library_provenance,
         tmdb_collection_id: relation_subtypes
-            .contains(&"tmdb.collection")
+            .contains(&"collection:tmdb:123")
             .then(|| "123".to_string()),
         tmdb_collection_name: relation_subtypes
-            .contains(&"tmdb.collection")
+            .contains(&"collection:tmdb:123")
             .then(|| "Example Collection".to_string()),
         owned_in_input,
         studio_slug: None,
@@ -8324,7 +8683,7 @@ fn test_library_scan_completed_event(
 ) -> LibraryScanCompletedEventData {
     LibraryScanCompletedEventData {
         session_id: session_id.to_string(),
-        status: "completed".to_string(),
+        status: scryer_domain::LibraryScanStatus::Completed,
         found_titles,
         title_match_completed: found_titles,
         title_match_total_known: true,
@@ -8362,6 +8721,8 @@ fn test_active_library_scan_run(started_at: chrono::DateTime<Utc>) -> JobRun {
 
 fn test_title(id: &str, name: &str, facet: MediaFacet, external_ids: Vec<(&str, &str)>) -> Title {
     Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: id.to_string(),
         library_id: "library".to_string(),
         name: name.to_string(),
@@ -8462,7 +8823,6 @@ fn test_discovery_title() -> DiscoveryTitle {
         target_key: "tmdb:movie:604".to_string(),
         target_kind: "movie".to_string(),
         resolved: false,
-        resolved_title_id: String::new(),
         display_title: "Another Example Movie".to_string(),
         original_title: String::new(),
         original_language: None,
@@ -8501,6 +8861,7 @@ fn test_discovery_title() -> DiscoveryTitle {
         matched_subject_keys: vec!["tmdb:movie:603".to_string()],
         matched_subject_titles: vec!["The Example Movie".to_string()],
         matched_subject_count: 1,
+        matched_subject_closeness: None,
         tmdb_collection_id: None,
         tmdb_collection_name: String::new(),
         owned_in_input: false,
@@ -8836,8 +9197,10 @@ async fn discovery_reads_with_personalized_disabled_serve_public_rows_only() {
                 include_public: true,
                 include_personalized: true,
                 include_unresolved: true,
-                limit_per_section: 10,
+                // The feed holds one title; a longer rail would be too thin.
+                limit_per_section: 1,
                 filters: DiscoveryHomeFilters::default(),
+                apply_my_hidden_facets: false,
             },
         )
         .await
@@ -8864,6 +9227,7 @@ async fn discovery_reads_with_personalized_disabled_serve_public_rows_only() {
                 include_unresolved: true,
                 limit_per_section: 10,
                 filters: DiscoveryHomeFilters::default(),
+                apply_my_hidden_facets: false,
             },
         )
         .await
@@ -8879,6 +9243,7 @@ async fn discovery_reads_with_personalized_disabled_serve_public_rows_only() {
             include_unresolved: true,
             limit_per_section: 10,
             filters: DiscoveryHomeFilters::default(),
+            apply_my_hidden_facets: false,
         },
     )
     .await
@@ -8919,6 +9284,7 @@ async fn discovery_reads_with_personalized_disabled_serve_public_rows_only() {
             DiscoveryItemDetailQuery {
                 target_key: "tmdb:movie:910002".to_string(),
                 include_unresolved: true,
+                look_up_facet: None,
             },
         )
         .await
@@ -8933,6 +9299,7 @@ async fn discovery_reads_with_personalized_disabled_serve_public_rows_only() {
             DiscoveryItemDetailQuery {
                 target_key: "tmdb:movie:910001".to_string(),
                 include_unresolved: true,
+                look_up_facet: None,
             },
         )
         .await
@@ -9006,7 +9373,7 @@ async fn discovery_sync_fails_an_abandoned_library_scan_session() {
         DomainEventPayload::LibraryScanStarted(LibraryScanStartedEventData {
             session_id: "scan-orphan".to_string(),
             library_id: Some("library".to_string()),
-            mode: "full".to_string(),
+            mode: scryer_domain::LibraryScanMode::Full,
         }),
     );
     started.occurred_at = abandoned_at;
@@ -9022,7 +9389,7 @@ async fn discovery_sync_fails_an_abandoned_library_scan_session() {
         DomainEventPayload::LibraryScanStarted(LibraryScanStartedEventData {
             session_id: "scan-done".to_string(),
             library_id: Some("library".to_string()),
-            mode: "full".to_string(),
+            mode: scryer_domain::LibraryScanMode::Full,
         }),
     );
     finished_start.occurred_at = abandoned_at;
@@ -9163,6 +9530,7 @@ fn watchlist_home_query() -> DiscoveryHomeQuery {
         include_unresolved: true,
         limit_per_section: 10,
         filters: DiscoveryHomeFilters::default(),
+        apply_my_hidden_facets: false,
     }
 }
 
@@ -9319,6 +9687,7 @@ async fn discovery_home_shows_each_viewer_only_their_own_watchlist() {
     let detail_query = |target_key: &str| DiscoveryItemDetailQuery {
         target_key: target_key.to_string(),
         include_unresolved: true,
+        look_up_facet: None,
     };
     let row_card = app
         .discovery_item_detail(&first_viewer, detail_query("tmdb:movie:7999"))
@@ -9498,7 +9867,7 @@ async fn discovery_home_watchlist_claims_its_titles_from_the_library_rails() {
             false,
             true,
         );
-        item.matched_subject_keys = vec!["tmdb:movie:8000".to_string()];
+        item.matched_subjects = vec![DiscoveryMatchedSubject::unmeasured("tmdb:movie:8000")];
         item.library_provenance = vec![DiscoveryItemLibraryProvenanceRecord {
             subject_key: "tmdb:movie:8000".to_string(),
             title_id: Some("watchlist-claims-library-title".to_string()),
@@ -9512,6 +9881,7 @@ async fn discovery_home_watchlist_claims_its_titles_from_the_library_rails() {
         include_unresolved: true,
         limit_per_section: 10,
         filters: DiscoveryHomeFilters::default(),
+        apply_my_hidden_facets: false,
     };
 
     let before = app
@@ -9720,7 +10090,7 @@ async fn discovery_section_fixture_with_lists(
             false,
             true,
         );
-        item.matched_subject_keys = vec!["tmdb:movie:9000".to_string()];
+        item.matched_subjects = vec![DiscoveryMatchedSubject::unmeasured("tmdb:movie:9000")];
         item.library_provenance = vec![DiscoveryItemLibraryProvenanceRecord {
             subject_key: "tmdb:movie:9000".to_string(),
             title_id: Some("section-library-title".to_string()),
@@ -9808,6 +10178,7 @@ async fn discovery_section_pages_start_with_the_home_rail_and_never_repeat() {
                 include_unresolved: true,
                 limit_per_section: 25,
                 filters: DiscoveryHomeFilters::default(),
+                apply_my_hidden_facets: false,
             },
         )
         .await
@@ -9884,7 +10255,7 @@ async fn discovery_browse_includes_public_and_weak_candidates_without_rail_limit
         let mut items = fixture.discovery.items.lock().await;
         for item in items.iter_mut() {
             item.matched_subject_count = 0;
-            item.matched_subject_keys.clear();
+            item.matched_subjects.clear();
             item.rank_score = None;
             item.base_rank = None;
             item.rating = None;
@@ -9900,7 +10271,7 @@ async fn discovery_browse_includes_public_and_weak_candidates_without_rail_limit
         public.target_key = "tmdb:movie:80000".into();
         public.run_id = "section-public".into();
         public.base_generation_id = Some("section-public".into());
-        public.source_run_kind = "public_feed".into();
+        public.source_run_kind = DiscoveryItemRunKind::PublicFeed.into();
         public.library_provenance.clear();
         let mut duplicate = public.clone();
         duplicate.id = "public-duplicate".into();
@@ -9993,6 +10364,7 @@ async fn discovery_browse_includes_public_and_weak_candidates_without_rail_limit
                 include_unresolved: true,
                 limit_per_section: 25,
                 filters: DiscoveryHomeFilters::default(),
+                apply_my_hidden_facets: false,
             },
         )
         .await
@@ -10040,6 +10412,7 @@ async fn discovery_browse_labels_open_a_section_of_every_matching_pool_title() {
                 include_unresolved: true,
                 limit_per_section: 25,
                 filters: DiscoveryHomeFilters::default(),
+                apply_my_hidden_facets: false,
             },
         )
         .await
@@ -10248,12 +10621,9 @@ async fn discovery_public_section_page_folds_its_merged_source() {
         .expect("public section should load");
     assert_eq!(first.total_count, 60);
     assert_eq!(first.items.len(), 40);
-    // Page one is the folded rail the dashboard shows: each rail's window
-    // of 25, target first, then what is left of each.
-    let expected = (30_000..30_025)
-        .chain(31_000..31_025)
-        .chain(30_025..30_030)
-        .chain(31_025..31_030)
+    // The folded rail lists its target, then its source.
+    let expected = (30_000..30_030)
+        .chain(31_000..31_030)
         .map(|id| format!("tmdb:movie:{id}"))
         .collect::<Vec<_>>();
     assert_eq!(
@@ -10358,6 +10728,7 @@ async fn discovery_public_section_pages_leave_out_the_home_hero() {
                 include_unresolved: true,
                 limit_per_section: 25,
                 filters: DiscoveryHomeFilters::default(),
+                apply_my_hidden_facets: false,
             },
         )
         .await
@@ -10368,8 +10739,8 @@ async fn discovery_public_section_pages_leave_out_the_home_hero() {
         .map(|item| item.target_key.clone())
         .expect("the home selects a hero");
     assert_eq!(hero_key, "tmdb:movie:33000");
-    // The dashboard shows the hero once, in the hero slot, and the rail
-    // starts with the next title.
+    // The home shows the hero once, in the hero slot, and the rail starts
+    // with the next title and is still full.
     let rendered_rail = home
         .public_sections
         .iter()
@@ -10378,7 +10749,6 @@ async fn discovery_public_section_pages_leave_out_the_home_hero() {
         .items
         .iter()
         .map(|item| item.target_key.clone())
-        .filter(|key| *key != hero_key)
         .collect::<Vec<_>>();
 
     let (pages, total_count) = discovery_section_pages_for(&app, &viewer, |offset| {
@@ -10386,7 +10756,7 @@ async fn discovery_public_section_pages_leave_out_the_home_hero() {
     })
     .await;
     let listed = pages.into_iter().flatten().collect::<Vec<_>>();
-    assert_eq!(rendered_rail.len(), 24);
+    assert_eq!(rendered_rail.len(), 25);
     assert_eq!(listed[..rendered_rail.len()], rendered_rail[..]);
     assert_eq!(total_count, 29, "the hero is not counted in the section");
     assert_eq!(listed.len(), 29);
@@ -10447,9 +10817,9 @@ async fn discovery_top_rated_section_skips_titles_earlier_rails_showed() {
     }
     discovery.items.lock().await.extend(items);
 
-    // Top Rated takes the ten popular titles and fifteen more; the dashboard
-    // reads the popular rail first, so Top Rated shows only the fifteen, and
-    // its section continues with the rest of the ranking.
+    // The popular rail is read first and keeps its ten titles, so Top Rated
+    // starts after them and its section continues with the rest of the
+    // ranking.
     let expected = (41_000..41_030)
         .map(|id| format!("tmdb:movie:{id}"))
         .collect::<Vec<_>>();
@@ -10483,6 +10853,126 @@ async fn discovery_top_rated_section_skips_titles_earlier_rails_showed() {
             .collect::<Vec<_>>(),
         expected[15..]
     );
+}
+
+#[tokio::test]
+async fn discovery_home_public_rails_are_disjoint_full_and_continued_by_their_sections() {
+    let gateway = Arc::new(SnapshotMetadataGateway::default());
+    let (app, _admin, titles) = bootstrap_with_metadata_gateway_and_titles(gateway);
+    let discovery = Arc::new(RecordingDiscoveryRepository::default());
+    let app = app.with_test_overrides(|builder| builder.with_discovery_store(discovery.clone()));
+    let movie_library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    let viewer = library_permission_user(
+        "discovery-full-rails",
+        &movie_library_id,
+        &[
+            scryer_domain::LibraryPermission::View,
+            scryer_domain::LibraryPermission::Request,
+        ],
+    );
+    let mut owned = test_title(
+        "owned-emberfall",
+        "Emberfall 12",
+        MediaFacet::Movie,
+        vec![("tmdb_movie", "50012")],
+    );
+    owned.library_id = movie_library_id.clone();
+    titles.store.lock().await.push(owned);
+    *discovery.state.lock().await = Some(DiscoverySyncStateRecord {
+        last_public_feed_generation_id: Some("public-full".to_string()),
+        updated_at: Utc.timestamp_opt(3_000, 0).unwrap(),
+        ..DiscoverySyncStateRecord::default()
+    });
+    discovery.sections.lock().await.extend([
+        discovery_section_record("public-full", "movies", "POPULAR_MOVIES", "public"),
+        discovery_section_record("public-full", "streaming", "NEW_ON_STREAMING", "public"),
+    ]);
+    // Every streaming title is also a popular one, in the same order.
+    let mut items = Vec::new();
+    for (section_id, count) in [("movies", 40), ("streaming", 15)] {
+        for index in 0..count {
+            items.push(discovery_item_record(
+                "public-full",
+                "public-full",
+                Some(section_id),
+                &format!("tmdb:movie:{}", 50_000 + index),
+                &format!("Emberfall {index}"),
+                "movie",
+                100.0 - index as f64,
+                &["Drama"],
+                &[],
+                false,
+                true,
+            ));
+        }
+    }
+    discovery.items.lock().await.extend(items);
+
+    let home = app
+        .discovery_home(
+            &viewer,
+            DiscoveryHomeQuery {
+                limit_per_section: 10,
+                ..DiscoveryHomeQuery::default()
+            },
+        )
+        .await
+        .expect("home should load");
+    let rails = home
+        .public_sections
+        .iter()
+        .map(|section| {
+            (
+                section.section_id.as_str(),
+                section
+                    .items
+                    .iter()
+                    .map(|item| item.target_key.clone())
+                    .collect::<Vec<_>>(),
+            )
+        })
+        .collect::<Vec<_>>();
+    let keys = |ids: std::ops::Range<usize>| {
+        ids.filter(|id| *id != 50_012)
+            .map(|id| format!("tmdb:movie:{id}"))
+            .collect::<Vec<_>>()
+    };
+    // The owned title is in no rail and leaves no gap in the one that lists
+    // it.
+    assert_eq!(
+        rails,
+        [
+            ("streaming", keys(50_000..50_010)),
+            ("movies", keys(50_010..50_021)),
+            ("top_rated", keys(50_021..50_031)),
+        ]
+    );
+
+    for section in &home.public_sections {
+        let (pages, total_count) = discovery_section_pages_for(&app, &viewer, |offset| {
+            discovery_section_items_query(&section.section_id, 10, offset, 10)
+        })
+        .await;
+        assert_eq!(
+            pages.first(),
+            rails
+                .iter()
+                .find(|(section_id, _)| *section_id == section.section_id)
+                .map(|(_, keys)| keys),
+            "the first page of {} is the home rail",
+            section.section_id
+        );
+        assert_eq!(total_count, section.total_count);
+        let listed = pages.into_iter().flatten().collect::<Vec<_>>();
+        assert_eq!(listed.len() as i64, total_count);
+        assert_eq!(
+            listed.iter().collect::<HashSet<_>>().len(),
+            listed.len(),
+            "no title repeats across the pages of {}",
+            section.section_id
+        );
+        assert!(!listed.contains(&"tmdb:movie:50012".to_string()));
+    }
 }
 
 #[tokio::test]
@@ -10549,6 +11039,7 @@ async fn discovery_watchlist_section_pages_the_rail_and_no_reason_rail_repeats_i
                 include_unresolved: true,
                 limit_per_section: 25,
                 filters: DiscoveryHomeFilters::default(),
+                apply_my_hidden_facets: false,
             },
         )
         .await

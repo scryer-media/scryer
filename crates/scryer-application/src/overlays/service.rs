@@ -27,6 +27,7 @@ use super::ports::{
 };
 use super::push::{JellyfinPush, PosterPushCounts, PushTitle};
 use super::reasons;
+use crate::host_tier::{HostTier, host_tier};
 use crate::{
     AppError, AppResult, AppUseCase, ImageProxyKind, ImageProxyOwnerType, ImageProxySourceRecord,
     MediaServerConnectionRepository,
@@ -47,9 +48,15 @@ pub(super) fn renders_in_flight(cores: usize) -> usize {
 const SAVE_FLUSH_TITLES: usize = 50;
 /// Longest a finished render waits to be recorded while a page draws.
 const SAVE_FLUSH_INTERVAL: std::time::Duration = std::time::Duration::from_secs(30);
-/// Fitted posters kept from a page's renders for its push, about 6 MB each.
-/// A copy past the bound is composed again from the original.
-const MAX_HELD_PUSH_BASES: usize = 16;
+/// Fitted posters kept from a page's renders for its push on a host of
+/// `tier`, about 6 MB each: two on a small host, one push chunk's on a
+/// standard one. A copy past the bound is composed again from the original.
+pub(super) fn max_held_push_bases(tier: HostTier) -> usize {
+    match tier {
+        HostTier::Small => 2,
+        HostTier::Standard => super::push::PUSH_CHUNK_TITLES,
+    }
+}
 /// Titles a pass over titles alone is asked for, past which a library-wide
 /// pass is asked instead.
 const MAX_PASS_TITLES: usize = 10_000;
@@ -62,7 +69,7 @@ pub struct OverlayPass {
     /// Facets turned off for the instance. Their titles are drawn and
     /// pushed nothing new and show no countdown: a countdown Scryer drew
     /// comes off once and pushed copies are restored.
-    pub excluded_facets: Vec<String>,
+    pub excluded_facets: Vec<MediaFacet>,
     /// Where countdown dates come from. `None` when no lifecycle rule shows
     /// dates on posters or lifecycle is off: no date is read and no title
     /// carries a countdown, so badges drawn earlier come off.
@@ -451,13 +458,19 @@ impl AppPosterOverlayServices {
         library_id: &str,
         pass: &OverlayPass,
     ) -> AppResult<PosterOverlayPassSummary> {
-        let enabled = self
+        let library = self
             .repository
             .list_library_configs()
             .await?
-            .iter()
-            .any(|library| library.library_id == library_id && library.enabled);
-        if !enabled {
+            .into_iter()
+            .find(|library| library.library_id == library_id);
+        if library
+            .as_ref()
+            .is_some_and(|library| library.facet.is_err())
+        {
+            return Ok(PosterOverlayPassSummary::default());
+        }
+        if !library.is_some_and(|library| library.enabled) {
             let mut summary = self
                 .process_without_overlays(Some(library_id), pass)
                 .await?;
@@ -803,6 +816,7 @@ impl AppPosterOverlayServices {
         let mut retired = Vec::new();
         let mut retired_copies = Vec::new();
         let mut held_bases = 0;
+        let max_held_bases = max_held_push_bases(host_tier());
         let mut outcomes = Vec::with_capacity(title_ids.len());
         let mut last_flush = std::time::Instant::now();
         while let Some(work) = works.next().await {
@@ -834,7 +848,7 @@ impl AppPosterOverlayServices {
             if let Some(push_key) = work.push_key {
                 // Held only up to a bound; a copy past it is composed again
                 // from the original.
-                let base = work.push_base.filter(|_| held_bases < MAX_HELD_PUSH_BASES);
+                let base = work.push_base.filter(|_| held_bases < max_held_bases);
                 held_bases += usize::from(base.is_some());
                 current.push((work.title_id.clone(), push_key, work.rerendered, base));
             }
@@ -1050,11 +1064,15 @@ impl AppPosterOverlayServices {
             engine.remove_master(title_id).await?;
             return Ok(TitleWork::new(title_id, PosterOverlayOutcome::Removed));
         };
-        let frozen = inputs.facet.as_deref().is_some_and(|facet| {
-            page.excluded_facets
-                .iter()
-                .any(|excluded| excluded == facet)
-        });
+        if inputs.facet_unreadable {
+            // Nothing is known of what the title is: nothing is drawn or
+            // pushed for it, and what it shows stays as it is.
+            return Ok(TitleWork::new(title_id, PosterOverlayOutcome::Skipped));
+        }
+        let frozen = inputs
+            .facet
+            .as_ref()
+            .is_some_and(|facet| page.excluded_facets.contains(facet));
         if !frozen {
             return self
                 .draw_title(
@@ -1154,7 +1172,7 @@ impl AppPosterOverlayServices {
         let flag_changed = state.countdown_only != countdown_only;
         state.countdown_only = countdown_only;
         let version = template_version(template_svg);
-        let fields = inputs.fields();
+        let fields = inputs.fields().for_template(template_svg);
         // Scryer's own copies are the pushed copy's twins: drawn from the same
         // values, the countdown included, and keyed alike, so a new day or a
         // date that comes or goes draws them again.
@@ -1225,7 +1243,8 @@ impl AppPosterOverlayServices {
         }
 
         let values = fields.template_values();
-        let fields_json = serde_json::to_string(&values).ok();
+        // Stored for display only; never compared as text.
+        let fields_json = scryer_codec::json::to_string(&values).ok();
         let mut rendered = engine
             .render(PosterOverlayRenderRequest {
                 original,
@@ -1464,7 +1483,7 @@ impl AppPosterOverlayServices {
             .map(str::trim)
             .filter(|facet| !facet.is_empty());
         if let Some(facet) = facet
-            && !matches!(facet, "series" | "anime")
+            && !crate::facet_definition_by_id(facet).is_some_and(|facet| facet.has_episodes)
         {
             return Err(AppError::validation_refused(
                 reasons::PREVIEW_FACET_UNKNOWN,
@@ -1742,7 +1761,7 @@ impl AppPosterOverlayServices {
 #[derive(Clone, Copy)]
 struct PageRender<'a> {
     /// The facets turned off for the instance.
-    excluded_facets: &'a [String],
+    excluded_facets: &'a [MediaFacet],
     /// Whether a poster drawn again is kept, fitted, for the push that
     /// follows.
     keep_push_base: bool,
@@ -1824,7 +1843,7 @@ pub(crate) enum PosterOverlayOutcome {
     },
     Unchanged,
     /// The title's library does not have overlays enabled, or its facet is
-    /// turned off.
+    /// turned off or cannot be read.
     Skipped,
     /// The title has no poster artwork to draw on yet.
     NoArtwork,
@@ -1977,12 +1996,7 @@ pub fn master_episode_for_proxy_source(source: &ImageProxySourceRecord) -> Optio
 /// Whether a library of this facet can switch episode overlays on: only
 /// facets with episodes can.
 pub fn episode_overlays_offered(facet: &MediaFacet) -> bool {
-    matches!(facet, MediaFacet::Series | MediaFacet::Anime)
-}
-
-/// Whether a library of the stored `facet` takes episode overlays.
-fn episode_overlays_offered_for(facet: &str) -> bool {
-    MediaFacet::parse(facet).is_some_and(|facet| episode_overlays_offered(&facet))
+    crate::facet_definition(facet).has_episodes
 }
 
 /// The refusal for a template chosen where a template of `wanted` shape
@@ -2089,13 +2103,8 @@ impl AppUseCase {
 
     /// Facets turned off for the instance, whose titles overlay passes leave
     /// alone. Read once per pass.
-    pub(crate) async fn overlay_excluded_facets(&self) -> AppResult<Vec<String>> {
-        Ok(self
-            .disabled_facets()
-            .await?
-            .iter()
-            .map(|facet| facet.as_str().to_string())
-            .collect())
+    pub(crate) async fn overlay_excluded_facets(&self) -> AppResult<Vec<MediaFacet>> {
+        Ok(self.disabled_facets().await?.to_vec())
     }
 
     // ── Queries and mutations ──────────────────────────────────────────────
@@ -2294,16 +2303,23 @@ impl AppUseCase {
         };
         // A facet turned off for the instance is frozen: its overlays can be
         // switched off, but not on.
-        if enabled
-            && !library.enabled
-            && let Some(facet) = MediaFacet::parse(&library.facet)
-        {
-            self.ensure_facet_enabled(&facet, "poster overlays").await?;
+        if enabled && !library.enabled {
+            // Nothing is done for a library whose facet cannot be read.
+            let Ok(facet) = &library.facet else {
+                return Err(AppError::NotFoundReason {
+                    message: format!("library {library_id}"),
+                    reason: reasons::LIBRARY_NOT_FOUND,
+                });
+            };
+            self.ensure_facet_enabled(facet, "poster overlays").await?;
         }
         let episodes_enabled = episodes_enabled.unwrap_or(library.episodes_enabled);
         if episodes_enabled && !library.episodes_enabled {
-            let facet = MediaFacet::parse(&library.facet)
-                .filter(episode_overlays_offered)
+            let facet = library
+                .facet
+                .as_ref()
+                .ok()
+                .filter(|facet| episode_overlays_offered(facet))
                 .ok_or_else(|| {
                     AppError::validation_refused(
                         reasons::EPISODE_OVERLAYS_FACET_UNSUPPORTED,
@@ -2313,8 +2329,7 @@ impl AppUseCase {
                         ),
                     )
                 })?;
-            self.ensure_facet_enabled(&facet, "episode overlays")
-                .await?;
+            self.ensure_facet_enabled(facet, "episode overlays").await?;
         }
         // A default template is chosen by choosing none, so a library row
         // never names one.
@@ -2328,7 +2343,7 @@ impl AppUseCase {
             .map(|chosen| chosen.filter(|id| *id != super::DEFAULT_EPISODE_TEMPLATE_ID))
             .filter(|chosen| *chosen != library.episode_template_id.as_deref());
         if let Some(Some(chosen)) = episode_template_id {
-            if !episode_overlays_offered_for(&library.facet) {
+            if !library.facet.as_ref().is_ok_and(episode_overlays_offered) {
                 return Err(AppError::validation_refused(
                     reasons::EPISODE_OVERLAYS_FACET_UNSUPPORTED,
                     format!(
@@ -2541,7 +2556,7 @@ impl AppUseCase {
             .await?;
         let overlays = self.require_poster_overlays()?;
         overlays.engine.validate_template(svg)?;
-        let fields = OverlayFields::from_sample(sample)?;
+        let fields = with_sample_video(OverlayFields::from_sample(sample)?);
         if choice.shape == OverlayTemplateShape::Episode {
             return overlays.preview_episode_template(svg, fields, choice).await;
         }
@@ -2552,7 +2567,7 @@ impl AppUseCase {
             .map(str::trim)
             .filter(|facet| !facet.is_empty());
         if let Some(facet) = facet
-            && !matches!(facet, "movie" | "series" | "anime")
+            && crate::facet_definition_by_id(facet).is_none()
         {
             return Err(AppError::validation_refused(
                 reasons::PREVIEW_FACET_UNKNOWN,
@@ -2589,18 +2604,21 @@ impl AppUseCase {
         let layer_only = poster
             .as_ref()
             .is_some_and(|poster| poster.poster_url.is_some());
-        // Ratings come from the title behind the preview, so a ratings badge
-        // shows real scores; the placeholder poster gets sample ones.
-        let ratings = match &poster {
+        // Ratings and title facts come from the title behind the preview, so
+        // a badge shows real values; the placeholder poster gets sample ones.
+        let (ratings, title_facts) = match &poster {
             Some(poster) => overlays
                 .repository
                 .load_inputs(&poster.title_id)
                 .await?
-                .map(|inputs| inputs.ratings)
+                .map(|inputs| (inputs.ratings, inputs.title_facts))
                 .unwrap_or_default(),
-            None => sample_ratings(),
+            None => (sample_ratings(), sample_title_facts()),
         };
-        let values = fields.with_ratings(&ratings).template_values();
+        let values = fields
+            .with_ratings(&ratings)
+            .with_title_facts(&title_facts)
+            .template_values();
         let countdown_svg = overlays
             .countdown_of_style(OverlayTemplateShape::Poster, choice.countdown_style)
             .await?;
@@ -2636,11 +2654,14 @@ impl AppUseCase {
         if templates.is_empty() {
             return Ok(Vec::new());
         }
-        let fields = OverlayFields::from_sample(sample)?;
-        // As the editor draws them on the placeholder: sample ratings on a
-        // poster, none on an episode.
+        let fields = with_sample_video(OverlayFields::from_sample(sample)?);
+        // As the editor draws them on the placeholder: sample ratings and
+        // title facts on a poster, none on an episode.
         let episode_values = fields.template_values();
-        let poster_values = fields.with_ratings(&sample_ratings()).template_values();
+        let poster_values = fields
+            .with_ratings(&sample_ratings())
+            .with_title_facts(&sample_title_facts())
+            .template_values();
         let requests = templates
             .iter()
             .map(|template| PosterOverlayThumbnailRequest {
@@ -2802,10 +2823,7 @@ impl AppUseCase {
     pub(crate) async fn overlay_pass(&self) -> AppResult<OverlayPass> {
         let overlays = self.require_poster_overlays()?;
         let disabled_facets = self.disabled_facets().await?;
-        let excluded_facets = disabled_facets
-            .iter()
-            .map(|facet| facet.as_str().to_string())
-            .collect();
+        let excluded_facets = disabled_facets.to_vec();
         let settings = overlays.repository.get_settings().await?;
         let shows_dates = self
             .settings_show_lifecycle_deletion_dates(&settings)
@@ -2843,6 +2861,50 @@ fn template_not_found(template_id: &str) -> AppError {
         message: format!("overlay template {template_id}"),
         reason: reasons::TEMPLATE_NOT_FOUND,
     }
+}
+
+/// Title facts for previewing on the placeholder poster.
+fn sample_title_facts() -> super::OverlayTitleFacts {
+    let mut facts = super::OverlayTitleFacts {
+        network: super::OverlayName::from_name("HBO"),
+        studio: super::OverlayName::from_name("A24"),
+        original_language: super::overlay_code("en"),
+        country: super::overlay_code("us"),
+        ..super::OverlayTitleFacts::default()
+    };
+    for (country, certification) in [
+        ("US", "R"),
+        ("GB", "15"),
+        ("CA", "14A"),
+        ("AU", "MA15+"),
+        ("NZ", "R16"),
+        ("DE", "16"),
+        ("FR", "12"),
+        ("NL", "16"),
+        ("ES", "16"),
+        ("IT", "14"),
+        ("BR", "16"),
+        ("JP", "PG12"),
+        ("KR", "15"),
+    ] {
+        facts.add_certification(country, certification);
+    }
+    facts.add_user_tag("favorite");
+    facts.add_list("Top 250");
+    facts
+}
+
+/// Video facts a preview sample does not set, filled with common ones so a
+/// badge showing them can be judged.
+fn with_sample_video(mut fields: OverlayFields) -> OverlayFields {
+    fields.bit_depth = fields.bit_depth.or(Some(10));
+    fields.frame_rate = fields
+        .frame_rate
+        .or(Some(super::OverlayFrameRate::Fps23976));
+    fields.aspect_ratio = fields
+        .aspect_ratio
+        .or(Some(super::OverlayAspectRatio::Ratio239));
+    fields
 }
 
 /// Scores for previewing a ratings badge when no library poster is available.

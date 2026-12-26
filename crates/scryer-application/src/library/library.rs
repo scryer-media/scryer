@@ -113,8 +113,7 @@ pub(crate) use scan_title_files::{
 };
 use scan_title_files::{
     TitleScanLayoutSummary, classify_title_scan_layout, file_source_snapshot_and_volume_from_path,
-    merge_title_scan_option_tags, title_media_file_matches_snapshot,
-    title_media_file_quick_proof_changed,
+    title_media_file_matches_snapshot, title_media_file_quick_proof_changed,
 };
 use scan_title_finalize::finalize_movie_scan_file;
 pub(crate) use scan_title_finalize::{ScannedEpisodeCompletions, finalize_title_scan_file};
@@ -524,7 +523,7 @@ pub(crate) fn normalize_library_root_drafts(
         let key = normalize_library_root_path(&root.path);
         if !seen.insert(key) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::ROOT_DUPLICATED,
+                crate::LibraryReason::RootDuplicated,
                 "library roots must be unique within a library",
             ));
         }
@@ -534,7 +533,7 @@ pub(crate) fn normalize_library_root_drafts(
             && !seen_ids.insert(id.to_string())
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::ROOT_ID_DUPLICATED,
+                crate::LibraryReason::RootIdDuplicated,
                 format!("library root id '{id}' is listed more than once"),
             ));
         }
@@ -595,7 +594,7 @@ fn refuse_unacknowledged_root_removals(
     }
     if !mismatched.is_empty() {
         return Err(AppError::validation_refused_with_facts(
-            crate::error_reasons::library::ROOT_REMOVAL_MISMATCH,
+            crate::LibraryReason::RootRemovalMismatch,
             "the roots listed as removed are not the roots this edit drops",
             vec![crate::RefusalFact::list(
                 crate::error_reasons::library::ROOT_REMOVAL_MISMATCHED_IDS_FACT,
@@ -614,7 +613,7 @@ fn refuse_unacknowledged_root_removals(
         .collect::<Vec<_>>();
     if !unacknowledged.is_empty() {
         return Err(AppError::validation_refused_with_facts(
-            crate::error_reasons::library::ROOT_REMOVAL_NOT_ACKNOWLEDGED,
+            crate::LibraryReason::RootRemovalNotAcknowledged,
             "this edit removes library roots it does not list as removed",
             vec![
                 crate::RefusalFact::list(
@@ -655,7 +654,7 @@ fn refuse_stored_roots_without_ids(
         }
         if stored_paths.contains(&normalize_library_root_path(&draft.path)) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::ROOT_ID_REQUIRED,
+                crate::LibraryReason::RootIdRequired,
                 format!(
                     "library root '{}' is already configured; send its id to keep it",
                     draft.path
@@ -715,9 +714,26 @@ impl AppUseCase {
         if let Some((path, library_names)) = conflicts.into_iter().next() {
             let libraries = library_names.join(", ");
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::ROOT_ALREADY_ASSIGNED,
+                crate::LibraryReason::RootAlreadyAssigned,
                 format!("library root '{path}' is already used by {libraries}"),
             ));
+        }
+        let current_paths = roots
+            .iter()
+            .map(|root| (normalize_library_root_path(&root.path), root.path.as_str()))
+            .filter(|(normalized, _)| !normalized.is_empty())
+            .collect::<HashMap<_, _>>();
+        for library in self.services.catalog.libraries.list_unreadable().await? {
+            if let Some(path) = library
+                .root_paths
+                .iter()
+                .find_map(|path| current_paths.get(&normalize_library_root_path(path)))
+            {
+                return Err(AppError::validation_refused(
+                    crate::LibraryReason::RootAlreadyAssigned,
+                    format!("library root '{path}' is already used by {}", library.name),
+                ));
+            }
         }
         Ok(())
     }
@@ -738,7 +754,7 @@ impl AppUseCase {
             .await
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::ROOT_CANNOT_USED,
+                crate::LibraryReason::RootCannotUsed,
                 format!("library root '{path}' cannot be used: {reason}"),
             ));
         }
@@ -804,7 +820,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::library::RESOURCE_NOT_FOUND,
+                    crate::LibraryReason::ResourceNotFound,
                     format!("library {library_id}"),
                 )
             })?;
@@ -818,7 +834,7 @@ impl AppUseCase {
             .await?
         {
             return Err(AppError::not_found_reason(
-                crate::error_reasons::library::RESOURCE_NOT_FOUND,
+                crate::LibraryReason::ResourceNotFound,
                 format!("library {library_id}"),
             ));
         }
@@ -848,7 +864,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::library::RESOURCE_NOT_FOUND,
+                    crate::LibraryReason::ResourceNotFound,
                     format!("library {library_id}"),
                 )
             })
@@ -867,14 +883,14 @@ impl AppUseCase {
         let name = name.trim().to_string();
         if name.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::NAME_REQUIRED,
+                crate::LibraryReason::NameRequired,
                 "library name is required",
             ));
         }
         let roots = normalize_library_root_drafts(roots)?;
         if roots.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::ROOT_REQUIRED,
+                crate::LibraryReason::RootRequired,
                 "libraries require at least one root folder",
             ));
         }
@@ -914,7 +930,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::library::RESOURCE_NOT_FOUND,
+                    crate::LibraryReason::ResourceNotFound,
                     format!("library {}", library.id),
                 )
             })
@@ -955,7 +971,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::library::RESOURCE_NOT_FOUND,
+                    crate::LibraryReason::ResourceNotFound,
                     format!("library {library_id}"),
                 )
             })?;
@@ -990,7 +1006,7 @@ impl AppUseCase {
         };
         if roots_were_provided && roots.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::ROOT_REQUIRED,
+                crate::LibraryReason::RootRequired,
                 "libraries require at least one root folder",
             ));
         }
@@ -1025,6 +1041,10 @@ impl AppUseCase {
         };
         self.refuse_taken_library_slug(&existing.facet, Some(&existing.id), &slug)
             .await?;
+        if !dropped_root_ids.is_empty() {
+            self.refuse_removal_over_unreadable_titles(&existing.id, Some(&dropped_root_ids))
+                .await?;
+        }
         // Every check above runs before anything is removed. A root dropped
         // from the list takes the titles under it out of the catalog; their
         // files stay where they are. The store still refuses a removal that
@@ -1082,7 +1102,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::library::RESOURCE_NOT_FOUND,
+                    crate::LibraryReason::ResourceNotFound,
                     format!("library {}", library.id),
                 )
             })?;
@@ -1104,7 +1124,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::library::RESOURCE_NOT_FOUND,
+                    crate::LibraryReason::ResourceNotFound,
                     format!("library {library_id}"),
                 )
             })?;
@@ -1112,7 +1132,7 @@ impl AppUseCase {
             .await?;
         if library.is_default {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::DEFAULT_LIBRARIES_CANNOT_DELETED,
+                crate::LibraryReason::DefaultLibrariesCannotDeleted,
                 "default libraries cannot be deleted",
             ));
         }
@@ -1122,7 +1142,39 @@ impl AppUseCase {
             &library.id,
         )
         .await?;
+        self.refuse_removal_over_unreadable_titles(&library.id, None)
+            .await?;
         Ok(library)
+    }
+
+    /// Refuses to remove a library, or the roots `root_ids` names, while it
+    /// holds a title whose facet cannot be read. No title read returns such a
+    /// title, so the removal would leave it naming a library or root that is
+    /// gone.
+    async fn refuse_removal_over_unreadable_titles(
+        &self,
+        library_id: &str,
+        root_ids: Option<&[String]>,
+    ) -> AppResult<()> {
+        let held = self
+            .services
+            .catalog
+            .libraries
+            .unreadable_title_counts_by_root(library_id)
+            .await?
+            .into_iter()
+            .filter(|(root_id, _)| root_ids.is_none_or(|root_ids| root_ids.contains(root_id)))
+            .map(|(_, count)| count)
+            .sum::<i64>();
+        if held == 0 {
+            return Ok(());
+        }
+        Err(AppError::validation_refused(
+            crate::error_reasons::library::HeldLibraryReason::UnreadableTitles.as_str(),
+            format!(
+                "{held} title(s) in this library or root have a media type this version of Scryer cannot read, so it cannot be removed"
+            ),
+        ))
     }
 
     /// Everything a library delete changes, in order, once it is admitted.
@@ -1220,7 +1272,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::library::DELETION_ALREADY_RUNNING,
+                    crate::LibraryReason::DeletionAlreadyRunning,
                     format!("library {} is already being deleted", library.id),
                 )
             })?;
@@ -1237,7 +1289,7 @@ impl AppUseCase {
                 .operation_type(format!("library_deletion:{}", library.id))
                 .owner(Some(actor.id.clone()))
                 .progress_json(
-                    serde_json::to_string(&LibraryDeletionProgress {
+                    scryer_codec::json::to_string(&LibraryDeletionProgress {
                         status: JobRunStatus::Running.as_str(),
                         phase: LIBRARY_DELETION_PHASE_QUEUED,
                         library_id: &library.id,
@@ -1294,7 +1346,7 @@ impl AppUseCase {
             ),
         };
         run.status = status;
-        run.progress_json = serde_json::to_string(&LibraryDeletionProgress {
+        run.progress_json = scryer_codec::json::to_string(&LibraryDeletionProgress {
             status: status.as_str(),
             phase: LIBRARY_DELETION_PHASE_COMPLETED,
             library_id: &library.id,
@@ -1305,7 +1357,7 @@ impl AppUseCase {
                 // How far it got is in the last progress written.
                 run.progress_json
                     .as_deref()
-                    .and_then(|json| serde_json::from_str::<serde_json::Value>(json).ok())
+                    .and_then(|json| scryer_codec::json::from_str::<serde_json::Value>(json).ok())
                     .and_then(|value| value["processed"].as_u64())
                     .map_or_default(|value| value as usize)
             },
@@ -1366,7 +1418,7 @@ impl AppUseCase {
         phase: &'static str,
         processed: usize,
     ) {
-        tracker.run.progress_json = serde_json::to_string(&LibraryDeletionProgress {
+        tracker.run.progress_json = scryer_codec::json::to_string(&LibraryDeletionProgress {
             status: JobRunStatus::Running.as_str(),
             phase,
             library_id: &tracker.library_id,
@@ -1441,7 +1493,7 @@ impl AppUseCase {
             });
         if taken {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::NAME_TAKEN,
+                crate::LibraryReason::NameTaken,
                 "another library already uses this name",
             ));
         }
@@ -1574,7 +1626,7 @@ impl AppUseCase {
         for title in &titles {
             if self.title_is_being_deleted(&title.id) {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::ROOT_TITLES_BUSY,
+                    crate::LibraryReason::RootTitlesBusy,
                     format!(
                         "title '{}' under a removed root is already being deleted",
                         title.name
@@ -1588,10 +1640,9 @@ impl AppUseCase {
                 )
                 .await
                 .map_err(|error| match error {
-                    AppError::LocationOperationBusy(message) => AppError::validation_refused(
-                        crate::error_reasons::library::ROOT_TITLES_BUSY,
-                        message,
-                    ),
+                    AppError::LocationOperationBusy(message) => {
+                        AppError::validation_refused(crate::LibraryReason::RootTitlesBusy, message)
+                    }
                     other => other,
                 })?;
             _location_guards.push(guard);
@@ -1659,7 +1710,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::library::SCAN_SESSION_NOT_FOUND,
+                    crate::LibraryReason::ScanSessionNotFound,
                     format!("library scan session {session_id}"),
                 )
             })?;
@@ -1673,7 +1724,7 @@ impl AppUseCase {
 
         if session.mode != LibraryScanMode::Full {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::SCAN_CANCEL_UNAVAILABLE,
+                crate::LibraryReason::ScanCancelUnavailable,
                 "only full library scans can be canceled",
             ));
         }
@@ -1683,7 +1734,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::library::SCAN_CANCEL_UNAVAILABLE,
+                    crate::LibraryReason::ScanCancelUnavailable,
                     "library scan session is not cancelable",
                 )
             })?;
@@ -1793,7 +1844,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::library::RESOURCE_NOT_FOUND,
+                    crate::LibraryReason::ResourceNotFound,
                     format!("library {library_id}"),
                 )
             })?;
@@ -1893,7 +1944,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::library::RESOURCE_NOT_FOUND,
+                    crate::LibraryReason::ResourceNotFound,
                     format!("library {library_id}"),
                 )
             })?;
@@ -1958,11 +2009,21 @@ impl AppUseCase {
                 let projected_session =
                     wait_for_projected_library_scan_session(self, &session.session_id).await?;
 
-                if projected_session.status == LibraryScanStatus::Failed {
-                    return Err(AppError::Repository("library scan failed".into()));
+                match projected_session.status {
+                    LibraryScanStatus::Failed => {
+                        Err(AppError::Repository("library scan failed".into()))
+                    }
+                    LibraryScanStatus::Unknown => Err(AppError::Repository(
+                        "library scan ended with an outcome this version cannot read".into(),
+                    )),
+                    LibraryScanStatus::Discovering
+                    | LibraryScanStatus::Running
+                    | LibraryScanStatus::Completed
+                    | LibraryScanStatus::Canceled
+                    | LibraryScanStatus::Warning => {
+                        Ok(projected_session.summary.unwrap_or(summary))
+                    }
                 }
-
-                Ok(projected_session.summary.unwrap_or(summary))
             }
             Err(error) => Err(error),
         }
@@ -2075,7 +2136,7 @@ impl AppUseCase {
 
         if roots.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::ROOTS_NOT_CONFIGURED,
+                crate::LibraryReason::RootsNotConfigured,
                 format!("{} library roots are not configured", facet.as_str()),
             ));
         }
@@ -2167,13 +2228,13 @@ impl AppUseCase {
         if valid_roots.is_empty() {
             if let Some(invalid_root) = invalid_roots.first() {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::PATH_NOT_DIRECTORY,
+                    crate::LibraryReason::PathNotDirectory,
                     format!("library path is not a directory: {}", invalid_root.path),
                 ));
             }
 
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::ROOTS_NOT_CONFIGURED,
+                crate::LibraryReason::RootsNotConfigured,
                 format!("{} library roots are not configured", facet.as_str()),
             ));
         }
@@ -2206,6 +2267,7 @@ impl AppUseCase {
 
         let valid_root_count = valid_roots.len();
         let ownership_context = crate::folder_ownership::ScanOwnershipContext::new();
+        let metadata_entity = crate::facet_definition(facet).metadata_entity;
 
         for (root_index, library_path) in valid_roots.into_iter().enumerate() {
             if library_scan_cancel_requested(cancel_token.as_ref()) {
@@ -2216,8 +2278,8 @@ impl AppUseCase {
             let root_summary = crate::folder_ownership::with_scan_ownership(
                 Some(ownership_context.clone()),
                 async {
-                    Ok::<_, AppError>(match (mode.clone(), facet) {
-                        (LibraryScanMode::Full, MediaFacet::Movie) => {
+                    Ok::<_, AppError>(match (mode.clone(), metadata_entity) {
+                        (LibraryScanMode::Full, crate::MetadataEntity::Movie) => {
                             scan_library_movies(
                                 self,
                                 actor,
@@ -2231,7 +2293,7 @@ impl AppUseCase {
                             )
                             .await?
                         }
-                        (LibraryScanMode::Full, MediaFacet::Series | MediaFacet::Anime) => {
+                        (LibraryScanMode::Full, crate::MetadataEntity::Series) => {
                             // Both Series and Anime route through scan_library_series and
                             // look up hints under LibraryScanHintFacet::Series, which is how
                             // BOTH Sonarr series and Sonarr anime import hints are stamped.
@@ -2250,7 +2312,7 @@ impl AppUseCase {
                             )
                             .await?
                         }
-                        (LibraryScanMode::Additive, MediaFacet::Movie) => {
+                        (LibraryScanMode::Additive, crate::MetadataEntity::Movie) => {
                             background_refresh_movies(
                                 self,
                                 actor,
@@ -2261,7 +2323,7 @@ impl AppUseCase {
                             )
                             .await?
                         }
-                        (LibraryScanMode::Additive, MediaFacet::Series | MediaFacet::Anime) => {
+                        (LibraryScanMode::Additive, crate::MetadataEntity::Series) => {
                             background_refresh_series(
                                 self,
                                 actor,
@@ -2272,6 +2334,11 @@ impl AppUseCase {
                                 cancel_token.clone(),
                             )
                             .await?
+                        }
+                        (LibraryScanMode::Unknown, _) => {
+                            return Err(AppError::Validation(
+                                "a library scan needs a known mode".into(),
+                            ));
                         }
                     })
                 },
@@ -2324,7 +2391,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::library::DEFAULT_LIBRARY_NOT_FOUND,
+                    crate::LibraryReason::DefaultLibraryNotFound,
                     format!("default {} library", facet.as_str()),
                 )
             })?;
@@ -2346,7 +2413,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::library::RESOURCE_NOT_FOUND,
+                    crate::LibraryReason::ResourceNotFound,
                     format!("library {library_id}"),
                 )
             })?;
@@ -2370,7 +2437,7 @@ impl AppUseCase {
             .collect::<Vec<_>>();
         if library_paths.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::ROOTS_NOT_CONFIGURED,
+                crate::LibraryReason::RootsNotConfigured,
                 format!("{} library roots are not configured", library.name),
             ));
         }
@@ -2398,7 +2465,20 @@ impl AppUseCase {
             .await;
 
         match result {
-            Ok(summary) => {
+            Ok(mut summary) => {
+                // A refresh that ends with a warning has something to show.
+                if self
+                    .runtime
+                    .library
+                    .library_scan_tracker
+                    .get_session(&session.session_id)
+                    .await
+                    .is_some_and(|session| {
+                        session.completion_status() == crate::LibraryScanStatus::Warning
+                    })
+                {
+                    summary.other_changes += 1;
+                }
                 self.finalize_started_library_scan_session(&session.session_id, &summary)
                     .await;
                 Ok(summary)
@@ -2423,7 +2503,7 @@ fn configured_library_scan_paths(library: &scryer_domain::Library) -> AppResult<
         .collect::<Vec<_>>();
     if library_paths.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::ROOTS_NOT_CONFIGURED,
+            crate::LibraryReason::RootsNotConfigured,
             "library roots are not configured",
         ));
     }

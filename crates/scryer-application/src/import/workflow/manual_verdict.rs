@@ -86,7 +86,7 @@ pub async fn manual_import_verdicts(
             .any(|request| request.episode_ids.len() > MANUAL_IMPORT_VERDICT_MAX_EPISODES_PER_ROW)
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::MANUAL_IMPORT_VERDICT_REQUEST_TOO_LARGE,
+            crate::ImportReason::ManualImportVerdictRequestTooLarge,
             format!(
                 "a manual import verdict request may name at most {MANUAL_IMPORT_VERDICT_MAX_ROWS} files and {MANUAL_IMPORT_VERDICT_MAX_EPISODES_PER_ROW} episodes per file"
             ),
@@ -100,7 +100,7 @@ pub async fn manual_import_verdicts(
         .await?
         .ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::integration::MANUAL_IMPORT_SELECTION_UNAVAILABLE,
+                crate::IntegrationReason::ManualImportSelectionUnavailable,
                 "manual import selection is unavailable; reopen the import dialog".to_string(),
             )
         })?;
@@ -112,7 +112,7 @@ pub async fn manual_import_verdicts(
         .await?
         .ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::integration::MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE,
+                crate::IntegrationReason::ManualImportSelectionTitleUnavailable,
                 "manual import selection title is unavailable".to_string(),
             )
         })?;
@@ -126,9 +126,11 @@ pub async fn manual_import_verdicts(
     let release_evidence = selection
         .release_evidence_json
         .as_deref()
-        .and_then(|snapshot| serde_json::from_str::<ReleaseEvidence>(snapshot).ok());
-    let (Some(release_evidence), false) = (release_evidence, title.facet == MediaFacet::Movie)
-    else {
+        .and_then(|snapshot| scryer_codec::json::from_str::<ReleaseEvidence>(snapshot).ok());
+    let (Some(release_evidence), true) = (
+        release_evidence,
+        crate::facet_definition(&title.facet).has_episodes,
+    ) else {
         return Ok(requests
             .into_iter()
             .map(|request| ManualImportVerdictRow::unknown(request.candidate_id, Vec::new()))

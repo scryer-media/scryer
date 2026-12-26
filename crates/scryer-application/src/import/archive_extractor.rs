@@ -305,6 +305,22 @@ fn archive_owner_proof_for_identity(
     identity: &[u8],
     owner: &ArchiveWorkspaceOwner,
 ) -> Option<blake3::Hash> {
+    archive_owner_proof_with_key(archive_workspace_key()?, identity, owner)
+}
+
+/// The owner proof under `key`. Split from the process key so the encoding
+/// can be pinned with a fixed one.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "proof bytes, compared with the proof a marker written earlier carries; pinned by a golden test"
+)]
+fn archive_owner_proof_with_key(
+    key: &[u8; 32],
+    identity: &[u8],
+    owner: &ArchiveWorkspaceOwner,
+) -> Option<blake3::Hash> {
+    // serde_json on purpose: proof bytes, compared with the proof a marker
+    // written earlier carries; pinned by a golden test.
     let bytes = serde_json::to_vec(&(
         "archive-owner-v2",
         owner.schema,
@@ -313,19 +329,39 @@ fn archive_owner_proof_for_identity(
         identity,
     ))
     .ok()?;
-    Some(blake3::keyed_hash(archive_workspace_key()?, &bytes))
+    Some(blake3::keyed_hash(key, &bytes))
 }
 
 fn archive_release_proof(root: &Path, release: &ArchiveWorkspaceRelease) -> Option<blake3::Hash> {
+    archive_release_proof_with_key(
+        archive_workspace_key()?,
+        &archive_workspace_identity(root)?,
+        release,
+    )
+}
+
+/// The release proof under `key` for a directory `identity`. Split from the
+/// process key so the encoding can be pinned with a fixed one.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "proof bytes, compared with the proof a marker written earlier carries; pinned by a golden test"
+)]
+fn archive_release_proof_with_key(
+    key: &[u8; 32],
+    identity: &[u8],
+    release: &ArchiveWorkspaceRelease,
+) -> Option<blake3::Hash> {
+    // serde_json on purpose: proof bytes, compared with the proof a marker
+    // written earlier carries; pinned by a golden test.
     let bytes = serde_json::to_vec(&(
         "archive-release-v2",
         release.schema,
         &release.owner_proof,
         release.released_at,
-        archive_workspace_identity(root)?,
+        identity,
     ))
     .ok()?;
-    Some(blake3::keyed_hash(archive_workspace_key()?, &bytes))
+    Some(blake3::keyed_hash(key, &bytes))
 }
 
 fn read_archive_marker<T: serde::de::DeserializeOwned>(path: &Path) -> Option<T> {
@@ -334,6 +370,10 @@ fn read_archive_marker<T: serde::de::DeserializeOwned>(path: &Path) -> Option<T>
 
 /// The marker and when it was last written, from the one reading taken
 /// before it is opened.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "streams the bounded file; the codec has no reader"
+)]
 fn read_archive_marker_at<T: serde::de::DeserializeOwned>(
     path: &Path,
 ) -> Option<(T, Option<SystemTime>)> {
@@ -355,6 +395,7 @@ fn read_archive_marker_at<T: serde::de::DeserializeOwned>(
         .open_blocking(path, Open::read().without_following_links())
         .ok()?;
     let mut bounded = std::io::Read::take(file, 4097);
+    // serde_json on purpose: streams the bounded file; the codec has no reader.
     Some((serde_json::from_reader(&mut bounded).ok()?, modified))
 }
 
@@ -368,6 +409,10 @@ pub(crate) fn release_test_archive_workspace_at(root: &Path, at: SystemTime) {
     release_archive_workspace_at(root, at).unwrap();
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a marker file the reader streams back with serde_json (the codec has no reader); its proof is recomputed from the decoded fields, never from these bytes"
+)]
 fn release_archive_workspace_at(root: &Path, at: SystemTime) -> std::io::Result<()> {
     let owner = archive_workspace_owner(root).ok_or_else(|| {
         std::io::Error::new(
@@ -392,6 +437,9 @@ fn release_archive_workspace_at(root: &Path, at: SystemTime) -> std::io::Result<
         .ok_or_else(|| std::io::Error::other("archive release authority is unavailable"))?
         .to_hex()
         .to_string();
+    // serde_json on purpose: a marker file the reader streams back with
+    // serde_json (the codec has no reader); its proof is recomputed from the
+    // decoded fields, never from these bytes.
     let bytes = serde_json::to_vec(&release)?;
     // A preexisting invalid release file is ambiguous and is preserved.
     Ok(Disk::process().write_blocking(&marker, &bytes, Replace::Never, Access::Default)?)
@@ -562,7 +610,7 @@ pub async fn extract_archives_if_needed(
         return Ok(None);
     }
     let Some(destination) = destination else {
-        return Err(AppError::validation_refused(crate::error_reasons::import::ARCHIVE_EXTRACTION_REQUIRES_RESOLVED_IMPORT_DESTINATION_BEFORE_STAGING_OUTPUT, format!(
+        return Err(AppError::validation_refused(crate::ImportReason::ArchiveExtractionRequiresResolvedImportDestinationBeforeStagingOutput, format!(
             "archive extraction requires a resolved import destination before staging output for {}",
             redact_archive_diagnostic(&dir.to_string_lossy())
         )));
@@ -684,6 +732,10 @@ async fn planned_archive_sets(dir: &Path) -> AppResult<Vec<(PathBuf, ArchiveType
 
 /// A digest of each archive set's first volume: its name relative to the
 /// download folder, its type, and its size as the listing gave it.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "hashed and recorded with the extraction plan, compared on a later pass; pinned by a golden test"
+)]
 fn archive_set_digest(
     dir: &Path,
     sets: &[(PathBuf, ArchiveType, Option<u64>)],
@@ -700,6 +752,8 @@ fn archive_set_digest(
         })
         .collect();
     names.sort();
+    // serde_json on purpose: hashed and recorded with the extraction plan,
+    // compared on a later pass; pinned by a golden test.
     let bytes = serde_json::to_vec(&("archive-set-v2", names)).map_err(|error| {
         AppError::Repository(format!("failed to encode archive set digest: {error}"))
     })?;
@@ -815,16 +869,15 @@ pub(crate) async fn remove_download_workspace(root: &Path, owner_id: &str) -> bo
 /// output sit relative to the download. They say nothing of the archives, so
 /// they are kept as Scryer's side rather than turned into an archive failure.
 fn is_layout_refusal(error: &AppError) -> bool {
-    use crate::error_reasons::import as reasons;
-    error.validation_reason().is_some_and(|reason| {
-        [
-            reasons::ARCHIVE_SOURCE_LIES_INSIDE_OWN_EXTRACTION_OUTPUT,
-            reasons::ARCHIVE_OUTPUT_DIRECTORY_NOT_INSIDE_STAGING_WORKSPACE,
-            reasons::ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY,
-            reasons::ARCHIVE_EXTRACTION_REQUIRES_RESOLVED_IMPORT_DESTINATION_BEFORE_STAGING_OUTPUT,
-        ]
-        .contains(&reason)
-    })
+    matches!(
+        error.validation_reason().and_then(crate::ImportReason::parse),
+        Some(
+            crate::ImportReason::ArchiveSourceLiesInsideOwnExtractionOutput
+                | crate::ImportReason::ArchiveOutputDirectoryNotInsideStagingWorkspace
+                | crate::ImportReason::ArchiveStagingOutputDirectoryNotEmpty
+                | crate::ImportReason::ArchiveExtractionRequiresResolvedImportDestinationBeforeStagingOutput
+        )
+    )
 }
 
 fn classify_archive_failure(error: AppError) -> AppError {
@@ -916,7 +969,7 @@ async fn extract_into_workspace(
         }
         if depth > MAX_NESTED_ARCHIVE_DEPTH {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::ARCHIVE_HOLDS_ARCHIVES_NESTED_MORE_LEVELS_DEEP,
+                crate::ImportReason::ArchiveHoldsArchivesNestedMoreLevelsDeep,
                 format!(
                     "archive holds archives nested more than {MAX_NESTED_ARCHIVE_DEPTH} levels deep"
                 ),
@@ -925,7 +978,7 @@ async fn extract_into_workspace(
         nested_archives += inner_sets.len();
         if nested_archives > MAX_NESTED_ARCHIVES {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::ARCHIVE_HOLDS_MORE_NESTED_ARCHIVES,
+                crate::ImportReason::ArchiveHoldsMoreNestedArchives,
                 format!("archive holds more than {MAX_NESTED_ARCHIVES} nested archives"),
             ));
         }
@@ -1011,7 +1064,7 @@ fn nested_archive_sets(outputs: &[PathBuf]) -> AppResult<Vec<(PathBuf, ArchiveTy
         sets.extend(find_archive_sets(output)?);
         if sets.len() > MAX_NESTED_ARCHIVES {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::ARCHIVE_HOLDS_MORE_NESTED_ARCHIVES,
+                crate::ImportReason::ArchiveHoldsMoreNestedArchives,
                 format!("archive holds more than {MAX_NESTED_ARCHIVES} nested archives"),
             ));
         }
@@ -1158,7 +1211,7 @@ enum ArchiveAttempt {
 async fn prepare_workspace_output_dir(workspace_root: &Path, output_dir: &Path) -> AppResult<()> {
     if output_dir.parent() != Some(workspace_root) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::ARCHIVE_OUTPUT_DIRECTORY_NOT_INSIDE_STAGING_WORKSPACE,
+            crate::ImportReason::ArchiveOutputDirectoryNotInsideStagingWorkspace,
             format!(
                 "archive output directory {} is not inside the staging workspace",
                 redact_archive_diagnostic(&output_dir.to_string_lossy())
@@ -1179,7 +1232,7 @@ async fn prepare_workspace_output_dir(workspace_root: &Path, output_dir: &Path) 
                 return Ok(());
             }
             Err(AppError::validation_refused(
-                crate::error_reasons::import::ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY,
+                crate::ImportReason::ArchiveStagingOutputDirectoryNotEmpty,
                 format!(
                     "archive staging output directory {} is not empty",
                     redact_archive_diagnostic(&output_dir.to_string_lossy())
@@ -1235,7 +1288,7 @@ fn ensure_source_outside_output(source_dir: &Path, output_dir: &Path) -> AppResu
     };
     if canonical(source_dir)?.starts_with(canonical(output_dir)?) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::ARCHIVE_SOURCE_LIES_INSIDE_OWN_EXTRACTION_OUTPUT,
+            crate::ImportReason::ArchiveSourceLiesInsideOwnExtractionOutput,
             format!(
                 "archive source {} lies inside its own extraction output",
                 redact_archive_diagnostic(&source_dir.to_string_lossy())
@@ -1288,7 +1341,7 @@ fn plan_archive_sets_sized(dir: &Path) -> AppResult<Vec<(PathBuf, ArchiveType, O
     };
     if kind == EntryKind::Symlink {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::ARCHIVE_SOURCE_SYMLINK_FORBIDDEN,
+            crate::ImportReason::ArchiveSourceSymlinkForbidden,
             "archive source must not be a symlink",
         ));
     }
@@ -1302,7 +1355,7 @@ fn plan_archive_sets_sized(dir: &Path) -> AppResult<Vec<(PathBuf, ArchiveType, O
     let sets = find_archive_sets_sized(dir)?;
     if sets.len() > MAX_ARCHIVE_SETS {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::DOWNLOAD_HOLDS_MORE_ARCHIVE_SETS,
+            crate::ImportReason::DownloadHoldsMoreArchiveSets,
             format!("download holds more than {MAX_ARCHIVE_SETS} archive sets"),
         ));
     }
@@ -1316,6 +1369,15 @@ fn archive_plugin_format_for_type(archive_type: ArchiveType) -> ArchivePluginFor
         ArchiveType::Zip => ArchivePluginFormat::Zip,
         ArchiveType::Xz => ArchivePluginFormat::Xz,
     }
+}
+
+/// The bytes of the manifest naming the sources a repair replaced.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a manifest file the reader streams back with serde_json (the codec has no reader)"
+)]
+fn source_replacements_json(replacements: &[PathBuf]) -> serde_json::Result<Vec<u8>> {
+    serde_json::to_vec(replacements)
 }
 
 async fn extract_with_archive_plugin(
@@ -1439,7 +1501,7 @@ async fn extract_with_archive_plugin(
                     ".source-replacements-{}.json",
                     output_dir.file_name().unwrap().to_string_lossy()
                 ));
-                let encoded = serde_json::to_vec(&replacements)
+                let encoded = source_replacements_json(&replacements)
                     .map_err(|e| AppError::Repository(e.to_string()))?;
                 Disk::process()
                     .write(marker, encoded, Replace::Never, Access::Default)
@@ -1550,7 +1612,7 @@ async fn archive_storage_is_shared(output: &Path, scratch: &Path) -> bool {
 fn validate_reported_sources(source_dir: &Path, paths: &[String]) -> AppResult<Vec<PathBuf>> {
     if paths.len() > MAX_PLUGIN_OUTPUT_ENTRIES {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::ARCHIVE_SOURCE_METADATA_EXCEEDS_ENTRY_LIMIT,
+            crate::ImportReason::ArchiveSourceMetadataExceedsEntryLimit,
             "archive source metadata exceeds entry limit",
         ));
     }
@@ -1563,19 +1625,29 @@ fn validate_reported_sources(source_dir: &Path, paths: &[String]) -> AppResult<V
         .map(|relative| {
             let path = safe_archive_output_path(&source, relative)?;
             if disk.fresh_blocking(&path).kind() != Some(EntryKind::File) {
-                return Err(AppError::validation_refused(crate::error_reasons::import::ARCHIVE_SOURCE_METADATA_MUST_IDENTIFY_REGULAR_FILE, "archive source metadata must identify a regular file"));
+                return Err(AppError::validation_refused(
+                    crate::ImportReason::ArchiveSourceMetadataMustIdentifyRegularFile,
+                    "archive source metadata must identify a regular file",
+                ));
             }
             let canonical = disk
                 .canonicalize_blocking(&path)
                 .map_err(|error| AppError::Repository(error.to_string()))?;
             if !canonical.starts_with(&source) {
-                return Err(AppError::validation_refused(crate::error_reasons::import::ARCHIVE_SOURCE_METADATA_ESCAPES_SOURCE_DIRECTORY, "archive source metadata escapes its source directory"));
+                return Err(AppError::validation_refused(
+                    crate::ImportReason::ArchiveSourceMetadataEscapesSourceDirectory,
+                    "archive source metadata escapes its source directory",
+                ));
             }
             Ok(canonical)
         })
         .collect()
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "streams the bounded file; the codec has no reader"
+)]
 pub fn replaced_archive_sources(workspace: &Path) -> AppResult<std::collections::HashSet<PathBuf>> {
     let mut sources = std::collections::HashSet::new();
     if archive_workspace_owner(workspace).is_none() {
@@ -1612,6 +1684,7 @@ pub fn replaced_archive_sources(workspace: &Path) -> AppResult<std::collections:
             .open_blocking(&path, Open::read())
             .map_err(|e| AppError::Repository(e.to_string()))?;
         let bounded = std::io::Read::take(file, 8 * 1024 * 1024);
+        // serde_json on purpose: streams the bounded file; the codec has no reader.
         let replaced: Vec<PathBuf> = serde_json::from_reader(bounded)
             .map_err(|e| AppError::Repository(format!("invalid repaired-source manifest: {e}")))?;
         sources.extend(replaced);
@@ -1647,6 +1720,15 @@ impl ArchiveExtractionWorkspace {
             .map_err(|error| {
                 AppError::Repository(format!("archive workspace creation task failed: {error}"))
             })?
+    }
+
+    /// The bytes of a workspace's ownership marker.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a marker file the reader streams back with serde_json (the codec has no reader); its proof is recomputed from the decoded fields, never from these bytes"
+    )]
+    fn owner_marker_json(owner: &ArchiveWorkspaceOwner) -> serde_json::Result<Vec<u8>> {
+        serde_json::to_vec(owner)
     }
 
     fn create_sync(destination: &ArchiveExtractionDestination) -> AppResult<Self> {
@@ -1693,7 +1775,7 @@ impl ArchiveExtractionWorkspace {
                         })?
                         .to_hex()
                         .to_string();
-                    let bytes = serde_json::to_vec(&owner).map_err(|error| {
+                    let bytes = Self::owner_marker_json(&owner).map_err(|error| {
                         AppError::Repository(format!("failed to encode archive ownership: {error}"))
                     })?;
                     let owner_file = root.join(ARCHIVE_WORKSPACE_OWNER_FILE);
@@ -1845,7 +1927,7 @@ fn handle_archive_plugin_response(
             }
         }
         ArchivePluginStatus::UnsupportedFormat => Err(AppError::validation_refused(
-            crate::error_reasons::import::ARCHIVE_PLUGIN_DOES_NOT_SUPPORT_EXTRACTION,
+            crate::ImportReason::ArchivePluginDoesNotSupportExtraction,
             format!(
                 "archive plugin does not support {} extraction",
                 archive_type.as_str()
@@ -1943,7 +2025,7 @@ fn validate_archive_plugin_output(
         };
         if kind != EntryKind::File {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::ARCHIVE_PLUGIN_MANIFEST_OUTPUT_NOT_REGULAR_FILE,
+                crate::ImportReason::ArchivePluginManifestOutputNotRegularFile,
                 format!(
                     "archive plugin manifest output is not a regular file: {}",
                     redact_archive_diagnostic(&path.to_string_lossy())
@@ -1955,7 +2037,7 @@ fn validate_archive_plugin_output(
             && Some(expected_size) != len
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::ARCHIVE_PLUGIN_MANIFEST_SIZE_MISMATCH,
+                crate::ImportReason::ArchivePluginManifestSizeMismatch,
                 format!(
                     "archive plugin manifest size mismatch for {}",
                     redact_archive_diagnostic(&path.to_string_lossy())
@@ -1979,7 +2061,7 @@ fn validate_archive_plugin_output(
         entry_count += 1;
         if entry_count > MAX_PLUGIN_OUTPUT_ENTRIES {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::ARCHIVE_PLUGIN_OUTPUT_CONTAINS_TOO_MANY_ENTRIES,
+                crate::ImportReason::ArchivePluginOutputContainsTooManyEntries,
                 "archive plugin output contains too many entries".to_string(),
             ));
         }
@@ -1997,7 +2079,7 @@ fn validate_archive_plugin_output(
         };
         if kind == EntryKind::Symlink {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::ARCHIVE_PLUGIN_OUTPUT_CONTAINS_SYMLINK,
+                crate::ImportReason::ArchivePluginOutputContainsSymlink,
                 format!(
                     "archive plugin output contains a symlink: {}",
                     redact_archive_diagnostic(&path.to_string_lossy())
@@ -2008,7 +2090,10 @@ fn validate_archive_plugin_output(
         if kind == EntryKind::Directory {
             directory_count += 1;
             if directory_count > MAX_PLUGIN_OUTPUT_DIRECTORIES {
-                return Err(AppError::validation_refused(crate::error_reasons::import::ARCHIVE_PLUGIN_OUTPUT_CONTAINS_TOO_MANY_DIRECTORIES, "archive plugin output contains too many directories".to_string()));
+                return Err(AppError::validation_refused(
+                    crate::ImportReason::ArchivePluginOutputContainsTooManyDirectories,
+                    "archive plugin output contains too many directories".to_string(),
+                ));
             }
             for entry in disk.list_blocking(&path).map_err(|error| {
                 AppError::Repository(format!(
@@ -2017,7 +2102,10 @@ fn validate_archive_plugin_output(
                 ))
             })? {
                 if entry_count + stack.len() >= MAX_PLUGIN_OUTPUT_ENTRIES {
-                    return Err(AppError::validation_refused(crate::error_reasons::import::ARCHIVE_PLUGIN_OUTPUT_CONTAINS_TOO_MANY_ENTRIES, "archive plugin output contains too many entries".to_string()));
+                    return Err(AppError::validation_refused(
+                        crate::ImportReason::ArchivePluginOutputContainsTooManyEntries,
+                        "archive plugin output contains too many entries".to_string(),
+                    ));
                 }
                 stack.push((entry.path, entry.reading));
             }
@@ -2025,7 +2113,7 @@ fn validate_archive_plugin_output(
         }
         if kind != EntryKind::File {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::ARCHIVE_PLUGIN_OUTPUT_NOT_REGULAR_FILE,
+                crate::ImportReason::ArchivePluginOutputNotRegularFile,
                 format!(
                     "archive plugin output is not a regular file: {}",
                     redact_archive_diagnostic(&path.to_string_lossy())
@@ -2036,7 +2124,7 @@ fn validate_archive_plugin_output(
         file_count += 1;
         if file_count > MAX_PLUGIN_OUTPUT_FILES {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::ARCHIVE_PLUGIN_OUTPUT_CONTAINS_TOO_MANY_FILES,
+                crate::ImportReason::ArchivePluginOutputContainsTooManyFiles,
                 "archive plugin output contains too many files".to_string(),
             ));
         }
@@ -2048,13 +2136,13 @@ fn validate_archive_plugin_output(
         })?;
         expanded_bytes = expanded_bytes.checked_add(len).ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::import::ARCHIVE_PLUGIN_OUTPUT_TOO_LARGE,
+                crate::ImportReason::ArchivePluginOutputTooLarge,
                 "archive plugin output is too large".to_string(),
             )
         })?;
         if expanded_bytes > MAX_PLUGIN_OUTPUT_BYTES {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::ARCHIVE_PLUGIN_OUTPUT_EXCEEDS_BYTES,
+                crate::ImportReason::ArchivePluginOutputExceedsBytes,
                 format!(
                     "archive plugin output exceeds {} bytes",
                     MAX_PLUGIN_OUTPUT_BYTES
@@ -2076,7 +2164,7 @@ fn validate_archive_plugin_output(
 fn safe_archive_output_path(output_dir: &Path, entry_name: &str) -> AppResult<PathBuf> {
     if entry_name.trim().is_empty() || entry_name.contains('\\') {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::UNSAFE_ARCHIVE_ENTRY_PATH,
+            crate::ImportReason::UnsafeArchiveEntryPath,
             format!("unsafe archive entry path: {entry_name}"),
         ));
     }
@@ -2088,7 +2176,7 @@ fn safe_archive_output_path(output_dir: &Path, entry_name: &str) -> AppResult<Pa
             Component::CurDir => {}
             Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::import::UNSAFE_ARCHIVE_ENTRY_PATH,
+                    crate::ImportReason::UnsafeArchiveEntryPath,
                     format!("unsafe archive entry path: {entry_name}"),
                 ));
             }
@@ -2097,7 +2185,7 @@ fn safe_archive_output_path(output_dir: &Path, entry_name: &str) -> AppResult<Pa
 
     if relative.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::UNSAFE_ARCHIVE_ENTRY_PATH,
+            crate::ImportReason::UnsafeArchiveEntryPath,
             format!("unsafe archive entry path: {entry_name}"),
         ));
     }
@@ -2114,7 +2202,7 @@ fn ensure_path_under_output_with_root(path: &Path, output_root: &Path) -> AppRes
     })?;
     if !canonical.starts_with(output_root) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::ARCHIVE_ENTRY_ESCAPES_EXTRACTION_DIRECTORY,
+            crate::ImportReason::ArchiveEntryEscapesExtractionDirectory,
             format!(
                 "archive entry escapes extraction directory: {}",
                 redact_archive_diagnostic(&path.to_string_lossy())
@@ -2198,7 +2286,7 @@ fn archive_inventory_sized(dir: &Path, max_depth: usize) -> AppResult<Vec<(PathB
     }
     if reading.kind() != Some(EntryKind::Directory) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY,
+            crate::ImportReason::ArchiveSourceNotRegularDirectory,
             "archive source is not a regular directory",
         ));
     }
@@ -2215,7 +2303,7 @@ fn archive_inventory_sized(dir: &Path, max_depth: usize) -> AppResult<Vec<(PathB
             entries_seen += 1;
             if entries_seen > MAX_PLUGIN_OUTPUT_ENTRIES {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::import::ARCHIVE_DISCOVERY_ENTRY_LIMIT_EXCEEDED,
+                    crate::ImportReason::ArchiveDiscoveryEntryLimitExceeded,
                     "archive discovery entry limit exceeded",
                 ));
             }
@@ -2226,7 +2314,10 @@ fn archive_inventory_sized(dir: &Path, max_depth: usize) -> AppResult<Vec<(PathB
             if kind == EntryKind::Directory && !is_excluded_archive_discovery_dir(&path) {
                 directories += 1;
                 if depth >= max_depth || directories > MAX_ARCHIVE_DISCOVERY_DIRECTORIES {
-                    return Err(AppError::validation_refused(crate::error_reasons::import::ARCHIVE_DISCOVERY_DIRECTORY_DEPTH_LIMIT_EXCEEDED, "archive discovery directory or depth limit exceeded"));
+                    return Err(AppError::validation_refused(
+                        crate::ImportReason::ArchiveDiscoveryDirectoryDepthLimitExceeded,
+                        "archive discovery directory or depth limit exceeded",
+                    ));
                 }
                 children.push(path);
             } else if kind == EntryKind::File {
@@ -6025,5 +6116,125 @@ mod tests {
             None
         );
         assert_eq!(owned_archive_workspace_relative_path(&workspace), None);
+    }
+}
+
+#[cfg(test)]
+mod proof_golden_tests {
+    use super::*;
+
+    /// A fixed key: the process key is random per test run.
+    const KEY: [u8; 32] = *b"fixed-archive-key-for-golden-tst";
+    /// A directory identity as `archive_workspace_identity` lays it out:
+    /// device, inode and birth time, little-endian.
+    const IDENTITY: [u8; 8] = [1, 0, 0, 0, 255, 128, 0, 7];
+
+    /// Owner proofs written into markers by earlier runs are compared with this
+    /// value; its encoding must not drift.
+    #[test]
+    fn archive_owner_proof_is_pinned() {
+        let owner = ArchiveWorkspaceOwner {
+            schema: 2,
+            workspace: ".scry-ex-0123".to_string(),
+            import_id: "import-1".to_string(),
+            proof: "ignored by the proof".to_string(),
+        };
+        assert_eq!(
+            String::from_utf8(
+                serde_json::to_vec(&(
+                    "archive-owner-v2",
+                    owner.schema,
+                    &owner.workspace,
+                    &owner.import_id,
+                    &IDENTITY[..],
+                ))
+                .unwrap()
+            )
+            .unwrap(),
+            r#"["archive-owner-v2",2,".scry-ex-0123","import-1",[1,0,0,0,255,128,0,7]]"#
+        );
+        assert_eq!(
+            archive_owner_proof_with_key(&KEY, &IDENTITY, &owner)
+                .unwrap()
+                .to_hex()
+                .as_str(),
+            "eed7c66fcf2e658b352542d1b4737e28def38805de014e9925e84082e6d59f57"
+        );
+        assert_eq!(
+            archive_owner_proof_with_key(&KEY, &[], &owner)
+                .unwrap()
+                .to_hex()
+                .as_str(),
+            "a57f6f43f825cf3644290caddfd6d13cde634e07f77d30494c6357345b4d0b1f"
+        );
+    }
+
+    #[test]
+    fn archive_release_proof_is_pinned() {
+        let release = ArchiveWorkspaceRelease {
+            schema: 2,
+            owner_proof: "ab".repeat(32),
+            released_at: 1_700_000_000_123,
+            proof: "ignored by the proof".to_string(),
+        };
+        assert_eq!(
+            String::from_utf8(
+                serde_json::to_vec(&(
+                    "archive-release-v2",
+                    release.schema,
+                    &release.owner_proof,
+                    release.released_at,
+                    &IDENTITY[..],
+                ))
+                .unwrap()
+            )
+            .unwrap(),
+            format!(
+                r#"["archive-release-v2",2,"{}",1700000000123,[1,0,0,0,255,128,0,7]]"#,
+                "ab".repeat(32)
+            )
+        );
+        assert_eq!(
+            archive_release_proof_with_key(&KEY, &IDENTITY, &release)
+                .unwrap()
+                .to_hex()
+                .as_str(),
+            "20554803a91078fb72562fb9146988e6b60faab740c7b92890c8ebb1cb0be922"
+        );
+    }
+
+    /// The set digest is recorded with an extraction plan and compared on a
+    /// later pass. Pinned with every archive type, a size present and absent,
+    /// a nested volume and one outside the folder (which encodes as "").
+    #[cfg(unix)]
+    #[test]
+    fn archive_set_digest_is_pinned() {
+        let dir = Path::new("/downloads/job");
+        let sets = vec![
+            (dir.join("b.rar"), ArchiveType::Rar, Some(100)),
+            (dir.join("a.7z"), ArchiveType::SevenZip, None),
+            (dir.join("sub/c.zip"), ArchiveType::Zip, Some(0)),
+            (dir.join("d.xz"), ArchiveType::Xz, Some(u64::MAX)),
+            (
+                PathBuf::from("/elsewhere/e.par2"),
+                ArchiveType::Par2,
+                Some(7),
+            ),
+        ];
+        assert_eq!(
+            archive_set_digest(dir, &sets).unwrap(),
+            "87c1da51cf31c3fd7f38def587bfebc3"
+        );
+        assert_eq!(
+            archive_set_digest(dir, &[]).unwrap(),
+            "01fdbe4a41e8bc66e22b5bff80faccfe"
+        );
+        // Order of the listing does not matter: the names are sorted first.
+        let mut reversed = sets.clone();
+        reversed.reverse();
+        assert_eq!(
+            archive_set_digest(dir, &reversed).unwrap(),
+            archive_set_digest(dir, &sets).unwrap()
+        );
     }
 }

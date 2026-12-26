@@ -288,6 +288,8 @@ async fn configure_default_library_root(
 async fn add_movie_title(ctx: &TestContext, id: &str, name: &str, media_root: &str) -> Title {
     let root_folder_id = configure_default_library_root(ctx, MediaFacet::Movie, media_root).await;
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: id.to_string(),
         name: name.to_string(),
         facet: MediaFacet::Movie,
@@ -354,6 +356,8 @@ async fn add_series_title_with_runtime(
 ) -> Title {
     let root_folder_id = configure_default_library_root(ctx, MediaFacet::Series, media_root).await;
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: id.to_string(),
         name: name.to_string(),
         facet: MediaFacet::Series,
@@ -438,6 +442,7 @@ async fn set_folder_template(ctx: &TestContext, facet: MediaFacet, template: &st
                 nfo_write_on_import: None,
                 plexmatch_write_on_import: None,
                 import_mode: None,
+                after_file_delete: None,
                 set_permissions_linux: None,
                 file_chmod: None,
                 folder_chmod: None,
@@ -3065,6 +3070,7 @@ fn tracked_movie_download(
         client_id: completed.client_id.clone(),
         client_type: completed.client_type.clone(),
         client_item: scryer_domain::DownloadQueueItem {
+            post_processing_stage: None,
             supports_pause: true,
             supports_resume: true,
             client_job_protocol: None,
@@ -3086,6 +3092,7 @@ fn tracked_movie_download(
             import_transfer_started_at: None,
             import_transfer_updated_at: None,
             size_bytes: None,
+            downloaded_bytes: None,
             remaining_seconds: None,
             queued_at: None,
             last_updated_at: None,
@@ -3115,7 +3122,7 @@ fn tracked_movie_download(
         status: scryer_domain::TrackedDownloadStatus::Ok,
         status_messages: vec![],
         title_id: Some(title_id.to_string()),
-        facet: Some("movie".to_string()),
+        facet: scryer_application::RecordedFacet::Known(scryer_domain::MediaFacet::Movie),
         source_title: None,
         indexer: None,
         job_protocol: scryer_application::tracked_downloads::DownloadJobProtocol::Unknown,

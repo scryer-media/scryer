@@ -10,7 +10,7 @@ impl AppUseCase {
         let normalized = client_type.as_ref().trim().to_lowercase();
         if normalized.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::CLIENT_TYPE_REQUIRED,
+                crate::IntegrationReason::ClientTypeRequired,
                 "client type is required",
             ));
         }
@@ -38,7 +38,7 @@ impl AppUseCase {
         }
 
         Err(AppError::validation_refused(
-            crate::error_reasons::integration::DOWNLOAD_CLIENT_TYPE_UNSUPPORTED,
+            crate::IntegrationReason::DownloadClientTypeUnsupported,
             format!(
                 "unsupported download client type '{}'",
                 client_type.as_ref()
@@ -53,13 +53,14 @@ impl AppUseCase {
             return Ok("{}".to_string());
         }
 
-        let parsed: serde_json::Value = serde_json::from_str(raw).map_err(|error| {
+        let parsed: serde_json::Value = scryer_codec::json::from_str(raw).map_err(|error| {
             AppError::validation_refused(
-                crate::error_reasons::integration::DOWNLOAD_CLIENT_CONFIG_INVALID,
+                crate::IntegrationReason::DownloadClientConfigInvalid,
                 error.to_string(),
             )
         })?;
-        serde_json::to_string(&parsed).map_err(|error| AppError::Repository(error.to_string()))
+        scryer_codec::json::to_string(&parsed)
+            .map_err(|error| AppError::Repository(error.to_string()))
     }
 }
 impl AppUseCase {
@@ -80,7 +81,7 @@ impl AppUseCase {
             .await?
         {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::integration::ACTION_PERMISSION_DENIED,
+                crate::IntegrationReason::ActionPermissionDenied,
                 "You do not have permission to perform this action".to_string(),
             ));
         }
@@ -119,7 +120,7 @@ impl AppUseCase {
             .await?
         {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::integration::ACTION_PERMISSION_DENIED,
+                crate::IntegrationReason::ActionPermissionDenied,
                 "You do not have permission to perform this action".to_string(),
             ));
         }
@@ -185,7 +186,7 @@ impl AppUseCase {
             .await?
         {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::integration::ACTION_PERMISSION_DENIED,
+                crate::IntegrationReason::ActionPermissionDenied,
                 "You do not have permission to perform this action".to_string(),
             ));
         }
@@ -315,7 +316,7 @@ impl AppUseCase {
         let client_id = client_id.trim();
         if client_id.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::CLIENT_ID_REQUIRED,
+                crate::IntegrationReason::ClientIdRequired,
                 "client id is required",
             ));
         }
@@ -336,7 +337,7 @@ impl AppUseCase {
         let id = raw_id.trim();
         if id.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::PROXY_CONFIG_ID_REQUIRED,
+                crate::IntegrationReason::ProxyConfigIdRequired,
                 "proxy config id cannot be empty",
             ));
         }
@@ -348,13 +349,13 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::integration::PROXY_CONFIGURATION_NOT_FOUND,
+                    crate::IntegrationReason::ProxyConfigurationNotFound,
                     "Proxy configuration was not found.",
                 )
             })?;
         if !config.is_enabled {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::PROXY_DISABLED_DOWNLOAD_CLIENT,
+                crate::IntegrationReason::ProxyDisabledDownloadClient,
                 "Proxy is disabled for this download client.",
             ));
         }
@@ -438,7 +439,7 @@ impl AppUseCase {
         let name = input.name.trim().to_string();
         if name.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::DOWNLOAD_CLIENT_NAME_REQUIRED,
+                crate::IntegrationReason::DownloadClientNameRequired,
                 "download client name is required",
             ));
         }
@@ -517,14 +518,14 @@ impl AppUseCase {
         let client_id = update.id.trim();
         if client_id.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::CLIENT_ID_REQUIRED,
+                crate::IntegrationReason::ClientIdRequired,
                 "client id is required",
             ));
         }
 
         if !update.has_changes() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::DOWNLOAD_CLIENT_FIELD_REQUIRED,
+                crate::IntegrationReason::DownloadClientFieldRequired,
                 "at least one download client field must be provided",
             ));
         }
@@ -535,7 +536,7 @@ impl AppUseCase {
             .is_some_and(|value| value.is_empty())
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::CLIENT_NAME_REQUIRED,
+                crate::IntegrationReason::ClientNameRequired,
                 "client name cannot be empty",
             ));
         }
@@ -580,7 +581,7 @@ impl AppUseCase {
                     .await?
                     .ok_or_else(|| {
                         AppError::not_found_reason(
-                            crate::error_reasons::integration::DOWNLOAD_CLIENT_CONFIG_NOT_FOUND,
+                            crate::IntegrationReason::DownloadClientConfigNotFound,
                             format!("download client config '{client_id}' not found"),
                         )
                     })?,
@@ -672,7 +673,7 @@ impl AppUseCase {
         let client_id = client_id.trim();
         if client_id.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::CLIENT_ID_REQUIRED,
+                crate::IntegrationReason::ClientIdRequired,
                 "client id is required",
             ));
         }

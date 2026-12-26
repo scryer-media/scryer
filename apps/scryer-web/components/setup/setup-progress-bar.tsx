@@ -12,7 +12,7 @@ export function SetupProgressBar({
   onStepClick,
 }: SetupProgressBarProps) {
   return (
-    <div className="flex flex-wrap items-center justify-center gap-x-1 gap-y-2 sm:flex-nowrap sm:gap-x-2">
+    <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-3 sm:flex-nowrap sm:gap-y-2 sm:gap-x-2">
       {stepLabels.map((label, index) => {
         const isComplete = index < currentStep;
         const isCurrent = index === currentStep;
@@ -36,10 +36,10 @@ export function SetupProgressBar({
             >
               {isComplete ? <Check className="h-3.5 w-3.5" /> : index + 1}
             </div>
-            {/* On phones only the current step is named, so the bar fits. */}
+            {/* Below a desktop width only the current step is named, so the bar fits. */}
             <span
               className={`whitespace-nowrap text-xs ${
-                isCurrent ? "" : "sr-only sm:not-sr-only"
+                isCurrent ? "" : "sr-only lg:not-sr-only"
               } ${
                 isCurrent
                   ? "font-semibold text-[var(--scry-ink2)]"
@@ -57,7 +57,7 @@ export function SetupProgressBar({
           <div key={label} className="flex items-center gap-1 sm:gap-2">
             {index > 0 && (
               <div
-                className="h-px w-3 rounded-full sm:w-6"
+                className="h-px w-3 rounded-full max-sm:hidden xl:w-6"
                 style={{
                   background: isComplete
                     ? "var(--scry-accent)"
@@ -69,8 +69,7 @@ export function SetupProgressBar({
               <button
                 type="button"
                 onClick={() => onStepClick(index)}
-                aria-label={`Go to ${label}`}
-                className="cursor-pointer rounded-full transition-opacity hover:opacity-80 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-baccent)]"
+                className="touch-target cursor-pointer rounded-full transition-opacity hover:opacity-80 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-baccent)]"
               >
                 {node}
               </button>

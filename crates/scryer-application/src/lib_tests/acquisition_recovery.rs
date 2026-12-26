@@ -922,6 +922,7 @@ async fn an_upgrade_waits_while_the_queued_movie_download_is_live() {
         .await
         .expect("record the live submission");
     *client.queue_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -942,6 +943,7 @@ async fn an_upgrade_waits_while_the_queued_movie_download_is_live() {
         import_transfer_started_at: None,
         import_transfer_updated_at: None,
         size_bytes: None,
+        downloaded_bytes: None,
         remaining_seconds: None,
         queued_at: None,
         last_updated_at: None,
@@ -1777,7 +1779,7 @@ async fn import_gate_rejection_blocklists_under_its_own_reason_and_reopens_the_s
         status: scryer_domain::TrackedDownloadStatus::Error,
         status_messages: vec![verdict.to_string().into()],
         title_id: Some(title.id.clone()),
-        facet: Some("movie".to_string()),
+        facet: crate::RecordedFacet::Known(MediaFacet::Movie),
         source_title: Some("Fixture.Release.2020.1080p-GROUP".to_string()),
         indexer: None,
         job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -1932,7 +1934,7 @@ async fn fail_grab_from_indexer_a(kind: FailedGrabKind) -> (AppUseCase, String) 
         status: scryer_domain::TrackedDownloadStatus::Error,
         status_messages,
         title_id: Some(title.id.clone()),
-        facet: Some("movie".to_string()),
+        facet: crate::RecordedFacet::Known(MediaFacet::Movie),
         source_title: Some(RELEASE.to_string()),
         indexer: None,
         added_at: None,
@@ -2159,7 +2161,7 @@ async fn tracked_download_failure_reuses_standby_recovery_policy() {
         status: scryer_domain::TrackedDownloadStatus::Error,
         status_messages: Vec::new(),
         title_id: Some(title.id.clone()),
-        facet: Some("movie".to_string()),
+        facet: crate::RecordedFacet::Known(MediaFacet::Movie),
         source_title: Some("Failed.Release.1080p.WEB-DL".to_string()),
         indexer: None,
         job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -3069,7 +3071,7 @@ async fn tracked_download_failure_prefers_tracked_source_title_for_blocklist_ide
         status: scryer_domain::TrackedDownloadStatus::Error,
         status_messages: Vec::new(),
         title_id: Some(title.id.clone()),
-        facet: Some("series".to_string()),
+        facet: crate::RecordedFacet::Known(MediaFacet::Series),
         source_title: Some("Pals.S05.720p.BluRay.DD5.1.x264-NTb".to_string()),
         indexer: None,
         job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -3324,7 +3326,7 @@ async fn parse_matched_observed_failed_download_does_not_blocklist_or_requeue() 
         status: scryer_domain::TrackedDownloadStatus::Error,
         status_messages: Vec::new(),
         title_id: Some(title.id.clone()),
-        facet: Some("movie".to_string()),
+        facet: crate::RecordedFacet::Known(MediaFacet::Movie),
         source_title: Some("Observed.Failure.Safety.2024.1080p.WEB-DL".to_string()),
         indexer: None,
         job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -3605,7 +3607,7 @@ async fn season_pack_failure_processed_twice_only_requeues_once_and_blocklists_o
         status: scryer_domain::TrackedDownloadStatus::Error,
         status_messages: Vec::new(),
         title_id: Some(title.id.clone()),
-        facet: Some("anime".to_string()),
+        facet: crate::RecordedFacet::Known(MediaFacet::Anime),
         source_title: Some("Season.Pack.Failure.Recovery.S07.1080p.WEB-DL".to_string()),
         indexer: None,
         job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -4116,6 +4118,7 @@ async fn acquisition_cycle_handles_a_failed_grab_older_than_the_newest_two_hundr
         .await
         .expect("record the oldest scope's submission");
     *download_client.history_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         title_id: Some(title.id.clone()),
         facet: Some("anime".to_string()),
         ..failed_history_item("grabbed-run-oldest-job", failed_release)
@@ -4434,6 +4437,7 @@ async fn acquisition_cycle_records_failed_collection_submission_once() {
         .expect("record failed collection submission");
 
     *download_client.history_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         title_id: Some(title.id.clone()),
         facet: Some("anime".to_string()),
         ..failed_history_item("shared-failed-season-pack", pack_title)
@@ -4711,6 +4715,7 @@ async fn acquisition_cycle_episode_submission_blocks_only_matching_episode() {
         .expect("record active episode submission");
 
     *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -4731,6 +4736,7 @@ async fn acquisition_cycle_episode_submission_blocks_only_matching_episode() {
         import_transfer_started_at: None,
         import_transfer_updated_at: None,
         size_bytes: None,
+        downloaded_bytes: None,
         remaining_seconds: None,
         queued_at: None,
         last_updated_at: None,
@@ -4957,6 +4963,7 @@ async fn acquisition_cycle_collection_submission_blocks_same_season_only() {
         .expect("record active season pack submission");
 
     *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -4977,6 +4984,7 @@ async fn acquisition_cycle_collection_submission_blocks_same_season_only() {
         import_transfer_started_at: None,
         import_transfer_updated_at: None,
         size_bytes: None,
+        downloaded_bytes: None,
         remaining_seconds: None,
         queued_at: None,
         last_updated_at: None,
@@ -7099,10 +7107,10 @@ async fn rss_priority_skips_alias_queries_without_discarding_obtained_candidates
     });
     let (app, mut title, _, _) =
         seed_recent_failed_season_pack_fixture_with_indexer(indexer.clone()).await;
-    title.tags.push(format!(
-        "{}Alternate Series",
-        scryer_domain::SEARCH_ALIASES_TAG_PREFIX
-    ));
+    title
+        .options
+        .search_aliases
+        .push("Alternate Series".to_string());
     let mut subject = app
         .resolve_release_search_subject_for_title(&title)
         .await
@@ -7178,10 +7186,10 @@ async fn rss_priority_skips_alias_queries_without_discarding_obtained_candidates
 #[tokio::test]
 async fn title_walk_shared_scoring_matches_isolated_scopes_and_linked_movie_inputs() {
     let (app, mut title, indexer) = seed_recent_failed_season_pack_fixture().await;
-    title.tags.push(format!(
-        "{}Alternate Series",
-        scryer_domain::SEARCH_ALIASES_TAG_PREFIX
-    ));
+    title
+        .options
+        .search_aliases
+        .push("Alternate Series".to_string());
     let reads = Arc::new(crate::acquisition::title_reads::TitleCatalogReads::new(
         &title.id,
     ));
@@ -7313,7 +7321,7 @@ async fn title_walk_preparation_refreshes_changed_profile_routing_and_blocklist(
     let app = app.with_test_overrides(|builder| builder.with_blocklist_repo(blocklist.clone()));
     let mut profile = app
         .resolve_quality_profile(crate::app_usecase_discovery::QualityProfileLookup {
-            title_tags: &title.tags,
+            title_quality_profile_id: title.options.quality_profile_id.as_deref(),
             library_id: Some(&title.library_id),
             imdb_id: None,
             tvdb_id: None,
@@ -7559,7 +7567,7 @@ async fn chunked_scoring_decides_every_release_as_scoring_it_alone_does() {
     let (app, title, _) = seed_recent_failed_season_pack_fixture().await;
     let profile = app
         .resolve_quality_profile(crate::app_usecase_discovery::QualityProfileLookup {
-            title_tags: &title.tags,
+            title_quality_profile_id: title.options.quality_profile_id.as_deref(),
             library_id: Some(&title.library_id),
             imdb_id: None,
             tvdb_id: None,
@@ -7674,7 +7682,7 @@ async fn a_capped_walk_search_scores_a_round_from_every_indexer() {
     let (app, title, _) = seed_recent_failed_season_pack_fixture().await;
     let profile = app
         .resolve_quality_profile(crate::app_usecase_discovery::QualityProfileLookup {
-            title_tags: &title.tags,
+            title_quality_profile_id: title.options.quality_profile_id.as_deref(),
             library_id: Some(&title.library_id),
             imdb_id: None,
             tvdb_id: None,
@@ -7754,7 +7762,7 @@ async fn scoring_without_a_torrent_client_tallies_dropped_torrents_per_indexer()
     let (app, title, _) = seed_recent_failed_season_pack_fixture().await;
     let profile = app
         .resolve_quality_profile(crate::app_usecase_discovery::QualityProfileLookup {
-            title_tags: &title.tags,
+            title_quality_profile_id: title.options.quality_profile_id.as_deref(),
             library_id: Some(&title.library_id),
             imdb_id: None,
             tvdb_id: None,
@@ -7870,7 +7878,7 @@ async fn scoring_reports_an_unavailable_client_plugin_instead_of_a_missing_clien
         .unwrap();
     let profile = app
         .resolve_quality_profile(crate::app_usecase_discovery::QualityProfileLookup {
-            title_tags: &title.tags,
+            title_quality_profile_id: title.options.quality_profile_id.as_deref(),
             library_id: Some(&title.library_id),
             imdb_id: None,
             tvdb_id: None,
@@ -7931,7 +7939,7 @@ async fn auto_scoring_counts_releases_set_aside_at_the_grab_limit_per_indexer() 
     let (app, title, _) = seed_recent_failed_season_pack_fixture().await;
     let profile = app
         .resolve_quality_profile(crate::app_usecase_discovery::QualityProfileLookup {
-            title_tags: &title.tags,
+            title_quality_profile_id: title.options.quality_profile_id.as_deref(),
             library_id: Some(&title.library_id),
             imdb_id: None,
             tvdb_id: None,
@@ -9341,7 +9349,7 @@ async fn acquisition_cycle_non_unavailable_submit_error_still_records_failed_sig
 
 #[tokio::test]
 async fn acquisition_cycle_category_mismatch_veto_burns_the_release_without_submitting() {
-    // Plan 136 §6 (D1): an NZB whose indexer-asserted category contradicts the
+    // An NZB whose indexer-asserted category contradicts the
     // subject is never handed to the download client, and the veto must reach
     // the grab caller so the release is recorded Failed — that Failed attempt
     // is what feeds the blocklist and burns the release. TV-vs-movie is a true
@@ -12911,6 +12919,7 @@ async fn acquisition_cycle_title_submission_still_blocks_movie_search() {
         .expect("record active movie submission");
 
     *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -12931,6 +12940,7 @@ async fn acquisition_cycle_title_submission_still_blocks_movie_search() {
         import_transfer_started_at: None,
         import_transfer_updated_at: None,
         size_bytes: None,
+        downloaded_bytes: None,
         remaining_seconds: None,
         queued_at: None,
         last_updated_at: None,
@@ -14264,7 +14274,7 @@ async fn bootstrap_rss_with_media_files_and_profiles(
     (app, test_admin_user(), settings)
 }
 
-/// A thinned acquisition-state row (post-RFC-119 shape) for seeding tests.
+/// A thinned acquisition-state row (no search-scheduler columns) for seeding tests.
 fn rfc119_wanted_state(
     title: &Title,
     media_type: &str,
@@ -14395,13 +14405,24 @@ async fn external_intake_delay_survives_reconstruction_without_indexer_polling()
     replace_delay_profiles(&app, serde_json::json!([]))
         .await
         .unwrap();
-    assert_eq!(app.process_external_pending_releases().await.unwrap(), 1);
+    assert_eq!(
+        app.process_external_pending_releases()
+            .await
+            .unwrap()
+            .submitted,
+        1
+    );
     assert_eq!(submissions.store.lock().await.len(), 1);
     assert_eq!(
         submissions.store.lock().await[0].source_title.as_deref(),
         Some(better_name.as_str())
     );
-    assert_eq!(app.process_external_pending_releases().await.unwrap(), 0);
+    assert!(
+        !app.process_external_pending_releases()
+            .await
+            .unwrap()
+            .did_work()
+    );
 }
 
 #[tokio::test]
@@ -14675,7 +14696,7 @@ async fn external_intake_rejects_unmatched_unmonitored_and_wrong_facet() {
 }
 
 /// A missing, monitored movie with NO acquisition-state row is upgraded from a
-/// matching RSS release: the wanted-row gate is gone (§D5), and the grab
+/// matching RSS release: the wanted-row gate is gone, and the grab
 /// materializes the state row and transitions it to grabbed.
 #[tokio::test]
 async fn rss_grabs_missing_movie_with_no_wanted_row_and_creates_state_row() {
@@ -14987,7 +15008,9 @@ async fn add_and_queue_reuse_reconciles_quality_profile_before_submission() {
         name: "Reconciled Queued Movie".into(),
         facet: MediaFacet::Movie,
         monitored: true,
-        tags: vec!["scryer:quality-profile:4k".to_string()],
+        options: scryer_domain::TitleOptions::from_tag_bag(&[
+            "scryer:quality-profile:4k".to_string()
+        ]),
         external_ids: vec![ExternalId::new("tvdb".to_string(), "765432".to_string())],
         ..Default::default()
     };
@@ -15024,19 +15047,9 @@ async fn add_and_queue_reuse_reconciles_quality_profile_before_submission() {
 
     assert!(outcome.reused_existing_title);
     assert_eq!(outcome.title.id, existing.title.id);
-    assert!(
-        outcome
-            .title
-            .tags
-            .iter()
-            .any(|tag| tag == "scryer:quality-profile:1080p")
-    );
-    assert!(
-        !outcome
-            .title
-            .tags
-            .iter()
-            .any(|tag| tag == "scryer:quality-profile:4k")
+    assert_eq!(
+        outcome.title.options.quality_profile_id.as_deref(),
+        Some("1080p")
     );
     assert_eq!(download_submissions.store.lock().await.len(), 1);
     assert_eq!(
@@ -15085,7 +15098,9 @@ async fn rss_reused_add_clears_4k_override_and_blocks_2160p_via_library_1080p() 
         slug: Some("reused-profiled-horizon".into()),
         facet: MediaFacet::Movie,
         monitored: true,
-        tags: vec!["scryer:quality-profile:4k".to_string()],
+        options: scryer_domain::TitleOptions::from_tag_bag(&[
+            "scryer:quality-profile:4k".to_string()
+        ]),
         external_ids: vec![ExternalId::new("tvdb".to_string(), "975310".to_string())],
         year: Some(2024),
         content_status: Some("Released".into()),
@@ -15122,13 +15137,7 @@ async fn rss_reused_add_clears_4k_override_and_blocks_2160p_via_library_1080p() 
         .expect("reuse should clear the explicit profile override");
     assert!(reused.reused_existing_title);
     assert_eq!(reused.title.id, existing.title.id);
-    assert!(
-        !reused
-            .title
-            .tags
-            .iter()
-            .any(|tag| tag.starts_with("scryer:quality-profile:"))
-    );
+    assert_eq!(reused.title.options.quality_profile_id, None);
     wanted_items
         .remember_title_facet(&reused.title.id, MediaFacet::Movie)
         .await;
@@ -15142,7 +15151,7 @@ async fn rss_reused_add_clears_4k_override_and_blocks_2160p_via_library_1080p() 
 }
 
 /// A paused scope is never grabbed even when it is a monitored, missing target
-/// with a matching release (§D5 — user intent wins).
+/// with a matching release (user intent wins).
 #[tokio::test]
 async fn rss_does_not_grab_paused_scope() {
     let release_title = "Paused.Harbor.2024.1080p.WEB-DL-GRP";
@@ -15496,7 +15505,7 @@ async fn assert_rss_title_visit_read_budget(facet: MediaFacet, block_later_scope
 }
 
 /// A season pack matching two monitored, missing episodes is grabbed once at
-/// pack granularity (§D5 #3): a single submission carrying the pack submission
+/// pack granularity: a single submission carrying the pack submission
 /// scope, not one grab per member episode.
 #[tokio::test]
 async fn rss_grabs_season_pack_once_at_pack_granularity() {
@@ -15593,7 +15602,7 @@ async fn rss_grabs_season_pack_once_at_pack_granularity() {
 }
 
 /// A scope whose current file already meets the profile cutoff is not grabbed:
-/// the cutoff early-return stays authoritative for "satisfied → skip" (§D5).
+/// the cutoff early-return stays authoritative for "satisfied → skip".
 #[tokio::test]
 async fn rss_does_not_grab_cutoff_met_movie() {
     let release_title = "Settled.Bay.2024.1080p.WEB-DL-GRP";
@@ -15851,6 +15860,7 @@ async fn list_release_decisions_offset_paginates_within_title() {
                 limit: 2,
                 offset: 2,
                 skip_total: false,
+                explanation: crate::ExplanationRead::Read,
             },
         )
         .await
@@ -15870,6 +15880,7 @@ async fn list_release_decisions_offset_paginates_within_title() {
                 limit: 2,
                 offset: 2,
                 skip_total: true,
+                explanation: crate::ExplanationRead::Skip,
             },
         )
         .await
@@ -15892,6 +15903,7 @@ async fn list_release_decisions_offset_paginates_within_title() {
                 limit: 2,
                 offset: 4,
                 skip_total: false,
+                explanation: crate::ExplanationRead::Read,
             },
         )
         .await
@@ -15901,7 +15913,7 @@ async fn list_release_decisions_offset_paginates_within_title() {
     assert_eq!(tail[0].id, "decision-page-4");
 }
 
-// ── Pillar A3: ambiguous-identity parking (NeedsReview) ──────────────────────
+// ── Ambiguous-identity parking (NeedsReview) ─────────────────────────────────
 
 /// Returns quality-allowed releases for every search. The fixture can place an
 /// unambiguous release ahead of the bare ambiguous release to cover the ordering
@@ -17003,7 +17015,7 @@ async fn a_parked_release_the_profile_now_blocks_is_not_grabbed() {
     );
 }
 
-// ── Plan 149 pre-release criticals ──────────────────────────────────────────
+// ── Pre-release criticals ───────────────────────────────────────────────────
 
 /// A season query that surfaces an episode-scoped release used to be cached and
 /// substituted for the episode search, converging the episode scope on a query
@@ -18538,7 +18550,11 @@ async fn await_acquisition_search_job(
 #[tokio::test]
 async fn accepted_lifecycle_searches_recover_once_with_original_job_ids() {
     let harness = bootstrap_media_request_app();
-    harness.users.create(harness.manager.clone()).await.unwrap();
+    harness
+        .users
+        .create(harness.manager.clone(), Default::default())
+        .await
+        .unwrap();
     let jobs = Arc::new(RecordingJobRunRepo::default());
     let app = harness.app.with_test_overrides({
         let jobs = jobs.clone();
@@ -18617,7 +18633,11 @@ async fn accepted_lifecycle_searches_recover_once_with_original_job_ids() {
 #[tokio::test]
 async fn a_lifecycle_search_dispatched_by_the_system_actor_recovers() {
     let harness = bootstrap_media_request_app();
-    harness.users.create(harness.manager.clone()).await.unwrap();
+    harness
+        .users
+        .create(harness.manager.clone(), Default::default())
+        .await
+        .unwrap();
     let jobs = Arc::new(RecordingJobRunRepo::default());
     let app = harness.app.with_test_overrides({
         let jobs = jobs.clone();
@@ -18668,7 +18688,11 @@ async fn a_lifecycle_search_dispatched_by_the_system_actor_recovers() {
 #[tokio::test]
 async fn a_system_lifecycle_search_stores_no_actor_id_and_still_recovers() {
     let harness = bootstrap_media_request_app();
-    harness.users.create(harness.manager.clone()).await.unwrap();
+    harness
+        .users
+        .create(harness.manager.clone(), Default::default())
+        .await
+        .unwrap();
     let evaluation = Arc::new(
         crate::lib_tests::lifecycle_evaluation::InMemoryLifecycleEvaluationRepo::default(),
     );
@@ -18713,7 +18737,7 @@ async fn a_system_lifecycle_search_stores_no_actor_id_and_still_recovers() {
         wanted_item_id: None,
         profile_slot: None,
     };
-    app.start_lifecycle_acquisition_search_job(&User::system_execution_actor(), request, receipt)
+    app.start_lifecycle_acquisition_search_job(&crate::identity::scryer_caller(), request, receipt)
         .await
         .expect("the system actor dispatches a lifecycle Search");
     let view =
@@ -18784,7 +18808,7 @@ async fn recovered_lifecycle_search_does_not_resubmit_pending_downloads() {
     app.services
         .identity
         .users
-        .create(actor.clone())
+        .create(actor.clone(), Default::default())
         .await
         .unwrap();
     let now = Utc::now();
@@ -19148,7 +19172,7 @@ async fn an_operator_automatic_title_search_records_the_operator_on_its_grabs() 
 #[tokio::test]
 async fn a_search_run_as_the_system_execution_actor_still_grabs_and_records_the_system() {
     let (app, title, download_client) = seed_grabbing_season_pack_fixture().await;
-    let system = User::system_execution_actor();
+    let system = crate::identity::scryer_caller();
 
     let run = app
         .start_acquisition_search_job(
@@ -20305,12 +20329,13 @@ async fn staged_nzb_prune_with_old_artifacts_or_manual_trigger_is_recorded() {
     );
 }
 
-/// The gate is about work, not about the job: once something is parked, the
-/// scheduled tick is recorded exactly as before.
+/// A release an indexer observed is re-evaluated by the RSS cycle, so one
+/// waiting out its delay is not work for the pending-release job.
 #[tokio::test]
-async fn scheduled_pending_release_tick_with_parked_work_is_recorded() {
+async fn a_parked_indexer_release_leaves_the_pending_release_tick_idle() {
     let (app, _) = bootstrap();
     let job_runs = Arc::new(RecordingJobRunRepo::default());
+    let domain_events = Arc::new(MockDomainEventRepo::default());
     let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
     let mut parked = series_pack_anchor_standby(
         &make_due_hydration_title("title-parked", MediaFacet::Series, 1),
@@ -20322,6 +20347,7 @@ async fn scheduled_pending_release_tick_with_parked_work_is_recorded() {
     let app = app.with_test_overrides(|builder| {
         builder
             .with_job_runs(job_runs.clone())
+            .with_domain_events(domain_events.clone())
             .with_pending_releases(pending_releases.clone())
     });
 
@@ -20330,15 +20356,135 @@ async fn scheduled_pending_release_tick_with_parked_work_is_recorded() {
         JobTriggerSource::ScheduledInterval,
     )
     .await
-    .expect("a tick with parked work should run");
+    .expect("an idle pending-release tick is not a failure");
 
-    let runs = job_runs.runs.lock().await;
+    assert!(job_runs.runs.lock().await.is_empty());
+    assert!(domain_events.events.lock().await.is_empty());
     assert_eq!(
-        runs.len(),
-        1,
-        "a tick with work to describe still records its run"
+        app.next_parked_announcement_check(Utc::now())
+            .await
+            .expect("next check"),
+        None,
+        "and the job is not scheduled for it"
     );
+}
+
+/// A parked announcement arms the job for when its delay ends. Looking at it
+/// before then writes no run; the pass that submits it is recorded, start
+/// event first.
+#[tokio::test]
+async fn a_parked_announcement_schedules_the_job_and_records_only_its_submission() {
+    let pending = Arc::new(TrackingPendingReleaseRepo::default());
+    let submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
+    let wanted = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+    let (app, user) = bootstrap_with_acquisition_tracking_and_indexer(
+        Arc::new(StubDownloadClient::default()),
+        submissions.clone(),
+        pending.clone(),
+        wanted.clone(),
+        Arc::new(MockIndexerClient),
+    );
+    let job_runs = Arc::new(RecordingJobRunRepo::default());
+    let domain_events = Arc::new(MockDomainEventRepo::default());
+    let app = app.with_test_overrides(|builder| {
+        builder
+            .with_job_runs(job_runs.clone())
+            .with_domain_events(domain_events.clone())
+    });
+    add_rss_target_movie(&app, &user, &wanted, "Convergent Skyline").await;
+    let hold = |minutes: u32| {
+        serde_json::json!([{
+            "id": "external-delay",
+            "name": "Hold announcements",
+            "usenet_delay_minutes": minutes,
+        }])
+    };
+    replace_delay_profiles(&app, hold(120)).await.unwrap();
+    let mut input = external_test_input();
+    input.name = "Convergent.Skyline.2024.720p.WEB-DL-GRP".into();
+    input.published_at = Some(Utc::now());
+    let held = app
+        .submit_external_release(&user, input, &[])
+        .await
+        .unwrap();
+    assert_eq!(held.status, crate::ExternalReleaseStatus::Held, "{held:?}");
+
+    // Parking it left a signal for the scheduler.
+    tokio::time::timeout(
+        std::time::Duration::from_secs(30),
+        app.runtime.acquisition.parked_announcement_wake.notified(),
+    )
+    .await
+    .expect("parking an announcement rings the scheduler");
+
+    let delay_until =
+        chrono::DateTime::parse_from_rfc3339(&pending.store.lock().await[0].delay_until)
+            .unwrap()
+            .with_timezone(&Utc);
+    let recheck =
+        chrono::Duration::from_std(crate::acquisition::rss::external::PARKED_ANNOUNCEMENT_RECHECK)
+            .unwrap();
+    let far_from_due = delay_until - chrono::Duration::hours(1);
+    assert_eq!(
+        app.next_parked_announcement_check(far_from_due)
+            .await
+            .unwrap(),
+        Some(far_from_due + recheck),
+        "a long delay is still looked at within the recheck bound"
+    );
+    let nearly_due = delay_until - chrono::Duration::minutes(1);
+    assert_eq!(
+        app.next_parked_announcement_check(nearly_due)
+            .await
+            .unwrap(),
+        Some(delay_until),
+        "a delay about to end is looked at when it does"
+    );
+    let overdue = delay_until + chrono::Duration::minutes(1);
+    assert_eq!(
+        app.next_parked_announcement_check(overdue).await.unwrap(),
+        Some(overdue + recheck),
+        "one something else holds back does not spin"
+    );
+
+    let job_events = |events: &[DomainEvent]| {
+        events
+            .iter()
+            .filter(|event| {
+                matches!(
+                    event.payload,
+                    DomainEventPayload::JobRunStarted(_) | DomainEventPayload::JobRunCompleted(_)
+                )
+            })
+            .map(|event| matches!(event.payload, DomainEventPayload::JobRunStarted(_)))
+            .collect::<Vec<_>>()
+    };
+    let tick = || {
+        app.run_scheduled_job_now(
+            JobKey::PendingReleaseProcessing,
+            JobTriggerSource::ScheduledInterval,
+        )
+    };
+    tick().await.expect("a tick over a held release");
+    assert!(
+        job_runs.runs.lock().await.is_empty(),
+        "nothing was submitted, so nothing is recorded"
+    );
+    assert!(job_events(&domain_events.events.lock().await).is_empty());
+
+    replace_delay_profiles(&app, serde_json::json!([]))
+        .await
+        .unwrap();
+    tick().await.expect("a tick that submits");
+    assert_eq!(submissions.store.lock().await.len(), 1);
+    let runs = job_runs.runs.lock().await;
+    assert_eq!(runs.len(), 1);
     assert_eq!(runs[0].job_key, JobKey::PendingReleaseProcessing);
+    assert_eq!(
+        job_events(&domain_events.events.lock().await),
+        vec![true, false],
+        "started, then completed"
+    );
 }
 
 /// Every search subject used to buy its own client snapshot: on the 12k-title
@@ -21141,6 +21287,7 @@ async fn a_saved_pack_waits_while_an_episode_it_covers_is_downloading() {
         .await
         .expect("record the live episode submission");
     *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -21161,6 +21308,7 @@ async fn a_saved_pack_waits_while_an_episode_it_covers_is_downloading() {
         import_transfer_started_at: None,
         import_transfer_updated_at: None,
         size_bytes: None,
+        downloaded_bytes: None,
         remaining_seconds: None,
         queued_at: None,
         last_updated_at: None,

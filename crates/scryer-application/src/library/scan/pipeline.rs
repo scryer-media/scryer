@@ -7,8 +7,7 @@ use crate::library_scan_metadata::{
     split_ready_metadata_candidates,
 };
 use crate::library_scan_unmatched::{
-    IgnoredLibraryScanItemArgs, LIBRARY_SCAN_INVALID_TITLE_BOUNDARY,
-    LIBRARY_SCAN_SKIPPED_UNUSABLE_TITLE_EVIDENCE, persist_ignored_library_scan_item,
+    IgnoredLibraryScanItemArgs, LibraryScanReason, persist_ignored_library_scan_item,
 };
 use crate::stored_paths::path_to_stored_string;
 use std::collections::VecDeque;
@@ -1099,15 +1098,14 @@ async fn handle_candidate_job_event(
                     display_name: &display_name,
                     query: &display_name,
                     year_hint: None,
-                    reason_code: if let Some(linked) = error
-                        .validation_reason()
-                        .filter(|reason| crate::library::linked_adoption::REFUSALS.contains(reason))
+                    reason_code: if let Some(linked) =
+                        crate::library::linked_adoption::refusal_reason(&error)
                     {
-                        linked
+                        linked.into()
                     } else if invalid_boundary {
-                        LIBRARY_SCAN_INVALID_TITLE_BOUNDARY
+                        LibraryScanReason::InvalidTitleBoundary.into()
                     } else {
-                        LIBRARY_SCAN_SKIPPED_UNUSABLE_TITLE_EVIDENCE
+                        LibraryScanReason::SkippedUnusableTitleEvidence.into()
                     },
                     error_message: Some(error.to_string()),
                     // Evidence failed before any file metadata was gathered.
@@ -2310,6 +2308,7 @@ async fn run_movie_candidate_jobs_from_discovery(
     let mut runner = CandidateJobRunner::new(ctx);
     let mut pending_entries: VecDeque<crate::library_discovery::TitleFolderBoundary> =
         VecDeque::new();
+    let root = PathBuf::from(&ctx.library_path);
     let mut discovery_closed = false;
     let mut discovery_error = None;
 
@@ -2331,8 +2330,9 @@ async fn run_movie_candidate_jobs_from_discovery(
                     .forward_evidence_output(EvidenceJobOutput::Failed {
                         item_path: path_to_stored_string(&entry.path),
                         error: AppError::validation_refused(
-                            entry.rejection_code.unwrap_or(
-                                crate::error_reasons::library::SCAN_FOLDER_BOUNDARY_INVALID,
+                            entry.rejection_code.map_or(
+                                crate::LibraryReason::ScanFolderBoundaryInvalid.code(),
+                                crate::LinkedFolderReason::code,
                             ),
                             reason,
                         ),
@@ -2379,6 +2379,11 @@ async fn run_movie_candidate_jobs_from_discovery(
                 match maybe_batch {
                     Some(Ok(batch)) => {
                         let batch_len = batch.len();
+                        if batch_len > 0 {
+                            ctx.app
+                                .transcode_queue()
+                                .library_root_listed(&root);
+                        }
                         pending_entries.extend(batch);
                         debug!(
                             kind = ?ctx.kind,
@@ -2521,8 +2526,9 @@ async fn run_series_candidate_jobs_from_discovery(
                     .forward_evidence_output(EvidenceJobOutput::Failed {
                         item_path: path_to_stored_string(&folder.path),
                         error: AppError::validation_refused(
-                            folder.rejection_code.unwrap_or(
-                                crate::error_reasons::library::SCAN_FOLDER_BOUNDARY_INVALID,
+                            folder.rejection_code.map_or(
+                                crate::LibraryReason::ScanFolderBoundaryInvalid.code(),
+                                crate::LinkedFolderReason::code,
                             ),
                             reason,
                         ),
@@ -2559,6 +2565,9 @@ async fn run_series_candidate_jobs_from_discovery(
                 match maybe_batch {
                     Some(Ok(batch)) => {
                         let batch_len = batch.len();
+                        if batch_len > 0 {
+                            ctx.app.transcode_queue().library_root_listed(&root);
+                        }
                         pending_folders.extend(batch);
                         debug!(
                             kind = ?ctx.kind,
@@ -2709,10 +2718,7 @@ async fn persist_linked_folder_refusal(
     linked: &[crate::library::linked_adoption::LinkedFolder],
     error: &AppError,
 ) -> bool {
-    let Some(reason) = error
-        .validation_reason()
-        .filter(|reason| crate::library::linked_adoption::REFUSALS.contains(reason))
-    else {
+    let Some(reason) = crate::library::linked_adoption::refusal_reason(error) else {
         return false;
     };
     let display_name = std::path::Path::new(item_path)
@@ -2731,7 +2737,7 @@ async fn persist_linked_folder_refusal(
             display_name: &display_name,
             query: &display_name,
             year_hint: None,
-            reason_code: reason,
+            reason_code: reason.into(),
             error_message: Some(error.to_string()),
             size_bytes: None,
         },
@@ -2796,6 +2802,8 @@ struct ScanMatchWorkerState {
     existing_titles_by_tvdb_id: HashMap<String, usize>,
     existing_titles_by_imdb_id: HashMap<String, usize>,
     existing_titles_by_tmdb_id: HashMap<String, usize>,
+    /// Empty for a movie scan.
+    existing_titles_by_provider_id: crate::library_scan_titles::SeriesProviderIdIndex,
     search_results: MetadataSearchResults,
     accounted_search_keys: HashSet<BatchMetadataSearchKey>,
     report: ScanMatchWorkerReport,
@@ -2823,11 +2831,23 @@ async fn run_scan_match_worker(
                 "library scan match worker failed to load existing titles: {error}"
             ))
         })?;
-    let (by_name, by_smg, by_tvdb, by_imdb, by_tmdb) = match ctx.kind {
-        LibraryScanPipelineKind::Movie => build_movie_title_indexes(&existing_titles),
+    let (by_name, by_smg, by_tvdb, by_imdb, by_tmdb, by_provider) = match ctx.kind {
+        LibraryScanPipelineKind::Movie => {
+            let (by_name, by_smg, by_tvdb, by_imdb, by_tmdb) =
+                build_movie_title_indexes(&existing_titles);
+            (by_name, by_smg, by_tvdb, by_imdb, by_tmdb, HashMap::new())
+        }
         LibraryScanPipelineKind::Series => {
-            let (by_name, by_tvdb, by_imdb, by_tmdb) = build_series_title_indexes(&existing_titles);
-            (by_name, HashMap::new(), by_tvdb, by_imdb, by_tmdb)
+            let (by_name, by_tvdb, by_imdb, by_tmdb, by_provider) =
+                build_series_title_indexes(&existing_titles);
+            (
+                by_name,
+                HashMap::new(),
+                by_tvdb,
+                by_imdb,
+                by_tmdb,
+                by_provider,
+            )
         }
     };
     let mut state = ScanMatchWorkerState {
@@ -2837,6 +2857,7 @@ async fn run_scan_match_worker(
         existing_titles_by_tvdb_id: by_tvdb,
         existing_titles_by_imdb_id: by_imdb,
         existing_titles_by_tmdb_id: by_tmdb,
+        existing_titles_by_provider_id: by_provider,
         search_results: MetadataSearchResults::new(),
         accounted_search_keys: HashSet::new(),
         report: ScanMatchWorkerReport {
@@ -3182,6 +3203,7 @@ async fn intake_candidate(
                     &mut state.existing_titles_by_tvdb_id,
                     &mut state.existing_titles_by_imdb_id,
                     &mut state.existing_titles_by_tmdb_id,
+                    &mut state.existing_titles_by_provider_id,
                     &mut sink,
                     &mut state.report.summary,
                     &mut state.report.unmatched_items,
@@ -3433,6 +3455,7 @@ async fn resolve_ready_candidate_burst(
                             &mut state.existing_titles_by_tvdb_id,
                             &mut state.existing_titles_by_imdb_id,
                             &mut state.existing_titles_by_tmdb_id,
+                            &mut state.existing_titles_by_provider_id,
                             &mut state.report.summary,
                             &mut state.report.unmatched_items,
                         )
@@ -3567,7 +3590,7 @@ async fn fail_candidates_for_chunk(
                 &ctx.library_path,
                 movie,
                 &state.search_results,
-                Some("metadata_search_failed"),
+                Some(LibraryScanReason::MetadataSearchFailed),
                 Some(error.to_string()),
             ),
             ScanPipelineCandidate::Series(series) => build_series_unmatched_scan_item(
@@ -3577,7 +3600,7 @@ async fn fail_candidates_for_chunk(
                 &ctx.library_path,
                 series,
                 &state.search_results,
-                Some("metadata_search_failed"),
+                Some(LibraryScanReason::MetadataSearchFailed),
                 Some(error.to_string()),
             ),
         };
@@ -3708,7 +3731,9 @@ mod tests {
                     display_name: "Previously Unknown",
                     query: "Previously Unknown",
                     year_hint: None,
-                    reason_code: "metadata_search_no_match",
+                    reason_code: crate::StoredPendingImportReason::parse(
+                        "metadata_search_no_match",
+                    ),
                     error_message: None,
                     size_bytes: None,
                 },
@@ -3822,7 +3847,7 @@ mod tests {
                     .services
                     .library
                     .media_files
-                    .list_media_files_for_title(&title.id)
+                    .list_media_file_summaries_for_title(&title.id)
                     .await
                     .unwrap();
                 assert_eq!(files.len(), 1);
@@ -3901,6 +3926,8 @@ mod tests {
                 incomplete_discovery_observer: None,
             };
             let root_path = root.path().to_path_buf();
+            let transcodes = ctx.app.transcode_queue();
+            transcodes.note_root_away(&root_path);
             let task = tokio::spawn(async move {
                 match kind {
                     LibraryScanPipelineKind::Movie => {
@@ -3968,6 +3995,10 @@ mod tests {
                 }
             }
             assert_eq!(inventoried, expected);
+            assert!(
+                transcodes.roots_away().is_empty(),
+                "a scan that lists the root ends the wait for it"
+            );
         }
     }
 }

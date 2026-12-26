@@ -320,13 +320,13 @@ fn coded_disc_review_rejection(
 pub(crate) enum DiscSelectionSource {
     /// An ISO image; its title is checked when the image is probed.
     Image,
-    /// A clip in the `BDMV/STREAM` directory of a Blu-ray folder whose
+    /// A file in the `BDMV/STREAM` or `VIDEO_TS` directory of a disc folder whose
     /// titles include the chosen one.
-    BluRayFolder,
+    DiscFolder,
 }
 
 /// Whether `selection` can apply to `path`: the source must be a disc image
-/// or a clip of a Blu-ray folder, and a title chosen on a folder must be one
+/// or a file of a disc folder, and a title chosen on a folder must be one
 /// of the folder's. A folder is read once, off the async runtime; an image
 /// is not read here.
 pub(crate) async fn disc_selection_source(
@@ -337,10 +337,10 @@ pub(crate) async fn disc_selection_source(
     if scryer_domain::is_disc_image(path) {
         return Ok(DiscSelectionSource::Image);
     }
-    let Some(root) = crate::import::disc_folder_pick::blu_ray_folder_root(path) else {
+    let Some(root) = crate::import::disc_folder_pick::disc_folder_root(path) else {
         return Err(coded_disc_review_rejection(
             reasons::DISC_SELECTION_REQUIRES_DISC,
-            "a disc title can only be chosen for an ISO image or a Blu-ray folder",
+            "a disc title can only be chosen for an ISO image or a Blu-ray or DVD folder",
         ));
     };
     if !selection.episode_mappings.is_empty() {
@@ -351,23 +351,23 @@ pub(crate) async fn disc_selection_source(
     }
     let Some(title_id) = selection.title_id.as_deref() else {
         // The automatic choice: the folder itself decides.
-        return Ok(DiscSelectionSource::BluRayFolder);
+        return Ok(DiscSelectionSource::DiscFolder);
     };
     #[cfg(feature = "runtime-media-analysis")]
     {
         let Some(disc) = crate::import::disc_folder_pick::read_disc(root).await else {
             return Err(coded_disc_review_rejection(
                 reasons::REQUESTED_DISC_TITLE_COULD_NOT_ESTABLISHED,
-                "the Blu-ray folder could not be read to find the chosen title",
+                "the disc folder could not be read to find the chosen title",
             ));
         };
         if crate::media::disc_selection::find_title(&disc, title_id).is_none() {
             return Err(coded_disc_review_rejection(
                 reasons::REQUESTED_DISC_TITLE_DOES_NOT_EXIST,
-                format!("the Blu-ray folder has no title {title_id}"),
+                format!("the disc folder has no title {title_id}"),
             ));
         }
-        Ok(DiscSelectionSource::BluRayFolder)
+        Ok(DiscSelectionSource::DiscFolder)
     }
     #[cfg(not(feature = "runtime-media-analysis"))]
     {
@@ -626,6 +626,11 @@ pub(crate) struct RuntimeSampleValidation {
     /// release of its codec should have. Only a transcode Scryer made is not:
     /// its release was judged as its original's.
     pub judges_release: bool,
+    /// The file is a member of a pack that holds fewer videos than its
+    /// regular season lists episodes, and is named as exactly one episode.
+    /// An automatic import then holds it to the tighter upper limit
+    /// [`SHORT_PACK_SINGLE_EPISODE_MAX_PERCENT`].
+    pub short_pack_single_episode: bool,
 }
 
 impl RuntimeSampleValidation {
@@ -634,6 +639,7 @@ impl RuntimeSampleValidation {
             mode: RuntimeSampleValidationMode::EnforceAutomatic,
             expected_runtime_seconds,
             judges_release: true,
+            short_pack_single_episode: false,
         }
     }
 
@@ -642,6 +648,29 @@ impl RuntimeSampleValidation {
             mode: RuntimeSampleValidationMode::BypassRuntimeSampleCheck,
             expected_runtime_seconds,
             judges_release: true,
+            short_pack_single_episode: false,
+        }
+    }
+
+    /// Marks the file as a single-episode-named member of a pack with fewer
+    /// videos than its regular season has episodes.
+    pub(crate) fn with_short_pack_single_episode(self, short_pack_single_episode: bool) -> Self {
+        Self {
+            short_pack_single_episode,
+            ..self
+        }
+    }
+
+    /// The upper end of the runtime band, as a percentage of the expected
+    /// runtime.
+    #[cfg(any(feature = "runtime-media-analysis", test))]
+    fn band_max_percent(self) -> i32 {
+        if self.mode == RuntimeSampleValidationMode::EnforceAutomatic
+            && self.short_pack_single_episode
+        {
+            SHORT_PACK_SINGLE_EPISODE_MAX_PERCENT
+        } else {
+            RUNTIME_BAND_MAX_PERCENT
         }
     }
 
@@ -687,6 +716,14 @@ const SAMPLE_RUNTIME_PERCENT: i32 = 10;
 /// incumbent file's stored duration when no expected runtime exists.
 const RUNTIME_BAND_MIN_PERCENT: i32 = 50;
 const RUNTIME_BAND_MAX_PERCENT: i32 = 200;
+/// Upper band for an automatically imported pack member named as one episode
+/// when the pack holds fewer videos than its regular season has episodes.
+/// Such a pack often carries two episodes per file under single-episode
+/// names, and a two-episode file sits just under twice the expected runtime,
+/// inside the wide band. Scryer never maps a file to more episodes than its
+/// name gives, so the file is held for manual import instead.
+#[cfg(any(feature = "runtime-media-analysis", test))]
+const SHORT_PACK_SINGLE_EPISODE_MAX_PERCENT: i32 = 150;
 
 /// Reason code for an automatic replacement held back for manual resolution
 /// because the incoming file's duration is implausible against the file it
@@ -754,7 +791,7 @@ fn runtime_sample_rejection(
         // never re-multiplied here. Band endpoints pass; only a duration strictly
         // outside them rejects.
         let band_min_seconds = expected_seconds.saturating_mul(RUNTIME_BAND_MIN_PERCENT) / 100;
-        let band_max_seconds = expected_seconds.saturating_mul(RUNTIME_BAND_MAX_PERCENT) / 100;
+        let band_max_seconds = expected_seconds.saturating_mul(validation.band_max_percent()) / 100;
         if actual_seconds < band_min_seconds {
             return Some(imported_runtime_sample_rejection(
                 RUNTIME_OUT_OF_BAND_CODE,
@@ -816,7 +853,7 @@ fn sample_rejection(
         return Some(rejection);
     }
     if validation.mode == RuntimeSampleValidationMode::BypassRuntimeSampleCheck
-        || *facet == MediaFacet::Movie
+        || crate::facet_definition(facet).sample_rule == crate::SampleRule::Name
     {
         return None;
     }
@@ -827,7 +864,7 @@ fn sample_rejection(
         // 90-second sample floor used for conventional television runtimes.
         if expected < MIN_EXPECTED_RUNTIME_FOR_SAMPLE_RATIO_SECONDS
             && (actual < expected.saturating_mul(RUNTIME_BAND_MIN_PERCENT) / 100
-                || actual > expected.saturating_mul(RUNTIME_BAND_MAX_PERCENT) / 100)
+                || actual > expected.saturating_mul(validation.band_max_percent()) / 100)
         {
             return Some(imported_runtime_sample_rejection(
                 RUNTIME_OUT_OF_BAND_CODE,
@@ -1046,9 +1083,19 @@ fn finalize_post_download_rule_scores(
     blocking_codes
 }
 
+/// What is known of a `.strm` file's streams: nothing, at the current
+/// revision. The file only points at a stream, so reading it again never
+/// tells more, and it is never stale.
+fn stream_pointer_details() -> scryer_media_types::AnalysisDetails {
+    scryer_media_types::AnalysisDetails {
+        revision: scryer_media_types::ANALYSIS_REVISION,
+        ..Default::default()
+    }
+}
+
 pub(crate) fn build_stream_pointer_media_file_analysis() -> crate::MediaFileAnalysis {
     crate::MediaFileAnalysis {
-        details: Default::default(),
+        details: stream_pointer_details(),
         video_codec: None,
         video_width: None,
         video_height: None,
@@ -1075,6 +1122,9 @@ pub(crate) fn build_stream_pointer_media_file_analysis() -> crate::MediaFileAnal
     }
 }
 
+/// An analysis derived from the release name, for a file whose streams were
+/// not read. It has no revision, so a real file it stands in for is still
+/// analysed later.
 fn build_synthetic_media_file_analysis(
     parsed: &crate::ParsedReleaseMetadata,
     container_format: Option<String>,
@@ -1109,11 +1159,15 @@ fn build_synthetic_media_file_analysis(
     }
 }
 
-#[cfg(feature = "runtime-media-analysis")]
+/// [`build_stream_pointer_media_file_analysis`] with the picture size the
+/// release name gives.
 fn build_stream_pointer_media_file_analysis_from_parsed(
     parsed: &crate::ParsedReleaseMetadata,
 ) -> crate::MediaFileAnalysis {
-    build_synthetic_media_file_analysis(parsed, Some("strm".to_string()))
+    crate::MediaFileAnalysis {
+        details: stream_pointer_details(),
+        ..build_synthetic_media_file_analysis(parsed, Some("strm".to_string()))
+    }
 }
 
 fn infer_video_dimensions(quality: Option<&str>) -> (Option<i32>, Option<i32>) {
@@ -1246,23 +1300,26 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
             "disc companion files require review with their referenced media",
         );
     }
+    use crate::media::unreadable::{CatalogProbeError, ProbeFault};
     let probe = match crate::media::analyzer::probe_native_catalog(
         path.to_path_buf(),
         disc_selection.cloned().unwrap_or_default(),
         crate::media::metrics::ProbeOperation::Import,
+        None,
     )
     .await
     {
         Ok(probe) => probe,
-        Err(error)
-            if error.validation_reason() == Some(reasons::SOURCE_CHANGED_DURING_INSPECTION) =>
+        Err(CatalogProbeError::Unreadable(unreadable))
+            if unreadable.cause == crate::MediaSourceUnreadableCause::Changed =>
         {
             return ImportedFileGateDecision::Rejected(import_source_changed_rejection(
-                path, error,
+                path,
+                unreadable.into_error(),
             ));
         }
-        // Another coded refusal is held under its own reason.
-        Err(error) if let Some(reason) = error.validation_reason() => {
+        // A coded refusal is held under its own reason.
+        Err(CatalogProbeError::Worker(error)) if let Some(reason) = error.validation_reason() => {
             return ImportedFileGateDecision::Rejected(ImportedFileRejection {
                 message: error.to_string(),
                 recycle_reason: MEDIA_ANALYSIS_REVIEW_REQUIRED_CODE,
@@ -1275,7 +1332,11 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
         // worker that died) is an I/O failure of the probe, handled below.
         Err(error) => Err(mediaprobe::ProbeError::Io {
             kind: std::io::ErrorKind::Other,
-            message: error.to_string(),
+            message: match error {
+                CatalogProbeError::Unreadable(unreadable) => unreadable.into_error(),
+                CatalogProbeError::Worker(error) => error,
+            }
+            .to_string(),
         }),
     };
     let mut details = match probe {
@@ -1293,13 +1354,10 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
                 return media_review_hold(reasons::REFERENCES_REQUIRE_REVIEW, error.to_string());
             }
             if runtime_sample_validation.mode == RuntimeSampleValidationMode::EnforceAutomatic {
-                let code = match &error {
-                    mediaprobe::ProbeError::Io { .. } | mediaprobe::ProbeError::SourceChanged => {
-                        reasons::PROBE_IO_FAILED
-                    }
-                    mediaprobe::ProbeError::Malformed(_) => reasons::PROBE_MALFORMED,
-                    // Unsupported, and any kind this version does not know.
-                    _ => MEDIA_ANALYSIS_REVIEW_REQUIRED_CODE,
+                let code = match ProbeFault::of(&error) {
+                    ProbeFault::Unreadable(_) | ProbeFault::EndsEarly => reasons::PROBE_IO_FAILED,
+                    ProbeFault::Malformed => reasons::PROBE_MALFORMED,
+                    ProbeFault::Unsupported => MEDIA_ANALYSIS_REVIEW_REQUIRED_CODE,
                 };
                 return media_review_hold(code, error.to_string());
             }
@@ -1370,7 +1428,7 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
                 details.report.status
             )));
         }
-        if title.facet != MediaFacet::Movie
+        if crate::facet_definition(&title.facet).has_episodes
             && details
                 .disc
                 .as_ref()
@@ -1779,11 +1837,12 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
         );
     }
     let mut analysis = if handling == Some(MediaHandling::StreamLink) {
-        build_synthetic_media_file_analysis(parsed, inferred_container_format_for_path(path))
+        build_stream_pointer_media_file_analysis_from_parsed(parsed)
     } else {
-        let mut analysis = build_stream_pointer_media_file_analysis();
-        analysis.container_format = inferred_container_format_for_path(path);
-        analysis
+        crate::MediaFileAnalysis {
+            container_format: inferred_container_format_for_path(path),
+            ..Default::default()
+        }
     };
     analysis.details.report.status = scryer_media_types::ProbeStatus::Unsupported;
     evaluate_import_analysis(
@@ -1942,11 +2001,11 @@ pub(crate) async fn prepare_import_candidate_with_disc_selection(
     if let Some(selection) = disc_selection {
         match disc_selection_source(path, selection).await? {
             DiscSelectionSource::Image => {}
-            // The film of a Blu-ray folder is never one of its clips: the
+            // The film of a disc folder is never one of its files: the
             // pick is honoured by importing the title itself, not this file.
-            DiscSelectionSource::BluRayFolder => {
+            DiscSelectionSource::DiscFolder => {
                 return Err(disc_review_rejection(
-                    "a title chosen on a Blu-ray folder is not imported from one of its clips; the disc folder has been preserved",
+                    "a title chosen on a disc folder is not imported from one of its files; the disc folder has been preserved",
                 ));
             }
         }
@@ -2205,9 +2264,17 @@ pub(crate) fn rescore_parsed_from_analysis(
     }
 
     if !analysis.audio_streams.is_empty() {
-        // Detect multi-audio from stream count
-        if analysis.audio_streams.len() > 1 && !merged.is_dual_audio {
-            changes.push("dual_audio: detected multiple audio tracks".to_string());
+        // Several tracks are multi audio; dual audio needs two languages.
+        if analysis.audio_streams.len() > 1 && !merged.is_multi_audio {
+            changes.push("multi_audio: detected multiple audio tracks".to_string());
+            merged.is_multi_audio = true;
+        }
+        if !merged.is_dual_audio
+            && crate::media::language_preference::file_has_dual_language_audio(
+                &analysis.audio_streams,
+            )
+        {
+            changes.push("dual_audio: detected two audio languages".to_string());
             merged.is_dual_audio = true;
         }
 
@@ -2637,7 +2704,7 @@ fn serialize_post_download_scoring_log(
             })
         })
         .collect::<Vec<_>>();
-    serde_json::to_string(&serde_json::json!({
+    scryer_codec::json::to_string(&serde_json::json!({
         "kind": "post_download_acquisition_score",
         "release_score": decision.release_score,
         "preference_score": decision.preference_score,
@@ -2674,20 +2741,31 @@ pub(crate) async fn persist_media_analysis_result(
                 let current = media_files
                     .get_media_file_by_id(file_id)
                     .await?
-                    .ok_or_else(|| crate::AppError::not_found_reason(crate::error_reasons::import::MEDIA_FILE_NOT_FOUND, format!("media file {file_id}")))?;
+                    .ok_or_else(|| {
+                        crate::AppError::not_found_reason(
+                            crate::ImportReason::MediaFileNotFound,
+                            format!("media file {file_id}"),
+                        )
+                    })?;
                 if current.analysis_details.revision > 0
                     && current.analysis_details.disc.as_ref().is_some_and(|disc| {
                         Some(&disc.selection)
                             != analysis.details.disc.as_ref().map(|next| &next.selection)
                     })
                 {
-                    return Err(crate::AppError::validation_refused(crate::error_reasons::import::SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED, "saved disc selection changed before import metadata was published"));
+                    return Err(crate::AppError::validation_refused(
+                        crate::ImportReason::SavedDiscSelectionChangedBeforeImportMetadataPublished,
+                        "saved disc selection changed before import metadata was published",
+                    ));
                 }
                 if !media_files
                     .update_media_file_analysis_if_unchanged(&current, analysis.clone())
                     .await?
                 {
-                    return Err(crate::AppError::validation_refused(crate::error_reasons::import::MEDIA_FILE_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED, "media file changed before import metadata was published"));
+                    return Err(crate::AppError::validation_refused(
+                        crate::ImportReason::MediaFileChangedBeforeImportMetadataPublished,
+                        "media file changed before import metadata was published",
+                    ));
                 }
                 Ok(())
             }
@@ -3673,6 +3751,8 @@ mod tests {
                 is_password_protected: None,
                 extra: None,
                 indexer_languages: None,
+                info_hash: None,
+                tracker_torrent: None,
             },
             crate::user_rule_input::RuleContextInfo {
                 title_id: None,
@@ -3696,6 +3776,24 @@ mod tests {
 
         assert_eq!(input.profile.required_audio_languages, vec!["jpn"]);
         assert_eq!(input.release.languages_audio, vec!["jpn"]);
+    }
+
+    #[test]
+    fn a_stream_pointer_is_current_and_a_stand_in_for_a_real_file_is_not() {
+        let parsed = crate::parse_release_metadata("Pointer.Gate.2024.1080p.WEB-DL.H.264-GRP");
+        let imported = build_stream_pointer_media_file_analysis_from_parsed(&parsed);
+        assert_eq!(
+            imported.details.revision,
+            scryer_media_types::ANALYSIS_REVISION
+        );
+        assert_eq!(imported.video_height, Some(1080));
+        assert_eq!(imported.container_format.as_deref(), Some("strm"));
+        assert_eq!(
+            build_stream_pointer_media_file_analysis().details,
+            imported.details
+        );
+        let stand_in = build_synthetic_media_file_analysis(&parsed, Some("mkv".to_string()));
+        assert_eq!(stand_in.details.revision, 0);
     }
 
     /// The gate's blocking-rule pass for one file, from the persisted listing
@@ -3785,6 +3883,8 @@ mod tests {
             indexer_languages: Vec::new(),
             extra: Default::default(),
             captured_at: chrono::Utc.with_ymd_and_hms(2024, 2, 1, 12, 0, 0).unwrap(),
+            info_hash: None,
+            tracker_torrent: None,
         }
         .to_json_string();
 
@@ -3895,6 +3995,8 @@ mod tests {
                 is_password_protected: None,
                 extra: None,
                 indexer_languages: None,
+                info_hash: None,
+                tracker_torrent: None,
             },
             crate::user_rule_input::RuleContextInfo {
                 title_id: Some("title-rule-gate"),
@@ -4644,6 +4746,53 @@ mod tests {
         // Band endpoints are inclusive: exactly 50% and exactly 200% pass.
         assert!(runtime_sample_rejection(automatic(Some(3300)), Some(1650)).is_none());
         assert!(runtime_sample_rejection(automatic(Some(3300)), Some(6600)).is_none());
+    }
+
+    fn short_pack_member(expected_runtime_seconds: Option<i32>) -> RuntimeSampleValidation {
+        automatic(expected_runtime_seconds).with_short_pack_single_episode(true)
+    }
+
+    #[test]
+    fn short_pack_single_episode_member_holds_past_one_and_a_half_episodes() {
+        // An 11-minute episode: exactly 150% passes, anything longer holds.
+        assert!(runtime_sample_rejection(short_pack_member(Some(660)), Some(990)).is_none());
+        let rejection = runtime_sample_rejection(short_pack_member(Some(660)), Some(997))
+            .expect("151% of an episode should hold a short pack's single-named member");
+        assert_eq!(rejection.recycle_reason, RUNTIME_OUT_OF_BAND_CODE);
+        assert!(rejection.requires_review());
+
+        // Two 11-minute episodes in a file named as one (21:59).
+        let rejection = runtime_sample_rejection(short_pack_member(Some(660)), Some(1319))
+            .expect("199.8% of an episode should hold a short pack's single-named member");
+        assert_eq!(rejection.recycle_reason, RUNTIME_OUT_OF_BAND_CODE);
+        assert_eq!(
+            rejection.blocking_rule_codes,
+            vec![RUNTIME_OUT_OF_BAND_CODE.to_string()]
+        );
+        assert_eq!(
+            rejection.message,
+            "imported file runtime is too long for the expected runtime: expected about 11 minutes, probed file is 21:59"
+        );
+
+        // 22 minutes against a listed 12.
+        let rejection = runtime_sample_rejection(short_pack_member(Some(720)), Some(1320))
+            .expect("183% of an episode should hold a short pack's single-named member");
+        assert_eq!(rejection.recycle_reason, RUNTIME_OUT_OF_BAND_CODE);
+    }
+
+    #[test]
+    fn the_wide_band_applies_outside_a_short_pack_single_episode_member() {
+        // Not a short pack's single-named member (a single download, a full
+        // pack, a file named as two episodes, or counts unknown): the same
+        // durations stay inside the 200% band.
+        assert!(runtime_sample_rejection(automatic(Some(660)), Some(1319)).is_none());
+        assert!(runtime_sample_rejection(automatic(Some(720)), Some(1320)).is_none());
+        assert!(runtime_sample_rejection(automatic(Some(660)), Some(1320)).is_none());
+        // Manual import keeps its bypass.
+        let manual_member = manual(Some(660)).with_short_pack_single_episode(true);
+        assert!(runtime_sample_rejection(manual_member, Some(1319)).is_none());
+        // The short-pack limit does not move the lower end of the band.
+        assert!(runtime_sample_rejection(short_pack_member(Some(660)), Some(330)).is_none());
     }
 
     #[test]

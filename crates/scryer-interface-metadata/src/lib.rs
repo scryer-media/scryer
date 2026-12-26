@@ -1,155 +1,14 @@
+#![cfg_attr(not(feature = "resolvers"), allow(unused))]
+
+pub(crate) use resolve::*;
 use std::collections::HashMap;
 
-use async_graphql::{Context, ID, Object, Result as GqlResult};
-use scryer_application::{
-    AppError, AppUseCase, ImageProxyKind, ImageProxyOwnerType, MovieTitleRef, SeriesTitleRef,
-};
-use scryer_domain::MediaServerPlaybackEntityKind;
-use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
-use scryer_interface_media::mappers::{from_calendar_episode, parse_iso_date};
+use graphql_turbo::{Context, ID, Object, Result as GqlResult};
+
 use scryer_interface_media::types::*;
 
 #[derive(Default)]
 pub struct MetadataQueries;
-
-/// The cached backdrop for a looked-up title; a title without one has none,
-/// rather than the placeholder an owner alone would be given.
-fn title_backdrop_url(
-    app: &AppUseCase,
-    upstream_url: Option<&str>,
-    owner_type: ImageProxyOwnerType,
-    owner_id: Option<&str>,
-) -> Option<String> {
-    let upstream_url = upstream_url.map(str::trim).filter(|url| !url.is_empty())?;
-    app.media_image_url(
-        Some(upstream_url),
-        Some(owner_type),
-        owner_id,
-        ImageProxyKind::Fanart,
-        "w1280",
-    )
-}
-
-fn external_ratings_payload(
-    ratings: Vec<scryer_domain::TitleExternalRating>,
-) -> Vec<DiscoveryExternalRatingPayload> {
-    ratings
-        .into_iter()
-        .map(|rating| DiscoveryExternalRatingPayload {
-            source: rating.source,
-            value: rating.value,
-            score: rating.score,
-            normalized: rating.normalized,
-            votes: rating.votes,
-            url: rating.url,
-        })
-        .collect()
-}
-
-fn canonical_tag_names(tags: Vec<scryer_domain::CanonicalMediaTag>) -> Vec<String> {
-    tags.into_iter().map(|tag| tag.name).collect()
-}
-
-fn from_metadata_search_item(
-    app: &AppUseCase,
-    item: scryer_application::RichMetadataSearchItem,
-) -> MetadataSearchItemPayload {
-    let owner_id = item
-        .smg_id
-        .map(|id| id.to_string())
-        .unwrap_or_else(|| item.tvdb_id.to_string());
-    let poster_url = item
-        .poster_url
-        .as_deref()
-        .map(str::trim)
-        .filter(|url| !url.is_empty())
-        .and_then(|url| {
-            app.media_image_url(
-                Some(url),
-                Some(ImageProxyOwnerType::MetadataSearch),
-                Some(&owner_id),
-                ImageProxyKind::Poster,
-                "w250",
-            )
-        });
-    MetadataSearchItemPayload {
-        tvdb_id: item.tvdb_id,
-        smg_id: item.smg_id,
-        tmdb_id: item
-            .external_ids
-            .iter()
-            .find(|external_id| external_id.source.eq_ignore_ascii_case("tmdb"))
-            .and_then(|external_id| external_id.value.parse().ok()),
-        primary_source: item.primary_source,
-        external_ids: item
-            .external_ids
-            .into_iter()
-            .map(|external_id| ExternalIdPayload {
-                source: external_id.source,
-                kind: external_id.kind,
-                value: external_id.value,
-            })
-            .collect(),
-        name: item.name,
-        imdb_id: item.imdb_id,
-        slug: item.slug,
-        type_hint: item.type_hint,
-        year: item.year,
-        status: item.status,
-        overview: item.overview,
-        popularity: item.popularity,
-        poster_url,
-        language: item.language,
-        runtime_minutes: item.runtime_minutes,
-        sort_title: item.sort_title,
-        existing_title_id: None,
-        present_in_library_ids: Vec::new(),
-    }
-}
-
-/// Fills `presentInLibraryIds` for every result of one search response with
-/// one presence read. `groups` pairs each facet with its results.
-async fn attach_library_presence(
-    app: &AppUseCase,
-    actor: &scryer_domain::User,
-    groups: Vec<(
-        scryer_domain::MediaFacet,
-        Vec<scryer_application::RichMetadataSearchItem>,
-    )>,
-) -> GqlResult<Vec<Vec<MetadataSearchItemPayload>>> {
-    let presence = {
-        let items = groups
-            .iter()
-            .flat_map(|(facet, results)| {
-                results
-                    .iter()
-                    .map(move |item| (facet.clone(), item.external_ids.as_slice()))
-            })
-            .collect::<Vec<_>>();
-        app.metadata_search_library_presence(actor, &items)
-            .await
-            .map_err(to_gql_error)?
-    };
-    let mut presence = presence.into_iter();
-    Ok(groups
-        .into_iter()
-        .map(|(_, results)| {
-            results
-                .into_iter()
-                .map(|item| {
-                    let mut payload = from_metadata_search_item(app, item);
-                    payload.present_in_library_ids = presence
-                        .next()
-                        .unwrap_or_default()
-                        .into_iter()
-                        .map(ID::from)
-                        .collect();
-                    payload
-                })
-                .collect()
-        })
-        .collect())
-}
 
 #[allow(clippy::too_many_arguments)]
 #[Object]
@@ -302,10 +161,24 @@ impl MetadataQueries {
             imdb_id: input.imdb_id.filter(|value| !value.trim().is_empty()),
         };
         let language = input.language.unwrap_or_else(|| "eng".to_string());
+        let selection = ctx.look_ahead();
+        let wants_credits = selection.field("credits").exists();
+        let wants_trailers = selection.field("trailers").exists();
+        let wants_watch_providers = selection.field("watchProviders").exists();
         let movie = app
             .get_metadata_movie_by_ref(&actor, &movie_ref, &language)
             .await
             .map_err(to_gql_error)?;
+        let trailers =
+            title_trailers_payload(&app, &actor, wants_trailers, movie.smg_id, &language).await?;
+        let watch_providers = title_watch_providers_payload(
+            &app,
+            &actor,
+            wants_watch_providers,
+            movie.smg_id,
+            &language,
+        )
+        .await?;
         let tvdb_id = movie.tvdb_id.map_or_default(|id| id.to_string());
         let owner_id = movie
             .smg_id
@@ -328,7 +201,20 @@ impl MetadataQueries {
             ImageProxyOwnerType::MetadataMovie,
             owner_id.as_deref(),
         );
+        let credits = if wants_credits {
+            from_metadata_credits(
+                &app,
+                ImageProxyOwnerType::MetadataMovie,
+                owner_id.as_deref(),
+                movie.credits,
+            )
+        } else {
+            Vec::new()
+        };
         Ok(MetadataMoviePayload {
+            credits,
+            trailers,
+            watch_providers,
             background_url,
             external_ratings: external_ratings_payload(movie.ratings.external_ratings),
             genres_and_themes: canonical_tag_names(movie.canonical_tags),
@@ -392,13 +278,28 @@ impl MetadataQueries {
             tvdb_id,
             tmdb_id: input.tmdb_id,
             imdb_id: input.imdb_id.filter(|value| !value.trim().is_empty()),
+            ..Default::default()
         };
         let include_episodes = input.include_episodes.unwrap_or(true);
         let language = input.language.unwrap_or_else(|| "eng".to_string());
+        let selection = ctx.look_ahead();
+        let wants_credits = selection.field("credits").exists();
+        let wants_trailers = selection.field("trailers").exists();
+        let wants_watch_providers = selection.field("watchProviders").exists();
         let series = app
             .get_metadata_series_by_ref(&actor, &series_ref, &language, include_episodes)
             .await
             .map_err(to_gql_error)?;
+        let trailers =
+            title_trailers_payload(&app, &actor, wants_trailers, series.smg_id, &language).await?;
+        let watch_providers = title_watch_providers_payload(
+            &app,
+            &actor,
+            wants_watch_providers,
+            series.smg_id,
+            &language,
+        )
+        .await?;
         let series_tvdb_id = (series.tvdb_id > 0).then_some(series.tvdb_id);
         let series_owner_id = series
             .smg_id
@@ -459,7 +360,20 @@ impl MetadataQueries {
             ImageProxyOwnerType::MetadataSeries,
             Some(&series_owner_id),
         );
+        let credits = if wants_credits {
+            from_metadata_credits(
+                &app,
+                ImageProxyOwnerType::MetadataSeries,
+                Some(&series_owner_id),
+                series.credits,
+            )
+        } else {
+            Vec::new()
+        };
         Ok(MetadataSeriesPayload {
+            credits,
+            trailers,
+            watch_providers,
             background_url,
             external_ratings: external_ratings_payload(series.ratings.external_ratings),
             genres_and_themes: canonical_tag_names(series.canonical_tags),
@@ -482,7 +396,7 @@ impl MetadataQueries {
                 .seasons
                 .into_iter()
                 .map(|s| MetadataSeasonPayload {
-                    // A TMDB-primary series' seasons have no TVDB id; like the
+                    // A series TVDB does not have has no TVDB season ids; like the
                     // series and its episodes, that reads as an empty string.
                     tvdb_id: if s.tvdb_id > 0 {
                         s.tvdb_id.to_string()
@@ -555,7 +469,7 @@ impl MetadataQueries {
         // availability comes from the title's own file, read below.
         let mut episode_ids = episodes
             .iter()
-            .filter(|episode| wants_availability && episode.title_facet != "movie")
+            .filter(|episode| wants_availability && !is_whole_title_event(&episode.title_facet))
             .map(|episode| episode.id.clone())
             .collect::<Vec<_>>();
         episode_ids.sort_unstable();
@@ -572,7 +486,7 @@ impl MetadataQueries {
         // monitoring.
         let mut movie_title_ids = episodes
             .iter()
-            .filter(|episode| wants_availability && episode.title_facet == "movie")
+            .filter(|episode| wants_availability && is_whole_title_event(&episode.title_facet))
             .map(|episode| episode.title_id.clone())
             .collect::<Vec<_>>();
         movie_title_ids.sort_unstable();
@@ -600,7 +514,7 @@ impl MetadataQueries {
             .iter()
             .filter(|_| wants_playback_links)
             .map(|episode| {
-                if episode.title_facet == "movie" {
+                if is_whole_title_event(&episode.title_facet) {
                     (
                         MediaServerPlaybackEntityKind::Title,
                         episode.title_id.clone(),
@@ -618,7 +532,7 @@ impl MetadataQueries {
         let mut payloads = Vec::with_capacity(episodes.len());
         for episode in episodes {
             let availability = availability_by_episode.remove(&episode.id);
-            let entity_key = if episode.title_facet == "movie" {
+            let entity_key = if is_whole_title_event(&episode.title_facet) {
                 (
                     MediaServerPlaybackEntityKind::Title,
                     episode.title_id.clone(),
@@ -648,37 +562,22 @@ impl MetadataQueries {
     }
 }
 
-/// A movie's stored resolution as the calendar labels it: `1080P` reads
-/// `1080p`, as an episode's does; any other quality name is kept as stored.
-fn calendar_movie_quality_label(resolution: String) -> String {
-    match resolution.strip_suffix('P') {
-        Some(lines) if !lines.is_empty() && lines.bytes().all(|byte| byte.is_ascii_digit()) => {
-            format!("{lines}p")
-        }
-        _ => resolution,
-    }
-}
+#[cfg(feature = "resolvers")]
+mod resolve;
+/// Stands in for the resolvers in the export.
+#[cfg(not(feature = "resolvers"))]
+mod resolve {}
+#[cfg(test)]
+mod tests {
+    use super::is_whole_title_event;
 
-/// Provider identifiers for a companion anime movie, in the same source order
-/// the domain uses to derive a movie's canonical selection key.
-fn metadata_anime_movie_external_ids(
-    movie: &scryer_application::AnimeMovie,
-) -> Vec<ExternalIdPayload> {
-    [
-        ("tvdb", movie.movie_tvdb_id.map(|id| id.to_string())),
-        ("tmdb", movie.movie_tmdb_id.map(|id| id.to_string())),
-        ("imdb", movie.movie_imdb_id.clone()),
-        ("anidb", movie.movie_anidb_id.map(|id| id.to_string())),
-        ("mal", movie.movie_mal_id.map(|id| id.to_string())),
-    ]
-    .into_iter()
-    .filter_map(|(source, value)| {
-        let value = value?.trim().to_string();
-        (!value.is_empty()).then(|| ExternalIdPayload {
-            source: source.to_string(),
-            kind: None,
-            value,
-        })
-    })
-    .collect()
+    #[test]
+    fn only_a_movie_event_stands_for_its_title() {
+        assert!(is_whole_title_event("movie"));
+        assert!(!is_whole_title_event("series"));
+        assert!(!is_whole_title_event("anime"));
+        // A facet Scryer does not know keeps being read as an episode.
+        assert!(!is_whole_title_event("Movie"));
+        assert!(!is_whole_title_event("other"));
+    }
 }

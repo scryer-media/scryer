@@ -4,12 +4,18 @@ import {
   ChevronDown,
   Rocket,
   ShieldPlus,
-  Trash2,
   Upload,
+  Eraser,
+  CircleMinus,
 } from "lucide-react";
 import { Link } from "react-router";
+import {
+  FeatureToggleCard,
+  FeatureToggleGrid,
+} from "@/components/common/feature-toggle-card";
 import { InfoHelp } from "@/components/common/info-help";
 import { Panel } from "@/components/common/panel";
+import { SubtitleLanguagePicker } from "@/components/common/subtitle-language-picker";
 import { SettingsToggleSwitch } from "@/components/common/settings-toggle-switch";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,9 +32,21 @@ import {
 } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SingleSelectField } from "@/components/ui/select";
+import { useItemMenu } from "@/components/ui/item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
+import { cn } from "@/lib/utils";
+import { countryOptions } from "@/lib/constants/countries";
 import { useTranslate } from "@/lib/context/translate-context";
 // eslint-disable-next-line no-restricted-imports -- the instance switch lists every facet so a turned-off one can be turned back on
 import { FACET_REGISTRY } from "@/lib/facets/registry";
+import { useTranscodingDisabledByEnvironment } from "@/lib/hooks/use-transcoding-available";
+import { facetStyle } from "@/lib/facets/style";
+import { SUBSYSTEM_ICONS } from "@/lib/subsystems/subsystem-icons";
+import { SUBSYSTEM_REGISTRY } from "@/lib/subsystems/subsystems";
 import type { LocaleCode, LanguageOption } from "@/lib/i18n";
 import {
   TrustedCertificateUploadError,
@@ -69,11 +87,16 @@ type SettingsOverviewSectionProps = {
   onClearImageCache: () => void;
   onExperimentalFeaturesChange: (enabled: boolean) => void;
   onGeneralSettingsCommit: (update: GeneralSettingsUpdate) => void;
+  discoveryCountrySaveFailed: boolean;
+  onDiscoveryCountryChange: (country: string) => void;
   verificationDepth: VerificationDepth;
   verificationLoading: boolean;
   verificationSaving: boolean;
   onVerificationDepthChange: (depth: VerificationDepth) => void;
 };
+
+const certificateId = (entry: TrustedCertificateEntry) =>
+  entry.fingerprintSha256;
 
 export function SettingsOverviewSection({
   availableLanguages,
@@ -93,12 +116,20 @@ export function SettingsOverviewSection({
   onClearImageCache,
   onExperimentalFeaturesChange,
   onGeneralSettingsCommit,
+  discoveryCountrySaveFailed,
+  onDiscoveryCountryChange,
   verificationDepth,
   verificationLoading,
   verificationSaving,
   onVerificationDepthChange,
 }: SettingsOverviewSectionProps) {
   const t = useTranslate();
+  const countries = React.useMemo(
+    () => countryOptions(uiLanguage),
+    [uiLanguage],
+  );
+  const transcodingDisabledByEnvironment =
+    useTranscodingDisabledByEnvironment();
   const [advancedTrustOpen, setAdvancedTrustOpen] = React.useState(false);
   const [trustedCertUploadError, setTrustedCertUploadError] = React.useState<
     string | null
@@ -185,6 +216,27 @@ export function SettingsOverviewSection({
     setTrustedCertUploadError(null);
     applyTrustedCertificateEntries([]);
   }, [applyTrustedCertificateEntries]);
+  const itemMenu = useItemMenu();
+  const certificateMenuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: generalSettings.pluginHttpTrustedCertificates,
+    recordId: certificateId,
+    contents: (entry) => ({
+      name: entry.fingerprintSha256,
+      entries: [
+        {
+          kind: "action",
+          id: "remove",
+          label: t("label.remove"),
+          icon: CircleMinus,
+          tone: "danger",
+          disabled: generalSaving,
+          onSelect: () =>
+            handleRemoveTrustedCertificate(entry.fingerprintSha256),
+        },
+      ],
+    }),
+  });
 
   return (
     <div className="space-y-4 text-sm">
@@ -313,7 +365,72 @@ export function SettingsOverviewSection({
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="space-y-1.5">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <Label>{t("settings.discoveryCountryLabel")}</Label>
+                <InfoHelp
+                  text={t("settings.discoveryCountryHelp")}
+                  ariaLabel={t("settings.discoveryCountryLabel")}
+                />
+              </div>
+              {/* Empty only when the settings could not be read. */}
+              {generalSettings.discoveryCountry ? (
+                <SubtitleLanguagePicker
+                  singleSelect
+                  compact
+                  className="max-w-xs"
+                  triggerId="settings-general-discovery-country"
+                  panelId="settings-general-discovery-country-panel"
+                  searchInputId="settings-general-discovery-country-search"
+                  optionIdPrefix="settings-general-discovery-country"
+                  ariaLabel={t("settings.discoveryCountryLabel")}
+                  searchPlaceholder={t("settings.discoveryCountrySearch")}
+                  emptyMessage={t("settings.discoveryCountryNoMatch")}
+                  languageOptions={countries}
+                  value={[generalSettings.discoveryCountry]}
+                  disabled={generalSaving}
+                  onChange={([country]) => {
+                    if (
+                      country &&
+                      country !== generalSettings.discoveryCountry
+                    ) {
+                      onDiscoveryCountryChange(country);
+                    }
+                  }}
+                />
+              ) : (
+                <p role="alert" className="text-destructive">
+                  {t("settings.discoveryCountryLoadFailed")}
+                </p>
+              )}
+              {discoveryCountrySaveFailed ? (
+                <p role="alert" className="text-destructive">
+                  {t("settings.discoveryCountrySaveFailed")}
+                </p>
+              ) : null}
+            </div>
+
+            <div className="flex items-center gap-3">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <Label>{t("settings.adultContentAllowedLabel")}</Label>
+                <InfoHelp
+                  text={t("settings.adultContentAllowedHelp")}
+                  ariaLabel={t("settings.adultContentAllowedLabel")}
+                />
+              </div>
+              <SettingsToggleSwitch
+                id="settings-general-adult-content-allowed"
+                checked={generalSettings.adultContentAllowed}
+                ariaLabel={t("settings.adultContentAllowedLabel")}
+                disabled={generalSaving}
+                // Shown only once the server has accepted it.
+                onChange={(nextValue) =>
+                  onGeneralSettingsCommit({ adultContentAllowed: nextValue })
+                }
+              />
+            </div>
+
+            <div className="space-y-3">
               <div className="flex min-w-0 items-center gap-1.5">
                 <Label>{t("settings.disabledFacetsLabel")}</Label>
                 <InfoHelp
@@ -321,29 +438,32 @@ export function SettingsOverviewSection({
                   ariaLabel={t("settings.disabledFacetsLabel")}
                 />
               </div>
-              {FACET_REGISTRY.map((facet) => {
-                const disabledFacets = generalSettings.disabledFacets;
-                const enabled = !disabledFacets.includes(facet.id);
-                const lastEnabled =
-                  enabled && FACET_REGISTRY.length - disabledFacets.length <= 1;
-                return (
-                  <div
-                    key={facet.id}
-                    className="flex items-center gap-2"
-                    title={
-                      lastEnabled
-                        ? t("settings.disabledFacetsLastEnabled")
-                        : undefined
-                    }
-                  >
-                    <span className="text-sm text-[var(--scry-body)]">
-                      {t(facet.navLabelKey)}
-                    </span>
-                    <SettingsToggleSwitch
+              <FeatureToggleGrid>
+                {FACET_REGISTRY.map((facet) => {
+                  const disabledFacets = generalSettings.disabledFacets;
+                  const enabled = !disabledFacets.includes(facet.id);
+                  const lastEnabled =
+                    enabled &&
+                    FACET_REGISTRY.length - disabledFacets.length <= 1;
+                  const style = facetStyle(facet.id);
+                  return (
+                    <FeatureToggleCard
+                      key={facet.id}
                       id={`settings-general-facet-${facet.viewId}`}
+                      icon={facet.icon}
+                      label={t(facet.navLabelKey)}
                       checked={enabled}
-                      ariaLabel={t(facet.navLabelKey)}
                       disabled={generalSaving || lastEnabled}
+                      lockedReason={
+                        lastEnabled
+                          ? t("settings.disabledFacetsLastEnabled")
+                          : undefined
+                      }
+                      tone={{
+                        color: style.dot,
+                        background: style.bg,
+                        border: style.border,
+                      }}
                       onChange={(nextValue) => {
                         const next = FACET_REGISTRY.map(
                           (item) => item.id,
@@ -356,9 +476,59 @@ export function SettingsOverviewSection({
                         onGeneralSettingsCommit({ disabledFacets: next });
                       }}
                     />
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </FeatureToggleGrid>
+            </div>
+
+            <div className="space-y-3">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <Label>{t("settings.hiddenSubsystemsLabel")}</Label>
+                <InfoHelp
+                  text={t("settings.hiddenSubsystemsHelp")}
+                  ariaLabel={t("settings.hiddenSubsystemsLabel")}
+                />
+              </div>
+              <FeatureToggleGrid>
+                {SUBSYSTEM_REGISTRY.map((subsystem) => {
+                  const hiddenSubsystems = generalSettings.hiddenSubsystems;
+                  // The host's switch wins: while it is set, transcoding
+                  // shows as off here and cannot be turned on.
+                  const lockedOff =
+                    subsystem.id === "TRANSCODING" &&
+                    transcodingDisabledByEnvironment;
+                  return (
+                    <FeatureToggleCard
+                      key={subsystem.id}
+                      id={`settings-general-subsystem-${subsystem.id.toLowerCase()}`}
+                      icon={SUBSYSTEM_ICONS[subsystem.id]}
+                      label={t(subsystem.labelKey)}
+                      checked={
+                        !lockedOff && !hiddenSubsystems.includes(subsystem.id)
+                      }
+                      disabled={generalSaving || lockedOff}
+                      lockedReason={
+                        lockedOff
+                          ? t("transcoding.disabledByEnvironment", {
+                              variable: "SCRYER_DISABLE_TRANSCODING",
+                            })
+                          : undefined
+                      }
+                      onChange={(nextValue) => {
+                        const next = SUBSYSTEM_REGISTRY.map(
+                          (item) => item.id,
+                        ).filter((id) =>
+                          id === subsystem.id
+                            ? !nextValue
+                            : hiddenSubsystems.includes(id),
+                        );
+                        updateGeneralSettings({ hiddenSubsystems: next });
+                        onGeneralSettingsCommit({ hiddenSubsystems: next });
+                      }}
+                    />
+                  );
+                })}
+              </FeatureToggleGrid>
             </div>
 
             <div className="flex items-center gap-3">
@@ -513,7 +683,7 @@ export function SettingsOverviewSection({
                     {imageCacheClearing ? (
                       <LoadingMark className="h-4 w-4" />
                     ) : (
-                      <Trash2 className="h-4 w-4" />
+                      <Eraser className="h-4 w-4" />
                     )}
                   </IconButton>
                 </div>
@@ -588,7 +758,7 @@ export function SettingsOverviewSection({
                 </span>
                 <Badge
                   tone="warning"
-                  className="rounded-full text-[10px] font-semibold uppercase tracking-wide"
+                  className="rounded-full text-[10px] max-sm:text-[11px] font-semibold uppercase tracking-wide"
                 >
                   {t("settings.pluginHttpTrustAdvancedLabel")}
                 </Badge>
@@ -676,7 +846,7 @@ export function SettingsOverviewSection({
               ) : null}
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-2" {...certificateMenuGesture}>
               {generalSettings.pluginHttpTrustedCertificates.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
                   {t("settings.pluginHttpTrustEmpty")}
@@ -686,7 +856,11 @@ export function SettingsOverviewSection({
                   <div
                     id={`settings-general-plugin-http-trust-entry-${entry.fingerprintSha256}`}
                     key={entry.fingerprintSha256}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-muted/30 px-3 py-2"
+                    {...recordMenuItem(entry.fingerprintSha256)}
+                    className={cn(
+                      "flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-muted/30 px-3 py-2",
+                      RECORD_MENU_CLASS,
+                    )}
                   >
                     <div className="space-y-1">
                       <p className="font-medium">
@@ -705,7 +879,7 @@ export function SettingsOverviewSection({
                         handleRemoveTrustedCertificate(entry.fingerprintSha256)
                       }
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <CircleMinus className="h-4 w-4" />
                     </IconButton>
                   </div>
                 ))
@@ -723,6 +897,7 @@ export function SettingsOverviewSection({
           </Link>
         </Button>
       </div>
+      {itemMenu.element}
     </div>
   );
 }

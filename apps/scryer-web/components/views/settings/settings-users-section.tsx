@@ -1,7 +1,6 @@
 import * as React from "react";
 import { Panel } from "@/components/common/panel";
 import {
-  Check,
   KeyRound,
   Plus,
   Power,
@@ -9,14 +8,17 @@ import {
   ShieldOff,
   Trash2,
   X,
+  Save,
 } from "lucide-react";
 import { AddNewButton } from "@/components/common/add-new-button";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { InfoHelp } from "@/components/common/info-help";
 import {
   PermissionDropdowns,
+  usePermissionLabel,
   type LibraryPermissionDrafts,
 } from "@/components/common/permission-checkboxes";
+import { MultiSelectDropdown } from "@/components/ui/multi-select-dropdown";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
@@ -31,10 +33,24 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useItemMenu, type ItemMenuEntry } from "@/components/ui/item-menu";
+import { joinMenuGroups } from "@/components/views/series-overview/series-item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import { useTranslate } from "@/lib/context/translate-context";
-import type { LibraryRecord, UserRecord } from "@/lib/types";
+import type {
+  LibraryRecord,
+  PermissionGroupGrants,
+  PermissionGroupListEntry,
+  PermissionSourceGrant,
+  UserRecord,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
+import { permissionSources } from "@/lib/utils/permission-sources";
 import { userAccountBadges } from "@/lib/utils/user-account-origin";
 import { externalAccountProviderLabel } from "@/lib/constants/integration-providers";
 import { LoadingMark } from "@/components/common/loading-mark";
@@ -68,6 +84,11 @@ type SettingsUsersSectionProps = {
   libraries: LibraryRecord[];
   externalAccountInvitesPanel: React.ReactNode;
   memberListPoliciesPanel?: React.ReactNode;
+  permissionGroupsPanel?: React.ReactNode;
+  permissionGroups: PermissionGroupListEntry[];
+  permissionGroupTotal: number;
+  loadMoreGroups: () => void;
+  setUserGroups: (user: UserRecord, groupIds: string[]) => Promise<void>;
   currentUserId?: string | null;
   appPermissions: string[];
   libraryPermissions: string[];
@@ -107,6 +128,9 @@ type SettingsUsersSectionProps = {
   setUserLoginEnabled: (user: UserRecord) => Promise<void> | void;
   deleteUser: (user: UserRecord) => Promise<void> | void;
   resetUserMfa: (user: UserRecord) => Promise<void> | void;
+  /** The single sign-on claim link control for a user, when single
+   *  sign-on is set up. */
+  renderOidcClaimLink?: (user: UserRecord) => React.ReactNode;
 };
 
 function CollapsiblePermissionSection({
@@ -127,6 +151,182 @@ function CollapsiblePermissionSection({
         <span>{title}</span>
       </summary>
       <div className="mt-2">{children}</div>
+    </details>
+  );
+}
+
+/** A user's groups. Memberships from single sign-on show but cannot be
+ *  removed here; the provider owns them. */
+function UserGroupsEditor({
+  user,
+  groups,
+  total,
+  disabled,
+  onLoadMore,
+  onChange,
+}: {
+  user: UserRecord;
+  groups: PermissionGroupListEntry[];
+  total: number;
+  disabled: boolean;
+  onLoadMore: () => void;
+  onChange: (groupIds: string[]) => void;
+}) {
+  const t = useTranslate();
+  const memberships = user.groups ?? [];
+  const manual = memberships
+    .filter((membership) => membership.source.kind === "MANUAL")
+    .map((membership) => membership.groupId);
+  const fromSso = memberships.filter(
+    (membership) => membership.source.kind === "OIDC",
+  );
+  const options = groups.map((entry) => ({
+    value: entry.group.id,
+    label: entry.group.name,
+    id: selectorId("settings-user-groups", user.username, entry.group.name),
+  }));
+  // A group not loaded yet still shows when the user is in it.
+  for (const membership of memberships) {
+    if (
+      membership.source.kind === "MANUAL" &&
+      !options.some((option) => option.value === membership.groupId)
+    ) {
+      options.push({
+        value: membership.groupId,
+        label: membership.groupName,
+        id: selectorId(
+          "settings-user-groups",
+          user.username,
+          membership.groupName,
+        ),
+      });
+    }
+  }
+  return (
+    <div className="mt-2 space-y-1">
+      <MultiSelectDropdown
+        id={selectorId("settings-user-groups", user.username, "trigger")}
+        options={options}
+        selectedValues={manual}
+        onSelectedValuesChange={onChange}
+        triggerLabel={t("settings.groups.userGroups")}
+        placeholder={t("settings.groups.userGroups")}
+        disabled={disabled || options.length === 0}
+      />
+      {total > groups.length ? (
+        <Button
+          id={selectorId("settings-user-groups", user.username, "load-more")}
+          type="button"
+          variant="secondary"
+          size="sm"
+          disabled={disabled}
+          onClick={onLoadMore}
+        >
+          {t("label.loadMore")}
+        </Button>
+      ) : null}
+      {fromSso.length > 0 ? (
+        <div className="flex flex-wrap gap-1">
+          {fromSso.map((membership) => (
+            <span
+              key={membership.groupId}
+              title={t("settings.groups.ssoManaged")}
+              id={selectorId(
+                "settings-user-sso-group",
+                user.username,
+                membership.groupName,
+              )}
+              data-ui="settings-user-sso-group"
+              className="inline-flex items-center rounded-full border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-2 py-0.5 text-xs text-[var(--scry-muted2)]"
+            >
+              {membership.groupName} · {t("settings.groups.ssoBadge")}
+            </span>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Each group the user belongs to, once, with what it grants. A user can
+ *  hold one group from several sources. */
+function userGroupGrants(user: UserRecord): PermissionGroupGrants[] {
+  const grants = new Map<string, PermissionGroupGrants>();
+  for (const membership of user.groups ?? []) {
+    if (membership.group) grants.set(membership.group.id, membership.group);
+  }
+  return [...grants.values()];
+}
+
+/** Where each of a user's permissions comes from, worked out when opened
+ *  from what the account stores and what its groups grant, as the user's
+ *  own memberships carry them. */
+function UserPermissionSources({
+  user,
+  libraries,
+}: {
+  user: UserRecord;
+  libraries: LibraryRecord[];
+}) {
+  const t = useTranslate();
+  const label = usePermissionLabel();
+  const [grants, setGrants] = React.useState<PermissionSourceGrant[] | null>(
+    null,
+  );
+  const libraryNames = React.useMemo(
+    () => new Map(libraries.map((library) => [library.id, library.name])),
+    [libraries],
+  );
+  return (
+    <details
+      id={selectorId("settings-user-permission-sources", user.username)}
+      className="mt-2"
+      onToggle={(event) => {
+        if ((event.currentTarget as HTMLDetailsElement).open) {
+          setGrants(permissionSources(user, userGroupGrants(user)));
+        }
+      }}
+    >
+      <summary className="cursor-pointer text-xs text-[var(--scry-muted2)]">
+        {t("settings.groups.sourcesTitle")}
+      </summary>
+      {grants === null ? null : grants.length === 0 ? (
+        <p className="mt-1 text-xs text-[var(--scry-muted3)]">
+          {t("settings.groups.sourcesEmpty")}
+        </p>
+      ) : (
+        <ul className="mt-1 space-y-0.5 text-xs text-[var(--scry-muted2)]">
+          {grants.map((grant) => {
+            const permission = grant.appPermission ?? grant.libraryPermission;
+            const scope =
+              grant.libraryPermission === null
+                ? null
+                : grant.libraryId === null
+                  ? t("settings.groups.allLibraries")
+                  : (libraryNames.get(grant.libraryId) ?? null);
+            const sources = grant.sources
+              .map((source) =>
+                source.groupId === null
+                  ? t("settings.groups.sourceOwn")
+                  : (source.groupName ?? ""),
+              )
+              .filter(Boolean)
+              .join(", ");
+            return (
+              <li
+                key={`${grant.appPermission ?? ""}:${grant.libraryPermission ?? ""}:${grant.libraryId ?? ""}`}
+              >
+                <span className="text-[var(--scry-ink2)]">
+                  {permission ? label(permission) : ""}
+                </span>
+                {scope ? ` (${scope})` : null}
+                {": "}
+                {sources}
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </details>
   );
 }
@@ -163,6 +363,12 @@ function UserLoginStatusBadge({ enabled }: { enabled: boolean }) {
   );
 }
 
+const userRecordId = (user: UserRecord) => user.id;
+const isRecoveryManagedUser = (user: UserRecord) =>
+  user.username.toLowerCase() === "recovery-admin";
+const canSetUserPassword = (user: UserRecord) =>
+  user.accountKind !== "EXTERNAL_AUTO_PROVISIONED";
+
 export function SettingsUsersSection({
   settingsUsers,
   libraries,
@@ -193,8 +399,14 @@ export function SettingsUsersSection({
   setUserLoginEnabled,
   deleteUser,
   resetUserMfa,
+  renderOidcClaimLink,
   externalAccountInvitesPanel,
   memberListPoliciesPanel,
+  permissionGroupsPanel,
+  permissionGroups,
+  permissionGroupTotal,
+  loadMoreGroups,
+  setUserGroups,
 }: SettingsUsersSectionProps) {
   const t = useTranslate();
   const [isCreateUserOpen, setIsCreateUserOpen] = React.useState(false);
@@ -211,6 +423,78 @@ export function SettingsUsersSection({
     passwordMinLength !== null &&
     password.length > 0 &&
     password.length < passwordMinLength;
+  const startPasswordReset = async (user: UserRecord) => {
+    setPasswordMinLength(await loadPasswordMinLength());
+    setPasswordResetEditorUserId(user.id);
+  };
+
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: settingsUsers,
+    recordId: userRecordId,
+    contents: (user) => {
+      const isOwnUser = currentUserId === user.id;
+      const mutating = mutatingUserId === user.id;
+      const actions: ItemMenuEntry[] = [];
+      if (
+        canSetUserPassword(user) &&
+        !isOwnUser &&
+        passwordResetEditorUserId !== user.id
+      ) {
+        actions.push({
+          kind: "action",
+          id: "reset-password",
+          label: t("settings.resetPassword"),
+          icon: KeyRound,
+          disabled: mutating,
+          onSelect: () => void startPasswordReset(user),
+        });
+      }
+      if (!isOwnUser && (user.hasMfa || user.hasPasskey)) {
+        actions.push({
+          kind: "action",
+          id: "reset-mfa",
+          label: t("settings.resetMfa"),
+          icon: ShieldOff,
+          disabled: mutating,
+          onSelect: () => void resetUserMfa(user),
+        });
+      }
+      if (!isRecoveryManagedUser(user)) {
+        actions.push({
+          kind: "action",
+          id: "login",
+          label: t(
+            user.loginEnabled
+              ? "settings.disableLogin"
+              : "settings.enableLogin",
+          ),
+          icon: user.loginEnabled ? PowerOff : Power,
+          disabled: mutating || isOwnUser,
+          onSelect: () => void setUserLoginEnabled(user),
+        });
+      }
+      const remove: ItemMenuEntry[] = user.isDefaultAdmin
+        ? []
+        : [
+            {
+              kind: "action",
+              id: "delete",
+              label: t("label.delete"),
+              icon: Trash2,
+              tone: "danger",
+              disabled: mutating || isOwnUser,
+              onSelect: () => void deleteUser(user),
+            },
+          ];
+      return {
+        name: user.username,
+        entries: joinMenuGroups([actions, remove]),
+      };
+    },
+  });
+
   return (
     <div id="settings-users-section" className="space-y-4 text-sm">
       <Panel
@@ -234,9 +518,11 @@ export function SettingsUsersSection({
             data-users-pinned={usersTableOverflows ? "" : undefined}
           >
             <Table
+              stacked
               id="settings-users-table"
+              {...menuGesture}
               overflow="visible"
-              className="min-w-[1180px] table-fixed"
+              className="table-fixed sm:min-w-[1180px]"
             >
               <TableHeader>
                 <TableRow className={USERS_TABLE_HEADER_ROW_CLASS}>
@@ -289,10 +575,8 @@ export function SettingsUsersSection({
                 ) : (
                   settingsUsers.map((user) => {
                     const isOwnUser = currentUserId === user.id;
-                    const isRecoveryManaged =
-                      user.username.toLowerCase() === "recovery-admin";
-                    const canSetPassword =
-                      user.accountKind !== "EXTERNAL_AUTO_PROVISIONED";
+                    const isRecoveryManaged = isRecoveryManagedUser(user);
+                    const canSetPassword = canSetUserPassword(user);
                     const permissionControlsDisabled =
                       mutatingUserId === user.id || !canManagePermissions;
                     const appSelected =
@@ -310,8 +594,13 @@ export function SettingsUsersSection({
                         key={user.id}
                         id={selectorId("settings-user-row", user.username)}
                         data-ui="settings-user-table-row"
+                        {...recordMenuItem(user.id)}
+                        className={RECORD_MENU_CLASS}
                       >
-                        <TableCell className="align-middle">
+                        <TableCell
+                          data-label={t("settings.username")}
+                          className="align-middle"
+                        >
                           <div className="text-lg font-semibold text-[var(--scry-ink2)]">
                             {user.username}
                           </div>
@@ -385,15 +674,40 @@ export function SettingsUsersSection({
                                 );
                               }}
                             />
+                            <UserGroupsEditor
+                              user={user}
+                              groups={permissionGroups}
+                              total={permissionGroupTotal}
+                              onLoadMore={loadMoreGroups}
+                              disabled={permissionControlsDisabled}
+                              onChange={(groupIds) =>
+                                void setUserGroups(user, groupIds)
+                              }
+                            />
+                            {renderOidcClaimLink?.(user)}
+                            <UserPermissionSources
+                              user={user}
+                              libraries={libraries}
+                            />
                           </CollapsiblePermissionSection>
                         </TableCell>
-                        <TableCell className="align-middle">
+                        <TableCell
+                          data-label={t("settings.mfa")}
+                          className="align-middle"
+                        >
                           <AuthFactorStatusBadge enabled={user.hasMfa} />
                         </TableCell>
-                        <TableCell className="align-middle">
+                        <TableCell
+                          data-label={t("settings.passkey")}
+                          className="align-middle"
+                        >
                           <AuthFactorStatusBadge enabled={user.hasPasskey} />
                         </TableCell>
-                        <TableCell className="align-middle">
+                        <TableCell
+                          stack="wide"
+                          data-label={t("settings.temporaryPassword")}
+                          className="align-middle"
+                        >
                           {canSetPassword && !isOwnUser ? (
                             passwordResetEditorUserId === user.id ? (
                               <div className="flex items-center gap-2">
@@ -465,7 +779,7 @@ export function SettingsUsersSection({
                                   {mutatingUserId === user.id ? (
                                     <LoadingMark className="h-4 w-4" />
                                   ) : (
-                                    <Check className="h-4 w-4" />
+                                    <Save className="h-4 w-4" />
                                   )}
                                 </IconButton>
                                 <IconButton
@@ -492,12 +806,7 @@ export function SettingsUsersSection({
                                 )}
                                 variant="primary"
                                 size="sm"
-                                onClick={async () => {
-                                  setPasswordMinLength(
-                                    await loadPasswordMinLength(),
-                                  );
-                                  setPasswordResetEditorUserId(user.id);
-                                }}
+                                onClick={() => void startPasswordReset(user)}
                                 disabled={mutatingUserId === user.id}
                               >
                                 <KeyRound className="h-3.5 w-3.5" />
@@ -506,15 +815,16 @@ export function SettingsUsersSection({
                             )
                           ) : (
                             <span className="text-sm text-[var(--scry-muted3)]">
-                              N/A
+                              {t("label.notApplicable")}
                             </span>
                           )}
                         </TableCell>
                         <TableActionsCell
+                          data-label={t("label.actions")}
                           data-ui="settings-user-actions-cell"
                           className="w-44 align-middle text-right"
                         >
-                          <div className="flex justify-end gap-2">
+                          <div className="flex gap-2 sm:justify-end">
                             {!isOwnUser && (user.hasMfa || user.hasPasskey) ? (
                               <IconButton
                                 id={selectorId(
@@ -592,7 +902,7 @@ export function SettingsUsersSection({
             className="space-y-4"
             onSubmit={createUser}
           >
-            <div className="grid gap-3 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               <div>
                 <Label
                   htmlFor="settings-user-username"
@@ -693,8 +1003,10 @@ export function SettingsUsersSection({
         onCancel={() => setPasswordResetUser(null)}
       />
 
+      {permissionGroupsPanel}
       {externalAccountInvitesPanel}
       {memberListPoliciesPanel}
+      {itemMenu.element}
     </div>
   );
 }

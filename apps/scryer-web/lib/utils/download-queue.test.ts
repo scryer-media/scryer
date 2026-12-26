@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { DownloadQueueItem } from "../types/download-queue.ts";
 import * as downloadQueue from "./download-queue.ts";
+import { attentionReasonCodeFromWire } from "./download-queue-wire.ts";
 
 function queueItem(
   overrides: Partial<DownloadQueueItem> = {},
@@ -102,6 +103,22 @@ test("media queue refusals translate the code and suppress duplicated server pro
   );
 });
 
+test("a wait for another import of the client job is translated by its code", () => {
+  const item = queueItem({
+    attentionReasonCode: "IMPORT_DOWNLOAD_ALREADY_BEING_IMPORTED",
+    attentionReason: "changed server wording",
+    trackedStatusMessages: ["changed server wording"],
+  });
+  assert.equal(
+    downloadQueue.buildQueueStatusDetail(item, (key) => key),
+    "queue.attention.importWaitsForOther",
+  );
+  assert.equal(
+    downloadQueue.buildQueueStatusDetail(item),
+    "changed server wording",
+  );
+});
+
 test("a truncated-container hold names its structure and sizes", () => {
   const item = queueItem({
     attentionReasonCode: "MEDIA_PROBE_CONTAINER_TRUNCATED",
@@ -149,6 +166,23 @@ test("TorBox queue reasons translate the code instead of the client's status lin
   );
 });
 
+test("a stalled torrent translates its code instead of the tracked sentence", () => {
+  for (const code of [
+    "DOWNLOAD_FAILURE_STALLED",
+    "DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT",
+  ] as const) {
+    const item = queueItem({
+      attentionReasonCode: code,
+      attentionReason: "changed server wording",
+      trackedStatusMessages: ["changed server wording"],
+    });
+    assert.equal(
+      downloadQueue.buildQueueStatusDetail(item, (key) => key),
+      `error.reason.${code}`,
+    );
+  }
+});
+
 test("import blocks translate the code and suppress duplicated server prose", () => {
   for (const code of [
     "IMPORT_DESTINATION_IS_SOURCE",
@@ -156,9 +190,11 @@ test("import blocks translate the code and suppress duplicated server prose", ()
     "IMPORT_DESTINATION_OTHER_QUALITY_PROFILE",
     "IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE",
     "IMPORT_QUALITY_PROFILE_NOT_ON_TITLE",
+    "IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE",
+    "IMPORT_DESTINATION_PARENT_CHANGED",
     "IMPORT_DISC_TITLE_UNCLEAR",
     "IMPORT_DISC_FORMAT_UNSUPPORTED",
-  ]) {
+  ] as const) {
     const item = queueItem({
       attentionReasonCode: code,
       attentionReason: "changed server wording",
@@ -174,7 +210,7 @@ test("import blocks translate the code and suppress duplicated server prose", ()
 
 test("unknown queue codes preserve explanations and code changes invalidate equality", () => {
   const item = queueItem({
-    attentionReasonCode: "HTTP_FUTURE",
+    attentionReasonCode: attentionReasonCodeFromWire("HTTP_FUTURE"),
     attentionReason: "future explanation",
     trackedStatusMessages: ["future explanation"],
   });
@@ -185,7 +221,7 @@ test("unknown queue codes preserve explanations and code changes invalidate equa
   assert.equal(
     downloadQueue.sameDownloadQueueItem(item, {
       ...item,
-      attentionReasonCode: "HTTP_OTHER",
+      attentionReasonCode: "HTTP_RELEASE_REMOVED",
     }),
     false,
   );

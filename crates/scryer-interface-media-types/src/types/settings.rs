@@ -1,21 +1,117 @@
 use super::{
-    ContentScopeValue, DelayProfilePreferredProtocolValue, FillerPolicyValue, ImportModeValue,
-    Long, MediaFacetValue, QualityDecisionGateValue, RecapPolicyValue, RenameCollisionPolicyValue,
-    RenameMissingMetadataPolicyValue, RootFolderPayload, ScoringPersonaValue, SortDirectionValue,
-    VerificationDepthValue,
+    AfterFileDeleteValue, ContentScopeValue, DelayProfilePreferredProtocolValue, FillerPolicyValue,
+    ImportModeValue, Long, MediaFacetValue, QualityDecisionGateValue, RecapPolicyValue,
+    RenameCollisionPolicyValue, RenameMissingMetadataPolicyValue, RootFolderPayload,
+    ScoringPersonaValue, SortDirectionValue, SubsystemValue, VerificationDepthValue,
 };
-use async_graphql::{Enum, ID, InputObject, Json, MaybeUndefined, SimpleObject};
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Enum, ID, InputObject, Json, MaybeUndefined, SimpleObject};
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// Whether a wanted subtitle language takes hearing-impaired subtitles.
+pub enum SubtitleHearingImpairedModeValue {
+    /// Only subtitles that are not hearing-impaired.
+    Exclude,
+    /// Either kind; a normal subtitle is preferred and a hearing-impaired one
+    /// is taken when nothing else is found.
+    Accept,
+    /// Only hearing-impaired subtitles.
+    Require,
+}
 
 #[derive(SimpleObject, Clone)]
 /// Subtitle language preference with hearing-impaired and forced flags.
 pub struct SubtitleLanguagePreferencePayload {
     /// Language code.
     pub code: String,
-    /// Whether hearing-impaired subtitles are preferred.
+    /// Whether only hearing-impaired subtitles are wanted (the REQUIRE mode).
+    /// `hearingImpairedMode` also tells EXCLUDE from ACCEPT.
     pub hearing_impaired: bool,
+    /// Whether hearing-impaired subtitles are excluded, accepted or required.
+    pub hearing_impaired_mode: SubtitleHearingImpairedModeValue,
     /// Whether forced subtitles are preferred.
     pub forced: bool,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// Where a file missing a subtitle stands with the automatic search.
+pub enum SubtitleMissingStateValue {
+    /// The next automatic search looks for it.
+    SearchDue,
+    /// The last searches found nothing; the automatic search waits until
+    /// `nextSearchAt`. A search an operator starts does not wait.
+    NothingFound,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// Where a file missing a subtitle stands with image subtitle OCR.
+pub enum SubtitleOcrStateValue {
+    /// The file just arrived; OCR makes its subtitles now.
+    Immediate,
+    /// The nightly OCR run makes its subtitles.
+    Backlog,
+    /// OCR could not make its subtitles; providers are searched instead.
+    Failed,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Default)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// Which files missing a subtitle a list keeps by their image subtitle OCR
+/// state.
+pub enum SubtitleMissingOcrFilterValue {
+    /// Every file.
+    #[default]
+    Any,
+    /// Files OCR makes subtitles for now.
+    Immediate,
+    /// Files waiting for the nightly OCR run.
+    Backlog,
+    /// Files OCR could not make subtitles for.
+    Failed,
+    /// Files OCR does not serve.
+    None,
+}
+
+#[derive(SimpleObject, Clone)]
+/// A monitored media file that misses a wanted subtitle language.
+pub struct SubtitleMissingFilePayload {
+    /// The media file.
+    pub media_file_id: ID,
+    /// The file's title.
+    pub title_id: ID,
+    /// The title's name.
+    pub title_name: String,
+    /// The title's library.
+    pub library_id: ID,
+    /// The title's facet.
+    pub facet: MediaFacetValue,
+    /// The file's name, without its folder.
+    pub file_name: String,
+    /// The wanted languages the file misses, in profile order.
+    pub missing: Vec<SubtitleLanguagePreferencePayload>,
+    /// Where the file stands with the automatic search.
+    pub state: SubtitleMissingStateValue,
+    /// When the automatic search next looks for the file, while it waits.
+    pub next_search_at: Option<DateTime<Utc>>,
+    /// Where the file stands with image subtitle OCR; null when OCR does not
+    /// serve it.
+    pub ocr_state: Option<SubtitleOcrStateValue>,
+    /// Why OCR failed, as a stable reason code, when it did.
+    pub ocr_failure_reason: Option<String>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// A page of the files missing a subtitle.
+pub struct SubtitleMissingFilesPayload {
+    /// The files of this page, by library, title and file.
+    pub items: Vec<SubtitleMissingFilePayload>,
+    /// The cursor of the next page; null on the last page.
+    pub next_cursor: Option<String>,
+    /// How many files match, counted only when selected.
+    pub total_count: Option<i64>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -45,6 +141,27 @@ pub struct SubtitleSettingsPayload {
     pub sync_threshold_movie: i32,
     /// Maximum subtitle offset correction in seconds.
     pub sync_max_offset_seconds: i32,
+    /// Whether image-based embedded tracks (PGS, VobSub) satisfy a wanted
+    /// language. Commentary tracks never do.
+    pub count_embedded_image_subtitles: bool,
+    /// Whether a subtitle Scryer chose below a full match is searched again,
+    /// every 12 hours, and replaced by a clearly better one.
+    pub upgrade_enabled: bool,
+    /// Days after its download during which such a subtitle is searched
+    /// again, 1 to 30.
+    pub upgrade_window_days: i32,
+    /// Whether downloaded and uploaded text subtitles go through an
+    /// installed plugin's cleanup rules before they are written. Off by
+    /// default.
+    pub clean_downloaded_subtitles: bool,
+    /// Whether text subtitles are made from image subtitles (PGS, VobSub)
+    /// without an operator asking. Off by default; while off, generation is
+    /// refused.
+    pub ocr_enabled: bool,
+    /// Local 24-hour `HH:MM` time the nightly OCR run starts.
+    pub ocr_backlog_time: String,
+    /// Hours the nightly OCR run may work, 1 to 24.
+    pub ocr_backlog_hours: i32,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -143,6 +260,10 @@ pub struct AcquisitionSettingsPayload {
     pub long_tail_backfill_max_scopes_per_cycle: i32,
     /// Number of days before long-tail scopes are reconverged.
     pub long_tail_reconverge_days: i32,
+    /// Whether a torrent Scryer grabbed is failed and its release replaced after `stalledTorrentTimeoutHours` without download progress. Off by default.
+    pub stalled_torrent_recovery_enabled: bool,
+    /// Hours without download progress before a torrent is failed, from 1 to 720.
+    pub stalled_torrent_timeout_hours: i32,
     /// Deprecated: the Movie facet's default availability threshold, now
     /// read from `mediaSettings(scope: MOVIE)`. Removed in the next minor.
     #[graphql(
@@ -181,12 +302,18 @@ pub struct GeneralSettingsPayload {
     pub experimental_features_enabled: bool,
     /// Facets turned off for the whole instance. They are hidden for every user and their background work does not run; their titles and files stay.
     pub disabled_facets: Vec<MediaFacetValue>,
+    /// Subsystems hidden in the web app for the whole instance. Hiding changes what the web app offers and nothing else.
+    pub hidden_subsystems: Vec<SubsystemValue>,
     /// Whether this instance sends its library context to the metadata gateway for personalized discovery.
     pub personalized_discovery_enabled: bool,
+    /// Country (ISO 3166-1 alpha-2) that discovery lists and watch availability are read for.
+    pub discovery_country: String,
     /// Whether automatic SABnzbd and NZBGet imports may ask srrdb.com to recover obfuscated filenames.
     pub srrdb_filename_recovery_enabled: bool,
     /// Whether automatic imports of Blu-ray disc folders may ask TheDiscDB which title is the film.
     pub thediscdb_lookup_enabled: bool,
+    /// Whether adult content is allowed on this instance. Allowing it shows nobody an adult title by itself: each user still opts in for themselves.
+    pub adult_content_allowed: bool,
     /// Whether import history is retained indefinitely.
     pub keep_history_forever: bool,
     /// History retention period in days when indefinite retention is false.
@@ -291,26 +418,6 @@ pub enum AcquisitionWalkIntensityValue {
     /// About half the time, four titles at a time, five pages per long-tail
     /// scope, whatever the backlog.
     Eager,
-}
-
-impl From<scryer_application::AcquisitionWalkIntensity> for AcquisitionWalkIntensityValue {
-    fn from(value: scryer_application::AcquisitionWalkIntensity) -> Self {
-        match value {
-            scryer_application::AcquisitionWalkIntensity::Quiet => Self::Quiet,
-            scryer_application::AcquisitionWalkIntensity::Normal => Self::Normal,
-            scryer_application::AcquisitionWalkIntensity::Eager => Self::Eager,
-        }
-    }
-}
-
-impl From<AcquisitionWalkIntensityValue> for scryer_application::AcquisitionWalkIntensity {
-    fn from(value: AcquisitionWalkIntensityValue) -> Self {
-        match value {
-            AcquisitionWalkIntensityValue::Quiet => Self::Quiet,
-            AcquisitionWalkIntensityValue::Normal => Self::Normal,
-            AcquisitionWalkIntensityValue::Eager => Self::Eager,
-        }
-    }
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -589,6 +696,13 @@ pub struct UiSettingsPayload {
     pub discovery_grid_hide_owned: bool,
     /// Whether discovery section grids leave out titles with a pending request.
     pub discovery_grid_hide_requested: bool,
+    /// Whether discovery suggestions leave out movies the user watched and rank
+    /// series they are well into lower.
+    pub discovery_hide_watched: bool,
+    /// Whether the user asked for adult titles in discovery suggestions, title
+    /// searches and lists. It takes effect only while the instance allows adult
+    /// content.
+    pub discovery_show_adult: bool,
     /// Whether a catalog with no default saved filter reopens with the filters
     /// and sort last used.
     pub restore_last_catalog_filters: bool,
@@ -671,6 +785,7 @@ pub struct UiDashboardLayoutItem {
     pub h: i32,
     /// The panel's own settings as saved by the web client, a JSON object, or
     /// null when the panel has none.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub settings: Option<Json<serde_json::Value>>,
 }
 
@@ -751,6 +866,15 @@ pub struct SetMyUiSettingsInput {
     /// Whether discovery section grids leave out titles with a pending
     /// request; omitted or null preserves the saved value.
     pub discovery_grid_hide_requested: Option<bool>,
+    /// Whether discovery suggestions leave out movies the user watched and rank
+    /// series they are well into lower; omitted or null preserves the saved
+    /// value.
+    pub discovery_hide_watched: Option<bool>,
+    /// Whether discovery suggestions, title searches and lists include adult
+    /// titles; omitted or null preserves the saved value. Turning it on is
+    /// refused with `SETTINGS_ADULT_CONTENT_NOT_ALLOWED` while the instance does
+    /// not allow adult content.
+    pub discovery_show_adult: Option<bool>,
     /// Whether a catalog with no default saved filter reopens with the filters
     /// and sort last used; omitted or null preserves the saved value.
     pub restore_last_catalog_filters: Option<bool>,
@@ -821,6 +945,7 @@ pub struct UiDashboardLayoutItemInput {
     /// The panel's own settings: a JSON object of at most 2048 bytes when
     /// serialized, stored as given. Omitted or null saves the panel without
     /// settings.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub settings: Option<Json<serde_json::Value>>,
 }
 
@@ -837,7 +962,7 @@ pub struct SetMyDashboardLayoutInput {
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
-/// A page that filters titles. Saved filters apply on all of them.
+/// A page whose filters can be saved. Saved filters apply on all of them.
 pub enum SavedFilterScopeValue {
     /// The movies catalog.
     Movies,
@@ -853,6 +978,8 @@ pub enum SavedFilterScopeValue {
     Calendar,
     /// The History page.
     History,
+    /// The Files page of every catalog.
+    Files,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -865,9 +992,11 @@ pub struct SavedFilterPayload {
     /// Name the user gave the filter; unique per scope, ignoring case.
     pub name: String,
     /// The filter as the web client saved it, a JSON object.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub conditions: Json<serde_json::Value>,
     /// The sort and layout saved with the filter, a JSON object, or null when
     /// the filter keeps the catalog's current view.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub view: Option<Json<serde_json::Value>>,
     /// The pages that open with this filter. Each page has at most one default.
     pub default_for: Vec<SavedFilterScopeValue>,
@@ -885,9 +1014,11 @@ pub struct CreateSavedFilterInput {
     /// Name, 1 to 120 characters after trimming; unique per scope, ignoring case.
     pub name: String,
     /// The catalog filter, a JSON object of at most 64 KiB when serialized.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub conditions: Json<serde_json::Value>,
     /// The sort and layout to restore with the filter, a JSON object of at most
     /// 8 KiB when serialized. Omitted or null keeps the catalog's view.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub view: Option<Json<serde_json::Value>>,
     /// Whether the page it is saved on opens with this filter; replaces that
     /// page's previous default. Omitted means false.
@@ -902,8 +1033,10 @@ pub struct UpdateSavedFilterInput {
     /// New name; omitted or null keeps the current name.
     pub name: Option<String>,
     /// New catalog filter; omitted or null keeps the current conditions.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub conditions: Option<Json<serde_json::Value>>,
     /// New view; omitted keeps it, null stops restoring a view.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub view: MaybeUndefined<Json<serde_json::Value>>,
 }
 
@@ -982,6 +1115,10 @@ pub struct DelayProfilePayload {
     pub bypass_if_highest_quality: bool,
     /// Media facets to which the profile applies.
     pub applies_to_facets: Vec<MediaFacetValue>,
+    /// Whether the profile is limited to facets and none of them can be read.
+    /// It then applies to no title, unlike one with an empty list, and is off
+    /// until facets are chosen.
+    pub facets_unreadable: bool,
     /// Tags used to select this profile.
     pub tags: Vec<String>,
     /// Libraries the profile is limited to; empty applies it to every library.
@@ -1293,6 +1430,8 @@ pub struct MediaSettingsPayload {
     pub plexmatch_write_on_import: Option<bool>,
     /// Import mode applied to this scope.
     pub import_mode: ImportModeValue,
+    /// What deleting a library file does to monitoring in this scope.
+    pub after_file_delete: AfterFileDeleteValue,
     /// Whether Linux permissions are updated after import.
     pub set_permissions_linux: bool,
     /// File chmod mode, or null when unset.
@@ -1417,15 +1556,6 @@ pub enum BindPinValue {
     Container,
 }
 
-impl BindPinValue {
-    pub fn from_application(pin: scryer_application::network_bind::BindPin) -> Self {
-        match pin {
-            scryer_application::network_bind::BindPin::Environment => Self::Environment,
-            scryer_application::network_bind::BindPin::Container => Self::Container,
-        }
-    }
-}
-
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 /// Where an effective addressing value comes from.
@@ -1436,17 +1566,6 @@ pub enum ConfigValueSourceValue {
     Settings,
     /// The built-in default.
     Default,
-}
-
-impl ConfigValueSourceValue {
-    pub fn from_application(value: scryer_application::public_url::ConfigValueSource) -> Self {
-        use scryer_application::public_url::ConfigValueSource;
-        match value {
-            ConfigValueSource::Environment => Self::Environment,
-            ConfigValueSource::Settings => Self::Settings,
-            ConfigValueSource::Default => Self::Default,
-        }
-    }
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -1461,19 +1580,6 @@ pub enum PasskeyRelyingPartySourceValue {
     None,
 }
 
-impl PasskeyRelyingPartySourceValue {
-    pub fn from_application(
-        value: scryer_application::public_url::PasskeyRelyingPartySource,
-    ) -> Self {
-        use scryer_application::public_url::PasskeyRelyingPartySource;
-        match value {
-            PasskeyRelyingPartySource::Environment => Self::Environment,
-            PasskeyRelyingPartySource::PublicUrl => Self::PublicUrl,
-            PasskeyRelyingPartySource::None => Self::None,
-        }
-    }
-}
-
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 /// What saving a public URL would do to passkeys after the next restart.
@@ -1486,18 +1592,6 @@ pub enum PasskeyImpactValue {
     Changed,
     /// The new value cannot carry passkeys; passkeys turn off.
     Disabled,
-}
-
-impl PasskeyImpactValue {
-    pub fn from_application(value: scryer_application::public_url::PasskeyImpact) -> Self {
-        use scryer_application::public_url::PasskeyImpact;
-        match value {
-            PasskeyImpact::Unaffected => Self::Unaffected,
-            PasskeyImpact::Unchanged => Self::Unchanged,
-            PasskeyImpact::Changed => Self::Changed,
-            PasskeyImpact::Disabled => Self::Disabled,
-        }
-    }
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -1524,34 +1618,115 @@ pub enum PublicUrlErrorCodeValue {
     PasskeyAcknowledgementRequired,
 }
 
-impl PublicUrlErrorCodeValue {
-    pub fn from_application(value: scryer_application::public_url::PublicUrlErrorCode) -> Self {
-        use scryer_application::public_url::PublicUrlErrorCode;
-        match value {
-            PublicUrlErrorCode::InvalidUrl => Self::InvalidUrl,
-            PublicUrlErrorCode::WildcardHost => Self::WildcardHost,
-            PublicUrlErrorCode::Credentials => Self::Credentials,
-            PublicUrlErrorCode::QueryOrFragment => Self::QueryOrFragment,
-            PublicUrlErrorCode::PathNotAllowed => Self::PathNotAllowed,
-            PublicUrlErrorCode::PathMismatch => Self::PathMismatch,
-            PublicUrlErrorCode::EnvironmentLocked => Self::EnvironmentLocked,
-            PublicUrlErrorCode::SaveAndReset => Self::SaveAndReset,
-            PublicUrlErrorCode::PasskeyAcknowledgementRequired => {
-                Self::PasskeyAcknowledgementRequired
-            }
-        }
-    }
-}
-
 #[derive(InputObject, Clone)]
 /// Subtitle language preference with optional hearing-impaired and forced flags.
 pub struct SubtitleLanguagePreferenceInput {
     /// BCP 47 or provider language code.
     pub code: String,
-    /// Whether hearing-impaired subtitles are preferred.
+    /// Whether only hearing-impaired subtitles are wanted. Read only when
+    /// `hearingImpairedMode` is omitted: true is REQUIRE, false is EXCLUDE.
     pub hearing_impaired: Option<bool>,
+    /// Whether hearing-impaired subtitles are excluded, accepted or required.
+    pub hearing_impaired_mode: Option<SubtitleHearingImpairedModeValue>,
     /// Whether forced subtitles are preferred.
     pub forced: Option<bool>,
+}
+
+impl SubtitleLanguagePreferenceInput {
+    /// Whether this language came from a client that sent only the old
+    /// flag, set false (or omitted), and no mode: it reads as Exclude but
+    /// keeps a stored Accept.
+    pub fn is_legacy_exclude(&self) -> bool {
+        self.hearing_impaired_mode.is_none() && self.hearing_impaired != Some(true)
+    }
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// When a language of a subtitle profile is wanted, given the file's audio.
+pub enum SubtitleAudioConditionValue {
+    /// Wanted whatever the audio.
+    Any,
+    /// Not wanted when the file has an audio track in this language.
+    SkipWhenAudioMatches,
+    /// Wanted only when the file has an audio track in this language.
+    OnlyWhenAudioMatches,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// Where a subtitle profile stops wanting further languages.
+pub enum SubtitleProfileCutoffValue {
+    /// Every language of the profile is wanted.
+    None,
+    /// Once a file has any language of the profile, no other is wanted.
+    Any,
+    /// Once a file has the language at `cutoffPosition`, the languages after
+    /// it are not wanted.
+    Item,
+}
+
+#[derive(SimpleObject, Clone)]
+/// One language of a subtitle profile.
+pub struct SubtitleProfileItemPayload {
+    /// The language and its hearing-impaired and forced preferences.
+    pub language: SubtitleLanguagePreferencePayload,
+    /// When the language is wanted, given the file's audio.
+    pub audio_condition: SubtitleAudioConditionValue,
+}
+
+#[derive(SimpleObject, Clone)]
+/// An ordered list of wanted subtitle languages, used by libraries and titles.
+pub struct SubtitleLanguageProfilePayload {
+    /// Profile identity. The default profile's is `default`.
+    pub id: ID,
+    /// Display name.
+    pub name: String,
+    /// Whether this is the profile libraries use until they name another.
+    pub is_default: bool,
+    /// Wanted languages, in order.
+    pub items: Vec<SubtitleProfileItemPayload>,
+    /// Where the profile stops wanting further languages.
+    pub cutoff: SubtitleProfileCutoffValue,
+    /// Index into `items` of the cutoff language when `cutoff` is ITEM.
+    pub cutoff_position: Option<i32>,
+    /// Libraries that name this profile.
+    pub library_ids: Vec<ID>,
+}
+
+#[derive(InputObject, Clone)]
+/// One language of a subtitle profile.
+pub struct SubtitleProfileItemInput {
+    /// The language and its hearing-impaired and forced preferences.
+    pub language: SubtitleLanguagePreferenceInput,
+    /// When the language is wanted, given the file's audio. Omitted is ANY.
+    pub audio_condition: Option<SubtitleAudioConditionValue>,
+}
+
+#[derive(InputObject, Clone)]
+/// A subtitle profile's name, languages and cutoff.
+pub struct SubtitleLanguageProfileInput {
+    /// Display name; must be unique.
+    pub name: String,
+    /// Wanted languages, in order. A language listed twice is kept once.
+    pub items: Vec<SubtitleProfileItemInput>,
+    /// Where the profile stops wanting further languages. Omitted is NONE.
+    pub cutoff: Option<SubtitleProfileCutoffValue>,
+    /// Index into `items` of the cutoff language; read only when `cutoff`
+    /// is ITEM.
+    pub cutoff_position: Option<i32>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// The subtitle profile a title names, and the one it uses.
+pub struct TitleSubtitleProfilePayload {
+    /// Title identity.
+    pub title_id: ID,
+    /// The profile the title names; null when it uses its library's.
+    pub assigned_profile_id: Option<ID>,
+    /// The profile the title uses: its own, else its library's, else the
+    /// default.
+    pub effective_profile_id: ID,
 }
 
 #[derive(InputObject, Clone)]
@@ -1634,6 +1809,8 @@ pub struct UpdateMediaSettingsInput {
     pub plexmatch_write_on_import: Option<bool>,
     /// Import mode used for files in this scope.
     pub import_mode: Option<ImportModeValue>,
+    /// What deleting a library file does to monitoring in this scope.
+    pub after_file_delete: Option<AfterFileDeleteValue>,
     /// Whether Linux ownership and mode changes are applied.
     pub set_permissions_linux: Option<bool>,
     /// File chmod mode in numeric or accepted symbolic notation.
@@ -1687,12 +1864,18 @@ pub struct UpdateGeneralSettingsInput {
     pub experimental_features_enabled: Option<bool>,
     /// Facets to turn off for the whole instance; at least one must stay on. Omission preserves the saved list.
     pub disabled_facets: Option<Vec<MediaFacetValue>>,
+    /// Subsystems to hide in the web app for the whole instance. Omission preserves the saved list.
+    pub hidden_subsystems: Option<Vec<SubsystemValue>>,
     /// Whether this instance sends its library context to the metadata gateway for personalized discovery. Omission preserves the saved setting.
     pub personalized_discovery_enabled: Option<bool>,
+    /// Country (ISO 3166-1 alpha-2) that discovery lists and watch availability are read for. Omission preserves the saved country.
+    pub discovery_country: Option<String>,
     /// Whether automatic SABnzbd and NZBGet imports may ask srrdb.com to recover obfuscated filenames. Omission preserves the saved setting.
     pub srrdb_filename_recovery_enabled: Option<bool>,
     /// Whether automatic imports of Blu-ray disc folders may ask TheDiscDB which title is the film. Omission preserves the saved setting.
     pub thediscdb_lookup_enabled: Option<bool>,
+    /// Whether adult content is allowed on this instance. While it is not, no user is shown adult titles and no user can opt in; choices saved earlier are kept and apply again once it is allowed. Omission preserves the saved setting.
+    pub adult_content_allowed: Option<bool>,
     /// Whether history is retained without expiry.
     pub keep_history_forever: Option<bool>,
     /// History retention period in days when not retained forever.
@@ -1810,6 +1993,27 @@ pub struct UpdateSubtitleSettingsInput {
     pub sync_threshold_movie: i32,
     /// Maximum synchronization offset in seconds.
     pub sync_max_offset_seconds: i32,
+    /// Whether image-based embedded tracks (PGS, VobSub) satisfy a wanted
+    /// language. Omitted keeps the saved value.
+    pub count_embedded_image_subtitles: Option<bool>,
+    /// Whether subtitles Scryer chose below a full match are searched again.
+    /// Omitted keeps the saved value.
+    pub upgrade_enabled: Option<bool>,
+    /// Days after a download during which it is searched again, 1 to 30.
+    /// Omitted keeps the saved value.
+    pub upgrade_window_days: Option<i32>,
+    /// Whether downloaded and uploaded text subtitles are cleaned before
+    /// they are written. Omitted keeps the saved value.
+    pub clean_downloaded_subtitles: Option<bool>,
+    /// Whether text subtitles are made from image subtitles automatically.
+    /// Omitted keeps the saved value.
+    pub ocr_enabled: Option<bool>,
+    /// Local 24-hour `HH:MM` the nightly OCR run starts. Omitted keeps the
+    /// saved value.
+    pub ocr_backlog_time: Option<String>,
+    /// Hours the nightly OCR run may work, 1 to 24. Omitted keeps the saved
+    /// value.
+    pub ocr_backlog_hours: Option<i32>,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -1915,6 +2119,10 @@ pub struct UpdateAcquisitionSettingsInput {
     pub long_tail_backfill_max_scopes_per_cycle: i32,
     /// Days between long-tail reconvergence passes.
     pub long_tail_reconverge_days: i32,
+    /// Whether a torrent Scryer grabbed is failed and its release replaced after `stalledTorrentTimeoutHours` without download progress. Omitted by older clients, which keeps the stored value.
+    pub stalled_torrent_recovery_enabled: Option<bool>,
+    /// Hours without download progress before a torrent is failed, from 1 to 720. Omitted by older clients, which keeps the stored value.
+    pub stalled_torrent_timeout_hours: Option<i32>,
     /// Deprecated and ignored: set `defaultMovieAvailability` through
     /// `updateMediaSettings` for the Movie facet. Removed in the next minor.
     #[graphql(

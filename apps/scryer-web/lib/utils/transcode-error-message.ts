@@ -5,10 +5,11 @@ import {
 } from "../graphql/error-message.ts";
 import { PUBLIC_ERROR_REASON_KEYS } from "../graphql/public-error-reason-keys.ts";
 import { formatByteCount } from "./byte-size.ts";
-
-/** The host turned transcoding off with `SCRYER_DISABLE_TRANSCODING`. */
-export const TRANSCODE_DISABLED_BY_ENVIRONMENT =
-  "TRANSCODE_DISABLED_BY_ENVIRONMENT";
+import { knownCode } from "./known-code.ts";
+import {
+  TRANSCODE_JOB_REASON_KEYS,
+  type TranscodeJobReasonCode,
+} from "./transcode-job-reasons.ts";
 
 /**
  * An Expert profile's ffmpeg arguments refused, by the server's reason (the
@@ -17,7 +18,7 @@ export const TRANSCODE_DISABLED_BY_ENVIRONMENT =
  * `argument` fact, and the spelling refusal has `As` and `NamedAs` forms that
  * also show the `accepted` fact.
  */
-export const TRANSCODE_EXPERT_REFUSAL_KEYS: Readonly<Record<string, string>> = {
+export const TRANSCODE_EXPERT_REFUSAL_KEYS = {
   GUARD_EXPERT_ARGUMENTS: "transcoding.refusal.expertArguments",
   GUARD_EXPERT_TEXT: "transcoding.refusal.expertText",
   GUARD_EXPERT_TOO_LONG: "transcoding.refusal.expertTooLong",
@@ -28,7 +29,7 @@ export const TRANSCODE_EXPERT_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   GUARD_EXPERT_FILTERS: "transcoding.refusal.expertFilters",
   GUARD_EXPERT_STREAMS: "transcoding.refusal.expertStreams",
   GUARD_EXPERT_ENCODER: "transcoding.refusal.expertEncoder",
-};
+} as const satisfies Readonly<Record<string, string>>;
 
 /** The Expert refusal whose copy can also name the accepted spelling. */
 const EXPERT_SPELLING_KEY = "transcoding.refusal.expertSpelling";
@@ -43,8 +44,9 @@ export function transcodeExpertRefusalMessage(
   facts: { argument?: unknown; accepted?: unknown },
   t: Translate,
 ): string | null {
-  if (!Object.hasOwn(TRANSCODE_EXPERT_REFUSAL_KEYS, reason)) return null;
-  const key = TRANSCODE_EXPERT_REFUSAL_KEYS[reason];
+  const known = knownCode(TRANSCODE_EXPERT_REFUSAL_KEYS, reason);
+  if (known === null) return null;
+  const key = TRANSCODE_EXPERT_REFUSAL_KEYS[known];
   const text = (value: unknown) =>
     typeof value === "string" && value !== "" ? value : null;
   const argument = text(facts.argument);
@@ -61,7 +63,7 @@ export function transcodeExpertRefusalMessage(
  * `transcoding/refusal.rs` and `transcoding/workers/refusal.rs`). Each is said
  * in the viewer's language; any other failure shows the server's sentence.
  */
-export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
+export const TRANSCODE_REFUSAL_KEYS = {
   ...TRANSCODE_EXPERT_REFUSAL_KEYS,
   TRANSCODE_PROFILE_NAME_REQUIRED: "transcoding.refusal.nameRequired",
   TRANSCODE_PROFILE_NAME_TOO_LONG: "transcoding.refusal.nameTooLong",
@@ -96,6 +98,9 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "transcoding.refusal.windowWithoutDays",
   TRANSCODE_SCHEDULE_WINDOW_TIME_INVALID:
     "transcoding.refusal.windowTimeInvalid",
+  TRANSCODE_WORKER_SCHEDULE_NO_WINDOWS: "transcoding.workerSchedule.noWindows",
+  TRANSCODE_WORKER_SCHEDULE_WINDOWS_NOT_TAKEN:
+    "transcoding.refusal.workerScheduleWindowsNotTaken",
   TRANSCODE_WORKER_NAME_REQUIRED: "transcoding.refusal.nameRequired",
   TRANSCODE_WORKER_NAME_TOO_LONG: "transcoding.refusal.nameTooLong",
   TRANSCODE_WORKER_NAME_TAKEN: "transcoding.refusal.workerNameTaken",
@@ -115,6 +120,10 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_DISABLED_BY_ENVIRONMENT:
     "transcoding.refusal.disabledByEnvironment",
   // Jobs (`transcoding/jobs/refusal.rs`).
+  TRANSCODE_JOB_SOURCE_UNREADABLE: "transcoding.job.reason.sourceUnreadable",
+  TRANSCODE_JOB_SOURCE_NOT_ANALYZED: "transcoding.job.reason.sourceNotAnalyzed",
+  TRANSCODE_JOB_SOURCE_ANALYSIS_FAILED:
+    "transcoding.job.reason.sourceAnalysisFailed",
   TRANSCODE_JOB_SUBTITLE_UNSUPPORTED: "transcoding.refusal.subtitleUnsupported",
   // Storage mappings (`transcoding/storage_mappings/refusal.rs`).
   TRANSCODE_STORAGE_MAPPING_TOO_MANY: "transcoding.refusal.mappingTooMany",
@@ -175,6 +184,8 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "transcoding.refusal.startedWorkerProtocolMismatch",
   TRANSCODE_STARTED_WORKER_HANDSHAKE_FAILED:
     "transcoding.refusal.startedWorkerHandshakeFailed",
+  TRANSCODE_STARTED_WORKER_LINK_TIMEOUT:
+    "transcoding.refusal.startedWorkerLinkTimeout",
   TRANSCODE_STARTED_WORKER_NOT_FOUND:
     "transcoding.refusal.startedWorkerNotFound",
   // Starting an SSH host's worker (`transcoding/ssh_workers.rs`).
@@ -190,6 +201,10 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "transcoding.refusal.sshWorkerScratchUnusable",
   TRANSCODE_SSH_WORKER_SCRATCH_LOCKED:
     "transcoding.refusal.sshWorkerScratchLocked",
+  TRANSCODE_SSH_WORKER_NOT_ENROLLED: "transcoding.refusal.sshWorkerNotEnrolled",
+  TRANSCODE_SSH_WORKER_REFUSED: "transcoding.refusal.sshWorkerRefused",
+  TRANSCODE_SSH_WORKER_CORE_NOT_TRUSTED:
+    "transcoding.refusal.sshWorkerCoreNotTrusted",
   TRANSCODE_SSH_WORKER_STREAM_NOT_CLEAN:
     "transcoding.refusal.sshWorkerStreamNotClean",
   TRANSCODE_SSH_WORKER_FAILED: "transcoding.refusal.sshWorkerFailed",
@@ -227,6 +242,43 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "transcoding.refusal.managedFfmpegNewBinaryDidNotRun",
   TRANSCODE_LOCAL_FFMPEG_VERIFICATION_NOT_COMPILED:
     "transcoding.refusal.managedFfmpegVerificationNotCompiled",
+  // Restarting Scryer's own worker (`transcoding/local_worker.rs`).
+  TRANSCODE_LOCAL_WORKER_SWITCHED_OFF:
+    "transcoding.refusal.localWorkerSwitchedOff",
+  TRANSCODE_LOCAL_WORKER_NO_SCRATCH: "transcoding.refusal.localWorkerNoScratch",
+  // The managed transcode worker (`transcoding/local_ffmpeg/refusal.rs`).
+  TRANSCODE_MANAGED_WORKER_NOT_INSTALLED:
+    "transcoding.refusal.managedWorkerNotInstalled",
+  TRANSCODE_MANAGED_WORKER_PLATFORM_UNSUPPORTED:
+    "transcoding.managedWorker.unavailable",
+  TRANSCODE_MANAGED_WORKER_INSTALL_IN_PROGRESS:
+    "transcoding.refusal.managedWorkerInstallInProgress",
+  TRANSCODE_MANAGED_WORKER_ALREADY_INSTALLED:
+    "transcoding.refusal.managedWorkerAlreadyInstalled",
+  TRANSCODE_MANAGED_WORKER_NO_UPDATE:
+    "transcoding.refusal.managedWorkerNoUpdate",
+  TRANSCODE_MANAGED_WORKER_RELEASE_UNREACHABLE:
+    "transcoding.refusal.managedWorkerReleaseUnreachable",
+  TRANSCODE_MANAGED_WORKER_RELEASE_SIGNATURE_INVALID:
+    "transcoding.refusal.managedWorkerSignatureInvalid",
+  TRANSCODE_MANAGED_WORKER_RELEASE_MANIFEST_INVALID:
+    "transcoding.refusal.managedWorkerManifestInvalid",
+  TRANSCODE_MANAGED_WORKER_ARCHIVE_MISMATCH:
+    "transcoding.refusal.managedWorkerArchiveMismatch",
+  TRANSCODE_MANAGED_WORKER_ARCHIVE_UNSAFE:
+    "transcoding.refusal.managedWorkerArchiveUnsafe",
+  TRANSCODE_MANAGED_WORKER_BINARY_MISMATCH:
+    "transcoding.refusal.managedWorkerBinaryMismatch",
+  TRANSCODE_MANAGED_WORKER_INSTALL_WRITE_FAILED:
+    "transcoding.refusal.managedWorkerWriteFailed",
+  TRANSCODE_MANAGED_WORKER_VERIFICATION_NOT_COMPILED:
+    "transcoding.refusal.managedWorkerVerificationNotCompiled",
+  TRANSCODE_MANAGED_WORKER_GLIBC_TOO_OLD:
+    "transcoding.refusal.managedWorkerGlibcTooOld",
+  TRANSCODE_MANAGED_WORKER_INSTALL_FAILED:
+    "transcoding.refusal.managedWorkerInstallFailed",
+  TRANSCODE_MANAGED_WORKER_NEW_BINARY_CHECK_FAILED:
+    "transcoding.refusal.managedWorkerNewBinaryDidNotRun",
   TRANSCODE_TEST_NOTHING_TO_TEST: "transcoding.refusal.testNothingToTest",
   TRANSCODE_TEST_MACHINE_NOT_FOUND: "transcoding.refusal.testMachineNotFound",
   TRANSCODE_TEST_MACHINE_NOT_CONNECTED:
@@ -248,10 +300,30 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_TEST_MACHINE_CANNOT_ENCODE:
     "transcoding.refusal.testMachineCannotEncode",
   TRANSCODE_TEST_SOURCE_CHANGED: "transcoding.refusal.testSourceChanged",
-};
+} as const satisfies Readonly<Record<string, string>>;
+
+/** A transcoding refusal reason this client knows. */
+export type TranscodeRefusalReason = keyof typeof TRANSCODE_REFUSAL_KEYS;
+
+/** The host turned transcoding off with `SCRYER_DISABLE_TRANSCODING`. */
+export const TRANSCODE_DISABLED_BY_ENVIRONMENT =
+  "TRANSCODE_DISABLED_BY_ENVIRONMENT" satisfies TranscodeRefusalReason;
+
+/** An arguments test stopped on request: there is no verdict to show. */
+export const TRANSCODE_TEST_CANCELLED =
+  "TRANSCODE_TEST_CANCELLED" satisfies TranscodeRefusalReason;
+
+/** The sentence for a refusal reason sent alone; null for an unknown one. */
+export function transcodeRefusalReasonMessage(
+  code: string | null | undefined,
+  t: Translate,
+): string | null {
+  const reason = knownCode(TRANSCODE_REFUSAL_KEYS, code);
+  return reason === null ? null : t(TRANSCODE_REFUSAL_KEYS[reason]);
+}
 
 /** Storage mapping refusals whose copy names the mapping and its side. */
-const MAPPING_PATH_REASONS = new Set([
+const MAPPING_PATH_REASONS = new Set<TranscodeRefusalReason>([
   "TRANSCODE_STORAGE_MAPPING_PATH_REQUIRED",
   "TRANSCODE_STORAGE_MAPPING_PATH_TOO_LONG",
   "TRANSCODE_STORAGE_MAPPING_PATH_NOT_ABSOLUTE",
@@ -259,10 +331,10 @@ const MAPPING_PATH_REASONS = new Set([
 ]);
 
 /** The label of each side a storage mapping refusal names. */
-const MAPPING_SIDE_KEYS: Readonly<Record<string, string>> = {
+const MAPPING_SIDE_KEYS = {
   scryer: "transcoding.mappings.scryerPath",
   host: "transcoding.mappings.hostPath",
-};
+} as const satisfies Readonly<Record<string, string>>;
 
 /** A refusal's numeric fact, or `fallback` when it is missing or malformed. */
 function numberFact(value: unknown, fallback: number): number {
@@ -286,7 +358,7 @@ export function transcodeRefusalMappingIndex(error: unknown): number | null {
  * by the setting's path in the profile input. A path missing here is shown
  * as sent.
  */
-export const TRANSCODE_FIELD_LABEL_KEYS: Readonly<Record<string, string>> = {
+export const TRANSCODE_FIELD_LABEL_KEYS = {
   name: "label.name",
   kind: "transcoding.field.output",
   level: "transcoding.field.level",
@@ -310,10 +382,10 @@ export const TRANSCODE_FIELD_LABEL_KEYS: Readonly<Record<string, string>> = {
   expert: "transcoding.level.EXPERT",
   "expert.videoArguments": "transcoding.expert.videoArguments",
   "expert.audioArguments": "transcoding.expert.audioArguments",
-};
+} as const satisfies Readonly<Record<string, string>>;
 
 /** Reasons whose copy names the setting from the `field` fact. */
-const FIELD_REASONS = new Set([
+const FIELD_REASONS = new Set<TranscodeRefusalReason>([
   "TRANSCODE_PROFILE_SETTING_NOT_AT_LEVEL",
   "TRANSCODE_PROFILE_SETTING_REQUIRED",
   "TRANSCODE_PROFILE_SETTING_NOT_CARRIED_OUT",
@@ -321,7 +393,7 @@ const FIELD_REASONS = new Set([
 ]);
 
 /** Reasons whose copy names the schedule window from the `windowIndex` fact. */
-const WINDOW_REASONS = new Set([
+const WINDOW_REASONS = new Set<TranscodeRefusalReason>([
   "TRANSCODE_SCHEDULE_WINDOW_WITHOUT_DAYS",
   "TRANSCODE_SCHEDULE_WINDOW_TIME_INVALID",
 ]);
@@ -329,14 +401,13 @@ const WINDOW_REASONS = new Set([
 /** The reason and facts of the first transcoding refusal in an error. */
 function transcodeRefusal(
   error: unknown,
-): { reason: string; facts: Record<string, unknown> } | null {
-  const reason =
+): { reason: TranscodeRefusalReason; facts: Record<string, unknown> } | null {
+  const sent =
     graphQlErrorExtension(error, "VALIDATION_ERROR", "reason") ??
     graphQlErrorExtension(error, "NOT_FOUND", "reason") ??
     graphQlErrorExtension(error, "UNAUTHORIZED", "reason");
-  if (reason === null || !Object.hasOwn(TRANSCODE_REFUSAL_KEYS, reason)) {
-    return null;
-  }
+  const reason = knownCode(TRANSCODE_REFUSAL_KEYS, sent);
+  if (reason === null) return null;
   const errors =
     typeof error === "object" && error !== null && "graphQLErrors" in error
       ? (error as { graphQLErrors?: unknown }).graphQLErrors
@@ -358,10 +429,8 @@ function transcodeRefusal(
 
 /** The label for a profile setting's input path, or the path as sent. */
 export function transcodeFieldLabel(path: string, t: Translate): string {
-  if (Object.hasOwn(TRANSCODE_FIELD_LABEL_KEYS, path)) {
-    return t(TRANSCODE_FIELD_LABEL_KEYS[path]);
-  }
-  return path;
+  const known = knownCode(TRANSCODE_FIELD_LABEL_KEYS, path);
+  return known === null ? path : t(TRANSCODE_FIELD_LABEL_KEYS[known]);
 }
 
 /** The setting a profile refusal is about, as its input path, if it names one. */
@@ -440,7 +509,7 @@ export function transcodeErrorMessage(
 
 /** Copy for the storage mapping and SSH host refusals, filled from their facts. */
 function transcodeExecutorRefusalMessage(
-  reason: string,
+  reason: TranscodeRefusalReason,
   key: string,
   facts: Record<string, unknown>,
   t: Translate,
@@ -456,10 +525,11 @@ function transcodeExecutorRefusalMessage(
     requiredGlibc,
   } = facts;
   if (MAPPING_PATH_REASONS.has(reason)) {
-    const sideKey =
-      typeof side === "string" && Object.hasOwn(MAPPING_SIDE_KEYS, side)
-        ? MAPPING_SIDE_KEYS[side]
-        : null;
+    const sideNamed = knownCode(
+      MAPPING_SIDE_KEYS,
+      typeof side === "string" ? side : null,
+    );
+    const sideKey = sideNamed === null ? null : MAPPING_SIDE_KEYS[sideNamed];
     return t(key, {
       row: numberFact(mappingIndex, -1) + 1 || "?",
       side: sideKey ? t(sideKey) : t("transcoding.mappings.path"),
@@ -490,7 +560,10 @@ function transcodeExecutorRefusalMessage(
       ),
     });
   }
-  if (reason === "TRANSCODE_LOCAL_FFMPEG_GLIBC_TOO_OLD") {
+  if (
+    reason === "TRANSCODE_LOCAL_FFMPEG_GLIBC_TOO_OLD" ||
+    reason === "TRANSCODE_MANAGED_WORKER_GLIBC_TOO_OLD"
+  ) {
     const version = (value: unknown) =>
       typeof value === "string" && value !== "" ? value : "?";
     return t(key, {
@@ -506,16 +579,18 @@ function transcodeExecutorRefusalMessage(
  * (`crates/scryer-application/src/transcoding/workers/check_in.rs`). A code
  * this client does not know is shown as sent.
  */
-export const TRANSCODE_WORKER_HEALTH_KEYS: Readonly<Record<string, string>> = {
+export const TRANSCODE_WORKER_HEALTH_KEYS = {
   WORKER_CLOCK_SKEW: "transcoding.health.clockSkew",
   WORKER_FFMPEG_MISSING: "transcoding.health.ffmpegMissing",
   WORKER_HARDWARE_ONLY_WITHOUT_HARDWARE:
     "transcoding.health.hardwareOnlyWithoutHardwareEncoder",
   WORKER_NO_USABLE_ENCODER: "transcoding.health.noUsableEncoder",
+  WORKER_PAUSED: "transcoding.health.paused",
+  WORKER_PROBING: "transcoding.health.probing",
   WORKER_SCRATCH_BELOW_FLOOR: "transcoding.health.scratchBelowFloor",
   WORKER_SCRATCH_NOT_WRITABLE: "transcoding.health.scratchNotWritable",
   WORKER_SOURCE_GUARD_UNAVAILABLE: "transcoding.health.sourceGuardUnavailable",
-};
+} as const satisfies Readonly<Record<string, string>>;
 
 /**
  * Problems Scryer judges from a worker's check-in, by stable code
@@ -523,14 +598,14 @@ export const TRANSCODE_WORKER_HEALTH_KEYS: Readonly<Record<string, string>> = {
  * carries its facts in fields; the variant is chosen by which facts are
  * present.
  */
-export const TRANSCODE_WORKER_PROBLEM_KEYS: Readonly<
-  Record<string, { withRelease: string; withoutRelease: string }>
-> = {
+export const TRANSCODE_WORKER_PROBLEM_KEYS = {
   WORKER_FFMPEG_TOO_OLD: {
     withRelease: "transcoding.health.ffmpegTooOld",
     withoutRelease: "transcoding.health.ffmpegReleaseUnknown",
   },
-};
+} as const satisfies Readonly<
+  Record<string, { withRelease: string; withoutRelease: string }>
+>;
 
 export function transcodeWorkerProblemMessage(
   problem: {
@@ -540,10 +615,9 @@ export function transcodeWorkerProblemMessage(
   },
   t: Translate,
 ): string {
-  if (!Object.hasOwn(TRANSCODE_WORKER_PROBLEM_KEYS, problem.code)) {
-    return transcodeWorkerHealthMessage(problem.code, t);
-  }
-  const keys = TRANSCODE_WORKER_PROBLEM_KEYS[problem.code];
+  const known = knownCode(TRANSCODE_WORKER_PROBLEM_KEYS, problem.code);
+  if (known === null) return transcodeWorkerHealthMessage(problem.code, t);
+  const keys = TRANSCODE_WORKER_PROBLEM_KEYS[known];
   return problem.ffmpegRelease
     ? t(keys.withRelease, {
         release: problem.ffmpegRelease,
@@ -553,9 +627,7 @@ export function transcodeWorkerProblemMessage(
 }
 
 /** How Scryer's own worker last ended, by `TRANSCODE_LOCAL_WORKER_EXIT_*` code. */
-export const TRANSCODE_LOCAL_WORKER_EXIT_KEYS: Readonly<
-  Record<string, string>
-> = {
+export const TRANSCODE_LOCAL_WORKER_EXIT_KEYS = {
   TRANSCODE_LOCAL_WORKER_EXIT_ENDED: "transcoding.localWorker.exit.ended",
   TRANSCODE_LOCAL_WORKER_EXIT_USAGE: "transcoding.localWorker.exit.usage",
   TRANSCODE_LOCAL_WORKER_EXIT_STATE_UNUSABLE:
@@ -564,29 +636,43 @@ export const TRANSCODE_LOCAL_WORKER_EXIT_KEYS: Readonly<
     "transcoding.localWorker.exit.scratchUnusable",
   TRANSCODE_LOCAL_WORKER_EXIT_SCRATCH_LOCKED:
     "transcoding.localWorker.exit.scratchLocked",
+  TRANSCODE_LOCAL_WORKER_EXIT_NOT_ENROLLED:
+    "transcoding.localWorker.exit.notEnrolled",
+  TRANSCODE_LOCAL_WORKER_EXIT_REFUSED: "transcoding.localWorker.exit.refused",
+  TRANSCODE_LOCAL_WORKER_EXIT_CORE_NOT_TRUSTED:
+    "transcoding.localWorker.exit.coreNotTrusted",
   TRANSCODE_LOCAL_WORKER_EXIT_FAILED: "transcoding.localWorker.exit.failed",
   TRANSCODE_LOCAL_WORKER_EXIT_KILLED: "transcoding.localWorker.exit.killed",
+  TRANSCODE_LOCAL_WORKER_EXIT_LINK_TIMEOUT:
+    "transcoding.localWorker.exit.linkTimeout",
   TRANSCODE_LOCAL_WORKER_EXIT_START_FAILED:
     "transcoding.localWorker.exit.startFailed",
-};
+} as const satisfies Readonly<Record<string, string>>;
 
 /** How Scryer's own worker last ended, in words; an unknown code as itself. */
 export function transcodeLocalWorkerExitMessage(
   code: string,
   t: Translate,
 ): string {
-  return Object.hasOwn(TRANSCODE_LOCAL_WORKER_EXIT_KEYS, code)
-    ? t(TRANSCODE_LOCAL_WORKER_EXIT_KEYS[code])
-    : code;
+  const known = knownCode(TRANSCODE_LOCAL_WORKER_EXIT_KEYS, code);
+  return known === null ? code : t(TRANSCODE_LOCAL_WORKER_EXIT_KEYS[known]);
+}
+
+/** The local worker's clean end: its link closed. */
+const LOCAL_WORKER_ENDED: keyof typeof TRANSCODE_LOCAL_WORKER_EXIT_KEYS =
+  "TRANSCODE_LOCAL_WORKER_EXIT_ENDED";
+
+/** Whether Scryer's own worker last ended without a fault. */
+export function transcodeLocalWorkerEndedCleanly(code: string): boolean {
+  return code === LOCAL_WORKER_ENDED;
 }
 
 export function transcodeWorkerHealthMessage(
   code: string,
   t: Translate,
 ): string {
-  return Object.hasOwn(TRANSCODE_WORKER_HEALTH_KEYS, code)
-    ? t(TRANSCODE_WORKER_HEALTH_KEYS[code])
-    : code;
+  const known = knownCode(TRANSCODE_WORKER_HEALTH_KEYS, code);
+  return known === null ? code : t(TRANSCODE_WORKER_HEALTH_KEYS[known]);
 }
 
 /**
@@ -598,13 +684,24 @@ export function transcodeWorkerDispatchRefusalMessage(
   code: string,
   t: Translate,
 ): string {
-  return Object.hasOwn(TRANSCODE_REFUSAL_KEYS, code)
-    ? t(TRANSCODE_REFUSAL_KEYS[code])
-    : code;
+  return transcodeRefusalReasonMessage(code, t) ?? code;
 }
 
+/** The checks of a new binary whose failure has a sentence of its own. */
+type NewBinaryCheckReason =
+  | "TRANSCODE_LOCAL_FFMPEG_FFMPEG_TOO_OLD"
+  | "TRANSCODE_LOCAL_FFMPEG_OUTDATED"
+  | "TRANSCODE_MANAGED_WORKER_NEW_BINARY_WRONG_VERSION";
+/** The checks that found the new ffmpeg older than Scryer needs. */
+const FFMPEG_TOO_OLD: Readonly<Partial<Record<string, true>>> = {
+  TRANSCODE_LOCAL_FFMPEG_FFMPEG_TOO_OLD: true,
+  TRANSCODE_LOCAL_FFMPEG_OUTDATED: true,
+} satisfies Partial<Record<NewBinaryCheckReason, true>>;
+const WORKER_WRONG_VERSION: NewBinaryCheckReason =
+  "TRANSCODE_MANAGED_WORKER_NEW_BINARY_WRONG_VERSION";
+
 /**
- * Why the last install or update of Scryer's ffmpeg failed, from the stored
+ * Why the last install or update of Scryer's ffmpeg or transcode worker failed, from the stored
  * code and the facts beside it. A code this client does not know shows the
  * server's sentence.
  */
@@ -620,14 +717,14 @@ export function transcodeManagedFfmpegFailureMessage(
   },
   t: Translate,
 ): string {
-  if (!Object.hasOwn(TRANSCODE_REFUSAL_KEYS, failure.code)) {
-    return failure.message;
-  }
-  if (failure.code === "TRANSCODE_LOCAL_FFMPEG_NEW_BINARY_CHECK_FAILED") {
+  const code = knownCode(TRANSCODE_REFUSAL_KEYS, failure.code);
+  if (code === null) return failure.message;
+  if (code === "TRANSCODE_LOCAL_FFMPEG_NEW_BINARY_CHECK_FAILED") {
     // A check that ran and found the build too old reads differently from
     // one that did not run; any other reason reads as the one that did not.
     const tooOld =
-      failure.checkReason === "TRANSCODE_LOCAL_FFMPEG_FFMPEG_TOO_OLD";
+      failure.checkReason !== null &&
+      Object.hasOwn(FFMPEG_TOO_OLD, failure.checkReason);
     const kept = failure.keptVersion;
     const key = tooOld
       ? "transcoding.refusal.managedFfmpegNewBinaryTooOld"
@@ -635,12 +732,78 @@ export function transcodeManagedFfmpegFailureMessage(
     const version = failure.version ?? "?";
     return kept ? t(`${key}Kept`, { version, kept }) : t(key, { version });
   }
+  if (code === "TRANSCODE_MANAGED_WORKER_NEW_BINARY_CHECK_FAILED") {
+    // A worker that ran and named another release reads differently from
+    // one that did not run; any other reason reads as the one that did not.
+    const key =
+      failure.checkReason === WORKER_WRONG_VERSION
+        ? "transcoding.refusal.managedWorkerNewBinaryWrongVersion"
+        : "transcoding.refusal.managedWorkerNewBinaryDidNotRun";
+    const version = failure.version ?? "?";
+    const kept = failure.keptVersion;
+    return kept ? t(`${key}Kept`, { version, kept }) : t(key, { version });
+  }
   return transcodeExecutorRefusalMessage(
-    failure.code,
-    TRANSCODE_REFUSAL_KEYS[failure.code],
+    code,
+    TRANSCODE_REFUSAL_KEYS[code],
     { hostGlibc: failure.hostGlibc, requiredGlibc: failure.requiredGlibc },
     t,
   );
+}
+
+/**
+ * Why the installed managed worker is not started, by its stable code
+ * (`TranscodeManagedWorker.heldReason`). A code this client does not know
+ * reads as the outdated one: the worker is not started either way.
+ */
+export const TRANSCODE_MANAGED_WORKER_HELD_KEYS = {
+  TRANSCODE_MANAGED_WORKER_OUTDATED: "transcoding.managedWorker.outdated",
+} as const satisfies Readonly<Record<string, string>>;
+
+/**
+ * What the installed managed ffmpeg does not do, by its stable code
+ * (`TranscodeManagedFfmpeg.heldReason`). A code this client does not know
+ * reads as the outdated one: an update is offered either way.
+ */
+export const TRANSCODE_MANAGED_FFMPEG_HELD_KEYS = {
+  TRANSCODE_LOCAL_FFMPEG_OUTDATED: "transcoding.managedFfmpeg.outdated",
+} as const satisfies Readonly<Record<string, string>>;
+
+/** The sentence for a managed ffmpeg too old for disc and menu work. */
+export function transcodeManagedFfmpegHeldMessage(
+  state: {
+    heldReason: string | null;
+    installedVersion: string | null;
+    defaultVersion: string;
+    updateVersion: string | null;
+  },
+  t: Translate,
+): string {
+  const held =
+    knownCode(TRANSCODE_MANAGED_FFMPEG_HELD_KEYS, state.heldReason) ??
+    "TRANSCODE_LOCAL_FFMPEG_OUTDATED";
+  return t(TRANSCODE_MANAGED_FFMPEG_HELD_KEYS[held], {
+    installed: state.installedVersion ?? "?",
+    required: state.updateVersion ?? state.defaultVersion,
+  });
+}
+
+/** The sentence for a managed worker Scryer does not start. */
+export function transcodeManagedWorkerHeldMessage(
+  state: {
+    heldReason: string | null;
+    installedVersion: string | null;
+    defaultVersion: string;
+  },
+  t: Translate,
+): string {
+  const held =
+    knownCode(TRANSCODE_MANAGED_WORKER_HELD_KEYS, state.heldReason) ??
+    "TRANSCODE_MANAGED_WORKER_OUTDATED";
+  return t(TRANSCODE_MANAGED_WORKER_HELD_KEYS[held], {
+    installed: state.installedVersion ?? "?",
+    required: state.defaultVersion,
+  });
 }
 
 /**
@@ -648,19 +811,18 @@ export function transcodeManagedFfmpegFailureMessage(
  * (`TranscodeWorkerParkedJob.reason`). A code this client does not know is
  * shown as sent.
  */
-export const TRANSCODE_PARKED_REASON_KEYS: Readonly<Record<string, string>> = {
+export const TRANSCODE_PARKED_REASON_KEYS = {
   WORKER_PANIC_LOOP: "transcoding.workers.parkedReason.panicLoop",
   WORKER_CRASH_LOOP: "transcoding.workers.parkedReason.crashLoop",
   UNKNOWN: "transcoding.workers.parkedReason.unknown",
-};
+} as const satisfies Readonly<Record<string, string>>;
 
 export function transcodeParkedReasonMessage(
   code: string,
   t: Translate,
 ): string {
-  return Object.hasOwn(TRANSCODE_PARKED_REASON_KEYS, code)
-    ? t(TRANSCODE_PARKED_REASON_KEYS[code])
-    : code;
+  const known = knownCode(TRANSCODE_PARKED_REASON_KEYS, code);
+  return known === null ? code : t(TRANSCODE_PARKED_REASON_KEYS[known]);
 }
 
 /**
@@ -668,7 +830,7 @@ export function transcodeParkedReasonMessage(
  * notice code (`TranscodeJob.notices`, from
  * `crates/scryer-application/src/transcoding/jobs/notice.rs`).
  */
-export const TRANSCODE_PLAN_NOTICE_KEYS: Readonly<Record<string, string>> = {
+export const TRANSCODE_PLAN_NOTICE_KEYS = {
   TRANSCODE_PLAN_LOSES_HDR10_PLUS: "transcoding.notice.losesHdr10Plus",
   TRANSCODE_PLAN_LOSES_EMBEDDED_CAPTIONS:
     "transcoding.notice.losesEmbeddedCaptions",
@@ -681,13 +843,13 @@ export const TRANSCODE_PLAN_NOTICE_KEYS: Readonly<Record<string, string>> = {
     "transcoding.notice.hdrColourIncomplete",
   TRANSCODE_PLAN_HDR_MASTERING_NOT_WRITTEN:
     "transcoding.notice.hdrMasteringNotWritten",
-};
+} as const satisfies Readonly<Record<string, string>>;
 
 /** The product names of the object audio formats a notice names. */
-const OBJECT_AUDIO_NAMES: Readonly<Record<string, string>> = {
+const OBJECT_AUDIO_NAMES = {
   dolby_atmos: "Dolby Atmos",
   dts_x: "DTS:X",
-};
+} as const satisfies Readonly<Record<string, string>>;
 
 /** A notice's fact, as `TranscodeJobNotice.facts` carries it. */
 export type TranscodePlanNoticeFact = {
@@ -702,23 +864,23 @@ export function transcodePlanNoticeMessage(
   facts: readonly TranscodePlanNoticeFact[],
   t: Translate,
 ): string {
-  if (!Object.hasOwn(TRANSCODE_PLAN_NOTICE_KEYS, code)) {
-    return code;
-  }
+  const notice = knownCode(TRANSCODE_PLAN_NOTICE_KEYS, code);
+  if (notice === null) return code;
   const fact = (key: string) => {
     const found = facts.find((item) => item.key === key);
     return found?.value ?? found?.values?.join(", ") ?? "";
   };
   // With the pictures the analysis read, the scan notice counts them.
   const key =
-    code === "TRANSCODE_PLAN_SCAN_UNDECIDED" && fact("pictures") !== ""
+    notice === "TRANSCODE_PLAN_SCAN_UNDECIDED" && fact("pictures") !== ""
       ? "transcoding.notice.scanUndecidedCounted"
-      : TRANSCODE_PLAN_NOTICE_KEYS[code];
+      : TRANSCODE_PLAN_NOTICE_KEYS[notice];
   const objectAudio = fact("objectAudio");
+  const objectAudioKnown = knownCode(OBJECT_AUDIO_NAMES, objectAudio);
   return t(key, {
     chroma: fact("chromaSubsampling") || "?",
-    objectAudio: Object.hasOwn(OBJECT_AUDIO_NAMES, objectAudio)
-      ? OBJECT_AUDIO_NAMES[objectAudio]
+    objectAudio: objectAudioKnown
+      ? OBJECT_AUDIO_NAMES[objectAudioKnown]
       : objectAudio || "?",
     stream: fact("stream"),
     pictures: fact("pictures"),
@@ -730,20 +892,35 @@ export function transcodePlanNoticeMessage(
   });
 }
 
+/**
+ * What kept a source file from being read, by the `sourceCause` fact
+ * (`crates/scryer-application/src/media/unreadable.rs`).
+ */
+const SOURCE_CAUSE_KEYS = {
+  DISK_PATH_MISSING: "transcoding.job.sourceCause.missing",
+  DISK_PATH_UNREACHABLE: "transcoding.job.sourceCause.unreachable",
+  DISK_TIMED_OUT: "transcoding.job.sourceCause.timedOut",
+  DISK_PERMISSION_DENIED: "transcoding.job.sourceCause.permissionDenied",
+  MEDIA_PROBE_IO_FAILED: "transcoding.job.sourceCause.io",
+  MEDIA_READERS_BUSY: "transcoding.job.sourceCause.readersBusy",
+  MEDIA_SOURCE_CHANGED_DURING_INSPECTION:
+    "error.reason.MEDIA_SOURCE_CHANGED_DURING_INSPECTION",
+} as const satisfies Readonly<Record<string, string>>;
+
 /** A transcode job's reason fact, as `TranscodeJob.reasonFacts` carries it. */
 export type TranscodeJobReasonFact = TranscodePlanNoticeFact;
 
 /** How a field order the server names reads; `interlaced` names none. */
-const FIELD_ORDER_KEYS: Readonly<Record<string, string>> = {
+const FIELD_ORDER_KEYS = {
   top_first: "transcoding.job.fieldOrder.topFirst",
   bottom_first: "transcoding.job.fieldOrder.bottomFirst",
-};
+} as const satisfies Readonly<Record<string, string>>;
 
 /**
  * The checks of a joined file against its source, by the `check` fact of
  * `TRANSCODE_JOB_OUTPUT_TRACK_MISMATCH`.
  */
-const OUTPUT_CHECK_KEYS: Readonly<Record<string, string>> = {
+const OUTPUT_CHECK_KEYS = {
   tracks: "transcoding.job.outputCheck.tracks",
   start: "transcoding.job.outputCheck.start",
   end: "transcoding.job.outputCheck.end",
@@ -751,21 +928,22 @@ const OUTPUT_CHECK_KEYS: Readonly<Record<string, string>> = {
   segments: "transcoding.job.outputCheck.segments",
   content: "transcoding.job.outputCheck.content",
   turn: "transcoding.job.outputCheck.turn",
-};
+} as const satisfies Readonly<Record<string, string>>;
 
 /** The checks whose sentence names the source stream. */
-const OUTPUT_CHECKS_OF_A_STREAM: ReadonlySet<string> = new Set([
-  "start",
-  "end",
-  "packets",
-  "content",
-]);
+const OUTPUT_CHECKS_OF_A_STREAM: ReadonlySet<keyof typeof OUTPUT_CHECK_KEYS> =
+  new Set<keyof typeof OUTPUT_CHECK_KEYS>([
+    "start",
+    "end",
+    "packets",
+    "content",
+  ]);
 
 /**
  * The join's own reason codes, by the `joinReason` fact of a failed
  * assembly or disc append.
  */
-export const TRANSCODE_JOIN_REASON_KEYS: Readonly<Record<string, string>> = {
+export const TRANSCODE_JOIN_REASON_KEYS = {
   TRANSCODE_JOIN_INPUT_UNREADABLE: "transcoding.join.reason.inputUnreadable",
   TRANSCODE_JOIN_OUTPUT_UNWRITABLE: "transcoding.join.reason.outputUnwritable",
   TRANSCODE_JOIN_NOT_MATROSKA: "transcoding.join.reason.notMatroska",
@@ -823,17 +1001,17 @@ export const TRANSCODE_JOIN_REASON_KEYS: Readonly<Record<string, string>> = {
     "transcoding.join.reason.appendDvLayerMismatch",
   TRANSCODE_JOIN_APPEND_DV_LAYER_MALFORMED:
     "transcoding.join.reason.appendDvLayerMalformed",
-};
+} as const satisfies Readonly<Record<string, string>>;
 
 /** The job reasons whose `joinReason` fact names the join's own code. */
-const JOIN_FAILURE_KEYS: Readonly<Record<string, string>> = {
+const JOIN_FAILURE_KEYS = {
   TRANSCODE_JOB_ASSEMBLY_FAILED: "transcoding.job.reason.assemblyFailed",
   TRANSCODE_JOB_DISC_SEAM_CHECK_FAILED:
     "transcoding.job.reason.discSeamCheckFailed",
   TRANSCODE_JOB_DISC_APPEND_FAILED: "transcoding.job.reason.discAppendFailed",
   TRANSCODE_JOB_DISC_DOLBY_VISION_NOT_CARRIED:
     "transcoding.job.reason.discDolbyVisionNotCarried",
-};
+} as const satisfies Partial<Readonly<Record<TranscodeJobReasonCode, string>>>;
 
 /** A whole-number fact in the viewer's format, else the value as sent. */
 function integerFact(value: string): string {
@@ -857,14 +1035,14 @@ export function transcodeOutputCheckText(
 ): string | null {
   const fact = (key: string) =>
     facts.find((item) => item.key === key)?.value ?? "";
-  const check = fact("check");
-  if (!Object.hasOwn(OUTPUT_CHECK_KEYS, check)) return null;
+  const check = knownCode(OUTPUT_CHECK_KEYS, fact("check"));
+  if (check === null) return null;
   const stream = fact("stream");
   const source = fact("sourceValue");
   const output = fact("outputValue");
   if (OUTPUT_CHECKS_OF_A_STREAM.has(check) && stream === "") return null;
   if (check !== "packets" && source === "") return null;
-  let key = OUTPUT_CHECK_KEYS[check];
+  let key: string = OUTPUT_CHECK_KEYS[check];
   if (check === "content" && output === "") {
     key = "transcoding.job.outputCheck.contentMissing";
   } else if (check === "turn" && (output === "" || output === "none")) {
@@ -908,9 +1086,10 @@ export function transcodeJobReasonMessage(
     return found?.value ?? found?.values?.join(", ") ?? "";
   };
   const counts = (key: string) => numberFact(fact(key), -1);
-  switch (code) {
+  const reason = knownCode(TRANSCODE_JOB_REASON_KEYS, code);
+  switch (reason) {
     case "TRANSCODE_JOB_SOURCE_INTERLACED": {
-      const orderKey = FIELD_ORDER_KEYS[fact("fieldOrder")];
+      const order = knownCode(FIELD_ORDER_KEYS, fact("fieldOrder"));
       const pictures = counts("pictures");
       const interlaced = counts("interlacedPictures");
       if (pictures > 0 && interlaced >= 0) {
@@ -919,9 +1098,9 @@ export function transcodeJobReasonMessage(
           interlaced: interlaced.toLocaleString(),
         });
       }
-      return orderKey
+      return order
         ? t("transcoding.job.reason.sourceInterlacedOrder", {
-            order: t(orderKey),
+            order: t(FIELD_ORDER_KEYS[order]),
           })
         : t("transcoding.job.reason.sourceInterlaced");
     }
@@ -940,9 +1119,9 @@ export function transcodeJobReasonMessage(
     case "TRANSCODE_JOB_DISC_SEAM_CHECK_FAILED":
     case "TRANSCODE_JOB_DISC_APPEND_FAILED":
     case "TRANSCODE_JOB_DISC_DOLBY_VISION_NOT_CARRIED": {
-      const join = fact("joinReason");
-      return Object.hasOwn(TRANSCODE_JOIN_REASON_KEYS, join)
-        ? `${t(JOIN_FAILURE_KEYS[code])} ${t(TRANSCODE_JOIN_REASON_KEYS[join])}`
+      const join = knownCode(TRANSCODE_JOIN_REASON_KEYS, fact("joinReason"));
+      return join
+        ? `${t(JOIN_FAILURE_KEYS[reason])} ${t(TRANSCODE_JOIN_REASON_KEYS[join])}`
         : null;
     }
     case "TRANSCODE_JOB_QUEUE_FULL": {
@@ -984,7 +1163,7 @@ export function transcodeJobReasonMessage(
       const available = bytesFact(fact("availableBytes"));
       const required = bytesFact(fact("requiredBytes"));
       let text: string;
-      if (code === "TRANSCODE_JOB_PLACEMENT_WAITING") {
+      if (reason === "TRANSCODE_JOB_PLACEMENT_WAITING") {
         text = t("transcoding.job.reason.placementWaiting");
       } else if (available && required) {
         text = t("transcoding.job.reason.placementWaitingForSpaceBytes", {
@@ -1000,20 +1179,73 @@ export function transcodeJobReasonMessage(
       }
       // The failure it waits on, when this client can say it.
       const cause = fact("placementCause");
-      const causeKey =
-        cause === ""
-          ? null
-          : Object.hasOwn(TRANSCODE_REFUSAL_KEYS, cause)
-            ? TRANSCODE_REFUSAL_KEYS[cause]
-            : Object.hasOwn(PUBLIC_ERROR_REASON_KEYS, cause)
-              ? PUBLIC_ERROR_REASON_KEYS[cause]
-              : null;
+      const refusal = knownCode(TRANSCODE_REFUSAL_KEYS, cause);
+      const shared = knownCode(PUBLIC_ERROR_REASON_KEYS, cause);
+      const causeKey = refusal
+        ? TRANSCODE_REFUSAL_KEYS[refusal]
+        : shared
+          ? PUBLIC_ERROR_REASON_KEYS[shared]
+          : null;
       const parts = [text];
       if (causeKey) parts.push(t(causeKey));
       if (retryAt !== "") {
         parts.push(
           t("transcoding.job.reason.placementRetryAt", {
             time: formatTime(retryAt),
+          }),
+        );
+      }
+      if (attempts > 0) {
+        parts.push(
+          t("transcoding.job.reason.placementAttempts", {
+            attempts: attempts.toLocaleString(),
+          }),
+        );
+      }
+      return parts.join(" ");
+    }
+    case "TRANSCODE_JOB_SOURCE_UNREADABLE": {
+      const cause = knownCode(SOURCE_CAUSE_KEYS, fact("sourceCause"));
+      if (cause === null) return null;
+      const parts = [
+        t("transcoding.job.reason.sourceUnreadable"),
+        t(SOURCE_CAUSE_KEYS[cause]),
+      ];
+      if (fact("sourceFolder") === "AWAY") {
+        parts.push(t("transcoding.job.sourceFolderAway"));
+      }
+      return parts.join(" ");
+    }
+    case "TRANSCODE_JOB_WAITING_FOR_SOURCE":
+    case "TRANSCODE_JOB_WAITING_TO_PLAN": {
+      const cause = knownCode(SOURCE_CAUSE_KEYS, fact("sourceCause"));
+      const retryAt = fact("retryAt");
+      const attempts = counts("sourceAttempts");
+      const parts = [
+        t(
+          code === "TRANSCODE_JOB_WAITING_FOR_SOURCE"
+            ? "transcoding.job.reason.waitingForSource"
+            : "transcoding.job.reason.waitingToPlan",
+        ),
+      ];
+      if (cause !== null) {
+        parts.push(t(SOURCE_CAUSE_KEYS[cause]));
+      }
+      if (fact("sourceFolder") === "AWAY") {
+        parts.push(t("transcoding.job.sourceFolderAway"));
+      }
+      if (retryAt !== "") {
+        parts.push(
+          t("transcoding.job.reason.placementRetryAt", {
+            time: formatTime(retryAt),
+          }),
+        );
+      }
+      const giveUpAt = fact("sourceGiveUpAt");
+      if (giveUpAt !== "") {
+        parts.push(
+          t("transcoding.job.reason.sourceGiveUp", {
+            time: formatTime(giveUpAt),
           }),
         );
       }

@@ -25,6 +25,20 @@ pub(crate) struct PreopenSpec {
     pub(crate) guest_path: String,
     /// `false` = read-only (wasmtime `DirPerms::READ`).
     pub(crate) writable: bool,
+    /// The download-client setting this folder comes from, when it is one.
+    /// A folder the operator chose can be missing or closed to Scryer, so
+    /// failing to open it is a refusal naming that setting, not a host fault.
+    pub(crate) client_folder: Option<ClientFolderOrigin>,
+}
+
+/// Where a client folder preopen comes from, for the refusal when it cannot
+/// be opened.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ClientFolderOrigin {
+    /// The setting's key.
+    pub(crate) setting: String,
+    /// The folder as saved, without surrounding blanks.
+    pub(crate) folder: String,
 }
 
 impl PreopenSpec {
@@ -33,6 +47,7 @@ impl PreopenSpec {
             host_path: host_path.into(),
             guest_path: guest_path.into(),
             writable: false,
+            client_folder: None,
         }
     }
 
@@ -41,6 +56,19 @@ impl PreopenSpec {
             host_path: host_path.into(),
             guest_path: guest_path.into(),
             writable: true,
+            client_folder: None,
+        }
+    }
+
+    /// A folder from a download client's own settings. `path` is the folder
+    /// in normal form; the plugin reaches it under that same path. `origin`
+    /// keeps the setting and the folder as saved for a refusal.
+    pub(crate) fn client_folder(path: &str, writable: bool, origin: ClientFolderOrigin) -> Self {
+        Self {
+            host_path: PathBuf::from(path),
+            guest_path: path.to_string(),
+            writable,
+            client_folder: Some(origin),
         }
     }
 }
@@ -64,17 +92,17 @@ pub(crate) struct PluginInstanceSpec {
 /// that is not a component never reaches this enum.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PluginRuntimeBacking {
-    /// `scryer:archive/archive-extractor@1.1.0` (and its 1.0 predecessor).
+    /// `scryer:archive/archive-extractor@1.2.0` (and its 1.0 and 1.1 predecessors).
     Archive,
-    /// `scryer:indexer/indexer-plugin@1.1.0` (and its 1.0 predecessor).
+    /// `scryer:indexer/indexer-plugin@1.2.0` (and its 1.0 and 1.1 predecessors).
     Indexer,
-    /// `scryer:subtitle/subtitle-provider@1.0.0`.
+    /// `scryer:subtitle/subtitle-provider@1.2.0` (and its 1.0 and 1.1 predecessors).
     Subtitle,
-    /// `scryer:download-client/download-client@1.0.0`.
+    /// `scryer:download-client/download-client@1.1.0` (and its 1.0 predecessor).
     DownloadClient,
-    /// `scryer:notification/notification@1.0.0`.
+    /// `scryer:notification/notification@1.1.0` (and its 1.0 predecessor).
     Notification,
-    /// `scryer:lists/list-provider@1.0.0`.
+    /// `scryer:lists/list-provider@1.1.0` (and its 1.0 predecessor).
     List,
 }
 

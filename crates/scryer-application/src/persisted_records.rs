@@ -202,6 +202,8 @@ mod tests {
 
     fn sample_title() -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-1".to_string(),
             library_id: "library-1".to_string(),
             root_folder_id: scryer_domain::root_folder_id_for_path("/data/test"),

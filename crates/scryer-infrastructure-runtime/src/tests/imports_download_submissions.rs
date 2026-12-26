@@ -634,3 +634,100 @@ async fn download_submission_signature_lookup_matches_scope() {
 
     let _ = std::fs::remove_file(db);
 }
+
+/// One client job was grabbed twice, and the file it left on disk is the first
+/// grab's library file. The first import is settled by the second one's, or
+/// had finished before it, and is then deleted by retention; the second grab's
+/// cleanup still holds the data.
+#[tokio::test]
+async fn retention_of_the_first_import_leaves_the_client_jobs_data_held() {
+    for finished in [false, true] {
+        assert_retention_leaves_the_job_held(finished).await;
+    }
+}
+
+async fn assert_retention_leaves_the_job_held(finished: bool) {
+    use scryer_domain::download_identity::DownloadId;
+    let services = SqliteServices::new(":memory:")
+        .await
+        .expect("migrated database");
+    let imports = ImportStore::new(services.datastore());
+    let job = ClientJobLocator::new(Some("client-a"), "qbittorrent", "shared-job");
+    let (first, second) = (DownloadId::new(), DownloadId::new());
+    for id in [first, second] {
+        sqlx::query(
+            "INSERT INTO downloads (id, origin, created_at)
+             VALUES (?, 'scryer_submission', '2026-01-01T00:00:00Z')",
+        )
+        .bind(id.to_string())
+        .execute(services.pool())
+        .await
+        .expect("download");
+    }
+    let queue = async |download: &DownloadId| {
+        imports
+            .queue_import_request_with_identity_for_download(
+                job.clone(),
+                ImportType::MovieDownload.as_str().to_string(),
+                "{}".to_string(),
+                Some(scryer_application::DownloadSubmissionIdentity {
+                    download_id: Some("shared-job".to_string()),
+                }),
+                Some(download),
+            )
+            .await
+            .expect("import should queue")
+    };
+
+    let first_import = queue(&first).await;
+    assert!(
+        imports
+            .record_library_holds_download_payload(&first_import)
+            .await
+            .expect("mark the first import")
+    );
+    imports
+        .keep_disc_download(&first_import)
+        .await
+        .expect("the first import copies a disc");
+    sqlx::query(
+        "INSERT INTO download_identity_states
+             (id, identity_key, canonical_download_id, tracked_state, created_at, updated_at)
+         VALUES ('state', 'state', ?, 'ignored', '2026-01-02T00:00:00Z', '2026-01-02T00:00:00Z')",
+    )
+    .bind(first.to_string())
+    .execute(services.pool())
+    .await
+    .expect("the first download is over");
+    if finished {
+        imports
+            .update_import_status(&first_import, scryer_domain::ImportStatus::Completed, None)
+            .await
+            .expect("finish the first import");
+    }
+    let second_import = queue(&second).await;
+    assert_ne!(second_import, first_import);
+
+    sqlx::query("UPDATE imports SET updated_at = '2026-01-01T00:00:00+00:00' WHERE id = ?")
+        .bind(&first_import)
+        .execute(services.pool())
+        .await
+        .expect("age the settled import");
+    let pruned = housekeeping_store(&services)
+        .delete_terminal_imports_older_than(1)
+        .await
+        .expect("import prune");
+    assert_eq!(pruned, 1);
+    let left: Vec<String> = sqlx::query_scalar("SELECT id FROM imports")
+        .fetch_all(services.pool())
+        .await
+        .expect("list imports");
+    assert_eq!(left, vec![second_import]);
+
+    let sources = imports
+        .download_import_sources(Some(&second), &job)
+        .await
+        .expect("cleanup read");
+    assert!(sources.library_holds_payload, "finished: {finished}");
+    assert!(sources.held, "finished: {finished}");
+}

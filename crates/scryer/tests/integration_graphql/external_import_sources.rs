@@ -21,7 +21,7 @@ async fn source_import_retry_persists_the_correct_download_credential_field() {
     use scryer_infrastructure_workflow::workflow::stores::WorkflowOperationStore;
     timeout(Duration::from_mins(3), async {
         let ctx = TestContext::new().await;
-        let actor = ctx.users.create(User::new_admin("source-client-correction")).await.expect("operator");
+        let actor = ctx.users.create(User::new_admin("source-client-correction"), Default::default()).await.expect("operator");
         let store = WorkflowOperationStore::new(ctx.db.datastore()).with_encryption_key(ctx.db.encryption_key_state());
         for (client_type, expected_field, preserved_field, preserved_value) in [("qbittorrent","password","api_key","previous-api-key"),("nzbget","password","api_key","previous-api-key"),("sabnzbd","api_key","password","previous-password"),("weaver","api_key","password","previous-password")] {
             let key = format!("credential-fixture:{client_type}");
@@ -50,7 +50,7 @@ async fn source_import_plugin_install_is_single_flight_and_retry_preserves_succe
     timeout(Duration::from_mins(3), async {
         let ctx = TestContext::new().await;
         seed_typed_settings_definitions(&ctx).await;
-        let actor = ctx.users.create(User::new_admin("source-install-operator")).await.expect("operator");
+        let actor = ctx.users.create(User::new_admin("source-install-operator"), Default::default()).await.expect("operator");
         let server = MockServer::start().await;
         // The real destination policy rejects loopback before fetching artifacts or signatures.
         Mock::given(method("GET")).and(path("/source-plugin.wasm.zst")).respond_with(ResponseTemplate::new(200).set_body_bytes(vec![1,2,3,4])).expect(0).mount(&server).await;
@@ -111,7 +111,10 @@ async fn source_import_shutdown_stops_queued_indexers_and_preserves_the_receipt(
         seed_typed_settings_definitions(&ctx).await;
         let actor = ctx
             .users
-            .create(User::new_admin("source-shutdown-operator"))
+            .create(
+                User::new_admin("source-shutdown-operator"),
+                Default::default(),
+            )
             .await
             .expect("operator");
         let selections: Vec<_> = Vec::from_fn(16, |index| selection(index, true));
@@ -162,7 +165,9 @@ async fn source_import_shutdown_stops_queued_indexers_and_preserves_the_receipt(
 
 #[tokio::test]
 async fn source_import_missing_download_credential_is_accepted_and_fails_only_that_source() {
-    use scryer_application::external_import::ArrDownloadClient;
+    use scryer_application::external_import::{
+        ArrDownloadClient, ArrSettingValue, ProviderSettings,
+    };
     use scryer_application::{
         ExternalImportArrSourceKind, ExternalImportArrSourceWarmupResult,
         ExternalImportMonitorWarmupPhase, ExternalImportMonitorWarmupStatus,
@@ -174,7 +179,7 @@ async fn source_import_missing_download_credential_is_accepted_and_fails_only_th
         let id = begin.snapshot.session_id.clone();
         ctx.app.set_external_import_arr_source_warmup_result(&id, ExternalImportArrSourceWarmupResult {
             source_key: "credential-source".into(), kind: ExternalImportArrSourceKind::Radarr, base_url: "http://source-fixture.invalid".into(), version: None, root_folders: Vec::new(), title_root_paths: Vec::new(), naming_config: None, media_management_config: None, metadata_providers: Vec::new(), quality_profiles: Vec::new(), signal_warnings: Vec::new(), file_evidence_direct: 0, file_evidence_from_history: 0, file_evidence_partial: false, indexers: Vec::new(),
-            download_clients: vec![ArrDownloadClient { id: 1, name: "Masked download client".into(), implementation: "Sabnzbd".into(), fields: std::collections::HashMap::from([("host".into(), json!("download-fixture.invalid")),("port".into(),json!(8080)),("apiKey".into(),json!("********"))]) }],
+            download_clients: vec![ArrDownloadClient { id: 1, name: "Masked download client".into(), implementation: "Sabnzbd".into(), fields: ProviderSettings::from([("host".into(), ArrSettingValue::Text("download-fixture.invalid".into())),("port".into(),ArrSettingValue::Integer(8080)),("apiKey".into(),ArrSettingValue::Text("********".into()))]) }],
         }).await;
         let mut snapshot = begin.snapshot;
         snapshot.status = ExternalImportMonitorWarmupStatus::Completed; snapshot.phase = ExternalImportMonitorWarmupPhase::Ready;
@@ -207,7 +212,10 @@ async fn source_import_batch_with_a_missing_credential_imports_the_other_sources
         seed_typed_settings_definitions(&ctx).await;
         let actor = ctx
             .users
-            .create(User::new_admin("source-mixed-credential"))
+            .create(
+                User::new_admin("source-mixed-credential"),
+                Default::default(),
+            )
             .await
             .expect("operator");
         let sibling = selection(0, false);
@@ -279,7 +287,10 @@ async fn source_import_prowlarr_parent_without_its_key_fails_alone_and_retries_w
         seed_typed_settings_definitions(&ctx).await;
         let actor = ctx
             .users
-            .create(User::new_admin("source-parent-credential"))
+            .create(
+                User::new_admin("source-parent-credential"),
+                Default::default(),
+            )
             .await
             .expect("operator");
         let sibling = selection(0, false);
@@ -298,6 +309,8 @@ async fn source_import_prowlarr_parent_without_its_key_fails_alone_and_retries_w
                 max_queries_per_minute: None,
                 max_requests_per_month: None,
                 max_grabs_per_month: None,
+                max_requests_per_day: None,
+                max_grabs_per_day: None,
                 is_enabled: false,
                 enable_interactive_search: true,
                 enable_auto_search: true,
@@ -434,7 +447,7 @@ async fn source_import_reservation_survives_restart_before_plugin_default_creati
     timeout(Duration::from_mins(3), async {
         let ctx = TestContext::new_with_indexer_provider(Arc::new(AutoDefaultProvider { base: Arc::new(scryer_plugins::build_indexer_plugin_provider(&[], &[])) })).await;
         seed_typed_settings_definitions(&ctx).await;
-        let actor = ctx.users.create(User::new_admin("source-plugin-recovery")).await.expect("operator");
+        let actor = ctx.users.create(User::new_admin("source-plugin-recovery"), Default::default()).await.expect("operator");
         let selected = selection(0, false);
         let config_id = scryer_domain::Id::new().0;
         let now = chrono::Utc::now();
@@ -456,13 +469,13 @@ async fn source_import_graphql_recovers_lost_acceptance_after_warmup_is_gone() {
     timeout(Duration::from_mins(3), async {
         let ctx = TestContext::new().await;
         seed_typed_settings_definitions(&ctx).await;
-        let actor = ctx.users.create(User::new_admin("source-refresh-operator")).await.expect("operator");
+        let actor = ctx.users.create(User::new_admin("source-refresh-operator"), Default::default()).await.expect("operator");
         let selected = selection(0, false);
         let accepted = ctx.app.start_source_import(&actor, "source-refresh", vec![selected.clone()]).await.expect("accepted");
         ctx.app.wait_source_import(&actor, &accepted.id).await.expect("source completes");
         let query = r#"mutation($requestKey: String!, $input: ExecuteExternalImportInput!) { startExternalImportSources(requestKey:$requestKey,input:$input) { runId ready items { key state reason message } } }"#;
         let input = json!({"sourceWarmupSessionIds":["expired-source-session"],"selectedDownloadClientDedupKeys":[],"selectedIndexerDedupKeys":[selected.key],"downloadClientApiKeyOverrides":[],"downloadClientPasswordOverrides":[],"indexerApiKeyOverrides":[]});
-        let response = ctx.schema.execute(async_graphql::Request::new(query).variables(async_graphql::Variables::from_json(json!({"requestKey":"source-refresh","input":input}))).data(actor.clone())).await;
+        let response = ctx.schema.execute(graphql_turbo::Request::new(query).variables(graphql_turbo::Variables::from_json(json!({"requestKey":"source-refresh","input":input}))).data(actor.clone())).await;
         assert!(response.errors.is_empty(), "accepted job recovery must not read expired warmups: {:?}", response.errors);
         let data = response.data.into_json().expect("response data");
         assert_eq!(data["startExternalImportSources"]["runId"], accepted.id);
@@ -545,7 +558,7 @@ fn selection(index: usize, enabled: bool) -> SourceImportSelection {
     let name = format!("Source {index}");
     SourceImportSelection { key: format!("newznab:https://source-{index}.example.test"), name: name.clone(), input: SourceImportInput::Indexer(NewIndexerConfig {
         name, provider_type: "newznab".into(), config_json: Some(json!({"base_url":format!("https://source-{index}.example.test"),"api_key":"synthetic-private-source-key"}).to_string()),
-        rate_limit_seconds: None, rate_limit_burst: None, max_queries_per_minute: None, max_requests_per_month: None, max_grabs_per_month: None, is_enabled: enabled, enable_interactive_search: true, enable_auto_search: true, proxy_config_id: None, download_client_id: None,
+        rate_limit_seconds: None, rate_limit_burst: None, max_queries_per_minute: None, max_requests_per_month: None, max_grabs_per_month: None, max_requests_per_day: None, max_grabs_per_day: None, is_enabled: enabled, enable_interactive_search: true, enable_auto_search: true, proxy_config_id: None, download_client_id: None,
     }) }
 }
 
@@ -563,7 +576,10 @@ async fn source_import_accepts_before_probe_and_runs_fifteen_workers_with_safe_r
         seed_typed_settings_definitions(&ctx).await;
         let actor = ctx
             .users
-            .create(User::new_admin("source-import-operator"))
+            .create(
+                User::new_admin("source-import-operator"),
+                Default::default(),
+            )
             .await
             .expect("operator");
         let selections: Vec<_> = Vec::from_fn(16, |index| selection(index, true));
@@ -659,7 +675,7 @@ async fn source_import_accepts_before_probe_and_runs_fifteen_workers_with_safe_r
         );
         let other = ctx
             .users
-            .create(User::new_admin("other-source-operator"))
+            .create(User::new_admin("other-source-operator"), Default::default())
             .await
             .expect("other operator");
         assert_eq!(
@@ -695,7 +711,10 @@ async fn source_import_failure_can_be_skipped_and_backend_finish_is_gated() {
             .expect("setup completion definition");
         let actor = ctx
             .users
-            .create(User::new_admin("source-failure-operator"))
+            .create(
+                User::new_admin("source-failure-operator"),
+                Default::default(),
+            )
             .await
             .expect("operator");
         let mut invalid = selection(0, false);
@@ -732,7 +751,7 @@ async fn source_import_failure_can_be_skipped_and_backend_finish_is_gated() {
         );
         let other = ctx
             .users
-            .create(User::new_admin("source-finish-other"))
+            .create(User::new_admin("source-finish-other"), Default::default())
             .await
             .expect("other operator");
         assert_eq!(
@@ -789,7 +808,7 @@ async fn source_import_retry_repairs_reserved_config_after_interrupted_save() {
     use scryer_infrastructure_workflow::workflow::stores::WorkflowOperationStore;
     let ctx = TestContext::new().await;
     seed_typed_settings_definitions(&ctx).await;
-    let actor = ctx.users.create(User::new_admin("source-recovery-operator")).await.expect("operator");
+    let actor = ctx.users.create(User::new_admin("source-recovery-operator"), Default::default()).await.expect("operator");
     let mut selected = selection(0, false);
     if let SourceImportInput::Indexer(input) = &mut selected.input { input.name = format!("  {}  ", input.name); }
     let SourceImportInput::Indexer(input) = &selected.input else { unreachable!() };
@@ -825,7 +844,7 @@ async fn source_import_purges_credentials_once_resolved_and_housekeeping_prunes_
         seed_typed_settings_definitions(&ctx).await;
         let actor = ctx
             .users
-            .create(User::new_admin("source-purge-operator"))
+            .create(User::new_admin("source-purge-operator"), Default::default())
             .await
             .expect("operator");
         let selected = selection(0, false);

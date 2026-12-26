@@ -25,7 +25,7 @@ interface SetupImportQualityViewProps {
 }
 
 /**
- * Quality & persona step body (design-spec §7). One row per mapped library: its
+ * Quality & persona step body. One row per mapped library: its
  * facet identity, a quality-profile select, and a scoring-persona select.
  * Container chrome (brand/stepper/header/actions) is rendered by the wizard
  * container — this renders only the step body.

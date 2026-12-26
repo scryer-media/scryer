@@ -8,7 +8,13 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { Sheet } from "@/components/ui/sheet";
+import {
+  BottomSheetContent,
+  useOpensAsSheet,
+} from "@/components/ui/bottom-sheet";
 import { useTranslate } from "@/lib/context/translate-context";
+import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import {
   EPISODE_TARGET_PREFIX,
@@ -44,6 +50,12 @@ type EpisodeTargetPickerContentProps = {
   multiple: boolean;
   onMultipleChange: (multiple: boolean) => void;
   onSelect: (value: string) => void;
+  /**
+   * Phone presentation: a bottom sheet with larger rows. The filter is not
+   * focused on open, so the on-screen keyboard stays down until it is tapped.
+   */
+  sheet: boolean;
+  onClose: () => void;
 };
 
 function EpisodeTargetPickerContent({
@@ -55,6 +67,8 @@ function EpisodeTargetPickerContent({
   multiple,
   onMultipleChange,
   onSelect,
+  sheet,
+  onClose,
 }: EpisodeTargetPickerContentProps) {
   const t = useTranslate();
   const [query, setQuery] = React.useState("");
@@ -91,20 +105,36 @@ function EpisodeTargetPickerContent({
       buildEpisodeTargetRows(groupedEpisodes, seriesMovies, query, t, labels),
     [groupedEpisodes, labels, query, seriesMovies, t],
   );
+  // An unfiltered list opens on the current target; a filtered one starts at
+  // its first match.
   React.useEffect(() => {
-    scrollRef.current?.scrollTo({ top: 0 });
+    const list = scrollRef.current;
+    if (!list) return;
+    const selected = query
+      ? null
+      : list.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!selected) {
+      list.scrollTo({ top: 0 });
+      return;
+    }
+    const listBox = list.getBoundingClientRect();
+    const selectedBox = selected.getBoundingClientRect();
+    list.scrollTo({
+      top:
+        list.scrollTop +
+        (selectedBox.top - listBox.top) -
+        (listBox.height - selectedBox.height) / 2,
+    });
   }, [query]);
 
-  return (
-    <PopoverContent
-      align="start"
-      className="z-[90] w-[var(--radix-popover-trigger-width)] min-w-[280px] p-2"
-      onOpenAutoFocus={(event) => {
-        event.preventDefault();
-        searchRef.current?.focus();
-      }}
-    >
-      <label className="mb-2 flex items-center gap-2 px-1 text-xs text-muted-foreground">
+  const body = (
+    <>
+      <label
+        className={cn(
+          "mb-2 flex items-center gap-2 px-1 text-muted-foreground",
+          sheet ? "min-h-10 text-sm" : "text-xs pointer-coarse:min-h-10",
+        )}
+      >
         <input
           type="checkbox"
           checked={multiple}
@@ -113,19 +143,28 @@ function EpisodeTargetPickerContent({
         />
         <span>{t("queue.manualImportMultipleEpisodes")}</span>
       </label>
-      <div className="relative mb-2">
-        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+      <label className="touch-target relative mb-2 block">
+        <Search className="pointer-events-none absolute left-2.5 top-1/2 z-[2] h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
         <Input
           ref={searchRef}
+          enterKeyHint="search"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder={labels.filterPlaceholder}
           aria-label={labels.filterLabel}
-          className="h-8 pl-8 text-xs"
+          className={sheet ? "h-10 pl-8 text-base" : "h-8 pl-8 text-xs"}
         />
-      </div>
+      </label>
       {rows.length === 0 ? (
-        <div className="px-2 py-6 text-center text-xs text-muted-foreground">
+        <div
+          className={cn(
+            "px-2 py-6 text-center text-muted-foreground",
+            sheet ? "text-sm" : "text-xs",
+          )}
+        >
           {labels.noMatches}
         </div>
       ) : (
@@ -133,7 +172,10 @@ function EpisodeTargetPickerContent({
           ref={scrollRef}
           role="listbox"
           aria-label={labels.listLabel}
-          className="h-[280px] overflow-y-auto overscroll-contain"
+          className={cn(
+            "overflow-y-auto overscroll-contain",
+            sheet ? "min-h-0 flex-1" : "h-[280px]",
+          )}
         >
           <div className="w-full">
             {rows.map((row) => (
@@ -162,7 +204,10 @@ function EpisodeTargetPickerContent({
                               row.value.slice(EPISODE_TARGET_PREFIX.length),
                             )
                     }
-                    className="flex h-9 w-full items-center gap-2 rounded-md px-2 text-left text-xs text-foreground hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+                    className={cn(
+                      "flex w-full items-center gap-2 rounded-md px-2 text-left text-foreground hover:bg-accent focus-visible:bg-accent focus-visible:outline-none",
+                      sheet ? "h-11 text-sm" : "h-9 text-xs",
+                    )}
                     onClick={() => {
                       if (multiple) toggleEpisode(row.value);
                       else onSelect(row.value);
@@ -181,6 +226,32 @@ function EpisodeTargetPickerContent({
           </div>
         </div>
       )}
+    </>
+  );
+
+  if (sheet) {
+    return (
+      <Sheet
+        open
+        onOpenChange={(next) => {
+          if (!next) onClose();
+        }}
+      >
+        <BottomSheetContent title={labels.listLabel}>{body}</BottomSheetContent>
+      </Sheet>
+    );
+  }
+
+  return (
+    <PopoverContent
+      align="start"
+      className="z-[90] w-[var(--radix-popover-trigger-width)] min-w-[280px] p-2"
+      onOpenAutoFocus={(event) => {
+        event.preventDefault();
+        searchRef.current?.focus();
+      }}
+    >
+      {body}
     </PopoverContent>
   );
 }
@@ -224,8 +295,10 @@ export const EpisodeTargetSelect = React.memo(function EpisodeTargetSelect({
     if (selectedEpisodeIds.length > 1) setMultiple(true);
   }, [selectedEpisodeIds.length]);
 
+  const sheet = useOpensAsSheet();
+
   return (
-    <Popover modal open={open} onOpenChange={setOpen}>
+    <Popover modal={!sheet} open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           type="button"
@@ -267,6 +340,8 @@ export const EpisodeTargetSelect = React.memo(function EpisodeTargetSelect({
           labels={labels}
           multiple={multiple}
           onMultipleChange={setMultiple}
+          sheet={sheet}
+          onClose={() => setOpen(false)}
           onSelect={(nextValue) => {
             onChange(nextValue);
             if (!multiple) setOpen(false);

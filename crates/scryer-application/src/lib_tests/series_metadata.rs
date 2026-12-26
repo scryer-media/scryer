@@ -926,7 +926,9 @@ async fn new_regular_season_without_episodes_is_not_monitored_when_monitor_type_
                 name: "Manual Season Show".into(),
                 facet: MediaFacet::Series,
                 monitored: true,
-                tags: vec!["scryer:monitor-type:none".into()],
+                options: scryer_domain::TitleOptions::from_tag_bag(&[
+                    "scryer:monitor-type:none".to_string()
+                ]),
                 external_ids: vec![],
                 min_availability: None,
                 ..Default::default()
@@ -1030,6 +1032,148 @@ async fn rehydrating_existing_regular_season_preserves_manual_unmonitored_state(
     assert!(
         !season.monitored,
         "rehydration should not retroactively flip existing manually unmonitored seasons"
+    );
+}
+
+/// A refresh neither rewrites a season or an episode of an unknown type nor
+/// makes a second one beside it, and new episodes join the season kept there.
+#[tokio::test]
+async fn a_refresh_leaves_rows_of_an_unknown_type_alone_and_makes_none_beside_them() {
+    let (app, user) = bootstrap();
+    let title = app
+        .add_title(
+            &user,
+            NewTitle {
+                name: "Untyped Rows Show".into(),
+                facet: MediaFacet::Series,
+                monitored: true,
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create title");
+    let shows = &app.services.catalog.shows;
+    let mut untyped_seasons = Vec::new();
+    for number in ["0", "2"] {
+        untyped_seasons.push(
+            shows
+                .create_collection(Collection {
+                    id: format!("untyped-season-{number}"),
+                    title_id: title.id.clone(),
+                    collection_type: CollectionType::Unknown,
+                    collection_index: number.to_string(),
+                    label: Some("Volume".to_string()),
+                    ordered_path: None,
+                    narrative_order: None,
+                    first_episode_number: None,
+                    last_episode_number: None,
+                    monitored: true,
+                    created_at: Utc::now(),
+                })
+                .await
+                .expect("seed untyped collection"),
+        );
+    }
+    let untyped_episode = shows
+        .create_episode(Episode {
+            layout: None,
+            id: "untyped-episode".to_string(),
+            title_id: title.id.clone(),
+            collection_id: Some(untyped_seasons[1].id.clone()),
+            episode_type: scryer_domain::EpisodeType::Unknown,
+            episode_number: Some("1".to_string()),
+            season_number: Some("2".to_string()),
+            episode_label: None,
+            title: Some("Chapter".to_string()),
+            air_date: None,
+            duration_seconds: None,
+            has_multi_audio: false,
+            has_subtitle: false,
+            is_filler: false,
+            is_recap: false,
+            absolute_number: None,
+            contiguous_absolute_number: Some(40),
+            overview: None,
+            tvdb_id: None,
+            tmdb_id: None,
+            image_url: None,
+            monitored: true,
+            created_at: Utc::now(),
+        })
+        .await
+        .expect("seed untyped episode");
+
+    let season = |number: i32| SeasonMetadata {
+        tvdb_id: 9_400 + i64::from(number),
+        tmdb_id: None,
+        number,
+        label: format!("Season {number}"),
+        episode_type: "official".into(),
+    };
+    let episode = |season_number: i32, episode_number: i32| EpisodeMetadata {
+        tvdb_id: 94_000 + i64::from(season_number * 10 + episode_number),
+        tmdb_id: None,
+        episode_number,
+        name: format!("Episode {episode_number}"),
+        aired: "2026-01-01".into(),
+        runtime_minutes: 24,
+        is_filler: false,
+        is_recap: false,
+        overview: "Overview".into(),
+        absolute_number: String::new(),
+        contiguous_absolute_number: None,
+        season_number,
+        image_url: String::new(),
+    };
+    let seasons = [season(0), season(1), season(2)];
+    let episodes = [episode(0, 1), episode(1, 1), episode(2, 1), episode(2, 2)];
+    for _ in 0..2 {
+        app.create_series_seasons_and_episodes(&title, &seasons, &episodes, &[], &[])
+            .await;
+    }
+
+    let collections = shows
+        .list_collections_for_title(&title.id)
+        .await
+        .expect("list collections");
+    assert_eq!(collections.len(), 3);
+    for untyped in &untyped_seasons {
+        let stored = collections
+            .iter()
+            .find(|collection| collection.collection_index == untyped.collection_index)
+            .expect("the season's place is kept");
+        assert_eq!(stored.id, untyped.id);
+        assert_eq!(stored.collection_type, CollectionType::Unknown);
+        assert_eq!(stored.label.as_deref(), Some("Volume"));
+    }
+
+    let stored = shows
+        .list_episodes_for_title(&title.id)
+        .await
+        .expect("list episodes");
+    assert_eq!(stored.len(), 4);
+    let at = |season: &str, number: &str| {
+        stored
+            .iter()
+            .find(|episode| {
+                episode.season_number.as_deref() == Some(season)
+                    && episode.episode_number.as_deref() == Some(number)
+            })
+            .expect("the episode is stored")
+    };
+    let kept = at("2", "1");
+    assert_eq!(kept.id, untyped_episode.id);
+    assert_eq!(kept.title.as_deref(), Some("Chapter"));
+    assert_eq!(kept.air_date, None);
+    assert_eq!(kept.tvdb_id, None);
+    assert_eq!(kept.contiguous_absolute_number, Some(40));
+    assert_eq!(
+        at("2", "2").collection_id.as_ref(),
+        Some(&untyped_seasons[1].id)
+    );
+    assert_eq!(
+        at("0", "1").collection_id.as_ref(),
+        Some(&untyped_seasons[0].id)
     );
 }
 
@@ -1372,7 +1516,9 @@ async fn anime_movies_create_series_movie_links_without_collection_metadata() {
                 name: "Stoneguard".into(),
                 facet: MediaFacet::Anime,
                 monitored: true,
-                tags: vec!["scryer:monitor-specials:false".into()],
+                options: scryer_domain::TitleOptions::from_tag_bag(&[
+                    "scryer:monitor-specials:false".to_string(),
+                ]),
                 external_ids: vec![ExternalId::new("tvdb_id", "267440")],
                 min_availability: None,
                 ..Default::default()
@@ -1543,7 +1689,10 @@ async fn anime_movies_create_series_movie_links_without_collection_metadata() {
         &title.id,
         None,
         None,
-        Some(vec!["scryer:monitor-type:allepisodes".into()]),
+        Some(scryer_domain::TitleSettingsPatch {
+            monitor_type: Some(Some(scryer_domain::MonitorType::AllEpisodes)),
+            ..Default::default()
+        }),
     )
     .await
     .expect("set explicit all monitor mode");
@@ -1567,7 +1716,10 @@ async fn anime_movies_create_series_movie_links_without_collection_metadata() {
         &title.id,
         None,
         None,
-        Some(vec!["scryer:monitor-type:missingandfutureepisodes".into()]),
+        Some(scryer_domain::TitleSettingsPatch {
+            monitor_type: Some(Some(scryer_domain::MonitorType::MissingAndFutureEpisodes)),
+            ..Default::default()
+        }),
     )
     .await
     .expect("set explicit missing monitor mode");
@@ -1589,7 +1741,10 @@ async fn anime_movies_create_series_movie_links_without_collection_metadata() {
         &title.id,
         None,
         None,
-        Some(vec!["scryer:monitor-type:allepisodes".into()]),
+        Some(scryer_domain::TitleSettingsPatch {
+            monitor_type: Some(Some(scryer_domain::MonitorType::AllEpisodes)),
+            ..Default::default()
+        }),
     )
     .await
     .expect("refresh explicit all monitor mode");
@@ -2250,7 +2405,9 @@ async fn advanced_title(
             name: name.into(),
             facet,
             monitored: true,
-            tags: vec!["scryer:monitor-type:advanced".into()],
+            options: scryer_domain::TitleOptions::from_tag_bag(&[
+                "scryer:monitor-type:advanced".to_string()
+            ]),
             external_ids: vec![],
             min_availability: None,
             ..Default::default()
@@ -2491,7 +2648,9 @@ async fn pilot_monitoring_after_add(monitor_type: &str) -> Vec<(String, bool, Ve
                 name: "Synthetic Pilot Show".into(),
                 facet: MediaFacet::Series,
                 monitored: true,
-                tags: vec![format!("scryer:monitor-type:{monitor_type}")],
+                options: scryer_domain::TitleOptions::from_tag_bag(&[format!(
+                    "scryer:monitor-type:{monitor_type}"
+                )]),
                 external_ids: vec![],
                 min_availability: None,
                 ..Default::default()
@@ -2560,9 +2719,12 @@ async fn pilot_refresh_adds_an_episode(
     new_filler: bool,
 ) -> Vec<(i32, bool)> {
     let (app, user) = bootstrap();
-    let mut tags = vec![format!("scryer:monitor-type:{monitor_type}")];
+    let mut options = scryer_domain::TitleOptions {
+        monitor_type: scryer_domain::MonitorType::from_code(monitor_type),
+        ..Default::default()
+    };
     if facet == MediaFacet::Anime {
-        tags.push("scryer:filler-policy:skip_filler".to_string());
+        options.filler_policy = Some(scryer_domain::FillerPolicy::SkipFiller);
     }
     let title = app
         .add_title(
@@ -2571,7 +2733,7 @@ async fn pilot_refresh_adds_an_episode(
                 name: "Synthetic Pilot Refresh Show".into(),
                 facet,
                 monitored: true,
-                tags,
+                options,
                 external_ids: vec![],
                 min_availability: None,
                 ..Default::default()
@@ -2762,7 +2924,9 @@ async fn a_first_season_refresh_monitors_a_new_episode_of_an_opened_season() {
                 name: "Synthetic First Season Show".into(),
                 facet: MediaFacet::Series,
                 monitored: true,
-                tags: vec!["scryer:monitor-type:firstseason".to_string()],
+                options: scryer_domain::TitleOptions::from_tag_bag(&[
+                    "scryer:monitor-type:firstseason".to_string(),
+                ]),
                 external_ids: vec![],
                 min_availability: None,
                 ..Default::default()

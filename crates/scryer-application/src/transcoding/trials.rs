@@ -220,6 +220,9 @@ impl AppUseCase {
         match connections.live().get(worker_id) {
             None => return Ok(Err(TrialUnavailable::NotConnected)),
             Some(live) if !live.trials => return Ok(Err(TrialUnavailable::TooOld)),
+            Some(_) if self.transcode_worker_paused(worker_id) => {
+                return Ok(Err(TrialUnavailable::BusyWithJob));
+            }
             Some(_) => {}
         }
         let slot = match self.hold_transcode_trial_slot(worker_id).await {

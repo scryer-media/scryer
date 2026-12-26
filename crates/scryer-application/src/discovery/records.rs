@@ -34,25 +34,101 @@ pub(super) fn public_feed_section_record(
     })
 }
 
-pub(crate) fn snapshot_facet_records(
+/// Appends one snapshot page's facet values, in page order, to `facets`. The
+/// page's facet groups are consumed, not copied.
+pub(crate) fn append_snapshot_page_facet_records(
     run_id: &str,
-    pages: &[DiscoveryContextSnapshotPageResult],
-) -> AppResult<Vec<DiscoveryFacetRecord>> {
-    let mut facets = Vec::new();
-    for page in pages {
-        for group in &page.facets {
-            for value in &group.values {
-                facets.push(DiscoveryFacetRecord {
-                    run_id: run_id.to_string(),
-                    facet_name: group.name.clone(),
-                    facet_value: value.value.clone(),
-                    smg_count: Some(i64::from(value.count)),
-                    local_count: None,
-                });
-            }
+    page_facets: Vec<DiscoverySnapshotFacetGroup>,
+    facets: &mut Vec<DiscoveryFacetRecord>,
+) {
+    for group in page_facets {
+        for value in group.values {
+            facets.push(DiscoveryFacetRecord {
+                run_id: run_id.to_string(),
+                facet_name: group.name.clone(),
+                facet_value: value.value,
+                smg_count: Some(i64::from(value.count)),
+                local_count: None,
+            });
         }
     }
-    Ok(facets)
+}
+
+/// An unresolved item no discovery run stored, holding only what names the
+/// title. `run_kind` stands in for its run and prefixes its id.
+pub(super) fn bare_discovery_item_record(
+    run_kind: DiscoveryItemRunKind,
+    target_key: &str,
+    entity: crate::MetadataEntity,
+    media_kind: &str,
+    display_title: String,
+    at: DateTime<Utc>,
+) -> DiscoveryItemRecord {
+    DiscoveryItemRecord {
+        id: format!("{run_kind}:{target_key}"),
+        run_id: run_kind.to_string(),
+        base_generation_id: None,
+        source_run_kind: run_kind.into(),
+        section_id: None,
+        sort_index: 0,
+        target_key: target_key.to_string(),
+        target_kind: entity.as_str().to_string(),
+        resolved: false,
+        resolved_title_id: None,
+        sort_title: Some(display_title.clone()),
+        display_title,
+        original_title: None,
+        original_language: None,
+        origin_country: None,
+        year: None,
+        poster_path: None,
+        poster_url: None,
+        background_url: None,
+        overview: None,
+        content_type: Some(media_kind.to_string()),
+        canonical_tags: Vec::new(),
+        affinity_signals: Vec::new(),
+        is_adult: false,
+        content_ratings: Vec::new(),
+        rating: None,
+        rating_sources: Vec::new(),
+        external_ratings: Vec::new(),
+        external_ids: Vec::new(),
+        status_tags: Vec::new(),
+        source_tags: Vec::new(),
+        sources: Vec::new(),
+        best_source: None,
+        relation_types: Vec::new(),
+        relation_subtypes: Vec::new(),
+        chart_signals: Vec::new(),
+        provider_signals: Vec::new(),
+        rank_components: Vec::new(),
+        top_reason: None,
+        source_count: None,
+        edge_count: None,
+        relation_count: None,
+        source_subject_count: None,
+        rank_score: None,
+        recommendation_score: None,
+        base_rank: None,
+        matched_subjects: Vec::new(),
+        matched_subject_titles: Vec::new(),
+        matched_subject_count: 0,
+        library_provenance: Vec::new(),
+        tmdb_collection_id: None,
+        tmdb_collection_name: None,
+        owned_in_input: false,
+        studio_slug: None,
+        person_ids: Vec::new(),
+        facet_terms: Vec::new(),
+        context_terms: Vec::new(),
+        change_subject_keys: Vec::new(),
+        removed_subject_keys: Vec::new(),
+        tombstoned_by_run_id: None,
+        tombstoned_at: None,
+        created_at: at,
+        updated_at: at,
+    }
 }
 
 #[expect(
@@ -62,7 +138,7 @@ pub(crate) fn snapshot_facet_records(
 pub(super) fn discovery_item_record(
     run_id: &str,
     base_generation_id: &str,
-    source_run_kind: &str,
+    source_run_kind: DiscoveryItemRunKind,
     section_id: Option<String>,
     index: usize,
     item: &DiscoveryTitle,
@@ -75,7 +151,7 @@ pub(super) fn discovery_item_record(
         id: format!("{run_id}:item:{index}"),
         run_id: run_id.to_string(),
         base_generation_id: Some(base_generation_id.to_string()),
-        source_run_kind: source_run_kind.to_string(),
+        source_run_kind: source_run_kind.into(),
         section_id,
         sort_index: index as i32,
         target_key: item.target_key.clone(),
@@ -93,7 +169,7 @@ pub(super) fn discovery_item_record(
         background_url: non_empty_string(&item.background_url),
         overview: non_empty_string(&item.overview),
         content_type: non_empty_string(&item.content_type),
-        canonical_tags: discovery_canonical_tags(item),
+        canonical_tags: item.canonical_tags.clone(),
         affinity_signals: item.affinity_signals.clone(),
         is_adult: item.is_adult,
         content_ratings: item.content_ratings.clone(),
@@ -107,9 +183,10 @@ pub(super) fn discovery_item_record(
         best_source: non_empty_string(&item.best_source),
         relation_types: item.relation_types.clone(),
         relation_subtypes: item.relation_subtypes.clone(),
-        chart_signals: discovery_json_signal_values(&item.chart_signals),
-        provider_signals: discovery_json_signal_values(&item.provider_signals),
+        chart_signals: discovery_chart_signal_terms(&item.chart_signals),
+        provider_signals: discovery_provider_signal_terms(&item.provider_signals),
         rank_components: discovery_rank_component_records(&item.rank_components),
+        top_reason: crate::discovery_rank::derive_discovery_top_reason(&item.rank_components),
         source_count: Some(item.source_count),
         edge_count: Some(item.edge_count),
         relation_count: Some(item.relation_count),
@@ -117,7 +194,7 @@ pub(super) fn discovery_item_record(
         rank_score: Some(item.rank_score),
         recommendation_score: item.recommendation_score,
         base_rank: item.base_rank,
-        matched_subject_keys: item.matched_subject_keys.clone(),
+        matched_subjects: discovery_matched_subjects(item),
         matched_subject_titles: item.matched_subject_titles.clone(),
         matched_subject_count: item.matched_subject_count,
         library_provenance,
@@ -135,6 +212,28 @@ pub(super) fn discovery_item_record(
         created_at: now,
         updated_at: now,
     })
+}
+
+/// The titles that led to `item`, each with how close the item is to it. A
+/// closeness list that does not line up with the keys is ignored whole, and a
+/// value outside 0 to 1 counts as not measured.
+pub(super) fn discovery_matched_subjects(item: &DiscoveryTitle) -> Vec<DiscoveryMatchedSubject> {
+    let closeness = item
+        .matched_subject_closeness
+        .as_deref()
+        .filter(|values| values.len() == item.matched_subject_keys.len())
+        .unwrap_or_default();
+    item.matched_subject_keys
+        .iter()
+        .enumerate()
+        .map(|(index, key)| DiscoveryMatchedSubject {
+            key: key.clone(),
+            closeness: closeness
+                .get(index)
+                .copied()
+                .filter(|value| (0.0..=1.0).contains(value)),
+        })
+        .collect()
 }
 
 pub(crate) fn title_more_like_this_item_records(
@@ -166,7 +265,7 @@ pub(crate) fn title_more_like_this_item_records(
         let mut record = discovery_item_record(
             &run_id,
             &run_id,
-            "title_more_like_this",
+            DiscoveryItemRunKind::TitleMoreLikeThis,
             None,
             records.len(),
             item,
@@ -174,7 +273,7 @@ pub(crate) fn title_more_like_this_item_records(
             now,
         )?;
         record.base_generation_id = None;
-        record.matched_subject_keys.clear();
+        record.matched_subjects.clear();
         record.matched_subject_titles.clear();
         record.matched_subject_count = 0;
         record.library_provenance.clear();
@@ -299,10 +398,7 @@ pub(super) fn title_recommendations_preferred_subject_key(
 }
 
 pub(super) fn keyed_discovery_target_key(source: &str, facet: &MediaFacet, value: &str) -> String {
-    let kind = match facet {
-        MediaFacet::Movie => "movie",
-        MediaFacet::Series | MediaFacet::Anime => "series",
-    };
+    let kind = crate::facet_definition(facet).metadata_entity.as_str();
     format!("{source}:{kind}:{value}")
 }
 
@@ -405,17 +501,16 @@ pub(super) fn discovery_item_library_provenance_records(
     provenance
 }
 
-pub(super) fn discovery_source_tag_records(values: &[JsonValue]) -> Vec<DiscoverySourceTagRecord> {
-    values
-        .iter()
-        .map(|value| {
-            let category = json_object_string(value, &["category", "type"]);
-            let name = json_object_string(value, &["name", "label", "value"]);
-            DiscoverySourceTagRecord {
-                category,
-                name,
-                values: unique_json_text_values(value),
-            }
+/// A source tag's record: its category and name, and as values the provider
+/// that tagged the title and the tag's own key, trimmed, empty ones dropped.
+pub(super) fn discovery_source_tag_records(
+    tags: &[DiscoverySourceTag],
+) -> Vec<DiscoverySourceTagRecord> {
+    tags.iter()
+        .map(|tag| DiscoverySourceTagRecord {
+            category: non_empty_string(&tag.category),
+            name: non_empty_string(&tag.name),
+            values: unique_discovery_text_terms(vec![tag.source.clone(), tag.key.clone()]),
         })
         .collect()
 }
@@ -450,38 +545,33 @@ pub(super) fn discovery_canonical_facet_terms(item: &DiscoveryTitle) -> Vec<Stri
     unique_discovery_text_terms(values)
 }
 
-pub(super) fn discovery_canonical_tags(
-    item: &DiscoveryTitle,
-) -> Vec<scryer_domain::CanonicalMediaTag> {
-    item.canonical_tags
-        .iter()
-        .filter_map(|value| serde_json::from_value(value.clone()).ok())
-        .collect()
-}
-
-pub(super) fn canonical_discovery_terms_from_canonical_tag(value: &JsonValue) -> Vec<String> {
-    let mut terms = unique_json_text_values(value)
-        .into_iter()
-        .filter_map(|value| canonical_discovery_term(&value).map(str::to_string))
+/// The canonical genre and theme facet terms a canonical tag gives a
+/// discovery title.
+///
+/// A key (or source tag key, source or name) already in the
+/// `canonical:genre:…` / `canonical:theme:…` form is the term. Otherwise a
+/// genre or theme tag yields `canonical:{category}:{slug}` from the tail of
+/// its key, or of its name when the key is empty.
+pub(super) fn canonical_discovery_terms_from_canonical_tag(tag: &CanonicalMediaTag) -> Vec<String> {
+    let terms = std::iter::once(tag.key.as_str())
+        .chain(std::iter::once(tag.name.as_str()))
+        .chain(tag.sources.iter().map(String::as_str))
+        .chain(tag.source_tag_keys.iter().map(String::as_str))
+        .filter_map(canonical_discovery_term)
+        .map(str::to_string)
         .collect::<Vec<_>>();
     if !terms.is_empty() {
         return unique_discovery_text_terms(terms);
     }
 
-    if !value.is_object() {
-        return Vec::new();
-    }
-    let Some(category) = json_object_string(value, &["category", "type"]) else {
-        return Vec::new();
-    };
-    let category = category.trim().to_ascii_lowercase();
+    let category = tag.category.trim().to_ascii_lowercase();
     if category != "genre" && category != "theme" {
         return Vec::new();
     }
-    let Some(label) = json_object_string(value, &["key", "name", "label", "value"]) else {
-        return Vec::new();
-    };
-    let label = label.trim();
+    let label = [tag.key.trim(), tag.name.trim()]
+        .into_iter()
+        .find(|label| !label.is_empty())
+        .unwrap_or_default();
     if label.is_empty() {
         return Vec::new();
     }
@@ -499,8 +589,7 @@ pub(super) fn canonical_discovery_terms_from_canonical_tag(value: &JsonValue) ->
     if tail.is_empty() {
         return Vec::new();
     }
-    terms.push(format!("canonical:{category}:{tail}"));
-    unique_discovery_text_terms(terms)
+    vec![format!("canonical:{category}:{tail}")]
 }
 
 pub(super) fn unique_discovery_text_terms(values: Vec<String>) -> Vec<String> {
@@ -570,72 +659,31 @@ pub(super) fn format_canonical_discovery_label(value: &str) -> String {
         .join(" ")
 }
 
-pub(super) fn discovery_json_signal_values(values: &[JsonValue]) -> Vec<String> {
-    let mut signals = Vec::new();
-    let mut seen = HashSet::new();
-    for value in values {
-        for signal in unique_json_text_values(value) {
-            let key = normalize_discovery_filter_value(&signal);
-            if !key.is_empty() && seen.insert(key) {
-                signals.push(signal);
-            }
-        }
-    }
-    signals
+/// The charts a title appears on, as their chart keys in SMG's order, once
+/// each.
+pub(super) fn discovery_chart_signal_terms(signals: &[DiscoveryChartSignal]) -> Vec<String> {
+    unique_discovery_text_terms(
+        signals
+            .iter()
+            .map(|signal| signal.chart_key.clone())
+            .collect(),
+    )
 }
 
+/// The watch providers offering a title, as their provider keys in SMG's
+/// order, once each.
+pub(super) fn discovery_provider_signal_terms(signals: &[DiscoveryProviderSignal]) -> Vec<String> {
+    unique_discovery_text_terms(signals.iter().map(|signal| signal.key.clone()).collect())
+}
+
+/// The components kept for storage: SMG's order, finite values only.
 pub(super) fn discovery_rank_component_records(
-    values: &[JsonValue],
-) -> Vec<DiscoveryRankComponentRecord> {
-    values
+    components: &[DiscoveryRankComponent],
+) -> Vec<DiscoveryRankComponent> {
+    components
         .iter()
-        .enumerate()
-        .map(|(index, value)| DiscoveryRankComponentRecord {
-            component_index: index as i32,
-            component_name: json_object_string(value, &["name", "key", "component", "type"]),
-            component_value: json_object_string(
-                value,
-                &["value", "score", "weight", "contribution"],
-            )
-            .or_else(|| unique_json_text_values(value).first().cloned()),
-        })
-        .collect()
-}
-
-pub(super) fn json_object_string(value: &JsonValue, keys: &[&str]) -> Option<String> {
-    let object = value.as_object()?;
-    keys.iter().find_map(|key| {
-        object
-            .get(*key)
-            .and_then(json_scalar_string)
-            .map(|value| value.trim().to_string())
-            .filter(|value| !value.is_empty())
-    })
-}
-
-pub(super) fn json_scalar_string(value: &JsonValue) -> Option<String> {
-    match value {
-        JsonValue::String(value) => Some(value.clone()),
-        JsonValue::Number(value) => Some(value.to_string()),
-        JsonValue::Bool(value) => Some(value.to_string()),
-        JsonValue::Null | JsonValue::Array(_) | JsonValue::Object(_) => None,
-    }
-}
-
-pub(super) fn unique_json_text_values(value: &JsonValue) -> Vec<String> {
-    let mut values = Vec::new();
-    collect_json_text_values(value, &mut values);
-    let mut seen = HashSet::new();
-    values
-        .into_iter()
-        .filter_map(|value| {
-            let value = value.trim().to_string();
-            if value.is_empty() {
-                return None;
-            }
-            let key = normalize_discovery_filter_value(&value);
-            seen.insert(key).then_some(value)
-        })
+        .filter(|component| component.value.is_finite())
+        .copied()
         .collect()
 }
 
@@ -712,20 +760,21 @@ pub(super) fn changed_subject_from_pending(
             ),
         )
     })?;
-    let subject = serde_json::from_str::<DiscoverySubjectInput>(raw_subject).map_err(|error| {
-        AppError::validation_refused(
-            crate::error_reasons::discovery::PENDING_DISCOVERY_CHANGE_INVALID_RAW_SUBJECT_JSON,
-            format!(
-                "pending discovery change {} has invalid raw subject JSON: {error}",
-                change.id
-            ),
-        )
-    })?;
+    let subject =
+        scryer_codec::json::from_str::<DiscoverySubjectInput>(raw_subject).map_err(|error| {
+            AppError::validation_refused(
+                crate::error_reasons::discovery::PENDING_DISCOVERY_CHANGE_INVALID_RAW_SUBJECT_JSON,
+                format!(
+                    "pending discovery change {} has invalid raw subject JSON: {error}",
+                    change.id
+                ),
+            )
+        })?;
     let previous_subject = change
         .raw_previous_subject_json
         .as_deref()
         .map(|raw| {
-            serde_json::from_str::<DiscoverySubjectInput>(raw).map_err(|error| {
+            scryer_codec::json::from_str::<DiscoverySubjectInput>(raw).map_err(|error| {
                 AppError::validation_refused(crate::error_reasons::discovery::PENDING_DISCOVERY_CHANGE_INVALID_PREVIOUS_SUBJECT_JSON, format!(
                     "pending discovery change {} has invalid previous subject JSON: {error}",
                     change.id
@@ -802,6 +851,6 @@ pub(super) fn discovery_sort_title(item: &DiscoveryTitle) -> Option<String> {
         .map(str::to_string)
 }
 
-pub(super) fn discovery_json_error(error: serde_json::Error) -> AppError {
+pub(super) fn discovery_json_error(error: scryer_codec::json::JsonError) -> AppError {
     AppError::Repository(format!("failed to encode discovery payload JSON: {error}"))
 }

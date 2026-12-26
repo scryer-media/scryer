@@ -16,7 +16,8 @@
 
 use chrono::{DateTime, Duration, Utc};
 
-use super::wanted::SubtitleLanguagePref;
+use super::orchestration::SubtitleFileFacts;
+use super::wanted::{SubtitleHearingImpaired, SubtitleLanguagePref};
 use crate::TitleMediaFile;
 
 /// Days to wait after the 1st, 2nd, 3rd, 4th, and every later consecutive
@@ -65,7 +66,7 @@ pub fn wanted_languages_key(languages: &[SubtitleLanguagePref]) -> String {
             format!(
                 "{}:{}:{}",
                 pref.code,
-                u8::from(pref.hearing_impaired),
+                hearing_impaired_key(pref.hearing_impaired),
                 u8::from(pref.forced)
             )
         })
@@ -73,6 +74,24 @@ pub fn wanted_languages_key(languages: &[SubtitleLanguagePref]) -> String {
     entries.sort();
     entries.dedup();
     entries.join(",")
+}
+
+/// The hearing-impaired part of a wanted-language key. Exclude and Require
+/// keep the `0` and `1` that the flag wrote before Accept existed, so rows
+/// written then still apply.
+fn hearing_impaired_key(mode: SubtitleHearingImpaired) -> u8 {
+    match mode {
+        SubtitleHearingImpaired::Exclude => 0,
+        SubtitleHearingImpaired::Require => 1,
+        SubtitleHearingImpaired::Accept => 2,
+    }
+}
+
+/// The stored hearing-impaired flag of a row for `mode`. Accept is stored as
+/// `false`: settings never hold Accept beside Exclude for one language and
+/// kind, and the wanted-language key tells an Accept list from an Exclude one.
+fn stored_hearing_impaired(mode: SubtitleHearingImpaired) -> bool {
+    mode == SubtitleHearingImpaired::Require
 }
 
 /// An order-independent key for the providers asked for one facet, by
@@ -88,19 +107,19 @@ pub fn enabled_providers_key<'a>(config_ids: impl IntoIterator<Item = &'a str>) 
 impl SubtitleSearchBackoff {
     /// Whether this row describes `pref` for `file` under `wanted_key` and
     /// `providers_key`.
-    pub fn applies_to(
+    pub fn applies_to<F: SubtitleFileFacts + ?Sized>(
         &self,
-        file: &TitleMediaFile,
+        file: &F,
         pref: &SubtitleLanguagePref,
         wanted_key: &str,
         providers_key: &str,
     ) -> bool {
-        self.media_file_id == file.id
+        self.media_file_id == file.id()
             && self.language == pref.code
-            && self.hearing_impaired == pref.hearing_impaired
+            && self.hearing_impaired == stored_hearing_impaired(pref.hearing_impaired)
             && self.forced == pref.forced
-            && self.file_path == file.file_path
-            && self.size_bytes == file.size_bytes
+            && self.file_path == file.file_path()
+            && self.size_bytes == file.size_bytes()
             && self.wanted_languages == wanted_key
             && self.enabled_providers == providers_key
     }
@@ -128,7 +147,7 @@ impl SubtitleSearchBackoff {
         Self {
             media_file_id: file.id.clone(),
             language: pref.code.clone(),
-            hearing_impaired: pref.hearing_impaired,
+            hearing_impaired: stored_hearing_impaired(pref.hearing_impaired),
             forced: pref.forced,
             file_path: file.file_path.clone(),
             size_bytes: file.size_bytes,
@@ -153,7 +172,7 @@ impl From<&SubtitleLanguagePref> for SubtitleSearchBackoffKey {
     fn from(pref: &SubtitleLanguagePref) -> Self {
         Self {
             language: pref.code.clone(),
-            hearing_impaired: pref.hearing_impaired,
+            hearing_impaired: stored_hearing_impaired(pref.hearing_impaired),
             forced: pref.forced,
         }
     }
@@ -188,7 +207,7 @@ mod tests {
     fn wanted_languages_key_ignores_order_and_tracks_flags() {
         let pref = |code: &str, hearing_impaired: bool, forced: bool| SubtitleLanguagePref {
             code: code.to_string(),
-            hearing_impaired,
+            hearing_impaired: SubtitleHearingImpaired::from_legacy_flag(hearing_impaired),
             forced,
         };
         assert_eq!(
@@ -198,6 +217,27 @@ mod tests {
         assert_ne!(
             wanted_languages_key(&[pref("eng", false, false)]),
             wanted_languages_key(&[pref("eng", true, false)]),
+        );
+    }
+
+    #[test]
+    fn wanted_languages_key_keeps_the_flag_digits_and_marks_accept() {
+        let pref = |hearing_impaired| SubtitleLanguagePref {
+            code: "eng".to_string(),
+            hearing_impaired,
+            forced: false,
+        };
+        assert_eq!(
+            wanted_languages_key(&[pref(SubtitleHearingImpaired::Exclude)]),
+            "eng:0:0"
+        );
+        assert_eq!(
+            wanted_languages_key(&[pref(SubtitleHearingImpaired::Require)]),
+            "eng:1:0"
+        );
+        assert_eq!(
+            wanted_languages_key(&[pref(SubtitleHearingImpaired::Accept)]),
+            "eng:2:0"
         );
     }
 }

@@ -1609,7 +1609,7 @@ async fn torrent_bilingual_release_names_are_not_archive_passwords() {
             info_hash_hint: None,
         },
         crate::ResolvedDownloadArtifact::TorrentFile {
-            bytes: vec![],
+            bytes: Default::default(),
             file_name: None,
             content_type: None,
             info_hash_hint: None,
@@ -4759,16 +4759,13 @@ async fn series_movie_wanted_subject_uses_parent_owner_when_title_facet_is_missi
 
     assert_eq!(search_title.facet, MediaFacet::Movie);
     assert_eq!(subject.title_id, title.id);
-    // The subject carries the parent title's own tags: the label it was added
-    // with and the library's default monitoring.
+    // The library's default monitoring is a setting of the title, not a label.
+    assert_eq!(title.tags, vec!["anime-hd".to_string()]);
     assert_eq!(
-        subject.title_tags,
-        vec![
-            "anime-hd".to_string(),
-            "scryer:monitor-type:futureepisodes".to_string(),
-        ]
+        title.options.monitor_type,
+        Some(scryer_domain::MonitorType::FutureEpisodes)
     );
-    assert_eq!(subject.title_tags, title.tags);
+    assert_eq!(subject.title_quality_profile_id, None);
     assert_eq!(subject.owner_facet, MediaFacet::Anime);
     assert_eq!(subject.search_facet, MediaFacet::Movie);
     assert_eq!(subject.category, "movie");
@@ -5094,12 +5091,12 @@ async fn editing_custom_search_aliases_reopens_covered_convergence() {
         .await;
     assert!(scope_is_converged(&app, &title, &subject).await);
 
-    // User-entered query names are persisted as reserved title tags. Old empty
-    // searches must not cover a newly corrected query after the next title walk.
-    title.tags.push(format!(
-        "{}Alternative Query Name",
-        scryer_domain::SEARCH_ALIASES_TAG_PREFIX
-    ));
+    // User-entered query names are title settings. Old empty searches must
+    // not cover a newly corrected query after the next title walk.
+    title
+        .options
+        .search_aliases
+        .push("Alternative Query Name".to_string());
     assert!(
         !scope_is_converged(&app, &title, &subject).await,
         "old coverage must not suppress the corrected custom query"
@@ -5379,6 +5376,318 @@ async fn a_walk_coverage_snapshot_skips_covered_scopes_and_rereads_the_rest() {
             .is_empty()
     );
     assert_eq!(coverage.list_calls(), reads_before + 1);
+}
+
+/// The wanted views count coverage with the walk's own decision: receipts are
+/// stored under each indexer's coverage fingerprint, not the bare scope
+/// fingerprint, and a receipt past the long-tail window is not current.
+#[tokio::test]
+async fn page_convergence_counts_coverage_the_way_the_walk_does() {
+    let settings = Arc::new(StoredSettingsRepo::default());
+    let configs = vec![
+        synthetic_direct_nab_indexer_config("indexer-a", "newznab"),
+        synthetic_direct_nab_indexer_config("indexer-b", "newznab"),
+    ];
+    let (app, user) = bootstrap_with_search_settings_indexer_and_configs(
+        settings.clone(),
+        Arc::new(MockIndexerClient),
+        configs,
+    );
+    let coverage = Arc::new(RecordingScopeIndexerCoverageRepo::new());
+    let app = app
+        .with_test_overrides(|builder| builder.with_scope_indexer_coverage_store(coverage.clone()));
+    let (title, _) = convergence_test_title_and_subject(&app, &user).await;
+    let subject = app
+        .resolve_release_search_subject_for_title(&title)
+        .await
+        .expect("title subject");
+    let convergence = app
+        .resolve_scope_convergence(&title, &subject)
+        .await
+        .expect("routed convergence coordinates");
+    let routed = convergence.routed_indexer_ids.len() as i32;
+    assert_eq!(routed, 2, "fixture routes both indexers");
+    let page = || async {
+        app.page_convergence_by_scope_key(&[crate::PageConvergenceScope {
+            title_id: title.id.clone(),
+            scope_key: convergence.scope_key.clone(),
+            profile_slot: scryer_domain::ProfileSlot::main(),
+            episode_id: None,
+        }])
+        .await
+        .remove(&convergence.scope_key)
+        .expect("page reports the scope")
+    };
+
+    app.record_convergence_coverage(&convergence, &convergence.routed_indexer_ids, &[])
+        .await;
+    let reads_before = coverage.list_calls();
+    let converged = page().await;
+    assert_eq!(converged.indexers_routed, routed);
+    assert_eq!(converged.indexers_covered, routed);
+    assert_eq!(converged.state, WantedConvergenceState::Converged);
+    assert_eq!(
+        coverage.list_calls() - reads_before,
+        1,
+        "one coverage read per page"
+    );
+
+    // A receipt under another fingerprint (the bare scope fingerprint here)
+    // does not count.
+    coverage
+        .record_coverage(
+            &convergence.scope_key,
+            &convergence.facet,
+            "indexer-a",
+            &convergence.fingerprint,
+        )
+        .await
+        .expect("record foreign fingerprint");
+    let other_fingerprint = page().await;
+    assert_eq!(other_fingerprint.indexers_covered, routed - 1);
+    assert_ne!(other_fingerprint.state, WantedConvergenceState::Converged);
+
+    // Back to a current receipt, then age it past the long-tail window.
+    app.record_convergence_coverage(&convergence, &["indexer-a".to_string()], &[])
+        .await;
+    assert_eq!(page().await.indexers_covered, routed);
+    settings
+        .set_value(
+            SETTINGS_SCOPE_SYSTEM,
+            crate::acquisition::convergence::ACQUISITION_LONG_TAIL_RECONVERGE_DAYS_KEY,
+            "30",
+        )
+        .await;
+    coverage.backdate(
+        &convergence.scope_key,
+        "indexer-b",
+        Utc::now() - chrono::Duration::days(31),
+    );
+    let stale = page().await;
+    assert_eq!(stale.indexers_covered, routed - 1);
+    assert_ne!(stale.state, WantedConvergenceState::Converged);
+}
+
+/// An added quality profile and an episode still in its pre-release phase
+/// are fingerprinted by the walk under their own inputs; the page counts each
+/// scope's coverage under the same fingerprint the walk recorded.
+#[tokio::test]
+async fn page_convergence_follows_the_scopes_profile_and_search_phase() {
+    let configs = vec![
+        synthetic_direct_nab_indexer_config("indexer-a", "newznab"),
+        synthetic_direct_nab_indexer_config("indexer-b", "newznab"),
+    ];
+    let (app, user) = bootstrap_with_search_settings_indexer_and_configs(
+        Arc::new(StoredSettingsRepo::default()),
+        Arc::new(MockIndexerClient),
+        configs,
+    );
+    let coverage = Arc::new(RecordingScopeIndexerCoverageRepo::new());
+    let slots = Arc::new(crate::null_repositories::InMemoryQualityProfileSlotRepository::default());
+    let app = app.with_test_overrides(|builder| {
+        builder
+            .with_scope_indexer_coverage_store(coverage.clone())
+            .with_quality_profile_slot_store(slots.clone())
+    });
+    let title = app
+        .add_title(
+            &user,
+            NewTitle {
+                name: "Fixture Harbor Lights".into(),
+                facet: MediaFacet::Series,
+                monitored: true,
+                external_ids: vec![ExternalId {
+                    source: "tvdb".into(),
+                    kind: None,
+                    value: "990001".into(),
+                }],
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create title");
+    let collection = app
+        .create_collection(
+            &user,
+            title.id.clone(),
+            "season".into(),
+            "1".into(),
+            Some("Season One".into()),
+            None,
+            Some("1".into()),
+            Some("2".into()),
+        )
+        .await
+        .expect("create collection");
+    let mut episodes = Vec::new();
+    for (number, air_date) in [
+        ("1", "2020-01-01".to_string()),
+        ("2", Utc::now().format("%Y-%m-%d").to_string()),
+    ] {
+        episodes.push(
+            app.create_episode(
+                &user,
+                title.id.clone(),
+                Some(collection.id.clone()),
+                "standard".into(),
+                Some(number.into()),
+                Some("1".into()),
+                None,
+                None,
+                Some(air_date),
+                Some(1_200),
+                false,
+                false,
+            )
+            .await
+            .expect("create episode"),
+        );
+    }
+
+    // An added quality profile, other than main, on the title's library.
+    let main_profile = app
+        .resolve_quality_profile_for_title(&title)
+        .await
+        .expect("main resolves");
+    let mut profiles = app
+        .services
+        .config
+        .quality_profiles
+        .list_quality_profiles(SETTINGS_SCOPE_SYSTEM, None)
+        .await
+        .expect("list profiles");
+    profiles.retain(|profile| profile.id != "fixture-added");
+    profiles.push(QualityProfile {
+        id: "fixture-added".into(),
+        name: "Fixture Added".into(),
+        criteria: QualityProfileCriteria::default(),
+    });
+    if !profiles.iter().any(|profile| profile.id == main_profile.id) {
+        profiles.push(main_profile.clone());
+    }
+    app.services
+        .config
+        .quality_profiles
+        .replace_quality_profiles(SETTINGS_SCOPE_SYSTEM, None, profiles)
+        .await
+        .expect("seed profiles");
+    app.services
+        .config
+        .settings
+        .upsert_setting_json(
+            SETTINGS_SCOPE_SYSTEM,
+            QUALITY_PROFILE_ID_KEY,
+            None,
+            serde_json::to_string(&main_profile.id).expect("profile id json"),
+            "test",
+            None,
+        )
+        .await
+        .expect("keep main's profile once the catalog is saved");
+    let added = scryer_domain::ProfileSlot::parse_added("q00000000000000d1").expect("generated");
+    slots.place_title(&title.id, &title.library_id);
+    slots
+        .upsert_library_profile_slot(&scryer_domain::LibraryProfileSlot {
+            library_id: title.library_id.clone(),
+            profile_slot: added.clone(),
+            quality_profile_id: "fixture-added".into(),
+            position: 0,
+            placement: scryer_domain::ProfileSlotPlacement::SameFolder,
+        })
+        .await
+        .expect("add the quality profile");
+    app.runtime.acquisition.added_profile_keys.invalidate();
+
+    // The walk's coordinates: each episode's own subject in its slot.
+    let walk = |number: &'static str, slot: scryer_domain::ProfileSlot| {
+        let app = &app;
+        let title = &title;
+        async move {
+            let mut subject = app
+                .resolve_release_search_subject_for_episode(title, "1", number)
+                .await
+                .expect("episode subject");
+            subject.profile_slot = slot;
+            app.resolve_scope_convergence(title, &subject)
+                .await
+                .expect("routed convergence coordinates")
+        }
+    };
+    let aired_main = walk("1", scryer_domain::ProfileSlot::main()).await;
+    let aired_added = walk("1", added.clone()).await;
+    let airing_main = walk("2", scryer_domain::ProfileSlot::main()).await;
+    assert_ne!(aired_main.fingerprint, aired_added.fingerprint);
+    assert_ne!(aired_main.fingerprint, airing_main.fingerprint);
+    for convergence in [&aired_added, &airing_main] {
+        app.record_convergence_coverage(convergence, &convergence.routed_indexer_ids, &[])
+            .await;
+    }
+
+    let scope = |convergence: &crate::acquisition::convergence::ScopeConvergence,
+                 slot: &scryer_domain::ProfileSlot,
+                 episode: &Episode| crate::PageConvergenceScope {
+        title_id: title.id.clone(),
+        scope_key: convergence.scope_key.clone(),
+        profile_slot: slot.clone(),
+        episode_id: Some(episode.id.clone()),
+    };
+    // A second title of the library under the added profile: the page
+    // reads both titles' quality profiles in one read.
+    let second = app
+        .add_title(
+            &user,
+            NewTitle {
+                name: "Fixture Harbor Echoes".into(),
+                facet: MediaFacet::Series,
+                monitored: true,
+                external_ids: vec![ExternalId {
+                    source: "tvdb".into(),
+                    kind: None,
+                    value: "990002".into(),
+                }],
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create second title");
+    slots.place_title(&second.id, &second.library_id);
+    let main = scryer_domain::ProfileSlot::main();
+    let reads_before = slots
+        .effective_reads
+        .load(std::sync::atomic::Ordering::SeqCst);
+    let page = app
+        .page_convergence_by_scope_key(&[
+            scope(&aired_main, &main, &episodes[0]),
+            scope(&aired_added, &added, &episodes[0]),
+            scope(&airing_main, &main, &episodes[1]),
+            crate::PageConvergenceScope {
+                title_id: second.id.clone(),
+                scope_key: "fixture-second-title-scope".into(),
+                profile_slot: added.clone(),
+                episode_id: None,
+            },
+        ])
+        .await;
+    assert_eq!(
+        slots
+            .effective_reads
+            .load(std::sync::atomic::Ordering::SeqCst)
+            - reads_before,
+        1,
+        "one quality profile read for the page, not one per title"
+    );
+    let state = |convergence: &crate::acquisition::convergence::ScopeConvergence| {
+        page.get(&convergence.scope_key)
+            .expect("page reports the scope")
+            .state
+    };
+    assert_eq!(state(&aired_added), WantedConvergenceState::Converged);
+    assert_eq!(state(&airing_main), WantedConvergenceState::Converged);
+    assert_ne!(
+        state(&aired_main),
+        WantedConvergenceState::Converged,
+        "main's own scope has no coverage yet"
+    );
 }
 
 #[tokio::test]

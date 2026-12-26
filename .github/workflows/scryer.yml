@@ -161,8 +161,8 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  builtins-provenance:
-    name: builtins-provenance
+  trust-root-provenance:
+    name: trust-root-provenance
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     needs: [changes, release-trust]
@@ -187,21 +187,14 @@ jobs:
         with:
           cosign-release: v2.6.5
 
-      - name: Install provenance verification tools
+      - name: Materialize the verified Sigstore trust root
         shell: bash
-        run: |
-          set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends b3sum zstd
+        run: python3 scripts/materialize-trust-root.py --repo-root "$GITHUB_WORKSPACE"
 
-      - name: Materialize verified pinned built-ins
-        shell: bash
-        run: python3 scripts/materialize-builtins.py --repo-root "$GITHUB_WORKSPACE"
-
-      - name: Upload verified built-ins
+      - name: Upload the verified trust root
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          name: scryer-builtins-${{ github.run_id }}
+          name: scryer-trust-root-${{ github.run_id }}
           path: crates/scryer-plugins/builtins
           if-no-files-found: error
           retention-days: 14
@@ -213,7 +206,7 @@ jobs:
     name: winget-xtask-build
     runs-on: ubuntu-26.04
     timeout-minutes: 50
-    needs: [changes, release-trust, builtins-provenance]
+    needs: [changes, release-trust, trust-root-provenance]
     permissions:
       contents: read
     if: always()
@@ -229,7 +222,7 @@ jobs:
         env:
           CLASSIFICATION: ${{ needs.changes.result }}
           REQUIRED: ${{ github.ref_type == 'tag' && startsWith(github.ref_name, 'scryer-v') }}
-          READY: ${{ github.ref_type == 'tag' && startsWith(github.ref_name, 'scryer-v') && needs.release-trust.result == 'success' && needs.builtins-provenance.result == 'success' }}
+          READY: ${{ github.ref_type == 'tag' && startsWith(github.ref_name, 'scryer-v') && needs.release-trust.result == 'success' && needs.trust-root-provenance.result == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -246,7 +239,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
 
-      - uses: ./.github/actions/download-builtins
+      - uses: ./.github/actions/download-trust-root
         if: steps.scope.outputs.run == 'true'
         with:
           run-id: ${{ github.run_id }}
@@ -316,7 +309,7 @@ jobs:
     name: rust-clippy
     runs-on: ubuntu-26.04
     timeout-minutes: 50
-    needs: [changes, web, builtins-provenance, release-trust]
+    needs: [changes, web, trust-root-provenance, release-trust]
     if: always()
     env:
       CARGO_HOME: /home/runner/.cargo
@@ -336,7 +329,7 @@ jobs:
         env:
           CLASSIFICATION: ${{ needs.changes.result }}
           REQUIRED: ${{ needs.changes.outputs.full }}
-          READY: ${{ needs.changes.outputs.full == 'true' && needs.web.result == 'success' && needs.builtins-provenance.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
+          READY: ${{ needs.changes.outputs.full == 'true' && needs.web.result == 'success' && needs.trust-root-provenance.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
         shell: bash
         run: |
           set -euo pipefail
@@ -352,10 +345,8 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
-        with:
-          submodules: true
 
-      - uses: ./.github/actions/download-builtins
+      - uses: ./.github/actions/download-trust-root
         if: steps.scope.outputs.run == 'true'
         with:
           run-id: ${{ github.run_id }}
@@ -462,6 +453,7 @@ jobs:
             --exclude xtask-migrations \
             --exclude xtask-release \
             --exclude xtask-support \
+            --exclude xtask-trust-root \
             --all-targets \
             --all-features \
             --keep-going \
@@ -498,7 +490,7 @@ jobs:
     name: windows-${{ matrix.mode }}
     runs-on: windows-2025
     timeout-minutes: 60
-    needs: [changes, web, builtins-provenance, release-trust]
+    needs: [changes, web, trust-root-provenance, release-trust]
     if: always()
     strategy:
       fail-fast: false
@@ -526,7 +518,7 @@ jobs:
         env:
           CLASSIFICATION: ${{ needs.changes.result }}
           REQUIRED: ${{ needs.changes.outputs.full }}
-          READY: ${{ needs.changes.outputs.full == 'true' && needs.web.result == 'success' && needs.builtins-provenance.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
+          READY: ${{ needs.changes.outputs.full == 'true' && needs.web.result == 'success' && needs.trust-root-provenance.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
         shell: bash
         run: |
           set -euo pipefail
@@ -542,9 +534,7 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
-        with:
-          submodules: true
-      - uses: ./.github/actions/download-builtins
+      - uses: ./.github/actions/download-trust-root
         if: steps.scope.outputs.run == 'true'
         with:
           run-id: ${{ github.run_id }}
@@ -643,8 +633,8 @@ jobs:
     name: nextest (${{ matrix.id }})
     runs-on: ubuntu-26.04
     timeout-minutes: 50
-    needs: [changes, nextest-matrix, web, builtins-provenance, release-trust]
-    if: ${{ always() && needs.changes.outputs.full == 'true' && needs.nextest-matrix.result == 'success' && needs.web.result == 'success' && needs.builtins-provenance.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
+    needs: [changes, nextest-matrix, web, trust-root-provenance, release-trust]
+    if: ${{ always() && needs.changes.outputs.full == 'true' && needs.nextest-matrix.result == 'success' && needs.web.result == 'success' && needs.trust-root-provenance.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
     strategy:
       fail-fast: false
       max-parallel: 15
@@ -664,10 +654,8 @@ jobs:
       SCRYER_WASMTIME_TEST_CACHE_ROOT: /home/runner/.cache/scryer-wasmtime-test
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          submodules: true
 
-      - uses: ./.github/actions/download-builtins
+      - uses: ./.github/actions/download-trust-root
         with:
           run-id: ${{ github.run_id }}
 
@@ -680,7 +668,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: /home/runner/.cache/scryer-wasmtime-test
-          key: wasmtime-test-v2-${{ matrix.id }}-${{ hashFiles('Cargo.lock', 'crates/scryer-plugins/builtins/*.wasm.zst') }}
+          key: wasmtime-test-v2-${{ matrix.id }}-${{ hashFiles('Cargo.lock', 'test-plugins/**') }}
           restore-keys: |
             wasmtime-test-v2-${{ matrix.id }}-
             wasmtime-test-v1-
@@ -1075,7 +1063,7 @@ jobs:
     name: linux-${{ matrix.arch }}-${{ matrix.variant }}
     runs-on: ${{ github.event_name == 'pull_request' && matrix.runner || matrix.release_runner }}
     timeout-minutes: 90
-    needs: [changes, web, builtins-provenance, release-trust]
+    needs: [changes, web, trust-root-provenance, release-trust]
     if: always()
     strategy:
       fail-fast: false
@@ -1130,7 +1118,7 @@ jobs:
         env:
           CLASSIFICATION: ${{ needs.changes.result }}
           REQUIRED: ${{ needs.changes.outputs.full }}
-          READY: ${{ needs.changes.outputs.full == 'true' && needs.web.result == 'success' && needs.builtins-provenance.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
+          READY: ${{ needs.changes.outputs.full == 'true' && needs.web.result == 'success' && needs.trust-root-provenance.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
         shell: bash
         run: |
           set -euo pipefail
@@ -1146,10 +1134,8 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
-        with:
-          submodules: true
 
-      - uses: ./.github/actions/download-builtins
+      - uses: ./.github/actions/download-trust-root
         if: steps.scope.outputs.run == 'true'
         with:
           run-id: ${{ github.run_id }}
@@ -1407,8 +1393,8 @@ jobs:
       deployment: false
     name: macos-${{ matrix.arch }}-${{ matrix.variant }}
     runs-on: ${{ github.event_name == 'pull_request' && matrix.runner || matrix.release_runner }}
-    timeout-minutes: 120
-    needs: [changes, web, builtins-provenance, release-trust]
+    timeout-minutes: ${{ matrix.timeout_minutes }}
+    needs: [changes, web, trust-root-provenance, release-trust]
     if: always()
     strategy:
       fail-fast: false
@@ -1419,6 +1405,7 @@ jobs:
             build_lane: portable
             runner: macos-15
             release_runner: macos-15
+            timeout_minutes: 120
             target: aarch64-apple-darwin
             sccache_lane: scryer-macos-arm64
             sccache_writer_id: scryer-darwin-arm64-portable
@@ -1431,6 +1418,9 @@ jobs:
             build_lane: portable
             runner: macos-15-intel
             release_runner: macos-15-intel
+            # A cold release cache (the first build on a new Rust version)
+            # needs more than two hours on the Intel runner.
+            timeout_minutes: 180
             target: x86_64-apple-darwin
             sccache_lane: scryer-macos-x86_64
             sccache_writer_id: scryer-darwin-x86_64-portable
@@ -1457,7 +1447,7 @@ jobs:
         env:
           CLASSIFICATION: ${{ needs.changes.result }}
           REQUIRED: ${{ needs.changes.outputs.full }}
-          READY: ${{ needs.changes.outputs.full == 'true' && needs.web.result == 'success' && needs.builtins-provenance.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
+          READY: ${{ needs.changes.outputs.full == 'true' && needs.web.result == 'success' && needs.trust-root-provenance.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
         shell: bash
         run: |
           set -euo pipefail
@@ -1473,10 +1463,8 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
-        with:
-          submodules: true
 
-      - uses: ./.github/actions/download-builtins
+      - uses: ./.github/actions/download-trust-root
         if: steps.scope.outputs.run == 'true'
         with:
           run-id: ${{ github.run_id }}
@@ -1834,7 +1822,7 @@ jobs:
     name: windows-${{ matrix.arch }}
     runs-on: ${{ github.event_name == 'pull_request' && matrix.runner || matrix.release_runner }}
     timeout-minutes: 120
-    needs: [changes, web, builtins-provenance, release-trust]
+    needs: [changes, web, trust-root-provenance, release-trust]
     if: always()
     strategy:
       fail-fast: false
@@ -1870,7 +1858,7 @@ jobs:
             release_lto: ""
             install_nasm: false
             use_clang_cl: false
-            # rav1d's and rav1e's ARM64 assembly is GNU syntax, which only
+            # avif-turbo's ARM64 assembly is GNU syntax, which only
             # clang assembles; cl.exe cannot.
             vs_clang_c: true
             use_lld_link: true
@@ -1893,7 +1881,7 @@ jobs:
         env:
           CLASSIFICATION: ${{ needs.changes.result }}
           REQUIRED: ${{ needs.changes.outputs.full }}
-          READY: ${{ needs.changes.outputs.full == 'true' && needs.web.result == 'success' && needs.builtins-provenance.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
+          READY: ${{ needs.changes.outputs.full == 'true' && needs.web.result == 'success' && needs.trust-root-provenance.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
         shell: bash
         run: |
           set -euo pipefail
@@ -1909,10 +1897,8 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
-        with:
-          submodules: true
 
-      - uses: ./.github/actions/download-builtins
+      - uses: ./.github/actions/download-trust-root
         if: steps.scope.outputs.run == 'true'
         with:
           run-id: ${{ github.run_id }}

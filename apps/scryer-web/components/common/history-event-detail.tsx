@@ -1,3 +1,4 @@
+import { grabDecisionText } from "@/lib/utils/release-decision-code";
 import { importSkipReasonLabelKey } from "@/lib/utils/import-skip-reason";
 import type { TitleHistoryEvent } from "@/lib/types";
 import { ScoreStat, ScoreValue } from "@/components/common/score-log";
@@ -122,6 +123,7 @@ const DOWNLOAD_REASON_KEYS: Readonly<Record<string, string>> = {
 
 const REASON_CODE_KEYS: Readonly<Record<string, string>> = {
   MEDIA_IMPORT_MATCHES_BAD_FILE: "error.reason.MEDIA_IMPORT_MATCHES_BAD_FILE",
+  DOWNLOAD_FAILURE_STALLED: "error.reason.DOWNLOAD_FAILURE_STALLED",
 };
 
 export function buildHistoryEventDetail(event: TitleHistoryEvent): {
@@ -225,13 +227,7 @@ export function HistoryEventDetailContent({
             <span className="text-muted-foreground">
               {t("scoring.decision")}
             </span>{" "}
-            {scoring.decisionCode === "initial"
-              ? t("history.initial")
-              : scoring.decisionCode === "upgrade"
-                ? t("history.upgrade")
-                : scoring.decisionCode === "manual_override"
-                  ? t("scoring.manualOverride")
-                  : scoring.decisionCode}
+            {grabDecisionText(scoring.decisionCode, t)}
           </div>
           <DecidedByBadge
             id={selectorId("history-event-decided-by", event.id)}

@@ -106,6 +106,13 @@ fn restrict_cache_directory(cache_dir: &Path) -> Result<(), String> {
         .map_err(|error| format!("failed to restrict Wasmtime cache directory: {error}"))
 }
 
+/// Where plugin resources are cached: beside the Wasmtime cache, in the
+/// same Scryer-owned cache directory. `None` before the runtime is set up.
+pub(crate) fn plugin_resource_root() -> Option<PathBuf> {
+    let cache_dir = &WASM_RUNTIME_CONFIG.get()?.cache_dir;
+    Some(cache_dir.parent()?.join("plugin-resources"))
+}
+
 fn configured_cache_dir() -> &'static Path {
     &WASM_RUNTIME_CONFIG
         .get()
@@ -253,7 +260,7 @@ fn new_engine(kind: &str) -> Engine {
 /// Extism-compat reactors) uses either, and turning them on process-wide only
 /// adds attack surface: threads bring a `memory.atomic.wait` blocking primitive
 /// that epoch interruption cannot preempt (a worker-thread DoS), and exceptions
-/// bring needless Cranelift EH codegen. They are dropped pending a real WP6
+/// bring needless Cranelift EH codegen. They are dropped pending a real
 /// consumer. When one lands, re-enable them behind a PER-ARTIFACT declared
 /// feature gate on a purpose-built engine — never by flipping them back on for
 /// this shared, untrusted engine.

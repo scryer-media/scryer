@@ -1,14 +1,15 @@
 use super::{
-    DownloadClientRoutingEntryInput, DownloadClientRoutingEntryPayload, DownloadSourceKindValue,
-    FillerPolicyValue, ImportDecisionValue, ImportModeValue, ImportSkipReasonValue,
-    ImportStatusValue, ImportTypeValue, IndexerRoutingEntryInput, IndexerRoutingEntryPayload,
-    JobRunPayload, LibraryNumberingValue, Long, ManualImportCandidateMappingInput, MediaFacetValue,
+    AfterFileDeleteValue, DownloadClientRoutingEntryInput, DownloadClientRoutingEntryPayload,
+    DownloadSourceKindValue, FillerPolicyValue, ImportDecisionValue, ImportModeValue,
+    ImportSkipReasonValue, ImportStatusValue, ImportTypeValue, IndexerRoutingEntryInput,
+    IndexerRoutingEntryPayload, JobRunPayload, LibraryNumberingValue, Long,
+    ManualImportCandidateMappingInput, MediaFacetValue, MediaFileDeletionExclusionValue,
     MonitorSelectionInput, MonitorTypeValue, PendingImportStatusValue, RecapPolicyValue,
     ReleaseNumberingValue, RenameCollisionPolicyValue, RenameMissingMetadataPolicyValue,
-    ScoringPersonaValue,
+    ScoringPersonaValue, StopMonitoringDefaultValue,
 };
-use async_graphql::{Enum, ID, InputObject, MaybeUndefined, OneofObject, SimpleObject};
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Enum, ID, InputObject, MaybeUndefined, OneofObject, SimpleObject};
 
 #[derive(SimpleObject, Clone)]
 /// Root-folder path and default marker.
@@ -115,6 +116,10 @@ pub struct LibrarySettingsPayload {
     pub import_mode_override: Option<ImportModeValue>,
     /// Effective import mode.
     pub import_mode: ImportModeValue,
+    /// Library override for what deleting a file does to monitoring; null means inherit.
+    pub after_file_delete_override: Option<AfterFileDeleteValue>,
+    /// Effective choice of what deleting a file does to monitoring.
+    pub after_file_delete: AfterFileDeleteValue,
     /// Library override for Linux permission updates; null means inherit.
     pub set_permissions_linux_override: Option<bool>,
     /// Effective Linux permission-update setting.
@@ -246,18 +251,6 @@ pub enum HeldImportSourcesReasonValue {
     ArchiveExtractionFailed,
 }
 
-impl From<scryer_application::HeldSourcesReason> for HeldImportSourcesReasonValue {
-    fn from(value: scryer_application::HeldSourcesReason) -> Self {
-        use scryer_application::HeldSourcesReason as Reason;
-        match value {
-            Reason::SubtitlesPending => Self::SubtitlesPending,
-            Reason::SourceCleanupIncomplete => Self::SourceCleanupIncomplete,
-            Reason::Unknown => Self::Unknown,
-            Reason::ArchiveExtractionFailed => Self::ArchiveExtractionFailed,
-        }
-    }
-}
-
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 /// What the download client's removal policy does with the download after release.
@@ -270,18 +263,6 @@ pub enum HeldDownloadClientPolicyValue {
     Keeps,
     /// The download's title could not be resolved, so the policy is unknown.
     Unknown,
-}
-
-impl From<scryer_application::HeldDownloadClientPolicy> for HeldDownloadClientPolicyValue {
-    fn from(value: scryer_application::HeldDownloadClientPolicy) -> Self {
-        use scryer_application::HeldDownloadClientPolicy as Policy;
-        match value {
-            Policy::Removes => Self::Removes,
-            Policy::RemovesAfterSeeding => Self::RemovesAfterSeeding,
-            Policy::Keeps => Self::Keeps,
-            Policy::Unknown => Self::Unknown,
-        }
-    }
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -302,20 +283,6 @@ pub enum HeldImportSourcesSettlementValue {
     Unproven,
 }
 
-impl From<scryer_application::HeldSourcesSettlement> for HeldImportSourcesSettlementValue {
-    fn from(value: scryer_application::HeldSourcesSettlement) -> Self {
-        use scryer_application::HeldSourcesSettlement as Settlement;
-        match value {
-            Settlement::Imported => Self::Imported,
-            Settlement::AwaitingImport => Self::AwaitingImport,
-            Settlement::Unchanged => Self::Unchanged,
-            Settlement::Untracked => Self::Untracked,
-            Settlement::NotSettled => Self::NotSettled,
-            Settlement::Unproven => Self::Unproven,
-        }
-    }
-}
-
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 /// Why a released import's extraction workspace was preserved.
@@ -334,21 +301,6 @@ pub enum HeldWorkspacePreservedValue {
     RemovalFailed,
     /// The download was not proven imported, so nothing of it was removed.
     DownloadNotImported,
-}
-
-impl From<scryer_application::HeldWorkspacePreserved> for HeldWorkspacePreservedValue {
-    fn from(value: scryer_application::HeldWorkspacePreserved) -> Self {
-        use scryer_application::HeldWorkspacePreserved as Preserved;
-        match value {
-            Preserved::NotOwned => Self::NotOwned,
-            Preserved::Unsafe => Self::Unsafe,
-            Preserved::HoldsUnimportedVideo => Self::HoldsUnimportedVideo,
-            Preserved::InUse => Self::InUse,
-            Preserved::Unverified => Self::Unverified,
-            Preserved::RemovalFailed => Self::RemovalFailed,
-            Preserved::DownloadNotImported => Self::DownloadNotImported,
-        }
-    }
 }
 
 #[derive(SimpleObject, Clone)]
@@ -372,29 +324,6 @@ pub struct HeldImportSourcesReleasedPayload {
     pub workspace_lookup_incomplete: bool,
 }
 
-impl From<scryer_application::HeldSourcesRelease> for HeldImportSourcesReleasedPayload {
-    fn from(value: scryer_application::HeldSourcesRelease) -> Self {
-        Self {
-            workspace_removed: value.workspace_removed(),
-            workspaces_removed: i32::try_from(value.workspaces_removed).unwrap_or(i32::MAX),
-            import_id: value.import_id.into(),
-            released_import_ids: value
-                .released_import_ids
-                .into_iter()
-                .map(Into::into)
-                .collect(),
-            settlement: value.settlement.into(),
-            client_policy: value.client_policy.into(),
-            preserved_workspace_reasons: value
-                .preserved_workspaces
-                .into_iter()
-                .map(Into::into)
-                .collect(),
-            workspace_lookup_incomplete: value.workspace_lookup_incomplete,
-        }
-    }
-}
-
 #[derive(SimpleObject, Clone)]
 /// Held sources of a download the viewer may release.
 pub struct HeldImportSourcesPayload {
@@ -408,18 +337,6 @@ pub struct HeldImportSourcesPayload {
     pub reason: HeldImportSourcesReasonValue,
     /// What the download client's removal policy does with the download after release.
     pub client_policy: HeldDownloadClientPolicyValue,
-}
-
-impl From<scryer_application::HeldSourcesReleaseOffer> for HeldImportSourcesPayload {
-    fn from(value: scryer_application::HeldSourcesReleaseOffer) -> Self {
-        Self {
-            import_id: value.import_id.into(),
-            import_ids: value.import_ids.into_iter().map(Into::into).collect(),
-            title_names: value.title_names,
-            reason: value.reason.into(),
-            client_policy: value.client_policy.into(),
-        }
-    }
 }
 
 #[derive(InputObject)]
@@ -863,9 +780,13 @@ pub struct DeletePreviewPayload {
     /// title. A delete from disk then needs a `linkedFilmChoice`.
     pub linked_film: Option<LinkedFilmPreviewPayload>,
     /// Whether the recycle bin of the file's library root is turned on, so a
-    /// delete may choose `RECYCLE`. Set only by `deleteMediaFilePreview`;
-    /// null for every other preview.
+    /// delete may choose `RECYCLE`. Set only by `deleteMediaFilePreview` and
+    /// `deleteMediaFilesPreview`; null for every other preview.
     pub recycle_bin_enabled: Option<bool>,
+    /// What the delete does to monitoring when `stopMonitoring` is omitted, from
+    /// the `afterFileDelete` setting of the file's library. Set only by
+    /// `deleteMediaFilePreview`; null for every other preview.
+    pub stop_monitoring_default: Option<StopMonitoringDefaultValue>,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -1010,6 +931,9 @@ pub struct DeleteEpisodeFilesPreviewPayload {
     pub file_count: i32,
     /// Number of media files that failed preview generation.
     pub failed_count: i32,
+    /// What the delete does to monitoring when `stopMonitoring` is omitted, from
+    /// the `afterFileDelete` setting of the libraries that hold the files.
+    pub stop_monitoring_default: StopMonitoringDefaultValue,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -1020,6 +944,59 @@ pub struct DeleteEpisodeFilesPayload {
     pub job_run: JobRunPayload,
     /// Media-file identities accepted for processing.
     pub accepted_file_ids: Vec<ID>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// Per-file result within a bulk media-file deletion preview.
+pub struct DeleteMediaFilePreviewResultPayload {
+    /// Chosen media-file identity.
+    pub file_id: ID,
+    /// Title that holds the file, or null when the file was not found.
+    pub title_id: Option<ID>,
+    /// Deletion preview for this file, or null when the file is excluded.
+    pub preview: Option<DeletePreviewPayload>,
+    /// Why the delete leaves this file alone, or null when it is part of the delete.
+    pub exclusion_reason: Option<MediaFileDeletionExclusionValue>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// Combined deletion preview for an explicit choice of media files.
+pub struct DeleteMediaFilesPreviewPayload {
+    /// Aggregate preview across the files that are part of the delete. Its
+    /// fingerprint covers every chosen file, excluded ones included, and its
+    /// `recycleBinEnabled` is true only when the recycle bin is turned on for
+    /// every file that is part of the delete.
+    pub preview: DeletePreviewPayload,
+    /// Per-file results, ordered by media-file identity.
+    pub items: Vec<DeleteMediaFilePreviewResultPayload>,
+    /// Number of distinct media files chosen.
+    pub file_count: i32,
+    /// Number of chosen media files the delete leaves alone.
+    pub failed_count: i32,
+    /// What the delete does to monitoring when `stopMonitoring` is omitted, from
+    /// the `afterFileDelete` setting of the libraries that hold the files.
+    pub stop_monitoring_default: StopMonitoringDefaultValue,
+}
+
+#[derive(SimpleObject, Clone)]
+/// One chosen media file a bulk delete leaves alone.
+pub struct ExcludedMediaFilePayload {
+    /// Chosen media-file identity.
+    pub file_id: ID,
+    /// Why the file is left alone.
+    pub reason: MediaFileDeletionExclusionValue,
+}
+
+#[derive(SimpleObject, Clone)]
+/// Accepted media-file IDs and background job information for a bulk
+/// media-file deletion request.
+pub struct DeleteMediaFilesPayload {
+    /// Background job run tracking the deletion work.
+    pub job_run: JobRunPayload,
+    /// Media-file identities accepted for processing.
+    pub accepted_file_ids: Vec<ID>,
+    /// Chosen media files the delete leaves alone, each with the reason.
+    pub excluded_files: Vec<ExcludedMediaFilePayload>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -1164,21 +1141,6 @@ pub struct ExternalIdInput {
     pub kind: Option<String>,
     /// Provider-issued identifier value.
     pub value: String,
-}
-
-impl ExternalIdInput {
-    /// Convert to the domain id, preserving the caller-supplied entity kind.
-    ///
-    /// Dropping `kind` here would hand the title store a wildcard id: a movie
-    /// id whose source/value already exists on a series would resolve to that
-    /// series instead of creating a distinct title, and the input would read
-    /// back with a null kind.
-    pub fn into_domain(self) -> scryer_domain::ExternalId {
-        match self.kind {
-            Some(kind) => scryer_domain::ExternalId::with_kind(self.source, kind, self.value),
-            None => scryer_domain::ExternalId::new(self.source, self.value),
-        }
-    }
 }
 
 #[derive(InputObject, Clone)]
@@ -1432,7 +1394,7 @@ pub struct DeleteTitleInput {
 /// Identity returned after deleting a title.
 pub struct DeleteTitlePayload {
     /// Deleted title identity.
-    pub id: async_graphql::ID,
+    pub id: graphql_turbo::ID,
 }
 
 #[derive(InputObject)]
@@ -1463,7 +1425,7 @@ pub struct DeleteTitlesItemInput {
 /// Identity returned after clearing a title release blocklist entry.
 pub struct ClearTitleReleaseBlocklistEntryPayload {
     /// Cleared release-blocklist entry identity.
-    pub id: async_graphql::ID,
+    pub id: graphql_turbo::ID,
 }
 
 #[derive(InputObject)]
@@ -1483,6 +1445,32 @@ pub struct DeleteEpisodeFilesPreviewInput {
 }
 
 #[derive(InputObject)]
+/// Input for previewing deletion of an explicit choice of media files.
+pub struct DeleteMediaFilesPreviewInput {
+    /// Media-file identities to delete, 1 to 500, all of titles of one facet.
+    pub file_ids: Vec<ID>,
+}
+
+#[derive(InputObject)]
+/// Destructive deletion request for an explicit choice of media files.
+pub struct DeleteMediaFilesInput {
+    /// Media-file identities to delete, 1 to 500, all of titles of one facet.
+    pub file_ids: Vec<ID>,
+    /// Whether the files are removed from disk.
+    pub delete_from_disk: Option<bool>,
+    /// Aggregate preview fingerprint required to confirm the current deletion target.
+    pub preview_fingerprint: Option<String>,
+    /// Required typed confirmation for large destructive deletions.
+    pub typed_confirmation: Option<String>,
+    /// What a delete from disk does with the files. Omitted means `PERMANENT`.
+    pub disposal: Option<MediaFileDisposalValue>,
+    /// Whether to stop monitoring what the files belonged to: true stops, false
+    /// keeps, omitted or null follows each library's `afterFileDelete` setting.
+    /// Applies to files removed from disk.
+    pub stop_monitoring: Option<bool>,
+}
+
+#[derive(InputObject)]
 /// Destructive deletion request for the media files of selected episodes.
 pub struct DeleteEpisodeFilesInput {
     /// Title identity owning the episodes.
@@ -1495,6 +1483,10 @@ pub struct DeleteEpisodeFilesInput {
     pub preview_fingerprint: Option<String>,
     /// Required typed confirmation for large destructive deletions.
     pub typed_confirmation: Option<String>,
+    /// Whether to stop monitoring what the files belonged to: true stops, false
+    /// keeps, omitted or null follows each library's `afterFileDelete` setting.
+    /// Applies to files removed from disk.
+    pub stop_monitoring: Option<bool>,
 }
 
 #[derive(InputObject)]
@@ -1550,6 +1542,10 @@ pub struct SetPrimaryMovieFileInput {
     pub title_id: ID,
     /// Media-file identity to make primary.
     pub file_id: ID,
+    /// Episode the file becomes primary for. A file that holds several
+    /// episodes takes its role per episode; without it, the file's first
+    /// linked episode is used.
+    pub episode_id: Option<ID>,
 }
 
 #[derive(InputObject)]
@@ -1737,6 +1733,8 @@ pub struct LibrarySettingsInput {
     pub plexmatch_write_on_import: Option<bool>,
     /// Import mode used for library files.
     pub import_mode: Option<ImportModeValue>,
+    /// What deleting a library file does to monitoring; null means inherit.
+    pub after_file_delete: Option<AfterFileDeleteValue>,
     /// Whether Linux ownership and mode changes are applied.
     pub set_permissions_linux: Option<bool>,
     /// File chmod mode in numeric or accepted symbolic notation.
@@ -1745,10 +1743,14 @@ pub struct LibrarySettingsInput {
     pub folder_chmod: Option<String>,
     /// Unix group name applied when permissions are set.
     pub chown_group: Option<String>,
-    /// Indexer routing rules for this library.
-    pub indexer_routing: Option<Vec<IndexerRoutingEntryInput>>,
-    /// Download-client routing rules for this library.
-    pub download_client_routing: Option<Vec<DownloadClientRoutingEntryInput>>,
+    /// Indexer routing rules for this library; omission keeps the stored
+    /// rules, and null or an empty list clears them so the library inherits
+    /// its catalog's.
+    pub indexer_routing: MaybeUndefined<Vec<IndexerRoutingEntryInput>>,
+    /// Download-client routing rules for this library; omission keeps the
+    /// stored rules, and null clears them so the library inherits its
+    /// catalog's.
+    pub download_client_routing: MaybeUndefined<Vec<DownloadClientRoutingEntryInput>>,
     /// Movie availability threshold override: `announced`, `in_cinemas` or
     /// `released`; null inherits the Movie facet. Movie libraries only.
     pub default_movie_availability: Option<String>,
@@ -1764,7 +1766,7 @@ pub struct LibrarySettingsInput {
 /// A library delete accepted to run in the background.
 pub struct DeleteLibraryPayload {
     /// Identity of the library being deleted.
-    pub id: async_graphql::ID,
+    pub id: graphql_turbo::ID,
     /// Background job that deletes the library and its titles' catalog
     /// records. The library stays listed until the job finishes.
     pub job_run: JobRunPayload,
@@ -1787,6 +1789,10 @@ pub struct DeleteMediaFileInput {
     pub linked_film_others: Option<Vec<LinkedFilmOtherInput>>,
     /// What a delete from disk does with the file. Omitted means `PERMANENT`.
     pub disposal: Option<MediaFileDisposalValue>,
+    /// Whether to stop monitoring what the file belonged to: true stops, false
+    /// keeps, omitted or null follows each library's `afterFileDelete` setting.
+    /// Applies to files removed from disk.
+    pub stop_monitoring: Option<bool>,
 }
 
 #[derive(InputObject)]
@@ -1806,7 +1812,7 @@ pub struct ReassignEpisodeFileInput {
 /// Result of a media-file deletion request.
 pub struct DeleteMediaFilePayload {
     /// Deleted media-file identity.
-    pub id: async_graphql::ID,
+    pub id: graphql_turbo::ID,
     /// Background job accepted to complete deletion and related cleanup.
     pub job_run: JobRunPayload,
 }
@@ -1963,22 +1969,6 @@ pub enum TitleArtworkKindValue {
     Poster,
     /// The title's background (fanart).
     Background,
-}
-
-impl TitleArtworkKindValue {
-    pub fn into_application(self) -> scryer_application::TitleImageKind {
-        match self {
-            Self::Poster => scryer_application::TitleImageKind::Poster,
-            Self::Background => scryer_application::TitleImageKind::Fanart,
-        }
-    }
-
-    pub fn from_application(kind: scryer_application::TitleImageKind) -> Self {
-        match kind {
-            scryer_application::TitleImageKind::Poster => Self::Poster,
-            scryer_application::TitleImageKind::Fanart => Self::Background,
-        }
-    }
 }
 
 #[derive(SimpleObject, Clone)]

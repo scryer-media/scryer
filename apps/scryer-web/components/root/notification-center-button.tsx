@@ -14,6 +14,7 @@ import { useClient } from "urql";
 
 import { TitleToastCard } from "@/components/root/catalog-add-toast";
 
+import { useRequester } from "@/lib/context/requester-context";
 import { useTours } from "@/lib/context/tours-context";
 import { Button } from "@/components/ui/button";
 import {
@@ -183,12 +184,14 @@ function DismissedRow({
   onNavigate: (path: string) => void;
 }) {
   const t = useTranslate();
+  const { requestOnly } = useRequester();
   const remove = () => notificationCenter.removeDismissed(entry.key);
   const card = entry.card;
 
   if (card) {
-    const titlePath = appPath(card.titlePath);
-    const activityPath = appPath(card.activityPath);
+    // A request-only viewer can open neither page.
+    const titlePath = requestOnly ? null : appPath(card.titlePath);
+    const activityPath = requestOnly ? null : appPath(card.activityPath);
     return (
       <li>
         <TitleToastCard

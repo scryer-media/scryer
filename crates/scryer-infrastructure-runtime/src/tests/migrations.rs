@@ -382,6 +382,7 @@ async fn specials_convergence_migration_repoints_legacy_season_zero_references()
             id TEXT PRIMARY KEY,
             collection_id TEXT
         )",
+        "ALTER TABLE collections ADD COLUMN special_movies_json TEXT NOT NULL DEFAULT '[]'",
     ] {
         sqlx::query(statement)
             .execute(&pool)
@@ -7019,11 +7020,16 @@ async fn migration_0318_adds_favourites_without_marking_existing_signals() {
         .execute(&mut *conn)
         .await
         .expect("relax foreign keys for the seeded row");
-    // A later migration indexes the column, so the index goes with it.
-    sqlx::query("DROP INDEX IF EXISTS idx_media_server_signals_title_favorite")
-        .execute(&mut *conn)
-        .await
-        .expect("drop the later favourites index");
+    // Later migrations index the column, so the indexes go with it.
+    for drop_index in [
+        "DROP INDEX IF EXISTS idx_media_server_signals_title_favorite",
+        "DROP INDEX IF EXISTS idx_media_server_signals_viewer_title",
+    ] {
+        sqlx::query(drop_index)
+            .execute(&mut *conn)
+            .await
+            .expect("drop the later favourites index");
+    }
     sqlx::query("ALTER TABLE media_server_user_media_signals DROP COLUMN is_favorite")
         .execute(&mut *conn)
         .await
@@ -7298,6 +7304,137 @@ async fn migration_0320_adds_discovery_grid_preferences_with_their_defaults() {
     .await
     .expect("read preferences");
     assert_eq!(rows, vec![("user-grid-existing".to_string(), 1, 1, 0)]);
+}
+
+#[tokio::test]
+async fn migration_0418_hides_watched_titles_for_saved_preferences_too() {
+    let directory = tempfile::tempdir().expect("synthetic schema fixture");
+    let services = SqliteServices::new(
+        directory
+            .path()
+            .join("hide-watched-0418.db")
+            .to_string_lossy(),
+    )
+    .await
+    .expect("migrations should apply");
+    let pool = services.pool().clone();
+    let mut conn = pool.acquire().await.expect("hide watched connection");
+
+    // Replay the migration over a stored preference row written before it.
+    sqlx::raw_sql(
+        "PRAGMA foreign_keys = OFF;
+         DROP TABLE media_server_watched_identities;
+         ALTER TABLE user_ui_settings DROP COLUMN discovery_hide_watched;
+         INSERT INTO user_ui_settings (user_id, hide_sponsor_button, reduce_motion)
+         VALUES ('user-existing', 1, 0);",
+    )
+    .execute(&mut *conn)
+    .await
+    .expect("restore the earlier shape with a saved row");
+    sqlx::raw_sql(include_str!(
+        "../../../scryer/src/db/migrations/0418_watched_identities.sql"
+    ))
+    .execute(&mut *conn)
+    .await
+    .expect("0418 should apply");
+
+    let rows: Vec<(String, i64, i64)> = sqlx::query_as(
+        "SELECT user_id, hide_sponsor_button, discovery_hide_watched FROM user_ui_settings",
+    )
+    .fetch_all(&mut *conn)
+    .await
+    .expect("read preferences");
+    assert_eq!(rows, vec![("user-existing".to_string(), 1, 1)]);
+}
+
+#[tokio::test]
+async fn migration_0420_leaves_the_closeness_of_stored_matches_unknown() {
+    let directory = tempfile::tempdir().expect("synthetic schema fixture");
+    let services = SqliteServices::new(
+        directory
+            .path()
+            .join("subject-link-closeness-0420.db")
+            .to_string_lossy(),
+    )
+    .await
+    .expect("migrations should apply");
+    let pool = services.pool().clone();
+    let mut conn = pool.acquire().await.expect("closeness connection");
+
+    // Replay the migration over a match stored before it.
+    sqlx::raw_sql(
+        "PRAGMA foreign_keys = OFF;
+         ALTER TABLE discovery_item_subject_links DROP COLUMN closeness;
+         INSERT INTO discovery_item_subject_links
+             (item_id, run_id, link_type, subject_key, sort_index)
+         VALUES ('item-existing', 'run-existing', 'matched', 'tmdb:movie:1', 0);",
+    )
+    .execute(&mut *conn)
+    .await
+    .expect("restore the earlier shape with a stored match");
+    sqlx::raw_sql(include_str!(
+        "../../../scryer/src/db/migrations/0420_discovery_subject_link_closeness.sql"
+    ))
+    .execute(&mut *conn)
+    .await
+    .expect("0420 should apply");
+    sqlx::query(
+        "INSERT INTO discovery_item_subject_links
+             (item_id, run_id, link_type, subject_key, sort_index, closeness)
+         VALUES ('item-existing', 'run-existing', 'matched', 'tmdb:movie:2', 1, 0.75)",
+    )
+    .execute(&mut *conn)
+    .await
+    .expect("a measured match should store");
+
+    let rows: Vec<(String, Option<f64>)> = sqlx::query_as(
+        "SELECT subject_key, closeness FROM discovery_item_subject_links ORDER BY sort_index",
+    )
+    .fetch_all(&mut *conn)
+    .await
+    .expect("read matches");
+    assert_eq!(
+        rows,
+        vec![
+            ("tmdb:movie:1".to_string(), None),
+            ("tmdb:movie:2".to_string(), Some(0.75)),
+        ]
+    );
+}
+
+#[test]
+fn migration_0420_is_registered_for_sqlite_and_postgres() {
+    let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let repo_root = manifest_dir
+        .parent()
+        .and_then(std::path::Path::parent)
+        .expect("crate should live under repo/crates");
+    let manifest =
+        std::fs::read_to_string(repo_root.join("crates/scryer/src/db/migration_manifest.toml"))
+            .expect("migration manifest should load");
+    for (file, column_type) in [
+        (
+            "migrations/0420_discovery_subject_link_closeness.sql",
+            "REAL",
+        ),
+        (
+            "postgres/migrations/0420_discovery_subject_link_closeness.sql",
+            "double precision",
+        ),
+    ] {
+        assert!(
+            manifest.contains(&format!("file = \"{file}\"")),
+            "{file} should be registered"
+        );
+        let sql = std::fs::read_to_string(repo_root.join("crates/scryer/src/db").join(file))
+            .unwrap_or_else(|error| panic!("{file} should load: {error}"));
+        assert!(
+            sql.contains(&format!(
+                "ALTER TABLE discovery_item_subject_links ADD COLUMN closeness {column_type};"
+            )),
+            "{file}"
+        );
+    }
 }
 
 #[tokio::test]
@@ -7710,6 +7847,98 @@ async fn migration_0331_folds_facet_kinded_smg_ids_onto_title() {
             ("r6".into(), String::new(), "smg:33".into()),
         ]
     );
+}
+
+/// Migration 0397 keeps each rule set's newest three sources in their own
+/// table and every history row without one.
+#[tokio::test]
+async fn migration_0397_keeps_the_newest_three_rule_sources() {
+    let directory = tempfile::tempdir().expect("synthetic schema fixture");
+    let services = SqliteServices::new(
+        directory
+            .path()
+            .join("rule-history-0397.db")
+            .to_string_lossy(),
+    )
+    .await
+    .expect("migrations should apply");
+    let pool = services.pool().clone();
+    let mut conn = pool.acquire().await.expect("rule history connection");
+    sqlx::raw_sql(
+        "DROP TABLE rule_set_history_sources;
+         DROP INDEX idx_rule_set_history_rule_set;
+         DELETE FROM rule_set_history;
+         ALTER TABLE rule_set_history ADD COLUMN rego_source TEXT;
+         INSERT INTO rule_set_history (id, rule_set_id, action, rego_source, created_at) VALUES
+            ('a1', 'a', 'created', 'a-one', '2026-01-01T00:00:00Z'),
+            ('a2', 'a', 'updated', 'a-two', '2026-01-02T00:00:00Z'),
+            ('a3', 'a', 'updated', 'a-three', '2026-01-03T00:00:00Z'),
+            ('a4', 'a', 'disabled', NULL, '2026-01-04T00:00:00Z'),
+            ('a5', 'a', 'updated', 'a-five', '2026-01-05T00:00:00Z'),
+            ('b1', 'b', 'created', 'b-one', '2026-01-01T00:00:00Z');",
+    )
+    .execute(&mut *conn)
+    .await
+    .expect("restore the pre-0397 shape");
+
+    sqlx::raw_sql(include_str!(
+        "../../../scryer/src/db/migrations/0397_rule_set_history_sources.sql"
+    ))
+    .execute(&mut *conn)
+    .await
+    .expect("0397 should apply");
+
+    let rows: Vec<(String, String, Option<Vec<u8>>)> = sqlx::query_as(
+        "SELECT h.id, h.action, s.source FROM rule_set_history h
+           LEFT JOIN rule_set_history_sources s ON s.history_id = h.id ORDER BY h.id",
+    )
+    .fetch_all(&mut *conn)
+    .await
+    .expect("read history");
+    let row = |id: &str, action: &str, source: Option<&str>| {
+        (
+            id.to_string(),
+            action.to_string(),
+            source.map(|source| source.as_bytes().to_vec()),
+        )
+    };
+    assert_eq!(
+        rows,
+        vec![
+            row("a1", "created", None),
+            row("a2", "updated", Some("a-two")),
+            row("a3", "updated", Some("a-three")),
+            row("a4", "disabled", None),
+            row("a5", "updated", Some("a-five")),
+            row("b1", "created", Some("b-one")),
+        ]
+    );
+
+    let plan: Vec<(i64, i64, i64, String)> = sqlx::query_as(
+        "EXPLAIN QUERY PLAN
+         SELECT h.id FROM rule_set_history h
+           JOIN rule_set_history_sources s ON s.history_id = h.id
+          WHERE h.rule_set_id = ? ORDER BY h.created_at DESC, h.id DESC LIMIT 1",
+    )
+    .bind("a")
+    .fetch_all(&mut *conn)
+    .await
+    .expect("plan");
+    assert!(
+        plan.iter()
+            .any(|(_, _, _, detail)| detail.contains("idx_rule_set_history_rule_set")),
+        "{plan:?}"
+    );
+
+    sqlx::query("DELETE FROM rule_set_history WHERE rule_set_id = 'a'")
+        .execute(&mut *conn)
+        .await
+        .expect("history deletes");
+    let left: Vec<String> = sqlx::query_scalar("SELECT history_id FROM rule_set_history_sources")
+        .fetch_all(&mut *conn)
+        .await
+        .expect("sources left");
+    assert_eq!(left, vec!["b1".to_string()], "a source goes with its row");
 }
 
 /// Migration 0338 moves `location_operations.plan_json` and
@@ -8546,4 +8775,261 @@ async fn migration_0377_keeps_a_remux_profile_without_a_level() {
     .execute(&pool)
     .await;
     assert!(duplicate.is_err(), "names stay unique ignoring case");
+}
+
+/// Runs 0388 against a settings table seeded the way a 0.24.0 install left
+/// it, and reads back the default profile it made.
+async fn default_profile_after_0388(
+    conn: &mut sqlx::SqliteConnection,
+    services: &SqliteServices,
+    legacy_value: Option<&str>,
+) -> Vec<scryer_application::subtitles::profiles::SubtitleProfileItem> {
+    sqlx::query("DROP INDEX IF EXISTS idx_subtitle_downloads_file_path")
+        .execute(&mut *conn)
+        .await
+        .expect("drop the 0388 index");
+    for table in [
+        "subtitle_upgrades",
+        "subtitle_missing_rebuilds",
+        "subtitle_missing_marks",
+        "subtitle_missing",
+        "title_subtitle_profiles",
+        "library_subtitle_profiles",
+        "subtitle_language_profiles",
+    ] {
+        sqlx::query(sqlx::AssertSqlSafe(format!("DROP TABLE IF EXISTS {table}")))
+            .execute(&mut *conn)
+            .await
+            .expect("drop the 0388 tables");
+    }
+    sqlx::query("DELETE FROM settings_definitions WHERE key_name = 'subtitles.languages'")
+        .execute(&mut *conn)
+        .await
+        .expect("clear the setting");
+    // Foreign keys are off, so an earlier round's value outlives its setting.
+    sqlx::query("DELETE FROM settings_values WHERE id = 'val-subtitle-languages'")
+        .execute(&mut *conn)
+        .await
+        .expect("clear the saved value");
+    sqlx::query(
+        "INSERT INTO settings_definitions
+         (id, category, scope, key_name, data_type, default_value_json, is_sensitive,
+          created_at, updated_at)
+         VALUES ('def-subtitle-languages', 'subtitles', 'system', 'subtitles.languages',
+                 'json', '[]', 0, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+    )
+    .execute(&mut *conn)
+    .await
+    .expect("seed the 0.24.0 setting");
+    if let Some(value) = legacy_value {
+        sqlx::query(
+            "INSERT INTO settings_values
+             (id, setting_definition_id, scope, scope_id, value_json, source,
+              updated_by_user_id, created_at, updated_at)
+             VALUES ('val-subtitle-languages', 'def-subtitle-languages', 'system', NULL, ?,
+                     'user', NULL, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+        )
+        .bind(value)
+        .execute(&mut *conn)
+        .await
+        .expect("seed the saved languages");
+    }
+    // Comments go first: one of them holds a semicolon.
+    let source =
+        include_str!("../../../scryer/src/db/migrations/0390_subtitle_language_profiles.sql")
+            .lines()
+            .filter(|line| !line.trim_start().starts_with("--"))
+            .collect::<Vec<_>>()
+            .join("\n");
+    for statement in source
+        .split(';')
+        .map(str::to_string)
+        .filter(|statement| !statement.trim().is_empty())
+    {
+        sqlx::query(sqlx::AssertSqlSafe(statement.clone()))
+            .execute(&mut *conn)
+            .await
+            .unwrap_or_else(|error| panic!("0390 should apply: {error}\n{statement}"));
+    }
+    let left: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM settings_definitions WHERE key_name = 'subtitles.languages'",
+    )
+    .fetch_one(&mut *conn)
+    .await
+    .unwrap();
+    assert_eq!(left, 0, "the setting is retired with its value");
+    let rebuilds: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM subtitle_missing_rebuilds WHERE scope = 'all'")
+            .fetch_one(&mut *conn)
+            .await
+            .unwrap();
+    assert_eq!(rebuilds, 1, "the first rebuild builds the list");
+
+    let store = SubtitleWantedStore::new(services.datastore());
+    let profiles = scryer_application::SubtitleWantedRepository::list_subtitle_profiles(&store)
+        .await
+        .expect("read profiles");
+    assert_eq!(profiles.len(), 1);
+    let profile = scryer_application::subtitles::profiles::normalize_profile(profiles[0].clone());
+    assert!(profile.is_default());
+    assert_eq!(
+        profile.cutoff,
+        scryer_application::subtitles::profiles::SubtitleProfileCutoff::None
+    );
+    profile.items
+}
+
+#[tokio::test]
+async fn migration_0390_keeps_the_saved_subtitle_languages_as_the_default_profile() {
+    use scryer_application::subtitles::profiles::{SubtitleAudioCondition, SubtitleProfileItem};
+    use scryer_application::subtitles::wanted::{SubtitleHearingImpaired, SubtitleLanguagePref};
+
+    let db = std::env::temp_dir().join(format!(
+        "scryer_subtitle_profiles_migration_{}.db",
+        chrono::Utc::now().timestamp_micros()
+    ));
+    let services = SqliteServices::new(db.to_string_lossy())
+        .await
+        .expect("migrations should apply");
+    let pool = services.pool().clone();
+    let mut conn = pool.acquire().await.expect("connection");
+    sqlx::query("PRAGMA foreign_keys = OFF")
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+
+    let item = |code: &str, hearing_impaired, forced| SubtitleProfileItem {
+        language: SubtitleLanguagePref {
+            code: code.to_string(),
+            hearing_impaired,
+            forced,
+        },
+        audio: SubtitleAudioCondition::Any,
+    };
+    // Every mode, a forced row, and the boolean an older release saved.
+    let saved = r#"[{"code":"eng","hearing_impaired":"accept","forced":false},{"code":"eng","hearing_impaired":"exclude","forced":true},{"code":"spa","hearing_impaired":true,"forced":false},{"code":"swe","hearing_impaired":false,"forced":false},{"code":"fre","hearing_impaired":"require","forced":false}]"#;
+    let expected = vec![
+        item("eng", SubtitleHearingImpaired::Accept, false),
+        item("eng", SubtitleHearingImpaired::Exclude, true),
+        item("spa", SubtitleHearingImpaired::Require, false),
+        item("swe", SubtitleHearingImpaired::Exclude, false),
+        // The bibliographic code reads as its terminology code, as it did.
+        item("fra", SubtitleHearingImpaired::Require, false),
+    ];
+    assert_eq!(
+        default_profile_after_0388(&mut conn, &services, Some(saved)).await,
+        expected
+    );
+    // The same list stored as a JSON string.
+    let as_string = serde_json::to_string(saved).unwrap();
+    assert_eq!(
+        default_profile_after_0388(&mut conn, &services, Some(&as_string)).await,
+        expected
+    );
+    // Never saved, or not a list: nothing wanted, as before.
+    assert!(
+        default_profile_after_0388(&mut conn, &services, None)
+            .await
+            .is_empty()
+    );
+    assert!(
+        default_profile_after_0388(&mut conn, &services, Some("{\"code\":\"eng\"}"))
+            .await
+            .is_empty()
+    );
+
+    drop(conn);
+    drop(services);
+    let _ = std::fs::remove_file(db);
+}
+
+#[tokio::test]
+async fn the_due_and_title_reads_of_the_missing_list_use_their_indexes() {
+    let db = std::env::temp_dir().join(format!(
+        "scryer_subtitle_missing_plan_{}.db",
+        chrono::Utc::now().timestamp_micros()
+    ));
+    let services = SqliteServices::new(db.to_string_lossy())
+        .await
+        .expect("migrations should apply");
+    let pool = services.pool().clone();
+    let plan = |sql: &'static str| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query(sqlx::AssertSqlSafe(format!("EXPLAIN QUERY PLAN {sql}")))
+                .fetch_all(&pool)
+                .await
+                .expect("plan")
+                .iter()
+                .map(|row| row.get::<String, _>("detail"))
+                .collect::<Vec<_>>()
+                .join("\n")
+        }
+    };
+    let due = plan(
+        "SELECT media_file_id FROM subtitle_missing
+          WHERE monitored = ? AND facet = ? AND due_at <= ?
+            AND (due_at > ? OR (due_at = ? AND media_file_id > ?))
+          ORDER BY due_at, media_file_id LIMIT ?",
+    )
+    .await;
+    assert!(due.contains("idx_subtitle_missing_due"), "{due}");
+    assert!(!due.contains("TEMP B-TREE"), "{due}");
+    let by_title =
+        plan("SELECT media_file_id FROM subtitle_missing WHERE title_id IN (?, ?)").await;
+    assert!(
+        by_title.contains("idx_subtitle_missing_title"),
+        "{by_title}"
+    );
+    let titles = plan(
+        "SELECT DISTINCT title_id FROM subtitle_missing WHERE title_id > ? ORDER BY title_id LIMIT ?",
+    )
+    .await;
+    assert!(titles.contains("idx_subtitle_missing_title"), "{titles}");
+    assert!(!titles.contains("TEMP B-TREE"), "{titles}");
+    println!("due:\n{due}\nby title:\n{by_title}\ntitle ids:\n{titles}");
+    // The Wanted page: one library at a time, in title and file order, from
+    // the start or after a cursor; and its count.
+    let first = plan(
+        "SELECT m.media_file_id, t.name, f.file_path FROM subtitle_missing m
+           LEFT JOIN titles t ON t.id = m.title_id
+           LEFT JOIN media_files f ON f.id = m.media_file_id
+          WHERE m.library_id = ? AND m.monitored = ?
+          ORDER BY m.sort_title, m.media_file_id LIMIT ?",
+    )
+    .await;
+    assert!(first.contains("idx_subtitle_missing_page"), "{first}");
+    assert!(!first.contains("TEMP B-TREE"), "{first}");
+    let after = plan(
+        "SELECT m.media_file_id, t.name, f.file_path FROM subtitle_missing m
+           LEFT JOIN titles t ON t.id = m.title_id
+           LEFT JOIN media_files f ON f.id = m.media_file_id
+          WHERE m.library_id = ? AND m.monitored = ?
+            AND (m.sort_title, m.media_file_id) > (?, ?)
+          ORDER BY m.sort_title, m.media_file_id LIMIT ?",
+    )
+    .await;
+    assert!(after.contains("idx_subtitle_missing_page"), "{after}");
+    assert!(after.contains("sort_title"), "{after}");
+    assert!(!after.contains("TEMP B-TREE"), "{after}");
+    let count =
+        plan("SELECT COUNT(*) FROM subtitle_missing WHERE library_id IN (?, ?) AND monitored = ?")
+            .await;
+    assert!(count.contains("idx_subtitle_missing_page"), "{count}");
+    println!("page:\n{first}\nafter:\n{after}\ncount:\n{count}");
+    // The upgrade pass: the subtitles due for another search, oldest first.
+    let upgrades = plan(
+        "SELECT subtitle_download_id, media_file_id, title_id, score, content_hash,
+                attempts, due_at, expires_at
+           FROM subtitle_upgrades
+          WHERE due_at <= ?
+          ORDER BY due_at, subtitle_download_id LIMIT ?",
+    )
+    .await;
+    assert!(upgrades.contains("idx_subtitle_upgrades_due"), "{upgrades}");
+    assert!(!upgrades.contains("TEMP B-TREE"), "{upgrades}");
+    println!("upgrades due:\n{upgrades}");
+
+    drop(services);
+    let _ = std::fs::remove_file(db);
 }

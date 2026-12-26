@@ -4798,3 +4798,1136 @@ kind = "sql"
 file = "postgres/migrations/0385_arr_compat_history_indexes.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 386
+description = "import blocked submissions index"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0386_import_blocked_submissions_index.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0386_import_blocked_submissions_index.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 387
+description = "indexer daily quotas"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0387_indexer_daily_quotas.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0387_indexer_daily_quotas.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 388
+description = "upstream cooldown reason code"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0388_upstream_cooldown_reason_code.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0388_upstream_cooldown_reason_code.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 389
+description = "indexer search learning usable index"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0389_indexer_search_learning_usable_index.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0389_indexer_search_learning_usable_index.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 390
+description = "subtitle language profiles"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0390_subtitle_language_profiles.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0390_subtitle_language_profiles.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 391
+description = "permission sets and groups"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0391_permission_groups.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0391_permission_groups.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 392
+description = "API key permissions"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0392_api_key_permissions.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0392_api_key_permissions.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 393
+description = "OIDC sign-in"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0393_oidc_sign_in.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0393_oidc_sign_in.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 394
+description = "subtitle missing OCR state"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0394_subtitle_missing_ocr.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0394_subtitle_missing_ocr.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 395
+description = "subtitle missing page by OCR state"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0395_subtitle_missing_ocr_page.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0395_subtitle_missing_ocr_page.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 396
+description = "title production companies"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0396_title_production_companies.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0396_title_production_companies.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 397
+description = "rule set history sources"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0397_rule_set_history_sources.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0397_rule_set_history_sources.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 398
+description = "download submission stall record"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0398_download_submission_stall_record.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0398_download_submission_stall_record.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 399
+description = "media file page"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0399_media_file_page.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0399_media_file_page.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 400
+description = "rule set facet scope"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0400_rule_set_facet_scope.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0400_rule_set_facet_scope.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 401
+description = "media file page covering"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0401_media_file_page_covering.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0401_media_file_page_covering.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 402
+description = "media file analysis attempts table"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0402_media_file_analysis_attempts.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0402_media_file_analysis_attempts.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 403
+description = "discovery item rank blobs"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0403_discovery_item_rank_blobs.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0403_discovery_item_rank_blobs.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 404
+description = "title labels"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0404_title_labels.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0404_title_labels.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration.steps]]
+kind = "rust"
+hook_id = "convert_title_tag_labels"
+engine = "all"
+scope = "all"
+
+[[migration]]
+version = 405
+description = "title acquisition options"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0405_title_acquisition_options.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0405_title_acquisition_options.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration.steps]]
+kind = "rust"
+hook_id = "convert_title_acquisition_options"
+engine = "all"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0405_title_acquisition_options_index.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0405_title_acquisition_options_index.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 406
+description = "title monitoring options"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0406_title_monitoring_options.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0406_title_monitoring_options.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration.steps]]
+kind = "rust"
+hook_id = "convert_title_monitoring_options"
+engine = "all"
+scope = "all"
+
+[[migration]]
+version = 407
+description = "title search overrides"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0407_title_search_overrides.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0407_title_search_overrides.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration.steps]]
+kind = "rust"
+hook_id = "convert_title_search_overrides"
+engine = "all"
+scope = "all"
+
+[[migration]]
+version = 408
+description = "title layout options"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0408_title_layout_options.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0408_title_layout_options.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration.steps]]
+kind = "rust"
+hook_id = "convert_title_layout_options"
+engine = "all"
+scope = "all"
+
+[[migration]]
+version = 409
+description = "title anime facts"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0409_title_anime_facts.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0409_title_anime_facts.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration.steps]]
+kind = "rust"
+hook_id = "convert_title_anime_facts"
+engine = "all"
+scope = "all"
+
+[[migration]]
+version = 410
+description = "title content certifications"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0410_title_content_certifications.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0410_title_content_certifications.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration.steps]]
+kind = "rust"
+hook_id = "convert_title_content_certifications"
+engine = "all"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0410_title_content_certifications_index.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0410_title_content_certifications_index.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 411
+description = "discovery title content ratings"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0411_discovery_title_content_ratings.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0411_discovery_title_content_ratings.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration.steps]]
+kind = "rust"
+hook_id = "convert_discovery_content_ratings"
+engine = "all"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0411_discovery_title_content_ratings_index.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0411_discovery_title_content_ratings_index.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 412
+description = "indexer facet learning titles"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0412_indexer_facet_learning_titles.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0412_indexer_facet_learning_titles.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration.steps]]
+kind = "rust"
+hook_id = "convert_facet_learning_titles"
+engine = "all"
+scope = "all"
+
+[[migration]]
+version = 413
+description = "indexer client protocol bits"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0413_indexer_client_protocol_bits.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0413_indexer_client_protocol_bits.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration.steps]]
+kind = "rust"
+hook_id = "convert_indexer_client_protocols"
+engine = "all"
+scope = "all"
+
+[[migration]]
+version = 414
+description = "drop unread json columns"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0414_drop_unread_json_columns.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0414_drop_unread_json_columns.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 415
+description = "drop unread history event metadata"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0415_drop_history_event_metadata.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0415_drop_history_event_metadata.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 416
+description = "recently played titles index"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0416_recently_played_titles_index.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0416_recently_played_titles_index.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 417
+description = "user discovery dismissals"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0417_user_discovery_dismissals.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0417_user_discovery_dismissals.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 418
+description = "watched identities"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0418_watched_identities.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0418_watched_identities.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 419
+description = "viewer title history index"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0419_viewer_title_history_index.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0419_viewer_title_history_index.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 420
+description = "discovery subject link closeness"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0420_discovery_subject_link_closeness.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0420_discovery_subject_link_closeness.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 421
+description = "optical disc inspections"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0421_optical_imports.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0421_optical_imports.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 422
+description = "optical disc read jobs"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0422_optical_read_jobs.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0422_optical_read_jobs.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 423
+description = "optical disc key files"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0423_optical_key_files.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0423_optical_key_files.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 424
+description = "disc import titles"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0424_disc_import_titles.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0424_disc_import_titles.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 425
+description = "optical reader choice"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0425_optical_reader_choice.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0425_optical_reader_choice.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 426
+description = "optical hashes unverified"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0426_optical_hashes_unverified.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0426_optical_hashes_unverified.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 427
+description = "optical quality profile"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0427_optical_quality_profile.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0427_optical_quality_profile.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 428
+description = "disc titles by title"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0428_disc_titles_by_title.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0428_disc_titles_by_title.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 429
+description = "optical previews"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0429_optical_previews.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0429_optical_previews.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 430
+description = "optical unreadable files"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0430_optical_unreadable_files.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0430_optical_unreadable_files.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 431
+description = "optical disc eject"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0431_optical_disc_eject.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0431_optical_disc_eject.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 432
+description = "optical reader progress"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0432_optical_reader_progress.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0432_optical_reader_progress.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 433
+description = "disc read accepted by"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0433_disc_read_accepted_by.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0433_disc_read_accepted_by.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 434
+description = "optical read detail"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0434_optical_read_detail.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0434_optical_read_detail.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 435
+description = "optical copy mode"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0435_optical_copy_mode.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0435_optical_copy_mode.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 436
+description = "optical earlier read"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0436_optical_earlier_read.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0436_optical_earlier_read.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 437
+description = "optical reader phase"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0437_optical_reader_phase.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0437_optical_reader_phase.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 438
+description = "transcode worker schedules"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0438_transcode_worker_schedules.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0438_transcode_worker_schedules.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 439
+description = "optical menu fetch"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0439_optical_menu_fetch.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0439_optical_menu_fetch.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 440
+description = "optical answers"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0440_optical_answers.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0440_optical_answers.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 441
+description = "optical read attempts"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0441_optical_read_attempts.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0441_optical_read_attempts.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 442
+description = "optical disc place"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0442_optical_disc_place.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0442_optical_disc_place.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 443
+description = "discovery show adult"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0443_discovery_show_adult.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0443_discovery_show_adult.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 444
+description = "list membership adult"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0444_list_membership_adult.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0444_list_membership_adult.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 445
+description = "optical read evidence"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0445_optical_read_evidence.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0445_optical_read_evidence.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 446
+description = "optical reader running"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0446_optical_reader_running.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0446_optical_reader_running.sql"
+engine = "postgres"
+scope = "all"

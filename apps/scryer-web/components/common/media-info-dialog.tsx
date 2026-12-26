@@ -30,6 +30,7 @@ import {
   type MediaInfoFileDetails,
   type MediaInfoSection,
 } from "@/lib/utils/media-info-format";
+import { probeWarningText } from "@/lib/utils/probe-warning";
 
 type Translate = (
   key: string,
@@ -162,9 +163,9 @@ export function MediaInfoDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         id="media-info-dialog"
-        className="max-h-[85vh] overflow-y-auto sm:max-w-3xl"
+        className="sm:max-h-[85dvh] sm:max-w-3xl"
       >
-        <DialogHeader>
+        <DialogHeader className="min-w-0">
           <DialogTitle className="break-all">
             {fileName ?? t("mediaFile.allInfo")}
           </DialogTitle>
@@ -175,7 +176,7 @@ export function MediaInfoDialog({
           ) : null}
         </DialogHeader>
 
-        <div className="space-y-5 text-sm">
+        <div className="min-w-0 space-y-5 text-sm">
           <FileScoreSummary
             idPrefix="media-info"
             evaluation={file.currentScoreEvaluation}
@@ -190,7 +191,7 @@ export function MediaInfoDialog({
               id="media-info-audio"
               heading={t("mediaInfo.sectionAudio")}
             >
-              <Table density="dense">
+              <Table stacked density="dense">
                 <TableHeader>
                   <TableRow>
                     <TableHead>{t("mediaInfo.colIndex")}</TableHead>
@@ -208,24 +209,41 @@ export function MediaInfoDialog({
                 <TableBody>
                   {audio.map((track) => (
                     <TableRow key={track.index} data-ui="media-info-row">
-                      <TableCell>{track.index}</TableCell>
-                      <TableCell>
+                      <TableCell data-label={t("mediaInfo.colIndex")}>
+                        {track.index}
+                      </TableCell>
+                      <TableCell data-label={t("mediaInfo.colLanguage")}>
                         {track.languageInferred ? (
                           <em>{track.language}*</em>
                         ) : (
                           track.language
                         )}
                       </TableCell>
-                      <TableCell>{track.codec ?? "—"}</TableCell>
-                      <TableCell>{track.profile ?? "—"}</TableCell>
-                      <TableCell>{track.channels ?? "—"}</TableCell>
-                      <TableCell>{track.bitrate ?? "—"}</TableCell>
-                      <TableCell>{track.sampleRate ?? "—"}</TableCell>
-                      <TableCell>{track.sampleDepth ?? "—"}</TableCell>
-                      <TableCell>
+                      <TableCell data-label={t("mediaInfo.colCodec")}>
+                        {track.codec ?? "—"}
+                      </TableCell>
+                      <TableCell data-label={t("mediaInfo.colProfile")}>
+                        {track.profile ?? "—"}
+                      </TableCell>
+                      <TableCell data-label={t("mediaInfo.colChannels")}>
+                        {track.channels ?? "—"}
+                      </TableCell>
+                      <TableCell data-label={t("mediaInfo.colBitrate")}>
+                        {track.bitrate ?? "—"}
+                      </TableCell>
+                      <TableCell data-label={t("mediaInfo.colSampleRate")}>
+                        {track.sampleRate ?? "—"}
+                      </TableCell>
+                      <TableCell data-label={t("mediaInfo.colSampleDepth")}>
+                        {track.sampleDepth ?? "—"}
+                      </TableCell>
+                      <TableCell data-label={t("mediaInfo.colRoles")}>
                         {track.roleKeys.map((key) => t(key)).join(", ") || "—"}
                       </TableCell>
-                      <TableCell className="min-w-32 [overflow-wrap:anywhere]">
+                      <TableCell
+                        data-label={t("mediaInfo.colName")}
+                        className="[overflow-wrap:anywhere] sm:min-w-32"
+                      >
                         {track.name ?? "—"}
                       </TableCell>
                     </TableRow>
@@ -248,7 +266,7 @@ export function MediaInfoDialog({
               id="media-info-subtitles"
               heading={t("mediaInfo.sectionSubtitles")}
             >
-              <Table density="dense">
+              <Table stacked density="dense">
                 <TableHeader>
                   <TableRow>
                     <TableHead>{t("mediaInfo.colIndex")}</TableHead>
@@ -262,16 +280,25 @@ export function MediaInfoDialog({
                 <TableBody>
                   {subtitles.map((track) => (
                     <TableRow key={track.index} data-ui="media-info-row">
-                      <TableCell>{track.index}</TableCell>
-                      <TableCell>{track.language}</TableCell>
-                      <TableCell>{track.codec}</TableCell>
-                      <TableCell>
+                      <TableCell data-label={t("mediaInfo.colIndex")}>
+                        {track.index}
+                      </TableCell>
+                      <TableCell data-label={t("mediaInfo.colLanguage")}>
+                        {track.language}
+                      </TableCell>
+                      <TableCell data-label={t("mediaInfo.colCodec")}>
+                        {track.codec}
+                      </TableCell>
+                      <TableCell data-label={t("mediaInfo.colForced")}>
                         {track.forced ? labels.yes : labels.no}
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label={t("mediaInfo.colDefault")}>
                         {track.default ? labels.yes : labels.no}
                       </TableCell>
-                      <TableCell className="min-w-32 [overflow-wrap:anywhere]">
+                      <TableCell
+                        data-label={t("mediaInfo.colName")}
+                        className="[overflow-wrap:anywhere] sm:min-w-32"
+                      >
                         {track.name ?? "—"}
                       </TableCell>
                     </TableRow>
@@ -319,7 +346,7 @@ export function MediaInfoDialog({
               id="media-info-chapters"
               heading={t("mediaInfo.sectionChapters")}
             >
-              <Table density="dense">
+              <Table stacked density="dense">
                 <TableHeader>
                   <TableRow>
                     <TableHead>{t("mediaInfo.colIndex")}</TableHead>
@@ -331,10 +358,19 @@ export function MediaInfoDialog({
                 <TableBody>
                   {chapters.map((chapter) => (
                     <TableRow key={chapter.index} data-ui="media-info-row">
-                      <TableCell>{chapter.index}</TableCell>
-                      <TableCell>{chapter.start}</TableCell>
-                      <TableCell>{chapter.end ?? "—"}</TableCell>
-                      <TableCell className="min-w-32 [overflow-wrap:anywhere]">
+                      <TableCell data-label={t("mediaInfo.colIndex")}>
+                        {chapter.index}
+                      </TableCell>
+                      <TableCell data-label={t("mediaInfo.colStart")}>
+                        {chapter.start}
+                      </TableCell>
+                      <TableCell data-label={t("mediaInfo.colEnd")}>
+                        {chapter.end ?? "—"}
+                      </TableCell>
+                      <TableCell
+                        data-label={t("mediaInfo.colTitle")}
+                        className="[overflow-wrap:anywhere] sm:min-w-32"
+                      >
                         {chapter.title ?? "—"}
                       </TableCell>
                     </TableRow>
@@ -349,7 +385,7 @@ export function MediaInfoDialog({
               id="media-info-attachments"
               heading={t("mediaInfo.sectionAttachments")}
             >
-              <Table density="dense">
+              <Table stacked density="dense">
                 <TableHeader>
                   <TableRow>
                     <TableHead>{t("mediaInfo.colName")}</TableHead>
@@ -360,11 +396,18 @@ export function MediaInfoDialog({
                 <TableBody>
                   {attachments.map((attachment) => (
                     <TableRow key={attachment.id} data-ui="media-info-row">
-                      <TableCell className="min-w-32 [overflow-wrap:anywhere]">
+                      <TableCell
+                        data-label={t("mediaInfo.colName")}
+                        className="[overflow-wrap:anywhere] sm:min-w-32"
+                      >
                         {attachment.name}
                       </TableCell>
-                      <TableCell>{attachment.mediaType ?? "—"}</TableCell>
-                      <TableCell>{attachment.size ?? "—"}</TableCell>
+                      <TableCell data-label={t("mediaInfo.colType")}>
+                        {attachment.mediaType ?? "—"}
+                      </TableCell>
+                      <TableCell data-label={t("mediaInfo.colSize")}>
+                        {attachment.size ?? "—"}
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -403,7 +446,9 @@ export function MediaInfoDialog({
                 <p>{t("mediaFile.analysisBudgetExhausted")}</p>
               ) : null}
               {attempt.report.warnings.map((warning, index) => (
-                <p key={`${warning.code}-${index}`}>{warning.message}</p>
+                <p key={`${warning.code}-${index}`}>
+                  {probeWarningText(warning, t)}
+                </p>
               ))}
             </div>
           ) : null}
@@ -449,10 +494,12 @@ function FieldTable({
               key={`${entry.labelKey}-${index}`}
               data-ui="media-info-row"
             >
-              <TableCell className="w-56 align-top font-medium text-muted-foreground">
+              <TableCell className="w-28 align-top font-medium text-muted-foreground [overflow-wrap:anywhere] sm:w-56">
                 {entry.label ?? t(entry.labelKey)}
               </TableCell>
-              <TableCell className="break-all">{entry.value}</TableCell>
+              <TableCell className="align-top [overflow-wrap:anywhere]">
+                {entry.value}
+              </TableCell>
             </TableRow>
           ))}
         </TableBody>

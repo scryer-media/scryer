@@ -31,6 +31,7 @@ const settings: LibrarySettingsDraft = {
   nfoWriteOnImport: true,
   plexmatchWriteOnImport: null,
   importMode: "HARDLINK_OR_COPY",
+  afterFileDelete: "KEEP_MONITORING",
   setPermissionsLinux: false,
   fileChmod: null,
   folderChmod: null,
@@ -116,6 +117,8 @@ const saved: LibrarySettingsRecord = {
   plexmatchWriteOnImport: false,
   importModeOverride: "HARDLINK_OR_COPY",
   importMode: "HARDLINK_OR_COPY",
+  afterFileDeleteOverride: "KEEP_MONITORING",
+  afterFileDelete: "KEEP_MONITORING",
   setPermissionsLinuxOverride: null,
   setPermissionsLinux: false,
   fileChmodOverride: "664",
@@ -130,7 +133,9 @@ const saved: LibrarySettingsRecord = {
   movieReleaseMarket: "US",
   movieAvailabilityDelayDaysOverride: 3,
   movieAvailabilityDelayDays: 3,
-  indexerRoutingOverride: [{ indexerId: "indexer" }],
+  indexerRoutingOverride: [
+    { indexerId: "indexer", enabled: true, categories: [], priority: 1 },
+  ],
   downloadClientRoutingOverride: [],
 };
 
@@ -157,6 +162,7 @@ test("stored overrides go back as they are, without the effective values", () =>
     nfoWriteOnImport: true,
     plexmatchWriteOnImport: null,
     importMode: "HARDLINK_OR_COPY",
+    afterFileDelete: "KEEP_MONITORING",
     setPermissionsLinux: null,
     fileChmod: "664",
     folderChmod: null,
@@ -217,4 +223,33 @@ test("a choice equal to a stored override stays an override", () => {
 
   assert.equal(input.qualityProfileId, "saved-profile");
   assert.equal(input.scoringPersona, null);
+});
+
+test("a library save that leaves indexer routing out does not send the field", () => {
+  const input = librarySettingsInput({
+    ...settings,
+    indexerRouting: undefined,
+  });
+  assert.equal(
+    Object.prototype.hasOwnProperty.call(
+      JSON.parse(JSON.stringify(input)),
+      "indexerRouting",
+    ),
+    false,
+  );
+});
+
+test("the after-delete choice is sent as set, and inherit stays null", () => {
+  assert.equal(
+    librarySettingsInput(settings)?.afterFileDelete,
+    "KEEP_MONITORING",
+  );
+  assert.equal(
+    storedLibraryOverridesInput({
+      ...saved,
+      afterFileDeleteOverride: null,
+      afterFileDelete: "STOP_MONITORING",
+    }).afterFileDelete,
+    null,
+  );
 });

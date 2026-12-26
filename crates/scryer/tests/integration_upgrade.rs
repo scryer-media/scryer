@@ -451,6 +451,8 @@ impl MediaFileRepository for FailingPathUpdateMediaFileRepo {
 
 async fn seed_title(ctx: &TestContext, id: &str) -> Title {
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: id.to_string(),
         name: "Test Movie".to_string(),
         facet: MediaFacet::Movie,
@@ -515,6 +517,8 @@ async fn seed_title_for_library(
             .map(|root| root.id.clone())
             .expect("library should have a root at the seeded path");
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: id.to_string(),
         name: name.to_string(),
         facet: MediaFacet::Movie,
@@ -860,6 +864,16 @@ async fn upgrade_replaces_old_file_with_new() {
     assert_eq!(files.len(), 1);
     assert_eq!(files[0].id, outcome.new_file_id);
     assert_eq!(files[0].acquisition_score, Some(650));
+    let after = ctx
+        .titles
+        .get_by_id("title-1")
+        .await
+        .expect("read title")
+        .expect("title stays");
+    assert_eq!(
+        after.monitored, title.monitored,
+        "replacing a file never changes monitoring"
+    );
 
     // Activity event should be recorded
     let events = app
@@ -879,6 +893,175 @@ async fn upgrade_replaces_old_file_with_new() {
         existing.id.as_str(),
         Some(outcome.new_file_id.as_str()),
     );
+}
+
+/// Rebuilds the folder holding `dest` as a new folder whose entries are new
+/// files with the same bytes, so the folder and every file in it read with
+/// other numbers, as an Unraid user share shows them after a copy. With
+/// `placed_bytes`, the placed file holds those bytes instead.
+fn renumber_folder_of(dest: &Path, placed_bytes: Option<&[u8]>) {
+    let folder = dest.parent().expect("destination folder");
+    let rebuilt = folder.with_file_name(format!(
+        "{}.renumbered",
+        folder.file_name().unwrap().to_string_lossy()
+    ));
+    std::fs::create_dir(&rebuilt).expect("create renumbered folder");
+    for entry in std::fs::read_dir(folder).expect("list folder") {
+        let entry = entry.expect("entry");
+        let bytes = match placed_bytes {
+            Some(bytes) if entry.path() == dest => bytes.to_vec(),
+            _ => std::fs::read(entry.path()).expect("read entry"),
+        };
+        std::fs::write(rebuilt.join(entry.file_name()), bytes).expect("write entry");
+    }
+    std::fs::remove_dir_all(folder).expect("remove first folder");
+    std::fs::rename(&rebuilt, folder).expect("renumber folder");
+}
+
+/// A copied upgrade into a folder that a union mount renumbers while the
+/// copy runs, along with the placed file: the content proves the placement,
+/// the upgrade completes and the old file goes to the recycle bin.
+#[tokio::test]
+async fn upgrade_completes_when_the_mount_renumbers_the_folder_and_the_placed_file() {
+    let ctx = TestContext::new().await;
+    let app = app_with_real_fs(&ctx);
+    let title = seed_title(&ctx, "title-renumbered-mount").await;
+    let actor = test_actor();
+    let media_dir = tempfile::tempdir().expect("media dir");
+    let recycle_dir = tempfile::tempdir().expect("recycle dir");
+    let source_dir = tempfile::tempdir().expect("source dir");
+    let library = media_dir.path().join("Fixture Movie (2020)");
+    std::fs::create_dir(&library).expect("library folder");
+    let old_path = library.join("Fixture.Movie.720p.mkv");
+    std::fs::write(&old_path, b"old video content 720p").expect("write old");
+    let new_source = source_dir.path().join("Fixture.Movie.1080p.mkv");
+    std::fs::write(&new_source, b"new video content 1080p better quality").expect("write new");
+    let new_dest = library.join("Fixture.Movie.1080p.mkv");
+    let existing = seed_media_file(&ctx, &title.id, &old_path, 22, 400).await;
+    let recycle_config = make_recycle_config(recycle_dir.path(), media_dir.path());
+    scryer_infrastructure_workflow::workflow::file_importer::test_support::force_copies();
+    scryer_infrastructure_workflow::workflow::file_importer::test_support::on_placement(|dest| {
+        renumber_folder_of(dest, None)
+    });
+
+    let outcome = scryer_application::testing::execute_upgrade_for_test_with_import_mode(
+        &app,
+        UpgradeForTestInput {
+            actor: &actor,
+            title: &title,
+            existing_file: &existing,
+            source_path: &new_source,
+            dest_path: &new_dest,
+            parsed: scryer_application::parse_release_metadata("Fixture.Movie.1080p.WEB-DL.x264"),
+            final_score: 650,
+            target_episode_ids: &[],
+            media_root: Some(media_dir.path().to_string_lossy().as_ref()),
+            recycle_config: &recycle_config,
+        },
+        ImportMode::HardlinkOrCopy,
+    )
+    .await
+    .expect("execute_upgrade");
+
+    let UpgradeResult::Upgraded(outcome) = outcome else {
+        panic!("expected the upgrade to complete");
+    };
+    assert!(outcome.recycle_entry_committed);
+    assert_eq!(
+        std::fs::read(&new_dest).expect("read new file"),
+        b"new video content 1080p better quality"
+    );
+    assert!(!old_path.exists(), "the old file is recycled");
+    assert_eq!(
+        std::fs::read_dir(recycle_dir.path())
+            .unwrap()
+            .filter_map(Result::ok)
+            .filter(|entry| entry.path().is_dir())
+            .count(),
+        1,
+        "the old file has one recycle entry"
+    );
+    let files = ctx
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .unwrap();
+    assert_eq!(files.len(), 1);
+    assert_eq!(files[0].id, outcome.new_file_id);
+    assert!(new_source.exists(), "a copy keeps its source");
+}
+
+/// The same renumbering, with the placed file holding other bytes than the
+/// copy wrote: the upgrade is refused and nothing is removed. What the
+/// destination name holds is not proven to be this import's, so it is left
+/// where it is and not catalogued; the download's import is retried.
+#[tokio::test]
+async fn upgrade_is_refused_when_the_renumbered_placement_holds_other_content() {
+    let ctx = TestContext::new().await;
+    let app = app_with_real_fs(&ctx);
+    let title = seed_title(&ctx, "title-renumbered-mount-differs").await;
+    let actor = test_actor();
+    let media_dir = tempfile::tempdir().expect("media dir");
+    let recycle_dir = tempfile::tempdir().expect("recycle dir");
+    let source_dir = tempfile::tempdir().expect("source dir");
+    let library = media_dir.path().join("Fixture Movie (2020)");
+    std::fs::create_dir(&library).expect("library folder");
+    let old_path = library.join("Fixture.Movie.720p.mkv");
+    std::fs::write(&old_path, b"old video content 720p").expect("write old");
+    let new_source = source_dir.path().join("Fixture.Movie.1080p.mkv");
+    std::fs::write(&new_source, b"new video content 1080p better quality").expect("write new");
+    let new_dest = library.join("Fixture.Movie.1080p.mkv");
+    let existing = seed_media_file(&ctx, &title.id, &old_path, 22, 400).await;
+    let recycle_config = make_recycle_config(recycle_dir.path(), media_dir.path());
+    scryer_infrastructure_workflow::workflow::file_importer::test_support::force_copies();
+    scryer_infrastructure_workflow::workflow::file_importer::test_support::on_placement(|dest| {
+        renumber_folder_of(dest, Some(b"other bytes of the same length here!!!"))
+    });
+
+    let error = scryer_application::testing::execute_upgrade_for_test_with_import_mode(
+        &app,
+        UpgradeForTestInput {
+            actor: &actor,
+            title: &title,
+            existing_file: &existing,
+            source_path: &new_source,
+            dest_path: &new_dest,
+            parsed: scryer_application::parse_release_metadata("Fixture.Movie.1080p.WEB-DL.x264"),
+            final_score: 650,
+            target_episode_ids: &[],
+            media_root: Some(media_dir.path().to_string_lossy().as_ref()),
+            recycle_config: &recycle_config,
+        },
+        ImportMode::HardlinkOrCopy,
+    )
+    .await;
+    let Err(error) = error else {
+        panic!("a placement holding other content is refused");
+    };
+
+    assert!(
+        scryer_application::ImportReason::of(&error)
+            == Some(scryer_application::ImportReason::DestinationParentChanged),
+        "{error}"
+    );
+    assert_eq!(
+        std::fs::read(&old_path).expect("the old file is kept"),
+        b"old video content 720p"
+    );
+    assert!(new_source.exists(), "the source is kept");
+    assert_eq!(
+        std::fs::read(&new_dest).expect("the destination name is left in place"),
+        b"other bytes of the same length here!!!",
+        "what the destination name holds is neither removed nor replaced"
+    );
+    assert_eq!(std::fs::read_dir(recycle_dir.path()).unwrap().count(), 0);
+    let files = ctx
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .unwrap();
+    assert_eq!(files.len(), 1, "the destination file is not catalogued");
+    assert_eq!(files[0].id, existing.id);
 }
 
 /// An upgrade never replaces a file kept for another quality profile: it is
@@ -927,7 +1110,7 @@ async fn upgrade_refuses_an_incumbent_of_another_quality_profile() {
     };
     assert_eq!(
         rejection.recycle_reason,
-        scryer_application::error_reasons::import::INCUMBENT_OTHER_QUALITY_PROFILE
+        scryer_application::ImportReason::IncumbentOtherQualityProfile.code()
     );
     assert_eq!(
         std::fs::read(&old_path).expect("the incumbent stays"),
@@ -1773,6 +1956,8 @@ async fn housekeeping_reconciles_same_path_guard_before_db_swap() {
         .expect("create library");
 
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: "title-recovery".to_string(),
         name: "Recovery Movie".to_string(),
         facet: MediaFacet::Movie,
@@ -1923,6 +2108,8 @@ async fn housekeeping_old_moved_recovery_removes_staged_replacement_file() {
         .expect("create library");
 
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: "title-old-moved-recovery".to_string(),
         name: "Old Moved Recovery Movie".to_string(),
         facet: MediaFacet::Movie,
@@ -2080,6 +2267,8 @@ async fn housekeeping_skips_recent_same_path_guard() {
         .expect("create library");
 
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: "title-recent-recovery".to_string(),
         name: "Recent Recovery Movie".to_string(),
         facet: MediaFacet::Movie,
@@ -2223,6 +2412,8 @@ async fn housekeeping_disposes_db_swapped_guard_with_encoded_media_root() {
         .expect("create library");
 
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: "title-encoded-recovery".to_string(),
         name: "Encoded Recovery Movie".to_string(),
         facet: MediaFacet::Movie,

@@ -47,8 +47,30 @@ Saving runs the same validation. Failure is a GraphQL error:
   shape. `gql.sh` prints them as `line L col C <code>: <message>`.
 - `reason = "RULE_SOURCE_USES_RETIRED_FIELDS"` or `"RULE_INPUT_RETIRED"`:
   source uses a removed field. Rewrite with current fields.
+- `reason = "RULE_FACET_INVALID"`: `appliedFacets` names something other than
+  `movie`, `series` or `anime`. Fix the value. `testRuleSet` refuses it too.
 
 Nothing is saved when validation fails.
+
+## From toggleRuleSet
+
+- `reason = "RULE_FACETS_UNREADABLE"`: none of the facets stored for this rule
+  can be read, so Scryer disabled it. `updateRuleSet` with a non-empty
+  `appliedFacets`, then enable. An empty list does not clear it: name all three
+  facets for a rule that applies everywhere. `ruleSet` reports this state as
+  `facetsUnreadable: true`; when copying such a rule, ask which facets the copy
+  is for, since an empty list on a new rule means every facet.
+- `reason = "RULE_TAG_FILTER_UNREADABLE"`: the tags this rule is limited to
+  cannot be read. For a rule from a pack, choose its tags in the pack's
+  settings. A custom copy has no tag setting: create the rule again.
+- `reason = "RULE_EVALUATION_PHASE_UNREADABLE"`: this Scryer version does not
+  know when the rule is evaluated, usually because a newer version saved it.
+  Update Scryer, or create the rule again.
+- A rule Scryer disabled on its own names why in `disabledReasonCode`, with a
+  sentence in `disabledReason`: `INPUT_RETIRED`, `FACETS_UNREADABLE`,
+  `TAG_FILTER_UNREADABLE`, `EVALUATION_PHASE_UNREADABLE`, or `UNRECOGNIZED` for
+  a reason this Scryer version does not know. Decide on the code. An older rule
+  may have only the sentence.
 
 ## From testRuleSet
 

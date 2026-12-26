@@ -167,9 +167,20 @@ pub(crate) struct HydrationBatchOutcome {
 pub(crate) struct HydrationFailure {
     pub(crate) message: String,
     pub(crate) repository_kind: Option<crate::RepositoryErrorKind>,
+    /// Set when SMG said why an anime-only series has no metadata.
+    pub(crate) anime_series: Option<AnimeSeriesReason>,
 }
 impl HydrationFailure {
+    /// The reason to come back later, when SMG has the series but not its
+    /// metadata yet. Such a title is waiting, not broken.
+    pub(crate) fn waiting(&self) -> Option<AnimeSeriesReason> {
+        self.anime_series.filter(|reason| reason.is_waiting())
+    }
+
     pub(crate) fn into_app_error(self) -> AppError {
+        if let Some(reason) = self.anime_series {
+            return reason.refusal_with(self.message);
+        }
         match self.repository_kind {
             Some(kind) => AppError::repository_failure(kind, self.message),
             None => AppError::Repository(self.message),
@@ -181,6 +192,7 @@ impl From<String> for HydrationFailure {
         Self {
             message,
             repository_kind: None,
+            anime_series: None,
         }
     }
 }
@@ -188,6 +200,7 @@ impl From<AppError> for HydrationFailure {
     fn from(error: AppError) -> Self {
         Self {
             repository_kind: error.repository_kind(),
+            anime_series: AnimeSeriesReason::of(&error),
             message: error.to_string(),
         }
     }
@@ -243,6 +256,9 @@ pub(crate) fn library_layout_write_lock() -> &'static tokio::sync::Mutex<()> {
 
 pub(crate) fn is_non_retryable_hydration_failure(failure: &HydrationFailure) -> bool {
     failure.repository_kind == Some(crate::RepositoryErrorKind::TitleExternalIdConflict)
+        || failure
+            .anime_series
+            .is_some_and(|reason| !reason.is_waiting())
 }
 
 /// Derive a numbering bridge from the episode orders TVDB publishes.
@@ -334,6 +350,8 @@ mod title_recommendation_refresh_queue_tests {
 
     fn queue_title(id: &str, name: &str) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: id.to_string(),
             library_id: scryer_domain::default_library_id_for_facet(&MediaFacet::Movie),
             name: name.to_string(),
@@ -568,7 +586,7 @@ impl AppUseCase {
     ) -> AppResult<Title> {
         if request.name.trim().is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::catalog::TITLE_NAME_REQUIRED,
+                crate::CatalogReason::TitleNameRequired,
                 "title name is required",
             ));
         }
@@ -580,9 +598,12 @@ impl AppUseCase {
             .await?;
 
         let name = request.name.trim().to_string();
-        let mut tags = normalize_tags(&request.tags);
-        self.canonicalize_title_quality_profile_tags(&mut tags)
+        let tags = normalize_tags(&request.tags);
+        let mut options = request.options;
+        self.canonicalize_title_quality_profile_id(&mut options.quality_profile_id)
             .await?;
+        // Recorded by the store only.
+        options.library_layout_applied = false;
         Ok(Title {
             id: Id::new().0,
             library_id: library_id.clone(),
@@ -590,6 +611,8 @@ impl AppUseCase {
             facet: request.facet,
             monitored: request.monitored,
             tags,
+            options,
+            anime_facts: scryer_domain::AnimeFacts::default(),
             canonical_tags: vec![],
             external_ids: sanitize_ids(request.external_ids),
             root_folder_id,
@@ -1028,15 +1051,36 @@ pub(crate) fn series_hydration_ref(target: &HydrationTarget) -> Option<SeriesTit
 
 const SERIES_METADATA_MISSING_TITLE: &str = "series metadata response missing title";
 
+/// Whether a hydration may find that SMG has no metadata for the title yet.
+/// Its Started row is written once the metadata is there, so a title that waits
+/// is not shown as one being refreshed.
+fn hydration_may_wait(target: &HydrationTarget) -> bool {
+    match crate::facet_definition(&target.title.facet).metadata_entity {
+        crate::MetadataEntity::Movie => false,
+        crate::MetadataEntity::Series => {
+            series_hydration_ref(target).is_some_and(|reference| reference.may_await_gateway())
+        }
+    }
+}
+
 /// The failure reported for a series SMG's title surface does not have.
-pub(crate) fn series_missing_from_gateway(reference: &SeriesTitleRef) -> AppError {
+/// `reason` is SMG's own answer for the ref, when it gave one.
+pub(crate) fn series_missing_from_gateway(
+    reference: &SeriesTitleRef,
+    reason: Option<crate::TitleResolutionReason>,
+) -> AppError {
+    if let Some(reason) =
+        reason.and_then(|reason| AnimeSeriesReason::from_resolution(reference, reason))
+    {
+        return reason.refusal();
+    }
     match reference.smg_id {
         Some(smg_id) => AppError::not_found_reason(
-            crate::error_reasons::catalog::SMG_NO_SERIES_NOT_FOUND,
+            crate::CatalogReason::SmgNoSeriesNotFound,
             format!("{SERIES_METADATA_MISSING_TITLE}: SMG has no series for title id {smg_id}"),
         ),
         None => AppError::not_found_reason(
-            crate::error_reasons::catalog::SMG_NO_SERIES_NOT_FOUND,
+            crate::CatalogReason::SmgNoSeriesNotFound,
             format!(
                 "{SERIES_METADATA_MISSING_TITLE}: SMG could not resolve the series from its external ids"
             ),
@@ -1045,9 +1089,10 @@ pub(crate) fn series_missing_from_gateway(reference: &SeriesTitleRef) -> AppErro
 }
 
 /// Fetch one series by its identity through SMG's title surface: by SMG title
-/// id, or by resolving the ref's provider ids (TVDB, TMDB, IMDb) to one when it
-/// has none. There is no legacy TVDB-keyed path for series; SMG is always the
-/// latest release, so a series the title surface cannot reach is a failure.
+/// id, or by resolving the ref's provider ids (TVDB, TMDB, IMDb, or the anime
+/// catalogues') to one when it has none. There is no legacy TVDB-keyed path for
+/// series; SMG is always the latest release, so a series the title surface
+/// cannot reach is a failure.
 ///
 /// Returns the series and the SMG redirects its fetch followed.
 pub(crate) async fn fetch_series_by_ref(
@@ -1069,7 +1114,9 @@ pub(crate) async fn fetch_series_by_ref(
         .by_ref_index
         .remove(&0)
         .map(|series| (series, result.redirects))
-        .ok_or_else(|| series_missing_from_gateway(series_ref))
+        .ok_or_else(|| {
+            series_missing_from_gateway(series_ref, result.unresolved_reasons.get(&0).copied())
+        })
 }
 
 impl AppUseCase {
@@ -1114,6 +1161,7 @@ impl AppUseCase {
                 self.emit_title_activity_events(
                     chunk
                         .iter()
+                        .filter(|target| !hydration_may_wait(target))
                         .map(|target| {
                             crate::events::activity_api::metadata_hydration_updated_domain_event(
                                 &target.title,
@@ -1126,8 +1174,8 @@ impl AppUseCase {
                 .await;
 
                 for target in chunk.iter().cloned() {
-                    match target.title.facet {
-                        MediaFacet::Movie => {
+                    match crate::facet_definition(&target.title.facet).metadata_entity {
+                        crate::MetadataEntity::Movie => {
                             let movie_ref = target
                                 .requested_movie_ref
                                 .clone()
@@ -1146,7 +1194,7 @@ impl AppUseCase {
                             };
                             movie_targets.push((target, movie_ref));
                         }
-                        MediaFacet::Series | MediaFacet::Anime => {
+                        crate::MetadataEntity::Series => {
                             let Some(series_ref) = series_hydration_ref(&target) else {
                                 self.emit_hydration_failed(
                                     &target.title,
@@ -1283,6 +1331,17 @@ impl AppUseCase {
                         let title_source = target.source;
                         let (series, redirects) = match fetched {
                             Ok(fetched) => fetched,
+                            Err(failure) if failure.waiting().is_some() => {
+                                debug!(
+                                    hydration_source = title_source.as_str(),
+                                    facet = title_facet.as_str(),
+                                    title_id = %title_id,
+                                    reason = %failure,
+                                    "title hydration is waiting for the metadata gateway"
+                                );
+                                outcome.failed_titles.insert(title_id, failure);
+                                continue;
+                            }
                             Err(reason) => {
                                 warn!(
                                     hydration_source = title_source.as_str(),
@@ -1296,6 +1355,9 @@ impl AppUseCase {
                                 continue;
                             }
                         };
+                        if hydration_may_wait(&target) {
+                            self.emit_hydration_started(&target.title).await;
+                        }
                         let mut result = super::series_to_hydration_result(series, &language);
                         result.movie_metadata = movie_metadata.clone();
                         let refreshed = match self
@@ -1353,9 +1415,12 @@ impl AppUseCase {
         target: HydrationTarget,
         language: &str,
     ) -> AppResult<Title> {
-        self.emit_hydration_started(&target.title).await;
-        match target.title.facet {
-            MediaFacet::Movie => {
+        let may_wait = hydration_may_wait(&target);
+        if !may_wait {
+            self.emit_hydration_started(&target.title).await;
+        }
+        match crate::facet_definition(&target.title.facet).metadata_entity {
+            crate::MetadataEntity::Movie => {
                 let movie_ref = target
                     .requested_movie_ref
                     .clone()
@@ -1371,7 +1436,7 @@ impl AppUseCase {
                     )
                     .await?;
                 let movie = result.by_ref_index.get(&0).cloned().ok_or_else(|| {
-                    AppError::not_found_reason(crate::error_reasons::catalog::MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND, "movie metadata response missing title".to_string())
+                    AppError::not_found_reason(crate::CatalogReason::MovieMetadataResponseMissingTitleNotFound, "movie metadata response missing title".to_string())
                 })?;
                 let redirects = result.redirects;
                 let refreshed = self
@@ -1385,12 +1450,15 @@ impl AppUseCase {
                     ))
                 }
             }
-            MediaFacet::Series | MediaFacet::Anime => {
+            crate::MetadataEntity::Series => {
                 let series_ref = series_hydration_ref(&target)
                     .ok_or_else(|| AppError::Repository("no tvdb external id found".to_string()))?;
                 let (series, redirects) = self
                     .fetch_series_for_single_hydration(&series_ref, language)
                     .await?;
+                if may_wait {
+                    self.emit_hydration_started(&target.title).await;
+                }
                 let result = super::series_to_hydration_result(series, language);
                 let refreshed = self
                     .persist_series_hydration(target, result, &redirects)
@@ -1436,7 +1504,7 @@ impl AppUseCase {
         series_targets: &[(HydrationTarget, SeriesTitleRef)],
         language: &str,
         cancel_token: Option<&tokio_util::sync::CancellationToken>,
-    ) -> Option<Vec<Result<(SeriesMetadata, Vec<(i64, i64)>), String>>> {
+    ) -> Option<Vec<Result<(SeriesMetadata, Vec<(i64, i64)>), HydrationFailure>>> {
         const MISSING: &str = "bulk metadata response missing title";
         let gateway = &self.services.library.metadata_gateway;
         let refs = series_targets
@@ -1451,16 +1519,25 @@ impl AppUseCase {
         .await?
         {
             Ok(mut result) => Some(
-                (0..refs.len())
-                    .map(|index| match result.by_ref_index.remove(&index) {
-                        Some(series) => Ok((series, result.redirects.clone())),
-                        None => Err(MISSING.to_string()),
+                refs.iter()
+                    .enumerate()
+                    .map(|(index, series_ref)| {
+                        if let Some(series) = result.by_ref_index.remove(&index) {
+                            return Ok((series, result.redirects.clone()));
+                        }
+                        let reason = result.unresolved_reasons.get(&index).and_then(|reason| {
+                            AnimeSeriesReason::from_resolution(series_ref, *reason)
+                        });
+                        Err(match reason {
+                            Some(reason) => HydrationFailure::from(reason.refusal()),
+                            None => HydrationFailure::from(MISSING.to_string()),
+                        })
                     })
                     .collect(),
             ),
             Err(error) => {
-                let reason = error.to_string();
-                Some(refs.iter().map(|_| Err(reason.clone())).collect())
+                let failure = HydrationFailure::from(error);
+                Some(refs.iter().map(|_| Err(failure.clone())).collect())
             }
         }
     }
@@ -1508,7 +1585,7 @@ impl AppUseCase {
     ) {
         use scryer_domain::ReleaseNumbering;
 
-        let preference = ReleaseNumbering::from_title_tags(&title.tags);
+        let preference = title.options.effective_release_numbering();
         let pinned = preference.forced_season_type().is_some();
         if preference != ReleaseNumbering::Official
             && (bridge.is_none() || pinned)
@@ -1590,7 +1667,7 @@ impl AppUseCase {
     /// kind that fetches TVDB episode orders — rebuilds the bridge in the
     /// background. A failed rebuild is logged and left to the next hydration.
     pub(crate) async fn reconcile_numbering_bridge_after_setting_change(&self, title: &Title) {
-        let preference = scryer_domain::ReleaseNumbering::from_title_tags(&title.tags);
+        let preference = title.options.effective_release_numbering();
         match self
             .services
             .catalog
@@ -1661,8 +1738,7 @@ impl AppUseCase {
         title: &Title,
         bridge: Option<&scryer_domain::AnimeNumberingBridge>,
     ) {
-        if scryer_domain::LibraryNumbering::from_title_tags(&title.tags)
-            != scryer_domain::LibraryNumbering::Community
+        if title.options.effective_library_numbering() != scryer_domain::LibraryNumbering::Community
         {
             return;
         }
@@ -1690,7 +1766,7 @@ impl AppUseCase {
         hydration_queued: bool,
     ) -> AppResult<()> {
         use scryer_domain::{LibraryNumbering, NumberingBridgeSource};
-        if LibraryNumbering::from_title_tags(&title.tags) != LibraryNumbering::Community {
+        if title.options.effective_library_numbering() != LibraryNumbering::Community {
             return Ok(());
         }
         let stored = self
@@ -1763,18 +1839,26 @@ impl AppUseCase {
         actor: impl Into<crate::DomainEventActor>,
         previous: &Title,
     ) -> AppResult<()> {
-        let numbering = scryer_domain::LibraryNumbering::from_title_tags(&previous.tags);
+        let numbering = previous.options.library_numbering;
         let titles = &self.services.catalog.titles;
         let restored = async {
             let layout_writes = library_layout_write_lock().lock().await;
-            let Some(current) = titles.get_by_id(&previous.id).await? else {
+            if titles.get_by_id(&previous.id).await?.is_none() {
                 return Ok(None);
+            }
+            let settings = scryer_domain::TitleSettingsPatch {
+                library_numbering: Some(numbering),
+                ..Default::default()
             };
-            let tags =
-                crate::library::rename::tags_with_library_numbering(&current.tags, numbering);
             // The switch allowance: the files are still named for `previous`.
             let restored = titles
-                .update_metadata_for_numbering_switch(&previous.id, None, None, Some(tags), None)
+                .update_metadata_for_numbering_switch(
+                    &previous.id,
+                    None,
+                    None,
+                    Some(settings),
+                    None,
+                )
                 .await?;
             drop(layout_writes);
             AppResult::Ok(Some(restored))
@@ -1786,7 +1870,7 @@ impl AppUseCase {
                 // The numbering is back; a failure to put back the record
                 // that the files follow it leaves the record off, which only
                 // makes matching and renames more careful.
-                if scryer_domain::library_layout_applied(&previous.tags) {
+                if previous.options.library_layout_applied {
                     match titles.set_library_layout_applied(&previous.id).await {
                         Ok(true) => {
                             if let Ok(Some(reread)) = titles.get_by_id(&previous.id).await {
@@ -1812,7 +1896,7 @@ impl AppUseCase {
                     "failed to restore the library numbering after its layout could not be written"
                 );
                 Err(AppError::validation_refused(
-                    crate::error_reasons::library::NUMBERING_RESTORE_FAILED,
+                    crate::LibraryReason::NumberingRestoreFailed,
                     "the library numbering was changed, but its episode layout could not be written and the previous numbering could not be put back; no file moved",
                 ))
             }
@@ -1841,7 +1925,7 @@ impl AppUseCase {
         let Some(current) = self.services.catalog.titles.get_by_id(&title.id).await? else {
             return Ok(());
         };
-        if scryer_domain::LibraryNumbering::from_title_tags(&current.tags)
+        if current.options.effective_library_numbering()
             != scryer_domain::LibraryNumbering::Community
         {
             return Ok(());
@@ -2009,26 +2093,16 @@ impl AppUseCase {
 
         let mut metadata_update = result.metadata_update;
 
-        // Store anime-specific metadata as tags on the title
+        // Anime facts from the primary mapping; a fact it lacks keeps the
+        // stored one.
         if let Some(primary) =
             crate::catalog::facets::handler::primary_anime_mapping(&result.anime_mappings)
         {
-            if let Some(score) = primary.score {
-                metadata_update
-                    .extra_tags
-                    .push(format!("scryer:mal-score:{score}"));
-            }
-            if !primary.anime_media_type.is_empty() {
-                metadata_update.extra_tags.push(format!(
-                    "scryer:anime-media-type:{}",
-                    primary.anime_media_type
-                ));
-            }
-            if !primary.status.is_empty() {
-                metadata_update
-                    .extra_tags
-                    .push(format!("scryer:anime-status:{}", primary.status));
-            }
+            metadata_update.anime_facts = scryer_domain::AnimeFacts {
+                mal_score: primary.score.filter(|score| score.is_finite()),
+                media_type: scryer_domain::AnimeMediaType::from_provider(&primary.anime_media_type),
+                status: scryer_domain::AnimeStatus::from_provider(&primary.status),
+            };
         }
         // Whether a community layout exists is read off the bridge this
         // hydration carried, so the Library numbering choice can be offered
@@ -2041,17 +2115,11 @@ impl AppUseCase {
                 .as_ref()
                 .is_some_and(scryer_domain::AnimeNumberingBridge::has_community_layout)
             {
-                metadata_update.extra_tags.push(format!(
-                    "{}{}",
-                    scryer_domain::COMMUNITY_LAYOUT_TAG_PREFIX,
-                    scryer_domain::COMMUNITY_LAYOUT_AVAILABLE
-                ));
-            } else if scryer_domain::title_has_community_layout(&title.tags)
+                metadata_update.community_layout_available = Some(true);
+            } else if title.options.community_layout_available
                 && !self.title_holds_frozen_community_layout(&title.id).await
             {
-                metadata_update
-                    .removed_tag_prefixes
-                    .push(scryer_domain::COMMUNITY_LAYOUT_TAG_PREFIX.to_string());
+                metadata_update.community_layout_available = Some(false);
             }
         }
         let recommendation_external_ids =
@@ -2059,7 +2127,7 @@ impl AppUseCase {
                 title.external_ids.clone(),
                 &metadata_update,
             );
-        let movie_availability_metadata_changed = title.facet == MediaFacet::Movie
+        let movie_availability_metadata_changed = crate::facet_definition(&title.facet).has_release_windows
             && (metadata_update
                 .movie_release_dates
                 .as_ref()
@@ -2090,13 +2158,19 @@ impl AppUseCase {
                     .acquisition
                     .target_cache
                     .mark_title(&updated.id);
+                // The missing-subtitle list sorts by name; hydration reports
+                // no event of its own for a rename.
+                if updated.name != title.name {
+                    self.mark_subtitle_missing_titles(std::slice::from_ref(&updated.id))
+                        .await;
+                }
                 if movie_availability_metadata_changed {
                     self.runtime.acquisition.acquisition_wake.notify_one();
                 }
                 // A settings change may have queued a refresh while this
                 // request was in flight. The metadata write clears retry
                 // state, so restore it after persisting an old-market result.
-                if updated.facet == MediaFacet::Movie
+                if crate::facet_definition(&updated.facet).has_release_windows
                     && let Some(dates) = updated.movie_release_dates.as_ref()
                     && !dates.market.eq_ignore_ascii_case(
                         &self
@@ -2154,8 +2228,11 @@ impl AppUseCase {
         )
         .await;
         if has_episodes {
-            self.write_library_layout_after_hydration(&title, result.anime_numbering_bridge.as_ref())
-                .await;
+            self.write_library_layout_after_hydration(
+                &title,
+                result.anime_numbering_bridge.as_ref(),
+            )
+            .await;
         }
 
         tracing::debug!(
@@ -2514,6 +2591,7 @@ impl AppUseCase {
                 limit: TITLE_MORE_LIKE_THIS_HYDRATION_LIMIT as i32,
                 language: language.clone(),
                 include_unresolved: true,
+                relation: None,
             };
             self.services
                 .library
@@ -2601,8 +2679,11 @@ impl AppUseCase {
 
         let language = crate::normalize_metadata_language_code(language).ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::catalog::METADATA_LANGUAGE_INVALID,
-                format!("metadata language must be one of {}", crate::metadata_language_choices()),
+                crate::CatalogReason::MetadataLanguageInvalid,
+                format!(
+                    "metadata language must be one of {}",
+                    crate::metadata_language_choices()
+                ),
             )
         })?;
 
@@ -2613,7 +2694,7 @@ impl AppUseCase {
                 SETTINGS_SCOPE_SYSTEM,
                 METADATA_LANGUAGE_KEY,
                 None,
-                serde_json::to_string(&language)
+                scryer_codec::json::to_string(&language)
                     .map_err(|error| AppError::Repository(error.to_string()))?,
                 "rehydrate_metadata",
                 Some(actor.id.clone()),
@@ -2784,7 +2865,7 @@ mod numbering_bridge_replacement_tests {
     use futures_util::FutureExt;
     use scryer_domain::{
         AnimeCommunitySeason, AnimeCommunitySeasonRange, AnimeNumberingBridge, MediaFacet,
-        MovieReleaseDates, NewTitle, NumberingBridgeSource, RELEASE_NUMBERING_TAG_PREFIX,
+        MovieReleaseDates, NewTitle, NumberingBridgeSource, ReleaseNumbering,
     };
 
     fn bridge(source: NumberingBridgeSource) -> AnimeNumberingBridge {
@@ -2931,7 +3012,7 @@ mod numbering_bridge_replacement_tests {
             )
             .await
             .expect("store the derived bridge");
-        title.tags = vec![format!("{RELEASE_NUMBERING_TAG_PREFIX}official")];
+        title.options.release_numbering = Some(ReleaseNumbering::Official);
 
         app.replace_numbering_bridge_after_hydration(&title, None, &[])
             .await;
@@ -3018,7 +3099,7 @@ mod numbering_bridge_replacement_tests {
             )
             .await
             .expect("create the anime title");
-        title.tags = vec![format!("{RELEASE_NUMBERING_TAG_PREFIX}dvd")];
+        title.options.release_numbering = Some(ReleaseNumbering::Dvd);
 
         app.replace_numbering_bridge_after_hydration(
             &title,
@@ -3059,7 +3140,7 @@ mod numbering_bridge_replacement_tests {
             )
             .await
             .expect("store the derived bridge");
-        title.tags = vec![format!("{RELEASE_NUMBERING_TAG_PREFIX}alternate")];
+        title.options.release_numbering = Some(ReleaseNumbering::Alternate);
 
         app.replace_numbering_bridge_after_hydration(
             &title,
@@ -3100,7 +3181,7 @@ mod numbering_bridge_replacement_tests {
             .await
             .expect("store the derived bridge");
 
-        title.tags = vec![format!("{RELEASE_NUMBERING_TAG_PREFIX}alternate")];
+        title.options.release_numbering = Some(ReleaseNumbering::Alternate);
         app.reconcile_numbering_bridge_after_setting_change(&title)
             .await;
         assert_eq!(
@@ -3109,7 +3190,7 @@ mod numbering_bridge_replacement_tests {
             "an alternate pin still reads the alternate bridge"
         );
 
-        title.tags = vec![format!("{RELEASE_NUMBERING_TAG_PREFIX}dvd")];
+        title.options.release_numbering = Some(ReleaseNumbering::Dvd);
         app.reconcile_numbering_bridge_after_setting_change(&title)
             .await;
         assert_eq!(
@@ -3128,7 +3209,7 @@ pub(crate) fn library_layout_not_written(title: &Title, error: &AppError) -> App
         "failed to write the community library layout"
     );
     AppError::validation_refused(
-        crate::error_reasons::library::LAYOUT_NOT_WRITTEN,
+        crate::LibraryReason::LayoutNotWritten,
         "the episode layout for this library numbering could not be written; the numbering and the files were left as they are",
     )
 }

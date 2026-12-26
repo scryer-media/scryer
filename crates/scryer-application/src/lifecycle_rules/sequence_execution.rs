@@ -91,12 +91,53 @@ struct SequenceStepIntent {
 
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 struct SequenceSearchRequest {
-    wanted_kind: String,
+    wanted_kind: SequenceWantedKind,
     title_id: String,
     /// The added quality profile the search is for. Absent for the main
     /// quality profile, so its request reads exactly as it always has.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     profile_slot: Option<String>,
+}
+
+/// The wanted kind a stored Search request names. A value that is not one of
+/// the kind's codes is kept as written, so the request's bytes and hash never
+/// change on a round trip.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum SequenceWantedKind {
+    Known(WantedKind),
+    Unrecognized(String),
+}
+
+impl SequenceWantedKind {
+    /// The kind to search for. An unrecognized value is read the lenient way
+    /// wanted kinds have always been read.
+    fn resolve(&self) -> Option<WantedKind> {
+        match self {
+            Self::Known(kind) => Some(*kind),
+            Self::Unrecognized(raw) => WantedKind::parse(raw),
+        }
+    }
+}
+
+impl serde::Serialize for SequenceWantedKind {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Known(kind) => serializer.serialize_str(kind.as_str()),
+            Self::Unrecognized(raw) => serializer.serialize_str(raw),
+        }
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for SequenceWantedKind {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let raw = <std::borrow::Cow<'de, str> as serde::Deserialize>::deserialize(deserializer)?;
+        Ok(
+            match WantedKind::parse(&raw).filter(|kind| kind.as_str() == raw) {
+                Some(kind) => Self::Known(kind),
+                None => Self::Unrecognized(raw.into_owned()),
+            },
+        )
+    }
 }
 
 /// Borrowed inputs shared by every operation in one claimed sequence step.
@@ -1399,7 +1440,7 @@ impl AppUseCase {
                 );
                 self.checkpoint_sequence_step(run).await?;
                 self.update_title_tags(
-                    &scryer_domain::User::system_execution_actor(),
+                    &crate::identity::scryer_caller(),
                     std::slice::from_ref(&title.id),
                     add,
                     remove,
@@ -1435,17 +1476,14 @@ impl AppUseCase {
                         )
                         .await;
                 }
-                let current = title.tags.iter().find_map(|tag| {
-                    tag.strip_prefix(super::facts::QUALITY_PROFILE_TAG_PREFIX)
-                        .map(str::trim)
-                });
+                let current = super::facts::title_quality_profile_id(title);
                 run.before_state_json = serde_json::json!({
                     "schema_version": 1,
                     "quality_profile_id": current,
-                    "title_tags": title.tags,
+                    "title_tags": title.legacy_tag_bag(),
                 })
                 .to_string();
-                if current.is_some_and(|current| {
+                if current.as_deref().is_some_and(|current| {
                     crate::settings::runtime::quality_profile_ids_equal(current, target)
                 }) {
                     run.provenance_json = sequence_step_provenance(
@@ -1461,17 +1499,10 @@ impl AppUseCase {
                         LifecycleActionStepState::AlreadySatisfied,
                     ));
                 }
-                let mut tags: Vec<String> = title
-                    .tags
-                    .iter()
-                    .filter(|tag| !tag.starts_with(super::facts::QUALITY_PROFILE_TAG_PREFIX))
-                    .cloned()
-                    .collect();
-                tags.push(format!(
-                    "{}{}",
-                    super::facts::QUALITY_PROFILE_TAG_PREFIX,
-                    target
-                ));
+                let settings = scryer_domain::TitleSettingsPatch {
+                    quality_profile_id: Some(Some(target.to_string())),
+                    ..Default::default()
+                };
                 run.provenance_json = sequence_step_provenance(
                     candidate,
                     step,
@@ -1483,11 +1514,11 @@ impl AppUseCase {
                 );
                 self.checkpoint_sequence_step(run).await?;
                 self.update_title_metadata(
-                    &scryer_domain::User::system_execution_actor(),
+                    &crate::identity::scryer_caller(),
                     &title.id,
                     None,
                     None,
-                    Some(tags),
+                    Some(settings),
                 )
                 .await?;
                 Ok(SequenceStepResult::Finished(
@@ -1508,7 +1539,8 @@ impl AppUseCase {
                     })
                     .and_then(|profile| completed.get(&profile.id))
                     .and_then(|profile| {
-                        serde_json::from_str::<serde_json::Value>(&profile.provenance_json).ok()
+                        scryer_codec::json::from_str::<serde_json::Value>(&profile.provenance_json)
+                            .ok()
                     })
                     .and_then(|provenance| {
                         provenance
@@ -1530,7 +1562,7 @@ impl AppUseCase {
                 self.dispatch_sequence_search(candidate, step, run).await
             }
             (LifecycleActionStepKind::DeleteTitleAndFiles, LifecycleActionStepParameters::None) => {
-                let actor = scryer_domain::User::system_execution_actor();
+                let actor = crate::identity::scryer_caller();
                 let preview = self
                     .preview_delete_title_files_unpaired(&actor, &title.id)
                     .await?;
@@ -1835,7 +1867,7 @@ impl AppUseCase {
                         );
                         Ok(SequenceStepResult::HeldBecause {
                             reason: execution_reason::TRANSCODE_REFUSED,
-                            cause: Some(cause),
+                            cause: Some(cause.code()),
                         })
                     }
                     Outcome::Held(reason) => Ok(SequenceStepResult::Held(reason)),
@@ -1954,7 +1986,7 @@ impl AppUseCase {
         // The title's own quality profile choice for the key, if it has one,
         // is kept; only whether the title keeps the profile changes.
         self.set_title_profile_slot_override(
-            &scryer_domain::User::system_execution_actor(),
+            &crate::identity::scryer_caller(),
             &title.id,
             crate::TitleProfileSlotOverrideInput {
                 profile_slot: profile.as_str().to_string(),
@@ -2013,7 +2045,7 @@ impl AppUseCase {
                 "enabled": choice.enabled,
                 "quality_profile_id": choice.quality_profile_id,
             })),
-            "title_tags": title.tags,
+            "title_tags": title.legacy_tag_bag(),
         })
         .to_string();
         if crate::settings::runtime::quality_profile_ids_equal(&current, target) {
@@ -2043,7 +2075,7 @@ impl AppUseCase {
         );
         self.checkpoint_sequence_step(run).await?;
         self.set_title_profile_slot_override(
-            &scryer_domain::User::system_execution_actor(),
+            &crate::identity::scryer_caller(),
             &title.id,
             crate::TitleProfileSlotOverrideInput {
                 profile_slot: profile.as_str().to_string(),
@@ -2064,7 +2096,7 @@ impl AppUseCase {
         run: &LifecycleActionStepRun,
         title: &Title,
     ) -> AppResult<bool> {
-        let provenance = serde_json::from_str::<serde_json::Value>(&run.provenance_json)
+        let provenance = scryer_codec::json::from_str::<serde_json::Value>(&run.provenance_json)
             .map_err(|error| AppError::Repository(error.to_string()))?;
         match (&step.kind, &step.parameters) {
             (
@@ -2117,16 +2149,14 @@ impl AppUseCase {
                 LifecycleActionStepParameters::ChangeQualityProfile {
                     target_quality_profile_id,
                 },
-            ) => Ok(title.tags.iter().any(|tag| {
-                tag.strip_prefix(super::facts::QUALITY_PROFILE_TAG_PREFIX)
-                    .map(str::trim)
-                    .is_some_and(|current| {
-                        crate::settings::runtime::quality_profile_ids_equal(
-                            current,
-                            target_quality_profile_id,
-                        )
-                    })
-            })),
+            ) => Ok(
+                super::facts::title_quality_profile_id(title).is_some_and(|current| {
+                    crate::settings::runtime::quality_profile_ids_equal(
+                        &current,
+                        target_quality_profile_id,
+                    )
+                }),
+            ),
             (LifecycleActionStepKind::Monitor, LifecycleActionStepParameters::None) => {
                 self.lifecycle_monitoring_is_confirmed(candidate, title)
                     .await
@@ -2214,26 +2244,26 @@ impl AppUseCase {
                     .services
                     .library
                     .media_files
-                    .list_media_files_for_title(&candidate.title_id)
+                    .list_media_file_summaries_for_title(&candidate.title_id)
                     .await?
                     .iter()
                     .any(|file| file.profile_slot == profile);
                 let request = SequenceSearchRequest {
-                    wanted_kind: if has_file {
-                        WantedKind::CutoffUpgrade.as_str().to_string()
+                    wanted_kind: SequenceWantedKind::Known(if has_file {
+                        WantedKind::CutoffUpgrade
                     } else {
-                        WantedKind::Missing.as_str().to_string()
-                    },
+                        WantedKind::Missing
+                    }),
                     title_id: candidate.title_id.clone(),
                     profile_slot: added_profile.clone(),
                 };
                 intent.search_request = Some(request.clone());
-                run.intent_json = serde_json::to_string(&intent)
+                run.intent_json = scryer_codec::json::to_string(&intent)
                     .map_err(|error| AppError::Repository(error.to_string()))?;
                 request
             }
         };
-        let wanted_kind = WantedKind::parse(&request_intent.wanted_kind).ok_or_else(|| {
+        let wanted_kind = request_intent.wanted_kind.resolve().ok_or_else(|| {
             AppError::Repository("lifecycle Search request has an invalid wanted kind".to_string())
         })?;
         if request_intent.title_id != candidate.title_id {
@@ -2246,13 +2276,8 @@ impl AppUseCase {
                 "lifecycle Search request targets a different quality profile".to_string(),
             ));
         }
-        let request_hash = blake3::hash(
-            serde_json::to_vec(&request_intent)
-                .map_err(|error| AppError::Repository(error.to_string()))?
-                .as_slice(),
-        )
-        .to_hex()
-        .to_string();
+        let request_hash = sequence_search_request_hash(&request_intent)
+            .map_err(|error| AppError::Repository(error.to_string()))?;
         let receipts = self
             .services
             .customization
@@ -2372,7 +2397,7 @@ impl AppUseCase {
         };
         let receipt = match self
             .start_lifecycle_acquisition_search_job(
-                &scryer_domain::User::system_execution_actor(),
+                &crate::identity::scryer_caller(),
                 request,
                 receipt,
             )
@@ -2739,19 +2764,21 @@ impl AppUseCase {
             .lifecycle_deletion_checkpoint_for_step(candidate, Some(&step.id))
             .await?;
         let mut deletion_run = if saved_checkpoint.is_some() {
-            let saved_run_id = serde_json::from_str::<serde_json::Value>(&run.target_identity_json)
-                .ok()
-                .and_then(|target| {
-                    target
-                        .get("scoped_deletion_action_run_id")
-                        .and_then(serde_json::Value::as_str)
-                        .map(str::to_string)
-                })
-                .ok_or_else(|| {
-                    AppError::Repository(
-                        "sequence deletion checkpoint lacks its action-run identity".to_string(),
-                    )
-                })?;
+            let saved_run_id =
+                scryer_codec::json::from_str::<serde_json::Value>(&run.target_identity_json)
+                    .ok()
+                    .and_then(|target| {
+                        target
+                            .get("scoped_deletion_action_run_id")
+                            .and_then(serde_json::Value::as_str)
+                            .map(str::to_string)
+                    })
+                    .ok_or_else(|| {
+                        AppError::Repository(
+                            "sequence deletion checkpoint lacks its action-run identity"
+                                .to_string(),
+                        )
+                    })?;
             let existing = self
                 .services
                 .customization
@@ -2906,7 +2933,7 @@ impl AppUseCase {
 }
 
 fn sequence_target_with(run: &LifecycleActionStepRun, detail: serde_json::Value) -> String {
-    let mut target = serde_json::from_str::<serde_json::Value>(&run.target_identity_json)
+    let mut target = scryer_codec::json::from_str::<serde_json::Value>(&run.target_identity_json)
         .unwrap_or_else(|_| serde_json::json!({"schema_version": 1}));
     if let (Some(target), Some(detail)) = (target.as_object_mut(), detail.as_object()) {
         target.extend(detail.clone());
@@ -2915,7 +2942,7 @@ fn sequence_target_with(run: &LifecycleActionStepRun, detail: serde_json::Value)
 }
 
 fn terminal_title_absence_is_proven(run: &LifecycleActionStepRun) -> bool {
-    serde_json::from_str::<serde_json::Value>(&run.target_identity_json)
+    scryer_codec::json::from_str::<serde_json::Value>(&run.target_identity_json)
         .ok()
         .and_then(|target| {
             target
@@ -2925,7 +2952,7 @@ fn terminal_title_absence_is_proven(run: &LifecycleActionStepRun) -> bool {
                 .map(|_| ())
         })
         .is_some()
-        && serde_json::from_str::<serde_json::Value>(&run.provenance_json)
+        && scryer_codec::json::from_str::<serde_json::Value>(&run.provenance_json)
             .ok()
             .is_some_and(|provenance| {
                 provenance
@@ -2946,7 +2973,8 @@ fn sequence_step_before_state_holds(
     run: &LifecycleActionStepRun,
     title: &Title,
 ) -> bool {
-    let Ok(before) = serde_json::from_str::<serde_json::Value>(&run.before_state_json) else {
+    let Ok(before) = scryer_codec::json::from_str::<serde_json::Value>(&run.before_state_json)
+    else {
         return false;
     };
     match (&step.kind, &step.parameters) {
@@ -2977,14 +3005,7 @@ fn sequence_step_before_state_holds(
                     .map(serde_json::Value::as_str)
                     .collect::<Option<Vec<_>>>()
             })
-            .is_some_and(|tags| {
-                title.tags.len() == tags.len()
-                    && title
-                        .tags
-                        .iter()
-                        .zip(tags)
-                        .all(|(current, saved)| current == saved)
-            }),
+            .is_some_and(|saved| title_matches_saved_tag_bag(title, &saved)),
         (LifecycleActionStepKind::Monitor, LifecycleActionStepParameters::None)
             if candidate.subject_kind == "title"
                 && candidate.subject_id == candidate.title_id
@@ -3070,7 +3091,8 @@ fn unmonitor_before_state_matches_input(
     input: &scryer_rules::lifecycle::LifecycleInput,
 ) -> bool {
     use scryer_rules::lifecycle::Observation;
-    let Ok(before) = serde_json::from_str::<serde_json::Value>(&run.before_state_json) else {
+    let Ok(before) = scryer_codec::json::from_str::<serde_json::Value>(&run.before_state_json)
+    else {
         return false;
     };
     let Some(before_monitored) = before
@@ -3119,7 +3141,8 @@ fn sequence_step_run(
         subject_id: candidate.subject_id.clone(),
         sequence_content_hash: sequence_hash.to_string(),
         step_kind: step.kind.as_wire_str().to_string(),
-        intent_json: serde_json::to_string(&SequenceStepIntent {
+        // Decoded later, never compared as text; the content hash is its own field.
+        intent_json: scryer_codec::json::to_string(&SequenceStepIntent {
             step: step.clone(),
             search_request: None,
         })
@@ -3128,7 +3151,7 @@ fn sequence_step_run(
             "schema_version": 1,
             "facts_monitored": title.monitored,
             "monitoring_changed": false,
-            "title_tags": title.tags,
+            "title_tags": title.legacy_tag_bag(),
         })
         .to_string(),
         target_identity_json: serde_json::json!({
@@ -3162,7 +3185,7 @@ fn sequence_step_run(
 /// How many subtitle searches an earlier attempt of a fetch-subtitles step
 /// recorded starting, if it got that far.
 fn subtitle_searches_already_started(run: &LifecycleActionStepRun) -> Option<u64> {
-    serde_json::from_str::<serde_json::Value>(&run.provenance_json)
+    scryer_codec::json::from_str::<serde_json::Value>(&run.provenance_json)
         .ok()?
         .get("searches_started")?
         .as_u64()
@@ -3217,11 +3240,12 @@ pub(super) fn persisted_sequence_step_is_compatible(
     {
         return false;
     }
-    let target = match serde_json::from_str::<serde_json::Value>(&run.target_identity_json) {
+    let target = match scryer_codec::json::from_str::<serde_json::Value>(&run.target_identity_json)
+    {
         Ok(target) => target,
         Err(_) => return false,
     };
-    let provenance = match serde_json::from_str::<serde_json::Value>(&run.provenance_json) {
+    let provenance = match scryer_codec::json::from_str::<serde_json::Value>(&run.provenance_json) {
         Ok(provenance) => provenance,
         Err(_) => return false,
     };
@@ -3271,9 +3295,23 @@ pub(super) fn persisted_sequence_step_is_compatible(
         && provenance_matches("step_kind", step.kind.as_wire_str())
 }
 
+/// The hash a Search step's job receipts are keyed by: the request it made.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "hashed and stored with each receipt; the bytes are pinned by a golden test"
+)]
+fn sequence_search_request_hash(
+    request: &SequenceSearchRequest,
+) -> Result<String, crate::helpers::IdentityEncodeError> {
+    // serde_json on purpose: hashed and stored with each receipt; the bytes are
+    // pinned by a golden test.
+    let bytes = serde_json::to_vec(request)?;
+    Ok(blake3::hash(&bytes).to_hex().to_string())
+}
+
 fn sequence_step_intent(intent_json: &str) -> Option<SequenceStepIntent> {
-    serde_json::from_str(intent_json).ok().or_else(|| {
-        serde_json::from_str::<LifecycleActionStep>(intent_json)
+    scryer_codec::json::from_str(intent_json).ok().or_else(|| {
+        scryer_codec::json::from_str::<LifecycleActionStep>(intent_json)
             .ok()
             .map(|step| SequenceStepIntent {
                 step,
@@ -3310,4 +3348,100 @@ fn sequence_terminal_membership(
         created_at: Utc::now(),
         released_at: None,
     })
+}
+
+/// Whether `title` still holds what a before-state's saved tag bag says, by
+/// meaning: the same labels in the same order and the same settings, however
+/// the bag spelled them. Anime facts are hydrated, not chosen, and are left
+/// out.
+fn title_matches_saved_tag_bag(title: &scryer_domain::Title, saved: &[&str]) -> bool {
+    let saved = saved
+        .iter()
+        .map(|tag| (*tag).to_owned())
+        .collect::<Vec<_>>();
+    let parsed =
+        scryer_domain::parse_title_tag_bag(&saved, scryer_domain::TitleTagBagSource::Stored);
+    parsed.labels == title.tags && parsed.options == title.options
+}
+
+#[cfg(test)]
+mod request_hash_golden_tests {
+    use super::{SequenceSearchRequest, SequenceWantedKind, sequence_search_request_hash};
+    use crate::WantedKind;
+
+    /// Pins the bytes and hash of a Search step's request. Receipts already
+    /// stored are keyed by this hash; a change to either side strands them.
+    #[test]
+    fn request_hash_is_pinned_with_and_without_a_profile_slot() {
+        let main = SequenceSearchRequest {
+            wanted_kind: SequenceWantedKind::Known(WantedKind::Missing),
+            title_id: "title-0001".to_string(),
+            profile_slot: None,
+        };
+        assert_eq!(
+            String::from_utf8(serde_json::to_vec(&main).unwrap()).unwrap(),
+            r#"{"wanted_kind":"missing","title_id":"title-0001"}"#
+        );
+        assert_eq!(
+            sequence_search_request_hash(&main).unwrap(),
+            "43c8c42a8f5a8a25fb053272965fc12678a70a5e58a58012d573a1367aab670c"
+        );
+
+        let added = SequenceSearchRequest {
+            wanted_kind: SequenceWantedKind::Known(WantedKind::CutoffUpgrade),
+            title_id: "title-0001".to_string(),
+            profile_slot: Some("slot-4k".to_string()),
+        };
+        assert_eq!(
+            String::from_utf8(serde_json::to_vec(&added).unwrap()).unwrap(),
+            r#"{"wanted_kind":"cutoff_upgrade","title_id":"title-0001","profile_slot":"slot-4k"}"#
+        );
+        assert_eq!(
+            sequence_search_request_hash(&added).unwrap(),
+            "120b85eb80bcc4cabbe2ffc664f49f54a82b242136ea4c0ed2e4184b50924df8"
+        );
+    }
+
+    /// Stored requests read into the typed kind and write back to the bytes
+    /// they were stored with, a value outside the kind's codes included.
+    #[test]
+    fn stored_requests_keep_their_bytes() {
+        for (stored, kind) in [
+            (
+                r#"{"wanted_kind":"missing","title_id":"title-0001"}"#,
+                Some(WantedKind::Missing),
+            ),
+            (
+                r#"{"wanted_kind":"cutoff_upgrade","title_id":"title-0001","profile_slot":"slot-4k"}"#,
+                Some(WantedKind::CutoffUpgrade),
+            ),
+            (
+                r#"{"wanted_kind":"awaiting_availability","title_id":"title-0001"}"#,
+                Some(WantedKind::AwaitingAvailability),
+            ),
+            (
+                r#"{"wanted_kind":" Missing","title_id":"title-0001"}"#,
+                Some(WantedKind::Missing),
+            ),
+            (
+                r#"{"wanted_kind":"sideways","title_id":"title-0001"}"#,
+                None,
+            ),
+        ] {
+            let request: SequenceSearchRequest =
+                scryer_codec::json::from_str(stored).expect(stored);
+            assert_eq!(request.wanted_kind.resolve(), kind, "{stored}");
+            assert_eq!(
+                String::from_utf8(serde_json::to_vec(&request).unwrap()).unwrap(),
+                stored
+            );
+        }
+        let lenient: SequenceSearchRequest =
+            scryer_codec::json::from_str(r#"{"wanted_kind":" Missing","title_id":"t"}"#)
+                .expect("lenient");
+        assert_eq!(
+            lenient.wanted_kind,
+            SequenceWantedKind::Unrecognized(" Missing".to_owned())
+        );
+    }
 }

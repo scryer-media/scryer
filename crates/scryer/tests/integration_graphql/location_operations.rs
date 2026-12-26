@@ -1317,6 +1317,7 @@ fn location_outsider() -> User {
             actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
             login_status: Default::default(),
             loaded: true,
+            caller: Default::default(),
         },
     }
 }
@@ -1338,6 +1339,7 @@ fn manage_one_library_actor(library_id: &str) -> User {
             actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
             login_status: Default::default(),
             loaded: true,
+            caller: Default::default(),
         },
     }
 }
@@ -2385,7 +2387,7 @@ async fn graphql_conflict_resolution_requires_both_import_and_title_permissions(
         display_name: "Guarded Conflict".to_string(),
         query: "Guarded Conflict".to_string(),
         year_hint: None,
-        reason_code: scryer_application::location::conflicts::PENDING_REASON.to_string(),
+        reason_code: scryer_application::location::conflicts::PENDING_REASON.into(),
         error_message: None,
         search_attempts: Vec::new(),
         size_bytes: None,

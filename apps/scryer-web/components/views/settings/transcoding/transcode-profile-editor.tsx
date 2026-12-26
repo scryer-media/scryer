@@ -301,7 +301,7 @@ function FactsBlock({
         {title}
       </div>
       <div className="border-t border-[var(--scry-border3)] p-4">
-        <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
+        <dl className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
           {facts.map(([term, value]) => (
             <div key={term} className="min-w-0 space-y-1">
               <dt className="text-xs text-muted-foreground">{term}</dt>
@@ -623,13 +623,15 @@ export function TranscodeProfileEditor({
           </p>
         ) : null}
       </div>
-      <div className={cn(SECTION_FOOTER_CLASS, "flex justify-end gap-2")}>
+      <div
+        className={cn(SECTION_FOOTER_CLASS, "flex flex-wrap justify-end gap-2")}
+      >
         {encode && canManageSystem ? (
           <Button
             id={id("compare")}
             type="button"
             variant="outline"
-            className="mr-auto"
+            className="mr-auto max-sm:w-full"
             disabled={saving}
             onClick={() => setComparing(true)}
           >

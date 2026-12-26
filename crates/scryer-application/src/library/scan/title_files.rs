@@ -387,36 +387,6 @@ pub(super) fn resolve_target_episodes_from_lookup(
     episodes
 }
 
-const SEASON_FOLDER_TAG_PREFIX: &str = "scryer:season-folder:";
-
-fn set_structured_title_tag(tags: &mut Vec<String>, prefix: &str, value: Option<&str>) {
-    tags.retain(|tag| !tag.starts_with(prefix));
-    let Some(value) = value else {
-        return;
-    };
-    let normalized = value.trim();
-    if normalized.is_empty() {
-        return;
-    }
-    tags.push(format!("{prefix}{normalized}"));
-}
-
-pub(super) fn merge_title_scan_option_tags(
-    mut tags: Vec<String>,
-    use_season_folders: bool,
-) -> Vec<String> {
-    set_structured_title_tag(
-        &mut tags,
-        SEASON_FOLDER_TAG_PREFIX,
-        Some(if use_season_folders {
-            "enabled"
-        } else {
-            "disabled"
-        }),
-    );
-    tags
-}
-
 fn normalize_layout_component(name: &str) -> String {
     let mut normalized = String::with_capacity(name.len());
     let mut prev_sep = false;
@@ -591,6 +561,7 @@ mod tests {
         TitleMediaFile {
             analysis_details: Default::default(),
             analysis_attempt: None,
+            analysis_attempt_of_this_source: false,
             id: "file-1".into(),
             title_id: "title-1".into(),
             episode_id: Some("episode-1".into()),

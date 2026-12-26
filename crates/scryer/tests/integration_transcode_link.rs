@@ -14,6 +14,11 @@ mod common;
 #[path = "transcode_link/disc_e2e.rs"]
 mod disc_e2e;
 
+/// A whole-disc read that ends early and goes on, over the real link and the
+/// real queue.
+#[path = "transcode_link/resumed_disc_read.rs"]
+mod resumed_disc_read;
+
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -82,6 +87,7 @@ fn facts() -> HelloFacts {
 fn status(rev: u64, health: Vec<Problem>) -> Status {
     Status {
         checkin_rev: rev,
+        jobs: Vec::new(),
         uptime_s: 1,
         memory_available_bytes: Some(1 << 32),
         scratch: ScratchStatus {
@@ -89,6 +95,7 @@ fn status(rev: u64, health: Vec<Problem>) -> Status {
             free_bytes: Some(1 << 39),
             below_floor: false,
             spill_bytes: 0,
+            kept_bytes: 0,
             write_test: Some(WriteTest {
                 age_s: 1,
                 failure: None,
@@ -267,6 +274,9 @@ fn check_in() -> CheckIn {
         status: status(1, Vec::new()),
         pass_fields: every_pass_field(),
         trials: false,
+        optical: None,
+        optical_off: false,
+        key_files_held: None,
     }
 }
 
@@ -513,7 +523,7 @@ async fn a_worker_enrols_reports_reconnects_and_is_cut_off_when_revoked() {
     let view = listed(&ctx, &admin, &worker).await;
     assert_eq!(
         view.worker.check_in.expect("checked in").health_problems,
-        vec![ProblemCode::ScratchBelowFloor.code().to_string()]
+        vec![ProblemCode::ScratchBelowFloor]
     );
 
     let batch = Batch {
@@ -749,7 +759,10 @@ async fn a_worker_scryer_starts_is_served_only_on_its_own_stream_and_its_name_is
     let other = Identity::generate();
     let (linked, served) = start_with(&ctx, &pin, &seat, &other).await;
     assert_eq!(linked, Err(ErrorKind::WorkerUnknown));
-    assert_eq!(served.as_deref(), Some(started_refusal::KEY_MISMATCH));
+    assert_eq!(
+        served.as_deref(),
+        Some(started_refusal::StartedWorkerReason::KeyMismatch.code())
+    );
     assert_eq!(
         start_with(&ctx, &pin, &seat, &me).await.0,
         Ok(()),
@@ -775,7 +788,7 @@ async fn a_worker_scryer_starts_is_served_only_on_its_own_stream_and_its_name_is
             .expect_err(name);
         assert_eq!(
             error.validation_reason(),
-            Some(worker_refusal::NAME_RESERVED),
+            Some(worker_refusal::WorkerReason::NameReserved.code()),
             "{name}"
         );
     }
@@ -1004,6 +1017,8 @@ async fn seed_source_with(
     let title_id = format!("title-{name}");
     ctx.titles
         .create(Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: title_id.clone(),
             name: format!("Synthetic Film {name}"),
             facet: MediaFacet::Movie,
@@ -1056,10 +1071,12 @@ async fn seed_source_with(
         })
         .await
         .expect("media file stored");
-    let analysis: MediaFileAnalysis = serde_json::from_value(serde_json::json!({
+    let mut analysis: MediaFileAnalysis = serde_json::from_value(serde_json::json!({
         "details": details,
     }))
     .expect("an analysis");
+    // No later revision outdates it, so the synthetic source is not read.
+    analysis.details.revision = i32::MAX.unsigned_abs();
     ctx.media_files
         .update_media_file_analysis(&file_id, analysis)
         .await
@@ -1152,6 +1169,7 @@ async fn upload(
         at = end;
     }
     let finish = UploadFinish {
+        blake3: None,
         size: bytes.len() as u64,
         crc: crc64(bytes),
     };
@@ -1179,7 +1197,15 @@ fn report_from(end: PassEnd, source: Option<SourceUse>) -> Vec<u8> {
 /// A pass report that also says how many attachments the side piece holds.
 fn report_with(end: PassEnd, source: Option<SourceUse>, attachments: Option<u32>) -> Vec<u8> {
     PassReport {
+        phases: Vec::new(),
+        title: None,
+        menu_clips: None,
+        menu_pages: None,
+        reader: None,
+        tried: Vec::new(),
+        unreadable: Vec::new(),
         end,
+        evidence: None,
         detail: "synthetic pass".to_string(),
         exit_code: Some(0),
         wall_ms: 1,
@@ -1193,6 +1219,16 @@ fn report_with(end: PassEnd, source: Option<SourceUse>, attachments: Option<u32>
         attachments,
         ran: None,
         fault: None,
+        hashes_unverified: false,
+        carried: None,
+        fields: None,
+        title_scan: None,
+        menu_text: None,
+        titles: Vec::new(),
+        read_cause: None,
+        navigation_fault: None,
+        kept: None,
+        accepted: Vec::new(),
     }
     .encode()
     .expect("report")
@@ -1852,9 +1888,9 @@ async fn an_eight_bit_source_raised_to_ten_goes_only_to_a_worker_that_reads_the_
                 .and_then(|waiting| waiting.waiting_for);
             held.state == TranscodeJobState::Queued
                 && held.job_run_id.is_none()
-                && waiting.as_deref()
+                && waiting
                     == Some(
-                        scryer_application::transcoding::jobs::refusal::WAITING_FOR_NEWER_WORKER,
+                        scryer_application::transcoding::jobs::refusal::JobReason::WaitingForNewerWorker.into(),
                     )
         }
     })
@@ -2114,6 +2150,27 @@ fn ssh_host_files(dir: &Path) -> (PathBuf, PathBuf, PathBuf, PathBuf) {
         ),
     );
     (scratch, ffmpeg, worker, hold)
+}
+
+/// The managed worker Scryer starts as its own worker, in `dir`: the real
+/// worker, run by this test binary's [`ssh_worker_entry`] with the arguments
+/// Scryer gives it. Scryer starts it with a cleared environment, so the
+/// script sets what the entry reads itself.
+#[cfg(unix)]
+pub(crate) fn local_worker_script(dir: &std::path::Path) -> std::path::PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let me = std::env::current_exe().expect("this test binary");
+    let worker = dir.join("scryer-transcode-worker-local");
+    std::fs::write(
+        &worker,
+        format!(
+            "#!/bin/sh\nexec 3>&1 1>&2\n{SSH_WORKER_ARGS_ENV}=\"$*\" exec '{}' --exact ssh_worker_entry --nocapture --test-threads 1\n",
+            me.display()
+        ),
+    )
+    .expect("script written");
+    std::fs::set_permissions(&worker, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+    worker
 }
 
 /// The worker an SSH host runs, as its host shows it.
@@ -2524,8 +2581,9 @@ async fn a_worker_with_a_new_key_waits_for_a_reset_and_then_links() {
         ctx.app
             .transcode_ssh_host_worker_state(&host)
             .last_exit_reason
-            .as_deref()
-            == Some(started_refusal::KEY_MISMATCH)
+            .as_ref()
+            .map(|reason| reason.code())
+            == Some(started_refusal::StartedWorkerReason::KeyMismatch.code())
     })
     .await;
     let starts = rig.starts();
@@ -2607,8 +2665,8 @@ async fn a_worker_the_host_cannot_run_ends_with_why() {
         .expect("the shell runs")
         .code();
     let expected = match shell_status {
-        Some(127) => ssh_worker_refusal::NOT_FOUND,
-        Some(126) => ssh_worker_refusal::NOT_EXECUTABLE,
+        Some(127) => ssh_worker_refusal::SshWorkerReason::NotFound.code(),
+        Some(126) => ssh_worker_refusal::SshWorkerReason::NotExecutable.code(),
         other => panic!("unexpected shell status {other:?}"),
     };
     let host = rig.host(&missing).await;
@@ -2616,7 +2674,8 @@ async fn a_worker_the_host_cannot_run_ends_with_why() {
         ctx.app
             .transcode_ssh_host_worker_state(&host)
             .last_exit_reason
-            .as_deref()
+            .as_ref()
+            .map(|reason| reason.code())
             == Some(expected)
     })
     .await;
@@ -2632,15 +2691,17 @@ async fn a_worker_the_host_cannot_run_ends_with_why() {
         ctx.app
             .transcode_ssh_host_worker_state(&host)
             .last_exit_reason
-            .as_deref()
-            == Some(ssh_worker_refusal::NOT_EXECUTABLE)
+            .as_ref()
+            .map(|reason| reason.code())
+            == Some(ssh_worker_refusal::SshWorkerReason::NotExecutable.code())
     })
     .await;
     rig.finish().await;
 }
 
-// "Transcode on this machine": Scryer starts its own executable as a
-// transcode worker, with the link on the child's standard streams.
+// "Transcode on this machine": Scryer starts the managed worker as a child,
+// with the link on the child's standard streams. Here the managed worker is
+// [`local_worker_script`], which runs the real worker.
 
 /// Scryer's own worker as listed, once it has a record.
 #[cfg(unix)]
@@ -2659,7 +2720,7 @@ async fn local_worker(
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn scryer_runs_its_own_worker_while_transcoding_on_this_machine_is_on() {
     use scryer_application::transcoding::local_ffmpeg::LOCAL_EXECUTOR_ID;
-    use scryer_application::transcoding::local_ffmpeg::ManagedFfmpeg;
+    use scryer_application::transcoding::local_ffmpeg::ManagedBinary;
     use scryer_application::transcoding::local_worker::local_worker_scratch;
     use scryer_interface_transcode_link::command::{TrialEnd, TrialSpec};
 
@@ -2703,7 +2764,9 @@ async fn scryer_runs_its_own_worker_while_transcoding_on_this_machine_is_on() {
 
     // Installed, then switched on: the worker starts and checks in under
     // the local id.
-    ctx.managed_ffmpeg.set_active_ffmpeg(Some(ffmpeg.clone()));
+    ctx.managed_worker
+        .set_active(Some(local_worker_script(tools.path())));
+    ctx.managed_ffmpeg.set_active(Some(ffmpeg.clone()));
     let mut changed = ctx.app.subscribe_local_transcode_worker();
     changed.borrow_and_update();
     ctx.app
@@ -2729,7 +2792,7 @@ async fn scryer_runs_its_own_worker_while_transcoding_on_this_machine_is_on() {
         .transcode_local_worker(&admin)
         .await
         .expect("the local worker reads");
-    assert_eq!(status.last_exit_reason, None, "no process ended yet");
+    assert_eq!(status.last_exit, None, "no process ended yet");
     assert_eq!(status.restarting_at, None, "it is not waiting to start");
     let listed: Vec<String> = ctx
         .app
@@ -2809,7 +2872,7 @@ async fn scryer_runs_its_own_worker_while_transcoding_on_this_machine_is_on() {
         audio_arguments: None,
     };
     let cancelled =
-        Some(scryer_application::transcode_profiles::arguments_test::refusal::CANCELLED);
+        Some(scryer_application::transcode_profiles::arguments_test::refusal::ArgumentsTestReason::Cancelled.code());
 
     // One cancel sent right behind the test stops it. The two run together,
     // the test first, as two requests do.
@@ -2828,7 +2891,10 @@ async fn scryer_runs_its_own_worker_while_transcoding_on_this_machine_is_on() {
     );
     let stopped = stopped.expect("a stopped test is a result");
     assert!(!stopped.passed);
-    assert_eq!(stopped.reason.as_deref(), cancelled);
+    assert_eq!(
+        stopped.reason.as_ref().map(|reason| reason.code()),
+        cancelled
+    );
     // Should the test have reached its worker first, its note goes, so the
     // next one is read from its own run.
     let _ = std::fs::remove_file(&encoding);
@@ -2863,7 +2929,10 @@ async fn scryer_runs_its_own_worker_while_transcoding_on_this_machine_is_on() {
         .expect("the test's task ends")
         .expect("a stopped test is a result");
     assert!(!stopped.passed);
-    assert_eq!(stopped.reason.as_deref(), cancelled);
+    assert_eq!(
+        stopped.reason.as_ref().map(|reason| reason.code()),
+        cancelled
+    );
     assert!(
         !ctx.app
             .cancel_transcode_arguments_test(&admin)
@@ -2941,7 +3010,7 @@ async fn scryer_runs_its_own_worker_while_transcoding_on_this_machine_is_on() {
         .expect("stand-in")
         .replace("ffmpeg version 8.1.1", "ffmpeg version 8.1.2");
     std::fs::write(&moved, body).expect("stand-in written");
-    ctx.managed_ffmpeg.set_active_ffmpeg(Some(moved));
+    ctx.managed_ffmpeg.set_active(Some(moved));
     ctx.app
         .set_transcode_local_ffmpeg_enabled(&admin, true)
         .await
@@ -2952,7 +3021,7 @@ async fn scryer_runs_its_own_worker_while_transcoding_on_this_machine_is_on() {
         .transcode_local_worker(&admin)
         .await
         .expect("the local worker reads");
-    assert_eq!(status.last_exit_reason, None, "no worker ended on its own");
+    assert_eq!(status.last_exit, None, "no worker ended on its own");
     assert_eq!(status.restarting_at, None);
 
     // Scryer's shutdown stops it and waits for it to end.
@@ -2976,7 +3045,7 @@ async fn a_comparison_runs_on_scryers_own_worker_and_the_next_one_replaces_it() 
     use scryer_application::transcoding::compare::{
         CompareHalf, ComparisonRequest, ComparisonState,
     };
-    use scryer_application::transcoding::local_ffmpeg::ManagedFfmpeg;
+    use scryer_application::transcoding::local_ffmpeg::ManagedBinary;
 
     let ctx = TestContext::new().await;
     ctx.settings_store
@@ -3029,7 +3098,9 @@ async fn a_comparison_runs_on_scryers_own_worker_and_the_next_one_replaces_it() 
             "  E  matroska        Matroska\\n  E  mp4             MP4\\n",
         );
     std::fs::write(&ffmpeg, body).expect("stand-in written");
-    ctx.managed_ffmpeg.set_active_ffmpeg(Some(ffmpeg.clone()));
+    ctx.managed_worker
+        .set_active(Some(local_worker_script(tools.path())));
+    ctx.managed_ffmpeg.set_active(Some(ffmpeg.clone()));
     ctx.app
         .set_transcode_local_ffmpeg_enabled(&admin, true)
         .await
@@ -3140,7 +3211,7 @@ async fn a_comparison_runs_on_scryers_own_worker_and_the_next_one_replaces_it() 
         .expect_err("refused");
     assert_eq!(
         refused.validation_reason(),
-        Some(refusal::START_OUT_OF_RANGE)
+        Some(refusal::ArgumentsTestReason::StartOutOfRange.code())
     );
     assert_eq!(
         ctx.app

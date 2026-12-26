@@ -5,6 +5,11 @@ use super::*;
 #[derive(Default)]
 pub(super) struct MockUserRepo {
     pub(super) store: Arc<Mutex<Vec<User>>>,
+    /// Each user's own permission set, as the access store keeps it.
+    pub(super) permission_sets: Arc<Mutex<HashMap<String, scryer_domain::PermissionSet>>>,
+    /// How many times each user's permissions were read: one per
+    /// authorization load.
+    pub(super) permission_reads: Arc<std::sync::Mutex<HashMap<String, usize>>>,
     pub(super) auth_session_versions: Arc<Mutex<HashMap<String, String>>>,
     pub(super) get_by_id_calls: Arc<AtomicUsize>,
     pub(super) list_all_calls: Arc<AtomicUsize>,
@@ -124,7 +129,7 @@ impl FileImporter for CopyingFileImporter {
                         "import destination appeared with different content: {}",
                         dest.display()
                     ),
-                    reason: crate::error_reasons::import::DESTINATION_CONTENT_DIFFERS,
+                    reason: crate::ImportReason::DestinationContentDiffers.code(),
                     facts: Vec::new(),
                 });
             }
@@ -345,9 +350,10 @@ pub(crate) struct MockMediaFileRepo {
     /// `store`), the way the real store changes only `file_episode_map`, so
     /// an election's losing file keeps this role.
     pub(super) title_roles: Arc<Mutex<std::collections::HashMap<String, crate::MediaFileRole>>>,
-    /// Return episode-scoped file rows with no `episode_id`, as the SQL
-    /// store projects them (`NULL AS episode_id`): the links are only in
-    /// `episode_ids`. Off by default for fixtures written before this switch.
+    /// Return episode-scoped file rows, and a file read by id, with no
+    /// `episode_id`, as the SQL store projects them (`NULL AS episode_id`):
+    /// the links are only in `episode_ids` and the file's link rows. Off by
+    /// default for fixtures written before this switch.
     pub(super) scoped_rows_without_episode_id: bool,
     /// Stands in for a store failure while writing several file paths at once.
     pub(super) grouped_path_write_error: Arc<Mutex<Option<String>>>,
@@ -433,6 +439,7 @@ fn mock_media_file(id: String, input: &InsertMediaFileInput) -> TitleMediaFile {
     TitleMediaFile {
         analysis_details: Default::default(),
         analysis_attempt: None,
+        analysis_attempt_of_this_source: false,
         id,
         title_id: input.title_id.clone(),
         episode_id: None,
@@ -1163,8 +1170,8 @@ impl MediaFileRepository for MockMediaFileRepo {
         expected: &TitleMediaFile,
         analysis: &MediaFileAnalysis,
     ) -> AppResult<bool> {
-        let rows = self.store.lock().await;
-        let Some(entry) = rows.iter().find(|row| row.id == expected.id) else {
+        let mut rows = self.store.lock().await;
+        let Some(entry) = rows.iter_mut().find(|row| row.id == expected.id) else {
             return Ok(false);
         };
         if entry.title_id != expected.title_id
@@ -1176,6 +1183,15 @@ impl MediaFileRepository for MockMediaFileRepo {
         {
             return Ok(false);
         }
+        entry.analysis_attempt = Some(scryer_media_types::AnalysisAttempt {
+            revision: analysis.details.revision,
+            attempted_at: Utc::now().to_rfc3339(),
+            succeeded: false,
+            report: analysis.details.report.clone(),
+            disc: None,
+        });
+        entry.analysis_attempt_of_this_source = true;
+        drop(rows);
         self.analysis_attempts
             .lock()
             .await
@@ -1438,7 +1454,16 @@ impl MediaFileRepository for MockMediaFileRepo {
         if let Some(hook) = self.before_file_id_read.lock().unwrap().as_ref() {
             hook(file_id, &mut store);
         }
-        Ok(store.iter().find(|entry| entry.id == file_id).cloned())
+        Ok(store
+            .iter()
+            .find(|entry| entry.id == file_id)
+            .map(|entry| TitleMediaFile {
+                episode_id: match self.scoped_rows_without_episode_id {
+                    true => None,
+                    false => entry.episode_id.clone(),
+                },
+                ..entry.clone()
+            }))
     }
 
     async fn get_media_file_by_path(&self, file_path: &str) -> AppResult<Option<TitleMediaFile>> {
@@ -1656,6 +1681,20 @@ impl crate::ImportArtifactRepository for RecordingImportArtifactRepo {
     }
 }
 
+/// An import's earlier read: its job, what it copied and where the disc is.
+pub(super) type EarlierRead = (
+    String,
+    scryer_domain::OpticalCopyMode,
+    scryer_domain::OpticalPlace,
+);
+/// A disc eject as kept: the import, what became of the disc and why an eject
+/// failed.
+pub(super) type DiscEject = (
+    String,
+    scryer_domain::OpticalDiscEject,
+    Option<scryer_domain::OpticalEjectCode>,
+);
+
 #[derive(Default, Clone)]
 pub(super) struct TrackingImportRepo {
     pub(super) retry_claims: Arc<Mutex<HashMap<String, crate::ImportRetryClaim>>>,
@@ -1674,8 +1713,30 @@ pub(super) struct TrackingImportRepo {
     pub(super) retry_finished_states: Arc<Mutex<Vec<TrackedDownloadState>>>,
     /// Held-source reads of one download.
     pub(super) held_reads_per_download: Arc<std::sync::atomic::AtomicUsize>,
+    /// Fail every held-source read, as an unavailable store would.
+    pub(super) sources_read_fails: Arc<std::sync::atomic::AtomicBool>,
     /// Refuse to mark a disc download kept, as a store that cannot would.
     pub(super) keep_disc_download_fails: Arc<std::sync::atomic::AtomicBool>,
+    /// The operator's disc key files, oldest first.
+    pub(super) optical_key_files: Arc<Mutex<Vec<scryer_domain::OpticalKeyFile>>>,
+    /// The titles of disc imports, as the store keeps them.
+    pub(super) disc_titles: Arc<Mutex<Vec<scryer_domain::DiscImportTitle>>>,
+    /// Every change of an optical import's read, as written.
+    pub(super) optical_reads: Arc<Mutex<Vec<scryer_domain::OpticalReadChange>>>,
+    /// Optical imports, as the store keeps them.
+    pub(super) optical_rows: Arc<Mutex<Vec<scryer_domain::OpticalImport>>>,
+    /// The earlier read each import being read again goes back to: the
+    /// import, that read's job, what it copied and where the disc is.
+    pub(super) earlier_reads: Arc<Mutex<HashMap<String, EarlierRead>>>,
+    /// Each read report kept, with its read job.
+    pub(super) read_reports: Arc<Mutex<Vec<(String, scryer_domain::OpticalReadReport)>>>,
+    /// Each disc eject kept: the import, what became of the disc, and why
+    /// an eject failed.
+    pub(super) disc_ejects: Arc<Mutex<Vec<DiscEject>>>,
+    /// The imports whose download the store reports as no longer tracked.
+    pub(super) untracked: Arc<Mutex<HashSet<String>>>,
+    /// The downloads the store reads as over: ignored, removed or superseded.
+    pub(super) ended_downloads: Arc<Mutex<HashSet<scryer_domain::download_identity::DownloadId>>>,
 }
 
 fn tracking_payload_has_hold(record: &ImportRecord) -> bool {
@@ -1691,6 +1752,67 @@ fn tracking_payload_keeps_disc(record: &ImportRecord) -> bool {
 
 #[async_trait]
 impl ImportRepository for TrackingImportRepo {
+    async fn optical_key_files(&self) -> AppResult<Vec<scryer_domain::OpticalKeyFile>> {
+        Ok(self.optical_key_files.lock().await.clone())
+    }
+
+    async fn insert_optical_key_file(
+        &self,
+        file: &scryer_domain::OpticalKeyFile,
+    ) -> AppResult<bool> {
+        let mut files = self.optical_key_files.lock().await;
+        if files.len() >= scryer_domain::MAX_OPTICAL_KEY_FILES {
+            return Ok(false);
+        }
+        files.push(file.clone());
+        Ok(true)
+    }
+
+    async fn delete_optical_key_file(&self, id: &str) -> AppResult<bool> {
+        let mut files = self.optical_key_files.lock().await;
+        let before = files.len();
+        files.retain(|file| file.id != id);
+        Ok(files.len() != before)
+    }
+
+    async fn list_untracked_pending_imports(
+        &self,
+        _cutoffs: &crate::ImportExpiryCutoffs,
+        _after: Option<&crate::PendingImportCursor>,
+        _limit: usize,
+    ) -> AppResult<crate::UntrackedPendingImports> {
+        let untracked = self.untracked.lock().await;
+        Ok(crate::UntrackedPendingImports {
+            imports: self
+                .records
+                .lock()
+                .await
+                .iter()
+                .filter(|record| {
+                    record.status == ImportStatus::Pending && untracked.contains(&record.id)
+                })
+                .cloned()
+                .collect(),
+            next_after: None,
+        })
+    }
+
+    async fn expire_untracked_pending_imports(
+        &self,
+        _cutoffs: &crate::ImportExpiryCutoffs,
+        expired: &[crate::ExpiredImport],
+    ) -> AppResult<u64> {
+        for import in expired {
+            self.update_import_status(
+                &import.import_id,
+                ImportStatus::Failed,
+                Some(import.result_json.clone()),
+            )
+            .await?;
+        }
+        Ok(expired.len() as u64)
+    }
+
     async fn set_archive_processing_pending(
         &self,
         import_id: &str,
@@ -1873,25 +1995,28 @@ impl ImportRepository for TrackingImportRepo {
 
     async fn download_import_sources(
         &self,
-        download_id: &scryer_domain::download_identity::DownloadId,
+        download_id: Option<&scryer_domain::download_identity::DownloadId>,
+        job: &ClientJobLocator,
     ) -> AppResult<crate::DownloadImportSources> {
         self.held_reads_per_download
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        if self
+            .sources_read_fails
+            .load(std::sync::atomic::Ordering::Relaxed)
+        {
+            return Err(AppError::Repository("import sources unavailable".into()));
+        }
         let canonical_ids = self.canonical_ids.lock().await;
         let mut answer = crate::DownloadImportSources::default();
         for record in self.records.lock().await.iter() {
-            if canonical_ids.get(&record.id) != Some(download_id) {
-                continue;
-            }
-            let payload =
-                serde_json::from_str::<serde_json::Value>(&record.payload_json).unwrap_or_default();
-            answer.held |= payload["archive_processing_pending"] == true
-                || crate::disc_download_held(&payload);
-            answer.library_holds_payload |= payload[crate::LIBRARY_HOLDS_PAYLOAD_KEY] == true;
-            for file in crate::UnsettledLibraryFile::from_payload(&payload) {
-                if !answer.library_file_unsettled.contains(&file) {
-                    answer.library_file_unsettled.push(file);
-                }
+            let of_download = download_id.is_some() && canonical_ids.get(&record.id) == download_id;
+            let of_job = ClientJobLocator::new(
+                record.source_client_id.as_deref(),
+                &record.source_system,
+                &record.source_ref,
+            ) == *job;
+            if of_download || of_job {
+                answer.add_payload(&serde_json::from_str(&record.payload_json).unwrap_or_default());
             }
         }
         Ok(answer)
@@ -1982,11 +2107,44 @@ impl ImportRepository for TrackingImportRepo {
         canonical: Option<&scryer_domain::download_identity::DownloadId>,
     ) -> AppResult<String> {
         // As the store: an import found by its download id only takes an id
-        // it lacks; one queued by its source takes a supplied id, and keeps
-        // what it holds when none is supplied.
-        let by_download_id = identity
+        // it lacks, and one of another download is settled when that download
+        // is over or else refuses; one queued by its source takes a supplied
+        // id, and keeps what it holds when none is supplied.
+        let download_id = identity
             .as_ref()
-            .is_some_and(|identity| identity.download_id.is_some());
+            .and_then(|identity| identity.download_id.clone());
+        let by_download_id = download_id.is_some();
+        if let (Some(download_id), Some(canonical)) = (download_id, canonical) {
+            let canonical_ids = self.canonical_ids.lock().await;
+            let ended = self.ended_downloads.lock().await;
+            let mut records = self.records.lock().await;
+            if let Some((record, held)) = records.iter_mut().rev().find_map(|record| {
+                let held = *canonical_ids.get(&record.id)?;
+                (record.status.is_active()
+                    && record.source_client_id.as_deref().unwrap_or("")
+                        == source.client_id_or_empty()
+                    && record.source_system == source.client_type
+                    && record.download_id.as_deref() == Some(download_id.trim())
+                    && held != *canonical)
+                    .then_some((record, held))
+            }) {
+                if record.status != ImportStatus::Pending || !ended.contains(&held) {
+                    return Err(AppError::validation_refused(
+                        crate::ImportReason::DownloadAlreadyBeingImported,
+                        "another download of the same client job is still being imported",
+                    ));
+                }
+                let now = Utc::now();
+                record.result_json = Some(
+                    crate::ended_import(record, now)
+                        .map_err(|error| AppError::Repository(error.to_string()))?
+                        .result_json,
+                );
+                record.status = ImportStatus::Failed;
+                record.finished_at = Some(now.to_rfc3339());
+                record.updated_at = now.to_rfc3339();
+            }
+        }
         let id = self
             .queue_import_request_with_identity(source, kind, payload, identity)
             .await?;
@@ -2375,6 +2533,594 @@ impl ImportRepository for TrackingImportRepo {
         }
         Ok(())
     }
+
+    async fn disc_import_titles(
+        &self,
+        import_id: &str,
+    ) -> AppResult<Vec<scryer_domain::DiscImportTitle>> {
+        let mut titles: Vec<_> = self
+            .disc_titles
+            .lock()
+            .await
+            .iter()
+            .filter(|title| title.import_id == import_id)
+            .cloned()
+            .collect();
+        titles.sort_by(|a, b| a.disc_title_id.cmp(&b.disc_title_id));
+        Ok(titles)
+    }
+
+    /// The store's rule for a read whose unreadable files wait for the
+    /// operator, over what this double holds.
+    async fn open_optical_import_on_drive(
+        &self,
+        worker_id: &str,
+        drive_id: &str,
+    ) -> AppResult<Option<(String, String, scryer_domain::OpticalReadPhase)>> {
+        Ok(self
+            .optical_rows
+            .lock()
+            .await
+            .iter()
+            .filter(|row| {
+                row.state == scryer_domain::OpticalImportState::Open
+                    && row.worker_id == worker_id
+                    && row.drive_id == drive_id
+            })
+            .max_by_key(|row| row.created_at)
+            .map(|row| (row.id.clone(), row.created_by.clone(), row.read_phase)))
+    }
+
+    async fn optical_import_of_record(
+        &self,
+        import_id: &str,
+    ) -> AppResult<Option<crate::optical::OpticalImportChanged>> {
+        Ok(self
+            .optical_rows
+            .lock()
+            .await
+            .iter()
+            .find(|row| row.import_id.as_deref() == Some(import_id))
+            .map(|row| crate::optical::OpticalImportChanged {
+                id: row.id.clone(),
+                library_id: row.library_id.clone(),
+                created_by: row.created_by.clone(),
+            }))
+    }
+
+    async fn optical_import_summary(
+        &self,
+        id: &str,
+    ) -> AppResult<Option<scryer_domain::OpticalImport>> {
+        use scryer_domain::{DiscImportTitleState, OpticalImportState, OpticalReadPhase};
+        let Some(mut row) = self
+            .optical_rows
+            .lock()
+            .await
+            .iter()
+            .find(|row| row.id == id)
+            .cloned()
+        else {
+            return Ok(None);
+        };
+        let unreadable = self.optical_unreadable_files(id).await?;
+        let evidence = self.optical_read_evidence(id).await?;
+        let differ = unreadable
+            .iter()
+            .any(|file| file.doubt == scryer_domain::OpticalFileDoubt::ReadsDisagree);
+        let unaccepted = row.answers.unvouched_accepted.is_none()
+            || unreadable
+                .iter()
+                .any(|file| file.doubt != scryer_domain::OpticalFileDoubt::Unvouched);
+        let titles = self.disc_titles.lock().await;
+        row.unreadable_pending = row.state == OpticalImportState::Open
+            && row.read_phase == OpticalReadPhase::Ready
+            && (titles.iter().any(|title| {
+                Some(&title.import_id) == row.import_id.as_ref()
+                    && title.state == DiscImportTitleState::Held
+                    && title.reason_code.as_deref().is_some_and(|code| {
+                        crate::optical::refusal::CopyLost::ALL
+                            .iter()
+                            .any(|lost| lost.code() == code)
+                    })
+            }) || match &evidence {
+                Some(evidence) => {
+                    differ
+                        || row.selection_phase == scryer_domain::OpticalSelectionPhase::Confirmed
+                        || evidence.titles.is_empty()
+                        || evidence.titles.iter().any(|title| {
+                            title.verdict != scryer_domain::OpticalTitleVerdict::Vouched
+                        })
+                }
+                None => {
+                    row.reader_kind == Some(scryer_domain::OpticalReaderKind::MakeMkv)
+                        || !unreadable.is_empty()
+                }
+            } && (row.selection_phase
+                != scryer_domain::OpticalSelectionPhase::Confirmed
+                || titles.iter().any(|title| {
+                    Some(&title.import_id) == row.import_id.as_ref()
+                        && match title.state {
+                            DiscImportTitleState::Pending => {
+                                !title.unreadable_accepted
+                                    && match &evidence {
+                                        Some(evidence) => {
+                                            let verdict = evidence.of(&title.disc_title_id).verdict;
+                                            differ
+                                                || verdict.failed()
+                                                || (verdict
+                                                    != scryer_domain::OpticalTitleVerdict::Vouched
+                                                    && unaccepted)
+                                        }
+                                        None => unaccepted,
+                                    }
+                            }
+                            DiscImportTitleState::Held => held_for_its_read(title),
+                            _ => false,
+                        }
+                })));
+        Ok(Some(row))
+    }
+
+    async fn return_optical_selection(
+        &self,
+        optical_id: &str,
+        code: crate::optical::refusal::OpticalReason,
+        facts_json: Option<String>,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        use scryer_domain::OpticalSelectionPhase::{Awaiting, Confirmed};
+        let mut rows = self.optical_rows.lock().await;
+        let Some(row) = rows
+            .iter_mut()
+            .find(|row| row.id == optical_id && row.selection_phase == Confirmed)
+        else {
+            return Ok(false);
+        };
+        row.selection_phase = Awaiting;
+        row.attention_code = Some(code.to_string());
+        row.attention_facts_json = facts_json;
+        row.updated_at = at;
+        Ok(true)
+    }
+
+    async fn optical_import(&self, id: &str) -> AppResult<Option<scryer_domain::OpticalImport>> {
+        self.optical_import_summary(id).await
+    }
+
+    /// The store's listing rule, without state, cursor or order: a placed
+    /// import by its library, an unplaced one by `unplaced_owner`.
+    async fn list_optical_imports(
+        &self,
+        listing: &scryer_domain::OpticalImportListing,
+    ) -> AppResult<Vec<scryer_domain::OpticalImport>> {
+        Ok(self
+            .optical_rows
+            .lock()
+            .await
+            .iter()
+            .filter(|row| match row.library_id.as_deref() {
+                Some(library) => listing
+                    .library_ids
+                    .as_ref()
+                    .is_none_or(|ids| ids.iter().any(|id| id == library)),
+                None => listing
+                    .unplaced_owner
+                    .as_ref()
+                    .is_none_or(|owner| *owner == row.created_by),
+            })
+            .take(listing.limit)
+            .cloned()
+            .collect())
+    }
+
+    async fn expire_optical_imports(
+        &self,
+        now: chrono::DateTime<chrono::Utc>,
+        code: crate::optical::refusal::OpticalReason,
+    ) -> AppResult<Vec<String>> {
+        use scryer_domain::{OpticalImportState, OpticalReadPhase};
+        let titles = self.disc_titles.lock().await;
+        let mut rows = self.optical_rows.lock().await;
+        let mut expired = Vec::new();
+        for row in rows.iter_mut() {
+            // The store asks for an open copy job; a running title
+            // stands in for one here.
+            let copying = row.import_id.as_deref().is_some_and(|import_id| {
+                titles.iter().any(|title| {
+                    title.import_id == import_id
+                        && title.state == scryer_domain::DiscImportTitleState::Running
+                })
+            });
+            if row.state == OpticalImportState::Open
+                && row.expires_at < now
+                && !matches!(
+                    row.read_phase,
+                    OpticalReadPhase::Navigating
+                        | OpticalReadPhase::Queued
+                        | OpticalReadPhase::Reading
+                )
+                && !copying
+            {
+                row.state = OpticalImportState::Expired;
+                row.attention_code = Some(code.code().to_owned());
+                expired.push(row.id.clone());
+            }
+        }
+        Ok(expired)
+    }
+
+    async fn note_optical_read_report(
+        &self,
+        job_id: &str,
+        report: &scryer_domain::OpticalReadReport,
+        delivered: bool,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        self.read_reports
+            .lock()
+            .await
+            .push((job_id.to_string(), report.clone()));
+        if let Some(row) = self
+            .optical_rows
+            .lock()
+            .await
+            .iter_mut()
+            .find(|row| row.read_job_id.as_deref() == Some(job_id))
+        {
+            let mut earlier = self.earlier_reads.lock().await;
+            if delivered {
+                earlier.remove(&row.id);
+            } else if earlier.contains_key(&row.id) {
+                return Ok(true);
+            }
+            if !report.read_the_disc() && !delivered {
+                return Ok(true);
+            }
+            if report.read_the_disc() {
+                row.reader_kind = report.reader;
+                row.hashes_unverified = report.hashes_unverified;
+            }
+            for title in self.disc_titles.lock().await.iter_mut().filter(|title| {
+                Some(&title.import_id) == row.import_id.as_ref()
+                    && title.state != scryer_domain::DiscImportTitleState::Placed
+            }) {
+                title.unreadable_accepted = false;
+            }
+        }
+        Ok(true)
+    }
+
+    async fn select_optical_reader(
+        &self,
+        id: &str,
+        reader: Option<scryer_domain::OpticalReaderKind>,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        use scryer_domain::{OpticalImportState, OpticalReadPhase};
+        let mut rows = self.optical_rows.lock().await;
+        let Some(row) = rows.iter_mut().find(|row| {
+            row.id == id
+                && row.state == OpticalImportState::Open
+                && matches!(
+                    row.read_phase,
+                    OpticalReadPhase::None
+                        | OpticalReadPhase::Failed
+                        | OpticalReadPhase::Paused
+                        | OpticalReadPhase::Ready
+                )
+        }) else {
+            return Ok(false);
+        };
+        row.reader_choice = reader;
+        Ok(true)
+    }
+
+    async fn cancel_optical_import(
+        &self,
+        id: &str,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        use scryer_domain::OpticalImportState;
+        let mut rows = self.optical_rows.lock().await;
+        let Some(row) = rows.iter_mut().find(|row| {
+            row.id == id
+                && matches!(
+                    row.state,
+                    OpticalImportState::Open | OpticalImportState::Failed
+                )
+        }) else {
+            return Ok(false);
+        };
+        row.state = OpticalImportState::Cancelled;
+        row.reserved_bytes = 0;
+        row.updated_at = at;
+        Ok(true)
+    }
+
+    async fn note_optical_read_held(
+        &self,
+        id: &str,
+        job_id: &str,
+        held_bytes: u64,
+        _at: chrono::DateTime<Utc>,
+    ) -> AppResult<bool> {
+        let mut rows = self.optical_rows.lock().await;
+        let Some(row) = rows.iter_mut().find(|row| {
+            row.id == id
+                && row.state == scryer_domain::OpticalImportState::Open
+                && matches!(
+                    row.read_phase,
+                    scryer_domain::OpticalReadPhase::Failed
+                        | scryer_domain::OpticalReadPhase::Paused
+                )
+                && row.read_job_id.as_deref() == Some(job_id)
+                && row.received_bytes < held_bytes
+        }) else {
+            return Ok(false);
+        };
+        row.received_bytes = held_bytes;
+        Ok(true)
+    }
+
+    async fn change_optical_read(
+        &self,
+        change: &scryer_domain::OpticalReadChange,
+    ) -> AppResult<bool> {
+        self.optical_reads.lock().await.push(change.clone());
+        if let Some(row) = self.optical_rows.lock().await.iter_mut().find(|row| {
+            row.id == change.id
+                && row.state == scryer_domain::OpticalImportState::Open
+                && row.read_job_id.as_deref() == Some(change.job_id.as_str())
+        }) {
+            row.state = change.state;
+            row.read_phase = change.read_phase;
+            row.attention_code = change.attention_code.clone();
+            row.attempt = change.attempt;
+            row.received_bytes = change.received_bytes;
+            row.reader_progress = change.reader_progress;
+            row.attempts = change.attempts;
+            row.earlier_read_kept = false;
+            if matches!(
+                change.read_phase,
+                scryer_domain::OpticalReadPhase::Failed
+                    | scryer_domain::OpticalReadPhase::Paused
+                    | scryer_domain::OpticalReadPhase::None
+            ) && let Some((job, mode, place)) = self.earlier_reads.lock().await.remove(&row.id)
+            {
+                row.read_phase = scryer_domain::OpticalReadPhase::Ready;
+                row.read_job_id = Some(job);
+                row.copy_mode = mode;
+                row.disc_place = place;
+                row.earlier_read_kept = change.attention_code.is_some();
+            }
+            row.disc_eject = None;
+            row.disc_eject_code = None;
+        }
+        Ok(true)
+    }
+
+    async fn insert_disc_import_title(
+        &self,
+        title: &scryer_domain::DiscImportTitle,
+    ) -> AppResult<bool> {
+        let mut titles = self.disc_titles.lock().await;
+        if titles.iter().any(|kept| {
+            kept.import_id == title.import_id && kept.disc_title_id == title.disc_title_id
+        }) {
+            return Ok(false);
+        }
+        titles.push(title.clone());
+        Ok(true)
+    }
+
+    async fn change_disc_import_title(
+        &self,
+        change: &scryer_domain::DiscImportTitleChange,
+    ) -> AppResult<bool> {
+        let mut titles = self.disc_titles.lock().await;
+        let Some(title) = titles.iter_mut().find(|title| {
+            title.import_id == change.import_id && title.disc_title_id == change.disc_title_id
+        }) else {
+            return Ok(false);
+        };
+        if !change.from.contains(&title.state) {
+            return Ok(false);
+        }
+        if change.state == scryer_domain::DiscImportTitleState::Running {
+            title.job_id = change.job_id.clone();
+        } else {
+            if let (Some(bound), Some(job)) = (&title.job_id, &change.job_id)
+                && bound != job
+            {
+                return Ok(false);
+            }
+            if title.job_id.is_none() {
+                title.job_id = change.job_id.clone();
+            }
+        }
+        title.state = change.state;
+        title.reason_code = change.reason_code.clone();
+        title.reason_facts_json = change.reason_facts_json.clone();
+        if change.result_json.is_some() {
+            title.result_json = change.result_json.clone();
+        }
+        title.updated_at = change.at;
+        Ok(true)
+    }
+
+    async fn accept_unreadable_disc_import_titles(
+        &self,
+        import_id: &str,
+        disc_title_id: Option<&str>,
+        _accepted_by: &str,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<u64> {
+        let mut accepted = 0;
+        for title in self.disc_titles.lock().await.iter_mut() {
+            if title.import_id == import_id
+                && disc_title_id.is_none_or(|id| id == title.disc_title_id)
+                && title.state == scryer_domain::DiscImportTitleState::Held
+                && held_for_its_read(title)
+            {
+                title.state = scryer_domain::DiscImportTitleState::Pending;
+                title.reason_code = None;
+                title.reason_facts_json = None;
+                title.unreadable_accepted = true;
+                title.updated_at = at;
+                accepted += 1;
+            }
+        }
+        Ok(accepted)
+    }
+
+    async fn confirm_optical_selection(
+        &self,
+        optical_id: &str,
+        import_id: &str,
+        titles: &[scryer_domain::DiscImportTitle],
+        answers: Option<&scryer_domain::OpticalAnswersGiven>,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        use scryer_domain::DiscImportTitleState::{Placed, Running};
+        let mut rows = self.optical_rows.lock().await;
+        let mut stored = self.disc_titles.lock().await;
+        let locked = stored
+            .iter()
+            .any(|title| title.import_id == import_id && matches!(title.state, Running | Placed));
+        let Some(row) = rows
+            .iter_mut()
+            .find(|row| row.id == optical_id && row.import_id.as_deref() == Some(import_id))
+            .filter(|_| !locked)
+        else {
+            return Ok(false);
+        };
+        row.selection_phase = scryer_domain::OpticalSelectionPhase::Confirmed;
+        if let Some(answers) = answers {
+            row.answers.existing_files = answers.existing_files;
+        }
+        row.updated_at = at;
+        stored.retain(|title| title.import_id != import_id);
+        stored.extend_from_slice(titles);
+        Ok(true)
+    }
+
+    async fn reset_disc_import_titles(
+        &self,
+        import_id: &str,
+        disc_title_id: Option<&str>,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<u64> {
+        use scryer_domain::DiscImportTitleState::{Cancelled, Failed, Held, Pending};
+        let mut reset = 0;
+        for title in self.disc_titles.lock().await.iter_mut() {
+            if title.import_id == import_id
+                && disc_title_id.is_none_or(|id| id == title.disc_title_id)
+                && matches!(title.state, Held | Failed | Cancelled)
+            {
+                title.state = Pending;
+                title.job_id = None;
+                title.reason_code = None;
+                title.reason_facts_json = None;
+                title.updated_at = at;
+                reset += 1;
+            }
+        }
+        Ok(reset)
+    }
+
+    async fn note_optical_disc_eject(
+        &self,
+        id: &str,
+        eject: scryer_domain::OpticalDiscEject,
+        code: Option<scryer_domain::OpticalEjectCode>,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        self.disc_ejects
+            .lock()
+            .await
+            .push((id.to_owned(), eject, code));
+        if let Some(row) = self
+            .optical_rows
+            .lock()
+            .await
+            .iter_mut()
+            .find(|row| row.id == id)
+        {
+            row.disc_eject = Some(eject);
+            row.disc_eject_code = code;
+        }
+        Ok(true)
+    }
+
+    async fn note_optical_menu_fetch(
+        &self,
+        id: &str,
+        outcome: scryer_domain::OpticalMenuFetch,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        let mut rows = self.optical_rows.lock().await;
+        let Some(row) = rows
+            .iter_mut()
+            .find(|row| row.id == id && row.state == scryer_domain::OpticalImportState::Open)
+        else {
+            return Ok(false);
+        };
+        row.menu_fetch = Some(outcome);
+        Ok(true)
+    }
+
+    async fn optical_unreadable_files(
+        &self,
+        optical_id: &str,
+    ) -> AppResult<Vec<scryer_domain::OpticalUnreadableFile>> {
+        let job = self
+            .optical_rows
+            .lock()
+            .await
+            .iter()
+            .find(|row| row.id == optical_id)
+            .and_then(|row| row.read_job_id.clone());
+        let reports = self.read_reports.lock().await;
+        let mut files: Vec<scryer_domain::OpticalUnreadableFile> = reports
+            .iter()
+            .rev()
+            .find(|(job_id, _)| Some(job_id) == job.as_ref())
+            .map(|(_, report)| report.unreadable.clone())
+            .unwrap_or_default();
+        files.sort_by(|a, b| a.path.cmp(&b.path));
+        Ok(files)
+    }
+
+    async fn optical_read_evidence(
+        &self,
+        optical_id: &str,
+    ) -> AppResult<Option<scryer_domain::OpticalReadEvidence>> {
+        let job = self
+            .optical_rows
+            .lock()
+            .await
+            .iter()
+            .find(|row| row.id == optical_id)
+            .and_then(|row| row.read_job_id.clone());
+        let reports = self.read_reports.lock().await;
+        Ok(reports
+            .iter()
+            .rev()
+            .find(|(job_id, _)| Some(job_id) == job.as_ref())
+            .and_then(|(_, report)| report.evidence.clone()))
+    }
+}
+
+/// Whether a held title waits for its read to be accepted, by the store's
+/// rule.
+fn held_for_its_read(title: &scryer_domain::DiscImportTitle) -> bool {
+    title.reason_facts_json.is_some()
+        && title
+            .reason_code
+            .as_deref()
+            .and_then(crate::optical::refusal::OpticalReason::parse)
+            .is_some_and(|reason| crate::optical::refusal::FILE_HOLD_REASONS.contains(&reason))
 }
 
 #[async_trait]
@@ -2390,8 +3136,16 @@ impl UserRepository for MockUserRepo {
         Ok(users.iter().find(|user| user.id == id).cloned())
     }
 
-    async fn create(&self, user: User) -> AppResult<User> {
+    async fn create(
+        &self,
+        user: User,
+        permissions: scryer_domain::PermissionSet,
+    ) -> AppResult<User> {
         self.store.lock().await.push(user.clone());
+        self.permission_sets
+            .lock()
+            .await
+            .insert(user.id.clone(), permissions);
         Ok(user)
     }
 
@@ -2656,4 +3410,245 @@ impl MockMediaFileRepo {
         });
         Ok(candidates)
     }
+}
+
+/// Access changes over the in-memory user store, with the administrator
+/// guard checked against the store before and after the change and the
+/// change undone when the guard refuses. Users here belong to no group.
+pub(super) struct InMemoryAccessRepo {
+    users: Arc<MockUserRepo>,
+    writer: Mutex<()>,
+}
+
+impl InMemoryAccessRepo {
+    pub(super) fn new(users: Arc<MockUserRepo>) -> Self {
+        Self {
+            users,
+            writer: Mutex::new(()),
+        }
+    }
+
+    async fn census(&self) -> crate::AdminCensus {
+        let users = self.users.store.lock().await.clone();
+        let sets = self.users.permission_sets.lock().await.clone();
+        let mut census = crate::AdminCensus::default();
+        for user in users {
+            let app = sets.get(&user.id).map(|set| set.app).unwrap_or_default();
+            if app.is_empty() {
+                continue;
+            }
+            census.add(
+                user.id.clone(),
+                user.login_status().is_enabled(),
+                user.account_kind.allows_local_credentials(),
+                user.password_hash.clone(),
+                app,
+            );
+        }
+        census
+    }
+
+    async fn apply(&self, change: &crate::AccessChange) -> AppResult<crate::AccessChangeOutcome> {
+        use crate::{AccessChange, AccessChangeOutcome};
+        let changed = |user_id: &String| AccessChangeOutcome {
+            affected_user_ids: vec![user_id.clone()],
+            user: None,
+        };
+        match change {
+            AccessChange::SetUserAppPermissions {
+                user_id,
+                permissions,
+            } => {
+                let mut sets = self.users.permission_sets.lock().await;
+                sets.entry(user_id.clone()).or_default().app = *permissions;
+                Ok(changed(user_id))
+            }
+            AccessChange::SetUserLibraryPermissions { user_id, libraries } => {
+                let mut sets = self.users.permission_sets.lock().await;
+                sets.entry(user_id.clone()).or_default().libraries = libraries.clone();
+                Ok(changed(user_id))
+            }
+            AccessChange::SetUserPermissions {
+                user_id,
+                permissions,
+            } => {
+                self.users
+                    .permission_sets
+                    .lock()
+                    .await
+                    .insert(user_id.clone(), permissions.clone());
+                Ok(changed(user_id))
+            }
+            AccessChange::SetUserLoginStatus {
+                user_id,
+                status,
+                auth_session_version,
+            } => {
+                let user = self
+                    .users
+                    .update_login_status_and_rotate_session(user_id, *status, auth_session_version)
+                    .await?;
+                Ok(AccessChangeOutcome {
+                    affected_user_ids: vec![user_id.clone()],
+                    user: Some(user),
+                })
+            }
+            AccessChange::DeleteUser { user_id } => {
+                self.users.delete(user_id).await?;
+                self.users.permission_sets.lock().await.remove(user_id);
+                Ok(changed(user_id))
+            }
+            _ => Err(AppError::Repository(
+                "groups are not stored by the in-memory test stores".into(),
+            )),
+        }
+    }
+}
+
+#[async_trait]
+impl crate::AccessRepository for InMemoryAccessRepo {
+    async fn permission_sets_for_users(
+        &self,
+        user_ids: &[String],
+    ) -> AppResult<HashMap<String, crate::UserPermissionSets>> {
+        let sets = self.users.permission_sets.lock().await;
+        let mut reads = self.users.permission_reads.lock().expect("read counter");
+        Ok(user_ids
+            .iter()
+            .filter_map(|user_id| {
+                *reads.entry(user_id.clone()).or_default() += 1;
+                sets.get(user_id).map(|own| {
+                    (
+                        user_id.clone(),
+                        crate::UserPermissionSets {
+                            own: own.clone(),
+                            groups: Default::default(),
+                        },
+                    )
+                })
+            })
+            .collect())
+    }
+
+    async fn list_groups(
+        &self,
+        _limit: usize,
+        _offset: usize,
+        _parts: crate::GroupListParts,
+    ) -> AppResult<crate::GroupPage> {
+        Ok(crate::GroupPage::default())
+    }
+
+    async fn groups_by_ids(
+        &self,
+        _group_ids: &[String],
+    ) -> AppResult<Vec<scryer_domain::PermissionGroup>> {
+        Ok(Vec::new())
+    }
+
+    async fn list_group_members(
+        &self,
+        _group_id: &str,
+        _limit: usize,
+        _offset: usize,
+        _parts: crate::MemberListParts,
+    ) -> AppResult<crate::GroupMemberPage> {
+        Ok(crate::GroupMemberPage::default())
+    }
+
+    async fn group_memberships_for_users(
+        &self,
+        _user_ids: &[String],
+    ) -> AppResult<HashMap<String, Vec<crate::UserGroupMembership>>> {
+        Ok(HashMap::new())
+    }
+
+    async fn admin_census(&self) -> AppResult<crate::AdminCensus> {
+        Ok(self.census().await)
+    }
+
+    async fn apply_access_change(
+        &self,
+        change: crate::AccessChange,
+        guard: crate::AccessGuard,
+    ) -> AppResult<crate::AccessChangeOutcome> {
+        let _writer = self.writer.lock().await;
+        let users_before = self.users.store.lock().await.clone();
+        let sessions_before = self.users.auth_session_versions.lock().await.clone();
+        let sets_before = self.users.permission_sets.lock().await.clone();
+        let before = self.census().await;
+        let outcome = self.apply(&change).await?;
+        let after = self.census().await;
+        if let Err(error) = guard(&before, &after) {
+            *self.users.store.lock().await = users_before;
+            *self.users.auth_session_versions.lock().await = sessions_before;
+            *self.users.permission_sets.lock().await = sets_before;
+            return Err(error);
+        }
+        Ok(outcome)
+    }
+}
+
+/// Store a user's own app permissions directly, as a test's starting state.
+pub(super) async fn set_test_app_permissions(
+    app: &AppUseCase,
+    user_id: &str,
+    permissions: AppPermissionMask,
+) -> AppResult<()> {
+    app.services
+        .identity
+        .access
+        .apply_access_change(
+            crate::AccessChange::SetUserAppPermissions {
+                user_id: user_id.to_string(),
+                permissions,
+            },
+            Arc::new(|_, _| Ok(())),
+        )
+        .await
+        .map(drop)
+}
+
+/// Store a user's own library rows directly, as a test's starting state.
+pub(super) async fn set_test_library_grants(
+    app: &AppUseCase,
+    user_id: &str,
+    grants: Vec<scryer_domain::LibraryGrant>,
+) -> AppResult<()> {
+    app.services
+        .identity
+        .access
+        .apply_access_change(
+            crate::AccessChange::SetUserLibraryPermissions {
+                user_id: user_id.to_string(),
+                libraries: grants
+                    .into_iter()
+                    .filter(|grant| !grant.permissions.is_empty())
+                    .map(|grant| (grant.library_id, grant.permissions))
+                    .collect(),
+            },
+            Arc::new(|_, _| Ok(())),
+        )
+        .await
+        .map(drop)
+}
+
+/// A user's own library rows as stored.
+pub(super) async fn test_library_grants(
+    app: &AppUseCase,
+    user_id: &str,
+) -> AppResult<Vec<scryer_domain::LibraryGrant>> {
+    let mut sets = app.user_permission_sets(&[user_id.to_string()]).await?;
+    Ok(sets
+        .remove(user_id)
+        .unwrap_or_default()
+        .own
+        .libraries
+        .into_iter()
+        .map(|(library_id, permissions)| scryer_domain::LibraryGrant {
+            user_id: user_id.to_string(),
+            library_id,
+            permissions,
+        })
+        .collect())
 }

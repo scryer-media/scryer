@@ -4,11 +4,14 @@ members = [
     "xtask-release",
     "xtask-migrations",
     "xtask-support",
+    "xtask-trust-root",
     "crates/scryer-domain",
     "crates/scryer-disk",
     "crates/scryer-application",
     "crates/scryer-webauthn",
+    "crates/scryer-oauth",
     "crates/scryer-outbound-http",
+    "crates/scryer-codec",
     "crates/scryer-release-parser",
     "crates/scryer-image-processing",
     "crates/scryer-infrastructure-sql",
@@ -37,6 +40,7 @@ members = [
     "crates/scryer-interface",
     "crates/scryer-rules",
     "crates/scryer-plugin-sdk",
+    "crates/scryer-nab",
     "crates/scryer-plugins",
     "crates/scryer-runtime-info",
     "crates/scryer-logging",
@@ -44,9 +48,7 @@ members = [
     "crates/scryer",
     "crates/scryer-mock-apis",
     "crates/scryer-media-types",
-    "crates/scryer-matroska-join",
     "crates/scryer-interface-transcode-link",
-    "crates/scryer-libwebp-sys",
 ]
 exclude = ["test-plugins/test-indexer", "benchmarks/criterion"]
 resolver = "2"
@@ -60,9 +62,9 @@ tokio = { version = "1.54", features = ["fs", "io-util", "macros", "net", "proce
 serde = { version = "1.0", features = ["derive"] }
 # Media container and stream facts. Data types only here; the application
 # turns on the parser with its `runtime-media-analysis` feature.
-mediaprobe = { version = "0.4.1", default-features = false }
+mediaprobe = { version = "0.6.0", default-features = false }
 serde_json = { version = "1.0", features = ["float_roundtrip", "preserve_order"] }
-base64 = "0.23"
+base64-simd = "0.8"
 dotenvy = "0.15"
 thiserror = "2.0"
 async-trait = "0.1"
@@ -70,8 +72,8 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter", "json", "tracing-log"] }
 chrono = { version = "0.4", features = ["serde"] }
 uuid = { version = "1.29", features = ["v4", "serde"] }
-async-graphql = { version = "=8.0.0-rc.5", default-features = false, features = ["chrono", "dataloader", "tokio"] }
-async-graphql-parser = "=8.0.0-rc.5"
+graphql-turbo = { version = "1.0.0", default-features = false, features = ["chrono"] }
+graphql-turbo-parser = "1.0.0"
 jsonwebtoken = { version = "12", default-features = false, features = ["aws_lc_rs"] }
 rand_core = "0.10"
 webauthn-rs = { package = "scryer-webauthn", path = "crates/scryer-webauthn" }
@@ -82,6 +84,7 @@ aws-lc-rs = { version = "1.20", default-features = false, features = ["non-fips"
 tokio-util = { version = "0.7", features = ["rt", "io"] }
 toml = "1"
 quick-xml = "0.42.0"
+sonic-rs = "0.5.12"
 # Native Wasmtime hosts for command-model archive plugins and legacy reactor
 # compatibility. `parallel-compilation` spreads Cranelift's per-function work
 # across cores; without it every cold plugin compile, at install and at startup
@@ -114,9 +117,15 @@ codegen-units = 1
 strip = true
 panic = "abort"
 
+# Dev and test builds keep no incremental state and no symbol table: the
+# incremental cache reached 39 GB in one target folder, and symbols were 59%
+# of each 0.85 GB integration test binary. Panic backtraces show addresses
+# instead of function names.
 [profile.dev]
 debug = 0
 split-debuginfo = "off"
+incremental = false
+strip = "symbols"
 
 # The library scan parses every file name with the release parser.
 [profile.dev.package.scryer-release-parser]
@@ -127,16 +136,16 @@ opt-level = 1
 [profile.dev.package.scryer-image-processing]
 opt-level = 3
 
-[profile.dev.package.rav1e]
+[profile.dev.package.avif-turbo]
 opt-level = 3
 
-[profile.dev.package.ravif]
+[profile.dev.package.image-resize-turbo]
 opt-level = 3
 
-[profile.dev.package.re_rav1d]
+[profile.dev.package.jpeg-turbo]
 opt-level = 3
 
-[profile.dev.package.scryer-libwebp-sys]
+[profile.dev.package.webp-turbo]
 opt-level = 3
 
 [profile.dev.package.image]
@@ -149,12 +158,6 @@ opt-level = 3
 opt-level = 3
 
 [profile.dev.package.fdeflate]
-opt-level = 3
-
-[profile.dev.package.zune-jpeg]
-opt-level = 3
-
-[profile.dev.package.zune-core]
 opt-level = 3
 
 [profile.dev.package.resvg]
@@ -187,10 +190,55 @@ opt-level = 3
 [profile.dev.package.simd-adler32]
 opt-level = 3
 
+# A finished upload is read back whole and hashed while its worker waits:
+# BLAKE3, and the link interface's own CRC64.
+[profile.dev.package.blake3]
+opt-level = 3
+
+[profile.dev.package.scryer-interface-transcode-link]
+opt-level = 3
+
+# Every byte to or from a transcode worker is sealed and checksummed: the
+# link's sealed stream, its cipher and its CRC. Unoptimized, the stream
+# moves a few megabytes a second.
+[profile.dev.package.scryer-transcode-link]
+opt-level = 3
+
+[profile.dev.package.aes]
+opt-level = 3
+
+[profile.dev.package.aes-gcm]
+opt-level = 3
+
+[profile.dev.package.aead]
+opt-level = 3
+
+[profile.dev.package.cipher]
+opt-level = 3
+
+[profile.dev.package.ctr]
+opt-level = 3
+
+[profile.dev.package.ghash]
+opt-level = 3
+
+[profile.dev.package.inout]
+opt-level = 3
+
+[profile.dev.package.polyval]
+opt-level = 3
+
+[profile.dev.package.universal-hash]
+opt-level = 3
+
+[profile.dev.package.crc-turbo]
+opt-level = 3
+
 [profile.test]
 debug = 0
 split-debuginfo = "off"
 incremental = false
+strip = "symbols"
 
 # Harness images: release semantics (panic = "abort", no debug assertions) with
 # a fast, incremental, debuginfo-free build.
@@ -281,22 +329,19 @@ opt-level = 3
 [profile.release-lean.package.miniz_oxide]
 opt-level = 3
 
-[profile.release-lean.package.rav1e]
+[profile.release-lean.package.avif-turbo]
+opt-level = 3
+
+[profile.release-lean.package.image-resize-turbo]
+opt-level = 3
+
+[profile.release-lean.package.jpeg-turbo]
 opt-level = 3
 
 [profile.release-lean.package.scryer-image-processing]
 opt-level = 3
 
-[profile.release-lean.package.re_rav1d]
-opt-level = 3
-
-[profile.release-lean.package.scryer-libwebp-sys]
-opt-level = 3
-
-[profile.release-lean.package.zune-jpeg]
-opt-level = 3
-
-[profile.release-lean.package.zune-core]
+[profile.release-lean.package.webp-turbo]
 opt-level = 3
 
 [profile.release-lean.package.png]
@@ -378,22 +423,19 @@ opt-level = 3
 [profile.rc.package.miniz_oxide]
 opt-level = 3
 
-[profile.rc.package.rav1e]
+[profile.rc.package.avif-turbo]
+opt-level = 3
+
+[profile.rc.package.image-resize-turbo]
+opt-level = 3
+
+[profile.rc.package.jpeg-turbo]
 opt-level = 3
 
 [profile.rc.package.scryer-image-processing]
 opt-level = 3
 
-[profile.rc.package.re_rav1d]
-opt-level = 3
-
-[profile.rc.package.scryer-libwebp-sys]
-opt-level = 3
-
-[profile.rc.package.zune-jpeg]
-opt-level = 3
-
-[profile.rc.package.zune-core]
+[profile.rc.package.webp-turbo]
 opt-level = 3
 
 [profile.rc.package.png]
@@ -465,12 +507,3 @@ opt-level = 3
 
 [profile.dev.package.wasmtime-internal-cranelift]
 opt-level = 3
-
-# Scryer's forks of image crates, pinned to one revision of the forks
-# repository: the JPEG decoder can refuse a truncated image instead of
-# filling in what is missing, and decode row by row; the AV1 encoder holds
-# less memory while it encodes a still picture.
-[patch.crates-io]
-rav1e = { git = "https://github.com/scryer-media/scryer-image-forks", rev = "717aca46696fc2b7ba195cc2c175277711a83df1" }
-zune-core = { git = "https://github.com/scryer-media/scryer-image-forks", rev = "717aca46696fc2b7ba195cc2c175277711a83df1" }
-zune-jpeg = { git = "https://github.com/scryer-media/scryer-image-forks", rev = "717aca46696fc2b7ba195cc2c175277711a83df1" }

@@ -1,9 +1,10 @@
 import { useState, type KeyboardEvent } from "react";
-import { FolderOpen, Plus, X } from "lucide-react";
+import { FolderOpen, Plus, CircleMinus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
+import { useFacets } from "@/lib/facets/use-facets";
 import {
   SETUP_MEDIA_PATH_FIELDS,
   SETUP_MEDIA_PATH_LABEL_KEYS,
@@ -12,6 +13,7 @@ import {
 } from "@/lib/utils/setup-media-paths";
 import { FolderBrowserDialog } from "./folder-browser-dialog";
 import {
+  SETUP_FOOTER_CLASS,
   SetupBackButton,
   SetupPanel,
   SetupPrimaryButton,
@@ -62,6 +64,7 @@ export function SetupMediaPathsView({
   invalidPaths = [],
   validationUnavailable = false,
 }: SetupMediaPathsViewProps) {
+  const { isVisible } = useFacets();
   const [browseTarget, setBrowseTarget] = useState<BrowseTarget>(null);
 
   const browseInitialPath = browseTarget
@@ -95,7 +98,7 @@ export function SetupMediaPathsView({
         subtitle={t("setup.mediaPathsDescription")}
       />
       <div className="mx-auto flex w-full max-w-xl flex-col gap-5">
-        {SETUP_MEDIA_PATH_FIELDS.map((field) => {
+        {SETUP_MEDIA_PATH_FIELDS.filter(isVisible).map((field) => {
           const fieldRoots = roots[field];
           const label = t(SETUP_MEDIA_PATH_LABEL_KEYS[field]);
           return (
@@ -167,7 +170,7 @@ export function SetupMediaPathsView({
                             tone="delete"
                             onClick={() => onRemoveRoot(field, index)}
                           >
-                            <X className="h-4 w-4" />
+                            <CircleMinus className="h-4 w-4" />
                           </IconButton>
                         </div>
                         {invalid || fieldRoots.length > 1 ? (
@@ -226,7 +229,7 @@ export function SetupMediaPathsView({
           </p>
         ) : null}
       </div>
-      <div className="flex items-center justify-between pt-2">
+      <div className={`${SETUP_FOOTER_CLASS} pt-2`}>
         <SetupBackButton id="setup-media-paths-back" onClick={onBack}>
           {t("setup.back")}
         </SetupBackButton>

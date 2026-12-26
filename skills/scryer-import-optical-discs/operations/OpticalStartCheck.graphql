@@ -1,0 +1,14 @@
+# What a start with these variables would meet. Changes nothing. Variables:
+# the same as StartOpticalImport.
+query OpticalStartCheck($importId: ID!, $titleId: ID!, $qualityProfileId: ID, $copyMode: OpticalCopyMode, $titles: [OpticalSelectedTitleInput!], $answers: OpticalImportAnswersInput) {
+  opticalStartCheck(importId: $importId, titleId: $titleId, qualityProfileId: $qualityProfileId, copyMode: $copyMode, titles: $titles, answers: $answers) {
+    refusalCode
+    refusalFacts
+    warnings {
+      kind
+      opensAt
+    }
+    titleIdsWithFiles
+    titleIdsLosingDolbyVision
+  }
+}

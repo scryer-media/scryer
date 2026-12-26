@@ -2,32 +2,60 @@ use super::*;
 
 pub(super) struct MockLibraryRepo {
     pub(super) libraries: Arc<Mutex<Vec<Library>>>,
-    pub(super) app_permissions: Arc<Mutex<HashMap<String, AppPermissionMask>>>,
-    pub(super) grants: Arc<Mutex<HashMap<String, Vec<LibraryGrant>>>>,
+    /// How many `list` reads reached the store.
+    pub(super) list_reads: AtomicUsize,
+    /// How many of the next `list` reads fail as an unreadable store would.
+    pub(super) list_failures: AtomicUsize,
     /// How many `get_by_id` reads reached the store.
     pub(super) get_by_id_reads: AtomicUsize,
     /// While set, `get_by_id` fails as an unreadable store would.
     pub(super) get_by_id_fails: std::sync::atomic::AtomicBool,
-    /// How many times each user's app permissions were read: one per
-    /// authorization load.
-    pub(super) app_permission_reads: Arc<std::sync::Mutex<HashMap<String, usize>>>,
+    /// Stored libraries whose facet cannot be read.
+    pub(super) unreadable: Arc<Mutex<Vec<crate::UnreadableLibrary>>>,
+    /// Stored titles whose facet cannot be read: library id and root id.
+    pub(super) unreadable_titles: Arc<Mutex<Vec<(String, String)>>>,
 }
 
 impl MockLibraryRepo {
     pub(super) fn with_libraries(libraries: Vec<Library>) -> Self {
         Self {
             libraries: Arc::new(Mutex::new(libraries)),
-            app_permissions: Arc::new(Mutex::new(HashMap::new())),
-            grants: Arc::new(Mutex::new(HashMap::new())),
+            list_reads: AtomicUsize::new(0),
+            list_failures: AtomicUsize::new(0),
             get_by_id_reads: AtomicUsize::new(0),
             get_by_id_fails: std::sync::atomic::AtomicBool::new(false),
-            app_permission_reads: Arc::default(),
+            unreadable: Arc::default(),
+            unreadable_titles: Arc::default(),
         }
     }
 
     pub(super) fn empty() -> Self {
         Self::with_libraries(Vec::new())
     }
+}
+
+/// `app` with the same libraries, and one title of `library_id` under
+/// `root_id` whose facet cannot be read.
+pub(super) async fn with_unreadable_title(
+    app: &AppUseCase,
+    library_id: &str,
+    root_id: &str,
+) -> AppUseCase {
+    let libraries = MockLibraryRepo::with_libraries(
+        app.services
+            .catalog
+            .libraries
+            .list(None)
+            .await
+            .expect("list libraries"),
+    );
+    libraries
+        .unreadable_titles
+        .lock()
+        .await
+        .push((library_id.to_string(), root_id.to_string()));
+    app.clone()
+        .with_test_overrides(|services| services.with_libraries(Arc::new(libraries)))
 }
 
 impl Default for MockLibraryRepo {
@@ -90,6 +118,16 @@ pub(super) fn mock_library_roots(
 #[async_trait]
 impl LibraryRepository for MockLibraryRepo {
     async fn list(&self, facet: Option<MediaFacet>) -> AppResult<Vec<Library>> {
+        self.list_reads.fetch_add(1, Ordering::SeqCst);
+        if self
+            .list_failures
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
+                left.checked_sub(1)
+            })
+            .is_ok()
+        {
+            return Err(AppError::Repository("library store unavailable".into()));
+        }
         Ok(self
             .libraries
             .lock()
@@ -98,6 +136,10 @@ impl LibraryRepository for MockLibraryRepo {
             .filter(|library| facet.as_ref().is_none_or(|facet| &library.facet == facet))
             .cloned()
             .collect())
+    }
+
+    async fn list_unreadable(&self) -> AppResult<Vec<crate::UnreadableLibrary>> {
+        Ok(self.unreadable.lock().await.clone())
     }
 
     async fn get_by_id(&self, id: &str) -> AppResult<Option<Library>> {
@@ -234,65 +276,7 @@ impl LibraryRepository for MockLibraryRepo {
         let mut libraries = self.libraries.lock().await;
         let before = libraries.len();
         libraries.retain(|library| library.id != library_id || library.is_default);
-        let deleted = libraries.len() != before;
-        drop(libraries);
-        if deleted {
-            let mut grants = self.grants.lock().await;
-            for user_grants in grants.values_mut() {
-                user_grants.retain(|grant| grant.library_id != library_id);
-            }
-        }
-        Ok(deleted)
-    }
-
-    async fn app_permission_mask_for_user(&self, user_id: &str) -> AppResult<AppPermissionMask> {
-        *self
-            .app_permission_reads
-            .lock()
-            .unwrap()
-            .entry(user_id.to_string())
-            .or_default() += 1;
-        Ok(self
-            .app_permissions
-            .lock()
-            .await
-            .get(user_id)
-            .copied()
-            .unwrap_or(AppPermissionMask::NONE))
-    }
-
-    async fn set_app_permission_mask_for_user(
-        &self,
-        user_id: &str,
-        permissions: AppPermissionMask,
-    ) -> AppResult<()> {
-        self.app_permissions
-            .lock()
-            .await
-            .insert(user_id.to_string(), permissions);
-        Ok(())
-    }
-
-    async fn permission_masks_for_user(&self, user_id: &str) -> AppResult<Vec<LibraryGrant>> {
-        Ok(self
-            .grants
-            .lock()
-            .await
-            .get(user_id)
-            .cloned()
-            .unwrap_or_default())
-    }
-
-    async fn set_grants_for_user(
-        &self,
-        user_id: &str,
-        mut grants: Vec<LibraryGrant>,
-    ) -> AppResult<()> {
-        for grant in &mut grants {
-            grant.user_id = user_id.to_string();
-        }
-        self.grants.lock().await.insert(user_id.to_string(), grants);
-        Ok(())
+        Ok(libraries.len() != before)
     }
 
     async fn title_library_id(&self, _title_id: &str) -> AppResult<Option<String>> {
@@ -303,6 +287,19 @@ impl LibraryRepository for MockLibraryRepo {
 
     async fn root_title_counts(&self) -> AppResult<std::collections::HashMap<String, i64>> {
         Ok(std::collections::HashMap::new())
+    }
+
+    async fn unreadable_title_counts_by_root(
+        &self,
+        library_id: &str,
+    ) -> AppResult<std::collections::HashMap<String, i64>> {
+        let mut counts = std::collections::HashMap::new();
+        for (title_library_id, root_id) in self.unreadable_titles.lock().await.iter() {
+            if title_library_id == library_id {
+                *counts.entry(root_id.clone()).or_insert(0) += 1;
+            }
+        }
+        Ok(counts)
     }
 }
 
@@ -620,7 +617,7 @@ impl ShowRepository for MockShowRepo {
             .iter()
             .filter(|tag| !crate::is_reserved_title_tag(tag))
             .count();
-        if user_tag_count > crate::MAX_USER_TAGS_PER_TITLE {
+        if !crate::title_tag_count_allowed(user_tag_count, link.tags.len()) {
             return Err(AppError::Validation(format!(
                 "a title can carry at most {} tags; this change would leave it with {user_tag_count}",
                 crate::MAX_USER_TAGS_PER_TITLE
@@ -1162,7 +1159,13 @@ impl ShowRepository for MockShowRepo {
             if let Some(c) = collections
                 .iter()
                 .filter(|c| c.title_id == *tid)
-                .filter(|c| c.collection_type == CollectionType::Movie || c.collection_index == "0")
+                .filter(|c| match c.collection_type {
+                    CollectionType::Movie => true,
+                    CollectionType::Season | CollectionType::Arc | CollectionType::Specials => {
+                        c.collection_index.trim() == "0"
+                    }
+                    CollectionType::Unknown => false,
+                })
                 .min_by(|left, right| {
                     let left_key = (
                         left.collection_type != CollectionType::Movie,

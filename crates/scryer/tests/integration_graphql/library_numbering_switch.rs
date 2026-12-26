@@ -188,11 +188,17 @@ async fn stored_title(ctx: &TestContext, title_id: &str) -> Title {
 }
 
 async fn numbering_of(ctx: &TestContext, title_id: &str) -> LibraryNumbering {
-    LibraryNumbering::from_title_tags(&stored_title(ctx, title_id).await.tags)
+    stored_title(ctx, title_id)
+        .await
+        .options
+        .effective_library_numbering()
 }
 
 async fn layout_applied(ctx: &TestContext, title_id: &str) -> bool {
-    scryer_domain::library_layout_applied(&stored_title(ctx, title_id).await.tags)
+    stored_title(ctx, title_id)
+        .await
+        .options
+        .library_layout_applied
 }
 
 /// The files on disk and their rows are where the official rename left them.
@@ -233,14 +239,11 @@ async fn chain_head_destination(
     std::path::PathBuf::from(head)
 }
 
-fn community_tags(tags: &[String]) -> Vec<String> {
-    let mut tags = tags
-        .iter()
-        .filter(|tag| !tag.starts_with("scryer:library-numbering:"))
-        .cloned()
-        .collect::<Vec<_>>();
-    tags.push("scryer:library-numbering:community".to_string());
-    tags
+fn numbering_patch(numbering: LibraryNumbering) -> scryer_domain::TitleSettingsPatch {
+    scryer_domain::TitleSettingsPatch {
+        library_numbering: Some(Some(numbering)),
+        ..Default::default()
+    }
 }
 
 #[tokio::test]
@@ -248,7 +251,6 @@ async fn a_plain_update_cannot_change_the_numbering_of_a_title_with_files() {
     let (ctx, media_root) = renaming_context().await;
     let chain = seed_chain_title(&ctx, media_root.path()).await;
     let actor = default_actor(&ctx).await;
-    let tags = stored_title(&ctx, &chain.title_id).await.tags;
 
     let error = ctx
         .app
@@ -257,7 +259,7 @@ async fn a_plain_update_cannot_change_the_numbering_of_a_title_with_files() {
             &chain.title_id,
             None,
             None,
-            Some(community_tags(&tags)),
+            Some(numbering_patch(LibraryNumbering::Community)),
         )
         .await
         .expect_err("a title with files keeps its numbering");
@@ -277,7 +279,7 @@ async fn a_plain_update_cannot_change_the_numbering_of_a_title_with_files() {
             &chain.title_id,
             None,
             None,
-            Some(community_tags(&tags)),
+            Some(numbering_patch(LibraryNumbering::Community)),
             None,
         )
         .await
@@ -293,7 +295,13 @@ async fn a_plain_update_cannot_change_the_numbering_of_a_title_with_files() {
 
     // A save that leaves the numbering as it is still goes through.
     ctx.app
-        .update_title_metadata(&actor, &chain.title_id, None, None, Some(tags))
+        .update_title_metadata(
+            &actor,
+            &chain.title_id,
+            None,
+            None,
+            Some(numbering_patch(LibraryNumbering::Official)),
+        )
         .await
         .expect("an unchanged numbering saves");
 }
@@ -337,7 +345,7 @@ async fn the_switch_preview_plans_the_proposed_numbering_and_changes_nothing() {
     // The preview is a read: the setting, the layout and the files stay.
     let title = stored_title(&ctx, &chain.title_id).await;
     assert_eq!(
-        LibraryNumbering::from_title_tags(&title.tags),
+        title.options.effective_library_numbering(),
         LibraryNumbering::Official
     );
     for (episode_id, _) in &chain.files {
@@ -391,7 +399,7 @@ async fn a_switch_applies_a_three_link_chain_and_marks_the_layout() {
     let rename = result.rename.expect("the files were renamed");
     assert_eq!((rename.applied, rename.failed), (3, 0));
     assert_eq!(
-        LibraryNumbering::from_title_tags(&result.title.tags),
+        result.title.options.effective_library_numbering(),
         LibraryNumbering::Community
     );
     assert!(layout_applied(&ctx, &chain.title_id).await);
@@ -459,8 +467,10 @@ async fn a_switch_whose_layout_cannot_be_written_moves_nothing() {
         .expect_err("the layout could not be written");
 
     assert_eq!(
-        error.validation_reason(),
-        Some(scryer_application::error_reasons::library::LAYOUT_NOT_WRITTEN)
+        error
+            .validation_reason()
+            .and_then(scryer_application::LibraryReason::parse),
+        Some(scryer_application::LibraryReason::LayoutNotWritten)
     );
     assert_eq!(
         numbering_of(&ctx, &chain.title_id).await,
@@ -508,9 +518,9 @@ async fn a_restore_that_cannot_put_back_the_applied_record_still_restores_the_nu
     sqlx::raw_sql(
         "CREATE TRIGGER reject_layout_write BEFORE INSERT ON title_library_layout_assignments \
          BEGIN SELECT RAISE(ABORT, 'synthetic layout failure'); END; \
-         CREATE TRIGGER reject_applied_record BEFORE UPDATE OF tags ON titles \
-         WHEN instr(NEW.tags, 'scryer:library-layout:applied') > 0 \
-          AND instr(OLD.tags, 'scryer:library-layout:applied') = 0 \
+         CREATE TRIGGER reject_applied_record \
+         BEFORE UPDATE OF library_layout_applied ON titles \
+         WHEN NEW.library_layout_applied = 1 AND OLD.library_layout_applied = 0 \
          BEGIN SELECT RAISE(ABORT, 'synthetic applied record failure'); END",
     )
     .execute(ctx.db.pool())
@@ -531,8 +541,10 @@ async fn a_restore_that_cannot_put_back_the_applied_record_still_restores_the_nu
         .expect_err("the layout could not be written");
 
     assert_eq!(
-        error.validation_reason(),
-        Some(scryer_application::error_reasons::library::LAYOUT_NOT_WRITTEN)
+        error
+            .validation_reason()
+            .and_then(scryer_application::LibraryReason::parse),
+        Some(scryer_application::LibraryReason::LayoutNotWritten)
     );
     assert_eq!(
         numbering_of(&ctx, &chain.title_id).await,
@@ -573,9 +585,10 @@ async fn a_switch_whose_numbering_cannot_be_put_back_says_so() {
     sqlx::raw_sql(
         "CREATE TRIGGER reject_layout_write BEFORE INSERT ON title_library_layout_assignments \
          BEGIN SELECT RAISE(ABORT, 'synthetic layout failure'); END; \
-         CREATE TRIGGER reject_numbering_restore BEFORE UPDATE OF tags ON titles \
-         WHEN instr(OLD.tags, 'scryer:library-numbering:community') > 0 \
-          AND instr(NEW.tags, 'scryer:library-numbering:community') = 0 \
+         CREATE TRIGGER reject_numbering_restore \
+         BEFORE UPDATE OF library_numbering ON titles \
+         WHEN OLD.library_numbering = 'community' \
+          AND NEW.library_numbering IS NOT 'community' \
          BEGIN SELECT RAISE(ABORT, 'synthetic restore failure'); END",
     )
     .execute(ctx.db.pool())
@@ -595,8 +608,10 @@ async fn a_switch_whose_numbering_cannot_be_put_back_says_so() {
         .expect_err("neither the layout nor the restore could be written");
 
     assert_eq!(
-        error.validation_reason(),
-        Some(scryer_application::error_reasons::library::NUMBERING_RESTORE_FAILED)
+        error
+            .validation_reason()
+            .and_then(scryer_application::LibraryReason::parse),
+        Some(scryer_application::LibraryReason::NumberingRestoreFailed)
     );
     assert_eq!(
         numbering_of(&ctx, &chain.title_id).await,
@@ -712,17 +727,21 @@ async fn switch_to_community(ctx: &TestContext, title_id: &str) {
 /// hydration lays out from its own result whatever bridge row is stored.
 #[tokio::test]
 async fn a_layout_written_after_a_switch_without_a_stored_bridge_drops_the_applied_record() {
-    for release_numbering in [None, Some("official"), Some("alternate"), Some("dvd")] {
+    for release_numbering in [
+        None,
+        Some(scryer_domain::ReleaseNumbering::Official),
+        Some(scryer_domain::ReleaseNumbering::Alternate),
+        Some(scryer_domain::ReleaseNumbering::Dvd),
+    ] {
         let (ctx, media_root) = renaming_context().await;
         let chain = seed_chain_title(&ctx, media_root.path()).await;
         if let Some(value) = release_numbering {
-            let mut tags = stored_title(&ctx, &chain.title_id).await.tags;
-            tags.push(format!(
-                "{}{value}",
-                scryer_domain::RELEASE_NUMBERING_TAG_PREFIX
-            ));
+            let settings = scryer_domain::TitleSettingsPatch {
+                release_numbering: Some(Some(value)),
+                ..Default::default()
+            };
             ctx.titles
-                .update_metadata(&chain.title_id, None, None, Some(tags), None)
+                .update_metadata(&chain.title_id, None, None, Some(settings), None)
                 .await
                 .expect("set release numbering");
         }
@@ -893,7 +912,7 @@ async fn a_switch_back_to_official_applies_the_reverse_chain() {
     let rename = result.rename.expect("the files were renamed");
     assert_eq!((rename.applied, rename.failed), (3, 0));
     assert_eq!(
-        LibraryNumbering::from_title_tags(&result.title.tags),
+        result.title.options.effective_library_numbering(),
         LibraryNumbering::Official
     );
     assert_files_unmoved(&ctx, &chain, &official).await;
@@ -1035,14 +1054,9 @@ async fn a_title_without_files_switches_with_no_rename() {
     assert!(layout_applied(&ctx, &title.id).await);
 
     // The plain update is open to it too.
-    let tags = stored_title(&ctx, &title.id)
-        .await
-        .tags
-        .into_iter()
-        .filter(|tag| !tag.starts_with("scryer:library-numbering:"))
-        .collect::<Vec<_>>();
+    let settings = numbering_patch(LibraryNumbering::Official);
     ctx.app
-        .update_title_metadata(&actor, &title.id, None, None, Some(tags))
+        .update_title_metadata(&actor, &title.id, None, None, Some(settings))
         .await
         .expect("a title without files saves its numbering directly");
     assert_eq!(
@@ -1094,7 +1108,7 @@ async fn a_switch_whose_rename_fails_part_way_keeps_the_setting_and_leaves_the_m
     let rename = result.rename.expect("a rename ran");
     assert_eq!(rename.applied, 0);
     assert_eq!(
-        LibraryNumbering::from_title_tags(&result.title.tags),
+        result.title.options.effective_library_numbering(),
         LibraryNumbering::Community
     );
     assert!(!layout_applied(&ctx, &chain.title_id).await);
@@ -1127,13 +1141,12 @@ async fn a_switch_whose_rename_fails_part_way_keeps_the_setting_and_leaves_the_m
 /// with the layout written directly, so the ordinary rename path plans the
 /// chain with every occupant still on disk.
 async fn lay_out_chain_directly(ctx: &TestContext, chain: &ChainTitle) {
-    let title = stored_title(ctx, &chain.title_id).await;
     ctx.titles
         .update_metadata_for_numbering_switch(
             &chain.title_id,
             None,
             None,
-            Some(community_tags(&title.tags)),
+            Some(numbering_patch(LibraryNumbering::Community)),
             None,
         )
         .await
@@ -1264,7 +1277,7 @@ async fn a_chain_whose_occupant_path_cannot_be_recorded_keeps_every_file_tracked
             .items
             .iter()
             .find(|item| item.current_path == path)
-            .map(|item| (item.status.as_str(), item.reason_code.clone()))
+            .map(|item| (item.status.as_str(), item.reason_code.code().to_string()))
             .expect("item reported")
     };
     assert_eq!(
@@ -1282,7 +1295,7 @@ async fn a_chain_whose_occupant_path_cannot_be_recorded_keeps_every_file_tracked
         reason_of(&before[0]),
         (
             "skipped",
-            scryer_application::RENAME_COLLISION_WITH_OTHER_EPISODE.to_string()
+            scryer_application::RenameReason::CollisionWithOtherEpisode.to_string()
         )
     );
 
@@ -1309,7 +1322,9 @@ async fn a_tags_write_cannot_set_the_layout_mark_and_keeps_it_when_left_out() {
             .await
             .expect("record the mark")
     );
-    let tags = stored_title(&ctx, &chain.title_id).await.tags;
+    // The deprecated `tags` field reads the settings back as entries,
+    // the layout mark among them.
+    let tags = stored_title(&ctx, &chain.title_id).await.legacy_tag_bag();
     let mutation = r#"mutation($input: UpdateTitleInput!) { updateTitle(input: $input) { id } }"#;
 
     let refused = gql(
@@ -1322,7 +1337,10 @@ async fn a_tags_write_cannot_set_the_layout_mark_and_keeps_it_when_left_out() {
         refused["errors"][0]["extensions"]["reason"], "INTERFACE_RESERVED_TAG",
         "{refused}"
     );
-    assert_eq!(stored_title(&ctx, &chain.title_id).await.tags, tags);
+    assert_eq!(
+        stored_title(&ctx, &chain.title_id).await.legacy_tag_bag(),
+        tags
+    );
 
     let without_mark: Vec<String> = tags
         .iter()

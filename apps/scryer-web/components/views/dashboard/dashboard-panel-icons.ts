@@ -1,11 +1,13 @@
 import {
   ActivitySquare,
   Database,
+  Disc3,
   Download,
   FolderInput,
   Gauge,
   HardDrive,
   Inbox,
+  Repeat2,
   type LucideIcon,
 } from "lucide-react";
 
@@ -29,4 +31,6 @@ export const DASHBOARD_PANEL_ICONS: Readonly<
   "active-queue": ActivitySquare,
   "recycle-bin": Inbox,
   "lifecycle-upcoming": LifecycleRulesIcon,
+  transcoding: Repeat2,
+  "disc-reading": Disc3,
 };

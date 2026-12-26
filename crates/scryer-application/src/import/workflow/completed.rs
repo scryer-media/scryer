@@ -246,8 +246,8 @@ fn authoritative_scryer_origin_parameters(
             submission.title_id.clone(),
         ));
     }
-    if !submission.facet.trim().is_empty() {
-        resolved.push((SCRYER_FACET_PARAM.to_string(), submission.facet.clone()));
+    if let Some(facet) = submission.recorded_facet().to_stored() {
+        resolved.push((SCRYER_FACET_PARAM.to_string(), facet));
     }
     match &submission.scope {
         SubmissionScope::Collection { collection_id } => {
@@ -323,6 +323,10 @@ pub(crate) enum TerminalDownloadCleanupOutcome {
     /// event can tell "the goal was met and the profile keeps the entry" from
     /// "the operator opted out of management".
     HandedOff,
+    /// A torrent that stalled before it finished stays in the client with its
+    /// data, because its profile never removes or the client reports it as
+    /// private. Nothing further to reconcile.
+    StalledEntryKept,
 }
 /// What the gate actually did with a client entry it released.
 ///
@@ -480,10 +484,12 @@ pub(crate) enum CleanupSettlement {
     /// Written by the store when a hold on the download deferred the claim
     /// itself; never chosen here.
     ClaimDeferred,
+    /// A torrent that stalled before it finished was left in the client.
+    StalledEntryKept,
 }
 
 impl CleanupSettlement {
-    pub(crate) const ALL: [Self; 21] = [
+    pub(crate) const ALL: [Self; 22] = [
         Self::PolicyRetained,
         Self::HandedOff,
         Self::SeedingEntryKept,
@@ -505,6 +511,7 @@ impl CleanupSettlement {
         Self::ObservationUnknown,
         Self::ClientDeleteInProgress,
         Self::ClaimDeferred,
+        Self::StalledEntryKept,
     ];
 
     pub(crate) fn as_str(self) -> &'static str {
@@ -532,6 +539,7 @@ impl CleanupSettlement {
             Self::ObservationUnknown => "observation_unknown",
             Self::ClientDeleteInProgress => "client_delete_in_progress",
             Self::ClaimDeferred => "claim_deferred",
+            Self::StalledEntryKept => "stalled_entry_kept",
         }
     }
 
@@ -548,6 +556,7 @@ impl CleanupSettlement {
             Self::PolicyRetained => TerminalDownloadCleanupOutcome::NotConfigured,
             Self::HandedOff => TerminalDownloadCleanupOutcome::HandedOff,
             Self::SeedingEntryKept => TerminalDownloadCleanupOutcome::SeedingEntryKept,
+            Self::StalledEntryKept => TerminalDownloadCleanupOutcome::StalledEntryKept,
             Self::PayloadAndEntryRemoved
             | Self::EntryRemoved
             | Self::EntryAndPayloadRemovedByClient
@@ -596,6 +605,7 @@ pub(crate) fn terminal_download_cleanup_is_complete(
             | TerminalDownloadCleanupOutcome::Removed
             | TerminalDownloadCleanupOutcome::AlreadyGone
             | TerminalDownloadCleanupOutcome::SeedingEntryKept
+            | TerminalDownloadCleanupOutcome::StalledEntryKept
             | TerminalDownloadCleanupOutcome::HandedOff
     )
 }
@@ -614,6 +624,7 @@ pub(crate) fn terminal_download_cleanup_leaves_entry_in_client(
         outcome,
         TerminalDownloadCleanupOutcome::NotConfigured
             | TerminalDownloadCleanupOutcome::SeedingEntryKept
+            | TerminalDownloadCleanupOutcome::StalledEntryKept
             | TerminalDownloadCleanupOutcome::HandedOff
     )
 }
@@ -691,54 +702,6 @@ impl TerminalCleanupTickCache {
     }
 }
 
-/// Whether an import still holds `download_id`'s sources, and whether one
-/// found its file is the library file, read on its own, or why the store
-/// could not tell.
-pub(crate) async fn sources_held_by_import(
-    app: &AppUseCase,
-    download_id: &scryer_domain::download_identity::DownloadId,
-) -> Result<crate::DownloadImportSources, String> {
-    app.services
-        .workflow
-        .imports
-        .download_import_sources(download_id)
-        .await
-        .map_err(|error| error.to_string())
-}
-
-/// [`sources_held_by_import`] for a download Scryer holds no canonical id
-/// for, read from the imports of its client entry. An import whose payload
-/// does not read holds the sources.
-pub(crate) async fn sources_held_by_import_for_entry(
-    app: &AppUseCase,
-    locator: &crate::ClientJobLocator,
-) -> Result<crate::DownloadImportSources, String> {
-    let records = app
-        .services
-        .workflow
-        .imports
-        .list_imports_for_identities(std::slice::from_ref(locator))
-        .await
-        .map_err(|error| error.to_string())?;
-    let mut answer = crate::DownloadImportSources::default();
-    for record in records {
-        let Ok(payload) = serde_json::from_str::<serde_json::Value>(&record.payload_json) else {
-            answer.held = true;
-            continue;
-        };
-        answer.held |= payload["archive_processing_pending"].as_bool() == Some(true)
-            || crate::disc_download_held(&payload);
-        answer.library_holds_payload |=
-            payload[crate::LIBRARY_HOLDS_PAYLOAD_KEY].as_bool() == Some(true);
-        for file in crate::UnsettledLibraryFile::from_payload(&payload) {
-            if !answer.library_file_unsettled.contains(&file) {
-                answer.library_file_unsettled.push(file);
-            }
-        }
-    }
-    Ok(answer)
-}
-
 /// `cleanup_routing_scope_for_title_id`, answering from the tick cache when the
 /// same title has already been resolved in this tick.
 async fn cleanup_routing_scope_for_title_id_cached(
@@ -808,6 +771,23 @@ async fn should_remove_completed_download_cached(
     resolved
 }
 
+/// How a torrent the stall clock failed is cleaned up.
+///
+/// The clock only fails a torrent it watches downloading, so one with all of
+/// its data finished afterwards. The client's own report, read again for this
+/// cleanup, says which it is.
+fn stalled_failure_origin(
+    tracked: &crate::tracked_downloads::TrackedDownload,
+) -> TerminalFailureOrigin {
+    if tracked.completed_source.is_some()
+        || crate::seeding_gate::item_has_finished_downloading(&tracked.client_item)
+    {
+        TerminalFailureOrigin::StalledFinished
+    } else {
+        TerminalFailureOrigin::StalledUnfinished
+    }
+}
+
 async fn terminal_failure_origin_for_tracked(
     app: &AppUseCase,
     tracked: &crate::tracked_downloads::TrackedDownload,
@@ -825,6 +805,9 @@ async fn terminal_failure_origin_for_tracked(
     if tracked.burned_by_import_gate {
         return TerminalFailureOrigin::ImportGate;
     }
+    if crate::integration::stall_clock::failed_by_stall(tracked) {
+        return stalled_failure_origin(tracked);
+    }
 
     let identity = crate::tracked_downloads::observed_queue_item_identity(&tracked.client_item);
     if crate::download_submission_identity_is_empty(&identity) {
@@ -835,25 +818,23 @@ async fn terminal_failure_origin_for_tracked(
         &tracked.client_type,
         &tracked.client_item.download_client_item_id,
     );
-    let seeding_gate_failure = app
+    let reason = app
         .services
         .workflow
         .download_submissions
         .get_identity_tracked_state_reason(&identity, Some(&source_identity))
         .await
         .ok()
-        .flatten()
-        .is_some_and(|reason| {
-            matches!(
-                reason.as_str(),
-                crate::tracked_downloads::IMPORT_GATE_REJECTED_TRACKED_STATE_REASON
-                    | crate::tracked_downloads::WARNING_TIMEOUT_TRACKED_STATE_REASON
-            )
-        });
-    if seeding_gate_failure {
-        TerminalFailureOrigin::ImportGate
-    } else {
-        TerminalFailureOrigin::ClientFailure
+        .flatten();
+    match reason.as_deref() {
+        Some(
+            crate::tracked_downloads::IMPORT_GATE_REJECTED_TRACKED_STATE_REASON
+            | crate::tracked_downloads::WARNING_TIMEOUT_TRACKED_STATE_REASON,
+        ) => TerminalFailureOrigin::ImportGate,
+        Some(crate::tracked_downloads::DOWNLOAD_STALLED_TRACKED_STATE_REASON) => {
+            stalled_failure_origin(tracked)
+        }
+        _ => TerminalFailureOrigin::ClientFailure,
     }
 }
 
@@ -906,7 +887,7 @@ async fn reconcile_unclaimed_terminal_cleanup(
 ) -> TerminalDownloadCleanup {
     let (library_id, resolved_facet) =
         cleanup_routing_scope_for_title_id_cached(app, tracked.title_id.as_deref(), cache).await;
-    let facet = resolved_facet.or_else(|| facet_from_tracked_label(tracked.facet.as_deref()));
+    let facet = resolved_facet.or_else(|| facet_from_tracked_label(tracked.facet.as_stored()));
     let precomputed_should_remove = if rejected_torrent_goes_to_seeding_gate(app, tracked, state) {
         // The seeding gate decides, not "Remove failed".
         Some(true)
@@ -980,7 +961,7 @@ pub(crate) async fn run_claimed_download_cleanup(
         &record.item_id,
     );
     let result = async {
-        let sources = app.services.workflow.imports.download_import_sources(&record.download_id).await?;
+        let sources = app.services.workflow.imports.download_import_sources(Some(&record.download_id), &locator).await?;
         record.library_holds_payload = sources.library_holds_payload;
         record.library_file_unsettled = sources.library_file_unsettled;
         if sources.held {
@@ -1032,7 +1013,7 @@ pub(crate) async fn run_claimed_download_cleanup(
                 TerminalDownloadCleanup::bare(TerminalDownloadCleanupOutcome::NotConfigured))));
         }
         let Some(state) = TrackedDownloadState::from_str_opt(&record.tracked_state) else {
-            return Err(AppError::validation_refused(crate::error_reasons::import::CLEANUP_STATE_INVALID, CLEANUP_INVALID_STATE));
+            return Err(AppError::validation_refused(crate::ImportReason::CleanupStateInvalid, CLEANUP_INVALID_STATE));
         };
         let title = match record.title_id.as_deref() {
             Some(id) => app.services.catalog.titles.get_by_id(id).await?,
@@ -1070,7 +1051,7 @@ pub(crate) async fn run_claimed_download_cleanup(
         } else if manual_cleanup || rejected_torrent {
             true
         } else {
-            let facet = facet.as_ref().ok_or_else(|| AppError::validation_refused(crate::error_reasons::import::CLEANUP_ATTRIBUTION_MISSING, CLEANUP_UNATTRIBUTED))?;
+            let facet = facet.as_ref().ok_or_else(|| AppError::validation_refused(crate::ImportReason::CleanupAttributionMissing, CLEANUP_UNATTRIBUTED))?;
             let policy = app.read_download_client_routing_entry(
                 library_id, facet, &record.client_id,
             ).await?.unwrap_or_else(crate::catalog_helpers::default_download_client_routing_entry);
@@ -1089,7 +1070,7 @@ pub(crate) async fn run_claimed_download_cleanup(
             crate::DownloadClientObservation::Present(item) => *item,
             crate::DownloadClientObservation::Absent => {
                 let checkpoint = record.payload_checkpoint.as_deref()
-                    .and_then(|checkpoint| serde_json::from_str::<serde_json::Value>(checkpoint).ok());
+                    .and_then(|checkpoint| scryer_codec::json::from_str::<serde_json::Value>(checkpoint).ok());
                 let payload_removed = checkpoint.as_ref()
                     .is_some_and(|checkpoint| checkpoint.get("payload_removed").and_then(|v| v.as_bool()) == Some(true));
                 let checkpoint_matches = checkpoint.as_ref().is_some_and(|checkpoint| {
@@ -1234,7 +1215,7 @@ pub(crate) async fn run_claimed_download_cleanup(
                         || record.source_title.as_deref().is_some_and(|name|
                             cleanup_names_match_for_client(&record.client_type, name, &item.title_name)))))
         {
-            return Err(AppError::validation_refused(crate::error_reasons::import::CLEANUP_LOCATOR_REUSED_IDENTITY_AMBIGUOUS, "cleanup locator is reused or identity is ambiguous"));
+            return Err(AppError::validation_refused(crate::ImportReason::CleanupLocatorReusedIdentityAmbiguous, "cleanup locator is reused or identity is ambiguous"));
         }
         // Derived with the poller's own function, from the poller's own input.
         // A rebuilt entry that lands in an empty cache after a restart is the
@@ -1249,7 +1230,7 @@ pub(crate) async fn run_claimed_download_cleanup(
             app, record.download_id, tracked_id, item,
         ).await;
         tracked.title_id = record.title_id.clone();
-        tracked.facet = record.facet.clone();
+        tracked.facet = crate::RecordedFacet::from_stored(record.facet.clone());
         tracked.source_title = record.source_title.clone();
         tracked.state = state;
         tracked.manual_failure_cleanup = manual_cleanup;
@@ -1263,6 +1244,7 @@ pub(crate) async fn run_claimed_download_cleanup(
             TerminalDownloadCleanupOutcome::HeldForSeeding => CleanupSettlement::SeedingHold,
             TerminalDownloadCleanupOutcome::SeedingEntryKept => CleanupSettlement::SeedingEntryKept,
             TerminalDownloadCleanupOutcome::HandedOff => CleanupSettlement::HandedOff,
+            TerminalDownloadCleanupOutcome::StalledEntryKept => CleanupSettlement::StalledEntryKept,
             TerminalDownloadCleanupOutcome::RetryableFailure if cleanup.client_delete_in_progress => {
                 CleanupSettlement::ClientDeleteInProgress
             }
@@ -1305,8 +1287,8 @@ pub(crate) async fn run_claimed_download_cleanup(
             // cannot be confirmed, is refused before anything is sent to the
             // client. Waiting does not make the identity provable, so the row
             // is abandoned at the first such refusal with the entry left as is.
-            let ambiguous = error.validation_reason()
-                == Some(crate::error_reasons::import::CLEANUP_LOCATOR_REUSED_IDENTITY_AMBIGUOUS);
+            let ambiguous = error.validation_reason().and_then(crate::ImportReason::parse)
+                == Some(crate::ImportReason::CleanupLocatorReusedIdentityAmbiguous);
             let abandon = permanent
                 || ambiguous
                 || (matches!(
@@ -1434,10 +1416,10 @@ pub(crate) const CLEANUP_INVALID_STATE: &str = "invalid durable cleanup state";
 
 fn cleanup_error_is_permanent(error: &AppError) -> bool {
     matches!(
-        error.validation_reason(),
+        error.validation_reason().and_then(crate::ImportReason::parse),
         Some(
-            crate::error_reasons::import::CLEANUP_STATE_INVALID
-                | crate::error_reasons::import::CLEANUP_ATTRIBUTION_MISSING
+            crate::ImportReason::CleanupStateInvalid
+                | crate::ImportReason::CleanupAttributionMissing
         )
     )
 }
@@ -1559,7 +1541,7 @@ async fn finish_cleanup_attempt(
 /// by. Main resolves as it always has and reads nothing more. An added key
 /// resolves to the profile the title's library or its own choice fills it
 /// with; a key the title does not have, or has switched off, is refused with
-/// [`crate::error_reasons::import::QUALITY_PROFILE_NOT_ON_TITLE`], so the
+/// [`crate::ImportReason::QualityProfileNotOnTitle`], so the
 /// import is held for an operator and never falls back to main.
 async fn resolve_import_quality_profile(
     app: &AppUseCase,
@@ -1582,7 +1564,7 @@ async fn resolve_import_quality_profile(
     // blocked import; any other failure remains an execution-phase failure
     // and is retried by the phase policy.
     app.resolve_quality_profile(crate::app_usecase_discovery::QualityProfileLookup {
-        title_tags: &title.tags,
+        title_quality_profile_id: title.options.quality_profile_id.as_deref(),
         library_id: Some(title.library_id.as_str()),
         imdb_id: title.imdb_id.as_deref(),
         tvdb_id,
@@ -1629,7 +1611,7 @@ async fn resolve_added_import_quality_profile(
         })
         .ok_or_else(|| {
             crate::AppError::validation_refused(
-                crate::error_reasons::import::QUALITY_PROFILE_NOT_ON_TITLE,
+                crate::ImportReason::QualityProfileNotOnTitle,
                 "This download was grabbed for a quality profile the title no longer has, so it is held for manual import.",
             )
         })?;

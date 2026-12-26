@@ -1,6 +1,6 @@
 use super::{AppPermissionValue, LibraryPermissionValue};
-use async_graphql::{Enum, ID, InputObject, Json, SimpleObject};
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Enum, ID, InputObject, Json, SimpleObject};
 
 /// Local username and password credentials with an optional TOTP code.
 #[derive(InputObject)]
@@ -25,6 +25,8 @@ pub enum ExternalAccountProviderValue {
     Jellyfin,
     /// Emby provider.
     Emby,
+    /// The single sign-on provider (OpenID Connect).
+    Oidc,
 }
 
 /// Media-server provider configured by the application.
@@ -85,42 +87,6 @@ pub enum EmbyConnectUserTypeValue {
     Unknown,
 }
 
-impl MediaServerProviderValue {
-    pub fn into_domain(self) -> scryer_domain::MediaServerProvider {
-        match self {
-            Self::Jellyfin => scryer_domain::MediaServerProvider::Jellyfin,
-            Self::Plex => scryer_domain::MediaServerProvider::Plex,
-            Self::Emby => scryer_domain::MediaServerProvider::Emby,
-        }
-    }
-
-    pub fn from_domain(provider: scryer_domain::MediaServerProvider) -> Self {
-        match provider {
-            scryer_domain::MediaServerProvider::Jellyfin => Self::Jellyfin,
-            scryer_domain::MediaServerProvider::Plex => Self::Plex,
-            scryer_domain::MediaServerProvider::Emby => Self::Emby,
-        }
-    }
-}
-
-impl ExternalAccountProviderValue {
-    pub fn into_domain(self) -> scryer_domain::ExternalAccountProvider {
-        match self {
-            Self::Plex => scryer_domain::ExternalAccountProvider::Plex,
-            Self::Jellyfin => scryer_domain::ExternalAccountProvider::Jellyfin,
-            Self::Emby => scryer_domain::ExternalAccountProvider::Emby,
-        }
-    }
-
-    pub fn from_domain(provider: scryer_domain::ExternalAccountProvider) -> Self {
-        match provider {
-            scryer_domain::ExternalAccountProvider::Plex => Self::Plex,
-            scryer_domain::ExternalAccountProvider::Jellyfin => Self::Jellyfin,
-            scryer_domain::ExternalAccountProvider::Emby => Self::Emby,
-        }
-    }
-}
-
 /// State of an external account link.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
@@ -131,16 +97,6 @@ pub enum ExternalAccountStatusValue {
     Active,
     /// Link has been disabled.
     Disabled,
-}
-
-impl ExternalAccountStatusValue {
-    pub fn from_domain(status: scryer_domain::ExternalAccountStatus) -> Self {
-        match status {
-            scryer_domain::ExternalAccountStatus::PendingClaim => Self::PendingClaim,
-            scryer_domain::ExternalAccountStatus::Active => Self::Active,
-            scryer_domain::ExternalAccountStatus::Disabled => Self::Disabled,
-        }
-    }
 }
 
 /// Plex credentials and the configured connection target used for login.
@@ -192,6 +148,7 @@ pub struct WebauthnCompleteInput {
     /// ID of the WebAuthn challenge to complete.
     pub challenge_id: ID,
     /// Browser assertion JSON; credential material is consumed for verification and not echoed.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub response_json: Json<serde_json::Value>,
     /// Whether the returned session should persist; absent or null uses the request policy.
     pub persist_session: Option<bool>,
@@ -214,6 +171,7 @@ pub struct LoginVerificationPasskeyCompleteInput {
     /// ID returned by `loginVerificationPasskeyStart`.
     pub webauthn_challenge_id: ID,
     /// Browser assertion JSON; credential material is consumed for verification and not echoed.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub response_json: Json<serde_json::Value>,
 }
 
@@ -223,6 +181,7 @@ pub struct WebauthnRegisterCompleteInput {
     /// ID of the WebAuthn registration challenge.
     pub challenge_id: ID,
     /// Browser registration JSON; credential material is consumed for verification and not echoed.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub response_json: Json<serde_json::Value>,
     /// Optional display name for the new passkey; absent or null leaves it unset.
     pub friendly_name: Option<String>,
@@ -245,7 +204,7 @@ pub struct TotpVerifyInput {
 }
 
 /// Authentication mode explicitly selected during initial setup.
-#[derive(async_graphql::Enum, Copy, Clone, Eq, PartialEq)]
+#[derive(graphql_turbo::Enum, Copy, Clone, Eq, PartialEq)]
 pub enum InitialAuthenticationMode {
     /// Require a local password login for this instance.
     Password,
@@ -270,25 +229,12 @@ pub struct CompleteInitialAuthenticationInput {
 }
 
 /// Who may reach a newly set up instance.
-#[derive(async_graphql::Enum, Copy, Clone, Eq, PartialEq)]
+#[derive(graphql_turbo::Enum, Copy, Clone, Eq, PartialEq)]
 pub enum InitialNetworkAccess {
     /// Listen on loopback only.
     ThisComputer,
     /// Listen on every IPv4 interface.
     OtherComputers,
-}
-
-impl InitialNetworkAccess {
-    pub fn to_application(self) -> scryer_application::network_bind::InitialNetworkAccess {
-        match self {
-            Self::ThisComputer => {
-                scryer_application::network_bind::InitialNetworkAccess::ThisComputer
-            }
-            Self::OtherComputers => {
-                scryer_application::network_bind::InitialNetworkAccess::OtherComputers
-            }
-        }
-    }
 }
 
 /// New password selected after signing in with an administrator-provided temporary password.
@@ -339,6 +285,7 @@ pub struct WebauthnChallengePayload {
     /// ID of the short-lived WebAuthn challenge.
     pub challenge_id: ID,
     /// Browser options JSON; it contains challenge data and should not be persisted as a credential.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub options_json: Json<serde_json::Value>,
     /// UTC time when the challenge expires.
     pub expires_at: DateTime<Utc>,
@@ -404,6 +351,50 @@ pub struct CreateMyApiKeyInput {
     pub label: String,
     /// Expiration policy. Omission uses 90 days.
     pub expiry: Option<ApiKeyExpiryPresetValue>,
+    /// What the key may do, chosen from what its owner holds. A key never
+    /// does more than its owner can do at the time of the request. Omission
+    /// gives the key no permissions.
+    pub permissions: Option<ApiKeyPermissionsInput>,
+    /// Whether the key may use the MCP endpoint. Omission means it may not.
+    #[graphql(default)]
+    pub mcp_access: bool,
+}
+
+/// The permissions an API key holds.
+#[derive(InputObject)]
+pub struct ApiKeyPermissionsInput {
+    /// Application-wide permissions. Manage Users and Manage Permissions
+    /// are never given to a key.
+    pub app_permissions: Vec<AppPermissionValue>,
+    /// Library permissions on every library, including libraries created
+    /// later.
+    pub all_libraries_permissions: Vec<LibraryPermissionValue>,
+    /// Library permissions on chosen libraries.
+    pub library_permissions: Vec<LibraryPermissionGrantInput>,
+}
+
+/// A change to what one of the actor's API keys may do.
+#[derive(InputObject)]
+pub struct UpdateMyApiKeyAccessInput {
+    /// API-key record ID.
+    pub id: ID,
+    /// The key's new permissions. A full access key given permissions
+    /// becomes limited and cannot become full again. Omission keeps the
+    /// key's permissions as they are.
+    pub permissions: Option<ApiKeyPermissionsInput>,
+    /// Whether the key may use the MCP endpoint.
+    pub mcp_access: bool,
+}
+
+/// How much of its owner's access an API key carries.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum ApiKeyAccessKindValue {
+    /// Everything its owner may do. Only keys made before keys held their
+    /// own permissions, and keys from the development environment variable.
+    Full,
+    /// Only the permissions chosen for the key that its owner still holds.
+    Limited,
 }
 
 /// Non-secret API-key metadata.
@@ -425,6 +416,19 @@ pub struct ApiKeyPayload {
     pub created_at: DateTime<Utc>,
     /// Provisioning source (`user` or `environment`).
     pub provisioning_source: String,
+    /// Whether the key carries its owner's full access or only its own
+    /// permissions.
+    pub access_kind: ApiKeyAccessKindValue,
+    /// Whether the key may use the MCP endpoint.
+    pub mcp_access: bool,
+    /// Application-wide permissions of a limited key; empty for a full
+    /// access key.
+    pub app_permissions: Vec<AppPermissionValue>,
+    /// Library permissions a limited key holds on every library; empty for
+    /// a full access key.
+    pub all_libraries_permissions: Vec<LibraryPermissionValue>,
+    /// Library permissions a limited key holds on chosen libraries.
+    pub library_permissions: Vec<UserLibraryPermissionGrantPayload>,
 }
 
 /// Creation result. `apiKey` is shown once and must be stored by the caller.
@@ -559,4 +563,145 @@ pub struct SetUserLibraryPermissionsInput {
     pub user_id: ID,
     /// Library grants to store.
     pub grants: Vec<LibraryPermissionGrantInput>,
+}
+
+/// What the sign-in page needs to offer single sign-on.
+#[derive(SimpleObject, Clone)]
+pub struct SingleSignOnSignInPayload {
+    /// The name the sign-in button shows.
+    pub display_name: String,
+}
+
+/// One provider group name leading to one Scryer group.
+#[derive(SimpleObject, Clone)]
+pub struct OidcGroupMappingPayload {
+    /// The group name as the provider sends it; compared exactly.
+    pub provider_group: String,
+    /// The Scryer group it leads to.
+    pub group_id: ID,
+}
+
+/// One provider group name leading to one Scryer group.
+#[derive(InputObject, Clone)]
+pub struct OidcGroupMappingInput {
+    /// The group name as the provider sends it; compared exactly.
+    pub provider_group: String,
+    /// The Scryer group it leads to.
+    pub group_id: ID,
+}
+
+/// The single sign-on provider's saved settings. The client secret is
+/// never returned.
+#[derive(SimpleObject, Clone)]
+pub struct OidcProviderPayload {
+    /// Provider record identity.
+    pub id: ID,
+    /// The name the sign-in button shows.
+    pub display_name: String,
+    /// Whether the sign-in page offers the provider.
+    pub enabled: bool,
+    /// The provider's issuer URL.
+    pub issuer: String,
+    /// The client id registered at the provider.
+    pub client_id: String,
+    /// Whether a client secret is stored.
+    pub client_secret_set: bool,
+    /// Scopes asked for besides openid, profile, email and groups.
+    pub extra_scopes: Vec<String>,
+    /// The claim that lists the user's provider groups.
+    pub groups_claim: String,
+    /// A provider group a user must be in to sign in, if any.
+    pub required_group: Option<String>,
+    /// Whether someone with no Scryer account gets one on first sign-in.
+    pub add_new_users: bool,
+    /// Extra CA certificates trusted for the provider, as PEM.
+    pub ca_certificate_pem: Option<String>,
+    /// Whether Scryer's own second factor is also required.
+    pub require_second_factor: bool,
+    /// The callback address in force when the settings were saved.
+    pub callback_url: String,
+    /// Groups a user added on first sign-in joins.
+    pub starting_group_ids: Vec<ID>,
+    /// Provider groups and the Scryer groups they lead to.
+    pub mappings: Vec<OidcGroupMappingPayload>,
+    /// When the settings were last saved.
+    pub updated_at: DateTime<Utc>,
+}
+
+/// The single sign-on settings page: the provider, if set up, and the
+/// callback address to register at the provider.
+#[derive(SimpleObject, Clone)]
+pub struct OidcSettingsPayload {
+    /// The provider, when one is set up.
+    pub provider: Option<OidcProviderPayload>,
+    /// The callback address from the current public URL; null while no
+    /// public URL is set.
+    pub callback_url: Option<String>,
+    /// How many people have an identity at the provider linked: those who
+    /// lose single sign-on when it is removed or its issuer changes.
+    pub linked_account_count: i32,
+}
+
+/// Single sign-on provider settings to save.
+#[derive(InputObject, Clone)]
+pub struct SaveOidcProviderInput {
+    /// The name the sign-in button shows.
+    pub display_name: String,
+    /// Whether the sign-in page offers the provider.
+    pub enabled: bool,
+    /// The provider's issuer URL: https, or http on a loopback address.
+    pub issuer: String,
+    /// The client id registered at the provider.
+    pub client_id: String,
+    /// A new client secret; omit or leave blank to keep the stored one.
+    pub client_secret: Option<String>,
+    /// Scopes to ask for besides openid, profile, email and groups.
+    #[graphql(default)]
+    pub extra_scopes: Vec<String>,
+    /// The claim that lists the user's provider groups; blank means `groups`.
+    pub groups_claim: Option<String>,
+    /// A provider group a user must be in to sign in; blank for none.
+    pub required_group: Option<String>,
+    /// Whether someone with no Scryer account gets one on first sign-in.
+    pub add_new_users: bool,
+    /// Extra CA certificates to trust for the provider, as PEM.
+    pub ca_certificate_pem: Option<String>,
+    /// Whether Scryer's own second factor is also required.
+    pub require_second_factor: bool,
+    /// Groups a user added on first sign-in joins.
+    #[graphql(default)]
+    pub starting_group_ids: Vec<ID>,
+}
+
+/// What the provider test found.
+#[derive(SimpleObject, Clone)]
+pub struct OidcProviderTestPayload {
+    /// Whether discovery and the signing keys loaded.
+    pub ok: bool,
+    /// The step that failed: discovery, jwks, token or userinfo.
+    pub failed_step: Option<String>,
+    /// The failure's reason code.
+    pub reason: Option<String>,
+    /// The failure, for people.
+    pub message: Option<String>,
+}
+
+/// A single-use link that joins a user's provider identity to their account.
+#[derive(SimpleObject, Clone)]
+pub struct OidcClaimLinkPayload {
+    /// The link to give the user.
+    pub url: String,
+    /// When the link stops working.
+    pub expires_at: DateTime<Utc>,
+}
+
+/// A one-time code from the single sign-on callback, traded for a session.
+#[derive(InputObject)]
+pub struct CompleteOidcSignInInput {
+    /// The code the callback put in the sign-in page's address fragment.
+    pub code: String,
+    /// Optional TOTP code, when Scryer's second factor is also required.
+    pub totp_code: Option<String>,
+    /// Whether the returned session should persist; absent or null uses the request policy.
+    pub persist_session: Option<bool>,
 }

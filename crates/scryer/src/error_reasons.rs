@@ -39,6 +39,29 @@ pub const HTTP_DIAGNOSTICS_PERMISSION_DENIED: &str = "HTTP_DIAGNOSTICS_PERMISSIO
 /// The diagnostics bundle could not be built.
 pub const HTTP_DIAGNOSTICS_BUNDLE_FAILED: &str = "HTTP_DIAGNOSTICS_BUNDLE_FAILED";
 
+/// Uploading a disc key file needs a signed-in, fully authenticated session or an API key.
+pub const HTTP_OPTICAL_KEY_FILE_AUTHENTICATION_REQUIRED: &str =
+    "HTTP_OPTICAL_KEY_FILE_AUTHENTICATION_REQUIRED";
+
+/// Uploading a disc key file needs the system settings permission.
+pub const HTTP_OPTICAL_KEY_FILE_PERMISSION_DENIED: &str = "HTTP_OPTICAL_KEY_FILE_PERMISSION_DENIED";
+
+/// A disc key file could not be kept for a reason other than a refusal.
+pub const HTTP_OPTICAL_KEY_FILE_FAILED: &str = "HTTP_OPTICAL_KEY_FILE_FAILED";
+
+/// An import's menu pictures and preview files need a signed-in, fully authenticated session or an API key.
+pub const HTTP_OPTICAL_PREVIEW_AUTHENTICATION_REQUIRED: &str =
+    "HTTP_OPTICAL_PREVIEW_AUTHENTICATION_REQUIRED";
+
+/// An import's menu pictures and preview files need access to the import.
+pub const HTTP_OPTICAL_PREVIEW_PERMISSION_DENIED: &str = "HTTP_OPTICAL_PREVIEW_PERMISSION_DENIED";
+
+/// The route names no picture or preview file: a page, button, state or file number it does not read.
+pub const HTTP_OPTICAL_PREVIEW_NOT_FOUND: &str = "HTTP_OPTICAL_PREVIEW_NOT_FOUND";
+
+/// A menu picture or preview file could not be served for a reason other than a refusal.
+pub const HTTP_OPTICAL_PREVIEW_FAILED: &str = "HTTP_OPTICAL_PREVIEW_FAILED";
+
 /// Duplicate API explorer access mode
 pub const HTTP_API_EXPLORER_MODE_DUPLICATE: &str = "HTTP_API_EXPLORER_MODE_DUPLICATE";
 
@@ -62,6 +85,9 @@ pub const HTTP_MCP_ORIGIN_NOT_ALLOWED: &str = "HTTP_MCP_ORIGIN_NOT_ALLOWED";
 
 /// The MCP endpoint is turned off in the security settings.
 pub const HTTP_MCP_DISABLED: &str = "HTTP_MCP_DISABLED";
+
+/// The API key's owner did not allow it to use the MCP endpoint.
+pub const HTTP_MCP_API_KEY_NOT_ALLOWED: &str = "HTTP_MCP_API_KEY_NOT_ALLOWED";
 
 /// The MCP endpoint accepts only an API key, and none was offered: no
 /// credentials, a session token or an OAuth access token.
@@ -105,6 +131,10 @@ pub const HTTP_MCP_OPERATION_KIND_MISMATCH: &str = "HTTP_MCP_OPERATION_KIND_MISM
 /// An operation's result is larger than one tool result may carry.
 pub const HTTP_MCP_RESULT_TOO_LARGE: &str = "HTTP_MCP_RESULT_TOO_LARGE";
 
+/// `describe_operation` named a root field the served schema does not have,
+/// or one MCP clients may not see.
+pub const HTTP_MCP_FIELD_UNKNOWN: &str = "HTTP_MCP_FIELD_UNKNOWN";
+
 /// The served schema could not be read to describe an operation.
 pub const HTTP_MCP_SCHEMA_UNREADABLE: &str = "HTTP_MCP_SCHEMA_UNREADABLE";
 
@@ -130,6 +160,7 @@ const ALL: &[&str] = &[
     HTTP_MCP_CONFIRMATION_UNKNOWN,
     HTTP_MCP_CONFIRMATION_MISMATCH,
     HTTP_MCP_DISABLED,
+    HTTP_MCP_API_KEY_NOT_ALLOWED,
     HTTP_MCP_API_KEY_REQUIRED,
     HTTP_MCP_API_KEY_INVALID,
     HTTP_MCP_REQUEST_TOO_LARGE,
@@ -144,6 +175,7 @@ const ALL: &[&str] = &[
     HTTP_MCP_OPERATION_KIND_MISMATCH,
     HTTP_MCP_RESULT_TOO_LARGE,
     HTTP_MCP_SCHEMA_UNREADABLE,
+    HTTP_MCP_FIELD_UNKNOWN,
     HTTP_MCP_SKILL_UNKNOWN,
     HTTP_WEBSOCKET_API_KEY_UNSUPPORTED,
     HTTP_WEBSOCKET_CLIENT_PROOF_REQUIRED,
@@ -159,6 +191,13 @@ const ALL: &[&str] = &[
     HTTP_DIAGNOSTICS_AUTHENTICATION_REQUIRED,
     HTTP_DIAGNOSTICS_PERMISSION_DENIED,
     HTTP_DIAGNOSTICS_BUNDLE_FAILED,
+    HTTP_OPTICAL_KEY_FILE_AUTHENTICATION_REQUIRED,
+    HTTP_OPTICAL_KEY_FILE_PERMISSION_DENIED,
+    HTTP_OPTICAL_KEY_FILE_FAILED,
+    HTTP_OPTICAL_PREVIEW_AUTHENTICATION_REQUIRED,
+    HTTP_OPTICAL_PREVIEW_PERMISSION_DENIED,
+    HTTP_OPTICAL_PREVIEW_NOT_FOUND,
+    HTTP_OPTICAL_PREVIEW_FAILED,
     HTTP_API_EXPLORER_MODE_DUPLICATE,
     HTTP_API_EXPLORER_MODE_INVALID,
     HTTP_BACKUP_FILENAME_INVALID,

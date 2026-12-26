@@ -3,8 +3,9 @@
 //! The subtitle host's 1.1 contract is this file's template: a list provider
 //! imports the shared encoded door (`scryer:host/services@1.0.0`) and the
 //! typed, family-neutral runtime (`scryer:runtime/host@1.0.0`), and exports a
-//! synchronous `describe` plus an `async` `process`. There is one contract
-//! revision, so there is no version negotiation here.
+//! synchronous `describe` plus an `async` `process`. Revision 1.1
+//! adds the `scryer:payload/held` import and keeps the exports, so one binding
+//! serves both.
 //!
 //! Nothing in this file implements a service. `host-call` and the typed `http`
 //! both go through [`family_component_host::dispatch_host_call`] into the
@@ -21,7 +22,6 @@ use std::time::{Duration, Instant};
 use scryer_application::{AppError, AppResult};
 use scryer_plugin_sdk::PluginDescriptor;
 use scryer_plugin_sdk::command::{PluginCommandRequest, PluginCommandResponse};
-use scryer_plugin_sdk::host::PluginHttpRequest as SdkPluginHttpRequest;
 use tracing::Instrument;
 use wasmtime::component::{Component, HasSelf, Linker, ResourceTable};
 use wasmtime::{Engine, Store};
@@ -32,6 +32,9 @@ use crate::wasmtime_host::command_host::CommandHost;
 use crate::wasmtime_host::family_component_host::{
     DESCRIBE_TIMEOUT, HostCallError, HostCallFailure, stderr_suffix, tail_of,
 };
+use crate::wasmtime_host::held_payload::HeldPayloads;
+use crate::wasmtime_host::held_payload_host::{self, HeldAccess, HoldsPayloads, PayloadEgress};
+use crate::wasmtime_host::host_call_wire::GuestHttpRequest;
 use crate::wasmtime_host::sandbox::{self, HostLimits, PreparedComponentSandbox};
 use crate::wasmtime_host::{engine, error, family_component_host, module_cache};
 
@@ -68,6 +71,7 @@ pub(crate) struct ListComponentCtx {
     wasi: WasiCtx,
     limits: HostLimits,
     command_host: CommandHost,
+    payloads: HeldPayloads,
     /// Zero of the monotonic clock reported to the guest; the invocation
     /// deadline is reported on the same timebase.
     clock_origin: Instant,
@@ -79,6 +83,15 @@ impl WasiView for ListComponentCtx {
         WasiCtxView {
             ctx: &mut self.wasi,
             table: &mut self.table,
+        }
+    }
+}
+
+impl HoldsPayloads for ListComponentCtx {
+    fn held_access(&self) -> HeldAccess {
+        HeldAccess {
+            payloads: self.payloads.clone(),
+            egress: PayloadEgress::Command(self.command_host.clone()),
         }
     }
 }
@@ -183,7 +196,7 @@ impl runtime_host::HostWithStore<ListComponentCtx> for HasSelf<ListComponentCtx>
         let command_host = accessor.with(|mut access| access.get().command_host.clone());
         let response = family_component_host::dispatch_http_request(
             &command_host,
-            SdkPluginHttpRequest {
+            GuestHttpRequest {
                 url: request.url,
                 method: Some(request.method),
                 headers: request
@@ -191,7 +204,7 @@ impl runtime_host::HostWithStore<ListComponentCtx> for HasSelf<ListComponentCtx>
                     .into_iter()
                     .map(|header| (header.name, header.value))
                     .collect(),
-                body: request.body,
+                body: request.body.into(),
             },
         )
         .await
@@ -203,7 +216,8 @@ impl runtime_host::HostWithStore<ListComponentCtx> for HasSelf<ListComponentCtx>
                 .into_iter()
                 .map(|(name, value)| Header { name, value })
                 .collect(),
-            body: response.body,
+            // Moves the response buffer: nothing else holds it by now.
+            body: response.body.into(),
         })
     }
 
@@ -226,10 +240,15 @@ fn http_transport_error(
     use runtime_host::TransportError;
     match kind {
         HostHttpErrorKind::ForbiddenOrigin => TransportError::ForbiddenOrigin,
-        HostHttpErrorKind::InvalidRequest => TransportError::InvalidRequest,
+        // The contract has one case for these, and released guests import it.
+        HostHttpErrorKind::InvalidRequest
+        | HostHttpErrorKind::RequestTooLarge
+        | HostHttpErrorKind::RouteUnavailable
+        | HostHttpErrorKind::RedirectFailed => TransportError::InvalidRequest,
         HostHttpErrorKind::Timeout => TransportError::Timeout,
         HostHttpErrorKind::ResponseTooLarge => TransportError::ResponseTooLarge,
-        HostHttpErrorKind::QuotaRefused => TransportError::Cancelled,
+        HostHttpErrorKind::Cancelled | HostHttpErrorKind::QuotaRefused => TransportError::Cancelled,
+        HostHttpErrorKind::Capacity => TransportError::Capacity,
         HostHttpErrorKind::Transport => TransportError::Transport,
     }
 }
@@ -268,12 +287,14 @@ impl ListComponentRuntime {
             |ctx| ctx,
         )
         .map_err(|error| format!("failed to register list component host: {error:#}"))?;
+        held_payload_host::add_to_linker(&mut linker)
+            .map_err(|error| format!("failed to register list payload host: {error:#}"))?;
         let pre = linker
             .instantiate_pre(&component)
             .map_err(|error| format!("failed to preinstantiate list component: {error:#}"))?;
         let instance_pre = contract::ListProviderPre::new(pre).map_err(|error| {
             format!(
-                "list component exports are incompatible with scryer:lists/list-provider@1.0.0 ({error:#})"
+                "list component exports are incompatible with scryer:lists/list-provider@1.0.0 and @1.1.0 ({error:#})"
             )
         })?;
         Ok(Self {
@@ -286,6 +307,7 @@ impl ListComponentRuntime {
         &self,
         wasi: WasiCtx,
         command_host: CommandHost,
+        payloads: HeldPayloads,
         memory_max_bytes: Option<usize>,
         timeout: Duration,
     ) -> Result<(Store<ListComponentCtx>, contract::ListProvider), wasmtime::Error> {
@@ -297,6 +319,7 @@ impl ListComponentRuntime {
                 wasi,
                 limits: HostLimits::new(memory_max_bytes),
                 command_host,
+                payloads,
                 clock_origin,
                 deadline: clock_origin + timeout,
             },
@@ -332,7 +355,13 @@ async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, String> {
     let runtime = ListComponentRuntime::new(engine::shared_async_engine(), wasm)?;
     let (wasi, stderr) = sandbox::build_component_describe_sandbox();
     let (mut store, plugin) = runtime
-        .instantiate(wasi, CommandHost::disabled(), None, DESCRIBE_TIMEOUT)
+        .instantiate(
+            wasi,
+            CommandHost::disabled(),
+            HeldPayloads::default(),
+            None,
+            DESCRIBE_TIMEOUT,
+        )
         .await
         .map_err(|error| format!("failed to instantiate list component for describe: {error:#}"))?;
     let descriptor_json = plugin.call_describe(&mut store).await.map_err(|error| {
@@ -346,7 +375,8 @@ async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, String> {
             stderr_suffix(&stderr_tail)
         )
     })?;
-    serde_json::from_slice::<PluginDescriptor>(&descriptor_json).map_err(|error| {
+    // Plugin-produced JSON: decoded with the tolerance plugins were built against.
+    scryer_codec::json::legacy::from_slice::<PluginDescriptor>(&descriptor_json).map_err(|error| {
         format!("list component describe returned invalid PluginDescriptor JSON: {error}")
     })
 }
@@ -369,10 +399,12 @@ async fn prepare_list_component(
 }
 
 /// Instantiate the list component and run one command request→response
-/// exchange.
+/// exchange. `payloads` is what the guest reaches through
+/// `scryer:payload/held`.
 pub(crate) async fn process_list_component(
     spec: &PluginInstanceSpec,
-    request: &PluginCommandRequest,
+    request: PluginCommandRequest,
+    payloads: HeldPayloads,
     invocation: ListComponentInvocation<'_>,
 ) -> AppResult<PluginCommandResponse> {
     let span = tracing::info_span!(
@@ -381,21 +413,25 @@ pub(crate) async fn process_list_component(
         plugin_version = invocation.plugin_version,
         operation = invocation.operation,
     );
-    instrumented_list_component(spec, request, invocation)
+    instrumented_list_component(spec, request, payloads, invocation)
         .instrument(span)
         .await
 }
 
 async fn instrumented_list_component(
     spec: &PluginInstanceSpec,
-    request: &PluginCommandRequest,
+    request: PluginCommandRequest,
+    payloads: HeldPayloads,
     invocation: ListComponentInvocation<'_>,
 ) -> AppResult<PluginCommandResponse> {
     let started = Instant::now();
-    let request_bytes = serde_json::to_vec(request).map_err(|error| {
+    let request_bytes = scryer_codec::json::to_vec(&request).map_err(|error| {
         AppError::Repository(format!("failed to serialize list plugin command: {error}"))
     })?;
     let request_len = request_bytes.len();
+    // The encoded copy is the one the guest reads; holding the typed one
+    // beside it for the whole call would double a payload-bearing request.
+    drop(request);
 
     let runtime = prepare_list_component(Arc::clone(&spec.wasm), spec.timeout)
         .await
@@ -411,12 +447,13 @@ async fn instrumented_list_component(
         stdout: _stdout,
         stderr,
         _scratch,
-    } = sandbox::build_component_sandbox(&spec.preopens)?;
+    } = sandbox::prepare_component_sandbox(&spec.preopens).await?;
 
     let (mut store, plugin) = match runtime
         .instantiate(
             wasi,
             spec.command_host.for_invocation(spec.timeout),
+            payloads,
             spec.memory_max_bytes,
             spec.timeout,
         )
@@ -495,22 +532,24 @@ async fn instrumented_list_component(
         ));
     }
 
-    let response: PluginCommandResponse = match serde_json::from_slice(&response_bytes) {
-        Ok(response) => response,
-        Err(error) => {
-            let failure = error::protocol_failure(format!(
-                "list component returned invalid PluginCommandResponse JSON: {error}"
-            ));
-            return Err(finish_error(
-                &invocation,
-                spec.timeout,
-                &stderr_tail,
-                &failure,
-                started,
-                request_len,
-            ));
-        }
-    };
+    // Plugin-produced JSON: decoded with the tolerance plugins were built against.
+    let response: PluginCommandResponse =
+        match scryer_codec::json::legacy::from_slice(&response_bytes) {
+            Ok(response) => response,
+            Err(error) => {
+                let failure = error::protocol_failure(format!(
+                    "list component returned invalid PluginCommandResponse JSON: {error}"
+                ));
+                return Err(finish_error(
+                    &invocation,
+                    spec.timeout,
+                    &stderr_tail,
+                    &failure,
+                    started,
+                    request_len,
+                ));
+            }
+        };
 
     if response.abi_version != scryer_plugin_sdk::command::COMMAND_ABI_VERSION {
         let failure = error::protocol_failure(format!(

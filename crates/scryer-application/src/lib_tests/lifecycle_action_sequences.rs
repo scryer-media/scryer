@@ -212,7 +212,7 @@ fn a_stored_step_sequence_is_not_read_as_declared_actions() {
 
     let declared = LifecycleDeclaredActions::none();
     assert_eq!(
-        LifecycleDeclaredActions::from_persisted_json(&declared.to_persisted_json())
+        LifecycleDeclaredActions::from_persisted_json(&declared.to_persisted_json().unwrap())
             .expect("decode"),
         Some(declared)
     );

@@ -1,9 +1,35 @@
+import type { Subsystem } from "@/lib/subsystems/subsystems";
 import type { Facet } from "./titles";
+
+/** Which hearing-impaired subtitles satisfy a wanted language. */
+export type SubtitleHearingImpairedMode = "EXCLUDE" | "ACCEPT" | "REQUIRE";
 
 export type SubtitleLanguagePreference = {
   code: string;
-  hearingImpaired: boolean;
+  hearingImpairedMode: SubtitleHearingImpairedMode;
   forced: boolean;
+};
+
+/** When a profile's language is wanted, given the file's audio. */
+export type SubtitleAudioCondition =
+  "ANY" | "SKIP_WHEN_AUDIO_MATCHES" | "ONLY_WHEN_AUDIO_MATCHES";
+
+/** Where a profile stops wanting further languages. */
+export type SubtitleProfileCutoff = "NONE" | "ANY" | "ITEM";
+
+export type SubtitleProfileItem = {
+  language: SubtitleLanguagePreference;
+  audioCondition: SubtitleAudioCondition;
+};
+
+export type SubtitleLanguageProfile = {
+  id: string;
+  name: string;
+  isDefault: boolean;
+  items: SubtitleProfileItem[];
+  cutoff: SubtitleProfileCutoff;
+  cutoffPosition: number | null;
+  libraryIds: string[];
 };
 
 export type SubtitleSettings = {
@@ -15,6 +41,15 @@ export type SubtitleSettings = {
   searchIntervalHours: number;
   includeAiTranslated: boolean;
   includeMachineTranslated: boolean;
+  countEmbeddedImageSubtitles: boolean;
+  upgradeEnabled: boolean;
+  upgradeWindowDays: number;
+  cleanDownloadedSubtitles: boolean;
+  ocrEnabled: boolean;
+  /** Local time of day the nightly OCR run starts, as HH:MM. */
+  ocrBacklogTime: string;
+  /** How many hours the nightly OCR run may take, 1 to 24. */
+  ocrBacklogHours: number;
   syncEnabled: boolean;
   syncThresholdSeries: number;
   syncThresholdMovie: number;
@@ -27,9 +62,11 @@ export const MOVIE_AVAILABILITY_VALUES = [
   "released",
 ] as const;
 
+export type MovieAvailabilityValue = (typeof MOVIE_AVAILABILITY_VALUES)[number];
+
 export function isMovieAvailabilityValue(
   value: string | null | undefined,
-): value is string {
+): value is MovieAvailabilityValue {
   return MOVIE_AVAILABILITY_VALUES.some((candidate) => candidate === value);
 }
 
@@ -56,6 +93,8 @@ export type GeneralSettings = {
   apiExplorerEnabled: boolean;
   experimentalFeaturesEnabled: boolean;
   personalizedDiscoveryEnabled: boolean;
+  /** ISO 3166-1 alpha-2 code of the country discovery is read for. */
+  discoveryCountry: string;
   srrdbFilenameRecoveryEnabled: boolean;
   thediscdbLookupEnabled: boolean;
   keepHistoryForever: boolean;
@@ -68,6 +107,10 @@ export type GeneralSettings = {
   pluginHttpTrustedCertificates: TrustedCertificateEntry[];
   /** Facets turned off for every user; they run no background work. */
   disabledFacets: Facet[];
+  /** Whether each user may opt in to adult titles at all. */
+  adultContentAllowed: boolean;
+  /** Subsystems hidden in the web app for every user; display only. */
+  hiddenSubsystems: Subsystem[];
   /**
    * Instance-wide metadata language (ISO 639-3). Read-only here; it changes
    * through `rehydrateAllMetadata`.
@@ -79,9 +122,12 @@ export type GeneralSettingsUpdate = Partial<
   Pick<
     GeneralSettings,
     | "disabledFacets"
+    | "adultContentAllowed"
+    | "hiddenSubsystems"
     | "apiExplorerEnabled"
     | "experimentalFeaturesEnabled"
     | "personalizedDiscoveryEnabled"
+    | "discoveryCountry"
     | "srrdbFilenameRecoveryEnabled"
     | "thediscdbLookupEnabled"
     | "keepHistoryForever"
@@ -108,6 +154,13 @@ export type InstanceFeatures = {
   transcodingDisabledByEnvironment: boolean;
   /** Facets an administrator turned off for every user of the instance. */
   disabledFacets: Facet[];
+  /**
+   * Whether an administrator lets users opt in to adult titles. While false,
+   * a user's saved `discoveryShowAdult` has no effect.
+   */
+  adultContentAllowed: boolean;
+  /** Subsystems an administrator hid in the web app for the instance. */
+  hiddenSubsystems: Subsystem[];
   /**
    * Facets the signed-in user can view, request into, add to or manage a
    * library of. Null until read, when every catalog entry is shown.
@@ -181,6 +234,10 @@ export type UiSettings = {
   discoveryGridHideOwned: boolean;
   /** Whether discovery section grids leave out titles with a pending request. */
   discoveryGridHideRequested: boolean;
+  /** Whether personal suggestions leave out what the viewer watched. */
+  discoveryHideWatched: boolean;
+  /** Whether discovery suggests titles known to be adult. */
+  discoveryShowAdult: boolean;
   density: "COMPACT" | "COMFORTABLE";
   sidebarMode: "EXPANDED" | "COLLAPSED";
   defaultLandingView:
@@ -281,6 +338,8 @@ export type SetMyUiSettingsInput = Omit<
   | "tours"
   | "discoveryGridHideOwned"
   | "discoveryGridHideRequested"
+  | "discoveryHideWatched"
+  | "discoveryShowAdult"
   | "hiddenFacets"
   | "restoreLastCatalogFilters"
 > & {
@@ -293,6 +352,10 @@ export type SetMyUiSettingsInput = Omit<
   discoveryGridHideOwned?: boolean;
   /** Omitted keeps the saved value. */
   discoveryGridHideRequested?: boolean;
+  /** Omitted keeps the saved value. */
+  discoveryHideWatched?: boolean;
+  /** Omitted keeps the saved value. */
+  discoveryShowAdult?: boolean;
 };
 
 export type SetMyCatalogViewInput = {
@@ -485,7 +548,8 @@ export type ExternalAuthRuntimeSettings = {
 export type LinkedAccount = {
   id: string;
   userId: string;
-  provider: ExternalAccountProvider;
+  /** `OIDC` is the single sign-on provider; `connectionId` is its id. */
+  provider: ExternalAccountProvider | "OIDC";
   connectionId: string;
   externalUserId: string | null;
   username: string;
@@ -558,6 +622,12 @@ export type ApiKeySummary = {
   lastUsedAt: string | null;
   createdAt: string;
   provisioningSource: "user" | "environment";
+  /** FULL keys carry their owner's access; LIMITED keys only their own. */
+  accessKind: "FULL" | "LIMITED";
+  mcpAccess: boolean;
+  appPermissions: string[];
+  allLibrariesPermissions: string[];
+  libraryPermissions: { libraryId: string; permissions: string[] }[];
 };
 
 export type TotpStatus = {
@@ -580,6 +650,21 @@ export type TotpEnrollmentComplete = {
 };
 
 export type ImportMode = "HARDLINK_OR_COPY" | "MOVE";
+
+/** What deleting a media file does to the monitoring of what it held. */
+export const AFTER_FILE_DELETE_VALUES = [
+  "STOP_MONITORING",
+  "KEEP_MONITORING",
+] as const;
+export type AfterFileDelete = (typeof AFTER_FILE_DELETE_VALUES)[number];
+export const AFTER_FILE_DELETE_LABEL_KEYS = {
+  STOP_MONITORING: "settings.afterFileDeleteStopMonitoring",
+  KEEP_MONITORING: "settings.afterFileDeleteKeepMonitoring",
+} as const satisfies Record<AfterFileDelete, string>;
+
+export function isAfterFileDelete(value: string): value is AfterFileDelete {
+  return AFTER_FILE_DELETE_VALUES.some((candidate) => candidate === value);
+}
 
 export type AudioLanguagePreferences = {
   preferredAudioLanguages: string[];
@@ -611,6 +696,7 @@ export type MediaSettings = {
   nfoWriteOnImport: boolean;
   plexmatchWriteOnImport: boolean | null;
   importMode: ImportMode;
+  afterFileDelete: AfterFileDelete;
   setPermissionsLinux: boolean;
   fileChmod: string | null;
   folderChmod: string | null;
@@ -693,7 +779,8 @@ export type SavedFilterScope =
   | "DISCOVER"
   | "WANTED"
   | "CALENDAR"
-  | "HISTORY";
+  | "HISTORY"
+  | "FILES";
 
 /** A named filter kept on the user's profile, private to them. */
 export type SavedFilterRecord = {
@@ -706,4 +793,39 @@ export type SavedFilterRecord = {
   view: unknown;
   /** The pages that open with this filter. */
   defaultFor: SavedFilterScope[];
+};
+
+export type OidcGroupMapping = {
+  providerGroup: string;
+  groupId: string;
+};
+
+/** The single sign-on provider as settings show it; never the secret. */
+export type OidcProvider = {
+  id: string;
+  displayName: string;
+  enabled: boolean;
+  issuer: string;
+  clientId: string;
+  clientSecretSet: boolean;
+  groupsClaim: string;
+  requiredGroup: string | null;
+  addNewUsers: boolean;
+  caCertificatePem: string | null;
+  requireSecondFactor: boolean;
+  callbackUrl: string;
+  startingGroupIds: string[];
+  mappings: OidcGroupMapping[];
+};
+
+export type OidcSettings = {
+  callbackUrl: string | null;
+  provider: OidcProvider | null;
+};
+
+export type OidcProviderTest = {
+  ok: boolean;
+  failedStep: string | null;
+  reason: string | null;
+  message: string | null;
 };

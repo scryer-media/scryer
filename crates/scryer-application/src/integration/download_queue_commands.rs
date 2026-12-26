@@ -79,8 +79,11 @@ async fn delete_command_may_remove_data(
 ) -> bool {
     match crate::import::workflow::operator_file_deletion_refusal(
         app,
-        command.client_id.as_deref(),
-        &command.client_type,
+        &crate::ClientJobLocator::new(
+            command.client_id.as_deref(),
+            &command.client_type,
+            &command.download_client_item_id,
+        ),
         download_id,
         true,
     )
@@ -92,7 +95,7 @@ async fn delete_command_may_remove_data(
                 client_id = ?command.client_id,
                 client_type = %command.client_type,
                 download_client_item_id = %command.download_client_item_id,
-                reason,
+                reason = reason.code(),
                 "removing the download without its files"
             );
             false

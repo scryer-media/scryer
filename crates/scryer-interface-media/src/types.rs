@@ -1,11 +1,12 @@
-use async_graphql::{Enum, ID, InputObject, Json, SimpleObject};
+use crate::resolve::*;
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Enum, ID, InputObject, Json, SimpleObject};
 
 pub use crate::conversions::{FromApplication, IntoApplication};
 pub use scryer_interface_media_types::*;
 
 /// Explicit scope for an on-demand score refresh. Exactly one selection kind is required.
-#[derive(async_graphql::OneofObject)]
+#[derive(graphql_turbo::OneofObject)]
 pub enum FileScoreSelectionInput {
     /// Media file IDs to evaluate, limited to 1000 selections.
     FileIds(Vec<ID>),
@@ -58,30 +59,6 @@ pub struct FileScoreEvaluationPayload {
     pub entries: Vec<ScoreEvaluationEntryPayload>,
     /// Reasons the file failed the evaluated quality policy.
     pub rejection_codes: Vec<String>,
-}
-
-impl From<scryer_application::FileScoreEvaluationView> for FileScoreEvaluationPayload {
-    fn from(view: scryer_application::FileScoreEvaluationView) -> Self {
-        let evaluation = view.evaluation;
-        Self {
-            score: evaluation.score,
-            evaluated_at: evaluation.evaluated_at,
-            needs_refresh: view.stale,
-            time_sensitive: evaluation.time_sensitive,
-            entries: evaluation
-                .entries
-                .into_iter()
-                .map(|entry| ScoreEvaluationEntryPayload {
-                    code: entry.code,
-                    delta: entry.delta,
-                    kind: entry.kind,
-                    source: entry.source,
-                    origin: entry.origin,
-                })
-                .collect(),
-            rejection_codes: evaluation.rejection_codes,
-        }
-    }
 }
 
 /// Session or restricted authentication result returned after authentication.
@@ -138,6 +115,18 @@ pub struct LoginPasskeyEnrollmentCompletePayload {
     pub login: LoginPayload,
 }
 
+/// A group a user belongs to, from one source.
+#[derive(SimpleObject, Clone)]
+#[graphql(complex)]
+pub struct UserGroupMembershipPayload {
+    /// ID of the group.
+    pub group_id: ID,
+    /// Name of the group.
+    pub group_name: String,
+    /// Where this membership comes from.
+    pub source: GroupMembershipSourcePayload,
+}
+
 /// User summary with authorization and credential-presence flags, never credential values.
 #[derive(SimpleObject, Clone)]
 #[graphql(complex)]
@@ -180,8 +169,25 @@ pub struct TitlePayload {
     pub facet: MediaFacetValue,
     /// Whether acquisition and monitoring are enabled for the title.
     pub monitored: bool,
-    /// User-defined tags plus reserved `scryer:` settings entries.
+    /// The title's labels followed by its settings and anime facts as
+    /// reserved `scryer:` entries, in a fixed order.
+    #[graphql(
+        deprecation = "Read `labels` and the typed settings fields instead; settings are no longer stored as tags."
+    )]
     pub tags: Vec<String>,
+    /// Operator labels from the title tag registry, in the title's order.
+    pub labels: Vec<String>,
+    /// Languages the title's searches use instead of its library's, or null
+    /// when it inherits them. An empty list searches in no language.
+    pub search_languages: Option<Vec<String>>,
+    /// Extra names the title is searched and matched by, in order.
+    pub search_aliases: Vec<String>,
+    /// The title's MyAnimeList score, or null when unknown or not anime.
+    pub mal_score: Option<f64>,
+    /// The anime media type metadata reports, or null when it reports none.
+    pub anime_media_type: Option<AnimeMediaTypeValue>,
+    /// The anime airing status metadata reports, or null when it reports none.
+    pub anime_status: Option<AnimeStatusValue>,
     /// External catalog identifiers attached to the title.
     pub external_ids: Vec<ExternalIdPayload>,
     /// Time when the title record was created, in UTC.
@@ -322,29 +328,6 @@ pub struct TitleRatingPayload {
     pub rating_sources: Vec<String>,
     /// Per-provider ratings used to calculate or explain the combined value.
     pub external_ratings: Vec<TitleExternalRatingPayload>,
-}
-
-#[derive(SimpleObject, Clone)]
-/// One cast or crew credit cached from the title's last metadata hydration.
-pub struct TitleCreditPayload {
-    /// Credit kind exactly as the metadata provider spelled it, e.g. `actor`,
-    /// `voice_actor`, `director`, `writer`, `creator`, `composer`. Kept as a
-    /// string so a new provider kind reaches clients without a schema break.
-    pub kind: String,
-    /// Person's display name in the hydration language.
-    pub person_name: String,
-    /// Person's name in their original language, or empty when the provider has none.
-    pub person_original_name: String,
-    /// Proxied portrait for this person, or null when the provider has no image.
-    pub person_image_url: Option<String>,
-    /// Character played, or empty for crew credits.
-    pub character: String,
-    /// Language tag this credit was hydrated in, or empty when the provider has none.
-    pub language: String,
-    /// Provider billing rank; lower sorts closer to top billing.
-    pub billing_order: i32,
-    /// Episodes this person appears in, or null for titles the provider does not count.
-    pub episode_count: Option<i32>,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -932,10 +915,12 @@ pub struct EpisodePayload {
     pub air_date: Option<Date>,
     /// Duration in seconds, or null when media or metadata has not supplied it.
     pub duration_seconds: Option<i64>,
-    /// Whether more than one audio stream is present in the available media.
-    pub has_multi_audio: bool,
-    /// Whether at least one subtitle stream is present in the available media.
-    pub has_subtitle: bool,
+    /// The episode record's own answer, for an episode whose files say nothing.
+    #[graphql(skip)]
+    pub recorded_multi_audio: bool,
+    /// The episode record's own answer, for an episode whose files say nothing.
+    #[graphql(skip)]
+    pub recorded_subtitle: bool,
     /// Whether the episode is classified as filler.
     pub is_filler: bool,
     /// Whether the episode is classified as recap.
@@ -960,9 +945,86 @@ pub struct EpisodePayload {
 }
 
 #[derive(SimpleObject, Clone)]
+/// One media file as the media-file page lists it, with the title and episode
+/// it belongs to. A file covering several episodes is one row.
+pub struct LibraryMediaFileRowPayload {
+    /// Stable media file identifier.
+    pub id: ID,
+    /// Identifier of the title owning this file.
+    pub title_id: ID,
+    /// Name of the title owning this file.
+    pub title_name: String,
+    /// Release year of the title, or null when unknown.
+    pub title_year: Option<i32>,
+    /// Identifier of the library holding the title.
+    pub library_id: ID,
+    /// Media facet of the title.
+    pub facet: MediaFacetValue,
+    /// Lowest-numbered episode this file covers, or null when it covers none.
+    pub episode_id: Option<ID>,
+    /// Season number of that episode, or null when unknown.
+    pub season_number: Option<String>,
+    /// Number of that episode within its season, or null when unknown.
+    pub episode_number: Option<String>,
+    /// Title of that episode, or null when unknown.
+    pub episode_title: Option<String>,
+    /// How many episodes this file covers; 0 for a movie or an unassigned file.
+    pub episode_count: i32,
+    /// File role.
+    pub role: MediaFileRoleValue,
+    /// Absolute path to the media file; the file name alone for a caller without privileged library access.
+    pub file_path: String,
+    /// File size in bytes.
+    pub size_bytes: Long,
+    /// Human-readable quality label, or null before quality is known.
+    pub quality_label: Option<String>,
+    /// Parsed release group, or null when unavailable.
+    pub release_group: Option<String>,
+    /// Language codes reported for audio streams.
+    pub audio_languages: Vec<String>,
+    /// Codec discovered by media analysis, or null until a scan supplies it.
+    pub video_codec: Option<String>,
+    /// Video width in pixels, or null until a scan supplies it.
+    pub video_width: Option<i32>,
+    /// Video height in pixels, or null until a scan supplies it.
+    pub video_height: Option<i32>,
+    /// HDR format reported by the scan, or null when absent or not scanned.
+    pub video_hdr_format: Option<String>,
+    /// Audio codec reported by the scan, or null until known.
+    pub audio_codec: Option<String>,
+    /// Number of audio channels, or null until known.
+    pub audio_channels: Option<i32>,
+    /// Name of the quality profile the file is held under, or null when none resolves.
+    pub quality_profile_name: Option<String>,
+    /// Time when the file record was created, in UTC.
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// Offset-paginated media-file connection.
+pub struct LibraryMediaFileConnectionPayload {
+    /// Files in the requested page; empty means no files matched.
+    pub items: Vec<LibraryMediaFileRowPayload>,
+    /// Total matching files before pagination.
+    pub total_count: i32,
+    /// Combined size of every matching file, in bytes.
+    pub total_size_bytes: Long,
+}
+
+#[derive(SimpleObject, Clone)]
+/// Values present among the media files of a scope, for the media-file page's filters.
+pub struct LibraryMediaFileFilterOptionsPayload {
+    /// Distinct quality labels, best first; at most 500.
+    pub quality_labels: Vec<String>,
+    /// Distinct release groups in name order; at most 500. Only of libraries the caller has privileged access to.
+    pub release_groups: Vec<String>,
+}
+
+#[derive(SimpleObject, Clone)]
 #[graphql(complex)]
 /// A title media file with raw scan data and parsed acquisition metadata.
 pub struct TitleMediaFilePayload {
+    #[cfg(feature = "resolvers")]
     #[graphql(skip)]
     pub profile_slot: scryer_domain::ProfileSlot,
     /// Versioned analysis retained from the last successful inspection.
@@ -1061,6 +1123,7 @@ pub struct TitleMediaFilePayload {
     /// the file was not grabbed by Scryer or the stored snapshot is unreadable.
     pub release_listing: Option<ReleaseListingPayload>,
     /// What the file was produced from, as that file's row held it; read with the row.
+    #[cfg(feature = "resolvers")]
     #[graphql(skip)]
     pub source: Option<Box<scryer_application::MediaFileSourceFacts>>,
 }
@@ -1139,6 +1202,7 @@ pub struct ReleaseListingPayload {
     /// Languages the indexer reported for the release.
     pub indexer_languages: Vec<String>,
     /// Indexer-specific scalar attributes, as a JSON object.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub extra: Json<serde_json::Value>,
     /// Time when the listing facts were captured, in UTC.
     pub captured_at: DateTime<Utc>,
@@ -1453,17 +1517,6 @@ pub enum MediaIssueStatusValue {
     Canceled,
 }
 
-impl From<scryer_domain::MediaIssueStatus> for MediaIssueStatusValue {
-    fn from(value: scryer_domain::MediaIssueStatus) -> Self {
-        match value {
-            scryer_domain::MediaIssueStatus::Pending => Self::Pending,
-            scryer_domain::MediaIssueStatus::Approved => Self::Approved,
-            scryer_domain::MediaIssueStatus::Rejected => Self::Rejected,
-            scryer_domain::MediaIssueStatus::Canceled => Self::Canceled,
-        }
-    }
-}
-
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 /// Durable execution state for an approved media issue.
@@ -1485,23 +1538,6 @@ pub enum MediaIssueExecutionStatusValue {
     ReplacementImported,
     /// A replacement search is underway.
     Searching,
-}
-
-impl From<scryer_domain::MediaIssueExecutionStatus> for MediaIssueExecutionStatusValue {
-    fn from(value: scryer_domain::MediaIssueExecutionStatus) -> Self {
-        match value {
-            scryer_domain::MediaIssueExecutionStatus::None => Self::None,
-            scryer_domain::MediaIssueExecutionStatus::Blocked => Self::Blocked,
-            scryer_domain::MediaIssueExecutionStatus::Recycling => Self::Recycling,
-            scryer_domain::MediaIssueExecutionStatus::RecycleFailed => Self::RecycleFailed,
-            scryer_domain::MediaIssueExecutionStatus::NoEligibleRelease => Self::NoEligibleRelease,
-            scryer_domain::MediaIssueExecutionStatus::DownloadQueued => Self::DownloadQueued,
-            scryer_domain::MediaIssueExecutionStatus::ReplacementImported => {
-                Self::ReplacementImported
-            }
-            scryer_domain::MediaIssueExecutionStatus::Searching => Self::Searching,
-        }
-    }
 }
 
 #[derive(InputObject, Clone)]
@@ -1576,54 +1612,6 @@ pub struct MediaIssuePayload {
     pub created_at: DateTime<Utc>,
     /// When the report was last updated, in UTC.
     pub updated_at: DateTime<Utc>,
-}
-
-impl MediaIssuePayload {
-    pub fn from_domain(issue: scryer_domain::MediaIssue) -> async_graphql::Result<Self> {
-        let parse_timestamp = |value: &str, field: &str| {
-            DateTime::parse_from_rfc3339(value)
-                .map(|value| value.with_timezone(&Utc))
-                .map_err(|error| {
-                    async_graphql::Error::new(format!("invalid {field} timestamp: {error}"))
-                })
-        };
-        Ok(Self {
-            id: issue.id.into(),
-            library_id: issue.library_id.into(),
-            title_id: issue.title_id.into(),
-            media_file_id: issue.media_file_id.into(),
-            file_name: Some(scryer_application::stored_paths::stored_file_name(
-                &issue.file_path_snapshot,
-            )),
-            reporter_user_id: issue.reporter_user_id.into(),
-            reason_code: issue.reason.as_str().to_string(),
-            details: issue.details,
-            remediation: issue.remediation.into(),
-            authorized_remediation: issue.authorized_remediation.map(Into::into),
-            status: issue.status.into(),
-            affected_episode_ids: issue
-                .affected_episode_ids
-                .into_iter()
-                .map(ID::from)
-                .collect(),
-            affected_series_movie_link_ids: issue
-                .affected_series_movie_link_ids
-                .into_iter()
-                .map(ID::from)
-                .collect(),
-            rule_decision_id: issue.rule_decision_id.map(ID::from),
-            blocklist_entry_id: issue.blocklist_id.map(ID::from),
-            reviewed_by_user_id: issue.reviewed_by_user_id.map(ID::from),
-            reviewed_at: issue
-                .reviewed_at
-                .map(|value| parse_timestamp(&value, "media issue reviewed_at"))
-                .transpose()?,
-            execution_status: issue.execution_status.into(),
-            execution_error_code: issue.execution_error_code,
-            created_at: parse_timestamp(&issue.created_at, "media issue created_at")?,
-            updated_at: parse_timestamp(&issue.updated_at, "media issue updated_at")?,
-        })
-    }
 }
 
 #[derive(SimpleObject, Clone)]
@@ -1719,6 +1707,7 @@ pub struct ManualImportSelectionPayload {
 #[graphql(complex)]
 /// Acquisition target for a title scope, including missing and upgrade states.
 pub struct WantedItemPayload {
+    #[cfg(feature = "resolvers")]
     #[graphql(skip)]
     pub profile_slot: scryer_domain::ProfileSlot,
     /// Stable identifier for this scope, or an addressable key such as `episode:<id>`, `title:<id>`, or `series_movie:<id>`.
@@ -1834,6 +1823,104 @@ pub struct TitleAcquisitionDiagnosticsPayload {
     pub latest_wanted_search_at: Option<DateTime<Utc>>,
 }
 
+/// Why a stored release decision or a held release ended up as it did.
+#[derive(graphql_turbo::Enum, Copy, Clone, Debug, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum ReleaseDecisionCodeValue {
+    /// An automatic search would grab the release.
+    Eligible,
+    /// Release parse is ambiguous and blocks auto-grab.
+    ParseAmbiguous,
+    /// Release could not be parsed and blocks auto-grab.
+    ParseUnparseable,
+    /// Numbering bridge cannot determine the episodes covered by this pack.
+    NumberingPackUnresolved,
+    /// Release title does not match the target title.
+    TitleMismatch,
+    /// Release numbering does not match the target episode.
+    EpisodeMismatch,
+    /// Release covers an episode this library is not monitoring.
+    EpisodeNotMonitored,
+    /// Episode has not reached its automatic acquisition window.
+    EpisodeAvailabilityBlocked,
+    /// Acquisition is paused for content covered by this release.
+    AcquisitionPaused,
+    /// Acquisition state could not be checked; try again.
+    AcquisitionStateUnavailable,
+    /// Indexer category contradicts the target title.
+    CategoryMismatch,
+    /// Canonical title is ambiguous and no disambiguator was present.
+    AmbiguousIdentity,
+    /// Quality profile blocked this release.
+    QualityBlocked,
+    /// Release score is negative after scoring penalties (no longer emitted).
+    NegativeScore,
+    /// Upgrade policy rejected this release.
+    UpgradeRejected,
+    /// Existing file already meets the configured cutoff.
+    CutoffReached,
+    /// The existing file is too old to be worth replacing with a PROPER.
+    ProperForOldFile,
+    /// Release is already active or covered in the queue.
+    AlreadyActive,
+    /// A release already downloading for this scope is equal or better.
+    QueuedBetterOrEqual,
+    /// A worse release is still downloading for this scope; this one waits until it leaves the queue.
+    QueuedItemBlocksUpgrade,
+    /// This release is already held for another quality profile of this title.
+    HeldForOtherProfile,
+    /// Release is blocklisted from prior failures.
+    DbBlocklisted,
+    /// Release is eligible but held by a delay profile.
+    PendingDelay,
+    /// Release has not reached the configured usenet minimum age.
+    MinimumAge,
+    /// Release age is unavailable for an active age gate.
+    ReleaseAgeUnknown,
+    /// Release protocol is disabled by the delay profile.
+    ProtocolDisabled,
+    /// Matching download clients are unavailable.
+    DownloadClientUnavailable,
+    /// The indexer no longer serves this release's download.
+    DownloadSourceGone,
+    /// Repack group does not match the existing file.
+    RepackGroupMismatch,
+    /// Too few seeders for this indexer's seeding profile.
+    MinimumSeeders,
+    /// Movie has not reached its configured availability.
+    MovieAvailabilityBlocked,
+    /// Series pack does not meet the missing-episode threshold.
+    PackBelowMissingThreshold,
+    /// Release carries subtitles only and no video.
+    SubtitlesOnly,
+    /// Release numbering has several equally-good readings for this anime.
+    AnimeNumberingAmbiguous,
+    /// Release is a season, pack or multi-episode release, not a movie.
+    EpisodicReleaseForMovie,
+    /// Release year is more than a year away from the movie's.
+    TitleYearMismatch,
+    /// An automatic single-episode search does not take a season or multi-episode pack.
+    PackForSingleEpisode,
+    /// Recorded by earlier versions: accepted with nothing in the way.
+    AcceptInitial,
+    /// Recorded by earlier versions: accepted as an upgrade.
+    AcceptUpgrade,
+    /// Recorded by earlier versions: not enough better than the existing file.
+    RejectInsufficientDelta,
+    /// Recorded by earlier versions: too soon after the last grab.
+    RejectCooldown,
+    /// Recorded by earlier versions: the quality profile does not allow it.
+    RejectNotAllowed,
+    /// A held release was dropped because nothing wants it any more.
+    WantedItemMissing,
+    /// A held release was refused when its wait ended.
+    PendingReleaseRejected,
+    /// A held release failed when its wait ended.
+    PendingReleaseProcessingError,
+    /// A held release was dropped because another grab covers it.
+    GrabbedOverlapRetired,
+}
+
 #[derive(SimpleObject, Clone)]
 #[graphql(complex)]
 /// A scored release decision associated with a wanted scope.
@@ -1852,6 +1939,9 @@ pub struct ReleaseDecisionPayload {
     pub release_size_bytes: Option<Long>,
     /// Machine-readable decision code.
     pub decision_code: String,
+    /// `decisionCode` as a closed set, or null for a code this version does not
+    /// know.
+    pub decision: Option<ReleaseDecisionCodeValue>,
     /// Candidate score assigned by the scoring rules.
     pub candidate_score: i32,
     /// The bar this decision was measured against: the re-derived canonical
@@ -1863,7 +1953,7 @@ pub struct ReleaseDecisionPayload {
     /// Candidate minus current score, or null when no current score exists.
     pub score_delta: Option<i32>,
     /// Structured scoring explanation, or null when no explanation was stored.
-    pub explanation_json: Option<Json<serde_json::Value>>,
+    pub explanation_json: Option<Json<ReleaseDecisionExplanation>>,
     /// The step of the profile's decision order that settled the comparison
     /// with what the scope held, or null when nothing was compared or the
     /// decision was recorded before this was captured.
@@ -1902,6 +1992,7 @@ pub struct PendingReleasePayload {
     /// Score assigned to the pending release.
     pub release_score: i32,
     /// Structured scoring explanation, or null when unavailable.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub scoring_log_json: Option<Json<serde_json::Value>>,
     /// Provider label, or null when unavailable.
     pub indexer_source: Option<String>,
@@ -1917,11 +2008,15 @@ pub struct PendingReleasePayload {
     pub delay_until: DateTime<Utc>,
     /// Current machine-readable reason this release is held, or null when none was recorded.
     pub last_decision_code: Option<String>,
+    /// `lastDecisionCode` as a closed set, or null when none was recorded or the
+    /// code is one this version does not know.
+    pub last_decision: Option<ReleaseDecisionCodeValue>,
     /// Arbitration role independent of the release lifecycle state.
     pub role: PendingReleaseRoleValue,
     /// Lifecycle state of the pending release.
     pub status: PendingReleaseStatusValue,
     /// The title's quality profile the release is held for.
+    #[cfg(feature = "resolvers")]
     #[graphql(skip)]
     pub profile_slot: scryer_domain::ProfileSlot,
 }
@@ -1964,31 +2059,6 @@ pub enum ToastToneValue {
     Neutral,
 }
 
-impl From<ToastToneValue> for scryer_interface_core::toast_history::ToastTone {
-    fn from(value: ToastToneValue) -> Self {
-        match value {
-            ToastToneValue::Success => Self::Success,
-            ToastToneValue::Error => Self::Error,
-            ToastToneValue::Warning => Self::Warning,
-            ToastToneValue::Info => Self::Info,
-            ToastToneValue::Neutral => Self::Neutral,
-        }
-    }
-}
-
-impl From<scryer_interface_core::toast_history::ToastTone> for ToastToneValue {
-    fn from(value: scryer_interface_core::toast_history::ToastTone) -> Self {
-        use scryer_interface_core::toast_history::ToastTone;
-        match value {
-            ToastTone::Success => Self::Success,
-            ToastTone::Error => Self::Error,
-            ToastTone::Warning => Self::Warning,
-            ToastTone::Info => Self::Info,
-            ToastTone::Neutral => Self::Neutral,
-        }
-    }
-}
-
 /// The catalog title a toast notification was about, shown as its poster card.
 #[derive(SimpleObject, Clone, Debug)]
 #[graphql(name = "ToastTitleCard")]
@@ -2007,19 +2077,6 @@ pub struct ToastTitleCardPayload {
     pub activity_path: Option<String>,
 }
 
-impl From<scryer_interface_core::toast_history::ToastTitleCard> for ToastTitleCardPayload {
-    fn from(card: scryer_interface_core::toast_history::ToastTitleCard) -> Self {
-        Self {
-            name: card.name,
-            year: card.year,
-            poster_url: card.poster_url,
-            release_name: card.release_name,
-            title_path: card.title_path,
-            activity_path: card.activity_path,
-        }
-    }
-}
-
 /// The catalog title a toast notification was about.
 #[derive(InputObject, Clone, Debug)]
 #[graphql(name = "ToastTitleCardInput")]
@@ -2036,19 +2093,6 @@ pub struct ToastTitleCardInput {
     pub title_path: Option<String>,
     /// The app path of the activity row the toast reported, starting with `/`. Anything else is dropped.
     pub activity_path: Option<String>,
-}
-
-impl From<ToastTitleCardInput> for scryer_interface_core::toast_history::ToastTitleCard {
-    fn from(card: ToastTitleCardInput) -> Self {
-        Self {
-            name: card.name,
-            year: card.year,
-            poster_url: card.poster_url,
-            release_name: card.release_name,
-            title_path: card.title_path,
-            activity_path: card.activity_path,
-        }
-    }
 }
 
 /// One toast notification that left the screen.
@@ -2081,27 +2125,6 @@ pub struct ToastHistoryPayload {
     pub unseen_count: i32,
 }
 
-impl From<scryer_interface_core::toast_history::ToastHistory> for ToastHistoryPayload {
-    fn from(history: scryer_interface_core::toast_history::ToastHistory) -> Self {
-        Self {
-            unseen_count: i32::try_from(history.unseen_count).unwrap_or(i32::MAX),
-            entries: history
-                .entries
-                .into_iter()
-                .map(|entry| ToastHistoryEntryPayload {
-                    key: entry.key,
-                    tone: entry.tone.into(),
-                    title: entry.title,
-                    description: entry.description,
-                    card: entry.card.map(Into::into),
-                    dismissed_at: DateTime::<Utc>::from(entry.dismissed_at),
-                    seen: entry.seen,
-                })
-                .collect(),
-        }
-    }
-}
-
 /// A toast notification to add to the signed-in user's history.
 #[derive(InputObject, Clone, Debug)]
 #[graphql(name = "RecordToastInput")]
@@ -2118,14 +2141,9 @@ pub struct RecordToastInput {
     pub card: Option<ToastTitleCardInput>,
 }
 
-impl From<RecordToastInput> for scryer_interface_core::toast_history::RecordToastInput {
-    fn from(input: RecordToastInput) -> Self {
-        Self {
-            key: input.key,
-            tone: input.tone.into(),
-            title: input.title,
-            description: input.description,
-            card: input.card.map(Into::into),
-        }
-    }
-}
+/// The Rules Context Reference document, as the `JSON` scalar.
+///
+/// Aliased so resolver crates can name the return type without taking a
+/// `serde_json` dependency of their own.
+// graphql-turbo's JSON scalar is built on serde_json::Value.
+pub type RequestRuleInputReference = graphql_turbo::Json<serde_json::Value>;

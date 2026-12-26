@@ -30,8 +30,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use aws_lc_rs::rand::{SecureRandom, SystemRandom};
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64_simd::URL_SAFE_NO_PAD;
 use chrono::{DateTime, Duration, Utc};
 use tokio::sync::Mutex;
 use tracing::{info, warn};
@@ -161,11 +160,15 @@ pub struct TranscodeWorkerView {
     /// in its check-in's health problems.
     pub problems: Vec<WorkerProblem>,
     /// Whether the worker may be given jobs: it has checked in, its link
-    /// protocol is one Scryer speaks, and its ffmpeg meets
-    /// [`MIN_FFMPEG_RELEASE`]. A worker that may not stays listed.
+    /// protocol is one Scryer speaks, its first probes have ended, its
+    /// ffmpeg meets [`MIN_FFMPEG_RELEASE`], and it is not paused on its
+    /// machine. A worker that may not stays listed.
     pub takes_jobs: bool,
     /// Whether the link holds a connection from it now.
     pub connected: bool,
+    /// Bytes of disc reads a connected worker keeps on its scratch to go on
+    /// with; they make way for a job that needs the room.
+    pub scratch_kept_bytes: u64,
     /// How many parked jobs Scryer holds for it, released ones not counted;
     /// `None` when they were not counted for this view.
     pub parked_jobs: Option<usize>,
@@ -179,11 +182,17 @@ impl TranscodeWorkerView {
     /// The reason the dispatcher gives this worker no jobs, if it does:
     /// set aside after failed passes, or [`worker_accepts_dispatch`]'s
     /// refusal; `None` also when its parked jobs were not counted.
-    pub fn dispatch_refusal_reason(&self) -> Option<&'static str> {
+    pub fn dispatch_refusal_reason(&self) -> Option<refusal::WorkerReason> {
         if self.parked_for_failures {
-            return Some(refusal::PARKED_AFTER_FAILED_PASSES);
+            return Some(refusal::WorkerReason::ParkedAfterFailedPasses);
         }
         self.parked_jobs.and_then(dispatch_refusal_reason)
+    }
+
+    /// Whether the worker takes jobs, or would once it is resumed on its
+    /// machine.
+    pub(crate) fn takes_jobs_unpaused(&self) -> bool {
+        takes_jobs_unpaused(self.status, &self.standing, &self.worker)
     }
 }
 
@@ -192,6 +201,13 @@ impl TranscodeWorkerView {
 pub struct TranscodeWorkers {
     pub workers: Vec<TranscodeWorkerView>,
     pub latest_release: LatestWorkerRelease,
+}
+
+/// How many enrolled workers have a connection now, and how many do not.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TranscodeWorkerCounts {
+    pub online: u64,
+    pub offline: u64,
 }
 
 /// A newly registered worker and its enrolment token. The token is returned
@@ -227,11 +243,21 @@ pub struct WorkerLiveStatus {
     pub scratch_total_bytes: Option<u64>,
     pub scratch_free_bytes: Option<u64>,
     pub scratch_below_floor: bool,
+    /// Bytes of disc reads kept on its scratch to be sent again. They are
+    /// already missing from `scratch_free_bytes`.
+    pub scratch_kept_bytes: u64,
     pub scratch_write_test: check_in::ScratchWriteTest,
-    /// Health problem codes; see [`check_in::health`].
-    pub health_problems: Vec<String>,
+    pub health_problems: Vec<check_in::WorkerHealth>,
     /// Jobs the worker parked since its state folder was made.
     pub parked_total: u64,
+}
+
+impl WorkerLiveStatus {
+    /// [`WorkerCheckIn::is_paused`] as last reported.
+    pub fn is_paused(&self) -> bool {
+        self.health_problems
+            .contains(&check_in::WorkerHealth::Paused)
+    }
 }
 
 /// A worker the link holds a connection for, as kept in memory.
@@ -361,6 +387,99 @@ pub trait TranscodeWorkerConnections: Send + Sync {
         HashMap::new()
     }
 
+    /// Latest optical report from each worker with an open control stream.
+    fn optical_workers(&self) -> Vec<crate::optical::inventory::OpticalWorker> {
+        Vec::new()
+    }
+
+    /// Tell every worker with disc reading on the key files it is handed:
+    /// `files` to each worker not in `disabled`, none to those that are.
+    fn announce_optical_key_files(
+        &self,
+        _files: &[scryer_transcode_link::keys::KeyFile],
+        _disabled: &std::collections::BTreeSet<String>,
+    ) {
+    }
+
+    /// Hand every connected worker that takes one the MakeMKV registration
+    /// key `offer` says it is to hold, and withdraw it from the others.
+    fn announce_makemkv_key(&self, _offer: &crate::optical::makemkv_key::MakeMkvKeyOffer) {}
+
+    /// The key file ids each connected worker last said it holds.
+    fn optical_key_files_held(&self) -> Vec<(String, Vec<String>)> {
+        Vec::new()
+    }
+
+    /// Request a bounded navigation frame on this connection only.
+    /// A lost connection ends the request, even if the worker reconnects.
+    async fn optical_navigation(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        drive_id: &str,
+        generation: u64,
+    ) -> Result<Vec<u8>, crate::optical::refusal::FailedNavigation> {
+        let _ = (worker_id, job_id, drive_id, generation);
+        Err(crate::optical::refusal::PassReason::WorkerDisconnected.into())
+    }
+
+    /// Ask for the titles MakeMKV finds on the disc of `fingerprint`, on
+    /// this connection only. Dropping the future cancels the scan on the
+    /// worker.
+    async fn optical_title_scan(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        drive_id: &str,
+        generation: u64,
+        fingerprint: [u8; 32],
+    ) -> Result<scryer_transcode_link::titles::TitleScan, crate::optical::refusal::DriveRequestError>
+    {
+        let _ = (worker_id, job_id, drive_id, generation, fingerprint);
+        Err(crate::optical::refusal::PassReason::WorkerDisconnected.into())
+    }
+
+    /// Ask for the menu of the disc of `fingerprint` ahead of a read, on this
+    /// connection only: its finished pages in the menu language `language`, a
+    /// two-letter code, or how its worker's work on it ended without any.
+    /// Dropping the future has the worker stop and free the drive.
+    async fn optical_menu_clips(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        drive_id: &str,
+        generation: u64,
+        fingerprint: [u8; 32],
+        language: Option<&str>,
+    ) -> Result<crate::optical::early_menu::FetchedMenu, crate::optical::early_menu::MenuFetchEnd>
+    {
+        let _ = (
+            worker_id,
+            job_id,
+            drive_id,
+            generation,
+            fingerprint,
+            language,
+        );
+        Err(scryer_domain::OpticalMenuFetch::Failed.into())
+    }
+
+    /// Ask the worker to eject the disc of `generation` from its drive
+    /// `drive_id`, on its latest connection only, and wait for its outcome:
+    /// `Ok` when the tray opened, else why it did not, as the worker said or
+    /// because the drive or worker is not there or the disc changed. A lost
+    /// connection ends the wait.
+    async fn eject_optical_disc(
+        &self,
+        worker_id: &str,
+        drive_id: &str,
+        generation: u64,
+        request: &str,
+    ) -> Result<(), scryer_domain::OpticalEjectCode> {
+        let _ = (worker_id, drive_id, generation, request);
+        Err(scryer_domain::OpticalEjectCode::WorkerDisconnected)
+    }
+
     /// Tell the worker, if it is connected, that a parked job was released.
     /// Returns whether a connection took the message; a worker that is not
     /// connected is told when it next connects.
@@ -381,12 +500,72 @@ pub trait TranscodeWorkerConnections: Send + Sync {
         false
     }
 
+    /// Give the worker the run of an optical read, if it is connected and
+    /// still reports the drive. Returns whether a connection took it; a
+    /// worker that is not connected is given the read when it next
+    /// connects.
+    fn start_optical_read(
+        &self,
+        worker_id: &str,
+        start: &crate::transcoding::jobs::OpticalReadStart,
+    ) -> bool {
+        let _ = (worker_id, start);
+        false
+    }
+
+    /// What of the read is already held in its import's scratch folder, which
+    /// its next run does not send again.
+    async fn held_optical_read(
+        &self,
+        start: &crate::transcoding::jobs::OpticalReadStart,
+    ) -> crate::transcoding::jobs::OpticalReadHeld {
+        let _ = start;
+        crate::transcoding::jobs::OpticalReadHeld::default()
+    }
+
+    /// How run `start` of a read ends without its worker, when every file of
+    /// it is held and has its last word; `None` when the worker is needed.
+    async fn settled_optical_read(
+        &self,
+        start: &crate::transcoding::jobs::OpticalReadStart,
+    ) -> Option<crate::transcoding::jobs::SettledOpticalRead> {
+        let _ = start;
+        None
+    }
+
+    /// The import is finished, cancelled or expired: nothing more is
+    /// received for its reads, and the workers are told to drop what they
+    /// kept of them. Called before the import's scratch folder is removed;
+    /// calling it again does no harm.
+    async fn release_optical_reads(&self, import_id: &str) {
+        let _ = import_id;
+    }
+
     /// Give the worker a comparison, if it is connected. Returns whether a
     /// connection took it; a comparison is never given again later.
     fn start_transcode_compare(
         &self,
         worker_id: &str,
         start: &crate::transcoding::compare::CompareStart,
+    ) -> bool {
+        let _ = (worker_id, start);
+        false
+    }
+
+    /// Workers with an open connection whose latest check-in says their
+    /// ffmpeg does disc and menu work, by worker id: the one list every
+    /// disc read, menu and preview is given by.
+    fn disc_and_menu_workers(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// Give the worker an optical preview on its latest connection, holding
+    /// its `preview` resource. Returns whether the connection took it; a
+    /// preview is never given again later.
+    fn start_optical_preview(
+        &self,
+        worker_id: &str,
+        start: &crate::optical::OpticalPreviewStart,
     ) -> bool {
         let _ = (worker_id, start);
         false
@@ -458,26 +637,29 @@ impl TranscodeWorkerConnections for NoTranscodeWorkerConnections {
 pub struct LocalWorkerStatus {
     /// Its record; `None` before it first started.
     pub worker: Option<TranscodeWorkerView>,
-    /// How its last process ended ([`crate::transcoding::local_worker::exit_reason`]).
-    pub last_exit_reason: Option<&'static str>,
+    /// How its last process ended ([`LocalWorkerExit::code`] names it to clients).
+    pub last_exit: Option<LocalWorkerExit>,
     /// When it starts again, while it waits to.
     pub restarting_at: Option<DateTime<Utc>>,
 }
 
 pub fn not_found(id: &str) -> AppError {
-    AppError::not_found_reason(refusal::NOT_FOUND, format!("transcode worker {id}"))
+    AppError::not_found_reason(
+        refusal::WorkerReason::NotFound.code(),
+        format!("transcode worker {id}"),
+    )
 }
 
 pub fn name_taken(name: &str) -> AppError {
     AppError::validation_refused(
-        refusal::NAME_TAKEN,
+        refusal::WorkerReason::NameTaken.code(),
         format!("Another transcode worker is named {name:?}."),
     )
 }
 
 pub fn limit_reached() -> AppError {
     AppError::validation_refused_with_facts(
-        refusal::LIMIT_REACHED,
+        refusal::WorkerReason::LimitReached.code(),
         format!("At most {MAX_WORKERS} transcode workers can be registered."),
         vec![RefusalFact::new(
             refusal::MAX_WORKERS_FACT,
@@ -492,13 +674,13 @@ fn checked_name(name: &str) -> AppResult<String> {
     let name = name.trim().to_string();
     if name.is_empty() {
         return Err(AppError::validation_refused(
-            refusal::NAME_REQUIRED,
+            refusal::WorkerReason::NameRequired.code(),
             "A transcode worker needs a name.",
         ));
     }
     if name.chars().count() > MAX_NAME_CHARS {
         return Err(AppError::validation_refused(
-            refusal::NAME_TOO_LONG,
+            refusal::WorkerReason::NameTooLong.code(),
             format!("A transcode worker's name is at most {MAX_NAME_CHARS} characters."),
         ));
     }
@@ -506,7 +688,7 @@ fn checked_name(name: &str) -> AppResult<String> {
     // unique ignoring case, so none of those may be taken.
     if is_started_worker_id(&name.to_lowercase()) {
         return Err(AppError::validation_refused(
-            refusal::NAME_RESERVED,
+            refusal::WorkerReason::NameReserved.code(),
             "A transcode worker's name may not hold a colon or be \"local\".",
         ));
     }
@@ -517,7 +699,7 @@ fn checked_name(name: &str) -> AppResult<String> {
 fn refuse_started_worker(id: &str) -> AppResult<()> {
     if is_started_worker_id(id) {
         return Err(AppError::validation_refused(
-            refusal::STARTED_BY_SCRYER,
+            refusal::WorkerReason::StartedByScryer.code(),
             "Scryer starts this worker itself; change it through its SSH host or the local worker setting.",
         ));
     }
@@ -536,7 +718,7 @@ pub(crate) fn new_enrolment_token() -> AppResult<String> {
         .map_err(|_| AppError::Repository("could not generate an enrolment token".to_string()))?;
     Ok(format!(
         "{ENROLMENT_TOKEN_PREFIX}{}",
-        URL_SAFE_NO_PAD.encode(bytes)
+        URL_SAFE_NO_PAD.encode_to_string(bytes)
     ))
 }
 
@@ -588,6 +770,24 @@ fn with_live(mut worker: TranscodeWorker, live: &LiveTranscodeWorker) -> Transco
     worker
 }
 
+/// Whether a worker may be given jobs, apart from a pause on its machine.
+fn takes_jobs_unpaused(
+    status: WorkerStatus,
+    standing: &WorkerVersionStanding,
+    worker: &TranscodeWorker,
+) -> bool {
+    status == WorkerStatus::Seen
+        && !matches!(
+            standing,
+            WorkerVersionStanding::Refused | WorkerVersionStanding::TooNew
+        )
+        && worker
+            .check_in
+            .as_ref()
+            .is_some_and(|check_in| !check_in.is_probing() && check_in.ffmpeg.found)
+        && ffmpeg_meets_floor(worker.ffmpeg_release)
+}
+
 fn view(
     worker: TranscodeWorker,
     live: Option<&LiveTranscodeWorker>,
@@ -597,6 +797,9 @@ fn view(
     // A revoked worker's connection is ending; it is not shown as live.
     let live = live.filter(|_| worker.revoked_at.is_none());
     let connected = live.is_some();
+    let scratch_kept_bytes = live
+        .and_then(|live| live.status.as_ref())
+        .map_or(0, |status| status.scratch_kept_bytes);
     let worker = match live {
         Some(live) => with_live(worker, live),
         None => worker,
@@ -614,6 +817,10 @@ fn view(
         .check_in
         .as_ref()
         .is_some_and(|check_in| check_in.ffmpeg.found);
+    let paused = worker
+        .check_in
+        .as_ref()
+        .is_some_and(WorkerCheckIn::is_paused);
     let problems: Vec<WorkerProblem> = worker
         .check_in
         .is_some()
@@ -621,19 +828,14 @@ fn view(
         .flatten()
         .into_iter()
         .collect();
-    let takes_jobs = status == WorkerStatus::Seen
-        && !matches!(
-            standing,
-            WorkerVersionStanding::Refused | WorkerVersionStanding::TooNew
-        )
-        && ffmpeg_found
-        && ffmpeg_meets_floor(worker.ffmpeg_release);
+    let takes_jobs = !paused && takes_jobs_unpaused(status, &standing, &worker);
     TranscodeWorkerView {
         status,
         standing,
         problems,
         takes_jobs,
         connected,
+        scratch_kept_bytes,
         worker,
         parked_jobs: None,
         parked_for_failures: false,
@@ -641,7 +843,7 @@ fn view(
 }
 
 impl AppUseCase {
-    async fn require_transcode_worker_admin(&self, actor: &User) -> AppResult<()> {
+    pub(crate) async fn require_transcode_worker_admin(&self, actor: &User) -> AppResult<()> {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
             .await
     }
@@ -692,7 +894,7 @@ impl AppUseCase {
         };
         Ok(LocalWorkerStatus {
             worker,
-            last_exit_reason: state.last_exit.map(LocalWorkerExit::code),
+            last_exit: state.last_exit,
             restarting_at: state.restarting_at,
         })
     }
@@ -801,19 +1003,16 @@ impl AppUseCase {
         let latest = self.services.config.transcode_worker_releases.latest();
         let live = self.services.config.transcode_worker_connections.live();
         let queue = self.transcode_queue();
-        // A worker Scryer starts is offered only while Scryer keeps it
-        // running: once stopped (its host turned off, removed or changed),
-        // its running job goes back at the next pass without a loss.
-        let kept: std::collections::HashSet<String> = queue.started.ids().into_iter().collect();
+        let offered = self.offered_transcode_workers();
         let now = Utc::now();
-        let mut views: Vec<TranscodeWorkerView> = self
+        let views: Vec<TranscodeWorkerView> = self
             .services
             .config
             .transcode_workers
             .list()
             .await?
             .into_iter()
-            .filter(|worker| !is_started_worker_id(&worker.id) || kept.contains(&worker.id))
+            .filter(|worker| offered(&worker.id))
             .map(|worker| {
                 let parked_jobs = parked.get(&worker.id).copied().unwrap_or(0);
                 let parked_for_failures = queue.worker_parked_for_failures(&worker.id);
@@ -824,12 +1023,45 @@ impl AppUseCase {
                 view
             })
             .collect();
-        // The local worker's record is an executor only while the worker is
-        // wanted; while it is not, a job it ran goes back to the queue.
-        if !self.transcode_queue().local.worker.is_wanted() {
-            views.retain(|view| !local_ffmpeg::is_local(&view.worker.id));
-        }
         Ok(views)
+    }
+
+    /// Which worker ids name an executor now. A worker Scryer starts is one
+    /// only while Scryer keeps it running: once stopped (its host turned
+    /// off, removed or changed), its running job goes back at the next pass
+    /// without a loss. The local worker's record is one only while the
+    /// worker is wanted; while it is not, a job it ran goes back to the
+    /// queue.
+    fn offered_transcode_workers(&self) -> impl Fn(&str) -> bool + use<> {
+        let queue = self.transcode_queue();
+        let kept: std::collections::HashSet<String> = queue.started.ids().into_iter().collect();
+        let local = queue.local.worker.is_wanted();
+        move |id| {
+            (!is_started_worker_id(id) || kept.contains(id))
+                && (local || !local_ffmpeg::is_local(id))
+        }
+    }
+
+    /// How many enrolled workers have a connection now and how many do not,
+    /// those Scryer starts itself included while it keeps them.
+    pub async fn count_transcode_workers(&self, actor: &User) -> AppResult<TranscodeWorkerCounts> {
+        self.require_transcode_worker_admin(actor).await?;
+        let workers = self
+            .transcode_worker_views_where(false, self.offered_transcode_workers())
+            .await?;
+        let mut counts = TranscodeWorkerCounts::default();
+        for worker in workers {
+            match worker.status {
+                WorkerStatus::Revoked
+                | WorkerStatus::AwaitingEnrolment
+                | WorkerStatus::EnrolmentExpired => {}
+                WorkerStatus::NeverConnected | WorkerStatus::Seen if worker.connected => {
+                    counts.online += 1;
+                }
+                WorkerStatus::NeverConnected | WorkerStatus::Seen => counts.offline += 1,
+            }
+        }
+        Ok(counts)
     }
 
     /// Register a worker and issue its single-use enrolment token.
@@ -913,7 +1145,7 @@ impl AppUseCase {
         let worker = self.transcode_worker(id).await?;
         if worker.revoked_at.is_some() {
             return Err(AppError::validation_refused(
-                refusal::ALREADY_REVOKED,
+                refusal::WorkerReason::AlreadyRevoked.code(),
                 format!("Transcode worker {id} is already revoked."),
             ));
         }
@@ -963,10 +1195,10 @@ impl AppUseCase {
             .services
             .config
             .transcode_workers
-            .link_identity_seed(URL_SAFE_NO_PAD.encode(candidate))
+            .link_identity_seed(URL_SAFE_NO_PAD.encode_to_string(candidate))
             .await?;
         URL_SAFE_NO_PAD
-            .decode(stored.as_bytes())
+            .decode_to_vec(stored.as_bytes())
             .ok()
             .and_then(|seed| <[u8; LINK_SEED_BYTES]>::try_from(seed).ok())
             .ok_or_else(|| {
@@ -1002,7 +1234,7 @@ impl AppUseCase {
             .enrol(
                 &enrolment_token_hash(token),
                 key_fingerprint,
-                &URL_SAFE_NO_PAD.encode(public_key),
+                &URL_SAFE_NO_PAD.encode_to_string(public_key),
                 Utc::now(),
             )
             .await?;
@@ -1050,7 +1282,7 @@ impl AppUseCase {
         let check_in_json = check_in.to_stored_json().unwrap_or_else(|| {
             // Bounded fields cannot reach the cap; keep the facts that matter
             // for health if they somehow do.
-            serde_json::to_string(&WorkerCheckIn {
+            scryer_codec::json::to_string(&WorkerCheckIn {
                 health_problems: check_in.health_problems.clone(),
                 ..WorkerCheckIn::default()
             })
@@ -1094,6 +1326,62 @@ impl AppUseCase {
     /// Called by the link for every check-in, recorded or not; no write.
     pub fn transcode_worker_probed(&self, worker_id: &str) {
         self.transcode_queue().clear_failed_passes(worker_id);
+    }
+
+    /// Whether the worker takes nothing new: its connection last reported it
+    /// paused on its machine or ending, or it refused work as such a worker
+    /// does and has reported nothing since. What it holds goes on. Memory
+    /// only.
+    pub fn transcode_worker_paused(&self, worker_id: &str) -> bool {
+        self.transcode_worker_says_paused(worker_id)
+            || self.transcode_queue().refuses_work(worker_id)
+    }
+
+    /// Whether the worker's connection last reported it paused; `false` for a
+    /// worker that is not connected.
+    pub(crate) fn transcode_worker_says_paused(&self, worker_id: &str) -> bool {
+        self.services
+            .config
+            .transcode_worker_connections
+            .live()
+            .get(worker_id)
+            .and_then(|live| live.status.as_ref())
+            .is_some_and(WorkerLiveStatus::is_paused)
+    }
+
+    /// A status of the worker was taken and shown by its connection.
+    /// `was_paused` is what [`Self::transcode_worker_paused`] said before it:
+    /// what waited for a worker that takes work again is given out. Called by
+    /// the link for every check-in and heartbeat; no write of its own.
+    pub async fn transcode_worker_status_taken(&self, worker_id: &str, was_paused: bool) {
+        let paused = self.transcode_worker_says_paused(worker_id);
+        self.transcode_queue()
+            .worker_status_taken(worker_id, paused);
+        if was_paused && !paused {
+            self.transcode_worker_resumed(worker_id).await;
+        }
+    }
+
+    /// A paused worker was resumed on its machine: jobs, disc reads and
+    /// previews that waited for it are given out again.
+    pub(crate) async fn transcode_worker_resumed(&self, worker_id: &str) {
+        let queue = self.transcode_queue();
+        queue.note_drives_reported(worker_id);
+        queue.ring();
+        self.dispatch_optical_previews().await;
+    }
+
+    /// A worker's check-in reported its drives: a disc read waiting there
+    /// for its disc is decided again.
+    pub fn transcode_optical_drives_reported(&self, worker_id: &str) {
+        self.transcode_queue().note_drives_reported(worker_id);
+    }
+
+    /// A worker opened its control stream: a disc read waiting there for its
+    /// disc has the disc in its drive checked anew.
+    pub fn transcode_optical_worker_connected(&self, worker_id: &str) {
+        self.transcode_queue()
+            .note_optical_worker_connected(worker_id);
     }
 
     /// Keep what a worker's ffmpeg and hardware can do, from its check-in.
@@ -1378,7 +1666,7 @@ impl TranscodeWorkerRepository for InMemoryTranscodeWorkerRepository {
         worker.ffmpeg_release = record.ffmpeg_release;
         worker.ffmpeg_source = record.ffmpeg_source;
         worker.current_run_id = record.current_run_id;
-        worker.check_in = serde_json::from_str(&record.check_in_json).ok();
+        worker.check_in = scryer_codec::json::from_str(&record.check_in_json).ok();
         Ok(())
     }
 
@@ -1664,7 +1952,12 @@ impl TranscodeWorkerRepository for InMemoryTranscodeWorkerRepository {
     }
 }
 
-/// The default release lookup, against the worker repository on GitHub.
+/// The default release lookup, against the worker repository on GitHub,
+/// unless `SCRYER_MANAGED_TRANSCODE_WORKER_RELEASE_URL` names a mock. The
+/// managed worker's installs read the same lookup.
 pub fn github_worker_release_lookup() -> Arc<WorkerReleaseLookup> {
-    Arc::new(WorkerReleaseLookup::new(release::WORKER_LATEST_RELEASE_URL))
+    let source = crate::transcoding::local_ffmpeg::release::ReleaseSource::from_env(
+        crate::transcoding::local_ffmpeg::release::Product::Worker,
+    );
+    Arc::new(WorkerReleaseLookup::new(source.latest_url()))
 }

@@ -6,12 +6,24 @@ import {
   Eye,
   EyeOff,
   Info,
+  PanelRightOpen,
   Plus,
   Search,
   SearchX,
   Send,
 } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
+import type { ItemMenuEntry } from "@/components/ui/item-menu";
+import {
+  joinMenuGroups,
+  openMenuEntries,
+} from "@/components/views/series-overview/series-item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+} from "@/components/views/settings/record-menu";
+import type { VisibleCatalogResult } from "@/components/root/global-search-model";
+import type { Translate } from "@/components/root/types";
 import { boxedActionButtonToneClass } from "@/lib/utils/action-button-styles";
 import {
   Popover,
@@ -26,6 +38,12 @@ import {
 } from "@/components/ui/select";
 import { TitlePosterSlot } from "@/components/title-poster-slot";
 import { TitleCard } from "@/components/title-card";
+import { useTranslate } from "@/lib/context/translate-context";
+import {
+  OWN_REQUEST_BADGE_CARD_CLASS,
+  OwnRequestBadge,
+} from "@/components/common/own-request-badge";
+import type { OwnTitleState } from "@/lib/utils/own-request-state";
 import { cn } from "@/lib/utils";
 import type { Facet } from "@/lib/types/titles";
 import { LoadingMark } from "@/components/common/loading-mark";
@@ -35,7 +53,8 @@ type SearchSurface = "desktop" | "mobile";
 type SearchResultDataAttribute =
   "data-global-search-result" | "data-mobile-global-search-result";
 
-type MetadataActionKind = "add" | "inCatalog" | "request" | "unavailable";
+type MetadataActionKind =
+  "add" | "inCatalog" | "request" | "requested" | "unavailable";
 type SearchResultKind = "catalog" | "metadata";
 
 type SearchResultExternalId = {
@@ -235,8 +254,54 @@ export type SearchCatalogResultAction = {
   onClick: () => void;
 };
 
-type SearchCatalogResultCardProps = {
+/** What an "In Library" card offers, shared by its buttons and its menu. */
+export type SearchCatalogResultActions = {
   action: SearchCatalogResultAction | null;
+  /** The libraries holding the title, in result order. Never empty. */
+  libraries: SearchCatalogResultLibrary[];
+  onView: (library: SearchCatalogResultLibrary) => void;
+};
+
+export const catalogResultId = ({ title }: VisibleCatalogResult) => title.id;
+
+export function searchCatalogResultMenuEntries(
+  t: Translate,
+  { action, libraries, onView }: SearchCatalogResultActions,
+): ItemMenuEntry[] {
+  const single = libraries.length === 1 ? libraries[0] : undefined;
+  const actions: ItemMenuEntry[] = [];
+  if (action) {
+    actions.push({
+      kind: "action",
+      id: action.kind,
+      label: action.label,
+      icon: action.kind === "add" ? Plus : Send,
+      onSelect: action.onClick,
+    });
+  }
+  if (!single) {
+    actions.push({
+      kind: "choice",
+      id: "view",
+      label: t("search.view"),
+      icon: ArrowUpRight,
+      options: libraries.map((library) => ({
+        value: library.titleId,
+        label: library.libraryName,
+      })),
+      onSelect: (titleId) => {
+        const picked = libraries.find((library) => library.titleId === titleId);
+        if (picked) onView(picked);
+      },
+    });
+  }
+  return joinMenuGroups([
+    single ? openMenuEntries(t, false, () => onView(single)) : [],
+    actions,
+  ]);
+}
+
+type SearchCatalogResultCardProps = SearchCatalogResultActions & {
   /** Accessible name of the library picker shown when several libraries hold the title. */
   chooseLibraryLabel: string;
   createdAt?: string | null;
@@ -245,13 +310,10 @@ type SearchCatalogResultCardProps = {
   facet: Facet;
   facetLabel: string;
   id?: string;
-  /** The libraries holding the title, in result order. Never empty. */
-  libraries: SearchCatalogResultLibrary[];
   metadataFetchedAt?: string | null;
   monitored: boolean;
   monitoredLabel: string;
   onKeyDown: React.KeyboardEventHandler<HTMLButtonElement>;
-  onView: (library: SearchCatalogResultLibrary) => void;
   posterAlt: string;
   posterUrl?: string | null;
   resultAttribute: SearchResultDataAttribute;
@@ -330,7 +392,9 @@ export function SearchCatalogResultCard({
   return (
     <div
       data-global-search-result-card="catalog"
+      {...recordMenuItem(titleId)}
       className={cn(
+        RECORD_MENU_CLASS,
         "group flex w-full items-center gap-2 rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-surfA)] p-2.5 transition",
         isDesktop
           ? "hover:border-[var(--scry-bhover)] hover:bg-[var(--scry-hover)]"
@@ -468,6 +532,10 @@ type SearchMetadataPosterButtonProps = {
   name: string;
   onClick: () => void;
   onKeyDown: React.KeyboardEventHandler<HTMLButtonElement>;
+  /** Opens the title's details; omitted when nothing can be looked up. */
+  onOpenDetails?: () => void;
+  /** What a request-only viewer is told about the title; null for others. */
+  ownTitleState: OwnTitleState | null;
   posterUrl?: string | null;
   resultAttribute: SearchResultDataAttribute;
   smgId?: string | number | null;
@@ -486,6 +554,8 @@ export function SearchMetadataPosterButton({
   name,
   onClick,
   onKeyDown,
+  onOpenDetails,
+  ownTitleState,
   posterUrl,
   resultAttribute,
   smgId,
@@ -493,6 +563,7 @@ export function SearchMetadataPosterButton({
   year,
   yearLabel,
 }: SearchMetadataPosterButtonProps) {
+  const t = useTranslate();
   const identityAttributes = searchResultIdentityAttributes({
     actionKind,
     facet,
@@ -505,7 +576,7 @@ export function SearchMetadataPosterButton({
   });
   return (
     <div
-      className={cn("w-[124px] flex-none", disabled && "opacity-80")}
+      className={cn("relative w-[124px] flex-none", disabled && "opacity-80")}
       data-global-search-result-card="metadata"
       {...identityAttributes}
     >
@@ -519,6 +590,19 @@ export function SearchMetadataPosterButton({
         compact
         onAdd={onClick}
         onRequest={onClick}
+        menuControl={
+          onOpenDetails ? (
+            <IconButton
+              label={`${t("title.menuOpen")}: ${name}`}
+              tooltip={t("title.menuOpen")}
+              data-global-search-result-open="true"
+              onClick={onOpenDetails}
+              className="h-7 w-7 bg-[var(--scry-bg)] no-hover:h-9 no-hover:w-9"
+            >
+              <PanelRightOpen className="h-4 w-4" />
+            </IconButton>
+          ) : undefined
+        }
         interactiveProps={{
           id,
           onKeyDown,
@@ -528,6 +612,12 @@ export function SearchMetadataPosterButton({
           ...identityAttributes,
         }}
       />
+      {ownTitleState ? (
+        <OwnRequestBadge
+          state={ownTitleState}
+          className={OWN_REQUEST_BADGE_CARD_CLASS}
+        />
+      ) : null}
     </div>
   );
 }
@@ -538,8 +628,7 @@ type SearchFooterTipProps = {
   searchTipsLabel: string;
   surface: SearchSurface;
   tipIndexers: string;
-  tipTabs: string;
-  tipTitles: string;
+  tips: { titles: string; tabs: string } | null;
 };
 
 export function SearchFooterTip({
@@ -548,8 +637,7 @@ export function SearchFooterTip({
   searchTipsLabel,
   surface,
   tipIndexers,
-  tipTabs,
-  tipTitles,
+  tips,
 }: SearchFooterTipProps) {
   const isMobile = surface === "mobile";
 
@@ -567,30 +655,32 @@ export function SearchFooterTip({
         )}
       />
       <span>{footerTip}</span>
-      <Popover>
-        <PopoverTrigger asChild>
-          <button
-            type="button"
-            className="font-medium text-[var(--scry-accent-ring)] transition hover:text-[var(--scry-accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
+      {tips ? (
+        <Popover>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              className="font-medium text-[var(--scry-accent-ring)] transition hover:text-[var(--scry-accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
+            >
+              {searchTipsLabel}
+            </button>
+          </PopoverTrigger>
+          <PopoverContent
+            align="center"
+            sideOffset={8}
+            className={cn(
+              "z-[70] w-72 border-[var(--scry-border2)] bg-[linear-gradient(180deg,var(--scry-soft),var(--scry-bg))] p-3 text-xs shadow-[0_18px_48px_rgba(0,0,0,0.32)]",
+              isMobile && "max-w-[calc(100vw-2rem)]",
+            )}
           >
-            {searchTipsLabel}
-          </button>
-        </PopoverTrigger>
-        <PopoverContent
-          align="center"
-          sideOffset={8}
-          className={cn(
-            "z-[70] w-72 border-[var(--scry-border2)] bg-[linear-gradient(180deg,var(--scry-soft),var(--scry-bg))] p-3 text-xs shadow-[0_18px_48px_rgba(0,0,0,0.32)]",
-            isMobile && "max-w-[calc(100vw-2rem)]",
-          )}
-        >
-          <div className="space-y-2 text-[var(--scry-muted3)]">
-            <p>{tipTitles}</p>
-            <p>{tipTabs}</p>
-            {canViewCatalog ? <p>{tipIndexers}</p> : null}
-          </div>
-        </PopoverContent>
-      </Popover>
+            <div className="space-y-2 text-[var(--scry-muted3)]">
+              <p>{tips.titles}</p>
+              <p>{tips.tabs}</p>
+              {canViewCatalog ? <p>{tipIndexers}</p> : null}
+            </div>
+          </PopoverContent>
+        </Popover>
+      ) : null}
     </div>
   );
 }

@@ -61,6 +61,7 @@ dependencies = [
  "cfg-if",
  "getrandom 0.4.4",
  "once_cell",
+ "serde",
  "version_check",
  "zerocopy 0.8.66",
 ]
@@ -72,15 +73,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c982642fa9e8606056828ee9a8505737230110bb1099153c79efe865c59d12ba"
 dependencies = [
  "memchr",
-]
-
-[[package]]
-name = "aligned"
-version = "0.4.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ee4508988c62edf04abd8d92897fca0c2995d907ce1dfeaf369dac3716a40685"
-dependencies = [
- "as-slice",
 ]
 
 [[package]]
@@ -180,8 +172,8 @@ checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 
 [[package]]
 name = "application-updater"
-version = "0.1.4"
-source = "git+https://github.com/scryer-media/application-updater.git?tag=v0.1.4#f89def63cb33a621189368af8879ab73df9c5da3"
+version = "0.1.6"
+source = "git+https://github.com/scryer-media/application-updater.git?tag=v0.1.6#24609eb1bb7fbea33c2e224cb088ca3dafce8608"
 dependencies = [
  "artifact-trust",
  "blake3",
@@ -198,15 +190,6 @@ dependencies = [
  "tracing",
  "url",
  "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "ar_archive_writer"
-version = "0.5.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "523e5e187fff36fcb8d1d19ccf0ca4ca43ec3d158316057f66dc6f72716bc5ec"
-dependencies = [
- "object 0.39.1",
 ]
 
 [[package]]
@@ -286,15 +269,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "as-slice"
-version = "0.2.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "516b6b4f0e40d50dcda9365d53964ec74560ad4284da2e7fc97122cd83174516"
-dependencies = [
- "stable_deref_trait",
-]
-
-[[package]]
 name = "assert-json-diff"
 version = "2.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -303,12 +277,6 @@ dependencies = [
  "serde",
  "serde_json",
 ]
-
-[[package]]
-name = "assert_matches"
-version = "1.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9b34d609dfbaf33d6889b2b7106d3ca345eacad44200913df5ba02bfd31d2ba9"
 
 [[package]]
 name = "async-compression"
@@ -320,98 +288,6 @@ dependencies = [
  "compression-core",
  "pin-project-lite",
  "tokio",
-]
-
-[[package]]
-name = "async-graphql"
-version = "8.0.0-rc.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "34a42d615ca2f3557491397f6ed2169dd38fbce9bf5352a5a9f17216cdfeb40f"
-dependencies = [
- "async-graphql-derive",
- "async-graphql-parser",
- "async-graphql-value",
- "async-trait",
- "asynk-strim",
- "base64 0.22.1",
- "bytes",
- "chrono",
- "futures-channel",
- "futures-util",
- "http",
- "indexmap",
- "lru 0.16.4",
- "mime",
- "multer",
- "num-traits",
- "pin-project-lite",
- "regex",
- "rustc-hash",
- "scc",
- "serde",
- "serde_json",
- "serde_urlencoded",
- "static_assertions_next",
- "thiserror 2.0.21",
- "tokio",
-]
-
-[[package]]
-name = "async-graphql-axum"
-version = "8.0.0-rc.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "42398787bd4bf3257c294d6743b228e0b437762cbc686cff1ab4ccab014ed30f"
-dependencies = [
- "async-graphql",
- "axum",
- "bytes",
- "futures-util",
- "serde_json",
- "tokio",
- "tokio-stream",
- "tokio-util",
- "tower-service",
-]
-
-[[package]]
-name = "async-graphql-derive"
-version = "8.0.0-rc.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cdaa2cb6cc70518033cf543e6b735ed03daa71c1ec81eac5ad09fa05e61faa9f"
-dependencies = [
- "async-graphql-parser",
- "darling 0.23.0",
- "heck",
- "proc-macro-crate",
- "proc-macro2",
- "quote",
- "strum 0.28.0",
- "syn 2.0.119",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "async-graphql-parser"
-version = "8.0.0-rc.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3ae405016a111a09cd484a973024dcc139ac398a89cb1f4602bebab817298276"
-dependencies = [
- "async-graphql-value",
- "pest",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "async-graphql-value"
-version = "8.0.0-rc.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "15eb1573843563b4518cc43001002512c206d119974b17476a3cbf62d9a1ae61"
-dependencies = [
- "bytes",
- "indexmap",
- "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -434,16 +310,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
-]
-
-[[package]]
-name = "asynk-strim"
-version = "0.1.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "52697735bdaac441a29391a9e97102c74c6ef0f9b60a40cf109b1b404e29d2f6"
-dependencies = [
- "futures-core",
- "pin-project-lite",
 ]
 
 [[package]]
@@ -501,26 +367,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "av-scenechange"
-version = "0.14.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0f321d77c20e19b92c39e7471cf986812cbb46659d2af674adc4331ef3f18394"
-dependencies = [
- "aligned",
- "anyhow",
- "arg_enum_proc_macro",
- "arrayvec",
- "log",
- "num-rational",
- "num-traits",
- "pastey 0.1.1",
- "rayon",
- "thiserror 2.0.21",
- "v_frame",
- "y4m",
-]
-
-[[package]]
 name = "av1-grain"
 version = "0.2.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -535,26 +381,34 @@ dependencies = [
 ]
 
 [[package]]
-name = "avif-parse"
-version = "2.1.0"
+name = "avif-turbo"
+version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "048e72663e14be27bfd8a9e01e8a0bf27610511ffd5f74c7955f4e4847ce2530"
+checksum = "bb4e48eee191b06b5ade8518048db7d51d21c2ff650b1e2d66a7b46884f8f59c"
 dependencies = [
+ "arg_enum_proc_macro",
  "arrayvec",
- "bitreader",
- "byteorder",
- "fallible_collections 0.5.2",
- "leb128",
- "log",
-]
-
-[[package]]
-name = "avif-serialize"
-version = "0.8.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7178fe5f7d460b13895ebb9dcb28a3a6216d2df2574a0806cb51b555d297f38"
-dependencies = [
- "arrayvec",
+ "atomig",
+ "av-data",
+ "av1-grain",
+ "bitflags 2.13.2",
+ "bitstream-io",
+ "cc",
+ "cfg-if",
+ "itertools",
+ "libc",
+ "nasm-rs",
+ "new_debug_unreachable",
+ "num-derive",
+ "num-traits",
+ "paste",
+ "raw-cpuid",
+ "rayon",
+ "simd_helpers",
+ "strum 0.26.3",
+ "thiserror 2.0.21",
+ "v_frame",
+ "zerocopy 0.7.35",
 ]
 
 [[package]]
@@ -688,6 +542,16 @@ name = "base64"
 version = "0.23.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
+
+[[package]]
+name = "base64-simd"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "339abbe78e73178762e23bea9dfd08e697eb3f3301cd4be981c0f78ba5859195"
+dependencies = [
+ "outref",
+ "vsimd",
+]
 
 [[package]]
 name = "base64ct"
@@ -845,7 +709,7 @@ version = "3.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7b8a07831e6b0d9038b116b052b6534bfb96d7a2363c77dcb3a141368bec7b42"
 dependencies = [
- "darling 0.24.1",
+ "darling",
  "ident_case",
  "prettyplease",
  "proc-macro2",
@@ -883,12 +747,6 @@ dependencies = [
  "memchr",
  "serde_core",
 ]
-
-[[package]]
-name = "built"
-version = "0.8.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5c0e531d93d39c34eef561e929e8a7f86d77a5af08aac4f6d6e39976c51858e9"
 
 [[package]]
 name = "bumpalo"
@@ -942,9 +800,6 @@ name = "bytes"
 version = "1.12.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
-dependencies = [
- "serde",
-]
 
 [[package]]
 name = "cc"
@@ -1569,35 +1424,12 @@ dependencies = [
 
 [[package]]
 name = "darling"
-version = "0.23.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "25ae13da2f202d56bd7f91c25fba009e7717a1e4a1cc98a76d844b65ae912e9d"
-dependencies = [
- "darling_core 0.23.0",
- "darling_macro 0.23.0",
-]
-
-[[package]]
-name = "darling"
 version = "0.24.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ed17f5901b6630b993ca003def43f2f8ef4014fc13b047b57aad617ff32bc2ec"
 dependencies = [
- "darling_core 0.24.1",
- "darling_macro 0.24.1",
-]
-
-[[package]]
-name = "darling_core"
-version = "0.23.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9865a50f7c335f53564bb694ef660825eb8610e0a53d3e11bf1b0d3df31e03b0"
-dependencies = [
- "ident_case",
- "proc-macro2",
- "quote",
- "strsim",
- "syn 2.0.119",
+ "darling_core",
+ "darling_macro",
 ]
 
 [[package]]
@@ -1615,22 +1447,11 @@ dependencies = [
 
 [[package]]
 name = "darling_macro"
-version = "0.23.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ac3984ec7bd6cfa798e62b4a642426a5be0e68f9401cfc2a01e3fa9ea2fcdb8d"
-dependencies = [
- "darling_core 0.23.0",
- "quote",
- "syn 2.0.119",
-]
-
-[[package]]
-name = "darling_macro"
 version = "0.24.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2ac7135c3ef02b2f7833bbeb1be5ba7f966dcde8a87c6b87f65a778d71a02785"
 dependencies = [
- "darling_core 0.24.1",
+ "darling_core",
  "quote",
  "syn 3.0.10",
 ]
@@ -1960,7 +1781,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -2024,12 +1845,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "fallible_collections"
-version = "0.5.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dab93c7205280c4785c44517fe84d99751b81f6deb8450cb196da6be88e332bb"
-
-[[package]]
 name = "fastdivide"
 version = "0.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2040,6 +1855,18 @@ name = "fastrand"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
+
+[[package]]
+name = "faststr"
+version = "0.2.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1ca7d44d22004409a61c393afb3369c8f7bb74abcae49fe249ee01dcc3002113"
+dependencies = [
+ "bytes",
+ "rkyv",
+ "serde",
+ "simdutf8",
+]
 
 [[package]]
 name = "fdeflate"
@@ -2388,6 +2215,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "gif"
+version = "0.14.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ee8cfcc411d9adbbaba82fb72661cc1bcca13e8bba98b364e62b2dba8f960159"
+dependencies = [
+ "weezl",
+]
+
+[[package]]
 name = "gimli"
 version = "0.33.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2523,6 +2359,95 @@ dependencies = [
  "smallvec",
  "spinning_top",
  "web-time",
+]
+
+[[package]]
+name = "graphql-turbo"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3ed51820c29ca776170decd38d669049392e74a2b71a2f7a585e3843c0b65bc7"
+dependencies = [
+ "base64-simd",
+ "bytes",
+ "chrono",
+ "futures-core",
+ "futures-util",
+ "graphql-turbo-derive",
+ "graphql-turbo-parser",
+ "graphql-turbo-value",
+ "http",
+ "indexmap",
+ "lru 0.19.2",
+ "mime",
+ "pin-project-lite",
+ "rustc-hash",
+ "serde_core",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "graphql-turbo-axum"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0482c78e2269bb45bb31df19a8977d6658f371035c11b6ed583f063d8be3b821"
+dependencies = [
+ "axum",
+ "bytes",
+ "futures-util",
+ "graphql-turbo",
+ "http-body-util",
+ "tower-layer",
+ "tower-service",
+]
+
+[[package]]
+name = "graphql-turbo-codegen"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3db9100c1ee8af1c80c752ebfde1e7bf55a44836a4a5ab6a994be6be880ce612"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
+name = "graphql-turbo-derive"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2085adfb266b40493b7e8eee982ecc2185749e237635c9c94a740d4fa8133fda"
+dependencies = [
+ "graphql-turbo-codegen",
+ "proc-macro2",
+ "syn 3.0.10",
+]
+
+[[package]]
+name = "graphql-turbo-parser"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0ad869cf2fd3061933cd0df5272cd4a304a32c8a9d98fa70b5c9852d6e4e5cb1"
+dependencies = [
+ "graphql-turbo-value",
+ "indexmap",
+ "serde_core",
+]
+
+[[package]]
+name = "graphql-turbo-value"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cbd1cb41f436105c35010c26fe92ea5fe70677a10d2a2c0beb98025fc5346860"
+dependencies = [
+ "bytes",
+ "foldhash 0.2.0",
+ "indexmap",
+ "itoa",
+ "serde_core",
+ "serde_json",
+ "zmij",
 ]
 
 [[package]]
@@ -3072,9 +2997,13 @@ dependencies = [
  "moxcms",
  "num-traits",
  "png",
- "zune-core",
- "zune-jpeg",
 ]
+
+[[package]]
+name = "image-resize-turbo"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f412712468b224a3706616d372a5f1d8b701b8d8dc611fd6104e2b09cb998789"
 
 [[package]]
 name = "image-webp"
@@ -3091,12 +3020,6 @@ name = "imagesize"
 version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "65b27460c2c92b037f3f94c538ed9a3342f3fdf923606781629ccb35f82d042a"
-
-[[package]]
-name = "imgref"
-version = "1.12.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6e44b0a4eaa4c82f441d50a963f2d5f05a787240aeee097597033e72accfd22f"
 
 [[package]]
 name = "indenter"
@@ -3123,17 +3046,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3a580c13f0ffc335ef42dd3f6b1a41b726051c5e1656d9a3aa6fddb3c5dfbbf9"
 dependencies = [
  "hybrid-array",
-]
-
-[[package]]
-name = "interpolate_name"
-version = "0.2.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c34819042dc3d3971c46c2190835914dfbe0c3c13f61449b2997f4e9722dfa60"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 2.0.119",
 ]
 
 [[package]]
@@ -3374,6 +3286,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "jpeg-turbo"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6fc97f1d52b4789e9fe7d0ba0ae12a77f26cedd0ed606b67776e5f5698b32408"
+
+[[package]]
 name = "js-sys"
 version = "0.3.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3458,12 +3376,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
 
 [[package]]
-name = "leb128"
-version = "0.2.7"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c83bff1d572d6b9aeef67ddfc8448e4a3737909cb28e81f97c791b9018703e52"
-
-[[package]]
 name = "leb128fmt"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3491,16 +3403,6 @@ name = "libc"
 version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
-
-[[package]]
-name = "libfuzzer-sys"
-version = "0.4.13"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a9fd2f41a1cba099f79a0b6b6c35656cf7c03351a7bae8ff0f28f25270f929d2"
-dependencies = [
- "arbitrary",
- "cc",
-]
 
 [[package]]
 name = "libm"
@@ -3588,24 +3490,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "loop9"
-version = "0.1.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0fae87c125b03c1d2c0150c90365d7d6bcc53fb73a9acaef207d2d065860f062"
-dependencies = [
- "imgref",
-]
-
-[[package]]
-name = "lru"
-version = "0.16.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7f66e8d5d03f609abc3a39e6f08e4164ebf1447a732906d39eb9b99b7919ef39"
-dependencies = [
- "hashbrown 0.16.1",
-]
-
-[[package]]
 name = "lru"
 version = "0.18.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3619,6 +3503,9 @@ name = "lru"
 version = "0.19.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d4e2a1b977b42ee8b53a2a4adbd1183431c493f1d1960b7ccd893e2f0b9407ba"
+dependencies = [
+ "hashbrown 0.17.2",
+]
 
 [[package]]
 name = "lru-slab"
@@ -3660,16 +3547,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "47e1ffaa40ddd1f3ed91f717a33c8c0ee23fff369e3aa8772b9605cc1d22f4c3"
 
 [[package]]
-name = "maybe-rayon"
-version = "0.1.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8ea1f30cedd69f0a2954655f7188c6a834246d2bcf1e315e2ac40c4b24dc9519"
-dependencies = [
- "cfg-if",
- "rayon",
-]
-
-[[package]]
 name = "md-5"
 version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3690,9 +3567,9 @@ dependencies = [
 
 [[package]]
 name = "mediaprobe"
-version = "0.4.1"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5d008d6906e5866b866d499d3ceebb76d181ba1b85f5936d643351127ab4eb73"
+checksum = "2ec6f0880fbf56c436f0d802fc2efd06d5e5c2e52ae0163cf44b87adbce7b0d9"
 dependencies = [
  "isolang",
  "mp4parse",
@@ -3907,7 +3784,7 @@ checksum = "63a35203d3c6ce92d5251c77520acb2e57108c88728695aa883f70023624c570"
 dependencies = [
  "bitreader",
  "byteorder",
- "fallible_collections 0.4.9",
+ "fallible_collections",
  "log",
  "num-traits",
  "static_assertions",
@@ -3954,6 +3831,26 @@ name = "multiversion_no_op"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d"
+
+[[package]]
+name = "munge"
+version = "0.4.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5e17401f259eba956ca16491461b6e8f72913a0a114e39736ce404410f915a0c"
+dependencies = [
+ "munge_macro",
+]
+
+[[package]]
+name = "munge_macro"
+version = "0.4.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4568f25ccbd45ab5d5603dc34318c1ec56b117531781260002151b8530a9f931"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
 
 [[package]]
 name = "murmurhash32"
@@ -4031,18 +3928,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "38bf9645c8b145698bb0b18a4637dcacbc421ea49bef2317e4fd8065a387cf21"
 
 [[package]]
-name = "noop_proc_macro"
-version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0676bb32a98c1a483ce53e500a81ad9c3d5b3f7c920c28c24e9cb0980d0b5bc8"
-
-[[package]]
 name = "nu-ansi-term"
 version = "0.50.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7957b9740744892f114936ab4a57b3f487491bbeafaf8083688b16841a4240e5"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -4196,15 +4087,6 @@ dependencies = [
 
 [[package]]
 name = "object"
-version = "0.39.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2e5a6c098c7a3b6547378093f5cc30bc54fd361ce711e05293a5cc589562739b"
-dependencies = [
- "memchr",
-]
-
-[[package]]
-name = "object"
 version = "0.40.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dd229a0361b9d0d4396176e02d65897f487eebeab7caa6d443855ee152ca0b9c"
@@ -4313,6 +4195,12 @@ checksum = "7f59006ce1e204c30956638535b74d317bca99477b9356dfaec54c37f6f600ab"
 dependencies = [
  "num-traits",
 ]
+
+[[package]]
+name = "outref"
+version = "0.5.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1a80800c0488c3a21695ea981a54918fbb37abf04f4d0720c453632255e2ff0e"
 
 [[package]]
 name = "ownedbytes"
@@ -4439,12 +4327,6 @@ checksum = "57c0d7b74b563b49d38dae00a0c37d4d6de9b432382b2892f0574ddcae73fd0a"
 
 [[package]]
 name = "pastey"
-version = "0.1.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "35fb2e5f958ec131621fdd531e9fc186ed768cbe395337403ae56c17a74c68ec"
-
-[[package]]
-name = "pastey"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2ee67f1008b1ba2321834326597b8e186293b049a023cdef258527550b9935b4"
@@ -4482,27 +4364,6 @@ name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
-
-[[package]]
-name = "pest"
-version = "2.9.7"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "44cf434b793f79ab490e99ae3b2f9acce4ef02cdac3eee541a69de78c1aadd7c"
-dependencies = [
- "memchr",
- "pest_stack_guard",
- "ucd-trie",
-]
-
-[[package]]
-name = "pest_stack_guard"
-version = "1.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9ac6154fd4418b8f0b82532c59c26f303f9ca59a64c883e8ce3971fd82733439"
-dependencies = [
- "psm",
- "stacker",
-]
 
 [[package]]
 name = "phc"
@@ -4706,40 +4567,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "proc-macro-crate"
-version = "3.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e67ba7e9b2b56446f1d419b1d807906278ffa1a658a8a5d8a39dcb1f5a78614f"
-dependencies = [
- "toml_edit",
-]
-
-[[package]]
 name = "proc-macro2"
 version = "1.0.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9"
 dependencies = [
  "unicode-ident",
-]
-
-[[package]]
-name = "profiling"
-version = "1.0.18"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3d595e54a326bc53c1c197b32d295e14b169e3cfeaa8dc82b529f947fba6bcf5"
-dependencies = [
- "profiling-procmacros",
-]
-
-[[package]]
-name = "profiling-procmacros"
-version = "1.0.18"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4488a4a36b9a4ba6b9334a32a39971f77c1436ec82c38707bce707699cc3bbcb"
-dependencies = [
- "quote",
- "syn 2.0.119",
 ]
 
 [[package]]
@@ -4782,13 +4615,23 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "33cb294fe86a74cbcf50d4445b37da762029549ebeea341421c7c70370f86cac"
 
 [[package]]
-name = "psm"
-version = "0.1.32"
+name = "ptr_meta"
+version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4dcd034599e63b970727f70d79e02d62390a4a84f7c6b827c27c46d5ac3fa622"
+checksum = "743da816b98c921cdbe8628ef7381b76f25ecf4da599fc80aca90eae7ef70cc0"
 dependencies = [
- "ar_archive_writer",
- "cc",
+ "ptr_meta_derive",
+]
+
+[[package]]
+name = "ptr_meta_derive"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1c8d9ca532f185d5d4db7a7c9d51420b452168ea1c2b913953281bd6fe1fcbd0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -4906,7 +4749,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -4929,6 +4772,15 @@ name = "r-efi"
 version = "7.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "985ede7b27e96936c369ba18787c9178af0ef38d130792fc88e936242a7071c4"
+
+[[package]]
+name = "rancor"
+version = "0.1.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9b534442d0fcdb55d66f373d9cac6d33b6293a2335bc2136dbd06ce0e87d2572"
+dependencies = [
+ "ptr_meta",
+]
 
 [[package]]
 name = "rand"
@@ -5004,56 +4856,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "rav1e"
-version = "0.8.1+scryer.1"
-source = "git+https://github.com/scryer-media/scryer-image-forks?rev=717aca46696fc2b7ba195cc2c175277711a83df1#717aca46696fc2b7ba195cc2c175277711a83df1"
-dependencies = [
- "aligned-vec",
- "arbitrary",
- "arg_enum_proc_macro",
- "arrayvec",
- "av-scenechange",
- "av1-grain",
- "bitstream-io",
- "built",
- "cc",
- "cfg-if",
- "interpolate_name",
- "itertools",
- "libc",
- "libfuzzer-sys",
- "log",
- "maybe-rayon",
- "nasm-rs",
- "new_debug_unreachable",
- "noop_proc_macro",
- "num-derive",
- "num-traits",
- "paste",
- "profiling",
- "rand 0.9.5",
- "rand_chacha",
- "simd_helpers",
- "thiserror 2.0.21",
- "v_frame",
- "wasm-bindgen",
-]
-
-[[package]]
-name = "ravif"
-version = "0.13.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e52310197d971b0f5be7fe6b57530dcd27beb35c1b013f29d66c1ad73fbbcc45"
-dependencies = [
- "avif-serialize",
- "imgref",
- "loop9",
- "quick-error",
- "rav1e",
- "rgb",
-]
-
-[[package]]
 name = "raw-cpuid"
 version = "11.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5080,29 +4882,6 @@ checksum = "22e18b0f0062d30d4230b2e85ff77fdfe4326feb054b9783a3460d8435c8ab91"
 dependencies = [
  "crossbeam-deque",
  "crossbeam-utils",
-]
-
-[[package]]
-name = "re_rav1d"
-version = "0.1.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e5eb64c43c68024d96d99d52ef0525030d17bdcc6a6b4ddba048ec8f713c91fc"
-dependencies = [
- "assert_matches",
- "atomig",
- "av-data",
- "bitflags 2.13.2",
- "cc",
- "cfg-if",
- "libc",
- "nasm-rs",
- "parking_lot 0.12.5",
- "paste",
- "raw-cpuid",
- "static_assertions",
- "strum 0.26.3",
- "to_method",
- "zerocopy 0.7.35",
 ]
 
 [[package]]
@@ -5237,6 +5016,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "rend"
+version = "0.5.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "663ba70707f96e871406fe10d68128412e619b06d1d47cb91c3a4c6501176240"
+
+[[package]]
 name = "reqwest"
 version = "0.13.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5259,7 +5044,6 @@ dependencies = [
  "mime_guess",
  "percent-encoding",
  "pin-project-lite",
- "quinn",
  "rustls",
  "rustls-pki-types",
  "rustls-platform-verifier",
@@ -5325,6 +5109,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "rkyv"
+version = "0.8.18"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d9776093b7ca170454ab1406954f7b7d97a57c51dc6c0642957fb2ef25c2d399"
+dependencies = [
+ "bytes",
+ "hashbrown 0.17.2",
+ "indexmap",
+ "munge",
+ "ptr_meta",
+ "rancor",
+ "rend",
+ "rkyv_derive",
+ "tinyvec",
+ "uuid",
+]
+
+[[package]]
+name = "rkyv_derive"
+version = "0.8.18"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1c25ef604ac7dd839d44d64648952ea23c97866f124ff671b0ed2cf3ad9bb06e"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
 name = "rmcp"
 version = "3.16.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5340,7 +5153,7 @@ dependencies = [
  "indexmap",
  "jiff 1.1.1",
  "libc",
- "pastey 0.2.3",
+ "pastey",
  "percent-encoding",
  "pin-project-lite",
  "rand 0.10.5",
@@ -5466,7 +5279,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -5534,7 +5347,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -5574,28 +5387,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1f232fd0249f55adbe7f15bee58bbbd3d40708000b84e6482066d2ba599e08a9"
 
 [[package]]
-name = "saa"
-version = "5.6.7"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dccddaf2c6e900112434038ebc36130d4d8c03c1bc7ecab394f6912b6ef32940"
-
-[[package]]
 name = "same-file"
 version = "1.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "93fc1dc3aaa9bfed95e02e6eadabb4baf7e3078b0bd1b4d7b6b0b68378900502"
 dependencies = [
  "winapi-util",
-]
-
-[[package]]
-name = "scc"
-version = "3.9.7"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "35b2b31ac573dc9a5aefc63d14e94a7d9bf652b04e020273621a9c6b30e7af44"
-dependencies = [
- "saa",
- "sdd",
 ]
 
 [[package]]
@@ -5643,11 +5440,9 @@ checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 
 [[package]]
 name = "scryer"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
  "application-updater",
- "async-graphql",
- "async-graphql-axum",
  "async-trait",
  "aws-lc-rs",
  "axum",
@@ -5661,6 +5456,8 @@ dependencies = [
  "flate2",
  "futures-util",
  "governor",
+ "graphql-turbo",
+ "graphql-turbo-axum",
  "http",
  "libc",
  "libmimalloc-sys",
@@ -5679,6 +5476,7 @@ dependencies = [
  "rmcp",
  "rustls",
  "scryer-application",
+ "scryer-codec",
  "scryer-domain",
  "scryer-infrastructure-acquisition",
  "scryer-infrastructure-configuration",
@@ -5724,14 +5522,14 @@ dependencies = [
 
 [[package]]
 name = "scryer-application"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
  "application-updater",
  "argon2",
  "artifact-trust",
  "async-trait",
  "aws-lc-rs",
- "base64 0.23.1",
+ "base64-simd",
  "blake3",
  "blake3-scryer-media",
  "brotli",
@@ -5761,11 +5559,13 @@ dependencies = [
  "reqwest",
  "rustls",
  "rustls-pki-types",
+ "scryer-codec",
  "scryer-disk",
  "scryer-domain",
  "scryer-logging",
  "scryer-matroska-join",
  "scryer-media-types",
+ "scryer-oauth",
  "scryer-outbound-http",
  "scryer-plugin-sdk",
  "scryer-release-parser",
@@ -5795,8 +5595,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "scryer-codec"
+version = "0.24.1"
+dependencies = [
+ "base64-simd",
+ "quick-xml",
+ "serde",
+ "serde_json",
+ "sonic-rs",
+]
+
+[[package]]
 name = "scryer-disk"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
  "blake3",
  "chrono",
@@ -5813,13 +5624,14 @@ dependencies = [
 
 [[package]]
 name = "scryer-domain"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
  "blake3",
  "chrono",
  "icu_collator",
  "icu_locale",
  "regex",
+ "scryer-codec",
  "scryer-media-types",
  "serde",
  "serde_json",
@@ -5832,32 +5644,29 @@ dependencies = [
 
 [[package]]
 name = "scryer-image-processing"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
- "avif-parse",
+ "avif-turbo",
  "image",
+ "image-resize-turbo",
+ "jpeg-turbo",
  "kamadak-exif",
  "png",
- "rav1e",
- "ravif",
  "rayon",
- "re_rav1d",
- "scryer-libwebp-sys",
- "zune-core",
- "zune-jpeg",
+ "webp-turbo",
 ]
 
 [[package]]
 name = "scryer-infrastructure-acquisition"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
  "async-compression",
- "async-graphql-parser",
  "async-trait",
  "aws-lc-rs",
- "base64 0.23.1",
+ "base64-simd",
  "chrono",
  "futures-util",
+ "graphql-turbo-parser",
  "md-5",
  "metrics",
  "metrics-util",
@@ -5866,6 +5675,7 @@ dependencies = [
  "quick-xml",
  "reqwest",
  "scryer-application",
+ "scryer-codec",
  "scryer-domain",
  "scryer-infrastructure-crypto",
  "scryer-infrastructure-sql",
@@ -5890,11 +5700,12 @@ dependencies = [
 
 [[package]]
 name = "scryer-infrastructure-configuration"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
  "async-trait",
  "chrono",
  "scryer-application",
+ "scryer-codec",
  "scryer-domain",
  "scryer-infrastructure-crypto",
  "scryer-infrastructure-sql",
@@ -5908,25 +5719,27 @@ dependencies = [
 
 [[package]]
 name = "scryer-infrastructure-crypto"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
  "aws-lc-rs",
- "base64 0.23.1",
+ "base64-simd",
  "scryer-application",
- "serde_json",
+ "scryer-codec",
+ "serde",
 ]
 
 [[package]]
 name = "scryer-infrastructure-datastore"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
  "async-trait",
- "base64 0.23.1",
+ "base64-simd",
  "blake3",
  "chrono",
  "keyring-core",
  "libsqlite3-sys",
  "scryer-application",
+ "scryer-codec",
  "scryer-domain",
  "scryer-infrastructure-configuration",
  "scryer-infrastructure-crypto",
@@ -5954,17 +5767,18 @@ dependencies = [
 
 [[package]]
 name = "scryer-infrastructure-identity"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
  "async-trait",
  "aws-lc-rs",
- "base64 0.23.1",
+ "base64-simd",
  "chrono",
  "futures-util",
  "percent-encoding",
  "quick-xml",
  "reqwest",
  "scryer-application",
+ "scryer-codec",
  "scryer-domain",
  "scryer-infrastructure-crypto",
  "scryer-infrastructure-sql",
@@ -5981,12 +5795,13 @@ dependencies = [
 
 [[package]]
 name = "scryer-infrastructure-library"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
  "async-trait",
  "blake3",
  "chrono",
  "image",
+ "jpeg-turbo",
  "kamadak-exif",
  "png",
  "quick-xml",
@@ -5994,6 +5809,7 @@ dependencies = [
  "reqwest",
  "resvg",
  "scryer-application",
+ "scryer-codec",
  "scryer-domain",
  "scryer-image-processing",
  "scryer-infrastructure-crypto",
@@ -6018,13 +5834,14 @@ dependencies = [
 
 [[package]]
 name = "scryer-infrastructure-library-search"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
  "async-trait",
  "scryer-application",
+ "scryer-codec",
  "scryer-domain",
+ "scryer-infrastructure-sql",
  "serde",
- "serde_json",
  "sqlx",
  "tantivy",
  "tempfile",
@@ -6035,16 +5852,17 @@ dependencies = [
 
 [[package]]
 name = "scryer-infrastructure-metadata"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
- "async-graphql-parser",
  "async-trait",
  "aws-lc-rs",
- "base64 0.23.1",
+ "base64-simd",
  "blake3",
  "chrono",
+ "graphql-turbo-parser",
  "reqwest",
  "scryer-application",
+ "scryer-codec",
  "scryer-domain",
  "scryer-infrastructure-datastore",
  "scryer-infrastructure-library",
@@ -6063,7 +5881,7 @@ dependencies = [
 
 [[package]]
 name = "scryer-infrastructure-notifications"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
  "async-trait",
  "chrono",
@@ -6071,8 +5889,6 @@ dependencies = [
  "scryer-domain",
  "scryer-infrastructure-crypto",
  "scryer-infrastructure-sql",
- "serde",
- "serde_json",
  "sqlx",
  "tokio",
  "tracing",
@@ -6080,14 +5896,15 @@ dependencies = [
 
 [[package]]
 name = "scryer-infrastructure-runtime"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
  "async-trait",
  "aws-lc-rs",
- "base64 0.23.1",
+ "base64-simd",
  "blake3",
  "chrono",
  "scryer-application",
+ "scryer-codec",
  "scryer-domain",
  "scryer-infrastructure-acquisition",
  "scryer-infrastructure-configuration",
@@ -6116,13 +5933,14 @@ dependencies = [
 
 [[package]]
 name = "scryer-infrastructure-sql"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
  "blake3",
  "chrono",
  "metrics",
  "metrics-util",
  "scryer-application",
+ "scryer-codec",
  "serde",
  "serde_json",
  "sqlx",
@@ -6133,13 +5951,14 @@ dependencies = [
 
 [[package]]
 name = "scryer-infrastructure-workflow"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
  "async-trait",
  "chrono",
  "libc",
  "metrics",
  "scryer-application",
+ "scryer-codec",
  "scryer-domain",
  "scryer-infrastructure-crypto",
  "scryer-infrastructure-sql",
@@ -6155,14 +5974,15 @@ dependencies = [
 
 [[package]]
 name = "scryer-interface"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
- "async-graphql",
- "base64 0.23.1",
+ "base64-simd",
  "chrono",
+ "graphql-turbo",
  "metrics",
  "metrics-util",
  "scryer-application",
+ "scryer-codec",
  "scryer-domain",
  "scryer-interface-acquisition",
  "scryer-interface-core",
@@ -6183,10 +6003,10 @@ dependencies = [
 
 [[package]]
 name = "scryer-interface-acquisition"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
- "async-graphql",
  "chrono",
+ "graphql-turbo",
  "scryer-application",
  "scryer-domain",
  "scryer-interface-core",
@@ -6195,9 +6015,9 @@ dependencies = [
 
 [[package]]
 name = "scryer-interface-core"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
- "async-graphql",
+ "graphql-turbo",
  "scryer-application",
  "scryer-domain",
  "tokio",
@@ -6206,11 +6026,12 @@ dependencies = [
 
 [[package]]
 name = "scryer-interface-import"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
- "async-graphql",
  "chrono",
+ "graphql-turbo",
  "scryer-application",
+ "scryer-codec",
  "scryer-domain",
  "scryer-interface-core",
  "scryer-interface-media",
@@ -6224,11 +6045,12 @@ dependencies = [
 
 [[package]]
 name = "scryer-interface-media"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
- "async-graphql",
  "chrono",
+ "graphql-turbo",
  "scryer-application",
+ "scryer-codec",
  "scryer-domain",
  "scryer-interface-core",
  "scryer-interface-media-types",
@@ -6240,10 +6062,10 @@ dependencies = [
 
 [[package]]
 name = "scryer-interface-media-types"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
- "async-graphql",
  "chrono",
+ "graphql-turbo",
  "scryer-application",
  "scryer-domain",
  "scryer-interface-core",
@@ -6253,9 +6075,9 @@ dependencies = [
 
 [[package]]
 name = "scryer-interface-metadata"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
- "async-graphql",
+ "graphql-turbo",
  "scryer-application",
  "scryer-domain",
  "scryer-interface-core",
@@ -6264,11 +6086,11 @@ dependencies = [
 
 [[package]]
 name = "scryer-interface-query"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
- "async-graphql",
- "base64 0.23.1",
+ "base64-simd",
  "chrono",
+ "graphql-turbo",
  "scryer-application",
  "scryer-domain",
  "scryer-interface-core",
@@ -6282,10 +6104,10 @@ dependencies = [
 
 [[package]]
 name = "scryer-interface-security"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
- "async-graphql",
  "chrono",
+ "graphql-turbo",
  "scryer-application",
  "scryer-domain",
  "scryer-interface-core",
@@ -6294,23 +6116,26 @@ dependencies = [
 
 [[package]]
 name = "scryer-interface-settings"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
- "async-graphql",
  "chrono",
+ "graphql-turbo",
  "scryer-application",
+ "scryer-codec",
  "scryer-domain",
  "scryer-interface-core",
  "scryer-interface-media",
+ "scryer-transcode-link",
  "serde_json",
 ]
 
 [[package]]
 name = "scryer-interface-subscription"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
- "async-graphql",
  "chrono",
+ "futures-core",
+ "graphql-turbo",
  "scryer-application",
  "scryer-domain",
  "scryer-interface-core",
@@ -6321,10 +6146,10 @@ dependencies = [
 
 [[package]]
 name = "scryer-interface-system"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
- "async-graphql",
  "chrono",
+ "graphql-turbo",
  "scryer-application",
  "scryer-domain",
  "scryer-interface-core",
@@ -6334,10 +6159,10 @@ dependencies = [
 
 [[package]]
 name = "scryer-interface-transcode-link"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
  "async-trait",
- "base64 0.23.1",
+ "base64-simd",
  "blake3",
  "bytes",
  "chrono",
@@ -6353,23 +6178,17 @@ dependencies = [
 
 [[package]]
 name = "scryer-launcher"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
  "libc",
 ]
 
 [[package]]
-name = "scryer-libwebp-sys"
-version = "0.24.0"
-dependencies = [
- "cc",
-]
-
-[[package]]
 name = "scryer-logging"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
  "chrono",
+ "scryer-codec",
  "serde",
  "serde_json",
  "tracing",
@@ -6378,7 +6197,8 @@ dependencies = [
 
 [[package]]
 name = "scryer-matroska-join"
-version = "0.24.0"
+version = "0.2.5"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=639258ef1c467925a16054620f789879bbfe141e#639258ef1c467925a16054620f789879bbfe141e"
 dependencies = [
  "blake3",
  "crc-turbo",
@@ -6388,16 +6208,17 @@ dependencies = [
 
 [[package]]
 name = "scryer-media-types"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
  "mediaprobe",
 ]
 
 [[package]]
 name = "scryer-mock-apis"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
  "axum",
+ "scryer-codec",
  "serde",
  "serde_json",
  "tokio",
@@ -6406,8 +6227,50 @@ dependencies = [
 ]
 
 [[package]]
+name = "scryer-nab"
+version = "0.24.1"
+dependencies = [
+ "bytes",
+ "http",
+ "httpdate",
+ "quick-xml",
+ "scryer-codec",
+ "scryer-plugin-sdk",
+ "serde",
+ "serde_json",
+ "unicode-normalization",
+ "url",
+]
+
+[[package]]
+name = "scryer-oauth"
+version = "0.24.1"
+dependencies = [
+ "aws-lc-rs",
+ "base64-simd",
+ "jsonwebtoken",
+ "reqwest",
+ "scryer-codec",
+ "scryer-outbound-http",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "wiremock",
+]
+
+[[package]]
+name = "scryer-optical-freemkv"
+version = "0.2.5"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=639258ef1c467925a16054620f789879bbfe141e#639258ef1c467925a16054620f789879bbfe141e"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "scryer-outbound-http"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
  "chrono",
  "governor",
@@ -6416,6 +6279,8 @@ dependencies = [
  "reqwest",
  "rustls",
  "rustls-platform-verifier",
+ "scryer-codec",
+ "serde",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
@@ -6423,9 +6288,9 @@ dependencies = [
 
 [[package]]
 name = "scryer-plugin-sdk"
-version = "3.22.0"
+version = "3.24.0"
 dependencies = [
- "base64 0.23.1",
+ "base64-simd",
  "postcard",
  "schemars",
  "semver",
@@ -6435,15 +6300,17 @@ dependencies = [
 
 [[package]]
 name = "scryer-plugins"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
  "async-trait",
  "aws-lc-rs",
- "base64 0.23.1",
  "blake3",
+ "bytes",
  "chrono",
  "crc-turbo",
+ "futures-util",
  "glob",
+ "metrics",
  "postcard",
  "proxy-tunnels",
  "quick-xml",
@@ -6451,7 +6318,9 @@ dependencies = [
  "rustls",
  "rustls-native-certs",
  "scryer-application",
+ "scryer-codec",
  "scryer-domain",
+ "scryer-nab",
  "scryer-outbound-http",
  "scryer-plugin-sdk",
  "scryer-rules",
@@ -6475,7 +6344,7 @@ dependencies = [
 
 [[package]]
 name = "scryer-release-parser"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
  "aho-corasick",
  "chrono",
@@ -6489,11 +6358,12 @@ dependencies = [
 
 [[package]]
 name = "scryer-rules"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
  "blake3",
  "chrono",
  "regorus",
+ "scryer-codec",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -6502,22 +6372,31 @@ dependencies = [
 
 [[package]]
 name = "scryer-runtime-info"
-version = "0.24.0"
+version = "0.24.1"
+
+[[package]]
+name = "scryer-transcode-bdj"
+version = "0.2.5"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=639258ef1c467925a16054620f789879bbfe141e#639258ef1c467925a16054620f789879bbfe141e"
+dependencies = [
+ "miniz_oxide 0.9.1",
+]
 
 [[package]]
 name = "scryer-transcode-command"
-version = "0.2.4"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=c3fd34e97399c50139d7bfe1ffbf70d43eaaf7bb#c3fd34e97399c50139d7bfe1ffbf70d43eaaf7bb"
+version = "0.2.5"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=639258ef1c467925a16054620f789879bbfe141e#639258ef1c467925a16054620f789879bbfe141e"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "scryer-transcode-link"
-version = "0.2.4"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=c3fd34e97399c50139d7bfe1ffbf70d43eaaf7bb#c3fd34e97399c50139d7bfe1ffbf70d43eaaf7bb"
+version = "0.2.5"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=639258ef1c467925a16054620f789879bbfe141e#639258ef1c467925a16054620f789879bbfe141e"
 dependencies = [
  "aes-gcm",
+ "base64-simd",
  "blake3",
  "bytes",
  "crc-turbo",
@@ -6534,9 +6413,44 @@ dependencies = [
 ]
 
 [[package]]
+name = "scryer-transcode-menu"
+version = "0.2.5"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=639258ef1c467925a16054620f789879bbfe141e#639258ef1c467925a16054620f789879bbfe141e"
+dependencies = [
+ "gif",
+ "jpeg-turbo",
+ "mediaprobe",
+ "png",
+ "scryer-transcode-bdj",
+ "scryer-transcode-command",
+ "scryer-transcode-link",
+ "serde",
+ "webp-turbo",
+]
+
+[[package]]
+name = "scryer-transcode-optical"
+version = "0.2.5"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=639258ef1c467925a16054620f789879bbfe141e#639258ef1c467925a16054620f789879bbfe141e"
+dependencies = [
+ "blake3",
+ "libc",
+ "mediaprobe",
+ "scryer-optical-freemkv",
+ "scryer-transcode-command",
+ "scryer-transcode-link",
+ "scryer-transcode-run",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "scryer-transcode-run"
-version = "0.2.4"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=c3fd34e97399c50139d7bfe1ffbf70d43eaaf7bb#c3fd34e97399c50139d7bfe1ffbf70d43eaaf7bb"
+version = "0.2.5"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=639258ef1c467925a16054620f789879bbfe141e#639258ef1c467925a16054620f789879bbfe141e"
 dependencies = [
  "anyhow",
  "crc-turbo",
@@ -6550,8 +6464,8 @@ dependencies = [
 
 [[package]]
 name = "scryer-transcode-worker"
-version = "0.2.4"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=c3fd34e97399c50139d7bfe1ffbf70d43eaaf7bb#c3fd34e97399c50139d7bfe1ffbf70d43eaaf7bb"
+version = "0.2.5"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=639258ef1c467925a16054620f789879bbfe141e#639258ef1c467925a16054620f789879bbfe141e"
 dependencies = [
  "anyhow",
  "blake3",
@@ -6560,37 +6474,38 @@ dependencies = [
  "h2",
  "http",
  "libc",
+ "mediaprobe",
+ "scryer-matroska-join",
  "scryer-transcode-command",
  "scryer-transcode-link",
+ "scryer-transcode-menu",
+ "scryer-transcode-optical",
  "scryer-transcode-run",
  "serde",
  "serde_json",
  "tokio",
  "tokio-util",
+ "toml",
  "windows-sys 0.61.2",
+ "zeroize",
 ]
 
 [[package]]
 name = "scryer-webauthn"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
  "aws-lc-rs",
- "base64 0.23.1",
+ "base64-simd",
  "ciborium",
  "coset",
  "passkey-types",
+ "scryer-codec",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
  "url",
  "uuid",
 ]
-
-[[package]]
-name = "sdd"
-version = "4.10.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a7be8d42faa815a856139cb8c0f636cfbf4ac19009e0e5da9a878f8c384848d1"
 
 [[package]]
 name = "security-framework"
@@ -6979,6 +6894,45 @@ dependencies = [
 ]
 
 [[package]]
+name = "sonic-number"
+version = "0.1.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d7c350a05f295f922fc153a3af8b443c10db70904a9291a624ddb6058c6110d0"
+dependencies = [
+ "cfg-if",
+]
+
+[[package]]
+name = "sonic-rs"
+version = "0.5.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "79a57e1ba7bd7c1b0f0901130b9a331669153e3fb16e4124a5cb2da7a36ad74d"
+dependencies = [
+ "ahash",
+ "bumpalo",
+ "bytes",
+ "cfg-if",
+ "faststr",
+ "itoa",
+ "ref-cast",
+ "serde",
+ "simdutf8",
+ "sonic-number",
+ "sonic-simd",
+ "thiserror 2.0.21",
+ "zmij",
+]
+
+[[package]]
+name = "sonic-simd"
+version = "0.1.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f99e664ecd2d85a68c87e3c7a3cfe691f647ea9e835de984aba4d54a41f817d4"
+dependencies = [
+ "cfg-if",
+]
+
+[[package]]
 name = "spin"
 version = "0.9.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7237,29 +7191,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
 
 [[package]]
-name = "stacker"
-version = "0.1.25"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "707f49d46706bacf8a2b00d51dace3f9de527c13eec3778f570c411f89e69967"
-dependencies = [
- "cc",
- "cfg-if",
- "libc",
- "psm",
- "windows-sys 0.61.2",
-]
-
-[[package]]
 name = "static_assertions"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
-
-[[package]]
-name = "static_assertions_next"
-version = "1.1.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d7beae5182595e9a8b683fa98c4317f956c9a2dec3b9716990d20023cc60c766"
 
 [[package]]
 name = "strict-num"
@@ -7596,7 +7531,7 @@ dependencies = [
  "getrandom 0.4.4",
  "once_cell",
  "rustix",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -7789,12 +7724,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "to_method"
-version = "1.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c7c4ceeeca15c8384bbc3e011dbd8fccb7f068a440b752b7d9b32ceb0ca0e2e8"
-
-[[package]]
 name = "tokio"
 version = "1.54.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7866,7 +7795,6 @@ checksum = "e464cf451ba96ebfc6f9b6542f17ee8b8956e33f1e40d9690624e59d7a7f8a4b"
 dependencies = [
  "bytes",
  "futures-core",
- "futures-io",
  "futures-sink",
  "futures-util",
  "libc",
@@ -8172,12 +8100,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ucd-trie"
-version = "0.1.8"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8f20bdbfc9915686faa18fb5bbe8b4552778505defbf9f12289beefbc44092a6"
-
-[[package]]
 name = "unicase"
 version = "2.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8440,6 +8362,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "vsimd"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5c3082ca00d5a5ef149bb8b555a72ae84c9c59f7250f013ac822ac2e49b19c64"
+
+[[package]]
 name = "vstd"
 version = "0.0.0-2026-09-06-0133"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8636,7 +8564,7 @@ dependencies = [
  "log",
  "mach2",
  "memfd",
- "object 0.40.0",
+ "object",
  "once_cell",
  "postcard",
  "pulley-interpreter",
@@ -8677,7 +8605,7 @@ dependencies = [
  "hashbrown 0.17.2",
  "indexmap",
  "log",
- "object 0.40.0",
+ "object",
  "postcard",
  "rustc-demangle",
  "semver",
@@ -8758,7 +8686,7 @@ dependencies = [
  "gimli",
  "itertools",
  "log",
- "object 0.40.0",
+ "object",
  "pulley-interpreter",
  "smallvec",
  "target-lexicon",
@@ -8813,7 +8741,7 @@ checksum = "bca6825e6ab5096fd293dcfc5d7688fa748ac461bcf5291521b031a8d077095e"
 dependencies = [
  "cranelift-codegen",
  "log",
- "object 0.40.0",
+ "object",
  "wasmtime-environ",
 ]
 
@@ -8921,6 +8849,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "webp-turbo"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dae73c5a3c56fed0eaa4b95c8f7054baee47468fbeab56efac5ef0b504ca78b7"
+
+[[package]]
 name = "webpki-root-certs"
 version = "1.0.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8982,6 +8916,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "weezl"
+version = "0.1.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a28ac98ddc8b9274cb41bb4d9d4d5c425b6020c50c46f25559911905610b4a88"
+
+[[package]]
 name = "whatlang"
 version = "0.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9024,7 +8964,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -9284,7 +9224,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7d6f32a0ff4a9f6f01231eb2059cc85479330739333e0e58cadf03b6af2cca10"
 dependencies = [
  "cfg-if",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -9411,7 +9351,7 @@ name = "xtask"
 version = "0.15.9"
 dependencies = [
  "anyhow",
- "base64 0.23.1",
+ "base64-simd",
  "chrono",
  "clap",
  "dotenvy",
@@ -9444,33 +9384,22 @@ name = "xtask-release"
 version = "0.15.9"
 dependencies = [
  "anyhow",
- "artifact-trust",
- "base64 0.23.1",
  "blake3",
  "chrono",
  "clap",
  "flate2",
  "libc",
  "quick-xml",
- "reqwest",
- "rustls",
- "rustls-pki-types",
- "rustls-webpki",
  "scryer-application",
- "scryer-plugin-sdk",
- "scryer-plugins",
  "semver",
  "serde",
  "serde_json",
  "sha2 0.11.3",
  "tar",
  "tempfile",
- "tokio",
  "toml",
  "toml_edit",
- "x509-cert",
  "xtask-support",
- "zstd",
 ]
 
 [[package]]
@@ -9478,13 +9407,31 @@ name = "xtask-support"
 version = "0.15.9"
 dependencies = [
  "anyhow",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
 ]
 
 [[package]]
-name = "y4m"
-version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7a5a4b21e1a62b67a2970e6831bc091d7b87e119e7f9791aef9702e3bef04448"
+name = "xtask-trust-root"
+version = "0.15.9"
+dependencies = [
+ "anyhow",
+ "artifact-trust",
+ "base64-simd",
+ "chrono",
+ "rustls",
+ "rustls-pki-types",
+ "rustls-webpki",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "toml",
+ "x509-cert",
+ "xtask-support",
+]
 
 [[package]]
 name = "yoke"
@@ -9664,17 +9611,4 @@ checksum = "c3f4089cda6dda4dc43c43dd9f8964140064fd2f752f3da46c3a483c3c175160"
 dependencies = [
  "cc",
  "pkg-config",
-]
-
-[[package]]
-name = "zune-core"
-version = "0.5.4+scryer.1"
-source = "git+https://github.com/scryer-media/scryer-image-forks?rev=717aca46696fc2b7ba195cc2c175277711a83df1#717aca46696fc2b7ba195cc2c175277711a83df1"
-
-[[package]]
-name = "zune-jpeg"
-version = "0.5.15+scryer.3"
-source = "git+https://github.com/scryer-media/scryer-image-forks?rev=717aca46696fc2b7ba195cc2c175277711a83df1#717aca46696fc2b7ba195cc2c175277711a83df1"
-dependencies = [
- "zune-core",
 ]

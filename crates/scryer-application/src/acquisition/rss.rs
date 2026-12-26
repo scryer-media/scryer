@@ -12,12 +12,13 @@ use crate::acquisition_release_search::title_with_bridge_cour_titles;
 use crate::acquisition_release_search::{
     AutoCandidateEvaluationContext, CandidateTitleMatch, ReleaseAutoDecisionCode,
     candidate_presents_identity_disambiguator, context_free_identity_anchor_keys,
-    decision_explanation_value_for, evaluate_auto_candidate_with_step, external_id_agreement,
+    evaluate_auto_candidate_with_step, external_id_agreement,
     parsed_release_matches_title_evidence, release_decision_explanation_for,
     series_movie_search_title,
 };
 use crate::acquisition_search_queries::{
-    imdb_id_from_title, tmdb_id_from_external_ids, tvdb_id_from_external_ids,
+    anidb_id_from_external_ids, imdb_id_from_title, tmdb_id_from_external_ids,
+    tvdb_id_from_external_ids,
 };
 use crate::delay_profile::DelayProfile;
 use crate::domain_events::{new_title_domain_event, title_context_snapshot};
@@ -679,6 +680,7 @@ struct TitleMatchInfo {
     tvdb_id: Option<String>,
     tmdb_id: Option<String>,
     imdb_id: Option<String>,
+    anidb_id: Option<String>,
 }
 
 #[derive(Clone)]
@@ -814,6 +816,7 @@ impl TitleContextCandidate {
                 tvdb_id: tvdb_id_from_external_ids(&title.external_ids),
                 tmdb_id: tmdb_id_from_external_ids(&title.external_ids),
                 imdb_id: imdb_id_from_title(title),
+                anidb_id: anidb_id_from_external_ids(&title.external_ids),
             },
             evidence,
             first_pass_evidence,
@@ -1420,7 +1423,7 @@ fn decide_release_match(
         if let Some(year) = candidate.evidence.episode_release_years.iter().max() {
             latest_air_year.insert(candidate.info.title_id.as_str(), *year);
         }
-        if candidate.evidence.spelling_identity.facet == scryer_domain::MediaFacet::Movie.as_str() {
+        if !crate::acquisition_release_search::evidence_has_episodes(candidate.evidence) {
             movie_ids.insert(candidate.info.title_id.as_str());
         }
         // The target-biased parse supplies year/projection semantics (it knows
@@ -1459,12 +1462,12 @@ fn decide_release_match(
         let mut year_tolerated = false;
         // A year range in the name that covers
         // a series' catalog year is that year (`Медный фонарь (2017-2024)`).
-        let range_covers = candidate.evidence.spelling_identity.facet
-            != scryer_domain::MediaFacet::Movie.as_str()
-            && candidate.info.year.is_some_and(|title_year| {
-                crate::acquisition_release_search::name_year_range(release_title)
-                    .is_some_and(|(start, end)| start <= title_year && title_year <= end)
-            });
+        let range_covers =
+            crate::acquisition_release_search::evidence_has_episodes(candidate.evidence)
+                && candidate.info.year.is_some_and(|title_year| {
+                    crate::acquisition_release_search::name_year_range(release_title)
+                        .is_some_and(|(start, end)| start <= title_year && title_year <= end)
+                });
         if let (Some(parsed_year), Some(title_year)) = (parsed.year, candidate.info.year)
             && parsed_year != title_year
             && !range_covers
@@ -1495,6 +1498,7 @@ fn decide_release_match(
             candidate.info.tvdb_id.as_deref(),
             candidate.info.tmdb_id.as_deref(),
             candidate.info.imdb_id.as_deref(),
+            candidate.info.anidb_id.as_deref(),
         );
         let Some(mut evidence_match) =
             crate::acquisition_release_search::match_parsed_release_with_target_analysis(
@@ -1666,6 +1670,7 @@ fn decide_release_match(
             candidate.info.tvdb_id.as_deref(),
             candidate.info.tmdb_id.as_deref(),
             candidate.info.imdb_id.as_deref(),
+            candidate.info.anidb_id.as_deref(),
         );
         let refused = evidence_match.requires_external_id && external_id_agreement != Some(true);
         // A refused candidate is no rival.
@@ -2070,7 +2075,12 @@ fn decide_release_match(
         let anime_mark = [" ova ", " oad ", " at x ", " bs11 "]
             .iter()
             .any(|mark| release_words.contains(mark));
-        let anime = scryer_domain::MediaFacet::Anime.as_str();
+        let anime = |id: &str| {
+            facet_of
+                .get(id)
+                .and_then(|facet| crate::facet_definition_by_id(facet))
+                .is_some_and(|facet| facet.has_anime_entries)
+        };
         for (key, ids) in &titles_per_matched_key {
             let mains: Vec<&str> = ids
                 .iter()
@@ -2079,10 +2089,9 @@ fn decide_release_match(
                 .collect();
             if anime_mark
                 && mains.len() == 1
-                && facet_of.get(mains[0]).is_some_and(|facet| *facet != anime)
-                && ids.iter().any(|id| {
-                    *id != mains[0] && facet_of.get(id).is_some_and(|facet| *facet == anime)
-                })
+                && facet_of.contains_key(mains[0])
+                && !anime(mains[0])
+                && ids.iter().any(|id| *id != mains[0] && anime(id))
             {
                 continue;
             }
@@ -2203,7 +2212,7 @@ fn decide_release_match(
         }
     }
 
-    // Sonarr collision conservatism (Pillar A3): when the same bare key resolves
+    // Sonarr collision conservatism: when the same bare key resolves
     // to two different library titles and nothing disambiguates them, the
     // release names neither show. Assigning by score or title-id tiebreak is how
     // the wrong show gets the grab, so skip the release entirely.
@@ -2263,11 +2272,14 @@ fn decide_release_match(
                     // vale 1978` against `copper vale`) does not: the bare name
                     // goes to the bare entry, as the scene names it.
                     let open = |id: &str| facts.season_fit(id, &seasons, top);
-                    let movie = MediaFacet::Movie.as_str();
                     fitting.extend(
                         candidates
                             .iter()
-                            .filter(|candidate| candidate.evidence.spelling_identity.facet != movie)
+                            .filter(|candidate| {
+                                crate::acquisition_release_search::evidence_has_episodes(
+                                    candidate.evidence,
+                                )
+                            })
                             .filter(|candidate| {
                                 colliding_titles.contains(candidate.info.title_id.as_str())
                                     || (compact(
@@ -3283,32 +3295,14 @@ impl AppUseCase {
         true
     }
 
-    /// The scheduler's pre-flight for the pending-release tick.
-    ///
-    /// The job itself only reports; the re-evaluation happens inside the RSS
-    /// cycle. With nothing parked there is nothing to report on, and a run
-    /// record saying so every minute is the scheduler's heartbeat rather than
-    /// the workflow's state. Anything that fails to answer is treated as
-    /// "there is work", so a broken read degrades to the old always-record
-    /// behaviour.
+    /// The scheduler's pre-flight for the pending-release job: is an external
+    /// announcement parked? A release an indexer observed is re-evaluated by
+    /// the RSS cycle, so one waiting is no work for this job. A failed read
+    /// counts as work, so the run that follows reports it.
     pub(crate) async fn pending_release_tick_has_work(&self) -> bool {
-        let waiting = self
-            .services
-            .workflow
-            .pending_releases
-            .has_waiting_pending_releases()
+        self.next_parked_announcement_check(Utc::now())
             .await
-            .unwrap_or(true);
-        if waiting {
-            return true;
-        }
-        self.services
-            .workflow
-            .pending_releases
-            .list_active_release_age_unknown_pending_releases()
-            .await
-            .map(|pending| !pending.is_empty())
-            .unwrap_or(true)
+            .map_or(true, |check| check.is_some())
     }
 
     /// Takes one page of feed results through the cycle: records every GUID
@@ -3455,7 +3449,7 @@ impl AppUseCase {
         };
         let title_ids = value_json
             .as_deref()
-            .and_then(|value| serde_json::from_str::<Option<Vec<String>>>(value).ok())
+            .and_then(|value| scryer_codec::json::from_str::<Option<Vec<String>>>(value).ok())
             .flatten()
             .unwrap_or_default();
         let mut state = self
@@ -3496,7 +3490,8 @@ impl AppUseCase {
         if unchanged {
             return;
         }
-        let Ok(value_json) = serde_json::to_string(&title_ids) else {
+        // Stored for the next pass to decode; compared decoded, never as text.
+        let Ok(value_json) = scryer_codec::json::to_string(&title_ids) else {
             return;
         };
         match self
@@ -3615,11 +3610,7 @@ impl AppUseCase {
         // part in the cycle, so none of its titles can match a feed item.
         let disabled_facets = self.disabled_facets().await?;
         if !disabled_facets.is_empty() {
-            library_scopes.retain(|(_, scope)| {
-                !disabled_facets
-                    .iter()
-                    .any(|facet| facet.as_str() == scope.as_str())
-            });
+            library_scopes.retain(|(_, facet)| !disabled_facets.contains(facet));
         }
 
         // Union each monitored library's effective routing. Its overrides have
@@ -3633,16 +3624,16 @@ impl AppUseCase {
         // which feeds to fetch, and a feed item may then only match titles
         // whose own library routing allows the indexer it came from.
         let mut rss_plans = Vec::new();
-        let mut rss_covered_scopes: HashMap<(String, String), Option<IndexerRoutingPlan>> =
+        let mut rss_covered_scopes: HashMap<(String, MediaFacet), Option<IndexerRoutingPlan>> =
             HashMap::new();
-        for (library_id, scope) in &library_scopes {
+        for (library_id, facet) in &library_scopes {
             let plan = self
-                .resolve_indexer_routing(Some(library_id), Some(scope))
+                .resolve_indexer_routing(Some(library_id), Some(facet.as_str()))
                 .await;
             if scope_polls_any_rss_indexer(plan.as_ref(), &known_indexers) {
-                rss_covered_scopes.insert((library_id.clone(), scope.clone()), plan.clone());
+                rss_covered_scopes.insert((library_id.clone(), facet.clone()), plan.clone());
             }
-            rss_plans.push((scope.as_str(), plan));
+            rss_plans.push((facet.as_str(), plan));
         }
         let rss_routing = merge_rss_indexer_routing(rss_plans);
         let covered = Arc::new(rss_covered_scopes);
@@ -3661,13 +3652,13 @@ impl AppUseCase {
             )
             .with_reference_names(self.services.library.reference_bundle.clone()),
             move |title: &Title| {
-                covered.contains_key(&(title.library_id.clone(), title.facet.as_str().to_string()))
+                covered.contains_key(&(title.library_id.clone(), title.facet.clone()))
             },
         )
         .with_indexer_admission(
             move |title: &Title, indexer_id: &str, categories: &[String]| {
                 covered_for_indexer
-                    .get(&(title.library_id.clone(), title.facet.as_str().to_string()))
+                    .get(&(title.library_id.clone(), title.facet.clone()))
                     .is_some_and(|plan| {
                         library_routing_admits_indexer(plan.as_ref(), indexer_id, categories)
                     })
@@ -4086,7 +4077,7 @@ impl AppUseCase {
             } else {
                 // For movies: the monitored title is a target while it has no
                 // primary file or sits below cutoff. Availability gates active
-                // grabs the same way the derived movie target set does (§D1).
+                // grabs the same way the derived movie target set does.
                 if super::targets::movie_availability_decision_for_title(
                     &title,
                     &availability_settings,
@@ -4214,7 +4205,7 @@ impl AppUseCase {
             };
             let Some(profile) = crate::delay_profile::resolve_delay_profile(
                 &profiles,
-                &title.tags,
+                &title.legacy_tag_bag(),
                 &title.facet,
                 &title.library_id,
             ) else {
@@ -4330,7 +4321,7 @@ impl AppUseCase {
         })
     }
 
-    /// Process RSS releases matched to a movie title. Target-ness (§D5) is the
+    /// Process RSS releases matched to a movie title. Target-ness is the
     /// monitored title being missing or below cutoff; the state row, if any,
     /// only supplies upgrade/pause state.
     #[expect(
@@ -4388,7 +4379,7 @@ impl AppUseCase {
                     continue;
                 }
             };
-            // A user pause is honored even against a monitored missing scope (§D5).
+            // A user pause is honored even against a monitored missing scope.
             if wanted.status == AcquisitionScopeStatus::Paused {
                 continue;
             }
@@ -4415,7 +4406,7 @@ impl AppUseCase {
                     title.imdb_id.clone(),
                     tvdb_id.clone(),
                     Some(category.clone()),
-                    &title.tags,
+                    title.options.quality_profile_id.as_deref(),
                     title.runtime_minutes,
                     &parse_context,
                     None,
@@ -4510,7 +4501,7 @@ impl AppUseCase {
         };
         let asked = titles
             .iter()
-            .filter(|title| title.facet != scryer_domain::MediaFacet::Movie)
+            .filter(|title| crate::facet_definition(&title.facet).has_episodes)
             .filter_map(|title| {
                 tvdb_id_from_external_ids(&title.external_ids).and_then(|id| id.parse::<i64>().ok())
             })
@@ -4576,7 +4567,7 @@ impl AppUseCase {
         // The series' scene names, read once per title: the season each
         // season-scoped name stands for, and an anime's per-season names.
         let scene_numbering = match (
-            title.facet != scryer_domain::MediaFacet::Movie,
+            crate::facet_definition(&title.facet).has_episodes,
             tvdb_id_from_external_ids(&title.external_ids).and_then(|id| id.parse::<i64>().ok()),
         ) {
             (true, Some(tvdb)) => match pass
@@ -4623,7 +4614,7 @@ impl AppUseCase {
             .unwrap_or_default();
         let scene_season_names = scene_numbering
             .as_ref()
-            .filter(|_| title.facet == scryer_domain::MediaFacet::Anime)
+            .filter(|_| crate::facet_definition(&title.facet).uses_absolute_numbering)
             .map(crate::acquisition::match_facts::scene_season_names)
             .unwrap_or_default();
 
@@ -4698,11 +4689,11 @@ impl AppUseCase {
             let Some(episode_record) = episodes_by_id.get(episode_id).cloned() else {
                 continue;
             };
-            // Target-ness (§D5): the episode and its owning collection must be
+            // Target-ness: the episode and its owning collection must be
             // monitored. Missing vs below-cutoff vs satisfied is decided by the
             // cutoff/upgrade gate in `try_grab_rss_release`. The state row is
             // optional and, when present, only supplies upgrade/pause state.
-            if !self.rss_episode_scope_is_target(&episode_record, &monitored_collection_ids) {
+            if !Self::rss_episode_scope_is_target(&episode_record, &monitored_collection_ids) {
                 continue;
             }
             let episode_parse_context = build_release_parse_context(
@@ -4760,7 +4751,7 @@ impl AppUseCase {
                         title.imdb_id.clone(),
                         tvdb_id.clone(),
                         Some(category.clone()),
-                        &title.tags,
+                        title.options.quality_profile_id.as_deref(),
                         title.runtime_minutes,
                         &episode_parse_context,
                         episode_record
@@ -4826,18 +4817,16 @@ impl AppUseCase {
         }
     }
 
-    /// Whether a monitored episode scope is a live RSS target: the episode and
-    /// Whether an episode scope is a monitorable RSS target (§D5): the episode
-    /// and its owning collection are monitored. Missing vs below-cutoff vs
-    /// satisfied is decided downstream — the cutoff early-return inside
-    /// `try_grab_rss_release` is authoritative for "satisfied → skip", so a
+    /// Whether an episode scope is a monitorable RSS target: the episode
+    /// and its owning collection are monitored, and its type is known.
+    /// Missing vs below-cutoff vs satisfied is decided downstream — the cutoff
+    /// early-return inside `try_grab_rss_release` is authoritative for "satisfied → skip", so a
     /// below-cutoff episode with a file still flows through for upgrade.
     fn rss_episode_scope_is_target(
-        &self,
         episode: &Episode,
         monitored_collection_ids: &HashSet<String>,
     ) -> bool {
-        if !episode.monitored {
+        if !episode.monitored || !episode.episode_type.is_known() {
             return false;
         }
         episode
@@ -4881,7 +4870,7 @@ impl AppUseCase {
         }
     }
 
-    /// Evaluate one multi-episode/season pack once at pack granularity (§D5 #3).
+    /// Evaluate one multi-episode/season pack once at pack granularity.
     /// A pack is a target when ≥1 monitored member episode is missing or below
     /// cutoff and it is not dominated (every member already has a file scoring at
     /// least the pack). The grab anchors to one monitored member's state row and
@@ -4913,13 +4902,7 @@ impl AppUseCase {
         let monitored_members = catalog_episodes
             .iter()
             .filter(|episode| coverage.covers_episode(episode))
-            .filter(|episode| episode.monitored)
-            .filter(|episode| {
-                episode
-                    .collection_id
-                    .as_deref()
-                    .is_none_or(|collection_id| monitored_collection_ids.contains(collection_id))
-            })
+            .filter(|episode| Self::rss_episode_scope_is_target(episode, monitored_collection_ids))
             .cloned()
             .collect::<Vec<_>>();
         let Some(anchor) = monitored_members.first().cloned() else {
@@ -4962,7 +4945,7 @@ impl AppUseCase {
 
         // Parse the pack at title level (no episode anchor): anchoring to a
         // single member would re-classify a season pack as that one episode and
-        // collapse the pack scope to a single-episode submission (§D5 #3).
+        // collapse the pack scope to a single-episode submission.
         let pack_parse_context = build_release_parse_context(title, None, None, Some(category));
         let season = anchor
             .season_number
@@ -4977,7 +4960,7 @@ impl AppUseCase {
                 title.imdb_id.clone(),
                 tvdb_id.map(str::to_string),
                 Some(category.to_string()),
-                &title.tags,
+                title.options.quality_profile_id.as_deref(),
                 title.runtime_minutes,
                 &pack_parse_context,
                 season,
@@ -5034,7 +5017,7 @@ impl AppUseCase {
         .await;
     }
 
-    /// Process RSS releases matched to series-owned movies. Target-ness (§D5) is
+    /// Process RSS releases matched to series-owned movies. Target-ness is
     /// a monitored link that is missing or below cutoff; the state row, if any,
     /// only supplies upgrade/pause state.
     #[expect(
@@ -5108,7 +5091,7 @@ impl AppUseCase {
         };
 
         for link in links {
-            // Target-ness (§D5): a monitored link. Missing vs below-cutoff vs
+            // Target-ness: a monitored link. Missing vs below-cutoff vs
             // satisfied is decided by the cutoff/upgrade gate downstream.
             if !is_target(&link) || following.contains(&link.id) {
                 continue;
@@ -5170,7 +5153,7 @@ impl AppUseCase {
             }
 
             let quality_profile_lookup = crate::app_usecase_discovery::QualityProfileLookup {
-                title_tags: &subject.title_tags,
+                title_quality_profile_id: subject.title_quality_profile_id.as_deref(),
                 library_id: Some(title.library_id.as_str()),
                 imdb_id: subject.imdb_id.as_deref(),
                 tvdb_id: subject.tvdb_id.as_deref(),
@@ -5261,7 +5244,7 @@ impl AppUseCase {
         imdb_id: Option<String>,
         tvdb_id: Option<String>,
         category: Option<String>,
-        title_tags: &[String],
+        title_quality_profile_id: Option<&str>,
         runtime_minutes: Option<i32>,
         parse_context: &ReleaseParseContext,
         season: Option<u32>,
@@ -5272,7 +5255,7 @@ impl AppUseCase {
         now: DateTime<Utc>,
     ) -> AppResult<Vec<IndexerSearchResult>> {
         let quality_profile_lookup = crate::app_usecase_discovery::QualityProfileLookup {
-            title_tags,
+            title_quality_profile_id,
             library_id: Some(library_id),
             imdb_id: imdb_id.as_deref(),
             tvdb_id: tvdb_id.as_deref(),
@@ -5418,7 +5401,7 @@ impl AppUseCase {
             }
         };
         // The scope is a genuine target from here on, so its ledger row exists
-        // before the first anchored write (§D5). An existing row's id is reused;
+        // before the first anchored write. An existing row's id is reused;
         // an unpersisted view is materialized.
         match self
             .services
@@ -5443,14 +5426,15 @@ impl AppUseCase {
         // the same repository reads for every release in the feed.
         // One catalog read per scope, shared by the unmonitored-episode refusal
         // (D21) and by the queued pseudo-incumbents' D4 runtime basis (D18).
-        let (catalog_episodes, catalog_collections) = if title.facet == MediaFacet::Movie {
-            (Arc::default(), Arc::default())
-        } else {
-            (
-                reads.episodes(self).await.unwrap_or_default(),
-                reads.collections(self).await.unwrap_or_default(),
-            )
-        };
+        let (catalog_episodes, catalog_collections) =
+            if !crate::facet_definition(&title.facet).has_episodes {
+                (Arc::default(), Arc::default())
+            } else {
+                (
+                    reads.episodes(self).await.unwrap_or_default(),
+                    reads.collections(self).await.unwrap_or_default(),
+                )
+            };
         let unmonitored_episode_ids: HashSet<String> = catalog_episodes
             .iter()
             .filter(|episode| !episode.monitored)
@@ -5786,13 +5770,7 @@ impl AppUseCase {
             .zip(&explanations)
             .map(|((_, _, candidate, decision_code, _), explanation)| {
                 rss_decision_parks(*decision_code)
-                    .then(|| {
-                        external::pending_explanation_for(
-                            candidate.as_ref(),
-                            *decision_code,
-                            explanation.as_str(),
-                        )
-                    })
+                    .then(|| external::pending_explanation_for(candidate.as_ref(), explanation))
                     .flatten()
             })
             .collect::<Vec<_>>();
@@ -5938,7 +5916,7 @@ impl AppUseCase {
                     if matches!(decision_code, ReleaseAutoDecisionCode::ReleaseAgeUnknown) {
                         crate::delay_profile::resolve_delay_profile(
                             delay_profiles,
-                            &title.tags,
+                            &title.legacy_tag_bag(),
                             &title.facet,
                             &title.library_id,
                         )
@@ -6167,7 +6145,7 @@ impl AppUseCase {
 
         // Resolve the submission scope from the winning release's coverage before
         // submitting: a multi-episode/season pack grabs once with the pack scope
-        // and `season_pack: true` (§D5 #3), never per member episode.
+        // and `season_pack: true`, never per member episode.
         let submission_scope = if let Some(parsed) = best.parsed_release_metadata.as_ref() {
             let catalog_episodes = reads.episodes(self).await.unwrap_or_default();
             let catalog_collections = reads.collections(self).await.unwrap_or_default();
@@ -7016,7 +6994,9 @@ mod tests {
                     name: "Score Movie".into(),
                     facet: MediaFacet::Movie,
                     monitored: true,
-                    tags: vec!["scryer:quality-profile:1080p".into()],
+                    options: scryer_domain::TitleOptions::from_tag_bag(&[
+                        "scryer:quality-profile:1080p".to_string(),
+                    ]),
                     ..Default::default()
                 },
             )
@@ -7091,7 +7071,7 @@ mod tests {
                     None,
                     None,
                     Some("movie".into()),
-                    &title.tags,
+                    title.options.quality_profile_id.as_deref(),
                     title.runtime_minutes,
                     &parse_context,
                     None,
@@ -7139,6 +7119,43 @@ mod tests {
             assert_eq!(parked.allowed, rescued);
             assert_eq!(parked.score, rss_decision.release_score);
         }
+    }
+
+    #[test]
+    fn an_episode_of_an_unknown_type_is_not_an_rss_target() {
+        let mut episode = Episode {
+            layout: None,
+            id: "lantern-e1".to_string(),
+            title_id: "lantern".to_string(),
+            collection_id: Some("lantern-s1".to_string()),
+            episode_type: scryer_domain::EpisodeType::Standard,
+            episode_number: Some("1".to_string()),
+            season_number: Some("1".to_string()),
+            episode_label: None,
+            title: None,
+            air_date: None,
+            duration_seconds: None,
+            has_multi_audio: false,
+            has_subtitle: false,
+            is_filler: false,
+            is_recap: false,
+            absolute_number: None,
+            contiguous_absolute_number: None,
+            overview: None,
+            tvdb_id: None,
+            tmdb_id: None,
+            image_url: None,
+            monitored: true,
+            created_at: Utc::now(),
+        };
+        let monitored = HashSet::from(["lantern-s1".to_string()]);
+        assert!(AppUseCase::rss_episode_scope_is_target(
+            &episode, &monitored
+        ));
+        episode.episode_type = scryer_domain::EpisodeType::Unknown;
+        assert!(!AppUseCase::rss_episode_scope_is_target(
+            &episode, &monitored
+        ));
     }
 
     #[tokio::test]
@@ -7277,6 +7294,8 @@ mod tests {
 
     fn make_title(id: &str, name: &str, year: Option<i32>) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: id.to_string(),
             name: name.to_string(),
             facet: MediaFacet::Movie,
@@ -8147,7 +8166,7 @@ mod tests {
         assert!(result.is_some(), "year-corroborated release must match");
     }
 
-    // ── Pillar A3: RSS collision conservatism (Sonarr parity) ────────────────
+    // ── RSS collision conservatism (Sonarr parity) ───────────────────────────
 
     /// The incident pair on the RSS path: the live-action `Tide Chart` (2023)
     /// and the anime (1999) share the bare canonical key in one library.

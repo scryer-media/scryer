@@ -1,6 +1,7 @@
 import { useLocation } from "react-router";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { RulePaneTabs } from "@/components/views/settings/rule-pane-tabs";
+import { OpticalSettingsPane } from "@/components/views/settings/transcoding/optical-settings-pane";
 import { TRANSCODING_TABS } from "@/components/views/settings/transcoding/transcoding-tabs";
 import { TranscodeManagedFfmpegPanel } from "@/components/views/settings/transcoding/transcode-managed-ffmpeg-panel";
 import { TranscodeProfilesPane } from "@/components/views/settings/transcoding/transcode-profiles-pane";
@@ -67,6 +68,8 @@ export function SettingsTranscodingContainer() {
           canManage={canManage}
           canManageSystem={canManageSystem}
         />
+      ) : section === "optical" ? (
+        <OpticalSettingsPane canManageSystem={canManageSystem} />
       ) : (
         <div className="space-y-4 text-sm">
           <TranscodingSettingsPane canManage={canManage} />

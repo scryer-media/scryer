@@ -1,9 +1,6 @@
 import { canRetryDownloadPassword } from "@/lib/hooks/use-download-password-retry";
 import { canReleaseHeldSources } from "@/lib/hooks/use-release-held-sources";
 import {
-  ArrowDownToLine,
-  EyeOff,
-  Eye,
   CircleOff,
   Link2,
   ListX,
@@ -12,7 +9,10 @@ import {
   Play,
   Replace,
   RotateCcw,
-  Trash2,
+  FileInput,
+  BellOff,
+  BellRing,
+  FileX,
 } from "lucide-react";
 import { Fragment, memo, type ReactNode, useLayoutEffect, useRef } from "react";
 
@@ -25,6 +25,7 @@ import {
 } from "@/components/views/activity/queue-row-presentation";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ITEM_MENU_HOLD_CLASS } from "@/components/ui/item-menu";
 import {
   TableCell,
   TableCheckboxCell,
@@ -48,6 +49,7 @@ import {
   importTitleHref,
   isWaitingForDiskSpace,
 } from "@/lib/utils/import-row";
+import { downloadClientTypeLabel } from "@/lib/utils/download-clients";
 
 export type QueueTableRowProps = {
   queueItem: DownloadQueueItem;
@@ -192,6 +194,7 @@ export const QueueTableRow = memo(function QueueTableRow({
     }
   }, [isExpanded, measureElement]);
 
+  const clientTypeLabel = downloadClientTypeLabel(queueItem.clientType);
   return (
     <Fragment>
       <TableRow
@@ -211,6 +214,7 @@ export const QueueTableRow = memo(function QueueTableRow({
         data-activity-client-id={queueItem.clientId}
         data-activity-client-name={queueItem.clientName ?? ""}
         data-activity-client-type={queueItem.clientType}
+        className={ITEM_MENU_HOLD_CLASS}
       >
         {activeTab === "import" ? (
           <TableCheckboxCell>
@@ -232,11 +236,9 @@ export const QueueTableRow = memo(function QueueTableRow({
         </TableCell>
         <TableCell className="w-[13%] align-middle">
           <p className="break-words whitespace-normal text-sm">
-            {queueItem.clientName || queueItem.clientType}
+            {queueItem.clientName || clientTypeLabel}
           </p>
-          <p className="text-xs text-muted-foreground">
-            {queueItem.clientType}
-          </p>
+          <p className="text-xs text-muted-foreground">{clientTypeLabel}</p>
         </TableCell>
         <TableCell className="w-[15%] align-middle">
           <ActivityQueueStatusBadge
@@ -346,7 +348,7 @@ export const QueueTableRow = memo(function QueueTableRow({
                 {isManualImportPending ? (
                   <LoadingMark className="h-5 w-5" />
                 ) : (
-                  <ArrowDownToLine className="h-5 w-5" />
+                  <FileInput className="h-5 w-5" />
                 )}
               </QueueIconAction>
             )}
@@ -382,7 +384,7 @@ export const QueueTableRow = memo(function QueueTableRow({
                 className={`h-10 w-10 border border-[var(--scry-warning-border-strong)] bg-[var(--scry-warning-bg)] text-[var(--scry-warning-text)] hover:bg-[var(--scry-warning-bg-strong)] ${rowActionVisualClass}`}
                 disabled={isRowFullyBusy}
                 label={
-                  row.trackedMatchTypeKey === "unmatched" || !queueItem.titleId
+                  row.trackedMatchTypeKey === "UNMATCHED" || !queueItem.titleId
                     ? t("queue.assignTitle")
                     : t("queue.reassignTitle")
                 }
@@ -416,9 +418,9 @@ export const QueueTableRow = memo(function QueueTableRow({
                 }}
               >
                 {row.canResumeImportTracking ? (
-                  <Eye className="h-5 w-5" aria-hidden="true" />
+                  <BellRing className="h-5 w-5" aria-hidden="true" />
                 ) : (
-                  <EyeOff className="h-5 w-5" aria-hidden="true" />
+                  <BellOff className="h-5 w-5" aria-hidden="true" />
                 )}
               </QueueIconAction>
             )}
@@ -503,7 +505,7 @@ export const QueueTableRow = memo(function QueueTableRow({
                   onMarkFailedOnly();
                 }}
               >
-                <Trash2 className="h-5 w-5" aria-hidden="true" />
+                <FileX className="h-5 w-5" aria-hidden="true" />
               </QueueIconAction>
             )}
           </div>

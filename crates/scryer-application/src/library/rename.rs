@@ -24,14 +24,19 @@ use crate::domain_events::{
 };
 use crate::facet_handler::{RenameFacetSettings, rename_facet_settings};
 use crate::media::release_labels::resolve_release_labels_from_analysis;
+use crate::reason_codes::StoredReason;
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
 use crate::{
     AppError, AppResult, AppUseCase, ClientJobLocator, CollectionUpdate,
-    DEFAULT_FOLDER_TEMPLATE_ANIME, DEFAULT_FOLDER_TEMPLATE_MOVIE, DEFAULT_FOLDER_TEMPLATE_SERIES,
-    DEFAULT_SEASON_FOLDER_TEMPLATE, DEFAULT_SPECIALS_FOLDER_TEMPLATE, FOLDER_TEMPLATE_KEY,
-    ParsedEpisodeMetadata, ParsedReleaseMetadata, SEASON_FOLDER_TEMPLATE_KEY,
-    SPECIALS_FOLDER_TEMPLATE_KEY, TitleMediaFile, parse_release_metadata,
+    DEFAULT_FOLDER_TEMPLATE_MOVIE, DEFAULT_SEASON_FOLDER_TEMPLATE,
+    DEFAULT_SPECIALS_FOLDER_TEMPLATE, FOLDER_TEMPLATE_KEY, ParsedEpisodeMetadata,
+    ParsedReleaseMetadata, SEASON_FOLDER_TEMPLATE_KEY, SPECIALS_FOLDER_TEMPLATE_KEY,
+    TitleMediaFile, parse_release_metadata,
 };
+
+/// Every library root's path, read when a check first needs it and then shared
+/// by the checks of one plan.
+type ProtectedRoots = tokio::sync::OnceCell<Vec<String>>;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -120,7 +125,7 @@ pub struct RenamePlanItem {
     pub proposed_path: Option<String>,
     pub normalized_filename: Option<String>,
     pub collision: bool,
-    pub reason_code: String,
+    pub reason_code: StoredRenameReason,
     pub write_action: RenameWriteAction,
     pub source_size_bytes: Option<u64>,
     pub source_mtime_unix_ms: Option<i64>,
@@ -152,9 +157,86 @@ pub struct RenameEpisodeCollision {
     pub occupant_episode_ids: Vec<String>,
 }
 
-/// Reason code of an item skipped because another episode's file of the same
-/// title sits at its destination.
-pub const RENAME_COLLISION_WITH_OTHER_EPISODE: &str = "collision_with_other_episode";
+crate::reason_codes! {
+    /// Why a rename plan item moves or keeps its name, and how applying it
+    /// ended.
+    pub enum RenameReason {
+        /// Another episode's file of the same title sits at the destination.
+        CollisionWithOtherEpisode => "collision_with_other_episode",
+        /// Another item of the same plan claimed the destination.
+        CollisionWithinPlan => "collision_within_plan",
+        /// A file the catalog tracks sits at the destination.
+        CollisionExistingTracked => "collision_existing_tracked",
+        /// The title's files are under no configured root of its library, so there
+        /// is no root to rename inside. Change Folder or a root move is the way
+        /// back.
+        TitleOutsideLibraryRoots => "title_outside_library_roots",
+        /// The destination left the root the source is under. Always a planning
+        /// bug; never executed.
+        CrossRootRefused => "cross_root_rename_refused",
+        /// The file moved, but its title's new folder could not be recorded: the
+        /// title still records its previous folder.
+        FolderRecordFailed => "folder_record_failed",
+        /// A sidecar (external subtitle, `.nfo`) follows its media file.
+        CompanionMove => "rename_companion_move",
+        /// The title holds a file under an added quality profile, and the names of
+        /// its quality profiles could not be read, so its files keep their names.
+        QualityProfileNamesUnavailable => "quality_profile_names_unavailable",
+        /// The file holds an episode of a type this version does not know, so it
+        /// keeps its name.
+        EpisodeTypeUnknown => "RENAME_EPISODE_TYPE_UNKNOWN",
+        /// The title's folder cannot move while it holds an additional file the
+        /// rename does not move.
+        AdditionalFolderMoveBlocked => "LIBRARY_RENAME_ADDITIONAL_FOLDER_MOVE_BLOCKED",
+        /// The title folder template renders no usable folder.
+        InvalidTitleFolderTemplate => "invalid_title_folder_template",
+        /// The catalog records no path for the file.
+        NoSourcePath => "no_source_path",
+        /// The template renders nothing for the file, and the policy is to skip it.
+        MissingMetadata => "missing_metadata",
+        /// The file already has its name.
+        SamePath => "same_path",
+        /// The file moves to its new name.
+        Move => "rename_move",
+        /// The title's rename plan has no item for the file, such as a movie's
+        /// additional file.
+        NotPlanned => "not_planned",
+        /// The rename could not be planned.
+        PlanFailed => "rename_plan_failed",
+        /// The apply was refused as a whole.
+        Refused => "rename_refused",
+        /// The renamer reported nothing for the file.
+        MissingResult => "missing_result",
+        /// The file moved, but the catalog could not record its new path.
+        DbUpdateFailed => "db_update_failed",
+        /// A sidecar stayed because its media file did not move.
+        CompanionPrimaryNotApplied => "companion_primary_not_applied",
+        /// A sidecar went back with its media file.
+        CompanionRolledBackWithPrimary => "companion_rolled_back_with_primary",
+        /// A sidecar could not be put back beside its media file.
+        CompanionRollbackFailed => "companion_rollback_failed",
+        /// The plan asks for a replacement, which the renamer does not do.
+        ReplaceNotSupported => "replace_not_supported",
+        /// A planned move names no destination.
+        MissingTarget => "missing_target",
+        /// Another file is at the destination.
+        TargetExists => "target_exists",
+        /// The destination's folder could not be created.
+        TargetParentUnwritable => "target_parent_unwritable",
+        /// The file to rename could not be read.
+        SourceMissing => "source_missing",
+        /// The path to rename is a folder.
+        SourceNotFile => "source_not_file",
+        /// The move failed.
+        IoFailed => "rename_io_failed",
+        /// A folder on the way is still a link. The rename waits for a library scan
+        /// or refresh to convert it.
+        LinkNotFollowed => "DISK_LINK_NOT_FOLLOWED",
+    }
+}
+
+/// A rename item's reason as a plan or result carries it.
+pub type StoredRenameReason = StoredReason<RenameReason>;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RenamePlan {
@@ -208,25 +290,14 @@ pub struct LibraryNumberingSwitchResult {
     pub rename: Option<RenameApplyResult>,
 }
 
-/// `tags` carrying `numbering`. Official is the default and is stored as no
-/// tag, as the title options store it.
-pub(crate) fn tags_with_library_numbering(
-    tags: &[String],
+/// The change that chooses `numbering` and nothing else.
+pub(crate) fn library_numbering_patch(
     numbering: scryer_domain::LibraryNumbering,
-) -> Vec<String> {
-    let mut tags = tags
-        .iter()
-        .filter(|tag| !tag.starts_with(scryer_domain::LIBRARY_NUMBERING_TAG_PREFIX))
-        .cloned()
-        .collect::<Vec<_>>();
-    if numbering != scryer_domain::LibraryNumbering::Official {
-        tags.push(format!(
-            "{}{}",
-            scryer_domain::LIBRARY_NUMBERING_TAG_PREFIX,
-            numbering.as_str()
-        ));
+) -> scryer_domain::TitleSettingsPatch {
+    scryer_domain::TitleSettingsPatch {
+        library_numbering: Some(Some(numbering)),
+        ..Default::default()
     }
-    tags
 }
 
 /// Whether a plan item keeps a numbering switch from going ahead: a file the
@@ -345,7 +416,7 @@ pub struct RenameApplyItemResult {
     pub final_path: Option<String>,
     pub write_action: RenameWriteAction,
     pub status: RenameApplyStatus,
-    pub reason_code: String,
+    pub reason_code: StoredRenameReason,
     pub error_message: Option<String>,
 }
 
@@ -413,20 +484,6 @@ const RENAME_MISSING_METADATA_POLICY_GLOBAL_KEY: &str = "rename.missing_metadata
 const DEFAULT_COLLISION_POLICY: RenameCollisionPolicy = RenameCollisionPolicy::Skip;
 const DEFAULT_MISSING_METADATA_POLICY: RenameMissingMetadataPolicy =
     RenameMissingMetadataPolicy::FallbackTitle;
-/// The title's files are under no configured root of its library, so there is
-/// no root to rename inside. Change Folder or a root move is the way back.
-pub const RENAME_TITLE_OUTSIDE_LIBRARY_ROOTS: &str = "title_outside_library_roots";
-/// A planned item whose destination left the root its source is under. Always a
-/// planning bug; never executed.
-pub const RENAME_CROSS_ROOT_REFUSED: &str = "cross_root_rename_refused";
-/// An applied item of a title whose new folder could not be recorded. The file
-/// moved; the title still records its previous folder.
-pub const RENAME_FOLDER_RECORD_FAILED: &str = "folder_record_failed";
-/// A sidecar (external subtitle, `.nfo`) following its media file.
-pub const RENAME_COMPANION_MOVE: &str = "rename_companion_move";
-/// The title holds a file under an added quality profile, and the names of
-/// its quality profiles could not be read, so its files keep their names.
-pub const RENAME_QUALITY_PROFILE_NAMES_UNAVAILABLE: &str = "quality_profile_names_unavailable";
 /// Applied media-file paths recorded per write transaction.
 const RENAME_PATH_WRITE_CHUNK: usize = 500;
 const GENERATED_COMPONENT_MAX_BYTES: usize = 240;
@@ -489,10 +546,6 @@ impl RenameItemTitleIds {
 /// keeps a large selection from monopolizing the database pool.
 const RENAME_PREVIEW_TITLE_CONCURRENCY: usize = 8;
 
-/// The reason a single-file rename gives when the title's rename plan has
-/// no item for the file, such as a movie's additional file.
-pub(crate) const RENAME_NOT_PLANNED: &str = "not_planned";
-
 /// Where the rename half of an episode reassignment left the file.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum ReassignedFileRename {
@@ -504,10 +557,13 @@ pub(crate) enum ReassignedFileRename {
     },
     /// The renamer would not move the file; it is where it was. `occupied`
     /// means another file holds the target name.
-    Refused { reason_code: String, occupied: bool },
+    Refused {
+        reason_code: StoredRenameReason,
+        occupied: bool,
+    },
     /// The move was attempted and failed; the renamer put the file back.
     Failed {
-        reason_code: String,
+        reason_code: StoredRenameReason,
         message: String,
     },
 }
@@ -524,7 +580,7 @@ fn reassigned_file_outcome(
         .find(|applied| applied.media_file_id.as_deref() == Some(file_id))
     else {
         return ReassignedFileRename::Failed {
-            reason_code: "missing_result".into(),
+            reason_code: RenameReason::MissingResult.into(),
             message: "the renamer reported nothing for the file".into(),
         };
     };
@@ -533,7 +589,7 @@ fn reassigned_file_outcome(
             previous_path,
             file_path: final_path.to_string(),
         },
-        _ if applied.reason_code == "target_exists" => ReassignedFileRename::Refused {
+        _ if applied.reason_code.is(RenameReason::TargetExists) => ReassignedFileRename::Refused {
             reason_code: applied.reason_code.clone(),
             occupied: true,
         },
@@ -592,7 +648,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", title_id),
                 )
             })?;
@@ -605,13 +661,13 @@ impl AppUseCase {
 
         if title.facet != facet {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET,
+                crate::LibraryReason::RequestedFacetDoesNotMatchTitleFacet,
                 "requested facet does not match title facet",
             ));
         }
         if !self.resolve_rename_enabled(&facet).await? {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::RENAMER_DISABLED,
+                crate::LibraryReason::RenamerDisabled,
                 "renamer_disabled",
             ));
         }
@@ -656,7 +712,7 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                        crate::CatalogReason::TitleNotFound,
                         format!("title {}", title_id),
                     )
                 })?;
@@ -668,7 +724,7 @@ impl AppUseCase {
             .await?;
             if title.facet != facet {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET,
+                    crate::LibraryReason::RequestedFacetDoesNotMatchTitleFacet,
                     "requested facet does not match title facet",
                 ));
             }
@@ -677,7 +733,7 @@ impl AppUseCase {
 
         if !self.resolve_rename_enabled(&facet).await? {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::RENAMER_DISABLED,
+                crate::LibraryReason::RenamerDisabled,
                 "renamer_disabled",
             ));
         }
@@ -717,7 +773,7 @@ impl AppUseCase {
             .await?;
         if !self.resolve_rename_enabled(&facet).await? {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::RENAMER_DISABLED,
+                crate::LibraryReason::RenamerDisabled,
                 "renamer_disabled",
             ));
         }
@@ -816,7 +872,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", title_id),
                 )
             })?;
@@ -897,7 +953,7 @@ impl AppUseCase {
                     &title.id,
                     None,
                     None,
-                    Some(tags_with_library_numbering(&title.tags, numbering)),
+                    Some(library_numbering_patch(numbering)),
                     None,
                     false,
                     false,
@@ -919,7 +975,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::library::RENAME_ALREADY_RUNNING,
+                    crate::LibraryReason::RenameAlreadyRunning,
                     format!("a rename is already running for {}", title.name),
                 )
             })?;
@@ -928,7 +984,7 @@ impl AppUseCase {
             .await?;
         if proposed.fingerprint != plan_fingerprint {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::RENAME_STALE_PLAN,
+                crate::LibraryReason::RenameStalePlan,
                 "rename_stale_plan",
             ));
         }
@@ -938,7 +994,7 @@ impl AppUseCase {
             .any(rename_item_blocks_numbering_switch)
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::NUMBERING_SWITCH_PLAN_BLOCKED,
+                crate::LibraryReason::NumberingSwitchPlanBlocked,
                 "the rename for this numbering has files it cannot move; the numbering was not changed",
             ));
         }
@@ -949,7 +1005,7 @@ impl AppUseCase {
                 &previous.id,
                 None,
                 None,
-                Some(tags_with_library_numbering(&previous.tags, numbering)),
+                Some(library_numbering_patch(numbering)),
                 None,
                 true,
                 true,
@@ -1000,7 +1056,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", title_id),
                 )
             })?;
@@ -1012,7 +1068,7 @@ impl AppUseCase {
         .await?;
         if &title.facet != facet {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET,
+                crate::LibraryReason::RequestedFacetDoesNotMatchTitleFacet,
                 "requested facet does not match title facet",
             ));
         }
@@ -1041,17 +1097,15 @@ impl AppUseCase {
                 .await?
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::RENAMER_DISABLED,
+                crate::LibraryReason::RenamerDisabled,
                 "renamer_disabled",
             ));
         }
         let mut proposed_title = title.clone();
-        proposed_title.tags = tags_with_library_numbering(&title.tags, numbering);
+        proposed_title.options.set_library_numbering(numbering);
         // A switch drops the mark, so the plan is the one a title without it
         // gets.
-        proposed_title
-            .tags
-            .retain(|tag| tag != scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG);
+        proposed_title.options.library_layout_applied = false;
         let layouts = self.proposed_library_layouts(&title, numbering).await?;
         let settings = self.read_rename_plan_settings(&facet).await?;
         let effective_languages = self
@@ -1084,7 +1138,7 @@ impl AppUseCase {
             .await?;
         if !self.resolve_rename_enabled(&facet).await? {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::RENAMER_DISABLED,
+                crate::LibraryReason::RenamerDisabled,
                 "renamer_disabled",
             ));
         }
@@ -1148,7 +1202,7 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                        crate::CatalogReason::TitleNotFound,
                         format!("title {}", title_id),
                     )
                 })?;
@@ -1199,7 +1253,8 @@ impl AppUseCase {
         } else {
             format!("{operation}:facet:{facet}:{plan_fingerprint}")
         };
-        let payload_json = serde_json::to_string(result).unwrap_or_else(|_| {
+        // Stored for display only; the idempotency key is `source_ref`, never these bytes.
+        let payload_json = scryer_codec::json::to_string(result).unwrap_or_else(|_| {
             "{\"error\":\"failed_to_serialize_rename_apply_result\"}".to_string()
         });
 
@@ -1262,7 +1317,7 @@ impl AppUseCase {
     ) -> AppResult<RenameApplyResult> {
         if preview.fingerprint != plan_fingerprint {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::RENAME_STALE_PLAN,
+                crate::LibraryReason::RenameStalePlan,
                 "rename_stale_plan",
             ));
         }
@@ -1479,7 +1534,7 @@ impl AppUseCase {
                 .cloned()
             else {
                 outcomes.push(Some(ReassignedFileRename::Refused {
-                    reason_code: RENAME_NOT_PLANNED.into(),
+                    reason_code: RenameReason::NotPlanned.into(),
                     occupied: false,
                 }));
                 continue;
@@ -1527,24 +1582,27 @@ impl AppUseCase {
         }
 
         if !items.is_empty() {
-            let mut reduced = build_rename_plan_from_items(
+            let applied = match build_rename_plan_from_items(
                 plan.facet.clone(),
                 plan.title_id.clone(),
                 plan.template.clone(),
                 plan.collision_policy.clone(),
                 plan.missing_metadata_policy.clone(),
                 items,
-            );
-            reduced.title_folders = title_folders;
-            let applied = self
-                .apply_rename_plan_with(actor, reduced, follow_film_links)
-                .await;
+            ) {
+                Ok(mut reduced) => {
+                    reduced.title_folders = title_folders;
+                    self.apply_rename_plan_with(actor, reduced, follow_film_links)
+                        .await
+                }
+                Err(error) => Err(rename_plan_unconfirmable(error)),
+            };
             for (index, previous_path) in moving {
                 let file_id = file_ids[index];
                 outcomes[index] = Some(match &applied {
                     Ok(result) => reassigned_file_outcome(result, file_id, previous_path),
                     Err(error) => ReassignedFileRename::Failed {
-                        reason_code: "rename_refused".into(),
+                        reason_code: RenameReason::Refused.into(),
                         message: error.to_string(),
                     },
                 });
@@ -1557,7 +1615,7 @@ impl AppUseCase {
             .into_iter()
             .map(|outcome| {
                 outcome.unwrap_or_else(|| ReassignedFileRename::Failed {
-                    reason_code: "missing_result".into(),
+                    reason_code: RenameReason::MissingResult.into(),
                     message: "the renamer reported nothing for the file".into(),
                 })
             })
@@ -1813,7 +1871,7 @@ impl AppUseCase {
 
             let item = &mut stage_results[index];
             item.status = RenameApplyStatus::Failed;
-            item.reason_code = "db_update_failed".into();
+            item.reason_code = RenameReason::DbUpdateFailed.into();
             item.error_message = Some(format!(
                 "{}; {}{companion_detail}",
                 failure.error, rollback.detail
@@ -2090,7 +2148,7 @@ impl AppUseCase {
                 continue;
             }
             item.status = RenameApplyStatus::Failed;
-            item.reason_code = RENAME_FOLDER_RECORD_FAILED.into();
+            item.reason_code = RenameReason::FolderRecordFailed.into();
             item.error_message = Some(
                 "the file moved, but the title's new folder could not be recorded; its previous folder is kept"
                     .to_string(),
@@ -2129,7 +2187,7 @@ impl AppUseCase {
             match rollback {
                 Ok(_) => {
                     restored += 1;
-                    item.reason_code = "companion_rolled_back_with_primary".into();
+                    item.reason_code = RenameReason::CompanionRolledBackWithPrimary.into();
                     item.error_message = Some(
                         "companion restored because its media file was rolled back".to_string(),
                     );
@@ -2145,7 +2203,7 @@ impl AppUseCase {
                     );
                     // The companion is still where the rename put it, so the
                     // result keeps that destination as its final path.
-                    item.reason_code = "companion_rollback_failed".into();
+                    item.reason_code = RenameReason::CompanionRollbackFailed.into();
                     item.error_message = Some(format!(
                         "its media file was rolled back but this companion could not be restored: {error}"
                     ));
@@ -2228,8 +2286,9 @@ impl AppUseCase {
     /// A folder-renaming plan moves every tracked file out of the old title (or
     /// season) folder and leaves the husk behind (#224). Only directories that
     /// are genuinely empty and strictly *inside* a configured library root are
-    /// removed — never a root itself, and never a directory still holding
-    /// anything this rename did not move. Nothing in or under `kept_folders`
+    /// removed — never a root itself, that of a library whose facet cannot be
+    /// read included, and never a directory still holding anything this rename
+    /// did not move. Nothing in or under `kept_folders`
     /// is removed.
     async fn remove_emptied_rename_source_folders(
         &self,
@@ -2250,6 +2309,17 @@ impl AppUseCase {
         if roots.is_empty() {
             return;
         }
+        // Wider than the roots above, and only ever a reason to keep a folder.
+        let protected_roots = match self.all_library_root_paths().await {
+            Ok(paths) => paths
+                .iter()
+                .map(|path| crate::stored_paths::folder_path_identity_key(path))
+                .collect::<HashSet<_>>(),
+            Err(error) => {
+                warn!(error = %error, "skipping rename source-folder cleanup: protected roots unavailable");
+                return;
+            }
+        };
 
         let mut directories = BTreeSet::new();
         for item in items {
@@ -2278,6 +2348,12 @@ impl AppUseCase {
             let mut current = stored_path_to_path_buf(&directory);
             loop {
                 if !path_is_inside_any_library_root(&current, &roots) {
+                    break;
+                }
+                // One root can sit inside another, and so inside a title folder.
+                if protected_roots.contains(&crate::stored_paths::folder_path_identity_key(
+                    &path_to_stored_string(&current),
+                )) {
                     break;
                 }
                 // The climb stops at the title folder: an operator's empty
@@ -2318,6 +2394,7 @@ impl AppUseCase {
     async fn preflight_rename_folder_ownership(&self, preview: &RenamePlan) -> AppResult<()> {
         self.preflight_rename_title_folder_overlap(preview).await?;
         let mut checked = HashSet::new();
+        let all_roots = ProtectedRoots::default();
         for item in &preview.items {
             if !matches!(
                 item.write_action,
@@ -2337,11 +2414,11 @@ impl AppUseCase {
                 continue;
             };
             if let Some(violation) = self
-                .rename_title_folder_root_violation(&title, folder_path)
+                .rename_title_folder_root_violation(&title, folder_path, &all_roots)
                 .await?
             {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::FOLDER_NOT_TITLE_BOUNDARY,
+                    crate::LibraryReason::FolderNotTitleBoundary,
                     format!(
                         "refusing to rename {}: its destination folder {} is not a title folder ({})",
                         title.name,
@@ -2390,14 +2467,9 @@ impl AppUseCase {
         // its titles.
         let context = rename_overlap::current_rename_overlap_context();
         let recorded = context.recorded_title_folders(self, &preview.facet).await?;
-        let roots = self
-            .all_library_root_folders()
-            .await?
-            .into_iter()
-            .map(|root| root.path)
-            .collect::<Vec<_>>();
+        let roots = self.all_library_root_paths().await?;
         let spellings = context
-            .comparison_spellings(&preview.title_folders, &recorded, roots)
+            .comparison_spellings(&preview.title_folders, &recorded, roots.clone())
             .await;
         let recorded_folders = |include: &dyn Fn(&str) -> bool| {
             recorded
@@ -2458,6 +2530,7 @@ impl AppUseCase {
                         .rename_title_folder_root_violation_in_library(
                             library_id,
                             &claim.folder.folder_path,
+                            &roots,
                         )
                         .await?
                         .is_some()
@@ -2489,7 +2562,7 @@ impl AppUseCase {
                     .await,
             );
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::RENAME_FOLDERS_OVERLAP,
+                crate::LibraryReason::RenameFoldersOverlap,
                 if overlap.nested {
                     format!(
                         "refusing to rename: {inner} ({}) is inside {outer} ({})",
@@ -2528,7 +2601,7 @@ impl AppUseCase {
                 item.write_action,
                 RenameWriteAction::Move | RenameWriteAction::Replace
             ) || (item.write_action == RenameWriteAction::Skip
-                && item.reason_code == "collision_within_plan")
+                && item.reason_code.is(RenameReason::CollisionWithinPlan))
         }) {
             // A sidecar belongs to the title of the media file it follows.
             let owner = match item.companion_of.as_deref() {
@@ -2548,7 +2621,7 @@ impl AppUseCase {
                 self.services
                     .library
                     .media_files
-                    .get_media_file_by_id(media_file_id)
+                    .get_media_file_summary_by_id(media_file_id)
                     .await?
                     .map(|file| file.title_id)
             } else if let Some(collection_id) = owner.collection_id.as_deref() {
@@ -2590,9 +2663,17 @@ impl AppUseCase {
         &self,
         title: &Title,
         folder_path: &str,
+        all_roots: &ProtectedRoots,
     ) -> AppResult<Option<crate::title_folder_rules::TitleFolderRootViolation>> {
-        self.rename_title_folder_root_violation_in_library(&title.library_id, folder_path)
-            .await
+        let all_roots = all_roots
+            .get_or_try_init(|| self.all_library_root_paths())
+            .await?;
+        self.rename_title_folder_root_violation_in_library(
+            &title.library_id,
+            folder_path,
+            all_roots,
+        )
+        .await
     }
 
     /// [`Self::rename_title_folder_root_violation`] for a title of the library
@@ -2601,13 +2682,8 @@ impl AppUseCase {
         &self,
         library_id: &str,
         folder_path: &str,
+        all_roots: &[String],
     ) -> AppResult<Option<crate::title_folder_rules::TitleFolderRootViolation>> {
-        let all_roots = self
-            .all_library_root_folders()
-            .await?
-            .into_iter()
-            .map(|root| root.path)
-            .collect::<Vec<_>>();
         let mut library_roots = self
             .services
             .catalog
@@ -2633,7 +2709,7 @@ impl AppUseCase {
         Ok(crate::title_folder_rules::title_folder_root_violation(
             folder_path,
             &library_roots,
-            &all_roots,
+            all_roots,
         ))
     }
 
@@ -2719,7 +2795,10 @@ impl AppUseCase {
         else {
             return Ok(());
         };
-        if !self.rename_folder_repair_applies(&title, planned).await? {
+        if !self
+            .rename_folder_repair_applies(&title, planned, &ProtectedRoots::default())
+            .await?
+        {
             return Ok(());
         }
         if let Some(owner) =
@@ -2729,7 +2808,7 @@ impl AppUseCase {
             warn!(
                 title_id = %title.id,
                 folder_path = %planned.folder_path,
-                owner_title_id = %owner.id,
+                owner_title_id = %owner.title_id,
                 "not repairing the title's folder record: another title owns the planned folder"
             );
             return Ok(());
@@ -2800,7 +2879,7 @@ impl AppUseCase {
             return Ok(());
         }
         if let Some(violation) = self
-            .rename_title_folder_root_violation(&title, folder_path)
+            .rename_title_folder_root_violation(&title, folder_path, &ProtectedRoots::default())
             .await?
         {
             warn!(
@@ -2818,7 +2897,7 @@ impl AppUseCase {
             .services
             .library
             .media_files
-            .list_media_files_for_title(&title.id)
+            .list_media_file_summaries_for_title(&title.id)
             .await?
             .into_iter()
             .filter(|file| file.role.is_primary() && counted_files.insert(file.id.clone()))
@@ -2858,7 +2937,7 @@ impl AppUseCase {
                 crate::error_reasons::folder_ownership::FOLDER_ALREADY_OWNED_TITLE,
                 format!(
                     "the renamed folder {folder_path} is owned by title {}; the previous folder is kept",
-                    owner.id
+                    owner.title_id
                 ),
             ));
         }
@@ -3055,7 +3134,7 @@ impl AppUseCase {
                         .services
                         .library
                         .media_files
-                        .list_media_files_for_title(&title.id)
+                        .list_media_file_summaries_for_title(&title.id)
                         .await
                         .unwrap_or_default()
                     {
@@ -3117,7 +3196,7 @@ impl AppUseCase {
             self.services
                 .library
                 .media_files
-                .get_media_file_by_id(media_file_id)
+                .get_media_file_summary_by_id(media_file_id)
                 .await?
                 .map(|file| file.title_id)
         } else if let Some(collection_id) = item.collection_id.as_deref() {
@@ -3430,6 +3509,7 @@ impl AppUseCase {
         let mut items = Vec::new();
         let mut title_folders = Vec::new();
         let mut folder_repairs = Vec::new();
+        let repair_roots = ProtectedRoots::default();
         let mut layout_checks = Vec::new();
         // A failed read costs only the titles that hold an added quality
         // profile's file; the rest plan as they always have.
@@ -3461,7 +3541,7 @@ impl AppUseCase {
             // A movie whose folder move would strand an Additional is blocked
             // here, per title, so the preview names it and applying leaves it
             // alone while the rest of the plan goes ahead.
-            if facet == MediaFacet::Movie
+            if crate::facet_definition(&facet).title_files == crate::TitleFiles::OnePrimary
                 && let Some(planned) = title_folder.as_ref()
                 && self
                     .additional_movie_folder_move_blocked(planned, &title_items)
@@ -3474,8 +3554,7 @@ impl AppUseCase {
                     )
                 }) {
                     item.write_action = RenameWriteAction::Error;
-                    item.reason_code =
-                        crate::error_reasons::library::RENAME_ADDITIONAL_FOLDER_MOVE_BLOCKED.into();
+                    item.reason_code = RenameReason::AdditionalFolderMoveBlocked.into();
                 }
             }
             if let Some(planned) = title_folder.as_ref()
@@ -3483,7 +3562,9 @@ impl AppUseCase {
                 && title_items
                     .iter()
                     .all(|item| item.write_action == RenameWriteAction::Noop)
-                && self.rename_folder_repair_applies(title, planned).await?
+                && self
+                    .rename_folder_repair_applies(title, planned, &repair_roots)
+                    .await?
             {
                 folder_repairs.push(planned.clone());
             }
@@ -3498,7 +3579,8 @@ impl AppUseCase {
             settings.collision_policy,
             settings.missing_metadata_policy,
             items,
-        );
+        )
+        .map_err(rename_plan_unconfirmable)?;
         plan.title_folders = title_folders;
         plan.folder_repairs = folder_repairs;
         plan.layout_checks = layout_checks;
@@ -3528,13 +3610,13 @@ impl AppUseCase {
                 .max_by_key(|root| root.components().count())
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::library::PATH_OUTSIDE_LIBRARY_ROOT,
+                        crate::LibraryReason::PathOutsideLibraryRoot,
                         "planned title folder is outside its library roots",
                     )
                 })?;
             let after = proposed.strip_prefix(&root).map_err(|error| {
                 AppError::validation_refused(
-                    crate::error_reasons::library::RENAME_PATH_OUTSIDE_ROOT,
+                    crate::LibraryReason::RenamePathOutsideRoot,
                     error.to_string(),
                 )
             })?;
@@ -3559,11 +3641,12 @@ impl AppUseCase {
                 proposed_relative_path: path_to_stored_string(after),
             });
         }
-        let context =
-            serde_json::to_string(&(&plan.fingerprint, &plan.naming_context, &plan.title_folders))
-                .map_err(|error| AppError::Validation(error.to_string()))?;
-        plan.fingerprint =
-            crate::helpers::blake3_identity_hex(crate::helpers::HashDomain::RenamePlan, &context);
+        plan.fingerprint = rename_plan_context_fingerprint(
+            &plan.fingerprint,
+            &plan.naming_context,
+            &plan.title_folders,
+        )
+        .map_err(rename_plan_unconfirmable)?;
         Ok(plan)
     }
 
@@ -3576,6 +3659,7 @@ impl AppUseCase {
         &self,
         title: &Title,
         planned: &RenamePlanTitleFolder,
+        all_roots: &ProtectedRoots,
     ) -> AppResult<bool> {
         let Some(recorded) = title
             .folder_path
@@ -3591,14 +3675,14 @@ impl AppUseCase {
             return Ok(false);
         }
         if self
-            .rename_title_folder_root_violation(title, recorded)
+            .rename_title_folder_root_violation(title, recorded, all_roots)
             .await?
             .is_none()
         {
             return Ok(false);
         }
         if self
-            .rename_title_folder_root_violation(title, &planned.folder_path)
+            .rename_title_folder_root_violation(title, &planned.folder_path, all_roots)
             .await?
             .is_some()
         {
@@ -3614,7 +3698,7 @@ impl AppUseCase {
             .services
             .library
             .media_files
-            .list_media_files_for_title(&title.id)
+            .list_media_file_summaries_for_title(&title.id)
             .await?;
         if !files.iter().any(|file| file.role.is_primary())
             || !files.iter().all(|file| inside(&file.file_path))
@@ -3733,11 +3817,11 @@ impl AppUseCase {
                 let mut items = rename_items_outside_library_roots(
                     &all_media_files
                         .into_iter()
-                        .filter(|file| title.facet != MediaFacet::Movie || file.role.is_primary())
+                        .filter(|file| rename_plans_file(&title.facet, file.role))
                         .collect::<Vec<_>>(),
                 );
                 for item in &mut items {
-                    item.reason_code = RENAME_QUALITY_PROFILE_NAMES_UNAVAILABLE.into();
+                    item.reason_code = RenameReason::QualityProfileNamesUnavailable.into();
                 }
                 return Ok((items, None));
             }
@@ -3753,14 +3837,14 @@ impl AppUseCase {
             .collect::<Vec<_>>();
         let media_files = all_media_files
             .iter()
-            .filter(|file| title.facet != MediaFacet::Movie || file.role.is_primary())
+            .filter(|file| rename_plans_file(&title.facet, file.role))
             .cloned()
             .collect::<Vec<_>>();
         if let Some(error) = rendering_error {
             tracing::warn!(title_id = %title.id, %error, "title skipped by rename template validation");
             let mut items = rename_items_outside_library_roots(&media_files);
             for item in &mut items {
-                item.reason_code = "invalid_title_folder_template".into();
+                item.reason_code = RenameReason::InvalidTitleFolderTemplate.into();
             }
             return Ok((items, None));
         }
@@ -3788,15 +3872,14 @@ impl AppUseCase {
                 title.year,
             )),
         };
-        let mut episodes = match title.facet {
-            MediaFacet::Movie => Vec::new(),
-            MediaFacet::Series | MediaFacet::Anime => {
-                self.services
-                    .catalog
-                    .shows
-                    .list_episodes_for_title(&title.id)
-                    .await?
-            }
+        let mut episodes = if crate::facet_definition(&title.facet).has_episodes {
+            self.services
+                .catalog
+                .shows
+                .list_episodes_for_title(&title.id)
+                .await?
+        } else {
+            Vec::new()
         };
         // A numbering switch plans against the layout it would write.
         if let Some(proposed) = proposed_layouts {
@@ -3808,10 +3891,10 @@ impl AppUseCase {
         // The episodes of each file, for a move that waits on another file and
         // has to be skipped once the plan settles. Any series plan can chain
         // moves: a numbering switch in either direction, or names that swap.
-        let community = scryer_domain::LibraryNumbering::from_title_tags(&title.tags)
+        let community = title.options.effective_library_numbering()
             == scryer_domain::LibraryNumbering::Community;
         let chain_episode_ids = episode_ids_by_media_file(&media_files);
-        if community && !scryer_domain::library_layout_applied(&title.tags) {
+        if community && !title.options.library_layout_applied {
             layout_checks.push(RenameLayoutCheck::from_episodes(
                 &title.id,
                 &episodes,
@@ -3827,8 +3910,8 @@ impl AppUseCase {
             let settings = settings.clone();
             let mut owned_planning = std::mem::take(planning);
             let (built, returned_planning) = tokio::task::spawn_blocking(move || {
-                let items = match title.facet.clone() {
-                    MediaFacet::Movie => {
+                let items = match crate::facet_definition(&title.facet).title_files {
+                    crate::TitleFiles::OnePrimary => {
                         let mut options = MovieRenamePlanOptions {
                             media_root: &media_root,
                             folder_template: &settings.folder_template,
@@ -3844,7 +3927,7 @@ impl AppUseCase {
                             &mut options,
                         )
                     }
-                    MediaFacet::Series | MediaFacet::Anime => {
+                    crate::TitleFiles::OnePerEpisode => {
                         build_series_rename_plan_items_from_media_files(
                             &title,
                             use_season_folders,
@@ -3976,7 +4059,7 @@ impl AppUseCase {
                 "refusing a rename item that would move a file across library roots"
             );
             item.write_action = RenameWriteAction::Skip;
-            item.reason_code = RENAME_CROSS_ROOT_REFUSED.to_string();
+            item.reason_code = RenameReason::CrossRootRefused.into();
         }
 
         Ok(items)
@@ -3995,7 +4078,7 @@ impl AppUseCase {
         mut items: Vec<RenamePlanItem>,
         planning: &mut RenamePlanningState,
     ) -> AppResult<Vec<RenamePlanItem>> {
-        let mut directory_cache: HashMap<PathBuf, Vec<String>> = HashMap::new();
+        let mut directory_cache: HashMap<PathBuf, RenameCompanionListing> = HashMap::new();
         let mut planned_sources: HashSet<String> = HashSet::new();
         let mut companions = Vec::new();
 
@@ -4027,29 +4110,77 @@ impl AppUseCase {
                 continue;
             }
 
-            let names = match directory_cache.get(source_dir) {
-                Some(names) => names.clone(),
-                None => {
-                    let names = rename_companion_directory_entries(source_dir).await;
-                    directory_cache.insert(source_dir.to_path_buf(), names.clone());
-                    names
-                }
-            };
-
-            for name in names {
-                if name == source_name {
+            // (current path, proposed path, proposed name) of each companion.
+            let mut moves = Vec::<(PathBuf, PathBuf, String)>::new();
+            let listing = rename_companion_listing(&mut directory_cache, source_dir).await;
+            let links_accepted = listing.links.contains(&source_name);
+            let only_video = listing.standalone_videos() == 1;
+            let subs_folders = listing
+                .folders
+                .iter()
+                .filter(|name| crate::subtitles::external::is_subtitle_folder_name(name))
+                .cloned()
+                .collect::<Vec<_>>();
+            for name in listing.companion_names(links_accepted) {
+                if *name == source_name {
                     continue;
                 }
-                let Some(new_name) = rename_companion_target_name(
-                    &name,
+                if let Some(new_name) = rename_companion_target_name(
+                    name,
                     &source_stem,
                     &target_stem,
                     directory_changed,
-                ) else {
-                    continue;
-                };
-                let companion_current = path_to_stored_string(source_dir.join(&name));
-                let companion_proposed = path_to_stored_string(target_dir.join(&new_name));
+                ) {
+                    moves.push((source_dir.join(name), target_dir.join(&new_name), new_name));
+                }
+            }
+
+            // Subtitles in the `Subs` folder beside the file: those named
+            // after it, those named by language alone when the file is the
+            // only one in its folder and the folder changes, and those in the
+            // folder named after it.
+            for subs_name in subs_folders {
+                let subs_dir = source_dir.join(&subs_name);
+                let target_subs = target_dir.join(&subs_name);
+                let subs = rename_companion_listing(&mut directory_cache, &subs_dir).await;
+                let own_folder = subs
+                    .folders
+                    .iter()
+                    .find(|name| name.eq_ignore_ascii_case(&source_stem))
+                    .cloned();
+                for name in subs.companion_names(links_accepted) {
+                    if let Some(new_name) =
+                        rename_companion_target_name(name, &source_stem, &target_stem, false)
+                    {
+                        moves.push((subs_dir.join(name), target_subs.join(&new_name), new_name));
+                    } else if directory_changed
+                        && only_video
+                        && crate::subtitles::external::is_language_named_subtitle(Path::new(name))
+                    {
+                        moves.push((subs_dir.join(name), target_subs.join(name), name.clone()));
+                    }
+                }
+                if let Some(own_folder) = own_folder {
+                    let stem_dir = subs_dir.join(&own_folder);
+                    let target_stem_dir = target_subs.join(&target_stem);
+                    let stem_listing =
+                        rename_companion_listing(&mut directory_cache, &stem_dir).await;
+                    for name in stem_listing.companion_names(links_accepted) {
+                        if crate::subtitles::external::path_has_subtitle_extension(Path::new(name))
+                        {
+                            moves.push((
+                                stem_dir.join(name),
+                                target_stem_dir.join(name),
+                                name.clone(),
+                            ));
+                        }
+                    }
+                }
+            }
+
+            for (current, proposed, new_name) in moves {
+                let companion_current = path_to_stored_string(current);
+                let companion_proposed = path_to_stored_string(proposed);
                 if crate::stored_paths::paths_match(&companion_current, &companion_proposed) {
                     continue;
                 }
@@ -4065,10 +4196,10 @@ impl AppUseCase {
                         RenameWriteAction::Skip
                     };
                 let collision = matches!(write_action, RenameWriteAction::Skip);
-                let reason_code = if collision {
-                    "collision_within_plan"
+                let reason = if collision {
+                    RenameReason::CollisionWithinPlan
                 } else {
-                    RENAME_COMPANION_MOVE
+                    RenameReason::CompanionMove
                 };
                 let mut companion = rename_plan_item(
                     RenamePlanItemIds {
@@ -4080,7 +4211,7 @@ impl AppUseCase {
                     Some(companion_proposed),
                     Some(new_name),
                     collision,
-                    reason_code,
+                    reason,
                     write_action,
                     None,
                     None,
@@ -4142,7 +4273,7 @@ impl AppUseCase {
     /// Preview already marks such a title's moving items blocked, so this only
     /// refuses a plan that predates an Additional appearing outside the folder.
     async fn preflight_additional_movie_folder_moves(&self, plan: &RenamePlan) -> AppResult<()> {
-        if plan.facet != MediaFacet::Movie {
+        if crate::facet_definition(&plan.facet).title_files != crate::TitleFiles::OnePrimary {
             return Ok(());
         }
         let moving_paths = rename_items_moving_to_another_folder(&plan.items);
@@ -4152,7 +4283,7 @@ impl AppUseCase {
                 .await?
             {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::RENAME_ADDITIONAL_FOLDER_MOVE_BLOCKED,
+                    crate::LibraryReason::RenameAdditionalFolderMoveBlocked,
                     "This folder rename would leave an additional movie file outside the title folder. Keep the folder name or move the title with its additional files before renaming.",
                 ));
             }
@@ -4296,7 +4427,7 @@ impl AppUseCase {
             // making every previewed file pay for a stat.
             if tracked_media_conflict || tracked_collection_conflict {
                 item.collision = true;
-                item.reason_code = "collision_existing_tracked".into();
+                item.reason_code = RenameReason::CollisionExistingTracked.into();
                 item.write_action = RenameWriteAction::Error;
             }
 
@@ -4307,12 +4438,10 @@ impl AppUseCase {
     }
 
     async fn read_folder_template(&self, facet_settings: RenameFacetSettings) -> AppResult<String> {
-        let default_template = match facet_settings.scope_id {
-            "movie" => DEFAULT_FOLDER_TEMPLATE_MOVIE,
-            "series" => DEFAULT_FOLDER_TEMPLATE_SERIES,
-            "anime" => DEFAULT_FOLDER_TEMPLATE_ANIME,
-            _ => DEFAULT_FOLDER_TEMPLATE_MOVIE,
-        };
+        let default_template = crate::facet_definition_by_id(facet_settings.scope_id)
+            .map_or(DEFAULT_FOLDER_TEMPLATE_MOVIE, |definition| {
+                definition.settings.default_folder_template
+            });
         Ok(normalize_title_folder_template_or_default(
             self.read_setting_string_value(FOLDER_TEMPLATE_KEY, Some(facet_settings.scope_id))
                 .await?,
@@ -4748,7 +4877,7 @@ pub(crate) fn validate_title_folder_rendering(title: &Title, template: &str) -> 
             .any(|component| component.trim().is_empty())
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::PATH_COMPONENT_INVALID,
+            crate::LibraryReason::PathComponentInvalid,
             "title folder template renders an empty path component; supply the missing metadata or choose another template",
         ));
     }
@@ -4764,7 +4893,7 @@ pub(crate) fn validate_title_folder_template(template: &str) -> AppResult<()> {
             .any(|component| matches!(component.trim(), "." | ".."))
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::PATH_COMPONENT_INVALID,
+            crate::LibraryReason::PathComponentInvalid,
             "folder template must contain only relative, non-empty path components".to_string(),
         ));
     }
@@ -4793,7 +4922,7 @@ pub(crate) fn validate_title_folder_template(template: &str) -> AppResult<()> {
     )?;
     if !state.saw_identity_token {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::TEMPLATE_IDENTITY_TOKEN_REQUIRED,
+            crate::LibraryReason::TemplateIdentityTokenRequired,
             "folder template's last folder must include a title or external ID token".to_string(),
         ));
     }
@@ -4840,7 +4969,7 @@ pub(crate) fn episode_folder_discovery_pattern(template: &str) -> AppResult<rege
             } else if ch == '{' && chars.get(cursor + 1) == Some(&'?') {
                 let group = parse_rename_template_optional_group(&chars, cursor).map_err(|_| {
                     AppError::validation_refused(
-                        crate::error_reasons::library::EPISODE_FOLDER_OPTIONAL_GROUP_INVALID,
+                        crate::LibraryReason::EpisodeFolderOptionalGroupInvalid,
                         "invalid episode folder optional group",
                     )
                 })?;
@@ -4853,7 +4982,7 @@ pub(crate) fn episode_folder_discovery_pattern(template: &str) -> AppResult<rege
                     .position(|ch| *ch == '}')
                     .ok_or_else(|| {
                         AppError::validation_refused(
-                            crate::error_reasons::library::UNCLOSED_EPISODE_FOLDER_TOKEN,
+                            crate::LibraryReason::UnclosedEpisodeFolderToken,
                             "unclosed episode folder token",
                         )
                     })?
@@ -4894,7 +5023,7 @@ pub(crate) fn episode_folder_discovery_pattern(template: &str) -> AppResult<rege
     };
     regex::Regex::new(&pattern).map_err(|error| {
         AppError::validation_refused(
-            crate::error_reasons::library::EPISODE_FOLDER_PATTERN_INVALID,
+            crate::LibraryReason::EpisodeFolderPatternInvalid,
             format!("invalid episode folder pattern: {error}"),
         )
     })
@@ -4944,10 +5073,7 @@ fn invalid_optional_group_error(
             format!("{template_label} template does not support optional-group fallback branches")
         }
     };
-    AppError::validation_refused(
-        crate::error_reasons::library::TEMPLATE_OPTIONAL_GROUP_INVALID,
-        message,
-    )
+    AppError::validation_refused(crate::LibraryReason::TemplateOptionalGroupInvalid, message)
 }
 
 fn validate_rename_template_fragment<F>(
@@ -4984,14 +5110,14 @@ where
                 continue;
             }
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::TEMPLATE_BRACES_UNBALANCED,
+                crate::LibraryReason::TemplateBracesUnbalanced,
                 format!("{template_label} template contains an unmatched '}}'"),
             ));
         }
         if ch != '{' {
             if is_illegal_literal.is_some_and(|is_illegal| is_illegal(ch)) {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::PATH_COMPONENT_INVALID,
+                    crate::LibraryReason::PathComponentInvalid,
                     format!(
                         "{template_label} template contains an illegal filesystem character: {ch:?}"
                     ),
@@ -5006,7 +5132,7 @@ where
                 .map_err(|error| invalid_optional_group_error(template_label, error))?;
             if !is_supported_token(&group.guard) {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::TEMPLATE_TOKEN_UNSUPPORTED,
+                    crate::LibraryReason::TemplateTokenUnsupported,
                     format!(
                         "unsupported {template_label} template token: {{{}}}",
                         group.guard
@@ -5034,7 +5160,7 @@ where
 
         let Some(end) = chars[cursor + 1..].iter().position(|value| *value == '}') else {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::TEMPLATE_BRACES_UNBALANCED,
+                crate::LibraryReason::TemplateBracesUnbalanced,
                 format!("{template_label} template contains an unmatched '{{'"),
             ));
         };
@@ -5042,13 +5168,13 @@ where
         let token_spec: String = chars[cursor + 1..end_index].iter().collect();
         if token_spec.contains('{') {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::TEMPLATE_BRACES_UNBALANCED,
+                crate::LibraryReason::TemplateBracesUnbalanced,
                 format!("{template_label} template contains an unmatched '{{'"),
             ));
         }
         let Some(parsed_token) = parse_rename_template_token_spec(token_spec.trim()) else {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::TEMPLATE_TOKEN_UNSUPPORTED,
+                crate::LibraryReason::TemplateTokenUnsupported,
                 format!(
                     "unsupported {template_label} template token: {{{}}}",
                     token_spec.trim()
@@ -5057,7 +5183,7 @@ where
         };
         if !is_supported_token(&parsed_token.name) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::TEMPLATE_TOKEN_UNSUPPORTED,
+                crate::LibraryReason::TemplateTokenUnsupported,
                 format!(
                     "unsupported {template_label} template token: {{{}}}",
                     token_spec.trim()
@@ -5089,7 +5215,7 @@ fn validate_folder_component_template(
     let trimmed = template.trim();
     if trimmed.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::TEMPLATE_REQUIRED,
+            crate::LibraryReason::TemplateRequired,
             format!("{template_label} template is required"),
         ));
     }
@@ -5107,7 +5233,7 @@ fn validate_folder_component_template(
         let component = component.trim();
         if component.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::PATH_COMPONENT_INVALID,
+                crate::LibraryReason::PathComponentInvalid,
                 format!(
                     "{template_label} template must contain only relative, non-empty path components"
                 ),
@@ -5125,13 +5251,13 @@ fn validate_folder_component_template(
 
     if require_any_token && !state.saw_token {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::TEMPLATE_IDENTITY_TOKEN_REQUIRED,
+            crate::LibraryReason::TemplateIdentityTokenRequired,
             format!("{template_label} template must include at least one supported token"),
         ));
     }
     if !state.saw_required_token {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::TEMPLATE_IDENTITY_TOKEN_REQUIRED,
+            crate::LibraryReason::TemplateIdentityTokenRequired,
             format!(
                 "{template_label} template must include {{{}}}",
                 required_token.unwrap_or_default()
@@ -5205,7 +5331,7 @@ fn validate_rename_template_with_token_checker(
     let trimmed = template.trim();
     if trimmed.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::TEMPLATE_REQUIRED,
+            crate::LibraryReason::TemplateRequired,
             "rename template is required".to_string(),
         ));
     }
@@ -5508,23 +5634,56 @@ impl RenamePlanningState {
     }
 }
 
+/// The fingerprint of a rename plan's items under its template and policies.
+///
+/// An item that cannot be encoded is an error, never an empty input: two
+/// plans must not share a fingerprint because neither could be encoded.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "hashed; the bytes are pinned by a golden test"
+)]
 pub fn build_rename_plan_fingerprint(
     items: &[RenamePlanItem],
     template: &str,
     collision_policy: &RenameCollisionPolicy,
     missing_metadata_policy: &RenameMissingMetadataPolicy,
-) -> String {
+) -> Result<String, crate::helpers::IdentityEncodeError> {
+    // serde_json on purpose: hashed; the bytes are pinned by a golden test.
     let bytes = serde_json::to_vec(&(
         template,
         collision_policy.as_str(),
         missing_metadata_policy.as_str(),
         items,
-    ))
-    .unwrap_or_default();
-    crate::helpers::blake3_identity_hex(
+    ))?;
+    Ok(crate::helpers::blake3_identity_hex(
         crate::helpers::HashDomain::RenamePlan,
         String::from_utf8_lossy(&bytes),
-    )
+    ))
+}
+
+/// Folds a plan's naming context and title folders into its item
+/// fingerprint, so a plan whose folders or naming change is a different plan.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "hashed; the bytes are pinned by a golden test"
+)]
+pub(crate) fn rename_plan_context_fingerprint(
+    item_fingerprint: &str,
+    naming_context: &[RenameNamingContext],
+    title_folders: &[RenamePlanTitleFolder],
+) -> Result<String, crate::helpers::IdentityEncodeError> {
+    // serde_json on purpose: hashed; the bytes are pinned by a golden test.
+    let context = serde_json::to_string(&(item_fingerprint, naming_context, title_folders))?;
+    Ok(crate::helpers::blake3_identity_hex(
+        crate::helpers::HashDomain::RenamePlan,
+        &context,
+    ))
+}
+
+/// A plan whose fingerprint cannot be taken is refused the way a plan that
+/// changed under the operator is: it can never be confirmed.
+fn rename_plan_unconfirmable(_: crate::helpers::IdentityEncodeError) -> AppError {
+    AppError::validation_refused(crate::LibraryReason::RenameStalePlan, "rename_stale_plan")
 }
 
 struct GroupedTitleMediaFile {
@@ -5591,7 +5750,7 @@ impl RenamePlanSource {
         proposed_path: Option<String>,
         normalized_filename: Option<String>,
         collision: bool,
-        reason_code: &'static str,
+        reason: RenameReason,
         write_action: RenameWriteAction,
     ) -> RenamePlanItem {
         rename_plan_item(
@@ -5600,7 +5759,7 @@ impl RenamePlanSource {
             proposed_path,
             normalized_filename,
             collision,
-            reason_code,
+            reason,
             write_action,
             self.source_size_bytes,
             self.source_mtime_unix_ms,
@@ -5618,7 +5777,7 @@ fn rename_plan_item(
     proposed_path: Option<String>,
     normalized_filename: Option<String>,
     collision: bool,
-    reason_code: &'static str,
+    reason: RenameReason,
     write_action: RenameWriteAction,
     source_size_bytes: Option<u64>,
     source_mtime_unix_ms: Option<i64>,
@@ -5631,7 +5790,7 @@ fn rename_plan_item(
         proposed_path,
         normalized_filename,
         collision,
-        reason_code: reason_code.into(),
+        reason_code: reason.into(),
         write_action,
         source_size_bytes,
         source_mtime_unix_ms,
@@ -5902,7 +6061,7 @@ fn rename_item_left_for_occupant(item: &RenamePlanItem) -> RenameApplyItemResult
         final_path: None,
         write_action: item.write_action.clone(),
         status: RenameApplyStatus::Skipped,
-        reason_code: RENAME_COLLISION_WITH_OTHER_EPISODE.to_string(),
+        reason_code: RenameReason::CollisionWithOtherEpisode.into(),
         error_message: Some(
             "left in place because the file at its destination did not move".to_string(),
         ),
@@ -5934,7 +6093,7 @@ fn rename_apply_probe_for_item(item: &RenamePlanItem) -> RenameApplyItemResult {
         final_path: None,
         write_action: item.write_action.clone(),
         status: RenameApplyStatus::Skipped,
-        reason_code: String::new(),
+        reason_code: StoredRenameReason::parse(""),
         error_message: None,
     }
 }
@@ -5946,26 +6105,76 @@ fn path_file_stem(path: &Path) -> Option<String> {
         .map(str::to_string)
 }
 
-/// Every plain file name in `directory`, or an empty list when it cannot be
-/// read. Planning is otherwise database-only, but external subtitles have no
-/// catalog rows at all, so the source directory is the only place they exist.
-async fn rename_companion_directory_entries(directory: &Path) -> Vec<String> {
-    // Names read before an entry the listing failed on are kept.
+/// The entries of one folder that rename planning reads, each sorted by
+/// name. An unreadable folder lists nothing.
+#[derive(Debug, Default)]
+struct RenameCompanionListing {
+    files: Vec<String>,
+    links: Vec<String>,
+    folders: Vec<String>,
+}
+
+impl RenameCompanionListing {
+    /// The names a companion can have: plain files, and links too when the
+    /// media file is itself a link, as in a linked library. A link is moved
+    /// as a link; what it names is never touched.
+    fn companion_names(&self, links_accepted: bool) -> impl Iterator<Item = &String> {
+        self.files
+            .iter()
+            .chain(self.links.iter().filter(move |_| links_accepted))
+    }
+
+    /// How many standalone videos the folder holds, linked or not.
+    fn standalone_videos(&self) -> usize {
+        self.files
+            .iter()
+            .chain(&self.links)
+            .filter(|name| scryer_domain::is_standalone_video_file(Path::new(name)))
+            .count()
+    }
+}
+
+/// Plain files, links and folders in `directory`. Planning is otherwise
+/// database-only, but external subtitles have no catalog rows at all, so the
+/// folder is the only place they exist. Names read before an entry the
+/// listing failed on are kept.
+async fn rename_companion_directory_entries(directory: &Path) -> RenameCompanionListing {
     let disk = Disk::process();
-    let names = disk.visit(directory, Vec::new(), |names, entry| {
-        let Ok(entry) = entry else {
-            return ControlFlow::Break(());
-        };
-        if entry.kind().is_ok_and(|kind| kind == EntryKind::File)
-            && let Some(name) = entry.name().to_str()
-        {
-            names.push(name.to_string());
-        }
-        ControlFlow::Continue(())
-    });
-    let mut names = names.await.unwrap_or_default();
-    names.sort();
-    names
+    let listing = disk.visit(
+        directory,
+        RenameCompanionListing::default(),
+        |listing, entry| {
+            let Ok(entry) = entry else {
+                return ControlFlow::Break(());
+            };
+            if let Some(name) = entry.name().to_str() {
+                match entry.kind() {
+                    Ok(EntryKind::File) => listing.files.push(name.to_string()),
+                    Ok(EntryKind::Symlink) => listing.links.push(name.to_string()),
+                    Ok(EntryKind::Directory) => listing.folders.push(name.to_string()),
+                    _ => {}
+                }
+            }
+            ControlFlow::Continue(())
+        },
+    );
+    let mut listing = listing.await.unwrap_or_default();
+    listing.files.sort();
+    listing.links.sort();
+    listing.folders.sort();
+    listing
+}
+
+/// The cached listing of `directory`, read once per plan.
+async fn rename_companion_listing<'a>(
+    cache: &'a mut HashMap<PathBuf, RenameCompanionListing>,
+    directory: &Path,
+) -> &'a RenameCompanionListing {
+    if !cache.contains_key(directory) {
+        let listing = rename_companion_directory_entries(directory).await;
+        cache.insert(directory.to_path_buf(), listing);
+    }
+    &cache[directory]
 }
 
 /// The name `name` takes when the media file `<source_stem>.<ext>` becomes
@@ -6017,7 +6226,7 @@ fn rename_items_outside_library_roots(media_files: &[TitleMediaFile]) -> Vec<Ren
                 None,
                 None,
                 false,
-                RENAME_TITLE_OUTSIDE_LIBRARY_ROOTS,
+                RenameReason::TitleOutsideLibraryRoots,
                 RenameWriteAction::Skip,
                 u64::try_from(file.size_bytes).ok(),
                 None,
@@ -6040,7 +6249,7 @@ fn prepare_rename_plan_source(
             None,
             None,
             false,
-            "no_source_path",
+            RenameReason::NoSourcePath,
             RenameWriteAction::Skip,
             None,
             None,
@@ -6169,6 +6378,12 @@ fn is_supported_rename_template_token(token: &str) -> bool {
         .any(|(token_name, _)| *token_name == token)
 }
 
+/// Whether a rename plan of a title of the facet takes a file of the role. A
+/// title with one primary file renames only that one.
+fn rename_plans_file(facet: &MediaFacet, role: crate::MediaFileRole) -> bool {
+    crate::facet_definition(facet).title_files != crate::TitleFiles::OnePrimary || role.is_primary()
+}
+
 fn is_supported_rename_template_token_for_facet(token: &str, facet: &MediaFacet) -> bool {
     let common = matches!(
         token,
@@ -6195,9 +6410,9 @@ fn is_supported_rename_template_token_for_facet(token: &str, facet: &MediaFacet)
 
     common
         || matches!(token, "title_with_article" | "title_first_character")
-        || match facet {
-            MediaFacet::Movie => token == "edition",
-            MediaFacet::Series | MediaFacet::Anime => matches!(
+        || match crate::facet_definition(facet).naming {
+            crate::NamingFamily::Edition => token == "edition",
+            crate::NamingFamily::Episode => matches!(
                 token,
                 "season"
                     | "season_order"
@@ -6589,7 +6804,7 @@ pub(crate) fn title_rename_tokens(
     extension: &str,
 ) -> (BTreeMap<String, String>, String) {
     let (split_title, year_token) = split_title_and_year_hint(&title.name);
-    let title_token = if title.facet == MediaFacet::Movie {
+    let title_token = if crate::facet_definition(&title.facet).title_token_drops_year {
         split_title
     } else {
         title.name.trim().to_string()
@@ -6701,7 +6916,7 @@ fn resolve_rendered_rename_filename(
                 None,
                 None,
                 false,
-                "missing_metadata",
+                RenameReason::MissingMetadata,
                 RenameWriteAction::Skip,
             )));
         }
@@ -6779,7 +6994,7 @@ fn finalize_rename_plan_item(
             Some(proposed_path_str),
             Some(rendered),
             false,
-            "same_path",
+            RenameReason::SamePath,
             RenameWriteAction::Noop,
         );
     }
@@ -6790,7 +7005,7 @@ fn finalize_rename_plan_item(
             Some(proposed_path_str),
             Some(rendered),
             true,
-            "collision_within_plan",
+            RenameReason::CollisionWithinPlan,
             RenameWriteAction::Skip,
         );
     }
@@ -6800,7 +7015,7 @@ fn finalize_rename_plan_item(
         Some(proposed_path_str),
         Some(rendered),
         false,
-        "rename_move",
+        RenameReason::Move,
         RenameWriteAction::Move,
     )
 }
@@ -6938,7 +7153,7 @@ fn mark_episode_destination_collisions(
 
 fn skip_for_episode_collision(item: &mut RenamePlanItem, collision: RenameEpisodeCollision) {
     item.collision = true;
-    item.reason_code = RENAME_COLLISION_WITH_OTHER_EPISODE.to_string();
+    item.reason_code = RenameReason::CollisionWithOtherEpisode.into();
     item.write_action = RenameWriteAction::Skip;
     item.episode_collision = Some(collision);
     item.moves_after = None;
@@ -7142,6 +7357,23 @@ fn build_series_media_file_rename_plan_item(
         media_file_id: Some(source.file.id.clone()),
         series_movie_link_ids: source.file.series_movie_link_ids.clone(),
     };
+    if source.episode_ids.iter().any(|id| {
+        episodes_by_id
+            .get(id)
+            .is_some_and(|episode| !episode.episode_type.is_known())
+    }) {
+        return rename_plan_item(
+            source_item_ids,
+            source.file.file_path.clone(),
+            None,
+            None,
+            false,
+            RenameReason::EpisodeTypeUnknown,
+            RenameWriteAction::Skip,
+            u64::try_from(source.file.size_bytes).ok(),
+            None,
+        );
+    }
     let source_file = match prepare_rename_plan_source(
         source_item_ids.clone(),
         Some(source.file.file_path.clone()),
@@ -7214,7 +7446,7 @@ fn render_series_media_file_name(
         episodes_by_id,
         source,
         &parsed,
-        scryer_domain::LibraryNumbering::from_title_tags(&title.tags),
+        title.options.effective_library_numbering(),
     );
     let mut tokens = series_media_file_rename_tokens(
         title,
@@ -7665,7 +7897,7 @@ pub(crate) fn build_rename_plan_from_items(
     collision_policy: RenameCollisionPolicy,
     missing_metadata_policy: RenameMissingMetadataPolicy,
     items: Vec<RenamePlanItem>,
-) -> RenamePlan {
+) -> Result<RenamePlan, crate::helpers::IdentityEncodeError> {
     let total = items.len();
     let renamable = items
         .iter()
@@ -7686,9 +7918,9 @@ pub(crate) fn build_rename_plan_from_items(
         &template,
         &collision_policy,
         &missing_metadata_policy,
-    );
+    )?;
 
-    RenamePlan {
+    Ok(RenamePlan {
         facet,
         title_id,
         template,
@@ -7705,7 +7937,7 @@ pub(crate) fn build_rename_plan_from_items(
         folder_repairs: Vec::new(),
         naming_context: Vec::new(),
         layout_checks: Vec::new(),
-    }
+    })
 }
 
 fn build_movie_rename_plan_item(
@@ -8085,7 +8317,7 @@ async fn first_library_id_in_plan(app: &AppUseCase, preview: &RenamePlan) -> Opt
             final_path: None,
             write_action: item.write_action.clone(),
             status: RenameApplyStatus::Skipped,
-            reason_code: String::new(),
+            reason_code: StoredRenameReason::parse(""),
             error_message: None,
         };
         if let Some(library_id) = app.library_id_for_rename_item(&probe).await {
@@ -8108,6 +8340,28 @@ pub struct RenameTitlesJobAccepted {
     pub accepted_title_ids: Vec<String>,
 }
 
+/// Writes a job status as its stored text.
+fn job_status_text<S: serde::Serializer>(
+    status: &crate::JobRunStatus,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    serializer.serialize_str(status.as_str())
+}
+
+/// Where a title rename job is, as its progress reports it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum TitleRenamePhase {
+    /// Accepted; no title was started.
+    Queued,
+    /// Renaming title after title.
+    Renaming,
+    /// Stopped before every title was done.
+    Cancelled,
+    /// Every title was tried.
+    Completed,
+}
+
 /// How often a running title rename job writes its progress row.
 const TITLE_RENAME_PROGRESS_PERSIST_INTERVAL: std::time::Duration =
     std::time::Duration::from_secs(1);
@@ -8115,8 +8369,9 @@ const TITLE_RENAME_PROGRESS_PERSIST_INTERVAL: std::time::Duration =
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct TitleRenameProgress {
-    pub(crate) status: String,
-    pub(crate) phase: String,
+    #[serde(serialize_with = "job_status_text")]
+    pub(crate) status: crate::JobRunStatus,
+    pub(crate) phase: TitleRenamePhase,
     pub(crate) total: usize,
     pub(crate) processed: usize,
     pub(crate) succeeded: usize,
@@ -8161,13 +8416,13 @@ impl AppUseCase {
     ) -> AppResult<RenameTitlesJobAccepted> {
         if title_ids.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::TITLE_REQUIRED,
+                crate::LibraryReason::TitleRequired,
                 "at least one title is required for renaming",
             ));
         }
         if !self.resolve_rename_enabled(&facet).await? {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::RENAMER_DISABLED,
+                crate::LibraryReason::RenamerDisabled,
                 "renamer_disabled",
             ));
         }
@@ -8195,13 +8450,13 @@ impl AppUseCase {
         for title_id in title_ids {
             if !seen.insert(title_id.clone()) {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::TITLE_ID_RENAME_REQUEST_DUPLICATED,
+                    crate::LibraryReason::TitleIdRenameRequestDuplicated,
                     format!("duplicate title id in rename request: {title_id}"),
                 ));
             }
             let title = loaded.remove(title_id).ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;
@@ -8216,7 +8471,7 @@ impl AppUseCase {
             }
             if title.facet != facet {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET,
+                    crate::LibraryReason::RequestedFacetDoesNotMatchTitleFacet,
                     "requested facet does not match title facet",
                 ));
             }
@@ -8235,7 +8490,7 @@ impl AppUseCase {
                 .await
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::library::RENAME_ALREADY_RUNNING,
+                        crate::LibraryReason::RenameAlreadyRunning,
                         format!("a rename is already running for {}", title.name),
                     )
                 })?;
@@ -8259,9 +8514,9 @@ impl AppUseCase {
                 .operation_type(format!("title_rename:{}", accepted_title_ids.len()))
                 .owner(Some(actor.id.clone()))
                 .progress_json(
-                    serde_json::to_string(&TitleRenameProgress {
-                        status: crate::JobRunStatus::Running.as_str().to_string(),
-                        phase: "queued".to_string(),
+                    scryer_codec::json::to_string(&TitleRenameProgress {
+                        status: crate::JobRunStatus::Running,
+                        phase: TitleRenamePhase::Queued,
                         total: accepted_title_ids.len(),
                         processed: 0,
                         succeeded: 0,
@@ -8313,8 +8568,8 @@ impl AppUseCase {
                 break;
             }
             let progress = TitleRenameProgress {
-                status: crate::JobRunStatus::Running.as_str().to_string(),
-                phase: "renaming".to_string(),
+                status: crate::JobRunStatus::Running,
+                phase: TitleRenamePhase::Renaming,
                 total,
                 processed: index,
                 succeeded,
@@ -8408,7 +8663,7 @@ impl AppUseCase {
         run: &mut crate::JobRunRecord,
         progress: TitleRenameProgress,
     ) -> AppResult<()> {
-        run.progress_json = serde_json::to_string(&progress).ok();
+        run.progress_json = scryer_codec::json::to_string(&progress).ok();
         run.updated_at = chrono::Utc::now();
         // A cancel or pause in effect holds over the work's own write.
         run.status = self
@@ -8433,7 +8688,7 @@ impl AppUseCase {
         run: &mut crate::JobRunRecord,
         progress: TitleRenameProgress,
     ) {
-        run.progress_json = serde_json::to_string(&progress).ok();
+        run.progress_json = scryer_codec::json::to_string(&progress).ok();
         run.updated_at = chrono::Utc::now();
         self.runtime
             .jobs
@@ -8455,7 +8710,7 @@ impl AppUseCase {
         run.progress_json = Some(
             serde_json::json!({
                 "status": status.as_str(),
-                "phase": if status == crate::JobRunStatus::Cancelled { "cancelled" } else { "completed" },
+                "phase": if status == crate::JobRunStatus::Cancelled { TitleRenamePhase::Cancelled } else { TitleRenamePhase::Completed },
                 "total": summary.total,
                 "processed": summary.succeeded + summary.failed,
                 "succeeded": summary.succeeded,
@@ -8466,7 +8721,7 @@ impl AppUseCase {
             .to_string(),
         );
         run.summary_text = Some(summary_text);
-        run.summary_json = serde_json::to_string(&summary).ok();
+        run.summary_json = scryer_codec::json::to_string(&summary).ok();
         run.error_text =
             (status == crate::JobRunStatus::Failed).then(|| "all title renames failed".to_string());
         run.completed_at = Some(completed_at);

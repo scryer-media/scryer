@@ -778,6 +778,21 @@ fn import_mode_as_str_and_setting_parse() {
 }
 
 #[test]
+fn after_file_delete_round_trips_and_stops_by_default() {
+    for choice in [
+        AfterFileDelete::StopMonitoring,
+        AfterFileDelete::KeepMonitoring,
+    ] {
+        assert_eq!(
+            AfterFileDelete::from_stored(choice.as_stored()),
+            Some(choice)
+        );
+    }
+    assert_eq!(AfterFileDelete::from_stored("forget_it"), None);
+    assert_eq!(AfterFileDelete::default(), AfterFileDelete::StopMonitoring);
+}
+
+#[test]
 fn seeding_profile_enums_round_trip() {
     assert_eq!(SeasonPackSeedMode::Inherit.as_str(), "inherit");
     assert_eq!(SeasonPackSeedMode::Override.as_str(), "override");
@@ -1627,18 +1642,18 @@ fn planned(plan: &CommunityLayoutPlan, id: &str) -> Option<(i32, i32, Option<Str
 }
 
 #[test]
-fn library_numbering_reads_its_tag_and_defaults_to_official() {
+fn library_numbering_reads_its_value_and_defaults_to_official() {
     assert_eq!(
-        LibraryNumbering::from_title_tags(&[]),
+        TitleOptions::default().effective_library_numbering(),
         LibraryNumbering::Official
     );
     assert_eq!(
-        LibraryNumbering::from_title_tags(&["scryer:library-numbering:community".into()]),
+        LibraryNumbering::from_str_or_default("community"),
         LibraryNumbering::Community
     );
     // A value a later release adds reads as Official rather than failing.
     assert_eq!(
-        LibraryNumbering::from_title_tags(&["scryer:library-numbering:dvd".into()]),
+        LibraryNumbering::from_str_or_default("dvd"),
         LibraryNumbering::Official
     );
 }
@@ -1918,4 +1933,98 @@ fn an_exact_key_match_is_never_taken_by_a_looser_id_match() {
 
     assert_eq!(planned(&plan, "e1"), Some((2, 1, None)));
     assert_eq!(planned(&plan, "e13"), Some((3, 1, None)));
+}
+
+/// The stored text of a scan's status and mode, byte for byte, and what text
+/// this version does not know reads back as.
+#[test]
+fn stored_scan_statuses_and_modes_keep_their_text() {
+    for (status, text) in [
+        (LibraryScanStatus::Discovering, "discovering"),
+        (LibraryScanStatus::Running, "running"),
+        (LibraryScanStatus::Completed, "completed"),
+        (LibraryScanStatus::Canceled, "canceled"),
+        (LibraryScanStatus::Warning, "warning"),
+        (LibraryScanStatus::Failed, "failed"),
+    ] {
+        let json = serde_json::to_string(&status).expect("serialize status");
+        assert_eq!(json, format!("\"{text}\""));
+        assert_eq!(
+            serde_json::from_str::<LibraryScanStatus>(&json).expect("read status"),
+            status
+        );
+    }
+    for (mode, text) in [
+        (LibraryScanMode::Full, "full"),
+        (LibraryScanMode::Additive, "additive"),
+    ] {
+        let json = serde_json::to_string(&mode).expect("serialize mode");
+        assert_eq!(json, format!("\"{text}\""));
+        assert_eq!(
+            serde_json::from_str::<LibraryScanMode>(&json).expect("read mode"),
+            mode
+        );
+    }
+    for text in ["", "Completed", "partial", "unknown"] {
+        assert_eq!(
+            LibraryScanStatus::from_stored(text),
+            LibraryScanStatus::Unknown
+        );
+        assert_eq!(LibraryScanMode::from_stored(text), LibraryScanMode::Unknown);
+    }
+}
+
+#[test]
+fn stored_scan_events_read_and_write_the_same_json() {
+    let ended = r#""found_titles":3,"title_match_completed":3,"title_match_total_known":true,"titles_completed":3,"titles_total":3,"files_completed":4,"files_total":null"#;
+    for json in [
+        r#"{"session_id":"scan-lantern","library_id":null,"mode":"full"}"#.to_string(),
+        r#"{"session_id":"scan-lantern","library_id":null,"mode":"additive"}"#.to_string(),
+    ] {
+        let data: LibraryScanStartedEventData = serde_json::from_str(&json).expect("read event");
+        assert_eq!(serde_json::to_string(&data).expect("write event"), json);
+    }
+    for status in [
+        "discovering",
+        "running",
+        "completed",
+        "canceled",
+        "warning",
+        "failed",
+    ] {
+        let head = format!(r#"{{"session_id":"scan-lantern","status":"{status}",{ended}"#);
+        let json = format!(r#"{head},"warning_message":null}}"#);
+        let data: LibraryScanProgressedEventData =
+            serde_json::from_str(&json).expect("read progress");
+        assert_eq!(serde_json::to_string(&data).expect("write progress"), json);
+        let json = format!(r#"{head},"summary":null,"warning_message":null}}"#);
+        let data: LibraryScanCompletedEventData =
+            serde_json::from_str(&json).expect("read completion");
+        assert_eq!(
+            serde_json::to_string(&data).expect("write completion"),
+            json
+        );
+        let json = format!(r#"{head},"summary":null}}"#);
+        let data: LibraryScanCanceledEventData =
+            serde_json::from_str(&json).expect("read cancellation");
+        assert_eq!(
+            serde_json::to_string(&data).expect("write cancellation"),
+            json
+        );
+    }
+
+    let started: LibraryScanStartedEventData =
+        serde_json::from_str(r#"{"session_id":"scan-lantern","mode":"partial"}"#)
+            .expect("an unknown mode does not fail the event");
+    assert_eq!(started.mode, LibraryScanMode::Unknown);
+    let completed: LibraryScanCompletedEventData = serde_json::from_str(&format!(
+        r#"{{"session_id":"scan-lantern","status":"partial",{ended}}}"#
+    ))
+    .expect("an unknown status does not fail the event");
+    assert_eq!(completed.status, LibraryScanStatus::Unknown);
+    // A field that is absent is still an error, as it was as text.
+    assert!(
+        serde_json::from_str::<LibraryScanStartedEventData>(r#"{"session_id":"scan-lantern"}"#)
+            .is_err()
+    );
 }

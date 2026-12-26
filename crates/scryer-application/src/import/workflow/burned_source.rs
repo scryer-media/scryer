@@ -102,15 +102,13 @@ pub(crate) async fn delete_burned_download_data(
     rejected_sources: &[PathBuf],
 ) -> BurnedDataCleanupOutcome {
     let job_dir = stored_path_to_path_buf(&completed_local.dest_dir);
-    let libraries = match app.services.catalog.libraries.list(None).await {
-        Ok(libraries) => libraries,
+    let library_roots = match app.all_library_root_paths().await {
+        Ok(roots) => roots
+            .iter()
+            .map(|root| stored_path_to_path_buf(root))
+            .collect::<Vec<_>>(),
         Err(error) => return failed_burned_data_cleanup(&job_dir, error),
     };
-    let library_roots =
-        crate::catalog_workflow::library_root_folders_from_libraries(&libraries, None)
-            .into_iter()
-            .map(|root| stored_path_to_path_buf(&root.path))
-            .collect::<Vec<_>>();
     let recycle_bin_configs = app
         .recycle_bin_configs_for_media_roots(
             library_roots

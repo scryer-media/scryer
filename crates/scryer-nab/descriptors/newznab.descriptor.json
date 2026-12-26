@@ -1,0 +1,1147 @@
+{
+  "id": "newznab",
+  "name": "Newznab Indexer",
+  "provider": {
+    "capabilities": {
+      "anidb_search": false,
+      "category_model": {
+        "provider_category_metadata": true,
+        "separate_anime_categories": true,
+        "value_kinds": [
+          "numeric"
+        ]
+      },
+      "deduplicates_aliases": false,
+      "episode_param": "ep",
+      "feed_modes": [
+        "recent",
+        "rss",
+        "automatic_search",
+        "interactive_search"
+      ],
+      "imdb_search": true,
+      "limits": {
+        "api_quota_supported": true,
+        "grab_quota_supported": true,
+        "max_page_size": 100,
+        "max_pages": 30,
+        "page_size": 100,
+        "paged_search": true
+      },
+      "protocols": [
+        "usenet"
+      ],
+      "query_param": "q",
+      "raw_nab_search": true,
+      "response_features": {
+        "comments": true,
+        "grabs": true,
+        "guid": true,
+        "info_url": true,
+        "languages": true,
+        "password_hint": true,
+        "protection_hint": true,
+        "raw_provider_metadata": true,
+        "subtitles": true,
+        "votes": true
+      },
+      "rss": true,
+      "search": true,
+      "search_inputs": [
+        "title_query",
+        "id_query",
+        "season",
+        "episode",
+        "category",
+        "limit"
+      ],
+      "season_param": "season",
+      "supported_external_ids": [
+        "imdb_id",
+        "tvdb_id",
+        "tmdb_id",
+        "tvmaze_id",
+        "tvrage_id"
+      ],
+      "supported_ids": {
+        "anime": [
+          "tvdb_id"
+        ],
+        "movie": [
+          "imdb_id"
+        ],
+        "series": [
+          "tvdb_id"
+        ]
+      },
+      "tvdb_search": true
+    },
+    "config_fields": [
+      {
+        "advanced": false,
+        "field_type": "filtered_select",
+        "help_text": "Use a known provider preset, or Custom for another Newznab-compatible service.",
+        "key": "profile_id",
+        "label": "Known provider",
+        "options": [
+          {
+            "label": "Custom",
+            "value": "custom"
+          },
+          {
+            "config_overrides": {
+              "api_key_parameter": "apikey",
+              "api_path": "/api",
+              "base_url": "https://abnzb.com",
+              "max_pages": "30",
+              "page_size": "100",
+              "profile_id": "abnzb",
+              "request_interval_ms": "500",
+              "retry_default_delay_ms": "1000",
+              "retry_max_attempts": "1",
+              "retry_max_delay_ms": "300000",
+              "retry_total_budget_ms": "0"
+            },
+            "label": "abNZB",
+            "value": "abnzb"
+          },
+          {
+            "config_overrides": {
+              "api_key_parameter": "apikey",
+              "api_path": "/api",
+              "base_url": "https://api.althub.co.za",
+              "max_pages": "30",
+              "page_size": "100",
+              "profile_id": "althub",
+              "request_interval_ms": "500",
+              "retry_default_delay_ms": "1000",
+              "retry_max_attempts": "1",
+              "retry_max_delay_ms": "300000",
+              "retry_total_budget_ms": "0"
+            },
+            "label": "altHUB",
+            "value": "althub"
+          },
+          {
+            "config_overrides": {
+              "additional_params": "extended=1",
+              "api_key_parameter": "apikey",
+              "api_path": "/api",
+              "base_url": "https://api.dognzb.cr",
+              "max_pages": "10",
+              "page_size": "100",
+              "profile_id": "dognzb",
+              "request_interval_ms": "500",
+              "retry_default_delay_ms": "1000",
+              "retry_max_attempts": "1",
+              "retry_max_delay_ms": "300000",
+              "retry_total_budget_ms": "0"
+            },
+            "label": "DogNZB",
+            "value": "dognzb"
+          },
+          {
+            "config_overrides": {
+              "api_key_parameter": "apikey",
+              "api_path": "/api",
+              "base_url": "https://drunkenslug.com",
+              "max_pages": "30",
+              "page_size": "100",
+              "profile_id": "drunken-slug",
+              "request_interval_ms": "2000",
+              "retry_default_delay_ms": "1000",
+              "retry_max_attempts": "1",
+              "retry_max_delay_ms": "300000",
+              "retry_total_budget_ms": "0"
+            },
+            "label": "DrunkenSlug",
+            "value": "drunken-slug"
+          },
+          {
+            "config_overrides": {
+              "api_key_parameter": "apikey",
+              "api_path": "/api",
+              "base_url": "https://www.gingadaddy.com",
+              "max_pages": "30",
+              "page_size": "100",
+              "profile_id": "gingadaddy",
+              "request_interval_ms": "500",
+              "retry_default_delay_ms": "1000",
+              "retry_max_attempts": "1",
+              "retry_max_delay_ms": "300000",
+              "retry_total_budget_ms": "0"
+            },
+            "label": "GingaDADDY",
+            "value": "gingadaddy"
+          },
+          {
+            "config_overrides": {
+              "api_key_parameter": "apikey",
+              "api_path": "/api",
+              "base_url": "https://www.miatrix.com",
+              "max_pages": "30",
+              "page_size": "100",
+              "profile_id": "miatrix",
+              "request_interval_ms": "500",
+              "retry_default_delay_ms": "1000",
+              "retry_max_attempts": "1",
+              "retry_max_delay_ms": "300000",
+              "retry_total_budget_ms": "0"
+            },
+            "label": "Miatrix",
+            "value": "miatrix"
+          },
+          {
+            "config_overrides": {
+              "api_key_parameter": "apikey",
+              "api_path": "/api",
+              "base_url": "https://newz69.keagaming.com",
+              "max_pages": "30",
+              "page_size": "100",
+              "profile_id": "newz69",
+              "request_interval_ms": "500",
+              "retry_default_delay_ms": "1000",
+              "retry_max_attempts": "1",
+              "retry_max_delay_ms": "300000",
+              "retry_total_budget_ms": "0"
+            },
+            "label": "Newz69",
+            "value": "newz69"
+          },
+          {
+            "config_overrides": {
+              "api_key_parameter": "apikey",
+              "api_path": "/api",
+              "base_url": "https://ninjacentral.co.za",
+              "max_pages": "30",
+              "page_size": "100",
+              "profile_id": "ninja-central",
+              "request_interval_ms": "500",
+              "retry_default_delay_ms": "1000",
+              "retry_max_attempts": "1",
+              "retry_max_delay_ms": "300000",
+              "retry_total_budget_ms": "0"
+            },
+            "label": "NinjaCentral",
+            "value": "ninja-central"
+          },
+          {
+            "config_overrides": {
+              "api_key_parameter": "apikey",
+              "api_path": "/api",
+              "base_url": "https://api.nzb.life",
+              "max_pages": "30",
+              "page_size": "100",
+              "profile_id": "nzb-life",
+              "request_interval_ms": "500",
+              "retry_default_delay_ms": "1000",
+              "retry_max_attempts": "1",
+              "retry_max_delay_ms": "300000",
+              "retry_total_budget_ms": "0"
+            },
+            "label": "Nzb.life",
+            "value": "nzb-life"
+          },
+          {
+            "config_overrides": {
+              "api_key_parameter": "apikey",
+              "api_path": "/api",
+              "base_url": "https://api.nzb.su",
+              "max_pages": "30",
+              "page_size": "100",
+              "profile_id": "nzb-su",
+              "request_interval_ms": "500",
+              "retry_default_delay_ms": "1000",
+              "retry_max_attempts": "1",
+              "retry_max_delay_ms": "300000",
+              "retry_total_budget_ms": "0"
+            },
+            "label": "NZB.su",
+            "value": "nzb-su"
+          },
+          {
+            "config_overrides": {
+              "api_key_parameter": "apikey",
+              "api_path": "/api",
+              "base_url": "https://nzb.cat",
+              "max_pages": "30",
+              "page_size": "100",
+              "profile_id": "nzbcat",
+              "request_interval_ms": "500",
+              "retry_default_delay_ms": "1000",
+              "retry_max_attempts": "1",
+              "retry_max_delay_ms": "300000",
+              "retry_total_budget_ms": "0"
+            },
+            "label": "NZBCat",
+            "value": "nzbcat"
+          },
+          {
+            "config_overrides": {
+              "api_key_parameter": "apikey",
+              "api_path": "/api",
+              "base_url": "https://nzbfinder.ws",
+              "max_pages": "30",
+              "page_size": "100",
+              "profile_id": "nzbfinder",
+              "request_interval_ms": "500",
+              "retry_default_delay_ms": "1000",
+              "retry_max_attempts": "1",
+              "retry_max_delay_ms": "300000",
+              "retry_total_budget_ms": "0"
+            },
+            "label": "NZBFinder",
+            "value": "nzbfinder"
+          },
+          {
+            "config_overrides": {
+              "additional_params": "extended=1",
+              "api_key_parameter": "apikey",
+              "api_path": "/api",
+              "base_url": "https://api.nzbgeek.info",
+              "max_pages": "30",
+              "page_size": "100",
+              "profile_id": "nzbgeek",
+              "request_interval_ms": "500",
+              "retry_default_delay_ms": "1000",
+              "retry_max_attempts": "1",
+              "retry_max_delay_ms": "300000",
+              "retry_total_budget_ms": "0"
+            },
+            "label": "NZBGeek",
+            "value": "nzbgeek"
+          },
+          {
+            "config_overrides": {
+              "api_key_parameter": "apikey",
+              "api_path": "/api",
+              "base_url": "https://www.nzbndx.com",
+              "max_pages": "30",
+              "page_size": "100",
+              "profile_id": "nzbndx",
+              "request_interval_ms": "500",
+              "retry_default_delay_ms": "1000",
+              "retry_max_attempts": "1",
+              "retry_max_delay_ms": "300000",
+              "retry_total_budget_ms": "0"
+            },
+            "label": "NZBNDX",
+            "value": "nzbndx"
+          },
+          {
+            "config_overrides": {
+              "api_key_parameter": "apikey",
+              "api_path": "/api",
+              "base_url": "https://www.nzbnoob.com",
+              "max_pages": "30",
+              "page_size": "100",
+              "profile_id": "nzbnoob",
+              "request_interval_ms": "500",
+              "retry_default_delay_ms": "1000",
+              "retry_max_attempts": "1",
+              "retry_max_delay_ms": "300000",
+              "retry_total_budget_ms": "0"
+            },
+            "label": "NzbNoob",
+            "value": "nzbnoob"
+          },
+          {
+            "config_overrides": {
+              "api_key_parameter": "apikey",
+              "api_path": "/api",
+              "base_url": "https://api.nzbplanet.net",
+              "max_pages": "30",
+              "page_size": "100",
+              "profile_id": "nzbplanet",
+              "request_interval_ms": "500",
+              "retry_default_delay_ms": "1000",
+              "retry_max_attempts": "1",
+              "retry_max_delay_ms": "300000",
+              "retry_total_budget_ms": "0"
+            },
+            "label": "NzbPlanet",
+            "value": "nzbplanet"
+          },
+          {
+            "config_overrides": {
+              "api_key_parameter": "apikey",
+              "api_path": "/api",
+              "base_url": "https://nzbstars.com",
+              "max_pages": "30",
+              "page_size": "100",
+              "profile_id": "nzbstars",
+              "request_interval_ms": "500",
+              "retry_default_delay_ms": "1000",
+              "retry_max_attempts": "1",
+              "retry_max_delay_ms": "300000",
+              "retry_total_budget_ms": "0"
+            },
+            "label": "NZBStars",
+            "value": "nzbstars"
+          },
+          {
+            "config_overrides": {
+              "api_key_parameter": "apikey",
+              "api_path": "/api",
+              "base_url": "https://simplynzbs.com",
+              "max_pages": "30",
+              "page_size": "100",
+              "profile_id": "simplynzbs",
+              "request_interval_ms": "500",
+              "retry_default_delay_ms": "1000",
+              "retry_max_attempts": "1",
+              "retry_max_delay_ms": "300000",
+              "retry_total_budget_ms": "0"
+            },
+            "label": "SimplyNZBs",
+            "value": "simplynzbs"
+          },
+          {
+            "config_overrides": {
+              "api_key_parameter": "apikey",
+              "api_path": "/api/v1/api",
+              "base_url": "https://www.tabula-rasa.pw",
+              "max_pages": "30",
+              "page_size": "100",
+              "profile_id": "tabula-rasa",
+              "request_interval_ms": "500",
+              "retry_default_delay_ms": "1000",
+              "retry_max_attempts": "1",
+              "retry_max_delay_ms": "300000",
+              "retry_total_budget_ms": "0"
+            },
+            "label": "Tabula Rasa",
+            "value": "tabula-rasa"
+          },
+          {
+            "config_overrides": {
+              "api_key_parameter": "apikey",
+              "api_path": "/api",
+              "base_url": "https://www.usenet-crawler.com",
+              "max_pages": "30",
+              "page_size": "100",
+              "profile_id": "usenet-crawler",
+              "request_interval_ms": "500",
+              "retry_default_delay_ms": "1000",
+              "retry_max_attempts": "1",
+              "retry_max_delay_ms": "300000",
+              "retry_total_budget_ms": "0"
+            },
+            "label": "Usenet Crawler",
+            "value": "usenet-crawler"
+          }
+        ],
+        "required": false,
+        "value_source": "user"
+      },
+      {
+        "advanced": false,
+        "field_type": "string",
+        "help_text": "Required for Custom; known providers use their bundled API endpoint unless overridden.",
+        "key": "base_url",
+        "label": "Base URL",
+        "required": false,
+        "role": "connection_url",
+        "value_source": "user"
+      },
+      {
+        "advanced": false,
+        "field_type": "password",
+        "help_text": "Indexer API key",
+        "key": "api_key",
+        "label": "API Key",
+        "required": false,
+        "required_when": {
+          "key": "profile_id",
+          "op": "not_in",
+          "values": [
+            "",
+            "custom"
+          ]
+        },
+        "value_source": "user"
+      },
+      {
+        "advanced": true,
+        "default_value": "/api",
+        "field_type": "string",
+        "help_text": "API endpoint path (e.g. /api, /api/v1/api, /nabapi)",
+        "key": "api_path",
+        "label": "API Path",
+        "required": false,
+        "value_source": "user"
+      },
+      {
+        "advanced": true,
+        "field_type": "string",
+        "help_text": "Extra query parameters appended to every request (e.g. &dl=1&attrs=poster)",
+        "key": "additional_params",
+        "label": "Additional Parameters",
+        "required": false,
+        "value_source": "user"
+      },
+      {
+        "advanced": true,
+        "default_value": "500",
+        "field_type": "number",
+        "help_text": "Minimum delay between upstream request starts; defaults to 2000 ms.",
+        "key": "request_interval_ms",
+        "label": "Request Interval (ms)",
+        "required": false,
+        "value_source": "user"
+      }
+    ],
+    "kind": "indexer",
+    "provider_aliases": [
+      "nzbgeek",
+      "dognzb"
+    ],
+    "provider_profiles": [
+      {
+        "display_name": "abNZB",
+        "provenance_url": "https://github.com/Prowlarr/Prowlarr/blob/30342639a89e76cfd2179e1346f967a4356d1121/src/NzbDrone.Core/Indexers/Definitions/Newznab/Newznab.cs",
+        "reviewed_on": "2026-08-28",
+        "runtime_profile": {
+          "kind": "newznab",
+          "profile": {
+            "allowed_response_formats": [
+              "xml"
+            ],
+            "api_key_parameter": "apikey",
+            "api_path": "/api",
+            "canonical_base_url": "https://abnzb.com",
+            "page_ceiling": 30,
+            "page_size": 100,
+            "profile_id": "abnzb",
+            "request_interval_ms": 500,
+            "retry_default_ms": 1000,
+            "retry_max_attempts": 1,
+            "retry_max_ms": 300000,
+            "retry_total_budget_ms": 0
+          }
+        },
+        "schema_version": 1
+      },
+      {
+        "display_name": "altHUB",
+        "provenance_url": "https://github.com/Prowlarr/Prowlarr/blob/30342639a89e76cfd2179e1346f967a4356d1121/src/NzbDrone.Core/Indexers/Definitions/Newznab/Newznab.cs",
+        "reviewed_on": "2026-08-28",
+        "runtime_profile": {
+          "kind": "newznab",
+          "profile": {
+            "allowed_response_formats": [
+              "xml"
+            ],
+            "api_key_parameter": "apikey",
+            "api_path": "/api",
+            "canonical_base_url": "https://api.althub.co.za",
+            "page_ceiling": 30,
+            "page_size": 100,
+            "profile_id": "althub",
+            "request_interval_ms": 500,
+            "retry_default_ms": 1000,
+            "retry_max_attempts": 1,
+            "retry_max_ms": 300000,
+            "retry_total_budget_ms": 0
+          }
+        },
+        "schema_version": 1
+      },
+      {
+        "display_name": "DogNZB",
+        "endpoint_aliases": [
+          {
+            "reason": "This is the web site endpoint, not the Newznab API endpoint.",
+            "status": "invalid",
+            "url": "https://dognzb.cr"
+          }
+        ],
+        "legacy_provider_type_aliases": [
+          "dognzb"
+        ],
+        "provenance_url": "https://dognzb.cr/",
+        "reviewed_on": "2026-08-28",
+        "runtime_profile": {
+          "kind": "newznab",
+          "profile": {
+            "allowed_response_formats": [
+              "xml",
+              "json"
+            ],
+            "api_key_parameter": "apikey",
+            "api_path": "/api",
+            "canonical_base_url": "https://api.dognzb.cr",
+            "default_request_parameters": {
+              "extended": "1"
+            },
+            "page_ceiling": 10,
+            "page_size": 100,
+            "profile_id": "dognzb",
+            "quirks": [
+              "normalize_attribute_names_alphanumeric",
+              "thousands_separated_integers",
+              "comma_separated_metadata_lists"
+            ],
+            "request_interval_ms": 500,
+            "response_attribute_mappings": [
+              {
+                "canonical_field": "rating",
+                "provider_names": [
+                  "rating"
+                ],
+                "value_kind": "integer"
+              },
+              {
+                "canonical_field": "genres",
+                "provider_names": [
+                  "genre"
+                ],
+                "value_kind": "comma_separated_list"
+              },
+              {
+                "canonical_field": "comments",
+                "provider_names": [
+                  "comments"
+                ],
+                "value_kind": "integer"
+              },
+              {
+                "canonical_field": "grabs",
+                "provider_names": [
+                  "grabs"
+                ],
+                "value_kind": "integer"
+              }
+            ],
+            "retry_default_ms": 1000,
+            "retry_max_attempts": 1,
+            "retry_max_ms": 300000,
+            "retry_total_budget_ms": 0,
+            "scoring_policy_ids": [
+              "dognzb_rating_bonus"
+            ]
+          }
+        },
+        "schema_version": 1
+      },
+      {
+        "display_name": "DrunkenSlug",
+        "provenance_url": "https://github.com/Prowlarr/Prowlarr/blob/30342639a89e76cfd2179e1346f967a4356d1121/src/NzbDrone.Core/Indexers/Definitions/Newznab/Newznab.cs",
+        "reviewed_on": "2026-08-28",
+        "runtime_profile": {
+          "kind": "newznab",
+          "profile": {
+            "allowed_response_formats": [
+              "xml"
+            ],
+            "api_key_parameter": "apikey",
+            "api_path": "/api",
+            "canonical_base_url": "https://drunkenslug.com",
+            "page_ceiling": 30,
+            "page_size": 100,
+            "profile_id": "drunken-slug",
+            "request_interval_ms": 2000,
+            "retry_default_ms": 1000,
+            "retry_max_attempts": 1,
+            "retry_max_ms": 300000,
+            "retry_total_budget_ms": 0
+          }
+        },
+        "schema_version": 1
+      },
+      {
+        "display_name": "GingaDADDY",
+        "provenance_url": "https://github.com/Prowlarr/Prowlarr/blob/30342639a89e76cfd2179e1346f967a4356d1121/src/NzbDrone.Core/Indexers/Definitions/Newznab/Newznab.cs",
+        "reviewed_on": "2026-08-28",
+        "runtime_profile": {
+          "kind": "newznab",
+          "profile": {
+            "allowed_response_formats": [
+              "xml"
+            ],
+            "api_key_parameter": "apikey",
+            "api_path": "/api",
+            "canonical_base_url": "https://www.gingadaddy.com",
+            "page_ceiling": 30,
+            "page_size": 100,
+            "profile_id": "gingadaddy",
+            "request_interval_ms": 500,
+            "retry_default_ms": 1000,
+            "retry_max_attempts": 1,
+            "retry_max_ms": 300000,
+            "retry_total_budget_ms": 0
+          }
+        },
+        "schema_version": 1
+      },
+      {
+        "display_name": "Miatrix",
+        "provenance_url": "https://github.com/Prowlarr/Prowlarr/blob/30342639a89e76cfd2179e1346f967a4356d1121/src/NzbDrone.Core/Indexers/Definitions/Newznab/Newznab.cs",
+        "reviewed_on": "2026-08-28",
+        "runtime_profile": {
+          "kind": "newznab",
+          "profile": {
+            "allowed_response_formats": [
+              "xml"
+            ],
+            "api_key_parameter": "apikey",
+            "api_path": "/api",
+            "canonical_base_url": "https://www.miatrix.com",
+            "page_ceiling": 30,
+            "page_size": 100,
+            "profile_id": "miatrix",
+            "request_interval_ms": 500,
+            "retry_default_ms": 1000,
+            "retry_max_attempts": 1,
+            "retry_max_ms": 300000,
+            "retry_total_budget_ms": 0
+          }
+        },
+        "schema_version": 1
+      },
+      {
+        "display_name": "Newz69",
+        "provenance_url": "https://github.com/Prowlarr/Prowlarr/blob/30342639a89e76cfd2179e1346f967a4356d1121/src/NzbDrone.Core/Indexers/Definitions/Newznab/Newznab.cs",
+        "reviewed_on": "2026-08-28",
+        "runtime_profile": {
+          "kind": "newznab",
+          "profile": {
+            "allowed_response_formats": [
+              "xml"
+            ],
+            "api_key_parameter": "apikey",
+            "api_path": "/api",
+            "canonical_base_url": "https://newz69.keagaming.com",
+            "page_ceiling": 30,
+            "page_size": 100,
+            "profile_id": "newz69",
+            "request_interval_ms": 500,
+            "retry_default_ms": 1000,
+            "retry_max_attempts": 1,
+            "retry_max_ms": 300000,
+            "retry_total_budget_ms": 0
+          }
+        },
+        "schema_version": 1
+      },
+      {
+        "display_name": "NinjaCentral",
+        "provenance_url": "https://github.com/Prowlarr/Prowlarr/blob/30342639a89e76cfd2179e1346f967a4356d1121/src/NzbDrone.Core/Indexers/Definitions/Newznab/Newznab.cs",
+        "reviewed_on": "2026-08-28",
+        "runtime_profile": {
+          "kind": "newznab",
+          "profile": {
+            "allowed_response_formats": [
+              "xml"
+            ],
+            "api_key_parameter": "apikey",
+            "api_path": "/api",
+            "canonical_base_url": "https://ninjacentral.co.za",
+            "page_ceiling": 30,
+            "page_size": 100,
+            "profile_id": "ninja-central",
+            "request_interval_ms": 500,
+            "retry_default_ms": 1000,
+            "retry_max_attempts": 1,
+            "retry_max_ms": 300000,
+            "retry_total_budget_ms": 0
+          }
+        },
+        "schema_version": 1
+      },
+      {
+        "display_name": "Nzb.life",
+        "provenance_url": "https://github.com/Prowlarr/Prowlarr/blob/30342639a89e76cfd2179e1346f967a4356d1121/src/NzbDrone.Core/Indexers/Definitions/Newznab/Newznab.cs",
+        "reviewed_on": "2026-08-28",
+        "runtime_profile": {
+          "kind": "newznab",
+          "profile": {
+            "allowed_response_formats": [
+              "xml"
+            ],
+            "api_key_parameter": "apikey",
+            "api_path": "/api",
+            "canonical_base_url": "https://api.nzb.life",
+            "page_ceiling": 30,
+            "page_size": 100,
+            "profile_id": "nzb-life",
+            "request_interval_ms": 500,
+            "retry_default_ms": 1000,
+            "retry_max_attempts": 1,
+            "retry_max_ms": 300000,
+            "retry_total_budget_ms": 0
+          }
+        },
+        "schema_version": 1
+      },
+      {
+        "display_name": "NZB.su",
+        "provenance_url": "https://github.com/Radarr/Radarr/blob/c3f0654984994145deeb6bfbdd77654653fd2224/src/NzbDrone.Core/Indexers/Newznab/Newznab.cs",
+        "reviewed_on": "2026-08-28",
+        "runtime_profile": {
+          "kind": "newznab",
+          "profile": {
+            "allowed_response_formats": [
+              "xml"
+            ],
+            "api_key_parameter": "apikey",
+            "api_path": "/api",
+            "canonical_base_url": "https://api.nzb.su",
+            "page_ceiling": 30,
+            "page_size": 100,
+            "profile_id": "nzb-su",
+            "request_interval_ms": 500,
+            "retry_default_ms": 1000,
+            "retry_max_attempts": 1,
+            "retry_max_ms": 300000,
+            "retry_total_budget_ms": 0
+          }
+        },
+        "schema_version": 1
+      },
+      {
+        "display_name": "NZBCat",
+        "provenance_url": "https://github.com/Prowlarr/Prowlarr/blob/30342639a89e76cfd2179e1346f967a4356d1121/src/NzbDrone.Core/Indexers/Definitions/Newznab/Newznab.cs",
+        "reviewed_on": "2026-08-28",
+        "runtime_profile": {
+          "kind": "newznab",
+          "profile": {
+            "allowed_response_formats": [
+              "xml"
+            ],
+            "api_key_parameter": "apikey",
+            "api_path": "/api",
+            "canonical_base_url": "https://nzb.cat",
+            "page_ceiling": 30,
+            "page_size": 100,
+            "profile_id": "nzbcat",
+            "request_interval_ms": 500,
+            "retry_default_ms": 1000,
+            "retry_max_attempts": 1,
+            "retry_max_ms": 300000,
+            "retry_total_budget_ms": 0
+          }
+        },
+        "schema_version": 1
+      },
+      {
+        "display_name": "NZBFinder",
+        "provenance_url": "https://github.com/Prowlarr/Prowlarr/blob/30342639a89e76cfd2179e1346f967a4356d1121/src/NzbDrone.Core/Indexers/Definitions/Newznab/Newznab.cs",
+        "reviewed_on": "2026-08-28",
+        "runtime_profile": {
+          "kind": "newznab",
+          "profile": {
+            "allowed_response_formats": [
+              "xml"
+            ],
+            "api_key_parameter": "apikey",
+            "api_path": "/api",
+            "canonical_base_url": "https://nzbfinder.ws",
+            "page_ceiling": 30,
+            "page_size": 100,
+            "profile_id": "nzbfinder",
+            "request_interval_ms": 500,
+            "retry_default_ms": 1000,
+            "retry_max_attempts": 1,
+            "retry_max_ms": 300000,
+            "retry_total_budget_ms": 0
+          }
+        },
+        "schema_version": 1
+      },
+      {
+        "display_name": "NZBGeek",
+        "endpoint_aliases": [
+          {
+            "reason": "This is the web site endpoint, not the Newznab API endpoint.",
+            "status": "invalid",
+            "url": "https://nzbgeek.info"
+          }
+        ],
+        "legacy_provider_type_aliases": [
+          "nzbgeek"
+        ],
+        "provenance_url": "https://nzbgeek.info/",
+        "reviewed_on": "2026-08-28",
+        "runtime_profile": {
+          "kind": "newznab",
+          "profile": {
+            "allowed_response_formats": [
+              "xml",
+              "json"
+            ],
+            "api_key_parameter": "apikey",
+            "api_path": "/api",
+            "canonical_base_url": "https://api.nzbgeek.info",
+            "default_request_parameters": {
+              "extended": "1"
+            },
+            "page_ceiling": 30,
+            "page_size": 100,
+            "profile_id": "nzbgeek",
+            "quirks": [
+              "normalize_attribute_names_alphanumeric",
+              "thousands_separated_integers",
+              "dash_separated_metadata_lists",
+              "password_metadata_markers"
+            ],
+            "request_interval_ms": 500,
+            "response_attribute_mappings": [
+              {
+                "canonical_field": "thumbs_up",
+                "provider_names": [
+                  "thumbs_up",
+                  "thumbup"
+                ],
+                "value_kind": "integer"
+              },
+              {
+                "canonical_field": "thumbs_down",
+                "provider_names": [
+                  "thumbs_down",
+                  "thumbdown"
+                ],
+                "value_kind": "integer"
+              },
+              {
+                "canonical_field": "languages",
+                "provider_names": [
+                  "language"
+                ],
+                "value_kind": "dash_separated_list"
+              },
+              {
+                "canonical_field": "subtitles",
+                "provider_names": [
+                  "subs"
+                ],
+                "value_kind": "dash_separated_list"
+              },
+              {
+                "canonical_field": "grabs",
+                "provider_names": [
+                  "grabs"
+                ],
+                "value_kind": "integer"
+              },
+              {
+                "canonical_field": "password",
+                "provider_names": [
+                  "password"
+                ],
+                "value_kind": "password_metadata"
+              }
+            ],
+            "retry_default_ms": 1000,
+            "retry_max_attempts": 1,
+            "retry_max_ms": 300000,
+            "retry_total_budget_ms": 0,
+            "scoring_policy_ids": [
+              "nzbgeek_vote_penalty"
+            ]
+          }
+        },
+        "schema_version": 1
+      },
+      {
+        "display_name": "NZBNDX",
+        "provenance_url": "https://github.com/Prowlarr/Prowlarr/blob/30342639a89e76cfd2179e1346f967a4356d1121/src/NzbDrone.Core/Indexers/Definitions/Newznab/Newznab.cs",
+        "reviewed_on": "2026-08-28",
+        "runtime_profile": {
+          "kind": "newznab",
+          "profile": {
+            "allowed_response_formats": [
+              "xml"
+            ],
+            "api_key_parameter": "apikey",
+            "api_path": "/api",
+            "canonical_base_url": "https://www.nzbndx.com",
+            "page_ceiling": 30,
+            "page_size": 100,
+            "profile_id": "nzbndx",
+            "request_interval_ms": 500,
+            "retry_default_ms": 1000,
+            "retry_max_attempts": 1,
+            "retry_max_ms": 300000,
+            "retry_total_budget_ms": 0
+          }
+        },
+        "schema_version": 1
+      },
+      {
+        "display_name": "NzbNoob",
+        "provenance_url": "https://github.com/Prowlarr/Prowlarr/blob/30342639a89e76cfd2179e1346f967a4356d1121/src/NzbDrone.Core/Indexers/Definitions/Newznab/Newznab.cs",
+        "reviewed_on": "2026-08-28",
+        "runtime_profile": {
+          "kind": "newznab",
+          "profile": {
+            "allowed_response_formats": [
+              "xml"
+            ],
+            "api_key_parameter": "apikey",
+            "api_path": "/api",
+            "canonical_base_url": "https://www.nzbnoob.com",
+            "page_ceiling": 30,
+            "page_size": 100,
+            "profile_id": "nzbnoob",
+            "request_interval_ms": 500,
+            "retry_default_ms": 1000,
+            "retry_max_attempts": 1,
+            "retry_max_ms": 300000,
+            "retry_total_budget_ms": 0
+          }
+        },
+        "schema_version": 1
+      },
+      {
+        "display_name": "NzbPlanet",
+        "provenance_url": "https://github.com/Prowlarr/Prowlarr/blob/30342639a89e76cfd2179e1346f967a4356d1121/src/NzbDrone.Core/Indexers/Definitions/Newznab/Newznab.cs",
+        "reviewed_on": "2026-08-28",
+        "runtime_profile": {
+          "kind": "newznab",
+          "profile": {
+            "allowed_response_formats": [
+              "xml"
+            ],
+            "api_key_parameter": "apikey",
+            "api_path": "/api",
+            "canonical_base_url": "https://api.nzbplanet.net",
+            "page_ceiling": 30,
+            "page_size": 100,
+            "profile_id": "nzbplanet",
+            "request_interval_ms": 500,
+            "retry_default_ms": 1000,
+            "retry_max_attempts": 1,
+            "retry_max_ms": 300000,
+            "retry_total_budget_ms": 0
+          }
+        },
+        "schema_version": 1
+      },
+      {
+        "display_name": "NZBStars",
+        "provenance_url": "https://github.com/Prowlarr/Prowlarr/blob/30342639a89e76cfd2179e1346f967a4356d1121/src/NzbDrone.Core/Indexers/Definitions/Newznab/Newznab.cs",
+        "reviewed_on": "2026-08-28",
+        "runtime_profile": {
+          "kind": "newznab",
+          "profile": {
+            "allowed_response_formats": [
+              "xml"
+            ],
+            "api_key_parameter": "apikey",
+            "api_path": "/api",
+            "canonical_base_url": "https://nzbstars.com",
+            "page_ceiling": 30,
+            "page_size": 100,
+            "profile_id": "nzbstars",
+            "request_interval_ms": 500,
+            "retry_default_ms": 1000,
+            "retry_max_attempts": 1,
+            "retry_max_ms": 300000,
+            "retry_total_budget_ms": 0
+          }
+        },
+        "schema_version": 1
+      },
+      {
+        "display_name": "SimplyNZBs",
+        "provenance_url": "https://github.com/Sonarr/Sonarr/blob/022f69e14bc333588bc775b9cab98f5e8f12df0c/src/NzbDrone.Core/Indexers/Newznab/Newznab.cs",
+        "reviewed_on": "2026-08-28",
+        "runtime_profile": {
+          "kind": "newznab",
+          "profile": {
+            "allowed_response_formats": [
+              "xml"
+            ],
+            "api_key_parameter": "apikey",
+            "api_path": "/api",
+            "canonical_base_url": "https://simplynzbs.com",
+            "page_ceiling": 30,
+            "page_size": 100,
+            "profile_id": "simplynzbs",
+            "request_interval_ms": 500,
+            "retry_default_ms": 1000,
+            "retry_max_attempts": 1,
+            "retry_max_ms": 300000,
+            "retry_total_budget_ms": 0
+          }
+        },
+        "schema_version": 1
+      },
+      {
+        "display_name": "Tabula Rasa",
+        "provenance_url": "https://github.com/Prowlarr/Prowlarr/blob/30342639a89e76cfd2179e1346f967a4356d1121/src/NzbDrone.Core/Indexers/Definitions/Newznab/Newznab.cs",
+        "reviewed_on": "2026-08-28",
+        "runtime_profile": {
+          "kind": "newznab",
+          "profile": {
+            "allowed_response_formats": [
+              "xml"
+            ],
+            "api_key_parameter": "apikey",
+            "api_path": "/api/v1/api",
+            "canonical_base_url": "https://www.tabula-rasa.pw",
+            "page_ceiling": 30,
+            "page_size": 100,
+            "profile_id": "tabula-rasa",
+            "request_interval_ms": 500,
+            "retry_default_ms": 1000,
+            "retry_max_attempts": 1,
+            "retry_max_ms": 300000,
+            "retry_total_budget_ms": 0
+          }
+        },
+        "schema_version": 1
+      },
+      {
+        "display_name": "Usenet Crawler",
+        "provenance_url": "https://github.com/Radarr/Radarr/blob/c3f0654984994145deeb6bfbdd77654653fd2224/src/NzbDrone.Core/Indexers/Newznab/Newznab.cs",
+        "reviewed_on": "2026-08-28",
+        "runtime_profile": {
+          "kind": "newznab",
+          "profile": {
+            "allowed_response_formats": [
+              "xml"
+            ],
+            "api_key_parameter": "apikey",
+            "api_path": "/api",
+            "canonical_base_url": "https://www.usenet-crawler.com",
+            "page_ceiling": 30,
+            "page_size": 100,
+            "profile_id": "usenet-crawler",
+            "request_interval_ms": 500,
+            "retry_default_ms": 1000,
+            "retry_max_attempts": 1,
+            "retry_max_ms": 300000,
+            "retry_total_budget_ms": 0
+          }
+        },
+        "schema_version": 1
+      }
+    ],
+    "provider_type": "newznab",
+    "scoring_policies": [
+      {
+        "name": "nzbgeek_vote_penalty",
+        "rego_source": "package scryer.rules.user.plugin_nzbgeek_vote_penalty\nimport rego.v1\n\nscore_entry[\"nzbgeek_thumbs_down\"] := penalty if {\n    input.release.extra.newznab_profile_id == \"nzbgeek\"\n    td := input.release.extra.thumbs_down\n    td > 5\n    extra := min([td - 5, 10])\n    penalty := -2400 - (extra * 300)\n}\n"
+      },
+      {
+        "name": "dognzb_rating_bonus",
+        "rego_source": "package scryer.rules.user.plugin_dognzb_rating_bonus\nimport rego.v1\n\nscore_entry[\"dognzb_high_rating\"] := 150 if {\n    input.release.extra.newznab_profile_id == \"dognzb\"\n    input.release.extra.rating >= 80\n}\n\nscore_entry[\"dognzb_mid_rating\"] := 50 if {\n    input.release.extra.newznab_profile_id == \"dognzb\"\n    input.release.extra.rating >= 60\n    input.release.extra.rating < 80\n}\n"
+      },
+      {
+        "name": "indexer_language_confirmed",
+        "rego_source": "package scryer.rules.user.plugin_indexer_language_confirmed\nimport rego.v1\n\nscore_entry[\"indexer_language_confirmed\"] := 80 if {\n    count(input.profile.required_audio_languages) > 0\n    reported := {lower(lang) | some lang in input.release.indexer_languages}\n    every lang in input.profile.required_audio_languages {\n        lower(lang) in reported\n    }\n}\n"
+      }
+    ],
+    "search_semantics_version": 3,
+    "source_kind": "usenet",
+    "strategy_plan": {
+      "max_parallel_strategies": 4,
+      "version": 1
+    }
+  },
+  "sdk_constraint": ">=3.20.0, <4.0.0",
+  "sdk_version": "3.20.0",
+  "version": "3.2.3"
+}

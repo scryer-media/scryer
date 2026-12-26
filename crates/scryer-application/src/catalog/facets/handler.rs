@@ -2,6 +2,7 @@ use async_trait::async_trait;
 use chrono::Utc;
 use scryer_domain::{ExternalId, MediaFacet};
 
+use crate::catalog::facets::definition::{FacetDefinition, facet_definition};
 use crate::{
     AnimeMapping, AnimeMovie, AppResult, DiscoveryTitle, EpisodeMetadata, MetadataFieldUpdate,
     MetadataGateway, MovieMetadata, SeasonMetadata, SeriesMetadata, TitleMetadataUpdate,
@@ -57,22 +58,11 @@ pub struct RenameFacetSettings {
 }
 
 pub fn rename_facet_settings(facet: &MediaFacet) -> RenameFacetSettings {
-    match facet {
-        MediaFacet::Movie => RenameFacetSettings {
-            scope_id: "movie",
-            collision_policy_key: "rename.collision_policy.movie.global",
-            missing_metadata_policy_key: "rename.missing_metadata_policy.movie.global",
-        },
-        MediaFacet::Series => RenameFacetSettings {
-            scope_id: "series",
-            collision_policy_key: "rename.collision_policy.series.global",
-            missing_metadata_policy_key: "rename.missing_metadata_policy.series.global",
-        },
-        MediaFacet::Anime => RenameFacetSettings {
-            scope_id: "anime",
-            collision_policy_key: "rename.collision_policy.anime.global",
-            missing_metadata_policy_key: "rename.missing_metadata_policy.anime.global",
-        },
+    let definition = facet_definition(facet);
+    RenameFacetSettings {
+        scope_id: definition.id,
+        collision_policy_key: definition.settings.rename_collision_policy_key,
+        missing_metadata_policy_key: definition.settings.rename_missing_metadata_policy_key,
     }
 }
 
@@ -139,7 +129,7 @@ fn primary_anime_mapping_extra_external_ids(anime_mappings: &[AnimeMapping]) -> 
     external_ids
 }
 
-const ANIME_KIND: &str = "anime";
+const ANIME_KIND: &str = scryer_domain::ExternalId::ANIME_KIND;
 
 /// The entity kind an anime mapping's shared (TVDB/TMDB/IMDb/Trakt) ids name,
 /// or `None` when the mapping does not say.
@@ -246,6 +236,7 @@ pub fn movie_to_hydration_result(movie: MovieMetadata, language: &str) -> Hydrat
         movie_release_dates: movie.movie_release_dates,
         ratings: Some(movie.ratings),
         content_ratings: Some(movie.content_ratings),
+        production_companies: Some(movie.production_companies),
         awards: Some(movie.awards),
         credits: Some(movie.credits),
         artworks: Some(movie.artworks),
@@ -413,27 +404,41 @@ pub trait FacetHandler: Send + Sync {
     /// The domain enum variant this handler covers.
     fn facet(&self) -> MediaFacet;
 
+    /// What the facet is and what it supports.
+    fn definition(&self) -> &'static FacetDefinition {
+        facet_definition(&self.facet())
+    }
+
     /// String ID used in settings keys, database columns, audit logs.
     /// e.g. "movie", "series", "anime"
-    fn facet_id(&self) -> &str;
+    fn facet_id(&self) -> &str {
+        self.definition().id
+    }
 
     /// Download client category string.
-    fn download_category(&self) -> &str;
+    fn download_category(&self) -> &str {
+        self.definition().download_category
+    }
 
     /// Settings key for the library root path (e.g. "movies.path").
-    fn library_path_key(&self) -> &str;
+    fn library_path_key(&self) -> &str {
+        self.definition().settings.library_path_key
+    }
 
     /// Settings key for the root folders JSON array (e.g. "movies.root_folders").
-    fn root_folders_key(&self) -> &str;
-
-    /// Default library root path.
-    fn default_library_path(&self) -> &str;
+    fn root_folders_key(&self) -> &str {
+        self.definition().settings.root_folders_key
+    }
 
     /// Whether this facet has episode-level structure.
-    fn has_episodes(&self) -> bool;
+    fn has_episodes(&self) -> bool {
+        self.definition().has_episodes
+    }
 
     /// Indexer search category (e.g. "movie", "series", "anime").
-    fn search_category(&self) -> &str;
+    fn search_category(&self) -> &str {
+        self.definition().search_category
+    }
 
     /// Hydrate a title's metadata by calling the metadata gateway.
     async fn hydrate_metadata(
@@ -454,7 +459,7 @@ pub trait FacetHandler: Send + Sync {
     ) -> AppResult<HydrationResult> {
         let _ = (gateway, series_ref, language);
         Err(crate::AppError::validation_refused(
-            crate::error_reasons::catalog::TITLES_NO_SERIES_METADATA,
+            crate::CatalogReason::TitlesNoSeriesMetadata,
             format!("{} titles have no series metadata", self.facet_id()),
         ))
     }
@@ -823,6 +828,7 @@ mod tests {
             anidb_id: None,
             canonical_tags: vec![],
             studio: String::new(),
+            production_companies: Vec::new(),
             tmdb_release_date: None,
             ratings: Default::default(),
             credits,

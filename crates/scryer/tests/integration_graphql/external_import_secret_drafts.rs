@@ -1,5 +1,5 @@
 use super::*;
-use async_graphql::Variables;
+use graphql_turbo::Variables;
 
 async fn schema_exec_with_variables(
     ctx: &TestContext,
@@ -7,7 +7,7 @@ async fn schema_exec_with_variables(
     variables: Value,
     user: &User,
 ) -> Value {
-    let req = async_graphql::Request::new(query)
+    let req = graphql_turbo::Request::new(query)
         .variables(Variables::from_json(variables))
         .data(user.clone());
     let resp = ctx.schema.execute(req).await;
@@ -65,21 +65,24 @@ fn empty_secret_draft_input() -> Value {
 
 async fn create_admin(ctx: &TestContext, username: &str) -> User {
     ctx.users
-        .create(User::new_admin(username))
+        .create(User::new_admin(username), Default::default())
         .await
         .expect("test admin should create")
 }
 
 async fn create_denied_user(ctx: &TestContext, username: &str) -> User {
     ctx.users
-        .create(User {
-            id: Id::new().0,
-            username: username.to_string(),
-            password_hash: None,
-            password_change_required: false,
-            account_kind: Default::default(),
-            authorization: UserAuthorization::default(),
-        })
+        .create(
+            User {
+                id: Id::new().0,
+                username: username.to_string(),
+                password_hash: None,
+                password_change_required: false,
+                account_kind: Default::default(),
+                authorization: UserAuthorization::default(),
+            },
+            Default::default(),
+        )
         .await
         .expect("denied user should create")
 }

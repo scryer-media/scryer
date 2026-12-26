@@ -800,6 +800,8 @@ fn synthetic_indexer_config(
         max_queries_per_minute: None,
         max_requests_per_month: None,
         max_grabs_per_month: None,
+        max_requests_per_day: None,
+        max_grabs_per_day: None,
         disabled_until: None,
         is_enabled,
         enable_interactive_search,
@@ -1253,4 +1255,30 @@ fn an_indexer_reason_does_not_depend_on_which_query_finishes_first() {
     })
     .expect("an upstream failure falls short");
     assert!(!failed.answered_when_rows_delivered());
+}
+
+#[test]
+fn a_failed_search_reports_the_first_failure_unless_a_later_one_names_a_delay() {
+    let outright = |text: &str| AppError::Repository(text.to_string());
+    let deferral = |seconds| {
+        AppError::temporary_unavailable(
+            format!("wait {seconds}"),
+            Some(std::time::Duration::from_secs(seconds)),
+        )
+    };
+    let reported = |failures: Vec<AppError>| {
+        failures
+            .into_iter()
+            .fold(None, |kept, next| Some(failure_to_report(kept, next)))
+            .expect("at least one failure")
+            .to_string()
+    };
+
+    assert_eq!(
+        reported(vec![outright("first"), outright("second")]),
+        "repository: first"
+    );
+    assert_eq!(reported(vec![outright("first"), deferral(20)]), "wait 20");
+    assert_eq!(reported(vec![deferral(20), outright("second")]), "wait 20");
+    assert_eq!(reported(vec![deferral(20), deferral(10)]), "wait 20");
 }

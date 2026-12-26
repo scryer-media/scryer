@@ -19,6 +19,8 @@ use std::process::{Child, Command, ExitStatus};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use crate::control::{ServerControl, WorkerRestartError};
+use crate::tray_control::LocalWorkerActivity;
 use scryer_application::disk::{
     Access, Disk, EntryKind, Open, Parents, PathReading, Removal, Remove,
 };
@@ -105,6 +107,13 @@ fn server_arguments(profile: &Path, log_file: &Path, port: u16) -> Vec<std::ffi:
     ]
 }
 
+/// The menu item that restarts the server's own transcode worker, and what the
+/// user is asked first while a transcode runs on it.
+pub(crate) const RESTART_WORKER_LABEL: &str = "Restart Transcode Worker";
+pub(crate) const RESTART_WORKER_QUESTION: &str = "Restart the transcode worker?";
+pub(crate) const RESTART_WORKER_WARNING: &str =
+    "A transcode is running. It goes back to the queue and starts over from the beginning.";
+
 /// The origin the app window is allowed to stay inside.
 ///
 /// The wrapper owns the loopback listener and root base path.
@@ -125,7 +134,7 @@ fn restore_processing_active(profile: &Path, owner_is_live_server: impl Fn(u32) 
     let Ok(bytes) = Disk::process().read_blocking(&profile.join("restore-job.json")) else {
         return false;
     };
-    let Ok(record) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+    let Ok(record) = scryer_codec::json::from_slice::<serde_json::Value>(&bytes) else {
         return false;
     };
     let active = matches!(
@@ -468,7 +477,7 @@ pub(crate) fn popover_content_from_health(body: &str) -> Option<PopoverContent> 
         total: u64,
     }
 
-    let health: Health = serde_json::from_str(body).ok()?;
+    let health: Health = scryer_codec::json::from_str(body).ok()?;
     match health.status.as_str() {
         "ok" if health.ready => Some(PopoverContent {
             status: Some("Running".to_string()),
@@ -711,6 +720,9 @@ pub(crate) struct ServerSupervisor {
     profile_dir: PathBuf,
     port: u16,
     server: Option<Child>,
+    /// The channel to `server`. `None` when it could not be made; an adopted
+    /// server has none either.
+    control: Option<ServerControl>,
     /// The kill-on-close job every server this wrapper starts is placed in, so
     /// a wrapper that dies without stopping its server (killed from Task
     /// Manager, crashed, or ended by a frozen installer) cannot leave an
@@ -732,6 +744,7 @@ impl ServerSupervisor {
             profile_dir,
             port,
             server: None,
+            control: None,
             #[cfg(windows)]
             job: None,
             log_offset: 0,
@@ -832,6 +845,9 @@ impl ServerSupervisor {
             .env("SCRYER_TRAY_SUPERVISED", "1");
         configure_server_console(&mut command, &self.logs_dir())?;
         configure_server_command(&mut command);
+        // A server that cannot be sent commands still runs, and the menu then
+        // offers none.
+        let (control, server_ends) = ServerControl::attach(&mut command).ok().unzip();
         let child = command.spawn().map_err(|error| {
             format!(
                 "failed to start Scryer from {}: {error}",
@@ -840,7 +856,10 @@ impl ServerSupervisor {
         })?;
         #[cfg(windows)]
         self.place_in_job(&child);
+        // Only the server holds its ends from here, so they close with it.
+        drop((command, server_ends));
         self.server = Some(child);
+        self.control = control;
         Ok(())
     }
 
@@ -919,6 +938,24 @@ impl ServerSupervisor {
         self.stop()?;
         self.start()?;
         self.wait_until_ready()
+    }
+
+    /// Whether the server this wrapper started keeps a transcode worker of its
+    /// own, and whether a job runs on it.
+    pub(crate) fn local_worker_activity(&mut self) -> LocalWorkerActivity {
+        match (self.control.as_mut(), self.server.as_mut()) {
+            (Some(control), Some(server)) => control.local_worker_activity(server),
+            _ => LocalWorkerActivity::Absent,
+        }
+    }
+
+    /// Have the server restart its own transcode worker. What the worker was
+    /// running goes back to the queue and starts over.
+    pub(crate) fn restart_local_worker(&mut self) -> Result<(), WorkerRestartError> {
+        match (self.control.as_mut(), self.server.as_mut()) {
+            (Some(control), Some(server)) => control.restart_local_worker(server),
+            _ => Err(WorkerRestartError::NoServer),
+        }
     }
 
     /// Wait for the server to answer. An owned server that exits first is
@@ -1082,7 +1119,7 @@ fn logged_error_message(line: &str) -> Option<String> {
 
 /// `{"timestamp":…,"level":"ERROR","target":"scryer","fields":{"message":"…"}}`
 fn json_logged_error_message(line: &str) -> Option<String> {
-    let record: serde_json::Value = serde_json::from_str(line.trim()).ok()?;
+    let record: serde_json::Value = scryer_codec::json::from_str(line.trim()).ok()?;
     if record.get("level")?.as_str()? != "ERROR" {
         return None;
     }

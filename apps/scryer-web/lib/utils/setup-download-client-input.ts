@@ -7,10 +7,14 @@ import { buildDownloadClientConnectionTestInput } from "./settings-mutation-inpu
 export function setupDownloadClientCreateInput(
   draft: DownloadClientDraft,
   fields: ConfigFieldDef[],
+  hostless?: boolean,
 ) {
   const { name, clientType, config } = buildDownloadClientSaveFields(
     draft,
     fields,
+    undefined,
+    undefined,
+    hostless,
   );
   return { name, clientType, config, isEnabled: true };
 }
@@ -20,7 +24,14 @@ export function setupDownloadClientCreateInput(
 export function setupDownloadClientTestInput(
   draft: DownloadClientDraft,
   fields: ConfigFieldDef[],
+  hostless?: boolean,
 ) {
-  const { clientType, config } = buildDownloadClientSaveFields(draft, fields);
+  const { clientType, config } = buildDownloadClientSaveFields(
+    draft,
+    fields,
+    undefined,
+    undefined,
+    hostless,
+  );
   return buildDownloadClientConnectionTestInput(null, clientType, config);
 }

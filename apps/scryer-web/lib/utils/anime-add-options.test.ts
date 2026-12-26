@@ -87,11 +87,29 @@ test("an unreadable library setting falls back to the instance's", () => {
   );
 });
 
-test("specials are not seeded outside anime", () => {
+test("Series seeds specials the same way, and movies have none", () => {
   assert.equal(
     advancedSpecialsDefault({
       facet: "SERIES",
       libraryId: "library-series",
+      librarySpecials: true,
+      instanceSpecials: false,
+    }),
+    true,
+  );
+  assert.equal(
+    advancedSpecialsDefault({
+      facet: "SERIES",
+      libraryId: null,
+      librarySpecials: undefined,
+      instanceSpecials: true,
+    }),
+    true,
+  );
+  assert.equal(
+    advancedSpecialsDefault({
+      facet: "MOVIE",
+      libraryId: "library-movie",
       librarySpecials: undefined,
       instanceSpecials: true,
     }),

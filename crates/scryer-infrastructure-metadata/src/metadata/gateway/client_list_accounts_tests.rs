@@ -1,5 +1,6 @@
 use super::*;
 use crate::metadata::gateway::client::{InstanceAuth, MtlsState, SmgEnrollmentConfig};
+use serde_json::{Value, json};
 use wiremock::{
     Mock, MockServer, ResponseTemplate,
     matchers::{body_json, header, method, path},
@@ -16,7 +17,7 @@ async fn transport(server: &MockServer) -> HttpListAccountAuthGateway {
         client: scryer_outbound_http::smg_reqwest_client(),
         auth: InstanceAuth::Pq {
             instance_id: Arc::new("fixture-instance".into()),
-            seed_b64: Arc::new(base64::engine::general_purpose::STANDARD.encode([7u8; 32])),
+            seed_b64: Arc::new(base64_simd::STANDARD.encode_to_string([7u8; 32])),
             key_id: Arc::new("fixture-key".into()),
             enrollment_generation: Some(1),
         },
@@ -146,8 +147,8 @@ async fn relay_start_signs_exact_path_raw_body_and_fresh_nonce() {
         let message =
             format!("POST\n{host}\n/auth/v1/trakt/start\n{timestamp}\n{nonce}\n{body_hash}")
                 .into_bytes();
-        let signature = base64::engine::general_purpose::STANDARD
-            .decode(request.headers.get("x-scryer-signature").unwrap())
+        let signature = base64_simd::STANDARD
+            .decode_to_vec(request.headers.get("x-scryer-signature").unwrap())
             .unwrap();
         aws_lc_rs::signature::UnparsedPublicKey::new(&aws_lc_rs::signature::ML_DSA_65, &public_key)
             .verify(&message, &signature)
@@ -1311,6 +1312,7 @@ fn auth_failure_message_format_and_code_set_are_pinned() {
     for (constant, code) in [
         ("RECONNECT_REQUIRED", "reconnect_required"),
         ("PROVIDER_REJECTED", "provider_rejected"),
+        ("ACCESS_DENIED", "access_denied"),
         ("rate_limited_failure(", "rate_limited"),
     ] {
         if flat.contains(constant) {
@@ -1327,7 +1329,10 @@ fn auth_failure_message_format_and_code_set_are_pinned() {
         let expected = format!("list account authentication failed: {code}");
         let error = auth_failure(code);
         assert_eq!(auth_failure_code(&error), Some(*code));
-        assert_eq!(error.validation_reason(), auth_failure_reason(code));
+        assert_eq!(
+            error.validation_reason(),
+            auth_failure_reason(code).map(|reason| reason.code())
+        );
         match error {
             AppError::ValidationRefused {
                 message, reason, ..

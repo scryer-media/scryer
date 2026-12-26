@@ -109,6 +109,7 @@ mod playback;
 mod plex;
 mod policy;
 mod refresh;
+pub(crate) mod refusal;
 
 pub(crate) use refresh::map_media_server_path;
 pub(crate) mod scanner;

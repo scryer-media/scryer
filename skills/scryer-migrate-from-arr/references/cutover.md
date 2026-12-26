@@ -68,9 +68,10 @@ the file `DELETE`s:
   `api/v3/episodefile?seriesId=`, `api/v3/episodefile/{id}` (also
   `episodeFile`; `DELETE` too), `api/v3/episode/{id}`,
   `api/v3/episode?seriesId=` (or `?episodeFileId=`, or `?episodeIds=`)
-- Radarr: `api/v3/movie`, `api/v3/movie/{id}`, `api/v3/moviefile?movieId=`,
-  `api/v3/moviefile/{id}` (`DELETE` too), `DELETE api/v3/moviefile/bulk`
-  (`movieFileIds`)
+- Radarr: `api/v3/movie`, `api/v3/movie/{id}`, `api/v3/moviefile?movieId=`
+  (repeat `movieId` or separate ids with commas, at most 1,000; a list leaves
+  out movies the key cannot read), `api/v3/moviefile/{id}` (`DELETE` too),
+  `DELETE api/v3/moviefile/bulk` (`movieFileIds`)
 
 Commands: Sonarr runs `EpisodeSearch` (`episodeIds`), Radarr runs
 `MoviesSearch` (`movieIds`), at most 1,000 ids each. Each id starts the same

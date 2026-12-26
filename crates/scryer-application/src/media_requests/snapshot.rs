@@ -239,7 +239,7 @@ impl MediaRequestMetadataSnapshot {
             release_date: movie.tmdb_release_date.clone().and_then(non_empty),
             first_aired: None,
             awards: movie.awards.clone(),
-            is_adult: movie.canonical_tags.iter().any(|tag| tag.is_adult),
+            is_adult: movie.is_adult,
             series_shape: None,
             release_dates: Some(SnapshotReleaseDates::from_movie(movie)),
         }
@@ -274,7 +274,7 @@ impl MediaRequestMetadataSnapshot {
             release_date: None,
             first_aired: non_empty(series.first_aired.clone()),
             awards: series.awards.clone(),
-            is_adult: series.canonical_tags.iter().any(|tag| tag.is_adult),
+            is_adult: series.is_adult,
             series_shape: Some(SnapshotSeriesShape::from_episodes(episodes, captured_at)),
             release_dates: None,
         }
@@ -300,7 +300,7 @@ impl MediaRequestMetadataSnapshot {
     }
 
     pub fn to_json(&self) -> String {
-        serde_json::to_string(self).unwrap_or_else(|error| {
+        scryer_codec::json::to_string(self).unwrap_or_else(|error| {
             tracing::warn!(
                 error = %error,
                 "media request metadata snapshot could not be serialized; storing an explicitly \
@@ -319,7 +319,7 @@ impl MediaRequestMetadataSnapshot {
         if trimmed.is_empty() {
             return Self::unavailable("absent");
         }
-        match serde_json::from_str::<Self>(trimmed) {
+        match scryer_codec::json::from_str::<Self>(trimmed) {
             Ok(snapshot) if snapshot.schema_version > 0 => snapshot,
             Ok(_) => Self::unavailable("absent"),
             Err(_) => Self::unavailable("unparseable"),

@@ -70,6 +70,7 @@ const SECRET_NAMES: &[&str] = &[
     "token",
     "clientsecret",
     "client_secret",
+    "registrationkey",
 ];
 
 /// Whether running `operation` needs a confirmed second call.
@@ -144,6 +145,71 @@ pub(crate) fn redacted(value: &Value) -> Value {
                 .collect(),
         ),
         Value::Array(items) => Value::Array(items.iter().map(redacted).collect()),
+        scalar => scalar.clone(),
+    }
+}
+
+/// Items a list in a summary shows in full; a longer list is shown as its
+/// count and its first [`LIST_SAMPLE`] items.
+pub(crate) const LIST_SHOWN_MAX: usize = 20;
+
+/// Items shown from a list longer than [`LIST_SHOWN_MAX`].
+const LIST_SAMPLE: usize = 5;
+
+/// Long lists whose counts a summary names at most.
+const LIST_COUNTS_MAX: usize = 20;
+
+/// `value` with every list longer than [`LIST_SHOWN_MAX`] shown as
+/// `{"count", "first"}`, and each such list's path (`input.titleIds`,
+/// `items[2].ids`) and length added to `counts`, up to
+/// [`LIST_COUNTS_MAX`] of them. Only what a person reads changes; a token
+/// still binds the whole variables.
+pub(crate) fn summarized(value: &Value, counts: &mut Map<String, Value>) -> Value {
+    summarized_at(value, &mut String::new(), counts)
+}
+
+fn summarized_at(value: &Value, path: &mut String, counts: &mut Map<String, Value>) -> Value {
+    match value {
+        Value::Object(fields) => Value::Object(
+            fields
+                .iter()
+                .map(|(key, field)| {
+                    let length = path.len();
+                    if !path.is_empty() {
+                        path.push('.');
+                    }
+                    path.push_str(key);
+                    let shown = summarized_at(field, path, counts);
+                    path.truncate(length);
+                    (key.clone(), shown)
+                })
+                .collect(),
+        ),
+        Value::Array(items) if items.len() > LIST_SHOWN_MAX => {
+            if counts.len() < LIST_COUNTS_MAX {
+                counts.insert(path.clone(), Value::from(items.len()));
+            }
+            let mut shown = Map::new();
+            shown.insert("count".into(), Value::from(items.len()));
+            shown.insert(
+                "first".into(),
+                Value::Array(items.iter().take(LIST_SAMPLE).cloned().collect()),
+            );
+            Value::Object(shown)
+        }
+        Value::Array(items) => Value::Array(
+            items
+                .iter()
+                .enumerate()
+                .map(|(index, item)| {
+                    let length = path.len();
+                    path.push_str(&format!("[{index}]"));
+                    let shown = summarized_at(item, path, counts);
+                    path.truncate(length);
+                    shown
+                })
+                .collect(),
+        ),
         scalar => scalar.clone(),
     }
 }
@@ -407,7 +473,7 @@ mod tests {
             "connection": {"baseUrl": "http://fixture.invalid", "apiKey": "fixture-key"},
             "config": [{"password": "fixture-password", "name": "x"}],
             "clientSecret": null,
-        }}));
+        }, "registrationKey": "T-synthetic-fixture-key"}));
         assert_eq!(shown["input"]["connection"]["apiKey"], "<redacted>");
         assert_eq!(
             shown["input"]["connection"]["baseUrl"],
@@ -415,6 +481,40 @@ mod tests {
         );
         assert_eq!(shown["input"]["config"][0]["password"], "<redacted>");
         assert_eq!(shown["input"]["clientSecret"], Value::Null);
+        assert_eq!(shown["registrationKey"], "<redacted>");
+    }
+
+    #[test]
+    fn long_lists_are_summarized_as_counts_and_short_ones_kept() {
+        let ids = (0..LIST_SHOWN_MAX + 1)
+            .map(|n| format!("id-{n}"))
+            .collect::<Vec<_>>();
+        let mut counts = Map::new();
+        let shown = summarized(
+            &json!({"input": {
+                "titleIds": ids,
+                "add": ["fixture-tag"],
+                "nested": [{"ids": ids}],
+            }}),
+            &mut counts,
+        );
+        assert_eq!(
+            shown["input"]["titleIds"],
+            json!({"count": LIST_SHOWN_MAX + 1, "first": ["id-0", "id-1", "id-2", "id-3", "id-4"]})
+        );
+        assert_eq!(shown["input"]["add"], json!(["fixture-tag"]));
+        assert_eq!(
+            shown["input"]["nested"][0]["ids"]["count"],
+            LIST_SHOWN_MAX + 1
+        );
+        assert_eq!(
+            Value::Object(counts),
+            json!({"input.titleIds": LIST_SHOWN_MAX + 1, "input.nested[0].ids": LIST_SHOWN_MAX + 1})
+        );
+        let mut none = Map::new();
+        let short = json!({"input": {"titleIds": ["a", "b"]}});
+        assert_eq!(summarized(&short, &mut none), short);
+        assert!(none.is_empty());
     }
 
     #[test]

@@ -15,6 +15,7 @@ use std::io::Cursor;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use resvg::{tiny_skia, usvg};
+use scryer_application::host_tier::host_tier;
 use scryer_application::overlays::{
     MAX_PUSH_SIZE_STEPS, OverlayTemplateShape, PUSH_SIZE_STEP_PERCENT, PosterOverlayRendered,
     PosterOverlayVariant, PushComposeSource, PushImageFormat, PushPixels, PushShape, fit_within,
@@ -25,8 +26,8 @@ use scryer_application::{AppError, AppResult, TitleImageVariantSpec};
 use super::template;
 use crate::media::images::encode_policy::{
     COLLECTION_LOGO_PNG_COMPRESSION, OVERLAY_MASTER_AVIF_QUALITY, OVERLAY_MASTER_AVIF_SPEED,
-    POSTER_AVIF_QUALITY, POSTER_AVIF_SPEED, PUSHED_PNG_COMPRESSION, PUSHED_WEBP_CHROMA,
-    PUSHED_WEBP_QUALITY, TEMPLATE_PREVIEW_WEBP_CHROMA, TEMPLATE_PREVIEW_WEBP_QUALITY,
+    PUSHED_PNG_COMPRESSION, PUSHED_WEBP_CHROMA, PUSHED_WEBP_QUALITY, TEMPLATE_PREVIEW_WEBP_CHROMA,
+    TEMPLATE_PREVIEW_WEBP_QUALITY, poster_avif,
 };
 use crate::media::images::pixels::{self, artwork_error, load_premultiplied};
 use crate::media::images::sniff::{ImageFormat, sniff};
@@ -179,12 +180,8 @@ impl OverlayRenderer {
                     width: variant.width().unwrap_or(composed.width()),
                 })
                 .collect();
-            let records = pixels::build_width_variants(
-                composed,
-                &specs,
-                POSTER_AVIF_SPEED,
-                POSTER_AVIF_QUALITY,
-            )?;
+            let (speed, quality) = poster_avif(host_tier());
+            let records = pixels::build_width_variants(composed, &specs, speed, quality)?;
             Ok(PosterOverlayVariant::ALL
                 .into_iter()
                 .zip(records)
@@ -405,13 +402,11 @@ impl Canvas {
 /// A poster master: `source` decoded as the artwork pipeline decodes it,
 /// fitted within [`MASTER_BOUNDS`] without enlarging it, and encoded as
 /// AVIF at the master's speed and the poster quality, with no metadata. Runs
-/// on an artwork worker.
-pub fn encode_master(source: &[u8]) -> AppResult<Vec<u8>> {
-    let (_, image) = pixels::load(source)?;
-    let (width, height) = fit_within(image.width(), image.height(), MASTER_BOUNDS);
-    let master = resized(image, width, height)?;
-    pixels::encode_avif(
-        master.view(),
+/// on an artwork worker. An owned `source` is freed before the encode.
+pub fn encode_master(source: impl AsRef<[u8]>) -> AppResult<Vec<u8>> {
+    pixels::encode_fitted_avif(
+        source,
+        |(width, height)| fit_within(width, height, MASTER_BOUNDS),
         OVERLAY_MASTER_AVIF_SPEED,
         OVERLAY_MASTER_AVIF_QUALITY,
     )
@@ -505,8 +500,8 @@ fn resized(image: Rgba8, width: u32, height: u32) -> AppResult<Rgba8> {
 }
 
 /// Encode `image` as `format`, with the marker when given. WebP is lossy at
-/// [`PUSHED_WEBP_QUALITY`] through libwebp; PNG is lossless at the encoder's high
-/// compression. Both keep alpha.
+/// [`PUSHED_WEBP_QUALITY`] through webp-turbo; PNG is lossless at the encoder's
+/// high compression. Both keep alpha.
 pub(crate) fn encode_image(
     image: Rgba8View<'_>,
     format: PushImageFormat,
@@ -1125,7 +1120,7 @@ mod stage_measure {
     //! read in place as the source; without it a seeded-noise poster is used.
 
     use super::*;
-    use scryer_image_processing::codec::avif_decode::{AlphaOutput, decode_avif};
+    use scryer_image_processing::codec::avif_decode::{AlphaOutput, read_avif};
     use scryer_image_processing::png::PngCompression;
     const PIXEL_LIMIT: u64 = scryer_image_processing::limits::MAX_SOURCE_PIXELS;
 
@@ -1198,6 +1193,16 @@ mod stage_measure {
             .install(measure_on_worker);
     }
 
+    /// `avif` as a canvas holds it, the way every render reads its master.
+    fn decode(avif: &[u8]) -> Vec<u8> {
+        let picture = read_avif(avif, PIXEL_LIMIT).unwrap();
+        let mut out = vec![0_u8; picture.rgba_len()];
+        picture
+            .write_rgba(&mut out, AlphaOutput::Premultiplied)
+            .unwrap();
+        out
+    }
+
     fn measure_on_worker() {
         let (label, original) = source();
         let master = encode_master(&original).unwrap();
@@ -1208,26 +1213,22 @@ mod stage_measure {
         std::fs::write(&path, &master).unwrap();
 
         // Optional: hold the decoder in a loop so a sampler can see which
-        // rav1d kernels run.
+        // of the AV1 decoder's kernels run.
         if let Ok(secs) = std::env::var("SCRYER_MEASURE_LOOP_DECODE_SECS") {
             let until =
                 std::time::Instant::now() + std::time::Duration::from_secs(secs.parse().unwrap());
             eprintln!("looping decode, pid {}", std::process::id());
             while std::time::Instant::now() < until {
-                std::hint::black_box(decode_avif(&master, PIXEL_LIMIT).unwrap());
+                std::hint::black_box(decode(&master));
             }
         }
 
-        let picture = decode_avif(&master, PIXEL_LIMIT).unwrap();
-        let (width, height) = (picture.width(), picture.height());
-        let len = picture.rgba_len();
-        let to_rgba = || {
-            let mut out = vec![0_u8; len];
-            picture
-                .write_rgba(&mut out, AlphaOutput::Premultiplied)
-                .unwrap();
-            out
+        let (width, height) = {
+            let picture = read_avif(&master, PIXEL_LIMIT).unwrap();
+            (picture.width(), picture.height())
         };
+        let to_rgba = || decode(&master);
+        let len = to_rgba().len();
         let mut rows = Vec::new();
         let mut row = |name: &str, (peak, ms): (usize, f64)| {
             rows.push((name.to_string(), peak, ms));
@@ -1238,37 +1239,30 @@ mod stage_measure {
             stage(|| (), |()| std::fs::read(&path).unwrap()),
         );
         row(
-            "parse + rav1d decode (decode_avif)",
-            stage(|| (), |()| decode_avif(&master, PIXEL_LIMIT).unwrap()),
+            "container read (read_avif)",
+            stage(|| (), |()| read_avif(&master, PIXEL_LIMIT).unwrap()),
+        );
+        row(
+            "read + decode into a new canvas",
+            stage(|| (), |()| decode(&master)),
         );
         // A 16x24 picture: what a decode costs before any pixel, the
         // decoder's start-up and teardown.
         let tiny_pixels = [90, 60, 30, 255].repeat(16 * 24);
         let tiny = artwork::encode_avif(
             Rgba8View::new(16, 24, &tiny_pixels).unwrap(),
-            POSTER_AVIF_SPEED,
-            POSTER_AVIF_QUALITY,
+            crate::media::images::encode_policy::POSTER_AVIF_SPEED,
+            crate::media::images::encode_policy::POSTER_AVIF_QUALITY,
+            1,
         )
         .unwrap();
         row(
-            "rav1d fixed cost (16x24 decode_avif)",
-            stage(|| (), |()| decode_avif(&tiny, PIXEL_LIMIT).unwrap()),
+            "AV1 decoder fixed cost (16x24 picture)",
+            stage(|| (), |()| decode(&tiny)),
         );
         row(
             "canvas allocation (zeroed Vec)",
             stage(|| (), |()| vec![0_u8; len]),
-        );
-        row(
-            "YUV to RGBA into canvas (write_rgba)",
-            stage(
-                || vec![0_u8; len],
-                |mut out| {
-                    picture
-                        .write_rgba(&mut out, AlphaOutput::Premultiplied)
-                        .unwrap();
-                    out
-                },
-            ),
         );
         row(
             "opacity scan (is_opaque)",

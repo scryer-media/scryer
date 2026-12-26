@@ -1,6 +1,6 @@
 [package]
 name = "scryer-application"
-version = "0.24.0"
+version = "0.24.1"
 edition.workspace = true
 
 [features]
@@ -30,7 +30,7 @@ runtime-plugin-trust = [
 ]
 
 [dependencies]
-application-updater = { git = "https://github.com/scryer-media/application-updater.git", tag = "v0.1.4" }
+application-updater = { git = "https://github.com/scryer-media/application-updater.git", tag = "v0.1.6" }
 # `application-updater` always builds the Sigstore verifier; `runtime-plugin-trust`
 # adds the plugin paths that use it.
 artifact-trust = { git = "https://github.com/scryer-media/artifact-trust.git", tag = "v0.1.4", default-features = false }
@@ -38,17 +38,22 @@ scryer-media-types = { path = "../scryer-media-types" }
 scryer-domain = { path = "../scryer-domain" }
 scryer-disk = { path = "../scryer-disk" }
 # Checks a joined file's copied tracks against the source bytes served.
-scryer-matroska-join = { path = "../scryer-matroska-join" }
+scryer-matroska-join = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "639258ef1c467925a16054620f789879bbfe141e" }
 scryer-plugin-sdk = { path = "../scryer-plugin-sdk" }
+# The one JSON and XML codec.
+scryer-codec = { path = "../scryer-codec" }
+# A captured indexer response body, shared with the reader of the same response.
+bytes = "1"
 # The worker link's reader of ffmpeg's listings, shared with the SSH hosts'
 # capability probe.
-scryer-transcode-command = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "c3fd34e97399c50139d7bfe1ffbf70d43eaaf7bb" }
-scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "c3fd34e97399c50139d7bfe1ffbf70d43eaaf7bb" }
-scryer-transcode-run = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "c3fd34e97399c50139d7bfe1ffbf70d43eaaf7bb" }
+scryer-transcode-command = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "639258ef1c467925a16054620f789879bbfe141e" }
+scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "639258ef1c467925a16054620f789879bbfe141e" }
+scryer-transcode-run = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "639258ef1c467925a16054620f789879bbfe141e" }
 scryer-release-parser = { path = "../scryer-release-parser" }
 scryer-rules = { path = "../scryer-rules" }
 mediaprobe = { workspace = true, optional = true }
 scryer-outbound-http = { path = "../scryer-outbound-http" }
+scryer-oauth = { path = "../scryer-oauth" }
 scryer-tunnel = { workspace = true }
 scryer-logging = { path = "../scryer-logging" }
 scryer-runtime-info = { path = "../scryer-runtime-info" }
@@ -71,7 +76,7 @@ tracing = { workspace = true }
 chrono = { workspace = true }
 semver = { workspace = true }
 metrics = { workspace = true }
-base64 = { workspace = true }
+base64-simd = { workspace = true }
 sha2 = { version = "0.11", optional = true }
 brotli = { version = "9", optional = true }
 tar = "0.4"
@@ -99,7 +104,7 @@ libc = "0.2"
 windows-sys = { version = "0.61.2", features = ["Win32_Storage_FileSystem", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_System_Diagnostics_ToolHelp"] }
 
 [dev-dependencies]
-application-updater = { git = "https://github.com/scryer-media/application-updater.git", tag = "v0.1.4", features = ["test-seams"] }
+application-updater = { git = "https://github.com/scryer-media/application-updater.git", tag = "v0.1.6", features = ["test-seams"] }
 tokio = { workspace = true, features = ["test-util"] }
 tempfile = "3"
 wiremock = { workspace = true }
@@ -118,9 +123,8 @@ scryer-tunnel = { workspace = true, features = ["test-support"] }
 # silenced roots.
 scryer-disk = { path = "../scryer-disk", features = ["test-support"] }
 # Synthetic Matroska sources.
-scryer-matroska-join = { path = "../scryer-matroska-join", features = ["test-support"] }
+scryer-matroska-join = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "639258ef1c467925a16054620f789879bbfe141e", features = ["test-support"] }
 # Local HTTP/3 CONNECT fixture, using the same approved transport and crypto.
-bytes = "1"
 http = "1"
 quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-aws-lc-rs"] }
 rustls = { version = "0.23", default-features = false, features = ["std", "aws_lc_rs"] }

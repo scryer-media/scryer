@@ -3,6 +3,8 @@ pub(crate) mod film_link;
 pub(crate) mod job_run;
 mod sidecars;
 
+pub(crate) use sidecars::language_suffix as subtitle_language_suffix;
+
 use crate::disk::{Disk, EntryKind, PathReading, Removal, Remove, reason};
 use crate::helpers::parse_usable_release_title;
 use crate::import::srrdb::{crc32_iso_hdlc_of_file, srrdb_lookup_applies};
@@ -68,7 +70,9 @@ use std::time::{Duration, Instant};
 const IMPORT_TRANSFER_PROGRESS_MIN_INTERVAL: Duration = Duration::from_secs(1);
 const IMPORT_TRANSFER_PROGRESS_MIN_BYTES: u64 = 64 * 1024 * 1024;
 const IMPORT_TRANSFER_HEARTBEAT_INTERVAL: Duration = Duration::from_secs(30);
-const IMPORT_STALE_RECOVERY_SECONDS: i64 = 45 * 60;
+/// How long a running import may go without writing anything before it counts
+/// as cut off. A transfer writes its progress far more often.
+pub const IMPORT_STALE_RECOVERY_SECONDS: i64 = 45 * 60;
 
 fn should_persist_import_transfer_progress(
     progress: &crate::ImportFileTransferProgress,
@@ -393,7 +397,7 @@ pub(crate) async fn record_library_file_for_download(
                     dest.display(),
                     source.display()
                 ),
-                reason: crate::error_reasons::import::DESTINATION_IS_SOURCE,
+                reason: crate::ImportReason::DestinationIsSource.code(),
                 facts: Vec::new(),
             })
         }
@@ -435,7 +439,7 @@ pub(crate) async fn record_library_files_unsettled(
                     file.library().display(),
                     file.source().display()
                 ),
-                reason: crate::error_reasons::import::DESTINATION_ALIAS_UNKNOWN,
+                reason: crate::ImportReason::DestinationAliasUnknown.code(),
             })
         }
     }
@@ -548,7 +552,7 @@ fn library_file_sameness_blocking(
             library_path.display(),
             source.display()
         ),
-        reason: crate::error_reasons::import::DESTINATION_ALIAS_UNKNOWN,
+        reason: crate::ImportReason::DestinationAliasUnknown.code(),
     };
     // The download's file waits at `at` for an operator; nothing was removed.
     let kept_aside = |at: &Path, why: String| AppError::ManualReconciliationRefused {
@@ -558,7 +562,7 @@ fn library_file_sameness_blocking(
             at.display(),
             library_path.display()
         ),
-        reason: crate::error_reasons::import::DESTINATION_ALIAS_UNKNOWN,
+        reason: crate::ImportReason::DestinationAliasUnknown.code(),
         facts: vec![crate::RefusalFact {
             key: crate::error_reasons::import::KEPT_PATH_FACT,
             value: crate::RefusalFactValue::Text(at.display().to_string()),
@@ -656,7 +660,7 @@ impl AppUseCase {
     ) -> AppResult<tokio::sync::watch::Receiver<crate::ActiveImportStreamSync>> {
         if self.privileged_library_ids(actor, None).await?.is_empty() {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::import::DO_NOT_ACCESS_ANY_LIBRARIES,
+                crate::ImportReason::DoNotAccessAnyLibraries,
                 "You do not have access to any libraries".to_string(),
             ));
         }
@@ -676,7 +680,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::import::ACTIVE_IMPORT_STREAM_NOT_FOUND,
+                    crate::ImportReason::ActiveImportStreamNotFound,
                     format!("active import stream {stream_id}"),
                 )
             })?;
@@ -693,7 +697,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::import::UNAVAILABLE,
+                    crate::ImportReason::Unavailable,
                     "The import is no longer cancellable".to_string(),
                 )
             })?;
@@ -817,7 +821,8 @@ pub(crate) async fn completed_import_download_dir(
     record: &ImportRecord,
 ) -> Option<PathBuf> {
     let payload =
-        serde_json::from_str::<StoredCompletedImportRequestPayload>(&record.payload_json).ok()?;
+        scryer_codec::json::from_str::<StoredCompletedImportRequestPayload>(&record.payload_json)
+            .ok()?;
     let mut completed = match payload {
         StoredCompletedImportRequestPayload::Current(payload) => payload.completed,
         StoredCompletedImportRequestPayload::Legacy(completed) => completed,

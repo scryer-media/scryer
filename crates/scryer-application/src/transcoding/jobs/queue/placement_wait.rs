@@ -18,6 +18,7 @@ use chrono::Utc;
 use tracing::{info, warn};
 
 use super::super::place::{PlacementFailure, PlacementRetry};
+use super::super::refusal::TranscodeReason;
 use super::super::{TranscodeJob, TranscodeJobState, refusal};
 use super::{QueueState, SCRATCH_SPACE_READ_TIMEOUT, bounded_detail};
 use crate::stored_paths::stored_path_to_path_buf;
@@ -58,19 +59,21 @@ impl PlacementRoom {
 }
 
 /// Whether `reason` says a job's placement waits.
-pub(crate) fn is_placement_wait(reason: Option<&str>) -> bool {
+pub(crate) fn is_placement_wait(reason: Option<&refusal::StoredTranscodeReason>) -> bool {
     matches!(
-        reason,
-        Some(refusal::PLACEMENT_WAITING | refusal::PLACEMENT_WAITING_FOR_SPACE)
+        reason.and_then(|reason| reason.known()),
+        Some(TranscodeReason::Job(
+            refusal::JobReason::PlacementWaiting | refusal::JobReason::PlacementWaitingForSpace
+        ))
     )
 }
 
-/// How many times the job's placement has been tried and failed for a
-/// reason that may pass.
-fn attempts_of(job: &TranscodeJob) -> u32 {
+/// How many times the job was tried and failed for a reason that may pass,
+/// as its fact `key` counts them.
+fn attempts_of(job: &TranscodeJob, key: &str) -> u32 {
     job.reason_facts
         .iter()
-        .find(|fact| fact.key == refusal::PLACEMENT_ATTEMPTS_FACT)
+        .find(|fact| fact.key == key)
         .and_then(|fact| match &fact.value {
             crate::RefusalFactValue::Text(text) => text.parse().ok(),
             _ => None,
@@ -80,7 +83,7 @@ fn attempts_of(job: &TranscodeJob) -> u32 {
 
 /// The wait before the next attempt after `attempts` failed ones, from
 /// `first`: doubled each time, never longer than [`PLACEMENT_RETRY_MAX`].
-fn retry_after(first: StdDuration, attempts: u32) -> StdDuration {
+pub(super) fn retry_after(first: StdDuration, attempts: u32) -> StdDuration {
     let doublings = attempts.saturating_sub(1).min(16);
     first
         .saturating_mul(1u32 << doublings)
@@ -139,8 +142,9 @@ impl AppUseCase {
         }
     }
 
-    /// The first wait of a placement before it is tried again.
-    fn placement_retry_first(&self) -> StdDuration {
+    /// The first wait of a placement, or of a source, before it is tried
+    /// again.
+    pub(super) fn placement_retry_first(&self) -> StdDuration {
         #[cfg(test)]
         if let Some(first) = *self
             .transcode_queue()
@@ -161,7 +165,7 @@ impl AppUseCase {
         state: &mut QueueState,
         job: TranscodeJob,
     ) -> AppResult<TranscodeJob> {
-        if !is_placement_wait(job.reason.as_deref()) {
+        if !is_placement_wait(job.reason.as_ref()) {
             return Ok(job);
         }
         let mut job = job;
@@ -186,12 +190,13 @@ impl AppUseCase {
         let Some(retry) = failure.retry.as_ref() else {
             return Ok(());
         };
-        let attempts = attempts_of(&job).saturating_add(1);
+        let attempts = attempts_of(&job, refusal::PLACEMENT_ATTEMPTS_FACT).saturating_add(1);
         let after = retry_after(self.placement_retry_first(), attempts);
         let retry_at = Utc::now() + chrono::Duration::from_std(after).unwrap_or_default();
         let short = room.short(retry);
         let cause = retry.cause.clone().or_else(|| {
-            (failure.code != refusal::PLACEMENT_FAILED).then(|| failure.code.to_string())
+            (failure.code != refusal::JobReason::PlacementFailed)
+                .then(|| failure.code.code().to_string())
         });
         let mut facts = Vec::new();
         if short {
@@ -218,12 +223,12 @@ impl AppUseCase {
             attempts.to_string(),
         ));
         let reason = if short {
-            refusal::PLACEMENT_WAITING_FOR_SPACE
+            refusal::JobReason::PlacementWaitingForSpace
         } else {
-            refusal::PLACEMENT_WAITING
+            refusal::JobReason::PlacementWaiting
         };
-        info!(job_id = %job.id, reason, attempts, retry_in_secs = after.as_secs(), "a verified transcode could not be placed yet; it keeps its file and is tried again");
-        job.reason = Some(reason.to_string());
+        info!(job_id = %job.id, reason = reason.code(), attempts, retry_in_secs = after.as_secs(), "a verified transcode could not be placed yet; it keeps its file and is tried again");
+        job.reason = Some(reason.into());
         job.reason_facts = facts;
         job.detail = failure.detail.as_deref().and_then(bounded_detail);
         let job_id = job.id.clone();
@@ -250,11 +255,11 @@ impl AppUseCase {
     async fn show_placement_wait(&self, state: &mut QueueState, job: &TranscodeJob) {
         let slot = job
             .reason
-            .as_deref()
+            .as_ref()
             .filter(|reason| is_placement_wait(Some(reason)))
             .map(|reason| crate::JobRunQueueSlot {
                 position: None,
-                waiting_for: reason.to_string(),
+                waiting_for: reason.code().to_string(),
                 reason_facts: job.reason_facts.clone(),
             });
         let status = if slot.is_some() {
@@ -269,10 +274,17 @@ impl AppUseCase {
     /// Hand a waiting placement to the recheck task, starting it when none
     /// runs.
     fn hold_placement_wait(&self, job_id: String, wait: PlacementWait) {
+        self.hold_wait(|waits| {
+            waits.placements.insert(job_id, wait);
+        });
+    }
+
+    /// Record a wait and start the recheck task when none runs.
+    pub(super) fn hold_wait(&self, record: impl FnOnce(&mut super::ScratchWaits)) {
         let queue = self.transcode_queue();
         let start = {
             let mut waits = queue.scratch_waits();
-            waits.placements.insert(job_id, wait);
+            record(&mut waits);
             let start = !waits.waiter;
             waits.waiter = true;
             #[cfg(test)]
@@ -308,7 +320,7 @@ impl AppUseCase {
                 .filter(|(id, _, _)| {
                     state.jobs.get(id).is_some_and(|job| {
                         job.state == TranscodeJobState::Assembling
-                            && is_placement_wait(job.reason.as_deref())
+                            && is_placement_wait(job.reason.as_ref())
                     })
                 })
                 .map(|(id, _, _)| id.clone())

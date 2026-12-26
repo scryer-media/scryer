@@ -285,23 +285,21 @@ async fn delete_library_purges_library_state_for_non_default_library() {
         .await
         .expect("library should be created");
 
-    app.services
-        .catalog
-        .libraries
-        .set_grants_for_user(
-            &user.id,
-            vec![scryer_domain::LibraryGrant {
-                user_id: user.id.clone(),
-                library_id: library.id.clone(),
-                permissions: scryer_domain::LibraryPermissionMask::from_permissions([
-                    scryer_domain::LibraryPermission::View,
-                    scryer_domain::LibraryPermission::ManageTitles,
-                    scryer_domain::LibraryPermission::ManageLibrary,
-                ]),
-            }],
-        )
-        .await
-        .expect("library grants should be stored");
+    set_test_library_grants(
+        &app,
+        &user.id,
+        vec![scryer_domain::LibraryGrant {
+            user_id: user.id.clone(),
+            library_id: library.id.clone(),
+            permissions: scryer_domain::LibraryPermissionMask::from_permissions([
+                scryer_domain::LibraryPermission::View,
+                scryer_domain::LibraryPermission::ManageTitles,
+                scryer_domain::LibraryPermission::ManageLibrary,
+            ]),
+        }],
+    )
+    .await
+    .expect("library grants should be stored");
     user.authorization.loaded = false;
 
     settings
@@ -375,16 +373,6 @@ async fn delete_library_purges_library_state_for_non_default_library() {
             .iter()
             .all(|item| item.library_id != library.id)
     );
-    assert!(
-        app.services
-            .catalog
-            .libraries
-            .permission_masks_for_user(&user.id)
-            .await
-            .expect("grant lookup should succeed")
-            .iter()
-            .all(|grant| grant.library_id != library.id)
-    );
 }
 
 #[tokio::test]
@@ -426,23 +414,21 @@ async fn delete_library_purges_history_before_deleting_title_rows() {
         .await
         .expect("library should be created");
 
-    app.services
-        .catalog
-        .libraries
-        .set_grants_for_user(
-            &user.id,
-            vec![scryer_domain::LibraryGrant {
-                user_id: user.id.clone(),
-                library_id: library.id.clone(),
-                permissions: scryer_domain::LibraryPermissionMask::from_permissions([
-                    scryer_domain::LibraryPermission::View,
-                    scryer_domain::LibraryPermission::ManageTitles,
-                    scryer_domain::LibraryPermission::ManageLibrary,
-                ]),
-            }],
-        )
-        .await
-        .expect("library grants should be stored");
+    set_test_library_grants(
+        &app,
+        &user.id,
+        vec![scryer_domain::LibraryGrant {
+            user_id: user.id.clone(),
+            library_id: library.id.clone(),
+            permissions: scryer_domain::LibraryPermissionMask::from_permissions([
+                scryer_domain::LibraryPermission::View,
+                scryer_domain::LibraryPermission::ManageTitles,
+                scryer_domain::LibraryPermission::ManageLibrary,
+            ]),
+        }],
+    )
+    .await
+    .expect("library grants should be stored");
     user.authorization.loaded = false;
 
     app.create_title_without_hydration_in_library(
@@ -518,23 +504,21 @@ async fn library_delete_job_harness(
         )
         .await
         .expect("library should be created");
-    app.services
-        .catalog
-        .libraries
-        .set_grants_for_user(
-            &user.id,
-            vec![scryer_domain::LibraryGrant {
-                user_id: user.id.clone(),
-                library_id: library.id.clone(),
-                permissions: scryer_domain::LibraryPermissionMask::from_permissions([
-                    scryer_domain::LibraryPermission::View,
-                    scryer_domain::LibraryPermission::ManageTitles,
-                    scryer_domain::LibraryPermission::ManageLibrary,
-                ]),
-            }],
-        )
-        .await
-        .expect("library grants should be stored");
+    set_test_library_grants(
+        &app,
+        &user.id,
+        vec![scryer_domain::LibraryGrant {
+            user_id: user.id.clone(),
+            library_id: library.id.clone(),
+            permissions: scryer_domain::LibraryPermissionMask::from_permissions([
+                scryer_domain::LibraryPermission::View,
+                scryer_domain::LibraryPermission::ManageTitles,
+                scryer_domain::LibraryPermission::ManageLibrary,
+            ]),
+        }],
+    )
+    .await
+    .expect("library grants should be stored");
     user.authorization.loaded = false;
     let mut title_ids = Vec::new();
     for index in 0..titles {
@@ -602,8 +586,10 @@ async fn library_delete_job_stopped_partway_leaves_the_library_listed_and_can_be
         .await
         .expect_err("a second delete should be refused while one runs");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::library::DELETION_ALREADY_RUNNING)
+        error
+            .validation_reason()
+            .and_then(crate::LibraryReason::parse),
+        Some(crate::LibraryReason::DeletionAlreadyRunning)
     );
 
     // Stop the job where it is, as a restart would.
@@ -771,7 +757,7 @@ async fn library_delete_job_refuses_before_starting_a_job() {
         (
             &user,
             "cinderwake-missing-library",
-            crate::error_reasons::library::RESOURCE_NOT_FOUND,
+            crate::LibraryReason::ResourceNotFound.code(),
         ),
         (
             &viewer,
@@ -791,8 +777,8 @@ async fn library_delete_job_refuses_before_starting_a_job() {
         .await
         .expect_err("a default library delete should be refused");
     assert_eq!(
-        error.reason(),
-        Some(crate::error_reasons::library::DEFAULT_LIBRARIES_CANNOT_DELETED)
+        crate::LibraryReason::of(&error),
+        Some(crate::LibraryReason::DefaultLibrariesCannotDeleted)
     );
     assert!(
         job_runs.runs.lock().await.is_empty(),
@@ -1491,7 +1477,7 @@ async fn resolve_quality_profile_uses_facet_settings_when_library_scope_only_coa
         let resolved = app
             .resolve_quality_profile_resolution(
                 crate::app_usecase_discovery::QualityProfileLookup {
-                    title_tags: &[],
+                    title_quality_profile_id: None,
                     library_id: Some(library_id.as_str()),
                     imdb_id: None,
                     tvdb_id: None,
@@ -1558,7 +1544,7 @@ async fn title_catalog_profile_names_resolve_override_then_library_then_facet_th
     let title = |facet: MediaFacet, library_id: &str, tags: &[&str]| {
         let mut title = make_due_hydration_title("title-profile-names", facet, 1);
         title.library_id = library_id.to_string();
-        title.tags = tags.iter().map(|tag| tag.to_string()).collect();
+        title.assign_from_tag_bag(&tags.iter().map(|tag| tag.to_string()).collect::<Vec<_>>());
         title
     };
     for (title, expected) in [
@@ -1613,7 +1599,7 @@ async fn resolve_quality_profile_rejects_a_missing_configured_reference() {
 
     let error = app
         .resolve_quality_profile(crate::app_usecase_discovery::QualityProfileLookup {
-            title_tags: &[],
+            title_quality_profile_id: None,
             library_id: None,
             imdb_id: None,
             tvdb_id: None,
@@ -1646,7 +1632,9 @@ async fn title_add_and_update_reject_unknown_quality_profile_tags() {
             NewTitle {
                 name: "Invalid Profile Add".to_string(),
                 facet: MediaFacet::Movie,
-                tags: vec!["scryer:quality-profile:missing-profile".to_string()],
+                options: scryer_domain::TitleOptions::from_tag_bag(&[
+                    "scryer:quality-profile:missing-profile".to_string(),
+                ]),
                 ..Default::default()
             },
         )
@@ -1673,7 +1661,10 @@ async fn title_add_and_update_reject_unknown_quality_profile_tags() {
             &title.id,
             None,
             None,
-            Some(vec!["scryer:quality-profile:missing-profile".to_string()]),
+            Some(scryer_domain::TitleSettingsPatch {
+                quality_profile_id: Some(Some("missing-profile".to_string())),
+                ..Default::default()
+            }),
         )
         .await
         .expect_err("update must reject an unknown quality profile");
@@ -1701,21 +1692,22 @@ async fn title_add_and_update_canonicalize_legacy_case_quality_profile_tags() {
             NewTitle {
                 name: "Legacy Profile Case".to_string(),
                 facet: MediaFacet::Series,
-                tags: vec!["scryer:quality-profile:wizard-series".to_string()],
+                options: scryer_domain::TitleOptions {
+                    quality_profile_id: Some("wizard-series".to_string()),
+                    ..Default::default()
+                },
                 ..Default::default()
             },
         )
         .await
         .expect("legacy profile case should resolve");
-    assert!(
-        title
-            .tags
-            .iter()
-            .any(|tag| tag == "scryer:quality-profile:wizard-SERIES")
+    assert_eq!(
+        title.options.quality_profile_id.as_deref(),
+        Some("wizard-SERIES")
     );
     let legacy_resolution = app
         .resolve_quality_profile_resolution(crate::app_usecase_discovery::QualityProfileLookup {
-            title_tags: &["scryer:quality-profile:wizard-series".to_string()],
+            title_quality_profile_id: Some("wizard-series"),
             library_id: Some(&title.library_id),
             imdb_id: None,
             tvdb_id: None,
@@ -1737,13 +1729,16 @@ async fn title_add_and_update_canonicalize_legacy_case_quality_profile_tags() {
             &title.id,
             None,
             None,
-            Some(vec!["scryer:quality-profile:WIZARD-series".to_string()]),
+            Some(scryer_domain::TitleSettingsPatch {
+                quality_profile_id: Some(Some("WIZARD-series".to_string())),
+                ..Default::default()
+            }),
         )
         .await
         .expect("metadata update should canonicalize profile case");
     assert_eq!(
-        updated.tags,
-        vec!["scryer:quality-profile:wizard-SERIES".to_string()]
+        updated.options.quality_profile_id.as_deref(),
+        Some("wizard-SERIES")
     );
 }
 
@@ -2086,7 +2081,9 @@ async fn deleting_profile_rejects_a_title_reference() {
         NewTitle {
             name: "Profile Reference".to_string(),
             facet: MediaFacet::Movie,
-            tags: vec!["scryer:quality-profile: 4k  ".to_string()],
+            options: scryer_domain::TitleOptions::from_tag_bag(&[
+                "scryer:quality-profile: 4k  ".to_string()
+            ]),
             ..Default::default()
         },
     )
@@ -2175,7 +2172,9 @@ async fn title_add_winning_the_profile_lock_prevents_profile_deletion() {
         NewTitle {
             name: "Locked Writer Wins".to_string(),
             facet: MediaFacet::Movie,
-            tags: vec!["scryer:quality-profile:1080p".to_string()],
+            options: scryer_domain::TitleOptions::from_tag_bag(&[
+                "scryer:quality-profile:1080p".to_string(),
+            ]),
             ..Default::default()
         },
     ));
@@ -2209,12 +2208,7 @@ async fn title_add_winning_the_profile_lock_prevents_profile_deletion() {
     assert_matches!(
         error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("title")
     );
-    assert!(
-        title
-            .tags
-            .iter()
-            .any(|tag| tag == "scryer:quality-profile:1080p")
-    );
+    assert_eq!(title.options.quality_profile_id.as_deref(), Some("1080p"));
 }
 
 #[tokio::test]
@@ -2254,7 +2248,9 @@ async fn profile_deletion_winning_the_lock_rejects_the_later_title_writer() {
         NewTitle {
             name: "Locked Delete Wins".to_string(),
             facet: MediaFacet::Movie,
-            tags: vec!["scryer:quality-profile:1080p".to_string()],
+            options: scryer_domain::TitleOptions::from_tag_bag(&[
+                "scryer:quality-profile:1080p".to_string(),
+            ]),
             ..Default::default()
         },
     ));
@@ -2287,7 +2283,7 @@ async fn resolve_quality_profile_uses_builtin_only_for_an_empty_unconfigured_cat
 
     let resolved = app
         .resolve_quality_profile_resolution(crate::app_usecase_discovery::QualityProfileLookup {
-            title_tags: &[],
+            title_quality_profile_id: None,
             library_id: None,
             imdb_id: None,
             tvdb_id: None,
@@ -2343,7 +2339,7 @@ async fn resolve_quality_profile_propagates_catalog_repository_failures() {
 
     let error = app
         .resolve_quality_profile(crate::app_usecase_discovery::QualityProfileLookup {
-            title_tags: &[],
+            title_quality_profile_id: None,
             library_id: None,
             imdb_id: None,
             tvdb_id: None,
@@ -2604,10 +2600,7 @@ async fn catalog_admin_can_open_titles_in_library_created_after_grant_seeding() 
 
     // Persist what provisioning leaves behind: the app mask plus grant rows on
     // the default libraries only, then force the next check to reload it.
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&user.id, admin.app)
+    set_test_app_permissions(&app, &user.id, admin.app)
         .await
         .expect("app permission mask should be stored");
     let default_library_grants = [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
@@ -2618,10 +2611,7 @@ async fn catalog_admin_can_open_titles_in_library_created_after_grant_seeding() 
             permissions: admin.default_library,
         })
         .collect();
-    app.services
-        .catalog
-        .libraries
-        .set_grants_for_user(&user.id, default_library_grants)
+    set_test_library_grants(&app, &user.id, default_library_grants)
         .await
         .expect("library grants should be stored");
     user.authorization.loaded = false;
@@ -2667,10 +2657,7 @@ async fn catalog_admin_can_open_titles_in_library_created_after_grant_seeding() 
     );
 
     // Catalog-settings-only users keep read access but not manage-titles.
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&user.id, AppPermissionMask::MANAGE_CATALOG_SETTINGS)
+    set_test_app_permissions(&app, &user.id, AppPermissionMask::MANAGE_CATALOG_SETTINGS)
         .await
         .expect("app permission mask should be stored");
     user.authorization.loaded = false;
@@ -2692,10 +2679,7 @@ async fn catalog_admin_can_open_titles_in_library_created_after_grant_seeding() 
     }
 
     // Without any app-level mask the explicit grant rows still decide.
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&user.id, AppPermissionMask::NONE)
+    set_test_app_permissions(&app, &user.id, AppPermissionMask::NONE)
         .await
         .expect("app permission mask should be stored");
     user.authorization.loaded = false;
@@ -2742,16 +2726,10 @@ async fn library_access_surfaces_agree_for_catalog_settings_only_users() {
         .expect("title should be created");
 
     // Catalog settings only: no grant rows anywhere, not a permission admin.
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&user.id, AppPermissionMask::MANAGE_CATALOG_SETTINGS)
+    set_test_app_permissions(&app, &user.id, AppPermissionMask::MANAGE_CATALOG_SETTINGS)
         .await
         .expect("app permission mask should be stored");
-    app.services
-        .catalog
-        .libraries
-        .set_grants_for_user(&user.id, Vec::new())
+    set_test_library_grants(&app, &user.id, Vec::new())
         .await
         .expect("library grants should be cleared");
     user.authorization.loaded = false;
@@ -3351,8 +3329,10 @@ async fn library_default_monitor_type_invalid_choice_writes_nothing() {
             .await
             .unwrap_err();
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::library::DEFAULT_MONITOR_TYPE_INVALID)
+            error
+                .validation_reason()
+                .and_then(crate::LibraryReason::parse),
+            Some(crate::LibraryReason::DefaultMonitorTypeInvalid)
         );
     }
     assert!(repo.write_log().is_empty());
@@ -3391,7 +3371,7 @@ async fn add_finished_series(
     app: &AppUseCase,
     user: &User,
     library_id: &str,
-    tags: Vec<String>,
+    monitor_type: Option<scryer_domain::MonitorType>,
     monitored: bool,
 ) -> (Title, Vec<Episode>) {
     let outcome = app
@@ -3401,7 +3381,10 @@ async fn add_finished_series(
                 name: "Lantern Hollow".into(),
                 facet: MediaFacet::Series,
                 monitored,
-                tags,
+                options: scryer_domain::TitleOptions {
+                    monitor_type,
+                    ..Default::default()
+                },
                 external_ids: vec![ExternalId::new("tvdb_id", "770000")],
                 ..Default::default()
             },
@@ -3475,19 +3458,17 @@ async fn add_title_without_monitor_type_applies_the_library_default() {
     );
     let (future, all) = series_libraries_with_defaults(&app, &user).await;
 
-    let (title, episodes) = add_finished_series(&app, &user, &future, vec![], true).await;
-    assert!(
-        title
-            .tags
-            .contains(&"scryer:monitor-type:futureepisodes".to_string())
+    let (title, episodes) = add_finished_series(&app, &user, &future, None, true).await;
+    assert_eq!(
+        title.options.monitor_type,
+        Some(scryer_domain::MonitorType::FutureEpisodes)
     );
     assert!(episodes.iter().all(|episode| !episode.monitored));
 
-    let (title, episodes) = add_finished_series(&app, &user, &all, vec![], true).await;
-    assert!(
-        title
-            .tags
-            .contains(&"scryer:monitor-type:allepisodes".to_string())
+    let (title, episodes) = add_finished_series(&app, &user, &all, None, true).await;
+    assert_eq!(
+        title.options.monitor_type,
+        Some(scryer_domain::MonitorType::AllEpisodes)
     );
     assert!(episodes.iter().all(|episode| episode.monitored));
 }
@@ -3505,32 +3486,28 @@ async fn add_title_keeps_an_explicit_monitor_type_and_unmonitored_flag() {
         &app,
         &user,
         &future,
-        vec!["scryer:monitor-type:allepisodes".into()],
+        Some(scryer_domain::MonitorType::AllEpisodes),
         true,
     )
     .await;
-    let monitor_tags: Vec<_> = title
-        .tags
-        .iter()
-        .filter(|tag| tag.starts_with("scryer:monitor-type:"))
-        .collect();
-    assert_eq!(monitor_tags, ["scryer:monitor-type:allepisodes"]);
+    assert_eq!(
+        title.options.monitor_type,
+        Some(scryer_domain::MonitorType::AllEpisodes)
+    );
     assert!(episodes.iter().all(|episode| episode.monitored));
 
     let (title, episodes) = add_finished_series(
         &app,
         &user,
         &all,
-        vec!["scryer:monitor-type:futureepisodes".into()],
+        Some(scryer_domain::MonitorType::FutureEpisodes),
         true,
     )
     .await;
-    let monitor_tags: Vec<_> = title
-        .tags
-        .iter()
-        .filter(|tag| tag.starts_with("scryer:monitor-type:"))
-        .collect();
-    assert_eq!(monitor_tags, ["scryer:monitor-type:futureepisodes"]);
+    assert_eq!(
+        title.options.monitor_type,
+        Some(scryer_domain::MonitorType::FutureEpisodes)
+    );
     assert!(episodes.iter().all(|episode| !episode.monitored));
 }
 
@@ -3543,7 +3520,7 @@ async fn add_title_unmonitored_in_an_all_episodes_library_monitors_nothing() {
     );
     let (_, all) = series_libraries_with_defaults(&app, &user).await;
 
-    let (title, episodes) = add_finished_series(&app, &user, &all, vec![], false).await;
+    let (title, episodes) = add_finished_series(&app, &user, &all, None, false).await;
     assert!(!title.monitored);
     assert!(episodes.iter().all(|episode| !episode.monitored));
 }
@@ -3556,7 +3533,7 @@ async fn re_adding_a_title_keeps_its_monitoring_and_episode_selections() {
         Arc::new(MockIndexerClient),
     );
     let (_, all) = series_libraries_with_defaults(&app, &user).await;
-    let (title, episodes) = add_finished_series(&app, &user, &all, vec![], true).await;
+    let (title, episodes) = add_finished_series(&app, &user, &all, None, true).await;
     app.set_episode_monitored(&user, &episodes[0].id, false)
         .await
         .expect("unmonitor one episode");
@@ -3588,13 +3565,10 @@ async fn re_adding_a_title_keeps_its_monitoring_and_episode_selections() {
         .expect("re-add series");
     assert!(again.reused_existing_title);
     assert_eq!(again.title.id, title.id);
-    let monitor_tags: Vec<_> = again
-        .title
-        .tags
-        .iter()
-        .filter(|tag| tag.starts_with("scryer:monitor-type:"))
-        .collect();
-    assert_eq!(monitor_tags, ["scryer:monitor-type:allepisodes"]);
+    assert_eq!(
+        again.title.options.monitor_type,
+        Some(scryer_domain::MonitorType::AllEpisodes)
+    );
 
     let stored = stored_title_episodes(&app, &user, &title.id).await;
     let monitored_by_id: HashMap<_, _> = stored
@@ -3624,8 +3598,10 @@ async fn library_default_tags_are_given_to_new_titles_and_follow_the_registry() 
             .await
             .expect_err("an undefined tag is refused");
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::catalog::NOT_DEFINED_TAG)
+            error
+                .validation_reason()
+                .and_then(crate::CatalogReason::parse),
+            Some(crate::CatalogReason::NotDefinedTag)
         );
     }
 
@@ -3691,7 +3667,7 @@ async fn library_default_tags_are_given_to_new_titles_and_follow_the_registry() 
 
 /// Every directory and file under `root`, sorted, with file bytes, so a test
 /// can prove a catalog edit left the disk exactly as it was.
-fn root_removal_disk_snapshot(root: &std::path::Path) -> Vec<(String, Option<Vec<u8>>)> {
+pub(super) fn root_removal_disk_snapshot(root: &std::path::Path) -> Vec<(String, Option<Vec<u8>>)> {
     fn walk(
         base: &std::path::Path,
         dir: &std::path::Path,
@@ -3987,8 +3963,10 @@ async fn update_library_refuses_a_stored_root_resubmitted_without_its_id() {
         .expect_err("a stored root sent by path alone is refused");
 
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::library::ROOT_ID_REQUIRED)
+        error
+            .validation_reason()
+            .and_then(crate::LibraryReason::parse),
+        Some(crate::LibraryReason::RootIdRequired)
     );
     for title in fixture.titles_on_a.iter().chain([&fixture.title_on_b]) {
         assert!(fixture.title_exists(&title.id).await, "{} kept", title.name);
@@ -4042,8 +4020,10 @@ async fn update_library_dropping_a_root_refuses_while_a_title_under_it_is_claime
         .expect_err("a claimed title blocks dropping its root");
 
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::library::ROOT_TITLES_BUSY)
+        error
+            .validation_reason()
+            .and_then(crate::LibraryReason::parse),
+        Some(crate::LibraryReason::RootTitlesBusy)
     );
     for title in fixture.titles_on_a.iter().chain([&fixture.title_on_b]) {
         assert!(fixture.title_exists(&title.id).await, "{} kept", title.name);
@@ -4130,8 +4110,10 @@ async fn update_library_refuses_a_root_removal_it_does_not_acknowledge() {
             .expect_err("an unacknowledged root removal is refused");
 
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::library::ROOT_REMOVAL_NOT_ACKNOWLEDGED)
+            error
+                .validation_reason()
+                .and_then(crate::LibraryReason::parse),
+            Some(crate::LibraryReason::RootRemovalNotAcknowledged)
         );
         let facts = error.refusal_facts();
         let fact = |key: &str| {
@@ -4177,8 +4159,10 @@ async fn update_library_refuses_an_acknowledgement_for_a_root_it_does_not_drop()
             .expect_err("acknowledging a root the edit keeps is refused");
 
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::library::ROOT_REMOVAL_MISMATCH),
+            error
+                .validation_reason()
+                .and_then(crate::LibraryReason::parse),
+            Some(crate::LibraryReason::RootRemovalMismatch),
             "{label}"
         );
         let mismatched = error
@@ -4249,8 +4233,10 @@ async fn update_library_refuses_a_duplicated_root_id_before_removing_anything() 
         .expect_err("one root id twice in a draft is refused");
 
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::library::ROOT_ID_DUPLICATED)
+        error
+            .validation_reason()
+            .and_then(crate::LibraryReason::parse),
+        Some(crate::LibraryReason::RootIdDuplicated)
     );
     fixture.assert_nothing_removed(&before).await;
 }
@@ -4291,8 +4277,10 @@ async fn update_library_refuses_a_taken_name_before_removing_titles() {
         .expect_err("a rename onto a taken name is refused");
 
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::library::NAME_TAKEN)
+        error
+            .validation_reason()
+            .and_then(crate::LibraryReason::parse),
+        Some(crate::LibraryReason::NameTaken)
     );
     fixture.assert_nothing_removed(&before).await;
 }
@@ -4325,8 +4313,10 @@ async fn update_library_dropping_a_root_refuses_while_a_title_under_it_is_being_
         .expect_err("a title already being deleted blocks dropping its root");
 
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::library::ROOT_TITLES_BUSY)
+        error
+            .validation_reason()
+            .and_then(crate::LibraryReason::parse),
+        Some(crate::LibraryReason::RootTitlesBusy)
     );
     fixture.assert_nothing_removed(&before).await;
 }
@@ -4546,5 +4536,381 @@ async fn viewable_facets_follow_the_member_s_library_grants() {
     assert!(
         viewable.contains(&MediaFacet::Movie) && viewable.contains(&MediaFacet::Series),
         "an administrator keeps every catalog: {viewable:?}"
+    );
+}
+
+#[tokio::test]
+async fn series_monitor_specials_resolve_from_the_facet_then_the_library() {
+    let (app, user) = bootstrap();
+    let series_library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
+    let mut title = make_due_hydration_title("series-specials", MediaFacet::Series, 1);
+
+    let baseline = app
+        .get_library_settings(&user, &series_library_id)
+        .await
+        .expect("series library settings should load");
+    assert_eq!(baseline.monitor_specials_override, None);
+    assert_eq!(baseline.monitor_specials, Some(false));
+    assert!(!app.resolve_title_monitor_specials(&title).await);
+
+    app.update_media_settings(
+        &user,
+        MediaFacet::Series,
+        UpdateMediaSettings {
+            monitor_specials: Some(true),
+            ..empty_update_media_settings()
+        },
+    )
+    .await
+    .expect("series facet specials should save");
+    let facet = app
+        .get_media_settings(&user, MediaFacet::Series)
+        .await
+        .expect("series media settings should load");
+    assert_eq!(facet.monitor_specials, Some(true));
+    assert!(app.resolve_title_monitor_specials(&title).await);
+
+    app.update_library_settings(
+        &user,
+        &series_library_id,
+        LibrarySettingsOverrideDraft {
+            monitor_specials: Some(false),
+            ..empty_library_settings_override()
+        },
+    )
+    .await
+    .expect("series library specials override should save");
+    let overridden = app
+        .get_library_settings(&user, &series_library_id)
+        .await
+        .expect("series library settings should reload");
+    assert_eq!(overridden.monitor_specials_override, Some(false));
+    assert_eq!(overridden.monitor_specials, Some(false));
+    assert!(!app.resolve_title_monitor_specials(&title).await);
+
+    // The title's own choice wins over both settings.
+    title.assign_from_tag_bag(&["scryer:monitor-specials:true".to_string()]);
+    assert!(app.resolve_title_monitor_specials(&title).await);
+
+    // The anime setting stays separate from the series one.
+    let anime_title = make_due_hydration_title("anime-specials", MediaFacet::Anime, 2);
+    assert!(!app.resolve_title_monitor_specials(&anime_title).await);
+}
+
+#[tokio::test]
+async fn movie_monitor_specials_are_refused_with_the_movie_reason() {
+    let (app, user) = bootstrap();
+    let movie_library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+
+    let facet_error = app
+        .update_media_settings(
+            &user,
+            MediaFacet::Movie,
+            UpdateMediaSettings {
+                monitor_specials: Some(true),
+                ..empty_update_media_settings()
+            },
+        )
+        .await
+        .expect_err("movies have no specials setting");
+    assert_eq!(
+        facet_error
+            .validation_reason()
+            .and_then(crate::SettingsReason::parse),
+        Some(crate::SettingsReason::MonitorSpecialsNotValidForMovies)
+    );
+
+    let library_error = app
+        .update_library_settings(
+            &user,
+            &movie_library_id,
+            LibrarySettingsOverrideDraft {
+                monitor_specials: Some(true),
+                ..empty_library_settings_override()
+            },
+        )
+        .await
+        .expect_err("movie libraries have no specials setting");
+    assert_eq!(
+        library_error
+            .validation_reason()
+            .and_then(crate::SettingsReason::parse),
+        Some(crate::SettingsReason::MonitorSpecialsNotValidForMovies)
+    );
+}
+
+/// Which facets a setting may be saved for, and the refusal the others get,
+/// for the facet's own settings and for a library's overrides.
+#[tokio::test]
+async fn settings_that_belong_to_some_facets_are_refused_for_the_others() {
+    let (app, user) = bootstrap();
+    let facets = [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime];
+    let episodic = [false, true, true];
+    let anime_only = [false, false, true];
+    let movies_only = [true, false, false];
+    let availability = || crate::settings::runtime::MovieAvailabilityOverrides {
+        delay_days: Some(3),
+        ..Default::default()
+    };
+
+    let media = |update: UpdateMediaSettings| update;
+    let media_cases = [
+        (
+            media(UpdateMediaSettings {
+                use_season_folders: Some(false),
+                ..empty_update_media_settings()
+            }),
+            episodic,
+            crate::SettingsReason::SeasonFolderTemplatesOnlySupportedSeriesAnime,
+        ),
+        (
+            media(UpdateMediaSettings {
+                monitor_specials: Some(true),
+                ..empty_update_media_settings()
+            }),
+            episodic,
+            crate::SettingsReason::MonitorSpecialsNotValidForMovies,
+        ),
+        (
+            media(UpdateMediaSettings {
+                plexmatch_write_on_import: Some(true),
+                ..empty_update_media_settings()
+            }),
+            episodic,
+            crate::SettingsReason::PlexmatchWriteImportOnlyValidSeriesAnime,
+        ),
+        (
+            media(UpdateMediaSettings {
+                inter_season_movies: Some(true),
+                ..empty_update_media_settings()
+            }),
+            anime_only,
+            crate::SettingsReason::AnimeSpecificSettingsRequireScopeAnime,
+        ),
+        (
+            media(UpdateMediaSettings {
+                movie_availability: availability(),
+                ..empty_update_media_settings()
+            }),
+            movies_only,
+            crate::SettingsReason::MovieAvailabilitySettingsRequireScopeMovie,
+        ),
+    ];
+    for (update, allowed, reason) in media_cases {
+        for (facet, allowed) in facets.iter().zip(allowed) {
+            let saved = app
+                .update_media_settings(&user, facet.clone(), update.clone())
+                .await;
+            assert_eq!(
+                saved
+                    .err()
+                    .and_then(|error| error.validation_reason())
+                    .and_then(crate::SettingsReason::parse),
+                (!allowed).then_some(reason),
+                "{facet:?}: {reason}"
+            );
+        }
+    }
+
+    let library_cases = [
+        (
+            LibrarySettingsOverrideDraft {
+                use_season_folders: Some(false),
+                ..empty_library_settings_override()
+            },
+            episodic,
+            crate::SettingsReason::SeasonFoldersOnlyValidSeriesAnimeLibraries,
+        ),
+        (
+            LibrarySettingsOverrideDraft {
+                plexmatch_write_on_import: Some(true),
+                ..empty_library_settings_override()
+            },
+            episodic,
+            crate::SettingsReason::PlexmatchWriteImportOnlyValidSeriesAnimeLibraries,
+        ),
+        (
+            LibrarySettingsOverrideDraft {
+                inter_season_movies: Some(true),
+                ..empty_library_settings_override()
+            },
+            anime_only,
+            crate::SettingsReason::AnimeSpecificSettingsRequireAnimeLibrary,
+        ),
+        (
+            LibrarySettingsOverrideDraft {
+                movie_availability: availability(),
+                ..empty_library_settings_override()
+            },
+            movies_only,
+            crate::SettingsReason::MovieAvailabilitySettingsRequireMovieLibrary,
+        ),
+    ];
+    for (draft, allowed, reason) in library_cases {
+        for (facet, allowed) in facets.iter().zip(allowed) {
+            let library_id = scryer_domain::default_library_id_for_facet(facet);
+            let saved = app
+                .update_library_settings(&user, &library_id, draft.clone())
+                .await;
+            assert_eq!(
+                saved
+                    .err()
+                    .and_then(|error| error.validation_reason())
+                    .and_then(crate::SettingsReason::parse),
+                (!allowed).then_some(reason),
+                "{facet:?}: {reason}"
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn each_facet_reads_only_the_settings_it_has() {
+    let (app, user) = bootstrap();
+    for (facet, episodic, anime, movie) in [
+        (MediaFacet::Movie, false, false, true),
+        (MediaFacet::Series, true, false, false),
+        (MediaFacet::Anime, true, true, false),
+    ] {
+        let settings = app
+            .get_media_settings(&user, facet.clone())
+            .await
+            .expect("media settings load");
+        assert_eq!(settings.season_folder_template.is_some(), episodic);
+        assert_eq!(settings.specials_folder_template.is_some(), episodic);
+        assert_eq!(settings.monitor_specials.is_some(), episodic);
+        assert_eq!(settings.plexmatch_write_on_import.is_some(), episodic);
+        assert_eq!(settings.filler_policy.is_some(), anime);
+        assert_eq!(settings.recap_policy.is_some(), anime);
+        assert_eq!(settings.inter_season_movies.is_some(), anime);
+        assert_eq!(settings.monitor_filler_movies.is_some(), anime);
+        assert_eq!(settings.movie_availability.is_some(), movie);
+
+        let library = app
+            .get_library_settings(&user, &scryer_domain::default_library_id_for_facet(&facet))
+            .await
+            .expect("library settings load");
+        assert_eq!(library.monitor_specials.is_some(), episodic);
+        assert_eq!(library.filler_policy.is_some(), anime);
+        assert_eq!(library.recap_policy.is_some(), anime);
+        assert_eq!(library.inter_season_movies.is_some(), anime);
+        assert_eq!(library.monitor_filler_movies.is_some(), anime);
+        assert_eq!(library.movie_availability.is_some(), movie);
+    }
+}
+
+/// A title whose facet cannot be read is in no title read, so a root that
+/// holds one cannot be dropped, and the refusal comes before the readable
+/// titles beside it are taken out of the catalog.
+#[tokio::test]
+async fn a_root_holding_an_unreadable_title_is_not_dropped_and_loses_no_title() {
+    let mut fixture = RootRemovalFixture::new().await;
+    let readable = fixture.app.clone();
+    let before = root_removal_disk_snapshot(fixture.temp.path());
+    fixture.app = with_unreadable_title(&readable, &fixture.library_id, &fixture.root_a_id).await;
+
+    let error = fixture
+        .app
+        .update_library_with_outcome(
+            &fixture.user,
+            &fixture.library_id,
+            None,
+            Some(fixture.only_root_b()),
+            Some(vec![fixture.root_a_id.clone()]),
+            None,
+        )
+        .await
+        .expect_err("the root still holds a title");
+    assert_eq!(
+        error.validation_reason(),
+        Some("LIBRARY_HOLDS_UNREADABLE_TITLES")
+    );
+    fixture.assert_nothing_removed(&before).await;
+
+    // One on the root that stays does not hold the other.
+    fixture.app = with_unreadable_title(&readable, &fixture.library_id, &fixture.root_b_id).await;
+    let updated = fixture
+        .app
+        .update_library_with_outcome(
+            &fixture.user,
+            &fixture.library_id,
+            None,
+            Some(fixture.only_root_b()),
+            Some(vec![fixture.root_a_id.clone()]),
+            None,
+        )
+        .await
+        .expect("root A holds no unreadable title");
+    assert_eq!(updated.removed_title_count, 2);
+    assert_eq!(root_removal_disk_snapshot(fixture.temp.path()), before);
+}
+
+#[tokio::test]
+async fn a_library_holding_an_unreadable_title_is_not_deleted() {
+    // The empty id is a title that names no root of the library.
+    for on_a_root in [true, false] {
+        let mut fixture = RootRemovalFixture::new().await;
+        let before = root_removal_disk_snapshot(fixture.temp.path());
+        let root_id = if on_a_root {
+            fixture.root_a_id.clone()
+        } else {
+            String::new()
+        };
+        fixture.app = with_unreadable_title(&fixture.app, &fixture.library_id, &root_id).await;
+
+        let error = fixture
+            .app
+            .start_delete_library_job(&fixture.user, &fixture.library_id)
+            .await
+            .expect_err("the library still holds a title");
+        assert_eq!(
+            error.validation_reason(),
+            Some("LIBRARY_HOLDS_UNREADABLE_TITLES")
+        );
+        fixture.assert_nothing_removed(&before).await;
+    }
+}
+
+#[tokio::test]
+async fn an_unreadable_librarys_default_tags_follow_the_registry() {
+    let settings = Arc::new(StoredSettingsRepo::default());
+    let libraries = MockLibraryRepo::default();
+    libraries
+        .unreadable
+        .lock()
+        .await
+        .push(crate::UnreadableLibrary {
+            id: "ashen-library".to_string(),
+            name: "Ashen Library".to_string(),
+            root_paths: vec!["/srv/ashen/media".to_string()],
+        });
+    let (app, user) = bootstrap();
+    let app = app.with_test_overrides(|services| {
+        services
+            .with_settings(settings.clone())
+            .with_libraries(Arc::new(libraries))
+    });
+    let key = (
+        crate::SETTINGS_SCOPE_SYSTEM.to_string(),
+        crate::DEFAULT_TITLE_TAGS_KEY.to_string(),
+        Some("ashen-library".to_string()),
+    );
+    settings
+        .values
+        .lock()
+        .await
+        .insert(key.clone(), r#"["night-shelf","ember-remux"]"#.to_string());
+    let tag = app
+        .create_title_tag_definition(&user, "ember-remux", None)
+        .await
+        .expect("define tag");
+
+    app.update_title_tag_definition(&user, &tag.id, Some("uhd-remux".into()), None)
+        .await
+        .expect("rename tag");
+
+    assert_eq!(
+        settings.values.lock().await.get(&key).map(String::as_str),
+        Some(r#"["night-shelf","uhd-remux"]"#)
     );
 }

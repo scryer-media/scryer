@@ -655,6 +655,7 @@ fn media_row_as_import_would_write(
     crate::TitleMediaFile {
         analysis_details: analyzed.analysis.details.clone(),
         analysis_attempt: None,
+        analysis_attempt_of_this_source: false,
         id: "file-1".into(),
         title_id: "title-1".into(),
         episode_id: None,
@@ -857,6 +858,7 @@ fn arr_file_evidence_matches_the_candidate_bar() {
             cutoff_score: None,
             manual_override: false,
             applies_to_queue: false,
+            archival_tier_index: None,
         },
     );
     assert!(!decision.is_admitted());
@@ -1486,6 +1488,7 @@ fn whatever_grab_admits_import_admits() {
         cutoff_score: None,
         manual_override: false,
         applies_to_queue: false,
+        archival_tier_index: None,
     };
     let import_policy = AdmissionPolicy::not_a_downgrade();
 
@@ -1720,7 +1723,6 @@ fn a_file_doc_survives_mediainfo_to_row_to_re_derivation() {
 // file contradicted it. A veto the probe raises for a fact the name never
 // stated is `Vetoed` — held for the operator — because the next silent release
 // would burn identically, which is the loop the whole verdict exists to avoid.
-// Design §9, "Truth verdicts".
 
 /// A release whose name says nothing about codec, against a codec blocklist.
 /// The old "introduced" rule read that silence as a lie.
@@ -2638,6 +2640,8 @@ fn frozen_listing() -> crate::quality::release_listing::ReleaseListingSnapshot {
         captured_at: chrono::DateTime::parse_from_rfc3339("2026-03-01T00:00:00Z")
             .unwrap()
             .with_timezone(&chrono::Utc),
+        info_hash: None,
+        tracker_torrent: None,
     }
 }
 

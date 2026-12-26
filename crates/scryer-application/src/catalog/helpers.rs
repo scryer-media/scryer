@@ -25,9 +25,11 @@ pub(crate) fn default_download_client_routing_entry() -> DownloadClientRoutingEn
 }
 
 pub(crate) fn is_logical_specials_collection(collection: &Collection) -> bool {
-    collection.collection_type == CollectionType::Specials
-        || (collection.collection_type == CollectionType::Season
-            && collection.collection_index == "0")
+    match collection.collection_type {
+        CollectionType::Specials => true,
+        CollectionType::Season => collection.collection_index == "0",
+        CollectionType::Movie | CollectionType::Arc | CollectionType::Unknown => false,
+    }
 }
 
 fn routing_entry_enabled(config: &serde_json::Value) -> bool {
@@ -114,7 +116,7 @@ pub(crate) fn parse_download_client_routing_entry(
 pub(crate) fn parse_download_client_routing_map(
     raw_json: &str,
 ) -> Option<serde_json::Map<String, serde_json::Value>> {
-    serde_json::from_str::<serde_json::Value>(raw_json)
+    scryer_codec::json::from_str::<serde_json::Value>(raw_json)
         .ok()?
         .as_object()
         .cloned()
@@ -146,20 +148,6 @@ pub(crate) fn build_rematched_external_ids(
     }
 
     next
-}
-
-pub(crate) fn strip_derived_match_tags(
-    tags: &[String],
-    rematch_derived_tag_prefixes: &[&str],
-) -> Vec<String> {
-    tags.iter()
-        .filter(|tag| {
-            !rematch_derived_tag_prefixes
-                .iter()
-                .any(|prefix| tag.starts_with(prefix))
-        })
-        .cloned()
-        .collect()
 }
 
 pub(crate) fn release_is_recent_for_queue_priority(

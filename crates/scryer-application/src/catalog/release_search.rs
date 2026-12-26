@@ -146,7 +146,7 @@ pub(crate) fn normalize_setting_string_value(raw_value: &str) -> Option<String> 
     if trimmed.is_empty() || trimmed == INHERIT_QUALITY_PROFILE_VALUE {
         return None;
     }
-    let Ok(parsed) = serde_json::from_str::<Value>(trimmed) else {
+    let Ok(parsed) = scryer_codec::json::from_str::<Value>(trimmed) else {
         return Some(trimmed.to_string());
     };
     match parsed {
@@ -1260,6 +1260,15 @@ fn record_query_coverage_outcomes(
     }
 }
 
+/// Which of two failed queries a search with no answer reports: the first one,
+/// unless only the later one says when to try again.
+fn failure_to_report(kept: Option<AppError>, next: AppError) -> AppError {
+    match kept {
+        Some(kept) if kept.retry_delay().is_some() || next.retry_delay().is_none() => kept,
+        _ => next,
+    }
+}
+
 /// The outcome that kept an indexer from covering the search.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum IncompleteIndexerKind {
@@ -1292,6 +1301,15 @@ impl IncompleteIndexerReason {
             code: None,
             retry_after: None,
             precedence: u8::MAX,
+        }
+    }
+
+    /// A search that ended in `error`, with the reason and delay it carries.
+    pub fn failed_with(error: &AppError) -> Self {
+        Self {
+            code: error.reason(),
+            retry_after: error.retry_delay(),
+            ..Self::failed(error.to_string())
         }
     }
 
@@ -1662,7 +1680,7 @@ fn auto_mode_enabled_for_structured_collapse(config: &IndexerConfig) -> bool {
     let Some(raw) = config.managed_metadata_json.as_deref() else {
         return true;
     };
-    let Ok(metadata) = serde_json::from_str::<ManagedIndexerAutoModeMetadata>(raw) else {
+    let Ok(metadata) = scryer_codec::json::from_str::<ManagedIndexerAutoModeMetadata>(raw) else {
         return true;
     };
 
@@ -2070,14 +2088,14 @@ impl AppUseCase {
             let scored_title = self.services.catalog.titles.get_by_id(title_id).await?;
             let Some(scored_title) = scored_title else {
                 return Err(AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id} for release scoring"),
                 ));
             };
             let delay_profiles = self.load_delay_profiles().await;
             let delay_profile = crate::delay_profile::resolve_delay_profile(
                 &delay_profiles,
-                &scored_title.tags,
+                &scored_title.legacy_tag_bag(),
                 &scored_title.facet,
                 &scored_title.library_id,
             );
@@ -2314,7 +2332,7 @@ impl AppUseCase {
             id_search_facet,
             newznab_categories,
             title_id,
-            title_tags,
+            title_quality_profile_id,
             library_id,
             caller_label,
             mode,
@@ -2344,7 +2362,7 @@ impl AppUseCase {
             return Err(AppError::canceled("indexer search canceled"));
         }
         let quality_profile_lookup = QualityProfileLookup {
-            title_tags,
+            title_quality_profile_id,
             library_id,
             imdb_id: imdb_id.as_deref(),
             tvdb_id: tvdb_id.as_deref(),
@@ -2549,7 +2567,7 @@ impl AppUseCase {
 
         let mut query_failures = 0usize;
         let mut successful_searches = 0usize;
-        let mut first_failure: Option<String> = None;
+        let mut failure: Option<AppError> = None;
         let mut scored_results: Vec<IndexerSearchResult> = Vec::new();
         let mut page_source_open = true;
         let mut search_tasks_open = true;
@@ -2623,21 +2641,24 @@ impl AppUseCase {
                         return Err(error);
                     }
                     query_failures += 1;
-                    first_failure = first_failure.or_else(|| Some(error.to_string()));
                     warn!(
                         caller = caller_label,
                         error = %error,
                         "indexer search query failed"
                     );
+                    failure = Some(failure_to_report(failure, error));
                 }
                 Err(error) => {
                     query_failures += 1;
-                    first_failure = first_failure.or_else(|| Some(error.to_string()));
                     warn!(
                         caller = caller_label,
                         error = %error,
                         "indexer search task panicked"
                     );
+                    failure = Some(failure_to_report(
+                        failure,
+                        AppError::Repository(error.to_string()),
+                    ));
                 }
             }
         }
@@ -2680,9 +2701,9 @@ impl AppUseCase {
             log_quota_exhausted_releases(caller_label, &quota_exhausted_by_indexer);
         }
         if scored_results.is_empty() && successful_searches == 0 && query_failures > 0 {
-            let details =
-                first_failure.unwrap_or_else(|| "all indexer search queries failed".to_string());
-            return Err(AppError::Repository(details));
+            return Err(failure.unwrap_or_else(|| {
+                AppError::Repository("all indexer search queries failed".to_string())
+            }));
         }
         let unsupported_indexer_ids =
             unsupported_indexers(&coverage_by_indexer, required_query_count);
@@ -3169,7 +3190,7 @@ impl AppUseCase {
                 id_search_facet: subject.id_search_facet.clone(),
                 newznab_categories: subject.newznab_categories.clone(),
                 title_id: subject.title_id.as_str(),
-                title_tags: &subject.title_tags,
+                title_quality_profile_id: subject.title_quality_profile_id.as_deref(),
                 library_id: Some(title.library_id.as_str()),
                 caller_label,
                 mode,
@@ -3186,7 +3207,7 @@ impl AppUseCase {
                 // the derived movie record, whose facet and year both come from the
                 // movie. Reading the year and the facet gate off the same record is
                 // what keeps a series year from ever being sent as a release year.
-                year: (title.facet == MediaFacet::Movie)
+                year: (!crate::facet_definition(&title.facet).has_episodes)
                     .then_some(title.year)
                     .flatten(),
                 tagged_aliases: &tagged_aliases,
@@ -3250,7 +3271,7 @@ impl AppUseCase {
             return Ok(Vec::new());
         }
         let quality_profile_lookup = QualityProfileLookup {
-            title_tags: &subject.title_tags,
+            title_quality_profile_id: subject.title_quality_profile_id.as_deref(),
             library_id: Some(title.library_id.as_str()),
             imdb_id: subject.imdb_id.as_deref(),
             tvdb_id: subject.tvdb_id.as_deref(),
@@ -3484,7 +3505,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;
@@ -3542,7 +3563,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;
@@ -3560,13 +3581,13 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::SERIES_MOVIE_NOT_FOUND,
+                    crate::CatalogReason::SeriesMovieNotFound,
                     format!("series movie {series_movie_link_id}"),
                 )
             })?;
         if link.series_title_id != title.id {
             return Err(AppError::validation_refused(
-                crate::error_reasons::catalog::SERIES_MOVIE_DOES_NOT_BELONG_TITLE,
+                crate::CatalogReason::SeriesMovieDoesNotBelongTitle,
                 "series movie does not belong to title",
             ));
         }
@@ -3624,7 +3645,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;
@@ -3697,16 +3718,29 @@ pub(crate) fn search_result_blocklist_keys(
 
 impl AppUseCase {
     /// Loads the title's blocked releases among `releases`, each given as its
-    /// `(release name, infohash)`. Every matching row counts, however old: the
-    /// read is an exact lookup of these names and hashes, not a window over
-    /// the title's newest rows. A repository error warns and yields an empty
-    /// set: a storage hiccup degrades to "nothing excluded" rather than
-    /// failing the search.
+    /// `(release name, infohash)`. See [`load_release_blocklist_signatures`].
     pub(crate) async fn load_title_release_blocklist_signatures<'a>(
         &self,
         title_id: &str,
         releases: impl IntoIterator<Item = (&'a str, Option<&'a str>)>,
     ) -> TitleReleaseBlocklistSignatures {
+        load_release_blocklist_signatures(
+            self.services.workflow.blocklist_repo.as_ref(),
+            title_id,
+            BlocklistLookupKeys::of(releases),
+        )
+        .await
+    }
+}
+
+/// The normalized names and infohashes one blocklist read asks for.
+struct BlocklistLookupKeys {
+    release_names: Vec<String>,
+    info_hashes: Vec<String>,
+}
+
+impl BlocklistLookupKeys {
+    fn of<'a>(releases: impl IntoIterator<Item = (&'a str, Option<&'a str>)>) -> Self {
         let mut release_names = HashSet::new();
         let mut info_hashes = HashSet::new();
         for (release_name, info_hash) in releases {
@@ -3717,40 +3751,81 @@ impl AppUseCase {
                 info_hashes.insert(info_hash);
             }
         }
-        if release_names.is_empty() && info_hashes.is_empty() {
-            return TitleReleaseBlocklistSignatures::default();
+        Self {
+            release_names: release_names.into_iter().collect(),
+            info_hashes: info_hashes.into_iter().collect(),
         }
-        let release_names = release_names.into_iter().collect::<Vec<_>>();
-        let info_hashes = info_hashes.into_iter().collect::<Vec<_>>();
-        let entries = match self
-            .services
-            .workflow
-            .blocklist_repo
-            .list_matching_for_title(title_id, &release_names, &info_hashes)
-            .await
-        {
-            Ok(entries) => entries,
-            Err(error) => {
-                warn!(
-                    error = %error,
-                    title_id,
-                    "failed to load title release blocklist; excluding nothing this search"
-                );
-                Vec::new()
-            }
-        };
+    }
+}
 
-        let mut signatures = TitleReleaseBlocklistSignatures::default();
-        for entry in entries {
-            if let Some(info_hash) = entry.info_hash {
-                signatures.info_hashes.insert(info_hash);
-            }
-            signatures
-                .release_names
-                .insert((entry.indexer_id, entry.normalized_release_name));
+/// Reads the title's blocked releases among `keys` in one read. Every matching
+/// row counts, however old: the read is an exact lookup of these names and
+/// hashes, not a window over the title's newest rows. A repository error warns
+/// and yields an empty set: a storage hiccup degrades to "nothing excluded"
+/// rather than failing the search.
+async fn load_release_blocklist_signatures(
+    blocklist: &dyn crate::BlocklistRepository,
+    title_id: &str,
+    keys: BlocklistLookupKeys,
+) -> TitleReleaseBlocklistSignatures {
+    if keys.release_names.is_empty() && keys.info_hashes.is_empty() {
+        return TitleReleaseBlocklistSignatures::default();
+    }
+    let entries = match blocklist
+        .list_matching_for_title(title_id, &keys.release_names, &keys.info_hashes)
+        .await
+    {
+        Ok(entries) => entries,
+        Err(error) => {
+            warn!(
+                error = %error,
+                title_id,
+                "failed to load title release blocklist; excluding nothing this search"
+            );
+            Vec::new()
+        }
+    };
+
+    let mut signatures = TitleReleaseBlocklistSignatures::default();
+    for entry in entries {
+        if let Some(info_hash) = entry.info_hash {
+            signatures.info_hashes.insert(info_hash);
         }
         signatures
+            .release_names
+            .insert((entry.indexer_id, entry.normalized_release_name));
     }
+    signatures
+}
+
+/// Whether every one of `releases`, each an indexer's `(release name,
+/// infohash)`, is blocked for the title, so none of them can be grabbed. The
+/// rule is the one the search results are judged by afterwards. One read
+/// answers for all of them. `false` for no releases, and when the blocklist
+/// cannot be read.
+pub async fn all_releases_blocklisted(
+    blocklist: &dyn crate::BlocklistRepository,
+    title_id: &str,
+    indexer_id: &str,
+    releases: &[(String, Option<String>)],
+) -> bool {
+    if releases.is_empty() {
+        return false;
+    }
+    let keys = BlocklistLookupKeys::of(
+        releases
+            .iter()
+            .map(|(release_name, info_hash)| (release_name.as_str(), info_hash.as_deref())),
+    );
+    let signatures = load_release_blocklist_signatures(blocklist, title_id, keys).await;
+    releases.iter().all(|(release_name, info_hash)| {
+        is_release_blocklisted(
+            Some(indexer_id),
+            release_name,
+            info_hash.as_deref(),
+            &signatures,
+        )
+    })
 }
 
 /// Whether this release is blocked for the title these signatures belong to.
@@ -3784,7 +3859,8 @@ pub(crate) fn is_release_blocklisted(
 
 #[derive(Clone, Copy)]
 pub(crate) struct QualityProfileLookup<'a> {
-    pub(crate) title_tags: &'a [String],
+    /// The title's own quality profile, if it names one.
+    pub(crate) title_quality_profile_id: Option<&'a str>,
     pub(crate) library_id: Option<&'a str>,
     pub(crate) imdb_id: Option<&'a str>,
     pub(crate) tvdb_id: Option<&'a str>,
@@ -3804,7 +3880,7 @@ pub(crate) struct ReleaseSearchRequest<'a> {
     pub(crate) id_search_facet: Option<MediaFacet>,
     pub(crate) newznab_categories: Vec<String>,
     pub(crate) title_id: &'a str,
-    pub(crate) title_tags: &'a [String],
+    pub(crate) title_quality_profile_id: Option<&'a str>,
     pub(crate) library_id: Option<&'a str>,
     pub(crate) caller_label: &'a str,
     pub(crate) mode: SearchMode,
@@ -3905,15 +3981,10 @@ impl AppUseCase {
         let category_scope_id = self.quality_profile_scope_id(lookup);
 
         let title_profile_id = lookup
-            .title_tags
-            .iter()
-            .find(|t| t.starts_with("scryer:quality-profile:"))
-            .map(|t| {
-                t.trim_start_matches("scryer:quality-profile:")
-                    .trim()
-                    .to_string()
-            })
-            .filter(|value| !value.is_empty() && value != QUALITY_PROFILE_INHERIT_VALUE);
+            .title_quality_profile_id
+            .map(str::trim)
+            .filter(|value| !value.is_empty() && *value != QUALITY_PROFILE_INHERIT_VALUE)
+            .map(str::to_owned);
 
         let category_profile_id = self
             .read_setting_string_value_explicit(
@@ -3948,7 +4019,7 @@ impl AppUseCase {
             let profile = crate::settings::runtime::quality_profile_by_id(&catalog, &profile_id)?
                 .cloned()
                 .ok_or_else(|| {
-                    AppError::validation_refused(crate::error_reasons::catalog::CONFIGURED_QUALITY_PROFILE_MISSING_CATALOG, format!(
+                    AppError::validation_refused(crate::CatalogReason::ConfiguredQualityProfileMissingCatalog, format!(
                         "configured quality profile '{profile_id}' from {} is missing from the catalog",
                         source.as_str()
                     ))
@@ -3961,7 +4032,7 @@ impl AppUseCase {
         }
 
         if !catalog.is_empty() {
-            return Err(AppError::validation_refused(crate::error_reasons::catalog::NO_QUALITY_PROFILE_NOT_CONFIGURED, "no quality profile is configured; choose a global, category, library, or title profile"
+            return Err(AppError::validation_refused(crate::CatalogReason::NoQualityProfileNotConfigured, "no quality profile is configured; choose a global, category, library, or title profile"
                     .to_string()));
         }
 
@@ -4045,12 +4116,11 @@ impl AppUseCase {
     ) -> Option<String> {
         if let Some(value) = lookup.category_hint {
             let normalized = value.to_ascii_lowercase();
-            match normalized.as_str() {
-                "movie" => return Some("movie".to_string()),
-                "series" => return Some("series".to_string()),
-                "anime" => return Some("anime".to_string()),
-                "5070" => return Some("series".to_string()),
-                _ => {}
+            if let Some(definition) = crate::facet_definition_by_id(&normalized) {
+                return Some(definition.id.to_string());
+            }
+            if normalized == "5070" {
+                return Some("series".to_string());
             }
         }
 
@@ -4157,7 +4227,7 @@ impl AppUseCase {
         scope_id: &str,
         raw_json: &str,
     ) -> Option<IndexerRoutingPlan> {
-        let parsed: Value = match serde_json::from_str(raw_json) {
+        let parsed: Value = match scryer_codec::json::from_str(raw_json) {
             Ok(value) => value,
             Err(_) => return None,
         };
@@ -4626,6 +4696,8 @@ mod localized_query_tests {
 
     fn title_with(aliases: Vec<TaggedAlias>) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-1".to_string(),
             name: "Harbor Lantern".to_string(),
             facet: MediaFacet::Anime,
@@ -4756,10 +4828,7 @@ mod localized_query_tests {
             alias("Ein Hafenlicht", "de-DE"),
             alias("ハーバーランタン", "ja"),
         ]);
-        title.tags = vec![format!(
-            "{}Harbor Lamp",
-            scryer_domain::SEARCH_ALIASES_TAG_PREFIX
-        )];
+        title.options.search_aliases = vec!["Harbor Lamp".to_string()];
         assert_eq!(
             localized_search_names(&title, &languages(&["deu", "eng", "fra"])),
             vec![

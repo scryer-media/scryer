@@ -121,12 +121,18 @@ impl AppUseCase {
     pub(crate) async fn monitored_title_matcher(
         &self,
     ) -> AppResult<Arc<crate::import_title_resolution::MonitoredTitleMatcher>> {
-        Ok(Arc::new(
-            crate::import_title_resolution::MonitoredTitleMatcher::new(
-                self.services.catalog.titles.clone(),
-            )
-            .with_reference_names(self.services.library.reference_bundle.clone()),
-        ))
+        Ok(Arc::new(self.new_title_matcher()))
+    }
+
+    /// [`Self::monitored_title_matcher`] for a pass that hands one matcher to
+    /// everything it resolves.
+    pub(crate) fn new_title_matcher(
+        &self,
+    ) -> crate::import_title_resolution::MonitoredTitleMatcher {
+        crate::import_title_resolution::MonitoredTitleMatcher::new(
+            self.services.catalog.titles.clone(),
+        )
+        .with_reference_names(self.services.library.reference_bundle.clone())
     }
 
     pub fn runtime_build_lane(&self) -> BinaryLane {
@@ -210,6 +216,9 @@ impl AppUseCase {
             .events
             .domain_event_broadcast
             .send(stored.sequence);
+        if crate::subtitles::missing::subtitle_missing_follows(stored.payload.event_type()) {
+            self.runtime.plugins.subtitle_missing_wake.notify_one();
+        }
         if !matches!(stored.stream, scryer_domain::DomainEventStream::User { .. })
             && crate::notifications::dispatcher::notification_event_type(&stored.payload).is_some()
         {
@@ -279,6 +288,11 @@ impl AppUseCase {
                 .events
                 .domain_event_broadcast
                 .send(last.sequence);
+        }
+        if stored.iter().any(|event| {
+            crate::subtitles::missing::subtitle_missing_follows(event.payload.event_type())
+        }) {
+            self.runtime.plugins.subtitle_missing_wake.notify_one();
         }
         let notification_count = stored
             .iter()
@@ -409,7 +423,7 @@ impl AppUseCase {
         }
 
         if let Some(ref json) = result_json
-            && let Ok(result) = serde_json::from_str::<ImportResult>(json)
+            && let Ok(result) = scryer_codec::json::from_str::<ImportResult>(json)
             && matches!(status, ImportStatus::Failed | ImportStatus::Skipped)
         {
             let title = match result.title_id.as_ref() {
@@ -485,7 +499,7 @@ impl AppUseCase {
                 if crate::import::workflow::disc_import::result_waits_for_disc_copy(json) {
                     return None;
                 }
-                let result = serde_json::from_str::<ImportResult>(json).ok()?;
+                let result = scryer_codec::json::from_str::<ImportResult>(json).ok()?;
                 Some((result, update.status))
             })
             .collect();
@@ -811,7 +825,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;
@@ -972,7 +986,7 @@ impl AppUseCase {
             .map(|title| title.library_id)
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", wanted.title_id),
                 )
             })
@@ -1071,11 +1085,17 @@ impl AppUseCase {
         // Every kind goes through the title surface: a series SMG knows only
         // from TMDB has no TVDB id and is reachable nowhere else.
         let kind = type_hint.trim().to_ascii_lowercase();
-        self.services
+        let adult_titles = self.adult_titles_for(actor).await?;
+        let mut results = self
+            .services
             .library
             .metadata_gateway
-            .search_titles(query, &kind, limit, language, year)
-            .await
+            .search_titles(query, &kind, limit, language, year, adult_titles)
+            .await?;
+        // The gateway was asked to leave them out. Its marks are followed too,
+        // so what the user is shown never rests on that request alone.
+        results.retain(|item| adult_titles.shows(item.is_adult));
+        Ok(results)
     }
 
     pub async fn search_metadata_tvdb(
@@ -1124,11 +1144,17 @@ impl AppUseCase {
     ) -> AppResult<MultiMetadataSearchResult> {
         self.require_any_library_permission_for_service(actor, Self::METADATA_SEARCH_PERMISSIONS)
             .await?;
-        self.services
+        let adult_titles = self.adult_titles_for(actor).await?;
+        let mut results = self
+            .services
             .library
             .metadata_gateway
-            .search_titles_multi(query, limit, language)
-            .await
+            .search_titles_multi(query, limit, language, adult_titles)
+            .await?;
+        for items in [&mut results.movies, &mut results.series, &mut results.anime] {
+            items.retain(|item| adult_titles.shows(item.is_adult));
+        }
+        Ok(results)
     }
 
     pub async fn get_metadata_movie(
@@ -1185,9 +1211,57 @@ impl AppUseCase {
         })
     }
 
+    /// The trailers of one title, by its gateway title id. Read only when a
+    /// caller shows them; nothing about a title's own metadata load asks for it.
+    pub async fn get_metadata_title_trailers(
+        &self,
+        actor: &User,
+        smg_title_id: i64,
+        language: &str,
+    ) -> AppResult<Vec<crate::TitleTrailer>> {
+        self.require_any_library_permission_for_service(actor, Self::METADATA_SEARCH_PERMISSIONS)
+            .await?;
+        if smg_title_id <= 0 {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::services::TITLE_IDS_OUT_OF_RANGE,
+                "title ids must be positive",
+            ));
+        }
+        self.services
+            .library
+            .metadata_gateway
+            .title_trailers(smg_title_id, language)
+            .await
+    }
+
+    /// Where one title can be watched, by its gateway title id, in the country
+    /// discovery is read for. Read only when a caller shows it.
+    pub async fn get_metadata_title_watch_providers(
+        &self,
+        actor: &User,
+        smg_title_id: i64,
+        language: &str,
+    ) -> AppResult<Vec<crate::TitleWatchProvider>> {
+        self.require_any_library_permission_for_service(actor, Self::METADATA_SEARCH_PERMISSIONS)
+            .await?;
+        if smg_title_id <= 0 {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::services::TITLE_IDS_OUT_OF_RANGE,
+                "title ids must be positive",
+            ));
+        }
+        let country = self.discovery_country().await?;
+        self.services
+            .library
+            .metadata_gateway
+            .title_watch_providers(smg_title_id, language, country.as_str())
+            .await
+    }
+
     /// Fetch one series by whichever identity the caller holds, in the order
-    /// SMG title id, TVDB id, TMDB id, IMDb id. SMG's title surface answers
-    /// every series, including a TMDB-primary one with no TVDB id; provider ids
+    /// SMG title id, TVDB id, TMDB id, IMDb id, then the anime catalogues' ids.
+    /// SMG's title surface answers every series, including one with no TVDB id
+    /// whose data comes from TMDB or the anime catalogues; provider ids
     /// are resolved to an SMG title id first. There is no legacy fallback.
     pub async fn get_metadata_series_by_ref(
         &self,
@@ -1198,9 +1272,15 @@ impl AppUseCase {
     ) -> AppResult<SeriesMetadata> {
         self.require_any_library_permission_for_service(actor, Self::METADATA_SEARCH_PERMISSIONS)
             .await?;
-        if series_ref.smg_id.is_none()
-            && series_ref.tvdb_id.is_none()
-            && series_ref.tmdb_id.is_none()
+        let ids = [
+            series_ref.smg_id,
+            series_ref.tvdb_id,
+            series_ref.tmdb_id,
+            series_ref.anidb_id,
+            series_ref.mal_id,
+            series_ref.anilist_id,
+        ];
+        if ids.iter().all(Option::is_none)
             && series_ref
                 .imdb_id
                 .as_deref()
@@ -1211,11 +1291,7 @@ impl AppUseCase {
                 "a title identity is required",
             ));
         }
-        if [series_ref.smg_id, series_ref.tvdb_id, series_ref.tmdb_id]
-            .into_iter()
-            .flatten()
-            .any(|id| id <= 0)
-        {
+        if ids.into_iter().flatten().any(|id| id <= 0) {
             return Err(AppError::validation_refused(
                 crate::error_reasons::services::TITLE_IDS_OUT_OF_RANGE,
                 "title ids must be positive",
@@ -1245,7 +1321,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;
@@ -1279,7 +1355,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;
@@ -1487,7 +1563,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;
@@ -1747,10 +1823,10 @@ pub(crate) fn import_record_title_id(record: &ImportRecord) -> Option<String> {
     record
         .result_json
         .as_deref()
-        .and_then(|json| serde_json::from_str::<scryer_domain::ImportResult>(json).ok())
+        .and_then(|json| scryer_codec::json::from_str::<scryer_domain::ImportResult>(json).ok())
         .and_then(|result| result.title_id)
         .or_else(|| {
-            serde_json::from_str::<crate::ManualImportRequestPayload>(&record.payload_json)
+            scryer_codec::json::from_str::<crate::ManualImportRequestPayload>(&record.payload_json)
                 .ok()
                 .and_then(|payload| payload.title_id)
         })

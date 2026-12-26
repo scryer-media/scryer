@@ -19,6 +19,7 @@ async fn store() -> (TranscodeWorkerStore, sqlx::SqlitePool) {
         crate::release_migration::section("transcode_worker_parked_jobs"),
         crate::release_migration::section("transcode_worker_capabilities"),
         crate::release_migration::section("transcode_executors"),
+        include_str!("../../../../scryer/src/db/migrations/0438_transcode_worker_schedules.sql"),
     ]
     .into_iter()
     // Comment lines go first: their prose may hold a semicolon.
@@ -94,7 +95,10 @@ async fn workers_round_trip_and_names_are_unique_ignoring_case() {
         .create(worker("w3", "BASEMENT BOX"), "hash-3".to_string())
         .await
         .expect_err("name taken");
-    assert_eq!(error.validation_reason(), Some(refusal::NAME_TAKEN));
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::WorkerReason::NameTaken.code())
+    );
 
     let listed = store.list().await.expect("listed");
     assert_eq!(
@@ -109,13 +113,16 @@ async fn workers_round_trip_and_names_are_unique_ignoring_case() {
         .rename("w2", "basement BOX")
         .await
         .expect_err("name taken");
-    assert_eq!(error.validation_reason(), Some(refusal::NAME_TAKEN));
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::WorkerReason::NameTaken.code())
+    );
     assert_eq!(
         store.get("w2").await.expect("read").expect("present").name,
         "Loft box"
     );
     let error = store.rename("nope", "Other").await.expect_err("missing");
-    assert_eq!(error.reason(), Some(refusal::NOT_FOUND));
+    assert_eq!(error.reason(), Some(refusal::WorkerReason::NotFound.code()));
 }
 
 #[tokio::test]
@@ -149,7 +156,7 @@ async fn revoke_and_remove_delete_that_workers_tokens_only() {
     assert_eq!(token_count(&pool).await, 0);
     assert_eq!(store.count().await.expect("counted"), 1);
     let error = store.remove("w2").await.expect_err("already gone");
-    assert_eq!(error.reason(), Some(refusal::NOT_FOUND));
+    assert_eq!(error.reason(), Some(refusal::WorkerReason::NotFound.code()));
 }
 
 #[tokio::test]
@@ -271,7 +278,10 @@ async fn the_instance_holds_at_most_the_worker_limit() {
         .create(worker("extra", "Extra"), "hash-extra".to_string())
         .await
         .expect_err("full");
-    assert_eq!(error.validation_reason(), Some(refusal::LIMIT_REACHED));
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::WorkerReason::LimitReached.code())
+    );
     assert_eq!(store.list().await.expect("listed").len(), MAX_WORKERS);
 }
 
@@ -409,7 +419,7 @@ async fn a_heartbeat_writes_only_the_last_seen_time() {
         .record_heartbeat("nope", at(2, 7))
         .await
         .expect_err("missing");
-    assert_eq!(error.reason(), Some(refusal::NOT_FOUND));
+    assert_eq!(error.reason(), Some(refusal::WorkerReason::NotFound.code()));
 }
 
 #[tokio::test]
@@ -694,5 +704,5 @@ async fn a_worker_keeps_its_thread_setting_until_it_is_changed() {
         .set_cpu_threads("nope", ExecutorThreads::Count(4))
         .await
         .expect_err("missing");
-    assert_eq!(error.reason(), Some(refusal::NOT_FOUND));
+    assert_eq!(error.reason(), Some(refusal::WorkerReason::NotFound.code()));
 }

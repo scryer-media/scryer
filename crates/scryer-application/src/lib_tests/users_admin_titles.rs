@@ -320,8 +320,8 @@ async fn create_user_rejects_anonymous_username() {
         panic!("anonymous username should be reserved");
     };
     assert_eq!(
-        reason,
-        crate::error_reasons::security::ANONYMOUS_RESERVED_AUTHLESS_AUDIT_ATTRIBUTION
+        crate::SecurityReason::parse(reason),
+        Some(crate::SecurityReason::AnonymousReservedAuthlessAuditAttribution)
     );
     assert!(message.contains("anonymous is reserved"));
 }
@@ -339,8 +339,8 @@ async fn ensure_default_admin_rejects_anonymous_username() {
         panic!("anonymous default admin username should be reserved");
     };
     assert_eq!(
-        reason,
-        crate::error_reasons::security::ANONYMOUS_RESERVED_AUTHLESS_AUDIT_ATTRIBUTION
+        crate::SecurityReason::parse(reason),
+        Some(crate::SecurityReason::AnonymousReservedAuthlessAuditAttribution)
     );
     assert!(message.contains("anonymous is reserved"));
 }
@@ -366,10 +366,7 @@ async fn delete_title_removes_title_from_catalog() {
         .await
         .expect("create title");
 
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&user.id, user.authorization.app)
+    set_test_app_permissions(&app, &user.id, user.authorization.app)
         .await
         .expect("persist fixture administrator permissions");
     app.delete_title(&user, &created.id, false, None)
@@ -507,6 +504,18 @@ async fn title_deletion_job_runs_are_visible_to_actor_without_system_settings() 
     revoked_library_media_run.operation_type =
         "media_file_deletion:revoked-library:file-revoked".to_string();
     job_runs.seed(revoked_library_media_run).await;
+    let current_library = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    for (id, libraries) in [
+        ("own-chosen-files-current-library", current_library.clone()),
+        (
+            "own-chosen-files-revoked-library",
+            format!("{current_library},revoked-library"),
+        ),
+    ] {
+        let mut run = make_run(id, JobKey::MediaFileDeletion, Some(manager.id.clone()));
+        run.operation_type = format!("media_file_deletion_batch:{libraries}:2");
+        job_runs.seed(run).await;
+    }
 
     let manager_runs = app
         .list_job_runs(&manager, JobKey::TitleDeletion, 10)
@@ -519,10 +528,18 @@ async fn title_deletion_job_runs_are_visible_to_actor_without_system_settings() 
         .list_job_runs(&manager, JobKey::MediaFileDeletion, 10)
         .await
         .expect("manager can list own scoped media file deletion runs");
-    assert_eq!(media_file_runs.len(), 1);
+    let mut media_file_run_ids = media_file_runs
+        .iter()
+        .map(|run| run.id.as_str())
+        .collect::<Vec<_>>();
+    media_file_run_ids.sort_unstable();
     assert_eq!(
-        media_file_runs[0].id,
-        "own-media-file-delete-current-library"
+        media_file_run_ids,
+        [
+            "own-chosen-files-current-library",
+            "own-media-file-delete-current-library",
+        ],
+        "a run is seen only while every library it names may be managed"
     );
 
     let denied = app.list_job_runs(&manager, JobKey::Housekeeping, 10).await;
@@ -1237,6 +1254,7 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
 
     *download_client.queue_items.lock().await = vec![
         DownloadQueueItem {
+            post_processing_stage: None,
             supports_pause: true,
             supports_resume: true,
             client_job_protocol: None,
@@ -1257,6 +1275,7 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
             import_transfer_started_at: None,
             import_transfer_updated_at: None,
             size_bytes: None,
+            downloaded_bytes: None,
             remaining_seconds: None,
             queued_at: None,
             last_updated_at: None,
@@ -1283,6 +1302,7 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
             attention_declared_extent: None,
         },
         DownloadQueueItem {
+            post_processing_stage: None,
             supports_pause: true,
             supports_resume: true,
             client_job_protocol: None,
@@ -1303,6 +1323,7 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
             import_transfer_started_at: None,
             import_transfer_updated_at: None,
             size_bytes: None,
+            downloaded_bytes: None,
             remaining_seconds: None,
             queued_at: None,
             last_updated_at: None,
@@ -1329,6 +1350,7 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
             attention_declared_extent: None,
         },
         DownloadQueueItem {
+            post_processing_stage: None,
             supports_pause: true,
             supports_resume: true,
             client_job_protocol: None,
@@ -1349,6 +1371,7 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
             import_transfer_started_at: None,
             import_transfer_updated_at: None,
             size_bytes: None,
+            downloaded_bytes: None,
             remaining_seconds: None,
             queued_at: None,
             last_updated_at: None,
@@ -1376,10 +1399,7 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
         },
     ];
 
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&user.id, user.authorization.app)
+    set_test_app_permissions(&app, &user.id, user.authorization.app)
         .await
         .expect("persist fixture administrator permissions");
     app.delete_title(&user, &created.id, false, None)
@@ -1521,10 +1541,7 @@ async fn delete_title_keeps_live_downloads_unmatched_and_retires_completed_ones(
         }
     });
 
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&user.id, user.authorization.app)
+    set_test_app_permissions(&app, &user.id, user.authorization.app)
         .await
         .expect("persist fixture administrator permissions");
     app.delete_title(&user, &created.id, false, None)
@@ -1670,10 +1687,7 @@ async fn delete_title_then_regrab_of_the_same_torrent_tracks_a_fresh_downloading
         "the terminal marker is what revives the dead download's outcome"
     );
 
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&user.id, user.authorization.app)
+    set_test_app_permissions(&app, &user.id, user.authorization.app)
         .await
         .expect("persist fixture administrator permissions");
     app.delete_title(&user, &deleted.id, false, None)
@@ -1787,10 +1801,7 @@ async fn delete_title_keeps_bound_and_unbound_active_grabs_available_for_import(
         }
     });
 
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&user.id, user.authorization.app)
+    set_test_app_permissions(&app, &user.id, user.authorization.app)
         .await
         .expect("persist fixture administrator permissions");
     app.delete_title(&user, &created.id, false, None)
@@ -2646,10 +2657,7 @@ async fn password_retry_claim_and_title_delete_exclude_each_other() {
                 .add_title(&user, synthetic_movie("Synthetic Claim Guard"))
                 .await
                 .unwrap();
-            app.services
-                .catalog
-                .libraries
-                .set_app_permission_mask_for_user(&user.id, user.authorization.app)
+            set_test_app_permissions(&app, &user.id, user.authorization.app)
                 .await
                 .unwrap();
             let id = scryer_domain::download_identity::DownloadId::new();
@@ -2741,10 +2749,7 @@ async fn explicit_queue_removal_recovers_password_retry_fenced_download() {
             *submissions.linked_registry.lock().await = Some(registry.clone());
             let app = base_app
                 .with_test_overrides(|services| services.with_download_registry(registry.clone()));
-            app.services
-                .catalog
-                .libraries
-                .set_app_permission_mask_for_user(&user.id, user.authorization.app)
+            set_test_app_permissions(&app, &user.id, user.authorization.app)
                 .await
                 .unwrap();
             let title = app

@@ -10,11 +10,11 @@ use crate::location::model::{
 };
 use crate::location::ownership_guard::{OwnedEntity, OwnershipConflict};
 use crate::types::{
-    ApiKeyRecord, CollectionMediaSizeSummary, EpisodeMediaAvailability, EpisodeMediaSizeSummary,
-    IndexerSearchPlanCapability, IndexerSearchPlanRequest, IndexerSearchPlanSummary,
-    IndexerSearchStrategyEventSink, LibraryManagedBytes, LibraryRootManagedBytes,
-    LoginVerificationChallengeRecord, OAuthClientRegistrationRecord, PendingReleaseObservation,
-    PendingReleaseRole, TitleCatalogFilterCounts,
+    ApiKeyAccess, ApiKeyRecord, CollectionMediaSizeSummary, EpisodeMediaAvailability,
+    EpisodeMediaSizeSummary, IndexerSearchPlanCapability, IndexerSearchPlanRequest,
+    IndexerSearchPlanSummary, IndexerSearchStrategyEventSink, LibraryManagedBytes,
+    LibraryRootManagedBytes, LoginVerificationChallengeRecord, OAuthClientRegistrationRecord,
+    PendingReleaseObservation, PendingReleaseRole, TitleCatalogFilterCounts,
 };
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -26,7 +26,7 @@ use scryer_domain::{
 };
 use scryer_plugin_sdk::{
     ArchivePluginFormat, ArchivePluginProcessRequest, ArchivePluginProcessResponse,
-    SubtitleSyncAlignResponse, SubtitleSyncAudioCodec, SubtitleSyncMediaMetadataSnapshot,
+    SubtitleSyncAlignSkipReason, SubtitleSyncAudioCodec, SubtitleSyncMediaMetadataSnapshot,
     SubtitleSyncOptions,
 };
 use std::cmp::Ordering;
@@ -130,20 +130,18 @@ pub struct TitleOptionsPatch {
     pub search_aliases: Option<Option<Vec<String>>>,
     pub quality_profile_id: Option<Option<String>>,
     pub root_folder_id: Option<Option<String>>,
-    pub monitor_type: Option<Option<String>>,
+    pub monitor_type: Option<Option<scryer_domain::MonitorType>>,
     pub use_season_folders: Option<Option<bool>>,
     pub monitor_specials: Option<Option<bool>>,
     pub inter_season_movies: Option<Option<bool>>,
-    pub filler_policy: Option<Option<String>>,
-    pub recap_policy: Option<Option<String>>,
-    /// Which episode numbering this title's releases are read in
-    /// (`auto`/`official`/`alternate`/`dvd`). `Some(None)` clears it back to
-    /// the `auto` default.
-    pub release_numbering: Option<Option<String>>,
-    /// How this title's episodes are laid out in the library
-    /// (`official`/`community`). `Some(None)` clears it back to the
-    /// `official` default.
-    pub library_numbering: Option<Option<String>>,
+    pub filler_policy: Option<Option<scryer_domain::FillerPolicy>>,
+    pub recap_policy: Option<Option<scryer_domain::RecapPolicy>>,
+    /// Which episode numbering this title's releases are read in.
+    /// `Some(None)` clears it back to the `auto` default.
+    pub release_numbering: Option<Option<scryer_domain::ReleaseNumbering>>,
+    /// How this title's episodes are laid out in the library. `Some(None)`
+    /// clears it back to the `official` default.
+    pub library_numbering: Option<Option<scryer_domain::LibraryNumbering>>,
     /// Explicit season/series-movie picks for the `advanced` monitor type.
     /// `Some(None)` clears the stored selection.
     pub monitor_selection: Option<Option<MonitorSelection>>,
@@ -161,6 +159,43 @@ pub struct TitleOptionsPatch {
 }
 
 impl TitleOptionsPatch {
+    /// The changes this patch makes to the settings stored with the title. It
+    /// names no label.
+    #[must_use]
+    pub fn settings_patch(&self) -> scryer_domain::TitleSettingsPatch {
+        scryer_domain::TitleSettingsPatch {
+            labels: None,
+            quality_profile_id: self.quality_profile_id.as_ref().map(|value| {
+                value
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|value| {
+                        !value.is_empty()
+                            && *value != scryer_domain::title_options::QUALITY_PROFILE_INHERIT_VALUE
+                    })
+                    .map(str::to_owned)
+            }),
+            release_numbering: self.release_numbering,
+            monitor_type: self.monitor_type,
+            monitor_specials: self.monitor_specials,
+            inter_season_movies: self.inter_season_movies,
+            filler_policy: self.filler_policy,
+            recap_policy: self.recap_policy,
+            search_languages: self.search_languages.clone(),
+            search_aliases: self
+                .search_aliases
+                .as_ref()
+                .map(|value| value.clone().unwrap_or_default()),
+            use_season_folders: self.use_season_folders,
+            library_numbering: self.library_numbering,
+        }
+    }
+
+    /// Apply the patch's title settings to `options`.
+    pub fn apply_to(&self, options: &mut scryer_domain::TitleOptions) {
+        self.settings_patch().apply_to_options(options);
+    }
+
     /// Whether the patch sets either audio language override.
     pub fn carries_audio_language_overrides(&self) -> bool {
         self.required_audio_languages.is_some() || self.preferred_audio_languages.is_some()
@@ -177,13 +212,31 @@ pub struct TitleArtworkUrlUpdate {
     pub artworks: Option<Vec<crate::TitleArtworkListing>>,
 }
 
+/// Whose folder a path is: a title's identity and recorded folder. Reads that
+/// return it list every title, one whose facet cannot be read included, so its
+/// folder stays protected.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TitleDeletePreviewInfo {
     pub title_id: String,
+    /// Empty for a title that records no library and whose facet, which would
+    /// name a default one, cannot be read.
     pub library_id: String,
     pub title_name: String,
-    pub facet: MediaFacet,
+    /// No workflow may act on a title whose facet cannot be read.
+    pub facet: Result<MediaFacet, scryer_domain::UnreadableFacet>,
     pub folder_path: Option<String>,
+}
+
+impl From<Title> for TitleDeletePreviewInfo {
+    fn from(title: Title) -> Self {
+        Self {
+            title_id: title.id,
+            library_id: title.library_id,
+            title_name: title.name,
+            facet: Ok(title.facet),
+            folder_path: title.folder_path,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -550,6 +603,8 @@ pub struct DiscoveryHomeQuery {
     pub include_unresolved: bool,
     pub limit_per_section: usize,
     pub filters: DiscoveryHomeFilters,
+    /// Leave out the facets the viewer hid in their own display settings.
+    pub apply_my_hidden_facets: bool,
 }
 
 impl Default for DiscoveryHomeQuery {
@@ -560,6 +615,7 @@ impl Default for DiscoveryHomeQuery {
             include_unresolved: false,
             limit_per_section: 25,
             filters: DiscoveryHomeFilters::default(),
+            apply_my_hidden_facets: false,
         }
     }
 }
@@ -573,6 +629,14 @@ pub struct DiscoveryHomeFilters {
     pub minimum_year: Option<i32>,
     pub maximum_year: Option<i32>,
     pub minimum_rating: Option<f64>,
+    /// Anime films are listed as Movies: a read that allows or asks for the
+    /// movie kind and not the anime kind returns them too. The use cases set
+    /// it when the Anime facet is left out of the answer; a caller's own value
+    /// is replaced.
+    pub anime_films_as_movies: bool,
+    /// Titles known to be adult are left out. The use cases set it from the
+    /// viewer's own setting; a caller's own value is replaced.
+    pub leave_out_adult: bool,
     /// The filter builder's finer conditions, ANDed with the fields above.
     pub conditions: DiscoveryConditions,
 }
@@ -788,11 +852,13 @@ pub struct DiscoveryItemsQuery {
     pub include_owned: bool,
     pub include_unresolved: bool,
     pub include_public: bool,
+    /// Leave out the facets the viewer hid in their own display settings.
+    pub apply_my_hidden_facets: bool,
     pub limit: usize,
     pub offset: usize,
     /// Page one discovery home section in full instead of the general
     /// listing. The other filters above are ignored except `include_owned`,
-    /// `include_unresolved`, `limit` and `offset`.
+    /// `include_unresolved`, `apply_my_hidden_facets`, `limit` and `offset`.
     pub section: Option<DiscoverySectionItemsQuery>,
 }
 
@@ -839,6 +905,11 @@ pub struct DiscoveryItemsResult {
 pub struct DiscoveryItemDetailQuery {
     pub target_key: String,
     pub include_unresolved: bool,
+    /// When set and discovery stores no item for the key, the title is read
+    /// from the metadata gateway. The facet says whether a key that names no
+    /// kind, such as an IMDb or AniList one, is a movie or a series; it
+    /// decides nothing else.
+    pub look_up_facet: Option<MediaFacet>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -883,6 +954,18 @@ pub struct DiscoverySectionResult {
     /// after, in its canonical hyphenated form (`coming-of-age`); `None` for
     /// every other section. Clients translate it and fall back to `title`.
     pub label_key: Option<String>,
+    /// The watched title a "because you watched" section is named after;
+    /// `None` for every other section. Clients name the rail from it and fall
+    /// back to `title`.
+    pub seed: Option<DiscoverySectionSeed>,
+}
+
+/// The library title a personalized section was built from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DiscoverySectionSeed {
+    pub title_id: String,
+    pub title: String,
+    pub facet: scryer_domain::MediaFacet,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -994,13 +1077,6 @@ pub struct DiscoveryExternalIdRecord {
 }
 
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
-pub struct DiscoveryRankComponentRecord {
-    pub component_index: i32,
-    pub component_name: Option<String>,
-    pub component_value: Option<String>,
-}
-
-#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
 pub struct DiscoveryItemLibraryProvenanceRecord {
     pub subject_key: String,
     pub title_id: Option<String>,
@@ -1009,12 +1085,34 @@ pub struct DiscoveryItemLibraryProvenanceRecord {
 
 pub type DiscoveryAffinitySignalRecord = scryer_domain::CanonicalMediaAffinitySignal;
 
+/// A library title that led to a discovery item.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize, PartialEq)]
+pub struct DiscoveryMatchedSubject {
+    /// The key the discovery context submitted the title under.
+    pub key: String,
+    /// How close the item is to this one title, from 0 (unrelated) to 1.
+    /// Comparable between items matched to the same title, though a value from
+    /// an incremental answer can be lower than a full snapshot would give the
+    /// same pair. `None` when the gateway did not measure it.
+    #[serde(default)]
+    pub closeness: Option<f64>,
+}
+
+impl DiscoveryMatchedSubject {
+    pub fn unmeasured(key: impl Into<String>) -> Self {
+        Self {
+            key: key.into(),
+            closeness: None,
+        }
+    }
+}
+
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize, PartialEq)]
 pub struct DiscoveryItemRecord {
     pub id: String,
     pub run_id: String,
     pub base_generation_id: Option<String>,
-    pub source_run_kind: String,
+    pub source_run_kind: crate::StoredDiscoveryItemRunKind,
     pub section_id: Option<String>,
     pub sort_index: i32,
     pub target_key: String,
@@ -1055,7 +1153,16 @@ pub struct DiscoveryItemRecord {
     pub relation_subtypes: Vec<String>,
     pub chart_signals: Vec<String>,
     pub provider_signals: Vec<String>,
-    pub rank_components: Vec<DiscoveryRankComponentRecord>,
+    /// SMG's rank components for this item, finite values only, in SMG's
+    /// order. Filled only on the way into storage, where they become the
+    /// item's packed rank blob; reads never hydrate them. Read one item's
+    /// components with `DiscoveryRepository::discovery_item_rank_components`.
+    #[serde(skip)]
+    pub rank_components: Vec<crate::discovery_rank::DiscoveryRankComponent>,
+    /// Why the item is here, derived from `rank_components` when the run is
+    /// stored. `None` when no component gives a reason.
+    #[serde(default, with = "crate::discovery_rank::top_reason_code_serde")]
+    pub top_reason: Option<crate::discovery_rank::DiscoveryTopReason>,
     pub source_count: Option<i32>,
     pub edge_count: Option<i32>,
     pub relation_count: Option<i32>,
@@ -1067,7 +1174,9 @@ pub struct DiscoveryItemRecord {
     pub recommendation_score: Option<f64>,
     /// The target's own popularity base rank.
     pub base_rank: Option<f64>,
-    pub matched_subject_keys: Vec<String>,
+    /// Absent on cached payloads written before it replaced a list of keys.
+    #[serde(default)]
+    pub matched_subjects: Vec<DiscoveryMatchedSubject>,
     pub matched_subject_titles: Vec<String>,
     pub matched_subject_count: i32,
     pub library_provenance: Vec<DiscoveryItemLibraryProvenanceRecord>,
@@ -1096,12 +1205,178 @@ pub struct DiscoveryItemRecord {
 pub struct DiscoveryHomeCandidate {
     pub item: DiscoveryItemRecord,
     pub discovery_title_id: String,
-    pub matched_subject_keys: Vec<String>,
+    pub matched_subjects: Vec<DiscoveryMatchedSubject>,
     pub affinity_terms: Vec<String>,
+    /// How the gateway related this title to the titles it matched, merged
+    /// over all of them: which relation belongs to which title is not known.
+    pub relation_kinds: Vec<DiscoveryRelationKind>,
+    /// The same relations in more detail, merged the same way.
+    pub relation_subtypes: Vec<DiscoveryRelationSubtype>,
+    /// Every release state stored for this title. Sources disagree, so more
+    /// than one may be named.
+    pub release_states: Vec<DiscoveryReleaseState>,
+    /// The kinds of broadcast programme its genres name; empty for a film or a
+    /// scripted series.
+    pub programme_types: Vec<DiscoveryProgrammeType>,
     pub has_hero_backdrop: bool,
     pub rating_source_count: i32,
     pub best_external_rating: Option<f64>,
     pub best_external_rating_votes: i32,
+}
+
+/// How a recommended title relates to a library title, seen from the
+/// recommended one: a `Sequel` follows the library title.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DiscoveryRelationKind {
+    /// Both belong to one movie collection.
+    Collection,
+    Franchise,
+    Sequel,
+    Prequel,
+    SideStory,
+    SpinOff,
+    Adaptation,
+    SharedUniverse,
+    Alternative,
+    /// Any other relation, including ones that only say the titles are alike.
+    Unknown,
+}
+
+impl DiscoveryRelationKind {
+    /// The kind a stored relation type or subtype names.
+    pub fn from_wire(value: &str) -> Self {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "collection" | "tmdb.collection" => Self::Collection,
+            "franchise" => Self::Franchise,
+            "sequel" => Self::Sequel,
+            "prequel" => Self::Prequel,
+            "side_story" => Self::SideStory,
+            "spin_off" => Self::SpinOff,
+            "adaptation" => Self::Adaptation,
+            "shared_universe" => Self::SharedUniverse,
+            "alternative" => Self::Alternative,
+            _ => Self::Unknown,
+        }
+    }
+}
+
+/// How far along its release a stored status tag says a title is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DiscoveryReleaseState {
+    /// Announced, in production or not yet aired.
+    Upcoming,
+    /// A series still running.
+    Continuing,
+    /// A series that has finished.
+    Ended,
+    /// Out, with nothing more said.
+    Released,
+}
+
+impl DiscoveryReleaseState {
+    /// The state a stored status tag names, or `None` for a tag that names
+    /// none. Tags are either the gateway's own words or a provider's.
+    pub fn from_wire(value: &str) -> Option<Self> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "upcoming"
+            | "announced"
+            | "planned"
+            | "rumored"
+            | "in production"
+            | "post production"
+            | "filming / post-production"
+            | "pre-production"
+            | "not yet aired"
+            | "not yet released" => Some(Self::Upcoming),
+            "continuing" | "returning series" | "airing" | "currently airing" => {
+                Some(Self::Continuing)
+            }
+            "ended" | "finished" | "finished airing" | "canceled" | "cancelled" => {
+                Some(Self::Ended)
+            }
+            "released" | "available" => Some(Self::Released),
+            _ => None,
+        }
+    }
+}
+
+/// A kind of television that a genre names and that is no film or scripted
+/// series to look for in a library.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DiscoveryProgrammeType {
+    TalkShow,
+    News,
+    Soap,
+    Reality,
+}
+
+impl DiscoveryProgrammeType {
+    /// Every stored genre facet term that names one.
+    pub const FACET_TERMS: [&'static str; 7] = [
+        "canonical:genre:talk",
+        "canonical:genre:talk-show",
+        "canonical:genre:news",
+        "canonical:genre:soap",
+        "canonical:genre:soap-opera",
+        "canonical:genre:reality",
+        "canonical:genre:reality-tv",
+    ];
+
+    /// The kind a stored facet term names, or `None` for any other term.
+    pub fn from_facet_term(value: &str) -> Option<Self> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "canonical:genre:talk" | "canonical:genre:talk-show" => Some(Self::TalkShow),
+            "canonical:genre:news" => Some(Self::News),
+            "canonical:genre:soap" | "canonical:genre:soap-opera" => Some(Self::Soap),
+            "canonical:genre:reality" | "canonical:genre:reality-tv" => Some(Self::Reality),
+            _ => None,
+        }
+    }
+}
+
+/// What a relation subtype adds to its [`DiscoveryRelationKind`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DiscoveryRelationSubtype {
+    /// Both belong to the TMDB collection with this id. The gateway names it
+    /// only when a library title it was sent is in that same collection.
+    SharedTmdbCollection(String),
+    /// The same story told again, as another adaptation or a remake.
+    AlternativeVersion,
+    /// A recap or compilation of the library title.
+    Summary,
+    /// Any other subtype.
+    Unknown,
+}
+
+impl DiscoveryRelationSubtype {
+    const TMDB_COLLECTION_PREFIX: &'static str = "collection:tmdb:";
+
+    /// The subtype a stored relation subtype names.
+    pub fn from_wire(value: &str) -> Self {
+        match Self::tmdb_collection_id(value) {
+            Some(id) => Self::SharedTmdbCollection(id.to_string()),
+            None => match value.trim().to_ascii_lowercase().as_str() {
+                "alternative version" | "alternative_version" => Self::AlternativeVersion,
+                "summary" => Self::Summary,
+                _ => Self::Unknown,
+            },
+        }
+    }
+
+    /// The collection id a stored subtype names, when it names one.
+    pub fn tmdb_collection_id(value: &str) -> Option<&str> {
+        value
+            .trim()
+            .strip_prefix(Self::TMDB_COLLECTION_PREFIX)
+            .filter(|id| !id.is_empty())
+    }
+
+    pub fn shared_tmdb_collection(&self) -> Option<&str> {
+        match self {
+            Self::SharedTmdbCollection(id) => Some(id),
+            Self::AlternativeVersion | Self::Summary | Self::Unknown => None,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1319,12 +1594,16 @@ pub trait DiscoveryRepository: Send + Sync {
     ) -> AppResult<Vec<DiscoverySectionRecord>>;
     /// Public section candidates, `limit_per_section` deep. `section_ids`
     /// narrows the load to those sections; empty loads every public section.
+    /// `excluded_identity_keys`, lower-case target keys, are left out before
+    /// the limit, so a section fills with what is left.
+    #[allow(clippy::too_many_arguments)]
     async fn list_public_discovery_section_items(
         &self,
         run_id: &str,
         section_ids: &[String],
         allowed_media_kinds: &[String],
         include_unresolved: bool,
+        excluded_identity_keys: &[String],
         filters: &DiscoveryHomeFilters,
         limit_per_section: i64,
     ) -> AppResult<Vec<DiscoveryHomeSectionCandidatesRecord>>;
@@ -1339,6 +1618,7 @@ pub trait DiscoveryRepository: Send + Sync {
         section_ids: &[String],
         allowed_media_kinds: &[String],
         include_unresolved: bool,
+        excluded_identity_keys: &[String],
         filters: &DiscoveryHomeFilters,
         limit_per_section: i64,
     ) -> AppResult<Vec<DiscoveryHomeSectionCandidatesRecord>> {
@@ -1348,6 +1628,7 @@ pub trait DiscoveryRepository: Send + Sync {
             section_ids,
             allowed_media_kinds,
             include_unresolved,
+            excluded_identity_keys,
             filters,
             limit_per_section,
         )
@@ -1363,15 +1644,18 @@ pub trait DiscoveryRepository: Send + Sync {
         allowed_media_kinds: &[String],
         include_unresolved: bool,
         include_owned: bool,
+        excluded_identity_keys: &[String],
         filters: &DiscoveryHomeFilters,
         limit: i64,
     ) -> AppResult<Vec<DiscoveryHomeCandidate>>;
+    #[allow(clippy::too_many_arguments)]
     async fn list_personalized_complete_collection_items(
         &self,
         run_id: &str,
         readable_library_ids: &[String],
         allowed_media_kinds: &[String],
         include_unresolved: bool,
+        excluded_identity_keys: &[String],
         filters: &DiscoveryHomeFilters,
         limit: i64,
     ) -> AppResult<Vec<DiscoveryHomeCandidate>>;
@@ -1381,6 +1665,7 @@ pub trait DiscoveryRepository: Send + Sync {
         readable_library_ids: &[String],
         allowed_media_kinds: &[String],
         include_unresolved: bool,
+        leave_out_adult: bool,
     ) -> AppResult<Vec<DiscoveryFacetRecord>>;
     #[allow(clippy::too_many_arguments)]
     async fn list_discovery_home_top_rated_items(
@@ -1411,6 +1696,7 @@ pub trait DiscoveryRepository: Send + Sync {
         readable_library_ids: &[String],
         allowed_media_kinds: &[String],
         include_unresolved: bool,
+        leave_out_adult: bool,
     ) -> AppResult<DiscoveryHomeFilterOptions>;
     /// The distinct stored values of `field` over the same titles
     /// [`Self::list_discovery_home_filter_options`] reads, sorted and at most
@@ -1423,6 +1709,7 @@ pub trait DiscoveryRepository: Send + Sync {
         _readable_library_ids: &[String],
         _allowed_media_kinds: &[String],
         _include_unresolved: bool,
+        _leave_out_adult: bool,
         _field: DiscoveryValueField,
         _limit: usize,
     ) -> AppResult<Vec<String>> {
@@ -1436,6 +1723,7 @@ pub trait DiscoveryRepository: Send + Sync {
     ) -> AppResult<()> {
         Ok(())
     }
+    #[allow(clippy::too_many_arguments)]
     async fn list_catalog_public_discovery_items(
         &self,
         run_id: &str,
@@ -1443,8 +1731,10 @@ pub trait DiscoveryRepository: Send + Sync {
         excluded_identity_keys: &[String],
         media_kind: &str,
         include_unresolved: bool,
+        leave_out_adult: bool,
         limit: i64,
     ) -> AppResult<CatalogDiscoveryCandidatesRecord>;
+    #[allow(clippy::too_many_arguments)]
     async fn list_catalog_public_discovery_sections(
         &self,
         run_id: &str,
@@ -1452,20 +1742,32 @@ pub trait DiscoveryRepository: Send + Sync {
         excluded_identity_keys: &[String],
         media_kind: &str,
         include_unresolved: bool,
+        leave_out_adult: bool,
         limit_per_section: i64,
     ) -> AppResult<Vec<CatalogDiscoverySectionCandidatesRecord>>;
+    #[allow(clippy::too_many_arguments)]
     async fn list_catalog_personalized_discovery_items(
         &self,
         run_id: &str,
         readable_library_ids: &[String],
+        excluded_identity_keys: &[String],
         media_kind: &str,
         include_unresolved: bool,
+        leave_out_adult: bool,
         limit: i64,
     ) -> AppResult<CatalogDiscoveryCandidatesRecord>;
     async fn query_discovery_items(
         &self,
         query: &DiscoveryItemsStorageQuery,
     ) -> AppResult<DiscoveryItemsPageRecord>;
+    /// One stored item's rank components, in SMG's order, read from its
+    /// packed rank blob. Empty when the item has none or was stored before
+    /// components were kept this way. The caller has already checked the
+    /// actor may see the item.
+    async fn discovery_item_rank_components(
+        &self,
+        item_id: &str,
+    ) -> AppResult<Vec<crate::discovery_rank::DiscoveryRankComponent>>;
     /// The page `query_discovery_items` returns, without its total count.
     async fn query_discovery_items_uncounted(
         &self,
@@ -1777,6 +2079,8 @@ pub struct TitleCounts {
     pub movie: usize,
     pub series: usize,
     pub anime: usize,
+    /// Stored titles whose facet this build cannot read. In no other count.
+    pub unreadable: usize,
 }
 
 /// One projected name, as the relaxed spelling lane compares it.
@@ -1787,7 +2091,9 @@ pub struct TitleCounts {
 #[derive(Clone, Debug)]
 pub struct TitleNameCandidate {
     pub title_id: String,
-    pub facet: String,
+    /// The title's stored facet. A title whose facet cannot be read still
+    /// answers with its names, so a release that could be it stays ambiguous.
+    pub facet: Result<MediaFacet, scryer_domain::UnreadableFacet>,
     /// The name as the catalog wrote it. Only the numbers guard reads this:
     /// the Roman-numeral rule decides `Rocky II` from letter case, which the
     /// forms below have lowercased away.
@@ -1895,7 +2201,7 @@ pub fn title_name_candidates(title: &Title) -> Vec<TitleNameCandidate> {
                 scryer_domain::title_spelling::title_match_form(name, &title.name, title.year);
             (!match_term.is_empty()).then(|| TitleNameCandidate {
                 title_id: title.id.clone(),
-                facet: title.facet.as_str().to_string(),
+                facet: Ok(title.facet.clone()),
                 raw_term: name.to_string(),
                 literal_term,
                 match_term,
@@ -1904,6 +2210,11 @@ pub fn title_name_candidates(title: &Title) -> Vec<TitleNameCandidate> {
             })
         })
         .collect()
+}
+
+/// Orders library scopes by library id, then by the facet's stored name.
+pub fn sort_library_scopes(scopes: &mut [(String, MediaFacet)]) {
+    scopes.sort_by(|a, b| (a.0.as_str(), a.1.as_str()).cmp(&(b.0.as_str(), b.1.as_str())));
 }
 
 /// The in-memory half of the candidate-discovery port.
@@ -2150,9 +2461,8 @@ pub trait TitleRepository: Send + Sync {
     }
     async fn list(&self, facet: Option<MediaFacet>, query: Option<String>)
     -> AppResult<Vec<Title>>;
-    /// Counts titles whose quality-profile structured tag resolves to the
-    /// supplied profile ID. The profile portion follows resolver semantics:
-    /// it is trimmed after the structured prefix is removed.
+    /// Counts titles whose own quality profile is the supplied profile ID,
+    /// compared without case after trimming.
     async fn count_by_quality_profile_id(&self, profile_id: &str) -> AppResult<u64> {
         let profile_id = profile_id.trim();
         if profile_id.is_empty() {
@@ -2163,10 +2473,11 @@ pub trait TitleRepository: Send + Sync {
             .await?
             .into_iter()
             .filter(|title| {
-                title.tags.iter().any(|tag| {
-                    tag.strip_prefix("scryer:quality-profile:")
-                        .is_some_and(|value| value.trim().eq_ignore_ascii_case(profile_id))
-                })
+                title
+                    .options
+                    .quality_profile_id
+                    .as_deref()
+                    .is_some_and(|value| value.trim().eq_ignore_ascii_case(profile_id))
             })
             .count() as u64)
     }
@@ -2211,9 +2522,9 @@ pub trait TitleRepository: Send + Sync {
         Err(title_tag_registry_unsupported())
     }
 
-    /// Rename and/or re-describe a registry row, rewriting every `titles.tags`
-    /// and `series_movie_links.tags` bag that carries the old label in the
-    /// *same* transaction, and return the row plus what was rewritten.
+    /// Rename and/or re-describe a registry row and return it with how many
+    /// titles and series movies carry it. Memberships point at the row, so a
+    /// rename reaches every holder without rewriting them.
     ///
     /// `label` of `None` leaves the label alone; `description` of `None` leaves
     /// the description alone, `Some(None)` clears it.
@@ -2256,7 +2567,7 @@ pub trait TitleRepository: Send + Sync {
     /// `add` and `remove` carry already-normalized, already-registry-validated
     /// labels; `remove` is applied first so a label in both lists ends up
     /// present. Reserved `scryer:` entries are preserved exactly as stored, and
-    /// the result is refused if it would exceed [`crate::MAX_USER_TAGS_PER_TITLE`].
+    /// the result is refused unless [`crate::title_tag_count_allowed`] allows it.
     async fn update_user_tags(
         &self,
         title_id: &str,
@@ -2343,6 +2654,26 @@ pub trait TitleRepository: Send + Sync {
             .take(limit.unwrap_or(usize::MAX))
             .map(|title| title.id)
             .collect())
+    }
+    /// Title ids after `after` in id order, of one library or all, at most
+    /// `limit`: a resumable walk of the catalog that reads only ids.
+    async fn list_title_ids_after(
+        &self,
+        library_id: Option<&str>,
+        after: &str,
+        limit: usize,
+    ) -> AppResult<Vec<String>> {
+        let mut ids = self
+            .list(None, None)
+            .await?
+            .into_iter()
+            .filter(|title| title.id.as_str() > after)
+            .filter(|title| library_id.is_none_or(|library| title.library_id == library))
+            .map(|title| title.id)
+            .collect::<Vec<_>>();
+        ids.sort();
+        ids.truncate(limit);
+        Ok(ids)
     }
     /// Ids of the titles in `library_ids` that pass `filter`, the same titles
     /// [`Self::list_for_libraries_catalog`] lists under it, in no set order.
@@ -2436,7 +2767,7 @@ pub trait TitleRepository: Send + Sync {
         library_id: &str,
         exclude_title_id: &str,
         match_candidates: &[String],
-    ) -> AppResult<Vec<Title>> {
+    ) -> AppResult<Vec<TitleDeletePreviewInfo>> {
         let _ = match_candidates;
         let library_ids = [library_id.to_string()];
         Ok(self
@@ -2449,20 +2780,16 @@ pub trait TitleRepository: Send + Sync {
             .await?
             .into_iter()
             .filter(|title| title.id != exclude_title_id)
+            .map(TitleDeletePreviewInfo::from)
             .collect())
     }
+    /// Every title, one whose facet cannot be read included.
     async fn list_delete_preview_info(&self) -> AppResult<Vec<TitleDeletePreviewInfo>> {
         Ok(self
             .list_without_external_ids(None, None)
             .await?
             .into_iter()
-            .map(|title| TitleDeletePreviewInfo {
-                title_id: title.id,
-                library_id: title.library_id,
-                title_name: title.name,
-                facet: title.facet,
-                folder_path: title.folder_path,
-            })
+            .map(TitleDeletePreviewInfo::from)
             .collect())
     }
     /// Every title that records a folder, as `(title id, folder)`, in the
@@ -2914,6 +3241,27 @@ pub trait TitleRepository: Send + Sync {
         ))
     }
 
+    /// The catalog year of every monitored title that answers to any of `keys`
+    /// but whose facet this build cannot read, one entry per title.
+    ///
+    /// [`Self::find_titles_by_lookup_keys`] leaves such a title out, so this is
+    /// how a release that could be it stays ambiguous. The default is for
+    /// repositories that hold decoded titles only, which are all readable.
+    async fn unreadable_title_years_by_lookup_keys(
+        &self,
+        _keys: &[String],
+    ) -> AppResult<Vec<Option<i32>>> {
+        Ok(Vec::new())
+    }
+
+    /// Whether [`Self::unreadable_title_years_by_lookup_keys`] could find
+    /// anything, from one read that stops at its first row. It may say yes when
+    /// no title is unreadable, never no when one is, so a store that does not
+    /// answer it keeps the keyed read.
+    async fn may_hold_unreadable_titles(&self) -> AppResult<bool> {
+        Ok(true)
+    }
+
     /// Titles answering to any of `keys` on either their lookup form or its
     /// year-stripped shape. The RSS cycle's anchor probe: a release named
     /// `Tide Chart` has to reach a catalog title named `Tide Chart 2023`.
@@ -2946,15 +3294,15 @@ pub trait TitleRepository: Send + Sync {
     /// The distinct (library, facet) scopes that hold at least one monitored
     /// title. The RSS cycle resolves indexer routing per scope, and used to
     /// derive them by reading every title row in the catalog.
-    async fn monitored_library_scopes(&self) -> AppResult<Vec<(String, String)>> {
+    async fn monitored_library_scopes(&self) -> AppResult<Vec<(String, MediaFacet)>> {
         let mut scopes = self
             .list_for_matching(None, None)
             .await?
             .into_iter()
             .filter(|title| title.monitored)
-            .map(|title| (title.library_id.clone(), title.facet.as_str().to_string()))
+            .map(|title| (title.library_id, title.facet))
             .collect::<Vec<_>>();
-        scopes.sort();
+        sort_library_scopes(&mut scopes);
         scopes.dedup();
         Ok(scopes)
     }
@@ -3211,6 +3559,19 @@ pub trait TitleRepository: Send + Sync {
             "this store does not read episode shapes".into(),
         ))
     }
+    /// How many regular episodes of each listed show have aired as of `today`,
+    /// counted as [`TitleEpisodeShape::aired_episode_count`] counts them but
+    /// without looking at files. A title with no regular episode is left out.
+    /// A store that cannot answer it refuses.
+    async fn list_title_aired_episode_counts(
+        &self,
+        _title_ids: &[String],
+        _today: chrono::NaiveDate,
+    ) -> AppResult<Vec<(String, i64)>> {
+        Err(AppError::Repository(
+            "this store does not count aired episodes".into(),
+        ))
+    }
     /// Every episode of each listed title as the RSS title decision reads it
     /// (season, episode, air date, episode title), in one statement per
     /// bounded chunk of ids. A store without episodes answers none.
@@ -3401,6 +3762,11 @@ pub trait TitleRepository: Send + Sync {
         }
         Ok(())
     }
+    /// Write only what the call names. `settings` is applied to the title read
+    /// inside the write, so a label or setting it leaves out keeps the value
+    /// stored at that moment. Labels it states that the registry does not
+    /// hold are registered.
+    ///
     /// A write that changes the Library numbering of a title with files is
     /// refused with `LIBRARY_NUMBERING_CHANGE_REQUIRES_RENAME`, decided in the
     /// same transaction as the write; such a title changes it only through
@@ -3410,7 +3776,7 @@ pub trait TitleRepository: Send + Sync {
         id: &str,
         name: Option<String>,
         facet: Option<MediaFacet>,
-        tags: Option<Vec<String>>,
+        settings: Option<scryer_domain::TitleSettingsPatch>,
         root_folder_id: Option<String>,
     ) -> AppResult<Title>;
     /// [`Self::update_metadata`] for the Library numbering switch, which
@@ -3421,10 +3787,10 @@ pub trait TitleRepository: Send + Sync {
         id: &str,
         name: Option<String>,
         facet: Option<MediaFacet>,
-        tags: Option<Vec<String>>,
+        settings: Option<scryer_domain::TitleSettingsPatch>,
         root_folder_id: Option<String>,
     ) -> AppResult<Title> {
-        self.update_metadata(id, name, facet, tags, root_folder_id)
+        self.update_metadata(id, name, facet, settings, root_folder_id)
             .await
     }
     async fn update_title_hydrated_metadata(
@@ -3436,7 +3802,6 @@ pub trait TitleRepository: Send + Sync {
         &self,
         id: &str,
         external_ids: Vec<ExternalId>,
-        tags: Vec<String>,
     ) -> AppResult<Title>;
     async fn delete(&self, id: &str) -> AppResult<()>;
     /// Delete these titles, with the rows a title delete removes once the
@@ -3957,9 +4322,44 @@ fn normalize_catalog_status(value: &str) -> String {
     }
 }
 
+/// A stored library whose facet this build cannot read. No workflow runs for
+/// it, but its roots still hold the operator's files.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UnreadableLibrary {
+    pub id: String,
+    pub name: String,
+    pub root_paths: Vec<String>,
+}
+
 #[async_trait]
 pub trait LibraryRepository: Send + Sync {
+    /// Leaves out a library whose facet cannot be read; see
+    /// [`Self::list_unreadable`].
     async fn list(&self, facet: Option<MediaFacet>) -> AppResult<Vec<Library>>;
+    /// The libraries [`Self::list`] leaves out because their stored facet
+    /// cannot be read, for the checks that keep every library root protected.
+    async fn list_unreadable(&self) -> AppResult<Vec<UnreadableLibrary>> {
+        Ok(Vec::new())
+    }
+    /// The path of every library root, those of [`Self::list_unreadable`]
+    /// included, trimmed and never blank. Read by the checks that protect
+    /// roots, so a store answers it with one narrow read.
+    async fn list_root_paths(&self) -> AppResult<Vec<String>> {
+        let mut paths = crate::catalog_workflow::library_root_folders_from_libraries(
+            &self.list(None).await?,
+            None,
+        )
+        .into_iter()
+        .map(|root| root.path)
+        .collect::<Vec<_>>();
+        paths.extend(
+            self.list_unreadable()
+                .await?
+                .into_iter()
+                .flat_map(|library| library.root_paths),
+        );
+        Ok(paths)
+    }
     async fn get_by_id(&self, id: &str) -> AppResult<Option<Library>>;
     async fn default_for_facet(&self, facet: MediaFacet) -> AppResult<Option<Library>>;
     async fn create(&self, library: Library, roots: Vec<LibraryRootDraft>) -> AppResult<Library>;
@@ -3986,46 +4386,19 @@ pub trait LibraryRepository: Send + Sync {
     /// `update` cannot express: the same row, a different path.
     async fn set_root_path(&self, root_id: &str, path: &str) -> AppResult<Library>;
     async fn delete_library(&self, library_id: &str) -> AppResult<bool>;
-    async fn app_permission_mask_for_user(&self, user_id: &str) -> AppResult<AppPermissionMask>;
-    async fn set_app_permission_mask_for_user(
-        &self,
-        user_id: &str,
-        permissions: AppPermissionMask,
-    ) -> AppResult<()>;
-    async fn permission_masks_for_user(&self, user_id: &str) -> AppResult<Vec<LibraryGrant>>;
-    /// [`Self::app_permission_mask_for_user`] for several users, keyed by user
-    /// id. SQL stores override this with one read.
-    async fn app_permission_masks_for_users(
-        &self,
-        user_ids: &[String],
-    ) -> AppResult<std::collections::HashMap<String, AppPermissionMask>> {
-        let mut masks = std::collections::HashMap::with_capacity(user_ids.len());
-        for user_id in user_ids {
-            let mask = self.app_permission_mask_for_user(user_id).await?;
-            masks.insert(user_id.clone(), mask);
-        }
-        Ok(masks)
-    }
-    /// [`Self::permission_masks_for_user`] for several users, keyed by user
-    /// id, each user's grants in the same order. SQL stores override this
-    /// with one read.
-    async fn permission_masks_for_users(
-        &self,
-        user_ids: &[String],
-    ) -> AppResult<std::collections::HashMap<String, Vec<LibraryGrant>>> {
-        let mut grants = std::collections::HashMap::with_capacity(user_ids.len());
-        for user_id in user_ids {
-            let user_grants = self.permission_masks_for_user(user_id).await?;
-            grants.insert(user_id.clone(), user_grants);
-        }
-        Ok(grants)
-    }
-    async fn set_grants_for_user(&self, user_id: &str, grants: Vec<LibraryGrant>) -> AppResult<()>;
     async fn title_library_id(&self, title_id: &str) -> AppResult<Option<String>>;
     /// The number of titles under each library root, keyed by root id. A
     /// title counts toward a root of its own library only. Roots with no
     /// titles are absent.
     async fn root_title_counts(&self) -> AppResult<std::collections::HashMap<String, i64>>;
+    /// The number of this library's titles whose stored facet cannot be read,
+    /// keyed by the root they name; the empty key holds those that name none.
+    /// Every title read leaves such a title out, so an operation that moves or
+    /// removes a library or root asks here whether one would be left behind.
+    async fn unreadable_title_counts_by_root(
+        &self,
+        library_id: &str,
+    ) -> AppResult<std::collections::HashMap<String, i64>>;
     /// Whether the background full-hash backfill reads each of these
     /// libraries' files, keyed by library id. A library absent from the map
     /// does not exist. Stores without the setting keep the job on.
@@ -5118,6 +5491,24 @@ pub trait ShowRepository: Send + Sync {
         &self,
         link: scryer_domain::SeriesMovieLink,
     ) -> AppResult<scryer_domain::SeriesMovieLink>;
+    /// Set the monitoring of every link in `link_ids` as the operator's own
+    /// choice, which metadata refreshes keep; nothing else of a link changes
+    /// and an id without a link is ignored. The default writes one link at a
+    /// time; SQL stores write them in one transaction.
+    async fn set_series_movie_links_monitored(
+        &self,
+        link_ids: &[String],
+        monitored: bool,
+    ) -> AppResult<()> {
+        for link_id in link_ids {
+            if let Some(mut link) = self.get_series_movie_link_by_id(link_id).await? {
+                link.monitored = monitored;
+                link.monitoring_override = Some(monitored);
+                self.upsert_series_movie_link(link).await?;
+            }
+        }
+        Ok(())
+    }
     async fn delete_stale_series_movie_links(
         &self,
         title_id: &str,
@@ -5131,7 +5522,7 @@ pub trait ShowRepository: Send + Sync {
     /// labels; removals are applied first so a label named in both lists ends
     /// up present. Reserved `scryer:` entries are preserved exactly as stored —
     /// nothing writes one to a link today, but a bag is a bag — and the result
-    /// is refused if it would exceed [`crate::MAX_USER_TAGS_PER_TITLE`].
+    /// is refused unless [`crate::title_tag_count_allowed`] allows it.
     ///
     /// Defaulted rather than required so the null repository and the non-SQL
     /// test doubles need no boilerplate.
@@ -5222,6 +5613,27 @@ pub trait ShowRepository: Send + Sync {
         Ok(episodes)
     }
     async fn list_episodes_for_title(&self, title_id: &str) -> AppResult<Vec<Episode>>;
+    /// Each season of `title_id` with the shortest runtime, in seconds, of
+    /// its episodes whose runtime is known and above zero: the season number
+    /// as stored, once per season. A season with no such episode is absent.
+    /// The default decodes every episode; SQL stores override it with one
+    /// grouped read.
+    async fn shortest_episode_runtime_by_season(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Vec<(Option<String>, i64)>> {
+        let mut shortest: HashMap<Option<String>, i64> = HashMap::new();
+        for episode in self.list_episodes_for_title(title_id).await? {
+            let Some(runtime) = episode.duration_seconds.filter(|seconds| *seconds > 0) else {
+                continue;
+            };
+            shortest
+                .entry(episode.season_number)
+                .and_modify(|known| *known = (*known).min(runtime))
+                .or_insert(runtime);
+        }
+        Ok(shortest.into_iter().collect())
+    }
     /// Batch-load episodes for many titles. Returns a flat list (each episode
     /// carries `title_id`), in `list_episodes_for_title` order within a title;
     /// callers group by that field. The default fans out to
@@ -5243,6 +5655,18 @@ pub trait ShowRepository: Send + Sync {
             .filter(|episode| !episode.monitored)
             .map(|episode| episode.id)
             .collect())
+    }
+    /// The ids of these titles' unmonitored episodes. SQL stores read them
+    /// together; the default reads each title's.
+    async fn list_unmonitored_episode_ids_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<String>> {
+        let mut ids = Vec::new();
+        for title_id in title_ids {
+            ids.extend(self.list_unmonitored_episode_ids(title_id).await?);
+        }
+        Ok(ids)
     }
     /// The community season layout stored for an anime title, or `None` when
     /// SMG has never sent one.
@@ -5443,14 +5867,19 @@ pub trait UserRepository: Send + Sync {
             auth_session_version,
         }))
     }
-    async fn create(&self, user: User) -> AppResult<User>;
+    /// Create the account and its own permission set in one write.
+    async fn create(
+        &self,
+        user: User,
+        permissions: scryer_domain::PermissionSet,
+    ) -> AppResult<User>;
     async fn bootstrap_seed_is_uninitialized(&self, _id: &str) -> AppResult<bool> {
         Ok(false)
     }
     async fn create_bootstrap_admin(
         &self,
         _user: User,
-        _grants: Vec<LibraryGrant>,
+        _permissions: scryer_domain::PermissionSet,
         _initialize_seed: bool,
     ) -> AppResult<User> {
         Err(AppError::Repository(
@@ -5609,6 +6038,16 @@ pub trait OAuthRepository: Send + Sync {
         id: &str,
         used_at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<bool>;
+    /// Give one of the user's own unrevoked, user-made keys this access and
+    /// MCP choice, with its set written by the same code as every other
+    /// permission set. `None` when the user has no such key.
+    async fn set_api_key_access(
+        &self,
+        id: &str,
+        user_id: &str,
+        access: ApiKeyAccess,
+        mcp_access: bool,
+    ) -> AppResult<Option<ApiKeyRecord>>;
     async fn create_client_registration(
         &self,
         record: OAuthClientRegistrationRecord,
@@ -5765,8 +6204,7 @@ pub trait UserExternalAccountRepository: Send + Sync {
         username: &str,
     ) -> AppResult<Option<scryer_domain::UserExternalAccount>>;
     /// Every verified link on one connection: the participant set for
-    /// media-server signal sync (RFC 137, "Participant sets and multi-user
-    /// identity").
+    /// media-server signal sync.
     ///
     /// "Verified" is all three of active status, a recorded `verified_at`, and
     /// a non-empty `external_user_id` — a pending or disabled link, or one
@@ -5784,11 +6222,46 @@ pub trait UserExternalAccountRepository: Send + Sync {
     async fn create_auto_added_user_with_account(
         &self,
         user: scryer_domain::User,
-        app_permissions: scryer_domain::AppPermissionMask,
-        library_grants: Vec<scryer_domain::LibraryGrant>,
+        permissions: scryer_domain::PermissionSet,
         account: scryer_domain::UserExternalAccount,
     ) -> AppResult<(scryer_domain::User, scryer_domain::UserExternalAccount)>;
     async fn delete(&self, id: &str) -> AppResult<()>;
+    /// The single sign-on link for this issuer and subject at the provider.
+    /// A store that keeps no issuer matches on the provider and subject.
+    async fn get_by_oidc_identity(
+        &self,
+        provider_id: &str,
+        _issuer: &str,
+        subject: &str,
+    ) -> AppResult<Option<scryer_domain::UserExternalAccount>> {
+        self.get_by_provider_identity(
+            scryer_domain::ExternalAccountProvider::Oidc,
+            provider_id,
+            subject,
+        )
+        .await
+    }
+    /// [`Self::create_or_get_by_provider_identity`] for a single sign-on
+    /// link, recording the issuer it belongs to.
+    async fn create_or_get_by_oidc_identity(
+        &self,
+        account: scryer_domain::UserExternalAccount,
+        _issuer: &str,
+    ) -> AppResult<scryer_domain::UserExternalAccount> {
+        self.create_or_get_by_provider_identity(account).await
+    }
+    /// [`Self::create_auto_added_user_with_account`] for a single sign-on
+    /// link, recording the issuer it belongs to.
+    async fn create_auto_added_user_with_oidc_identity(
+        &self,
+        user: scryer_domain::User,
+        permissions: scryer_domain::PermissionSet,
+        account: scryer_domain::UserExternalAccount,
+        _issuer: &str,
+    ) -> AppResult<(scryer_domain::User, scryer_domain::UserExternalAccount)> {
+        self.create_auto_added_user_with_account(user, permissions, account)
+            .await
+    }
 }
 
 #[async_trait]
@@ -7439,6 +7912,15 @@ pub trait LogicalBackupExporter: Send + Sync {
     ) -> AppResult<crate::BackupExportOutcome>;
 }
 
+/// What one batch of the unused image blob sweep did.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TitleImageBlobPrune {
+    pub pruned: u32,
+    /// Where the next batch starts. `None` once no unused blob is left past
+    /// this batch.
+    pub next_after: Option<String>,
+}
+
 #[async_trait]
 pub trait HousekeepingRepository: Send + Sync {
     async fn delete_stale_workflow_operations(
@@ -7479,7 +7961,13 @@ pub trait HousekeepingRepository: Send + Sync {
     async fn list_all_media_file_paths(&self) -> AppResult<Vec<(String, String)>>;
     async fn list_media_files_with_roots(&self) -> AppResult<Vec<HousekeepingMediaFileRootRow>>;
     async fn delete_media_files_by_ids(&self, ids: &[String]) -> AppResult<u32>;
-    async fn prune_unreferenced_title_image_blobs(&self, limit: u32) -> AppResult<u32>;
+    /// Delete up to `limit` image blobs no title image variant uses, in digest
+    /// order from just past `after` (from the first digest when `None`).
+    async fn prune_unreferenced_title_image_blobs(
+        &self,
+        after: Option<&str>,
+        limit: u32,
+    ) -> AppResult<TitleImageBlobPrune>;
     async fn run_database_maintenance(&self) -> AppResult<()> {
         Ok(())
     }
@@ -7621,8 +8109,8 @@ pub struct IndexerSearchLearningContext {
     /// convergence cursor sets it from the target's recency lane (hot → high,
     /// cold → low). Rides the Auto-only background search path into the
     /// scheduler candidate's `ExpectedValueHint`; RSS and interactive searches
-    /// leave it `None`, which resolves to the neutral value. Plan 112 owns how
-    /// the scheduler acts on the resulting value under quota pressure.
+    /// leave it `None`, which resolves to the neutral value. The scheduler owns
+    /// how it acts on the resulting value under quota pressure.
     pub background_value: Option<f64>,
     /// Whether this pass may be served from the persisted search-candidate
     /// corpus instead of firing the indexer.
@@ -8586,7 +9074,22 @@ pub struct ClientPresenceTransition {
     pub reason: Option<String>,
     pub detail: Option<String>,
     pub scopes: Vec<ClientPresenceScopeUpdate>,
+    /// An import-blocked job whose client and files have both let go of it
+    /// may go missing too; without this an import outcome is never replaced.
+    pub release_import_blocked: bool,
 }
+
+/// A submission whose stored state is import-blocked, with the folder its
+/// completed download was imported from, when an import request recorded one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ImportBlockedSubmission {
+    pub download_id: DownloadId,
+    pub source: ClientJobLocator,
+    pub output_dir: Option<String>,
+}
+
+/// The most import-blocked submissions one listing pass reads.
+pub const IMPORT_BLOCKED_SUBMISSIONS_PER_PASS: usize = 500;
 
 #[derive(Clone)]
 pub struct ClientPresenceScopeUpdate {
@@ -8629,8 +9132,32 @@ pub struct DownloadPasswordRetryObservation {
     pub confirmed: bool,
 }
 
+/// How long a download had been observed without progress, and where it
+/// stood, when that was last written.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DownloadStallRecord {
+    pub stalled_seconds: i64,
+    pub bytes_done: i64,
+}
+
 #[async_trait]
 pub trait DownloadSubmissionRepository: Send + Sync {
+    /// The stall records of these submissions; one without a record is absent.
+    async fn list_download_stall_records(
+        &self,
+        _download_ids: &[DownloadId],
+    ) -> AppResult<std::collections::HashMap<DownloadId, DownloadStallRecord>> {
+        Ok(std::collections::HashMap::new())
+    }
+
+    /// Store or clear each submission's stall record, all in one transaction.
+    async fn save_download_stall_records(
+        &self,
+        _records: &[(DownloadId, Option<DownloadStallRecord>)],
+    ) -> AppResult<()> {
+        Ok(())
+    }
+
     async fn claim_password_retry(
         &self,
         _claim: &DownloadPasswordRetryClaim,
@@ -8922,6 +9449,21 @@ pub trait DownloadSubmissionRepository: Send + Sync {
         identity: &ClientJobLocator,
     ) -> AppResult<Option<DownloadSubmission>>;
 
+    /// Every grab recorded for one client job, newest first. A client that
+    /// names its jobs by torrent hash gives a second grab of the same torrent
+    /// the job id of the first, so a job can carry grabs of several titles.
+    /// Bounded: a job with more grabs than the store's limit keeps the newest.
+    async fn list_by_client_item_id(
+        &self,
+        identity: &ClientJobLocator,
+    ) -> AppResult<Vec<DownloadSubmission>> {
+        Ok(self
+            .find_by_client_item_id(identity)
+            .await?
+            .into_iter()
+            .collect())
+    }
+
     /// Prefer the canonical submission row when its download id is already
     /// known, then retain the legacy source-identity lookup as a fallback.
     async fn find_by_client_item_id_for_download(
@@ -9038,6 +9580,17 @@ pub trait DownloadSubmissionRepository: Send + Sync {
         )
         .await?;
         Ok(previous)
+    }
+
+    /// Submissions whose stored state is import-blocked, in download id
+    /// order after `after`, at most `limit`, each with the folder its latest
+    /// import request named.
+    async fn list_import_blocked_submissions(
+        &self,
+        _after: Option<&DownloadId>,
+        _limit: usize,
+    ) -> AppResult<Vec<ImportBlockedSubmission>> {
+        Ok(Vec::new())
     }
 
     /// Atomically apply a missing/reappearance observation, including scope CAS
@@ -9577,6 +10130,14 @@ pub trait JobRunRepository: Send + Sync {
         limit: usize,
     ) -> AppResult<Vec<JobRunRecord>>;
 
+    /// How many runs [`Self::list_undismissed_failed_job_runs`] lists with
+    /// no limit.
+    async fn count_undismissed_failed_job_runs(
+        &self,
+        job_keys: &[JobKey],
+        actor_user_id: Option<&str>,
+    ) -> AppResult<u64>;
+
     /// Dismiss the failed runs among `run_ids`, and only those
     /// `actor_user_id` started when given. Returns how many were dismissed;
     /// an id that is not an undismissed failed run changes nothing.
@@ -9721,12 +10282,12 @@ pub trait LibraryScanUnmatchedItemRepository: Send + Sync {
     async fn delete_for_title(&self, title_id: &str) -> AppResult<u32>;
 
     /// Remove the pending rows bound to `title_id` whose reason is
-    /// `reason_code`, and return how many went. Only catalog rows; no file is
+    /// `reason`, and return how many went. Only catalog rows; no file is
     /// touched. Stores without the rows remove nothing.
     async fn delete_pending_for_title_with_reason(
         &self,
         _title_id: &str,
-        _reason_code: &str,
+        _reason: crate::LibraryScanReason,
     ) -> AppResult<u32> {
         Ok(0)
     }
@@ -9749,7 +10310,13 @@ pub trait LibraryScanUnmatchedItemRepository: Send + Sync {
                 )
                 .await?;
             let complete = page.len() < 1_000;
-            matches.extend(page.into_iter().filter(|item| item.library_id == library_id && item.title_id.as_deref() == Some(title_id) && item.reason_code == crate::library_scan_unmatched::LIBRARY_SCAN_TITLE_ALREADY_OWNS_ANOTHER_FOLDER));
+            matches.extend(page.into_iter().filter(|item| {
+                item.library_id == library_id
+                    && item.title_id.as_deref() == Some(title_id)
+                    && item
+                        .reason_code
+                        .is(crate::LibraryScanReason::TitleAlreadyOwnsAnotherFolder)
+            }));
             if complete {
                 return Ok(matches);
             }
@@ -9778,12 +10345,12 @@ pub trait LibraryScanUnmatchedItemRepository: Send + Sync {
 
     /// Pending movie, series and anime rows per `(library id, facet)` that
     /// still need a person: the reason code is one of
-    /// `folder_ownership_reason_codes`, or the row is not a movie bound to a
+    /// `folder_ownership_reasons`, or the row is not a movie bound to a
     /// title. A row without a library counts under its facet's default
     /// library. `None` when the store cannot count in place.
     async fn count_pending_library_scan_items_requiring_action(
         &self,
-        _folder_ownership_reason_codes: &[&str],
+        _folder_ownership_reasons: &[crate::LibraryScanReason],
     ) -> AppResult<Option<Vec<(String, MediaFacet, i64)>>> {
         Ok(None)
     }
@@ -9799,7 +10366,7 @@ pub trait LibraryScanUnmatchedItemRepository: Send + Sync {
         _facet: MediaFacet,
         _status: PendingImportStatus,
         _library_ids: &[String],
-        _folder_ownership_reason_codes: &[&str],
+        _folder_ownership_reasons: &[crate::LibraryScanReason],
         _limit: i64,
         _offset: i64,
     ) -> AppResult<Option<(i64, Vec<LibraryScanUnmatchedItem>)>> {
@@ -10300,10 +10867,30 @@ pub const DISC_DOWNLOAD_KEPT_PAYLOAD_KEY: &str = "disc_download_kept";
 /// copy of the import drops it, which holds the download again.
 pub const DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY: &str = "disc_download_released";
 
-/// Whether an import payload holds a disc download against every cleanup.
+/// Import payload key set when the client job's data is kept because another
+/// import of the job keeps a disc download. It holds the download as
+/// [`DISC_DOWNLOAD_KEPT_PAYLOAD_KEY`] does and outlives the import it came
+/// from, but does not make this import a disc import. Nothing clears it.
+pub const CLIENT_JOB_KEEPS_DISC_PAYLOAD_KEY: &str = "client_job_keeps_disc_download";
+
+/// Whether an import payload holds a disc download against every cleanup:
+/// for the import's own disc copy, or for another import of the client job.
+/// Every decision to keep or remove a download asks this one.
 pub fn disc_download_held(payload: &serde_json::Value) -> bool {
+    own_disc_download_held(payload) || client_job_keeps_disc(payload)
+}
+
+/// Whether the import is a disc import that still holds its download for its
+/// own copy. Says nothing about whether the download may be removed; that is
+/// [`disc_download_held`].
+pub fn own_disc_download_held(payload: &serde_json::Value) -> bool {
     payload[DISC_DOWNLOAD_KEPT_PAYLOAD_KEY].as_bool() == Some(true)
         && payload[DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY].as_bool() != Some(true)
+}
+
+/// Whether the import carries [`CLIENT_JOB_KEEPS_DISC_PAYLOAD_KEY`].
+pub fn client_job_keeps_disc(payload: &serde_json::Value) -> bool {
+    payload[CLIENT_JOB_KEEPS_DISC_PAYLOAD_KEY].as_bool() == Some(true)
 }
 
 /// Import payload key set when the download's file turned out to be the
@@ -10354,14 +10941,14 @@ impl UnsettledLibraryFile {
             .map(|entries| {
                 entries
                     .iter()
-                    .filter_map(|entry| serde_json::from_value(entry.clone()).ok())
+                    .filter_map(|entry| <Self as serde::Deserialize>::deserialize(entry).ok())
                     .collect()
             })
             .unwrap_or_default()
     }
 }
 
-/// What the imports of one download say about its sources.
+/// What the imports of one client job say about its files.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DownloadImportSources {
     /// An import still holds the download's sources, so nothing is removed.
@@ -10372,6 +10959,20 @@ pub struct DownloadImportSources {
     /// Download files an import left on library files without telling
     /// whether each is the library file itself.
     pub library_file_unsettled: Vec<UnsettledLibraryFile>,
+}
+
+impl DownloadImportSources {
+    /// Add what one import's payload says. An answer only ever holds more.
+    pub fn add_payload(&mut self, payload: &serde_json::Value) {
+        self.held |= payload["archive_processing_pending"].as_bool() == Some(true)
+            || disc_download_held(payload);
+        self.library_holds_payload |= payload[LIBRARY_HOLDS_PAYLOAD_KEY].as_bool() == Some(true);
+        for file in UnsettledLibraryFile::from_payload(payload) {
+            if !self.library_file_unsettled.contains(&file) {
+                self.library_file_unsettled.push(file);
+            }
+        }
+    }
 }
 
 /// One import's new status and result, for
@@ -10386,8 +10987,607 @@ pub struct ImportStatusUpdate {
     pub keep_completed: bool,
 }
 
+/// One page of [`ImportRepository::list_untracked_pending_imports`].
+#[derive(Clone, Debug, Default)]
+pub struct UntrackedPendingImports {
+    pub imports: Vec<ImportRecord>,
+    /// Where the next page starts; `None` once the last page was read.
+    pub next_after: Option<PendingImportCursor>,
+}
+
+/// The last import a page read: least recently changed first, then by id.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PendingImportCursor {
+    /// Exactly as [`ImportRecord::updated_at`] gave it.
+    pub updated_at: String,
+    pub import_id: String,
+}
+
+/// An open optical import whose read delivered.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReadyOpticalImport {
+    pub id: String,
+    pub read_job_id: Option<String>,
+    pub copy_mode: scryer_domain::OpticalCopyMode,
+    pub disc_place: scryer_domain::OpticalDiscPlace,
+}
+
 #[async_trait]
 pub trait ImportRepository: Send + Sync {
+    /// Claim this worker's drive for navigation, without starting an import.
+    /// False when another active job owns the drive.
+    async fn create_optical_import(&self, _row: &scryer_domain::OpticalImport) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    async fn optical_import(&self, _id: &str) -> AppResult<Option<scryer_domain::OpticalImport>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// An advisory check. The unique drive claim still decides concurrent requests.
+    async fn optical_drive_busy(&self, _worker_id: &str, _drive_id: &str) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Apply the navigation result only while this inspection still owns
+    /// the drive. A late result cannot reopen it or overwrite a later phase.
+    async fn finish_optical_navigation(
+        &self,
+        _row: &scryer_domain::OpticalImport,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// End the navigations that no task of this process still runs, on
+    /// `worker_id`'s drives or on every drive, failing them with `code`.
+    /// One that only scanned MakeMKV's titles stays open, its scan failed.
+    /// Returns those that were ended.
+    async fn end_stale_optical_navigation(
+        &self,
+        _worker_id: Option<&str>,
+        _running: &std::collections::HashSet<String>,
+        _code: crate::optical::refusal::OpticalReason,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<Vec<scryer_domain::EndedOpticalNavigation>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Take the drive of the open import `id` to scan MakeMKV's titles of
+    /// its disc, while no read of it is queued, running or done: the import
+    /// is `navigating` until the scan ends.
+    async fn start_optical_title_scan(
+        &self,
+        _id: &str,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<scryer_domain::OpticalTitleScanStart> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// End the scan of the import `id`, its titles known or `failed` with a
+    /// code, and let its drive go. Returns whether the scan was still the
+    /// import's: not once it was cancelled or ended as stale.
+    async fn finish_optical_title_scan(
+        &self,
+        _id: &str,
+        _failed: Option<crate::optical::refusal::OpticalReason>,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Queue the read of an open inspection that waits for one, in one
+    /// write transaction: the drive must be free, and the free space less
+    /// what every other open read still reserves must cover the read. The
+    /// row then names the job, holds the reservation and is `queued`.
+    async fn queue_optical_read(
+        &self,
+        _reservation: &scryer_domain::OpticalReadReservation,
+    ) -> AppResult<scryer_domain::OpticalReadQueued> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Write a change to a read while the inspection is open and its read
+    /// is `job_id`'s. Returns whether it was written. A change to a read
+    /// that ends without its files (`Failed` or `None`) goes back to the
+    /// earlier read it was started over instead, when there is one: that one
+    /// is ready again, and a failure's code stays with it.
+    async fn change_optical_read(
+        &self,
+        _change: &scryer_domain::OpticalReadChange,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Note that `held_bytes` of the failed read `job_id` of the open import
+    /// `id` are held for its next one, when that is more than it shows.
+    /// Returns whether it was written.
+    async fn note_optical_read_held(
+        &self,
+        _id: &str,
+        _job_id: &str,
+        _held_bytes: u64,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Take back the read `job_id` of `id`, whose job was never queued: the
+    /// import goes back to the earlier read it was started over, or has no
+    /// read, and names the job no more. Returns whether it was taken back.
+    async fn unqueue_optical_read(
+        &self,
+        _id: &str,
+        _job_id: &str,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Close the open inspections whose copy lapsed before `now`, with
+    /// `code`, unless a read or a navigation still runs or a disc title of
+    /// the import has a copy job open. Returns their ids.
+    /// Reads once and writes only when one has lapsed.
+    async fn expire_optical_imports(
+        &self,
+        _now: chrono::DateTime<chrono::Utc>,
+        _code: crate::optical::refusal::OpticalReason,
+    ) -> AppResult<Vec<String>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// The open inspections whose read is queued or reading with no read
+    /// job open: one an earlier write left so. At most 500.
+    async fn optical_reads_without_job(&self) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
+
+    /// Fail the reads of `ids` that still have no read job open, with
+    /// `code`, ending their space reservations; one started over an earlier
+    /// read goes back to that one, with `code`. Returns those it changed.
+    async fn fail_optical_reads_without_job(
+        &self,
+        _ids: &[String],
+        _code: crate::optical::refusal::OpticalReason,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
+
+    /// Record a preview that waits for a worker.
+    async fn insert_optical_preview(
+        &self,
+        _preview: &crate::optical::previews::OpticalPreviewRecord,
+    ) -> AppResult<()> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Move each waiting or running preview of `changes` as it says, in one
+    /// transaction; a preview no longer open is left as it is. Failures past
+    /// the 64 that ended last remove the oldest. Returns how many changed.
+    async fn change_optical_previews(
+        &self,
+        _changes: &[crate::optical::previews::OpticalPreviewChange],
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<usize> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Forget the preview `job_id`: it finished, or was asked for again.
+    async fn delete_optical_preview(&self, _job_id: &str) -> AppResult<()> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Forget every preview of the optical import `import_id`.
+    async fn delete_optical_previews_of(&self, _import_id: &str) -> AppResult<()> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Fail every waiting or running preview with `code`, in one statement,
+    /// and return them as they were. At start-up: no pass outlives the
+    /// process.
+    async fn end_open_optical_previews(
+        &self,
+        _code: crate::optical::refusal::OpticalReason,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<Vec<crate::optical::previews::OpticalPreviewRecord>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Every recorded preview, oldest first.
+    async fn optical_previews(
+        &self,
+    ) -> AppResult<Vec<crate::optical::previews::OpticalPreviewRecord>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// The open inspections whose read has ended well, with the id of the
+    /// read that left each so.
+    /// One optical import without its selection.
+    async fn optical_import_summary(
+        &self,
+        _id: &str,
+    ) -> AppResult<Option<scryer_domain::OpticalImport>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// A page of optical imports, newest first, without their selections.
+    async fn list_optical_imports(
+        &self,
+        _listing: &scryer_domain::OpticalImportListing,
+    ) -> AppResult<Vec<scryer_domain::OpticalImport>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// The newest open optical import on a drive: its id, owner and read
+    /// phase.
+    async fn open_optical_import_on_drive(
+        &self,
+        _worker_id: &str,
+        _drive_id: &str,
+    ) -> AppResult<Option<(String, String, scryer_domain::OpticalReadPhase)>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Keep what the worker said of the read job `job_id`'s pass on the
+    /// open import it reads. Returns whether an import took it. When the
+    /// pass `delivered` its files they replace an earlier read's, and what
+    /// was kept of that one ends here, before any file moves; until then a
+    /// pass started over an earlier read changes only what tells of the
+    /// pass itself. A pass that did not read the disc
+    /// ([`scryer_domain::OpticalReadReport::read_the_disc`]) leaves the
+    /// reader, the readers tried, the unverified hashes and the unreadable
+    /// files as an earlier pass told them.
+    async fn note_optical_read_report(
+        &self,
+        _job_id: &str,
+        _report: &scryer_domain::OpticalReadReport,
+        _delivered: bool,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Name the reader of the open import `id`'s next read, or clear it
+    /// with `None`, while no read is queued or running. Returns whether the
+    /// import took it.
+    async fn select_optical_reader(
+        &self,
+        _id: &str,
+        _reader: Option<scryer_domain::OpticalReaderKind>,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Close an open or failed optical import as cancelled and end its
+    /// reservation. Returns whether this call closed it.
+    async fn cancel_optical_import(
+        &self,
+        _id: &str,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// The operator's own disc key files, oldest first.
+    async fn optical_key_files(&self) -> AppResult<Vec<scryer_domain::OpticalKeyFile>> {
+        Err(AppError::Repository(
+            "optical key files are unavailable".into(),
+        ))
+    }
+
+    /// Keep one more key file; `false` when as many as Scryer keeps are
+    /// there already.
+    async fn insert_optical_key_file(
+        &self,
+        _file: &scryer_domain::OpticalKeyFile,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical key files are unavailable".into(),
+        ))
+    }
+
+    /// Forget a key file; `false` when none has this id.
+    async fn delete_optical_key_file(&self, _id: &str) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical key files are unavailable".into(),
+        ))
+    }
+
+    /// The titles of a disc import, by disc title id.
+    async fn disc_import_titles(
+        &self,
+        _import_id: &str,
+    ) -> AppResult<Vec<scryer_domain::DiscImportTitle>> {
+        Err(AppError::Repository(
+            "disc import titles are unavailable".into(),
+        ))
+    }
+
+    /// Store a disc import's title unless it has it already.
+    async fn insert_disc_import_title(
+        &self,
+        _title: &scryer_domain::DiscImportTitle,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "disc import titles are unavailable".into(),
+        ))
+    }
+
+    /// Replace the chosen titles of an optical import and confirm its
+    /// selection. `false` when it is not open with that record, or one of
+    /// its titles already runs or was placed. `answers` replace the import's
+    /// in the same transaction; `None` keeps them.
+    async fn confirm_optical_selection(
+        &self,
+        _optical_id: &str,
+        _import_id: &str,
+        _titles: &[scryer_domain::DiscImportTitle],
+        _answers: Option<&scryer_domain::OpticalAnswersGiven>,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "disc import titles are unavailable".into(),
+        ))
+    }
+
+    /// Replace the answers of the open optical import `optical_id`, and
+    /// return its titles held for want of one now given to pending: those
+    /// nobody vouches for when they are accepted, and those whose existing
+    /// file was kept when it is to be replaced. Returns how many titles, or
+    /// `None` when the import is not open.
+    async fn answer_optical_import(
+        &self,
+        _optical_id: &str,
+        _answers: &scryer_domain::OpticalAnswersGiven,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<Option<u64>> {
+        Err(AppError::Repository(
+            "disc import titles are unavailable".into(),
+        ))
+    }
+
+    /// Return a confirmed selection to review with a code and its facts.
+    async fn return_optical_selection(
+        &self,
+        _optical_id: &str,
+        _code: crate::optical::refusal::OpticalReason,
+        _facts_json: Option<String>,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "disc import titles are unavailable".into(),
+        ))
+    }
+
+    /// Write a change to one title of a disc import; `false` when the title
+    /// is not in a state the change is from, or is another job's.
+    async fn change_disc_import_title(
+        &self,
+        _change: &scryer_domain::DiscImportTitleChange,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "disc import titles are unavailable".into(),
+        ))
+    }
+
+    /// [`Self::change_disc_import_title`] for each of `changes`, in one
+    /// unit of work. Returns which changed their title, in order.
+    async fn change_disc_import_titles(
+        &self,
+        changes: &[scryer_domain::DiscImportTitleChange],
+    ) -> AppResult<Vec<bool>> {
+        let mut changed = Vec::with_capacity(changes.len());
+        for change in changes {
+            changed.push(self.change_disc_import_title(change).await?);
+        }
+        Ok(changed)
+    }
+
+    /// Return the ended titles of a disc import that hold no file to
+    /// pending: `disc_title_id`'s, or every one. Returns how many.
+    async fn reset_disc_import_titles(
+        &self,
+        _import_id: &str,
+        _disc_title_id: Option<&str>,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<u64> {
+        Err(AppError::Repository(
+            "disc import titles are unavailable".into(),
+        ))
+    }
+
+    /// Return the titles of a disc import held because they play a file
+    /// its read could not read whole to pending, accepted so they are not
+    /// held for that again: `disc_title_id`'s, or every one. Keeps which
+    /// user accepted and when. Returns how many.
+    async fn accept_unreadable_disc_import_titles(
+        &self,
+        _import_id: &str,
+        _disc_title_id: Option<&str>,
+        _accepted_by: &str,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<u64> {
+        Err(AppError::Repository(
+            "disc import titles are unavailable".into(),
+        ))
+    }
+
+    /// Keep what became of the disc of the open optical import `id` whose
+    /// read ended with every file: ejected, or not with `code`. Returns
+    /// whether the import took it.
+    async fn note_optical_disc_eject(
+        &self,
+        _id: &str,
+        _eject: scryer_domain::OpticalDiscEject,
+        _code: Option<scryer_domain::OpticalEjectCode>,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Record how fetching the menu of the open import `id` ahead of its read
+    /// ended. Returns whether the import was still open.
+    async fn note_optical_menu_fetch(
+        &self,
+        _id: &str,
+        _outcome: scryer_domain::OpticalMenuFetch,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// How many chosen titles each of `import_ids` has in each state, the
+    /// running ones for each job that copies them. An import with none has
+    /// no entry.
+    async fn disc_import_title_counts(
+        &self,
+        import_ids: &[String],
+    ) -> AppResult<Vec<scryer_domain::DiscImportTitleCount>> {
+        let mut counts: Vec<scryer_domain::DiscImportTitleCount> = Vec::new();
+        for import_id in import_ids {
+            let first = counts.len();
+            for title in self.disc_import_titles(import_id).await? {
+                let running_job_id = title
+                    .job_id
+                    .filter(|_| title.state == scryer_domain::DiscImportTitleState::Running);
+                match counts[first..].iter_mut().find(|count| {
+                    count.state == title.state && count.running_job_id == running_job_id
+                }) {
+                    Some(count) => count.titles += 1,
+                    None => counts.push(scryer_domain::DiscImportTitleCount {
+                        import_id: import_id.clone(),
+                        state: title.state,
+                        running_job_id,
+                        titles: 1,
+                    }),
+                }
+            }
+        }
+        Ok(counts)
+    }
+
+    /// The optical import whose import record is `import_id`, as its changes
+    /// are announced; `None` for a record of another kind of import.
+    async fn optical_import_of_record(
+        &self,
+        _import_id: &str,
+    ) -> AppResult<Option<crate::optical::OpticalImportChanged>> {
+        Ok(None)
+    }
+
+    /// The stream files the last read of the optical import `optical_id`
+    /// delivered that are not known whole, in path order.
+    async fn optical_unreadable_files(
+        &self,
+        _optical_id: &str,
+    ) -> AppResult<Vec<scryer_domain::OpticalUnreadableFile>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// What the worker's look at the bytes of the last read of `optical_id`
+    /// found; `None` when it did not look at them.
+    async fn optical_read_evidence(
+        &self,
+        _optical_id: &str,
+    ) -> AppResult<Option<scryer_domain::OpticalReadEvidence>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Close an open optical import whose titles were all placed.
+    async fn complete_optical_import(
+        &self,
+        _optical_id: &str,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "disc import titles are unavailable".into(),
+        ))
+    }
+
+    /// The import record of an optical import: the linked one, else
+    /// `record`, stored and linked. `None` when the optical import is gone.
+    async fn link_optical_import_record(
+        &self,
+        _optical_id: &str,
+        _record: &scryer_domain::ImportRecord,
+    ) -> AppResult<Option<String>> {
+        Err(AppError::Repository(
+            "disc import titles are unavailable".into(),
+        ))
+    }
+
+    async fn ready_optical_imports(&self) -> AppResult<Vec<ReadyOpticalImport>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Of the optical import ids `ids`, those whose import has ended
+    /// (completed, cancelled, expired or failed). An id no import has is not
+    /// among them.
+    async fn ended_optical_imports_among(&self, _ids: &[String]) -> AppResult<Vec<String>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
     async fn set_archive_processing_pending(
         &self,
         _import_id: &str,
@@ -10460,20 +11660,31 @@ pub trait ImportRepository: Send + Sync {
         Ok(false)
     }
 
-    /// Whether an import holds `download_id`'s sources, and whether one found
-    /// that the download's file is the library file, in one read. A store
-    /// that keeps no such mark answers the hold alone.
+    /// What every import of the client job `job` says about its files, in one
+    /// read, with those of `download_id` when it is known. Two grabs of one
+    /// torrent are two downloads over one set of files, so an import of either
+    /// answers for both, whatever its status.
     async fn download_import_sources(
         &self,
-        download_id: &DownloadId,
+        download_id: Option<&DownloadId>,
+        job: &ClientJobLocator,
     ) -> AppResult<DownloadImportSources> {
-        Ok(DownloadImportSources {
-            held: self
+        let mut answer = DownloadImportSources::default();
+        for record in self
+            .list_imports_for_identities(std::slice::from_ref(job))
+            .await?
+        {
+            match scryer_codec::json::from_str(&record.payload_json) {
+                Ok(payload) => answer.add_payload(&payload),
+                Err(_) => answer.held = true,
+            }
+        }
+        if let Some(download_id) = download_id {
+            answer.held |= self
                 .archive_processing_pending_for_download(download_id)
-                .await?,
-            library_holds_payload: false,
-            library_file_unsettled: Vec::new(),
-        })
+                .await?;
+        }
+        Ok(answer)
     }
 
     /// Mark the import `import_id` as one whose download's file is the
@@ -10558,6 +11769,21 @@ pub trait ImportRepository: Send + Sync {
     /// one was available while it was queued.
     async fn canonical_download_id_for_import(&self, _id: &str) -> AppResult<Option<DownloadId>> {
         Ok(None)
+    }
+
+    /// The canonical ids attached to `ids`, keyed by import. An import that
+    /// carries none, or does not exist, is absent from the map.
+    async fn canonical_download_ids_for_imports(
+        &self,
+        ids: &[String],
+    ) -> AppResult<HashMap<String, DownloadId>> {
+        let mut found = HashMap::new();
+        for id in ids {
+            if let Some(download_id) = self.canonical_download_id_for_import(id).await? {
+                found.insert(id.clone(), download_id);
+            }
+        }
+        Ok(found)
     }
 
     /// Every import attached to `canonical_download_id`, whatever client
@@ -10655,6 +11881,30 @@ pub trait ImportRepository: Send + Sync {
         &self,
         import_type: ImportType,
     ) -> AppResult<Vec<ImportRecord>>;
+
+    /// One page, oldest first, of the pending automatic imports whose download is
+    /// proven to be no longer tracked, judged against `cutoffs`. An import is
+    /// left out while its download has a retry or a cleanup in progress, or
+    /// while any import of that download still holds its sources.
+    async fn list_untracked_pending_imports(
+        &self,
+        _cutoffs: &crate::ImportExpiryCutoffs,
+        _after: Option<&PendingImportCursor>,
+        _limit: usize,
+    ) -> AppResult<UntrackedPendingImports> {
+        Ok(UntrackedPendingImports::default())
+    }
+
+    /// Mark `expired` failed in one transaction. Each row is judged again as
+    /// it is written; one that changed since it was listed is kept. Returns
+    /// the rows changed.
+    async fn expire_untracked_pending_imports(
+        &self,
+        _cutoffs: &crate::ImportExpiryCutoffs,
+        _expired: &[crate::ExpiredImport],
+    ) -> AppResult<u64> {
+        Ok(0)
+    }
 
     async fn list_imports_for_identities(
         &self,
@@ -11326,6 +12576,21 @@ pub trait FileImporter: Send + Sync {
     }
 }
 
+/// Set once an analysis has begun to read its file. One that still waits for
+/// its turn among other analyses has not.
+#[derive(Clone, Debug, Default)]
+pub struct AnalysisStart(std::sync::Arc<std::sync::atomic::AtomicBool>);
+
+impl AnalysisStart {
+    pub fn note(&self) {
+        self.0.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    pub fn begun(&self) -> bool {
+        self.0.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
 #[async_trait]
 pub trait MediaAnalyzer: Send + Sync {
     async fn diagnose_file(
@@ -11339,6 +12604,16 @@ pub trait MediaAnalyzer: Send + Sync {
         ))
     }
     async fn analyze_file(&self, path: PathBuf) -> AppResult<MediaAnalysisOutcome>;
+    /// [`Self::analyze_file`], noting in `start` when the file begins to be
+    /// read. An analyzer that makes no analysis wait begins at once.
+    async fn analyze_file_noting_start(
+        &self,
+        path: PathBuf,
+        start: &AnalysisStart,
+    ) -> AppResult<MediaAnalysisOutcome> {
+        start.note();
+        self.analyze_file(path).await
+    }
     async fn analyze_file_with_selection(
         &self,
         path: PathBuf,
@@ -11592,6 +12867,88 @@ pub trait MediaFileRepository: Send + Sync {
         Ok(files)
     }
 
+    /// [`Self::list_media_files_for_title`] as summaries: the same rows in the
+    /// same order, with nothing read from the stored analysis, attempt or
+    /// source. SQL stores select only the summary's columns; the default
+    /// supports in-memory repositories.
+    async fn list_media_file_summaries_for_title(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Vec<MediaFileSummary>> {
+        Ok(self
+            .list_media_files_for_title(title_id)
+            .await?
+            .into_iter()
+            .map(MediaFileSummary::from)
+            .collect())
+    }
+
+    /// [`Self::list_media_files_for_titles`] as summaries: the same rows in
+    /// the same order.
+    async fn list_media_file_summaries_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<MediaFileSummary>> {
+        Ok(self
+            .list_media_files_for_titles(title_ids)
+            .await?
+            .into_iter()
+            .map(MediaFileSummary::from)
+            .collect())
+    }
+
+    /// [`Self::list_media_files_for_titles`] as the subtitle facts of each
+    /// row: the same rows in the same order. SQL stores read the analysis's
+    /// subtitle and audio fields without decoding the rest of it.
+    async fn list_media_file_subtitle_facts_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<MediaFileSubtitleFacts>> {
+        Ok(self
+            .list_media_files_for_titles(title_ids)
+            .await?
+            .into_iter()
+            .map(MediaFileSubtitleFacts::from)
+            .collect())
+    }
+
+    /// [`Self::list_live_media_files_for_episode_ids`] as summaries: the same
+    /// rows in the same order.
+    async fn list_live_media_file_summaries_for_episode_ids(
+        &self,
+        title_id: &str,
+        episode_ids: &[String],
+    ) -> AppResult<Vec<EpisodeScopedMediaFileSummary>> {
+        Ok(self
+            .list_live_media_files_for_episode_ids(title_id, episode_ids)
+            .await?
+            .into_iter()
+            .map(EpisodeScopedMediaFileSummary::from)
+            .collect())
+    }
+
+    /// [`Self::list_live_media_files_for_titles_episode_ids`] as summaries:
+    /// the same titles and rows in the same order.
+    async fn list_live_media_file_summaries_for_titles_episode_ids(
+        &self,
+        requests: &[(String, Vec<String>)],
+    ) -> AppResult<Vec<(String, Vec<EpisodeScopedMediaFileSummary>)>> {
+        Ok(self
+            .list_live_media_files_for_titles_episode_ids(requests)
+            .await?
+            .into_iter()
+            .map(|(title_id, files)| {
+                (
+                    title_id,
+                    files
+                        .into_iter()
+                        .map(EpisodeScopedMediaFileSummary::from)
+                        .collect(),
+                )
+            })
+            .collect())
+    }
+
     async fn list_live_media_files_for_episode_ids(
         &self,
         title_id: &str,
@@ -11650,6 +13007,21 @@ pub trait MediaFileRepository: Send + Sync {
                 Some(link_id) => file.series_movie_link_ids.iter().any(|id| id == link_id),
                 None => file.series_movie_link_ids.is_empty(),
             })
+            .collect())
+    }
+
+    /// [`Self::list_film_files_for_title`] as summaries: the same rows in the
+    /// same order.
+    async fn list_film_file_summaries_for_title(
+        &self,
+        title_id: &str,
+        series_movie_link_id: Option<&str>,
+    ) -> AppResult<Vec<MediaFileSummary>> {
+        Ok(self
+            .list_film_files_for_title(title_id, series_movie_link_id)
+            .await?
+            .into_iter()
+            .map(MediaFileSummary::from)
             .collect())
     }
 
@@ -12135,6 +13507,41 @@ pub trait MediaFileRepository: Send + Sync {
 
     async fn get_media_file_by_id(&self, file_id: &str) -> AppResult<Option<TitleMediaFile>>;
 
+    /// The rows of `file_ids` that exist, as `get_media_file_by_id` reports
+    /// them. Order is not guaranteed. SQL stores read them in id chunks;
+    /// the default reads each row.
+    async fn list_media_files_by_ids(&self, file_ids: &[String]) -> AppResult<Vec<TitleMediaFile>> {
+        let mut files = Vec::with_capacity(file_ids.len());
+        for file_id in file_ids {
+            files.extend(self.get_media_file_by_id(file_id).await?);
+        }
+        Ok(files)
+    }
+
+    /// [`Self::get_media_file_by_id`] as a summary: the same row.
+    async fn get_media_file_summary_by_id(
+        &self,
+        file_id: &str,
+    ) -> AppResult<Option<MediaFileSummary>> {
+        Ok(self
+            .get_media_file_by_id(file_id)
+            .await?
+            .map(MediaFileSummary::from))
+    }
+
+    /// [`Self::list_media_files_by_ids`] as summaries: the same rows.
+    async fn list_media_file_summaries_by_ids(
+        &self,
+        file_ids: &[String],
+    ) -> AppResult<Vec<MediaFileSummary>> {
+        Ok(self
+            .list_media_files_by_ids(file_ids)
+            .await?
+            .into_iter()
+            .map(MediaFileSummary::from)
+            .collect())
+    }
+
     /// `(file id, title id)` for each of `file_ids` that has a row, the
     /// owner `get_media_file_by_id` reports. Order is not guaranteed. SQL
     /// stores read only the two columns; the default reads each row.
@@ -12149,6 +13556,48 @@ pub trait MediaFileRepository: Send + Sync {
             }
         }
         Ok(owners)
+    }
+
+    /// One page of the live media files in a scope, with its totals when they
+    /// are asked for. Filtered, ordered, paged, counted and summed by the
+    /// store.
+    async fn library_media_files_page(
+        &self,
+        _request: &crate::LibraryMediaFilePageRequest,
+    ) -> AppResult<crate::LibraryMediaFilePage> {
+        Err(AppError::Repository(
+            "the media file page is unavailable".into(),
+        ))
+    }
+
+    /// The distinct quality labels, best first, and release groups, by name,
+    /// among the live media files in a scope: at most `limit` of each.
+    async fn library_media_file_filter_options(
+        &self,
+        _scope: &crate::LibraryMediaFileScope,
+        _limit: usize,
+    ) -> AppResult<crate::LibraryMediaFileFilterOptions> {
+        Err(AppError::Repository(
+            "media file filter options are unavailable".into(),
+        ))
+    }
+
+    /// `(file id, episode id)` for every episode link of `file_ids`. Order is
+    /// not guaranteed. SQL stores read only the links; the default reads each
+    /// file's.
+    async fn list_media_file_episode_ids(
+        &self,
+        file_ids: &[String],
+    ) -> AppResult<Vec<(String, String)>> {
+        let mut links = Vec::new();
+        for file_id in file_ids {
+            if let Some(file) = self.get_media_file_by_id(file_id).await? {
+                for episode_id in self.score_evaluation_episode_ids(&file).await? {
+                    links.push((file_id.clone(), episode_id));
+                }
+            }
+        }
+        Ok(links)
     }
 
     /// `(file id, stored path)` for each of `file_ids` that has a row, the
@@ -12202,6 +13651,31 @@ pub trait MediaFileRepository: Send + Sync {
             }
         }
         Ok(media_files)
+    }
+
+    /// [`Self::get_media_file_by_path`] as a summary: the same row.
+    async fn get_media_file_summary_by_path(
+        &self,
+        file_path: &str,
+    ) -> AppResult<Option<MediaFileSummary>> {
+        Ok(self
+            .get_media_file_by_path(file_path)
+            .await?
+            .map(MediaFileSummary::from))
+    }
+
+    /// [`Self::list_media_files_by_paths`] as summaries: the same pairs in
+    /// the same order.
+    async fn list_media_file_summaries_by_paths(
+        &self,
+        file_paths: &[String],
+    ) -> AppResult<Vec<(String, MediaFileSummary)>> {
+        Ok(self
+            .list_media_files_by_paths(file_paths)
+            .await?
+            .into_iter()
+            .map(|(path, file)| (path, MediaFileSummary::from(file)))
+            .collect())
     }
 
     async fn delete_media_file(&self, file_id: &str) -> AppResult<()>;
@@ -12514,6 +13988,20 @@ pub trait AcquisitionScopeStateRepository: Send + Sync {
 
     async fn delete_acquisition_scope_states_for_title(&self, title_id: &str) -> AppResult<()>;
 
+    /// [`Self::delete_acquisition_scope_states_for_title`] for every title in
+    /// `title_ids`. The default issues one call per title and stops at the
+    /// first failure; SQL stores delete the rows in one transaction.
+    async fn delete_acquisition_scope_states_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<()> {
+        for title_id in title_ids {
+            self.delete_acquisition_scope_states_for_title(title_id)
+                .await?;
+        }
+        Ok(())
+    }
+
     async fn delete_acquisition_scope_states_for_collection(
         &self,
         collection_id: &str,
@@ -12523,6 +14011,21 @@ pub trait AcquisitionScopeStateRepository: Send + Sync {
         &self,
         series_movie_link_id: &str,
     ) -> AppResult<()>;
+
+    /// [`Self::delete_acquisition_scope_states_for_series_movie_link`] for
+    /// every link in `series_movie_link_ids`. The default issues one call per
+    /// link and stops at the first failure; SQL stores delete the rows in one
+    /// transaction.
+    async fn delete_acquisition_scope_states_for_series_movie_links(
+        &self,
+        series_movie_link_ids: &[String],
+    ) -> AppResult<()> {
+        for link_id in series_movie_link_ids {
+            self.delete_acquisition_scope_states_for_series_movie_link(link_id)
+                .await?;
+        }
+        Ok(())
+    }
 
     async fn delete_acquisition_scope_states_for_episode(&self, episode_id: &str) -> AppResult<()>;
 
@@ -12562,6 +14065,25 @@ pub trait AcquisitionScopeStateRepository: Send + Sync {
         &self,
         id: &str,
     ) -> AppResult<Option<AcquisitionScopeState>>;
+
+    /// [`Self::get_acquisition_scope_state_by_id`], with the latest release
+    /// decision's explanation left out when `explanation` skips it. The
+    /// default reads the whole row; SQL stores leave the column in storage.
+    async fn get_acquisition_scope_state_by_id_reading(
+        &self,
+        id: &str,
+        explanation: crate::ExplanationRead,
+    ) -> AppResult<Option<AcquisitionScopeState>> {
+        let mut state = self.get_acquisition_scope_state_by_id(id).await?;
+        if explanation == crate::ExplanationRead::Skip
+            && let Some(decision) = state
+                .as_mut()
+                .and_then(|state| state.latest_release_decision.as_mut())
+        {
+            decision.explanation_json = None;
+        }
+        Ok(state)
+    }
 
     /// Batch-load acquisition scope states (wanted items) by id for dataloaders.
     /// Missing ids are absent from the result. The default fans out to
@@ -12731,18 +14253,25 @@ pub trait AcquisitionScopeStateRepository: Send + Sync {
     /// no decision, or a missing id, is absent. The default reads whole rows;
     /// SQL stores override it with a read of the decision columns, chunked to
     /// stay under the bind limit.
+    ///
+    /// With [`ExplanationRead::Skip`] each decision comes back without its
+    /// explanation.
     async fn list_latest_release_decisions_for_acquisition_scope_states(
         &self,
         ids: &[String],
+        explanation: crate::ExplanationRead,
     ) -> AppResult<std::collections::HashMap<String, ReleaseDecision>> {
         Ok(self
             .list_acquisition_scope_states_by_ids(ids)
             .await?
             .into_iter()
             .filter_map(|state| {
-                state
-                    .latest_release_decision
-                    .map(|decision| (state.id, decision))
+                state.latest_release_decision.map(|mut decision| {
+                    if explanation == crate::ExplanationRead::Skip {
+                        decision.explanation_json = None;
+                    }
+                    (state.id, decision)
+                })
             })
             .collect())
     }
@@ -12793,18 +14322,26 @@ pub trait AcquisitionScopeStateRepository: Send + Sync {
         Ok(tallies)
     }
 
+    /// A page of `title_id`'s decisions, newest first; with
+    /// [`crate::ExplanationRead::Skip`] each comes back without its
+    /// explanation.
     async fn list_release_decisions_for_title(
         &self,
         title_id: &str,
         limit: i64,
         offset: i64,
+        explanation: crate::ExplanationRead,
     ) -> AppResult<Vec<ReleaseDecision>>;
 
+    /// A page of `wanted_item_id`'s decisions, newest first; with
+    /// [`crate::ExplanationRead::Skip`] each comes back without its
+    /// explanation.
     async fn list_release_decisions_for_acquisition_scope_state(
         &self,
         wanted_item_id: &str,
         limit: i64,
         offset: i64,
+        explanation: crate::ExplanationRead,
     ) -> AppResult<Vec<ReleaseDecision>>;
 
     async fn count_release_decisions_for_title(&self, title_id: &str) -> AppResult<i64>;
@@ -12870,11 +14407,6 @@ pub trait PendingReleaseRepository: Send + Sync {
     ) -> AppResult<String>;
     async fn list_expired_pending_releases(&self, now: &str) -> AppResult<Vec<PendingRelease>>;
     async fn list_waiting_pending_releases(&self) -> AppResult<Vec<PendingRelease>>;
-    /// Whether [`Self::list_waiting_pending_releases`] would return any row,
-    /// answered without reading one.
-    async fn has_waiting_pending_releases(&self) -> AppResult<bool> {
-        Ok(!self.list_waiting_pending_releases().await?.is_empty())
-    }
     /// Whether [`Self::list_expired_pending_releases`] would return any row for
     /// `now`: a waiting row whose delay has run out, answered without reading
     /// one.
@@ -13277,7 +14809,7 @@ pub trait RuleSetRepository: Send + Sync {
     async fn record_rule_set_history(
         &self,
         rule_set_id: &str,
-        action: &str,
+        action: RuleSetHistoryAction,
         rego_source: Option<&str>,
         actor_id: Option<&str>,
     ) -> AppResult<()>;
@@ -13372,10 +14904,123 @@ pub trait RuleSetRepository: Send + Sync {
     }
 }
 
+/// How many of a rule set's history rows keep their Rego source. Older rows
+/// keep who did what and when, without the source.
+pub const RULE_SET_HISTORY_SOURCES_KEPT: usize = 3;
+
+/// What happened to a rule set, as its history records it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RuleSetHistoryAction {
+    /// A user created the rule.
+    Created,
+    /// A user edited the rule.
+    Updated,
+    /// A user deleted the rule.
+    Deleted,
+    /// A user turned the rule on.
+    Enabled,
+    /// A user turned the rule off.
+    Disabled,
+    /// An upgrade changed the rule to follow the bundled policy.
+    BuiltinPolicyUpdated,
+    /// The bundled pack was installed at startup.
+    BuiltinTrashSeeded,
+    /// A rule from before tracked packs became a member of one.
+    RulePackAdopted,
+    /// The rule reads an input that no longer exists and was turned off.
+    RetiredInputDisabled,
+    /// The rule arrived with a pack.
+    RulePackInstalled,
+    /// The rule's settings in its pack changed.
+    RulePackSettingsUpdated,
+    /// The rule was copied from a pack into a user rule.
+    RulePackRuleCopied,
+    /// The pack rule was turned off because a user copied it.
+    RulePackRuleDisabledAfterCopy,
+    /// A newer version of the pack no longer carries the rule.
+    RulePackRuleDropped,
+    /// The pack was uninstalled.
+    RulePackUninstalled,
+    /// A newer version of the pack was applied to the rule.
+    RulePackUpdated,
+}
+
+impl RuleSetHistoryAction {
+    pub const ALL: [Self; 16] = [
+        Self::Created,
+        Self::Updated,
+        Self::Deleted,
+        Self::Enabled,
+        Self::Disabled,
+        Self::BuiltinPolicyUpdated,
+        Self::BuiltinTrashSeeded,
+        Self::RulePackAdopted,
+        Self::RetiredInputDisabled,
+        Self::RulePackInstalled,
+        Self::RulePackSettingsUpdated,
+        Self::RulePackRuleCopied,
+        Self::RulePackRuleDisabledAfterCopy,
+        Self::RulePackRuleDropped,
+        Self::RulePackUninstalled,
+        Self::RulePackUpdated,
+    ];
+
+    /// The stored code.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Created => "created",
+            Self::Updated => "updated",
+            Self::Deleted => "deleted",
+            Self::Enabled => "enabled",
+            Self::Disabled => "disabled",
+            Self::BuiltinPolicyUpdated => "builtin_policy_updated",
+            Self::BuiltinTrashSeeded => "builtin_trash_seeded",
+            Self::RulePackAdopted => "rule_pack_adopted",
+            Self::RetiredInputDisabled => "retired_input_disabled",
+            Self::RulePackInstalled => "rule_pack_installed",
+            Self::RulePackSettingsUpdated => "rule_pack_settings_updated",
+            Self::RulePackRuleCopied => "rule_pack_rule_copied",
+            Self::RulePackRuleDisabledAfterCopy => "rule_pack_rule_disabled_after_copy",
+            Self::RulePackRuleDropped => "rule_pack_rule_dropped",
+            Self::RulePackUninstalled => "rule_pack_uninstalled",
+            Self::RulePackUpdated => "rule_pack_updated",
+        }
+    }
+
+    /// The action a stored code names, or `None` for a code this version does
+    /// not know.
+    pub fn parse(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|action| action.as_str() == code)
+    }
+
+    /// Whether the action is recorded for a new source. Such a row says
+    /// nothing when the source is the one already on record, so it is not
+    /// written. Every other action is a fact of its own.
+    pub const fn records_new_source(self) -> bool {
+        match self {
+            Self::Updated | Self::RulePackUpdated => true,
+            Self::Created
+            | Self::Deleted
+            | Self::Enabled
+            | Self::Disabled
+            | Self::BuiltinPolicyUpdated
+            | Self::BuiltinTrashSeeded
+            | Self::RulePackAdopted
+            | Self::RetiredInputDisabled
+            | Self::RulePackInstalled
+            | Self::RulePackSettingsUpdated
+            | Self::RulePackRuleCopied
+            | Self::RulePackRuleDisabledAfterCopy
+            | Self::RulePackRuleDropped
+            | Self::RulePackUninstalled => false,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RuleSetHistoryChange {
     pub rule_set_id: String,
-    pub action: String,
+    pub action: RuleSetHistoryAction,
     pub rego_source: Option<String>,
     pub actor_id: Option<String>,
 }
@@ -13539,8 +15184,14 @@ pub trait LifecycleRuleSetRepository: Send + Sync {
     async fn delete_rule_set(&self, id: &str) -> AppResult<()>;
 
     /// Atomically refuse deletion while any live candidate or action audit
-    /// exists, coordinating with concurrent candidate/run insertion.
-    async fn delete_rule_set_if_unused(&self, _id: &str) -> AppResult<()> {
+    /// exists, coordinating with concurrent candidate/run insertion. An
+    /// execution lease last touched before `_lease_stale_before` is abandoned
+    /// and does not count as live.
+    async fn delete_rule_set_if_unused(
+        &self,
+        _id: &str,
+        _lease_stale_before: DateTime<Utc>,
+    ) -> AppResult<()> {
         Err(AppError::Repository(
             "guarded lifecycle deletion is not configured".into(),
         ))
@@ -14583,7 +16234,7 @@ pub trait PostProcessingScriptRepository: Send + Sync {
     /// scripts never run on import.
     async fn list_enabled_for_facet(
         &self,
-        facet: &str,
+        facet: &scryer_domain::MediaFacet,
     ) -> AppResult<Vec<scryer_domain::PostProcessingScript>>;
     /// Enabled scripts started by their own schedule.
     async fn list_enabled_scheduled(&self) -> AppResult<Vec<scryer_domain::PostProcessingScript>>;
@@ -14927,7 +16578,7 @@ pub trait IndexerClient: Send + Sync {
     ) -> AppResult<IndexerSearchResponse> {
         if request.page.is_some() || request.nab.is_some() || request.recent_paging {
             return Err(AppError::validation_refused(
-                crate::error_reasons::catalog::RAW_SEARCH_PAGING_UNSUPPORTED,
+                crate::CatalogReason::RawSearchPagingUnsupported,
                 "This indexer adapter does not support raw page reads",
             ));
         }
@@ -15419,6 +17070,11 @@ pub trait DownloadClientPluginProvider: Send + Sync {
     fn accepted_inputs_for_provider(&self, _provider_type: &str) -> Vec<String> {
         vec![]
     }
+    /// Whether the plugin declared `host_fs_required`: it works through
+    /// folders on Scryer's host rather than a server.
+    fn host_fs_required_for_provider(&self, _provider_type: &str) -> bool {
+        false
+    }
     /// The `http` capability block a download-client plugin declared, when
     /// it accepts HTTP-family releases.
     fn http_capabilities_for_provider(
@@ -15737,6 +17393,15 @@ pub trait SubtitleProviderClient: Send + Sync {
             "subtitle generation is not supported for this provider".to_string(),
         ))
     }
+    /// Repairs recognition errors in a text subtitle (SDK 3.23.0 cleanup).
+    async fn cleanup(
+        &self,
+        _request: &crate::SubtitleCleanupInput,
+    ) -> AppResult<crate::SubtitleCleanupOutput> {
+        Err(AppError::Repository(
+            "subtitle cleanup is not supported for this provider".to_string(),
+        ))
+    }
     fn name(&self) -> &str;
 }
 
@@ -15760,11 +17425,38 @@ pub struct SubtitleSyncJob {
     pub sync_options: SubtitleSyncOptions,
     pub expected_codec: Option<SubtitleSyncAudioCodec>,
     pub media_metadata: Option<SubtitleSyncMediaMetadataSnapshot>,
+    /// The language tag of the audio track to align against; `None` lets
+    /// the sync engine take the default track.
+    pub audio_language: Option<String>,
+}
+
+/// A subtitle as the sync engine re-timed it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubtitleSyncRewrite {
+    pub content: Vec<u8>,
+    pub format: String,
+}
+
+/// What an alignment found, and the re-timed subtitle when one was applied.
+#[derive(Debug, Clone)]
+pub struct SubtitleSyncAlignment {
+    pub applied: bool,
+    pub offset_ms: i64,
+    pub rewritten_subtitle: Option<SubtitleSyncRewrite>,
+    pub score: Option<f64>,
+    pub selected_framerate_ratio: Option<f64>,
+    pub consistency_ratio: Option<f64>,
+    pub nosplit_score: Option<f64>,
+    pub split_score: Option<f64>,
+    pub skipped_reason: Option<SubtitleSyncAlignSkipReason>,
+    pub backend: String,
+    pub warnings: Vec<String>,
+    pub message: Option<String>,
 }
 
 #[async_trait]
 pub trait SubtitleSyncClient: Send + Sync {
-    async fn align_subtitle(&self, job: SubtitleSyncJob) -> AppResult<SubtitleSyncAlignResponse>;
+    async fn align_subtitle(&self, job: SubtitleSyncJob) -> AppResult<SubtitleSyncAlignment>;
 }
 
 pub trait NotificationPluginProvider: Send + Sync {
@@ -15837,6 +17529,20 @@ pub trait SubtitlePluginProvider: Send + Sync {
         host_bindings: &std::collections::HashMap<scryer_domain::PluginHostBindingId, String>,
     ) -> Option<Arc<dyn SubtitleProviderClient>>;
     fn subtitle_sync_client(&self) -> Option<Arc<dyn SubtitleSyncClient>> {
+        None
+    }
+    /// Installed plugins that generate subtitles from image subtitle streams.
+    fn image_subtitle_generators(&self) -> Vec<crate::ImageSubtitleGenerator> {
+        vec![]
+    }
+    /// A client for the generator or cleanup plugin `provider_type`, which
+    /// needs no provider configuration.
+    fn generator_client(&self, _provider_type: &str) -> Option<Arc<dyn SubtitleProviderClient>> {
+        None
+    }
+    /// A client for an installed plugin with cleanup rules for `language`
+    /// (a subtitle search code).
+    fn text_cleanup_client(&self, _language: &str) -> Option<Arc<dyn SubtitleProviderClient>> {
         None
     }
     fn available_provider_types(&self) -> Vec<String>;
@@ -16036,14 +17742,51 @@ pub struct DiscDbRecord {
     pub tmdb_id: Option<String>,
     /// The IMDb id of the film or series the disc belongs to.
     pub imdb_id: Option<String>,
+    /// Whether the disc belongs to a film or a series.
+    pub media_kind: DiscDbMediaKind,
     pub titles: Vec<DiscDbTitle>,
+}
+
+/// What a disc database record is for.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum DiscDbMediaKind {
+    /// A film.
+    Movie,
+    /// A series.
+    Series,
+    /// Absent, or a kind this client does not know.
+    #[default]
+    Unknown,
+}
+
+/// What one title of a disc is, as the disc database classes it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DiscDbItemKind {
+    /// The film itself.
+    MainMovie,
+    /// An episode of the series.
+    Episode,
+    /// Bonus material.
+    Extra,
+    /// A trailer.
+    Trailer,
+    /// A deleted scene.
+    DeletedScene,
+    /// A class this client does not know.
+    Unknown,
 }
 
 /// One title of a disc, as the disc database describes it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DiscDbTitle {
-    /// What the title is, in the database's words: `MainMovie`, `Extra`...
-    pub item_type: Option<String>,
+    /// What the title is; `None` when the database does not say.
+    pub item_kind: Option<DiscDbItemKind>,
+    /// The season of an episode title, when the database gives one.
+    pub season: Option<u32>,
+    /// The episode number of an episode title, when the database gives one.
+    pub episode: Option<u32>,
+    /// The item's name, such as an episode's title.
+    pub name: Option<String>,
     /// The playlist file the title was read from, for example `00800.mpls`.
     pub source_file: Option<String>,
     /// The clips the title plays, as the database writes them.
@@ -16564,6 +18307,9 @@ pub trait DownloadClient: Send + Sync {
         self.list_history().await
     }
 
+    /// One page of the history, newest first. A client whose service can page
+    /// its history overrides this; the default reads the whole history and
+    /// keeps only the page, without holding the rest.
     async fn list_history_page(
         &self,
         offset: usize,
@@ -16573,8 +18319,10 @@ pub trait DownloadClient: Send + Sync {
             return Ok(Vec::new());
         }
 
-        let items = self.list_history().await?;
-        Ok(items.into_iter().skip(offset).take(limit).collect())
+        let mut items = self.list_history().await?;
+        let start = offset.min(items.len());
+        let end = start.saturating_add(limit).min(items.len());
+        Ok(items.drain(start..end).collect())
     }
 
     async fn list_history_page_with_feedback_scope(
@@ -16975,11 +18723,36 @@ pub trait SubtitleDownloadRepository: Send + Sync {
         media_file_id: &str,
     ) -> AppResult<Vec<scryer_domain::SubtitleBlocklistEntry>>;
     async fn insert(&self, download: &scryer_domain::SubtitleDownload) -> AppResult<()>;
+    /// Record `download` in place of `replaced_id`, whose file an upgrade
+    /// has just replaced, and stop watching the replaced one for upgrades.
+    /// SQL stores do this in one transaction; the default writes in turn.
+    async fn replace_upgraded(
+        &self,
+        download: &scryer_domain::SubtitleDownload,
+        replaced_id: &str,
+    ) -> AppResult<()> {
+        self.insert(download).await?;
+        self.delete(replaced_id).await?;
+        Ok(())
+    }
     async fn upsert_probe_cache_entry(
         &self,
         entry: &crate::subtitles::ExternalSubtitleProbeCacheEntry,
     ) -> AppResult<()>;
     async fn set_synced(&self, id: &str, synced: bool) -> AppResult<()>;
+    /// Record that an operator re-timed subtitle `id` in place: set its
+    /// synced flag when `synced` is given, mark a downloaded subtitle
+    /// [`scryer_domain::ExternalSubtitleSourceKind::Adjusted`] so no later
+    /// download or upgrade overwrites it, and stop watching it for upgrades,
+    /// since the file no longer holds what Scryer downloaded. A discovered
+    /// subtitle stays discovered. SQL stores do this in one transaction; the
+    /// default sets the flag only.
+    async fn record_adjusted(&self, id: &str, synced: Option<bool>) -> AppResult<()> {
+        if let Some(synced) = synced {
+            self.set_synced(id, synced).await?;
+        }
+        Ok(())
+    }
     async fn delete(&self, id: &str) -> AppResult<Option<scryer_domain::SubtitleDownload>>;
     async fn delete_probe_cache_entry(&self, media_file_id: &str, file_path: &str)
     -> AppResult<()>;
@@ -17010,6 +18783,210 @@ pub trait SubtitleDownloadRepository: Send + Sync {
         upserts: &[crate::subtitles::SubtitleSearchBackoff],
         cleared: &[crate::subtitles::SubtitleSearchBackoffKey],
     ) -> AppResult<()>;
+    /// The subtitles recorded for these media files. SQL stores read them
+    /// together; the default reads each file's.
+    async fn list_for_media_files(
+        &self,
+        media_file_ids: &[String],
+    ) -> AppResult<Vec<scryer_domain::SubtitleDownload>> {
+        let mut downloads = Vec::new();
+        for media_file_id in media_file_ids {
+            downloads.extend(self.list_for_media_file(media_file_id).await?);
+        }
+        Ok(downloads)
+    }
+    /// The subtitles recorded at these paths, for any media file. SQL stores
+    /// read them by path; the default reads `title_id`'s, where the paths of
+    /// a title's own folder are recorded.
+    async fn list_for_file_paths(
+        &self,
+        title_id: &str,
+        file_paths: &[String],
+    ) -> AppResult<Vec<scryer_domain::SubtitleDownload>> {
+        if file_paths.is_empty() {
+            return Ok(Vec::new());
+        }
+        let wanted = file_paths.iter().collect::<std::collections::HashSet<_>>();
+        Ok(self
+            .list_for_title(title_id)
+            .await?
+            .into_iter()
+            .filter(|download| wanted.contains(&download.file_path))
+            .collect())
+    }
+}
+
+/// Subtitle language profiles, which profile each library and title uses,
+/// and the stored list of media files still missing a wanted subtitle.
+#[async_trait]
+pub trait SubtitleWantedRepository: Send + Sync {
+    /// Every profile, the default first, then by name.
+    async fn list_subtitle_profiles(
+        &self,
+    ) -> AppResult<Vec<crate::subtitles::profiles::SubtitleLanguageProfile>>;
+    /// One profile, when it exists.
+    async fn get_subtitle_profile(
+        &self,
+        profile_id: &str,
+    ) -> AppResult<Option<crate::subtitles::profiles::SubtitleLanguageProfile>>;
+    /// Insert or replace one profile.
+    async fn save_subtitle_profile(
+        &self,
+        profile: &crate::subtitles::profiles::SubtitleLanguageProfile,
+    ) -> AppResult<()>;
+    /// Delete a profile no library or title uses. Returns whether it existed.
+    async fn delete_subtitle_profile(&self, profile_id: &str) -> AppResult<bool>;
+    /// How many libraries and titles name this profile.
+    async fn count_subtitle_profile_users(&self, profile_id: &str) -> AppResult<i64>;
+    /// `(library_id, profile_id)` for every library that names a profile.
+    async fn list_library_subtitle_profiles(&self) -> AppResult<Vec<(String, String)>>;
+    /// Name a profile for a library, or `None` to use the default.
+    async fn set_library_subtitle_profile(
+        &self,
+        library_id: &str,
+        profile_id: Option<&str>,
+    ) -> AppResult<()>;
+    /// `(title_id, profile_id)` for those of these titles that name a profile.
+    async fn list_title_subtitle_profiles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<(String, String)>>;
+    /// Name a profile for a title, or `None` to use its library's.
+    async fn set_title_subtitle_profile(
+        &self,
+        title_id: &str,
+        profile_id: Option<&str>,
+    ) -> AppResult<()>;
+    /// The stored missing rows of these titles' files.
+    async fn list_subtitle_missing_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<crate::subtitles::missing::SubtitleMissingRow>>;
+    /// Title ids that have stored missing rows, in id order, after `after`,
+    /// at most `limit`.
+    async fn list_subtitle_missing_title_ids_after(
+        &self,
+        after: &str,
+        limit: usize,
+    ) -> AppResult<Vec<String>>;
+    /// Write `upserts` and remove the rows of `removed` media files in one
+    /// transaction. Nothing is written when both are empty.
+    async fn apply_subtitle_missing_changes(
+        &self,
+        upserts: &[crate::subtitles::missing::SubtitleMissingRow],
+        removed: &[String],
+    ) -> AppResult<()>;
+    /// Monitored rows of `facet` due at `now`, by due time then media file
+    /// id, after `after`, at most `limit`.
+    async fn list_due_subtitle_missing(
+        &self,
+        facet: &str,
+        now: DateTime<Utc>,
+        after: Option<&crate::subtitles::missing::SubtitleMissingCursor>,
+        limit: usize,
+    ) -> AppResult<Vec<crate::subtitles::missing::SubtitleMissingRow>>;
+    /// Monitored rows of `library_ids` that `ocr` keeps, in library, title
+    /// and file order, after `after`, at most `limit`, each with its title's
+    /// name and its file's path.
+    async fn list_subtitle_missing_page(
+        &self,
+        library_ids: &[String],
+        ocr: crate::subtitles::missing::SubtitleMissingOcrFilter,
+        after: Option<&crate::subtitles::missing::SubtitleMissingPageCursor>,
+        limit: usize,
+    ) -> AppResult<Vec<crate::subtitles::missing::SubtitleMissingPageRow>>;
+    /// The stored rows of these media files.
+    async fn list_subtitle_missing_for_files(
+        &self,
+        media_file_ids: &[String],
+    ) -> AppResult<Vec<crate::subtitles::missing::SubtitleMissingRow>>;
+    /// How many monitored rows that `ocr` keeps `library_ids` hold.
+    async fn count_subtitle_missing(
+        &self,
+        library_ids: &[String],
+        ocr: crate::subtitles::missing::SubtitleMissingOcrFilter,
+    ) -> AppResult<i64>;
+    /// Move one row's due time, when the row exists.
+    async fn set_subtitle_missing_due_at(
+        &self,
+        media_file_id: &str,
+        due_at: DateTime<Utc>,
+    ) -> AppResult<()>;
+    /// Monitored rows in `state`, in media file order, after `after`, at
+    /// most `limit`, leaving out the facets in `skip_facets`.
+    async fn list_subtitle_missing_by_ocr_state(
+        &self,
+        state: crate::subtitles::missing::SubtitleOcrState,
+        skip_facets: &[String],
+        after: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<crate::subtitles::missing::SubtitleMissingRow>>;
+    /// How many monitored rows are in `state`.
+    async fn count_subtitle_missing_by_ocr_state(
+        &self,
+        state: crate::subtitles::missing::SubtitleOcrState,
+    ) -> AppResult<i64>;
+    /// Set one row's OCR state and failure reason, writing only when they
+    /// differ from the stored ones.
+    async fn set_subtitle_missing_ocr_state(
+        &self,
+        media_file_id: &str,
+        state: Option<crate::subtitles::missing::SubtitleOcrState>,
+        failure_reason: Option<&str>,
+    ) -> AppResult<()>;
+    /// Ask for these titles' rows to be worked out again. `version` orders
+    /// marks: a later mark replaces an earlier one.
+    async fn mark_subtitle_missing_titles(
+        &self,
+        title_ids: &[String],
+        version: i64,
+    ) -> AppResult<()>;
+    /// Up to `limit` marked titles with their mark versions.
+    async fn list_marked_subtitle_missing_titles(
+        &self,
+        limit: usize,
+    ) -> AppResult<Vec<(String, i64)>>;
+    /// Remove these marks, each only while it still has the version read.
+    async fn clear_subtitle_missing_marks(&self, marks: &[(String, i64)]) -> AppResult<()>;
+    /// Ask for every title's rows, or one library's, to be worked out again,
+    /// from the start.
+    async fn request_subtitle_missing_rebuild(
+        &self,
+        library_id: Option<&str>,
+        version: i64,
+    ) -> AppResult<()>;
+    /// The rebuilds asked for and not finished.
+    async fn list_subtitle_missing_rebuilds(
+        &self,
+    ) -> AppResult<Vec<crate::subtitles::missing::SubtitleMissingRebuild>>;
+    /// Record a rebuild's progress, or its end with `None`, while it still
+    /// has the version read.
+    async fn advance_subtitle_missing_rebuild(
+        &self,
+        rebuild: &crate::subtitles::missing::SubtitleMissingRebuild,
+        after_title_id: Option<&str>,
+    ) -> AppResult<()>;
+    /// Insert or replace the upgrade row of one subtitle download.
+    async fn save_subtitle_upgrade(
+        &self,
+        row: &crate::subtitles::upgrade::SubtitleUpgradeRow,
+    ) -> AppResult<()>;
+    /// Up to `limit` upgrade rows due at `now`, in due order.
+    async fn list_due_subtitle_upgrades(
+        &self,
+        now: DateTime<Utc>,
+        limit: usize,
+    ) -> AppResult<Vec<crate::subtitles::upgrade::SubtitleUpgradeRow>>;
+    /// Move these rows to `due_at` and count one more attempt for each.
+    async fn reschedule_subtitle_upgrades(
+        &self,
+        subtitle_download_ids: &[String],
+        due_at: DateTime<Utc>,
+    ) -> AppResult<()>;
+    /// Remove these downloads' upgrade rows.
+    async fn delete_subtitle_upgrades(&self, subtitle_download_ids: &[String]) -> AppResult<()>;
+    /// Remove every upgrade row: upgrades were turned off.
+    async fn clear_subtitle_upgrades(&self) -> AppResult<()>;
 }
 
 // ── Lifecycle safety probes ─────────────────────────────────────────────
@@ -17135,7 +19112,7 @@ pub trait MediaServerPlaybackProbe: Send + Sync {
     async fn active_playback(&self) -> AppResult<PlaybackActivitySnapshot>;
 }
 
-// ── Media-server watch signals (RFC 137 section 7.3) ────────────────────────
+// ── Media-server watch signals ──────────────────────────────────────────────
 
 /// One played item exactly as a provider reported it, before any Scryer
 /// identity is attached.
@@ -17491,6 +19468,22 @@ pub struct ProviderItemRecheck {
     pub parent_item_ids: Vec<String>,
 }
 
+/// What one user's own watch signals say about one title.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ViewerTitleHistory {
+    pub title_id: String,
+    /// The latest play of the title or of one of its episodes inside the
+    /// window asked for. `None` for a favourite with no play in it.
+    pub last_played_at: Option<DateTime<Utc>>,
+    /// Distinct episodes finished, whenever that was.
+    pub finished_episodes: i64,
+    /// How often the title was watched as a movie: the highest count one
+    /// media server reports, so one viewing two servers know of counts once.
+    pub movie_play_count: i64,
+    /// The user marked the title, or a part of it, as a favourite.
+    pub is_favorite: bool,
+}
+
 /// Durable storage for normalized media-server watch signals.
 #[async_trait]
 pub trait MediaServerSignalRepository: Send + Sync {
@@ -17527,8 +19520,36 @@ pub trait MediaServerSignalRepository: Send + Sync {
         ))
     }
 
-    /// Remove stored observations, and the roster entries that read them, for
-    /// retired account identities. Each pair is `(external_user_id,
+    /// Fold what one read saw a participant finish into their watched
+    /// identities, through [`crate::media_server_signals::changed_watched_identities`].
+    /// Only changed rows are written, and none is removed. Returns how many
+    /// were written.
+    async fn merge_watched_identities(
+        &self,
+        connection_id: &str,
+        external_user_id: &str,
+        scryer_user_id: &str,
+        seen: &[crate::media_server_signals::WatchedIdentity],
+        seen_at: DateTime<Utc>,
+    ) -> AppResult<u64>;
+
+    /// Remove watched identities no sweep has seen since `unseen_since`. With
+    /// none that old, nothing is written.
+    async fn prune_watched_identities(&self, unseen_since: DateTime<Utc>) -> AppResult<u64>;
+
+    /// What this user finished, newest first: at most `movie_limit` movie ids,
+    /// and at most `series_limit` ids of series with `min_finished_episodes`
+    /// or more. Only the given user's own rows are read.
+    async fn watched_discovery_identities(
+        &self,
+        scryer_user_id: &str,
+        movie_limit: usize,
+        min_finished_episodes: i64,
+        series_limit: usize,
+    ) -> AppResult<crate::media_server_signals::WatchedDiscoveryIdentities>;
+
+    /// Remove stored observations, watched identities, and the roster entries
+    /// that read them, for retired account identities. Each pair is `(external_user_id,
     /// scryer_user_id)` from a successful verified-account read.
     async fn retain_connection_participants(
         &self,
@@ -17555,6 +19576,17 @@ pub trait MediaServerSignalRepository: Send + Sync {
         &self,
         title_ids: &[String],
     ) -> AppResult<HashMap<String, Vec<scryer_domain::UserMediaSignal>>>;
+
+    /// The titles this user played at or after `since`, latest play first and
+    /// at most `limit` of them, then a bounded number of the user's favourites
+    /// with no play since. An episode counts as a play of its series. Only the
+    /// given user's own signals are read.
+    async fn viewer_title_history(
+        &self,
+        scryer_user_id: &str,
+        since: DateTime<Utc>,
+        limit: usize,
+    ) -> AppResult<Vec<ViewerTitleHistory>>;
 
     /// Every favourite row (`is_favorite`, any kind: movie, series, season or
     /// episode) grouped by the owning title id. A title nobody favourited is

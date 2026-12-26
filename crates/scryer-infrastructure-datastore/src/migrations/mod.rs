@@ -22,6 +22,8 @@ pub mod delay_profile_tables;
 #[cfg(test)]
 mod delay_profile_tables_upgrade_tests;
 #[cfg(test)]
+mod discovery_item_rank_blobs_upgrade_tests;
+#[cfg(test)]
 mod discovery_query_indexes_upgrade_tests;
 pub mod event_storage;
 #[cfg(test)]
@@ -32,6 +34,7 @@ pub mod hook_ids;
 mod imdb_user_list_follows_upgrade_tests;
 #[cfg(test)]
 mod initial_auth_tests;
+pub mod json_column_rows;
 pub mod known_bad;
 #[cfg(test)]
 mod legacy_monitor_snapshot_upgrade_tests;
@@ -45,6 +48,10 @@ mod lifecycle_rule_state_upgrade_tests;
 mod lifecycle_rule_targets_upgrade_tests;
 #[cfg(test)]
 mod list_search_mode_upgrade_tests;
+#[cfg(test)]
+mod media_file_page_covering_upgrade_tests;
+#[cfg(test)]
+mod media_file_page_upgrade_tests;
 #[cfg(test)]
 mod media_server_season_items_upgrade_tests;
 #[cfg(test)]
@@ -63,6 +70,8 @@ mod poster_overlay_push_facts_upgrade_tests;
 mod quality_profile_slots_upgrade_tests;
 #[cfg(test)]
 mod query_audit_indexes_upgrade_tests;
+#[cfg(test)]
+mod release_schema_upgrade_tests;
 pub mod release_url_scrub;
 #[cfg(test)]
 mod remove_user_maintenance_rules_upgrade_tests;
@@ -100,6 +109,7 @@ mod title_lookup_and_download_seed_indexes_upgrade_tests;
 #[cfg(test)]
 mod title_release_days_upgrade_tests;
 pub mod title_root_folder_ids;
+pub mod title_tag_bag_split;
 pub mod title_tag_definitions;
 
 use crate::encryption::EncryptionKey;
@@ -116,8 +126,7 @@ use sqlx::SqliteConnection;
 use sqlx::SqlitePool;
 use std::collections::HashSet;
 use std::path::PathBuf;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
 const EMBEDDED_MIGRATION_CATALOG: &[u8] =
@@ -142,41 +151,118 @@ pub struct MigrationHookContext {
     pub progress: MigrationProgress,
 }
 
-/// How far a migration run has got: how many migrations it will apply and how
-/// many have finished. Clones share the same counts, so startup can hand one
-/// clone to the migration run and read another from the upgrade screen.
-#[derive(Clone, Debug, Default)]
-pub struct MigrationProgress {
-    counts: Arc<MigrationProgressCounts>,
+/// Which part of an upgrade is running.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MigrationStage {
+    /// The schema migrations and their conversion hooks.
+    Schema,
+    /// The application migrations startup waits for.
+    Application,
 }
 
-#[derive(Debug, Default)]
-struct MigrationProgressCounts {
-    total: AtomicUsize,
-    completed: AtomicUsize,
+impl MigrationStage {
+    /// The code the health check reports.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Schema => "schema",
+            Self::Application => "application",
+        }
+    }
+}
+
+/// How far an upgrade has got: the stage it is in, how many of the stage's
+/// steps have finished, the step running now and how many of its rows it has
+/// converted. Clones share the same state, so startup can hand one clone to
+/// the migration run and read another from the upgrade screen.
+#[derive(Clone, Debug, Default)]
+pub struct MigrationProgress {
+    state: Arc<Mutex<Option<MigrationProgressSnapshot>>>,
+}
+
+/// One consistent reading of [`MigrationProgress`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MigrationProgressSnapshot {
+    pub stage: MigrationStage,
+    /// Steps finished; never more than `total`.
+    pub completed: usize,
+    /// Steps the stage will run; never 0.
+    pub total: usize,
+    /// The step running now; `None` between steps.
+    pub current: Option<String>,
+    /// Rows of the step running now, while it converts any.
+    pub rows: Option<RowProgress>,
+}
+
+/// Rows a step has converted out of those it will convert.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RowProgress {
+    pub completed: usize,
+    pub total: usize,
 }
 
 impl MigrationProgress {
-    /// `(completed, total)` once a run has counted the migrations it will
-    /// apply; `None` before that, or when there was nothing to apply.
-    pub fn snapshot(&self) -> Option<(usize, usize)> {
-        let total = self.counts.total.load(Ordering::Relaxed);
-        if total == 0 {
-            return None;
+    /// Where the upgrade stands once a stage has counted its steps; `None`
+    /// before that, or when the stage has nothing to run.
+    pub fn snapshot(&self) -> Option<MigrationProgressSnapshot> {
+        self.lock().clone()
+    }
+
+    /// Starts a stage that will run `total` steps.
+    pub fn begin(&self, stage: MigrationStage, total: usize) {
+        *self.lock() = (total > 0).then_some(MigrationProgressSnapshot {
+            stage,
+            completed: 0,
+            total,
+            current: None,
+            rows: None,
+        });
+    }
+
+    /// The step called `name` starts.
+    pub fn begin_step(&self, name: &str) {
+        self.update(|state| {
+            state.current = Some(name.to_owned());
+            state.rows = None;
+        });
+    }
+
+    /// The running step has finished.
+    pub fn complete_step(&self) {
+        self.update(|state| {
+            state.completed = state.completed.saturating_add(1).min(state.total);
+            state.current = None;
+            state.rows = None;
+        });
+    }
+
+    /// The running step will convert `total` rows.
+    pub fn begin_rows(&self, total: usize) {
+        self.update(|state| {
+            state.rows = (total > 0).then_some(RowProgress {
+                completed: 0,
+                total,
+            });
+        });
+    }
+
+    /// Records `rows` more rows converted.
+    pub fn advance_rows(&self, rows: usize) {
+        self.update(|state| {
+            if let Some(progress) = state.rows.as_mut() {
+                progress.completed = progress.completed.saturating_add(rows).min(progress.total);
+            }
+        });
+    }
+
+    fn update(&self, change: impl FnOnce(&mut MigrationProgressSnapshot)) {
+        if let Some(state) = self.lock().as_mut() {
+            change(state);
         }
-        let completed = self.counts.completed.load(Ordering::Relaxed);
-        Some((completed.min(total), total))
     }
 
-    /// Starts a run that will apply `total` migrations.
-    pub fn begin(&self, total: usize) {
-        self.counts.completed.store(0, Ordering::Relaxed);
-        self.counts.total.store(total, Ordering::Relaxed);
-    }
-
-    /// Records one more migration applied.
-    pub fn complete_one(&self) {
-        self.counts.completed.fetch_add(1, Ordering::Relaxed);
+    /// Every write leaves the state whole, so a poisoned lock is still good.
+    fn lock(&self) -> MutexGuard<'_, Option<MigrationProgressSnapshot>> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -878,10 +964,13 @@ async fn apply_version_range(
         })
         .collect();
 
-    hook_context.progress.begin(pending.len());
+    hook_context
+        .progress
+        .begin(MigrationStage::Schema, pending.len());
     for migration in pending {
+        hook_context.progress.begin_step(&migration.description);
         apply_single_migration(conn, migration, payload_bytes, install_kind, hook_context).await?;
-        hook_context.progress.complete_one();
+        hook_context.progress.complete_step();
     }
 
     Ok(())
@@ -1009,6 +1098,20 @@ async fn run_rust_hook(
     hook_context: &MigrationHookContext,
 ) -> AppResult<()> {
     migration_hook_ids::validate_migration_hook_id(&hook_id).map_err(AppError::Repository)?;
+    if let Some(part) = title_tag_bag_split::part_for_hook_id(&hook_id) {
+        return title_tag_bag_split::convert_title_bag_part_sqlite(
+            tx,
+            part,
+            &hook_context.progress,
+        )
+        .await
+        .map(drop);
+    }
+    if let Some(column) = json_column_rows::column_for_hook_id(&hook_id) {
+        return json_column_rows::convert_json_column_sqlite(tx, column, &hook_context.progress)
+            .await
+            .map(drop);
+    }
     match hook_id.as_str() {
         "migrate_jellyfin_notification_channels_to_media_server_targets" => {
             notification_targets::migrate_jellyfin_notification_channels_to_media_server_targets_sqlite(

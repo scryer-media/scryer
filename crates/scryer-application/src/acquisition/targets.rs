@@ -7,7 +7,7 @@
 //! strictly below the profile cutoff. The background acquisition cursor and the
 //! wanted views read this same derivation, so the searcher and the UI agree on
 //! the target set by construction. A scope whose file satisfies requirements is
-//! never in this set and is therefore never actively searched (§D1a).
+//! never in this set and is therefore never actively searched.
 
 use std::collections::{HashMap, HashSet};
 
@@ -21,7 +21,7 @@ use crate::contracts::SubmissionScope;
 use crate::types::{MovieAvailabilityDecision, MovieAvailabilityStatus};
 
 /// An aired episode stays **hot** (converges promptly, high candidate value to
-/// the plan-112 scheduler) this long after air; beyond it the scope drains via
+/// the upstream scheduler) this long after air; beyond it the scope drains via
 /// the paced cold lane.
 const HOT_EPISODE_AIR_WINDOW_DAYS: i64 = 14;
 
@@ -126,7 +126,7 @@ pub struct AcquisitionTarget {
     /// series contributes its whole back catalog to the hot lane at once, and a
     /// newly aired episode of a show that is already in the library must not
     /// queue behind that block. The batch selector therefore orders air-date
-    /// heat ahead of recently-added heat (§D3).
+    /// heat ahead of recently-added heat.
     pub hot_by_air_date: bool,
     /// Whether a primary file already occupies this scope.
     ///
@@ -776,7 +776,7 @@ impl AppUseCase {
             .held_movies)
     }
 
-    /// The derived missing-target set (§D1): monitored scopes with no primary
+    /// The derived missing-target set: monitored scopes with no primary
     /// file that have crossed their availability gate — episodes inside the
     /// pre-air window, movies past `min_availability`, series-movie links with
     /// the filler opt-in honored.
@@ -1345,7 +1345,7 @@ impl AppUseCase {
         }
     }
 
-    /// Cutoff-upgrade targets across every library (§D1): scopes whose primary
+    /// Cutoff-upgrade targets across every library: scopes whose primary
     /// file sits strictly below the effective profile cutoff. Always cold — the
     /// file already plays, so upgrades drain at scheduler leisure.
     async fn derive_cutoff_targets_for_search(
@@ -1690,7 +1690,9 @@ impl AppUseCase {
                 {
                     return None;
                 }
-                if summary.episode_id.is_none() && title.facet != MediaFacet::Movie {
+                if summary.episode_id.is_none()
+                    && crate::facet_definition(&title.facet).has_episodes
+                {
                     return None;
                 }
                 if summary.episode_id.is_none()

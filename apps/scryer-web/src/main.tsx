@@ -8,6 +8,7 @@ import { SELECTABLE_THEMES } from "@/lib/theme";
 import { UiSettingsProvider } from "@/lib/context/ui-settings-context";
 import { InstanceFeaturesProvider } from "@/lib/context/instance-features-context";
 import { PageShellFallback } from "@/components/root/page-shell-fallback";
+import { IosStatusBarBacking } from "@/components/root/ios-status-bar-backing";
 import { GlassHoneycombWallpaper } from "@/components/root/glass-honeycomb-wallpaper";
 import { URL_PARAM_LANGUAGE } from "@/lib/constants/settings";
 import { loadLocaleDictionary } from "@/lib/i18n";
@@ -18,13 +19,16 @@ import {
   recoverFromViteImportError,
 } from "@/lib/utils/vite-import-recovery";
 import { buildAppUrl } from "@/lib/runtime-config";
+import { installShiftClickRange } from "@/lib/utils/shift-click-range";
 
 import "@fontsource-variable/inter";
 import "@fontsource-variable/space-grotesk";
 
 import "@/app/globals.css";
 
+import { trackKeyboardViewport } from "@/lib/pwa/keyboard-viewport";
 import { registerServiceWorker } from "@/lib/pwa/register-service-worker";
+import { trackThemeColor } from "@/lib/pwa/theme-color";
 import { router } from "./router";
 
 type VitePreloadErrorEvent = Event & { payload?: unknown };
@@ -68,6 +72,7 @@ async function bootstrap() {
         themes={[...SELECTABLE_THEMES]}
       >
         <GlassHoneycombWallpaper />
+        <IosStatusBarBacking />
         <UrqlProvider value={backendClient}>
           <UiSettingsProvider>
             <InstanceFeaturesProvider>
@@ -80,6 +85,9 @@ async function bootstrap() {
   );
 
   registerServiceWorker();
+  installShiftClickRange();
+  trackKeyboardViewport();
+  trackThemeColor();
 }
 
 void bootstrap();

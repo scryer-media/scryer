@@ -7,6 +7,7 @@ import {
   EMPTY_RUNNING_JOBS,
   formatMediaTime,
   IMAGE_JOB_REASON_KEYS,
+  SUBTITLE_OCR_JOB_REASON_KEYS,
   isUnknownRunningJob,
   JOB_RUN_OUTCOME_KEYS,
   JOB_RUN_PHASE_KEYS,
@@ -20,6 +21,7 @@ import {
   jobRunOutcomeKey,
   jobRunPhaseKey,
   jobRunOutcomeText,
+  jobRunWorkerSaid,
   jobRunRefusalKey,
   jobRunRetryOffered,
   jobRunSourceText,
@@ -30,10 +32,10 @@ import {
   normalizeActivityJobRun,
   normalizeWaitingTranscodeJob,
   normalizeWaitingTranscodeJobs,
-  TRANSCODE_JOB_REASON_KEYS,
   waitingTranscodeJobRowId,
   type ActivityJobRun,
 } from "./activity-jobs.ts";
+import { TRANSCODE_JOB_REASON_KEYS } from "./transcode-job-reasons.ts";
 
 const dictionary = en as Record<string, string>;
 const t = (key: string) => dictionary[key] ?? key;
@@ -251,6 +253,21 @@ test("outcome reasons translate and unknown ones are left to the caller", () => 
   assert.equal(jobRunOutcomeKey(null), null);
 });
 
+test("a failed disc read says why; the worker's own words only for an unknown reason", () => {
+  const run = {
+    outcomeReason: "OPTICAL_READER_FAILED",
+    outcomeFacts: [{ key: "workerSaid", values: ["synthetic reader words"] }],
+  };
+  assert.equal(
+    jobRunOutcomeText(run, (key) => key),
+    "optical.refusal.readerFailed",
+  );
+  assert.equal(jobRunWorkerSaid(run), null);
+  const unknown = { ...run, outcomeReason: "OPTICAL_SOMETHING_NEW" };
+  assert.equal(jobRunWorkerSaid(unknown), "synthetic reader words");
+  assert.equal(jobRunWorkerSaid({ ...unknown, outcomeFacts: [] }), null);
+});
+
 test("a transcode that kept failing says how its last pass ended", () => {
   for (const code of [
     "PASS_FFMPEG_FAILED",
@@ -261,6 +278,7 @@ test("a transcode that kept failing says how its last pass ended", () => {
     "PASS_SCRATCH_LOW",
     "PASS_WORKER_PANICKED",
     "PASS_STOP_TIMED_OUT",
+    "PASS_FIELD_SCAN_TIMED_OUT",
   ]) {
     const key = jobRunOutcomeKey(code);
     assert.ok(key, code);
@@ -406,6 +424,7 @@ test("every key the section uses has English text", () => {
     JOB_RUN_SOURCE_FALLBACK_KEYS,
     JOB_RUN_OUTCOME_KEYS,
     IMAGE_JOB_REASON_KEYS,
+    SUBTITLE_OCR_JOB_REASON_KEYS,
     JOB_RUN_STATUS_KEYS,
     JOB_TRIGGER_SOURCE_KEYS,
   ]) {
@@ -732,5 +751,31 @@ test("a run that failed the output check says which check from its facts", () =>
       tp,
     ),
     general,
+  );
+});
+
+test("a transcode ended over its source file says where to queue it again", () => {
+  assert.equal(
+    jobRunOutcomeText(
+      {
+        outcomeReason: "TRANSCODE_JOB_SOURCE_UNREADABLE",
+        outcomeFacts: [
+          { key: "sourceCause", value: "DISK_PATH_MISSING" },
+          { key: "sourceFolder", value: "PRESENT" },
+        ],
+      },
+      tp,
+    ),
+    "The source file could not be read. The file is not at its path. Queue the file again from its title.",
+  );
+  assert.equal(
+    jobRunOutcomeText(
+      {
+        outcomeReason: "TRANSCODE_JOB_SOURCE_ANALYSIS_FAILED",
+        outcomeFacts: [],
+      },
+      tp,
+    ),
+    `${en["transcoding.job.reason.sourceAnalysisFailed"]} ${en["transcoding.job.reason.queueFromTitle"]}`,
   );
 });

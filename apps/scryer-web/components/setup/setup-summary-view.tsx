@@ -1,6 +1,7 @@
-import { Check, ClipboardCheck } from "lucide-react";
+import { Check, ClipboardCheck, Minus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
+  SETUP_FOOTER_CLASS,
   SetupBackButton,
   SetupPanel,
   SetupPrimaryButton,
@@ -8,6 +9,7 @@ import {
 } from "./setup-chrome";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { useFacets } from "@/lib/facets/use-facets";
 import type {
   ExternalImportMonitorWarmupPhaseProgress,
   ExternalImportMonitorWarmupProgress,
@@ -17,11 +19,17 @@ import type {
   FacetQualityPrefs,
   ViewCategoryId,
 } from "@/lib/types/quality-profiles";
+import type {
+  SetupStepOutcomes,
+  SetupSummaryStep,
+} from "@/lib/utils/setup-step-outcomes";
 
 interface SummaryItem {
   label: string;
   value: string;
   code?: boolean;
+  /** Nothing was set up here, so it gets no tick. */
+  notSet?: boolean;
 }
 
 interface SetupSummaryViewProps {
@@ -32,6 +40,8 @@ interface SetupSummaryViewProps {
   animePaths?: string[];
   downloadClientName: string;
   indexerName: string;
+  /** What became of each step; a step not named was not skipped. */
+  stepOutcomes?: SetupStepOutcomes;
   importedDcCount?: number;
   importedIdxCount?: number;
   monitorWarmupProgress?: ExternalImportMonitorWarmupProgress | null;
@@ -47,6 +57,7 @@ interface SetupSummaryViewProps {
 function formatFacetPrefs(
   facetPrefs: Record<ViewCategoryId, FacetQualityPrefs>,
   t: (key: string) => string,
+  isVisible: (facet: string) => boolean,
 ): string {
   const FACET_LABELS: Record<ViewCategoryId, string> = {
     MOVIE: t("setup.facetMovies"),
@@ -55,6 +66,7 @@ function formatFacetPrefs(
   };
   // eslint-disable-next-line no-restricted-syntax -- setup creates libraries for every facet before any user preference exists
   return (["MOVIE", "SERIES", "ANIME"] as ViewCategoryId[])
+    .filter(isVisible)
     .map((facet) => {
       const p = facetPrefs[facet];
       const quality = formatQualityTarget(p.quality);
@@ -136,6 +148,7 @@ export function SetupSummaryView({
   animePaths,
   downloadClientName,
   indexerName,
+  stepOutcomes,
   importedDcCount,
   importedIdxCount,
   monitorWarmupProgress,
@@ -149,10 +162,11 @@ export function SetupSummaryView({
 }: SetupSummaryViewProps) {
   const isImportPath =
     importedDcCount !== undefined || importedIdxCount !== undefined;
+  const { isVisible } = useFacets();
   const mediaPathsSummary = [
-    ...moviesPaths,
-    ...seriesPaths,
-    ...(animePaths ?? []),
+    ...(isVisible("MOVIE") ? moviesPaths : []),
+    ...(isVisible("SERIES") ? seriesPaths : []),
+    ...(isVisible("ANIME") ? (animePaths ?? []) : []),
   ].join(", ");
   const warmupPhaseState = monitorWarmupProgress
     ? activeWarmupPhaseState(monitorWarmupProgress, t)
@@ -173,16 +187,30 @@ export function SetupSummaryView({
         )
       : null;
 
+  const stepItem = (step: SetupSummaryStep, item: SummaryItem): SummaryItem =>
+    stepOutcomes?.[step] === "skipped"
+      ? { label: item.label, value: t("setup.summarySkipped"), notSet: true }
+      : item;
+
   const items: SummaryItem[] = [
-    {
+    stepItem("quality", {
       label: t("setup.summaryPersona"),
-      value: formatFacetPrefs(facetPrefs, t),
-    },
-    {
-      label: t("setup.summaryMediaPaths"),
-      value: mediaPathsSummary,
-      code: true,
-    },
+      value: formatFacetPrefs(facetPrefs, t, isVisible),
+    }),
+    stepItem(
+      "mediaPaths",
+      mediaPathsSummary
+        ? {
+            label: t("setup.summaryMediaPaths"),
+            value: mediaPathsSummary,
+            code: true,
+          }
+        : {
+            label: t("setup.summaryMediaPaths"),
+            value: t("label.none"),
+            notSet: true,
+          },
+    ),
   ];
 
   if (isImportPath) {
@@ -199,11 +227,16 @@ export function SetupSummaryView({
       });
     }
   } else {
-    items.push({
-      label: t("setup.summaryDownloadClient"),
-      value: downloadClientName,
-    });
-    items.push({ label: t("setup.summaryIndexer"), value: indexerName });
+    items.push(
+      stepItem("downloadClient", {
+        label: t("setup.summaryDownloadClient"),
+        value: downloadClientName,
+      }),
+      stepItem("indexer", {
+        label: t("setup.summaryIndexer"),
+        value: indexerName,
+      }),
+    );
   }
 
   return (
@@ -214,16 +247,20 @@ export function SetupSummaryView({
         subtitle={t("setup.summaryDescription")}
       />
       <Card className="mx-auto w-full max-w-md">
-        <CardContent className="flex flex-col gap-3 p-5">
+        <CardContent className="flex flex-col gap-3 p-5 max-sm:p-0">
           {items.map((item) => (
             <div key={item.label} className="flex items-start gap-3">
-              <Check className="mt-0.5 h-4 w-4 flex-none text-[var(--scry-success-text-soft)]" />
-              <div>
+              {item.notSet ? (
+                <Minus className="mt-0.5 h-4 w-4 flex-none text-muted-foreground" />
+              ) : (
+                <Check className="mt-0.5 h-4 w-4 flex-none text-[var(--scry-success-text-soft)]" />
+              )}
+              <div className="min-w-0">
                 <p className="text-sm font-medium">{item.label}</p>
                 <p
                   className={
                     item.code
-                      ? "font-[family-name:var(--font-code)] text-sm text-muted-foreground"
+                      ? "font-[family-name:var(--font-code)] text-sm break-words text-muted-foreground"
                       : "text-sm text-muted-foreground"
                   }
                 >
@@ -236,7 +273,7 @@ export function SetupSummaryView({
       </Card>
       {showWarmupCard ? (
         <Card className="mx-auto w-full max-w-md border-[var(--scry-success-border)]">
-          <CardContent className="flex flex-col gap-3 p-5">
+          <CardContent className="flex flex-col gap-3 p-5 max-sm:p-0">
             <div className="space-y-1">
               <p className="text-sm font-medium">
                 {t("setup.monitorWarmupTitle")}
@@ -281,12 +318,12 @@ export function SetupSummaryView({
           </CardContent>
         </Card>
       ) : null}
-      <div id="setup-summary-view" className="flex justify-between pt-2">
+      <div id="setup-summary-view" className={`${SETUP_FOOTER_CLASS} pt-2`}>
         <SetupBackButton id="setup-summary-back" onClick={onBack}>
           {t("setup.back")}
         </SetupBackButton>
         {isImportPath && onImportOnly && onImportAndScan ? (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <Button
               id="setup-summary-import-only"
               variant="outline"

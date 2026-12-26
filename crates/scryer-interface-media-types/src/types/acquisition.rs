@@ -4,8 +4,8 @@ use super::{
     PluginConfigFieldTypeValue, PluginConfigValueSourceValue, QueueDownloadPurposeValue,
     QueueDownloadScopeInput, ReleaseDecidingStepValue, WantedKindValue, WantedStatusValue,
 };
-use async_graphql::{Enum, ID, InputObject, MaybeUndefined, SimpleObject};
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Enum, ID, InputObject, MaybeUndefined, SimpleObject};
 
 #[derive(SimpleObject, Clone)]
 /// One blocked release for a title.
@@ -103,7 +103,7 @@ pub struct IndexerSearchResultPayload {
 }
 
 /// Acquisition scope targeted by a queued download.
-#[derive(async_graphql::Union, Clone)]
+#[derive(graphql_turbo::Union, Clone)]
 pub enum QueueDownloadScopePayload {
     /// A single episode target.
     Episode(EpisodeScopePayload),
@@ -369,7 +369,7 @@ pub struct ProviderConfigValuePayload {
 }
 
 /// Typed provider configuration value; secret variants expose presence but not plaintext.
-#[derive(async_graphql::Union, Clone)]
+#[derive(graphql_turbo::Union, Clone)]
 pub enum ProviderConfigFieldValue {
     /// Stored string value.
     String(StringConfigValuePayload),
@@ -497,6 +497,10 @@ pub struct IndexerConfigPayload {
     pub max_requests_per_month: Option<Long>,
     /// Maximum Scryer-initiated grabs reserved in a UTC calendar month; null means unlimited.
     pub max_grabs_per_month: Option<Long>,
+    /// Maximum Scryer-observed requests per UTC calendar day; null means unlimited.
+    pub max_requests_per_day: Option<Long>,
+    /// Maximum Scryer-initiated grabs reserved in a UTC calendar day; null means unlimited.
+    pub max_grabs_per_day: Option<Long>,
     /// UTC time until which the indexer is disabled, or null when not disabled.
     pub disabled_until: Option<DateTime<Utc>>,
     /// UTC time until which the indexer is cooling down after asking Scryer to
@@ -1109,6 +1113,10 @@ pub struct CreateIndexerConfigInput {
     pub max_requests_per_month: Option<Long>,
     /// Monthly grab limit; at least 1, or null for unlimited.
     pub max_grabs_per_month: Option<Long>,
+    /// Request limit per UTC calendar day; at least 1, or null for unlimited.
+    pub max_requests_per_day: Option<Long>,
+    /// Grab limit per UTC calendar day; at least 1, or null for unlimited.
+    pub max_grabs_per_day: Option<Long>,
     /// Whether the indexer is enabled.
     pub is_enabled: Option<bool>,
     /// Whether interactive searches use this indexer.
@@ -1148,6 +1156,10 @@ pub struct UpdateIndexerConfigInput {
     pub max_requests_per_month: MaybeUndefined<Long>,
     /// Grab limit per UTC calendar month: omission preserves it, null clears it.
     pub max_grabs_per_month: MaybeUndefined<Long>,
+    /// Request limit per UTC calendar day: omission preserves it, null clears it.
+    pub max_requests_per_day: MaybeUndefined<Long>,
+    /// Grab limit per UTC calendar day: omission preserves it, null clears it.
+    pub max_grabs_per_day: MaybeUndefined<Long>,
     /// Replacement enabled state; omission preserves it.
     pub is_enabled: Option<bool>,
     /// Replacement interactive-search state; omission preserves it.
@@ -1384,7 +1396,7 @@ pub struct DeleteProxyConfigPayload {
 /// Identity returned after deleting an indexer configuration.
 pub struct DeleteIndexerConfigPayload {
     /// Deleted indexer configuration identity.
-    pub id: async_graphql::ID,
+    pub id: graphql_turbo::ID,
 }
 
 #[derive(InputObject)]
@@ -1424,7 +1436,7 @@ pub struct UpdateDownloadClientConfigInput {
 /// Result of deleting a download-client configuration.
 pub struct DeleteDownloadClientConfigPayload {
     /// Deleted download-client identity.
-    pub id: async_graphql::ID,
+    pub id: graphql_turbo::ID,
     /// Number of indexer mappings cleared as a consequence.
     pub cleared_indexer_mapping_count: i32,
 }
@@ -1495,7 +1507,7 @@ pub struct UpdateSubtitleProviderConfigInput {
 /// Identity returned after deleting a subtitle provider.
 pub struct DeleteSubtitleProviderConfigPayload {
     /// Deleted subtitle-provider identity.
-    pub id: async_graphql::ID,
+    pub id: graphql_turbo::ID,
 }
 
 #[derive(InputObject)]
@@ -1630,22 +1642,6 @@ pub enum ManualImportDiscAudioCodecValue {
     Other,
 }
 
-impl From<scryer_application::DiscAudioCodec> for ManualImportDiscAudioCodecValue {
-    fn from(value: scryer_application::DiscAudioCodec) -> Self {
-        use scryer_application::DiscAudioCodec as Codec;
-        match value {
-            Codec::Lpcm => Self::Lpcm,
-            Codec::Ac3 => Self::Ac3,
-            Codec::Dts => Self::Dts,
-            Codec::TrueHd => Self::TrueHd,
-            Codec::Eac3 => Self::Eac3,
-            Codec::DtsHdHra => Self::DtsHdHra,
-            Codec::DtsHdMa => Self::DtsHdMa,
-            Codec::Other => Self::Other,
-        }
-    }
-}
-
 #[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
 /// The channel layout a Blu-ray clip declares for an audio stream.
 pub enum ManualImportDiscAudioLayoutValue {
@@ -1657,18 +1653,6 @@ pub enum ManualImportDiscAudioLayoutValue {
     MultiChannel,
     /// A stereo and a multi-channel presentation in one stream.
     StereoAndMultiChannel,
-}
-
-impl From<scryer_application::DiscAudioLayout> for ManualImportDiscAudioLayoutValue {
-    fn from(value: scryer_application::DiscAudioLayout) -> Self {
-        use scryer_application::DiscAudioLayout as Layout;
-        match value {
-            Layout::Mono => Self::Mono,
-            Layout::Stereo => Self::Stereo,
-            Layout::MultiChannel => Self::MultiChannel,
-            Layout::StereoAndMultiChannel => Self::StereoAndMultiChannel,
-        }
-    }
 }
 
 #[derive(SimpleObject, Clone)]
@@ -1714,6 +1698,95 @@ pub struct ManualImportDiscFolderTitlePayload {
     pub same_clips_as: Vec<String>,
     /// Among this title and those in sameClipsAs, the one whose streams hold every other's, which automatic import copies; null when no listed title does or the title shares its clips with none.
     pub same_clips_copied_title_id: Option<String>,
+    /// The title this one is a part of, when it is one play item of a playlist or a run of another title's chapters; null otherwise.
+    pub part_of: Option<ManualImportDiscTitlePartPayload>,
+    /// How many titles the disc reader made of this title's play items; a series' play-all lists its episodes this way. Runs of chapters are not counted.
+    pub part_count: i32,
+    /// A series disc's play-all: it plays three or more of the listed titles one after another, or two that the disc's menu starts together and each on its own. It is not offered, and is refused with OPTICAL_TITLE_PLAY_ALL. Always false for a film's list.
+    pub play_all: bool,
+    /// A series disc's title that plays two of the listed titles one after another, where the disc's menu does not say it is a play-all: a play-all of two episodes, or one long episode the disc also lists in two halves. It can be chosen, but not together with a title it plays.
+    pub possible_play_all: bool,
+    /// Who said where the title's runs of chapters start, on the title and on each of its runs; null for a title that is not split by chapters.
+    pub piece_origin: Option<OpticalPieceOriginValue>,
+    /// The chapters of a title split by chapters that are in none of its runs; they are not copied. Empty for a run and for a title that is not split.
+    pub unused_chapters: Vec<OpticalChapterRangePayload>,
+    /// Every chapter of an optical import's title, in order, and how the title can be cut where it starts; empty for a title that is a part of another, for a film and for a Blu-ray folder.
+    pub chapters: Vec<OpticalTitleChapterPayload>,
+    /// What the disc's menu says about splitting the title into episodes, whether or not it is split otherwise; null for a title that is a part of another, for a film and for a Blu-ray folder.
+    pub split_status: Option<OpticalSplitStatusValue>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// What a disc title that is a part of another comes from: one play item, or a run of chapters.
+pub struct ManualImportDiscTitlePartPayload {
+    /// The title it is a part of.
+    pub title_id: String,
+    /// The play item, from 0; null for a run of chapters.
+    pub item: Option<i32>,
+    /// The chapters; null for a play item.
+    pub chapters: Option<OpticalChapterRangePayload>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// A run of a disc title's chapters, both ends included.
+pub struct OpticalChapterRangePayload {
+    /// The first chapter, from 1.
+    pub first: i32,
+    /// The last chapter.
+    pub last: i32,
+}
+
+#[derive(SimpleObject, Clone)]
+/// A chapter of a disc title.
+pub struct OpticalTitleChapterPayload {
+    /// The chapter, from 1.
+    pub number: i32,
+    /// Where it starts, in seconds from the title's start.
+    pub start: f64,
+    /// How the title can be cut there.
+    pub cut: OpticalChapterCutValue,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalPieceOrigin", rename_items = "SCREAMING_SNAKE_CASE")]
+/// Who said where a disc title's runs of chapters start.
+pub enum OpticalPieceOriginValue {
+    /// The buttons of the disc's menu.
+    Menu,
+    /// The `pieces` the caller sent.
+    Operator,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalChapterCut", rename_items = "SCREAMING_SNAKE_CASE")]
+/// How a disc title can be cut where a chapter starts.
+pub enum OpticalChapterCutValue {
+    /// The chapter starts a video object (DVD) or play item (Blu-ray).
+    Clean,
+    /// The chapter starts a cell inside a video object of a DVD: it can be cut, and the picture and sound run on there.
+    InsideVideoObject,
+    /// Nothing the disc can be cut at starts there.
+    NotPossible,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalSplitStatus", rename_items = "SCREAMING_SNAKE_CASE")]
+/// What a disc's menu says about splitting a title into episodes.
+pub enum OpticalSplitStatusValue {
+    /// Its buttons say where the episodes start.
+    Split,
+    /// The disc has no menu that says anything.
+    NoMenu,
+    /// The menu is not read yet, or could not be.
+    MenuNotRead,
+    /// No button leads to a chapter of the title.
+    NoChapterButtons,
+    /// Buttons lead to its chapters without telling where two episodes start.
+    StartsUnclear,
+    /// The disc lists the episodes as titles of their own.
+    SeparateTitles,
+    /// The title cannot be split: it has more than one camera angle, fewer than two chapters, or was not described.
+    NotSplittable,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -1727,48 +1800,6 @@ pub struct ManualImportDiscFolderPayload {
     pub title_count: i32,
     /// Every title that could be the film (long enough, not a still, not a loop), longest first, at most 20; the automatic choice is always among them.
     pub titles: Vec<ManualImportDiscFolderTitlePayload>,
-}
-
-impl From<scryer_application::DiscFolderTitles> for ManualImportDiscFolderPayload {
-    fn from(value: scryer_application::DiscFolderTitles) -> Self {
-        let count = |n: usize| i32::try_from(n).unwrap_or(i32::MAX);
-        Self {
-            hold_reason_code: value.hold_reason.map(str::to_owned),
-            automatic_title_id: value.automatic_title_id,
-            title_count: count(value.title_count),
-            titles: value
-                .titles
-                .into_iter()
-                .map(|title| ManualImportDiscFolderTitlePayload {
-                    id: title.id,
-                    duration_seconds: title.duration_seconds,
-                    chapter_count: count(title.chapter_count),
-                    clip_count: count(title.clip_count),
-                    angle_count: i32::try_from(title.angle_count).unwrap_or(i32::MAX),
-                    audio_tracks: title
-                        .audio
-                        .into_iter()
-                        .map(|track| ManualImportDiscAudioTrackPayload {
-                            language: track.language,
-                            codec: track.codec.into(),
-                            channels: track.channels.map(i32::from),
-                            layout: track.layout.map(Into::into),
-                        })
-                        .collect(),
-                    subtitle_tracks: title
-                        .subtitles
-                        .into_iter()
-                        .map(|track| ManualImportDiscSubtitleTrackPayload {
-                            language: track.language,
-                        })
-                        .collect(),
-                    dolby_vision: title.dolby_vision,
-                    same_clips_as: title.same_clips_as,
-                    same_clips_copied_title_id: title.same_clips_copied_title_id,
-                })
-                .collect(),
-        }
-    }
 }
 
 #[derive(SimpleObject, Clone)]
@@ -1969,14 +2000,14 @@ pub struct CutoffUnmetTitlesPagePayload {
 /// Identifier returned after pausing a wanted state row or convergence scope.
 pub struct PauseWantedItemPayload {
     /// State-row ID or convergence scope key that was paused.
-    pub id: async_graphql::ID,
+    pub id: graphql_turbo::ID,
 }
 
 #[derive(SimpleObject, Clone)]
 /// Identifier returned after resuming a wanted state row or convergence scope.
 pub struct ResumeWantedItemPayload {
     /// State-row ID or convergence scope key that was resumed.
-    pub id: async_graphql::ID,
+    pub id: graphql_turbo::ID,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -2121,11 +2152,15 @@ pub struct InteractiveReleaseSearchIndexerPayload {
     /// `MONTHLY_LIMIT`. `INDEXER_QUERY_BUDGET_NOT_SEARCHED` marks an indexer
     /// skipped for its query budget, and `INDEXER_QUERY_BUDGET_PARTLY_SEARCHED`
     /// a completed indexer that sent some of its requests before its budget
-    /// stopped the rest; its results are kept. Null for other failures and
-    /// when the indexer did not fail.
+    /// stopped the rest; its results are kept. `INDEXER_SEARCH_ALL_FAILED`
+    /// marks a search in which no request to the indexer worked, and
+    /// `INDEXER_SEARCH_DEFERRED` one the indexer asked to have repeated later.
+    /// Any other failure that has a stable code carries it here. Null when the
+    /// failure has no code and when the indexer did not fail.
     pub failure_reason_code: Option<String>,
-    /// Seconds until the indexer can be asked again, when its query budget or
-    /// a rate limit stopped the search and the delay is known.
+    /// Seconds until the indexer can be asked again, when its query budget, a
+    /// rate limit or a pause its provider asked for stopped the search and the
+    /// delay is known.
     pub retry_after_seconds: Option<i32>,
     /// How the capabilities used for this indexer were obtained, or null
     /// before they were resolved.
@@ -2235,7 +2270,7 @@ pub struct RssSyncReportPayload {
 /// Result of requesting an immediate grab for a pending release.
 pub struct ForceGrabPendingReleasePayload {
     /// Pending release ID.
-    pub id: async_graphql::ID,
+    pub id: graphql_turbo::ID,
     /// Whether the release was accepted for grabbing.
     pub grabbed: bool,
 }
@@ -2282,5 +2317,5 @@ pub struct GrabJobResultPayload {
 /// Identifier of a dismissed pending release.
 pub struct DismissPendingReleasePayload {
     /// Pending release ID.
-    pub id: async_graphql::ID,
+    pub id: graphql_turbo::ID,
 }

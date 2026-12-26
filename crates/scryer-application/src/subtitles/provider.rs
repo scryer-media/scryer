@@ -105,6 +105,10 @@ pub struct SubtitleMatch {
     pub download_count: Option<i64>,
     /// Whether the file hash matched.
     pub hash_matched: bool,
+    /// The provider configuration whose search returned this match, set by
+    /// the orchestration so a download goes through the same account.
+    #[serde(default)]
+    pub provider_config_id: Option<String>,
 }
 
 /// Downloaded subtitle file content.
@@ -152,7 +156,7 @@ pub fn compute_subtitle_file_hash(path: &std::path::Path) -> AppResult<String> {
 
     if file_size < CHUNK_SIZE as u64 * 2 {
         return Err(AppError::validation_refused(
-            crate::error_reasons::subtitles::FILE_TOO_SMALL_SUBTITLE_FILE_HASH,
+            crate::SubtitleReason::FileTooSmallSubtitleFileHash,
             "file too small for subtitle file hash",
         ));
     }
@@ -364,6 +368,7 @@ mod tests {
                 uploader: None,
                 download_count: None,
                 hash_matched: false,
+                provider_config_id: None,
             },
             SubtitleMatch {
                 provider: "test-provider".into(),
@@ -379,6 +384,7 @@ mod tests {
                 uploader: None,
                 download_count: None,
                 hash_matched: true,
+                provider_config_id: None,
             },
         ];
 

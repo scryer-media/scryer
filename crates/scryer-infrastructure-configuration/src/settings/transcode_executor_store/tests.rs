@@ -23,6 +23,7 @@ async fn stores() -> (
         crate::release_migration::section("transcode_worker_parked_jobs"),
         crate::release_migration::section("transcode_worker_capabilities"),
         crate::release_migration::section("transcode_executors"),
+        include_str!("../../../../scryer/src/db/migrations/0438_transcode_worker_schedules.sql"),
     ]
     .into_iter()
     // Comment lines go first: their prose may hold a semicolon.
@@ -76,6 +77,28 @@ fn mapping(scryer: &str, host: &str) -> StorageMapping {
     }
 }
 
+fn worker(id: &str) -> scryer_application::transcoding::workers::TranscodeWorker {
+    let worker_at = Utc.with_ymd_and_hms(2026, 1, 2, 3, 4, 5).unwrap();
+    scryer_application::transcoding::workers::TranscodeWorker {
+        id: id.to_string(),
+        name: "Worker".to_string(),
+        enrolment: scryer_application::transcoding::workers::WorkerEnrolment::Awaiting,
+        enrolment_expires_at: Some(worker_at),
+        public_key: None,
+        created_at: worker_at,
+        revoked_at: None,
+        last_heartbeat_at: None,
+        worker_version: None,
+        protocol_version: None,
+        protocol_min_version: None,
+        ffmpeg_release: None,
+        ffmpeg_source: scryer_application::transcoding::workers::FfmpegSource::Unknown,
+        current_run_id: None,
+        check_in: None,
+        cpu_threads: Default::default(),
+    }
+}
+
 async fn mapping_rows(pool: &sqlx::SqlitePool) -> i64 {
     sqlx::query_scalar("SELECT COUNT(*) FROM transcode_storage_mappings")
         .fetch_one(pool)
@@ -97,7 +120,10 @@ async fn ssh_hosts_round_trip_and_names_are_unique_ignoring_case() {
         .create_ssh_host(host("host-2", "RENDER BOX", "proxy-a", true))
         .await
         .expect_err("taken");
-    assert_eq!(clash.validation_reason(), Some(refusal::NAME_TAKEN));
+    assert_eq!(
+        clash.validation_reason(),
+        Some(refusal::SshHostReason::NameTaken.code())
+    );
 
     store
         .create_ssh_host(host("host-2", "attic box", "proxy-b", false))
@@ -135,7 +161,10 @@ async fn ssh_hosts_round_trip_and_names_are_unique_ignoring_case() {
         .set_ssh_host_enabled("no-such-host", true, later)
         .await
         .expect_err("missing");
-    assert_eq!(missing.reason(), Some(refusal::NOT_FOUND));
+    assert_eq!(
+        missing.reason(),
+        Some(refusal::SshHostReason::NotFound.code())
+    );
 }
 
 #[tokio::test]
@@ -201,29 +230,8 @@ async fn mappings_are_replaced_in_order_and_removed_with_their_executor() {
     assert_eq!(store.storage_mappings(&ssh).await.unwrap(), second);
 
     // A worker with the same id is another executor.
-    let worker_at = Utc.with_ymd_and_hms(2026, 1, 2, 3, 4, 5).unwrap();
     workers
-        .create(
-            scryer_application::transcoding::workers::TranscodeWorker {
-                id: "h1".to_string(),
-                name: "Worker".to_string(),
-                enrolment: scryer_application::transcoding::workers::WorkerEnrolment::Awaiting,
-                enrolment_expires_at: Some(worker_at),
-                public_key: None,
-                created_at: worker_at,
-                revoked_at: None,
-                last_heartbeat_at: None,
-                worker_version: None,
-                protocol_version: None,
-                protocol_min_version: None,
-                ffmpeg_release: None,
-                ffmpeg_source: scryer_application::transcoding::workers::FfmpegSource::Unknown,
-                current_run_id: None,
-                check_in: None,
-                cpu_threads: Default::default(),
-            },
-            "synthetic-token-hash".to_string(),
-        )
+        .create(worker("h1"), "synthetic-token-hash".to_string())
         .await
         .expect("worker");
     let worker = ExecutorRef::Worker("h1".to_string());
@@ -245,14 +253,17 @@ async fn mappings_are_replaced_in_order_and_removed_with_their_executor() {
         .replace_storage_mappings(&ssh, second)
         .await
         .expect_err("gone");
-    assert_eq!(missing.reason(), Some(refusal::NOT_FOUND));
+    assert_eq!(
+        missing.reason(),
+        Some(refusal::SshHostReason::NotFound.code())
+    );
     let missing_worker = store
         .replace_storage_mappings(&worker, Vec::new())
         .await
         .expect_err("gone");
     assert_eq!(
         missing_worker.reason(),
-        Some(scryer_application::transcoding::workers::refusal::NOT_FOUND)
+        Some(scryer_application::transcoding::workers::refusal::WorkerReason::NotFound.code())
     );
 }
 
@@ -309,5 +320,87 @@ async fn an_ssh_host_keeps_its_thread_setting_across_a_settings_update() {
         .set_ssh_host_cpu_threads("no-such-host", ExecutorThreads::Count(2))
         .await
         .expect_err("missing");
-    assert_eq!(missing.reason(), Some(refusal::NOT_FOUND));
+    assert_eq!(
+        missing.reason(),
+        Some(refusal::SshHostReason::NotFound.code())
+    );
+}
+
+#[tokio::test]
+async fn a_schedule_is_kept_per_executor_and_goes_with_it() {
+    use scryer_application::transcoding::schedule::{TranscodeSchedule, TranscodeWindow};
+
+    let (store, workers, pool) = stores().await;
+    store
+        .create_ssh_host(host("h1", "Box", "proxy-a", true))
+        .await
+        .expect("host");
+    workers
+        .create(worker("h1"), "synthetic-token-hash".to_string())
+        .await
+        .expect("worker");
+    let ssh = ExecutorRef::SshHost("h1".to_string());
+    let remote = ExecutorRef::Worker("h1".to_string());
+    let own = WorkerSchedule::OwnWindows(TranscodeSchedule {
+        windows: vec![TranscodeWindow {
+            days: vec![scryer_domain::ScheduleWeekday::Monday],
+            start_local: "01:00".to_string(),
+            end_local: "05:00".to_string(),
+        }],
+    });
+    let read = || async {
+        store
+            .worker_schedules()
+            .await
+            .expect("read")
+            .into_iter()
+            .collect::<std::collections::HashMap<_, _>>()
+    };
+    assert!(read().await.is_empty(), "no row until one is chosen");
+
+    for (executor, schedule) in [
+        (&ssh, WorkerSchedule::Always),
+        (&ssh, own.clone()),
+        (&remote, WorkerSchedule::Always),
+        (&ExecutorRef::LocalFfmpeg, own.clone()),
+    ] {
+        store
+            .set_worker_schedule(executor, schedule)
+            .await
+            .expect("saved");
+    }
+    let stored = read().await;
+    assert_eq!(stored.len(), 3);
+    assert_eq!(stored[&ssh], own);
+    assert_eq!(stored[&remote], WorkerSchedule::Always);
+    assert_eq!(stored[&ExecutorRef::LocalFfmpeg], own);
+
+    store
+        .set_worker_schedule(&ExecutorRef::LocalFfmpeg, WorkerSchedule::FollowInstance)
+        .await
+        .expect("saved");
+    assert!(!read().await.contains_key(&ExecutorRef::LocalFfmpeg));
+
+    // A mode this release does not know follows the instance.
+    sqlx::query(
+        "UPDATE transcode_worker_schedules SET mode = 'synthetic' WHERE executor_kind = 'worker'",
+    )
+    .execute(&pool)
+    .await
+    .expect("updated");
+    assert_eq!(read().await[&remote], WorkerSchedule::FollowInstance);
+
+    store.remove_ssh_host("h1").await.expect("host removed");
+    assert_eq!(read().await.len(), 1, "the worker of the same id keeps its");
+    workers.remove("h1").await.expect("worker removed");
+    assert!(read().await.is_empty());
+
+    for executor in [&ssh, &remote] {
+        let gone = store
+            .set_worker_schedule(executor, WorkerSchedule::Always)
+            .await
+            .expect_err("gone");
+        assert!(gone.reason().is_some());
+    }
+    assert!(read().await.is_empty());
 }

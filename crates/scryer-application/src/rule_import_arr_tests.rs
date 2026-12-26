@@ -1,5 +1,11 @@
 use super::*;
 use crate::external_import::{ArrProfileFormatScore, ArrQualityProfileFormatScores};
+use serde_json::{Value, json};
+
+/// A fact's details as the wire and stored form carry them.
+fn details_json(fact: &RuleImportFact) -> serde_json::Value {
+    serde_json::to_value(fact.details.as_ref().expect("details")).expect("details encode")
+}
 
 fn title_format(id: i64, name: &str) -> Value {
     json!({
@@ -51,7 +57,11 @@ fn fetched(formats: Vec<Value>, profiles: Vec<ArrQualityProfileFormatScores>) ->
     FetchedArrRules {
         app_name: "Radarr".into(),
         version: "6.0.4.10291".into(),
-        custom_formats: formats,
+        custom_formats: crate::arr_custom_format::ArrCustomFormat::list_from_body(
+            &Value::Array(formats).to_string(),
+        )
+        .expect("valid JSON")
+        .expect("a list"),
         quality_profiles: profiles,
     }
 }
@@ -204,7 +214,7 @@ fn disagreeing_profiles_that_all_match_score_by_profile_name() {
     assert!(draft.rego_source.contains("[input.profile.name] if {"));
     assert_eq!(draft.facts[0].code, reasons::PROFILE_SCORES_APPLIED);
     assert_eq!(
-        draft.facts[0].details.as_ref().unwrap()["scores"],
+        details_json(&draft.facts[0])["scores"],
         json!([
             { "profile": "Sample Profile A", "score": 25 },
             { "profile": "Sample Profile B", "score": 0 },
@@ -230,7 +240,7 @@ fn profile_names_match_exactly() {
     let draft = draft(&planned[0]);
     assert_eq!(draft.state, RuleImportItemState::SavedNeedsReview);
     assert_eq!(
-        draft.facts[0].details.as_ref().unwrap()["unmatchedProfiles"],
+        details_json(&draft.facts[0])["unmatchedProfiles"],
         json!(["Sample Profile A"])
     );
 }
@@ -257,7 +267,7 @@ fn profile_names_match_once_trimmed_and_the_table_uses_the_scryer_spelling() {
     );
     // The report names profiles as the source does.
     assert_eq!(
-        saved.facts[0].details.as_ref().unwrap()["scores"][0]["profile"],
+        details_json(&saved.facts[0])["scores"][0]["profile"],
         "Sample Profile A"
     );
     assert_valid(&saved.rego_source);
@@ -267,7 +277,7 @@ fn profile_names_match_once_trimmed_and_the_table_uses_the_scryer_spelling() {
         scryer_profiles(&["Sample Profile A ", " Sample Profile A", "Sample Profile B"]);
     let planned = plan(&fetched, &ambiguous);
     assert_eq!(
-        draft(&planned[0]).facts[0].details.as_ref().unwrap()["unmatchedProfiles"],
+        details_json(&draft(&planned[0]).facts[0])["unmatchedProfiles"],
         json!(["Sample Profile A"])
     );
 }
@@ -287,7 +297,7 @@ fn unmatched_disagreeing_profiles_save_a_review_rule_scoring_zero() {
     assert_eq!(draft.name, "(Radarr) REVIEW - Sample Format Alpha");
     assert_eq!(draft.state, RuleImportItemState::SavedNeedsReview);
     assert_eq!(draft.reason, Some(reasons::PROFILE_SCORES_UNMATCHED));
-    let details = draft.facts[0].details.as_ref().unwrap();
+    let details = details_json(&draft.facts[0]);
     assert_eq!(draft.facts[0].code, reasons::PROFILE_SCORES_UNMATCHED);
     assert_eq!(
         details["unmatchedProfiles"],
@@ -329,7 +339,7 @@ fn a_repeated_profile_name_with_another_score_needs_review() {
     let planned = plan(&fetched, &scryer_profiles(&["Sample Profile A"]));
     let draft = draft(&planned[0]);
     assert_eq!(draft.state, RuleImportItemState::SavedNeedsReview);
-    let details = draft.facts[0].details.as_ref().unwrap();
+    let details = details_json(&draft.facts[0]);
     // The profile exists in Scryer; the source repeating its name is the problem.
     assert_eq!(details["unmatchedProfiles"], json!([]));
     assert_eq!(details["duplicateProfiles"], json!(["Sample Profile A"]));
@@ -357,7 +367,7 @@ fn untranslatable_unreadable_and_out_of_range_formats_save_nothing() {
     assert_eq!(reason, reasons::FORMAT_UNTRANSLATABLE);
     assert_eq!(planned[0].source_name, "Sample Format Beta");
     assert!(!facts.is_empty());
-    let details = facts[0].details.as_ref().unwrap();
+    let details = details_json(&facts[0]);
     assert_eq!(details["severity"], "ERROR");
     assert!(details.get("location").is_some());
 

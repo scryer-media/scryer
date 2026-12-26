@@ -7,11 +7,11 @@ import {
   CircleOff,
   CircleAlert,
   Clock3,
-  Filter,
   HardDrive,
   Pause,
-  Trash2,
   XCircle,
+  SlidersHorizontal,
+  ListX,
 } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
 import type { LucideIcon } from "lucide-react";
@@ -25,22 +25,29 @@ import {
   useRef,
   useState,
 } from "react";
+import { useNavigate } from "react-router";
 
 import { DownloadClientTypeLogo } from "@/components/common/download-client-type-logo";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { Checkbox, CheckboxField } from "@/components/ui/checkbox";
+import { PopoverOrSheet } from "@/components/ui/bottom-sheet";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  ITEM_MENU_HOLD_CLASS,
+  useItemMenu,
+  useItemMenuGesture,
+  type ItemMenuAsk,
+} from "@/components/ui/item-menu";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import {
   DownloadRemovalDialog,
   MarkFailedSeedingConfirmDialog,
 } from "@/components/common/download-removal-dialog";
 import { QueueRowItem } from "@/components/views/activity/queue-row-item";
+import {
+  queueRowMenuContents,
+  type QueueMenuSelection,
+} from "@/components/views/activity/queue-row-menu";
 import { QueueTableRow } from "@/components/views/activity/queue-table-row";
 import {
   Table,
@@ -60,11 +67,15 @@ import type {
   DownloadQueueItem,
   SortConfig,
 } from "@/lib/types";
+import type { Translate } from "@/components/root/types";
 import { useTranslate } from "@/lib/context/translate-context";
+import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
 import { useReleaseHeldSources } from "@/lib/hooks/use-release-held-sources";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { cn } from "@/lib/utils";
+import { formatUiTime } from "@/lib/utils/date-format";
+import { downloadClientTypeLabel } from "@/lib/utils/download-clients";
 import { downloadQueueItemIdentityKey } from "@/lib/utils/download-queue";
 import {
   activityStatusRank,
@@ -82,7 +93,13 @@ import {
   type TranslateFn,
 } from "@/lib/utils/activity-utils";
 import { LoadingMark } from "@/components/common/loading-mark";
-import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
+import { importTitleHref } from "@/lib/utils/import-row";
+import {
+  selectAllState,
+  toggleAllVisible,
+  type SelectedKeys,
+} from "@/lib/utils/visible-selection";
+import { PAGE_GUTTER_CLASS, TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 /**
  * Seeding rows are already imported, so only a handful stay on screen; the rest
@@ -95,6 +112,38 @@ const VISIBLE_SEEDING_ROW_LIMIT = 5;
  * its seeding rows away before the view stops asking for more.
  */
 const MAX_QUEUE_AUTO_FILL_PAGES = 10;
+
+/** Queue rows and cards, and the imports that can be cancelled. */
+const QUEUE_ROW_SELECTOR = "[data-activity-row-id]";
+const ACTIVE_IMPORT_SELECTOR = "[data-active-import-id]";
+const ACTIVITY_MENU_ITEMS = {
+  items: `${QUEUE_ROW_SELECTOR}, ${ACTIVE_IMPORT_SELECTOR}`,
+};
+/** The control on a row that takes focus back when its menu closes. */
+const ROW_CONTROL_SELECTOR = "a[href], button:not(:disabled)";
+
+function activeImportName(stream: ActiveImportStream): string {
+  return stream.destinationPath.split(/[\\/]/).pop() || stream.destinationPath;
+}
+
+const ACTIVE_IMPORT_PHASE_KEYS: Record<ActiveImportStream["phase"], string> = {
+  QUEUED: "activity.activeImport.phase.queued",
+  EXTRACTING: "activity.activeImport.phase.extracting",
+  PLACING: "activity.activeImport.phase.placing",
+  COPYING: "activity.activeImport.phase.copying",
+  VERIFYING: "activity.activeImport.phase.verifying",
+  FINALIZING: "activity.activeImport.phase.finalizing",
+};
+
+/** What an import is doing now, in the viewer's language. */
+function activeImportStatusText(
+  stream: ActiveImportStream,
+  t: Translate,
+): string {
+  return stream.cancellationRequested
+    ? t("activity.activeImport.cancelling")
+    : t(ACTIVE_IMPORT_PHASE_KEYS[stream.phase]);
+}
 
 type ActivityViewState = {
   queueItems: DownloadQueueItem[];
@@ -284,7 +333,7 @@ function ActivityClientFilterSection({
             <label
               key={option.clientId}
               className="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-sm hover:bg-accent/50"
-              title={`${option.clientName} • ${option.clientType}`}
+              title={`${option.clientName} • ${downloadClientTypeLabel(option.clientType)}`}
             >
               <Checkbox
                 checked={isSelected}
@@ -295,7 +344,10 @@ function ActivityClientFilterSection({
                 typeValue={option.clientType}
                 className="h-[14px] w-[14px] shrink-0"
               />
-              <span>{option.clientName || option.clientType}</span>
+              <span>
+                {option.clientName ||
+                  downloadClientTypeLabel(option.clientType)}
+              </span>
             </label>
           );
         })}
@@ -348,7 +400,12 @@ export function ActivityView({
   runningJobs?: import("react").ReactNode;
 }) {
   const t = useTranslate();
+  const dateTimeFormat = useUiDateTimeFormat();
+  const navigate = useNavigate();
+  // The one rule that picks cards or the table, for every list on the page. A
+  // breakpoint class on one of them would leave widths that show neither.
   const isMobile = useIsMobile();
+  const itemMenu = useItemMenu();
   const {
     queueItems,
     activeImportStreams,
@@ -412,10 +469,8 @@ export function ActivityView({
   const [expandedItemIds, setExpandedItemIds] = useState<Record<string, true>>(
     {},
   );
-  const [selectedImportItemKeys, setSelectedImportItemKeys] = useState<
-    Record<string, true>
-  >({});
-  const [filterPopoverOpen, setFilterPopoverOpen] = useState(false);
+  const [selectedImportItemKeys, setSelectedImportItemKeys] =
+    useState<SelectedKeys>({});
   const rowActionBusyRef = useRef<Record<string, true>>({});
   const resultsScrollRef = useRef<HTMLDivElement>(null);
   const [queueScrollMargin, setQueueScrollMargin] = useState(0);
@@ -666,7 +721,7 @@ export function ActivityView({
           ) : (
             <button
               type="button"
-              className="inline-flex w-full items-center gap-1 text-left font-medium text-foreground transition-colors hover:text-foreground/80"
+              className="touch-target inline-flex w-full items-center gap-1 text-left font-medium text-foreground transition-colors hover:text-foreground/80"
               onClick={() => handleSort(key)}
             >
               <span>{label}</span>
@@ -724,14 +779,8 @@ export function ActivityView({
             activityStatusRank(activeTab, leftItem.displayState) -
             activityStatusRank(activeTab, rightItem.displayState);
           if (comparison === 0) {
-            const leftStatus = t(
-              queueStateLabels[leftItem.displayState.toLowerCase()] ??
-                "queue.state.unknown",
-            );
-            const rightStatus = t(
-              queueStateLabels[rightItem.displayState.toLowerCase()] ??
-                "queue.state.unknown",
-            );
+            const leftStatus = t(queueStateLabels[leftItem.displayState]);
+            const rightStatus = t(queueStateLabels[rightItem.displayState]);
             comparison = compareStrings(leftStatus, rightStatus);
           }
           break;
@@ -775,8 +824,8 @@ export function ActivityView({
     ? activeImportStreams
     : activeImportStreams.slice(0, 7);
   const activeImportDisclosureLabel = activeImportsExpanded
-    ? "Show fewer import activities"
-    : `Click to see ${hiddenActiveImportCount} more import activities`;
+    ? t("activity.activeImport.showFewer")
+    : t("activity.activeImport.showMore", { count: hiddenActiveImportCount });
   // Seeding rows are finished work that keeps sitting in the queue, so they are
   // lifted out of the virtualised list and disclosed as their own capped group
   // the same way active imports are.
@@ -806,8 +855,8 @@ export function ActivityView({
     ? seedingQueueItems
     : seedingQueueItems.slice(0, VISIBLE_SEEDING_ROW_LIMIT);
   const seedingDisclosureLabel = seedingExpanded
-    ? "Show fewer seeding activities"
-    : `Click to see ${hiddenSeedingCount} more seeding activities`;
+    ? t("activity.seeding.showFewer")
+    : t("activity.seeding.showMore", { count: hiddenSeedingCount });
   const activeImportLayoutKey = `${visibleActiveImportStreams
     .map((stream) => stream.id)
     .join(
@@ -963,12 +1012,10 @@ export function ActivityView({
     () => visibleImportItems.map(downloadQueueItemIdentityKey),
     [visibleImportItems],
   );
-  const allVisibleImportItemsSelected =
-    visibleImportKeys.length > 0 &&
-    visibleImportKeys.every((key) => selectedImportItemKeys[key]);
-  const someVisibleImportItemsSelected =
-    !allVisibleImportItemsSelected &&
-    visibleImportKeys.some((key) => selectedImportItemKeys[key]);
+  const importSelectAllState = selectAllState(
+    selectedImportItemKeys,
+    visibleImportKeys,
+  );
   const selectedIgnoreItems = useMemo(
     () =>
       selectedImportItems.filter((item) => {
@@ -1026,25 +1073,9 @@ export function ActivityView({
   }, []);
 
   const toggleAllVisibleImportItemsSelected = useCallback(() => {
-    setSelectedImportItemKeys((current) => {
-      if (visibleImportKeys.length === 0) {
-        return current;
-      }
-
-      const allSelected = visibleImportKeys.every((key) => current[key]);
-      if (allSelected) {
-        const visibleKeySet = new Set(visibleImportKeys);
-        return Object.fromEntries(
-          Object.entries(current).filter(([key]) => !visibleKeySet.has(key)),
-        );
-      }
-
-      const next = { ...current };
-      for (const key of visibleImportKeys) {
-        next[key] = true;
-      }
-      return next;
-    });
+    setSelectedImportItemKeys((current) =>
+      toggleAllVisible(current, visibleImportKeys),
+    );
   }, [visibleImportKeys]);
 
   const renderFilterPopoverContent = useCallback(() => {
@@ -1115,9 +1146,8 @@ export function ActivityView({
       );
       const isActionLoading = actionLoadingId === rowId;
       const isRowBusy = rowActionBusy[rowId] ?? false;
-      const isManualImportPending =
-        row.displayStateKey.toLowerCase() === "importing";
-      const isDeletePending = row.displayStateKey.toLowerCase() === "removing";
+      const isManualImportPending = row.displayStateKey === "IMPORTING";
+      const isDeletePending = row.displayStateKey === "REMOVING";
       const isRowBlocked =
         isRowBusy ||
         isManualImportPending ||
@@ -1245,6 +1275,99 @@ export function ActivityView({
     ],
   );
 
+  // The bulk bar's actions, in its order, for the menu of a selected row.
+  const menuSelection: QueueMenuSelection = {
+    selecting: activeTab === "import" && selectedImportCount > 0,
+    count: selectedImportCount,
+    entries: [
+      {
+        kind: "action",
+        id: "bulk-ignore",
+        label: t("queue.ignore"),
+        icon: CircleOff,
+        disabled:
+          bulkActionInProgress !== null || selectedIgnoreItems.length === 0,
+        onSelect: () => void handleBulkIgnore(selectedIgnoreItems),
+      },
+      { kind: "separator" },
+      {
+        kind: "action",
+        id: "bulk-delete",
+        label: t("queue.removeFromDownloader"),
+        icon: ListX,
+        tone: "danger",
+        disabled:
+          bulkActionInProgress !== null || selectedDeleteItems.length === 0,
+        onSelect: () => setBulkDeleteConfirmItems(selectedDeleteItems),
+      },
+    ],
+  };
+  const queueItemsByRowId = useMemo(
+    () =>
+      new Map(
+        queueItems.map((item) => [downloadQueueItemIdentityKey(item), item]),
+      ),
+    [queueItems],
+  );
+  const activeImportsById = useMemo(
+    () => new Map(activeImportStreams.map((stream) => [stream.id, stream])),
+    [activeImportStreams],
+  );
+  const handleAskItemMenu = (ask: ItemMenuAsk) => {
+    const place = {
+      anchor: ask.anchor,
+      byKeyboard: ask.byKeyboard,
+    };
+    const rowElement = ask.target.closest<HTMLElement>(QUEUE_ROW_SELECTOR);
+    const queueItem = queueItemsByRowId.get(
+      rowElement?.dataset.activityRowId ?? "",
+    );
+    if (rowElement && queueItem) {
+      const rowProps = buildQueueRowProps(queueItem);
+      const titleHref = importTitleHref(queueItem);
+      itemMenu.open({
+        ...place,
+        ...queueRowMenuContents({
+          rowProps,
+          selectable: activeTab === "import",
+          selection: menuSelection,
+          onOpen: titleHref ? () => void navigate(titleHref) : null,
+        }),
+        label: t("title.menuActionsFor", { name: rowProps.row.displayTitle }),
+        opener: rowElement.querySelector<HTMLElement>(ROW_CONTROL_SELECTOR),
+      });
+      return;
+    }
+    const importElement = ask.target.closest<HTMLElement>(
+      ACTIVE_IMPORT_SELECTOR,
+    );
+    const stream = activeImportsById.get(
+      importElement?.dataset.activeImportId ?? "",
+    );
+    if (!importElement || !stream) return;
+    const name = activeImportName(stream);
+    itemMenu.open({
+      ...place,
+      heading: name,
+      label: t("title.menuActionsFor", { name }),
+      entries: [
+        {
+          kind: "action",
+          id: "cancel-import",
+          label: t("uiAttr.Cancel_import"),
+          icon: XCircle,
+          tone: "danger",
+          onSelect: () => setCancelImportConfirmStream(stream),
+        },
+      ],
+      opener: importElement.querySelector<HTMLElement>(ROW_CONTROL_SELECTOR),
+    });
+  };
+  const menuGesture = useItemMenuGesture(
+    handleAskItemMenu,
+    ACTIVITY_MENU_ITEMS,
+  );
+
   const renderMobileQueueCards = (
     items: DownloadQueueItem[],
     showHistorySpinner = false,
@@ -1351,20 +1474,19 @@ export function ActivityView({
               )
             : null;
         const startedAt = stream.startedAt ?? stream.queuedAt;
-        const status = stream.cancellationRequested
-          ? "Cancelling"
-          : stream.phase === "QUEUED"
-            ? "Queued for import"
-            : stream.phase[0] + stream.phase.slice(1).toLowerCase();
-        const destinationName =
-          stream.destinationPath.split(/[\\/]/).pop() || stream.destinationPath;
+        const status = activeImportStatusText(stream, t);
+        const destinationName = activeImportName(stream);
 
         return (
           <TableRow
             key={`active-import-${stream.id}`}
-            className="bg-[var(--scry-accent-bg)]/25"
+            className={cn(
+              "bg-[var(--scry-accent-bg)]/25",
+              stream.cancellable && ITEM_MENU_HOLD_CLASS,
+            )}
             data-activity-virtual-prefix
             data-ui="activity-row"
+            data-active-import-id={stream.cancellable ? stream.id : undefined}
           >
             <TableCell className="min-w-0 align-middle">
               <div
@@ -1387,10 +1509,7 @@ export function ActivityView({
               <div>{status}</div>
               <div className="text-xs text-muted-foreground">
                 {t("jobs.custom.started")}{" "}
-                {new Date(startedAt).toLocaleTimeString([], {
-                  hour: "numeric",
-                  minute: "2-digit",
-                })}
+                {formatUiTime(startedAt, dateTimeFormat)}
               </div>
             </TableCell>
             <TableCell>
@@ -1491,8 +1610,56 @@ export function ActivityView({
   const activeActivityLabel =
     activeTab === "import" ? t("activity.import") : t("activity.activity");
 
+  const importBulkBar =
+    activeTab === "import" && selectedImportCount > 0 ? (
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/70 bg-card/60 px-3 py-2">
+        <span className="text-sm text-muted-foreground">
+          {t("activity.selectedImportCount", {
+            count: selectedImportCount,
+          })}
+        </span>
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          disabled={
+            bulkActionInProgress !== null || selectedIgnoreItems.length === 0
+          }
+          onClick={() => {
+            void handleBulkIgnore(selectedIgnoreItems);
+          }}
+        >
+          {bulkActionInProgress === "ignore" ? (
+            <LoadingMark className="mr-2 h-4 w-4" />
+          ) : (
+            <CircleOff className="mr-2 h-4 w-4" />
+          )}
+          {t("queue.ignore")}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="destructive"
+          disabled={
+            bulkActionInProgress !== null || selectedDeleteItems.length === 0
+          }
+          onClick={() => {
+            setBulkDeleteConfirmItems(selectedDeleteItems);
+          }}
+        >
+          {bulkActionInProgress === "delete" ? (
+            <LoadingMark className="mr-2 h-4 w-4" />
+          ) : (
+            <ListX className="mr-2 h-4 w-4" />
+          )}
+          {t("queue.removeFromDownloader")}
+        </Button>
+      </div>
+    ) : null;
+
   return (
     <>
+      {itemMenu.element}
       {releaseHeldSourcesDialog}
       <ConfirmDialog
         open={cancelImportConfirmStream !== null}
@@ -1546,9 +1713,11 @@ export function ActivityView({
         }}
       />
       <div className="min-w-0 flex-1 overflow-y-auto bg-transparent">
-        <div className="mx-auto flex min-h-0 w-full max-w-none flex-1 flex-col px-4 py-5 sm:px-6 md:px-[30px] md:py-[26px] md:pb-[60px]">
+        <div
+          className={`mx-auto flex min-h-0 w-full max-w-none flex-1 flex-col md:pb-[60px] ${PAGE_GUTTER_CLASS}`}
+        >
           <PageHeader
-            className="mb-3"
+            className="mb-3 max-sm:mb-5"
             trail={[t("nav.group.automation")]}
             icon={ActivitySquare}
             title={activeActivityLabel}
@@ -1558,7 +1727,7 @@ export function ActivityView({
             id={selectorId("activity-view", activeTab)}
             className="min-h-0 flex-1 rounded-none border-0 bg-transparent p-0 shadow-none"
           >
-            <CardContent className="space-y-3 p-0">
+            <CardContent {...menuGesture} className="space-y-3 p-0">
               {runningJobs}
               {queueError ? (
                 <div
@@ -1595,84 +1764,55 @@ export function ActivityView({
               ) : null}
               <div
                 className={cn(
-                  "flex flex-col gap-3 sm:flex-row sm:items-center",
+                  "flex gap-3",
+                  isMobile && activeTab === "import"
+                    ? "items-center"
+                    : "flex-col sm:flex-row sm:items-center",
                   activeTab === "import" && selectedImportCount > 0
                     ? "sm:justify-between"
                     : "sm:justify-end",
                 )}
               >
-                {activeTab === "import" && selectedImportCount > 0 ? (
-                  <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/70 bg-card/60 px-3 py-2">
-                    <span className="text-sm text-muted-foreground">
-                      {t("activity.selectedImportCount", {
-                        count: selectedImportCount,
-                      })}
-                    </span>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      disabled={
-                        bulkActionInProgress !== null ||
-                        selectedIgnoreItems.length === 0
-                      }
-                      onClick={() => {
-                        void handleBulkIgnore(selectedIgnoreItems);
-                      }}
-                    >
-                      {bulkActionInProgress === "ignore" ? (
-                        <LoadingMark className="mr-2 h-4 w-4" />
-                      ) : (
-                        <CircleOff className="mr-2 h-4 w-4" />
-                      )}
-                      {t("queue.ignore")}
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="destructive"
-                      disabled={
-                        bulkActionInProgress !== null ||
-                        selectedDeleteItems.length === 0
-                      }
-                      onClick={() => {
-                        setBulkDeleteConfirmItems(selectedDeleteItems);
-                      }}
-                    >
-                      {bulkActionInProgress === "delete" ? (
-                        <LoadingMark className="mr-2 h-4 w-4" />
-                      ) : (
-                        <Trash2 className="mr-2 h-4 w-4" />
-                      )}
-                      {t("queue.removeFromDownloader")}
-                    </Button>
-                  </div>
+                {isMobile ? null : importBulkBar}
+                {isMobile && activeTab === "import" ? (
+                  // Cards have no header row to carry this.
+                  <CheckboxField
+                    id="activity-import-select-all"
+                    label={t("activity.selectAllImportItems")}
+                    checked={importSelectAllState}
+                    disabled={visibleImportKeys.length === 0}
+                    onCheckedChange={toggleAllVisibleImportItemsSelected}
+                    className="flex-1 px-3"
+                    checkboxClassName="mt-0"
+                  />
                 ) : null}
-                <Popover
-                  open={filterPopoverOpen}
-                  onOpenChange={setFilterPopoverOpen}
-                >
-                  <PopoverTrigger asChild>
+                <PopoverOrSheet
+                  title={t("label.filters")}
+                  align="end"
+                  className="w-72 p-4"
+                  trigger={
                     <Button
                       id={selectorId("activity", activeTab, "filter-button")}
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="inline-flex items-center gap-2"
+                      className="inline-flex items-center gap-2 max-sm:h-11"
                       aria-label={t("activity.filterBarLabel")}
                     >
-                      <Filter className="h-4 w-4" />
+                      <SlidersHorizontal className="h-4 w-4" />
                       <span>{t("label.filters")}</span>
                     </Button>
-                  </PopoverTrigger>
-                  <PopoverContent align="end" className="w-72 p-4">
-                    {renderFilterPopoverContent()}
-                  </PopoverContent>
-                </Popover>
+                  }
+                >
+                  {renderFilterPopoverContent()}
+                </PopoverOrSheet>
               </div>
+              {isMobile ? importBulkBar : null}
 
-              {activeTab === "activity" && activeImportStreams.length > 0 ? (
-                <div className="space-y-2 sm:hidden">
+              {isMobile &&
+              activeTab === "activity" &&
+              activeImportStreams.length > 0 ? (
+                <div className="space-y-2">
                   {visibleActiveImportStreams.map((stream) => {
                     const progress =
                       stream.totalBytes > 0
@@ -1687,34 +1827,31 @@ export function ActivityView({
                     return (
                       <div
                         key={`active-import-mobile-${stream.id}`}
-                        className="rounded-lg border border-primary/25 bg-primary/5 p-3"
+                        data-active-import-id={
+                          stream.cancellable ? stream.id : undefined
+                        }
+                        className={cn(
+                          "rounded-lg border border-primary/25 bg-primary/5 p-3",
+                          stream.cancellable && ITEM_MENU_HOLD_CLASS,
+                        )}
                       >
                         <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <div className="truncate text-sm font-medium">
-                              {stream.destinationPath.split(/[\\/]/).pop() ||
-                                stream.destinationPath}
+                          <div className="min-w-0 flex-1">
+                            <div className="text-sm font-medium [overflow-wrap:anywhere]">
+                              {activeImportName(stream)}
                             </div>
                             <div
-                              className="truncate text-xs text-muted-foreground"
+                              className="truncate text-xs text-muted-foreground no-hover:break-all no-hover:whitespace-normal"
                               title={`${stream.sourcePath} → ${stream.destinationPath}`}
                             >
                               {stream.sourcePath} → {stream.destinationPath}
                             </div>
                             <div className="mt-1 text-xs text-muted-foreground">
-                              {stream.cancellationRequested
-                                ? "Cancelling"
-                                : stream.phase === "QUEUED"
-                                  ? "Queued for import"
-                                  : stream.phase[0] +
-                                    stream.phase.slice(1).toLowerCase()}
+                              {activeImportStatusText(stream, t)}
                             </div>
                             <div className="mt-1 text-xs text-muted-foreground">
                               {t("jobs.custom.started")}{" "}
-                              {new Date(startedAt).toLocaleTimeString([], {
-                                hour: "numeric",
-                                minute: "2-digit",
-                              })}
+                              {formatUiTime(startedAt, dateTimeFormat)}
                             </div>
                             {progress === null ? (
                               <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
@@ -1850,13 +1987,7 @@ export function ActivityView({
                         {activeTab === "import" ? (
                           <TableCheckboxHead>
                             <Checkbox
-                              checked={
-                                allVisibleImportItemsSelected
-                                  ? true
-                                  : someVisibleImportItemsSelected
-                                    ? "indeterminate"
-                                    : false
-                              }
+                              checked={importSelectAllState}
                               disabled={visibleImportKeys.length === 0}
                               aria-label={t("activity.selectAllImportItems")}
                               onCheckedChange={

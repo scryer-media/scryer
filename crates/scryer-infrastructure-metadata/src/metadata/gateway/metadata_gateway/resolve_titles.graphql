@@ -1,5 +1,5 @@
 query ResolveTitles($refs: [TitleRefInput!]!, $kind: String!, $createMissing: Boolean!) {
-  resolveTitles(refs: $refs, kind: $kind, createMissing: $createMissing, clientCapabilities: [TMDB_PRIMARY_SERIES]) {
+  resolveTitles(refs: $refs, kind: $kind, createMissing: $createMissing, clientCapabilities: [TMDB_PRIMARY_SERIES, ANIME_PRIMARY_SERIES]) {
     ref_index
     resolved
     title_id
@@ -7,7 +7,7 @@ query ResolveTitles($refs: [TitleRefInput!]!, $kind: String!, $createMissing: Bo
     primary_source
     redirected_from
     created
-    external_ids { source kind id key }
+    external_ids { source kind id }
     reason
   }
 }

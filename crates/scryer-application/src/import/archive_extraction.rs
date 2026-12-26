@@ -886,8 +886,10 @@ pub(crate) fn finish_keyless_reextraction<T>(
 fn keyless_failure_is_given_back(error: &AppError) -> bool {
     ArchiveExtractionFailureKind::of(error) == ArchiveExtractionFailureKind::Environment
         && !matches!(error, AppError::ArchivePasswordRequired { .. })
-        && error.validation_reason()
-            != Some(crate::error_reasons::import::ARCHIVE_REEXTRACTION_FAILED)
+        && error
+            .validation_reason()
+            .and_then(crate::ImportReason::parse)
+            != Some(crate::ImportReason::ArchiveReextractionFailed)
 }
 
 /// An operator retry gives a download without an extraction key its
@@ -2332,7 +2334,7 @@ mod tests {
             message: "synthetic extraction ran past its budget".to_string(),
         };
         let gone = AppError::validation_refused(
-            crate::error_reasons::import::ARCHIVE_REEXTRACTION_FAILED,
+            crate::ImportReason::ArchiveReextractionFailed,
             "synthetic archives are gone",
         );
         let full = AppError::Repository("synthetic disk is full".to_string());

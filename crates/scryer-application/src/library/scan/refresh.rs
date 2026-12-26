@@ -84,6 +84,7 @@ pub(super) async fn maybe_probe_existing_series_title_for_background_refresh(
         return Ok(());
     }
 
+    let mut links_converted = false;
     let probe_outcome =
         run_background_refresh_probe_with_delta(app, &title.id, folder_path, async {
             let file_scan = app
@@ -96,7 +97,7 @@ pub(super) async fn maybe_probe_existing_series_title_for_background_refresh(
                 .await?;
             // The files keep their paths when a linked folder they are in
             // becomes a real folder of links.
-            super::scan_title_scan::adopt_title_folder_links(
+            links_converted = super::scan_title_scan::adopt_title_folder_links(
                 app,
                 title,
                 folder_path,
@@ -113,7 +114,7 @@ pub(super) async fn maybe_probe_existing_series_title_for_background_refresh(
                 .services
                 .library
                 .media_files
-                .list_media_files_for_title(&title.id)
+                .list_media_file_summaries_for_title(&title.id)
                 .await?
                 .into_iter()
                 .map(|file| file.file_path)
@@ -129,6 +130,7 @@ pub(super) async fn maybe_probe_existing_series_title_for_background_refresh(
             ))
         })?;
 
+    summary.other_changes += usize::from(links_converted);
     match probe_outcome {
         BackgroundRefreshProbeOutcome::Unchanged => {
             summary.skipped += 1;
@@ -161,6 +163,7 @@ async fn maybe_probe_existing_movie_title_for_background_refresh(
         return Ok(());
     }
 
+    let mut links_converted = false;
     let probe_outcome =
         run_background_refresh_probe_with_delta(app, &title.id, &entry.path, async {
             let discovered_files = if entry.is_dir {
@@ -172,7 +175,7 @@ async fn maybe_probe_existing_movie_title_for_background_refresh(
                         path_to_stored_string(&entry.path).as_str(),
                     )
                     .await?;
-                super::scan_title_scan::adopt_title_folder_links(
+                links_converted = super::scan_title_scan::adopt_title_folder_links(
                     app,
                     title,
                     &entry.path,
@@ -206,6 +209,7 @@ async fn maybe_probe_existing_movie_title_for_background_refresh(
             ))
         })?;
 
+    summary.other_changes += usize::from(links_converted);
     match probe_outcome {
         BackgroundRefreshProbeOutcome::Unchanged => {
             summary.skipped += 1;
@@ -256,6 +260,7 @@ async fn load_titles_for_background_refresh(
     app: &AppUseCase,
     facet: MediaFacet,
     library_ids: &[String],
+    summary: &mut LibraryScanSummary,
 ) -> AppResult<Vec<Title>> {
     let mut existing_titles = app
         .services
@@ -271,19 +276,51 @@ async fn load_titles_for_background_refresh(
         .await?
         .into_iter()
         .collect::<HashSet<_>>();
-    super::scan_metadata_refresh::refresh_titles_metadata_for_scan_policy(
+    let metadata = super::scan_metadata_refresh::refresh_titles_metadata_for_scan_policy(
         app,
         &mut existing_titles,
         &forced_metadata_refresh_ids,
         super::scan_metadata_refresh::LibraryScanMetadataRefreshMode::BackgroundRefresh,
     )
     .await?;
-    super::scan_metadata_refresh::queue_title_recommendations_for_background_refresh(
-        app,
-        &existing_titles,
-    )
-    .await;
+    let recommendations =
+        super::scan_metadata_refresh::queue_title_recommendations_for_background_refresh(
+            app,
+            &existing_titles,
+        )
+        .await;
+    summary.other_changes += metadata.refreshed + recommendations.queued;
     Ok(existing_titles)
+}
+
+/// Where each title's files are said to be, as one hash a title, for telling
+/// afterwards which titles a refresh set right.
+fn title_locations(titles: &[Title]) -> Vec<u64> {
+    use std::hash::BuildHasher;
+    let hasher = std::hash::BuildHasherDefault::<std::collections::hash_map::DefaultHasher>::new();
+    titles
+        .iter()
+        .map(|title| hasher.hash_one((&title.folder_path, &title.root_folder_id)))
+        .collect()
+}
+
+/// How many titles are recorded somewhere other than `before` said. Titles
+/// added since are counted as matches already.
+fn moved_title_count(before: &[u64], titles: &[Title]) -> usize {
+    before
+        .iter()
+        .zip(title_locations(titles))
+        .filter(|(before, after)| **before != *after)
+        .count()
+}
+
+/// The title folders a refresh found under one root.
+struct RefreshBoundaries {
+    folders: Vec<PathBuf>,
+    linked: LinkedFolders,
+    /// The counts the root starts with: folders refused as a title, and
+    /// linked folders left alone after an earlier refusal.
+    summary: LibraryScanSummary,
 }
 
 async fn refresh_title_boundaries(
@@ -293,7 +330,7 @@ async fn refresh_title_boundaries(
     root: &Path,
     session_id: &str,
     cancel_token: Option<tokio_util::sync::CancellationToken>,
-) -> AppResult<(Vec<PathBuf>, LinkedFolders, usize, usize)> {
+) -> AppResult<RefreshBoundaries> {
     let policy =
         crate::library_discovery::TitleFolderBoundaryPolicy::load(app, facet, library_id, root)
             .await?;
@@ -312,7 +349,11 @@ async fn refresh_title_boundaries(
     let mut rejected_items = Vec::new();
     let library_path = path_to_stored_string(root);
     while let Some(batch) = receiver.recv().await {
-        for boundary in batch? {
+        let batch = batch?;
+        if !batch.is_empty() {
+            app.transcode_queue().library_root_listed(root);
+        }
+        for boundary in batch {
             if let Some(reason) = boundary.rejection {
                 let path = path_to_stored_string(&boundary.path);
                 let name = boundary
@@ -332,8 +373,9 @@ async fn refresh_title_boundaries(
                             display_name: &name,
                             query: &name,
                             year_hint: None,
-                            reason_code: boundary.rejection_code.unwrap_or(
-                                crate::library_scan_unmatched::LIBRARY_SCAN_INVALID_TITLE_BOUNDARY,
+                            reason_code: boundary.rejection_code.map_or_else(
+                                || crate::LibraryScanReason::InvalidTitleBoundary.into(),
+                                Into::into,
                             ),
                             error_message: Some(reason),
                             size_bytes: None,
@@ -349,11 +391,12 @@ async fn refresh_title_boundaries(
             }
         }
     }
-    crate::library_scan_unmatched::persist_changed_library_scan_unmatched_items(
-        app,
-        rejected_items,
-    )
-    .await?;
+    let newly_rejected =
+        crate::library_scan_unmatched::persist_changed_library_scan_unmatched_items(
+            app,
+            rejected_items,
+        )
+        .await?;
     // A boundary whose linked folder a scan already refused to convert, for a
     // reason that lasts while the links read as they did, is left alone.
     let refused = recorded_linked_folder_refusals(app, facet, library_id, &linked).await;
@@ -368,7 +411,16 @@ async fn refresh_title_boundaries(
     coordinator
         .mark_title_match_completed(rejected + refused.len())
         .await;
-    Ok((accepted, linked, rejected, refused.len()))
+    Ok(RefreshBoundaries {
+        folders: accepted,
+        linked,
+        summary: LibraryScanSummary {
+            unmatched: rejected,
+            skipped: refused.len(),
+            other_changes: newly_rejected,
+            ..Default::default()
+        },
+    })
 }
 
 /// The boundaries among `linked` whose linked folder conversion a scan
@@ -398,7 +450,7 @@ pub(super) async fn recorded_linked_folder_refusals(
                     display_name: "",
                     query: "",
                     year_hint: None,
-                    reason_code: "",
+                    reason_code: crate::StoredPendingImportReason::parse(""),
                     error_message: None,
                     size_bytes: None,
                 },
@@ -425,7 +477,10 @@ pub(super) async fn recorded_linked_folder_refusals(
     let lasting = stored
         .into_iter()
         .filter(|item| {
-            crate::library::linked_adoption::LASTING_REFUSALS.contains(&item.reason_code.as_str())
+            matches!(
+                item.reason_code.known(),
+                Some(crate::PendingImportReason::LinkedFolder(reason)) if reason.is_lasting()
+            )
         })
         .filter_map(|item| {
             Some((
@@ -499,6 +554,7 @@ impl RefreshRefusals<'_> {
         linked: &[LinkedFolder],
         summary: &mut LibraryScanSummary,
     ) -> AppResult<Option<T>> {
+        summary.other_changes += usize::from(adopted.converted);
         let error = match result {
             // A folder its title recorded that stays a link is recorded as
             // refused; the title's work goes on.
@@ -520,26 +576,28 @@ impl RefreshRefusals<'_> {
 
     /// Bring the refusal recorded for `path` up to what became of its linked
     /// folders, the way [`Self::skip`] does, for work that goes on either
-    /// way: a refusal is recorded and the folders stay links.
+    /// way: a refusal is recorded and the folders stay links. Returns whether
+    /// any was converted.
     pub(super) async fn settle(
         &self,
         app: &AppUseCase,
         (result, adopted): (AppResult<()>, crate::library::linked_adoption::Adopted),
         path: &Path,
         linked: &[LinkedFolder],
-    ) -> AppResult<()> {
+    ) -> AppResult<bool> {
+        let converted = adopted.converted;
         match result {
             Ok(()) => {
                 if let Some(error) = adopted.refused {
                     self.record(app, &error, path, linked).await;
-                } else if adopted.converted {
+                } else if converted {
                     clear_linked_folder_refusal(app, self.facet, self.library_id, path).await;
                 }
-                Ok(())
+                Ok(converted)
             }
             Err(error) if crate::library::linked_adoption::is_refusal(&error) => {
                 self.record(app, &error, path, linked).await;
-                Ok(())
+                Ok(converted)
             }
             Err(error) => Err(error),
         }
@@ -571,9 +629,10 @@ impl RefreshRefusals<'_> {
                 display_name: &name,
                 query: &name,
                 year_hint: None,
-                reason_code: error
-                    .validation_reason()
-                    .unwrap_or(crate::error_reasons::library::LINKED_FOLDER_CONVERSION_FAILED),
+                reason_code: error.validation_reason().map_or_else(
+                    || crate::LinkedFolderReason::ConversionFailed.into(),
+                    crate::StoredPendingImportReason::parse,
+                ),
                 error_message: Some(error.to_string()),
                 size_bytes: None,
             },
@@ -660,8 +719,11 @@ pub(super) async fn background_refresh_series(
     let coordinator = LibraryScanCoordinator::new(app.clone(), session_id.to_string());
     let root = require_directory_library_path(library_path)?;
 
-    let (folders, linked_folders, boundary_rejections, refused_before) =
-        refresh_title_boundaries(app, facet, library_id, root, session_id, cancel_token).await?;
+    let RefreshBoundaries {
+        folders,
+        linked: linked_folders,
+        mut summary,
+    } = refresh_title_boundaries(app, facet, library_id, root, session_id, cancel_token).await?;
     let refusals = RefreshRefusals {
         facet,
         library_id,
@@ -674,11 +736,6 @@ pub(super) async fn background_refresh_series(
         .await;
     coordinator.publish_progress().await;
 
-    let mut summary = LibraryScanSummary {
-        unmatched: boundary_rejections,
-        skipped: refused_before,
-        ..Default::default()
-    };
     let mut metadata_lookup_stats = MetadataLookupBatchStats::default();
     let pool_policy =
         LibraryScanMediaAnalysisPolicy::background_refresh(app, session_id, None).await;
@@ -693,12 +750,14 @@ pub(super) async fn background_refresh_series(
         .unwrap_or(None);
     let library_ids = vec![library_id.to_string()];
     let mut existing_titles =
-        load_titles_for_background_refresh(app, facet.clone(), &library_ids).await?;
+        load_titles_for_background_refresh(app, facet.clone(), &library_ids, &mut summary).await?;
+    let locations = title_locations(&existing_titles);
     let (
         mut existing_titles_by_name,
         mut existing_titles_by_tvdb_id,
         mut existing_titles_by_imdb_id,
         mut existing_titles_by_tmdb_id,
+        mut existing_titles_by_provider_id,
     ) = build_series_title_indexes(&existing_titles);
     let mut existing_titles_by_folder_path = build_series_title_folder_path_index(&existing_titles);
 
@@ -774,6 +833,7 @@ pub(super) async fn background_refresh_series(
                     &mut existing_titles_by_tvdb_id,
                     &mut existing_titles_by_imdb_id,
                     &mut existing_titles_by_tmdb_id,
+                    &mut existing_titles_by_provider_id,
                     &mut existing_titles_by_folder_path,
                     &mut summary,
                 ),
@@ -833,6 +893,7 @@ pub(super) async fn background_refresh_series(
                         &mut existing_titles_by_tvdb_id,
                         &mut existing_titles_by_imdb_id,
                         &mut existing_titles_by_tmdb_id,
+                        &mut existing_titles_by_provider_id,
                         &mut existing_titles_by_folder_path,
                         &mut summary,
                     ),
@@ -857,6 +918,7 @@ pub(super) async fn background_refresh_series(
 
     executor.close_input();
     summary.absorb(&executor.finish().await?);
+    summary.other_changes += moved_title_count(&locations, &existing_titles);
     coordinator.publish_progress().await;
 
     debug!(
@@ -874,8 +936,9 @@ pub(super) async fn background_refresh_series(
         "background library refresh completed"
     );
 
-    if let Err(error) = app.refresh_stale_media_analysis(library_id).await {
-        warn!(%error, library_id, "stale media analysis refresh failed");
+    match app.refresh_stale_media_analysis(library_id).await {
+        Ok(analysed) => summary.other_changes += analysed as usize,
+        Err(error) => warn!(%error, library_id, "stale media analysis refresh failed"),
     }
 
     Ok(summary)
@@ -893,7 +956,11 @@ pub(super) async fn background_refresh_movies(
     let coordinator = LibraryScanCoordinator::new(app.clone(), session_id.to_string());
     let root = require_directory_library_path(library_path)?;
 
-    let (folders, linked_folders, boundary_rejections, refused_before) = refresh_title_boundaries(
+    let RefreshBoundaries {
+        folders,
+        linked: linked_folders,
+        mut summary,
+    } = refresh_title_boundaries(
         app,
         &MediaFacet::Movie,
         library_id,
@@ -918,11 +985,6 @@ pub(super) async fn background_refresh_movies(
         .await;
     coordinator.publish_progress().await;
 
-    let mut summary = LibraryScanSummary {
-        unmatched: boundary_rejections,
-        skipped: refused_before,
-        ..Default::default()
-    };
     let mut metadata_lookup_stats = MetadataLookupBatchStats::default();
     let pool_policy =
         LibraryScanMediaAnalysisPolicy::background_refresh(app, session_id, None).await;
@@ -935,7 +997,9 @@ pub(super) async fn background_refresh_movies(
         .unwrap_or(None);
     let library_ids = vec![library_id.to_string()];
     let mut existing_titles =
-        load_titles_for_background_refresh(app, MediaFacet::Movie, &library_ids).await?;
+        load_titles_for_background_refresh(app, MediaFacet::Movie, &library_ids, &mut summary)
+            .await?;
+    let locations = title_locations(&existing_titles);
     let (
         mut existing_titles_by_name,
         mut existing_titles_by_smg_id,
@@ -1124,6 +1188,7 @@ pub(super) async fn background_refresh_movies(
 
     executor.close_input();
     summary.absorb(&executor.finish().await?);
+    summary.other_changes += moved_title_count(&locations, &existing_titles);
     coordinator.publish_progress().await;
 
     debug!(
@@ -1140,8 +1205,9 @@ pub(super) async fn background_refresh_movies(
         "background movie refresh completed"
     );
 
-    if let Err(error) = app.refresh_stale_media_analysis(library_id).await {
-        warn!(%error, library_id, "stale media analysis refresh failed");
+    match app.refresh_stale_media_analysis(library_id).await {
+        Ok(analysed) => summary.other_changes += analysed as usize,
+        Err(error) => warn!(%error, library_id, "stale media analysis refresh failed"),
     }
 
     Ok(summary)

@@ -28,8 +28,7 @@ async fn graphql_catalog_projection_skips_unselected_row_decoding() {
 async fn graphql_catalog_projection_matches_full_title_fields_and_dependencies() {
     let ctx = TestContext::new().await;
     let id = add_test_title(&ctx, "Projection Series", "SERIES").await;
-    sqlx::query("UPDATE titles SET tags = ?, aliases = ?, tagged_aliases_json = ?, overview = 'Synopsis', poster_url = 'https://image.tmdb.org/t/p/original/poster.jpg', background_url = 'https://image.tmdb.org/t/p/original/background.jpg' WHERE id = ?")
-        .bind(r#"["scryer:season-folder:disabled","scryer:quality-profile:fixture","scryer:monitor-specials:true"]"#)
+    sqlx::query("UPDATE titles SET use_season_folders = 0, quality_profile_id = 'fixture', monitor_specials = 1, aliases = ?, tagged_aliases_json = ?, overview = 'Synopsis', poster_url = 'https://image.tmdb.org/t/p/original/poster.jpg', background_url = 'https://image.tmdb.org/t/p/original/background.jpg' WHERE id = ?")
         .bind(r#"["Alternate"]"#)
         .bind(r#"[{"name":"Alternative","language":"eng","country":null}]"#)
         .bind(&id).execute(ctx.db.pool()).await.unwrap();
@@ -368,6 +367,7 @@ fn catalog_view_actor(library_id: &str) -> User {
             actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
             login_status: Default::default(),
             loaded: true,
+            caller: Default::default(),
         },
     }
 }
@@ -5152,6 +5152,7 @@ fn title_tag_manager_actor(library_id: &str) -> User {
             actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
             login_status: Default::default(),
             loaded: true,
+            caller: Default::default(),
         },
     }
 }
@@ -5865,6 +5866,7 @@ async fn mount_tmdb_primary_series_title_surface(ctx: &TestContext) {
                     "total_results": 1,
                     "results": [{
                         "title_id": 303,
+                        "is_adult": false,
                         "kind": "series",
                         "primary_source": "tmdb",
                         "tvdb_id": null,
@@ -5900,6 +5902,163 @@ async fn mount_tmdb_primary_series_title_surface(ctx: &TestContext) {
         .with_priority(1)
         .mount(&ctx.smg_server)
         .await;
+}
+
+/// Serve the anime-sourced series (SMG title 404) the way SMG fills one on
+/// demand: its AniDB id answers "pending" until `filled` is set, and names the
+/// series from then on.
+async fn mount_anime_primary_series_title_surface(
+    ctx: &TestContext,
+    filled: std::sync::Arc<std::sync::atomic::AtomicBool>,
+) {
+    let titles: Value = serde_json::from_str(&load_fixture("smg/titles_movie.json"))
+        .expect("titles fixture is JSON");
+    let series = titles["data"]["titles"]["series"]
+        .as_array()
+        .and_then(|series| series.iter().find(|item| item["id"] == 404))
+        .expect("titles fixture carries SMG series 404")
+        .clone();
+    let resolutions: Value = serde_json::from_str(&load_fixture("smg/resolve_titles_anime.json"))
+        .expect("anime resolutions fixture is JSON");
+    Mock::given(path("/graphql"))
+        .and(|request: &wiremock::Request| {
+            matches!(
+                smg_request_operation(request).0.as_deref(),
+                Some("ResolveTitles" | "Titles")
+            )
+        })
+        .respond_with(move |request: &wiremock::Request| {
+            let (operation, variables) = smg_request_operation(request);
+            let body = if operation.as_deref() == Some("ResolveTitles") {
+                let answer = if filled.load(std::sync::atomic::Ordering::SeqCst) {
+                    &resolutions["anidb:4040"]
+                } else {
+                    &resolutions["anidb:4041"]
+                };
+                let count = variables["refs"].as_array().map_or(0, Vec::len);
+                let answers = (0..count)
+                    .map(|index| {
+                        let mut answer = answer.clone();
+                        answer["ref_index"] = json!(index);
+                        answer
+                    })
+                    .collect::<Vec<_>>();
+                json!({ "data": { "resolveTitles": answers } })
+            } else {
+                let ids = variables["ids"].as_array().cloned().unwrap_or_default();
+                let served = ids.iter().any(|id| id == 404);
+                json!({ "data": { "titles": {
+                    "movies": [],
+                    "series": if served { vec![series.clone()] } else { Vec::new() },
+                    "missing_ids": ids.into_iter().filter(|id| id != 404).collect::<Vec<_>>(),
+                    "redirects": []
+                } } })
+            };
+            ResponseTemplate::new(200).set_body_json(body)
+        })
+        .with_priority(1)
+        .mount(&ctx.smg_server)
+        .await;
+}
+
+/// A series only AniDB knows is added by its AniDB id, waits while SMG fills
+/// it, and then gets its seasons and episodes with no TVDB or TMDB id.
+#[tokio::test]
+async fn graphql_anime_primary_series_is_added_by_anidb_id_and_hydrated_once_filled() {
+    let ctx = TestContext::new().await;
+    let filled = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    mount_anime_primary_series_title_surface(&ctx, filled.clone()).await;
+
+    let added = gql(
+        &ctx,
+        r#"mutation($input: AddTitleInput!) {
+            addTitle(input: $input) {
+                metadataHydrationState
+                title { id }
+            }
+        }"#,
+        json!({
+            "input": {
+                "name": "Anime Primary Series",
+                "facet": "ANIME",
+                "monitored": true,
+                "tags": [],
+                "externalIds": [{ "source": "anidb", "kind": "anime", "value": "4040" }]
+            }
+        }),
+    )
+    .await;
+    assert_no_errors(&added);
+    assert_eq!(
+        added["data"]["addTitle"]["metadataHydrationState"],
+        "PENDING"
+    );
+    let title_id = added["data"]["addTitle"]["title"]["id"]
+        .as_str()
+        .expect("added title id")
+        .to_string();
+    let episodes = async || {
+        let title = gql(
+            &ctx,
+            r#"query($id: String!) {
+                title(id: $id) {
+                    externalIds { source value }
+                    collections { episodes { seasonNumber episodeNumber title } }
+                }
+            }"#,
+            json!({ "id": title_id }),
+        )
+        .await;
+        assert_no_errors(&title);
+        let mut episodes = title["data"]["title"]["collections"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .flat_map(|collection| collection["episodes"].as_array().into_iter().flatten())
+            .map(|episode| {
+                format!(
+                    "{}x{} {}",
+                    episode["seasonNumber"].as_str().unwrap_or_default(),
+                    episode["episodeNumber"].as_str().unwrap_or_default(),
+                    episode["title"].as_str().unwrap_or_default()
+                )
+            })
+            .collect::<Vec<_>>();
+        episodes.sort();
+        (title["data"]["title"]["externalIds"].clone(), episodes)
+    };
+
+    ctx.app
+        .hydrate_all_titles_for_current_language()
+        .await
+        .expect("a series SMG is still filling does not fail the refresh");
+    assert_eq!(episodes().await.1, Vec::<String>::new());
+
+    filled.store(true, std::sync::atomic::Ordering::SeqCst);
+    ctx.app
+        .hydrate_all_titles_for_current_language()
+        .await
+        .expect("hydrate the filled series");
+    let (external_ids, episodes) = episodes().await;
+    assert_eq!(
+        episodes,
+        [
+            "0x1 First Special",
+            "1x1 First Episode",
+            "1x2 Second Episode"
+        ]
+    );
+    let external_ids = external_ids.as_array().cloned().unwrap_or_default();
+    assert!(
+        external_ids.contains(&json!({ "source": "smg", "value": "404" })),
+        "{external_ids:?}"
+    );
+    assert!(
+        external_ids
+            .iter()
+            .all(|id| id["source"] != "tvdb" && id["source"] != "tmdb"),
+        "{external_ids:?}"
+    );
 }
 
 async fn smg_operation_count(ctx: &TestContext, operation: &str) -> usize {

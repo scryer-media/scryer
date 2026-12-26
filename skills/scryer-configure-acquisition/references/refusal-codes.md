@@ -58,6 +58,14 @@ Refused write = GraphQL error. Branch on `extensions.reason` (and
   resets on the 1st, or operator can change the limit.
 - `INDEXER_MONTHLY_QUOTA_ACCOUNTING_UNAVAILABLE`: usage against a monthly
   limit could not be recorded, so the request was refused; retry later.
+- `INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID`: a daily limit below 1; send
+  at least 1, or `null` for no limit.
+- `INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED`,
+  `INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED`: indexer's `maxRequestsPerDay`
+  or `maxGrabsPerDay` used up for this UTC day; resets at 00:00 UTC, or
+  operator can change the limit.
+- `INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE`: usage against a daily limit
+  could not be recorded, so the request was refused; retry later.
 - `INDEXER_CATEGORY_MISMATCH`: categories do not fit the indexer's
   capabilities.
 - `INDEXER_CAPS_REFRESH_FAILED`, `INDEXER_CAPS_REFRESH_DEFERRED`:
@@ -88,6 +96,14 @@ Refused write = GraphQL error. Branch on `extensions.reason` (and
   from the saved client's.
 - `INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED`: client unreachable or
   credentials wrong; check from the Scryer host or container.
+- `INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE`: a folder setting of a
+  folder-based client (facts `fieldKey`, `folder`) is not an absolute path, or
+  does not exist or cannot be opened from the Scryer host or container; fix
+  the path or its permissions.
+- `INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE`: a folder
+  setting the client may only read (facts `fieldKey`, `folder`) lies inside
+  another of its folder settings that it may change; pick folders that do not
+  overlap.
 - `INTEGRATION_ACTION_PERMISSION_DENIED`: user lacks the permission.
 
 Remote path mappings (`remote_path_mappings`), all prefixed
@@ -129,5 +145,12 @@ unreadable; rebuild it.
 - `SETTINGS_DELAY_PROFILE_NOT_FOUND`: stale id.
 - `SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY`: a `libraryIds` entry does
   not exist.
+- `SETTINGS_DELAY_PROFILE_FACET_INVALID`: an `appliesToFacets` entry is not a
+  facet Scryer knows; send MOVIE, SERIES or ANIME.
+- `SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE`: none of the facets stored for
+  this profile can be read, so it applies to no title and reads as
+  `enabled: false`, `facetsUnreadable: true` and an empty `appliesToFacets`.
+  Other edits are saved while it stays `enabled: false`. To repair it, ask
+  which media types it is for and send them with `enabled: true`.
 - `SETTINGS_DELAY_PROFILE_CATALOG_INVALID`: stored set of profiles invalid;
   stop and report it.

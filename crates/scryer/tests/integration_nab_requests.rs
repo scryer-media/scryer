@@ -1,4 +1,7 @@
 #![recursion_limit = "256"]
+// disk-guard: test code may call the filesystem directly; the codec guard
+// exempts test code too.
+#![allow(clippy::disallowed_methods)]
 
 #[path = "integration_nab_requests/admission.rs"]
 mod admission;
@@ -196,10 +199,10 @@ async fn keys_do_not_cross_protocol_grants_and_revocation_applies_to_both_routes
         .app
         .create_api_key(
             &actor,
-            scryer_application::CreateApiKey {
-                label: "Personal fixture".into(),
-                expiry: scryer_application::ApiKeyExpiryPreset::Days30,
-            },
+            scryer_application::CreateApiKey::with_everything_offered(
+                "Personal fixture",
+                scryer_application::ApiKeyExpiryPreset::Days30,
+            ),
         )
         .await
         .unwrap();
@@ -266,7 +269,7 @@ async fn retrieval_survives_idle_expiry_without_an_interactive_actor_or_cached_s
             assert!(request.title_id.is_none() && request.search_facet.is_none());
             self.0.fetch_add(1, Ordering::SeqCst);
             Ok(ResolvedDownloadArtifact::Nzb {
-                bytes: b"<nzb/>".to_vec(),
+                bytes: b"<nzb/>".to_vec().into(),
                 password_candidates: Default::default(),
                 file_name: None,
                 content_type: None,

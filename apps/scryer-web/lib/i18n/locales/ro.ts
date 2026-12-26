@@ -236,6 +236,8 @@ const ro: LocaleDictionary = {
     "Scryer folosește deja această setare de rețea, așa că nu este necesară o repornire.",
   "error.reason.NETWORK_RESTART_UNAVAILABLE":
     "Scryer nu se poate reporni singur aici. Reporniți-l în modul în care l-ați pornit.",
+  "error.reason.SETTINGS_DISCOVERY_COUNTRY_INVALID":
+    "Alege o țară după codul ei din două litere.",
   "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
     "Catalogul profilurilor de întârziere nu este valid.",
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
@@ -244,6 +246,8 @@ const ro: LocaleDictionary = {
     "Profilul de partajare nu este valid.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
     "Acest client de descărcare nu poate șterge fișierele unei descărcări.",
+  "error.reason.DOWNLOAD_SUBMIT_PAYLOAD_TOO_LARGE_FOR_CLIENT":
+    "Acest client de descărcare nu poate prelua această lansare: cererea necesară este mai mare decât cele pe care Scryer le trimite acestui client.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
     "Un import folosește încă fișierele acestei descărcări. Eliminați-o fără ele sau încercați din nou mai târziu.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
@@ -339,6 +343,8 @@ const ro: LocaleDictionary = {
   "error.fallback.failedToSave": "Salvarea a eșuat",
   "error.fallback.failedToUpdateFacetVisibility":
     "Tipurile media afișate nu au putut fi actualizate.",
+  "error.fallback.failedToUpdateDiscoveryShowAdult":
+    "Afișarea titlurilor pentru adulți nu a putut fi actualizată.",
   "error.fallback.failedToUpdateSponsorPreference":
     "Preferința Sponsor nu a putut fi actualizată.",
   "error.fallback.importFailed": "Importul a eșuat",
@@ -668,6 +674,35 @@ const ro: LocaleDictionary = {
   "error.reason.API_KEY_OWNER_NO_LONGER_EXISTS":
     "Proprietarul cheii API nu mai există.",
   "error.reason.API_KEY_VALUE_INVALID": "Cheie API nevalidă.",
+  "error.reason.API_KEY_PERMISSION_NOT_HELD":
+    "O cheie API poate primi doar permisiuni pe care le ai.",
+  "error.reason.API_KEY_PERMISSION_NOT_OFFERED":
+    "O cheie API nu poate gestiona utilizatori sau permisiuni.",
+  "error.reason.API_KEY_LIBRARY_NOT_FOUND":
+    "O bibliotecă aleasă pentru această cheie API nu există.",
+  "error.reason.API_KEY_NOT_FOUND": "Nu ai nicio cheie API activă cu acest ID.",
+  "error.reason.API_KEY_OUTSIDE_KEY_PERMISSIONS":
+    "Această cheie API nu a primit permisiunea pentru asta.",
+  "apiKeys.permissions.selectEverything": "Selectează tot ce se poate",
+  "apiKeys.permissions.description":
+    "O cheie poate face doar ce i se acordă aici și ce poți face tu însuți. O cheie nu poate gestiona niciodată utilizatori sau permisiuni.",
+  "apiKeys.permissions.mcpAccess": "Permite MCP",
+  "apiKeys.permissions.mcpAccessDescription":
+    "Permite asistenților AI să folosească această cheie prin endpointul MCP al Scryer.",
+  "apiKeys.permissions.chooseSome":
+    "Alege cel puțin o permisiune pentru această cheie API.",
+  "apiKeys.permissions.unableToSave":
+    "Accesul acestei chei API nu a putut fi salvat.",
+  "apiKeys.permissions.fullAccess": "Acces complet",
+  "apiKeys.permissions.limited": "Limitată",
+  "apiKeys.permissions.mcp": "MCP",
+  "apiKeys.permissions.editAccess": "Editează accesul",
+  "apiKeys.permissions.editTitle": "Accesul cheii API",
+  "apiKeys.permissions.editDescription": "Alege ce poate face „{{label}}”.",
+  "apiKeys.permissions.limitKey":
+    "Limitează această cheie la permisiunile alese",
+  "apiKeys.permissions.limitKeyDescription":
+    "O cheie limitată nu mai poate primi acces complet.",
   "error.reason.APPLICATION_UPGRADE_APPLICATION_UPDATE_NOTICE_UNAVAILABLE":
     "Notificarea de actualizare a aplicației nu este disponibilă.",
   "error.reason.APPLICATION_UPGRADE_BACKUP_ALREADY_EXISTS":
@@ -718,6 +753,16 @@ const ro: LocaleDictionary = {
     "Punerea în coadă a fișierelor suplimentare acceptă doar domenii de titlu și de episod unic.",
   "error.reason.CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES":
     "Punerea în coadă a fișierelor suplimentare pentru titluri acceptă doar titluri de film.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_ID_UNKNOWN":
+    "AniDB nu cunoaște acest id AniDB.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_RECORD_UNAVAILABLE":
+    "AniDB nu are o înregistrare utilizabilă pentru acest serial.",
+  "error.reason.CATALOG_ANIME_SERIES_CREATE_DISABLED":
+    "Serviciul de metadate nu adaugă momentan seriale pe baza id-urilor AniDB sau MyAnimeList.",
+  "error.reason.CATALOG_ANIME_SERIES_MAL_ID_UNKNOWN":
+    "Nu s-a găsit niciun serial pentru acest id MyAnimeList.",
+  "error.reason.CATALOG_ANIME_SERIES_PENDING":
+    "Metadatele acestui anime sunt încă în curs de colectare. Încearcă din nou mai târziu.",
   "error.reason.CATALOG_BEST_RELEASE_SEARCH_UNSUPPORTED":
     "Căutarea celei mai bune lansări nu este acceptată pentru domenii de colecție.",
   "error.reason.CATALOG_BLOCKLIST_ENTRY_NOT_FOUND":
@@ -773,6 +818,8 @@ const ro: LocaleDictionary = {
     "O ștergere rulează deja pentru acest fișier media.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND":
     "Fișierul media nu a fost găsit.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "Acest fișier nu conține acel episod.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "Limba metadatelor trebuie să fie una dintre eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces sau rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
@@ -883,7 +930,7 @@ const ro: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "Un pas de acțiune din ciclul de viață reîncercat trebuie să-și avanseze încercarea.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "Această regulă de ciclu de viață are candidați activi sau istoric de acțiuni; dezactivați-o în schimb.",
+    "Această regulă de ciclu de viață are istoric de acțiuni; dezactivați-o în schimb.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "Pasul de acțiune din ciclul de viață nu corespunde identității secvenței salvate.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -1158,8 +1205,12 @@ const ro: LocaleDictionary = {
     "Unitatea sau volumul folderului titlului lipsește.",
   "error.missingDriveNamed":
     "Folderul titlului {{titleFolder}} nu poate fi accesat: unitatea sau volumul {{missingDrive}} lipsește.",
+  "error.downloadClientFolderUnreachableNamed":
+    "Folderul {{folder}} din setările clientului de descărcare nu poate fi folosit. Verificați că este calea completă a unui folder existent la care Scryer are acces.",
   "error.weaverVersionUnsupportedNamed":
     "Torrentele necesită Weaver {{requiredVersion}} sau mai nou; acest Weaver raportează versiunea {{reportedVersion}}.",
+  "error.downloadSubmitPayloadTooLargeForClientNamed":
+    "Clientul de descărcare {{clientName}} nu poate prelua această lansare: are nevoie de o cerere de {{requestBytes}}, iar limita pentru acest client este {{limitBytes}}.",
   "error.unprovenLinkLeftBehindNamed":
     "Nu s-a putut dovedi că o legătură creată la destinație este sursa și nici nu a putut fi eliminată, așa că se află încă la {{leftBehindPath}}. Sursa a fost păstrată; verificați acea cale înainte de a încerca din nou.",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
@@ -1630,6 +1681,8 @@ const ro: LocaleDictionary = {
     "Această reîncercare de import rulează deja sau așteaptă reconcilierea.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Înregistrarea importului de reîncercat nu a fost găsită.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Acest import nu a fost finalizat niciodată, iar Scryer nu mai urmărește descărcarea lui.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Reîncercările automate de import s-au oprit: încercările repetate nu au avansat. Reîncercați importul după ce cauza este remediată.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -1764,6 +1817,10 @@ const ro: LocaleDictionary = {
     "Testul conexiunii indexatorului a eșuat.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
     "Testul conexiunii clientului de descărcare a eșuat.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE":
+    "Un folder din setările clientului de descărcare nu poate fi folosit. Verificați că este calea completă a unui folder existent la care Scryer are acces.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
+    "Un folder doar în citire din setările clientului de descărcare se află în interiorul unui folder pe care clientul îl poate modifica. Alegeți foldere care nu se suprapun.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "Indexatorul nu a putut fi contactat.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":
@@ -1842,6 +1899,14 @@ const ro: LocaleDictionary = {
     "Utilizarea lunară a indexatorului nu a putut fi verificată în mod durabil; cererea a fost refuzată.",
   "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
     "Limitele lunare de cereri și de preluări trebuie să fie numere întregi pozitive sau goale pentru nicio limită.",
+  "error.reason.INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED":
+    "Limita zilnică de cereri configurată local pentru acest indexator a fost atinsă.",
+  "error.reason.INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED":
+    "Limita zilnică de preluări configurată local pentru acest indexator a fost atinsă.",
+  "error.reason.INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE":
+    "Utilizarea zilnică a indexatorului nu a putut fi verificată în mod sigur; cererea a fost refuzată.",
+  "error.reason.INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID":
+    "Limitele zilnice de cereri și preluări trebuie să fie numere întregi pozitive sau goale pentru nicio limită.",
   "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
     "Pragul minim de seederi nu poate fi negativ.",
   "error.reason.INTEGRATION_NOT_DNS_SERVER_ADDRESS":
@@ -2230,6 +2295,8 @@ const ro: LocaleDictionary = {
     "Acel folder este deja o rădăcină a acestei biblioteci. Păstrați rădăcina existentă în loc să o adăugați din nou.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Bibliotecile necesită cel puțin un folder rădăcină.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Un titlu din această bibliotecă sau rădăcină are un tip media pe care această versiune de Scryer nu îl poate citi, așa că nu poate fi eliminată.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Un titlu de sub o rădăcină care este eliminată este ocupat cu o mutare sau o ștergere. Încercați din nou după ce se termină.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -2313,6 +2380,8 @@ const ro: LocaleDictionary = {
     "Destinația s-a schimbat în timpul comparației. Sursa a fost păstrată; încercați din nou când fișierele nu se mai schimbă.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Copia de la destinație nu mai conține conținutul pe care această mutare l-a dovedit identic cu sursa. Sursa a fost păstrată; reîncercați pentru a compara din nou fișierele.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "Un titlu de la destinație are un tip media pe care această versiune de Scryer nu îl poate citi, așa că titlurile nu pot fi mutate acolo.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "Destinația nu are suficient spațiu liber pentru acest fișier. Sursa a fost păstrată; eliberați spațiu acolo și încercați din nou.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -2554,7 +2623,7 @@ const ro: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Ștergerea unui copil necesită un episod sau un sezon.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Această regulă urmărește în prezent titluri, iar ștergerea ei le-ar abandona fără urmă. Setați-o în schimb la Dezactivată sau eliminați mai întâi candidații.",
+    "Această regulă acționează chiar acum asupra unui titlu. Setați-o la Dezactivată, apoi ștergeți-o după ce acțiunea se încheie.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles are o condiție prealabilă Unmonitor incompatibilă.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
@@ -3119,6 +3188,8 @@ const ro: LocaleDictionary = {
     "Acest plugin este blocat pe această versiune de Scryer, așa că nu poate fi testat.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Decompresia brotli a pluginurilor nu este compilată pentru această țintă.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "Acest plugin este încorporat în Scryer și se actualizează odată cu acesta.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Acesta este un plugin inclus; dezinstalați orice înlocuire descărcată înainte de a încărca o versiune locală.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
@@ -3177,6 +3248,10 @@ const ro: LocaleDictionary = {
     "Înlocuirea componentei a schimbat identitatea pluginului.",
   "error.reason.PLUGIN_COMPONENT_UPGRADE_BLOCKED":
     "Actualizarea pluginului este blocată de componentele instalate.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_IMPORTED":
+    "Pluginul declară date păstrate de Scryer, dar componenta sa nu importă interfața care oferă acces la ele.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_DECLARED":
+    "Componenta pluginului importă interfața pentru date păstrate de Scryer, dar descriptorul său nu le declară.",
   "error.reason.PLUGIN_DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
     "Conținutul decomprimat depășește dimensiunea maximă.",
   "error.reason.PLUGIN_DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE":
@@ -3491,6 +3566,14 @@ const ro: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Episodul nu a fost găsit.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Este necesar un episod când se testează o regulă de serial sau anime.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Tipurile media la care este limitată această regulă nu pot fi citite. Alegeți tipurile ei media înainte de a o activa.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Etichetele la care este limitată această regulă nu pot fi citite. Alegeți etichetele ei înainte de a o activa.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Această versiune de Scryer nu știe când este evaluată această regulă, așa că nu poate fi activată.",
+  "error.reason.RULE_FACET_INVALID":
+    "Alegeți pentru această regulă doar tipuri media cunoscute de Scryer.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Motorul de reguli nu a putut fi construit.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3513,6 +3596,10 @@ const ro: LocaleDictionary = {
     "Acest pachet de reguli este deja instalat.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "Tipul media al pachetului de reguli nu este valid.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "O regulă poate fi limitată doar la tipurile media acoperite de pachetul ei.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Tipurile media ale unei reguli au fost setate de două ori în aceeași modificare.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "Instalarea pachetului de reguli a intrat în conflict cu o altă modificare.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -3574,6 +3661,14 @@ const ro: LocaleDictionary = {
   "error.reason.RULE_VERSION_INVALID":
     "Versiunea nu este o versiune semantică validă.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "Voturile nu pot fi negative.",
+  "error.reason.RULE_TEST_DETAILS_URL_UNSUPPORTED":
+    "Linkul de detalii trebuie să fie pagina unui torrent de pe AnimeBytes sau Nyaa.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "Info hash-ul trebuie să aibă 40 de cifre hexazecimale sau 32 de caractere base32.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Alegeți pentru acest script doar tipuri media cunoscute de Scryer.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Tipurile media la care este limitat acest script nu pot fi citite. Alegeți tipurile lui media înainte de a-l activa.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Programul scriptului nu este valid.",
   "error.reason.STANDBY_NOT_FOUND": "Acest candidat salvat nu mai există.",
@@ -3993,6 +4088,8 @@ const ro: LocaleDictionary = {
     "Intervalul de interogare pentru obținere trebuie să fie de cel puțin 1 secundă.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Pragurile de obținere nu pot fi negative.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Limita de timp pentru torrentele blocate trebuie să fie între 1 și 720 de ore.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Intervalul de parcurgere pentru obținere trebuie să fie de cel puțin 1 secundă.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4043,6 +4140,10 @@ const ro: LocaleDictionary = {
     "Disponibilitatea implicită a filmelor trebuie să fie una dintre announced, in_cinemas sau released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Id-ul profilului de întârziere este obligatoriu.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Tipurile media la care este limitat acest profil de întârziere nu pot fi citite. Alegeți tipurile lui media înainte de a-l activa.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Alegeți pentru acest profil de întârziere doar tipuri media cunoscute de Scryer.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Un profil de întârziere numește o bibliotecă necunoscută.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -4080,6 +4181,8 @@ const ro: LocaleDictionary = {
     "Limba metadatelor trebuie să fie una dintre eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces sau rus.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "Monitorizarea episoadelor speciale și OVA este disponibilă doar pentru bibliotecile anime.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES":
+    "Monitorizarea episoadelor speciale nu este disponibilă pentru filme.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Setările tabelului de filme nu pot include coloana de episoade.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -4161,6 +4264,8 @@ const ro: LocaleDictionary = {
     "Cel puțin un tip media trebuie să rămână vizibil.",
   "error.reason.SETTINGS_ALL_FACETS_DISABLED":
     "Cel puțin un tip media trebuie să rămână pornit.",
+  "error.reason.SETTINGS_ADULT_CONTENT_NOT_ALLOWED":
+    "Conținutul pentru adulți nu este permis pe această instanță.",
   "error.reason.SETTINGS_FACET_DISABLED":
     "Acest tip media este oprit pentru această instanță.",
   "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":
@@ -4177,12 +4282,26 @@ const ro: LocaleDictionary = {
     "Ieșirea pluginului de arhivă a ieșit din rădăcina de ieșire.",
   "error.reason.SUBTITLES_ARCHIVE_SUBTITLE_NOT_FOUND":
     "Arhiva de subtitrări nu conținea un fișier de subtitrare acceptat.",
+  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED":
+    "La acea cale există deja o subtitrare pe care Scryer nu a descărcat-o. A fost lăsată neatinsă.",
   "error.reason.SUBTITLES_FILE_TOO_SMALL_SUBTITLE_FILE_HASH":
     "Fișierul este prea mic pentru hash-ul de fișier al subtitrărilor.",
   "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND":
     "Fișierul media nu a fost găsit.",
   "error.reason.SUBTITLES_NO_ENABLED_SUBTITLE_PROVIDERS_NOT_CONFIGURED":
     "Nu este configurat niciun furnizor de subtitrări activat.",
+  "error.reason.SUBTITLES_PROFILE_CUTOFF_NOT_IN_PROFILE":
+    "Pragul trebuie să fie una dintre limbile profilului.",
+  "error.reason.SUBTITLES_PROFILE_DEFAULT_NOT_DELETABLE":
+    "Profilul de subtitrări implicit nu poate fi șters.",
+  "error.reason.SUBTITLES_PROFILE_IN_USE":
+    "Acest profil de subtitrări este încă atribuit unei biblioteci sau unui titlu.",
+  "error.reason.SUBTITLES_PROFILE_NAME_REQUIRED":
+    "Un profil de subtitrări are nevoie de un nume.",
+  "error.reason.SUBTITLES_PROFILE_NAME_TAKEN":
+    "Alt profil de subtitrări are deja acest nume.",
+  "error.reason.SUBTITLES_PROFILE_NOT_FOUND":
+    "Profilul de subtitrări nu a fost găsit.",
   "error.reason.SUBTITLES_SIDECAR_SYMLINK_FORBIDDEN":
     "Fișierul de subtitrare însoțitor nu trebuie să fie o legătură simbolică.",
   "error.reason.SUBTITLES_SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES":
@@ -4686,6 +4805,8 @@ const ro: LocaleDictionary = {
     "Calea fișierului este în afara tuturor rădăcinilor de bibliotecă configurate. Corectați rădăcinile bibliotecii sau folderul titlului și previzualizați din nou.",
   "queue.attention.downloadPasswordRetry":
     "O reîncercare cu parolă a descărcării așteaptă reconcilierea. Eliminați această descărcare dacă clientul nu mai are sarcina.",
+  "queue.attention.importWaitsForOther":
+    "Un alt import al aceleiași sarcini din client nu s-a încheiat. Acest import va porni apoi de la sine.",
   "titleDelete.refusal.recycle":
     "Titlul a fost șters, dar unele intrări din coșul de reciclare nu au putut fi golite.",
   "titleDelete.refusal.retry":
@@ -4763,6 +4884,10 @@ const ro: LocaleDictionary = {
     "TorBox raportează că această descărcare a eșuat.",
   "error.reason.TORBOX_ITEM_MISSING":
     "TorBox nu mai conține această descărcare.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Acest torrent este blocat: descărcarea nu a avansat pe durata configurată.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Acest torrent s-a oprit din descărcat și nu s-a finalizat niciodată. Rămâne în clientul de descărcare cu datele sale parțiale, deoarece profilul de partajare nu elimină niciodată sau clientul îl raportează ca privat. Eliminați-l de acolo dvs. dacă nu îl mai doriți.",
   "error.reason.TORBOX_STALLED": "Această descărcare este blocată pe TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Numele fișierelor din această descărcare TorBox nu pot fi salvate pe acest sistem.",
@@ -4948,6 +5073,26 @@ const ro: LocaleDictionary = {
     "Setările proxy-urilor de încredere nu au putut fi salvate.",
   "mediaInfo.discIntactImport":
     "Imaginea discului este importată ca un singur fișier. Pentru episoade, mapați explicit fiecare titlu al discului.",
+  "mediaInfo.dvdNavigation.DYNAMIC_NAVIGATION":
+    "Comenzile discului decid ce redă acest titlu, deci conținutul lui nu este cunoscut.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAINS_NOT_LINKED":
+    "Părțile acestui titlu nu sunt legate în ordinea în care le enumeră discul, deci ordinea de redare nu este cunoscută.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_REVISITED":
+    "Acest titlu revine la o parte pe care a părăsit-o deja, deci ordinea de redare nu este cunoscută.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_LOOP":
+    "Ultima parte a acestui titlu trimite înapoi în titlu, deci nu are un sfârșit clar.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_ANGLES":
+    "Acest titlu are mai multe părți și mai multe unghiuri de cameră, deci ordinea de redare nu este cunoscută.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_STREAMS_DIFFER":
+    "Părțile acestui titlu au piste sau culori de subtitrare diferite, deci nu pot fi citite ca un singur titlu.",
+  "mediaInfo.dvdNavigation.INTERACTIVE_PROGRAM_CHAIN":
+    "Acest titlu se oprește pe o imagine statică sau nu este redat în ordine.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_COMMANDS":
+    "Comenzile discului pot schimba ce redă acest titlu.",
+  "mediaInfo.dvdNavigation.INTERLEAVED_ANGLES":
+    "Unghiurile de cameră ale acestui titlu sunt întrețesute, deci nu pot fi deosebite.",
+  "mediaInfo.dvdNavigation.CELL_NAVIGATION":
+    "O parte din acest titlu se oprește pe o imagine statică sau execută o comandă a discului.",
   "mediaInfo.discReviewRequired": "Analiza discului necesită verificare",
   "mediaInfo.discImportMovie": "Importă filmul",
   "mediaInfo.discSkip": "Omite (neatribuit)",
@@ -4958,8 +5103,10 @@ const ro: LocaleDictionary = {
     "Transcodarea nu este disponibilă pe acest server, așa că aici nu se poate alege un titlu de pe disc.",
   "mediaInfo.discFolderHeld": "Importul automat reține acest disc: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Alegere automată",
-  "mediaInfo.discFolderMoreTitles":
-    "{{shown}} din cele {{count}} titluri ale discului sunt destul de lungi pentru a fi filmul; restul nu sunt afișate.",
+  "mediaInfo.discFolderListedTitles":
+    "{{count}} din cele {{total}} titluri ale discului sunt destul de lungi pentru a fi filmul; restul nu sunt afișate.",
+  "mediaInfo.discFolderListedTitles.one":
+    "{{count}} din cele {{total}} titluri ale discului este destul de lung pentru a fi filmul; restul nu sunt afișate.",
   "mediaInfo.discFolderTitleFacts":
     "Capitole {{chapters}} · Clipuri {{clips}} · Unghiuri {{angles}}",
   "mediaInfo.discFolderAudio": "Audio: {{tracks}}",
@@ -5047,6 +5194,7 @@ const ro: LocaleDictionary = {
   "label.createEnabled": "Creează și activează",
   "label.createDisabled": "Creează fără activare",
   "unit.seconds": "secunde",
+  "unit.hours": "ore",
   "unit.days": "zile",
   "label.enable": "Activează",
   "label.disable": "Dezactivează",
@@ -5095,6 +5243,8 @@ const ro: LocaleDictionary = {
   "nav.group.overview": "Prezentare generală",
   "nav.group.catalogs": "Cataloage",
   "nav.group.discover": "Descoperire",
+  "discovery.requesterEmpty":
+    "Nu e încă nimic de răsfoit aici. Caută ceva de urmărit și cere-l.",
   "nav.group.requests": "Cereri",
   "nav.group.automation": "Automatizare",
   "nav.group.integrations": "Integrări",
@@ -5207,6 +5357,22 @@ const ro: LocaleDictionary = {
   "dashboard.recycleBinWindow": "Următoarele 72 de ore",
   "dashboard.recycleBinDueNow": "Acum",
   "dashboard.recycleBinDueIn": "În {{hours}} h",
+  "dashboard.panel.transcodingDescription":
+    "Fișierele în curs de transcodare, câte așteaptă sau au eșuat și câți lucrători sunt online.",
+  "dashboard.transcodingEmpty":
+    "Nimic nu se transcodează și nimic nu așteaptă.",
+  "dashboard.transcodingOff": "Transcodarea este dezactivată.",
+  "dashboard.transcodingWorkers": "Lucrători online: {{online}} din {{total}}",
+  "dashboard.moreRows": "Și încă {{count}}",
+  "dashboard.discReading": "Citirea discurilor",
+  "dashboard.panel.discReadingDescription":
+    "Discurile citite și importate, cele care au nevoie de dumneavoastră și cele care așteaptă inspectarea.",
+  "dashboard.discReadingEmpty": "Niciun disc nu este citit sau importat.",
+  "dashboard.discReadingMore":
+    "Mai multe importuri sunt listate la Discuri optice.",
+  "dashboard.discReadingWaiting": "Așteaptă inspectarea",
+  "dashboard.discReadingStart": "Pornește importul",
+  "dashboard.discReadingInsert": "Puneți discul la loc",
   "dashboard.lifecycleUpcoming": "Acțiuni de ciclu de viață iminente",
   "dashboard.panel.lifecycleUpcomingDescription":
     "Acțiunile pe care regulile de ciclu de viață activate urmează să le facă, cele mai apropiate primele. Adăugați panoul de mai multe ori pentru a urmări acțiuni diferite.",
@@ -5291,12 +5457,14 @@ const ro: LocaleDictionary = {
   "discovery.studio": "Studio",
   "discovery.section.newOnStreaming": "Nou pe streaming",
   "discovery.section.newOnPhysical": "Nou pe Blu-ray",
-  "discovery.section.allTimeFavorites": "Preferate din toate timpurile",
+  "discovery.section.streamingFavorites": "Preferate pe streaming",
   "discovery.section.rightNow": "Chiar acum",
   "discovery.section.fromYourTaste": "Pe gustul dvs.",
+  "discovery.section.becauseYouWatched": "Pentru că ați vizionat {{title}}",
   "discovery.section.fromYourWatchlist": "Din lista dvs. de vizionare",
   "discovery.section.almostComplete": "Aproape complete",
   "discovery.section.nextAnimeSeason": "Următorul sezon anime",
+  "discovery.section.mostAnticipatedAnime": "Cele mai așteptate anime-uri",
   "discovery.section.popularInAnime": "Populare în anime",
   "discovery.section.thisSeasonInAnime": "Sezonul acesta în anime",
   "discovery.section.comingSoonMovies": "În curând: filme",
@@ -5305,8 +5473,38 @@ const ro: LocaleDictionary = {
   "discovery.section.topRated": "Cele mai apreciate",
   "discovery.section.recommended": "Recomandate",
   "discovery.notInterested": "Nu mă interesează",
+  "discovery.topReason.directRelation": "Legat de bibliotecă",
+  "discovery.topReason.audienceOverlap": "Fanii urmăresc și",
+  "discovery.topReason.sameCollection": "Aceeași colecție",
+  "discovery.topReason.sharedCollectionOrCreators":
+    "Aceiași creatori sau colecție",
+  "discovery.topReason.similarTaste": "Potrivit gusturilor",
+  "discovery.topReason.sharedGenresAndTags": "Genuri și etichete similare",
+  "discovery.topReason.similarStory": "Poveste similară",
+  "discovery.topReason.popular": "Popular",
+  "discovery.topReason.charting": "În topuri",
+  "discovery.topReason.newRelease": "Lansare nouă",
+  "discovery.topReason.curated": "Listă selectată",
   "discovery.hiddenTitles": "Titluri ascunse",
   "discovery.showHidden": "Afișează ascunsele",
+  "discovery.dismissedToast": "„{{name}}” nu îți va mai fi sugerat.",
+  "discovery.undo": "Anulează",
+  "discovery.dismissFailed": "Titlul nu a putut fi ascuns.",
+  "discovery.restore": "Restaurează",
+  "discovery.restoreTitle": "Restaurează {{name}}",
+  "discovery.restoreAll": "Restaurează tot",
+  "discovery.restoreFailed": "Titlul nu a putut fi readus.",
+  "discovery.hiddenTitlesDescription":
+    "Titluri care nu te interesează. Un titlu restaurat poate fi sugerat din nou.",
+  "discovery.hiddenTitlesEmpty": "Nu ai ascuns niciun titlu.",
+  "discovery.hiddenTitlesFailed": "Titlurile ascunse nu au putut fi încărcate.",
+  "discovery.hideWatched": "Ascunde ce am văzut",
+  "discovery.hideWatchedHelp":
+    "Filmele terminate pe un server media asociat nu apar în sugestiile tale personale.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Acest titlu nu mai este în Descoperire.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Prea multe titluri deodată. Încearcă mai puține.",
   "discovery.updatePending": "Actualizare în așteptare",
   "discovery.updatePendingHint":
     "Modificările noi din bibliotecă vor apărea după următoarea sincronizare.",
@@ -5681,6 +5879,7 @@ const ro: LocaleDictionary = {
   "settings.downloadClients": "Clienți de descărcare",
   "settings.mediaServers": "Servere media",
   "settings.downloadClientRouting": "Rutarea clienților de descărcare",
+  "settings.indexerRouting": "Rutarea indexatorilor",
   "settings.moviesSettings": "Setări filme",
   "settings.seriesSettings": "Setări seriale",
   "settings.animeSettings": "Setări anime",
@@ -5898,6 +6097,8 @@ const ro: LocaleDictionary = {
     "Descărcări a căror extragere a eșuat la fiecare încercare: {{blocked}}; reîncercați importul lor pentru a încerca din nou",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Elemente din folderele .scry-ex ale rădăcinilor bibliotecii care nu au fost create de Scryer și sunt lăsate pe loc: {{unmarked}}",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Titluri: {{titles}}, biblioteci: {{libraries}} cu un tip media pe care această versiune de Scryer nu îl poate citi. Nu se face nimic pentru ele, iar fișierele lor sunt lăsate pe loc.",
   "jobs.triggerSource.manual": "Manual",
   "jobs.triggerSource.scheduledStartup": "Programat la pornire",
   "jobs.triggerSource.scheduledInterval": "Programat la interval",
@@ -6023,6 +6224,12 @@ const ro: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Elemente verificate per căutare",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Numărul maxim de elemente căutate pe care le examinează o căutare în bibliotecă. Limitele indexatorilor decid câte căutări sunt trimise efectiv.",
+  "settings.stalledTorrentRecovery": "Recuperarea torrentelor blocate",
+  "settings.stalledTorrentRecoveryHelp":
+    "Când un torrent obținut de Scryer nu descarcă nimic pe durata de mai jos, Scryer îl marchează ca eșuat, blochează lansarea și caută alta. Când setarea „Elimină eșuatele” a clientului de descărcare este activă, torrentul și datele sale parțiale sunt eliminate, cu excepția cazului în care profilul de partajare nu elimină niciodată sau clientul raportează torrentul ca privat.",
+  "settings.stalledTorrentTimeout": "Marchează un torrent ca eșuat după",
+  "settings.stalledTorrentTimeoutHelp":
+    "Timpul fără niciun progres al descărcării, de la 1 la 720 de ore.",
   "settings.acquisitionReconvergeDays": "Caută din nou după",
   "settings.acquisitionReconvergeDaysHelp":
     "După ce un element a fost căutat la fiecare indexator, fluxurile RSS urmăresc noile lansări. Setați un număr de zile pentru a-l căuta din nou oricum, în caz că un flux ratează ceva. 0 dezactivează această opțiune.",
@@ -6373,6 +6580,7 @@ const ro: LocaleDictionary = {
   "settings.downloadClientConfirmDiscardDescription":
     "Modificările curente ale clientului de descărcare se vor pierde.",
   "settings.downloadClientUseSsl": "Folosește SSL",
+  "settings.downloadClientOptionalField": "{{label}} (opțional)",
   "settings.downloadClientUrlBase": "Bază URL",
   "settings.downloadClientUrlPreview": "URL de bază calculat",
   "settings.downloadClientCategory": "Categorie",
@@ -6638,9 +6846,24 @@ const ro: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "Activează funcțiile experimentale",
   "settings.experimentalFeaturesHelp":
     "Funcțiile experimentale se pot schimba oricând, fără notificare. Facem tot posibilul să păstrăm compatibilitatea cu modificările anterioare, dar nu o putem garanta.",
+  "settings.discoveryCountryLabel": "Țara pentru descoperire",
+  "settings.discoveryCountryHelp":
+    "Țara folosită pentru listele de descoperire și pentru locurile unde poate fi vizionat un titlu. Schimbarea ei reîmprospătează descoperirea.",
+  "settings.discoveryCountrySearch": "Caută țări...",
+  "settings.discoveryCountryNoMatch": "Nu s-a găsit nicio țară",
+  "settings.discoveryCountryLoadFailed":
+    "Țara pentru descoperire nu a putut fi încărcată. Reîncarcă pagina pentru a încerca din nou.",
+  "settings.discoveryCountrySaveFailed":
+    "Țara pentru descoperire nu a fost salvată.",
   "settings.personalizedDiscoveryLabel": "Descoperire personalizată",
   "settings.personalizedDiscoveryHelp":
-    "Trimite un rezumat al bibliotecii dvs. la gateway-ul de metadate, astfel încât Descoperirea să poată recomanda titluri pe baza a ceea ce dețineți. Opriți-o pentru a limita Descoperirea la fluxurile publice.",
+    "Trimite un rezumat al bibliotecii dvs. la gateway-ul de metadate, astfel încât Descoperirea să poată recomanda titluri pe baza a ceea ce dețineți. Datele de vizionare NU sunt trimise la gateway: ceea ce vizionați dvs. și utilizatorii rămâne pe serverul dvs. Opriți-o pentru a limita Descoperirea la fluxurile publice.",
+  "settings.hiddenSubsystemsLabel": "Funcții",
+  "settings.hiddenSubsystemsHelp":
+    "Dezactivează o funcție pe care nu o folosește nimeni aici pentru a o elimina din meniuri și din căutare pentru toți. Se schimbă doar ce este afișat: tot ce este deja configurat continuă să ruleze și nimic nu se șterge.",
+  "settings.adultContentAllowedLabel": "Permite conținutul pentru adulți",
+  "settings.adultContentAllowedHelp":
+    "Permite fiecărei persoane să aleagă dacă vede titluri pentru adulți în descoperire și în căutare. Nu sunt afișate nimănui până când nu activează opțiunea și în propriul profil. Titlurile pe care le aveți deja nu sunt afectate.",
   "settings.disabledFacetsLabel": "Tipuri media",
   "settings.disabledFacetsHelp":
     "Opriți un tip media pentru toată lumea. Dispare din navigare, descoperire, căutare și selectoare, iar căutările, scanările și reîmprospătările lui se opresc. Titlurile pe care le aveți deja rămân accesibile.",
@@ -6728,6 +6951,24 @@ const ro: LocaleDictionary = {
   "discovery.section.hideRequested": "Ascunde solicitate",
   "discovery.section.empty": "Niciun titlu nu corespunde acestor filtre.",
   "discovery.section.loadMore": "Încarcă mai multe",
+  "discovery.panel.inLibrary": "În biblioteca ta",
+  "discovery.panel.watchTrailer": "Vezi trailerul",
+  "discovery.panel.becauseOf": "Sugerat datorită: {{titles}}",
+  "discovery.panel.partOfCollection": "Parte din {{collection}}",
+  "discovery.panel.detailFailed":
+    "Nu s-au putut încărca mai multe informații despre acest titlu.",
+  "discovery.panel.seasonCount": "Sezoane: {{count}}",
+  "discovery.panel.titleUnavailable":
+    "Descoperirea nu are încă detalii despre acest titlu.",
+  "discovery.panel.collectionFilms": "Mai multe din {{collection}}",
+  "discovery.panel.collectionFilmsFailed":
+    "Celelalte filme nu au putut fi încărcate.",
+  "discovery.panel.whereToWatch": "Unde poți viziona",
+  "discovery.panel.watchStream": "Streaming",
+  "discovery.panel.watchRent": "Închiriere",
+  "discovery.panel.watchBuy": "Cumpărare",
+  "discovery.panel.watchAttribution":
+    "Date despre disponibilitate furnizate de JustWatch.",
   "discovery.section.preferenceSaveFailed":
     "Preferința pentru grilă nu a putut fi salvată.",
   "discovery.rail.becauseYouLike.action": "Pentru că vă place acțiunea",
@@ -6983,6 +7224,11 @@ const ro: LocaleDictionary = {
   "monitorSelection.summaryMovies": "Filme: {{movies}}",
   "search.adding": "Se adaugă…",
   "search.request": "Solicită",
+  "search.requesterPrompt": "Caută ceva de urmărit…",
+  "search.requesterHint":
+    "Scrie cel puțin 2 caractere dintr-un titlu, apoi cere ce vrei să urmărești.",
+  "search.requesterNoMatches":
+    "Nu îl găsești? Verifică ortografia sau încearcă alt titlu.",
   "search.requesting": "Se solicită…",
   "search.facetMovie": "Film",
   "search.facetSeries": "Serial",
@@ -7000,6 +7246,9 @@ const ro: LocaleDictionary = {
   "label.copy": "Copiază",
   "label.copied": "Copiat",
   "pwa.offline": "Sunteți offline. Unele funcții pot fi indisponibile.",
+  "pwa.updateAvailable":
+    "O nouă versiune Scryer este gata. Reîncărcați pagina pentru a o folosi.",
+  "pwa.reload": "Reîncarcă",
   "pwa.installApp": "Instalează Scryer",
   "pwa.iosInstallHint":
     "Atingeți butonul de partajare și selectați „Adaugă pe ecranul principal” pentru a instala.",
@@ -7166,6 +7415,10 @@ const ro: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Previzualizați și aplicați redenumirile pentru titlurile selectate ({{count}}).",
   "title.selectTitle": "Selectează {{name}}",
+  "title.menuOpen": "Deschide",
+  "title.menuSelect": "Selectare",
+  "title.menuDeselect": "Deselectează",
+  "title.menuActionsFor": "Acțiuni pentru {{name}}",
   "title.selectAllTitles": "Selectează toate titlurile vizibile",
   "title.seasonMonitored": "Sezon monitorizat",
   "title.episodeMonitored": "Episod monitorizat",
@@ -7389,6 +7642,18 @@ const ro: LocaleDictionary = {
     "Titlul deține deja alt folder",
   "pendingImports.reason.metadata_id_lookup_unresolved":
     "Căutarea în metadate nu a putut rezolva id-ul extern al acestui folder; următoarea scanare reîncearcă",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_PENDING":
+    "Metadatele acestui anime sunt încă în curs de colectare; următoarea scanare verifică din nou acest folder",
+  "pendingImports.reason.LIBRARY_SCAN_GATEWAY_UNAVAILABLE":
+    "Serviciul de metadate nu a putut căuta acum id-ul acestui folder; următoarea scanare reîncearcă",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_RECORD_UNAVAILABLE":
+    "AniDB nu are o înregistrare utilizabilă pentru id-ul AniDB al acestui folder",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_ID_UNKNOWN":
+    "AniDB nu cunoaște id-ul AniDB al acestui folder",
+  "pendingImports.reason.LIBRARY_SCAN_MAL_ID_UNKNOWN":
+    "Nu s-a găsit niciun serial pentru id-ul MyAnimeList al acestui folder",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_CREATE_DISABLED":
+    "Serviciul de metadate nu adaugă momentan seriale pe baza id-urilor AniDB sau MyAnimeList",
   "pendingImports.reason.folder_ownership_changed_by_user":
     "Proprietatea folderului schimbată de utilizator",
   "pendingImports.folderOwnershipChangedHelp":
@@ -7629,12 +7894,14 @@ const ro: LocaleDictionary = {
     "Se așteaptă spațiu liber în folderul de lucru pentru transcodare al Scryer.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Codificarea a eșuat în mod repetat: ffmpeg nu s-a oprit când i s-a cerut. Lucrătorul nu preia altă codificare până nu se încheie.",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "Codificarea a eșuat în mod repetat: eșantionarea imaginilor sursei, care arată dacă sunt întrețesute, nu s-a încheiat la timp.",
   "transcoding.job.reason.sourceInterlaced":
-    "Video-ul sursă este întrețesut, iar transcodarea nu face încă deîntrețesere, așa că lucrarea nu a fost pornită.",
+    "Video-ul sursă este întrețesut. O codare cu un profil Expert, sau a unei surse de durată necunoscută, nu este deîntrețesută, așa că lucrarea nu a fost pornită.",
   "transcoding.job.reason.sourceInterlacedOrder":
-    "Video-ul sursă este întrețesut ({{order}}), iar transcodarea nu face încă deîntrețesere, așa că lucrarea nu a fost pornită.",
+    "Video-ul sursă este întrețesut ({{order}}). O codare cu un profil Expert, sau a unei surse de durată necunoscută, nu este deîntrețesută, așa că lucrarea nu a fost pornită.",
   "transcoding.job.reason.sourceInterlacedCounted":
-    "Video-ul sursă este întrețesut: {{interlaced}} din cele {{pictures}} imagini citite sunt întrețesute. Transcodarea nu face încă deîntrețesere, așa că lucrarea nu a fost pornită.",
+    "Video-ul sursă este întrețesut: {{interlaced}} din cele {{pictures}} imagini citite sunt întrețesute. O codare cu un profil Expert, sau a unei surse de durată necunoscută, nu este deîntrețesută, așa că lucrarea nu a fost pornită.",
   "transcoding.job.reason.sourceScanUnknown":
     "Analiza nu a citit imaginile video-ului sursă, așa că nu poate spune dacă sunt întrețesute. Analizați din nou fișierul pentru a lămuri.",
   "transcoding.job.reason.sourceScanUnknownCodec":
@@ -7655,10 +7922,33 @@ const ro: LocaleDictionary = {
     "Coada de transcodare este plină: încap cel mult {{max}} lucrări neterminate.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Fișierul nu a fost încă analizat, așa că pistele lui nu sunt cunoscute. Analizați-l mai întâi.",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "Analiza acestui fișier provine dintr-o versiune mai veche, iar reanalizarea a eșuat: fișierul este deteriorat, se termină prea devreme sau nu are video.",
+  "transcoding.job.reason.waitingForSource":
+    "Se așteaptă citirea fișierului sursă. Sarcina pornește imediat ce fișierul poate fi citit.",
+  "transcoding.job.reason.waitingToPlan":
+    "Scryer nu a putut pregăti această sarcină. Ea rămâne în coadă.",
+  "transcoding.job.sourceFolderAway":
+    "Conținutul folderului său de bibliotecă nu poate fi listat. Este posibil ca partajarea să nu fie montată.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Dacă fișierul tot nu poate fi citit până la {{time}}, sarcina se încheie.",
+  "transcoding.job.reason.queueFromTitle":
+    "Puneți din nou fișierul în coadă din titlul lui.",
+  "transcoding.job.sourceCause.readersBusy":
+    "Alte fișiere sunt încă în curs de citire, așa că acesta nu a fost încercat.",
+  "transcoding.job.sourceCause.missing": "Fișierul nu se află la calea lui.",
+  "transcoding.job.sourceCause.unreachable":
+    "Discul sau partajarea nu răspunde.",
+  "transcoding.job.sourceCause.timedOut":
+    "Citirea fișierului a durat prea mult.",
+  "transcoding.job.sourceCause.permissionDenied":
+    "Scryer nu are permisiunea de a citi fișierul.",
+  "transcoding.job.sourceCause.io":
+    "Discul sau partajarea a cedat în timpul citirii fișierului.",
   "transcoding.job.reason.sourceFormatUnsupported":
     "Transcodarea nu poate citi containerul acestui fișier.",
   "transcoding.job.reason.nothingToChange":
-    "Acesta este un profil Remux, care copiază doar discuri Blu-ray. Lasă un fișier media neschimbat.",
+    "Acesta este un profil Remux, care copiază doar discuri Blu-ray și DVD. Lasă un fișier media neschimbat.",
   "transcoding.job.reason.expertEncoderUnknown":
     "Argumentele video Expert nu numesc niciun encoder pe care îl rulează o transcodare. Numiți un encoder AV1 sau HEVC cu -c:v.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
@@ -7737,6 +8027,14 @@ const ro: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Se așteaptă sarcinile anterioare.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Se așteaptă reconectarea lucrătorului său.",
+  "transcoding.job.reason.waitingForDisc":
+    "Așteaptă ca discul său să fie pus înapoi în unitate.",
+  "transcoding.job.reason.waitingForDiscCopyWorker":
+    "Se așteaptă lucrătorul care are copia discului său.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "Se așteaptă spațiu liber pe lucrătorul care are copia discului său.",
+  "transcoding.job.reason.waitingToReadAgain":
+    "Așteaptă să citească din nou discul după o încercare eșuată.",
   "transcoding.job.reason.notWorthEncoding":
     "Transcodarea nu este mai mică decât originalul, așa că nu a fost adăugată în bibliotecă.",
   "transcoding.job.reason.outputRejected":
@@ -7795,10 +8093,20 @@ const ro: LocaleDictionary = {
     "O parte a filmului de pe disc nu are aceleași piste ca restul, așa că nu s-a creat niciun fișier film. Discul a rămas neschimbat.",
   "transcoding.job.reason.discSourceChanged":
     "Fișierele video ale discului s-au schimbat după ce lucrarea a fost pusă în coadă, așa că nu s-a creat niciun fișier film. Importul este reținut pentru revizuire.",
+  "transcoding.job.reason.discCopyGone":
+    "Lucrătorul nu mai are copia discului, așa că nu a fost creat niciun fișier. Citiți din nou discul.",
+  "transcoding.job.reason.discTitleChanged":
+    "Fișierul titlului de pe lucrător s-a schimbat în timpul codificării, așa că nu a fost creat niciun fișier. Reîncercați importul.",
+  "transcoding.job.reason.discCopyDamaged":
+    "Copia discului de pe lucrător este deteriorată, așa că nu a fost creat niciun fișier. Citiți din nou discul.",
   "transcoding.job.reason.discAppendFailed":
     "Adăugarea unei părți a filmului de pe disc în fișierul film a eșuat. Discul a rămas neschimbat.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Filmul de pe disc are Dolby Vision care nu a putut fi transferat în fișierul film: straturile lui nu au putut fi unite sau profilul de transcodare convertește doar audio. Nu s-a creat niciun fișier film. Discul a rămas neschimbat.",
+  "transcoding.job.reason.discVideoNotCarried":
+    "O parte a titlului DVD-ului nu conține video, așa că nu a fost creat niciun fișier. Discul a fost lăsat așa cum era.",
+  "transcoding.job.reason.discAudioNotCarried":
+    "Niciuna dintre pistele audio ale titlului DVD-ului nu se află în fișierele sale video, așa că nu a fost creat niciun fișier. Discul a fost lăsat așa cum era.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
     "Dolby Vision din acest fișier nu poate fi transferat în această codificare. Profilurile Dolby Vision 7 și 8 din HEVC pot fi transferate în AV1 sau HEVC, iar profilul 5 doar în HEVC. Alege un profil de transcodare care păstrează HDR și renunță la Dolby Vision.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
@@ -7811,6 +8119,10 @@ const ro: LocaleDictionary = {
     "Sursa este HDR, dar analiza ei nu spune dacă este PQ sau HLG, așa că nu poate fi convertită în SDR.",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "x265 scrie Dolby Vision din acest fișier doar cu un afișaj de mastering HDR10, iar sursa nu are. Originalul a fost păstrat. Alege pentru acest titlu un profil de transcodare care păstrează HDR și renunță la Dolby Vision, sau unul care codifică AV1.",
+  "transcoding.job.reason.inputSeekFailed":
+    "ffmpeg nu a putut sări la punctul de pornire din sursă, așa că ieșirea ar fi început la momentul greșit.",
+  "transcoding.job.reason.inputSeekLandedLate":
+    "Saltul ffmpeg în sursă a ajuns de două ori după momentul cerut, așa că cadrele nu ar fi fost cele cerute.",
   "transcoding.job.reason.guardDolbyVision":
     "Codificatorul nu poate scrie Dolby Vision: doar SVT-AV1, libaom și x265 îl scriu, pe 10 biți.",
   "transcoding.job.phase.encoding": "Codificare",
@@ -7859,6 +8171,19 @@ const ro: LocaleDictionary = {
   "activity.selectImportItem": "Selectează elementul de import",
   "activity.selectedImportCount": "Selectate: {{count}}",
   "activity.importEmpty": "Niciun element de import.",
+  "activity.activeImport.cancelling": "Se anulează",
+  "activity.activeImport.phase.queued": "În coadă pentru import",
+  "activity.activeImport.phase.extracting": "Se extrage",
+  "activity.activeImport.phase.placing": "Se plasează",
+  "activity.activeImport.phase.copying": "Se copiază",
+  "activity.activeImport.phase.verifying": "Se verifică",
+  "activity.activeImport.phase.finalizing": "Se finalizează",
+  "activity.activeImport.showFewer": "Afișează mai puține importuri active",
+  "activity.activeImport.showMore":
+    "Afișează mai multe importuri active ({{count}})",
+  "activity.seeding.showFewer": "Afișează mai puține descărcări partajate",
+  "activity.seeding.showMore":
+    "Afișează mai multe descărcări partajate ({{count}})",
   "activity.activityEmpty": "Nicio descărcare activă.",
   "activity.queueStale":
     "Datele cozii sunt învechite; se afișează ultima reîmprospătare reușită.",
@@ -7924,8 +8249,23 @@ const ro: LocaleDictionary = {
   "queue.manualImportSelectMatching": "Selectează potrivirile",
   "queue.manualImportSelectMatchingLabel": "Numele fișierului conține…",
   "queue.manualImportSelectedCount": "Selectate: {{count}}",
+  "queue.manualImportQueueFiles": "Pune în coadă fișiere: {{count}}",
+  "queue.manualImportQueueSelectedFiles":
+    "Pune în coadă fișierele selectate: {{count}}",
+  "queue.manualImportQueueFiles.one": "Pune în coadă fișiere: {{count}}",
+  "queue.manualImportQueueSelectedFiles.one":
+    "Pune în coadă fișierele selectate: {{count}}",
+  "queue.manualImportSelectedOnlyHint":
+    "Doar rândurile selectate sunt puse în coadă",
   "queue.manualImportSkipSelected": "Omite selectatele",
   "queue.manualImportAssignSelected": "Atribuie ținta celor selectate…",
+  "queue.manualImportTargetFilterLabel": "Filtrează țintele de import",
+  "queue.manualImportTargetListLabel": "Ținta importului",
+  "queue.manualImportTargetNoMatches": "Nicio țintă potrivită.",
+  "queue.manualImportTargetSelectPlaceholder": "Selectează o țintă…",
+  "queue.manualImportScanningFiles": "Se scanează fișierele…",
+  "queue.manualImportExtractingArchives":
+    "Se extrag arhivele. Acest lucru poate dura ceva timp…",
   "queue.removeFailed": "Elimină eșuatele",
   "queue.manualImportTooltip":
     "Importul manual este disponibil pentru elementele din coadă care necesită atenție.",
@@ -8103,6 +8443,12 @@ const ro: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "Se pregătește diagnosticarea…",
   "system.diagnosticsBundle.helper":
     "Jurnale, metrici și un rezumat al setărilor într-un singur fișier pentru dezvoltator. Pachetul este curățat de date sensibile în măsura posibilului și poate fi partajat într-un tichet Discord, dar nu este recomandat să îl partajați în issue-uri GitHub sau în canale Discord publice.",
+  "system.logLevel.all": "Toate nivelurile",
+  "system.logLevel.warn": "Avertisment",
+  "system.logLevel.info": "Informații",
+  "system.logLevel.debug": "Depanare",
+  "system.logLevel.trace": "Urmărire",
+  "system.copyEventJson": "Copiază JSON-ul evenimentului",
   "system.diagnosticsBundle.failed":
     "Pachetul de diagnosticare nu a putut fi descărcat.",
   "system.diagnosticsBundle.refusal.authenticationRequired":
@@ -8262,6 +8608,10 @@ const ro: LocaleDictionary = {
     "Renunțați la modificările curente ale regulii?",
   "settings.ruleConfirmDiscardDescription":
     "Modificările curente ale regulii se vor pierde.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "folosește câmpul retras input.release.guide_facts; actualizează codul sursă al regulii înainte de a o activa",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer a dezactivat această regulă dintr-un motiv pe care această versiune nu îl cunoaște.",
   "settings.ruleDescription": "Descriere",
   "settings.ruleRegoSource": "Sursă Rego",
   "settings.ruleAppliedFacets": "Tipuri media vizate",
@@ -8284,6 +8634,12 @@ const ro: LocaleDictionary = {
   "settings.rulePackInstalling": "Se instalează…",
   "settings.rulePackTagFilter": "Filtru de etichete",
   "settings.rulePackTagFilterAll": "Toate titlurile",
+  "settings.rulePackFacetScopeAll": "Aplică întregul pachet la",
+  "settings.rulePackFacetScopeLast":
+    "O regulă trebuie să păstreze cel puțin un tip media. Pentru a o opri complet, dezactivați-o.",
+  "settings.rulePackFacetScopeNowhere":
+    "Această regulă nu se aplică la nimic: pachetul nu mai acoperă tipurile media la care este limitată. Selectați unul pentru a o folosi din nou.",
+  "settings.rulePackFacetScopeRule": "Tipuri media pentru {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Nu sunt disponibile pachete de reguli ale comunității. Reîmprospătați registrul de pluginuri pentru a verifica pachete noi.",
   "settings.arrImportAction": "Importă din Arr",
@@ -8555,6 +8911,12 @@ const ro: LocaleDictionary = {
     "Voturi pozitive la indexator. Un fapt al listării indexatorului, fixat la preluarea lansării; null când indexatorul nu a raportat voturi și null pentru fișierele scanate, adoptate sau importate înainte de păstrarea instantaneelor de listare",
   "settings.refReleaseThumbsDown":
     "Voturi negative la indexator. Un fapt al listării indexatorului, fixat la preluarea lansării; null când indexatorul nu a raportat voturi și null pentru fișierele scanate, adoptate sau importate înainte de păstrarea instantaneelor de listare",
+  "settings.refReleaseInfoHash":
+    "Info hash BitTorrent v1 al torrentului listat, ca 40 de cifre hexazecimale minuscule. Null pentru Usenet, pentru torrentele exclusiv v2 și când indexatorul nu a raportat niciunul",
+  "settings.refReleaseTracker":
+    "Trackerul către a cărui pagină de torrent trimite anunțul: animebytes sau nyaa. Null pentru orice alt anunț",
+  "settings.refReleaseTrackerTorrentId":
+    "Numărul torrentului pe acel tracker, ca text. Null ori de câte ori tracker este null",
   "settings.refReleaseExtra":
     "Atribute de listare specifice indexatorului (valori simple și liste de valori), citibile ca input.release.extra.<key>. Fapte ale listării indexatorului, fixate la preluarea lansării; un obiect gol pentru fișierele scanate, adoptate sau importate înainte de păstrarea instantaneelor de listare, așa că orice căutare input.release.extra.<key> este nedefinită (nu null), iar o comparație precum == null nu se potrivește",
   "settings.refReleaseProtocol":
@@ -8583,6 +8945,9 @@ const ro: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z sau Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Voturi pozitive",
   "settings.ruleTestListingThumbsDown": "Voturi negative",
+  "settings.ruleTestListingInfoHash": "Info hash",
+  "settings.ruleTestListingDetailsUrl": "Link de detalii (AnimeBytes sau Nyaa)",
+  "settings.ruleTestListingTrackerTorrent": "Torrent pe tracker",
   "settings.ruleTestListingPasswordProtected": "Protejat prin parolă",
   "settings.ruleTestListingUnknown": "Necunoscut",
   "settings.ruleTestListingYes": "Da",
@@ -8594,6 +8959,8 @@ const ro: LocaleDictionary = {
     "„Publicat la” trebuie să fie o dată (2024-01-31), o oră RFC 3339 cu secunde și fus orar (2024-01-31T12:00:00Z) sau o dată RFC 2822 (Wed, 31 Jan 2024 12:00:00 +0000).",
   "settings.ruleTestListingVotesInvalid":
     "Voturile trebuie să fie numere întregi, zero sau mai mari.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "Info hash-ul trebuie să aibă 40 de cifre hexazecimale sau 32 de caractere base32.",
   "settings.ruleTestListingExtraInvalid":
     "Atributele suplimentare trebuie să fie un obiect JSON.",
   "settings.ruleTestResultRelease": "Lansare punctată",
@@ -8939,6 +9306,7 @@ const ro: LocaleDictionary = {
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "Audio",
   "settings.overlays.badgeKindEdition": "Ediție",
+  "settings.overlays.badgeKindGenre": "Gen",
   "settings.overlays.badgeKindStatus": "Starea serialului",
   "settings.overlays.badgeKindRatings": "Evaluări",
   "settings.overlays.ratingSources": "Surse",
@@ -9017,6 +9385,24 @@ const ro: LocaleDictionary = {
   "settings.overlays.conditionNever": "Niciodată",
   "settings.overlays.editionValuesHelp":
     "Nume de ediții, separate prin virgulă, de exemplu Director's Cut, Extended. Lăsați „Afișează când” gol pentru a afișa la orice ediție. Ascunderea are prioritate.",
+  "settings.overlays.genreValuesHelp":
+    "Nume de genuri așa cum le afișează Scryer, separate prin virgulă, de exemplu Science Fiction, Comedy. Lăsați „Afișează când” gol pentru a afișa la orice gen. Ascunderea are prioritate.",
+  "settings.overlays.badgeKindContentRating": "Clasificare de vârstă",
+  "settings.overlays.badgeKindNetwork": "Rețea",
+  "settings.overlays.badgeKindStudio": "Studio",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Producție originală de streaming",
+  "settings.overlays.badgeKindAspectRatio": "Raport de aspect",
+  "settings.overlays.badgeKindFrameRate": "Rată de cadre",
+  "settings.overlays.badgeKindBitDepth": "Adâncime de biți",
+  "settings.overlays.conditionFieldOriginalLanguage": "Limba originală",
+  "settings.overlays.conditionFieldCountry": "Țară",
+  "settings.overlays.conditionFieldUserTag": "Etichetă",
+  "settings.overlays.conditionFieldList": "Listă",
+  "settings.overlays.namesValuesHelp":
+    "Nume așa cum le afișează Scryer, separate prin virgulă, de exemplu HBO, A24. Lăsați „Afișează când” gol pentru a afișa la orice valoare. Ascunderea are prioritate.",
+  "settings.overlays.codeValuesHelp":
+    "Coduri din două sau trei litere, separate prin virgulă, de exemplu en, ja. Lăsați „Afișează când” gol pentru a afișa la orice valoare. Ascunderea are prioritate.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Lățime",
@@ -9097,6 +9483,40 @@ const ro: LocaleDictionary = {
   "settings.sub.autoDownload": "Descărcare automată la import",
   "settings.sub.excludeAi": "Exclude subtitrările traduse cu AI",
   "settings.sub.excludeMachine": "Exclude subtitrările traduse automat",
+  "settings.sub.hiExclude": "Exclude pentru persoane cu deficiențe de auz",
+  "settings.sub.hiAccept": "Acceptă pentru persoane cu deficiențe de auz",
+  "settings.sub.hiRequire": "Cere pentru persoane cu deficiențe de auz",
+  "settings.sub.forcedRow": "Forțate",
+  "settings.sub.addForcedRow": "Vreau și forțate",
+  "settings.sub.addFullRow": "Vreau și complete",
+  "settings.sub.profilesTitle": "Profiluri de limbă",
+  "settings.sub.profilesDescription":
+    "Ce limbi de subtitrare vrea fiecare bibliotecă. Bibliotecile fără profil folosesc profilul implicit.",
+  "settings.sub.profileNew": "Profil nou",
+  "settings.sub.profileEdit": "Editează profilul",
+  "settings.sub.profileDefaultBadge": "Implicit",
+  "settings.sub.profileNoLanguages": "Nicio limbă",
+  "settings.sub.libraryProfiles": "Profilurile bibliotecilor",
+  "settings.sub.libraryProfileLabel": "Profil pentru {{library}}",
+  "settings.sub.profileAudioCondition": "Condiție audio",
+  "settings.sub.profileAudioAny": "Întotdeauna",
+  "settings.sub.profileAudioSkip": "Omite când sunetul este în această limbă",
+  "settings.sub.profileAudioOnly": "Doar când sunetul este în această limbă",
+  "settings.sub.profileCutoff": "Prag",
+  "settings.sub.profileCutoffHelp":
+    "Oprește căutarea după ce acesta este găsit.",
+  "settings.sub.profileCutoffNone": "Toate limbile",
+  "settings.sub.profileCutoffAny": "Oricare limbă",
+  "settings.sub.profileSaved": "Profilul {{name}} a fost salvat.",
+  "settings.sub.profileDeleted": "Profilul {{name}} a fost șters.",
+  "settings.sub.profileDeleteConfirm":
+    "Ștergi profilul de subtitrări {{name}}?",
+  "settings.sub.libraryProfileSaved":
+    "Profilul de subtitrări pentru {{library}} a fost actualizat.",
+  "settings.sub.removeLanguageRow": "Elimină acest rând",
+  "settings.sub.countImageSubtitles": "Numără subtitrările imagine încorporate",
+  "settings.sub.countImageSubtitlesHelp":
+    "Pistele PGS și VobSub din video contează ca acea limbă. Dezactivează pentru a descărca totuși o subtitrare text. Pistele de comentariu nu contează niciodată.",
   "settings.sub.syncEnabled": "Corectează automat sincronizarea subtitrărilor",
   "settings.sub.syncEnabledHelp":
     "Folosește analiza audio pentru a corecta decalajul de sincronizare din subtitrările descărcate.",
@@ -9289,6 +9709,14 @@ const ro: LocaleDictionary = {
     "Cererile maxime pe lună trebuie să fie un număr întreg de cel puțin 1 sau gol pentru nicio limită.",
   "form.indexerMaxGrabsPerMonthInvalid":
     "Preluările maxime pe lună trebuie să fie un număr întreg de cel puțin 1 sau gol pentru nicio limită.",
+  "form.indexerMaxRequestsPerDay": "Cereri maxime pe zi",
+  "form.indexerMaxGrabsPerDay": "Preluări maxime pe zi",
+  "form.indexerDailyLimitHelp":
+    "Limitele zilnice numără ziua calendaristică UTC și se resetează în fiecare zi la 00:00 UTC.",
+  "form.indexerMaxRequestsPerDayInvalid":
+    "Cererile maxime pe zi trebuie să fie un număr întreg de cel puțin 1 sau gol pentru nicio limită.",
+  "form.indexerMaxGrabsPerDayInvalid":
+    "Preluările maxime pe zi trebuie să fie un număr întreg de cel puțin 1 sau gol pentru nicio limită.",
   "form.providerTypePlaceholder": "Tipul furnizorului",
   "form.subtitleProviderValidation":
     "Numele și tipul furnizorului sunt obligatorii.",
@@ -9325,7 +9753,7 @@ const ro: LocaleDictionary = {
     "Toate nivelurile de calitate cunoscute sunt selectate.",
   "qualityProfile.archivalQuality": "Calitate de arhivă",
   "qualityProfile.archivalQualityInfo":
-    "Nivelul de calitate de păstrat pe termen lung. Scryer poate descărca mai întâi o calitate mai mare dacă nu există încă una de arhivă, apoi o înlocuiește mai târziu când găsește lansarea de calitate de arhivă.",
+    "Nivelul de calitate de păstrat pe termen lung.",
   "qualityProfile.qualityTiers": "Niveluri de calitate",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "HDR permis",
@@ -9419,6 +9847,8 @@ const ro: LocaleDictionary = {
   "episode.numberLabel": "Episod",
   "episode.quality": "Calitate",
   "episode.missing": "Lipsă",
+  "episode.airingToday": "Se difuzează azi",
+  "episode.notAired": "Nedifuzat",
   "episode.noBlockedReleases":
     "Nu sunt înregistrate lansări blocate pentru acest episod.",
   "episode.untitledRelease": "Lansare fără titlu",
@@ -9720,6 +10150,7 @@ const ro: LocaleDictionary = {
   "subtitle.blocklisted": "Subtitrarea a fost adăugată în lista de blocare",
   "subtitle.deleted": "Subtitrarea a fost ștearsă",
   "subtitle.onDisk": "Pe disc",
+  "subtitle.adjusted": "Ajustat",
   "subtitle.releaseInfo": "Lansare",
   "subtitle.provider": "Furnizor",
   "subtitle.flags": "Indicatori",
@@ -9749,12 +10180,18 @@ const ro: LocaleDictionary = {
   "settings.monitorSpecialsLabel": "Monitorizează episoadele speciale și OVA",
   "settings.monitorSpecialsDescription":
     "Monitorizează automat episoadele speciale și OVA la adăugarea anime-urilor",
+  "settings.monitorSpecialsSeriesLabel": "Monitorizează episoadele speciale",
+  "settings.monitorSpecialsSeriesDescription":
+    "Monitorizează automat episoadele speciale la adăugarea serialelor",
   "settings.interSeasonMoviesLabel": "Filme între sezoane",
   "settings.interSeasonMoviesDescription":
     "Creează intrări narative pentru filmele canonice dintre sezoane",
   "settings.monitorFillerMoviesLabel": "Monitorizează filmele filler",
   "settings.monitorFillerMoviesDescription":
     "Include în coada de descărcare filmele clasificate ca filler",
+  "settings.afterFileDelete": "După ștergerea unui fișier",
+  "settings.afterFileDeleteStopMonitoring": "Oprește monitorizarea",
+  "settings.afterFileDeleteKeepMonitoring": "Continuă monitorizarea",
   "settings.importModeLabel": "Mod de import",
   "settings.importModeDescription":
     "Alegeți dacă Scryer păstrează fișierul din partea de descărcare sau îl elimină după un import verificat în bibliotecă.",
@@ -9823,6 +10260,44 @@ const ro: LocaleDictionary = {
   "status.mediaFileDeleteQueued":
     "Ștergerea fișierului media a fost pusă în coadă",
   "status.mediaFileDeleted": "Fișierul media a fost șters",
+  "libraryFiles.manage": "Gestionează fișierele",
+  "libraryFiles.openTitle": "Deschide titlul",
+  "libraryFiles.allSeasons": "Toate sezoanele",
+  "libraryFiles.unassignedOnly": "Doar neatribuite",
+  "libraryFiles.noMatches": "Niciun fișier nu corespunde acestor filtre.",
+  "libraryFiles.clearFilters": "Șterge filtrele",
+  "libraryFiles.selectPage": "Selectează toate fișierele de pe această pagină",
+  "libraryFiles.deleteFiles": "Șterge fișierele",
+  "libraryFiles.deleteRecycleHint":
+    "Ștergerea mută fișierele în coșul de reciclare, de unde pot fi restaurate. Fișierele lor .nfo și de subtitrare rămân pe loc.",
+  "libraryFiles.excludedCount": "Nu se șterg: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Acest fișier este folosit în comun cu un film asociat al altui titlu.",
+  "libraryFiles.excluded.preview":
+    "Ștergerea acestui fișier nu a putut fi verificată.",
+  "libraryFiles.excluded.folderUnknown": "Folderul titlului nu este cunoscut.",
+  "libraryFiles.excluded.outsideFolder":
+    "Fișierul sau una dintre subtitrările sale se află în afara folderului titlului.",
+  "libraryFiles.excluded.outsideRoots":
+    "Fișierul sau folderul titlului său nu se află în interiorul unei rădăcini de bibliotecă.",
+  "libraryFiles.excluded.rootUnavailable":
+    "Rădăcina bibliotecii care conține acest fișier nu este disponibilă.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "Coșul de reciclare este dezactivat pentru rădăcina bibliotecii acestui fișier.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Alegeți un titlu înainte de a alege un sezon.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "Un filtru are prea multe valori selectate.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Selectați cel puțin un fișier.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Sunt selectate prea multe fișiere pentru o singură ștergere.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "Toate fișierele selectate trebuie să fie de același tip media.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Niciunul dintre fișierele selectate nu poate fi șters.",
+  "status.mediaFilesDeleteQueued":
+    "Ștergere pusă în coadă pentru fișiere: {{count}}",
+  "status.mediaFilesDeleted": "Fișiere șterse: {{count}}",
   "status.queuedLatest":
     "Cea mai recentă lansare pentru {{name}} a fost pusă în coadă",
   "status.nothingFound": "Nu au fost găsite rezultate.",
@@ -10023,6 +10498,14 @@ const ro: LocaleDictionary = {
     "Un administrator a oprit acest tip media pentru toată lumea.",
   "profile.facetVisibilitySaved":
     "Preferința pentru tipurile media a fost salvată.",
+  "profile.discoveryShowAdult":
+    "Afișează titlurile pentru adulți în descoperire și în căutare",
+  "profile.discoveryShowAdultDescription":
+    "Titlurile pentru adulți nu apar în descoperire, în sugestii și în căutarea de titluri până când nu activați această opțiune. Titlurile pe care le aveți deja nu sunt afectate.",
+  "profile.discoveryShowAdultNotAllowed":
+    "Un administrator nu a permis conținutul pentru adulți pe această instanță.",
+  "profile.discoveryShowAdultSaved":
+    "Preferința pentru titlurile pentru adulți a fost salvată.",
   "profile.appearanceDescription":
     "Personalizați aspectul Scryer pentru contul dvs.",
   "profile.highlightColor": "Culoare de evidențiere",
@@ -10152,6 +10635,9 @@ const ro: LocaleDictionary = {
   "nav.requests": "Cereri",
   "requests.empty": "Nicio cerere în așteptare pentru acest filtru.",
   "requests.emptyMine": "Nicio cerere pentru acest filtru.",
+  "requests.requesterPreflightDeny": "Această cerere ar fi refuzată.",
+  "requests.requesterEmpty":
+    "Nu ai cerut nimic încă. Găsește ceva ce vrei să urmărești și cere-l.",
   "requests.mode.admin": "Coadă",
   "requests.mode.mine": "Ale mele",
   "requests.approve": "Aprobă",
@@ -10250,6 +10736,28 @@ const ro: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "Îmbunătățire respinsă",
   "wanted.decision.pendingDelay": "Întârziere în așteptare",
   "wanted.decision.alreadyActive": "Deja activ",
+  "wanted.decision.parseAmbiguous": "Nume de lansare ambiguu",
+  "wanted.decision.parseUnparseable": "Numele lansării nu a fost recunoscut",
+  "wanted.decision.numberingPackUnresolved":
+    "Episoadele din pachet sunt neclare",
+  "wanted.decision.episodeNotMonitored": "Episod nemonitorizat",
+  "wanted.decision.acquisitionPaused": "Obținere în pauză",
+  "wanted.decision.acquisitionStateUnavailable":
+    "Starea obținerii nu a putut fi verificată",
+  "wanted.decision.negativeScore": "Punctaj negativ",
+  "wanted.decision.cutoffReached": "Prag atins",
+  "wanted.decision.properForOldFile":
+    "Fișierul existent este prea vechi pentru un PROPER",
+  "wanted.decision.queuedBetterOrEqual":
+    "Se descarcă o lansare egală sau mai bună",
+  "wanted.decision.protocolDisabled":
+    "Protocol dezactivat de profilul de întârziere",
+  "wanted.decision.downloadSourceGone": "Nu mai există pe indexator",
+  "wanted.decision.repackGroupMismatch": "REPACK de la alt grup",
+  "wanted.decision.movieAvailabilityBlocked":
+    "Se așteaptă disponibilitatea filmului",
+  "wanted.decision.subtitlesOnly": "Doar subtitrări, fără video",
+  "wanted.decision.animeNumberingAmbiguous": "Numerotare ambiguă a episoadelor",
   "wanted.decision.queuedItemBlocksUpgrade": "Se așteaptă descărcarea curentă",
   "wanted.decision.acceptInitial": "Acceptare inițială",
   "wanted.decision.acceptUpgrade": "Acceptare îmbunătățire",
@@ -10418,6 +10926,12 @@ const ro: LocaleDictionary = {
   "pending.colDelayUntil": "Disponibil",
   "pending.colReason": "Motiv",
   "pending.colRole": "Rol",
+  "pending.reason.pendingDelay": "Reținută de un profil de întârziere",
+  "pending.reason.minimumAge": "Sub vechimea minimă pentru Usenet",
+  "pending.reason.releaseAgeUnknown": "Vechimea lansării este necunoscută",
+  "pending.reason.downloadClientUnavailable":
+    "Niciun client de descărcare disponibil",
+  "pending.reason.ambiguousIdentity": "Potrivire neclară, necesită verificare",
   "pending.role.primary": "Principal",
   "pending.role.fallback": "Rezervă",
   "pending.status.needsReview": "Necesită revizuire",
@@ -10443,6 +10957,22 @@ const ro: LocaleDictionary = {
   "setup.appearanceTitle": "Alegeți aspectul",
   "setup.appearanceDescription":
     "Alegeți un stil și culori pentru contul dvs. Le puteți schimba oricând din profilul dvs.",
+  "setup.stepVisibility": "Ce vezi",
+  "setup.visibilityTitle": "Alege ce vezi",
+  "setup.visibilityNote":
+    "Tot ce dezactivați aici poate fi activat mai târziu în Setări.",
+  "setup.visibilitySubtitles":
+    "Găsește și descarcă subtitrări în limbile pe care le alegeți.",
+  "setup.visibilityOverlays":
+    "Adaugă insigne, precum rezoluția și sunetul, pe afișele din serverul media.",
+  "setup.visibilityTranscoding":
+    "Convertește fișierele în formate și dimensiuni pe care dispozitivele dvs. le pot reda.",
+  "setup.visibilityPostProcessing":
+    "Rulează propriile scripturi după importarea unei descărcări.",
+  "setup.visibilityLists":
+    "Urmărește liste și clasamente publice și le adaugă automat titlurile.",
+  "setup.visibilityProxies":
+    "Trimite traficul indexerelor și al descărcărilor prin proxy-urile pe care le configurați.",
   "setup.stepPrivacy": "Confidențialitate",
   "setup.privacyTitle": "Confidențialitatea dvs.",
   "setup.privacyDescription":
@@ -10451,7 +10981,7 @@ const ro: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Trimite doar ID-uri de metadate (TMDB, TVDB, AniDB și altele similare) pentru titlurile din bibliotecile dvs. către gateway-ul de metadate Scryer, astfel încât Descoperirea să poată recomanda titluri asemănătoare cu cele pe care le aveți.",
   "setup.privacyDiscoveryIsNot":
-    "Datele sunt procesate anonim și nu sunt păstrate. Gateway-ul le reține doar cât timp vă pregătește recomandările, apoi le șterge. Nu includ niciodată informații de identificare personală.",
+    "Datele de vizionare NU sunt trimise la gateway: ceea ce vizionați dvs. și utilizatorii rămâne pe serverul dvs. Datele bibliotecii sunt procesate anonim și nu sunt păstrate. Gateway-ul le reține doar cât timp vă pregătește recomandările, apoi le șterge. Nu includ niciodată informații de identificare personală.",
   "setup.privacySrrdbIs":
     "Când o descărcare din SABnzbd sau NZBGet are nume de fișiere obfuscate, Scryer trimite suma de control și dimensiunea fiecărui fișier video către srrdb.com pentru a-i afla numele real.",
   "setup.privacySrrdbIsNot":
@@ -10569,7 +11099,7 @@ const ro: LocaleDictionary = {
   "setup.addMediaFolder": "Adaugă un folder",
   "setup.removeMediaFolder": "Elimină folderul",
   "setup.mediaPathsNoneChosen":
-    "Niciun folder ales, așa că această bibliotecă își păstrează folderele pe care le are.",
+    "Niciun folder ales, așa că această bibliotecă rămâne așa cum este.",
   "setup.mediaPathNotReachable": "Încă inaccesibil",
   "setup.mediaPathsNotReachableWarning":
     "Unele căi media nu sunt încă accesibile. Au fost salvate și pot fi schimbate ulterior în Setări.",
@@ -10593,6 +11123,7 @@ const ro: LocaleDictionary = {
   "setup.summaryMediaPaths": "Căi media",
   "setup.summaryDownloadClient": "Client de descărcare",
   "setup.summaryIndexer": "Indexator",
+  "setup.summarySkipped": "Omis",
   "setup.next": "Următorul",
   "setup.back": "Înapoi",
   "setup.finish": "Finalizează configurarea",
@@ -10655,6 +11186,9 @@ const ro: LocaleDictionary = {
   "setup.instanceName": "Numele instanței",
   "setup.unnamedInstance": "Instanță fără nume",
   "setup.removeInstance": "Elimină instanța",
+  "setup.prowlarrDiscoveryFailed":
+    "Descoperirea indexatorilor Prowlarr a eșuat.",
+  "setup.importInstanceUrl": "URL",
   "setup.testing": "Se testează…",
   "setup.couldntConnect": "Nu s-a putut conecta",
   "setup.enterUrlAndKey": "Introdu URL-ul și cheia API pentru verificare",
@@ -12529,6 +13063,13 @@ const ro: LocaleDictionary = {
   "requests.decisionOutcomeManualReview": "Trimisă la revizuire",
   "requests.decisionOutcomeDeny": "Respinsă de regulă",
   "requests.denyReason": "Respinsă pentru că: {{reasons}}",
+  "requests.heldReason.titleDetails": "detaliile titlului nu sunt disponibile",
+  "requests.heldReason.notCollected": "încă necolectat pentru acest titlu",
+  "requests.heldReason.libraryRecords":
+    "datele bibliotecii nu sunt disponibile",
+  "requests.heldReason.watchlist": "lista de vizionare nu este actualizată",
+  "requests.heldReason.lists": "listele nu sunt disponibile",
+  "requests.heldReason.storage": "spațiul liber este necunoscut",
   "requests.policyTagsLabel": "Ar fi etichetată",
   "requests.voteApprove": "aprobare",
   "requests.voteDeny": "respingere",
@@ -13299,6 +13840,8 @@ const ro: LocaleDictionary = {
     "Acea cale este deja configurată ca rădăcină a altei biblioteci.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Acea cale se suprapune cu coșul de reciclare personalizat: nu trebuie nici să conțină coșul de reciclare, nici să se afle în el.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Un titlu dintr-una dintre aceste rădăcini are un tip media pe care această versiune de Scryer nu îl poate citi, așa că rădăcina nu poate fi schimbată.",
   "rootChange.refusal.root_change_mode_not_supported":
     "O schimbare de rădăcină mută întotdeauna fișierele; „fișierele sunt deja acolo” nu este oferit aici.",
   "rootChange.refusal.root_consolidation_path_not_absolute":
@@ -14696,6 +15239,8 @@ const ro: LocaleDictionary = {
   "uiText.line": "Linie",
   "uiText.streamLive": "În direct",
   "uiText.streamDisconnected": "Deconectat",
+  "uiText.liveTailNotice":
+    "Modul în direct afișează ultimele {{shown}} linii din {{buffered}} intrări în buffer. Întrerupe sau filtrează pentru a vedea mai mult istoric.",
   "uiText.shown": "afișate ·",
   "uiText.matching": "potrivite",
   "uiText.noLogsAvailableYet": "Încă nu există jurnale disponibile.",
@@ -14800,11 +15345,13 @@ const ro: LocaleDictionary = {
   "calendar.type.anime": "Anime",
   "calendar.type.movie": "Film",
   "calendar.type.series": "Serial",
+  "calendar.notReleased": "Nelansat",
   "calendar.seasonEpisode": "Sezonul {{season}}, episodul {{episode}}",
   "calendar.episode": "Episodul {{episode}}",
   "calendar.library": "Bibliotecă: {{library}}",
   "calendar.typeLabel": "Tip: {{type}}",
   "calendar.notMonitored": "(Nemonitorizat)",
+  "calendar.watchOptionsFor": "Opțiuni de vizionare pentru {{title}}",
   "calendar.dateAtTime": "{{date}} la {{time}}",
   "oauth.ui.OAuth_application_updated": "Aplicația OAuth a fost actualizată.",
   "oauth.ui.OAuth_application_created": "Aplicația OAuth a fost creată.",
@@ -15036,27 +15583,20 @@ const ro: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Rulează un script definit de utilizator după propriul program.",
   "jobs.builtinText.Manual_only": "Doar manual",
-  "jobs.builtinText.Every_2_hours": "La fiecare 2 ore",
-  "jobs.builtinText.Every_6_hours": "La fiecare 6 ore",
-  "jobs.builtinText.Every_8_hours": "La fiecare 8 ore",
-  "jobs.builtinText.Every_12_hours": "La fiecare 12 ore",
-  "jobs.builtinText.Every_24_hours": "La fiecare 24 de ore",
-  "jobs.builtinText.Every_15_minutes": "La fiecare 15 minute",
-  "jobs.builtinText.Every_hour": "În fiecare oră",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Zilnic, la ora locală configurată",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Evaluator dinamic al descoperirii, cu rulare zilnică de rezervă",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "La fiecare 30 de minute, 02:00–06:00, ora locală a gazdei",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, {{start}}–{{end}}, ora locală a gazdei",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Reevaluat în timpul sincronizării RSS",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Ritm stabilit de planificator per indexator (țintă de 15 minute)",
+  "jobs.scheduleText.indexerPaced":
+    "Ritm stabilit de planificator per indexator (țintă de {{minutes}} minute)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Conform intervalului din setările de subtitrări",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "Conform setărilor de sincronizare a suprapunerilor, 03:00–09:00, ora locală a gazdei",
+  "jobs.scheduleText.overlaySettings":
+    "Conform setărilor de sincronizare a suprapunerilor, {{start}}–{{end}}, ora locală a gazdei",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Codifică imaginile în așteptare. „Rulează acum” ignoră fereastra nocturnă. Se așteaptă imagini în așteptare.",
   "providerConfig.Known_provider": "Furnizor cunoscut",
@@ -15125,6 +15665,7 @@ const ro: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Gestionarea subtitrărilor",
   "permissions.selectAll": "Selectează tot",
   "permissions.unselectAll": "Deselectează tot",
+  "permissions.includedBy": "Inclus în: {{permission}}",
   "permissions.facet.MOVIE": "Film",
   "permissions.facet.SERIES": "Serial",
   "permissions.facet.ANIME": "Anime",
@@ -15148,6 +15689,10 @@ const ro: LocaleDictionary = {
     "Codifică imaginile în așteptare. „Rulează acum” ignoră fereastra nocturnă. Se așteaptă fereastra nocturnă.",
   "jobs.artworkWait.scan":
     "Codifică imaginile în așteptare. „Rulează acum” ignoră fereastra nocturnă. Se așteaptă scanările bibliotecii.",
+  "jobs.artworkWait.retry":
+    "Codifică imaginile în așteptare. „Rulează acum” ignoră fereastra nocturnă. Se așteaptă un minut pentru reîncercare după o eroare a sarcinii.",
+  "jobs.artworkWait.repeatedErrors":
+    "Codifică imaginile în așteptare. „Rulează acum” ignoră fereastra nocturnă. Se așteaptă următoarea fereastră sau imagini noi după erori repetate ale sarcinii.",
   "auth.mfaVerify": "Verifică",
   "auth.mfaVerifying": "Se verifică",
   "oauth.authorizeClient": "Autorizează {{name}}",
@@ -15297,15 +15842,21 @@ const ro: LocaleDictionary = {
   "tours.onboarding.welcome.title": "Bun venit în Scryer",
   "tours.onboarding.welcome.body":
     "Scryer găsește, descarcă și organizează filmele, serialele și anime-urile dvs. Iată un scurt tur; îl puteți omite oricând.",
+  "tours.onboarding.welcome.requesterBody":
+    "Găsește ceva de urmărit și cere-l. Iată un tur rapid; îl poți sări oricând.",
   "tours.onboarding.search.title": "Caută orice",
   "tours.onboarding.search.body":
     "Găsiți un titlu, o setare sau o acțiune de oriunde. Apăsați ⌘K sau Ctrl+K pentru a deschide căutarea de la tastatură.",
+  "tours.onboarding.search.requesterBody":
+    "Găsește un titlu de oriunde și cere-l. Apasă ⌘K sau Ctrl+K pentru a deschide căutarea de la tastatură.",
   "tours.onboarding.libraries.title": "Bibliotecile dvs.",
   "tours.onboarding.libraries.body":
     "Filmele, serialele și anime-urile au fiecare câte o bibliotecă: ce aveți, ce lipsește și ce este pe drum.",
   "tours.onboarding.discover.title": "Descoperă și cere",
   "tours.onboarding.discover.body":
     "Răsfoiți sugestii bazate pe bibliotecile dvs., cereți un titlu și urmăriți fiecare cerere în Cereri.",
+  "tours.onboarding.discover.requesterBody":
+    "Răsfoiește sugestiile, cere un titlu și urmărește fiecare cerere în Cererile mele.",
   "tours.onboarding.lists.title": "Liste",
   "tours.onboarding.lists.body":
     "Urmăriți liste de la furnizori precum Trakt sau lista de urmărit Plex. Scryer le ține sincronizate și le adaugă sau cere titlurile pentru dvs.",
@@ -15660,7 +16211,7 @@ const ro: LocaleDictionary = {
   "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
     "Singurele titluri lungi de pe acest disc se opresc pe o imagine statică sau așteaptă o acțiune.",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
-    "Acest disc nu este Blu-ray. Doar discurile Blu-ray pot fi transformate într-un fișier film.",
+    "Acest disc nu este nici Blu-ray, nici DVD. Doar discurile Blu-ray și DVD pot fi transformate într-un fișier film.",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "Discul este transformat într-un fișier film. Importul continuă când se termină.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
@@ -15675,6 +16226,10 @@ const ro: LocaleDictionary = {
     "Filmul acestui disc are Dolby Vision, dar Scryer nu poate stabili ce flux îl conține, așa că discul nu a fost copiat. Revizuiește-l în Import manual.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "Filmul de pe acest disc are Dolby Vision, iar profilul de transcodare al titlului l-ar pierde: convertește doar sunetul sau codifică video-ul cu setări care nu pot păstra Dolby Vision. Alege un profil de transcodare care codifică AV1 pe 10 biți cu SVT-AV1 sau libaom ori HEVC pe 10 biți cu x265, ori unul care doar copiază, sau revizuiește-l în importul manual.",
+  "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE":
+    "Numărul fișierului indică un episod, dar numele său conține titlul altui episod al acestui serial. Atribuie episodul corect în importul manual.",
+  "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
+    "Folderul de destinație s-a schimbat în timp ce fișierul era plasat, așa că fișierul nu a fost adăugat în bibliotecă. Importul se reîncearcă.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Acest titlu nu are acel profil de calitate sau acesta este dezactivat pentru acest titlu.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
@@ -15811,6 +16366,8 @@ const ro: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Alegerea profilului de calitate nu a putut fi salvată.",
   "qualityProfiles.title.useLibrary": "Folosește setarea bibliotecii",
+  "rename.blocked.episodeTypeUnknown":
+    "Acest fișier conține un episod de un tip pe care această versiune de Scryer nu îl cunoaște, așa că își păstrează numele actual.",
   "rename.blocked.qualityProfileNamesUnavailable":
     "Numele profilurilor de calitate ale acestui titlu nu au putut fi citite, așa că fișierele sale își păstrează numele actuale.",
   "settings.renameFunctionQualityProfileTitle": "Profil de calitate",
@@ -15839,6 +16396,11 @@ const ro: LocaleDictionary = {
   "transcoding.localWorker.heading": "Lucrătorul acestui calculator",
   "transcoding.localWorker.notStarted": "Încă nepornit",
   "transcoding.localWorker.restartingAt": "Pornește din nou la {{time}}.",
+  "transcoding.localWorker.restart": "Repornește lucrătorul",
+  "transcoding.localWorker.restartStarted": "Lucrătorul repornește.",
+  "transcoding.localWorker.restartConfirmTitle": "Reporniți lucrătorul?",
+  "transcoding.localWorker.restartConfirm":
+    "Lucrează la o sarcină. Sarcina revine în coadă și o ia de la început.",
   "transcoding.localWorker.exit.ended": "S-a oprit.",
   "transcoding.localWorker.exit.usage":
     "S-a oprit: a refuzat argumentele cu care l-a pornit Scryer.",
@@ -15848,10 +16410,17 @@ const ro: LocaleDictionary = {
     "S-a oprit: folderul său de lucru nu a putut fi folosit.",
   "transcoding.localWorker.exit.scratchLocked":
     "S-a oprit: alt proces de lucrător folosește folderul său de lucru.",
+  "transcoding.localWorker.exit.notEnrolled":
+    "S-a oprit: nu este înrolat la Scryer.",
+  "transcoding.localWorker.exit.refused": "S-a oprit: Scryer l-a refuzat.",
+  "transcoding.localWorker.exit.coreNotTrusted":
+    "S-a oprit: a răspuns alt Scryer decât cel la care a fost înrolat.",
   "transcoding.localWorker.exit.failed":
     "S-a oprit după o eroare. Jurnalul Scryer conține detaliile.",
   "transcoding.localWorker.exit.killed":
     "A fost oprit brusc. Jurnalul Scryer conține detaliile.",
+  "transcoding.localWorker.exit.linkTimeout":
+    "Scryer l-a oprit: nu a răspuns la timp pe legătura sa.",
   "transcoding.localWorker.exit.startFailed":
     "Nu a putut fi pornit. Jurnalul Scryer conține detaliile.",
   "transcoding.managedFfmpeg.title": "ffmpeg-ul Scryer",
@@ -15868,6 +16437,8 @@ const ro: LocaleDictionary = {
   "transcoding.managedFfmpeg.check": "Caută actualizări",
   "transcoding.managedFfmpeg.install": "Instalează ffmpeg {{version}}",
   "transcoding.managedFfmpeg.update": "Actualizează la {{version}}",
+  "transcoding.managedFfmpeg.outdated":
+    "ffmpeg-ul Scryer {{installed}} este prea vechi pentru a citi discuri, a le afișa meniurile sau a face previzualizări. Execută în continuare celelalte transcodări. Actualizează la {{required}} pentru lucrul cu discuri.",
   "transcoding.managedFfmpeg.installStarted":
     "Se instalează ffmpeg-ul Scryer în fundal.",
   "transcoding.managedFfmpeg.updateStarted":
@@ -15930,6 +16501,62 @@ const ro: LocaleDictionary = {
     "ffmpeg-ul Scryer {{version}} a fost descărcat, dar raportează o versiune mai veche decât are nevoie Scryer, așa că nu este folosit. {{kept}} rămâne în uz.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "ffmpeg-ul Scryer nu a putut fi instalat. Jurnalul serverului conține detaliile.",
+  "transcoding.managedWorker.heading": "Worker de transcodare",
+  "transcoding.managedWorker.install": "Instalează workerul {{version}}",
+  "transcoding.managedWorker.installStarted":
+    "Workerul de transcodare se instalează în fundal.",
+  "transcoding.managedWorker.updateStarted":
+    "Workerul de transcodare se actualizează în fundal.",
+  "transcoding.managedWorker.autoUpdateHelp":
+    "Instalează versiunile noi ale workerului de transcodare când sunt publicate. Workerul instalat rămâne în uz până când cel nou este verificat.",
+  "transcoding.managedWorker.binaryMissing":
+    "Workerul acestei versiuni lipsește. Reinstalează-l pentru a transcoda din nou pe această mașină.",
+  "transcoding.managedWorker.waiting":
+    "Sarcinile de transcodare pentru această mașină așteaptă până când workerul este instalat.",
+  "transcoding.managedWorker.unavailable":
+    "Pentru această platformă nu se compilează workerul de transcodare.",
+  "transcoding.managedWorker.outdated":
+    "Workerul {{installed}} este mai vechi decât {{required}}, versiunea de care are nevoie această versiune Scryer, așa că nu este pornit. Instalează {{required}} pentru a transcoda pe acest calculator.",
+  "transcoding.refusal.managedWorkerNotInstalled":
+    "Workerul de transcodare nu este instalat.",
+  "transcoding.refusal.localWorkerSwitchedOff":
+    "Transcodarea pe acest calculator este oprită, deci nu există niciun lucrător de repornit.",
+  "transcoding.refusal.localWorkerNoScratch":
+    "Scryer nu are un folder de lucru pentru transcodare, deci lucrătorul acestui calculator nu poate rula.",
+  "transcoding.refusal.managedWorkerInstallInProgress":
+    "O instalare sau actualizare a workerului de transcodare rulează deja.",
+  "transcoding.refusal.managedWorkerAlreadyInstalled":
+    "Workerul de transcodare este deja instalat. Folosește o actualizare pentru a-l schimba.",
+  "transcoding.refusal.managedWorkerNoUpdate":
+    "Nu se cunoaște nicio versiune mai nouă a workerului de transcodare.",
+  "transcoding.refusal.managedWorkerReleaseUnreachable":
+    "Versiunea workerului de transcodare nu a putut fi descărcată. Încearcă din nou mai târziu.",
+  "transcoding.refusal.managedWorkerSignatureInvalid":
+    "Semnătura versiunii workerului de transcodare nu a putut fi verificată, deci nu s-a instalat nimic.",
+  "transcoding.refusal.managedWorkerManifestInvalid":
+    "Scryer nu poate citi manifestul versiunii workerului de transcodare, deci nu s-a instalat nimic.",
+  "transcoding.refusal.managedWorkerArchiveMismatch":
+    "Arhiva descărcată a workerului de transcodare nu corespunde versiunii sale, deci nu s-a instalat nimic.",
+  "transcoding.refusal.managedWorkerArchiveUnsafe":
+    "Arhiva workerului de transcodare conține o intrare nesigură, deci nu s-a instalat nimic.",
+  "transcoding.refusal.managedWorkerBinaryMismatch":
+    "Un program din arhiva workerului de transcodare nu corespunde versiunii sale, deci nu s-a instalat nimic.",
+  "transcoding.refusal.managedWorkerWriteFailed":
+    "Workerul de transcodare nu a putut fi salvat pe această mașină.",
+  "transcoding.refusal.managedWorkerVerificationNotCompiled":
+    "Această versiune de Scryer nu poate verifica versiunile workerului de transcodare, deci nu instalează niciuna.",
+  "transcoding.refusal.managedWorkerGlibcTooOld":
+    "Această versiune a workerului de transcodare necesită glibc {{required}} sau mai nou, iar această mașină are glibc {{host}}, deci nu s-a instalat nimic.",
+  "transcoding.refusal.managedWorkerInstallFailed":
+    "Workerul de transcodare nu a putut fi instalat. Jurnalul serverului conține detaliile.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
+    "Workerul de transcodare {{version}} a fost descărcat, dar nu a rulat, deci nu a fost instalat.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
+    "Workerul de transcodare {{version}} a fost descărcat, dar nu a rulat, deci nu este folosit. {{kept}} rămâne în uz.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersion":
+    "Workerul de transcodare {{version}} a fost descărcat, dar raportează altă versiune, deci nu a fost instalat.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersionKept":
+    "Workerul de transcodare {{version}} a fost descărcat, dar raportează altă versiune, deci nu este folosit. {{kept}} rămâne în uz.",
   "transcoding.settings.addWindow": "Adaugă un interval",
   "transcoding.settings.allowedAlways": "Transcodarea poate rula acum.",
   "transcoding.settings.allowedUntil":
@@ -15948,7 +16575,7 @@ const ro: LocaleDictionary = {
   "transcoding.settings.saved": "Setările de transcodare au fost salvate.",
   "transcoding.settings.schedule": "Program",
   "transcoding.settings.scheduleHelp":
-    "Transcodarea rulează doar în aceste intervale, după ora locală a acestei instanțe.",
+    "Transcodarea rulează doar în aceste intervale, după ora locală a acestei instanțe. Un lucrător poate avea propriul program.",
   "transcoding.settings.windowEnd": "Sfârșit",
   "transcoding.settings.windowHelp":
     "Un interval al cărui sfârșit nu este după început trece de miezul nopții; același început și sfârșit înseamnă 24 de ore întregi de la început.",
@@ -15984,12 +16611,12 @@ const ro: LocaleDictionary = {
   "transcoding.profile.kindHelp.ENCODE":
     "Recodifică video, audio sau pe amândouă.",
   "transcoding.profile.kindHelp.REMUX":
-    "Copiază un disc Blu-ray într-un singur fișier MKV. Nimic nu este recodificat, iar celelalte fișiere rămân neatinse.",
+    "Copiază un disc Blu-ray sau DVD într-un singur fișier MKV. Nimic nu este recodificat, iar celelalte fișiere rămân neatinse.",
   "transcoding.profile.videoOffHelp": "Oprit copiază video neschimbat.",
   "transcoding.profile.audioOffHelp":
     "Oprit copiază fiecare pistă audio neschimbată.",
   "transcoding.profile.appliesTo": "Se aplică la",
-  "transcoding.profile.blurayDiscs": "Discuri Blu-ray",
+  "transcoding.profile.blurayDiscs": "Discuri Blu-ray și DVD",
   "transcoding.profile.remuxDiscs": "Copiate într-un singur MKV",
   "transcoding.profile.otherFiles": "Orice alt fișier",
   "transcoding.profile.otherFilesLeft": "Rămâne cum este",
@@ -16135,6 +16762,38 @@ const ro: LocaleDictionary = {
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR păstrat, fără metadatele de mastering",
   "transcoding.record.hdr.TONE_MAPPED": "HDR convertit în SDR",
+  "transcoding.record.fields": "Întrețesere",
+  "transcoding.record.fields.PROGRESSIVE": "Progresiv, lăsat neschimbat",
+  "transcoding.record.fields.SOFT_TELECINE":
+    "Film cu indicatori pulldown, lăsat neschimbat",
+  "transcoding.record.fields.HARD_TELECINE":
+    "Film cu telecine, telecine invers la cadența filmului",
+  "transcoding.record.fields.INTERLACED":
+    "Întrețesut, deîntrețesut la cadența câmpurilor",
+  "transcoding.record.fields.MIXED":
+    "Mixt sau neclar, deîntrețesut la cadența câmpurilor",
+  "transcoding.record.fields.UNKNOWN": "Necunoscut acestei versiuni",
+  "transcoding.record.filmRate.APPLIED":
+    "Film cu indicatori pulldown, setat la cadența filmului",
+  "transcoding.record.filmRate.UNKNOWN":
+    "Film cu indicatori pulldown, rezultat necunoscut acestei versiuni",
+  "transcoding.record.filmRate.KEPT.NO_FIRST_FRAME":
+    "Film cu indicatori pulldown, sincronizarea sursei păstrată: primul cadru nu are marcaj de timp",
+  "transcoding.record.filmRate.KEPT.NO_TIME":
+    "Film cu indicatori pulldown, sincronizarea sursei păstrată: un cadru nu are marcaj de timp",
+  "transcoding.record.filmRate.KEPT.UNEVEN_STEP":
+    "Film cu indicatori pulldown, sincronizarea sursei păstrată: un cadru nu este afișat timp de 2 sau 3 câmpuri",
+  "transcoding.record.filmRate.KEPT.OFF_RATE":
+    "Film cu indicatori pulldown, sincronizarea sursei păstrată: un cadru nu se potrivește cu cadența filmului",
+  "transcoding.record.filmRate.KEPT.UNREAD":
+    "Film cu indicatori pulldown, sincronizarea sursei păstrată: marcajele de timp ale cadrelor nu au putut fi citite",
+  "transcoding.record.filmRate.KEPT.OUT_OF_TIME":
+    "Film cu indicatori pulldown, sincronizarea sursei păstrată: citirea tuturor cadrelor a durat prea mult",
+  "transcoding.record.filmRate.KEPT.COMPARISON":
+    "Film cu indicatori pulldown, sincronizarea sursei păstrată: comparațiile păstrează sincronizarea sursei",
+  "transcoding.record.filmRate.KEPT.UNKNOWN":
+    "Film cu indicatori pulldown, sincronizarea sursei păstrată: motiv necunoscut acestei versiuni",
+  "transcoding.record.filmRate.atFrame": "{{reason}} (cadrul {{frame}})",
   "transcoding.record.bitDepth.SOURCE": "La fel ca sursa",
   "transcoding.record.sourceBitDepth": "Adâncimea de biți a sursei",
   "transcoding.record.bits": "{{count}} de biți",
@@ -16393,6 +17052,8 @@ const ro: LocaleDictionary = {
     "Intervalul {{window}} are o oră de început sau de sfârșit nevalidă.",
   "transcoding.refusal.windowWithoutDays":
     "Intervalul {{window}} nu are nicio zi selectată.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Aici se pot stabili doar intervalele proprii ale unui lucrător.",
   "transcoding.refusal.workerAlreadyRevoked":
     "Acest lucrător este deja revocat.",
   "transcoding.refusal.workerLimitReached":
@@ -16417,6 +17078,10 @@ const ro: LocaleDictionary = {
     "Ceasul lucrătorului diferă de cel al Scryer mai mult decât permite conexiunea.",
   "transcoding.health.sourceGuardUnavailable":
     "Lucrătorul nu a putut securiza modul în care ffmpeg citește fișierele sursă, așa că nu acceptă sarcini.",
+  "transcoding.health.probing":
+    "Lucrătorul pornește și încă își testează dosarul de lucru și ffmpeg. Va primi sarcini după încheierea testelor.",
+  "transcoding.health.paused":
+    "Lucrătorul este în pauză pe mașina lui. Nu va primi sarcini noi până când nu este reluat acolo.",
   "transcoding.health.ffmpegTooOld":
     "ffmpeg-ul lucrătorului {{release}} este mai vechi decât {{minimum}}, cea mai veche versiune folosită de Scryer, așa că nu primește sarcini.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16439,8 +17104,14 @@ const ro: LocaleDictionary = {
   "transcoding.workers.holdsJob": "Reține o sarcină",
   "transcoding.workers.tokenExpires": "Tokenul expiră {{time}}",
   "transcoding.workers.lastSeen": "Văzut ultima dată {{time}}",
+  "transcoding.workers.lastSeenLabel": "Văzut ultima dată",
+  "transcoding.workers.linkProtocol": "Protocolul legăturii",
+  "transcoding.workers.health": "Stare",
+  "transcoding.workers.healthOk": "Nicio problemă raportată",
+  "transcoding.workers.lastExit": "Ultima oprire",
   "transcoding.workers.busy": "Codifică",
   "transcoding.workers.idle": "Inactiv",
+  "transcoding.workers.startingUp": "Pornește",
   "transcoding.workers.takesNoJobs": "Nu primește sarcini",
   "transcoding.workers.rename": "Redenumește",
   "transcoding.workers.revoke": "Revocă",
@@ -16465,6 +17136,7 @@ const ro: LocaleDictionary = {
   "transcoding.workers.memory": "Memorie",
   "transcoding.workers.scratch": "Spațiu de lucru",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} liber din {{total}}",
+  "transcoding.workers.scratchKept": "{{kept}} păstrați din citiri de discuri",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "Negăsit",
   "transcoding.workers.ffmpegNoRelease": "Fără număr de versiune",
@@ -16473,6 +17145,11 @@ const ro: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.PATH": "Găsit în calea sistemului",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Versiunea Jellyfin",
   "transcoding.workers.ffmpegSource.UNKNOWN": "Sursă necunoscută",
+  "transcoding.workers.ffmpegBuild.CURRENT": "Versiunea Scryer",
+  "transcoding.workers.ffmpegBuild.OUTDATED":
+    "Versiunea Scryer, prea veche pentru discuri și meniuri",
+  "transcoding.workers.ffmpegBuild.OUTSIDE":
+    "Versiune externă, fără discuri sau meniuri",
   "transcoding.workers.encoders": "Codificatoare",
   "transcoding.workers.hardwareEncoders": "Codificatoare hardware",
   "transcoding.workers.standing.behind": "Actualizare disponibilă: {{version}}",
@@ -16644,7 +17321,7 @@ const ro: LocaleDictionary = {
   "transcoding.refusal.sshHostProxyDisabled":
     "Activați proxy-ul înainte de a activa această gazdă.",
   "transcoding.refusal.sshHostFfmpegPathInvalid":
-    "Introduceți un nume de program, cum ar fi ffmpeg, sau o cale completă. Lungime maximă (caractere): {{max}}.",
+    "Introduceți o cale completă sau lăsați gol pentru ffmpeg-ul livrat cu lucrătorul. Lungime maximă (caractere): {{max}}.",
   "transcoding.refusal.sshHostScratchDirRequired":
     "Introduceți un folder de pe gazdă pentru rezultatul codificării.",
   "transcoding.refusal.sshHostScratchDirInvalid":
@@ -16659,6 +17336,8 @@ const ro: LocaleDictionary = {
     "Lucrătorul folosește o versiune de legătură pe care acest Scryer nu o acceptă. Instalați un scryer-transcode-worker potrivit.",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "Stabilirea legăturii cu lucrătorul a eșuat.",
+  "transcoding.refusal.startedWorkerLinkTimeout":
+    "Lucrătorul nu a răspuns la timp pe legătura sa.",
   "transcoding.refusal.startedWorkerNotFound":
     "Scryer nu rulează acest lucrător.",
   "transcoding.refusal.sshWorkerStreamsMissing":
@@ -16675,6 +17354,11 @@ const ro: LocaleDictionary = {
     "Lucrătorul nu a putut folosi folderul de lucru.",
   "transcoding.refusal.sshWorkerScratchLocked":
     "Alt lucrător folosește folderul de lucru.",
+  "transcoding.refusal.sshWorkerNotEnrolled":
+    "Lucrătorul nu este înrolat la Scryer.",
+  "transcoding.refusal.sshWorkerRefused": "Scryer a refuzat lucrătorul.",
+  "transcoding.refusal.sshWorkerCoreNotTrusted":
+    "A răspuns alt Scryer decât cel la care a fost înrolat lucrătorul.",
   "transcoding.refusal.sshWorkerStreamNotClean":
     "Ceva de pe gazdă a afișat text înainte de pornirea lucrătorului, de obicei un fișier de pornire al shell-ului. Faceți-l să nu afișeze nimic când nu există un terminal.",
   "transcoding.refusal.sshWorkerFailed": "Lucrătorul s-a încheiat cu o eroare.",
@@ -16711,6 +17395,17 @@ const ro: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Cale în Scryer",
   "transcoding.mappings.hostPath": "Cale pe această mașină",
   "transcoding.mappings.path": "Cale",
+  "transcoding.workerSchedule.title": "Program pentru {{name}}",
+  "transcoding.workerSchedule.help":
+    "Când poate acest lucrător să ruleze codificări. Întreruperea transcodării oprește în continuare toți lucrătorii, iar citirile de discuri rulează oricând.",
+  "transcoding.workerSchedule.followInstance": "Urmează programul instanței",
+  "transcoding.workerSchedule.ownWindows": "Intervale proprii",
+  "transcoding.workerSchedule.always": "Permis întotdeauna",
+  "transcoding.workerSchedule.noWindows":
+    "Niciun interval încă: adaugă cel puțin unul.",
+  "transcoding.workerSchedule.outside": "Acum în afara programului său",
+  "transcoding.workerSchedule.outsideUntil":
+    "În afara programului său până la {{time}}",
   "transcoding.threads.open": "Fire CPU",
   "transcoding.threads.openCount": "Fire CPU: {{count}}",
   "transcoding.threads.title": "Fire CPU pentru {{name}}",
@@ -16754,10 +17449,10 @@ const ro: LocaleDictionary = {
     "Sunt listate doar proxy-urile de tunel SSH.",
   "transcoding.sshHosts.ffmpegPath": "Cale ffmpeg",
   "transcoding.sshHosts.ffmpegPathHelp":
-    "Un nume de program din PATH-ul gazdei sau o cale completă. Lăsați gol pentru ffmpeg.",
+    "Lăsați gol pentru ffmpeg-ul livrat cu lucrătorul. Orice alt ffmpeg are nevoie de o cale completă, nu este acceptat și nu lucrează cu discuri sau meniuri.",
   "transcoding.sshHosts.workerPath": "Calea lucrătorului",
   "transcoding.sshHosts.workerPathHelp":
-    "Calea completă către executabilul scryer-transcode-worker pe gazdă, de exemplu /usr/local/bin/scryer-transcode-worker.",
+    "Calea completă către executabilul scryer-transcode-worker pe gazdă, de exemplu /opt/scryer-transcode/scryer-transcode-worker. Păstrați lângă el restul arhivei versiunii, inclusiv folderul ffmpeg.",
   "transcoding.sshHosts.scratchDir": "Folder de lucru",
   "transcoding.sshHosts.scratchDirHelp":
     "Un folder de pe gazdă în care codificările își scriu rezultatul.",
@@ -16801,6 +17496,1184 @@ const ro: LocaleDictionary = {
     "Serverul de imagini nu mai oferă această imagine. Alege alta.",
   "titleArtwork.refusal.fetchFailed":
     "Imaginea nu a putut fi descărcată acum. Nu s-a schimbat nimic; încearcă din nou în curând.",
+  "wanted.tabSubtitles": "Subtitrări",
+  "subtitleMissing.noItems":
+    "Niciunui fișier monitorizat nu îi lipsește o subtitrare dorită.",
+  "subtitleMissing.loadFailed":
+    "Fișierele fără subtitrări nu au putut fi încărcate.",
+  "subtitleMissing.totalCount": "Fișiere fără subtitrări: {{count}}",
+  "subtitleMissing.searchSelected": "Caută selecția ({{count}})",
+  "subtitleMissing.searchAll": "Caută tot",
+  "subtitleMissing.searchAllHint":
+    "Caută în fundal primele 1000 de fișiere din această listă.",
+  "subtitleMissing.selectPage":
+    "Selectează toate fișierele de pe această pagină",
+  "subtitleMissing.selectFile": "Selectează {{name}}",
+  "subtitleMissing.columnFile": "Fișier",
+  "subtitleMissing.columnMissing": "Limbi lipsă",
+  "subtitleMissing.stateSearchDue": "Căutare programată",
+  "subtitleMissing.stateNothingFound":
+    "Nimic găsit încă; se caută din nou {{time}}",
+  "subtitleMissing.selectionInvalid":
+    "Selectează între unul și 1000 de fișiere din această listă.",
+  "subtitleMissing.alreadyRunning": "O căutare de subtitrări rulează deja.",
+  "subtitle.titleProfileHeading": "Profil de subtitrări",
+  "subtitle.titleProfileHelp":
+    "Limbile de subtitrare căutate pentru acest titlu.",
+  "subtitle.titleProfileFromLibrary": "Profilul bibliotecii",
+  "subtitle.titleProfileFromLibraryNamed": "Profilul bibliotecii ({{name}})",
+  "subtitle.titleProfileSaveFailed":
+    "Profilul de subtitrări nu a putut fi schimbat.",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID":
+    "Această listă nu mai este actuală. Reîncarc-o.",
+  "settings.sub.upgradeEnabled":
+    "Îmbunătățește subtitrările fără potrivire completă",
+  "settings.sub.upgradeEnabledHelp":
+    "La fiecare 12 ore caută din nou o subtitrare mai bună pentru cele alese de Scryer fără potrivire completă și o înlocuiește doar cu una clar mai bună. Fișierul vechi merge în coșul de reciclare; cu coșul dezactivat nu se înlocuiește nimic. Subtitrările alese, importate sau editate de tine nu sunt atinse niciodată.",
+  "settings.sub.upgradeWindowDays": "Caută îmbunătățiri timp de (zile)",
+  "settings.recycleBinReasonSubtitleUpgrade": "Îmbunătățire subtitrare",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE":
+    "Perioada de îmbunătățire a subtitrărilor trebuie să fie între 1 și 30 de zile.",
+  "subtitle.tools.upload": "Încarcă subtitrarea",
+  "subtitle.tools.uploadHint":
+    "Subtitrarea este salvată lângă videoclip cu numele de subtitrare al Scryer. O subtitrare existentă nu este înlocuită niciodată.",
+  "subtitle.tools.file": "Fișier de subtitrare",
+  "subtitle.tools.language": "Cod de limbă",
+  "subtitle.tools.uploaded": "Subtitrare încărcată.",
+  "subtitle.tools.open": "Instrumente pentru subtitrări",
+  "subtitle.tools.view": "Vizualizare",
+  "subtitle.tools.shift": "Decalare",
+  "subtitle.tools.resync": "Resincronizare",
+  "subtitle.tools.offsetMs": "Decalaj în milisecunde",
+  "subtitle.tools.previewOnly":
+    "Doar previzualizare. Fișierul de pe disc nu este modificat.",
+  "subtitle.tools.runPreview": "Previzualizare",
+  "subtitle.tools.truncated": "Se afișează doar începutul subtitrării.",
+  "subtitle.tools.shiftedCues": "Replici decalate: {{count}}",
+  "subtitle.tools.audioTrack": "Pistă audio",
+  "subtitle.tools.defaultAudio": "Pistă audio implicită",
+  "subtitle.tools.reference": "Subtitrare de referință",
+  "subtitle.tools.noReference": "Niciuna",
+  "subtitle.tools.embeddedTrack": "Pistă încorporată {{number}}",
+  "subtitle.tools.aligned": "Aliniată cu un decalaj de {{offset}} ms.",
+  "subtitle.tools.skip.alreadyInSync": "Subtitrarea este deja sincronizată.",
+  "subtitle.tools.skip.offsetTooLarge":
+    "Decalajul găsit depășește maximul permis.",
+  "subtitle.tools.skip.audioUnreadable": "Pista audio nu a putut fi citită.",
+  "subtitle.tools.skip.formatUnsupported":
+    "Motorul de sincronizare nu poate citi acest format de subtitrare.",
+  "subtitle.tools.skip.pluginMissing":
+    "Pluginul de sincronizare a subtitrărilor nu este instalat sau este prea vechi.",
+  "subtitle.tools.skip.noMatch": "Nu s-a găsit o aliniere sigură.",
+  "error.reason.SUBTITLES_SUBTITLE_NOT_FOUND": "Subtitrarea nu a fost găsită.",
+  "error.reason.SUBTITLES_UPLOAD_EMPTY": "Fișierul încărcat este gol.",
+  "error.reason.SUBTITLES_UPLOAD_UNREADABLE":
+    "Fișierul încărcat nu a putut fi citit.",
+  "error.reason.SUBTITLES_UPLOAD_TOO_LARGE": "Subtitrarea depășește 8 MiB.",
+  "error.reason.SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED":
+    "Încarcă o subtitrare SRT, ASS, SSA sau WebVTT.",
+  "error.reason.SUBTITLES_UPLOAD_DESTINATION_TAKEN":
+    "Pentru acest fișier există deja o subtitrare cu această limbă și aceste marcaje.",
+  "error.reason.SUBTITLES_TIMING_FORMAT_UNSUPPORTED":
+    "Doar subtitrările SRT, WebVTT, ASS și SSA pot fi decalate.",
+  "error.reason.SUBTITLES_SHIFT_OUT_OF_RANGE":
+    "Decalarea poate fi de cel mult zece ore în oricare direcție.",
+  "error.reason.SUBTITLES_RESYNC_REFERENCE_INVALID":
+    "Această referință nu poate fi folosită pentru această subtitrare.",
+  "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
+    "Alege o pistă audio care are o limbă.",
+  "settings.sub.cleanDownloaded": "Curăță subtitrările descărcate și încărcate",
+  "settings.sub.cleanDownloadedHelp":
+    "Trece o subtitrare SRT descărcată sau încărcată prin regulile unui plugin de curățare instalat pentru limba ei înainte de salvare. Subtitrările care sunt deja pe disc nu se modifică.",
+  "subtitle.generated": "Generată",
+  "subtitle.generate.title": "Creează subtitrări din subtitrări imagine",
+  "subtitle.generate.hint":
+    "Citește o subtitrare PGS sau VobSub și salvează textul recunoscut lângă videoclip. Un fișier existent nu este înlocuit niciodată.",
+  "subtitle.generate.none": "Acest fișier nu are subtitrări imagine.",
+  "subtitle.generate.source": "Subtitrare imagine",
+  "subtitle.generate.start": "Pornește",
+  "subtitle.generate.started": "Crearea subtitrărilor a început.",
+  "subtitle.generate.noPlugin": "niciun plugin",
+  "subtitle.generate.kindEmbedded": "Pistă",
+  "subtitle.generate.kindSup": "Fișier SUP",
+  "subtitle.generate.kindIdxSub": "Fișier IDX/SUB",
+  "error.reason.SUBTITLES_GENERATE_SOURCE_INVALID":
+    "Această subtitrare imagine nu este disponibilă pentru acest fișier.",
+  "error.reason.SUBTITLES_GENERATE_TRACK_UNSUPPORTED":
+    "Această pistă de subtitrări imagine este stocată într-un mod care nu poate fi citit.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_UNREADABLE":
+    "Subtitrarea imagine nu a putut fi citită.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_EMPTY":
+    "Subtitrarea imagine nu conține text de recunoscut.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_TOO_LARGE":
+    "Subtitrarea imagine este prea mare pentru a fi procesată.",
+  "error.reason.SUBTITLES_GENERATE_READ_LIMIT":
+    "Citirea acestei piste necesită o parte mai mare din videoclip decât este permis.",
+  "error.reason.SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE":
+    "Niciun plugin instalat nu poate crea subtitrări în această limbă din această subtitrare imagine.",
+  "error.reason.SUBTITLES_GENERATE_ALREADY_RUNNING":
+    "Se creează deja subtitrări pentru acest fișier.",
+  "error.reason.SUBTITLES_GENERATE_DESTINATION_TAKEN":
+    "Pentru acest fișier există deja o subtitrare cu această limbă și aceste marcaje.",
+  "error.reason.SUBTITLES_GENERATE_NOT_RECORDED":
+    "Subtitrarea generată nu a putut fi înregistrată.",
+  "error.reason.SUBTITLES_GENERATE_LANGUAGE_REQUIRED":
+    "Alege limba subtitrării.",
+  "error.reason.SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE":
+    "Datele de recunoaștere ale pluginului nu au putut fi descărcate.",
+  "error.reason.PLUGIN_DESCRIPTOR_RESOURCES_INVALID":
+    "Descriptorul pluginului declară resurse nevalide.",
+  "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE":
+    "Instalează pluginul de sincronizare a subtitrărilor pentru a resincroniza subtitrările.",
+  "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT":
+    "Pista încorporată depășește partea din videoclip citită la resincronizare. Alege în schimb o pistă audio sau o subtitrare externă.",
+  "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED":
+    "Subtitrarea nu a putut fi salvată. Încearcă din nou.",
+  "subtitle.tools.apply": "Aplică",
+  "subtitle.tools.applyConfirm":
+    "Fișierul de subtitrare actual merge în coșul de reciclare, iar această versiune îi ia locul sub același nume.",
+  "subtitle.tools.applied":
+    "Subtitrare modificată. Fișierul vechi este în coșul de reciclare.",
+  "settings.recycleBinReasonSubtitleAdjusted":
+    "Decalare sau resincronizare a subtitrării",
+  "error.reason.SUBTITLES_APPLY_BUSY":
+    "O altă activitate de subtitrare lucrează la acest fișier. Încearcă din nou în curând.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE":
+    "Coșul de reciclare este oprit sau nu poate primi fișiere, deci subtitrarea veche nu poate fi păstrată. Nu s-a schimbat nimic.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED":
+    "Fișierul de subtitrare s-a schimbat în timpul aplicării. Nu s-a înlocuit nimic; generează din nou previzualizarea.",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED":
+    "Subtitrarea ar rămâne exact la fel.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED":
+    "Motorul de sincronizare nu a găsit o nouă temporizare, deci nu este nimic de aplicat.",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED":
+    "Rezultatul nu mai este cel din previzualizare. Previzualizează din nou înainte de a aplica.",
+  "settings.groups.title": "Grupuri",
+  "settings.groups.description":
+    "Un grup le oferă membrilor săi permisiuni pe lângă cele ale propriului cont. Un grup doar adaugă acces.",
+  "settings.groups.create": "Creează grup",
+  "settings.groups.edit": "Editează grupul",
+  "settings.groups.delete": "Șterge grupul",
+  "settings.groups.empty": "Încă nu există grupuri.",
+  "settings.groups.descriptionLabel": "Descriere",
+  "settings.groups.allLibraries": "Toate bibliotecile, inclusiv cele noi",
+  "settings.groups.members": "Membri",
+  "settings.groups.memberCount": "Membri: {{count}}",
+  "settings.groups.membersTitle": "Membrii grupului {{name}}",
+  "settings.groups.noMembers": "Niciun membru.",
+  "settings.groups.membersMore": "Se afișează {{shown}} din {{total}} membri.",
+  "settings.groups.groupsMore": "Se afișează {{shown}} din {{total}} grupuri.",
+  "settings.groups.addMembers": "Adaugă membri",
+  "settings.groups.removeMember": "Elimină din grup",
+  "settings.groups.ssoBadge": "Autentificare unică",
+  "settings.groups.ssoManaged":
+    "Setat prin autentificarea unică. Modifică-l la furnizorul de autentificare.",
+  "settings.groups.userGroups": "Grupuri",
+  "settings.groups.summaryApp": "Aplicație: {{permissions}}",
+  "settings.groups.summaryAllLibraries": "Toate bibliotecile: {{permissions}}",
+  "settings.groups.summaryLibraries": "Biblioteci alese: {{count}}",
+  "settings.groups.summaryNone": "Nicio permisiune",
+  "settings.groups.deleteConfirm":
+    "Ștergi {{name}}? Membrii săi ({{count}}) pierd permisiunile pe care le oferă. Permisiunile propriilor conturi rămân.",
+  "settings.groups.created": "Grupul {{name}} a fost creat.",
+  "settings.groups.updated": "Grupul {{name}} a fost salvat.",
+  "settings.groups.deleted": "Grupul {{name}} a fost șters.",
+  "settings.groups.membersUpdated":
+    "Membrii grupului {{name}} au fost actualizați.",
+  "settings.groups.userGroupsUpdated":
+    "Grupurile pentru {{name}} au fost actualizate.",
+  "settings.groups.sourcesTitle": "De unde vine accesul",
+  "settings.groups.sourceOwn": "Contul propriu",
+  "settings.groups.sourcesEmpty": "Nicio permisiune.",
+  "error.reason.GROUP_NAME_TAKEN": "Alt grup are deja acest nume.",
+  "error.reason.GROUP_NAME_INVALID":
+    "Dă grupului un nume de cel mult 100 de caractere.",
+  "error.reason.GROUP_DESCRIPTION_INVALID":
+    "Descrierea poate avea cel mult 500 de caractere.",
+  "error.reason.GROUP_LAST_ADMINISTRATOR":
+    "Această modificare nu ar mai lăsa niciun administrator care se poate autentifica și are toate permisiunile aplicației. Nu s-a modificat nimic.",
+  "error.reason.GROUP_OWN_ACCESS_REQUIRED":
+    "Această modificare ți-ar lua propria permisiune de a gestiona utilizatori sau permisiuni. Nu s-a modificat nimic.",
+  "error.reason.GROUP_MEMBERSHIP_OWNED_BY_SSO":
+    "Autentificarea unică gestionează această apartenență. Modific-o la furnizorul de autentificare.",
+  "error.reason.GROUP_TOO_MANY_ITEMS":
+    "Prea mulți utilizatori sau grupuri într-o singură modificare. Fă modificarea în pași mai mici.",
+  "error.reason.GROUP_NOT_FOUND": "Acest grup nu mai există.",
+  "error.reason.GROUP_MEMBER_NOT_FOUND":
+    "Unul dintre acești utilizatori nu mai există.",
+  "error.reason.GROUP_LIBRARY_NOT_FOUND":
+    "Una dintre aceste biblioteci nu mai există.",
+  "sso.title": "Autentificare unică",
+  "sso.description": "Permite conectarea printr-un furnizor OpenID Connect.",
+  "sso.enabled": "Afișează autentificarea unică pe pagina de conectare",
+  "sso.displayName": "Numele furnizorului",
+  "sso.issuer": "URL-ul emitentului",
+  "sso.clientId": "ID client",
+  "sso.clientSecret": "Secret client",
+  "sso.clientSecretKept": "Salvat. Lasă gol pentru a-l păstra.",
+  "sso.requiredGroup": "Grupul obligatoriu la furnizor",
+  "sso.requiredGroupHint":
+    "Dacă este gol, oricine de la furnizor se poate conecta.",
+  "sso.callbackUrl": "URL de redirecționare pentru furnizor",
+  "sso.callbackUrlMissing":
+    "Setează mai întâi URL-ul public în Setări → General.",
+  "sso.addNewUsers": "Creează un cont la prima conectare a unei persoane",
+  "sso.startingGroups": "Grupuri pentru conturile noi",
+  "sso.requireSecondFactor": "Solicită și al doilea factor Scryer",
+  "sso.caCertificate": "Certificatul CA al furnizorului (PEM, opțional)",
+  "sso.backChannelNote":
+    "Setează URL-ul de deconectare back-channel al furnizorului la /auth/oidc/backchannel-logout, astfel încât deconectarea acolo să încheie și sesiunile Scryer. Cheile API nu sunt afectate.",
+  "sso.test": "Testează",
+  "sso.testPassed":
+    "Documentul de descoperire și cheile furnizorului au fost încărcate.",
+  "sso.testFailed": "Furnizorul nu a putut fi verificat.",
+  "sso.saved": "Autentificarea unică a fost salvată.",
+  "sso.delete": "Elimină furnizorul",
+  "sso.deleteConfirm":
+    "Elimini furnizorul de autentificare unică? Cei care se conectează doar prin el vor avea nevoie de altă metodă de conectare.",
+  "error.reason.OIDC_STEP_UP_NOT_ALLOWED":
+    "Confirmă mai bine cu aplicația de autentificare sau cu cheia de acces.",
+  "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
+    "Finalizează conectarea în browserul în care ai început-o.",
+  "sso.issuerChangeTitle": "Schimbi emitentul?",
+  "sso.issuerChangeConfirm":
+    "Un emitent nou înseamnă alte persoane. Toate legăturile de autentificare unică și toate apartenențele la grupuri date de furnizor sunt eliminate.",
+  "sso.linkedAccountCount":
+    "Persoane care pierd autentificarea unică: {{count}}",
+  "sso.mappings": "Asocieri de grupuri",
+  "sso.mappingsHint":
+    "Fiecare grup al furnizorului acordă un grup Scryer. Asocierile noi se aplică la următoarea conectare a fiecărei persoane. Eliminarea unei asocieri retrage doar accesul acordat de ea; accesul acordat manual nu se schimbă niciodată.",
+  "sso.mappingProviderGroup": "Grupul furnizorului",
+  "sso.mappingGroup": "Grup Scryer",
+  "sso.signInWith": "Conectează-te cu {{name}}",
+  "sso.signInFailed":
+    "Autentificarea unică nu s-a finalizat. Încearcă din nou.",
+  "sso.claimTitle": "Leagă-ți contul",
+  "sso.claimDescription":
+    "Conectează-te cu {{name}} pentru a-l lega de contul tău Scryer existent. Acest link funcționează o singură dată.",
+  "sso.confirmWith": "Confirmă cu {{name}}",
+  "sso.linkWith": "Leagă {{name}}",
+  "sso.linkFailed": "Legarea nu a putut începe.",
+  "sso.linked": "Contul de autentificare unică a fost legat.",
+  "sso.claimLinkCreate": "Creează link de autentificare unică",
+  "sso.claimLinkFailed": "Linkul nu a putut fi creat.",
+  "sso.claimLinkCopied": "Link copiat.",
+  "sso.claimLinkHint":
+    "Trimite acest link de unică folosință persoanei. Următoarea sa autentificare unică va fi legată de acest cont.",
+  "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
+    "Autentificarea unică nu este configurată.",
+  "error.reason.OIDC_PUBLIC_URL_REQUIRED":
+    "Autentificarea unică are nevoie de URL-ul public. Setează-l în Setări → General.",
+  "error.reason.OIDC_DISPLAY_NAME_INVALID":
+    "Introdu un nume de furnizor de cel mult 100 de caractere.",
+  "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Introdu secretul clientului.",
+  "error.reason.OIDC_REQUIRED_GROUP_INVALID":
+    "Numele grupului obligatoriu nu este valid.",
+  "error.reason.OIDC_GROUP_MAPPING_INVALID":
+    "Această asociere de grup nu este validă.",
+  "error.reason.OIDC_SIGN_IN_EXPIRED":
+    "Conectarea a durat prea mult sau a fost pornită în alt browser. Încearcă din nou.",
+  "error.reason.OIDC_SIGN_IN_BUSY":
+    "Sunt prea multe conectări în curs. Încearcă din nou în curând.",
+  "error.reason.OIDC_RETURN_PATH_INVALID": "Pagina de revenire nu este validă.",
+  "error.reason.OIDC_ACCOUNT_NOT_LINKED":
+    "Niciun cont Scryer nu este legat de această conectare. Cere un link unui administrator.",
+  "error.reason.OIDC_ACCOUNT_DISABLED":
+    "Acest cont Scryer nu se poate conecta.",
+  "error.reason.OIDC_REQUIRED_GROUP_MISSING":
+    "Contul tău de la furnizor nu este în grupul care are voie să se conecteze la Scryer.",
+  "error.reason.OIDC_GROUPS_CLAIM_TOO_MANY":
+    "Contul tău de la furnizor este în prea multe grupuri pentru ca Scryer să le poată citi.",
+  "error.reason.OIDC_CLAIM_LINK_INVALID":
+    "Acest link a expirat sau a fost deja folosit. Cere unul nou.",
+  "error.reason.OIDC_IDENTITY_ALREADY_LINKED":
+    "Acest cont al furnizorului este deja legat de alt cont Scryer.",
+  "error.reason.OIDC_USER_ALREADY_LINKED":
+    "Acest cont Scryer este deja legat de un cont al furnizorului.",
+  "error.reason.OIDC_STEP_UP_SUBJECT_MISMATCH":
+    "Confirmă cu contul furnizorului legat de acest cont Scryer.",
+  "error.reason.OIDC_AUTH_TIME_REQUIRED":
+    "Furnizorul nu a precizat când te-ai conectat, așa că nu te poate confirma.",
+  "error.reason.OIDC_CODE_INVALID":
+    "Această conectare a expirat. Conectează-te din nou.",
+  "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP":
+    "Leagă un cont al furnizorului în profilul tău înainte de a confirma cu el.",
+  "settings.sub.ocrTitle": "OCR pentru subtitrări imagine",
+  "settings.sub.ocrEnabled": "Creează subtitrări text din subtitrări imagine",
+  "settings.sub.ocrEnabledHelp":
+    "Când un fișier are o subtitrare PGS sau VobSub într-o limbă dorită, un plugin OCR instalat o citește și salvează textul lângă videoclip în loc să caute la furnizori. Fișierele noi și îmbunătățite sunt citite imediat; fișierele aflate deja în bibliotecă așteaptă rularea de noapte.",
+  "settings.sub.ocrLanguages": "Limbi pe care le poate citi: {{languages}}",
+  "settings.sub.ocrLanguagesAny":
+    "Pluginul instalat citește fiecare limbă pentru care are un model.",
+  "settings.sub.ocrBacklogTime": "Ora de început noaptea",
+  "settings.sub.ocrBacklogHours": "Durata rulării în ore",
+  "settings.sub.ocrBacklogHelp":
+    "Fișierele aflate deja în bibliotecă sunt citite pe rând, de la ora de început până la sfârșitul duratei rulării. Restul așteaptă noaptea următoare.",
+  "settings.sub.ocrModelNote":
+    "Primul fișier dintr-o limbă descarcă modelul pentru acea limbă, ceea ce poate dura câteva minute.",
+  "settings.sub.ocrPluginRequiredTitle": "Este necesar pluginul OCR",
+  "settings.sub.ocrPluginRequiredDescription":
+    "Instalați {{plugin}} pentru a crea subtitrări text din subtitrări imagine.",
+  "settings.sub.ocrPluginUnavailable":
+    "Pluginul OCR nu este disponibil în catalogul de pluginuri.",
+  "settings.sub.ocrPluginDisabled":
+    "Pluginul OCR este instalat, dar dezactivat. Activați-l în Pluginuri pentru a crea subtitrări text din subtitrări imagine.",
+  "settings.sub.ocrPluginBlocked":
+    "Pluginul OCR nu poate fi instalat: {{reason}}",
+  "subtitle.tools.cleanup": "Corectează erorile OCR",
+  "subtitle.tools.cleanupHelp":
+    "Trece această subtitrare prin regulile unui plugin de curățare instalat pentru limba ei și afișează o previzualizare a rezultatului. Butonul Aplică îl păstrează.",
+  "subtitle.tools.cleanupChanges": "Linii modificate: {{count}}",
+  "subtitleMissing.ocrImmediate": "Așteaptă OCR",
+  "subtitleMissing.ocrBacklog": "OCR de noapte",
+  "subtitleMissing.ocrFailed": "OCR eșuat",
+  "subtitleMissing.ocrFilter": "Starea OCR",
+  "subtitleMissing.ocrAll": "Toate stările OCR",
+  "subtitleMissing.ocrNone": "Fără OCR",
+  "jobs.builtin.SubtitleOcrBacklog.name": "OCR pentru subtitrări imagine",
+  "jobs.builtin.SubtitleOcrBacklog.description":
+    "Creează subtitrări text din pistele de subtitrări imagine ale fișierelor care așteaptă OCR, pe rând, până la sfârșitul duratei rulării.",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length":
+    "Zilnic, la ora de început OCR, pe durata rulării OCR",
+  "activity.jobs.services.subtitleOcrSchedule": "OCR pentru subtitrări imagine",
+  "activity.jobs.subtitleOcrOutcome.windowEnded":
+    "Oprit la sfârșitul duratei rulării; restul așteaptă rularea următoare",
+  "activity.jobs.subtitleOcrOutcome.filesFailed":
+    "Unele fișiere au eșuat; pentru ele se caută în schimb la furnizori",
+  "error.reason.SUBTITLES_GENERATE_DISABLED":
+    "OCR pentru subtitrări imagine este dezactivat în setările subtitrărilor.",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT":
+    "Nu a fost recunoscut niciun text în această subtitrare imagine.",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE":
+    "Subtitrarea recunoscută depășește dimensiunea permisă.",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT":
+    "Citirea acestei subtitrări imagine a durat prea mult și a fost oprită.",
+  "error.reason.SUBTITLES_GENERATE_FAILED":
+    "Pluginul OCR nu a putut crea subtitrări din această subtitrare imagine.",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED":
+    "Niciun plugin de curățare instalat nu are reguli pentru limba acestei subtitrări.",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED":
+    "Pot fi curățate doar subtitrările SRT.",
+  "error.reason.SUBTITLES_CLEANUP_FAILED":
+    "Pluginul de curățare nu a putut curăța această subtitrare.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID":
+    "Ora de început OCR trebuie să fie o oră din zi în formatul HH:MM.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE":
+    "Durata rulării OCR trebuie să fie între 1 și 24 de ore.",
+  "label.scrollDownIn": "{{label}}: derulează în jos",
+  "title.metadataInactive": "Metadate inactive",
+  "title.table.ratingScryer": "Evaluare Scryer",
+  "label.notApplicable": "Nu se aplică",
+  "rulePacks.changesAdded": "Adăugate ({{count}})",
+  "rulePacks.changesChanged": "Modificate ({{count}})",
+  "rulePacks.changesRemoved": "Eliminate ({{count}})",
+  "rulePacks.reviewChanges":
+    "Verifică modificările din {{name}} înainte de a le aplica.",
+  "rulePacks.removeConfirm":
+    "Elimini {{name}} și regulile urmărite? Copiile personalizate rămân.",
+  "manualImport.archivePluginRequired":
+    "Acest import este blocat deoarece descărcarea conține arhive. Instalează, actualizează sau activează pluginul de extragere a arhivelor, apoi importă din nou.",
+  "pending.status.waiting": "În așteptare",
+  "pending.status.standby": "În rezervă",
+  "pending.status.processing": "Se procesează",
+  "pending.status.superseded": "Înlocuit",
+  "pending.status.expired": "Expirat",
+  "pending.status.dismissed": "Respins",
+  "pending.phase.closed": "Închis",
+  "pending.phase.scheduled": "Programat",
+  "label.scrollRight": "Derulează la dreapta",
+  "label.scrollLeft": "Derulează la stânga",
+  "transcoding.tab.optical": "Discuri optice",
+  "activity.optical": "Discuri optice",
+  "optical.settings.title": "Discuri optice",
+  "optical.settings.help":
+    "Importă filme și episoade de pe discuri Blu-ray și DVD din unitatea unui lucrător de transcodare.",
+  "optical.settings.needsPermission":
+    "Doar administratorii care gestionează setările de sistem pot modifica setările pentru discuri optice.",
+  "optical.settings.saved": "Setările pentru discuri optice au fost salvate.",
+  "optical.settings.enabled": "Importă de pe discuri optice",
+  "optical.settings.enabledHelp":
+    "Cât timp este dezactivat, nu se afișează nicio unitate și niciun disc nu poate fi citit.",
+  "optical.settings.autoFallback": "Revino la MakeMKV",
+  "optical.settings.autoFallbackHelp":
+    "Când FreeMKV nu poate citi un disc, un lucrător cu înregistrare MakeMKV încearcă singur MakeMKV.",
+  "optical.settings.ejectAfterRead": "Scoate discul după citire",
+  "optical.settings.ejectAfterReadHelp":
+    "Deschide sertarul după ce un disc a fost citit cu succes.",
+  "optical.workerDrives": "Unități optice",
+  "optical.driveNumber": "Unitatea {{number}}",
+  "optical.inspecting": "Se inspectează…",
+  "optical.noDrives": "Nu este conectată nicio unitate optică.",
+  "optical.noDrivesHelp":
+    "Unitățile apar aici după ce importul de pe discuri optice este activat și un lucrător cu o unitate se conectează.",
+  "optical.driveState.EMPTY": "Niciun disc",
+  "optical.driveState.LOADING": "Se încarcă discul",
+  "optical.driveState.READY": "Disc pregătit",
+  "optical.driveState.READING": "Se citește",
+  "optical.driveState.PERMISSION_DENIED": "Fără acces la unitate",
+  "optical.driveState.UNAVAILABLE": "Nu răspunde",
+  "optical.driveState.FAULTED": "Defecțiune a unității",
+  "optical.driveState.UNKNOWN": "Necunoscut",
+  "optical.discFormat.UNKNOWN": "Alt format",
+  "optical.refusal.disabled": "Importul de pe discuri optice este dezactivat.",
+  "optical.refusal.driveNotFound": "Unitatea respectivă nu mai este conectată.",
+  "optical.refusal.driveBusy": "Unitatea este ocupată cu citirea unui disc.",
+  "optical.refusal.drivePermissionDenied":
+    "Lucrătorul nu are acces la unitatea optică.",
+  "optical.refusal.discChanged":
+    "Discul din unitate s-a schimbat. Inspectează-l din nou.",
+  "optical.refusal.discRemoved": "Unitatea este goală.",
+  "optical.refusal.anotherDisc":
+    "În unitate se află alt disc. Puneți înapoi discul pe care îl citea acest import.",
+  "optical.refusal.discUnreadable": "Discul nu poate fi citit.",
+  "optical.refusal.discCopyProtected":
+    "Unitatea a refuzat să citească fișierele de informații ale acestui disc din cauza protecției la copiere.",
+  "optical.refusal.discFormatUnsupported":
+    "Acest format de disc nu este acceptat.",
+  "optical.refusal.navigationTooLarge":
+    "Fișierele de navigare ale discului sunt prea mari pentru a fi citite.",
+  "optical.refusal.readerUnavailable":
+    "Pe lucrător nu este disponibil niciun cititor de discuri.",
+  "optical.refusal.readerKeysMissing":
+    "FreeMKV nu poate decripta acest disc. Citiți-l cu un MakeMKV înregistrat sau, pentru un Blu-ray, dați-i lui FreeMKV un fișier de chei.",
+  "optical.refusal.readerRegistrationRequired":
+    "MakeMKV are nevoie de o cheie de înregistrare pentru a citi acest disc.",
+  "optical.refusal.readerCannotOpen": "Cititorul nu a putut deschide discul.",
+  "optical.refusal.readerFailed": "Cititorul s-a oprit cu o eroare.",
+  "optical.refusal.workerScratchInsufficient":
+    "Lucrătorul nu are suficient spațiu liber pentru a citi discul.",
+  "optical.refusal.scratchInsufficient":
+    "Scryer nu are suficient spațiu liber pentru a primi discul.",
+  "optical.refusal.workerDisconnected": "Lucrătorul s-a deconectat.",
+  "optical.refusal.workerBusy":
+    "Lucrătorul a refuzat, deoarece era ocupat cu altă sarcină. Încercați din nou.",
+  "optical.refusal.readIncomplete":
+    "Citirea s-a încheiat înainte ca discul să fie citit complet.",
+  "optical.refusal.uploadFailed":
+    "Copierea de la lucrător la Scryer a eșuat. Încercați din nou.",
+  "optical.refusal.readerStalled":
+    "Cititorul de disc nu a mai avansat. Curățați discul dacă este nevoie, apoi încercați din nou.",
+  "optical.refusal.workerFailed":
+    "Lucrătorul unității a avut o eroare internă. Încercați din nou.",
+  "optical.refusal.workerRefused":
+    "Lucrătorul unității a refuzat din cauza unei probleme proprii. Verificați lucrătorul, apoi încercați din nou.",
+  "optical.refusal.uploadVerificationFailed":
+    "Copia primită de la lucrător nu a trecut verificarea.",
+  "optical.refusal.selectionStale":
+    "Titlurile discului s-au schimbat. Revizuiește din nou selecția.",
+  "optical.refusal.selectionTooLarge": "Sunt selectate prea multe titluri.",
+  "optical.refusal.copyExpired": "Copia acestui disc a expirat.",
+  "optical.refusal.previewUnavailable":
+    "Niciun lucrător conectat nu poate face previzualizări. Conectează unul care rulează ffmpeg-ul Scryer.",
+  "optical.refusal.previewLimit":
+    "Rulează prea multe previzualizări. Încearcă din nou în curând.",
+  "optical.refusal.settingInvalid":
+    "O cale este prea lungă sau conține caractere de control.",
+  "optical.discFormat.BLU_RAY": "Blu-ray",
+  "optical.discFormat.UHD": "UHD Blu-ray",
+  "optical.discFormat.DVD": "DVD",
+  "optical.refusal.navigationTimedOut":
+    "Workerul nu a terminat la timp citirea fișierelor de navigare ale discului.",
+  "optical.refusal.importNotFound": "Acest import de pe disc nu mai există.",
+  "optical.refusal.importNotReady":
+    "Discul nu a fost încă inspectat sau citirea lui a început deja.",
+  "optical.refusal.importEnded": "Acest import de disc s-a încheiat deja.",
+  "optical.refusal.cursorInvalid": "Lista s-a schimbat. Încărcați-o din nou.",
+  "optical.refusal.ejectFailed": "Sertarul unității nu a putut fi deschis.",
+  "optical.refusal.workerDisabled":
+    "Citirea discurilor este oprită pentru acest worker.",
+  "optical.refusal.workerFfmpegUnsupported":
+    "Acest worker nu poate citi discuri, afișa meniuri sau face previzualizări, deoarece nu rulează o versiune suficient de recentă a ffmpeg-ului Scryer. Actualizează workerul și ffmpeg-ul lui și nu îi seta alt ffmpeg.",
+  "optical.refusal.workerPaused":
+    "Workerul acestei unități este în pauză pe mașina lui. Reluați-l acolo, apoi încercați din nou.",
+  "optical.refusal.keyFileNameInvalid":
+    "Dați fișierului de chei un nume simplu de fișier.",
+  "optical.refusal.makemkvKeyInvalid":
+    "Aceasta nu este o cheie de înregistrare MakeMKV. Verificați dacă a fost copiată în întregime.",
+  "optical.refusal.keyFileEmpty": "Fișierul de chei este gol.",
+  "optical.refusal.keyFileTooLarge":
+    "Un fișier de chei poate avea cel mult 256 MiB.",
+  "optical.refusal.keyFileLimit":
+    "Scryer păstrează cel mult 16 fișiere de chei. Eliminați mai întâi unul.",
+  "optical.refusal.keyFileNotFound": "Acel fișier de chei nu mai este păstrat.",
+  "optical.refusal.keyFileUploadBusy":
+    "Se încarcă deja un alt fișier de chei. Încercați din nou după ce se termină.",
+  "optical.refusal.menuPictureNotFound":
+    "Meniul discului nu are o astfel de imagine.",
+  "optical.refusal.previewNotFound":
+    "Importul nu are o astfel de previzualizare.",
+  "optical.refusal.previewCannotBeRemade":
+    "Această previzualizare nu poate fi creată din nou: copia discului nu mai este păstrată.",
+  "optical.refusal.previewTimedOut":
+    "Previzualizarea nu a fost făcută la timp.",
+  "optical.refusal.previewTicketInvalid":
+    "Acest clip nu mai poate fi deschis. Deschideți-l din nou.",
+  "optical.refusal.previewTicketExpired":
+    "Accesul la acest clip a expirat. Deschideți-l din nou.",
+  "optical.drive.import": "Importă",
+  "optical.drive.viewImport": "Vezi importul",
+  "optical.drive.viewTitleImport": "Vezi importul acestui titlu",
+  "optical.drive.eject": "Scoate",
+  "optical.ejected": "Sertarul unității a fost deschis.",
+  "optical.importCancelled": "Importul discului a fost anulat.",
+  "optical.imports.title": "Importuri de discuri",
+  "optical.imports.empty": "Încă nu există importuri de discuri.",
+  "optical.importView.title": "Import de disc",
+  "optical.discImport.action": "Importă de pe disc",
+  "optical.discImport.chooseDrive": "Alegeți unitatea în care se află discul.",
+  "optical.discImport.noReadyDrive":
+    "Nicio unitate nu conține un disc gata de citit.",
+  "optical.discImport.titleHeading": "Importă un disc",
+  "optical.discImport.chooseTitle":
+    "Alegeți titlul din bibliotecă în care se importă acest disc.",
+  "optical.discImport.titlePlaceholder": "Căutați în bibliotecă",
+  "optical.menu.pending": "Meniul discului apare după ce discul a fost copiat.",
+  "optical.menu.fetchingAhead":
+    "Se preia și se desenează meniul discului… Poate dura multe minute; între timp se pot alege titluri.",
+  "optical.menu.fetchingProtected":
+    "Se citește meniul protejat de pe disc: {{read}} din {{total}}",
+  "optical.menu.aheadNoRegistration":
+    "Meniul apare după copiere. Poate veni înainte de copiere când MakeMKV de pe worker este înregistrat.",
+  "optical.menu.aheadLibraryMissing":
+    "Meniul apare după copiere: biblioteca MakeMKV nu este instalată pe worker.",
+  "optical.menu.aheadNoRoom":
+    "Meniul apare după copiere: workerul nu are destul spațiu liber pentru fișierele meniului.",
+  "optical.menu.aheadCopyProtected":
+    "Meniul apare după copiere: protecția la copiere a discului a împiedicat workerul să îl citească mai devreme.",
+  "optical.menu.aheadStalled":
+    "Meniul apare după copiere: discul nu a mai furnizat date în timp ce workerul citea meniul.",
+  "optical.menu.language": "Limba meniului: {{language}}",
+  "optical.menu.java":
+    "Meniul acestui disc este un meniu Java și nu se știe ce redau elementele lui. Ordinea de redare, cadrele capitolelor și clipurile rămân disponibile.",
+  "optical.menu.partial":
+    "Meniul acestui disc nu a putut fi afișat în întregime, așa că pot lipsi pagini, elemente sau imagini.",
+  "optical.menu.nothing":
+    "Meniul acestui disc nu are nicio pagină cu ceva de ales.",
+  "optical.menu.cutShort":
+    "Desenarea meniului acestui disc a fost întreruptă înainte să fie gata vreo pagină a lui.",
+  "optical.menu.damaged":
+    "Meniul acestui disc nu a putut fi afișat: un fișier necesar lipsește sau este deteriorat.",
+  "optical.menu.scrambled":
+    "Meniul acestui disc nu a putut fi afișat: fișierele lui sunt încă criptate.",
+  "optical.menu.limit":
+    "Meniul acestui disc nu a putut fi afișat: are nevoie de mai multă memorie sau de mai mult timp decât primește.",
+  "optical.menu.none": "Acest disc nu are meniu.",
+  "optical.menu.unreadable":
+    "Meniul discului nu a putut fi citit. Ordinea de redare, cadrele capitolelor și clipurile rămân disponibile.",
+  "optical.menu.page": "Pagina {{number}} din {{count}}",
+  "optical.menu.buttonLabel": "Butonul {{number}}: {{action}}",
+  "optical.menu.opensPage": "Deschide pagina de meniu {{number}}",
+  "optical.menu.heading": "Meniul discului",
+  "optical.menu.hint":
+    "Alegeți un buton pentru a selecta titlul pe care îl redă. Butoanele care nu selectează nimic sunt afișate, dar nu fac nimic.",
+  "optical.menu.selectsTitle": "Selectează {{title}}",
+  "optical.menu.selectsTitleChapter":
+    "Selectează {{title}} de la capitolul {{chapter}}",
+  "optical.menu.playAll":
+    "Redă {{count}} titluri pe rând și nu selectează nimic",
+  "optical.menu.playAllAs": "Redă tot ca {{title}} și nu selectează nimic",
+  "optical.menu.titleNotOffered":
+    "Redă un titlu care nu este oferit pentru import",
+  "optical.menu.selectsNothing": "Nu selectează nimic pe acest disc",
+  "optical.menu.dependsOn.resume":
+    "Continuă titlul care era redat când s-a deschis meniul",
+  "optical.menu.dependsOn.before":
+    "Ce redă depinde de ce s-a ales sau s-a redat înainte",
+  "optical.menu.dependsOn.random": "Redă ceva la întâmplare",
+  "optical.menu.dependsOn.timer": "Ce redă depinde de un temporizator",
+  "optical.menu.dependsOn.selection":
+    "Ce redă depinde de butonul care era selectat pe altă pagină",
+  "optical.menu.dependsOn.position":
+    "Ce redă depinde de cât s-a redat dintr-un titlu",
+  "optical.menu.dependsOn.unread":
+    "Nu se știe ce redă: o parte a meniului nu a putut fi citită",
+  "optical.menu.dependsOn.nowhere": "Nu duce nicăieri pe acest disc",
+  "optical.menu.dependsOn.limit":
+    "Nu se știe ce redă: comenzile sale sunt prea lungi pentru a fi urmărite",
+  "optical.menu.dependsOn.unknown":
+    "Ce redă se stabilește abia în timpul redării discului",
+  "optical.preview.showFrames": "Afișează cadrele capitolelor",
+  "optical.preview.show": "Previzualizare",
+  "optical.preview.hide": "Ascunde previzualizarea",
+  "optical.preview.notReadYet":
+    "Previzualizările sunt disponibile după ce discul a fost citit.",
+  "optical.preview.titleNotCopiedYet":
+    "Previzualizarea este disponibilă după ce acest titlu a fost copiat de pe disc.",
+  "optical.preview.readFailed":
+    "Discul nu a putut fi citit, așa că nu există o copie din care să se facă previzualizări.",
+  "optical.preview.selectedTitlesOnly":
+    "Previzualizările au nevoie de o copie a întregului disc. Acest import copiază doar titlurile pe care le alegeți.",
+  "optical.preview.discOnWorker":
+    "Previzualizările au nevoie de o copie a discului în Scryer. Acest disc rămâne pe lucrătorul care l-a citit.",
+  "optical.preview.waiting": "Se așteaptă un worker care face previzualizări…",
+  "optical.preview.running": "Se face previzualizarea…",
+  "optical.preview.failed": "Previzualizarea nu a putut fi făcută.",
+  "optical.preview.remake": "Fă-o din nou",
+  "optical.preview.gone": "Această previzualizare nu mai este păstrată.",
+  "optical.preview.readIncomplete":
+    "Această previzualizare nu a putut fi făcută: din copia discului lipsesc fișiere de care are nevoie.",
+  "optical.preview.sheet": "Cadre, foaia {{number}}",
+  "optical.status.inspecting": "Se inspectează",
+  "optical.status.inspectionFailed": "Inspectarea a eșuat",
+  "optical.status.inspected": "Inspectat",
+  "optical.status.queued": "În coadă",
+  "optical.status.reading": "Se citește",
+  "optical.status.heldForDisc": "Se așteaptă discul",
+  "optical.status.waitingForWorker": "Se așteaptă workerul",
+  "optical.status.readFailed": "Citirea a eșuat",
+  "optical.status.readPaused": "În pauză",
+  "optical.status.awaitingSelection": "Alege titlurile",
+  "optical.status.importing": "Se importă",
+  "optical.status.titleFailed": "Un titlu a eșuat",
+  "optical.status.completed": "Finalizat",
+  "optical.status.cancelled": "Anulat",
+  "optical.status.expired": "Expirat",
+  "optical.status.failed": "Eșuat",
+  "optical.status.attentionUnknown": "Acest import necesită atenție.",
+  "optical.progress.needsYou": "Așteaptă acțiunea ta",
+  "optical.progress.starting": "Se pornește citirea discului pe worker",
+  "optical.progress.workerReadOf":
+    "Se citește discul pe worker: {{read}} din {{total}}",
+  "optical.progress.checkingOf":
+    "Se verifică datele citite pe worker: {{checked}} din {{total}}",
+  "optical.progress.copyOf": "Se copiază în Scryer: {{received}} din {{total}}",
+  "optical.progress.copySoFar": "Se copiază în Scryer: {{received}} până acum",
+  "optical.progress.resuming":
+    "Se continuă citirea anterioară: {{received}} din {{total}} deja primiți",
+  "optical.action.view": "Vezi",
+  "optical.action.review": "Revizuiește",
+  "optical.action.tryMakemkv": "Încearcă MakeMKV",
+  "optical.reader.freemkv": "FreeMKV",
+  "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.makemkvNetwork":
+    "MakeMKV contactează producătorul prin rețea când rulează, iar Scryer nu poate dezactiva acest lucru.",
+  "optical.copy.heading": "Ce se copiază de pe un disc",
+  "optical.copy.settingHelp":
+    "Se folosește dacă un import nu alege altfel. Un disc care nu poate fi citit pe titluri este copiat în întregime.",
+  "optical.copy.wholeDisc": "Întregul disc",
+  "optical.copy.wholeDiscHelp":
+    "Copiază tot ce se află pe disc. Puteți alege titlurile în timpul citirii și mai târziu, fără disc.",
+  "optical.place.worker":
+    "Discul rămâne pe lucrătorul care îl citește. Acesta creează titlurile și le trimite doar pe ele către Scryer.",
+  "optical.place.profileEncodes":
+    "Întregul disc este trimis către Scryer, deoarece lucrătorul care îl citește nu poate codifica titlurile cu profilul de calitate.",
+  "optical.place.discFormat":
+    "Întregul disc este trimis către Scryer, deoarece este un DVD.",
+  "optical.place.titlesNotChosen":
+    "Întregul disc este trimis către Scryer, deoarece niciun titlu nu a fost ales înainte de citire.",
+  "optical.place.workerTooOld":
+    "Întregul disc este trimis către Scryer, deoarece versiunea lucrătorului nu poate crea titluri din propria copie.",
+  "optical.place.workerCannotCopy":
+    "Întregul disc este trimis către Scryer, deoarece lucrătorul nu îi poate copia titlurile.",
+  "optical.place.alreadyStarted":
+    "Întregul disc este trimis către Scryer, deoarece o citire anterioară a trimis deja o parte din el.",
+  "optical.copy.selectedTitles": "Doar titlurile pe care le aleg (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "Alegeți titlurile înainte de citire. Meniul discului, imaginile și clipurile au nevoie de întregul disc, iar adăugarea ulterioară a unui titlu necesită din nou discul.",
+  "optical.copy.chosenBanner":
+    "Se citesc doar titlurile pe care le-ați ales. Adăugarea ulterioară a altui titlu necesită din nou discul.",
+  "optical.copy.scan": "Listează titlurile",
+  "optical.copy.scanIntro":
+    "MakeMKV listează mai întâi titlurile pe care le poate citi de pe acest disc. Pentru aceasta deschide discul, ceea ce durează aproximativ un minut.",
+  "optical.copy.scanning": "MakeMKV listează titlurile discului…",
+  "optical.copy.scanFailed": "Titlurile nu au putut fi listate: {{reason}}",
+  "optical.copy.notOffered": "Titluri care nu pot fi citite separat",
+  "optical.copy.notOfferedHelp":
+    "Copiați întregul disc pentru a le importa, de exemplu episoade pe care MakeMKV le oferă doar ca un singur titlu lung.",
+  "optical.copy.noneOffered":
+    "Niciun titlu de pe acest disc nu poate fi citit separat. Alegeți întregul disc pentru a le importa.",
+  "optical.withheld.title": "Titluri pe care Scryer nu le poate importa",
+  "optical.withheld.help":
+    "Aceste titluri sunt destul de lungi pentru a fi un episod, așa că printre ele se poate afla un episod de pe acest disc.",
+  "optical.reader.ready": "{{reader}} pregătit",
+  "optical.reader.missingExecutable": "{{reader}}: nu este instalat",
+  "optical.reader.missingKeys": "{{reader}}: lipsește fișierul de chei",
+  "optical.reader.missingRegistration": "{{reader}}: lipsește înregistrarea",
+  "optical.import.disc": "Disc",
+  "optical.import.unlabelled": "Disc fără etichetă",
+  "optical.import.noTitle": "Niciun titlu ales încă",
+  "optical.import.copyKeptUntil": "Copia este păstrată până la {{date}}",
+  "optical.film.target": "Import în",
+  "optical.film.qualityProfile": "Profil de calitate: {{profile}}",
+  "optical.film.readBanner":
+    "Poți alege titlul cât timp discul încă se citește. Importul începe după ce citirea s-a terminat și alegerea ta este confirmată.",
+  "optical.film.readDone": "Discul a fost citit.",
+  "optical.film.chooseTitle":
+    "Alege care titlu al acestui disc este filmul. Doar acel titlu este importat.",
+  "optical.mapping.discTitle": "Titlu de pe disc",
+  "optical.mapping.episodes": "Episoade",
+  "optical.mapping.overlap": "Episodul este și pe alt titlu",
+  "optical.split.chaptersOf": "{{title}}, capitolele {{chapters}}",
+  "optical.split.chapterOf": "{{title}}, capitolul {{chapters}}",
+  "optical.split.open": "Împarte pe capitole",
+  "optical.split.heading": "Împarte {{title}} pe capitole",
+  "optical.split.intro":
+    "Bifează fiecare capitol la care începe un episod. Fiecare episod devine un fișier separat.",
+  "optical.split.chapterAt": "Capitolul {{chapter}} · {{time}}",
+  "optical.split.cutClean": "Început curat",
+  "optical.split.cutInside":
+    "Un episod poate începe aici, dar tăietura este mai puțin curată.",
+  "optical.split.cutNotPossible":
+    "Un episod nu poate începe aici: discul nu are un punct sigur de tăiere la acest capitol.",
+  "optical.split.lastChapter": "Ultimul capitol folosit",
+  "optical.split.useWhole": "Folosește titlul întreg",
+  "optical.split.followMenu": "Împarte ca în meniul discului",
+  "optical.split.listing": "Se actualizează titlurile…",
+  "optical.split.unused": "Capitole nefolosite: {{chapters}}",
+  "optical.split.parentNotOffered":
+    "Împărțit pe capitole. Atribuie episoadele părților de mai jos.",
+  "optical.split.cleared":
+    "Nu mai sunt asociate, deoarece titlul lor a fost împărțit altfel sau nu mai este în listă: {{episodes}}",
+  "optical.split.noMenu":
+    "Neîmpărțit: discul nu are un meniu care să arate unde încep episoadele.",
+  "optical.split.menuNotRead":
+    "Încă neîmpărțit: meniul discului nu a fost citit.",
+  "optical.split.noChapterButtons":
+    "Neîmpărțit: niciun buton din meniul discului nu duce la un capitol al acestui titlu.",
+  "optical.split.startsUnclear":
+    "Neîmpărțit: meniul discului nu arată clar unde începe fiecare episod.",
+  "optical.split.separateTitles":
+    "Neîmpărțit: discul are episoadele ca titluri separate.",
+  "optical.split.notSplittable":
+    "Acest titlu nu poate fi împărțit pe capitole.",
+  "optical.mapping.partOf": "Elementul {{number}} din {{title}}",
+  "optical.mapping.playsParts": "Redă pe rând cele {{count}} elemente ale sale",
+  "optical.mapping.playAllNotOffered":
+    "Redă tot: redă alte titluri ale discului unul după altul și nu este importat. Atribuie episoadele acelor titluri.",
+  "optical.mapping.possiblePlayAll":
+    "Redă două dintre titlurile din listă unul după altul. Asociați fie acest titlu, fie pe celelalte două.",
+  "optical.mapping.menuButton": "Butonul de meniu pentru {{title}}",
+  "optical.mapping.chooseEpisodes": "Episoade pentru {{title}}",
+  "optical.mapping.chooseEpisodesPlaceholder": "Alege episoadele",
+  "optical.mapping.playClip": "Redă clipul",
+  "optical.makemkvKey.title": "Cheie de înregistrare MakeMKV",
+  "optical.makemkvKey.help":
+    "Opțional. Este trimisă fiecărui worker care citește discuri cu MakeMKV și nu are o înregistrare proprie. Înregistrarea proprie a workerului are prioritate.",
+  "optical.makemkvKey.label": "Cheie de înregistrare",
+  "optical.makemkvKey.note":
+    "Este stocată criptat. Scryer nu o mai afișează niciodată.",
+  "optical.makemkvKey.set": "Este salvată o cheie de înregistrare.",
+  "optical.makemkvKey.replace": "Înlocuiește",
+  "optical.makemkvKey.savedStatus":
+    "Cheia de înregistrare MakeMKV a fost salvată.",
+  "optical.makemkvKey.removedStatus":
+    "Cheia de înregistrare MakeMKV a fost eliminată.",
+  "optical.registration.worker":
+    "Înregistrare MakeMKV: cea proprie a workerului",
+  "optical.registration.scryer": "Înregistrare MakeMKV: cheia de la Scryer",
+  "optical.registration.unregistered": "Înregistrare MakeMKV: niciuna",
+  "optical.registration.unsupported":
+    "Înregistrare MakeMKV: doar pe worker, care nu acceptă o cheie de la Scryer",
+  "optical.registration.unknown": "Înregistrare MakeMKV: sursă necunoscută",
+  "optical.registration.keyUnused":
+    "MakeMKV folosește înregistrarea existentă deja pe gazda lucrătorului. Cheia pe care o are lucrătorul nu este folosită.",
+  "optical.registration.enter": "Introdu o cheie",
+  "optical.keyFiles.title": "Fișierele tale de chei",
+  "optical.keyFiles.help":
+    "Opțional. Fișierele de chei adăugate sunt trimise fiecărui worker care citește discuri, pe lângă cele pe care workerul le are deja.",
+  "optical.keyFiles.never":
+    "Scryer nu descarcă niciodată chei. Sunt trimise doar fișierele adăugate aici.",
+  "optical.keyFiles.add": "Adaugă fișier de chei",
+  "optical.keyFiles.empty":
+    "Niciun fișier de chei adăugat. Workerii folosesc cheile pe care le au deja.",
+  "optical.keyFiles.added": "Adăugat pe {{date}}",
+  "optical.keyFiles.heldBy": "Deținut de workeri: {{count}}",
+  "optical.keyFiles.unrecorded": "Fișier de chei fără înregistrare",
+  "optical.keyFiles.unrecordedHelp":
+    "Se află în folderul de chei al Scryer, dar nu și în baza de date, de exemplu după restaurarea unei copii de rezervă mai vechi. Nu este trimis workerilor. Scryer îl păstrează până îl eliminați.",
+  "optical.keyFiles.addedStatus": "Fișierul de chei a fost adăugat.",
+  "optical.keyFiles.removedStatus": "Fișierul de chei a fost eliminat.",
+  "optical.keyFiles.uploading": "Se încarcă fișierul de chei… {{percent}}%",
+  "optical.workers.startedWithout":
+    "Acest worker a fost pornit fără citirea discurilor, deci nu poate fi activat aici.",
+  "optical.workers.readDiscs": "Citește discuri",
+  "optical.refusal.selectionLocked":
+    "Un titlu ales este deja copiat sau se află în bibliotecă, deci alegerea nu se mai poate schimba.",
+  "optical.refusal.selectionInvalid":
+    "Aceste titluri nu pot fi importate împreună. Alegeți titluri pe care le are acest disc, fiecare o singură dată.",
+  "optical.refusal.episodesRequired":
+    "Atribuiți fiecărui titlu ales episoadele sale sau lăsați-l deoparte.",
+  "optical.refusal.episodeChosenTwice":
+    "Acest titlu are un episod pe care îl are și alt titlu. Atribuiți fiecare episod unui singur titlu.",
+  "optical.refusal.episodeNotInTitle":
+    "Un episod al acestui titlu nu este unul dintre episoadele serialului. Alegeți din nou episoadele sale.",
+  "optical.refusal.episodeSeasonsMixed":
+    "Episoadele acestui titlu sunt din sezoane diferite. Un titlu conține episoade dintr-un singur sezon.",
+  "optical.refusal.titlePlayAll":
+    "Acest titlu redă celelalte titluri alese unul după altul. Lăsați-l deoparte.",
+  "optical.refusal.titleDuplicate":
+    "Acest titlu redă același lucru ca alt titlu ales. Alegeți unul dintre ele.",
+  "optical.refusal.titleUnsupported":
+    "Scryer nu poate copia acest titlu: cititorul discului nu i-a putut descrie conținutul. Lăsați-l deoparte.",
+  "optical.refusal.titleNavigationUnsupported":
+    "Scryer nu a putut urmări cum redă discul acest titlu, așa că nu i se cunoaște conținutul.",
+  "optical.refusal.titleStill": "Acest titlu este o imagine statică.",
+  "optical.refusal.titleRepeatsClip":
+    "Acest titlu redă aceeași parte a discului de mai multe ori, ca o buclă din spatele unui meniu.",
+  "optical.refusal.titleDeleted":
+    "Titlul din bibliotecă a fost șters înainte ca acest titlu să fie plasat.",
+  "optical.refusal.importCancelled":
+    "Importul a fost anulat înainte ca acest titlu să fie plasat.",
+  "optical.refusal.titleNotRetryable":
+    "Niciun titlu nu s-a încheiat fără fișierul său, deci nu este nimic de reîncercat.",
+  "optical.refusal.readNotAcceptable":
+    "Niciun titlu ales nu așteaptă un fișier pe care citirea nu l-a putut citi complet, deci nu există nicio citire de acceptat.",
+  "optical.refusal.noTranscodePolicy":
+    "Profilul de calitate al titlului nu are o politică de transcodare, deci niciun titlu al discului nu poate fi copiat.",
+  "optical.workers.title": "Citirea discurilor",
+  "optical.workers.help":
+    "Dacă Scryer citește discuri pe fiecare worker și ce cititoare are fiecare worker.",
+  "optical.workers.empty": "Niciun worker conectat nu citește discuri.",
+  "optical.workers.unnamed": "Worker fără nume",
+  "optical.workers.builtIn": "Integrat",
+  "optical.title.running": "Se copiază",
+  "optical.title.placed": "În bibliotecă",
+  "optical.title.held": "Reținut",
+  "optical.title.failed": "Eșuat",
+  "optical.title.cancelled": "Anulat",
+  "optical.import.chosenTitles": "Titluri alese",
+  "optical.import.titlesPlaced": "{{placed}} din {{total}} în bibliotecă",
+  "optical.import.confirm": "Confirmă alegerea",
+  "optical.import.retry": "Reîncearcă",
+  "optical.import.retryAll": "Reîncearcă toate",
+  "optical.import.unreadableHeld":
+    "Este posibil ca o parte din acest titlu să nu fi fost citită: {{files}}. Folosește această citire așa cum este sau curăță discul și citește-l din nou.",
+  "optical.import.readsDisagreeHeld":
+    "Două citiri ale discului au dat date diferite pentru: {{files}}. Folosește prima copie așa cum este sau curăță discul și citește-l din nou.",
+  "optical.import.acceptRead": "Folosește această citire",
+  "optical.import.acceptReadAll": "Folosește citirea pentru toate",
+  "optical.import.unlistedTitle": "Un titlu pe care discul nu îl mai listează",
+  "optical.refusal.driveReadError":
+    "O parte a discului nu a putut fi citită. Cauza poate fi discul (o zgârietură, o pată sau praf) sau unitatea însăși. Curățați ușor discul de la centru spre margine și citiți-l din nou. Dacă se oprește din nou, încercați altă unitate.",
+  "optical.refusal.readHashMismatch":
+    "O parte din ce s-a citit nu corespunde sumelor de control ale discului. O nouă citire rezolvă de obicei problema.",
+  "optical.refusal.readsDisagree":
+    "Două citiri ale discului au dat date diferite pentru același fișier.",
+  "optical.refusal.readerAuthRefused":
+    "Unitatea nu a permis cititorului să deblocheze acest disc. Citiți-l din nou sau alegeți mai jos alt cititor.",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV nu a putut stabili în ce unitate se află acest disc, așa că nu s-a citit nimic. Citiți-l din nou sau alegeți alt cititor mai jos.",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV nu oferă acest titlu separat. Copiați întregul disc pentru a-l importa.",
+  "optical.refusal.titleTooLarge":
+    "Acest titlu a ieșit mai mare decât spațiul rezervat pentru el, așa că nu a fost trimis. Citiți-l din nou.",
+  "optical.refusal.titlesModeUnavailable":
+    "MakeMKV de pe lucrător nu poate citi titluri individuale. Copiați în schimb întregul disc.",
+  "optical.refusal.titleScanRequired":
+    "Listați mai întâi titlurile discului cu MakeMKV.",
+  "optical.refusal.titleScanTimedOut":
+    "MakeMKV a avut nevoie de prea mult timp pentru a lista titlurile discului. Încercați din nou sau copiați întregul disc.",
+  "optical.refusal.titleNotOffered":
+    "Un titlu ales nu poate fi citit separat. Alegeți altele sau copiați întregul disc.",
+  "optical.refusal.titleNotListed": "MakeMKV nu listează acest titlu.",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV oferă acest lucru doar ca parte a unui titlu mai lung.",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV listează mai multe titluri care ar putea fi acesta.",
+  "optical.refusal.titleClipsDiffer":
+    "Versiunea acestui titlu din MakeMKV redă alte fișiere video.",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV oferă prea puține informații despre acest titlu pentru a-l citi separat.",
+  "optical.refusal.pieceRangeInvalid":
+    "Aceste capitole nu sunt în acest titlu.",
+  "optical.refusal.piecesOverlap":
+    "Două părți alese ale titlului au un capitol comun. Fiecare capitol poate fi într-o singură parte.",
+  "optical.refusal.pieceMultiAngle":
+    "Acest titlu are mai multe unghiuri de filmare și nu poate fi împărțit.",
+  "optical.refusal.pieceCutInsideClip":
+    "Discul nu are un punct sigur de tăiere la unul dintre aceste capitole. Începe episodul la alt capitol.",
+  "optical.refusal.pieceStartUnclear":
+    "Scryer nu poate stabili unde începe pe disc unul dintre aceste capitole. Alege alt capitol.",
+  "optical.refusal.titlePartOfClip":
+    "Acest titlu redă doar o parte dintr-un fișier video, pe care MakeMKV nu o poate citi separat.",
+  "optical.refusal.titleReadError":
+    "Discul nu a putut fi citit pentru acest titlu. Curățați discul, apoi citiți-l din nou.",
+  "optical.refusal.titleHashMismatch":
+    "Acest titlu nu a ajuns așa cum l-a citit lucrătorul. Citiți-l din nou.",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV nu a putut crea un fișier din acest titlu. Citiți-l din nou sau copiați întregul disc.",
+  "optical.refusal.titleNotRead":
+    "Acest titlu nu a fost citit. Introduceți din nou discul și citiți-l încă o dată.",
+  "optical.refusal.workerCopyGone":
+    "Lucrătorul nu mai are copia acestui disc. Introduceți din nou discul și citiți-l încă o dată.",
+  "optical.refusal.workerCopyDamaged":
+    "Copia acestui disc de pe lucrător este deteriorată. Introduceți din nou discul și citiți-l încă o dată.",
+  "optical.read.stoppedTitle": "Citirea s-a oprit înainte de final",
+  "optical.read.stoppedUnknown":
+    "Citirea s-a oprit dintr-un motiv pe care Scryer nu l-a putut identifica.",
+  "optical.read.nothingLost":
+    "Nu s-a pierdut nimic: discul și alegerile dvs. rămân neschimbate, iar citirea poate porni din nou.",
+  "optical.read.earlierKept":
+    "Citirea anterioară este păstrată cu toate fișierele ei. O puteți folosi în continuare pentru titlurile de mai jos sau puteți citi discul din nou.",
+  "optical.read.triedHeading": "Cititoare încercate",
+  "optical.read.triedFinished": "Terminat",
+  "optical.read.triedSame": "Oprit din motivul de mai sus",
+  "optical.read.workerSaid": "Ce a raportat lucrătorul",
+  "optical.cause.driveCheck":
+    "Unitatea nu a putut fi verificată înainte de începerea citirii.",
+  "optical.cause.navigation":
+    "Fișierele de navigare ale discului nu au putut fi citite.",
+  "optical.cause.menuClips":
+    "Workerul nu a putut prelua fișierele din care este desenat meniul discului.",
+  "optical.cause.scratchRoom":
+    "Lucrătorul nu a avut destul spațiu liber pentru a copia discul.",
+  "optical.cause.rereadRoom":
+    "Lucrătorul nu a avut destul spațiu liber pentru a copia din nou discul pe lângă fișierele păstrate.",
+  "optical.cause.scratchFolder":
+    "Lucrătorul nu și-a putut pregăti dosarul de lucru.",
+  "optical.cause.notStarted":
+    "Acest cititor nu poate fi folosit pentru acest disc, așa că nu a fost pornit.",
+  "optical.cause.output":
+    "Lucrătorul nu a putut înțelege ce a raportat cititorul.",
+  "optical.cause.message": "Cititorul s-a oprit cu un mesaj propriu.",
+  "optical.cause.error": "Cititorul a raportat o eroare.",
+  "optical.cause.exited": "Cititorul s-a închis cu o eroare.",
+  "optical.cause.killed": "Sistemul lucrătorului a închis cititorul.",
+  "optical.cause.noEnd": "Cititorul s-a oprit fără să spună cum s-a încheiat.",
+  "optical.cause.noTree":
+    "Cititorul a terminat, dar nu a lăsat o copie utilizabilă a discului.",
+  "optical.cause.imageNotUnpacked":
+    "Lucrătorul nu a putut extrage fișierele din copia discului făcută de cititor.",
+  "optical.cause.scanTimedOut":
+    "Listarea titlurilor discului a durat prea mult.",
+  "optical.cause.scanTooLarge":
+    "Lista titlurilor discului de la MakeMKV a fost prea mare sau incompletă.",
+  "optical.cause.fileNotReported":
+    "Cititorul nu a raportat niciodată unul dintre fișierele discului ca fiind copiat.",
+  "optical.cause.fileIncomplete":
+    "Cititorul a copiat doar o parte dintr-un fișier.",
+  "optical.cause.fileMissing": "Din copia cititorului lipsește un fișier.",
+  "optical.cause.fileAmbiguous":
+    "Lucrătorul nu a putut stabili care fișier copiat este cel necesar.",
+  "optical.cause.fileLength": "Un fișier copiat are dimensiunea greșită.",
+  "optical.cause.fileUnopened":
+    "Lucrătorul nu a putut deschide un fișier copiat.",
+  "optical.cause.folder":
+    "Lucrătorul nu a putut căuta un fișier în copia cititorului.",
+  "optical.cause.upload":
+    "Un fișier nu a putut fi trimis de la lucrător la Scryer.",
+  "optical.cause.fileKept":
+    "Lucrătorul nu și-a putut elimina copia unui fișier deja trimis.",
+  "optical.cause.keptInUse":
+    "Lucrătorul încă folosea fișierele păstrate de la o încercare anterioară a acestei citiri.",
+  "optical.cause.damaged":
+    "Unele fișiere conțin părți pe care cititorul nu le-a putut citi.",
+  "optical.cause.unvouched":
+    "Toate fișierele au fost copiate, dar cititorul nu poate confirma că sunt corecte.",
+  "optical.cause.readsDisagree":
+    "Două citiri ale discului au dat date diferite pentru unele fișiere.",
+  "optical.cause.notHeld": "Discul citit nu mai era în unitate.",
+  "optical.cause.titleNotSent":
+    "Unele dintre titlurile alese nu au fost copiate.",
+  "optical.cause.titleNotMapped":
+    "MakeMKV nu oferă un singur titlu care să corespundă acestuia.",
+  "optical.cause.titleTooLarge":
+    "Titlul este mai mare decât spațiul rezervat pentru el.",
+  "optical.cause.titleNoFile":
+    "MakeMKV nu a creat niciun fișier pentru acest titlu.",
+  "optical.upload.refused": "Scryer a refuzat fișierul.",
+  "optical.upload.busy": "Scryer era prea ocupat pentru a primi fișierul.",
+  "optical.upload.timedOut": "Scryer nu a răspuns la timp.",
+  "optical.upload.connection": "Conexiunea la Scryer a eșuat.",
+  "optical.upload.sourceUnreadable":
+    "Lucrătorul nu a putut citi fișierul pe care îl trimitea.",
+  "optical.upload.sourceDamaged":
+    "Fișierul păstrat de lucrător pentru trimitere se modificase de când fusese citit de pe disc.",
+  "optical.upload.storeFull":
+    "Folderul de lucru pentru transcodare al Scryer este plin.",
+  "optical.upload.storeFailed":
+    "Scryer nu a putut scrie în folderul său de lucru pentru transcodare.",
+  "optical.upload.chunkMismatch":
+    "O parte din fișier nu a ajuns așa cum a fost trimisă.",
+  "optical.upload.incomplete": "Unele părți ale fișierului nu au ajuns.",
+  "optical.upload.stopped": "Lucrătorul a oprit trimiterea.",
+  "optical.upload.workerFailed": "Lucrătorul a avut o eroare internă.",
+  "optical.fact.file": "Fișier: {{file}}",
+  "optical.fact.affected": "Afectate: {{count}} din {{total}}",
+  "optical.fact.files": "Fișiere afectate: {{count}}",
+  "optical.fact.read": "Citit de pe disc: {{read}} din {{total}}",
+  "optical.fact.expected": "Așteptat: {{size}}",
+  "optical.fact.found": "Găsit: {{size}}",
+  "optical.fact.needed": "Necesar: {{size}}",
+  "optical.fact.free": "Liber: {{size}}",
+  "optical.fact.code": "Cod: {{code}}",
+  "optical.read.gotAsFar":
+    "{{received}} din {{total}} ajunseseră la Scryer când citirea s-a oprit.",
+  "optical.read.readerLabel": "Cititorul pentru următoarea citire",
+  "optical.read.readerAutomatic": "Automat",
+  "optical.read.readerAutomaticHelp":
+    "Întâi FreeMKV, apoi MakeMKV când comutarea automată este activă.",
+  "optical.read.readerAlone": "Se folosește doar acest cititor, fără comutare.",
+  "optical.read.again": "Citește din nou",
+  "optical.attempt.of": "Încercarea {{attempt}} din {{most}}",
+  "optical.attempt.filesKept":
+    "Fișiere finalizate și păstrate: {{finished}} din {{total}}",
+  "optical.attempt.nextAt": "Următoarea încercare: {{time}}",
+  "optical.attempt.paused":
+    "Toate încercările au eșuat. Fișierele finalizate sunt păstrate: reîncercați pentru a continua de la ele sau anulați importul.",
+  "optical.attempt.lastFailure": "Ultima eroare: {{reason}}",
+  "optical.read.hashesUnverified":
+    "Sumele de control ale discului nu au putut fi verificate la această citire, deci fișierele au fost citite fără această verificare.",
+  "optical.disc.removable": "Discul poate fi scos.",
+  "optical.disc.ejected": "Discul a fost ejectat și poate fi scos.",
+  "optical.disc.ejectFailed":
+    "Discul nu a fost ejectat: {{reason}} Poate fi scos manual.",
+  "optical.mapping.intro":
+    "Atribuiți fiecărui titlu de pe disc pe care vreți să-l importați episoadele sale. Titlurile fără episod nu sunt importate.",
+  "optical.mapping.season": "Sezon",
+  "optical.mapping.allSeasons": "Toate sezoanele",
+  "optical.import.cancelDescription":
+    "Citirea se oprește, iar copia citită de pe disc până acum este eliminată. Titlurile deja plasate în biblioteca ta rămân unde sunt.",
+  "optical.import.keepImport": "Păstrează importul",
+  "optical.mapping.confirmed":
+    "Aceste episoade sunt confirmate pentru titlurile discului.",
+  "optical.refusal.readUnvouched":
+    "Cititorul a terminat fără să raporteze vreo problemă, dar nu poate confirma că a citit acest titlu în întregime.",
+  "optical.refusal.existingFilesUnanswered":
+    "Un episod sau un film ales are deja un fișier. Spune dacă trebuie înlocuit.",
+  "optical.refusal.existingFileKept":
+    "Biblioteca are deja un fișier pentru acest titlu, iar răspunsul a fost să fie păstrat.",
+  "optical.refusal.dolbyVisionLost":
+    "Cu acest profil de calitate, un titlu ales ar pierde Dolby Vision. Alege un profil de calitate care copiază videoul neschimbat sau lasă titlul deoparte.",
+  "optical.refusal.profileNotEncodable":
+    "Niciun lucrător conectat nu poate codifica cu acest profil de calitate. Conectează unul care poate sau alege alt profil.",
+  "optical.refusal.titleFailed":
+    "Acest titlu a eșuat, iar Scryer nu a înregistrat nicio cauză. Încearcă din nou.",
+  "optical.status.titleHeld": "Un titlu necesită atenție",
+  "optical.refusal.readNotDescrambled":
+    "O parte din ce s-a citit de pe acest disc este încă criptată și nu se va reda. Curăță discul și citește-l din nou.",
+  "optical.refusal.readIncompleteTitle":
+    "Ce s-a citit de pe acest disc se termină înaintea acestui titlu. Curăță discul și citește-l din nou.",
+  "optical.import.notDescrambledHeld":
+    "O parte din acest titlu este încă criptată și nu se va reda: {{files}}. Curăță discul și citește-l din nou sau folosește această citire așa cum este.",
+  "optical.import.incompleteHeld":
+    "Această citire se termină înaintea acestui titlu: {{files}}. Curăță discul și citește-l din nou sau folosește această citire așa cum este.",
+  "optical.evidence.vouched":
+    "Verificat: acest titlu a fost citit în întregime.",
+  "optical.evidence.damaged":
+    "Verificat: o parte din acest titlu este deteriorată.",
+  "optical.evidence.notDescrambled":
+    "Verificat: o parte din acest titlu este încă criptată.",
+  "optical.evidence.incomplete": "Verificat: lipsește sfârșitul acestui titlu.",
+  "optical.evidence.inconclusive":
+    "Verificat, dar nu este sigur că acest titlu a fost citit în întregime.",
+  "optical.evidence.badAt":
+    "{{size}} cu defecte, mai întâi în {{file}} la sectorul {{sector}}.",
+  "optical.import.unvouchedHeld":
+    "Cititorul nu a raportat nicio problemă, dar nu poate confirma că a citit acest titlu în întregime: {{files}}. Folosește această citire așa cum este sau citește discul din nou.",
+  "optical.film.inspectingNoTitle":
+    "Alege titlul din bibliotecă de care aparține acest disc. Apoi alege ce se importă de pe disc.",
+  "optical.start.intro":
+    "Alege ce se importă, răspunde la întrebările de mai jos, apoi pornește. După aceea, Scryer întreabă doar dacă ceva nu merge bine.",
+  "optical.start.underWay":
+    "Alegerile tale sunt salvate. După ce discul a fost citit, titlurile lui sunt codificate și importate de la sine.",
+  "optical.start.series": "Citește discul și importă titlurile ({{count}})",
+  "optical.start.chosenTitles":
+    "Citește doar aceste titluri și importă ({{count}})",
+  "optical.start.film": "Citește discul și importă filmul",
+  "optical.start.readOnly": "Citește discul acum, alege titlurile mai târziu",
+  "optical.start.cannot": "Acest import nu poate începe încă. {{reason}}",
+  "optical.start.profileNotEncodable":
+    "Profilul de transcodare „{{profile}}” codifică în {{format}}, iar niciun lucrător conectat nu poate face asta. Conectează unul care poate sau alege alt profil de calitate.",
+  "optical.start.paused":
+    "Transcodarea este în pauză. Discul poate fi citit, dar titlurile lui așteaptă până la reluarea transcodării.",
+  "optical.start.scheduleOpens":
+    "Programul de transcodare al acestui lucrător se deschide {{time}}. Discul poate fi citit acum; titlurile lui sunt codificate de atunci încolo.",
+  "optical.start.scheduleNever":
+    "Programul de transcodare al acestui lucrător nu permite niciodată codificarea. Discul poate fi citit, dar titlurile lui așteaptă până la modificarea programului.",
+  "optical.answers.heading": "Întrebări pentru acest import",
+  "optical.answers.profileOfTitle": "Profilul propriu al titlului",
+  "optical.answers.dolbyVision":
+    "Cu acest profil de calitate ar pierde Dolby Vision: {{titles}}. Alege unul care copiază videoul neschimbat sau lasă aceste titluri deoparte.",
+  "optical.answers.unvouched":
+    "Folosește citirea dacă cititorul nu raportează probleme",
+  "optical.answers.unvouchedHelp":
+    "Unele cititoare nu pot confirma că au citit fiecare fișier în întregime. Titlurile cu deteriorări raportate te așteaptă în continuare.",
+  "optical.answers.existing":
+    "Biblioteca are deja un fișier pentru: {{titles}}",
+  "optical.answers.replace": "Înlocuiește fișierul existent",
+  "optical.answers.replaceHelp":
+    "Fișierul vechi este eliminat abia după ce cel nou este la locul lui, ca la orice actualizare.",
+  "optical.answers.keep": "Păstrează fișierul existent",
+  "optical.answers.keepHelp":
+    "Titlul de pe disc nu este importat decât dacă schimbi acest răspuns.",
+  "optical.answers.given": "Răspunsurile tale",
+  "optical.answers.unvouchedHeld":
+    "Un titlu pe care cititorul nu poate confirma că l-a citit în întregime te așteaptă.",
+  "optical.answers.unvouchedUsed":
+    "Dacă cititorul nu raportează probleme, citirea lui este folosită.",
+  "optical.answers.unvouchedUsedBy":
+    "Dacă cititorul nu raportează probleme, citirea lui este folosită. Acceptat de {{name}}, {{time}}.",
+  "optical.answers.existingReplaced": "Fișierele existente sunt înlocuite.",
+  "optical.answers.existingKept": "Fișierele existente sunt păstrate.",
+  "optical.answers.save": "Salvează răspunsurile",
+  "optical.mapping.change": "Modifică",
+  "optical.mapping.notImported": "Nu se importă",
+  "optical.assign.episode": "Episod de legat",
+  "optical.assign.choose": "Alegeți un episod",
+  "optical.assign.allLinked": "Toate episoadele sunt legate",
+  "optical.assign.instructions":
+    "Alegeți un episod, apoi parcurgeți meniul până la butonul care îl redă. Fiecare clic îl leagă și trece la următorul episod nelegat.",
+  "optical.assign.onTitle": "· pe {{title}}",
+  "optical.assign.unlink": "Dezleagă",
+  "optical.assign.undo": "Anulează",
+  "optical.assign.linked": "{{episode}} este legat de {{title}}.",
+  "optical.assign.added":
+    "{{title}} conține acum {{others}} și {{episode}} împreună, ca un singur fișier.",
+  "optical.assign.moved":
+    "{{episode}} a fost mutat de pe {{from}} pe {{title}}.",
+  "optical.assign.already": "{{title}} conține deja {{episode}}.",
+  "optical.assign.otherSeason":
+    "{{title}} conține episoade din alt sezon, iar un titlu este un fișier într-un dosar de sezon. Nu s-a legat nimic.",
+  "optical.assign.playAll":
+    "Acest buton redă toate episoadele unul după altul, deci nu poate fi legat de un singur episod. Faceți clic pe butonul episodului însuși.",
+  "optical.assign.listing":
+    "Se adaugă {{title}} în listă înainte de a fi legat…",
+  "optical.assign.notImportable":
+    "{{title}} nu poate fi importat, deci nu s-a legat nimic.",
+  "optical.assign.unlinked": "{{episode}} nu mai este legat.",
+  "optical.assign.undone": "Anulat: {{episode}} este din nou unde era.",
+  "optical.assign.buttonHolds": "{{action}}; conține {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests": "{{action}}; sugestie: {{episode}}",
+  "optical.suggestions.suggested": "Sugestie: {{episode}}",
+  "optical.suggestions.accept": "Acceptă",
+  "optical.suggestions.acceptLabel":
+    "Asociază {{episode}} cu {{title}}, conform sugestiei",
+  "optical.suggestions.loading":
+    "Se întreabă TheDiscDB ce episoade conține discul…",
+  "optical.suggestions.noRecord":
+    "TheDiscDB nu are episoade pentru acest disc.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB cunoaște acest disc, dar nu ca acest serial, deci nu sugerează nimic.",
+  "optical.suggestions.noComparableId":
+    "Sugestiile TheDiscDB nu sunt disponibile: acest serial nu are niciun ID TMDB sau IMDb în Scryer.",
+  "optical.suggestions.unavailable":
+    "TheDiscDB nu a putut fi contactat. Va fi întrebat din nou la următoarea deschidere a acestui import.",
+  "optical.suggestions.available":
+    "TheDiscDB sugerează episoade pentru titlurile acestui disc. Nimic nu este asociat până nu accepți o sugestie.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB cunoaște acest disc, dar niciunul dintre episoadele lui nu corespunde episoadelor acestui serial.",
+  "optical.suggestions.sourceTheDiscDb": "din TheDiscDB",
+  "optical.suggestions.sourceMenuText": "din meniul discului",
+  "optical.suggestions.sourceMenuPageLink":
+    "dintr-o pagină a meniului discului",
+  "optical.suggestions.sourceBoth": "din TheDiscDB și din meniul discului",
+  "optical.suggestions.menuAvailable":
+    "Textul butoanelor din meniul discului sugerează episoade pentru titlurile lui. Nimic nu este asociat până nu accepți o sugestie.",
+  "optical.suggestions.menuNoMatch":
+    "Textul butoanelor din meniul discului nu corespunde clar titlurilor episoadelor acestui serial.",
+  "optical.suggestions.menuNoTitles":
+    "Meniul discului a fost citit, dar nu se știe ce titluri redau butoanele lui, așa că textul lui nu sugerează nimic.",
+  "optical.suggestions.menuUnavailable":
+    "Workerul care a desenat meniul discului nu poate citi textul butoanelor.",
+  "optical.suggestions.menuFailed":
+    "Textul butoanelor din meniul discului nu a putut fi citit.",
+  "optical.suggestions.useAll": "Folosește sugestiile",
+  "optical.suggestions.used":
+    "Episoadele sugerate sunt asociate titlurilor care nu aveau niciunul.",
+  "optical.suggestions.undone":
+    "Anulat: asocierile sugerate au fost eliminate.",
 };
 
 export default ro;

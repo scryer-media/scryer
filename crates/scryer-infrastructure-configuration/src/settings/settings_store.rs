@@ -6,6 +6,8 @@ use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::{AppError, AppResult, SettingsRepository, SystemInfoProvider};
 use scryer_domain::Id;
+// Setting values are open JSON: each setting key holds its own shape, and the
+// settings records the application reads carry `serde_json::Value`.
 use serde_json::Value as JsonValue;
 use sqlx::{Row, types::Json};
 
@@ -1273,6 +1275,15 @@ async fn upsert_setting_value_tx(
         ));
     }
 
+    // Never kept in the clear, whatever the definition or the instance say.
+    if key_name == scryer_application::optical::makemkv_key::SETTING
+        && (!is_sensitive || encryption_key.is_none())
+    {
+        return Err(AppError::Repository(
+            "the MakeMKV registration key requires an encryption key".into(),
+        ));
+    }
+
     let stored_value = stored_setting_value(value_json, is_sensitive, encryption_key)?;
     if key_name == "plugins.config" {
         if !is_sensitive || encryption_key.is_none() {
@@ -1520,7 +1531,7 @@ fn parse_sqlite_json_storage(raw: &str) -> AppResult<JsonValue> {
         return Ok(JsonValue::Null);
     }
 
-    match serde_json::from_str(trimmed) {
+    match scryer_codec::json::from_str(trimmed) {
         Ok(value) => Ok(value),
         Err(_) => Ok(JsonValue::String(trimmed.to_string())),
     }
@@ -1536,7 +1547,7 @@ fn parse_setting_json_or_string(raw: &str, empty_as_null: bool) -> AppResult<Jso
         };
     }
 
-    match serde_json::from_str(trimmed) {
+    match scryer_codec::json::from_str(trimmed) {
         Ok(value) => Ok(value),
         Err(_) => Ok(JsonValue::String(trimmed.to_string())),
     }
@@ -1556,7 +1567,7 @@ fn stored_setting_value(
         return Ok(logical_value);
     };
 
-    let logical_json = serde_json::to_string(&logical_value)
+    let logical_json = scryer_codec::json::to_string(&logical_value)
         .map_err(|error| AppError::Repository(error.to_string()))?;
     encrypt_value(key, &logical_json)
         .map(JsonValue::String)
@@ -1577,9 +1588,8 @@ fn json_to_logical_string(
                 Ok(stored)
             }
         }
-        value => {
-            serde_json::to_string(&value).map_err(|error| AppError::Repository(error.to_string()))
-        }
+        value => scryer_codec::json::to_string(&value)
+            .map_err(|error| AppError::Repository(error.to_string())),
     }
 }
 

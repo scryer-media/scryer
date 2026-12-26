@@ -468,7 +468,7 @@ fn build_input_catalog(
     contract_name: &str,
     nested_fact_sections: &[&str],
 ) -> RuleInputCatalog {
-    let contract: RuleInputContract = serde_json::from_str(contract_json)
+    let contract: RuleInputContract = scryer_codec::json::from_str(contract_json)
         .unwrap_or_else(|e| panic!("{contract_name} should be valid: {e}"));
 
     let mut known_paths = HashSet::new();
@@ -1171,7 +1171,7 @@ pub fn lifecycle_referenced_facts(
 ) -> Result<BTreeSet<String>, RulesError> {
     let qualified =
         lifecycle_fact_references(rego_source, &lifecycle::user_policy_path(rule_set_id))
-            .map_err(RulesError::Compilation)?;
+            .map_err(|detail| RulesError::SourceUnparsed { detail })?;
     let bare: Vec<String> = qualified
         .iter()
         .filter_map(|fact| fact.split_once('.').map(|(_, name)| name.to_string()))
@@ -1726,8 +1726,8 @@ pub fn validate_user_rule_with_limits(
 
     // Dry-run against synthetic input
     let test_input = synthetic_test_input();
-    let input_value = serde_json::to_value(&test_input).map_err(RulesError::Serialization)?;
-    engine.set_input(input_value.into());
+    let (input_value, _) = crate::runtime::engine_input(&test_input, None)?;
+    engine.set_input(input_value);
 
     let query = format!("data.scryer.rules.user.{rule_set_id}.score_entry");
     match engine.eval_query(query, false) {
@@ -1802,9 +1802,8 @@ pub fn validate_runtime_wrapper(
         return Ok(ValidationResult::compilation_error(e));
     }
 
-    let input_value =
-        serde_json::to_value(synthetic_test_input()).map_err(RulesError::Serialization)?;
-    engine.set_input(input_value.into());
+    let (input_value, _) = crate::runtime::engine_input(&synthetic_test_input(), None)?;
+    engine.set_input(input_value);
 
     match engine.eval_rule(score_entry_wrapper_rule_path(rule_set_id)) {
         Ok(value) => match validate_score_entry_shape(&value) {
@@ -1923,9 +1922,9 @@ pub fn validate_lifecycle_rule(
         .with_warnings(warnings));
     }
 
-    let input_value = serde_json::to_value(lifecycle::synthetic_lifecycle_input())
-        .map_err(RulesError::Serialization)?;
-    engine.set_input(input_value.into());
+    let (input_value, _) =
+        crate::runtime::engine_input(&lifecycle::synthetic_lifecycle_input(), None)?;
+    engine.set_input(input_value);
 
     let result = match engine.eval_rule(lifecycle::decision_wrapper_rule_path(rule_set_id)) {
         // Decoded at every level the rule acts at, so a season or episode
@@ -2067,9 +2066,8 @@ pub fn validate_request_rule(
         .with_warnings(warnings));
     }
 
-    let input_value = serde_json::to_value(request::synthetic_request_input())
-        .map_err(RulesError::Serialization)?;
-    engine.set_input(input_value.into());
+    let (input_value, _) = crate::runtime::engine_input(&request::synthetic_request_input(), None)?;
+    engine.set_input(input_value);
 
     let result = match engine.eval_rule(request::decision_wrapper_rule_path(rule_set_id)) {
         Ok(value) => match request::decode_decision(&value) {
@@ -2182,6 +2180,9 @@ fn synthetic_test_input() -> UserRuleInput {
             thumbs_up: Some(10),
             thumbs_down: Some(0),
             extra: Default::default(),
+            info_hash: None,
+            tracker: None,
+            tracker_torrent_id: None,
         },
         profile: ProfileDoc {
             id: "test".to_string(),
@@ -2571,6 +2572,33 @@ mod tests {
             }
         "#;
         let result = validate_user_rule(source, "indexer_languages").unwrap();
+        assert!(result.valid, "{:?}", result.errors);
+    }
+
+    #[test]
+    fn info_hash_rule_field_validates() {
+        let source = r#"
+            package scryer.rules.user.info_hash
+            import rego.v1
+            score_entry["listed_torrent"] := 50 if {
+                input.release.info_hash == "0123456789abcdef0123456789abcdef01234567"
+            }
+        "#;
+        let result = validate_user_rule(source, "info_hash").unwrap();
+        assert!(result.valid, "{:?}", result.errors);
+    }
+
+    #[test]
+    fn tracker_torrent_rule_fields_validate() {
+        let source = r#"
+            package scryer.rules.user.tracker_torrent
+            import rego.v1
+            score_entry["listed_torrent"] := 50 if {
+                input.release.tracker == "animebytes"
+                input.release.tracker_torrent_id == "123456"
+            }
+        "#;
+        let result = validate_user_rule(source, "tracker_torrent").unwrap();
         assert!(result.valid, "{:?}", result.errors);
     }
 

@@ -72,6 +72,11 @@ pub(crate) struct MonitoredTitleMatcher {
     reference: Option<Arc<dyn crate::reference_bundle::ReferenceBundleRepository>>,
     /// A fixed set's facts, derived once from the set when it was built.
     fixed_facts: Option<Arc<crate::acquisition::match_facts::TitleMatchFacts>>,
+    /// Whether the catalog may hold a title of an unreadable facet, read the
+    /// first time a name matches and kept for this matcher and its clones. A
+    /// caller matching many names uses one matcher for the pass and builds a
+    /// new one for the next.
+    may_hold_unreadable: Arc<tokio::sync::OnceCell<bool>>,
 }
 
 /// Where a matcher's candidates come from.
@@ -147,6 +152,7 @@ impl MonitoredTitleMatcher {
             titles: TitleSource::Repository(titles),
             reference: None,
             fixed_facts: None,
+            may_hold_unreadable: Arc::default(),
         }
     }
 
@@ -176,6 +182,7 @@ impl MonitoredTitleMatcher {
             titles: TitleSource::Fixed(Arc::new(titles)),
             reference: None,
             fixed_facts: None,
+            may_hold_unreadable: Arc::default(),
         }
     }
 
@@ -200,6 +207,7 @@ impl MonitoredTitleMatcher {
             titles: TitleSource::Fixed(Arc::new(titles)),
             reference: None,
             fixed_facts: Some(Arc::new(facts)),
+            may_hold_unreadable: Arc::default(),
         }
     }
 
@@ -226,7 +234,9 @@ impl MonitoredTitleMatcher {
         let mut tvdb_ids = Vec::<i64>::new();
         let mut seen_tvdb = HashSet::<i64>::new();
         for title in titles {
-            if title.facet == scryer_domain::MediaFacet::Movie || !seen.insert(title.id.as_str()) {
+            if !crate::facet_definition(&title.facet).has_episodes
+                || !seen.insert(title.id.as_str())
+            {
                 continue;
             }
             ids.push(title.id.clone());
@@ -296,7 +306,7 @@ impl MonitoredTitleMatcher {
         Ok(title_with_index_names(title, names))
     }
 
-    /// Pillar A tier 0: the subset of `keys` that at least one *other* library
+    /// Tier 0: the subset of `keys` that at least one *other* library
     /// title (monitored or not — an unmonitored collider is still a collider)
     /// also claims, compared on the year-stripped shape so `X` collides with
     /// `X <year>`.
@@ -753,7 +763,7 @@ impl MonitoredTitleMatcher {
                 .monitored_by_external_id(source, value)
                 .await?
                 .into_iter()
-                .filter(|title| title.facet == MediaFacet::Movie)
+                .filter(is_movie)
                 .collect::<Vec<_>>();
             if matches.len() == 1
                 && let Some(title) = matches.pop()
@@ -765,20 +775,11 @@ impl MonitoredTitleMatcher {
             }
         }
 
-        let (year_matches, any_matches) = self
-            .collect_name_matches(parsed, None, |title| title.facet == MediaFacet::Movie)
-            .await?;
+        let (year_matches, any_matches) = self.collect_name_matches(parsed, None, is_movie).await?;
 
-        if year_matches.len() == 1 {
+        if let Some(title) = year_matches.only().or_else(|| any_matches.only()) {
             return Ok(Some(ResolvedMonitoredTitle {
-                title: year_matches.into_iter().next().expect("one match"),
-                match_type: TitleMatchType::TitleParse,
-            }));
-        }
-
-        if any_matches.len() == 1 {
-            return Ok(Some(ResolvedMonitoredTitle {
-                title: any_matches.into_iter().next().expect("one match"),
+                title: title.clone(),
                 match_type: TitleMatchType::TitleParse,
             }));
         }
@@ -788,18 +789,19 @@ impl MonitoredTitleMatcher {
         } else {
             &year_matches
         };
-        Ok(
-            contextual_candidate_bank_match(
-                &pool.iter().collect::<Vec<_>>(),
-                parsed,
-                Some("movie"),
-            )
-            .cloned()
-            .map(|title| ResolvedMonitoredTitle {
-                title,
-                match_type: TitleMatchType::TitleParse,
-            }),
+        if pool.unreadable {
+            return Ok(None);
+        }
+        Ok(contextual_candidate_bank_match(
+            &pool.titles.iter().collect::<Vec<_>>(),
+            parsed,
+            Some("movie"),
         )
+        .cloned()
+        .map(|title| ResolvedMonitoredTitle {
+            title,
+            match_type: TitleMatchType::TitleParse,
+        }))
     }
 
     pub(crate) async fn resolve_episode(
@@ -840,17 +842,13 @@ impl MonitoredTitleMatcher {
             })
             .await?;
 
-        if year_matches.len() == 1 {
-            return Ok(Some(ResolvedMonitoredTitle {
-                title: year_matches.into_iter().next().expect("one match"),
+        Ok(year_matches
+            .only()
+            .or_else(|| any_matches.only())
+            .map(|title| ResolvedMonitoredTitle {
+                title: title.clone(),
                 match_type: TitleMatchType::TitleParse,
-            }));
-        }
-
-        Ok((any_matches.len() == 1).then(|| ResolvedMonitoredTitle {
-            title: any_matches.into_iter().next().expect("one match"),
-            match_type: TitleMatchType::TitleParse,
-        }))
+            }))
     }
 
     /// The exact lane, then the guarded spelling lane when it finds nothing.
@@ -860,17 +858,17 @@ impl MonitoredTitleMatcher {
         parsed: &ParsedReleaseMetadata,
         facet_hint: Option<&str>,
         filter: F,
-    ) -> crate::AppResult<(Vec<Title>, Vec<Title>)>
+    ) -> crate::AppResult<(NameMatches, NameMatches)>
     where
         F: Fn(&Title) -> bool,
     {
         let candidates = normalized_release_title_candidates(parsed);
         if candidates.is_empty() {
-            return Ok((Vec::new(), Vec::new()));
+            return Ok(Default::default());
         }
 
-        let mut year_matches = Vec::<Title>::new();
-        let mut any_matches = Vec::<Title>::new();
+        let mut year_matches = NameMatches::default();
+        let mut any_matches = NameMatches::default();
         let mut seen = HashSet::<String>::new();
 
         let by_key = match &self.titles {
@@ -917,24 +915,68 @@ impl MonitoredTitleMatcher {
             .is_some()
             {
                 if parsed.year.is_some() && parsed.year == title.year {
-                    year_matches.push(title.clone());
+                    year_matches.titles.push(title.clone());
                 }
-                any_matches.push(title);
+                any_matches.titles.push(title);
             }
         }
+        // A title whose facet cannot be read is never a match, but one that
+        // answers to the same name still stands beside the matches found.
+        if !any_matches.titles.is_empty()
+            && let TitleSource::Repository(titles) = &self.titles
+            && *self
+                .may_hold_unreadable
+                .get_or_try_init(|| titles.may_hold_unreadable_titles())
+                .await?
+        {
+            let years = titles
+                .unreadable_title_years_by_lookup_keys(&candidates)
+                .await?;
+            any_matches.unreadable = !years.is_empty();
+            year_matches.unreadable = parsed.year.is_some() && years.contains(&parsed.year);
+        }
         Ok((year_matches, any_matches))
+    }
+}
+
+/// The titles a release's name reaches.
+#[derive(Default)]
+struct NameMatches {
+    titles: Vec<Title>,
+    /// Whether a title of an unreadable facet answers to the name too.
+    unreadable: bool,
+}
+
+impl NameMatches {
+    /// The match, when nothing else answers to the name.
+    fn only(&self) -> Option<&Title> {
+        match self.titles.as_slice() {
+            [title] if !self.unreadable => Some(title),
+            _ => None,
+        }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.titles.is_empty() && !self.unreadable
     }
 }
 
 /// The facet a hint names, when it names exactly one. `None` searches all
 /// three, which is what an unhinted release gets.
 fn canonical_facet_hint(hint: &str) -> Option<&'static str> {
+    hinted_facet(hint).map(|definition| definition.id)
+}
+
+fn hinted_facet(hint: &str) -> Option<&'static crate::FacetDefinition> {
     match hint.trim().to_ascii_lowercase().as_str() {
-        "anime" => Some("anime"),
-        "series" | "tv" => Some("series"),
-        "movie" => Some("movie"),
-        _ => None,
+        "tv" => Some(crate::facet_definition(&MediaFacet::Series)),
+        id => crate::facet_definition_by_id(id),
     }
+}
+
+/// Whether releases of the title are looked up as films.
+fn is_movie(title: &Title) -> bool {
+    crate::facet_definition(&title.facet).metadata_entity == crate::MetadataEntity::Movie
 }
 
 #[cfg(test)]
@@ -969,7 +1011,7 @@ pub(crate) async fn resolve_monitored_movie_title_from_release(
 ) -> Option<ResolvedMonitoredTitle> {
     let monitored_movies = titles
         .iter()
-        .filter(|title| title.monitored && title.facet == MediaFacet::Movie)
+        .filter(|title| title.monitored && is_movie(title))
         .collect::<Vec<_>>();
 
     if let Some(title) = find_title_by_external_ids(&monitored_movies, parsed) {
@@ -1075,10 +1117,13 @@ fn monitored_external_id_claimants(
 }
 
 fn episodic_facet_matches_hint(facet: MediaFacet, facet_hint: Option<&str>) -> bool {
-    match facet_hint.map(|value| value.trim().to_ascii_lowercase()) {
-        Some(hint) if hint == "anime" => facet == MediaFacet::Anime,
-        Some(hint) if matches!(hint.as_str(), "series" | "tv") => facet == MediaFacet::Series,
-        _ => matches!(facet, MediaFacet::Series | MediaFacet::Anime),
+    // A hint that names no episodic facet narrows nothing.
+    match facet_hint
+        .and_then(hinted_facet)
+        .filter(|hinted| hinted.has_episodes)
+    {
+        Some(hinted) => facet == hinted.facet,
+        None => crate::facet_definition(&facet).has_episodes,
     }
 }
 
@@ -1322,8 +1367,38 @@ mod tests {
     use chrono::Utc;
     use scryer_domain::{ExternalId, Id, TitleMatchType};
 
+    #[test]
+    fn a_facet_hint_narrows_the_episodic_facets_only_when_it_names_one() {
+        let matches = |hint| {
+            [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
+                .map(|facet| episodic_facet_matches_hint(facet, hint))
+        };
+        for hint in [Some("anime"), Some(" ANIME ")] {
+            assert_eq!(matches(hint), [false, false, true], "{hint:?}");
+        }
+        for hint in [Some("series"), Some("tv"), Some(" Tv ")] {
+            assert_eq!(matches(hint), [false, true, false], "{hint:?}");
+        }
+        for hint in [None, Some(""), Some("movie"), Some("movies"), Some("other")] {
+            assert_eq!(matches(hint), [false, true, true], "{hint:?}");
+        }
+        assert_eq!(
+            ["Movie", "series", " TV ", "anime", "", "movies"].map(canonical_facet_hint),
+            [
+                Some("movie"),
+                Some("series"),
+                Some("series"),
+                Some("anime"),
+                None,
+                None
+            ]
+        );
+    }
+
     fn test_title(name: &str, facet: MediaFacet, year: Option<i32>, aliases: &[&str]) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: Id::new().0,
             name: name.to_string(),
             library_id: scryer_domain::default_library_id_for_facet(&facet),

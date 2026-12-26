@@ -11,7 +11,7 @@ async fn validate_import_retry_source(
             &record.source_ref,
         )
     {
-        return Err(AppError::validation_refused(crate::error_reasons::import::RECORD_CONFLICTS_COMPLETED_SOURCE_IDENTITY, "the import record conflicts with its completed source identity; use manual import"
+        return Err(AppError::validation_refused(crate::ImportReason::RecordConflictsCompletedSourceIdentity, "the import record conflicts with its completed source identity; use manual import"
                 ));
     }
     let registry = &app.services.workflow.download_registry;
@@ -23,14 +23,14 @@ async fn validate_import_retry_source(
         .canonical_download_id_for_import(&record.id)
         .await?
         .ok_or_else(|| {
-            AppError::validation_refused(crate::error_reasons::import::COMPLETED_SOURCE_NO_TRUSTWORTHY_DOWNLOAD_IDENTITY, "the completed source has no trustworthy download identity; use manual import"
+            AppError::validation_refused(crate::ImportReason::CompletedSourceNoTrustworthyDownloadIdentity, "the completed source has no trustworthy download identity; use manual import"
                     )
         })?;
     if binding
         .as_ref()
         .is_some_and(|binding| binding.download_id != canonical)
     {
-        return Err(AppError::validation_refused(crate::error_reasons::import::CLIENT_JOB_ID_NOW_BELONGS_DIFFERENT_DOWNLOAD, "the client job ID now belongs to a different download; use manual import for the retained files"));
+        return Err(AppError::validation_refused(crate::ImportReason::ClientJobIdNowBelongsDifferentDownload, "the client job ID now belongs to a different download; use manual import for the retained files"));
     }
     let submissions = &app.services.workflow.download_submissions;
     let identity = DownloadSubmissionIdentity::default();
@@ -41,19 +41,19 @@ async fn validate_import_retry_source(
         .get_identity_tracked_state_reason_for_download(Some(&canonical), &identity, Some(&locator))
         .await?;
     if reason.as_deref() == Some(crate::IMPORT_RETRY_TRACKED_STATE_REASON) {
-        return Err(AppError::validation_refused(crate::error_reasons::import::RETRY_ALREADY_RUNNING_AWAITING_RECONCILIATION, "this import retry is already running or awaiting reconciliation"));
+        return Err(AppError::validation_refused(crate::ImportReason::RetryAlreadyRunningAwaitingReconciliation, "this import retry is already running or awaiting reconciliation"));
     }
     if matches!(state.as_deref(), Some("failed" | "failed_pending"))
         && reason.as_deref()
             != Some(crate::tracked_downloads::IMPORT_GATE_REJECTED_TRACKED_STATE_REASON)
     {
-        return Err(AppError::validation_refused(crate::error_reasons::import::DOWNLOAD_FAILED, "the download failed; retry the download before importing"));
+        return Err(AppError::validation_refused(crate::ImportReason::DownloadFailed, "the download failed; retry the download before importing"));
     }
     if matches!(
         state.as_deref(),
         Some("imported" | "imported_seeding" | "ignored")
     ) {
-        return Err(AppError::validation_refused(crate::error_reasons::import::DOWNLOAD_ALREADY_SETTLED, "the download is already settled; refresh its history"));
+        return Err(AppError::validation_refused(crate::ImportReason::DownloadAlreadySettled, "the download is already settled; refresh its history"));
     }
     if !completed.client_id.trim().is_empty()
         && let Some(config) = app
@@ -67,7 +67,7 @@ async fn validate_import_retry_source(
             .client_type
             .eq_ignore_ascii_case(&completed.client_type)
         {
-            return Err(AppError::validation_refused(crate::error_reasons::import::DOWNLOAD_CLIENT_CONFIGURATION_NO_LONGER_MATCHES_SOURCE, "the download client configuration no longer matches this source; use manual import"));
+            return Err(AppError::validation_refused(crate::ImportReason::DownloadClientConfigurationNoLongerMatchesSource, "the download client configuration no longer matches this source; use manual import"));
         }
         let mut offset = 0;
         let mut established = false;
@@ -86,7 +86,7 @@ async fn validate_import_retry_source(
                         &item.download_client_item_id,
                     ) != locator
                     {
-                        return Err(AppError::validation_refused(crate::error_reasons::import::CLIENT_RETURNED_DIFFERENT_DOWNLOAD_IDENTITY, "the client returned a different download identity; refresh and retry"
+                        return Err(AppError::validation_refused(crate::ImportReason::ClientReturnedDifferentDownloadIdentity, "the client returned a different download identity; refresh and retry"
                                 ));
                     }
                     if !matches!(
@@ -94,7 +94,7 @@ async fn validate_import_retry_source(
                         scryer_domain::DownloadQueueState::Completed
                             | scryer_domain::DownloadQueueState::ImportPending
                     ) {
-                        return Err(AppError::validation_refused(crate::error_reasons::import::CLIENT_DOES_NOT_REPORT_COMPLETED_DOWNLOAD, "the client does not report a completed download; import retry cannot restart a failed or active download"));
+                        return Err(AppError::validation_refused(crate::ImportReason::ClientDoesNotReportCompletedDownload, "the client does not report a completed download; import retry cannot restart a failed or active download"));
                     }
                     established = true;
                     break;
@@ -115,11 +115,11 @@ async fn validate_import_retry_source(
             }
         }
         if !established {
-            return Err(AppError::validation_refused(crate::error_reasons::import::DOWNLOAD_STATE_UNAVAILABLE, "the client's current download state could not be established; try again when its history is available"));
+            return Err(AppError::validation_refused(crate::ImportReason::DownloadStateUnavailable, "the client's current download state could not be established; try again when its history is available"));
         }
     }
     if Disk::process().follow(&completed.dest_dir).await.exists() != Some(true) {
-        return Err(AppError::validation_refused(crate::error_reasons::import::SOURCE_UNAVAILABLE, "the import source is no longer available; restore the download or correct its path before retrying"));
+        return Err(AppError::validation_refused(crate::ImportReason::SourceUnavailable, "the import source is no longer available; restore the download or correct its path before retrying"));
     }
     Ok(canonical)
 }
@@ -141,19 +141,23 @@ pub(crate) async fn retry_tracked_import(
         .list_imports_for_identities(&[source])
         .await?;
     records.sort_by(|left, right| right.updated_at.cmp(&left.updated_at));
-    for record in records {
-        if app
-            .services
-            .workflow
-            .imports
-            .canonical_download_id_for_import(&record.id)
-            .await?
-            == Some(tracked.download_id)
-        {
-            return retry_failed_import(app, actor, &record.id, None).await;
-        }
+    let record_ids = records
+        .into_iter()
+        .map(|record| record.id)
+        .collect::<Vec<_>>();
+    let canonical_ids = app
+        .services
+        .workflow
+        .imports
+        .canonical_download_ids_for_imports(&record_ids)
+        .await?;
+    if let Some(record_id) = record_ids
+        .iter()
+        .find(|id| canonical_ids.get(*id) == Some(&tracked.download_id))
+    {
+        return retry_failed_import(app, actor, record_id, None).await;
     }
-    Err(AppError::validation_refused(crate::error_reasons::import::NO_COMPLETED_IMPORT_ATTEMPT_UNAVAILABLE, "no completed import attempt is available to retry; use manual import"))
+    Err(AppError::validation_refused(crate::ImportReason::NoCompletedImportAttemptUnavailable, "no completed import attempt is available to retry; use manual import"))
 }
 
 async fn reconcile_claimed_history_retry(
@@ -185,7 +189,7 @@ async fn reconcile_claimed_history_retry(
         .await?
         .is_finalized()
     {
-        return Err(AppError::validation_refused(crate::error_reasons::import::NEWER_IMPORT_ATTEMPT_OWNS_DOWNLOAD, "a newer import attempt owns this download; refresh its history"));
+        return Err(AppError::validation_refused(crate::ImportReason::NewerImportAttemptOwnsDownload, "a newer import attempt owns this download; refresh its history"));
     }
     if td.state.counts_as_imported() {
         crate::completed_download_handler::schedule_non_destructive_import_mark(
@@ -312,9 +316,9 @@ pub(crate) async fn recover_import_retry(
         .imports
         .get_import_by_id(&claim.import_id)
         .await?
-        .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::import::RETRY_IMPORT_RECORD_NOT_FOUND, "retry import record"))?;
+        .ok_or_else(|| AppError::not_found_reason(crate::ImportReason::RetryImportRecordNotFound, "retry import record"))?;
     let payload: StoredCompletedImportRequestPayload =
-        serde_json::from_str(&record.payload_json)
+        scryer_codec::json::from_str(&record.payload_json)
             .map_err(|e| AppError::Repository(format!("invalid completed import payload: {e}")))?;
     let (completed, evidence, target_title_id) = match payload {
         StoredCompletedImportRequestPayload::Current(payload) => (
@@ -329,6 +333,7 @@ pub(crate) async fn recover_import_retry(
                 ImportProvenanceRequest {
                     identity_policy: CompletedImportIdentityPolicy::RequireSubmission,
                     queue_item: None,
+                    canonical_download_id: Some(&claim.download_id),
                     requested_target_title_id: None,
                     release_evidence_override: None,
                     persisted: None,
@@ -370,7 +375,7 @@ pub(crate) async fn recover_import_retry(
         .imports
         .get_import_by_id(&claim.import_id)
         .await?
-        .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::import::RETRY_IMPORT_RECORD_NOT_FOUND, "retry import record"))?;
+        .ok_or_else(|| AppError::not_found_reason(crate::ImportReason::RetryImportRecordNotFound, "retry import record"))?;
     let id = crate::tracked_downloads::tracked_download_id(
         Some(&completed.client_id),
         &completed.client_type,
@@ -389,7 +394,7 @@ pub(crate) async fn recover_import_retry(
         if tracked.is_none() { tracked = retry_tracked_snapshot(app, &claim.import_id, &completed).await?; }
         let td = tracked.as_mut().ok_or_else(|| AppError::Repository("retry snapshot unavailable".into()))?;
         // Claiming cleared the old result, so any recorded result belongs to this execution.
-        let result = record.result_json.as_deref().and_then(|json| serde_json::from_str::<ImportResult>(json).ok());
+        let result = record.result_json.as_deref().and_then(|json| scryer_codec::json::from_str::<ImportResult>(json).ok());
         let result = match result {
             Some(result) => result,
             None => {
@@ -405,7 +410,7 @@ pub(crate) async fn recover_import_retry(
                     title_id: evidence.title_id().map(str::to_string).or_else(|| target_title_id.clone()),
                     ..base_completed_import_result(&claim.import_id, &completed, &evidence, claim.started_at)
                 };
-                app.update_import_status_and_notify(&claim.import_id, ImportStatus::Failed, serde_json::to_string(&result).ok()).await?;
+                app.update_import_status_and_notify(&claim.import_id, ImportStatus::Failed, scryer_codec::json::to_string(&result).ok()).await?;
                 result
             }
         };
@@ -557,7 +562,7 @@ mod already_imported_entry_tests {
         let Err(crate::AppError::ManualReconciliationRefused { reason, facts, .. }) = result else {
             panic!("refused with the kept path: {result:?}");
         };
-        assert_eq!(reason, crate::error_reasons::import::DESTINATION_ALIAS_UNKNOWN);
+        assert_eq!(reason, crate::ImportReason::DestinationAliasUnknown.code());
         assert!(facts.iter().any(|fact| {
             fact.key == crate::error_reasons::import::KEPT_PATH_FACT
                 && fact.value == crate::RefusalFactValue::Text(aside.display().to_string())

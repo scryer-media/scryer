@@ -31,7 +31,7 @@ fn ensure_runnable_custom_job(script: &PostProcessingScript) -> AppResult<()> {
             format!("script \"{}\" is not a scheduled script", script.name),
         ));
     }
-    if !script.enabled {
+    if !script.is_effective() {
         return Err(AppError::validation_refused(
             crate::error_reasons::jobs::SCHEDULED_SCRIPT_DISABLED,
             format!("scheduled script \"{}\" is disabled", script.name),
@@ -74,6 +74,9 @@ fn custom_job_schedule_info(entry: &crate::scripts::scheduler::CustomJobEntry) -
         description: entry.schedule_description.clone(),
         interval_seconds,
         initial_delay_seconds: None,
+        basis: None,
+        window: None,
+        host_clock: None,
         next_run_at: entry.next_run_at(),
         last_idle_check_at: None,
         error_reason: entry.schedule_error.map(str::to_string),
@@ -302,7 +305,7 @@ impl AppUseCase {
             None => (
                 JobExecutionPrincipal::System,
                 DomainEventActor::system(),
-                User::system_execution_actor(),
+                crate::identity::scryer_caller(),
             ),
         };
         // A child of the script shutdown token, so stopping Scryer still

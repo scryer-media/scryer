@@ -187,6 +187,65 @@ impl SubmissionScope {
     }
 }
 
+/// The facet a download was recorded with, read from its stored text once.
+///
+/// The text is kept when it names no facet this version knows, so it is stored
+/// back as it was and a version that knows it reads it again.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum RecordedFacet {
+    /// No facet was recorded.
+    #[default]
+    Missing,
+    Known(MediaFacet),
+    /// Text that is not the stored form of a facet this version knows. It
+    /// stands for no facet: nothing may take it for one it resembles.
+    Unreadable(String),
+}
+
+impl RecordedFacet {
+    pub fn from_stored(text: Option<String>) -> Self {
+        let Some(text) = text else {
+            return Self::Missing;
+        };
+        match MediaFacet::parse(&text) {
+            // Only the exact stored form reads as the facet, so storing it
+            // back changes nothing.
+            Some(facet) if facet.as_str() == text => Self::Known(facet),
+            Some(_) | None => Self::Unreadable(text),
+        }
+    }
+
+    /// The text this is stored as, `None` when no facet was recorded.
+    pub fn as_stored(&self) -> Option<&str> {
+        match self {
+            Self::Missing => None,
+            Self::Known(facet) => Some(facet.as_str()),
+            Self::Unreadable(text) => Some(text),
+        }
+    }
+
+    pub fn to_stored(&self) -> Option<String> {
+        self.as_stored().map(str::to_string)
+    }
+
+    /// Whether this is a movie. A download whose facet is missing or cannot
+    /// be read is not taken for one.
+    pub fn is_movie(&self) -> bool {
+        match self {
+            Self::Known(facet) => {
+                crate::facet_definition(facet).metadata_entity == crate::MetadataEntity::Movie
+            }
+            Self::Missing | Self::Unreadable(_) => false,
+        }
+    }
+}
+
+impl From<&MediaFacet> for RecordedFacet {
+    fn from(facet: &MediaFacet) -> Self {
+        Self::Known(facet.clone())
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct DownloadSubmission {
     /// Canonical identity allocated immediately before this client mutation.
@@ -253,8 +312,8 @@ impl DownloadSubmission {
     ///
     /// `TrackedDownloadService` persists an orphan, title-less row with no
     /// release metadata for an admitted client job Scryer did not submit, so its
-    /// tracked state survives a restart. Plan 147 classifies exactly that shape
-    /// ("an empty `title_id` and no source metadata") as a tracking stub, not a
+    /// tracked state survives a restart. Exactly that shape ("an empty
+    /// `title_id` and no source metadata") is a tracking stub, not a
     /// submission: recording it must leave the job's canonical download a
     /// `foreign_observation`. Any release metadata — an interactive orphan grab —
     /// or an assigned title makes the row a real submission.
@@ -270,6 +329,16 @@ impl DownloadSubmission {
             && self.release_size_bytes.is_none()
             && self.release_listing_json.is_none()
             && self.request_signature.is_none()
+    }
+
+    /// The `facet` of a submission recorded without one.
+    pub const NO_FACET: &'static str = "";
+
+    /// The facet this submission was recorded with. Blank text records none.
+    pub fn recorded_facet(&self) -> RecordedFacet {
+        RecordedFacet::from_stored(
+            Some(self.facet.clone()).filter(|facet| !facet.trim().is_empty()),
+        )
     }
 }
 
@@ -566,6 +635,10 @@ pub struct IndexerConfigUpdate {
     pub max_requests_per_month: Option<Option<i64>>,
     /// Omission keeps the stored monthly grab limit; `Some(None)` clears it.
     pub max_grabs_per_month: Option<Option<i64>>,
+    /// Omission keeps the stored daily request limit; `Some(None)` clears it.
+    pub max_requests_per_day: Option<Option<i64>>,
+    /// Omission keeps the stored daily grab limit; `Some(None)` clears it.
+    pub max_grabs_per_day: Option<Option<i64>>,
     pub is_enabled: Option<bool>,
     pub enable_interactive_search: Option<bool>,
     pub enable_auto_search: Option<bool>,
@@ -704,6 +777,8 @@ impl IndexerConfigUpdate {
             || self.max_queries_per_minute.is_some()
             || self.max_requests_per_month.is_some()
             || self.max_grabs_per_month.is_some()
+            || self.max_requests_per_day.is_some()
+            || self.max_grabs_per_day.is_some()
             || self.is_enabled.is_some()
             || self.enable_interactive_search.is_some()
             || self.enable_auto_search.is_some()
@@ -796,7 +871,7 @@ pub struct SubtitleProviderConfigUpdate {
     pub name: Option<String>,
     pub provider_type: Option<String>,
     pub config_json: Option<String>,
-    pub enabled_facets: Option<Vec<String>>,
+    pub enabled_facets: Option<scryer_domain::StoredFacets>,
     pub is_enabled: Option<bool>,
     pub last_health_status: Option<String>,
     pub last_error: Option<Option<String>>,
@@ -868,6 +943,19 @@ pub struct IndexerConfigSyncResult {
     pub created_ids: Vec<String>,
     pub updated_ids: Vec<String>,
     pub deleted_ids: Vec<String>,
+    /// Whether anything an operator can see changed: an indexer added,
+    /// removed or altered, or its routing.
+    pub changed: bool,
+}
+
+/// What one sync of every enabled Prowlarr parent did.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ProwlarrSyncReport {
+    pub synced: u32,
+    /// Synced parents whose sync changed something.
+    pub changed: u32,
+    /// One line per parent that failed.
+    pub failures: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -879,6 +967,59 @@ pub struct SubtitleGenerationInput {
     pub duration_seconds: i64,
     pub size_bytes: i64,
     pub checksum: String,
+    pub languages: Vec<String>,
+    /// Set when `input_path` is a staged image subtitle stream rather than a
+    /// media file. Its directory is a private scratch directory, which is
+    /// what the generator is given.
+    pub image: Option<SubtitleGenerationImage>,
+}
+
+/// A staged image subtitle stream handed to a generator.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SubtitleGenerationImage {
+    pub codec: crate::subtitles::image_input::ImageSubtitleCodec,
+    /// The codec's header file, in the same directory as the stream.
+    pub header_path: Option<PathBuf>,
+    pub header_size_bytes: Option<i64>,
+    pub track_language: Option<String>,
+    pub track_title: Option<String>,
+    pub forced: bool,
+    pub hearing_impaired: bool,
+}
+
+/// A text subtitle to repair with a plugin's cleanup rules.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SubtitleCleanupInput {
+    pub content: ArtifactBytes,
+    /// The subtitle format, for example `srt`.
+    pub format: String,
+    /// A code as subtitle search uses it (`eng`, `fra`).
+    pub language: String,
+    pub source: SubtitleCleanupOrigin,
+}
+
+/// Where a subtitle handed to cleanup came from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SubtitleCleanupOrigin {
+    Ocr,
+    Download,
+}
+
+/// A repaired subtitle and how many replacements were made.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SubtitleCleanupOutput {
+    pub content: Vec<u8>,
+    pub format: String,
+    pub changes: u64,
+}
+
+/// An installed plugin that generates subtitles from image subtitle streams.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ImageSubtitleGenerator {
+    pub provider_type: String,
+    pub codecs: Vec<crate::subtitles::image_input::ImageSubtitleCodec>,
+    /// Languages its resources serve, in subtitle search codes. Empty when
+    /// it declares no language-bound resources, so it takes any language.
     pub languages: Vec<String>,
 }
 
@@ -1096,6 +1237,9 @@ pub struct AcquisitionScopeStatesQuery {
     /// The caller reads no total, so it is not counted and comes back as 0.
     /// Only the use case's paged read looks at it; a store ignores it.
     pub skip_total: bool,
+    /// Whether each scope's latest release decision comes back with its
+    /// recorded explanation.
+    pub explanation: ExplanationRead,
 }
 
 /// Which scope an acquisition state row is about, without the rest of the row.
@@ -1175,6 +1319,20 @@ pub struct ReleaseDecisionsQuery {
     pub offset: i64,
     /// The caller reads no total, so it is not counted and comes back as 0.
     pub skip_total: bool,
+    /// Whether the decisions come back with their recorded explanations.
+    pub explanation: ExplanationRead,
+}
+
+/// Whether a read of release decisions loads and decodes each decision's
+/// recorded explanation. A skipped explanation reads as `None`; every other
+/// field of the decision is the same either way.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ExplanationRead {
+    /// The explanation is read and decoded with the decision.
+    #[default]
+    Read,
+    /// The explanation is left in storage.
+    Skip,
 }
 
 /// Ordering for a paged pending-releases read. Preserves the historic per-call
@@ -1223,6 +1381,12 @@ pub struct SubtitleStreamDetail {
     pub name: Option<String>,
     pub forced: bool,
     pub default: bool,
+    /// The container marks the stream as commentary.
+    #[serde(default)]
+    pub commentary: bool,
+    /// The container marks the stream for viewers with hearing impairments.
+    #[serde(default)]
+    pub hearing_impaired: bool,
 }
 
 /// Scryer's stored media summary: the parser's details plus the flat fields
@@ -1298,6 +1462,8 @@ pub enum MediaAnalysisOutcome {
     /// The container was read in full and holds no video stream.
     NoVideo,
     Invalid(String),
+    /// The file could not be read just now, which says nothing about it.
+    Unreadable(crate::MediaSourceUnreadable),
 }
 
 impl MediaAnalysisOutcome {
@@ -1961,6 +2127,8 @@ pub struct ConfirmMediaIssue<'a> {
     pub issue_id: &'a str,
     /// `None` when a rule confirmed the report.
     pub reviewer_user_id: Option<&'a str>,
+    /// A copy of the limit of the API key that confirmed the report.
+    pub reviewer_limit: Option<&'a scryer_domain::PermissionSet>,
     /// What the confirmation authorizes.
     pub remediation: scryer_domain::MediaIssueRemediation,
     pub title_id: &'a str,
@@ -1990,6 +2158,8 @@ pub struct UnmarkedMediaIssue {
 pub struct MediaIssueRecycleIntent {
     pub issue_id: String,
     pub actor_id: String,
+    /// The stored copy of the confirming API key's limit, if any.
+    pub actor_limit: Option<scryer_domain::PermissionSet>,
     pub preview_fingerprint: String,
 }
 
@@ -2226,11 +2396,15 @@ impl DownloadClientAddRequest {
     }
 }
 
+/// The bytes of a resolved torrent or NZB. Submission, routing and client
+/// failover each keep their own request, so a clone shares the one buffer.
+pub type ArtifactBytes = bytes::Bytes;
+
 #[derive(Clone)]
 pub enum ResolvedDownloadArtifact {
     Nzb {
         password_candidates: DownloadPasswordCandidates,
-        bytes: Vec<u8>,
+        bytes: ArtifactBytes,
         file_name: Option<String>,
         content_type: Option<String>,
     },
@@ -2239,7 +2413,7 @@ pub enum ResolvedDownloadArtifact {
         info_hash_hint: Option<String>,
     },
     TorrentFile {
-        bytes: Vec<u8>,
+        bytes: ArtifactBytes,
         file_name: Option<String>,
         content_type: Option<String>,
         info_hash_hint: Option<String>,
@@ -2404,7 +2578,7 @@ mod tests {
 
     use super::{
         ClientJobLocator, IndexerRoutingEntry, IndexerRoutingPlan, IndexerSearchEligibility,
-        indexer_search_eligibility,
+        MediaFacet, RecordedFacet, indexer_search_eligibility,
     };
 
     fn orphan_stub_submission() -> super::DownloadSubmission {
@@ -2428,6 +2602,57 @@ mod tests {
             scope: super::SubmissionScope::Orphan,
             profile_slot: scryer_domain::ProfileSlot::main(),
         }
+    }
+
+    #[test]
+    fn a_submission_recorded_without_a_facet_names_none() {
+        let mut submission = orphan_stub_submission();
+        assert_eq!(submission.recorded_facet(), RecordedFacet::Missing);
+        submission.facet = "series".to_string();
+        assert_eq!(
+            submission.recorded_facet(),
+            RecordedFacet::Known(MediaFacet::Series)
+        );
+    }
+
+    #[test]
+    fn a_recorded_facet_reads_only_its_exact_text_and_keeps_any_other() {
+        for (text, facet) in [
+            ("movie", MediaFacet::Movie),
+            ("series", MediaFacet::Series),
+            ("anime", MediaFacet::Anime),
+        ] {
+            let recorded = RecordedFacet::from_stored(Some(text.to_string()));
+            assert_eq!(recorded.is_movie(), facet == MediaFacet::Movie, "{text}");
+            assert_eq!(recorded, RecordedFacet::from(&facet));
+            assert_eq!(recorded.as_stored(), Some(text));
+        }
+
+        let missing = RecordedFacet::from_stored(None);
+        assert_eq!(missing, RecordedFacet::Missing);
+        assert_eq!(missing.as_stored(), None);
+        assert!(!missing.is_movie());
+
+        for text in ["audiobook", "", " ", "Movie", " movie", "tv"] {
+            let recorded = RecordedFacet::from_stored(Some(text.to_string()));
+            assert_eq!(recorded, RecordedFacet::Unreadable(text.to_string()));
+            assert_eq!(recorded.as_stored(), Some(text));
+            assert_eq!(recorded.to_stored().as_deref(), Some(text));
+            assert!(!recorded.is_movie(), "{text:?} is not taken for a movie");
+        }
+    }
+
+    #[test]
+    fn a_submission_of_an_unknown_facet_keeps_its_text() {
+        let submission = super::DownloadSubmission {
+            facet: "audiobook".to_string(),
+            ..orphan_stub_submission()
+        };
+        assert_eq!(
+            submission.recorded_facet(),
+            RecordedFacet::Unreadable("audiobook".to_string())
+        );
+        assert_eq!(submission.recorded_facet().as_stored(), Some("audiobook"));
     }
 
     #[test]

@@ -4,6 +4,9 @@
 //! they were queued and runs only while any is queued. A removal on a slow
 //! or stalled volume so never holds up the queue.
 //!
+//! The files of a disc read kept for its import are never removed here: a run
+//! takes them up again by name, at any time after this queued its work.
+//!
 //! What each removal targets is never written again by a later change: a
 //! piece's name carries its run, and runs only count up; an ended job's
 //! files and folder belong to a job that never runs again; a join's own
@@ -22,6 +25,7 @@ use super::{
     remove_scratch_file,
 };
 use crate::AppUseCase;
+use crate::optical::folder;
 
 /// How long a clean shutdown waits for queued removals to run.
 pub(super) const SHUTDOWN_TIDY_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
@@ -151,13 +155,30 @@ impl AppUseCase {
     /// Drop the job's recorded pieces of runs other than `keep_run`, or all
     /// of them when `keep_run` is `None`, from its ledger, and queue the
     /// removal of their files. Only the exact paths recorded are removed,
-    /// and only inside scratch.
+    /// and only inside scratch. A disc read's file kept for its import only
+    /// leaves the ledger: the next run finds it accepted, and it goes with
+    /// the import's folder.
     pub(super) fn discard_pieces(&self, job: &mut TranscodeJob, keep_run: Option<u32>) {
+        self.discard_pieces_where(job, |piece| Some(piece.run) == keep_run);
+    }
+
+    /// [`Self::discard_pieces`] for the pieces `keep` does not keep.
+    pub(super) fn discard_pieces_where(
+        &self,
+        job: &mut TranscodeJob,
+        keep: impl Fn(&TranscodePiece) -> bool,
+    ) {
         let (keep, drop): (Vec<TranscodePiece>, Vec<TranscodePiece>) =
             std::mem::take(&mut job.ledger.pieces)
                 .into_iter()
-                .partition(|piece| Some(piece.run) == keep_run);
+                .partition(|piece| keep(piece));
         for piece in drop {
+            if self
+                .transcode_scratch()
+                .is_some_and(|scratch| folder::is_kept_read(scratch, Path::new(&piece.path)))
+            {
+                continue;
+            }
             self.tidy_scratch(Tidy::File {
                 job_id: job.id.clone(),
                 path: piece.path,

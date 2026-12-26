@@ -1,6 +1,8 @@
 import type * as React from "react";
+import { DiscReadingPanel } from "./disc-reading-panel";
 import { LifecycleUpcomingPanel } from "./lifecycle-upcoming-panel";
 import { RecycleBinPanel } from "./recycle-bin-panel";
+import { TranscodingPanel } from "./transcoding-panel";
 
 import {
   ActiveQueuePanel,
@@ -14,6 +16,7 @@ import {
   StoragePanel,
   type DashboardPanelData,
 } from "@/components/views/dashboard-view";
+import type { ItemMenuRequest } from "@/components/ui/item-menu";
 import { combinePanelStates } from "@/lib/utils/dashboard-refresh";
 import type {
   DashboardBreakpoint,
@@ -29,6 +32,8 @@ type DashboardPanelRenderArgs = {
   panelId: string;
   /** The placement's saved settings, as the server returned them. */
   settings: unknown;
+  /** Opens the dashboard's one item menu; omitted while panels are arranged. */
+  onOpenItemMenu?: (request: ItemMenuRequest) => void;
 };
 
 /**
@@ -47,6 +52,8 @@ export const DASHBOARD_PANEL_RENDERERS: Readonly<
   "lifecycle-upcoming": ({ tier, panelId, settings }) => (
     <LifecycleUpcomingPanel panelId={panelId} settings={settings} tier={tier} />
   ),
+  transcoding: ({ tier }) => <TranscodingPanel tier={tier} />,
+  "disc-reading": ({ tier }) => <DiscReadingPanel tier={tier} />,
   stats: ({ data, tier, breakpoint }) => (
     <DashboardPanelLoad state={data.panels.overview}>
       <StatsPanel
@@ -56,7 +63,7 @@ export const DASHBOARD_PANEL_RENDERERS: Readonly<
       />
     </DashboardPanelLoad>
   ),
-  requests: ({ data, tier }) => (
+  requests: ({ data, tier, onOpenItemMenu }) => (
     <DashboardPanelLoad state={data.panels.requests}>
       <RequestsPanel
         tier={tier}
@@ -65,10 +72,11 @@ export const DASHBOARD_PANEL_RENDERERS: Readonly<
         actionRequestId={data.actionRequestId}
         onApprove={data.onApproveRequest}
         onDismiss={data.onDismissRequest}
+        onOpenItemMenu={onOpenItemMenu}
       />
     </DashboardPanelLoad>
   ),
-  "manual-imports": ({ data, tier }) => (
+  "manual-imports": ({ data, tier, onOpenItemMenu }) => (
     <DashboardPanelLoad state={data.panels.imports}>
       <ManualImportsPanel
         tier={tier}
@@ -79,6 +87,7 @@ export const DASHBOARD_PANEL_RENDERERS: Readonly<
         onMarkFailed={data.onMarkImportFailed}
         onRetryImportNow={data.onRetryImportNow}
         onRemove={data.onRemoveImportItem}
+        onOpenItemMenu={onOpenItemMenu}
       />
     </DashboardPanelLoad>
   ),
@@ -87,9 +96,9 @@ export const DASHBOARD_PANEL_RENDERERS: Readonly<
       <RecentlyImportedPanel items={data.recentImports} tier={tier} />
     </DashboardPanelLoad>
   ),
-  indexers: ({ data }) => (
+  indexers: ({ data, onOpenItemMenu }) => (
     <DashboardPanelLoad state={data.panels.overview}>
-      <IndexersPanel overview={data.overview} />
+      <IndexersPanel overview={data.overview} onOpenItemMenu={onOpenItemMenu} />
     </DashboardPanelLoad>
   ),
   "download-clients": ({ data }) => (

@@ -137,19 +137,43 @@ async fn insert_rating(
     .await;
 }
 
-async fn insert_us_certification(datastore: &StoreDatastore, title_id: &str, value: &str) {
+/// One country's rating and its certifications, in order.
+async fn insert_content_rating(
+    datastore: &StoreDatastore,
+    title_id: &str,
+    sort_index: i32,
+    country: &str,
+    certifications: &[&str],
+    age_rating: Option<i32>,
+) {
     run(
         datastore,
-        "INSERT INTO title_content_ratings (title_id, sort_index, country, certifications_json)
-         VALUES ({}, 0, 'US', {})",
+        "INSERT INTO title_content_ratings (title_id, sort_index, country, age_rating)
+         VALUES ({}, {}, {}, {})",
         vec![
             text(title_id),
-            text(&format!(
-                r#"[{{"value":"{value}","source":"tmdb","release_type":"theatrical"}}]"#
-            )),
+            SqlArg::I32(sort_index),
+            text(country),
+            SqlArg::OptI32(age_rating),
         ],
     )
     .await;
+    for (position, value) in certifications.iter().enumerate() {
+        run(
+            datastore,
+            "INSERT INTO title_content_certifications
+                 (title_id, sort_index, position, country, value, source)
+             VALUES ({}, {}, {}, {}, {}, 'tmdb')",
+            vec![
+                text(title_id),
+                SqlArg::I32(sort_index),
+                SqlArg::I32(position as i32),
+                text(country),
+                text(value),
+            ],
+        )
+        .await;
+    }
 }
 
 async fn insert_genre(datastore: &StoreDatastore, title_id: &str, key: &str) {
@@ -382,41 +406,23 @@ async fn seed(datastore: &StoreDatastore) {
     insert_rating(datastore, BRAVO, "IMDb", 6.0, 50).await;
     insert_rating(datastore, DELTA, "tvdb", 0.75, 20).await;
 
-    insert_us_certification(datastore, ALPHA, "PG-13").await;
-    insert_us_certification(datastore, BRAVO, "R").await;
-    // Valid JSON that is not a list holds no certification.
-    run(
-        datastore,
-        "INSERT INTO title_content_ratings (title_id, sort_index, country, certifications_json)
-         VALUES ({}, 0, 'US', '{\"value\":\"R\"}')",
-        vec![text(CHARLIE)],
-    )
-    .await;
     // Minimum ages: Alpha's US row gives one; Bravo's US row has none, so its
     // German row's counts; Delta's first row is British and its US row has
     // no age, so the British age counts and its US label skips a blank entry;
-    // Echo's US label is off the certification ladder.
-    run(
-        datastore,
-        "UPDATE title_content_ratings SET age_rating = 13 WHERE title_id = {}",
-        vec![text(ALPHA)],
-    )
-    .await;
-    run(
-        datastore,
-        "INSERT INTO title_content_ratings (title_id, sort_index, country, certifications_json, age_rating)
-         VALUES ({}, 1, 'DE', '[]', 16),
-                ({}, 0, 'GB', '[{\"value\":\"15\"}]', 15),
-                ({}, 1, 'US', '[{\"value\":\" \"},{\"value\":\"tv-14\"}]', NULL),
-                ({}, 0, 'US', '[{\"value\":\"NR\"}]', 18)",
-        vec![text(BRAVO), text(DELTA), text(DELTA), text(ECHO)],
-    )
-    .await;
+    // Echo's US label is off the certification ladder. Charlie's US row holds
+    // no certification.
+    insert_content_rating(datastore, ALPHA, 0, "US", &["PG-13"], Some(13)).await;
+    insert_content_rating(datastore, BRAVO, 0, "US", &["R"], None).await;
+    insert_content_rating(datastore, BRAVO, 1, "DE", &[], Some(16)).await;
+    insert_content_rating(datastore, CHARLIE, 0, "US", &[], None).await;
+    insert_content_rating(datastore, DELTA, 0, "GB", &["15"], Some(15)).await;
+    insert_content_rating(datastore, DELTA, 1, "US", &[" ", "tv-14"], None).await;
+    insert_content_rating(datastore, ECHO, 0, "US", &["NR"], Some(18)).await;
 
     // Bravo chooses its own quality profile; the others take a default.
     run(
         datastore,
-        r#"UPDATE titles SET tags = '["scryer:quality-profile:SD-Profile"]' WHERE id = {}"#,
+        "UPDATE titles SET quality_profile_id = 'SD-Profile' WHERE id = {}",
         vec![text(BRAVO)],
     )
     .await;
@@ -1606,6 +1612,15 @@ async fn sqlite_condition_plans_use_indexes() {
         .map(|row| row.text("detail").unwrap())
         .collect::<Vec<_>>();
         eprintln!("{case}: {plan:#?}");
+        if case == "age rating" {
+            assert!(
+                plan.iter().any(|detail| detail
+                    .contains("USING INDEX idx_title_content_certifications_value")
+                    || detail
+                        .contains("USING COVERING INDEX idx_title_content_certifications_value")),
+                "{case}: the filter reads the certification index: {plan:#?}"
+            );
+        }
         for table in [
             "title_metadata_external_ratings",
             "media_files",
@@ -1613,6 +1628,7 @@ async fn sqlite_condition_plans_use_indexes() {
             "title_release_days",
             "collections",
             "title_content_ratings",
+            "title_content_certifications",
             "file_episode_map",
         ] {
             assert!(
@@ -1626,7 +1642,7 @@ async fn sqlite_condition_plans_use_indexes() {
                             || detail.contains("catalog_progress")
                             || detail.contains("catalog_season")
                             || detail.contains("catalog_missing")
-                            || detail.contains("catalog_content_rating")
+                            || detail.contains("catalog_certification")
                             || detail.contains("catalog_age")
                             || detail.contains("catalog_level_rating")
                             || detail.contains("catalog_level_us"))

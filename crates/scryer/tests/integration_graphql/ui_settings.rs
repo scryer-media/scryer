@@ -14,13 +14,14 @@ fn ui_settings_test_user(username: &str) -> User {
             actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
             login_status: Default::default(),
             loaded: true,
+            caller: Default::default(),
         },
     }
 }
 
 async fn create_ui_settings_test_user(ctx: &TestContext, username: &str) -> User {
     ctx.users
-        .create(ui_settings_test_user(username))
+        .create(ui_settings_test_user(username), Default::default())
         .await
         .expect("create UI settings test user")
 }
@@ -689,8 +690,8 @@ const DASHBOARD_LAYOUT_SELECTION: &str = r#"
 "#;
 
 async fn dashboard_exec(ctx: &TestContext, query: &str, variables: Value, user: &User) -> Value {
-    let request = async_graphql::Request::new(query)
-        .variables(async_graphql::Variables::from_json(variables))
+    let request = graphql_turbo::Request::new(query)
+        .variables(graphql_turbo::Variables::from_json(variables))
         .data(user.clone());
     let response = ctx.schema.execute(request).await;
     serde_json::to_value(&response).expect("serialize gql response")
@@ -1225,6 +1226,236 @@ async fn graphql_hidden_facets_persist_until_changed_and_one_facet_stays_visible
     );
 }
 
+#[tokio::test]
+async fn graphql_hide_watched_is_on_until_its_user_turns_it_off() {
+    let ctx = TestContext::new().await;
+    let user = create_ui_settings_test_user(&ctx, "ui_hide_watched").await;
+    let other = create_ui_settings_test_user(&ctx, "ui_hide_watched_other").await;
+    let save = |hide: &str| {
+        format!(
+            r#"
+            mutation SetMyUiSettings {{
+              setMyUiSettings(input: {{
+                theme: DARK
+                highContrastMode: false
+                reduceMotion: false
+                hideSponsorButton: false
+                density: COMFORTABLE
+                sidebarMode: EXPANDED
+                defaultLandingView: MOVIES
+                {hide}
+              }}) {{ discoveryHideWatched }}
+            }}
+            "#
+        )
+    };
+    let read = "query MyUiSettings { myUiSettings { discoveryHideWatched } }";
+
+    let first = schema_exec(&ctx, read, Some(user.clone())).await;
+    assert_no_errors(&first);
+    assert_eq!(
+        first["data"]["myUiSettings"]["discoveryHideWatched"],
+        json!(true)
+    );
+    // A save that leaves the field out keeps what is saved.
+    for (input, saved) in [
+        ("", true),
+        ("discoveryHideWatched: false", false),
+        ("", false),
+    ] {
+        let answer = schema_exec(&ctx, &save(input), Some(user.clone())).await;
+        assert_no_errors(&answer);
+        assert_eq!(
+            answer["data"]["setMyUiSettings"]["discoveryHideWatched"],
+            json!(saved),
+            "{input}"
+        );
+    }
+    let theirs = schema_exec(&ctx, read, Some(other)).await;
+    assert_eq!(
+        theirs["data"]["myUiSettings"]["discoveryHideWatched"],
+        json!(true)
+    );
+}
+
+#[tokio::test]
+async fn graphql_show_adult_is_off_until_its_user_turns_it_on() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    allow_adult_content(&ctx, true).await;
+    let user = create_ui_settings_test_user(&ctx, "ui_show_adult").await;
+    let other = create_ui_settings_test_user(&ctx, "ui_show_adult_other").await;
+    let read = "query MyUiSettings { myUiSettings { discoveryShowAdult } }";
+
+    let first = schema_exec(&ctx, read, Some(user.clone())).await;
+    assert_no_errors(&first);
+    assert_eq!(
+        first["data"]["myUiSettings"]["discoveryShowAdult"],
+        json!(false)
+    );
+    // A save that leaves the field out keeps what is saved.
+    for (input, saved) in [("", false), ("discoveryShowAdult: true", true), ("", true)] {
+        let answer = schema_exec(&ctx, &save_show_adult(input), Some(user.clone())).await;
+        assert_no_errors(&answer);
+        assert_eq!(
+            answer["data"]["setMyUiSettings"]["discoveryShowAdult"],
+            json!(saved),
+            "{input}"
+        );
+    }
+    let theirs = schema_exec(&ctx, read, Some(other)).await;
+    assert_eq!(
+        theirs["data"]["myUiSettings"]["discoveryShowAdult"],
+        json!(false)
+    );
+}
+
+/// Sets the instance's adult content switch as the administrator, through the
+/// API, and checks both places that report it.
+async fn allow_adult_content(ctx: &TestContext, allowed: bool) {
+    let saved = gql(
+        ctx,
+        "mutation($input: UpdateGeneralSettingsInput!) {
+           updateGeneralSettings(input: $input) { adultContentAllowed }
+         }",
+        json!({ "input": { "adultContentAllowed": allowed } }),
+    )
+    .await;
+    assert_no_errors(&saved);
+    assert_eq!(
+        saved["data"]["updateGeneralSettings"]["adultContentAllowed"],
+        json!(allowed)
+    );
+    let read = gql(
+        ctx,
+        "query { generalSettings { adultContentAllowed } instanceFeatures { adultContentAllowed } }",
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&read);
+    for surface in ["generalSettings", "instanceFeatures"] {
+        assert_eq!(
+            read["data"][surface]["adultContentAllowed"],
+            json!(allowed),
+            "{surface}"
+        );
+    }
+}
+
+fn save_show_adult(field: &str) -> String {
+    format!(
+        "mutation {{
+           setMyUiSettings(input: {{
+             theme: DARK
+             highContrastMode: false
+             reduceMotion: false
+             hideSponsorButton: false
+             density: COMFORTABLE
+             sidebarMode: EXPANDED
+             defaultLandingView: MOVIES
+             {field}
+           }}) {{ discoveryShowAdult }}
+         }}"
+    )
+}
+
+#[tokio::test]
+async fn graphql_opting_in_to_adult_titles_is_refused_until_the_instance_allows_them() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    let user = create_ui_settings_test_user(&ctx, "ui_adult_instance").await;
+    let read =
+        "query { instanceFeatures { adultContentAllowed } myUiSettings { discoveryShowAdult } }";
+
+    // Off by default, and the refusal saves nothing.
+    let refused = schema_exec(
+        &ctx,
+        &save_show_adult("discoveryShowAdult: true"),
+        Some(user.clone()),
+    )
+    .await;
+    assert_eq!(
+        refused["errors"][0]["extensions"]["reason"],
+        json!("SETTINGS_ADULT_CONTENT_NOT_ALLOWED")
+    );
+    let before = schema_exec(&ctx, read, Some(user.clone())).await;
+    assert_no_errors(&before);
+    assert_eq!(
+        before["data"],
+        json!({
+            "instanceFeatures": { "adultContentAllowed": false },
+            "myUiSettings": { "discoveryShowAdult": false }
+        })
+    );
+
+    allow_adult_content(&ctx, true).await;
+    let saved = schema_exec(
+        &ctx,
+        &save_show_adult("discoveryShowAdult: true"),
+        Some(user.clone()),
+    )
+    .await;
+    assert_no_errors(&saved);
+
+    // Turning the instance off keeps the user's choice, and neither saving
+    // another preference nor sending the choice back unchanged is refused.
+    allow_adult_content(&ctx, false).await;
+    for field in ["", "discoveryShowAdult: true"] {
+        let kept = schema_exec(&ctx, &save_show_adult(field), Some(user.clone())).await;
+        assert_no_errors(&kept);
+        assert_eq!(
+            kept["data"]["setMyUiSettings"]["discoveryShowAdult"],
+            json!(true),
+            "{field}"
+        );
+    }
+    // Opting out always works; opting back in is a new choice.
+    let out = schema_exec(
+        &ctx,
+        &save_show_adult("discoveryShowAdult: false"),
+        Some(user.clone()),
+    )
+    .await;
+    assert_no_errors(&out);
+    let again = schema_exec(
+        &ctx,
+        &save_show_adult("discoveryShowAdult: true"),
+        Some(user),
+    )
+    .await;
+    assert_eq!(
+        again["errors"][0]["extensions"]["reason"],
+        json!("SETTINGS_ADULT_CONTENT_NOT_ALLOWED")
+    );
+}
+
+#[tokio::test]
+async fn graphql_only_a_settings_administrator_allows_adult_content() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    let mutation = "mutation { updateGeneralSettings(input: { adultContentAllowed: true }) { adultContentAllowed } }";
+
+    let member = create_ui_settings_test_user(&ctx, "ui_adult_member").await;
+    let mut every_other_permission = member.clone();
+    every_other_permission.authorization.app = AppPermissionMask::from_permissions(
+        scryer_domain::AppPermission::ALL
+            .iter()
+            .copied()
+            .filter(|permission| *permission != scryer_domain::AppPermission::ManageSystemSettings),
+    );
+    for denied in [member, every_other_permission] {
+        let answer = schema_exec(&ctx, mutation, Some(denied)).await;
+        assert_graphql_field_denied(&answer, "updateGeneralSettings");
+        assert!(!ctx.app.adult_content_allowed().await.unwrap());
+    }
+
+    let mut administrator = create_ui_settings_test_user(&ctx, "ui_adult_admin").await;
+    administrator.authorization.app = AppPermissionMask::MANAGE_SYSTEM_SETTINGS;
+    let answer = schema_exec(&ctx, mutation, Some(administrator)).await;
+    assert_no_errors(&answer);
+    assert!(ctx.app.adult_content_allowed().await.unwrap());
+}
+
 const SAVED_FILTER_SELECTION: &str = "id scope name conditions view defaultFor";
 
 async fn create_saved_filter(ctx: &TestContext, user: &User, input: Value) -> Value {
@@ -1373,6 +1604,28 @@ async fn graphql_saved_filters_round_trip_stay_private_and_refuse_with_reasons()
         Some(1),
         "{movies_only}"
     );
+
+    // The Files page keeps its own filters and default.
+    let files_page = create_saved_filter(
+        &ctx,
+        &owner,
+        json!({
+            "scope": "FILES",
+            "name": "Alpha picks",
+            "conditions": { "version": 2, "files": { "search": "ember" } },
+            "view": { "sort": { "key": "SIZE", "direction": "DESC" } },
+            "isDefault": true,
+        }),
+    )
+    .await;
+    assert_no_errors(&files_page);
+    let files_only = read_saved_filters(&ctx, &owner, Some("FILES")).await;
+    assert_eq!(
+        files_only,
+        json!([files_page["data"]["createMySavedFilter"]])
+    );
+    assert_eq!(files_only[0]["scope"], json!("FILES"));
+    assert_eq!(files_only[0]["defaultFor"], json!(["FILES"]));
 
     let cleared = set_default("MOVIES", None).await;
     let first = cleared

@@ -328,9 +328,11 @@ html[data-style="SQUARE"]
   background: var(--palette-surface) !important;
 }
 
-/* The pinned actions head keeps its divider shadow. */
+/* A pinned head keeps its divider shadow. */
 html[data-style="SQUARE"]
-  :is([data-slot="table-head"], [data-slot="table-checkbox-head"]) {
+  :is([data-slot="table-head"], [data-slot="table-checkbox-head"]):not(
+    [data-pinned-column]
+  ) {
   box-shadow: none !important;
 }
 
@@ -1873,6 +1875,17 @@ html[data-style="GLASS"]
     var(--users-pin-ground) !important;
 }
 
+/* The header row is solid here; a pinned head lays its fill over the same. */
+html[data-style="GLASS"] [data-slot="table-header"] [data-pinned-column] {
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--card) 96%, var(--palette-ink)),
+      color-mix(in srgb, var(--card) 85%, var(--palette-page))
+    ),
+    var(--palette-surface) !important;
+}
+
 /* Panels painted with a surface colour are translucent here, so they also
    blur what lies behind them; without the blur the wallpaper's edges would
    show through sharp. Poster tiles are covered by their art and skip it. */
@@ -2090,6 +2103,13 @@ html[data-style="GLASS"] [id^="title-context-panel"] {
     inset 0 1px 0 var(--glass-edge),
     inset 0 0 0 1px var(--glass-rim),
     var(--glass-lift) !important;
+}
+
+/* On a phone the title panel is the page, so it reaches both edges. */
+@media (max-width: 639px) {
+  html[data-style="GLASS"] [id^="title-context-panel"] {
+    border-radius: 0 !important;
+  }
 }
 
 html[data-style="GLASS"]

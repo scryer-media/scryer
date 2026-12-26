@@ -178,6 +178,7 @@ pub fn live_status(status: &Status) -> WorkerLiveStatus {
         scratch_total_bytes: status.scratch.total_bytes,
         scratch_free_bytes: status.scratch.free_bytes,
         scratch_below_floor: status.scratch.below_floor,
+        scratch_kept_bytes: status.scratch.kept_bytes,
         scratch_write_test: match status.scratch.write_test {
             None => ScratchWriteTest::NotRun,
             Some(test) if test.failure.is_some() => ScratchWriteTest::Failed,
@@ -186,7 +187,7 @@ pub fn live_status(status: &Status) -> WorkerLiveStatus {
         health_problems: status
             .health
             .iter()
-            .map(|problem| problem.code.code().to_string())
+            .map(|problem| problem.code.clone())
             .collect(),
         parked_total: status.parked_total,
     }
@@ -280,6 +281,86 @@ pub fn log_batch(admitted: Admitted) -> WorkerLogBatch {
 /// which an SSH host's run uses too.
 pub use scryer_application::transcoding::jobs::pass_spec::pass_spec;
 
+/// The pass of a disc read's run: its readers in order and its stream
+/// files, or the chosen titles alone, in the order their uploads are
+/// numbered.
+pub fn disc_read_spec(
+    start: &scryer_application::transcoding::jobs::OpticalReadStart,
+) -> scryer_transcode_command::PassSpec {
+    use scryer_application::optical::OpticalReaderKind;
+    use scryer_transcode_command::{DiscFile, DiscRead, PassKind, PassSpec, ReaderKind, TitleRead};
+    let titles = !start.titles.is_empty();
+    PassSpec {
+        kind: if titles {
+            PassKind::DiscTitleRead
+        } else {
+            PassKind::DiscRead
+        },
+        source: None,
+        video: None,
+        tracks: vec![],
+        attachments: false,
+        covers: false,
+        threads: None,
+        audio_arguments: vec![],
+        length_us: None,
+        compare: None,
+        disc_read: (!titles).then(|| DiscRead {
+            readers: start
+                .readers
+                .iter()
+                .map(|reader| match reader {
+                    OpticalReaderKind::FreeMkv => ReaderKind::FreeMkv,
+                    OpticalReaderKind::MakeMkv => ReaderKind::MakeMkv,
+                })
+                .collect(),
+            files: start
+                .files
+                .iter()
+                .map(|file| DiscFile {
+                    path: file.path.clone(),
+                    length: file.length,
+                })
+                .collect(),
+        }),
+        stills: None,
+        preview_clip: None,
+        menu_text: None,
+        title_read: titles.then(|| TitleRead {
+            titles: start.titles.clone(),
+        }),
+    }
+}
+
+/// The language the menu a disc read brings is wanted in.
+pub fn menu_language(
+    start: &scryer_application::transcoding::jobs::OpticalReadStart,
+) -> Option<scryer_transcode_link::menu_pages::DiscLanguage> {
+    start
+        .menu_language
+        .and_then(scryer_transcode_link::menu_pages::DiscLanguage::new)
+}
+
+/// How a title of a title read ended, `None` when its file arrived.
+pub(crate) fn title_reason(
+    result: &scryer_transcode_link::titles::TitleResult,
+) -> Option<scryer_application::optical::OpticalTitleReason> {
+    use scryer_application::optical::OpticalTitleReason as Reason;
+    use scryer_transcode_link::titles::TitleOutcome;
+    Some(match result.outcome {
+        TitleOutcome::Done => return None,
+        TitleOutcome::NotMapped => result.unmapped.map_or(
+            Reason::NotMapped,
+            scryer_application::optical::unmapped_reason,
+        ),
+        TitleOutcome::TooLarge => Reason::TooLarge,
+        TitleOutcome::ReadError => Reason::ReadError,
+        TitleOutcome::HashMismatch => Reason::HashMismatch,
+        TitleOutcome::Failed | TitleOutcome::Unknown => Reason::Failed,
+        TitleOutcome::Skipped => Reason::Skipped,
+    })
+}
+
 /// Where a worker's ffmpeg came from, as the application names it.
 pub(crate) fn ffmpeg_source(source: checkin::FfmpegSource) -> FfmpegSource {
     match source {
@@ -289,6 +370,117 @@ pub(crate) fn ffmpeg_source(source: checkin::FfmpegSource) -> FfmpegSource {
         checkin::FfmpegSource::Jellyfin => FfmpegSource::Jellyfin,
         checkin::FfmpegSource::Unknown => FfmpegSource::Unknown,
     }
+}
+
+/// Why a worker did not eject a disc, `None` when it gave no reason, as
+/// Scryer keeps it. A code this build does not know is an eject
+/// that failed for no named reason.
+pub(crate) fn eject_code(
+    reason: Option<&scryer_transcode_link::messages::EjectReason>,
+) -> scryer_application::optical::OpticalEjectCode {
+    use scryer_application::optical::OpticalEjectCode as Code;
+    use scryer_transcode_link::messages::{EjectReason, EjectRefusal};
+    let refusal = match reason {
+        Some(EjectReason::Refused(refusal)) => Some(*refusal),
+        Some(EjectReason::Unknown(_)) | None => None,
+    };
+    match refusal {
+        Some(EjectRefusal::Disabled) => Code::Disabled,
+        Some(EjectRefusal::DriveNotFound) => Code::DriveNotFound,
+        Some(EjectRefusal::DriveBusy) => Code::DriveBusy,
+        Some(EjectRefusal::DrivePermissionDenied) => Code::DrivePermissionDenied,
+        Some(EjectRefusal::DiscChanged) => Code::DiscChanged,
+        Some(EjectRefusal::DiscRemoved) => Code::DiscRemoved,
+        Some(EjectRefusal::DiscUnreadable) => Code::DiscUnreadable,
+        None => Code::Failed,
+    }
+}
+
+#[cfg(test)]
+mod eject_tests {
+    use scryer_application::optical::OpticalEjectCode;
+    use scryer_transcode_link::messages::{EjectReason, EjectRefusal};
+
+    /// Every refusal the worker sends keeps its wire code; one this build
+    /// does not know, or none, is a plain failure.
+    #[test]
+    fn a_workers_eject_refusal_keeps_its_code() {
+        for refusal in EjectRefusal::ALL {
+            let kept = super::eject_code(Some(&EjectReason::Refused(*refusal)));
+            assert_eq!(kept.as_str(), refusal.code());
+            assert_eq!(OpticalEjectCode::parse(kept.as_str()), Some(kept));
+        }
+        for unknown in [None, Some(EjectReason::Unknown("OPTICAL_LATER".into()))] {
+            assert_eq!(
+                super::eject_code(unknown.as_ref()),
+                OpticalEjectCode::Failed
+            );
+        }
+    }
+}
+
+/// What a worker's count of bytes read from a disc is of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum DiscProgress {
+    /// The reader of a disc read.
+    Reader(scryer_application::optical::OpticalReaderProgress),
+    /// The disc's menu, which no reader reads.
+    Menu(scryer_application::optical::early_menu::MenuFetchProgress),
+}
+
+/// How far a protected menu's read has come, by what a worker said of the
+/// job; `None` when it said it does something else.
+pub(crate) fn menu_progress(
+    said: Option<DiscProgress>,
+) -> Option<scryer_application::optical::early_menu::MenuFetchProgress> {
+    match said {
+        Some(DiscProgress::Menu(progress)) => Some(progress),
+        Some(DiscProgress::Reader(_)) | None => None,
+    }
+}
+
+/// A worker's reader as Scryer names it; `None` for one this Scryer does not
+/// know.
+pub(crate) fn reader_kind(
+    reader: scryer_transcode_command::ReaderKind,
+) -> Option<scryer_application::optical::OpticalReaderKind> {
+    use scryer_application::optical::OpticalReaderKind;
+    use scryer_transcode_command::ReaderKind;
+    match reader {
+        ReaderKind::FreeMkv => Some(OpticalReaderKind::FreeMkv),
+        ReaderKind::MakeMkv => Some(OpticalReaderKind::MakeMkv),
+        ReaderKind::Unknown => None,
+    }
+}
+
+/// What a worker says it has read of a disc, or checked of what `reader`
+/// read, as Scryer keeps it. A phase or reader this Scryer does not know is
+/// as if it had said none.
+pub(crate) fn disc_progress(
+    read_bytes: u64,
+    total_bytes: u64,
+    phase: Option<scryer_transcode_link::messages::ReaderPhase>,
+    reader: Option<scryer_transcode_command::ReaderKind>,
+) -> DiscProgress {
+    use scryer_application::optical::early_menu::{MenuFetchPhase, MenuFetchProgress};
+    use scryer_application::optical::{OpticalReaderPhase, OpticalReaderProgress};
+    use scryer_transcode_link::messages::ReaderPhase;
+    let phase = match phase {
+        Some(ReaderPhase::Reading) => Some(OpticalReaderPhase::Reading),
+        Some(ReaderPhase::Finished) => Some(OpticalReaderPhase::Finished),
+        Some(ReaderPhase::Checking) => Some(OpticalReaderPhase::Checking),
+        Some(ReaderPhase::MenuImage) => {
+            return DiscProgress::Menu(MenuFetchProgress::new(
+                MenuFetchPhase::ReadingProtectedMenu,
+                read_bytes,
+                total_bytes,
+            ));
+        }
+        Some(ReaderPhase::Unknown) | None => None,
+    };
+    DiscProgress::Reader(
+        OpticalReaderProgress::new(read_bytes, total_bytes, phase).by(reader.and_then(reader_kind)),
+    )
 }
 
 #[cfg(test)]
@@ -321,5 +513,89 @@ mod tests {
         ]);
         assert_eq!(proven, ["hevc_qsv"]);
         assert!(super::proven_quality(&[]).is_empty());
+    }
+
+    /// The worker's word stands beside any count of bytes; a worker that
+    /// says none, or what this Scryer does not know, goes by its bytes.
+    #[test]
+    fn a_readers_phase_is_the_workers_word_or_else_its_bytes() {
+        use super::{DiscProgress, disc_progress};
+        use scryer_application::optical::OpticalReaderPhase;
+        use scryer_transcode_link::messages::ReaderPhase;
+        for (read, said, kept) in [
+            (
+                97,
+                Some(ReaderPhase::Finished),
+                OpticalReaderPhase::Finished,
+            ),
+            (100, Some(ReaderPhase::Reading), OpticalReaderPhase::Reading),
+            (0, Some(ReaderPhase::Reading), OpticalReaderPhase::Preparing),
+            (0, None, OpticalReaderPhase::Preparing),
+            (97, None, OpticalReaderPhase::Reading),
+            (100, None, OpticalReaderPhase::Finished),
+            (97, Some(ReaderPhase::Unknown), OpticalReaderPhase::Reading),
+            (
+                100,
+                Some(ReaderPhase::Unknown),
+                OpticalReaderPhase::Finished,
+            ),
+            (0, Some(ReaderPhase::Checking), OpticalReaderPhase::Checking),
+            (
+                100,
+                Some(ReaderPhase::Checking),
+                OpticalReaderPhase::Checking,
+            ),
+        ] {
+            let DiscProgress::Reader(progress) = disc_progress(read, 100, said, None) else {
+                panic!("{read} {said:?}");
+            };
+            assert_eq!(progress.phase, kept, "{read} {said:?}");
+        }
+    }
+
+    /// A reader is named as its worker names it; one this Scryer does not
+    /// know is not named.
+    #[test]
+    fn a_readers_progress_names_the_reader_its_worker_named() {
+        use super::{DiscProgress, disc_progress};
+        use scryer_application::optical::OpticalReaderKind;
+        use scryer_transcode_command::ReaderKind;
+        use scryer_transcode_link::messages::ReaderPhase;
+        for phase in [ReaderPhase::Reading, ReaderPhase::Checking] {
+            for (said, kept) in [
+                (Some(ReaderKind::FreeMkv), Some(OpticalReaderKind::FreeMkv)),
+                (Some(ReaderKind::MakeMkv), Some(OpticalReaderKind::MakeMkv)),
+                (Some(ReaderKind::Unknown), None),
+                (None, None),
+            ] {
+                let DiscProgress::Reader(progress) = disc_progress(40, 100, Some(phase), said)
+                else {
+                    panic!("{phase:?} {said:?}");
+                };
+                assert_eq!(progress.reader, kept, "{phase:?} {said:?}");
+            }
+        }
+    }
+
+    /// The bytes of a protected menu are never those of a read's reader.
+    #[test]
+    fn a_protected_menus_bytes_are_told_apart_from_a_readers() {
+        use super::{DiscProgress, disc_progress, menu_progress};
+        use scryer_application::optical::early_menu::{MenuFetchPhase, MenuFetchProgress};
+        use scryer_transcode_link::messages::ReaderPhase;
+        for (read, kept) in [(0, 0), (40, 40), (130, 100)] {
+            let said = disc_progress(read, 100, Some(ReaderPhase::MenuImage), None);
+            let progress = MenuFetchProgress {
+                phase: MenuFetchPhase::ReadingProtectedMenu,
+                read_bytes: kept,
+                total_bytes: 100,
+            };
+            assert_eq!(said, DiscProgress::Menu(progress));
+            assert_eq!(menu_progress(Some(said)), Some(progress));
+        }
+        // Drawing has no count of bytes, and a reader's is not the menu's.
+        assert_eq!(menu_progress(None), None);
+        let reader = disc_progress(40, 100, Some(ReaderPhase::Reading), None);
+        assert_eq!(menu_progress(Some(reader)), None);
     }
 }

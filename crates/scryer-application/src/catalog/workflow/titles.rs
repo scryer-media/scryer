@@ -393,8 +393,9 @@ impl AppUseCase {
             .collect::<HashMap<_, _>>();
         let library_facet = |library_id: &str| {
             facet_by_library_id.get(library_id).cloned().or_else(|| {
-                [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
-                    .into_iter()
+                crate::facet_definitions()
+                    .iter()
+                    .map(|definition| definition.facet.clone())
                     .find(|facet| {
                         scryer_domain::default_library_id_for_facet(facet) == library_id
                     })
@@ -739,11 +740,7 @@ impl AppUseCase {
         Ok(monitored
             .into_iter()
             .map(|title| {
-                let title_profile_id = extract_tag_string(&title.tags, "scryer:quality-profile:")
-                    .map(str::trim)
-                    .filter(|value| {
-                        !value.is_empty() && *value != crate::QUALITY_PROFILE_INHERIT_VALUE
-                    });
+                let title_profile_id = title.options.quality_profile_id.as_deref();
                 let category_profile_id = profile_settings
                     .category_selections
                     .iter()
@@ -940,7 +937,7 @@ impl AppUseCase {
                 continue;
             };
 
-            if summary.episode_id.is_none() && title.facet != MediaFacet::Movie {
+            if summary.episode_id.is_none() && crate::facet_definition(&title.facet).has_episodes {
                 continue;
             }
 
@@ -1114,7 +1111,7 @@ impl AppUseCase {
             .await?;
         let total = page.total;
 
-        let scopes: Vec<(String, String)> = page
+        let scopes: Vec<crate::PageConvergenceScope> = page
             .items
             .iter()
             .filter_map(|item| {
@@ -1126,7 +1123,12 @@ impl AppUseCase {
                     None,
                 );
                 crate::acquisition::convergence::convergence_scope_key(&scope, &item.title_id)
-                    .map(|key| (item.title_id.clone(), key))
+                    .map(|key| crate::PageConvergenceScope {
+                        title_id: item.title_id.clone(),
+                        scope_key: item.profile_slot.scope_key(&key),
+                        profile_slot: item.profile_slot.clone(),
+                        episode_id: item.episode_id.clone(),
+                    })
             })
             .collect();
         let convergence = self.page_convergence_by_scope_key(&scopes).await;
@@ -1144,7 +1146,9 @@ impl AppUseCase {
                 );
                 let convergence =
                     crate::acquisition::convergence::convergence_scope_key(&scope, &item.title_id)
-                        .and_then(|key| convergence.get(&key).copied())
+                        .and_then(|key| {
+                            convergence.get(&item.profile_slot.scope_key(&key)).copied()
+                        })
                         .unwrap_or(crate::WantedViewConvergence {
                             state: crate::WantedConvergenceState::Converged,
                             indexers_covered: 0,
@@ -1161,18 +1165,21 @@ impl AppUseCase {
         &self,
         title: &scryer_domain::Title,
     ) -> AppResult<String> {
-        let handler = self.facet_registry.get(&title.facet);
-        let default_path = handler.map(|h| h.default_library_path()).unwrap_or("/data");
         let root_folders = self
             .root_folders_for_library(&title.library_id, &title.facet)
             .await?;
 
-        Ok(root_folders
+        root_folders
             .iter()
             .find(|entry| entry.is_default)
             .or_else(|| root_folders.first())
             .map(|entry| entry.path.clone())
-            .unwrap_or_else(|| default_path.to_string()))
+            .ok_or_else(|| {
+                AppError::validation_refused(
+                    crate::CatalogReason::RootRequired,
+                    "title library must have at least one root folder",
+                )
+            })
     }
 }
 impl AppUseCase {
@@ -1217,17 +1224,16 @@ impl AppUseCase {
             .await?;
         self.apply_library_default_title_tags(&mut request, &library_id)
             .await?;
-        // Creation is the third door into `titles.tags`, alongside the tag patch
-        // and the whole-bag `updateTitle(tags:)` write, and it is gated exactly
-        // like them: a title may not be born carrying a label the registry does
-        // not define. Reserved `scryer:` entries pass through — that is how the
-        // add flow stores per-title options.
+        // Creation is the third door into a title's labels, alongside the
+        // label patch and the whole `updateTitle` write, and it is gated
+        // exactly like them: a title may not be born carrying a label the
+        // registry does not define.
         //
         // The gate sits here rather than at the shared `new_title_for_library`
         // chokepoint on purpose. This is the operator-facing creation path
         // (`addTitle` and `addTitleAndQueueDownload`); library scans, pending
         // imports, and media-request approvals reach titles by other routes and
-        // only ever emit reserved entries, so gating them would add a registry
+        // carry only labels already narrowed to the registry, so gating them would add a registry
         // read to every scan for no reachable case.
         let registry_guard = TITLE_TAG_REGISTRY_MUTATION.lock().await;
         self.require_registered_title_tags(&crate::helpers::normalize_tags(&request.tags))
@@ -1252,16 +1258,12 @@ impl AppUseCase {
         request: &mut NewTitle,
         library_id: &str,
     ) -> AppResult<()> {
-        let prefix = crate::media_requests::TITLE_MONITOR_TYPE_TAG_PREFIX;
-        if !request
-            .tags
-            .iter()
-            .any(|tag| tag.trim().to_ascii_lowercase().starts_with(prefix))
+        if request.options.monitor_type.is_none()
             && let Some(monitor_type) = self
-                .new_title_default_monitor_type_tag_value(library_id, &request.facet)
+                .new_title_default_monitor_type_code(library_id, &request.facet)
                 .await?
         {
-            request.tags.push(format!("{prefix}{monitor_type}"));
+            request.options.monitor_type = MonitorType::from_requested_code(&monitor_type);
         }
         Ok(())
     }
@@ -1335,10 +1337,13 @@ impl AppUseCase {
 
         let metadata_hydration_state = if created.title.metadata_fetched_at.is_some() {
             AddTitleHydrationState::Complete
-        } else if matches!(created.title.facet, MediaFacet::Movie)
-            .then(|| movie_title_ref(&created.title).is_some())
-            .unwrap_or_else(|| series_title_ref(&created.title).is_some())
+        } else if if crate::facet_definition(&created.title.facet).metadata_entity
+            == crate::MetadataEntity::Movie
         {
+            movie_title_ref(&created.title).is_some()
+        } else {
+            series_title_ref(&created.title).is_some()
+        } {
             if created.reused_existing {
                 self.services
                     .catalog
@@ -1554,7 +1559,7 @@ impl AppUseCase {
         conflict: &SubmissionScopeConflict,
     ) -> AppResult<()> {
         if !conflict.replaceable {
-            return Err(AppError::validation_refused(crate::error_reasons::catalog::EXISTING_DOWNLOAD_NO_LONGER_SAFE_REPLACE, "the existing download is no longer safe to replace"));
+            return Err(AppError::validation_refused(crate::CatalogReason::ExistingDownloadNoLongerSafeReplace, "the existing download is no longer safe to replace"));
         }
 
         self.cancel_conflict_in_client(conflict).await?;
@@ -1757,8 +1762,10 @@ impl AppUseCase {
         &self,
     ) -> AppResult<crate::services::DownloadClientCategoryAdmissionSnapshot> {
         let mut default_categories = std::collections::HashSet::new();
-        for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
-            let category = self.derive_download_category_for_admission(&facet).await?;
+        for definition in crate::facet_definitions() {
+            let category = self
+                .derive_download_category_for_admission(&definition.facet)
+                .await?;
             let category = crate::services::normalize_download_client_category(&category);
             if !category.is_empty() {
                 default_categories.insert(category);
@@ -1785,13 +1792,13 @@ impl AppUseCase {
             );
         }
 
-        let mut routing_scopes = std::collections::HashSet::from([
-            MediaFacet::Movie.as_str().to_string(),
-            MediaFacet::Series.as_str().to_string(),
-            MediaFacet::Anime.as_str().to_string(),
-        ]);
-        for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
-            for library in self.services.catalog.libraries.list(Some(facet)).await? {
+        let mut routing_scopes = crate::facet_definitions()
+            .iter()
+            .map(|definition| definition.id.to_string())
+            .collect::<std::collections::HashSet<_>>();
+        for definition in crate::facet_definitions() {
+            let facet = Some(definition.facet.clone());
+            for library in self.services.catalog.libraries.list(facet).await? {
                 routing_scopes.insert(library.id);
             }
         }
@@ -1888,7 +1895,8 @@ impl AppUseCase {
         client_id: &str,
     ) -> AppResult<std::collections::HashSet<String>> {
         let mut categories = std::collections::HashSet::new();
-        for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
+        for definition in crate::facet_definitions() {
+            let facet = &definition.facet;
             let libraries = self
                 .services
                 .catalog
@@ -1896,7 +1904,7 @@ impl AppUseCase {
                 .list(Some(facet.clone()))
                 .await?;
             if let Some(category) = self
-                .effective_download_client_category_for_admission_scope(None, &facet, client_id)
+                .effective_download_client_category_for_admission_scope(None, facet, client_id)
                 .await?
             {
                 categories.insert(category.trim().to_string());
@@ -1905,7 +1913,7 @@ impl AppUseCase {
                 if let Some(category) = self
                     .effective_download_client_category_for_admission_scope(
                         Some(&library.id),
-                        &facet,
+                        facet,
                         client_id,
                     )
                     .await?
@@ -2034,6 +2042,8 @@ impl AppUseCase {
                     Ok((entries, upgrade_links)) => {
                         let mut upgrades =
                             crate::jobs::housekeeping::UpgradePurgeContext::listed(upgrade_links);
+                        let mut warnings =
+                            crate::jobs::housekeeping::RecyclePurgeWarnings::default();
                         for entry in entries {
                             match self
                                 .purge_recycle_entry_after_validation(
@@ -2042,6 +2052,7 @@ impl AppUseCase {
                                     &entry,
                                     actor.clone(),
                                     &mut upgrades,
+                                    &mut warnings,
                                 )
                                 .await
                             {
@@ -2049,13 +2060,18 @@ impl AppUseCase {
                                     purged += 1;
                                 }
                                 Ok(false) => {}
-                                Err(error) => warn!(
-                                    error = %error,
-                                    title_id = %title_id,
-                                    "failed to purge recycle entry for deleted title"
-                                ),
+                                Err(error) => {
+                                    if warnings.admit() {
+                                        warn!(
+                                            error = %error,
+                                            title_id = %title_id,
+                                            "failed to purge recycle entry for deleted title"
+                                        );
+                                    }
+                                }
                             }
                         }
+                        warnings.finish(&media_root);
                     }
                     Err(e) => warn!(
                         error = %e,

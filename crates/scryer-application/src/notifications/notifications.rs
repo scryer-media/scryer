@@ -872,7 +872,9 @@ impl AppUseCase {
         existing_config_json: Option<&str>,
     ) -> AppResult<String> {
         let existing_config = existing_config_json
-            .and_then(|config_json| serde_json::from_str::<serde_json::Value>(config_json).ok())
+            .and_then(|config_json| {
+                scryer_codec::json::from_str::<serde_json::Value>(config_json).ok()
+            })
             .and_then(|value| value.as_object().cloned())
             .unwrap_or_default();
         let mut config = serde_json::Map::new();
@@ -960,12 +962,13 @@ impl AppUseCase {
         provider_type: &str,
         config_json: &str,
     ) -> AppResult<()> {
-        let config = serde_json::from_str::<serde_json::Value>(config_json).map_err(|error| {
-            AppError::validation_refused(
-                crate::error_reasons::notifications::CONFIGURATION_INVALID,
-                format!("notification configuration is not valid JSON: {error}"),
-            )
-        })?;
+        let config =
+            scryer_codec::json::from_str::<serde_json::Value>(config_json).map_err(|error| {
+                AppError::validation_refused(
+                    crate::error_reasons::notifications::CONFIGURATION_INVALID,
+                    format!("notification configuration is not valid JSON: {error}"),
+                )
+            })?;
         let config = config.as_object().ok_or_else(|| {
             AppError::validation_refused(
                 crate::error_reasons::notifications::CONFIGURATION_INVALID,

@@ -12,6 +12,7 @@ use scryer_domain::{
 use std::collections::{HashMap, HashSet};
 use tokio::sync::{mpsc, oneshot};
 
+use crate::download_identity::ClientJobGrab;
 use crate::{
     AppResult, AppUseCase, ClientJobLocator, DownloadSubmission, DownloadSubmissionActorSnapshot,
     DownloadSubmissionIdentity, SubmissionScope,
@@ -32,6 +33,12 @@ pub enum TrackedStatusMessageKind {
     IdOnlyConfirmation,
     IdOnlyConflict,
     WarningTimeout,
+    /// The torrent made no download progress for the configured time. Failure
+    /// handling reads this kind to name the failure.
+    DownloadStalled,
+    /// The stalled torrent never finished, and its entry stays in the client
+    /// for good.
+    StalledEntryKept,
     PasswordRetryReconciliation,
     TitleUnmatched,
     PathWaiting,
@@ -114,7 +121,7 @@ pub struct TrackedDownload {
     pub status_messages: Vec<TrackedStatusMessage>,
     /// Resolved scryer title.
     pub title_id: Option<String>,
-    pub facet: Option<String>,
+    pub facet: crate::RecordedFacet,
     /// Release name from grab history (fallback parsing source).
     pub source_title: Option<String>,
     pub indexer: Option<String>,
@@ -231,6 +238,16 @@ pub struct NoVideoImportRetryState {
 pub struct ImportExecutionRetryState {
     pub attempts: u32,
     pub next_retry_at: DateTime<Utc>,
+    pub cause: RetryCause,
+}
+
+/// Why a download waits for its next automatic attempt.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RetryCause {
+    /// The last attempt failed, or could not find what it needs.
+    Failure,
+    /// Another import holds the client job; nothing of this one was tried.
+    RunningImport,
 }
 
 /// Consecutive passes that import nothing new, each ending in an outcome a
@@ -257,6 +274,44 @@ pub struct NoVideoImportSourceSignature {
     pub latest_mtime: Option<DateTime<Utc>>,
 }
 
+/// What the queue says about a download the stall clock failed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum StalledAttention {
+    /// It made no download progress for the configured time.
+    Failed(String),
+    /// It never finished, and its entry stays in the client for good.
+    EntryKept(String),
+}
+
+impl StalledAttention {
+    /// The latest word on the download: that its entry stays comes after the
+    /// failure itself.
+    fn of(messages: &[TrackedStatusMessage]) -> Option<Self> {
+        let text = |kind| {
+            messages
+                .iter()
+                .find(|message| message.kind == kind)
+                .map(|message| message.text.clone())
+        };
+        text(TrackedStatusMessageKind::StalledEntryKept)
+            .map(Self::EntryKept)
+            .or_else(|| text(TrackedStatusMessageKind::DownloadStalled).map(Self::Failed))
+    }
+
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::Failed(_) => crate::error_reasons::download_failure::STALLED,
+            Self::EntryKept(_) => crate::error_reasons::download_failure::STALLED_ENTRY_KEPT,
+        }
+    }
+
+    pub fn text(&self) -> &str {
+        match self {
+            Self::Failed(text) | Self::EntryKept(text) => text,
+        }
+    }
+}
+
 /// `Eq` is not derivable: the client item carries an observed seed ratio
 /// (`f64`).
 #[derive(Clone, Debug, PartialEq)]
@@ -265,16 +320,20 @@ pub struct TrackedDownloadQueueMetadata {
     pub client_id: String,
     pub client_type: String,
     pub title_id: Option<String>,
-    pub facet: Option<String>,
+    pub facet: crate::RecordedFacet,
     pub source_title: Option<String>,
     pub state: TrackedDownloadState,
     pub status: TrackedDownloadStatus,
     pub status_messages: Vec<String>,
+    /// What became of a download the stall clock failed.
+    pub stalled: Option<StalledAttention>,
     pub match_type: TitleMatchType,
     pub import_hold: Option<ImportHold>,
     /// When the next automatic import attempt is due, while one waits out its
     /// backoff.
     pub import_retry_at: Option<DateTime<Utc>>,
+    /// The import waits for another import of its client job.
+    pub waits_for_running_import: bool,
 }
 
 impl From<&TrackedDownload> for TrackedDownloadQueueMetadata {
@@ -293,9 +352,12 @@ impl From<&TrackedDownload> for TrackedDownloadQueueMetadata {
                 .iter()
                 .map(|message| message.text.clone())
                 .collect(),
+            stalled: StalledAttention::of(&value.status_messages),
             match_type: value.match_type,
             import_hold: value.import_hold,
             import_retry_at: value.import_retry_at(),
+            waits_for_running_import: value.state == TrackedDownloadState::ImportPending
+                && value.waits_for_running_import(),
         }
     }
 }
@@ -417,6 +479,7 @@ impl TrackedDownload {
         self.import_execution_retry = Some(ImportExecutionRetryState {
             attempts,
             next_retry_at,
+            cause: RetryCause::Failure,
         });
         self.state = TrackedDownloadState::ImportPending;
         self.waiting_for_completed_history = false;
@@ -425,6 +488,35 @@ impl TrackedDownload {
             message(attempts, next_retry_at),
         )];
         attempts
+    }
+
+    /// Puts the import off until the one holding its client job is done. No
+    /// attempt is counted: the wait is always the shortest retry delay.
+    pub(crate) fn wait_for_running_import(&mut self, now: DateTime<Utc>) {
+        let attempts = self
+            .import_execution_retry
+            .as_ref()
+            .map_or(0, |retry| retry.attempts);
+        let next_retry_at = now + import_execution_retry_delay(0);
+        self.import_execution_retry = Some(ImportExecutionRetryState {
+            attempts,
+            next_retry_at,
+            cause: RetryCause::RunningImport,
+        });
+        self.state = TrackedDownloadState::ImportPending;
+        self.waiting_for_completed_history = false;
+        self.status = TrackedDownloadStatus::Warning;
+        self.status_messages = vec![TrackedStatusMessage::from(format!(
+            "Another import of this client job is not finished. Checking again at {}.",
+            next_retry_at.to_rfc3339()
+        ))];
+    }
+
+    /// Whether the last attempt found another import holding the client job.
+    pub(crate) fn waits_for_running_import(&self) -> bool {
+        self.import_execution_retry
+            .as_ref()
+            .is_some_and(|retry| retry.cause == RetryCause::RunningImport)
     }
 
     pub(crate) fn clear_import_execution_retry(&mut self) {
@@ -502,6 +594,9 @@ pub(crate) const MANUAL_FAILURE_CLEANUP_REASON: &str = "manual_blocklist_remove_
 pub(crate) const MANUAL_FAILURE_NO_REACQUIRE_REASON: &str =
     "manual_blocklist_remove_data_no_reacquire";
 pub(crate) const WARNING_TIMEOUT_TRACKED_STATE_REASON: &str = "warning_timeout";
+/// A torrent that made no download progress for the configured time. Cleanup
+/// tells one that never finished from one that has all of its data.
+pub(crate) const DOWNLOAD_STALLED_TRACKED_STATE_REASON: &str = "download_stalled";
 pub(crate) const WARNING_TIMEOUT_STATUS_MESSAGE_PREFIX: &str =
     "download client warning persisted for 24h:";
 
@@ -603,6 +698,9 @@ pub struct TrackedDownloadService {
     cache: HashMap<DownloadId, TrackedDownload>,
     last_seen_at: HashMap<DownloadId, DateTime<Utc>>,
     warning_since: HashMap<DownloadId, DateTime<Utc>>,
+    /// How long each downloading torrent has gone without progress. An entry
+    /// outlives its row by at most one pass, which clears its stored record.
+    pub(crate) stall_clocks: HashMap<DownloadId, crate::integration::stall_clock::StallClock>,
     /// The catalog generation each download's title was last resolved against.
     /// A newer generation is what the dirty-matcher flag used to say: the
     /// catalog has changed, so an unmatched or parse-matched download is worth
@@ -615,6 +713,33 @@ pub struct TrackedDownloadService {
     /// since startup. Until a client has, a download of it missing from the
     /// cache may just not have been listed yet.
     listed_clients: HashSet<String>,
+    /// Import-blocked downloads Scryer submitted that an authoritative
+    /// listing no longer carries, waiting for the caller to check whether
+    /// their files are gone too. Drained by [`Self::take_absent_import_blocked`].
+    absent_import_blocked: Vec<DownloadId>,
+    /// Import-blocked downloads already handed out as absent, with when.
+    /// Each is checked again at most once per
+    /// [`Self::IMPORT_BLOCKED_RECHECK_INTERVAL`] while it stays absent; a
+    /// listing that carries it again clears the mark.
+    import_blocked_absence_checked: HashMap<DownloadId, DateTime<Utc>>,
+    /// Where the next page of stored import-blocked submissions starts.
+    pub(crate) import_blocked_sweep_after: Option<DownloadId>,
+    /// Stored import-blocked submissions this process checked the folder of,
+    /// with when. Each is checked again at most once per
+    /// [`Self::IMPORT_BLOCKED_RECHECK_INTERVAL`]. Bounded by
+    /// [`Self::UNTRACKED_IMPORT_BLOCKED_CHECKED_CAP`].
+    pub(crate) untracked_import_blocked_checked: HashMap<DownloadId, DateTime<Utc>>,
+    /// The sweep of stored import-blocked submissions in progress, and
+    /// whether it has met a row it may act on later. The tracker letting go
+    /// of a download also marks it, since that download's stored row may be
+    /// on a page the sweep already passed.
+    pub(crate) import_blocked_sweep_pending: Option<bool>,
+    /// Set when a whole sweep met no row left to check. A stored
+    /// import-blocked row the sweep skips belongs to a download this tracker
+    /// holds; it becomes the sweep's to check only when the tracker lets go
+    /// of it, which clears this. Until then the next sweep would find the
+    /// same, so it is not read. A new process starts with a sweep.
+    pub(crate) import_blocked_sweep_idle: bool,
 }
 
 impl TrackedDownloadService {
@@ -622,6 +747,12 @@ impl TrackedDownloadService {
     /// day (for example stalled data, missing files, or a disk error) is a
     /// failed download so the acquisition scope can move on.
     pub(crate) const WARNING_FAILURE_TIMEOUT: chrono::Duration = chrono::Duration::hours(24);
+
+    pub(crate) const UNTRACKED_IMPORT_BLOCKED_CHECKED_CAP: usize = 16_384;
+
+    /// How often the folder of an import-blocked download gone from its
+    /// client is checked again while it may still hold files.
+    pub(crate) const IMPORT_BLOCKED_RECHECK_INTERVAL: chrono::Duration = chrono::Duration::hours(6);
 
     pub fn new() -> Self {
         Self::default()
@@ -659,18 +790,21 @@ impl TrackedDownloadService {
         app: &AppUseCase,
         client_item: DownloadQueueItem,
     ) -> Option<TrackOutcome> {
-        self.track_with_origin(app, client_item, false).await
+        self.track_with_origin(app, client_item, false, &app.new_title_matcher())
+            .await
     }
 
     /// [`Self::track`], told whether the read of the row's origin failed. A
     /// failed read is not evidence the origin changed, so a download already
     /// tracked keeps the origin it was last known to have instead of flipping
-    /// to the client's own marker for one poll.
+    /// to the client's own marker for one poll. `matcher` is the poll's own,
+    /// shared by every item it tracks.
     pub(crate) async fn track_with_origin(
         &mut self,
         app: &AppUseCase,
         client_item: DownloadQueueItem,
         origin_unknown: bool,
+        matcher: &crate::import_title_resolution::MonitoredTitleMatcher,
     ) -> Option<TrackOutcome> {
         let observed_job = crate::download_identity::observed_queue_item_job(&client_item);
         // Memoized: the poller tracks every client row on every tick, and an
@@ -748,14 +882,14 @@ impl TrackedDownloadService {
                     .observe_download(&observation.source, 0)
                     .await
                 else {
-                    self.hold_password_retry(app, download_id, client_item)
+                    self.hold_password_retry(app, download_id, client_item, matcher)
                         .await;
                     return None;
                 };
                 if crate::download_identity::observed_queue_item_job(&fresh).locator
                     != observation.source
                 {
-                    self.hold_password_retry(app, download_id, client_item)
+                    self.hold_password_retry(app, download_id, client_item, matcher)
                         .await;
                     return None;
                 }
@@ -767,7 +901,7 @@ impl TrackedDownloadService {
                     .await
                     .unwrap_or(false)
                 {
-                    self.hold_password_retry(app, download_id, client_item)
+                    self.hold_password_retry(app, download_id, client_item, matcher)
                         .await;
                     return None;
                 }
@@ -867,7 +1001,7 @@ impl TrackedDownloadService {
                 .await
             {
                 Ok(Some(detail)) => {
-                    match serde_json::from_str::<scryer_domain::NewDomainEvent>(&detail) {
+                    match scryer_codec::json::from_str::<scryer_domain::NewDomainEvent>(&detail) {
                         Ok(event) => event,
                         Err(_) => return None,
                     }
@@ -903,7 +1037,9 @@ impl TrackedDownloadService {
                         && row
                             .grabbed_release
                             .as_deref()
-                            .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+                            .and_then(|raw| {
+                                scryer_codec::json::from_str::<serde_json::Value>(raw).ok()
+                            })
                             .and_then(|value| value.get("missing_download_id").cloned())
                             == Some(serde_json::json!(download_id));
                     owns_missing_claim.then(|| crate::ClientPresenceScopeUpdate {
@@ -929,6 +1065,7 @@ impl TrackedDownloadService {
                         reason: None,
                         detail: None,
                         scopes,
+                        release_import_blocked: false,
                     })
                     .await,
                 Ok(true)
@@ -978,7 +1115,7 @@ impl TrackedDownloadService {
             existing.client_item = client_item;
             existing.is_trackable = true;
             if should_reresolve {
-                Self::resolve_title(app, existing).await;
+                Self::resolve_title(app, existing, matcher).await;
                 self.resolved_generation
                     .insert(download_id, catalog_generation);
             }
@@ -989,7 +1126,14 @@ impl TrackedDownloadService {
         }
 
         // First time seeing this download — build, resolve, and insert.
-        let td = Self::build_new_tracked_download(app, download_id, id.clone(), client_item).await;
+        let td = Self::build_new_tracked_download_with(
+            app,
+            download_id,
+            id.clone(),
+            client_item,
+            matcher,
+        )
+        .await;
         self.cache.insert(download_id, td);
         self.resolved_generation
             .insert(download_id, catalog_generation);
@@ -1005,11 +1149,13 @@ impl TrackedDownloadService {
         app: &AppUseCase,
         download_id: DownloadId,
         item: DownloadQueueItem,
+        matcher: &crate::import_title_resolution::MonitoredTitleMatcher,
     ) {
         let id = tracked_download_id_for_item(&item);
         if let std::collections::hash_map::Entry::Vacant(entry) = self.cache.entry(download_id) {
             let tracked =
-                Self::build_new_tracked_download(app, download_id, id.clone(), item).await;
+                Self::build_new_tracked_download_with(app, download_id, id.clone(), item, matcher)
+                    .await;
             entry.insert(tracked);
         }
         let tracked = self
@@ -1039,6 +1185,7 @@ impl TrackedDownloadService {
             })
             .map(|(id, _)| *id)
             .collect::<Vec<_>>();
+        let matcher = app.new_title_matcher();
         for id in pending {
             if matches!(
                 app.services
@@ -1049,11 +1196,12 @@ impl TrackedDownloadService {
                 Ok(None)
             ) && let Some(held) = self.cache.get(&id)
             {
-                let refreshed = Self::build_new_tracked_download(
+                let refreshed = Self::build_new_tracked_download_with(
                     app,
                     id,
                     held.id.clone(),
                     held.client_item.clone(),
+                    &matcher,
                 )
                 .await;
                 self.cache.insert(id, refreshed);
@@ -1068,13 +1216,30 @@ impl TrackedDownloadService {
         id: String,
         client_item: DownloadQueueItem,
     ) -> TrackedDownload {
+        Self::build_new_tracked_download_with(
+            app,
+            download_id,
+            id,
+            client_item,
+            &app.new_title_matcher(),
+        )
+        .await
+    }
+
+    async fn build_new_tracked_download_with(
+        app: &AppUseCase,
+        download_id: DownloadId,
+        id: String,
+        client_item: DownloadQueueItem,
+        matcher: &crate::import_title_resolution::MonitoredTitleMatcher,
+    ) -> TrackedDownload {
         let mut td = TrackedDownload {
             download_id,
             id,
             client_id: client_item.client_id.clone(),
             client_type: client_item.client_type.clone(),
             title_id: client_item.title_id.clone(),
-            facet: client_item.facet.clone(),
+            facet: crate::RecordedFacet::from_stored(client_item.facet.clone()),
             source_title: None,
             indexer: None,
             job_protocol: DownloadJobProtocol::Unknown,
@@ -1103,7 +1268,7 @@ impl TrackedDownloadService {
             failed_without_grab_recheck: None,
         };
 
-        Self::resolve_title(app, &mut td).await;
+        Self::resolve_title(app, &mut td, matcher).await;
         Self::reconstruct_state(app, &mut td).await;
         td
     }
@@ -1121,6 +1286,19 @@ impl TrackedDownloadService {
         let download_id = tracked.download_id;
         self.restore_cleanup_download(tracked);
         download_id
+    }
+
+    /// Moves every import-blocked folder check, tracked or stored, `by`
+    /// into the past.
+    #[cfg(test)]
+    pub(crate) fn age_import_blocked_checks_for_tests(&mut self, by: chrono::Duration) {
+        for checked_at in self
+            .import_blocked_absence_checked
+            .values_mut()
+            .chain(self.untracked_import_blocked_checked.values_mut())
+        {
+            *checked_at -= by;
+        }
     }
 
     /// Re-seat a tracked download the durable cleanup tick rebuilt. The caller
@@ -1459,6 +1637,7 @@ impl TrackedDownloadService {
             self.listed_clients
                 .extend(client_ids.iter().map(|id| id.trim().to_ascii_lowercase()));
         }
+        let now = Utc::now();
         let mut unavailable_sources = Vec::new();
         for td in self.cache.values_mut() {
             if tracked_client_type_is_excluded(&td.client_type, excluded_client_types) {
@@ -1472,6 +1651,14 @@ impl TrackedDownloadService {
             }
             if seen_ids.contains(&td.id) {
                 td.snapshot_missing_since = None;
+                self.import_blocked_absence_checked.remove(&td.download_id);
+                continue;
+            }
+            if import_blocked_absence_is_due(td, &self.import_blocked_absence_checked, now) {
+                td.snapshot_missing_since = None;
+                self.import_blocked_absence_checked
+                    .insert(td.download_id, now);
+                self.absent_import_blocked.push(td.download_id);
                 continue;
             }
             if Self::should_preserve_tracked_download(td) {
@@ -1538,6 +1725,16 @@ impl TrackedDownloadService {
             }
             if seen_ids.contains(&td.id) {
                 td.snapshot_missing_since = None;
+                self.import_blocked_absence_checked.remove(&td.download_id);
+                continue;
+            }
+            if import_blocked_absence_is_due(td, &self.import_blocked_absence_checked, now) {
+                if snapshot_absence_exceeds_grace(td, now) {
+                    td.snapshot_missing_since = None;
+                    self.import_blocked_absence_checked
+                        .insert(td.download_id, now);
+                    self.absent_import_blocked.push(td.download_id);
+                }
                 continue;
             }
             if Self::should_preserve_tracked_download(td) {
@@ -1592,9 +1789,26 @@ impl TrackedDownloadService {
         }
     }
 
+    /// The tracker let go of a download that is not settled. Its stored row
+    /// may still be import-blocked, and is now the stored-row sweep's to
+    /// check: the next listing sweeps, and a sweep already under way does not
+    /// end idle, since the row may sit on a page it already passed.
+    fn wake_import_blocked_sweep(&mut self) {
+        self.import_blocked_sweep_idle = false;
+        if let Some(pending) = self.import_blocked_sweep_pending.as_mut() {
+            *pending = true;
+        }
+    }
+
     /// Remove exactly the row cached under `download_id`.
     pub fn stop_tracking_download(&mut self, download_id: DownloadId) {
-        self.cache.remove(&download_id);
+        if self
+            .cache
+            .remove(&download_id)
+            .is_some_and(|tracked| !tracked.state.is_terminal())
+        {
+            self.wake_import_blocked_sweep();
+        }
         self.last_seen_at.remove(&download_id);
         self.warning_since.remove(&download_id);
         self.resolved_generation.remove(&download_id);
@@ -1653,7 +1867,7 @@ impl TrackedDownloadService {
             }
             tracked.title_id = Some(to_title_id.to_string());
             if let Some(facet) = facet {
-                tracked.facet = Some(facet.to_string());
+                tracked.facet = crate::RecordedFacet::from_stored(Some(facet.to_string()));
             }
             reassigned.push(*download_id);
         }
@@ -1668,6 +1882,21 @@ impl TrackedDownloadService {
                 .get(id)
                 .is_some_and(|tracked| tracked.is_trackable)
         });
+        self.import_blocked_absence_checked
+            .retain(|id, _| self.cache.contains_key(id));
+    }
+
+    /// The import-blocked downloads the last authoritative listings stopped
+    /// carrying, each handed out at most once per
+    /// [`Self::IMPORT_BLOCKED_RECHECK_INTERVAL`] while it stays absent. They stay tracked and
+    /// import-blocked; the caller decides whether their files are gone too.
+    pub(crate) fn take_absent_import_blocked(&mut self) -> Vec<DownloadId> {
+        std::mem::take(&mut self.absent_import_blocked)
+    }
+
+    /// Let the next listing that omits `download_id` hand it out again.
+    pub(crate) fn forget_import_blocked_absence(&mut self, download_id: DownloadId) {
+        self.import_blocked_absence_checked.remove(&download_id);
     }
 
     fn prune_cache(&mut self) {
@@ -1679,11 +1908,14 @@ impl TrackedDownloadService {
 
     fn prune_cache_with_limits(&mut self, stale_cutoff: DateTime<Utc>, max_entries: usize) {
         let last_seen_at = &self.last_seen_at;
+        let mut dropped_live = false;
         self.cache.retain(|id, tracked| {
-            tracked.is_trackable
+            let keep = tracked.is_trackable
                 || last_seen_at
                     .get(id)
-                    .is_none_or(|last_seen| *last_seen >= stale_cutoff)
+                    .is_none_or(|last_seen| *last_seen >= stale_cutoff);
+            dropped_live |= !keep && !tracked.state.is_terminal();
+            keep
         });
         if self.cache.len() > max_entries {
             let mut eviction_candidates = self
@@ -1700,8 +1932,14 @@ impl TrackedDownloadService {
             eviction_candidates.sort_by_key(|(last_seen, _)| *last_seen);
             let overage = self.cache.len().saturating_sub(max_entries);
             for (_, id) in eviction_candidates.into_iter().take(overage) {
-                self.cache.remove(&id);
+                dropped_live |= self
+                    .cache
+                    .remove(&id)
+                    .is_some_and(|tracked| !tracked.state.is_terminal());
             }
+        }
+        if dropped_live {
+            self.wake_import_blocked_sweep();
         }
 
         self.last_seen_at
@@ -1766,6 +2004,16 @@ impl TrackedDownloadService {
             && let Some(failure) = password_failure
         {
             (Some(failure.code()), Some(failure.message()))
+        } else if state == TrackedDownloadState::Failed
+            && let Some(stalled) = td
+                .status_messages
+                .iter()
+                .find(|message| message.kind == TrackedStatusMessageKind::DownloadStalled)
+        {
+            (
+                Some(DOWNLOAD_STALLED_TRACKED_STATE_REASON),
+                Some(stalled.text.as_str()),
+            )
         } else if state == TrackedDownloadState::Failed && td.burned_by_import_gate {
             let warning_timeout = td
                 .status_messages
@@ -1793,14 +2041,18 @@ impl TrackedDownloadService {
 
     // ── Title Resolution ─────────────────────────────────────────────────
 
-    async fn resolve_title(app: &AppUseCase, td: &mut TrackedDownload) {
+    async fn resolve_title(
+        app: &AppUseCase,
+        td: &mut TrackedDownload,
+        matcher: &crate::import_title_resolution::MonitoredTitleMatcher,
+    ) {
         let can_clear_stale_unmatched_state = should_clear_stale_unmatched_state_on_submission(td);
         // The row's own canonical submission comes first. The locator lookup
         // is not unique: after a title is deleted and the same torrent is
-        // grabbed again, two submissions share the client item id, and the
-        // locator query hands back whichever the store finds first — which can
-        // be the other download's title. It stays as the fallback for clients
-        // that carry no download token and for foreign observations.
+        // grabbed again, two submissions share the client item id. It stays as
+        // the fallback for clients that carry no download token and for
+        // foreign observations, read the way the import reads it: grabs for
+        // different titles name none of them.
         let canonical_submission = download_id_submission_for_tracked_download_for_download(
             app,
             td.canonical_download_id(),
@@ -1808,27 +2060,26 @@ impl TrackedDownloadService {
         )
         .await
         .filter(|submission| title_id_present(Some(submission.title_id.as_str())));
-        let existing_submission = match canonical_submission {
-            Some(submission) => Some(submission),
-            None => app
-                .services
-                .workflow
-                .download_submissions
-                .find_by_client_item_id(&ClientJobLocator::new(
-                    Some(td.client_id.as_str()),
-                    &td.client_type,
-                    &td.client_item.download_client_item_id,
-                ))
+        let grab = match canonical_submission {
+            Some(submission) => ClientJobGrab::Grab(Box::new(submission)),
+            None => client_job_grab_of_tracked_download(app, td)
                 .await
-                .ok()
-                .flatten(),
+                .unwrap_or(ClientJobGrab::Unrecorded),
+        };
+        let has_recorded_grab = !matches!(grab, ClientJobGrab::Unrecorded);
+        // Every grab of a job ran as that job, so the newest answers for its
+        // protocol even when they disagree on the title.
+        let (existing_submission, protocol_grab) = match grab {
+            ClientJobGrab::Unrecorded => (None, None),
+            ClientJobGrab::Grab(submission) => (Some(*submission), None),
+            ClientJobGrab::Ambiguous(grabs) => (None, grabs.into_iter().next()),
         };
 
         // The job's protocol comes from the same grab record, already in hand,
         // and without one from the client's own report. Neither leaves what an
         // earlier resolution established.
         td.job_protocol = crate::seeding_gate::resolve_job_protocol(
-            existing_submission.as_ref(),
+            existing_submission.as_ref().or(protocol_grab.as_ref()),
             td.client_item.client_job_protocol,
             td.job_protocol,
         );
@@ -1838,7 +2089,7 @@ impl TrackedDownloadService {
             && !sub.title_id.is_empty()
         {
             td.title_id = Some(sub.title_id.clone());
-            td.facet = Some(sub.facet.clone());
+            td.facet = sub.recorded_facet();
             td.source_title = sub.source_title.clone();
             td.match_type = TitleMatchType::Submission;
             if can_clear_stale_unmatched_state {
@@ -1870,7 +2121,7 @@ impl TrackedDownloadService {
         // `DownloadSubmission::is_observation_stub`, so it carries no release
         // metadata.
         let category_admission = app.download_client_category_admission_snapshot().await;
-        if existing_submission.is_none()
+        if !has_recorded_grab
             && crate::services::download_observation_is_admitted(
                 false,
                 td.client_item.category.as_deref(),
@@ -1885,7 +2136,10 @@ impl TrackedDownloadService {
                     download_id: scryer_domain::download_identity::DownloadId::new(),
                     title_id: String::new(),
                     purpose: crate::DownloadSubmissionPurpose::Standard,
-                    facet: td.facet.clone().unwrap_or_default(),
+                    facet: td
+                        .facet
+                        .to_stored()
+                        .unwrap_or_else(|| DownloadSubmission::NO_FACET.to_string()),
                     download_client_id: Some(td.client_id.clone())
                         .filter(|value| !value.is_empty()),
                     download_client_type: td.client_type.clone(),
@@ -1923,27 +2177,25 @@ impl TrackedDownloadService {
             .filter(|value| !value.trim().is_empty())
             .unwrap_or(td.client_item.title_name.as_str());
         let parsed = crate::parse_release_metadata(release_title);
-        if let Ok(matcher) = app.monitored_title_matcher().await {
-            let matched = if parsed.episode.is_some() {
-                matcher
-                    .resolve_episode(
-                        &parsed,
-                        td.client_item.facet.as_deref().or(td.facet.as_deref()),
-                    )
-                    .await
-            } else {
-                matcher.resolve_movie(&parsed).await
-            }
-            .unwrap_or_default();
+        let matched = if parsed.episode.is_some() {
+            matcher
+                .resolve_episode(
+                    &parsed,
+                    td.client_item.facet.as_deref().or(td.facet.as_stored()),
+                )
+                .await
+        } else {
+            matcher.resolve_movie(&parsed).await
+        }
+        .unwrap_or_default();
 
-            if let Some(resolved) = matched {
-                td.title_id = Some(resolved.title.id.clone());
-                td.facet = Some(resolved.title.facet.as_str().to_string());
-                if td.source_title.is_none() {
-                    td.source_title = Some(release_title.to_string());
-                }
-                td.match_type = resolved.match_type;
+        if let Some(resolved) = matched {
+            td.title_id = Some(resolved.title.id.clone());
+            td.facet = crate::RecordedFacet::from(&resolved.title.facet);
+            if td.source_title.is_none() {
+                td.source_title = Some(release_title.to_string());
             }
+            td.match_type = resolved.match_type;
         }
 
         // 4. No trustworthy title match found — completed handler will block
@@ -2033,7 +2285,9 @@ impl TrackedDownloadService {
                         | WARNING_TIMEOUT_TRACKED_STATE_REASON
                 )
             });
-            if state == TrackedDownloadState::Failed && td.burned_by_import_gate {
+            let stalled =
+                terminal_failure_reason.as_deref() == Some(DOWNLOAD_STALLED_TRACKED_STATE_REASON);
+            if state == TrackedDownloadState::Failed && (td.burned_by_import_gate || stalled) {
                 let detail = app
                     .services
                     .workflow
@@ -2047,7 +2301,9 @@ impl TrackedDownloadService {
                     .ok()
                     .flatten();
                 td.status = TrackedDownloadStatus::Error;
-                let kind = if terminal_failure_reason.as_deref()
+                let kind = if stalled {
+                    TrackedStatusMessageKind::DownloadStalled
+                } else if terminal_failure_reason.as_deref()
                     == Some(WARNING_TIMEOUT_TRACKED_STATE_REASON)
                 {
                     TrackedStatusMessageKind::WarningTimeout
@@ -2131,6 +2387,41 @@ impl TrackedDownloadService {
     }
 }
 
+/// The grab the import would find for a tracked download whose own download
+/// carries none: by the id the client reports, then by the client's job id.
+async fn client_job_grab_of_tracked_download(
+    app: &AppUseCase,
+    tracked: &TrackedDownload,
+) -> AppResult<ClientJobGrab> {
+    let observed_identity = observed_queue_item_identity(&tracked.client_item);
+    if let Some(download_id) = observed_identity
+        .download_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        let grab = ClientJobGrab::by_reported_download_id(
+            app,
+            &tracked.client_id,
+            &tracked.client_type,
+            download_id,
+        )
+        .await?;
+        if !matches!(grab, ClientJobGrab::Unrecorded) {
+            return Ok(grab);
+        }
+    }
+    ClientJobGrab::by_client_job(
+        app,
+        &ClientJobLocator::new(
+            Some(tracked.client_id.as_str()),
+            &tracked.client_type,
+            &tracked.client_item.download_client_item_id,
+        ),
+    )
+    .await
+}
+
 async fn download_id_submission_for_tracked_download_for_download(
     app: &AppUseCase,
     canonical_download_id: Option<&DownloadId>,
@@ -2155,9 +2446,7 @@ async fn download_id_submission_for_tracked_download_for_download(
             )
             .await
             .ok()?;
-        return crate::download_identity::coalesce_download_submissions_by_release_attempt(
-            &matches,
-        );
+        return crate::download_identity::agreed_download_submission(&matches);
     }
 
     None
@@ -2328,6 +2617,24 @@ pub(crate) fn tracked_download_import_is_under_way(td: &TrackedDownload) -> bool
         || td.import_execution_retry.is_some()
 }
 
+/// Whether `td` is an import-blocked download Scryer submitted, still
+/// trackable, whose absence from a listing is due to be handed out: not yet
+/// handed out, or last handed out at least
+/// [`TrackedDownloadService::IMPORT_BLOCKED_RECHECK_INTERVAL`] ago. Such a
+/// download stays preserved; its absence is only a reason to check its files.
+fn import_blocked_absence_is_due(
+    td: &TrackedDownload,
+    checked: &HashMap<DownloadId, DateTime<Utc>>,
+    now: DateTime<Utc>,
+) -> bool {
+    td.state == TrackedDownloadState::ImportBlocked
+        && td.is_trackable
+        && !tracked_download_is_foreign(td)
+        && checked.get(&td.download_id).is_none_or(|checked_at| {
+            now - *checked_at >= TrackedDownloadService::IMPORT_BLOCKED_RECHECK_INTERVAL
+        })
+}
+
 /// Absence debounce for pruning: stamps the first tick an item goes missing
 /// and only reports true once the absence has outlived the grace window. A
 /// sighting (`seen_ids` hit) clears the stamp at the call sites.
@@ -2349,11 +2656,20 @@ fn import_blocked_fallback_message(td: &TrackedDownload) -> String {
             .to_string();
     }
 
-    match td.facet.as_deref().map(str::to_ascii_lowercase).as_deref() {
-        Some("series" | "anime") => "Automatic import could not determine a unique season and episode mapping. Open Manual Import and assign the correct season and episode."
-            .to_string(),
-        _ => "Automatic import needs operator review. Open Manual Import and confirm the file mapping to continue."
-            .to_string(),
+    // The wording has always ignored letter case, so it is chosen from the
+    // text in lower case.
+    let facet =
+        crate::RecordedFacet::from_stored(td.facet.as_stored().map(str::to_ascii_lowercase));
+    let has_episodes = match facet {
+        crate::RecordedFacet::Known(facet) => crate::facet_definition(&facet).has_episodes,
+        crate::RecordedFacet::Missing | crate::RecordedFacet::Unreadable(_) => false,
+    };
+    if has_episodes {
+        "Automatic import could not determine a unique season and episode mapping. Open Manual Import and assign the correct season and episode."
+            .to_string()
+    } else {
+        "Automatic import needs operator review. Open Manual Import and confirm the file mapping to continue."
+            .to_string()
     }
 }
 
@@ -2397,7 +2713,7 @@ pub(crate) async fn assign_title_to_tracked_download(
 ) {
     let was_blocked = td.state == TrackedDownloadState::ImportBlocked;
     td.title_id = Some(title.id.clone());
-    td.facet = Some(title.facet.as_str().to_string());
+    td.facet = crate::RecordedFacet::from(&title.facet);
     td.match_type = TitleMatchType::Submission;
     td.status = TrackedDownloadStatus::Ok;
     td.status_messages.clear();
@@ -3445,7 +3761,7 @@ fn tracked_download_can_be_evicted_for_cache_pressure(tracked: &TrackedDownload)
         && tracked.status == TrackedDownloadStatus::Ok
         && tracked.status_messages.is_empty()
         && tracked.title_id.is_none()
-        && tracked.facet.is_none()
+        && tracked.facet == crate::RecordedFacet::Missing
         && tracked.source_title.is_none()
         && tracked.match_type == TitleMatchType::Unmatched
         && !tracked.import_attempted
@@ -4597,7 +4913,7 @@ mod tests {
             _: &str,
             _: Option<String>,
             _: Option<MediaFacet>,
-            _: Option<Vec<String>>,
+            _: Option<scryer_domain::TitleSettingsPatch>,
             _: Option<String>,
         ) -> AppResult<Title> {
             Err(AppError::Repository("not needed in test".into()))
@@ -4615,7 +4931,6 @@ mod tests {
             &self,
             _: &str,
             _: Vec<scryer_domain::ExternalId>,
-            _: Vec<String>,
         ) -> AppResult<Title> {
             Err(AppError::Repository("not needed in test".into()))
         }
@@ -4772,7 +5087,7 @@ mod tests {
             _: &str,
             _: Option<String>,
             _: Option<MediaFacet>,
-            _: Option<Vec<String>>,
+            _: Option<scryer_domain::TitleSettingsPatch>,
             _: Option<String>,
         ) -> AppResult<Title> {
             Err(AppError::Repository("not needed in test".into()))
@@ -4790,7 +5105,6 @@ mod tests {
             &self,
             _: &str,
             _: Vec<scryer_domain::ExternalId>,
-            _: Vec<String>,
         ) -> AppResult<Title> {
             Err(AppError::Repository("not needed in test".into()))
         }
@@ -4885,6 +5199,7 @@ mod tests {
 
     fn build_client_item() -> DownloadQueueItem {
         DownloadQueueItem {
+            post_processing_stage: None,
             supports_pause: true,
             supports_resume: true,
             client_job_protocol: None,
@@ -4905,6 +5220,7 @@ mod tests {
             import_transfer_started_at: None,
             import_transfer_updated_at: None,
             size_bytes: None,
+            downloaded_bytes: None,
             remaining_seconds: None,
             queued_at: None,
             last_updated_at: None,
@@ -4952,7 +5268,7 @@ mod tests {
             status: TrackedDownloadStatus::Ok,
             status_messages: Vec::new(),
             title_id: None,
-            facet: None,
+            facet: crate::RecordedFacet::Missing,
             source_title: None,
             indexer: None,
             job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -5103,6 +5419,7 @@ mod tests {
         let execution_retry = ImportExecutionRetryState {
             attempts: 3,
             next_retry_at: Utc::now() + Duration::minutes(5),
+            cause: RetryCause::Failure,
         };
         finished.import_execution_retry = Some(execution_retry.clone());
 
@@ -5137,6 +5454,7 @@ mod tests {
         tracked.import_execution_retry = Some(ImportExecutionRetryState {
             attempts: 2,
             next_retry_at: Utc::now() + Duration::minutes(2),
+            cause: RetryCause::Failure,
         });
         tracked.skip_reacquire_on_failure = true;
 
@@ -5206,6 +5524,28 @@ mod tests {
         tracked.no_video_import_retry = Some(no_video_retry_state(1, now + Duration::seconds(30)));
         assert!(tracked.import_retry_deferred(now));
         assert!(!tracked.import_retry_deferred(now + Duration::seconds(30)));
+    }
+
+    #[test]
+    fn the_queue_snapshot_says_when_an_import_waits_for_another_one() {
+        let mut tracked = build_tracked_download("dl-waits");
+        let now = Utc::now();
+        let waits = |tracked: &TrackedDownload| {
+            TrackedDownloadQueueMetadata::from(tracked).waits_for_running_import
+        };
+        assert!(!waits(&tracked));
+
+        tracked.wait_for_running_import(now);
+        assert!(waits(&tracked));
+
+        // The next attempt runs, and still knows what the last one found.
+        tracked.state = TrackedDownloadState::Importing;
+        assert!(!waits(&tracked));
+        assert!(tracked.waits_for_running_import());
+
+        tracked.schedule_import_execution_retry(now, |_, _| String::new());
+        assert!(!waits(&tracked));
+        assert!(!tracked.waits_for_running_import());
     }
 
     #[test]
@@ -5986,7 +6326,7 @@ mod tests {
 
         let tracked = tracker.find(&tracked_id).expect("tracked download");
         assert_eq!(tracked.title_id.as_deref(), Some("title-1"));
-        assert_eq!(tracked.facet.as_deref(), Some("movie"));
+        assert_eq!(tracked.facet.as_stored(), Some("movie"));
         assert_eq!(tracked.match_type, TitleMatchType::Submission);
         assert_eq!(
             tracked.source_title.as_deref(),
@@ -6306,7 +6646,7 @@ mod tests {
         let mut row_for = |title_id: Option<&str>| {
             let mut tracked = build_tracked_download("merged-torrent");
             tracked.title_id = title_id.map(str::to_owned);
-            tracked.facet = Some("series".to_string());
+            tracked.facet = crate::RecordedFacet::Known(MediaFacet::Series);
             let download_id = tracked.download_id;
             tracker.cache.insert(download_id, tracked);
             download_id
@@ -6330,13 +6670,13 @@ mod tests {
         for download_id in [moved, untitled] {
             let row = tracker.get_by_download_id(download_id).expect("row kept");
             assert_eq!(row.title_id.as_deref(), Some("title-destination"));
-            assert_eq!(row.facet.as_deref(), Some("anime"));
+            assert_eq!(row.facet.as_stored(), Some("anime"));
         }
         let row = tracker.get_by_download_id(unnamed).expect("row kept");
         assert_eq!(row.title_id.as_deref(), Some("title-source"));
         let row = tracker.get_by_download_id(other_title).expect("row kept");
         assert_eq!(row.title_id.as_deref(), Some("title-other"));
-        assert_eq!(row.facet.as_deref(), Some("series"));
+        assert_eq!(row.facet.as_stored(), Some("series"));
 
         // The forget that retires the source afterwards keeps the moved rows.
         assert_eq!(tracker.forget_for_title("title-source", &[]), vec![unnamed]);
@@ -6534,7 +6874,7 @@ mod tests {
 
         let tracked = tracker.find(&tracked_id).expect("tracked download");
         assert_eq!(tracked.title_id.as_deref(), Some("title-1"));
-        assert_eq!(tracked.facet.as_deref(), Some("movie"));
+        assert_eq!(tracked.facet.as_stored(), Some("movie"));
         assert_eq!(tracked.match_type, TitleMatchType::Submission);
         assert_eq!(
             tracked.source_title.as_deref(),
@@ -6611,7 +6951,7 @@ mod tests {
 
         let tracked = tracker.find(&tracked_id).expect("tracked download");
         assert_eq!(tracked.title_id.as_deref(), Some("title-1"));
-        assert_eq!(tracked.facet.as_deref(), Some("movie"));
+        assert_eq!(tracked.facet.as_stored(), Some("movie"));
         assert_eq!(tracked.match_type, TitleMatchType::Submission);
         assert_eq!(
             tracked.source_title.as_deref(),
@@ -6650,6 +6990,8 @@ mod tests {
 
     fn build_title(name: &str, facet: MediaFacet, aliases: &[&str]) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: Id::new().0,
             name: name.to_string(),
             library_id: scryer_domain::default_library_id_for_facet(&facet),
@@ -7377,7 +7719,7 @@ mod tests {
     fn import_blocked_fallback_explains_episode_mapping_for_assigned_anime() {
         let mut tracked = build_tracked_download("job-ambiguous-anime");
         tracked.title_id = Some("title-1".to_string());
-        tracked.facet = Some("anime".to_string());
+        tracked.facet = crate::RecordedFacet::Known(MediaFacet::Anime);
 
         set_import_blocked_status(&mut tracked, None);
 
@@ -7413,7 +7755,7 @@ mod tests {
             (before.state, before.match_type, before.title_id.clone());
 
         tracker
-            .track_with_origin(&app, observed(false), true)
+            .track_with_origin(&app, observed(false), true, &app.new_title_matcher())
             .await
             .expect("tracked");
         let after = tracker.find(&tracked_id).expect("tracked download");
@@ -7424,7 +7766,7 @@ mod tests {
         assert_eq!(after.title_id, title_before);
 
         tracker
-            .track_with_origin(&app, observed(false), false)
+            .track_with_origin(&app, observed(false), false, &app.new_title_matcher())
             .await
             .expect("tracked");
         assert!(
@@ -7707,6 +8049,7 @@ mod tests {
                 client_id: "client-1".to_string(),
                 client_type: "nzbget".to_string(),
                 client_item: DownloadQueueItem {
+                    post_processing_stage: None,
                     download_client_item_id: suffix.to_string(),
                     ..build_client_item()
                 },
@@ -7715,7 +8058,7 @@ mod tests {
                 status: TrackedDownloadStatus::Ok,
                 status_messages: Vec::new(),
                 title_id: None,
-                facet: Some("series".to_string()),
+                facet: crate::RecordedFacet::Known(MediaFacet::Series),
                 source_title: None,
                 indexer: None,
                 job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -8158,6 +8501,7 @@ mod tests {
             tracked.import_execution_retry = Some(ImportExecutionRetryState {
                 attempts: 1,
                 next_retry_at: Utc::now() + chrono::Duration::minutes(5),
+                cause: RetryCause::Failure,
             });
             tracked_ids.push(tracked.id.clone());
             tracker.cache.insert(tracked.download_id, tracked);
@@ -8419,13 +8763,65 @@ mod tests {
         assert!(tracker.find("recent-unmatched").is_some());
     }
 
+    fn recorded(text: Option<&str>) -> crate::RecordedFacet {
+        crate::RecordedFacet::from_stored(text.map(str::to_string))
+    }
+
+    /// Any recorded facet, a readable one or not, keeps a download from being
+    /// dropped under pressure. Only one without a facet can be.
+    #[test]
+    fn only_a_download_without_a_facet_is_evicted_for_cache_pressure() {
+        for (facet, evicted) in [
+            (None, true),
+            (Some("movie"), false),
+            (Some("series"), false),
+            (Some("anime"), false),
+            (Some("audiobook"), false),
+            (Some(""), false),
+        ] {
+            let mut tracked = build_tracked_download("lantern");
+            tracked.facet = recorded(facet);
+            assert_eq!(
+                tracked_download_can_be_evicted_for_cache_pressure(&tracked),
+                evicted,
+                "{facet:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_blocked_import_is_worded_by_its_facet() {
+        const EPISODES: &str = "Automatic import could not determine a unique season and episode mapping. Open Manual Import and assign the correct season and episode.";
+        const REVIEW: &str = "Automatic import needs operator review. Open Manual Import and confirm the file mapping to continue.";
+        for (facet, message) in [
+            (Some("movie"), REVIEW),
+            (Some("series"), EPISODES),
+            (Some("anime"), EPISODES),
+            (Some("Series"), EPISODES),
+            (Some("ANIME"), EPISODES),
+            (Some(" series"), REVIEW),
+            (Some("audiobook"), REVIEW),
+            (Some(""), REVIEW),
+            (None, REVIEW),
+        ] {
+            let mut tracked = build_tracked_download("lantern");
+            tracked.title_id = Some("title-1".to_string());
+            tracked.facet = recorded(facet);
+            assert_eq!(
+                import_blocked_fallback_message(&tracked),
+                message,
+                "{facet:?}"
+            );
+        }
+    }
+
     #[test]
     fn prune_cache_keeps_actionable_entries_even_when_over_limit() {
         let mut tracker = TrackedDownloadService::new();
         let mut actionable = build_tracked_download("actionable");
         actionable.state = TrackedDownloadState::ImportPending;
         actionable.title_id = Some("title-1".to_string());
-        actionable.facet = Some("series".to_string());
+        actionable.facet = crate::RecordedFacet::Known(MediaFacet::Series);
         let mut failed = build_tracked_download("failed-actionable");
         failed.state = TrackedDownloadState::FailedPending;
         failed.status = TrackedDownloadStatus::Error;
@@ -8472,7 +8868,7 @@ mod tests {
             status: TrackedDownloadStatus::Ok,
             status_messages: Vec::new(),
             title_id: Some("title-1".to_string()),
-            facet: Some("series".to_string()),
+            facet: crate::RecordedFacet::Known(MediaFacet::Series),
             source_title: None,
             indexer: None,
             job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -8527,7 +8923,7 @@ mod tests {
                 status: TrackedDownloadStatus::Ok,
                 status_messages: Vec::new(),
                 title_id: Some("title-1".to_string()),
-                facet: Some("movie".to_string()),
+                facet: crate::RecordedFacet::Known(MediaFacet::Movie),
                 source_title: None,
                 indexer: None,
                 job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -8736,7 +9132,7 @@ mod tests {
             status: TrackedDownloadStatus::Ok,
             status_messages: Vec::new(),
             title_id: Some("title-1".to_string()),
-            facet: Some("series".to_string()),
+            facet: crate::RecordedFacet::Known(MediaFacet::Series),
             source_title: Some("Observed.Show.S01E01.1080p.WEB-DL".to_string()),
             indexer: None,
             job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -8776,6 +9172,7 @@ mod tests {
     async fn failed_source_invalidates_active_manual_import_request() {
         let payload = crate::ManualImportRequestPayload {
             requested_by_user_id: Some("user-1".to_string()),
+            requested_by_limit: None,
             title_id: Some("title-1".to_string()),
             download_client_item_id: "job-active-manual".to_string(),
             client_id: Some("client-1".to_string()),
@@ -8828,7 +9225,7 @@ mod tests {
             status: TrackedDownloadStatus::Error,
             status_messages: Vec::new(),
             title_id: Some("title-1".to_string()),
-            facet: Some("series".to_string()),
+            facet: crate::RecordedFacet::Known(MediaFacet::Series),
             source_title: None,
             indexer: None,
             job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -8869,6 +9266,7 @@ mod tests {
     async fn active_manual_import_lookup_matches_the_exact_client() {
         let payload_other = crate::ManualImportRequestPayload {
             requested_by_user_id: Some("user-1".to_string()),
+            requested_by_limit: None,
             title_id: Some("title-1".to_string()),
             download_client_item_id: "job-shared".to_string(),
             client_id: Some("client-2".to_string()),
@@ -8933,6 +9331,7 @@ mod tests {
         });
         let download_client = Arc::new(TestDownloadClient {
             recent_activity: Arc::new(Mutex::new(vec![DownloadQueueItem {
+                post_processing_stage: None,
                 client_id: "client-1".to_string(),
                 client_name: "weaver".to_string(),
                 client_type: "weaver".to_string(),
@@ -8967,6 +9366,7 @@ mod tests {
     async fn failed_source_invalidates_only_matching_client_request() {
         let payload_other = crate::ManualImportRequestPayload {
             requested_by_user_id: Some("user-1".to_string()),
+            requested_by_limit: None,
             title_id: Some("title-1".to_string()),
             download_client_item_id: "job-shared".to_string(),
             client_id: Some("client-2".to_string()),
@@ -9039,6 +9439,7 @@ mod tests {
             client_id: "client-1".to_string(),
             client_type: "weaver".to_string(),
             client_item: DownloadQueueItem {
+                post_processing_stage: None,
                 client_id: "client-1".to_string(),
                 client_name: "weaver".to_string(),
                 client_type: "weaver".to_string(),
@@ -9050,7 +9451,7 @@ mod tests {
             status: TrackedDownloadStatus::Error,
             status_messages: Vec::new(),
             title_id: Some("title-1".to_string()),
-            facet: Some("series".to_string()),
+            facet: crate::RecordedFacet::Known(MediaFacet::Series),
             source_title: None,
             indexer: None,
             job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,

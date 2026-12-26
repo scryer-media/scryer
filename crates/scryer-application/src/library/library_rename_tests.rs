@@ -976,7 +976,8 @@ fn planned_rename_title_folder_is_looked_up_by_title() {
         RenameCollisionPolicy::Skip,
         RenameMissingMetadataPolicy::FallbackTitle,
         Vec::new(),
-    );
+    )
+    .expect("plan builds");
     assert_eq!(planned_rename_title_folder(&plan, "title-a"), None);
     plan.title_folders = vec![
         RenamePlanTitleFolder {
@@ -1078,7 +1079,7 @@ fn episode_rename_parent_uses_configured_season_folder_template() {
     );
     assert_eq!(specials, PathBuf::from("/library/series/Test Show/Extras"));
 
-    title.tags = vec!["scryer:season-folder:disabled".to_string()];
+    title.assign_from_tag_bag(&["scryer:season-folder:disabled".to_string()]);
     let flat = episode_parent_path_for_renamed_file(
         &title,
         false,
@@ -1188,7 +1189,7 @@ fn fingerprint_deterministic() {
         proposed_path: Some("/data/Movie (2024).mkv".to_string()),
         normalized_filename: Some("Movie (2024).mkv".to_string()),
         collision: false,
-        reason_code: "rename".to_string(),
+        reason_code: crate::StoredRenameReason::parse("rename"),
         write_action: RenameWriteAction::Move,
         source_size_bytes: Some(1024),
         source_mtime_unix_ms: Some(1000),
@@ -1201,13 +1202,15 @@ fn fingerprint_deterministic() {
         "{title}.{ext}",
         &RenameCollisionPolicy::Skip,
         &RenameMissingMetadataPolicy::FallbackTitle,
-    );
+    )
+    .expect("fingerprint encodes");
     let fp2 = build_rename_plan_fingerprint(
         &items,
         "{title}.{ext}",
         &RenameCollisionPolicy::Skip,
         &RenameMissingMetadataPolicy::FallbackTitle,
-    );
+    )
+    .expect("fingerprint encodes");
     assert_eq!(fp1, fp2);
     assert!(!fp1.is_empty());
 }
@@ -1220,13 +1223,15 @@ fn fingerprint_changes_with_different_template() {
         "template_a",
         &RenameCollisionPolicy::Skip,
         &RenameMissingMetadataPolicy::FallbackTitle,
-    );
+    )
+    .expect("fingerprint encodes");
     let fp2 = build_rename_plan_fingerprint(
         &items,
         "template_b",
         &RenameCollisionPolicy::Skip,
         &RenameMissingMetadataPolicy::FallbackTitle,
-    );
+    )
+    .expect("fingerprint encodes");
     assert_ne!(fp1, fp2);
 }
 
@@ -1238,13 +1243,15 @@ fn fingerprint_changes_with_different_policy() {
         "template",
         &RenameCollisionPolicy::Skip,
         &RenameMissingMetadataPolicy::FallbackTitle,
-    );
+    )
+    .expect("fingerprint encodes");
     let fp2 = build_rename_plan_fingerprint(
         &items,
         "template",
         &RenameCollisionPolicy::Error,
         &RenameMissingMetadataPolicy::FallbackTitle,
-    );
+    )
+    .expect("fingerprint encodes");
     assert_ne!(fp1, fp2);
 }
 
@@ -1268,6 +1275,8 @@ fn apply_status_as_str() {
 
 fn test_movie_title(name: &str) -> Title {
     Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: "title-1".to_string(),
         name: name.to_string(),
         facet: MediaFacet::Movie,
@@ -1328,6 +1337,7 @@ fn test_media_file(path: &str) -> TitleMediaFile {
     TitleMediaFile {
         analysis_details: Default::default(),
         analysis_attempt: None,
+        analysis_attempt_of_this_source: false,
         id: "media-1".to_string(),
         title_id: "title-1".to_string(),
         episode_id: None,
@@ -1943,7 +1953,7 @@ fn series_folder_keeps_a_single_year_when_the_title_name_carries_one() {
         let tokens = build_title_folder_tokens(&title, title.year);
 
         assert_eq!(
-            render_title_folder_template(DEFAULT_FOLDER_TEMPLATE_SERIES, &tokens),
+            render_title_folder_template(crate::DEFAULT_FOLDER_TEMPLATE_SERIES, &tokens),
             "Lantern Harbor (2018)",
             "{facet:?}"
         );
@@ -2505,7 +2515,7 @@ fn apply_result(
         final_path: None,
         write_action,
         status,
-        reason_code: String::new(),
+        reason_code: crate::StoredRenameReason::parse(""),
         error_message: None,
     }
 }
@@ -2690,4 +2700,299 @@ fn the_quality_profile_directly_after_a_dot_is_detected() {
             "{template}"
         );
     }
+}
+
+// ── rename plan fingerprint: golden bytes and hashes ──────────────────────
+
+/// An item with every optional field set, so each one reaches the bytes.
+fn golden_full_item(write_action: RenameWriteAction) -> RenamePlanItem {
+    RenamePlanItem {
+        collection_id: Some("collection-1".to_string()),
+        media_file_id: Some("file-1".to_string()),
+        series_movie_link_ids: vec!["link-1".to_string(), "link-2".to_string()],
+        current_path: "/library/Show/Show - S01E01.mkv".to_string(),
+        proposed_path: Some("/library/Show/Season 01/Show - S01E01.mkv".to_string()),
+        normalized_filename: Some("Show - S01E01.mkv".to_string()),
+        collision: true,
+        reason_code: crate::StoredRenameReason::parse("collision_with_other_episode"),
+        write_action,
+        source_size_bytes: Some(1_234_567_890),
+        source_mtime_unix_ms: Some(-42),
+        companion_of: Some("/library/Show/primary.mkv".to_string()),
+        episode_collision: Some(RenameEpisodeCollision {
+            episode_ids: vec!["episode-1".to_string()],
+            occupant_episode_ids: vec!["episode-2".to_string(), "episode-3".to_string()],
+        }),
+        moves_after: Some("/library/Show/occupant.mkv".to_string()),
+    }
+}
+
+/// An item with every optional field absent.
+fn golden_bare_item() -> RenamePlanItem {
+    RenamePlanItem {
+        collection_id: None,
+        media_file_id: None,
+        series_movie_link_ids: Vec::new(),
+        current_path: "/library/Movie.mkv".to_string(),
+        proposed_path: None,
+        normalized_filename: None,
+        collision: false,
+        reason_code: crate::StoredRenameReason::parse("noop"),
+        write_action: RenameWriteAction::Noop,
+        source_size_bytes: None,
+        source_mtime_unix_ms: None,
+        companion_of: None,
+        episode_collision: None,
+        moves_after: None,
+    }
+}
+
+/// The plan fingerprint confirms a preview before files move; any change to
+/// its encoding makes every plan a client holds look stale.
+#[test]
+fn rename_plan_item_fingerprint_is_pinned() {
+    let items = vec![
+        golden_full_item(RenameWriteAction::Move),
+        golden_bare_item(),
+    ];
+    let bytes = serde_json::to_vec(&(
+        "{title} - {episode}.{ext}",
+        RenameCollisionPolicy::ReplaceIfBetter.as_str(),
+        RenameMissingMetadataPolicy::Skip.as_str(),
+        &items,
+    ))
+    .unwrap();
+    assert_eq!(
+        String::from_utf8(bytes).unwrap(),
+        r#"["{title} - {episode}.{ext}","replace_if_better","skip",[{"collection_id":"collection-1","media_file_id":"file-1","series_movie_link_ids":["link-1","link-2"],"current_path":"/library/Show/Show - S01E01.mkv","proposed_path":"/library/Show/Season 01/Show - S01E01.mkv","normalized_filename":"Show - S01E01.mkv","collision":true,"reason_code":"collision_with_other_episode","write_action":"move","source_size_bytes":1234567890,"source_mtime_unix_ms":-42,"companion_of":"/library/Show/primary.mkv","episode_collision":{"episode_ids":["episode-1"],"occupant_episode_ids":["episode-2","episode-3"]},"moves_after":"/library/Show/occupant.mkv"},{"collection_id":null,"media_file_id":null,"series_movie_link_ids":[],"current_path":"/library/Movie.mkv","proposed_path":null,"normalized_filename":null,"collision":false,"reason_code":"noop","write_action":"noop","source_size_bytes":null,"source_mtime_unix_ms":null}]]"#
+    );
+    assert_eq!(
+        build_rename_plan_fingerprint(
+            &items,
+            "{title} - {episode}.{ext}",
+            &RenameCollisionPolicy::ReplaceIfBetter,
+            &RenameMissingMetadataPolicy::Skip,
+        )
+        .unwrap(),
+        "2d02903ad0e7627209d57a0eb1d7e01655f44ff581c7816e31419be773504f49"
+    );
+    assert_eq!(
+        build_rename_plan_fingerprint(
+            &[golden_bare_item()],
+            "",
+            &RenameCollisionPolicy::Skip,
+            &RenameMissingMetadataPolicy::FallbackTitle,
+        )
+        .unwrap(),
+        "7e4146f3a949c51f88176746fb250cbe783a46e198c0b38b05c7b246552c2f9c"
+    );
+    assert_eq!(
+        build_rename_plan_fingerprint(
+            &[],
+            "",
+            &RenameCollisionPolicy::Error,
+            &RenameMissingMetadataPolicy::FallbackTitle,
+        )
+        .unwrap(),
+        "5b390c1c6f84b0471a36206eb2e0cb270ccfb46fb77f7e6b06cd8feedc9f257e"
+    );
+}
+
+/// Each write action and policy is pinned to the token it puts in the bytes.
+#[test]
+fn rename_plan_enum_tokens_are_pinned() {
+    let actions = [
+        (RenameWriteAction::Noop, "\"noop\""),
+        (RenameWriteAction::Move, "\"move\""),
+        (RenameWriteAction::Replace, "\"replace\""),
+        (RenameWriteAction::Skip, "\"skip\""),
+        (RenameWriteAction::Error, "\"error\""),
+    ];
+    for (action, token) in actions {
+        assert_eq!(serde_json::to_string(&action).unwrap(), token);
+    }
+    let fingerprints = [
+        RenameWriteAction::Noop,
+        RenameWriteAction::Move,
+        RenameWriteAction::Replace,
+        RenameWriteAction::Skip,
+        RenameWriteAction::Error,
+    ]
+    .map(|action| {
+        build_rename_plan_fingerprint(
+            &[golden_full_item(action)],
+            "t",
+            &RenameCollisionPolicy::Skip,
+            &RenameMissingMetadataPolicy::FallbackTitle,
+        )
+        .unwrap()
+    });
+    assert_eq!(
+        fingerprints,
+        [
+            "03e67214f39ac988e21646e58bb5ddb8902b5f35a2b9f5e1d0871c1bfbe5ce8e",
+            "eb6ecb857a7d7be11cb01b83bfca38d0a8e4591e71adbe600194495b63f7757e",
+            "9769d03fc8d0f79d69bb0afb5e7a63aa32680b75aeccc755e67600ee22ec6944",
+            "2659c6f05add7e8ea3218cf858d3ece04babd0a0efbeefc084f1190ffbb746ad",
+            "d9cd47c85b9dcfd1ce19f0cda8c4fcba94ef4d2e71285f385b84161f8452ab21",
+        ]
+    );
+    assert_eq!(RenameCollisionPolicy::Skip.as_str(), "skip");
+    assert_eq!(RenameCollisionPolicy::Error.as_str(), "error");
+    assert_eq!(
+        RenameCollisionPolicy::ReplaceIfBetter.as_str(),
+        "replace_if_better"
+    );
+    assert_eq!(RenameMissingMetadataPolicy::Skip.as_str(), "skip");
+    assert_eq!(
+        RenameMissingMetadataPolicy::FallbackTitle.as_str(),
+        "fallback_title"
+    );
+}
+
+/// The second step folds naming context and title folders into the item
+/// fingerprint; pinned with the optional relative path both ways.
+#[test]
+fn rename_plan_context_fingerprint_is_pinned() {
+    let naming_context = vec![
+        RenameNamingContext {
+            title_id: "title-1".to_string(),
+            language: "eng".to_string(),
+            current_relative_path: Some("Show (2001)".to_string()),
+            proposed_relative_path: "Show (2001) [tvdb-1]".to_string(),
+            organizing_folder_changed: true,
+        },
+        RenameNamingContext {
+            title_id: "title-2".to_string(),
+            language: "jpn".to_string(),
+            current_relative_path: None,
+            proposed_relative_path: "Other".to_string(),
+            organizing_folder_changed: false,
+        },
+    ];
+    let title_folders = vec![RenamePlanTitleFolder {
+        title_id: "title-1".to_string(),
+        folder_path: "/library/Show (2001) [tvdb-1]".to_string(),
+    }];
+    let item_fingerprint = "0123456789abcdef";
+    assert_eq!(
+        serde_json::to_string(&(item_fingerprint, &naming_context, &title_folders)).unwrap(),
+        r#"["0123456789abcdef",[{"title_id":"title-1","language":"eng","current_relative_path":"Show (2001)","proposed_relative_path":"Show (2001) [tvdb-1]","organizing_folder_changed":true},{"title_id":"title-2","language":"jpn","current_relative_path":null,"proposed_relative_path":"Other","organizing_folder_changed":false}],[{"title_id":"title-1","folder_path":"/library/Show (2001) [tvdb-1]"}]]"#
+    );
+    assert_eq!(
+        rename_plan_context_fingerprint(item_fingerprint, &naming_context, &title_folders).unwrap(),
+        "1570be4f73571cb04a2fad0a7a20ed8ed945c4488da79863a00d2202c250a699"
+    );
+    assert_eq!(
+        rename_plan_context_fingerprint(item_fingerprint, &[], &[]).unwrap(),
+        "689d26516e752232041255afea312aad01401a8f018bb607a607a606bc238cda"
+    );
+}
+
+#[test]
+fn a_rename_leaves_out_an_additional_file_only_for_a_movie() {
+    let plans = |role| {
+        [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
+            .map(|facet| rename_plans_file(&facet, role))
+    };
+    assert_eq!(plans(crate::MediaFileRole::Primary), [true, true, true]);
+    assert_eq!(plans(crate::MediaFileRole::Additional), [false, true, true]);
+}
+
+#[test]
+fn each_facet_takes_its_own_naming_tokens_and_only_a_movie_drops_the_year() {
+    let supports = |token| {
+        [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
+            .map(|facet| is_supported_rename_template_token_for_facet(token, &facet))
+    };
+    assert_eq!(supports("title"), [true, true, true]);
+    assert_eq!(supports("edition"), [true, false, false]);
+    for token in [
+        "season",
+        "season_order",
+        "episode",
+        "episode_title",
+        "absolute_episode",
+        "season_name",
+    ] {
+        assert_eq!(supports(token), [false, true, true], "{token}");
+    }
+    assert_eq!(supports("unknown"), [false, false, false]);
+
+    let parsed = crate::parse_release_metadata("Lantern.Harbor.1080p.WEB-DL-GROUP.mkv");
+    let titles = [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime].map(|facet| {
+        let title = Title {
+            facet,
+            ..test_movie_title("Lantern Harbor (2018)")
+        };
+        title_rename_tokens(&title, None, &parsed, "mkv").0["title"].clone()
+    });
+    assert_eq!(
+        titles,
+        [
+            "Lantern Harbor",
+            "Lantern Harbor (2018)",
+            "Lantern Harbor (2018)"
+        ]
+    );
+}
+
+#[test]
+fn rename_reason_codes_keep_their_text_and_read_back() {
+    assert_eq!(
+        crate::RenameReason::CODES,
+        [
+            "collision_with_other_episode",
+            "collision_within_plan",
+            "collision_existing_tracked",
+            "title_outside_library_roots",
+            "cross_root_rename_refused",
+            "folder_record_failed",
+            "rename_companion_move",
+            "quality_profile_names_unavailable",
+            "RENAME_EPISODE_TYPE_UNKNOWN",
+            "LIBRARY_RENAME_ADDITIONAL_FOLDER_MOVE_BLOCKED",
+            "invalid_title_folder_template",
+            "no_source_path",
+            "missing_metadata",
+            "same_path",
+            "rename_move",
+            "not_planned",
+            "rename_plan_failed",
+            "rename_refused",
+            "missing_result",
+            "db_update_failed",
+            "companion_primary_not_applied",
+            "companion_rolled_back_with_primary",
+            "companion_rollback_failed",
+            "replace_not_supported",
+            "missing_target",
+            "target_exists",
+            "target_parent_unwritable",
+            "source_missing",
+            "source_not_file",
+            "rename_io_failed",
+            "DISK_LINK_NOT_FOLLOWED",
+        ]
+    );
+    let distinct = crate::RenameReason::CODES
+        .iter()
+        .collect::<std::collections::HashSet<_>>();
+    assert_eq!(distinct.len(), crate::RenameReason::ALL.len());
+    assert_eq!(
+        crate::RenameReason::AdditionalFolderMoveBlocked.code(),
+        crate::LibraryReason::RenameAdditionalFolderMoveBlocked.code()
+    );
+    assert_eq!(
+        crate::RenameReason::LinkNotFollowed.code(),
+        crate::disk::reason::DISK_LINK_NOT_FOLLOWED
+    );
+    for code in crate::RenameReason::CODES
+        .iter()
+        .copied()
+        .chain(["", "noop"])
+    {
+        assert_eq!(crate::StoredRenameReason::parse(code).code(), code);
+    }
+    assert_eq!(crate::StoredRenameReason::parse("noop").known(), None);
 }

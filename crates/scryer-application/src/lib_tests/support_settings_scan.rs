@@ -486,6 +486,7 @@ impl MetadataGateway for EmptySearchMetadataGateway {
         kind: &str,
         language: &str,
         _create_missing: bool,
+        _adult_titles: AdultTitles,
     ) -> AppResult<std::collections::HashMap<MetadataSearchQuery, Vec<MetadataSearchItem>>> {
         super::movie_title_batch_from_tvdb(self, queries, kind, language).await
     }
@@ -641,6 +642,7 @@ impl MetadataGateway for BlockingBatchMetadataGateway {
         _kind: &str,
         language: &str,
         _create_missing: bool,
+        _adult_titles: AdultTitles,
     ) -> AppResult<HashMap<MetadataSearchQuery, Vec<MetadataSearchItem>>> {
         self.search_tvdb_batch(queries, language).await
     }
@@ -941,6 +943,8 @@ impl IndexerConfigRepository for MockIndexerConfigRepo {
             max_queries_per_minute,
             max_requests_per_month,
             max_grabs_per_month,
+            max_requests_per_day,
+            max_grabs_per_day,
             is_enabled,
             enable_interactive_search,
             enable_auto_search,
@@ -982,6 +986,12 @@ impl IndexerConfigRepository for MockIndexerConfigRepo {
         }
         if let Some(max_grabs_per_month) = max_grabs_per_month {
             item.max_grabs_per_month = max_grabs_per_month;
+        }
+        if let Some(max_requests_per_day) = max_requests_per_day {
+            item.max_requests_per_day = max_requests_per_day;
+        }
+        if let Some(max_grabs_per_day) = max_grabs_per_day {
+            item.max_grabs_per_day = max_grabs_per_day;
         }
         if let Some(is_enabled) = is_enabled {
             item.is_enabled = is_enabled;

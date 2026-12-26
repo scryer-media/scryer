@@ -1,5 +1,4 @@
 use async_trait::async_trait;
-use base64::Engine as _;
 use chrono::TimeZone;
 use chrono::{DateTime, Utc};
 use reqwest::multipart;
@@ -9,6 +8,7 @@ use scryer_application::{
     NullStagedNzbStore, PluginFailureReason, RateLimitCooldownAction, ResolvedDownloadArtifact,
     StagedNzbStore, plugin_codes,
 };
+use scryer_codec::json::{JsonError, JsonErrorKind};
 use scryer_domain::{
     ClientJobProtocol, CompletedDownload, DownloadClientConfig, DownloadQueueItem,
     DownloadQueueState, PostedFileName,
@@ -99,6 +99,53 @@ mod weaver_http_refusal {
     pub const AUTHENTICATION_REQUIRED: &str = "AUTHENTICATION_REQUIRED";
     /// 403: a browser session failed its origin or CSRF binding.
     pub const BROWSER_VERIFICATION_REQUIRED: &str = "BROWSER_VERIFICATION_REQUIRED";
+}
+
+/// Why a Weaver reply could not be read. Each travels as
+/// [`AppError::RepositoryFailed`] with its reason beside the unchanged
+/// sentence.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum WeaverReplyFault {
+    /// The reply was not the JSON document the request expects.
+    Unreadable,
+    /// The GraphQL reply carried neither data nor an error.
+    DataMissing,
+    /// The reply left out the field the request asked for.
+    ResultMissing,
+    /// The reply passed the size read for that request.
+    TooLarge,
+}
+
+impl WeaverReplyFault {
+    const ALL: [Self; 4] = [
+        Self::Unreadable,
+        Self::DataMissing,
+        Self::ResultMissing,
+        Self::TooLarge,
+    ];
+
+    /// The reason code the fault travels with.
+    pub(super) const fn reason(self) -> &'static str {
+        match self {
+            Self::Unreadable => crate::error_reasons::ACQUISITION_WEAVER_REPLY_UNREADABLE,
+            Self::DataMissing => crate::error_reasons::ACQUISITION_WEAVER_REPLY_DATA_MISSING,
+            Self::ResultMissing => crate::error_reasons::ACQUISITION_WEAVER_REPLY_RESULT_MISSING,
+            Self::TooLarge => crate::error_reasons::ACQUISITION_WEAVER_REPLY_TOO_LARGE,
+        }
+    }
+
+    /// The fault a reason code names, if it names one.
+    pub(super) fn from_reason(reason: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|fault| fault.reason() == reason)
+    }
+
+    /// The failure as the rest of Scryer sees it.
+    fn error(self, message: impl Into<String>) -> AppError {
+        AppError::RepositoryFailed {
+            message: message.into(),
+            reason: self.reason(),
+        }
+    }
 }
 
 /// The body Weaver sends with an HTTP refusal. Older Weavers send no body;
@@ -346,6 +393,8 @@ struct WeaverRefusal {
 #[derive(Debug)]
 enum WeaverRequestError {
     Refused(WeaverRefusal),
+    /// The answer is not JSON, or not of the shape asked for.
+    Unreadable(JsonError),
     Failed(AppError),
 }
 
@@ -363,6 +412,9 @@ impl std::fmt::Display for WeaverRequestError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Refused(refusal) => write!(f, "weaver GraphQL error: {}", refusal.message),
+            Self::Unreadable(error) => {
+                write!(f, "weaver returned non-json response: {error}")
+            }
             Self::Failed(error) => write!(f, "{error}"),
         }
     }
@@ -397,6 +449,9 @@ impl From<WeaverRequestError> for AppError {
                     }
                     (None, WeaverErrorCode::Other) => AppError::Repository(message),
                 }
+            }
+            unreadable @ WeaverRequestError::Unreadable(_) => {
+                WeaverReplyFault::Unreadable.error(unreadable.to_string())
             }
             WeaverRequestError::Failed(error) => error,
         }
@@ -720,6 +775,46 @@ struct QueueItemsPayload {
 #[serde(rename_all = "camelCase")]
 struct HistoryItemsPayload {
     history_items: Vec<WeaverQueueItem>,
+}
+
+/// One `historyItem(id:)` lookup.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct HistoryItemPayload {
+    #[serde(default)]
+    history_item: HistoryItemSlot,
+}
+
+/// The `historyItem` field of a lookup, told apart by presence: a missing
+/// field is a malformed answer, `null` means Weaver holds no such job.
+#[derive(Debug, Default)]
+enum HistoryItemSlot {
+    #[default]
+    Missing,
+    Absent,
+    Item(Box<WeaverQueueItem>),
+}
+
+impl<'de> Deserialize<'de> for HistoryItemSlot {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(
+            match Option::<WeaverQueueItem>::deserialize(deserializer)? {
+                None => Self::Absent,
+                Some(item) => Self::Item(Box::new(item)),
+            },
+        )
+    }
+}
+
+/// Names the `historyItem` answer in the error for one of the wrong shape.
+fn history_item_error(error: WeaverRequestError) -> AppError {
+    match error {
+        WeaverRequestError::Unreadable(error) if error.kind() == JsonErrorKind::Data => {
+            WeaverReplyFault::Unreadable
+                .error(format!("invalid weaver historyItem response: {error}"))
+        }
+        other => other.into(),
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -1149,6 +1244,22 @@ impl WeaverDownloadClient {
         .await
     }
 
+    /// A read whose answer grows with what Weaver holds: a queue or history
+    /// page, a job list, a job's posted files.
+    async fn graphql_listing<T>(&self, query: &str, variables: Value) -> AppResult<T>
+    where
+        T: DeserializeOwned,
+    {
+        self.graphql_request_bounded(
+            self.read_policy("weaver_graphql_request"),
+            query,
+            variables,
+            WeaverAnswer::Listing,
+        )
+        .await
+        .map_err(AppError::from)
+    }
+
     async fn graphql_request_with_policy<T>(
         &self,
         policy: RequestPolicy,
@@ -1174,6 +1285,20 @@ impl WeaverDownloadClient {
     where
         T: DeserializeOwned,
     {
+        self.graphql_request_bounded(policy, query, variables, WeaverAnswer::Single)
+            .await
+    }
+
+    async fn graphql_request_bounded<T>(
+        &self,
+        policy: RequestPolicy,
+        query: &str,
+        variables: Value,
+        answer: WeaverAnswer,
+    ) -> Result<T, WeaverRequestError>
+    where
+        T: DeserializeOwned,
+    {
         let payload = json!({ "query": query, "variables": variables });
 
         let response = self
@@ -1191,10 +1316,7 @@ impl WeaverDownloadClient {
             .map_err(|error| map_weaver_outbound_error("weaver request", error))?;
 
         let status = response.status();
-        let body = response
-            .text()
-            .await
-            .map_err(|err| weaver_transport_failure("weaver response read", &err))?;
+        let body = read_weaver_reply(response, answer, "weaver response read").await?;
 
         self.observe_schema_refusal(Self::parse_graphql_response_typed(status, &body))
     }
@@ -1216,6 +1338,9 @@ impl WeaverDownloadClient {
         }
         result
     }
+
+    // The header a GraphQL server may require on a multipart request.
+    const UPLOAD_PREFLIGHT_HEADER: &str = "x-graphql-turbo-preflight";
 
     async fn graphql_multipart_request<T>(
         &self,
@@ -1278,6 +1403,10 @@ impl WeaverDownloadClient {
                             self.outbound_http
                                 .client()
                                 .post(&self.graphql_url)
+                                // A Weaver that asks for a preflight header
+                                // on uploads refuses one without it; an older
+                                // Weaver ignores it.
+                                .header(Self::UPLOAD_PREFLIGHT_HEADER, "1")
                                 .multipart(form),
                         ),
                     )
@@ -1298,10 +1427,12 @@ impl WeaverDownloadClient {
             stage = "response_headers_received",
             "weaver submit stage"
         );
-        let body = response
-            .text()
-            .await
-            .map_err(|err| weaver_transport_failure("weaver multipart response read", &err))?;
+        let body = read_weaver_reply(
+            response,
+            WeaverAnswer::Single,
+            "weaver multipart response read",
+        )
+        .await?;
         debug!(
             request_label,
             stage = "response_body_read",
@@ -1331,9 +1462,8 @@ impl WeaverDownloadClient {
             return Err(weaver_http_failure(status, body).into());
         }
 
-        let json: GraphqlResponse<T> = serde_json::from_str(body).map_err(|err| {
-            AppError::Repository(format!("weaver returned non-json response: {err}"))
-        })?;
+        let json: GraphqlResponse<T> =
+            scryer_codec::json::from_str(body).map_err(WeaverRequestError::Unreadable)?;
 
         if let Some(errors) = json.errors
             && let Some(first) = errors.into_iter().next()
@@ -1360,7 +1490,9 @@ impl WeaverDownloadClient {
         }
 
         json.data
-            .ok_or_else(|| AppError::Repository("weaver response missing data field".into()))
+            .ok_or_else(|| {
+                WeaverReplyFault::DataMissing.error("weaver response missing data field")
+            })
             .map_err(WeaverRequestError::from)
     }
 
@@ -1489,7 +1621,7 @@ impl WeaverDownloadClient {
         title_id: Option<&str>,
         use_title_filter: bool,
     ) -> AppResult<Vec<WeaverQueueItem>> {
-        self.graphql_request::<QueueItemsPayload>(
+        self.graphql_listing::<QueueItemsPayload>(
             document,
             json!({
                 "filter": if use_title_filter {
@@ -1721,10 +1853,9 @@ impl WeaverDownloadClient {
         title_id: Option<&str>,
         use_title_filter: bool,
     ) -> AppResult<Vec<WeaverQueueItem>> {
-        let after = offset.map(|value| {
-            base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(format!("off:{value}"))
-        });
-        self.graphql_request::<HistoryItemsPayload>(
+        let after = offset
+            .map(|value| base64_simd::URL_SAFE_NO_PAD.encode_to_string(format!("off:{value}")));
+        self.graphql_listing::<HistoryItemsPayload>(
             document,
             json!({
                 "filter": if use_title_filter && title_id.is_some() {
@@ -1820,19 +1951,19 @@ impl WeaverDownloadClient {
         id: i32,
     ) -> AppResult<Option<WeaverQueueItem>> {
         let data = self
-            .graphql_request::<serde_json::Value>(document, json!({ "id": id }))
-            .await?;
-        let item = data.get("historyItem").ok_or_else(|| {
-            AppError::Repository("weaver historyItem response is missing its result".into())
-        })?;
-        if item.is_null() {
-            return Ok(None);
+            .graphql_request_typed::<HistoryItemPayload>(
+                self.read_policy("weaver_graphql_request"),
+                document,
+                json!({ "id": id }),
+            )
+            .await
+            .map_err(history_item_error)?;
+        match data.history_item {
+            HistoryItemSlot::Item(item) => Ok(Some(*item)),
+            HistoryItemSlot::Absent => Ok(None),
+            HistoryItemSlot::Missing => Err(WeaverReplyFault::ResultMissing
+                .error("weaver historyItem response is missing its result")),
         }
-        serde_json::from_value(item.clone())
-            .map(Some)
-            .map_err(|error| {
-                AppError::Repository(format!("invalid weaver historyItem response: {error}"))
-            })
     }
 
     async fn query_completed_download_recent_fallback(
@@ -1931,7 +2062,7 @@ impl WeaverDownloadClient {
             return Ok(Vec::new());
         };
         let data = match self
-            .graphql_request::<PostedFileNamesPayload>(
+            .graphql_listing::<PostedFileNamesPayload>(
                 graphql_docs::HISTORY_ITEM_POSTED_FILE_NAMES_QUERY,
                 json!({ "id": job_id }),
             )
@@ -1988,7 +2119,7 @@ impl WeaverDownloadClient {
         offset: Option<usize>,
     ) -> AppResult<Vec<WeaverQueueItem>> {
         let data: PublishedJobsPayload = self
-            .graphql_request(
+            .graphql_listing(
                 graphql_docs::JOBS_COMPAT_QUERY,
                 json!({
                     "status": statuses.map(|values| values.to_vec()),
@@ -2206,6 +2337,7 @@ pub fn weaver_item_to_queue_item(job: &WeaverQueueItem) -> DownloadQueueItem {
     // Calculate remaining seconds from progress and download speed.
     // We don't have per-job speed, so leave it as None.
     DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         attention_reason_code,
@@ -2235,6 +2367,7 @@ pub fn weaver_item_to_queue_item(job: &WeaverQueueItem) -> DownloadQueueItem {
         import_transfer_started_at: None,
         import_transfer_updated_at: None,
         size_bytes: Some(job.total_bytes as i64),
+        downloaded_bytes: None,
         remaining_seconds: None,
         queued_at: Some(job.created_at.to_rfc3339()),
         last_updated_at: None,
@@ -2371,7 +2504,8 @@ fn completed_download_at(
 /// The Scryer attributes every Weaver submit carries, NZB and torrent alike.
 fn weaver_submission_attributes(request: &DownloadClientAddRequest) -> Vec<Value> {
     let title = &request.title;
-    let facet_str = serde_json::to_string(&title.facet).unwrap_or_else(|_| "\"other\"".to_string());
+    let facet_str =
+        scryer_codec::json::to_string(&title.facet).unwrap_or_else(|_| "\"other\"".to_string());
     let facet_str = facet_str.trim_matches('"');
 
     let mut attributes = vec![
@@ -2589,6 +2723,43 @@ fn map_weaver_outbound_error(operation: &str, error: OutboundHttpError) -> AppEr
     }
 }
 
+/// How large a Weaver GraphQL answer may be before it is refused unread.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum WeaverAnswer {
+    /// Grows with what Weaver holds: bounded by the JSON decoder's own cap,
+    /// so nothing the decoder would accept is refused at the socket.
+    Listing,
+    /// One job, one mutation result, the version or a metric snapshot.
+    Single,
+}
+
+impl WeaverAnswer {
+    fn max_bytes(self) -> usize {
+        match self {
+            Self::Listing => scryer_codec::json::Limits::DEFAULT.max_bytes,
+            Self::Single => 16 * 1024 * 1024,
+        }
+    }
+}
+
+/// A Weaver reply body as text, refused once it passes the answer's cap.
+async fn read_weaver_reply(
+    response: reqwest::Response,
+    answer: WeaverAnswer,
+    operation: &str,
+) -> AppResult<String> {
+    match scryer_outbound_http::read_body_bounded(response, answer.max_bytes()).await {
+        Ok(bytes) => Ok(super::reply_text(bytes)),
+        Err(scryer_outbound_http::BoundedBodyError::TooLarge { limit }) => {
+            Err(WeaverReplyFault::TooLarge
+                .error(format!("{operation} failed: reply exceeded {limit} bytes")))
+        }
+        Err(scryer_outbound_http::BoundedBodyError::Read(error)) => {
+            Err(weaver_transport_failure(operation, &error))
+        }
+    }
+}
+
 /// A request that never produced a usable answer from Weaver: it could not
 /// connect, timed out, or lost the connection mid-response.
 fn weaver_transport_failure(operation: &str, error: &reqwest::Error) -> AppError {
@@ -2603,7 +2774,7 @@ fn weaver_transport_failure(operation: &str, error: &reqwest::Error) -> AppError
 /// older Weaver does for a bad bearer key (a bare 401 and no body), so the
 /// sentences here are Scryer's own.
 fn weaver_http_failure(status: reqwest::StatusCode, body: &str) -> AppError {
-    let refusal: Option<WeaverHttpRefusal> = serde_json::from_str(body.trim()).ok();
+    let refusal: Option<WeaverHttpRefusal> = scryer_codec::json::from_str(body.trim()).ok();
     let coded = match refusal.as_ref().and_then(|refusal| refusal.code.as_deref()) {
         Some(weaver_http_refusal::INVALID_API_KEY) => Some((
             PluginFailureReason::AuthFailed,
@@ -2944,7 +3115,7 @@ impl DownloadClient for WeaverDownloadClient {
                             graphql_docs::SUBMIT_NZB_COMPAT_MUTATION,
                             json!({
                                 "source": {
-                                    "nzbBase64": base64::engine::general_purpose::STANDARD.encode(nzb_bytes),
+                                    "nzbBase64": base64_simd::STANDARD.encode_to_string(nzb_bytes),
                                 },
                                 "filename": nzb_filename,
                                 "password": password,
@@ -3533,6 +3704,12 @@ mod tests {
 
     use crate::downloads::staged_nzb_store::FileSystemStagedNzbStore;
 
+    #[test]
+    fn listing_answers_get_the_decoder_cap_and_single_answers_less() {
+        assert_eq!(super::WeaverAnswer::Listing.max_bytes(), 256 * 1024 * 1024);
+        assert_eq!(super::WeaverAnswer::Single.max_bytes(), 16 * 1024 * 1024);
+    }
+
     fn test_config(config_json: &str) -> DownloadClientConfig {
         DownloadClientConfig {
             id: "dc-weaver".to_string(),
@@ -3556,6 +3733,8 @@ mod tests {
         DownloadClientAddRequest {
             http: None,
             title: Title {
+                options: Default::default(),
+                anime_facts: Default::default(),
                 id: "title-1".to_string(),
                 name: "Test Title".to_string(),
                 library_id: scryer_domain::default_library_id_for_facet(&facet),
@@ -3604,7 +3783,7 @@ mod tests {
             staged_nzb: None,
             resolved_download_artifact: Some(ResolvedDownloadArtifact::Nzb {
                 password_candidates: Default::default(),
-                bytes: b"<nzb></nzb>".to_vec(),
+                bytes: b"<nzb></nzb>".to_vec().into(),
                 file_name: Some("Test Release.nzb".to_string()),
                 content_type: Some("application/x-nzb".to_string()),
             }),
@@ -3670,6 +3849,7 @@ mod tests {
             .mount(&server)
             .await;
         Mock::given(method("POST")).and(path("/graphql"))
+            .and(header("x-graphql-turbo-preflight", "1"))
             .and(|request: &wiremock::Request| {
                 let body = String::from_utf8_lossy(&request.body);
                 body.contains("mutation SubmitNzb") && !body.contains("passwordCandidates")
@@ -3853,7 +4033,6 @@ mod tests {
     #[tokio::test]
     async fn staged_header_passwords_reach_each_client_without_changing_nzb_body() {
         use super::super::{nzbget::NzbgetDownloadClient, sabnzbd::SabnzbdDownloadClient};
-        use base64::Engine;
         use serde_json::Value;
         let body = b"<?xml version=\"1.0\"?>\r\n<nzb><head><meta type=\"password\">synthetic-body-only</meta></head></nzb>\r\n";
         for client_type in ["weaver", "sabnzbd", "nzbget"] {
@@ -3952,8 +4131,8 @@ mod tests {
                 "nzbget" => {
                     let json: Value = serde_json::from_slice(&upload.body).unwrap();
                     assert_eq!(
-                        base64::engine::general_purpose::STANDARD
-                            .decode(json["params"][1].as_str().unwrap())
+                        base64_simd::STANDARD
+                            .decode_to_vec(json["params"][1].as_str().unwrap())
                             .unwrap(),
                         body
                     );
@@ -4033,7 +4212,6 @@ mod tests {
 
     #[tokio::test]
     async fn exact_observation_advances_capped_pages_and_finishes_history() {
-        use base64::Engine;
         use scryer_application::{ClientJobLocator, DownloadClientObservation};
         let server = MockServer::start().await;
         Mock::given(method("POST"))
@@ -4052,8 +4230,7 @@ mod tests {
             .mount(&server)
             .await;
         for offset in 0..=2 {
-            let cursor =
-                base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(format!("off:{offset}"));
+            let cursor = base64_simd::URL_SAFE_NO_PAD.encode_to_string(format!("off:{offset}"));
             let items = if offset == 2 {
                 json!([])
             } else {
@@ -4622,6 +4799,52 @@ mod tests {
         }
     }
 
+    /// An unreadable reply and one with no data carry their reasons, and the
+    /// sentence an operator reads is the one it always was.
+    #[test]
+    fn unreadable_replies_carry_their_reason_and_keep_their_sentence() {
+        let error = WeaverDownloadClient::parse_graphql_response::<SubmissionPayload>(
+            reqwest::StatusCode::OK,
+            "<html>not json</html>",
+        )
+        .expect_err("not JSON");
+        assert_eq!(
+            error.reason(),
+            Some(crate::error_reasons::ACQUISITION_WEAVER_REPLY_UNREADABLE)
+        );
+        assert!(
+            error
+                .to_string()
+                .starts_with("repository: weaver returned non-json response: "),
+            "{error}"
+        );
+
+        let error = WeaverDownloadClient::parse_graphql_response::<SubmissionPayload>(
+            reqwest::StatusCode::OK,
+            r#"{"data":null}"#,
+        )
+        .expect_err("no data");
+        assert_eq!(
+            error.reason(),
+            Some(crate::error_reasons::ACQUISITION_WEAVER_REPLY_DATA_MISSING)
+        );
+        assert_eq!(
+            error.to_string(),
+            "repository: weaver response missing data field"
+        );
+
+        for fault in super::WeaverReplyFault::ALL {
+            assert_eq!(
+                super::WeaverReplyFault::from_reason(fault.reason()),
+                Some(fault)
+            );
+        }
+        assert_eq!(
+            super::WeaverReplyFault::from_reason("ACQUISITION_WEAVER_VERSION_UNSUPPORTED"),
+            None
+        );
+    }
+
     #[test]
     fn rejected_submission_allows_null_queue_item() {
         let payload: SubmissionPayload = WeaverDownloadClient::parse_graphql_response(
@@ -4812,6 +5035,34 @@ mod tests {
                 "{code}"
             );
         }
+    }
+
+    #[test]
+    fn an_unreadable_history_item_names_the_field_and_the_lookup() {
+        let refused = |body: &str| {
+            let error = super::WeaverDownloadClient::parse_graphql_response_typed::<
+                super::HistoryItemPayload,
+            >(reqwest::StatusCode::OK, body)
+            .unwrap_err();
+            super::history_item_error(error).to_string()
+        };
+        let text = refused(r#"{"data":{"historyItem":{"id":"synthetic-secret"}}}"#);
+        assert!(
+            text.contains(
+                "invalid weaver historyItem response: JSON does not match the expected shape"
+            ),
+            "{text}"
+        );
+        assert!(
+            text.ends_with(": found a string, expected an integer"),
+            "{text}"
+        );
+        assert!(!text.contains("synthetic-secret"), "{text}");
+        let text = refused("<html>");
+        assert!(
+            text.contains("weaver returned non-json response: "),
+            "{text}"
+        );
     }
 
     #[test]
@@ -5271,6 +5522,47 @@ mod tests {
 
         assert_eq!(download.download_client_item_id, "10002");
         assert_eq!(download.name, "8f1d2c3b4a59687766554433221100ff");
+    }
+
+    #[tokio::test]
+    async fn history_item_lookup_tells_a_job_null_missing_and_malformed_apart() {
+        let job = json!({
+            "id": 10003,
+            "name": "Sample.Job.Name",
+            "state": "COMPLETE",
+            "progressPercent": 100.0,
+            "totalBytes": 1024,
+            "category": "tv",
+            "attributes": [],
+            "createdAt": "2024-01-01T00:00:00Z"
+        });
+        let malformed = json!({ "id": "not-a-number", "name": 7 });
+        let cases = [
+            (json!({ "historyItem": job }), Some(Some(10003_u64))),
+            (json!({ "historyItem": null }), Some(None)),
+            (json!({}), None),
+            (json!({ "historyItem": malformed }), None),
+        ];
+        for (data, expected) in cases {
+            let server = MockServer::start().await;
+            Mock::given(method("POST"))
+                .and(body_string_contains("historyItem(id"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "data": data })))
+                .mount(&server)
+                .await;
+            let client = WeaverDownloadClient::new(server.uri(), None);
+            let result = client
+                .query_history_item_once(super::graphql_docs::HISTORY_ITEM_QUERY, 10003)
+                .await;
+            match expected {
+                Some(id) => assert_eq!(
+                    result.expect("lookup decodes").map(|item| item.id),
+                    id,
+                    "{data}"
+                ),
+                None => assert!(result.is_err(), "{data}"),
+            }
+        }
     }
 
     #[tokio::test]
@@ -5908,7 +6200,7 @@ mod tests {
     fn torrent_file_request() -> DownloadClientAddRequest {
         let mut request = test_add_request(TORRENT_DOWNLOAD_ID);
         request.resolved_download_artifact = Some(ResolvedDownloadArtifact::TorrentFile {
-            bytes: b"d4:infod4:name9:syntheticee".to_vec(),
+            bytes: b"d4:infod4:name9:syntheticee".to_vec().into(),
             file_name: Some("Synthetic Release.torrent".to_string()),
             content_type: Some("application/x-bittorrent".to_string()),
             info_hash_hint: Some(SYNTHETIC_INFOHASH.to_string()),

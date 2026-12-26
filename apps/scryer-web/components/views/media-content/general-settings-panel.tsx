@@ -22,7 +22,13 @@ import {
   formatChmodMode,
   isChmodPresetValue,
 } from "@/lib/constants/chmod";
-import type { ImportMode } from "@/lib/types/settings";
+import {
+  AFTER_FILE_DELETE_LABEL_KEYS,
+  AFTER_FILE_DELETE_VALUES,
+  isAfterFileDelete,
+  type AfterFileDelete,
+  type ImportMode,
+} from "@/lib/types/settings";
 import type { LocalPathStyle } from "@/lib/utils/local-path-style";
 import type { ViewCategoryId } from "./indexer-category-picker";
 import { MovieAvailabilitySettingsFields } from "./movie-availability-settings";
@@ -58,7 +64,7 @@ function GeneralSettingsSection({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-[16px] border border-[var(--scry-border)] bg-[var(--scry-surf)] p-5 sm:p-6">
+    <section className="rounded-[16px] border border-[var(--scry-border)] bg-[var(--scry-surf)] p-3 sm:p-6">
       <div className="flex items-center gap-2.5">
         <Icon className="h-[17px] w-[17px] text-[var(--scry-accent-text)]" />
         <h2 className="text-[16px] font-bold text-[var(--scry-ink2)]">
@@ -128,6 +134,8 @@ export function GeneralSettingsPanel({
   handleNfoWriteChange,
   plexmatchWriteOnImport,
   handlePlexmatchWriteChange,
+  afterFileDelete,
+  handleAfterFileDeleteChange,
   importMode,
   handleImportModeChange,
   localPathStyle,
@@ -156,6 +164,8 @@ export function GeneralSettingsPanel({
   handleNfoWriteChange: (checked: boolean) => void;
   plexmatchWriteOnImport: Record<ViewCategoryId, string>;
   handlePlexmatchWriteChange: (checked: boolean) => void;
+  afterFileDelete: Record<ViewCategoryId, AfterFileDelete>;
+  handleAfterFileDeleteChange: (value: AfterFileDelete) => void;
   importMode: Record<ViewCategoryId, ImportMode>;
   handleImportModeChange: (value: ImportMode) => void;
   localPathStyle: LocalPathStyle | undefined;
@@ -229,6 +239,32 @@ export function GeneralSettingsPanel({
               {IMPORT_MODE_OPTIONS.map((option) => (
                 <SelectItem key={option.value} value={option.value}>
                   {t(option.label)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="max-w-xl space-y-2">
+          <Label htmlFor="media-settings-after-file-delete">
+            {t("settings.afterFileDelete")}
+          </Label>
+          <Select
+            value={afterFileDelete[activeQualityScopeId]}
+            onValueChange={(value) => {
+              if (isAfterFileDelete(value)) handleAfterFileDeleteChange(value);
+            }}
+            disabled={mediaSettingsLoading}
+          >
+            <SelectTrigger
+              id="media-settings-after-file-delete"
+              className="w-full"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {AFTER_FILE_DELETE_VALUES.map((value) => (
+                <SelectItem key={value} value={value}>
+                  {t(AFTER_FILE_DELETE_LABEL_KEYS[value])}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -382,6 +418,24 @@ export function GeneralSettingsPanel({
           description={t("settings.movieAvailabilityFacetDescription")}
         >
           <MovieAvailabilitySettingsFields />
+        </GeneralSettingsSection>
+      ) : null}
+
+      {activeQualityScopeId === "SERIES" ? (
+        <GeneralSettingsSection
+          icon={SlidersVertical}
+          title={t("settings.seriesSettings")}
+        >
+          <div className="grid grid-cols-1 gap-3 @xl/facet-page:grid-cols-2">
+            <ToggleSettingRow
+              id="media-settings-series-monitor-specials"
+              label={t("settings.monitorSpecialsSeriesLabel")}
+              description={t("settings.monitorSpecialsSeriesDescription")}
+              checked={categoryMonitorSpecials.SERIES === "true"}
+              disabled={mediaSettingsLoading}
+              onChange={handleMonitorSpecialsChange}
+            />
+          </div>
         </GeneralSettingsSection>
       ) : null}
 

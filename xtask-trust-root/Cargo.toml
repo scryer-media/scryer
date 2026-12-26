@@ -1,0 +1,21 @@
+[package]
+name = "xtask-trust-root"
+version = "0.15.9"
+edition = "2024"
+publish = false
+
+[dependencies]
+anyhow = "1"
+artifact-trust = { git = "https://github.com/scryer-media/artifact-trust.git", tag = "v0.1.4" }
+base64-simd = { workspace = true }
+chrono = { version = "0.4", features = ["clock"] }
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "std", "tls12"] }
+rustls-pki-types = "1"
+rustls-webpki = "0.103"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+tokio = { workspace = true }
+toml = "1"
+x509-cert = { version = "0.3", default-features = false, features = ["pem", "std"] }
+xtask-support = { path = "../xtask-support" }

@@ -1,7 +1,8 @@
 import { userFacingGraphQlErrorMessage } from "./graphql/error-message.ts";
 import type { Translate } from "@/components/root/types";
+import type { Facet } from "@/lib/types/titles";
 import type { SetGlobalStatus } from "@/lib/context/global-status-context";
-import { metadataFacetGraphqlValue } from "./facets/registry.ts";
+import { resolveFacetId } from "./facets/visibility.ts";
 
 type FixMatchCompletionArgs = {
   warnings: string[];
@@ -20,19 +21,39 @@ export function fixTitleMatchDialogIdentity(
   title: FixMatchTitleIdentity | null | undefined,
 ): string | null {
   return title
-    ? JSON.stringify([metadataFacetGraphqlValue(title.facet), title.id])
+    ? JSON.stringify([resolveFacetId(title.facet) ?? title.facet, title.id])
     : null;
 }
 
+/**
+ * The metadata search that finds a replacement match for a title of `facet`.
+ * Anime is searched as a series, as the library scan does: the anime search
+ * returns only series already classified as anime, which hides the rest. The
+ * title keeps its own facet whichever search the match came from. A facet this
+ * build does not know has no search.
+ */
+function fixTitleMatchSearchType(
+  facet: string | null | undefined,
+): Facet | null {
+  const titleFacet = resolveFacetId(facet);
+  switch (titleFacet) {
+    case null:
+      return null;
+    case "MOVIE":
+      return "MOVIE";
+    case "SERIES":
+    case "ANIME":
+      return "SERIES";
+  }
+}
+
+/** The search variables, or null when there is nothing to search by. */
 export function buildFixTitleMatchSearchVariables(
   query: string,
   facet: string | null | undefined,
-) {
-  return {
-    query,
-    type: metadataFacetGraphqlValue(facet),
-    limit: 8,
-  };
+): { query: string; type: Facet; limit: number } | null {
+  const type = fixTitleMatchSearchType(facet);
+  return type ? { query, type, limit: 8 } : null;
 }
 
 export type FixTitleMatchTarget = { smgId?: number; tvdbId?: string };

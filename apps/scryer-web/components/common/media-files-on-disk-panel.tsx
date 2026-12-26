@@ -1,32 +1,62 @@
 import * as React from "react";
 import { FileScoreSummary } from "@/components/common/score-breakdown";
-import { RefreshScoresButton } from "@/components/common/refresh-scores-button";
+import {
+  RefreshScoresButton,
+  useScoreRefresh,
+  type ScoreRefresh,
+} from "@/components/common/refresh-scores-button";
 import { ReportMediaIssueDialog } from "@/components/common/report-media-issue-dialog";
 import {
-  Ban,
+  Calculator,
   Captions,
+  Disc3,
   File as FileIcon,
   HardDrive,
+  Info,
   Layers,
   ListOrdered,
+  Repeat2,
+  Sparkles,
   Star,
   Trash2,
+  FileWarning,
 } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
+import {
+  ITEM_MENU_HOLD_CLASS,
+  useItemMenu,
+  useItemMenuGesture,
+  type ItemMenuAsk,
+  type ItemMenuEntry,
+} from "@/components/ui/item-menu";
 import { ExternalSubtitleSection } from "@/components/common/external-subtitle-section";
-import { DiscTitleButton } from "@/components/common/disc-title-dialog";
-import { hasDiscInventory } from "@/lib/utils/disc-review";
+import {
+  DiscTitleButton,
+  DiscTitleDialog,
+} from "@/components/common/disc-title-dialog";
+import {
+  discNeedsReview,
+  discOutcome,
+  hasDiscInventory,
+} from "@/lib/utils/disc-review";
 import {
   AudioTracksPopover,
   MediaInfoBadges,
   SubtitleTracksPopover,
   type MediaInfoFile,
 } from "@/components/common/media-info-badges";
-import { MediaInfoButton } from "@/components/common/media-info-dialog";
-import { TranscodeInfoButton } from "@/components/common/transcode-info-dialog";
+import {
+  MediaInfoButton,
+  MediaInfoDialog,
+} from "@/components/common/media-info-dialog";
+import {
+  TranscodeInfoButton,
+  TranscodeInfoDialog,
+} from "@/components/common/transcode-info-dialog";
 import {
   OriginalReplacedBadge,
   TranscodeFileButton,
+  TranscodeFileDialog,
 } from "@/components/common/transcode-file-dialog";
 import { useTranscodingAvailable } from "@/lib/hooks/use-transcoding-available";
 import {
@@ -35,6 +65,7 @@ import {
   mediaFileBaseName,
 } from "@/lib/utils/media-info-format";
 import { SubtitleSearchModal } from "@/components/views/subtitle-search-modal";
+import { useSubsystemOffered } from "@/lib/subsystems/use-subsystems";
 import { useAuth } from "@/lib/hooks/use-auth";
 import {
   APP_PERMISSIONS,
@@ -101,6 +132,47 @@ function selectedTitleAudioLabel(file: MediaInfoFile): string | null {
   return (
     compactMediaValue(file.audioCodecParsed) ??
     compactMediaValue(file.audioCodec)
+  );
+}
+
+/** The menu is a file row's; around the rows the browser's stays. */
+const FILE_ROW_SELECTOR = '[data-ui="media-file-row"]';
+const FILE_MENU_ITEMS = { items: FILE_ROW_SELECTOR };
+
+/** A file's disc inventory, for a file that is an inspected disc image. */
+function discAnalysisOf(file: MediaFileOnDisk) {
+  return file.analysis &&
+    hasDiscInventory(file.analysis.disc, file.analysisAttempt)
+    ? file.analysis
+    : null;
+}
+
+/** Holds a file's score refresh until the returned function is called. */
+type RegisterScoreRefresh = (
+  fileId: string,
+  refresh: ScoreRefresh,
+) => () => void;
+
+/** A file's score refresh button, sharing its state with the file's menu. */
+function FileScoreRefreshButton({
+  id,
+  fileId,
+  register,
+}: {
+  id: string;
+  fileId: string;
+  register: RegisterScoreRefresh;
+}) {
+  const refresh = useScoreRefresh();
+  React.useEffect(() => register(fileId, refresh), [fileId, refresh, register]);
+  return (
+    <RefreshScoresButton
+      single
+      appearance="icon"
+      id={id}
+      selection={{ fileIds: [fileId] }}
+      refresh={refresh}
+    />
   );
 }
 
@@ -181,9 +253,11 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
   const canReport = canReportMediaIssue(user, libraryId);
   const canViewPaths = hasPrivilegedLibraryAccess(user, libraryId);
   // Queueing a transcode needs the server's system-settings permission.
-  const canTranscode =
-    useTranscodingAvailable() &&
-    hasAppPermission(user, APP_PERMISSIONS.manageSystemSettings);
+  const canManageSystemSettings = hasAppPermission(
+    user,
+    APP_PERMISSIONS.manageSystemSettings,
+  );
+  const canTranscode = useTranscodingAvailable() && canManageSystemSettings;
   const [reportedFile, setReportedFile] = React.useState<{
     id: string;
     label: string;
@@ -212,7 +286,9 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
   // for a holder of Manage Subtitles (which Manage Titles shadows, and which
   // the catalog-settings app permission overrides), matching the server guard
   // on `searchSubtitles`.
+  const subtitlesOffered = useSubsystemOffered("SUBTITLES");
   const canSearchSubtitles =
+    subtitlesOffered &&
     showSubtitleSearch &&
     Boolean(onRefreshSubtitles) &&
     canManageLibrarySubtitles(user, libraryId);
@@ -252,20 +328,214 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
       return start;
     });
   }, [qualityProfileGroups]);
-  // `fileIndex` is the file's place in its group; `ordinal` its place among
-  // all of the title's files.
-  const renderFile = (entry: TFile, fileIndex: number, ordinal: number) => {
+  const presentFile = (entry: TFile, ordinal: number) => {
     const reportLabel =
       mediaFileBaseName(entry.filePath) ??
       t("mediaFile.numberedVersion", { number: ordinal + 1 });
-    const file = canViewPaths ? entry : { ...entry, filePath: reportLabel };
+    const file: TFile = canViewPaths
+      ? entry
+      : { ...entry, filePath: reportLabel };
+    return { reportLabel, file };
+  };
+  const canMoveQualityProfile =
+    Boolean(onMoveFileToQualityProfile) && qualityProfileGroups !== null;
+
+  const itemMenu = useItemMenu();
+  // The dialogs a row's own buttons open for themselves, opened by its menu.
+  const [menuDialog, setMenuDialog] = React.useState<{
+    kind: "info" | "transcode-info" | "disc" | "transcode";
+    fileId: string;
+  } | null>(null);
+  const filesById = React.useMemo(() => {
+    const numbered = qualityProfileGroups
+      ? qualityProfileGroups.flatMap((group) => group.files)
+      : orderedMediaFiles;
+    return new Map(
+      numbered.map((entry, ordinal) => [entry.id, { entry, ordinal }]),
+    );
+  }, [orderedMediaFiles, qualityProfileGroups]);
+  const scoreRefreshes = React.useRef(new Map<string, ScoreRefresh>());
+  const registerScoreRefresh = React.useCallback<RegisterScoreRefresh>(
+    (fileId, refresh) => {
+      const refreshes = scoreRefreshes.current;
+      refreshes.set(fileId, refresh);
+      return () => {
+        refreshes.delete(fileId);
+      };
+    },
+    [],
+  );
+  const fileMenuEntries = (
+    file: TFile,
+    reportLabel: string,
+    scoreRefresh: ScoreRefresh | undefined,
+  ): ItemMenuEntry[] => {
+    const entries: ItemMenuEntry[] = [
+      {
+        kind: "action",
+        id: "info",
+        label: t("mediaFile.allInfo"),
+        icon: Info,
+        onSelect: () => setMenuDialog({ kind: "info", fileId: file.id }),
+      },
+    ];
+    if (file.source?.kind === "TRANSCODE" && canManageSystemSettings) {
+      entries.push({
+        kind: "action",
+        id: "transcode-info",
+        label: t("transcoding.record.button"),
+        icon: Sparkles,
+        onSelect: () =>
+          setMenuDialog({ kind: "transcode-info", fileId: file.id }),
+      });
+    }
+    if (canSearchSubtitles) {
+      entries.push({
+        kind: "action",
+        id: "search-subtitles",
+        label: t("subtitle.search"),
+        icon: Captions,
+        onSelect: () =>
+          setSubtitleSearchTarget({
+            mediaFileId: file.id,
+            filePath: file.filePath,
+          }),
+      });
+    }
+    if (canRefreshScores && scoreRefresh) {
+      entries.push({
+        kind: "action",
+        id: "refresh-score",
+        label: t("scoring.refreshOne"),
+        icon: Calculator,
+        disabled: scoreRefresh.pending || scoreRefresh.active,
+        onSelect: () => void scoreRefresh.start({ fileIds: [file.id] }),
+      });
+      if (scoreRefresh.active) {
+        entries.push({
+          kind: "action",
+          id: "refresh-score-cancel",
+          label: t("label.cancel"),
+          onSelect: scoreRefresh.cancel,
+        });
+      }
+    }
+    if (file.role?.toLowerCase() === "additional" && onMakePrimaryFile) {
+      entries.push({
+        kind: "action",
+        id: "make-primary",
+        label: t("mediaFile.makePrimary"),
+        icon: Star,
+        disabled: primaryFileUpdatingId === file.id,
+        onSelect: () => void onMakePrimaryFile(file.id),
+      });
+    }
+    if (onAssignFileToEpisode) {
+      entries.push({
+        kind: "action",
+        id: "assign-episode",
+        label: t("episodeAssign.action"),
+        icon: ListOrdered,
+        onSelect: () => onAssignFileToEpisode(file.id),
+      });
+    }
+    if (canMoveQualityProfile) {
+      entries.push({
+        kind: "action",
+        id: "move-quality-profile",
+        label: t("qualityProfiles.moveAction"),
+        icon: Layers,
+        onSelect: () => onMoveFileToQualityProfile?.(file.id),
+      });
+    }
+    const disc = discOutcome(discAnalysisOf(file), file.analysisAttempt);
+    if (disc) {
+      entries.push({
+        kind: "action",
+        id: "disc-title",
+        label: t(
+          discNeedsReview(disc)
+            ? "mediaFile.discReviewAction"
+            : "mediaFile.discTitle",
+        ),
+        icon: Disc3,
+        onSelect: () => setMenuDialog({ kind: "disc", fileId: file.id }),
+      });
+    }
+    if (canReport) {
+      entries.push({
+        kind: "action",
+        id: "mark-bad",
+        label: t("mediaFile.markBad"),
+        icon: FileWarning,
+        onSelect: () => setReportedFile({ id: file.id, label: reportLabel }),
+      });
+    }
+    if (canTranscode) {
+      entries.push({
+        kind: "action",
+        id: "transcode",
+        label: t("transcoding.queue.action"),
+        icon: Repeat2,
+        onSelect: () => setMenuDialog({ kind: "transcode", fileId: file.id }),
+      });
+    }
+    if (onDeleteFile) {
+      entries.push(
+        { kind: "separator" },
+        {
+          kind: "action",
+          id: "delete",
+          label: t("mediaFile.delete"),
+          icon: Trash2,
+          tone: "danger",
+          disabled: deletingFileIds?.has(file.id) ?? false,
+          onSelect: () => onDeleteFile(file.id),
+        },
+      );
+    }
+    return entries;
+  };
+  const menuGesture = useItemMenuGesture((ask: ItemMenuAsk) => {
+    const row = ask.target.closest<HTMLElement>(FILE_ROW_SELECTOR);
+    const found = filesById.get(row?.dataset.mediaFileId ?? "");
+    if (!found) return;
+    const { reportLabel, file } = presentFile(found.entry, found.ordinal);
+    itemMenu.open({
+      anchor: ask.anchor,
+      byKeyboard: ask.byKeyboard,
+      heading: reportLabel,
+      label: t("title.menuActionsFor", { name: reportLabel }),
+      entries: fileMenuEntries(
+        file,
+        reportLabel,
+        scoreRefreshes.current.get(file.id),
+      ),
+      opener: document.getElementById(selectorId(mediaInfoIdPrefix, file.id)),
+    });
+  }, FILE_MENU_ITEMS);
+  const menuDialogFound = menuDialog
+    ? filesById.get(menuDialog.fileId)
+    : undefined;
+  const menuDialogFile = menuDialogFound
+    ? presentFile(menuDialogFound.entry, menuDialogFound.ordinal).file
+    : null;
+  const menuDialogDisc = menuDialogFile ? discAnalysisOf(menuDialogFile) : null;
+  const onMenuDialogOpenChange = (open: boolean) => {
+    if (!open) setMenuDialog(null);
+  };
+
+  // `fileIndex` is the file's place in its group; `ordinal` its place among
+  // all of the title's files.
+  const renderFile = (entry: TFile, fileIndex: number, ordinal: number) => {
+    const { reportLabel, file } = presentFile(entry, ordinal);
     const reportAction = canReport ? (
       <IconButton
         label={t("mediaFile.markBad")}
         aria-label={t("mediaFile.markBadFile", { file: reportLabel })}
         onClick={() => setReportedFile({ id: file.id, label: reportLabel })}
       >
-        <Ban className="h-4 w-4" />
+        <FileWarning className="h-4 w-4" />
       </IconButton>
     ) : null;
     const downloads = subtitleDownloadsByMediaFile[file.id] ?? [];
@@ -274,14 +544,12 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
     const isPrimaryFile = role === "primary";
     const isPromotingFile = primaryFileUpdatingId === file.id;
     const isDeletingFile = deletingFileIds?.has(file.id) ?? false;
-    const canMoveQualityProfile =
-      Boolean(onMoveFileToQualityProfile) && qualityProfileGroups !== null;
-    const discAnalysis =
-      file.analysis &&
-      hasDiscInventory(file.analysis.disc, file.analysisAttempt)
-        ? file.analysis
-        : null;
+    const discAnalysis = discAnalysisOf(file);
     const fileDate = formatMediaFileDate(file.createdAt, dateTimeFormat);
+    const shownPath = file.filePath || reportLabel;
+    const baseName = mediaFileBaseName(shownPath) ?? shownPath;
+    // A path that ends in a separator has no name to split off.
+    const shownName = shownPath.endsWith(baseName) ? baseName : shownPath;
     const PathIcon = selectedTitlePresentation ? FileIcon : HardDrive;
     const unknownLabel = t("label.unknown");
     const selectedTitleAudio = selectedTitleAudioLabel(file);
@@ -344,14 +612,15 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
         data-quality-profile-key={file.qualityProfile?.key ?? ""}
         className={cn(
           "text-sm",
+          ITEM_MENU_HOLD_CLASS,
           selectedTitlePresentation
             ? fileIndex === 0
               ? "bg-transparent"
               : "border-t border-[var(--scry-line3)] pt-4"
-            : "rounded-lg bg-card/55 px-4 py-4",
+            : "rounded-lg bg-card/55 px-4 py-4 max-sm:bg-transparent max-sm:px-0 max-sm:py-1",
         )}
       >
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_auto]">
           <div className="min-w-0 space-y-3">
             {/* The path wraps, so the icon sits beside its first line. */}
             <div className="flex items-start gap-2.5">
@@ -371,13 +640,21 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
                 }
                 title={file.filePath || reportLabel}
                 className={cn(
-                  "min-w-0 leading-5",
+                  // A phone leads with the file's name, its folder below.
+                  "min-w-0 leading-5 max-sm:flex max-sm:flex-col-reverse",
                   selectedTitlePresentation
                     ? "break-all font-[family-name:var(--font-code)] text-[12px] text-[var(--scry-text2)]"
                     : "break-all font-[family-name:var(--font-code)] text-sm text-muted-foreground",
                 )}
               >
-                {file.filePath || reportLabel}
+                {shownPath.length > shownName.length ? (
+                  <span className="max-sm:text-[11px] max-sm:leading-4 max-sm:text-[var(--scry-faint)]">
+                    {shownPath.slice(0, shownPath.length - shownName.length)}
+                  </span>
+                ) : null}
+                <span className="max-sm:text-[13px] max-sm:font-medium max-sm:text-[var(--scry-ink2)]">
+                  {shownName}
+                </span>
               </p>
             </div>
             <div
@@ -521,21 +798,22 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
               downloads={downloads}
               libraryId={libraryId}
               onChanged={onRefreshSubtitles}
+              mediaFile={file}
             />
           </div>
           <div
             className={cn(
-              "flex shrink-0 flex-col items-start gap-3 lg:items-end lg:self-start",
+              "flex shrink-0 flex-col items-start gap-3 max-sm:flex-row max-sm:items-center max-sm:justify-between lg:items-end lg:self-start",
               selectedTitlePresentation ? "lg:pl-4" : "lg:pl-6",
             )}
           >
-            <div className="w-full text-right">
+            <div className="w-full text-right max-sm:w-auto max-sm:shrink-0">
               <div
                 className={cn(
                   "font-semibold tracking-tight",
                   selectedTitlePresentation
-                    ? "text-[23px] text-foreground dark:text-white"
-                    : "text-3xl text-foreground sm:text-4xl",
+                    ? "text-[23px] text-foreground max-sm:text-sm dark:text-white"
+                    : "text-sm text-foreground sm:text-4xl",
                 )}
                 style={{
                   fontFamily:
@@ -554,7 +832,7 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
             onDeleteFile ||
             reportAction ||
             discAnalysis ? (
-              <div className="flex w-full flex-wrap items-center justify-end gap-1.5">
+              <div className="flex w-full flex-wrap items-center justify-end gap-1.5 max-sm:w-auto">
                 {canSearchSubtitles ? (
                   <IconButton
                     id={selectorId(subtitleSearchIdPrefix, file.id)}
@@ -571,11 +849,10 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
                   </IconButton>
                 ) : null}
                 {canRefreshScores ? (
-                  <RefreshScoresButton
-                    single
-                    appearance="icon"
+                  <FileScoreRefreshButton
                     id={selectorId(fileRowIdPrefix, "refresh-score", file.id)}
-                    selection={{ fileIds: [file.id] }}
+                    fileId={file.id}
+                    register={registerScoreRefresh}
                   />
                 ) : null}
                 {isAdditionalFile && onMakePrimaryFile ? (
@@ -663,6 +940,7 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
       ) : null}
       {orderedMediaFiles.length > 0 ? (
         <div
+          {...menuGesture}
           className={cn(selectedTitlePresentation ? "space-y-4" : "space-y-2")}
         >
           {qualityProfileGroups
@@ -723,6 +1001,46 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
           {emptyAction}
         </div>
       )}
+      {itemMenu.element}
+      {menuDialog?.kind === "info" && menuDialogFile ? (
+        <MediaInfoDialog
+          open
+          onOpenChange={onMenuDialogOpenChange}
+          file={menuDialogFile}
+        />
+      ) : null}
+      {menuDialog?.kind === "disc" && menuDialogFile && menuDialogDisc ? (
+        <DiscTitleDialog
+          open
+          onOpenChange={onMenuDialogOpenChange}
+          file={{
+            id: menuDialogFile.id,
+            filePath: menuDialogFile.filePath,
+            analysis: menuDialogDisc,
+            analysisAttempt: menuDialogFile.analysisAttempt,
+            videoBitrateKbps: menuDialogFile.videoBitrateKbps,
+          }}
+        />
+      ) : null}
+      {menuDialog?.kind === "transcode-info" && menuDialogFile ? (
+        <TranscodeInfoDialog
+          key={menuDialogFile.id}
+          mediaFileId={menuDialogFile.id}
+          onOpenChange={onMenuDialogOpenChange}
+        />
+      ) : null}
+      {menuDialog?.kind === "transcode" && menuDialogFile ? (
+        <TranscodeFileDialog
+          key={menuDialogFile.id}
+          id={selectorId(
+            fileRowIdPrefix,
+            "transcode-menu-dialog",
+            menuDialogFile.id,
+          )}
+          mediaFileId={menuDialogFile.id}
+          onOpenChange={onMenuDialogOpenChange}
+        />
+      ) : null}
       {canReport &&
       reportedFile &&
       mediaFiles.some((file) => file.id === reportedFile.id) ? (

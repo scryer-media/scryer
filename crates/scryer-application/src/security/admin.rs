@@ -19,10 +19,6 @@ impl AppUseCase {
         ))
     }
 
-    fn required_startup_admin_app_permissions() -> scryer_domain::AppPermissionMask {
-        scryer_domain::UserAuthorization::full_admin().app
-    }
-
     pub fn is_reserved_recovery_username(username: &str) -> bool {
         Self::normalize_local_username(username).eq_ignore_ascii_case(RECOVERY_ADMIN_USERNAME)
     }
@@ -40,48 +36,28 @@ impl AppUseCase {
     fn reserved_local_username_error(username: &str) -> AppError {
         if Self::normalize_local_username(username).eq_ignore_ascii_case(ANONYMOUS_AUDIT_USERNAME) {
             AppError::validation_refused(
-                crate::error_reasons::security::ANONYMOUS_RESERVED_AUTHLESS_AUDIT_ATTRIBUTION,
+                crate::SecurityReason::AnonymousReservedAuthlessAuditAttribution,
                 "anonymous is reserved for authless audit attribution",
             )
         } else {
             AppError::validation_refused(
-                crate::error_reasons::security::RESERVED_INSTANCE_RECOVERY,
+                crate::SecurityReason::ReservedInstanceRecovery,
                 format!("{RECOVERY_ADMIN_USERNAME} is reserved for instance recovery"),
             )
         }
     }
 
     async fn ensure_user_admin_permission_masks(&self, user: &User) -> AppResult<()> {
-        let admin_authorization = scryer_domain::UserAuthorization::full_admin();
-        self.services
-            .catalog
-            .libraries
-            .set_app_permission_mask_for_user(&user.id, admin_authorization.app)
-            .await?;
-        let mut seen_library_ids = std::collections::HashSet::new();
-        let grants = self
-            .services
-            .catalog
-            .libraries
-            .list(None)
-            .await?
-            .into_iter()
-            .filter_map(|library| {
-                if !seen_library_ids.insert(library.id.clone()) {
-                    return None;
-                }
-                Some(scryer_domain::LibraryGrant {
-                    user_id: user.id.clone(),
-                    library_id: library.id,
-                    permissions: admin_authorization.default_library,
-                })
-            })
-            .collect();
-        self.services
-            .catalog
-            .libraries
-            .set_grants_for_user(&user.id, grants)
-            .await
+        let permissions = self.administrator_permission_set().await?;
+        self.ensure_user_own_permissions(
+            &user.id,
+            permissions,
+            Self::user_refusals((
+                crate::SecurityReason::CannotDemoteLastFullAdministrator,
+                "cannot demote the last full administrator",
+            )),
+        )
+        .await
     }
 
     pub async fn system_health(&self, actor: &User) -> AppResult<SystemHealth> {
@@ -240,7 +216,7 @@ impl AppUseCase {
         let username = Self::normalize_local_username(username);
         if username.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::ADMIN_USERNAME_REQUIRED,
+                crate::SecurityReason::AdminUsernameRequired,
                 "admin username is required",
             ));
         }
@@ -249,7 +225,7 @@ impl AppUseCase {
         }
         if password.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::ADMIN_PASSWORD_REQUIRED,
+                crate::SecurityReason::AdminPasswordRequired,
                 "admin password is required",
             ));
         }
@@ -289,8 +265,13 @@ impl AppUseCase {
             authorization: Default::default(),
         };
 
-        let user = self.services.identity.users.create(user).await?;
-        self.ensure_user_admin_permission_masks(&user).await?;
+        let permissions = self.administrator_permission_set().await?;
+        let user = self
+            .services
+            .identity
+            .users
+            .create(user, permissions)
+            .await?;
         self.cache_jwt_signing_key(&user).await?;
         self.emit_configuration_changed_event(
             None,
@@ -310,7 +291,7 @@ impl AppUseCase {
             .load(std::sync::atomic::Ordering::SeqCst)
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::ADMIN_DISABLED_SCRYER_DISABLE_DEFAULT_ADMIN,
+                crate::SecurityReason::AdminDisabledScryerDisableDefaultAdmin,
                 "admin is disabled by SCRYER_DISABLE_DEFAULT_ADMIN; remove that setting and restart before using the default administrator",
             ));
         }
@@ -336,8 +317,13 @@ impl AppUseCase {
             authorization: Default::default(),
         };
 
-        let user = self.services.identity.users.create(user).await?;
-        self.ensure_user_admin_permission_masks(&user).await?;
+        let permissions = self.administrator_permission_set().await?;
+        let user = self
+            .services
+            .identity
+            .users
+            .create(user, permissions)
+            .await?;
         self.cache_jwt_signing_key(&user).await?;
         self.emit_configuration_changed_event(
             None,
@@ -378,10 +364,7 @@ impl AppUseCase {
             return Ok(false);
         }
         let user = self.attach_user_authorization(user.clone()).await?;
-        Ok(user
-            .authorization
-            .app
-            .contains(Self::required_startup_admin_app_permissions()))
+        Ok(crate::authorization::holds_every_administrator_app_permission(&user.authorization))
     }
 
     pub async fn configure_bootstrap_admin(
@@ -394,17 +377,22 @@ impl AppUseCase {
         let select_account = username.is_some() || password.is_some() || reset;
         let username = Self::normalize_local_username(username.unwrap_or(DEFAULT_ADMIN_USERNAME));
         if username.is_empty() || Self::is_reserved_local_username(username) {
-            return Err(AppError::validation_refused(crate::error_reasons::security::SCRYER_ADMIN_USERNAME_MUST_NAME_NON_RESERVED_LOCAL_ADMINISTRATOR, "SCRYER_ADMIN_USERNAME must name a non-reserved local administrator"));
+            return Err(AppError::validation_refused(
+                crate::SecurityReason::ScryerAdminUsernameMustNameNonReservedLocalAdministrator,
+                "SCRYER_ADMIN_USERNAME must name a non-reserved local administrator",
+            ));
         }
         if reset && password.is_none() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::ADMIN_RESET_PASSWORD_REQUIRED,
+                crate::SecurityReason::AdminResetPasswordRequired,
                 "SCRYER_ADMIN_PASSWORD_RESET requires SCRYER_ADMIN_PASSWORD or SCRYER_ADMIN_PASSWORD_FILE",
             ));
         }
         if select_account && disable_default && Self::is_default_admin_username(username) {
-            return Err(AppError::validation_refused(crate::error_reasons::security::CANNOT_PROVISION_SELECT_ADMIN_WHILE_SCRYER_DISABLE_DEFAULT_ADMIN_TRUE, "cannot provision or select admin while SCRYER_DISABLE_DEFAULT_ADMIN is true"
-                    ));
+            return Err(AppError::validation_refused(
+                crate::SecurityReason::CannotProvisionSelectAdminWhileScryerDisableDefaultAdminTrue,
+                "cannot provision or select admin while SCRYER_DISABLE_DEFAULT_ADMIN is true",
+            ));
         }
         let users = self.services.identity.users.list_all().await?;
         let matches: Vec<_> = users
@@ -420,7 +408,7 @@ impl AppUseCase {
                     .is_some_and(|user| user.username != username))
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::SCRYER_ADMIN_USERNAME_CONFLICTS_EXISTING_USERNAME,
+                crate::SecurityReason::ScryerAdminUsernameConflictsExistingUsername,
                 "SCRYER_ADMIN_USERNAME conflicts with an existing username; use its exact stored spelling",
             ));
         }
@@ -445,11 +433,11 @@ impl AppUseCase {
                         .bootstrap_admin_eligible(user, password.is_none())
                         .await?
                 {
-                    return Err(AppError::validation_refused(crate::error_reasons::security::SELECTED_BOOTSTRAP_ACCOUNT_MUST_ALREADY_ENABLED_LOCAL_FULL_ADMINISTRATOR, "selected bootstrap account must already be an enabled local full administrator; use recovery for lockouts"));
+                    return Err(AppError::validation_refused(crate::SecurityReason::SelectedBootstrapAccountMustAlreadyEnabledLocalFullAdministrator, "selected bootstrap account must already be an enabled local full administrator; use recovery for lockouts"));
                 }
             } else if password.is_none() {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::security::BOOTSTRAP_ADMIN_PASSWORD_REQUIRED,
+                    crate::SecurityReason::BootstrapAdminPasswordRequired,
                     "new bootstrap administrator requires SCRYER_ADMIN_PASSWORD or SCRYER_ADMIN_PASSWORD_FILE",
                 ));
             }
@@ -471,7 +459,7 @@ impl AppUseCase {
             }
             if alternate.is_none() && !select_account {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::security::ALTERNATIVE_LOCAL_ADMIN_REQUIRED,
+                    crate::SecurityReason::AlternativeLocalAdminRequired,
                     "SCRYER_DISABLE_DEFAULT_ADMIN requires another enabled local full administrator with a usable password",
                 ));
             }
@@ -532,34 +520,21 @@ impl AppUseCase {
                     existing.clone()
                 }
             } else {
-                let user = User {
-                    id: existing
+                let user = crate::authorization::administrator_account(
+                    existing
                         .map(|user| user.id.clone())
                         .unwrap_or_else(|| Id::new().0),
-                    username: username.to_string(),
-                    password_hash: Some(self.hash_password(password.unwrap_or_default())?),
-                    password_change_required: true,
-                    account_kind: scryer_domain::UserAccountKind::Local,
-                    authorization: scryer_domain::UserAuthorization::full_admin(),
-                };
-                let grants = self
-                    .services
-                    .catalog
-                    .libraries
-                    .list(None)
-                    .await?
-                    .into_iter()
-                    .map(|library| scryer_domain::LibraryGrant {
-                        user_id: user.id.clone(),
-                        library_id: library.id,
-                        permissions: user.authorization.default_library,
-                    })
-                    .collect();
+                    username.to_string(),
+                    Some(self.hash_password(password.unwrap_or_default())?),
+                    true,
+                    scryer_domain::UserAccountKind::Local,
+                );
+                let permissions = self.administrator_permission_set().await?;
                 let user = self
                     .services
                     .identity
                     .users
-                    .create_bootstrap_admin(user, grants, initialize_seed)
+                    .create_bootstrap_admin(user, permissions, initialize_seed)
                     .await?;
                 self.cache_jwt_signing_key(&user).await?;
                 self.emit_configuration_changed_event(
@@ -573,7 +548,7 @@ impl AppUseCase {
             };
             if !self.bootstrap_admin_eligible(&user, true).await? {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::security::BOOTSTRAP_ADMINISTRATOR_NO_USABLE_CREDENTIALS,
+                    crate::SecurityReason::BootstrapAdministratorNoUsableCredentials,
                     "bootstrap administrator has no usable credentials",
                 ));
             }
@@ -583,7 +558,10 @@ impl AppUseCase {
         }
         if disable_default {
             alternate.ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::security::CANNOT_DISABLE_ADMIN_WITHOUT_ANOTHER_USABLE_ADMINISTRATOR, "cannot disable admin without another usable administrator")
+                AppError::validation_refused(
+                    crate::SecurityReason::CannotDisableAdminWithoutAnotherUsableAdministrator,
+                    "cannot disable admin without another usable administrator",
+                )
             })?;
             if let Some(admin) = self.find_default_user().await? {
                 self.set_user_login_enabled_internal(None, &admin.id, false, true)
@@ -607,36 +585,20 @@ impl AppUseCase {
             .await
     }
 
-    pub async fn usable_admin_login_exists(&self) -> AppResult<bool> {
-        self.usable_admin_login_exists_excluding(None).await
-    }
-
-    async fn usable_admin_login_exists_excluding(
-        &self,
-        excluded_user_id: Option<&str>,
-    ) -> AppResult<bool> {
-        let required_permissions = Self::required_startup_admin_app_permissions();
-        for user in self.services.identity.users.list_all().await? {
-            if excluded_user_id == Some(user.id.as_str()) || !user.login_status().is_enabled() {
-                continue;
-            }
-            let Some(password_hash) = user.password_hash.as_deref() else {
-                continue;
-            };
-            if !user.account_kind.allows_local_credentials() {
-                continue;
-            }
-            if self.validate_password_hash(password_hash).is_err() {
-                continue;
-            }
-
-            let user = self.attach_user_authorization(user).await?;
-            if user.authorization.app.contains(required_permissions) {
-                return Ok(true);
-            }
+    /// The refusals for a change an administrator makes to one user's
+    /// access. Leaving no administrator at all, or none who can sign in,
+    /// raises the same refusal.
+    fn user_refusals(
+        last_admin: (crate::SecurityReason, &'static str),
+    ) -> crate::identity::GuardRefusals<crate::SecurityReason> {
+        crate::identity::GuardRefusals {
+            last_admin,
+            last_usable_admin: last_admin,
+            own_access: (
+                crate::SecurityReason::CannotRemoveOwnUserManagementPermissionManagementAccess,
+                "cannot remove your own user-management or permission-management access",
+            ),
         }
-
-        Ok(false)
     }
 
     pub async fn recover_reserved_admin_access(&self, password: &str) -> AppResult<User> {
@@ -649,11 +611,14 @@ impl AppUseCase {
             .await?
         {
             if !existing.account_kind.allows_local_credentials() {
-                return Err(AppError::validation_refused(crate::error_reasons::security::RECOVERY_ADMIN_USER_EXTERNALLY_MANAGED_CANNOT_REPAIRED_LOCAL_LOGIN, "recovery admin user is externally managed and cannot be repaired for local login"
+                return Err(AppError::validation_refused(crate::SecurityReason::RecoveryAdminUserExternallyManagedCannotRepairedLocalLogin, "recovery admin user is externally managed and cannot be repaired for local login"
                         ));
             }
-            self.update_user_password_hash(&existing, &existing.id, password.to_string(), false)
-                .await?
+            let repaired = self
+                .update_user_password_hash(&existing, &existing.id, password.to_string(), false)
+                .await?;
+            self.ensure_user_admin_permission_masks(&repaired).await?;
+            repaired
         } else {
             let user = User {
                 id: Id::new().0,
@@ -663,7 +628,13 @@ impl AppUseCase {
                 account_kind: scryer_domain::UserAccountKind::Local,
                 authorization: Default::default(),
             };
-            let user = self.services.identity.users.create(user).await?;
+            let permissions = self.administrator_permission_set().await?;
+            let user = self
+                .services
+                .identity
+                .users
+                .create(user, permissions)
+                .await?;
             self.cache_jwt_signing_key(&user).await?;
             self.emit_configuration_changed_event(
                 None,
@@ -674,8 +645,6 @@ impl AppUseCase {
             .await;
             user
         };
-        self.ensure_user_admin_permission_masks(&recovery_admin)
-            .await?;
 
         self.services
             .identity
@@ -719,7 +688,7 @@ impl AppUseCase {
                 SETTINGS_SCOPE_SYSTEM,
                 MFA_REQUIRE_CONFIG_STEP_UP_KEY,
                 None,
-                serde_json::to_string(&false).unwrap_or_else(|_| "false".to_string()),
+                scryer_codec::json::to_string(&false).unwrap_or_else(|_| "false".to_string()),
                 "startup_recovery",
                 Some(recovery_admin.id.clone()),
             )
@@ -880,11 +849,14 @@ impl AppUseCase {
                 .default_admin_disabled
                 .load(std::sync::atomic::Ordering::SeqCst)
         {
-            return Err(AppError::validation_refused(crate::error_reasons::security::CANNOT_CREATE_ADMIN_WHILE_SCRYER_DISABLE_DEFAULT_ADMIN_TRUE, "cannot create admin while SCRYER_DISABLE_DEFAULT_ADMIN is true"));
+            return Err(AppError::validation_refused(
+                crate::SecurityReason::CannotCreateAdminWhileScryerDisableDefaultAdminTrue,
+                "cannot create admin while SCRYER_DISABLE_DEFAULT_ADMIN is true",
+            ));
         }
         if username.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::USERNAME_REQUIRED,
+                crate::SecurityReason::UsernameRequired,
                 "username is required".to_string(),
             ));
         }
@@ -903,7 +875,7 @@ impl AppUseCase {
             .is_some()
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::USER_ALREADY_EXISTS,
+                crate::SecurityReason::UserAlreadyExists,
                 format!("user {} already exists", username),
             ));
         }
@@ -917,24 +889,20 @@ impl AppUseCase {
             authorization: Default::default(),
         };
 
-        let user = self.services.identity.users.create(user).await?;
-        self.services
-            .catalog
-            .libraries
-            .set_app_permission_mask_for_user(&user.id, app_permissions)
-            .await?;
-        let grants = library_grants
-            .into_iter()
-            .map(|mut grant| {
-                grant.user_id = user.id.clone();
-                grant.permissions = grant.permissions.normalized_for_storage();
-                grant
-            })
-            .collect();
-        self.services
-            .catalog
-            .libraries
-            .set_grants_for_user(&user.id, grants)
+        let permissions = scryer_domain::PermissionSet {
+            app: app_permissions,
+            all_libraries: scryer_domain::LibraryPermissionMask::NONE,
+            libraries: library_grants
+                .into_iter()
+                .map(|grant| (grant.library_id, grant.permissions))
+                .collect(),
+        }
+        .normalized_for_storage();
+        let user = self
+            .services
+            .identity
+            .users
+            .create(user, permissions)
             .await?;
         self.cache_jwt_signing_key(&user).await?;
         self.emit_configuration_changed_event(
@@ -978,7 +946,7 @@ impl AppUseCase {
             .await?;
         if password.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::PASSWORD_REQUIRED,
+                crate::SecurityReason::PasswordRequired,
                 "password is required",
             ));
         }
@@ -991,27 +959,27 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::security::USER_NOT_FOUND,
+                    crate::SecurityReason::UserNotFound,
                     format!("user {}", actor.id),
                 )
             })?;
 
         if !existing.account_kind.allows_local_credentials() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::EXTERNALLY_MANAGED_USERS_CANNOT_SET_SCRYER_PASSWORD,
+                crate::SecurityReason::ExternallyManagedUsersCannotSetScryerPassword,
                 "externally managed users cannot set a Scryer password",
             ));
         }
 
         let hash = existing.password_hash.as_deref().ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::security::ACCOUNT_NO_PASSWORD_SET,
+                crate::SecurityReason::AccountNoPasswordSet,
                 "account has no password set",
             )
         })?;
         if !self.validate_password(&current_password, hash)? {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::CURRENT_PASSWORD_INCORRECT,
+                crate::SecurityReason::CurrentPasswordIncorrect,
                 "current password is incorrect",
             ));
         }
@@ -1035,21 +1003,21 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::security::USER_NOT_FOUND,
+                    crate::SecurityReason::UserNotFound,
                     format!("user {}", actor.id),
                 )
             })?;
 
         if !existing.account_kind.allows_local_credentials() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::EXTERNALLY_MANAGED_USERS_CANNOT_SET_SCRYER_PASSWORD,
+                crate::SecurityReason::ExternallyManagedUsersCannotSetScryerPassword,
                 "externally managed users cannot set a Scryer password",
             ));
         }
 
         if existing.password_hash.is_some() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::CURRENT_PASSWORD_REQUIRED,
+                crate::SecurityReason::CurrentPasswordRequired,
                 "current password is required",
             ));
         }
@@ -1068,14 +1036,14 @@ impl AppUseCase {
 
         if user_id == actor.id {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::USE_CHANGE_OWN_PASSWORD_UPDATE_OWN_PASSWORD,
+                crate::SecurityReason::UseChangeOwnPasswordUpdateOwnPassword,
                 "use change_own_password to update your own password",
             ));
         }
 
         if password.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::PASSWORD_REQUIRED,
+                crate::SecurityReason::PasswordRequired,
                 "password is required",
             ));
         }
@@ -1087,13 +1055,13 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::security::USER_NOT_FOUND,
+                    crate::SecurityReason::UserNotFound,
                     format!("user {user_id}"),
                 )
             })?;
         if !existing.account_kind.allows_local_credentials() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::EXTERNALLY_MANAGED_USERS_CANNOT_SET_SCRYER_PASSWORD,
+                crate::SecurityReason::ExternallyManagedUsersCannotSetScryerPassword,
                 "externally managed users cannot set a Scryer password",
             ));
         }
@@ -1133,7 +1101,7 @@ impl AppUseCase {
     ) -> AppResult<(User, Option<String>)> {
         if password.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::PASSWORD_REQUIRED,
+                crate::SecurityReason::PasswordRequired,
                 "password is required",
             ));
         }
@@ -1145,13 +1113,13 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::security::USER_NOT_FOUND,
+                    crate::SecurityReason::UserNotFound,
                     format!("user {}", actor.id),
                 )
             })?;
         if !existing.account_kind.allows_local_credentials() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::EXTERNALLY_MANAGED_USERS_CANNOT_SET_SCRYER_PASSWORD,
+                crate::SecurityReason::ExternallyManagedUsersCannotSetScryerPassword,
                 "externally managed users cannot set a Scryer password",
             ));
         }
@@ -1161,7 +1129,7 @@ impl AppUseCase {
             && self.validate_password(&password, password_hash)?
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::NEW_PASSWORD_MUST_DIFFER_TEMPORARY_PASSWORD,
+                crate::SecurityReason::NewPasswordMustDifferTemporaryPassword,
                 "new password must differ from the temporary password",
             ));
         }
@@ -1198,7 +1166,7 @@ impl AppUseCase {
     ) -> AppResult<User> {
         if password.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::PASSWORD_REQUIRED,
+                crate::SecurityReason::PasswordRequired,
                 "password is required",
             ));
         }
@@ -1241,7 +1209,7 @@ impl AppUseCase {
     ) -> AppResult<User> {
         if password.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::PASSWORD_REQUIRED,
+                crate::SecurityReason::PasswordRequired,
                 "password is required",
             ));
         }
@@ -1254,13 +1222,13 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::security::USER_NOT_FOUND,
+                    crate::SecurityReason::UserNotFound,
                     format!("user {user_id}"),
                 )
             })?;
         if !existing.account_kind.allows_local_credentials() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::EXTERNALLY_MANAGED_USERS_CANNOT_SET_SCRYER_PASSWORD,
+                crate::SecurityReason::ExternallyManagedUsersCannotSetScryerPassword,
                 "externally managed users cannot set a Scryer password",
             ));
         }
@@ -1311,22 +1279,28 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::security::USER_NOT_FOUND,
+                    crate::SecurityReason::UserNotFound,
                     format!("user {}", user_id),
                 )
             })?;
 
-        if user.id == actor.id {
-            self.reject_self_lockout(&user, permissions).await?;
-        }
-
-        self.services
-            .catalog
-            .libraries
-            .set_app_permission_mask_for_user(user_id, permissions)
-            .await?;
-        self.evict_cached_jwt_signing_key(user_id).await;
-        self.refresh_cached_jwt_signing_key(&user).await?;
+        // The editor saves the user's own permissions; their groups are
+        // untouched. The guard checks the effective result: the acting
+        // administrator keeps user and permission management, and someone
+        // still holds every app permission.
+        self.apply_access_change(
+            Some(actor),
+            crate::identity::AccessChange::SetUserAppPermissions {
+                user_id: user.id.clone(),
+                permissions,
+            },
+            Self::user_refusals((
+                crate::SecurityReason::CannotDemoteLastFullAdministrator,
+                "cannot demote the last full administrator",
+            )),
+            false,
+        )
+        .await?;
         self.emit_configuration_changed_event(
             actor,
             "user_permissions",
@@ -1336,51 +1310,6 @@ impl AppUseCase {
         .await;
 
         Ok(user)
-    }
-
-    /// Administrators may edit their own app permissions, but never into a
-    /// state they cannot recover from: the user- and permission-management
-    /// pair that gates this mutation must survive, and the last full
-    /// administrator cannot demote themselves.
-    async fn reject_self_lockout(
-        &self,
-        actor: &User,
-        next_permissions: scryer_domain::AppPermissionMask,
-    ) -> AppResult<()> {
-        let management_permissions = scryer_domain::AppPermissionMask::from_permissions([
-            scryer_domain::AppPermission::ManageUsers,
-            scryer_domain::AppPermission::ManagePermissions,
-        ]);
-        if !next_permissions.contains(management_permissions) {
-            return Err(AppError::validation_refused(crate::error_reasons::security::CANNOT_REMOVE_OWN_USER_MANAGEMENT_PERMISSION_MANAGEMENT_ACCESS, "cannot remove your own user-management or permission-management access"));
-        }
-
-        let full_admin_permissions = Self::required_startup_admin_app_permissions();
-        if next_permissions.contains(full_admin_permissions) {
-            return Ok(());
-        }
-        let actor_is_full_admin = self
-            .attach_user_authorization(actor.clone())
-            .await?
-            .authorization
-            .app
-            .contains(full_admin_permissions);
-        if !actor_is_full_admin {
-            return Ok(());
-        }
-        for candidate in self.services.identity.users.list_all().await? {
-            if candidate.id == actor.id {
-                continue;
-            }
-            let candidate = self.attach_user_authorization(candidate).await?;
-            if candidate.authorization.app.contains(full_admin_permissions) {
-                return Ok(());
-            }
-        }
-        Err(AppError::validation_refused(
-            crate::error_reasons::security::CANNOT_DEMOTE_LAST_FULL_ADMINISTRATOR,
-            "cannot demote the last full administrator",
-        ))
     }
 
     pub async fn set_user_library_permissions(
@@ -1401,24 +1330,32 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::security::USER_NOT_FOUND,
+                    crate::SecurityReason::UserNotFound,
                     format!("user {}", user_id),
                 )
             })?;
-        let grants = grants
-            .into_iter()
-            .map(|mut grant| {
-                grant.permissions = grant.permissions.normalized_for_storage();
-                grant
-            })
-            .collect();
-        self.services
-            .catalog
-            .libraries
-            .set_grants_for_user(user_id, grants)
-            .await?;
-        self.evict_cached_jwt_signing_key(user_id).await;
-        self.refresh_cached_jwt_signing_key(&user).await?;
+        let libraries = scryer_domain::PermissionSet {
+            libraries: grants
+                .into_iter()
+                .map(|grant| (grant.library_id, grant.permissions))
+                .collect(),
+            ..Default::default()
+        }
+        .normalized_for_storage()
+        .libraries;
+        self.apply_access_change(
+            Some(actor),
+            crate::identity::AccessChange::SetUserLibraryPermissions {
+                user_id: user.id.clone(),
+                libraries,
+            },
+            Self::user_refusals((
+                crate::SecurityReason::CannotDemoteLastFullAdministrator,
+                "cannot demote the last full administrator",
+            )),
+            false,
+        )
+        .await?;
         self.emit_configuration_changed_event(
             actor,
             "user_permissions",
@@ -1463,7 +1400,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::security::USER_NOT_FOUND,
+                    crate::SecurityReason::UserNotFound,
                     format!("user {user_id}"),
                 )
             })?;
@@ -1476,19 +1413,19 @@ impl AppUseCase {
                 .load(std::sync::atomic::Ordering::SeqCst)
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::ADMIN_DISABLED_SCRYER_DISABLE_DEFAULT_ADMIN,
+                crate::SecurityReason::AdminDisabledScryerDisableDefaultAdmin,
                 "admin is disabled by SCRYER_DISABLE_DEFAULT_ADMIN; remove that setting and restart before enabling it",
             ));
         }
         if actor.is_some_and(|actor| user.id == actor.id) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::CANNOT_CHANGE_LOGIN_STATUS_CURRENT_USER,
+                crate::SecurityReason::CannotChangeLoginStatusCurrentUser,
                 "cannot change login status for the current user",
             ));
         }
         if Self::is_reserved_recovery_username(&user.username) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::RECOVERY_ADMIN_LOGIN_MANAGED_ENVIRONMENT,
+                crate::SecurityReason::RecoveryAdminLoginManagedEnvironment,
                 "recovery-admin login is managed by the environment",
             ));
         }
@@ -1507,37 +1444,39 @@ impl AppUseCase {
             return Ok(user);
         }
 
-        if !enabled
-            && (effective_form_login_enabled
-                || self.load_security_settings().await?.form_login_enabled)
-        {
-            let full_admin_permissions = Self::required_startup_admin_app_permissions();
-            let target_is_usable_full_admin = user.login_status().is_enabled()
-                && user.account_kind.allows_local_credentials()
-                && user
-                    .password_hash
-                    .as_deref()
-                    .is_some_and(|hash| self.validate_password_hash(hash).is_ok())
-                && user.authorization.app.contains(full_admin_permissions);
-            if target_is_usable_full_admin
-                && !self
-                    .usable_admin_login_exists_excluding(Some(user_id))
-                    .await?
-            {
-                return Err(AppError::validation_refused(
-                    crate::error_reasons::security::CANNOT_DISABLE_LAST_USABLE_FULL_ADMINISTRATOR,
-                    "cannot disable the last usable full administrator",
-                ));
-            }
-        }
-
         let auth_session_version = Id::new().0;
-        let mut updated = self
-            .services
-            .identity
-            .users
-            .update_login_status_and_rotate_session(user_id, status, &auth_session_version)
-            .await?;
+        let mut updated = if enabled {
+            self.services
+                .identity
+                .users
+                .update_login_status_and_rotate_session(user_id, status, &auth_session_version)
+                .await?
+        } else {
+            // With form login on, disabling must leave a full administrator
+            // who can still sign in with a password; the check runs inside
+            // the write, against effective permissions.
+            self.apply_access_change(
+                actor,
+                crate::identity::AccessChange::SetUserLoginStatus {
+                    user_id: user_id.to_string(),
+                    status,
+                    auth_session_version: auth_session_version.clone(),
+                },
+                Self::user_refusals((
+                    crate::SecurityReason::CannotDisableLastUsableFullAdministrator,
+                    "cannot disable the last usable full administrator",
+                )),
+                effective_form_login_enabled,
+            )
+            .await?
+            .user
+            .ok_or_else(|| {
+                AppError::not_found_reason(
+                    crate::SecurityReason::UserNotFound,
+                    format!("user {user_id}"),
+                )
+            })?
+        };
         updated.authorization = user.authorization;
         updated.set_login_status(status);
         if let Err(error) = self.refresh_cached_jwt_signing_key(&updated).await {
@@ -1575,55 +1514,41 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::security::USER_NOT_FOUND,
+                    crate::SecurityReason::UserNotFound,
                     format!("user {}", user_id),
                 )
             })?;
 
         if user.id == actor.id {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::CANNOT_DELETE_CURRENT_USER,
+                crate::SecurityReason::CannotDeleteCurrentUser,
                 "cannot delete current user",
             ));
         }
 
         if Self::is_default_admin_username(&user.username) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::CANNOT_DELETE_DEFAULT_ADMIN,
+                crate::SecurityReason::CannotDeleteDefaultAdmin,
                 "cannot delete the default admin; disable its login instead",
             ));
         }
 
-        let full_admin_permissions = Self::required_startup_admin_app_permissions();
-        let target_is_full_admin = self
-            .attach_user_authorization(user.clone())
-            .await?
-            .authorization
-            .app
-            .contains(full_admin_permissions);
-        if target_is_full_admin {
-            let mut replacement_full_admin_exists = false;
-            for candidate in self.services.identity.users.list_all().await? {
-                if candidate.id == user.id {
-                    continue;
-                }
-                let candidate = self.attach_user_authorization(candidate).await?;
-                if candidate.authorization.app.contains(full_admin_permissions) {
-                    replacement_full_admin_exists = true;
-                    break;
-                }
-            }
-            if !replacement_full_admin_exists {
-                return Err(AppError::validation_refused(
-                    crate::error_reasons::security::CANNOT_DELETE_LAST_FULL_ADMINISTRATOR,
-                    "cannot delete the last full administrator",
-                ));
-            }
-        }
-
+        // Someone must still hold every app permission afterwards, counting
+        // what groups grant; the check runs inside the delete.
+        self.apply_access_change(
+            Some(actor),
+            crate::identity::AccessChange::DeleteUser {
+                user_id: user.id.clone(),
+            },
+            Self::user_refusals((
+                crate::SecurityReason::CannotDeleteLastFullAdministrator,
+                "cannot delete the last full administrator",
+            )),
+            false,
+        )
+        .await?;
         self.revoke_oauth_refresh_grants_for_user(user_id, "user_deleted")
             .await?;
-        self.services.identity.users.delete(user_id).await?;
         self.evict_cached_jwt_signing_key(user_id).await;
         self.emit_configuration_changed_event(
             actor,
@@ -1647,14 +1572,14 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::security::USER_NOT_FOUND,
+                    crate::SecurityReason::UserNotFound,
                     format!("user {}", user_id),
                 )
             })?;
 
         if user.id == actor.id {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::CANNOT_RESET_OWN_AUTHENTICATION_FACTORS,
+                crate::SecurityReason::CannotResetOwnAuthenticationFactors,
                 "cannot reset your own authentication factors",
             ));
         }

@@ -12,7 +12,8 @@
 //! still has work: settings edited since its last sync, items the per-sync cap
 //! left pending, a title the list added that has since been deleted, or an
 //! on-leave action that has not run. Then the whole list is read again and
-//! processed.
+//! processed. An entry whose adult answer is not known yet needs no read of the
+//! list; only the metadata gateway is asked about it.
 //!
 //! Subscriptions run one after another, so an instance never has two fetches
 //! in flight against the same provider.
@@ -27,7 +28,9 @@ use scryer_domain::{
 use serde::Serialize;
 
 use super::act::{ListActions, act_on_candidate, stage_candidate_requests};
-use super::evaluate::{ItemDecision, count_states, edited_since_last_sync, evaluate};
+use super::evaluate::{
+    AdultLeftOut, ItemDecision, count_states, edited_since_last_sync, evaluate_for,
+};
 use super::fetch::{ListChartSource, ListFailure, ListFailureClass, fetch_list};
 use super::leave::{LeaveReport, handle_departures, has_runnable_leave_action};
 use super::plugin::ListPluginProvider;
@@ -415,23 +418,13 @@ pub async fn sync_subscription(
                         title: row.display_title,
                         year: row.year,
                         external_ids,
-                        kind_hint: Some(
-                            match if row.series_movie.is_some() {
-                                scryer_domain::MediaFacet::Movie
+                        kind_hint: Some(super::catalog::list_kind_of(
+                            if row.series_movie.is_some() {
+                                &scryer_domain::MediaFacet::Movie
                             } else {
-                                row.kind
-                            } {
-                                scryer_domain::MediaFacet::Movie => {
-                                    scryer_plugin_sdk::ListMediaKind::Movie
-                                }
-                                scryer_domain::MediaFacet::Series => {
-                                    scryer_plugin_sdk::ListMediaKind::Series
-                                }
-                                scryer_domain::MediaFacet::Anime => {
-                                    scryer_plugin_sdk::ListMediaKind::Anime
-                                }
+                                &row.kind
                             },
-                        ),
+                        )),
                         ..Default::default()
                     }
                 })
@@ -442,9 +435,22 @@ pub async fn sync_subscription(
 
     if fetched.unchanged {
         if !super::resolve::requires_metadata(&subscription.filters)
-            && !has_unfinished_work(context, subscription).await?
+            && !edited_since_last_sync(subscription)
         {
-            return record_unchanged(context, subscription, run, now, fetched.fingerprint).await;
+            let mut rows = context
+                .memberships
+                .list_by_subscription(&subscription.id)
+                .await?;
+            if !has_unfinished_work(context, subscription, &rows).await? {
+                rows.retain(|row| row.left_at.is_none() && row.is_adult.is_none());
+                learn_adult_answers(context.resolver, &mut rows).await;
+                rows.retain(|row| row.is_adult.is_some());
+                if !rows.is_empty() {
+                    context.memberships.upsert_many(&rows).await?;
+                }
+                return record_unchanged(context, subscription, run, now, fetched.fingerprint)
+                    .await;
+            }
         }
         // The provider's "unchanged" carries no items. Work is still left, so
         // read the whole list again rather than treat it as empty.
@@ -494,12 +500,22 @@ pub async fn sync_subscription(
     // A title the list added and that has since been deleted from the library
     // is weighed again as if new; only an exclusion keeps it out.
     let deleted = deleted_additions(context.actions, &resolved, &existing).await;
-    let evaluated = evaluate(
+    let evaluated = match evaluate_for(
+        context.actions.owner_adult_titles(subscription).await?,
         subscription,
         resolved,
         &exclusions,
         &without_rows(&existing, &deleted),
-    );
+        context.resolver,
+    )
+    .await
+    {
+        Ok(evaluated) => evaluated,
+        Err(_) => {
+            let failure = ListFailure::new(ListFailureClass::Unavailable, "The metadata service");
+            return record_failure(context, subscription, run, now, failure).await;
+        }
+    };
 
     // A member whose list policy needs approval gets requests that wait for
     // review, whatever their grants and the request rules would allow.
@@ -609,6 +625,7 @@ pub async fn sync_subscription(
             }
         }
     }
+    learn_adult_answers(context.resolver, &mut rows).await;
     if !rows.is_empty() {
         context.memberships.upsert_many(&rows).await?;
     }
@@ -777,6 +794,13 @@ fn membership_row(
         year: item.item.year,
         external_ids: item.external_ids.clone(),
         smg_title_id: item.smg_title_id,
+        // An answer is about the title the entry resolved to, so it lasts as
+        // long as the entry resolves to that title.
+        is_adult: item.facts.as_ref().map(|facts| facts.is_adult).or_else(|| {
+            previous
+                .filter(|row| row.smg_title_id == item.smg_title_id)
+                .and_then(|row| row.is_adult)
+        }),
         title_id: carried.and_then(|row| row.title_id.clone()),
         request_id: carried.and_then(|row| row.request_id.clone()),
         kind: bound
@@ -791,6 +815,46 @@ fn membership_row(
         last_seen_at: now,
         left_at: None,
         left_handled: false,
+    }
+}
+
+/// Ask the gateway, together, whether the titles of the rows without an answer
+/// are adult, and note what it says on them. A row the gateway cannot answer
+/// for, or was just asked about, keeps none; a failed ask fails nothing, since
+/// a row without an answer stays hidden and the next sync asks again.
+async fn learn_adult_answers(resolver: &dyn ListItemResolver, rows: &mut [ListMembership]) {
+    let (positions, mut items): (Vec<usize>, Vec<super::resolve::ResolvedItem>) = rows
+        .iter()
+        .enumerate()
+        .filter(|(_, row)| {
+            row.is_adult.is_none()
+                && row.smg_title_id.is_some()
+                && AdultLeftOut::of(row) != Some(AdultLeftOut::Unknown)
+        })
+        .map(|(index, row)| {
+            let item = scryer_plugin_sdk::ListPluginItem {
+                item_key: row.item_key.clone(),
+                ..Default::default()
+            };
+            let mut item = super::resolve::ResolvedItem::unresolved(item, Some(row.kind.clone()));
+            item.smg_title_id = row.smg_title_id;
+            item.series_movie = row.series_movie.clone();
+            (index, item)
+        })
+        .unzip();
+    if items.is_empty() {
+        return;
+    }
+    if let Err(error) = resolver.enrich(&mut items).await {
+        tracing::warn!(
+            error = %error,
+            titles = items.len(),
+            "could not ask whether listed titles are adult; the next sync asks again"
+        );
+        return;
+    }
+    for (index, item) in positions.into_iter().zip(items) {
+        rows[index].is_adult = item.facts.map(|facts| facts.is_adult);
     }
 }
 
@@ -813,21 +877,16 @@ fn next_sync_at(subscription: &ListSubscription, now: DateTime<Utc>) -> DateTime
 }
 
 /// Whether a list the provider reports as unchanged still has work a sync
-/// must do: settings edited since its last sync, items the per-sync cap left
-/// pending, a title the list added that has since been deleted, or a
-/// departure whose on-leave action has not run and could run now. A departure
-/// another list still holds back is not work yet.
+/// must do beyond settings edited since its last sync: items the per-sync cap
+/// left pending, a title kept out as adult that may no longer have to be, a
+/// title the list added that has since been deleted, or a departure whose
+/// on-leave action has not run and could run now. A departure another list
+/// still holds back is not work yet.
 async fn has_unfinished_work(
     context: &ListSyncContext<'_>,
     subscription: &ListSubscription,
+    rows: &[ListMembership],
 ) -> AppResult<bool> {
-    if edited_since_last_sync(subscription) {
-        return Ok(true);
-    }
-    let rows = context
-        .memberships
-        .list_by_subscription(&subscription.id)
-        .await?;
     if rows.iter().any(|row| {
         row.left_at.is_none()
             && matches!(
@@ -835,6 +894,23 @@ async fn has_unfinished_work(
                 ListMembershipState::Pending | ListMembershipState::Unresolved
             )
     }) {
+        return Ok(true);
+    }
+    // A title the gateway did not answer for is asked about again. One it
+    // marks adult waits until the owner is shown adult titles.
+    let left_out = rows
+        .iter()
+        .filter(|row| row.left_at.is_none())
+        .filter_map(AdultLeftOut::of)
+        .collect::<Vec<_>>();
+    if left_out.contains(&AdultLeftOut::Unknown)
+        || (!left_out.is_empty()
+            && context
+                .actions
+                .owner_adult_titles(subscription)
+                .await?
+                .included())
+    {
         return Ok(true);
     }
     // A title the list added was deleted from the library: the next sync
@@ -852,7 +928,7 @@ async fn has_unfinished_work(
     }
     has_runnable_leave_action(
         subscription,
-        &rows,
+        rows,
         context.memberships,
         context.subscriptions,
     )

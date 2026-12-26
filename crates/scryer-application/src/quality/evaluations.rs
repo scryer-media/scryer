@@ -87,19 +87,12 @@ impl AppUseCase {
         // Jobs may outlive the request's authorization snapshot.
         let fresh_actor;
         let actor = if manage {
-            let user = self
-                .services
-                .identity
-                .users
-                .get_by_id(&actor.id)
-                .await?
-                .ok_or_else(|| {
-                    AppError::unauthorized_reason(
-                        crate::error_reasons::quality::SCORE_REFRESH_USER_NO_LONGER_EXISTS,
-                        "score refresh user no longer exists",
-                    )
-                })?;
-            fresh_actor = self.attach_user_authorization(user).await?;
+            fresh_actor = self.refreshed_caller(actor).await?.ok_or_else(|| {
+                AppError::unauthorized_reason(
+                    crate::error_reasons::quality::SCORE_REFRESH_USER_NO_LONGER_EXISTS,
+                    "score refresh user no longer exists",
+                )
+            })?;
             &fresh_actor
         } else {
             actor
@@ -197,7 +190,7 @@ impl AppUseCase {
             .services
             .library
             .media_files
-            .get_media_file_by_id(file_id)
+            .get_media_file_summary_by_id(file_id)
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(

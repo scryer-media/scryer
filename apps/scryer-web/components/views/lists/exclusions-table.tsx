@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Ban, Trash2 } from "lucide-react";
+import { CircleMinus, FilterX } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { FacetTags } from "@/components/common/facet-select";
@@ -12,6 +12,11 @@ import {
   integerInputProps,
   sanitizeDigits,
 } from "@/components/ui/input";
+import {
+  ITEM_MENU_HOLD_CLASS,
+  useItemMenuGesture,
+  type ItemMenuRequest,
+} from "@/components/ui/item-menu";
 import { SingleSelectField } from "@/components/ui/select";
 import {
   Table,
@@ -40,6 +45,9 @@ import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 const ALL_LISTS = "__all__";
 
+/** The menu is an exclusion's; the header keeps the browser's. */
+const EXCLUSION_MENU_ITEMS = { items: "[data-exclusion-id]" };
+
 type ExclusionsTableProps = {
   exclusions: ListExclusion[];
   subscriptions: ListSubscription[];
@@ -47,6 +55,8 @@ type ExclusionsTableProps = {
   busyIds: ReadonlySet<string>;
   onAdd: (input: AddListExclusionInput) => Promise<boolean>;
   onRemove: (exclusion: ListExclusion) => Promise<boolean>;
+  /** Opens the screen's one item menu; omitted = rows have no menu. */
+  onOpenItemMenu?: (request: ItemMenuRequest) => void;
 };
 
 /** Titles no list may add, for every list or for one public list. */
@@ -57,6 +67,7 @@ export function ExclusionsTable({
   busyIds,
   onAdd,
   onRemove,
+  onOpenItemMenu,
 }: ExclusionsTableProps) {
   const t = useTranslate();
   const dateTimeFormat = useUiDateTimeFormat();
@@ -71,6 +82,38 @@ export function ExclusionsTable({
     React.useState<ListExclusion | null>(null);
   const parsedIds = parseExternalIdList(ids);
   const canAdd = !adding && title.trim().length > 0 && parsedIds.length > 0;
+
+  const exclusionsById = React.useMemo(
+    () => new Map(exclusions.map((exclusion) => [exclusion.id, exclusion])),
+    [exclusions],
+  );
+  const menuGesture = useItemMenuGesture((ask) => {
+    if (!onOpenItemMenu) return;
+    const id = ask.target
+      .closest("[data-exclusion-id]")
+      ?.getAttribute("data-exclusion-id");
+    const exclusion = id ? exclusionsById.get(id) : undefined;
+    if (!exclusion) return;
+    const name = exclusion.displayTitle;
+    onOpenItemMenu({
+      heading: name,
+      entries: [
+        {
+          kind: "action",
+          id: "remove",
+          label: t("lists.exclusions.remove", { name }),
+          icon: CircleMinus,
+          tone: "danger",
+          disabled: busyIds.has(exclusion.id),
+          onSelect: () => setPendingRemoval(exclusion),
+        },
+      ],
+      label: t("title.menuActionsFor", { name }),
+      anchor: ask.anchor,
+      byKeyboard: ask.byKeyboard,
+      opener: document.getElementById(`list-exclusions-remove-${exclusion.id}`),
+    });
+  }, EXCLUSION_MENU_ITEMS);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -100,12 +143,12 @@ export function ExclusionsTable({
       <form
         id="list-exclusion-add"
         onSubmit={(event) => void submit(event)}
-        className="space-y-3 rounded-[12px] border border-[var(--scry-border3)] bg-[var(--scry-surf)] p-4"
+        className="space-y-3 rounded-[12px] border border-[var(--scry-border3)] bg-[var(--scry-surf)] p-4 max-sm:p-3"
       >
         <h2 className="text-[13px] font-semibold text-[var(--scry-ink2)]">
           {t("lists.exclusions.addHeading")}
         </h2>
-        <div className="grid gap-3 sm:grid-cols-[140px_minmax(0,1fr)_100px]">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[140px_minmax(0,1fr)_100px]">
           <SingleSelectField
             id="list-exclusion-kind"
             label={t("lists.exclusions.kindLabel")}
@@ -146,7 +189,7 @@ export function ExclusionsTable({
             />
           </label>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="space-y-1.5" htmlFor="list-exclusion-ids">
             <span className="block text-sm font-medium text-[var(--scry-ink2)]">
               {t("lists.exclusions.idsLabel")}
@@ -186,7 +229,7 @@ export function ExclusionsTable({
             {adding ? (
               <LoadingMark className="h-4 w-4" />
             ) : (
-              <Ban className="h-4 w-4" />
+              <FilterX className="h-4 w-4" />
             )}
             {t("lists.exclusions.add")}
           </Button>
@@ -206,7 +249,12 @@ export function ExclusionsTable({
           {t("lists.exclusions.empty")}
         </p>
       ) : (
-        <Table id="list-exclusions-table" wrapperClassName={TABLE_FRAME_CLASS}>
+        <Table
+          stacked
+          id="list-exclusions-table"
+          wrapperClassName={TABLE_FRAME_CLASS}
+          {...(onOpenItemMenu ? menuGesture : undefined)}
+        >
           <TableHeader>
             <TableRow>
               <TableHead>{t("lists.exclusions.titleLabel")}</TableHead>
@@ -228,6 +276,7 @@ export function ExclusionsTable({
                 key={exclusion.id}
                 id={`list-exclusion-${exclusion.id}`}
                 data-exclusion-id={exclusion.id}
+                className={onOpenItemMenu ? ITEM_MENU_HOLD_CLASS : undefined}
               >
                 <TableCell>
                   <span className="block text-[13.5px] font-medium text-[var(--scry-ink2)]">
@@ -245,14 +294,17 @@ export function ExclusionsTable({
                     className="mt-1"
                   />
                 </TableCell>
-                <TableCell className="hidden sm:table-cell">
+                <TableCell
+                  data-label={t("lists.exclusions.idsLabel")}
+                  className="hidden sm:table-cell"
+                >
                   <span className="font-[family-name:var(--font-code)] text-[12px] text-[var(--scry-muted)]">
                     {exclusion.externalIds
                       .map((id) => `${id.source}:${id.value}`)
                       .join(", ")}
                   </span>
                 </TableCell>
-                <TableCell>
+                <TableCell data-label={t("lists.exclusions.scopeLabel")}>
                   {exclusion.scope === "ALL_LISTS" ? (
                     <Badge tone="neutral">
                       {t("lists.exclusions.scopeAll")}
@@ -268,7 +320,10 @@ export function ExclusionsTable({
                     </Badge>
                   )}
                 </TableCell>
-                <TableCell className="hidden text-[12px] text-[var(--scry-muted)] md:table-cell">
+                <TableCell
+                  data-label={t("lists.exclusions.created")}
+                  className="hidden text-[12px] text-[var(--scry-muted)] md:table-cell"
+                >
                   {formatUiDateTime(exclusion.createdAt, dateTimeFormat)}
                 </TableCell>
                 <TableCell className="text-right">
@@ -282,7 +337,7 @@ export function ExclusionsTable({
                     disabled={busyIds.has(exclusion.id)}
                     onClick={() => setPendingRemoval(exclusion)}
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <CircleMinus className="h-4 w-4" />
                   </IconButton>
                 </TableCell>
               </TableRow>

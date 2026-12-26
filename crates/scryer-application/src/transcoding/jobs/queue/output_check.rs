@@ -11,6 +11,11 @@ use crate::RefusalFact;
 /// What the joined file of `job`'s run is checked against.
 pub(super) fn assembly_check(job: &TranscodeJob) -> Option<AssemblyCheck> {
     let timing = job.plan.source_timing.clone()?;
+    let worker_edges = job
+        .disc
+        .as_ref()
+        .and_then(|disc| disc.worker_title.as_ref())
+        .map(|title| title.source_edges(&timing.track_numbers));
     let tracks = job
         .plan
         .video
@@ -26,6 +31,7 @@ pub(super) fn assembly_check(job: &TranscodeJob) -> Option<AssemblyCheck> {
             turn: job.plan.video.as_ref().and_then(|video| video.turn),
         },
         source: PathBuf::from(&job.source_path),
+        worker_edges,
         run: job.run,
         copies: copied_tracks(job),
     })
@@ -83,7 +89,7 @@ pub(super) fn output_mismatch(
         return Some(vec![
             RefusalFact::new(
                 refusal::CHECK_FACT,
-                super::super::output_check::CHECK_SEGMENTS,
+                super::super::output_check::TrackCheck::Segments.code(),
             ),
             RefusalFact::new(refusal::SOURCE_VALUE_FACT, missing.to_string()),
             RefusalFact::new(refusal::OUTPUT_VALUE_FACT, count.to_string()),
@@ -99,7 +105,7 @@ pub(super) fn output_mismatch(
     if let Some(stream) = mismatch.stream {
         facts.push(RefusalFact::new(refusal::STREAM_FACT, stream.to_string()));
     }
-    facts.push(RefusalFact::new(refusal::CHECK_FACT, mismatch.check));
+    facts.push(RefusalFact::new(refusal::CHECK_FACT, mismatch.check.code()));
     facts.push(RefusalFact::new(
         refusal::SOURCE_VALUE_FACT,
         mismatch.source,

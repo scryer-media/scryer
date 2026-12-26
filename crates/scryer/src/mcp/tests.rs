@@ -1,11 +1,11 @@
 use super::*;
 use crate::diagnostics_routes::DiagnosticsProcessFacts;
 use crate::error_reasons::{
-    HTTP_DIAGNOSTICS_PERMISSION_DENIED, HTTP_MCP_ARGUMENTS_INVALID, HTTP_MCP_CONFIRMATION_MISMATCH,
-    HTTP_MCP_CONFIRMATION_UNKNOWN, HTTP_MCP_DISABLED, HTTP_MCP_GRAPHQL_ERROR,
-    HTTP_MCP_LOG_PATTERN_INVALID, HTTP_MCP_OPERATION_AMBIGUOUS, HTTP_MCP_OPERATION_KIND_MISMATCH,
-    HTTP_MCP_OPERATION_UNKNOWN, HTTP_MCP_RESULT_TOO_LARGE, HTTP_MCP_SKILL_UNKNOWN,
-    HTTP_MCP_TOOL_UNKNOWN,
+    HTTP_DIAGNOSTICS_PERMISSION_DENIED, HTTP_MCP_API_KEY_NOT_ALLOWED, HTTP_MCP_ARGUMENTS_INVALID,
+    HTTP_MCP_CONFIRMATION_MISMATCH, HTTP_MCP_CONFIRMATION_UNKNOWN, HTTP_MCP_DISABLED,
+    HTTP_MCP_FIELD_UNKNOWN, HTTP_MCP_GRAPHQL_ERROR, HTTP_MCP_LOG_PATTERN_INVALID,
+    HTTP_MCP_OPERATION_AMBIGUOUS, HTTP_MCP_OPERATION_KIND_MISMATCH, HTTP_MCP_OPERATION_UNKNOWN,
+    HTTP_MCP_RESULT_TOO_LARGE, HTTP_MCP_SKILL_UNKNOWN, HTTP_MCP_TOOL_UNKNOWN,
 };
 use crate::log_buffer::LogRingBuffer;
 use crate::middleware::integration_test_common as common;
@@ -107,14 +107,20 @@ fn diagnostics_host(data_dir: &Path, logs: LogRingBuffer) -> DiagnosticsHost {
 }
 
 async fn create_key(context: &common::TestContext, owner: &scryer_domain::User) -> String {
+    let owner = &context
+        .app
+        .attach_user_authorization(owner.clone())
+        .await
+        .expect("owner authorization");
     within(
         "API key",
         context.app.create_api_key(
             owner,
-            scryer_application::CreateApiKey {
-                label: "mcp-fixture-key".into(),
-                expiry: scryer_application::ApiKeyExpiryPreset::Never,
-            },
+            scryer_application::CreateApiKey::with_everything_held(
+                "mcp-fixture-key",
+                scryer_application::ApiKeyExpiryPreset::Never,
+                owner,
+            ),
         ),
     )
     .await
@@ -334,6 +340,8 @@ fn protocol_error_reason(body: &Value) -> Value {
 
 fn fixture_title(name: &str) -> Title {
     Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: Id::new().0,
         name: name.to_string(),
         facet: MediaFacet::Movie,
@@ -522,16 +530,64 @@ async fn mcp_refuses_every_caller_that_is_not_an_api_key() {
 }
 
 #[tokio::test]
+async fn mcp_refuses_a_key_its_owner_kept_off_mcp() {
+    let fixture = fixture().await;
+    let kept_off = within(
+        "API key",
+        fixture.context.app.create_api_key(
+            &fixture.admin,
+            scryer_application::CreateApiKey {
+                mcp_access: false,
+                ..scryer_application::CreateApiKey::with_everything_offered(
+                    "mcp-fixture-off",
+                    scryer_application::ApiKeyExpiryPreset::Never,
+                )
+            },
+        ),
+    )
+    .await
+    .expect("create API key");
+    let (status, _, body) = send(
+        &fixture.router,
+        rpc_request(Some(&kept_off.raw_key), None, list_tools()),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    assert_eq!(body["reason"], HTTP_MCP_API_KEY_NOT_ALLOWED);
+
+    // Allowing it later lets the same key in.
+    within(
+        "allow MCP",
+        fixture.context.app.update_api_key_access(
+            &fixture.admin,
+            scryer_application::UpdateApiKeyAccess {
+                id: kept_off.api_key.id.clone(),
+                permissions: None,
+                mcp_access: true,
+            },
+        ),
+    )
+    .await
+    .expect("allow MCP");
+    let (status, _, body) = send(
+        &fixture.router,
+        rpc_request(Some(&kept_off.raw_key), None, list_tools()),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+}
+
+#[tokio::test]
 async fn mcp_refuses_a_revoked_key_and_an_expired_key() {
     let fixture = fixture().await;
     let doomed = within(
         "API key",
         fixture.context.app.create_api_key(
             &fixture.admin,
-            scryer_application::CreateApiKey {
-                label: "mcp-fixture-revoked".into(),
-                expiry: scryer_application::ApiKeyExpiryPreset::Never,
-            },
+            scryer_application::CreateApiKey::with_everything_offered(
+                "mcp-fixture-revoked",
+                scryer_application::ApiKeyExpiryPreset::Never,
+            ),
         ),
     )
     .await
@@ -992,14 +1048,14 @@ async fn log_search_stops_at_its_scan_budget_with_a_cursor_that_continues() {
 
 #[test]
 fn graphql_errors_become_tool_errors_built_from_extensions() {
-    let mut extensions = async_graphql::ErrorExtensionValues::default();
+    let mut extensions = graphql_turbo::ErrorExtensionValues::default();
     extensions.set("code", "RATE_LIMITED");
     extensions.set("reason", "FIXTURE_REASON");
     extensions.set("retryAfterSeconds", 7);
-    let mut coded = async_graphql::ServerError::new("slow down: code NOT_THIS", None);
-    coded.extensions = Some(extensions);
-    let uncoded = async_graphql::ServerError::new("Unknown field \"nope\"", None);
-    let response = async_graphql::Response::from_errors(vec![coded, uncoded]);
+    let mut coded = graphql_turbo::ServerError::new("slow down: code NOT_THIS", None);
+    *coded.extensions_mut() = extensions;
+    let uncoded = graphql_turbo::ServerError::new("Unknown field \"nope\"", None);
+    let response = graphql_turbo::Response::from_errors(vec![coded, uncoded]);
 
     let (content, failed) = server::graphql_value(response);
     assert!(failed);
@@ -1019,17 +1075,16 @@ fn graphql_errors_become_tool_errors_built_from_extensions() {
 
 #[test]
 fn a_partial_graphql_result_keeps_its_data_and_error_paths() {
-    let data = async_graphql::Value::from_json(json!({
+    let data = graphql_turbo::Value::from_json(json!({
         "me": {"username": "fixture"},
         "settings": null
     }))
     .expect("data");
-    let mut failed = async_graphql::ServerError::new("fixture failure", None);
-    failed.path = vec![
-        async_graphql::PathSegment::Field("settings".into()),
-        async_graphql::PathSegment::Index(0),
-    ];
-    let mut response = async_graphql::Response::new(data);
+    let failed = graphql_turbo::ServerError::new("fixture failure", None).with_path(vec![
+        graphql_turbo::PathSegment::Field("settings".into()),
+        graphql_turbo::PathSegment::Index(0),
+    ]);
+    let mut response = graphql_turbo::Response::new(data);
     response.errors.push(failed);
 
     let result = server::tool_result(response);
@@ -1054,10 +1109,10 @@ fn a_partial_graphql_result_keeps_its_data_and_error_paths() {
 
     // Data with nothing resolved is left out.
     let mut response =
-        async_graphql::Response::new(async_graphql::Value::from_json(json!({"me": null})).unwrap());
+        graphql_turbo::Response::new(graphql_turbo::Value::from_json(json!({"me": null})).unwrap());
     response
         .errors
-        .push(async_graphql::ServerError::new("fixture failure", None));
+        .push(graphql_turbo::ServerError::new("fixture failure", None));
     let (content, _) = server::graphql_value(response);
     assert!(content.get("data").is_none(), "{content}");
 }
@@ -1168,6 +1223,8 @@ fn fixture_indexer(id: &str) -> scryer_domain::IndexerConfig {
         max_queries_per_minute: None,
         max_requests_per_month: None,
         max_grabs_per_month: None,
+        max_requests_per_day: None,
+        max_grabs_per_day: None,
         disabled_until: None,
         is_enabled: false,
         enable_interactive_search: true,
@@ -1351,8 +1408,8 @@ async fn the_tool_list_and_instructions_stay_within_their_token_budget() {
         .len();
     let (_, _, listed) = send(&fixture.router, rpc_request(Some(&key), None, list_tools())).await;
     let tools = listed["result"].to_string().len();
-    // Measured at 244 + 3,078 characters, about 830 tokens together.
-    assert!(instructions + tools < 3_400, "{instructions} + {tools}");
+    // Measured at 244 + 3,317 characters, about 890 tokens together.
+    assert!(instructions + tools < 3_600, "{instructions} + {tools}");
 }
 
 #[tokio::test]
@@ -1386,6 +1443,18 @@ async fn mcp_refuses_unknown_tools_and_bad_arguments_without_echoing_them() {
             json!({"name": "Me", "document": "yes"}),
         ),
         ("list_operations", json!({"skill": 5})),
+        ("list_operations", json!({"query": "x".repeat(201)})),
+        ("list_operations", json!({"query": "the of a"})),
+        ("list_operations", json!({"uncatalogued": true})),
+        ("describe_operation", json!({})),
+        (
+            "describe_operation",
+            json!({"field": "title", "name": "Me"}),
+        ),
+        (
+            "describe_operation",
+            json!({"field": "title", "document": true}),
+        ),
         ("whoami", json!({"user": "someone"})),
         ("read_diagnostics_section", json!({"section": "metrics"})),
         ("search_service_logs", json!({"before": "not-a-cursor"})),
@@ -1505,6 +1574,212 @@ async fn list_operations_groups_the_catalog_by_skill_and_filters_to_one() {
 }
 
 #[tokio::test]
+async fn list_operations_ranks_the_operations_a_query_names() {
+    let fixture = fixture().await;
+    let key = fixture.api_key.clone();
+    let ranked = |arguments: Value| {
+        let fixture = &fixture;
+        let key = key.clone();
+        async move {
+            let body = call(fixture, &key, "list_operations", arguments).await;
+            let found = success("list_operations", &body);
+            let rows = found["operations"].as_array().expect("rows").clone();
+            assert!(rows.len() <= search::RESULT_LIMIT, "{found}");
+            for row in &rows {
+                let row = row.as_array().expect("row");
+                assert_eq!(row.len(), 4, "{row:?}");
+                let catalog::Resolution::Found(operation) = catalog::CATALOG.resolve(
+                    row[0].as_str().expect("name"),
+                    Some(row[3].as_str().expect("skill")),
+                ) else {
+                    panic!("{row:?} does not resolve under its skill");
+                };
+                assert_eq!(row[1], operation.kind.token(), "{row:?}");
+            }
+            rows.iter()
+                .map(|row| row[0].as_str().expect("name").to_string())
+                .collect::<Vec<_>>()
+        }
+    };
+
+    // Names, split at their humps, rank first.
+    let names = ranked(json!({"query": "indexer routing"})).await;
+    assert!(
+        names[..2].contains(&"IndexerRouting".to_string())
+            && names[..2].contains(&"UpdateIndexerRouting".to_string()),
+        "{names:?}"
+    );
+    // A root field the operation selects is searched.
+    let names = ranked(json!({"query": "titleAcquisitionDiagnostics"})).await;
+    assert_eq!(names.first().map(String::as_str), Some("TitleDecisions"));
+    // A skill keeps the search inside it.
+    let body = call(
+        &fixture,
+        &key,
+        "list_operations",
+        json!({"query": "routing", "skill": "scryer-troubleshoot"}),
+    )
+    .await;
+    let rows = success("list_operations", &body)["operations"].clone();
+    for row in rows.as_array().expect("rows") {
+        assert_eq!(row[3], "scryer-troubleshoot", "{body}");
+    }
+    assert!(
+        ranked(json!({"query": "mcpfixturenothing"}))
+            .await
+            .is_empty(),
+        "nothing matches"
+    );
+}
+
+#[tokio::test]
+async fn uncatalogued_root_fields_are_found_and_described_but_never_run() {
+    let fixture = fixture().await;
+    let key = fixture.api_key.clone();
+
+    let body = call(
+        &fixture,
+        &key,
+        "list_operations",
+        json!({"query": "rename preview bulk", "uncatalogued": true}),
+    )
+    .await;
+    let found = success("list_operations", &body);
+    assert!(found["operations"].is_array(), "{found}");
+    let uncatalogued = &found["uncatalogued"];
+    assert_eq!(uncatalogued["run_at"], "/graphql", "{found}");
+    let rows = uncatalogued["fields"].as_array().expect("field rows");
+    assert!(rows.len() <= search::RESULT_LIMIT, "{found}");
+    assert_eq!(rows[0][0], "mediaRenamePreviewBulk", "{found}");
+    assert_eq!(rows[0][1], "q", "{found}");
+    for row in rows {
+        let kind = if row[1] == "m" {
+            catalog::OperationKind::Mutation
+        } else {
+            catalog::OperationKind::Query
+        };
+        assert!(
+            !catalog::CATALOG.selects(kind, row[0].as_str().expect("name")),
+            "{row}"
+        );
+    }
+    // Without the flag no field rows come back.
+    let plain = success(
+        "list_operations",
+        &call(
+            &fixture,
+            &key,
+            "list_operations",
+            json!({"query": "rename preview bulk"}),
+        )
+        .await,
+    );
+    assert!(plain.get("uncatalogued").is_none(), "{plain}");
+
+    // The field is described from the schema, with the path that runs it.
+    let described = success(
+        "describe_operation",
+        &call(
+            &fixture,
+            &key,
+            "describe_operation",
+            json!({"field": "mediaRenamePreviewBulk"}),
+        )
+        .await,
+    );
+    assert_eq!(described["kind"], "q", "{described}");
+    assert_eq!(described["run_at"], "/graphql", "{described}");
+    assert!(described.get("operations").is_none(), "{described}");
+    let input = &described["arguments"]["input"];
+    assert!(
+        input == "MediaRenamePreviewBulkInput!" || input["type"] == "MediaRenamePreviewBulkInput!",
+        "{described}"
+    );
+    assert!(
+        described["types"]["MediaRenamePreviewBulkInput"]["fields"].is_object(),
+        "{described}"
+    );
+    assert!(described["returns"].is_string(), "{described}");
+
+    // A field a catalog operation selects names that operation instead.
+    let covered = success(
+        "describe_operation",
+        &call(
+            &fixture,
+            &key,
+            "describe_operation",
+            json!({"field": "titleAcquisitionDiagnostics"}),
+        )
+        .await,
+    );
+    assert!(covered.get("run_at").is_none(), "{covered}");
+    assert!(
+        covered["operations"]
+            .as_array()
+            .is_some_and(|rows| rows.contains(&json!(["TitleDecisions", "scryer-troubleshoot"]))),
+        "{covered}"
+    );
+
+    let unknown = call(
+        &fixture,
+        &key,
+        "describe_operation",
+        json!({"field": "mcpFixtureNoField"}),
+    )
+    .await;
+    assert_eq!(
+        tool_error("describe_operation", &unknown)["reason"],
+        HTTP_MCP_FIELD_UNKNOWN
+    );
+    assert!(
+        !unknown.to_string().contains("mcpFixtureNoField"),
+        "{unknown}"
+    );
+
+    // The run tools still take catalog operation names only.
+    let refused = call(
+        &fixture,
+        &key,
+        "run_query",
+        json!({"name": "mediaRenamePreviewBulk"}),
+    )
+    .await;
+    assert_eq!(
+        tool_error("run_query", &refused)["reason"],
+        HTTP_MCP_OPERATION_UNKNOWN
+    );
+
+    // Every root field's description fits one result, and no name is both
+    // a query and a mutation field, so a bare name picks one field.
+    let index = schema_index::built_index().expect("built by the calls above");
+    let mut names = std::collections::HashSet::new();
+    for root in index.roots() {
+        assert!(
+            names.insert(root.name.clone()),
+            "{} is in both roots",
+            root.name
+        );
+        let body = call(
+            &fixture,
+            &key,
+            "describe_operation",
+            json!({"field": root.name}),
+        )
+        .await;
+        let text = body["result"]["content"][0]["text"]
+            .as_str()
+            .expect("one text block");
+        assert!(
+            text.len() <= tools::RESULT_MAX_BYTES,
+            "{} is {} bytes",
+            root.name,
+            text.len()
+        );
+        assert_eq!(success("describe_operation", &body)["field"], root.name);
+    }
+}
+
+#[tokio::test]
 async fn describe_operation_gives_variables_and_the_types_they_use() {
     let fixture = fixture().await;
     let key = fixture.api_key.clone();
@@ -1613,6 +1888,40 @@ async fn describe_operation_gives_variables_and_the_types_they_use() {
     for unexpanded in described["unexpanded"].as_array().into_iter().flatten() {
         let unexpanded = unexpanded.as_str().expect("a type name");
         assert!(described["types"].get(unexpanded).is_none(), "{name}");
+    }
+}
+
+#[tokio::test]
+async fn single_id_operations_point_at_scripting_for_many_ids() {
+    let fixture = fixture().await;
+    let key = fixture.api_key.clone();
+    for (name, ids) in [
+        ("TitleDecisions", json!(["titleId"])),
+        ("TitleMediaAnalysis", json!(["id"])),
+        // A list of ids already acts on many; an optional id filters.
+        ("UpdateTitleTags", Value::Null),
+        ("DownloadQueuePage", Value::Null),
+        ("IndexerRouting", Value::Null),
+    ] {
+        let described = success(
+            "describe_operation",
+            &call(&fixture, &key, "describe_operation", json!({"name": name})).await,
+        );
+        match ids {
+            Value::Null => {
+                assert!(described.get("one_id").is_none(), "{described}");
+                assert!(described.get("at_scale").is_none(), "{described}");
+            }
+            ids => {
+                assert_eq!(described["one_id"], ids, "{described}");
+                assert!(
+                    described["at_scale"]
+                        .as_str()
+                        .is_some_and(|note| note.contains("/graphql")),
+                    "{described}"
+                );
+            }
+        }
     }
 }
 
@@ -1746,8 +2055,73 @@ async fn run_query_serves_catalog_queries_and_refuses_with_codes() {
     assert_eq!(error["max_bytes"], 16);
     assert!(error["result_bytes"].as_u64().is_some_and(|size| size > 16));
     assert!(error.get("applied").is_none());
+    assert!(error.get("paging").is_none(), "Me takes no limit: {body}");
     assert!(result_value("run_query", &body).get("data").is_none());
     assert!(!body.to_string().contains("\"admin\""), "{body}");
+
+    // A refusal names the variables that make the result smaller.
+    let mut request = rpc_request(
+        Some(&key),
+        None,
+        call_tool(
+            "run_query",
+            json!({"name": "FindTitle", "variables": {"query": "fixture"}}),
+        ),
+    );
+    request.extensions_mut().insert(server::ResultCap(16));
+    let (_, _, body) = send(&fixture.router, request).await;
+    let error = tool_error("run_query", &body);
+    assert_eq!(error["reason"], HTTP_MCP_RESULT_TOO_LARGE, "{body}");
+    assert_eq!(error["paging"], json!({"limit": "Int"}), "{body}");
+}
+
+#[tokio::test]
+async fn title_media_analysis_reads_a_titles_stored_file_facts() {
+    use scryer_application::{InsertMediaFileInput, MediaFileRepository as _, MediaFileRole};
+    let fixture = fixture().await;
+    let key = fixture.api_key.clone();
+    let title = within(
+        "create title",
+        fixture
+            .context
+            .titles
+            .create(fixture_title("Fixture Analysis Film")),
+    )
+    .await
+    .expect("create title");
+    let file_id = within(
+        "catalog file",
+        fixture
+            .context
+            .media_files
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: title.id.clone(),
+                file_path: "/data/movies/Fixture Analysis Film (2024)/fixture.mkv".into(),
+                size_bytes: 1,
+                role: MediaFileRole::Primary,
+                ..Default::default()
+            }),
+    )
+    .await
+    .expect("catalog file");
+    let body = call(
+        &fixture,
+        &key,
+        "run_query",
+        json!({"name": "TitleMediaAnalysis", "variables": {"id": title.id}}),
+    )
+    .await;
+    let content = success("run_query", &body);
+    let files = content["title"]["mediaFiles"].as_array().expect("files");
+    assert_eq!(files.len(), 1, "{content}");
+    let file = &files[0];
+    assert_eq!(file["id"], file_id, "{content}");
+    assert!(file["audioStreams"].is_array(), "{content}");
+    for field in ["videoWidth", "videoHeight", "videoCodec", "scanStatus"] {
+        assert!(file.get(field).is_some(), "{field}: {content}");
+    }
+    // One file is a small fraction of the result cap.
+    assert!(content.to_string().len() < 1024, "{content}");
 }
 
 #[tokio::test]
@@ -1895,6 +2269,61 @@ async fn a_lasting_mutation_runs_only_on_a_confirmed_second_call() {
     assert_eq!(
         tool_error("run_mutation", &body)["reason"],
         HTTP_MCP_CONFIRMATION_UNKNOWN,
+        "{body}"
+    );
+}
+
+#[tokio::test]
+async fn a_long_id_list_is_confirmed_by_its_count_and_bound_whole() {
+    let fixture = fixture().await;
+    let key = fixture.api_key.clone();
+    let ids = (0..500)
+        .map(|n| format!("mcp-fixture-title-{n}"))
+        .collect::<Vec<_>>();
+    let variables = json!({"input": {"titleIds": ids, "add": ["mcp-fixture-tag"]}});
+    let body = call(
+        &fixture,
+        &key,
+        "run_mutation",
+        json!({"name": "UpdateTitleTags", "variables": variables}),
+    )
+    .await;
+    let pending = success("run_mutation", &body);
+    let summary = &pending["summary"];
+    assert_eq!(
+        summary["list_counts"],
+        json!({"input.titleIds": 500}),
+        "{body}"
+    );
+    assert_eq!(
+        summary["variables"]["input"]["titleIds"]["count"], 500,
+        "{body}"
+    );
+    assert_eq!(
+        summary["variables"]["input"]["add"],
+        json!(["mcp-fixture-tag"]),
+        "{body}"
+    );
+    assert!(summary.get("variables_bytes").is_none(), "{body}");
+    let token = confirm_token(&body);
+
+    // The token binds every id, not the summary: one id fewer is a
+    // different call.
+    let mut fewer = variables.clone();
+    fewer["input"]["titleIds"]
+        .as_array_mut()
+        .expect("ids")
+        .pop();
+    let body = call(
+        &fixture,
+        &key,
+        "run_mutation",
+        json!({"name": "UpdateTitleTags", "variables": fewer, "confirm_token": token}),
+    )
+    .await;
+    assert_eq!(
+        tool_error("run_mutation", &body)["reason"],
+        HTTP_MCP_CONFIRMATION_MISMATCH,
         "{body}"
     );
 }
@@ -2336,7 +2765,9 @@ struct ArrSourceShape {
 /// Seeds a completed arr warm-up session of `shape` owned by the admin and
 /// returns its id.
 async fn seed_arr_source(fixture: &Fixture, shape: &ArrSourceShape) -> String {
-    use scryer_application::external_import::{ArrDownloadClient, ArrIndexer, ArrRootFolder};
+    use scryer_application::external_import::{
+        ArrDownloadClient, ArrIndexer, ArrRootFolder, ArrSettingValue as Setting,
+    };
     use scryer_application::{
         ExternalImportArrSourceKind, ExternalImportArrSourceWarmupResult,
         ExternalImportMonitorWarmupPhase, ExternalImportMonitorWarmupStatus,
@@ -2371,7 +2802,6 @@ async fn seed_arr_source(fixture: &Fixture, shape: &ArrSourceShape) -> String {
         .collect::<Vec<_>>();
     title_root_paths
         .extend((0..shape.stray_parents).map(|id| format!("/arr-data/loose/shelf-{id:04}")));
-    let field = |value: Value| value;
     let clients = Vec::from_fn(shape.clients, |id| {
         let (implementation, port) = if id.is_multiple_of(2) {
             ("Sabnzbd", 8080)
@@ -2385,11 +2815,11 @@ async fn seed_arr_source(fixture: &Fixture, shape: &ArrSourceShape) -> String {
             fields: [
                 (
                     "host".to_string(),
-                    field(json!(format!("client-{id}.fixture.test"))),
+                    Setting::Text(format!("client-{id}.fixture.test")),
                 ),
-                ("port".to_string(), json!(port)),
-                ("apiKey".to_string(), json!("********")),
-                ("password".to_string(), json!("********")),
+                ("port".to_string(), Setting::Integer(port)),
+                ("apiKey".to_string(), Setting::Text("********".into())),
+                ("password".to_string(), Setting::Text("********".into())),
             ]
             .into_iter()
             .collect(),
@@ -2402,10 +2832,10 @@ async fn seed_arr_source(fixture: &Fixture, shape: &ArrSourceShape) -> String {
         fields: [
             (
                 "baseUrl".to_string(),
-                json!(format!("https://indexer-{id}.fixture.test")),
+                Setting::Text(format!("https://indexer-{id}.fixture.test")),
             ),
-            ("apiPath".to_string(), json!("/api")),
-            ("apiKey".to_string(), json!("********")),
+            ("apiPath".to_string(), Setting::Text("/api".into())),
+            ("apiKey".to_string(), Setting::Text("********".into())),
         ]
         .into_iter()
         .collect(),
@@ -2418,10 +2848,10 @@ async fn seed_arr_source(fixture: &Fixture, shape: &ArrSourceShape) -> String {
             fields: [
                 (
                     "baseUrl".to_string(),
-                    json!(format!("http://prowlarr.fixture.test:9696/{}/", id + 1)),
+                    Setting::Text(format!("http://prowlarr.fixture.test:9696/{}/", id + 1)),
                 ),
-                ("apiPath".to_string(), json!("/api")),
-                ("apiKey".to_string(), json!("********")),
+                ("apiPath".to_string(), Setting::Text("/api".into())),
+                ("apiKey".to_string(), Setting::Text("********".into())),
             ]
             .into_iter()
             .collect(),

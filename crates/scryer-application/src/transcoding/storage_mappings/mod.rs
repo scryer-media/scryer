@@ -28,6 +28,9 @@ pub use path::{AbsolutePath, PathProblem, PathStyle};
 pub const MAX_MAPPINGS_PER_EXECUTOR: usize = 64;
 /// The longest a mapping's path may be, in characters.
 pub const MAX_PATH_CHARS: usize = 4096;
+/// The longest a proof of a mapped source, which reads 2 MiB of it, is
+/// waited for.
+const PROOF_LIMIT: std::time::Duration = std::time::Duration::from_secs(60);
 
 /// One mapping, as stored: both prefixes written in their own style, with no
 /// trailing separator except on a bare root.
@@ -47,26 +50,26 @@ pub struct StorageMappingInput {
 }
 
 fn path_refusal(
-    reason: &'static str,
+    reason: refusal::StorageMappingReason,
     message: String,
     index: usize,
-    side: &'static str,
+    side: refusal::MappingSide,
 ) -> AppError {
     AppError::validation_refused_with_facts(
-        reason,
+        reason.code(),
         message,
         vec![
             RefusalFact::new(refusal::MAPPING_INDEX_FACT, index.to_string()),
-            RefusalFact::new(refusal::SIDE_FACT, side),
+            RefusalFact::new(refusal::SIDE_FACT, side.code()),
         ],
     )
 }
 
-fn checked_path(text: &str, index: usize, side: &'static str) -> AppResult<AbsolutePath> {
+fn checked_path(text: &str, index: usize, side: refusal::MappingSide) -> AppResult<AbsolutePath> {
     let text = text.trim();
     if text.is_empty() {
         return Err(path_refusal(
-            refusal::PATH_REQUIRED,
+            refusal::StorageMappingReason::PathRequired,
             format!("Storage mapping {} needs a {side} path.", index + 1),
             index,
             side,
@@ -74,27 +77,27 @@ fn checked_path(text: &str, index: usize, side: &'static str) -> AppResult<Absol
     }
     if text.chars().count() > MAX_PATH_CHARS {
         return Err(AppError::validation_refused_with_facts(
-            refusal::PATH_TOO_LONG,
+            refusal::StorageMappingReason::PathTooLong.code(),
             format!(
                 "Storage mapping {}'s {side} path is longer than {MAX_PATH_CHARS} characters.",
                 index + 1
             ),
             vec![
                 RefusalFact::new(refusal::MAPPING_INDEX_FACT, index.to_string()),
-                RefusalFact::new(refusal::SIDE_FACT, side),
+                RefusalFact::new(refusal::SIDE_FACT, side.code()),
                 RefusalFact::new(refusal::MAX_PATH_CHARS_FACT, MAX_PATH_CHARS.to_string()),
             ],
         ));
     }
     AbsolutePath::parse(text).map_err(|problem| match problem {
         PathProblem::Empty => path_refusal(
-            refusal::PATH_REQUIRED,
+            refusal::StorageMappingReason::PathRequired,
             format!("Storage mapping {} needs a {side} path.", index + 1),
             index,
             side,
         ),
         PathProblem::NotAbsolute => path_refusal(
-            refusal::PATH_NOT_ABSOLUTE,
+            refusal::StorageMappingReason::PathNotAbsolute,
             format!(
                 "Storage mapping {}'s {side} path must be absolute.",
                 index + 1
@@ -103,7 +106,7 @@ fn checked_path(text: &str, index: usize, side: &'static str) -> AppResult<Absol
             side,
         ),
         PathProblem::Invalid => path_refusal(
-            refusal::PATH_INVALID,
+            refusal::StorageMappingReason::PathInvalid,
             format!(
                 "Storage mapping {}'s {side} path is not a path that can be mapped.",
                 index + 1
@@ -120,7 +123,7 @@ fn checked_path(text: &str, index: usize, side: &'static str) -> AppResult<Absol
 pub fn checked_mappings(inputs: Vec<StorageMappingInput>) -> AppResult<Vec<StorageMapping>> {
     if inputs.len() > MAX_MAPPINGS_PER_EXECUTOR {
         return Err(AppError::validation_refused_with_facts(
-            refusal::TOO_MANY,
+            refusal::StorageMappingReason::TooMany.code(),
             format!("An executor holds at most {MAX_MAPPINGS_PER_EXECUTOR} storage mappings."),
             vec![RefusalFact::new(
                 refusal::MAX_MAPPINGS_FACT,
@@ -131,11 +134,11 @@ pub fn checked_mappings(inputs: Vec<StorageMappingInput>) -> AppResult<Vec<Stora
     let mut seen: Vec<AbsolutePath> = Vec::with_capacity(inputs.len());
     let mut out = Vec::with_capacity(inputs.len());
     for (index, input) in inputs.into_iter().enumerate() {
-        let scryer = checked_path(&input.scryer_prefix, index, refusal::SIDE_SCRYER)?;
-        let host = checked_path(&input.host_prefix, index, refusal::SIDE_HOST)?;
+        let scryer = checked_path(&input.scryer_prefix, index, refusal::MappingSide::Scryer)?;
+        let host = checked_path(&input.host_prefix, index, refusal::MappingSide::Host)?;
         if seen.iter().any(|earlier| earlier.same_as(&scryer)) {
             return Err(AppError::validation_refused_with_facts(
-                refusal::DUPLICATE_SCRYER_PREFIX,
+                refusal::StorageMappingReason::DuplicateScryerPrefix.code(),
                 format!(
                     "Storage mapping {} maps a Scryer path another mapping already maps.",
                     index + 1
@@ -189,19 +192,26 @@ pub enum MappedSourceUnavailable {
     /// No mapping of the executor holds the source, or its path cannot be
     /// written on the executor's side.
     NoMapping,
-    /// Scryer could not open or read the source to take its proof.
+    /// Scryer could not open or read the source to take its proof: the
+    /// failure's kind, `InvalidInput` for something that is not a regular
+    /// file, `Interrupted` for a file that changed while it was read.
     SourceUnreadable(std::io::ErrorKind),
     /// The stored proof's digest is not 64 hex digits.
     ProofMalformed,
 }
 
 impl MappedSourceUnavailable {
-    pub fn code(self) -> &'static str {
+    pub fn reason(self) -> refusal::unavailable::MappedSourceReason {
         match self {
-            Self::NoMapping => refusal::unavailable::NO_MAPPING,
-            Self::SourceUnreadable(_) => refusal::unavailable::SOURCE_UNREADABLE,
-            Self::ProofMalformed => refusal::unavailable::PROOF_MALFORMED,
+            Self::NoMapping => refusal::unavailable::MappedSourceReason::NoMapping,
+            Self::SourceUnreadable(_) => refusal::unavailable::MappedSourceReason::SourceUnreadable,
+            Self::ProofMalformed => refusal::unavailable::MappedSourceReason::ProofMalformed,
         }
+    }
+
+    /// The stable code clients read.
+    pub fn code(self) -> &'static str {
+        self.reason().code()
     }
 }
 
@@ -225,13 +235,19 @@ fn digest_bytes(hex: &str) -> Result<[u8; 32], MappedSourceUnavailable> {
         .map_err(|_| MappedSourceUnavailable::ProofMalformed)
 }
 
-/// Take the content proof of the file at `path`: one open, one metadata read
-/// on the open handle for the size, and the two window reads of
-/// [`scryer_disk::sample_reader`]. Blocking.
-fn take_proof(path: &std::path::Path) -> std::io::Result<ContentSample> {
-    let mut file = crate::disk::Disk::process().open_blocking(path, crate::disk::Open::read())?;
-    let size = file.metadata()?.len();
-    scryer_disk::sample_reader(&mut file, size).map_err(|(_, error)| error)
+/// Take the content proof of the file at `path` through the disk service's
+/// one sampler: one open, a metadata read on the open handle before and
+/// after the two window reads of [`scryer_disk::sample_reader`], and no
+/// probe of the path. Anything but a regular file is refused, and a file
+/// that changed while it was read gives no proof. Blocking.
+fn take_proof(path: &std::path::Path) -> Result<ContentSample, MappedSourceUnavailable> {
+    match crate::disk::Disk::process().take_sample_or_error_blocking(path) {
+        Ok(Some(proof)) => Ok(proof),
+        Ok(None) => Err(MappedSourceUnavailable::SourceUnreadable(
+            std::io::ErrorKind::Interrupted,
+        )),
+        Err(error) => Err(MappedSourceUnavailable::SourceUnreadable(error.kind())),
+    }
 }
 
 /// The mapped source for a pass that reads `scryer_path` on an executor with
@@ -240,7 +256,7 @@ fn take_proof(path: &std::path::Path) -> std::io::Result<ContentSample> {
 /// `stored` is the content proof the catalog already holds for this exact
 /// file, when the caller has one taken with [`scryer_disk::sample_reader`];
 /// it is used as it is and the file is not opened. Otherwise the proof is
-/// taken now, off the async runtime: one open, one metadata read on the open
+/// taken now, off the async runtime: one open, two metadata reads on the open
 /// handle and two reads of at most 1 MiB, with no `stat` or `lstat` of the
 /// path. The executor checks the proof against the file it opens, so a stale
 /// stored proof costs a fallback to the link, not a wrong read.
@@ -259,8 +275,9 @@ pub async fn mapped_source(
             let path = std::path::PathBuf::from(scryer_path);
             tokio::task::spawn_blocking(move || take_proof(&path))
                 .await
-                .map_err(|_| MappedSourceUnavailable::SourceUnreadable(std::io::ErrorKind::Other))?
-                .map_err(|error| MappedSourceUnavailable::SourceUnreadable(error.kind()))?
+                .map_err(|_| {
+                    MappedSourceUnavailable::SourceUnreadable(std::io::ErrorKind::Other)
+                })??
         }
     };
     Ok(MappedSource {
@@ -269,6 +286,19 @@ pub async fn mapped_source(
         sample_bytes: proof.sample_bytes,
         sample_blake3: digest_bytes(&proof.sample_blake3)?,
     })
+}
+
+/// The outcome of [`mapped_source`], waited for at most [`PROOF_LIMIT`]. Past
+/// it the source is read over the link, so a share that hangs holds neither
+/// the dispatcher nor a comparison.
+pub(crate) async fn within_proof_limit(
+    proof: impl Future<Output = Result<MappedSource, MappedSourceUnavailable>>,
+) -> Result<MappedSource, MappedSourceUnavailable> {
+    tokio::time::timeout(PROOF_LIMIT, proof)
+        .await
+        .unwrap_or(Err(MappedSourceUnavailable::SourceUnreadable(
+            std::io::ErrorKind::TimedOut,
+        )))
 }
 
 impl AppUseCase {
@@ -290,7 +320,7 @@ impl AppUseCase {
     }
 
     /// Refuse an executor that does not exist, with its own area's code.
-    async fn require_transcode_executor(&self, executor: &ExecutorRef) -> AppResult<()> {
+    pub(super) async fn require_transcode_executor(&self, executor: &ExecutorRef) -> AppResult<()> {
         match executor {
             ExecutorRef::Worker(id) => {
                 self.services

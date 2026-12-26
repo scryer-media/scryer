@@ -8,6 +8,7 @@ import { FACET_REGISTRY } from "../../lib/facets/registry.ts";
 import type { FacetDefinition } from "../../lib/facets/registry.ts";
 import {
   NO_HIDDEN_FACETS,
+  resolveFacetId,
   visibleFacets,
   type HiddenFacets,
 } from "../../lib/facets/visibility.ts";
@@ -19,6 +20,10 @@ import {
   LIBRARY_PERMISSIONS,
   type PermissionUser,
 } from "../../lib/utils/permissions.ts";
+import {
+  OWN_TITLE_STATE_LABEL_KEY,
+  type OwnRequestState,
+} from "../../lib/utils/own-request-state.ts";
 import type {
   Facet,
   LibraryRecord,
@@ -54,6 +59,8 @@ export type VisibleCatalogResult = {
 
 export type MetadataSearchActionState = {
   isInCatalog: boolean;
+  /** The viewer already asked for it everywhere they could. */
+  isRequested: boolean;
   isUnavailable: boolean;
   opensRequestDialog: boolean;
   disabled: boolean;
@@ -118,10 +125,6 @@ export function toggleGlobalSearchFilterSelection(
   return normalizeGlobalSearchFilterSelection([...selected], availableTabs);
 }
 
-export function catalogFacetFromString(facet: string): Facet {
-  return facet === "MOVIE" ? "MOVIE" : facet === "ANIME" ? "ANIME" : "SERIES";
-}
-
 function filterKeyToFacet(key: GlobalSearchFilterKey): Facet | null {
   return FACET_REGISTRY.some((f) => f.id === key) ? (key as Facet) : null;
 }
@@ -145,35 +148,55 @@ export function buildMetadataSearchActionState({
   isInCatalog,
   canAdd,
   canRequest,
+  ownRequestState = null,
+  requestOnly = false,
   resultName,
   t,
 }: {
   isInCatalog: boolean;
   canAdd: boolean;
   canRequest: boolean;
+  /** How the viewer's own request for the title stands. */
+  ownRequestState?: OwnRequestState | null;
+  /** Says "in library" to a viewer who has no catalog. */
+  requestOnly?: boolean;
   resultName: string;
   t: Translate;
 }): MetadataSearchActionState {
   const opensRequestDialog = !canAdd && canRequest;
-  const isUnavailable = !isInCatalog && !canAdd && !canRequest;
-  const disabled = isInCatalog || isUnavailable;
+  const nothingToOffer = !isInCatalog && !canAdd && !canRequest;
+  const settledRequestState = nothingToOffer ? ownRequestState : null;
+  const isRequested = settledRequestState !== null;
+  const isUnavailable = nothingToOffer && !isRequested;
+  const disabled = isInCatalog || nothingToOffer;
+  const inLibraryLabel = requestOnly
+    ? t(OWN_TITLE_STATE_LABEL_KEY.IN_LIBRARY)
+    : null;
+  const requestedLabel = settledRequestState
+    ? t(OWN_TITLE_STATE_LABEL_KEY[settledRequestState])
+    : null;
   const actionLabel = isInCatalog
-    ? t("search.alreadyCataloged")
-    : isUnavailable
-      ? t("search.unavailable")
-      : opensRequestDialog
-        ? t("search.request")
-        : t("search.configureAdd");
+    ? (inLibraryLabel ?? t("search.alreadyCataloged"))
+    : requestedLabel !== null
+      ? requestedLabel
+      : isUnavailable
+        ? t("search.unavailable")
+        : opensRequestDialog
+          ? t("search.request")
+          : t("search.configureAdd");
   const inlineActionLabel = isInCatalog
-    ? t("search.cataloged")
-    : isUnavailable
-      ? t("search.unavailable")
-      : opensRequestDialog
-        ? t("search.request")
-        : t("search.add");
+    ? (inLibraryLabel ?? t("search.cataloged"))
+    : requestedLabel !== null
+      ? requestedLabel
+      : isUnavailable
+        ? t("search.unavailable")
+        : opensRequestDialog
+          ? t("search.request")
+          : t("search.add");
 
   return {
     isInCatalog,
+    isRequested,
     isUnavailable,
     opensRequestDialog,
     disabled,
@@ -283,7 +306,9 @@ export function buildCatalogSearchSections(
   // A title held by several libraries is one result, not one per library;
   // the card reads the other libraries from `buildCatalogLibraryMembers`.
   for (const title of dedupeCatalogResultsByIdentity(catalogSearchResults)) {
-    buckets[catalogFacetFromString(title.facet)].push(title);
+    // A title of a facet this build does not know belongs to no section.
+    const facet = resolveFacetId(title.facet);
+    if (facet) buckets[facet].push(title);
   }
   if (query) {
     for (const facet of FACET_REGISTRY) {
@@ -311,7 +336,7 @@ function catalogTitleExternalId(
  * listed under each section, since each section offers its own libraries.
  */
 export function catalogTitleIdentityKey(title: TitleRecord): string {
-  const facet = catalogFacetFromString(title.facet);
+  const facet = resolveFacetId(title.facet) ?? title.facet;
   const smgId = catalogTitleExternalId(title, "smg");
   if (smgId) {
     return `${facet}|smg:${smgId}`;
@@ -438,7 +463,7 @@ export function buildCatalogResultPresentation({
  * row already carries the same identity and the fields the add mutation sends,
  * so a title that is in one library can be offered to another without a second
  * metadata lookup. A row known only by its TMDB id (a TMDB-primary series, for
- * one) still counts. Null when the row has no metadata identity at all, since
+ * one) or, for a series, by an AniDB or MyAnimeList id still counts. Null when the row has no metadata identity at all, since
  * nothing could be added or requested from it.
  */
 export function metadataSearchItemFromCatalogTitle(
@@ -460,7 +485,19 @@ export function metadataSearchItemFromCatalogTitle(
           ?.value.trim() ?? null);
   const parsedSmgId = smgId ? Number(smgId) : Number.NaN;
   const parsedTmdbId = tmdbId ? Number(tmdbId) : Number.NaN;
-  if (!smgId && !tvdbId && !Number.isFinite(parsedTmdbId)) {
+  const hasAnimeId =
+    title.facet !== "MOVIE" &&
+    (title.externalIds ?? []).some(
+      (externalId) =>
+        ["anidb", "mal"].includes(externalId.source.trim().toLowerCase()) &&
+        // The kinds an external id can carry, not facets offered to the user.
+        // eslint-disable-next-line no-restricted-syntax
+        ["", "series", "anime"].includes(
+          externalId.kind?.trim().toLowerCase() ?? "",
+        ) &&
+        Number(externalId.value) > 0,
+    );
+  if (!smgId && !tvdbId && !Number.isFinite(parsedTmdbId) && !hasAnimeId) {
     return null;
   }
   return {
