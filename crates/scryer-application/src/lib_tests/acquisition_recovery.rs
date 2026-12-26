@@ -19024,8 +19024,10 @@ async fn single_item_searches_wait_in_line_behind_a_running_search() {
         .await
         .unwrap_err();
     assert_eq!(
-        refused.validation_reason(),
-        Some(crate::error_reasons::acquisition::ANOTHER_SEARCH_RUNNING),
+        refused
+            .validation_reason()
+            .and_then(crate::AcquisitionReason::parse),
+        Some(crate::AcquisitionReason::AnotherSearchRunning),
         "a title-wide search keeps single admission"
     );
 

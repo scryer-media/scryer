@@ -792,7 +792,7 @@ impl AppUseCase {
         let item = self
             .resolve_or_create_wanted_state_row(wanted_item_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::acquisition::WANTED_ITEM_NOT_FOUND, "wanted item not found".to_string()))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::AcquisitionReason::WantedItemNotFound, "wanted item not found".to_string()))?;
         let title = self
             .services
             .catalog
@@ -827,7 +827,7 @@ impl AppUseCase {
         let item = self
             .resolve_or_create_wanted_state_row(wanted_item_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::acquisition::WANTED_ITEM_NOT_FOUND, "wanted item not found".to_string()))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::AcquisitionReason::WantedItemNotFound, "wanted item not found".to_string()))?;
         let title = self
             .services
             .catalog

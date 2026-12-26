@@ -143,15 +143,13 @@ impl ListFailure {
     /// Preserve the typed failure while presenting it through an interactive refusal.
     pub(crate) fn into_app_error(self) -> AppError {
         let reason = match self.class {
-            ListFailureClass::Unauthorized => ListReason::AccountReconnectRequired.code(),
-            ListFailureClass::RateLimited { .. } => {
-                crate::error_reasons::lists::SOURCE_RATE_LIMITED
-            }
-            ListFailureClass::NotFound => ListReason::SourceNotOffered.code(),
-            ListFailureClass::Unavailable => crate::error_reasons::lists::SOURCE_UNAVAILABLE,
-            ListFailureClass::NotInstalled => ListReason::ProviderNotInstalled.code(),
-            ListFailureClass::AccountRequired => ListReason::AccountRequired.code(),
-            ListFailureClass::Failed => crate::error_reasons::lists::SOURCE_FAILED,
+            ListFailureClass::Unauthorized => ListReason::AccountReconnectRequired,
+            ListFailureClass::RateLimited { .. } => ListReason::SourceRateLimited,
+            ListFailureClass::NotFound => ListReason::SourceNotOffered,
+            ListFailureClass::Unavailable => ListReason::SourceUnavailable,
+            ListFailureClass::NotInstalled => ListReason::ProviderNotInstalled,
+            ListFailureClass::AccountRequired => ListReason::AccountRequired,
+            ListFailureClass::Failed => ListReason::SourceFailed,
         };
         AppError::validation_refused(reason, self.message)
     }

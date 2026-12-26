@@ -303,7 +303,7 @@ impl AppUseCase {
                 .acquisition_scope_states
                 .get_acquisition_scope_state_by_id(wid)
                 .await?
-                .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::acquisition::WANTED_ITEM_NOT_FOUND, format!("wanted item {wid}")))?;
+                .ok_or_else(|| AppError::not_found_reason(crate::AcquisitionReason::WantedItemNotFound, format!("wanted item {wid}")))?;
             let library_id = if let Some(library_id) = wanted.library_id.as_deref() {
                 library_id.to_string()
             } else {

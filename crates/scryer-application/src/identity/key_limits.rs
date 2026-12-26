@@ -116,7 +116,7 @@ pub(crate) fn limit_refuses_app(
 /// The refusal for a check a limited key failed because of its limit.
 pub(crate) fn outside_key_permissions() -> AppError {
     AppError::unauthorized_reason(
-        crate::error_reasons::api_keys::OUTSIDE_KEY_PERMISSIONS,
+        crate::ApiKeyReason::OutsideKeyPermissions,
         "This API key was not given permission to perform this action".to_string(),
     )
 }
@@ -138,7 +138,7 @@ impl AppUseCase {
         let permissions = permissions.normalized_for_storage();
         if permissions.app.intersects(never_on_a_key()) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::api_keys::PERMISSION_NOT_OFFERED,
+                crate::ApiKeyReason::PermissionNotOffered,
                 "an API key cannot hold Manage Users or Manage Permissions",
             ));
         }
@@ -158,7 +158,7 @@ impl AppUseCase {
                 .any(|library_id| !known.contains(library_id))
             {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::api_keys::LIBRARY_NOT_FOUND,
+                    crate::ApiKeyReason::LibraryNotFound,
                     "a library named in the key's permissions does not exist",
                 ));
             }
@@ -166,7 +166,7 @@ impl AppUseCase {
         let held = self.authorization_for_actor(owner).await?;
         if !owner_holds(&held, &permissions) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::api_keys::PERMISSION_NOT_HELD,
+                crate::ApiKeyReason::PermissionNotHeld,
                 "an API key can only be given permissions its owner holds",
             ));
         }

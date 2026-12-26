@@ -514,7 +514,7 @@ pub(crate) async fn replace_paired_film_file(
         .await
         .map_err(|error| {
             AppError::validation_refused_with_facts(
-                crate::error_reasons::film_link::RECORD_FAILED,
+                crate::FilmLinkReason::RecordFailed,
                 format!(
                     "the link at {} was made but could not be recorded: {error}",
                     import_path.display()

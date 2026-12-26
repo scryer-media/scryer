@@ -232,7 +232,7 @@ pub struct MemberListPolicy {
 
 fn not_found() -> AppError {
     AppError::not_found_reason(
-        crate::error_reasons::lists::SUBSCRIPTION_NOT_FOUND,
+        ListReason::SubscriptionNotFound,
         "list subscription not found",
     )
 }
@@ -1422,10 +1422,7 @@ impl AppUseCase {
             .await?;
         let exclusions = &self.services.lists.exclusions;
         let exclusion = exclusions.get_by_id(id).await?.ok_or_else(|| {
-            AppError::not_found_reason(
-                crate::error_reasons::lists::EXCLUSION_NOT_FOUND,
-                "list exclusion not found",
-            )
+            AppError::not_found_reason(ListReason::ExclusionNotFound, "list exclusion not found")
         })?;
         // Clearing a fingerprint only costs a full read, so it goes first: a
         // failure leaves the exclusion standing rather than half-removed.
@@ -1538,10 +1535,7 @@ impl AppUseCase {
             .get_by_id(user_id)
             .await?
             .ok_or_else(|| {
-                AppError::not_found_reason(
-                    crate::error_reasons::lists::USER_NOT_FOUND,
-                    "user not found",
-                )
+                AppError::not_found_reason(ListReason::UserNotFound, "user not found")
             })?;
         let stored = self
             .services

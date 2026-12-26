@@ -1380,8 +1380,8 @@ async fn reconcile_terminal_download_cleanup(
     .await;
 
     let client_delete_in_progress = delete_result.as_ref().is_err_and(|error| {
-        error.reason()
-            == Some(crate::error_reasons::acquisition::DOWNLOAD_CLIENT_DELETE_IN_PROGRESS)
+        error.reason().and_then(crate::AcquisitionReason::parse)
+            == Some(crate::AcquisitionReason::DownloadClientDeleteInProgress)
     });
     let outcome = match delete_result {
         Ok(()) => {

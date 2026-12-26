@@ -1545,7 +1545,10 @@ impl AppUseCase {
                 .is_none_or(|id| id.trim().is_empty())
                 || request.wanted_item_id.is_some())
         {
-            return Err(AppError::validation_refused(crate::error_reasons::acquisition::AUTOMATIC_SEARCH_REQUIRES_TITLE_CANNOT_SELECT_WANTED_ITEM, "Automatic search requires a title and cannot select a Wanted item"));
+            return Err(AppError::validation_refused(
+                crate::AcquisitionReason::AutomaticSearchRequiresTitleCannotSelectWantedItem,
+                "Automatic search requires a title and cannot select a Wanted item",
+            ));
         }
         // A search of one item the operator picked waits its turn behind the
         // running search instead of being refused: searches take as long as
@@ -1558,7 +1561,7 @@ impl AppUseCase {
                 .is_some_and(|id| !id.trim().is_empty());
         let another_search_running = || {
             AppError::validation_refused(
-                crate::error_reasons::acquisition::ANOTHER_SEARCH_RUNNING,
+                crate::AcquisitionReason::AnotherSearchRunning,
                 "Another search is running. Wait for it to finish or cancel it before starting this search.",
             )
         };
@@ -1786,10 +1789,16 @@ impl AppUseCase {
             .validate_schema()
             .map_err(|error| AppError::Validation(error.to_string()))?;
         let Some(job_run_id) = receipt.job_run_id.clone() else {
-            return Err(AppError::validation_refused(crate::error_reasons::acquisition::LIFECYCLE_SEARCH_DISPATCH_REQUIRES_PREALLOCATED_JOB_RUN_ID, "lifecycle Search dispatch requires a preallocated job run id"));
+            return Err(AppError::validation_refused(
+                crate::AcquisitionReason::LifecycleSearchDispatchRequiresPreallocatedJobRunId,
+                "lifecycle Search dispatch requires a preallocated job run id",
+            ));
         };
         if receipt.state != scryer_domain::LifecycleActionJobReceiptState::Accepted {
-            return Err(AppError::validation_refused(crate::error_reasons::acquisition::LIFECYCLE_SEARCH_DISPATCH_REQUIRES_ACCEPTED_RECEIPT_INTENT, "lifecycle Search dispatch requires an accepted receipt intent"));
+            return Err(AppError::validation_refused(
+                crate::AcquisitionReason::LifecycleSearchDispatchRequiresAcceptedReceiptIntent,
+                "lifecycle Search dispatch requires an accepted receipt intent",
+            ));
         }
 
         if let Some(existing) = self
@@ -1846,7 +1855,7 @@ impl AppUseCase {
                     return Ok(existing);
                 }
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::acquisition::SEARCH_RUNNING,
+                    crate::AcquisitionReason::SearchRunning,
                     "an acquisition search job is already running",
                 ));
             }
@@ -1859,7 +1868,7 @@ impl AppUseCase {
             .await
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::acquisition::SEARCH_RUNNING,
+                crate::AcquisitionReason::SearchRunning,
                 "an acquisition search job is already running",
             ));
         }
@@ -2012,7 +2021,7 @@ impl AppUseCase {
                         .job_runs
                         .get_job_run(&run.id)
                         .await?
-                        .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::acquisition::RECOVERY_SEARCH_JOB_NOT_FOUND, "recovery search job"))?;
+                        .ok_or_else(|| AppError::not_found_reason(crate::AcquisitionReason::RecoverySearchJobNotFound, "recovery search job"))?;
                     if persisted.status.is_terminal() {
                         return Ok(None);
                     }
@@ -2035,7 +2044,7 @@ impl AppUseCase {
                                 AppError::Repository(format!("invalid saved search: {e}"))
                             })?;
                     if summary["schema_version"].as_u64() != Some(1) {
-                        return Err(AppError::validation_refused(crate::error_reasons::acquisition::SEARCH_VERSION_UNSUPPORTED, "unsupported saved search version"));
+                        return Err(AppError::validation_refused(crate::AcquisitionReason::SearchVersionUnsupported, "unsupported saved search version"));
                     }
                     let saved: SavedRequest =
                         <SavedRequest as serde::Deserialize>::deserialize(&summary["maintenance_action_request"])
@@ -2045,13 +2054,13 @@ impl AppUseCase {
                     let request = AcquisitionSearchRequest {
                         automatic: saved.automatic,
                         wanted_kind: WantedKind::parse(&saved.wanted_kind).ok_or_else(|| {
-                            AppError::validation_refused(crate::error_reasons::acquisition::WANTED_KIND_INVALID, "invalid saved wanted kind")
+                            AppError::validation_refused(crate::AcquisitionReason::WantedKindInvalid, "invalid saved wanted kind")
                         })?,
                         facet: saved
                             .facet
                             .map(|facet| {
                                 MediaFacet::parse(&facet).ok_or_else(|| {
-                                    AppError::validation_refused(crate::error_reasons::acquisition::SEARCH_FACET_INVALID, "invalid saved search facet")
+                                    AppError::validation_refused(crate::AcquisitionReason::SearchFacetInvalid, "invalid saved search facet")
                                 })
                             })
                             .transpose()?,
@@ -2078,7 +2087,7 @@ impl AppUseCase {
                         crate::WorkOwner::Scryer
                     } else {
                         let actor_id = persisted.actor_user_id.as_deref().ok_or_else(|| {
-                            AppError::validation_refused(crate::error_reasons::acquisition::SEARCH_ACTOR_UNAVAILABLE, "search actor is unavailable")
+                            AppError::validation_refused(crate::AcquisitionReason::SearchActorUnavailable, "search actor is unavailable")
                         })?;
                         // A search an API key queued keeps that key's limit.
                         let stored_limit = summary
@@ -2090,10 +2099,10 @@ impl AppUseCase {
                         crate::WorkOwner::from_stored_user_id(Some(actor_id)).with_limit(stored_limit)
                     };
                     let actor = app.caller_for_work(&owner).await?.ok_or_else(|| {
-                        AppError::validation_refused(crate::error_reasons::acquisition::SEARCH_ACTOR_NO_LONGER_EXISTS, "search actor no longer exists")
+                        AppError::validation_refused(crate::AcquisitionReason::SearchActorNoLongerExists, "search actor no longer exists")
                     })?;
                     if !owner.is_scryer() && !actor.login_status().is_enabled() {
-                        return Err(AppError::unauthorized_reason(crate::error_reasons::acquisition::SEARCH_ACTOR_DISABLED, "search actor is disabled"));
+                        return Err(AppError::unauthorized_reason(crate::AcquisitionReason::SearchActorDisabled, "search actor is disabled"));
                     }
                     app.authorize_acquisition_search(&actor, &request).await?;
                     let scopes = app
@@ -2297,7 +2306,7 @@ impl AppUseCase {
                 .filter(|id| !id.trim().is_empty())
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::acquisition::AUTOMATIC_SEARCH_REQUIRES_TITLE,
+                        crate::AcquisitionReason::AutomaticSearchRequiresTitle,
                         "Automatic search requires a title",
                     )
                 })?;
@@ -2309,7 +2318,7 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::acquisition::TITLE_NO_LONGER_EXISTS_NOT_FOUND,
+                        crate::AcquisitionReason::TitleNoLongerExistsNotFound,
                         "The selected title no longer exists",
                     )
                 })?;
@@ -2321,7 +2330,7 @@ impl AppUseCase {
             .await?;
             if self.location_owned_title_ids().await?.contains(title_id) {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::acquisition::TITLE_BEING_MOVED_SEARCH_UNAVAILABLE,
+                    crate::AcquisitionReason::TitleBeingMovedSearchUnavailable,
                     "This title is being moved. Search is available when the move finishes.",
                 ));
             }
@@ -2338,7 +2347,7 @@ impl AppUseCase {
                     })
                 {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::acquisition::SELECTED_SEASON_NO_LONGER_MATCHES_TITLE,
+                        crate::AcquisitionReason::SelectedSeasonNoLongerMatchesTitle,
                         "The selected season no longer matches this title. Refresh the title and try again.",
                     ));
                 }
@@ -2399,7 +2408,7 @@ impl AppUseCase {
                 .collect();
             if scopes.is_empty() && skipped > 0 {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::acquisition::MATCHING_EPISODES_PAUSED_ALREADY_DOWNLOADING,
+                    crate::AcquisitionReason::MatchingEpisodesPausedAlreadyDownloading,
                     "The matching episodes are paused or already downloading. Resume paused acquisition or wait for the download to finish.",
                 ));
             }
@@ -2421,7 +2430,7 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::acquisition::SCOPE_NOT_FOUND,
+                        crate::AcquisitionReason::ScopeNotFound,
                         format!("no acquisition scope for '{identifier}'"),
                     )
                 })?;
@@ -2434,7 +2443,7 @@ impl AppUseCase {
                 .is_some_and(|requested| !requested.is_empty() && requested != title_id)
             {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::acquisition::WANTED_ITEM_OTHER_TITLE,
+                    crate::AcquisitionReason::WantedItemOtherTitle,
                     "That wanted item belongs to another title.",
                 ));
             }
@@ -2460,7 +2469,7 @@ impl AppUseCase {
                     .await?
                     .ok_or_else(|| {
                         AppError::not_found_reason(
-                            crate::error_reasons::acquisition::TITLE_NO_LONGER_EXISTS_NOT_FOUND,
+                            crate::AcquisitionReason::TitleNoLongerExistsNotFound,
                             "This title no longer exists.",
                         )
                     })?;
