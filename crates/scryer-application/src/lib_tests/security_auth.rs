@@ -2411,8 +2411,7 @@ async fn discoverable_passkey_start_does_not_enumerate_disabled_or_unknown_users
 
 #[tokio::test]
 async fn passkey_client_data_past_its_bounds_or_not_utf8_is_refused_with_the_registration_reason() {
-    use base64::Engine as _;
-    use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+    use base64_simd::URL_SAFE_NO_PAD;
 
     let users = Arc::new(MockUserRepo::default());
     let mut user = test_user_with_app_permissions("passkey_bounds", AppPermissionMask::NONE);
@@ -2463,7 +2462,7 @@ async fn passkey_client_data_past_its_bounds_or_not_utf8_is_refused_with_the_reg
             "type": "public-key",
             "response": {
                 "attestationObject": "",
-                "clientDataJSON": URL_SAFE_NO_PAD.encode(client_data),
+                "clientDataJSON": URL_SAFE_NO_PAD.encode_to_string(client_data),
             },
         });
 
@@ -2815,7 +2814,6 @@ fn bind_change(host: Option<&str>, reset: bool) -> UpdateServiceSettings {
 
 #[tokio::test]
 async fn a_saved_listening_host_asks_for_a_restart_until_it_matches_startup() {
-    use crate::error_reasons::network;
     let (app, admin) = public_url_app(
         Some(crate::PasskeyEnrollmentCounts::default()),
         crate::public_url::PasskeyRelyingPartySource::PublicUrl,
@@ -2847,22 +2845,28 @@ async fn a_saved_listening_host_asks_for_a_restart_until_it_matches_startup() {
     for (change, reason) in [
         (
             bind_change(Some("media.home"), false),
-            network::BIND_HOST_INVALID,
+            crate::NetworkReason::BindHostInvalid,
         ),
         (
             bind_change(Some("0.0.0.0:9000"), false),
-            network::BIND_HOST_INVALID,
+            crate::NetworkReason::BindHostInvalid,
         ),
         (
             bind_change(Some("0.0.0.0"), true),
-            network::BIND_SAVE_AND_RESET,
+            crate::NetworkReason::BindSaveAndReset,
         ),
     ] {
         let error = app
             .update_service_settings(&admin, change)
             .await
             .expect_err("refused");
-        assert_eq!(error.validation_reason(), Some(reason), "{error}");
+        assert_eq!(
+            error
+                .validation_reason()
+                .and_then(crate::NetworkReason::parse),
+            Some(reason),
+            "{error}"
+        );
     }
 
     let error = app
@@ -2870,15 +2874,16 @@ async fn a_saved_listening_host_asks_for_a_restart_until_it_matches_startup() {
         .await
         .expect_err("nothing is pending");
     assert_eq!(
-        error.validation_reason(),
-        Some(network::RESTART_NOT_REQUIRED),
+        error
+            .validation_reason()
+            .and_then(crate::NetworkReason::parse),
+        Some(crate::NetworkReason::RestartNotRequired),
         "{error}"
     );
 }
 
 #[tokio::test]
 async fn a_listening_address_pinned_by_the_environment_is_read_only() {
-    use crate::error_reasons::network;
     let (app, admin) = public_url_app(
         Some(crate::PasskeyEnrollmentCounts::default()),
         crate::public_url::PasskeyRelyingPartySource::PublicUrl,
@@ -2893,8 +2898,10 @@ async fn a_listening_address_pinned_by_the_environment_is_read_only() {
             .await
             .expect_err("pinned");
         assert_eq!(
-            error.validation_reason(),
-            Some(network::BIND_ENV_PINNED),
+            error
+                .validation_reason()
+                .and_then(crate::NetworkReason::parse),
+            Some(crate::NetworkReason::BindEnvPinned),
             "{error}"
         );
     }

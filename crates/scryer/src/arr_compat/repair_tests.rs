@@ -746,8 +746,8 @@ async fn arr_compat_commands_respect_scope_permission_and_disabled_facets() {
             .await
             .unwrap_err();
         assert_eq!(
-            refused.reason(),
-            Some(scryer_application::error_reasons::authorization::LIBRARY_ACCESS_DENIED)
+            scryer_application::AuthorizationReason::of(&refused),
+            Some(scryer_application::AuthorizationReason::LibraryAccessDenied)
         );
         let response = super::arr_error(refused);
         assert_eq!(response.status(), StatusCode::FORBIDDEN);

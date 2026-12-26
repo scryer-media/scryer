@@ -1706,38 +1706,47 @@ fn indexer_search_plugin_error(error: PluginError, context: &str) -> AppError {
 }
 
 fn local_monthly_quota_error(error: &PluginError) -> Option<AppError> {
-    use scryer_application::error_reasons::{
-        indexer_daily_quota as daily, indexer_monthly_quota as reason,
+    use IndexerUsageLimitReason::{Daily, Monthly};
+    use scryer_application::{
+        IndexerDailyQuotaReason, IndexerMonthlyQuotaReason, IndexerUsageLimitReason,
     };
 
-    match error.code.as_str() {
-        reason::REQUEST_LIMIT_REACHED => Some(AppError::validation_refused(
-            reason::REQUEST_LIMIT_REACHED,
-            "This indexer's locally configured monthly request limit has been reached.",
-        )),
-        reason::GRAB_LIMIT_REACHED => Some(AppError::validation_refused(
-            reason::GRAB_LIMIT_REACHED,
+    let reason = IndexerUsageLimitReason::parse(error.code.as_str())?;
+    match reason {
+        Monthly(IndexerMonthlyQuotaReason::RequestLimitReached) => {
+            Some(AppError::validation_refused(
+                reason,
+                "This indexer's locally configured monthly request limit has been reached.",
+            ))
+        }
+        Monthly(IndexerMonthlyQuotaReason::GrabLimitReached) => Some(AppError::validation_refused(
+            reason,
             "This indexer's locally configured monthly grab limit has been reached.",
         )),
-        reason::ACCOUNTING_UNAVAILABLE => Some(AppError::temporary_unavailable_reason(
-            reason::ACCOUNTING_UNAVAILABLE,
-            "Monthly indexer usage could not be durably checked; the request was refused.",
-            None,
-        )),
-        daily::REQUEST_LIMIT_REACHED => Some(AppError::validation_refused(
-            daily::REQUEST_LIMIT_REACHED,
+        Monthly(IndexerMonthlyQuotaReason::AccountingUnavailable) => {
+            Some(AppError::temporary_unavailable_reason(
+                reason,
+                "Monthly indexer usage could not be durably checked; the request was refused.",
+                None,
+            ))
+        }
+        Daily(IndexerDailyQuotaReason::RequestLimitReached) => Some(AppError::validation_refused(
+            reason,
             "This indexer's locally configured daily request limit has been reached.",
         )),
-        daily::GRAB_LIMIT_REACHED => Some(AppError::validation_refused(
-            daily::GRAB_LIMIT_REACHED,
+        Daily(IndexerDailyQuotaReason::GrabLimitReached) => Some(AppError::validation_refused(
+            reason,
             "This indexer's locally configured daily grab limit has been reached.",
         )),
-        daily::ACCOUNTING_UNAVAILABLE => Some(AppError::temporary_unavailable_reason(
-            daily::ACCOUNTING_UNAVAILABLE,
-            "Daily indexer usage could not be durably checked; the request was refused.",
-            None,
-        )),
-        _ => None,
+        Daily(IndexerDailyQuotaReason::AccountingUnavailable) => {
+            Some(AppError::temporary_unavailable_reason(
+                reason,
+                "Daily indexer usage could not be durably checked; the request was refused.",
+                None,
+            ))
+        }
+        Monthly(IndexerMonthlyQuotaReason::ConfigurationInvalid)
+        | Daily(IndexerDailyQuotaReason::ConfigurationInvalid) => None,
     }
 }
 
@@ -2206,7 +2215,7 @@ fn build_search_context(
 fn refuse_recent_paging_with_rss_catch_up(request: &PluginSearchRequest) -> AppResult<()> {
     if request.recent_paging && request.rss_catch_up.is_some() {
         return Err(AppError::validation_refused(
-            scryer_application::error_reasons::raw_search::RECENT_PAGING_WITH_RSS_CATCH_UP,
+            scryer_application::RawSearchReason::RecentPagingWithRssCatchUp,
             "A plugin search cannot combine recent paging with an RSS catch-up marker",
         ));
     }
@@ -3696,7 +3705,7 @@ mod tests {
     fn local_monthly_quota_plugin_code_remains_a_local_refusal() {
         let error = PluginError {
             code: PluginErrorCode::from(
-                scryer_application::error_reasons::indexer_monthly_quota::REQUEST_LIMIT_REACHED,
+                scryer_application::IndexerMonthlyQuotaReason::RequestLimitReached.code(),
             ),
             public_message: "monthly limit reached".to_string(),
             debug_message: None,
@@ -3706,8 +3715,8 @@ mod tests {
         let mapped = local_monthly_quota_error(&error).expect("known local quota code");
 
         assert_eq!(
-            mapped.reason(),
-            Some(scryer_application::error_reasons::indexer_monthly_quota::REQUEST_LIMIT_REACHED)
+            scryer_application::IndexerMonthlyQuotaReason::of(&mapped),
+            Some(scryer_application::IndexerMonthlyQuotaReason::RequestLimitReached)
         );
         assert!(
             mapped.plugin_failure().is_none(),
@@ -3717,21 +3726,23 @@ mod tests {
 
     #[test]
     fn local_daily_quota_plugin_codes_remain_local_refusals() {
-        use scryer_application::error_reasons::indexer_daily_quota as daily;
         for code in [
-            daily::REQUEST_LIMIT_REACHED,
-            daily::GRAB_LIMIT_REACHED,
-            daily::ACCOUNTING_UNAVAILABLE,
+            scryer_application::IndexerDailyQuotaReason::RequestLimitReached,
+            scryer_application::IndexerDailyQuotaReason::GrabLimitReached,
+            scryer_application::IndexerDailyQuotaReason::AccountingUnavailable,
         ] {
             let error = PluginError {
-                code: PluginErrorCode::from(code),
+                code: PluginErrorCode::from(code.code()),
                 public_message: "daily limit reached".to_string(),
                 debug_message: None,
                 retry_after_seconds: None,
                 details: None,
             };
             let mapped = local_monthly_quota_error(&error).expect("known local quota code");
-            assert_eq!(mapped.reason(), Some(code));
+            assert_eq!(
+                scryer_application::IndexerDailyQuotaReason::of(&mapped),
+                Some(code)
+            );
             assert!(mapped.is_indexer_monthly_limit_refusal(), "{code}");
             assert!(mapped.plugin_failure().is_none(), "{code}");
         }
@@ -4353,8 +4364,9 @@ mod tests {
         assert_eq!(
             refuse_recent_paging_with_rss_catch_up(&both)
                 .expect_err("the combination is refused")
-                .validation_reason(),
-            Some(scryer_application::error_reasons::raw_search::RECENT_PAGING_WITH_RSS_CATCH_UP)
+                .validation_reason()
+                .and_then(scryer_application::RawSearchReason::parse),
+            Some(scryer_application::RawSearchReason::RecentPagingWithRssCatchUp)
         );
         for alone in [
             PluginSearchRequest {
@@ -4389,8 +4401,10 @@ mod tests {
             .err()
             .expect("the combination never reaches the plugin");
         assert_eq!(
-            error.validation_reason(),
-            Some(scryer_application::error_reasons::raw_search::RECENT_PAGING_WITH_RSS_CATCH_UP)
+            error
+                .validation_reason()
+                .and_then(scryer_application::RawSearchReason::parse),
+            Some(scryer_application::RawSearchReason::RecentPagingWithRssCatchUp)
         );
     }
 

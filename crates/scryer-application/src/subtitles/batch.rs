@@ -56,7 +56,7 @@ impl BatchAccess {
             Ok(())
         } else {
             Err(AppError::unauthorized_reason(
-                crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
+                crate::AuthorizationReason::LibraryAccessDenied,
                 "You do not have access to this library".to_string(),
             ))
         }
@@ -299,7 +299,7 @@ impl AppUseCase {
             .into_ids();
         if libraries.is_empty() {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
+                crate::AuthorizationReason::LibraryAccessDenied,
                 "You cannot manage subtitles in these libraries",
             ));
         }

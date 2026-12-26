@@ -19,6 +19,7 @@ mod trash_size_parity_tests;
 #[cfg(test)]
 pub(crate) mod pack_test_support;
 pub(crate) mod profile;
+pub(crate) mod refusal;
 pub mod release_dedup;
 pub(crate) mod release_group_db;
 pub(crate) mod release_listing;

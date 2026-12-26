@@ -24,7 +24,7 @@ impl AppUseCase {
             .contains(&protocol)
         {
             return Err(AppError::unauthorized_reason(
-                reasons::PROTOCOL_FORBIDDEN,
+                crate::IndexerClientReason::ProtocolForbidden,
                 "This protocol is not enabled for the indexer client",
             ));
         }
@@ -35,7 +35,7 @@ impl AppUseCase {
             .available()
             .ok_or_else(|| {
                 AppError::temporary_unavailable_reason(
-                    reasons::UNAVAILABLE,
+                    crate::IndexerClientReason::Unavailable,
                     "Indexer providers are unavailable",
                     None,
                 )

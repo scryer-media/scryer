@@ -72,7 +72,7 @@ impl WeaverLinkReason {
         Self::Failed,
     ];
 
-    pub fn code(self) -> &'static str {
+    pub const fn code(self) -> &'static str {
         match self {
             Self::NotAvailable => "WEAVER_LINK_NOT_AVAILABLE",
             Self::Unreachable => "WEAVER_LINK_UNREACHABLE",

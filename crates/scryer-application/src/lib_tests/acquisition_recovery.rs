@@ -992,7 +992,7 @@ async fn an_upgrade_waits_while_the_queued_movie_download_is_live() {
         PendingGrabOutcome::QueueCovered { queued_release, reason, .. }
             if queued_release == "Lantern.Quay.2024.720p.WEB-DL-GRP"
                 && reason.reason_code()
-                    == Some(crate::error_reasons::admission::QUEUED_ITEM_BLOCKS_UPGRADE),
+                    == Some(crate::GrabAdmissionReason::QueuedItemBlocksUpgrade),
         "admission refuses the upgrade with the coded queue reason: {outcome:?}"
     );
     assert!(client.submitted_release_titles.lock().await.is_empty());
@@ -7755,8 +7755,6 @@ async fn a_capped_walk_search_scores_a_round_from_every_indexer() {
 
 #[tokio::test]
 async fn scoring_without_a_torrent_client_tallies_dropped_torrents_per_indexer() {
-    use crate::error_reasons::release_search as reasons;
-
     // The fixture's only enabled download client is an NZBGet instance, so
     // every torrent release is unroutable while NZB releases stay.
     let (app, title, _) = seed_recent_failed_season_pack_fixture().await;
@@ -7825,11 +7823,17 @@ async fn scoring_without_a_torrent_client_tallies_dropped_torrents_per_indexer()
         HashMap::from([
             (
                 "indexer-a".to_string(),
-                std::collections::BTreeMap::from([(reasons::NO_TORRENT_CLIENT, 1)]),
+                std::collections::BTreeMap::from([(
+                    crate::ReleaseSearchReason::NoTorrentClient,
+                    1
+                )]),
             ),
             (
                 "indexer-b".to_string(),
-                std::collections::BTreeMap::from([(reasons::NO_TORRENT_CLIENT, 2)]),
+                std::collections::BTreeMap::from([(
+                    crate::ReleaseSearchReason::NoTorrentClient,
+                    2
+                )]),
             ),
         ]),
         "only torrents are dropped, counted per indexer under the missing capability"
@@ -7852,8 +7856,6 @@ async fn scoring_without_a_torrent_client_tallies_dropped_torrents_per_indexer()
 
 #[tokio::test]
 async fn scoring_reports_an_unavailable_client_plugin_instead_of_a_missing_client() {
-    use crate::error_reasons::release_search as reasons;
-
     // NZBGet is the fixture's only usable client. An enabled client whose
     // plugin is not loaded must not read as "no torrent client configured".
     let (app, title, _) = seed_recent_failed_season_pack_fixture().await;
@@ -7928,7 +7930,10 @@ async fn scoring_reports_an_unavailable_client_plugin_instead_of_a_missing_clien
         batch.unroutable_by_indexer,
         HashMap::from([(
             "indexer-a".to_string(),
-            std::collections::BTreeMap::from([(reasons::TORRENT_CLIENT_PLUGIN_UNAVAILABLE, 1)]),
+            std::collections::BTreeMap::from([(
+                crate::ReleaseSearchReason::TorrentClientPluginUnavailable,
+                1
+            )]),
         )]),
         "the torrent is counted under the plugin-unavailable code"
     );
@@ -16503,11 +16508,17 @@ fn download_submit_retryability_is_decided_by_type_not_text() {
     // A monthly indexer limit is its own class: never "client unavailable",
     // never source-gone or ambiguous, and it keeps its code through the
     // downgrade helper. Only the three admission codes belong to it.
-    use crate::error_reasons::indexer_monthly_quota as quota;
     for refusal in [
-        AppError::validation_refused(quota::REQUEST_LIMIT_REACHED, "any wording"),
-        AppError::validation_refused(quota::GRAB_LIMIT_REACHED, ""),
-        AppError::temporary_unavailable_reason(quota::ACCOUNTING_UNAVAILABLE, "any wording", None),
+        AppError::validation_refused(
+            crate::IndexerMonthlyQuotaReason::RequestLimitReached,
+            "any wording",
+        ),
+        AppError::validation_refused(crate::IndexerMonthlyQuotaReason::GrabLimitReached, ""),
+        AppError::temporary_unavailable_reason(
+            crate::IndexerMonthlyQuotaReason::AccountingUnavailable,
+            "any wording",
+            None,
+        ),
     ] {
         let reason = refusal.reason();
         assert!(refusal.is_indexer_monthly_limit_refusal(), "{reason:?}");
@@ -16522,11 +16533,24 @@ fn download_submit_retryability_is_decided_by_type_not_text() {
         assert!(downgraded.is_indexer_monthly_limit_refusal(), "{reason:?}");
     }
     for other in [
-        AppError::validation_refused(quota::CONFIGURATION_INVALID, "out of range"),
-        AppError::Validation(quota::GRAB_LIMIT_REACHED.into()),
-        AppError::Repository(quota::REQUEST_LIMIT_REACHED.into()),
+        AppError::validation_refused(
+            crate::IndexerMonthlyQuotaReason::ConfigurationInvalid,
+            "out of range",
+        ),
+        AppError::Validation(
+            crate::IndexerMonthlyQuotaReason::GrabLimitReached
+                .code()
+                .into(),
+        ),
+        AppError::Repository(
+            crate::IndexerMonthlyQuotaReason::RequestLimitReached
+                .code()
+                .into(),
+        ),
         AppError::temporary_unavailable("indexer monthly limit reached", None),
-        AppError::download_submit_unavailable(quota::GRAB_LIMIT_REACHED),
+        AppError::download_submit_unavailable(
+            crate::IndexerMonthlyQuotaReason::GrabLimitReached.code(),
+        ),
     ] {
         assert!(!other.is_indexer_monthly_limit_refusal(), "{other:?}");
     }

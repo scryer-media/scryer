@@ -275,7 +275,7 @@ impl Fixture {
             .stalled
             .expect("the queue explains the download");
         assert_eq!(
-            stalled.code(),
+            stalled.code().code(),
             "DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT",
             "{what}"
         );

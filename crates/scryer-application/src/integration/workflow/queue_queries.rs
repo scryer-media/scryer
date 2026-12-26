@@ -915,7 +915,7 @@ async fn find_submission_for_queue_item_by_download_id(
             Err(error) => {
                 tracing::warn!(
                     error = %error,
-                    reason_code = crate::error_reasons::download_origin::LOOKUP_FAILED,
+                    reason_code = crate::DownloadOriginReason::LookupFailed.code(),
                     client_id = %client_id,
                     client_type = %client_type,
                     "failed to load download submission by download id for queue enrichment"

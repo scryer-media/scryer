@@ -11,6 +11,7 @@ mod engine;
 pub mod manifest;
 pub mod msi_source;
 mod product;
+pub(crate) mod refusal;
 mod restart;
 mod shared;
 

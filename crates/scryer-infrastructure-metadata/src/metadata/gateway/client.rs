@@ -1910,7 +1910,7 @@ impl MetadataGatewayClient {
         }
         if skew == Some(true) {
             return Err(AppError::validation_refused(
-                scryer_application::error_reasons::metadata_gateway::CLOCK_SKEW,
+                scryer_application::MetadataGatewayReason::ClockSkew,
                 "The system clock differs from the metadata gateway by more than five minutes. Synchronize the system clock and restart Scryer.",
             ));
         }
@@ -3379,8 +3379,8 @@ mod tests {
         .expect("graphql error");
         let classified = super::classify_graphql_error(&error).expect("queue full is classified");
         assert_eq!(
-            classified.reason(),
-            Some(scryer_application::error_reasons::metadata_gateway::QUEUE_FULL)
+            scryer_application::MetadataGatewayReason::of(&classified),
+            Some(scryer_application::MetadataGatewayReason::QueueFull)
         );
         match classified {
             AppError::TemporaryUnavailable { retry_after, .. } => {
@@ -7354,7 +7354,7 @@ fn classify_graphql_error(error: &GraphqlError) -> Option<AppError> {
                 .filter(|seconds| *seconds > 0)
                 .map(Duration::from_secs);
             Some(AppError::temporary_unavailable_reason(
-                scryer_application::error_reasons::metadata_gateway::QUEUE_FULL,
+                scryer_application::MetadataGatewayReason::QueueFull,
                 error.message.clone(),
                 retry_after,
             ))

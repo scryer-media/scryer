@@ -1840,8 +1840,8 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
 #[derive(Clone, Copy, Debug)]
 pub struct BackupHydrationDerivedTable {
     pub table: &'static str,
-    /// Facets whose hydration populates the table.
-    pub facets: &'static [scryer_domain::MediaFacet],
+    /// Facets whose hydration populates the table; `None` is every facet.
+    pub facets: Option<&'static [scryer_domain::MediaFacet]>,
 }
 
 /// `ResetOnRestore` tables that nothing but title metadata hydration rebuilds.
@@ -1860,16 +1860,12 @@ pub struct BackupHydrationDerivedTable {
 pub const BACKUP_RESTORE_HYDRATION_DERIVED_TABLES: &[BackupHydrationDerivedTable] = &[
     BackupHydrationDerivedTable {
         table: "title_anime_numbering_bridges",
-        facets: &[scryer_domain::MediaFacet::Anime],
+        facets: Some(&[scryer_domain::MediaFacet::Anime]),
     },
     // The artwork picker reads only the stored catalog.
     BackupHydrationDerivedTable {
         table: "title_artworks",
-        facets: &[
-            scryer_domain::MediaFacet::Movie,
-            scryer_domain::MediaFacet::Series,
-            scryer_domain::MediaFacet::Anime,
-        ],
+        facets: None,
     },
 ];
 
@@ -1878,7 +1874,7 @@ pub const BACKUP_RESTORE_HYDRATION_DERIVED_TABLES: &[BackupHydrationDerivedTable
 pub fn restore_resets_hydration_derived_state(facet: &scryer_domain::MediaFacet) -> bool {
     BACKUP_RESTORE_HYDRATION_DERIVED_TABLES
         .iter()
-        .any(|entry| entry.facets.contains(facet))
+        .any(|entry| entry.facets.is_none_or(|facets| facets.contains(facet)))
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -3093,7 +3089,11 @@ mod tests {
                 "{}",
                 entry.table
             );
-            assert!(!entry.facets.is_empty(), "{}", entry.table);
+            assert!(
+                entry.facets.is_none_or(|facets| !facets.is_empty()),
+                "{}",
+                entry.table
+            );
         }
     }
 

@@ -1587,7 +1587,7 @@ async fn arming_any_rule_requires_system_settings_authority() {
         assert_matches!(
             &refused,
             AppError::UnauthorizedReason { reason, .. }
-                if *reason == crate::error_reasons::authorization::ACTION_PERMISSION_DENIED,
+                if *reason == crate::AuthorizationReason::ActionPermissionDenied.code(),
             "{refused:?}"
         );
     }

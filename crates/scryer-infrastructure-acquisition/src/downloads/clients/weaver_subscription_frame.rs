@@ -2,21 +2,24 @@
 //!
 //! Only a `next` frame for a subscription this client opened has its
 //! `payload.data` decoded, into the typed payload its root field names
-//! (`queueSnapshots`, `queueEvents`, `torrentRowUpdates`). An `error` frame's
-//! payload is kept as JSON for the log line only. Every other frame skips its
-//! payload unread, so a payload this client never acts on cannot fail the
-//! frame. The order of the frame's keys does not change the result.
+//! (`queueSnapshots`, `queueEvents`, `torrentRowUpdates`), and the codes of
+//! its `payload.errors` read beside it. An `error` frame's payload gives its
+//! codes the same way and is otherwise kept as JSON for the log line only.
+//! Every other frame skips its payload unread, so a payload this client never
+//! acts on cannot fail the frame. The order of the frame's keys does not
+//! change the result.
 
 use std::fmt;
 
 use serde::Deserialize;
-use serde::de::{Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
+use serde::de::{Deserializer, Error as _, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde_json::Value;
 
 use super::{
     QueueEventPayload, QueueSnapshotPayload, TORRENT_ROWS_SUBSCRIPTION_ID, TorrentRowUpdatePayload,
+    WeaverErrorCode,
 };
-use scryer_codec::json::lenient::{Scalar, Str};
+use scryer_codec::json::lenient::{List, Object, Scalar, Str, Text};
 
 /// The frame's `type`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -67,6 +70,41 @@ impl SubscriptionId {
     }
 }
 
+scryer_codec::lenient_object! {
+    /// One GraphQL error in a frame, as far as this client reads it.
+    #[derive(Debug)]
+    struct FrameError (exact) {
+        extensions: Object<FrameErrorExtensions> = "extensions",
+    }
+}
+
+scryer_codec::lenient_object! {
+    #[derive(Debug)]
+    struct FrameErrorExtensions (exact) {
+        code: Text = "code",
+    }
+}
+
+/// The codes of a list of GraphQL errors, in order. An error without a code,
+/// or of another shape, reads as [`WeaverErrorCode::Other`]; a value that is
+/// not a list has none.
+#[derive(Debug, Default)]
+pub(super) struct ErrorCodes(Vec<WeaverErrorCode>);
+
+impl<'de> Deserialize<'de> for ErrorCodes {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let errors = List::<Object<FrameError>>::deserialize(deserializer)?.into_inner();
+        Ok(Self(
+            errors
+                .into_iter()
+                .map(|Object(error)| {
+                    WeaverErrorCode::from_extension(error.extensions.0.code.as_deref())
+                })
+                .collect(),
+        ))
+    }
+}
+
 /// `payload.data` of a `next` frame. Each field is present when the data
 /// carried that root field.
 #[derive(Debug, Default)]
@@ -92,7 +130,8 @@ impl<'de> Deserialize<'de> for FrameData {
                 while let Some(key) = map.next_key::<Str<'de>>()? {
                     match key.0.as_ref() {
                         "queueSnapshots" => data.queue_snapshots = Some(map.next_value()?),
-                        "queueEvents" => data.queue_events = Some(map.next_value()?),
+                        // Null beside `errors`; the errors say why.
+                        "queueEvents" => data.queue_events = map.next_value()?,
                         "torrentRowUpdates" => data.torrent_row_updates = Some(map.next_value()?),
                         _ => {
                             map.next_value::<IgnoredAny>()?;
@@ -110,9 +149,10 @@ impl<'de> Deserialize<'de> for FrameData {
 /// How a frame's `payload` is read, from the frame's type and id.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum PayloadRole {
-    /// A `next` frame for a subscription this client opened: its `data`.
+    /// A `next` frame for a subscription this client opened: its `data` and
+    /// the codes of its `errors`.
     Data,
-    /// An `error` frame: kept whole for the log line.
+    /// An `error` frame: its codes, and the whole of it for the log line.
     Logged,
     /// Any other frame: skipped unread.
     Ignored,
@@ -140,11 +180,18 @@ impl PayloadRole {
     /// Reads the payload value `map` is positioned at.
     fn read<'de, A: MapAccess<'de>>(self, map: &mut A) -> Result<FramePayload, A::Error> {
         match self {
-            Self::Data => Ok(match map.next_value::<DataPayload>()?.0 {
-                Some(data) => FramePayload::Data(Box::new(data)),
-                None => FramePayload::Absent,
-            }),
-            Self::Logged => map.next_value::<Value>().map(FramePayload::Logged),
+            Self::Data => {
+                let DataPayload { data, codes } = map.next_value()?;
+                Ok(FramePayload::Data {
+                    data: data.map(Box::new),
+                    codes,
+                })
+            }
+            Self::Logged => {
+                let payload = map.next_value::<Value>()?;
+                let codes = ErrorCodes::deserialize(&payload).map_err(A::Error::custom)?;
+                Ok(FramePayload::Logged { payload, codes })
+            }
             Self::Ignored => {
                 map.next_value::<IgnoredAny>()?;
                 Ok(FramePayload::Absent)
@@ -163,27 +210,44 @@ impl PayloadRole {
     )
 )]
 pub(super) enum FramePayload {
-    /// No payload, `data: null`, or a payload this client does not read.
+    /// No payload, or a payload this client does not read.
     #[default]
     Absent,
-    /// A `next` frame's data for a subscription this client opened.
-    Data(Box<FrameData>),
+    /// A `next` frame for a subscription this client opened: its data, absent
+    /// when `null`, and the codes of its errors.
+    Data {
+        data: Option<Box<FrameData>>,
+        codes: ErrorCodes,
+    },
     /// An `error` frame's payload, such as its list of GraphQL errors.
-    Logged(Value),
+    Logged { payload: Value, codes: ErrorCodes },
 }
 
 impl FramePayload {
     pub(super) fn into_data(self) -> Option<FrameData> {
         match self {
-            Self::Data(data) => Some(*data),
-            Self::Absent | Self::Logged(_) => None,
+            Self::Data { data, .. } => data.map(|data| *data),
+            Self::Absent | Self::Logged { .. } => None,
+        }
+    }
+
+    /// Whether the server's errors, in a `next` or an `error` frame, name `code`.
+    pub(super) fn has_error(&self, code: WeaverErrorCode) -> bool {
+        match self {
+            Self::Data { codes, .. } | Self::Logged { codes, .. } => codes.0.contains(&code),
+            Self::Absent => false,
         }
     }
 }
 
-/// The `data` of a `next` frame's payload. A payload that is not an object
-/// carries none; its other members are skipped.
-struct DataPayload(Option<FrameData>);
+/// The `data` of a `next` frame's payload and the codes of its `errors`. A
+/// payload that is not an object carries neither; its other members are
+/// skipped.
+#[derive(Default)]
+struct DataPayload {
+    data: Option<FrameData>,
+    codes: ErrorCodes,
+}
 
 impl<'de> Deserialize<'de> for DataPayload {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
@@ -197,42 +261,44 @@ impl<'de> Deserialize<'de> for DataPayload {
             }
 
             fn visit_bool<E>(self, _: bool) -> Result<Self::Value, E> {
-                Ok(DataPayload(None))
+                Ok(DataPayload::default())
             }
             fn visit_i64<E>(self, _: i64) -> Result<Self::Value, E> {
-                Ok(DataPayload(None))
+                Ok(DataPayload::default())
             }
             fn visit_u64<E>(self, _: u64) -> Result<Self::Value, E> {
-                Ok(DataPayload(None))
+                Ok(DataPayload::default())
             }
             fn visit_f64<E>(self, _: f64) -> Result<Self::Value, E> {
-                Ok(DataPayload(None))
+                Ok(DataPayload::default())
             }
             fn visit_str<E>(self, _: &str) -> Result<Self::Value, E> {
-                Ok(DataPayload(None))
+                Ok(DataPayload::default())
             }
             fn visit_unit<E>(self) -> Result<Self::Value, E> {
-                Ok(DataPayload(None))
+                Ok(DataPayload::default())
             }
             fn visit_none<E>(self) -> Result<Self::Value, E> {
-                Ok(DataPayload(None))
+                Ok(DataPayload::default())
             }
 
             fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
                 while seq.next_element::<IgnoredAny>()?.is_some() {}
-                Ok(DataPayload(None))
+                Ok(DataPayload::default())
             }
 
             fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
-                let mut data = None;
+                let mut payload = DataPayload::default();
                 while let Some(key) = map.next_key::<Str<'de>>()? {
-                    if key.0 == "data" {
-                        data = map.next_value::<Option<FrameData>>()?;
-                    } else {
-                        map.next_value::<IgnoredAny>()?;
+                    match key.0.as_ref() {
+                        "data" => payload.data = map.next_value()?,
+                        "errors" => payload.codes = map.next_value()?,
+                        _ => {
+                            map.next_value::<IgnoredAny>()?;
+                        }
                     }
                 }
-                Ok(DataPayload(data))
+                Ok(payload)
             }
         }
 
@@ -552,9 +618,9 @@ mod tests {
             let frame = decode_frame(text).expect("frame");
             assert_eq!(frame.kind, WsFrameType::Error);
             match frame.payload {
-                FramePayload::Logged(errors) => {
+                FramePayload::Logged { payload, .. } => {
                     assert_eq!(
-                        errors,
+                        payload,
                         serde_json::json!([{ "message": "refused" }]),
                         "{text}"
                     );

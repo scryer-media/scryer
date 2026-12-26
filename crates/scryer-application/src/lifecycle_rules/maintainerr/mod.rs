@@ -48,6 +48,25 @@ use crate::{AppError, RefusalFact};
 use scryer_codec::json::JsonError;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
+crate::reason_codes! {
+    /// Every reason the refusal of a Maintainerr export that cannot be read at all can name.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum MaintainerrImportReason {
+        /// A Maintainerr export is larger than the import accepts.
+        JsonTooLarge => "MAINTAINERR_IMPORT_JSON_TOO_LARGE",
+        /// The Maintainerr rule groups are not valid JSON in the expected shape.
+        GroupsJsonInvalid => "MAINTAINERR_IMPORT_GROUPS_JSON_INVALID",
+        /// The Maintainerr rule constants are not valid JSON in the expected shape.
+        ConstantsJsonInvalid => "MAINTAINERR_IMPORT_CONSTANTS_JSON_INVALID",
+        /// The export holds more rule groups than one import accepts.
+        GroupsTooMany => "MAINTAINERR_IMPORT_GROUPS_TOO_MANY",
+        /// A Sonarr or Radarr quality profile list is not valid JSON in the
+        /// expected shape.
+        ProfilesJsonInvalid => "MAINTAINERR_IMPORT_PROFILES_JSON_INVALID",
+    }
+}
+
 /// The largest export document accepted, in UTF-8 bytes, for each input.
 pub const MAX_MAINTAINERR_JSON_BYTES: usize = 16 * 1024 * 1024;
 /// The most rule groups one import accepts.
@@ -398,13 +417,13 @@ pub enum MaintainerrImportRefusal {
 }
 
 impl MaintainerrImportRefusal {
-    pub fn reason(self) -> &'static str {
+    pub fn reason(self) -> MaintainerrImportReason {
         match self {
-            Self::JsonTooLarge => reasons::JSON_TOO_LARGE,
-            Self::GroupsJsonInvalid => reasons::GROUPS_JSON_INVALID,
-            Self::ConstantsJsonInvalid => reasons::CONSTANTS_JSON_INVALID,
-            Self::GroupsTooMany => reasons::GROUPS_TOO_MANY,
-            Self::ProfilesJsonInvalid => reasons::PROFILES_JSON_INVALID,
+            Self::JsonTooLarge => MaintainerrImportReason::JsonTooLarge,
+            Self::GroupsJsonInvalid => MaintainerrImportReason::GroupsJsonInvalid,
+            Self::ConstantsJsonInvalid => MaintainerrImportReason::ConstantsJsonInvalid,
+            Self::GroupsTooMany => MaintainerrImportReason::GroupsTooMany,
+            Self::ProfilesJsonInvalid => MaintainerrImportReason::ProfilesJsonInvalid,
         }
     }
 

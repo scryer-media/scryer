@@ -2512,7 +2512,10 @@ fn plain_rate_limit_cooldown(error: &AppError) -> Option<Option<std::time::Durat
 /// The answer of an indexer whose search or poll was not run because a local
 /// monthly limit refused it. Nothing was sent, so it carries no results and
 /// reports the refusal's code as the indexer's outcome.
-fn local_limit_response(indexer_id: &str, reason: Option<&'static str>) -> IndexerSearchResponse {
+fn local_limit_response(
+    indexer_id: &str,
+    reason: Option<scryer_application::IndexerUsageLimitReason>,
+) -> IndexerSearchResponse {
     IndexerSearchResponse {
         next_cursor: None,
         results: Vec::new(),
@@ -4965,7 +4968,7 @@ struct RssFeedCacheEntry {
     /// the request: the stable code of the refusal. The cell then holds an
     /// error only so waiting callers share the answer; nothing was sent, so it
     /// is not a failed poll.
-    local_limit: std::sync::OnceLock<&'static str>,
+    local_limit: std::sync::OnceLock<scryer_application::IndexerUsageLimitReason>,
 }
 
 impl RssFeedCacheEntry {
@@ -8112,7 +8115,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                         {
                                             info!(
                                                 indexer = indexer_name.as_str(),
-                                                reason,
+                                                reason = reason.code(),
                                                 "RSS poll not run: local monthly limit"
                                             );
                                             let _ = cache_entry.local_limit.set(reason);
@@ -8566,7 +8569,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                 let mut any_strategy_fired = false;
                 // Set when a local monthly limit refused a strategy's request
                 // before it left the process.
-                let mut local_limit_reason: Option<&'static str> = None;
+                let mut local_limit_reason: Option<scryer_application::IndexerUsageLimitReason> = None;
                 let mut all_strategies_complete = true;
                 let mut only_unattested_incompleteness = true;
                 let mut primary_attempted;
@@ -9562,7 +9565,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                     if any_strategy_fired {
                         info!(
                             indexer = indexer_name.as_str(),
-                            reason = scryer_application::error_reasons::indexer_query_budget::PARTLY_SEARCHED,
+                            reason = scryer_application::IndexerQueryBudgetReason::PartlySearched.code(),
                             next_slot_secs = wait.as_secs(),
                             result_count = collected_results.len(),
                             "indexer searched in part: over its query budget"
@@ -9588,7 +9591,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                 if let Some(reason) = local_limit_reason {
                     info!(
                         indexer = indexer_name.as_str(),
-                        reason,
+                        reason = reason.code(),
                         "indexer search not run: local monthly limit"
                     );
                 }
@@ -15365,7 +15368,7 @@ mod tests {
             calls: capped_calls.clone(),
             responder: StdArc::new(|_| {
                 Err(AppError::validation_refused(
-                    scryer_application::error_reasons::indexer_monthly_quota::REQUEST_LIMIT_REACHED,
+                    scryer_application::IndexerMonthlyQuotaReason::RequestLimitReached,
                     "the monthly request limit for this indexer is reached",
                 ))
             }),
@@ -15421,8 +15424,7 @@ mod tests {
         assert_eq!(
             capped_outcome.outcome,
             IndexerSearchOutcome::LocalLimit {
-                reason:
-                    scryer_application::error_reasons::indexer_monthly_quota::REQUEST_LIMIT_REACHED,
+                reason: scryer_application::IndexerMonthlyQuotaReason::RequestLimitReached.into(),
             }
         );
         let capped_queries: Vec<bool> = fixture
@@ -15912,8 +15914,11 @@ mod tests {
         let calls = Arc::new(AtomicUsize::new(0));
         let mut unhealthy = mock_indexer_config();
         unhealthy.last_error_message = Some("diagnostic wording may change".into());
-        unhealthy.last_error_code =
-            Some(scryer_application::error_reasons::indexer_caps::REFRESH_FAILED.into());
+        unhealthy.last_error_code = Some(
+            scryer_application::IndexerCapsReason::RefreshFailed
+                .code()
+                .into(),
+        );
         let client = MultiIndexerSearchClient::new(
             Arc::new(MockIndexerConfigRepository {
                 configs: vec![unhealthy],
@@ -21506,7 +21511,7 @@ mod tests {
                 _: Option<&scryer_domain::ProxyConfig>,
             ) -> AppResult<Option<scryer_domain::IndexerCapsSnapshot>> {
                 Err(AppError::TemporaryUnavailable {
-                    reason: Some(scryer_application::error_reasons::indexer_caps::REFRESH_DEFERRED),
+                    reason: Some(scryer_application::IndexerCapsReason::RefreshDeferred.code()),
                     message: "Discovery deferred".into(),
                     retry_after: Some(std::time::Duration::from_secs(30)),
                     rate_limit_cooldown: scryer_application::RateLimitCooldownAction::None,
@@ -21531,7 +21536,7 @@ mod tests {
             page.caps,
             Some(scryer_application::IndexerCapsDiagnostic {
                 source: scryer_application::IndexerCapsSource::Stale,
-                reason: Some(scryer_application::error_reasons::indexer_caps::REFRESH_DEFERRED),
+                reason: Some(scryer_application::IndexerCapsReason::RefreshDeferred.code()),
                 retry_after: Some(std::time::Duration::from_secs(30)),
             })
         );

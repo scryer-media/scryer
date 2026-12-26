@@ -23,6 +23,23 @@ use scryer_codec::json::JsonError;
 use scryer_codec::json::lenient::{Array, OptionalObject, Scalar};
 use std::collections::HashMap;
 
+crate::reason_codes! {
+    /// Every reason the refusal of a paste of custom formats that cannot be read at
+    /// all can name.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum ArrCustomFormatReason {
+        /// The pasted custom-format JSON is larger than the import accepts.
+        JsonTooLarge => "ARR_CUSTOM_FORMAT_JSON_TOO_LARGE",
+        /// The pasted text is not valid JSON.
+        JsonInvalid => "ARR_CUSTOM_FORMAT_JSON_INVALID",
+        /// The pasted JSON is an empty array.
+        FormatsEmpty => "ARR_CUSTOM_FORMAT_FORMATS_EMPTY",
+        /// The pasted JSON holds more custom formats than one import accepts.
+        FormatsTooMany => "ARR_CUSTOM_FORMAT_FORMATS_TOO_MANY",
+    }
+}
+
 /// The largest paste accepted, in UTF-8 bytes.
 pub const MAX_PASTED_JSON_BYTES: usize = 16 * 1024 * 1024;
 /// The most custom formats one paste may hold.
@@ -225,12 +242,12 @@ pub enum ArrImportRefusal {
 }
 
 impl ArrImportRefusal {
-    pub fn reason(self) -> &'static str {
+    pub fn reason(self) -> ArrCustomFormatReason {
         match self {
-            Self::JsonTooLarge => reasons::JSON_TOO_LARGE,
-            Self::JsonInvalid => reasons::JSON_INVALID,
-            Self::FormatsEmpty => reasons::FORMATS_EMPTY,
-            Self::FormatsTooMany => reasons::FORMATS_TOO_MANY,
+            Self::JsonTooLarge => ArrCustomFormatReason::JsonTooLarge,
+            Self::JsonInvalid => ArrCustomFormatReason::JsonInvalid,
+            Self::FormatsEmpty => ArrCustomFormatReason::FormatsEmpty,
+            Self::FormatsTooMany => ArrCustomFormatReason::FormatsTooMany,
         }
     }
 

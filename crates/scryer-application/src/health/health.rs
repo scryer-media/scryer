@@ -256,7 +256,7 @@ impl HealthCheckReason {
     ];
 
     /// The stable code sent for this reason.
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::ArchiveScratchInUse => "ARCHIVE_WORKSPACE_SCRATCH_IN_USE",
             Self::ArchiveExtractionsBlocked => "ARCHIVE_WORKSPACE_EXTRACTIONS_BLOCKED",

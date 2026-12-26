@@ -464,6 +464,7 @@ pub use scryer_domain::{
 };
 
 use crate::quality_profile::resolve_profile_id_for_title;
+pub use acquisition::admission::GrabAdmissionReason;
 pub use acquisition::delay_profile::{
     DELAY_PROFILE_CATALOG_KEY, DelayDecision, DelayProfile, DelayProfileCatalogError,
     DelayProfileRefusal, PreferredProtocol, is_usenet_source, normalize_delay_profile,
@@ -471,6 +472,7 @@ pub use acquisition::delay_profile::{
     validate_delay_profile_catalog,
 };
 pub use acquisition::grab_job::{GrabJobOutcome, GrabJobReport};
+pub use acquisition::pending::StandbyReason;
 pub use acquisition::policy::AcquisitionThresholds;
 pub use acquisition::seed_goals::{
     ReleaseSeedMinimums, ResolvedSeedGoals, SeedGoalRequest, SeedGoalResolutionSource,
@@ -499,6 +501,7 @@ pub use app_usecase_integration::{
 pub use app_usecase_integration::{DownloadSeedingState, derive_download_seeding_state};
 pub use app_usecase_post_processing::{PostProcessingContext, run_post_processing};
 pub use app_usecase_rss::RssSyncReport;
+pub use application_upgrade::refusal::ApplicationUpgradeReason;
 pub use audio_requirements::inferred_audio_track_language;
 #[cfg(test)]
 pub(crate) use audio_requirements::missing_required_audio_languages;
@@ -518,6 +521,7 @@ pub use catalog::facets::handler::{
 pub use catalog::facets::movie::MovieFacetHandler;
 pub use catalog::facets::registry::FacetRegistry;
 pub use catalog::facets::series::SeriesFacetHandler;
+pub use catalog::interactive_release_search::RawSearchReason;
 pub use catalog::interactive_release_search::{
     InteractiveIndexerSkipReason, InteractiveReleaseSearchIndexerStatus,
     InteractiveReleaseSearchIndexerView, InteractiveReleaseSearchRequest,
@@ -527,11 +531,14 @@ pub use catalog::interactive_release_search::{
     RawSearchSourceProgress, SearchPrincipal,
 };
 pub use catalog::reasons::CatalogReason;
+pub use catalog::release_search::IndexerQueryBudgetReason;
+pub use catalog::release_search::ReleaseSearchReason;
 pub use catalog::release_search::{all_releases_blocklisted, release_candidate_fingerprint};
 pub use catalog::title_artwork::{
     TitleArtworkGoneReporter, TitleArtworkOptionView, TitleArtworkView, is_image_source_gone,
 };
 pub use catalog::title_hydration::start_background_title_hydration_loop;
+pub use catalog::title_images::ImageJobReason;
 pub use catalog::title_images::start_background_title_image_loop;
 pub use catalog::workflow::{
     DeleteEpisodeFilesJobAccepted, DeleteMediaFilesJobAccepted, DeleteTitlesJobAccepted,
@@ -571,8 +578,12 @@ pub use contracts::{
     TitleHistoryPage, UnconfirmedDownloadSubmission, UnmarkedMediaIssue, WantedSearchOutcome,
     indexer_search_eligibility,
 };
+pub use discovery::DiscoveryReason;
+pub use discovery::LibraryGraphReason;
 pub use disk::capacity::{CapacityCaveat, sampled_available_bytes, start_storage_capacity_sampler};
 pub use domain_events::DomainEventActor;
+pub use download_client_config::DownloadClientConfigReason;
+pub use download_client_path_mappings::DownloadPathMappingReason;
 pub use download_client_path_mappings::{
     DownloadClientRemotePathMapping, apply_remote_path_mappings_to_completed_download,
     apply_remote_path_mappings_to_status, has_download_client_remote_path_mappings,
@@ -585,14 +596,22 @@ pub use event_views::{
     sorted_download_queue_items,
 };
 pub use events::activity::{ActivityChannel, ActivityEvent, ActivityKind, ActivitySeverity};
+pub use events::activity_api::EventReason;
 pub use events::activity_api::{
     DOMAIN_EVENT_FEED_SOURCE_PAGE_BUDGET, DomainEventFeedPage,
     is_supported_title_history_event_type, supported_title_history_event_types,
 };
+pub use external_import::ExternalImportReason;
+pub use folder_create::FolderCreateReason;
+pub use fs_safety::FsSafetyReason;
+pub use identity::authorization::AuthorizationReason;
+pub use import::archive_extraction::ArchiveExtractionReason;
+pub use import::decide::BlocklistReason;
 pub use import::disc_folder_pick::{
     DiscAudioCodec, DiscAudioLayout, DiscFolderAudioTrack, DiscFolderSubtitleTrack,
     DiscFolderTitle, DiscFolderTitlePart, DiscFolderTitles,
 };
+pub use import::failed_download::DownloadFailureReason;
 pub use import_workflow::IMPORT_STALE_RECOVERY_SECONDS;
 pub use import_workflow::disc_import::{
     disc_pick_refusal, ended_disc_copy_for_same_title, manual_pick_payload_is_disc,
@@ -614,9 +633,16 @@ pub use import_workflow::{
     manual_import_other_pick_queued, manual_import_verdicts, manual_pick_payload_is_queued,
     release_held_import_sources, retry_failed_import, start_background_manual_import_poller,
 };
+pub use indexer_category::IndexerCategoryReason;
+pub use indexer_clients::IndexerClientReason;
+pub use indexer_requests::{
+    IndexerDailyQuotaReason, IndexerMonthlyQuotaReason, IndexerUsageLimitReason,
+};
 pub use integration::download_queue_commands::start_background_download_delete_poller;
+pub use integration::indexer_caps_cache::IndexerCapsReason;
 pub(crate) use integration::integration::ManualImportSourceResolution;
 pub use integration::refusal::IntegrationReason;
+pub use integration::tracked_downloads::DownloadOriginReason;
 pub use integration::workflow::{
     ImportRecordResultOverlay, import_record_result_overlay, start_navigation_badge_facts_refresh,
 };
@@ -636,6 +662,7 @@ pub(crate) use library::rename::{
     validate_season_folder_template, validate_specials_folder_template,
     validate_title_folder_template,
 };
+pub use lifecycle_rules::maintainerr::MaintainerrImportReason;
 pub use location::backfill::start_full_hash_backfill_worker;
 pub use media::language::{
     MAX_SEARCH_LANGUAGES, METADATA_LANGUAGE_CODES, SEARCH_LANGUAGE_CODES,
@@ -663,14 +690,17 @@ pub use media_servers::{
     MediaServerConnectionDraft, MediaServerConnectionPatch, MediaServerPlaybackLink,
     start_background_media_server_playback_reconciliation_loop,
 };
+pub use network_bind::NetworkReason;
 pub use plugins::plugins::{
     ManualPluginPreview, PluginCatalogStatus, RegistryPlugin, RulePackRegistryEntry,
     RulePackTemplate, VerifiedRulePack, disabled_builtin_provider_types, is_indexer_plugin_type,
 };
+pub use ports::PortReason;
 pub use ports::{
     MediaServerCatalogItem, MediaServerCatalogItemKind, RULE_SET_HISTORY_SOURCES_KEPT,
     RuleSetHistoryAction, RuleSetHistoryChange,
 };
+pub use quality::refusal::QualityReason;
 pub use request_rules::reasons::RequestRuleReason;
 pub use request_rules::{
     ALL_FALLBACKS, ArbitratedShaping, Arbitration, ArbitrationReason, FALLBACK_ERROR,
@@ -687,7 +717,9 @@ pub use request_rules::{
     FALLBACK_REPORT_CONFLICT, MEDIA_ISSUE_DECISION_REQUEST_ID_PREFIX, ReportArbitration,
     ReportVerdict, RequestRuleKind, RequestRuleReportSample, arbitrate_report,
 };
+pub use rules::arr_custom_format::ArrCustomFormatReason;
 pub use rules::refusal as rule_refusal;
+pub use scripts::schedule::ScriptReason;
 pub use security::backup::{AutoBackupRunOutcome, start_background_auto_backup_scheduler};
 pub use security::backup_bundle::{
     BACKUP_RESTORE_HYDRATION_DERIVED_TABLES, BACKUP_TABLE_CATALOG, BLOB_MARKER_BASE64,
@@ -712,6 +744,8 @@ pub use security::restore_job::{
     read_restore_job,
 };
 pub use security::restore_run::RestoreRun;
+pub use services::refusal::ServiceReason;
+pub use settings::runtime::MetadataGatewayReason;
 pub use settings::settings::{
     AcquisitionSettings, AudioLanguagePreferenceOverrides, AudioLanguagePreferenceSettings,
     AutoBackupSettings, BackupSettings, DiscoveryCountry, DownloadClientRoutingSettingsEntry,
@@ -1776,19 +1810,22 @@ impl AppError {
 
     /// The stable code of a local monthly or daily indexer limit refusal, when
     /// this error is one. See [`Self::is_indexer_monthly_limit_refusal`].
-    pub fn indexer_monthly_limit_refusal_reason(&self) -> Option<&'static str> {
-        use error_reasons::{indexer_daily_quota as daily, indexer_monthly_quota as quota};
-        let reason = self.reason()?;
-        [
-            quota::REQUEST_LIMIT_REACHED,
-            quota::GRAB_LIMIT_REACHED,
-            quota::ACCOUNTING_UNAVAILABLE,
-            daily::REQUEST_LIMIT_REACHED,
-            daily::GRAB_LIMIT_REACHED,
-            daily::ACCOUNTING_UNAVAILABLE,
-        ]
-        .into_iter()
-        .find(|code| *code == reason)
+    pub fn indexer_monthly_limit_refusal_reason(&self) -> Option<IndexerUsageLimitReason> {
+        use IndexerDailyQuotaReason as Daily;
+        use IndexerMonthlyQuotaReason as Monthly;
+        let reason = IndexerUsageLimitReason::of(self)?;
+        match reason {
+            IndexerUsageLimitReason::Monthly(
+                Monthly::RequestLimitReached
+                | Monthly::GrabLimitReached
+                | Monthly::AccountingUnavailable,
+            )
+            | IndexerUsageLimitReason::Daily(
+                Daily::RequestLimitReached | Daily::GrabLimitReached | Daily::AccountingUnavailable,
+            ) => Some(reason),
+            IndexerUsageLimitReason::Monthly(Monthly::ConfigurationInvalid)
+            | IndexerUsageLimitReason::Daily(Daily::ConfigurationInvalid) => None,
+        }
     }
 
     pub fn is_download_submit_ambiguous(&self) -> bool {

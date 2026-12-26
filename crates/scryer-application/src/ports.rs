@@ -37,6 +37,34 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use tokio::sync::Notify;
 
+crate::reason_codes! {
+    /// Every reason a refusal raised by a port's default behaviour can name.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum PortReason {
+        /// Multiple titles found for slug lookup.
+        MultipleTitlesFoundSlugLookup => "PORTS_MULTIPLE_TITLES_FOUND_SLUG_LOOKUP",
+        /// Cached JPEG encoding is unavailable.
+        CachedJpegEncodingUnavailable => "PORTS_CACHED_JPEG_ENCODING_UNAVAILABLE",
+        /// Indexer configuration was not found.
+        IndexerConfigurationNotFound => "PORTS_INDEXER_CONFIGURATION_NOT_FOUND",
+        /// Indexer settings changed during validation; reload and try again.
+        IndexerSettingsChangedDuringValidation => "PORTS_INDEXER_SETTINGS_CHANGED_DURING_VALIDATION",
+        /// Structural diagnostics are unsupported by this analyzer.
+        StructuralDiagnosticsUnsupportedAnalyzer => "PORTS_STRUCTURAL_DIAGNOSTICS_UNSUPPORTED_ANALYZER",
+        /// Disc title selection is unsupported by this analyzer.
+        DiscTitleSelectionUnsupportedAnalyzer => "PORTS_DISC_TITLE_SELECTION_UNSUPPORTED_ANALYZER",
+        /// Select a download client.
+        SelectDownloadClient => "PORTS_SELECT_DOWNLOAD_CLIENT",
+        /// Category must be at most 255 bytes without control characters.
+        CategoryOutOfRange => "PORTS_CATEGORY_OUT_OF_RANGE",
+        /// Client routing discovery is unsupported.
+        ClientRoutingDiscoveryUnsupported => "PORTS_CLIENT_ROUTING_DISCOVERY_UNSUPPORTED",
+        /// Artifact download is not supported by this client.
+        ArtifactDownloadUnsupported => "PORTS_ARTIFACT_DOWNLOAD_UNSUPPORTED",
+    }
+}
+
 pub const NOTIFICATION_REQUEST_SCHEMA_VERSION: u32 = 1;
 
 /// Fallback for repositories that have no tag registry behind them (the null
@@ -508,7 +536,7 @@ pub struct LibraryGraphRunRecord {
     pub submitted_count: i64,
     /// The gateway's own `generated_at` stamp, kept verbatim.
     pub generated_at: Option<String>,
-    pub error_code: Option<String>,
+    pub error_code: Option<crate::reason_codes::StoredReason<crate::LibraryGraphReason>>,
     pub error_text: Option<String>,
     /// How long the gateway asked Scryer to wait before trying a failed
     /// build again, when it said.
@@ -3617,7 +3645,7 @@ pub trait TitleRepository: Send + Sync {
             [] => Ok(None),
             [title] => Ok(Some(title.clone())),
             _ => Err(AppError::validation_refused(
-                crate::error_reasons::ports::MULTIPLE_TITLES_FOUND_SLUG_LOOKUP,
+                crate::PortReason::MultipleTitlesFoundSlugLookup,
                 "multiple titles found for slug lookup",
             )),
         }
@@ -7324,13 +7352,13 @@ pub trait IndexerConfigRepository: Send + Sync {
     ) -> AppResult<IndexerConfig> {
         let current = self.get_by_id(&update.id).await?.ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::ports::INDEXER_CONFIGURATION_NOT_FOUND,
+                crate::PortReason::IndexerConfigurationNotFound,
                 "indexer configuration",
             )
         })?;
         if current.updated_at != expected_updated_at {
             return Err(AppError::validation_refused(
-                crate::error_reasons::ports::INDEXER_SETTINGS_CHANGED_DURING_VALIDATION,
+                crate::PortReason::IndexerSettingsChangedDuringValidation,
                 "Indexer settings changed during validation; reload and try again",
             ));
         }
@@ -12599,7 +12627,7 @@ pub trait MediaAnalyzer: Send + Sync {
         _selection: scryer_media_types::DiscSelection,
     ) -> AppResult<scryer_media_types::StructuralDiagnostics> {
         Err(crate::AppError::validation_refused(
-            crate::error_reasons::ports::STRUCTURAL_DIAGNOSTICS_UNSUPPORTED_ANALYZER,
+            crate::PortReason::StructuralDiagnosticsUnsupportedAnalyzer,
             "structural diagnostics are unsupported by this analyzer",
         ))
     }
@@ -12621,7 +12649,7 @@ pub trait MediaAnalyzer: Send + Sync {
     ) -> AppResult<MediaAnalysisOutcome> {
         if selection.title_id.is_some() || !selection.episode_mappings.is_empty() {
             return Err(crate::AppError::validation_refused(
-                crate::error_reasons::ports::DISC_TITLE_SELECTION_UNSUPPORTED_ANALYZER,
+                crate::PortReason::DiscTitleSelectionUnsupportedAnalyzer,
                 "disc title selection is unsupported by this analyzer",
             ));
         }
@@ -18126,7 +18154,7 @@ impl IndexerGrabSelection {
     pub fn validate(&self) -> AppResult<()> {
         if self.client_id.trim().is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::ports::SELECT_DOWNLOAD_CLIENT,
+                crate::PortReason::SelectDownloadClient,
                 "select a download client",
             ));
         }
@@ -18136,7 +18164,7 @@ impl IndexerGrabSelection {
             .is_some_and(|category| category.len() > 255 || category.chars().any(char::is_control))
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::ports::CATEGORY_OUT_OF_RANGE,
+                crate::PortReason::CategoryOutOfRange,
                 "category must be at most 255 bytes without control characters",
             ));
         }
@@ -18153,7 +18181,7 @@ pub trait DownloadClient: Send + Sync {
         _source_kind: DownloadSourceKind,
     ) -> AppResult<Vec<IndexerGrabClient>> {
         Err(AppError::validation_refused(
-            crate::error_reasons::ports::CLIENT_ROUTING_DISCOVERY_UNSUPPORTED,
+            crate::PortReason::ClientRoutingDiscoveryUnsupported,
             "client routing discovery is unsupported",
         ))
     }
@@ -18224,7 +18252,7 @@ pub trait DownloadClient: Send + Sync {
         _request: &IndexerArtifactResolutionRequest,
     ) -> AppResult<ResolvedDownloadArtifact> {
         Err(AppError::validation_refused(
-            crate::error_reasons::ports::ARTIFACT_DOWNLOAD_UNSUPPORTED,
+            crate::PortReason::ArtifactDownloadUnsupported,
             "artifact download is not supported by this client",
         ))
     }

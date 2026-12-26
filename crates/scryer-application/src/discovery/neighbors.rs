@@ -5,7 +5,6 @@ use super::*;
 use crate::catalog_workflow::{
     TITLE_MORE_LIKE_THIS_BACKGROUND_REFRESH_HOURS, TITLE_MORE_LIKE_THIS_HYDRATION_LIMIT,
 };
-use crate::error_reasons;
 use crate::ports::{DiscoveryNeighborCacheRecord, DiscoveryNeighborItemRecord};
 
 /// Neighbours served when the caller names no limit.
@@ -44,7 +43,7 @@ pub(super) fn discovery_neighbor_subject(
 ) -> AppResult<(String, DiscoverySubjectInput)> {
     let unsupported = || {
         AppError::validation_refused(
-            error_reasons::discovery::NEIGHBOR_TARGET_KEY_UNSUPPORTED,
+            crate::DiscoveryReason::NeighborTargetKeyUnsupported,
             format!("{target_key:?} is not a discovery target key"),
         )
     };
@@ -72,7 +71,7 @@ pub(super) fn discovery_neighbor_subject(
     };
     if !facet_agrees {
         return Err(AppError::validation_refused(
-            error_reasons::discovery::NEIGHBOR_TARGET_KEY_FACET_MISMATCH,
+            crate::DiscoveryReason::NeighborTargetKeyFacetMismatch,
             format!("{target_key:?} does not name a {} title", facet.as_str()),
         ));
     }

@@ -346,7 +346,7 @@ fn denied_library_access(error: &AppError) -> bool {
     matches!(
         error,
         AppError::UnauthorizedReason { reason, .. }
-            if *reason == crate::error_reasons::services::LIBRARY_ACCESS_DENIED
+            if *reason == crate::ServiceReason::LibraryAccessDenied.code()
     )
 }
 

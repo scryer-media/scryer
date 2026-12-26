@@ -287,8 +287,8 @@ async fn a_key_follows_its_owner_down_but_never_up() {
         .await
         .expect_err("the owner no longer holds it");
     assert_eq!(
-        error.reason(),
-        Some(scryer_application::error_reasons::authorization::ACTION_PERMISSION_DENIED)
+        scryer_application::AuthorizationReason::of(&error),
+        Some(scryer_application::AuthorizationReason::ActionPermissionDenied)
     );
     ctx.app
         .require_library_permission(&caller, &managed.id, LibraryPermission::View)

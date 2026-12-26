@@ -16,7 +16,7 @@ pub(crate) mod scope_filter;
 mod scoped;
 pub(crate) use raw::RawSearchSource;
 pub use raw::{
-    RAW_SEARCH_PAGE_SIZE, RawSearchOutputLease, RawSearchPage, RawSearchRow,
+    RAW_SEARCH_PAGE_SIZE, RawSearchOutputLease, RawSearchPage, RawSearchReason, RawSearchRow,
     RawSearchSourceProgress,
 };
 
@@ -153,7 +153,9 @@ pub enum InteractiveIndexerSkipReason {
     NoTextSearch,
     /// A local monthly limit on the indexer refused the search, or its usage
     /// could not be checked. `code` is the stable reason of the refusal.
-    MonthlyLimit { code: &'static str },
+    MonthlyLimit {
+        code: crate::IndexerUsageLimitReason,
+    },
     /// The indexer's next query-budget slot lay beyond the longest wait an
     /// interactive search allows, so nothing was sent to it.
     QueryBudget,
@@ -163,8 +165,8 @@ impl InteractiveIndexerSkipReason {
     /// The stable code beside the reason, when the reason carries one.
     pub fn code(self) -> Option<&'static str> {
         match self {
-            Self::MonthlyLimit { code } => Some(code),
-            Self::QueryBudget => Some(crate::error_reasons::indexer_query_budget::NOT_SEARCHED),
+            Self::MonthlyLimit { code } => Some(code.code()),
+            Self::QueryBudget => Some(crate::IndexerQueryBudgetReason::NotSearched.code()),
             _ => None,
         }
     }
@@ -873,7 +875,7 @@ impl AppUseCase {
                 .await
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::raw_search::RETAINED_STATE_FULL,
+                        crate::RawSearchReason::RetainedStateFull,
                         "Raw search retained-state capacity is full; retry the search",
                     )
                 })?,
@@ -1068,7 +1070,7 @@ impl AppUseCase {
                 entry.snapshot.raw_failure_reason = Some(
                     error
                         .reason()
-                        .unwrap_or(crate::error_reasons::raw_search::SEARCH_FAILED),
+                        .unwrap_or(crate::RawSearchReason::SearchFailed.code()),
                 );
                 entry.snapshot.raw_page = None;
             }
@@ -1185,7 +1187,7 @@ impl AppUseCase {
         let generation = entry.raw.as_ref().expect("checked raw generation").clone();
         entry.raw_page_request = entry.raw_page_request.checked_add(1).ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::raw_search::RETAINED_STATE_FULL,
+                crate::RawSearchReason::RetainedStateFull,
                 "Raw search continuation capacity is full; retry the search",
             )
         })?;
@@ -1210,7 +1212,7 @@ impl AppUseCase {
     ) -> AppResult<InteractiveReleaseSearchSnapshot> {
         let invalid = || {
             AppError::validation_refused(
-                crate::error_reasons::raw_search::OFFSET_INVALID,
+                crate::RawSearchReason::OffsetInvalid,
                 "Raw search continuation is invalid",
             )
         };
@@ -3004,12 +3006,17 @@ mod prefix_app_error_tests {
 
     #[test]
     fn a_named_refusal_keeps_its_reason_behind_the_release_title() {
-        let reason = crate::error_reasons::indexer_monthly_quota::REQUEST_LIMIT_REACHED;
+        let reason = crate::IndexerMonthlyQuotaReason::RequestLimitReached;
         let error = prefix_app_error(
             AppError::validation_refused(reason, "monthly request limit reached"),
             "Release.Title.2026.1080p",
         );
-        assert_eq!(error.validation_reason(), Some(reason));
+        assert_eq!(
+            error
+                .validation_reason()
+                .and_then(crate::IndexerMonthlyQuotaReason::parse),
+            Some(reason)
+        );
         assert!(
             error.to_string().contains("Release.Title.2026.1080p"),
             "{error}"
@@ -3018,12 +3025,12 @@ mod prefix_app_error_tests {
 
     #[test]
     fn a_coded_temporary_failure_is_returned_unchanged() {
-        let reason = crate::error_reasons::indexer_monthly_quota::ACCOUNTING_UNAVAILABLE;
+        let reason = crate::IndexerMonthlyQuotaReason::AccountingUnavailable;
         let error = prefix_app_error(
             AppError::temporary_unavailable_reason(reason, "usage could not be checked", None),
             "Release.Title.2026.1080p",
         );
-        assert_eq!(error.reason(), Some(reason));
+        assert_eq!(crate::IndexerMonthlyQuotaReason::of(&error), Some(reason));
     }
 
     #[test]

@@ -427,7 +427,7 @@ impl DownloadEnrichmentPass {
                     Err(error) => {
                         tracing::warn!(
                             %error,
-                            reason_code = crate::error_reasons::download_origin::LOOKUP_FAILED,
+                            reason_code = crate::DownloadOriginReason::LookupFailed.code(),
                             rows = missing.len(),
                             "failed to batch-load download submissions for queue enrichment; keeping each download's last known origin"
                         );

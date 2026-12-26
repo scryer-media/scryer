@@ -111,20 +111,23 @@ struct GraphqlErrorExtensions {
 /// `extensions.code` (`weaver-server` `scheduler_graphql_error`). Schema
 /// validation errors carry no code and land on `Other`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum WeaverErrorCode {
+pub(super) enum WeaverErrorCode {
     NotFound,
     Conflict,
     /// The credential's scope does not cover the operation.
     Forbidden,
+    /// The position given to an event stream is older than Weaver still holds.
+    CursorExpired,
     Other,
 }
 
 impl WeaverErrorCode {
-    fn from_extension(code: Option<&str>) -> Self {
+    pub(super) fn from_extension(code: Option<&str>) -> Self {
         match code {
             Some("NOT_FOUND") => Self::NotFound,
             Some("CONFLICT") => Self::Conflict,
             Some("FORBIDDEN") => Self::Forbidden,
+            Some("CURSOR_EXPIRED") => Self::CursorExpired,
             _ => Self::Other,
         }
     }
@@ -488,6 +491,9 @@ impl From<WeaverRequestError> for AppError {
                     (None, WeaverErrorCode::Conflict) => {
                         AppError::native_client_failed(PluginFailureReason::Permanent, message)
                     }
+                    // Only the event subscription sends a position, and it
+                    // reads the code itself; an HTTP request has none to drop.
+                    (None, WeaverErrorCode::CursorExpired) => AppError::Repository(message),
                     (None, WeaverErrorCode::Forbidden | WeaverErrorCode::Other) => {
                         AppError::Repository(message)
                     }
