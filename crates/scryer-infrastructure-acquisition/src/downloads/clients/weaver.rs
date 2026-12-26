@@ -70,14 +70,18 @@ struct GraphqlErrorExtensions {
 }
 
 /// Machine-readable reason Weaver attaches to a refused operation as
-/// `extensions.code` (`weaver-server` `scheduler_graphql_error`). Schema
-/// validation errors carry no code and land on `Other`.
+/// `extensions.code` (`weaver-server` `scheduler_graphql_error`). A document
+/// or a variable its schema refuses carries no code, or its GraphQL library's
+/// code for one: `RefusedBySchema`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum WeaverErrorCode {
     NotFound,
     Conflict,
     /// The position given to an event stream is older than Weaver still holds.
     CursorExpired,
+    /// Weaver's schema refused the document or a variable, before any
+    /// resolver ran. The message says which field or type it does not have.
+    RefusedBySchema,
     Other,
 }
 
@@ -87,7 +91,8 @@ impl WeaverErrorCode {
             Some("NOT_FOUND") => Self::NotFound,
             Some("CONFLICT") => Self::Conflict,
             Some("CURSOR_EXPIRED") => Self::CursorExpired,
-            _ => Self::Other,
+            None | Some("GRAPHQL_VALIDATION_FAILED" | "BAD_USER_INPUT") => Self::RefusedBySchema,
+            Some(_) => Self::Other,
         }
     }
 }
@@ -305,8 +310,9 @@ impl WeaverSchemaFeature {
     }
 }
 
-/// The sole owner of opaque third-party GraphQL validator diagnostics.
-/// Runtime errors with an extensions.code never enter this compatibility path.
+/// The sole owner of opaque third-party GraphQL validator diagnostics. Only a
+/// refusal by the schema enters this compatibility path, never a runtime
+/// error with a code of Weaver's own.
 fn classify_weaver_schema_error(message: &str) -> Option<WeaverSchemaFeature> {
     let normalized = message.to_ascii_lowercase();
     let field = ["unknown field ", "cannot query field "]
@@ -453,6 +459,9 @@ impl From<WeaverRequestError> for AppError {
                     // Only the event subscription sends a position, and it
                     // reads the code itself; an HTTP request has none to drop.
                     (None, WeaverErrorCode::CursorExpired) => AppError::Repository(message),
+                    // A refusal by the schema that names no feature Scryer
+                    // has a fallback for.
+                    (None, WeaverErrorCode::RefusedBySchema) => AppError::Repository(message),
                     (None, WeaverErrorCode::Other) => AppError::Repository(message),
                 }
             }
@@ -1474,20 +1483,19 @@ impl WeaverDownloadClient {
         if let Some(errors) = json.errors
             && let Some(first) = errors.into_iter().next()
         {
-            let raw_code = first
-                .extensions
-                .as_ref()
-                .and_then(|extensions| extensions.code.as_deref());
-            let schema_feature = raw_code
-                .is_none()
-                .then(|| classify_weaver_schema_error(&first.message))
-                .flatten();
             let code = WeaverErrorCode::from_extension(
                 first
                     .extensions
                     .as_ref()
                     .and_then(|extensions| extensions.code.as_deref()),
             );
+            let schema_feature = match code {
+                WeaverErrorCode::RefusedBySchema => classify_weaver_schema_error(&first.message),
+                WeaverErrorCode::NotFound
+                | WeaverErrorCode::Conflict
+                | WeaverErrorCode::CursorExpired
+                | WeaverErrorCode::Other => None,
+            };
             return Err(WeaverRequestError::Refused(WeaverRefusal {
                 code,
                 schema_feature,
@@ -5021,6 +5029,31 @@ mod tests {
             &error,
             super::WeaverSchemaFeature::HistoryItem
         ));
+        // A Weaver whose GraphQL library codes what its schema refuses: an
+        // unknown field in the document, and one inside a variable.
+        for (code, message, expected) in [
+            (
+                "GRAPHQL_VALIDATION_FAILED",
+                "Unknown field \"historyItem\" on type \"Query\".",
+                super::WeaverSchemaFeature::HistoryItem,
+            ),
+            (
+                "BAD_USER_INPUT",
+                "Invalid value for argument \"input\", unknown field \"passwordCandidates\" of type \"SubmitNzbInput\"",
+                super::WeaverSchemaFeature::PasswordCandidates,
+            ),
+        ] {
+            let body = json!({
+                "errors": [{"message": message, "extensions": {"code": code}}]
+            })
+            .to_string();
+            let error = super::WeaverDownloadClient::parse_graphql_response::<serde_json::Value>(
+                reqwest::StatusCode::OK,
+                &body,
+            )
+            .unwrap_err();
+            assert!(super::is_weaver_schema_error(&error, expected), "{code}");
+        }
         for code in ["NOT_FOUND", "CONFLICT", "FUTURE_RUNTIME_CODE"] {
             let body = json!({
                 "errors": [{
