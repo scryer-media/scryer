@@ -74,6 +74,10 @@ pub enum TranscodeWaitingFor {
     PlacementSpace,
     /// The next try at placing its file in the library.
     PlacementRetry,
+    /// Its source file to be readable again.
+    Source,
+    /// Its source file to be read again and the job planned from it.
+    Planning,
     /// Transcoding to be allowed: the host turned it off.
     TranscodingDisabled,
     /// A reason this list does not name, or one its next look at the queue
@@ -124,6 +128,8 @@ impl TranscodeWaitingFor {
             JobReason::WaitingAfterLostRun => Self::LostRunRetry,
             JobReason::PlacementWaitingForSpace => Self::PlacementSpace,
             JobReason::PlacementWaiting => Self::PlacementRetry,
+            JobReason::WaitingForSource => Self::Source,
+            JobReason::WaitingToPlan => Self::Planning,
             JobReason::WaitingForDisc => Self::Disc,
             JobReason::WaitingToReadAgain => Self::DiscReadRetry,
             JobReason::WaitingForDiscCopyWorker => Self::DiscCopyWorker,
@@ -148,6 +154,7 @@ impl TranscodeWaitingFor {
             | JobReason::WorkerRefused
             | JobReason::SourceSizeOutOfRange
             | JobReason::SourceUnreadable
+            | JobReason::SourceAnalysisFailed
             | JobReason::AssemblyUnavailable
             | JobReason::AssemblyFailed
             | JobReason::OutputTrackMismatch

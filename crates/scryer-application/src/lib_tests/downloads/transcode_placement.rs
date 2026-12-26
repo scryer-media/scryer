@@ -1714,6 +1714,7 @@ async fn analyse(placement: &Placement, media_file_id: &str) {
     };
     video.metadata.bit_depth = Some(10);
     let details = AnalysisDetails {
+        revision: scryer_media_types::ANALYSIS_REVISION,
         container_format: Some("matroska".to_string()),
         streams: vec![
             video,
@@ -1959,7 +1960,19 @@ async fn an_imported_file_the_profile_cannot_plan_for_shows_why() {
         .fixture
         .app
         .with_test_overrides(|services| services.with_job_runs(job_runs.clone()));
-    // No analysis: the profile has nothing to plan from.
+    // An analysis that found no streams: the profile has nothing to plan
+    // from, and reading the file again would tell no more.
+    placement
+        .fixture
+        .media_files
+        .store
+        .lock()
+        .await
+        .iter_mut()
+        .find(|file| file.id == placement.original_id)
+        .expect("seeded file")
+        .analysis_details
+        .revision = scryer_media_types::ANALYSIS_REVISION;
     let outcome = app
         .queue_transcodes_for_import(
             &placement.fixture.title.id,

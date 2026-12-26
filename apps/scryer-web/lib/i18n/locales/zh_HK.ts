@@ -1666,6 +1666,8 @@ const zh_HK: LocaleDictionary = {
   "nav.group.overview": "概覽",
   "nav.group.catalogs": "目錄",
   "nav.group.discover": "探索",
+  "discovery.requesterEmpty":
+    "這裏還沒有可瀏覽的內容。搜尋想看的內容並提交請求。",
   "nav.group.requests": "請求",
   "nav.group.automation": "自動化",
   "nav.group.integrations": "集成",
@@ -3364,6 +3366,9 @@ const zh_HK: LocaleDictionary = {
   "monitorSelection.summaryMovies": "電影：{{movies}}",
   "search.adding": "添加中…",
   "search.request": "請求",
+  "search.requesterPrompt": "搜尋想看的內容…",
+  "search.requesterHint": "輸入片名中的至少 2 個字元，然後請求你想看的內容。",
+  "search.requesterNoMatches": "找不到？請檢查拼寫或嘗試其他片名。",
   "search.requesting": "請求中…",
   "search.facetMovie": "電影",
   "search.facetSeries": "劇集",
@@ -4542,6 +4547,26 @@ const zh_HK: LocaleDictionary = {
     "轉碼佇列已滿：最多容納 {{max}} 個未完結的工作。",
   "transcoding.job.reason.sourceNotAnalyzed":
     "該檔案尚未分析，因此其串流資料未知。請先分析。",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "該檔案的分析來自舊版本，重新分析失敗：檔案已損壞、提早結束或沒有影片。",
+  "transcoding.job.reason.waitingForSource":
+    "正在等待讀取來源檔案。檔案可讀取後，任務便會開始。",
+  "transcoding.job.reason.waitingToPlan":
+    "Scryer 無法準備此任務。任務仍在隊列中。",
+  "transcoding.job.sourceFolderAway":
+    "無法列出其媒體庫資料夾的內容。其共用資料夾可能未掛載。",
+  "transcoding.job.reason.sourceGiveUp":
+    "如果到 {{time}} 仍無法讀取檔案，任務便會結束。",
+  "transcoding.job.reason.queueFromTitle":
+    "請從該檔案的作品頁面重新將其加入佇列。",
+  "transcoding.job.sourceCause.readersBusy":
+    "其他檔案仍在讀取，因此未有嘗試讀取此檔案。",
+  "transcoding.job.sourceCause.missing": "檔案不在其路徑上。",
+  "transcoding.job.sourceCause.unreachable": "磁碟或共用資料夾沒有回應。",
+  "transcoding.job.sourceCause.timedOut": "讀取檔案需時過長。",
+  "transcoding.job.sourceCause.permissionDenied":
+    "Scryer 沒有讀取該檔案的權限。",
+  "transcoding.job.sourceCause.io": "讀取檔案時磁碟或共用資料夾發生故障。",
   "transcoding.job.reason.sourceFormatUnsupported":
     "轉碼無法讀取此檔案的容器。",
   "transcoding.job.reason.nothingToChange":
@@ -6639,6 +6664,8 @@ const zh_HK: LocaleDictionary = {
   "nav.requests": "請求",
   "requests.empty": "此篩選條件下沒有待處理的請求。",
   "requests.emptyMine": "此篩選條件下沒有您的請求。",
+  "requests.requesterPreflightDeny": "此請求將被婉拒。",
+  "requests.requesterEmpty": "你還沒有請求任何內容。找到想看的內容並提交請求。",
   "requests.mode.admin": "隊列",
   "requests.mode.mine": "我的請求",
   "requests.approve": "批准",
@@ -13605,15 +13632,21 @@ const zh_HK: LocaleDictionary = {
   "tours.onboarding.welcome.title": "歡迎使用 Scryer",
   "tours.onboarding.welcome.body":
     "Scryer 會搜尋、下載並整理你的電影、劇集和動畫。以下帶你快速了解一下，隨時可以略過。",
+  "tours.onboarding.welcome.requesterBody":
+    "找到想看的內容並提交請求。以下帶你快速了解一下，你可以隨時略過。",
   "tours.onboarding.search.title": "搜尋一切",
   "tours.onboarding.search.body":
     "在任何地方尋找影視、設定或操作。按 ⌘K 或 Ctrl+K 即可用鍵盤開啟搜尋。",
+  "tours.onboarding.search.requesterBody":
+    "隨時隨地尋找影片並提交請求。按 ⌘K 或 Ctrl+K 即可用鍵盤開啟搜尋。",
   "tours.onboarding.libraries.title": "你的媒體庫",
   "tours.onboarding.libraries.body":
     "電影、劇集和動畫各有一個媒體庫：已有的、欠缺的和正在取得的都在這裏。",
   "tours.onboarding.discover.title": "探索與請求",
   "tours.onboarding.discover.body":
     "瀏覽根據你媒體庫的推介，請求影視，並在「請求」中追蹤每個請求。",
+  "tours.onboarding.discover.requesterBody":
+    "瀏覽推薦、請求影片，並在「我的請求」中追蹤每個請求。",
   "tours.onboarding.lists.title": "列表",
   "tours.onboarding.lists.body":
     "關注 Trakt 或你的 Plex 待看清單等來源的列表。Scryer 會保持同步，並為你加入或請求其中的影視。",

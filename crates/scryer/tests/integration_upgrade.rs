@@ -1040,8 +1040,8 @@ async fn upgrade_is_refused_when_the_renumbered_placement_holds_other_content() 
     };
 
     assert!(
-        error.reason()
-            == Some(scryer_application::error_reasons::import::DESTINATION_PARENT_CHANGED),
+        scryer_application::ImportReason::of(&error)
+            == Some(scryer_application::ImportReason::DestinationParentChanged),
         "{error}"
     );
     assert_eq!(
@@ -1110,7 +1110,7 @@ async fn upgrade_refuses_an_incumbent_of_another_quality_profile() {
     };
     assert_eq!(
         rejection.recycle_reason,
-        scryer_application::error_reasons::import::INCUMBENT_OTHER_QUALITY_PROFILE
+        scryer_application::ImportReason::IncumbentOtherQualityProfile.code()
     );
     assert_eq!(
         std::fs::read(&old_path).expect("the incumbent stays"),

@@ -274,8 +274,8 @@ async fn import_series_download(
                 reason_code,
                 ..
             }) => {
-                episode_title_hold |= reason_code.as_deref()
-                    == Some(crate::error_reasons::import::EPISODE_TITLE_NAMES_ANOTHER_EPISODE);
+                episode_title_hold |= reason_code.as_deref().and_then(crate::ImportReason::parse)
+                    == Some(crate::ImportReason::EpisodeTitleNamesAnotherEpisode);
                 rejected_count += 1;
                 refused_count += usize::from(matches!(
                     disposition,
@@ -367,7 +367,7 @@ async fn import_series_download(
         .or(last_failure_code)
         .or_else(|| {
             episode_title_hold.then(|| {
-                crate::error_reasons::import::EPISODE_TITLE_NAMES_ANOTHER_EPISODE.to_string()
+                crate::ImportReason::EpisodeTitleNamesAnotherEpisode.code().to_string()
             })
         });
     let result = ImportResult {
@@ -2281,7 +2281,7 @@ async fn import_single_episode_file(
             && a_video_names_an_episode
             && expected_episode_ids.is_some_and(|ids| !ids.is_empty())
         {
-            let reason_code = crate::error_reasons::import::UNPARSEABLE_EPISODE_MEMBER;
+            let reason_code = crate::ImportReason::UnparseableEpisodeMember.code();
             persist_file_import_artifact(
                 app,
                 import_id,
@@ -2442,7 +2442,7 @@ async fn import_single_episode_file(
         if let Some(episodes) = title_episodes.as_deref()
             && let Some(named) = episode_title_names_another_episode(&words, resolved, episodes)
         {
-            let reason_code = crate::error_reasons::import::EPISODE_TITLE_NAMES_ANOTHER_EPISODE;
+            let reason_code = crate::ImportReason::EpisodeTitleNamesAnotherEpisode.code();
             persist_file_import_artifact(
                 app,
                 import_id,

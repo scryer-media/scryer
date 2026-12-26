@@ -1,6 +1,8 @@
 //! Why a picture was not decoded, resized or encoded. Callers tell these
 //! apart by variant; the sentences are for people.
 
+use image_resize_turbo::ResizeError;
+
 #[cfg(feature = "codecs")]
 use crate::codec::avif::AvifEncodeError;
 
@@ -17,6 +19,9 @@ pub enum ImageError {
         max_pixels: u64,
         pixels: u64,
     },
+    /// Decoding the picture may take more memory than it may have, by its
+    /// headers: refused before anything is decoded.
+    DecodeTooMuchMemory { estimate: u64, max_memory: u64 },
     /// The decoder refused the file or failed partway.
     DecodeFailed(String),
     /// A progressive JPEG with a later channel sampled three across, more
@@ -39,6 +44,12 @@ pub enum ImageError {
     /// A resize was given more source rows than the picture has, or
     /// finished before all of them.
     RowCount { expected: u32, pushed: u32 },
+    /// A size is too small for the picture to be resized to, or the resize may
+    /// hold more memory than it may have: refused before anything is allocated
+    /// for it.
+    ResizeRefused(String),
+    /// The resize itself failed, not for the picture or the sizes.
+    ResizeFailed(String),
     /// The AVIF encoder refused or failed.
     #[cfg(feature = "codecs")]
     Avif(AvifEncodeError),
@@ -56,6 +67,13 @@ impl std::fmt::Display for ImageError {
             } => write!(
                 f,
                 "image is {width}x{height}, more than the {max_pixels} pixels artwork may have"
+            ),
+            Self::DecodeTooMuchMemory {
+                estimate,
+                max_memory,
+            } => write!(
+                f,
+                "decoding the image may take {estimate} bytes, more than the {max_memory} it may use"
             ),
             Self::DecodeFailed(detail) => write!(f, "failed to decode image: {detail}"),
             Self::JpegSamplingUnsupported => f.write_str(
@@ -75,6 +93,8 @@ impl std::fmt::Display for ImageError {
                 f,
                 "failed to resize image: {pushed} source rows for a picture of {expected}"
             ),
+            Self::ResizeRefused(detail) => write!(f, "image cannot be resized: {detail}"),
+            Self::ResizeFailed(detail) => write!(f, "failed to resize image: {detail}"),
             #[cfg(feature = "codecs")]
             Self::Avif(error) => write!(f, "failed to encode AVIF image: {error}"),
         }
@@ -95,6 +115,27 @@ impl std::error::Error for ImageError {
 impl From<AvifEncodeError> for ImageError {
     fn from(error: AvifEncodeError) -> Self {
         Self::Avif(error)
+    }
+}
+
+/// A resize's refusal or failure. A sink of this crate refuses a row with an
+/// [`ImageError`], which comes back as it was.
+impl From<ResizeError> for ImageError {
+    fn from(error: ResizeError) -> Self {
+        match error {
+            ResizeError::SourceEmpty => Self::DimensionsEmpty,
+            ResizeError::TargetEmpty => Self::TargetEmpty,
+            ResizeError::RowLength { expected, actual } => Self::RowLength { expected, actual },
+            ResizeError::RowCount { expected, pushed } => Self::RowCount { expected, pushed },
+            ResizeError::ReductionTooLarge { .. }
+            | ResizeError::MemoryLimit { .. }
+            | ResizeError::TooLarge => Self::ResizeRefused(error.to_string()),
+            ResizeError::Sink(error) => match error.downcast::<Self>() {
+                Ok(error) => *error,
+                Err(error) => Self::ResizeFailed(error.to_string()),
+            },
+            error => Self::ResizeFailed(error.to_string()),
+        }
     }
 }
 

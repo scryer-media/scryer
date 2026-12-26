@@ -4892,6 +4892,9 @@ const it: LocaleDictionary = {
   "nav.requests": "Richieste",
   "requests.empty": "Nessuna richiesta in sospeso per questo filtro.",
   "requests.emptyMine": "Nessuna richiesta per questo filtro.",
+  "requests.requesterPreflightDeny": "Questa richiesta verrebbe rifiutata.",
+  "requests.requesterEmpty":
+    "Non hai ancora richiesto nulla. Trova qualcosa che vuoi guardare e richiedilo.",
   "requests.mode.admin": "Coda",
   "requests.mode.mine": "Mie",
   "requests.approve": "Approva",
@@ -4920,6 +4923,8 @@ const it: LocaleDictionary = {
   "nav.group.overview": "Panoramica",
   "nav.group.catalogs": "Cataloghi",
   "nav.group.discover": "Scopri",
+  "discovery.requesterEmpty":
+    "Qui non c'è ancora nulla da sfogliare. Cerca qualcosa da guardare e richiedilo.",
   "nav.group.requests": "Richieste",
   "nav.group.automation": "Automazione",
   "nav.group.integrations": "Integrazioni",
@@ -6889,6 +6894,11 @@ const it: LocaleDictionary = {
   "search.unavailable": "Non disponibile",
   "search.configureAdd": "Configura opzioni di aggiunta",
   "search.request": "Richiedi",
+  "search.requesterPrompt": "Cerca qualcosa da guardare…",
+  "search.requesterHint":
+    "Digita almeno 2 caratteri di un titolo, poi richiedi ciò che vuoi guardare.",
+  "search.requesterNoMatches":
+    "Non lo trovi? Controlla l'ortografia o prova un altro titolo.",
   "search.requesting": "Richiesta…",
   "search.addConfigLibrary": "Libreria",
   "search.addConfigQualityProfile": "Profilo qualità",
@@ -8120,6 +8130,30 @@ const it: LocaleDictionary = {
     "La coda di transcodifica è piena: contiene al massimo {{max}} lavori non terminati.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Il file non è ancora stato analizzato, quindi le sue tracce non sono note. Analizzalo prima.",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "L'analisi di questo file proviene da una versione precedente e la nuova analisi non è riuscita: il file è danneggiato, termina in anticipo o non contiene video.",
+  "transcoding.job.reason.waitingForSource":
+    "In attesa di leggere il file di origine. Il lavoro parte appena il file può essere letto.",
+  "transcoding.job.reason.waitingToPlan":
+    "Scryer non è riuscito a preparare questo lavoro. Resta in coda.",
+  "transcoding.job.sourceFolderAway":
+    "Il contenuto della sua cartella della libreria non può essere elencato. La sua condivisione potrebbe non essere montata.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Se il file non può ancora essere letto entro le {{time}}, il lavoro termina.",
+  "transcoding.job.reason.queueFromTitle":
+    "Rimetti il file in coda dal suo titolo.",
+  "transcoding.job.sourceCause.readersBusy":
+    "Altri file sono ancora in lettura, quindi questo non è stato provato.",
+  "transcoding.job.sourceCause.missing":
+    "Il file non si trova nel suo percorso.",
+  "transcoding.job.sourceCause.unreachable":
+    "Il disco o la condivisione non risponde.",
+  "transcoding.job.sourceCause.timedOut":
+    "La lettura del file ha richiesto troppo tempo.",
+  "transcoding.job.sourceCause.permissionDenied":
+    "Scryer non ha il permesso di leggere il file.",
+  "transcoding.job.sourceCause.io":
+    "Il disco o la condivisione ha avuto un errore durante la lettura del file.",
   "transcoding.job.reason.sourceFormatUnsupported":
     "Una transcodifica non può leggere il contenitore di questo file.",
   "transcoding.job.reason.nothingToChange":
@@ -15395,15 +15429,21 @@ const it: LocaleDictionary = {
   "tours.onboarding.welcome.title": "Benvenuto in Scryer",
   "tours.onboarding.welcome.body":
     "Scryer trova, scarica e organizza i tuoi film, serie e anime. Ecco un breve giro; puoi saltarlo in qualsiasi momento.",
+  "tours.onboarding.welcome.requesterBody":
+    "Trova qualcosa da guardare e richiedilo. Ecco un breve giro; puoi saltarlo in qualsiasi momento.",
   "tours.onboarding.search.title": "Cerca qualsiasi cosa",
   "tours.onboarding.search.body":
     "Trova un titolo, un'impostazione o un'azione da qualsiasi punto. Premi ⌘K o Ctrl+K per aprire la ricerca dalla tastiera.",
+  "tours.onboarding.search.requesterBody":
+    "Trova un titolo da qualsiasi punto e richiedilo. Premi ⌘K o Ctrl+K per aprire la ricerca dalla tastiera.",
   "tours.onboarding.libraries.title": "Le tue librerie",
   "tours.onboarding.libraries.body":
     "Film, serie e anime hanno ciascuno una libreria: cosa hai, cosa manca e cosa sta arrivando.",
   "tours.onboarding.discover.title": "Scopri e richiedi",
   "tours.onboarding.discover.body":
     "Sfoglia suggerimenti basati sulle tue librerie, richiedi un titolo e segui ogni richiesta in Richieste.",
+  "tours.onboarding.discover.requesterBody":
+    "Sfoglia i suggerimenti, richiedi un titolo e segui ogni richiesta in Le mie richieste.",
   "tours.onboarding.lists.title": "Liste",
   "tours.onboarding.lists.body":
     "Segui liste di provider come Trakt o la tua watchlist di Plex. Scryer le mantiene sincronizzate e aggiunge o richiede i loro titoli per te.",

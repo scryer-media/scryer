@@ -489,8 +489,11 @@ async fn a_pack_with_a_member_to_reconcile_is_blocked_and_keeps_what_it_placed()
     });
     let mut result = pass_result(ImportDecision::Imported, None, release, &["ep-2"]);
     result.needs_reconciliation = true;
-    result.reason_code =
-        Some(crate::error_reasons::import::DESTINATION_CONTENT_DIFFERS.to_string());
+    result.reason_code = Some(
+        crate::ImportReason::DestinationContentDiffers
+            .code()
+            .to_string(),
+    );
     result.error_message = Some("an extra file's destination holds other content".to_string());
     let (progress, verified) = apply_pass_recording(
         &app,
@@ -506,7 +509,7 @@ async fn a_pack_with_a_member_to_reconcile_is_blocked_and_keeps_what_it_placed()
     assert_eq!(td.status, TrackedDownloadStatus::Error);
     assert_eq!(
         td.client_item.attention_reason_code.as_deref(),
-        Some(crate::error_reasons::import::DESTINATION_CONTENT_DIFFERS)
+        Some(crate::ImportReason::DestinationContentDiffers.code())
     );
     assert_eq!(
         td.client_item.attention_reason.as_deref(),
@@ -577,7 +580,7 @@ fn assert_blocked_at_retry_limit(td: &TrackedDownload) {
     );
     assert_eq!(
         td.client_item.attention_reason_code.as_deref(),
-        Some(crate::error_reasons::import::RETRY_LIMIT_REACHED)
+        Some(crate::ImportReason::RetryLimitReached.code())
     );
     assert_eq!(
         crate::tracked_downloads::ImportBlockedReason::after_import(td),

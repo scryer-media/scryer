@@ -30,7 +30,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use super::cache::{climbs, key_of, slot_of};
-use super::copy::{CHUNK_BYTES, Check, ContentHasher, ContentHashes, Depth, HashRefusal, judged};
+use super::copy::{
+    CHUNK_BYTES, Check, ContentHasher, ContentHashes, Depth, HashRefusal, UnreadCause, judged,
+};
 use super::reading::DiskVerb;
 use super::{Cancel, Disk, DiskError, EntryKind, Mark, Open, Phase, Progress, reason};
 
@@ -675,8 +677,8 @@ impl Short {
     pub(crate) fn into_check(self) -> Check {
         match self {
             Self::Changed => Check::Changed,
-            Self::Unreadable(refusal) => Check::Unread(refusal.to_string()),
-            Self::Cancelled => Check::Unread("the read was cancelled".to_owned()),
+            Self::Unreadable(refusal) => Check::Unread(UnreadCause::refused(refusal)),
+            Self::Cancelled => Check::Unread(UnreadCause::Cancelled),
         }
     }
 }
@@ -736,9 +738,9 @@ fn hashed_for_check(answer: FullHashAnswer) -> Result<KnownHash, Check> {
         | FullHashAnswer::Stored(known)
         | FullHashAnswer::Read(known) => Ok(known),
         FullHashAnswer::Changed => Err(Check::Changed),
-        FullHashAnswer::Unreadable(refusal) => Err(Check::Unread(refusal.to_string())),
-        FullHashAnswer::Cancelled => Err(Check::Unread("the read was cancelled".to_owned())),
-        FullHashAnswer::Unrecorded => Err(Check::Unread("nothing recorded fits".to_owned())),
+        FullHashAnswer::Unreadable(refusal) => Err(Check::Unread(UnreadCause::refused(refusal))),
+        FullHashAnswer::Cancelled => Err(Check::Unread(UnreadCause::Cancelled)),
+        FullHashAnswer::Unrecorded => Err(Check::Unread(UnreadCause::Unrecorded)),
     }
 }
 
@@ -771,7 +773,7 @@ impl Disk {
                 disk.samples_checked(&left.path, &right.path)
             })
             .await
-            .unwrap_or_else(|error| Check::Unread(error.to_string()));
+            .unwrap_or_else(|error| Check::Unread(UnreadCause::failed(&io::Error::other(error))));
         }
         let left = match hashed_for_check(self.full_hash(left.ask()).await) {
             Ok(known) => known,

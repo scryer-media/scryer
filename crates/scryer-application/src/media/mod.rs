@@ -20,3 +20,4 @@ pub(crate) mod metrics;
 pub(crate) mod reasons;
 pub(crate) mod refresh;
 pub(crate) mod release_labels;
+pub(crate) mod unreadable;

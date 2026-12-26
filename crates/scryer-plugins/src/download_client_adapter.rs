@@ -306,7 +306,7 @@ fn read_only_folder_inside_writable(setting: &str, folder: &str) -> AppError {
     use scryer_application::error_reasons::integration;
 
     AppError::validation_refused_with_facts(
-        integration::DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE,
+        scryer_application::IntegrationReason::DownloadClientReadOnlyFolderInsideWritable,
         format!(
             "The folder in the download client's {setting} setting is read-only but lies inside a folder the client may change."
         ),
@@ -3937,8 +3937,10 @@ mod component_routing_tests {
             let error = only_preopen(grant("watch_folder", folder, true))
                 .expect_err(&format!("{folder:?} must be refused"));
             assert_eq!(
-                error.validation_reason(),
-                Some(integration::DOWNLOAD_CLIENT_FOLDER_UNREACHABLE),
+                error
+                    .validation_reason()
+                    .and_then(scryer_application::IntegrationReason::parse),
+                Some(scryer_application::IntegrationReason::DownloadClientFolderUnreachable),
                 "{folder:?}"
             );
             assert_eq!(
@@ -3974,8 +3976,8 @@ mod component_routing_tests {
             ])
             .expect_err(&format!("{inner} inside {outer} must be refused"));
             assert_eq!(
-                error.validation_reason(),
-                Some(integration::DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE)
+                error.validation_reason().and_then(scryer_application::IntegrationReason::parse),
+                Some(scryer_application::IntegrationReason::DownloadClientReadOnlyFolderInsideWritable)
             );
             assert_eq!(
                 error.refusal_facts()[1],
@@ -4077,8 +4079,10 @@ mod component_routing_tests {
             .await
             .expect_err("the gone watch folder refuses the test");
         assert_eq!(
-            error.validation_reason(),
-            Some(integration::DOWNLOAD_CLIENT_FOLDER_UNREACHABLE)
+            error
+                .validation_reason()
+                .and_then(scryer_application::IntegrationReason::parse),
+            Some(scryer_application::IntegrationReason::DownloadClientFolderUnreachable)
         );
         assert_eq!(
             error.refusal_facts(),
@@ -4119,10 +4123,10 @@ mod component_routing_tests {
             .expect_err("an unreachable folder must fail the test");
 
         assert_eq!(
-            error.validation_reason(),
-            Some(
-                scryer_application::error_reasons::integration::DOWNLOAD_CLIENT_FOLDER_UNREACHABLE
-            )
+            error
+                .validation_reason()
+                .and_then(scryer_application::IntegrationReason::parse),
+            Some(scryer_application::IntegrationReason::DownloadClientFolderUnreachable)
         );
     }
 

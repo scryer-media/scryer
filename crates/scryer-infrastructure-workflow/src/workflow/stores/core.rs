@@ -1072,7 +1072,7 @@ pub async fn queue_import_request_with_identity_for_download(
             }
             if written == 0 && is_manual_pick {
                 return Err(AppError::validation_refused(
-                    scryer_application::error_reasons::import::DISC_OTHER_TITLE_QUEUED,
+                    scryer_application::error_reasons::disc::DiscImportReason::OtherTitleQueued,
                     "Another title of this download is already being turned into a movie file for this import. This pick was not used: wait for that copy to finish, or cancel it, then pick again.",
                 ));
             }
@@ -1373,7 +1373,7 @@ async fn reuse_active_import_tx(
     };
     if settled.is_none() {
         return Err(AppError::validation_refused(
-            scryer_application::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED,
+            scryer_application::ImportReason::DownloadAlreadyBeingImported,
             "another download of the same client job is still being imported",
         ));
     }

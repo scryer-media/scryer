@@ -5266,6 +5266,8 @@ const el: LocaleDictionary = {
   "nav.group.overview": "Επισκόπηση",
   "nav.group.catalogs": "Κατάλογοι",
   "nav.group.discover": "Ανακάλυψη",
+  "discovery.requesterEmpty":
+    "Δεν υπάρχει ακόμη κάτι για περιήγηση εδώ. Αναζητήστε κάτι να δείτε και ζητήστε το.",
   "nav.group.requests": "Αιτήματα",
   "nav.group.automation": "Αυτοματισμός",
   "nav.group.integrations": "Ενσωματώσεις",
@@ -7230,6 +7232,11 @@ const el: LocaleDictionary = {
   "monitorSelection.summaryMovies": "Ταινίες: {{movies}}",
   "search.adding": "Προσθήκη…",
   "search.request": "Αίτημα",
+  "search.requesterPrompt": "Αναζητήστε κάτι να δείτε…",
+  "search.requesterHint":
+    "Πληκτρολογήστε τουλάχιστον 2 χαρακτήρες ενός τίτλου και ζητήστε αυτό που θέλετε να δείτε.",
+  "search.requesterNoMatches":
+    "Δεν το βρίσκετε; Ελέγξτε την ορθογραφία ή δοκιμάστε άλλον τίτλο.",
   "search.requesting": "Υποβολή αιτήματος…",
   "search.facetMovie": "Ταινία",
   "search.facetSeries": "Σειρά",
@@ -7936,6 +7943,30 @@ const el: LocaleDictionary = {
     "Η ουρά διακωδικοποίησης είναι γεμάτη: χωράει έως {{max}} εργασίες που δεν έχουν τελειώσει.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Το αρχείο δεν έχει αναλυθεί ακόμη, οπότε οι ροές του δεν είναι γνωστές. Αναλύστε το πρώτα.",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "Η ανάλυση αυτού του αρχείου είναι από παλαιότερη έκδοση και η νέα ανάλυση απέτυχε: το αρχείο είναι κατεστραμμένο, τελειώνει πρόωρα ή δεν έχει βίντεο.",
+  "transcoding.job.reason.waitingForSource":
+    "Αναμονή για ανάγνωση του αρχείου πηγής. Η εργασία θα ξεκινήσει μόλις το αρχείο μπορεί να διαβαστεί.",
+  "transcoding.job.reason.waitingToPlan":
+    "Το Scryer δεν μπόρεσε να προετοιμάσει αυτήν την εργασία. Παραμένει στην ουρά.",
+  "transcoding.job.sourceFolderAway":
+    "Τα περιεχόμενα του φακέλου βιβλιοθήκης του δεν μπορούν να εμφανιστούν. Ο κοινόχρηστος φάκελός του ίσως δεν είναι προσαρτημένος.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Αν το αρχείο δεν μπορεί να διαβαστεί έως τις {{time}}, η εργασία τερματίζεται.",
+  "transcoding.job.reason.queueFromTitle":
+    "Προσθέστε ξανά το αρχείο στην ουρά από τον τίτλο του.",
+  "transcoding.job.sourceCause.readersBusy":
+    "Διαβάζονται ακόμη άλλα αρχεία, οπότε δεν έγινε προσπάθεια για αυτό.",
+  "transcoding.job.sourceCause.missing":
+    "Το αρχείο δεν βρίσκεται στη διαδρομή του.",
+  "transcoding.job.sourceCause.unreachable":
+    "Ο δίσκος ή ο κοινόχρηστος φάκελος δεν αποκρίνεται.",
+  "transcoding.job.sourceCause.timedOut":
+    "Η ανάγνωση του αρχείου διήρκεσε πάρα πολύ.",
+  "transcoding.job.sourceCause.permissionDenied":
+    "Το Scryer δεν έχει δικαίωμα ανάγνωσης του αρχείου.",
+  "transcoding.job.sourceCause.io":
+    "Ο δίσκος ή ο κοινόχρηστος φάκελος απέτυχε κατά την ανάγνωση του αρχείου.",
   "transcoding.job.reason.sourceFormatUnsupported":
     "Η διακωδικοποίηση δεν μπορεί να διαβάσει το κοντέινερ αυτού του αρχείου.",
   "transcoding.job.reason.nothingToChange":
@@ -10627,6 +10658,9 @@ const el: LocaleDictionary = {
   "nav.requests": "Αιτήματα",
   "requests.empty": "Δεν υπάρχουν εκκρεμή αιτήματα για αυτό το φίλτρο.",
   "requests.emptyMine": "Δεν υπάρχουν αιτήματα για αυτό το φίλτρο.",
+  "requests.requesterPreflightDeny": "Αυτό το αίτημα θα απορριπτόταν.",
+  "requests.requesterEmpty":
+    "Δεν έχετε ζητήσει τίποτα ακόμη. Βρείτε κάτι που θέλετε να δείτε και ζητήστε το.",
   "requests.mode.admin": "Ουρά",
   "requests.mode.mine": "Δικά μου",
   "requests.approve": "Έγκριση",
@@ -15844,15 +15878,21 @@ const el: LocaleDictionary = {
   "tours.onboarding.welcome.title": "Καλώς ορίσατε στο Scryer",
   "tours.onboarding.welcome.body":
     "Το Scryer βρίσκει, κατεβάζει και οργανώνει τις ταινίες, τις σειρές και τα anime σας. Ακολουθεί μια σύντομη περιήγηση· μπορείτε να την παραλείψετε οποιαδήποτε στιγμή.",
+  "tours.onboarding.welcome.requesterBody":
+    "Βρείτε κάτι να δείτε και ζητήστε το. Ακολουθεί μια σύντομη ξενάγηση· μπορείτε να την παραλείψετε ανά πάσα στιγμή.",
   "tours.onboarding.search.title": "Αναζήτηση παντού",
   "tours.onboarding.search.body":
     "Βρείτε έναν τίτλο, μια ρύθμιση ή μια ενέργεια από οπουδήποτε. Πατήστε ⌘K ή Ctrl+K για να ανοίξετε την αναζήτηση από το πληκτρολόγιο.",
+  "tours.onboarding.search.requesterBody":
+    "Βρείτε έναν τίτλο από οπουδήποτε και ζητήστε τον. Πατήστε ⌘K ή Ctrl+K για να ανοίξετε την αναζήτηση από το πληκτρολόγιο.",
   "tours.onboarding.libraries.title": "Οι βιβλιοθήκες σας",
   "tours.onboarding.libraries.body":
     "Οι ταινίες, οι σειρές και τα anime έχουν η καθεμία τη δική της βιβλιοθήκη: τι έχετε, τι λείπει και τι έρχεται.",
   "tours.onboarding.discover.title": "Ανακάλυψη και αιτήματα",
   "tours.onboarding.discover.body":
     "Περιηγηθείτε σε προτάσεις βασισμένες στις βιβλιοθήκες σας, ζητήστε έναν τίτλο και παρακολουθήστε κάθε αίτημα στα Αιτήματα.",
+  "tours.onboarding.discover.requesterBody":
+    "Περιηγηθείτε στις προτάσεις, ζητήστε έναν τίτλο και παρακολουθήστε κάθε αίτημα στην ενότητα «Τα αιτήματά μου».",
   "tours.onboarding.lists.title": "Λίστες",
   "tours.onboarding.lists.body":
     "Παρακολουθήστε λίστες από παρόχους όπως το Trakt ή τη λίστα παρακολούθησης του Plex. Το Scryer τις κρατά συγχρονισμένες και προσθέτει ή ζητά τους τίτλους τους για εσάς.",

@@ -1576,12 +1576,12 @@ mod tests {
     fn a_rebuilt_queue_row_keeps_the_stored_import_refusal_code() {
         let record = automatic_import_record(
             "job-auto-refused",
-            Some(crate::error_reasons::import::DESTINATION_IS_SOURCE),
+            Some(crate::ImportReason::DestinationIsSource.code()),
         );
         let overlay = import_record_result_overlay(&record);
         assert_eq!(
             overlay.reason_code.as_deref(),
-            Some(crate::error_reasons::import::DESTINATION_IS_SOURCE)
+            Some(crate::ImportReason::DestinationIsSource.code())
         );
         let mut queue_item = item("job-auto-refused", DownloadQueueState::Completed);
         apply_import_record_to_queue_item(&mut queue_item, &record);
@@ -2856,8 +2856,8 @@ mod tests {
             .await
             .expect_err("a manual import holds the source");
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED),
+            error.validation_reason().and_then(crate::ImportReason::parse),
+            Some(crate::ImportReason::DownloadAlreadyBeingImported),
             "{error:?}"
         );
         // Nothing changed: the import keeps waiting, so no second run starts.
@@ -3048,9 +3048,9 @@ mod tests {
                         dismissed: true, reply,
                     }).await;
                 let error = response.await.unwrap().unwrap_err();
-                assert_eq!(error.validation_reason(), Some(if busy {
-                    crate::error_reasons::integration::TRACKED_DOWNLOAD_BUSY_PROCESSING
-                } else { crate::error_reasons::integration::IMPORT_TRACKING_DOWNLOAD_CHANGED }));
+                assert_eq!(error.validation_reason().and_then(crate::IntegrationReason::parse), Some(if busy {
+                    crate::IntegrationReason::TrackedDownloadBusyProcessing
+                } else { crate::IntegrationReason::ImportTrackingDownloadChanged }));
                 assert_eq!(row_debug(&tracker, download_id), before);
             }
         }).await;
@@ -3124,8 +3124,8 @@ mod tests {
                 .expect("reply")
                 .expect_err("unowned download");
             assert_eq!(
-                error.validation_reason(),
-                Some(crate::error_reasons::integration::DOWNLOAD_NOT_GRABBED),
+                error.validation_reason().and_then(crate::IntegrationReason::parse),
+                Some(crate::IntegrationReason::DownloadNotGrabbed),
             );
             assert_eq!(row_debug(&tracker, live), live_before);
             assert_eq!(row_debug(&tracker, settled), settled_before);
@@ -3213,11 +3213,11 @@ mod tests {
         let mut queue_item = item("job-disc", DownloadQueueState::Completed);
         apply_import_record_to_queue_item(
             &mut queue_item,
-            &queued("job-disc", Some(crate::error_reasons::import::DISC_REMUX_QUEUED)),
+            &queued("job-disc", Some(crate::error_reasons::disc::DiscImportReason::RemuxQueued.code())),
         );
         assert_eq!(
             queue_item.attention_reason_code.as_deref(),
-            Some(crate::error_reasons::import::DISC_REMUX_QUEUED)
+            Some(crate::error_reasons::disc::DiscImportReason::RemuxQueued.code())
         );
         assert_eq!(
             derive_download_queue_display_state(&queue_item),
@@ -3226,7 +3226,7 @@ mod tests {
         // A queued or running copy asks nothing of the operator.
         let annotated = super::annotate_download_queue_item(queue_item, None);
         assert!(!annotated.attention_required);
-        assert_eq!(annotated.attention_reason_code.as_deref(), Some(crate::error_reasons::import::DISC_REMUX_QUEUED));
+        assert_eq!(annotated.attention_reason_code.as_deref(), Some(crate::error_reasons::disc::DiscImportReason::RemuxQueued.code()));
 
         let mut queue_item = item("job-plain", DownloadQueueState::Completed);
         apply_import_record_to_queue_item(&mut queue_item, &queued("job-plain", None));
@@ -3243,12 +3243,11 @@ mod tests {
     /// pick alike, until the copy ends without its file.
     #[test]
     fn a_blocked_download_reads_as_importing_while_its_disc_title_is_copied() {
-        use crate::error_reasons::import as reason;
         for import_type in [ImportType::MovieDownload, ImportType::ManualImport] {
             for (code, display, attention) in [
-                (reason::DISC_REMUX_QUEUED, DownloadDisplayState::Importing, false),
+                (crate::error_reasons::disc::DiscImportReason::RemuxQueued.code(), DownloadDisplayState::Importing, false),
                 (
-                    reason::DISC_REMUX_ENDED,
+                    crate::error_reasons::disc::DiscImportReason::RemuxEnded.code(),
                     if import_type == ImportType::ManualImport {
                         DownloadDisplayState::ImportFailed
                     } else {
@@ -3296,7 +3295,6 @@ mod tests {
     /// client's bare item. The copy's end asks for the operator at once.
     #[tokio::test]
     async fn the_first_row_published_after_a_disc_copy_starts_is_right() {
-        use crate::error_reasons::import as reason;
         let stored = |import_type: ImportType, code: &str| {
             let result = if import_type == ImportType::ManualImport {
                 format!(
@@ -3350,7 +3348,7 @@ mod tests {
             cache.commit_pending_for_test().await;
 
             // The import writes that its title is being copied.
-            let record = stored(import_type, reason::DISC_REMUX_QUEUED);
+            let record = stored(import_type, crate::error_reasons::disc::DiscImportReason::RemuxQueued.code());
             cache
                 .stage_import_record(&record, import_record_result_overlay(&record))
                 .await;
@@ -3374,17 +3372,17 @@ mod tests {
             let row = published().await;
             assert_eq!(row.tracked_state, Some(TrackedDownloadState::ImportBlocked));
             assert_eq!(row.import_status, Some(ImportStatus::Skipped), "{import_type:?}");
-            assert_eq!(row.attention_reason_code.as_deref(), Some(reason::DISC_REMUX_QUEUED), "{import_type:?}");
+            assert_eq!(row.attention_reason_code.as_deref(), Some(crate::error_reasons::disc::DiscImportReason::RemuxQueued.code()), "{import_type:?}");
             assert!(!row.attention_required, "{import_type:?}: {row:?}");
             assert_eq!(derive_download_queue_display_state(&row), DownloadDisplayState::Importing, "{import_type:?}");
 
             // The copy ends without its file: the row asks for the operator.
-            let ended = stored(import_type, reason::DISC_REMUX_ENDED);
+            let ended = stored(import_type, crate::error_reasons::disc::DiscImportReason::RemuxEnded.code());
             cache
                 .stage_import_record(&ended, import_record_result_overlay(&ended))
                 .await;
             let row = published().await;
-            assert_eq!(row.attention_reason_code.as_deref(), Some(reason::DISC_REMUX_ENDED), "{import_type:?}");
+            assert_eq!(row.attention_reason_code.as_deref(), Some(crate::error_reasons::disc::DiscImportReason::RemuxEnded.code()), "{import_type:?}");
             assert!(row.attention_required, "{import_type:?}: {row:?}");
         }
     }
@@ -3400,7 +3398,7 @@ mod tests {
                 ImportStatus::Completed,
                 &format!(
                     r#"{{"import_id":"import-auto","decision":"skipped","skip_reason":"already_imported","source_path":"/scratch/job/title.mkv","episode_ids":[],"error_message":"The library already holds this title, copied from this download.","reason_code":"{}","started_at":"2026-09-17T00:00:00Z","completed_at":"2026-09-17T00:00:00Z"}}"#,
-                    crate::error_reasons::import::INCUMBENT_PLACED_BY_THIS_DOWNLOAD
+                    crate::ImportReason::IncumbentPlacedByThisDownload.code()
                 ),
             );
             record.import_type = ImportType::MovieDownload;
@@ -3414,7 +3412,7 @@ mod tests {
         apply_import_record_to_queue_item(&mut queue_item, &placed("job-disc", true));
         assert_eq!(
             queue_item.attention_reason_code.as_deref(),
-            Some(crate::error_reasons::import::INCUMBENT_PLACED_BY_THIS_DOWNLOAD)
+            Some(crate::ImportReason::IncumbentPlacedByThisDownload.code())
         );
         assert!(queue_item.attention_reason.is_some());
         assert_eq!(

@@ -93,7 +93,7 @@ pub use copy::{
     Cancel, Check, ContentHasher, ContentHashes, Copied, CopyAdmission, CopyPermit, CrcKind, Depth,
     Evidence, FILE_NAME_MAX_BYTES, HashRefusal, HeldSample, Landing, Phase, Progress, Proof,
     RESUMABLE_STAGING_SUFFIX, StagedCause, StagedCopied, StagedCopy, StagedCopyRefusal, StagedStep,
-    Verdict, Watch, resumable_staging_path,
+    UnreadCause, Verdict, Watch, resumable_staging_path,
 };
 pub use folder::{ApprovedFolder, FolderStanding};
 pub use hashed::{

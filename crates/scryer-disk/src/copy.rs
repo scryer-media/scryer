@@ -244,8 +244,48 @@ pub enum Check {
     Differs,
     /// A file changed while it was read, so nothing is told.
     Changed,
-    /// One of them could not be read; the words say why. Nothing is told.
-    Unread(String),
+    /// One of them could not be read. Nothing is told.
+    Unread(UnreadCause),
+}
+
+/// Why a content check could not read a file. Its sentence is the one a
+/// verification record keeps.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum UnreadCause {
+    /// The disk service refused the read; `reason` is its code.
+    #[error("{sentence}")]
+    Refused {
+        reason: &'static str,
+        sentence: String,
+    },
+    /// A step of the read failed with an error of this kind; `said` is the
+    /// error's own words.
+    #[error("{said}")]
+    Failed { kind: io::ErrorKind, said: String },
+    /// The read was cancelled.
+    #[error("the read was cancelled")]
+    Cancelled,
+    /// Asked for what is recorded only, and nothing recorded fits.
+    #[error("nothing recorded fits")]
+    Unrecorded,
+}
+
+impl UnreadCause {
+    /// What a hash refusal says to a content check.
+    pub(crate) fn refused(refusal: HashRefusal) -> Self {
+        Self::Refused {
+            reason: refusal.reason,
+            sentence: refusal.sentence,
+        }
+    }
+
+    /// What a failed read step says to a content check.
+    pub(crate) fn failed(error: &io::Error) -> Self {
+        Self::Failed {
+            kind: error.kind(),
+            said: error.to_string(),
+        }
+    }
 }
 
 /// One destination's proof against the hashes streamed while it was written.
@@ -1209,7 +1249,9 @@ impl Disk {
             match self.check_copy_source_blocking(source, hashes, sample, how.depth) {
                 Check::Same => Ok(()),
                 Check::Differs | Check::Changed => Err((step, StagedCause::SourceChanged)),
-                Check::Unread(said) => Err((step, StagedCause::Io(io::Error::other(said)))),
+                Check::Unread(said) => {
+                    Err((step, StagedCause::Io(io::Error::other(said.to_string()))))
+                }
             }
         };
         still(StagedStep::SourceBefore, None)?;
@@ -1743,7 +1785,7 @@ impl Disk {
     fn sample_guarded(&self, path: &Path) -> Result<ContentSample, Check> {
         self.sample_guarded_io(path).map_err(|short| match short {
             SampleShort::Changed => Check::Changed,
-            SampleShort::Failed(error) => Check::Unread(error.to_string()),
+            SampleShort::Failed(error) => Check::Unread(UnreadCause::failed(&error)),
         })
     }
 

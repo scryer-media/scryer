@@ -98,8 +98,11 @@ fn a_cropped_view_reads_its_rectangle_and_copies_packed() {
     assert_eq!(crop.row(2), &expected.as_raw()[24..36]);
 }
 
+/// `image` rounds its inverse transform and its colours otherwise than
+/// libjpeg-turbo, which the decoder follows to the bit, so a level may differ
+/// by two.
 #[test]
-fn jpeg_decodes_to_the_same_pixels_as_image() {
+fn jpeg_decodes_to_nearly_the_same_pixels_as_image() {
     let rgb = DynamicImage::ImageRgba8(pattern(33, 17)).to_rgb8();
     for source in [
         DynamicImage::ImageRgb8(rgb.clone()),
@@ -109,7 +112,14 @@ fn jpeg_decodes_to_the_same_pixels_as_image() {
         let ours = decode_jpeg(&bytes, 10_000).unwrap();
         let theirs = image::load_from_memory(&bytes).unwrap().into_rgba8();
         assert_eq!((ours.width(), ours.height()), (33, 17));
-        assert_eq!(ours.as_bytes(), theirs.as_raw().as_slice());
+        assert_eq!(ours.as_bytes().len(), theirs.as_raw().len());
+        let most = ours
+            .as_bytes()
+            .iter()
+            .zip(theirs.as_raw())
+            .map(|(ours, theirs)| ours.abs_diff(*theirs))
+            .max();
+        assert!(most <= Some(2), "a level differs by {most:?}");
     }
 }
 
@@ -469,59 +479,83 @@ fn proxy_downscale_is_the_resize_of_the_upright_picture() {
     }
 }
 
-/// Artwork resizes take the opaque engine for an opaque picture and the
-/// premultiplied one otherwise, from whole and cropped views, and stay
-/// within a level of the `f64` reference either way.
+/// Artwork resizes filter an opaque picture as it is and any other
+/// premultiplied, from whole and cropped views, and a picture resized to its
+/// own size keeps its pixels when it is opaque.
 #[test]
-fn artwork_resizes_use_the_one_resize_and_stay_within_a_level() {
+fn artwork_resizes_go_by_the_alpha_of_the_view() {
     use super::artwork::resize_many;
-    use super::resample_reference::lanczos3_gamma;
-    use super::{Kernel, resize_opaque, resize_translucent};
+    use image_resize_turbo::{ImageView, PixelLayout, ResizeOptions};
     let translucent = Rgba8::from_vec(97, 61, pattern(97, 61).into_raw()).unwrap();
     let mut opaque = translucent.clone();
     for pixel in opaque.as_bytes_mut().as_chunks_mut::<4>().0 {
         pixel[3] = 255;
     }
     let sizes = [(48, 30), (13, 9), (97, 61), (1, 1), (150, 90)];
-    for (name, picture) in [("opaque", &opaque), ("translucent", &translucent)] {
+    for (picture, is_opaque) in [(&opaque, true), (&translucent, false)] {
         for view in [picture.view(), picture.view().crop(10, 5, 40, 30).unwrap()] {
+            let (width, height) = (view.width(), view.height());
+            let packed = view.to_owned();
+            let source =
+                ImageView::new(PixelLayout::Rgba, packed.as_bytes(), width, height).unwrap();
+            let want = image_resize_turbo::resize_many(source, &sizes, &ResizeOptions::new());
             let got = resize_many(view, &sizes).unwrap();
-            let want = if picture.is_opaque() {
-                resize_opaque(Kernel::dispatched(), view, &sizes)
-            } else {
-                resize_translucent(Kernel::dispatched(), view, &sizes)
-            };
-            assert_eq!(got, want, "{name}");
-            if picture.is_opaque() {
-                assert!(got.iter().all(Rgba8::is_opaque), "{name}");
-                let same = resize_many(view, &[(view.width(), view.height())]).unwrap();
-                assert_eq!(
-                    same[0],
-                    view.to_owned(),
-                    "{name}: a same-size resize is a copy"
-                );
-            }
-            for (size, out) in sizes.iter().zip(&got) {
-                let reference = lanczos3_gamma(view, *size);
-                let worst = reference
-                    .as_chunks::<4>()
-                    .0
-                    .iter()
-                    .zip(out.as_bytes().as_chunks::<4>().0.iter())
-                    .map(|(a, b)| {
-                        let channels = if a[3] == 0 && b[3] == 0 { 3..4 } else { 0..4 };
-                        channels.map(|c| a[c].abs_diff(b[c])).max().unwrap()
-                    })
-                    .max()
-                    .unwrap();
-                assert!(worst <= 1, "{name} {size:?}: {worst}");
+            assert_eq!(got, super::pictures(want).unwrap(), "{is_opaque}");
+            assert!(got.iter().all(|made| made.is_opaque() == is_opaque));
+            if is_opaque {
+                assert_eq!(resize_many(view, &[(width, height)]).unwrap(), [packed]);
             }
         }
     }
-    assert!(matches!(
+    assert_eq!(
         resize_many(opaque.view(), &[(0, 4)]),
         Err(ImageError::TargetEmpty)
+    );
+}
+
+/// A size too small for its picture, and one that takes too much memory, are
+/// refused as that.
+#[test]
+fn a_resize_past_what_it_may_do_is_refused() {
+    use super::artwork::resize;
+    use super::jpeg::{ProgressiveRows, resize_jpeg_rows};
+    let line = Rgba8::from_vec(8193, 1, vec![255; 8193 * 4]).unwrap();
+    for (width, height, allowed) in [(3, 1, true), (2, 1, false), (40_000, 40_000, false)] {
+        let made = resize(line.view(), width, height);
+        assert_eq!(made.is_ok(), allowed, "{width}x{height}");
+        if !allowed {
+            assert!(
+                matches!(made, Err(ImageError::ResizeRefused(_))),
+                "{made:?}"
+            );
+        }
+    }
+    // A small source is given less than the largest.
+    let jpeg = jpeg_of(&DynamicImage::new_rgb8(16, 16));
+    let sized = |max_pixels, side| {
+        let rows = ProgressiveRows::Banded;
+        resize_jpeg_rows(&jpeg, max_pixels, rows, 1, &[(side, side)])
+    };
+    assert!(sized(256, 4000).is_ok());
+    assert!(matches!(
+        sized(256, 4200),
+        Err(ImageError::ResizeRefused(_))
     ));
+    assert!(sized(u64::MAX, 4200).is_ok());
+}
+
+/// What an encoder refuses a row for comes back through the resize as it was.
+#[test]
+fn an_encoder_that_refuses_a_row_stops_the_resize_with_its_own_error() {
+    use super::codec::avif::{AvifEncodeError, AvifRows};
+    use super::jpeg::{ProgressiveRows, resize_jpeg_rows_into};
+    let jpeg = jpeg_of(&DynamicImage::new_rgb8(32, 24));
+    let mut encoder = AvifRows::new(16, 12, 0, 85, || 1);
+    let targets = vec![encoder.target()];
+    assert_eq!(
+        resize_jpeg_rows_into(&jpeg, u64::MAX, ProgressiveRows::Banded, 1, targets),
+        Err(ImageError::Avif(AvifEncodeError::Speed(0)))
+    );
 }
 
 /// Fully transparent pixels add no colour to the result, whatever colour

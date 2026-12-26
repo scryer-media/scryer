@@ -215,7 +215,7 @@ impl AppUseCase {
             .available()
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::integration::INDEXER_PROVIDER_UNAVAILABLE,
+                    crate::IntegrationReason::IndexerProviderUnavailable,
                     "indexer provider is unavailable",
                 )
             })?;
@@ -338,7 +338,7 @@ fn trigger_values_from_map(
 
 fn invalid(message: impl std::fmt::Display) -> AppError {
     AppError::validation_refused(
-        crate::error_reasons::integration::PLUGIN_RETURNED_INVALID_CONFIG_FIELDS,
+        crate::IntegrationReason::PluginReturnedInvalidConfigFields,
         format!("plugin returned invalid config fields: {message}"),
     )
 }

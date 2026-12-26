@@ -792,7 +792,8 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
         result.error_message
     );
     write_json(&env.out.join("import-result.json"), &result);
-    let disc_remux_queued = scryer_application::error_reasons::import::DISC_REMUX_QUEUED;
+    let disc_remux_queued =
+        scryer_application::error_reasons::disc::DiscImportReason::RemuxQueued.code();
     let mut checks = Vec::new();
     if let Some(pick) = env.pick.as_deref() {
         let open = open_jobs(&app, &user).await;

@@ -270,7 +270,7 @@ fn map_native_download_client_test_error(error: AppError) -> AppError {
                 other => other.to_string(),
             };
             AppError::validation_refused(
-                crate::error_reasons::integration::DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED,
+                crate::IntegrationReason::DownloadClientConnectionTestFailed,
                 crate::url_redaction::redact_url_credentials(&format!(
                     "download client connection test failed: {message}"
                 )),

@@ -1,5 +1,10 @@
 use super::*;
-use crate::codec::avif_decode::{AlphaOutput, decode_avif};
+use crate::codec::avif_decode::{AlphaOutput, DecodeLimits, read_avif};
+
+/// The items of an encoded file.
+const COLOR_ID: u16 = 1;
+const ALPHA_ID: u16 = 2;
+const EXIF_ID: u16 = 3;
 
 /// A deterministic opaque test card: gradients plus seeded noise, so every
 /// size exercises real prediction and quantization work.
@@ -46,7 +51,7 @@ struct Decoded {
 }
 
 fn decode(file: &[u8]) -> Decoded {
-    let picture = decode_avif(file, u64::MAX).expect("the file decodes");
+    let picture = read_avif(file, u64::MAX).expect("the file decodes");
     let mut rgba = vec![0; picture.rgba_len()];
     picture
         .write_rgba(&mut rgba, AlphaOutput::Straight)
@@ -441,9 +446,11 @@ fn description_tiff(text: &[u8]) -> Vec<u8> {
 /// whose alpha leaves only one or two opaque reaches less at quality 60.
 fn least_psnr(quality: u8, few_opaque_pixels: bool) -> f64 {
     match (quality, few_opaque_pixels) {
-        (85, _) => 31.0,
+        // The encoder weights its quantizer by frequency, which spends bits
+        // where they show and costs about 1 dB on these noisy cards.
+        (85, _) => 30.0,
         (75, _) => 28.0,
-        (60, false) => 27.0,
+        (60, false) => 26.0,
         (60, true) => 23.0,
         _ => unreachable!("no bound for quality {quality}"),
     }
@@ -512,17 +519,17 @@ fn sequence_headers_describe_the_picture() {
 }
 
 /// Each speed's filter choices show in the sequence header: above quality
-/// 55, CDEF runs up to speed 9 and loop restoration up to speed 8; at 55
-/// or below neither runs. A side under 32 pixels turns both off.
+/// 55, CDEF runs up to speed 9; at 55 or below it does not. The encoder
+/// never uses loop restoration. A side under 32 pixels turns both off.
 #[test]
 fn speed_and_quality_choose_the_loop_filters() {
     let (w, h) = (64, 48);
     let rgba = test_card(w, h, 2);
     let cases = [
         // (speed, quality, CDEF, loop restoration)
-        (8, 85, true, true),
+        (8, 85, true, false),
         (9, 85, true, false),
-        (10, 85, false, false),
+        (10, 85, true, false),
         (4, 40, false, false),
         (10, 40, false, false),
     ];
@@ -574,43 +581,19 @@ fn quality_lowers_the_quantizer() {
     }
 }
 
-/// The quantizer each quality maps to: the production qualities (80 for
-/// backgrounds, 85 for everything else), each end of the scale, and both
-/// sides of the mapping's breakpoints at 82 and 25.
-#[test]
-fn quality_maps_to_these_quantizers() {
-    let cases: [(u8, u8); 9] = [
-        (100, 0),
-        (85, 99),
-        (82, 119),
-        (81, 120),
-        (80, 121),
-        (55, 153),
-        (26, 190),
-        (25, 191),
-        (1, 252),
-    ];
-    for (quality, quantizer) in cases {
-        assert_eq!(
-            quality_to_quantizer(f32::from(quality)),
-            quantizer,
-            "quality {quality}"
-        );
-    }
-}
-
 /// The base quantizer index each production encode writes for this card:
 /// posters at speed 4 and masters at speed 6 (both quality 85), backgrounds
-/// at speed 7, quality 80. It is lower than the configured quantizer
-/// because rav1e lowers a key frame's quantizer and, under psychovisual
-/// tuning, scales it by the picture's activity; speed does not change it.
+/// at speed 7, quality 80. It is lower than the quantizer the quality maps
+/// to (99 for 85, 121 for 80) because the encoder lowers a key frame's quantizer,
+/// scales it by the picture's activity, and fits it to the picture's texture
+/// now that it weights the quantizer by frequency; speed does not change it
+/// for this card.
 #[test]
 fn production_encodes_write_these_base_quantizers() {
     let (w, h) = (96, 64);
     let rgba = test_card(w, h, 12);
-    let cases: [(u8, u8, u8, u32); 3] = [(4, 85, 99, 68), (6, 85, 99, 68), (7, 80, 121, 97)];
-    for (speed, quality, quantizer, base_q_idx) in cases {
-        assert_eq!(quality_to_quantizer(f32::from(quality)), quantizer);
+    let cases: [(u8, u8, u32); 3] = [(4, 85, 61), (6, 85, 61), (7, 80, 91)];
+    for (speed, quality, base_q_idx) in cases {
         let file = pool(1).install(|| encode_rgba8(&rgba, w, h, speed, quality, None).unwrap());
         assert_eq!(
             frame_header(&item_bytes(&file, COLOR_ID)).base_q_idx,
@@ -620,183 +603,8 @@ fn production_encodes_write_these_base_quantizers() {
     }
 }
 
-/// Every field of a [`SpeedSettings`], by name, as its debug text.
-fn settings_fields(s: &SpeedSettings) -> Vec<(&'static str, String)> {
-    vec![
-        ("multiref", format!("{:?}", s.multiref)),
-        ("fast_deblock", format!("{:?}", s.fast_deblock)),
-        (
-            "rdo_lookahead_frames",
-            format!("{:?}", s.rdo_lookahead_frames),
-        ),
-        (
-            "scene_detection_mode",
-            format!("{:?}", s.scene_detection_mode),
-        ),
-        ("cdef", format!("{:?}", s.cdef)),
-        ("lrf", format!("{:?}", s.lrf)),
-        ("lru_on_skip", format!("{:?}", s.lru_on_skip)),
-        ("sgr_complexity", format!("{:?}", s.sgr_complexity)),
-        ("segmentation", format!("{:?}", s.segmentation)),
-        (
-            "encode_bottomup",
-            format!("{:?}", s.partition.encode_bottomup),
-        ),
-        (
-            "non_square_partition_max_threshold",
-            format!("{:?}", s.partition.non_square_partition_max_threshold),
-        ),
-        (
-            "partition_range",
-            format!("{:?}", s.partition.partition_range),
-        ),
-        (
-            "reduced_tx_set",
-            format!("{:?}", s.transform.reduced_tx_set),
-        ),
-        (
-            "tx_domain_distortion",
-            format!("{:?}", s.transform.tx_domain_distortion),
-        ),
-        (
-            "tx_domain_rate",
-            format!("{:?}", s.transform.tx_domain_rate),
-        ),
-        (
-            "rdo_tx_decision",
-            format!("{:?}", s.transform.rdo_tx_decision),
-        ),
-        (
-            "enable_inter_tx_split",
-            format!("{:?}", s.transform.enable_inter_tx_split),
-        ),
-        (
-            "prediction_modes",
-            format!("{:?}", s.prediction.prediction_modes),
-        ),
-        (
-            "fine_directional_intra",
-            format!("{:?}", s.prediction.fine_directional_intra),
-        ),
-        ("use_satd_subpel", format!("{:?}", s.motion.use_satd_subpel)),
-        (
-            "include_near_mvs",
-            format!("{:?}", s.motion.include_near_mvs),
-        ),
-        (
-            "me_allow_full_search",
-            format!("{:?}", s.motion.me_allow_full_search),
-        ),
-    ]
-}
-
-/// The encoder settings of each production speed at its quality, field by
-/// field, and the smallest tile side each allows. Any change to a
-/// per-speed setting changes the output, so it must change this table too.
-#[test]
-fn production_speeds_use_these_settings() {
-    let cases: [(u8, u8, usize, [&str; 22]); 3] = [
-        (
-            4,
-            85,
-            256,
-            [
-                "false",
-                "false",
-                "1",
-                "None",
-                "true",
-                "true",
-                "false",
-                "Reduced",
-                "Simple",
-                "false",
-                "BLOCK_8X8",
-                "PartitionRange { min: BLOCK_4X4, max: BLOCK_16X16 }",
-                "true",
-                "true",
-                "false",
-                "true",
-                "false",
-                "Simple",
-                "true",
-                "false",
-                "false",
-                "true",
-            ],
-        ),
-        (
-            6,
-            85,
-            128,
-            [
-                "false",
-                "false",
-                "1",
-                "None",
-                "true",
-                "true",
-                "false",
-                "Reduced",
-                "Simple",
-                "false",
-                "BLOCK_8X8",
-                "PartitionRange { min: BLOCK_8X8, max: BLOCK_16X16 }",
-                "false",
-                "true",
-                "false",
-                "false",
-                "false",
-                "Simple",
-                "true",
-                "false",
-                "false",
-                "false",
-            ],
-        ),
-        (
-            7,
-            80,
-            128,
-            [
-                "false",
-                "true",
-                "1",
-                "None",
-                "true",
-                "true",
-                "false",
-                "Reduced",
-                "Simple",
-                "false",
-                "BLOCK_8X8",
-                "PartitionRange { min: BLOCK_8X8, max: BLOCK_16X16 }",
-                "false",
-                "true",
-                "false",
-                "false",
-                "false",
-                "Simple",
-                "false",
-                "false",
-                "false",
-                "false",
-            ],
-        ),
-    ];
-    for (speed, quality, min_tile, expected) in cases {
-        let (settings, tile) = speed_settings(speed, quality_to_quantizer(f32::from(quality)));
-        assert_eq!(tile, min_tile, "speed {speed} quality {quality}");
-        let fields = settings_fields(&settings);
-        assert_eq!(fields.len(), expected.len());
-        for ((name, got), want) in fields.iter().zip(expected) {
-            assert_eq!(got, want, "{name} at speed {speed} quality {quality}");
-        }
-    }
-}
-
-/// The frame header records the tile layout [`picture_tiles`] chose, for
-/// the colour and the alpha item alike.
+/// The tile count follows the picture's area, and the colour and the alpha
+/// item have the same.
 #[test]
 fn frame_headers_record_the_picture_tiles() {
     let cases = [
@@ -805,14 +613,13 @@ fn frame_headers_record_the_picture_tiles() {
         (1000, 1500, 10, 60, 16),
     ];
     for (w, h, speed, quality, tiles) in cases {
-        assert_eq!(picture_tiles(w, h, speed, quality), tiles);
         let rgba = translucent_card(w, h, 8, Alpha::Veil);
         let file = pool(4).install(|| encode_rgba8(&rgba, w, h, speed, quality, None).unwrap());
         for id in [COLOR_ID, ALPHA_ID] {
             let header = frame_header(&item_bytes(&file, id));
             assert_eq!(
                 header.tile_cols * header.tile_rows,
-                tiles as u32,
+                tiles,
                 "{w}x{h} item {id}: {header:?}"
             );
         }
@@ -972,141 +779,6 @@ fn exif_and_alpha_items_sit_together() {
     let decoded = decode(&file);
     assert!(decoded.has_alpha);
     assert_eq!((decoded.width, decoded.height), (w, h));
-}
-
-/// The colour clean-up, run on its own: the streamed rows equal the
-/// whole-image passes, written out here as a plain reference.
-#[test]
-fn streamed_clean_up_matches_the_whole_image_passes() {
-    for shape in [Alpha::SoftDisc, Alpha::Speckle] {
-        for (w, h) in [(1, 1), (1, 5), (5, 1), (3, 3), (31, 17)] {
-            let rgba = translucent_card(w, h, 9, shape);
-            let (w, h) = (w as usize, h as usize);
-            let expected = reference_clean(&rgba, w, h);
-            let got = Cleaner::new(&rgba, w, h).map(|mut cleaner| {
-                (0..h)
-                    .flat_map(|y| cleaner.row(y).to_vec())
-                    .collect::<Vec<_>>()
-            });
-            assert_eq!(got, expected, "{shape:?} {w}x{h}");
-            if (w, h) == (31, 17) {
-                let cleaned = expected.expect("the colour is cleaned");
-                let source = rgba.as_chunks::<4>().0;
-                assert!(
-                    cleaned
-                        .iter()
-                        .zip(source)
-                        .any(|(clean, px)| clean[..] != px[..3]),
-                    "{shape:?}: some colour changes"
-                );
-            }
-        }
-    }
-}
-
-/// The colour clean-up as whole-image passes, as RGB.
-fn reference_clean(rgba: &[u8], w: usize, h: usize) -> Option<Vec<[u8; 3]>> {
-    let at = |img: &[[u8; 4]], x: isize, y: isize| {
-        let x = x.clamp(0, w as isize - 1) as usize;
-        let y = y.clamp(0, h as isize - 1) as usize;
-        img[y * w + x]
-    };
-    let nine = |img: &[[u8; 4]], x: usize, y: usize| {
-        let mut out = Vec::with_capacity(9);
-        for dy in -1..=1 {
-            for dx in -1..=1 {
-                out.push(at(img, x as isize + dx, y as isize + dy));
-            }
-        }
-        out
-    };
-    let weighed = |px: [u8; 4]| -> (u32, [u32; 3]) {
-        if px[3] == 0 {
-            return (0, [0; 3]);
-        }
-        let w = 256 - u32::from(px[3]);
-        (w, [0, 1, 2].map(|c| u32::from(px[c]) * w))
-    };
-    let src: Vec<[u8; 4]> = rgba.as_chunks::<4>().0.to_vec();
-    let (mut sum, mut weights) = ([0u64; 3], 0u64);
-    for y in 0..h {
-        for x in 0..w {
-            let px = src[y * w + x];
-            if px[3] == 0 || px[3] == 255 {
-                continue;
-            }
-            if nine(&src, x, y).iter().any(|n| n[3] == 0) {
-                let (wt, s) = weighed(px);
-                weights += u64::from(wt);
-                for c in 0..3 {
-                    sum[c] += u64::from(s[c]);
-                }
-            }
-        }
-    }
-    if weights == 0 {
-        return None;
-    }
-    let bg = sum.map(|c| (c / weights) as u8);
-    let settle = |avg: [u8; 3], px: [u8; 4]| -> [u8; 4] {
-        if px[3] == 0 {
-            [avg[0], avg[1], avg[2], 0]
-        } else {
-            let [r, g, b] = [0, 1, 2].map(|c| {
-                let (lo, hi) = premultiplied_minmax(px[c], px[3]);
-                avg[c].max(lo).min(hi)
-            });
-            [r, g, b, px[3]]
-        }
-    };
-    let mut bled = Vec::with_capacity(w * h);
-    for y in 0..h {
-        for x in 0..w {
-            let px = src[y * w + x];
-            bled.push(if px[3] == 255 {
-                px
-            } else {
-                let (wt, s) = nine(&src, x, y)
-                    .into_iter()
-                    .map(weighed)
-                    .fold((0u32, [0u32; 3]), |(a, s), (b, t)| {
-                        (a + b, [s[0] + t[0], s[1] + t[1], s[2] + t[2]])
-                    });
-                if wt == 0 {
-                    [bg[0], bg[1], bg[2], 0]
-                } else {
-                    settle(s.map(|c| (c / wt) as u8), px)
-                }
-            });
-        }
-    }
-    let mut out = Vec::with_capacity(w * h);
-    for y in 0..h {
-        for x in 0..w {
-            let px = bled[y * w + x];
-            let px = if px[3] == 255 {
-                px
-            } else {
-                let s = nine(&bled, x, y)
-                    .into_iter()
-                    .fold([0u16; 3], |s, n| [0, 1, 2].map(|c| s[c] + u16::from(n[c])));
-                settle(s.map(|c| (c / 9) as u8), px)
-            };
-            out.push([px[0], px[1], px[2]]);
-        }
-    }
-    Some(out)
-}
-
-/// The range a colour value may move to at a given alpha and still
-/// premultiply to the same stored value.
-#[test]
-fn premultiplied_ranges_keep_the_premultiplied_value() {
-    assert_eq!((100, 100), premultiplied_minmax(100, 255));
-    assert_eq!((78, 100), premultiplied_minmax(100, 10));
-    assert_eq!((8, 119), premultiplied_minmax(100, 2));
-    assert_eq!((16, 239), premultiplied_minmax(100, 1));
-    assert_eq!((15, 255), premultiplied_minmax(255, 1));
 }
 
 /// A TIFF block is stored behind a zero offset to its header, and an item
@@ -1273,58 +945,12 @@ fn refuses_bad_input_without_panicking() {
     assert!(encode(&one, 1, 1, 10, 1).is_ok());
 }
 
-#[test]
-fn tiles_follow_the_picture_area_and_never_drop_below_one() {
-    // Each case is (width, height, speed, quality, tiles rav1e encodes). A
-    // 1000x1500 master holds 16 tiles of 300x300; a 2000x3000 poster 66,
-    // rounded down to 64; a 3840x2160 background 92, rounded down to 64,
-    // which rav1e cannot lay out on its 60x34 superblock grid: its nearest
-    // layouts are 56 and 105, so the background gets 56.
-    let cases = [
-        (1000, 1500, 6, 85, 16),
-        (2000, 3000, 4, 85, 64),
-        (3840, 2160, 7, 80, 56),
-        // The poster's width copies: w500 holds four, w250 and w70 one.
-        (500, 750, 4, 85, 4),
-        (250, 375, 4, 85, 1),
-        (70, 105, 4, 85, 1),
-        // The smallest tile area caps it: 1000x1500 at speed 4 holds 22
-        // tiles of 256, so it still gets 16; 600x600 at speed 4 holds 5
-        // and gets 4.
-        (1000, 1500, 4, 85, 16),
-        (600, 600, 4, 85, 4),
-        (16, 16, 4, 85, 1),
-        (300, 300, 4, 85, 1),
-    ];
-    for (width, height, speed, quality, tiles) in cases {
-        let requested = picture_tiles(width, height, speed, quality);
-        assert_eq!(
-            rav1e_tiles(width, height, requested),
-            tiles,
-            "{width}x{height} at speed {speed}"
-        );
-        assert_eq!(requested, tiles, "{width}x{height} requests what it gets");
-    }
-}
-
-/// rav1e's ladder is not powers of two: asked for 64 tiles at 3840x2160 it
-/// encodes 105, and the nearest layout below is 56.
-#[test]
-fn rav1e_rounds_a_tile_request_up_to_its_next_layout() {
-    assert_eq!(rav1e_tiles(3840, 2160, 64), 105);
-    assert_eq!(rav1e_tiles(3840, 2160, 56), 56);
-    assert_eq!(rav1e_tiles(3840, 2160, 57), 105);
-    assert_eq!(rav1e_tiles(250, 375, 16), 12);
-    assert_eq!(rav1e_tiles(70, 105, 64), 2);
-}
-
 /// The same picture encodes to the same bytes on a one-thread and a
 /// four-thread pool: the pool decides only how many tiles run at once.
 #[test]
 fn the_pool_size_never_changes_the_bytes() {
     let (w, h) = (520, 780);
     let rgba = test_card(w, h, 5);
-    assert_eq!(picture_tiles(w, h, 7, 75), 4);
     let one = pool(1).install(|| encode_rgba8(&rgba, w, h, 7, 75, None).expect("encode"));
     let four = pool(4).install(|| encode_rgba8(&rgba, w, h, 7, 75, None).expect("encode"));
     assert!(one == four, "a four-thread pool changed the bytes");
@@ -1345,7 +971,7 @@ fn the_pool_size_never_changes_the_bytes() {
 
 /// Two concurrent encodes on a two-worker pool: the pool starts exactly two
 /// threads, each encode sees a two-thread pool, and the global Rayon pool is
-/// never created (rav1e builds no pool of its own and borrows no other).
+/// never created (the encoder builds no pool of its own and borrows no other).
 /// Each nextest test runs in its own process, so the global pool is fresh.
 #[test]
 fn a_two_worker_pool_carries_all_of_the_encode_work() {
@@ -1474,17 +1100,16 @@ fn measure_peak_four_encodes() {
     measure_peak(4);
 }
 
-/// rav1e's assembly is built in: without its `asm` feature (or when the
-/// assembler step is skipped) the CPU level type only has `RUST`, and on
-/// x86-64 and aarch64 every CPU has at least the SSE2 or NEON level.
+/// The encoder's and the decoder's assembly is built in: on x86-64 and
+/// aarch64 every CPU has at least SSE2 or NEON, so only a build that skipped
+/// the assembler answers false.
 #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
 #[test]
-fn the_encoder_dispatches_to_assembly() {
+fn the_codec_dispatches_to_assembly() {
     if std::env::var_os("RAV1E_CPU_TARGET").is_some() {
         return;
     }
-    let level = format!("{:?}", rav1e::config::CpuFeatureLevel::default());
-    assert_ne!(level, "RUST", "rav1e was built without its assembly");
+    assert!(avif_turbo::uses_assembly(), "built without its assembly");
 }
 
 /// An encode that takes its buffer over gives the bytes the borrowing one
@@ -1498,7 +1123,6 @@ fn an_owned_buffer_encodes_to_the_borrowed_bytes() {
         translucent_card(w, h, 9, Alpha::SoftDisc),
         translucent_card(w, h, 9, Alpha::HardHoles),
     ] {
-        assert!(picture_tiles(w, h, 7, 75) > 1);
         let (borrowed, owned) = pool(2).install(|| {
             (
                 encode_rgba8(&rgba, w, h, 7, 75, None).expect("borrowed"),
@@ -1518,4 +1142,90 @@ fn an_owned_buffer_encodes_to_the_borrowed_bytes() {
             actual: 15
         })
     );
+}
+
+/// The rows of a picture make the file its pixels make, on one thread and on
+/// a pool, at sizes on and off the block grid.
+#[test]
+fn a_file_made_from_rows_is_the_whole_pictures_file() {
+    for (width, height) in [(1, 1), (65, 33), (300, 450)] {
+        let rgba = test_card(width, height, 7);
+        let rgb: Vec<u8> = rgba
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .flat_map(|p| [p[0], p[1], p[2]])
+            .collect();
+        for (speed, quality) in [(4, 85), (7, 80)] {
+            let whole = pool(4)
+                .install(|| encode_rgba8(&rgba, width, height, speed, quality, None))
+                .unwrap();
+            for threads in [(|| 1) as fn() -> u16, pool_threads] {
+                let rows = pool(4).install(|| {
+                    let mut rows = AvifRows::new(width, height, speed, quality, threads);
+                    for row in rgb.chunks_exact(width as usize * 3) {
+                        rows.push_row(row).unwrap();
+                    }
+                    rows.finish().unwrap()
+                });
+                assert!(rows == whole, "{width}x{height} speed {speed}");
+            }
+            let one = pool(4)
+                .install(|| encode_on((&rgba[..]).into(), width, height, speed, quality, 1))
+                .unwrap();
+            assert!(one == whole, "{width}x{height} speed {speed} on one thread");
+        }
+    }
+}
+
+/// A picture whose rows did not all come is refused with how many did, and
+/// so are a row too many and a row of another length.
+#[test]
+fn rows_that_do_not_make_the_picture_are_refused() {
+    let rows = || AvifRows::new(8, 4, 10, 60, || 1);
+    let count = |actual| AvifEncodeError::RowCount {
+        expected: 4,
+        actual,
+    };
+    let row = [90; 8 * 3];
+    assert_eq!(rows().finish(), Err(count(0)));
+    let mut short = rows();
+    short.push_row(&row).unwrap();
+    assert_eq!(short.finish(), Err(count(1)));
+    let mut full = rows();
+    for _ in 0..4 {
+        full.push_row(&row).unwrap();
+    }
+    let refused =
+        |pushed: Result<(), SinkError>| *pushed.unwrap_err().downcast::<ImageError>().unwrap();
+    assert_eq!(refused(full.push_row(&row)), ImageError::Avif(count(5)));
+    assert_eq!(
+        refused(rows().push_row(&row[1..])),
+        ImageError::Avif(AvifEncodeError::RowLength {
+            expected: 24,
+            actual: 23
+        })
+    );
+}
+
+/// A still whose decode may take more than the memory allowed is refused as
+/// that, with both figures, and not before the limit.
+#[test]
+fn a_still_over_the_memory_limit_is_refused() {
+    let file = encode_rgba8(&test_card(256, 256, 3), 256, 256, 10, 60, None).unwrap();
+    let decode = |max_memory| {
+        let limits = DecodeLimits::from(u64::MAX).with_max_memory(max_memory);
+        let still = read_avif(&file, limits)?;
+        let mut rgba = vec![0; still.rgba_len()];
+        still.write_rgba(&mut rgba, AlphaOutput::Straight)
+    };
+    let Err(ImageError::DecodeTooMuchMemory {
+        estimate,
+        max_memory: 1024,
+    }) = decode(1024)
+    else {
+        panic!("not refused for its memory");
+    };
+    assert!(estimate > 1024);
+    assert!(decode(128 << 20).is_ok());
 }

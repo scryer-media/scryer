@@ -1,4 +1,6 @@
 #[cfg(all(test, feature = "image-processing"))]
+mod artwork_memory_tests;
+#[cfg(all(test, feature = "image-processing"))]
 mod artwork_pool_tests;
 #[cfg(all(test, feature = "image-processing"))]
 mod artwork_tests;

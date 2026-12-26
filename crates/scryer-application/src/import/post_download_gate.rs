@@ -1084,9 +1084,19 @@ fn finalize_post_download_rule_scores(
     blocking_codes
 }
 
+/// What is known of a `.strm` file's streams: nothing, at the current
+/// revision. The file only points at a stream, so reading it again never
+/// tells more, and it is never stale.
+fn stream_pointer_details() -> scryer_media_types::AnalysisDetails {
+    scryer_media_types::AnalysisDetails {
+        revision: scryer_media_types::ANALYSIS_REVISION,
+        ..Default::default()
+    }
+}
+
 pub(crate) fn build_stream_pointer_media_file_analysis() -> crate::MediaFileAnalysis {
     crate::MediaFileAnalysis {
-        details: Default::default(),
+        details: stream_pointer_details(),
         video_codec: None,
         video_width: None,
         video_height: None,
@@ -1113,6 +1123,9 @@ pub(crate) fn build_stream_pointer_media_file_analysis() -> crate::MediaFileAnal
     }
 }
 
+/// An analysis derived from the release name, for a file whose streams were
+/// not read. It has no revision, so a real file it stands in for is still
+/// analysed later.
 fn build_synthetic_media_file_analysis(
     parsed: &crate::ParsedReleaseMetadata,
     container_format: Option<String>,
@@ -1147,11 +1160,15 @@ fn build_synthetic_media_file_analysis(
     }
 }
 
-#[cfg(feature = "runtime-media-analysis")]
+/// [`build_stream_pointer_media_file_analysis`] with the picture size the
+/// release name gives.
 fn build_stream_pointer_media_file_analysis_from_parsed(
     parsed: &crate::ParsedReleaseMetadata,
 ) -> crate::MediaFileAnalysis {
-    build_synthetic_media_file_analysis(parsed, Some("strm".to_string()))
+    crate::MediaFileAnalysis {
+        details: stream_pointer_details(),
+        ..build_synthetic_media_file_analysis(parsed, Some("strm".to_string()))
+    }
 }
 
 fn infer_video_dimensions(quality: Option<&str>) -> (Option<i32>, Option<i32>) {
@@ -1287,26 +1304,26 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
             "disc companion files require review with their referenced media",
         );
     }
+    use crate::media::unreadable::{CatalogProbeError, ProbeFault};
     let probe = match crate::media::analyzer::probe_native_catalog(
         path.to_path_buf(),
         disc_selection.cloned().unwrap_or_default(),
         crate::media::metrics::ProbeOperation::Import,
+        None,
     )
     .await
     {
         Ok(probe) => probe,
-        Err(error)
-            if error
-                .validation_reason()
-                .and_then(crate::MediaReason::parse)
-                == Some(crate::MediaReason::SourceChangedDuringInspection) =>
+        Err(CatalogProbeError::Unreadable(unreadable))
+            if unreadable.cause == crate::MediaSourceUnreadableCause::Changed =>
         {
             return ImportedFileGateDecision::Rejected(import_source_changed_rejection(
-                path, error,
+                path,
+                unreadable.into_error(),
             ));
         }
-        // Another coded refusal is held under its own reason.
-        Err(error) if let Some(reason) = error.validation_reason() => {
+        // A coded refusal is held under its own reason.
+        Err(CatalogProbeError::Worker(error)) if let Some(reason) = error.validation_reason() => {
             return ImportedFileGateDecision::Rejected(ImportedFileRejection {
                 message: error.to_string(),
                 recycle_reason: MEDIA_ANALYSIS_REVIEW_REQUIRED_CODE,
@@ -1319,7 +1336,11 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
         // worker that died) is an I/O failure of the probe, handled below.
         Err(error) => Err(mediaprobe::ProbeError::Io {
             kind: std::io::ErrorKind::Other,
-            message: error.to_string(),
+            message: match error {
+                CatalogProbeError::Unreadable(unreadable) => unreadable.into_error(),
+                CatalogProbeError::Worker(error) => error,
+            }
+            .to_string(),
         }),
     };
     let mut details = match probe {
@@ -1340,15 +1361,12 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
                 );
             }
             if runtime_sample_validation.mode == RuntimeSampleValidationMode::EnforceAutomatic {
-                let code = match &error {
-                    mediaprobe::ProbeError::Io { .. } | mediaprobe::ProbeError::SourceChanged => {
+                let code = match ProbeFault::of(&error) {
+                    ProbeFault::Unreadable(_) | ProbeFault::EndsEarly => {
                         crate::MediaReason::ProbeIoFailed.code()
                     }
-                    mediaprobe::ProbeError::Malformed(_) => {
-                        crate::MediaReason::ProbeMalformed.code()
-                    }
-                    // Unsupported, and any kind this version does not know.
-                    _ => MEDIA_ANALYSIS_REVIEW_REQUIRED_CODE,
+                    ProbeFault::Malformed => crate::MediaReason::ProbeMalformed.code(),
+                    ProbeFault::Unsupported => MEDIA_ANALYSIS_REVIEW_REQUIRED_CODE,
                 };
                 return media_review_hold(code, error.to_string());
             }
@@ -1835,11 +1853,12 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
         );
     }
     let mut analysis = if handling == Some(MediaHandling::StreamLink) {
-        build_synthetic_media_file_analysis(parsed, inferred_container_format_for_path(path))
+        build_stream_pointer_media_file_analysis_from_parsed(parsed)
     } else {
-        let mut analysis = build_stream_pointer_media_file_analysis();
-        analysis.container_format = inferred_container_format_for_path(path);
-        analysis
+        crate::MediaFileAnalysis {
+            container_format: inferred_container_format_for_path(path),
+            ..Default::default()
+        }
     };
     analysis.details.report.status = scryer_media_types::ProbeStatus::Unsupported;
     evaluate_import_analysis(
@@ -2738,20 +2757,31 @@ pub(crate) async fn persist_media_analysis_result(
                 let current = media_files
                     .get_media_file_by_id(file_id)
                     .await?
-                    .ok_or_else(|| crate::AppError::not_found_reason(crate::error_reasons::import::MEDIA_FILE_NOT_FOUND, format!("media file {file_id}")))?;
+                    .ok_or_else(|| {
+                        crate::AppError::not_found_reason(
+                            crate::ImportReason::MediaFileNotFound,
+                            format!("media file {file_id}"),
+                        )
+                    })?;
                 if current.analysis_details.revision > 0
                     && current.analysis_details.disc.as_ref().is_some_and(|disc| {
                         Some(&disc.selection)
                             != analysis.details.disc.as_ref().map(|next| &next.selection)
                     })
                 {
-                    return Err(crate::AppError::validation_refused(crate::error_reasons::import::SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED, "saved disc selection changed before import metadata was published"));
+                    return Err(crate::AppError::validation_refused(
+                        crate::ImportReason::SavedDiscSelectionChangedBeforeImportMetadataPublished,
+                        "saved disc selection changed before import metadata was published",
+                    ));
                 }
                 if !media_files
                     .update_media_file_analysis_if_unchanged(&current, analysis.clone())
                     .await?
                 {
-                    return Err(crate::AppError::validation_refused(crate::error_reasons::import::MEDIA_FILE_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED, "media file changed before import metadata was published"));
+                    return Err(crate::AppError::validation_refused(
+                        crate::ImportReason::MediaFileChangedBeforeImportMetadataPublished,
+                        "media file changed before import metadata was published",
+                    ));
                 }
                 Ok(())
             }
@@ -3762,6 +3792,24 @@ mod tests {
 
         assert_eq!(input.profile.required_audio_languages, vec!["jpn"]);
         assert_eq!(input.release.languages_audio, vec!["jpn"]);
+    }
+
+    #[test]
+    fn a_stream_pointer_is_current_and_a_stand_in_for_a_real_file_is_not() {
+        let parsed = crate::parse_release_metadata("Pointer.Gate.2024.1080p.WEB-DL.H.264-GRP");
+        let imported = build_stream_pointer_media_file_analysis_from_parsed(&parsed);
+        assert_eq!(
+            imported.details.revision,
+            scryer_media_types::ANALYSIS_REVISION
+        );
+        assert_eq!(imported.video_height, Some(1080));
+        assert_eq!(imported.container_format.as_deref(), Some("strm"));
+        assert_eq!(
+            build_stream_pointer_media_file_analysis().details,
+            imported.details
+        );
+        let stand_in = build_synthetic_media_file_analysis(&parsed, Some("mkv".to_string()));
+        assert_eq!(stand_in.details.revision, 0);
     }
 
     /// The gate's blocking-rule pass for one file, from the persisted listing

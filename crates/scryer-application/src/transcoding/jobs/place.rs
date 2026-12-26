@@ -143,7 +143,7 @@ impl PlacementRetry {
     fn of(cause: Option<&str>) -> Self {
         Self {
             out_of_space: cause.is_some_and(|cause| {
-                cause == crate::error_reasons::import::DISK_FULL
+                crate::ImportReason::parse(cause) == Some(crate::ImportReason::DiskFull)
                     || cause == scryer_disk::reason::DISK_NO_SPACE
             }),
             cause: cause.map(str::to_string),

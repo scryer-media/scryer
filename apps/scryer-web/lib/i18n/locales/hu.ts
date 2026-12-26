@@ -5203,6 +5203,8 @@ const hu: LocaleDictionary = {
   "nav.group.overview": "Áttekintés",
   "nav.group.catalogs": "Katalógusok",
   "nav.group.discover": "Felfedezés",
+  "discovery.requesterEmpty":
+    "Itt még nincs mit böngészni. Keress valami néznivalót, és kérd.",
   "nav.group.requests": "Kérések",
   "nav.group.automation": "Automatizálás",
   "nav.group.integrations": "Integrációk",
@@ -7104,6 +7106,11 @@ const hu: LocaleDictionary = {
   "monitorSelection.summaryMovies": "Filmek: {{movies}}",
   "search.adding": "Hozzáadás…",
   "search.request": "Kérés",
+  "search.requesterPrompt": "Keress valami néznivalót…",
+  "search.requesterHint":
+    "Írd be egy cím legalább 2 karakterét, majd kérd, amit meg szeretnél nézni.",
+  "search.requesterNoMatches":
+    "Nem találod? Ellenőrizd a helyesírást, vagy próbálj másik címet.",
   "search.requesting": "Kérés…",
   "search.facetMovie": "Film",
   "search.facetSeries": "Sorozat",
@@ -7798,6 +7805,29 @@ const hu: LocaleDictionary = {
     "Az átkódolási sor megtelt: legfeljebb {{max}} be nem fejezett feladatot tartalmazhat.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "A fájl még nincs elemezve, így a sávjai nem ismertek. Előbb elemezze.",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "A fájl elemzése egy régebbi kiadásból származik, és az újbóli elemzés nem sikerült: a fájl sérült, idő előtt véget ér, vagy nincs benne videó.",
+  "transcoding.job.reason.waitingForSource":
+    "Várakozás a forrásfájl beolvasására. A feladat elindul, amint a fájl olvasható.",
+  "transcoding.job.reason.waitingToPlan":
+    "A Scryer nem tudta előkészíteni ezt a feladatot. A várólistán marad.",
+  "transcoding.job.sourceFolderAway":
+    "A könyvtármappájának tartalma nem listázható. Lehet, hogy a megosztása nincs csatolva.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Ha a fájl {{time}} időpontig sem olvasható, a feladat véget ér.",
+  "transcoding.job.reason.queueFromTitle":
+    "Tegye a fájlt újra a sorba a címéből.",
+  "transcoding.job.sourceCause.readersBusy":
+    "Más fájlok beolvasása még tart, ezért ezzel nem történt próbálkozás.",
+  "transcoding.job.sourceCause.missing": "A fájl nincs az útvonalán.",
+  "transcoding.job.sourceCause.unreachable":
+    "A lemez vagy a megosztás nem válaszol.",
+  "transcoding.job.sourceCause.timedOut":
+    "A fájl beolvasása túl sokáig tartott.",
+  "transcoding.job.sourceCause.permissionDenied":
+    "A Scryernek nincs jogosultsága a fájl olvasásához.",
+  "transcoding.job.sourceCause.io":
+    "A lemez vagy a megosztás hibázott a fájl olvasása közben.",
   "transcoding.job.reason.sourceFormatUnsupported":
     "Az átkódolás nem tudja olvasni ennek a fájlnak a konténerét.",
   "transcoding.job.reason.nothingToChange":
@@ -10442,6 +10472,9 @@ const hu: LocaleDictionary = {
   "nav.requests": "Kérések",
   "requests.empty": "Ehhez a szűrőhöz nincs függő kérés.",
   "requests.emptyMine": "Ehhez a szűrőhöz nincs kérés.",
+  "requests.requesterPreflightDeny": "Ez a kérés el lenne utasítva.",
+  "requests.requesterEmpty":
+    "Még nem kértél semmit. Keress valamit, amit meg szeretnél nézni, és kérd.",
   "requests.mode.admin": "Sor",
   "requests.mode.mine": "Saját",
   "requests.approve": "Jóváhagyás",
@@ -15520,15 +15553,21 @@ const hu: LocaleDictionary = {
   "tours.onboarding.welcome.title": "Üdvözli a Scryer",
   "tours.onboarding.welcome.body":
     "A Scryer megkeresi, letölti és rendszerezi filmjeit, sorozatait és animéit. Következik egy rövid körbevezetés, amelyet bármikor kihagyhat.",
+  "tours.onboarding.welcome.requesterBody":
+    "Keress valami néznivalót, és kérd. Itt egy gyors körbevezetés; bármikor kihagyhatod.",
   "tours.onboarding.search.title": "Keressen bármit",
   "tours.onboarding.search.body":
     "Bárhonnan megtalálhat egy címet, beállítást vagy műveletet. A kereső billentyűzetről a ⌘K vagy Ctrl+K billentyűkkel nyitható meg.",
+  "tours.onboarding.search.requesterBody":
+    "Keress meg egy címet bárhonnan, és kérd. A keresést billentyűzetről a ⌘K vagy a Ctrl+K nyitja meg.",
   "tours.onboarding.libraries.title": "Az Ön könyvtárai",
   "tours.onboarding.libraries.body":
     "A filmeknek, sorozatoknak és animéknek külön könyvtáruk van: mi van meg, mi hiányzik, és mi van úton.",
   "tours.onboarding.discover.title": "Felfedezés és kérés",
   "tours.onboarding.discover.body":
     "Böngésszen a könyvtárai alapján készült javaslatok között, kérjen címeket, és kövesse a kéréseit a Kérések oldalon.",
+  "tours.onboarding.discover.requesterBody":
+    "Böngéssz a javaslatok között, kérj egy címet, és kövesd a kéréseidet a Saját kérések oldalon.",
   "tours.onboarding.lists.title": "Listák",
   "tours.onboarding.lists.body":
     "Kövessen listákat olyan szolgáltatóktól, mint a Trakt, vagy a Plex megtekintési listáját. A Scryer szinkronban tartja őket, és hozzáadja vagy kéri a címeiket.",

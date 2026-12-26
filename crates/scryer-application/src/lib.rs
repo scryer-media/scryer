@@ -356,6 +356,7 @@ pub use events::metrics::describe_domain_event_metrics;
 pub use events::retention::live_feed_domain_event_types;
 pub use import::failed_download as failed_download_handler;
 pub use import::post_processing as app_usecase_post_processing;
+pub use import::refusal::ImportReason;
 pub use import::srrdb::{SRRDB_API_BASE_URL, SrrdbHttpFilenameLookup};
 pub use import::thediscdb::{THEDISCDB_BASE_URL, TheDiscDbHttpLookup};
 pub use import::upgrade;
@@ -612,6 +613,7 @@ pub use import_workflow::{
 };
 pub use integration::download_queue_commands::start_background_download_delete_poller;
 pub(crate) use integration::integration::ManualImportSourceResolution;
+pub use integration::refusal::IntegrationReason;
 pub use integration::workflow::{
     ImportRecordResultOverlay, import_record_result_overlay, start_navigation_badge_facts_refresh,
 };
@@ -808,6 +810,7 @@ pub use location::model::VerificationDepth;
 pub use location::reasons::LocationReason;
 pub use media::analyzer::NativeMediaAnalyzer;
 pub use media::reasons::MediaReason;
+pub use media::unreadable::{MediaSourceUnreadable, MediaSourceUnreadableCause};
 pub use notifications::dispatcher::start_notification_dispatcher;
 pub use notifications::reasons::NotificationReason;
 pub use null_repositories::NullIndexerErrorRepository;
@@ -855,8 +858,8 @@ pub use escalation_backoff::DownloadClientStatus as DownloadClientBackoffStatus;
 pub use null_repositories::{NullMediaServerSignalRepository, NullMediaServerSignalSource};
 pub use ports::{
     ARCHIVE_HOLD_REASON_PAYLOAD_KEY, ARCHIVE_HOLD_RELEASED_PAYLOAD_KEY,
-    AcquisitionScopeStateRepository, AcquisitionStateRepository, ArchiveExtractorClient,
-    ArchiveExtractorPluginProvider, ArchiveExtractorSelection,
+    AcquisitionScopeStateRepository, AcquisitionStateRepository, AnalysisStart,
+    ArchiveExtractorClient, ArchiveExtractorPluginProvider, ArchiveExtractorSelection,
     BackgroundIndexerSearchStrategyState, BlocklistRepository,
     BuiltinDownloadClientConnectionTester, CLIENT_JOB_KEEPS_DISC_PAYLOAD_KEY,
     DISC_DOWNLOAD_KEPT_PAYLOAD_KEY, DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY, DatastoreInfo,

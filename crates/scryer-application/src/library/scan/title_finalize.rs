@@ -498,9 +498,12 @@ async fn persist_scanned_media_analysis_outcome(
             .record_media_analysis_attempt(&current, &analysis)
             .await
             .unwrap_or(false),
-        failed @ (MediaAnalysisOutcome::NoVideo | MediaAnalysisOutcome::Invalid(_)) => {
+        failed @ (MediaAnalysisOutcome::NoVideo
+        | MediaAnalysisOutcome::Invalid(_)
+        | MediaAnalysisOutcome::Unreadable(_)) => {
             let error_message = match failed {
                 MediaAnalysisOutcome::Invalid(message) => message,
+                MediaAnalysisOutcome::Unreadable(unreadable) => unreadable.message,
                 _ => MediaAnalysisOutcome::NO_VIDEO_MESSAGE.to_string(),
             };
             let mark_result = app
@@ -530,7 +533,9 @@ async fn persist_scanned_media_analysis_outcome(
 fn scanned_media_analysis_status(outcome: &MediaAnalysisOutcome) -> &'static str {
     match outcome {
         MediaAnalysisOutcome::Valid(_) => "scanned",
-        MediaAnalysisOutcome::NoVideo | MediaAnalysisOutcome::Invalid(_) => "failed",
+        MediaAnalysisOutcome::NoVideo
+        | MediaAnalysisOutcome::Invalid(_)
+        | MediaAnalysisOutcome::Unreadable(_) => "failed",
         MediaAnalysisOutcome::Inconclusive(_) => "incomplete",
     }
 }

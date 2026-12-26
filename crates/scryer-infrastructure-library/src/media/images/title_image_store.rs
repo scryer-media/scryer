@@ -55,12 +55,14 @@ impl TitleImageRepository for TitleImageStore {
             .map(prepare_domain_event)
             .transpose()?
             .map(Arc::new);
+        // One copy of the image files, shared by every attempt.
+        let result = Arc::new(result);
         SqlRuntime::run_in_transaction(
             &self.datastore,
             "upsert_title_image_source_result",
             move |tx| {
                 let title_id = title_id.clone();
-                let result = result.clone();
+                let result = Arc::clone(&result);
                 let event = event.clone();
                 Box::pin(async move {
                     upsert_title_image_source_result_tx(tx, &title_id, &result, event.as_deref())
@@ -154,11 +156,13 @@ impl TitleImageRepository for TitleImageStore {
         let title_id = title_id.to_string();
         let artwork_id = artwork_id.to_string();
         let event = Arc::new(prepare_domain_event(&event)?);
+        // One copy of the image files, shared by every attempt.
+        let adopted = Arc::new(adopted);
         SqlRuntime::run_in_transaction(&self.datastore, "choose_title_artwork", move |tx| {
             let title_id = title_id.clone();
             let artwork_id = artwork_id.clone();
             let chosen_by = chosen_by.clone();
-            let adopted = adopted.clone();
+            let adopted = Arc::clone(&adopted);
             let event = event.clone();
             Box::pin(async move {
                 title_artwork_store::lock_title_row_tx(tx, &title_id).await?;

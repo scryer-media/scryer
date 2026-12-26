@@ -422,6 +422,8 @@ const ru: LocaleDictionary = {
   "nav.mobileTrigger": "Открыть навигацию",
   "nav.group.catalogs": "Каталоги",
   "nav.group.discover": "Обзор",
+  "discovery.requesterEmpty":
+    "Здесь пока нечего просматривать. Найдите, что посмотреть, и отправьте запрос.",
   "nav.group.requests": "Запросы",
   "nav.group.automation": "Автоматизация",
   "nav.group.integrations": "Интеграции",
@@ -1682,6 +1684,11 @@ const ru: LocaleDictionary = {
   "search.monitorType.none": "Нет",
   "search.adding": "Добавление…",
   "search.request": "Запрос",
+  "search.requesterPrompt": "Найдите, что посмотреть…",
+  "search.requesterHint":
+    "Введите не менее 2 символов названия, затем запросите то, что хотите посмотреть.",
+  "search.requesterNoMatches":
+    "Не нашли? Проверьте написание или попробуйте другое название.",
   "search.requesting": "Выполнение запроса…",
   "search.facetMovie": "Фильм",
   "search.facetSeries": "Сериал",
@@ -2315,6 +2322,29 @@ const ru: LocaleDictionary = {
     "Очередь перекодирования заполнена: в ней не больше {{max}} незавершённых заданий.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Файл ещё не проанализирован, поэтому его дорожки неизвестны. Сначала проанализируйте его.",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "Анализ этого файла сделан более старым выпуском, а повторный анализ не удался: файл повреждён, обрывается раньше времени или не содержит видео.",
+  "transcoding.job.reason.waitingForSource":
+    "Ожидание чтения исходного файла. Задание начнётся, как только файл можно будет прочитать.",
+  "transcoding.job.reason.waitingToPlan":
+    "Scryer не удалось подготовить это задание. Оно остаётся в очереди.",
+  "transcoding.job.sourceFolderAway":
+    "Не удаётся получить содержимое его папки библиотеки. Возможно, его общий ресурс не подключён.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Если файл не удастся прочитать до {{time}}, задание завершится.",
+  "transcoding.job.reason.queueFromTitle":
+    "Поставьте файл в очередь снова со страницы его тайтла.",
+  "transcoding.job.sourceCause.readersBusy":
+    "Другие файлы ещё читаются, поэтому этот файл прочитать не пытались.",
+  "transcoding.job.sourceCause.missing": "Файла нет по его пути.",
+  "transcoding.job.sourceCause.unreachable":
+    "Диск или общий ресурс не отвечает.",
+  "transcoding.job.sourceCause.timedOut":
+    "Чтение файла заняло слишком много времени.",
+  "transcoding.job.sourceCause.permissionDenied":
+    "У Scryer нет разрешения на чтение файла.",
+  "transcoding.job.sourceCause.io":
+    "Сбой диска или общего ресурса при чтении файла.",
   "transcoding.job.reason.sourceFormatUnsupported":
     "Перекодирование не может прочитать контейнер этого файла.",
   "transcoding.job.reason.nothingToChange":
@@ -4117,6 +4147,9 @@ const ru: LocaleDictionary = {
   "nav.requests": "Запросы",
   "requests.empty": "Для этого фильтра нет ожидающих запросов.",
   "requests.emptyMine": "Для этого фильтра нет запросов.",
+  "requests.requesterPreflightDeny": "Этот запрос был бы отклонён.",
+  "requests.requesterEmpty":
+    "Вы ещё ничего не запрашивали. Найдите, что хотите посмотреть, и отправьте запрос.",
   "requests.mode.admin": "Очередь",
   "requests.mode.mine": "Мои",
   "requests.approve": "Одобрить",
@@ -15313,15 +15346,21 @@ const ru: LocaleDictionary = {
   "tours.onboarding.welcome.title": "Добро пожаловать в Scryer",
   "tours.onboarding.welcome.body":
     "Scryer находит, скачивает и упорядочивает ваши фильмы, сериалы и аниме. Вот короткая экскурсия; её можно пропустить в любой момент.",
+  "tours.onboarding.welcome.requesterBody":
+    "Найдите, что посмотреть, и отправьте запрос. Вот краткий обзор; его можно пропустить в любой момент.",
   "tours.onboarding.search.title": "Ищите что угодно",
   "tours.onboarding.search.body":
     "Находите тайтл, настройку или действие откуда угодно. Нажмите ⌘K или Ctrl+K, чтобы открыть поиск с клавиатуры.",
+  "tours.onboarding.search.requesterBody":
+    "Находите и запрашивайте тайтлы откуда угодно. Нажмите ⌘K или Ctrl+K, чтобы открыть поиск с клавиатуры.",
   "tours.onboarding.libraries.title": "Ваши библиотеки",
   "tours.onboarding.libraries.body":
     "У фильмов, сериалов и аниме своя библиотека: что у вас есть, чего не хватает и что уже в пути.",
   "tours.onboarding.discover.title": "Находите и запрашивайте",
   "tours.onboarding.discover.body":
     "Смотрите рекомендации на основе ваших библиотек, запрашивайте тайтлы и следите за каждым запросом в разделе «Запросы».",
+  "tours.onboarding.discover.requesterBody":
+    "Просматривайте рекомендации, запрашивайте тайтлы и следите за каждым запросом в разделе «Мои запросы».",
   "tours.onboarding.lists.title": "Списки",
   "tours.onboarding.lists.body":
     "Подписывайтесь на списки из таких источников, как Trakt или ваш список Plex Watchlist. Scryer синхронизирует их и добавляет или запрашивает их тайтлы за вас.",

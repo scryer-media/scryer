@@ -447,6 +447,50 @@ async fn a_quick_check_samples_both_files_live_and_reads_neither_whole() {
 }
 
 #[tokio::test]
+async fn a_check_that_cannot_open_a_file_keeps_the_errors_kind_and_words() {
+    let fixture = fixture();
+    let missing = fixture.path.with_file_name("Fixture Show - 03.mkv");
+    let check = fixture
+        .disk
+        .check(fixture.path.as_path(), missing.as_path(), Depth::Quick)
+        .await;
+    let Check::Unread(UnreadCause::Failed { kind, said }) = check else {
+        panic!("a missing file is unread: {check:?}");
+    };
+    assert_eq!(kind, std::io::ErrorKind::NotFound);
+    assert!(
+        said.starts_with(&format!(
+            "repository: failed to open import content proof path: {}: ",
+            missing.display()
+        )),
+        "{said}"
+    );
+}
+
+#[test]
+fn an_unread_cause_reads_as_the_words_records_keep() {
+    assert_eq!(UnreadCause::Cancelled.to_string(), "the read was cancelled");
+    assert_eq!(UnreadCause::Unrecorded.to_string(), "nothing recorded fits");
+    let refused = UnreadCause::refused(HashRefusal {
+        reason: crate::reason::DISK_PATH_UNREACHABLE,
+        sentence: "synthetic refusal".to_owned(),
+    });
+    assert_eq!(refused.to_string(), "synthetic refusal");
+    assert_matches!(
+        refused,
+        UnreadCause::Refused {
+            reason: crate::reason::DISK_PATH_UNREACHABLE,
+            ..
+        }
+    );
+    let failed = UnreadCause::failed(&std::io::Error::new(
+        std::io::ErrorKind::PermissionDenied,
+        "synthetic failure",
+    ));
+    assert_eq!(failed.to_string(), "synthetic failure");
+}
+
+#[tokio::test]
 async fn a_full_check_compares_full_hashes_and_answers_a_row_from_its_fitting_record() {
     let fixture = fixture();
     let copy = fixture.beside(BYTES);

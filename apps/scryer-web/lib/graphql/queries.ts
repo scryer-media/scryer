@@ -6377,6 +6377,22 @@ export const mediaRequestsQuery = `query MediaRequests($facet: MediaFacetValue, 
   }
 }`;
 
+/** Only what says which title a request is for and how it stands. */
+export const ownMediaRequestStatesQuery = `query OwnMediaRequestStates($limit: Int) {
+  myMediaRequests(limit: $limit) {
+    id
+    libraryId
+    facet
+    status
+    createdTitleId
+    externalIds {
+      source
+      kind
+      value
+    }
+  }
+}`;
+
 export const myMediaRequestsQuery = `query MyMediaRequests($facet: MediaFacetValue, $libraryIds: [ID!], $status: MediaRequestStatusValue, $limit: Int, $offset: Int) {
   myMediaRequests(facet: $facet, libraryIds: $libraryIds, status: $status, limit: $limit, offset: $offset) {
     id

@@ -914,7 +914,7 @@ pub(crate) fn placed_by_this_download_rejection(
         message: format!(
             "existing file {incumbent_path} for {scope_label} was placed by this download"
         ),
-        recycle_reason: crate::error_reasons::import::INCUMBENT_PLACED_BY_THIS_DOWNLOAD,
+        recycle_reason: crate::ImportReason::IncumbentPlacedByThisDownload.code(),
         skip_reason: Some(ImportSkipReason::AlreadyImported),
         blocking_rule_codes: Vec::new(),
         declared_extent: None,

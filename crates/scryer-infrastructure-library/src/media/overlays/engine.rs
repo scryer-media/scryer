@@ -492,7 +492,7 @@ impl PosterOverlayEngine for OverlayEngine {
     async fn store_original(&self, title_id: &str, fetched: Vec<u8>) -> AppResult<StoredOriginal> {
         let name = master_file_name(title_id)?;
         let master = self
-            .on_pool("poster master encode", move |_| encode_master(&fetched))
+            .on_pool("poster master encode", move |_| encode_master(fetched))
             .await?;
         let dir = self.masters_dir();
         self.swept().await;

@@ -128,6 +128,7 @@ mod transcoding_settings;
 mod transcoding_workers;
 mod unconfirmed_grab_release;
 mod unreadable_facets;
+mod upgrade_validation;
 mod user_permissions;
 mod users_admin_titles;
 mod verification_settings;

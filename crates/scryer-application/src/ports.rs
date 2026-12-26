@@ -12576,6 +12576,21 @@ pub trait FileImporter: Send + Sync {
     }
 }
 
+/// Set once an analysis has begun to read its file. One that still waits for
+/// its turn among other analyses has not.
+#[derive(Clone, Debug, Default)]
+pub struct AnalysisStart(std::sync::Arc<std::sync::atomic::AtomicBool>);
+
+impl AnalysisStart {
+    pub fn note(&self) {
+        self.0.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    pub fn begun(&self) -> bool {
+        self.0.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
 #[async_trait]
 pub trait MediaAnalyzer: Send + Sync {
     async fn diagnose_file(
@@ -12589,6 +12604,16 @@ pub trait MediaAnalyzer: Send + Sync {
         ))
     }
     async fn analyze_file(&self, path: PathBuf) -> AppResult<MediaAnalysisOutcome>;
+    /// [`Self::analyze_file`], noting in `start` when the file begins to be
+    /// read. An analyzer that makes no analysis wait begins at once.
+    async fn analyze_file_noting_start(
+        &self,
+        path: PathBuf,
+        start: &AnalysisStart,
+    ) -> AppResult<MediaAnalysisOutcome> {
+        start.note();
+        self.analyze_file(path).await
+    }
     async fn analyze_file_with_selection(
         &self,
         path: PathBuf,
