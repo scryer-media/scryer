@@ -1339,6 +1339,9 @@ impl WeaverDownloadClient {
         result
     }
 
+    // The header a GraphQL server may require on a multipart request.
+    const UPLOAD_PREFLIGHT_HEADER: &str = "x-graphql-turbo-preflight";
+
     async fn graphql_multipart_request<T>(
         &self,
         request: GraphqlMultipartUploadRequest<'_>,
@@ -1400,6 +1403,10 @@ impl WeaverDownloadClient {
                             self.outbound_http
                                 .client()
                                 .post(&self.graphql_url)
+                                // A Weaver that asks for a preflight header
+                                // on uploads refuses one without it; an older
+                                // Weaver ignores it.
+                                .header(Self::UPLOAD_PREFLIGHT_HEADER, "1")
                                 .multipart(form),
                         ),
                     )
@@ -3842,6 +3849,7 @@ mod tests {
             .mount(&server)
             .await;
         Mock::given(method("POST")).and(path("/graphql"))
+            .and(header("x-graphql-turbo-preflight", "1"))
             .and(|request: &wiremock::Request| {
                 let body = String::from_utf8_lossy(&request.body);
                 body.contains("mutation SubmitNzb") && !body.contains("passwordCandidates")
