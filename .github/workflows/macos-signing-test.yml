@@ -32,7 +32,7 @@ jobs:
           persist-credentials: false
       - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6
         with:
-          cosign-release: v2.6.5
+          cosign-release: v2.6.6
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends b3sum zstd
       - run: python3 scripts/materialize-builtins.py --repo-root "$GITHUB_WORKSPACE"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
@@ -86,7 +86,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772
         if: env.MODE == 'full'
         with:
-          toolchain: "1.100.1"
+          toolchain: "1.101.0"
       - name: Build web assets
         if: env.MODE == 'full'
         working-directory: apps/scryer-web
