@@ -463,7 +463,7 @@ async fn raw_query_preserves_the_all_limited_reason_in_the_ui_snapshot() {
     let done = await_completion(&app, &user, &start.id).await;
     assert_eq!(
         done.raw_failure_reason,
-        Some(crate::error_reasons::raw_search::ALL_SOURCES_LIMITED)
+        Some(crate::RawSearchReason::AllSourcesLimited.code())
     );
     assert!(done.results.is_empty());
     assert!(indexer_view(&done, "limited").rate_limited);

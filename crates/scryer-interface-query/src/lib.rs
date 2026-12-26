@@ -671,16 +671,20 @@ pub fn from_interactive_release_search_snapshot(
                 }
             }),
             skipped_until: indexer.skipped_until,
-            unroutable_results: indexer
-                .unroutable_results
-                .into_iter()
-                .map(
-                    |(reason, count)| InteractiveReleaseSearchUnroutableResultsPayload {
-                        reason: reason.to_string(),
-                        count: i32::try_from(count).unwrap_or(i32::MAX),
-                    },
-                )
-                .collect(),
+            unroutable_results: {
+                // Clients have always been given these in the order of their codes.
+                let mut counts: Vec<_> = indexer.unroutable_results.into_iter().collect();
+                counts.sort_unstable_by_key(|(reason, _)| reason.code());
+                counts
+                    .into_iter()
+                    .map(
+                        |(reason, count)| InteractiveReleaseSearchUnroutableResultsPayload {
+                            reason: reason.code().to_string(),
+                            count: i32::try_from(count).unwrap_or(i32::MAX),
+                        },
+                    )
+                    .collect()
+            },
         })
         .collect();
     InteractiveReleaseSearchPayload {

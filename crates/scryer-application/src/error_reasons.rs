@@ -84,26 +84,27 @@ pub mod indexer_clients {
 
 pub mod raw_search {
     /// Retaining the complete source page would exceed the shared byte budget.
-    pub const RETAINED_STATE_FULL: &str = "RAW_SEARCH_RETAINED_STATE_FULL";
+    pub const RETAINED_STATE_FULL: &str = crate::RawSearchReason::RetainedStateFull.code();
     /// The source returned a continuation already consumed by this generation.
-    pub const CURSOR_REPEATED: &str = "RAW_SEARCH_CURSOR_REPEATED";
+    pub const CURSOR_REPEATED: &str = crate::RawSearchReason::CursorRepeated.code();
     /// The source continuation is empty or exceeds the existing cursor byte bound.
-    pub const CURSOR_INVALID: &str = "RAW_SEARCH_CURSOR_INVALID";
+    pub const CURSOR_INVALID: &str = crate::RawSearchReason::CursorInvalid.code();
     /// A requested offset cannot be represented by this server.
-    pub const OFFSET_INVALID: &str = "RAW_SEARCH_OFFSET_INVALID";
+    pub const OFFSET_INVALID: &str = crate::RawSearchReason::OffsetInvalid.code();
     /// The owner explicitly cancelled this generation.
-    pub const CANCELLED: &str = "RAW_SEARCH_CANCELLED";
+    pub const CANCELLED: &str = crate::RawSearchReason::Cancelled.code();
     /// The requested earlier page must be rebuilt from upstream sources.
-    pub const HISTORY_EXPIRED: &str = "RAW_SEARCH_HISTORY_EXPIRED";
+    pub const HISTORY_EXPIRED: &str = crate::RawSearchReason::HistoryExpired.code();
     /// Every eligible source is currently limited by its existing quota rules.
-    pub const ALL_SOURCES_LIMITED: &str = "RAW_SEARCH_ALL_SOURCES_LIMITED";
+    pub const ALL_SOURCES_LIMITED: &str = crate::RawSearchReason::AllSourcesLimited.code();
     /// No eligible source produced a successful response.
-    pub const NO_SOURCE_SUCCEEDED: &str = "RAW_SEARCH_NO_SOURCE_SUCCEEDED";
+    pub const NO_SOURCE_SUCCEEDED: &str = crate::RawSearchReason::NoSourceSucceeded.code();
     /// The raw search coordinator could not complete the page.
-    pub const SEARCH_FAILED: &str = "RAW_SEARCH_FAILED";
+    pub const SEARCH_FAILED: &str = crate::RawSearchReason::SearchFailed.code();
     /// A plugin search asked for recent paging and an RSS catch-up marker at
     /// once; the host refuses it before the plugin runs.
-    pub const RECENT_PAGING_WITH_RSS_CATCH_UP: &str = "RAW_SEARCH_RECENT_PAGING_WITH_RSS_CATCH_UP";
+    pub const RECENT_PAGING_WITH_RSS_CATCH_UP: &str =
+        crate::RawSearchReason::RecentPagingWithRssCatchUp.code();
     pub const ALL: &[&str] = &[
         RETAINED_STATE_FULL,
         CURSOR_REPEATED,
@@ -3550,29 +3551,33 @@ pub mod plugins {
 
 pub mod ports {
     /// Multiple titles found for slug lookup.
-    pub const MULTIPLE_TITLES_FOUND_SLUG_LOOKUP: &str = "PORTS_MULTIPLE_TITLES_FOUND_SLUG_LOOKUP";
+    pub const MULTIPLE_TITLES_FOUND_SLUG_LOOKUP: &str =
+        crate::PortReason::MultipleTitlesFoundSlugLookup.code();
     /// Cached JPEG encoding is unavailable.
-    pub const CACHED_JPEG_ENCODING_UNAVAILABLE: &str = "PORTS_CACHED_JPEG_ENCODING_UNAVAILABLE";
+    pub const CACHED_JPEG_ENCODING_UNAVAILABLE: &str =
+        crate::PortReason::CachedJpegEncodingUnavailable.code();
     /// Indexer configuration was not found.
-    pub const INDEXER_CONFIGURATION_NOT_FOUND: &str = "PORTS_INDEXER_CONFIGURATION_NOT_FOUND";
+    pub const INDEXER_CONFIGURATION_NOT_FOUND: &str =
+        crate::PortReason::IndexerConfigurationNotFound.code();
     /// Indexer settings changed during validation; reload and try again.
     pub const INDEXER_SETTINGS_CHANGED_DURING_VALIDATION: &str =
-        "PORTS_INDEXER_SETTINGS_CHANGED_DURING_VALIDATION";
+        crate::PortReason::IndexerSettingsChangedDuringValidation.code();
     /// Structural diagnostics are unsupported by this analyzer.
     pub const STRUCTURAL_DIAGNOSTICS_UNSUPPORTED_ANALYZER: &str =
-        "PORTS_STRUCTURAL_DIAGNOSTICS_UNSUPPORTED_ANALYZER";
+        crate::PortReason::StructuralDiagnosticsUnsupportedAnalyzer.code();
     /// Disc title selection is unsupported by this analyzer.
     pub const DISC_TITLE_SELECTION_UNSUPPORTED_ANALYZER: &str =
-        "PORTS_DISC_TITLE_SELECTION_UNSUPPORTED_ANALYZER";
+        crate::PortReason::DiscTitleSelectionUnsupportedAnalyzer.code();
     /// Select a download client.
-    pub const SELECT_DOWNLOAD_CLIENT: &str = "PORTS_SELECT_DOWNLOAD_CLIENT";
+    pub const SELECT_DOWNLOAD_CLIENT: &str = crate::PortReason::SelectDownloadClient.code();
     /// Category must be at most 255 bytes without control characters.
-    pub const CATEGORY_OUT_OF_RANGE: &str = "PORTS_CATEGORY_OUT_OF_RANGE";
+    pub const CATEGORY_OUT_OF_RANGE: &str = crate::PortReason::CategoryOutOfRange.code();
     /// Client routing discovery is unsupported.
     pub const CLIENT_ROUTING_DISCOVERY_UNSUPPORTED: &str =
-        "PORTS_CLIENT_ROUTING_DISCOVERY_UNSUPPORTED";
+        crate::PortReason::ClientRoutingDiscoveryUnsupported.code();
     /// Artifact download is not supported by this client.
-    pub const ARTIFACT_DOWNLOAD_UNSUPPORTED: &str = "PORTS_ARTIFACT_DOWNLOAD_UNSUPPORTED";
+    pub const ARTIFACT_DOWNLOAD_UNSUPPORTED: &str =
+        crate::PortReason::ArtifactDownloadUnsupported.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         MULTIPLE_TITLES_FOUND_SLUG_LOOKUP,
@@ -5003,26 +5008,27 @@ pub mod indexer_daily_quota {
 /// Why a title search removed an indexer's releases before scoring them.
 pub mod release_search {
     /// No enabled download client accepts Usenet releases (NZB files or links).
-    pub const NO_USENET_CLIENT: &str = "RELEASE_SEARCH_NO_USENET_CLIENT";
+    pub const NO_USENET_CLIENT: &str = crate::ReleaseSearchReason::NoUsenetClient.code();
     /// No enabled download client accepts torrent releases (torrent files or magnets).
-    pub const NO_TORRENT_CLIENT: &str = "RELEASE_SEARCH_NO_TORRENT_CLIENT";
+    pub const NO_TORRENT_CLIENT: &str = crate::ReleaseSearchReason::NoTorrentClient.code();
     /// No enabled download client accepts direct HTTP downloads.
-    pub const NO_HTTP_CLIENT: &str = "RELEASE_SEARCH_NO_HTTP_CLIENT";
+    pub const NO_HTTP_CLIENT: &str = crate::ReleaseSearchReason::NoHttpClient.code();
     /// No loaded download client accepts Usenet releases, and an enabled
     /// client's plugin is blocked or uninstalled.
     pub const USENET_CLIENT_PLUGIN_UNAVAILABLE: &str =
-        "RELEASE_SEARCH_USENET_CLIENT_PLUGIN_UNAVAILABLE";
+        crate::ReleaseSearchReason::UsenetClientPluginUnavailable.code();
     /// No loaded download client accepts torrent releases, and an enabled
     /// client's plugin is blocked or uninstalled.
     pub const TORRENT_CLIENT_PLUGIN_UNAVAILABLE: &str =
-        "RELEASE_SEARCH_TORRENT_CLIENT_PLUGIN_UNAVAILABLE";
+        crate::ReleaseSearchReason::TorrentClientPluginUnavailable.code();
     /// No loaded download client accepts direct HTTP downloads, and an
     /// enabled client's plugin is blocked or uninstalled.
     pub const HTTP_CLIENT_PLUGIN_UNAVAILABLE: &str =
-        "RELEASE_SEARCH_HTTP_CLIENT_PLUGIN_UNAVAILABLE";
+        crate::ReleaseSearchReason::HttpClientPluginUnavailable.code();
     /// An automatic search set a release aside because its indexer has used
     /// its whole grab allowance.
-    pub const INDEXER_GRAB_QUOTA_EXHAUSTED: &str = "RELEASE_SEARCH_INDEXER_GRAB_QUOTA_EXHAUSTED";
+    pub const INDEXER_GRAB_QUOTA_EXHAUSTED: &str =
+        crate::ReleaseSearchReason::IndexerGrabQuotaExhausted.code();
     /// Every reason a title search reports for removed releases.
     pub const ALL: &[&str] = &[
         NO_USENET_CLIENT,
@@ -7448,28 +7454,31 @@ pub mod notifications {
 
 pub mod services {
     /// Maintenance operation in progress.
-    pub const MAINTENANCE_OPERATION_PROGRESS: &str = "SERVICES_MAINTENANCE_OPERATION_PROGRESS";
+    pub const MAINTENANCE_OPERATION_PROGRESS: &str =
+        crate::ServiceReason::MaintenanceOperationProgress.code();
     /// You do not have permission to perform this action.
-    pub const ACTION_PERMISSION_DENIED: &str = "SERVICES_ACTION_PERMISSION_DENIED";
+    pub const ACTION_PERMISSION_DENIED: &str = crate::ServiceReason::ActionPermissionDenied.code();
     /// You do not have access to this library.
-    pub const LIBRARY_ACCESS_DENIED: &str = "SERVICES_LIBRARY_ACCESS_DENIED";
+    pub const LIBRARY_ACCESS_DENIED: &str = crate::ServiceReason::LibraryAccessDenied.code();
     /// A title identity is required.
-    pub const TITLE_IDENTITY_REQUIRED: &str = "SERVICES_TITLE_IDENTITY_REQUIRED";
+    pub const TITLE_IDENTITY_REQUIRED: &str = crate::ServiceReason::TitleIdentityRequired.code();
     /// Movie metadata response missing title was not found.
     pub const MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND: &str =
-        "SERVICES_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND";
+        crate::ServiceReason::MovieMetadataResponseMissingTitleNotFound.code();
     /// Title ids must be positive.
-    pub const TITLE_IDS_OUT_OF_RANGE: &str = "SERVICES_TITLE_IDS_OUT_OF_RANGE";
+    pub const TITLE_IDS_OUT_OF_RANGE: &str = crate::ServiceReason::TitleIdsOutOfRange.code();
     /// Download client item id is required.
-    pub const DOWNLOAD_CLIENT_ITEM_ID_REQUIRED: &str = "SERVICES_DOWNLOAD_CLIENT_ITEM_ID_REQUIRED";
+    pub const DOWNLOAD_CLIENT_ITEM_ID_REQUIRED: &str =
+        crate::ServiceReason::DownloadClientItemIdRequired.code();
     /// Completed download was not found.
-    pub const COMPLETED_DOWNLOAD_NOT_FOUND: &str = "SERVICES_COMPLETED_DOWNLOAD_NOT_FOUND";
+    pub const COMPLETED_DOWNLOAD_NOT_FOUND: &str =
+        crate::ServiceReason::CompletedDownloadNotFound.code();
     /// Download client  references proxy configuration , which was not found.
     pub const DOWNLOAD_CLIENT_REFERENCES_PROXY_CONFIGURATION_WHICH_NOT_FOUND: &str =
-        "SERVICES_DOWNLOAD_CLIENT_REFERENCES_PROXY_CONFIGURATION_WHICH_NOT_FOUND";
+        crate::ServiceReason::DownloadClientReferencesProxyConfigurationWhichNotFound.code();
     /// The download client is assigned a proxy that is disabled.
     pub const DOWNLOAD_CLIENT_ASSIGNED_PROXY_WHICH_DISABLED: &str =
-        "SERVICES_DOWNLOAD_CLIENT_ASSIGNED_PROXY_WHICH_DISABLED";
+        crate::ServiceReason::DownloadClientAssignedProxyWhichDisabled.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         MAINTENANCE_OPERATION_PROGRESS,

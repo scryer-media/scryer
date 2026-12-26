@@ -513,6 +513,7 @@ pub use catalog::facets::handler::{
 pub use catalog::facets::movie::MovieFacetHandler;
 pub use catalog::facets::registry::FacetRegistry;
 pub use catalog::facets::series::SeriesFacetHandler;
+pub use catalog::interactive_release_search::RawSearchReason;
 pub use catalog::interactive_release_search::{
     InteractiveIndexerSkipReason, InteractiveReleaseSearchIndexerStatus,
     InteractiveReleaseSearchIndexerView, InteractiveReleaseSearchRequest,
@@ -522,6 +523,7 @@ pub use catalog::interactive_release_search::{
     RawSearchSourceProgress, SearchPrincipal,
 };
 pub use catalog::release_search::IndexerQueryBudgetReason;
+pub use catalog::release_search::ReleaseSearchReason;
 pub use catalog::release_search::{all_releases_blocklisted, release_candidate_fingerprint};
 pub use catalog::title_artwork::{
     TitleArtworkGoneReporter, TitleArtworkOptionView, TitleArtworkView, is_image_source_gone,
@@ -671,6 +673,7 @@ pub use plugins::plugins::{
     ManualPluginPreview, PluginCatalogStatus, RegistryPlugin, RulePackRegistryEntry,
     RulePackTemplate, VerifiedRulePack, disabled_builtin_provider_types, is_indexer_plugin_type,
 };
+pub use ports::PortReason;
 pub use ports::{
     MediaServerCatalogItem, MediaServerCatalogItemKind, RULE_SET_HISTORY_SOURCES_KEPT,
     RuleSetHistoryAction, RuleSetHistoryChange,
@@ -716,6 +719,7 @@ pub use security::restore_job::{
     read_restore_job,
 };
 pub use security::restore_run::RestoreRun;
+pub use services::refusal::ServiceReason;
 pub use settings::settings::{
     AcquisitionSettings, AudioLanguagePreferenceOverrides, AudioLanguagePreferenceSettings,
     AutoBackupSettings, BackupSettings, DiscoveryCountry, DownloadClientRoutingSettingsEntry,

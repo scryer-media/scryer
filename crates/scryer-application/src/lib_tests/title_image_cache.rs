@@ -82,7 +82,7 @@ impl ImageProxyCacheControl for GatedJpegCache {
 /// What a processor that cannot encode cached JPEGs answers.
 fn cached_jpeg_encoding_unavailable() -> AppError {
     AppError::validation_refused(
-        crate::error_reasons::ports::CACHED_JPEG_ENCODING_UNAVAILABLE,
+        crate::PortReason::CachedJpegEncodingUnavailable,
         "cached JPEG encoding is unavailable",
     )
 }

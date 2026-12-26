@@ -63,7 +63,7 @@ impl AppUseCase {
             .try_lock_owned()
             .map_err(|_| {
                 AppError::validation_refused(
-                    crate::error_reasons::services::MAINTENANCE_OPERATION_PROGRESS,
+                    crate::ServiceReason::MaintenanceOperationProgress,
                     "maintenance operation in progress".to_string(),
                 )
             })
@@ -582,7 +582,7 @@ impl AppUseCase {
             .await?
         {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::services::ACTION_PERMISSION_DENIED,
+                crate::ServiceReason::ActionPermissionDenied,
                 "You do not have permission to perform this action".to_string(),
             ));
         }
@@ -963,7 +963,7 @@ impl AppUseCase {
             .has_any_library_with_any(permissions)
         {
             Err(AppError::unauthorized_reason(
-                crate::error_reasons::services::LIBRARY_ACCESS_DENIED,
+                crate::ServiceReason::LibraryAccessDenied,
                 "You do not have access to this library".to_string(),
             ))
         } else {
@@ -1195,7 +1195,7 @@ impl AppUseCase {
                 .is_none_or(|value| value.trim().is_empty())
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::services::TITLE_IDENTITY_REQUIRED,
+                crate::ServiceReason::TitleIdentityRequired,
                 "a title identity is required",
             ));
         }
@@ -1205,7 +1205,7 @@ impl AppUseCase {
             .await?;
         result.by_ref_index.get(&0).cloned().ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::services::MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND,
+                crate::ServiceReason::MovieMetadataResponseMissingTitleNotFound,
                 "movie metadata response missing title",
             )
         })
@@ -1223,7 +1223,7 @@ impl AppUseCase {
             .await?;
         if smg_title_id <= 0 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::services::TITLE_IDS_OUT_OF_RANGE,
+                crate::ServiceReason::TitleIdsOutOfRange,
                 "title ids must be positive",
             ));
         }
@@ -1246,7 +1246,7 @@ impl AppUseCase {
             .await?;
         if smg_title_id <= 0 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::services::TITLE_IDS_OUT_OF_RANGE,
+                crate::ServiceReason::TitleIdsOutOfRange,
                 "title ids must be positive",
             ));
         }
@@ -1287,13 +1287,13 @@ impl AppUseCase {
                 .is_none_or(|value| value.trim().is_empty())
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::services::TITLE_IDENTITY_REQUIRED,
+                crate::ServiceReason::TitleIdentityRequired,
                 "a title identity is required",
             ));
         }
         if ids.into_iter().flatten().any(|id| id <= 0) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::services::TITLE_IDS_OUT_OF_RANGE,
+                crate::ServiceReason::TitleIdsOutOfRange,
                 "title ids must be positive",
             ));
         }
@@ -1703,14 +1703,14 @@ impl AppUseCase {
             .is_empty()
         {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::services::LIBRARY_ACCESS_DENIED,
+                crate::ServiceReason::LibraryAccessDenied,
                 "You do not have access to this library".to_string(),
             ));
         }
         let download_client_item_id = download_client_item_id.trim();
         if download_client_item_id.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::services::DOWNLOAD_CLIENT_ITEM_ID_REQUIRED,
+                crate::ServiceReason::DownloadClientItemIdRequired,
                 "download client item id is required",
             ));
         }
@@ -1724,7 +1724,7 @@ impl AppUseCase {
             .find(|download| download.download_client_item_id == download_client_item_id)
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::services::COMPLETED_DOWNLOAD_NOT_FOUND,
+                    crate::ServiceReason::CompletedDownloadNotFound,
                     format!("completed download {download_client_item_id}"),
                 )
             })
@@ -1782,14 +1782,14 @@ impl AppUseCase {
             .get_by_id(id)
             .await?
             .ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::services::DOWNLOAD_CLIENT_REFERENCES_PROXY_CONFIGURATION_WHICH_NOT_FOUND, format!(
+                AppError::validation_refused(crate::ServiceReason::DownloadClientReferencesProxyConfigurationWhichNotFound, format!(
                     "download client {} references proxy configuration {id}, which was not found",
                     config.id
                 ))
             })?;
         if !proxy.is_enabled {
             return Err(AppError::validation_refused(
-                crate::error_reasons::services::DOWNLOAD_CLIENT_ASSIGNED_PROXY_WHICH_DISABLED,
+                crate::ServiceReason::DownloadClientAssignedProxyWhichDisabled,
                 format!(
                     "download client {} is assigned proxy {id}, which is disabled",
                     config.id

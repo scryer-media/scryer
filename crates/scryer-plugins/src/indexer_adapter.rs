@@ -2215,7 +2215,7 @@ fn build_search_context(
 fn refuse_recent_paging_with_rss_catch_up(request: &PluginSearchRequest) -> AppResult<()> {
     if request.recent_paging && request.rss_catch_up.is_some() {
         return Err(AppError::validation_refused(
-            scryer_application::error_reasons::raw_search::RECENT_PAGING_WITH_RSS_CATCH_UP,
+            scryer_application::RawSearchReason::RecentPagingWithRssCatchUp,
             "A plugin search cannot combine recent paging with an RSS catch-up marker",
         ));
     }
@@ -4364,8 +4364,9 @@ mod tests {
         assert_eq!(
             refuse_recent_paging_with_rss_catch_up(&both)
                 .expect_err("the combination is refused")
-                .validation_reason(),
-            Some(scryer_application::error_reasons::raw_search::RECENT_PAGING_WITH_RSS_CATCH_UP)
+                .validation_reason()
+                .and_then(scryer_application::RawSearchReason::parse),
+            Some(scryer_application::RawSearchReason::RecentPagingWithRssCatchUp)
         );
         for alone in [
             PluginSearchRequest {
@@ -4400,8 +4401,10 @@ mod tests {
             .err()
             .expect("the combination never reaches the plugin");
         assert_eq!(
-            error.validation_reason(),
-            Some(scryer_application::error_reasons::raw_search::RECENT_PAGING_WITH_RSS_CATCH_UP)
+            error
+                .validation_reason()
+                .and_then(scryer_application::RawSearchReason::parse),
+            Some(scryer_application::RawSearchReason::RecentPagingWithRssCatchUp)
         );
     }
 

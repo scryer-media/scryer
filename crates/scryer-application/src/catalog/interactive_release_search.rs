@@ -16,7 +16,7 @@ pub(crate) mod scope_filter;
 mod scoped;
 pub(crate) use raw::RawSearchSource;
 pub use raw::{
-    RAW_SEARCH_PAGE_SIZE, RawSearchOutputLease, RawSearchPage, RawSearchRow,
+    RAW_SEARCH_PAGE_SIZE, RawSearchOutputLease, RawSearchPage, RawSearchReason, RawSearchRow,
     RawSearchSourceProgress,
 };
 
@@ -876,7 +876,7 @@ impl AppUseCase {
                 .await
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::raw_search::RETAINED_STATE_FULL,
+                        crate::RawSearchReason::RetainedStateFull,
                         "Raw search retained-state capacity is full; retry the search",
                     )
                 })?,
@@ -1071,7 +1071,7 @@ impl AppUseCase {
                 entry.snapshot.raw_failure_reason = Some(
                     error
                         .reason()
-                        .unwrap_or(crate::error_reasons::raw_search::SEARCH_FAILED),
+                        .unwrap_or(crate::RawSearchReason::SearchFailed.code()),
                 );
                 entry.snapshot.raw_page = None;
             }
@@ -1188,7 +1188,7 @@ impl AppUseCase {
         let generation = entry.raw.as_ref().expect("checked raw generation").clone();
         entry.raw_page_request = entry.raw_page_request.checked_add(1).ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::raw_search::RETAINED_STATE_FULL,
+                crate::RawSearchReason::RetainedStateFull,
                 "Raw search continuation capacity is full; retry the search",
             )
         })?;
@@ -1214,7 +1214,7 @@ impl AppUseCase {
         use base64::Engine;
         let invalid = || {
             AppError::validation_refused(
-                crate::error_reasons::raw_search::OFFSET_INVALID,
+                crate::RawSearchReason::OffsetInvalid,
                 "Raw search continuation is invalid",
             )
         };

@@ -7755,8 +7755,6 @@ async fn a_capped_walk_search_scores_a_round_from_every_indexer() {
 
 #[tokio::test]
 async fn scoring_without_a_torrent_client_tallies_dropped_torrents_per_indexer() {
-    use crate::error_reasons::release_search as reasons;
-
     // The fixture's only enabled download client is an NZBGet instance, so
     // every torrent release is unroutable while NZB releases stay.
     let (app, title, _) = seed_recent_failed_season_pack_fixture().await;
@@ -7825,11 +7823,17 @@ async fn scoring_without_a_torrent_client_tallies_dropped_torrents_per_indexer()
         HashMap::from([
             (
                 "indexer-a".to_string(),
-                std::collections::BTreeMap::from([(reasons::NO_TORRENT_CLIENT, 1)]),
+                std::collections::BTreeMap::from([(
+                    crate::ReleaseSearchReason::NoTorrentClient,
+                    1
+                )]),
             ),
             (
                 "indexer-b".to_string(),
-                std::collections::BTreeMap::from([(reasons::NO_TORRENT_CLIENT, 2)]),
+                std::collections::BTreeMap::from([(
+                    crate::ReleaseSearchReason::NoTorrentClient,
+                    2
+                )]),
             ),
         ]),
         "only torrents are dropped, counted per indexer under the missing capability"
@@ -7852,8 +7856,6 @@ async fn scoring_without_a_torrent_client_tallies_dropped_torrents_per_indexer()
 
 #[tokio::test]
 async fn scoring_reports_an_unavailable_client_plugin_instead_of_a_missing_client() {
-    use crate::error_reasons::release_search as reasons;
-
     // NZBGet is the fixture's only usable client. An enabled client whose
     // plugin is not loaded must not read as "no torrent client configured".
     let (app, title, _) = seed_recent_failed_season_pack_fixture().await;
@@ -7928,7 +7930,10 @@ async fn scoring_reports_an_unavailable_client_plugin_instead_of_a_missing_clien
         batch.unroutable_by_indexer,
         HashMap::from([(
             "indexer-a".to_string(),
-            std::collections::BTreeMap::from([(reasons::TORRENT_CLIENT_PLUGIN_UNAVAILABLE, 1)]),
+            std::collections::BTreeMap::from([(
+                crate::ReleaseSearchReason::TorrentClientPluginUnavailable,
+                1
+            )]),
         )]),
         "the torrent is counted under the plugin-unavailable code"
     );
