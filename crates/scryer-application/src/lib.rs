@@ -582,6 +582,7 @@ pub use events::activity_api::{
     DOMAIN_EVENT_FEED_SOURCE_PAGE_BUDGET, DomainEventFeedPage,
     is_supported_title_history_event_type, supported_title_history_event_types,
 };
+pub use folder_create::FolderCreateReason;
 pub use import::disc_folder_pick::{
     DiscAudioCodec, DiscAudioLayout, DiscFolderAudioTrack, DiscFolderSubtitleTrack,
     DiscFolderTitle, DiscFolderTitlePart, DiscFolderTitles,

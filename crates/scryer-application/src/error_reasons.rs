@@ -3899,42 +3899,43 @@ pub mod fs_safety {
 /// raw OS error text.
 pub mod folder_create {
     /// No name was given, or only spaces.
-    pub const NAME_REQUIRED: &str = "FOLDER_CREATE_NAME_REQUIRED";
+    pub const NAME_REQUIRED: &str = crate::FolderCreateReason::NameRequired.code();
     /// The name is `.`, `..` or a device name Windows reserves (CON, NUL, COM1 and the like).
-    pub const NAME_RESERVED: &str = "FOLDER_CREATE_NAME_RESERVED";
+    pub const NAME_RESERVED: &str = crate::FolderCreateReason::NameReserved.code();
     /// The name holds a path separator, a character Windows, SMB or FAT/exFAT
     /// drives reject, or a control character.
-    pub const NAME_INVALID_CHARACTERS: &str = "FOLDER_CREATE_NAME_INVALID_CHARACTERS";
+    pub const NAME_INVALID_CHARACTERS: &str =
+        crate::FolderCreateReason::NameInvalidCharacters.code();
     /// The name ends with a dot, which Windows and SMB shares silently drop.
-    pub const NAME_TRAILING_DOT: &str = "FOLDER_CREATE_NAME_TRAILING_DOT";
+    pub const NAME_TRAILING_DOT: &str = crate::FolderCreateReason::NameTrailingDot.code();
     /// The name starts with a dot, so the folder would be hidden from the picker.
-    pub const NAME_HIDDEN: &str = "FOLDER_CREATE_NAME_HIDDEN";
+    pub const NAME_HIDDEN: &str = crate::FolderCreateReason::NameHidden.code();
     /// The name, or the path it makes, is longer than the drive allows.
-    pub const NAME_TOO_LONG: &str = "FOLDER_CREATE_NAME_TOO_LONG";
+    pub const NAME_TOO_LONG: &str = crate::FolderCreateReason::NameTooLong.code();
     /// The drive's file system refused the name for its own rules.
-    pub const NAME_NOT_ALLOWED: &str = "FOLDER_CREATE_NAME_NOT_ALLOWED";
+    pub const NAME_NOT_ALLOWED: &str = crate::FolderCreateReason::NameNotAllowed.code();
     /// The folder to create in is not an absolute path.
-    pub const PARENT_NOT_ABSOLUTE: &str = "FOLDER_CREATE_PARENT_NOT_ABSOLUTE";
+    pub const PARENT_NOT_ABSOLUTE: &str = crate::FolderCreateReason::ParentNotAbsolute.code();
     /// The folder to create in no longer exists or cannot be reached.
-    pub const PARENT_MISSING: &str = "FOLDER_CREATE_PARENT_MISSING";
+    pub const PARENT_MISSING: &str = crate::FolderCreateReason::ParentMissing.code();
     /// The path to create in is a file, not a folder.
-    pub const PARENT_NOT_DIRECTORY: &str = "FOLDER_CREATE_PARENT_NOT_DIRECTORY";
+    pub const PARENT_NOT_DIRECTORY: &str = crate::FolderCreateReason::ParentNotDirectory.code();
     /// A file or folder with that name is already there.
-    pub const ALREADY_EXISTS: &str = "FOLDER_CREATE_ALREADY_EXISTS";
+    pub const ALREADY_EXISTS: &str = crate::FolderCreateReason::AlreadyExists.code();
     /// The user Scryer runs as may not write in that folder.
-    pub const PERMISSION_DENIED: &str = "FOLDER_CREATE_PERMISSION_DENIED";
+    pub const PERMISSION_DENIED: &str = crate::FolderCreateReason::PermissionDenied.code();
     /// The drive or mount is read-only.
-    pub const READ_ONLY: &str = "FOLDER_CREATE_READ_ONLY";
+    pub const READ_ONLY: &str = crate::FolderCreateReason::ReadOnly.code();
     /// The drive is full, or a storage quota is used up.
-    pub const DISK_FULL: &str = "FOLDER_CREATE_DISK_FULL";
+    pub const DISK_FULL: &str = crate::FolderCreateReason::DiskFull.code();
     /// The folder already holds as many subfolders as its file system allows.
-    pub const FOLDER_FULL: &str = "FOLDER_CREATE_FOLDER_FULL";
+    pub const FOLDER_FULL: &str = crate::FolderCreateReason::FolderFull.code();
     /// The location does not support creating folders.
-    pub const NOT_SUPPORTED: &str = "FOLDER_CREATE_NOT_SUPPORTED";
+    pub const NOT_SUPPORTED: &str = crate::FolderCreateReason::NotSupported.code();
     /// The drive or network share is disconnected, not responding or failing.
-    pub const DRIVE_UNAVAILABLE: &str = "FOLDER_CREATE_DRIVE_UNAVAILABLE";
+    pub const DRIVE_UNAVAILABLE: &str = crate::FolderCreateReason::DriveUnavailable.code();
     /// The folder could not be created for a reason none of the others name.
-    pub const FAILED: &str = "FOLDER_CREATE_FAILED";
+    pub const FAILED: &str = crate::FolderCreateReason::Failed.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         NAME_REQUIRED,
