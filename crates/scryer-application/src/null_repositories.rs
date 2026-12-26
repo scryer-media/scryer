@@ -2006,7 +2006,7 @@ pub struct NullTitleImageProcessor;
 impl TitleImageProcessor for NullTitleImageProcessor {
     async fn encode_cached_jpeg(&self, _bytes: Vec<u8>, _width: u32) -> AppResult<Vec<u8>> {
         Err(AppError::validation_refused(
-            crate::error_reasons::ports::CACHED_JPEG_ENCODING_UNAVAILABLE,
+            crate::PortReason::CachedJpegEncodingUnavailable,
             "cached JPEG encoding is unavailable",
         ))
     }

@@ -449,26 +449,20 @@ impl ProwlarrRequestError {
                 (Status::RateLimited, *retry_after_seconds)
             }
             Self::LocalQuota(error)
-                if error.reason()
-                    == Some(
-                        scryer_application::error_reasons::indexer_monthly_quota::REQUEST_LIMIT_REACHED,
-                    ) =>
+                if scryer_application::IndexerMonthlyQuotaReason::of(error)
+                    == Some(scryer_application::IndexerMonthlyQuotaReason::RequestLimitReached) =>
             {
                 (Status::MonthlyRequestLimitReached, None)
             }
             Self::LocalQuota(error)
-                if error.reason()
-                    == Some(
-                        scryer_application::error_reasons::indexer_daily_quota::REQUEST_LIMIT_REACHED,
-                    ) =>
+                if scryer_application::IndexerDailyQuotaReason::of(error)
+                    == Some(scryer_application::IndexerDailyQuotaReason::RequestLimitReached) =>
             {
                 (Status::DailyRequestLimitReached, None)
             }
             Self::LocalQuota(error)
-                if error.reason()
-                    == Some(
-                        scryer_application::error_reasons::indexer_daily_quota::ACCOUNTING_UNAVAILABLE,
-                    ) =>
+                if scryer_application::IndexerDailyQuotaReason::of(error)
+                    == Some(scryer_application::IndexerDailyQuotaReason::AccountingUnavailable) =>
             {
                 (Status::DailyQuotaUnavailable, None)
             }
@@ -2291,7 +2285,6 @@ mod tests {
 
     #[test]
     fn local_quota_refusals_report_their_own_window_status() {
-        use scryer_application::error_reasons::{indexer_daily_quota, indexer_monthly_quota};
         let status = |error: AppError| {
             ProwlarrRequestError::LocalQuota(error)
                 .to_validation_result()
@@ -2299,21 +2292,21 @@ mod tests {
         };
         assert_eq!(
             status(AppError::validation_refused(
-                indexer_monthly_quota::REQUEST_LIMIT_REACHED,
+                scryer_application::IndexerMonthlyQuotaReason::RequestLimitReached,
                 "monthly"
             )),
             "monthly_request_limit_reached"
         );
         assert_eq!(
             status(AppError::validation_refused(
-                indexer_daily_quota::REQUEST_LIMIT_REACHED,
+                scryer_application::IndexerDailyQuotaReason::RequestLimitReached,
                 "daily"
             )),
             "daily_request_limit_reached"
         );
         assert_eq!(
             status(AppError::temporary_unavailable_reason(
-                indexer_daily_quota::ACCOUNTING_UNAVAILABLE,
+                scryer_application::IndexerDailyQuotaReason::AccountingUnavailable,
                 "daily",
                 None
             )),
@@ -2321,7 +2314,7 @@ mod tests {
         );
         assert_eq!(
             status(AppError::temporary_unavailable_reason(
-                indexer_monthly_quota::ACCOUNTING_UNAVAILABLE,
+                scryer_application::IndexerMonthlyQuotaReason::AccountingUnavailable,
                 "monthly",
                 None
             )),

@@ -627,7 +627,7 @@ pub(crate) async fn end_pass_run(
         Err(failure) => Some(failure.reason),
         Ok(_) => collections_failure
             .is_some()
-            .then_some(crate::error_reasons::image_jobs::COLLECTION_SYNC_FAILED),
+            .then_some(crate::ImageJobReason::CollectionSyncFailed.code()),
     };
     if let (Some(handle), Some(reason)) = (run.as_mut(), outcome_reason) {
         crate::jobs::image_runs::record_outcome_reason(handle, reason).await;

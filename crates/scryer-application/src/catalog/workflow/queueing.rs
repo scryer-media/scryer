@@ -668,7 +668,7 @@ impl AppUseCase {
             }
             Ok(CanonicalDownloadSubmissionOutcome::HeldForOtherProfile) => {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::admission::HELD_FOR_OTHER_PROFILE,
+                    crate::GrabAdmissionReason::HeldForOtherProfile,
                     "This release is already downloading for another quality profile of this title",
                 ));
             }

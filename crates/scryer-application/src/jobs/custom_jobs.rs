@@ -79,7 +79,7 @@ fn custom_job_schedule_info(entry: &crate::scripts::scheduler::CustomJobEntry) -
         host_clock: None,
         next_run_at: entry.next_run_at(),
         last_idle_check_at: None,
-        error_reason: entry.schedule_error.map(str::to_string),
+        error_reason: entry.schedule_error.map(|reason| reason.code().to_string()),
     }
 }
 

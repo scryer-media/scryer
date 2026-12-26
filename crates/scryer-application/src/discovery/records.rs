@@ -713,20 +713,26 @@ pub(crate) fn pending_context_changes_resolved_key_count(
                         .clone()
                         .or_else(|| change.subject_key.clone())
                         .ok_or_else(|| {
-                            AppError::validation_refused(crate::error_reasons::discovery::PENDING_DISCOVERY_REMOVAL_MISSING_SUBJECT_KEY, format!(
-                                "pending discovery removal {} is missing subject key",
-                                change.id
-                            ))
+                            AppError::validation_refused(
+                                crate::DiscoveryReason::PendingDiscoveryRemovalMissingSubjectKey,
+                                format!(
+                                    "pending discovery removal {} is missing subject key",
+                                    change.id
+                                ),
+                            )
                         })?,
                 );
             }
             DiscoveryContextChangeType::Rematched => {
                 keys.insert(required_pending_context_subject_key(change)?);
                 keys.insert(change.previous_subject_key.clone().ok_or_else(|| {
-                    AppError::validation_refused(crate::error_reasons::discovery::PENDING_DISCOVERY_REMATCH_MISSING_PREVIOUS_SUBJECT_KEY, format!(
-                        "pending discovery rematch {} is missing previous subject key",
-                        change.id
-                    ))
+                    AppError::validation_refused(
+                        crate::DiscoveryReason::PendingDiscoveryRematchMissingPreviousSubjectKey,
+                        format!(
+                            "pending discovery rematch {} is missing previous subject key",
+                            change.id
+                        ),
+                    )
                 })?);
             }
         }
@@ -739,7 +745,7 @@ pub(super) fn required_pending_context_subject_key(
 ) -> AppResult<String> {
     change.subject_key.clone().ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::discovery::PENDING_DISCOVERY_CHANGE_MISSING_SUBJECT_KEY,
+            crate::DiscoveryReason::PendingDiscoveryChangeMissingSubjectKey,
             format!(
                 "pending discovery change {} is missing subject key",
                 change.id
@@ -753,7 +759,7 @@ pub(super) fn changed_subject_from_pending(
 ) -> AppResult<DiscoveryContextChangedSubjectInput> {
     let raw_subject = change.raw_subject_json.as_deref().ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::discovery::PENDING_DISCOVERY_CHANGE_MISSING_RAW_SUBJECT_JSON,
+            crate::DiscoveryReason::PendingDiscoveryChangeMissingRawSubjectJson,
             format!(
                 "pending discovery change {} is missing raw subject JSON",
                 change.id
@@ -763,7 +769,7 @@ pub(super) fn changed_subject_from_pending(
     let subject =
         scryer_codec::json::from_str::<DiscoverySubjectInput>(raw_subject).map_err(|error| {
             AppError::validation_refused(
-                crate::error_reasons::discovery::PENDING_DISCOVERY_CHANGE_INVALID_RAW_SUBJECT_JSON,
+                crate::DiscoveryReason::PendingDiscoveryChangeInvalidRawSubjectJson,
                 format!(
                     "pending discovery change {} has invalid raw subject JSON: {error}",
                     change.id
@@ -775,10 +781,13 @@ pub(super) fn changed_subject_from_pending(
         .as_deref()
         .map(|raw| {
             scryer_codec::json::from_str::<DiscoverySubjectInput>(raw).map_err(|error| {
-                AppError::validation_refused(crate::error_reasons::discovery::PENDING_DISCOVERY_CHANGE_INVALID_PREVIOUS_SUBJECT_JSON, format!(
-                    "pending discovery change {} has invalid previous subject JSON: {error}",
-                    change.id
-                ))
+                AppError::validation_refused(
+                    crate::DiscoveryReason::PendingDiscoveryChangeInvalidPreviousSubjectJson,
+                    format!(
+                        "pending discovery change {} has invalid previous subject JSON: {error}",
+                        change.id
+                    ),
+                )
             })
         })
         .transpose()?;
@@ -796,7 +805,7 @@ pub(super) fn discovery_change_type_from_str(value: &str) -> AppResult<Discovery
         "removed" | "delete" | "deleted" => Ok(DiscoveryContextChangeType::Removed),
         "rematched" | "rematch" => Ok(DiscoveryContextChangeType::Rematched),
         other => Err(AppError::validation_refused(
-            crate::error_reasons::discovery::CONTEXT_CHANGE_TYPE_UNSUPPORTED,
+            crate::DiscoveryReason::ContextChangeTypeUnsupported,
             format!("unsupported discovery context change type {other}"),
         )),
     }

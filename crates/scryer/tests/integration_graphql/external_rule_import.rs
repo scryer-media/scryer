@@ -191,7 +191,7 @@ async fn rule_import_reports_a_coded_source_failure_and_keeps_no_api_key() {
                 .expect("settles");
             assert_eq!(
                 report.reason.as_deref(),
-                Some(scryer_application::error_reasons::external_import::SOURCE_UNAUTHORIZED)
+                Some(scryer_application::ExternalImportReason::SourceUnauthorized.code())
             );
             let (stored, _) = ctx
                 .app
@@ -283,7 +283,7 @@ async fn rule_import_needs_catalog_settings_permission_and_hides_other_users_run
             assert_matches!(
                 &refused,
                 AppError::UnauthorizedReason { reason, .. }
-                    if *reason == scryer_application::error_reasons::authorization::ACTION_PERMISSION_DENIED,
+                    if *reason == scryer_application::AuthorizationReason::ActionPermissionDenied.code(),
                 "{refused:?}"
             );
         }
@@ -1378,7 +1378,7 @@ async fn a_radarr_response_over_the_rule_import_cap_fails_the_run_with_a_code() 
             .expect("settles");
         assert_eq!(
             report.reason.as_deref(),
-            Some(scryer_application::error_reasons::external_import::SOURCE_RESPONSE_TOO_LARGE)
+            Some(scryer_application::ExternalImportReason::SourceResponseTooLarge.code())
         );
         assert!(report.items.is_empty());
         let (stored, _) = ctx

@@ -273,19 +273,18 @@ impl AppUseCase {
         value: Option<&str>,
         reset: bool,
     ) -> AppResult<Option<Option<std::net::IpAddr>>> {
-        use crate::error_reasons::network;
         if value.is_none() && !reset {
             return Ok(None);
         }
         if value.is_some() && reset {
             return Err(AppError::validation_refused(
-                network::BIND_SAVE_AND_RESET,
+                crate::NetworkReason::BindSaveAndReset,
                 "cannot save and reset the listening address together",
             ));
         }
         if !self.runtime.security.public_url.addressing().bind.editable() {
             return Err(AppError::validation_refused(
-                network::BIND_ENV_PINNED,
+                crate::NetworkReason::BindEnvPinned,
                 format!(
                     "the listening address is set by {} and cannot be changed here",
                     crate::network_bind::BIND_ENV
@@ -337,7 +336,6 @@ impl AppUseCase {
 
     /// Restart the process so a saved listening address takes effect.
     pub async fn restart_for_bind_change(&self, actor: &User) -> AppResult<()> {
-        use crate::error_reasons::network;
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageSystemSettings)
             .await?;
         if !self
@@ -349,13 +347,13 @@ impl AppUseCase {
             .restart_required()
         {
             return Err(AppError::validation_refused(
-                network::RESTART_NOT_REQUIRED,
+                crate::NetworkReason::RestartNotRequired,
                 "the listening address does not need a restart",
             ));
         }
         let restart = self.application_upgrade_restart_handle().map_err(|_| {
             AppError::validation_refused(
-                network::RESTART_UNAVAILABLE,
+                crate::NetworkReason::RestartUnavailable,
                 "this Scryer process cannot restart itself; restart it the way it was started",
             )
         })?;

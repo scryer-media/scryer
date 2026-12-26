@@ -2527,9 +2527,9 @@ impl AppUseCase {
                 if summary.failed > 0 {
                     outcome.status_override = Some(JobRunStatus::Warning);
                 }
-                outcome.outcome_reason =
-                    summary.outcome.or((summary.failed > 0)
-                        .then_some(crate::error_reasons::image_jobs::IMAGES_FAILED));
+                outcome.outcome_reason = summary
+                    .outcome
+                    .or((summary.failed > 0).then_some(crate::ImageJobReason::ImagesFailed.code()));
                 Ok(outcome)
             }
             JobKey::TitleImageCacheRefresh => {

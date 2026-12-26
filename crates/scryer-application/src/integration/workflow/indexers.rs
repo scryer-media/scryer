@@ -136,7 +136,7 @@ fn validate_monthly_indexer_limit(value: Option<i64>, name: &str) -> AppResult<O
     validate_indexer_usage_limit(
         value,
         name,
-        crate::error_reasons::indexer_monthly_quota::CONFIGURATION_INVALID,
+        crate::IndexerMonthlyQuotaReason::ConfigurationInvalid.into(),
     )
 }
 
@@ -144,14 +144,14 @@ fn validate_daily_indexer_limit(value: Option<i64>, name: &str) -> AppResult<Opt
     validate_indexer_usage_limit(
         value,
         name,
-        crate::error_reasons::indexer_daily_quota::CONFIGURATION_INVALID,
+        crate::IndexerDailyQuotaReason::ConfigurationInvalid.into(),
     )
 }
 
 fn validate_indexer_usage_limit(
     value: Option<i64>,
     name: &str,
-    reason: &'static str,
+    reason: crate::IndexerUsageLimitReason,
 ) -> AppResult<Option<i64>> {
     match value {
         Some(limit) if limit < 1 => Err(AppError::validation_refused(
@@ -574,7 +574,7 @@ impl AppUseCase {
             .set_last_error_if_unchanged(
                 config,
                 Some(message),
-                Some(crate::error_reasons::indexer_caps::REFRESH_FAILED.to_string()),
+                Some(crate::IndexerCapsReason::RefreshFailed.code().to_string()),
             )
             .await
         {
@@ -694,8 +694,11 @@ impl AppUseCase {
                         )
                         .await;
                     }
-                    if updated.last_error_code.as_deref()
-                        == Some(crate::error_reasons::indexer_caps::REFRESH_FAILED)
+                    if updated
+                        .last_error_code
+                        .as_deref()
+                        .and_then(crate::IndexerCapsReason::parse)
+                        == Some(crate::IndexerCapsReason::RefreshFailed)
                         && let Err(error) = self
                             .services
                             .integrations

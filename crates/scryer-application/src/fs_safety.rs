@@ -4,6 +4,24 @@ use std::path::{Path, PathBuf};
 use crate::disk::{Disk, EntryKind, FreeNameMove, Link, LinkOutcome, Removal, Remove};
 use crate::{AppError, AppResult};
 
+crate::reason_codes! {
+    /// Every reason the refusal of a configured media root that cannot be used can name.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum FsSafetyReason {
+        /// A configured media root is unavailable.
+        ConfiguredMediaRootUnavailable => "FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNAVAILABLE",
+        /// A configured media root is a symlink.
+        ConfiguredMediaRootSymlink => "FS_SAFETY_CONFIGURED_MEDIA_ROOT_SYMLINK",
+        /// A configured media root is not a directory.
+        ConfiguredMediaRootNotDirectory => "FS_SAFETY_CONFIGURED_MEDIA_ROOT_NOT_DIRECTORY",
+        /// A configured media root is unreadable.
+        ConfiguredMediaRootUnreadable => "FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE",
+        /// A configured media root is empty.
+        ConfiguredMediaRootEmpty => "FS_SAFETY_CONFIGURED_MEDIA_ROOT_EMPTY",
+    }
+}
+
 pub(crate) fn most_specific_containing_root(path: &Path, roots: &[PathBuf]) -> Option<PathBuf> {
     roots
         .iter()
@@ -33,28 +51,30 @@ pub(crate) fn containing_root_for_path(path: &Path, roots: &[PathBuf]) -> AppRes
 }
 
 pub(crate) fn ensure_root_available(root: &Path) -> AppResult<()> {
-    use crate::error_reasons::fs_safety as reasons;
     let disk = Disk::process();
     let reading = disk.uncached_blocking(root);
     let (code, problem) = match reading.kind() {
         Some(EntryKind::Directory) => match disk.has_entries_blocking(root) {
             Ok(true) => return Ok(()),
-            Ok(false) => (reasons::CONFIGURED_MEDIA_ROOT_EMPTY, "is empty".to_string()),
+            Ok(false) => (
+                FsSafetyReason::ConfiguredMediaRootEmpty,
+                "is empty".to_string(),
+            ),
             Err(error) => (
-                reasons::CONFIGURED_MEDIA_ROOT_UNREADABLE,
+                FsSafetyReason::ConfiguredMediaRootUnreadable,
                 format!("is unreadable: {}", error.words()),
             ),
         },
         Some(EntryKind::Symlink) => (
-            reasons::CONFIGURED_MEDIA_ROOT_SYMLINK,
+            FsSafetyReason::ConfiguredMediaRootSymlink,
             "is a symlink".into(),
         ),
         Some(_) => (
-            reasons::CONFIGURED_MEDIA_ROOT_NOT_DIRECTORY,
+            FsSafetyReason::ConfiguredMediaRootNotDirectory,
             "is not a directory".into(),
         ),
         None => (
-            reasons::CONFIGURED_MEDIA_ROOT_UNAVAILABLE,
+            FsSafetyReason::ConfiguredMediaRootUnavailable,
             format!("is unavailable: {}", reading.describe_absence()),
         ),
     };
@@ -183,7 +203,6 @@ mod tests {
 
     #[test]
     fn root_availability_names_why_a_root_is_unusable() {
-        use crate::error_reasons::fs_safety as reasons;
         let tempdir = tempfile::tempdir().expect("create temp dir");
         let missing = tempdir.path().join("gone");
         let file = tempdir.path().join("plain-file");
@@ -191,14 +210,16 @@ mod tests {
         assert_eq!(
             ensure_root_available(&missing)
                 .expect_err("missing root")
-                .validation_reason(),
-            Some(reasons::CONFIGURED_MEDIA_ROOT_UNAVAILABLE)
+                .validation_reason()
+                .and_then(FsSafetyReason::parse),
+            Some(FsSafetyReason::ConfiguredMediaRootUnavailable)
         );
         assert_eq!(
             ensure_root_available(&file)
                 .expect_err("file root")
-                .validation_reason(),
-            Some(reasons::CONFIGURED_MEDIA_ROOT_NOT_DIRECTORY)
+                .validation_reason()
+                .and_then(FsSafetyReason::parse),
+            Some(FsSafetyReason::ConfiguredMediaRootNotDirectory)
         );
         #[cfg(unix)]
         {
@@ -207,8 +228,9 @@ mod tests {
             assert_eq!(
                 ensure_root_available(&link)
                     .expect_err("linked root")
-                    .validation_reason(),
-                Some(reasons::CONFIGURED_MEDIA_ROOT_SYMLINK)
+                    .validation_reason()
+                    .and_then(FsSafetyReason::parse),
+                Some(FsSafetyReason::ConfiguredMediaRootSymlink)
             );
         }
     }

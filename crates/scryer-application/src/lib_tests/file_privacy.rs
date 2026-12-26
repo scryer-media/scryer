@@ -9,7 +9,6 @@
 
 use super::*;
 
-use crate::error_reasons;
 use scryer_domain::{AppPermissionMask, LibraryPermissionMask};
 
 const MOVIE_FILE_NAME: &str = "Lumen.Drift.2001.1080p.mkv";
@@ -104,7 +103,12 @@ fn mixed_actor(movie_library_id: &str, series_library_id: &str) -> User {
     )
 }
 
-fn assert_refused_with(result: AppResult<impl std::fmt::Debug>, reason: &str, what: &str) {
+fn assert_refused_with(
+    result: AppResult<impl std::fmt::Debug>,
+    reason: impl crate::reason_codes::IntoReasonCode,
+    what: &str,
+) {
+    let reason = reason.into_reason_code();
     match result {
         Err(AppError::UnauthorizedReason { reason: actual, .. }) => {
             assert_eq!(actual, reason, "{what}: wrong refusal reason");
@@ -562,7 +566,7 @@ async fn privileged_root_queries_refuse_viewers_with_library_access_denied() {
     let fixture = seed_fixture().await;
     let viewer = viewer_for(&fixture.movie_library_id);
     let title_id = fixture.movie_title.id.as_str();
-    let denied = error_reasons::authorization::LIBRARY_ACCESS_DENIED;
+    let denied = crate::AuthorizationReason::LibraryAccessDenied;
     let app = &fixture.app;
 
     assert_refused_with(
@@ -639,7 +643,7 @@ async fn privileged_root_queries_refuse_viewers_with_library_access_denied() {
         "download queue for title",
     );
 
-    let queue_denied = crate::IntegrationReason::LibraryAccessDenied.code();
+    let queue_denied = crate::IntegrationReason::LibraryAccessDenied;
     assert_refused_with(
         app.list_download_queue(&viewer, true, false, true, DownloadActivityFilter::All)
             .await,

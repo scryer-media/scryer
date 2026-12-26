@@ -70,7 +70,7 @@ async fn media_issue_graphql_permissions_and_stale_identity() {
         serde_json::to_value(execute(queue, queue_variables, requester.clone()).await).unwrap();
     assert_eq!(
         refused["errors"][0]["extensions"]["reason"],
-        scryer_application::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
+        scryer_application::AuthorizationReason::LibraryAccessDenied.code(),
         "{refused}"
     );
 

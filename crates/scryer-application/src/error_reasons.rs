@@ -2,48 +2,50 @@
 
 pub mod metadata_gateway {
     /// The system clock is outside the metadata gateway's request-signing window.
-    pub const CLOCK_SKEW: &str = "METADATA_GATEWAY_CLOCK_SKEW";
+    pub const CLOCK_SKEW: &str = crate::MetadataGatewayReason::ClockSkew.code();
     /// The gateway refused the request because every slot for that work is
     /// busy; it is transient and carries a retry hint when the gateway sends one.
-    pub const QUEUE_FULL: &str = "METADATA_GATEWAY_QUEUE_FULL";
+    pub const QUEUE_FULL: &str = crate::MetadataGatewayReason::QueueFull.code();
     pub const ALL: &[&str] = &[CLOCK_SKEW, QUEUE_FULL];
 }
 
 pub mod indexer_clients {
     /// Client management requires an authenticated interactive session.
-    pub const INTERACTIVE_SESSION_REQUIRED: &str = "INDEXER_CLIENTS_INTERACTIVE_SESSION_REQUIRED";
+    pub const INTERACTIVE_SESSION_REQUIRED: &str =
+        crate::IndexerClientReason::InteractiveSessionRequired.code();
     /// The acting user does not hold every application permission.
-    pub const ALL_PERMISSIONS_REQUIRED: &str = "INDEXER_CLIENTS_ALL_PERMISSIONS_REQUIRED";
+    pub const ALL_PERMISSIONS_REQUIRED: &str =
+        crate::IndexerClientReason::AllPermissionsRequired.code();
     /// A client whose key was revoked cannot be enabled until a key is rotated in.
-    pub const ENABLE_REQUIRES_KEY: &str = "INDEXER_CLIENTS_ENABLE_REQUIRES_KEY";
+    pub const ENABLE_REQUIRES_KEY: &str = crate::IndexerClientReason::EnableRequiresKey.code();
     /// The submitted client key is malformed or does not verify.
-    pub const KEY_INVALID: &str = "INDEXER_CLIENTS_KEY_INVALID";
+    pub const KEY_INVALID: &str = crate::IndexerClientReason::KeyInvalid.code();
     /// The client repository is unavailable in this runtime.
-    pub const UNAVAILABLE: &str = "INDEXER_CLIENTS_UNAVAILABLE";
+    pub const UNAVAILABLE: &str = crate::IndexerClientReason::Unavailable.code();
     /// A management target no longer exists.
-    pub const NOT_FOUND: &str = "INDEXER_CLIENTS_NOT_FOUND";
+    pub const NOT_FOUND: &str = crate::IndexerClientReason::NotFound.code();
     /// A concurrent management mutation changed the expected revision.
-    pub const CONFIGURATION_CHANGED: &str = "INDEXER_CLIENTS_CONFIGURATION_CHANGED";
+    pub const CONFIGURATION_CHANGED: &str = crate::IndexerClientReason::ConfigurationChanged.code();
     /// A label is empty, too long, or contains a control character.
-    pub const NAME_INVALID: &str = "INDEXER_CLIENTS_NAME_INVALID";
+    pub const NAME_INVALID: &str = crate::IndexerClientReason::NameInvalid.code();
     /// A grant is duplicated, missing, targets a manager, or has an invalid category.
-    pub const GRANT_INVALID: &str = "INDEXER_CLIENTS_GRANT_INVALID";
+    pub const GRANT_INVALID: &str = crate::IndexerClientReason::GrantInvalid.code();
     /// The persistent revision counter cannot advance further.
-    pub const REVISION_EXHAUSTED: &str = "INDEXER_CLIENTS_REVISION_EXHAUSTED";
+    pub const REVISION_EXHAUSTED: &str = crate::IndexerClientReason::RevisionExhausted.code();
     /// This client is not granted the requested compatibility protocol.
-    pub const PROTOCOL_FORBIDDEN: &str = "INDEXER_CLIENTS_PROTOCOL_FORBIDDEN";
+    pub const PROTOCOL_FORBIDDEN: &str = crate::IndexerClientReason::ProtocolForbidden.code();
     /// No granted source can honor the complete operation and parameter set.
-    pub const SEARCH_UNSUPPORTED: &str = "INDEXER_CLIENTS_SEARCH_UNSUPPORTED";
+    pub const SEARCH_UNSUPPORTED: &str = crate::IndexerClientReason::SearchUnsupported.code();
     /// A compatibility request contains a non-numeric category identifier.
-    pub const CATEGORY_INVALID: &str = "INDEXER_CLIENTS_CATEGORY_INVALID";
+    pub const CATEGORY_INVALID: &str = crate::IndexerClientReason::CategoryInvalid.code();
     /// Source configuration changed while a page was being produced.
-    pub const SOURCE_CHANGED: &str = "INDEXER_CLIENTS_SOURCE_CHANGED";
+    pub const SOURCE_CHANGED: &str = crate::IndexerClientReason::SourceChanged.code();
     /// Compatibility parameters cannot be parsed without changing their meaning.
-    pub const REQUEST_INVALID: &str = "INDEXER_CLIENTS_REQUEST_INVALID";
+    pub const REQUEST_INVALID: &str = crate::IndexerClientReason::RequestInvalid.code();
     /// More than one credential transport supplied different key values.
-    pub const CREDENTIALS_AMBIGUOUS: &str = "INDEXER_CLIENTS_CREDENTIALS_AMBIGUOUS";
+    pub const CREDENTIALS_AMBIGUOUS: &str = crate::IndexerClientReason::CredentialsAmbiguous.code();
     /// The retrieval reference is malformed, unauthenticated or no longer authorized.
-    pub const REFERENCE_INVALID: &str = "INDEXER_CLIENTS_REFERENCE_INVALID";
+    pub const REFERENCE_INVALID: &str = crate::IndexerClientReason::ReferenceInvalid.code();
     pub const ALL: &[&str] = &[
         INTERACTIVE_SESSION_REQUIRED,
         ALL_PERMISSIONS_REQUIRED,
@@ -82,26 +84,27 @@ pub mod indexer_clients {
 
 pub mod raw_search {
     /// Retaining the complete source page would exceed the shared byte budget.
-    pub const RETAINED_STATE_FULL: &str = "RAW_SEARCH_RETAINED_STATE_FULL";
+    pub const RETAINED_STATE_FULL: &str = crate::RawSearchReason::RetainedStateFull.code();
     /// The source returned a continuation already consumed by this generation.
-    pub const CURSOR_REPEATED: &str = "RAW_SEARCH_CURSOR_REPEATED";
+    pub const CURSOR_REPEATED: &str = crate::RawSearchReason::CursorRepeated.code();
     /// The source continuation is empty or exceeds the existing cursor byte bound.
-    pub const CURSOR_INVALID: &str = "RAW_SEARCH_CURSOR_INVALID";
+    pub const CURSOR_INVALID: &str = crate::RawSearchReason::CursorInvalid.code();
     /// A requested offset cannot be represented by this server.
-    pub const OFFSET_INVALID: &str = "RAW_SEARCH_OFFSET_INVALID";
+    pub const OFFSET_INVALID: &str = crate::RawSearchReason::OffsetInvalid.code();
     /// The owner explicitly cancelled this generation.
-    pub const CANCELLED: &str = "RAW_SEARCH_CANCELLED";
+    pub const CANCELLED: &str = crate::RawSearchReason::Cancelled.code();
     /// The requested earlier page must be rebuilt from upstream sources.
-    pub const HISTORY_EXPIRED: &str = "RAW_SEARCH_HISTORY_EXPIRED";
+    pub const HISTORY_EXPIRED: &str = crate::RawSearchReason::HistoryExpired.code();
     /// Every eligible source is currently limited by its existing quota rules.
-    pub const ALL_SOURCES_LIMITED: &str = "RAW_SEARCH_ALL_SOURCES_LIMITED";
+    pub const ALL_SOURCES_LIMITED: &str = crate::RawSearchReason::AllSourcesLimited.code();
     /// No eligible source produced a successful response.
-    pub const NO_SOURCE_SUCCEEDED: &str = "RAW_SEARCH_NO_SOURCE_SUCCEEDED";
+    pub const NO_SOURCE_SUCCEEDED: &str = crate::RawSearchReason::NoSourceSucceeded.code();
     /// The raw search coordinator could not complete the page.
-    pub const SEARCH_FAILED: &str = "RAW_SEARCH_FAILED";
+    pub const SEARCH_FAILED: &str = crate::RawSearchReason::SearchFailed.code();
     /// A plugin search asked for recent paging and an RSS catch-up marker at
     /// once; the host refuses it before the plugin runs.
-    pub const RECENT_PAGING_WITH_RSS_CATCH_UP: &str = "RAW_SEARCH_RECENT_PAGING_WITH_RSS_CATCH_UP";
+    pub const RECENT_PAGING_WITH_RSS_CATCH_UP: &str =
+        crate::RawSearchReason::RecentPagingWithRssCatchUp.code();
     pub const ALL: &[&str] = &[
         RETAINED_STATE_FULL,
         CURSOR_REPEATED,
@@ -630,37 +633,44 @@ pub mod library {
 
 pub mod external_import {
     /// The import session no longer exists. Connect again.
-    pub const SESSION_GONE: &str = "EXTERNAL_IMPORT_SESSION_GONE";
+    pub const SESSION_GONE: &str = crate::ExternalImportReason::SessionGone.code();
     /// Could not determine the version of the external application.
-    pub const COULD_NOT_DETERMINE_VERSION: &str = "EXTERNAL_IMPORT_COULD_NOT_DETERMINE_VERSION";
+    pub const COULD_NOT_DETERMINE_VERSION: &str =
+        crate::ExternalImportReason::CouldNotDetermineVersion.code();
     /// This version of the external application is not supported; a newer major version is required.
     pub const VERSION_EXPECTED_MAJOR_NEWER_UNSUPPORTED: &str =
-        "EXTERNAL_IMPORT_VERSION_EXPECTED_MAJOR_NEWER_UNSUPPORTED";
+        crate::ExternalImportReason::VersionExpectedMajorNewerUnsupported.code();
     /// The external application did not report an API version.
-    pub const DID_NOT_REPORT_API_VERSION: &str = "EXTERNAL_IMPORT_DID_NOT_REPORT_API_VERSION";
+    pub const DID_NOT_REPORT_API_VERSION: &str =
+        crate::ExternalImportReason::DidNotReportApiVersion.code();
     /// The external application's API version is not supported.
     pub const API_VERSION_EXPECTED_ONE_UNSUPPORTED: &str =
-        "EXTERNAL_IMPORT_API_VERSION_EXPECTED_ONE_UNSUPPORTED";
+        crate::ExternalImportReason::ApiVersionExpectedOneUnsupported.code();
     /// The source URL must not include a query string or fragment.
-    pub const SOURCE_URL_QUERY_OR_FRAGMENT: &str = "EXTERNAL_IMPORT_SOURCE_URL_QUERY_OR_FRAGMENT";
+    pub const SOURCE_URL_QUERY_OR_FRAGMENT: &str =
+        crate::ExternalImportReason::SourceUrlQueryOrFragment.code();
     /// The source URL has an invalid host.
-    pub const INVALID_HOST: &str = "EXTERNAL_IMPORT_INVALID_HOST";
+    pub const INVALID_HOST: &str = crate::ExternalImportReason::InvalidHost.code();
     /// The source URL belongs to a different application.
-    pub const SOURCE_APPLICATION_MISMATCH: &str = "EXTERNAL_IMPORT_SOURCE_APPLICATION_MISMATCH";
+    pub const SOURCE_APPLICATION_MISMATCH: &str =
+        crate::ExternalImportReason::SourceApplicationMismatch.code();
     /// The source URL is invalid.
-    pub const SOURCE_URL_INVALID: &str = "EXTERNAL_IMPORT_SOURCE_URL_INVALID";
+    pub const SOURCE_URL_INVALID: &str = crate::ExternalImportReason::SourceUrlInvalid.code();
     /// The source could not be reached: refused, timed out, or the name did not resolve.
-    pub const SOURCE_UNREACHABLE: &str = "EXTERNAL_IMPORT_SOURCE_UNREACHABLE";
+    pub const SOURCE_UNREACHABLE: &str = crate::ExternalImportReason::SourceUnreachable.code();
     /// The source rejected the supplied API key.
-    pub const SOURCE_UNAUTHORIZED: &str = "EXTERNAL_IMPORT_SOURCE_UNAUTHORIZED";
+    pub const SOURCE_UNAUTHORIZED: &str = crate::ExternalImportReason::SourceUnauthorized.code();
     /// The source kept answering that requests were rate limited.
-    pub const SOURCE_RATE_LIMITED: &str = "EXTERNAL_IMPORT_SOURCE_RATE_LIMITED";
+    pub const SOURCE_RATE_LIMITED: &str = crate::ExternalImportReason::SourceRateLimited.code();
     /// The source has no such endpoint, usually because its version predates it.
-    pub const SOURCE_ENDPOINT_MISSING: &str = "EXTERNAL_IMPORT_SOURCE_ENDPOINT_MISSING";
+    pub const SOURCE_ENDPOINT_MISSING: &str =
+        crate::ExternalImportReason::SourceEndpointMissing.code();
     /// The source answered with an error status, a body that is not JSON, or JSON of the wrong shape.
-    pub const SOURCE_UNEXPECTED_RESPONSE: &str = "EXTERNAL_IMPORT_SOURCE_UNEXPECTED_RESPONSE";
+    pub const SOURCE_UNEXPECTED_RESPONSE: &str =
+        crate::ExternalImportReason::SourceUnexpectedResponse.code();
     /// The source's response exceeded the size Scryer reads from it.
-    pub const SOURCE_RESPONSE_TOO_LARGE: &str = "EXTERNAL_IMPORT_SOURCE_RESPONSE_TOO_LARGE";
+    pub const SOURCE_RESPONSE_TOO_LARGE: &str =
+        crate::ExternalImportReason::SourceResponseTooLarge.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         SOURCE_UNREACHABLE,
@@ -2624,17 +2634,17 @@ pub mod acquisition {
 /// Refusals of an operator's "queue now" on a saved standby candidate.
 pub mod standby {
     /// The saved candidate no longer exists.
-    pub const NOT_FOUND: &str = "STANDBY_NOT_FOUND";
+    pub const NOT_FOUND: &str = crate::StandbyReason::NotFound.code();
     /// Another workflow owns or has retired this candidate.
-    pub const NOT_AVAILABLE: &str = "STANDBY_NOT_AVAILABLE";
+    pub const NOT_AVAILABLE: &str = crate::StandbyReason::NotAvailable.code();
     /// Current coverage cannot safely identify what to queue.
-    pub const NOT_QUEUEABLE: &str = "STANDBY_NOT_QUEUEABLE";
+    pub const NOT_QUEUEABLE: &str = crate::StandbyReason::NotQueueable.code();
     /// The release is on this title's blocklist.
-    pub const RELEASE_BLOCKLISTED: &str = "STANDBY_RELEASE_BLOCKLISTED";
+    pub const RELEASE_BLOCKLISTED: &str = crate::StandbyReason::ReleaseBlocklisted.code();
     /// The same release is already active in a download client.
-    pub const ALREADY_ACTIVE: &str = "STANDBY_ALREADY_ACTIVE";
+    pub const ALREADY_ACTIVE: &str = crate::StandbyReason::AlreadyActive.code();
     /// An operator search or another queue action holds this title; try again once it finishes.
-    pub const TITLE_BUSY: &str = "STANDBY_TITLE_BUSY";
+    pub const TITLE_BUSY: &str = crate::StandbyReason::TitleBusy.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         NOT_FOUND,
@@ -3710,29 +3720,33 @@ pub mod plugins {
 
 pub mod ports {
     /// Multiple titles found for slug lookup.
-    pub const MULTIPLE_TITLES_FOUND_SLUG_LOOKUP: &str = "PORTS_MULTIPLE_TITLES_FOUND_SLUG_LOOKUP";
+    pub const MULTIPLE_TITLES_FOUND_SLUG_LOOKUP: &str =
+        crate::PortReason::MultipleTitlesFoundSlugLookup.code();
     /// Cached JPEG encoding is unavailable.
-    pub const CACHED_JPEG_ENCODING_UNAVAILABLE: &str = "PORTS_CACHED_JPEG_ENCODING_UNAVAILABLE";
+    pub const CACHED_JPEG_ENCODING_UNAVAILABLE: &str =
+        crate::PortReason::CachedJpegEncodingUnavailable.code();
     /// Indexer configuration was not found.
-    pub const INDEXER_CONFIGURATION_NOT_FOUND: &str = "PORTS_INDEXER_CONFIGURATION_NOT_FOUND";
+    pub const INDEXER_CONFIGURATION_NOT_FOUND: &str =
+        crate::PortReason::IndexerConfigurationNotFound.code();
     /// Indexer settings changed during validation; reload and try again.
     pub const INDEXER_SETTINGS_CHANGED_DURING_VALIDATION: &str =
-        "PORTS_INDEXER_SETTINGS_CHANGED_DURING_VALIDATION";
+        crate::PortReason::IndexerSettingsChangedDuringValidation.code();
     /// Structural diagnostics are unsupported by this analyzer.
     pub const STRUCTURAL_DIAGNOSTICS_UNSUPPORTED_ANALYZER: &str =
-        "PORTS_STRUCTURAL_DIAGNOSTICS_UNSUPPORTED_ANALYZER";
+        crate::PortReason::StructuralDiagnosticsUnsupportedAnalyzer.code();
     /// Disc title selection is unsupported by this analyzer.
     pub const DISC_TITLE_SELECTION_UNSUPPORTED_ANALYZER: &str =
-        "PORTS_DISC_TITLE_SELECTION_UNSUPPORTED_ANALYZER";
+        crate::PortReason::DiscTitleSelectionUnsupportedAnalyzer.code();
     /// Select a download client.
-    pub const SELECT_DOWNLOAD_CLIENT: &str = "PORTS_SELECT_DOWNLOAD_CLIENT";
+    pub const SELECT_DOWNLOAD_CLIENT: &str = crate::PortReason::SelectDownloadClient.code();
     /// Category must be at most 255 bytes without control characters.
-    pub const CATEGORY_OUT_OF_RANGE: &str = "PORTS_CATEGORY_OUT_OF_RANGE";
+    pub const CATEGORY_OUT_OF_RANGE: &str = crate::PortReason::CategoryOutOfRange.code();
     /// Client routing discovery is unsupported.
     pub const CLIENT_ROUTING_DISCOVERY_UNSUPPORTED: &str =
-        "PORTS_CLIENT_ROUTING_DISCOVERY_UNSUPPORTED";
+        crate::PortReason::ClientRoutingDiscoveryUnsupported.code();
     /// Artifact download is not supported by this client.
-    pub const ARTIFACT_DOWNLOAD_UNSUPPORTED: &str = "PORTS_ARTIFACT_DOWNLOAD_UNSUPPORTED";
+    pub const ARTIFACT_DOWNLOAD_UNSUPPORTED: &str =
+        crate::PortReason::ArtifactDownloadUnsupported.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         MULTIPLE_TITLES_FOUND_SLUG_LOOKUP,
@@ -3818,7 +3832,7 @@ pub mod folder_ownership {
 
 pub mod indexer_category {
     /// The indexer category does not match the release subject.
-    pub const MISMATCH: &str = "INDEXER_CATEGORY_MISMATCH";
+    pub const MISMATCH: &str = crate::IndexerCategoryReason::Mismatch.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[MISMATCH];
 }
@@ -3826,31 +3840,34 @@ pub mod indexer_category {
 pub mod download_client_path_mappings {
     /// Each remote path mapping line must use the REMOTE => LOCAL format.
     pub const REMOTE_PATH_MAPPINGS_LINE_INVALID: &str =
-        "DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_INVALID";
+        crate::DownloadPathMappingReason::RemotePathMappingsLineInvalid.code();
     /// A remote path mapping line is missing its local path.
     pub const REMOTE_PATH_MAPPINGS_LINE_REQUIRES_LOCAL_PATH: &str =
-        "DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_REQUIRES_LOCAL_PATH";
+        crate::DownloadPathMappingReason::RemotePathMappingsLineRequiresLocalPath.code();
     /// A remote path mapping's local path must be absolute.
     pub const REMOTE_PATH_MAPPINGS_LINE_LOCAL_PATH_INVALID: &str =
-        "DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_LOCAL_PATH_INVALID";
+        crate::DownloadPathMappingReason::RemotePathMappingsLineLocalPathInvalid.code();
     /// A remote path mapping line repeats a remote path that is already mapped.
     pub const REMOTE_PATH_MAPPINGS_LINE_DUPLICATES_EXISTING_REMOTE_PATH_ROOT: &str =
-        "DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_DUPLICATES_EXISTING_REMOTE_PATH_ROOT";
+        crate::DownloadPathMappingReason::RemotePathMappingsLineDuplicatesExistingRemotePathRoot
+            .code();
     /// Invalid download client config JSON.
     pub const DOWNLOAD_CLIENT_CONFIG_JSON_INVALID: &str =
-        "DOWNLOAD_PATH_MAPPING_DOWNLOAD_CLIENT_CONFIG_JSON_INVALID";
+        crate::DownloadPathMappingReason::DownloadClientConfigJsonInvalid.code();
     /// Remote_path_mappings must be a string.
     pub const REMOTE_PATH_MAPPINGS_INVALID: &str =
-        "DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_INVALID";
+        crate::DownloadPathMappingReason::RemotePathMappingsInvalid.code();
     /// A remote path mapping line is missing its remote path.
     pub const REMOTE_PATH_MAPPINGS_LINE_REQUIRES_REMOTE_PATH: &str =
-        "DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_REQUIRES_REMOTE_PATH";
+        crate::DownloadPathMappingReason::RemotePathMappingsLineRequiresRemotePath.code();
     /// A remote path mapping's remote path cannot start with whitespace.
     pub const REMOTE_PATH_MAPPINGS_LINE_REMOTE_PATH_CANNOT_START_WHITESPACE: &str =
-        "DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_REMOTE_PATH_CANNOT_START_WHITESPACE";
+        crate::DownloadPathMappingReason::RemotePathMappingsLineRemotePathCannotStartWhitespace
+            .code();
     /// A remote path mapping's remote path cannot end with whitespace.
     pub const REMOTE_PATH_MAPPINGS_LINE_REMOTE_PATH_CANNOT_END_WHITESPACE: &str =
-        "DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_REMOTE_PATH_CANNOT_END_WHITESPACE";
+        crate::DownloadPathMappingReason::RemotePathMappingsLineRemotePathCannotEndWhitespace
+            .code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         REMOTE_PATH_MAPPINGS_LINE_INVALID,
@@ -4050,16 +4067,19 @@ pub mod api_keys {
 pub mod fs_safety {
     /// A configured media root is unavailable.
     pub const CONFIGURED_MEDIA_ROOT_UNAVAILABLE: &str =
-        "FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNAVAILABLE";
+        crate::FsSafetyReason::ConfiguredMediaRootUnavailable.code();
     /// A configured media root is a symlink.
-    pub const CONFIGURED_MEDIA_ROOT_SYMLINK: &str = "FS_SAFETY_CONFIGURED_MEDIA_ROOT_SYMLINK";
+    pub const CONFIGURED_MEDIA_ROOT_SYMLINK: &str =
+        crate::FsSafetyReason::ConfiguredMediaRootSymlink.code();
     /// A configured media root is not a directory.
     pub const CONFIGURED_MEDIA_ROOT_NOT_DIRECTORY: &str =
-        "FS_SAFETY_CONFIGURED_MEDIA_ROOT_NOT_DIRECTORY";
+        crate::FsSafetyReason::ConfiguredMediaRootNotDirectory.code();
     /// A configured media root is unreadable.
-    pub const CONFIGURED_MEDIA_ROOT_UNREADABLE: &str = "FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE";
+    pub const CONFIGURED_MEDIA_ROOT_UNREADABLE: &str =
+        crate::FsSafetyReason::ConfiguredMediaRootUnreadable.code();
     /// A configured media root is empty.
-    pub const CONFIGURED_MEDIA_ROOT_EMPTY: &str = "FS_SAFETY_CONFIGURED_MEDIA_ROOT_EMPTY";
+    pub const CONFIGURED_MEDIA_ROOT_EMPTY: &str =
+        crate::FsSafetyReason::ConfiguredMediaRootEmpty.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         CONFIGURED_MEDIA_ROOT_UNAVAILABLE,
@@ -4075,42 +4095,43 @@ pub mod fs_safety {
 /// raw OS error text.
 pub mod folder_create {
     /// No name was given, or only spaces.
-    pub const NAME_REQUIRED: &str = "FOLDER_CREATE_NAME_REQUIRED";
+    pub const NAME_REQUIRED: &str = crate::FolderCreateReason::NameRequired.code();
     /// The name is `.`, `..` or a device name Windows reserves (CON, NUL, COM1 and the like).
-    pub const NAME_RESERVED: &str = "FOLDER_CREATE_NAME_RESERVED";
+    pub const NAME_RESERVED: &str = crate::FolderCreateReason::NameReserved.code();
     /// The name holds a path separator, a character Windows, SMB or FAT/exFAT
     /// drives reject, or a control character.
-    pub const NAME_INVALID_CHARACTERS: &str = "FOLDER_CREATE_NAME_INVALID_CHARACTERS";
+    pub const NAME_INVALID_CHARACTERS: &str =
+        crate::FolderCreateReason::NameInvalidCharacters.code();
     /// The name ends with a dot, which Windows and SMB shares silently drop.
-    pub const NAME_TRAILING_DOT: &str = "FOLDER_CREATE_NAME_TRAILING_DOT";
+    pub const NAME_TRAILING_DOT: &str = crate::FolderCreateReason::NameTrailingDot.code();
     /// The name starts with a dot, so the folder would be hidden from the picker.
-    pub const NAME_HIDDEN: &str = "FOLDER_CREATE_NAME_HIDDEN";
+    pub const NAME_HIDDEN: &str = crate::FolderCreateReason::NameHidden.code();
     /// The name, or the path it makes, is longer than the drive allows.
-    pub const NAME_TOO_LONG: &str = "FOLDER_CREATE_NAME_TOO_LONG";
+    pub const NAME_TOO_LONG: &str = crate::FolderCreateReason::NameTooLong.code();
     /// The drive's file system refused the name for its own rules.
-    pub const NAME_NOT_ALLOWED: &str = "FOLDER_CREATE_NAME_NOT_ALLOWED";
+    pub const NAME_NOT_ALLOWED: &str = crate::FolderCreateReason::NameNotAllowed.code();
     /// The folder to create in is not an absolute path.
-    pub const PARENT_NOT_ABSOLUTE: &str = "FOLDER_CREATE_PARENT_NOT_ABSOLUTE";
+    pub const PARENT_NOT_ABSOLUTE: &str = crate::FolderCreateReason::ParentNotAbsolute.code();
     /// The folder to create in no longer exists or cannot be reached.
-    pub const PARENT_MISSING: &str = "FOLDER_CREATE_PARENT_MISSING";
+    pub const PARENT_MISSING: &str = crate::FolderCreateReason::ParentMissing.code();
     /// The path to create in is a file, not a folder.
-    pub const PARENT_NOT_DIRECTORY: &str = "FOLDER_CREATE_PARENT_NOT_DIRECTORY";
+    pub const PARENT_NOT_DIRECTORY: &str = crate::FolderCreateReason::ParentNotDirectory.code();
     /// A file or folder with that name is already there.
-    pub const ALREADY_EXISTS: &str = "FOLDER_CREATE_ALREADY_EXISTS";
+    pub const ALREADY_EXISTS: &str = crate::FolderCreateReason::AlreadyExists.code();
     /// The user Scryer runs as may not write in that folder.
-    pub const PERMISSION_DENIED: &str = "FOLDER_CREATE_PERMISSION_DENIED";
+    pub const PERMISSION_DENIED: &str = crate::FolderCreateReason::PermissionDenied.code();
     /// The drive or mount is read-only.
-    pub const READ_ONLY: &str = "FOLDER_CREATE_READ_ONLY";
+    pub const READ_ONLY: &str = crate::FolderCreateReason::ReadOnly.code();
     /// The drive is full, or a storage quota is used up.
-    pub const DISK_FULL: &str = "FOLDER_CREATE_DISK_FULL";
+    pub const DISK_FULL: &str = crate::FolderCreateReason::DiskFull.code();
     /// The folder already holds as many subfolders as its file system allows.
-    pub const FOLDER_FULL: &str = "FOLDER_CREATE_FOLDER_FULL";
+    pub const FOLDER_FULL: &str = crate::FolderCreateReason::FolderFull.code();
     /// The location does not support creating folders.
-    pub const NOT_SUPPORTED: &str = "FOLDER_CREATE_NOT_SUPPORTED";
+    pub const NOT_SUPPORTED: &str = crate::FolderCreateReason::NotSupported.code();
     /// The drive or network share is disconnected, not responding or failing.
-    pub const DRIVE_UNAVAILABLE: &str = "FOLDER_CREATE_DRIVE_UNAVAILABLE";
+    pub const DRIVE_UNAVAILABLE: &str = crate::FolderCreateReason::DriveUnavailable.code();
     /// The folder could not be created for a reason none of the others name.
-    pub const FAILED: &str = "FOLDER_CREATE_FAILED";
+    pub const FAILED: &str = crate::FolderCreateReason::Failed.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         NAME_REQUIRED,
@@ -4153,16 +4174,17 @@ pub mod folder_create {
 
 pub mod authorization {
     /// You do not have permission to perform this action.
-    pub const ACTION_PERMISSION_DENIED: &str = "AUTHORIZATION_ACTION_PERMISSION_DENIED";
+    pub const ACTION_PERMISSION_DENIED: &str =
+        crate::AuthorizationReason::ActionPermissionDenied.code();
     /// You do not have access to this library.
-    pub const LIBRARY_ACCESS_DENIED: &str = "AUTHORIZATION_LIBRARY_ACCESS_DENIED";
+    pub const LIBRARY_ACCESS_DENIED: &str = crate::AuthorizationReason::LibraryAccessDenied.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[ACTION_PERMISSION_DENIED, LIBRARY_ACCESS_DENIED];
 }
 
 pub mod download_client_config {
     /// Invalid download client config JSON.
-    pub const JSON_INVALID: &str = "DOWNLOAD_CLIENT_CONFIG_JSON_INVALID";
+    pub const JSON_INVALID: &str = crate::DownloadClientConfigReason::JsonInvalid.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[JSON_INVALID];
 }
@@ -4737,29 +4759,31 @@ pub mod request_rules {
 pub mod quality {
     /// Score refresh user no longer exists.
     pub const SCORE_REFRESH_USER_NO_LONGER_EXISTS: &str =
-        "QUALITY_SCORE_REFRESH_USER_NO_LONGER_EXISTS";
+        crate::QualityReason::ScoreRefreshUserNoLongerExists.code();
     /// Media file was not found.
-    pub const MEDIA_FILE_NOT_FOUND: &str = "QUALITY_MEDIA_FILE_NOT_FOUND";
+    pub const MEDIA_FILE_NOT_FOUND: &str = crate::QualityReason::MediaFileNotFound.code();
     /// Media title was not found.
-    pub const MEDIA_TITLE_NOT_FOUND: &str = "QUALITY_MEDIA_TITLE_NOT_FOUND";
+    pub const MEDIA_TITLE_NOT_FOUND: &str = crate::QualityReason::MediaTitleNotFound.code();
     /// File score evaluation failed; previous evaluation retained.
-    pub const FILE_SCORE_EVALUATION_FAILED: &str = "QUALITY_FILE_SCORE_EVALUATION_FAILED";
+    pub const FILE_SCORE_EVALUATION_FAILED: &str =
+        crate::QualityReason::FileScoreEvaluationFailed.code();
     /// File scoring inputs changed; refresh again.
-    pub const FILE_SCORING_INPUTS_CHANGED: &str = "QUALITY_FILE_SCORING_INPUTS_CHANGED";
+    pub const FILE_SCORING_INPUTS_CHANGED: &str =
+        crate::QualityReason::FileScoringInputsChanged.code();
     /// Select between 1 and 1000 files, seasons, or titles.
     pub const SELECT_BETWEEN_1_1000_FILES_SEASONS_TITLES: &str =
-        "QUALITY_SELECT_BETWEEN_1_1000_FILES_SEASONS_TITLES";
+        crate::QualityReason::SelectBetween11000FilesSeasonsTitles.code();
     /// Selected file was not found.
-    pub const FILE_NOT_FOUND: &str = "QUALITY_FILE_NOT_FOUND";
+    pub const FILE_NOT_FOUND: &str = crate::QualityReason::FileNotFound.code();
     /// Selected season was not found.
-    pub const SEASON_NOT_FOUND: &str = "QUALITY_SEASON_NOT_FOUND";
+    pub const SEASON_NOT_FOUND: &str = crate::QualityReason::SeasonNotFound.code();
     /// Selected title was not found.
-    pub const TITLE_NOT_FOUND: &str = "QUALITY_TITLE_NOT_FOUND";
+    pub const TITLE_NOT_FOUND: &str = crate::QualityReason::TitleNotFound.code();
     /// Score refresh queue is full.
-    pub const SCORE_REFRESH_QUEUE_FULL: &str = "QUALITY_SCORE_REFRESH_QUEUE_FULL";
+    pub const SCORE_REFRESH_QUEUE_FULL: &str = crate::QualityReason::ScoreRefreshQueueFull.code();
     /// Score refresh belongs to another user.
     pub const SCORE_REFRESH_BELONGS_ANOTHER_USER: &str =
-        "QUALITY_SCORE_REFRESH_BELONGS_ANOTHER_USER";
+        crate::QualityReason::ScoreRefreshBelongsAnotherUser.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         SCORE_REFRESH_USER_NO_LONGER_EXISTS,
@@ -5039,9 +5063,9 @@ pub mod media_servers {
 
 pub mod indexer_caps {
     /// Capability discovery failed; the previous snapshot remains usable.
-    pub const REFRESH_FAILED: &str = "INDEXER_CAPS_REFRESH_FAILED";
+    pub const REFRESH_FAILED: &str = crate::IndexerCapsReason::RefreshFailed.code();
     /// Discovery did not provide a usable replacement for missing or stale caps.
-    pub const REFRESH_DEFERRED: &str = "INDEXER_CAPS_REFRESH_DEFERRED";
+    pub const REFRESH_DEFERRED: &str = crate::IndexerCapsReason::RefreshDeferred.code();
     /// Every reason owned by capability resolution.
     pub const ALL: &[&str] = &[REFRESH_FAILED, REFRESH_DEFERRED];
 
@@ -5067,10 +5091,10 @@ pub mod indexer_caps {
 pub mod indexer_query_budget {
     /// The indexer's next request slot lay beyond the longest wait an
     /// interactive search allows, so nothing was sent to it.
-    pub const NOT_SEARCHED: &str = "INDEXER_QUERY_BUDGET_NOT_SEARCHED";
+    pub const NOT_SEARCHED: &str = crate::IndexerQueryBudgetReason::NotSearched.code();
     /// Some of the indexer's requests were sent; the next slot for the rest
     /// lay beyond the longest wait an interactive search allows.
-    pub const PARTLY_SEARCHED: &str = "INDEXER_QUERY_BUDGET_PARTLY_SEARCHED";
+    pub const PARTLY_SEARCHED: &str = crate::IndexerQueryBudgetReason::PartlySearched.code();
     /// Every reason owned by interactive query-budget pacing.
     pub const ALL: &[&str] = &[NOT_SEARCHED, PARTLY_SEARCHED];
 
@@ -5094,13 +5118,16 @@ pub mod indexer_query_budget {
 
 pub mod indexer_monthly_quota {
     /// The configured local monthly request limit has been reached.
-    pub const REQUEST_LIMIT_REACHED: &str = "INDEXER_MONTHLY_QUOTA_REQUEST_LIMIT_REACHED";
+    pub const REQUEST_LIMIT_REACHED: &str =
+        crate::IndexerMonthlyQuotaReason::RequestLimitReached.code();
     /// The configured local monthly grab limit has been reached.
-    pub const GRAB_LIMIT_REACHED: &str = "INDEXER_MONTHLY_QUOTA_GRAB_LIMIT_REACHED";
+    pub const GRAB_LIMIT_REACHED: &str = crate::IndexerMonthlyQuotaReason::GrabLimitReached.code();
     /// Durable monthly usage could not be checked or recorded.
-    pub const ACCOUNTING_UNAVAILABLE: &str = "INDEXER_MONTHLY_QUOTA_ACCOUNTING_UNAVAILABLE";
+    pub const ACCOUNTING_UNAVAILABLE: &str =
+        crate::IndexerMonthlyQuotaReason::AccountingUnavailable.code();
     /// A configured monthly request or grab limit is outside the supported range.
-    pub const CONFIGURATION_INVALID: &str = "INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID";
+    pub const CONFIGURATION_INVALID: &str =
+        crate::IndexerMonthlyQuotaReason::ConfigurationInvalid.code();
     /// Every reason owned by local indexer monthly quota admission.
     pub const ALL: &[&str] = &[
         REQUEST_LIMIT_REACHED,
@@ -5131,14 +5158,17 @@ pub mod indexer_monthly_quota {
 /// monthly ones.
 pub mod indexer_daily_quota {
     /// The configured local daily request limit has been reached.
-    pub const REQUEST_LIMIT_REACHED: &str = "INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED";
+    pub const REQUEST_LIMIT_REACHED: &str =
+        crate::IndexerDailyQuotaReason::RequestLimitReached.code();
     /// The configured local daily grab limit has been reached.
-    pub const GRAB_LIMIT_REACHED: &str = "INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED";
+    pub const GRAB_LIMIT_REACHED: &str = crate::IndexerDailyQuotaReason::GrabLimitReached.code();
     /// Durable daily usage could not be checked or recorded for an indexer that
     /// has only daily limits.
-    pub const ACCOUNTING_UNAVAILABLE: &str = "INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE";
+    pub const ACCOUNTING_UNAVAILABLE: &str =
+        crate::IndexerDailyQuotaReason::AccountingUnavailable.code();
     /// A configured daily request or grab limit is outside the supported range.
-    pub const CONFIGURATION_INVALID: &str = "INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID";
+    pub const CONFIGURATION_INVALID: &str =
+        crate::IndexerDailyQuotaReason::ConfigurationInvalid.code();
     /// Every reason owned by local indexer daily quota admission.
     pub const ALL: &[&str] = &[
         REQUEST_LIMIT_REACHED,
@@ -5174,26 +5204,27 @@ pub mod indexer_daily_quota {
 /// Why a title search removed an indexer's releases before scoring them.
 pub mod release_search {
     /// No enabled download client accepts Usenet releases (NZB files or links).
-    pub const NO_USENET_CLIENT: &str = "RELEASE_SEARCH_NO_USENET_CLIENT";
+    pub const NO_USENET_CLIENT: &str = crate::ReleaseSearchReason::NoUsenetClient.code();
     /// No enabled download client accepts torrent releases (torrent files or magnets).
-    pub const NO_TORRENT_CLIENT: &str = "RELEASE_SEARCH_NO_TORRENT_CLIENT";
+    pub const NO_TORRENT_CLIENT: &str = crate::ReleaseSearchReason::NoTorrentClient.code();
     /// No enabled download client accepts direct HTTP downloads.
-    pub const NO_HTTP_CLIENT: &str = "RELEASE_SEARCH_NO_HTTP_CLIENT";
+    pub const NO_HTTP_CLIENT: &str = crate::ReleaseSearchReason::NoHttpClient.code();
     /// No loaded download client accepts Usenet releases, and an enabled
     /// client's plugin is blocked or uninstalled.
     pub const USENET_CLIENT_PLUGIN_UNAVAILABLE: &str =
-        "RELEASE_SEARCH_USENET_CLIENT_PLUGIN_UNAVAILABLE";
+        crate::ReleaseSearchReason::UsenetClientPluginUnavailable.code();
     /// No loaded download client accepts torrent releases, and an enabled
     /// client's plugin is blocked or uninstalled.
     pub const TORRENT_CLIENT_PLUGIN_UNAVAILABLE: &str =
-        "RELEASE_SEARCH_TORRENT_CLIENT_PLUGIN_UNAVAILABLE";
+        crate::ReleaseSearchReason::TorrentClientPluginUnavailable.code();
     /// No loaded download client accepts direct HTTP downloads, and an
     /// enabled client's plugin is blocked or uninstalled.
     pub const HTTP_CLIENT_PLUGIN_UNAVAILABLE: &str =
-        "RELEASE_SEARCH_HTTP_CLIENT_PLUGIN_UNAVAILABLE";
+        crate::ReleaseSearchReason::HttpClientPluginUnavailable.code();
     /// An automatic search set a release aside because its indexer has used
     /// its whole grab allowance.
-    pub const INDEXER_GRAB_QUOTA_EXHAUSTED: &str = "RELEASE_SEARCH_INDEXER_GRAB_QUOTA_EXHAUSTED";
+    pub const INDEXER_GRAB_QUOTA_EXHAUSTED: &str =
+        crate::ReleaseSearchReason::IndexerGrabQuotaExhausted.code();
     /// Every reason a title search reports for removed releases.
     pub const ALL: &[&str] = &[
         NO_USENET_CLIENT,
@@ -5875,35 +5906,37 @@ pub mod integration {
 pub mod discovery {
     /// A pending discovery removal is missing its subject key.
     pub const PENDING_DISCOVERY_REMOVAL_MISSING_SUBJECT_KEY: &str =
-        "DISCOVERY_PENDING_DISCOVERY_REMOVAL_MISSING_SUBJECT_KEY";
+        crate::DiscoveryReason::PendingDiscoveryRemovalMissingSubjectKey.code();
     /// A pending discovery rematch is missing its previous subject key.
     pub const PENDING_DISCOVERY_REMATCH_MISSING_PREVIOUS_SUBJECT_KEY: &str =
-        "DISCOVERY_PENDING_DISCOVERY_REMATCH_MISSING_PREVIOUS_SUBJECT_KEY";
+        crate::DiscoveryReason::PendingDiscoveryRematchMissingPreviousSubjectKey.code();
     /// A pending discovery change is missing its subject key.
     pub const PENDING_DISCOVERY_CHANGE_MISSING_SUBJECT_KEY: &str =
-        "DISCOVERY_PENDING_DISCOVERY_CHANGE_MISSING_SUBJECT_KEY";
+        crate::DiscoveryReason::PendingDiscoveryChangeMissingSubjectKey.code();
     /// A pending discovery change is missing its raw subject JSON.
     pub const PENDING_DISCOVERY_CHANGE_MISSING_RAW_SUBJECT_JSON: &str =
-        "DISCOVERY_PENDING_DISCOVERY_CHANGE_MISSING_RAW_SUBJECT_JSON";
+        crate::DiscoveryReason::PendingDiscoveryChangeMissingRawSubjectJson.code();
     /// A pending discovery change has invalid raw subject JSON.
     pub const PENDING_DISCOVERY_CHANGE_INVALID_RAW_SUBJECT_JSON: &str =
-        "DISCOVERY_PENDING_DISCOVERY_CHANGE_INVALID_RAW_SUBJECT_JSON";
+        crate::DiscoveryReason::PendingDiscoveryChangeInvalidRawSubjectJson.code();
     /// A pending discovery change has invalid previous subject JSON.
     pub const PENDING_DISCOVERY_CHANGE_INVALID_PREVIOUS_SUBJECT_JSON: &str =
-        "DISCOVERY_PENDING_DISCOVERY_CHANGE_INVALID_PREVIOUS_SUBJECT_JSON";
+        crate::DiscoveryReason::PendingDiscoveryChangeInvalidPreviousSubjectJson.code();
     /// A discovery context change type is not supported.
-    pub const CONTEXT_CHANGE_TYPE_UNSUPPORTED: &str = "DISCOVERY_CONTEXT_CHANGE_TYPE_UNSUPPORTED";
+    pub const CONTEXT_CHANGE_TYPE_UNSUPPORTED: &str =
+        crate::DiscoveryReason::ContextChangeTypeUnsupported.code();
     /// Discovery home hero was not found.
-    pub const HOME_HERO_NOT_FOUND: &str = "DISCOVERY_HOME_HERO_NOT_FOUND";
+    pub const HOME_HERO_NOT_FOUND: &str = crate::DiscoveryReason::HomeHeroNotFound.code();
     /// The discovery incremental reload resolves to more than 250 changed subjects, above the SMG limit.
     pub const INCREMENTAL_RELOAD_RESOLVES_CHANGED_SUBJECTS_ABOVE_SMG_LIMIT: &str =
-        "DISCOVERY_INCREMENTAL_RELOAD_RESOLVES_CHANGED_SUBJECTS_ABOVE_SMG_LIMIT";
+        crate::DiscoveryReason::IncrementalReloadResolvesChangedSubjectsAboveSmgLimit.code();
     /// A neighbours anchor is not a discovery target key the server knows.
-    pub const NEIGHBOR_TARGET_KEY_UNSUPPORTED: &str = "DISCOVERY_NEIGHBOR_TARGET_KEY_UNSUPPORTED";
+    pub const NEIGHBOR_TARGET_KEY_UNSUPPORTED: &str =
+        crate::DiscoveryReason::NeighborTargetKeyUnsupported.code();
     /// A neighbours anchor names a movie for a series facet, or a series for
     /// the movie facet.
     pub const NEIGHBOR_TARGET_KEY_FACET_MISMATCH: &str =
-        "DISCOVERY_NEIGHBOR_TARGET_KEY_FACET_MISMATCH";
+        crate::DiscoveryReason::NeighborTargetKeyFacetMismatch.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         PENDING_DISCOVERY_REMOVAL_MISSING_SUBJECT_KEY,
@@ -5923,16 +5956,16 @@ pub mod discovery {
 pub mod library_graph {
     /// The gateway was at capacity for library graphs; a later sync run
     /// retries once the backoff, or the wait the gateway asked for, has passed.
-    pub const GATEWAY_QUEUE_FULL: &str = "LIBRARY_GRAPH_GATEWAY_QUEUE_FULL";
+    pub const GATEWAY_QUEUE_FULL: &str = crate::LibraryGraphReason::GatewayQueueFull.code();
     /// The gateway was temporarily unreachable or unavailable; retried like
     /// [`GATEWAY_QUEUE_FULL`].
-    pub const GATEWAY_UNAVAILABLE: &str = "LIBRARY_GRAPH_GATEWAY_UNAVAILABLE";
+    pub const GATEWAY_UNAVAILABLE: &str = crate::LibraryGraphReason::GatewayUnavailable.code();
     /// The gateway answered the library graph request with an error.
-    pub const GATEWAY_FAILED: &str = "LIBRARY_GRAPH_GATEWAY_FAILED";
+    pub const GATEWAY_FAILED: &str = crate::LibraryGraphReason::GatewayFailed.code();
     /// The graph came back but could not be stored.
-    pub const STORE_FAILED: &str = "LIBRARY_GRAPH_STORE_FAILED";
+    pub const STORE_FAILED: &str = crate::LibraryGraphReason::StoreFailed.code();
     /// A newer graph replaced the stored one twice while it was being read.
-    pub const READ_SUPERSEDED: &str = "LIBRARY_GRAPH_READ_SUPERSEDED";
+    pub const READ_SUPERSEDED: &str = crate::LibraryGraphReason::ReadSuperseded.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         GATEWAY_QUEUE_FULL,
@@ -5945,49 +5978,59 @@ pub mod library_graph {
 
 pub mod application_upgrade {
     /// Invalid installer digest.
-    pub const INSTALLER_DIGEST_INVALID: &str = "APPLICATION_UPGRADE_INSTALLER_DIGEST_INVALID";
+    pub const INSTALLER_DIGEST_INVALID: &str =
+        crate::ApplicationUpgradeReason::InstallerDigestInvalid.code();
     /// ExpectedTag must not be empty.
-    pub const EXPECTEDTAG_REQUIRED: &str = "APPLICATION_UPGRADE_EXPECTEDTAG_REQUIRED";
+    pub const EXPECTEDTAG_REQUIRED: &str =
+        crate::ApplicationUpgradeReason::ExpectedtagRequired.code();
     /// ExpectedVersion must not be empty.
-    pub const EXPECTEDVERSION_REQUIRED: &str = "APPLICATION_UPGRADE_EXPECTEDVERSION_REQUIRED";
+    pub const EXPECTEDVERSION_REQUIRED: &str =
+        crate::ApplicationUpgradeReason::ExpectedversionRequired.code();
     /// No application update notice is available.
     pub const NO_APPLICATION_UPDATE_NOTICE_UNAVAILABLE: &str =
-        "APPLICATION_UPGRADE_NO_APPLICATION_UPDATE_NOTICE_UNAVAILABLE";
+        crate::ApplicationUpgradeReason::NoApplicationUpdateNoticeUnavailable.code();
     /// The application update notice is not available.
     pub const APPLICATION_UPDATE_NOTICE_UNAVAILABLE: &str =
-        "APPLICATION_UPGRADE_APPLICATION_UPDATE_NOTICE_UNAVAILABLE";
+        crate::ApplicationUpgradeReason::ApplicationUpdateNoticeUnavailable.code();
     /// ExpectedTag does not match the current application update notice.
     pub const EXPECTEDTAG_DOES_NOT_MATCH_CURRENT_APPLICATION_UPDATE_NOTICE: &str =
-        "APPLICATION_UPGRADE_EXPECTEDTAG_DOES_NOT_MATCH_CURRENT_APPLICATION_UPDATE_NOTICE";
+        crate::ApplicationUpgradeReason::ExpectedtagDoesNotMatchCurrentApplicationUpdateNotice
+            .code();
     /// ExpectedVersion does not match the current application update notice.
     pub const EXPECTEDVERSION_DOES_NOT_MATCH_CURRENT_APPLICATION_UPDATE_NOTICE: &str =
-        "APPLICATION_UPGRADE_EXPECTEDVERSION_DOES_NOT_MATCH_CURRENT_APPLICATION_UPDATE_NOTICE";
+        crate::ApplicationUpgradeReason::ExpectedversionDoesNotMatchCurrentApplicationUpdateNotice
+            .code();
     /// ExpectedVersion must be strictly newer than the running version.
-    pub const EXPECTEDVERSION_INVALID: &str = "APPLICATION_UPGRADE_EXPECTEDVERSION_INVALID";
+    pub const EXPECTEDVERSION_INVALID: &str =
+        crate::ApplicationUpgradeReason::ExpectedversionInvalid.code();
     /// Application upgrade installation is not eligible.
-    pub const INSTALLATION_UNAVAILABLE: &str = "APPLICATION_UPGRADE_INSTALLATION_UNAVAILABLE";
+    pub const INSTALLATION_UNAVAILABLE: &str =
+        crate::ApplicationUpgradeReason::InstallationUnavailable.code();
     /// An application upgrade job is already running.
-    pub const JOB_ALREADY_RUNNING: &str = "APPLICATION_UPGRADE_JOB_ALREADY_RUNNING";
+    pub const JOB_ALREADY_RUNNING: &str = crate::ApplicationUpgradeReason::JobAlreadyRunning.code();
     /// Upgrade manifest tag does not match expectedTag.
     pub const UPGRADE_MANIFEST_TAG_DOES_NOT_MATCH_EXPECTEDTAG: &str =
-        "APPLICATION_UPGRADE_UPGRADE_MANIFEST_TAG_DOES_NOT_MATCH_EXPECTEDTAG";
+        crate::ApplicationUpgradeReason::UpgradeManifestTagDoesNotMatchExpectedtag.code();
     /// Upgrade manifest version does not match expectedVersion.
     pub const UPGRADE_MANIFEST_VERSION_DOES_NOT_MATCH_EXPECTEDVERSION: &str =
-        "APPLICATION_UPGRADE_UPGRADE_MANIFEST_VERSION_DOES_NOT_MATCH_EXPECTEDVERSION";
+        crate::ApplicationUpgradeReason::UpgradeManifestVersionDoesNotMatchExpectedversion.code();
     /// Running executable has no parent directory.
     pub const RUNNING_EXECUTABLE_NO_PARENT_DIRECTORY: &str =
-        "APPLICATION_UPGRADE_RUNNING_EXECUTABLE_NO_PARENT_DIRECTORY";
+        crate::ApplicationUpgradeReason::RunningExecutableNoParentDirectory.code();
     /// Refusing to overwrite an existing application backup.
-    pub const BACKUP_ALREADY_EXISTS: &str = "APPLICATION_UPGRADE_BACKUP_ALREADY_EXISTS";
+    pub const BACKUP_ALREADY_EXISTS: &str =
+        crate::ApplicationUpgradeReason::BackupAlreadyExists.code();
     /// The application upgrade journal uses an unsupported schema.
-    pub const JOURNAL_SCHEMA_UNSUPPORTED: &str = "APPLICATION_UPGRADE_JOURNAL_SCHEMA_UNSUPPORTED";
+    pub const JOURNAL_SCHEMA_UNSUPPORTED: &str =
+        crate::ApplicationUpgradeReason::JournalSchemaUnsupported.code();
     /// The application upgrade journal records an unsupported phase.
-    pub const JOURNAL_PHASE_UNSUPPORTED: &str = "APPLICATION_UPGRADE_JOURNAL_PHASE_UNSUPPORTED";
+    pub const JOURNAL_PHASE_UNSUPPORTED: &str =
+        crate::ApplicationUpgradeReason::JournalPhaseUnsupported.code();
     /// Application upgrade run was not found.
-    pub const RUN_NOT_FOUND: &str = "APPLICATION_UPGRADE_RUN_NOT_FOUND";
+    pub const RUN_NOT_FOUND: &str = crate::ApplicationUpgradeReason::RunNotFound.code();
     /// There is not enough free space for the application upgrade.
     pub const INSUFFICIENT_FREE_SPACE_APPLICATION_UPGRADE: &str =
-        "APPLICATION_UPGRADE_INSUFFICIENT_FREE_SPACE_APPLICATION_UPGRADE";
+        crate::ApplicationUpgradeReason::InsufficientFreeSpaceApplicationUpgrade.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         INSTALLER_DIGEST_INVALID,
@@ -6507,12 +6550,12 @@ pub mod jobs {
 
 pub mod events {
     /// You do not have access to this library.
-    pub const LIBRARY_ACCESS_DENIED: &str = "EVENTS_LIBRARY_ACCESS_DENIED";
+    pub const LIBRARY_ACCESS_DENIED: &str = crate::EventReason::LibraryAccessDenied.code();
     /// No active plugin install progress for was not found.
     pub const ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND: &str =
-        "EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND";
+        crate::EventReason::ActivePluginInstallProgressNotFound.code();
     /// Episode was not found.
-    pub const EPISODE_NOT_FOUND: &str = "EVENTS_EPISODE_NOT_FOUND";
+    pub const EPISODE_NOT_FOUND: &str = crate::EventReason::EpisodeNotFound.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         LIBRARY_ACCESS_DENIED,
@@ -6526,29 +6569,29 @@ pub mod archive_extraction {
     /// Another import pass of the same download is extracting its archives,
     /// or its extraction folder is being cleared, now; this pass waits and
     /// is retried.
-    pub const IN_PROGRESS: &str = "ARCHIVE_EXTRACTION_IN_PROGRESS";
+    pub const IN_PROGRESS: &str = crate::ArchiveExtractionReason::InProgress.code();
     /// An extraction was found unfinished from an earlier run of Scryer; it
     /// does not count as a failed attempt, and its partial output is removed.
-    pub const INTERRUPTED: &str = "ARCHIVE_EXTRACTION_INTERRUPTED";
+    pub const INTERRUPTED: &str = crate::ArchiveExtractionReason::Interrupted.code();
     /// The download's workspace path is taken by a folder Scryer cannot prove
     /// it created for this extraction, so nothing is extracted there; the
     /// download is held until an operator retries the import.
-    pub const WORKSPACE_OCCUPIED: &str = "ARCHIVE_EXTRACTION_WORKSPACE_OCCUPIED";
+    pub const WORKSPACE_OCCUPIED: &str = crate::ArchiveExtractionReason::WorkspaceOccupied.code();
     /// The archive extraction failed; the archives are untouched.
-    pub const FAILED: &str = "ARCHIVE_EXTRACTION_FAILED";
+    pub const FAILED: &str = crate::ArchiveExtractionReason::Failed.code();
     /// The archives need a password none of the candidates supplied.
-    pub const PASSWORD_REQUIRED: &str = "ARCHIVE_EXTRACTION_PASSWORD_REQUIRED";
+    pub const PASSWORD_REQUIRED: &str = crate::ArchiveExtractionReason::PasswordRequired.code();
     /// The extractor ran past its execution budget.
-    pub const TIMED_OUT: &str = "ARCHIVE_EXTRACTION_TIMED_OUT";
+    pub const TIMED_OUT: &str = crate::ArchiveExtractionReason::TimedOut.code();
     /// An earlier attempt failed and the next one is not due yet; this pass
     /// extracts nothing and is retried.
-    pub const WAITING: &str = "ARCHIVE_EXTRACTION_WAITING";
+    pub const WAITING: &str = crate::ArchiveExtractionReason::Waiting.code();
     /// Every allowed attempt failed; no further attempt is made until an
     /// operator retries the import.
-    pub const BLOCKED: &str = "ARCHIVE_EXTRACTION_BLOCKED";
+    pub const BLOCKED: &str = crate::ArchiveExtractionReason::Blocked.code();
     /// The extraction was blocked before the cause of its failures was
     /// recorded; it stays blocked until an operator retries the import.
-    pub const HELD: &str = "ARCHIVE_EXTRACTION_HELD";
+    pub const HELD: &str = crate::ArchiveExtractionReason::Held.code();
     pub const ALL: &[&str] = &[
         IN_PROGRESS,
         INTERRUPTED,
@@ -6583,19 +6626,19 @@ pub mod download_failure {
     /// The download holds nothing but executables. The release itself is bad,
     /// so it is blocked on every indexer rather than only the one that
     /// served it.
-    pub const UNWANTED_EXECUTABLES: &str = "DOWNLOAD_FAILURE_UNWANTED_EXECUTABLES";
+    pub const UNWANTED_EXECUTABLES: &str = crate::DownloadFailureReason::UnwantedExecutables.code();
     /// A torrent of Scryer's own grab completed, and import took nothing from
     /// it: every file lost to the library, or its archives could not be
     /// extracted. It is failed so it seeds to its goal and is removed, and its
     /// scope is searched again.
-    pub const IMPORT_REFUSED: &str = "DOWNLOAD_FAILURE_IMPORT_REFUSED";
+    pub const IMPORT_REFUSED: &str = crate::DownloadFailureReason::ImportRefused.code();
     /// A torrent of Scryer's own grab made no download progress for the
     /// configured time.
-    pub const STALLED: &str = "DOWNLOAD_FAILURE_STALLED";
+    pub const STALLED: &str = crate::DownloadFailureReason::Stalled.code();
     /// A torrent that stalled before it finished stays in the download client
     /// with its data: its seeding profile never removes, or the client reports
     /// it as private. Scryer does nothing more with it.
-    pub const STALLED_ENTRY_KEPT: &str = "DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT";
+    pub const STALLED_ENTRY_KEPT: &str = crate::DownloadFailureReason::StalledEntryKept.code();
     pub const ALL: &[&str] = &[
         UNWANTED_EXECUTABLES,
         IMPORT_REFUSED,
@@ -6609,7 +6652,7 @@ pub mod blocklist {
     /// The grab finished, but import refused its file as no better than the
     /// one the title already has, so grabbing it again would only repeat the
     /// download. The entry names no indexer.
-    pub const IMPORT_NOT_AN_UPGRADE: &str = "BLOCKLIST_IMPORT_NOT_AN_UPGRADE";
+    pub const IMPORT_NOT_AN_UPGRADE: &str = crate::BlocklistReason::ImportNotAnUpgrade.code();
     pub const ALL: &[&str] = &[IMPORT_NOT_AN_UPGRADE];
 }
 
@@ -6619,16 +6662,18 @@ pub mod admission {
     /// The candidate beats the release already downloading for its scope, but
     /// an automatic grab is never submitted beside a download the client is
     /// still working, so it is refused before it is parked or sent.
-    pub const QUEUED_ITEM_BLOCKS_UPGRADE: &str = "ADMISSION_QUEUED_ITEM_BLOCKS_UPGRADE";
+    pub const QUEUED_ITEM_BLOCKS_UPGRADE: &str =
+        crate::GrabAdmissionReason::QueuedItemBlocksUpgrade.code();
     /// The candidate is the very release the title already holds, downloads
     /// or keeps waiting for another of its quality profiles, so it is not
     /// fetched a second time.
-    pub const HELD_FOR_OTHER_PROFILE: &str = "ADMISSION_HELD_FOR_OTHER_PROFILE";
+    pub const HELD_FOR_OTHER_PROFILE: &str = crate::GrabAdmissionReason::HeldForOtherProfile.code();
     /// The candidate sits in a better tier than the quality profile's
     /// archival quality, and the scope already holds a file, so the
     /// replacement is refused: replacements never go above the archival
     /// quality.
-    pub const ABOVE_ARCHIVAL_QUALITY: &str = "ADMISSION_ABOVE_ARCHIVAL_QUALITY";
+    pub const ABOVE_ARCHIVAL_QUALITY: &str =
+        crate::GrabAdmissionReason::AboveArchivalQuality.code();
     pub const ALL: &[&str] = &[
         QUEUED_ITEM_BLOCKS_UPGRADE,
         HELD_FOR_OTHER_PROFILE,
@@ -6641,14 +6686,15 @@ pub mod admission {
 pub mod archive_workspace_health {
     /// Downloads' extraction workspaces hold scratch on disk; facts
     /// `workspaces` and `bytes`.
-    pub const SCRATCH_IN_USE: &str = "ARCHIVE_WORKSPACE_SCRATCH_IN_USE";
+    pub const SCRATCH_IN_USE: &str = crate::HealthCheckReason::ArchiveScratchInUse.as_str();
     /// Downloads whose extraction failed on every attempt and waits for an
     /// operator retry; fact `blocked`.
-    pub const EXTRACTIONS_BLOCKED: &str = "ARCHIVE_WORKSPACE_EXTRACTIONS_BLOCKED";
+    pub const EXTRACTIONS_BLOCKED: &str =
+        crate::HealthCheckReason::ArchiveExtractionsBlocked.as_str();
     /// Entries in a library root's extraction folder that Scryer cannot
     /// prove it made, found by the last sweep and left in place; fact
     /// `unmarked`.
-    pub const UNMARKED_ENTRIES: &str = "ARCHIVE_WORKSPACE_UNMARKED_ENTRIES";
+    pub const UNMARKED_ENTRIES: &str = crate::HealthCheckReason::ArchiveUnmarkedEntries.as_str();
     pub const ALL: &[&str] = &[SCRATCH_IN_USE, EXTRACTIONS_BLOCKED, UNMARKED_ENTRIES];
 
     #[cfg(test)]
@@ -7613,28 +7659,31 @@ pub mod notifications {
 
 pub mod services {
     /// Maintenance operation in progress.
-    pub const MAINTENANCE_OPERATION_PROGRESS: &str = "SERVICES_MAINTENANCE_OPERATION_PROGRESS";
+    pub const MAINTENANCE_OPERATION_PROGRESS: &str =
+        crate::ServiceReason::MaintenanceOperationProgress.code();
     /// You do not have permission to perform this action.
-    pub const ACTION_PERMISSION_DENIED: &str = "SERVICES_ACTION_PERMISSION_DENIED";
+    pub const ACTION_PERMISSION_DENIED: &str = crate::ServiceReason::ActionPermissionDenied.code();
     /// You do not have access to this library.
-    pub const LIBRARY_ACCESS_DENIED: &str = "SERVICES_LIBRARY_ACCESS_DENIED";
+    pub const LIBRARY_ACCESS_DENIED: &str = crate::ServiceReason::LibraryAccessDenied.code();
     /// A title identity is required.
-    pub const TITLE_IDENTITY_REQUIRED: &str = "SERVICES_TITLE_IDENTITY_REQUIRED";
+    pub const TITLE_IDENTITY_REQUIRED: &str = crate::ServiceReason::TitleIdentityRequired.code();
     /// Movie metadata response missing title was not found.
     pub const MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND: &str =
-        "SERVICES_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND";
+        crate::ServiceReason::MovieMetadataResponseMissingTitleNotFound.code();
     /// Title ids must be positive.
-    pub const TITLE_IDS_OUT_OF_RANGE: &str = "SERVICES_TITLE_IDS_OUT_OF_RANGE";
+    pub const TITLE_IDS_OUT_OF_RANGE: &str = crate::ServiceReason::TitleIdsOutOfRange.code();
     /// Download client item id is required.
-    pub const DOWNLOAD_CLIENT_ITEM_ID_REQUIRED: &str = "SERVICES_DOWNLOAD_CLIENT_ITEM_ID_REQUIRED";
+    pub const DOWNLOAD_CLIENT_ITEM_ID_REQUIRED: &str =
+        crate::ServiceReason::DownloadClientItemIdRequired.code();
     /// Completed download was not found.
-    pub const COMPLETED_DOWNLOAD_NOT_FOUND: &str = "SERVICES_COMPLETED_DOWNLOAD_NOT_FOUND";
+    pub const COMPLETED_DOWNLOAD_NOT_FOUND: &str =
+        crate::ServiceReason::CompletedDownloadNotFound.code();
     /// Download client  references proxy configuration , which was not found.
     pub const DOWNLOAD_CLIENT_REFERENCES_PROXY_CONFIGURATION_WHICH_NOT_FOUND: &str =
-        "SERVICES_DOWNLOAD_CLIENT_REFERENCES_PROXY_CONFIGURATION_WHICH_NOT_FOUND";
+        crate::ServiceReason::DownloadClientReferencesProxyConfigurationWhichNotFound.code();
     /// The download client is assigned a proxy that is disabled.
     pub const DOWNLOAD_CLIENT_ASSIGNED_PROXY_WHICH_DISABLED: &str =
-        "SERVICES_DOWNLOAD_CLIENT_ASSIGNED_PROXY_WHICH_DISABLED";
+        crate::ServiceReason::DownloadClientAssignedProxyWhichDisabled.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         MAINTENANCE_OPERATION_PROGRESS,
@@ -7831,21 +7880,22 @@ pub mod media {
 
 pub mod network {
     /// The listening address is not an IPv4 or IPv6 address.
-    pub const BIND_HOST_INVALID: &str = "NETWORK_BIND_HOST_INVALID";
+    pub const BIND_HOST_INVALID: &str = crate::NetworkReason::BindHostInvalid.code();
     /// `SCRYER_BIND` sets the listening address, so the saved one cannot change it.
-    pub const BIND_ENV_PINNED: &str = "NETWORK_BIND_ENV_PINNED";
+    pub const BIND_ENV_PINNED: &str = crate::NetworkReason::BindEnvPinned.code();
     /// A request asked to save and to clear the listening address together.
-    pub const BIND_SAVE_AND_RESET: &str = "NETWORK_BIND_SAVE_AND_RESET";
+    pub const BIND_SAVE_AND_RESET: &str = crate::NetworkReason::BindSaveAndReset.code();
     /// The configured address could not be listened on, so loopback is used.
-    pub const BIND_FALLBACK_UNBINDABLE: &str = "NETWORK_BIND_FALLBACK_UNBINDABLE";
+    pub const BIND_FALLBACK_UNBINDABLE: &str = crate::NetworkReason::BindFallbackUnbindable.code();
     /// The saved listening address is not a valid address, so the default is used.
-    pub const BIND_STORED_HOST_INVALID: &str = "NETWORK_BIND_STORED_HOST_INVALID";
+    pub const BIND_STORED_HOST_INVALID: &str = crate::NetworkReason::BindStoredHostInvalid.code();
     /// The saved listening address could not be read at startup, so the default is used.
-    pub const BIND_STORED_HOST_UNREADABLE: &str = "NETWORK_BIND_STORED_HOST_UNREADABLE";
+    pub const BIND_STORED_HOST_UNREADABLE: &str =
+        crate::NetworkReason::BindStoredHostUnreadable.code();
     /// Nothing about the listening address waits for a restart.
-    pub const RESTART_NOT_REQUIRED: &str = "NETWORK_RESTART_NOT_REQUIRED";
+    pub const RESTART_NOT_REQUIRED: &str = crate::NetworkReason::RestartNotRequired.code();
     /// This process cannot restart itself.
-    pub const RESTART_UNAVAILABLE: &str = "NETWORK_RESTART_UNAVAILABLE";
+    pub const RESTART_UNAVAILABLE: &str = crate::NetworkReason::RestartUnavailable.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         BIND_HOST_INVALID,
@@ -7861,7 +7911,7 @@ pub mod network {
 
 pub mod scripts {
     /// The script schedule is invalid.
-    pub const SCHEDULE_INVALID: &str = "SCRIPTS_SCHEDULE_INVALID";
+    pub const SCHEDULE_INVALID: &str = crate::ScriptReason::ScheduleInvalid.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[SCHEDULE_INVALID];
 }
@@ -7869,20 +7919,20 @@ pub mod scripts {
 pub mod download_origin {
     /// The read that says whether Scryer submitted a download failed, so the
     /// download keeps the origin it was last known to have.
-    pub const LOOKUP_FAILED: &str = "DOWNLOAD_ORIGIN_LOOKUP_FAILED";
+    pub const LOOKUP_FAILED: &str = crate::DownloadOriginReason::LookupFailed.code();
     /// Every reason owned by this area.
     pub const ALL: &[&str] = &[LOOKUP_FAILED];
 }
 
 pub mod arr_custom_formats {
     /// The pasted custom-format JSON is larger than the import accepts.
-    pub const JSON_TOO_LARGE: &str = "ARR_CUSTOM_FORMAT_JSON_TOO_LARGE";
+    pub const JSON_TOO_LARGE: &str = crate::ArrCustomFormatReason::JsonTooLarge.code();
     /// The pasted text is not valid JSON.
-    pub const JSON_INVALID: &str = "ARR_CUSTOM_FORMAT_JSON_INVALID";
+    pub const JSON_INVALID: &str = crate::ArrCustomFormatReason::JsonInvalid.code();
     /// The pasted JSON is an empty array.
-    pub const FORMATS_EMPTY: &str = "ARR_CUSTOM_FORMAT_FORMATS_EMPTY";
+    pub const FORMATS_EMPTY: &str = crate::ArrCustomFormatReason::FormatsEmpty.code();
     /// The pasted JSON holds more custom formats than one import accepts.
-    pub const FORMATS_TOO_MANY: &str = "ARR_CUSTOM_FORMAT_FORMATS_TOO_MANY";
+    pub const FORMATS_TOO_MANY: &str = crate::ArrCustomFormatReason::FormatsTooMany.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         JSON_TOO_LARGE,
@@ -8012,16 +8062,18 @@ pub mod film_link {
 
 pub mod maintainerr_import {
     /// A Maintainerr export is larger than the import accepts.
-    pub const JSON_TOO_LARGE: &str = "MAINTAINERR_IMPORT_JSON_TOO_LARGE";
+    pub const JSON_TOO_LARGE: &str = crate::MaintainerrImportReason::JsonTooLarge.code();
     /// The Maintainerr rule groups are not valid JSON in the expected shape.
-    pub const GROUPS_JSON_INVALID: &str = "MAINTAINERR_IMPORT_GROUPS_JSON_INVALID";
+    pub const GROUPS_JSON_INVALID: &str = crate::MaintainerrImportReason::GroupsJsonInvalid.code();
     /// The Maintainerr rule constants are not valid JSON in the expected shape.
-    pub const CONSTANTS_JSON_INVALID: &str = "MAINTAINERR_IMPORT_CONSTANTS_JSON_INVALID";
+    pub const CONSTANTS_JSON_INVALID: &str =
+        crate::MaintainerrImportReason::ConstantsJsonInvalid.code();
     /// The export holds more rule groups than one import accepts.
-    pub const GROUPS_TOO_MANY: &str = "MAINTAINERR_IMPORT_GROUPS_TOO_MANY";
+    pub const GROUPS_TOO_MANY: &str = crate::MaintainerrImportReason::GroupsTooMany.code();
     /// A Sonarr or Radarr quality profile list is not valid JSON in the
     /// expected shape.
-    pub const PROFILES_JSON_INVALID: &str = "MAINTAINERR_IMPORT_PROFILES_JSON_INVALID";
+    pub const PROFILES_JSON_INVALID: &str =
+        crate::MaintainerrImportReason::ProfilesJsonInvalid.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         JSON_TOO_LARGE,
@@ -8285,13 +8337,13 @@ pub mod profile_slots {
 pub mod image_jobs {
     /// A scheduled artwork run stopped because the nightly window closed;
     /// the remaining artwork waits for the next window.
-    pub const OUTSIDE_WINDOW: &str = "IMAGE_JOB_OUTSIDE_WINDOW";
+    pub const OUTSIDE_WINDOW: &str = crate::ImageJobReason::OutsideWindow.code();
     /// The run finished, but some images failed and stay pending for a
     /// later run.
-    pub const IMAGES_FAILED: &str = "IMAGE_JOB_IMAGES_FAILED";
+    pub const IMAGES_FAILED: &str = crate::ImageJobReason::ImagesFailed.code();
     /// The poster overlay pass finished, but syncing overlay collections to
     /// the media servers failed.
-    pub const COLLECTION_SYNC_FAILED: &str = "IMAGE_JOB_COLLECTION_SYNC_FAILED";
+    pub const COLLECTION_SYNC_FAILED: &str = crate::ImageJobReason::CollectionSyncFailed.code();
     /// Every reason owned by image processing runs.
     pub const ALL: &[&str] = &[OUTSIDE_WINDOW, IMAGES_FAILED, COLLECTION_SYNC_FAILED];
 

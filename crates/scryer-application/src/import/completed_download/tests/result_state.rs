@@ -2495,7 +2495,7 @@ fn lost_to_library_result(source: &std::path::Path) -> ImportResult {
 fn extraction_blocked_result(source: &std::path::Path) -> ImportResult {
     let mut result = failed_execution_result("every allowed extraction attempt failed");
     result.skip_reason = Some(ImportSkipReason::ArchiveExtractionBlocked);
-    result.reason_code = Some(crate::error_reasons::archive_extraction::BLOCKED.to_string());
+    result.reason_code = Some(crate::ArchiveExtractionReason::Blocked.code().to_string());
     result.source_path = source.to_string_lossy().into_owned();
     result
 }
@@ -2551,8 +2551,10 @@ async fn a_held_torrent_refusal_stays_import_blocked() {
 // was recorded, waits import-blocked for the operator as before.
 #[tokio::test]
 async fn an_extraction_held_for_another_reason_stays_import_blocked() {
-    use crate::error_reasons::archive_extraction as extraction;
-    for reason in [extraction::WORKSPACE_OCCUPIED, extraction::HELD] {
+    for reason in [
+        crate::ArchiveExtractionReason::WorkspaceOccupied,
+        crate::ArchiveExtractionReason::Held,
+    ] {
         let (app, mut td, _dir, source) = refused_torrent_fixture();
         let mut result = extraction_blocked_result(&source);
         result.reason_code = Some(reason.to_string());

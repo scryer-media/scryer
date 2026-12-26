@@ -5,6 +5,18 @@ use std::collections::HashMap;
 use std::future::Future;
 use std::sync::{Arc, Mutex, Weak};
 
+crate::reason_codes! {
+    /// Every reason a failed indexer capability refresh can name.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum IndexerCapsReason {
+        /// Capability discovery failed; the previous snapshot remains usable.
+        RefreshFailed => "INDEXER_CAPS_REFRESH_FAILED",
+        /// Discovery did not provide a usable replacement for missing or stale caps.
+        RefreshDeferred => "INDEXER_CAPS_REFRESH_DEFERRED",
+    }
+}
+
 const CAPS_TTL: chrono::Duration = chrono::Duration::days(7);
 const FETCHED_AT: &str = "cache_fetched_at";
 
@@ -56,14 +68,14 @@ impl ResolvedIndexerCaps {
             .map(|error| {
                 error
                     .reason()
-                    .unwrap_or(crate::error_reasons::indexer_caps::REFRESH_FAILED)
+                    .unwrap_or(IndexerCapsReason::RefreshFailed.code())
             })
             .or_else(|| {
                 matches!(
                     self.source,
                     IndexerCapsSource::Stale | IndexerCapsSource::Permissive
                 )
-                .then_some(crate::error_reasons::indexer_caps::REFRESH_DEFERRED)
+                .then_some(IndexerCapsReason::RefreshDeferred.code())
             });
         let retry_after = match self.refresh_error.as_ref() {
             Some(AppError::TemporaryUnavailable { retry_after, .. }) => *retry_after,

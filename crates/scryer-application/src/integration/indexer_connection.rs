@@ -3304,7 +3304,7 @@ mod tests {
             managed_metadata_json: None,
             caps_snapshot_json: None,
             last_health_status: None,
-            last_error_code: Some(crate::error_reasons::indexer_caps::REFRESH_FAILED.into()),
+            last_error_code: Some(crate::IndexerCapsReason::RefreshFailed.code().into()),
             last_error_message: Some("Synthetic capability failure".into()),
             last_error_at: Some(now),
             config_json: None,
@@ -3795,7 +3795,7 @@ mod tests {
         let errors = indexer_repo.recorded_errors.lock().await;
         assert_eq!(errors.len(), 2, "{errors:?}");
         assert!(indexer_repo.recorded_error_codes.lock().await.iter().all(
-            |code| code.as_deref() == Some(crate::error_reasons::indexer_caps::REFRESH_FAILED)
+            |code| code.as_deref() == Some(crate::IndexerCapsReason::RefreshFailed.code())
         ));
     }
 

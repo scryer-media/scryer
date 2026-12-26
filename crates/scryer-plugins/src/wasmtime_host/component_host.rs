@@ -2247,7 +2247,7 @@ mod tests {
         > {
             Box::pin(std::future::ready(Err(
                 scryer_application::AppError::validation_refused(
-                    scryer_application::error_reasons::indexer_monthly_quota::REQUEST_LIMIT_REACHED,
+                    scryer_application::IndexerMonthlyQuotaReason::RequestLimitReached,
                     "monthly request limit reached",
                 ),
             )))
@@ -2310,8 +2310,9 @@ mod tests {
         assert_eq!(
             host.captured_local_dispatch_refusal()
                 .expect("the adapter must receive the local refusal")
-                .reason(),
-            Some(scryer_application::error_reasons::indexer_monthly_quota::REQUEST_LIMIT_REACHED)
+                .reason()
+                .and_then(scryer_application::IndexerMonthlyQuotaReason::parse),
+            Some(scryer_application::IndexerMonthlyQuotaReason::RequestLimitReached)
         );
         host.finish_indexer_error_capture(true);
         assert_eq!(recorder.0.load(Ordering::SeqCst), 0);

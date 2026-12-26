@@ -2431,7 +2431,7 @@ async fn graphql_conflict_resolution_requires_both_import_and_title_permissions(
             assert_graphql_field_denied(&denied, field);
             assert_eq!(
                 denied["errors"][0]["extensions"]["reason"],
-                scryer_application::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
+                scryer_application::AuthorizationReason::LibraryAccessDenied.code(),
                 "authorization must precede folder inspection and confirmation: {denied}"
             );
         }

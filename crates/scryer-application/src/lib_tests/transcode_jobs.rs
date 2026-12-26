@@ -11950,7 +11950,7 @@ async fn cancelling_an_optical_import_ends_its_titles_and_only_its_owner_or_an_a
         matches!(
             &refused,
             AppError::UnauthorizedReason { reason, .. }
-                if *reason == crate::error_reasons::authorization::ACTION_PERMISSION_DENIED
+                if *reason == crate::AuthorizationReason::ActionPermissionDenied.code()
         ),
         "{refused:?}"
     );

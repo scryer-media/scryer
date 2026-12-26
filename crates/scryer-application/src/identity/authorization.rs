@@ -8,6 +8,18 @@ use scryer_domain::{
 use super::UserPermissionSets;
 use crate::{AppError, AppResult, AppUseCase};
 
+crate::reason_codes! {
+    /// Every reason a permission check can refuse with.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum AuthorizationReason {
+        /// You do not have permission to perform this action.
+        ActionPermissionDenied => "AUTHORIZATION_ACTION_PERMISSION_DENIED",
+        /// You do not have access to this library.
+        LibraryAccessDenied => "AUTHORIZATION_LIBRARY_ACCESS_DENIED",
+    }
+}
+
 /// What a set grants on every library: its all-libraries mask, and every
 /// library permission if the set grants Manage Permissions.
 fn everywhere(set: &PermissionSet) -> LibraryPermissionMask {
@@ -300,7 +312,7 @@ impl AppUseCase {
             Err(super::key_limits::outside_key_permissions())
         } else {
             Err(AppError::unauthorized_reason(
-                crate::error_reasons::authorization::ACTION_PERMISSION_DENIED,
+                crate::AuthorizationReason::ActionPermissionDenied,
                 "You do not have permission to perform this action".to_string(),
             ))
         }
@@ -319,7 +331,7 @@ impl AppUseCase {
             Ok(())
         } else {
             Err(AppError::unauthorized_reason(
-                crate::error_reasons::authorization::ACTION_PERMISSION_DENIED,
+                crate::AuthorizationReason::ActionPermissionDenied,
                 "You do not have permission to perform this action".to_string(),
             ))
         }
@@ -360,7 +372,7 @@ impl AppUseCase {
             Ok(())
         } else {
             Err(AppError::unauthorized_reason(
-                crate::error_reasons::authorization::ACTION_PERMISSION_DENIED,
+                crate::AuthorizationReason::ActionPermissionDenied,
                 "You do not have permission to perform this action".to_string(),
             ))
         }
@@ -379,7 +391,7 @@ impl AppUseCase {
             Err(super::key_limits::outside_key_permissions())
         } else {
             Err(AppError::unauthorized_reason(
-                crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
+                crate::AuthorizationReason::LibraryAccessDenied,
                 "You do not have access to this library".to_string(),
             ))
         }
@@ -530,7 +542,7 @@ impl AppUseCase {
             Ok(())
         } else {
             Err(AppError::unauthorized_reason(
-                crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
+                crate::AuthorizationReason::LibraryAccessDenied,
                 "You do not have access to this library".to_string(),
             ))
         }
@@ -548,7 +560,7 @@ impl AppUseCase {
         let library_ids = self.privileged_library_ids(actor, facet).await?;
         if library_ids.is_empty() {
             Err(AppError::unauthorized_reason(
-                crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
+                crate::AuthorizationReason::LibraryAccessDenied,
                 "You do not have access to this library".to_string(),
             ))
         } else {

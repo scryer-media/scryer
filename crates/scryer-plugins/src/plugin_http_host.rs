@@ -3701,7 +3701,7 @@ mod tests {
         ) -> scryer_application::AppResult<()> {
             if self.deny_monthly_admission {
                 Err(scryer_application::AppError::validation_refused(
-                    scryer_application::error_reasons::indexer_monthly_quota::REQUEST_LIMIT_REACHED,
+                    scryer_application::IndexerMonthlyQuotaReason::RequestLimitReached,
                     "monthly request limit reached",
                 ))
             } else {
@@ -3759,8 +3759,10 @@ mod tests {
 
         assert_eq!(error.kind, HostHttpErrorKind::QuotaRefused);
         assert_eq!(
-            error.reason,
-            Some(scryer_application::error_reasons::indexer_monthly_quota::REQUEST_LIMIT_REACHED)
+            error
+                .reason
+                .and_then(scryer_application::IndexerMonthlyQuotaReason::parse),
+            Some(scryer_application::IndexerMonthlyQuotaReason::RequestLimitReached)
         );
         assert_eq!(stats.sent(), 0);
         assert!(
