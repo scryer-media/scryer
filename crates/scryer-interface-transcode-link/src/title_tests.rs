@@ -183,7 +183,7 @@ fn a_titles_facts_are_checked_and_passed_on() {
 /// of no kind.
 #[test]
 fn a_title_that_does_not_join_says_why() {
-    use scryer_matroska_join::reasons;
+    use scryer_transcode_link::join::reasons;
     for (fault, kind) in [
         (
             reasons::TRANSCODE_JOIN_APPEND_SEAM_CHECK_FAILED,

@@ -9,7 +9,7 @@
 //! Three sources are read, never written:
 //!
 //! - a PGS or VobSub track of a Matroska file, copied by
-//!   [`scryer_matroska_join::image_track_stage`];
+//!   [`scryer_transcode_link::join::image_track_stage`];
 //! - a `.sup` file beside the video, already a PGS stream, copied as is
 //!   after its first segment header is checked;
 //! - an `.idx` and `.sub` pair beside the video. The `.sub` file is an MPEG
@@ -34,7 +34,7 @@ pub const MAX_STAGED_IMAGE_BYTES: u64 = 512 * 1024 * 1024;
 pub const MAX_IDX_BYTES: u64 = 16 * 1024 * 1024;
 
 /// The largest staged VobSub header: the plugin SDK's own bound.
-pub const MAX_VOBSUB_HEADER_BYTES: usize = scryer_matroska_join::MAX_VOBSUB_HEADER_BYTES;
+pub const MAX_VOBSUB_HEADER_BYTES: usize = scryer_transcode_link::join::MAX_VOBSUB_HEADER_BYTES;
 
 /// The most `.idx` timestamp entries kept for one stream.
 const MAX_IDX_ENTRIES: usize = 500_000;
@@ -43,8 +43,8 @@ const MAX_IDX_ENTRIES: usize = 500_000;
 /// and the track's own blocks count as bytes, other blocks are passed over
 /// with a seek. Both bounds are far above any real file and stop only a
 /// hostile one.
-const EMBEDDED_BUDGET: scryer_matroska_join::TextTrackBudget =
-    scryer_matroska_join::TextTrackBudget {
+const EMBEDDED_BUDGET: scryer_transcode_link::join::TextTrackBudget =
+    scryer_transcode_link::join::TextTrackBudget {
         bytes: 4 << 30,
         elements: 1 << 30,
     };
@@ -219,7 +219,7 @@ fn stage_embedded(
     ordinal: usize,
     expected_bytes: Option<u64>,
 ) -> AppResult<StagedImageInput> {
-    use scryer_matroska_join::{ImageCodec, ImageTrackError};
+    use scryer_transcode_link::join::{ImageCodec, ImageTrackError};
     let file = open_read(video)?;
     // Asked of the open file, so it costs no second look at the path.
     if let Some(expected) = expected_bytes {
@@ -230,9 +230,9 @@ fn stage_embedded(
     }
     let stream_path = dir.path().join(STREAM);
     let mut writer = StagedWriter::create(&stream_path)?;
-    let read = scryer_matroska_join::image_track_stage(
+    let read = scryer_transcode_link::join::image_track_stage(
         file,
-        &scryer_matroska_join::JoinLimits::default(),
+        &scryer_transcode_link::join::JoinLimits::default(),
         ordinal,
         MAX_STAGED_IMAGE_BYTES,
         EMBEDDED_BUDGET,
@@ -915,7 +915,7 @@ timestamp: 00:02:00:000, filepos: 000000800\n";
 
     #[test]
     fn an_embedded_track_is_read_only_from_the_video_that_was_catalogued() {
-        use scryer_matroska_join::synth::{SynthFile, SynthPacket, SynthTrack};
+        use scryer_transcode_link::join::synth::{SynthFile, SynthPacket, SynthTrack};
         let mut pgs = SynthTrack::subtitles(1, 10);
         pgs.codec_id = "S_HDMV/PGS".into();
         let synth = SynthFile {

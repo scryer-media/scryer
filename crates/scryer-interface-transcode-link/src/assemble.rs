@@ -32,7 +32,7 @@ use scryer_application::transcoding::jobs::{
     AssemblySideEnd, DiscAppendFailure, DiscAppendFault, DiscAppendRequest, DiscAppended,
     TranscodeAssembler,
 };
-use scryer_matroska_join::{
+use scryer_transcode_link::join::{
     AppendPlan, Appender, Boundary, ChapterMark, Connection, CopyCheck, DolbyVisionLayers,
     EdgeLimits, InputSource, JoinError, JoinJob, JoinLimits, JoinReport, MetadataInput,
     OutputTrack, PlayItem, RangeSource, SeamTolerance, ServedCopy, ServedOutcome, SidePiece,
@@ -562,7 +562,7 @@ fn check_piece_tracks(
 fn check_dvd_piece_tracks(
     disc: &DiscRemux,
     item: &DiscItem,
-    found: &[scryer_matroska_join::PieceTrack],
+    found: &[scryer_transcode_link::join::PieceTrack],
 ) -> Result<(), DiscAppendFailure> {
     let wanted: Vec<&str> = (0..disc.tracks.len())
         .filter(|&track| piece_number(item, track).is_some())
@@ -619,7 +619,7 @@ impl Seek for JoinFile {
     }
 }
 
-impl scryer_matroska_join::WorkingFile for JoinFile {
+impl scryer_transcode_link::join::WorkingFile for JoinFile {
     fn set_len(&mut self, len: u64) -> io::Result<()> {
         self.0.set_len(len)
     }
@@ -826,14 +826,14 @@ fn audio_grid_blocking(
                 format!("opening the source: {error}"),
             )
         })?;
-    let grid = scryer_matroska_join::audio_grid(
+    let grid = scryer_transcode_link::join::audio_grid(
         BufReader::with_capacity(1 << 20, file),
         stream as usize,
         &JoinLimits::default(),
-        &scryer_matroska_join::GridLimits::default(),
+        &scryer_transcode_link::join::GridLimits::default(),
     )
     .map_err(|failure| match failure {
-        scryer_matroska_join::GridFailure::Unreadable(error) => {
+        scryer_transcode_link::join::GridFailure::Unreadable(error) => {
             read_failure(Some(StoredReason::parse(error.reason())), error.to_string())
         }
         other => read_failure(
@@ -866,32 +866,32 @@ fn audio_phase_blocking(
                 format!("opening the source: {error}"),
             ))
         })?;
-    let grid = scryer_matroska_join::AudioGrid {
+    let grid = scryer_transcode_link::join::AudioGrid {
         sample_rate: ask.grid.sample_rate,
         spacing: ask.grid.spacing,
         key_offset: ask.grid.key_offset,
         frame: ask.grid.frame,
         first_sample: ask.grid.first_sample,
     };
-    scryer_matroska_join::audio_phase(
+    scryer_transcode_link::join::audio_phase(
         &mut BufReader::with_capacity(1 << 20, file),
-        &scryer_matroska_join::PhaseRequest {
+        &scryer_transcode_link::join::PhaseRequest {
             index: stream as usize,
             seek_ms: ask.seek_ms,
             seam_ms: ask.seam_ms,
             grid,
         },
         &JoinLimits::default(),
-        &scryer_matroska_join::PhaseLimits::default(),
+        &scryer_transcode_link::join::PhaseLimits::default(),
     )
     .map_err(|failure| match failure {
-        scryer_matroska_join::PhaseFailure::SeekEarlier { before_ms } => {
+        scryer_transcode_link::join::PhaseFailure::SeekEarlier { before_ms } => {
             PhaseMiss::SeekBefore(before_ms)
         }
-        scryer_matroska_join::PhaseFailure::Unreadable(error) => PhaseMiss::StartOver(
+        scryer_transcode_link::join::PhaseFailure::Unreadable(error) => PhaseMiss::StartOver(
             read_failure(Some(StoredReason::parse(error.reason())), error.to_string()),
         ),
-        scryer_matroska_join::PhaseFailure::NoCues => PhaseMiss::StartOver(read_failure(
+        scryer_transcode_link::join::PhaseFailure::NoCues => PhaseMiss::StartOver(read_failure(
             Some(refusal::JobReason::ResumeOpusNoCues.into()),
             "the source names no Cues".to_string(),
         )),
@@ -1152,7 +1152,7 @@ fn source_edges(
 ) -> Option<SourceEdges> {
     let numbers: Vec<u64> = track_numbers.values().copied().collect();
     let edges = match format {
-        EdgeFormat::Matroska => scryer_matroska_join::track_edges(
+        EdgeFormat::Matroska => scryer_transcode_link::join::track_edges(
             &DiskRange::new(source)?,
             &numbers,
             &JoinLimits::default(),
@@ -1160,7 +1160,7 @@ fn source_edges(
         ),
         EdgeFormat::Mp4 => {
             let file = Disk::process().open_blocking(source, Open::read()).ok()?;
-            scryer_matroska_join::mp4_edges(
+            scryer_transcode_link::join::mp4_edges(
                 BufReader::with_capacity(IO_BUFFER, file),
                 &numbers,
                 &JoinLimits::default(),
@@ -1243,13 +1243,17 @@ fn digest_reading_tracks(
     let limits = JoinLimits::default();
     let (read, outcomes) = match copies {
         Some(copies) => {
-            match scryer_matroska_join::file_tracks_checking_copies(&mut hashing, &limits, copies) {
+            match scryer_transcode_link::join::file_tracks_checking_copies(
+                &mut hashing,
+                &limits,
+                copies,
+            ) {
                 Ok((scale, tracks, outcomes)) => (Some((scale, tracks)), Some(outcomes)),
                 Err(_) => (None, None),
             }
         }
         None => (
-            scryer_matroska_join::file_tracks(&mut hashing, &limits).ok(),
+            scryer_transcode_link::join::file_tracks(&mut hashing, &limits).ok(),
             None,
         ),
     };
@@ -1309,7 +1313,7 @@ fn digest(file: DiskFile) -> io::Result<AssembledFile> {
 pub(crate) mod tests {
     use super::*;
     use scryer_application::transcoding::jobs::AssemblySide;
-    use scryer_matroska_join::synth::{SynthFile, SynthPacket, SynthTrack, packet_bytes};
+    use scryer_transcode_link::join::synth::{SynthFile, SynthPacket, SynthTrack, packet_bytes};
 
     fn scratch(name: &str) -> PathBuf {
         let dir =
@@ -1332,7 +1336,7 @@ pub(crate) mod tests {
 
     #[test]
     fn every_reason_of_the_join_library_is_known() {
-        assert_eq!(JoinReason::CODES, scryer_matroska_join::reasons::ALL);
+        assert_eq!(JoinReason::CODES, scryer_transcode_link::join::reasons::ALL);
     }
 
     #[tokio::test]
@@ -1376,7 +1380,7 @@ pub(crate) mod tests {
         let bytes = std::fs::read(&output).unwrap();
         assert_eq!(file.size, bytes.len() as u64);
         assert_eq!(file.blake3, blake3::hash(&bytes).to_hex().to_string());
-        let packets = scryer_matroska_join::synth::read_packets(&bytes).unwrap();
+        let packets = scryer_transcode_link::join::synth::read_packets(&bytes).unwrap();
         assert_eq!(packets.iter().filter(|p| p.track == 1).count(), 10);
         assert_eq!(packets.iter().filter(|p| p.track == 2).count(), 20);
         let font = packet_bytes(9, 0, 512);
@@ -1695,7 +1699,7 @@ pub(crate) mod tests {
             .await
             .expect("joined");
         let bytes = std::fs::read(&output).unwrap();
-        let packets = scryer_matroska_join::synth::read_packets(&bytes).unwrap();
+        let packets = scryer_transcode_link::join::synth::read_packets(&bytes).unwrap();
         assert_eq!(packets.len(), 5);
         let font = packet_bytes(9, 1, 512);
         assert!(
@@ -2165,7 +2169,7 @@ pub(crate) mod tests {
             };
             let bytes = std::fs::read(dir.join("title.mkv")).unwrap();
             assert_eq!(file.blake3, blake3::hash(&bytes).to_hex().to_string());
-            let packets = scryer_matroska_join::synth::read_packets(&bytes).unwrap();
+            let packets = scryer_transcode_link::join::synth::read_packets(&bytes).unwrap();
             let on = |track: u64| -> Vec<i64> {
                 packets
                     .iter()
@@ -2249,7 +2253,7 @@ pub(crate) mod tests {
                 let title = std::fs::read(dir.join("title.mkv")).unwrap();
                 assert_eq!(file.size, title.len() as u64);
                 assert_eq!(file.blake3, blake3::hash(&title).to_hex().to_string());
-                let packets = scryer_matroska_join::synth::read_packets(&title).unwrap();
+                let packets = scryer_transcode_link::join::synth::read_packets(&title).unwrap();
                 let video: Vec<i64> = packets
                     .iter()
                     .filter(|packet| packet.track == 1)
@@ -2441,7 +2445,7 @@ pub(crate) mod tests {
                 "{appended:?}"
             );
             let title = std::fs::read(dir.join("title.mkv")).unwrap();
-            let packets = scryer_matroska_join::synth::read_packets(&title).unwrap();
+            let packets = scryer_transcode_link::join::synth::read_packets(&title).unwrap();
             assert!(packets.iter().all(|packet| packet.track <= 2), "no core");
             assert!(packets.iter().any(|packet| packet.track == 2));
             std::fs::remove_dir_all(&dir).unwrap();
@@ -2506,7 +2510,7 @@ pub(crate) mod tests {
                 .iter()
                 .map(|header| [*header, &t.to_be_bytes()[..]].concat())
                 .collect();
-            scryer_matroska_join::synth::length_prefixed(&nals, 4)
+            scryer_transcode_link::join::synth::length_prefixed(&nals, 4)
         }
 
         /// Item 0's piece: the base layer (track 1), AC-3 (track 2) and,
@@ -2592,7 +2596,7 @@ pub(crate) mod tests {
             );
             assert_eq!(std::fs::read(&path).unwrap(), bytes, "the piece is read");
             let title = std::fs::read(dir.join("title.mkv")).unwrap();
-            let packets = scryer_matroska_join::synth::read_packets(&title).unwrap();
+            let packets = scryer_transcode_link::join::synth::read_packets(&title).unwrap();
             assert!(
                 packets.iter().all(|packet| packet.track <= 2),
                 "no layer track"

@@ -1,15 +1,16 @@
 //! A real Blu-ray folder imported end to end, by hand: the completed
 //! download's import reads the disc and queues its disc job, the dispatcher
-//! gives the job to Scryer's own worker (the real worker, run by this test
-//! binary as "transcode on this machine" starts the managed worker, with
-//! Scryer's own ffmpeg), each
-//! play item's copy is joined into the title's file with the shipped join,
+//! gives the job to Scryer's own worker (a built worker program, started as
+//! "transcode on this machine" starts the managed worker, with Scryer's own
+//! ffmpeg), each play item's copy is joined into the title's file with the shipped join,
 //! and the import places it. Ignored, and skipped unless these are set:
 //!
 //! - `SCRYER_DISC_E2E_ROOT`: the completed download's folder, which holds the
 //!   disc folder (the directory with `BDMV`). Only read; the test makes no
 //!   file under it and refuses any import from it.
 //! - `SCRYER_DISC_E2E_FFMPEG`: the ffmpeg Scryer manages.
+//! - `SCRYER_DISC_E2E_WORKER`: the `scryer-transcode-worker` program Scryer
+//!   starts as its own worker, built from the revision Scryer pins.
 //! - `SCRYER_DISC_E2E_OUT`: an empty folder for the library, Scryer's
 //!   scratch and the report. It must not be under `/Volumes/Media`.
 //!
@@ -86,6 +87,7 @@ enum Mode {
 struct Env {
     root: PathBuf,
     ffmpeg: PathBuf,
+    worker: PathBuf,
     out: PathBuf,
     mode: Mode,
     runtime_minutes: i32,
@@ -107,6 +109,7 @@ fn env() -> Option<Env> {
     Some(Env {
         root: var("SCRYER_DISC_E2E_ROOT")?,
         ffmpeg: var("SCRYER_DISC_E2E_FFMPEG")?,
+        worker: var("SCRYER_DISC_E2E_WORKER")?,
         out: var("SCRYER_DISC_E2E_OUT")?,
         mode: match std::env::var("SCRYER_DISC_E2E_PROFILE").as_deref() {
             Ok("av1") => Mode::Av1,
@@ -764,10 +767,7 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
     )
     .await
     .expect("the policy");
-    let worker_dir = env.out.join("worker");
-    std::fs::create_dir_all(&worker_dir).expect("the worker folder");
-    ctx.managed_worker
-        .set_active(Some(super::local_worker_script(&worker_dir)));
+    ctx.managed_worker.set_active(Some(env.worker.clone()));
     ctx.managed_ffmpeg.set_active(Some(env.ffmpeg.clone()));
     app.set_transcode_local_ffmpeg_enabled(&user, true)
         .await
@@ -1584,6 +1584,7 @@ async fn a_placed_disc_title_is_inspected() {
     let env = Env {
         root: PathBuf::new(),
         ffmpeg: PathBuf::new(),
+        worker: PathBuf::new(),
         out,
         mode: match std::env::var("SCRYER_DISC_E2E_PROFILE").as_deref() {
             Ok("av1") => Mode::Av1,

@@ -709,8 +709,8 @@ const MAX_EMBEDDED_REFERENCE_CUES: usize = 20_000;
 /// each block of every track included: a whole day of 60 fps video with
 /// a dozen audio and subtitle tracks walks under 100 million. Both are far
 /// above any real file, to stop only a hostile one.
-const MAX_EMBEDDED_REFERENCE: scryer_matroska_join::TextTrackBudget =
-    scryer_matroska_join::TextTrackBudget {
+const MAX_EMBEDDED_REFERENCE: scryer_transcode_link::join::TextTrackBudget =
+    scryer_transcode_link::join::TextTrackBudget {
         bytes: 2 << 30,
         elements: 1 << 30,
     };
@@ -721,7 +721,7 @@ const MAX_EMBEDDED_REFERENCE: scryer_matroska_join::TextTrackBudget =
 fn embedded_reference_subtitle(
     video_path: &Path,
     ordinal: usize,
-    budget: scryer_matroska_join::TextTrackBudget,
+    budget: scryer_transcode_link::join::TextTrackBudget,
 ) -> AppResult<Option<SubtitleSyncReferenceSubtitle>> {
     let file = match Disk::process().open_blocking(video_path, Open::read()) {
         Ok(file) => file,
@@ -734,9 +734,9 @@ fn embedded_reference_subtitle(
             return Ok(None);
         }
     };
-    let read = scryer_matroska_join::text_track_cues(
+    let read = scryer_transcode_link::join::text_track_cues(
         file,
-        &scryer_matroska_join::JoinLimits::default(),
+        &scryer_transcode_link::join::JoinLimits::default(),
         ordinal,
         MAX_EMBEDDED_REFERENCE_CUES,
         budget,
@@ -757,15 +757,15 @@ fn embedded_reference_subtitle(
             }
         }
         Err(
-            scryer_matroska_join::TextTrackError::ReadLimit { .. }
-            | scryer_matroska_join::TextTrackError::ElementLimit { .. },
+            scryer_transcode_link::join::TextTrackError::ReadLimit { .. }
+            | scryer_transcode_link::join::TextTrackError::ElementLimit { .. },
         ) => {
             return Err(AppError::validation_refused(
                 crate::SubtitleReason::ResyncEmbeddedReadLimit,
                 "the embedded subtitle track needs more of the video read than a re-sync reads",
             ));
         }
-        Err(scryer_matroska_join::TextTrackError::Join(error)) => {
+        Err(scryer_transcode_link::join::TextTrackError::Join(error)) => {
             tracing::debug!(
                 path = %video_path.display(),
                 error = %error,
@@ -775,7 +775,7 @@ fn embedded_reference_subtitle(
         }
     };
     Ok(Some(SubtitleSyncReferenceSubtitle {
-        content: scryer_matroska_join::cues_to_srt(&cues),
+        content: scryer_transcode_link::join::cues_to_srt(&cues),
         format: "srt".to_string(),
         file_name: Some(format!("embedded-{ordinal}.srt")),
         encoding_hint: Some("utf-8".to_string()),
@@ -1211,7 +1211,9 @@ mod tests {
 
     #[test]
     fn an_embedded_track_past_the_read_limit_is_refused() {
-        use scryer_matroska_join::synth::{SynthFile, SynthPacket, SynthTrack, packet_bytes};
+        use scryer_transcode_link::join::synth::{
+            SynthFile, SynthPacket, SynthTrack, packet_bytes,
+        };
 
         let temp_dir = tempfile::tempdir().unwrap();
         let video_path = temp_dir.path().join("synthetic.mkv");
@@ -1229,7 +1231,8 @@ mod tests {
         let size = video.len() as u64;
         std::fs::write(&video_path, video).unwrap();
 
-        let budget = |bytes, elements| scryer_matroska_join::TextTrackBudget { bytes, elements };
+        let budget =
+            |bytes, elements| scryer_transcode_link::join::TextTrackBudget { bytes, elements };
         let whole = embedded_reference_subtitle(&video_path, 0, budget(size, 1_000))
             .unwrap()
             .expect("the whole file is within the budget");
@@ -1248,7 +1251,9 @@ mod tests {
 
     #[tokio::test]
     async fn an_embedded_text_track_reaches_the_engine_as_an_srt_reference() {
-        use scryer_matroska_join::synth::{SynthFile, SynthPacket, SynthTrack, packet_bytes};
+        use scryer_transcode_link::join::synth::{
+            SynthFile, SynthPacket, SynthTrack, packet_bytes,
+        };
 
         let temp_dir = tempfile::tempdir().unwrap();
         let video_path = temp_dir.path().join("synthetic.mkv");

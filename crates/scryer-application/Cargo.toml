@@ -38,7 +38,6 @@ scryer-media-types = { path = "../scryer-media-types" }
 scryer-domain = { path = "../scryer-domain" }
 scryer-disk = { path = "../scryer-disk", features = ["smb"] }
 # Checks a joined file's copied tracks against the source bytes served.
-scryer-matroska-join = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "cf691e75d9e9f00fe24321ecaf09504814931c10" }
 scryer-plugin-sdk = { path = "../scryer-plugin-sdk" }
 # The one JSON and XML codec.
 scryer-codec = { path = "../scryer-codec" }
@@ -46,9 +45,9 @@ scryer-codec = { path = "../scryer-codec" }
 bytes = "1"
 # The worker link's reader of ffmpeg's listings, shared with the SSH hosts'
 # capability probe.
-scryer-transcode-command = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "cf691e75d9e9f00fe24321ecaf09504814931c10" }
-scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "cf691e75d9e9f00fe24321ecaf09504814931c10" }
-scryer-transcode-run = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "cf691e75d9e9f00fe24321ecaf09504814931c10" }
+scryer-transcode-command = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "b69d9b507efed0e76b0f9cd7b804fe8a4719521f" }
+scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "b69d9b507efed0e76b0f9cd7b804fe8a4719521f" }
+scryer-transcode-run = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "b69d9b507efed0e76b0f9cd7b804fe8a4719521f" }
 scryer-release-parser = { path = "../scryer-release-parser" }
 scryer-rules = { path = "../scryer-rules" }
 mediaprobe = { workspace = true, optional = true }
@@ -122,7 +121,7 @@ scryer-tunnel = { workspace = true, features = ["test-support"] }
 # silenced roots.
 scryer-disk = { path = "../scryer-disk", features = ["smb", "test-support"] }
 # Synthetic Matroska sources.
-scryer-matroska-join = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "cf691e75d9e9f00fe24321ecaf09504814931c10", features = ["test-support"] }
+scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "b69d9b507efed0e76b0f9cd7b804fe8a4719521f", features = ["test-support"] }
 # Local HTTP/3 CONNECT fixture, using the same approved transport and crypto.
 http = "1"
 quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-aws-lc-rs"] }
