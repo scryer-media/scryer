@@ -13,7 +13,6 @@ use crate::{ImageError, ImageResult};
 
 const MARKER_PREFIX: u8 = 0xFF;
 const SOI: [u8; 2] = [0xFF, 0xD8];
-const APP0: u8 = 0xE0;
 const SOF2: u8 = 0xC2;
 
 /// Walks the JPEG headers up to the first frame header and refuses a
@@ -95,7 +94,7 @@ fn first_frame_sampling(bytes: &[u8]) -> Option<FrameSampling<'_>> {
                 // Start of scan before any frame, end of image, and the
                 // arithmetic-coding and line-count markers all stop the decoder.
                 0xDA | 0xD9 | 0xCC | 0xDC => return None,
-                _ => pos += segment_len(marker, bytes.get(pos..)?)?,
+                _ => pos += segment_len(bytes.get(pos..)?)?,
             }
         }
         last_byte = marker;
@@ -103,17 +102,11 @@ fn first_frame_sampling(bytes: &[u8]) -> Option<FrameSampling<'_>> {
 }
 
 /// Bytes the decoder consumes after a non-frame marker, length field included.
-fn segment_len(marker: u8, rest: &[u8]) -> Option<usize> {
+/// It reads every such segment, APP0 among them, by the length the segment
+/// states and refuses one shorter than its own length field.
+fn segment_len(rest: &[u8]) -> Option<usize> {
     let length = usize::from(u16::from_be_bytes([*rest.first()?, *rest.get(1)?]));
-    if length < 2 {
-        return None;
-    }
-    // The decoder reads a five-byte identifier from any APP0 longer than five
-    // bytes before skipping the rest, so a six-byte APP0 consumes seven.
-    if marker == APP0 && length == 6 {
-        return Some(7);
-    }
-    Some(length)
+    (length >= 2).then_some(length)
 }
 
 /// Reads a frame header that follows its marker: length, precision, height,

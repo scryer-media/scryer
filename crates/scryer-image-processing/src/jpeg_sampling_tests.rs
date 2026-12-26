@@ -520,26 +520,33 @@ fn fill_bytes_and_stray_bytes_before_the_frame_are_walked_like_the_decoder() {
 }
 
 #[test]
-fn a_frame_behind_a_six_byte_app0_is_refused() {
+fn a_six_byte_app0_is_walked_by_its_length_like_the_decoder() {
+    const SIX_BYTE_APP0: [u8; 8] = [0xFF, 0xE0, 0x00, 0x06, 0x4A, 0x46, 0x49, 0x46];
     let jpeg = synthetic_jpeg(7, 9, REFUSED, Coding::Progressive);
-    let frame_end = {
-        let frame = jpeg
-            .windows(2)
-            .position(|pair| pair == [0xFF, 0xC2])
-            .unwrap();
-        frame + 2 + 17
-    };
-    // The guard consumes seven bytes for a six-byte APP0, as zune-jpeg did,
-    // so it takes the trailing 0xFF as segment data, reads the APP1 header as
-    // stray bytes and reaches the frame header. jpeg-turbo consumes the six
-    // the segment states, reads an APP1 whose length runs past the frame
-    // header and finds no frame. Either way nothing is decoded.
+
+    // The frame header follows the segment directly: the decoder reads it, so
+    // the guard must too. A walk one byte longer would take the frame's 0xFF
+    // as segment data and let the layout through.
+    let direct = insert_before_frame(&jpeg, &SIX_BYTE_APP0);
+    assert_eq!(decoder_dimensions(&direct), (7, 9));
+    assert_refused(&direct, "frame after a six-byte APP0");
+
+    // An APP1 after the segment whose length runs past the frame header hides
+    // the frame from the decoder, which then finds none. The guard walks the
+    // same bytes and leaves the stream for the decoder to refuse.
+    let frame_end = jpeg
+        .windows(2)
+        .position(|pair| pair == [0xFF, 0xC2])
+        .unwrap()
+        + 2
+        + 17;
     let app1_span = (frame_end + 4) as u16;
-    let mut prefix = vec![0xFF, 0xE0, 0x00, 0x06, 0x4A, 0x46, 0x49, 0x46, 0xFF, 0xE1];
+    let mut prefix = SIX_BYTE_APP0.to_vec();
+    prefix.extend_from_slice(&[0xFF, 0xE1]);
     prefix.extend_from_slice(&app1_span.to_be_bytes());
     let hidden = [&jpeg[..2], &prefix, &jpeg[2..]].concat();
     assert!(jpeg_turbo::read(&hidden, jpeg_turbo::DecodeLimits::new(u64::MAX)).is_err());
-    assert_refused(&hidden, "frame behind a six-byte APP0");
+    assert_eq!(refuse_unsupported_jpeg_sampling(&hidden), Ok(()));
 }
 
 #[test]
