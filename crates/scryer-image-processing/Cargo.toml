@@ -29,9 +29,7 @@ jpeg-planes = ["codecs"]
 avif-turbo = { version = "0.1.0", optional = true }
 # Every resize: Lanczos3 in fixed point, by rows or whole. Its SIMD is picked
 # at run time.
-# Pinned to a revision until its first release is on crates.io; a release of
-# Scryer takes the published crate.
-image-resize-turbo = { git = "https://github.com/scryer-media/image-resize-turbo.git", rev = "256608dae2dac8ac3436b7adfede9513f95dda9e" }
+image-resize-turbo = "0.1.0"
 # JPEG decoding, whole or by rows: zune-jpeg forked into one crate for
 # stills. Its SIMD is picked at run time.
 jpeg-turbo = { version = "0.1.0", optional = true }
@@ -46,5 +44,5 @@ webp-turbo = { version = "0.1.0", optional = true }
 
 # The tests compare against `image`'s codecs.
 [dev-dependencies]
-image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+image = { version = "0.25", default-features = false, features = ["png", "webp"] }
 rayon = "=1.12.0"

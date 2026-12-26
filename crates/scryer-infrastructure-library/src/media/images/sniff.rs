@@ -45,14 +45,7 @@ mod tests {
     }
 
     fn jpeg_of(image: &DynamicImage) -> Vec<u8> {
-        let mut out = Vec::new();
-        image
-            .write_to(
-                &mut std::io::Cursor::new(&mut out),
-                image::ImageFormat::Jpeg,
-            )
-            .unwrap();
-        out
+        crate::test_jpeg::of(image)
     }
 
     fn png_of(data: &[u8], width: u32, height: u32, color: ExtendedColorType) -> Vec<u8> {

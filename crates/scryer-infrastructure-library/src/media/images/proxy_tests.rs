@@ -24,14 +24,7 @@ fn pattern(width: u32, height: u32) -> RgbaImage {
 }
 
 fn jpeg(image: &DynamicImage) -> Vec<u8> {
-    let mut out = Vec::new();
-    image
-        .write_to(
-            &mut std::io::Cursor::new(&mut out),
-            image::ImageFormat::Jpeg,
-        )
-        .unwrap();
-    out
+    crate::test_jpeg::of(image)
 }
 
 /// `jpeg` with an Exif APP1 segment stating `orientation`.
@@ -169,7 +162,7 @@ async fn webp_matches_the_processor_and_the_one_resize() {
                 .unwrap();
             assert_eq!(new, old, "{name} w{width}");
             assert_eq!(new, one_resize_webp(&bytes, width), "{name} w{width}");
-            let decoded = image::load_from_memory(&new).unwrap();
+            let decoded = crate::test_jpeg::load(&new).unwrap();
             assert_eq!(decoded.width(), width.min(upright_width), "{name} w{width}");
         }
     }

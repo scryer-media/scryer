@@ -1,6 +1,5 @@
 use super::*;
 use crate::jpeg::decode_jpeg;
-use std::io::Cursor;
 
 /// Frame coding a synthetic JPEG uses.
 #[derive(Clone, Copy, Debug)]
@@ -298,7 +297,7 @@ fn assert_refused(bytes: &[u8], label: &str) {
 fn assert_decodes_like_a_direct_decode(jpeg: &[u8], width: u16, height: u16, label: &str) {
     refuse_unsupported_jpeg_sampling(jpeg)
         .unwrap_or_else(|error| panic!("{label} refused: {error}"));
-    let direct = image::load_from_memory(jpeg)
+    let direct = crate::test_jpeg::load(jpeg)
         .unwrap_or_else(|error| panic!("{label} direct decode: {error}"))
         .to_rgba8();
     let decoded = decode_jpeg(jpeg, u64::MAX)
@@ -398,7 +397,7 @@ fn ycck_decodes_to_the_same_pixels_as_a_direct_decode() {
     let sampling = [(2, 2), (1, 1), (1, 1), (2, 2)];
     for coding in [Coding::Baseline, Coding::Progressive] {
         let jpeg = synthetic_jpeg_with_transform(37, 29, &sampling, coding, true);
-        let direct = image::load_from_memory(&jpeg).unwrap().to_rgba8();
+        let direct = crate::test_jpeg::load(&jpeg).unwrap().to_rgba8();
         assert!(
             decode_jpeg(&jpeg, u64::MAX).unwrap().as_bytes() == direct.as_raw(),
             "{coding:?}"
@@ -498,9 +497,7 @@ fn decoder_dimensions(bytes: &[u8]) -> (u32, u32) {
         .position(|window| window == refused)
         .expect("the refused frame header");
     let swapped = [&bytes[..at], &supported, &bytes[at + refused.len()..]].concat();
-    image::ImageReader::with_format(Cursor::new(swapped), image::ImageFormat::Jpeg)
-        .into_dimensions()
-        .unwrap()
+    crate::test_jpeg::dimensions(&swapped)
 }
 
 /// Inserts `bytes` in front of the frame header.
@@ -523,25 +520,33 @@ fn fill_bytes_and_stray_bytes_before_the_frame_are_walked_like_the_decoder() {
 }
 
 #[test]
-fn six_byte_app0_hides_what_follows_as_the_decoder_reads_it() {
+fn a_six_byte_app0_is_walked_by_its_length_like_the_decoder() {
+    const SIX_BYTE_APP0: [u8; 8] = [0xFF, 0xE0, 0x00, 0x06, 0x4A, 0x46, 0x49, 0x46];
     let jpeg = synthetic_jpeg(7, 9, REFUSED, Coding::Progressive);
-    let frame_end = {
-        let frame = jpeg
-            .windows(2)
-            .position(|pair| pair == [0xFF, 0xC2])
-            .unwrap();
-        frame + 2 + 17
-    };
-    // The decoder consumes seven bytes for a six-byte APP0, so it takes the
-    // trailing 0xFF as segment data and reads the APP1 header as stray bytes.
-    // A walker that consumed six would read an APP1 whose length runs past the
-    // frame header and never see it.
+
+    // The frame header follows the segment directly: the decoder reads it, so
+    // the guard must too. A walk one byte longer would take the frame's 0xFF
+    // as segment data and let the layout through.
+    let direct = insert_before_frame(&jpeg, &SIX_BYTE_APP0);
+    assert_eq!(decoder_dimensions(&direct), (7, 9));
+    assert_refused(&direct, "frame after a six-byte APP0");
+
+    // An APP1 after the segment whose length runs past the frame header hides
+    // the frame from the decoder, which then finds none. The guard walks the
+    // same bytes and leaves the stream for the decoder to refuse.
+    let frame_end = jpeg
+        .windows(2)
+        .position(|pair| pair == [0xFF, 0xC2])
+        .unwrap()
+        + 2
+        + 17;
     let app1_span = (frame_end + 4) as u16;
-    let mut prefix = vec![0xFF, 0xE0, 0x00, 0x06, 0x4A, 0x46, 0x49, 0x46, 0xFF, 0xE1];
+    let mut prefix = SIX_BYTE_APP0.to_vec();
+    prefix.extend_from_slice(&[0xFF, 0xE1]);
     prefix.extend_from_slice(&app1_span.to_be_bytes());
     let hidden = [&jpeg[..2], &prefix, &jpeg[2..]].concat();
-    assert_eq!(decoder_dimensions(&hidden), (7, 9));
-    assert_refused(&hidden, "frame behind a six-byte APP0");
+    assert!(jpeg_turbo::read(&hidden, jpeg_turbo::DecodeLimits::new(u64::MAX)).is_err());
+    assert_eq!(refuse_unsupported_jpeg_sampling(&hidden), Ok(()));
 }
 
 #[test]
@@ -665,10 +670,7 @@ fn jpegs_cut_short_are_refused_as_truncated_by_every_decode() {
     let photo = image::RgbImage::from_fn(64, 48, |x, y| {
         image::Rgb([(x * 4) as u8, (y * 5) as u8, ((x + y) * 3) as u8])
     });
-    let mut encoded = Vec::new();
-    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut encoded, 90)
-        .encode_image(&photo)
-        .unwrap();
+    let encoded = crate::test_jpeg::rgb(&photo, 90);
     let cases = [
         ("encoded baseline", encoded),
         (
@@ -778,10 +780,7 @@ fn resized_rows_are_the_whole_decode_resized() {
             ((x * y) % 251) as u8,
         ])
     });
-    let mut encoded = Vec::new();
-    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut encoded, 90)
-        .encode_image(&photo)
-        .unwrap();
+    let encoded = crate::test_jpeg::rgb(&photo, 90);
     let mut cases = vec![("encoded baseline".to_string(), encoded)];
     for coding in [Coding::Baseline, Coding::Progressive] {
         for &(label, sampling) in SUPPORTED {

@@ -124,10 +124,7 @@ mod tests {
                 ((x + y) / 2) as u8,
             ])
         });
-        let mut out = Vec::new();
-        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 95)
-            .encode_image(&picture)
-            .unwrap();
+        let out = crate::test_jpeg::rgb(&picture, 95);
         out
     }
 
@@ -172,10 +169,7 @@ mod tests {
             (6000, Scale::Quarter, Scale::Quarter),
         ] {
             let grey = image::GrayImage::new(width, width / 2 * 3);
-            let mut jpeg = Vec::new();
-            image::codecs::jpeg::JpegEncoder::new(&mut jpeg)
-                .encode_image(&grey)
-                .unwrap();
+            let jpeg = crate::test_jpeg::gray(&grey, crate::test_jpeg::QUALITY);
             let still = open(&jpeg, u64::MAX).unwrap();
             let of = |keep, sizes: &[(u32, u32)]| scale(&still, 1, keep, sizes.iter().copied());
             assert_eq!(of(Some(3.0), &[(250, 375), (70, 105)]), both, "{width}");

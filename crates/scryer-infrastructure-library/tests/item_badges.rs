@@ -18,6 +18,10 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use chrono::{DateTime, NaiveDate, Utc};
+#[path = "../src/test_jpeg.rs"]
+#[allow(dead_code)]
+mod test_jpeg;
+
 use image::{ImageFormat, Rgb, RgbImage};
 use scryer_application::MediaServerConnectionRepository;
 use scryer_application::overlays::{
@@ -82,9 +86,7 @@ fn art(shade: u8, width: u32, height: u32) -> Vec<u8> {
     let image = RgbImage::from_fn(width, height, |x, y| {
         Rgb([shade, (x % 256) as u8, (y % 256) as u8])
     });
-    let mut out = Cursor::new(Vec::new());
-    image.write_to(&mut out, ImageFormat::Jpeg).unwrap();
-    out.into_inner()
+    test_jpeg::rgb(&image, test_jpeg::QUALITY)
 }
 
 fn season_art(shade: u8) -> Vec<u8> {
@@ -1377,7 +1379,7 @@ async fn captures_the_original_first_then_skips_until_the_day_changes() {
     assert!(h.original("episode", "episode-1").is_some());
     let shown = h.server.shown("jf-season-1").unwrap();
     assert!(has_marker(&shown));
-    let card = image::load_from_memory(&h.server.shown("jf-episode-1").unwrap()).unwrap();
+    let card = test_jpeg::load(&h.server.shown("jf-episode-1").unwrap()).unwrap();
     assert!(card.width() > card.height(), "a title card stays landscape");
     let row = h.row("season-1").await.unwrap();
     assert!(row.has_original() && row.is_badged());
@@ -2552,8 +2554,8 @@ async fn episode_images_are_sent_as_stored_and_dated_ones_are_drawn_from_the_mas
     let dated = server.shown("jf-episode-1").unwrap();
     assert!(has_marker(&dated));
     assert_ne!(dated, master);
-    let drawn = image::load_from_memory(&dated).unwrap().to_rgb8();
-    let plain = image::load_from_memory(&master).unwrap().to_rgb8();
+    let drawn = test_jpeg::load(&dated).unwrap().to_rgb8();
+    let plain = test_jpeg::load(&master).unwrap().to_rgb8();
     assert_eq!(drawn.dimensions(), plain.dimensions());
     // The middle of the card carries no badge: it is the master's.
     let (x, y) = (drawn.width() / 2, drawn.height() / 2);

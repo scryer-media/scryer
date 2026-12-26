@@ -7,13 +7,16 @@
 #![allow(clippy::disallowed_methods)]
 
 use std::collections::{HashMap, HashSet};
-use std::io::Cursor;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use chrono::{DateTime, Duration, Utc};
-use image::{ImageFormat, Rgb, RgbImage};
+#[path = "../src/test_jpeg.rs"]
+#[allow(dead_code)]
+mod test_jpeg;
+
+use image::{Rgb, RgbImage};
 use scryer_application::MediaServerConnectionRepository;
 use scryer_application::overlays::{
     AppPosterOverlayServices, Countdowns, DEFAULT_POSTER_TEMPLATE_ID, ItemArtwork, ItemArtworkRead,
@@ -90,9 +93,7 @@ fn poster(shade: u8) -> Vec<u8> {
     let image = RgbImage::from_fn(400, 600, |x, y| {
         Rgb([shade, (x % 256) as u8, (y % 256) as u8])
     });
-    let mut out = Cursor::new(Vec::new());
-    image.write_to(&mut out, ImageFormat::Jpeg).unwrap();
-    out.into_inner()
+    test_jpeg::rgb(&image, test_jpeg::QUALITY)
 }
 
 /// A JPEG poster carrying the overlay marker, as another tool's render might.
@@ -100,18 +101,7 @@ fn marked_poster(shade: u8, input_hash: &str) -> Vec<u8> {
     let image = RgbImage::from_fn(400, 600, |x, y| {
         Rgb([shade, (x % 256) as u8, (y % 256) as u8])
     });
-    let mut out = Vec::new();
-    let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 90);
-    image::ImageEncoder::set_exif_metadata(&mut encoder, marker_exif(input_hash)).unwrap();
-    image::ImageEncoder::write_image(
-        encoder,
-        image.as_raw(),
-        400,
-        600,
-        image::ExtendedColorType::Rgb8,
-    )
-    .unwrap();
-    out
+    test_jpeg::rgb_with_exif(&image, 90, &marker_exif(input_hash))
 }
 
 async fn exec(datastore: &StoreDatastore, sql: &str, args: Vec<SqlArg>) {
@@ -2849,8 +2839,8 @@ fn assert_source_put_back(shown: &[u8]) {
         image_content_type(shown).is_some(),
         "an image the server takes"
     );
-    let shown = image::load_from_memory(shown).unwrap().to_rgb8();
-    let source = image::load_from_memory(&source()).unwrap().to_rgb8();
+    let shown = test_jpeg::load(shown).unwrap().to_rgb8();
+    let source = test_jpeg::load(&source()).unwrap().to_rgb8();
     assert_eq!(shown.dimensions(), source.dimensions());
     let total: u64 = shown
         .as_raw()
@@ -2861,7 +2851,7 @@ fn assert_source_put_back(shown: &[u8]) {
     let mean = total as f64 / source.as_raw().len() as f64;
     assert!(mean < 4.0, "mean difference {mean} from the source");
     // Far from the server's own poster, which differs only in one channel.
-    let own = image::load_from_memory(&servers_own()).unwrap().to_rgb8();
+    let own = test_jpeg::load(&servers_own()).unwrap().to_rgb8();
     let to_own: u64 = shown
         .as_raw()
         .iter()

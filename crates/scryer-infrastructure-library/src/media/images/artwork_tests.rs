@@ -23,9 +23,6 @@ use scryer_image_processing::jpeg::ProgressiveRows;
 
 const LIMIT: u64 = scryer_image_processing::limits::MAX_SOURCE_PIXELS;
 
-/// How far a decoded JPEG sample may be from the `image` crate's.
-const JPEG_ROUNDING: u8 = 2;
-
 fn pattern(width: u32, height: u32, alpha: bool) -> RgbaImage {
     RgbaImage::from_fn(width, height, |x, y| {
         image::Rgba([
@@ -38,14 +35,7 @@ fn pattern(width: u32, height: u32, alpha: bool) -> RgbaImage {
 }
 
 fn jpeg(image: &DynamicImage) -> Vec<u8> {
-    let mut out = Vec::new();
-    image
-        .write_to(
-            &mut std::io::Cursor::new(&mut out),
-            image::ImageFormat::Jpeg,
-        )
-        .unwrap();
-    out
+    crate::test_jpeg::of(image)
 }
 
 fn png(data: &[u8], width: u32, height: u32, color: ExtendedColorType) -> Vec<u8> {
@@ -166,7 +156,7 @@ fn jpeg_claiming(width: u16, height: u16) -> Vec<u8> {
 /// `bytes` decoded by the `image` crate and turned upright the way an EXIF
 /// orientation asks.
 fn image_oracle(bytes: &[u8], orientation: u16) -> RgbaImage {
-    let image = image::load_from_memory(bytes).unwrap();
+    let image = crate::test_jpeg::load(bytes).unwrap();
     match orientation {
         2 => image.fliph(),
         3 => image.rotate180(),
@@ -228,21 +218,7 @@ fn decoded_pixels_match_the_image_crate() {
         let old = image_oracle(&bytes, orientation);
         let (_, new) = load_within(&bytes, LIMIT).unwrap();
         assert_eq!((new.width(), new.height()), old.dimensions(), "{name}");
-        // A JPEG decodes to libjpeg-turbo's samples, which the `image`
-        // crate's decoder rounds differently by a step; every other format
-        // is exact.
-        let allowed = if name.starts_with("jpeg") {
-            JPEG_ROUNDING
-        } else {
-            0
-        };
-        let apart = new
-            .as_bytes()
-            .iter()
-            .zip(old.as_raw())
-            .map(|(new, old)| new.abs_diff(*old))
-            .max();
-        assert!(apart <= Some(allowed), "{name}: {apart:?} apart");
+        assert!(new.as_bytes() == old.as_raw().as_slice(), "{name}");
     }
 }
 
@@ -1108,10 +1084,7 @@ pub(super) fn photo_jpeg(width: u32, height: u32) -> Vec<u8> {
             ((x + y) * 160 / (width + height) + grain) as u8,
         ])
     });
-    let mut out = Vec::new();
-    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 90)
-        .encode_image(&photo)
-        .unwrap();
+    let out = crate::test_jpeg::rgb(&photo, 90);
     out
 }
 

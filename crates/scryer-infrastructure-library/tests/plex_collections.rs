@@ -7,6 +7,10 @@
 // disk-guard: test, example and build-script code may call the filesystem directly.
 #![allow(clippy::disallowed_methods)]
 
+#[path = "../src/test_jpeg.rs"]
+#[allow(dead_code)]
+mod test_jpeg;
+
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -150,7 +154,7 @@ impl PosterOverlayPlexClient for FakePlex {
         image: Vec<u8>,
     ) -> AppResult<PlexPosterUpload> {
         assert_eq!(item.item_type, "collection", "only collections get posters");
-        assert!(image::load_from_memory(&image).is_ok(), "a real image");
+        assert!(test_jpeg::load(&image).is_ok(), "a real image");
         let mut uploads = self.poster_uploads.lock().unwrap();
         let count = uploads.entry(item.rating_key.clone()).or_default();
         *count += 1;

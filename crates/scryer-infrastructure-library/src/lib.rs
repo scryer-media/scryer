@@ -4,6 +4,9 @@
 pub mod media;
 #[cfg(test)]
 mod test_alloc;
+#[cfg(test)]
+#[allow(dead_code)]
+mod test_jpeg;
 
 pub use media::*;
 
