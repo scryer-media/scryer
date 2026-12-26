@@ -3,12 +3,14 @@ use std::time::Duration;
 
 use super::*;
 use crate::Subsystem;
+use crate::identity::pairing::compared::{Polled, digits};
 use crate::lib_tests::bootstrap;
 use crate::test_wait::within_deadline;
 use crate::transcoding::workers::{
     InMemoryTranscodeWorkerRepository, TranscodeWorkerConnections, WorkerEnrolOutcome, refusal,
 };
 use scryer_domain::{AppPermission, AppPermissionMask};
+use scryer_transcode_link::pairing::{Kind, code, commitment};
 
 fn bytes(fill: u8) -> PairingBytes {
     PairingBytes([fill; 32])
@@ -29,7 +31,7 @@ fn request(key: u8) -> (PairingRequest, PairingBytes) {
         platform: PairingPlatform::Windows,
         version: "1.2.3".to_string(),
         worker_key,
-        commitment: PairingBytes(commitment(&worker_key.0, &nonce.0)),
+        commitment: PairingBytes(commitment(Kind::TranscodeWorker, &worker_key.0, &nonce.0)),
         address: Some("192.0.2.4".parse().expect("ip")),
         reached_by: None,
     };
@@ -81,11 +83,17 @@ fn the_code_and_the_commitment_match_the_fixed_vectors() {
         ),
     ] {
         assert_eq!(
-            PairingBytes(commitment(&hex(worker_key).0, &hex(worker_nonce).0)).to_hex(),
+            PairingBytes(commitment(
+                Kind::TranscodeWorker,
+                &hex(worker_key).0,
+                &hex(worker_nonce).0
+            ))
+            .to_hex(),
             committed
         );
         assert_eq!(
             digits(code(
+                Kind::TranscodeWorker,
                 &hex(worker_key).0,
                 &hex(core_key).0,
                 &hex(worker_nonce).0,
@@ -353,6 +361,7 @@ async fn an_approved_worker_enrols_with_the_key_that_paired_and_no_other() {
     assert_eq!(
         listed[0].code,
         digits(code(
+            Kind::TranscodeWorker,
             &bytes(1).0,
             &CORE_KEY.0,
             &request(1).1.0,

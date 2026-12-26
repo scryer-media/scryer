@@ -5,34 +5,31 @@
 //! match approves the worker here. Approval registers the worker the way
 //! every worker is registered and hands the waiting one its enrolment string.
 //!
-//! The caller has no session and the address may be plain HTTP, so nothing in
-//! the exchange is trusted until a person has compared the code. The code is
-//! a short authentication string over both identity keys and a nonce from
-//! each side. The worker commits to its nonce before it sees Scryer's, so
-//! neither side, nor anyone between them, can search for a code that matches.
-//! The enrolment issued is bound to the key the code was computed over: no
-//! other key can use it.
+//! The exchange, what waits and what a decision does to it are the pairing
+//! engine's, [`crate::identity::pairing`]. What is the worker's own is here:
+//! what it says about itself, the reasons it is refused with, and what
+//! approval grants. The enrolment issued is bound to the key the code was
+//! computed over: no other key can use it.
 //!
-//! What waits is held in memory only, at most [`MAX_PAIRINGS`], each for
-//! [`PAIRING_LIFETIME`]. Expiry is read from the clock on access; no task
-//! runs and nothing is written while pairings wait.
+//! At most [`MAX_PAIRINGS`] workers wait, each for [`PAIRING_LIFETIME`].
 
 use std::net::IpAddr;
-use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use aws_lc_rs::rand::{SecureRandom, SystemRandom};
 use chrono::{DateTime, Utc};
-use scryer_codec::base64::URL_SAFE_NO_PAD;
 use scryer_media_auth::Secret;
 pub use scryer_transcode_link::pairing::PAIRING_PROTOCOL;
-use scryer_transcode_link::pairing::{Code, code, commitment};
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 use tracing::info;
 
 use super::listener::LinkHost;
 use super::{MAX_NAME_CHARS, TranscodeWorkerView};
+use crate::identity::pairing::compared::{
+    Application, ComparedKind, RoomLimits, Waiting, WaitingRoom,
+};
+use crate::identity::pairing::{Outcome, PairingCondition, PairingKind};
+pub use crate::identity::pairing::{PairingBytes, StartedPairing};
 use crate::{AppError, AppResult, AppUseCase, User};
 
 /// The most pairings held at once.
@@ -145,49 +142,6 @@ impl PairingPlatform {
     }
 }
 
-/// A 32-byte value of the exchange: a key fingerprint, a nonce or a
-/// commitment. Written as 64 hex digits.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PairingBytes([u8; 32]);
-
-impl PairingBytes {
-    /// Exactly 64 hex digits, in either case.
-    pub fn parse(hex: &str) -> Option<Self> {
-        blake3::Hash::from_hex(hex)
-            .ok()
-            .map(|hash| Self(*hash.as_bytes()))
-    }
-
-    /// Lower-case hex, as key fingerprints are stored.
-    pub fn to_hex(self) -> String {
-        crate::helpers::to_hex(&self.0)
-    }
-
-    fn random() -> AppResult<Self> {
-        random_bytes().map(Self)
-    }
-}
-
-fn random_bytes() -> AppResult<[u8; 32]> {
-    let mut bytes = [0u8; 32];
-    SystemRandom::new()
-        .fill(&mut bytes)
-        .map_err(|_| AppError::Repository("could not generate pairing randomness".to_string()))?;
-    Ok(bytes)
-}
-
-fn random_token() -> AppResult<String> {
-    random_bytes().map(|bytes| URL_SAFE_NO_PAD.encode(bytes))
-}
-
-/// The six digits of `code`, without the space it is shown with.
-fn digits(code: Code) -> String {
-    code.to_string()
-        .chars()
-        .filter(char::is_ascii_digit)
-        .collect()
-}
-
 /// A worker's request to pair, as it arrived, already decoded.
 #[derive(Clone, Debug)]
 pub struct PairingRequest {
@@ -207,26 +161,9 @@ pub struct PairingRequest {
     pub reached_by: Option<LinkHost>,
 }
 
-/// A pairing that began: what the worker is told.
-#[derive(Debug)]
-pub struct StartedPairing {
-    pub id: String,
-    /// What the worker proves the pairing is its own with.
-    pub poll: Secret,
-    pub core_key: PairingBytes,
-    pub core_nonce: PairingBytes,
-    pub expires_in: Duration,
-}
-
-/// Where a pairing stands, as its worker is told.
-#[derive(Debug)]
-pub enum PairingOutcome {
-    Waiting,
-    /// Approved, with the enrolment string. Said once.
-    Approved(Secret),
-    Denied,
-    Expired,
-}
+/// Where a pairing stands, as its worker is told. Approved, it carries the
+/// enrolment string.
+pub type PairingOutcome = Outcome<Secret>;
 
 /// A worker waiting for an administrator to compare its code.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -242,318 +179,86 @@ pub struct WaitingPairing {
     pub expires_at: DateTime<Utc>,
 }
 
-#[derive(Debug)]
-enum Stage {
-    /// The worker has not shown the nonce it committed to; nobody sees a code.
-    Committed,
-    /// Both sides show the code.
-    Waiting {
-        code: Code,
-    },
-    /// An administrator's decision is being carried out.
-    Deciding {
-        code: Code,
-    },
-    Approved {
-        enrolment: Secret,
-    },
-    Denied,
-}
-
-#[derive(Debug)]
-struct Pairing {
-    id: String,
-    poll: Secret,
-    request: PairingRequest,
-    core_key: PairingBytes,
-    core_nonce: PairingBytes,
-    stage: Stage,
-    expires: Instant,
-    expires_at: DateTime<Utc>,
-}
-
-impl Pairing {
-    /// One being decided does not expire under the decision.
-    fn expired(&self, now: Instant) -> bool {
-        self.expires <= now && !matches!(self.stage, Stage::Deciding { .. })
-    }
-
-    fn decided(&mut self, stage: Stage, now: Instant) {
-        self.stage = stage;
-        self.expires = self.expires.max(now + DECISION_GRACE);
+impl From<Waiting<WaitingWorker>> for WaitingPairing {
+    fn from(waiting: Waiting<WaitingWorker>) -> Self {
+        let worker = waiting.applicant;
+        Self {
+            id: waiting.id,
+            name: (!worker.name.is_empty()).then_some(worker.name),
+            platform: worker.platform,
+            version: worker.version,
+            address: worker.address,
+            code: waiting.code,
+            expires_at: waiting.expires_at,
+        }
     }
 }
 
-/// The pairings that wait, and the change signal of the list of them.
-#[derive(Default)]
-pub(crate) struct Pairings {
-    held: Mutex<Vec<Pairing>>,
-    changed: tokio::sync::watch::Sender<u64>,
-}
-
-impl Pairings {
-    fn lock(&self) -> MutexGuard<'_, Vec<Pairing>> {
-        self.held.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    fn note_changed(&self) {
-        self.changed
-            .send_modify(|version| *version = version.wrapping_add(1));
-    }
-
-    pub(crate) fn subscribe(&self) -> tokio::sync::watch::Receiver<u64> {
-        self.changed.subscribe()
-    }
-
-    /// A worker that starts again takes the place of its earlier pairing, so
-    /// one worker never waits twice. One whose approval is being made or
-    /// waits to be collected is left alone.
-    fn start(
-        &self,
-        request: PairingRequest,
-        core_key: PairingBytes,
-        now: Instant,
-        wall: DateTime<Utc>,
-    ) -> AppResult<StartedPairing> {
-        let id = random_token()?;
-        let poll = Secret::new(random_token()?);
-        let core_nonce = PairingBytes::random()?;
-        let mut held = self.lock();
-        let mut replaced_shown = false;
-        held.retain(|pairing| {
-            if pairing.expired(now) {
-                return false;
-            }
-            if pairing.request.worker_key != request.worker_key {
-                return true;
-            }
-            match pairing.stage {
-                Stage::Committed | Stage::Denied => false,
-                Stage::Waiting { .. } => {
-                    replaced_shown = true;
-                    false
-                }
-                Stage::Deciding { .. } | Stage::Approved { .. } => true,
-            }
-        });
-        if replaced_shown {
-            self.note_changed();
-        }
-        if held.len() >= MAX_PAIRINGS {
-            // A denial nobody collected gives way; an approval does not.
-            let Some(denied) = held
-                .iter()
-                .position(|pairing| matches!(pairing.stage, Stage::Denied))
-            else {
-                return Err(PairingReason::Busy.refusal());
-            };
-            held.remove(denied);
-        }
-        held.push(Pairing {
-            id: id.clone(),
-            poll: poll.clone(),
-            request,
-            core_key,
-            core_nonce,
-            stage: Stage::Committed,
-            expires: now + PAIRING_LIFETIME,
-            expires_at: wall + PAIRING_LIFETIME,
-        });
-        Ok(StartedPairing {
-            id,
-            poll,
-            core_key,
-            core_nonce,
-            expires_in: PAIRING_LIFETIME,
-        })
-    }
-
-    /// Where in `held` the pairing `id` is, when `poll` is its secret.
-    fn position(held: &[Pairing], id: &str, poll: &str) -> AppResult<usize> {
-        held.iter()
-            .position(|pairing| pairing.id == id && pairing.poll.matches(poll))
-            .ok_or_else(|| PairingReason::NotFound.refusal())
-    }
-
-    fn reveal(
-        &self,
-        id: &str,
-        poll: &str,
-        worker_nonce: PairingBytes,
-        now: Instant,
-    ) -> AppResult<()> {
-        let mut held = self.lock();
-        let at = Self::position(&held, id, poll)?;
-        let Some(pairing) = held.get_mut(at) else {
-            return Err(PairingReason::NotFound.refusal());
-        };
-        if pairing.expired(now) {
-            held.remove(at);
-            return Err(PairingReason::NotFound.refusal());
-        }
-        let request = &pairing.request;
-        // `blake3::Hash` compares in constant time.
-        let shown = blake3::Hash::from_bytes(commitment(&request.worker_key.0, &worker_nonce.0));
-        if shown != request.commitment.0 {
-            held.remove(at);
-            drop(held);
-            self.note_changed();
-            return Err(PairingReason::CommitmentMismatch.refusal());
-        }
-        match pairing.stage {
-            Stage::Committed => {
-                let code = code(
-                    &request.worker_key.0,
-                    &pairing.core_key.0,
-                    &worker_nonce.0,
-                    &pairing.core_nonce.0,
-                );
-                pairing.stage = Stage::Waiting { code };
-                drop(held);
-                self.note_changed();
-                Ok(())
-            }
-            // The same nonce again: the answer to the first was lost.
-            Stage::Waiting { .. }
-            | Stage::Deciding { .. }
-            | Stage::Approved { .. }
-            | Stage::Denied => Ok(()),
-        }
-    }
-
-    /// Where the pairing stands. Its end is said once: the pairing is then
-    /// gone.
-    fn poll(&self, id: &str, poll: &str, now: Instant) -> AppResult<Polled> {
-        let mut held = self.lock();
-        let at = Self::position(&held, id, poll)?;
-        let Some(pairing) = held.get(at) else {
-            return Err(PairingReason::NotFound.refusal());
-        };
-        if pairing.expired(now) {
-            held.remove(at);
-            return Ok(Polled::Ended(PairingOutcome::Expired));
-        }
-        match pairing.stage {
-            Stage::Committed | Stage::Waiting { .. } => Ok(Polled::Waiting {
-                expires: Some(pairing.expires),
-            }),
-            Stage::Deciding { .. } => Ok(Polled::Waiting { expires: None }),
-            Stage::Approved { .. } | Stage::Denied => {
-                Ok(Polled::Ended(match held.remove(at).stage {
-                    Stage::Approved { enrolment } => PairingOutcome::Approved(enrolment),
-                    Stage::Denied => PairingOutcome::Denied,
-                    Stage::Committed | Stage::Waiting { .. } | Stage::Deciding { .. } => {
-                        PairingOutcome::Waiting
-                    }
-                }))
-            }
-        }
-    }
-
-    /// The workers whose code an administrator can compare, oldest first.
-    fn waiting(&self, now: Instant) -> Vec<WaitingPairing> {
-        self.lock()
-            .iter()
-            .filter(|pairing| !pairing.expired(now))
-            .filter_map(|pairing| {
-                let (Stage::Waiting { code } | Stage::Deciding { code }) = pairing.stage else {
-                    return None;
-                };
-                let request = &pairing.request;
-                Some(WaitingPairing {
-                    id: pairing.id.clone(),
-                    name: (!request.name.is_empty()).then(|| request.name.clone()),
-                    platform: request.platform,
-                    version: request.version.clone(),
-                    address: request.address,
-                    code: digits(code),
-                    expires_at: pairing.expires_at,
-                })
-            })
-            .collect()
-    }
-
-    /// Take a waiting pairing to decide it. Nobody else can until the
-    /// decision is made or dropped.
-    fn decide(&self, id: &str, now: Instant) -> AppResult<Decision<'_>> {
-        let mut held = self.lock();
-        let pairing = held
-            .iter_mut()
-            .find(|pairing| pairing.id == id && !pairing.expired(now))
-            .ok_or_else(|| PairingReason::NotFound.refusal())?;
-        let Stage::Waiting { code } = pairing.stage else {
-            return Err(PairingReason::NotFound.refusal());
-        };
-        pairing.stage = Stage::Deciding { code };
-        Ok(Decision {
-            pairings: self,
-            id: pairing.id.clone(),
-            worker_key: pairing.request.worker_key,
-            core_key: pairing.core_key,
-            name: pairing.request.name.clone(),
-            reached_by: pairing.request.reached_by.clone(),
-        })
-    }
-
-    /// Put a decision that was not made back.
-    fn undecide(&self, id: &str) {
-        let mut held = self.lock();
-        let Some(pairing) = held.iter_mut().find(|pairing| pairing.id == id) else {
-            return;
-        };
-        if let Stage::Deciding { code } = pairing.stage {
-            pairing.stage = Stage::Waiting { code };
-            drop(held);
-            self.note_changed();
-        }
-    }
-
-    fn end(&self, id: &str, stage: Stage, now: Instant) {
-        if let Some(pairing) = self.lock().iter_mut().find(|pairing| pairing.id == id) {
-            pairing.decided(stage, now);
-        }
-        self.note_changed();
-    }
-}
-
-#[derive(Debug)]
-enum Polled {
-    Waiting {
-        /// When it expires; `None` while it is being decided.
-        expires: Option<Instant>,
-    },
-    Ended(PairingOutcome),
-}
-
-/// A pairing taken to be decided. Dropped without a decision, such as when
-/// the worker could not be registered under its name, it waits again.
-struct Decision<'a> {
-    pairings: &'a Pairings,
-    id: String,
-    worker_key: PairingBytes,
-    core_key: PairingBytes,
+/// What a waiting worker says about itself, and how it reached Scryer.
+#[derive(Clone, Debug)]
+pub(crate) struct WaitingWorker {
     name: String,
+    platform: PairingPlatform,
+    version: String,
+    address: Option<IpAddr>,
     reached_by: Option<LinkHost>,
 }
 
-impl Decision<'_> {
-    fn approve(self, enrolment: Secret, now: Instant) {
-        self.pairings
-            .end(&self.id, Stage::Approved { enrolment }, now);
-    }
-
-    fn deny(self, now: Instant) {
-        self.pairings.end(&self.id, Stage::Denied, now);
+impl From<PairingRequest> for Application<WaitingWorker> {
+    fn from(request: PairingRequest) -> Self {
+        let PairingRequest {
+            protocol: _,
+            name,
+            platform,
+            version,
+            worker_key,
+            commitment,
+            address,
+            reached_by,
+        } = request;
+        Self {
+            key: worker_key,
+            commitment,
+            applicant: WaitingWorker {
+                name,
+                platform,
+                version,
+                address,
+                reached_by,
+            },
+        }
     }
 }
 
-impl Drop for Decision<'_> {
-    fn drop(&mut self) {
-        // Does nothing once a decision was made: only one being decided is
-        // put back.
-        self.pairings.undecide(&self.id);
+/// The transcode worker as a kind of thing that pairs. It is granted its
+/// enrolment string.
+pub(crate) enum WorkerPairing {}
+
+impl ComparedKind for WorkerPairing {
+    const KIND: PairingKind = PairingKind::TranscodeWorker;
+    const LIMITS: RoomLimits = RoomLimits {
+        most: MAX_PAIRINGS,
+        lifetime: PAIRING_LIFETIME,
+        decision_grace: DECISION_GRACE,
+    };
+    type Applicant = WaitingWorker;
+    type Grant = Secret;
+    type Refusal = AppError;
+
+    fn refused(condition: PairingCondition) -> AppError {
+        match condition {
+            PairingCondition::Busy => PairingReason::Busy.refusal(),
+            PairingCondition::NotFound => PairingReason::NotFound.refusal(),
+            PairingCondition::CommitmentMismatch => PairingReason::CommitmentMismatch.refusal(),
+            PairingCondition::NoRandomness => {
+                AppError::Repository("could not generate pairing randomness".to_string())
+            }
+        }
     }
 }
+
+/// The workers that wait to pair.
+pub(crate) type Pairings = WaitingRoom<WorkerPairing>;
 
 /// A request whose texts are ones the exchange allows, trimmed.
 fn checked_request(mut request: PairingRequest) -> AppResult<PairingRequest> {
@@ -635,29 +340,10 @@ impl AppUseCase {
         shutdown: &CancellationToken,
     ) -> AppResult<PairingOutcome> {
         self.pairing_core_key().await?;
-        let pairings = &self.transcode_queue().pairings;
-        let mut changed = pairings.subscribe();
-        let until = Instant::now() + PAIRING_WAIT;
-        loop {
-            changed.borrow_and_update();
-            let now = Instant::now();
-            let wake = match pairings.poll(id, poll, now)? {
-                Polled::Ended(outcome) => return Ok(outcome),
-                Polled::Waiting { expires } => expires.map_or(until, |expires| expires.min(until)),
-            };
-            if now >= until {
-                return Ok(PairingOutcome::Waiting);
-            }
-            tokio::select! {
-                () = shutdown.cancelled() => return Ok(PairingOutcome::Waiting),
-                () = tokio::time::sleep_until(wake) => {}
-                more = changed.changed() => {
-                    if more.is_err() {
-                        return Ok(PairingOutcome::Waiting);
-                    }
-                }
-            }
-        }
+        self.transcode_queue()
+            .pairings
+            .wait(id, poll, PAIRING_WAIT, shutdown, Instant::now)
+            .await
     }
 
     /// The workers waiting for an administrator, at most [`MAX_PAIRINGS`],
@@ -667,7 +353,13 @@ impl AppUseCase {
         actor: &User,
     ) -> AppResult<Vec<WaitingPairing>> {
         self.require_transcode_worker_admin(actor).await?;
-        Ok(self.transcode_queue().pairings.waiting(Instant::now()))
+        Ok(self
+            .transcode_queue()
+            .pairings
+            .waiting(Instant::now())
+            .into_iter()
+            .map(Into::into)
+            .collect())
     }
 
     /// Changes to what [`Self::list_transcode_worker_pairings`] shows, as a
@@ -698,7 +390,7 @@ impl AppUseCase {
         if decision.core_key != core_key {
             return Err(PairingReason::NotFound.refusal());
         }
-        let worker_key = decision.worker_key.to_hex();
+        let worker_key = decision.key.to_hex();
         if self
             .services
             .config
@@ -711,9 +403,9 @@ impl AppUseCase {
         }
         let registered = self
             .register_worker_awaiting_key(
-                name.unwrap_or(&decision.name),
+                name.unwrap_or(&decision.applicant.name),
                 Some(worker_key),
-                decision.reached_by.as_ref(),
+                decision.applicant.reached_by.as_ref(),
             )
             .await?;
         let enrolment = registered
