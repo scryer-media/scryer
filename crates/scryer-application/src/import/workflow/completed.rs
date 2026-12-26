@@ -1013,7 +1013,7 @@ pub(crate) async fn run_claimed_download_cleanup(
                 TerminalDownloadCleanup::bare(TerminalDownloadCleanupOutcome::NotConfigured))));
         }
         let Some(state) = TrackedDownloadState::from_str_opt(&record.tracked_state) else {
-            return Err(AppError::validation_refused(crate::error_reasons::import::CLEANUP_STATE_INVALID, CLEANUP_INVALID_STATE));
+            return Err(AppError::validation_refused(crate::ImportReason::CleanupStateInvalid, CLEANUP_INVALID_STATE));
         };
         let title = match record.title_id.as_deref() {
             Some(id) => app.services.catalog.titles.get_by_id(id).await?,
@@ -1051,7 +1051,7 @@ pub(crate) async fn run_claimed_download_cleanup(
         } else if manual_cleanup || rejected_torrent {
             true
         } else {
-            let facet = facet.as_ref().ok_or_else(|| AppError::validation_refused(crate::error_reasons::import::CLEANUP_ATTRIBUTION_MISSING, CLEANUP_UNATTRIBUTED))?;
+            let facet = facet.as_ref().ok_or_else(|| AppError::validation_refused(crate::ImportReason::CleanupAttributionMissing, CLEANUP_UNATTRIBUTED))?;
             let policy = app.read_download_client_routing_entry(
                 library_id, facet, &record.client_id,
             ).await?.unwrap_or_else(crate::catalog_helpers::default_download_client_routing_entry);
@@ -1215,7 +1215,7 @@ pub(crate) async fn run_claimed_download_cleanup(
                         || record.source_title.as_deref().is_some_and(|name|
                             cleanup_names_match_for_client(&record.client_type, name, &item.title_name)))))
         {
-            return Err(AppError::validation_refused(crate::error_reasons::import::CLEANUP_LOCATOR_REUSED_IDENTITY_AMBIGUOUS, "cleanup locator is reused or identity is ambiguous"));
+            return Err(AppError::validation_refused(crate::ImportReason::CleanupLocatorReusedIdentityAmbiguous, "cleanup locator is reused or identity is ambiguous"));
         }
         // Derived with the poller's own function, from the poller's own input.
         // A rebuilt entry that lands in an empty cache after a restart is the
@@ -1287,8 +1287,8 @@ pub(crate) async fn run_claimed_download_cleanup(
             // cannot be confirmed, is refused before anything is sent to the
             // client. Waiting does not make the identity provable, so the row
             // is abandoned at the first such refusal with the entry left as is.
-            let ambiguous = error.validation_reason()
-                == Some(crate::error_reasons::import::CLEANUP_LOCATOR_REUSED_IDENTITY_AMBIGUOUS);
+            let ambiguous = error.validation_reason().and_then(crate::ImportReason::parse)
+                == Some(crate::ImportReason::CleanupLocatorReusedIdentityAmbiguous);
             let abandon = permanent
                 || ambiguous
                 || (matches!(
@@ -1416,10 +1416,10 @@ pub(crate) const CLEANUP_INVALID_STATE: &str = "invalid durable cleanup state";
 
 fn cleanup_error_is_permanent(error: &AppError) -> bool {
     matches!(
-        error.validation_reason(),
+        error.validation_reason().and_then(crate::ImportReason::parse),
         Some(
-            crate::error_reasons::import::CLEANUP_STATE_INVALID
-                | crate::error_reasons::import::CLEANUP_ATTRIBUTION_MISSING
+            crate::ImportReason::CleanupStateInvalid
+                | crate::ImportReason::CleanupAttributionMissing
         )
     )
 }
@@ -1541,7 +1541,7 @@ async fn finish_cleanup_attempt(
 /// by. Main resolves as it always has and reads nothing more. An added key
 /// resolves to the profile the title's library or its own choice fills it
 /// with; a key the title does not have, or has switched off, is refused with
-/// [`crate::error_reasons::import::QUALITY_PROFILE_NOT_ON_TITLE`], so the
+/// [`crate::ImportReason::QualityProfileNotOnTitle`], so the
 /// import is held for an operator and never falls back to main.
 async fn resolve_import_quality_profile(
     app: &AppUseCase,
@@ -1611,7 +1611,7 @@ async fn resolve_added_import_quality_profile(
         })
         .ok_or_else(|| {
             crate::AppError::validation_refused(
-                crate::error_reasons::import::QUALITY_PROFILE_NOT_ON_TITLE,
+                crate::ImportReason::QualityProfileNotOnTitle,
                 "This download was grabbed for a quality profile the title no longer has, so it is held for manual import.",
             )
         })?;

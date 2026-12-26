@@ -40,7 +40,7 @@ fn an_import_that_waits_on_something_is_held() {
     let library_holds = format!(r#"{{"{}":true}}"#, crate::LIBRARY_HOLDS_PAYLOAD_KEY);
     let disc_wait = format!(
         r#"{{"reason_code":"{}"}}"#,
-        crate::error_reasons::import::DISC_REMUX_QUEUED
+        crate::error_reasons::disc::DiscImportReason::RemuxQueued.code()
     );
     for (case, payload, result) in [
         ("unreadable payload", "not json", None),

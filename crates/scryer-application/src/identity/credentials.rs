@@ -30,7 +30,7 @@ impl AppUseCase {
         let unverified =
             jsonwebtoken::dangerous::insecure_decode::<JwtClaims>(token).map_err(|err| {
                 AppError::unauthorized_reason(
-                    crate::error_reasons::security::MALFORMED_TOKEN,
+                    crate::SecurityReason::MalformedToken,
                     format!("malformed token: {err}"),
                 )
             })?;
@@ -51,7 +51,7 @@ impl AppUseCase {
             .cloned()
             .ok_or_else(|| {
                 AppError::unauthorized_reason(
-                    crate::error_reasons::security::TOKEN_SUBJECT_UNKNOWN,
+                    crate::SecurityReason::TokenSubjectUnknown,
                     "unknown token subject",
                 )
             })?;
@@ -61,7 +61,7 @@ impl AppUseCase {
         let verified =
             jsonwebtoken::decode::<JwtClaims>(token, &key, &validation).map_err(|err| {
                 AppError::unauthorized_reason(
-                    crate::error_reasons::security::TOKEN_INVALID,
+                    crate::SecurityReason::TokenInvalid,
                     format!("invalid token: {err}"),
                 )
             })?;
@@ -70,7 +70,7 @@ impl AppUseCase {
         let oauth_grant_present = claims.oauth_grant_id.is_some();
         if oauth_client_present ^ oauth_grant_present {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::OAUTH_TOKEN_CLAIMS_INVALID,
+                crate::SecurityReason::OauthTokenClaimsInvalid,
                 "invalid OAuth token claims",
             ));
         }
@@ -82,7 +82,7 @@ impl AppUseCase {
             );
         if is_oauth && !claims.app_permissions.is_empty() {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::OAUTH_TOKENS_CANNOT_CARRY_APP_PERMISSIONS,
+                crate::SecurityReason::OauthTokensCannotCarryAppPermissions,
                 "OAuth tokens cannot carry app permissions",
             ));
         }
@@ -90,7 +90,7 @@ impl AppUseCase {
             && claims.auth_scope != JwtSessionScope::MfaEnrollment
         {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::PASSWORD_CHANGE_ENROLLMENT_TOKEN_CLAIMS_INVALID,
+                crate::SecurityReason::PasswordChangeEnrollmentTokenClaimsInvalid,
                 "invalid password-change enrollment token claims",
             ));
         }
@@ -109,7 +109,7 @@ impl AppUseCase {
             let mask = AppUseCase::actor_capability_claims_to_mask(&claims.actor_capabilities)?;
             if is_oauth && !mask.is_empty() {
                 return Err(AppError::unauthorized_reason(
-                    crate::error_reasons::security::OAUTH_TOKENS_CANNOT_CARRY_ACTOR_CAPABILITIES,
+                    crate::SecurityReason::OauthTokensCannotCarryActorCapabilities,
                     "OAuth tokens cannot carry actor capabilities",
                 ));
             }
@@ -118,7 +118,7 @@ impl AppUseCase {
                 JwtSessionScope::MfaEnrollment | JwtSessionScope::PasswordChangeRequired
             ) && !mask.is_empty()
             {
-                return Err(AppError::unauthorized_reason(crate::error_reasons::security::RESTRICTED_AUTHENTICATION_TOKENS_CANNOT_CARRY_ACTOR_CAPABILITIES, "restricted authentication tokens cannot carry actor capabilities"));
+                return Err(AppError::unauthorized_reason(crate::SecurityReason::RestrictedAuthenticationTokensCannotCarryActorCapabilities, "restricted authentication tokens cannot carry actor capabilities"));
             }
             mask
         };
@@ -146,7 +146,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::unauthorized_reason(
-                    crate::error_reasons::security::TOKEN_SUBJECT_NO_LONGER_EXISTS,
+                    crate::SecurityReason::TokenSubjectNoLongerExists,
                     "token subject no longer exists",
                 )
             })?;
@@ -154,7 +154,7 @@ impl AppUseCase {
             is_authless_oauth && AppUseCase::is_default_admin_username(&user.username);
         if !(user.login_status().is_enabled() || disabled_authless_grant_allowed) {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::CREDENTIALS_UNAVAILABLE,
+                crate::SecurityReason::CredentialsUnavailable,
                 "credentials unavailable",
             ));
         }

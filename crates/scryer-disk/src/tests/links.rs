@@ -741,6 +741,43 @@ mod on_disk {
     }
 
     #[test]
+    fn settling_keeps_a_staging_folder_with_no_link_beside_it() {
+        let Some(fixture) = fixture() else {
+            return;
+        };
+        if !fill_staging(&fixture) {
+            return;
+        }
+        std::fs::remove_file(&fixture.link).unwrap();
+        let settle = real().settle_link_swap_blocking(&fixture.link, &fixture.names);
+        assert_eq!(settle, LinkSwapSettle::LeftAsIs);
+        assert!(is_link(
+            &fixture.names.staging.join(rel("Season 01/episode.mkv"))
+        ));
+    }
+
+    #[test]
+    fn settling_keeps_every_link_in_a_staging_folder_holding_anything_else() {
+        let Some(fixture) = fixture() else {
+            return;
+        };
+        if !fill_staging(&fixture) {
+            return;
+        }
+        std::fs::write(fixture.names.staging.join("operator.txt"), b"kept").unwrap();
+        let settle = real().settle_link_swap_blocking(&fixture.link, &fixture.names);
+        assert_eq!(settle, LinkSwapSettle::LeftAsIs);
+        assert!(is_link(
+            &fixture.names.staging.join(rel("Season 01/episode.mkv"))
+        ));
+        assert_eq!(
+            std::fs::read(fixture.names.staging.join("operator.txt")).unwrap(),
+            b"kept"
+        );
+        assert!(is_link(&fixture.link));
+    }
+
+    #[test]
     fn settling_a_swap_cut_short_after_setting_the_link_aside_puts_it_back() {
         let Some(fixture) = fixture() else {
             return;

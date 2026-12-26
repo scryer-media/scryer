@@ -143,7 +143,7 @@ impl PlacementRetry {
     fn of(cause: Option<&str>) -> Self {
         Self {
             out_of_space: cause.is_some_and(|cause| {
-                cause == crate::error_reasons::import::DISK_FULL
+                crate::ImportReason::parse(cause) == Some(crate::ImportReason::DiskFull)
                     || cause == scryer_disk::reason::DISK_NO_SPACE
             }),
             cause: cause.map(str::to_string),
@@ -315,8 +315,11 @@ async fn quality_profile_original_choice(
         .list_quality_profile_transcodings()
         .await
         .map_err(|error| {
-            if error.validation_reason()
-                == Some(crate::transcode_profiles::refusal::TranscodeProfileReason::OriginalNotChosen.code())
+            use crate::transcode_profiles::refusal::TranscodeProfileReason;
+            if error
+                .validation_reason()
+                .and_then(TranscodeProfileReason::parse)
+                == Some(TranscodeProfileReason::OriginalNotChosen)
             {
                 PlacementFailure::new(
                     refusal::JobReason::OriginalNotChosen,

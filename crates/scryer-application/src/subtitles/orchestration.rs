@@ -4492,6 +4492,7 @@ mod tests {
         crate::TitleMediaFile {
             analysis_details: Default::default(),
             analysis_attempt: None,
+            analysis_attempt_of_this_source: false,
             id: "mf-1".into(),
             title_id: "title-1".into(),
             episode_id: Some("episode-1".into()),
@@ -4505,7 +4506,7 @@ mod tests {
             source_signature_value: None,
             content_hashes: None,
             quality_label: None,
-            scan_status: "scanned".into(),
+            scan_status: crate::MediaFileScanStatus::Scanned,
             created_at: Utc::now().to_rfc3339(),
             video_codec: None,
             video_width: None,

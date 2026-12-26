@@ -614,7 +614,7 @@ async fn relocate_titleless_archive_workspace_for_title(
             {
                 return Ok(TitlelessArchiveRelocation::ReextractUnderMatchedTitle);
             }
-            Err(AppError::validation_refused(crate::error_reasons::import::ARCHIVE_MATCHED_TITLE_BUT_EXTRACTED_WORKSPACE_COULD_NOT_MOVED_WITHOUT_COPYING, format!(
+            Err(AppError::validation_refused(crate::ImportReason::ArchiveMatchedTitleButExtractedWorkspaceCouldNotMovedWithoutCopying, format!(
                 "archive matched title '{}' but extracted workspace {} could not be moved to {} without copying: {}",
                 title_name,
                 extracted_dir.display(),
@@ -993,7 +993,7 @@ async fn try_match_titleless_archive_from_inner_video(
                             .await?
                         })
                         .ok_or_else(|| {
-                            AppError::validation_refused(crate::error_reasons::import::ARCHIVE_REEXTRACTION_FAILED, format!(
+                            AppError::validation_refused(crate::ImportReason::ArchiveReextractionFailed, format!(
                                 "archive matched title '{}' but could not be re-extracted under the matched title destination",
                                 title.name
                             ))
@@ -1032,7 +1032,7 @@ fn upgrade_preparation_failed(error: AppError) -> AppError {
         return error;
     }
     AppError::validation_refused(
-        crate::error_reasons::import::UPGRADE_PREPARATION_FAILED,
+        crate::ImportReason::UpgradePreparationFailed,
         format!("the existing file was kept because preparing its replacement failed: {error}"),
     )
 }
@@ -1068,7 +1068,7 @@ async fn resolve_completed_import_target(
         if let Some(submission_title_id) = release_evidence.title_id()
             && submission_title_id != manual_title_id
         {
-            return Err(AppError::validation_refused(crate::error_reasons::import::MANUAL_TITLE_OUTSIDE_DURABLE_SCRYER_SUBMISSION_TITLE, format!(
+            return Err(AppError::validation_refused(crate::ImportReason::ManualTitleOutsideDurableScryerSubmissionTitle, format!(
                 "manual title {manual_title_id:?} is outside the durable Scryer submission title {submission_title_id:?}"
             )));
         }
@@ -1633,7 +1633,7 @@ async fn hold_import_for_profile_slot_not_on_title(
     {
         return Ok(None);
     }
-    let code = crate::error_reasons::import::QUALITY_PROFILE_NOT_ON_TITLE;
+    let code = crate::ImportReason::QualityProfileNotOnTitle.code();
     tracing::info!(
         title_id = %title.id,
         profile_slot = %profile_slot,
@@ -1912,7 +1912,7 @@ async fn existing_additional_import_media_file(
                 crate::disk::Check::Differs => {}
                 crate::disk::Check::Changed => {
                     return Err(AppError::RepositoryFailed {
-                        reason: crate::error_reasons::import::IO_FAILED,
+                        reason: crate::ImportReason::IoFailed.code(),
                         message: format!(
                             "{} or the earlier additional import {} changed while they were compared",
                             source_video.display(),
@@ -1922,7 +1922,7 @@ async fn existing_additional_import_media_file(
                 }
                 crate::disk::Check::Unread(said) => {
                     return Err(AppError::RepositoryFailed {
-                        reason: crate::error_reasons::import::IO_FAILED,
+                        reason: crate::ImportReason::IoFailed.code(),
                         message: format!(
                             "could not compare {} with the earlier additional import {}: {said}",
                             source_video.display(),
@@ -2096,7 +2096,7 @@ async fn import_additional_movie_download(
             source_video,
             source_size,
             parsed.quality.clone(),
-            crate::error_reasons::import::DESTINATION_OTHER_QUALITY_PROFILE,
+            crate::ImportReason::DestinationOtherQualityProfile.code(),
             destination_other_profile_message(&dest_path),
             None,
             started_at,
@@ -2749,7 +2749,7 @@ async fn import_movie_download(
             &source_video,
             source_size,
             prepared.parsed.quality.clone(),
-            crate::error_reasons::import::DESTINATION_OTHER_QUALITY_PROFILE,
+            crate::ImportReason::DestinationOtherQualityProfile.code(),
             destination_other_profile_message(&dest_path),
             None,
             started_at,
@@ -3693,7 +3693,7 @@ async fn import_series_movie_download(
             &source_video,
             source_size,
             parsed.quality.clone(),
-            crate::error_reasons::import::DESTINATION_OTHER_QUALITY_PROFILE,
+            crate::ImportReason::DestinationOtherQualityProfile.code(),
             destination_other_profile_message(&dest_path),
             None,
             started_at,

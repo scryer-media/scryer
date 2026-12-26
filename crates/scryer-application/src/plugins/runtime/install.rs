@@ -33,7 +33,7 @@ impl AppUseCase {
             .get_plugin_installation_wasm_payload(&installation.plugin_id)
             .await?
             .ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::plugins::MISSING_PERSISTED_WASM_PAYLOAD, format!(
+                AppError::validation_refused(crate::PluginReason::MissingPersistedWasmPayload, format!(
                     "plugin '{}' is missing persisted WASM payload",
                     installation.plugin_id
                 ))
@@ -147,7 +147,7 @@ impl AppUseCase {
                     })?;
             }
             other => {
-                return Err(AppError::validation_refused(crate::error_reasons::plugins::TYPE_RUNTIME_UPSERT_UNSUPPORTED, format!(
+                return Err(AppError::validation_refused(crate::PluginReason::TypeRuntimeUpsertUnsupported, format!(
                     "unsupported plugin_type '{}' for runtime upsert",
                     other
                 )));
@@ -194,12 +194,12 @@ impl AppUseCase {
             .plugin_installations
             .get_plugin_installation(&installation.plugin_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::plugins::NO_LONGER_INSTALLED_NOT_FOUND, "plugin is no longer installed"))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::PluginReason::NoLongerInstalledNotFound, "plugin is no longer installed"))?;
         if current.id != installation.id
             || current.version != installation.version
             || !current.is_enabled
         {
-            return Err(AppError::validation_refused(crate::error_reasons::plugins::CHANGED_WHILE_RUNTIME_BEING_PREPARED, "plugin changed while its runtime was being prepared"));
+            return Err(AppError::validation_refused(crate::PluginReason::ChangedWhileRuntimeBeingPrepared, "plugin changed while its runtime was being prepared"));
         }
         plugin.installation_id = Some(current.id.clone());
         plugin.settings = self
@@ -241,10 +241,10 @@ impl AppUseCase {
             .plugin_installations
             .get_plugin_installation(plugin_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::plugins::RESOURCE_NOT_FOUND, format!("plugin '{plugin_id}' not installed")))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::PluginReason::ResourceNotFound, format!("plugin '{plugin_id}' not installed")))?;
 
         if installation.is_builtin && installation.source_kind == PluginSourceKind::Bundled {
-            return Err(AppError::validation_refused(crate::error_reasons::plugins::CANNOT_UNINSTALL_BUILT_PLUGINS, "cannot uninstall built-in plugins; disable them instead".to_string()));
+            return Err(AppError::validation_refused(crate::PluginReason::CannotUninstallBuiltPlugins, "cannot uninstall built-in plugins; disable them instead".to_string()));
         }
 
         // What the host ships decides, not the row's `is_builtin`: a catalog
@@ -254,7 +254,7 @@ impl AppUseCase {
             && installation.is_builtin
             && installation.source_kind == PluginSourceKind::Downloaded
         {
-            return Err(AppError::validation_refused(crate::error_reasons::plugins::CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE, format!(
+            return Err(AppError::validation_refused(crate::PluginReason::CannotRevertBuiltPluginNoBundledDefinitionUnavailable, format!(
                 "cannot revert built-in plugin '{}' because no bundled definition is available",
                 plugin_id
             )));
@@ -370,7 +370,7 @@ impl AppUseCase {
             .plugin_installations
             .get_plugin_installation(plugin_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::plugins::RESOURCE_NOT_FOUND, format!("plugin '{plugin_id}' not installed")))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::PluginReason::ResourceNotFound, format!("plugin '{plugin_id}' not installed")))?;
         let runtime_plugin = self
             .load_runtime_plugin_for_installation(&installation)
             .await?;
@@ -405,7 +405,7 @@ impl AppUseCase {
             .plugin_installations
             .get_plugin_installation(plugin_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::plugins::RESOURCE_NOT_FOUND, format!("plugin '{plugin_id}' not installed")))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::PluginReason::ResourceNotFound, format!("plugin '{plugin_id}' not installed")))?;
 
         let prepared_runtime_plugin = if enabled {
             if installation.is_builtin && installation.source_kind == PluginSourceKind::Bundled {

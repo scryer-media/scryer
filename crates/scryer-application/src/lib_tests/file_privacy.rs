@@ -135,7 +135,7 @@ fn provenance_file(title_id: &str, file_path: String, episode_id: Option<&str>) 
         file_path,
         size_bytes: 1_024,
         role: MediaFileRole::Primary,
-        scan_status: "scanned".to_string(),
+        scan_status: crate::MediaFileScanStatus::Scanned,
         quality_label: Some("1080p".to_string()),
         resolution: Some("1080p".to_string()),
         scene_name: Some("Sample.Release.1080p-PRIVGRP".to_string()),
@@ -639,7 +639,7 @@ async fn privileged_root_queries_refuse_viewers_with_library_access_denied() {
         "download queue for title",
     );
 
-    let queue_denied = error_reasons::integration::LIBRARY_ACCESS_DENIED;
+    let queue_denied = crate::IntegrationReason::LibraryAccessDenied.code();
     assert_refused_with(
         app.list_download_queue(&viewer, true, false, true, DownloadActivityFilter::All)
             .await,

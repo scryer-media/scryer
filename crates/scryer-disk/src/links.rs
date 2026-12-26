@@ -398,6 +398,40 @@ impl Disk {
         }
     }
 
+    /// Whether the folder `dir` holds nothing but links and folders that do,
+    /// all the way down, never following a link: the only shape a folder of
+    /// links Scryer fills can have. `false` when anything else is there, when
+    /// any folder cannot be listed or an entry's kind cannot be read, and
+    /// when nothing is at `dir`. Nothing is changed.
+    ///
+    /// Probes: one open per folder; one read per entry where the listing
+    /// does not give its kind.
+    pub fn holds_only_links_and_folders_blocking(&self, dir: &Path) -> bool {
+        let mut pending = vec![dir.to_path_buf()];
+        while let Some(folder) = pending.pop() {
+            let mut clean = true;
+            let visit = self.visit_folder_unfollowed_blocking(&folder, |entry| {
+                match entry.map(|visited| {
+                    let kind = visited.kind().ok();
+                    (visited.into_path(), kind)
+                }) {
+                    Ok((_, Some(EntryKind::Symlink))) => {}
+                    Ok((path, Some(EntryKind::Directory))) => pending.push(path),
+                    _ => clean = false,
+                }
+                if clean {
+                    ControlFlow::Continue(())
+                } else {
+                    ControlFlow::Break(())
+                }
+            });
+            if !clean || !matches!(visit, FolderVisit::Listed) {
+                return false;
+            }
+        }
+        true
+    }
+
     /// `None` when nothing is at `dir`.
     fn clear_built_folder(&self, dir: &Path, kept: &mut Vec<PathBuf>) -> Option<()> {
         let mut entries = Vec::new();

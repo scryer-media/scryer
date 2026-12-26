@@ -349,7 +349,11 @@ async fn refresh_title_boundaries(
     let mut rejected_items = Vec::new();
     let library_path = path_to_stored_string(root);
     while let Some(batch) = receiver.recv().await {
-        for boundary in batch? {
+        let batch = batch?;
+        if !batch.is_empty() {
+            app.transcode_queue().library_root_listed(root);
+        }
+        for boundary in batch {
             if let Some(reason) = boundary.rejection {
                 let path = path_to_stored_string(&boundary.path);
                 let name = boundary

@@ -74,6 +74,10 @@ pub enum TranscodeWaitingFor {
     PlacementSpace,
     /// The next try at placing its file in the library.
     PlacementRetry,
+    /// Its source file to be readable again.
+    Source,
+    /// Its source file to be read again and the job planned from it.
+    Planning,
     /// Transcoding to be allowed: the host turned it off.
     TranscodingDisabled,
     /// A reason this list does not name, or one its next look at the queue
@@ -82,12 +86,6 @@ pub enum TranscodeWaitingFor {
 }
 
 impl TranscodeWaitingFor {
-    /// What a waiting job's code names; [`Self::Unknown`] for a code this
-    /// build does not know.
-    pub fn from_code(code: &str) -> Self {
-        TranscodeReason::parse(code).map_or(Self::Unknown, Self::of)
-    }
-
     /// What a waiting job's reason names.
     pub fn of(reason: TranscodeReason) -> Self {
         match reason {
@@ -124,6 +122,8 @@ impl TranscodeWaitingFor {
             JobReason::WaitingAfterLostRun => Self::LostRunRetry,
             JobReason::PlacementWaitingForSpace => Self::PlacementSpace,
             JobReason::PlacementWaiting => Self::PlacementRetry,
+            JobReason::WaitingForSource => Self::Source,
+            JobReason::WaitingToPlan => Self::Planning,
             JobReason::WaitingForDisc => Self::Disc,
             JobReason::WaitingToReadAgain => Self::DiscReadRetry,
             JobReason::WaitingForDiscCopyWorker => Self::DiscCopyWorker,
@@ -148,6 +148,7 @@ impl TranscodeWaitingFor {
             | JobReason::WorkerRefused
             | JobReason::SourceSizeOutOfRange
             | JobReason::SourceUnreadable
+            | JobReason::SourceAnalysisFailed
             | JobReason::AssemblyUnavailable
             | JobReason::AssemblyFailed
             | JobReason::OutputTrackMismatch
@@ -258,7 +259,7 @@ impl QueueState {
                             .activity
                             .queue
                             .as_ref()
-                            .map(|slot| TranscodeWaitingFor::from_code(&slot.waiting_for)),
+                            .map(|slot| TranscodeWaitingFor::of(slot.waiting_for)),
                         None => waiting_for.get(id).copied().map(TranscodeWaitingFor::of),
                     };
                     let Some(waits) = waits else { continue };

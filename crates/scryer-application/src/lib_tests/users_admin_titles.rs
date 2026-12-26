@@ -320,8 +320,8 @@ async fn create_user_rejects_anonymous_username() {
         panic!("anonymous username should be reserved");
     };
     assert_eq!(
-        reason,
-        crate::error_reasons::security::ANONYMOUS_RESERVED_AUTHLESS_AUDIT_ATTRIBUTION
+        crate::SecurityReason::parse(reason),
+        Some(crate::SecurityReason::AnonymousReservedAuthlessAuditAttribution)
     );
     assert!(message.contains("anonymous is reserved"));
 }
@@ -339,8 +339,8 @@ async fn ensure_default_admin_rejects_anonymous_username() {
         panic!("anonymous default admin username should be reserved");
     };
     assert_eq!(
-        reason,
-        crate::error_reasons::security::ANONYMOUS_RESERVED_AUTHLESS_AUDIT_ATTRIBUTION
+        crate::SecurityReason::parse(reason),
+        Some(crate::SecurityReason::AnonymousReservedAuthlessAuditAttribution)
     );
     assert!(message.contains("anonymous is reserved"));
 }

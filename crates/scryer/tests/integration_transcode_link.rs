@@ -1071,10 +1071,12 @@ async fn seed_source_with(
         })
         .await
         .expect("media file stored");
-    let analysis: MediaFileAnalysis = serde_json::from_value(serde_json::json!({
+    let mut analysis: MediaFileAnalysis = serde_json::from_value(serde_json::json!({
         "details": details,
     }))
     .expect("an analysis");
+    // No later revision outdates it, so the synthetic source is not read.
+    analysis.details.revision = i32::MAX.unsigned_abs();
     ctx.media_files
         .update_media_file_analysis(&file_id, analysis)
         .await

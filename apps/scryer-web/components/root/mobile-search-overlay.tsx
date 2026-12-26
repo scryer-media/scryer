@@ -1,4 +1,7 @@
 import { useFacets } from "@/lib/facets/use-facets";
+import { useGlobalSearchCopy } from "@/components/root/use-global-search-copy";
+import { useRequester } from "@/lib/context/requester-context";
+import { requestKeysForExternalIds } from "@/lib/utils/own-request-state";
 import * as React from "react";
 import { useBackLayer } from "@/lib/hooks/use-back-layer";
 import { Eraser, Search, X } from "lucide-react";
@@ -104,24 +107,8 @@ export function MobileSearchOverlay({
   } = searchState;
   const t = useTranslate();
   const itemMenu = useItemMenu();
-  const searchOverlayPlaceholder = canViewCatalog
-    ? t("search.overlayPlaceholder")
-    : t("search.overlayPlaceholderNoLibrary");
-  const searchSubtitle = canViewCatalog
-    ? t("search.subtitle")
-    : t("search.subtitleNoLibrary");
-  const searchMinimumQueryHint = canViewCatalog
-    ? t("search.minimumQueryHint")
-    : t("search.minimumQueryHintNoLibrary");
-  const searchEmptyHint = canViewCatalog
-    ? t("search.emptyHint")
-    : t("search.emptyHintNoLibrary");
-  const searchTipTitles = canViewCatalog
-    ? t("search.tipTitles")
-    : t("search.tipTitlesNoLibrary");
-  const searchTipTabs = canViewCatalog
-    ? t("search.tipTabs")
-    : t("search.tipTabsNoLibrary");
+  const requester = useRequester();
+  const searchCopy = useGlobalSearchCopy(canViewCatalog);
   const trimmedGlobalSearch = globalSearch.trim();
   const hasMinimumGlobalSearchQuery = trimmedGlobalSearch.length >= 2;
   const overlayRef = React.useRef<HTMLDivElement>(null);
@@ -296,10 +283,10 @@ export function MobileSearchOverlay({
       (canViewCatalog && catalogSearchLoading) ||
       metadataSearchLoading;
     if (!trimmedGlobalSearch) {
-      return searchSubtitle;
+      return searchCopy.subtitle;
     }
     if (!hasMinimumGlobalSearchQuery && routeCommandResults.length === 0) {
-      return searchMinimumQueryHint;
+      return searchCopy.minimumQueryHint;
     }
     if (isLoading) {
       return t("search.statusLoading", { query: trimmedGlobalSearch });
@@ -324,8 +311,8 @@ export function MobileSearchOverlay({
     hasMinimumGlobalSearchQuery,
     metadataResultCount,
     metadataSearchLoading,
-    searchMinimumQueryHint,
-    searchSubtitle,
+    searchCopy.minimumQueryHint,
+    searchCopy.subtitle,
     searching,
     routeCommandResults.length,
     t,
@@ -888,10 +875,18 @@ export function MobileSearchOverlay({
         result,
         requestableLibrariesByFacet[facet] ?? [],
       );
+      const ownRequest = requester.presentationFor(
+        requestKeysForExternalIds(
+          metadataResultExternalIds(result, facet),
+          facet,
+        ),
+        requestPresentation.requestableLibraries,
+      );
       const {
         actionTitle,
         disabled,
         isInCatalog,
+        isRequested,
         isUnavailable,
         opensRequestDialog,
       } = buildMetadataSearchActionState({
@@ -902,7 +897,9 @@ export function MobileSearchOverlay({
             (rootFoldersByFacet[facet] ?? []).some((rootFolder) =>
               Boolean(rootFolder.path.trim()),
             )),
-        canRequest: requestPresentation.requestableLibraries.length > 0,
+        canRequest: ownRequest.requestableLibraries.length > 0,
+        ownRequestState: ownRequest.state,
+        requestOnly: requester.requestOnly,
         resultName: result.name,
         t,
       });
@@ -916,7 +913,7 @@ export function MobileSearchOverlay({
           setRequestDialogTarget({
             result,
             facet,
-            libraries: requestPresentation.requestableLibraries,
+            libraries: ownRequest.requestableLibraries,
           });
           return;
         }
@@ -925,11 +922,13 @@ export function MobileSearchOverlay({
       };
       const actionKind = isInCatalog
         ? "inCatalog"
-        : isUnavailable
-          ? "unavailable"
-          : opensRequestDialog
-            ? "request"
-            : "add";
+        : isRequested
+          ? "requested"
+          : isUnavailable
+            ? "unavailable"
+            : opensRequestDialog
+              ? "request"
+              : "add";
 
       const targetKeys = isInCatalog
         ? []
@@ -953,6 +952,13 @@ export function MobileSearchOverlay({
           disabled={disabled}
           actionKind={actionKind}
           actionTitle={actionTitle}
+          ownTitleState={
+            !requester.requestOnly
+              ? null
+              : isInCatalog
+                ? "IN_LIBRARY"
+                : ownRequest.state
+          }
           facet={facet}
           imdbId={result.imdbId}
           name={result.name}
@@ -970,6 +976,7 @@ export function MobileSearchOverlay({
       openDiscoveryTitle,
       handleOpenAddDialog,
       handleMobileSearchResultKeyDown,
+      requester,
       isMetadataSearchResultInCatalog,
       catalogQualityProfileOptions.length,
       librariesByFacet,
@@ -1075,7 +1082,7 @@ export function MobileSearchOverlay({
       onKeyDown={handleMobileOverlayKeyDown}
     >
       <p id="mobile-global-search-description" className="sr-only">
-        {searchSubtitle}
+        {searchCopy.subtitle}
       </p>
       <p
         id="mobile-global-search-status"
@@ -1113,8 +1120,8 @@ export function MobileSearchOverlay({
               WebkitAppearance: "none",
               background: "transparent",
             }}
-            placeholder={searchOverlayPlaceholder}
-            aria-label={searchOverlayPlaceholder}
+            placeholder={searchCopy.overlayPlaceholder}
+            aria-label={searchCopy.overlayPlaceholder}
             aria-controls="mobile-global-search-results-panel"
             aria-describedby="mobile-global-search-description mobile-global-search-status"
             autoComplete="off"
@@ -1235,7 +1242,7 @@ export function MobileSearchOverlay({
                   ) : visibleCatalogResults.length === 0 ? (
                     <p className="rounded-[12px] border border-dashed border-[var(--scry-border2)] bg-[var(--scry-surfC)] px-4 py-5 text-sm text-[var(--scry-muted3)]">
                       {!hasMinimumGlobalSearchQuery
-                        ? searchMinimumQueryHint
+                        ? searchCopy.minimumQueryHint
                         : t("search.noCatalogMatches")}
                     </p>
                   ) : (
@@ -1313,12 +1320,11 @@ export function MobileSearchOverlay({
               ) : null}
               <SearchFooterTip
                 canViewCatalog={canViewCatalog}
-                footerTip={t("search.footerTip")}
+                footerTip={searchCopy.footerTip}
                 searchTipsLabel={t("search.searchTips")}
                 surface="mobile"
                 tipIndexers={t("search.tipIndexers")}
-                tipTabs={searchTipTabs}
-                tipTitles={searchTipTitles}
+                tips={searchCopy.tips}
               />
             </div>
           ) : searching ? (
@@ -1329,8 +1335,8 @@ export function MobileSearchOverlay({
             <SearchEmptyState
               description={
                 !hasMinimumGlobalSearchQuery
-                  ? searchMinimumQueryHint
-                  : searchEmptyHint
+                  ? searchCopy.minimumQueryHint
+                  : searchCopy.noMatchesHint
               }
               icon={hasMinimumGlobalSearchQuery ? "searchX" : "search"}
               title={
@@ -1341,9 +1347,9 @@ export function MobileSearchOverlay({
             />
           ) : (
             <SearchEmptyState
-              description={searchEmptyHint}
+              description={searchCopy.emptyHint}
               icon="search"
-              title={searchOverlayPlaceholder}
+              title={searchCopy.overlayPlaceholder}
             />
           )}
         </div>

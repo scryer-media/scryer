@@ -4831,12 +4831,57 @@ pub struct ImportResult {
 pub struct DiscCopyEnd {
     /// The job.
     pub job_id: String,
-    /// How it ended, as the job store names it: `failed`, `refused` or
-    /// `cancelled`.
-    pub state: String,
+    /// How it ended.
+    pub state: DiscCopyEndState,
     /// The job's own reason code; `None` for a cancel, which has none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason_code: Option<String>,
+}
+
+/// How a disc copy's job ended, stored as the job store names the state.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "String", into = "String")]
+pub enum DiscCopyEndState {
+    /// The job failed.
+    Failed,
+    /// The job was refused.
+    Refused,
+    /// The job was cancelled.
+    Cancelled,
+    /// A stored state this version does not name, kept as it was written.
+    Other(String),
+}
+
+impl DiscCopyEndState {
+    /// The stored spelling.
+    pub fn code(&self) -> &str {
+        match self {
+            Self::Failed => "failed",
+            Self::Refused => "refused",
+            Self::Cancelled => "cancelled",
+            Self::Other(code) => code,
+        }
+    }
+}
+
+impl From<String> for DiscCopyEndState {
+    fn from(code: String) -> Self {
+        match code.as_str() {
+            "failed" => Self::Failed,
+            "refused" => Self::Refused,
+            "cancelled" => Self::Cancelled,
+            _ => Self::Other(code),
+        }
+    }
+}
+
+impl From<DiscCopyEndState> for String {
+    fn from(state: DiscCopyEndState) -> Self {
+        match state {
+            DiscCopyEndState::Other(code) => code,
+            named => named.code().to_string(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

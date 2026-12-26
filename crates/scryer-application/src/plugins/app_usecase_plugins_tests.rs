@@ -3650,6 +3650,18 @@ async fn install_catalog_not_loaded() {
     assert_not_available_from_catalog(err, "alpha");
 }
 
+/// A source import refreshes the catalog and tries again on exactly the
+/// error an install returns for a plugin the cached catalog does not list.
+#[tokio::test]
+async fn a_plugin_missing_from_the_catalog_is_what_a_source_import_retries_on() {
+    let h = bootstrap_plugins(Some(MockPluginProvider::new()));
+    let missing = h.app.install_plugin(&admin(), "alpha").await.unwrap_err();
+    assert!(crate::source_import::plugin_missing_from_catalog(&missing));
+
+    let refused = h.app.install_plugin(&viewer(), "alpha").await.unwrap_err();
+    assert!(!crate::source_import::plugin_missing_from_catalog(&refused));
+}
+
 #[tokio::test]
 async fn catalog_descriptor_load_is_deferred_until_install_validation() {
     let h = bootstrap_plugins(Some(MockPluginProvider::new()));
@@ -4007,8 +4019,8 @@ async fn an_upgrade_is_accepted_exactly_when_the_catalog_offers_it() {
         .await
         .unwrap_err();
     assert_eq!(
-        err.reason(),
-        Some(crate::error_reasons::plugins::PROVIDER_TYPE_RESERVED_FIRST_PARTY_CODE)
+        crate::PluginReason::of(&err),
+        Some(crate::PluginReason::ProviderTypeReservedFirstPartyCode)
     );
 }
 

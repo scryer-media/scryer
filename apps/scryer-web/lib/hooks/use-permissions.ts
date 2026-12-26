@@ -7,6 +7,7 @@ import {
   hasAnyLibraryPermission,
   hasAnyPrivilegedLibraryAccess,
   hasAppPermission,
+  isRequestOnlyUser,
 } from "@/lib/utils/permissions";
 import { usePersonalListsRefused } from "@/lib/hooks/use-personal-lists-refused";
 import { canAccessListsPage } from "@/lib/utils/routes";
@@ -64,7 +65,10 @@ export function usePermissions(authenticatedUser: AuthUser) {
   const canManageConfig = canManageCatalogSettingsPages(authenticatedUser);
   const canManageLibrarySettings =
     canManageLibrarySettingsPage(authenticatedUser);
+  // Which interface to present, not what may be done: see `isRequestOnlyUser`.
+  const requestOnly = isRequestOnlyUser(authenticatedUser);
   return {
+    requestOnly,
     canViewCatalog,
     canManageTitle,
     canRequestMedia,

@@ -649,7 +649,8 @@ impl AppUseCase {
         // A file under another quality profile is never this one's incumbent.
         let counts_as_incumbent = |file: &crate::TitleMediaFile| {
             file.profile_slot == context.profile_slot
-                && (intent == SubjectIntent::Grab || file.scan_status != "review_required")
+                && (intent == SubjectIntent::Grab
+                    || file.scan_status != crate::MediaFileScanStatus::ReviewRequired)
         };
 
         match scope {
@@ -1997,7 +1998,7 @@ score_entry["seen_subtotal"] := 1 if {
             file_path: format!("/data/Movies/Quill Harbor (2024)/file-{index}.mkv"),
             size_bytes: size,
             role: crate::MediaFileRole::Primary,
-            scan_status: "imported".into(),
+            scan_status: crate::MediaFileScanStatus::Imported,
             created_at: "2026-01-01T00:00:00Z".into(),
             scene_name: Some(release.to_string()),
             quality_label: parsed.quality.clone(),

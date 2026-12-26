@@ -2222,9 +2222,9 @@ impl AppUseCase {
             } else if end.outcome == TranscodePassOutcome::Cancelled {
                 Some(refusal::OpticalReason::WorkerDisconnected.into())
             } else {
-                Some(end.guard.as_deref().map_or_else(
+                Some(end.guard.as_ref().map_or_else(
                     || refusal::PreviewReason::Pass(end.code).into(),
-                    refusal::preview_guard_reason,
+                    |guard| refusal::preview_guard_reason(guard.code()),
                 ))
             };
             match reason {

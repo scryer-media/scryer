@@ -91,7 +91,7 @@ impl AppUseCase {
                     })?;
             }
             other => {
-                return Err(AppError::validation_refused(crate::error_reasons::plugins::TYPE_RUNTIME_REMOVAL_UNSUPPORTED, format!(
+                return Err(AppError::validation_refused(crate::PluginReason::TypeRuntimeRemovalUnsupported, format!(
                     "unsupported plugin_type '{}' for runtime removal",
                     other
                 )));

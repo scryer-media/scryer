@@ -129,7 +129,7 @@ impl FileImporter for CopyingFileImporter {
                         "import destination appeared with different content: {}",
                         dest.display()
                     ),
-                    reason: crate::error_reasons::import::DESTINATION_CONTENT_DIFFERS,
+                    reason: crate::ImportReason::DestinationContentDiffers.code(),
                     facts: Vec::new(),
                 });
             }
@@ -439,6 +439,7 @@ fn mock_media_file(id: String, input: &InsertMediaFileInput) -> TitleMediaFile {
     TitleMediaFile {
         analysis_details: Default::default(),
         analysis_attempt: None,
+        analysis_attempt_of_this_source: false,
         id,
         title_id: input.title_id.clone(),
         episode_id: None,
@@ -452,7 +453,7 @@ fn mock_media_file(id: String, input: &InsertMediaFileInput) -> TitleMediaFile {
         source_signature_value: input.source_signature_value.clone(),
         content_hashes: None,
         quality_label: input.quality_label.clone(),
-        scan_status: "pending".to_string(),
+        scan_status: crate::MediaFileScanStatus::Pending,
         created_at: Utc::now().to_rfc3339(),
         video_codec: None,
         video_width: None,
@@ -1169,8 +1170,8 @@ impl MediaFileRepository for MockMediaFileRepo {
         expected: &TitleMediaFile,
         analysis: &MediaFileAnalysis,
     ) -> AppResult<bool> {
-        let rows = self.store.lock().await;
-        let Some(entry) = rows.iter().find(|row| row.id == expected.id) else {
+        let mut rows = self.store.lock().await;
+        let Some(entry) = rows.iter_mut().find(|row| row.id == expected.id) else {
             return Ok(false);
         };
         if entry.title_id != expected.title_id
@@ -1182,6 +1183,15 @@ impl MediaFileRepository for MockMediaFileRepo {
         {
             return Ok(false);
         }
+        entry.analysis_attempt = Some(scryer_media_types::AnalysisAttempt {
+            revision: analysis.details.revision,
+            attempted_at: Utc::now().to_rfc3339(),
+            succeeded: false,
+            report: analysis.details.report.clone(),
+            disc: None,
+        });
+        entry.analysis_attempt_of_this_source = true;
+        drop(rows);
         self.analysis_attempts
             .lock()
             .await
@@ -1206,7 +1216,7 @@ impl MediaFileRepository for MockMediaFileRepo {
         {
             return Ok(false);
         }
-        entry.scan_status = "scanned".to_string();
+        entry.scan_status = crate::MediaFileScanStatus::Scanned;
         entry.analysis_details = analysis.details;
         entry.audio_profile = analysis.audio_profile;
         entry.video_codec = analysis.video_codec;
@@ -1263,7 +1273,7 @@ impl MediaFileRepository for MockMediaFileRepo {
             .iter_mut()
             .find(|entry| entry.id == file_id)
             .ok_or_else(|| AppError::NotFound(format!("media file {}", file_id)))?;
-        entry.scan_status = "scanned".to_string();
+        entry.scan_status = crate::MediaFileScanStatus::Scanned;
         entry.analysis_details = analysis.details;
         entry.audio_profile = analysis.audio_profile;
         entry.video_codec = analysis.video_codec;
@@ -1433,7 +1443,7 @@ impl MediaFileRepository for MockMediaFileRepo {
             .iter_mut()
             .find(|entry| entry.id == file_id)
             .ok_or_else(|| AppError::NotFound(format!("media file {}", file_id)))?;
-        entry.scan_status = "failed".to_string();
+        entry.scan_status = crate::MediaFileScanStatus::ScanFailed;
         Ok(())
     }
 
@@ -2120,7 +2130,7 @@ impl ImportRepository for TrackingImportRepo {
             }) {
                 if record.status != ImportStatus::Pending || !ended.contains(&held) {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED,
+                        crate::ImportReason::DownloadAlreadyBeingImported,
                         "another download of the same client job is still being imported",
                     ));
                 }

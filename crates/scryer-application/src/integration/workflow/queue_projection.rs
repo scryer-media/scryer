@@ -44,8 +44,8 @@ fn waits_for_disc_copy(item: &DownloadQueueItem) -> bool {
     matches!(
         item.import_status,
         Some(ImportStatus::Skipped | ImportStatus::Failed)
-    ) && item.attention_reason_code.as_deref()
-        == Some(crate::error_reasons::import::DISC_REMUX_QUEUED)
+    ) && item.attention_reason_code.as_deref().and_then(crate::error_reasons::disc::DiscImportReason::parse)
+        == Some(crate::error_reasons::disc::DiscImportReason::RemuxQueued)
 }
 fn base_download_queue_display_state(item: &DownloadQueueItem) -> DownloadDisplayState {
     if matches!(item.tracked_state, Some(TrackedDownloadState::Ignored | TrackedDownloadState::ImportDismissed)) {

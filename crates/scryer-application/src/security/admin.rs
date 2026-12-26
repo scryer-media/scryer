@@ -36,12 +36,12 @@ impl AppUseCase {
     fn reserved_local_username_error(username: &str) -> AppError {
         if Self::normalize_local_username(username).eq_ignore_ascii_case(ANONYMOUS_AUDIT_USERNAME) {
             AppError::validation_refused(
-                crate::error_reasons::security::ANONYMOUS_RESERVED_AUTHLESS_AUDIT_ATTRIBUTION,
+                crate::SecurityReason::AnonymousReservedAuthlessAuditAttribution,
                 "anonymous is reserved for authless audit attribution",
             )
         } else {
             AppError::validation_refused(
-                crate::error_reasons::security::RESERVED_INSTANCE_RECOVERY,
+                crate::SecurityReason::ReservedInstanceRecovery,
                 format!("{RECOVERY_ADMIN_USERNAME} is reserved for instance recovery"),
             )
         }
@@ -53,7 +53,7 @@ impl AppUseCase {
             &user.id,
             permissions,
             Self::user_refusals((
-                crate::error_reasons::security::CANNOT_DEMOTE_LAST_FULL_ADMINISTRATOR,
+                crate::SecurityReason::CannotDemoteLastFullAdministrator,
                 "cannot demote the last full administrator",
             )),
         )
@@ -216,7 +216,7 @@ impl AppUseCase {
         let username = Self::normalize_local_username(username);
         if username.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::ADMIN_USERNAME_REQUIRED,
+                crate::SecurityReason::AdminUsernameRequired,
                 "admin username is required",
             ));
         }
@@ -225,7 +225,7 @@ impl AppUseCase {
         }
         if password.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::ADMIN_PASSWORD_REQUIRED,
+                crate::SecurityReason::AdminPasswordRequired,
                 "admin password is required",
             ));
         }
@@ -291,7 +291,7 @@ impl AppUseCase {
             .load(std::sync::atomic::Ordering::SeqCst)
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::ADMIN_DISABLED_SCRYER_DISABLE_DEFAULT_ADMIN,
+                crate::SecurityReason::AdminDisabledScryerDisableDefaultAdmin,
                 "admin is disabled by SCRYER_DISABLE_DEFAULT_ADMIN; remove that setting and restart before using the default administrator",
             ));
         }
@@ -377,17 +377,22 @@ impl AppUseCase {
         let select_account = username.is_some() || password.is_some() || reset;
         let username = Self::normalize_local_username(username.unwrap_or(DEFAULT_ADMIN_USERNAME));
         if username.is_empty() || Self::is_reserved_local_username(username) {
-            return Err(AppError::validation_refused(crate::error_reasons::security::SCRYER_ADMIN_USERNAME_MUST_NAME_NON_RESERVED_LOCAL_ADMINISTRATOR, "SCRYER_ADMIN_USERNAME must name a non-reserved local administrator"));
+            return Err(AppError::validation_refused(
+                crate::SecurityReason::ScryerAdminUsernameMustNameNonReservedLocalAdministrator,
+                "SCRYER_ADMIN_USERNAME must name a non-reserved local administrator",
+            ));
         }
         if reset && password.is_none() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::ADMIN_RESET_PASSWORD_REQUIRED,
+                crate::SecurityReason::AdminResetPasswordRequired,
                 "SCRYER_ADMIN_PASSWORD_RESET requires SCRYER_ADMIN_PASSWORD or SCRYER_ADMIN_PASSWORD_FILE",
             ));
         }
         if select_account && disable_default && Self::is_default_admin_username(username) {
-            return Err(AppError::validation_refused(crate::error_reasons::security::CANNOT_PROVISION_SELECT_ADMIN_WHILE_SCRYER_DISABLE_DEFAULT_ADMIN_TRUE, "cannot provision or select admin while SCRYER_DISABLE_DEFAULT_ADMIN is true"
-                    ));
+            return Err(AppError::validation_refused(
+                crate::SecurityReason::CannotProvisionSelectAdminWhileScryerDisableDefaultAdminTrue,
+                "cannot provision or select admin while SCRYER_DISABLE_DEFAULT_ADMIN is true",
+            ));
         }
         let users = self.services.identity.users.list_all().await?;
         let matches: Vec<_> = users
@@ -403,7 +408,7 @@ impl AppUseCase {
                     .is_some_and(|user| user.username != username))
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::SCRYER_ADMIN_USERNAME_CONFLICTS_EXISTING_USERNAME,
+                crate::SecurityReason::ScryerAdminUsernameConflictsExistingUsername,
                 "SCRYER_ADMIN_USERNAME conflicts with an existing username; use its exact stored spelling",
             ));
         }
@@ -428,11 +433,11 @@ impl AppUseCase {
                         .bootstrap_admin_eligible(user, password.is_none())
                         .await?
                 {
-                    return Err(AppError::validation_refused(crate::error_reasons::security::SELECTED_BOOTSTRAP_ACCOUNT_MUST_ALREADY_ENABLED_LOCAL_FULL_ADMINISTRATOR, "selected bootstrap account must already be an enabled local full administrator; use recovery for lockouts"));
+                    return Err(AppError::validation_refused(crate::SecurityReason::SelectedBootstrapAccountMustAlreadyEnabledLocalFullAdministrator, "selected bootstrap account must already be an enabled local full administrator; use recovery for lockouts"));
                 }
             } else if password.is_none() {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::security::BOOTSTRAP_ADMIN_PASSWORD_REQUIRED,
+                    crate::SecurityReason::BootstrapAdminPasswordRequired,
                     "new bootstrap administrator requires SCRYER_ADMIN_PASSWORD or SCRYER_ADMIN_PASSWORD_FILE",
                 ));
             }
@@ -454,7 +459,7 @@ impl AppUseCase {
             }
             if alternate.is_none() && !select_account {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::security::ALTERNATIVE_LOCAL_ADMIN_REQUIRED,
+                    crate::SecurityReason::AlternativeLocalAdminRequired,
                     "SCRYER_DISABLE_DEFAULT_ADMIN requires another enabled local full administrator with a usable password",
                 ));
             }
@@ -543,7 +548,7 @@ impl AppUseCase {
             };
             if !self.bootstrap_admin_eligible(&user, true).await? {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::security::BOOTSTRAP_ADMINISTRATOR_NO_USABLE_CREDENTIALS,
+                    crate::SecurityReason::BootstrapAdministratorNoUsableCredentials,
                     "bootstrap administrator has no usable credentials",
                 ));
             }
@@ -553,7 +558,10 @@ impl AppUseCase {
         }
         if disable_default {
             alternate.ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::security::CANNOT_DISABLE_ADMIN_WITHOUT_ANOTHER_USABLE_ADMINISTRATOR, "cannot disable admin without another usable administrator")
+                AppError::validation_refused(
+                    crate::SecurityReason::CannotDisableAdminWithoutAnotherUsableAdministrator,
+                    "cannot disable admin without another usable administrator",
+                )
             })?;
             if let Some(admin) = self.find_default_user().await? {
                 self.set_user_login_enabled_internal(None, &admin.id, false, true)
@@ -580,12 +588,14 @@ impl AppUseCase {
     /// The refusals for a change an administrator makes to one user's
     /// access. Leaving no administrator at all, or none who can sign in,
     /// raises the same refusal.
-    fn user_refusals(last_admin: (&'static str, &'static str)) -> crate::identity::GuardRefusals {
+    fn user_refusals(
+        last_admin: (crate::SecurityReason, &'static str),
+    ) -> crate::identity::GuardRefusals<crate::SecurityReason> {
         crate::identity::GuardRefusals {
             last_admin,
             last_usable_admin: last_admin,
             own_access: (
-                crate::error_reasons::security::CANNOT_REMOVE_OWN_USER_MANAGEMENT_PERMISSION_MANAGEMENT_ACCESS,
+                crate::SecurityReason::CannotRemoveOwnUserManagementPermissionManagementAccess,
                 "cannot remove your own user-management or permission-management access",
             ),
         }
@@ -601,7 +611,7 @@ impl AppUseCase {
             .await?
         {
             if !existing.account_kind.allows_local_credentials() {
-                return Err(AppError::validation_refused(crate::error_reasons::security::RECOVERY_ADMIN_USER_EXTERNALLY_MANAGED_CANNOT_REPAIRED_LOCAL_LOGIN, "recovery admin user is externally managed and cannot be repaired for local login"
+                return Err(AppError::validation_refused(crate::SecurityReason::RecoveryAdminUserExternallyManagedCannotRepairedLocalLogin, "recovery admin user is externally managed and cannot be repaired for local login"
                         ));
             }
             let repaired = self
@@ -839,11 +849,14 @@ impl AppUseCase {
                 .default_admin_disabled
                 .load(std::sync::atomic::Ordering::SeqCst)
         {
-            return Err(AppError::validation_refused(crate::error_reasons::security::CANNOT_CREATE_ADMIN_WHILE_SCRYER_DISABLE_DEFAULT_ADMIN_TRUE, "cannot create admin while SCRYER_DISABLE_DEFAULT_ADMIN is true"));
+            return Err(AppError::validation_refused(
+                crate::SecurityReason::CannotCreateAdminWhileScryerDisableDefaultAdminTrue,
+                "cannot create admin while SCRYER_DISABLE_DEFAULT_ADMIN is true",
+            ));
         }
         if username.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::USERNAME_REQUIRED,
+                crate::SecurityReason::UsernameRequired,
                 "username is required".to_string(),
             ));
         }
@@ -862,7 +875,7 @@ impl AppUseCase {
             .is_some()
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::USER_ALREADY_EXISTS,
+                crate::SecurityReason::UserAlreadyExists,
                 format!("user {} already exists", username),
             ));
         }
@@ -933,7 +946,7 @@ impl AppUseCase {
             .await?;
         if password.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::PASSWORD_REQUIRED,
+                crate::SecurityReason::PasswordRequired,
                 "password is required",
             ));
         }
@@ -946,27 +959,27 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::security::USER_NOT_FOUND,
+                    crate::SecurityReason::UserNotFound,
                     format!("user {}", actor.id),
                 )
             })?;
 
         if !existing.account_kind.allows_local_credentials() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::EXTERNALLY_MANAGED_USERS_CANNOT_SET_SCRYER_PASSWORD,
+                crate::SecurityReason::ExternallyManagedUsersCannotSetScryerPassword,
                 "externally managed users cannot set a Scryer password",
             ));
         }
 
         let hash = existing.password_hash.as_deref().ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::security::ACCOUNT_NO_PASSWORD_SET,
+                crate::SecurityReason::AccountNoPasswordSet,
                 "account has no password set",
             )
         })?;
         if !self.validate_password(&current_password, hash)? {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::CURRENT_PASSWORD_INCORRECT,
+                crate::SecurityReason::CurrentPasswordIncorrect,
                 "current password is incorrect",
             ));
         }
@@ -990,21 +1003,21 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::security::USER_NOT_FOUND,
+                    crate::SecurityReason::UserNotFound,
                     format!("user {}", actor.id),
                 )
             })?;
 
         if !existing.account_kind.allows_local_credentials() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::EXTERNALLY_MANAGED_USERS_CANNOT_SET_SCRYER_PASSWORD,
+                crate::SecurityReason::ExternallyManagedUsersCannotSetScryerPassword,
                 "externally managed users cannot set a Scryer password",
             ));
         }
 
         if existing.password_hash.is_some() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::CURRENT_PASSWORD_REQUIRED,
+                crate::SecurityReason::CurrentPasswordRequired,
                 "current password is required",
             ));
         }
@@ -1023,14 +1036,14 @@ impl AppUseCase {
 
         if user_id == actor.id {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::USE_CHANGE_OWN_PASSWORD_UPDATE_OWN_PASSWORD,
+                crate::SecurityReason::UseChangeOwnPasswordUpdateOwnPassword,
                 "use change_own_password to update your own password",
             ));
         }
 
         if password.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::PASSWORD_REQUIRED,
+                crate::SecurityReason::PasswordRequired,
                 "password is required",
             ));
         }
@@ -1042,13 +1055,13 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::security::USER_NOT_FOUND,
+                    crate::SecurityReason::UserNotFound,
                     format!("user {user_id}"),
                 )
             })?;
         if !existing.account_kind.allows_local_credentials() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::EXTERNALLY_MANAGED_USERS_CANNOT_SET_SCRYER_PASSWORD,
+                crate::SecurityReason::ExternallyManagedUsersCannotSetScryerPassword,
                 "externally managed users cannot set a Scryer password",
             ));
         }
@@ -1088,7 +1101,7 @@ impl AppUseCase {
     ) -> AppResult<(User, Option<String>)> {
         if password.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::PASSWORD_REQUIRED,
+                crate::SecurityReason::PasswordRequired,
                 "password is required",
             ));
         }
@@ -1100,13 +1113,13 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::security::USER_NOT_FOUND,
+                    crate::SecurityReason::UserNotFound,
                     format!("user {}", actor.id),
                 )
             })?;
         if !existing.account_kind.allows_local_credentials() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::EXTERNALLY_MANAGED_USERS_CANNOT_SET_SCRYER_PASSWORD,
+                crate::SecurityReason::ExternallyManagedUsersCannotSetScryerPassword,
                 "externally managed users cannot set a Scryer password",
             ));
         }
@@ -1116,7 +1129,7 @@ impl AppUseCase {
             && self.validate_password(&password, password_hash)?
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::NEW_PASSWORD_MUST_DIFFER_TEMPORARY_PASSWORD,
+                crate::SecurityReason::NewPasswordMustDifferTemporaryPassword,
                 "new password must differ from the temporary password",
             ));
         }
@@ -1153,7 +1166,7 @@ impl AppUseCase {
     ) -> AppResult<User> {
         if password.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::PASSWORD_REQUIRED,
+                crate::SecurityReason::PasswordRequired,
                 "password is required",
             ));
         }
@@ -1196,7 +1209,7 @@ impl AppUseCase {
     ) -> AppResult<User> {
         if password.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::PASSWORD_REQUIRED,
+                crate::SecurityReason::PasswordRequired,
                 "password is required",
             ));
         }
@@ -1209,13 +1222,13 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::security::USER_NOT_FOUND,
+                    crate::SecurityReason::UserNotFound,
                     format!("user {user_id}"),
                 )
             })?;
         if !existing.account_kind.allows_local_credentials() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::EXTERNALLY_MANAGED_USERS_CANNOT_SET_SCRYER_PASSWORD,
+                crate::SecurityReason::ExternallyManagedUsersCannotSetScryerPassword,
                 "externally managed users cannot set a Scryer password",
             ));
         }
@@ -1266,7 +1279,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::security::USER_NOT_FOUND,
+                    crate::SecurityReason::UserNotFound,
                     format!("user {}", user_id),
                 )
             })?;
@@ -1282,7 +1295,7 @@ impl AppUseCase {
                 permissions,
             },
             Self::user_refusals((
-                crate::error_reasons::security::CANNOT_DEMOTE_LAST_FULL_ADMINISTRATOR,
+                crate::SecurityReason::CannotDemoteLastFullAdministrator,
                 "cannot demote the last full administrator",
             )),
             false,
@@ -1317,7 +1330,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::security::USER_NOT_FOUND,
+                    crate::SecurityReason::UserNotFound,
                     format!("user {}", user_id),
                 )
             })?;
@@ -1337,7 +1350,7 @@ impl AppUseCase {
                 libraries,
             },
             Self::user_refusals((
-                crate::error_reasons::security::CANNOT_DEMOTE_LAST_FULL_ADMINISTRATOR,
+                crate::SecurityReason::CannotDemoteLastFullAdministrator,
                 "cannot demote the last full administrator",
             )),
             false,
@@ -1387,7 +1400,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::security::USER_NOT_FOUND,
+                    crate::SecurityReason::UserNotFound,
                     format!("user {user_id}"),
                 )
             })?;
@@ -1400,19 +1413,19 @@ impl AppUseCase {
                 .load(std::sync::atomic::Ordering::SeqCst)
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::ADMIN_DISABLED_SCRYER_DISABLE_DEFAULT_ADMIN,
+                crate::SecurityReason::AdminDisabledScryerDisableDefaultAdmin,
                 "admin is disabled by SCRYER_DISABLE_DEFAULT_ADMIN; remove that setting and restart before enabling it",
             ));
         }
         if actor.is_some_and(|actor| user.id == actor.id) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::CANNOT_CHANGE_LOGIN_STATUS_CURRENT_USER,
+                crate::SecurityReason::CannotChangeLoginStatusCurrentUser,
                 "cannot change login status for the current user",
             ));
         }
         if Self::is_reserved_recovery_username(&user.username) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::RECOVERY_ADMIN_LOGIN_MANAGED_ENVIRONMENT,
+                crate::SecurityReason::RecoveryAdminLoginManagedEnvironment,
                 "recovery-admin login is managed by the environment",
             ));
         }
@@ -1450,7 +1463,7 @@ impl AppUseCase {
                     auth_session_version: auth_session_version.clone(),
                 },
                 Self::user_refusals((
-                    crate::error_reasons::security::CANNOT_DISABLE_LAST_USABLE_FULL_ADMINISTRATOR,
+                    crate::SecurityReason::CannotDisableLastUsableFullAdministrator,
                     "cannot disable the last usable full administrator",
                 )),
                 effective_form_login_enabled,
@@ -1459,7 +1472,7 @@ impl AppUseCase {
             .user
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::security::USER_NOT_FOUND,
+                    crate::SecurityReason::UserNotFound,
                     format!("user {user_id}"),
                 )
             })?
@@ -1501,21 +1514,21 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::security::USER_NOT_FOUND,
+                    crate::SecurityReason::UserNotFound,
                     format!("user {}", user_id),
                 )
             })?;
 
         if user.id == actor.id {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::CANNOT_DELETE_CURRENT_USER,
+                crate::SecurityReason::CannotDeleteCurrentUser,
                 "cannot delete current user",
             ));
         }
 
         if Self::is_default_admin_username(&user.username) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::CANNOT_DELETE_DEFAULT_ADMIN,
+                crate::SecurityReason::CannotDeleteDefaultAdmin,
                 "cannot delete the default admin; disable its login instead",
             ));
         }
@@ -1528,7 +1541,7 @@ impl AppUseCase {
                 user_id: user.id.clone(),
             },
             Self::user_refusals((
-                crate::error_reasons::security::CANNOT_DELETE_LAST_FULL_ADMINISTRATOR,
+                crate::SecurityReason::CannotDeleteLastFullAdministrator,
                 "cannot delete the last full administrator",
             )),
             false,
@@ -1559,14 +1572,14 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::security::USER_NOT_FOUND,
+                    crate::SecurityReason::UserNotFound,
                     format!("user {}", user_id),
                 )
             })?;
 
         if user.id == actor.id {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::CANNOT_RESET_OWN_AUTHENTICATION_FACTORS,
+                crate::SecurityReason::CannotResetOwnAuthenticationFactors,
                 "cannot reset your own authentication factors",
             ));
         }

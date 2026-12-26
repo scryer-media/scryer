@@ -570,3 +570,43 @@ mod queue_ids {
         }
     }
 }
+
+/// A run's stored status is decoded here, and one Scryer never writes is
+/// refused rather than the run quietly dropped.
+#[tokio::test]
+async fn command_runs_carry_a_decoded_status_and_refuse_an_unknown_one() {
+    let (store, pool) = store().await;
+    for (id, status) in [("run-done", "completed"), ("run-paused", "paused")] {
+        sqlx::query(
+            "INSERT INTO workflow_operations (id, operation_type, status, created_at, updated_at)
+             VALUES (?, 'synthetic', ?, '2024-01-01T00:00:00Z', '2024-01-01T00:00:00Z')",
+        )
+        .bind(id)
+        .bind(status)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+    let mut runs = store
+        .command_runs(&ids(&["run-done", "run-paused"]))
+        .await
+        .unwrap();
+    runs.sort_by(|a, b| a.id.cmp(&b.id));
+    assert_eq!(
+        runs.iter().map(|run| run.status).collect::<Vec<_>>(),
+        vec![JobRunStatus::Completed, JobRunStatus::Paused]
+    );
+
+    sqlx::query(
+        "INSERT INTO workflow_operations (id, operation_type, status, created_at, updated_at)
+         VALUES ('run-odd', 'synthetic', 'synthetic-status', '2024-01-01T00:00:00Z',
+                 '2024-01-01T00:00:00Z')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    assert!(matches!(
+        store.command_runs(&ids(&["run-odd"])).await,
+        Err(AppError::Repository(_))
+    ));
+}

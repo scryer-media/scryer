@@ -20,6 +20,8 @@ struct AnalysisKey {
 struct AnalysisFlight<T> {
     key: AnalysisKey,
     result: tokio::sync::watch::Sender<Option<Result<T, String>>>,
+    /// Whether the blocking read has begun, or ended without beginning.
+    begun: std::sync::Arc<tokio::sync::watch::Sender<bool>>,
 }
 
 #[cfg(any(feature = "runtime-media-analysis", test))]
@@ -73,6 +75,7 @@ impl<T: Clone + Send + Sync + 'static> AnalysisFlights<T> {
         let flight = std::sync::Arc::new(AnalysisFlight {
             key,
             result: tokio::sync::watch::channel(None).0,
+            begun: std::sync::Arc::new(tokio::sync::watch::channel(false).0),
         });
         active.push(std::sync::Arc::downgrade(&flight));
         let running = flight.clone();
@@ -95,14 +98,17 @@ impl<T: Clone + Send + Sync + 'static> AnalysisFlights<T> {
                 .acquire_owned()
                 .await
                 .expect("probe semaphore stays open");
+            let begun = running.begun.clone();
             let result = tokio::task::spawn_blocking(move || {
                 let _permits = (permit, catalog_permit);
+                begun.send_replace(true);
                 operation()
             })
             .await
             .map_err(|error| error.to_string())
             .and_then(|result| result.map_err(|error| error.to_string()));
             running.result.send_replace(Some(result));
+            running.begun.send_replace(true);
         });
         flight
     }
@@ -110,6 +116,12 @@ impl<T: Clone + Send + Sync + 'static> AnalysisFlights<T> {
 
 #[cfg(any(feature = "runtime-media-analysis", test))]
 impl<T: Clone> AnalysisFlight<T> {
+    /// Wait until the read has begun; a flight joined late may have already.
+    async fn begun(&self) {
+        // The flight owns the sender, so the wait cannot fail.
+        let _ = self.begun.subscribe().wait_for(|begun| *begun).await;
+    }
+
     async fn outcome(&self) -> AppResult<T> {
         let mut result = self.result.subscribe();
         loop {
@@ -158,7 +170,11 @@ pub(crate) async fn probe_native_catalog(
     path: PathBuf,
     selection: scryer_media_types::DiscSelection,
     operation: crate::media::metrics::ProbeOperation,
-) -> AppResult<Result<scryer_media_types::AnalysisDetails, mediaprobe::ProbeError>> {
+    start: Option<&crate::AnalysisStart>,
+) -> Result<
+    Result<scryer_media_types::AnalysisDetails, mediaprobe::ProbeError>,
+    super::unreadable::CatalogProbeError,
+> {
     let source_path = path.clone();
     // A metadata read that fails is an I/O failure for this file, not
     // evidence about the file's identity. Folding it into `None` and
@@ -205,13 +221,17 @@ pub(crate) async fn probe_native_catalog(
             Ok(result)
         },
     );
-    let outcome = flight.outcome().await?;
+    if let Some(start) = start {
+        flight.begun().await;
+        start.note();
+    }
+    let outcome = flight
+        .outcome()
+        .await
+        .map_err(super::unreadable::CatalogProbeError::Worker)?;
     let source_after = super::discs::MediaSourceVersion::read(&source_path).await?;
     if key.source.as_ref() != Some(&source_after) {
-        return Err(AppError::validation_refused(
-            crate::error_reasons::media::SOURCE_CHANGED_DURING_INSPECTION,
-            "media source changed during inspection",
-        ));
+        return Err(super::unreadable::MediaSourceUnreadable::changed().into());
     }
     Ok(outcome)
 }
@@ -234,6 +254,79 @@ pub(crate) async fn hold_native_probe_for_test(
         Ok(mediaprobe::probe(&path))
     });
     (release, move || std::sync::Arc::strong_count(&flight))
+}
+
+impl NativeMediaAnalyzer {
+    async fn analyze(
+        &self,
+        path: PathBuf,
+        selection: scryer_media_types::DiscSelection,
+        start: Option<&crate::AnalysisStart>,
+    ) -> AppResult<MediaAnalysisOutcome> {
+        #[cfg(not(feature = "runtime-media-analysis"))]
+        let _ = (selection, start);
+        if scryer_domain::canonical_video_extension(&path) == Some("strm") {
+            return Ok(MediaAnalysisOutcome::Valid(Box::new(
+                crate::post_download_gate::build_stream_pointer_media_file_analysis(),
+            )));
+        }
+        #[cfg(feature = "runtime-media-analysis")]
+        let result = match probe_native_catalog(
+            path,
+            selection,
+            crate::media::metrics::ProbeOperation::Catalog,
+            start,
+        )
+        .await
+        {
+            Ok(result) => result,
+            Err(super::unreadable::CatalogProbeError::Unreadable(unreadable)) => {
+                return Ok(MediaAnalysisOutcome::Unreadable(unreadable));
+            }
+            Err(super::unreadable::CatalogProbeError::Worker(error)) => return Err(error),
+        };
+        #[cfg(feature = "runtime-media-analysis")]
+        match result {
+            Ok(details)
+                if details.is_playable_video()
+                    && (details.container_format.as_deref() != Some("iso")
+                        || details.report.status == scryer_media_types::ProbeStatus::Complete) =>
+            {
+                Ok(MediaAnalysisOutcome::Valid(Box::new(
+                    crate::media::analysis_summary::summarize(details),
+                )))
+            }
+            Ok(details)
+                if details.container_format.as_deref() == Some("iso")
+                    || details.selected_video_id.is_some()
+                    || details.report.budget_exhausted
+                    || matches!(
+                        details.report.status,
+                        scryer_media_types::ProbeStatus::Unsupported
+                            | scryer_media_types::ProbeStatus::Encrypted
+                    ) =>
+            {
+                Ok(MediaAnalysisOutcome::Inconclusive(Box::new(
+                    crate::media::analysis_summary::summarize(details),
+                )))
+            }
+            Ok(_) => Ok(MediaAnalysisOutcome::NoVideo),
+            Err(error) => Ok(match super::unreadable::ProbeFault::of(&error) {
+                super::unreadable::ProbeFault::Unreadable(unreadable) => {
+                    MediaAnalysisOutcome::Unreadable(unreadable)
+                }
+                super::unreadable::ProbeFault::EndsEarly
+                | super::unreadable::ProbeFault::Malformed
+                | super::unreadable::ProbeFault::Unsupported => {
+                    MediaAnalysisOutcome::Invalid(error.to_string())
+                }
+            }),
+        }
+        #[cfg(not(feature = "runtime-media-analysis"))]
+        Ok(MediaAnalysisOutcome::Invalid(
+            "native media analysis is not compiled into this target".to_string(),
+        ))
+    }
 }
 
 #[async_trait]
@@ -276,8 +369,15 @@ impl MediaAnalyzer for NativeMediaAnalyzer {
     }
 
     async fn analyze_file(&self, path: PathBuf) -> AppResult<MediaAnalysisOutcome> {
-        self.analyze_file_with_selection(path, Default::default())
-            .await
+        self.analyze(path, Default::default(), None).await
+    }
+
+    async fn analyze_file_noting_start(
+        &self,
+        path: PathBuf,
+        start: &crate::AnalysisStart,
+    ) -> AppResult<MediaAnalysisOutcome> {
+        self.analyze(path, Default::default(), Some(start)).await
     }
 
     async fn analyze_file_with_selection(
@@ -285,52 +385,7 @@ impl MediaAnalyzer for NativeMediaAnalyzer {
         path: PathBuf,
         selection: scryer_media_types::DiscSelection,
     ) -> AppResult<MediaAnalysisOutcome> {
-        #[cfg(not(feature = "runtime-media-analysis"))]
-        let _ = selection;
-        if scryer_domain::canonical_video_extension(&path) == Some("strm") {
-            return Ok(MediaAnalysisOutcome::Valid(Box::new(
-                crate::post_download_gate::build_stream_pointer_media_file_analysis(),
-            )));
-        }
-        #[cfg(feature = "runtime-media-analysis")]
-        let result = probe_native_catalog(
-            path,
-            selection,
-            crate::media::metrics::ProbeOperation::Catalog,
-        )
-        .await?;
-        #[cfg(feature = "runtime-media-analysis")]
-        match result {
-            Ok(details)
-                if details.is_playable_video()
-                    && (details.container_format.as_deref() != Some("iso")
-                        || details.report.status == scryer_media_types::ProbeStatus::Complete) =>
-            {
-                Ok(MediaAnalysisOutcome::Valid(Box::new(
-                    crate::media::analysis_summary::summarize(details),
-                )))
-            }
-            Ok(details)
-                if details.container_format.as_deref() == Some("iso")
-                    || details.selected_video_id.is_some()
-                    || details.report.budget_exhausted
-                    || matches!(
-                        details.report.status,
-                        scryer_media_types::ProbeStatus::Unsupported
-                            | scryer_media_types::ProbeStatus::Encrypted
-                    ) =>
-            {
-                Ok(MediaAnalysisOutcome::Inconclusive(Box::new(
-                    crate::media::analysis_summary::summarize(details),
-                )))
-            }
-            Ok(_) => Ok(MediaAnalysisOutcome::NoVideo),
-            Err(error) => Ok(MediaAnalysisOutcome::Invalid(error.to_string())),
-        }
-        #[cfg(not(feature = "runtime-media-analysis"))]
-        Ok(MediaAnalysisOutcome::Invalid(
-            "native media analysis is not compiled into this target".to_string(),
-        ))
+        self.analyze(path, selection, None).await
     }
 }
 
@@ -500,6 +555,33 @@ mod tests {
         );
     }
 
+    /// Only an analysis whose blocking read runs says it has begun; one
+    /// waiting for its turn does not.
+    #[tokio::test]
+    async fn an_analysis_begins_with_its_read() {
+        let flights = AnalysisFlights::default();
+        let key = AnalysisKey {
+            path: PathBuf::from("slow-media.iso"),
+            source: None,
+            selection: Default::default(),
+        };
+        let (finish, finished) = std::sync::mpsc::channel::<()>();
+        let flight = flights.start(key, move || {
+            let _ = finished.recv();
+            Ok(MediaAnalysisOutcome::NoVideo)
+        });
+        assert!(!*flight.begun.borrow(), "its task has not run yet");
+        tokio::time::timeout(crate::test_wait::TEST_WAIT_DEADLINE, flight.begun())
+            .await
+            .expect("begun");
+        assert!(flight.result.borrow().is_none(), "still reading");
+        drop(finish);
+        assert_matches!(
+            flight.outcome().await.unwrap(),
+            MediaAnalysisOutcome::NoVideo
+        );
+    }
+
     #[tokio::test]
     async fn analyze_file_returns_minimal_valid_analysis_for_strm() {
         let dir = tempfile::tempdir().expect("tempdir");
@@ -521,6 +603,9 @@ mod tests {
             }
             MediaAnalysisOutcome::Inconclusive(_) => panic!("unexpected incomplete stream pointer"),
             MediaAnalysisOutcome::NoVideo => panic!("expected valid strm analysis, got no video"),
+            MediaAnalysisOutcome::Unreadable(unreadable) => {
+                panic!("expected valid strm analysis, got: {unreadable:?}")
+            }
         }
     }
 

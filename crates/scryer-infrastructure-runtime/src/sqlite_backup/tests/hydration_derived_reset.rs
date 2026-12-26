@@ -138,11 +138,12 @@ async fn restore_schedules_hydration_for_titles_whose_numbering_bridge_was_reset
         .into_iter()
         .map(|pending| pending.title.id)
         .collect::<Vec<_>>();
+    let mut due_in_background = due_in_background;
+    due_in_background.sort();
     assert_eq!(
         due_in_background,
-        ["anime-title"],
-        "background hydration must rebuild the bridge; a series title lost nothing \
-         hydration-only and must not be re-hydrated by a restore"
+        ["anime-title", "series-title"],
+        "background hydration must rebuild the bridge and every title's artwork catalog"
     );
 
     // The title keeps its hydrated marker: until the rebuild lands it still

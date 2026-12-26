@@ -888,7 +888,7 @@ mod tests {
         assert!(matches!(
             &error,
             scryer_application::AppError::ValidationRefused { reason, .. }
-                if *reason == scryer_application::error_reasons::security::BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG
+                if scryer_application::SecurityReason::parse(reason) == Some(scryer_application::SecurityReason::BackupBundleTableSetDoesNotMatchCurrentRestoreCatalog)
         ));
         assert!(error.to_string().contains("rule_pack_installations"));
     }
@@ -1045,19 +1045,29 @@ mod tests {
         };
         let fetched = JsonValue::String("2026-05-14T00:00:00Z".to_string());
 
-        let anime = title("anime", fetched.clone());
-        assert_eq!(anime.get("metadata_fetched_at"), Some(&fetched));
-        assert_eq!(
-            anime.get("metadata_hydration_next_attempt_at"),
-            Some(&JsonValue::String(now.to_rfc3339()))
-        );
-        assert_eq!(
-            anime.get("metadata_hydration_attempt_count"),
-            Some(&json!(0))
-        );
+        // Every facet's artwork catalog is reset, and anime's numbering
+        // bridge too.
+        for facet in ["movie", "series", "anime"] {
+            let hydrated = title(facet, fetched.clone());
+            assert_eq!(
+                hydrated.get("metadata_fetched_at"),
+                Some(&fetched),
+                "{facet}"
+            );
+            assert_eq!(
+                hydrated.get("metadata_hydration_next_attempt_at"),
+                Some(&JsonValue::String(now.to_rfc3339())),
+                "{facet}"
+            );
+            assert_eq!(
+                hydrated.get("metadata_hydration_attempt_count"),
+                Some(&json!(0)),
+                "{facet}"
+            );
+        }
 
         for untouched in [
-            title("series", fetched.clone()),
+            title("series", JsonValue::Null),
             title("anime", JsonValue::Null),
         ] {
             assert_eq!(

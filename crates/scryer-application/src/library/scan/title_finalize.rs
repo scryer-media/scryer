@@ -498,9 +498,12 @@ async fn persist_scanned_media_analysis_outcome(
             .record_media_analysis_attempt(&current, &analysis)
             .await
             .unwrap_or(false),
-        failed @ (MediaAnalysisOutcome::NoVideo | MediaAnalysisOutcome::Invalid(_)) => {
+        failed @ (MediaAnalysisOutcome::NoVideo
+        | MediaAnalysisOutcome::Invalid(_)
+        | MediaAnalysisOutcome::Unreadable(_)) => {
             let error_message = match failed {
                 MediaAnalysisOutcome::Invalid(message) => message,
+                MediaAnalysisOutcome::Unreadable(unreadable) => unreadable.message,
                 _ => MediaAnalysisOutcome::NO_VIDEO_MESSAGE.to_string(),
             };
             let mark_result = app
@@ -530,7 +533,9 @@ async fn persist_scanned_media_analysis_outcome(
 fn scanned_media_analysis_status(outcome: &MediaAnalysisOutcome) -> &'static str {
     match outcome {
         MediaAnalysisOutcome::Valid(_) => "scanned",
-        MediaAnalysisOutcome::NoVideo | MediaAnalysisOutcome::Invalid(_) => "failed",
+        MediaAnalysisOutcome::NoVideo
+        | MediaAnalysisOutcome::Invalid(_)
+        | MediaAnalysisOutcome::Unreadable(_) => "failed",
         MediaAnalysisOutcome::Inconclusive(_) => "incomplete",
     }
 }
@@ -1110,7 +1115,7 @@ pub(super) async fn finalize_movie_scan_file(
         should_refresh_source_signature: existing.size_bytes != snapshot.size_bytes
             || existing.source_signature_scheme != desired_source_signature_scheme.clone()
             || existing.source_signature_value != desired_source_signature_value.clone()
-            || existing.scan_status != "scanned",
+            || existing.scan_status != crate::MediaFileScanStatus::Scanned,
         should_invalidate_full_hashes: title_media_file_quick_proof_changed(existing, &snapshot),
     });
     let arr_file = arr_match.and_then(|arr_match| {

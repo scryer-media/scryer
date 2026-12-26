@@ -225,8 +225,8 @@ async fn a_caller_without_import_permission_is_refused_and_nothing_is_asked() {
     store_listing(&harness, &["BDMV/STREAM/00001.m2ts"]);
     let error = ask(&harness, &stranger()).await.unwrap_err();
     assert_eq!(
-        error.reason(),
-        Some(crate::error_reasons::integration::LIBRARY_ACCESS_DENIED)
+        crate::IntegrationReason::of(&error),
+        Some(crate::IntegrationReason::LibraryAccessDenied)
     );
     assert_eq!(stub.asks(), 0);
 }

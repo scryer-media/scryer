@@ -129,7 +129,7 @@ async fn import_completed_download_with_identity_policy_for_download(
         .execution_coordinator
         .try_acquire_source(completed)
         .await
-        .ok_or_else(|| AppError::validation_refused(crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED, "this download is already being imported"))?;
+        .ok_or_else(|| AppError::validation_refused(crate::ImportReason::DownloadAlreadyBeingImported, "this download is already being imported"))?;
     let source = completed_download_identity(completed);
     let canonical = match canonical_download_id {
         Some(id) => Some(*id),
@@ -144,7 +144,7 @@ async fn import_completed_download_with_identity_policy_for_download(
             .await?
             .is_some()
     {
-        return Err(AppError::validation_refused(crate::error_reasons::import::DOWNLOAD_AWAITING_IMPORT_RETRY_RECONCILIATION, "this download is awaiting import retry reconciliation"));
+        return Err(AppError::validation_refused(crate::ImportReason::DownloadAwaitingImportRetryReconciliation, "this download is awaiting import retry reconciliation"));
     }
     let request = match prepare_completed_import_request(
         app,
@@ -857,7 +857,7 @@ mod poller_tests {
     fn a_destination_folder_that_changed_during_placement_is_retried() {
         let changed = AppError::RepositoryFailed {
             message: "the destination folder changed".into(),
-            reason: crate::error_reasons::import::DESTINATION_PARENT_CHANGED,
+            reason: crate::ImportReason::DestinationParentChanged.code(),
         };
         assert_eq!(completed_import_error_skip_reason(&changed), None);
         let result = ImportResult {

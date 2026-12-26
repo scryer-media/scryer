@@ -2308,6 +2308,7 @@ async fn run_movie_candidate_jobs_from_discovery(
     let mut runner = CandidateJobRunner::new(ctx);
     let mut pending_entries: VecDeque<crate::library_discovery::TitleFolderBoundary> =
         VecDeque::new();
+    let root = PathBuf::from(&ctx.library_path);
     let mut discovery_closed = false;
     let mut discovery_error = None;
 
@@ -2378,6 +2379,11 @@ async fn run_movie_candidate_jobs_from_discovery(
                 match maybe_batch {
                     Some(Ok(batch)) => {
                         let batch_len = batch.len();
+                        if batch_len > 0 {
+                            ctx.app
+                                .transcode_queue()
+                                .library_root_listed(&root);
+                        }
                         pending_entries.extend(batch);
                         debug!(
                             kind = ?ctx.kind,
@@ -2559,6 +2565,9 @@ async fn run_series_candidate_jobs_from_discovery(
                 match maybe_batch {
                     Some(Ok(batch)) => {
                         let batch_len = batch.len();
+                        if batch_len > 0 {
+                            ctx.app.transcode_queue().library_root_listed(&root);
+                        }
                         pending_folders.extend(batch);
                         debug!(
                             kind = ?ctx.kind,
@@ -3917,6 +3926,8 @@ mod tests {
                 incomplete_discovery_observer: None,
             };
             let root_path = root.path().to_path_buf();
+            let transcodes = ctx.app.transcode_queue();
+            transcodes.note_root_away(&root_path);
             let task = tokio::spawn(async move {
                 match kind {
                     LibraryScanPipelineKind::Movie => {
@@ -3984,6 +3995,10 @@ mod tests {
                 }
             }
             assert_eq!(inventoried, expected);
+            assert!(
+                transcodes.roots_away().is_empty(),
+                "a scan that lists the root ends the wait for it"
+            );
         }
     }
 }

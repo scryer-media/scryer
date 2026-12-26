@@ -63,9 +63,9 @@ pub(crate) use queue::{DeliveredTitle, DiscImportJob};
 pub(crate) use queue::{LOST_RUN_LIMIT, SCRYER_DEATHS_ALLOWED};
 pub use queue::{
     RunningTranscodeJob, TranscodeAssignment, TranscodeJobCounts, TranscodeJobList,
-    TranscodeJobQuery, TranscodePassEnd, TranscodePassOutcome, TranscodeQueue, TranscodeRunAnswer,
-    TranscodeStart, TranscodeWaitingCount, TranscodeWaitingFor, TranscodeWorkerRefusal,
-    WORKER_FAILED_PASS_LIMIT, WaitingTranscodeJobList,
+    TranscodeJobQuery, TranscodePassEnd, TranscodePassGuard, TranscodePassOutcome, TranscodeQueue,
+    TranscodeRunAnswer, TranscodeStart, TranscodeWaitingCount, TranscodeWaitingFor,
+    TranscodeWorkerRefusal, WORKER_FAILED_PASS_LIMIT, WaitingTranscodeJobList,
 };
 
 use crate::transcode_profiles::TranscodeOriginal;
@@ -321,6 +321,30 @@ pub struct TranscodeLedger {
     /// it is. A track missing here has no measurable grid.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub opus_grids: Option<BTreeMap<usize, resume::OpusGrid>>,
+    /// The failed tries to make the job's plan from its source; `None` once
+    /// it has one, or before any failed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plan_delay: Option<TranscodePlanDelay>,
+}
+
+/// The tries in a row that gave a queued job no plan, for reasons that may
+/// pass.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TranscodePlanDelay {
+    pub attempts: u32,
+    /// Set while the source cannot be read although its library folder is
+    /// there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unreadable: Option<TranscodeSourceUnreadable>,
+}
+
+/// A source that cannot be read although its library folder is there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TranscodeSourceUnreadable {
+    /// When the first try found it so.
+    pub since: DateTime<Utc>,
+    /// The tries that found it so, in a row.
+    pub tries: u32,
 }
 
 /// Runs of a job lost in a row to their host or connection.

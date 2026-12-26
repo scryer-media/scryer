@@ -6176,6 +6176,7 @@ mod tests {
         TitleMediaFile {
             analysis_details: Default::default(),
             analysis_attempt: None,
+            analysis_attempt_of_this_source: false,
             id: "media-file-1".to_string(),
             title_id: "title-1".to_string(),
             episode_id: episode_id.map(str::to_string),
@@ -6189,7 +6190,7 @@ mod tests {
             source_signature_value: None,
             content_hashes: None,
             quality_label: Some("720p".to_string()),
-            scan_status: "scanned".to_string(),
+            scan_status: crate::MediaFileScanStatus::Scanned,
             created_at: Utc::now().to_rfc3339(),
             video_codec: None,
             video_width: Some(1280),

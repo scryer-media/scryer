@@ -57,9 +57,9 @@ use scryer_application::transcoding::jobs::served_taps::ServedTaps;
 use scryer_application::transcoding::jobs::worker_title::PassTitle;
 use scryer_application::transcoding::jobs::{
     DiscAppendFault, KeptDiscSource, OpticalReadKept, OpticalReadStart, TranscodePassEnd,
-    TranscodePassOutcome, TranscodePiece, TranscodeRunAnswer, TranscodeSource, TranscodeSourceMode,
-    TranscodeSourceUse, TranscodeStart, TranscodeWorkerRefusal, decode_link_json, encode_link_json,
-    inside_transcode_scratch, refusal,
+    TranscodePassGuard, TranscodePassOutcome, TranscodePiece, TranscodeRunAnswer, TranscodeSource,
+    TranscodeSourceMode, TranscodeSourceUse, TranscodeStart, TranscodeWorkerRefusal,
+    decode_link_json, encode_link_json, inside_transcode_scratch, refusal,
 };
 use scryer_application::transcoding::record::{
     FieldsOutcome, FilmRateKept, FilmRateOutcome, ReportedFfmpeg, ReportedRun,
@@ -1373,7 +1373,7 @@ pub fn pass_end(report: PassReport) -> TranscodePassEnd {
         facts,
         title: title.map(Box::new),
         phases: report.phases,
-        guard: report.guard,
+        guard: report.guard.map(TranscodePassGuard::of),
         guard_filter: report.guard_filter,
         guard_stream: report.guard_stream,
         attachments: report.attachments,

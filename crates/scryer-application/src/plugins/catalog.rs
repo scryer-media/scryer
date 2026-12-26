@@ -303,31 +303,31 @@ impl GitHubRepo {
 
         let url = Url::parse(trimmed).map_err(|e| {
             AppError::validation_refused(
-                crate::error_reasons::plugins::GITHUB_REPOSITORY_URL_INVALID,
+                crate::PluginReason::GithubRepositoryUrlInvalid,
                 format!("invalid GitHub repository URL: {e}"),
             )
         })?;
         if url.host_str() != Some("github.com") {
             return Err(AppError::validation_refused(
-                crate::error_reasons::plugins::MANUAL_PLUGIN_REPOSITORIES_INVALID,
+                crate::PluginReason::ManualPluginRepositoriesInvalid,
                 "manual plugin repositories must be hosted on github.com".to_string(),
             ));
         }
         let mut segments = url.path_segments().ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::plugins::GITHUB_REPOSITORY_URL_INVALID,
+                crate::PluginReason::GithubRepositoryUrlInvalid,
                 "invalid GitHub repository URL".to_string(),
             )
         })?;
         let owner = segments.next().ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::plugins::GITHUB_OWNER_REQUIRED,
+                crate::PluginReason::GithubOwnerRequired,
                 "GitHub owner is missing".to_string(),
             )
         })?;
         let name = segments.next().ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::plugins::GITHUB_REPO_NAME_REQUIRED,
+                crate::PluginReason::GithubRepoNameRequired,
                 "GitHub repo name is missing".to_string(),
             )
         })?;
@@ -365,7 +365,7 @@ impl GitHubRepo {
         let name = name.trim().trim_end_matches(".git");
         if owner.is_empty() || name.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::plugins::GITHUB_REPOSITORY_INVALID,
+                crate::PluginReason::GithubRepositoryInvalid,
                 "GitHub repository must include owner and repo".to_string(),
             ));
         }
@@ -390,7 +390,7 @@ pub fn parse_and_validate_child_catalog(
 pub fn parse_and_validate_catalog_v3(raw: &[u8]) -> AppResult<CatalogV3> {
     let catalog: CatalogV3 = scryer_codec::json::from_slice(raw).map_err(|e| {
         AppError::validation_refused(
-            crate::error_reasons::plugins::CATALOG_V3_JSON_INVALID,
+            crate::PluginReason::CatalogV3JsonInvalid,
             format!("invalid plugin catalog v3 JSON: {e}"),
         )
     })?;
@@ -439,7 +439,7 @@ fn parsed_catalog_memo_holds(raw: &[u8]) -> bool {
 pub fn parse_and_validate_catalog_v3_redirect(raw: &[u8]) -> AppResult<CatalogV3Redirect> {
     let redirect: CatalogV3Redirect = scryer_codec::json::from_slice(raw).map_err(|e| {
         AppError::validation_refused(
-            crate::error_reasons::plugins::CATALOG_REDIRECT_JSON_INVALID,
+            crate::PluginReason::CatalogRedirectJsonInvalid,
             format!("invalid plugin catalog redirect JSON: {e}"),
         )
     })?;
@@ -457,7 +457,7 @@ pub async fn verify_signed_blob(
     _required_signer: RequiredSigner,
 ) -> AppResult<()> {
     Err(AppError::validation_refused(
-        crate::error_reasons::plugins::SIGNATURE_VERIFICATION_NOT_COMPILED_INTO_TARGET,
+        crate::PluginReason::SignatureVerificationNotCompiledIntoTarget,
         "plugin signature verification is not compiled into this target".to_string(),
     ))
 }
@@ -465,7 +465,7 @@ pub async fn verify_signed_blob(
 #[cfg(not(feature = "runtime-plugin-trust"))]
 pub async fn prime_sigstore_trust_roots() -> AppResult<()> {
     Err(AppError::validation_refused(
-        crate::error_reasons::plugins::SIGNATURE_VERIFICATION_NOT_COMPILED_INTO_TARGET,
+        crate::PluginReason::SignatureVerificationNotCompiledIntoTarget,
         "plugin signature verification is not compiled into this target".to_string(),
     ))
 }
@@ -477,7 +477,7 @@ fn read_bounded_decompressed<R: Read>(
     label: String,
 ) -> AppResult<Vec<u8>> {
     let max_output_len = usize::try_from(max_output_bytes).map_err(|_| {
-        AppError::validation_refused(crate::error_reasons::plugins::DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE, format!(
+        AppError::validation_refused(crate::PluginReason::DecompressedSizeLimitExceedsPlatformSMaximumBufferSize, format!(
             "{label} decompressed size limit {max_output_bytes} exceeds this platform's maximum buffer size"
         ))
     })?;
@@ -499,7 +499,7 @@ fn read_bounded_decompressed<R: Read>(
         }
         if bytes_read > remaining {
             return Err(AppError::validation_refused(
-                crate::error_reasons::plugins::DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES,
+                crate::PluginReason::DecompressedPayloadExceedsMaximumSizeBytes,
                 format!(
                     "{label} decompressed payload exceeds maximum size of {max_output_bytes} bytes"
                 ),
@@ -516,13 +516,13 @@ pub fn bound_uncompressed_bytes(
 ) -> AppResult<Vec<u8>> {
     let actual_bytes = u64::try_from(bytes.len()).map_err(|_| {
         AppError::validation_refused(
-            crate::error_reasons::plugins::PAYLOAD_TOO_LARGE_VALIDATE_DECOMPRESSED_SIZE,
+            crate::PluginReason::PayloadTooLargeValidateDecompressedSize,
             format!("{label} payload is too large to validate decompressed size"),
         )
     })?;
     if actual_bytes > max_output_bytes {
         return Err(AppError::validation_refused(
-            crate::error_reasons::plugins::PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES,
+            crate::PluginReason::PayloadExceedsMaximumSizeBytes,
             format!("{label} payload exceeds maximum size of {max_output_bytes} bytes"),
         ));
     }
@@ -555,7 +555,7 @@ pub async fn decompress_zstd(
     _label: impl Into<String>,
 ) -> AppResult<Vec<u8>> {
     Err(AppError::validation_refused(
-        crate::error_reasons::plugins::ZSTD_DECOMPRESSION_NOT_COMPILED_INTO_TARGET,
+        crate::PluginReason::ZstdDecompressionNotCompiledIntoTarget,
         "plugin zstd decompression is not compiled into this target".to_string(),
     ))
 }
@@ -582,7 +582,7 @@ pub async fn decompress_brotli(
     _label: impl Into<String>,
 ) -> AppResult<Vec<u8>> {
     Err(AppError::validation_refused(
-        crate::error_reasons::plugins::BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET,
+        crate::PluginReason::BrotliDecompressionNotCompiledIntoTarget,
         "plugin brotli decompression is not compiled into this target".to_string(),
     ))
 }
@@ -600,7 +600,7 @@ pub async fn compress_zstd(bytes: Vec<u8>, level: i32) -> AppResult<Vec<u8>> {
 #[cfg(not(feature = "runtime-plugin-trust"))]
 pub async fn compress_zstd(_bytes: Vec<u8>, _level: i32) -> AppResult<Vec<u8>> {
     Err(AppError::validation_refused(
-        crate::error_reasons::plugins::ZSTD_COMPRESSION_NOT_COMPILED_INTO_TARGET,
+        crate::PluginReason::ZstdCompressionNotCompiledIntoTarget,
         "plugin zstd compression is not compiled into this target".to_string(),
     ))
 }
@@ -613,7 +613,7 @@ pub fn parse_digest_string(input: &str) -> AppResult<(String, String)> {
     let trimmed = input.trim();
     let (algo, digest) = trimmed.split_once(':').ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::plugins::DIGEST_STRING_INVALID,
+            crate::PluginReason::DigestStringInvalid,
             format!("invalid digest string '{trimmed}'"),
         )
     })?;
@@ -621,7 +621,7 @@ pub fn parse_digest_string(input: &str) -> AppResult<(String, String)> {
     let digest = normalize_hex_digest(digest)?;
     if algo.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::plugins::DIGEST_ALGORITHM_REQUIRED,
+            crate::PluginReason::DigestAlgorithmRequired,
             "digest algorithm is missing".to_string(),
         ));
     }
@@ -643,7 +643,7 @@ pub fn verify_split_digest(
                 Ok(())
             } else {
                 Err(AppError::validation_refused(
-                    crate::error_reasons::plugins::DIGEST_MISMATCH,
+                    crate::PluginReason::DigestMismatch,
                     format!(
                         "{label} digest mismatch: expected blake3:{expected_digest}, got blake3:{actual_digest}"
                     ),
@@ -651,7 +651,7 @@ pub fn verify_split_digest(
             }
         }
         _ => Err(AppError::validation_refused(
-            crate::error_reasons::plugins::USES_UNSUPPORTED_DIGEST_ALGORITHM,
+            crate::PluginReason::UsesUnsupportedDigestAlgorithm,
             format!("{label} uses unsupported digest algorithm '{normalized_algorithm}'"),
         )),
     }
@@ -669,12 +669,12 @@ pub fn verify_digest_set(label: &str, expected_digests: &[String], bytes: &[u8])
     }
     if !expected_digests.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::plugins::MISSING_USABLE_BLAKE3_DIGEST,
+            crate::PluginReason::MissingUsableBlake3Digest,
             format!("{label} is missing a usable blake3 digest"),
         ));
     }
     Err(AppError::validation_refused(
-        crate::error_reasons::plugins::ARTIFACT_DIGEST_REQUIRED,
+        crate::PluginReason::ArtifactDigestRequired,
         format!("{label} must declare at least one digest"),
     ))
 }
@@ -778,7 +778,7 @@ fn validate_child_catalog(
 fn validate_catalog_v3_redirect(redirect: &CatalogV3Redirect) -> AppResult<()> {
     if redirect.schema_version != CATALOG_V3_REDIRECT_SCHEMA_VERSION {
         return Err(AppError::validation_refused(
-            crate::error_reasons::plugins::CATALOG_REDIRECT_SCHEMA_UNSUPPORTED,
+            crate::PluginReason::CatalogRedirectSchemaUnsupported,
             format!(
                 "unsupported plugin catalog redirect schema '{}'",
                 redirect.schema_version
@@ -787,13 +787,13 @@ fn validate_catalog_v3_redirect(redirect: &CatalogV3Redirect) -> AppResult<()> {
     }
     if redirect.catalog_version == 0 {
         return Err(AppError::validation_refused(
-            crate::error_reasons::plugins::CATALOG_REDIRECT_CATALOG_VERSION_OUT_OF_RANGE,
+            crate::PluginReason::CatalogRedirectCatalogVersionOutOfRange,
             "plugin catalog redirect catalog_version must be greater than zero".to_string(),
         ));
     }
     if redirect.artifacts.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::plugins::CATALOG_REDIRECT_OUT_OF_RANGE,
+            crate::PluginReason::CatalogRedirectOutOfRange,
             "plugin catalog redirect must include at least one artifact".to_string(),
         ));
     }
@@ -816,7 +816,7 @@ fn validate_catalog_v3_redirect(redirect: &CatalogV3Redirect) -> AppResult<()> {
 fn validate_catalog_v3(catalog: &CatalogV3) -> AppResult<()> {
     if catalog.schema_version != CATALOG_V3_SCHEMA_VERSION {
         return Err(AppError::validation_refused(
-            crate::error_reasons::plugins::CATALOG_SCHEMA_UNSUPPORTED,
+            crate::PluginReason::CatalogSchemaUnsupported,
             format!(
                 "unsupported plugin catalog schema '{}'",
                 catalog.schema_version
@@ -825,7 +825,7 @@ fn validate_catalog_v3(catalog: &CatalogV3) -> AppResult<()> {
     }
     if catalog.catalog_version == 0 {
         return Err(AppError::validation_refused(
-            crate::error_reasons::plugins::CATALOG_VERSION_OUT_OF_RANGE,
+            crate::PluginReason::CatalogVersionOutOfRange,
             "plugin catalog version must be greater than zero".to_string(),
         ));
     }
@@ -841,14 +841,14 @@ fn validate_catalog_v3(catalog: &CatalogV3) -> AppResult<()> {
         require_non_empty("source_repo", &plugin.source_repo)?;
         if !plugin_ids.insert(plugin.id.clone()) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::plugins::ID_PLUGIN_CATALOG_DUPLICATED,
+                crate::PluginReason::IdPluginCatalogDuplicated,
                 format!("duplicate plugin id '{}' in plugin catalog", plugin.id),
             ));
         }
         let source_repo = GitHubRepo::parse(&plugin.source_repo)?;
         if plugin.required_signer.github_repository != source_repo.slug() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::plugins::SIGNER_REPO_DOES_NOT_MATCH_SOURCE_REPO,
+                crate::PluginReason::SignerRepoDoesNotMatchSourceRepo,
                 format!(
                     "plugin '{}' signer repo '{}' does not match source repo '{}'",
                     plugin.id,
@@ -869,7 +869,7 @@ fn validate_catalog_v3(catalog: &CatalogV3) -> AppResult<()> {
         )?;
         if source.support_tier != PluginSupportTier::VerifiedCommunity {
             return Err(AppError::validation_refused(
-                crate::error_reasons::plugins::COMMUNITY_SOURCE_SUPPORT_TIER_INVALID,
+                crate::PluginReason::CommunitySourceSupportTierInvalid,
                 format!(
                     "community source '{}' support tier must be verified_community",
                     source.id
@@ -878,7 +878,7 @@ fn validate_catalog_v3(catalog: &CatalogV3) -> AppResult<()> {
         }
         if !community_source_ids.insert(source.id.clone()) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::plugins::COMMUNITY_SOURCE_ID_PLUGIN_CATALOG_DUPLICATED,
+                crate::PluginReason::CommunitySourceIdPluginCatalogDuplicated,
                 format!(
                     "duplicate community source id '{}' in plugin catalog",
                     source.id
@@ -895,7 +895,7 @@ fn validate_catalog_v3(catalog: &CatalogV3) -> AppResult<()> {
         require_non_empty("rule pack author", &pack.author)?;
         if !rule_pack_ids.insert(pack.id.clone()) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::plugins::RULE_PACK_ID_PLUGIN_CATALOG_DUPLICATED,
+                crate::PluginReason::RulePackIdPluginCatalogDuplicated,
                 format!("duplicate rule pack id '{}' in plugin catalog", pack.id),
             ));
         }
@@ -904,7 +904,7 @@ fn validate_catalog_v3(catalog: &CatalogV3) -> AppResult<()> {
             parse_version(&release.version)?;
             if !versions.insert(release.version.clone()) {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::plugins::RULE_PACK_RELEASE_VERSION_DUPLICATED,
+                    crate::PluginReason::RulePackReleaseVersionDuplicated,
                     format!(
                         "duplicate rule pack release version '{}' for '{}'",
                         release.version, pack.id
@@ -914,7 +914,7 @@ fn validate_catalog_v3(catalog: &CatalogV3) -> AppResult<()> {
             if let Some(min_scryer_version) = release.min_scryer_version.as_deref() {
                 Version::parse(min_scryer_version.trim()).map_err(|error| {
                     AppError::validation_refused(
-                        crate::error_reasons::plugins::RULE_PACK_INVALID_MIN_SCRYER_VERSION,
+                        crate::PluginReason::RulePackInvalidMinScryerVersion,
                         format!(
                             "rule pack '{}' has invalid min_scryer_version '{}': {error}",
                             pack.id, min_scryer_version
@@ -924,7 +924,7 @@ fn validate_catalog_v3(catalog: &CatalogV3) -> AppResult<()> {
             }
             if release.rule_pack_digests.is_empty() {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::plugins::RULE_PACK_RELEASE_INVALID,
+                    crate::PluginReason::RulePackReleaseInvalid,
                     format!(
                         "rule pack '{}' release '{}' must include rule_pack_digests",
                         pack.id, release.version
@@ -947,7 +947,7 @@ fn validate_plugin_release_set(plugin: &CatalogV3PluginEntry) -> AppResult<()> {
         parse_version(&release.version)?;
         VersionReq::parse(&release.sdk_constraint).map_err(|e| {
             AppError::validation_refused(
-                crate::error_reasons::plugins::SDK_CONSTRAINT_PLUGIN_INVALID,
+                crate::PluginReason::SdkConstraintPluginInvalid,
                 format!(
                     "invalid sdk_constraint '{}' for plugin '{}': {e}",
                     release.sdk_constraint, plugin.id
@@ -963,7 +963,7 @@ fn validate_plugin_release_set(plugin: &CatalogV3PluginEntry) -> AppResult<()> {
             .transpose()
             .map_err(|error| {
                 AppError::validation_refused(
-                    crate::error_reasons::plugins::RELEASE_INVALID_MIN_SCRYER_VERSION,
+                    crate::PluginReason::ReleaseInvalidMinScryerVersion,
                     format!(
                         "plugin '{}' release '{}' has invalid min_scryer_version: {error}",
                         plugin.id, release.version
@@ -979,7 +979,7 @@ fn validate_plugin_release_set(plugin: &CatalogV3PluginEntry) -> AppResult<()> {
             .transpose()
             .map_err(|error| {
                 AppError::validation_refused(
-                    crate::error_reasons::plugins::RELEASE_INVALID_MAX_SCRYER_VERSION,
+                    crate::PluginReason::ReleaseInvalidMaxScryerVersion,
                     format!(
                         "plugin '{}' release '{}' has invalid max_scryer_version: {error}",
                         plugin.id, release.version
@@ -990,14 +990,17 @@ fn validate_plugin_release_set(plugin: &CatalogV3PluginEntry) -> AppResult<()> {
             .zip(max_scryer_version)
             .is_some_and(|(min, max)| min > max)
         {
-            return Err(AppError::validation_refused(crate::error_reasons::plugins::RELEASE_MIN_SCRYER_VERSION_GREATER_MAX_SCRYER_VERSION, format!(
-                "plugin '{}' release '{}' has min_scryer_version greater than max_scryer_version",
-                plugin.id, release.version
-            )));
+            return Err(AppError::validation_refused(
+                crate::PluginReason::ReleaseMinScryerVersionGreaterMaxScryerVersion,
+                format!(
+                    "plugin '{}' release '{}' has min_scryer_version greater than max_scryer_version",
+                    plugin.id, release.version
+                ),
+            ));
         }
         if !versions.insert(release.version.clone()) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::plugins::RELEASE_VERSION_PLUGIN_DUPLICATED,
+                crate::PluginReason::ReleaseVersionPluginDuplicated,
                 format!(
                     "duplicate release version '{}' for plugin '{}'",
                     release.version, plugin.id
@@ -1006,7 +1009,7 @@ fn validate_plugin_release_set(plugin: &CatalogV3PluginEntry) -> AppResult<()> {
         }
         if release.artifacts.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::plugins::RELEASE_OUT_OF_RANGE,
+                crate::PluginReason::ReleaseOutOfRange,
                 format!(
                     "plugin '{}' release '{}' must include at least one artifact",
                     plugin.id, release.version
@@ -1044,7 +1047,7 @@ fn validate_plugin_release_set(plugin: &CatalogV3PluginEntry) -> AppResult<()> {
             );
             if !artifact_keys.insert(artifact_key) {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::plugins::RELEASE_DUPLICATE_ARTIFACT_VARIANT_ENCODING_ROWS,
+                    crate::PluginReason::ReleaseDuplicateArtifactVariantEncodingRows,
                     format!(
                         "plugin '{}' release '{}' has duplicate artifact variant/encoding rows",
                         plugin.id, release.version
@@ -1061,7 +1064,7 @@ fn validate_plugin_release_set(plugin: &CatalogV3PluginEntry) -> AppResult<()> {
             )?;
             if artifact.wasm_digests.is_empty() {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::plugins::RELEASE_ARTIFACT_INVALID,
+                    crate::PluginReason::ReleaseArtifactInvalid,
                     format!(
                         "plugin '{}' release '{}' artifact '{}' must include wasm_digests",
                         plugin.id, release.version, artifact.url
@@ -1073,7 +1076,7 @@ fn validate_plugin_release_set(plugin: &CatalogV3PluginEntry) -> AppResult<()> {
             }
             if artifact.bytes == 0 {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::plugins::RELEASE_ARTIFACT_BYTES_OUT_OF_RANGE,
+                    crate::PluginReason::ReleaseArtifactBytesOutOfRange,
                     format!(
                         "plugin '{}' release '{}' artifact '{}' bytes must be greater than zero",
                         plugin.id, release.version, artifact.url
@@ -1092,7 +1095,7 @@ fn validate_distribution_artifacts(
 ) -> AppResult<()> {
     if artifacts.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::plugins::RELEASE_OUT_OF_RANGE,
+            crate::PluginReason::ReleaseOutOfRange,
             format!("'{owner_id}' release '{release_version}' must include at least one artifact"),
         ));
     }
@@ -1127,7 +1130,7 @@ fn validate_distribution_artifact(
     }
     if digests.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::plugins::ARTIFACT_DIGEST_REQUIRED,
+            crate::PluginReason::ArtifactDigestRequired,
             format!("{label} must include at least one digest"),
         ));
     }
@@ -1140,14 +1143,14 @@ fn validate_distribution_artifact(
 fn validate_distribution_url(label: &str, url: &str) -> AppResult<()> {
     let parsed = Url::parse(url).map_err(|error| {
         AppError::validation_refused(
-            crate::error_reasons::plugins::URL_INVALID,
+            crate::PluginReason::UrlInvalid,
             format!("{label} URL '{url}' is invalid: {error}"),
         )
     })?;
     match parsed.scheme() {
         "http" | "https" => Ok(()),
         scheme => Err(AppError::validation_refused(
-            crate::error_reasons::plugins::URL_INVALID,
+            crate::PluginReason::UrlInvalid,
             format!("{label} URL '{url}' must use http or https, got '{scheme}'"),
         )),
     }
@@ -1167,7 +1170,7 @@ pub fn artifact_encoding_from_url(url: &str) -> Option<&'static str> {
 fn require_non_empty(label: &str, value: &str) -> AppResult<()> {
     if value.trim().is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::plugins::FIELD_REQUIRED,
+            crate::PluginReason::FieldRequired,
             format!("{label} is required"),
         ));
     }
@@ -1177,7 +1180,7 @@ fn require_non_empty(label: &str, value: &str) -> AppResult<()> {
 fn parse_version(version: &str) -> AppResult<Version> {
     Version::parse(version.trim_start_matches('v')).map_err(|e| {
         AppError::validation_refused(
-            crate::error_reasons::plugins::RELEASE_VERSION_INVALID,
+            crate::PluginReason::ReleaseVersionInvalid,
             format!("invalid plugin release version '{version}': {e}"),
         )
     })
@@ -1186,7 +1189,7 @@ fn parse_version(version: &str) -> AppResult<Version> {
 fn require_digest(label: &str, digest: &str) -> AppResult<()> {
     parse_digest_string(digest).map(|_| ()).map_err(|_| {
         AppError::validation_refused(
-            crate::error_reasons::plugins::MUST_USE_SUPPORTED_ALGORITHM_HEX_DIGEST,
+            crate::PluginReason::MustUseSupportedAlgorithmHexDigest,
             format!("{label} must use a supported <algorithm>:<hex> digest"),
         )
     })
@@ -1196,13 +1199,13 @@ fn normalize_hex_digest(input: &str) -> AppResult<String> {
     let trimmed = input.trim();
     if trimmed.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::plugins::DIGEST_VALUE_REQUIRED,
+            crate::PluginReason::DigestValueRequired,
             "digest value is missing".to_string(),
         ));
     }
     if !trimmed.chars().all(|ch| ch.is_ascii_hexdigit()) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::plugins::DIGEST_VALUE_INVALID,
+            crate::PluginReason::DigestValueInvalid,
             format!("digest value '{trimmed}' must be hexadecimal"),
         ));
     }

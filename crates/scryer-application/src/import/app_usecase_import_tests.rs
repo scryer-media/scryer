@@ -2207,6 +2207,7 @@ fn scoped_media_file(
         media_file: crate::TitleMediaFile {
             analysis_details: Default::default(),
             analysis_attempt: None,
+            analysis_attempt_of_this_source: false,
             id: id.to_string(),
             title_id: "title-1".to_string(),
             episode_id: episode_ids.first().map(|value| (*value).to_string()),
@@ -2220,7 +2221,7 @@ fn scoped_media_file(
             source_signature_value: None,
             content_hashes: None,
             quality_label: Some("1080p".to_string()),
-            scan_status: "scanned".to_string(),
+            scan_status: crate::MediaFileScanStatus::Scanned,
             created_at: chrono::Utc::now().to_rfc3339(),
             video_codec: None,
             video_width: None,

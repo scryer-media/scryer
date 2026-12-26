@@ -36,7 +36,9 @@ const RECYCLE_BIN_PATH_SEGMENT: &str = "/.scryer-recycle/";
 // aside. The staged row exists in `media_files` for the whole copy, so every
 // live query has to treat it the same way it treats a recycled file: not part
 // of the library yet.
-use scryer_application::{LEGACY_UPGRADE_REPLACEMENT_PREFIX, UPGRADE_REPLACEMENT_PREFIX};
+use scryer_application::{
+    LEGACY_UPGRADE_REPLACEMENT_PREFIX, MediaFileScanStatus, UPGRADE_REPLACEMENT_PREFIX,
+};
 
 #[derive(Clone)]
 pub struct MediaFileStore {
@@ -3389,7 +3391,7 @@ impl MediaFileRepository for MediaFileStore {
             SqlArg::Text(chrono::Utc::now().to_rfc3339()),
             SqlArg::Text(status),
             SqlArg::I64(i64::from(selection_review)),
-            MediaFileScanStatus::ReviewRequired.arg(),
+            SqlArg::Text(MediaFileScanStatus::ReviewRequired.code().to_owned()),
             SqlArg::Text(expected.id.clone()),
         ];
         let dialect = dialect_for_datastore(&self.datastore);
@@ -4125,7 +4127,7 @@ impl MediaFileRepository for MediaFileStore {
             "mark_scan_failed",
             "UPDATE media_files SET scan_status = {}, scan_error = {} WHERE id = {}",
             vec![
-                MediaFileScanStatus::ScanFailed.arg(),
+                SqlArg::Text(MediaFileScanStatus::ScanFailed.code().to_owned()),
                 SqlArg::Text(error.to_string()),
                 SqlArg::Text(file_id.to_string()),
             ],
@@ -4602,21 +4604,19 @@ async fn list_episode_media_availability_query(
         .iter()
         .map(|row| {
             let scan_status = row.opt_text("scan_status")?;
-            let state = match scan_status.as_deref().map(MediaFileScanStatus::parse) {
-                Some(Some(MediaFileScanStatus::Imported)) => {
-                    EpisodeMediaAvailabilityState::PendingScan
-                }
-                Some(Some(MediaFileScanStatus::ScanFailed)) => {
-                    EpisodeMediaAvailabilityState::ScanFailed
-                }
-                Some(Some(MediaFileScanStatus::ReviewRequired)) => {
+            let state = match scan_status.map(MediaFileScanStatus::from_stored) {
+                Some(MediaFileScanStatus::Imported) => EpisodeMediaAvailabilityState::PendingScan,
+                Some(MediaFileScanStatus::ScanFailed) => EpisodeMediaAvailabilityState::ScanFailed,
+                Some(MediaFileScanStatus::ReviewRequired) => {
                     EpisodeMediaAvailabilityState::ReviewRequired
                 }
                 // A status this build does not know reads as available, as
                 // every other status does.
-                Some(Some(MediaFileScanStatus::Pending | MediaFileScanStatus::Scanned) | None) => {
-                    EpisodeMediaAvailabilityState::Available
-                }
+                Some(
+                    MediaFileScanStatus::Pending
+                    | MediaFileScanStatus::Scanned
+                    | MediaFileScanStatus::Other(_),
+                ) => EpisodeMediaAvailabilityState::Available,
                 None if row.bool("monitored")? => EpisodeMediaAvailabilityState::Missing,
                 None => EpisodeMediaAvailabilityState::Unmonitored,
             };
@@ -5201,7 +5201,7 @@ fn media_analysis_update(
             SqlArg::Text(AnalysisAttemptStatus::Succeeded.code().to_owned()),
             SqlArg::Bool(analysis.has_multiaudio),
             SqlArg::Text(audio_languages),
-            MediaFileScanStatus::Scanned.arg(),
+            SqlArg::Text(MediaFileScanStatus::Scanned.code().to_owned()),
             SqlArg::Text(file_id.to_string()),
         ],
     })
@@ -5231,7 +5231,7 @@ fn media_file_select_columns(dialect: SqlDialect, episode_expr: &str, role_expr:
             mf.analysis_attempt_revision, mf.analysis_attempted_at, mf.analysis_attempt_status,
             (SELECT mfat.analysis FROM media_file_analysis_attempts mfat WHERE mfat.media_file_id = mf.id)
                 AS analysis_attempt,
-            mf.analysis_attempt_json,
+            mf.analysis_attempt_json, mf.analysis_attempt_source,
             mf.has_multiaudio,
             mf.scene_name, mf.release_group, mf.source_type, mf.resolution,
             mf.video_codec_parsed, mf.audio_codec_parsed, mf.audio_channels_parsed,
@@ -5323,7 +5323,7 @@ fn media_file_source_facts_from_row(
         file_path: row.text("source_file_path")?,
         size_bytes: row.i64("source_size_bytes")?,
         announced_size_bytes: row.opt_i64("source_announced_size_bytes")?,
-        scan_status: row.text("source_scan_status")?,
+        scan_status: MediaFileScanStatus::from_stored(row.text("source_scan_status")?),
         analysis,
         quality_label: row.opt_text("source_quality_id")?,
         resolution: row.opt_text("source_resolution")?,
@@ -5402,7 +5402,7 @@ fn media_file_source_insert_args(
         SqlArg::OptText(source.original_file_path.clone()),
         SqlArg::I64(facts.size_bytes),
         SqlArg::OptI64(facts.announced_size_bytes),
-        SqlArg::Text(facts.scan_status.clone()),
+        SqlArg::Text(facts.scan_status.code().to_string()),
         SqlArg::OptBytes(analysis),
         SqlArg::OptI32(
             facts
@@ -5734,7 +5734,7 @@ fn media_file_summary_from_row(row: &SqlRow) -> AppResult<scryer_application::Me
         source_signature_value: row.opt_text("source_signature_value")?,
         content_hashes: row_to_persisted_content_hashes(row)?,
         quality_label: row.opt_text("quality_id")?,
-        scan_status: row.text("scan_status")?,
+        scan_status: MediaFileScanStatus::from_stored(row.text("scan_status")?),
         created_at: row.timestamp_text("created_at")?,
         scene_name: row.opt_text("scene_name")?,
         release_group: row.opt_text("release_group")?,
@@ -6162,12 +6162,13 @@ impl SubtitleFactsRowDecoder {
         row: &SqlRow,
     ) -> AppResult<scryer_application::MediaFileSubtitleFacts> {
         let id = row.text("id")?;
-        let scan_status = row.text("scan_status")?;
+        let scan_status = MediaFileScanStatus::from_stored(row.text("scan_status")?);
         let arr_file_evidence = row.opt_text("arr_file_evidence")?;
         // The full read replaces these facts with the Arr evidence while the
         // file has no published local analysis: never for a scanned file or
         // one without evidence. Only then is the analysis revision needed.
-        let fallback_possible = scan_status != "scanned" && arr_file_evidence.is_some();
+        let fallback_possible =
+            scan_status != MediaFileScanStatus::Scanned && arr_file_evidence.is_some();
         let stored = row.opt_bytes("analysis").ok();
         let analysis = match self.analyses.get(&id) {
             Some((cached_stored, cached_with_details, parts))
@@ -6274,54 +6275,6 @@ struct StoredReportPresence {
 struct StoredDetailsReportPresence {
     #[serde(default)]
     report: Option<serde::de::IgnoredAny>,
-}
-
-/// Where a media file stands in scanning, as `media_files.scan_status`
-/// stores it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum MediaFileScanStatus {
-    /// Recorded, not yet scanned.
-    Pending,
-    /// Imported, waiting for its scan.
-    Imported,
-    /// Scanned and analysed.
-    Scanned,
-    /// The scan failed.
-    ScanFailed,
-    /// Held for the operator's review.
-    ReviewRequired,
-}
-
-impl MediaFileScanStatus {
-    /// The stored code. Codes are plain lowercase words, so a query may also
-    /// carry one as a literal where a partial index or the plan needs it.
-    const fn code(self) -> &'static str {
-        match self {
-            Self::Pending => "pending",
-            Self::Imported => "imported",
-            Self::Scanned => "scanned",
-            Self::ScanFailed => "scan_failed",
-            Self::ReviewRequired => "review_required",
-        }
-    }
-
-    /// The status a stored code names; `None` for a code this build does not
-    /// know.
-    fn parse(code: &str) -> Option<Self> {
-        Some(match code {
-            "pending" => Self::Pending,
-            "imported" => Self::Imported,
-            "scanned" => Self::Scanned,
-            "scan_failed" => Self::ScanFailed,
-            "review_required" => Self::ReviewRequired,
-            _ => return None,
-        })
-    }
-
-    /// The stored code as a bind argument.
-    fn arg(self) -> SqlArg {
-        SqlArg::Text(self.code().to_owned())
-    }
 }
 
 /// What `analysis_attempt_status` holds: `succeeded` for an attempt whose
@@ -6616,8 +6569,20 @@ fn title_media_file_columns(
         original_file_path,
         release_hash,
     } = media_file_summary_from_row(row)?;
+    // As `record_media_analysis_attempt` writes it.
+    let analysis_attempt_of_this_source =
+        row.opt_text("analysis_attempt_source")?
+            .is_some_and(|source| {
+                source
+                    == format!(
+                        "{size_bytes}:{}:{}",
+                        source_signature_scheme.as_deref().unwrap_or_default(),
+                        source_signature_value.as_deref().unwrap_or_default()
+                    )
+            });
     Ok(TitleMediaFile {
         analysis_attempt,
+        analysis_attempt_of_this_source,
         id,
         title_id,
         episode_id,
@@ -6923,7 +6888,7 @@ mod tests {
             (MediaFileScanStatus::ReviewRequired, "review_required"),
         ] {
             assert_eq!(status.code(), code);
-            assert_eq!(MediaFileScanStatus::parse(code), Some(status));
+            assert_eq!(MediaFileScanStatus::from_stored(code.to_owned()), status);
             assert!(
                 code.bytes()
                     .all(|byte| byte.is_ascii_lowercase() || byte == b'_'),
@@ -6931,7 +6896,10 @@ mod tests {
             );
         }
         for unknown in ["", "Scanned", "scanned ", "failed"] {
-            assert_eq!(MediaFileScanStatus::parse(unknown), None, "{unknown:?}");
+            assert_eq!(
+                MediaFileScanStatus::from_stored(unknown.to_owned()),
+                MediaFileScanStatus::Other(unknown.to_owned())
+            );
         }
     }
 
@@ -8839,7 +8807,7 @@ mod tests {
                 .unwrap()
                 .unwrap()
                 .scan_status,
-            "scanned",
+            scryer_application::MediaFileScanStatus::Scanned,
             "a rejected replacement selection must not invalidate the saved selection"
         );
         review.details.report.warnings[0].code = "disc_episode_mapping_review".into();
@@ -8872,7 +8840,7 @@ mod tests {
                 .unwrap()
                 .unwrap()
                 .scan_status,
-            "scanned",
+            scryer_application::MediaFileScanStatus::Scanned,
             "a rejected replacement mapping must not invalidate saved episode coverage"
         );
         review
@@ -8899,7 +8867,10 @@ mod tests {
                 .unwrap()
         );
         let held = files.get_media_file_by_id(&id).await.unwrap().unwrap();
-        assert_eq!(held.scan_status, "review_required");
+        assert_eq!(
+            held.scan_status,
+            scryer_application::MediaFileScanStatus::ReviewRequired
+        );
         assert_eq!(held.analysis_details, saved.analysis_details);
         assert_eq!(
             held.analysis_attempt.as_ref().unwrap().disc,
@@ -8942,7 +8913,7 @@ mod tests {
                 .unwrap()
                 .unwrap()
                 .scan_status,
-            "scanned"
+            scryer_application::MediaFileScanStatus::Scanned
         );
         invalid
             .details
@@ -9018,6 +8989,89 @@ mod tests {
                 .len(),
             1
         );
+    }
+
+    #[tokio::test]
+    async fn analysed_stream_pointers_leave_the_revision_queue_to_real_files() {
+        use scryer_application::MediaAnalyzer as _;
+
+        let db = std::env::temp_dir().join(format!(
+            "scryer_analysis_pointers_{}.db",
+            uuid::Uuid::new_v4()
+        ));
+        let services = SqliteServices::new(db.to_string_lossy())
+            .await
+            .expect("initialize migrated database");
+        let title = make_test_series_title("analysis-pointers");
+        title_store(&services).create(title.clone()).await.unwrap();
+        let files = media_file_store(&services);
+        let dir = tempfile::tempdir().unwrap();
+        let current = scryer_media_types::ANALYSIS_REVISION;
+        let retry_before = Utc::now() - chrono::Duration::hours(24);
+        for index in 0..30 {
+            let pointer = index < 25;
+            let extension = if pointer { "strm" } else { "mkv" };
+            let path = dir.path().join(format!("episode-{index}.{extension}"));
+            std::fs::write(&path, b"media fixture").unwrap();
+            let id = files
+                .insert_media_file(&InsertMediaFileInput {
+                    title_id: title.id.clone(),
+                    file_path: path.to_string_lossy().into_owned(),
+                    size_bytes: 13,
+                    ..Default::default()
+                })
+                .await
+                .unwrap();
+            // A row an earlier release analysed: a pointer without a
+            // revision, a real file with an older one.
+            let row = files.get_media_file_by_id(&id).await.unwrap().unwrap();
+            let mut earlier = MediaFileAnalysis::default();
+            earlier.details.revision = if pointer { 0 } else { current - 1 };
+            assert!(
+                files
+                    .update_media_file_analysis_if_unchanged(&row, earlier)
+                    .await
+                    .unwrap()
+            );
+        }
+        let batch = async || {
+            files
+                .list_media_files_needing_analysis(&title.library_id, current, retry_before, 20)
+                .await
+                .unwrap()
+        };
+
+        for (pointers, real) in [(20, 0), (5, 5)] {
+            let rows = batch().await;
+            let listed = rows
+                .iter()
+                .filter(|row| row.file_path.ends_with(".strm"))
+                .count();
+            assert_eq!((listed, rows.len() - listed), (pointers, real));
+            for row in rows {
+                let analysis = if row.file_path.ends_with(".strm") {
+                    let outcome = scryer_application::NativeMediaAnalyzer
+                        .analyze_file(row.file_path.clone().into())
+                        .await
+                        .unwrap();
+                    let scryer_application::MediaAnalysisOutcome::Valid(analysis) = outcome else {
+                        panic!("a stream pointer has a valid analysis");
+                    };
+                    *analysis
+                } else {
+                    let mut analysis = MediaFileAnalysis::default();
+                    analysis.details.revision = current;
+                    analysis
+                };
+                assert!(
+                    files
+                        .update_media_file_analysis_if_unchanged(&row, analysis)
+                        .await
+                        .unwrap()
+                );
+            }
+        }
+        assert!(batch().await.is_empty());
     }
 
     #[tokio::test]
@@ -9182,6 +9236,8 @@ mod tests {
                 .await
                 .unwrap()
         );
+        let attempted = files.get_media_file_by_id(&id).await.unwrap().unwrap();
+        assert!(attempted.analysis_attempt_of_this_source);
         files
             .update_media_file_source_signature(
                 &id,
@@ -9191,6 +9247,12 @@ mod tests {
             )
             .await
             .unwrap();
+        let replaced = files.get_media_file_by_id(&id).await.unwrap().unwrap();
+        assert!(replaced.analysis_attempt.is_some());
+        assert!(
+            !replaced.analysis_attempt_of_this_source,
+            "the attempt was at the bytes since replaced"
+        );
         assert!(
             !files
                 .record_media_analysis_attempt(&selected, &failed)

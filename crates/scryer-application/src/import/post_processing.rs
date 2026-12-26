@@ -306,7 +306,7 @@ impl AppUseCase {
             .await?;
         if script.trigger != stored.trigger {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::SCRIPT_S_TRIGGER_CANNOT_CHANGED_AFTER_CREATED,
+                crate::ImportReason::ScriptSTriggerCannotChangedAfterCreated,
                 "a script's trigger cannot be changed after it is created".to_string(),
             ));
         }
@@ -402,7 +402,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::import::SCRIPT_NOT_FOUND,
+                    crate::ImportReason::ScriptNotFound,
                     format!("script {id} not found"),
                 )
             })
@@ -420,7 +420,7 @@ fn normalize_script_trigger(
         ScriptTrigger::Schedule => {
             let schedule = script.schedule.as_mut().ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::import::SCHEDULED_SCRIPTS_REQUIRE_SCHEDULE,
+                    crate::ImportReason::ScheduledScriptsRequireSchedule,
                     "scheduled scripts require a schedule".to_string(),
                 )
             })?;

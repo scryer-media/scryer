@@ -386,11 +386,13 @@ impl AppUseCase {
     /// The guard counts administrators who can sign in with a password while
     /// form login is on in saved settings, or when `form_login_enabled` says
     /// it is on for this process.
-    pub(crate) async fn apply_access_change(
+    pub(crate) async fn apply_access_change<
+        R: crate::reason_codes::IntoReasonCode + Copy + Send + Sync + 'static,
+    >(
         &self,
         actor: Option<&User>,
         change: AccessChange,
-        refusals: GuardRefusals,
+        refusals: GuardRefusals<R>,
         form_login_enabled: bool,
     ) -> AppResult<AccessChangeOutcome> {
         let form_login_enabled =
@@ -435,11 +437,13 @@ impl AppUseCase {
 
     /// Make the user's own set exactly `permissions`. Reads first and
     /// changes nothing, so revokes nothing, when it already is.
-    pub(crate) async fn ensure_user_own_permissions(
+    pub(crate) async fn ensure_user_own_permissions<
+        R: crate::reason_codes::IntoReasonCode + Copy + Send + Sync + 'static,
+    >(
         &self,
         user_id: &str,
         permissions: PermissionSet,
-        refusals: GuardRefusals,
+        refusals: GuardRefusals<R>,
     ) -> AppResult<()> {
         let permissions = permissions.normalized_for_storage();
         let own = self

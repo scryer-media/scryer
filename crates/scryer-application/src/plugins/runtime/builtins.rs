@@ -381,7 +381,7 @@ impl AppUseCase {
                         ))
                     })
             }
-            other => Err(AppError::validation_refused(crate::error_reasons::plugins::TYPE_BUILT_PREPARATION_UNSUPPORTED, format!(
+            other => Err(AppError::validation_refused(crate::PluginReason::TypeBuiltPreparationUnsupported, format!(
                 "unsupported plugin_type '{}' for built-in preparation",
                 other
             ))),
@@ -524,7 +524,7 @@ impl AppUseCase {
                     })?;
             }
             other => {
-                return Err(AppError::validation_refused(crate::error_reasons::plugins::TYPE_BUILT_RESTORE_UNSUPPORTED, format!(
+                return Err(AppError::validation_refused(crate::PluginReason::TypeBuiltRestoreUnsupported, format!(
                     "unsupported plugin_type '{}' for built-in restore",
                     other
                 )));

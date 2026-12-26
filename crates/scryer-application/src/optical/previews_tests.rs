@@ -166,8 +166,8 @@ async fn a_caller_without_import_permission_is_refused() {
             .unwrap_err(),
     ] {
         assert_eq!(
-            error.reason(),
-            Some(crate::error_reasons::integration::LIBRARY_ACCESS_DENIED)
+            crate::IntegrationReason::of(&error),
+            Some(crate::IntegrationReason::LibraryAccessDenied)
         );
     }
     assert!(harness.link.started.lock().unwrap().is_empty());
@@ -750,7 +750,9 @@ mod made {
             .unwrap();
         let job = harness.link.started.lock().unwrap()[0].1.job_id.clone();
         let mut end = pass_end(TranscodePassOutcome::Failed);
-        end.guard = Some(scryer_transcode_command::codes::FFMPEG_BUILD.into());
+        end.guard = Some(crate::transcoding::jobs::TranscodePassGuard::of(
+            scryer_transcode_command::codes::FFMPEG_BUILD.to_string(),
+        ));
         harness
             .app
             .optical_preview_pass_ended(WORKER, &job, &end)
