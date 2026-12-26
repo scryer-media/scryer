@@ -86,7 +86,7 @@ async fn episode_overlays_are_refused_for_a_movie_library_with_a_reason() {
         .expect_err("a movie library has no episodes");
     assert_eq!(
         error.validation_reason(),
-        Some(reasons::EPISODE_OVERLAYS_FACET_UNSUPPORTED)
+        Some(reasons::OverlayReason::EpisodeOverlaysFacetUnsupported.code())
     );
     assert_eq!(stored(&store, "films"), library("films", MediaFacet::Movie));
 
@@ -192,7 +192,7 @@ async fn the_disk_estimate_is_the_baked_average_times_the_library_size() {
         matches!(
             missing,
             crate::AppError::NotFoundReason { reason, .. }
-                if reason == crate::overlays::reasons::LIBRARY_NOT_FOUND
+                if reason == crate::overlays::reasons::OverlayReason::LibraryNotFound.code()
         ),
         "{missing:?}"
     );
@@ -377,7 +377,7 @@ async fn a_library_chooses_an_episode_template_of_the_episode_shape_and_it_is_dr
             .expect_err("the shape must match the use");
         assert_eq!(
             error.validation_reason(),
-            Some(reasons::TEMPLATE_SHAPE_MISMATCH)
+            Some(reasons::OverlayReason::TemplateShapeMismatch.code())
         );
     }
     let after = stored(&store, "shows");
@@ -398,7 +398,7 @@ async fn a_library_chooses_an_episode_template_of_the_episode_shape_and_it_is_dr
         .expect_err("a movie library has no episodes");
     assert_eq!(
         error.validation_reason(),
-        Some(reasons::EPISODE_OVERLAYS_FACET_UNSUPPORTED)
+        Some(reasons::OverlayReason::EpisodeOverlaysFacetUnsupported.code())
     );
     assert_eq!(stored(&store, "films").episode_template_id, None);
 
@@ -504,7 +504,7 @@ async fn overlays_cannot_be_switched_on_for_a_library_with_an_unreadable_facet()
         .expect_err("nothing new is done for it");
     assert!(matches!(
         error,
-        AppError::NotFoundReason { reason, .. } if reason == reasons::LIBRARY_NOT_FOUND
+        AppError::NotFoundReason { reason, .. } if reason == reasons::OverlayReason::LibraryNotFound.code()
     ));
     assert!(!stored(&store, "ashen").enabled);
 

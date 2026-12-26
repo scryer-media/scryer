@@ -2,7 +2,6 @@
 //! one-time cleanup of folders an old rename left.
 
 use super::*;
-use crate::error_reasons::fs_safety as reasons;
 use scryer_disk::test_support::{ConnectRefusal, TestShare};
 
 const FEATURE_FOLDER: &str = "Movies/Synthetic Feature (2001)";
@@ -41,7 +40,10 @@ async fn the_health_check_tells_a_share_that_is_away_from_a_missing_root() {
     share.refuse_connections(Some(ConnectRefusal::HostUnreachable));
     let away = root_findings(&app).await;
     assert_eq!(away.len(), 1, "{away:?}");
-    assert_eq!(away[0].1, Some(reasons::NETWORK_SHARE_UNREACHABLE));
+    assert_eq!(
+        away[0].1,
+        Some(crate::FsSafetyReason::NetworkShareUnreachable.code())
+    );
     assert!(!away[0].0.contains("does not exist"), "{}", away[0].0);
 
     share.refuse_connections(None);

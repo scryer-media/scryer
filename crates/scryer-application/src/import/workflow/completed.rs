@@ -364,7 +364,7 @@ impl SeedingReleaseAction {
 pub(crate) struct SeedingGateReport {
     /// The gate's reason constant, verbatim — the same string the queue
     /// projection derives its badge from.
-    pub reason: &'static str,
+    pub reason: crate::seeding_gate::SeedingGateReason,
     /// What happened to the entry; `None` while it is still held.
     pub action: Option<SeedingReleaseAction>,
     /// Observed at the moment of the decision, when the client reports it.
@@ -826,15 +826,14 @@ async fn terminal_failure_origin_for_tracked(
         .await
         .ok()
         .flatten();
-    match reason.as_deref() {
-        Some(
-            crate::tracked_downloads::IMPORT_GATE_REJECTED_TRACKED_STATE_REASON
-            | crate::tracked_downloads::WARNING_TIMEOUT_TRACKED_STATE_REASON,
-        ) => TerminalFailureOrigin::ImportGate,
-        Some(crate::tracked_downloads::DOWNLOAD_STALLED_TRACKED_STATE_REASON) => {
-            stalled_failure_origin(tracked)
+    use crate::tracked_downloads::TrackedFailureReason;
+    match reason.as_deref().and_then(TrackedFailureReason::parse) {
+        Some(TrackedFailureReason::ImportGateRejected | TrackedFailureReason::WarningTimeout) => {
+            TerminalFailureOrigin::ImportGate
         }
-        _ => TerminalFailureOrigin::ClientFailure,
+        Some(TrackedFailureReason::DownloadStalled) => stalled_failure_origin(tracked),
+        Some(TrackedFailureReason::ManualCleanup | TrackedFailureReason::ManualCleanupNoReacquire)
+        | None => TerminalFailureOrigin::ClientFailure,
     }
 }
 
@@ -1026,16 +1025,18 @@ pub(crate) async fn run_claimed_download_cleanup(
             app.services.workflow.download_submissions.get_identity_tracked_state_reason_for_download(
                 Some(&record.download_id), &crate::DownloadSubmissionIdentity::default(), Some(&locator),
             ).await?
+            .as_deref()
+            .and_then(crate::tracked_downloads::TrackedFailureReason::parse)
         } else {
             None
         };
         let manual_cleanup = matches!(
-            failure_reason.as_deref(),
-            Some(crate::tracked_downloads::MANUAL_FAILURE_CLEANUP_REASON
-                | crate::tracked_downloads::MANUAL_FAILURE_NO_REACQUIRE_REASON)
+            failure_reason,
+            Some(crate::tracked_downloads::TrackedFailureReason::ManualCleanup
+                | crate::tracked_downloads::TrackedFailureReason::ManualCleanupNoReacquire)
         );
-        let import_rejected = failure_reason.as_deref()
-            == Some(crate::tracked_downloads::IMPORT_GATE_REJECTED_TRACKED_STATE_REASON);
+        let import_rejected = failure_reason
+            == Some(crate::tracked_downloads::TrackedFailureReason::ImportGateRejected);
         // A torrent whose import was refused goes to the seeding gate whatever
         // "Remove failed" says, the same as on the live path.
         let rejected_torrent = import_rejected

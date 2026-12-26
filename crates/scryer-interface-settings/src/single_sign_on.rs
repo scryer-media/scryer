@@ -104,7 +104,7 @@ impl SingleSignOnMutations {
         Ok(OidcProviderTestPayload {
             ok: test.ok,
             failed_step: test.failed_step.map(|step| step.as_str().to_string()),
-            reason: test.reason.map(str::to_string),
+            reason: test.reason.map(|reason| reason.code().to_string()),
             message: test.message,
         })
     }

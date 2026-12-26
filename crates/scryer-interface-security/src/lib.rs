@@ -482,7 +482,7 @@ impl UserMutations {
         let actor = actor_from_ctx(ctx)?;
         let oauth = oauth_actor_session_from_ctx(ctx).ok_or_else(|| {
             to_gql_error(scryer_application::AppError::unauthorized_reason(
-                scryer_interface_core::refusal::INTERFACE_OAUTH_SESSION_REQUIRED,
+                scryer_interface_core::refusal::InterfaceReason::OauthSessionRequired,
                 "OAuth authentication is required for this operation",
             ))
         })?;

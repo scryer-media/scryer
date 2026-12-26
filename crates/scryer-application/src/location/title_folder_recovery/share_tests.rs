@@ -1,7 +1,5 @@
 use super::*;
 use crate::disk::test_support::{CallRefusal, ConnectRefusal, LostAnswer, ShareCall, TestShare};
-use crate::error_reasons::fs_safety as share_reasons;
-use crate::error_reasons::location as reasons;
 
 const CONTENT: &[u8] = b"synthetic media";
 const SOURCE: &str = "drive/E01.mkv";
@@ -141,18 +139,18 @@ async fn recovery_tells_a_missing_path_on_a_share_from_one_that_gives_no_answer(
     inspect_path(&gone, true).await.unwrap();
     assert_eq!(
         inspect_path(&gone, false).await.unwrap_err().reason(),
-        Some(reasons::RECOVERY_PATH_UNAVAILABLE)
+        Some(crate::LocationReason::RecoveryPathUnavailable.code())
     );
     assert_eq!(planned_source_version(&gone, 1).await.unwrap(), None);
 
     for (refusal, code) in [
         (
             CallRefusal::AccessDenied,
-            share_reasons::NETWORK_SHARE_ACCESS_DENIED,
+            crate::FsSafetyReason::NetworkShareAccessDenied.code(),
         ),
         (
             CallRefusal::TimedOut,
-            share_reasons::NETWORK_SHARE_UNREACHABLE,
+            crate::FsSafetyReason::NetworkShareUnreachable.code(),
         ),
     ] {
         share.refuse(ShareCall::Stat, Some(refusal));
@@ -171,7 +169,7 @@ async fn recovery_tells_a_missing_path_on_a_share_from_one_that_gives_no_answer(
     share.refuse_connections(Some(ConnectRefusal::HostUnreachable));
     assert_eq!(
         planned(&share).await.unwrap_err().reason(),
-        Some(share_reasons::NETWORK_SHARE_UNREACHABLE)
+        Some(crate::FsSafetyReason::NetworkShareUnreachable.code())
     );
     share.refuse_connections(None);
 
@@ -182,7 +180,7 @@ async fn recovery_tells_a_missing_path_on_a_share_from_one_that_gives_no_answer(
                 .await
                 .unwrap_err()
                 .reason(),
-            Some(share_reasons::NETWORK_SHARE_NOT_CONNECTED)
+            Some(crate::FsSafetyReason::NetworkShareNotConnected.code())
         );
     }
     assert_eq!(
@@ -190,7 +188,7 @@ async fn recovery_tells_a_missing_path_on_a_share_from_one_that_gives_no_answer(
             .await
             .unwrap_err()
             .reason(),
-        Some(share_reasons::NETWORK_SHARE_NOT_CONNECTED)
+        Some(crate::FsSafetyReason::NetworkShareNotConnected.code())
     );
     assert_originals(&share);
 }
@@ -202,7 +200,7 @@ async fn recovery_is_refused_where_a_share_gives_no_file_numbers() {
     share.put_file(SOURCE, CONTENT);
     assert_eq!(
         planned(&share).await.unwrap_err().reason(),
-        Some(reasons::RECOVERY_FILE_IDENTITY_UNAVAILABLE)
+        Some(crate::LocationReason::RecoveryFileIdentityUnavailable.code())
     );
     assert_eq!(share.file_bytes(SOURCE).as_deref(), Some(CONTENT));
 }
@@ -223,7 +221,7 @@ async fn recovery_refuses_a_hard_link_and_a_changed_file_on_a_share() {
     for depth in [VerificationDepth::Quick, VerificationDepth::Full] {
         assert_eq!(
             recover(&file, depth).await.unwrap_err().reason(),
-            Some(reasons::RECOVERY_INDEPENDENT_COPY_REQUIRED)
+            Some(crate::LocationReason::RecoveryIndependentCopyRequired.code())
         );
     }
 
@@ -233,7 +231,7 @@ async fn recovery_refuses_a_hard_link_and_a_changed_file_on_a_share() {
     for depth in [VerificationDepth::Quick, VerificationDepth::Full] {
         assert_eq!(
             recover(&other, depth).await.unwrap_err().reason(),
-            Some(reasons::RECOVERY_DESTINATION_CONTENT_MISMATCH)
+            Some(crate::LocationReason::RecoveryDestinationContentMismatch.code())
         );
     }
     other.source_version = file.source_version;
@@ -242,7 +240,7 @@ async fn recovery_refuses_a_hard_link_and_a_changed_file_on_a_share() {
             .await
             .unwrap_err()
             .reason(),
-        Some(reasons::RECOVERY_SOURCE_CHANGED)
+        Some(crate::LocationReason::RecoverySourceChanged.code())
     );
 }
 
@@ -275,7 +273,7 @@ async fn a_missing_source_is_found_in_its_folder_on_a_share() {
     let refused = locate_hashed_destination(&folder, size, hashed(), None).await;
     assert_eq!(
         refused.unwrap_err().reason(),
-        Some(share_reasons::NETWORK_SHARE_ACCESS_DENIED)
+        Some(crate::FsSafetyReason::NetworkShareAccessDenied.code())
     );
 }
 

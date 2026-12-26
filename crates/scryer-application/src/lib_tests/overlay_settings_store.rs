@@ -1400,7 +1400,7 @@ async fn a_default_template_is_edited_and_started_again_but_never_deleted() {
             .expect_err("the default stays");
         assert_eq!(
             error.validation_reason(),
-            Some(reasons::TEMPLATE_DEFAULT_UNDELETABLE)
+            Some(reasons::OverlayReason::TemplateDefaultUndeletable.code())
         );
         assert!(
             stored_templates(&store)

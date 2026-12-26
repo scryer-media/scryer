@@ -1173,7 +1173,7 @@ impl DownloadSubmissionRepository for DownloadSubmissionStore {
                     == 0
                 {
                     return Err(AppError::not_found_reason(
-                        crate::error_reasons::WORKFLOW_DOWNLOAD_SUBMISSION_NOT_FOUND,
+                        crate::error_reasons::WorkflowStoreReason::DownloadSubmissionNotFound,
                         "download submission not found",
                     ));
                 }
@@ -1237,7 +1237,7 @@ impl DownloadSubmissionRepository for DownloadSubmissionStore {
         let facet = facet.trim().to_string();
         if title_id.is_empty() || facet.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::WORKFLOW_CLEANUP_IDENTITY_REQUIRED,
+                crate::error_reasons::WorkflowStoreReason::CleanupIdentityRequired,
                 "manual cleanup requires title and facet",
             ));
         }

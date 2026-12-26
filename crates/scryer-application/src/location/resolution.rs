@@ -867,7 +867,7 @@ impl ConflictResolver {
                     || !held(&record.destination_version, &destination).await
                 {
                     return Err(AppError::validation_refused(
-                        super::conflicts::refusal::FILE_CHANGED,
+                        super::conflicts::refusal::LocationConflictRefusal::FileChanged,
                         "A retained hardlink changed while its content proof was recorded; source files were preserved",
                     ));
                 }

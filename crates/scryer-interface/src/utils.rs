@@ -65,7 +65,7 @@ pub(crate) fn parse_submitted_title_tags(
 ) -> GqlResult<scryer_domain::TitleSettings> {
     let reserved = |reason: String| {
         to_gql_error(scryer_application::AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_RESERVED_TAG,
+            scryer_interface_core::refusal::InterfaceReason::ReservedTag,
             reason,
         ))
     };
@@ -390,7 +390,7 @@ mod tests {
             assert_eq!(
                 code,
                 Some(graphql_turbo::Value::from(
-                    scryer_interface_core::refusal::INTERFACE_RESERVED_TAG
+                    scryer_interface_core::refusal::InterfaceReason::ReservedTag.code()
                 )),
                 "{tag}"
             );

@@ -659,7 +659,7 @@ impl AppUseCase {
             }
             Ok(CanonicalDownloadSubmissionOutcome::Deferred) => {
                 return Err(AppError::validation_refused(
-                    scryer_domain::download_reason::CLIENT_ITEM_MISSING,
+                    crate::error_reasons::downloads::DownloadItemReason::ClientItemMissing,
                     "Automatic acquisition is deferred while a recent download is missing",
                 ));
             }

@@ -1297,22 +1297,24 @@ pub const MAX_OPEN_JOBS: usize = 100_000;
 pub const SCRATCH_FREE_FLOOR: u64 = 4 << 30;
 /// How often a join that waits for scratch space reads the free space again.
 pub const SCRATCH_RECHECK: std::time::Duration = std::time::Duration::from_secs(60);
-/// The step a running job's activity shows while a worker encodes it.
-pub const PHASE_ENCODING: &str = "TRANSCODE_ENCODING";
-/// The step a disc job's activity shows while its copied pieces are added
-/// to the film's file, one play item at a time.
-pub const PHASE_APPENDING: &str = "TRANSCODE_APPENDING";
-/// The step a job's activity shows while its pieces are joined.
-pub const PHASE_ASSEMBLING: &str = "TRANSCODE_ASSEMBLING";
-/// The step a job's activity shows while its joined file is verified and
-/// placed.
-pub const PHASE_PLACING: &str = "TRANSCODE_PLACING";
+crate::reason_codes! {
+    /// The step a running transcode job's activity shows.
+    pub enum TranscodePhase {
+        /// The step a running job's activity shows while a worker encodes it.
+        Encoding => "TRANSCODE_ENCODING",
+        /// The step a disc job's activity shows while its copied pieces are added
+        /// to the film's file, one play item at a time.
+        Appending => "TRANSCODE_APPENDING",
+        /// The step a job's activity shows while its pieces are joined.
+        Assembling => "TRANSCODE_ASSEMBLING",
+        /// The step a job's activity shows while its joined file is verified and
+        /// placed.
+        Placing => "TRANSCODE_PLACING",
+    }
+}
 
 pub fn not_found(id: &str) -> AppError {
-    AppError::not_found_reason(
-        refusal::JobReason::NotFound.code(),
-        format!("transcode job {id}"),
-    )
+    AppError::not_found_reason(refusal::JobReason::NotFound, format!("transcode job {id}"))
 }
 
 /// A job's reason facts as stored: a JSON object of fact key to value.

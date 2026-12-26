@@ -48,16 +48,23 @@ const LIBRARY_SCAN_MOVIE_BATCH_SIZE: usize = 32;
 const LIBRARY_SCAN_SERIES_BATCH_SIZE: usize = 8;
 const TITLE_SCAN_FILE_BATCH_SIZE: usize = 128;
 
-const LIBRARY_DELETION_PHASE_QUEUED: &str = "queued";
-/// The titles are being deleted, a chunk at a time.
-const LIBRARY_DELETION_PHASE_DELETING: &str = "deleting";
-const LIBRARY_DELETION_PHASE_COMPLETED: &str = "completed";
+crate::reason_codes! {
+    /// How far a library deletion has got.
+    enum LibraryDeletionPhase {
+        /// The deletion was accepted and has not started.
+        Queued => "queued",
+        /// The titles are being deleted, a chunk at a time.
+        Deleting => "deleting",
+        /// The library and its titles are gone.
+        Completed => "completed",
+    }
+}
 
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 struct LibraryDeletionProgress<'a> {
     status: &'static str,
-    phase: &'static str,
+    phase: LibraryDeletionPhase,
     library_id: &'a str,
     /// Titles the library had when the job listed them.
     total: usize,
@@ -1174,7 +1181,7 @@ impl AppUseCase {
             return Ok(());
         }
         Err(AppError::validation_refused(
-            crate::error_reasons::library::HeldLibraryReason::UnreadableTitles.as_str(),
+            crate::error_reasons::library::HeldLibraryReason::UnreadableTitles,
             format!(
                 "{held} title(s) in this library or root have a media type this version of Scryer cannot read, so it cannot be removed"
             ),
@@ -1295,7 +1302,7 @@ impl AppUseCase {
                 .progress_json(
                     scryer_codec::json::to_string(&LibraryDeletionProgress {
                         status: JobRunStatus::Running.as_str(),
-                        phase: LIBRARY_DELETION_PHASE_QUEUED,
+                        phase: LibraryDeletionPhase::Queued,
                         library_id: &library.id,
                         total: 0,
                         processed: 0,
@@ -1352,7 +1359,7 @@ impl AppUseCase {
         run.status = status;
         run.progress_json = scryer_codec::json::to_string(&LibraryDeletionProgress {
             status: status.as_str(),
-            phase: LIBRARY_DELETION_PHASE_COMPLETED,
+            phase: LibraryDeletionPhase::Completed,
             library_id: &library.id,
             total,
             processed: if result.is_ok() {
@@ -1419,7 +1426,7 @@ impl AppUseCase {
     async fn report_library_deletion_progress(
         &self,
         tracker: &mut LibraryDeletionTracker,
-        phase: &'static str,
+        phase: LibraryDeletionPhase,
         processed: usize,
     ) {
         tracker.run.progress_json = scryer_codec::json::to_string(&LibraryDeletionProgress {
@@ -1591,7 +1598,7 @@ impl AppUseCase {
             processed += chunk.len();
             self.report_library_deletion_progress(
                 tracker,
-                LIBRARY_DELETION_PHASE_DELETING,
+                LibraryDeletionPhase::Deleting,
                 processed,
             )
             .await;

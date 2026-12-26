@@ -578,7 +578,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::transcoding::jobs::refusal::JobReason::MediaFileNotFound.code(),
+                    crate::transcoding::jobs::refusal::JobReason::MediaFileNotFound,
                     format!("media file {}", request.media_file_id),
                 )
             })?;
@@ -635,7 +635,7 @@ impl AppUseCase {
         let codec = video.and_then(|stream| stream.codec.as_ref());
         let Some(source_codec) = compare_codec(codec) else {
             return Err(AppError::validation_refused_with_facts(
-                refusal::ArgumentsTestReason::SourceNotPlayable.code(),
+                refusal::ArgumentsTestReason::SourceNotPlayable,
                 "The source video's codec is not one a comparison shows.",
                 vec![RefusalFact::new(
                     refusal::CODEC_FACT,
@@ -649,7 +649,7 @@ impl AppUseCase {
             .filter(|profile| matches!(*profile, 5 | 7))
         {
             return Err(AppError::validation_refused_with_facts(
-                refusal::ArgumentsTestReason::SourceDolbyVision.code(),
+                refusal::ArgumentsTestReason::SourceDolbyVision,
                 "A comparison does not show Dolby Vision of this profile.",
                 vec![RefusalFact::new(refusal::PROFILE_FACT, profile.to_string())],
             ));
@@ -687,7 +687,7 @@ impl AppUseCase {
             .unwrap_or_default();
         let Some(encoder) = plan::choose_encoder(&planned, check_in, Some(depths.as_ref())) else {
             return Err(AppError::validation_refused(
-                refusal::ArgumentsTestReason::MachineCannotEncode.code(),
+                refusal::ArgumentsTestReason::MachineCannotEncode,
                 "The machine has no encoder that runs the profile's video.",
             ));
         };
@@ -1016,7 +1016,7 @@ impl AppUseCase {
 
 fn out_of_range(duration_us: Option<u64>) -> AppError {
     AppError::validation_refused_with_facts(
-        refusal::ArgumentsTestReason::StartOutOfRange.code(),
+        refusal::ArgumentsTestReason::StartOutOfRange,
         "The start is not inside the source.",
         vec![RefusalFact::new(
             refusal::DURATION_FACT,
@@ -1027,7 +1027,7 @@ fn out_of_range(duration_us: Option<u64>) -> AppError {
 
 fn no_video_encode() -> AppError {
     AppError::validation_refused(
-        refusal::ArgumentsTestReason::NoVideoEncode.code(),
+        refusal::ArgumentsTestReason::NoVideoEncode,
         "The profile does not encode the video, so there is nothing to compare.",
     )
 }

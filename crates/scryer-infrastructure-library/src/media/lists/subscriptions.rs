@@ -166,7 +166,7 @@ impl ListSubscriptionRepository for ListStore {
                 .await?;
                 if changed == 0 {
                     return Err(AppError::not_found_reason(
-                        crate::error_reasons::MEDIA_LIST_SUBSCRIPTION_NOT_FOUND,
+                        crate::error_reasons::ListStoreReason::SubscriptionNotFound,
                         format!("list subscription {}", subscription.id),
                     ));
                 }
@@ -175,7 +175,7 @@ impl ListSubscriptionRepository for ListStore {
                     .await?
                     .ok_or_else(|| {
                         AppError::not_found_reason(
-                            crate::error_reasons::MEDIA_LIST_SUBSCRIPTION_NOT_FOUND,
+                            crate::error_reasons::ListStoreReason::SubscriptionNotFound,
                             format!("list subscription {}", subscription.id),
                         )
                     })
@@ -305,7 +305,7 @@ impl ListSubscriptionRepository for ListStore {
                 .await?;
         if changed == 0 {
             return Err(AppError::not_found_reason(
-                crate::error_reasons::MEDIA_LIST_SUBSCRIPTION_NOT_FOUND,
+                crate::error_reasons::ListStoreReason::SubscriptionNotFound,
                 format!("list subscription {id}"),
             ));
         }
@@ -342,7 +342,7 @@ impl ListSubscriptionRepository for ListStore {
                 .await?
                 .ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::MEDIA_LIST_SUBSCRIPTION_NOT_FOUND,
+                        crate::error_reasons::ListStoreReason::SubscriptionNotFound,
                         format!("list subscription {id}"),
                     )
                 })?;
@@ -371,7 +371,7 @@ impl ListSubscriptionRepository for ListStore {
         .await?;
         if changed == 0 {
             return Err(AppError::not_found_reason(
-                crate::error_reasons::MEDIA_LIST_SUBSCRIPTION_NOT_FOUND,
+                crate::error_reasons::ListStoreReason::SubscriptionNotFound,
                 format!("list subscription {id}"),
             ));
         }

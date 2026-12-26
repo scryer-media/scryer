@@ -33,38 +33,22 @@ impl AdultOptIn {
     }
 }
 
-/// Why a change to the adult choice was refused.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AdultContentRefusal {
-    /// A user opted in while the instance does not allow adult content.
-    NotAllowedOnInstance,
+crate::reason_codes! {
+    /// Why a change to the adult choice was refused.
+    pub enum AdultContentRefusal {
+        /// A user opted in while the instance does not allow adult content.
+        NotAllowedOnInstance => "SETTINGS_ADULT_CONTENT_NOT_ALLOWED",
+    }
 }
 
 impl AdultContentRefusal {
-    pub const ALL: &'static [Self] = &[Self::NotAllowedOnInstance];
-
-    /// The stable code clients read.
-    pub const fn code(self) -> &'static str {
-        match self {
-            Self::NotAllowedOnInstance => "SETTINGS_ADULT_CONTENT_NOT_ALLOWED",
-        }
-    }
-
-    /// The refusal a code names, or `None` for a code this build does not know.
-    pub fn parse(code: &str) -> Option<Self> {
-        Self::ALL
-            .iter()
-            .copied()
-            .find(|refusal| refusal.code() == code)
-    }
-
     fn into_app_error(self) -> AppError {
         let message = match self {
             Self::NotAllowedOnInstance => {
                 "an administrator has not allowed adult content on this instance"
             }
         };
-        AppError::validation_refused(self.code(), message)
+        AppError::validation_refused(self, message)
     }
 }
 

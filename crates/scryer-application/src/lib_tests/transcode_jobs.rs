@@ -1174,7 +1174,7 @@ async fn a_job_paused_and_resumed_while_queued_needs_no_run() {
         .expect_err("only the owner or a settings manager");
     assert_eq!(
         error.reason(),
-        Some(crate::error_reasons::jobs::RUN_CONTROL_DENIED)
+        Some(crate::JobsReason::RunControlDenied.code())
     );
 
     let resumed = f
@@ -5384,7 +5384,7 @@ async fn a_comparison_of_a_file_of_a_facet_turned_off_is_refused() {
         .expect_err("refused");
     assert_eq!(
         refused.validation_reason(),
-        Some(crate::error_reasons::settings::FACET_DISABLED)
+        Some(crate::SettingsReason::FacetDisabled.code())
     );
     assert!(
         f.app
@@ -15316,7 +15316,7 @@ async fn a_read_discs_titles_are_copied_whatever_the_case_of_its_names() {
 #[cfg(feature = "runtime-media-analysis")]
 #[tokio::test]
 async fn a_read_discs_title_that_cannot_be_copied_is_held_with_its_facts() {
-    use crate::error_reasons::{import, media};
+    use crate::error_reasons::import;
     use scryer_domain::DiscImportTitleState::{Held, Running};
     const ID: &str = "9f4b6d7c-1082-4edf-b61a-5d2c7a4e8fb6";
     let (f, imports, scratch) = disc_copy_fixture().await;
@@ -15337,7 +15337,11 @@ async fn a_read_discs_title_that_cannot_be_copied_is_held_with_its_facts() {
             (
                 "99999".to_string(),
                 Held,
-                Some(media::REQUESTED_DISC_TITLE_DOES_NOT_EXIST.to_string()),
+                Some(
+                    crate::error_reasons::disc::DiscImportReason::RequestedTitleMissing
+                        .code()
+                        .to_string()
+                ),
                 Some(serde_json::json!({ import::DISC_TITLE_FACT: "99999" })),
                 false,
             )

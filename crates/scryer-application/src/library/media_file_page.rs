@@ -18,53 +18,25 @@ pub const MAX_MEDIA_FILE_FILTER_VALUES: usize = 500;
 /// The most values the filter options offer for one filter.
 pub const MAX_MEDIA_FILE_FILTER_OPTIONS: usize = 500;
 
-/// Why a request naming or listing media files was refused.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum MediaFileRequestRefusal {
-    /// A season was given without the title it belongs to.
-    SeasonWithoutTitle,
-    /// One filter names more values than a single read accepts.
-    TooManyFilterValues,
-    /// A bulk delete names no file.
-    NoFileChosen,
-    /// A bulk delete names more files than one request accepts.
-    TooManyFilesChosen,
-    /// A bulk delete names files of more than one facet.
-    FilesSpanFacets,
-    /// Every file a bulk delete names is excluded from it.
-    NoFileDeletable,
+crate::reason_codes! {
+    /// Why a request naming or listing media files was refused.
+    pub enum MediaFileRequestRefusal {
+        /// A season was given without the title it belongs to.
+        SeasonWithoutTitle => "MEDIA_FILES_SEASON_WITHOUT_TITLE",
+        /// One filter names more values than a single read accepts.
+        TooManyFilterValues => "MEDIA_FILES_TOO_MANY_FILTER_VALUES",
+        /// A bulk delete names no file.
+        NoFileChosen => "MEDIA_FILES_NONE_CHOSEN",
+        /// A bulk delete names more files than one request accepts.
+        TooManyFilesChosen => "MEDIA_FILES_TOO_MANY_CHOSEN",
+        /// A bulk delete names files of more than one facet.
+        FilesSpanFacets => "MEDIA_FILES_SPAN_FACETS",
+        /// Every file a bulk delete names is excluded from it.
+        NoFileDeletable => "MEDIA_FILES_NONE_DELETABLE",
+    }
 }
 
 impl MediaFileRequestRefusal {
-    pub const ALL: &'static [Self] = &[
-        Self::SeasonWithoutTitle,
-        Self::TooManyFilterValues,
-        Self::NoFileChosen,
-        Self::TooManyFilesChosen,
-        Self::FilesSpanFacets,
-        Self::NoFileDeletable,
-    ];
-
-    /// The stable code sent for this refusal.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::SeasonWithoutTitle => "MEDIA_FILES_SEASON_WITHOUT_TITLE",
-            Self::TooManyFilterValues => "MEDIA_FILES_TOO_MANY_FILTER_VALUES",
-            Self::NoFileChosen => "MEDIA_FILES_NONE_CHOSEN",
-            Self::TooManyFilesChosen => "MEDIA_FILES_TOO_MANY_CHOSEN",
-            Self::FilesSpanFacets => "MEDIA_FILES_SPAN_FACETS",
-            Self::NoFileDeletable => "MEDIA_FILES_NONE_DELETABLE",
-        }
-    }
-
-    /// The refusal a code names; `None` for a code this enum does not own.
-    pub fn parse(code: &str) -> Option<Self> {
-        Self::ALL
-            .iter()
-            .copied()
-            .find(|refusal| refusal.as_str() == code)
-    }
-
     fn message(self) -> &'static str {
         match self {
             Self::SeasonWithoutTitle => "A season can only be chosen together with its title.",
@@ -77,7 +49,7 @@ impl MediaFileRequestRefusal {
     }
 
     pub(crate) fn into_error(self) -> AppError {
-        AppError::validation_refused(self.as_str(), self.message())
+        AppError::validation_refused(self, self.message())
     }
 }
 
@@ -425,15 +397,15 @@ mod tests {
     fn refusal_codes_are_distinct_and_read_back() {
         let codes = MediaFileRequestRefusal::ALL
             .iter()
-            .map(|refusal| refusal.as_str())
+            .map(|refusal| refusal.code())
             .collect::<HashSet<_>>();
         assert_eq!(codes.len(), MediaFileRequestRefusal::ALL.len());
         for refusal in MediaFileRequestRefusal::ALL {
             assert_eq!(
-                MediaFileRequestRefusal::parse(refusal.as_str()),
+                MediaFileRequestRefusal::parse(refusal.code()),
                 Some(*refusal)
             );
-            assert!(refusal.as_str().starts_with("MEDIA_FILES_"));
+            assert!(refusal.code().starts_with("MEDIA_FILES_"));
         }
         assert_eq!(MediaFileRequestRefusal::parse("MEDIA_FILES_OTHER"), None);
     }

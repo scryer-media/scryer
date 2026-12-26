@@ -2,99 +2,56 @@ use scryer_media_auth::{Error as OAuthError, ProviderErrorCode, Reason};
 
 use super::WeaverLinkBreak;
 
-/// Why linking to a Weaver, or using the link, did not work. The code of each
-/// is API once released.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum WeaverLinkReason {
-    /// This Weaver has no usable authorization server document: it is too old
-    /// to be linked, or something else answers at its address.
-    NotAvailable,
-    /// Weaver could not be reached, or could not answer right now.
-    Unreachable,
-    /// The download client is not a Weaver.
-    ClientNotWeaver,
-    /// The download client's own address is missing or not an http(s) address.
-    ClientAddressInvalid,
-    /// The Weaver address for the browser is not an http(s) address.
-    BrowserAddressInvalid,
-    /// Scryer does not know the address Weaver should send the browser back
-    /// to, or was opened at another address than its public one.
-    PublicAddressRequired,
-    /// The connection was not started in this browser, was already used, or
-    /// took too long.
-    FlowExpired,
-    /// Too many connections are waiting for an answer; try again shortly.
-    Busy,
-    /// The person at Weaver declined.
-    Denied,
-    /// Weaver refused the request to connect before anyone could decide.
-    AuthorizationRefused,
-    /// The person who started it may no longer change download clients.
-    PermissionLost,
-    /// Weaver would not register Scryer as an app.
-    RegistrationRefused,
-    /// Weaver answered, but not with something Scryer can use.
-    AnswerInvalid,
-    /// Weaver ended the link: it was removed there, left unused too long, or
-    /// its token was used twice.
-    Ended,
-    /// Weaver no longer knows Scryer as a registered app.
-    ClientRejected,
-    /// The download client now points at another address than the Weaver that
-    /// issued the link.
-    AddressChanged,
-    /// Weaver does not let a linked app do this: an older one lists its
-    /// categories only for an administrator.
-    AccessInsufficient,
-    /// Scryer failed to finish the connection itself.
-    Failed,
+crate::reason_codes! {
+    /// Why linking to a Weaver, or using the link, did not work. The code of each
+    /// is API once released.
+    pub enum WeaverLinkReason {
+        /// This Weaver has no usable authorization server document: it is too old
+        /// to be linked, or something else answers at its address.
+        NotAvailable => "WEAVER_LINK_NOT_AVAILABLE",
+        /// Weaver could not be reached, or could not answer right now.
+        Unreachable => "WEAVER_LINK_UNREACHABLE",
+        /// The download client is not a Weaver.
+        ClientNotWeaver => "WEAVER_LINK_CLIENT_NOT_WEAVER",
+        /// The download client's own address is missing or not an http(s) address.
+        ClientAddressInvalid => "WEAVER_LINK_CLIENT_ADDRESS_INVALID",
+        /// The Weaver address for the browser is not an http(s) address.
+        BrowserAddressInvalid => "WEAVER_LINK_BROWSER_ADDRESS_INVALID",
+        /// Scryer does not know the address Weaver should send the browser back
+        /// to, or was opened at another address than its public one.
+        PublicAddressRequired => "WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED",
+        /// The connection was not started in this browser, was already used, or
+        /// took too long.
+        FlowExpired => "WEAVER_LINK_FLOW_EXPIRED",
+        /// Too many connections are waiting for an answer; try again shortly.
+        Busy => "WEAVER_LINK_BUSY",
+        /// The person at Weaver declined.
+        Denied => "WEAVER_LINK_DENIED",
+        /// Weaver refused the request to connect before anyone could decide.
+        AuthorizationRefused => "WEAVER_LINK_AUTHORIZATION_REFUSED",
+        /// The person who started it may no longer change download clients.
+        PermissionLost => "WEAVER_LINK_PERMISSION_LOST",
+        /// Weaver would not register Scryer as an app.
+        RegistrationRefused => "WEAVER_LINK_REGISTRATION_REFUSED",
+        /// Weaver answered, but not with something Scryer can use.
+        AnswerInvalid => "WEAVER_LINK_ANSWER_INVALID",
+        /// Weaver ended the link: it was removed there, left unused too long, or
+        /// its token was used twice.
+        Ended => "WEAVER_LINK_ENDED",
+        /// Weaver no longer knows Scryer as a registered app.
+        ClientRejected => "WEAVER_LINK_CLIENT_REJECTED",
+        /// The download client now points at another address than the Weaver that
+        /// issued the link.
+        AddressChanged => "WEAVER_LINK_ADDRESS_CHANGED",
+        /// Weaver does not let a linked app do this: an older one lists its
+        /// categories only for an administrator.
+        AccessInsufficient => "WEAVER_LINK_ACCESS_INSUFFICIENT",
+        /// Scryer failed to finish the connection itself.
+        Failed => "WEAVER_LINK_FAILED",
+    }
 }
 
 impl WeaverLinkReason {
-    pub const ALL: [Self; 18] = [
-        Self::NotAvailable,
-        Self::Unreachable,
-        Self::ClientNotWeaver,
-        Self::ClientAddressInvalid,
-        Self::BrowserAddressInvalid,
-        Self::PublicAddressRequired,
-        Self::FlowExpired,
-        Self::Busy,
-        Self::Denied,
-        Self::AuthorizationRefused,
-        Self::PermissionLost,
-        Self::RegistrationRefused,
-        Self::AnswerInvalid,
-        Self::Ended,
-        Self::ClientRejected,
-        Self::AddressChanged,
-        Self::AccessInsufficient,
-        Self::Failed,
-    ];
-
-    pub const fn code(self) -> &'static str {
-        match self {
-            Self::NotAvailable => "WEAVER_LINK_NOT_AVAILABLE",
-            Self::Unreachable => "WEAVER_LINK_UNREACHABLE",
-            Self::ClientNotWeaver => "WEAVER_LINK_CLIENT_NOT_WEAVER",
-            Self::ClientAddressInvalid => "WEAVER_LINK_CLIENT_ADDRESS_INVALID",
-            Self::BrowserAddressInvalid => "WEAVER_LINK_BROWSER_ADDRESS_INVALID",
-            Self::PublicAddressRequired => "WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED",
-            Self::FlowExpired => "WEAVER_LINK_FLOW_EXPIRED",
-            Self::Busy => "WEAVER_LINK_BUSY",
-            Self::Denied => "WEAVER_LINK_DENIED",
-            Self::AuthorizationRefused => "WEAVER_LINK_AUTHORIZATION_REFUSED",
-            Self::PermissionLost => "WEAVER_LINK_PERMISSION_LOST",
-            Self::RegistrationRefused => "WEAVER_LINK_REGISTRATION_REFUSED",
-            Self::AnswerInvalid => "WEAVER_LINK_ANSWER_INVALID",
-            Self::Ended => "WEAVER_LINK_ENDED",
-            Self::ClientRejected => "WEAVER_LINK_CLIENT_REJECTED",
-            Self::AddressChanged => "WEAVER_LINK_ADDRESS_CHANGED",
-            Self::AccessInsufficient => "WEAVER_LINK_ACCESS_INSUFFICIENT",
-            Self::Failed => "WEAVER_LINK_FAILED",
-        }
-    }
-
     /// The English sentence a client shows for a code it does not know.
     pub fn sentence(self) -> &'static str {
         match self {
@@ -218,7 +175,7 @@ impl WeaverLinkReason {
     }
 
     pub fn refused(self) -> crate::AppError {
-        crate::AppError::validation_refused(self.code(), self.sentence())
+        crate::AppError::validation_refused(self, self.sentence())
     }
 }
 

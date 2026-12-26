@@ -33,13 +33,13 @@ const PROXY_MAX_TARGET_WIDTH: u32 = 1280;
 pub(crate) fn artwork_error(error: ImageError) -> AppError {
     match error {
         ImageError::DimensionsEmpty => AppError::validation_refused(
-            error_reasons::MEDIA_IMAGE_DIMENSIONS_EMPTY,
+            error_reasons::ImageDecodeReason::DimensionsEmpty,
             error.to_string(),
         ),
         ImageError::DimensionsTooLarge {
             max_pixels, pixels, ..
         } => AppError::validation_refused_with_facts(
-            error_reasons::MEDIA_IMAGE_DIMENSIONS_TOO_LARGE,
+            error_reasons::ImageDecodeReason::DimensionsTooLarge,
             error.to_string(),
             vec![
                 RefusalFact::new("maxPixels", max_pixels.to_string()),
@@ -49,16 +49,17 @@ pub(crate) fn artwork_error(error: ImageError) -> AppError {
         ImageError::DecodeFailed(_)
         | ImageError::DecodeTooMuchMemory { .. }
         | ImageError::ResizeRefused(_) => AppError::validation_refused(
-            error_reasons::MEDIA_IMAGE_DECODE_FAILED,
+            error_reasons::ImageDecodeReason::DecodeFailed,
             error.to_string(),
         ),
         ImageError::JpegSamplingUnsupported => AppError::validation_refused(
-            error_reasons::MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED,
+            error_reasons::ImageDecodeReason::JpegSamplingUnsupported,
             error.to_string(),
         ),
-        ImageError::JpegTruncated => {
-            AppError::validation_refused(error_reasons::MEDIA_IMAGE_TRUNCATED, error.to_string())
-        }
+        ImageError::JpegTruncated => AppError::validation_refused(
+            error_reasons::ImageDecodeReason::Truncated,
+            error.to_string(),
+        ),
         ImageError::Decoder(_)
         | ImageError::EncodeFailed(_)
         | ImageError::TargetEmpty
@@ -72,14 +73,14 @@ pub(crate) fn artwork_error(error: ImageError) -> AppError {
 
 /// A cached-JPEG proxy refusal or failure as the application reports it:
 /// anything the decode refuses is a failed cached JPEG, except a JPEG cut
-/// short, which keeps [`error_reasons::MEDIA_IMAGE_TRUNCATED`] so the cache
+/// short, which keeps [`error_reasons::ImageDecodeReason::Truncated`] so the cache
 /// can tell it apart.
 pub(crate) fn proxy_error(error: ImageError) -> AppError {
     match error {
         ImageError::DimensionsEmpty
         | ImageError::DimensionsTooLarge { .. }
         | ImageError::DecodeFailed(_) => AppError::validation_refused(
-            error_reasons::MEDIA_CACHED_JPEG_DECODE_FAILED,
+            error_reasons::CachedImageReason::JpegDecodeFailed,
             format!("failed to decode cached JPEG: {error}"),
         ),
         error => artwork_error(error),
@@ -99,12 +100,12 @@ pub(crate) fn load_within(bytes: &[u8], max_pixels: u64) -> AppResult<(ImageForm
     let Some(format) = sniff(bytes) else {
         return Err(if other_image_format(bytes) {
             AppError::validation_refused(
-                error_reasons::MEDIA_IMAGE_FORMAT_UNSUPPORTED,
+                error_reasons::ImageDecodeReason::FormatUnsupported,
                 "unsupported image format".to_string(),
             )
         } else {
             AppError::validation_refused(
-                error_reasons::MEDIA_IMAGE_FORMAT_DETECTION_FAILED,
+                error_reasons::ImageDecodeReason::FormatDetectionFailed,
                 "failed to detect image format".to_string(),
             )
         });
@@ -667,13 +668,13 @@ pub(crate) fn proxy_picture(
 ) -> AppResult<Rgba8> {
     if bytes.len() > MAX_SOURCE_BYTES || width == 0 || width > PROXY_MAX_TARGET_WIDTH {
         return Err(AppError::validation_refused(
-            error_reasons::MEDIA_CACHED_JPEG_DIMENSIONS_INVALID,
+            error_reasons::CachedImageReason::JpegDimensionsInvalid,
             "invalid cached JPEG size or target width",
         ));
     }
     if sniff(bytes) != Some(ImageFormat::Jpeg) {
         return Err(AppError::validation_refused(
-            error_reasons::MEDIA_CACHED_IMAGE_NOT_JPEG,
+            error_reasons::CachedImageReason::ImageNotJpeg,
             "cached image is not a JPEG",
         ));
     }

@@ -147,7 +147,7 @@ impl MetadataQueries {
                 .map(|value| {
                     value.parse().map_err(|_| {
                         to_gql_error(AppError::validation_refused(
-                            scryer_interface_core::refusal::INTERFACE_METADATA_ID_INVALID,
+                            scryer_interface_core::refusal::InterfaceReason::MetadataIdInvalid,
                             format!("invalid {field} id"),
                         ))
                     })
@@ -253,7 +253,7 @@ impl MetadataQueries {
             .map(|value| {
                 value.trim().parse::<i64>().map_err(|_| {
                     to_gql_error(AppError::validation_refused(
-                        scryer_interface_core::refusal::INTERFACE_METADATA_ID_INVALID,
+                        scryer_interface_core::refusal::InterfaceReason::MetadataIdInvalid,
                         "invalid tvdb id",
                     ))
                 })
@@ -268,7 +268,7 @@ impl MetadataQueries {
         ] {
             if id.is_some_and(|id| id <= 0) {
                 return Err(to_gql_error(AppError::validation_refused(
-                    scryer_interface_core::refusal::INTERFACE_METADATA_ID_INVALID,
+                    scryer_interface_core::refusal::InterfaceReason::MetadataIdInvalid,
                     format!("{name} must be positive"),
                 )));
             }

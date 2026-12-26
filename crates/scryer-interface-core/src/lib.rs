@@ -15,10 +15,10 @@ pub mod loaders;
 pub mod refusal;
 pub mod toast_history;
 
+use refusal::GraphqlErrorCode;
+
 const AUTHENTICATION_REQUIRED_MESSAGE: &str = "authentication required";
-const AUTHENTICATION_REQUIRED_CODE: &str = "AUTHENTICATION_REQUIRED";
 const INTERNAL_SERVER_ERROR_MESSAGE: &str = "Internal server error";
-const INTERNAL_ERROR_CODE: &str = "INTERNAL_ERROR";
 pub const LOGIN_FAILED_MESSAGE: &str = "Sign-in failed. Check your sign-in details and try again.";
 
 /// Opaque handle to a log snapshot provider and subscription source.
@@ -577,7 +577,7 @@ pub async fn list_account_link_origin_from_ctx(
         .ok_or_else(|| {
             coded_gql_error(
                 "Account linking is unavailable from this address. When Scryer is reached through a published container port, a reverse proxy, or a hostname, set the public URL in settings or SCRYER_PUBLIC_URL; otherwise open Scryer at localhost or the address it listens on",
-                "LIST_ACCOUNT_ORIGIN_NOT_ALLOWED",
+                GraphqlErrorCode::ListAccountOriginNotAllowed,
             )
         })
 }
@@ -760,7 +760,7 @@ impl RestoreDatastoreHandle {
     pub fn unavailable() -> Self {
         Self::new(|_| {
             Err(AppError::validation_refused(
-                crate::refusal::INTERFACE_RESTORE_UNAVAILABLE,
+                crate::refusal::InterfaceReason::RestoreUnavailable,
                 "restore datastore operations are not configured",
             ))
         })
@@ -801,7 +801,7 @@ pub fn restore_context_from_ctx(ctx: &Context<'_>) -> GqlResult<RestoreContext> 
         .clone()
         .ok_or_else(|| {
             to_gql_error(AppError::validation_refused(
-                crate::refusal::INTERFACE_RESTORE_UNAVAILABLE,
+                crate::refusal::InterfaceReason::RestoreUnavailable,
                 "restore is not configured",
             ))
         })
@@ -809,30 +809,35 @@ pub fn restore_context_from_ctx(ctx: &Context<'_>) -> GqlResult<RestoreContext> 
 
 pub fn to_gql_error(err: AppError) -> Error {
     match err {
-        AppError::Unauthorized(message) => {
-            coded_gql_error(format!("unauthorized: {message}"), "UNAUTHORIZED")
-        }
-        AppError::UnauthorizedReason { message, reason } => {
-            coded_gql_error(format!("unauthorized: {message}"), "UNAUTHORIZED")
-                .extend_with(|_, extensions| extensions.set("reason", reason))
-        }
+        AppError::Unauthorized(message) => coded_gql_error(
+            format!("unauthorized: {message}"),
+            GraphqlErrorCode::Unauthorized,
+        ),
+        AppError::UnauthorizedReason { message, reason } => coded_gql_error(
+            format!("unauthorized: {message}"),
+            GraphqlErrorCode::Unauthorized,
+        )
+        .extend_with(|_, extensions| extensions.set("reason", reason)),
         AppError::NotFoundReason { message, reason } => {
-            coded_gql_error(format!("not found: {message}"), "NOT_FOUND")
+            coded_gql_error(format!("not found: {message}"), GraphqlErrorCode::NotFound)
                 .extend_with(|_, extensions| extensions.set("reason", reason))
         }
         AppError::ValidationRefusedWithCount {
             message,
             reason,
             current_count,
-        } => coded_gql_error(format!("validation: {message}"), "VALIDATION_ERROR").extend_with(
-            |_, extensions| {
-                extensions.set("reason", reason);
-                extensions.set("currentCount", current_count);
-            },
+        } => coded_gql_error(
+            format!("validation: {message}"),
+            GraphqlErrorCode::ValidationError,
+        )
+        .extend_with(|_, extensions| {
+            extensions.set("reason", reason);
+            extensions.set("currentCount", current_count);
+        }),
+        AppError::Validation(message) => coded_gql_error(
+            format!("validation: {message}"),
+            GraphqlErrorCode::ValidationError,
         ),
-        AppError::Validation(message) => {
-            coded_gql_error(format!("validation: {message}"), "VALIDATION_ERROR")
-        }
         // Still a validation error to every client that reads `code`. The
         // reason rides beside it for clients that translate the failure
         // instead of showing the sentence.
@@ -842,7 +847,7 @@ pub fn to_gql_error(err: AppError) -> Error {
             facts,
             diagnostics,
         } => Error::new(format!("validation: {message}")).extend_with(|_, extensions| {
-            extensions.set("code", "VALIDATION_ERROR");
+            extensions.set("code", GraphqlErrorCode::ValidationError.code());
             extensions.set("reason", reason);
             if !diagnostics.is_empty() {
                 extensions.set(
@@ -873,7 +878,7 @@ pub fn to_gql_error(err: AppError) -> Error {
             }
         }),
         AppError::LocationOperationBusy(message) => {
-            coded_gql_error(message, "LOCATION_OPERATION_BUSY")
+            coded_gql_error(message, GraphqlErrorCode::LocationOperationBusy)
         }
         // A refused location plan is a validation failure the client acts on:
         // `stale_plan` means re-preview, `blocked_items` means unblock the
@@ -882,7 +887,7 @@ pub fn to_gql_error(err: AppError) -> Error {
         // has to parse the sentence (FR-016, FR-080, FR-081).
         AppError::LocationPlanRefused { message, code } => {
             Error::new(format!("validation: {message}")).extend_with(|_, extensions| {
-                extensions.set("code", "LOCATION_PLAN_REFUSED");
+                extensions.set("code", GraphqlErrorCode::LocationPlanRefused.code());
                 extensions.set("refusalCode", code.as_str());
             })
         }
@@ -894,7 +899,7 @@ pub fn to_gql_error(err: AppError) -> Error {
         // a sentence (FR-020 to FR-029).
         AppError::LocationRootRefused { message, code } => {
             Error::new(format!("validation: {message}")).extend_with(|_, extensions| {
-                extensions.set("code", "LOCATION_ROOT_REFUSED");
+                extensions.set("code", GraphqlErrorCode::LocationRootRefused.code());
                 extensions.set("refusalCode", code);
             })
         }
@@ -902,7 +907,7 @@ pub fn to_gql_error(err: AppError) -> Error {
         // client localizes.
         AppError::PublicUrlRejected { message, code } => {
             Error::new(format!("validation: {message}")).extend_with(|_, extensions| {
-                extensions.set("code", "PUBLIC_URL_REJECTED");
+                extensions.set("code", GraphqlErrorCode::PublicUrlRejected.code());
                 // Spelled like the PublicUrlErrorCodeValue enum, so one client
                 // lookup serves both this error and the preview payloads.
                 extensions.set("reason", code.as_str().to_ascii_uppercase());
@@ -914,7 +919,7 @@ pub fn to_gql_error(err: AppError) -> Error {
         // that refused.
         AppError::DirectRootWriteRetired { message, title_id } => {
             Error::new(format!("validation: {message}")).extend_with(|_, extensions| {
-                extensions.set("code", "DIRECT_ROOT_WRITE_RETIRED");
+                extensions.set("code", GraphqlErrorCode::DirectRootWriteRetired.code());
                 extensions.set("titleId", title_id);
             })
         }
@@ -923,7 +928,7 @@ pub fn to_gql_error(err: AppError) -> Error {
             reasons,
         } => {
             Error::new("validation: no auto-eligible release found").extend_with(|_, extensions| {
-                extensions.set("code", "VALIDATION_ERROR");
+                extensions.set("code", GraphqlErrorCode::ValidationError.code());
                 extensions.set("autoCandidateCount", candidate_count as i64);
                 extensions.set(
                     "autoDecisionReasons",
@@ -942,36 +947,39 @@ pub fn to_gql_error(err: AppError) -> Error {
             })
         }
         AppError::DownloadFeedbackTimeout(message) => {
-            coded_gql_error(message, "DOWNLOAD_FEEDBACK_TIMEOUT")
+            coded_gql_error(message, GraphqlErrorCode::DownloadFeedbackTimeout)
         }
         // Failover exhaustion is a distinct internal kind for diagnostics but
         // the same external contract: the submission is retryable later.
         AppError::DownloadSubmitUnavailable(message)
         | AppError::DownloadSubmitFailoverExhausted(message)
         | AppError::DownloadSourceGone(message) => {
-            coded_gql_error(message, "DOWNLOAD_SUBMIT_UNAVAILABLE")
+            coded_gql_error(message, GraphqlErrorCode::DownloadSubmitUnavailable)
         }
         AppError::ArchiveExtractionPluginRequired {
             message,
             source_path,
         } => Error::new(message).extend_with(|_, extensions| {
-            extensions.set("code", "ARCHIVE_EXTRACTION_PLUGIN_REQUIRED");
+            extensions.set(
+                "code",
+                GraphqlErrorCode::ArchiveExtractionPluginRequired.code(),
+            );
             if let Some(source_path) = source_path {
                 extensions.set("sourcePath", source_path);
             }
         }),
         AppError::ArchiveExtractionTimedOut { message } => {
-            coded_gql_error(message, "ARCHIVE_EXTRACTION_TIMED_OUT")
+            coded_gql_error(message, GraphqlErrorCode::ArchiveExtractionTimedOut)
         }
         AppError::ArchiveExtractionFailed { message } => {
-            coded_gql_error(message, "ARCHIVE_EXTRACTION_FAILED")
+            coded_gql_error(message, GraphqlErrorCode::ArchiveExtractionFailed)
         }
         AppError::ArchivePasswordRequired { message } => {
-            coded_gql_error(message, "ARCHIVE_PASSWORD_REQUIRED")
+            coded_gql_error(message, GraphqlErrorCode::ArchivePasswordRequired)
         }
         AppError::NewznabQuotaExceeded { code, message } => {
             Error::new(message).extend_with(|_, extensions| {
-                extensions.set("code", "TEMPORARY_UNAVAILABLE");
+                extensions.set("code", GraphqlErrorCode::TemporaryUnavailable.code());
                 extensions.set("providerErrorCode", code);
             })
         }
@@ -981,7 +989,7 @@ pub fn to_gql_error(err: AppError) -> Error {
             retry_after,
             ..
         } => Error::new(message).extend_with(|_, extensions| {
-            extensions.set("code", "TEMPORARY_UNAVAILABLE");
+            extensions.set("code", GraphqlErrorCode::TemporaryUnavailable.code());
             if let Some(delay) = retry_after {
                 extensions.set("retryAfterSeconds", delay.as_secs());
             }
@@ -992,46 +1000,50 @@ pub fn to_gql_error(err: AppError) -> Error {
             }
         }),
         AppError::PluginInstallInProgress(message) => {
-            coded_gql_error(message, "PLUGIN_INSTALL_IN_PROGRESS")
+            coded_gql_error(message, GraphqlErrorCode::PluginInstallInProgress)
         }
         AppError::NotFound(message) => {
-            coded_gql_error(format!("not found: {message}"), "NOT_FOUND")
+            coded_gql_error(format!("not found: {message}"), GraphqlErrorCode::NotFound)
         }
         AppError::DownloadSubmitAmbiguous(message) => {
-            coded_gql_error(message, "DOWNLOAD_SUBMIT_AMBIGUOUS")
+            coded_gql_error(message, GraphqlErrorCode::DownloadSubmitAmbiguous)
         }
         AppError::DownloadSubmitAmbiguousWithClient { message, .. } => {
-            coded_gql_error(message, "DOWNLOAD_SUBMIT_AMBIGUOUS")
+            coded_gql_error(message, GraphqlErrorCode::DownloadSubmitAmbiguous)
         }
         AppError::DownloadSubmitRejected(message) => {
-            coded_gql_error(message, "DOWNLOAD_SUBMIT_REJECTED")
+            coded_gql_error(message, GraphqlErrorCode::DownloadSubmitRejected)
         }
-        AppError::MfaStepUpRequired(message) => coded_gql_error(message, "MFA_STEP_UP_REQUIRED"),
+        AppError::MfaStepUpRequired(message) => {
+            coded_gql_error(message, GraphqlErrorCode::MfaStepUpRequired)
+        }
         AppError::ReauthenticationRequired(message) => {
-            coded_gql_error(message, "REAUTHENTICATION_REQUIRED")
+            coded_gql_error(message, GraphqlErrorCode::ReauthenticationRequired)
         }
         AppError::TotpEnrollmentRequired(message) => {
-            coded_gql_error(message, "TOTP_ENROLLMENT_REQUIRED")
+            coded_gql_error(message, GraphqlErrorCode::TotpEnrollmentRequired)
         }
         AppError::MfaEnrollmentRequired(message) => {
-            coded_gql_error(message, "MFA_ENROLLMENT_REQUIRED")
+            coded_gql_error(message, GraphqlErrorCode::MfaEnrollmentRequired)
         }
         AppError::PasswordChangeRequired(message) => {
-            coded_gql_error(message, "PASSWORD_CHANGE_REQUIRED")
+            coded_gql_error(message, GraphqlErrorCode::PasswordChangeRequired)
         }
-        AppError::TotpInvalidCode(message) => coded_gql_error(message, "TOTP_INVALID_CODE"),
+        AppError::TotpInvalidCode(message) => {
+            coded_gql_error(message, GraphqlErrorCode::TotpInvalidCode)
+        }
         AppError::TotpRecoveryCodeUsed(message) => {
-            coded_gql_error(message, "TOTP_RECOVERY_CODE_USED")
+            coded_gql_error(message, GraphqlErrorCode::TotpRecoveryCodeUsed)
         }
-        AppError::Canceled(message) => coded_gql_error(message, "CANCELED"),
+        AppError::Canceled(message) => coded_gql_error(message, GraphqlErrorCode::Canceled),
         AppError::ManualReconciliationRequired(message) => {
-            coded_gql_error(message, "MANUAL_RECONCILIATION_REQUIRED")
+            coded_gql_error(message, GraphqlErrorCode::ManualReconciliationRequired)
         }
         AppError::ManualReconciliationRefused {
             message,
             reason,
             facts,
-        } => coded_gql_error(message, "MANUAL_RECONCILIATION_REQUIRED").extend_with(
+        } => coded_gql_error(message, GraphqlErrorCode::ManualReconciliationRequired).extend_with(
             |_, extensions| {
                 extensions.set("reason", reason);
                 set_refusal_facts(extensions, &facts);
@@ -1047,7 +1059,7 @@ pub fn to_gql_error(err: AppError) -> Error {
             scryer_application::url_redaction::redact_url_credentials(&message),
         )
         .extend_with(|_, extensions| {
-            extensions.set("code", "PLUGIN_FAILED");
+            extensions.set("code", GraphqlErrorCode::PluginFailed.code());
             extensions.set("reason", failure.reason.as_str());
             if let Some(detail) = failure.detail {
                 extensions.set(
@@ -1098,9 +1110,9 @@ fn set_refusal_facts(
     }
 }
 
-fn coded_gql_error(message: impl Into<String>, code: &'static str) -> Error {
+fn coded_gql_error(message: impl Into<String>, code: GraphqlErrorCode) -> Error {
     Error::new(message).extend_with(|_, extensions| {
-        extensions.set("code", code);
+        extensions.set("code", code.code());
     })
 }
 
@@ -1113,7 +1125,7 @@ fn repository_gql_error(message: String) -> Error {
         "masked internal repository error"
     );
     Error::new(INTERNAL_SERVER_ERROR_MESSAGE).extend_with(|_, extensions| {
-        extensions.set("code", INTERNAL_ERROR_CODE);
+        extensions.set("code", GraphqlErrorCode::InternalError.code());
         extensions.set("errorId", error_id);
     })
 }
@@ -1221,7 +1233,7 @@ pub fn to_login_gql_error(method: &'static str, err: AppError) -> Error {
         LoginErrorClassification::MaskedPrimaryFailure => {
             tracing::debug!(login_method = method, error_kind, "masked login failure");
             Error::new(LOGIN_FAILED_MESSAGE).extend_with(|_, extensions| {
-                extensions.set("code", "LOGIN_FAILED");
+                extensions.set("code", GraphqlErrorCode::LoginFailed.code());
             })
         }
     }
@@ -1234,7 +1246,7 @@ pub fn login_verification_required_gql_error(
     has_totp: bool,
 ) -> Error {
     Error::new("Additional verification is required.").extend_with(|_, extensions| {
-        extensions.set("code", "MFA_STEP_UP_REQUIRED");
+        extensions.set("code", GraphqlErrorCode::MfaStepUpRequired.code());
         extensions.set("loginChallengeId", challenge_id);
         extensions.set("expiresAt", expires_at);
         extensions.set("hasPasskey", has_passkey);
@@ -1298,7 +1310,7 @@ pub struct ApiKeyManagementSession;
 pub fn api_key_management_actor_from_ctx(ctx: &Context<'_>) -> GqlResult<User> {
     if ctx.data_opt::<ApiKeyManagementSession>().is_none() {
         return Err(to_gql_error(AppError::unauthorized_reason(
-            crate::refusal::INTERFACE_INTERACTIVE_SESSION_REQUIRED,
+            crate::refusal::InterfaceReason::InteractiveSessionRequired,
             "an interactive session is required for this operation",
         )));
     }
@@ -1309,7 +1321,7 @@ pub fn api_key_management_actor_from_ctx(ctx: &Context<'_>) -> GqlResult<User> {
 pub fn interactive_session_actor_from_ctx(ctx: &Context<'_>) -> GqlResult<User> {
     if ctx.data_opt::<InteractiveSession>().is_none() {
         return Err(to_gql_error(AppError::unauthorized_reason(
-            crate::refusal::INTERFACE_INTERACTIVE_SESSION_REQUIRED,
+            crate::refusal::InterfaceReason::InteractiveSessionRequired,
             "an interactive session is required for this operation",
         )));
     }
@@ -1325,7 +1337,7 @@ pub fn totp_management_actor_from_ctx(ctx: &Context<'_>) -> GqlResult<User> {
         && ctx.data_opt::<AuthlessDefaultSession>().is_none()
     {
         return Err(to_gql_error(AppError::unauthorized_reason(
-            crate::refusal::INTERFACE_INTERACTIVE_SESSION_REQUIRED,
+            crate::refusal::InterfaceReason::InteractiveSessionRequired,
             "an interactive session is required for this operation",
         )));
     }
@@ -1346,7 +1358,7 @@ pub fn account_security_actor_from_ctx(ctx: &Context<'_>) -> GqlResult<User> {
     let actor = actor_from_ctx(ctx)?;
     if ctx.data_opt::<InteractiveSession>().is_none() {
         return Err(to_gql_error(AppError::unauthorized_reason(
-            crate::refusal::INTERFACE_INTERACTIVE_SESSION_REQUIRED,
+            crate::refusal::InterfaceReason::InteractiveSessionRequired,
             "interactive session authentication is required",
         )));
     }
@@ -1390,7 +1402,7 @@ pub fn password_change_required_actor_from_ctx(ctx: &Context<'_>) -> GqlResult<U
 
 fn authentication_required_error() -> Error {
     Error::new(AUTHENTICATION_REQUIRED_MESSAGE).extend_with(|_, extensions| {
-        extensions.set("code", AUTHENTICATION_REQUIRED_CODE);
+        extensions.set("code", GraphqlErrorCode::AuthenticationRequired.code());
     })
 }
 
@@ -1600,6 +1612,18 @@ mod tests {
         assert_eq!(*auth.subscribe_epoch().borrow(), auth.snapshot().epoch);
     }
 
+    scryer_application::reason_codes! {
+        /// Reasons as an application refusal carries them.
+        enum SampleReason {
+            /// A rule failed validation.
+            RuleValidationFailed => "RULE_VALIDATION_FAILED",
+            /// The confirmed count is out of date.
+            LifecycleArmCountMismatch => "LIFECYCLE_ARM_COUNT_MISMATCH",
+            /// A sample condition.
+            AlreadyPresent => "SAMPLE_ALREADY_PRESENT",
+        }
+    }
+
     #[test]
     fn save_validation_refusal_carries_structured_diagnostics() {
         let mut diagnostic = scryer_application::RuleValidationDiagnostic::new(
@@ -1610,7 +1634,7 @@ mod tests {
         diagnostic.column = Some(7);
         diagnostic.path = Some("input.subject.unknown".into());
         let error = to_gql_error(AppError::validation_refused_with_diagnostics(
-            "RULE_VALIDATION_FAILED",
+            SampleReason::RuleValidationFailed,
             "reworded save refusal",
             vec![diagnostic],
         ));
@@ -1638,7 +1662,10 @@ mod tests {
     fn public_reason_and_numeric_facts_survive_rewording() {
         for (error, code, reason) in [
             (
-                AppError::not_found_reason("TITLE_NOT_FOUND", "new words"),
+                AppError::not_found_reason(
+                    crate::refusal::InterfaceReason::TitleNotFound,
+                    "new words",
+                ),
                 "NOT_FOUND",
                 "TITLE_NOT_FOUND",
             ),
@@ -1652,7 +1679,7 @@ mod tests {
             ),
             (
                 AppError::validation_refused_with_count(
-                    "LIFECYCLE_ARM_COUNT_MISMATCH",
+                    SampleReason::LifecycleArmCountMismatch,
                     "new words",
                     17,
                 ),
@@ -1678,7 +1705,10 @@ mod tests {
             scryer_application::RepositoryErrorKind::UniqueViolation,
             "private driver details",
         ));
-        assert_eq!(graphql_error_code(&error), Some(INTERNAL_ERROR_CODE));
+        assert_eq!(
+            graphql_error_code(&error),
+            Some(GraphqlErrorCode::InternalError.code())
+        );
         assert_eq!(error.message, INTERNAL_SERVER_ERROR_MESSAGE);
     }
 
@@ -1862,7 +1892,8 @@ mod tests {
 
     #[test]
     fn a_named_validation_failure_stays_a_validation_error_and_carries_its_reason() {
-        let named = AppError::validation_refused("SAMPLE_ALREADY_PRESENT", "that is already here");
+        let named =
+            AppError::validation_refused(SampleReason::AlreadyPresent, "that is already here");
         assert_eq!(named.to_string(), "validation: that is already here");
         assert_eq!(app_error_kind(&named), "Validation");
 
@@ -1884,7 +1915,9 @@ mod tests {
     fn a_list_account_sign_in_failure_names_its_reason_whatever_its_code() {
         use scryer_application::lists::account_transport::{auth_failure, rate_limited_failure};
 
-        let refused = to_gql_error(auth_failure("provider_not_configured"));
+        let refused = to_gql_error(auth_failure(
+            scryer_application::lists::account_transport::AuthFailureCode::ProviderNotConfigured,
+        ));
         assert_eq!(graphql_error_code(&refused), Some("VALIDATION_ERROR"));
         assert_eq!(
             graphql_error_extension_string(&refused, "reason"),
@@ -2097,7 +2130,7 @@ mod tests {
     #[test]
     fn a_search_no_indexer_answered_names_its_reason_and_delay() {
         let error = to_gql_error(AppError::temporary_unavailable_reason(
-            scryer_application::IndexerSearchFailureReason::Deferred.as_str(),
+            scryer_application::IndexerSearchFailureReason::Deferred,
             "all attempted indexer strategies failed",
             Some(std::time::Duration::from_secs(90)),
         ));
@@ -2157,7 +2190,10 @@ mod tests {
         ));
 
         assert_eq!(error.message, INTERNAL_SERVER_ERROR_MESSAGE);
-        assert_eq!(graphql_error_code(&error), Some(INTERNAL_ERROR_CODE));
+        assert_eq!(
+            graphql_error_code(&error),
+            Some(GraphqlErrorCode::InternalError.code())
+        );
         assert!(
             graphql_error_extension_string(&error, "errorId")
                 .is_some_and(|value| !value.is_empty())
@@ -2168,13 +2204,17 @@ mod tests {
 
     #[test]
     fn repository_reason_preserves_internal_error_masking() {
-        let reason = scryer_application::title_delete::CATALOG_CLEANUP_FAILED;
+        let reason =
+            scryer_application::title_delete::TitleDeleteReason::CatalogCleanupFailed.code();
         let error = to_gql_error(AppError::RepositoryFailed {
             message: "database connection failed at private path".into(),
             reason,
         });
         assert_eq!(error.message, INTERNAL_SERVER_ERROR_MESSAGE);
-        assert_eq!(graphql_error_code(&error), Some(INTERNAL_ERROR_CODE));
+        assert_eq!(
+            graphql_error_code(&error),
+            Some(GraphqlErrorCode::InternalError.code())
+        );
         assert_eq!(
             graphql_error_extension_string(&error, "reason"),
             Some(reason)
@@ -2195,7 +2235,10 @@ mod tests {
             )],
         });
         assert_eq!(error.message, INTERNAL_SERVER_ERROR_MESSAGE);
-        assert_eq!(graphql_error_code(&error), Some(INTERNAL_ERROR_CODE));
+        assert_eq!(
+            graphql_error_code(&error),
+            Some(GraphqlErrorCode::InternalError.code())
+        );
         assert_eq!(
             graphql_error_extension_string(&error, "reason"),
             Some(reason)
@@ -2232,7 +2275,10 @@ mod tests {
         );
 
         assert_eq!(error.message, INTERNAL_SERVER_ERROR_MESSAGE);
-        assert_eq!(graphql_error_code(&error), Some(INTERNAL_ERROR_CODE));
+        assert_eq!(
+            graphql_error_code(&error),
+            Some(GraphqlErrorCode::InternalError.code())
+        );
         assert!(
             graphql_error_extension_string(&error, "errorId")
                 .is_some_and(|value| !value.is_empty())
@@ -2248,7 +2294,7 @@ mod tests {
         assert_eq!(error.message, AUTHENTICATION_REQUIRED_MESSAGE);
         assert_eq!(
             graphql_error_code(&error),
-            Some(AUTHENTICATION_REQUIRED_CODE)
+            Some(GraphqlErrorCode::AuthenticationRequired.code())
         );
     }
 }

@@ -85,7 +85,7 @@ pub fn checked_threads(input: ExecutorThreadsInput) -> AppResult<ExecutorThreads
             .map(ExecutorThreads::Count)
             .ok_or_else(|| {
                 AppError::validation_refused_with_facts(
-                    refusal::ThreadsReason::OutOfBounds.code(),
+                    refusal::ThreadsReason::OutOfBounds,
                     format!("A thread count is from 1 to {MAX_CPU_THREADS}."),
                     vec![RefusalFact::new(
                         refusal::MAX_THREADS_FACT,
@@ -94,11 +94,11 @@ pub fn checked_threads(input: ExecutorThreadsInput) -> AppResult<ExecutorThreads
                 )
             }),
         (true, Some(_)) => Err(AppError::validation_refused(
-            refusal::ThreadsReason::CountMismatch.code(),
+            refusal::ThreadsReason::CountMismatch,
             "The automatic thread setting takes no count.",
         )),
         (false, None) => Err(AppError::validation_refused(
-            refusal::ThreadsReason::CountMismatch.code(),
+            refusal::ThreadsReason::CountMismatch,
             "A thread count needs a number of threads.",
         )),
     }

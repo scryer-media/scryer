@@ -223,7 +223,10 @@ async fn a_rename_into_a_folder_the_title_cannot_own_moves_nothing() {
 
     assert_eq!(
         error.validation_reason(),
-        Some(crate::error_reasons::folder_ownership::FOLDER_ALREADY_OWNED_TITLE)
+        Some(
+            crate::error_reasons::folder_ownership::FolderOwnershipReason::FolderAlreadyOwnedTitle
+                .code()
+        )
     );
     assert_eq!(
         std::fs::read(&fixture.old_file).unwrap(),

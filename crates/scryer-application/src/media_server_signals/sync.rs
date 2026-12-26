@@ -258,7 +258,10 @@ struct ParticipantOutcome {
 
 /// A failure of Scryer's own store, as a sweep failure.
 fn store_failure(context: &str, error: impl std::fmt::Display) -> SignalReadFailure {
-    SignalReadFailure::new(reasons::STORE_FAILED, format!("{context}: {error}"))
+    SignalReadFailure::new(
+        reasons::WatchSyncReason::StoreFailed,
+        format!("{context}: {error}"),
+    )
 }
 
 impl AppUseCase {
@@ -429,7 +432,7 @@ impl AppUseCase {
 
         if !connection.api_key_present() {
             outcome.record_error(SignalReadFailure::new(
-                reasons::CREDENTIAL_MISSING,
+                reasons::WatchSyncReason::CredentialMissing,
                 "no credential stored",
             ));
             return outcome;
@@ -437,7 +440,7 @@ impl AppUseCase {
 
         let Some(account_provider) = connection.provider.external_account_provider() else {
             outcome.record_error(SignalReadFailure::new(
-                reasons::PROVIDER_UNSUPPORTED,
+                reasons::WatchSyncReason::ProviderUnsupported,
                 "provider has no linked-account identity",
             ));
             return outcome;
@@ -493,7 +496,7 @@ impl AppUseCase {
                 outcome.participants_failed += identities.len();
                 warn!(
                     connection_id = connection.id.as_str(),
-                    reason = failure.reason,
+                    reason = failure.reason.code(),
                     error = %failure,
                     "media-server connection could not be opened for a signal sync; stored signals are unchanged"
                 );
@@ -531,7 +534,7 @@ impl AppUseCase {
                     outcome.unmapped += read.unmapped;
                     if read.incomplete {
                         outcome.record_error(SignalReadFailure::new(
-                            reasons::UNMAPPED_PLAYED_MOVIES,
+                            reasons::WatchSyncReason::UnmappedPlayedMovies,
                             "played movies could not be matched to a Scryer title; watch history is incomplete",
                         ));
                     }
@@ -543,7 +546,7 @@ impl AppUseCase {
                     // watching everything.
                     warn!(
                         connection_id = connection.id.as_str(),
-                        reason = failure.reason,
+                        reason = failure.reason.code(),
                         error = %failure,
                         "media-server signal sync failed for one participant; their stored signals are unchanged"
                     );
@@ -601,12 +604,12 @@ impl AppUseCase {
             Err(failure) => {
                 warn!(
                     connection_id = connection.id.as_str(),
-                    reason = failure.reason,
+                    reason = failure.reason.code(),
                     error = %failure,
                     "media-server favourites read failed; the favourite facts are unknown until one succeeds"
                 );
                 return store
-                    .clear_audience_favorite_reads(&connection.id, failure.reason)
+                    .clear_audience_favorite_reads(&connection.id, failure.reason.code())
                     .await
                     .err()
                     .map(|error| {
@@ -624,7 +627,10 @@ impl AppUseCase {
             Ok(accounts) => accounts,
             Err(error) => {
                 return store
-                    .clear_audience_favorite_reads(&connection.id, reasons::STORE_FAILED)
+                    .clear_audience_favorite_reads(
+                        &connection.id,
+                        reasons::WatchSyncReason::StoreFailed.code(),
+                    )
                     .await
                     .err()
                     .or(Some(error))
@@ -672,7 +678,7 @@ impl AppUseCase {
                 Err(failure) => {
                     warn!(
                         connection_id = connection.id.as_str(),
-                        reason = failure.reason,
+                        reason = failure.reason.code(),
                         error = %failure,
                         "one account's favourites could not be read; that account's favourites are unknown"
                     );
@@ -706,7 +712,11 @@ impl AppUseCase {
                 continue;
             };
             if unplaced {
-                *reason = Some(reasons::UNPLACED_FAVORITES.to_string());
+                *reason = Some(
+                    reasons::WatchSyncReason::UnplacedFavorites
+                        .code()
+                        .to_string(),
+                );
             }
             favorites.push(AudienceFavorite {
                 connection_id: connection.id.clone(),
@@ -754,7 +764,7 @@ impl AppUseCase {
         };
         warn!(
             connection_id = connection.id.as_str(),
-            reason = failure.reason,
+            reason = failure.reason.code(),
             error = %failure,
             "media-server audience read failed; the anonymous watch facts are unknown until one succeeds"
         );
@@ -821,7 +831,7 @@ impl AppUseCase {
         }
         if incomplete {
             return Err(SignalReadFailure::new(
-                reasons::UNMAPPED_PLAYED_MOVIES,
+                reasons::WatchSyncReason::UnmappedPlayedMovies,
                 "played movies could not be matched to a Scryer title; the audience is incomplete",
             ));
         }

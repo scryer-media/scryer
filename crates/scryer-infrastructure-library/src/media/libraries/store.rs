@@ -225,7 +225,7 @@ impl LibraryRepository for LibraryStore {
         let path = path.trim().to_string();
         if path.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::MEDIA_LIBRARY_ROOT_PATH_EMPTY,
+                crate::error_reasons::LibraryStoreReason::RootPathEmpty,
                 "a library root path cannot be empty".to_string(),
             ));
         }
@@ -468,7 +468,7 @@ async fn update_library_tx(
         .await?;
     if rows == 0 {
         return Err(AppError::not_found_reason(
-            crate::error_reasons::MEDIA_LIBRARY_NOT_FOUND,
+            crate::error_reasons::LibraryStoreReason::NotFound,
             format!("library {library_id}"),
         ));
     }
@@ -509,7 +509,7 @@ async fn set_root_path_tx(tx: &mut SqlTx<'_>, root_id: &str, path: String) -> Ap
     .transpose()?
     .ok_or_else(|| {
         AppError::not_found_reason(
-            crate::error_reasons::MEDIA_LIBRARY_ROOT_NOT_FOUND,
+            crate::error_reasons::LibraryStoreReason::RootNotFound,
             format!("library root {root_id}"),
         )
     })?;
@@ -532,7 +532,7 @@ async fn set_root_path_tx(tx: &mut SqlTx<'_>, root_id: &str, path: String) -> Ap
     .transpose()?;
     if let Some(conflicting) = conflicting {
         return Err(AppError::validation_refused(
-            crate::error_reasons::MEDIA_LIBRARY_ROOT_ALREADY_CONFIGURED,
+            crate::error_reasons::LibraryStoreReason::RootAlreadyConfigured,
             format!("library root '{path}' is already configured as root {conflicting}"),
         ));
     }
@@ -584,7 +584,7 @@ fn reject_stored_roots_without_ids(
         }
         if existing_root_ids.contains_key(&normalize_library_root_path(&root.path)) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::MEDIA_LIBRARY_ROOT_ID_REQUIRED,
+                crate::error_reasons::LibraryStoreReason::RootIdRequired,
                 format!(
                     "library root '{}' is already configured; send its id to keep it",
                     root.path
@@ -603,7 +603,7 @@ fn reject_duplicate_root_ids(roots: &[LibraryRootDraft]) -> AppResult<()> {
     for id in roots.iter().filter_map(|root| root.id.as_deref()) {
         if !seen.insert(id) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::MEDIA_LIBRARY_ROOT_ID_DUPLICATED,
+                crate::error_reasons::LibraryStoreReason::RootIdDuplicated,
                 format!("library root id '{id}' is listed more than once"),
             ));
         }
@@ -677,7 +677,7 @@ async fn reject_referenced_root_removals_tx(
         .unwrap_or(0);
         if referenced_count > 0 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::MEDIA_LIBRARY_ROOT_REFERENCED,
+                crate::error_reasons::LibraryStoreReason::RootReferenced,
                 "library root cannot be removed while titles reference it",
             ));
         }
@@ -762,7 +762,7 @@ fn row_to_library(row: &SqlRow, id: String, facet: MediaFacet) -> AppResult<Libr
 /// and the transaction rolls back.
 fn library_not_found(library_id: &str) -> AppError {
     AppError::not_found_reason(
-        crate::error_reasons::MEDIA_LIBRARY_NOT_FOUND,
+        crate::error_reasons::LibraryStoreReason::NotFound,
         format!("library {library_id}"),
     )
 }
@@ -1000,7 +1000,7 @@ mod tests {
             .expect_err("a stored root resubmitted by path alone must be refused");
         assert_eq!(
             refused.validation_reason(),
-            Some(crate::error_reasons::MEDIA_LIBRARY_ROOT_ID_REQUIRED)
+            Some(crate::error_reasons::LibraryStoreReason::RootIdRequired.code())
         );
 
         // The update path deletes and reinserts every root row, so this is where
@@ -1162,7 +1162,7 @@ mod tests {
             .expect_err("one root id twice must be refused");
         assert_eq!(
             refused.validation_reason(),
-            Some(crate::error_reasons::MEDIA_LIBRARY_ROOT_ID_DUPLICATED)
+            Some(crate::error_reasons::LibraryStoreReason::RootIdDuplicated.code())
         );
 
         let after = store

@@ -6,7 +6,8 @@ use chrono::Utc;
 use reqwest::StatusCode;
 use reqwest::header::{HeaderMap, HeaderValue};
 use scryer_application::{
-    DownloadClient, DownloadClientAddRequest, DownloadSourceKind, http_release_refusal,
+    DownloadClient, DownloadClientAddRequest, DownloadSourceKind,
+    http_release_refusal::HttpReleaseRefusal,
 };
 use scryer_domain::{DownloadClientConfig, MediaFacet, Title};
 use scryer_plugin_sdk::{
@@ -376,7 +377,7 @@ fn http_queue_errors_keep_codes_and_explanations_separate() {
     for code in [
         None,
         Some("HTTP_FUTURE_CONDITION"),
-        Some(http_release_refusal::UNKNOWN_CONTAINER),
+        Some(HttpReleaseRefusal::UnknownContainer.code()),
     ] {
         let mut job = seeded_job(Path::new("/synthetic"), "https://media.invalid/a.mp4", 0);
         job.state = HttpJobState::Failed;
@@ -568,7 +569,7 @@ fn separate_tracks_and_page_only_releases_are_refused() {
     let error = plan_download(&source(vec![video, audio]), Path::new("/srv/dl")).unwrap_err();
     assert_eq!(
         error.validation_reason(),
-        Some(http_release_refusal::SEPARATE_TRACKS),
+        Some(HttpReleaseRefusal::SeparateTracks.code()),
         "{error}"
     );
 
@@ -577,13 +578,13 @@ fn separate_tracks_and_page_only_releases_are_refused() {
     let error = plan_download(&source(vec![page]), Path::new("/srv/dl")).unwrap_err();
     assert_eq!(
         error.validation_reason(),
-        Some(http_release_refusal::UNSUPPORTED_TRANSPORT),
+        Some(HttpReleaseRefusal::UnsupportedTransport.code()),
         "{error}"
     );
     let error = plan_download(&source(Vec::new()), Path::new("/srv/dl")).unwrap_err();
     assert_eq!(
         error.validation_reason(),
-        Some(http_release_refusal::UNSUPPORTED_TRANSPORT),
+        Some(HttpReleaseRefusal::UnsupportedTransport.code()),
         "{error}"
     );
 }
@@ -1038,7 +1039,7 @@ async fn a_provider_page_only_release_is_refused_and_nothing_is_queued() {
         .unwrap_err();
     assert_eq!(
         error.validation_reason(),
-        Some(http_release_refusal::UNSUPPORTED_TRANSPORT),
+        Some(HttpReleaseRefusal::UnsupportedTransport.code()),
         "{error}"
     );
     assert!(client.list_queue().await.unwrap().is_empty());
@@ -2883,10 +2884,7 @@ async fn publishing_never_replaces_a_file_already_under_the_final_name() {
     let refused = super::transfer::publish_part(&part, &final_path).await;
     assert_matches!(
         refused,
-        Err(TransferError::Refused(
-            http_release_refusal::DESTINATION_EXISTS,
-            _
-        )),
+        Err(TransferError::Refused(reason, _)) if reason == HttpReleaseRefusal::DestinationExists.into(),
         "{refused:?}"
     );
     assert_eq!(std::fs::read(&final_path).unwrap(), b"someone else's file");
@@ -2902,10 +2900,7 @@ async fn publishing_never_replaces_a_file_already_under_the_final_name() {
     let result = transfer_once(&checkpoint, &mut file, None, &cancel).await;
     assert_matches!(
         result,
-        Err(TransferError::Refused(
-            http_release_refusal::RECOVERY_UNVERIFIED,
-            _
-        )),
+        Err(TransferError::Refused(reason, _)) if reason == HttpReleaseRefusal::RecoveryUnverified.into(),
         "{result:?}"
     );
     assert!(!file.complete);
@@ -3064,7 +3059,7 @@ fn a_selection_without_media_or_required_subtitles_is_refused_by_code() {
     let error = plan_download(&source(vec![thumbnail]), Path::new("/srv/dl")).unwrap_err();
     assert_eq!(
         error.validation_reason(),
-        Some(http_release_refusal::NO_MEDIA_RESOURCE),
+        Some(HttpReleaseRefusal::NoMediaResource.code()),
         "{error}"
     );
 
@@ -3074,7 +3069,7 @@ fn a_selection_without_media_or_required_subtitles_is_refused_by_code() {
     let error = plan_download(&wanting, Path::new("/srv/dl")).unwrap_err();
     assert_eq!(
         error.validation_reason(),
-        Some(http_release_refusal::NO_SUBTITLE_RESOURCE),
+        Some(HttpReleaseRefusal::NoSubtitleResource.code()),
         "{error}"
     );
 }
@@ -3220,7 +3215,7 @@ fn http_audio_mismatch_is_neither_primary_nor_fallback() {
         plan_download(&input, Path::new("/synthetic"))
             .unwrap_err()
             .validation_reason(),
-        Some(http_release_refusal::NO_AUDIO_RESOURCE)
+        Some(HttpReleaseRefusal::NoAudioResource.code())
     );
 }
 
@@ -3249,7 +3244,7 @@ async fn http_recovery_refuses_same_size_replacement_and_legacy_final_only() {
             .unwrap_err();
         assert_eq!(
             error.reason(),
-            Some(http_release_refusal::RECOVERY_UNVERIFIED)
+            Some(HttpReleaseRefusal::RecoveryUnverified.into())
         );
         assert_eq!(std::fs::read(&recorded.final_path).unwrap(), replacement);
         recorded.publication = None;
@@ -3259,7 +3254,7 @@ async fn http_recovery_refuses_same_size_replacement_and_legacy_final_only() {
             .unwrap_err();
         assert_eq!(
             error.reason(),
-            Some(http_release_refusal::RECOVERY_UNVERIFIED)
+            Some(HttpReleaseRefusal::RecoveryUnverified.into())
         );
         assert_eq!(server.received_requests().await.unwrap().len(), 1);
     })
@@ -3381,14 +3376,14 @@ async fn http_unknown_container_preserves_payload_and_reports_reason() {
         assert_eq!(done.state, HttpJobState::Failed);
         assert_eq!(
             done.error_reason.as_deref(),
-            Some(http_release_refusal::UNKNOWN_CONTAINER)
+            Some(HttpReleaseRefusal::UnknownContainer.code())
         );
         assert!(!done.files[0].final_path.exists());
         assert_eq!(std::fs::read(done.files[0].part_path()).unwrap(), BODY);
         let item = job_to_queue_item(&done, None);
         assert_eq!(
             item.attention_reason_code.as_deref(),
-            Some(http_release_refusal::UNKNOWN_CONTAINER)
+            Some(HttpReleaseRefusal::UnknownContainer.code())
         );
         assert_eq!(item.attention_reason, done.error);
         assert_eq!(item.tracked_status_messages, vec![done.error.unwrap()]);
@@ -3422,7 +3417,7 @@ async fn http_legacy_renamed_partial_is_recovered_without_refetch() {
             .unwrap_err();
         assert_eq!(
             error.reason(),
-            Some(http_release_refusal::RECOVERY_UNVERIFIED)
+            Some(HttpReleaseRefusal::RecoveryUnverified.into())
         );
         assert_eq!(std::fs::read(&ambiguous).unwrap(), b"unrelated partial");
         assert_eq!(std::fs::read(&original).unwrap(), BODY);
@@ -3456,7 +3451,7 @@ async fn http_publication_failure_preserves_partial() {
             .unwrap_err();
         assert_eq!(
             error.reason(),
-            Some(http_release_refusal::PUBLICATION_FAILED)
+            Some(HttpReleaseRefusal::PublicationFailed.into())
         );
         assert_eq!(std::fs::read(&partial).unwrap(), BODY);
         assert!(!missing_parent.exists());
@@ -3537,7 +3532,7 @@ async fn http_auth_refusal_is_coded_before_queueing() {
             .unwrap_err();
         assert_eq!(
             error.validation_reason(),
-            Some(http_release_refusal::UNSUPPORTED_AUTH)
+            Some(HttpReleaseRefusal::UnsupportedAuth.code())
         );
         assert!(
             client
@@ -3614,7 +3609,7 @@ async fn http_interrupted_extension_checkpoint_keeps_actual_partial_path() {
             .unwrap_err();
         assert_eq!(
             error.reason(),
-            Some(http_release_refusal::RECOVERY_UNVERIFIED)
+            Some(HttpReleaseRefusal::RecoveryUnverified.into())
         );
         assert_eq!(std::fs::read(&old_part).unwrap(), replacement);
         assert!(!recovered.final_path.exists());
@@ -3643,7 +3638,7 @@ async fn native_http_auth_ref_refusal_has_a_stable_reason_and_redacts_credential
         .unwrap_err();
     assert_eq!(
         error.validation_reason(),
-        Some(scryer_application::http_release_refusal::UNSUPPORTED_AUTH)
+        Some(HttpReleaseRefusal::UnsupportedAuth.code())
     );
     assert!(
         !error

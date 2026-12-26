@@ -79,7 +79,7 @@ impl ScriptedIndexerClient {
         };
         if let Some(delay) = self.deferrals.lock().await.get(&indexer_id).copied() {
             return Err(AppError::temporary_unavailable_reason(
-                crate::IndexerSearchFailureReason::Deferred.as_str(),
+                crate::IndexerSearchFailureReason::Deferred,
                 "synthetic deferral",
                 Some(delay),
             ));
@@ -1782,7 +1782,7 @@ async fn a_token_is_issued_for_a_release_still_held_by_the_search() {
         .expect_err("a token for another quality profile is refused");
     assert_eq!(
         error.validation_reason(),
-        Some(crate::error_reasons::profile_slots::UNKNOWN_KEY),
+        Some(crate::error_reasons::profile_slots::ProfileSlotsReason::UnknownKey.code()),
         "{error:?}"
     );
 

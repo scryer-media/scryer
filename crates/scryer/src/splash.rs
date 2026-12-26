@@ -185,29 +185,28 @@ pub(crate) async fn splash_fallback_handler(
     let control_route = (request.uri().path() == "/graphql"
         && request.method() == axum::http::Method::POST)
         || request.uri().path() == "/authless-client";
-    let _admission =
-        if !control_route && matches!(status, BootstrapStatus::Ready(_)) {
-            match state.restore.admit_request().await {
-                Ok(guard) => Some(guard),
-                Err(_) => {
-                    if request.method() == axum::http::Method::GET
-                        && request
-                            .headers()
-                            .get(header::ACCEPT)
-                            .and_then(|value| value.to_str().ok())
-                            .is_some_and(|value| value.contains("text/html"))
-                    {
-                        return Html(restoring_html()).into_response();
-                    }
-                    return (StatusCode::SERVICE_UNAVAILABLE, Json(serde_json::json!({
-                    "reason": scryer_application::restore_refusal::RESTORE_MAINTENANCE_ACTIVE,
+    let _admission = if !control_route && matches!(status, BootstrapStatus::Ready(_)) {
+        match state.restore.admit_request().await {
+            Ok(guard) => Some(guard),
+            Err(_) => {
+                if request.method() == axum::http::Method::GET
+                    && request
+                        .headers()
+                        .get(header::ACCEPT)
+                        .and_then(|value| value.to_str().ok())
+                        .is_some_and(|value| value.contains("text/html"))
+                {
+                    return Html(restoring_html()).into_response();
+                }
+                return (StatusCode::SERVICE_UNAVAILABLE, Json(serde_json::json!({
+                    "reason": scryer_application::restore_refusal::RestoreRefusal::MaintenanceActive.code(),
                     "ready": false
                 }))).into_response();
-                }
             }
-        } else {
-            None
-        };
+        }
+    } else {
+        None
+    };
     if state.restore.blocks_application() && !matches!(status, BootstrapStatus::Ready(_)) {
         if request.method() == axum::http::Method::GET
             && request
@@ -221,7 +220,7 @@ pub(crate) async fn splash_fallback_handler(
         return (
             StatusCode::SERVICE_UNAVAILABLE,
             Json(serde_json::json!({
-                "reason": scryer_application::restore_refusal::RESTORE_MAINTENANCE_ACTIVE,
+                "reason": scryer_application::restore_refusal::RestoreRefusal::MaintenanceActive.code(),
                 "ready": false
             })),
         )

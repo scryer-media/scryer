@@ -562,7 +562,10 @@ fn transient_poll_status(error: &AppError) -> Option<ListAccountPollStatus> {
         // This instance's own enrollment with the relay is in flux; the
         // provider has said nothing about the link.
         AuthFailureClass::Final
-            if matches!(code, "instance_auth_unavailable" | "instance_auth_required") =>
+            if matches!(
+                code,
+                AuthFailureCode::InstanceAuthUnavailable | AuthFailureCode::InstanceAuthRequired
+            ) =>
         {
             Some(ListAccountPollStatus::Unavailable)
         }
@@ -1046,7 +1049,9 @@ impl AppUseCase {
                 sessions.remove(&id);
                 // The provider refused the first call made with the member's
                 // own key, so the key is what it refused.
-                if with_member_key && auth_failure_code(&error) == Some(PROVIDER_REJECTED) {
+                if with_member_key
+                    && auth_failure_code(&error) == Some(AuthFailureCode::ProviderRejected)
+                {
                     return Err(key_rejected());
                 }
                 return Err(error);
@@ -1621,17 +1626,17 @@ impl AppUseCase {
         if code.is_none_or(|code| {
             matches!(
                 code,
-                "busy"
-                    | "transport_unavailable"
-                    | "instance_auth_unavailable"
-                    | "instance_auth_required"
-                    | "relay_unavailable"
+                AuthFailureCode::Busy
+                    | AuthFailureCode::TransportUnavailable
+                    | AuthFailureCode::InstanceAuthUnavailable
+                    | AuthFailureCode::InstanceAuthRequired
+                    | AuthFailureCode::RelayUnavailable
             )
         }) {
             let backoff = runtime.pause_refresh(&account.id, now);
             return Err(refresh_pending(Some(backoff), now));
         }
-        let rate_limited = code == Some(RATE_LIMITED);
+        let rate_limited = code == Some(AuthFailureCode::RateLimited);
         let retry_after = match &error {
             AppError::TemporaryUnavailable { retry_after, .. } if rate_limited => *retry_after,
             _ => None,

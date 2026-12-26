@@ -2645,7 +2645,7 @@ impl AppUseCase {
                 .results_for_profile(profile_slot)
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::profile_slots::UNKNOWN_KEY,
+                        crate::error_reasons::profile_slots::ProfileSlotsReason::UnknownKey,
                         "This search did not look for that quality profile of the title.",
                     )
                 })?
@@ -2755,7 +2755,7 @@ fn prefix_app_error(error: AppError, release_title: &str) -> AppError {
     if error.validation_reason().is_none() && error.reason().is_some() {
         return error;
     }
-    let reason = error.validation_reason();
+    let reason = crate::reason_codes::CarriedReason::of_validation(&error);
     let rendered = error.to_string();
     let detail = rendered.trim_prefix("validation: ");
     let message = format!("{release_title}: {detail}");

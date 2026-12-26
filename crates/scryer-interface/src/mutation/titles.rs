@@ -218,7 +218,7 @@ impl TitleMutations {
                 .map_err(to_gql_error)?
                 .ok_or_else(|| {
                     to_gql_error(AppError::not_found_reason(
-                        scryer_interface_core::refusal::TITLE_NOT_FOUND,
+                        scryer_interface_core::refusal::InterfaceReason::TitleNotFound,
                         format!("title {title_id}"),
                     ))
                 })?;

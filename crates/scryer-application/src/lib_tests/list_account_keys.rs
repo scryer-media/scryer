@@ -200,7 +200,7 @@ impl ListAccountAuthGateway for KeyAuth {
         let token = input.app.and_then(|app| app.access_token);
         self.start_apps.lock().unwrap().push(token.clone());
         if self.accepted_app.is_some() && token.as_deref() != self.accepted_app {
-            return Err(auth_failure(PROVIDER_REJECTED));
+            return Err(auth_failure(AuthFailureCode::ProviderRejected));
         }
         Ok(ListAccountStartResponse {
             authorize_url: "https://provider.invalid/approve".into(),
@@ -223,7 +223,7 @@ impl ListAccountAuthGateway for KeyAuth {
         }))
     }
     async fn complete(&self, _: ListAccountCompleteRequest) -> AppResult<ListAccountCredential> {
-        Err(auth_failure("unsupported_exchange"))
+        Err(auth_failure(AuthFailureCode::UnsupportedExchange))
     }
     async fn renew(
         &self,
@@ -231,7 +231,7 @@ impl ListAccountAuthGateway for KeyAuth {
         _: &ListAccountCredential,
         _: Option<&ListProviderAppConfig>,
     ) -> AppResult<ListAccountCredential> {
-        Err(auth_failure("unsupported_exchange"))
+        Err(auth_failure(AuthFailureCode::UnsupportedExchange))
     }
     async fn revoke(
         &self,

@@ -633,7 +633,7 @@ impl SettingsRepository for SettingsStore {
         let key_name = key_name.trim();
         if scope.is_empty() || key_name.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::CONFIGURATION_SETTING_READ_IDENTITY_REQUIRED,
+                crate::error_reasons::SettingReason::ReadIdentityRequired,
                 "scope and key_name are required to read a setting".to_string(),
             ));
         }
@@ -1044,7 +1044,7 @@ async fn get_setting_with_defaults_exec(
     let key_name = key_name.trim().to_string();
     if scope.is_empty() || key_name.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::CONFIGURATION_SETTING_READ_IDENTITY_REQUIRED,
+            crate::error_reasons::SettingReason::ReadIdentityRequired,
             "scope and key_name are required to read a setting".to_string(),
         ));
     }
@@ -1078,7 +1078,7 @@ async fn get_setting_explicit_exec(
     let key_name = key_name.trim().to_string();
     if scope.is_empty() || key_name.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::CONFIGURATION_SETTING_READ_IDENTITY_REQUIRED,
+            crate::error_reasons::SettingReason::ReadIdentityRequired,
             "scope and key_name are required to read a setting".to_string(),
         ));
     }
@@ -1183,7 +1183,7 @@ async fn upsert_setting_definition_tx(
 ) -> AppResult<()> {
     if definition.key_name.trim() == scryer_application::initial_auth::SETTING_KEY {
         return Err(AppError::validation_refused(
-            scryer_application::initial_auth::refusal::MODE_CONFLICT,
+            scryer_application::initial_auth::refusal::InitialAuthRefusal::ModeConflict,
             "initial authentication state is managed by setup",
         ));
     }
@@ -1247,13 +1247,13 @@ async fn upsert_setting_value_tx(
     let key_name = key_name.trim().to_string();
     if key_name == scryer_application::initial_auth::SETTING_KEY {
         return Err(AppError::validation_refused(
-            scryer_application::initial_auth::refusal::MODE_CONFLICT,
+            scryer_application::initial_auth::refusal::InitialAuthRefusal::ModeConflict,
             "initial authentication state is managed by setup",
         ));
     }
     if scope.is_empty() || key_name.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::CONFIGURATION_SETTING_UPDATE_IDENTITY_REQUIRED,
+            crate::error_reasons::SettingReason::UpdateIdentityRequired,
             "scope and key_name are required to update a setting".to_string(),
         ));
     }
@@ -1262,7 +1262,7 @@ async fn upsert_setting_value_tx(
         .await?
         .ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::CONFIGURATION_UNKNOWN_SETTING_KEY,
+                crate::error_reasons::SettingReason::UnknownSettingKey,
                 format!("unknown setting key: {}.{}", scope, key_name),
             )
         })?;
@@ -1270,7 +1270,7 @@ async fn upsert_setting_value_tx(
     let value_json = value_json.trim();
     if value_json.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::CONFIGURATION_SETTING_VALUE_EMPTY,
+            crate::error_reasons::SettingReason::ValueEmpty,
             "setting value cannot be empty".to_string(),
         ));
     }
@@ -1293,7 +1293,7 @@ async fn upsert_setting_value_tx(
         }
         let installation_id = scope_id.as_ref().ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::CONFIGURATION_PLUGIN_SETTINGS_PLUGIN_REQUIRED,
+                crate::error_reasons::PluginSettingsReason::SettingsPluginRequired,
                 "plugin settings require an installed plugin",
             )
         })?;
@@ -1308,7 +1308,7 @@ async fn upsert_setting_value_tx(
             == 0
         {
             return Err(AppError::not_found_reason(
-                crate::error_reasons::CONFIGURATION_PLUGIN_NOT_INSTALLED,
+                crate::error_reasons::PluginSettingsReason::NotInstalled,
                 "plugin is no longer installed",
             ));
         }
@@ -1394,13 +1394,13 @@ async fn delete_setting_value_tx(
     let key_name = key_name.trim().to_string();
     if key_name == scryer_application::initial_auth::SETTING_KEY {
         return Err(AppError::validation_refused(
-            scryer_application::initial_auth::refusal::MODE_CONFLICT,
+            scryer_application::initial_auth::refusal::InitialAuthRefusal::ModeConflict,
             "initial authentication state is managed by setup",
         ));
     }
     if scope.is_empty() || key_name.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::CONFIGURATION_SETTING_DELETE_IDENTITY_REQUIRED,
+            crate::error_reasons::SettingReason::DeleteIdentityRequired,
             "scope and key_name are required to delete a setting override".to_string(),
         ));
     }
@@ -1409,7 +1409,7 @@ async fn delete_setting_value_tx(
         .await?
         .ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::CONFIGURATION_UNKNOWN_SETTING_KEY,
+            crate::error_reasons::SettingReason::UnknownSettingKey,
             format!("unknown setting key: {}.{}", scope, key_name),
         )
     })?;
@@ -1460,7 +1460,7 @@ async fn setting_definition_meta_tx(
         categories.sort();
         categories.dedup();
         return Err(AppError::validation_refused(
-            crate::error_reasons::CONFIGURATION_SETTING_KEY_AMBIGUOUS,
+            crate::error_reasons::SettingReason::KeyAmbiguous,
             format!(
                 "ambiguous setting key {}.{} found in categories: {}",
                 scope,

@@ -798,7 +798,7 @@ impl IndexerPluginProvider for WasmIndexerPluginProvider {
             .map(|_| ())
             .map_err(|error| {
                 AppError::validation_refused(
-                    crate::error_reasons::PLUGIN_NEWZNAB_PROFILE_INVALID,
+                    crate::error_reasons::PluginHostReason::NewznabProfileInvalid,
                     error.to_string(),
                 )
             })
@@ -3223,7 +3223,7 @@ impl WasmArchiveExtractorPluginProvider {
         let selected = eligible.next();
         if eligible.next().is_some() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::PLUGIN_ARCHIVE_EXTRACTOR_CONFLICT,
+                crate::error_reasons::PluginHostReason::ArchiveExtractorConflict,
                 "Multiple enabled archive extraction plugins support this format. Disable one in Settings → Plugins.",
             ));
         }
@@ -3772,7 +3772,7 @@ impl From<PluginLoadError> for AppError {
     fn from(error: PluginLoadError) -> Self {
         match error {
             PluginLoadError::HeldPayload(refusal) => {
-                Self::validation_refused(refusal.reason(), refusal.to_string())
+                Self::validation_refused(refusal, refusal.to_string())
             }
             PluginLoadError::Artifact(detail) => Self::Validation(detail),
         }
@@ -3950,7 +3950,7 @@ impl PluginDescriptorLoader for WasmPluginDescriptorLoader {
             != serde_json::to_value(&descriptor).ok()
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::PLUGIN_COMPONENT_DESCRIPTOR_MISMATCH,
+                crate::error_reasons::PluginHostReason::ComponentDescriptorMismatch,
                 "Initialized component descriptor differs from embedded metadata",
             ));
         }

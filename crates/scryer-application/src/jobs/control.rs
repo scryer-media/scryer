@@ -3,7 +3,6 @@
 //! shared by every user is cancelled by a system-settings manager only.
 
 use super::*;
-use crate::error_reasons::jobs as reasons;
 use std::sync::atomic::Ordering;
 
 impl AppUseCase {
@@ -13,7 +12,7 @@ impl AppUseCase {
         let entry = self.controllable_job_run(actor, run_id).await?;
         if !entry.controls.cancellable {
             return Err(AppError::validation_refused(
-                reasons::RUN_NOT_CANCELLABLE,
+                crate::JobsReason::RunNotCancellable,
                 "this run cannot be cancelled",
             ));
         }
@@ -30,7 +29,7 @@ impl AppUseCase {
                 .await?
         {
             return Err(AppError::unauthorized_reason(
-                reasons::RUN_SHARED_CANCEL_DENIED,
+                crate::JobsReason::RunSharedCancelDenied,
                 "this run is shared by every user, so only a system settings manager may cancel it",
             ));
         }
@@ -72,7 +71,7 @@ impl AppUseCase {
             JobRunStatus::Cancelling => return Err(cancel_requested_refusal()),
             _ => {
                 return Err(AppError::validation_refused(
-                    reasons::RUN_NOT_PAUSED,
+                    crate::JobsReason::RunNotPaused,
                     "this run is not paused",
                 ));
             }
@@ -197,7 +196,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    reasons::RUN_NOT_ACTIVE,
+                    crate::JobsReason::RunNotActive,
                     format!("active job run {run_id}"),
                 )
             })?;
@@ -211,7 +210,7 @@ impl AppUseCase {
                 .await?
         {
             return Err(AppError::unauthorized_reason(
-                reasons::RUN_CONTROL_DENIED,
+                crate::JobsReason::RunControlDenied,
                 "only the run's owner or a system settings manager may control it",
             ));
         }
@@ -229,7 +228,10 @@ impl AppUseCase {
             .get_job_run(run_id)
             .await?
             .ok_or_else(|| {
-                AppError::not_found_reason(reasons::RUN_NOT_ACTIVE, format!("job run {run_id}"))
+                AppError::not_found_reason(
+                    crate::JobsReason::RunNotActive,
+                    format!("job run {run_id}"),
+                )
             })?;
         Ok(JobRun::from_record(&record, None))
     }
@@ -243,7 +245,7 @@ pub(crate) fn cancel_needs_system_settings(job_key: JobKey) -> bool {
 
 fn cancel_requested_refusal() -> AppError {
     AppError::validation_refused(
-        reasons::RUN_CANCEL_REQUESTED,
+        crate::JobsReason::RunCancelRequested,
         "a cancel was already asked for this run",
     )
 }
@@ -252,7 +254,7 @@ fn pause_hooks(entry: &JobRunControlEntry) -> AppResult<std::sync::Arc<dyn JobRu
     match (&entry.hooks, entry.controls.pausable) {
         (Some(hooks), true) => Ok(hooks.clone()),
         _ => Err(AppError::validation_refused(
-            reasons::RUN_NOT_PAUSABLE,
+            crate::JobsReason::RunNotPausable,
             "this run cannot be paused",
         )),
     }

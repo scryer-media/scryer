@@ -209,7 +209,7 @@ impl ProxyConfigRepository for ProxyConfigStore {
                 .await?;
                 if rows == 0 {
                     return Err(AppError::not_found_reason(
-                        crate::error_reasons::ACQUISITION_PROXY_CONFIG_NOT_FOUND,
+                        crate::error_reasons::ProxyReason::ConfigNotFound,
                         format!("proxy config {}", config.id),
                     ));
                 }
@@ -224,7 +224,7 @@ impl ProxyConfigRepository for ProxyConfigStore {
                 .await?
                 .ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::ACQUISITION_PROXY_CONFIG_NOT_FOUND,
+                        crate::error_reasons::ProxyReason::ConfigNotFound,
                         format!("proxy config {}", config.id),
                     )
                 })
@@ -246,7 +246,7 @@ impl ProxyConfigRepository for ProxyConfigStore {
                 .await?;
                 if rows == 0 {
                     return Err(AppError::not_found_reason(
-                        crate::error_reasons::ACQUISITION_PROXY_CONFIG_NOT_FOUND,
+                        crate::error_reasons::ProxyReason::ConfigNotFound,
                         format!("proxy config {id}"),
                     ));
                 }
@@ -282,7 +282,7 @@ impl ProxyConfigRepository for ProxyConfigStore {
         .await?;
         if rows == 0 {
             return Err(AppError::not_found_reason(
-                crate::error_reasons::ACQUISITION_PROXY_CONFIG_NOT_FOUND,
+                crate::error_reasons::ProxyReason::ConfigNotFound,
                 format!("proxy config {id}"),
             ));
         }
@@ -351,7 +351,7 @@ impl ProxyConfigRepository for ProxyConfigStore {
         .await?;
         if rows == 0 {
             return Err(AppError::not_found_reason(
-                crate::error_reasons::ACQUISITION_PROXY_CONFIG_NOT_FOUND,
+                crate::error_reasons::ProxyReason::ConfigNotFound,
                 format!("proxy config {id}"),
             ));
         }

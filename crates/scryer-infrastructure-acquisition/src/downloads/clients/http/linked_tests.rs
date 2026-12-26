@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use scryer_application::{AppError, http_release_refusal};
+use scryer_application::{AppError, http_release_refusal::HttpReleaseRefusal};
 use wiremock::matchers::{header, method, path, query_param};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -285,7 +285,7 @@ fn paths_that_leave_or_blur_the_job_folder_are_refused_by_code() {
         .expect_err(bad);
         assert_eq!(
             error.validation_reason(),
-            Some(http_release_refusal::FILE_PATH_INVALID),
+            Some(HttpReleaseRefusal::FilePathInvalid.code()),
             "{bad:?}: {error}"
         );
     }
@@ -297,7 +297,7 @@ fn paths_that_leave_or_blur_the_job_folder_are_refused_by_code() {
         .expect_err(folder);
         assert_eq!(
             error.validation_reason(),
-            Some(http_release_refusal::FILE_PATH_INVALID),
+            Some(HttpReleaseRefusal::FilePathInvalid.code()),
             "{folder:?}"
         );
     }
@@ -318,7 +318,7 @@ fn paths_that_leave_or_blur_the_job_folder_are_refused_by_code() {
         .expect_err(second);
         assert_eq!(
             error.validation_reason(),
-            Some(http_release_refusal::FILE_PATH_INVALID),
+            Some(HttpReleaseRefusal::FilePathInvalid.code()),
             "{first:?} then {second:?}"
         );
     }
@@ -368,7 +368,7 @@ fn a_job_without_media_too_many_files_or_an_empty_key_is_refused_by_code() {
     .unwrap_err();
     assert_eq!(
         subtitle_only.validation_reason(),
-        Some(http_release_refusal::NO_MEDIA_RESOURCE)
+        Some(HttpReleaseRefusal::NoMediaResource.code())
     );
     let crowded = plan(job_request(
         "Synthetic.Show.S01",
@@ -379,12 +379,12 @@ fn a_job_without_media_too_many_files_or_an_empty_key_is_refused_by_code() {
     .unwrap_err();
     assert_eq!(
         crowded.validation_reason(),
-        Some(http_release_refusal::TOO_MANY_FILES)
+        Some(HttpReleaseRefusal::TooManyFiles.code())
     );
     let keyless = plan(job_request("Synthetic.Show.S01", vec![media("a.mkv", " ")])).unwrap_err();
     assert_eq!(
         keyless.validation_reason(),
-        Some(http_release_refusal::LINK_KEY_INVALID)
+        Some(HttpReleaseRefusal::LinkKeyInvalid.code())
     );
 }
 
@@ -401,7 +401,7 @@ async fn an_engine_without_a_link_source_refuses_linked_jobs_and_queues_nothing(
         .unwrap_err();
     assert_eq!(
         error.validation_reason(),
-        Some(http_release_refusal::LINK_SOURCE_UNAVAILABLE)
+        Some(HttpReleaseRefusal::LinkSourceUnavailable.code())
     );
     assert!(engine.jobs_where(|_| true).await.unwrap().is_empty());
 }
@@ -587,7 +587,7 @@ async fn a_restart_mid_job_resumes_the_unfinished_file_with_a_fresh_link() {
     let links = ScriptedLinks::new(move |request, _| match request.key {
         "item-7/two" => ready(&format!("{uri}/dl/two?token=resume-secret")),
         _ => LinkOutcome::Refused {
-            reason: http_release_refusal::LINK_REFUSED,
+            reason: HttpReleaseRefusal::LinkRefused.into(),
             message: "only the unfinished file should ask for a link".into(),
         },
     });
@@ -687,7 +687,7 @@ async fn links_refused_past_the_bound_fail_the_job_with_a_code() {
     assert_eq!(done.state, HttpJobState::Failed);
     assert_eq!(
         done.error_reason.as_deref(),
-        Some(http_release_refusal::LINK_REFUSED)
+        Some(HttpReleaseRefusal::LinkRefused.code())
     );
     assert_eq!(links.calls().len(), MAX_LINK_REFRESHES as usize + 1);
     assert!(!contains(&recorded_state(dir.path()), "attempt-"));
@@ -735,7 +735,7 @@ async fn a_source_asking_to_wait_is_waited_out_and_asked_again() {
 #[tokio::test]
 async fn a_permanent_refusal_from_the_source_fails_the_job_with_its_reason() {
     let links = ScriptedLinks::new(|_, _| LinkOutcome::Refused {
-        reason: http_release_refusal::REMOVED,
+        reason: HttpReleaseRefusal::Removed.into(),
         message: "the remote item was removed".into(),
     });
     let dir = tempfile::tempdir().unwrap();
@@ -751,7 +751,7 @@ async fn a_permanent_refusal_from_the_source_fails_the_job_with_its_reason() {
     assert_eq!(done.state, HttpJobState::Failed);
     assert_eq!(
         done.error_reason.as_deref(),
-        Some(http_release_refusal::REMOVED)
+        Some(HttpReleaseRefusal::Removed.code())
     );
     assert_eq!(done.error.as_deref(), Some("the remote item was removed"));
     assert_eq!(links.calls().len(), 1);

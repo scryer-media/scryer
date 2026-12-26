@@ -86,7 +86,7 @@ pub(crate) fn listing_input(
         Some(_) => {
             return Err(to_gql_error(
                 scryer_application::AppError::validation_refused(
-                    scryer_interface_core::refusal::INTERFACE_RELEASE_EXTRA_INVALID,
+                    scryer_interface_core::refusal::InterfaceReason::ReleaseExtraInvalid,
                     "listing extra must be a JSON object",
                 ),
             ));

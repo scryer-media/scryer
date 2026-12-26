@@ -100,7 +100,7 @@ impl MediaRequestRepository for MediaRequestStore {
                     .await?
                     .ok_or_else(|| {
                         AppError::not_found_reason(
-                            crate::error_reasons::MEDIA_REQUEST_NOT_FOUND,
+                            crate::error_reasons::MediaRequestReason::NotFound,
                             format!("media request {}", request.id),
                         )
                     })?;
@@ -298,7 +298,7 @@ impl MediaRequestRepository for MediaRequestStore {
                                 .as_ref()
                                 .ok_or_else(|| {
                                     AppError::validation_refused(
-                                        crate::error_reasons::MEDIA_LIST_MOVIE_SELECTION_MISSING,
+                                        crate::error_reasons::ListStoreReason::MovieSelectionMissing,
                                         "list movie selection is missing",
                                     )
                                 })?;
@@ -316,7 +316,7 @@ impl MediaRequestRepository for MediaRequestStore {
                     // with another id must retry under the correct title guard.
                     if created.title.id != title.id {
                         return Err(AppError::validation_refused(
-                            crate::error_reasons::MEDIA_REQUEST_APPROVAL_TITLE_CHANGED,
+                            crate::error_reasons::MediaRequestReason::ApprovalTitleChanged,
                             "request title changed during approval; retry",
                         ));
                     }
@@ -383,7 +383,7 @@ impl MediaRequestRepository for MediaRequestStore {
                     let result = resolve_pending_overlapping_tx(tx, &request, resolution).await?;
                     if result.updated == 0 {
                         return Err(AppError::validation_refused(
-                            crate::error_reasons::MEDIA_REQUEST_NOT_PENDING,
+                            crate::error_reasons::MediaRequestReason::NotPending,
                             "request is no longer pending",
                         ));
                     }
@@ -517,7 +517,7 @@ impl MediaRequestRepository for MediaRequestStore {
                         .await?;
                     if rows == 0 {
                         return Err(AppError::validation_refused(
-                            crate::error_reasons::MEDIA_REQUEST_NOT_DISMISSED,
+                            crate::error_reasons::MediaRequestReason::NotDismissed,
                             "only a dismissed media request can be reopened",
                         ));
                     }
@@ -527,7 +527,7 @@ impl MediaRequestRepository for MediaRequestStore {
                             .await?
                             .ok_or_else(|| {
                                 AppError::not_found_reason(
-                                    crate::error_reasons::MEDIA_REQUEST_NOT_FOUND,
+                                    crate::error_reasons::MediaRequestReason::NotFound,
                                     format!("media request {request_id}"),
                                 )
                             })?;
@@ -1621,7 +1621,7 @@ async fn update_pending_request_preferences_tx(
         .await?;
     if rows == 0 {
         return Err(AppError::validation_refused(
-            crate::error_reasons::MEDIA_REQUEST_STATE_NOT_PENDING,
+            crate::error_reasons::MediaRequestReason::StateNotPending,
             "media request is no longer pending",
         ));
     }
@@ -1639,7 +1639,7 @@ async fn update_pending_request_preferences_tx(
         .await?
         .ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::MEDIA_REQUEST_NOT_FOUND,
+                crate::error_reasons::MediaRequestReason::NotFound,
                 format!("media request {request_id}"),
             )
         })?;

@@ -338,7 +338,7 @@ impl IndexerErrorQueries {
         let first = first.unwrap_or(50);
         if !(1..=100).contains(&first) {
             return Err(to_gql_error(AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_INDEXER_ERROR_LIMIT_INVALID,
+                scryer_interface_core::refusal::InterfaceReason::IndexerErrorLimitInvalid,
                 "indexerErrors.first must be between 1 and 100",
             )));
         }
@@ -567,7 +567,7 @@ impl CatalogQueries {
         let lookahead = ctx.look_ahead();
         let catalog_filter = title_catalog_filter_from_input(
             filter,
-            scryer_interface_core::refusal::INTERFACE_CATALOG_FILTER_BLANK,
+            scryer_interface_core::refusal::InterfaceReason::CatalogFilterBlank,
         )
         .map_err(to_gql_error)?;
         let filter_counts_lookahead = lookahead.field("filterCounts");
@@ -1251,7 +1251,7 @@ impl CatalogQueries {
         let facet = input.facet.into_domain();
         if !scryer_application::facet_definition(&facet).has_episodes {
             return Err(to_gql_error(AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_LIBRARY_NUMBERING_FACET_UNSUPPORTED,
+                scryer_interface_core::refusal::InterfaceReason::LibraryNumberingFacetUnsupported,
                 "libraryNumbering is only valid for series and anime titles",
             )));
         }
@@ -2138,13 +2138,13 @@ impl CatalogQueries {
             .is_some_and(|query| !query.trim().is_empty())
         {
             return Err(to_gql_error(AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_RELEASE_SEARCH_QUERY_UNSUPPORTED,
+                scryer_interface_core::refusal::InterfaceReason::ReleaseSearchQueryUnsupported,
                 "searchReleases does not take a query; run a free-text search with startInteractiveReleaseSearch",
             )));
         }
         let Some(title_id) = title_id else {
             return Err(to_gql_error(AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_RELEASE_SEARCH_TITLE_REQUIRED,
+                scryer_interface_core::refusal::InterfaceReason::ReleaseSearchTitleRequired,
                 "searchReleases requires a title id",
             )));
         };
@@ -2185,13 +2185,13 @@ impl CatalogQueries {
                 .map_err(to_gql_error)?,
             (None, Some(_), None) | (None, None, Some(_)) => {
                 return Err(to_gql_error(AppError::validation_refused(
-                    scryer_interface_core::refusal::INTERFACE_RELEASE_SEARCH_EPISODE_INCOMPLETE,
+                    scryer_interface_core::refusal::InterfaceReason::ReleaseSearchEpisodeIncomplete,
                     "episode searches require both season and episode",
                 )));
             }
             (Some(_), Some(_), _) | (Some(_), _, Some(_)) => {
                 return Err(to_gql_error(AppError::validation_refused(
-                    scryer_interface_core::refusal::INTERFACE_RELEASE_SEARCH_MOVIE_SCOPE_INVALID,
+                    scryer_interface_core::refusal::InterfaceReason::ReleaseSearchMovieScopeInvalid,
                     "series movie searches cannot include season or episode",
                 )));
             }
@@ -2286,7 +2286,7 @@ impl CatalogQueries {
 
         let title = title_catalog_filter_from_input(
             title_filter,
-            scryer_interface_core::refusal::INTERFACE_FILTER_BLANK,
+            scryer_interface_core::refusal::InterfaceReason::FilterBlank,
         )
         .map_err(to_gql_error)?;
         let parsed_types = parse_supported_title_history_event_types(filter.event_types)?;
@@ -2885,11 +2885,11 @@ impl JobAndDownloadQueries {
                     .await
             }
             (JobKeyValue::CustomJob, None) => Err(AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_CUSTOM_JOB_ID_REQUIRED,
+                scryer_interface_core::refusal::InterfaceReason::CustomJobIdRequired,
                 "customJobId is required for CUSTOM_JOB",
             )),
             (_, Some(_)) => Err(AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_CUSTOM_JOB_ID_UNEXPECTED,
+                scryer_interface_core::refusal::InterfaceReason::CustomJobIdUnexpected,
                 "customJobId is only accepted with CUSTOM_JOB",
             )),
             (job_key, None) => {
@@ -4115,7 +4115,7 @@ impl AcquisitionQueries {
         let filter = scryer_application::WantedViewFilter {
             title: title_catalog_filter_from_input(
                 title_filter,
-                scryer_interface_core::refusal::INTERFACE_FILTER_BLANK,
+                scryer_interface_core::refusal::InterfaceReason::FilterBlank,
             )
             .map_err(to_gql_error)?,
             item_types: wanted_item_types(item_types),

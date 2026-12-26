@@ -37,320 +37,214 @@ use crate::types::TitleMediaFile;
 /// reason codes recorded on a candidate the engine held, and a matcher reading
 /// `input.observations.<fact>.reason` compares against exactly these strings.
 pub mod unknown_reason {
-    /// Scryer does not record this signal yet. Applies to `last_upgraded_at`
-    /// (no distinct upgrade event exists — the newest file timestamp is a
-    /// different fact and must not stand in for it), `active_downloads`
-    /// (download-state wiring does not exist yet).
-    pub const NOT_YET_COLLECTED: &str = "not_yet_collected";
-
-    /// The title has files, but none of their rows carry a parseable
-    /// timestamp, so the first-import instant is genuinely unavailable.
-    pub const FILE_TIMESTAMPS_UNAVAILABLE: &str = "file_timestamps_unavailable";
-
-    /// The title carries no `created_by`, which is what a scan- or
-    /// discovery-created title looks like: nobody added it through the add
-    /// flow. This is an *absence* reason, not an unknown one — the source
-    /// answered, and the answer is that there is no adding user.
-    pub const TITLE_ADDED_BY_SYSTEM: &str = "title_added_by_system";
-
-    /// A user id Scryer holds no longer resolves to a user row. The id itself
-    /// stays known; only the name is unavailable, so a rule matching on names
-    /// is held rather than told the wrong one.
-    pub const USER_NOT_FOUND: &str = "user_not_found";
-
-    /// Watch signals are recorded per movie and per episode, never per show.
-    /// A caller that bypasses the scoped builder has no complete show inventory
-    /// to intersect, and a silent `false` would let "delete what nobody
-    /// watched" fire on every show in the library.
-    pub const SHOW_WATCH_ROLLUP_UNAVAILABLE: &str = "show_watch_rollup_unavailable";
-
-    /// A whole-show or season completion set cannot be determined because at
-    /// least one episode has no parseable air date.
-    pub const EPISODE_AIR_DATE_UNRESOLVED: &str = "episode_air_date_unresolved";
-
-    /// No longer raised: once the watch gate is fresh, an aired episode with
-    /// no row in the media-server snapshot counts as unwatched. Kept because a
-    /// released code is never reused.
-    pub const EPISODE_WATCH_HISTORY_MISSING: &str = "episode_watch_history_missing";
-
-    /// A played episode lacks a timestamp. `last_watched_at` is informative,
-    /// never a synthetic completion timestamp, and therefore stays unknown.
-    pub const EPISODE_PLAY_TIME_MISSING: &str = "episode_play_time_missing";
-
-    /// A played movie row lacks a timestamp. The title was watched, so
-    /// `last_watched_at` cannot be absent ("never watched"), and with one play
-    /// time missing the newest one is not known either.
-    pub const PLAY_TIME_MISSING: &str = "play_time_missing";
-
-    /// A requested episode/season rank cannot be proven from current eligible
-    /// downloaded coverage. This includes missing, unreadable, shared, future,
-    /// special, and unresolved-air-date episodes. Unknown keeps a negated rank
-    /// matcher from treating a missing rank as deletion permission.
-    pub const RETENTION_RANK_UNAVAILABLE: &str = "retention_rank_unavailable";
-
-    /// A media-file path could not be inspected, so an episode download count
-    /// cannot honestly say how many episode files are present.
-    pub const EPISODE_FILE_COVERAGE_UNRESOLVED: &str = "episode_file_coverage_unresolved";
-
-    /// No enabled media-server connection of a signal-sync provider exists, so
-    /// nothing could have reported a play. Distinct from "nobody watched it".
-    pub const NO_MEDIA_SERVER_CONNECTION: &str = "no_media_server_connection";
-
-    /// An enabled signal-sync connection has never completed a clean sweep, so
-    /// its part of the watch picture has never been read at all.
-    pub const SIGNAL_SYNC_NEVER_SUCCEEDED: &str = "signal_sync_never_succeeded";
-    pub const SIGNAL_SYNC_INCOMPLETE: &str = "signal_sync_incomplete";
-
-    /// An enabled signal-sync connection last swept cleanly longer ago than
-    /// [`super::WATCH_SIGNAL_FRESHNESS_HOURS`], so what it reported may no
-    /// longer be true.
-    pub const SIGNALS_STALE: &str = "signals_stale";
-
-    /// A played row carries no Scryer user id. Participants are verified links,
-    /// so this should not occur — but an unattributable watcher must fail
-    /// closed rather than silently vanish from the watcher set.
-    pub const SIGNAL_IDENTITY_MISSING: &str = "signal_identity_missing";
-
-    /// The gate passed and no play was ever recorded for the subject. An
-    /// *absence* reason: the signal store answered, and the answer is nothing.
-    pub const NEVER_WATCHED: &str = "never_watched";
-
-    /// The subject has no requesters, so "did the requesters watch it" has no
-    /// subject set to be true or false over. An absence reason, not an unknown:
-    /// Scryer looked and there is nobody to ask about.
-    pub const TITLE_NOT_REQUESTED: &str = "title_not_requested";
-
-    /// The fact is no longer collected. It stays in the document as unknown
-    /// so a saved rule that still reads it is held, never matched on a
-    /// missing value.
-    pub const FACT_RETIRED: &str = "fact_retired";
-
-    /// A requester holds no verified linked account on any enabled signal-sync
-    /// connection. Their watch state is unknowable, so neither requester
-    /// rollup can be honest about them.
-    pub const REQUESTER_NOT_LINKED: &str = "requester_not_linked";
-
-    /// Every enabled signal-sync connection swept cleanly, but not one of them
-    /// carries a verified linked account — so nobody in the instance is
-    /// observable at all. A clean sweep over an empty roster reports no plays
-    /// for every subject, which is "Scryer can see nobody", not "nobody watched
-    /// it", and the difference is what a "delete what nobody watched" rule
-    /// deletes on.
-    pub const NO_LINKED_PARTICIPANTS: &str = "no_linked_participants";
-
-    /// Every enabled signal-sync connection swept cleanly and someone holds a
-    /// verified linked account, but no sweep has yet read any of those links:
-    /// they were all made after the last sweep listed its participants (or
-    /// before the first sweep after an upgrade). Scryer has read nobody's
-    /// plays, so it reports no watch picture until a sweep reads them.
-    pub const PARTICIPANTS_NOT_YET_SWEPT: &str = "participants_not_yet_swept";
-
-    /// A requester holds a verified linked account that no sweep has read
-    /// yet, so their plays on it have never been seen. Distinct from
-    /// [`REQUESTER_NOT_LINKED`]: the requester is linked, and the next sweep
-    /// makes them observable.
-    pub const REQUESTER_NOT_YET_SWEPT: &str = "requester_not_yet_swept";
-
-    /// The lifecycle-claim store could not be read for this pass, so nothing is
-    /// known about the title's leases. Every claim fact is
-    /// unknown together, for the whole chunk, exactly like the watch gate: a
-    /// rule that deletes on "the lease expired" must be held rather than told
-    /// there is no lease.
-    pub const CLAIM_STORE_UNREADABLE: &str = "claim_store_unreadable";
-
-    /// The claim store answered and no live lease holds the title, so there is
-    /// no expiry to report. An *absence* reason: `not
-    /// input.facts.request_lease_expires_at` is a decisive "nothing is holding
-    /// this", which is why it is not unknown.
-    pub const NO_LIVE_LEASE: &str = "no_live_lease";
-
-    /// The list store could not be read for this pass, so nothing is known
-    /// about which lists hold the title. Every list fact is unknown together:
-    /// a rule that removes titles no list wants must be held rather than told
-    /// nothing lists them.
-    pub const LIST_STORE_UNREADABLE: &str = "list_store_unreadable";
-
-    /// The title is still on a list, or was never on one, so there is no
-    /// departure time. An *absence* reason.
-    pub const NOT_LEFT_EVERY_LIST: &str = "not_left_every_list";
-
-    /// No public list has dropped the title, so there is no list name to
-    /// report. An *absence* reason; personal list names are never reported.
-    pub const NO_PUBLIC_LIST_LEFT: &str = "no_public_list_left";
-
-    /// No list holds the title now, so there is no first or last sighting
-    /// and no time on a list to report. An *absence* reason.
-    pub const NOT_ON_A_LIST: &str = "not_on_a_list";
-
-    /// No list that holds the title ranks it. An *absence* reason.
-    pub const NO_LIST_RANK: &str = "no_list_rank";
-
-    /// No list has dropped the title, so there is no departure to have been
-    /// handled. An *absence* reason.
-    pub const NO_LIST_LEFT: &str = "no_list_left";
-
-    /// The media-request store could not be read for this pass, so where the
-    /// title's request came from is unknown.
-    pub const REQUEST_STORE_UNREADABLE: &str = "request_store_unreadable";
-
-    /// The title's request did not come from a public list the store still
-    /// holds, so there is no list name to report. An *absence* reason;
-    /// personal list names are never reported.
-    pub const NO_PUBLIC_REQUEST_LIST: &str = "no_public_request_list";
-
-    /// The anonymous "anyone watched it" facts need every account's plays,
-    /// and at least one enabled connection has no recent complete read of
-    /// them: none has run yet, the last one failed, or it is older than the
-    /// freshness window.
-    pub const AUDIENCE_NOT_READ: &str = "audience_not_read";
-
-    /// A member's watchlist subscription has not synced successfully: it has
-    /// never run, its last run failed, or it is switched off, set not to
-    /// sync, or has lost the account it reads through. The watchlist facts
-    /// need every watchlist read, so they are unknown for every title.
-    pub const WATCHLIST_NOT_SYNCED: &str = "watchlist_not_synced";
-
-    /// A member's watchlist subscription last synced longer ago than its
-    /// freshness window, so what it holds now is not known.
-    pub const WATCHLIST_STALE: &str = "watchlist_stale";
-
-    /// No member's watchlist holds the title, so there is no time it was
-    /// added. An *absence* reason.
-    pub const NOT_ON_A_WATCHLIST: &str = "not_on_a_watchlist";
-
-    /// The title's stored metadata could not be read for this pass, so its
-    /// genres and ratings are unknown.
-    pub const METADATA_UNREADABLE: &str = "metadata_unreadable";
-
-    /// The episode store could not be read for this pass, so the shape of
-    /// the show's episode list is unknown.
-    pub const EPISODE_STORE_UNREADABLE: &str = "episode_store_unreadable";
-
-    /// No regular episode of the show has aired, so there is no latest air
-    /// date and no share of aired episodes. An *absence* reason.
-    pub const NO_AIRED_EPISODE: &str = "no_aired_episode";
-
-    /// No regular episode of the show has an air date after the evaluation
-    /// day. An *absence* reason.
-    pub const NO_SCHEDULED_EPISODE: &str = "no_scheduled_episode";
-
-    /// The show has no regular episode stored. That is how a show looks
-    /// before its episode list has been read from metadata, and nothing
-    /// stored says it truly has none, so its episode-list shape is unknown.
-    pub const EPISODE_LIST_EMPTY: &str = "episode_list_empty";
-
-    /// Every enabled media server is Plex, which Scryer cannot read favourites
-    /// from, so nobody's favourites are known. An *unknown* reason: a rule
-    /// that reads a favourite fact is held, never told nobody favourited.
-    pub const FAVORITES_UNSUPPORTED: &str = "favorites_unsupported";
-
-    /// A linked member can only be observed through Plex, which has no
-    /// favourites, so whether they favourited the subject is not known.
-    pub const FAVORITE_MEMBER_UNOBSERVABLE: &str = "favorite_member_unobservable";
-
-    /// The stored favourites could not be read for this pass.
-    pub const FAVORITES_UNREADABLE: &str = "favorites_unreadable";
-
-    /// `favorited_by_anyone` needs every account's favourites on every
-    /// enabled Jellyfin and Emby server, and at least one account has no
-    /// recent read of them in full: no sweep has read them yet, the last read
-    /// failed or left a favourite Scryer could not place, or it is older than
-    /// the freshness window.
-    pub const AUDIENCE_FAVORITES_NOT_READ: &str = "audience_favorites_not_read";
-
-    /// A member's favourites on a Jellyfin or Emby account they linked have
-    /// no recent read in full: no sweep has read them yet, the last read
-    /// failed or left a favourite Scryer could not place, or it is older than
-    /// the freshness window. Only that member's answer is unknown.
-    pub const FAVORITES_MEMBER_NOT_READ: &str = "favorites_member_not_read";
-
-    /// An enabled Plex server's accounts could have favourited the subject if
-    /// Plex had favourites, so `favorited_by_anyone` cannot be false while
-    /// one is enabled beside Jellyfin or Emby.
-    pub const AUDIENCE_FAVORITES_UNSUPPORTED: &str = "audience_favorites_unsupported";
-
-    /// The title's content ratings or awards are not stored: it has not been
-    /// hydrated since Scryer began keeping them, or it was rematched and the
-    /// new match has not been hydrated yet. Nothing says it has none.
-    pub const METADATA_NOT_STORED: &str = "metadata_not_stored";
-
-    /// No stored content rating gives a minimum age. An *absence* reason.
-    pub const NO_AGE_RATING: &str = "no_age_rating";
-
-    /// The stored content ratings carry no certification. An *absence*
-    /// reason.
-    pub const NO_CERTIFICATIONS: &str = "no_certifications";
-
-    /// No stored content rating gives a US certification. An *absence*
-    /// reason.
-    pub const NO_US_CERTIFICATION: &str = "no_us_certification";
-
-    /// The US certification is not on Scryer's certification ladder, so it
-    /// has no rank. An *absence* reason.
-    pub const UNRANKABLE_CERTIFICATION: &str = "unrankable_certification";
-
-    /// The subject is a movie, so it has no seasons or episodes to make
-    /// progress through. An *absence* reason.
-    pub const NOT_A_SERIES: &str = "not_a_series";
-
-    /// Every code above. A released code is part of the rule-authoring
-    /// contract, so none may be renamed, reused or repurposed.
-    pub const ALL: &[&str] = &[
-        NOT_YET_COLLECTED,
-        FILE_TIMESTAMPS_UNAVAILABLE,
-        TITLE_ADDED_BY_SYSTEM,
-        USER_NOT_FOUND,
-        SHOW_WATCH_ROLLUP_UNAVAILABLE,
-        EPISODE_AIR_DATE_UNRESOLVED,
-        EPISODE_WATCH_HISTORY_MISSING,
-        EPISODE_PLAY_TIME_MISSING,
-        PLAY_TIME_MISSING,
-        RETENTION_RANK_UNAVAILABLE,
-        EPISODE_FILE_COVERAGE_UNRESOLVED,
-        NO_MEDIA_SERVER_CONNECTION,
-        SIGNAL_SYNC_NEVER_SUCCEEDED,
-        SIGNAL_SYNC_INCOMPLETE,
-        SIGNALS_STALE,
-        SIGNAL_IDENTITY_MISSING,
-        NEVER_WATCHED,
-        TITLE_NOT_REQUESTED,
-        FACT_RETIRED,
-        REQUESTER_NOT_LINKED,
-        NO_LINKED_PARTICIPANTS,
-        PARTICIPANTS_NOT_YET_SWEPT,
-        REQUESTER_NOT_YET_SWEPT,
-        CLAIM_STORE_UNREADABLE,
-        NO_LIVE_LEASE,
-        LIST_STORE_UNREADABLE,
-        NOT_LEFT_EVERY_LIST,
-        NO_PUBLIC_LIST_LEFT,
-        NOT_ON_A_LIST,
-        NO_LIST_RANK,
-        NO_LIST_LEFT,
-        REQUEST_STORE_UNREADABLE,
-        NO_PUBLIC_REQUEST_LIST,
-        AUDIENCE_NOT_READ,
-        WATCHLIST_NOT_SYNCED,
-        WATCHLIST_STALE,
-        NOT_ON_A_WATCHLIST,
-        METADATA_UNREADABLE,
-        EPISODE_STORE_UNREADABLE,
-        NO_AIRED_EPISODE,
-        NO_SCHEDULED_EPISODE,
-        EPISODE_LIST_EMPTY,
-        FAVORITES_UNSUPPORTED,
-        FAVORITE_MEMBER_UNOBSERVABLE,
-        FAVORITES_UNREADABLE,
-        AUDIENCE_FAVORITES_NOT_READ,
-        FAVORITES_MEMBER_NOT_READ,
-        AUDIENCE_FAVORITES_UNSUPPORTED,
-        METADATA_NOT_STORED,
-        NO_AGE_RATING,
-        NO_CERTIFICATIONS,
-        NO_US_CERTIFICATION,
-        UNRANKABLE_CERTIFICATION,
-        NOT_A_SERIES,
-    ];
+    crate::reason_codes! {
+        /// Why a fact is unknown, or known to be absent.
+        pub enum UnknownReason {
+            /// Scryer does not record this signal yet. Applies to `last_upgraded_at`
+            /// (no distinct upgrade event exists — the newest file timestamp is a
+            /// different fact and must not stand in for it), `active_downloads`
+            /// (download-state wiring does not exist yet).
+            NotYetCollected => "not_yet_collected",
+            /// The title has files, but none of their rows carry a parseable
+            /// timestamp, so the first-import instant is genuinely unavailable.
+            FileTimestampsUnavailable => "file_timestamps_unavailable",
+            /// The title carries no `created_by`, which is what a scan- or
+            /// discovery-created title looks like: nobody added it through the add
+            /// flow. This is an *absence* reason, not an unknown one — the source
+            /// answered, and the answer is that there is no adding user.
+            TitleAddedBySystem => "title_added_by_system",
+            /// A user id Scryer holds no longer resolves to a user row. The id itself
+            /// stays known; only the name is unavailable, so a rule matching on names
+            /// is held rather than told the wrong one.
+            UserNotFound => "user_not_found",
+            /// Watch signals are recorded per movie and per episode, never per show.
+            /// A caller that bypasses the scoped builder has no complete show inventory
+            /// to intersect, and a silent `false` would let "delete what nobody
+            /// watched" fire on every show in the library.
+            ShowWatchRollupUnavailable => "show_watch_rollup_unavailable",
+            /// A whole-show or season completion set cannot be determined because at
+            /// least one episode has no parseable air date.
+            EpisodeAirDateUnresolved => "episode_air_date_unresolved",
+            /// No longer raised: once the watch gate is fresh, an aired episode with
+            /// no row in the media-server snapshot counts as unwatched. Kept because a
+            /// released code is never reused.
+            EpisodeWatchHistoryMissing => "episode_watch_history_missing",
+            /// A played episode lacks a timestamp. `last_watched_at` is informative,
+            /// never a synthetic completion timestamp, and therefore stays unknown.
+            EpisodePlayTimeMissing => "episode_play_time_missing",
+            /// A played movie row lacks a timestamp. The title was watched, so
+            /// `last_watched_at` cannot be absent ("never watched"), and with one play
+            /// time missing the newest one is not known either.
+            PlayTimeMissing => "play_time_missing",
+            /// A requested episode/season rank cannot be proven from current eligible
+            /// downloaded coverage. This includes missing, unreadable, shared, future,
+            /// special, and unresolved-air-date episodes. Unknown keeps a negated rank
+            /// matcher from treating a missing rank as deletion permission.
+            RetentionRankUnavailable => "retention_rank_unavailable",
+            /// A media-file path could not be inspected, so an episode download count
+            /// cannot honestly say how many episode files are present.
+            EpisodeFileCoverageUnresolved => "episode_file_coverage_unresolved",
+            /// No enabled media-server connection of a signal-sync provider exists, so
+            /// nothing could have reported a play. Distinct from "nobody watched it".
+            NoMediaServerConnection => "no_media_server_connection",
+            /// An enabled signal-sync connection has never completed a clean sweep, so
+            /// its part of the watch picture has never been read at all.
+            SignalSyncNeverSucceeded => "signal_sync_never_succeeded",
+            SignalSyncIncomplete => "signal_sync_incomplete",
+            /// An enabled signal-sync connection last swept cleanly longer ago than
+            /// [`super::WATCH_SIGNAL_FRESHNESS_HOURS`], so what it reported may no
+            /// longer be true.
+            SignalsStale => "signals_stale",
+            /// A played row carries no Scryer user id. Participants are verified links,
+            /// so this should not occur — but an unattributable watcher must fail
+            /// closed rather than silently vanish from the watcher set.
+            SignalIdentityMissing => "signal_identity_missing",
+            /// The gate passed and no play was ever recorded for the subject. An
+            /// *absence* reason: the signal store answered, and the answer is nothing.
+            NeverWatched => "never_watched",
+            /// The subject has no requesters, so "did the requesters watch it" has no
+            /// subject set to be true or false over. An absence reason, not an unknown:
+            /// Scryer looked and there is nobody to ask about.
+            TitleNotRequested => "title_not_requested",
+            /// The fact is no longer collected. It stays in the document as unknown
+            /// so a saved rule that still reads it is held, never matched on a
+            /// missing value.
+            FactRetired => "fact_retired",
+            /// A requester holds no verified linked account on any enabled signal-sync
+            /// connection. Their watch state is unknowable, so neither requester
+            /// rollup can be honest about them.
+            RequesterNotLinked => "requester_not_linked",
+            /// Every enabled signal-sync connection swept cleanly, but not one of them
+            /// carries a verified linked account — so nobody in the instance is
+            /// observable at all. A clean sweep over an empty roster reports no plays
+            /// for every subject, which is "Scryer can see nobody", not "nobody watched
+            /// it", and the difference is what a "delete what nobody watched" rule
+            /// deletes on.
+            NoLinkedParticipants => "no_linked_participants",
+            /// Every enabled signal-sync connection swept cleanly and someone holds a
+            /// verified linked account, but no sweep has yet read any of those links:
+            /// they were all made after the last sweep listed its participants (or
+            /// before the first sweep after an upgrade). Scryer has read nobody's
+            /// plays, so it reports no watch picture until a sweep reads them.
+            ParticipantsNotYetSwept => "participants_not_yet_swept",
+            /// A requester holds a verified linked account that no sweep has read
+            /// yet, so their plays on it have never been seen. Distinct from
+            /// [`REQUESTER_NOT_LINKED`]: the requester is linked, and the next sweep
+            /// makes them observable.
+            RequesterNotYetSwept => "requester_not_yet_swept",
+            /// The lifecycle-claim store could not be read for this pass, so nothing is
+            /// known about the title's leases. Every claim fact is
+            /// unknown together, for the whole chunk, exactly like the watch gate: a
+            /// rule that deletes on "the lease expired" must be held rather than told
+            /// there is no lease.
+            ClaimStoreUnreadable => "claim_store_unreadable",
+            /// The claim store answered and no live lease holds the title, so there is
+            /// no expiry to report. An *absence* reason: `not
+            /// input.facts.request_lease_expires_at` is a decisive "nothing is holding
+            /// this", which is why it is not unknown.
+            NoLiveLease => "no_live_lease",
+            /// The list store could not be read for this pass, so nothing is known
+            /// about which lists hold the title. Every list fact is unknown together:
+            /// a rule that removes titles no list wants must be held rather than told
+            /// nothing lists them.
+            ListStoreUnreadable => "list_store_unreadable",
+            /// The title is still on a list, or was never on one, so there is no
+            /// departure time. An *absence* reason.
+            NotLeftEveryList => "not_left_every_list",
+            /// No public list has dropped the title, so there is no list name to
+            /// report. An *absence* reason; personal list names are never reported.
+            NoPublicListLeft => "no_public_list_left",
+            /// No list holds the title now, so there is no first or last sighting
+            /// and no time on a list to report. An *absence* reason.
+            NotOnAList => "not_on_a_list",
+            /// No list that holds the title ranks it. An *absence* reason.
+            NoListRank => "no_list_rank",
+            /// No list has dropped the title, so there is no departure to have been
+            /// handled. An *absence* reason.
+            NoListLeft => "no_list_left",
+            /// The media-request store could not be read for this pass, so where the
+            /// title's request came from is unknown.
+            RequestStoreUnreadable => "request_store_unreadable",
+            /// The title's request did not come from a public list the store still
+            /// holds, so there is no list name to report. An *absence* reason;
+            /// personal list names are never reported.
+            NoPublicRequestList => "no_public_request_list",
+            /// The anonymous "anyone watched it" facts need every account's plays,
+            /// and at least one enabled connection has no recent complete read of
+            /// them: none has run yet, the last one failed, or it is older than the
+            /// freshness window.
+            AudienceNotRead => "audience_not_read",
+            /// A member's watchlist subscription has not synced successfully: it has
+            /// never run, its last run failed, or it is switched off, set not to
+            /// sync, or has lost the account it reads through. The watchlist facts
+            /// need every watchlist read, so they are unknown for every title.
+            WatchlistNotSynced => "watchlist_not_synced",
+            /// A member's watchlist subscription last synced longer ago than its
+            /// freshness window, so what it holds now is not known.
+            WatchlistStale => "watchlist_stale",
+            /// No member's watchlist holds the title, so there is no time it was
+            /// added. An *absence* reason.
+            NotOnAWatchlist => "not_on_a_watchlist",
+            /// The title's stored metadata could not be read for this pass, so its
+            /// genres and ratings are unknown.
+            MetadataUnreadable => "metadata_unreadable",
+            /// The episode store could not be read for this pass, so the shape of
+            /// the show's episode list is unknown.
+            EpisodeStoreUnreadable => "episode_store_unreadable",
+            /// No regular episode of the show has aired, so there is no latest air
+            /// date and no share of aired episodes. An *absence* reason.
+            NoAiredEpisode => "no_aired_episode",
+            /// No regular episode of the show has an air date after the evaluation
+            /// day. An *absence* reason.
+            NoScheduledEpisode => "no_scheduled_episode",
+            /// The show has no regular episode stored. That is how a show looks
+            /// before its episode list has been read from metadata, and nothing
+            /// stored says it truly has none, so its episode-list shape is unknown.
+            EpisodeListEmpty => "episode_list_empty",
+            /// Every enabled media server is Plex, which Scryer cannot read favourites
+            /// from, so nobody's favourites are known. An *unknown* reason: a rule
+            /// that reads a favourite fact is held, never told nobody favourited.
+            FavoritesUnsupported => "favorites_unsupported",
+            /// A linked member can only be observed through Plex, which has no
+            /// favourites, so whether they favourited the subject is not known.
+            FavoriteMemberUnobservable => "favorite_member_unobservable",
+            /// The stored favourites could not be read for this pass.
+            FavoritesUnreadable => "favorites_unreadable",
+            /// `favorited_by_anyone` needs every account's favourites on every
+            /// enabled Jellyfin and Emby server, and at least one account has no
+            /// recent read of them in full: no sweep has read them yet, the last read
+            /// failed or left a favourite Scryer could not place, or it is older than
+            /// the freshness window.
+            AudienceFavoritesNotRead => "audience_favorites_not_read",
+            /// A member's favourites on a Jellyfin or Emby account they linked have
+            /// no recent read in full: no sweep has read them yet, the last read
+            /// failed or left a favourite Scryer could not place, or it is older than
+            /// the freshness window. Only that member's answer is unknown.
+            FavoritesMemberNotRead => "favorites_member_not_read",
+            /// An enabled Plex server's accounts could have favourited the subject if
+            /// Plex had favourites, so `favorited_by_anyone` cannot be false while
+            /// one is enabled beside Jellyfin or Emby.
+            AudienceFavoritesUnsupported => "audience_favorites_unsupported",
+            /// The title's content ratings or awards are not stored: it has not been
+            /// hydrated since Scryer began keeping them, or it was rematched and the
+            /// new match has not been hydrated yet. Nothing says it has none.
+            MetadataNotStored => "metadata_not_stored",
+            /// No stored content rating gives a minimum age. An *absence* reason.
+            NoAgeRating => "no_age_rating",
+            /// The stored content ratings carry no certification. An *absence*
+            /// reason.
+            NoCertifications => "no_certifications",
+            /// No stored content rating gives a US certification. An *absence*
+            /// reason.
+            NoUsCertification => "no_us_certification",
+            /// The US certification is not on Scryer's certification ladder, so it
+            /// has no rank. An *absence* reason.
+            UnrankableCertification => "unrankable_certification",
+            /// The subject is a movie, so it has no seasons or episodes to make
+            /// progress through. An *absence* reason.
+            NotASeries => "not_a_series",
+        }
+    }
 }
 
 /// The four values `request_lease_state` can take. Part of the authoring
@@ -397,14 +291,14 @@ pub enum WatchSignalFreshness {
     /// Every enabled signal-sync connection swept cleanly inside the window.
     Fresh,
     /// Watch facts are unknown, for this stable reason code.
-    Unavailable(&'static str),
+    Unavailable(unknown_reason::UnknownReason),
 }
 
 impl Default for WatchSignalFreshness {
     /// An unconfigured context reports the most conservative answer there is:
     /// a caller that forgot to resolve the gate must not get `Fresh`.
     fn default() -> Self {
-        Self::Unavailable(unknown_reason::NO_MEDIA_SERVER_CONNECTION)
+        Self::Unavailable(unknown_reason::UnknownReason::NoMediaServerConnection)
     }
 }
 
@@ -424,7 +318,7 @@ pub struct LifecycleWatchContext {
     pub linked_user_ids: HashSet<String>,
     /// Scryer users holding a verified link that no sweep has read yet. They
     /// are left out of `linked_user_ids`, and a requester among them is held
-    /// with [`unknown_reason::REQUESTER_NOT_YET_SWEPT`].
+    /// with [`unknown_reason::UnknownReason::RequesterNotYetSwept`].
     pub unswept_user_ids: HashSet<String>,
     /// The enabled signal-sync connections this run observes.
     ///
@@ -479,7 +373,7 @@ impl LifecycleWatchContext {
     }
 
     /// The gate answer, or `None` when watch facts may be reported.
-    pub(crate) fn unavailable_reason(&self) -> Option<&'static str> {
+    pub(crate) fn unavailable_reason(&self) -> Option<unknown_reason::UnknownReason> {
         match self.freshness {
             WatchSignalFreshness::Fresh => None,
             WatchSignalFreshness::Unavailable(reason) => Some(reason),
@@ -492,10 +386,11 @@ impl LifecycleWatchContext {
     /// A watch gate closed only because no linked user's plays have been
     /// read does not close this one: the audience read is every account's,
     /// linked or not, so "anyone watched it" stands without a linked user.
-    pub(crate) fn audience_unavailable_reason(&self) -> Option<&'static str> {
+    pub(crate) fn audience_unavailable_reason(&self) -> Option<unknown_reason::UnknownReason> {
         let watch_gate = match self.unavailable_reason() {
             Some(
-                unknown_reason::NO_LINKED_PARTICIPANTS | unknown_reason::PARTICIPANTS_NOT_YET_SWEPT,
+                unknown_reason::UnknownReason::NoLinkedParticipants
+                | unknown_reason::UnknownReason::ParticipantsNotYetSwept,
             ) => None,
             other => other,
         };
@@ -732,9 +627,11 @@ fn build_facts(
     // A show's progress needs its episodes, which the subject builder lays
     // over this; a movie has none to make progress through.
     let progress = if !crate::facet_definition(&title.facet).has_episodes {
-        WatchProgressObservations::all_absent(unknown_reason::NOT_A_SERIES)
+        WatchProgressObservations::all_absent(unknown_reason::UnknownReason::NotASeries)
     } else {
-        WatchProgressObservations::all_unknown(unknown_reason::SHOW_WATCH_ROLLUP_UNAVAILABLE)
+        WatchProgressObservations::all_unknown(
+            unknown_reason::UnknownReason::ShowWatchRollupUnavailable,
+        )
     };
 
     LifecycleFactsDoc {
@@ -752,7 +649,9 @@ fn build_facts(
         // Scryer records no distinct upgrade event. Approximating it with the
         // newest file timestamp would make "upgraded" and "imported" the same
         // fact, so rules asking about upgrades are held instead.
-        last_upgraded_at: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
+        last_upgraded_at: Observation::unknown(
+            unknown_reason::UnknownReason::NotYetCollected.code(),
+        ),
         // An empty file set is a confirmed answer, not a missing one.
         has_file: Observation::known(!files.is_empty()),
         file_count: Observation::known(files.len() as i64),
@@ -763,12 +662,14 @@ fn build_facts(
         monitored_episode_count: episode_count_observation(&title.facet),
         policy_skipped_episode_count: episode_count_observation(&title.facet),
         episode_position_by_air_date: Observation::unknown(
-            unknown_reason::RETENTION_RANK_UNAVAILABLE,
+            unknown_reason::UnknownReason::RetentionRankUnavailable.code(),
         ),
         season_position_by_air_date: Observation::unknown(
-            unknown_reason::RETENTION_RANK_UNAVAILABLE,
+            unknown_reason::UnknownReason::RetentionRankUnavailable.code(),
         ),
-        active_downloads: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
+        active_downloads: Observation::unknown(
+            unknown_reason::UnknownReason::NotYetCollected.code(),
+        ),
         watched_by_user_ids: watched.watched_by_user_ids,
         watched_by_usernames: watched.watched_by_usernames,
         watched_by_users: watched.watched_by_users,
@@ -782,29 +683,55 @@ fn build_facts(
         active_retention_claims: claim_facts.active_retention_claims,
         // List membership is loaded per batch and applied by the caller;
         // a caller that did not load it leaves these unknown.
-        lists_added_by_list: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
-        lists_on_enabled_list: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
-        lists_names: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
-        lists_left_all: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
-        lists_left_at: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
-        lists_last_list_name: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
-        lists_enabled_ids: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
-        lists_public_count: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
-        lists_personal_count: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
-        lists_first_seen_at: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
-        lists_last_seen_at: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
-        lists_days_on_list: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
-        lists_best_rank: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
-        lists_on_leave: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
-        lists_left_handled: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
-        lists_membership_states: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
-        request_origin: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
-        request_list_name: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
+        lists_added_by_list: Observation::unknown(
+            unknown_reason::UnknownReason::NotYetCollected.code(),
+        ),
+        lists_on_enabled_list: Observation::unknown(
+            unknown_reason::UnknownReason::NotYetCollected.code(),
+        ),
+        lists_names: Observation::unknown(unknown_reason::UnknownReason::NotYetCollected.code()),
+        lists_left_all: Observation::unknown(unknown_reason::UnknownReason::NotYetCollected.code()),
+        lists_left_at: Observation::unknown(unknown_reason::UnknownReason::NotYetCollected.code()),
+        lists_last_list_name: Observation::unknown(
+            unknown_reason::UnknownReason::NotYetCollected.code(),
+        ),
+        lists_enabled_ids: Observation::unknown(
+            unknown_reason::UnknownReason::NotYetCollected.code(),
+        ),
+        lists_public_count: Observation::unknown(
+            unknown_reason::UnknownReason::NotYetCollected.code(),
+        ),
+        lists_personal_count: Observation::unknown(
+            unknown_reason::UnknownReason::NotYetCollected.code(),
+        ),
+        lists_first_seen_at: Observation::unknown(
+            unknown_reason::UnknownReason::NotYetCollected.code(),
+        ),
+        lists_last_seen_at: Observation::unknown(
+            unknown_reason::UnknownReason::NotYetCollected.code(),
+        ),
+        lists_days_on_list: Observation::unknown(
+            unknown_reason::UnknownReason::NotYetCollected.code(),
+        ),
+        lists_best_rank: Observation::unknown(
+            unknown_reason::UnknownReason::NotYetCollected.code(),
+        ),
+        lists_on_leave: Observation::unknown(unknown_reason::UnknownReason::NotYetCollected.code()),
+        lists_left_handled: Observation::unknown(
+            unknown_reason::UnknownReason::NotYetCollected.code(),
+        ),
+        lists_membership_states: Observation::unknown(
+            unknown_reason::UnknownReason::NotYetCollected.code(),
+        ),
+        request_origin: Observation::unknown(unknown_reason::UnknownReason::NotYetCollected.code()),
+        request_list_name: Observation::unknown(
+            unknown_reason::UnknownReason::NotYetCollected.code(),
+        ),
         series_movies: series_movies_observation(&title.facet, series_movies),
         // The roots the files are on, with their capacity, are applied by the
         // caller from one pass-wide root and capacity read. A caller that did
         // not apply them leaves them unknown, never a made-up figure.
-        storage_roots: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
+        storage_roots: Observation::unknown(unknown_reason::UnknownReason::NotYetCollected.code()),
         runtime_minutes: optional_known(title.runtime_minutes.map(i64::from)),
         original_language: optional_text(title.language.as_deref()),
         series_status: if !crate::facet_definition(&title.facet).has_episodes {
@@ -822,9 +749,15 @@ fn build_facts(
         country: optional_text(title.country.as_deref()),
         popularity: optional_known(title.popularity.filter(|value| value.is_finite())),
         release_date: release_date_observation(title),
-        theatrical_release_date: Observation::unknown(unknown_reason::FACT_RETIRED),
-        digital_release_date: Observation::unknown(unknown_reason::FACT_RETIRED),
-        physical_release_date: Observation::unknown(unknown_reason::FACT_RETIRED),
+        theatrical_release_date: Observation::unknown(
+            unknown_reason::UnknownReason::FactRetired.code(),
+        ),
+        digital_release_date: Observation::unknown(
+            unknown_reason::UnknownReason::FactRetired.code(),
+        ),
+        physical_release_date: Observation::unknown(
+            unknown_reason::UnknownReason::FactRetired.code(),
+        ),
         days_since_added: days_since(evaluation_time, title.created_at),
         max_video_height: max_video_height_observation(files),
         season_count: episode_shape_default(&title.facet),
@@ -838,32 +771,56 @@ fn build_facts(
         // Tag, rating and watchlist facts are loaded per batch, only for a
         // rule that reads them, and applied by the caller; a caller that did
         // not load them leaves them unknown.
-        genres: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
-        rating: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
-        ratings: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
-        age_rating: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
-        certifications: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
-        certification_label: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
-        certification_rank: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
-        award_count: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
-        awards: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
+        genres: Observation::unknown(unknown_reason::UnknownReason::NotYetCollected.code()),
+        rating: Observation::unknown(unknown_reason::UnknownReason::NotYetCollected.code()),
+        ratings: Observation::unknown(unknown_reason::UnknownReason::NotYetCollected.code()),
+        age_rating: Observation::unknown(unknown_reason::UnknownReason::NotYetCollected.code()),
+        certifications: Observation::unknown(unknown_reason::UnknownReason::NotYetCollected.code()),
+        certification_label: Observation::unknown(
+            unknown_reason::UnknownReason::NotYetCollected.code(),
+        ),
+        certification_rank: Observation::unknown(
+            unknown_reason::UnknownReason::NotYetCollected.code(),
+        ),
+        award_count: Observation::unknown(unknown_reason::UnknownReason::NotYetCollected.code()),
+        awards: Observation::unknown(unknown_reason::UnknownReason::NotYetCollected.code()),
         play_count_total: if !crate::facet_definition(&title.facet).has_episodes {
             play_count_total_observation(watch, |play| {
                 play.kind == scryer_domain::MediaServerSignalKind::Movie
             })
         } else {
-            Observation::unknown(unknown_reason::SHOW_WATCH_ROLLUP_UNAVAILABLE)
+            Observation::unknown(unknown_reason::UnknownReason::ShowWatchRollupUnavailable.code())
         },
-        watchlisted_by_user_ids: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
-        watchlisted_by_usernames: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
-        watchlisted_by_anyone: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
-        watchlisted_by_any_requester: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
-        watchlist_added_at: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
-        watchlist_origins: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
-        favorited_by_user_ids: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
-        favorited_by_usernames: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
-        favorited_by_anyone: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
-        favorited_by_any_requester: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
+        watchlisted_by_user_ids: Observation::unknown(
+            unknown_reason::UnknownReason::NotYetCollected.code(),
+        ),
+        watchlisted_by_usernames: Observation::unknown(
+            unknown_reason::UnknownReason::NotYetCollected.code(),
+        ),
+        watchlisted_by_anyone: Observation::unknown(
+            unknown_reason::UnknownReason::NotYetCollected.code(),
+        ),
+        watchlisted_by_any_requester: Observation::unknown(
+            unknown_reason::UnknownReason::NotYetCollected.code(),
+        ),
+        watchlist_added_at: Observation::unknown(
+            unknown_reason::UnknownReason::NotYetCollected.code(),
+        ),
+        watchlist_origins: Observation::unknown(
+            unknown_reason::UnknownReason::NotYetCollected.code(),
+        ),
+        favorited_by_user_ids: Observation::unknown(
+            unknown_reason::UnknownReason::NotYetCollected.code(),
+        ),
+        favorited_by_usernames: Observation::unknown(
+            unknown_reason::UnknownReason::NotYetCollected.code(),
+        ),
+        favorited_by_anyone: Observation::unknown(
+            unknown_reason::UnknownReason::NotYetCollected.code(),
+        ),
+        favorited_by_any_requester: Observation::unknown(
+            unknown_reason::UnknownReason::NotYetCollected.code(),
+        ),
         season_progress: progress.season_progress,
         requester_furthest_season_number: progress.requester_furthest_season_number,
         requester_furthest_episode_number: progress.requester_furthest_episode_number,
@@ -879,7 +836,7 @@ fn build_facts(
 /// batch, only for a rule that reads it, and laid over this by the caller.
 fn episode_shape_default<T: serde::Serialize>(facet: &MediaFacet) -> Observation<T> {
     if crate::facet_definition(facet).has_episodes {
-        Observation::unknown(unknown_reason::NOT_YET_COLLECTED)
+        Observation::unknown(unknown_reason::UnknownReason::NotYetCollected.code())
     } else {
         Observation::absent()
     }
@@ -913,7 +870,7 @@ fn max_video_height_observation(files: &[TitleMediaFile]) -> Observation<i64> {
         .iter()
         .any(|file| file.scan_status != crate::MediaFileScanStatus::Scanned)
     {
-        return Observation::unknown(unknown_reason::NOT_YET_COLLECTED);
+        return Observation::unknown(unknown_reason::UnknownReason::NotYetCollected.code());
     }
     optional_known(
         files
@@ -960,7 +917,7 @@ fn release_date_observation(title: &Title) -> Observation<String> {
     match earliest {
         Some(day) => Observation::known(day.format("%Y-%m-%d").to_string()),
         None if fetched.is_some() => Observation::absent(),
-        None => Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
+        None => Observation::unknown(unknown_reason::UnknownReason::NotYetCollected.code()),
     }
 }
 
@@ -971,7 +928,7 @@ fn play_count_total_observation(
     in_scope: impl Fn(&AudiencePlay) -> bool,
 ) -> Observation<i64> {
     if let Some(reason) = watch.context.audience_unavailable_reason() {
-        return Observation::unknown(reason);
+        return Observation::unknown(reason.code());
     }
     Observation::known(
         watch
@@ -996,11 +953,11 @@ impl ClaimObservations {
     /// Every claim fact unknown for one reason. Used when the store could not
     /// be read at all: reporting "no claims" there is how a rule deletes a
     /// title a lease was holding.
-    fn all_unknown(reason: &'static str) -> Self {
+    fn all_unknown(reason: unknown_reason::UnknownReason) -> Self {
         Self {
-            request_lease_state: Observation::unknown(reason),
-            request_lease_expires_at: Observation::unknown(reason),
-            active_retention_claims: Observation::unknown(reason),
+            request_lease_state: Observation::unknown(reason.code()),
+            request_lease_expires_at: Observation::unknown(reason.code()),
+            active_retention_claims: Observation::unknown(reason.code()),
         }
     }
 }
@@ -1033,7 +990,7 @@ fn claim_observations(
     claims: LifecycleTitleClaims<'_>,
 ) -> ClaimObservations {
     if !claims.store_readable {
-        return ClaimObservations::all_unknown(unknown_reason::CLAIM_STORE_UNREADABLE);
+        return ClaimObservations::all_unknown(unknown_reason::UnknownReason::ClaimStoreUnreadable);
     }
 
     let retention = claims.claims.unwrap_or_default();
@@ -1063,7 +1020,7 @@ fn claim_observations(
         .filter_map(|claim| claim.expires_at)
         .max()
         .map_or_else(
-            || Observation::absent_because(unknown_reason::NO_LIVE_LEASE),
+            || Observation::absent_because(unknown_reason::UnknownReason::NoLiveLease.code()),
             |latest| Observation::known(latest.to_rfc3339()),
         );
 
@@ -1117,7 +1074,7 @@ pub(crate) fn title_quality_profile_id(title: &Title) -> Option<String> {
 ///
 /// No `created_by` is a confirmed answer, not a gap: the title arrived from a
 /// scan or from discovery rather than through the add flow, so both facts are
-/// absent and carry [`unknown_reason::TITLE_ADDED_BY_SYSTEM`]. An id that no
+/// absent and carry [`unknown_reason::UnknownReason::TitleAddedBySystem`]. An id that no
 /// longer resolves is the opposite case — the id is still known, but the name
 /// is genuinely unavailable, so the name is unknown rather than falling back
 /// to the raw id, which a rule comparing usernames would read as a real name.
@@ -1127,13 +1084,13 @@ fn added_by_observations(
 ) -> (Observation<String>, Observation<String>) {
     let Some(user_id) = created_by.map(str::trim).filter(|id| !id.is_empty()) else {
         return (
-            Observation::absent_because(unknown_reason::TITLE_ADDED_BY_SYSTEM),
-            Observation::absent_because(unknown_reason::TITLE_ADDED_BY_SYSTEM),
+            Observation::absent_because(unknown_reason::UnknownReason::TitleAddedBySystem.code()),
+            Observation::absent_because(unknown_reason::UnknownReason::TitleAddedBySystem.code()),
         );
     };
 
     let username = usernames.get(user_id).map_or_else(
-        || Observation::unknown(unknown_reason::USER_NOT_FOUND),
+        || Observation::unknown(unknown_reason::UnknownReason::UserNotFound.code()),
         |username| Observation::known(username.clone()),
     );
     (Observation::known(user_id.to_string()), username)
@@ -1177,7 +1134,7 @@ fn requested_observations(
         Observation::known(true),
         Observation::known(user_ids.to_vec()),
         resolved.map_or_else(
-            || Observation::unknown(unknown_reason::USER_NOT_FOUND),
+            || Observation::unknown(unknown_reason::UnknownReason::UserNotFound.code()),
             Observation::known,
         ),
     )
@@ -1188,9 +1145,13 @@ fn requested_observations(
 /// the requesters without the time, rather than a made-up one.
 fn requested_at_observation(people: LifecycleTitlePeople<'_>) -> Observation<String> {
     match (people.requester_user_ids, people.requested_at) {
-        (None, _) => Observation::absent_because(unknown_reason::TITLE_NOT_REQUESTED),
+        (None, _) => {
+            Observation::absent_because(unknown_reason::UnknownReason::TitleNotRequested.code())
+        }
         (Some(_), Some(at)) => Observation::known(at.to_rfc3339()),
-        (Some(_), None) => Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
+        (Some(_), None) => {
+            Observation::unknown(unknown_reason::UnknownReason::NotYetCollected.code())
+        }
     }
 }
 
@@ -1240,8 +1201,8 @@ fn watcher_observations<'a>(
     for user_id in watchers {
         let Some(username) = usernames.get(user_id) else {
             return (
-                Observation::unknown(unknown_reason::USER_NOT_FOUND),
-                Observation::unknown(unknown_reason::USER_NOT_FOUND),
+                Observation::unknown(unknown_reason::UnknownReason::UserNotFound.code()),
+                Observation::unknown(unknown_reason::UnknownReason::UserNotFound.code()),
             );
         };
         let played = plays.get(user_id).cloned().unwrap_or_default();
@@ -1274,16 +1235,16 @@ struct WatchObservations {
 impl WatchObservations {
     /// Every watch fact unknown for one reason. Used wherever Scryer has no
     /// watch picture at all for the subject, rather than an empty one.
-    fn all_unknown(reason: &'static str) -> Self {
+    fn all_unknown(reason: unknown_reason::UnknownReason) -> Self {
         Self {
-            watched_by_user_ids: Observation::unknown(reason),
-            watched_by_usernames: Observation::unknown(reason),
-            watched_by_users: Observation::unknown(reason),
-            last_watched_at: Observation::unknown(reason),
-            watched_by_any_requester: Observation::unknown(reason),
-            watched_by_all_requesters: Observation::unknown(reason),
-            watched_by_anyone: Observation::unknown(reason),
-            last_watched_by_anyone_at: Observation::unknown(reason),
+            watched_by_user_ids: Observation::unknown(reason.code()),
+            watched_by_usernames: Observation::unknown(reason.code()),
+            watched_by_users: Observation::unknown(reason.code()),
+            last_watched_at: Observation::unknown(reason.code()),
+            watched_by_any_requester: Observation::unknown(reason.code()),
+            watched_by_all_requesters: Observation::unknown(reason.code()),
+            watched_by_anyone: Observation::unknown(reason.code()),
+            last_watched_by_anyone_at: Observation::unknown(reason.code()),
         }
     }
 
@@ -1305,7 +1266,7 @@ impl WatchObservations {
 fn anyone_observations<'a>(
     linked: impl Iterator<Item = &'a UserMediaSignal>,
     audience: impl Iterator<Item = &'a AudiencePlay>,
-    untimed_reason: &'static str,
+    untimed_reason: unknown_reason::UnknownReason,
 ) -> (Observation<bool>, Observation<String>) {
     let times: Vec<Option<DateTime<Utc>>> = linked
         .filter(|signal| signal.played)
@@ -1313,10 +1274,10 @@ fn anyone_observations<'a>(
         .chain(audience.map(|play| play.last_played_at))
         .collect();
     let last = if times.iter().any(Option::is_none) {
-        Observation::unknown(untimed_reason)
+        Observation::unknown(untimed_reason.code())
     } else {
         times.iter().flatten().max().map_or_else(
-            || Observation::absent_because(unknown_reason::NEVER_WATCHED),
+            || Observation::absent_because(unknown_reason::UnknownReason::NeverWatched.code()),
             |latest| Observation::known(latest.to_rfc3339()),
         )
     };
@@ -1328,7 +1289,10 @@ fn movie_anyone_observations(
     watch: LifecycleTitleWatch<'_>,
 ) -> (Observation<bool>, Observation<String>) {
     if let Some(reason) = watch.context.audience_unavailable_reason() {
-        return (Observation::unknown(reason), Observation::unknown(reason));
+        return (
+            Observation::unknown(reason.code()),
+            Observation::unknown(reason.code()),
+        );
     }
     anyone_observations(
         watch
@@ -1343,7 +1307,7 @@ fn movie_anyone_observations(
             .iter()
             .filter(|play| watch.context.observes(&play.connection_id))
             .filter(|play| play.kind == scryer_domain::MediaServerSignalKind::Movie),
-        unknown_reason::PLAY_TIME_MISSING,
+        unknown_reason::UnknownReason::PlayTimeMissing,
     )
 }
 
@@ -1355,14 +1319,17 @@ fn scoped_anyone_observations(
     episode_ids: &HashSet<&str>,
 ) -> (Observation<bool>, Observation<String>) {
     if let Some(reason) = watch.context.audience_unavailable_reason() {
-        return (Observation::unknown(reason), Observation::unknown(reason));
+        return (
+            Observation::unknown(reason.code()),
+            Observation::unknown(reason.code()),
+        );
     }
     anyone_observations(
         episode_ids.iter().flat_map(|id| by_episode.signals(id)),
         episode_ids
             .iter()
             .flat_map(|id| by_episode.audience(id).iter().copied()),
-        unknown_reason::EPISODE_PLAY_TIME_MISSING,
+        unknown_reason::UnknownReason::EpisodePlayTimeMissing,
     )
 }
 
@@ -1374,7 +1341,7 @@ fn scoped_play_count_total_observation(
     episode_ids: &HashSet<&str>,
 ) -> Observation<i64> {
     if let Some(reason) = watch.context.audience_unavailable_reason() {
-        return Observation::unknown(reason);
+        return Observation::unknown(reason.code());
     }
     Observation::known(
         episode_ids
@@ -1412,7 +1379,9 @@ fn watch_observations(
     watch: LifecycleTitleWatch<'_>,
 ) -> WatchObservations {
     if crate::facet_definition(facet).has_episodes {
-        return WatchObservations::all_unknown(unknown_reason::SHOW_WATCH_ROLLUP_UNAVAILABLE);
+        return WatchObservations::all_unknown(
+            unknown_reason::UnknownReason::ShowWatchRollupUnavailable,
+        );
     }
     if let Some(reason) = watch.context.unavailable_reason() {
         // The anonymous pair has its own gate: the audience read is every
@@ -1448,9 +1417,9 @@ fn watch_observations(
 
     let (watched_by_user_ids, watched_by_usernames, watched_by_users) = if unattributed {
         (
-            Observation::unknown(unknown_reason::SIGNAL_IDENTITY_MISSING),
-            Observation::unknown(unknown_reason::SIGNAL_IDENTITY_MISSING),
-            Observation::unknown(unknown_reason::SIGNAL_IDENTITY_MISSING),
+            Observation::unknown(unknown_reason::UnknownReason::SignalIdentityMissing.code()),
+            Observation::unknown(unknown_reason::UnknownReason::SignalIdentityMissing.code()),
+            Observation::unknown(unknown_reason::UnknownReason::SignalIdentityMissing.code()),
         )
     } else {
         let (names, users) = watcher_observations(watchers.iter().copied(), &plays, usernames);
@@ -1465,14 +1434,14 @@ fn watch_observations(
     // `not last_watched_at` rule act on a title someone has seen, and the
     // newest time among the rest may be older than the untimed one.
     let last_watched_at = if played.iter().any(|signal| signal.last_played_at.is_none()) {
-        Observation::unknown(unknown_reason::PLAY_TIME_MISSING)
+        Observation::unknown(unknown_reason::UnknownReason::PlayTimeMissing.code())
     } else {
         played
             .iter()
             .filter_map(|signal| signal.last_played_at)
             .max()
             .map_or_else(
-                || Observation::absent_because(unknown_reason::NEVER_WATCHED),
+                || Observation::absent_because(unknown_reason::UnknownReason::NeverWatched.code()),
                 |latest| Observation::known(latest.to_rfc3339()),
             )
     };
@@ -1512,21 +1481,26 @@ fn requester_watch_observations(
 ) -> (Observation<bool>, Observation<bool>) {
     if requester_user_ids.unwrap_or_default().is_empty() {
         return (
-            Observation::absent_because(unknown_reason::TITLE_NOT_REQUESTED),
-            Observation::absent_because(unknown_reason::TITLE_NOT_REQUESTED),
+            Observation::absent_because(unknown_reason::UnknownReason::TitleNotRequested.code()),
+            Observation::absent_because(unknown_reason::UnknownReason::TitleNotRequested.code()),
         );
     }
     // An unnamed watcher could be any of these requesters, so neither rollup
     // can be computed without possibly attributing a play to the wrong person.
     if unattributed {
         return (
-            Observation::unknown(unknown_reason::SIGNAL_IDENTITY_MISSING),
-            Observation::unknown(unknown_reason::SIGNAL_IDENTITY_MISSING),
+            Observation::unknown(unknown_reason::UnknownReason::SignalIdentityMissing.code()),
+            Observation::unknown(unknown_reason::UnknownReason::SignalIdentityMissing.code()),
         );
     }
     let requesters = match observed_requesters(requester_user_ids, context) {
         Ok(requesters) => requesters.unwrap_or_default(),
-        Err(reason) => return (Observation::unknown(reason), Observation::unknown(reason)),
+        Err(reason) => {
+            return (
+                Observation::unknown(reason.code()),
+                Observation::unknown(reason.code()),
+            );
+        }
     };
 
     (
@@ -1551,7 +1525,7 @@ fn first_imported_observation(files: &[TitleMediaFile]) -> Observation<String> {
     }
 
     first_imported_instant(files).map_or_else(
-        || Observation::unknown(unknown_reason::FILE_TIMESTAMPS_UNAVAILABLE),
+        || Observation::unknown(unknown_reason::UnknownReason::FileTimestampsUnavailable.code()),
         |earliest| Observation::known(earliest.to_rfc3339()),
     )
 }
@@ -1575,7 +1549,7 @@ pub(crate) fn first_imported_instant(files: &[TitleMediaFile]) -> Option<DateTim
 /// batched preview can afford.
 fn episode_count_observation(facet: &MediaFacet) -> Observation<i64> {
     if crate::facet_definition(facet).has_episodes {
-        Observation::unknown(unknown_reason::NOT_YET_COLLECTED)
+        Observation::unknown(unknown_reason::UnknownReason::NotYetCollected.code())
     } else {
         Observation::absent()
     }
@@ -1799,7 +1773,9 @@ pub(crate) fn build_subject_input_with_episode_watch(
                 .count() as i64,
         );
         input.facts.episode_file_count = if subject.episode_file_count_unresolved {
-            Observation::unknown(unknown_reason::EPISODE_FILE_COVERAGE_UNRESOLVED)
+            Observation::unknown(
+                unknown_reason::UnknownReason::EpisodeFileCoverageUnresolved.code(),
+            )
         } else {
             Observation::known(subject.episode_file_count)
         };
@@ -1905,7 +1881,8 @@ fn retention_rank_observations(
     subject: &super::subjects::LifecycleSubject,
     completed_retention_episode_ids: Option<&BTreeSet<String>>,
 ) -> (Observation<i64>, Observation<i64>) {
-    let unavailable = || Observation::unknown(unknown_reason::RETENTION_RANK_UNAVAILABLE);
+    let unavailable =
+        || Observation::unknown(unknown_reason::UnknownReason::RetentionRankUnavailable.code());
     let Some(inventory) = subject.inventory.as_ref() else {
         return (unavailable(), unavailable());
     };
@@ -1988,10 +1965,14 @@ fn scoped_watch_observations_from(
                 | scryer_domain::LifecycleRuleSubjectKind::Title
         ) {
             let Some(air_date) = episode.air_date.as_deref() else {
-                return WatchObservations::all_unknown(unknown_reason::EPISODE_AIR_DATE_UNRESOLVED);
+                return WatchObservations::all_unknown(
+                    unknown_reason::UnknownReason::EpisodeAirDateUnresolved,
+                );
             };
             let Some(aired) = air_date_has_aired(air_date, evaluation_time.date_naive()) else {
-                return WatchObservations::all_unknown(unknown_reason::EPISODE_AIR_DATE_UNRESOLVED);
+                return WatchObservations::all_unknown(
+                    unknown_reason::UnknownReason::EpisodeAirDateUnresolved,
+                );
             };
             if !aired {
                 continue;
@@ -2016,7 +1997,9 @@ fn scoped_watch_observations_from(
             watched_by_user_ids: Observation::known(vec![]),
             watched_by_usernames: Observation::known(vec![]),
             watched_by_users: Observation::known(vec![]),
-            last_watched_at: Observation::absent_because(unknown_reason::NO_AIRED_EPISODE),
+            last_watched_at: Observation::absent_because(
+                unknown_reason::UnknownReason::NoAiredEpisode.code(),
+            ),
             watched_by_any_requester: Observation::known(false),
             watched_by_all_requesters: Observation::known(false),
             watched_by_anyone: anyone.0,
@@ -2046,8 +2029,10 @@ fn scoped_watch_observations_from(
             value: watchers, ..
         } = observed.watched_by_user_ids
         else {
-            return WatchObservations::all_unknown(unknown_reason::SIGNAL_IDENTITY_MISSING)
-                .with_audience(anyone);
+            return WatchObservations::all_unknown(
+                unknown_reason::UnknownReason::SignalIdentityMissing,
+            )
+            .with_audience(anyone);
         };
         let watchers: BTreeSet<String> = watchers.into_iter().collect();
         complete = Some(match complete {
@@ -2076,10 +2061,10 @@ fn scoped_watch_observations_from(
         watched_by_usernames,
         watched_by_users,
         last_watched_at: if missing_play_time {
-            Observation::unknown(unknown_reason::EPISODE_PLAY_TIME_MISSING)
+            Observation::unknown(unknown_reason::UnknownReason::EpisodePlayTimeMissing.code())
         } else {
             latest.map_or_else(
-                || Observation::absent_because(unknown_reason::NEVER_WATCHED),
+                || Observation::absent_because(unknown_reason::UnknownReason::NeverWatched.code()),
                 |at| Observation::known(at.to_rfc3339()),
             )
         },
@@ -2102,27 +2087,27 @@ pub(crate) struct WatchProgressObservations {
 }
 
 impl WatchProgressObservations {
-    fn all_unknown(reason: &'static str) -> Self {
+    fn all_unknown(reason: unknown_reason::UnknownReason) -> Self {
         Self {
-            season_progress: Observation::unknown(reason),
-            requester_furthest_season_number: Observation::unknown(reason),
-            requester_furthest_episode_number: Observation::unknown(reason),
-            requester_furthest_season_progress_percent: Observation::unknown(reason),
-            requester_last_watched_season_number: Observation::unknown(reason),
-            requester_last_watched_episode_number: Observation::unknown(reason),
-            watch_progress_by_user: Observation::unknown(reason),
+            season_progress: Observation::unknown(reason.code()),
+            requester_furthest_season_number: Observation::unknown(reason.code()),
+            requester_furthest_episode_number: Observation::unknown(reason.code()),
+            requester_furthest_season_progress_percent: Observation::unknown(reason.code()),
+            requester_last_watched_season_number: Observation::unknown(reason.code()),
+            requester_last_watched_episode_number: Observation::unknown(reason.code()),
+            watch_progress_by_user: Observation::unknown(reason.code()),
         }
     }
 
-    fn all_absent(reason: &'static str) -> Self {
+    fn all_absent(reason: unknown_reason::UnknownReason) -> Self {
         Self {
-            season_progress: Observation::absent_because(reason),
-            requester_furthest_season_number: Observation::absent_because(reason),
-            requester_furthest_episode_number: Observation::absent_because(reason),
-            requester_furthest_season_progress_percent: Observation::absent_because(reason),
-            requester_last_watched_season_number: Observation::absent_because(reason),
-            requester_last_watched_episode_number: Observation::absent_because(reason),
-            watch_progress_by_user: Observation::absent_because(reason),
+            season_progress: Observation::absent_because(reason.code()),
+            requester_furthest_season_number: Observation::absent_because(reason.code()),
+            requester_furthest_episode_number: Observation::absent_because(reason.code()),
+            requester_furthest_season_progress_percent: Observation::absent_because(reason.code()),
+            requester_last_watched_season_number: Observation::absent_because(reason.code()),
+            requester_last_watched_episode_number: Observation::absent_because(reason.code()),
+            watch_progress_by_user: Observation::absent_because(reason.code()),
         }
     }
 
@@ -2204,7 +2189,7 @@ impl UserProgress<'_> {
 fn observed_requesters<'a>(
     requester_user_ids: Option<&'a [String]>,
     context: &LifecycleWatchContext,
-) -> Result<Option<&'a [String]>, &'static str> {
+) -> Result<Option<&'a [String]>, unknown_reason::UnknownReason> {
     let requesters = requester_user_ids.unwrap_or_default();
     if requesters.is_empty() {
         return Ok(None);
@@ -2215,7 +2200,7 @@ fn observed_requesters<'a>(
         !context.linked_user_ids.contains(requester.as_str())
             && !context.unswept_user_ids.contains(requester.as_str())
     }) {
-        return Err(unknown_reason::REQUESTER_NOT_LINKED);
+        return Err(unknown_reason::UnknownReason::RequesterNotLinked);
     }
     // Linked, but through a link no sweep has read: their plays there have
     // never been seen, so "did not watch" would be a guess.
@@ -2223,7 +2208,7 @@ fn observed_requesters<'a>(
         .iter()
         .any(|requester| context.unswept_user_ids.contains(requester.as_str()))
     {
-        return Err(unknown_reason::REQUESTER_NOT_YET_SWEPT);
+        return Err(unknown_reason::UnknownReason::RequesterNotYetSwept);
     }
     Ok(Some(requesters))
 }
@@ -2299,7 +2284,7 @@ fn watch_progress_observations(
         {
             let Some(user_id) = signal_user_id(signal) else {
                 return WatchProgressObservations::all_unknown(
-                    unknown_reason::SIGNAL_IDENTITY_MISSING,
+                    unknown_reason::UnknownReason::SignalIdentityMissing,
                 );
             };
             let user = users.entry(user_id).or_default();
@@ -2350,7 +2335,7 @@ fn watch_progress_observations(
         })
         .collect::<Option<Vec<_>>>()
         .map_or_else(
-            || Observation::unknown(unknown_reason::USER_NOT_FOUND),
+            || Observation::unknown(unknown_reason::UnknownReason::UserNotFound.code()),
             Observation::known,
         );
 
@@ -2407,13 +2392,17 @@ fn watch_progress_observations(
     let progress = WatchProgressObservations {
         season_progress,
         watch_progress_by_user,
-        ..WatchProgressObservations::all_unknown(unknown_reason::NOT_YET_COLLECTED)
+        ..WatchProgressObservations::all_unknown(unknown_reason::UnknownReason::NotYetCollected)
     };
     if requesters.is_none() {
         return progress.with_requester_scalars(|| {
             (
-                Observation::absent_because(unknown_reason::TITLE_NOT_REQUESTED),
-                Observation::absent_because(unknown_reason::TITLE_NOT_REQUESTED),
+                Observation::absent_because(
+                    unknown_reason::UnknownReason::TitleNotRequested.code(),
+                ),
+                Observation::absent_because(
+                    unknown_reason::UnknownReason::TitleNotRequested.code(),
+                ),
             )
         });
     }
@@ -2424,8 +2413,8 @@ fn watch_progress_observations(
     else {
         return progress.with_requester_scalars(|| {
             (
-                Observation::absent_because(unknown_reason::NEVER_WATCHED),
-                Observation::absent_because(unknown_reason::NEVER_WATCHED),
+                Observation::absent_because(unknown_reason::UnknownReason::NeverWatched.code()),
+                Observation::absent_because(unknown_reason::UnknownReason::NeverWatched.code()),
             )
         });
     };
@@ -2440,12 +2429,14 @@ fn watch_progress_observations(
                 .unwrap_or(0);
             Observation::known((watched as f64 * 100.0) / aired.max(1) as f64)
         }
-        None => Observation::unknown(unknown_reason::EPISODE_AIR_DATE_UNRESOLVED),
+        None => {
+            Observation::unknown(unknown_reason::UnknownReason::EpisodeAirDateUnresolved.code())
+        }
     };
     let (last_season, last_episode) = if requester_progress.iter().any(|user| user.untimed) {
         (
-            Observation::unknown(unknown_reason::EPISODE_PLAY_TIME_MISSING),
-            Observation::unknown(unknown_reason::EPISODE_PLAY_TIME_MISSING),
+            Observation::unknown(unknown_reason::UnknownReason::EpisodePlayTimeMissing.code()),
+            Observation::unknown(unknown_reason::UnknownReason::EpisodePlayTimeMissing.code()),
         )
     } else {
         // Someone reached `furthest`, so there is a timed play.
@@ -2453,8 +2444,8 @@ fn watch_progress_observations(
         match last {
             Some((_, place)) => (Observation::known(place.0), Observation::known(place.1)),
             None => (
-                Observation::absent_because(unknown_reason::NEVER_WATCHED),
-                Observation::absent_because(unknown_reason::NEVER_WATCHED),
+                Observation::absent_because(unknown_reason::UnknownReason::NeverWatched.code()),
+                Observation::absent_because(unknown_reason::UnknownReason::NeverWatched.code()),
             ),
         }
     };
@@ -2718,7 +2709,7 @@ pub(crate) mod tests {
             assert_eq!(observation["status"], "unknown", "{status}");
             assert_eq!(
                 observation["reason"],
-                unknown_reason::NOT_YET_COLLECTED,
+                unknown_reason::UnknownReason::NotYetCollected.code(),
                 "{status}"
             );
         }
@@ -2897,7 +2888,7 @@ pub(crate) mod tests {
             &usernames(&[]),
             &LifecycleWatchContext {
                 freshness: WatchSignalFreshness::Unavailable(
-                    unknown_reason::NO_MEDIA_SERVER_CONNECTION,
+                    unknown_reason::UnknownReason::NoMediaServerConnection,
                 ),
                 ..Default::default()
             },
@@ -2915,7 +2906,7 @@ pub(crate) mod tests {
             &usernames(&[]),
             &LifecycleWatchContext {
                 freshness: WatchSignalFreshness::Unavailable(
-                    unknown_reason::SIGNAL_SYNC_NEVER_SUCCEEDED,
+                    unknown_reason::UnknownReason::SignalSyncNeverSucceeded,
                 ),
                 ..Default::default()
             },
@@ -2935,7 +2926,9 @@ pub(crate) mod tests {
             None,
             &usernames(&[]),
             &LifecycleWatchContext {
-                freshness: WatchSignalFreshness::Unavailable(unknown_reason::SIGNALS_STALE),
+                freshness: WatchSignalFreshness::Unavailable(
+                    unknown_reason::UnknownReason::SignalsStale,
+                ),
                 ..Default::default()
             },
             Some(&[signal(Some("user-1"), true, "2024-05-01T00:00:00Z")]),
@@ -3152,7 +3145,7 @@ pub(crate) mod tests {
             assert_eq!(doc["observations"][fact]["status"], "unknown", "{fact}");
             assert_eq!(
                 doc["observations"][fact]["reason"],
-                unknown_reason::REQUESTER_NOT_YET_SWEPT,
+                unknown_reason::UnknownReason::RequesterNotYetSwept.code(),
                 "{fact}"
             );
         }
@@ -3174,7 +3167,7 @@ pub(crate) mod tests {
 
         assert_eq!(
             doc["observations"]["watched_by_any_requester"]["reason"],
-            unknown_reason::REQUESTER_NOT_LINKED
+            unknown_reason::UnknownReason::RequesterNotLinked.code()
         );
     }
 
@@ -3202,7 +3195,7 @@ pub(crate) mod tests {
             assert_eq!(doc["observations"]["last_watched_at"]["status"], "unknown");
             assert_eq!(
                 doc["observations"]["last_watched_at"]["reason"],
-                unknown_reason::PLAY_TIME_MISSING
+                unknown_reason::UnknownReason::PlayTimeMissing.code()
             );
             // Who watched it is still known.
             assert!(
@@ -3216,7 +3209,7 @@ pub(crate) mod tests {
     #[test]
     fn unknown_reason_codes_are_distinct_lowercase_and_complete() {
         let mut seen = HashSet::new();
-        for code in unknown_reason::ALL {
+        for code in unknown_reason::UnknownReason::CODES {
             assert!(seen.insert(*code), "duplicate unknown reason {code}");
             assert!(
                 !code.is_empty()
@@ -3227,13 +3220,13 @@ pub(crate) mod tests {
             );
         }
         for code in [
-            unknown_reason::PARTICIPANTS_NOT_YET_SWEPT,
-            unknown_reason::REQUESTER_NOT_YET_SWEPT,
-            unknown_reason::NO_LINKED_PARTICIPANTS,
-            unknown_reason::REQUESTER_NOT_LINKED,
+            unknown_reason::UnknownReason::ParticipantsNotYetSwept.code(),
+            unknown_reason::UnknownReason::RequesterNotYetSwept.code(),
+            unknown_reason::UnknownReason::NoLinkedParticipants.code(),
+            unknown_reason::UnknownReason::RequesterNotLinked.code(),
         ] {
             assert!(
-                unknown_reason::ALL.contains(&code),
+                unknown_reason::UnknownReason::CODES.contains(&code),
                 "{code} missing from ALL"
             );
         }
@@ -3334,7 +3327,7 @@ pub(crate) mod tests {
         );
         assert_eq!(
             doc["observations"]["request_lease_expires_at"]["reason"],
-            unknown_reason::NO_LIVE_LEASE
+            unknown_reason::UnknownReason::NoLiveLease.code()
         );
     }
 
@@ -3453,7 +3446,7 @@ pub(crate) mod tests {
             assert_eq!(doc["observations"][fact]["status"], "unknown", "{fact}");
             assert_eq!(
                 doc["observations"][fact]["reason"],
-                unknown_reason::CLAIM_STORE_UNREADABLE,
+                unknown_reason::UnknownReason::ClaimStoreUnreadable.code(),
                 "{fact}"
             );
         }
@@ -3725,7 +3718,7 @@ pub(crate) mod tests {
         assert_matches!(
             observed.last_watched_at,
             Observation::Absent { ref reason, .. }
-                if reason.as_deref() == Some(unknown_reason::NEVER_WATCHED),
+                if reason.as_deref() == Some(unknown_reason::UnknownReason::NeverWatched.code()),
             "an episode nobody played was never watched: {:?}",
             observed.last_watched_at
         );
@@ -3841,7 +3834,7 @@ pub(crate) mod tests {
         assert_matches!(
             facts.watched_by_user_ids,
             Observation::Unknown { reason, .. }
-                if reason == unknown_reason::EPISODE_AIR_DATE_UNRESOLVED
+                if reason == unknown_reason::UnknownReason::EpisodeAirDateUnresolved.code()
         );
     }
 
@@ -4090,14 +4083,16 @@ pub(crate) mod tests {
         );
         assert_eq!(
             doc["observations"]["last_watched_by_anyone_at"]["reason"],
-            unknown_reason::NEVER_WATCHED
+            unknown_reason::UnknownReason::NeverWatched.code()
         );
     }
 
     #[test]
     fn an_unread_audience_makes_only_the_anonymous_pair_unknown() {
         let context = LifecycleWatchContext {
-            audience: WatchSignalFreshness::Unavailable(unknown_reason::AUDIENCE_NOT_READ),
+            audience: WatchSignalFreshness::Unavailable(
+                unknown_reason::UnknownReason::AudienceNotRead,
+            ),
             ..fresh_context(&["alice"])
         };
         let linked = [signal(Some("alice"), true, "2024-05-01T00:00:00Z")];
@@ -4109,7 +4104,7 @@ pub(crate) mod tests {
             assert_eq!(doc["observations"][fact]["status"], "unknown", "{fact}");
             assert_eq!(
                 doc["observations"][fact]["reason"],
-                unknown_reason::AUDIENCE_NOT_READ,
+                unknown_reason::UnknownReason::AudienceNotRead.code(),
                 "{fact}"
             );
         }
@@ -4122,11 +4117,13 @@ pub(crate) mod tests {
     #[test]
     fn a_closed_watch_gate_reports_its_own_reason_for_the_anonymous_pair() {
         let context = LifecycleWatchContext {
-            freshness: WatchSignalFreshness::Unavailable(unknown_reason::SIGNALS_STALE),
+            freshness: WatchSignalFreshness::Unavailable(
+                unknown_reason::UnknownReason::SignalsStale,
+            ),
             ..fresh_context(&["alice"])
         };
         let doc = audience_document(&context, None, None);
-        assert_watch_facts_unknown(&doc, unknown_reason::SIGNALS_STALE);
+        assert_watch_facts_unknown(&doc, unknown_reason::UnknownReason::SignalsStale.code());
     }
 
     #[test]
@@ -4143,7 +4140,7 @@ pub(crate) mod tests {
         assert_eq!(doc["facts"]["watched_by_anyone"], true);
         assert_eq!(
             doc["observations"]["last_watched_by_anyone_at"]["reason"],
-            unknown_reason::PLAY_TIME_MISSING
+            unknown_reason::UnknownReason::PlayTimeMissing.code()
         );
     }
 
@@ -4259,7 +4256,7 @@ pub(crate) mod tests {
         ] {
             assert_eq!(
                 doc["observations"][retired]["reason"],
-                unknown_reason::FACT_RETIRED,
+                unknown_reason::UnknownReason::FactRetired.code(),
                 "{retired} holds a saved rule instead of reading as missing"
             );
             assert!(facts.get(retired).is_none(), "{retired}");
@@ -4280,7 +4277,7 @@ pub(crate) mod tests {
         let doc = document(&movie, None, &HashMap::new());
         assert_eq!(
             doc["observations"]["release_date"]["reason"],
-            unknown_reason::NOT_YET_COLLECTED,
+            unknown_reason::UnknownReason::NotYetCollected.code(),
             "no date and nothing fetched is unknown, not absent"
         );
 
@@ -4333,13 +4330,15 @@ pub(crate) mod tests {
         );
 
         let unread = LifecycleWatchContext {
-            audience: WatchSignalFreshness::Unavailable(unknown_reason::AUDIENCE_NOT_READ),
+            audience: WatchSignalFreshness::Unavailable(
+                unknown_reason::UnknownReason::AudienceNotRead,
+            ),
             ..fresh_context(&["alice"])
         };
         let doc = audience_document(&unread, None, Some(&audience));
         assert_eq!(
             doc["observations"]["play_count_total"]["reason"],
-            unknown_reason::AUDIENCE_NOT_READ
+            unknown_reason::UnknownReason::AudienceNotRead.code()
         );
     }
 
@@ -4387,7 +4386,7 @@ pub(crate) mod tests {
         );
         assert_eq!(
             unrequested["observations"]["requested_at"]["reason"],
-            unknown_reason::TITLE_NOT_REQUESTED
+            unknown_reason::UnknownReason::TitleNotRequested.code()
         );
 
         // Requesters without their time is a caller gap, never a made-up time.
@@ -4487,7 +4486,7 @@ pub(crate) mod tests {
             assert_eq!(doc["observations"][fact]["status"], "unknown", "{fact}");
             assert_eq!(
                 doc["observations"][fact]["reason"],
-                unknown_reason::USER_NOT_FOUND,
+                unknown_reason::UnknownReason::UserNotFound.code(),
                 "{fact}"
             );
         }
@@ -4539,7 +4538,9 @@ pub(crate) mod tests {
     #[test]
     fn named_watch_facts_follow_the_watcher_gate() {
         let closed = LifecycleWatchContext {
-            freshness: WatchSignalFreshness::Unavailable(unknown_reason::SIGNALS_STALE),
+            freshness: WatchSignalFreshness::Unavailable(
+                unknown_reason::UnknownReason::SignalsStale,
+            ),
             ..fresh_context(&["viewer-a"])
         };
         let doc = watch_document(
@@ -4557,7 +4558,7 @@ pub(crate) mod tests {
             assert!(doc["facts"].get(fact).is_none(), "{fact}");
             assert_eq!(
                 doc["observations"][fact]["reason"],
-                unknown_reason::SIGNALS_STALE,
+                unknown_reason::UnknownReason::SignalsStale.code(),
                 "{fact}"
             );
         }
@@ -4572,7 +4573,7 @@ pub(crate) mod tests {
         for fact in ["watched_by_usernames", "watched_by_users"] {
             assert_eq!(
                 show["observations"][fact]["reason"],
-                unknown_reason::SHOW_WATCH_ROLLUP_UNAVAILABLE,
+                unknown_reason::UnknownReason::ShowWatchRollupUnavailable.code(),
                 "{fact}"
             );
         }
@@ -4636,7 +4637,7 @@ pub(crate) mod tests {
         );
         assert_matches!(
             missing_name.watched_by_users,
-            Observation::Unknown { ref reason, .. } if reason == unknown_reason::USER_NOT_FOUND
+            Observation::Unknown { ref reason, .. } if reason == unknown_reason::UnknownReason::UserNotFound.code()
         );
     }
 
@@ -5449,7 +5450,9 @@ pub(crate) mod tests {
         let mut signals = plays_through("bob", 1, 8);
         signals.push(play("bob", "s2e1", 9));
         let unavailable = LifecycleWatchContext {
-            freshness: WatchSignalFreshness::Unavailable(unknown_reason::NOT_YET_COLLECTED),
+            freshness: WatchSignalFreshness::Unavailable(
+                unknown_reason::UnknownReason::NotYetCollected,
+            ),
             ..fresh_context(&["bob"])
         };
         let unlinked_requester = vec!["carol".to_string()];
@@ -5512,7 +5515,7 @@ pub(crate) mod tests {
         assert_progress_unknown(
             &doc,
             &["requester_furthest_season_progress_percent"],
-            unknown_reason::EPISODE_AIR_DATE_UNRESOLVED,
+            unknown_reason::UnknownReason::EpisodeAirDateUnresolved.code(),
         );
     }
 
@@ -5733,7 +5736,7 @@ pub(crate) mod tests {
         assert_progress_absent(
             &doc,
             &REQUESTER_PROGRESS_FACTS,
-            unknown_reason::NEVER_WATCHED,
+            unknown_reason::UnknownReason::NeverWatched.code(),
         );
     }
 
@@ -5747,7 +5750,7 @@ pub(crate) mod tests {
         assert_progress_absent(
             &doc,
             &REQUESTER_PROGRESS_FACTS,
-            unknown_reason::TITLE_NOT_REQUESTED,
+            unknown_reason::UnknownReason::TitleNotRequested.code(),
         );
         let season = &doc["facts"]["season_progress"][0];
         assert!(season["requester_watched_episode_count"].is_null());
@@ -5782,7 +5785,7 @@ pub(crate) mod tests {
         assert_progress_unknown(
             &doc,
             &requester_scoped,
-            unknown_reason::REQUESTER_NOT_LINKED,
+            unknown_reason::UnknownReason::RequesterNotLinked.code(),
         );
         assert_eq!(
             doc["observations"]["watch_progress_by_user"]["status"],
@@ -5796,18 +5799,19 @@ pub(crate) mod tests {
         assert_progress_unknown(
             &doc,
             &requester_scoped,
-            unknown_reason::REQUESTER_NOT_YET_SWEPT,
+            unknown_reason::UnknownReason::RequesterNotYetSwept.code(),
         );
 
         // The watch gate itself is closed.
         let mut closed = fresh_context(&["alice"]);
-        closed.freshness =
-            WatchSignalFreshness::Unavailable(unknown_reason::NO_MEDIA_SERVER_CONNECTION);
+        closed.freshness = WatchSignalFreshness::Unavailable(
+            unknown_reason::UnknownReason::NoMediaServerConnection,
+        );
         let doc = progress_doc(&title, &closed, Some(&requesters), &signals);
         assert_progress_unknown(
             &doc,
             &PROGRESS_FACTS,
-            unknown_reason::NO_MEDIA_SERVER_CONNECTION,
+            unknown_reason::UnknownReason::NoMediaServerConnection.code(),
         );
 
         // A play Scryer cannot attribute to anyone.
@@ -5822,7 +5826,7 @@ pub(crate) mod tests {
         assert_progress_unknown(
             &doc,
             &PROGRESS_FACTS,
-            unknown_reason::SIGNAL_IDENTITY_MISSING,
+            unknown_reason::UnknownReason::SignalIdentityMissing.code(),
         );
 
         // An episode whose air date cannot be read.
@@ -5853,7 +5857,7 @@ pub(crate) mod tests {
         assert_progress_unknown(
             &doc,
             &["requester_furthest_season_progress_percent"],
-            unknown_reason::EPISODE_AIR_DATE_UNRESOLVED,
+            unknown_reason::UnknownReason::EpisodeAirDateUnresolved.code(),
         );
 
         // A requester's play with no time leaves where they last watched
@@ -5873,7 +5877,7 @@ pub(crate) mod tests {
                 "requester_last_watched_season_number",
                 "requester_last_watched_episode_number",
             ],
-            unknown_reason::EPISODE_PLAY_TIME_MISSING,
+            unknown_reason::UnknownReason::EpisodePlayTimeMissing.code(),
         );
     }
 
@@ -5898,7 +5902,7 @@ pub(crate) mod tests {
         assert_progress_absent(
             &doc,
             &REQUESTER_PROGRESS_FACTS,
-            unknown_reason::NEVER_WATCHED,
+            unknown_reason::UnknownReason::NeverWatched.code(),
         );
         assert_eq!(
             doc["facts"]["season_progress"][0]["anyone_linked_watched_episode_count"],
@@ -5934,7 +5938,11 @@ pub(crate) mod tests {
             None,
         ))
         .expect("input serializes");
-        assert_progress_absent(&doc, &PROGRESS_FACTS, unknown_reason::NOT_A_SERIES);
+        assert_progress_absent(
+            &doc,
+            &PROGRESS_FACTS,
+            unknown_reason::UnknownReason::NotASeries.code(),
+        );
     }
 
     #[test]

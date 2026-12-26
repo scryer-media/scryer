@@ -197,7 +197,7 @@ pub async fn restore_backup_bundle_into_sqlite_pool(
         let violations = foreign_key_violations(&mut conn).await?;
         if !violations.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::DATASTORE_BACKUP_FOREIGN_KEY_INVALID,
+                crate::error_reasons::BackupReason::ForeignKeyInvalid,
                 format!(
                     "restored database failed foreign key validation: {}",
                     format_foreign_key_violations(&violations)
@@ -210,7 +210,7 @@ pub async fn restore_backup_bundle_into_sqlite_pool(
             .filter(|table| payload.manifest().row_counts.contains_key(*table))
         {
             let expected_rows = payload.manifest().row_counts.get(table).ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::DATASTORE_BACKUP_TABLE_SET_MISMATCH, format!(
+                AppError::validation_refused(crate::error_reasons::BackupReason::TableSetMismatch, format!(
                     "backup bundle table set does not match the current restore catalog: missing [{}], unexpected []",
                     table
                 ))
@@ -226,7 +226,7 @@ pub async fn restore_backup_bundle_into_sqlite_pool(
                 })?;
             if actual_rows as u64 != *expected_rows {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::DATASTORE_RESTORED_TABLE_ROW_COUNT_MISMATCH,
+                    crate::error_reasons::RestoreReason::TableRowCountMismatch,
                     format!(
                         "restored table {table} row count mismatch: expected {expected_rows}, got {actual_rows}"
                     ),
@@ -960,7 +960,7 @@ async fn import_table_part(
             }
             query.execute(&mut **conn).await.map_err(|error| {
                 AppError::validation_refused(
-                    crate::error_reasons::DATASTORE_BACKUP_ROW_IMPORT_FAILED,
+                    crate::error_reasons::BackupReason::RowImportFailed,
                     format!("failed to import backup row for {table}:{line_number}: {error}"),
                 )
             })?;
@@ -1099,7 +1099,7 @@ fn bind_json_value<'q>(
             } else if let Some(value) = value.as_u64() {
                 let value = i64::try_from(value).map_err(|_| {
                     AppError::validation_refused(
-                        crate::error_reasons::DATASTORE_BACKUP_INTEGER_OUT_OF_RANGE,
+                        crate::error_reasons::BackupReason::IntegerOutOfRange,
                         "backup row contains an integer outside SQLite i64 range",
                     )
                 })?;
@@ -1108,7 +1108,7 @@ fn bind_json_value<'q>(
                 query.bind(value)
             } else {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::DATASTORE_BACKUP_NUMBER_UNSUPPORTED,
+                    crate::error_reasons::BackupReason::NumberUnsupported,
                     "backup row contains an unsupported numeric value",
                 ));
             }
@@ -1122,13 +1122,13 @@ fn bind_json_value<'q>(
                 .and_then(JsonValue::as_str)
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::DATASTORE_BACKUP_BLOB_BYTES_MISSING,
+                        crate::error_reasons::BackupReason::BlobBytesMissing,
                         "backup blob payload is missing base64 bytes",
                     )
                 })?;
             let bytes = STANDARD.decode_to_vec(encoded).map_err(|_| {
                 AppError::validation_refused(
-                    crate::error_reasons::DATASTORE_BACKUP_BLOB_BASE64_INVALID,
+                    crate::error_reasons::BackupReason::BlobBase64Invalid,
                     "backup blob payload is invalid base64".to_string(),
                 )
             })?;
@@ -1380,7 +1380,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             error.validation_reason(),
-            Some(crate::error_reasons::DATASTORE_BACKUP_ROW_INVALID)
+            Some(crate::error_reasons::BackupReason::RowInvalid.code())
         );
         // Line 301 of the file, counting the blank line, is the bad one.
         assert!(

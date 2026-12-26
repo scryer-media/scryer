@@ -5,7 +5,7 @@ use super::{
     Arguments, ToolContext, ToolEntry, ToolFuture, api_class, coded_error, coded_error_with,
     invalid_argument, local_read, tool,
 };
-use crate::error_reasons::{HTTP_MCP_SCHEMA_UNREADABLE, HTTP_MCP_SKILL_UNKNOWN};
+use crate::error_reasons::HttpMcpReason;
 use crate::mcp::catalog::{CATALOG, DENIED, Operation, SEARCH, one_line};
 use crate::mcp::schema_index::{SchemaIndex, schema_index};
 use crate::mcp::search::{QUERY_MAX_CHARS, Query, RESULT_LIMIT};
@@ -52,7 +52,7 @@ fn run(context: ToolContext, arguments: Arguments) -> ToolFuture {
             facts.insert("skills".into(), json!(skills));
             return Ok(coded_error_with(
                 "BAD_USER_INPUT",
-                HTTP_MCP_SKILL_UNKNOWN,
+                HttpMcpReason::SkillUnknown.code(),
                 "No served operation is in this skill.",
                 facts,
             ));
@@ -100,7 +100,7 @@ fn run(context: ToolContext, arguments: Arguments) -> ToolFuture {
                 let Some(index) = index.as_deref() else {
                     return Ok(coded_error(
                         "INTERNAL_SERVER_ERROR",
-                        HTTP_MCP_SCHEMA_UNREADABLE,
+                        HttpMcpReason::SchemaUnreadable.code(),
                         "The schema could not be read.",
                     ));
                 };

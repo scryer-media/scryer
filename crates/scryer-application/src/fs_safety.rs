@@ -313,7 +313,7 @@ pub(crate) fn resolve_available_root_for_path(path: &Path, roots: &[PathBuf]) ->
 pub(crate) fn containing_root_for_path(path: &Path, roots: &[PathBuf]) -> AppResult<PathBuf> {
     most_specific_containing_root(path, roots).ok_or_else(|| {
         AppError::validation_refused(
-            crate::delete_refusal::PATH_OUTSIDE_ROOTS,
+            crate::delete_refusal::DeleteRefusal::PathOutsideRoots,
             format!(
                 "refusing filesystem operation for {} because it is outside configured media roots",
                 path.display()
@@ -423,19 +423,24 @@ mod tests {
 
     #[tokio::test]
     async fn a_share_that_gives_no_answer_is_never_read_as_missing() {
-        use crate::error_reasons::fs_safety as reasons;
         let reason = |error: ShareUnread| AppError::from(error).reason();
 
         let unread = settled_reading(Path::new(ABSENT_SHARE)).await.unwrap_err();
         assert_eq!(unread.cause(), PathFaultCause::ShareNotConnected);
-        assert_eq!(reason(unread), Some(reasons::NETWORK_SHARE_NOT_CONNECTED));
+        assert_eq!(
+            reason(unread),
+            Some(crate::FsSafetyReason::NetworkShareNotConnected.code())
+        );
 
         for (refusal, code) in [
             (
                 CallRefusal::AccessDenied,
-                reasons::NETWORK_SHARE_ACCESS_DENIED,
+                crate::FsSafetyReason::NetworkShareAccessDenied.code(),
             ),
-            (CallRefusal::TimedOut, reasons::NETWORK_SHARE_UNREACHABLE),
+            (
+                CallRefusal::TimedOut,
+                crate::FsSafetyReason::NetworkShareUnreachable.code(),
+            ),
         ] {
             let share = TestShare::mount();
             share.refuse(ShareCall::Stat, Some(refusal));
@@ -445,16 +450,19 @@ mod tests {
         for (refusal, code) in [
             (
                 ConnectRefusal::HostUnreachable,
-                reasons::NETWORK_SHARE_UNREACHABLE,
+                crate::FsSafetyReason::NetworkShareUnreachable.code(),
             ),
             (
                 ConnectRefusal::ConnectionRefused,
-                reasons::NETWORK_SHARE_UNREACHABLE,
+                crate::FsSafetyReason::NetworkShareUnreachable.code(),
             ),
-            (ConnectRefusal::TimedOut, reasons::NETWORK_SHARE_UNREACHABLE),
+            (
+                ConnectRefusal::TimedOut,
+                crate::FsSafetyReason::NetworkShareUnreachable.code(),
+            ),
             (
                 ConnectRefusal::SignInRefused,
-                reasons::NETWORK_SHARE_ACCESS_DENIED,
+                crate::FsSafetyReason::NetworkShareAccessDenied.code(),
             ),
         ] {
             let share = TestShare::mount();
@@ -486,14 +494,13 @@ mod tests {
 
     #[tokio::test]
     async fn a_removal_that_counts_hard_links_is_refused_on_a_share() {
-        use crate::error_reasons::fs_safety as reasons;
         let share = TestShare::mount();
         share.put_file("file.mkv", b"media");
         share.reset_calls();
         let refused = refuse_uncounted_links(&share.path("file.mkv")).await;
         assert_eq!(
             refused.unwrap_err().reason(),
-            Some(reasons::NETWORK_SHARE_LINK_COUNT_UNKNOWN)
+            Some(crate::FsSafetyReason::NetworkShareLinkCountUnknown.code())
         );
         assert_eq!(share.total_calls(), 0);
         assert_eq!(
@@ -501,7 +508,7 @@ mod tests {
                 .await
                 .unwrap_err()
                 .reason(),
-            Some(reasons::NETWORK_SHARE_NOT_CONNECTED)
+            Some(crate::FsSafetyReason::NetworkShareNotConnected.code())
         );
         let temp = tempfile::tempdir().unwrap();
         refuse_uncounted_links(&temp.path().join("file.mkv"))
@@ -559,7 +566,7 @@ mod tests {
             .expect_err("targets outside configured roots must fail closed");
         assert_eq!(
             error.validation_reason(),
-            Some(crate::delete_refusal::PATH_OUTSIDE_ROOTS),
+            Some(crate::delete_refusal::DeleteRefusal::PathOutsideRoots.code()),
             "{error}"
         );
     }

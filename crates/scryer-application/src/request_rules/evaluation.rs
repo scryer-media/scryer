@@ -27,7 +27,7 @@ use crate::helpers::{HashDomain, blake3_identity_hex};
 use crate::media_requests::snapshot::MediaRequestMetadataSnapshot;
 use crate::request_rules::RequestHoldReason;
 use crate::request_rules::arbitration::{
-    ArbitratedShaping, Arbitration, FALLBACK_ERROR, ScopedError, ScopedVote, arbitrate,
+    ArbitratedShaping, Arbitration, RequestFallback, ScopedError, ScopedVote, arbitrate,
 };
 use crate::request_rules::facts::{RequestDraft, build_request_input};
 use crate::{AppResult, AppUseCase};
@@ -162,7 +162,7 @@ impl RequestEvaluation {
             decision_id: None,
             policy_outcome: RequestDecisionOutcome::ManualReview,
             effective_outcome: RequestDecisionOutcome::ManualReview,
-            fallback_reason: Some(FALLBACK_ERROR.to_string()),
+            fallback_reason: Some(RequestFallback::Error.as_str().to_string()),
             deciding_rule_set_ids: Vec::new(),
             tags: Vec::new(),
             emitted_tags: Vec::new(),
@@ -319,7 +319,9 @@ impl AppUseCase {
                 decision_id: None,
                 policy_outcome: arbitration.policy_outcome,
                 effective_outcome: arbitration.policy_outcome,
-                fallback_reason: arbitration.fallback_reason.map(str::to_string),
+                fallback_reason: arbitration
+                    .fallback_reason
+                    .map(|reason| reason.as_str().to_string()),
                 deciding_rule_set_ids: arbitration.deciding_rule_set_ids.clone(),
                 tags: Vec::new(),
                 emitted_tags: Vec::new(),
@@ -449,7 +451,9 @@ impl AppUseCase {
             .resolve_request_shaping(draft, &library.id, &cache.scopes, &mut arbitration)
             .await;
         let mut effective_outcome = arbitration.policy_outcome;
-        let mut fallback_reason = arbitration.fallback_reason.map(str::to_string);
+        let mut fallback_reason = arbitration
+            .fallback_reason
+            .map(|reason| reason.as_str().to_string());
         // Tags land only through an approval, automatic or by a person later,
         // so a denial needs no registry read: its tags stay in the trace.
         let applicable_tags = if arbitration.policy_outcome == RequestDecisionOutcome::Deny {
@@ -468,7 +472,7 @@ impl AppUseCase {
                     if arbitration.policy_outcome == RequestDecisionOutcome::AutoApprove {
                         tracing::warn!(%error, "request rule tag registry unavailable; holding request");
                         effective_outcome = RequestDecisionOutcome::ManualReview;
-                        fallback_reason = Some(FALLBACK_ERROR.to_string());
+                        fallback_reason = Some(RequestFallback::Error.as_str().to_string());
                     } else {
                         tracing::warn!(%error, "request rule tag registry unavailable; the request waits without its tags");
                     }

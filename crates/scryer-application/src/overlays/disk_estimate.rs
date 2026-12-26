@@ -70,7 +70,7 @@ impl AppUseCase {
             .find(|library| library.library_id == library_id && library.facet.is_ok())
             .ok_or_else(|| AppError::NotFoundReason {
                 message: format!("library {library_id}"),
-                reason: super::reasons::LIBRARY_NOT_FOUND,
+                reason: super::reasons::OverlayReason::LibraryNotFound.code(),
             })?;
         let posters = match parts.posters {
             true => OverlayDiskUsage::of(

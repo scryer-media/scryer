@@ -301,7 +301,7 @@ impl IndexerConfigStore {
 
         if assignments.len() == 1 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_INDEXER_UPDATE_EMPTY,
+                crate::error_reasons::IndexerReason::UpdateEmpty,
                 "at least one indexer config field must be provided",
             ));
         }
@@ -327,12 +327,12 @@ impl IndexerConfigStore {
                     if rows == 0 {
                         return Err(if expected_updated_at.is_some() {
                             AppError::validation_refused(
-                                crate::error_reasons::ACQUISITION_INDEXER_SETTINGS_STALE,
+                                crate::error_reasons::IndexerReason::SettingsStale,
                                 "Indexer settings changed during validation; reload and try again",
                             )
                         } else {
                             AppError::not_found_reason(
-                                crate::error_reasons::ACQUISITION_INDEXER_CONFIG_NOT_FOUND,
+                                crate::error_reasons::IndexerReason::ConfigNotFound,
                                 format!("indexer config {id}"),
                             )
                         });
@@ -346,7 +346,7 @@ impl IndexerConfigStore {
                     .await?
                     .ok_or_else(|| {
                         AppError::not_found_reason(
-                            crate::error_reasons::ACQUISITION_INDEXER_CONFIG_NOT_FOUND,
+                            crate::error_reasons::IndexerReason::ConfigNotFound,
                             format!("indexer config {id}"),
                         )
                     })
@@ -688,7 +688,7 @@ impl IndexerConfigRepository for IndexerConfigStore {
                 .await?;
                 if rows == 0 {
                     return Err(AppError::not_found_reason(
-                        crate::error_reasons::ACQUISITION_INDEXER_CONFIG_NOT_FOUND,
+                        crate::error_reasons::IndexerReason::ConfigNotFound,
                         format!("indexer config {id}"),
                     ));
                 }

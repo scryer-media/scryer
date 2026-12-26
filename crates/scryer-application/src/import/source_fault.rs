@@ -194,14 +194,11 @@ mod tests {
     fn a_failure_keeps_its_reason_beside_the_fault() {
         let failed = AppError::RepositoryFailed {
             message: "the source could not be read".into(),
-            reason: crate::error_reasons::import::IO_FAILED,
+            reason: crate::ImportReason::IoFailed.code(),
         };
         assert_eq!(failed.import_source_fault(), None);
         let failed = failed.with_import_source_fault(ImportSourceFault::SignInRefused);
-        assert_eq!(
-            failed.reason(),
-            Some(crate::error_reasons::import::IO_FAILED)
-        );
+        assert_eq!(failed.reason(), Some(crate::ImportReason::IoFailed.code()));
         assert_eq!(
             failed.import_source_fault(),
             Some(ImportSourceFault::SignInRefused)

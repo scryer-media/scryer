@@ -774,7 +774,8 @@ async fn unsupported_pause_degrades_stop_seeding_to_kept() {
         .await
         .push(tracked.client_item.clone());
     let record = cleanup_record_for(&tracked);
-    *client.pause_refusal.lock().await = Some(crate::torbox_refusal::ACTION_UNSUPPORTED);
+    *client.pause_refusal.lock().await =
+        Some(crate::torbox_refusal::TorboxRefusal::ActionUnsupported);
     let cleanup = crate::import::import::run_claimed_download_cleanup(&app, record, None)
         .await
         .unwrap();
@@ -890,7 +891,7 @@ async fn durable_torrent_cleanup_uses_frozen_info_hash_when_the_internal_name_di
                 .expect("the same torrent must reach the seeding gate despite its internal name");
         assert_eq!(recovered.2, TerminalDownloadCleanupOutcome::HeldForSeeding);
         assert_eq!(
-            recovered.2.seeding.unwrap().reason,
+            recovered.2.seeding.unwrap().reason.code(),
             "private_torrent_without_resolved_goals"
         );
         assert!(client.deleted_requests.lock().await.is_empty());
@@ -982,7 +983,7 @@ async fn durable_qbit_cleanup_proves_identity_by_the_submission_item_hash() {
     );
     assert_eq!(cleanup.outcome, TerminalDownloadCleanupOutcome::Removed);
     assert_eq!(
-        cleanup.seeding.unwrap().reason,
+        cleanup.seeding.unwrap().reason.code(),
         "client_reports_seeding_obligation_met"
     );
     assert_eq!(client.deleted_requests.lock().await.len(), 1);
@@ -1164,7 +1165,7 @@ async fn durable_qbit_cleanup_holds_an_unhashed_torrent_until_its_seed_limit_is_
         TerminalDownloadCleanupOutcome::HeldForSeeding
     );
     assert_eq!(
-        cleanup.seeding.unwrap().reason,
+        cleanup.seeding.unwrap().reason.code(),
         "client_reports_unmet_seed_limit"
     );
     assert!(client.deleted_requests.lock().await.is_empty());
@@ -2352,7 +2353,7 @@ async fn host_cleanup_keeps_everything_when_the_import_share_no_longer_resolves(
         };
         assert_eq!(
             refusal.validation_reason(),
-            Some(crate::error_reasons::import::PAYLOAD_SHARE_LOCATION_UNRESOLVED)
+            Some(crate::ImportReason::PayloadShareLocationUnresolved.code())
         );
         let cleanup = clean_up_share_payload(&job.app, &job.tracked).await;
         assert_eq!(cleanup.payload, Some(HostPayloadDisposition::Unverified));
@@ -4653,7 +4654,7 @@ async fn the_shape_the_trust_floor_produces_holds_the_entry_and_keeps_the_import
         "an unknown client verdict holds instead of releasing the entry"
     );
     assert_eq!(
-        outcome.seeding.as_ref().map(|report| report.reason),
+        outcome.seeding.as_ref().map(|report| report.reason.code()),
         Some("no_resolved_goals_and_client_verdict_unknown")
     );
     assert!(download_client.deleted_requests.lock().await.is_empty());

@@ -26,7 +26,7 @@ use scryer_codec::json::Limits;
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
-use crate::error_reasons::HTTP_TRANSCODE_PAIRING_FAILED;
+use crate::error_reasons::HttpReason;
 use crate::middleware::{request_client_ip, request_host_header};
 
 pub(crate) const TRANSCODE_PAIRING_PATH: &str = "/api/transcode/pairing";
@@ -260,7 +260,7 @@ fn refused(error: &AppError) -> Response {
     reply(
         StatusCode::INTERNAL_SERVER_ERROR,
         &Refusal {
-            code: HTTP_TRANSCODE_PAIRING_FAILED,
+            code: HttpReason::TranscodePairingFailed.code(),
             message: "The pairing request could not be handled.",
             retry_after_s: None,
         },

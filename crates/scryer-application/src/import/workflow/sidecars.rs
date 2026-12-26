@@ -1943,7 +1943,7 @@ mod client_reported_tests {
         assert!(matches!(
             error,
             AppError::ValidationRefused { reason, .. }
-                if reason == crate::error_reasons::import::SCENE_SUBTITLE_DESTINATION_ALREADY_EXISTS_DIFFERENT_CONTENTS
+                if reason == crate::ImportReason::SceneSubtitleDestinationAlreadyExistsDifferentContents.code()
         ));
         assert_eq!(
             share.file_bytes(&format!("{LIBRARY}.spa.srt")).unwrap(),
@@ -1967,7 +1967,7 @@ mod client_reported_tests {
         assert!(matches!(
             error,
             AppError::ValidationRefused { reason, .. }
-                if reason == crate::error_reasons::import::SCENE_SUBTITLE_AGGREGATE_SIZE_LIMIT_EXCEEDED
+                if reason == crate::ImportReason::SceneSubtitleAggregateSizeLimitExceeded.code()
         ));
         assert_eq!(share.calls(ShareCall::OpenToRead), 0);
         assert_eq!(share.calls(ShareCall::ReadBytes), 0);
@@ -1975,15 +1975,20 @@ mod client_reported_tests {
 
     #[test]
     fn a_share_that_gives_no_answer_is_not_a_missing_sidecar() {
-        use crate::error_reasons::import;
         let share = share_with_movie();
         let reason_of = |result: AppResult<bool>| match result.unwrap_err() {
             AppError::RepositoryFailed { reason, .. } => reason,
             other => panic!("untyped failure: {other:?}"),
         };
-        assert_eq!(reason_of(deliver(&share, &["fre"])), import::FILE_NOT_FOUND);
+        assert_eq!(
+            reason_of(deliver(&share, &["fre"])),
+            crate::ImportReason::FileNotFound.code()
+        );
         share.refuse_connections(Some(ConnectRefusal::HostUnreachable));
-        assert_eq!(reason_of(deliver(&share, &["eng"])), import::IO_FAILED);
+        assert_eq!(
+            reason_of(deliver(&share, &["eng"])),
+            crate::ImportReason::IoFailed.code()
+        );
         assert!(share.file_bytes(&format!("{JOB}.eng.srt")).is_some());
         assert!(share.file_bytes(&format!("{LIBRARY}.eng.srt")).is_none());
     }

@@ -160,7 +160,7 @@ pub async fn test_arguments_on(
     };
     if spec.video_arguments.is_empty() && spec.audio_arguments.is_empty() {
         return Err(AppError::validation_refused(
-            refusal::ArgumentsTestReason::NothingToTest.code(),
+            refusal::ArgumentsTestReason::NothingToTest,
             "Neither the video nor the audio has arguments to test.",
         ));
     }
@@ -190,31 +190,31 @@ pub async fn test_arguments_on(
 pub fn unavailable_refusal(unavailable: TrialUnavailable) -> AppError {
     let (reason, message) = match unavailable {
         TrialUnavailable::UnknownWorker => (
-            refusal::ArgumentsTestReason::MachineNotFound.code(),
+            refusal::ArgumentsTestReason::MachineNotFound,
             "No worker has that id.",
         ),
         TrialUnavailable::NotConnected => (
-            refusal::ArgumentsTestReason::MachineNotConnected.code(),
+            refusal::ArgumentsTestReason::MachineNotConnected,
             "The worker is not connected.",
         ),
         TrialUnavailable::TooOld => (
-            refusal::ArgumentsTestReason::MachineTooOld.code(),
+            refusal::ArgumentsTestReason::MachineTooOld,
             "The worker's version does not run tests.",
         ),
         TrialUnavailable::BusyWithJob => (
-            refusal::ArgumentsTestReason::MachineBusy.code(),
+            refusal::ArgumentsTestReason::MachineBusy,
             "The worker is running a transcode job.",
         ),
         TrialUnavailable::BusyWithTrial => (
-            refusal::ArgumentsTestReason::MachineTesting.code(),
+            refusal::ArgumentsTestReason::MachineTesting,
             "The worker is running another test.",
         ),
         TrialUnavailable::LinkDropped => (
-            refusal::ArgumentsTestReason::ConnectionLost.code(),
+            refusal::ArgumentsTestReason::ConnectionLost,
             "The worker's connection ended before it answered.",
         ),
         TrialUnavailable::DeadlinePassed => (
-            refusal::ArgumentsTestReason::NoAnswer.code(),
+            refusal::ArgumentsTestReason::NoAnswer,
             "The worker did not say how the test ended in time.",
         ),
     };

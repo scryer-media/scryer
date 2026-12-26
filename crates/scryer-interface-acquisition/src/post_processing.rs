@@ -80,7 +80,7 @@ impl PostProcessingMutations {
             .map_err(to_gql_error)?
             .ok_or_else(|| {
                 to_gql_error(AppError::not_found_reason(
-                    scryer_interface_core::refusal::INTERFACE_SCRIPT_NOT_FOUND,
+                    scryer_interface_core::refusal::InterfaceReason::ScriptNotFound,
                     format!("script {script_id}"),
                 ))
             })?;
@@ -128,7 +128,7 @@ impl PostProcessingMutations {
             && ScriptTrigger::from(trigger) != script.trigger
         {
             return Err(to_gql_error(AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_SCRIPT_TRIGGER_IMMUTABLE,
+                scryer_interface_core::refusal::InterfaceReason::ScriptTriggerImmutable,
                 "a script's trigger cannot be changed after it is created",
             )));
         }
@@ -201,7 +201,7 @@ impl PostProcessingMutations {
             .map_err(to_gql_error)?
             .ok_or_else(|| {
                 to_gql_error(AppError::not_found_reason(
-                    scryer_interface_core::refusal::INTERFACE_SCRIPT_NOT_FOUND,
+                    scryer_interface_core::refusal::InterfaceReason::ScriptNotFound,
                     format!("script {id}"),
                 ))
             })?;

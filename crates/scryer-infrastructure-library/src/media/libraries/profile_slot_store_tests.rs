@@ -5,8 +5,6 @@ use super::*;
 
 use sqlx::sqlite::SqlitePoolOptions;
 
-use scryer_application::error_reasons::profile_slots as reasons;
-
 use crate::media::id_list_statements::lower_max_binds_for_tests;
 
 async fn test_store() -> (QualityProfileSlotStore, StoreDatastore) {
@@ -245,7 +243,10 @@ async fn added_profiles_are_kept_listed_and_removed_with_their_title_choices() {
         .expect_err("the same quality profile under a second key is refused");
     assert_eq!(
         duplicate.validation_reason(),
-        Some(reasons::DUPLICATE_PROFILE)
+        Some(
+            scryer_application::error_reasons::profile_slots::ProfileSlotsReason::DuplicateProfile
+                .code()
+        )
     );
     // The main quality profile is never stored.
     let main_key = store
@@ -257,7 +258,10 @@ async fn added_profiles_are_kept_listed_and_removed_with_their_title_choices() {
         .expect_err("the main key is refused");
     assert_eq!(
         main_key.validation_reason(),
-        Some(reasons::MAIN_KEY_NOT_ADDED)
+        Some(
+            scryer_application::error_reasons::profile_slots::ProfileSlotsReason::MainKeyNotAdded
+                .code()
+        )
     );
     let main_choice = store
         .upsert_title_profile_slot_override(&TitleProfileSlotOverride {
@@ -268,7 +272,10 @@ async fn added_profiles_are_kept_listed_and_removed_with_their_title_choices() {
         .expect_err("the main key is refused for a title");
     assert_eq!(
         main_choice.validation_reason(),
-        Some(reasons::MAIN_KEY_NOT_ADDED)
+        Some(
+            scryer_application::error_reasons::profile_slots::ProfileSlotsReason::MainKeyNotAdded
+                .code()
+        )
     );
 
     store

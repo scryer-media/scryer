@@ -165,7 +165,9 @@ fn disc_scoring_uses_each_mapped_title_and_ignores_whole_image_size() {
             };
             assert_eq!(
                 rejection.recycle_reason,
-                crate::post_download_gate::DISC_REVIEW_REQUIRED_CODE
+                crate::post_download_gate::ImportRejectionReason::Gate(
+                    crate::post_download_gate::ImportGateReason::DiscReviewRequired
+                )
             );
         }
     }

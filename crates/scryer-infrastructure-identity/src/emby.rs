@@ -192,7 +192,7 @@ fn normalized_candidate(value: &str) -> AppResult<Url> {
     let value = value.trim().trim_end_matches('/');
     let mut url = Url::parse(value).map_err(|_| {
         AppError::validation_refused(
-            crate::error_reasons::IDENTITY_EMBY_BASE_URL_INVALID,
+            crate::error_reasons::EmbyReason::BaseUrlInvalid,
             "Emby base URL is invalid",
         )
     })?;
@@ -204,7 +204,7 @@ fn normalized_candidate(value: &str) -> AppResult<Url> {
         || url.fragment().is_some()
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::IDENTITY_EMBY_BASE_URL_UNSAFE,
+            crate::error_reasons::EmbyReason::BaseUrlUnsafe,
             "Emby base URL must be an absolute HTTP(S) URL without credentials, query, or fragment",
         ));
     }
@@ -218,7 +218,7 @@ fn normalized_candidate(value: &str) -> AppResult<Url> {
 fn endpoint(base: &Url, path: &str) -> AppResult<Url> {
     base.join(path.trim_start_matches('/')).map_err(|_| {
         AppError::validation_refused(
-            crate::error_reasons::IDENTITY_EMBY_ENDPOINT_URL_INVALID,
+            crate::error_reasons::EmbyReason::EndpointUrlInvalid,
             "Emby endpoint URL is invalid",
         )
     })
@@ -262,19 +262,19 @@ fn identity_from_public(
 ) -> AppResult<EmbyServerIdentity> {
     let server_id = non_empty(info.id).ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::IDENTITY_EMBY_SERVER_NOT_RECOGNIZED,
+            crate::error_reasons::EmbyReason::ServerNotRecognized,
             "the supplied URL is not an Emby server",
         )
     })?;
     let server_name = non_empty(info.server_name).ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::IDENTITY_EMBY_SERVER_NOT_RECOGNIZED,
+            crate::error_reasons::EmbyReason::ServerNotRecognized,
             "the supplied URL is not an Emby server",
         )
     })?;
     let version = non_empty(info.version).ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::IDENTITY_EMBY_SERVER_NOT_RECOGNIZED,
+            crate::error_reasons::EmbyReason::ServerNotRecognized,
             "the supplied URL is not an Emby server",
         )
     })?;
@@ -325,14 +325,14 @@ pub(super) async fn resolve_api_base(
         .is_some_and(|part| part.eq_ignore_ascii_case("emby"))
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::IDENTITY_EMBY_SERVER_NOT_RECOGNIZED,
+            crate::error_reasons::EmbyReason::ServerNotRecognized,
             "the supplied URL is not an Emby server",
         ));
     }
     let fallback = endpoint(&base, "emby/")?;
     probe_public(client, &fallback).await?.ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::IDENTITY_EMBY_SERVER_NOT_RECOGNIZED,
+            crate::error_reasons::EmbyReason::ServerNotRecognized,
             "the supplied URL is not an Emby server",
         )
     })
@@ -363,7 +363,7 @@ async fn authenticated_system_info(
         status if status.is_success() => {}
         StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::IDENTITY_EMBY_CREDENTIAL_INVALID,
+                crate::error_reasons::EmbyReason::CredentialInvalid,
                 "Emby credential is invalid",
             ));
         }
@@ -393,7 +393,7 @@ fn require_server_id(identity: &EmbyServerIdentity, expected: Option<&str>) -> A
         .is_some_and(|expected| expected != identity.server_id)
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::IDENTITY_EMBY_SERVER_IDENTITY_MISMATCH,
+            crate::error_reasons::EmbyReason::ServerIdentityMismatch,
             "Emby server identity does not match the saved connection",
         ));
     }
@@ -429,7 +429,7 @@ pub(super) async fn test_api_key(
     match response.status() {
         status if status.is_success() => Ok(authenticated),
         StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => Err(AppError::unauthorized_reason(
-            crate::error_reasons::IDENTITY_EMBY_USER_LIST_ACCESS_DENIED,
+            crate::error_reasons::EmbyReason::UserListAccessDenied,
             "Emby API key is invalid or cannot list users",
         )),
         status => Err(AppError::Repository(format!(
@@ -460,7 +460,7 @@ async fn authenticate_local(
         StatusCode::OK => {}
         StatusCode::BAD_REQUEST | StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::IDENTITY_EMBY_CREDENTIALS_INVALID,
+                crate::error_reasons::EmbyReason::CredentialsInvalid,
                 "invalid Emby credentials",
             ));
         }
@@ -492,7 +492,7 @@ async fn authenticate_local(
         .is_some_and(|policy| policy.is_disabled)
     {
         return Err(AppError::unauthorized_reason(
-            crate::error_reasons::IDENTITY_EMBY_ACCOUNT_DISABLED,
+            crate::error_reasons::EmbyReason::AccountDisabled,
             "Emby account is disabled",
         ));
     }
@@ -539,7 +539,7 @@ async fn delete_api_key(
     url.path_segments_mut()
         .map_err(|_| {
             AppError::validation_refused(
-                crate::error_reasons::IDENTITY_EMBY_BASE_URL_PATH_FORBIDDEN,
+                crate::error_reasons::EmbyReason::BaseUrlPathForbidden,
                 "Emby base URL cannot contain path segments",
             )
         })?
@@ -623,7 +623,7 @@ async fn get_user(
     url.path_segments_mut()
         .map_err(|_| {
             AppError::validation_refused(
-                crate::error_reasons::IDENTITY_EMBY_BASE_URL_PATH_FORBIDDEN,
+                crate::error_reasons::EmbyReason::BaseUrlPathForbidden,
                 "Emby base URL cannot contain path segments",
             )
         })?
@@ -644,7 +644,7 @@ async fn get_user(
         status if status.is_success() => {}
         StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN | StatusCode::NOT_FOUND => {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::IDENTITY_EMBY_USER_VERIFICATION_FAILED,
+                crate::error_reasons::EmbyReason::UserVerificationFailed,
                 "Emby user verification failed",
             ));
         }
@@ -662,7 +662,7 @@ async fn get_user(
             .is_some_and(|policy| policy.is_disabled)
     {
         return Err(AppError::unauthorized_reason(
-            crate::error_reasons::IDENTITY_EMBY_USER_VERIFICATION_FAILED,
+            crate::error_reasons::EmbyReason::UserVerificationFailed,
             "Emby user verification failed",
         ));
     }
@@ -699,7 +699,7 @@ async fn list_keys(
             status if status.is_success() => {}
             StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => {
                 return Err(AppError::unauthorized_reason(
-                    crate::error_reasons::IDENTITY_EMBY_API_KEY_LIST_ACCESS_DENIED,
+                    crate::error_reasons::EmbyReason::ApiKeyListAccessDenied,
                     "Emby administrator cannot list API keys",
                 ));
             }
@@ -743,7 +743,7 @@ async fn exchange_admin_session(
         .is_some_and(|policy| policy.is_administrator)
     {
         return Err(AppError::unauthorized_reason(
-            crate::error_reasons::IDENTITY_EMBY_LOCAL_ADMINISTRATOR_REQUIRED,
+            crate::error_reasons::EmbyReason::LocalAdministratorRequired,
             "Emby account must be a local administrator",
         ));
     }
@@ -918,7 +918,7 @@ async fn authenticate_connect(
         | StatusCode::FORBIDDEN
         | StatusCode::NOT_FOUND => {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::IDENTITY_EMBY_CONNECT_CREDENTIALS_INVALID,
+                crate::error_reasons::EmbyReason::ConnectCredentialsInvalid,
                 "invalid Emby Connect credentials",
             ));
         }
@@ -969,7 +969,7 @@ async fn connect_servers(
         status if status.is_success() => {}
         StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::IDENTITY_EMBY_CONNECT_CREDENTIALS_INVALID,
+                crate::error_reasons::EmbyReason::ConnectCredentialsInvalid,
                 "invalid Emby Connect credentials",
             ));
         }
@@ -1217,7 +1217,7 @@ async fn exchange_connect_session(
         status if status.is_success() => {}
         StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN | StatusCode::NOT_FOUND => {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::IDENTITY_EMBY_CONNECT_SIGN_IN_FAILED,
+                crate::error_reasons::EmbyReason::ConnectSignInFailed,
                 "Emby Connect sign-in failed",
             ));
         }
@@ -1259,7 +1259,7 @@ async fn connect_auth_for_server(
         .find(|server| server.system_id == expected_server_id)
         .ok_or_else(|| {
             AppError::unauthorized_reason(
-                crate::error_reasons::IDENTITY_EMBY_CONNECT_SERVER_ACCESS_DENIED,
+                crate::error_reasons::EmbyReason::ConnectServerAccessDenied,
                 "Emby Connect account cannot access the configured server",
             )
         })?;
@@ -1293,7 +1293,7 @@ async fn connect_auth_for_server(
             }
             Ok(_) => {
                 last_error = Some(AppError::validation_refused(
-                    crate::error_reasons::IDENTITY_EMBY_SERVER_IDENTITY_MISMATCH,
+                    crate::error_reasons::EmbyReason::ServerIdentityMismatch,
                     "Emby server identity does not match the saved connection",
                 ))
             }
@@ -1452,7 +1452,7 @@ pub(super) async fn list_users(
             status if status.is_success() => {}
             StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => {
                 return Err(AppError::unauthorized_reason(
-                    crate::error_reasons::IDENTITY_EMBY_USER_LIST_ACCESS_DENIED,
+                    crate::error_reasons::EmbyReason::UserListAccessDenied,
                     "Emby API key is invalid or cannot list users",
                 ));
             }
@@ -1541,7 +1541,7 @@ pub(super) async fn fetch_avatar(
 ) -> AppResult<Option<EmbyAvatar>> {
     if user_id.is_empty() || image_tag.is_empty() || user_id.len() > 256 || image_tag.len() > 256 {
         return Err(AppError::validation_refused(
-            crate::error_reasons::IDENTITY_EMBY_AVATAR_ID_INVALID,
+            crate::error_reasons::EmbyReason::AvatarIdInvalid,
             "invalid Emby avatar identifier",
         ));
     }
@@ -1550,7 +1550,7 @@ pub(super) async fn fetch_avatar(
     url.path_segments_mut()
         .map_err(|_| {
             AppError::validation_refused(
-                crate::error_reasons::IDENTITY_EMBY_BASE_URL_PATH_FORBIDDEN,
+                crate::error_reasons::EmbyReason::BaseUrlPathForbidden,
                 "Emby base URL cannot contain path segments",
             )
         })?

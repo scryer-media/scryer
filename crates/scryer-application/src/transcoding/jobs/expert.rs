@@ -75,7 +75,7 @@ pub fn video_encoder(arguments: &[String]) -> AppResult<PlannedEncoder> {
                 facts.push(RefusalFact::new(refusal::ENCODER_FACT, named));
             }
             AppError::validation_refused_with_facts(
-                refusal::JobReason::ExpertEncoderUnknown.code(),
+                refusal::JobReason::ExpertEncoderUnknown,
                 "The video arguments do not name an AV1 or HEVC encoder a transcode runs.",
                 facts,
             )
@@ -101,7 +101,7 @@ fn refused_arguments(refused: &command::Refusal, side: command::expert::Side) ->
 /// at fault and the spelling to use as facts.
 pub fn refused(refused: &command::Refusal) -> AppError {
     AppError::validation_refused_with_facts(
-        refused.code,
+        crate::reason_codes::CarriedReason::of_command(refused),
         format!("The pass cannot be built: {}", refused.detail),
         crate::transcode_profiles::guard_facts(refused),
     )

@@ -2075,7 +2075,7 @@ impl PrioritizedDownloadClientRouter {
         };
         let Some(proxy_configs) = self.proxy_configs.as_ref() else {
             return Err(AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_PROXY_REPOSITORY_UNAVAILABLE,
+                crate::error_reasons::ProxyReason::RepositoryUnavailable,
                 format!(
                     "download client {} is assigned a proxy but the proxy repository is not wired",
                     config.id
@@ -2086,14 +2086,14 @@ impl PrioritizedDownloadClientRouter {
             .get_by_id(proxy_config_id)
             .await?
             .ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::ACQUISITION_DOWNLOAD_PROXY_NOT_FOUND, format!(
+                AppError::validation_refused(crate::error_reasons::ProxyReason::DownloadProxyNotFound, format!(
                     "download client {} references proxy configuration {proxy_config_id}, which was not found",
                     config.id
                 ))
             })?;
         if !proxy_config.is_enabled {
             return Err(AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_DOWNLOAD_PROXY_DISABLED,
+                crate::error_reasons::ProxyReason::DownloadProxyDisabled,
                 format!(
                     "download client {} is assigned proxy {proxy_config_id}, which is disabled",
                     config.id
@@ -2154,7 +2154,7 @@ impl PrioritizedDownloadClientRouter {
                 let base_url =
                     resolve_download_client_base_url(&parsed_config).ok_or_else(|| {
                         AppError::validation_refused(
-                            crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_BASE_URL_INVALID,
+                            crate::error_reasons::DownloadClientReason::BaseUrlInvalid,
                             format!("download client {} has no valid base URL", config.id),
                         )
                     })?;
@@ -2178,7 +2178,7 @@ impl PrioritizedDownloadClientRouter {
                 let base_url =
                     resolve_download_client_base_url(&parsed_config).ok_or_else(|| {
                         AppError::validation_refused(
-                            crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_BASE_URL_INVALID,
+                            crate::error_reasons::DownloadClientReason::BaseUrlInvalid,
                             format!("download client {} has no valid base URL", config.id),
                         )
                     })?;
@@ -2187,7 +2187,7 @@ impl PrioritizedDownloadClientRouter {
                 let password = read_config_string(&parsed_config, &["password"]);
                 if api_key.is_none() && (username.is_none() || password.is_none()) {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_CREDENTIALS_REQUIRED,
+                        crate::error_reasons::DownloadClientReason::CredentialsRequired,
                         format!(
                             "download client {} (sabnzbd) requires an API key or username/password",
                             config.id
@@ -2236,7 +2236,7 @@ impl PrioritizedDownloadClientRouter {
             }
             _ => {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_TYPE_UNSUPPORTED,
+                    crate::error_reasons::DownloadClientReason::TypeUnsupported,
                     format!(
                         "unsupported download client type '{}' for config {}",
                         config.client_type, config.id
@@ -2333,7 +2333,7 @@ impl PrioritizedDownloadClientRouter {
         }
 
         Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_ITEM_NOT_FOUND,
+            crate::error_reasons::DownloadClientReason::ItemNotFound,
             format!("download client item not found: {id}"),
         ))
     }
@@ -2413,7 +2413,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             .await?
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_UNAVAILABLE,
+                    crate::error_reasons::DownloadClientReason::Unavailable,
                     "download client is missing or disabled",
                 )
             })?;
@@ -2429,13 +2429,13 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
         let indexer = if let Some(id) = indexer_id {
             let repository = self.indexer_configs.as_ref().ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_INDEXER_ROUTING_UNAVAILABLE,
+                    crate::error_reasons::IndexerReason::RoutingUnavailable,
                     "indexer routing is unavailable",
                 )
             })?;
             Some(repository.get_by_id(id).await?.ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_INDEXER_NOT_FOUND,
+                    crate::error_reasons::IndexerReason::NotFound,
                     format!("indexer {id} no longer exists"),
                 )
             })?)
@@ -2478,7 +2478,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             });
         }
         if eligible.is_empty() {
-            return Err(AppError::validation_refused(crate::error_reasons::ACQUISITION_NO_ROUTABLE_DOWNLOAD_CLIENT, match mapped {
+            return Err(AppError::validation_refused(crate::error_reasons::DownloadClientReason::NoRoutableClient, match mapped {
                 Some(id) => format!("Indexer mapping requires client {id}, which is missing, disabled, incompatible, or excluded by routing. Update the indexer mapping or client routing."),
                 None => "No enabled compatible download client is allowed by routing. Configure a download client or update routing.".into(),
             }));
@@ -2500,14 +2500,14 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
     ) -> AppResult<ResolvedDownloadArtifact> {
         let Some(resolver) = self.indexer_artifact_resolver.as_ref() else {
             return Err(AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_ARTIFACT_RESOLVER_UNAVAILABLE,
+                crate::error_reasons::ArtifactReason::ResolverUnavailable,
                 "artifact download is not supported: no indexer artifact resolver is wired"
                     .to_string(),
             ));
         };
         if request.source_url.trim().is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_DOWNLOAD_ARTIFACT_REQUIRED,
+                crate::error_reasons::ArtifactReason::Required,
                 "release has no download artifact to fetch".to_string(),
             ));
         }
@@ -2611,7 +2611,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
         if let Some(client_id) = request.pinned_download_client_id.as_deref() {
             let source_kind = request.source_kind.ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_RELEASE_PROTOCOL_REQUIRED,
+                    crate::error_reasons::DownloadClientReason::ReleaseProtocolRequired,
                     "a selected client requires a release protocol",
                 )
             })?;
@@ -2620,7 +2620,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                 .await?;
             if !eligible.iter().any(|client| client.id == client_id) {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_DOWNLOAD_ROUTING_STALE,
+                    crate::error_reasons::DownloadClientReason::RoutingStale,
                     "Selected download client is no longer eligible. Refresh routing and retry.",
                 ));
             }
@@ -2645,7 +2645,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
         ) && selected != mapped
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_INDEXER_MAPPING_CHANGED,
+                crate::error_reasons::IndexerReason::MappingChanged,
                 "indexer mapping changed; refresh routing and retry",
             ));
         }
@@ -2755,7 +2755,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                 self.delete_staged_nzb(request.staged_nzb.as_ref(), "pinned_client_missing")
                     .await;
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_NOT_FOUND,
+                    crate::error_reasons::DownloadClientReason::NotFound,
                     format!("download client {pinned_client_id} does not exist"),
                 ));
             };
@@ -2763,7 +2763,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                 self.delete_staged_nzb(request.staged_nzb.as_ref(), "pinned_client_disabled")
                     .await;
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_DISABLED,
+                    crate::error_reasons::DownloadClientReason::Disabled,
                     format!("download client {} is disabled", config.name),
                 ));
             }
@@ -3329,7 +3329,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                             format!("download submission failed: {error}"),
                         ));
                     }
-                    match DownloadSubmitRefusal::of(&error) {
+                    match DownloadSubmitRefusal::of_validation(&error) {
                         Some(DownloadSubmitRefusal::PayloadTooLargeForClient) => {
                             warn!(
                                 client_id = config.id.as_str(),
@@ -3359,7 +3359,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                     ) || matches!(
                         &error,
                         AppError::RepositoryFailed { reason, .. }
-                            if super::weaver::WeaverReplyFault::from_reason(reason).is_some()
+                            if crate::error_reasons::WeaverReplyReason::parse(reason).is_some()
                     );
                     warn!(
                         client_id = config.id.as_str(),
@@ -4235,7 +4235,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             return client.pause_queue_item(id).await;
         }
         Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_ITEM_NOT_FOUND,
+            crate::error_reasons::DownloadClientReason::ItemNotFound,
             format!("download client item not found: {id}"),
         ))
     }
@@ -4245,7 +4245,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             return client.pause_queue_item(id).await;
         }
         Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND,
+            crate::error_reasons::DownloadClientReason::RoutedClientNotFound,
             format!("download client not found: {client_id}"),
         ))
     }
@@ -4255,7 +4255,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             return client.resume_queue_item(id).await;
         }
         Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_ITEM_NOT_FOUND,
+            crate::error_reasons::DownloadClientReason::ItemNotFound,
             format!("download client item not found: {id}"),
         ))
     }
@@ -4265,7 +4265,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             return client.resume_queue_item(id).await;
         }
         Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND,
+            crate::error_reasons::DownloadClientReason::RoutedClientNotFound,
             format!("download client not found: {client_id}"),
         ))
     }
@@ -4296,7 +4296,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             return client.delete_queue_item(id, is_history, remove_data).await;
         }
         Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_ITEM_NOT_FOUND,
+            crate::error_reasons::DownloadClientReason::ItemNotFound,
             format!("download client item not found: {id}"),
         ))
     }
@@ -4312,7 +4312,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             return client.delete_queue_item(id, is_history, remove_data).await;
         }
         Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND,
+            crate::error_reasons::DownloadClientReason::RoutedClientNotFound,
             format!("download client not found: {client_id}"),
         ))
     }
@@ -4326,7 +4326,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             return client.mark_imported_non_destructive(request).await;
         }
         Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND,
+            crate::error_reasons::DownloadClientReason::RoutedClientNotFound,
             format!("download client not found: {client_id}"),
         ))
     }
@@ -4342,7 +4342,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             return client.delete_queue_item(id, is_history, remove_data).await;
         }
         Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_TYPE_NOT_FOUND,
+            crate::error_reasons::DownloadClientReason::TypeNotFound,
             format!("download client not found for type: {client_type}"),
         ))
     }
@@ -4354,7 +4354,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
         let client_id = client_id.trim();
         if client_id.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_CLIENT_ID_REQUIRED,
+                crate::error_reasons::DownloadClientReason::ClientIdRequired,
                 "client id is required",
             ));
         }
@@ -4365,7 +4365,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             .await?
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND,
+                    crate::error_reasons::DownloadClientReason::RoutedClientNotFound,
                     format!("download client not found: {client_id}"),
                 )
             })?;
@@ -4955,15 +4955,15 @@ mod tests {
         Repository,
         SubmitUnavailable,
         /// A reached client's refusal under a named condition.
-        Refused(&'static str),
+        Refused(scryer_application::torbox_refusal::TorboxRefusal),
         /// The payload does not fit what this client can be sent.
         PayloadTooLarge,
         /// A reached client's limit that clears with time.
-        TemporaryLimit(&'static str),
+        TemporaryLimit(scryer_application::torbox_refusal::TorboxRefusal),
         /// A reached client's answer that an item it needs does not exist.
-        Missing(&'static str),
+        Missing(scryer_application::torbox_refusal::TorboxRefusal),
         /// A reached client's rejection of its key.
-        KeyRejected(&'static str),
+        KeyRejected(scryer_application::torbox_refusal::TorboxRefusal),
     }
 
     #[async_trait]
@@ -6638,8 +6638,8 @@ mod tests {
     #[tokio::test]
     async fn mapped_client_refusal_keeps_its_reason_code() {
         for reason in [
-            scryer_application::torbox_refusal::NOT_CACHED,
-            scryer_application::torbox_refusal::DUPLICATE_ITEM,
+            scryer_application::torbox_refusal::TorboxRefusal::NotCached,
+            scryer_application::torbox_refusal::TorboxRefusal::DuplicateItem,
         ] {
             let mapped = Arc::new(MockDownloadClient {
                 submit_error: Mutex::new(Some(MockSubmitError::Refused(reason))),
@@ -6652,7 +6652,7 @@ mod tests {
                 .submit_download(&mapped_request("Refused Mapped Release"))
                 .await
                 .expect_err("a refused mapped submission fails");
-            assert_eq!(error.validation_reason(), Some(reason), "{error}");
+            assert_eq!(error.validation_reason(), Some(reason.code()), "{error}");
             assert!(!error.is_retryable_download_submit_failure());
             assert_eq!(mapped.submissions.lock().unwrap().len(), 1);
             assert!(
@@ -6664,11 +6664,20 @@ mod tests {
 
     #[tokio::test]
     async fn a_mapped_client_answer_under_a_named_condition_keeps_its_code() {
-        use scryer_application::torbox_refusal::{ACTIVE_LIMIT, ITEM_NOT_FOUND, TOKEN_REJECTED};
+        use scryer_application::torbox_refusal::TorboxRefusal;
         for (failure, reason) in [
-            (MockSubmitError::TemporaryLimit(ACTIVE_LIMIT), ACTIVE_LIMIT),
-            (MockSubmitError::Missing(ITEM_NOT_FOUND), ITEM_NOT_FOUND),
-            (MockSubmitError::KeyRejected(TOKEN_REJECTED), TOKEN_REJECTED),
+            (
+                MockSubmitError::TemporaryLimit(TorboxRefusal::ActiveLimit),
+                TorboxRefusal::ActiveLimit,
+            ),
+            (
+                MockSubmitError::Missing(TorboxRefusal::ItemNotFound),
+                TorboxRefusal::ItemNotFound,
+            ),
+            (
+                MockSubmitError::KeyRejected(TorboxRefusal::TokenRejected),
+                TorboxRefusal::TokenRejected,
+            ),
         ] {
             let mapped = Arc::new(MockDownloadClient {
                 submit_error: Mutex::new(Some(failure)),
@@ -6681,7 +6690,7 @@ mod tests {
                 .submit_download(&mapped_request("Named Mapped Release"))
                 .await
                 .expect_err("the mapped client's answer fails the grab");
-            assert_eq!(error.reason(), Some(reason), "{error}");
+            assert_eq!(error.reason(), Some(reason.code()), "{error}");
             assert!(!error.is_download_submit_unavailable(), "{error}");
             assert_eq!(mapped.submissions.lock().unwrap().len(), 1);
             assert!(fallback.submissions.lock().unwrap().is_empty());
@@ -7159,17 +7168,17 @@ mod tests {
         assert!(matches!(
             router.pause_queue_item("job-1").await,
             Err(AppError::ValidationRefused { reason, .. })
-                if reason == crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_ITEM_NOT_FOUND
+                if reason == crate::error_reasons::DownloadClientReason::ItemNotFound.code()
         ));
         assert!(matches!(
             router.resume_queue_item("job-1").await,
             Err(AppError::ValidationRefused { reason, .. })
-                if reason == crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_ITEM_NOT_FOUND
+                if reason == crate::error_reasons::DownloadClientReason::ItemNotFound.code()
         ));
         assert!(matches!(
             router.delete_queue_item("job-1", false, false).await,
             Err(AppError::ValidationRefused { reason, .. })
-                if reason == crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_ITEM_NOT_FOUND
+                if reason == crate::error_reasons::DownloadClientReason::ItemNotFound.code()
         ));
     }
 

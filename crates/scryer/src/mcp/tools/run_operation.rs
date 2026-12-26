@@ -8,10 +8,7 @@ use super::{
     Arguments, ToolContext, ToolEntry, ToolFuture, coded_error_with, error_entry, execute,
     invalid_argument, tool,
 };
-use crate::error_reasons::{
-    HTTP_MCP_CONFIRMATION_MISMATCH, HTTP_MCP_CONFIRMATION_UNKNOWN,
-    HTTP_MCP_OPERATION_KIND_MISMATCH, HTTP_MCP_RESULT_TOO_LARGE,
-};
+use crate::error_reasons::HttpMcpReason;
 use crate::mcp::catalog::{CATALOG, Operation, OperationKind, Resolution};
 use crate::mcp::confirm::{self, CONFIRM_TTL, Redemption, TOKEN_CHARS};
 use crate::mcp::schema_index::{NamedType, SchemaIndex, base_name, schema_index};
@@ -106,7 +103,7 @@ fn run(context: ToolContext, mut arguments: Arguments, expected: OperationKind) 
             facts.insert("tool".into(), json!(operation.kind.tool()));
             return Ok(coded_error_with(
                 "BAD_USER_INPUT",
-                HTTP_MCP_OPERATION_KIND_MISMATCH,
+                HttpMcpReason::OperationKindMismatch.code(),
                 "This operation runs through the other run tool.",
                 facts,
             ));
@@ -155,7 +152,7 @@ fn confirm_or_refuse(
         // Admission takes API keys only; nothing to bind a token to.
         return Some(coded_error_with(
             "UNAUTHORIZED",
-            HTTP_MCP_CONFIRMATION_UNKNOWN,
+            HttpMcpReason::ConfirmationUnknown.code(),
             "Confirmations need an API key.",
             Map::new(),
         ));
@@ -185,13 +182,13 @@ fn confirm_or_refuse(
         }
         Redemption::Unknown => Some(coded_error_with(
             "BAD_USER_INPUT",
-            HTTP_MCP_CONFIRMATION_UNKNOWN,
+            HttpMcpReason::ConfirmationUnknown.code(),
             "This confirmation is unknown, expired or used; call again without it for a new one.",
             Map::new(),
         )),
         Redemption::Mismatch => Some(coded_error_with(
             "BAD_USER_INPUT",
-            HTTP_MCP_CONFIRMATION_MISMATCH,
+            HttpMcpReason::ConfirmationMismatch.code(),
             "This confirmation was for a different call and is now spent; confirm the changed call again.",
             Map::new(),
         )),
@@ -292,7 +289,7 @@ fn capped(
     let message = "The result is too large; narrow it with paging or filter variables.";
     let too_large = error_entry(
         "PAYLOAD_TOO_LARGE",
-        HTTP_MCP_RESULT_TOO_LARGE,
+        HttpMcpReason::ResultTooLarge.code(),
         message,
         facts,
     );
@@ -377,7 +374,7 @@ mod tests {
         assert_eq!(query.is_error, Some(true));
         let content = parsed(&query);
         let error = &content["errors"][0];
-        assert_eq!(error["reason"], HTTP_MCP_RESULT_TOO_LARGE);
+        assert_eq!(error["reason"], HttpMcpReason::ResultTooLarge.code());
         assert_eq!(error["max_bytes"], 100);
         assert!(error["result_bytes"].as_u64().unwrap() > 200);
         assert!(error.get("applied").is_none());
@@ -397,7 +394,10 @@ mod tests {
         let content = parsed(&partial);
         assert!(content.get("data").is_none(), "{content}");
         assert_eq!(content["errors"][0]["code"], "FIXTURE");
-        assert_eq!(content["errors"][1]["reason"], HTTP_MCP_RESULT_TOO_LARGE);
+        assert_eq!(
+            content["errors"][1]["reason"],
+            HttpMcpReason::ResultTooLarge.code()
+        );
         assert_eq!(content["errors"][1]["applied"], true);
 
         // A failure whose root fields are all null applied nothing.

@@ -223,7 +223,7 @@ async fn a_changed_choice_or_set_of_paths_refuses_the_whole_delete() {
         .expect_err("the confirmed choice is another one");
     assert_eq!(
         error.validation_reason(),
-        Some(crate::delete_refusal::PREVIEW_STALE)
+        Some(crate::delete_refusal::DeleteRefusal::PreviewStale.code())
     );
 
     // An .nfo appeared beside one of the two since: it would go with its file,
@@ -242,7 +242,7 @@ async fn a_changed_choice_or_set_of_paths_refuses_the_whole_delete() {
         .expect_err("the delete would take more than was confirmed");
     assert_eq!(
         error.validation_reason(),
-        Some(crate::delete_refusal::PREVIEW_STALE)
+        Some(crate::delete_refusal::DeleteRefusal::PreviewStale.code())
     );
 
     let error = fixture
@@ -300,7 +300,7 @@ async fn a_large_choice_needs_the_typed_confirmation() {
             .expect_err("the typed confirmation is wrong");
         assert_eq!(
             error.validation_reason(),
-            Some(crate::delete_refusal::TYPED_CONFIRMATION_REQUIRED)
+            Some(crate::delete_refusal::DeleteRefusal::TypedConfirmationRequired.code())
         );
     }
     assert!(fixture.deletion_runs().await.is_empty());
@@ -379,7 +379,7 @@ async fn a_file_the_single_delete_would_refuse_is_excluded_and_the_rest_go() {
         .expect_err("nothing is deletable");
     assert_eq!(
         error.validation_reason(),
-        Some(MediaFileRequestRefusal::NoFileDeletable.as_str())
+        Some(MediaFileRequestRefusal::NoFileDeletable.code())
     );
     assert_eq!(std::fs::read(&foreign_path).unwrap(), b"foreign");
 }
@@ -527,7 +527,7 @@ async fn a_caller_needs_to_manage_the_library_of_every_file_that_goes() {
         .expect_err("nothing of theirs to delete");
     assert_eq!(
         error.validation_reason(),
-        Some(MediaFileRequestRefusal::NoFileDeletable.as_str())
+        Some(MediaFileRequestRefusal::NoFileDeletable.code())
     );
     assert!(fixture.deletion_runs().await.is_empty());
     assert_eq!(std::fs::read(fixture.root.join(FIRST)).unwrap(), b"video");
@@ -593,7 +593,7 @@ async fn a_choice_is_bounded_and_keeps_to_one_facet() {
             .preview_delete_media_files(&fixture.admin, &file_ids)
             .await
             .expect_err("the preview is refused");
-        assert_eq!(preview.validation_reason(), Some(refusal.as_str()));
+        assert_eq!(preview.validation_reason(), Some(refusal.code()));
         let delete = fixture
             .app
             .start_delete_media_files_job(
@@ -606,7 +606,7 @@ async fn a_choice_is_bounded_and_keeps_to_one_facet() {
             )
             .await
             .expect_err("the delete is refused");
-        assert_eq!(delete.validation_reason(), Some(refusal.as_str()));
+        assert_eq!(delete.validation_reason(), Some(refusal.code()));
     }
     assert!(fixture.root.join(FIRST).exists());
     assert!(movie_path.exists());
@@ -658,7 +658,7 @@ async fn recycling_moves_the_chosen_files_and_is_refused_while_the_bin_is_off() 
         .expect_err("nothing can be recycled");
     assert_eq!(
         error.validation_reason(),
-        Some(MediaFileRequestRefusal::NoFileDeletable.as_str())
+        Some(MediaFileRequestRefusal::NoFileDeletable.code())
     );
     assert_eq!(
         std::fs::read(fixture.root.join(FIRST)).unwrap(),
@@ -678,7 +678,7 @@ async fn recycling_moves_the_chosen_files_and_is_refused_while_the_bin_is_off() 
         .expect_err("the bin changed since the preview");
     assert_eq!(
         error.validation_reason(),
-        Some(crate::delete_refusal::PREVIEW_STALE)
+        Some(crate::delete_refusal::DeleteRefusal::PreviewStale.code())
     );
 
     let preview = fixture.preview_chosen(&file_ids).await;

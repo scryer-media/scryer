@@ -426,7 +426,7 @@ impl AppUseCase {
                     };
                     if cancelled {
                         run.activity.outcome_reason =
-                            Some(crate::error_reasons::jobs::RUN_CANCELLED.to_string());
+                            Some(crate::JobsReason::RunCancelled.code().to_string());
                     }
                     let downloaded: u32 = items.iter().map(|item| item.outcome.downloaded).sum();
                     let summary = serde_json::json!({

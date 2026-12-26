@@ -29,7 +29,8 @@ use crate::media::images::synthesize_local_title_image_url;
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore};
 
 const SETTINGS_ID: &str = "default";
-const ITEM_UNSUPPORTED: &str = scryer_application::overlays::reasons::ITEM_ARTWORK_UNSUPPORTED;
+const ITEM_UNSUPPORTED: scryer_application::overlays::reasons::OverlayReason =
+    scryer_application::overlays::reasons::OverlayReason::ItemArtworkUnsupported;
 const PRESENTED_VARIANT: &str = "w250";
 /// Ids per `IN (...)` statement once a list is too long for one.
 const ID_CHUNK: usize = 900;
@@ -3101,8 +3102,8 @@ impl PosterOverlayRepository for PosterOverlayStore {
               ORDER BY connection_id, entity_kind",
             &[
                 SqlArg::Bool(false),
-                SqlArg::Text(ITEM_UNSUPPORTED.to_string()),
-                SqlArg::Text(ITEM_UNSUPPORTED.to_string()),
+                SqlArg::Text(ITEM_UNSUPPORTED.code().to_string()),
+                SqlArg::Text(ITEM_UNSUPPORTED.code().to_string()),
                 SqlArg::Bool(true),
             ],
         )

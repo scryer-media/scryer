@@ -67,7 +67,10 @@ async fn unbuildable_persisted_rules_hold_only_their_enforcing_scope() {
             if should_hold {
                 let traces = harness.request_rule_decisions.recorded().await;
                 let trace = traces.last().unwrap();
-                assert_eq!(trace.fallback_reason.as_deref(), Some(FALLBACK_ERROR));
+                assert_eq!(
+                    trace.fallback_reason.as_deref(),
+                    Some(RequestFallback::Error.code())
+                );
                 assert!(trace.votes_json.contains(&broken.rule_set.id));
                 assert!(harness.titles.store.lock().await.is_empty());
             }
@@ -94,7 +97,10 @@ async fn unreadable_request_rule_tag_registry_holds_the_persisted_request() {
     let traces = harness.request_rule_decisions.recorded().await;
     let trace = traces.last().unwrap();
     assert_eq!(trace.request_id, request_id);
-    assert_eq!(trace.fallback_reason.as_deref(), Some(FALLBACK_ERROR));
+    assert_eq!(
+        trace.fallback_reason.as_deref(),
+        Some(RequestFallback::Error.code())
+    );
     assert!(trace.tags.iter().any(|tag| tag == "auto-approved"));
 }
 
@@ -140,7 +146,10 @@ async fn request_rule_timeout_holds_an_armed_request_and_records_the_error() {
     );
     let traces = harness.request_rule_decisions.recorded().await;
     let trace = traces.last().unwrap();
-    assert_eq!(trace.fallback_reason.as_deref(), Some(FALLBACK_ERROR));
+    assert_eq!(
+        trace.fallback_reason.as_deref(),
+        Some(RequestFallback::Error.code())
+    );
     assert!(trace.votes_json.contains("error"), "{}", trace.votes_json);
     assert!(harness.titles.store.lock().await.is_empty());
 }
@@ -408,7 +417,7 @@ async fn unreadable_linked_accounts_hold_an_enforcing_request() {
     let traces = harness.request_rule_decisions.recorded().await;
     assert_eq!(
         traces.last().unwrap().fallback_reason.as_deref(),
-        Some(FALLBACK_ERROR)
+        Some(RequestFallback::Error.code())
     );
 }
 
@@ -556,7 +565,7 @@ async fn failed_mode_refresh_holds_requests_instead_of_using_the_stale_engine() 
     let traces = harness.request_rule_decisions.recorded().await;
     assert_eq!(
         traces.last().unwrap().fallback_reason.as_deref(),
-        Some(FALLBACK_ERROR)
+        Some(RequestFallback::Error.code())
     );
 }
 
@@ -619,7 +628,7 @@ async fn an_older_rebuild_cannot_replace_a_failed_newer_disarm_refresh() {
     let traces = harness.request_rule_decisions.recorded().await;
     assert_eq!(
         traces.last().unwrap().fallback_reason.as_deref(),
-        Some(FALLBACK_ERROR)
+        Some(RequestFallback::Error.code())
     );
 }
 
@@ -654,7 +663,10 @@ async fn unassemblable_facts_hold_a_request_an_enabled_rule_might_deny() {
         preflight.policy_outcome,
         RequestDecisionOutcome::ManualReview
     );
-    assert_eq!(preflight.fallback_reason.as_deref(), Some(FALLBACK_ERROR));
+    assert_eq!(
+        preflight.fallback_reason.as_deref(),
+        Some(RequestFallback::Error.code())
+    );
 
     submit(&harness, &library_id, 9047, None).await;
     assert_eq!(
@@ -669,7 +681,10 @@ async fn unassemblable_facts_hold_a_request_an_enabled_rule_might_deny() {
         trace.effective_outcome,
         RequestDecisionOutcome::ManualReview
     );
-    assert_eq!(trace.fallback_reason.as_deref(), Some(FALLBACK_ERROR));
+    assert_eq!(
+        trace.fallback_reason.as_deref(),
+        Some(RequestFallback::Error.code())
+    );
 }
 
 #[tokio::test]
@@ -691,7 +706,7 @@ async fn without_an_enabled_rule_the_permission_still_approves_when_facts_are_un
     assert_eq!(preflight.outcome, RequestDecisionOutcome::AutoApprove);
     assert_eq!(
         preflight.fallback_reason.as_deref(),
-        Some(crate::request_rules::FALLBACK_LIBRARY_PERMISSION)
+        Some(crate::request_rules::RequestFallback::LibraryPermission.code())
     );
 
     submit(&harness, &library_id, 9047, None).await;
@@ -774,6 +789,6 @@ async fn a_request_waiting_for_a_person_keeps_its_reason_when_tags_are_unreadabl
     );
     assert_eq!(
         trace.fallback_reason.as_deref(),
-        Some(crate::request_rules::FALLBACK_RULE_MANUAL)
+        Some(crate::request_rules::RequestFallback::RuleManual.code())
     );
 }

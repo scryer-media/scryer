@@ -222,7 +222,7 @@ impl Drop for StrategyPlanScope {
 
 /// The reason in a Prowlarr refusal body. Read lossily, so a body with an
 /// invalid byte elsewhere still yields its reason; valid UTF-8 is borrowed.
-fn prowlarr_refusal_in(body: &[u8]) -> Option<&'static str> {
+fn prowlarr_refusal_in(body: &[u8]) -> Option<scryer_outbound_http::DestinationCooldownReason> {
     scryer_outbound_http::prowlarr_refusal_reason(&scryer_codec::text::utf8_lossy(body))
 }
 
@@ -1208,7 +1208,7 @@ impl ComponentHost {
         let capture = self.inner.indexer_error_capture.lock().ok()?;
         let host = capture.as_ref()?.denied_host.as_deref()?;
         Some(scryer_application::AppError::validation_refused(
-            crate::error_reasons::PLUGIN_INDEXER_HOST_FORBIDDEN,
+            crate::error_reasons::PluginHostReason::IndexerHostForbidden,
             format!(
                 "indexer_host_not_allowed: Host {host} is missing permission for this indexer instance"
             ),

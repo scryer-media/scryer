@@ -6384,13 +6384,15 @@ mod tests {
     /// failure's reason, for every fault.
     #[test]
     fn worker_error_round_trip_preserves_the_source_fault() {
-        use scryer_application::error_reasons::import;
         for fault in scryer_domain::ImportSourceFault::ALL {
             let error = import_io_error(&io::Error::other("detail"), "context".into())
                 .with_import_source_fault(fault);
             let error = round_trip_worker_error(error);
             assert_eq!(error.import_source_fault(), Some(fault));
-            assert_eq!(error.reason(), Some(import::IO_FAILED));
+            assert_eq!(
+                error.reason(),
+                Some(scryer_application::ImportReason::IoFailed.code())
+            );
         }
         let plain = import_io_error(&io::Error::other("detail"), "context".into());
         assert_eq!(round_trip_worker_error(plain).import_source_fault(), None);
@@ -11942,7 +11944,7 @@ mod tests {
 
                 assert_eq!(
                     error.reason(),
-                    Some(scryer_application::error_reasons::import::DESTINATION_CONTENT_DIFFERS)
+                    Some(scryer_application::ImportReason::DestinationContentDiffers.code())
                 );
                 fixture.assert_folders(Some(SYNTHETIC_PAYLOAD), Some(b"another file"));
             }
@@ -12016,7 +12018,7 @@ mod tests {
                         let error = renamed.expect_err("the rename did not happen");
                         assert_eq!(
                             error.reason(),
-                            Some(scryer_application::error_reasons::import::IO_FAILED)
+                            Some(scryer_application::ImportReason::IoFailed.code())
                         );
                         assert!(!error.requires_manual_reconciliation());
                         fixture.assert_folders(Some(SYNTHETIC_PAYLOAD), None);
@@ -12129,7 +12131,6 @@ mod tests {
 
         #[test]
         fn a_file_on_a_share_that_is_not_connected_is_not_called_missing() {
-            use scryer_application::error_reasons::import;
             let fixture = ShareFixture::new();
             let absent = fixture.share.path("downloads/absent.mkv");
             let reason = |path: &Path| {
@@ -12137,10 +12138,16 @@ mod tests {
                     .expect_err("nothing is read")
                     .reason()
             };
-            assert_eq!(reason(&absent), Some(import::FILE_NOT_FOUND));
+            assert_eq!(
+                reason(&absent),
+                Some(scryer_application::ImportReason::FileNotFound.code())
+            );
             let source = fixture.source.clone();
             drop(fixture);
-            assert_eq!(reason(&source), Some(import::IO_FAILED));
+            assert_eq!(
+                reason(&source),
+                Some(scryer_application::ImportReason::IoFailed.code())
+            );
         }
 
         #[cfg(all(unix, not(target_os = "android")))]

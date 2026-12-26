@@ -23,13 +23,13 @@ use scryer_application::{
 #[cfg(test)]
 use scryer_domain::{ActorCapabilityMask, AppPermissionMask};
 use scryer_domain::{CallerKind, Id};
-use scryer_interface::RequestLoaders;
 use scryer_interface::context::{
     ApiKeyManagementSession, AuthRuntimeStateHandle, AuthlessDefaultSession, ConnectionAuthEpoch,
     ConnectionUserRevocation, InteractiveSession, LoginAttemptLimiter, MfaVerification,
     OAuthActorSession, RequestClientIp, RequestHost, RequestSessionPersistence,
     UserRevocationWatch, to_gql_error,
 };
+use scryer_interface::{GraphqlErrorCode, RequestLoaders};
 use scryer_logging::{ActorContext, LogContext, RequestContext, context_span, update_context};
 use std::collections::HashMap;
 use std::future::Future;
@@ -73,9 +73,6 @@ pub(crate) fn graphql_request_options() -> graphql_turbo::http::RequestOptions {
 }
 const GRAPHQL_MAX_BATCH_OPERATIONS: usize = 200;
 const GRAPHQL_MAX_AUTH_BATCH_OPERATIONS: usize = 10;
-const GRAPHQL_POST_EXECUTION_TIMEOUT_CODE: &str = "GRAPHQL_EXECUTION_TIMEOUT";
-const AUTHENTICATION_REQUIRED_CODE: &str = "AUTHENTICATION_REQUIRED";
-const MFA_STEP_UP_REQUIRED_CODE: &str = "MFA_STEP_UP_REQUIRED";
 const MFA_STEP_UP_REQUIRED_STATUS_CODE: u16 = 460;
 const INTERNAL_SERVER_ERROR_MESSAGE: &str = "Internal server error";
 const CORS_ALLOWED_ORIGINS_ENV: &str = "SCRYER_CORS_ALLOWED_ORIGINS";
@@ -277,7 +274,7 @@ fn local_trust_host_refused_response() -> Response {
         StatusCode::FORBIDDEN,
         Json(serde_json::json!({
             "error": "Scryer does not serve this host name without a login; open it at an allowed host or sign in",
-            "reason": crate::error_reasons::HTTP_LOCAL_TRUST_HOST_NOT_ALLOWED,
+            "reason": crate::error_reasons::HttpReason::LocalTrustHostNotAllowed.code(),
         })),
     )
         .into_response()
@@ -1477,13 +1474,13 @@ pub(crate) async fn graphql_ws_handler(
                                     .map_err(to_gql_error)?;
                             if mode == api_explorer::AccessMode::ApiKey {
                                 return Err(to_gql_error(AppError::unauthorized_reason(
-                                    crate::error_reasons::HTTP_WEBSOCKET_API_KEY_UNSUPPORTED,
+                                    crate::error_reasons::HttpReason::WebsocketApiKeyUnsupported,
                                     "API keys are not supported for WebSocket connections",
                                 )));
                             }
                             let actor = actor.as_mut().ok_or_else(|| {
                                 to_gql_error(AppError::unauthorized_reason(
-                                    crate::error_reasons::HTTP_API_EXPLORER_WEB_SESSION_REQUIRED,
+                                    crate::error_reasons::HttpReason::ApiExplorerWebSessionRequired,
                                     "API explorer requires a web session",
                                 ))
                             })?;
@@ -1797,8 +1794,10 @@ impl Executor for ContextualGraphqlExecutor {
                     } else {
                         oauth_access_revoked_response()
                     };
-                    let keep_active =
-                        !response_has_error_code(&response, AUTHENTICATION_REQUIRED_CODE);
+                    let keep_active = !response_has_error_code(
+                        &response,
+                        GraphqlErrorCode::AuthenticationRequired,
+                    );
                     Some((
                         response,
                         (keep_active, inner, app, oauth_session, explorer_session),
@@ -1827,7 +1826,7 @@ async fn validate_ws_oauth_session(
 
 fn oauth_access_revoked_response() -> GraphQLResponse {
     let mut extensions = ErrorExtensionValues::default();
-    extensions.set("code", AUTHENTICATION_REQUIRED_CODE);
+    extensions.set("code", GraphqlErrorCode::AuthenticationRequired.code());
     let mut error = ServerError::new("OAuth access is no longer authorized", None);
     *error.extensions_mut() = extensions;
     GraphQLResponse::from_errors(vec![error])
@@ -1845,7 +1844,7 @@ fn oauth_access_revoked_graphql_response() -> Response {
 
 fn api_key_unauthorized_graphql_response() -> Response {
     let mut extensions = ErrorExtensionValues::default();
-    extensions.set("code", AUTHENTICATION_REQUIRED_CODE);
+    extensions.set("code", GraphqlErrorCode::AuthenticationRequired.code());
     let mut error = ServerError::new("API key is invalid or no longer authorized", None);
     *error.extensions_mut() = extensions;
     let batch = graphql_turbo::BatchResponse::Single(GraphQLResponse::from_errors(vec![error]));
@@ -1869,7 +1868,10 @@ fn rate_limited_graphql_http_response(decision: &crate::rate_limit::RateLimitDec
 
 fn authentication_mutation_single_field_response() -> GraphQLResponse {
     let mut extensions = ErrorExtensionValues::default();
-    extensions.set("code", "AUTHENTICATION_MUTATION_SINGLE_FIELD_REQUIRED");
+    extensions.set(
+        "code",
+        GraphqlErrorCode::AuthenticationMutationSingleFieldRequired.code(),
+    );
     let mut error = ServerError::new(
         "authentication-sensitive mutations must contain exactly one top-level field",
         None,
@@ -2121,12 +2123,12 @@ mod restore_admission_tests {
             (
                 false,
                 StatusCode::BAD_REQUEST,
-                scryer_application::restore_refusal::RESTORE_OPERATION_INVALID,
+                scryer_application::restore_refusal::RestoreRefusal::OperationInvalid.code(),
             ),
             (
                 true,
                 StatusCode::SERVICE_UNAVAILABLE,
-                scryer_application::restore_refusal::RESTORE_MAINTENANCE_ACTIVE,
+                scryer_application::restore_refusal::RestoreRefusal::MaintenanceActive.code(),
             ),
         ] {
             let response = restore_control_refusal(active);
@@ -2143,7 +2145,7 @@ mod restore_admission_tests {
 pub(crate) fn restore_maintenance_response() -> Response {
     (StatusCode::SERVICE_UNAVAILABLE, axum::Json(serde_json::json!({
         "errors": [{"message": "Restore or recovery is in progress", "extensions": {
-            "code": "VALIDATION_ERROR", "reason": scryer_application::restore_refusal::RESTORE_MAINTENANCE_ACTIVE
+            "code": GraphqlErrorCode::ValidationError.code(), "reason": scryer_application::restore_refusal::RestoreRefusal::MaintenanceActive.code()
         }}]
     }))).into_response()
 }
@@ -2154,7 +2156,7 @@ fn restore_control_refusal(maintenance_active: bool) -> Response {
     }
     (StatusCode::BAD_REQUEST, axum::Json(serde_json::json!({
         "errors": [{"message": "Send one unambiguous restore operation separately from normal application operations", "extensions": {
-            "code": "VALIDATION_ERROR", "reason": scryer_application::restore_refusal::RESTORE_OPERATION_INVALID
+            "code": GraphqlErrorCode::ValidationError.code(), "reason": scryer_application::restore_refusal::RestoreRefusal::OperationInvalid.code()
         }}]
     }))).into_response()
 }
@@ -2192,7 +2194,9 @@ pub(crate) async fn graphql_handler(
             .iter()
             .any(|request| !crate::initial_auth::allows_graphql(request, stage))
     {
-        return crate::initial_auth::refused(scryer_application::initial_auth::refusal::REQUIRED);
+        return crate::initial_auth::refused(
+            scryer_application::initial_auth::refusal::InitialAuthRefusal::Required,
+        );
     }
     let rate_limit_provenance = rate_limit_provenance(&headers, remote_addr, &state.rate_limiter);
     let initial_authentication_request = scryer_interface::InitialAuthenticationRequest {
@@ -2857,11 +2861,11 @@ pub(crate) async fn enforce_authless_access_guard(
 }
 
 fn graphql_response_status(response: &graphql_turbo::BatchResponse) -> StatusCode {
-    if graphql_response_has_error_code(response, AUTHENTICATION_REQUIRED_CODE) {
+    if graphql_response_has_error_code(response, GraphqlErrorCode::AuthenticationRequired) {
         return StatusCode::UNAUTHORIZED;
     }
 
-    if graphql_response_has_error_code(response, MFA_STEP_UP_REQUIRED_CODE) {
+    if graphql_response_has_error_code(response, GraphqlErrorCode::MfaStepUpRequired) {
         return StatusCode::from_u16(MFA_STEP_UP_REQUIRED_STATUS_CODE)
             .expect("MFA step-up status code is a valid HTTP status code");
     }
@@ -2883,7 +2887,10 @@ fn unpositioned_graphql_error(error: graphql_turbo::Error) -> ServerError {
     error.into_server_error_without_position()
 }
 
-fn graphql_response_has_error_code(response: &graphql_turbo::BatchResponse, code: &str) -> bool {
+fn graphql_response_has_error_code(
+    response: &graphql_turbo::BatchResponse,
+    code: GraphqlErrorCode,
+) -> bool {
     match response {
         graphql_turbo::BatchResponse::Single(response) => response_has_error_code(response, code),
         graphql_turbo::BatchResponse::Batch(responses) => responses
@@ -2892,11 +2899,11 @@ fn graphql_response_has_error_code(response: &graphql_turbo::BatchResponse, code
     }
 }
 
-fn response_has_error_code(response: &GraphQLResponse, code: &str) -> bool {
+fn response_has_error_code(response: &GraphQLResponse, code: GraphqlErrorCode) -> bool {
     response
         .errors
         .iter()
-        .any(|error| error.sent_code() == Some(code))
+        .any(|error| error.sent_code() == Some(code.code()))
 }
 
 fn graphql_execution_timeout_response() -> graphql_turbo::BatchResponse {
@@ -2906,7 +2913,7 @@ fn graphql_execution_timeout_response() -> graphql_turbo::BatchResponse {
 fn graphql_execution_timeout_single_response() -> GraphQLResponse {
     let execution_timeout = graphql_post_execution_timeout();
     let mut extensions = ErrorExtensionValues::default();
-    extensions.set("code", GRAPHQL_POST_EXECUTION_TIMEOUT_CODE);
+    extensions.set("code", GraphqlErrorCode::GraphqlExecutionTimeout.code());
     extensions.set("timeoutSeconds", execution_timeout.as_secs());
 
     let mut error = ServerError::new(
@@ -2922,7 +2929,7 @@ fn graphql_execution_timeout_single_response() -> GraphQLResponse {
 
 fn graphql_batch_limit_response(max_operations: usize) -> Response {
     let mut extensions = ErrorExtensionValues::default();
-    extensions.set("code", "GRAPHQL_BATCH_LIMIT_EXCEEDED");
+    extensions.set("code", GraphqlErrorCode::GraphqlBatchLimitExceeded.code());
     extensions.set("maxOperations", max_operations);
     let mut error = ServerError::new(
         format!("GraphQL batches may contain at most {max_operations} operations"),
@@ -3254,7 +3261,7 @@ async fn resolve_ws_connection_init_actor(
     if let Some(raw) = auth_value {
         return match parse_bearer_token(raw) {
             Some(token) if is_api_key_credential(token) => Err(AppError::unauthorized_reason(
-                crate::error_reasons::HTTP_WEBSOCKET_API_KEY_UNSUPPORTED,
+                crate::error_reasons::HttpReason::WebsocketApiKeyUnsupported,
                 "API keys are not supported for WebSocket connections",
             )),
             Some(token) => app
@@ -3266,7 +3273,7 @@ async fn resolve_ws_connection_init_actor(
                     Some(actor)
                 }),
             None => Err(AppError::unauthorized_reason(
-                crate::error_reasons::HTTP_AUTHORIZATION_HEADER_INVALID,
+                crate::error_reasons::HttpReason::AuthorizationHeaderInvalid,
                 "invalid authorization header",
             )),
         };
@@ -3282,7 +3289,7 @@ async fn resolve_ws_connection_init_actor(
 
     if authless_proof_required && !proof_state.validate_headers(headers, proof_value) {
         return Err(AppError::unauthorized_reason(
-            crate::error_reasons::HTTP_WEBSOCKET_CLIENT_PROOF_REQUIRED,
+            crate::error_reasons::HttpReason::WebsocketClientProofRequired,
             "Scryer web client proof is required for unauthenticated websocket access",
         ));
     }
@@ -3392,13 +3399,13 @@ fn authorization_token_from_headers(headers: &HeaderMap) -> Result<Option<&str>,
 
     let raw = auth_header.to_str().map_err(|_| {
         AppError::unauthorized_reason(
-            crate::error_reasons::HTTP_AUTHORIZATION_HEADER_INVALID,
+            crate::error_reasons::HttpReason::AuthorizationHeaderInvalid,
             "invalid authorization header",
         )
     })?;
     let token = parse_bearer_token(raw).ok_or_else(|| {
         AppError::unauthorized_reason(
-            crate::error_reasons::HTTP_AUTHORIZATION_HEADER_INVALID,
+            crate::error_reasons::HttpReason::AuthorizationHeaderInvalid,
             "invalid authorization header",
         )
     })?;
@@ -5101,17 +5108,17 @@ mod tests {
             (
                 Some(api_key.as_str()),
                 Some(proof.as_str()),
-                crate::error_reasons::HTTP_WEBSOCKET_API_KEY_UNSUPPORTED,
+                crate::error_reasons::HttpReason::WebsocketApiKeyUnsupported.code(),
             ),
             (
                 Some("Basic invalid"),
                 Some(proof.as_str()),
-                crate::error_reasons::HTTP_AUTHORIZATION_HEADER_INVALID,
+                crate::error_reasons::HttpReason::AuthorizationHeaderInvalid.code(),
             ),
             (
                 None,
                 None,
-                crate::error_reasons::HTTP_WEBSOCKET_CLIENT_PROOF_REQUIRED,
+                crate::error_reasons::HttpReason::WebsocketClientProofRequired.code(),
             ),
         ] {
             let result = resolve_ws_connection_init_actor(
@@ -5507,9 +5514,9 @@ mod tests {
         clear_cors_env();
     }
 
-    fn graphql_error_response_with_code(code: &str) -> graphql_turbo::BatchResponse {
+    fn graphql_error_response_with_code(code: GraphqlErrorCode) -> graphql_turbo::BatchResponse {
         let mut extensions = ErrorExtensionValues::default();
-        extensions.set("code", code);
+        extensions.set("code", code.code());
         let mut error = ServerError::new("graphQL error", None);
         *error.extensions_mut() = extensions;
         graphql_turbo::BatchResponse::Single(GraphQLResponse::from_errors(vec![error]))
@@ -5517,14 +5524,14 @@ mod tests {
 
     #[test]
     fn graphql_authentication_required_response_uses_unauthorized_status() {
-        let response = graphql_error_response_with_code(AUTHENTICATION_REQUIRED_CODE);
+        let response = graphql_error_response_with_code(GraphqlErrorCode::AuthenticationRequired);
 
         assert_eq!(graphql_response_status(&response), StatusCode::UNAUTHORIZED);
     }
 
     #[test]
     fn graphql_mfa_step_up_response_uses_step_up_status() {
-        let response = graphql_error_response_with_code(MFA_STEP_UP_REQUIRED_CODE);
+        let response = graphql_error_response_with_code(GraphqlErrorCode::MfaStepUpRequired);
 
         assert_eq!(
             graphql_response_status(&response),
@@ -5534,7 +5541,7 @@ mod tests {
 
     #[test]
     fn graphql_non_mfa_error_response_keeps_ok_status() {
-        let response = graphql_error_response_with_code("VALIDATION_FAILED");
+        let response = graphql_error_response_with_code(GraphqlErrorCode::ValidationError);
 
         assert_eq!(graphql_response_status(&response), StatusCode::OK);
     }
@@ -5542,7 +5549,7 @@ mod tests {
     #[test]
     fn graphql_batched_mfa_step_up_response_uses_step_up_status() {
         let mut extensions = ErrorExtensionValues::default();
-        extensions.set("code", MFA_STEP_UP_REQUIRED_CODE);
+        extensions.set("code", GraphqlErrorCode::MfaStepUpRequired.code());
         let mut error = ServerError::new("MFA step-up required", None);
         *error.extensions_mut() = extensions;
         let response = graphql_turbo::BatchResponse::Batch(vec![
@@ -5559,12 +5566,12 @@ mod tests {
     #[test]
     fn graphql_batched_authentication_required_takes_precedence_over_step_up() {
         let mut auth_extensions = ErrorExtensionValues::default();
-        auth_extensions.set("code", AUTHENTICATION_REQUIRED_CODE);
+        auth_extensions.set("code", GraphqlErrorCode::AuthenticationRequired.code());
         let mut auth_error = ServerError::new("authentication required", None);
         *auth_error.extensions_mut() = auth_extensions;
 
         let mut mfa_extensions = ErrorExtensionValues::default();
-        mfa_extensions.set("code", MFA_STEP_UP_REQUIRED_CODE);
+        mfa_extensions.set("code", GraphqlErrorCode::MfaStepUpRequired.code());
         let mut mfa_error = ServerError::new("MFA step-up required", None);
         *mfa_error.extensions_mut() = mfa_extensions;
 
@@ -5588,7 +5595,7 @@ mod tests {
         );
         assert_eq!(
             body["errors"][0]["extensions"]["code"],
-            GRAPHQL_POST_EXECUTION_TIMEOUT_CODE
+            GraphqlErrorCode::GraphqlExecutionTimeout.code()
         );
         assert_eq!(
             body["errors"][0]["extensions"]["timeoutSeconds"],
@@ -5650,19 +5657,31 @@ mod tests {
         assert!(!wire.to_string().contains("private durability detail"));
     }
 
+    scryer_application::reason_codes! {
+        /// One reason for each coded refusal.
+        enum HttpTestReason {
+            /// The caller may not do this.
+            Unauthorized => "HTTP_TEST_AUTH",
+            /// The item does not exist.
+            Absent => "HTTP_TEST_ABSENT",
+            /// The request is not valid.
+            Invalid => "HTTP_TEST_INVALID",
+        }
+    }
+
     #[tokio::test]
     async fn coded_errors_preserve_rest_status_and_repository_masking() {
         for (error, status) in [
             (
-                AppError::unauthorized_reason("HTTP_TEST_AUTH", "diagnostic"),
+                AppError::unauthorized_reason(HttpTestReason::Unauthorized, "diagnostic"),
                 StatusCode::UNAUTHORIZED,
             ),
             (
-                AppError::not_found_reason("HTTP_TEST_ABSENT", "diagnostic"),
+                AppError::not_found_reason(HttpTestReason::Absent, "diagnostic"),
                 StatusCode::NOT_FOUND,
             ),
             (
-                AppError::validation_refused("HTTP_TEST_INVALID", "diagnostic"),
+                AppError::validation_refused(HttpTestReason::Invalid, "diagnostic"),
                 StatusCode::BAD_REQUEST,
             ),
             (
@@ -7015,7 +7034,7 @@ mod tests {
         assert_eq!(refused.status(), StatusCode::FORBIDDEN);
         assert_eq!(
             response_reason(refused).await.as_deref(),
-            Some(crate::error_reasons::HTTP_LOCAL_TRUST_HOST_NOT_ALLOWED)
+            Some(crate::error_reasons::HttpReason::LocalTrustHostNotAllowed.code())
         );
         let missing = send("/graphql", None, false).await.unwrap();
         assert_eq!(missing.status(), StatusCode::FORBIDDEN);
@@ -7085,7 +7104,7 @@ mod tests {
             assert_eq!(refused.status(), StatusCode::FORBIDDEN);
             assert_eq!(
                 response_reason(refused).await.as_deref(),
-                Some(crate::error_reasons::HTTP_LOCAL_TRUST_HOST_NOT_ALLOWED)
+                Some(crate::error_reasons::HttpReason::LocalTrustHostNotAllowed.code())
             );
             assert_eq!(send("scryer.lan").await.unwrap().status(), StatusCode::OK);
         }

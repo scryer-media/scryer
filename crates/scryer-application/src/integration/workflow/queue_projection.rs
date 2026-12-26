@@ -392,19 +392,28 @@ pub fn derive_download_seeding_state(item: &DownloadQueueItem) -> Option<Downloa
             now: chrono::Utc::now(),
         });
 
-    use crate::seeding_gate::reason;
+    use crate::seeding_gate::SeedingGateReason;
     Some(match decision.reason {
-        reason::PROFILE_NEVER_REMOVE => DownloadSeedingState::NeverRemove,
-        reason::PRIVATE_WITHOUT_GOALS => DownloadSeedingState::HeldPrivate,
-        reason::PROFILE_GOAL_UNMET | reason::CLIENT_LIMIT_UNMET => DownloadSeedingState::Seeding,
-        reason::PROFILE_GOAL_MET | reason::CLIENT_OBLIGATION_MET => DownloadSeedingState::GoalMet,
+        SeedingGateReason::ProfileNeverRemove => DownloadSeedingState::NeverRemove,
+        SeedingGateReason::PrivateWithoutGoals => DownloadSeedingState::HeldPrivate,
+        SeedingGateReason::ProfileGoalUnmet | SeedingGateReason::ClientLimitUnmet => DownloadSeedingState::Seeding,
+        SeedingGateReason::ProfileGoalMet | SeedingGateReason::ClientObligationMet => DownloadSeedingState::GoalMet,
         // A client that cannot answer and a profile with nothing to prove:
         // the gate holds, and the row is genuinely still seeding as far as
         // anyone can tell.
-        reason::CLIENT_VERDICT_UNKNOWN => DownloadSeedingState::Seeding,
+        SeedingGateReason::ClientVerdictUnknown => DownloadSeedingState::Seeding,
         // Blackhole has no session to report on, and a vanished entry is not
         // in the queue to begin with.
-        _ => DownloadSeedingState::None,
+        SeedingGateReason::NonTorrentProtocol
+        | SeedingGateReason::TorrentNoLongerInClient
+        | SeedingGateReason::BlackholeRemovalIsDestructive
+        | SeedingGateReason::TorrentGoneFromSeeder
+        | SeedingGateReason::PostImportHandoff
+        | SeedingGateReason::UnfinishedPrivate
+        | SeedingGateReason::UnfinishedWithoutObligation
+        | SeedingGateReason::ObservationUnavailable
+        | SeedingGateReason::ClientProtocolUnavailable
+        | SeedingGateReason::SeedGoalsUnavailable => DownloadSeedingState::None,
     })
 }
 

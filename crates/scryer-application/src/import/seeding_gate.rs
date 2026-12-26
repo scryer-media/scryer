@@ -74,26 +74,47 @@ use crate::{
     PersistedSeedGoals,
 };
 
-/// The reasons the gate reports, verbatim, in logs and outcomes.
-///
-/// Named because the queue projection derives its display state from them: the
-/// row the operator sees and the decision the reconciler took must never be
-/// able to disagree.
-pub(crate) mod reason {
-    pub const NON_TORRENT_PROTOCOL: &str = "non_torrent_protocol";
-    pub const TORRENT_NO_LONGER_IN_CLIENT: &str = "torrent_no_longer_in_client";
-    pub const BLACKHOLE_REMOVAL_IS_DESTRUCTIVE: &str = "torrent_blackhole_removal_is_destructive";
-    pub const PROFILE_NEVER_REMOVE: &str = "profile_never_remove";
-    pub const PRIVATE_WITHOUT_GOALS: &str = "private_torrent_without_resolved_goals";
-    pub const PROFILE_GOAL_MET: &str = "profile_goal_met";
-    pub const TORRENT_GONE_FROM_SEEDER: &str = "torrent_gone_from_seeder";
-    pub const PROFILE_GOAL_UNMET: &str = "profile_goal_unmet";
-    pub const CLIENT_OBLIGATION_MET: &str = "client_reports_seeding_obligation_met";
-    pub const CLIENT_LIMIT_UNMET: &str = "client_reports_unmet_seed_limit";
-    pub const CLIENT_VERDICT_UNKNOWN: &str = "no_resolved_goals_and_client_verdict_unknown";
-    pub const POST_IMPORT_HANDOFF: &str = "post_import_handoff";
-    pub const UNFINISHED_PRIVATE: &str = "unfinished_private_torrent";
-    pub const UNFINISHED_WITHOUT_OBLIGATION: &str = "unfinished_torrent_without_obligation";
+// The queue projection derives its display state from these reasons: the row the
+// operator sees and the decision the reconciler took must never disagree.
+crate::reason_codes! {
+    /// Why the seeding gate answered the way it did, verbatim in logs and
+    /// outcomes.
+    pub(crate) enum SeedingGateReason {
+        /// The download is not a torrent.
+        NonTorrentProtocol => "non_torrent_protocol",
+        /// The client no longer has the torrent.
+        TorrentNoLongerInClient => "torrent_no_longer_in_client",
+        /// Removing a blackhole entry would delete its files.
+        BlackholeRemovalIsDestructive => "torrent_blackhole_removal_is_destructive",
+        /// The profile seeds forever.
+        ProfileNeverRemove => "profile_never_remove",
+        /// A private torrent has no resolved goal to prove.
+        PrivateWithoutGoals => "private_torrent_without_resolved_goals",
+        /// The profile's seeding goal is met.
+        ProfileGoalMet => "profile_goal_met",
+        /// The seeding client no longer has the torrent.
+        TorrentGoneFromSeeder => "torrent_gone_from_seeder",
+        /// The profile's seeding goal is not met yet.
+        ProfileGoalUnmet => "profile_goal_unmet",
+        /// The client says its seeding limit is met.
+        ClientObligationMet => "client_reports_seeding_obligation_met",
+        /// The client says its seeding limit is not met yet.
+        ClientLimitUnmet => "client_reports_unmet_seed_limit",
+        /// There is no goal, and the client gives no verdict.
+        ClientVerdictUnknown => "no_resolved_goals_and_client_verdict_unknown",
+        /// The torrent was handed off after import.
+        PostImportHandoff => "post_import_handoff",
+        /// An unfinished torrent is private.
+        UnfinishedPrivate => "unfinished_private_torrent",
+        /// An unfinished torrent has nothing to seed.
+        UnfinishedWithoutObligation => "unfinished_torrent_without_obligation",
+        /// No fresh reading of the torrent's seeding state could be taken.
+        ObservationUnavailable => "fresh_seeding_observation_unavailable",
+        /// The download client's protocol could not be read.
+        ClientProtocolUnavailable => "download_client_protocol_unavailable",
+        /// The saved seeding goals could not be read.
+        SeedGoalsUnavailable => "persisted_seed_goals_unavailable",
+    }
 }
 
 /// Client type whose "remove" is a filesystem delete, not a session command.
@@ -405,13 +426,13 @@ pub(crate) enum SeedingGateOutcome {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct SeedingGateDecision {
     pub outcome: SeedingGateOutcome,
-    pub reason: &'static str,
+    pub reason: SeedingGateReason,
     /// Whether the payload may be moved (as opposed to hardlinked/copied).
     move_allowed: bool,
 }
 
 impl SeedingGateDecision {
-    fn new(outcome: SeedingGateOutcome, reason: &'static str, move_allowed: bool) -> Self {
+    fn new(outcome: SeedingGateOutcome, reason: SeedingGateReason, move_allowed: bool) -> Self {
         Self {
             outcome,
             reason,
@@ -423,7 +444,7 @@ impl SeedingGateDecision {
     pub(crate) fn not_applicable() -> Self {
         Self::new(
             SeedingGateOutcome::NotApplicable,
-            reason::NON_TORRENT_PROTOCOL,
+            SeedingGateReason::NonTorrentProtocol,
             true,
         )
     }
@@ -500,7 +521,7 @@ pub(crate) fn evaluate_seeding_gate(input: &SeedingGateInput) -> SeedingGateDeci
     {
         return SeedingGateDecision::new(
             SeedingGateOutcome::HandedOff,
-            reason::POST_IMPORT_HANDOFF,
+            SeedingGateReason::PostImportHandoff,
             decision.move_allowed,
         );
     }
@@ -521,9 +542,9 @@ pub(crate) fn evaluate_unfinished_torrent(input: &SeedingGateInput) -> SeedingGa
         return decision;
     }
     let kept = if input.goals.as_ref().is_some_and(|goals| goals.never_remove) {
-        Some(reason::PROFILE_NEVER_REMOVE)
+        Some(SeedingGateReason::ProfileNeverRemove)
     } else if observation.is_private == Some(true) {
-        Some(reason::UNFINISHED_PRIVATE)
+        Some(SeedingGateReason::UnfinishedPrivate)
     } else {
         None
     };
@@ -533,7 +554,7 @@ pub(crate) fn evaluate_unfinished_torrent(input: &SeedingGateInput) -> SeedingGa
             SeedingGateOutcome::Released {
                 action: SeedGoalMetAction::RemoveEntry,
             },
-            reason::UNFINISHED_WITHOUT_OBLIGATION,
+            SeedingGateReason::UnfinishedWithoutObligation,
             false,
         ),
     }
@@ -602,7 +623,7 @@ fn decision_without_policy(
     if !input.present_in_client {
         return Some(SeedingGateDecision::new(
             SeedingGateOutcome::Vanished,
-            reason::TORRENT_NO_LONGER_IN_CLIENT,
+            SeedingGateReason::TorrentNoLongerInClient,
             data_stable,
         ));
     }
@@ -619,7 +640,7 @@ fn decision_without_policy(
             SeedingGateOutcome::Released {
                 action: SeedGoalMetAction::Keep,
             },
-            reason::BLACKHOLE_REMOVAL_IS_DESTRUCTIVE,
+            SeedingGateReason::BlackholeRemovalIsDestructive,
             data_stable && observation.can_move_files == Some(true),
         ));
     }
@@ -646,7 +667,7 @@ fn evaluate_seeding_obligation(input: &SeedingGateInput) -> SeedingGateDecision 
             SeedingGateOutcome::Released {
                 action: goal_met_action_for(&goals),
             },
-            reason::TORRENT_GONE_FROM_SEEDER,
+            SeedingGateReason::TorrentGoneFromSeeder,
             data_stable,
         );
     }
@@ -655,7 +676,7 @@ fn evaluate_seeding_obligation(input: &SeedingGateInput) -> SeedingGateDecision 
     if goals.never_remove {
         return SeedingGateDecision::new(
             SeedingGateOutcome::Hold,
-            reason::PROFILE_NEVER_REMOVE,
+            SeedingGateReason::ProfileNeverRemove,
             false,
         );
     }
@@ -666,7 +687,7 @@ fn evaluate_seeding_obligation(input: &SeedingGateInput) -> SeedingGateDecision 
     if observation.is_private == Some(true) && !goals.has_goals() {
         return SeedingGateDecision::new(
             SeedingGateOutcome::Hold,
-            reason::PRIVATE_WITHOUT_GOALS,
+            SeedingGateReason::PrivateWithoutGoals,
             false,
         );
     }
@@ -679,11 +700,15 @@ fn evaluate_seeding_obligation(input: &SeedingGateInput) -> SeedingGateDecision 
                 SeedingGateOutcome::Released {
                     action: goal_met_action_for(&goals),
                 },
-                reason::PROFILE_GOAL_MET,
+                SeedingGateReason::ProfileGoalMet,
                 data_stable,
             )
         } else {
-            SeedingGateDecision::new(SeedingGateOutcome::Hold, reason::PROFILE_GOAL_UNMET, false)
+            SeedingGateDecision::new(
+                SeedingGateOutcome::Hold,
+                SeedingGateReason::ProfileGoalUnmet,
+                false,
+            )
         };
     }
 
@@ -694,15 +719,17 @@ fn evaluate_seeding_obligation(input: &SeedingGateInput) -> SeedingGateDecision 
             SeedingGateOutcome::Released {
                 action: goal_met_action_for(&goals),
             },
-            reason::CLIENT_OBLIGATION_MET,
+            SeedingGateReason::ClientObligationMet,
             data_stable,
         ),
-        Some(false) => {
-            SeedingGateDecision::new(SeedingGateOutcome::Hold, reason::CLIENT_LIMIT_UNMET, false)
-        }
+        Some(false) => SeedingGateDecision::new(
+            SeedingGateOutcome::Hold,
+            SeedingGateReason::ClientLimitUnmet,
+            false,
+        ),
         None => SeedingGateDecision::new(
             SeedingGateOutcome::Hold,
-            reason::CLIENT_VERDICT_UNKNOWN,
+            SeedingGateReason::ClientVerdictUnknown,
             false,
         ),
     }
@@ -1110,7 +1137,7 @@ pub(crate) async fn evaluate_seeding_gate_for(
     let Some(observation) = observation else {
         return SeedingGateDecision::new(
             SeedingGateOutcome::Hold,
-            "fresh_seeding_observation_unavailable",
+            SeedingGateReason::ObservationUnavailable,
             false,
         );
     };
@@ -1215,7 +1242,7 @@ async fn seeding_gate_input(
     {
         return Err(SeedingGateDecision::new(
             SeedingGateOutcome::Hold,
-            "download_client_protocol_unavailable",
+            SeedingGateReason::ClientProtocolUnavailable,
             false,
         ));
     }
@@ -1233,7 +1260,7 @@ async fn seeding_gate_input(
             Err(_) => {
                 return Err(SeedingGateDecision::new(
                     SeedingGateOutcome::Hold,
-                    "persisted_seed_goals_unavailable",
+                    SeedingGateReason::SeedGoalsUnavailable,
                     false,
                 ));
             }
@@ -1292,7 +1319,7 @@ pub(crate) async fn resolve_seeding_safe_import_mode(
             client_id = key.client_id.as_str(),
             client_type = key.client_type.as_str(),
             download_client_item_id = key.client_item_id.as_str(),
-            reason = decision.reason,
+            reason = decision.reason.code(),
             "forcing hardlink-or-copy import: torrent has not discharged its seeding obligation"
         );
     }
@@ -1410,7 +1437,7 @@ mod tests {
         let decision = evaluate_seeding_gate(&input(TorrentSeedingObservation::default()));
         assert_eq!(decision.outcome, SeedingGateOutcome::Hold);
         assert_eq!(
-            decision.reason,
+            decision.reason.code(),
             "no_resolved_goals_and_client_verdict_unknown"
         );
         assert_eq!(
@@ -1432,7 +1459,10 @@ mod tests {
                 action: SeedGoalMetAction::RemoveEntry
             }
         );
-        assert_eq!(decision.reason, "client_reports_seeding_obligation_met");
+        assert_eq!(
+            decision.reason.code(),
+            "client_reports_seeding_obligation_met"
+        );
         assert_eq!(decision.import_mode(ImportMode::Move), ImportMode::Move);
     }
 
@@ -1444,7 +1474,7 @@ mod tests {
             ..TorrentSeedingObservation::default()
         }));
         assert_eq!(decision.outcome, SeedingGateOutcome::Hold);
-        assert_eq!(decision.reason, "client_reports_unmet_seed_limit");
+        assert_eq!(decision.reason.code(), "client_reports_unmet_seed_limit");
     }
 
     #[test]
@@ -1460,7 +1490,7 @@ mod tests {
             ..SeedingGateInput::default()
         };
         let released = evaluate_seeding_gate(&input);
-        assert_eq!(released.reason, reason::PROFILE_GOAL_MET);
+        assert_eq!(released.reason, SeedingGateReason::ProfileGoalMet);
         assert_eq!(
             released.outcome,
             SeedingGateOutcome::Released {
@@ -1480,7 +1510,7 @@ mod tests {
         input.goals = Some(goals(None, None));
         assert_eq!(
             evaluate_seeding_gate(&input).reason,
-            reason::PRIVATE_WITHOUT_GOALS
+            SeedingGateReason::PrivateWithoutGoals
         );
 
         input.goals = Some(goals(Some(0.0), None));
@@ -1511,7 +1541,7 @@ mod tests {
                 action: SeedGoalMetAction::RemoveEntry
             }
         );
-        assert_eq!(decision.reason, "profile_goal_met");
+        assert_eq!(decision.reason.code(), "profile_goal_met");
     }
 
     #[test]
@@ -1529,7 +1559,7 @@ mod tests {
             ..SeedingGateInput::default()
         });
         assert_eq!(decision.outcome, SeedingGateOutcome::Hold);
-        assert_eq!(decision.reason, "profile_goal_unmet");
+        assert_eq!(decision.reason.code(), "profile_goal_unmet");
         assert_eq!(
             decision.import_mode(ImportMode::Move),
             ImportMode::HardlinkOrCopy
@@ -1547,7 +1577,7 @@ mod tests {
             }),
             ..SeedingGateInput::default()
         });
-        assert_eq!(ratio_only.reason, "profile_goal_met");
+        assert_eq!(ratio_only.reason.code(), "profile_goal_met");
 
         let time_only = evaluate_seeding_gate(&SeedingGateInput {
             goals: Some(goals(Some(2.0), Some(3_600))),
@@ -1558,7 +1588,7 @@ mod tests {
             }),
             ..SeedingGateInput::default()
         });
-        assert_eq!(time_only.reason, "profile_goal_met");
+        assert_eq!(time_only.reason.code(), "profile_goal_met");
     }
 
     #[test]
@@ -1573,7 +1603,7 @@ mod tests {
             now,
             ..SeedingGateInput::default()
         });
-        assert_eq!(met.reason, "profile_goal_met");
+        assert_eq!(met.reason.code(), "profile_goal_met");
 
         let unmet = evaluate_seeding_gate(&SeedingGateInput {
             goals: Some(goals(None, Some(3_600))),
@@ -1584,7 +1614,7 @@ mod tests {
             now,
             ..SeedingGateInput::default()
         });
-        assert_eq!(unmet.reason, "profile_goal_unmet");
+        assert_eq!(unmet.reason.code(), "profile_goal_unmet");
     }
 
     #[test]
@@ -1596,7 +1626,10 @@ mod tests {
             ..TorrentSeedingObservation::default()
         }));
         assert_eq!(decision.outcome, SeedingGateOutcome::Hold);
-        assert_eq!(decision.reason, "private_torrent_without_resolved_goals");
+        assert_eq!(
+            decision.reason.code(),
+            "private_torrent_without_resolved_goals"
+        );
     }
 
     #[test]
@@ -1612,7 +1645,7 @@ mod tests {
             }),
             ..SeedingGateInput::default()
         });
-        assert_eq!(decision.reason, "profile_goal_met");
+        assert_eq!(decision.reason.code(), "profile_goal_met");
     }
 
     #[test]
@@ -1648,7 +1681,7 @@ mod tests {
             ..SeedingGateInput::default()
         });
         assert_eq!(decision.outcome, SeedingGateOutcome::Hold);
-        assert_eq!(decision.reason, "profile_never_remove");
+        assert_eq!(decision.reason.code(), "profile_never_remove");
     }
 
     #[test]
@@ -1662,7 +1695,7 @@ mod tests {
             ..SeedingGateInput::default()
         });
         assert_eq!(decision.outcome, SeedingGateOutcome::Vanished);
-        assert_eq!(decision.reason, "torrent_no_longer_in_client");
+        assert_eq!(decision.reason.code(), "torrent_no_longer_in_client");
     }
 
     // A client that fetched the payload from a remote seedbox keeps the
@@ -1721,7 +1754,7 @@ mod tests {
                 SeedingGateOutcome::Released { action: expected },
                 "{goals:?}"
             );
-            assert_eq!(gone.reason, "torrent_gone_from_seeder");
+            assert_eq!(gone.reason.code(), "torrent_gone_from_seeder");
         }
     }
 
@@ -1778,7 +1811,7 @@ mod tests {
                     ..SeedingGateInput::default()
                 });
                 assert_eq!(decision.outcome, outcome, "{goals:?} {is_private:?}");
-                assert_eq!(decision.reason, reason);
+                assert_eq!(decision.reason.code(), reason);
             }
         }
     }
@@ -1821,7 +1854,10 @@ mod tests {
                 action: SeedGoalMetAction::Keep
             }
         );
-        assert_eq!(decision.reason, "torrent_blackhole_removal_is_destructive");
+        assert_eq!(
+            decision.reason.code(),
+            "torrent_blackhole_removal_is_destructive"
+        );
     }
 
     #[test]
@@ -1938,7 +1974,7 @@ mod tests {
             ..SeedingGateInput::default()
         });
         assert_eq!(decision.outcome, SeedingGateOutcome::HandedOff);
-        assert_eq!(decision.reason, "post_import_handoff");
+        assert_eq!(decision.reason.code(), "post_import_handoff");
     }
 
     #[test]
@@ -2053,7 +2089,7 @@ mod tests {
             ..SeedingGateInput::default()
         });
         assert_eq!(decision.outcome, SeedingGateOutcome::Vanished);
-        assert_eq!(decision.reason, "torrent_no_longer_in_client");
+        assert_eq!(decision.reason.code(), "torrent_no_longer_in_client");
     }
 
     #[test]
@@ -2080,7 +2116,10 @@ mod tests {
             }),
             ..SeedingGateInput::default()
         });
-        assert_eq!(decision.reason, "client_reports_seeding_obligation_met");
+        assert_eq!(
+            decision.reason.code(),
+            "client_reports_seeding_obligation_met"
+        );
         assert_eq!(
             decision.outcome,
             SeedingGateOutcome::Released {

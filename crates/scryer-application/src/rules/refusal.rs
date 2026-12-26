@@ -27,6 +27,16 @@ pub enum RuleRefusal {
     EvaluationPhaseUnreadable,
 }
 
+impl crate::reason_codes::ReasonCode for RuleRefusal {
+    fn code(self) -> &'static str {
+        Self::code(self)
+    }
+
+    fn parse(code: &str) -> Option<Self> {
+        Self::parse(code)
+    }
+}
+
 impl From<UnreadableRulePart> for RuleRefusal {
     fn from(part: UnreadableRulePart) -> Self {
         match part {
@@ -99,7 +109,7 @@ impl RuleRefusal {
     }
 
     pub(crate) fn into_app_error(self) -> AppError {
-        AppError::validation_refused(self.code(), self.message())
+        AppError::validation_refused(self, self.message())
     }
 }
 

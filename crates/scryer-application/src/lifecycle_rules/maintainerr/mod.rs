@@ -140,107 +140,77 @@ reasons contains \"unmonitored_with_files\" if unmonitored_with_files
 
 /// Stable diagnostic codes. Clients branch on these, never on the message.
 pub mod codes {
-    /// The group's rules, as Maintainerr folds them, can never match.
-    pub const GROUP_INVALID: &str = "maintainerr.group.invalid";
-    /// The group does not use rules (`useRules` is false).
-    pub const GROUP_RULES_DISABLED: &str = "maintainerr.group.rules_disabled";
-    /// The group holds no rules.
-    pub const GROUP_RULES_EMPTY: &str = "maintainerr.group.rules_empty";
-    /// The group holds more rules than one translated rule may.
-    pub const GROUP_RULES_TOO_MANY: &str = "maintainerr.group.rules_too_many";
-    /// The group's media type is missing or not one Scryer can act on.
-    pub const GROUP_MEDIA_TYPE_UNSUPPORTED: &str = "maintainerr.group.media_type_unsupported";
-    /// A rule is malformed.
-    pub const RULE_INVALID: &str = "maintainerr.rule.invalid";
-    /// A rule compares against another property that is missing.
-    pub const RULE_SECOND_VALUE_MISSING: &str = "maintainerr.rule.second_value_missing";
-    /// A per-user property has no username.
-    pub const RULE_USERNAME_MISSING: &str = "maintainerr.rule.username_missing";
-    /// A rule names an application the instance's catalogue does not list,
-    /// usually one that is not configured on that Maintainerr instance.
-    pub const APPLICATION_UNKNOWN: &str = "maintainerr.application.unknown";
-    /// A rule names a property the instance's catalogue does not list.
-    pub const PROPERTY_UNKNOWN: &str = "maintainerr.property.unknown";
-    /// A property has no faithful Scryer fact.
-    pub const PROPERTY_UNMAPPED: &str = "maintainerr.property.unmapped";
-    /// A property reads media-server collections, playlists or labels.
-    pub const PROPERTY_COLLECTION_UNSUPPORTED: &str = "maintainerr.property.collection_unsupported";
-    /// A property has a Scryer fact, but not for this group's media type.
-    pub const PROPERTY_LEVEL_UNSUPPORTED: &str = "maintainerr.property.level_unsupported";
-    /// A comparison cannot be expressed faithfully for the property.
-    pub const COMPARATOR_UNSUPPORTED: &str = "maintainerr.comparator.unsupported";
-    /// Date equality depends on Maintainerr's local time zone.
-    pub const COMPARATOR_DATE_EQUALITY_UNSUPPORTED: &str =
-        "maintainerr.comparator.date_equality_unsupported";
-    /// A comparison on a list Scryer holds only part of, such as linked users
-    /// or Scryer's own tags, could match titles Maintainerr would not.
-    pub const COMPARATOR_PARTIAL_LIST_WIDENS: &str = "maintainerr.comparator.partial_list_widens";
-    /// A comparison that a missing value satisfies, on a fact Scryer may lack
-    /// where Maintainerr has a value, could match titles Maintainerr would not.
-    pub const COMPARATOR_ABSENCE_WIDENS: &str = "maintainerr.comparator.absence_widens";
-    /// A date comparison could match titles Maintainerr would not, because
-    /// Scryer's date can differ from Maintainerr's in that direction.
-    pub const COMPARATOR_DATE_DRIFT_WIDENS: &str = "maintainerr.comparator.date_drift_widens";
-    /// A per-user comparison names a user no Scryer user is called, and a
-    /// user with no plays satisfies it.
-    pub const USERNAME_UNKNOWN_WIDENS: &str = "maintainerr.username.unknown_widens";
-    /// A rule's custom value cannot be read as Maintainerr reads it.
-    pub const CUSTOM_VALUE_INVALID: &str = "maintainerr.custom_value.invalid";
-    /// The group has no action.
-    pub const ACTION_MISSING: &str = "maintainerr.action.missing";
-    /// The group's action has no Scryer equivalent for its media type.
-    pub const ACTION_UNSUPPORTED: &str = "maintainerr.action.unsupported";
-    /// The group's quality profile is not one the Sonarr or Radarr instance lists.
-    pub const QUALITY_PROFILE_UNRESOLVED: &str = "maintainerr.quality_profile.unresolved";
-    /// No Scryer quality profile has the group's quality profile name.
-    pub const QUALITY_PROFILE_NOT_IN_SCRYER: &str = "maintainerr.quality_profile.not_in_scryer";
-    /// The generated source exceeds the lifecycle rule size limits.
-    pub const SOURCE_TOO_LARGE: &str = "maintainerr.source.too_large";
-    /// The generated source did not pass lifecycle rule validation.
-    pub const SOURCE_INVALID: &str = "maintainerr.source.invalid";
-    /// A rule names a user no Scryer user is called. It still translates.
-    pub const USERNAME_UNKNOWN: &str = "maintainerr.username.unknown";
-    /// A property maps to a Scryer fact that differs from it in a stated way.
-    pub const FACT_APPROXIMATE: &str = "maintainerr.fact.approximate";
-    /// The action maps to Scryer heads that differ from it in a stated way.
-    pub const ACTION_APPROXIMATE: &str = "maintainerr.action.approximate";
-    /// The group is tied to one media-server library; the imported rule
-    /// applies to every Scryer library.
-    pub const SCOPE_ALL_LIBRARIES: &str = "maintainerr.scope.all_libraries";
-
-    /// Every diagnostic code the translator emits.
-    pub const ALL: &[&str] = &[
-        GROUP_INVALID,
-        GROUP_RULES_DISABLED,
-        GROUP_RULES_EMPTY,
-        GROUP_RULES_TOO_MANY,
-        GROUP_MEDIA_TYPE_UNSUPPORTED,
-        RULE_INVALID,
-        RULE_SECOND_VALUE_MISSING,
-        RULE_USERNAME_MISSING,
-        APPLICATION_UNKNOWN,
-        PROPERTY_UNKNOWN,
-        PROPERTY_UNMAPPED,
-        PROPERTY_COLLECTION_UNSUPPORTED,
-        PROPERTY_LEVEL_UNSUPPORTED,
-        COMPARATOR_UNSUPPORTED,
-        COMPARATOR_DATE_EQUALITY_UNSUPPORTED,
-        COMPARATOR_PARTIAL_LIST_WIDENS,
-        COMPARATOR_ABSENCE_WIDENS,
-        COMPARATOR_DATE_DRIFT_WIDENS,
-        USERNAME_UNKNOWN_WIDENS,
-        CUSTOM_VALUE_INVALID,
-        ACTION_MISSING,
-        ACTION_UNSUPPORTED,
-        QUALITY_PROFILE_UNRESOLVED,
-        QUALITY_PROFILE_NOT_IN_SCRYER,
-        SOURCE_TOO_LARGE,
-        SOURCE_INVALID,
-        USERNAME_UNKNOWN,
-        FACT_APPROXIMATE,
-        ACTION_APPROXIMATE,
-        SCOPE_ALL_LIBRARIES,
-    ];
+    crate::reason_codes! {
+        /// One finding about a rule group.
+        pub enum MaintainerrDiagnosticCode {
+            /// The group's rules, as Maintainerr folds them, can never match.
+            GroupInvalid => "maintainerr.group.invalid",
+            /// The group does not use rules (`useRules` is false).
+            GroupRulesDisabled => "maintainerr.group.rules_disabled",
+            /// The group holds no rules.
+            GroupRulesEmpty => "maintainerr.group.rules_empty",
+            /// The group holds more rules than one translated rule may.
+            GroupRulesTooMany => "maintainerr.group.rules_too_many",
+            /// The group's media type is missing or not one Scryer can act on.
+            GroupMediaTypeUnsupported => "maintainerr.group.media_type_unsupported",
+            /// A rule is malformed.
+            RuleInvalid => "maintainerr.rule.invalid",
+            /// A rule compares against another property that is missing.
+            RuleSecondValueMissing => "maintainerr.rule.second_value_missing",
+            /// A per-user property has no username.
+            RuleUsernameMissing => "maintainerr.rule.username_missing",
+            /// A rule names an application the instance's catalogue does not list,
+            /// usually one that is not configured on that Maintainerr instance.
+            ApplicationUnknown => "maintainerr.application.unknown",
+            /// A rule names a property the instance's catalogue does not list.
+            PropertyUnknown => "maintainerr.property.unknown",
+            /// A property has no faithful Scryer fact.
+            PropertyUnmapped => "maintainerr.property.unmapped",
+            /// A property reads media-server collections, playlists or labels.
+            PropertyCollectionUnsupported => "maintainerr.property.collection_unsupported",
+            /// A property has a Scryer fact, but not for this group's media type.
+            PropertyLevelUnsupported => "maintainerr.property.level_unsupported",
+            /// A comparison cannot be expressed faithfully for the property.
+            ComparatorUnsupported => "maintainerr.comparator.unsupported",
+            /// Date equality depends on Maintainerr's local time zone.
+            ComparatorDateEqualityUnsupported => "maintainerr.comparator.date_equality_unsupported",
+            /// A comparison on a list Scryer holds only part of, such as linked users
+            /// or Scryer's own tags, could match titles Maintainerr would not.
+            ComparatorPartialListWidens => "maintainerr.comparator.partial_list_widens",
+            /// A comparison that a missing value satisfies, on a fact Scryer may lack
+            /// where Maintainerr has a value, could match titles Maintainerr would not.
+            ComparatorAbsenceWidens => "maintainerr.comparator.absence_widens",
+            /// A date comparison could match titles Maintainerr would not, because
+            /// Scryer's date can differ from Maintainerr's in that direction.
+            ComparatorDateDriftWidens => "maintainerr.comparator.date_drift_widens",
+            /// A per-user comparison names a user no Scryer user is called, and a
+            /// user with no plays satisfies it.
+            UsernameUnknownWidens => "maintainerr.username.unknown_widens",
+            /// A rule's custom value cannot be read as Maintainerr reads it.
+            CustomValueInvalid => "maintainerr.custom_value.invalid",
+            /// The group has no action.
+            ActionMissing => "maintainerr.action.missing",
+            /// The group's action has no Scryer equivalent for its media type.
+            ActionUnsupported => "maintainerr.action.unsupported",
+            /// The group's quality profile is not one the Sonarr or Radarr instance lists.
+            QualityProfileUnresolved => "maintainerr.quality_profile.unresolved",
+            /// No Scryer quality profile has the group's quality profile name.
+            QualityProfileNotInScryer => "maintainerr.quality_profile.not_in_scryer",
+            /// The generated source exceeds the lifecycle rule size limits.
+            SourceTooLarge => "maintainerr.source.too_large",
+            /// The generated source did not pass lifecycle rule validation.
+            SourceInvalid => "maintainerr.source.invalid",
+            /// A rule names a user no Scryer user is called. It still translates.
+            UsernameUnknown => "maintainerr.username.unknown",
+            /// A property maps to a Scryer fact that differs from it in a stated way.
+            FactApproximate => "maintainerr.fact.approximate",
+            /// The action maps to Scryer heads that differ from it in a stated way.
+            ActionApproximate => "maintainerr.action.approximate",
+            /// The group is tied to one media-server library; the imported rule
+            /// applies to every Scryer library.
+            ScopeAllLibraries => "maintainerr.scope.all_libraries",
+        }
+    }
 }
 
 /// Which *arr application a quality profile id belongs to.
@@ -373,10 +343,10 @@ pub enum MaintainerrDiagnosticSeverity {
     Warning,
 }
 
-/// One finding about a rule group. `code` is one of [`codes::ALL`].
+/// One finding about a rule group. `code` is what clients branch on.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MaintainerrDiagnostic {
-    pub code: &'static str,
+    pub code: codes::MaintainerrDiagnosticCode,
     pub severity: MaintainerrDiagnosticSeverity,
     pub message: String,
     /// The zero-based position of the rule in the group, when one is at fault.

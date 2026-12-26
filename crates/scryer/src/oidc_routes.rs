@@ -15,6 +15,7 @@ use scryer_application::AppUseCase;
 use scryer_application::identity::oidc::{
     CODE_BINDING_COOKIE, OidcCallbackOutcome, OidcStartRequest, refusal,
 };
+use scryer_application::reason_codes::CarriedReason;
 
 use crate::base_path::BasePath;
 
@@ -253,8 +254,9 @@ async fn oidc_start(
             )),
         ),
         Err(error) => {
-            let reason = error.reason().unwrap_or(refusal::SIGN_IN_EXPIRED);
-            tracing::info!(reason, "single sign-on could not start");
+            let reason =
+                CarriedReason::of(&error).unwrap_or(refusal::OidcRefusal::SignInExpired.into());
+            tracing::info!(reason = reason.code(), "single sign-on could not start");
             redirect(
                 &in_app(
                     &state.base_path,
@@ -401,7 +403,10 @@ mod tests {
         assert_eq!(
             in_app(
                 &BasePath::from_raw(None),
-                &OidcCallbackOutcome::refused("/settings?tab=security", "OIDC_CODE_INVALID")
+                &OidcCallbackOutcome::refused(
+                    "/settings?tab=security",
+                    refusal::OidcRefusal::CodeInvalid
+                )
             ),
             "/settings?tab=security&oidc_error=OIDC_CODE_INVALID"
         );
@@ -423,7 +428,7 @@ mod tests {
         assert_eq!(
             in_app(
                 &BasePath::from_raw(None),
-                &OidcCallbackOutcome::refused("/login", "OIDC_CLAIM_LINK_INVALID")
+                &OidcCallbackOutcome::refused("/login", refusal::OidcRefusal::ClaimLinkInvalid)
             ),
             "/login?oidc_error=OIDC_CLAIM_LINK_INVALID"
         );

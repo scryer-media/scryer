@@ -19,7 +19,8 @@ use reqwest::header::{self, HeaderMap, HeaderName, HeaderValue};
 use scryer_application::disk::{
     Disk, EntryKind, Link, LinkOutcome, Open, Parents, PathReading, Removal, Remove, reason,
 };
-use scryer_application::{AppResult, http_release_refusal};
+use scryer_application::reason_codes::CarriedReason;
+use scryer_application::{AppResult, http_release_refusal::HttpReleaseRefusal};
 use scryer_plugin_sdk::{PluginHttpResource, PluginHttpVerify};
 use tokio::io::{AsyncSeekExt, AsyncWriteExt, BufWriter};
 use tokio_util::sync::CancellationToken;
@@ -124,7 +125,7 @@ pub(crate) enum TransferError {
     /// Retrying cannot help.
     Permanent(String),
     /// An actionable refusal, persisted separately from its explanation.
-    Refused(&'static str, String),
+    Refused(CarriedReason, String),
     /// `403 Forbidden`: often a geo block, sometimes a one-off refusal.
     Forbidden(String),
     /// Any other 4xx: this resource is not available to this client, though
@@ -134,9 +135,9 @@ pub(crate) enum TransferError {
 }
 
 impl TransferError {
-    pub(crate) fn reason(&self) -> Option<&'static str> {
+    pub(crate) fn reason(&self) -> Option<CarriedReason> {
         match self {
-            Self::Refused(reason, _) => Some(reason),
+            Self::Refused(reason, _) => Some(*reason),
             _ => None,
         }
     }
@@ -1031,7 +1032,7 @@ async fn recover_legacy_partial(
         PathReading::Missing { .. } => return Ok(()),
         PathReading::Unreachable { .. } | PathReading::NotObserved => {
             return Err(TransferError::Refused(
-                http_release_refusal::RECOVERY_UNVERIFIED,
+                HttpReleaseRefusal::RecoveryUnverified.into(),
                 format!("{} could not be read", original_part.display()),
             ));
         }
@@ -1041,7 +1042,7 @@ async fn recover_legacy_partial(
         || may_exist(disk.follow(file.part_path()).await)
     {
         return Err(TransferError::Refused(
-            http_release_refusal::RECOVERY_UNVERIFIED,
+            HttpReleaseRefusal::RecoveryUnverified.into(),
             "the legacy partial path is ambiguous; all files were preserved".into(),
         ));
     }
@@ -1075,7 +1076,7 @@ async fn already_in_place(
                 return Ok(true);
             }
             Err(TransferError::Refused(
-                http_release_refusal::RECOVERY_UNVERIFIED,
+                HttpReleaseRefusal::RecoveryUnverified.into(),
                 "the existing output could not be verified against this download; it was preserved"
                     .into(),
             ))
@@ -1295,14 +1296,14 @@ enum StreamError {
     Restart(String),
     Permanent(String),
     /// Retrying cannot help, for a reason persisted beside the explanation.
-    Refused(&'static str, String),
+    Refused(CarriedReason, String),
     Cancelled,
 }
 
 fn disk_error(path: &Path, error: &std::io::Error) -> StreamError {
     if error.kind() == std::io::ErrorKind::StorageFull {
         StreamError::Refused(
-            http_release_refusal::DISK_FULL,
+            HttpReleaseRefusal::DiskFull.into(),
             format!("the disk is full writing {}", path.display()),
         )
     } else {
@@ -1525,7 +1526,7 @@ async fn finish_file(
             file.final_path = named;
         }
         if !names_video_container(&file.final_path) {
-            return Err(TransferError::Refused(http_release_refusal::UNKNOWN_CONTAINER,
+            return Err(TransferError::Refused(HttpReleaseRefusal::UnknownContainer.into(),
                 "the payload could not be identified as a supported video container; the partial was preserved".into()));
         }
     }
@@ -1550,7 +1551,7 @@ async fn finish_file(
         .is_some_and(|recorded| recorded != &publication)
     {
         return Err(TransferError::Refused(
-            http_release_refusal::RECOVERY_UNVERIFIED,
+            HttpReleaseRefusal::RecoveryUnverified.into(),
             "the partial no longer matches its publication checkpoint; it was preserved".into(),
         ));
     }
@@ -1563,7 +1564,7 @@ async fn finish_file(
 
 fn destination_exists(final_path: &Path) -> TransferError {
     TransferError::Refused(
-        http_release_refusal::DESTINATION_EXISTS,
+        HttpReleaseRefusal::DestinationExists.into(),
         format!(
             "{} already exists; it was left untouched",
             final_path.display()
@@ -1583,7 +1584,7 @@ pub(crate) async fn publish_part(part_path: &Path, final_path: &Path) -> Result<
     let disk = Disk::process();
     let publication_failed = |why: String| {
         TransferError::Refused(
-            http_release_refusal::PUBLICATION_FAILED,
+            HttpReleaseRefusal::PublicationFailed.into(),
             format!(
                 "could not publish without replacing a destination: {why}; the partial was preserved"
             ),
@@ -1834,7 +1835,7 @@ mod disk_error_tests {
         let full = std::io::Error::from(std::io::ErrorKind::StorageFull);
         assert!(matches!(
             disk_error(path, &full),
-            StreamError::Refused(http_release_refusal::DISK_FULL, _)
+            StreamError::Refused(reason, _) if reason == HttpReleaseRefusal::DiskFull.into()
         ));
         let denied = std::io::Error::from(std::io::ErrorKind::PermissionDenied);
         assert!(matches!(

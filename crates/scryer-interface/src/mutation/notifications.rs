@@ -68,7 +68,7 @@ impl NotificationMutations {
             .find(|channel| channel.id == input.id.as_ref())
             .ok_or_else(|| {
                 to_gql_error(scryer_application::AppError::not_found_reason(
-                    scryer_interface_core::refusal::INTERFACE_NOTIFICATION_CHANNEL_NOT_FOUND,
+                    scryer_interface_core::refusal::InterfaceReason::NotificationChannelNotFound,
                     format!("notification channel {}", input.id.as_ref()),
                 ))
             })?;

@@ -864,8 +864,8 @@ impl AppUseCase {
                 // A run admitted after the request above started after the
                 // link was stored, so it reads the link.
                 Err(error)
-                    if error.validation_reason()
-                        == Some(crate::error_reasons::jobs::ALREADY_RUNNING) =>
+                    if crate::JobsReason::of_validation(&error)
+                        == Some(crate::JobsReason::AlreadyRunning) =>
                 {
                     tracing::debug!(
                         job_key = job_key.as_str(),

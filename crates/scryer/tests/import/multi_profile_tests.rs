@@ -2752,7 +2752,7 @@ async fn adding_a_same_folder_quality_profile_waits_for_a_template_that_names_it
     assert_eq!(
         error.validation_reason(),
         Some(
-            scryer_application::error_reasons::profile_slots::SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE
+            scryer_application::error_reasons::profile_slots::ProfileSlotsReason::SameFolderTemplateLacksQualityProfile.code()
         )
     );
     let error = update_rename_settings(
@@ -3180,9 +3180,9 @@ async fn a_moved_movie_file_takes_its_profiles_name_or_stays_as_it_was() {
     let reason = error.validation_reason().expect("a coded refusal");
     assert!(
         [
-            scryer_application::media_file_profile_move_refusal::DESTINATION_OCCUPIED,
-            scryer_application::media_file_profile_move_refusal::RENAME_REFUSED,
-            scryer_application::media_file_profile_move_refusal::RENAME_FAILED,
+            scryer_application::media_file_profile_move_refusal::MediaFileProfileMoveRefusal::DestinationOccupied.code(),
+            scryer_application::media_file_profile_move_refusal::MediaFileProfileMoveRefusal::RenameRefused.code(),
+            scryer_application::media_file_profile_move_refusal::MediaFileProfileMoveRefusal::RenameFailed.code(),
         ]
         .contains(&reason),
         "{error:?}"
@@ -3452,11 +3452,11 @@ async fn a_move_to_the_same_or_a_missing_quality_profile_is_refused() {
     for (profile_slot, reason) in [
         (
             ProfileSlot::main(),
-            scryer_application::media_file_profile_move_refusal::SAME_PROFILE,
+            scryer_application::media_file_profile_move_refusal::MediaFileProfileMoveRefusal::SameProfile.code(),
         ),
         (
             ProfileSlot::new_added(),
-            scryer_application::media_file_profile_move_refusal::PROFILE_NOT_ON_TITLE,
+            scryer_application::media_file_profile_move_refusal::MediaFileProfileMoveRefusal::ProfileNotOnTitle.code(),
         ),
     ] {
         let error = app

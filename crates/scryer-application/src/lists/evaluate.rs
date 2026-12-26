@@ -34,8 +34,16 @@ use scryer_domain::{
 use super::resolve::{ListItemResolver, ResolvedItem};
 use crate::{AdultTitles, AppResult};
 
-/// Why an item was filtered. Stored on the membership row.
-pub const NO_ROUTE_REASON: &str = "no_route";
+crate::reason_codes! {
+    /// Why an item was filtered before the list's own filters were asked.
+    /// Stored on the membership row.
+    pub enum ItemFilterReason {
+        /// The list does not include this kind of media.
+        MediaTypeNotIncluded => "media_type_not_included",
+        /// The list has no routing card for this kind of media.
+        NoRoute => "no_route",
+    }
+}
 
 /// Why a title a list would have added stays out for a person who is not shown
 /// adult titles. The codes are the ones the adult exclusion filter stores, so
@@ -331,14 +339,14 @@ fn refusal_may_have_lifted(
 }
 
 /// The first filter the item fails, if any. A kind without a routing card is
-/// filtered with [`NO_ROUTE_REASON`].
+/// filtered with [`ItemFilterReason::NoRoute`].
 pub fn filter_reason(subscription: &ListSubscription, item: &ResolvedItem) -> Option<String> {
     let kind = item.kind.clone()?;
     if !subscription.kinds.is_empty() && !subscription.kinds.contains(&kind) {
-        return Some("media_type_not_included".into());
+        return Some(ItemFilterReason::MediaTypeNotIncluded.code().into());
     }
     if subscription.route_for(kind).is_none() {
-        return Some(NO_ROUTE_REASON.to_string());
+        return Some(ItemFilterReason::NoRoute.code().to_string());
     }
     subscription
         .filters

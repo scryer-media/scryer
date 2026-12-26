@@ -19,7 +19,7 @@ use std::collections::HashMap;
 fn require_items_within_limit(count: usize) -> AppResult<()> {
     if count > MAX_ITEMS_PER_CHANGE {
         return Err(AppError::validation_refused(
-            refusal::TOO_MANY_ITEMS,
+            refusal::GroupRefusal::TooManyItems,
             format!("at most {MAX_ITEMS_PER_CHANGE} users or groups can be named at once"),
         ));
     }
@@ -35,7 +35,7 @@ fn validated_group(draft: GroupDraft) -> AppResult<GroupDraft> {
         || name.chars().any(char::is_control)
     {
         return Err(AppError::validation_refused(
-            refusal::NAME_INVALID,
+            refusal::GroupRefusal::NameInvalid,
             format!(
                 "a group name must have 1 to {MAX_GROUP_NAME_CHARS} characters and no control characters"
             ),
@@ -48,7 +48,7 @@ fn validated_group(draft: GroupDraft) -> AppResult<GroupDraft> {
             .any(|character| character.is_control() && character != '\n')
     {
         return Err(AppError::validation_refused(
-            refusal::DESCRIPTION_INVALID,
+            refusal::GroupRefusal::DescriptionInvalid,
             format!(
                 "a group description must have at most {MAX_GROUP_DESCRIPTION_CHARS} characters and no control characters"
             ),
@@ -111,7 +111,7 @@ impl AppUseCase {
     }
 
     fn group_not_found(group_id: &str) -> AppError {
-        AppError::not_found_reason(refusal::NOT_FOUND, format!("group {group_id}"))
+        AppError::not_found_reason(refusal::GroupRefusal::NotFound, format!("group {group_id}"))
     }
 
     /// One page of groups by name, reading only the `parts` asked for.
@@ -336,7 +336,10 @@ mod tests {
                 ..GroupDraft::default()
             })
             .expect_err("invalid name");
-            assert_eq!(error.validation_reason(), Some(refusal::NAME_INVALID));
+            assert_eq!(
+                error.validation_reason(),
+                Some(refusal::GroupRefusal::NameInvalid.code())
+            );
         }
     }
 

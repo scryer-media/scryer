@@ -44,7 +44,7 @@ impl DirectNabConfig {
             .transpose()
             .map_err(|error| {
                 AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_INDEXER_CONFIG_JSON_INVALID,
+                    crate::error_reasons::IndexerReason::ConfigJsonInvalid,
                     format!("indexer config_json is invalid: {error}"),
                 )
             })?
@@ -62,7 +62,7 @@ impl DirectNabConfig {
             .unwrap_or_else(|| raw_base_url.trim_end_matches('/').to_string());
         if base_url.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_INDEXER_CAPS_BASE_URL_REQUIRED,
+                crate::error_reasons::IndexerReason::CapsBaseUrlRequired,
                 "indexer caps refresh requires a base_url",
             ));
         }
@@ -109,7 +109,7 @@ impl DirectNabConfig {
         let endpoint = format!("{}{}", self.base_url.trim_end_matches('/'), normalized_path);
         let mut url = reqwest::Url::parse(&endpoint).map_err(|error| {
             AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_INDEXER_CAPS_BASE_URL_INVALID,
+                crate::error_reasons::IndexerReason::CapsBaseUrlInvalid,
                 format!("indexer caps base_url is invalid: {error}"),
             )
         })?;
@@ -255,7 +255,7 @@ fn caps_request_client(
 ) -> AppResult<reqwest::Client> {
     if config.proxy_config_id.as_deref() != proxy.map(|proxy| proxy.id.as_str()) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_INDEXER_CAPS_PROXY_REQUIRED,
+            crate::error_reasons::ProxyReason::IndexerCapsProxyRequired,
             format!(
                 "caps refresh for indexer {} was not given its assigned proxy; refusing to send it directly",
                 config.name

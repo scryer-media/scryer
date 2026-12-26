@@ -59,7 +59,7 @@ impl AppUseCase {
 
 pub(super) fn no_transcode_policy() -> AppError {
     AppError::validation_refused(
-        refusal::OpticalReason::NoTranscodePolicy.code(),
+        refusal::OpticalReason::NoTranscodePolicy,
         "The quality profile has no transcode policy to copy a disc title with.",
     )
 }
@@ -214,7 +214,7 @@ impl AppUseCase {
         let library_id = self.require_library_of(actor, title_id).await?;
         if !self.optical_enabled().await? {
             return Err(AppError::validation_refused(
-                refusal::OpticalReason::Disabled.code(),
+                refusal::OpticalReason::Disabled,
                 "Optical imports are disabled.",
             ));
         }
@@ -228,7 +228,7 @@ impl AppUseCase {
             .filter(|row| row.state == OpticalImportState::Open)
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    refusal::OpticalReason::ImportNotFound.code(),
+                    refusal::OpticalReason::ImportNotFound,
                     format!("optical import {id}"),
                 )
             })?;
@@ -274,7 +274,7 @@ impl AppUseCase {
             .map(std::path::Path::to_path_buf)
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    refusal::OpticalReason::ScratchInsufficient.code(),
+                    refusal::OpticalReason::ScratchInsufficient,
                     "Scryer has no transcode scratch folder for the disc.",
                 )
             })?;
@@ -466,7 +466,7 @@ impl AppUseCase {
             OpticalReadQueued::NotReady => return Err(not_ready()),
             OpticalReadQueued::DriveBusy => {
                 return Err(AppError::validation_refused(
-                    refusal::OpticalReason::DriveBusy.code(),
+                    refusal::OpticalReason::DriveBusy,
                     "Another inspection or read holds the drive.",
                 ));
             }
@@ -671,10 +671,7 @@ impl AppUseCase {
                 .await
                 .map_err(|error| AppError::Repository(format!("reading a disc listing: {error}")))?
                 .map_err(|reason| {
-                    AppError::validation_refused(
-                        reason.code(),
-                        "The disc's listing could not be read.",
-                    )
+                    AppError::validation_refused(reason, "The disc's listing could not be read.")
                 })?
         };
         let files: Vec<OpticalReadFile> = listing
@@ -686,7 +683,7 @@ impl AppUseCase {
             .collect();
         if files.is_empty() {
             return Err(AppError::validation_refused(
-                refusal::OpticalReason::DiscUnreadable.code(),
+                refusal::OpticalReason::DiscUnreadable,
                 "The disc lists no stream file to read.",
             ));
         }
@@ -753,7 +750,7 @@ impl AppUseCase {
         };
         if ids.is_empty() {
             return Err(AppError::validation_refused(
-                refusal::OpticalReason::SelectionInvalid.code(),
+                refusal::OpticalReason::SelectionInvalid,
                 "No title was chosen to read.",
             ));
         }
@@ -767,7 +764,7 @@ impl AppUseCase {
         }
         if !not_offered.is_empty() || titles.is_empty() {
             return Err(AppError::validation_refused_with_facts(
-                refusal::OpticalReason::TitleNotOffered.code(),
+                refusal::OpticalReason::TitleNotOffered,
                 "MakeMKV cannot deliver a chosen title alone.",
                 vec![RefusalFact::list(refusal::TITLE_IDS_FACT, not_offered)],
             ));
@@ -778,7 +775,7 @@ impl AppUseCase {
         .within();
         if !within {
             return Err(AppError::validation_refused(
-                refusal::OpticalReason::SelectionInvalid.code(),
+                refusal::OpticalReason::SelectionInvalid,
                 "The chosen titles are the same title twice, or more than one read takes.",
             ));
         }
@@ -827,7 +824,7 @@ impl AppUseCase {
             return Ok(());
         }
         Err(AppError::validation_refused(
-            refusal::OpticalReason::SelectionLocked.code(),
+            refusal::OpticalReason::SelectionLocked,
             "A chosen title already runs or was placed; the selection stays as it is.",
         ))
     }
@@ -938,7 +935,7 @@ impl AppUseCase {
         let row = self.optical_import(actor, id).await?;
         if row.state != OpticalImportState::Open {
             return Err(AppError::validation_refused(
-                refusal::OpticalReason::ImportEnded.code(),
+                refusal::OpticalReason::ImportEnded,
                 "The optical import has already ended.",
             ));
         }
@@ -949,7 +946,7 @@ impl AppUseCase {
             && self.optical_reader_missing_registration(&row.worker_id)
         {
             return Err(AppError::validation_refused(
-                refusal::OpticalReason::ReaderRegistrationRequired.code(),
+                refusal::OpticalReason::ReaderRegistrationRequired,
                 "The worker has no MakeMKV registration.",
             ));
         }
@@ -1095,14 +1092,14 @@ fn listing_and_titles_bytes(
 
 pub(super) fn not_ready() -> AppError {
     AppError::validation_refused(
-        refusal::OpticalReason::ImportNotReady.code(),
+        refusal::OpticalReason::ImportNotReady,
         "The disc is not inspected, or its read has already started.",
     )
 }
 
 fn short(reason: refusal::OpticalReason, required: u64, available: u64) -> AppError {
     AppError::validation_refused_with_facts(
-        reason.code(),
+        reason,
         "There is not enough scratch space to read the disc.",
         vec![
             RefusalFact::new(REQUIRED_BYTES_FACT, required.to_string()),

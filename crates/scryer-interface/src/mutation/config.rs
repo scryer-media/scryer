@@ -364,7 +364,7 @@ impl ConfigMutations {
         let actor = require_config_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
         let provider_type = ProxyProviderType::parse(&input.provider_type).ok_or_else(|| {
             to_gql_error(AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_PROXY_PROVIDER_UNSUPPORTED,
+                scryer_interface_core::refusal::InterfaceReason::ProxyProviderUnsupported,
                 format!("unsupported proxy provider '{}'", input.provider_type),
             ))
         })?;
@@ -373,7 +373,7 @@ impl ConfigMutations {
             .map(|value| {
                 u32::try_from(value).map_err(|_| {
                     to_gql_error(AppError::validation_refused(
-                        scryer_interface_core::refusal::INTERFACE_PROXY_TIMEOUT_INVALID,
+                        scryer_interface_core::refusal::InterfaceReason::ProxyTimeoutInvalid,
                         "request timeout seconds must be positive",
                     ))
                 })
@@ -431,7 +431,7 @@ impl ConfigMutations {
             .map(|value| {
                 u32::try_from(value).map_err(|_| {
                     to_gql_error(AppError::validation_refused(
-                        scryer_interface_core::refusal::INTERFACE_PROXY_TIMEOUT_INVALID,
+                        scryer_interface_core::refusal::InterfaceReason::ProxyTimeoutInvalid,
                         "request timeout seconds must be positive",
                     ))
                 })
@@ -599,7 +599,7 @@ impl ConfigMutations {
             .map_err(to_gql_error)?
             .ok_or_else(|| {
                 to_gql_error(AppError::not_found_reason(
-                    scryer_interface_core::refusal::INTERFACE_DOWNLOAD_CLIENT_NOT_FOUND,
+                    scryer_interface_core::refusal::InterfaceReason::DownloadClientNotFound,
                     format!("download client {}", input.id.as_ref()),
                 ))
             })?;
@@ -1111,7 +1111,7 @@ mod tests {
         .expect_err("missing client should fail");
 
         assert_matches!(
-            error, AppError::NotFoundReason { message, reason } if message == "download client missing" && reason == scryer_interface_core::refusal::INTERFACE_DOWNLOAD_CLIENT_NOT_FOUND
+            error, AppError::NotFoundReason { message, reason } if message == "download client missing" && reason == scryer_interface_core::refusal::InterfaceReason::DownloadClientNotFound.code()
         );
     }
 

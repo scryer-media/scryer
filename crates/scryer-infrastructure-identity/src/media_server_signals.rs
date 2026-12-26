@@ -173,7 +173,7 @@ const LOOKUP_BATCH: usize = 100;
 /// total is reached, or, when it reports none, a page comes back short. A
 /// server that reports no total and keeps answering full pages would never
 /// end, so a listing that reaches this many pages without the server
-/// signalling its end fails as [`reasons::PAGING_NOT_HONOURED`]. At
+/// signalling its end fails as [`reasons::WatchSyncReason::PagingNotHonoured`]. At
 /// [`SIGNAL_PAGE_SIZE`] rows a page this is two million rows, far past any
 /// real watch history, so only a server that is not paging as asked meets it.
 const SIGNAL_PAGE_CEILING: usize = 4_000;
@@ -573,7 +573,7 @@ fn another_page_remains(read: usize, page_len: usize, total: Option<i64>) -> Rea
         Some(total) if (read as i64) < total => {
             if page_len == 0 {
                 Err(SignalReadFailure::new(
-                    reasons::PAGING_NOT_HONOURED,
+                    reasons::WatchSyncReason::PagingNotHonoured,
                     "incomplete played history: the server stopped before its reported total",
                 ))
             } else {
@@ -624,27 +624,30 @@ fn history_read_short_of_total(distinct: usize, last_total: Option<i64>) -> bool
 /// signalling its end.
 fn page_ceiling_reached() -> SignalReadFailure {
     SignalReadFailure::new(
-        reasons::PAGING_NOT_HONOURED,
+        reasons::WatchSyncReason::PagingNotHonoured,
         "incomplete played history: the server never signalled the end of the listing",
     )
 }
 
 fn unreadable_items() -> SignalReadFailure {
     SignalReadFailure::new(
-        reasons::ITEMS_UNREADABLE,
+        reasons::WatchSyncReason::ItemsUnreadable,
         "incomplete played history: unreadable items",
     )
 }
 
 fn paging_not_honoured() -> SignalReadFailure {
     SignalReadFailure::new(
-        reasons::PAGING_NOT_HONOURED,
+        reasons::WatchSyncReason::PagingNotHonoured,
         "incomplete played history: paging was not honoured",
     )
 }
 
 fn unreadable_listing() -> SignalReadFailure {
-    SignalReadFailure::new(reasons::RESPONSE_UNREADABLE, "unreadable played history")
+    SignalReadFailure::new(
+        reasons::WatchSyncReason::ResponseUnreadable,
+        "unreadable played history",
+    )
 }
 
 #[derive(Clone)]
@@ -822,7 +825,7 @@ impl HttpMediaServerSignalSource {
         // favourites stay as they were.
         if !resolved && listing == UserItemListing::Favorites {
             return Err(SignalReadFailure::new(
-                reasons::RESPONSE_UNREADABLE,
+                reasons::WatchSyncReason::ResponseUnreadable,
                 "the series of favourite seasons or episodes could not be looked up",
             ));
         }
@@ -918,7 +921,10 @@ impl HttpMediaServerSignalSource {
             .map(str::trim)
             .filter(|id| !id.is_empty())
             .ok_or_else(|| {
-                SignalReadFailure::new(reasons::PLEX_SERVER_NOT_SELECTED, "no Plex server selected")
+                SignalReadFailure::new(
+                    reasons::WatchSyncReason::PlexServerNotSelected,
+                    "no Plex server selected",
+                )
             })?;
         discover_plex_server_base_url(
             &self.client,
@@ -930,17 +936,18 @@ impl HttpMediaServerSignalSource {
         .await
         .map_err(|failure| match failure {
             PlexServerDiscoveryFailure::Transport(error) => SignalReadFailure::new(
-                reasons::REQUEST_FAILED,
+                reasons::WatchSyncReason::RequestFailed,
                 format!("Plex server lookup: {}", transport_reason(&error)),
             ),
             PlexServerDiscoveryFailure::Status(status) => {
                 FetchFailure::Status(status).into_failure()
             }
-            PlexServerDiscoveryFailure::Unreadable(_) => {
-                SignalReadFailure::new(reasons::RESPONSE_UNREADABLE, "unreadable Plex server list")
-            }
+            PlexServerDiscoveryFailure::Unreadable(_) => SignalReadFailure::new(
+                reasons::WatchSyncReason::ResponseUnreadable,
+                "unreadable Plex server list",
+            ),
             PlexServerDiscoveryFailure::NoServerUri => SignalReadFailure::new(
-                reasons::PLEX_SERVER_UNREACHABLE,
+                reasons::WatchSyncReason::PlexServerUnreachable,
                 "the selected Plex server has no reachable address",
             ),
         })
@@ -963,7 +970,7 @@ impl HttpMediaServerSignalSource {
         });
         if ids.is_empty() {
             return Err(SignalReadFailure::new(
-                reasons::RESPONSE_UNREADABLE,
+                reasons::WatchSyncReason::ResponseUnreadable,
                 "unreadable Plex account",
             ));
         }
@@ -1031,7 +1038,7 @@ impl HttpMediaServerSignalSource {
                 // A movie or show library Scryer cannot address is a library
                 // whose plays would silently go missing.
                 return Err(SignalReadFailure::new(
-                    reasons::RESPONSE_UNREADABLE,
+                    reasons::WatchSyncReason::ResponseUnreadable,
                     "incomplete played history: unreadable library",
                 ));
             };
@@ -1067,7 +1074,7 @@ impl HttpMediaServerSignalSource {
                 unplayed, "the Plex watched-set listing returned unwatched items"
             );
             return Err(SignalReadFailure::new(
-                reasons::FILTER_NOT_HONOURED,
+                reasons::WatchSyncReason::FilterNotHonoured,
                 "incomplete played history: the watched filter was not applied",
             ));
         }
@@ -1159,7 +1166,7 @@ impl HttpMediaServerSignalSource {
                 })
             {
                 return Err(SignalReadFailure::new(
-                    reasons::FILTER_NOT_HONOURED,
+                    reasons::WatchSyncReason::FilterNotHonoured,
                     "incomplete played history: the account filter was not applied",
                 ));
             }
@@ -1335,7 +1342,7 @@ impl HttpMediaServerSignalSource {
                 let item = normalize_plex_item(entry).ok_or_else(unreadable_items)?;
                 if !chunk.contains(&item.provider_item_id) {
                     return Err(SignalReadFailure::new(
-                        reasons::FILTER_NOT_HONOURED,
+                        reasons::WatchSyncReason::FilterNotHonoured,
                         "item re-check: the server answered for an item not asked about",
                     ));
                 }
@@ -1382,7 +1389,7 @@ impl HttpMediaServerSignalSource {
                 for entry in &entries {
                     if plex_id(&entry.rating_key).is_some_and(|row_key| row_key != rating_key) {
                         return Err(SignalReadFailure::new(
-                            reasons::FILTER_NOT_HONOURED,
+                            reasons::WatchSyncReason::FilterNotHonoured,
                             "item history: the item filter was not applied",
                         ));
                     }
@@ -1452,7 +1459,10 @@ impl MediaServerSignalSource for HttpMediaServerSignalSource {
             .map(str::trim)
             .filter(|key| !key.is_empty())
             .ok_or_else(|| {
-                SignalReadFailure::new(reasons::CREDENTIAL_MISSING, "no credential stored")
+                SignalReadFailure::new(
+                    reasons::WatchSyncReason::CredentialMissing,
+                    "no credential stored",
+                )
             })?
             .to_string();
         let base = server_base(&connection.base_url)?;
@@ -1487,7 +1497,7 @@ fn participant_id(external_user_id: &str) -> ReadResult<&str> {
     let id = external_user_id.trim();
     if id.is_empty() {
         return Err(SignalReadFailure::new(
-            reasons::PARTICIPANT_ID_MISSING,
+            reasons::WatchSyncReason::ParticipantIdMissing,
             "a media-server signal read needs a provider user id",
         ));
     }
@@ -1691,7 +1701,7 @@ impl MediaServerSignalReader for UserItemsReader {
                 let id = keyed_string(&entry.id).ok_or_else(unreadable_items)?;
                 if !chunk.contains(&id) {
                     return Err(SignalReadFailure::new(
-                        reasons::FILTER_NOT_HONOURED,
+                        reasons::WatchSyncReason::FilterNotHonoured,
                         "item re-check: the server answered for an item not asked about",
                     ));
                 }
@@ -1707,7 +1717,7 @@ impl MediaServerSignalReader for UserItemsReader {
             .await?;
         if !answers.is_empty() && answers.iter().all(|(_, states)| states.is_none()) {
             return Err(SignalReadFailure::new(
-                reasons::ACCESS_DENIED,
+                reasons::WatchSyncReason::AccessDenied,
                 "item re-check: every user read was refused",
             ));
         }
@@ -1729,7 +1739,7 @@ impl MediaServerSignalReader for UserItemsReader {
         for id in ids {
             if !states.keys().any(|(_, seen)| *seen == id) {
                 return Err(SignalReadFailure::new(
-                    reasons::RESPONSE_UNREADABLE,
+                    reasons::WatchSyncReason::ResponseUnreadable,
                     "the item is not on the server any more",
                 ));
             }
@@ -1812,7 +1822,7 @@ impl MediaServerSignalReader for UserItemsReader {
                 let id = keyed_string(&entry.id).ok_or_else(unreadable_items)?;
                 if !chunk.contains(&id) {
                     return Err(SignalReadFailure::new(
-                        reasons::FILTER_NOT_HONOURED,
+                        reasons::WatchSyncReason::FilterNotHonoured,
                         "favourite re-check: the server answered for an item not asked about",
                     ));
                 }
@@ -1860,13 +1870,13 @@ fn item_parent_ids(entry: &JellyfinItem) -> Vec<String> {
 fn user_item_state(body: &JellyfinItem, external_user_id: &str) -> ReadResult<ProviderItemPlay> {
     let Some(user_data) = body.user_data.get().and_then(|data| data.0.as_ref()) else {
         return Err(SignalReadFailure::new(
-            reasons::RESPONSE_UNREADABLE,
+            reasons::WatchSyncReason::ResponseUnreadable,
             "the item answer carried no user data",
         ));
     };
     let played = keyed_flag(&user_data.played).ok_or_else(|| {
         SignalReadFailure::new(
-            reasons::RESPONSE_UNREADABLE,
+            reasons::WatchSyncReason::ResponseUnreadable,
             "the item answer did not say whether it was played",
         )
     })?;
@@ -1916,7 +1926,7 @@ impl PlexReader {
                     .filter(|id| !id.is_empty())
                     .ok_or_else(|| {
                         SignalReadFailure::new(
-                            reasons::PLEX_SERVER_NOT_SELECTED,
+                            reasons::WatchSyncReason::PlexServerNotSelected,
                             "no Plex server selected",
                         )
                     })?;
@@ -1927,7 +1937,7 @@ impl PlexReader {
                         let failure = failure.into_failure();
                         warn!(
                             connection_id = self.connection.id.as_str(),
-                            reason = failure.reason,
+                            reason = failure.reason.code(),
                             error = %failure,
                             "could not list Plex shared-server tokens; users other than the owner are not read"
                         );
@@ -1939,7 +1949,7 @@ impl PlexReader {
             Ok(tokens) => match tokens.get(account_id) {
                 Some(Some(token)) => Ok(Some(token.clone())),
                 Some(None) => Err(SignalReadFailure::new(
-                    reasons::RESPONSE_UNREADABLE,
+                    reasons::WatchSyncReason::ResponseUnreadable,
                     "plex.tv lists this user as shared with no usable server token",
                 )),
                 None => Ok(None),
@@ -1974,7 +1984,7 @@ impl MediaServerSignalReader for PlexReader {
         // history.
         if !external_user_id.bytes().all(|byte| byte.is_ascii_digit()) {
             return Err(SignalReadFailure::new(
-                reasons::PLEX_ACCOUNT_ID_INVALID,
+                reasons::WatchSyncReason::PlexAccountIdInvalid,
                 "Plex account id is not a server account id",
             ));
         }
@@ -2017,7 +2027,10 @@ impl MediaServerSignalReader for PlexReader {
         let owner_auth = SignalAuth::Plex(&self.owner_token);
         let source = &self.source;
         let owner_id = self.owner_ids.first().cloned().ok_or_else(|| {
-            SignalReadFailure::new(reasons::RESPONSE_UNREADABLE, "unreadable Plex account")
+            SignalReadFailure::new(
+                reasons::WatchSyncReason::ResponseUnreadable,
+                "unreadable Plex account",
+            )
         })?;
 
         let mut merged: BTreeMap<(String, String), ProviderPlayedItem> = BTreeMap::new();
@@ -2087,7 +2100,10 @@ impl MediaServerSignalReader for PlexReader {
         let base = &self.base;
         let owner_auth = SignalAuth::Plex(&self.owner_token);
         let owner_id = self.owner_ids.first().cloned().ok_or_else(|| {
-            SignalReadFailure::new(reasons::RESPONSE_UNREADABLE, "unreadable Plex account")
+            SignalReadFailure::new(
+                reasons::WatchSyncReason::ResponseUnreadable,
+                "unreadable Plex account",
+            )
         })?;
 
         let owner_states = source
@@ -2095,7 +2111,7 @@ impl MediaServerSignalReader for PlexReader {
             .await?;
         if keys.iter().any(|key| !owner_states.contains_key(key)) {
             return Err(SignalReadFailure::new(
-                reasons::RESPONSE_UNREADABLE,
+                reasons::WatchSyncReason::ResponseUnreadable,
                 "the item is not on the server any more",
             ));
         }
@@ -2149,7 +2165,7 @@ impl MediaServerSignalReader for PlexReader {
             }
             if !external_user_id.bytes().all(|byte| byte.is_ascii_digit()) {
                 return Err(SignalReadFailure::new(
-                    reasons::PLEX_ACCOUNT_ID_INVALID,
+                    reasons::WatchSyncReason::PlexAccountIdInvalid,
                     "Plex account id is not a server account id",
                 ));
             }
@@ -2333,7 +2349,7 @@ pub(crate) fn normalize_jellyfin_favorites(
             .and_then(|data| keyed_flag(&data.is_favorite));
         if flagged == Some(false) {
             return Err(SignalReadFailure::new(
-                reasons::FILTER_NOT_HONOURED,
+                reasons::WatchSyncReason::FilterNotHonoured,
                 "the favourites listing returned an item that is not a favourite",
             ));
         }
@@ -2682,7 +2698,7 @@ fn server_base(base_url: &str) -> ReadResult<Url> {
 
 fn invalid_base_url() -> SignalReadFailure {
     SignalReadFailure::new(
-        reasons::BASE_URL_INVALID,
+        reasons::WatchSyncReason::BaseUrlInvalid,
         "media server base URL is invalid",
     )
 }
@@ -2746,7 +2762,7 @@ fn recheck_item_ids(provider_item_ids: &[String]) -> ReadResult<Vec<String>> {
         let id = id.trim();
         if id.is_empty() {
             return Err(SignalReadFailure::new(
-                reasons::RESPONSE_UNREADABLE,
+                reasons::WatchSyncReason::ResponseUnreadable,
                 "the stored item has no id",
             ));
         }
@@ -2847,18 +2863,21 @@ impl FetchFailure {
         match self {
             Self::Status(status @ (StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN)) => {
                 SignalReadFailure::new(
-                    reasons::ACCESS_DENIED,
+                    reasons::WatchSyncReason::AccessDenied,
                     format!("status {}", status.as_u16()),
                 )
             }
             Self::Status(status) => SignalReadFailure::new(
-                reasons::REQUEST_REJECTED,
+                reasons::WatchSyncReason::RequestRejected,
                 format!("status {}", status.as_u16()),
             ),
-            Self::Transport(reason) => SignalReadFailure::new(reasons::REQUEST_FAILED, reason),
-            Self::Unreadable => {
-                SignalReadFailure::new(reasons::RESPONSE_UNREADABLE, "unreadable response")
+            Self::Transport(reason) => {
+                SignalReadFailure::new(reasons::WatchSyncReason::RequestFailed, reason)
             }
+            Self::Unreadable => SignalReadFailure::new(
+                reasons::WatchSyncReason::ResponseUnreadable,
+                "unreadable response",
+            ),
         }
     }
 }
@@ -3351,7 +3370,7 @@ mod tests {
             .read_played(&connection, "user-123")
             .await
             .expect_err("no credential");
-        assert_eq!(error.reason, reasons::CREDENTIAL_MISSING);
+        assert_eq!(error.reason, reasons::WatchSyncReason::CredentialMissing);
     }
 
     /// Two pages plus the batched series lookup, end to end over HTTP.
@@ -3577,7 +3596,7 @@ mod tests {
             "UserData": { "IsFavorite": false }
         })])
         .expect_err("filter not honoured");
-        assert_eq!(failure.reason, reasons::FILTER_NOT_HONOURED);
+        assert_eq!(failure.reason, reasons::WatchSyncReason::FilterNotHonoured);
     }
 
     /// The favourites read pages its own listing and resolves the series of
@@ -3646,7 +3665,7 @@ mod tests {
             .fetch_favorite_items("user-123")
             .await
             .expect_err("an unresolved series fails the favourites read");
-        assert_eq!(failure.reason, reasons::RESPONSE_UNREADABLE);
+        assert_eq!(failure.reason, reasons::WatchSyncReason::ResponseUnreadable);
     }
 
     /// A page the server refuses fails the participant rather than reporting a
@@ -3670,7 +3689,7 @@ mod tests {
             .read_played(&connection, "user-123")
             .await
             .expect_err("401 fails the read");
-        assert_eq!(error.reason, reasons::ACCESS_DENIED);
+        assert_eq!(error.reason, reasons::WatchSyncReason::AccessDenied);
         let message = format!("{error}");
         assert!(!message.contains("api-key"), "{message}");
         assert!(!message.contains("user-123"), "{message}");
@@ -3707,7 +3726,7 @@ mod tests {
             .read_played(&connection, "user-123")
             .await
             .expect_err("an answer past the limit fails the read");
-        assert_eq!(error.reason, reasons::RESPONSE_UNREADABLE);
+        assert_eq!(error.reason, reasons::WatchSyncReason::ResponseUnreadable);
     }
 
     /// The plex.tv share list is read within the same limit.
@@ -3927,7 +3946,7 @@ mod tests {
             .read_played(&emby_connection(server.uri()), "emby-user-1")
             .await
             .expect_err("an unreadable item makes the read incomplete");
-        assert_eq!(error.reason, reasons::ITEMS_UNREADABLE);
+        assert_eq!(error.reason, reasons::WatchSyncReason::ItemsUnreadable);
 
         // A server whose total keeps climbing ahead of every page it serves.
         let server = MockServer::start().await;
@@ -3946,7 +3965,7 @@ mod tests {
             .read_played(&emby_connection(server.uri()), "emby-user-1")
             .await
             .expect_err("a total that is never reached is not paging as asked");
-        assert_eq!(error.reason, reasons::PAGING_NOT_HONOURED);
+        assert_eq!(error.reason, reasons::WatchSyncReason::PagingNotHonoured);
 
         // A full first page, then a refused second one.
         let server = MockServer::start().await;
@@ -3971,7 +3990,7 @@ mod tests {
             .read_played(&emby_connection(server.uri()), "emby-user-1")
             .await
             .expect_err("a refused page fails the read");
-        assert_eq!(error.reason, reasons::REQUEST_REJECTED);
+        assert_eq!(error.reason, reasons::WatchSyncReason::RequestRejected);
     }
 
     // ── Plex ────────────────────────────────────────────────────────────────
@@ -4424,7 +4443,7 @@ mod tests {
             ] }
         })))
         .await;
-        assert_eq!(error.reason, reasons::ITEMS_UNREADABLE);
+        assert_eq!(error.reason, reasons::WatchSyncReason::ItemsUnreadable);
 
         // A server whose total keeps climbing ahead of every page it serves.
         let error = history_error(GeneratedPages {
@@ -4436,14 +4455,14 @@ mod tests {
             growing_total: true,
         })
         .await;
-        assert_eq!(error.reason, reasons::PAGING_NOT_HONOURED);
+        assert_eq!(error.reason, reasons::WatchSyncReason::PagingNotHonoured);
 
         // A server that stops short of the total it reported.
         let error = history_error(ResponseTemplate::new(200).set_body_json(json!({
             "MediaContainer": { "size": 0, "offset": 0, "totalSize": 3, "Metadata": [] }
         })))
         .await;
-        assert_eq!(error.reason, reasons::PAGING_NOT_HONOURED);
+        assert_eq!(error.reason, reasons::WatchSyncReason::PagingNotHonoured);
 
         let full_page = Vec::from_fn(
             SIGNAL_PAGE_SIZE,
@@ -4455,17 +4474,17 @@ mod tests {
             "MediaContainer": { "size": SIGNAL_PAGE_SIZE, "offset": 0, "Metadata": full_page }
         })))
         .await;
-        assert_eq!(error.reason, reasons::PAGING_NOT_HONOURED);
+        assert_eq!(error.reason, reasons::WatchSyncReason::PagingNotHonoured);
 
         // A body that is not a Plex answer.
         let error =
             history_error(ResponseTemplate::new(200).set_body_json(json!({ "Unexpected": [] })))
                 .await;
-        assert_eq!(error.reason, reasons::RESPONSE_UNREADABLE);
+        assert_eq!(error.reason, reasons::WatchSyncReason::ResponseUnreadable);
 
         // A refused request.
         let error = history_error(ResponseTemplate::new(401)).await;
-        assert_eq!(error.reason, reasons::ACCESS_DENIED);
+        assert_eq!(error.reason, reasons::WatchSyncReason::AccessDenied);
         assert!(!format!("{error}").contains(PLEX_TOKEN), "{error}");
 
         // An unreadable item in the owner's watched set.
@@ -4492,7 +4511,7 @@ mod tests {
             .read_played(&plex_connection(server.uri()), PLEX_OWNER_ID)
             .await
             .expect_err("an unreadable library item makes the read incomplete");
-        assert_eq!(error.reason, reasons::ITEMS_UNREADABLE);
+        assert_eq!(error.reason, reasons::WatchSyncReason::ItemsUnreadable);
     }
 
     /// A shared user whose linked id is not a server account id would match
@@ -4508,7 +4527,7 @@ mod tests {
             .read_played(&plex_connection(server.uri()), "plex-other-uuid")
             .await
             .expect_err("a non-numeric account id cannot filter history");
-        assert_eq!(error.reason, reasons::PLEX_ACCOUNT_ID_INVALID);
+        assert_eq!(error.reason, reasons::WatchSyncReason::PlexAccountIdInvalid);
 
         let mut through_service = plex_connection("https://plex.tv".into());
         through_service.machine_id = None;
@@ -4516,7 +4535,10 @@ mod tests {
             .read_played(&through_service, PLEX_SHARED_ID)
             .await
             .expect_err("plex.tv names no server without a machine id");
-        assert_eq!(error.reason, reasons::PLEX_SERVER_NOT_SELECTED);
+        assert_eq!(
+            error.reason,
+            reasons::WatchSyncReason::PlexServerNotSelected
+        );
     }
 
     // ── Paging and bounds ───────────────────────────────────────────────────
@@ -4572,7 +4594,7 @@ mod tests {
             .read_played(&connection, "user-123")
             .await
             .expect_err("an empty page short of the total is not the end");
-        assert_eq!(error.reason, reasons::PAGING_NOT_HONOURED);
+        assert_eq!(error.reason, reasons::WatchSyncReason::PagingNotHonoured);
     }
 
     /// There is no ceiling on one person's history: a participant with more
@@ -4774,7 +4796,7 @@ mod tests {
             let error = read_audience(&plex_source(&server), &plex_connection(server.uri()))
                 .await
                 .expect_err("an uncreditable row fails the read");
-            assert_eq!(error.reason, reasons::ITEMS_UNREADABLE);
+            assert_eq!(error.reason, reasons::WatchSyncReason::ItemsUnreadable);
         }
     }
 
@@ -4975,7 +4997,7 @@ mod tests {
         )
         .await
         .expect_err("a user the list cannot name fails the read");
-        assert_eq!(error.reason, reasons::RESPONSE_UNREADABLE);
+        assert_eq!(error.reason, reasons::WatchSyncReason::ResponseUnreadable);
     }
 
     /// A watched-set row with no views means `viewCount>>=0` was not applied;
@@ -5018,7 +5040,7 @@ mod tests {
             .read_played(&plex_connection(server.uri()), PLEX_OWNER_ID)
             .await
             .expect_err("an unfiltered listing is not a played set");
-        assert_eq!(error.reason, reasons::FILTER_NOT_HONOURED);
+        assert_eq!(error.reason, reasons::WatchSyncReason::FilterNotHonoured);
     }
 
     // ── Plex server selection and shared users ──────────────────────────────
@@ -5096,7 +5118,10 @@ mod tests {
             .read_played(&connection, PLEX_OWNER_ID)
             .await
             .expect_err("an unlisted server cannot be reached");
-        assert_eq!(error.reason, reasons::PLEX_SERVER_UNREACHABLE);
+        assert_eq!(
+            error.reason,
+            reasons::WatchSyncReason::PlexServerUnreachable
+        );
     }
 
     /// One opening serves every participant: the owner's account and the
@@ -5219,7 +5244,7 @@ mod tests {
                 .fetch_played_items(account)
                 .await
                 .expect_err("no token list, no read");
-            assert_eq!(failure.reason, reasons::REQUEST_REJECTED);
+            assert_eq!(failure.reason, reasons::WatchSyncReason::RequestRejected);
         }
     }
 
@@ -5254,7 +5279,10 @@ mod tests {
             .fetch_played_items(PLEX_SHARED_ID)
             .await
             .expect_err("no server, no token list");
-        assert_eq!(failure.reason, reasons::PLEX_SERVER_NOT_SELECTED);
+        assert_eq!(
+            failure.reason,
+            reasons::WatchSyncReason::PlexServerNotSelected
+        );
     }
 
     /// plex.tv names a shared user but gives no token for them: reading them
@@ -5301,7 +5329,7 @@ mod tests {
             .fetch_played_items(PLEX_SHARED_ID)
             .await
             .expect_err("a listed user without a token is not readable");
-        assert_eq!(failure.reason, reasons::RESPONSE_UNREADABLE);
+        assert_eq!(failure.reason, reasons::WatchSyncReason::ResponseUnreadable);
         let items = reader
             .fetch_played_items("3003")
             .await
@@ -5337,7 +5365,7 @@ mod tests {
                 .fetch_played_items(account)
                 .await
                 .expect_err("an unreadable list reads no one but the owner");
-            assert_eq!(failure.reason, reasons::RESPONSE_UNREADABLE);
+            assert_eq!(failure.reason, reasons::WatchSyncReason::ResponseUnreadable);
         }
     }
 
@@ -5381,7 +5409,7 @@ mod tests {
             .read_played(&plex_connection(server.uri()), PLEX_SHARED_ID)
             .await
             .expect_err("another account's play is not this account's");
-        assert_eq!(failure.reason, reasons::FILTER_NOT_HONOURED);
+        assert_eq!(failure.reason, reasons::WatchSyncReason::FilterNotHonoured);
     }
 
     // ── Paging that is not honoured ─────────────────────────────────────────
@@ -5414,7 +5442,7 @@ mod tests {
             .read_played(&emby_connection(repeating.uri()), "emby-user-1")
             .await
             .expect_err("a repeated page is not the rest of the listing");
-        assert_eq!(error.reason, reasons::PAGING_NOT_HONOURED);
+        assert_eq!(error.reason, reasons::WatchSyncReason::PagingNotHonoured);
     }
 
     /// Jellyfin echoes the start it served; a page that says it started
@@ -5465,7 +5493,7 @@ mod tests {
             )
             .await
             .expect_err("a page from the wrong start is not the next page");
-        assert_eq!(error.reason, reasons::PAGING_NOT_HONOURED);
+        assert_eq!(error.reason, reasons::WatchSyncReason::PagingNotHonoured);
     }
 
     /// A Plex watched set whose second page repeats the first one's items,
@@ -5520,7 +5548,7 @@ mod tests {
             .read_played(&plex_connection(server.uri()), PLEX_OWNER_ID)
             .await
             .expect_err("repeated items are not the next page");
-        assert_eq!(error.reason, reasons::PAGING_NOT_HONOURED);
+        assert_eq!(error.reason, reasons::WatchSyncReason::PagingNotHonoured);
     }
 
     fn history_rows(first_play: usize, count: usize) -> Vec<Value> {
@@ -5562,7 +5590,7 @@ mod tests {
             .read_played(&plex_connection(server.uri()), PLEX_SHARED_ID)
             .await
             .expect_err("a repeated page is not proof of completeness");
-        assert_eq!(error.reason, reasons::PAGING_NOT_HONOURED);
+        assert_eq!(error.reason, reasons::WatchSyncReason::PagingNotHonoured);
     }
 
     /// History pages that carry no `offset` but do advance are a complete
@@ -5639,7 +5667,7 @@ mod tests {
             .read_played(&plex_connection(server.uri()), PLEX_SHARED_ID)
             .await
             .expect_err("an unattributed row is not this account's");
-        assert_eq!(failure.reason, reasons::FILTER_NOT_HONOURED);
+        assert_eq!(failure.reason, reasons::WatchSyncReason::FilterNotHonoured);
     }
 
     // ── File paths ──────────────────────────────────────────────────────────
@@ -5917,7 +5945,7 @@ mod tests {
         let failure = plex_recheck(&server, &["101"], &[PLEX_OWNER_ID])
             .await
             .expect_err("rows for another item are not this item's history");
-        assert_eq!(failure.reason, reasons::FILTER_NOT_HONOURED);
+        assert_eq!(failure.reason, reasons::WatchSyncReason::FilterNotHonoured);
     }
 
     #[tokio::test]
@@ -5934,7 +5962,7 @@ mod tests {
         let failure = plex_recheck(&server, &["101"], &[PLEX_OWNER_ID])
             .await
             .expect_err("a play no one can be credited with cannot be cleared");
-        assert_eq!(failure.reason, reasons::ITEMS_UNREADABLE);
+        assert_eq!(failure.reason, reasons::WatchSyncReason::ItemsUnreadable);
     }
 
     #[tokio::test]
@@ -5953,7 +5981,7 @@ mod tests {
         let failure = plex_recheck(&server, &["101"], &[PLEX_OWNER_ID])
             .await
             .expect_err("an item the server no longer lists cannot read as unplayed");
-        assert_eq!(failure.reason, reasons::RESPONSE_UNREADABLE);
+        assert_eq!(failure.reason, reasons::WatchSyncReason::ResponseUnreadable);
     }
 
     /// A shared user the server now refuses for the item, whether as gone
@@ -6015,7 +6043,7 @@ mod tests {
         let failure = plex_recheck(&server, &["101"], &[PLEX_SHARED_ID])
             .await
             .expect_err("a server error is not an answer");
-        assert_eq!(failure.reason, reasons::REQUEST_REJECTED);
+        assert_eq!(failure.reason, reasons::WatchSyncReason::RequestRejected);
     }
 
     /// A whole series is re-checked in a bounded number of requests: item
@@ -6346,7 +6374,7 @@ mod tests {
             .recheck_items(&["emby-item-7".to_string()], &["emby-user-1".to_string()])
             .await
             .expect_err("no user data is no evidence the item is unplayed");
-        assert_eq!(failure.reason, reasons::RESPONSE_UNREADABLE);
+        assert_eq!(failure.reason, reasons::WatchSyncReason::ResponseUnreadable);
     }
 
     #[tokio::test]
@@ -6358,7 +6386,7 @@ mod tests {
         let failure = jellyfin_recheck(&server, &["jf-item-9"], &["jf-user-1"])
             .await
             .expect_err("an item the server no longer has cannot be shown unplayed");
-        assert_eq!(failure.reason, reasons::RESPONSE_UNREADABLE);
+        assert_eq!(failure.reason, reasons::WatchSyncReason::ResponseUnreadable);
     }
 
     /// A user the server refuses for the items (removed: 404; a library they
@@ -6393,7 +6421,7 @@ mod tests {
         let failure = jellyfin_recheck(&server, &["jf-item-9"], &["jf-user-1"])
             .await
             .expect_err("every read refused is the credential's refusal");
-        assert_eq!(failure.reason, reasons::ACCESS_DENIED);
+        assert_eq!(failure.reason, reasons::WatchSyncReason::AccessDenied);
     }
 
     /// Any user's read failing for another reason fails the re-check, even a
@@ -6409,7 +6437,7 @@ mod tests {
         let failure = jellyfin_recheck(&server, &["jf-item-9"], &["jf-user-1"])
             .await
             .expect_err("a server error is not an answer");
-        assert_eq!(failure.reason, reasons::REQUEST_REJECTED);
+        assert_eq!(failure.reason, reasons::WatchSyncReason::RequestRejected);
     }
 
     #[tokio::test]
@@ -6461,7 +6489,7 @@ mod tests {
             .read_played(&connection, "user-123")
             .await
             .expect_err("a listing with no end is not a complete read");
-        assert_eq!(failure.reason, reasons::PAGING_NOT_HONOURED);
+        assert_eq!(failure.reason, reasons::WatchSyncReason::PagingNotHonoured);
     }
 
     #[tokio::test]
@@ -6496,7 +6524,7 @@ mod tests {
             .read_played(&plex_connection(server.uri()), PLEX_SHARED_ID)
             .await
             .expect_err("a history with no end is not a complete read");
-        assert_eq!(failure.reason, reasons::PAGING_NOT_HONOURED);
+        assert_eq!(failure.reason, reasons::WatchSyncReason::PagingNotHonoured);
     }
 
     #[test]
@@ -6655,7 +6683,7 @@ mod tests {
         )
         .await
         .expect_err("a play the read passed over is not a complete history");
-        assert_eq!(failure.reason, reasons::PAGING_NOT_HONOURED);
+        assert_eq!(failure.reason, reasons::WatchSyncReason::PagingNotHonoured);
     }
 
     /// History rows in `viewedAt` order, except that the two rows either side
@@ -6724,7 +6752,7 @@ mod tests {
         )
         .await
         .expect_err("a play passed over at the boundary is not a complete history");
-        assert_eq!(failure.reason, reasons::PAGING_NOT_HONOURED);
+        assert_eq!(failure.reason, reasons::WatchSyncReason::PagingNotHonoured);
     }
 
     /// The same swap in one item's history fails the pre-action re-check.
@@ -6755,6 +6783,6 @@ mod tests {
         let failure = plex_recheck(&server, &["101"], &[PLEX_OWNER_ID])
             .await
             .expect_err("a play passed over at the boundary cannot clear the item");
-        assert_eq!(failure.reason, reasons::PAGING_NOT_HONOURED);
+        assert_eq!(failure.reason, reasons::WatchSyncReason::PagingNotHonoured);
     }
 }

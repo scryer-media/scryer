@@ -138,7 +138,7 @@ impl WasmSubtitleClient {
             .collect::<Vec<_>>()
             .join(", ");
         AppError::validation_refused(
-            crate::error_reasons::PLUGIN_SUBTITLE_HOST_BINDING_REQUIRED,
+            crate::error_reasons::PluginHostReason::SubtitleHostBindingRequired,
             format!(
                 "subtitle provider '{}' is missing required host bindings: {binding_names}",
                 self.provider_name
@@ -704,7 +704,7 @@ fn build_subtitle_spec(
         }
         Err(error) => {
             return Err(AppError::validation_refused(
-                crate::error_reasons::PLUGIN_SUBTITLE_CONFIG_NOT_OBJECT,
+                crate::error_reasons::PluginHostReason::SubtitleConfigNotObject,
                 format!("subtitle provider config_json must be a JSON object: {error}"),
             ));
         }
@@ -1236,13 +1236,13 @@ fn audio_codec_matches(left: Option<&str>, parsed: &ParsedReleaseMetadata) -> bo
 fn generator_input_root(request: &SubtitleGenerationInput) -> AppResult<&Path> {
     if request.image.is_none() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::PLUGIN_SUBTITLE_INPUT_NOT_STAGED,
+            crate::error_reasons::PluginHostReason::SubtitleInputNotStaged,
             "subtitle generators read only image subtitle streams Scryer has staged".to_string(),
         ));
     }
     request.input_path.parent().ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::PLUGIN_SUBTITLE_INPUT_FILENAME_REQUIRED,
+            crate::error_reasons::PluginHostReason::SubtitleInputFilenameRequired,
             "staged subtitle input has no directory".to_string(),
         )
     })
@@ -1255,7 +1255,7 @@ fn generator_input_root(request: &SubtitleGenerationInput) -> AppResult<&Path> {
 fn check_generator_input_bounds(request: &SubtitleGenerationInput) -> AppResult<()> {
     if request.size_bytes > GENERATOR_MAX_INPUT_SIZE_BYTES {
         return Err(AppError::validation_refused(
-            crate::error_reasons::PLUGIN_SUBTITLE_INPUT_TOO_LARGE,
+            crate::error_reasons::PluginHostReason::SubtitleInputTooLarge,
             format!(
                 "subtitle generator input exceeds size limit ({} > {})",
                 request.size_bytes, GENERATOR_MAX_INPUT_SIZE_BYTES
@@ -1264,7 +1264,7 @@ fn check_generator_input_bounds(request: &SubtitleGenerationInput) -> AppResult<
     }
     if request.image.is_none() && request.duration_seconds > GENERATOR_MAX_DURATION_SECONDS {
         return Err(AppError::validation_refused(
-            crate::error_reasons::PLUGIN_SUBTITLE_INPUT_TOO_LONG,
+            crate::error_reasons::PluginHostReason::SubtitleInputTooLong,
             format!(
                 "subtitle generator input exceeds duration limit ({} > {})",
                 request.duration_seconds, GENERATOR_MAX_DURATION_SECONDS
@@ -1279,7 +1279,7 @@ fn guest_input_path(input_path: &Path) -> AppResult<PathBuf> {
     // `/`-separated spelling, never a host join.
     let file_name = input_path.file_name().ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::PLUGIN_SUBTITLE_INPUT_FILENAME_REQUIRED,
+            crate::error_reasons::PluginHostReason::SubtitleInputFilenameRequired,
             format!(
                 "subtitle generator input path '{}' has no file name",
                 input_path.display()
@@ -1339,7 +1339,7 @@ mod tests {
             check_generator_input_bounds(&staged)
                 .expect_err("an oversized stream is refused")
                 .validation_reason(),
-            Some(crate::error_reasons::PLUGIN_SUBTITLE_INPUT_TOO_LARGE)
+            Some(crate::error_reasons::PluginHostReason::SubtitleInputTooLarge.code())
         );
 
         let mut media = generation_input(scratch.join("synthetic-feature.mkv"), false);
@@ -1348,7 +1348,7 @@ mod tests {
             check_generator_input_bounds(&media)
                 .expect_err("an overlong media file is refused")
                 .validation_reason(),
-            Some(crate::error_reasons::PLUGIN_SUBTITLE_INPUT_TOO_LONG)
+            Some(crate::error_reasons::PluginHostReason::SubtitleInputTooLong.code())
         );
     }
 
@@ -1361,7 +1361,7 @@ mod tests {
             .expect_err("unstaged input is refused");
         assert_eq!(
             error.validation_reason(),
-            Some(crate::error_reasons::PLUGIN_SUBTITLE_INPUT_NOT_STAGED)
+            Some(crate::error_reasons::PluginHostReason::SubtitleInputNotStaged.code())
         );
     }
 

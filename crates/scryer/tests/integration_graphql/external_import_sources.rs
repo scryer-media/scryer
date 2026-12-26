@@ -156,7 +156,9 @@ async fn source_import_shutdown_stops_queued_indexers_and_preserves_the_receipt(
                 .await
                 .expect_err("new scheduling refused")
                 .validation_reason(),
-            Some(scryer_application::source_import::refusal::INTERRUPTED)
+            Some(
+                scryer_application::source_import::refusal::SourceImportRefusal::Interrupted.code()
+            )
         );
     })
     .await
@@ -193,12 +195,12 @@ async fn source_import_missing_download_credential_is_accepted_and_fails_only_th
         let progress = ctx.app.wait_source_import(&actor, &run_id).await.expect("run settles without client I/O");
         assert_eq!(progress.items.len(), 1);
         assert_eq!(progress.items[0].state, SourceImportState::Failed);
-        assert_eq!(progress.items[0].reason.as_deref(), Some(scryer_application::source_import::refusal::CREDENTIAL_REQUIRED));
+        assert_eq!(progress.items[0].reason.as_deref(), Some(scryer_application::source_import::refusal::SourceImportRefusal::CredentialRequired.code()));
         assert!(ctx.app.list_download_client_configs(&actor, None).await.expect("clients").is_empty(), "a source without its credential is never saved");
         // Retrying without a correction fails the same way; the item stays retryable.
         ctx.app.retry_source_import(&actor, &run_id, Vec::new()).await.expect("retry accepted");
         let retried = ctx.app.wait_source_import(&actor, &run_id).await.expect("retry settles");
-        assert_eq!(retried.items[0].reason.as_deref(), Some(scryer_application::source_import::refusal::CREDENTIAL_REQUIRED));
+        assert_eq!(retried.items[0].reason.as_deref(), Some(scryer_application::source_import::refusal::SourceImportRefusal::CredentialRequired.code()));
         ctx.app.skip_source_import_item(&actor, &run_id, key).await.expect("explicit skip");
         ctx.app.require_source_import_resolved(&actor, &run_id).await.expect("skipped source no longer blocks setup");
     }).await.expect("credential scenario failure bound");
@@ -258,7 +260,10 @@ async fn source_import_batch_with_a_missing_credential_imports_the_other_sources
         assert_eq!(failed.state, SourceImportState::Failed);
         assert_eq!(
             failed.reason.as_deref(),
-            Some(scryer_application::source_import::refusal::CREDENTIAL_REQUIRED)
+            Some(
+                scryer_application::source_import::refusal::SourceImportRefusal::CredentialRequired
+                    .code()
+            )
         );
         assert_eq!(
             ctx.app
@@ -349,7 +354,10 @@ async fn source_import_prowlarr_parent_without_its_key_fails_alone_and_retries_w
         assert_eq!(failed.state, SourceImportState::Failed);
         assert_eq!(
             failed.reason.as_deref(),
-            Some(scryer_application::source_import::refusal::CREDENTIAL_REQUIRED)
+            Some(
+                scryer_application::source_import::refusal::SourceImportRefusal::CredentialRequired
+                    .code()
+            )
         );
         assert!(
             ctx.app
@@ -380,7 +388,10 @@ async fn source_import_prowlarr_parent_without_its_key_fails_alone_and_retries_w
         );
         assert_ne!(
             item(&retried, &parent.key).reason.as_deref(),
-            Some(scryer_application::source_import::refusal::CREDENTIAL_REQUIRED),
+            Some(
+                scryer_application::source_import::refusal::SourceImportRefusal::CredentialRequired
+                    .code()
+            ),
             "the corrected key clears the credential refusal"
         );
     })
@@ -685,7 +696,7 @@ async fn source_import_accepts_before_probe_and_runs_fifteen_workers_with_safe_r
                 .err()
                 .expect("ownership refusal")
                 .validation_reason(),
-            Some(scryer_application::source_import::refusal::NOT_OWNED)
+            Some(scryer_application::source_import::refusal::SourceImportRefusal::NotOwned.code())
         );
     })
     .await
@@ -741,7 +752,9 @@ async fn source_import_failure_can_be_skipped_and_backend_finish_is_gated() {
                 .await
                 .expect_err("finish refused")
                 .validation_reason(),
-            Some(scryer_application::source_import::refusal::UNRESOLVED)
+            Some(
+                scryer_application::source_import::refusal::SourceImportRefusal::Unresolved.code()
+            )
         );
         assert!(
             ctx.app
@@ -760,7 +773,7 @@ async fn source_import_failure_can_be_skipped_and_backend_finish_is_gated() {
                 .await
                 .expect_err("wrong owner refused")
                 .validation_reason(),
-            Some(scryer_application::source_import::refusal::NOT_OWNED)
+            Some(scryer_application::source_import::refusal::SourceImportRefusal::NotOwned.code())
         );
         let skipped = ctx
             .app
@@ -788,7 +801,10 @@ async fn source_import_failure_can_be_skipped_and_backend_finish_is_gated() {
                 .await
                 .expect_err("resolved operation cannot be retried")
                 .validation_reason(),
-            Some(scryer_application::source_import::refusal::ITEM_NOT_RETRYABLE)
+            Some(
+                scryer_application::source_import::refusal::SourceImportRefusal::ItemNotRetryable
+                    .code()
+            )
         );
         assert!(
             ctx.app
@@ -884,7 +900,10 @@ async fn source_import_purges_credentials_once_resolved_and_housekeeping_prunes_
                 .await
                 .expect_err("nothing to retry")
                 .validation_reason(),
-            Some(scryer_application::source_import::refusal::ITEM_NOT_RETRYABLE)
+            Some(
+                scryer_application::source_import::refusal::SourceImportRefusal::ItemNotRetryable
+                    .code()
+            )
         );
 
         let mut invalid = selection(1, false);

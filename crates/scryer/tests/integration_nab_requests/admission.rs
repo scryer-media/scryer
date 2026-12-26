@@ -285,7 +285,7 @@ async fn admitted_and_queued_reads_survive_deadline_then_expired_http_walk_rebui
             .unwrap()
             .last_outcome_code
             .as_deref(),
-        Some(usage::SEARCH_PARTIAL)
+        Some(IndexerClientUseOutcome::SearchPartial.code())
     );
     assert!(held.iter().all(|release| !release.is_closed()));
 

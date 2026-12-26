@@ -1088,7 +1088,7 @@ pub(crate) async fn execute_new_conflict_recycle(
     let (version, _) = crate::location::resolution::regular_file_snapshot(source).await?;
     if version != expected_source_version {
         return Err(AppError::validation_refused(
-            crate::delete_refusal::PREVIEW_STALE,
+            crate::delete_refusal::DeleteRefusal::PreviewStale,
             "the reviewed source changed",
         ));
     }
@@ -1154,7 +1154,7 @@ pub(crate) async fn execute_new_conflict_recycle(
                 }
             };
             return Err(AppError::validation_refused(
-                crate::delete_refusal::PREVIEW_STALE,
+                crate::delete_refusal::DeleteRefusal::PreviewStale,
                 format!("{detail}; {rollback_message}"),
             ));
         }
@@ -1231,14 +1231,14 @@ pub(crate) async fn recover_reviewed_recycle(
         || Path::new(&receipt.entry_id).components().count() != 1
     {
         return Err(AppError::validation_refused(
-            crate::delete_refusal::PREVIEW_STALE,
+            crate::delete_refusal::DeleteRefusal::PreviewStale,
             "the recycle receipt no longer matches the reviewed file",
         ));
     }
     crate::location::title_folder_recovery::inspect_path(&payload, false).await?;
     if !reviewed_recycle_identity_matches(&payload, &issue.file_version, linked_copy).await? {
         return Err(AppError::validation_refused(
-            crate::delete_refusal::PREVIEW_STALE,
+            crate::delete_refusal::DeleteRefusal::PreviewStale,
             "the recycle payload no longer matches the reviewed file",
         ));
     }
@@ -1246,7 +1246,7 @@ pub(crate) async fn recover_reviewed_recycle(
         != crate::media_issues::ReportedContent::Held
     {
         return Err(AppError::validation_refused(
-            crate::delete_refusal::PREVIEW_STALE,
+            crate::delete_refusal::DeleteRefusal::PreviewStale,
             "the recycle payload no longer matches the reviewed content",
         ));
     }
@@ -5115,7 +5115,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             refusal.validation_reason(),
-            Some(crate::delete_refusal::PREVIEW_STALE)
+            Some(crate::delete_refusal::DeleteRefusal::PreviewStale.code())
         );
         assert_eq!(std::fs::read(source).unwrap(), b"first file");
         assert_eq!(std::fs::read(original).unwrap(), b"first file");
@@ -5238,7 +5238,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             refusal.validation_reason(),
-            Some(crate::delete_refusal::PREVIEW_STALE)
+            Some(crate::delete_refusal::DeleteRefusal::PreviewStale.code())
         );
         assert_eq!(std::fs::read(&payload).unwrap(), b"reviewed bytes");
     }
@@ -7989,13 +7989,15 @@ mod tests {
 
     #[tokio::test]
     async fn a_share_without_an_answer_recycles_nothing() {
-        use crate::error_reasons::fs_safety as reasons;
         for (refusal, code) in [
             (
                 CallRefusal::AccessDenied,
-                reasons::NETWORK_SHARE_ACCESS_DENIED,
+                crate::FsSafetyReason::NetworkShareAccessDenied.code(),
             ),
-            (CallRefusal::TimedOut, reasons::NETWORK_SHARE_UNREACHABLE),
+            (
+                CallRefusal::TimedOut,
+                crate::FsSafetyReason::NetworkShareUnreachable.code(),
+            ),
         ] {
             let share = TestShare::mount();
             let (config, source) = share_recycle_fixture(&share);
@@ -8022,7 +8024,10 @@ mod tests {
         )
         .await
         .unwrap_err();
-        assert_eq!(error.reason(), Some(reasons::NETWORK_SHARE_NOT_CONNECTED));
+        assert_eq!(
+            error.reason(),
+            Some(crate::FsSafetyReason::NetworkShareNotConnected.code())
+        );
         assert!(!tmp.path().join("bin").exists());
 
         let local = tmp.path().join("media.mkv");
@@ -8031,7 +8036,10 @@ mod tests {
         let error = recycle_file(&config, &local, test_manifest(), VerificationDepth::Full)
             .await
             .unwrap_err();
-        assert_eq!(error.reason(), Some(reasons::NETWORK_SHARE_NOT_CONNECTED));
+        assert_eq!(
+            error.reason(),
+            Some(crate::FsSafetyReason::NetworkShareNotConnected.code())
+        );
         assert_eq!(std::fs::read(&local).unwrap(), b"library bytes");
         assert!(!Path::new("/smb/fixture-absent.invalid").exists());
     }

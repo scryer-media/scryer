@@ -19,7 +19,9 @@ use std::time::Duration;
 
 use reqwest::header::RETRY_AFTER;
 use reqwest::{RequestBuilder, StatusCode, multipart};
-use scryer_application::{AppError, ArtifactBytes, PluginFailureReason, torbox_refusal};
+use scryer_application::{
+    AppError, ArtifactBytes, PluginFailureReason, torbox_refusal::TorboxRefusal,
+};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
@@ -386,12 +388,12 @@ impl TorboxError {
         let message = self.to_string();
         match self {
             Self::RateLimited { retry_after, .. } => AppError::temporary_unavailable_reason(
-                torbox_refusal::RATE_LIMITED,
+                TorboxRefusal::RateLimited,
                 message,
                 Some(retry_after.unwrap_or(TORBOX_DEFAULT_RATE_LIMIT_RETRY)),
             ),
             Self::NotCached { .. } => {
-                AppError::validation_refused(torbox_refusal::NOT_CACHED, message)
+                AppError::validation_refused(TorboxRefusal::NotCached, message)
             }
             Self::Transport { kind, .. } => AppError::native_client_failed(
                 match kind {
@@ -417,7 +419,7 @@ impl TorboxError {
                 retry_after,
                 ..
             } => match status {
-                401 | 403 => AppError::validation_refused(torbox_refusal::TOKEN_REJECTED, message),
+                401 | 403 => AppError::validation_refused(TorboxRefusal::TokenRejected, message),
                 500.. => server_fault(message, retry_after),
                 _ => AppError::native_client_failed(PluginFailureReason::Permanent, message),
             },
@@ -440,24 +442,22 @@ fn refusal_for_code(
     use TorboxErrorCode as C;
     let refused = |reason| AppError::validation_refused(reason, message.clone());
     match code {
-        C::NoAuth | C::BadToken | C::AuthError => refused(torbox_refusal::TOKEN_REJECTED),
-        C::PlanRestrictedFeature => refused(torbox_refusal::PLAN_RESTRICTED),
-        C::MonthlyLimit => refused(torbox_refusal::MONTHLY_LIMIT),
-        C::DownloadTooLarge => refused(torbox_refusal::DOWNLOAD_TOO_LARGE),
-        C::BozoTorrent => refused(torbox_refusal::INVALID_TORRENT),
-        C::BozoNzb => refused(torbox_refusal::INVALID_NZB),
-        C::DuplicateItem => refused(torbox_refusal::DUPLICATE_ITEM),
-        C::LinkOffline => refused(torbox_refusal::LINK_OFFLINE),
-        C::DownloadNotCached => refused(torbox_refusal::NOT_CACHED),
-        C::ItemNotFound => AppError::not_found_reason(torbox_refusal::ITEM_NOT_FOUND, message),
+        C::NoAuth | C::BadToken | C::AuthError => refused(TorboxRefusal::TokenRejected),
+        C::PlanRestrictedFeature => refused(TorboxRefusal::PlanRestricted),
+        C::MonthlyLimit => refused(TorboxRefusal::MonthlyLimit),
+        C::DownloadTooLarge => refused(TorboxRefusal::DownloadTooLarge),
+        C::BozoTorrent => refused(TorboxRefusal::InvalidTorrent),
+        C::BozoNzb => refused(TorboxRefusal::InvalidNzb),
+        C::DuplicateItem => refused(TorboxRefusal::DuplicateItem),
+        C::LinkOffline => refused(TorboxRefusal::LinkOffline),
+        C::DownloadNotCached => refused(TorboxRefusal::NotCached),
+        C::ItemNotFound => AppError::not_found_reason(TorboxRefusal::ItemNotFound, message),
         // Both clear on their own: a slot frees up, or the cooldown passes.
-        C::ActiveLimit => AppError::temporary_unavailable_reason(
-            torbox_refusal::ACTIVE_LIMIT,
-            message,
-            retry_after,
-        ),
+        C::ActiveLimit => {
+            AppError::temporary_unavailable_reason(TorboxRefusal::ActiveLimit, message, retry_after)
+        }
         C::CooldownLimit => AppError::temporary_unavailable_reason(
-            torbox_refusal::COOLDOWN_LIMIT,
+            TorboxRefusal::CooldownLimit,
             message,
             retry_after,
         ),
@@ -472,7 +472,7 @@ fn refusal_for_code(
 
 fn server_fault(message: String, retry_after: Option<Duration>) -> AppError {
     AppError::temporary_unavailable_reason(
-        torbox_refusal::UNAVAILABLE,
+        TorboxRefusal::Unavailable,
         message,
         Some(retry_after.unwrap_or(TORBOX_DEFAULT_SERVER_FAULT_RETRY)),
     )

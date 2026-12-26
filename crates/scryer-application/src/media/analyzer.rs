@@ -377,7 +377,7 @@ impl MediaAnalyzer for NativeMediaAnalyzer {
         {
             let _ = (path, selection);
             Err(AppError::validation_refused(
-                crate::error_reasons::media::NATIVE_DIAGNOSTICS_NOT_COMPILED_INTO_TARGET,
+                crate::MediaReason::NativeDiagnosticsNotCompiledIntoTarget,
                 "native diagnostics are not compiled into this target",
             ))
         }

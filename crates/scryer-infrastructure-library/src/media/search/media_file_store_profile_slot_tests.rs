@@ -698,7 +698,7 @@ async fn an_upgrade_never_replaces_a_file_of_another_quality_profile() {
         .expect_err("a file of another quality profile never replaces the main one");
     assert_eq!(
         error.validation_reason(),
-        Some(scryer_application::error_reasons::profile_slots::REPLACEMENT_OTHER_PROFILE)
+        Some(scryer_application::error_reasons::profile_slots::ProfileSlotsReason::ReplacementOtherProfile.code())
     );
     assert_eq!(episode_roles(&services, 1).await, links_before);
     assert_eq!(title_roles(&services, SERIES).await, files_before);

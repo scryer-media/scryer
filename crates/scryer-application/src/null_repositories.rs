@@ -5273,7 +5273,7 @@ impl crate::ports::MediaServerSignalSource for NullMediaServerSignalSource {
     ) -> Result<Box<dyn crate::ports::MediaServerSignalReader>, crate::ports::SignalReadFailure>
     {
         Err(crate::ports::SignalReadFailure::new(
-            crate::media_server_signals::reasons::SOURCE_UNAVAILABLE,
+            crate::media_server_signals::reasons::WatchSyncReason::SourceUnavailable,
             "media-server signal source is not configured",
         ))
     }

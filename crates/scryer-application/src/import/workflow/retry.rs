@@ -45,7 +45,7 @@ async fn validate_import_retry_source(
     }
     if matches!(state.as_deref(), Some("failed" | "failed_pending"))
         && reason.as_deref()
-            != Some(crate::tracked_downloads::IMPORT_GATE_REJECTED_TRACKED_STATE_REASON)
+            != Some(crate::tracked_downloads::TrackedFailureReason::ImportGateRejected.code())
     {
         return Err(AppError::validation_refused(crate::ImportReason::DownloadFailed, "the download failed; retry the download before importing"));
     }
@@ -179,7 +179,7 @@ async fn reconcile_claimed_history_retry(
     let reason = if td.state == TrackedDownloadState::ImportBlocked {
         Some(crate::tracked_downloads::ImportBlockedReason::after_import(td).as_str())
     } else if td.burned_by_import_gate {
-        Some(crate::tracked_downloads::IMPORT_GATE_REJECTED_TRACKED_STATE_REASON)
+        Some(crate::tracked_downloads::TrackedFailureReason::ImportGateRejected.code())
     } else {
         None
     };

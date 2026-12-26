@@ -334,7 +334,7 @@ async fn an_operator_grab_for_an_unknown_added_profile_is_refused() {
         .expect_err("the title has no such profile");
     assert_eq!(
         error.validation_reason(),
-        Some(crate::error_reasons::profile_slots::UNKNOWN_KEY)
+        Some(crate::error_reasons::profile_slots::ProfileSlotsReason::UnknownKey.code())
     );
     fixture
         .app
@@ -1481,7 +1481,7 @@ async fn a_scope_key_for_an_unknown_added_profile_creates_no_row() {
         .expect_err("the title has no such profile");
     assert_eq!(
         error.validation_reason(),
-        Some(crate::error_reasons::profile_slots::UNKNOWN_KEY)
+        Some(crate::error_reasons::profile_slots::ProfileSlotsReason::UnknownKey.code())
     );
     assert_eq!(fixture.wanted.store.lock().await.len(), 1);
 }
@@ -2182,7 +2182,7 @@ async fn an_automatic_search_reaches_every_quality_profile_or_only_the_one_it_na
         .expect_err("a key the title does not have");
     assert_eq!(
         unknown.validation_reason(),
-        Some(crate::error_reasons::profile_slots::UNKNOWN_KEY)
+        Some(crate::error_reasons::profile_slots::ProfileSlotsReason::UnknownKey.code())
     );
 }
 
@@ -2234,7 +2234,7 @@ async fn a_search_of_one_scope_takes_the_quality_profile_it_names() {
         .expect_err("a key the title does not have");
     assert_eq!(
         unknown.validation_reason(),
-        Some(crate::error_reasons::profile_slots::UNKNOWN_KEY)
+        Some(crate::error_reasons::profile_slots::ProfileSlotsReason::UnknownKey.code())
     );
 
     // A wanted item that names its own quality profile is searched for that
@@ -2251,7 +2251,7 @@ async fn a_search_of_one_scope_takes_the_quality_profile_it_names() {
             .expect_err("a scope that names another profile");
         assert_eq!(
             conflicting.validation_reason(),
-            Some(crate::error_reasons::profile_slots::KEY_MISMATCH),
+            Some(crate::error_reasons::profile_slots::ProfileSlotsReason::KeyMismatch.code()),
             "{asked:?}"
         );
     }
@@ -2811,7 +2811,7 @@ async fn an_interactive_search_judges_one_answer_for_every_profile() {
         .expect_err("a profile the search did not judge");
     assert_eq!(
         error.validation_reason(),
-        Some(crate::error_reasons::profile_slots::UNKNOWN_KEY)
+        Some(crate::error_reasons::profile_slots::ProfileSlotsReason::UnknownKey.code())
     );
 }
 

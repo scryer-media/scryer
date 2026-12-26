@@ -2763,7 +2763,7 @@ fn an_unresolvable_linked_incumbent_is_a_rejection_not_a_panic() {
         rejection.skip_reason,
         Some(ImportSkipReason::PolicyMismatch)
     );
-    assert_eq!(rejection.recycle_reason, "policy_mismatch");
+    assert_eq!(rejection.recycle_reason.code(), "policy_mismatch");
     assert!(rejection.message.contains("this series-movie link"));
     assert_eq!(
         disposition,

@@ -157,7 +157,10 @@ async fn authenticated_outcomes_are_recorded_without_stamping_invalid_keys() {
             .is_none()
     );
 
-    for (operation, outcome) in [("caps", usage::CAPS_READY), ("search", usage::SEARCH_READY)] {
+    for (operation, outcome) in [
+        ("caps", IndexerClientUseOutcome::CapsReady.code()),
+        ("search", IndexerClientUseOutcome::SearchReady.code()),
+    ] {
         let (status, _) = call(
             &router,
             &format!("/newznab/api?t={operation}"),
@@ -177,7 +180,10 @@ async fn authenticated_outcomes_are_recorded_without_stamping_invalid_keys() {
     let (status, _) = call(&router, "/torznab/api?t=caps", Some(("x-api-key", &key))).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
     let refused = store.get_by_id("http-client").await.unwrap().unwrap();
-    assert_eq!(refused.last_outcome_code.as_deref(), Some(usage::REFUSED));
+    assert_eq!(
+        refused.last_outcome_code.as_deref(),
+        Some(IndexerClientUseOutcome::Refused.code())
+    );
 
     let (status, _) = call(
         &router,

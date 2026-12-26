@@ -150,7 +150,7 @@ pub(super) fn compile_leaf(spec: &Specification, format: &ImportedFormat) -> Opt
     if REGEX_IMPLEMENTATIONS.contains(&spec.implementation.as_str()) {
         return None;
     }
-    let fail = |code: &'static str, message: String| {
+    let fail = |code: codes::ArrDiagnosticCode, message: String| {
         Compiled::failed(ArrDiagnostic {
             code,
             severity: ArrDiagnosticSeverity::Error,
@@ -167,7 +167,7 @@ pub(super) fn compile_leaf(spec: &Specification, format: &ImportedFormat) -> Opt
         .map(|(_, fields)| *fields);
     let Some(fields) = fields else {
         return Some(fail(
-            codes::IMPLEMENTATION_UNSUPPORTED,
+            codes::ArrDiagnosticCode::ImplementationUnsupported,
             format!("Unsupported Arr implementation {implementation}."),
         ));
     };
@@ -177,7 +177,7 @@ pub(super) fn compile_leaf(spec: &Specification, format: &ImportedFormat) -> Opt
         .any(|(key, _)| !fields.contains(&key.as_str()))
     {
         return Some(fail(
-            codes::FIELDS_UNSUPPORTED,
+            codes::ArrDiagnosticCode::FieldsUnsupported,
             format!(
                 "Unrecognized field in {implementation}; the format is disabled to preserve its conditions."
             ),
@@ -187,7 +187,7 @@ pub(super) fn compile_leaf(spec: &Specification, format: &ImportedFormat) -> Opt
     let value = integer(raw_value);
     if fields.contains(&"value") && value.is_none() {
         return Some(fail(
-            codes::VALUE_INVALID,
+            codes::ArrDiagnosticCode::ValueInvalid,
             format!("{implementation} requires an integer value."),
         ));
     }
@@ -199,7 +199,7 @@ pub(super) fn compile_leaf(spec: &Specification, format: &ImportedFormat) -> Opt
         "ResolutionSpecification" => {
             if ![0.0, 480.0, 576.0, 720.0, 1080.0, 2160.0].contains(&value) {
                 return Some(fail(
-                    codes::RESOLUTION_UNMAPPED,
+                    codes::ArrDiagnosticCode::ResolutionUnmapped,
                     format!("Unsupported resolution {shown}."),
                 ));
             }
@@ -233,7 +233,7 @@ pub(super) fn compile_leaf(spec: &Specification, format: &ImportedFormat) -> Opt
                     Some(mapped) => Compiled::ok(vec![member(normalized, strings(mapped))]),
                     None => {
                         return Some(fail(
-                            codes::SOURCE_UNMAPPED,
+                            codes::ArrDiagnosticCode::SourceUnmapped,
                             format!("Unsupported Radarr source {shown}."),
                         ));
                     }
@@ -249,7 +249,7 @@ pub(super) fn compile_leaf(spec: &Specification, format: &ImportedFormat) -> Opt
                 };
                 let Some(mapped) = mapped else {
                     return Some(fail(
-                        codes::SOURCE_UNMAPPED,
+                        codes::ArrDiagnosticCode::SourceUnmapped,
                         format!("Sonarr source {shown} has no distinct Scryer input."),
                     ));
                 };
@@ -278,7 +278,7 @@ pub(super) fn compile_leaf(spec: &Specification, format: &ImportedFormat) -> Opt
         "QualityModifierSpecification" => {
             if !radarr {
                 return Some(fail(
-                    codes::QUALITY_MODIFIER_UNMAPPED,
+                    codes::ArrDiagnosticCode::QualityModifierUnmapped,
                     "Quality modifiers are Radarr specifications.".to_string(),
                 ));
             }
@@ -300,7 +300,7 @@ pub(super) fn compile_leaf(spec: &Specification, format: &ImportedFormat) -> Opt
                 )]),
                 _ => {
                     return Some(fail(
-                        codes::QUALITY_MODIFIER_UNMAPPED,
+                        codes::ArrDiagnosticCode::QualityModifierUnmapped,
                         format!(
                             "Quality modifier {shown} cannot be distinguished reliably from existing inputs."
                         ),
@@ -311,7 +311,7 @@ pub(super) fn compile_leaf(spec: &Specification, format: &ImportedFormat) -> Opt
         "ReleaseTypeSpecification" => {
             if !sonarr {
                 return Some(fail(
-                    codes::RELEASE_TYPE_UNMAPPED,
+                    codes::ArrDiagnosticCode::ReleaseTypeUnmapped,
                     "Release types are Sonarr specifications.".to_string(),
                 ));
             }
@@ -322,7 +322,7 @@ pub(super) fn compile_leaf(spec: &Specification, format: &ImportedFormat) -> Opt
                 3 => "season_pack",
                 _ => {
                     return Some(fail(
-                        codes::RELEASE_TYPE_UNMAPPED,
+                        codes::ArrDiagnosticCode::ReleaseTypeUnmapped,
                         format!("Unsupported release type {shown}."),
                     ));
                 }
@@ -378,7 +378,7 @@ pub(super) fn compile_leaf(spec: &Specification, format: &ImportedFormat) -> Opt
                 Compiled::ok(vec![compare("equal", flag, text(name))])
             } else {
                 return Some(fail(
-                    codes::INDEXER_FLAG_UNMAPPED,
+                    codes::ArrDiagnosticCode::IndexerFlagUnmapped,
                     format!("Indexer flag {shown} has no documented Scryer mapping."),
                 ));
             }
@@ -387,7 +387,7 @@ pub(super) fn compile_leaf(spec: &Specification, format: &ImportedFormat) -> Opt
             let except = spec.field("exceptLanguage");
             if except.is_some_and(|except| !except.is_boolean()) {
                 return Some(fail(
-                    codes::LANGUAGE_INVALID,
+                    codes::ArrDiagnosticCode::LanguageInvalid,
                     "exceptLanguage must be a boolean.".to_string(),
                 ));
             }
@@ -398,7 +398,7 @@ pub(super) fn compile_leaf(spec: &Specification, format: &ImportedFormat) -> Opt
                     Some((_, code)) => text(*code),
                     None => {
                         return Some(fail(
-                            codes::LANGUAGE_UNMAPPED,
+                            codes::ArrDiagnosticCode::LanguageUnmapped,
                             format!("Language {shown} has no distinct Scryer language mapping."),
                         ));
                     }
@@ -436,7 +436,7 @@ pub(super) fn compile_leaf(spec: &Specification, format: &ImportedFormat) -> Opt
         }
         "YearSpecification" => {
             return Some(fail(
-                codes::YEAR_UNMAPPED,
+                codes::ArrDiagnosticCode::YearUnmapped,
                 "Radarr year conditions require a movie-metadata fallback that is unavailable in the rule input."
                     .to_string(),
             ));
@@ -445,20 +445,20 @@ pub(super) fn compile_leaf(spec: &Specification, format: &ImportedFormat) -> Opt
             let (Some(min), Some(max)) = (numeric(spec.field("min")), numeric(spec.field("max")))
             else {
                 return Some(fail(
-                    codes::RANGE_INVALID,
+                    codes::ArrDiagnosticCode::RangeInvalid,
                     "The condition needs a valid minimum and maximum range.".to_string(),
                 ));
             };
             if min < 0.0 || max <= min {
                 return Some(fail(
-                    codes::RANGE_INVALID,
+                    codes::ArrDiagnosticCode::RangeInvalid,
                     "The condition needs a valid minimum and maximum range.".to_string(),
                 ));
             }
             let (lower, upper) = (gib_bytes(min), gib_bytes(max));
             if !is_safe_integer(lower) || !is_safe_integer(upper) {
                 return Some(fail(
-                    codes::RANGE_UNSAFE,
+                    codes::ArrDiagnosticCode::RangeUnsafe,
                     "Range exceeds the exact numeric precision supported by this translator."
                         .to_string(),
                 ));
@@ -472,7 +472,7 @@ pub(super) fn compile_leaf(spec: &Specification, format: &ImportedFormat) -> Opt
         }
         _ => {
             return Some(fail(
-                codes::IMPLEMENTATION_UNSUPPORTED,
+                codes::ArrDiagnosticCode::ImplementationUnsupported,
                 format!("Unsupported Arr implementation {implementation}."),
             ));
         }

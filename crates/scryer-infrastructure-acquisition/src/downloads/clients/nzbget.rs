@@ -416,7 +416,7 @@ impl NzbgetDownloadClient {
             && major < 12
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_NZBGET_VERSION_UNSUPPORTED,
+                crate::error_reasons::NzbgetReason::VersionUnsupported,
                 format!("nzbget {version} is not supported; version 12.0+ is required"),
             ));
         }
@@ -438,7 +438,7 @@ impl NzbgetDownloadClient {
         match keep_history_disabled {
             Ok(true) => {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_NZBGET_KEEP_HISTORY_DISABLED,
+                    crate::error_reasons::NzbgetReason::KeepHistoryDisabled,
                     "nzbget KeepHistory is set to 0 — completed downloads are \
                              immediately purged and cannot be auto-imported. Set \
                              KeepHistory to at least 1 in NZBGet settings.",
@@ -1852,7 +1852,7 @@ impl DownloadClient for NzbgetDownloadClient {
     async fn pause_queue_item(&self, id: &str) -> AppResult<()> {
         let nzb_id: i64 = id.parse().map_err(|_| {
             AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_NZBGET_QUEUE_ID_INVALID,
+                crate::error_reasons::NzbgetReason::QueueIdInvalid,
                 format!("invalid nzbget queue id: {id}"),
             )
         })?;
@@ -1862,7 +1862,7 @@ impl DownloadClient for NzbgetDownloadClient {
     async fn resume_queue_item(&self, id: &str) -> AppResult<()> {
         let nzb_id: i64 = id.parse().map_err(|_| {
             AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_NZBGET_QUEUE_ID_INVALID,
+                crate::error_reasons::NzbgetReason::QueueIdInvalid,
                 format!("invalid nzbget queue id: {id}"),
             )
         })?;
@@ -1877,13 +1877,13 @@ impl DownloadClient for NzbgetDownloadClient {
         use scryer_application::DownloadClientRetryOutcome as Outcome;
         let nzb_id: i64 = id.parse().ok().filter(|id| *id > 0).ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_NZBGET_JOB_ID_INVALID,
+                crate::error_reasons::NzbgetReason::JobIdInvalid,
                 "invalid nzbget job ID",
             )
         })?;
         if password.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_REPLACEMENT_PASSWORD_REQUIRED,
+                crate::error_reasons::DownloadClientReason::ReplacementPasswordRequired,
                 "replacement password is required",
             ));
         }
@@ -1936,7 +1936,7 @@ impl DownloadClient for NzbgetDownloadClient {
     ) -> AppResult<()> {
         let nzb_id: i64 = id.parse().map_err(|_| {
             AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_NZBGET_QUEUE_ID_INVALID,
+                crate::error_reasons::NzbgetReason::QueueIdInvalid,
                 format!("invalid nzbget queue id: {id}"),
             )
         })?;
@@ -3083,7 +3083,7 @@ fn nzbget_queue_priority(raw_priority: Option<&str>) -> i32 {
 fn nzbget_rpc_failure(code: i64, message: &str, diagnostic: String) -> AppError {
     if code == -32601 || message.contains("Invalid procedure") {
         AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_NZBGET_METHOD_UNAVAILABLE,
+            crate::error_reasons::NzbgetReason::MethodUnavailable,
             diagnostic,
         )
     } else {
@@ -3092,7 +3092,8 @@ fn nzbget_rpc_failure(code: i64, message: &str, diagnostic: String) -> AppError 
 }
 
 fn is_nzbget_invalid_procedure_error(err: &AppError) -> bool {
-    err.reason() == Some(crate::error_reasons::ACQUISITION_NZBGET_METHOD_UNAVAILABLE)
+    crate::error_reasons::NzbgetReason::of(err)
+        == Some(crate::error_reasons::NzbgetReason::MethodUnavailable)
 }
 
 fn sanitize_filename_with_nzb_ext(name: &str) -> String {

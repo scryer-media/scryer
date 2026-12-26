@@ -26,11 +26,11 @@ impl JobMutations {
                 app.trigger_custom_job(&actor, custom_job_id.as_str()).await
             }
             (JobKeyValue::CustomJob, None) => Err(AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_CUSTOM_JOB_ID_REQUIRED,
+                scryer_interface_core::refusal::InterfaceReason::CustomJobIdRequired,
                 "customJobId is required for CUSTOM_JOB",
             )),
             (_, Some(_)) => Err(AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_CUSTOM_JOB_ID_UNEXPECTED,
+                scryer_interface_core::refusal::InterfaceReason::CustomJobIdUnexpected,
                 "customJobId is only accepted with CUSTOM_JOB",
             )),
             (job_key, None) => app.trigger_job(&actor, job_key.into_application()).await,

@@ -447,7 +447,7 @@ mod tests {
         assert_eq!(unreadable.cause, MediaSourceUnreadableCause::Changed);
         assert_eq!(
             unreadable.cause.code(),
-            crate::error_reasons::media::SOURCE_CHANGED_DURING_INSPECTION
+            crate::MediaReason::SourceChangedDuringInspection.code()
         );
     }
 

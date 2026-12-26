@@ -1361,7 +1361,7 @@ mod tests {
         .expect("implausible replacement should be held");
 
         assert_eq!(
-            crate::post_download_gate::REPLACE_BLOCKED_RUNTIME_MISMATCH_CODE,
+            crate::post_download_gate::ImportGateReason::ReplaceBlockedRuntimeMismatch.code(),
             "replace_blocked_runtime_mismatch"
         );
 
@@ -2071,7 +2071,7 @@ mod pack_blocklist_ledger_tests {
     fn rejection(message: &str) -> crate::post_download_gate::ImportedFileRejection {
         crate::post_download_gate::ImportedFileRejection {
             message: message.to_string(),
-            recycle_reason: "truth_blocked",
+            recycle_reason: crate::post_download_gate::ImportGateReason::TruthBlocked.into(),
             skip_reason: Some(ImportSkipReason::PolicyMismatch),
             blocking_rule_codes: vec!["quality_contradicted:1080P->720P".to_string()],
             declared_extent: None,
@@ -2218,7 +2218,7 @@ mod pack_blocklist_ledger_tests {
     fn a_probe_gate_rule_veto_is_blocklisted() {
         let rule_veto = crate::post_download_gate::ImportedFileRejection {
             message: "operator rule refused the file".to_string(),
-            recycle_reason: "post_download_rule_blocked",
+            recycle_reason: crate::post_download_gate::ImportGateReason::PostDownloadRuleBlocked.into(),
             skip_reason: Some(scryer_domain::ImportSkipReason::PostDownloadRuleBlocked),
             blocking_rule_codes: vec!["no_eight_bit".to_string()],
             declared_extent: None,
@@ -2234,7 +2234,7 @@ mod pack_blocklist_ledger_tests {
 
         let corrupt = crate::post_download_gate::ImportedFileRejection {
             message: "container could not be read".to_string(),
-            recycle_reason: "probe_failed",
+            recycle_reason: crate::post_download_gate::ImportGateReason::InvalidFile.into(),
             skip_reason: Some(scryer_domain::ImportSkipReason::PolicyMismatch),
             blocking_rule_codes: Vec::new(),
             declared_extent: None,

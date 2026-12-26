@@ -62,7 +62,7 @@ pub fn value_field(value: TitleCatalogValueFieldValue) -> TitleCatalogValueField
 
 fn date_invalid(message: &str) -> AppError {
     AppError::validation_refused(
-        refusal::INTERFACE_FILTER_DATE_INVALID,
+        refusal::InterfaceReason::FilterDateInvalid,
         format!("title catalog date condition {message}"),
     )
 }
@@ -136,7 +136,7 @@ fn date_condition(
 
 fn text_condition(
     input: TitleCatalogTextConditionInput,
-    blank: &'static str,
+    blank: refusal::InterfaceReason,
 ) -> Result<TitleCatalogTextCondition, AppError> {
     let value = text_value(&input.value, blank)?;
     let (operator, negate) = text_operator(input.operator);
@@ -206,7 +206,7 @@ fn monitored_shares(
 /// empty keeps every title, so it is dropped.
 fn value_conditions(
     inputs: Vec<TitleCatalogValueConditionInput>,
-    blank: &'static str,
+    blank: refusal::InterfaceReason,
 ) -> Result<Vec<TitleCatalogValueCondition>, AppError> {
     let mut conditions = Vec::with_capacity(inputs.len());
     for input in inputs {
@@ -229,7 +229,7 @@ fn value_conditions(
 pub fn conditions_from_input(
     filter: &mut TitleCatalogFilterInput,
     exclude_user_tags: Vec<String>,
-    blank: &'static str,
+    blank: refusal::InterfaceReason,
 ) -> Result<TitleCatalogConditions, AppError> {
     let ratings = filter.ratings.take().unwrap_or_default();
     check_count("ratings", &ratings, MAX_CONDITIONS_PER_KIND)?;
@@ -294,7 +294,7 @@ pub fn conditions_from_input(
 pub fn title_catalog_tag_filter_keys(
     field_name: &str,
     keys: Option<Vec<String>>,
-    blank: &'static str,
+    blank: refusal::InterfaceReason,
 ) -> Result<Vec<String>, AppError> {
     let keys = keys.unwrap_or_default();
     if keys.iter().any(|key| key.trim().is_empty()) {
@@ -318,7 +318,7 @@ pub fn title_catalog_user_tags(tags: Option<Vec<String>>) -> Result<Vec<String>,
     }
     scryer_application::normalize_user_title_tags(&tags).map_err(|error| {
         AppError::validation_refused(
-            refusal::INTERFACE_CATALOG_TAG_FILTER_INVALID,
+            refusal::InterfaceReason::CatalogTagFilterInvalid,
             format!("title catalog tags entries are invalid: {error}"),
         )
     })
@@ -328,7 +328,7 @@ pub fn title_catalog_user_tags(tags: Option<Vec<String>>) -> Result<Vec<String>,
 /// is refused with `blank`, the reason code of the page the filter is on.
 pub fn title_catalog_filter_from_input(
     filter: Option<TitleCatalogFilterInput>,
-    blank: &'static str,
+    blank: refusal::InterfaceReason,
 ) -> Result<TitleCatalogFilter, AppError> {
     let Some(mut filter) = filter else {
         return Ok(TitleCatalogFilter::default());
@@ -337,14 +337,14 @@ pub fn title_catalog_filter_from_input(
         && minimum_year > maximum_year
     {
         return Err(AppError::validation_refused(
-            refusal::INTERFACE_CATALOG_YEARS_INVALID,
+            refusal::InterfaceReason::CatalogYearsInvalid,
             "title catalog minimumYear must not exceed maximumYear".to_owned(),
         ));
     }
     let minimum_rating = filter.minimum_rating;
     if minimum_rating.is_some_and(|rating| !rating.is_finite() || !(0.0..=10.0).contains(&rating)) {
         return Err(AppError::validation_refused(
-            refusal::INTERFACE_CATALOG_RATING_INVALID,
+            refusal::InterfaceReason::CatalogRatingInvalid,
             "title catalog minimumRating must be a finite value between 0 and 10".to_owned(),
         ));
     }
@@ -416,14 +416,14 @@ pub fn normalize_catalog_filter_values(values: impl IntoIterator<Item = String>)
 }
 
 /// The calendar filter a client sent, checked and normalized. Blank entries
-/// are refused with [`refusal::INTERFACE_FILTER_BLANK`].
+/// are refused with [`refusal::InterfaceReason::FilterBlank`].
 pub fn calendar_filter_from_input(
     filter: Option<CalendarFilterInput>,
 ) -> Result<CalendarFilter, AppError> {
     let Some(filter) = filter else {
         return Ok(CalendarFilter::default());
     };
-    let blank = refusal::INTERFACE_FILTER_BLANK;
+    let blank = refusal::InterfaceReason::FilterBlank;
     let kinds = calendar_entry_kinds(filter.kinds.unwrap_or_default());
     let exclude_kinds = calendar_entry_kinds(filter.exclude_kinds.unwrap_or_default());
     let texts = filter.episode_title.unwrap_or_default();
@@ -584,7 +584,7 @@ mod tests {
         .unwrap_err();
         assert_eq!(
             error.validation_reason(),
-            Some(refusal::INTERFACE_FILTER_BLANK)
+            Some(refusal::InterfaceReason::FilterBlank.code())
         );
     }
 
@@ -680,7 +680,7 @@ mod tests {
             .expect("an unreadable event time is refused");
             assert_eq!(
                 error.validation_reason(),
-                Some(refusal::INTERFACE_FILTER_DATE_INVALID)
+                Some(refusal::InterfaceReason::FilterDateInvalid.code())
             );
         }
     }
@@ -737,7 +737,7 @@ mod tests {
         .expect_err("an unknown source is refused");
         assert_eq!(
             reason(unknown),
-            Some(refusal::INTERFACE_FILTER_RATING_SOURCE_UNKNOWN)
+            Some(refusal::InterfaceReason::FilterRatingSourceUnknown.code())
         );
         let over_scale = rating_condition(rating(
             "imdb",
@@ -747,13 +747,13 @@ mod tests {
         .expect_err("a value past the scale is refused");
         assert_eq!(
             reason(over_scale),
-            Some(refusal::INTERFACE_FILTER_CONDITION_RANGE_INVALID)
+            Some(refusal::InterfaceReason::FilterConditionRangeInvalid.code())
         );
         let mut inverted = rating("imdb", TitleCatalogNumberOperatorValue::Between, 8.0);
         inverted.maximum = Some(6.0);
         assert_eq!(
             reason(rating_condition(inverted).expect_err("an inverted range is refused")),
-            Some(refusal::INTERFACE_FILTER_CONDITION_RANGE_INVALID)
+            Some(refusal::InterfaceReason::FilterConditionRangeInvalid.code())
         );
     }
 
@@ -764,24 +764,24 @@ mod tests {
             .collect();
         assert_eq!(
             reason(
-                bounded_values("values", many, refusal::INTERFACE_CATALOG_FILTER_BLANK)
+                bounded_values("values", many, refusal::InterfaceReason::CatalogFilterBlank)
                     .expect_err("too many values")
             ),
-            Some(refusal::INTERFACE_FILTER_CONDITIONS_TOO_MANY)
+            Some(refusal::InterfaceReason::FilterConditionsTooMany.code())
         );
         let long = vec!["x".repeat(MAX_VALUE_CHARS + 1)];
         assert_eq!(
             reason(
-                bounded_values("values", long, refusal::INTERFACE_CATALOG_FILTER_BLANK)
+                bounded_values("values", long, refusal::InterfaceReason::CatalogFilterBlank)
                     .expect_err("too long")
             ),
-            Some(refusal::INTERFACE_FILTER_CONDITION_VALUE_TOO_LONG)
+            Some(refusal::InterfaceReason::FilterConditionValueTooLong.code())
         );
         assert_eq!(
             bounded_values(
                 "values",
                 vec![" eng ".into(), "eng".into()],
-                refusal::INTERFACE_CATALOG_FILTER_BLANK
+                refusal::InterfaceReason::CatalogFilterBlank
             )
             .expect("dedupes"),
             vec!["eng".to_string()]
@@ -834,7 +834,7 @@ mod tests {
         ] {
             assert_eq!(
                 reason(date_condition(bad).expect_err("bad date input is refused")),
-                Some(refusal::INTERFACE_FILTER_DATE_INVALID)
+                Some(refusal::InterfaceReason::FilterDateInvalid.code())
             );
         }
     }
@@ -847,7 +847,7 @@ mod tests {
                     utc_offset_minutes,
                     ..Default::default()
                 }),
-                refusal::INTERFACE_FILTER_BLANK,
+                refusal::InterfaceReason::FilterBlank,
             )
         };
         for (sent, kept) in [(None, 0), (Some(-420), -420), (Some(1439), 1439)] {
@@ -861,7 +861,7 @@ mod tests {
         for sent in [1440, -1440] {
             assert_eq!(
                 reason(offset(Some(sent)).expect_err("refused")),
-                Some(refusal::INTERFACE_FILTER_DATE_INVALID),
+                Some(refusal::InterfaceReason::FilterDateInvalid.code()),
                 "{sent}"
             );
         }
@@ -875,7 +875,7 @@ mod tests {
                 operator: TitleCatalogTextOperatorValue::DoesNotEndWith,
                 value: " GRP ".to_string(),
             },
-            refusal::INTERFACE_CATALOG_FILTER_BLANK,
+            refusal::InterfaceReason::CatalogFilterBlank,
         )
         .expect("a text condition maps");
         assert_eq!(condition.operator, TitleCatalogTextOperator::EndsWith);

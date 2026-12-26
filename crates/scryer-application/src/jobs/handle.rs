@@ -528,7 +528,7 @@ impl JobRunHandle {
                 summary_json,
             } => {
                 record.activity.outcome_reason =
-                    Some(crate::error_reasons::jobs::RUN_CANCELLED.to_string());
+                    Some(crate::JobsReason::RunCancelled.code().to_string());
                 app.finish_job_run(
                     record,
                     event_actor,
@@ -600,7 +600,7 @@ impl Drop for JobRunHandle {
             }
             let result = if cancelled {
                 record.activity.outcome_reason =
-                    Some(crate::error_reasons::jobs::RUN_CANCELLED.to_string());
+                    Some(crate::JobsReason::RunCancelled.code().to_string());
                 app.finish_job_run(
                     record.clone(),
                     event_actor,
@@ -612,7 +612,7 @@ impl Drop for JobRunHandle {
                 .await
             } else {
                 record.activity.outcome_reason =
-                    Some(crate::error_reasons::jobs::RUN_ABANDONED.to_string());
+                    Some(crate::JobsReason::RunAbandoned.code().to_string());
                 app.fail_job_run(
                     record.clone(),
                     event_actor,

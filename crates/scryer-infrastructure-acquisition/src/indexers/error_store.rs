@@ -358,13 +358,13 @@ fn encode_cursor(summary: &IndexerErrorSummary) -> String {
 fn decode_cursor(cursor: &str) -> AppResult<IndexerErrorCursor> {
     let decoded = BASE64.decode_to_vec(cursor).map_err(|_| {
         AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_INDEXER_ERROR_CURSOR_INVALID,
+            crate::error_reasons::IndexerReason::ErrorCursorInvalid,
             "invalid indexer error cursor".to_string(),
         )
     })?;
     let decoded = String::from_utf8(decoded).map_err(|_| {
         AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_INDEXER_ERROR_CURSOR_INVALID,
+            crate::error_reasons::IndexerReason::ErrorCursorInvalid,
             "invalid indexer error cursor".to_string(),
         )
     })?;
@@ -373,14 +373,14 @@ fn decode_cursor(cursor: &str) -> AppResult<IndexerErrorCursor> {
         .filter(|(_, id)| !id.is_empty())
         .ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_INDEXER_ERROR_CURSOR_INVALID,
+                crate::error_reasons::IndexerReason::ErrorCursorInvalid,
                 "invalid indexer error cursor".to_string(),
             )
         })?;
     let occurred_at = DateTime::parse_from_rfc3339(occurred_at)
         .map_err(|_| {
             AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_INDEXER_ERROR_CURSOR_INVALID,
+                crate::error_reasons::IndexerReason::ErrorCursorInvalid,
                 "invalid indexer error cursor".to_string(),
             )
         })?

@@ -194,15 +194,36 @@ pub struct DestinationCooldownSnapshotEntry {
     pub available_in: Duration,
 }
 
-/// Cooldown reason: Prowlarr refused because it has disabled the indexer itself.
-pub const INDEXER_PROWLARR_DISABLED: &str = "INDEXER_PROWLARR_DISABLED";
+/// Why a destination refused, for the refusals whose words are known.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DestinationCooldownReason {
+    /// Prowlarr refused because it has disabled the indexer itself.
+    ProwlarrDisabled,
+}
+
+impl DestinationCooldownReason {
+    /// The stable code kept beside the cooldown.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::ProwlarrDisabled => "INDEXER_PROWLARR_DISABLED",
+        }
+    }
+
+    /// The reason a stored code names; `None` for one this build does not know.
+    pub fn parse(code: &str) -> Option<Self> {
+        match code {
+            "INDEXER_PROWLARR_DISABLED" => Some(Self::ProwlarrDisabled),
+            _ => None,
+        }
+    }
+}
 
 /// The one place Prowlarr's wording is read. Its query and grab limits answer
 /// 429 too, with other words, and get no reason.
-pub fn prowlarr_refusal_reason(refusal: &str) -> Option<&'static str> {
+pub fn prowlarr_refusal_reason(refusal: &str) -> Option<DestinationCooldownReason> {
     refusal
         .contains("Indexer is disabled till")
-        .then_some(INDEXER_PROWLARR_DISABLED)
+        .then_some(DestinationCooldownReason::ProwlarrDisabled)
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -214,7 +235,8 @@ pub struct PersistedDestinationCooldown {
     pub status_code: Option<u16>,
     pub message: Option<String>,
     /// Why the destination refused, as a stable code such as
-    /// [`INDEXER_PROWLARR_DISABLED`]; `None` for a wait with no known reason.
+    /// [`DestinationCooldownReason::ProwlarrDisabled`]'s, kept as it was
+    /// stored; `None` for a wait with no known reason.
     pub reason_code: Option<String>,
     pub observed_at: DateTime<Utc>,
 }
@@ -971,7 +993,7 @@ impl RateLimitRegistry {
         &self,
         destination: &DestinationKey,
         status_code: u16,
-        reason: Option<&str>,
+        reason: Option<DestinationCooldownReason>,
     ) {
         let mut metadata = self
             .state
@@ -982,7 +1004,7 @@ impl RateLimitRegistry {
             return;
         };
         cooldown.status_code = Some(status_code);
-        cooldown.reason_code = reason.map(str::to_string);
+        cooldown.reason_code = reason.map(|reason| reason.code().to_string());
         // A later refusal can keep a longer deadline; it is still newer.
         cooldown.observed_at = Utc::now();
         self.state
@@ -1012,14 +1034,14 @@ impl RateLimitRegistry {
     /// can skip all other work while nothing waits for that reason.
     pub fn destinations_with_cooldown_reason(
         &self,
-        reason: &str,
+        reason: DestinationCooldownReason,
     ) -> Vec<(DestinationKey, DateTime<Utc>)> {
         self.state
             .destination_cooldowns
             .lock()
             .expect("destination cooldown metadata lock poisoned")
             .iter()
-            .filter(|(_, cooldown)| cooldown.reason_code.as_deref() == Some(reason))
+            .filter(|(_, cooldown)| cooldown.reason_code.as_deref() == Some(reason.code()))
             .map(|(destination, cooldown)| (destination.clone(), cooldown.observed_at))
             .collect()
     }
@@ -1127,7 +1149,7 @@ impl RateLimitRegistry {
         destination: &DestinationKey,
         delay: Duration,
         source: RetryAfterSource,
-        reason: Option<&str>,
+        reason: Option<DestinationCooldownReason>,
     ) -> (Duration, RetryAfterSource) {
         self.record_destination_cooldown_inner(destination, delay, source, Some(reason))
     }
@@ -1233,7 +1255,7 @@ impl RateLimitRegistry {
         delay: Duration,
         source: RetryAfterSource,
         // `Some` for a refusal that was read, with its reason if it had one.
-        refusal: Option<Option<&str>>,
+        refusal: Option<Option<DestinationCooldownReason>>,
     ) -> (Duration, RetryAfterSource) {
         let now_instant = Instant::now();
         let observed_at = Utc::now();
@@ -1297,8 +1319,9 @@ impl RateLimitRegistry {
             if let Some(reason) = refusal {
                 status_code = Some(StatusCode::TOO_MANY_REQUESTS.as_u16());
                 reason_code = reason
-                    .filter(|reason| {
-                        existing_deadline.is_none() || reason_code.as_deref() == Some(*reason)
+                    .map(DestinationCooldownReason::code)
+                    .filter(|code| {
+                        existing_deadline.is_none() || reason_code.as_deref() == Some(*code)
                     })
                     .map(str::to_string);
             } else if let Some(existing) = existing_deadline {
@@ -6976,7 +6999,7 @@ mod tests {
 /// counts: one that is not the "disabled" refusal drops an earlier reason, so
 /// a query or grab limit is never lifted with it.
 #[derive(Debug, Default)]
-pub struct ProwlarrRefusal(Mutex<Option<&'static str>>);
+pub struct ProwlarrRefusal(Mutex<Option<DestinationCooldownReason>>);
 
 impl ProwlarrRefusal {
     /// Far above the size of Prowlarr's error answers.
@@ -7001,12 +7024,12 @@ impl ProwlarrRefusal {
     }
 
     /// Notes the reason of a 429 whose body the caller already read.
-    pub fn note(&self, reason: Option<&'static str>) {
+    pub fn note(&self, reason: Option<DestinationCooldownReason>) {
         *self.0.lock().expect("Prowlarr refusal lock poisoned") = reason;
     }
 
     /// What the last noted 429 said.
-    pub fn reason(&self) -> Option<&'static str> {
+    pub fn reason(&self) -> Option<DestinationCooldownReason> {
         *self.0.lock().expect("Prowlarr refusal lock poisoned")
     }
 }
@@ -7016,13 +7039,14 @@ mod destination_cooldown_reason_tests {
     use super::*;
 
     const HOUR: Duration = Duration::from_secs(3600);
-    const DISABLED: Option<&str> = Some(INDEXER_PROWLARR_DISABLED);
+    const DISABLED: Option<DestinationCooldownReason> =
+        Some(DestinationCooldownReason::ProwlarrDisabled);
 
     async fn refuse(
         registry: &RateLimitRegistry,
         destination: &DestinationKey,
         wait: Duration,
-        reason: Option<&str>,
+        reason: Option<DestinationCooldownReason>,
     ) {
         registry
             .record_destination_refusal(destination, wait, RetryAfterSource::Seconds, reason)
@@ -7064,7 +7088,7 @@ mod destination_cooldown_reason_tests {
         assert_eq!(registry.destination_cooldown_reason(&destination), None);
         assert!(
             registry
-                .destinations_with_cooldown_reason(INDEXER_PROWLARR_DISABLED)
+                .destinations_with_cooldown_reason(DestinationCooldownReason::ProwlarrDisabled)
                 .is_empty()
         );
         assert!(registry.active_destination_cooldown(&destination).is_some());
@@ -7095,7 +7119,7 @@ mod destination_cooldown_reason_tests {
         let destination = DestinationKey::from("reason:1");
         let hour = Duration::from_secs(3600);
 
-        let reason = Some(INDEXER_PROWLARR_DISABLED);
+        let reason = Some(DestinationCooldownReason::ProwlarrDisabled);
         let kept = |registry: &RateLimitRegistry| {
             registry
                 .destination_cooldown_reason(&destination)
@@ -7121,7 +7145,10 @@ mod destination_cooldown_reason_tests {
         let persisted = registry.drain_dirty_destination_cooldowns();
         assert_eq!(persisted.len(), 1);
         assert_eq!(persisted[0].status_code, Some(429));
-        assert_eq!(persisted[0].reason_code.as_deref(), reason);
+        assert_eq!(
+            persisted[0].reason_code.as_deref(),
+            Some("INDEXER_PROWLARR_DISABLED")
+        );
 
         registry.clear_destination_cooldown(&destination);
         assert_eq!(registry.active_destination_cooldown(&destination), None);
@@ -7130,10 +7157,21 @@ mod destination_cooldown_reason_tests {
     }
 
     #[test]
+    fn the_stored_code_is_unchanged_and_an_unknown_one_is_no_reason() {
+        let reason = DestinationCooldownReason::ProwlarrDisabled;
+        assert_eq!(reason.code(), "INDEXER_PROWLARR_DISABLED");
+        assert_eq!(
+            DestinationCooldownReason::parse(reason.code()),
+            Some(reason)
+        );
+        assert_eq!(DestinationCooldownReason::parse("INDEXER_OTHER"), None);
+    }
+
+    #[test]
     fn only_a_disabled_indexer_refusal_gets_a_reason() {
         assert_eq!(
             prowlarr_refusal_reason("Indexer is disabled till 1/1/2099 due to recent failures."),
-            Some(INDEXER_PROWLARR_DISABLED)
+            Some(DestinationCooldownReason::ProwlarrDisabled)
         );
         for other in [
             "User configurable Indexer Query Limit of 10 in last 24 hour(s) reached.",

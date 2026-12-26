@@ -43,7 +43,7 @@ pub fn tunnel_error_reason(error: &TunnelError) -> refusal::SshHostReason {
 
 /// A [`TunnelError`] as a coded refusal.
 pub fn tunnel_error(error: &TunnelError) -> AppError {
-    AppError::validation_refused(tunnel_error_reason(error).code(), error.to_string())
+    AppError::validation_refused(tunnel_error_reason(error), error.to_string())
 }
 
 /// A session to the host, through the proxy configuration it names. Refuses
@@ -59,25 +59,25 @@ pub async fn ssh_session(
         .await?
         .ok_or_else(|| {
             AppError::validation_refused(
-                refusal::SshHostReason::ProxyNotFound.code(),
+                refusal::SshHostReason::ProxyNotFound,
                 "The SSH tunnel proxy this host is reached through no longer exists.",
             )
         })?;
     if proxy.provider_type != scryer_domain::ProxyProviderType::SshTunnel {
         return Err(AppError::validation_refused(
-            refusal::SshHostReason::ProxyNotSshTunnel.code(),
+            refusal::SshHostReason::ProxyNotSshTunnel,
             "An SSH transcode host is reached through an SSH tunnel proxy.",
         ));
     }
     if !proxy.is_enabled {
         return Err(AppError::validation_refused(
-            refusal::SshHostReason::ProxyDisabled.code(),
+            refusal::SshHostReason::ProxyDisabled,
             "The SSH tunnel proxy this host is reached through is turned off.",
         ));
     }
     let provider = crate::tunnel_proxy::ssh_command_provider(&proxy).map_err(|detail| {
         AppError::validation_refused(
-            refusal::SshHostReason::ProxyUnusable.code(),
+            refusal::SshHostReason::ProxyUnusable,
             format!("The SSH tunnel proxy cannot be used to reach this host: {detail}"),
         )
     })?;

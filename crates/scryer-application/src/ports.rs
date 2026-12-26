@@ -10401,7 +10401,7 @@ pub trait LibraryScanUnmatchedItemRepository: Send + Sync {
             }
         }
         Err(AppError::validation_refused(
-            crate::location::conflicts::refusal::SELECTION_INVALID,
+            crate::location::conflicts::refusal::LocationConflictRefusal::SelectionInvalid,
             "The pending-import catalog exceeds the safe discovery bound",
         ))
     }
@@ -17994,7 +17994,7 @@ pub trait BuiltinDownloadClientConnectionTester: Send + Sync {
         _access: crate::weaver_link::WeaverLinkAccess,
     ) -> AppResult<()> {
         Err(AppError::validation_refused(
-            crate::error_reasons::plugins::TEST_CONNECTION_UNSUPPORTED,
+            crate::PluginReason::TestConnectionUnsupported,
             "test connection is not supported for a linked Weaver",
         ))
     }
@@ -19299,18 +19299,21 @@ impl std::fmt::Debug for ProviderPlayedItem {
 
 /// Why a watch-history read did not produce a complete answer.
 ///
-/// `reason` is one of [`crate::media_server_signals::reasons`] and is what
+/// `reason` is what
 /// callers decide on; `message` is the credential-free sentence stored beside
 /// it for people.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("{message}")]
 pub struct SignalReadFailure {
-    pub reason: &'static str,
+    pub reason: crate::media_server_signals::reasons::WatchSyncReason,
     pub message: String,
 }
 
 impl SignalReadFailure {
-    pub fn new(reason: &'static str, message: impl Into<String>) -> Self {
+    pub fn new(
+        reason: crate::media_server_signals::reasons::WatchSyncReason,
+        message: impl Into<String>,
+    ) -> Self {
         Self {
             reason,
             message: message.into(),
@@ -19407,7 +19410,7 @@ pub trait MediaServerSignalReader: Send + Sync {
         _participants: &[String],
     ) -> Result<std::collections::BTreeMap<String, ProviderItemRecheck>, SignalReadFailure> {
         Err(SignalReadFailure::new(
-            crate::media_server_signals::reasons::SOURCE_UNAVAILABLE,
+            crate::media_server_signals::reasons::WatchSyncReason::SourceUnavailable,
             "this media server cannot re-check an item",
         ))
     }
@@ -19429,7 +19432,7 @@ pub trait MediaServerSignalReader: Send + Sync {
         _participants: &[String],
     ) -> Result<std::collections::BTreeMap<String, Vec<String>>, SignalReadFailure> {
         Err(SignalReadFailure::new(
-            crate::media_server_signals::reasons::SOURCE_UNAVAILABLE,
+            crate::media_server_signals::reasons::WatchSyncReason::SourceUnavailable,
             "this media server cannot re-check a favourite",
         ))
     }
@@ -19443,7 +19446,7 @@ pub trait MediaServerSignalReader: Send + Sync {
     /// audience would make "nobody watched this" a guess.
     async fn fetch_audience_plays(&self) -> Result<Vec<ProviderAudiencePlay>, SignalReadFailure> {
         Err(SignalReadFailure::new(
-            crate::media_server_signals::reasons::SOURCE_UNAVAILABLE,
+            crate::media_server_signals::reasons::WatchSyncReason::SourceUnavailable,
             "this media server cannot list plays for every account",
         ))
     }
@@ -19459,7 +19462,7 @@ pub trait MediaServerSignalReader: Send + Sync {
         &self,
     ) -> Result<Vec<ProviderAccountFavorites>, SignalReadFailure> {
         Err(SignalReadFailure::new(
-            crate::media_server_signals::reasons::SOURCE_UNAVAILABLE,
+            crate::media_server_signals::reasons::WatchSyncReason::SourceUnavailable,
             "this media server cannot list favourites for every account",
         ))
     }

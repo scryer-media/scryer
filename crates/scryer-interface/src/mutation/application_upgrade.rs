@@ -24,7 +24,7 @@ impl ApplicationUpgradeMutations {
             )
         {
             return Err(to_gql_error(AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_UPGRADE_INELIGIBLE,
+                scryer_interface_core::refusal::InterfaceReason::UpgradeIneligible,
                 format!(
                     "application upgrade is not eligible: {}",
                     assessment.reason.as_str()

@@ -97,7 +97,7 @@ impl AppUseCase {
         // The refusal says nothing of what was entered.
         let key = MakeMkvKey::take(key).ok_or_else(|| {
             AppError::validation_refused(
-                OpticalReason::MakemkvKeyInvalid.code(),
+                OpticalReason::MakemkvKeyInvalid,
                 "That is not a MakeMKV registration key.",
             )
         })?;

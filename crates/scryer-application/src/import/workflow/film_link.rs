@@ -631,19 +631,19 @@ pub(crate) fn linked_record(pair: &FilmPair) -> FilmFileLink {
 pub(crate) async fn mark_film_link_broken(
     app: &AppUseCase,
     record: &FilmFileLink,
-    code: impl crate::reason_codes::IntoReasonCode,
+    code: impl Into<crate::reason_codes::CarriedReason>,
 ) {
-    let code = code.into_reason_code();
+    let code = code.into();
     let broken = FilmFileLink {
         state: FilmFileLinkState::Broken,
-        reason: Some(code.to_string()),
+        reason: Some(code.code().to_string()),
         ..record.clone()
     };
     if let Err(error) = app.services.catalog.shows.set_film_file_link(&broken).await {
         tracing::warn!(error = %error, series_movie_link_id = %record.series_movie_link_id, "could not record the broken film link");
         return;
     }
-    if record.state == FilmFileLinkState::Linked || record.reason.as_deref() != Some(code) {
+    if record.state == FilmFileLinkState::Linked || record.reason.as_deref() != Some(code.code()) {
         record_film_link_change(
             app,
             crate::domain_events::DomainEventActor::system(),
@@ -656,20 +656,20 @@ pub(crate) async fn mark_film_link_broken(
 
 /// The reason code an error stands for when a pair stops following or a link
 /// is refused: the refusal's own code, or the code for the kind of failure.
-pub fn film_link_failure_code(error: &AppError) -> &'static str {
-    if let Some(code) = error.validation_reason() {
+pub fn film_link_failure_code(error: &AppError) -> crate::reason_codes::CarriedReason {
+    if let Some(code) = crate::reason_codes::CarriedReason::of_validation(error) {
         return code;
     }
     match error {
-        AppError::Validation(_) => crate::FilmLinkReason::PlacementFailed.code(),
+        AppError::Validation(_) => crate::FilmLinkReason::PlacementFailed.into(),
         AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. } => {
-            crate::FilmLinkReason::PermissionDenied.code()
+            crate::FilmLinkReason::PermissionDenied.into()
         }
         AppError::NotFound(_) | AppError::NotFoundReason { .. } => {
-            crate::FilmLinkReason::NotFound.code()
+            crate::FilmLinkReason::NotFound.into()
         }
-        AppError::LocationOperationBusy(_) => crate::FilmLinkReason::OtherTitleBusy.code(),
-        _ => crate::FilmLinkReason::UnexpectedFailure.code(),
+        AppError::LocationOperationBusy(_) => crate::FilmLinkReason::OtherTitleBusy.into(),
+        _ => crate::FilmLinkReason::UnexpectedFailure.into(),
     }
 }
 
@@ -689,7 +689,8 @@ pub(crate) async fn admit_follow_into(
     .await
     .map_err(|error| {
         let busy = matches!(error, AppError::LocationOperationBusy(_))
-            || error.validation_reason() == Some(crate::title_delete::IN_PROGRESS);
+            || crate::title_delete::TitleDeleteReason::of_validation(&error)
+                == Some(crate::title_delete::TitleDeleteReason::InProgress);
         if busy {
             AppError::validation_refused_with_facts(
                 crate::FilmLinkReason::OtherTitleBusy,
@@ -1518,7 +1519,7 @@ impl AppUseCase {
                 .or_else(|| linked.confirmed_fingerprint(&id))
                 .ok_or_else(|| {
                     AppError::validation_refused_with_facts(
-                        crate::title_delete::CONFIRMATION_REQUIRED,
+                        crate::title_delete::TitleDeleteReason::ConfirmationRequired,
                         "the other title's film file preview must be confirmed before removing both names",
                         other_title_fact(&id),
                     )
@@ -1531,7 +1532,7 @@ impl AppUseCase {
                 != Some(fingerprint.as_str())
             {
                 return Err(AppError::validation_refused_with_facts(
-                    crate::title_delete::PREVIEW_STALE,
+                    crate::title_delete::TitleDeleteReason::PreviewStale,
                     "the other title's film file preview changed; preview the delete again",
                     other_title_fact(&id),
                 ));
@@ -1695,7 +1696,7 @@ impl AppUseCase {
         })?;
         let preview_fingerprint = linked.confirmed_fingerprint(&other.id).ok_or_else(|| {
             AppError::validation_refused_with_facts(
-                crate::title_delete::CONFIRMATION_REQUIRED,
+                crate::title_delete::TitleDeleteReason::ConfirmationRequired,
                 "the other file's delete preview must be confirmed before removing both names",
                 other_title_fact(&other_title.id),
             )
@@ -1709,7 +1710,7 @@ impl AppUseCase {
             .map(|preview| preview.fingerprint);
         if current.as_deref() != Some(preview_fingerprint.as_str()) {
             return Err(AppError::validation_refused_with_facts(
-                crate::delete_refusal::PREVIEW_STALE,
+                crate::delete_refusal::DeleteRefusal::PreviewStale,
                 "the other file's delete preview changed; preview the delete again",
                 other_title_fact(&other_title.id),
             ));
@@ -2246,9 +2247,9 @@ impl AppUseCase {
 
 /// A change to a pair the two titles' history records.
 #[derive(Clone, Copy, Debug)]
-pub(crate) enum FilmLinkChange<'a> {
+pub(crate) enum FilmLinkChange {
     Linked,
-    Broken(&'a str),
+    Broken(crate::reason_codes::CarriedReason),
     Cleared,
 }
 
@@ -2258,7 +2259,7 @@ pub(crate) async fn record_film_link_change(
     app: &AppUseCase,
     actor: crate::domain_events::DomainEventActor,
     records: &[FilmFileLink],
-    change: FilmLinkChange<'_>,
+    change: FilmLinkChange,
 ) {
     if records.is_empty() {
         return;
@@ -2302,7 +2303,7 @@ pub(crate) async fn record_film_link_change(
                     .map(|other| other.name.clone())
                     .unwrap_or_default(),
                 reason: match change {
-                    FilmLinkChange::Broken(code) => Some(code.to_string()),
+                    FilmLinkChange::Broken(code) => Some(code.code().to_string()),
                     _ => None,
                 },
             };

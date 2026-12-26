@@ -471,7 +471,7 @@ impl HttpStateStore {
             .await
             .map_err(|error| {
                 AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_DOWNLOAD_DIRECTORY_NOT_WRITABLE,
+                    crate::error_reasons::HttpDownloadReason::DirectoryNotWritable,
                     format!(
                         "the download directory is not writable ({}): {}",
                         parent.display(),
@@ -488,7 +488,7 @@ impl HttpStateStore {
                     .map(|_| ())
                     .map_err(|error| {
                         AppError::validation_refused(
-                            crate::error_reasons::ACQUISITION_HTTP_QUEUE_NOT_WRITABLE,
+                            crate::error_reasons::HttpDownloadReason::QueueNotWritable,
                             format!(
                                 "the HTTP downloader's queue at {} is not writable: {}",
                                 self.path.display(),
@@ -506,7 +506,7 @@ impl HttpStateStore {
             }
             PathReading::Unreachable { .. } | PathReading::NotObserved => {
                 Err(AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_HTTP_QUEUE_UNREADABLE,
+                    crate::error_reasons::HttpDownloadReason::QueueUnreadable,
                     format!(
                         "the HTTP downloader's queue at {} cannot be inspected: it could not be read",
                         self.path.display()

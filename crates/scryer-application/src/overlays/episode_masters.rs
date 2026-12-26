@@ -1823,7 +1823,7 @@ async fn fetch_one(
             EpisodeMasterOutcome::Failed {
                 reason: error
                     .reason()
-                    .unwrap_or(super::reasons::EPISODE_STILL_FETCH_FAILED)
+                    .unwrap_or(super::reasons::OverlayReason::EpisodeStillFetchFailed.code())
                     .to_string(),
                 retry_after: master_retry_after(
                     Utc::now(),

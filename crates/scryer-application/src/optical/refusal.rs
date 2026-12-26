@@ -1046,3 +1046,13 @@ mod tests {
         );
     }
 }
+
+impl crate::reason_codes::ReasonCode for scryer_domain::OpticalEjectCode {
+    fn code(self) -> &'static str {
+        self.as_str()
+    }
+
+    fn parse(code: &str) -> Option<Self> {
+        Self::parse(code)
+    }
+}

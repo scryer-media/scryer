@@ -578,8 +578,8 @@ fn the_folders_read_stop_at_the_imports_limit() {
 
 fn review_code(rejection: &crate::post_download_gate::ImportedFileRejection) -> &str {
     assert_eq!(
-        rejection.recycle_reason,
-        crate::post_download_gate::DISC_REVIEW_REQUIRED_CODE
+        rejection.recycle_reason.code(),
+        crate::post_download_gate::ImportGateReason::DiscReviewRequired.code()
     );
     assert!(rejection.requires_review());
     rejection.blocking_rule_codes[0].as_str()
@@ -695,7 +695,7 @@ async fn a_pick_on_a_blu_ray_folder_must_name_one_of_its_titles() {
         .expect_err("no such title");
     assert_eq!(
         review_code(&rejection),
-        crate::error_reasons::media::REQUESTED_DISC_TITLE_DOES_NOT_EXIST
+        crate::error_reasons::disc::DiscImportReason::RequestedTitleMissing.code()
     );
 
     // A folder the reader finds no disc in cannot confirm any title.

@@ -1327,7 +1327,6 @@ async fn a_missing_hash_is_read_on_demand_and_stored_on_its_row() {
 
 mod network_share {
     use super::*;
-    use crate::error_reasons::fs_safety as reasons;
     use crate::location::backfill::FullHashBackfillStopReason;
     use scryer_disk::test_support::{CallRefusal, ConnectRefusal, ShareCall, TestShare};
 
@@ -1410,11 +1409,11 @@ mod network_share {
         for (refusal, reason) in [
             (
                 ConnectRefusal::HostUnreachable,
-                reasons::NETWORK_SHARE_UNREACHABLE,
+                crate::FsSafetyReason::NetworkShareUnreachable.code(),
             ),
             (
                 ConnectRefusal::SignInRefused,
-                reasons::NETWORK_SHARE_ACCESS_DENIED,
+                crate::FsSafetyReason::NetworkShareAccessDenied.code(),
             ),
         ] {
             let share = TestShare::mount();
@@ -1466,7 +1465,7 @@ mod network_share {
                 .reason_code
                 .as_ref()
                 .map(|reason| reason.code()),
-            Some(reasons::NETWORK_SHARE_NOT_CONNECTED)
+            Some(crate::FsSafetyReason::NetworkShareNotConnected.code())
         );
         assert!(hashed_ids(&media_files).await.is_empty());
     }
@@ -1497,7 +1496,7 @@ mod network_share {
                 .reason_code
                 .as_ref()
                 .map(|reason| reason.code()),
-            Some(reasons::NETWORK_SHARE_ACCESS_DENIED)
+            Some(crate::FsSafetyReason::NetworkShareAccessDenied.code())
         );
         assert_eq!(hashed_ids(&media_files).await, vec!["file-001"]);
     }

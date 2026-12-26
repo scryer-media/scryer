@@ -156,7 +156,7 @@ fn request_failed(action: &str, error: reqwest::Error) -> AppError {
 fn bad_status(action: &str, status: StatusCode) -> AppError {
     if status == StatusCode::UNSUPPORTED_MEDIA_TYPE {
         return AppError::validation_refused(
-            reasons::PUSH_FORMAT_UNSUPPORTED,
+            reasons::OverlayReason::PushFormatUnsupported,
             format!("Plex does not take this image format for a {action}"),
         );
     }
@@ -1292,7 +1292,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             error.validation_reason(),
-            Some(reasons::PUSH_FORMAT_UNSUPPORTED)
+            Some(reasons::OverlayReason::PushFormatUnsupported.code())
         );
     }
 
@@ -1484,7 +1484,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             error.validation_reason(),
-            Some(reasons::PUSH_FORMAT_UNSUPPORTED)
+            Some(reasons::OverlayReason::PushFormatUnsupported.code())
         );
     }
 

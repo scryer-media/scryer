@@ -178,7 +178,17 @@ impl OidcRepository for NullOidcRepository {
     }
 }
 
+impl crate::reason_codes::ReasonCode for scryer_media_auth::Reason {
+    fn code(self) -> &'static str {
+        self.code()
+    }
+
+    fn parse(code: &str) -> Option<Self> {
+        Self::from_code(code)
+    }
+}
+
 /// A refusal from the protocol layer, with its reason.
 pub(crate) fn protocol_refusal(error: &scryer_media_auth::Error) -> AppError {
-    AppError::validation_refused(error.reason().code(), error.to_string())
+    AppError::validation_refused(error.reason(), error.to_string())
 }

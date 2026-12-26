@@ -114,7 +114,10 @@ fn relay_failure(message: String) -> AppError {
 /// A disk failure relayed in its own words, with the reason code the disk
 /// gave it.
 fn relay_disk_failure(error: &crate::disk::DiskError) -> AppError {
-    AppError::validation_refused(error.reason(), error.to_string())
+    AppError::validation_refused(
+        crate::reason_codes::CarriedReason::of_disk(error),
+        error.to_string(),
+    )
 }
 
 /// A folder that could not be listed: on a share the typed refusal, on a
@@ -130,9 +133,8 @@ fn relay_listing_failure(directory: &Path, error: crate::disk::DiskError) -> App
 /// the reason code the reading carries: why it could not be taken, when the
 /// disk said, else what it lacks.
 fn unreadable(reading: PathReading) -> AppError {
-    match reading
-        .unreachable_cause()
-        .or_else(|| reading.unknown_reason())
+    match crate::reason_codes::CarriedReason::of_unreachable(reading)
+        .or_else(|| crate::reason_codes::CarriedReason::of_reading(reading))
     {
         Some(reason) => AppError::validation_refused(reason, reading.describe_absence()),
         None => relay_failure(reading.absence().to_owned()),

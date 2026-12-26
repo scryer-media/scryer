@@ -380,7 +380,7 @@ impl<'a> OwnerVisit<'a> {
         cache.fallbacks += 1;
         let overlaps = exact.overlaps(path).map_err(|error| {
             AppError::validation_refused(
-                crate::error_reasons::folder_ownership::CANNOT_COMPARE_FOLDER_FOLDER_OWNED_TITLE,
+                crate::error_reasons::folder_ownership::FolderOwnershipReason::CannotCompareFolderFolderOwnedTitle,
                 format!(
                     "cannot compare folder {candidate} with folder {path} owned by title {id}: {error}"
                 ),
@@ -395,7 +395,7 @@ impl<'a> OwnerVisit<'a> {
         );
         if overlaps && !spans_root {
             return Err(AppError::validation_refused(
-                crate::error_reasons::folder_ownership::FOLDER_OVERLAPS_FOLDER_OWNED_TITLE,
+                crate::error_reasons::folder_ownership::FolderOwnershipReason::FolderOverlapsFolderOwnedTitle,
                 format!("folder {candidate} overlaps the folder owned by title {id}"),
             ));
         }
@@ -1453,7 +1453,7 @@ mod tests {
         ];
         let context = ScanOwnershipContext::new();
         let overlap = Err(Some(
-            crate::error_reasons::folder_ownership::FOLDER_OVERLAPS_FOLDER_OWNED_TITLE,
+            crate::error_reasons::folder_ownership::FolderOwnershipReason::FolderOverlapsFolderOwnedTitle.code(),
         ));
 
         let decisions = held_matches_fresh(&app, &context, &probe, &candidates).await;
@@ -1580,7 +1580,7 @@ mod tests {
         let parent = root.join("Emberfall");
         let nested = parent.join("Cinderwake");
         let overlap =
-            Some(crate::error_reasons::folder_ownership::FOLDER_OVERLAPS_FOLDER_OWNED_TITLE);
+            Some(crate::error_reasons::folder_ownership::FolderOwnershipReason::FolderOverlapsFolderOwnedTitle.code());
         let context = ScanOwnershipContext::new();
 
         // Two nested claims admitted back to back, before either writes.
@@ -2085,7 +2085,8 @@ mod tests {
         // A claim of a folder that cannot itself be read is refused before
         // any owner is compared.
         let unreadable_candidate = Err(Some(
-            crate::error_reasons::folder_ownership::CANNOT_INSPECT_TITLE_FOLDER,
+            crate::error_reasons::folder_ownership::FolderOwnershipReason::CannotInspectTitleFolder
+                .code(),
         ));
         let refused_unread = outcomes
             .iter()
@@ -2095,11 +2096,11 @@ mod tests {
         let compared = held.indexed_claims;
         assert_eq!(compared, (outcomes.len() - refused_unread) as u64 + 2);
         assert!(outcomes.iter().any(Result::is_ok));
-        let overlap = crate::error_reasons::folder_ownership::FOLDER_OVERLAPS_FOLDER_OWNED_TITLE;
+        let overlap = crate::error_reasons::folder_ownership::FolderOwnershipReason::FolderOverlapsFolderOwnedTitle.code();
         assert!(outcomes.contains(&Err(Some(overlap))));
         for unreadable_owner in [
-            crate::error_reasons::folder_ownership::CANNOT_INSPECT_FOLDER_OWNED_ANOTHER_TITLE,
-            crate::error_reasons::folder_ownership::CANNOT_COMPARE_FOLDER_FOLDER_OWNED_TITLE,
+            crate::error_reasons::folder_ownership::FolderOwnershipReason::CannotInspectFolderOwnedAnotherTitle.code(),
+            crate::error_reasons::folder_ownership::FolderOwnershipReason::CannotCompareFolderFolderOwnedTitle.code(),
         ] {
             assert!(!outcomes.contains(&Err(Some(unreadable_owner))));
         }

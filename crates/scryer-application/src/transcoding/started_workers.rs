@@ -149,14 +149,14 @@ impl StartedWorkerSeat {
 
 pub fn link_down() -> AppError {
     AppError::validation_refused(
-        refusal::StartedWorkerReason::LinkDown.code(),
+        refusal::StartedWorkerReason::LinkDown,
         "The transcode worker link is not running, so a started worker cannot be served.",
     )
 }
 
 pub fn revoked() -> AppError {
     AppError::validation_refused(
-        refusal::StartedWorkerReason::Revoked.code(),
+        refusal::StartedWorkerReason::Revoked,
         "This worker was revoked.",
     )
 }
@@ -250,7 +250,7 @@ impl AppUseCase {
         let workers = &self.services.config.transcode_workers;
         let Some(worker) = workers.get(executor_id).await? else {
             return Err(AppError::validation_refused(
-                refusal::StartedWorkerReason::NotFound.code(),
+                refusal::StartedWorkerReason::NotFound,
                 "There is no started worker to give a new key.",
             ));
         };
@@ -321,7 +321,7 @@ impl AppUseCase {
         let workers = &self.services.config.transcode_workers;
         match workers.get(executor_id).await? {
             None => Err(AppError::validation_refused(
-                refusal::StartedWorkerReason::NotFound.code(),
+                refusal::StartedWorkerReason::NotFound,
                 "There is no started worker to reset.",
             )),
             Some(worker) if worker.revoked_at.is_some() => Err(revoked()),

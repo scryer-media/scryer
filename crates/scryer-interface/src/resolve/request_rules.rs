@@ -20,11 +20,11 @@ pub(crate) fn request_preview_source(
         }),
         (None, Some(rego_source)) => Ok(RequestRulePreviewSource::Inline { rego_source }),
         (Some(_), Some(_)) => Err(to_gql_error(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_RULE_PREVIEW_TARGET_CONFLICT,
+            scryer_interface_core::refusal::InterfaceReason::RulePreviewTargetConflict,
             "preview accepts either 'ruleSetId' or 'regoSource', not both",
         ))),
         (None, None) => Err(to_gql_error(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_RULE_PREVIEW_TARGET_REQUIRED,
+            scryer_interface_core::refusal::InterfaceReason::RulePreviewTargetRequired,
             "preview requires either 'ruleSetId' or 'regoSource'",
         ))),
     }

@@ -1498,7 +1498,12 @@ mod tests {
         dynamic_fields: Option<crate::PluginDynamicConfigFields>,
         dynamic_calls: Arc<std::sync::Mutex<Vec<std::collections::BTreeMap<String, String>>>>,
         /// `Err` names the refusal reason the challenge fails with.
-        login_challenge: Option<Result<crate::IndexerLoginChallenge, &'static str>>,
+        login_challenge: Option<
+            Result<
+                crate::IndexerLoginChallenge,
+                crate::login_challenge_refusal::LoginChallengeRefusal,
+            >,
+        >,
     }
 
     impl RecordingIndexerClient {
@@ -1521,7 +1526,10 @@ mod tests {
 
         fn with_login_challenge(
             mut self,
-            challenge: Result<crate::IndexerLoginChallenge, &'static str>,
+            challenge: Result<
+                crate::IndexerLoginChallenge,
+                crate::login_challenge_refusal::LoginChallengeRefusal,
+            >,
         ) -> Self {
             self.login_challenge = Some(challenge);
             self
@@ -4044,15 +4052,14 @@ mod tests {
         );
         assert!(provider.seen_configs.lock().unwrap().is_empty());
 
-        let refusing =
-            Arc::new(RecordingPluginProvider::new(
-                "synthetic-engine",
-                [fields, vec![challenge_answer_field()]].concat(),
-                searchable_capabilities(),
-                Arc::new(RecordingIndexerClient::new(false).with_login_challenge(Err(
-                    crate::login_challenge_refusal::IMAGE_TYPE_UNSUPPORTED,
-                ))),
-            ));
+        let refusing = Arc::new(RecordingPluginProvider::new(
+            "synthetic-engine",
+            [fields, vec![challenge_answer_field()]].concat(),
+            searchable_capabilities(),
+            Arc::new(RecordingIndexerClient::new(false).with_login_challenge(Err(
+                crate::login_challenge_refusal::LoginChallengeRefusal::ImageTypeUnsupported,
+            ))),
+        ));
         let app = test_app(
             Arc::new(RecordingIndexerConfigRepo::new()),
             Some(refusing),
@@ -4064,7 +4071,9 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             error.validation_reason(),
-            Some(crate::login_challenge_refusal::IMAGE_TYPE_UNSUPPORTED)
+            Some(
+                crate::login_challenge_refusal::LoginChallengeRefusal::ImageTypeUnsupported.code()
+            )
         );
     }
 
@@ -4895,7 +4904,8 @@ mod tests {
             "unsupported",
             Some("Prowlarr 1.37.0.5076 is not supported; upgrade to 2.0.0 or newer"),
         );
-        provider.validate_result.reason = Some("ACQUISITION_PROWLARR_VERSION_UNSUPPORTED");
+        provider.validate_result.reason =
+            Some(crate::IntegrationReason::IndexerProviderUnavailable.into());
         let app = test_app(
             Arc::new(RecordingIndexerConfigRepo::new()),
             Some(Arc::new(provider)),
@@ -4915,7 +4925,7 @@ mod tests {
 
         assert_eq!(
             error.validation_reason(),
-            Some("ACQUISITION_PROWLARR_VERSION_UNSUPPORTED")
+            Some("INTEGRATION_INDEXER_PROVIDER_UNAVAILABLE")
         );
         assert_eq!(
             error.to_string(),

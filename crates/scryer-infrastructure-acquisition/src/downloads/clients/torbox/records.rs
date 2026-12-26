@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Utc};
 use scryer_application::disk::{Access, Disk, IfPresent, Parents, Replace, Staging};
+use scryer_application::reason_codes::CarriedReason;
 use scryer_application::{AppError, AppResult};
 use serde::{Deserialize, Serialize};
 
@@ -160,10 +161,15 @@ impl TorboxJobRecord {
             && self.private == Some(true)
     }
 
-    pub(crate) fn fail(&mut self, reason: &'static str, message: String, now: DateTime<Utc>) {
+    pub(crate) fn fail(
+        &mut self,
+        reason: impl Into<CarriedReason>,
+        message: String,
+        now: DateTime<Utc>,
+    ) {
         self.phase = TorboxJobPhase::Failed;
         self.error = Some(message);
-        self.error_reason = Some(reason.to_string());
+        self.error_reason = Some(reason.into().code().to_string());
         self.updated_at = now;
     }
 }

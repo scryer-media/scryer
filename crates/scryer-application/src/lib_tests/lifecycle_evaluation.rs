@@ -2149,7 +2149,10 @@ async fn a_first_match_opens_a_candidate_and_starts_the_clock() {
     assert_eq!(candidate.rule_set_id, rule_set_id);
     assert_eq!(candidate.title_id, title.id);
     assert_eq!(candidate.state, LifecycleCandidateState::Observing);
-    assert_eq!(candidate.state_reason, candidate_reason::FIRST_MATCH);
+    assert_eq!(
+        candidate.state_reason,
+        candidate_reason::CandidateReason::FirstMatch.code()
+    );
     assert_eq!(candidate.match_generation, 1);
     assert_eq!(candidate.revision_number, 1);
     assert_eq!(candidate.grace_days, 7);
@@ -2349,7 +2352,10 @@ async fn a_no_match_cancels_the_candidate() {
     let canceled = fixture.only_candidate().await;
     assert_eq!(canceled.id, opened.id);
     assert_eq!(canceled.state, LifecycleCandidateState::Canceled);
-    assert_eq!(canceled.state_reason, candidate_reason::NO_MATCH);
+    assert_eq!(
+        canceled.state_reason,
+        candidate_reason::CandidateReason::NoMatch.code()
+    );
 }
 
 #[tokio::test]
@@ -2422,7 +2428,7 @@ async fn a_source_edit_supersedes_the_candidate_and_restarts_the_clock() {
     assert_eq!(superseded.state, LifecycleCandidateState::Canceled);
     assert_eq!(
         superseded.state_reason,
-        candidate_reason::REVISION_SUPERSEDED
+        candidate_reason::CandidateReason::RevisionSuperseded.code()
     );
 
     let fresh = candidates
@@ -2480,7 +2486,10 @@ async fn an_exclusion_blocks_creation_and_closes_an_existing_candidate() {
         .find(|candidate| candidate.title_id == excluded.id)
         .expect("excluded candidate");
     assert_eq!(excluded_row.state, LifecycleCandidateState::Excluded);
-    assert_eq!(excluded_row.state_reason, candidate_reason::EXCLUDED);
+    assert_eq!(
+        excluded_row.state_reason,
+        candidate_reason::CandidateReason::Excluded.code()
+    );
 
     let kept_row = candidates
         .iter()
@@ -2542,7 +2551,10 @@ async fn a_candidate_the_scope_no_longer_covers_is_canceled_by_the_next_pass() {
 
     let closed = fixture.only_candidate().await;
     assert_eq!(closed.state, LifecycleCandidateState::Canceled);
-    assert_eq!(closed.state_reason, candidate_reason::OUT_OF_SCOPE);
+    assert_eq!(
+        closed.state_reason,
+        candidate_reason::CandidateReason::OutOfScope.code()
+    );
 }
 
 /// The sweep writes through the same compare-and-set every other evaluator
@@ -3121,7 +3133,10 @@ async fn a_title_head_and_a_season_head_that_conflict_mark_both_candidates() {
     // The marker is the only thing that changed: the decision, the state and
     // the clock are the ones a candidate without a conflict gets.
     assert_eq!(season.state, LifecycleCandidateState::Observing);
-    assert_eq!(season.state_reason, candidate_reason::FIRST_MATCH);
+    assert_eq!(
+        season.state_reason,
+        candidate_reason::CandidateReason::FirstMatch.code()
+    );
     assert_eq!(conflict_writes(&fixture), 2);
 
     // A second pass that decides the same writes nothing.

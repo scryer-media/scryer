@@ -205,7 +205,7 @@ impl LifecycleRuleSetRepository for InMemoryLifecycleRuleRepo {
             .ok_or_else(|| AppError::NotFound(revision.rule_set_id.clone()))?;
         if rule_set.current_revision_number != revision.revision_number - 1 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::lifecycle::RULE_REVISION_CONFLICT,
+                crate::LifecycleReason::RuleRevisionConflict,
                 "the rule was changed by another save; reload it and save again".to_string(),
             ));
         }
@@ -239,7 +239,7 @@ impl LifecycleRuleSetRepository for InMemoryLifecycleRuleRepo {
         // follows.
         if rule_set.current_revision_number != revision.revision_number - 1 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::lifecycle::RULE_REVISION_CONFLICT,
+                crate::LifecycleReason::RuleRevisionConflict,
                 "the rule was changed by another save; reload it and save again".to_string(),
             ));
         }
@@ -1211,7 +1211,7 @@ async fn a_source_without_an_action_head_is_refused() {
         .expect_err("a rule with only `match` does nothing");
     assert_eq!(
         error.validation_reason(),
-        Some(crate::error_reasons::lifecycle::ACTION_HEAD_REQUIRED),
+        Some(crate::LifecycleReason::ActionHeadRequired.code()),
         "{error:?}"
     );
     assert!(rules_are_empty(&app, &user).await);
@@ -1981,19 +1981,19 @@ async fn a_move_target_that_does_not_exist_is_refused_with_its_position() {
             "move_to_library",
             "Synthetic Missing Library",
             Vec::new(),
-            crate::error_reasons::lifecycle::MOVE_LIBRARY_NOT_FOUND,
+            crate::LifecycleReason::MoveLibraryNotFound.code(),
         ),
         (
             "move_to_library",
             series.name.as_str(),
             vec![movies.id.clone()],
-            crate::error_reasons::lifecycle::MOVE_LIBRARY_FACET_MISMATCH,
+            crate::LifecycleReason::MoveLibraryFacetMismatch.code(),
         ),
         (
             "move_to_root",
             "/synthetic/not/a/root",
             Vec::new(),
-            crate::error_reasons::lifecycle::MOVE_ROOT_NOT_FOUND,
+            crate::LifecycleReason::MoveRootNotFound.code(),
         ),
     ] {
         let error = refused(source(head, value), library_ids)
@@ -2041,7 +2041,7 @@ async fn a_move_target_that_does_not_exist_is_refused_with_its_position() {
         .expect_err("the new scope holds another kind of media");
     assert_eq!(
         error.validation_reason(),
-        Some(crate::error_reasons::lifecycle::MOVE_LIBRARY_FACET_MISMATCH),
+        Some(crate::LifecycleReason::MoveLibraryFacetMismatch.code()),
         "{error:?}"
     );
     assert_eq!(position(&error), vec![(Some(4), Some(20))]);

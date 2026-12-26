@@ -65,7 +65,7 @@ impl AppUseCase {
                     .await
                     .ok_or_else(|| {
                         AppError::validation_refused(
-                            crate::title_delete::IN_PROGRESS,
+                            crate::title_delete::TitleDeleteReason::InProgress,
                             "Title deletion is in progress; retry after it finishes.",
                         )
                     })?,

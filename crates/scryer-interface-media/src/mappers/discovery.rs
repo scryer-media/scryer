@@ -30,7 +30,7 @@ fn discovery_home_canonical_tag_keys(
     let keys = keys.unwrap_or_default();
     if keys.iter().any(|key| key.trim().is_empty()) {
         return Err(scryer_application::AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_DISCOVERY_FILTER_BLANK,
+            scryer_interface_core::refusal::InterfaceReason::DiscoveryFilterBlank,
             format!("discovery home {field_name} entries must not be blank"),
         ));
     }
@@ -44,7 +44,7 @@ fn discovery_home_section_limit(
     match value {
         Some(value) if !(1..=DISCOVERY_HOME_MAX_SECTION_LIMIT).contains(&value) => {
             Err(scryer_application::AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_DISCOVERY_LIMIT_INVALID,
+                scryer_interface_core::refusal::InterfaceReason::DiscoveryLimitInvalid,
                 format!(
                     "discovery {field_name} must be between 1 and {DISCOVERY_HOME_MAX_SECTION_LIMIT}"
                 ),
@@ -78,7 +78,7 @@ fn discovery_home_filters_from_input(
     let minimum_rating = filters.minimum_rating;
     if minimum_rating.is_some_and(|value| !value.is_finite() || !(0.0..=10.0).contains(&value)) {
         return Err(scryer_application::AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_DISCOVERY_RATING_INVALID,
+            scryer_interface_core::refusal::InterfaceReason::DiscoveryRatingInvalid,
             "discovery home minimumRating must be a finite value between 0 and 10".to_owned(),
         ));
     }
@@ -86,7 +86,7 @@ fn discovery_home_filters_from_input(
         && minimum_year > maximum_year
     {
         return Err(scryer_application::AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_DISCOVERY_YEARS_INVALID,
+            scryer_interface_core::refusal::InterfaceReason::DiscoveryYearsInvalid,
             "discovery home minimumYear must not exceed maximumYear".to_owned(),
         ));
     }
@@ -181,12 +181,12 @@ fn discovery_conditions_from_input(
         let include = bounded_values(
             "value include",
             input.include.unwrap_or_default(),
-            scryer_interface_core::refusal::INTERFACE_DISCOVERY_FILTER_BLANK,
+            scryer_interface_core::refusal::InterfaceReason::DiscoveryFilterBlank,
         )?;
         let exclude = bounded_values(
             "value exclude",
             input.exclude.unwrap_or_default(),
-            scryer_interface_core::refusal::INTERFACE_DISCOVERY_FILTER_BLANK,
+            scryer_interface_core::refusal::InterfaceReason::DiscoveryFilterBlank,
         )?;
         // Both lists empty keeps every title.
         if include.is_empty() && exclude.is_empty() {
@@ -209,7 +209,7 @@ fn discovery_conditions_from_input(
             operator,
             value: text_value(
                 &input.value,
-                scryer_interface_core::refusal::INTERFACE_DISCOVERY_FILTER_BLANK,
+                scryer_interface_core::refusal::InterfaceReason::DiscoveryFilterBlank,
             )?,
             negate,
         });
@@ -218,12 +218,12 @@ fn discovery_conditions_from_input(
         exclude_genre_tag_keys: bounded_values(
             "excludeGenreTagKeys",
             exclude_genre_tag_keys.unwrap_or_default(),
-            scryer_interface_core::refusal::INTERFACE_DISCOVERY_FILTER_BLANK,
+            scryer_interface_core::refusal::InterfaceReason::DiscoveryFilterBlank,
         )?,
         exclude_theme_tag_keys: bounded_values(
             "excludeThemeTagKeys",
             exclude_theme_tag_keys.unwrap_or_default(),
-            scryer_interface_core::refusal::INTERFACE_DISCOVERY_FILTER_BLANK,
+            scryer_interface_core::refusal::InterfaceReason::DiscoveryFilterBlank,
         )?,
         ratings: ratings
             .into_iter()
@@ -266,7 +266,7 @@ pub fn discovery_items_query_from_input(
     let section = match input.section_id {
         Some(section_id) if section_id.trim().is_empty() => {
             return Err(scryer_application::AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_DISCOVERY_SECTION_BLANK,
+                scryer_interface_core::refusal::InterfaceReason::DiscoverySectionBlank,
                 "discovery items sectionId must not be blank".to_owned(),
             ));
         }
@@ -633,7 +633,7 @@ pub(super) fn discovery_home_media_facet(
 ) -> scryer_application::AppResult<MediaFacetValue> {
     MediaFacetValue::parse(value).ok_or_else(|| {
         scryer_application::AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_DISCOVERY_FACET_UNSUPPORTED,
+            scryer_interface_core::refusal::InterfaceReason::DiscoveryFacetUnsupported,
             format!("discovery home {field_name} must be a supported media facet: {value}"),
         )
     })
@@ -673,7 +673,7 @@ pub(super) fn discovery_surface_value(
         "mixed" => DiscoverySurfaceValue::Mixed,
         value => {
             return Err(scryer_application::AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_DISCOVERY_SURFACE_UNSUPPORTED,
+                scryer_interface_core::refusal::InterfaceReason::DiscoverySurfaceUnsupported,
                 format!("discovery home section has an unsupported surface: {value}"),
             ));
         }
@@ -1218,7 +1218,7 @@ mod tests {
             .expect_err("a blank section id is refused");
         assert_eq!(
             blank.validation_reason(),
-            Some(scryer_interface_core::refusal::INTERFACE_DISCOVERY_SECTION_BLANK)
+            Some(scryer_interface_core::refusal::InterfaceReason::DiscoverySectionBlank.code())
         );
         let limit = discovery_items_query_from_input(Some(DiscoveryItemsInput {
             section_rail_limit: Some(0),
@@ -1227,7 +1227,7 @@ mod tests {
         .expect_err("an out-of-range rail limit is refused");
         assert_eq!(
             limit.validation_reason(),
-            Some(scryer_interface_core::refusal::INTERFACE_DISCOVERY_LIMIT_INVALID)
+            Some(scryer_interface_core::refusal::InterfaceReason::DiscoveryLimitInvalid.code())
         );
         let years = discovery_items_query_from_input(Some(DiscoveryItemsInput {
             home_filters: Some(DiscoveryHomeFiltersInput {
@@ -1240,7 +1240,7 @@ mod tests {
         .expect_err("inverted years are refused");
         assert_eq!(
             years.validation_reason(),
-            Some(scryer_interface_core::refusal::INTERFACE_DISCOVERY_YEARS_INVALID)
+            Some(scryer_interface_core::refusal::InterfaceReason::DiscoveryYearsInvalid.code())
         );
     }
 }

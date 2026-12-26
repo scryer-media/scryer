@@ -365,7 +365,7 @@ fn unknown_sample_tokens_and_oversized_editions_are_rejected() {
         let error = OverlayFields::from_sample(&sample).expect_err("refused");
         assert_eq!(
             error.validation_reason(),
-            Some(reasons::PREVIEW_SAMPLE_INVALID),
+            Some(reasons::OverlayReason::PreviewSampleInvalid.code()),
             "{sample:?}"
         );
     }
@@ -1148,6 +1148,6 @@ fn sample_genres_are_named_and_bounded() {
     .expect_err("refused");
     assert_eq!(
         error.validation_reason(),
-        Some(reasons::PREVIEW_SAMPLE_INVALID)
+        Some(reasons::OverlayReason::PreviewSampleInvalid.code())
     );
 }

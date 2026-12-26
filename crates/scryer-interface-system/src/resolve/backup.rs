@@ -81,7 +81,7 @@ pub(crate) async fn require_restore_permission(
         let Some(request) = ctx.data_opt::<scryer_interface_core::InitialAuthenticationRequest>()
         else {
             return Err(to_gql_error(AppError::validation_refused(
-                refusal::REQUIRED,
+                refusal::InitialAuthRefusal::Required,
                 "initial restore requires an admitted HTTP setup request",
             )));
         };
@@ -128,11 +128,9 @@ pub(crate) fn restore_failure_error(status: &scryer_application::RestoreJobStatu
     {
         return error.clone();
     }
-    let reason = scryer_application::restore_refusal::ALL
-        .iter()
-        .copied()
-        .find(|reason| Some(*reason) == status.reason.as_deref())
-        .unwrap_or(scryer_application::restore_refusal::RESTORE_INTERRUPTED);
+    let reason = status
+        .refusal()
+        .unwrap_or(scryer_application::restore_refusal::RestoreRefusal::Interrupted);
     match recorded {
         Some(AppError::ValidationRefused { message, .. })
         | Some(AppError::ValidationRefusedWithCount { message, .. }) => {
@@ -245,7 +243,7 @@ pub(crate) fn staged_upload_bundle_path(
     let bundle_path = restore_upload_bundle_path(data_dir, upload_id);
     if Disk::process().follow_blocking(&bundle_path).exists() != Some(true) {
         return Err(AppError::not_found_reason(
-            scryer_interface_core::refusal::INTERFACE_RESTORE_UPLOAD_NOT_FOUND,
+            scryer_interface_core::refusal::InterfaceReason::RestoreUploadNotFound,
             "restore upload could not be found; inspect the bundle again",
         ));
     }
@@ -279,7 +277,7 @@ pub(crate) fn is_valid_restore_upload_id(upload_id: &str) -> bool {
 pub(crate) async fn ensure_setup_mode(app: &AppUseCase) -> Result<(), AppError> {
     if app.setup_complete().await? {
         return Err(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_RESTORE_SETUP_REQUIRED,
+            scryer_interface_core::refusal::InterfaceReason::RestoreSetupRequired,
             "restore is only available while setup is still incomplete",
         ));
     }
@@ -297,7 +295,7 @@ pub(crate) fn parse_datetime(value: &str, field: &str) -> Result<DateTime<Utc>, 
         .map(|value| value.with_timezone(&Utc))
         .map_err(|error| {
             AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_TIMESTAMP_INVALID,
+                scryer_interface_core::refusal::InterfaceReason::TimestampInvalid,
                 format!("invalid {field} timestamp: {error}"),
             )
         })

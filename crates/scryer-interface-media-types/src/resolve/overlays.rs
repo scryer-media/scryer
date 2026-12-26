@@ -350,7 +350,7 @@ impl PlexCollectionPosterInput {
         let value = self.logo_source.as_str();
         LogoChoice::parse(value).ok_or_else(|| {
             AppError::validation_refused(
-                reasons::COLLECTION_LOGO_SOURCE_UNKNOWN,
+                reasons::OverlayReason::CollectionLogoSourceUnknown,
                 format!("\"{value}\" is not a logo source; use provider, custom or none"),
             )
         })

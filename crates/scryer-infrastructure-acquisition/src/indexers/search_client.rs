@@ -48,7 +48,7 @@ use scryer_application::{
 };
 
 use scryer_outbound_http::{
-    DestinationKey, HostKey, HostRpsProfile, HostRpsProfileSource, INDEXER_PROWLARR_DISABLED,
+    DestinationCooldownReason, DestinationKey, HostKey, HostRpsProfile, HostRpsProfileSource,
     LOCAL_MANAGED_HOST_RPS, LOCAL_MANAGED_HOST_RPS_BURST, RateLimitRegistry,
     effective_indexer_timeout,
 };
@@ -2551,7 +2551,9 @@ fn waits_on_prowlarr(destination_key: &str, since: chrono::DateTime<chrono::Utc>
         && registry
             .destination_cooldown_reason(&destination)
             .is_some_and(|(reason, recorded_at)| {
-                reason == INDEXER_PROWLARR_DISABLED && recorded_at >= since
+                DestinationCooldownReason::parse(&reason)
+                    == Some(DestinationCooldownReason::ProwlarrDisabled)
+                    && recorded_at >= since
             })
 }
 
@@ -3291,7 +3293,7 @@ impl SearchFailures {
         // once, so the search as a whole is neither rate limited nor delayed.
         if self.failed_outright {
             return AppError::temporary_unavailable_reason(
-                IndexerSearchFailureReason::AllFailed.as_str(),
+                IndexerSearchFailureReason::AllFailed,
                 message,
                 None,
             );
@@ -5131,7 +5133,7 @@ impl MultiIndexerSearchClient {
         let registry = RateLimitRegistry::indexers();
         let mut refused: HashMap<String, chrono::DateTime<chrono::Utc>> = HashMap::new();
         for (destination, observed_at) in
-            registry.destinations_with_cooldown_reason(INDEXER_PROWLARR_DISABLED)
+            registry.destinations_with_cooldown_reason(DestinationCooldownReason::ProwlarrDisabled)
         {
             if registry.active_destination_cooldown(&destination).is_some() {
                 refused.insert(destination.to_string(), observed_at);
@@ -5807,13 +5809,13 @@ impl MultiIndexerSearchClient {
                 .flatten()
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::ACQUISITION_INDEXER_PROXY_NOT_FOUND,
+                        crate::error_reasons::ProxyReason::IndexerProxyNotFound,
                         "Proxy configuration was not found.",
                     )
                 })?;
             if !proxy_config.is_enabled {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_INDEXER_PROXY_DISABLED,
+                    crate::error_reasons::ProxyReason::IndexerProxyDisabled,
                     "Proxy is disabled for this indexer.",
                 ));
             }
@@ -5842,7 +5844,7 @@ impl MultiIndexerSearchClient {
         }
 
         Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_INDEXER_PROVIDER_UNSUPPORTED,
+            crate::error_reasons::IndexerReason::ProviderUnsupported,
             format!("unsupported indexer provider: '{provider}'"),
         ))
     }
@@ -7098,7 +7100,7 @@ impl IndexerClient for MultiIndexerSearchClient {
             Some(value) if facet_definition_by_id(value).is_some() => facet.unwrap(),
             Some(other) => {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_SEARCH_FACET_UNSUPPORTED,
+                    crate::error_reasons::IndexerReason::SearchFacetUnsupported,
                     format!("unsupported search facet: {other}"),
                 ));
             }
@@ -7106,7 +7108,7 @@ impl IndexerClient for MultiIndexerSearchClient {
             None if !query.trim().is_empty() => "movie".to_string(),
             None => {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_SEARCH_FACET_REQUIRED,
+                    crate::error_reasons::IndexerReason::SearchFacetRequired,
                     "search facet is required".to_string(),
                 ));
             }
@@ -7119,7 +7121,7 @@ impl IndexerClient for MultiIndexerSearchClient {
             Some(value) if facet_definition_by_id(value).is_some() => value.to_string(),
             Some(other) => {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_ID_SEARCH_FACET_UNSUPPORTED,
+                    crate::error_reasons::IndexerReason::IdSearchFacetUnsupported,
                     format!("unsupported ID search facet: {other}"),
                 ));
             }
@@ -7750,7 +7752,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                             IndexerSkipReason::ClientSetupFailed,
                         );
                         let reason = err.reason().unwrap_or(
-                            crate::error_reasons::ACQUISITION_INDEXER_PROVIDER_UNSUPPORTED,
+                            crate::error_reasons::IndexerReason::ProviderUnsupported.code(),
                         );
                         warn!(
                             indexer = config.name.as_str(),
@@ -9535,7 +9537,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                             })
                         } else if batch_had_solver_failure {
                             SearchTaskError::Solver(AppError::temporary_unavailable_reason(
-                                IndexerSearchFailureReason::AllFailed.as_str(),
+                                IndexerSearchFailureReason::AllFailed,
                                 ALL_STRATEGIES_FAILED,
                                 None,
                             ))
@@ -9549,7 +9551,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                 IndexerSearchFailureReason::AllFailed
                             };
                             SearchTaskError::Search(AppError::temporary_unavailable_reason(
-                                reason.as_str(),
+                                reason,
                                 ALL_STRATEGIES_FAILED,
                                 batch_retry_after,
                             ))
@@ -14838,7 +14840,7 @@ mod tests {
             vec![(
                 mock_indexer_config().id,
                 IndexerSearchOutcome::ClientUnavailable {
-                    reason: crate::error_reasons::ACQUISITION_INDEXER_PROVIDER_UNSUPPORTED,
+                    reason: crate::error_reasons::IndexerReason::ProviderUnsupported.code(),
                 },
             )],
             "the indexer is reported, not dropped"
@@ -27881,7 +27883,7 @@ mod prowlarr_recovery_tests {
                     &DestinationKey::from(child.rate_limit_domain_key()),
                     std::time::Duration::from_secs(3600),
                     scryer_outbound_http::RetryAfterSource::Seconds,
-                    Some(INDEXER_PROWLARR_DISABLED),
+                    Some(DestinationCooldownReason::ProwlarrDisabled),
                 )
                 .await;
         }
@@ -27956,7 +27958,11 @@ mod prowlarr_recovery_tests {
                 scryer_outbound_http::RetryAfterSource::Seconds,
             )
             .await;
-        registry.annotate_destination_cooldown(&destination, 429, Some(INDEXER_PROWLARR_DISABLED));
+        registry.annotate_destination_cooldown(
+            &destination,
+            429,
+            Some(DestinationCooldownReason::ProwlarrDisabled),
+        );
         while registry.active_destination_cooldown(&destination).is_some() {
             tokio::task::yield_now().await;
         }
@@ -28080,7 +28086,7 @@ mod prowlarr_recovery_tests {
                     &self.destination,
                     std::time::Duration::from_secs(3600),
                     scryer_outbound_http::RetryAfterSource::Seconds,
-                    Some(INDEXER_PROWLARR_DISABLED),
+                    Some(DestinationCooldownReason::ProwlarrDisabled),
                 )
                 .await;
             Err(AppError::temporary_unavailable(

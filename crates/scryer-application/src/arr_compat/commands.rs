@@ -228,13 +228,13 @@ impl AppUseCase {
             .collect();
         if ids.is_empty() {
             return Err(AppError::validation_refused(
-                refusal::ArrCompatRefusal::CommandIdsRequired.code(),
+                refusal::ArrCompatRefusal::CommandIdsRequired,
                 format!("{} must name at least one id", name.ids_field()),
             ));
         }
         if ids.len() > ARR_COMMAND_MAX_IDS {
             return Err(AppError::validation_refused(
-                refusal::ArrCompatRefusal::CommandTooManyIds.code(),
+                refusal::ArrCompatRefusal::CommandTooManyIds,
                 format!(
                     "{} may name at most {ARR_COMMAND_MAX_IDS} ids",
                     name.ids_field()

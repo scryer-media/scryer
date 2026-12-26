@@ -15,7 +15,7 @@ pub(crate) fn rule_schedule(
         .map(|input| {
             input.into_domain().map_err(|field| {
                 to_gql_error(AppError::validation_refused(
-                    scryer_interface_core::refusal::INTERFACE_SCRIPT_SCHEDULE_INCOMPLETE,
+                    scryer_interface_core::refusal::InterfaceReason::ScriptScheduleIncomplete,
                     format!("schedule is missing {field} for its kind"),
                 ))
             })
@@ -58,11 +58,11 @@ pub(crate) fn preview_source(
             grace_days: grace_days(input.grace_days),
         }),
         (None, None) => Err(to_gql_error(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_RULE_PREVIEW_TARGET_REQUIRED,
+            scryer_interface_core::refusal::InterfaceReason::RulePreviewTargetRequired,
             "preview requires either 'ruleSetId' or 'regoSource'",
         ))),
         (Some(_), Some(_)) => Err(to_gql_error(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_RULE_PREVIEW_TARGET_CONFLICT,
+            scryer_interface_core::refusal::InterfaceReason::RulePreviewTargetConflict,
             "preview accepts either 'ruleSetId' or an unsaved matcher, not both",
         ))),
     }
@@ -77,7 +77,7 @@ pub(crate) fn preview_selection(
     if let Some(subject_ids) = input.subject_ids.take() {
         if input.library_id.is_some() || input.title_ids.is_none() {
             return Err(to_gql_error(AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_RULE_SUBJECT_SELECTION_INVALID,
+                scryer_interface_core::refusal::InterfaceReason::RuleSubjectSelectionInvalid,
                 "subjectIds requires titleIds and cannot be combined with libraryId",
             )));
         }
@@ -103,11 +103,11 @@ pub(crate) fn preview_selection(
                 .map(|limit| usize::try_from(limit).unwrap_or_default()),
         }),
         (Some(_), Some(_)) => Err(to_gql_error(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_RULE_SCOPE_CONFLICT,
+            scryer_interface_core::refusal::InterfaceReason::RuleScopeConflict,
             "preview accepts either 'titleIds' or 'libraryId', not both",
         ))),
         (None, None) => Err(to_gql_error(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_RULE_SCOPE_REQUIRED,
+            scryer_interface_core::refusal::InterfaceReason::RuleScopeRequired,
             "preview requires either 'titleIds' or 'libraryId'",
         ))),
     }

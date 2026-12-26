@@ -1,7 +1,6 @@
 //! A title whose stored facet this build cannot read: no workflow sees it, its
 //! folder stays protected, and the counts report it.
 
-use scryer_application::error_reasons::folder_ownership;
 use scryer_application::{
     TitleCatalogAggregates, TitleCatalogFilter, TitleCatalogSort, TitleFolderWrite,
     TitleListProjection, TitleRepository,
@@ -219,7 +218,7 @@ async fn an_unreadable_titles_folder_stays_protected() {
         .unwrap_err();
     assert_eq!(
         reason(refused),
-        folder_ownership::FOLDER_ALREADY_OWNED_TITLE
+        scryer_application::error_reasons::folder_ownership::FolderOwnershipReason::FolderAlreadyOwnedTitle.code()
     );
 }
 

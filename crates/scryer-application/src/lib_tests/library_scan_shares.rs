@@ -3,7 +3,6 @@
 //! no answer is never read as media that is gone.
 
 use super::*;
-use crate::error_reasons::fs_safety as reasons;
 use scryer_disk::test_support::{CallRefusal, ConnectRefusal, ShareCall, TestShare};
 
 const FEATURE: &str = "Movies/Synthetic Feature (2001)/Synthetic.Feature.2001.1080p.WEB-DL.mkv";
@@ -282,12 +281,15 @@ async fn a_scan_of_a_share_that_gives_no_answer_changes_nothing_and_says_why() {
     for (refusal, reason) in [
         (
             ConnectRefusal::HostUnreachable,
-            reasons::NETWORK_SHARE_UNREACHABLE,
+            crate::FsSafetyReason::NetworkShareUnreachable.code(),
         ),
-        (ConnectRefusal::TimedOut, reasons::NETWORK_SHARE_UNREACHABLE),
+        (
+            ConnectRefusal::TimedOut,
+            crate::FsSafetyReason::NetworkShareUnreachable.code(),
+        ),
         (
             ConnectRefusal::SignInRefused,
-            reasons::NETWORK_SHARE_ACCESS_DENIED,
+            crate::FsSafetyReason::NetworkShareAccessDenied.code(),
         ),
     ] {
         let library = ShareLibrary::tracked().await;
@@ -340,7 +342,7 @@ async fn a_scan_of_a_share_that_is_not_connected_changes_nothing_and_says_why() 
         other,
     } = library;
     drop(share);
-    let reason = Some(reasons::NETWORK_SHARE_NOT_CONNECTED);
+    let reason = Some(crate::FsSafetyReason::NetworkShareNotConnected.code());
 
     let error = within_deadline("the scan", app.scan_library(&user, MediaFacet::Movie))
         .await
@@ -391,8 +393,8 @@ async fn a_refusal_partway_through_a_scan_untracks_nothing() {
         .await;
 
         let reason = match refusal {
-            CallRefusal::AccessDenied => reasons::NETWORK_SHARE_ACCESS_DENIED,
-            _ => reasons::NETWORK_SHARE_UNREACHABLE,
+            CallRefusal::AccessDenied => crate::FsSafetyReason::NetworkShareAccessDenied.code(),
+            _ => crate::FsSafetyReason::NetworkShareUnreachable.code(),
         };
         let scan_error = scanned.expect_err("no scan");
         assert_eq!(
@@ -558,7 +560,10 @@ async fn an_episode_on_a_share_is_tracked_by_a_title_refresh() {
     let error = within_deadline("the refresh", app.scan_title_library(&user, &title.id))
         .await
         .expect_err("no refresh");
-    assert_eq!(error.reason(), Some(reasons::NETWORK_SHARE_UNREACHABLE));
+    assert_eq!(
+        error.reason(),
+        Some(crate::FsSafetyReason::NetworkShareUnreachable.code())
+    );
     assert_eq!(files().await.len(), 1);
 }
 

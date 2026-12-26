@@ -25,7 +25,7 @@ pub(crate) fn queued_download_payload(
 }
 
 pub(crate) fn validation_error(
-    reason: &'static str,
+    reason: scryer_interface_core::refusal::InterfaceReason,
     message: impl Into<String>,
 ) -> graphql_turbo::Error {
     to_gql_error(AppError::validation_refused(reason, message))
@@ -35,7 +35,7 @@ pub(crate) fn normalized_root_folder_id(root_folder_id: &ID) -> GqlResult<&str> 
     let value = root_folder_id.as_ref().trim();
     if value.is_empty() {
         return Err(validation_error(
-            scryer_interface_core::refusal::INTERFACE_ROOT_FOLDER_REQUIRED,
+            scryer_interface_core::refusal::InterfaceReason::RootFolderRequired,
             "rootFolderId cannot be empty",
         ));
     }
@@ -98,7 +98,7 @@ pub(crate) fn resolved_title_options(
             let value = value.trim().to_ascii_lowercase();
             if !matches!(value.as_str(), "announced" | "in_cinemas" | "released") {
                 return Err(validation_error(
-                    scryer_interface_core::refusal::INTERFACE_MINIMUM_AVAILABILITY_INVALID,
+                    scryer_interface_core::refusal::InterfaceReason::MinimumAvailabilityInvalid,
                     "minimum availability must be announced, in_cinemas, or released",
                 ));
             }
@@ -107,7 +107,7 @@ pub(crate) fn resolved_title_options(
     };
     if !definition.has_release_windows && min_availability.is_some() {
         return Err(validation_error(
-            scryer_interface_core::refusal::INTERFACE_MINIMUM_AVAILABILITY_FACET_UNSUPPORTED,
+            scryer_interface_core::refusal::InterfaceReason::MinimumAvailabilityFacetUnsupported,
             "minAvailability is only valid for movie titles",
         ));
     }
@@ -119,7 +119,7 @@ pub(crate) fn resolved_title_options(
     };
     if !definition.has_episodes && use_season_folders.is_some() {
         return Err(validation_error(
-            scryer_interface_core::refusal::INTERFACE_SEASON_FOLDERS_FACET_UNSUPPORTED,
+            scryer_interface_core::refusal::InterfaceReason::SeasonFoldersFacetUnsupported,
             "useSeasonFolders is only valid for series and anime titles",
         ));
     }
@@ -132,7 +132,7 @@ pub(crate) fn resolved_title_options(
     };
     if !definition.has_episodes && release_numbering.is_some() {
         return Err(validation_error(
-            scryer_interface_core::refusal::INTERFACE_RELEASE_NUMBERING_FACET_UNSUPPORTED,
+            scryer_interface_core::refusal::InterfaceReason::ReleaseNumberingFacetUnsupported,
             "releaseNumbering is only valid for series and anime titles",
         ));
     }
@@ -145,7 +145,7 @@ pub(crate) fn resolved_title_options(
     };
     if !definition.has_episodes && library_numbering.is_some() {
         return Err(validation_error(
-            scryer_interface_core::refusal::INTERFACE_LIBRARY_NUMBERING_FACET_UNSUPPORTED,
+            scryer_interface_core::refusal::InterfaceReason::LibraryNumberingFacetUnsupported,
             "libraryNumbering is only valid for series and anime titles",
         ));
     }
@@ -157,7 +157,7 @@ pub(crate) fn resolved_title_options(
     };
     if !definition.has_episodes && monitor_selection.is_some() {
         return Err(validation_error(
-            scryer_interface_core::refusal::INTERFACE_MONITOR_SELECTION_FACET_UNSUPPORTED,
+            scryer_interface_core::refusal::InterfaceReason::MonitorSelectionFacetUnsupported,
             "monitorSelection is only valid for series and anime titles",
         ));
     }
@@ -174,7 +174,7 @@ pub(crate) fn resolved_title_options(
             .is_some_and(|selection| !selection.normalized().is_empty());
         if !has_selection {
             return Err(validation_error(
-                scryer_interface_core::refusal::INTERFACE_MONITOR_SELECTION_REQUIRED,
+                scryer_interface_core::refusal::InterfaceReason::MonitorSelectionRequired,
                 "monitorSelection with at least one season or series movie is required when monitorType is ADVANCED",
             ));
         }
@@ -185,7 +185,7 @@ pub(crate) fn resolved_title_options(
             .is_some()
     {
         return Err(validation_error(
-            scryer_interface_core::refusal::INTERFACE_MONITOR_SELECTION_MODE_INVALID,
+            scryer_interface_core::refusal::InterfaceReason::MonitorSelectionModeInvalid,
             "monitorSelection is only valid when monitorType is ADVANCED",
         ));
     }
@@ -212,7 +212,7 @@ pub(crate) fn resolved_title_options(
             MaybeUndefined::Value(value) => Some(Some(
                 scryer_application::normalize_metadata_language_code(&value).ok_or_else(|| {
                     validation_error(
-                        scryer_interface_core::refusal::INTERFACE_METADATA_LANGUAGE_UNSUPPORTED,
+                        scryer_interface_core::refusal::InterfaceReason::MetadataLanguageUnsupported,
                         format!(
                             "metadataLanguage must be one of {}",
                             scryer_application::metadata_language_choices()
@@ -259,7 +259,7 @@ pub(crate) fn normalize_search_option_list(
     }
     if values.len() > 32 {
         return Err(validation_error(
-            scryer_interface_core::refusal::INTERFACE_SEARCH_OPTIONS_LIMIT_EXCEEDED,
+            scryer_interface_core::refusal::InterfaceReason::SearchOptionsLimitExceeded,
             "search options accept at most 32 values",
         ));
     }
@@ -268,7 +268,7 @@ pub(crate) fn normalize_search_option_list(
         let value = value.trim();
         if value.is_empty() || value.chars().count() > 200 || value.chars().any(char::is_control) {
             return Err(validation_error(
-                scryer_interface_core::refusal::INTERFACE_SEARCH_ALIAS_INVALID,
+                scryer_interface_core::refusal::InterfaceReason::SearchAliasInvalid,
                 "search aliases must contain 1–200 characters without control characters",
             ));
         }
@@ -310,7 +310,7 @@ pub(crate) async fn resolve_add_title_options(
             let (root_library, root) =
                 find_library_root(&libraries, root_folder_id).ok_or_else(|| {
                     validation_error(
-                        scryer_interface_core::refusal::INTERFACE_ROOT_FOLDER_NOT_FOUND,
+                        scryer_interface_core::refusal::InterfaceReason::RootFolderNotFound,
                         "rootFolderId must reference a configured library root",
                     )
                 })?;
@@ -318,7 +318,7 @@ pub(crate) async fn resolve_add_title_options(
                 && root_library.id != library_id
             {
                 return Err(validation_error(
-                    scryer_interface_core::refusal::INTERFACE_ROOT_FOLDER_LIBRARY_MISMATCH,
+                    scryer_interface_core::refusal::InterfaceReason::RootFolderLibraryMismatch,
                     "rootFolderId must reference a root on the selected library",
                 ));
             }
@@ -354,7 +354,7 @@ pub(crate) async fn resolve_update_title_options(
                 .find(|library| library.id == title.library_id)
                 .ok_or_else(|| {
                     validation_error(
-                        scryer_interface_core::refusal::INTERFACE_TITLE_LIBRARY_UNAVAILABLE,
+                        scryer_interface_core::refusal::InterfaceReason::TitleLibraryUnavailable,
                         "title library is not available for rootFolderId validation",
                     )
                 })?;
@@ -364,7 +364,7 @@ pub(crate) async fn resolve_update_title_options(
                 .find(|root| root.id == root_folder_id)
                 .ok_or_else(|| {
                     validation_error(
-                        scryer_interface_core::refusal::INTERFACE_ROOT_FOLDER_LIBRARY_MISMATCH,
+                        scryer_interface_core::refusal::InterfaceReason::RootFolderLibraryMismatch,
                         "rootFolderId must reference a root on the title library",
                     )
                 })?;

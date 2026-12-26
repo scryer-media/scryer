@@ -9549,8 +9549,8 @@ async fn unknown_program_video_codec_is_held_for_review_across_production_paths(
     };
     assert!(rejection.requires_review());
     assert_eq!(
-        rejection.recycle_reason,
-        crate::post_download_gate::MEDIA_ANALYSIS_REVIEW_REQUIRED_CODE
+        rejection.recycle_reason.code(),
+        crate::post_download_gate::ImportGateReason::MediaAnalysisReviewRequired.code()
     );
     for origin in [
         crate::import::decide::ImportOrigin::Automatic,
@@ -9733,8 +9733,8 @@ fn post_download_rule_error_rejection_is_held_by_the_disposition_helpers() {
     for rejection in [runtime_error, engine_error] {
         assert!(rejection.requires_review(), "{rejection:?}");
         assert_eq!(
-            rejection.recycle_reason,
-            crate::post_download_gate::POST_DOWNLOAD_RULE_ERROR_CODE
+            rejection.recycle_reason.code(),
+            crate::post_download_gate::ImportGateReason::PostDownloadRuleError.code()
         );
         for origin in [
             crate::import::decide::ImportOrigin::Automatic,
@@ -15441,7 +15441,7 @@ async fn operator_preparation_bypasses_rules_and_audio_but_automatic_enforces_th
             } else {
                 let rejection = result.err().expect("automatic gate must reject");
                 assert_eq!(
-                    rejection.recycle_reason,
+                    rejection.recycle_reason.code(),
                     if required_audio {
                         "language_mismatch"
                     } else {
@@ -19341,7 +19341,7 @@ impl FileImporter for CleanupRefusingImporter {
             .swap(true, std::sync::atomic::Ordering::SeqCst)
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::folder_ownership::TITLE_FOLDER_INVALID,
+                crate::error_reasons::folder_ownership::FolderOwnershipReason::TitleFolderInvalid,
                 "the title folder is not usable",
             ));
         }
@@ -33629,7 +33629,7 @@ async fn a_pick_naming_a_missing_title_queues_nothing() {
     assert!(!results[0].success, "{results:?}");
     assert_eq!(
         results[0].reason_code.as_deref(),
-        Some(crate::error_reasons::media::REQUESTED_DISC_TITLE_DOES_NOT_EXIST),
+        Some(crate::error_reasons::disc::DiscImportReason::RequestedTitleMissing.code()),
         "{results:?}"
     );
     assert!(results[0].dest_path.is_none(), "{results:?}");

@@ -13152,7 +13152,7 @@ async fn fix_match_refuses_a_title_that_owns_another_folder() {
             .expect_err("a title owning another folder is refused");
         assert_eq!(
             error.validation_reason(),
-            Some(crate::error_reasons::folder_ownership::TITLE_ALREADY_OWNS_ANOTHER_FOLDER),
+            Some(crate::error_reasons::folder_ownership::FolderOwnershipReason::TitleAlreadyOwnsAnotherFolder.code()),
             "tvdb {request_tvdb}"
         );
         assert_eq!(
@@ -14385,7 +14385,9 @@ async fn reassigning_a_file_to_no_episodes_is_refused_with_a_reason() {
             .expect_err("no episodes is refused");
         assert_eq!(
             error.validation_reason(),
-            Some(crate::episode_file_reassign_refusal::NO_EPISODES)
+            Some(
+                crate::episode_file_reassign_refusal::EpisodeFileReassignRefusal::NoEpisodes.code()
+            )
         );
     }
     assert_eq!(fixture.linked_episode_ids().await, fixture.episodes(&[1]));
@@ -16840,14 +16842,12 @@ async fn a_refused_linked_title_folder_is_left_as_it_is() {
 
         let expected = match refused {
             RefusedTarget::LibraryRoot | RefusedTarget::InsideLibraryRoot => {
-                crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_LIBRARY
+                crate::LinkedFolderReason::TargetInLibrary.code()
             }
             RefusedTarget::RecordedTitleFolder | RefusedTarget::InsideRecordedTitleFolder => {
-                crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_TITLE_FOLDER
+                crate::LinkedFolderReason::TargetInTitleFolder.code()
             }
-            RefusedTarget::Unreadable => {
-                crate::error_reasons::library::LINKED_FOLDER_TARGET_UNAVAILABLE
-            }
+            RefusedTarget::Unreadable => crate::LinkedFolderReason::TargetUnavailable.code(),
         };
         assert_eq!(error.validation_reason(), Some(expected), "{refused:?}");
         assert_eq!(std::fs::read_link(&link).unwrap(), target, "{refused:?}");
@@ -16880,13 +16880,10 @@ async fn adopt_linked(app: &AppUseCase, link: &Path) -> AppResult<()> {
 #[tokio::test]
 async fn a_refused_nested_link_refuses_the_whole_conversion() {
     for (nested, expected) in [
-        (
-            "Library",
-            crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_LIBRARY,
-        ),
+        ("Library", crate::LinkedFolderReason::TargetInLibrary.code()),
         (
             "Owned",
-            crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_TITLE_FOLDER,
+            crate::LinkedFolderReason::TargetInTitleFolder.code(),
         ),
     ] {
         let fixture = LinkedLibraryFixture::new();
@@ -17237,7 +17234,7 @@ async fn a_refusal_partway_through_a_candidate_s_linked_folders_converts_none() 
         result
             .expect_err("the second folder is refused")
             .validation_reason(),
-        Some(crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_LIBRARY)
+        Some(crate::LinkedFolderReason::TargetInLibrary.code())
     );
     assert!(!adopted.converted);
     assert_eq!(std::fs::read_link(&first).unwrap(), first_target);
@@ -17267,7 +17264,7 @@ async fn a_linked_folder_whose_name_is_too_long_to_convert_is_left_as_it_is() {
 
     assert_eq!(
         error.validation_reason(),
-        Some(crate::error_reasons::library::LINKED_FOLDER_CONVERSION_FAILED)
+        Some(crate::LinkedFolderReason::ConversionFailed.code())
     );
     assert_eq!(std::fs::read_link(&link).unwrap(), target);
     assert_eq!(fixture.root_entries(), root_before);
@@ -17296,7 +17293,7 @@ async fn a_refresh_retries_a_recorded_linked_folder_refusal_only_after_a_retarge
     assert_eq!(first[0].status, PendingImportStatus::Ignored);
     assert_eq!(
         first[0].reason_code.code(),
-        crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_TITLE_FOLDER
+        crate::LinkedFolderReason::TargetInTitleFolder.code()
     );
     assert!(first[0].linked_target.is_some(), "{first:?}");
 
@@ -17356,7 +17353,7 @@ async fn movie_full_scan_records_a_refused_linked_title_folder_under_its_code() 
     assert_eq!(unmatched[0].status, PendingImportStatus::Ignored);
     assert_eq!(
         unmatched[0].reason_code.code(),
-        crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_TITLE_FOLDER
+        crate::LinkedFolderReason::TargetInTitleFolder.code()
     );
     assert_eq!(std::fs::read_link(&link).unwrap(), recorded);
     assert_eq!(fixture.outside_tree(), before);
@@ -17445,7 +17442,7 @@ async fn series_full_scan_records_a_refused_linked_season_folder_under_its_code(
     assert_eq!(items[0].status, PendingImportStatus::Ignored);
     assert_eq!(
         items[0].reason_code.code(),
-        crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_TITLE_FOLDER
+        crate::LinkedFolderReason::TargetInTitleFolder.code()
     );
     assert_eq!(
         std::fs::read_link(show.join("Season 02")).unwrap(),
@@ -17875,7 +17872,7 @@ async fn a_title_scan_records_a_refused_linked_folder_and_leaves_the_link() {
     assert_eq!(items[0].status, PendingImportStatus::Ignored);
     assert_eq!(
         items[0].reason_code.code(),
-        crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_LIBRARY
+        crate::LinkedFolderReason::TargetInLibrary.code()
     );
     assert_eq!(
         tracked_paths(&app, &title.id).await,

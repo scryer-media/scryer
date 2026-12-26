@@ -56,13 +56,13 @@ pub(crate) fn recycle_purge_record_retention_days(
 fn normalize_recycle_batch_ids(entry_ids: Vec<String>) -> AppResult<Vec<String>> {
     if entry_ids.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::jobs::RECYCLE_BIN_ITEM_REQUIRED,
+            crate::JobsReason::RecycleBinItemRequired,
             "select at least one recycle-bin item".to_string(),
         ));
     }
     if entry_ids.len() > RECYCLE_BIN_BATCH_MAX_ITEMS {
         return Err(AppError::validation_refused(
-            crate::error_reasons::jobs::RECYCLE_BIN_BATCHES_LIMITED_ITEMS,
+            crate::JobsReason::RecycleBinBatchesLimitedItems,
             format!("recycle-bin batches are limited to {RECYCLE_BIN_BATCH_MAX_ITEMS} items"),
         ));
     }
@@ -73,7 +73,7 @@ fn normalize_recycle_batch_ids(entry_ids: Vec<String>) -> AppResult<Vec<String>>
     normalized.dedup();
     if normalized.len() != requested_count {
         return Err(AppError::validation_refused(
-            crate::error_reasons::jobs::RECYCLE_BIN_BATCHES_CANNOT_INCLUDE_SAME_ITEM_MORE_ONCE,
+            crate::JobsReason::RecycleBinBatchesCannotIncludeSameItemMoreOnce,
             "recycle-bin batches cannot include the same item more than once".to_string(),
         ));
     }
@@ -114,7 +114,7 @@ fn validate_replace_existing_restore_target(
 
     if kind != EntryKind::File && kind != EntryKind::Symlink {
         return Err(AppError::validation_refused(
-            crate::error_reasons::jobs::REGULAR_FILE_REQUIRED,
+            crate::JobsReason::RegularFileRequired,
             format!(
                 "refusing to replace restore destination {} because it is not a regular file",
                 path.display()
@@ -123,7 +123,7 @@ fn validate_replace_existing_restore_target(
     }
     if !recycle_config.enabled || !recycle_config.cleanup_enabled {
         return Err(AppError::validation_refused(
-            crate::error_reasons::jobs::REPLACE_RECYCLE_BIN_UNAVAILABLE,
+            crate::JobsReason::ReplaceRecycleBinUnavailable,
             format!(
                 "refusing to replace {} because the recycle bin is unavailable",
                 path.display()
@@ -462,7 +462,7 @@ impl AppUseCase {
         }
 
         Err(AppError::unauthorized_reason(
-            crate::error_reasons::jobs::VIEW_RECYCLE_BIN_PERMISSION_DENIED,
+            crate::JobsReason::ViewRecycleBinPermissionDenied,
             "You do not have permission to view the recycle bin".to_string(),
         ))
     }
@@ -1944,7 +1944,7 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::unauthorized_reason(
-                        crate::error_reasons::jobs::LIBRARY_ACCESS_DENIED,
+                        crate::JobsReason::LibraryAccessDenied,
                         "You do not have access to this library",
                     )
                 })?;
@@ -1968,7 +1968,7 @@ impl AppUseCase {
             });
         }
         Err(AppError::not_found_reason(
-            crate::error_reasons::jobs::RECYCLE_ENTRY_NOT_FOUND,
+            crate::JobsReason::RecycleEntryNotFound,
             format!("recycle entry {entry_id}"),
         ))
     }
@@ -2031,7 +2031,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::jobs::RECYCLE_RESTORE_ALREADY_RUNNING,
+                    crate::JobsReason::RecycleRestoreAlreadyRunning,
                     format!("a recycle restore is already running for {entry_id}"),
                 )
             })?;
@@ -2177,8 +2177,11 @@ impl AppUseCase {
                 "recycle-destination:{}",
                 crate::stored_paths::path_to_stored_string(&original_path)
             )) {
-                return Err(AppError::validation_refused(crate::error_reasons::jobs::SELECTED_RECYCLE_ENTRIES_CANNOT_SHARE_SAME_RESTORE_DESTINATION, "selected recycle entries cannot share the same restore destination"
-                        .to_string()));
+                return Err(AppError::validation_refused(
+                    crate::JobsReason::SelectedRecycleEntriesCannotShareSameRestoreDestination,
+                    "selected recycle entries cannot share the same restore destination"
+                        .to_string(),
+                ));
             }
             expected_target_states.insert(entry_id.clone(), target_state);
             library_ids.insert(context.library_id);
@@ -2186,7 +2189,7 @@ impl AppUseCase {
         let fingerprint = fingerprint_parts.join("\n");
         if preview_fingerprint != fingerprint {
             return Err(AppError::validation_refused(
-                crate::error_reasons::jobs::RECYCLE_RESTORE_PREVIEW_STALE,
+                crate::JobsReason::RecycleRestorePreviewStale,
                 "recycle restore preview is stale; review the conflict choice again".to_string(),
             ));
         }
@@ -2201,8 +2204,11 @@ impl AppUseCase {
                 .try_acquire(&guard_key)
                 .await
                 .ok_or_else(|| {
-                    AppError::validation_refused(crate::error_reasons::jobs::RECYCLE_RESTORE_ALREADY_RUNNING_ONE_SELECTED_DESTINATIONS, "a recycle restore is already running for one of the selected destinations"
-                            .to_string())
+                    AppError::validation_refused(
+                        crate::JobsReason::RecycleRestoreAlreadyRunningOneSelectedDestinations,
+                        "a recycle restore is already running for one of the selected destinations"
+                            .to_string(),
+                    )
                 })?;
             guards.push(guard);
         }
@@ -2213,7 +2219,7 @@ impl AppUseCase {
             let current_state = restore_target_fingerprint(current);
             if expected_target_states.get(entry_id) != Some(&current_state) {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::jobs::RECYCLE_RESTORE_PREVIEW_STALE,
+                    crate::JobsReason::RecycleRestorePreviewStale,
                     "recycle restore preview is stale; review the conflict choice again"
                         .to_string(),
                 ));
@@ -2303,7 +2309,7 @@ impl AppUseCase {
     ) -> AppResult<Vec<String>> {
         let not_found = |entry_id: &str| {
             AppError::not_found_reason(
-                crate::error_reasons::jobs::RECYCLE_ENTRY_NOT_FOUND,
+                crate::JobsReason::RecycleEntryNotFound,
                 format!("recycle entry {entry_id}"),
             )
         };
@@ -2407,7 +2413,7 @@ impl AppUseCase {
         for entry_id in entry_ids {
             let library_id = available_by_id.get(entry_id).ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::jobs::RECYCLE_ENTRY_NOT_FOUND,
+                    crate::JobsReason::RecycleEntryNotFound,
                     format!("recycle entry {entry_id}"),
                 )
             })?;
@@ -2433,7 +2439,7 @@ impl AppUseCase {
                 .await
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::jobs::RECYCLE_OPERATION_ALREADY_RUNNING,
+                        crate::JobsReason::RecycleOperationAlreadyRunning,
                         format!("a recycle operation is already running for {entry_id}"),
                     )
                 })?;
@@ -2799,7 +2805,7 @@ impl AppUseCase {
                     .await?
                     .ok_or_else(|| {
                         AppError::unauthorized_reason(
-                            crate::error_reasons::jobs::LIBRARY_ACCESS_DENIED,
+                            crate::JobsReason::LibraryAccessDenied,
                             "You do not have access to this library".to_string(),
                         )
                     })?;
@@ -2817,7 +2823,7 @@ impl AppUseCase {
                     &library_roots,
                 ) {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::jobs::PATH_OUTSIDE_LIBRARY_ROOT,
+                        crate::JobsReason::PathOutsideLibraryRoot,
                         format!(
                             "refusing to restore recycle entry {} because original path is outside the resolved library roots: {}",
                             entry_id, manifest.original_path
@@ -2850,7 +2856,7 @@ impl AppUseCase {
         }
 
         Err(AppError::not_found_reason(
-            crate::error_reasons::jobs::RECYCLE_ENTRY_NOT_FOUND,
+            crate::JobsReason::RecycleEntryNotFound,
             format!("recycle entry {}", entry_id),
         ))
     }
@@ -3338,7 +3344,7 @@ impl AppUseCase {
 
         if !context.recycle_config.enabled || !context.recycle_config.cleanup_enabled {
             return Err(AppError::validation_refused(
-                crate::error_reasons::jobs::REPLACE_RECYCLE_BIN_UNAVAILABLE,
+                crate::JobsReason::ReplaceRecycleBinUnavailable,
                 format!(
                     "refusing to replace {} because the recycle bin is unavailable",
                     original_path.display()
@@ -3492,7 +3498,7 @@ impl AppUseCase {
                 let current = restore_target(&context.restore_destination).await?;
                 let current_state = restore_target_fingerprint(current);
                 if expected_target_states.get(entry_id) != Some(&current_state) {
-                    return Err(AppError::validation_refused(crate::error_reasons::jobs::RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION, "restore destination changed after confirmation; preview and retry this item"
+                    return Err(AppError::validation_refused(crate::JobsReason::RestoreDestinationChangedAfterConfirmation, "restore destination changed after confirmation; preview and retry this item"
                             .to_string()));
                 }
                 self.restore_recycled_item_from_context(
@@ -3829,7 +3835,7 @@ impl AppUseCase {
                     .await?
                     .ok_or_else(|| {
                         AppError::unauthorized_reason(
-                            crate::error_reasons::jobs::LIBRARY_ACCESS_DENIED,
+                            crate::JobsReason::LibraryAccessDenied,
                             "You do not have access to this library".to_string(),
                         )
                     })?;
@@ -3856,7 +3862,7 @@ impl AppUseCase {
         }
 
         Err(AppError::not_found_reason(
-            crate::error_reasons::jobs::RECYCLE_ENTRY_NOT_FOUND,
+            crate::JobsReason::RecycleEntryNotFound,
             format!("recycle entry {}", entry_id),
         ))
     }
@@ -3883,7 +3889,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::jobs::EMPTYING_RECYCLE_BIN_ALREADY_RUNNING,
+                    crate::JobsReason::EmptyingRecycleBinAlreadyRunning,
                     "emptying the recycle bin is already running",
                 )
             })?;
@@ -4476,7 +4482,10 @@ mod tests {
                 "refused:{}",
                 crate::FsSafetyReason::ConfiguredMediaRootUnavailable
             ),
-            format!("refused:{}", crate::delete_refusal::PATH_OUTSIDE_ROOTS),
+            format!(
+                "refused:{}",
+                crate::delete_refusal::DeleteRefusal::PathOutsideRoots
+            ),
         ];
         if cfg!(unix) {
             required.push(format!(

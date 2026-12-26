@@ -4,41 +4,22 @@
 //! `TEMPORARY_UNAVAILABLE` with the reason beside it and, when an indexer named
 //! one, the delay before the next search. The sentence is for people only.
 
-use crate::AppError;
-
-/// Why every indexer a search asked failed to answer it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum IndexerSearchFailureReason {
-    /// Every indexer that was asked failed, and at least one of them did so
-    /// without asking for the search to be repeated later.
-    AllFailed,
-    /// Every indexer that was asked is asking to be left alone for a while: a
-    /// rate limit, or a deferral with a delay.
-    Deferred,
+crate::reason_codes! {
+    /// Why every indexer a search asked failed to answer it.
+    pub enum IndexerSearchFailureReason {
+        /// Every indexer that was asked failed, and at least one of them did so
+        /// without asking for the search to be repeated later.
+        AllFailed => "INDEXER_SEARCH_ALL_FAILED",
+        /// Every indexer that was asked is asking to be left alone for a while: a
+        /// rate limit, or a deferral with a delay.
+        Deferred => "INDEXER_SEARCH_DEFERRED",
+    }
 }
 
 impl IndexerSearchFailureReason {
-    /// Every reason, in declaration order.
-    pub const ALL: &[Self] = &[Self::AllFailed, Self::Deferred];
-
+    /// The stable code clients read.
     pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::AllFailed => "INDEXER_SEARCH_ALL_FAILED",
-            Self::Deferred => "INDEXER_SEARCH_DEFERRED",
-        }
-    }
-
-    /// The reason a wire string names, or `None` for any other string.
-    pub fn parse(value: &str) -> Option<Self> {
-        Self::ALL
-            .iter()
-            .copied()
-            .find(|reason| reason.as_str() == value)
-    }
-
-    /// The reason `error` carries, or `None` when it is not a failed search.
-    pub fn of(error: &AppError) -> Option<Self> {
-        error.reason().and_then(Self::parse)
+        self.code()
     }
 }
 

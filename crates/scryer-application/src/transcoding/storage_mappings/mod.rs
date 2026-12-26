@@ -56,7 +56,7 @@ fn path_refusal(
     side: refusal::MappingSide,
 ) -> AppError {
     AppError::validation_refused_with_facts(
-        reason.code(),
+        reason,
         message,
         vec![
             RefusalFact::new(refusal::MAPPING_INDEX_FACT, index.to_string()),
@@ -77,7 +77,7 @@ fn checked_path(text: &str, index: usize, side: refusal::MappingSide) -> AppResu
     }
     if text.chars().count() > MAX_PATH_CHARS {
         return Err(AppError::validation_refused_with_facts(
-            refusal::StorageMappingReason::PathTooLong.code(),
+            refusal::StorageMappingReason::PathTooLong,
             format!(
                 "Storage mapping {}'s {side} path is longer than {MAX_PATH_CHARS} characters.",
                 index + 1
@@ -123,7 +123,7 @@ fn checked_path(text: &str, index: usize, side: refusal::MappingSide) -> AppResu
 pub fn checked_mappings(inputs: Vec<StorageMappingInput>) -> AppResult<Vec<StorageMapping>> {
     if inputs.len() > MAX_MAPPINGS_PER_EXECUTOR {
         return Err(AppError::validation_refused_with_facts(
-            refusal::StorageMappingReason::TooMany.code(),
+            refusal::StorageMappingReason::TooMany,
             format!("An executor holds at most {MAX_MAPPINGS_PER_EXECUTOR} storage mappings."),
             vec![RefusalFact::new(
                 refusal::MAX_MAPPINGS_FACT,
@@ -138,7 +138,7 @@ pub fn checked_mappings(inputs: Vec<StorageMappingInput>) -> AppResult<Vec<Stora
         let host = checked_path(&input.host_prefix, index, refusal::MappingSide::Host)?;
         if seen.iter().any(|earlier| earlier.same_as(&scryer)) {
             return Err(AppError::validation_refused_with_facts(
-                refusal::StorageMappingReason::DuplicateScryerPrefix.code(),
+                refusal::StorageMappingReason::DuplicateScryerPrefix,
                 format!(
                     "Storage mapping {} maps a Scryer path another mapping already maps.",
                     index + 1

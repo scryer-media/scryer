@@ -263,7 +263,7 @@ impl OAuthRepository for OAuthStore {
         .await?;
         if rows == 0 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::IDENTITY_API_KEY_NOT_ENVIRONMENT_MANAGED,
+                crate::error_reasons::AccountReason::ApiKeyNotEnvironmentManaged,
                 "an API key with this lookup ID is not environment-managed",
             ));
         }
@@ -629,7 +629,7 @@ impl OAuthRepository for OAuthStore {
                             .await?;
                         if rows == 0 {
                             return Err(AppError::unauthorized_reason(
-                                crate::error_reasons::IDENTITY_OAUTH_CLIENT_DISABLED_UNAVAILABLE,
+                                crate::error_reasons::OauthReason::ClientDisabledUnavailable,
                                 "OAuth client is disabled or unavailable",
                             ));
                         }
@@ -664,7 +664,7 @@ impl OAuthRepository for OAuthStore {
                         .await?;
                     if rows == 0 {
                         return Err(AppError::unauthorized_reason(
-                            crate::error_reasons::IDENTITY_OAUTH_CLIENT_DISABLED_UNAVAILABLE,
+                            crate::error_reasons::OauthReason::ClientDisabledUnavailable,
                             "OAuth client is disabled or unavailable",
                         ));
                     }
@@ -758,7 +758,7 @@ impl OAuthRepository for OAuthStore {
                     .await?
                     .ok_or_else(|| {
                         AppError::not_found_reason(
-                            crate::error_reasons::IDENTITY_OAUTH_GRANT_NOT_FOUND,
+                            crate::error_reasons::OauthReason::GrantNotFound,
                             format!("OAuth grant {}", grant.id),
                         )
                     })?;

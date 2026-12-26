@@ -529,7 +529,10 @@ impl MediaServerSignalReader for StubSignalReader {
     ) -> Result<Vec<ProviderPlayedItem>, SignalReadFailure> {
         self.calls.fetch_add(1, Ordering::SeqCst);
         if self.failing.contains(external_user_id) {
-            return Err(SignalReadFailure::new(reasons::ACCESS_DENIED, "status 401"));
+            return Err(SignalReadFailure::new(
+                reasons::WatchSyncReason::AccessDenied,
+                "status 401",
+            ));
         }
         Ok(self
             .items
@@ -543,13 +546,13 @@ impl MediaServerSignalReader for StubSignalReader {
     ) -> Result<Vec<crate::ports::ProviderAccountFavorites>, SignalReadFailure> {
         let Some(favorites) = &self.favorites else {
             return Err(SignalReadFailure::new(
-                reasons::SOURCE_UNAVAILABLE,
+                reasons::WatchSyncReason::SourceUnavailable,
                 "no favourites in this fixture",
             ));
         };
         if self.favorites_failing.load(Ordering::SeqCst) {
             return Err(SignalReadFailure::new(
-                reasons::REQUEST_FAILED,
+                reasons::WatchSyncReason::RequestFailed,
                 "account list unavailable",
             ));
         }
@@ -562,7 +565,7 @@ impl MediaServerSignalReader for StubSignalReader {
                 external_account_id: account.clone(),
                 favorites: if failing {
                     Err(SignalReadFailure::new(
-                        reasons::ITEMS_UNREADABLE,
+                        reasons::WatchSyncReason::ItemsUnreadable,
                         "favourites unavailable",
                     ))
                 } else {
@@ -578,7 +581,7 @@ impl MediaServerSignalReader for StubSignalReader {
         match &self.audience {
             Some(answer) => answer.clone(),
             None => Err(SignalReadFailure::new(
-                reasons::SOURCE_UNAVAILABLE,
+                reasons::WatchSyncReason::SourceUnavailable,
                 "no audience in this fixture",
             )),
         }
@@ -1198,7 +1201,7 @@ async fn an_unmapped_observation_is_retained_with_no_subject() {
     assert!(state.last_error.is_some());
     assert_eq!(
         state.last_error_code.as_deref(),
-        Some(reasons::UNMAPPED_PLAYED_MOVIES)
+        Some(reasons::WatchSyncReason::UnmappedPlayedMovies.code())
     );
     assert!(state.last_success_at.is_none());
     // A recent successful sweep must not make a later incomplete answer safe.
@@ -1213,7 +1216,7 @@ async fn an_unmapped_observation_is_retained_with_no_subject() {
     assert_matches!(
         context.freshness,
         crate::lifecycle_rules::facts::WatchSignalFreshness::Unavailable(
-            crate::lifecycle_rules::facts::unknown_reason::SIGNAL_SYNC_INCOMPLETE
+            crate::lifecycle_rules::facts::unknown_reason::UnknownReason::SignalSyncIncomplete
         )
     );
 }
@@ -1262,7 +1265,7 @@ async fn a_re_enabled_connection_reports_never_swept_until_it_sweeps_again() {
     assert_matches!(
         context.freshness,
         crate::lifecycle_rules::facts::WatchSignalFreshness::Unavailable(
-            crate::lifecycle_rules::facts::unknown_reason::SIGNAL_SYNC_NEVER_SUCCEEDED
+            crate::lifecycle_rules::facts::unknown_reason::UnknownReason::SignalSyncNeverSucceeded
         ),
         "a pre-disable success is not evidence that the re-enabled connection has swept: {:?}",
         context.freshness
@@ -1341,7 +1344,7 @@ async fn a_link_the_sweep_did_not_read_is_unobserved_whatever_its_timestamp() {
     assert_eq!(
         context.freshness,
         crate::lifecycle_rules::facts::WatchSignalFreshness::Unavailable(
-            crate::lifecycle_rules::facts::unknown_reason::PARTICIPANTS_NOT_YET_SWEPT
+            crate::lifecycle_rules::facts::unknown_reason::UnknownReason::ParticipantsNotYetSwept
         )
     );
     assert!(context.linked_user_ids.contains(PARTICIPANT_SCRYER_ID));
@@ -1404,7 +1407,7 @@ async fn a_link_repointed_at_another_server_account_is_unobserved() {
     assert_eq!(
         context.freshness,
         crate::lifecycle_rules::facts::WatchSignalFreshness::Unavailable(
-            crate::lifecycle_rules::facts::unknown_reason::PARTICIPANTS_NOT_YET_SWEPT
+            crate::lifecycle_rules::facts::unknown_reason::UnknownReason::ParticipantsNotYetSwept
         )
     );
 }
@@ -1439,7 +1442,7 @@ async fn a_clean_sweep_state_without_a_roster_observes_nobody() {
     assert_eq!(
         context.freshness,
         crate::lifecycle_rules::facts::WatchSignalFreshness::Unavailable(
-            crate::lifecycle_rules::facts::unknown_reason::PARTICIPANTS_NOT_YET_SWEPT
+            crate::lifecycle_rules::facts::unknown_reason::UnknownReason::ParticipantsNotYetSwept
         )
     );
     assert!(context.unswept_user_ids.contains(PARTICIPANT_SCRYER_ID));
@@ -1467,7 +1470,7 @@ async fn links_made_after_a_sweep_over_nobody_are_not_yet_swept() {
     assert_eq!(
         nobody.freshness,
         crate::lifecycle_rules::facts::WatchSignalFreshness::Unavailable(
-            crate::lifecycle_rules::facts::unknown_reason::NO_LINKED_PARTICIPANTS
+            crate::lifecycle_rules::facts::unknown_reason::UnknownReason::NoLinkedParticipants
         )
     );
 
@@ -1478,7 +1481,7 @@ async fn links_made_after_a_sweep_over_nobody_are_not_yet_swept() {
     assert_eq!(
         context.freshness,
         crate::lifecycle_rules::facts::WatchSignalFreshness::Unavailable(
-            crate::lifecycle_rules::facts::unknown_reason::PARTICIPANTS_NOT_YET_SWEPT
+            crate::lifecycle_rules::facts::unknown_reason::UnknownReason::ParticipantsNotYetSwept
         )
     );
 }
@@ -1837,7 +1840,7 @@ async fn an_incomplete_emby_read_leaves_the_connection_without_a_clean_sweep() {
     assert!(state.last_error.is_some());
     assert_eq!(
         state.last_error_code.as_deref(),
-        Some(reasons::ACCESS_DENIED)
+        Some(reasons::WatchSyncReason::AccessDenied.code())
     );
     assert_eq!(state.provider, MediaServerProvider::Emby);
 }
@@ -1895,7 +1898,7 @@ async fn a_connection_that_cannot_be_opened_records_its_code_and_reads_nobody() 
         vec![verified_account()],
         StubSignalSource {
             open_failure: Some(SignalReadFailure::new(
-                reasons::PLEX_SERVER_NOT_SELECTED,
+                reasons::WatchSyncReason::PlexServerNotSelected,
                 "no Plex server selected",
             )),
             ..Default::default()
@@ -1913,7 +1916,7 @@ async fn a_connection_that_cannot_be_opened_records_its_code_and_reads_nobody() 
     let state = fixture.signals.state_for(CONNECTION_ID).await.unwrap();
     assert_eq!(
         state.last_error_code.as_deref(),
-        Some(reasons::PLEX_SERVER_NOT_SELECTED)
+        Some(reasons::WatchSyncReason::PlexServerNotSelected.code())
     );
     assert!(state.last_success_at.is_none());
 }
@@ -2062,7 +2065,7 @@ async fn an_unmatched_movie_whose_file_is_in_a_library_root_keeps_the_sweep_inco
     .await;
     assert_eq!(
         state.last_error_code.as_deref(),
-        Some(reasons::UNMAPPED_PLAYED_MOVIES)
+        Some(reasons::WatchSyncReason::UnmappedPlayedMovies.code())
     );
     assert!(state.last_success_at.is_none());
 }
@@ -2153,7 +2156,7 @@ async fn a_failed_audience_read_keeps_the_rows_but_clears_the_read_marker() {
         vec![verified_account()],
         StubSignalSource {
             audience: Some(Err(SignalReadFailure::new(
-                reasons::ACCESS_DENIED,
+                reasons::WatchSyncReason::AccessDenied,
                 "status 401",
             ))),
             ..Default::default()
@@ -2254,7 +2257,7 @@ async fn the_audience_gate_opens_only_when_every_enabled_connection_was_read() {
     assert_eq!(
         context.audience,
         crate::lifecycle_rules::facts::WatchSignalFreshness::Unavailable(
-            crate::lifecycle_rules::facts::unknown_reason::AUDIENCE_NOT_READ
+            crate::lifecycle_rules::facts::unknown_reason::UnknownReason::AudienceNotRead
         )
     );
 }
@@ -2295,7 +2298,7 @@ async fn a_sweep_with_nobody_linked_still_reads_the_audience() {
     assert_eq!(
         context.freshness,
         crate::lifecycle_rules::facts::WatchSignalFreshness::Unavailable(
-            crate::lifecycle_rules::facts::unknown_reason::NO_LINKED_PARTICIPANTS
+            crate::lifecycle_rules::facts::unknown_reason::UnknownReason::NoLinkedParticipants
         )
     );
 }
@@ -2310,7 +2313,7 @@ async fn an_audience_marker_that_cannot_be_cleared_fails_the_sweep() {
         vec![verified_account()],
         StubSignalSource {
             audience: Some(Err(SignalReadFailure::new(
-                reasons::REQUEST_FAILED,
+                reasons::WatchSyncReason::RequestFailed,
                 "connection reset",
             ))),
             ..Default::default()
@@ -2338,7 +2341,7 @@ async fn an_audience_marker_that_cannot_be_cleared_fails_the_sweep() {
     let state = fixture.signals.state_for(CONNECTION_ID).await.unwrap();
     assert_eq!(
         state.last_error_code.as_deref(),
-        Some(reasons::STORE_FAILED)
+        Some(reasons::WatchSyncReason::StoreFailed.code())
     );
     let context = fixture.app.lifecycle_watch_context().await.unwrap();
     assert_ne!(
@@ -2522,7 +2525,7 @@ async fn an_unplaceable_favourite_holds_its_account_unknown_and_nothing_else() {
     assert_eq!(stranger.read_at, None);
     assert_eq!(
         stranger.failure_reason.as_deref(),
-        Some(reasons::UNPLACED_FAVORITES)
+        Some(reasons::WatchSyncReason::UnplacedFavorites.code())
     );
     assert!(reads[PARTICIPANT_EXTERNAL_ID].read_at.is_some());
     let orphan = fixture

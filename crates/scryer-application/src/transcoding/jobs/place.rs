@@ -647,7 +647,7 @@ pub(crate) async fn place_transcode_output(
         .with_detail(&rejection.message);
         failure.facts = vec![RefusalFact::new(
             refusal::IMPORT_REASON_FACT,
-            rejection.recycle_reason,
+            rejection.recycle_reason.code(),
         )];
         failure
     })?;
@@ -771,7 +771,7 @@ pub(crate) async fn place_transcode_output(
                 .with_detail(&rejection.message);
                 failure.facts = vec![RefusalFact::new(
                     refusal::IMPORT_REASON_FACT,
-                    rejection.recycle_reason,
+                    rejection.recycle_reason.code(),
                 )];
                 return Err(failure);
             }

@@ -54,7 +54,7 @@ pub struct OidcProviderTest {
     pub ok: bool,
     /// The document that failed to load or check, when one did.
     pub failed_step: Option<Endpoint>,
-    pub reason: Option<&'static str>,
+    pub reason: Option<scryer_media_auth::Reason>,
     pub message: Option<String>,
 }
 
@@ -73,7 +73,7 @@ fn check_display_name(value: &str) -> AppResult<String> {
     if value.is_empty() || value.chars().count() > MAX_OIDC_DISPLAY_NAME_CHARS || has_control(value)
     {
         return Err(AppError::validation_refused(
-            refusal::DISPLAY_NAME_INVALID,
+            refusal::OidcRefusal::DisplayNameInvalid,
             format!(
                 "the display name must be 1 to {MAX_OIDC_DISPLAY_NAME_CHARS} characters without control characters"
             ),
@@ -119,7 +119,7 @@ fn check_scopes(values: &[String]) -> AppResult<Vec<String>> {
     Ok(scopes)
 }
 
-fn check_provider_group(value: &str, reason: &'static str) -> AppResult<String> {
+fn check_provider_group(value: &str, reason: refusal::OidcRefusal) -> AppResult<String> {
     if value.trim().is_empty() || value.len() > MAX_GROUP_LEN || has_control(value) {
         return Err(AppError::validation_refused(
             reason,
@@ -167,7 +167,7 @@ impl AppUseCase {
             .origin()
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    refusal::PUBLIC_URL_REQUIRED,
+                    refusal::OidcRefusal::PublicUrlRequired,
                     "single sign-on needs the public URL; set it in Settings → General",
                 )
             })?;
@@ -269,7 +269,7 @@ impl AppUseCase {
                 .map(|provider| provider.client_secret.clone())
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        refusal::CLIENT_SECRET_REQUIRED,
+                        refusal::OidcRefusal::ClientSecretRequired,
                         "a client secret is required",
                     )
                 })?,
@@ -283,7 +283,7 @@ impl AppUseCase {
             .unwrap_or_else(|| GroupsClaimName::DEFAULT.to_string());
         GroupsClaimName::new(&groups_claim).map_err(|error| protocol_refusal(&error))?;
         let required_group = blank_to_none(input.required_group)
-            .map(|group| check_provider_group(&group, refusal::REQUIRED_GROUP_INVALID))
+            .map(|group| check_provider_group(&group, refusal::OidcRefusal::RequiredGroupInvalid))
             .transpose()?;
         let ca_certificate_pem = blank_to_none(input.ca_certificate_pem);
         if let Some(pem) = ca_certificate_pem.as_deref() {
@@ -301,7 +301,7 @@ impl AppUseCase {
         self.require_groups_exist(&starting_group_ids).await?;
         let callback_url = self.oidc_callback_url().ok_or_else(|| {
             AppError::validation_refused(
-                refusal::PUBLIC_URL_REQUIRED,
+                refusal::OidcRefusal::PublicUrlRequired,
                 "single sign-on needs the public URL; set it in Settings → General",
             )
         })?;
@@ -358,7 +358,7 @@ impl AppUseCase {
             Err(error) => OidcProviderTest {
                 ok: false,
                 failed_step: error.endpoint(),
-                reason: Some(error.reason().code()),
+                reason: Some(error.reason()),
                 message: Some(error.to_string()),
             },
         })
@@ -367,7 +367,7 @@ impl AppUseCase {
     async fn require_groups_exist(&self, group_ids: &[String]) -> AppResult<()> {
         if group_ids.len() > MAX_OIDC_GROUP_ITEMS {
             return Err(AppError::validation_refused(
-                crate::identity::refusal::TOO_MANY_ITEMS,
+                crate::identity::refusal::GroupRefusal::TooManyItems,
                 format!("at most {MAX_OIDC_GROUP_ITEMS} groups can be named"),
             ));
         }
@@ -382,7 +382,7 @@ impl AppUseCase {
             .collect();
         if let Some(missing) = group_ids.iter().find(|id| !found.contains(*id)) {
             return Err(AppError::not_found_reason(
-                crate::identity::refusal::NOT_FOUND,
+                crate::identity::refusal::GroupRefusal::NotFound,
                 format!("group {missing}"),
             ));
         }
@@ -427,7 +427,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    refusal::PROVIDER_NOT_CONFIGURED,
+                    refusal::OidcRefusal::ProviderNotConfigured,
                     "no single sign-on provider is set up",
                 )
             })?;
@@ -452,13 +452,13 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    refusal::PROVIDER_NOT_CONFIGURED,
+                    refusal::OidcRefusal::ProviderNotConfigured,
                     "no single sign-on provider is set up",
                 )
             })?;
         if mappings.len() > MAX_OIDC_GROUP_ITEMS {
             return Err(AppError::validation_refused(
-                crate::identity::refusal::TOO_MANY_ITEMS,
+                crate::identity::refusal::GroupRefusal::TooManyItems,
                 format!("at most {MAX_OIDC_GROUP_ITEMS} mappings can be saved"),
             ));
         }
@@ -467,7 +467,7 @@ impl AppUseCase {
             checked.insert(OidcGroupMapping {
                 provider_group: check_provider_group(
                     &mapping.provider_group,
-                    refusal::GROUP_MAPPING_INVALID,
+                    refusal::OidcRefusal::GroupMappingInvalid,
                 )?,
                 group_id: mapping.group_id,
             });
@@ -550,7 +550,7 @@ impl AppUseCase {
             .filter(|provider| provider.enabled)
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    refusal::PROVIDER_NOT_CONFIGURED,
+                    refusal::OidcRefusal::ProviderNotConfigured,
                     "single sign-on is not set up",
                 )
             })?;
@@ -592,14 +592,14 @@ mod tests {
     #[test]
     fn a_provider_group_name_keeps_its_exact_text() {
         assert_eq!(
-            check_provider_group(" Admins", refusal::GROUP_MAPPING_INVALID).unwrap(),
+            check_provider_group(" Admins", refusal::OidcRefusal::GroupMappingInvalid).unwrap(),
             " Admins"
         );
-        assert!(check_provider_group("   ", refusal::GROUP_MAPPING_INVALID).is_err());
+        assert!(check_provider_group("   ", refusal::OidcRefusal::GroupMappingInvalid).is_err());
         assert!(
             check_provider_group(
                 &"x".repeat(MAX_GROUP_LEN + 1),
-                refusal::GROUP_MAPPING_INVALID
+                refusal::OidcRefusal::GroupMappingInvalid
             )
             .is_err()
         );

@@ -76,6 +76,16 @@ impl MediaSourceUnreadableCause {
     }
 }
 
+impl crate::reason_codes::ReasonCode for MediaSourceUnreadableCause {
+    fn code(self) -> &'static str {
+        Self::code(self)
+    }
+
+    fn parse(code: &str) -> Option<Self> {
+        Self::from_code(code)
+    }
+}
+
 /// A media file that could not be read just now, and why.
 #[derive(Clone, Debug)]
 pub struct MediaSourceUnreadable {
@@ -109,7 +119,7 @@ impl MediaSourceUnreadable {
     pub(crate) fn into_error(self) -> AppError {
         match self.cause {
             MediaSourceUnreadableCause::Changed => {
-                AppError::validation_refused(self.cause.code(), self.message)
+                AppError::validation_refused(self.cause, self.message)
             }
             MediaSourceUnreadableCause::Missing
             | MediaSourceUnreadableCause::Unreachable

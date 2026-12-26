@@ -404,14 +404,14 @@ mod scan {
             let row = self.optical_import(actor, id).await?;
             if !self.optical_enabled().await? {
                 return Err(AppError::validation_refused(
-                    refusal::OpticalReason::Disabled.code(),
+                    refusal::OpticalReason::Disabled,
                     "Optical imports are disabled.",
                 ));
             }
             self.ensure_transcoding_allowed()?;
             if row.state != OpticalImportState::Open {
                 return Err(AppError::validation_refused(
-                    refusal::OpticalReason::ImportEnded.code(),
+                    refusal::OpticalReason::ImportEnded,
                     "The optical import has already ended.",
                 ));
             }
@@ -428,7 +428,7 @@ mod scan {
                 .map(|hash| *hash.as_bytes())
                 .ok_or_else(not_ready)?;
             let refused = |reason: refusal::OpticalReason| {
-                AppError::validation_refused(reason.code(), "The drive cannot scan its disc now.")
+                AppError::validation_refused(reason, "The drive cannot scan its disc now.")
             };
             if let Some((generation, _)) = self.optical_drive_now(&row.worker_id, &row.drive_id) {
                 self.take_drive_from_menu_fetch(&row.worker_id, &row.drive_id, generation)
@@ -615,7 +615,7 @@ mod scan {
                         .position(|title| title.disc_title_id == after)
                         .ok_or_else(|| {
                             AppError::validation_refused(
-                                refusal::OpticalReason::CursorInvalid.code(),
+                                refusal::OpticalReason::CursorInvalid,
                                 "The page cursor is not valid.",
                             )
                         })?
@@ -718,7 +718,7 @@ mod scan {
             .await
             .map_err(|error| AppError::Repository(format!("reading a disc's titles: {error}")))?
             .map_err(|reason: refusal::OpticalReason| {
-                AppError::validation_refused(reason.code(), "The disc's titles could not be read.")
+                AppError::validation_refused(reason, "The disc's titles could not be read.")
             })
         }
     }
@@ -752,7 +752,7 @@ mod scan {
 
     fn not_ready() -> AppError {
         AppError::validation_refused(
-            refusal::OpticalReason::ImportNotReady.code(),
+            refusal::OpticalReason::ImportNotReady,
             "The disc is not inspected, or its read has already started.",
         )
     }
@@ -765,10 +765,7 @@ mod scan {
         pub fn optical_titles_mode(&self, row: &OpticalImport) -> AppResult<()> {
             use scryer_transcode_link::checkin::{ReaderKind, ReaderMissing, Registration};
             let refused = |reason: refusal::OpticalReason, message: &str| {
-                Err(AppError::validation_refused(
-                    reason.code(),
-                    message.to_owned(),
-                ))
+                Err(AppError::validation_refused(reason, message.to_owned()))
             };
             if row.disc_type.is_none() {
                 return Err(not_ready());
@@ -820,7 +817,7 @@ mod no_scan {
 
     fn no_discs<T>() -> AppResult<T> {
         Err(AppError::validation_refused(
-            refusal::OpticalReason::Disabled.code(),
+            refusal::OpticalReason::Disabled,
             "This build of Scryer does not read discs.",
         ))
     }

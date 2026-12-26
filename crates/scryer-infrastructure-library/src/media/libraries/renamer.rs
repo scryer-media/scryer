@@ -36,7 +36,7 @@ impl LibraryRenamer for FileSystemLibraryRenamer {
             if matches!(item.write_action, RenameWriteAction::Move) && item.proposed_path.is_none()
             {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::MEDIA_RENAME_TARGET_PATH_REQUIRED,
+                    crate::error_reasons::MediaFileReason::RenameTargetPathRequired,
                     "rename target path is required for move actions",
                 ));
             }

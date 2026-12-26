@@ -355,9 +355,11 @@ pub(super) fn copy_refusal(refused: Refused, sentence: String) -> AppError {
         ),
         // Storage that timed out or could not be reached carries its own
         // variant and reason; every other refusal is a repository failure.
-        Refused::Unreachable(_) | Refused::TimedOut(_) => {
-            AppError::temporary_unavailable_reason(refused.reason(), sentence, None)
-        }
+        Refused::Unreachable(_) | Refused::TimedOut(_) => AppError::temporary_unavailable_reason(
+            crate::reason_codes::CarriedReason::of_disk_refusal(refused),
+            sentence,
+            None,
+        ),
         _ => AppError::Repository(sentence),
     }
 }

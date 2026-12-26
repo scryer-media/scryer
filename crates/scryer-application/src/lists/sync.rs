@@ -304,9 +304,11 @@ pub async fn sync_subscription(
                         Err(error) => {
                             // Only a refusal of the grant expires the account;
                             // a transient refresh failure is retried next sync.
-                            let rate_limited =
-                                crate::lists::account_transport::auth_failure_code(&error)
-                                    == Some(crate::lists::account_transport::RATE_LIMITED);
+                            let rate_limited = crate::lists::account_transport::auth_failure_code(
+                                &error,
+                            ) == Some(
+                                crate::lists::account_transport::AuthFailureCode::RateLimited,
+                            );
                             let class =
                                 match error {
                                     crate::AppError::TemporaryUnavailable {

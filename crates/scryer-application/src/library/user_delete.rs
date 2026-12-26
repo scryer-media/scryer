@@ -1,5 +1,6 @@
 use super::*;
 use crate::disk::{Disk, EntryKind, PathReading};
+use crate::reason_codes::CarriedReason;
 use crate::stored_paths::path_to_stored_string;
 use crate::stored_paths::stored_path_to_path_buf;
 // Media here means a standalone library file, as library scans catalog it: a
@@ -231,7 +232,7 @@ pub(crate) fn split_recycle_bin_state(fingerprint: &str) -> AppResult<(&str, boo
         return Ok((manifest, false));
     }
     Err(AppError::validation_refused(
-        crate::delete_refusal::PREVIEW_STALE,
+        crate::delete_refusal::DeleteRefusal::PreviewStale,
         "delete preview is stale; refresh the delete dialog and confirm again",
     ))
 }
@@ -246,13 +247,13 @@ pub(crate) fn ensure_disposal_allowed(
 ) -> AppResult<()> {
     if previewed.is_some_and(|previewed| previewed != enabled) {
         return Err(AppError::validation_refused(
-            crate::delete_refusal::RECYCLE_BIN_CHANGED,
+            crate::delete_refusal::DeleteRefusal::RecycleBinChanged,
             "the recycle bin was turned on or off after the preview; nothing was removed",
         ));
     }
     if disposal == MediaFileDisposal::Recycle && !enabled {
         return Err(AppError::validation_refused(
-            crate::delete_refusal::RECYCLE_BIN_DISABLED,
+            crate::delete_refusal::DeleteRefusal::RecycleBinDisabled,
             "the recycle bin is turned off; nothing was removed",
         ));
     }
@@ -1802,7 +1803,7 @@ impl AppUseCase {
         // The recycle below would delete outright with the bin off.
         if !config.enabled {
             return Err(AppError::validation_refused(
-                crate::delete_refusal::RECYCLE_BIN_DISABLED,
+                crate::delete_refusal::DeleteRefusal::RecycleBinDisabled,
                 "the recycle bin is turned off; nothing was removed",
             ));
         }
@@ -1930,7 +1931,7 @@ impl AppUseCase {
         let path = normalize_absolute_path(&stored_path_to_path_buf(&file.file_path))?;
         let changed = || {
             AppError::validation_refused(
-                crate::delete_refusal::PREVIEW_STALE,
+                crate::delete_refusal::DeleteRefusal::PreviewStale,
                 "the reviewed primary file changed; nothing was removed",
             )
         };
@@ -2054,7 +2055,7 @@ impl AppUseCase {
     /// on or off: the operator confirmed the other way of removing the file.
     pub(crate) fn recycle_bin_changed_refusal() -> AppError {
         AppError::validation_refused(
-            crate::delete_refusal::PREVIEW_STALE,
+            crate::delete_refusal::DeleteRefusal::PreviewStale,
             "the recycle bin was turned on or off after the preview; nothing was removed",
         )
     }
@@ -2071,7 +2072,7 @@ impl AppUseCase {
             || receipt.deleted_path != issue.file_path_snapshot
         {
             return Err(AppError::validation_refused(
-                crate::delete_refusal::PREVIEW_STALE,
+                crate::delete_refusal::DeleteRefusal::PreviewStale,
                 "the delete receipt no longer matches the reviewed file",
             ));
         }
@@ -2117,7 +2118,7 @@ impl AppUseCase {
         // Read last: what is unlinked is the file that was just proven.
         if !crate::recycle_bin::source_version_matches(&copy.path, &copy.version).await? {
             return Err(AppError::validation_refused(
-                crate::delete_refusal::PREVIEW_STALE,
+                crate::delete_refusal::DeleteRefusal::PreviewStale,
                 "the download copy changed before it was deleted; it was left in place",
             ));
         }
@@ -2171,7 +2172,7 @@ impl AppUseCase {
             .filter(|title| title.library_id == issue.library_id)
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::delete_refusal::PREVIEW_STALE,
+                    crate::delete_refusal::DeleteRefusal::PreviewStale,
                     "the reviewed file ownership could not be revalidated",
                 )
             })?;
@@ -2335,7 +2336,7 @@ impl AppUseCase {
             .filter(|title| title.library_id == issue.library_id)
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::delete_refusal::PREVIEW_STALE,
+                    crate::delete_refusal::DeleteRefusal::PreviewStale,
                     "the reviewed file ownership could not be revalidated",
                 )
             })?;
@@ -2557,7 +2558,7 @@ impl AppUseCase {
                     .any(|(_, file)| file.title_id != title.title_id)
                 {
                     return Err(AppError::validation_refused(
-                        crate::title_delete::FOREIGN_MEDIA,
+                        crate::title_delete::TitleDeleteReason::ForeignMedia,
                         "title folder contains media recorded for another title; files and catalog rows were preserved",
                     ));
                 }
@@ -2604,17 +2605,18 @@ impl AppUseCase {
         authority: DeleteConfirmationAuthority<'_>,
     ) -> AppResult<UserDeleteManifest> {
         let manifest = self.build_delete_manifest(context.clone()).await?;
-        let (stale_reason, typed_reason) = if matches!(context, UserDeleteContext::Title(_)) {
-            (
-                crate::title_delete::PREVIEW_STALE,
-                crate::title_delete::TYPED_CONFIRMATION_REQUIRED,
-            )
-        } else {
-            (
-                crate::delete_refusal::PREVIEW_STALE,
-                crate::delete_refusal::TYPED_CONFIRMATION_REQUIRED,
-            )
-        };
+        let (stale_reason, typed_reason): (CarriedReason, CarriedReason) =
+            if matches!(context, UserDeleteContext::Title(_)) {
+                (
+                    crate::title_delete::TitleDeleteReason::PreviewStale.into(),
+                    crate::title_delete::TitleDeleteReason::TypedConfirmationRequired.into(),
+                )
+            } else {
+                (
+                    crate::delete_refusal::DeleteRefusal::PreviewStale.into(),
+                    crate::delete_refusal::DeleteRefusal::TypedConfirmationRequired.into(),
+                )
+            };
         if manifest.fingerprint != preview_fingerprint {
             return Err(AppError::validation_refused(
                 stale_reason,
@@ -2782,7 +2784,7 @@ impl AppUseCase {
         // filesystem trouble) may pass, and is reported as it is.
         claim.map_err(|error| match error {
             AppError::Validation(_) | AppError::ValidationRefused { .. } | AppError::ValidationRefusedWithCount { .. } => {
-                AppError::validation_refused(TITLE_FOLDER_UNKNOWN, format!(
+                AppError::validation_refused(TitleFolderReason::Unknown, format!(
                     "title folder ownership is missing and the folder its files are in ({}) cannot be recorded for it: {error}; correct the title's folder before deleting files",
                     folder.display()
                 ))
@@ -3088,16 +3090,21 @@ fn title_delete_boundary_error(error: AppError) -> AppError {
         AppError::Validation(_)
         | AppError::ValidationRefused { .. }
         | AppError::ValidationRefusedWithCount { .. } => AppError::validation_refused(
-            crate::title_delete::MIXED_LAYOUT,
+            crate::title_delete::TitleDeleteReason::MixedLayout,
             "title folder also holds other titles or a mixed layout; change this title's folder to the one that directly holds its media, then delete again",
         ),
         error => error,
     }
 }
 
-/// The reason a title delete gives when it cannot tell which folder is the
-/// title's. Removing the title from the catalog without its files still works.
-pub(crate) const TITLE_FOLDER_UNKNOWN: &str = "title_folder_unknown";
+crate::reason_codes! {
+    /// Why a title delete cannot name the title's folder.
+    pub(crate) enum TitleFolderReason {
+        /// Which folder is the title's cannot be told. Removing the title from
+        /// the catalog without its files still works.
+        Unknown => "title_folder_unknown",
+    }
+}
 
 /// What a title delete does when the title has no recorded folder.
 #[derive(Clone, Copy)]
@@ -3166,7 +3173,7 @@ fn implied_title_folder(
             Some(existing) if *existing == folder => {}
             Some(existing) => {
                 return Err(AppError::validation_refused(
-                    TITLE_FOLDER_UNKNOWN,
+                    TitleFolderReason::Unknown,
                     format!(
                         "title folder ownership is missing and its recorded files are in more than one folder ({} and {}); correct the title's folder before deleting files",
                         existing.display(),
@@ -3187,7 +3194,7 @@ fn implied_title_folder(
 fn required_title_delete_folder(folder_path: Option<String>) -> AppResult<String> {
     normalize_optional_path_string(folder_path).ok_or_else(|| {
         AppError::validation_refused(
-            TITLE_FOLDER_UNKNOWN,
+            TitleFolderReason::Unknown,
             "title folder ownership is missing; rescan the title to record its folder before deleting files",
         )
     })
@@ -3264,7 +3271,7 @@ fn build_title_delete_manifest(context: TitleDeleteContext) -> AppResult<UserDel
 
     if normalized_roots.contains(&normalized_folder) {
         return Err(AppError::validation_refused(
-            crate::title_delete::FOLDER_IS_ROOT,
+            crate::title_delete::TitleDeleteReason::FolderIsRoot,
             format!(
                 "refusing to delete title folder {} because it matches a configured root folder",
                 normalized_folder.display()
@@ -3274,7 +3281,7 @@ fn build_title_delete_manifest(context: TitleDeleteContext) -> AppResult<UserDel
 
     if !path_is_under_any_root(&normalized_folder, &normalized_roots) {
         return Err(AppError::validation_refused(
-            crate::title_delete::FOLDER_OUTSIDE_ROOTS,
+            crate::title_delete::TitleDeleteReason::FolderOutsideRoots,
             format!(
                 "refusing to delete title folder {} because it is outside the configured root folders",
                 normalized_folder.display()
@@ -3300,7 +3307,7 @@ fn build_title_delete_manifest(context: TitleDeleteContext) -> AppResult<UserDel
             .unwrap_or(true);
         if needs_exact && exact.overlaps(&tracked.folder_path)? {
             return Err(AppError::validation_refused(
-                crate::title_delete::FOLDER_OVERLAPS_TITLE,
+                crate::title_delete::TitleDeleteReason::FolderOverlapsTitle,
                 format!(
                     "refusing to delete title folder {raw_folder_path} because it overlaps another title's recorded folder {} ({})",
                     tracked.title_name, tracked.folder_path
@@ -3316,7 +3323,7 @@ fn build_title_delete_manifest(context: TitleDeleteContext) -> AppResult<UserDel
         Some(EntryKind::Directory) => {}
         Some(EntryKind::Symlink) => {
             return Err(AppError::validation_refused(
-                crate::title_delete::FOLDER_IS_SYMLINK,
+                crate::title_delete::TitleDeleteReason::FolderIsSymlink,
                 format!(
                     "refusing to delete title folder {} because it is a symlink",
                     normalized_folder.display()
@@ -3325,7 +3332,7 @@ fn build_title_delete_manifest(context: TitleDeleteContext) -> AppResult<UserDel
         }
         Some(_) => {
             return Err(AppError::validation_refused(
-                crate::title_delete::FOLDER_NOT_DIRECTORY,
+                crate::title_delete::TitleDeleteReason::FolderNotDirectory,
                 format!(
                     "refusing to delete title folder {} because it is not a directory",
                     normalized_folder.display()
@@ -3363,9 +3370,9 @@ fn build_title_delete_manifest(context: TitleDeleteContext) -> AppResult<UserDel
     {
         return Err(AppError::validation_refused(
             if resolved_roots.contains(&resolved_folder) {
-                crate::title_delete::FOLDER_IS_ROOT
+                crate::title_delete::TitleDeleteReason::FolderIsRoot
             } else {
-                crate::title_delete::FOLDER_OUTSIDE_ROOTS
+                crate::title_delete::TitleDeleteReason::FolderOutsideRoots
             },
             "resolved title folder is not strictly within its library root",
         ));
@@ -3394,7 +3401,7 @@ fn build_title_delete_manifest(context: TitleDeleteContext) -> AppResult<UserDel
     }
     if !has_recorded_media {
         return Err(AppError::validation_refused(
-            crate::title_delete::NO_VERIFIED_MEDIA,
+            crate::title_delete::TitleDeleteReason::NoVerifiedMedia,
             "title folder has no verified recorded media, so nothing was deleted; rescan the title folder to record its files, then delete again",
         ));
     }
@@ -3458,15 +3465,17 @@ fn ensure_delete_context_roots_available(context: &UserDeleteContext) -> AppResu
                     // Title deletion has its own code for a folder outside the roots.
                     AppError::ValidationRefused {
                         message, reason, ..
-                    } if reason == crate::delete_refusal::PATH_OUTSIDE_ROOTS => {
+                    } if crate::delete_refusal::DeleteRefusal::parse(reason)
+                        == Some(crate::delete_refusal::DeleteRefusal::PathOutsideRoots) =>
+                    {
                         AppError::validation_refused(
-                            crate::title_delete::FOLDER_OUTSIDE_ROOTS,
+                            crate::title_delete::TitleDeleteReason::FolderOutsideRoots,
                             message,
                         )
                     }
                     error => crate::delete_refusal::classify_validation(
                         error,
-                        crate::title_delete::ROOT_UNAVAILABLE,
+                        crate::title_delete::TitleDeleteReason::RootUnavailable,
                     ),
                 }
             })?;
@@ -3484,7 +3493,7 @@ fn ensure_delete_context_roots_available(context: &UserDeleteContext) -> AppResu
                     |error| {
                         crate::delete_refusal::classify_validation(
                             error,
-                            crate::delete_refusal::ROOT_UNAVAILABLE,
+                            crate::delete_refusal::DeleteRefusal::RootUnavailable,
                         )
                     },
                 )?;
@@ -3498,7 +3507,7 @@ fn ensure_delete_context_roots_available(context: &UserDeleteContext) -> AppResu
             crate::fs_safety::resolve_available_root_for_path(&path, &roots).map_err(|error| {
                 crate::delete_refusal::classify_validation(
                     error,
-                    crate::delete_refusal::ROOT_UNAVAILABLE,
+                    crate::delete_refusal::DeleteRefusal::RootUnavailable,
                 )
             })?;
             Ok(())
@@ -4024,7 +4033,7 @@ pub(crate) fn ensure_aggregate_delete_confirmation(
 ) -> AppResult<()> {
     if preview.fingerprint != preview_fingerprint {
         return Err(AppError::validation_refused(
-            crate::delete_refusal::PREVIEW_STALE,
+            crate::delete_refusal::DeleteRefusal::PreviewStale,
             "delete preview is stale; refresh the delete dialog and confirm again",
         ));
     }
@@ -4033,7 +4042,7 @@ pub(crate) fn ensure_aggregate_delete_confirmation(
         && typed_confirmation.unwrap_or_default().trim() != DELETE_TYPED_CONFIRMATION_VALUE
     {
         return Err(AppError::validation_refused(
-            crate::delete_refusal::TYPED_CONFIRMATION_REQUIRED,
+            crate::delete_refusal::DeleteRefusal::TypedConfirmationRequired,
             format!("typed confirmation is required; enter {DELETE_TYPED_CONFIRMATION_VALUE}"),
         ));
     }
@@ -4158,7 +4167,7 @@ mod tests {
         let error = split_recycle_bin_state("abc123").unwrap_err();
         assert_eq!(
             error.validation_reason(),
-            Some(crate::delete_refusal::PREVIEW_STALE)
+            Some(crate::delete_refusal::DeleteRefusal::PreviewStale.code())
         );
     }
 
@@ -4171,7 +4180,7 @@ mod tests {
                     ensure_disposal_allowed(Some(previewed), enabled, disposal)
                         .unwrap_err()
                         .validation_reason(),
-                    Some(crate::delete_refusal::RECYCLE_BIN_CHANGED)
+                    Some(crate::delete_refusal::DeleteRefusal::RecycleBinChanged.code())
                 );
             }
         }
@@ -4180,7 +4189,7 @@ mod tests {
                 ensure_disposal_allowed(previewed, false, Recycle)
                     .unwrap_err()
                     .validation_reason(),
-                Some(crate::delete_refusal::RECYCLE_BIN_DISABLED)
+                Some(crate::delete_refusal::DeleteRefusal::RecycleBinDisabled.code())
             );
         }
         ensure_disposal_allowed(Some(false), false, Permanent).unwrap();
@@ -4305,13 +4314,15 @@ mod tests {
 
     #[tokio::test]
     async fn a_share_without_an_answer_has_not_lost_a_title_folder() {
-        use crate::error_reasons::fs_safety as reasons;
         for (refusal, code) in [
             (
                 CallRefusal::AccessDenied,
-                reasons::NETWORK_SHARE_ACCESS_DENIED,
+                crate::FsSafetyReason::NetworkShareAccessDenied.code(),
             ),
-            (CallRefusal::TimedOut, reasons::NETWORK_SHARE_UNREACHABLE),
+            (
+                CallRefusal::TimedOut,
+                crate::FsSafetyReason::NetworkShareUnreachable.code(),
+            ),
         ] {
             for call in [ShareCall::Stat, ShareCall::List] {
                 let share = TestShare::mount();
@@ -4333,7 +4344,10 @@ mod tests {
         context.folder_path = Some(path_to_stored_string(absent.join("Movie")));
         context.root_folders = vec![test_root_entry(absent)];
         let error = delete_share_title(context).await.unwrap_err();
-        assert_eq!(error.reason(), Some(reasons::NETWORK_SHARE_NOT_CONNECTED));
+        assert_eq!(
+            error.reason(),
+            Some(crate::FsSafetyReason::NetworkShareNotConnected.code())
+        );
     }
 
     #[tokio::test]
@@ -4357,7 +4371,10 @@ mod tests {
         let mut context = share_title_context(&share);
         context.recorded_paths = vec![path_to_stored_string(share.path("elsewhere/movie.mkv"))];
         let error = delete_share_title(context).await.unwrap_err();
-        assert_eq!(error.reason(), Some(crate::title_delete::NO_VERIFIED_MEDIA));
+        assert_eq!(
+            error.reason(),
+            Some(crate::title_delete::TitleDeleteReason::NoVerifiedMedia.code())
+        );
         assert!(share.file_bytes("library/Movie/movie.nfo").is_some());
         assert_share_title_neighbours(&share);
     }
@@ -4407,7 +4424,7 @@ mod tests {
         share.refuse(ShareCall::Stat, None);
         assert_eq!(
             error.reason(),
-            Some(crate::error_reasons::fs_safety::NETWORK_SHARE_UNREACHABLE)
+            Some(crate::FsSafetyReason::NetworkShareUnreachable.code())
         );
 
         let manifest = run_blocking_delete_check(move || build_media_file_delete_manifest(context))
@@ -4596,7 +4613,7 @@ mod tests {
         let error = build_title_delete_manifest(context.clone()).unwrap_err();
         assert_eq!(
             error.validation_reason(),
-            Some(crate::title_delete::FOLDER_OVERLAPS_TITLE)
+            Some(crate::title_delete::TitleDeleteReason::FolderOverlapsTitle.code())
         );
         for path in context.recorded_paths {
             assert!(stored_path_to_path_buf(&path).exists());
@@ -4841,7 +4858,7 @@ mod tests {
         let empty_result = ensure_delete_context_roots_available(&context);
         assert!(
             empty_result.unwrap_err().validation_reason()
-                == Some(crate::delete_refusal::ROOT_UNAVAILABLE),
+                == Some(crate::delete_refusal::DeleteRefusal::RootUnavailable.code()),
             "empty roots should not prove that a disk-delete target's root is mounted"
         );
 
@@ -4960,7 +4977,7 @@ mod tests {
             ensure_aggregate_delete_confirmation(&preview, "stale", None)
                 .unwrap_err()
                 .validation_reason(),
-            Some(crate::delete_refusal::PREVIEW_STALE)
+            Some(crate::delete_refusal::DeleteRefusal::PreviewStale.code())
         );
 
         preview.requires_typed_confirmation = true;
@@ -4969,7 +4986,7 @@ mod tests {
             ensure_aggregate_delete_confirmation(&preview, &fingerprint, None)
                 .unwrap_err()
                 .validation_reason(),
-            Some(crate::delete_refusal::TYPED_CONFIRMATION_REQUIRED)
+            Some(crate::delete_refusal::DeleteRefusal::TypedConfirmationRequired.code())
         );
         ensure_aggregate_delete_confirmation(
             &preview,

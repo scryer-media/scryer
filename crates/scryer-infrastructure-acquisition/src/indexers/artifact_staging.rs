@@ -426,7 +426,7 @@ fn decoded_chunk_error(compression: NzbCompression, error: std::io::Error) -> Ap
         .is_some_and(|inner| inner.is::<RawNzbBodyError>())
     {
         return AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_NZB_DECOMPRESSION_FAILED,
+            crate::error_reasons::NzbReason::DecompressionFailed,
             format!(
                 "nzb download payload is {}-compressed but could not be decompressed: {error}",
                 compression.label()
@@ -472,7 +472,7 @@ pub(crate) async fn inflate_compressed_nzb(
 /// payload as malformed XML.
 fn unsupported_packaging(format: &str) -> AppError {
     AppError::validation_refused(
-        crate::error_reasons::ACQUISITION_NZB_COMPRESSION_UNSUPPORTED,
+        crate::error_reasons::NzbReason::CompressionUnsupported,
         format!(
             "nzb download payload is a {format} file; only plain, gzip, zlib or zstd NZBs can be staged"
         ),
@@ -621,7 +621,7 @@ fn body_read_failed(error: impl std::fmt::Display) -> AppError {
 /// failure the operator can read, not a masked repository error.
 fn payload_exceeded(label: &str) -> AppError {
     AppError::validation_refused(
-        crate::error_reasons::ACQUISITION_STAGED_PAYLOAD_TOO_LARGE,
+        crate::error_reasons::NzbReason::StagedPayloadTooLarge,
         format!("{label} payload exceeded {MAX_NZB_BYTES} bytes"),
     )
 }
@@ -841,7 +841,7 @@ fn validate_nzb_reader<R: BufRead>(mut reader: Reader<R>) -> AppResult<Reader<R>
             Ok(Event::Text(text)) if depth == 0 => {
                 let text = scryer_codec::xml::unescape(text.as_ref()).map_err(|error| {
                     AppError::validation_refused(
-                        crate::error_reasons::ACQUISITION_NZB_TEXT_DECODE_FAILED,
+                        crate::error_reasons::NzbReason::TextDecodeFailed,
                         format!("nzb XML text decode failed: {error}"),
                     )
                 })?;
@@ -852,7 +852,7 @@ fn validate_nzb_reader<R: BufRead>(mut reader: Reader<R>) -> AppResult<Reader<R>
                     .is_empty()
                 {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::ACQUISITION_NZB_PAYLOAD_NOT_XML,
+                        crate::error_reasons::NzbReason::PayloadNotXml,
                         "nzb download payload did not look like xml",
                     ));
                 }
@@ -860,7 +860,7 @@ fn validate_nzb_reader<R: BufRead>(mut reader: Reader<R>) -> AppResult<Reader<R>
             Ok(Event::Start(start)) if !saw_root => {
                 if !is_nzb_root_name(start.name().as_ref()) {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::ACQUISITION_NZB_ROOT_INVALID,
+                        crate::error_reasons::NzbReason::RootInvalid,
                         "nzb download payload root element must be <nzb>",
                     ));
                 }
@@ -870,7 +870,7 @@ fn validate_nzb_reader<R: BufRead>(mut reader: Reader<R>) -> AppResult<Reader<R>
             Ok(Event::Empty(start)) if !saw_root => {
                 if !is_nzb_root_name(start.name().as_ref()) {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::ACQUISITION_NZB_ROOT_INVALID,
+                        crate::error_reasons::NzbReason::RootInvalid,
                         "nzb download payload root element must be <nzb>",
                     ));
                 }
@@ -881,13 +881,13 @@ fn validate_nzb_reader<R: BufRead>(mut reader: Reader<R>) -> AppResult<Reader<R>
             Ok(Event::Eof) => {
                 if !saw_root {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::ACQUISITION_NZB_ROOT_INVALID,
+                        crate::error_reasons::NzbReason::RootInvalid,
                         "nzb download payload root element must be <nzb>",
                     ));
                 }
                 if depth != 0 {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::ACQUISITION_NZB_XML_INVALID,
+                        crate::error_reasons::NzbReason::XmlInvalid,
                         "nzb download payload was not valid xml: unexpected end of file",
                     ));
                 }
@@ -895,7 +895,7 @@ fn validate_nzb_reader<R: BufRead>(mut reader: Reader<R>) -> AppResult<Reader<R>
             }
             Ok(_) if depth == 0 => {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_NZB_TRAILING_CONTENT,
+                    crate::error_reasons::NzbReason::TrailingContent,
                     "nzb download payload contains content outside its root element",
                 ));
             }
@@ -906,7 +906,7 @@ fn validate_nzb_reader<R: BufRead>(mut reader: Reader<R>) -> AppResult<Reader<R>
                     Some(reader.error_position()),
                 );
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_NZB_XML_INVALID,
+                    crate::error_reasons::NzbReason::XmlInvalid,
                     format!("nzb download payload was not valid xml: {error}"),
                 ));
             }
@@ -1338,7 +1338,7 @@ mod tests {
         .expect("an html page must reject");
         assert_eq!(
             error.validation_reason(),
-            Some(crate::error_reasons::ACQUISITION_NZB_ROOT_INVALID),
+            Some(crate::error_reasons::NzbReason::RootInvalid.code()),
             "{error:?}"
         );
         assert!(!contains_partial(tempdir.path()));

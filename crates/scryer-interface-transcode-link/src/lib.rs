@@ -605,7 +605,7 @@ fn started_link_error(error: scryer_transcode_link::LinkError) -> scryer_applica
         }
     };
     scryer_application::AppError::validation_refused(
-        reason.code(),
+        reason,
         format!("The started worker did not link: {error}"),
     )
 }

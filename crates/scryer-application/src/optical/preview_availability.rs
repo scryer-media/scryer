@@ -242,7 +242,7 @@ impl AppUseCase {
         let row = self.optical_import(actor, import_id).await?;
         if title_ids.len() > MAX_PREVIEW_AVAILABILITY_TITLES {
             return Err(AppError::validation_refused_with_facts(
-                refusal::OpticalReason::PreviewLimit.code(),
+                refusal::OpticalReason::PreviewLimit,
                 "Too many titles were asked about at once.",
                 vec![crate::RefusalFact::new(
                     "titles",
@@ -251,7 +251,7 @@ impl AppUseCase {
             ));
         }
         let unreadable = |reason: refusal::OpticalReason| {
-            AppError::validation_refused(reason.code(), "The disc's titles could not be read.")
+            AppError::validation_refused(reason, "The disc's titles could not be read.")
         };
         let scratch = self
             .transcode_scratch()

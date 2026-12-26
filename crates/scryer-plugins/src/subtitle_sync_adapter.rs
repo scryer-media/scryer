@@ -414,7 +414,7 @@ fn scratch_dir(disk: &Disk, role: &str) -> AppResult<ScratchDir> {
 fn guest_file_path(root: &str, host_path: &Path) -> AppResult<String> {
     let file_name = host_path.file_name().ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::PLUGIN_SUBTITLE_SYNC_FILENAME_REQUIRED,
+            crate::error_reasons::PluginHostReason::SubtitleSyncFilenameRequired,
             format!(
                 "subtitle sync path '{}' has no file name",
                 host_path.display()
@@ -456,7 +456,7 @@ fn validate_rewritten_output_path(
     // the guest never wrote.
     if rewritten.path.as_os_str() != std::ffi::OsStr::new(expected_path) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::PLUGIN_SUBTITLE_SYNC_OUTPUT_PATH_MISMATCH,
+            crate::error_reasons::PluginHostReason::SubtitleSyncOutputPathMismatch,
             format!(
                 "subtitle sync plugin returned unexpected rewritten subtitle path '{}'",
                 rewritten.path.display()
@@ -493,7 +493,7 @@ fn read_guest_output_file(output_root: &Path, path: &Path) -> AppResult<Vec<u8>>
     };
     if kind != EntryKind::File {
         return Err(AppError::validation_refused(
-            crate::error_reasons::PLUGIN_SUBTITLE_SYNC_OUTPUT_NOT_FILE,
+            crate::error_reasons::PluginHostReason::SubtitleSyncOutputNotFile,
             format!(
                 "subtitle sync plugin output is not a regular file: {}",
                 path.display()
@@ -502,7 +502,7 @@ fn read_guest_output_file(output_root: &Path, path: &Path) -> AppResult<Vec<u8>>
     }
     if len.unwrap_or_default() > MAX_REWRITTEN_SUBTITLE_BYTES {
         return Err(AppError::validation_refused(
-            crate::error_reasons::PLUGIN_SUBTITLE_SYNC_OUTPUT_TOO_LARGE,
+            crate::error_reasons::PluginHostReason::SubtitleSyncOutputTooLarge,
             format!("subtitle sync plugin output exceeds {MAX_REWRITTEN_SUBTITLE_BYTES} bytes"),
         ));
     }
@@ -518,7 +518,7 @@ fn read_guest_output_file(output_root: &Path, path: &Path) -> AppResult<Vec<u8>>
     let canonical = canonicalize(path)?;
     if !canonical.starts_with(&output_root) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::PLUGIN_SUBTITLE_SYNC_OUTPUT_OUTSIDE_DIRECTORY,
+            crate::error_reasons::PluginHostReason::SubtitleSyncOutputOutsideDirectory,
             format!(
                 "subtitle sync plugin output escapes the output directory: {}",
                 path.display()
@@ -765,7 +765,7 @@ mod tests {
             .expect_err("host-separated path is refused");
         assert_eq!(
             error.validation_reason(),
-            Some(crate::error_reasons::PLUGIN_SUBTITLE_SYNC_OUTPUT_PATH_MISMATCH)
+            Some(crate::error_reasons::PluginHostReason::SubtitleSyncOutputPathMismatch.code())
         );
     }
 

@@ -134,7 +134,7 @@ impl AppUseCase {
     ) -> AppResult<()> {
         let unknown = || {
             AppError::validation_refused(
-                refusal::ArrCompatRefusal::DownloadClientUnknown.code(),
+                refusal::ArrCompatRefusal::DownloadClientUnknown,
                 format!("Download client {} does not exist", test.arr_id),
             )
         };
@@ -159,13 +159,13 @@ impl AppUseCase {
             || setting_string(&settings, &["host"]).is_none()
         {
             return Err(AppError::validation_refused(
-                refusal::ArrCompatRefusal::DownloadClientTestUnsupported.code(),
+                refusal::ArrCompatRefusal::DownloadClientTestUnsupported,
                 format!("Download client {} cannot be tested here", config.name),
             ));
         }
         if !same_address(&saved, &test) {
             return Err(AppError::validation_refused(
-                refusal::ArrCompatRefusal::DownloadClientAddressMismatch.code(),
+                refusal::ArrCompatRefusal::DownloadClientAddressMismatch,
                 "Only the URL base of a download client may change in a test",
             ));
         }

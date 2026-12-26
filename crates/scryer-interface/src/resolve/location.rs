@@ -44,7 +44,7 @@ pub(crate) fn start_location_target(
             )),
         }),
         _ => Err(to_gql_error(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_LOCATION_TARGET_INVALID,
+            scryer_interface_core::refusal::InterfaceReason::LocationTargetInvalid,
             "name exactly one of a title selection or a root-scoped target",
         ))),
     }

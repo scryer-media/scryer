@@ -123,38 +123,22 @@ pub struct WorkerScheduleInput {
     pub schedule: TranscodeSchedule,
 }
 
-/// Why a worker's schedule is refused, apart from a problem in one of its
-/// windows, which is refused as in the instance schedule.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum WorkerScheduleRefusal {
-    /// Own windows were chosen and none was sent. A worker that may always
-    /// run has its own choice.
-    NoWindows,
-    /// Windows were sent with a choice that has none of its own.
-    WindowsNotTaken,
+crate::reason_codes! {
+    /// Why a worker's schedule is refused, apart from a problem in one of its
+    /// windows, which is refused as in the instance schedule.
+    pub enum WorkerScheduleRefusal {
+        /// Own windows were chosen and none was sent. A worker that may always
+        /// run has its own choice.
+        NoWindows => "TRANSCODE_WORKER_SCHEDULE_NO_WINDOWS",
+        /// Windows were sent with a choice that has none of its own.
+        WindowsNotTaken => "TRANSCODE_WORKER_SCHEDULE_WINDOWS_NOT_TAKEN",
+    }
 }
 
 impl WorkerScheduleRefusal {
-    pub const ALL: [Self; 2] = [Self::NoWindows, Self::WindowsNotTaken];
-
-    /// Every reason owned by worker schedules, for the registry of reasons.
-    pub const CODES: &'static [&'static str] =
-        &[Self::NoWindows.code(), Self::WindowsNotTaken.code()];
-
-    pub const fn code(self) -> &'static str {
-        match self {
-            Self::NoWindows => "TRANSCODE_WORKER_SCHEDULE_NO_WINDOWS",
-            Self::WindowsNotTaken => "TRANSCODE_WORKER_SCHEDULE_WINDOWS_NOT_TAKEN",
-        }
-    }
-
-    pub fn from_code(code: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|refusal| refusal.code() == code)
-    }
-
     fn error(self) -> AppError {
         AppError::validation_refused(
-            self.code(),
+            self,
             match self {
                 Self::NoWindows => "A worker's own schedule needs at least one window.",
                 Self::WindowsNotTaken => "Only a worker's own schedule takes windows.",

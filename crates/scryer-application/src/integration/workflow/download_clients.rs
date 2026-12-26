@@ -408,7 +408,7 @@ impl AppUseCase {
             }
             Some(_) => {
                 return Err(AppError::validation_refused(
-                    crate::source_import::refusal::CONFIG_CONFLICT,
+                    crate::source_import::refusal::SourceImportRefusal::ConfigConflict,
                     "source configuration identity changed",
                 ));
             }

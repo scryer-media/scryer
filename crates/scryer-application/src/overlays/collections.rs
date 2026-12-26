@@ -1069,7 +1069,7 @@ impl AppUseCase {
     fn require_collections(&self) -> AppResult<&AppPosterOverlayServices> {
         self.poster_overlays().ok_or_else(|| {
             AppError::validation_refused(
-                super::reasons::PLEX_COLLECTIONS_UNAVAILABLE,
+                super::reasons::OverlayReason::PlexCollectionsUnavailable,
                 "Plex collections are not available",
             )
         })
@@ -1346,11 +1346,11 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| AppError::NotFoundReason {
                 message: "list".into(),
-                reason: super::reasons::COLLECTION_LIST_NOT_FOUND,
+                reason: super::reasons::OverlayReason::CollectionListNotFound.code(),
             })?;
         if subscription.scope != ListScope::Public {
             return Err(AppError::validation_refused(
-                super::reasons::COLLECTION_LIST_NOT_PUBLIC,
+                super::reasons::OverlayReason::CollectionListNotPublic,
                 "only public lists can be mirrored into Plex",
             ));
         }
@@ -1430,7 +1430,7 @@ impl AppUseCase {
             .await?;
         let Some(place) = places.get(subscription_id).copied() else {
             return Err(AppError::validation_refused(
-                super::reasons::COLLECTION_NOT_SHOWN,
+                super::reasons::OverlayReason::CollectionNotShown,
                 "the list is not shown in Plex as a collection",
             ));
         };
@@ -1476,7 +1476,7 @@ impl AppUseCase {
             .collect::<BTreeMap<_, _>>();
         if !slots.contains_key(provider) {
             return Err(AppError::validation_refused(
-                super::reasons::COLLECTION_PROVIDER_NOT_SHOWN,
+                super::reasons::OverlayReason::CollectionProviderNotShown,
                 "the provider has no lists shown in Plex",
             ));
         }
@@ -1508,7 +1508,7 @@ impl AppUseCase {
                     .map(|_| value.to_ascii_uppercase())
                     .ok_or_else(|| {
                         AppError::validation_refused(
-                            super::reasons::COLLECTION_COLOUR_INVALID,
+                            super::reasons::OverlayReason::CollectionColourInvalid,
                             format!("\"{value}\" is not a colour; use #rrggbb"),
                         )
                     })
@@ -1523,7 +1523,7 @@ impl AppUseCase {
             .is_some_and(|text| text.chars().count() > MAX_COLLECTION_POSTER_TEXT)
         {
             return Err(AppError::validation_refused(
-                super::reasons::COLLECTION_TEXT_TOO_LONG,
+                super::reasons::OverlayReason::CollectionTextTooLong,
                 format!("the label may be at most {MAX_COLLECTION_POSTER_TEXT} characters"),
             ));
         }
@@ -1639,7 +1639,7 @@ impl AppUseCase {
             .any(|list| list.subscription_id == subscription_id && list.enabled);
         if !mirrored {
             return Err(AppError::validation_refused(
-                super::reasons::COLLECTION_NOT_SHOWN,
+                super::reasons::OverlayReason::CollectionNotShown,
                 "show the list in Plex as a collection first",
             ));
         }

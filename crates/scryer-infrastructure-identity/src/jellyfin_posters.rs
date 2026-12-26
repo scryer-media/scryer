@@ -241,7 +241,7 @@ fn request_error(name: &str, error: reqwest::Error) -> AppError {
 fn status_error(name: &str, action: &str, status: StatusCode) -> AppError {
     match status {
         StatusCode::UNSUPPORTED_MEDIA_TYPE => AppError::validation_refused(
-            reasons::PUSH_FORMAT_UNSUPPORTED,
+            reasons::OverlayReason::PushFormatUnsupported,
             format!("{name} does not take this image format to {action}"),
         ),
         StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => AppError::Repository(format!(
@@ -285,7 +285,7 @@ fn silo_status_error(action: &str, status: StatusCode, detail: Option<String>) -
     let detail = detail.map(|d| format!(" ({d})")).unwrap_or_default();
     match status {
         StatusCode::UNSUPPORTED_MEDIA_TYPE => AppError::validation_refused(
-            reasons::PUSH_FORMAT_UNSUPPORTED,
+            reasons::OverlayReason::PushFormatUnsupported,
             format!("Silo does not take this image format to {action}{detail}"),
         ),
         StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => AppError::Repository(format!(
@@ -1072,7 +1072,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             error.validation_reason(),
-            Some(reasons::PUSH_FORMAT_UNSUPPORTED)
+            Some(reasons::OverlayReason::PushFormatUnsupported.code())
         );
     }
 
@@ -1564,7 +1564,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             error.validation_reason(),
-            Some(reasons::PUSH_FORMAT_UNSUPPORTED)
+            Some(reasons::OverlayReason::PushFormatUnsupported.code())
         );
         assert_eq!(
             client
@@ -1831,7 +1831,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             error.validation_reason(),
-            Some(reasons::PUSH_FORMAT_UNSUPPORTED)
+            Some(reasons::OverlayReason::PushFormatUnsupported.code())
         );
     }
 

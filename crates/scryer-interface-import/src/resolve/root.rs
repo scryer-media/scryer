@@ -451,7 +451,7 @@ pub(crate) fn normalized_external_arr_source_key(
     let trimmed = base_url.trim().trim_end_matches('/').to_ascii_lowercase();
     if trimmed.is_empty() {
         return Err(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_IMPORT_URL_REQUIRED,
+            scryer_interface_core::refusal::InterfaceReason::ImportUrlRequired,
             "Arr base URL is required",
         ));
     }
@@ -1700,7 +1700,7 @@ pub(crate) async fn source_import_selections(
             .await?;
         if snapshot.status != ExternalImportMonitorWarmupStatus::Completed {
             return Err(AppError::validation_refused(
-                scryer_application::source_import::refusal::SOURCE_NOT_READY,
+                scryer_application::source_import::refusal::SourceImportRefusal::SourceNotReady,
                 "source discovery must complete before importing configurations",
             ));
         }
@@ -1883,7 +1883,7 @@ pub(crate) async fn source_import_selections(
         .any(|key| !resolved.contains(key.as_str()))
     {
         return Err(AppError::validation_refused(
-            scryer_application::source_import::refusal::INVALID_REQUEST,
+            scryer_application::source_import::refusal::SourceImportRefusal::InvalidRequest,
             "a selected source is unavailable in the completed discovery snapshots",
         ));
     }
@@ -2670,7 +2670,7 @@ pub(crate) async fn apply_external_import_finalize(
                                 &movie.root_folder_path,
                             );
                             let Some(mapping) = mappings.get(&key) else {
-                                return Err(AppError::validation_refused(scryer_interface_core::refusal::INTERFACE_IMPORT_MAPPING_INCOMPLETE,format!(
+                                return Err(AppError::validation_refused(scryer_interface_core::refusal::InterfaceReason::ImportMappingIncomplete,format!(
                                     "missing mapping for source {} root '{}'",
                                     source_result.source_key, movie.root_folder_path
                                 )));
@@ -2754,7 +2754,7 @@ pub(crate) async fn apply_external_import_finalize(
                                 &series_entry.series.root_folder_path,
                             );
                             let Some(mapping) = mappings.get(&key) else {
-                                return Err(AppError::validation_refused(scryer_interface_core::refusal::INTERFACE_IMPORT_MAPPING_INCOMPLETE,format!(
+                                return Err(AppError::validation_refused(scryer_interface_core::refusal::InterfaceReason::ImportMappingIncomplete,format!(
                                     "missing mapping for source {} root '{}'",
                                     source_result.source_key, series_entry.series.root_folder_path
                                 )));

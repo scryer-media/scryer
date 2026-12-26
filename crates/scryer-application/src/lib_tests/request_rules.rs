@@ -23,9 +23,7 @@ use scryer_rules::request::{RequestRuleDecision, RequestVote};
 use scryer_rules::request_actions::{RequestActionHead, RequestHeadValue};
 
 use crate::request_rules::arbitration::{
-    ALL_FALLBACKS, FALLBACK_ERROR, FALLBACK_HELD, FALLBACK_LIBRARY_PERMISSION,
-    FALLBACK_NO_RULE_MATCHED, FALLBACK_RULE_MANUAL, FALLBACK_SHAPING_CONFLICT,
-    FALLBACK_SHAPING_INVALID, LIBRARY_PERMISSION_DECIDER, ScopedError, ScopedVote, arbitrate,
+    LIBRARY_PERMISSION_DECIDER, RequestFallback, ScopedError, ScopedVote, arbitrate,
 };
 use crate::request_rules::{
     RequestRuleDraft, RequestRulePreviewRequest, RequestRulePreviewSource, RequestRuleSample,
@@ -142,7 +140,7 @@ fn arbitration_follows_deny_then_manual_then_approve() {
         errors: Vec<ScopedError>,
         permission: bool,
         outcome: RequestDecisionOutcome,
-        fallback: Option<&'static str>,
+        fallback: Option<RequestFallback>,
         deciders: Vec<&'static str>,
     }
 
@@ -180,7 +178,7 @@ fn arbitration_follows_deny_then_manual_then_approve() {
             errors: Vec::new(),
             permission: true,
             outcome: RequestDecisionOutcome::ManualReview,
-            fallback: Some(FALLBACK_RULE_MANUAL),
+            fallback: Some(RequestFallback::RuleManual),
             deciders: vec!["m"],
         },
         Case {
@@ -192,7 +190,7 @@ fn arbitration_follows_deny_then_manual_then_approve() {
             errors: Vec::new(),
             permission: true,
             outcome: RequestDecisionOutcome::ManualReview,
-            fallback: Some(FALLBACK_HELD),
+            fallback: Some(RequestFallback::Held),
             deciders: vec!["h"],
         },
         Case {
@@ -201,7 +199,7 @@ fn arbitration_follows_deny_then_manual_then_approve() {
             errors: vec![error("e")],
             permission: true,
             outcome: RequestDecisionOutcome::ManualReview,
-            fallback: Some(FALLBACK_ERROR),
+            fallback: Some(RequestFallback::Error),
             deciders: vec!["e"],
         },
         Case {
@@ -222,7 +220,7 @@ fn arbitration_follows_deny_then_manual_then_approve() {
             errors: Vec::new(),
             permission: true,
             outcome: RequestDecisionOutcome::AutoApprove,
-            fallback: Some(FALLBACK_LIBRARY_PERMISSION),
+            fallback: Some(RequestFallback::LibraryPermission),
             deciders: vec![LIBRARY_PERMISSION_DECIDER],
         },
         Case {
@@ -231,7 +229,7 @@ fn arbitration_follows_deny_then_manual_then_approve() {
             errors: Vec::new(),
             permission: false,
             outcome: RequestDecisionOutcome::ManualReview,
-            fallback: Some(FALLBACK_NO_RULE_MATCHED),
+            fallback: Some(RequestFallback::NoRuleMatched),
             deciders: Vec::new(),
         },
         Case {
@@ -249,7 +247,7 @@ fn arbitration_follows_deny_then_manual_then_approve() {
             errors: Vec::new(),
             permission: true,
             outcome: RequestDecisionOutcome::ManualReview,
-            fallback: Some(FALLBACK_RULE_MANUAL),
+            fallback: Some(RequestFallback::RuleManual),
             deciders: vec!["m"],
         },
         Case {
@@ -258,7 +256,7 @@ fn arbitration_follows_deny_then_manual_then_approve() {
             errors: vec![error("e")],
             permission: true,
             outcome: RequestDecisionOutcome::ManualReview,
-            fallback: Some(FALLBACK_ERROR),
+            fallback: Some(RequestFallback::Error),
             deciders: vec!["e"],
         },
     ];
@@ -304,8 +302,8 @@ fn tags_are_collected_from_every_rule_that_ran_in_first_appearance_order() {
 
 #[test]
 fn fallback_codes_are_distinct() {
-    let unique: std::collections::BTreeSet<&str> = ALL_FALLBACKS.into_iter().collect();
-    assert_eq!(unique.len(), ALL_FALLBACKS.len());
+    let unique: std::collections::BTreeSet<&str> = RequestFallback::CODES.iter().copied().collect();
+    assert_eq!(unique.len(), RequestFallback::CODES.len());
 }
 
 #[test]
@@ -367,7 +365,10 @@ fn rules_that_disagree_on_a_shaping_value_need_a_person() {
         arbitration.policy_outcome,
         RequestDecisionOutcome::ManualReview
     );
-    assert_eq!(arbitration.fallback_reason, Some(FALLBACK_SHAPING_CONFLICT));
+    assert_eq!(
+        arbitration.fallback_reason,
+        Some(RequestFallback::ShapingConflict)
+    );
     assert_eq!(arbitration.deciding_rule_set_ids, vec!["a", "b"]);
     assert_eq!(arbitration.shaping.conflicts.len(), 1);
     assert_eq!(
@@ -430,7 +431,7 @@ fn a_held_rule_contributes_no_shaping() {
         held,
     ];
     let arbitration = arbitrate(&votes, &[], false);
-    assert_eq!(arbitration.fallback_reason, Some(FALLBACK_HELD));
+    assert_eq!(arbitration.fallback_reason, Some(RequestFallback::Held));
     assert!(arbitration.shaping.conflicts.is_empty());
     assert_eq!(
         arbitration
@@ -463,7 +464,10 @@ fn an_invalid_shaping_value_turns_an_approval_into_manual_review() {
         arbitration.policy_outcome,
         RequestDecisionOutcome::ManualReview
     );
-    assert_eq!(arbitration.fallback_reason, Some(FALLBACK_SHAPING_INVALID));
+    assert_eq!(
+        arbitration.fallback_reason,
+        Some(RequestFallback::ShapingInvalid)
+    );
     assert_eq!(arbitration.deciding_rule_set_ids, vec!["a"]);
     assert_eq!(arbitration.shaping.invalid.len(), 1);
     assert!(
@@ -1203,7 +1207,10 @@ async fn a_held_rule_never_approves() {
         traces[0].policy_outcome,
         RequestDecisionOutcome::ManualReview
     );
-    assert_eq!(traces[0].fallback_reason.as_deref(), Some(FALLBACK_HELD));
+    assert_eq!(
+        traces[0].fallback_reason.as_deref(),
+        Some(RequestFallback::Held.code())
+    );
     let votes: serde_json::Value =
         serde_json::from_str(&traces[0].votes_json).expect("votes are JSON");
     assert_eq!(votes[0]["vote"], "manual");
@@ -1725,7 +1732,7 @@ async fn the_auto_approve_permission_approves_a_real_request_and_says_so() {
     assert_eq!(preflight.outcome, RequestDecisionOutcome::AutoApprove);
     assert_eq!(
         preflight.fallback_reason.as_deref(),
-        Some(FALLBACK_LIBRARY_PERMISSION)
+        Some(RequestFallback::LibraryPermission.code())
     );
 
     let request_id = submit_as(&harness, &requester, &library_id, 9960).await;
@@ -2643,7 +2650,7 @@ async fn preflight_and_submit_see_the_same_audio_facts() {
     );
     assert_eq!(
         inherit_preview.fallback_reason.as_deref(),
-        Some(FALLBACK_RULE_MANUAL)
+        Some(RequestFallback::RuleManual.code())
     );
 
     harness
@@ -3142,7 +3149,7 @@ async fn an_episode_monitor_type_on_a_movie_request_goes_to_manual_review() {
     let decisions = harness.request_rule_decisions.recorded().await;
     assert_eq!(
         decisions[0].fallback_reason.as_deref(),
-        Some(FALLBACK_SHAPING_INVALID)
+        Some(RequestFallback::ShapingInvalid.code())
     );
     let shaping: crate::request_rules::ArbitratedShaping =
         serde_json::from_str(decisions[0].shaping_json.as_deref().expect("stored"))
@@ -3244,7 +3251,7 @@ async fn an_ambiguous_quality_profile_name_is_refused_at_save_and_held_at_run_ti
     let decisions = harness.request_rule_decisions.recorded().await;
     assert_eq!(
         decisions[0].fallback_reason.as_deref(),
-        Some(FALLBACK_SHAPING_INVALID)
+        Some(RequestFallback::ShapingInvalid.code())
     );
 }
 
@@ -3655,7 +3662,10 @@ fn a_season_list_beside_a_monitor_type_needs_a_person() {
         arbitration.policy_outcome,
         RequestDecisionOutcome::ManualReview
     );
-    assert_eq!(arbitration.fallback_reason, Some(FALLBACK_SHAPING_CONFLICT));
+    assert_eq!(
+        arbitration.fallback_reason,
+        Some(RequestFallback::ShapingConflict)
+    );
     for head in [
         RequestActionHead::SetMonitor,
         RequestActionHead::SetMonitorSeasons,
@@ -3684,7 +3694,10 @@ fn one_rule_setting_both_monitor_heads_needs_a_person() {
         Some(RequestHeadValue::Numbers(vec![1])),
     );
     let arbitration = arbitrate(&[scoped], &[], true);
-    assert_eq!(arbitration.fallback_reason, Some(FALLBACK_SHAPING_CONFLICT));
+    assert_eq!(
+        arbitration.fallback_reason,
+        Some(RequestFallback::ShapingConflict)
+    );
     assert_eq!(arbitration.shaping.conflicts.len(), 2);
     assert!(arbitration.shaping.values.is_empty());
 }
@@ -3706,7 +3719,10 @@ fn two_different_season_lists_need_a_person() {
         ),
     ];
     let arbitration = arbitrate(&votes, &[], true);
-    assert_eq!(arbitration.fallback_reason, Some(FALLBACK_SHAPING_CONFLICT));
+    assert_eq!(
+        arbitration.fallback_reason,
+        Some(RequestFallback::ShapingConflict)
+    );
     assert_eq!(arbitration.shaping.conflicts.len(), 1);
     assert_eq!(
         arbitration.shaping.conflicts[0].head,
@@ -3841,7 +3857,7 @@ async fn a_season_list_on_a_movie_request_goes_to_manual_review() {
     let decisions = harness.request_rule_decisions.recorded().await;
     assert_eq!(
         decisions[0].fallback_reason.as_deref(),
-        Some(FALLBACK_SHAPING_INVALID)
+        Some(RequestFallback::ShapingInvalid.code())
     );
     let shaping: crate::request_rules::ArbitratedShaping =
         serde_json::from_str(decisions[0].shaping_json.as_deref().expect("stored"))

@@ -122,7 +122,7 @@ impl IndexerArtifactResolver for AcquisitionIndexerArtifactResolver {
         let source = request.source_url.trim();
         if source.is_empty() {
             return Err(scryer_application::AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_INDEXER_ARTIFACT_SOURCE_REQUIRED,
+                crate::error_reasons::ArtifactReason::IndexerSourceRequired,
                 "an indexer artifact source is required".to_string(),
             ));
         }

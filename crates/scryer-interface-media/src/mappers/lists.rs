@@ -432,7 +432,7 @@ fn filter_from_input(input: ListFilterInput) -> Result<ListFilter, AppError> {
                 .facet
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        scryer_interface_core::refusal::INTERFACE_LIST_FACET_REQUIRED,
+                        scryer_interface_core::refusal::InterfaceReason::ListFacetRequired,
                         "episode policies need a facet",
                     )
                 })?
@@ -441,7 +441,7 @@ fn filter_from_input(input: ListFilterInput) -> Result<ListFilter, AppError> {
             let definition = scryer_application::facet_definition(&facet);
             if selected.len() != 1 || !definition.has_episodes {
                 return Err(AppError::validation_refused(
-                    scryer_interface_core::refusal::INTERFACE_LIST_EPISODE_POLICY_INVALID,
+                    scryer_interface_core::refusal::InterfaceReason::ListEpisodePolicyInvalid,
                     "episode policies need one value and a series or anime facet",
                 ));
             }
@@ -473,7 +473,7 @@ fn filter_from_input(input: ListFilterInput) -> Result<ListFilter, AppError> {
             };
             policy.ok_or_else(|| {
                 AppError::validation_refused(
-                    scryer_interface_core::refusal::INTERFACE_LIST_EPISODE_POLICY_INVALID,
+                    scryer_interface_core::refusal::InterfaceReason::ListEpisodePolicyInvalid,
                     "invalid episode policy for this facet",
                 )
             })?
@@ -483,14 +483,14 @@ fn filter_from_input(input: ListFilterInput) -> Result<ListFilter, AppError> {
                 .facet
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        scryer_interface_core::refusal::INTERFACE_LIST_FACET_REQUIRED,
+                        scryer_interface_core::refusal::InterfaceReason::ListFacetRequired,
                         "ratings need a facet",
                     )
                 })?
                 .into_domain();
             if input.minimums.len() > 32 {
                 return Err(AppError::validation_refused(
-                    scryer_interface_core::refusal::INTERFACE_LIST_RATING_LIMIT_EXCEEDED,
+                    scryer_interface_core::refusal::InterfaceReason::ListRatingLimitExceeded,
                     "too many rating minimums",
                 ));
             }
@@ -501,10 +501,10 @@ fn filter_from_input(input: ListFilterInput) -> Result<ListFilter, AppError> {
                     let (source, scale) =
                         scryer_application::lists::evaluate::rating_source(&minimum.source)
                             .ok_or_else(|| {
-                                AppError::validation_refused(scryer_interface_core::refusal::INTERFACE_LIST_RATING_SOURCE_UNSUPPORTED,"unsupported rating source")
+                                AppError::validation_refused(scryer_interface_core::refusal::InterfaceReason::ListRatingSourceUnsupported,"unsupported rating source")
                             })?;
                     if !minimum.value.is_finite() || !(0.0..=scale).contains(&minimum.value) {
-                        return Err(AppError::validation_refused(scryer_interface_core::refusal::INTERFACE_LIST_RATING_OUT_OF_RANGE,
+                        return Err(AppError::validation_refused(scryer_interface_core::refusal::InterfaceReason::ListRatingOutOfRange,
                             "rating minimum is outside its source scale",
                         ));
                     }
@@ -535,7 +535,7 @@ fn filter_from_input(input: ListFilterInput) -> Result<ListFilter, AppError> {
                     .any(|label| label.len() > 256)
             {
                 return Err(AppError::validation_refused(
-                    scryer_interface_core::refusal::INTERFACE_LIST_EXCLUSIONS_INVALID,
+                    scryer_interface_core::refusal::InterfaceReason::ListExclusionsInvalid,
                     "invalid canonical exclusions",
                 ));
             }
@@ -544,7 +544,7 @@ fn filter_from_input(input: ListFilterInput) -> Result<ListFilter, AppError> {
                     .facet
                     .ok_or_else(|| {
                         AppError::validation_refused(
-                            scryer_interface_core::refusal::INTERFACE_LIST_FACET_REQUIRED,
+                            scryer_interface_core::refusal::InterfaceReason::ListFacetRequired,
                             "canonical exclusions need a facet",
                         )
                     })?
@@ -558,7 +558,7 @@ fn filter_from_input(input: ListFilterInput) -> Result<ListFilter, AppError> {
                 .facet
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        scryer_interface_core::refusal::INTERFACE_LIST_FACET_REQUIRED,
+                        scryer_interface_core::refusal::InterfaceReason::ListFacetRequired,
                         "the adult exclusion needs a facet",
                     )
                 })?
@@ -572,7 +572,7 @@ fn filter_from_input(input: ListFilterInput) -> Result<ListFilter, AppError> {
                 .filter(|scale| !scale.is_empty())
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        scryer_interface_core::refusal::INTERFACE_LIST_RATING_SCALE_REQUIRED,
+                        scryer_interface_core::refusal::InterfaceReason::ListRatingScaleRequired,
                         "a rating filter needs a scale",
                     )
                 })?;
@@ -581,7 +581,7 @@ fn filter_from_input(input: ListFilterInput) -> Result<ListFilter, AppError> {
                 .filter(|value| value.is_finite())
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        scryer_interface_core::refusal::INTERFACE_LIST_RATING_VALUE_REQUIRED,
+                        scryer_interface_core::refusal::InterfaceReason::ListRatingValueRequired,
                         "a rating filter needs a value",
                     )
                 })?;
@@ -602,7 +602,7 @@ fn filter_from_input(input: ListFilterInput) -> Result<ListFilter, AppError> {
                 .map(|language| {
                     scryer_application::normalize_search_language_code(&language).ok_or_else(|| {
                         AppError::validation_refused(
-                            scryer_interface_core::refusal::INTERFACE_LIST_LANGUAGE_UNSUPPORTED,
+                            scryer_interface_core::refusal::InterfaceReason::ListLanguageUnsupported,
                             "unsupported original language",
                         )
                     })
@@ -717,7 +717,10 @@ mod episode_policy_tests {
         ] {
             assert_eq!(
                 policy(kind, value).unwrap_err().validation_reason(),
-                Some(scryer_interface_core::refusal::INTERFACE_LIST_EPISODE_POLICY_INVALID),
+                Some(
+                    scryer_interface_core::refusal::InterfaceReason::ListEpisodePolicyInvalid
+                        .code()
+                ),
                 "{value}"
             );
         }
@@ -1015,7 +1018,7 @@ pub fn public_list_input_from_input(
 ) -> Result<PublicListInput, AppError> {
     if input.scope != ListScopeValue::Public {
         return Err(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_LIST_NOT_PUBLIC,
+            scryer_interface_core::refusal::InterfaceReason::ListNotPublic,
             "only public lists can be followed here",
         ));
     }
@@ -1071,7 +1074,7 @@ pub fn list_exclusion_input_from_input(
         ListExclusionScopeValue::List => ListExclusionScope::List {
             subscription_id: id_or_none(input.subscription_id).ok_or_else(|| {
                 AppError::validation_refused(
-                    scryer_interface_core::refusal::INTERFACE_LIST_EXCLUSION_TARGET_REQUIRED,
+                    scryer_interface_core::refusal::InterfaceReason::ListExclusionTargetRequired,
                     "a list exclusion needs its list",
                 )
             })?,

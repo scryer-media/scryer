@@ -1051,7 +1051,12 @@ struct ScriptedFetch {
     urls: Mutex<Vec<String>>,
     fetches: AtomicUsize,
     /// URLs containing one of these fail, with the reason given if any.
-    failing: Mutex<Vec<(String, Option<&'static str>)>>,
+    failing: Mutex<
+        Vec<(
+            String,
+            Option<scryer_application::overlays::reasons::OverlayReason>,
+        )>,
+    >,
     /// A URL containing this part announces its fetch on `started`, then
     /// waits for `release`.
     hold: Mutex<Option<String>>,
@@ -1282,7 +1287,10 @@ async fn a_pass_fetches_each_missing_master_once_and_then_writes_nothing() {
     // The anime still is refused with a reason; one series still fails
     // without one.
     fetch.failing.lock().unwrap().extend([
-        ("ep-anime".to_string(), Some("MEDIA_TITLE_IMAGE_TOO_LARGE")),
+        (
+            "ep-anime".to_string(),
+            Some(scryer_application::overlays::reasons::OverlayReason::PushImageTooLarge),
+        ),
         ("ep-wanted".to_string(), None),
     ]);
     let overlays = overlays(dir.path(), store, fetch.clone());
@@ -1318,12 +1326,12 @@ async fn a_pass_fetches_each_missing_master_once_and_then_writes_nothing() {
         states,
         vec![
             ("ep-additional-only", "ready", None),
-            ("ep-anime", "failed", Some("MEDIA_TITLE_IMAGE_TOO_LARGE")),
+            ("ep-anime", "failed", Some("OVERLAY_PUSH_IMAGE_TOO_LARGE")),
             ("ep-ready", "ready", None),
             (
                 "ep-wanted",
                 "failed",
-                Some(reasons::EPISODE_STILL_FETCH_FAILED)
+                Some(reasons::OverlayReason::EpisodeStillFetchFailed.code())
             ),
         ]
     );

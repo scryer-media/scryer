@@ -29,70 +29,53 @@ use crate::{
 
 /// Stable refusal reasons for ownership-conflict resolution.
 pub mod refusal {
-    /// Selection is empty, repeated, or exceeds the bound.
-    pub const SELECTION_INVALID: &str = "LOCATION_CONFLICT_SELECTION_INVALID";
-    /// The pending conflict no longer exists.
-    pub const NOT_FOUND: &str = "LOCATION_CONFLICT_NOT_FOUND";
-    /// The selected item is not a pending movie ownership conflict.
-    pub const UNSUPPORTED: &str = "LOCATION_CONFLICT_UNSUPPORTED";
-    /// A source file or folder no longer exists.
-    pub const PATH_MISSING: &str = "LOCATION_CONFLICT_PATH_MISSING";
-    /// A directory is required at a source path.
-    pub const PATH_NOT_DIRECTORY: &str = "LOCATION_CONFLICT_PATH_NOT_DIRECTORY";
-    /// Filesystem access to a source was denied.
-    pub const PATH_PERMISSION_DENIED: &str = "LOCATION_CONFLICT_PATH_PERMISSION_DENIED";
-    /// A filesystem operation failed for another reason.
-    pub const PATH_IO_FAILED: &str = "LOCATION_CONFLICT_PATH_IO_FAILED";
-    /// A conflict folder is on a network share, where the checks that guard
-    /// consolidation (links on the way, hard link counts) have no answer.
-    pub const NETWORK_SHARE_UNSUPPORTED: &str = "LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED";
-    /// Planning failed without a more specific refusal.
-    pub const PLAN_FAILED: &str = "LOCATION_CONFLICT_PLAN_FAILED";
-    /// A folder escapes its root, overlaps another folder, or contains links.
-    pub const FOLDER_UNSAFE: &str = "LOCATION_CONFLICT_FOLDER_UNSAFE";
-    /// A title or media ownership claim changed.
-    pub const OWNERSHIP_CHANGED: &str = "LOCATION_CONFLICT_OWNERSHIP_CHANGED";
-    /// No movie file was found in the conflict folders.
-    pub const MEDIA_MISSING: &str = "LOCATION_CONFLICT_MEDIA_MISSING";
-    /// The current preview differs from the confirmed preview.
-    pub const PLAN_CHANGED: &str = "LOCATION_CONFLICT_PLAN_CHANGED";
-    /// Permanent disposal needs an additional explicit confirmation.
-    pub const PERMANENT_CONFIRMATION_REQUIRED: &str =
-        "LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED";
-    /// A previewed source or destination changed before disposal.
-    pub const FILE_CHANGED: &str = "LOCATION_CONFLICT_FILE_CHANGED";
-    /// A configured recycle bin cannot safely accept a file.
-    pub const RECYCLE_UNAVAILABLE: &str = "LOCATION_CONFLICT_RECYCLE_UNAVAILABLE";
-    /// An untracked media file in a conflict folder names a different work, so
-    /// the folder is a collection rather than this title's duplicate.
-    pub const FOLDER_HOLDS_OTHER_WORKS: &str = "LOCATION_CONFLICT_FOLDER_HOLDS_OTHER_WORKS";
-    /// The title's media is split across parts, so keeping one file would
-    /// dispose of the others.
-    pub const MULTI_PART_MEDIA: &str = "LOCATION_CONFLICT_MULTI_PART_MEDIA";
-    /// The conflicting files are kept for more than one quality profile of
-    /// the title, so electing one Primary among them would cross profiles.
-    pub const SPANS_QUALITY_PROFILES: &str = "LOCATION_CONFLICT_SPANS_QUALITY_PROFILES";
-    pub const ALL: &[&str] = &[
-        SELECTION_INVALID,
-        NOT_FOUND,
-        UNSUPPORTED,
-        PATH_MISSING,
-        PATH_NOT_DIRECTORY,
-        PATH_PERMISSION_DENIED,
-        PATH_IO_FAILED,
-        NETWORK_SHARE_UNSUPPORTED,
-        PLAN_FAILED,
-        FOLDER_UNSAFE,
-        OWNERSHIP_CHANGED,
-        MEDIA_MISSING,
-        PLAN_CHANGED,
-        PERMANENT_CONFIRMATION_REQUIRED,
-        FILE_CHANGED,
-        RECYCLE_UNAVAILABLE,
-        FOLDER_HOLDS_OTHER_WORKS,
-        MULTI_PART_MEDIA,
-        SPANS_QUALITY_PROFILES,
-    ];
+    crate::reason_codes! {
+        /// Why settling a location conflict is refused.
+        pub enum LocationConflictRefusal {
+            /// Selection is empty, repeated, or exceeds the bound.
+            SelectionInvalid => "LOCATION_CONFLICT_SELECTION_INVALID",
+            /// The pending conflict no longer exists.
+            NotFound => "LOCATION_CONFLICT_NOT_FOUND",
+            /// The selected item is not a pending movie ownership conflict.
+            Unsupported => "LOCATION_CONFLICT_UNSUPPORTED",
+            /// A source file or folder no longer exists.
+            PathMissing => "LOCATION_CONFLICT_PATH_MISSING",
+            /// A directory is required at a source path.
+            PathNotDirectory => "LOCATION_CONFLICT_PATH_NOT_DIRECTORY",
+            /// Filesystem access to a source was denied.
+            PathPermissionDenied => "LOCATION_CONFLICT_PATH_PERMISSION_DENIED",
+            /// A filesystem operation failed for another reason.
+            PathIoFailed => "LOCATION_CONFLICT_PATH_IO_FAILED",
+            /// A conflict folder is on a network share, where the checks that guard
+            /// consolidation (links on the way, hard link counts) have no answer.
+            NetworkShareUnsupported => "LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED",
+            /// Planning failed without a more specific refusal.
+            PlanFailed => "LOCATION_CONFLICT_PLAN_FAILED",
+            /// A folder escapes its root, overlaps another folder, or contains links.
+            FolderUnsafe => "LOCATION_CONFLICT_FOLDER_UNSAFE",
+            /// A title or media ownership claim changed.
+            OwnershipChanged => "LOCATION_CONFLICT_OWNERSHIP_CHANGED",
+            /// No movie file was found in the conflict folders.
+            MediaMissing => "LOCATION_CONFLICT_MEDIA_MISSING",
+            /// The current preview differs from the confirmed preview.
+            PlanChanged => "LOCATION_CONFLICT_PLAN_CHANGED",
+            /// Permanent disposal needs an additional explicit confirmation.
+            PermanentConfirmationRequired => "LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED",
+            /// A previewed source or destination changed before disposal.
+            FileChanged => "LOCATION_CONFLICT_FILE_CHANGED",
+            /// A configured recycle bin cannot safely accept a file.
+            RecycleUnavailable => "LOCATION_CONFLICT_RECYCLE_UNAVAILABLE",
+            /// An untracked media file in a conflict folder names a different work, so
+            /// the folder is a collection rather than this title's duplicate.
+            FolderHoldsOtherWorks => "LOCATION_CONFLICT_FOLDER_HOLDS_OTHER_WORKS",
+            /// The title's media is split across parts, so keeping one file would
+            /// dispose of the others.
+            MultiPartMedia => "LOCATION_CONFLICT_MULTI_PART_MEDIA",
+            /// The conflicting files are kept for more than one quality profile of
+            /// the title, so electing one Primary among them would cross profiles.
+            SpansQualityProfiles => "LOCATION_CONFLICT_SPANS_QUALITY_PROFILES",
+        }
+    }
 }
 
 /// Existing scanner reason identifying a duplicate folder bound to a title.
@@ -267,7 +250,7 @@ struct ConflictTaskJournal {
     library_ids: Vec<String>,
 }
 
-fn refused(reason: &'static str, message: impl Into<String>) -> AppError {
+fn refused(reason: refusal::LocationConflictRefusal, message: impl Into<String>) -> AppError {
     AppError::validation_refused(reason, message)
 }
 
@@ -275,7 +258,7 @@ fn refused(reason: &'static str, message: impl Into<String>) -> AppError {
 /// a changed plan, so nothing it describes is moved or removed.
 fn unconfirmable(_: crate::helpers::IdentityEncodeError) -> AppError {
     refused(
-        refusal::PLAN_CHANGED,
+        refusal::LocationConflictRefusal::PlanChanged,
         "The folders changed; review a fresh preview",
     )
 }
@@ -287,19 +270,19 @@ fn unread(reading: PathReading) -> AppError {
 fn conflict_io_error(error: std::io::Error) -> AppError {
     let (reason, message) = match error.kind() {
         std::io::ErrorKind::NotFound => (
-            refusal::PATH_MISSING,
+            refusal::LocationConflictRefusal::PathMissing,
             "A conflict file or folder no longer exists",
         ),
         std::io::ErrorKind::NotADirectory => (
-            refusal::PATH_NOT_DIRECTORY,
+            refusal::LocationConflictRefusal::PathNotDirectory,
             "A conflict folder path is not a directory",
         ),
         std::io::ErrorKind::PermissionDenied => (
-            refusal::PATH_PERMISSION_DENIED,
+            refusal::LocationConflictRefusal::PathPermissionDenied,
             "Scryer cannot access a conflict file or folder",
         ),
         _ => (
-            refusal::PATH_IO_FAILED,
+            refusal::LocationConflictRefusal::PathIoFailed,
             "A conflict file or folder could not be read",
         ),
     };
@@ -314,21 +297,21 @@ async fn share_conflict_refusal(path: &std::path::Path) -> AppError {
     let (reason, message) = match Disk::process().read_name(path).await {
         Ok(read) => match read.kind {
             EntryKind::File | EntryKind::Directory => (
-                refusal::NETWORK_SHARE_UNSUPPORTED,
+                refusal::LocationConflictRefusal::NetworkShareUnsupported,
                 "Folders on a network share cannot be consolidated",
             ),
             EntryKind::Symlink | EntryKind::Other => (
-                refusal::FOLDER_UNSAFE,
+                refusal::LocationConflictRefusal::FolderUnsafe,
                 "Only regular files and directories may be consolidated",
             ),
         },
         Err(fault) => match fault.cause() {
             PathFaultCause::Missing => (
-                refusal::PATH_MISSING,
+                refusal::LocationConflictRefusal::PathMissing,
                 "A conflict file or folder no longer exists",
             ),
             PathFaultCause::AccessDenied => (
-                refusal::PATH_PERMISSION_DENIED,
+                refusal::LocationConflictRefusal::PathPermissionDenied,
                 "Scryer cannot access a conflict file or folder",
             ),
             PathFaultCause::ShareNotConnected
@@ -339,7 +322,7 @@ async fn share_conflict_refusal(path: &std::path::Path) -> AppError {
             | PathFaultCause::SignInRefused
             | PathFaultCause::ShareNotFound
             | PathFaultCause::Other => (
-                refusal::PATH_IO_FAILED,
+                refusal::LocationConflictRefusal::PathIoFailed,
                 "A conflict file or folder could not be read",
             ),
         },
@@ -353,7 +336,7 @@ async fn share_conflict_refusal(path: &std::path::Path) -> AppError {
 async fn conflict_path_metadata(path: &str) -> AppResult<std::fs::Metadata> {
     if !crate::stored_paths::stored_path_is_native(path) {
         return Err(refused(
-            refusal::FOLDER_UNSAFE,
+            refusal::LocationConflictRefusal::FolderUnsafe,
             "The conflict path uses another platform's encoding",
         ));
     }
@@ -374,7 +357,7 @@ async fn conflict_path_metadata(path: &str) -> AppResult<std::fs::Metadata> {
     };
     if metadata.file_type().is_symlink() || !(metadata.is_file() || metadata.is_dir()) {
         return Err(refused(
-            refusal::FOLDER_UNSAFE,
+            refusal::LocationConflictRefusal::FolderUnsafe,
             "Only regular files and directories may be consolidated",
         ));
     }
@@ -389,14 +372,14 @@ async fn pending_conflict_folder(path: &str) -> AppResult<String> {
     let path = stored_path_to_path_buf(path);
     let parent = path.parent().ok_or_else(|| {
         refused(
-            refusal::FOLDER_UNSAFE,
+            refusal::LocationConflictRefusal::FolderUnsafe,
             "The conflict file has no parent folder",
         )
     })?;
     let folder = path_to_stored_string(parent);
     if !conflict_path_metadata(&folder).await?.is_dir() {
         return Err(refused(
-            refusal::PATH_NOT_DIRECTORY,
+            refusal::LocationConflictRefusal::PathNotDirectory,
             "The conflict file's parent is not a directory",
         ));
     }
@@ -413,7 +396,7 @@ fn revalidate_conflict_folder(
 ) -> AppResult<()> {
     if folder_spans_any_root(folder, &catalog.roots) {
         return Err(refused(
-            refusal::FOLDER_UNSAFE,
+            refusal::LocationConflictRefusal::FolderUnsafe,
             "A conflict folder is or contains a library root",
         ));
     }
@@ -423,7 +406,7 @@ fn revalidate_conflict_folder(
     }) || another_title_holds_content(folder, &title.id, catalog)?
     {
         return Err(refused(
-            refusal::OWNERSHIP_CHANGED,
+            refusal::LocationConflictRefusal::OwnershipChanged,
             "Conflict folder ownership or roots changed",
         ));
     }
@@ -714,7 +697,7 @@ async fn enumerate(folder: &str, root: &str) -> AppResult<(Vec<ConflictFile>, Ve
         while let Some(entry) = entries.next_entry().await.map_err(conflict_io_error)? {
             if files.len() + directories.len() + pending.len() >= MAX_FILES {
                 return Err(refused(
-                    refusal::FOLDER_UNSAFE,
+                    refusal::LocationConflictRefusal::FolderUnsafe,
                     "The folder exceeds the safe preview bound",
                 ));
             }
@@ -736,7 +719,7 @@ async fn enumerate(folder: &str, root: &str) -> AppResult<(Vec<ConflictFile>, Ve
                 });
             } else {
                 return Err(refused(
-                    refusal::FOLDER_UNSAFE,
+                    refusal::LocationConflictRefusal::FolderUnsafe,
                     "Only regular files and directories may be consolidated",
                 ));
             }
@@ -760,7 +743,12 @@ impl AppUseCase {
         let item = repo
             .get_library_scan_unmatched_item(id)
             .await?
-            .ok_or_else(|| refused(refusal::NOT_FOUND, "The pending import no longer exists"))?;
+            .ok_or_else(|| {
+                refused(
+                    refusal::LocationConflictRefusal::NotFound,
+                    "The pending import no longer exists",
+                )
+            })?;
         self.require_library_permission(actor, &item.library_id, LibraryPermission::ResolveImports)
             .await?;
         self.require_library_permission(actor, &item.library_id, LibraryPermission::ManageTitles)
@@ -772,7 +760,7 @@ impl AppUseCase {
                 .is(crate::LibraryScanReason::TitleAlreadyOwnsAnotherFolder)
         {
             return Err(refused(
-                refusal::UNSUPPORTED,
+                refusal::LocationConflictRefusal::Unsupported,
                 "Select a pending movie folder ownership conflict",
             ));
         }
@@ -780,16 +768,22 @@ impl AppUseCase {
             .services
             .catalog
             .titles
-            .get_by_id(
-                item.title_id
-                    .as_deref()
-                    .ok_or_else(|| refused(refusal::UNSUPPORTED, "This conflict has no title"))?,
-            )
+            .get_by_id(item.title_id.as_deref().ok_or_else(|| {
+                refused(
+                    refusal::LocationConflictRefusal::Unsupported,
+                    "This conflict has no title",
+                )
+            })?)
             .await?
-            .ok_or_else(|| refused(refusal::NOT_FOUND, "The title no longer exists"))?;
+            .ok_or_else(|| {
+                refused(
+                    refusal::LocationConflictRefusal::NotFound,
+                    "The title no longer exists",
+                )
+            })?;
         if title.library_id != item.library_id {
             return Err(refused(
-                refusal::OWNERSHIP_CHANGED,
+                refusal::LocationConflictRefusal::OwnershipChanged,
                 "The title changed libraries",
             ));
         }
@@ -801,11 +795,16 @@ impl AppUseCase {
             .libraries
             .get_by_id(&item.library_id)
             .await?
-            .ok_or_else(|| refused(refusal::NOT_FOUND, "The library no longer exists"))?;
+            .ok_or_else(|| {
+                refused(
+                    refusal::LocationConflictRefusal::NotFound,
+                    "The library no longer exists",
+                )
+            })?;
         let mut folders = vec![
             title.folder_path.clone().ok_or_else(|| {
                 refused(
-                    refusal::OWNERSHIP_CHANGED,
+                    refusal::LocationConflictRefusal::OwnershipChanged,
                     "The title no longer owns a folder",
                 )
             })?,
@@ -816,7 +815,7 @@ impl AppUseCase {
             .await?;
         if siblings.len() > MAX_SELECTION {
             return Err(refused(
-                refusal::SELECTION_INVALID,
+                refusal::LocationConflictRefusal::SelectionInvalid,
                 "This title has too many duplicate folders for one operation",
             ));
         }
@@ -836,7 +835,7 @@ impl AppUseCase {
         pending_ids.dedup();
         if folders.len() < 2 {
             return Err(refused(
-                refusal::OWNERSHIP_CHANGED,
+                refusal::LocationConflictRefusal::OwnershipChanged,
                 "The conflict folders now coincide",
             ));
         }
@@ -849,7 +848,7 @@ impl AppUseCase {
         for (index, folder) in folders.iter().enumerate() {
             if !conflict_path_metadata(folder).await?.is_dir() {
                 return Err(refused(
-                    refusal::PATH_NOT_DIRECTORY,
+                    refusal::LocationConflictRefusal::PathNotDirectory,
                     "A conflict folder path is not a directory",
                 ));
             }
@@ -857,7 +856,7 @@ impl AppUseCase {
                 && folder_identities.insert(identity, index).is_some()
             {
                 return Err(refused(
-                    refusal::FOLDER_UNSAFE,
+                    refusal::LocationConflictRefusal::FolderUnsafe,
                     "Two conflict folders are the same directory under different spellings",
                 ));
             }
@@ -866,13 +865,13 @@ impl AppUseCase {
         for (index, folder) in folders.iter().enumerate() {
             if !crate::stored_paths::stored_path_is_native(folder) {
                 return Err(refused(
-                    refusal::FOLDER_UNSAFE,
+                    refusal::LocationConflictRefusal::FolderUnsafe,
                     "The folder path uses another platform's native encoding; its files were preserved",
                 ));
             }
             let root = deepest_containing_root(&library.roots, folder).ok_or_else(|| {
                 refused(
-                    refusal::FOLDER_UNSAFE,
+                    refusal::LocationConflictRefusal::FolderUnsafe,
                     "Every conflict folder must be strictly within this library's roots",
                 )
             })?;
@@ -881,7 +880,7 @@ impl AppUseCase {
             // it would treat that root's titles as this title's files.
             if folder_spans_any_root(folder, &catalog.roots) {
                 return Err(refused(
-                    refusal::FOLDER_UNSAFE,
+                    refusal::LocationConflictRefusal::FolderUnsafe,
                     "A conflict folder is or contains a library root",
                 ));
             }
@@ -890,13 +889,13 @@ impl AppUseCase {
                 .any(|other| folder != other && overlaps(folder, other))
             {
                 return Err(refused(
-                    refusal::FOLDER_UNSAFE,
+                    refusal::LocationConflictRefusal::FolderUnsafe,
                     "Conflict folders must not overlap",
                 ));
             }
             if another_title_holds_content(folder, &title.id, catalog)? {
                 return Err(refused(
-                    refusal::OWNERSHIP_CHANGED,
+                    refusal::LocationConflictRefusal::OwnershipChanged,
                     "Another title owns content in a conflict folder",
                 ));
             }
@@ -908,7 +907,7 @@ impl AppUseCase {
                         .is_some_and(|other| *other != index)
                 {
                     return Err(refused(
-                        refusal::FOLDER_UNSAFE,
+                        refusal::LocationConflictRefusal::FolderUnsafe,
                         "A conflict folder is reachable inside another under a different spelling",
                     ));
                 }
@@ -927,7 +926,7 @@ impl AppUseCase {
                                 == Some(1) =>
                     {
                         return Err(refused(
-                            refusal::FOLDER_UNSAFE,
+                            refusal::LocationConflictRefusal::FolderUnsafe,
                             "One file is reachable from two conflict folders; its folders may be one directory",
                         ));
                     }
@@ -952,7 +951,7 @@ impl AppUseCase {
                 .any(|file| folder_paths_match(&file.path, &media.file_path))
         }) {
             return Err(refused(
-                refusal::OWNERSHIP_CHANGED,
+                refusal::LocationConflictRefusal::OwnershipChanged,
                 "A tracked file is outside the conflict folders or unavailable",
             ));
         }
@@ -974,19 +973,19 @@ impl AppUseCase {
             file.media && file.media_file_id.is_none() && file_name_rank(&title, &file.path) < 0
         }) {
             return Err(refused(
-                refusal::FOLDER_HOLDS_OTHER_WORKS,
+                refusal::LocationConflictRefusal::FolderHoldsOtherWorks,
                 "A conflict folder holds media that names a different work; its files were preserved",
             ));
         }
         if request.policy == ConflictPolicy::KeepOne && holds_multi_part_media(&files, &folders) {
             return Err(refused(
-                refusal::MULTI_PART_MEDIA,
+                refusal::LocationConflictRefusal::MultiPartMedia,
                 "This title's media is split into parts, so keeping one file would dispose of the others; its files were preserved",
             ));
         }
         if spans_quality_profiles(&files, &tracked) {
             return Err(refused(
-                refusal::SPANS_QUALITY_PROFILES,
+                refusal::LocationConflictRefusal::SpansQualityProfiles,
                 "These files are kept for more than one quality profile of the title; its files were preserved",
             ));
         }
@@ -1023,7 +1022,12 @@ impl AppUseCase {
         ranked.sort();
         let primary = ranked
             .first()
-            .ok_or_else(|| refused(refusal::MEDIA_MISSING, "No movie files were found"))?
+            .ok_or_else(|| {
+                refused(
+                    refusal::LocationConflictRefusal::MediaMissing,
+                    "No movie files were found",
+                )
+            })?
             .3
             .clone();
         let primary_folder = folders
@@ -1043,7 +1047,7 @@ impl AppUseCase {
         });
         let survivor = (*eligible.first().ok_or_else(|| {
             refused(
-                refusal::FOLDER_UNSAFE,
+                refusal::LocationConflictRefusal::FolderUnsafe,
                 "Every folder name identifies a different title",
             )
         })?)
@@ -1054,7 +1058,12 @@ impl AppUseCase {
             .roots
             .iter()
             .find(|root| root.id == title.root_folder_id)
-            .ok_or_else(|| refused(refusal::OWNERSHIP_CHANGED, "The source root changed"))?;
+            .ok_or_else(|| {
+                refused(
+                    refusal::LocationConflictRefusal::OwnershipChanged,
+                    "The source root changed",
+                )
+            })?;
         let mut dispose = Vec::new();
         let mut moving = Vec::new();
         let mut leftovers = Vec::new();
@@ -1387,7 +1396,7 @@ fn join_relative_name(folder: &str, name: &str) -> AppResult<String> {
             .all(|part| matches!(part, std::path::Component::Normal(_)))
     {
         return Err(refused(
-            refusal::FOLDER_UNSAFE,
+            refusal::LocationConflictRefusal::FolderUnsafe,
             "A planned filename escapes its conflict folder",
         ));
     }
@@ -1403,19 +1412,25 @@ mod native_name_tests {
     #[test]
     fn conflict_io_reasons_use_kinds_not_sentences() {
         for (kind, reason) in [
-            (std::io::ErrorKind::NotFound, refusal::PATH_MISSING),
+            (
+                std::io::ErrorKind::NotFound,
+                refusal::LocationConflictRefusal::PathMissing,
+            ),
             (
                 std::io::ErrorKind::NotADirectory,
-                refusal::PATH_NOT_DIRECTORY,
+                refusal::LocationConflictRefusal::PathNotDirectory,
             ),
             (
                 std::io::ErrorKind::PermissionDenied,
-                refusal::PATH_PERMISSION_DENIED,
+                refusal::LocationConflictRefusal::PathPermissionDenied,
             ),
-            (std::io::ErrorKind::Other, refusal::PATH_IO_FAILED),
+            (
+                std::io::ErrorKind::Other,
+                refusal::LocationConflictRefusal::PathIoFailed,
+            ),
         ] {
             let error = conflict_io_error(std::io::Error::new(kind, "arbitrary provider wording"));
-            assert_eq!(error.validation_reason(), Some(reason));
+            assert_eq!(error.validation_reason(), Some(reason.code()));
         }
     }
 
@@ -1434,7 +1449,7 @@ mod native_name_tests {
                 join_relative_name(&path_to_stored_string(folder), &encoded)
                     .unwrap_err()
                     .validation_reason(),
-                Some(refusal::FOLDER_UNSAFE)
+                Some(refusal::LocationConflictRefusal::FolderUnsafe.code())
             );
         }
         let literal = "scryer-path-v1:u:movie.mkv";
@@ -1574,7 +1589,10 @@ mod folder_name_rank_tests {
             ]);
             let error = revalidate_conflict_folder(&folder, &title, &after)
                 .expect_err("a root inside the folder is refused");
-            assert_eq!(error.validation_reason(), Some(refusal::FOLDER_UNSAFE));
+            assert_eq!(
+                error.validation_reason(),
+                Some(refusal::LocationConflictRefusal::FolderUnsafe.code())
+            );
         }
     }
 
@@ -1892,7 +1910,7 @@ async fn conflict_hash(path: &str, version: &str, row: Option<&str>) -> AppResul
     let native = stored_path_to_path_buf(path);
     if !super::resolution::still_holds_version(&native, version).await {
         return Err(refused(
-            refusal::FILE_CHANGED,
+            refusal::LocationConflictRefusal::FileChanged,
             "A file changed before its content could be verified",
         ));
     }
@@ -1911,7 +1929,7 @@ async fn conflict_hash(path: &str, version: &str, row: Option<&str>) -> AppResul
         | crate::disk::FullHashAnswer::Cached(known) => known,
         crate::disk::FullHashAnswer::Changed => {
             return Err(refused(
-                refusal::FILE_CHANGED,
+                refusal::LocationConflictRefusal::FileChanged,
                 "A file changed while its content was verified",
             ));
         }
@@ -1926,7 +1944,7 @@ async fn conflict_hash(path: &str, version: &str, row: Option<&str>) -> AppResul
     };
     if !super::resolution::still_holds_version(&native, version).await {
         return Err(refused(
-            refusal::FILE_CHANGED,
+            refusal::LocationConflictRefusal::FileChanged,
             "A file changed while its content was verified",
         ));
     }
@@ -2175,7 +2193,7 @@ impl AppUseCase {
             || unique.iter().any(|id| id.trim().is_empty())
         {
             return Err(refused(
-                refusal::SELECTION_INVALID,
+                refusal::LocationConflictRefusal::SelectionInvalid,
                 "Select between one and one thousand distinct pending conflicts",
             ));
         }
@@ -2238,7 +2256,7 @@ impl AppUseCase {
                             > MAX_FILES
                         {
                             return Err(refused(
-                                refusal::SELECTION_INVALID,
+                                refusal::LocationConflictRefusal::SelectionInvalid,
                                 "The selection exceeds the safe file preview bound; select fewer titles",
                             ));
                         }
@@ -2262,7 +2280,9 @@ impl AppUseCase {
                     if coded.is_none() {
                         tracing::warn!(pending_import_id = %id, error = %error, "Conflict preview planning failed");
                     }
-                    let reason = coded.unwrap_or(refusal::PLAN_FAILED).to_owned();
+                    let reason = coded
+                        .unwrap_or(refusal::LocationConflictRefusal::PlanFailed.code())
+                        .to_owned();
                     fingerprints.push((id.clone(), reason.clone()));
                     let (title_id, title_name) = authorized_title.unwrap_or_default();
                     rows.push(ConflictRow {
@@ -2324,19 +2344,19 @@ impl AppUseCase {
         let (preview, mut plans) = self.conflict_selection(actor, &request.request).await?;
         if preview.plan_fingerprint != request.plan_fingerprint {
             return Err(refused(
-                refusal::PLAN_CHANGED,
+                refusal::LocationConflictRefusal::PlanChanged,
                 "The folders changed; review a fresh preview",
             ));
         }
         if plans.is_empty() {
             return Err(refused(
-                refusal::UNSUPPORTED,
+                refusal::LocationConflictRefusal::Unsupported,
                 "The selection contains no actionable movie folder conflicts",
             ));
         }
         if preview.requires_permanent_delete_confirmation && !request.confirm_permanent_delete {
             return Err(refused(
-                refusal::PERMANENT_CONFIRMATION_REQUIRED,
+                refusal::LocationConflictRefusal::PermanentConfirmationRequired,
                 "Confirm permanent deletion of the listed files because no recycle bin is configured",
             ));
         }
@@ -2514,7 +2534,12 @@ impl AppUseCase {
             .job_runs
             .get_job_run(id)
             .await?
-            .ok_or_else(|| refused(refusal::NOT_FOUND, "Conflict task no longer exists"))?;
+            .ok_or_else(|| {
+                refused(
+                    refusal::LocationConflictRefusal::NotFound,
+                    "Conflict task no longer exists",
+                )
+            })?;
         let mut journal: ConflictTaskJournal =
             scryer_codec::json::from_str(run.progress_json.as_deref().unwrap_or(""))
                 .map_err(|e| AppError::Repository(e.to_string()))?;
@@ -2542,7 +2567,7 @@ impl AppUseCase {
                 .with_limit(journal.actor_limit.clone());
             let actor = self.caller_for_work(&owner).await?.ok_or_else(|| {
                 refused(
-                    refusal::NOT_FOUND,
+                    refusal::LocationConflictRefusal::NotFound,
                     "The confirming account no longer exists",
                 )
             })?;
@@ -2605,7 +2630,7 @@ impl AppUseCase {
                                 .await?
                                 .ok_or_else(|| {
                                     refused(
-                                        refusal::NOT_FOUND,
+                                        refusal::LocationConflictRefusal::NotFound,
                                         "The conflict operation no longer exists",
                                     )
                                 })?;
@@ -2630,7 +2655,7 @@ impl AppUseCase {
                             .await?
                             .ok_or_else(|| {
                                 refused(
-                                    refusal::NOT_FOUND,
+                                    refusal::LocationConflictRefusal::NotFound,
                                     "The conflict operation no longer exists",
                                 )
                             })?;
@@ -2709,21 +2734,30 @@ impl AppUseCase {
         operation_id: Option<&str>,
         depth: VerificationDepth,
     ) -> AppResult<()> {
-        let conflict = plan
-            .conflict
-            .as_ref()
-            .ok_or_else(|| refused(refusal::UNSUPPORTED, "Missing confirmed folder conflict"))?;
-        let planned = plan
-            .titles
-            .first()
-            .ok_or_else(|| refused(refusal::UNSUPPORTED, "Missing confirmed title"))?;
+        let conflict = plan.conflict.as_ref().ok_or_else(|| {
+            refused(
+                refusal::LocationConflictRefusal::Unsupported,
+                "Missing confirmed folder conflict",
+            )
+        })?;
+        let planned = plan.titles.first().ok_or_else(|| {
+            refused(
+                refusal::LocationConflictRefusal::Unsupported,
+                "Missing confirmed title",
+            )
+        })?;
         let title = self
             .services
             .catalog
             .titles
             .get_by_id(&planned.title_id)
             .await?
-            .ok_or_else(|| refused(refusal::OWNERSHIP_CHANGED, "The title no longer exists"))?;
+            .ok_or_else(|| {
+                refused(
+                    refusal::LocationConflictRefusal::OwnershipChanged,
+                    "The title no longer exists",
+                )
+            })?;
         if title.library_id != planned.source_library_id
             || (title.root_folder_id != planned.source_root_id
                 && title.root_folder_id != planned.destination_root_id)
@@ -2741,7 +2775,7 @@ impl AppUseCase {
             })
         {
             return Err(refused(
-                refusal::OWNERSHIP_CHANGED,
+                refusal::LocationConflictRefusal::OwnershipChanged,
                 "The title's placement changed after confirmation",
             ));
         }
@@ -2762,7 +2796,7 @@ impl AppUseCase {
                     && actual.path == root.path
             }) {
                 return Err(refused(
-                    refusal::OWNERSHIP_CHANGED,
+                    refusal::LocationConflictRefusal::OwnershipChanged,
                     "A confirmed root changed identity or location",
                 ));
             }
@@ -2803,7 +2837,7 @@ impl AppUseCase {
             media.title_id == title.id && !expected_paths.contains(media.file_path.as_str())
         }) {
             return Err(refused(
-                refusal::OWNERSHIP_CHANGED,
+                refusal::LocationConflictRefusal::OwnershipChanged,
                 "The title gained media outside the confirmed plan",
             ));
         }
@@ -2815,7 +2849,7 @@ impl AppUseCase {
             .await?;
         if spans_quality_profiles(&conflict.files, &tracked) {
             return Err(refused(
-                refusal::SPANS_QUALITY_PROFILES,
+                refusal::LocationConflictRefusal::SpansQualityProfiles,
                 "These files are kept for more than one quality profile of the title; its files were preserved",
             ));
         }
@@ -2832,7 +2866,7 @@ impl AppUseCase {
                     super::title_folder_recovery::inspect_path(&path, false).await?;
                     if !preview_version_current(file, &resolutions, conflict, depth).await? {
                         return Err(refused(
-                            refusal::FILE_CHANGED,
+                            refusal::LocationConflictRefusal::FileChanged,
                             "A previewed file changed; all unprocessed files were preserved",
                         ));
                     }
@@ -2878,7 +2912,7 @@ impl AppUseCase {
             if !conflict_resolution_current(row, &resolutions, operation.verification_depth).await?
             {
                 return Err(refused(
-                    refusal::FILE_CHANGED,
+                    refusal::LocationConflictRefusal::FileChanged,
                     "A destination changed before catalog reconciliation",
                 ));
             }
@@ -2917,7 +2951,7 @@ impl AppUseCase {
                 })
             {
                 return Err(refused(
-                    refusal::FILE_CHANGED,
+                    refusal::LocationConflictRefusal::FileChanged,
                     "Every adopted media file must have a durable verified destination",
                 ));
             }
@@ -2979,7 +3013,7 @@ impl AppUseCase {
         }
         let primary = primary.ok_or_else(|| {
             refused(
-                refusal::MEDIA_MISSING,
+                refusal::LocationConflictRefusal::MediaMissing,
                 "The chosen Primary could not be registered",
             )
         })?;
@@ -3130,7 +3164,7 @@ impl AppUseCase {
         {
             if resolutions[index].completed {
                 return Err(refused(
-                    refusal::FILE_CHANGED,
+                    refusal::LocationConflictRefusal::FileChanged,
                     "A disposed pathname became occupied again; it was preserved",
                 ));
             }
@@ -3143,7 +3177,7 @@ impl AppUseCase {
             || !super::resolution::still_holds_version(&native, &version).await
         {
             return Err(refused(
-                refusal::FILE_CHANGED,
+                refusal::LocationConflictRefusal::FileChanged,
                 "A hardlink changed before its disposal intent was recorded; it was preserved",
             ));
         }
@@ -3153,7 +3187,7 @@ impl AppUseCase {
             .find(|proof| same_inode_version(&proof.version, &version) == Sameness::Same)
             .ok_or_else(|| {
                 refused(
-                    refusal::FILE_CHANGED,
+                    refusal::LocationConflictRefusal::FileChanged,
                     "A hardlink disposal has no confirmed content proof",
                 )
             })?;
@@ -3162,7 +3196,7 @@ impl AppUseCase {
                 .count()
                 .ok_or_else(|| {
                     refused(
-                        refusal::FILE_CHANGED,
+                        refusal::LocationConflictRefusal::FileChanged,
                         "The hardlink count cannot be verified",
                     )
                 })?;
@@ -3241,7 +3275,7 @@ impl AppUseCase {
         let source = stored_path_to_path_buf(&row.source_path);
         if Disk::process().uncached(source).await.exists() != Some(false) {
             return Err(refused(
-                refusal::FILE_CHANGED,
+                refusal::LocationConflictRefusal::FileChanged,
                 "A disposal pathname is still occupied; its files were preserved",
             ));
         }
@@ -3259,7 +3293,7 @@ impl AppUseCase {
             .await?
             {
                 return Err(refused(
-                    refusal::FILE_CHANGED,
+                    refusal::LocationConflictRefusal::FileChanged,
                     "The reserved recycled copy changed; remaining files were preserved",
                 ));
             }
@@ -3306,7 +3340,7 @@ impl AppUseCase {
                     && !content_holds(&path, &version, row.identity_hash.as_deref(), depth).await?)
             {
                 return Err(refused(
-                    refusal::FILE_CHANGED,
+                    refusal::LocationConflictRefusal::FileChanged,
                     "A hardlinked file changed during disposal; remaining files were preserved",
                 ));
             }
@@ -3420,7 +3454,7 @@ impl AppUseCase {
                             .await?
                         {
                             return Err(refused(
-                                refusal::FILE_CHANGED,
+                                refusal::LocationConflictRefusal::FileChanged,
                                 "Hardlinked content changed after confirmation; remaining files were preserved",
                             ));
                         }
@@ -3447,7 +3481,7 @@ impl AppUseCase {
                         .await?)
             {
                 return Err(refused(
-                    refusal::FILE_CHANGED,
+                    refusal::LocationConflictRefusal::FileChanged,
                     "An adopted destination changed; remaining originals were preserved",
                 ));
             }
@@ -3474,7 +3508,7 @@ impl AppUseCase {
                 .await?
             {
                 return Err(refused(
-                    refusal::FILE_CHANGED,
+                    refusal::LocationConflictRefusal::FileChanged,
                     "Surviving media changed; inferior files were preserved",
                 ));
             }
@@ -3489,7 +3523,7 @@ impl AppUseCase {
                 .find(|file| &file.path == path)
                 .ok_or_else(|| {
                     refused(
-                        refusal::FOLDER_UNSAFE,
+                        refusal::LocationConflictRefusal::FolderUnsafe,
                         "Disposal target is outside the confirmed allowlist",
                     )
                 })?;
@@ -3518,7 +3552,7 @@ impl AppUseCase {
                         .await?
                     {
                         return Err(refused(
-                            refusal::FILE_CHANGED,
+                            refusal::LocationConflictRefusal::FileChanged,
                             "A disposal target changed; it was preserved",
                         ));
                     }
@@ -3530,7 +3564,7 @@ impl AppUseCase {
                             || !conflict.permanent_delete_paths.contains(path))
                     {
                         return Err(refused(
-                            refusal::PERMANENT_CONFIRMATION_REQUIRED,
+                            refusal::LocationConflictRefusal::PermanentConfirmationRequired,
                             "Permanent disposal was not confirmed for this file",
                         ));
                     }
@@ -3570,7 +3604,7 @@ impl AppUseCase {
                                 Some(prepared) => prepared,
                                 None if disposal_index.is_some() => {
                                     return Err(refused(
-                                        refusal::RECYCLE_UNAVAILABLE,
+                                        refusal::LocationConflictRefusal::RecycleUnavailable,
                                         "The confirmed disposal mode changed; the file was preserved",
                                     ));
                                 }
@@ -3625,7 +3659,10 @@ impl AppUseCase {
                             )
                             .await
                             .map_err(|error| {
-                                refused(refusal::RECYCLE_UNAVAILABLE, error.to_string())
+                                refused(
+                                    refusal::LocationConflictRefusal::RecycleUnavailable,
+                                    error.to_string(),
+                                )
                             })?;
                         } else {
                             crate::recycle_bin::recycle_file(
@@ -3636,7 +3673,10 @@ impl AppUseCase {
                             )
                             .await
                             .map_err(|error| {
-                                refused(refusal::RECYCLE_UNAVAILABLE, error.to_string())
+                                refused(
+                                    refusal::LocationConflictRefusal::RecycleUnavailable,
+                                    error.to_string(),
+                                )
                             })?;
                         }
                     } else {
@@ -3646,7 +3686,7 @@ impl AppUseCase {
                                 .is_some_and(|proof| proof.recycle.is_some())
                             {
                                 return Err(refused(
-                                    refusal::RECYCLE_UNAVAILABLE,
+                                    refusal::LocationConflictRefusal::RecycleUnavailable,
                                     "The confirmed disposal mode changed; the file was preserved",
                                 ));
                             }
@@ -3672,7 +3712,7 @@ impl AppUseCase {
                             .await
                             {
                                 return Err(refused(
-                                    refusal::FILE_CHANGED,
+                                    refusal::LocationConflictRefusal::FileChanged,
                                     "A disposal target changed after its intent was recorded; it was preserved",
                                 ));
                             }
@@ -3722,7 +3762,7 @@ impl AppUseCase {
             {
                 if item.title_id.as_deref() != Some(&planned.title_id) {
                     return Err(refused(
-                        refusal::OWNERSHIP_CHANGED,
+                        refusal::LocationConflictRefusal::OwnershipChanged,
                         "The pending conflict changed owner",
                     ));
                 }
@@ -3764,18 +3804,24 @@ mod hardlink_disposal_tests {
             share.reset_calls();
             assert_eq!(
                 conflict_path_reason(&present).await,
-                Some(refusal::NETWORK_SHARE_UNSUPPORTED)
+                Some(refusal::LocationConflictRefusal::NetworkShareUnsupported.code())
             );
             assert_eq!(share.calls(ShareCall::Stat), 1);
             assert_eq!(share.total_calls(), 1);
         }
         assert_eq!(
             conflict_path_reason(&share.path("movies/Fixture Movie (2001)")).await,
-            Some(refusal::PATH_MISSING)
+            Some(refusal::LocationConflictRefusal::PathMissing.code())
         );
         for (refused, reason) in [
-            (CallRefusal::TimedOut, refusal::PATH_IO_FAILED),
-            (CallRefusal::AccessDenied, refusal::PATH_PERMISSION_DENIED),
+            (
+                CallRefusal::TimedOut,
+                refusal::LocationConflictRefusal::PathIoFailed.code(),
+            ),
+            (
+                CallRefusal::AccessDenied,
+                refusal::LocationConflictRefusal::PathPermissionDenied.code(),
+            ),
         ] {
             share.refuse(ShareCall::Stat, Some(refused));
             assert_eq!(conflict_path_reason(&folder).await, Some(reason));
@@ -3786,7 +3832,7 @@ mod hardlink_disposal_tests {
                 "/smb/fixture-absent.invalid/media/Fixture Movie (2000)"
             ))
             .await,
-            Some(refusal::PATH_IO_FAILED)
+            Some(refusal::LocationConflictRefusal::PathIoFailed.code())
         );
         assert_eq!(
             share
@@ -3801,7 +3847,7 @@ mod hardlink_disposal_tests {
         let temp = tempfile::tempdir().unwrap();
         assert_eq!(
             conflict_path_reason(&temp.path().join("Fixture Movie (2000)")).await,
-            Some(refusal::PATH_MISSING)
+            Some(refusal::LocationConflictRefusal::PathMissing.code())
         );
     }
 

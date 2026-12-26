@@ -299,7 +299,7 @@ pub(crate) fn incumbent_other_profile_rejection(
             "the library file {} is kept for another quality profile of this title and is not replaced by this import",
             existing_file.file_path
         ),
-        recycle_reason: crate::ImportReason::IncumbentOtherQualityProfile.code(),
+        recycle_reason: crate::ImportReason::IncumbentOtherQualityProfile.into(),
         skip_reason: Some(scryer_domain::ImportSkipReason::PolicyMismatch),
         blocking_rule_codes: Vec::new(),
         declared_extent: None,

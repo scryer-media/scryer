@@ -92,7 +92,7 @@ fn valid_worker_id(id: &str) -> bool {
 /// The refusal for a worker whose disc reading Scryer has turned off.
 pub fn worker_disabled(worker_id: &str) -> AppError {
     AppError::validation_refused_with_facts(
-        refusal::OpticalReason::WorkerDisabled.code(),
+        refusal::OpticalReason::WorkerDisabled,
         "Disc reading is turned off for this worker.",
         vec![crate::RefusalFact::new("workerId", worker_id)],
     )
@@ -101,7 +101,7 @@ pub fn worker_disabled(worker_id: &str) -> AppError {
 /// The refusal for a worker that is paused on its machine.
 pub fn worker_paused(worker_id: &str) -> AppError {
     AppError::validation_refused_with_facts(
-        refusal::OpticalReason::WorkerPaused.code(),
+        refusal::OpticalReason::WorkerPaused,
         "The worker is paused on its machine and takes no new disc work.",
         vec![crate::RefusalFact::new(
             refusal::OpticalFactKey::WorkerId.code(),
@@ -113,7 +113,7 @@ pub fn worker_paused(worker_id: &str) -> AppError {
 /// The refusal for a worker whose ffmpeg does no disc and menu work.
 pub fn worker_ffmpeg_unsupported(worker_id: &str) -> AppError {
     AppError::validation_refused_with_facts(
-        refusal::OpticalReason::WorkerFfmpegUnsupported.code(),
+        refusal::OpticalReason::WorkerFfmpegUnsupported,
         "The worker does not run the version of Scryer's own ffmpeg that disc and menu work needs.",
         vec![crate::RefusalFact::new(
             refusal::OpticalFactKey::WorkerId.code(),
@@ -209,7 +209,7 @@ impl AppUseCase {
             .await?;
         let invalid = || {
             AppError::validation_refused(
-                refusal::OpticalReason::SettingInvalid.code(),
+                refusal::OpticalReason::SettingInvalid,
                 "Check the worker the setting is for.",
             )
         };

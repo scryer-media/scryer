@@ -146,7 +146,7 @@ pub(crate) fn require_linked_copy_choice(
             "the reported file is hard-linked to its download copy; delete both names or cancel",
         )),
         (false, true) => Err(AppError::validation_refused(
-            crate::delete_refusal::PREVIEW_STALE,
+            crate::delete_refusal::DeleteRefusal::PreviewStale,
             "the recycle preview no longer shows a hard-linked download copy",
         )),
         _ => Ok(()),
@@ -1482,7 +1482,7 @@ impl AppUseCase {
             let preview = self.preview_media_issue_recycle(actor, issue_id).await?;
             if preview_fingerprint != preview.preview.fingerprint {
                 return Err(AppError::validation_refused(
-                    crate::delete_refusal::PREVIEW_STALE,
+                    crate::delete_refusal::DeleteRefusal::PreviewStale,
                     "the recycle preview changed before confirmation",
                 ));
             }
@@ -1756,7 +1756,7 @@ impl AppUseCase {
         {
             if file.title_id != issue.title_id || file.file_path != issue.file_path_snapshot {
                 return Err(AppError::validation_refused(
-                    crate::delete_refusal::PREVIEW_STALE,
+                    crate::delete_refusal::DeleteRefusal::PreviewStale,
                     "the catalog now points to a different file; cleanup was not run",
                 ));
             }
@@ -2040,7 +2040,7 @@ mod tests {
                 require_linked_copy_choice(confirmed, true)
                     .unwrap_err()
                     .validation_reason(),
-                Some(crate::delete_refusal::PREVIEW_STALE)
+                Some(crate::delete_refusal::DeleteRefusal::PreviewStale.code())
             );
         }
     }

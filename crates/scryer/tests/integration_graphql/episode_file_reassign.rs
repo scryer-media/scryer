@@ -966,7 +966,10 @@ async fn a_file_marked_bad_survives_the_wanted_pass_and_an_upgrade_import() {
     let UpgradeResult::Rejected(rejection) = result else {
         panic!("an upgrade over a marked file is held");
     };
-    assert_eq!(rejection.recycle_reason, "MEDIA_UPGRADE_REPLACES_BAD_FILE");
+    assert_eq!(
+        rejection.recycle_reason.code(),
+        "MEDIA_UPGRADE_REPLACES_BAD_FILE"
+    );
     assert!(path.exists(), "the marked file stays on disk");
     assert!(source.exists(), "the upgrade source is left in place");
     assert!(

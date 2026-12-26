@@ -8,7 +8,6 @@
 //! every file stay as they are.
 
 use crate::app_usecase_discovery::QualityProfileLookup;
-use crate::error_reasons::profile_slots as reasons;
 use crate::error_reasons::profile_slots::ProfileSlotsReason;
 use crate::{AppError, AppResult, AppUseCase};
 use scryer_domain::{
@@ -122,7 +121,7 @@ fn main_only_quality_profiles() -> Vec<TitleQualityProfileView> {
 fn parse_added_key(key: &str) -> AppResult<ProfileSlot> {
     ProfileSlot::parse_added(key.trim()).ok_or_else(|| {
         AppError::validation_refused(
-            reasons::INVALID_KEY,
+            crate::error_reasons::profile_slots::ProfileSlotsReason::InvalidKey,
             "That is not the key of an added quality profile.",
         )
     })
@@ -137,7 +136,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    reasons::LIBRARY_NOT_FOUND,
+                    crate::error_reasons::profile_slots::ProfileSlotsReason::LibraryNotFound,
                     format!("Library {library_id} was not found."),
                 )
             })
@@ -218,7 +217,7 @@ impl AppUseCase {
             return Ok(());
         }
         Err(AppError::validation_refused(
-            reasons::SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE,
+            crate::error_reasons::profile_slots::ProfileSlotsReason::SameFolderTemplateLacksQualityProfile,
             "An added quality profile's files are kept in the same folder as the main \
              profile's, so the file name template must include {quality_profile}, not \
              directly after a dot. Change the template first.",
@@ -233,7 +232,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    reasons::TITLE_NOT_FOUND,
+                    crate::error_reasons::profile_slots::ProfileSlotsReason::TitleNotFound,
                     format!("Title {title_id} was not found."),
                 )
             })
@@ -250,7 +249,7 @@ impl AppUseCase {
         if crate::settings::runtime::quality_profile_by_id(&catalog, quality_profile_id)?.is_none()
         {
             return Err(AppError::validation_refused(
-                reasons::UNKNOWN_PROFILE,
+                crate::error_reasons::profile_slots::ProfileSlotsReason::UnknownProfile,
                 format!("No quality profile has the id '{quality_profile_id}'."),
             ));
         }
@@ -463,7 +462,7 @@ impl AppUseCase {
             .await?;
         if input.placement == ProfileSlotPlacement::SecondRoot {
             return Err(AppError::validation_refused(
-                reasons::SECOND_ROOT_UNAVAILABLE,
+                crate::error_reasons::profile_slots::ProfileSlotsReason::SecondRootUnavailable,
                 "Keeping an added quality profile's files under a second root folder is not available yet.",
             ));
         }
@@ -476,7 +475,7 @@ impl AppUseCase {
             .is_some_and(|main| main == quality_profile_id)
         {
             return Err(AppError::validation_refused(
-                reasons::SAME_AS_MAIN_PROFILE,
+                crate::error_reasons::profile_slots::ProfileSlotsReason::SameAsMainProfile,
                 "That quality profile is already the library's main quality profile.",
             ));
         }
@@ -493,7 +492,7 @@ impl AppUseCase {
                 let key = parse_added_key(key)?;
                 if !existing.iter().any(|slot| slot.profile_slot == key) {
                     return Err(AppError::validation_refused(
-                        reasons::UNKNOWN_KEY,
+                        crate::error_reasons::profile_slots::ProfileSlotsReason::UnknownKey,
                         "The library does not add a quality profile under that key.",
                     ));
                 }
@@ -505,7 +504,7 @@ impl AppUseCase {
             slot.profile_slot != profile_slot && slot.quality_profile_id == quality_profile_id
         }) {
             return Err(AppError::validation_refused(
-                reasons::DUPLICATE_PROFILE,
+                crate::error_reasons::profile_slots::ProfileSlotsReason::DuplicateProfile,
                 "The library already adds that quality profile.",
             ));
         }
@@ -604,7 +603,7 @@ impl AppUseCase {
             .find(|slot| slot.profile_slot == profile_slot)
         else {
             return Err(AppError::validation_refused(
-                reasons::UNKNOWN_KEY,
+                crate::error_reasons::profile_slots::ProfileSlotsReason::UnknownKey,
                 "The title's library does not add a quality profile under that key.",
             ));
         };
@@ -627,7 +626,7 @@ impl AppUseCase {
             let main = self.resolve_quality_profile_for_title(&title).await?;
             if main.id == quality_profile_id {
                 return Err(AppError::validation_refused(
-                    reasons::SAME_AS_MAIN_PROFILE,
+                    crate::error_reasons::profile_slots::ProfileSlotsReason::SameAsMainProfile,
                     "That quality profile is already the title's main quality profile.",
                 ));
             }
@@ -645,7 +644,7 @@ impl AppUseCase {
                 EffectiveProfileSlot::Main => false,
             }) {
                 return Err(AppError::validation_refused(
-                    reasons::DUPLICATE_PROFILE,
+                    crate::error_reasons::profile_slots::ProfileSlotsReason::DuplicateProfile,
                     "The title already keeps files under that quality profile.",
                 ));
             }
@@ -732,7 +731,7 @@ impl AppUseCase {
             .collect::<std::collections::HashSet<_>>();
         if parsed.iter().any(|key| !library_keys.contains(key)) {
             return Err(AppError::validation_refused(
-                reasons::UNKNOWN_KEY,
+                crate::error_reasons::profile_slots::ProfileSlotsReason::UnknownKey,
                 "The library does not add a quality profile under that key.",
             ));
         }
@@ -772,7 +771,7 @@ impl AppUseCase {
         ids.dedup();
         if ids.len() > MAX_BULK_QUALITY_PROFILE_SWITCH_TITLES {
             return Err(AppError::validation_refused(
-                reasons::BULK_TOO_MANY_TITLES,
+                crate::error_reasons::profile_slots::ProfileSlotsReason::BulkTooManyTitles,
                 format!(
                     "Switch a quality profile for at most \
                      {MAX_BULK_QUALITY_PROFILE_SWITCH_TITLES} titles at once."
@@ -880,7 +879,7 @@ impl AppUseCase {
                                 Err(error)
                                     if error
                                         .validation_reason()
-                                        .and_then(ProfileSlotsReason::from_code)
+                                        .and_then(ProfileSlotsReason::parse)
                                         == Some(
                                             ProfileSlotsReason::SameFolderTemplateLacksQualityProfile,
                                         ) =>

@@ -18,7 +18,7 @@ pub(crate) fn lease_override(
     match (lease_days, lease_forever.unwrap_or(false)) {
         (Some(_), true) => Err(to_gql_error(
             scryer_application::AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_REQUEST_LEASE_CONFLICT,
+                scryer_interface_core::refusal::InterfaceReason::RequestLeaseConflict,
                 "approve accepts either 'leaseDays' or 'leaseForever', not both",
             ),
         )),

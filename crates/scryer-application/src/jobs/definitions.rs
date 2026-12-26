@@ -440,14 +440,14 @@ pub trait JobRunControlHooks: Send + Sync {
     /// Stop the work at its next safe point without ending the run.
     async fn pause(&self) -> crate::AppResult<()> {
         Err(crate::AppError::validation_refused(
-            crate::error_reasons::jobs::RUN_NOT_PAUSABLE,
+            crate::JobsReason::RunNotPausable,
             "this run cannot be paused",
         ))
     }
     /// Continue work stopped by [`Self::pause`].
     async fn resume(&self) -> crate::AppResult<()> {
         Err(crate::AppError::validation_refused(
-            crate::error_reasons::jobs::RUN_NOT_PAUSABLE,
+            crate::JobsReason::RunNotPausable,
             "this run cannot be paused",
         ))
     }

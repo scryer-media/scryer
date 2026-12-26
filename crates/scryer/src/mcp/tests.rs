@@ -1,12 +1,6 @@
 use super::*;
 use crate::diagnostics_routes::DiagnosticsProcessFacts;
-use crate::error_reasons::{
-    HTTP_DIAGNOSTICS_PERMISSION_DENIED, HTTP_MCP_API_KEY_NOT_ALLOWED, HTTP_MCP_ARGUMENTS_INVALID,
-    HTTP_MCP_CONFIRMATION_MISMATCH, HTTP_MCP_CONFIRMATION_UNKNOWN, HTTP_MCP_DISABLED,
-    HTTP_MCP_FIELD_UNKNOWN, HTTP_MCP_GRAPHQL_ERROR, HTTP_MCP_LOG_PATTERN_INVALID,
-    HTTP_MCP_OPERATION_AMBIGUOUS, HTTP_MCP_OPERATION_KIND_MISMATCH, HTTP_MCP_OPERATION_UNKNOWN,
-    HTTP_MCP_RESULT_TOO_LARGE, HTTP_MCP_SKILL_UNKNOWN, HTTP_MCP_TOOL_UNKNOWN,
-};
+use crate::error_reasons::{HttpMcpReason, HttpReason};
 use crate::log_buffer::LogRingBuffer;
 use crate::middleware::integration_test_common as common;
 use crate::middleware::{AuthlessWebClientProofState, WebSocketOriginPolicy};
@@ -458,7 +452,7 @@ async fn mcp_refuses_every_caller_that_is_not_an_api_key() {
     let (status, headers, body) =
         send(&fixture.router, rpc_request(None, None, list_tools())).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
-    assert_eq!(body["reason"], HTTP_MCP_API_KEY_REQUIRED);
+    assert_eq!(body["reason"], HttpMcpReason::ApiKeyRequired.code());
     assert_eq!(body["code"], "UNAUTHORIZED");
     assert_eq!(headers[header::WWW_AUTHENTICATE], "Bearer");
 
@@ -469,7 +463,7 @@ async fn mcp_refuses_every_caller_that_is_not_an_api_key() {
     )
     .await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
-    assert_eq!(body["reason"], HTTP_MCP_API_KEY_REQUIRED);
+    assert_eq!(body["reason"], HttpMcpReason::ApiKeyRequired.code());
     assert_eq!(
         headers[header::WWW_AUTHENTICATE],
         "Bearer error=\"invalid_token\""
@@ -491,7 +485,7 @@ async fn mcp_refuses_every_caller_that_is_not_an_api_key() {
     )
     .await;
     assert_eq!(status, StatusCode::UNAUTHORIZED, "{body}");
-    assert_eq!(body["reason"], HTTP_MCP_API_KEY_REQUIRED);
+    assert_eq!(body["reason"], HttpMcpReason::ApiKeyRequired.code());
     assert_eq!(
         headers[header::WWW_AUTHENTICATE],
         "Bearer error=\"invalid_token\""
@@ -509,7 +503,7 @@ async fn mcp_refuses_every_caller_that_is_not_an_api_key() {
     )
     .await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
-    assert_eq!(body["reason"], HTTP_MCP_API_KEY_INVALID);
+    assert_eq!(body["reason"], HttpMcpReason::ApiKeyInvalid.code());
     assert_eq!(
         headers[header::WWW_AUTHENTICATE],
         "Bearer error=\"invalid_token\""
@@ -522,7 +516,10 @@ async fn mcp_refuses_every_caller_that_is_not_an_api_key() {
     );
     let (status, headers, body) = send(&fixture.router, malformed).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
-    assert_eq!(body["reason"], HTTP_AUTHORIZATION_HEADER_INVALID);
+    assert_eq!(
+        body["reason"],
+        HttpReason::AuthorizationHeaderInvalid.code()
+    );
     assert_eq!(
         headers[header::WWW_AUTHENTICATE],
         "Bearer error=\"invalid_request\""
@@ -553,7 +550,7 @@ async fn mcp_refuses_a_key_its_owner_kept_off_mcp() {
     )
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
-    assert_eq!(body["reason"], HTTP_MCP_API_KEY_NOT_ALLOWED);
+    assert_eq!(body["reason"], HttpMcpReason::ApiKeyNotAllowed.code());
 
     // Allowing it later lets the same key in.
     within(
@@ -615,7 +612,7 @@ async fn mcp_refuses_a_revoked_key_and_an_expired_key() {
     )
     .await;
     assert_eq!(status, StatusCode::UNAUTHORIZED, "{body}");
-    assert_eq!(body["reason"], HTTP_MCP_API_KEY_INVALID);
+    assert_eq!(body["reason"], HttpMcpReason::ApiKeyInvalid.code());
     assert_eq!(
         headers[header::WWW_AUTHENTICATE],
         "Bearer error=\"invalid_token\""
@@ -641,7 +638,7 @@ async fn mcp_refuses_a_revoked_key_and_an_expired_key() {
     )
     .await;
     assert_eq!(status, StatusCode::UNAUTHORIZED, "{body}");
-    assert_eq!(body["reason"], HTTP_MCP_API_KEY_INVALID);
+    assert_eq!(body["reason"], HttpMcpReason::ApiKeyInvalid.code());
 }
 
 /// Saves the security settings as they are, with the MCP switch set.
@@ -692,12 +689,12 @@ async fn mcp_is_on_by_default_and_the_security_switch_turns_it_off_and_on() {
     let (status, _, body) =
         send(&fixture.router, rpc_request(Some(&key), None, list_tools())).await;
     assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
-    assert_eq!(body["reason"], HTTP_MCP_DISABLED);
+    assert_eq!(body["reason"], HttpMcpReason::Disabled.code());
     // Off means off for everyone: no key is needed to learn it, and a valid
     // key does not get past it.
     let (status, _, body) = send(&fixture.router, rpc_request(None, None, list_tools())).await;
     assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
-    assert_eq!(body["reason"], HTTP_MCP_DISABLED);
+    assert_eq!(body["reason"], HttpMcpReason::Disabled.code());
     // The API key itself keeps working on GraphQL.
     let me = graphql_body(&fixture, &key, "query { me { username } }", json!({})).await;
     assert!(me["errors"].is_null(), "{me}");
@@ -723,7 +720,7 @@ async fn mcp_refuses_a_foreign_origin_and_serves_a_missing_or_same_origin() {
     )
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
-    assert_eq!(body["reason"], HTTP_MCP_ORIGIN_NOT_ALLOWED);
+    assert_eq!(body["reason"], HttpMcpReason::OriginNotAllowed.code());
 
     // An Origin is checked before credentials, so a foreign page learns
     // nothing about which keys exist.
@@ -733,7 +730,7 @@ async fn mcp_refuses_a_foreign_origin_and_serves_a_missing_or_same_origin() {
     )
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
-    assert_eq!(body["reason"], HTTP_MCP_ORIGIN_NOT_ALLOWED);
+    assert_eq!(body["reason"], HttpMcpReason::OriginNotAllowed.code());
 
     let (status, _, body) =
         send(&fixture.router, rpc_request(Some(&key), None, list_tools())).await;
@@ -760,7 +757,7 @@ async fn mcp_refuses_while_initial_setup_is_pending() {
     assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
     assert_eq!(
         body["errors"][0]["extensions"]["reason"],
-        scryer_application::initial_auth::refusal::REQUIRED
+        scryer_application::initial_auth::refusal::InitialAuthRefusal::Required.code()
     );
 }
 
@@ -785,7 +782,7 @@ async fn mcp_refuses_during_restore_maintenance() {
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{body}");
     assert_eq!(
         body["errors"][0]["extensions"]["reason"],
-        scryer_application::restore_refusal::RESTORE_MAINTENANCE_ACTIVE
+        scryer_application::restore_refusal::RestoreRefusal::MaintenanceActive.code()
     );
     assert!(headers.get(header::WWW_AUTHENTICATE).is_none());
 }
@@ -798,7 +795,7 @@ async fn mcp_refuses_an_oversized_body_before_admission() {
     let (status, headers, body) = send(&fixture.router, request).await;
     assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE, "{body}");
     assert_eq!(body["code"], "PAYLOAD_TOO_LARGE");
-    assert_eq!(body["reason"], HTTP_MCP_REQUEST_TOO_LARGE);
+    assert_eq!(body["reason"], HttpMcpReason::RequestTooLarge.code());
     assert_eq!(headers[header::CACHE_CONTROL], "no-store");
 }
 
@@ -997,7 +994,7 @@ async fn log_search_is_bounded_and_sanitized() {
     .await;
     let error = tool_error("search_service_logs", &body);
     assert_eq!(error["code"], "BAD_USER_INPUT");
-    assert_eq!(error["reason"], HTTP_MCP_LOG_PATTERN_INVALID);
+    assert_eq!(error["reason"], HttpMcpReason::LogPatternInvalid.code());
 
     let (_, _, body) = send(
         &fixture.router,
@@ -1011,7 +1008,10 @@ async fn log_search_is_bounded_and_sanitized() {
         ),
     )
     .await;
-    assert_eq!(protocol_error_reason(&body), HTTP_MCP_ARGUMENTS_INVALID);
+    assert_eq!(
+        protocol_error_reason(&body),
+        HttpMcpReason::ArgumentsInvalid.code()
+    );
 }
 
 #[tokio::test]
@@ -1068,7 +1068,7 @@ fn graphql_errors_become_tool_errors_built_from_extensions() {
                 "message": "slow down: code NOT_THIS",
                 "retryAfterSeconds": 7
             },
-            {"code": HTTP_MCP_GRAPHQL_ERROR, "message": "Unknown field \"nope\""}
+            {"code": HttpMcpReason::GraphqlError.code(), "message": "Unknown field \"nope\""}
         ]})
     );
 }
@@ -1099,7 +1099,7 @@ fn a_partial_graphql_result_keeps_its_data_and_error_paths() {
         content,
         json!({
             "errors": [{
-                "code": HTTP_MCP_GRAPHQL_ERROR,
+                "code": HttpMcpReason::GraphqlError.code(),
                 "message": "fixture failure",
                 "path": ["settings", 0]
             }],
@@ -1426,7 +1426,10 @@ async fn mcp_refuses_unknown_tools_and_bad_arguments_without_echoing_them() {
         ),
     )
     .await;
-    assert_eq!(protocol_error_reason(&body), HTTP_MCP_TOOL_UNKNOWN);
+    assert_eq!(
+        protocol_error_reason(&body),
+        HttpMcpReason::ToolUnknown.code()
+    );
     assert!(
         !body.to_string().contains("mcp-fixture-not-a-tool"),
         "{body}"
@@ -1466,7 +1469,7 @@ async fn mcp_refuses_unknown_tools_and_bad_arguments_without_echoing_them() {
         .await;
         assert_eq!(
             protocol_error_reason(&body),
-            HTTP_MCP_ARGUMENTS_INVALID,
+            HttpMcpReason::ArgumentsInvalid.code(),
             "{name} {arguments}"
         );
         assert!(!body.to_string().contains("mcpfixtureextra"), "{body}");
@@ -1483,7 +1486,11 @@ async fn mcp_refuses_unknown_tools_and_bad_arguments_without_echoing_them() {
     )
     .await;
     let error = tool_error("list_operations", &body);
-    assert_eq!(error["reason"], HTTP_MCP_SKILL_UNKNOWN, "{body}");
+    assert_eq!(
+        error["reason"],
+        HttpMcpReason::SkillUnknown.code(),
+        "{body}"
+    );
     assert_eq!(error["skills"], json!(catalog::CATALOG.skills()), "{body}");
     assert!(!body.to_string().contains("mcp-fixture-no-skill"), "{body}");
 
@@ -1501,7 +1508,11 @@ async fn mcp_refuses_unknown_tools_and_bad_arguments_without_echoing_them() {
         )
         .await;
         let error = tool_error(name, &body);
-        assert_eq!(error["reason"], HTTP_MCP_OPERATION_UNKNOWN, "{body}");
+        assert_eq!(
+            error["reason"],
+            HttpMcpReason::OperationUnknown.code(),
+            "{body}"
+        );
         assert_eq!(error["skills"], json!(me_skills), "{body}");
         assert!(!body.to_string().contains("mcp-fixture-no-skill"), "{body}");
     }
@@ -1729,7 +1740,7 @@ async fn uncatalogued_root_fields_are_found_and_described_but_never_run() {
     .await;
     assert_eq!(
         tool_error("describe_operation", &unknown)["reason"],
-        HTTP_MCP_FIELD_UNKNOWN
+        HttpMcpReason::FieldUnknown.code()
     );
     assert!(
         !unknown.to_string().contains("mcpFixtureNoField"),
@@ -1746,7 +1757,7 @@ async fn uncatalogued_root_fields_are_found_and_described_but_never_run() {
     .await;
     assert_eq!(
         tool_error("run_query", &refused)["reason"],
-        HTTP_MCP_OPERATION_UNKNOWN
+        HttpMcpReason::OperationUnknown.code()
     );
 
     // Every root field's description fits one result, and no name is both
@@ -1849,7 +1860,7 @@ async fn describe_operation_gives_variables_and_the_types_they_use() {
     )
     .await;
     let error = tool_error("describe_operation", &unknown);
-    assert_eq!(error["reason"], HTTP_MCP_OPERATION_UNKNOWN);
+    assert_eq!(error["reason"], HttpMcpReason::OperationUnknown.code());
     assert!(error.get("skills").is_none(), "{unknown}");
 
     // The description with the most expanded types still fits one result:
@@ -1978,7 +1989,7 @@ async fn run_query_serves_catalog_queries_and_refuses_with_codes() {
     .await;
     let error = tool_error("run_query", &body);
     assert_eq!(error["code"], "BAD_USER_INPUT");
-    assert_eq!(error["reason"], HTTP_MCP_OPERATION_UNKNOWN);
+    assert_eq!(error["reason"], HttpMcpReason::OperationUnknown.code());
     assert!(
         !body.to_string().contains("McpFixtureNoOperation"),
         "{body}"
@@ -1992,7 +2003,7 @@ async fn run_query_serves_catalog_queries_and_refuses_with_codes() {
     )
     .await;
     let error = tool_error("run_query", &body);
-    assert_eq!(error["reason"], HTTP_MCP_OPERATION_KIND_MISMATCH);
+    assert_eq!(error["reason"], HttpMcpReason::OperationKindMismatch.code());
     assert_eq!(error["tool"], "run_mutation");
     let body = call(
         &fixture,
@@ -2002,7 +2013,7 @@ async fn run_query_serves_catalog_queries_and_refuses_with_codes() {
     )
     .await;
     let error = tool_error("run_mutation", &body);
-    assert_eq!(error["reason"], HTTP_MCP_OPERATION_KIND_MISMATCH);
+    assert_eq!(error["reason"], HttpMcpReason::OperationKindMismatch.code());
     assert_eq!(error["tool"], "run_query");
     // Neither refused call ran: the routing is still empty.
     let routing = success(
@@ -2037,7 +2048,7 @@ async fn run_query_serves_catalog_queries_and_refuses_with_codes() {
     // GraphQL gives this validation error no code; the tool's own stands in.
     let expected_code = expected["errors"][0]["extensions"]["code"]
         .as_str()
-        .unwrap_or(HTTP_MCP_GRAPHQL_ERROR);
+        .unwrap_or(HttpMcpReason::GraphqlError.code());
     assert_eq!(error["code"], expected_code, "{body}");
 
     // Over the cap: refused with both sizes, never cut.
@@ -2051,7 +2062,7 @@ async fn run_query_serves_catalog_queries_and_refuses_with_codes() {
     assert_eq!(status, StatusCode::OK, "{body}");
     let error = tool_error("run_query", &body);
     assert_eq!(error["code"], "PAYLOAD_TOO_LARGE");
-    assert_eq!(error["reason"], HTTP_MCP_RESULT_TOO_LARGE);
+    assert_eq!(error["reason"], HttpMcpReason::ResultTooLarge.code());
     assert_eq!(error["max_bytes"], 16);
     assert!(error["result_bytes"].as_u64().is_some_and(|size| size > 16));
     assert!(error.get("applied").is_none());
@@ -2071,7 +2082,11 @@ async fn run_query_serves_catalog_queries_and_refuses_with_codes() {
     request.extensions_mut().insert(server::ResultCap(16));
     let (_, _, body) = send(&fixture.router, request).await;
     let error = tool_error("run_query", &body);
-    assert_eq!(error["reason"], HTTP_MCP_RESULT_TOO_LARGE, "{body}");
+    assert_eq!(
+        error["reason"],
+        HttpMcpReason::ResultTooLarge.code(),
+        "{body}"
+    );
     assert_eq!(error["paging"], json!({"limit": "Int"}), "{body}");
 }
 
@@ -2179,7 +2194,7 @@ async fn run_mutation_saves_a_configuration_change_end_to_end() {
     request.extensions_mut().insert(server::ResultCap(16));
     let (_, _, body) = send(&fixture.router, request).await;
     let error = tool_error("run_mutation", &body);
-    assert_eq!(error["reason"], HTTP_MCP_RESULT_TOO_LARGE);
+    assert_eq!(error["reason"], HttpMcpReason::ResultTooLarge.code());
     assert_eq!(error["applied"], true);
 }
 
@@ -2236,7 +2251,7 @@ async fn a_lasting_mutation_runs_only_on_a_confirmed_second_call() {
     .await;
     assert_eq!(
         tool_error("run_mutation", &body)["reason"],
-        HTTP_MCP_CONFIRMATION_MISMATCH,
+        HttpMcpReason::ConfirmationMismatch.code(),
         "{body}"
     );
     let mut original = arguments.clone();
@@ -2244,7 +2259,7 @@ async fn a_lasting_mutation_runs_only_on_a_confirmed_second_call() {
     let body = call(&fixture, &key, "run_mutation", original).await;
     assert_eq!(
         tool_error("run_mutation", &body)["reason"],
-        HTTP_MCP_CONFIRMATION_UNKNOWN,
+        HttpMcpReason::ConfirmationUnknown.code(),
         "{body}"
     );
     assert_eq!(fixture_indexer_priority(&fixture, &key).await, before);
@@ -2257,7 +2272,7 @@ async fn a_lasting_mutation_runs_only_on_a_confirmed_second_call() {
     let body = call(&fixture, &other, "run_mutation", with_token.clone()).await;
     assert_eq!(
         tool_error("run_mutation", &body)["reason"],
-        HTTP_MCP_CONFIRMATION_UNKNOWN,
+        HttpMcpReason::ConfirmationUnknown.code(),
         "{body}"
     );
 
@@ -2268,7 +2283,7 @@ async fn a_lasting_mutation_runs_only_on_a_confirmed_second_call() {
     let body = call(&fixture, &key, "run_mutation", with_token).await;
     assert_eq!(
         tool_error("run_mutation", &body)["reason"],
-        HTTP_MCP_CONFIRMATION_UNKNOWN,
+        HttpMcpReason::ConfirmationUnknown.code(),
         "{body}"
     );
 }
@@ -2323,7 +2338,7 @@ async fn a_long_id_list_is_confirmed_by_its_count_and_bound_whole() {
     .await;
     assert_eq!(
         tool_error("run_mutation", &body)["reason"],
-        HTTP_MCP_CONFIRMATION_MISMATCH,
+        HttpMcpReason::ConfirmationMismatch.code(),
         "{body}"
     );
 }
@@ -2372,7 +2387,8 @@ async fn the_diagnostics_tools_refuse_an_account_without_system_settings() {
         let error = tool_error(name, &body);
         assert_eq!(error["code"], "UNAUTHORIZED", "{name}: {body}");
         assert_eq!(
-            error["reason"], HTTP_DIAGNOSTICS_PERMISSION_DENIED,
+            error["reason"],
+            HttpReason::DiagnosticsPermissionDenied.code(),
             "{name}: {body}"
         );
     }
@@ -2512,7 +2528,7 @@ async fn a_catalog_run_draws_on_its_operations_graphql_class() {
     .await;
     assert_eq!(
         tool_error("run_query", &body)["reason"],
-        HTTP_MCP_OPERATION_UNKNOWN,
+        HttpMcpReason::OperationUnknown.code(),
         "{body}"
     );
     let body = call(&fixture, &key, "whoami", json!({})).await;
@@ -2540,7 +2556,7 @@ async fn library_title_and_download_client_mutations_are_described_as_mutations(
         let body = call(&fixture, &key, "run_mutation", json!({"name": name})).await;
         assert_eq!(
             tool_error("run_mutation", &body)["reason"],
-            HTTP_MCP_OPERATION_UNKNOWN,
+            HttpMcpReason::OperationUnknown.code(),
             "{name}: {body}"
         );
     }
@@ -2692,7 +2708,11 @@ async fn a_name_that_differs_between_skills_needs_its_skill() {
         let body = call(&fixture, &key, tool, json!({"name": name})).await;
         let error = tool_error(tool, &body);
         assert_eq!(error["code"], "BAD_USER_INPUT", "{body}");
-        assert_eq!(error["reason"], HTTP_MCP_OPERATION_AMBIGUOUS, "{body}");
+        assert_eq!(
+            error["reason"],
+            HttpMcpReason::OperationAmbiguous.code(),
+            "{body}"
+        );
         assert_eq!(error["skills"], json!(skills), "{body}");
 
         // A skill that does not carry the name finds nothing, and the
@@ -2705,7 +2725,11 @@ async fn a_name_that_differs_between_skills_needs_its_skill() {
         )
         .await;
         let error = tool_error(tool, &body);
-        assert_eq!(error["reason"], HTTP_MCP_OPERATION_UNKNOWN, "{body}");
+        assert_eq!(
+            error["reason"],
+            HttpMcpReason::OperationUnknown.code(),
+            "{body}"
+        );
         assert_eq!(error["skills"], json!(skills), "{body}");
     }
     for skill in skills {

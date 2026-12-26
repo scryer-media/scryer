@@ -194,7 +194,7 @@ struct RootMoveTitleOutcome {
     /// The reason code the draft was downgraded to needs-resolution under, so
     /// the selection's classification (its groups and its counts) follows the
     /// drafts. The reason itself is the draft's `blocked_reason`.
-    downgraded: Option<&'static str>,
+    downgraded: Option<reason_codes::TitleLocationReason>,
     /// Bytes this title writes at the destination (zero for a same-volume
     /// rename and for titles that move nothing).
     moved_bytes: u64,
@@ -207,7 +207,10 @@ struct RootMoveTitleOutcome {
 }
 
 impl RootMoveTitleOutcome {
-    fn settled(draft: RootMoveTitleDraft, downgraded: Option<&'static str>) -> Self {
+    fn settled(
+        draft: RootMoveTitleDraft,
+        downgraded: Option<reason_codes::TitleLocationReason>,
+    ) -> Self {
         Self {
             draft,
             downgraded,
@@ -2460,7 +2463,7 @@ impl AppUseCase {
                 && let Some(reason) = plan.summary.blocked_reason()
             {
                 fact = fact.with_unresolved_reason(
-                    crate::location::classify::reason_codes::MERGE_RECORDS_UNMAPPED,
+                    crate::location::classify::reason_codes::TitleLocationReason::MergeRecordsUnmapped.code(),
                     format!(
                         "\"{}\" cannot merge into {}: {reason}",
                         title.name, plan.destination_title_id
@@ -2478,7 +2481,7 @@ impl AppUseCase {
         // drafts are in, so its groups and its counts both follow the drafts:
         // the preview must neither claim a moving title it produced no work for
         // nor count a blocked title it does not list for the user to deselect.
-        let mut downgrades: Vec<(String, &'static str, String)> = Vec::new();
+        let mut downgrades: Vec<(String, reason_codes::TitleLocationReason, String)> = Vec::new();
 
         // The destination titles this selection merges into, read once. Their
         // folders are where the merging titles' files land (FR-063: the
@@ -2839,14 +2842,14 @@ impl AppUseCase {
         if let Some(reason) =
             source_folder_refusal(title, libraries.get(&title.library_id), all_root_paths)
         {
-            downgraded = Some(reason_codes::SOURCE_FOLDER_NOT_A_TITLE_FOLDER);
+            downgraded = Some(reason_codes::TitleLocationReason::SourceFolderNotATitleFolder);
             draft.class = TitleLocationClass::NeedsResolution;
             draft.blocked_reason = Some(reason);
             return Ok(RootMoveTitleOutcome::settled(draft, downgraded));
         }
 
         let Some(destination_root_path) = destination_root_path else {
-            downgraded = Some(reason_codes::DESTINATION_ROOT_UNCONFIGURED);
+            downgraded = Some(reason_codes::TitleLocationReason::DestinationRootUnconfigured);
             draft.class = TitleLocationClass::NeedsResolution;
             draft.blocked_reason = Some(format!(
                 "destination root {} has no configured path",
@@ -2876,7 +2879,7 @@ impl AppUseCase {
             && source_folder_refusal(destination_title, Some(destination_library), all_root_paths)
                 .is_some()
         {
-            downgraded = Some(reason_codes::SOURCE_FOLDER_NOT_A_TITLE_FOLDER);
+            downgraded = Some(reason_codes::TitleLocationReason::SourceFolderNotATitleFolder);
             draft.class = TitleLocationClass::NeedsResolution;
             draft.blocked_reason = Some(format!(
                 "the recorded folder for \"{}\", the title being merged into, is not a title \
@@ -2935,7 +2938,7 @@ impl AppUseCase {
             draft.blocked_reason = Some(error.to_string());
             return Ok(RootMoveTitleOutcome::settled(
                 draft,
-                Some("invalid_title_folder_template"),
+                Some(reason_codes::TitleLocationReason::InvalidTitleFolderTemplate),
             ));
         }
         let destination_folder = match merge_destination {
@@ -3041,7 +3044,7 @@ impl AppUseCase {
         {
             Ok(facts) => facts,
             Err(error) => {
-                downgraded = Some(reason_codes::SOURCE_FOLDER_UNREADABLE);
+                downgraded = Some(reason_codes::TitleLocationReason::SourceFolderUnreadable);
                 draft.class = TitleLocationClass::NeedsResolution;
                 draft.blocked_reason = Some(format!(
                     "the source folder for \"{}\" could not be read ({}); if its files \
@@ -3107,7 +3110,7 @@ impl AppUseCase {
             return Ok(());
         }
         Err(AppError::validation_refused(
-            crate::error_reasons::location::HeldDestinationReason::UnreadableTitles.as_str(),
+            crate::error_reasons::location::HeldDestinationReason::UnreadableTitles,
             format!(
                 "{held} title(s) at the destination have a media type this version of Scryer cannot read, so titles cannot be moved there"
             ),

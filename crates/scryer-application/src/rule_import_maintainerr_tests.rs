@@ -104,7 +104,7 @@ fn every_group_plans_one_lifecycle_rule_matching_the_translator() {
         let scope_warnings: Vec<_> = plan
             .facts
             .iter()
-            .filter(|fact| fact.code == codes::SCOPE_ALL_LIBRARIES)
+            .filter(|fact| fact.code == codes::MaintainerrDiagnosticCode::ScopeAllLibraries.code())
             .collect();
         assert_eq!(scope_warnings.len(), usize::from(scoped));
         for fact in scope_warnings {
@@ -126,7 +126,10 @@ fn every_group_plans_one_lifecycle_rule_matching_the_translator() {
             }
             MaintainerrRuleStatus::Failed => {
                 assert_eq!(plan.state, RuleImportItemState::SavedFailedTranslation);
-                assert_eq!(plan.reason, Some(reasons::GROUP_UNTRANSLATABLE));
+                assert_eq!(
+                    plan.reason,
+                    Some(reasons::MaintainerrRuleImportReason::GroupUntranslatable)
+                );
             }
         }
     }
@@ -144,7 +147,7 @@ fn diagnostics_become_facts_with_severity_and_rule_index() {
     let unmapped = failed
         .facts
         .iter()
-        .find(|fact| fact.code == codes::PROPERTY_UNMAPPED)
+        .find(|fact| fact.code == codes::MaintainerrDiagnosticCode::PropertyUnmapped.code())
         .expect("an unmapped property");
     let details = details_json(unmapped);
     assert_eq!(details["severity"], "ERROR");
@@ -154,7 +157,7 @@ fn diagnostics_become_facts_with_severity_and_rule_index() {
     let approximate = warned
         .facts
         .iter()
-        .find(|fact| fact.code == codes::FACT_APPROXIMATE)
+        .find(|fact| fact.code == codes::MaintainerrDiagnosticCode::FactApproximate.code())
         .expect("a warning");
     assert_eq!(details_json(approximate)["severity"], "WARNING");
 }
@@ -180,7 +183,7 @@ fn unreadable_sources_are_refused_with_their_codes() {
         plan_maintainerr_rule_import(&too_many, &plan_context())
             .expect_err("too many groups")
             .validation_reason(),
-        Some(refusal::TOO_MANY_ITEMS)
+        Some(refusal::RuleImportRefusal::TooManyItems.code())
     );
 }
 
@@ -224,14 +227,14 @@ fn only_a_group_tied_to_a_library_warns_that_scope_widens() {
             !lifecycle(&planned[0])
                 .facts
                 .iter()
-                .any(|fact| fact.code == codes::SCOPE_ALL_LIBRARIES)
+                .any(|fact| fact.code == codes::MaintainerrDiagnosticCode::ScopeAllLibraries.code())
         );
     }
     let planned = plan_maintainerr_rule_import(&fetched(), &plan_context()).expect("plans");
     let scope = lifecycle(&planned[0])
         .facts
         .iter()
-        .find(|fact| fact.code == codes::SCOPE_ALL_LIBRARIES)
+        .find(|fact| fact.code == codes::MaintainerrDiagnosticCode::ScopeAllLibraries.code())
         .expect("a scope warning");
     assert!(
         scope.message.contains("\"sample-library-1\""),
@@ -259,10 +262,10 @@ fn a_group_named_like_a_failed_import_keeps_its_own_name() {
 #[test]
 fn reasons_are_stable_distinct_codes() {
     let mut seen = std::collections::HashSet::new();
-    for code in reasons::ALL {
+    for code in reasons::MaintainerrRuleImportReason::CODES {
         assert!(code.starts_with("RULE_IMPORT_"));
-        assert!(!refusal::ALL.contains(code));
-        assert!(!crate::rule_import_arr::reasons::ALL.contains(code));
+        assert!(!refusal::RuleImportRefusal::CODES.contains(code));
+        assert!(!crate::rule_import_arr::reasons::ArrRuleImportReason::CODES.contains(code));
         assert!(seen.insert(code));
     }
 }

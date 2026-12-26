@@ -857,7 +857,7 @@ enum BoundaryChild {
 #[derive(Clone, Debug)]
 struct UnreadBoundary {
     text: String,
-    share_reason: Option<&'static str>,
+    share_reason: Option<crate::reason_codes::CarriedReason>,
 }
 
 impl std::fmt::Display for UnreadBoundary {
@@ -872,7 +872,9 @@ impl UnreadBoundary {
         let fault = Disk::process().fault_at(path, error);
         let share_reason = crate::fs_safety::share_fault(path, fault)
             .ok()
-            .and_then(|unread| AppError::from(unread).validation_reason());
+            .and_then(|unread| {
+                crate::reason_codes::CarriedReason::of_validation(&AppError::from(unread))
+            });
         Self { text, share_reason }
     }
 
@@ -904,7 +906,7 @@ impl UnreadBoundary {
 /// `error` with the folder named first, its reason code kept.
 fn boundary_error_at(path: &Path, error: &AppError) -> AppError {
     let text = format!("{}: {error}", path.display());
-    match error.validation_reason() {
+    match crate::reason_codes::CarriedReason::of_validation(&error) {
         Some(reason) => AppError::validation_refused(reason, text),
         None => AppError::Repository(text),
     }

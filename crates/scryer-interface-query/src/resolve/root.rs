@@ -94,7 +94,7 @@ pub(crate) fn browse_path_entries(
     }
     if !Path::new(path).is_absolute() {
         return Err(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_BROWSE_PATH_NOT_ABSOLUTE,
+            scryer_interface_core::refusal::InterfaceReason::BrowsePathNotAbsolute,
             "Path must be absolute.",
         ));
     }
@@ -183,19 +183,19 @@ pub(crate) fn browse_path_error(
     use scryer_interface_core::refusal;
     let (reason, message) = match error.reason() {
         reason::DISK_PATH_MISSING => (
-            refusal::INTERFACE_BROWSE_DIRECTORY_MISSING,
+            refusal::InterfaceReason::BrowseDirectoryMissing,
             format!("Directory does not exist: {path}"),
         ),
         reason::DISK_PERMISSION_DENIED => (
-            refusal::INTERFACE_BROWSE_DIRECTORY_UNREADABLE,
+            refusal::InterfaceReason::BrowseDirectoryUnreadable,
             format!("Directory is not readable: {path}"),
         ),
         reason::DISK_WRONG_KIND => (
-            refusal::INTERFACE_BROWSE_PATH_NOT_DIRECTORY,
+            refusal::InterfaceReason::BrowsePathNotDirectory,
             format!("Path is not a directory: {path}"),
         ),
         _ => (
-            refusal::INTERFACE_BROWSE_DIRECTORY_UNAVAILABLE,
+            refusal::InterfaceReason::BrowseDirectoryUnavailable,
             format!("Directory cannot be opened: {path}"),
         ),
     };
@@ -223,7 +223,7 @@ pub(crate) fn parse_required_datetime(value: &str, field: &str) -> Result<DateTi
         .map(|value| value.with_timezone(&Utc))
         .map_err(|error| {
             AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_TIMESTAMP_INVALID,
+                scryer_interface_core::refusal::InterfaceReason::TimestampInvalid,
                 format!("invalid {field} timestamp: {error}"),
             )
         })
@@ -242,7 +242,7 @@ pub(crate) fn parse_supported_title_history_event_types(
         let event_type = value.into_domain();
         if !is_supported_title_history_event_type(event_type) {
             return Err(to_gql_error(AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_HISTORY_EVENT_TYPE_INVALID,
+                scryer_interface_core::refusal::InterfaceReason::HistoryEventTypeInvalid,
                 format!(
                     "unsupported title history event type `{}`. Supported values: {supported_values}",
                     event_type.as_str()

@@ -381,7 +381,7 @@ async fn library_file_mark_is_read_with_the_holds_and_survives_a_retry() {
         .expect_err("a cleanup owns the download");
     assert_eq!(
         refused.validation_reason(),
-        Some(crate::error_reasons::WORKFLOW_SOURCE_CLEANUP_ALREADY_CLAIMED)
+        Some(crate::error_reasons::WorkflowStoreReason::SourceCleanupAlreadyClaimed.code())
     );
     store
         .queue_import_request_with_identity_for_download(
@@ -508,7 +508,7 @@ async fn unsettled_library_files_are_read_kept_and_settled_once() {
         .expect_err("a cleanup owns the download");
     assert_eq!(
         refused.validation_reason(),
-        Some(crate::error_reasons::WORKFLOW_SOURCE_CLEANUP_ALREADY_CLAIMED)
+        Some(crate::error_reasons::WorkflowStoreReason::SourceCleanupAlreadyClaimed.code())
     );
 }
 
@@ -1295,7 +1295,7 @@ async fn disc_kept_mark_holds_the_download_through_release_retry_and_requeue() {
         .unwrap_err();
     assert_eq!(
         refused.validation_reason(),
-        Some(crate::error_reasons::WORKFLOW_DISC_DOWNLOAD_KEPT)
+        Some(crate::error_reasons::WorkflowStoreReason::DiscDownloadKept.code())
     );
     assert_eq!(
         payload_of(&store, &claim.import_id).await[scryer_application::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY],
@@ -1540,7 +1540,7 @@ async fn disc_kept_mark_is_refused_while_a_cleanup_owns_the_download() {
     let refused = store.keep_disc_download(&claim.import_id).await.unwrap_err();
     assert_eq!(
         refused.validation_reason(),
-        Some(crate::error_reasons::WORKFLOW_SOURCE_CLEANUP_ALREADY_CLAIMED)
+        Some(crate::error_reasons::WorkflowStoreReason::SourceCleanupAlreadyClaimed.code())
     );
     assert_ne!(
         payload_of(&store, &claim.import_id).await[scryer_application::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY],

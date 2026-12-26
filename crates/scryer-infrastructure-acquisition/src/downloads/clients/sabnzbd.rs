@@ -754,7 +754,7 @@ impl SabnzbdDownloadClient {
                 password: password.clone(),
             }),
             _ => Err(AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED,
+                crate::error_reasons::DownloadClientReason::SabnzbdCredentialsRequired,
                 "sabnzbd requires an API key or username/password".to_string(),
             )),
         }
@@ -1398,7 +1398,7 @@ impl DownloadClient for SabnzbdDownloadClient {
         use scryer_application::DownloadClientRetryOutcome as Outcome;
         if password.is_empty() || id.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_PASSWORD_RETRY_INPUT_REQUIRED,
+                crate::error_reasons::DownloadClientReason::PasswordRetryInputRequired,
                 "job ID and replacement password are required",
             ));
         }

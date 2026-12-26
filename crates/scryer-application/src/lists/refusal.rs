@@ -8,7 +8,7 @@
 //! its reason.
 //!
 //! An account authentication failure names one too: each code in
-//! `account_transport::AUTH_FAILURE_CODES` has an `AccountAuth*` reason
+//! `account_transport::AuthFailureCode` has an `AccountAuth*` reason
 //! here. The rate-limited one is a `TEMPORARY_UNAVAILABLE` rather than a
 //! `VALIDATION_ERROR`, and carries its reason the same way.
 //!
@@ -196,7 +196,7 @@ crate::reason_codes! {
 /// A lists validation failure naming `reason`. `message` stays the sentence
 /// shown where no translation is known and written to logs.
 pub fn refused(reason: ListReason, message: impl Into<String>) -> AppError {
-    AppError::validation_refused(reason.code(), message)
+    AppError::validation_refused(reason, message)
 }
 
 /// [`refused`] carrying the values a client needs, each as its own extension.
@@ -205,7 +205,7 @@ pub fn refused_with_facts(
     message: impl Into<String>,
     facts: Vec<crate::RefusalFact>,
 ) -> AppError {
-    AppError::validation_refused_with_facts(reason.code(), message, facts)
+    AppError::validation_refused_with_facts(reason, message, facts)
 }
 
 #[cfg(test)]
@@ -251,7 +251,7 @@ mod tests {
     #[test]
     fn a_code_of_no_lists_condition_reads_as_none() {
         assert_eq!(ListReason::parse("LIST_NOT_A_REASON"), None);
-        let other = AppError::validation_refused("LIBRARY_LAYOUT_INVALID", "no");
+        let other = AppError::validation_refused(crate::LibraryReason::RootDuplicated, "no");
         assert_eq!(ListReason::of(&other), None);
     }
 }

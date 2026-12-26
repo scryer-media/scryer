@@ -1667,7 +1667,7 @@ pub(crate) fn reads_field(check_in: &WorkerCheckIn, field: &str) -> bool {
 
 fn unsupported(setting: &str) -> AppError {
     AppError::validation_refused_with_facts(
-        refusal::JobReason::SettingUnsupported.code(),
+        refusal::JobReason::SettingUnsupported,
         format!("A transcode cannot carry out the profile's {setting} setting yet."),
         vec![RefusalFact::new(refusal::SETTING_FACT, setting)],
     )
@@ -1891,7 +1891,7 @@ fn compose_scanned(
 ) -> AppResult<TranscodePlan> {
     if source.streams.is_empty() {
         return Err(AppError::validation_refused(
-            refusal::JobReason::SourceNotAnalyzed.code(),
+            refusal::JobReason::SourceNotAnalyzed,
             "The media file has not been analyzed, so its streams are not known.",
         ));
     }
@@ -1901,13 +1901,13 @@ fn compose_scanned(
         .and_then(PlannedSourceFormat::from_container)
         .ok_or_else(|| {
             AppError::validation_refused(
-                refusal::JobReason::SourceFormatUnsupported.code(),
+                refusal::JobReason::SourceFormatUnsupported,
                 "The media file's container is not one a transcode reads.",
             )
         })?;
     let attachments = u32::try_from(source.attachments.len()).map_err(|_| {
         AppError::validation_refused(
-            refusal::JobReason::SourceFormatUnsupported.code(),
+            refusal::JobReason::SourceFormatUnsupported,
             "The media file has more attachments than a transcode reads.",
         )
     })?;
@@ -1931,7 +1931,7 @@ fn compose_scanned(
             && duration_us(source).is_none()
         {
             return Err(AppError::validation_refused_with_facts(
-                refusal::JobReason::ExpertDurationUnknown.code(),
+                refusal::JobReason::ExpertDurationUnknown,
                 "Expert arguments need a source whose length is known.",
                 vec![RefusalFact::new(refusal::FIELD_FACT, field)],
             ));
@@ -2037,7 +2037,7 @@ fn compose_scanned(
     order_tracks(&mut tracks, source, ordered_by, keep_languages);
     if video.is_none() && tracks.is_empty() {
         return Err(AppError::validation_refused(
-            refusal::JobReason::SourceNotAnalyzed.code(),
+            refusal::JobReason::SourceNotAnalyzed,
             "The media file has no stream a transcode can write.",
         ));
     }
@@ -2051,7 +2051,7 @@ fn compose_scanned(
         // has; the pass builder refuses the pass otherwise. Cover pictures
         // are left out with a notice instead.
         return Err(AppError::validation_refused_with_facts(
-            refusal::JobReason::AttachmentsWithoutSideTrack.code(),
+            refusal::JobReason::AttachmentsWithoutSideTrack,
             "The media file has attachments but no audio or subtitle track to carry them beside the video.",
             vec![RefusalFact::new(refusal::GUARD_FACT, command_codes::BOUNDS)],
         ));
@@ -2379,7 +2379,7 @@ fn plan_subtitle(index: u32, stream: &StreamDetail) -> AppResult<PlannedSubtitle
             action,
         }),
         None => Err(AppError::validation_refused_with_facts(
-            refusal::JobReason::SubtitleUnsupported.code(),
+            refusal::JobReason::SubtitleUnsupported,
             "The media file has a subtitle track a transcode cannot carry.",
             vec![
                 RefusalFact::new(refusal::STREAM_FACT, index.to_string()),
@@ -2392,7 +2392,7 @@ fn plan_subtitle(index: u32, stream: &StreamDetail) -> AppResult<PlannedSubtitle
 fn stream_index(index: usize) -> AppResult<u32> {
     u32::try_from(index).map_err(|_| {
         AppError::validation_refused(
-            refusal::JobReason::SourceFormatUnsupported.code(),
+            refusal::JobReason::SourceFormatUnsupported,
             "The media file has more streams than a transcode reads.",
         )
     })
@@ -2501,7 +2501,7 @@ fn picture_scan_check(index: u32, stream: &StreamDetail, treat: bool) -> AppResu
         ];
         facts.extend_from_slice(pictures);
         AppError::validation_refused_with_facts(
-            refusal::JobReason::SourceInterlaced.code(),
+            refusal::JobReason::SourceInterlaced,
             "The source video is interlaced, and this encode cannot treat its fields.",
             facts,
         )
@@ -2541,7 +2541,7 @@ fn picture_scan_check(index: u32, stream: &StreamDetail, treat: bool) -> AppResu
             ) =>
         {
             Err(AppError::validation_refused_with_facts(
-                refusal::JobReason::SourceScanUnknown.code(),
+                refusal::JobReason::SourceScanUnknown,
                 "The analysis did not read the source video's pictures, so it cannot tell whether they are interlaced.",
                 vec![
                     RefusalFact::new(refusal::STREAM_FACT, index.to_string()),
@@ -2598,7 +2598,7 @@ fn plan_expert_video(
         && stream.metadata.hdr.dolby_vision == Some(true)
     {
         return Err(AppError::validation_refused_with_facts(
-            refusal::JobReason::SettingUnsupported.code(),
+            refusal::JobReason::SettingUnsupported,
             "Expert arguments cannot encode a Dolby Vision picture that has no base layer of its own.",
             vec![RefusalFact::new(
                 refusal::SETTING_FACT,
@@ -2975,7 +2975,7 @@ fn tone_map_refused(
             compatibility.to_string(),
         ));
     }
-    AppError::validation_refused_with_facts(reason.code(), message, facts)
+    AppError::validation_refused_with_facts(reason, message, facts)
 }
 
 /// The peak a tone map takes for `stream`: its MaxCLL, else its mastering
@@ -3011,7 +3011,7 @@ fn wide_gamut(stream: &StreamDetail) -> bool {
 /// The bit depth the pass builder refuses, by its own guard code.
 fn bit_depth_refused() -> AppError {
     AppError::validation_refused_with_facts(
-        refusal::JobReason::SettingUnsupported.code(),
+        refusal::JobReason::SettingUnsupported,
         "8-bit output is made only by a software encoder, of a picture that is not HDR.",
         vec![
             RefusalFact::new(refusal::SETTING_FACT, "video.bitDepth"),
@@ -3127,7 +3127,7 @@ fn dolby_vision_encodable(stream: &StreamDetail, format: TranscodeVideoFormat) -
         ));
     }
     Err(AppError::validation_refused_with_facts(
-        refusal::JobReason::DolbyVisionSourceUnsupported.code(),
+        refusal::JobReason::DolbyVisionSourceUnsupported,
         "The media file's Dolby Vision cannot be carried into an encode.",
         facts,
     ))
@@ -3148,7 +3148,7 @@ pub fn dolby_vision_ruled_out_by(settings: &TranscodeVideo) -> Option<&'static s
 
 fn dolby_vision_setting_refused(setting: &'static str) -> AppError {
     AppError::validation_refused_with_facts(
-        refusal::JobReason::DolbyVisionSettingUnsupported.code(),
+        refusal::JobReason::DolbyVisionSettingUnsupported,
         "The media file has Dolby Vision, which only a 10-bit encode by SVT-AV1, libaom or x265 carries.",
         vec![RefusalFact::new(refusal::SETTING_FACT, setting)],
     )

@@ -364,7 +364,7 @@ async fn require_group_tx(tx: &mut SqlTx<'_>, group_id: &str) -> AppResult<()> {
     .await?;
     if row.is_none() {
         return Err(AppError::not_found_reason(
-            refusal::NOT_FOUND,
+            refusal::GroupRefusal::NotFound,
             format!("group {group_id}"),
         ));
     }
@@ -398,7 +398,7 @@ async fn require_users_tx(tx: &mut SqlTx<'_>, user_ids: &[String]) -> AppResult<
     let missing = missing_ids_tx(tx, "users", user_ids).await?;
     if let Some(user_id) = missing.first() {
         return Err(AppError::not_found_reason(
-            refusal::MEMBER_NOT_FOUND,
+            refusal::GroupRefusal::MemberNotFound,
             format!("user {user_id}"),
         ));
     }
@@ -421,7 +421,7 @@ async fn require_name_free_tx(
     .await?;
     if row.is_some() {
         return Err(AppError::validation_refused(
-            refusal::NAME_TAKEN,
+            refusal::GroupRefusal::NameTaken,
             format!("a group named {} already exists", group.name),
         ));
     }
@@ -429,7 +429,7 @@ async fn require_name_free_tx(
     let missing = missing_ids_tx(tx, "libraries", &library_ids).await?;
     if let Some(library_id) = missing.first() {
         return Err(AppError::not_found_reason(
-            refusal::LIBRARY_NOT_FOUND,
+            refusal::GroupRefusal::LibraryNotFound,
             format!("library {library_id}"),
         ));
     }
@@ -586,7 +586,7 @@ async fn set_oidc_group_mappings_tx(
     let missing = missing_ids_tx(tx, "permission_groups", &group_ids).await?;
     if let Some(group_id) = missing.first() {
         return Err(AppError::not_found_reason(
-            refusal::NOT_FOUND,
+            refusal::GroupRefusal::NotFound,
             format!("group {group_id}"),
         ));
     }
@@ -833,7 +833,7 @@ async fn apply_change_tx(
                 .find(|(_, kinds)| !kinds.contains(GroupMembershipSource::MANUAL_KIND))
             {
                 return Err(AppError::validation_refused(
-                    refusal::MEMBERSHIP_OWNED_BY_SSO,
+                    refusal::GroupRefusal::MembershipOwnedBySso,
                     format!(
                         "user {user_id} belongs to this group through single sign-on and cannot be removed by hand"
                     ),
@@ -867,7 +867,7 @@ async fn apply_change_tx(
             let missing = missing_ids_tx(tx, "permission_groups", &group_ids).await?;
             if let Some(group_id) = missing.first() {
                 return Err(AppError::not_found_reason(
-                    refusal::NOT_FOUND,
+                    refusal::GroupRefusal::NotFound,
                     format!("group {group_id}"),
                 ));
             }
@@ -1059,7 +1059,7 @@ async fn unlink_oidc_identity_tx(
     .await?
     else {
         return Err(AppError::not_found_reason(
-            crate::error_reasons::IDENTITY_EXTERNAL_ACCOUNT_NOT_FOUND,
+            crate::error_reasons::ExternalAccountReason::NotFound,
             format!("external account {account_id}"),
         ));
     };
@@ -1095,7 +1095,7 @@ async fn unlink_oidc_identity_tx(
         .await?;
     if removed == 0 {
         return Err(AppError::validation_refused(
-            crate::error_reasons::IDENTITY_LAST_SIGN_IN_METHOD_REQUIRED,
+            crate::error_reasons::AccountReason::LastSignInMethodRequired,
             "cannot remove the last available sign-in method",
         ));
     }
@@ -1287,7 +1287,7 @@ impl AccessRepository for UserStore {
         .is_none()
         {
             return Err(AppError::not_found_reason(
-                refusal::NOT_FOUND,
+                refusal::GroupRefusal::NotFound,
                 format!("group {group_id}"),
             ));
         }

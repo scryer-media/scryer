@@ -17,10 +17,7 @@ use scryer_application::{AppError, JwtSessionScope};
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::error_reasons::{
-    HTTP_OPTICAL_KEY_FILE_AUTHENTICATION_REQUIRED, HTTP_OPTICAL_KEY_FILE_FAILED,
-    HTTP_OPTICAL_KEY_FILE_PERMISSION_DENIED,
-};
+use crate::error_reasons::HttpReason;
 use crate::middleware::{AuthState, resolve_actor};
 
 pub(crate) const OPTICAL_KEY_FILES_PATH: &str = "/api/optical/key-files";
@@ -82,7 +79,7 @@ fn refused(error: AppError) -> Response {
     ) {
         return refusal(
             StatusCode::FORBIDDEN,
-            HTTP_OPTICAL_KEY_FILE_PERMISSION_DENIED,
+            HttpReason::OpticalKeyFilePermissionDenied.code(),
             "uploading a key file requires the system settings permission".into(),
         );
     }
@@ -111,7 +108,7 @@ fn refused(error: AppError) -> Response {
     tracing::warn!(%error, "a key file upload could not be kept");
     refusal(
         StatusCode::INTERNAL_SERVER_ERROR,
-        HTTP_OPTICAL_KEY_FILE_FAILED,
+        HttpReason::OpticalKeyFileFailed.code(),
         "the key file could not be kept".into(),
     )
 }
@@ -119,7 +116,7 @@ fn refused(error: AppError) -> Response {
 fn authentication_required() -> Response {
     refusal(
         StatusCode::UNAUTHORIZED,
-        HTTP_OPTICAL_KEY_FILE_AUTHENTICATION_REQUIRED,
+        HttpReason::OpticalKeyFileAuthenticationRequired.code(),
         "authentication is required to upload a key file".into(),
     )
 }
@@ -246,14 +243,16 @@ mod tests {
             send(None, named).await,
             (
                 StatusCode::UNAUTHORIZED,
-                HTTP_OPTICAL_KEY_FILE_AUTHENTICATION_REQUIRED.to_owned()
+                HttpReason::OpticalKeyFileAuthenticationRequired
+                    .code()
+                    .to_owned()
             )
         );
         assert_eq!(
             send(Some(ordinary_token), named).await,
             (
                 StatusCode::FORBIDDEN,
-                HTTP_OPTICAL_KEY_FILE_PERMISSION_DENIED.to_owned()
+                HttpReason::OpticalKeyFilePermissionDenied.code().to_owned()
             )
         );
         // Past the gates, a missing name is the application's own refusal.

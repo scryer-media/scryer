@@ -125,7 +125,7 @@ impl LifecycleRuleMutations {
             .map_err(to_gql_error)?
             .ok_or_else(|| {
                 to_gql_error(AppError::not_found_reason(
-                    scryer_interface_core::refusal::INTERFACE_LIFECYCLE_RULE_NOT_FOUND,
+                    scryer_interface_core::refusal::InterfaceReason::LifecycleRuleNotFound,
                     format!("lifecycle rule set {} not found", input.id.as_str()),
                 ))
             })?;
@@ -336,7 +336,7 @@ impl LifecycleRuleMutations {
             })
             .ok_or_else(|| {
                 to_gql_error(AppError::validation_refused(
-                    scryer_interface_core::refusal::INTERFACE_RULE_EXCLUSION_SUBJECT_REQUIRED,
+                    scryer_interface_core::refusal::InterfaceReason::RuleExclusionSubjectRequired,
                     "episode and season exclusions require subjectId",
                 ))
             })?;

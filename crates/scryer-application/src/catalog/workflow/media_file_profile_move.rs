@@ -67,7 +67,7 @@ impl AppUseCase {
         };
         if media_file.profile_slot == profile_slot {
             return Err(AppError::validation_refused_with_facts(
-                refusal::SAME_PROFILE,
+                refusal::MediaFileProfileMoveRefusal::SameProfile,
                 "the file is already kept for this quality profile",
                 file_facts(),
             ));
@@ -87,7 +87,7 @@ impl AppUseCase {
                 .any(|slot| slot.profile_slot() == profile_slot)
         {
             return Err(AppError::validation_refused_with_facts(
-                refusal::PROFILE_NOT_ON_TITLE,
+                refusal::MediaFileProfileMoveRefusal::ProfileNotOnTitle,
                 "the title does not keep files for this quality profile",
                 file_facts(),
             ));
@@ -105,7 +105,7 @@ impl AppUseCase {
             )
         }) {
             return Err(AppError::validation_refused_with_facts(
-                refusal::SECOND_ROOT_UNSUPPORTED,
+                refusal::MediaFileProfileMoveRefusal::SecondRootUnsupported,
                 "files cannot move to or from a quality profile kept under another root folder yet",
                 file_facts(),
             ));
@@ -115,7 +115,7 @@ impl AppUseCase {
             .is_some()
         {
             return Err(AppError::validation_refused_with_facts(
-                refusal::SHARED_FILM_FILE,
+                refusal::MediaFileProfileMoveRefusal::SharedFilmFile,
                 "the file is shared with the same film on another title; it stays with its main quality profile",
                 file_facts(),
             ));
@@ -173,7 +173,7 @@ impl AppUseCase {
             MediaFileProfileMoveOutcome::Moved(moved) => moved,
             MediaFileProfileMoveOutcome::Stale => {
                 return Err(AppError::validation_refused_with_facts(
-                    refusal::FILE_CHANGED,
+                    refusal::MediaFileProfileMoveRefusal::FileChanged,
                     "the file changed while it was being moved; nothing was moved",
                     file_facts(),
                 ));
@@ -429,7 +429,7 @@ fn profile_move_rename_refusal(rename: ReassignedFileRename, facts: Vec<RefusalF
         }
         ReassignedFileRename::Refused { occupied: true, .. } => {
             AppError::validation_refused_with_facts(
-                refusal::DESTINATION_OCCUPIED,
+                refusal::MediaFileProfileMoveRefusal::DestinationOccupied,
                 "another file already has the name this quality profile renders; the file was left as it was",
                 facts,
             )
@@ -441,7 +441,7 @@ fn profile_move_rename_refusal(rename: ReassignedFileRename, facts: Vec<RefusalF
                 reason_code.code(),
             ));
             AppError::validation_refused_with_facts(
-                refusal::RENAME_REFUSED,
+                refusal::MediaFileProfileMoveRefusal::RenameRefused,
                 format!(
                     "the file could not be renamed for its new quality profile ({reason_code}); it was left as it was"
                 ),
@@ -458,7 +458,7 @@ fn profile_move_rename_refusal(rename: ReassignedFileRename, facts: Vec<RefusalF
                 reason_code.code(),
             ));
             AppError::validation_refused_with_facts(
-                refusal::RENAME_FAILED,
+                refusal::MediaFileProfileMoveRefusal::RenameFailed,
                 format!("moving the file to its new name failed: {message}; it was left as it was"),
                 facts,
             )

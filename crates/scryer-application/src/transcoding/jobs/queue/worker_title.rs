@@ -14,7 +14,7 @@ use tracing::{debug, info, warn};
 use super::super::disc::{DiscRemux, DiscStage};
 use super::super::plan::{self, EncoderDepths, PlannedEncoder, TranscodePass};
 use super::super::worker_title::{PassTitle, WorkerTitle};
-use super::super::{PHASE_APPENDING, PHASE_ENCODING, TranscodeJob, TranscodeJobState, refusal};
+use super::super::{TranscodeJob, TranscodeJobState, TranscodePhase, refusal};
 use super::{
     QueueState, TranscodeRunAnswer, bounded_detail, drops_dolby_vision, encoded_progress,
     known_validation_reason,
@@ -86,7 +86,7 @@ pub(super) fn build_progress(done: u64, total: u64) -> JobRunProgress {
         done: Some(i64::try_from(done).unwrap_or(i64::MAX)),
         total: Some(i64::try_from(total).unwrap_or(i64::MAX)),
         unit: Some(JobProgressUnit::Bytes),
-        phase: Some(PHASE_APPENDING.to_string()),
+        phase: Some(TranscodePhase::Appending.code().to_string()),
         ..JobRunProgress::default()
     }
 }
@@ -102,7 +102,7 @@ pub(super) fn started_progress(job: &TranscodeJob) -> JobRunProgress {
         done: Some(started.done),
         total: started.total,
         unit: Some(JobProgressUnit::Seconds),
-        phase: Some(PHASE_ENCODING.to_string()),
+        phase: Some(TranscodePhase::Encoding.code().to_string()),
         ..JobRunProgress::default()
     }
 }
@@ -293,7 +293,7 @@ impl AppUseCase {
     ) -> AppResult<plan::TranscodePlan> {
         if drops_dolby_vision(job, profile) {
             return Err(AppError::validation_refused(
-                refusal::JobReason::DiscDolbyVisionNotCarried.code(),
+                refusal::JobReason::DiscDolbyVisionNotCarried,
                 "The profile converts a Dolby Vision disc title's audio and copies its video.",
             ));
         }
@@ -306,7 +306,7 @@ impl AppUseCase {
                 .filter(scryer_media_types::AnalysisDetails::is_playable_video)
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        refusal::JobReason::SourceNotAnalyzed.code(),
+                        refusal::JobReason::SourceNotAnalyzed,
                         "The worker's reading of the disc's title gives no video to plan from.",
                     )
                 })?;

@@ -50,11 +50,9 @@ pub mod report;
 pub mod service;
 
 pub use arbitration::{
-    ALL_FALLBACKS, ArbitratedShaping, Arbitration, ArbitrationReason, FALLBACK_ERROR,
-    FALLBACK_HELD, FALLBACK_LIBRARY_PERMISSION, FALLBACK_NO_RULE_MATCHED, FALLBACK_REPORT_CONFLICT,
-    FALLBACK_RULE_MANUAL, FALLBACK_SHAPING_CONFLICT, FALLBACK_SHAPING_INVALID,
-    LIBRARY_PERMISSION_DECIDER, ReportArbitration, ReportVerdict, RequestFallback, ScopedError,
-    ScopedVote, ShapedValue, ShapingRefusal, arbitrate, arbitrate_report,
+    ArbitratedShaping, Arbitration, ArbitrationReason, LIBRARY_PERMISSION_DECIDER,
+    ReportArbitration, ReportVerdict, RequestFallback, ScopedError, ScopedVote, ShapedValue,
+    ShapingRefusal, arbitrate, arbitrate_report,
 };
 pub use engine::{
     RequestRuleKind, RequestRuleScope, RequestRulesEngineCache, RequestRulesEngineHandle,

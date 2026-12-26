@@ -6,8 +6,10 @@ use serde_json::{Value, json};
 
 #[test]
 fn diagnostic_codes_are_distinct() {
-    let distinct = codes::ALL.iter().collect::<std::collections::BTreeSet<_>>();
-    assert_eq!(distinct.len(), codes::ALL.len());
+    let distinct = codes::ArrDiagnosticCode::CODES
+        .iter()
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(distinct.len(), codes::ArrDiagnosticCode::CODES.len());
 }
 
 fn translate(source: ArrSourceApplication, json: &Value) -> ArrCustomFormatTranslation {
@@ -96,7 +98,7 @@ fn inspection_refuses_unreadable_pastes_and_reports_invalid_formats() {
     assert!(result.formats.is_empty());
     assert_eq!(
         result.inspection_diagnostics[0].code,
-        codes::FORMAT_SPECIFICATIONS_MISSING
+        codes::ArrDiagnosticCode::FormatSpecificationsMissing
     );
     assert_eq!(
         result.inspection_diagnostics[0].severity,
@@ -175,7 +177,7 @@ fn conflicting_scores_warn_without_disabling_the_format() {
     );
     let format = &result.formats[0];
     let conflict = &result.inspection_diagnostics[0];
-    assert_eq!(conflict.code, codes::SCORE_CONFLICT);
+    assert_eq!(conflict.code, codes::ArrDiagnosticCode::ScoreConflict);
     assert_eq!(conflict.severity, ArrDiagnosticSeverity::Warning);
     assert_eq!(conflict.format_id.as_deref(), Some(format.id.as_str()));
     let mut scores: Vec<f64> = format
@@ -315,7 +317,7 @@ fn one_incompatible_optional_condition_disables_the_whole_format() {
     assert_eq!(format.status, ArrFormatStatus::Disabled);
     assert_eq!(
         format.diagnostics[0].code,
-        codes::REGEX_BACKREFERENCE_UNSUPPORTED
+        codes::ArrDiagnosticCode::RegexBackreferenceUnsupported
     );
     assert_eq!(result.diagnostics, format.diagnostics);
     assert!(
@@ -578,7 +580,10 @@ fn size_converts_gib_with_exclusive_lower_and_inclusive_upper_bounds() {
 #[test]
 fn year_is_disabled_because_release_year_cannot_reproduce_the_metadata_fallback() {
     let leaf = radarr("YearSpecification", json!({ "min": 2000, "max": 2020 }));
-    assert_eq!(leaf.diagnostics[0].code, codes::YEAR_UNMAPPED);
+    assert_eq!(
+        leaf.diagnostics[0].code,
+        codes::ArrDiagnosticCode::YearUnmapped
+    );
     assert_eq!(first_severity(&leaf), ERROR);
 }
 
@@ -588,9 +593,15 @@ fn unrecognized_fields_and_conditions_cannot_silently_weaken_formats() {
         "SourceSpecification",
         json!({ "value": 7, "futureOption": true }),
     );
-    assert_eq!(leaf.diagnostics[0].code, codes::FIELDS_UNSUPPORTED);
+    assert_eq!(
+        leaf.diagnostics[0].code,
+        codes::ArrDiagnosticCode::FieldsUnsupported
+    );
     let leaf = radarr("FutureSpecification", json!({ "value": 1 }));
-    assert_eq!(leaf.diagnostics[0].code, codes::IMPLEMENTATION_UNSUPPORTED);
+    assert_eq!(
+        leaf.diagnostics[0].code,
+        codes::ArrDiagnosticCode::ImplementationUnsupported
+    );
 }
 
 // ── Regex semantics through Regorus ─────────────────────────────────────────
@@ -904,7 +915,10 @@ fn regex_nesting_is_bounded_before_any_pass_recurses_through_it() {
         let refused = translate_scored(json!([title_spec("deep", &pattern, true, false)]), 1);
         let format = &refused.formats[0];
         assert_eq!(format.status, ArrFormatStatus::Disabled);
-        assert_eq!(format.diagnostics[0].code, codes::REGEX_PARSE_FAILED);
+        assert_eq!(
+            format.diagnostics[0].code,
+            codes::ArrDiagnosticCode::RegexParseFailed
+        );
         assert!(
             format.diagnostics[0].message.contains("nests deeper"),
             "{}",
@@ -1118,7 +1132,10 @@ fn unreadable_and_disabled_formats_produce_no_module() {
     let unreadable = translate_one(&json!("not an object"), &ArrFormatScoring::Literal(1));
     assert_eq!(unreadable.status, None);
     assert_eq!(unreadable.rego_source, None);
-    assert_eq!(unreadable.diagnostics[0].code, codes::FORMAT_INVALID);
+    assert_eq!(
+        unreadable.diagnostics[0].code,
+        codes::ArrDiagnosticCode::FormatInvalid
+    );
 
     let disabled = translate_one(
         &json!({
@@ -1190,7 +1207,7 @@ fn a_pasted_format_reads_like_a_parsed_object() {
             inspected
                 .diagnostics
                 .iter()
-                .any(|diagnostic| diagnostic.code == codes::SPECIFICATION_INVALID),
+                .any(|diagnostic| diagnostic.code == codes::ArrDiagnosticCode::SpecificationInvalid),
             "{flag}: {:?}",
             inspected.diagnostics
         );

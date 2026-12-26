@@ -156,7 +156,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::integration::DOWNLOAD_CLIENT_CONFIG_NOT_FOUND,
+                    crate::IntegrationReason::DownloadClientConfigNotFound,
                     format!("download client config '{download_client_id}' not found"),
                 )
             })?;

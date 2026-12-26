@@ -116,14 +116,11 @@ fn stored_modes_and_refusals_convert_both_ways() {
         assert_eq!(WorkerScheduleMode::from_code(mode.code()), Some(mode));
     }
     assert_eq!(WorkerScheduleMode::from_code("synthetic"), None);
-    for refusal in WorkerScheduleRefusal::ALL {
+    for refusal in WorkerScheduleRefusal::ALL.iter().copied() {
         assert!(refusal.code().starts_with("TRANSCODE_WORKER_SCHEDULE_"));
-        assert_eq!(
-            WorkerScheduleRefusal::from_code(refusal.code()),
-            Some(refusal)
-        );
+        assert_eq!(WorkerScheduleRefusal::parse(refusal.code()), Some(refusal));
     }
-    assert_eq!(WorkerScheduleRefusal::from_code("SYNTHETIC"), None);
+    assert_eq!(WorkerScheduleRefusal::parse("SYNTHETIC"), None);
 }
 
 #[test]

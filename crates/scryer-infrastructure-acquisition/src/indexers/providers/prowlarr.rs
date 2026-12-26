@@ -27,14 +27,17 @@ use scryer_domain::{
     indexer_rate_limit_domain_key,
 };
 use scryer_outbound_http::{
-    DestinationKey, OutboundHttpClient, OutboundHttpError, ProwlarrRefusal, RateLimitRegistry,
-    RequestPolicy, indexer_reqwest_client, prowlarr_refusal_reason,
+    DestinationCooldownReason, DestinationKey, OutboundHttpClient, OutboundHttpError,
+    ProwlarrRefusal, RateLimitRegistry, RequestPolicy, indexer_reqwest_client,
+    prowlarr_refusal_reason,
 };
 use serde::{Deserialize, Serialize};
 use tokio::sync::RwLock;
 
 use scryer_codec::json::lenient::{Fields, Scalar, owned_scalar};
 use tracing::{debug, warn};
+
+use crate::error_reasons::ProwlarrReason;
 
 pub const PROWLARR_PROVIDER_TYPE: &str = "prowlarr";
 
@@ -411,18 +414,24 @@ enum ProwlarrRequestError {
 }
 
 impl ProwlarrRequestError {
-    /// The stable reason a client can act on, for the refusals that have one.
-    fn reason(&self) -> Option<&'static str> {
+    /// The stable code a client can act on, for the refusals that have one.
+    fn reason_code(&self) -> Option<scryer_application::reason_codes::CarriedReason> {
         match self {
-            Self::InvalidConfig(_) => {
-                Some(crate::error_reasons::ACQUISITION_PROWLARR_CONFIG_INVALID)
-            }
-            Self::AuthFailed(_) => Some(crate::error_reasons::ACQUISITION_PROWLARR_AUTH_FAILED),
-            Self::VersionUnsupported { .. } => {
-                Some(crate::error_reasons::ACQUISITION_PROWLARR_VERSION_UNSUPPORTED)
-            }
-            Self::LocalQuota(error) => error.reason(),
-            Self::RateLimited(..) | Self::Unreachable(_) | Self::Unsupported(_) => None,
+            Self::LocalQuota(error) => scryer_application::reason_codes::CarriedReason::of(error),
+            error => error.reason().map(Into::into),
+        }
+    }
+
+    /// The reason of Prowlarr's own refusals. A local quota names its own.
+    fn reason(&self) -> Option<ProwlarrReason> {
+        match self {
+            Self::InvalidConfig(_) => Some(ProwlarrReason::ConfigInvalid),
+            Self::AuthFailed(_) => Some(ProwlarrReason::AuthFailed),
+            Self::VersionUnsupported { .. } => Some(ProwlarrReason::VersionUnsupported),
+            Self::LocalQuota(_)
+            | Self::RateLimited(..)
+            | Self::Unreachable(_)
+            | Self::Unsupported(_) => None,
         }
     }
 
@@ -471,7 +480,7 @@ impl ProwlarrRequestError {
             Self::Unsupported(_) | Self::VersionUnsupported { .. } => (Status::Unsupported, None),
         };
         IndexerValidationResult {
-            reason: self.reason(),
+            reason: self.reason_code(),
             ..validation_result(status, Some(&self.message()), retry_after_seconds)
         }
     }
@@ -857,7 +866,7 @@ impl ProwlarrErrorCapture {
         operation: IndexerErrorOperation,
         response: reqwest::Response,
         tally: Option<&IndexerRequestTally>,
-    ) -> Option<&'static str> {
+    ) -> Option<DestinationCooldownReason> {
         match captured_response(response).await {
             Ok(response) => {
                 // A 429 that the transport will retry is still one request the
@@ -1017,10 +1026,7 @@ impl ProwlarrManagementClient {
 
     fn config(&self) -> AppResult<&ProwlarrConfig> {
         self.config.as_ref().map_err(|message| {
-            AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_PROWLARR_CONFIG_INVALID,
-                message.clone(),
-            )
+            AppError::validation_refused(ProwlarrReason::ConfigInvalid, message.clone())
         })
     }
 
@@ -1039,7 +1045,7 @@ impl ProwlarrManagementClient {
             .filter(|id| *id > 0)
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_PROWLARR_CONFIG_INVALID,
+                    ProwlarrReason::ConfigInvalid,
                     "Managed indexer has no valid Prowlarr child id",
                 )
             })?;
@@ -1633,7 +1639,7 @@ impl IndexerClient for ProwlarrSearchStub {
         _page_sink: scryer_application::IndexerSearchPageSink,
     ) -> AppResult<IndexerSearchResponse> {
         Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_PROWLARR_PARENT_SEARCH_UNSUPPORTED,
+            ProwlarrReason::ParentSearchUnsupported,
             "Prowlarr parent configs are management-only; search through synced child indexers"
                 .to_string(),
         ))
@@ -2001,7 +2007,7 @@ fn classify_scope(category: &ProwlarrCategory) -> Option<RoutingScope> {
 
 /// The reason in a Prowlarr refusal body. Read lossily, so a body with an
 /// invalid byte elsewhere still yields its reason; valid UTF-8 is borrowed.
-fn refusal_reason(body: &[u8]) -> Option<&'static str> {
+fn refusal_reason(body: &[u8]) -> Option<DestinationCooldownReason> {
     prowlarr_refusal_reason(&scryer_codec::text::utf8_lossy(body))
 }
 
@@ -3370,7 +3376,7 @@ mod tests {
         );
         assert_eq!(
             result.reason,
-            Some(crate::error_reasons::ACQUISITION_PROWLARR_VERSION_UNSUPPORTED)
+            Some(ProwlarrReason::VersionUnsupported.into())
         );
         assert_eq!(result.server_version, None);
 
@@ -3381,7 +3387,7 @@ mod tests {
         .into_app_error();
         assert_eq!(
             error.validation_reason(),
-            Some(crate::error_reasons::ACQUISITION_PROWLARR_VERSION_UNSUPPORTED)
+            Some(ProwlarrReason::VersionUnsupported.code())
         );
         assert_eq!(
             error.to_string(),
@@ -3399,7 +3405,7 @@ mod tests {
 
         assert_eq!(
             error.validation_reason(),
-            Some(crate::error_reasons::ACQUISITION_PROWLARR_VERSION_UNSUPPORTED)
+            Some(ProwlarrReason::VersionUnsupported.code())
         );
         let requests = server.received_requests().await.expect("recorded requests");
         assert_eq!(
@@ -4194,7 +4200,7 @@ mod tests {
         );
         assert_eq!(
             cooldown_reason(&client, &key).as_deref(),
-            Some(scryer_outbound_http::INDEXER_PROWLARR_DISABLED)
+            Some(DestinationCooldownReason::ProwlarrDisabled.code())
         );
     }
 

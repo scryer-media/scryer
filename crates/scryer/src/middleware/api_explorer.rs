@@ -15,7 +15,7 @@ impl AccessMode {
             "api-key" => Ok(Self::ApiKey),
             "oauth" => Ok(Self::OAuth),
             _ => Err(AppError::validation_refused(
-                crate::error_reasons::HTTP_API_EXPLORER_MODE_INVALID,
+                crate::error_reasons::HttpReason::ApiExplorerModeInvalid,
                 "Invalid API explorer access mode",
             )),
         }
@@ -40,7 +40,7 @@ impl AccessMode {
 pub(super) fn http_mode(headers: &HeaderMap) -> AppResult<Option<AccessMode>> {
     if headers.get_all(HEADER).iter().count() > 1 {
         return Err(AppError::validation_refused(
-            crate::error_reasons::HTTP_API_EXPLORER_MODE_DUPLICATE,
+            crate::error_reasons::HttpReason::ApiExplorerModeDuplicate,
             "Duplicate API explorer access mode",
         ));
     }
@@ -49,7 +49,7 @@ pub(super) fn http_mode(headers: &HeaderMap) -> AppResult<Option<AccessMode>> {
         .map(|value| {
             AccessMode::parse(value.to_str().map_err(|_| {
                 AppError::validation_refused(
-                    crate::error_reasons::HTTP_API_EXPLORER_MODE_INVALID,
+                    crate::error_reasons::HttpReason::ApiExplorerModeInvalid,
                     "Invalid API explorer access mode",
                 )
             })?)
@@ -66,7 +66,7 @@ pub(super) async fn masquerade(
         || actor.token_claims.session_scope != JwtSessionScope::Full
     {
         return Err(AppError::unauthorized_reason(
-            crate::error_reasons::HTTP_API_EXPLORER_WEB_SESSION_REQUIRED,
+            crate::error_reasons::HttpReason::ApiExplorerWebSessionRequired,
             "API explorer requires a web session",
         ));
     }
@@ -82,7 +82,7 @@ async fn require_access(app: &AppUseCase, user: &scryer_domain::User) -> AppResu
         .await?;
     if !app.api_explorer_enabled().await? {
         return Err(AppError::unauthorized_reason(
-            crate::error_reasons::HTTP_API_EXPLORER_DISABLED,
+            crate::error_reasons::HttpReason::ApiExplorerDisabled,
             "API explorer is disabled",
         ));
     }
@@ -120,7 +120,7 @@ pub(super) async fn validate_session(
                 != original.token_claims.auth_session_version)
     {
         return Err(AppError::unauthorized_reason(
-            crate::error_reasons::HTTP_API_EXPLORER_SESSION_CHANGED,
+            crate::error_reasons::HttpReason::ApiExplorerSessionChanged,
             "API explorer session changed",
         ));
     }

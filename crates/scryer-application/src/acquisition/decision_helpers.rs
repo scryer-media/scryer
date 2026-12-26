@@ -328,7 +328,9 @@ impl AppUseCase {
         {
             Err(error)
                 if error.validation_reason()
-                    == Some(crate::error_reasons::profile_slots::UNKNOWN_KEY) =>
+                    == Some(
+                        crate::error_reasons::profile_slots::ProfileSlotsReason::UnknownKey.code(),
+                    ) =>
             {
                 Ok(crate::builtin_default_quality_profile())
             }
@@ -408,7 +410,7 @@ impl AppUseCase {
             Ok(())
         } else {
             Err(crate::AppError::validation_refused(
-                crate::error_reasons::profile_slots::UNKNOWN_KEY,
+                crate::error_reasons::profile_slots::ProfileSlotsReason::UnknownKey,
                 "This title no longer has that added quality profile.",
             ))
         }
@@ -549,7 +551,7 @@ fn added_quality_profile_id(
         })
         .ok_or_else(|| {
             crate::AppError::validation_refused(
-                crate::error_reasons::profile_slots::UNKNOWN_KEY,
+                crate::error_reasons::profile_slots::ProfileSlotsReason::UnknownKey,
                 "This title no longer has that added quality profile.",
             )
         })

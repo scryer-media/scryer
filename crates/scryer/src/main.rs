@@ -560,7 +560,7 @@ impl SelfRestartController {
                 }) && let Err(error) = restore.transition(
                     &status.id,
                     scryer_application::RestoreJobPhase::Failed,
-                    Some(scryer_application::restore_refusal::RESTORE_RESTART_FAILED),
+                    Some(scryer_application::restore_refusal::RestoreRefusal::RestartFailed.into()),
                 ) {
                     tracing::error!(%error, "could not persist failed restore restart");
                 }
@@ -1237,9 +1237,14 @@ async fn run_application(tray: tray_commands::TrayChannel) {
                             .and_then(|source| {
                                 source.downcast_ref::<scryer_application::AppError>()
                             })
-                            .and_then(scryer_application::AppError::validation_reason);
-                        if reason
-                            == Some(scryer_application::restore_refusal::RESTORE_RECOVERY_REQUIRED)
+                            .and_then(scryer_application::reason_codes::CarriedReason::of_validation);
+                        if reason.and_then(|reason| {
+                            scryer_application::restore_refusal::RestoreRefusal::parse(
+                                reason.code(),
+                            )
+                        }) == Some(
+                            scryer_application::restore_refusal::RestoreRefusal::RecoveryRequired,
+                        )
                             || startup_restore.is_none()
                         {
                             restore_coordinator.fail_startup();
@@ -1251,7 +1256,7 @@ async fn run_application(tray: tray_commands::TrayChannel) {
                                 &status.id,
                                 scryer_application::RestoreJobPhase::Failed,
                                 Some(reason.unwrap_or(
-                                    scryer_application::restore_refusal::RESTORE_INTERRUPTED,
+                                    scryer_application::restore_refusal::RestoreRefusal::Interrupted.into(),
                                 )),
                             );
                         }
@@ -5003,7 +5008,7 @@ mod tests {
         assert_eq!(status.phase, RestoreJobPhase::Failed);
         assert_eq!(
             status.reason.as_deref(),
-            Some(restore_refusal::RESTORE_RESTART_FAILED)
+            Some(restore_refusal::RestoreRefusal::RestartFailed.code())
         );
         // Nothing was promoted, so the failed handoff releases the instance
         // now and on the next boot, while the record stays retryable.
@@ -5034,7 +5039,7 @@ mod tests {
             .transition(
                 &attempt.id,
                 RestoreJobPhase::Failed,
-                Some(restore_refusal::RESTORE_RESTART_FAILED),
+                Some(restore_refusal::RestoreRefusal::RestartFailed.into()),
             )
             .unwrap();
         let (retry, fresh) = restore

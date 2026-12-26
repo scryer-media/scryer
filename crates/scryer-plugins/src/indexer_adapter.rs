@@ -231,7 +231,7 @@ fn wrong_native_result(operation: &str) -> AppError {
 
 fn endpoint_resolution_error() -> AppError {
     AppError::validation_refused(
-        crate::error_reasons::PLUGIN_NETWORK_ENDPOINT_RESOLUTION_FAILED,
+        crate::error_reasons::PluginHostReason::NetworkEndpointResolutionFailed,
         "network_endpoint_resolution_failed: Cannot resolve this indexer's configured endpoints. Check the selected definition and its endpoint settings; authorities must be HTTP(S) origins available from configuration.",
     )
 }
@@ -1385,7 +1385,7 @@ fn decode_login_challenge(
     };
     if !request.challenge_type.trim().eq_ignore_ascii_case("image") {
         return Err(AppError::validation_refused(
-            refusal::KIND_UNSUPPORTED,
+            refusal::LoginChallengeRefusal::KindUnsupported,
             format!(
                 "The indexer asks for a '{}' sign-in challenge, which Scryer cannot show.",
                 request.challenge_type.trim()
@@ -1401,7 +1401,7 @@ fn decode_login_challenge(
         .to_ascii_lowercase();
     if !refusal::IMAGE_CONTENT_TYPES.contains(&content_type.as_str()) {
         return Err(AppError::validation_refused(
-            refusal::IMAGE_TYPE_UNSUPPORTED,
+            refusal::LoginChallengeRefusal::ImageTypeUnsupported,
             format!(
                 "The indexer's sign-in challenge is a '{content_type}' file, not an image Scryer shows."
             ),
@@ -1414,7 +1414,7 @@ fn decode_login_challenge(
             .filter(|image| !image.is_empty() && request.image_data.is_empty())
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    refusal::MALFORMED,
+                    refusal::LoginChallengeRefusal::Malformed,
                     "The indexer plugin's sign-in challenge image could not be read.",
                 )
             })?;
@@ -1435,13 +1435,13 @@ fn decode_login_challenge(
         .decode(&encoded)
         .map_err(|_| {
             AppError::validation_refused(
-                refusal::MALFORMED,
+                refusal::LoginChallengeRefusal::Malformed,
                 "The indexer plugin's sign-in challenge image could not be read.",
             )
         })?;
     if image.is_empty() {
         return Err(AppError::validation_refused(
-            refusal::MALFORMED,
+            refusal::LoginChallengeRefusal::Malformed,
             "The indexer plugin's sign-in challenge image is empty.",
         ));
     }
@@ -1461,7 +1461,7 @@ fn trim_in_place(text: &mut String) {
 
 fn image_too_large() -> AppError {
     AppError::validation_refused(
-        scryer_application::login_challenge_refusal::IMAGE_TOO_LARGE,
+        scryer_application::login_challenge_refusal::LoginChallengeRefusal::ImageTooLarge,
         "The indexer's sign-in challenge image is too large to show.",
     )
 }
@@ -3281,7 +3281,7 @@ impl IndexerClient for WasmIndexerClient {
                 |error| {
                     warn!(plugin = self.descriptor.id, error = %error, "login challenge reply was malformed");
                     AppError::validation_refused(
-                        scryer_application::login_challenge_refusal::MALFORMED,
+                        scryer_application::login_challenge_refusal::LoginChallengeRefusal::Malformed,
                         "The indexer plugin's sign-in challenge could not be read.",
                     )
                 },
@@ -3820,23 +3820,23 @@ mod tests {
         );
         assert_eq!(
             reason(reply("image", "image/png", "not base64!")),
-            Some(refusal::MALFORMED)
+            Some(refusal::LoginChallengeRefusal::Malformed.code())
         );
         assert_eq!(
             reason(reply("image", "image/png", "")),
-            Some(refusal::MALFORMED)
+            Some(refusal::LoginChallengeRefusal::Malformed.code())
         );
         assert_eq!(
             reason(reply("text", "image/png", "iVBORw==")),
-            Some(refusal::KIND_UNSUPPORTED)
+            Some(refusal::LoginChallengeRefusal::KindUnsupported.code())
         );
         assert_eq!(
             reason(reply("image", "image/svg+xml", "PHN2Zz4=")),
-            Some(refusal::IMAGE_TYPE_UNSUPPORTED)
+            Some(refusal::LoginChallengeRefusal::ImageTypeUnsupported.code())
         );
         assert_eq!(
             reason(reply("image", "text/html", "PGh0bWw+")),
-            Some(refusal::IMAGE_TYPE_UNSUPPORTED)
+            Some(refusal::LoginChallengeRefusal::ImageTypeUnsupported.code())
         );
         let at_limit = scryer_codec::base64::STANDARD.encode(vec![0u8; refusal::MAX_IMAGE_BYTES]);
         assert!(
@@ -3851,7 +3851,7 @@ mod tests {
             scryer_codec::base64::STANDARD.encode(vec![0u8; refusal::MAX_IMAGE_BYTES + 1]);
         assert_eq!(
             reason(reply("image", "image/png", &over_limit)),
-            Some(refusal::IMAGE_TOO_LARGE)
+            Some(refusal::LoginChallengeRefusal::ImageTooLarge.code())
         );
     }
 

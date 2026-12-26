@@ -675,14 +675,25 @@ impl TrackedDownload {
 
 // ── TrackedDownloadService ───────────────────────────────────────────────────
 
-pub(crate) const IMPORT_GATE_REJECTED_TRACKED_STATE_REASON: &str = "import_gate_rejected";
-pub(crate) const MANUAL_FAILURE_CLEANUP_REASON: &str = "manual_blocklist_remove_data";
-pub(crate) const MANUAL_FAILURE_NO_REACQUIRE_REASON: &str =
-    "manual_blocklist_remove_data_no_reacquire";
-pub(crate) const WARNING_TIMEOUT_TRACKED_STATE_REASON: &str = "warning_timeout";
-/// A torrent that made no download progress for the configured time. Cleanup
-/// tells one that never finished from one that has all of its data.
-pub(crate) const DOWNLOAD_STALLED_TRACKED_STATE_REASON: &str = "download_stalled";
+crate::reason_codes! {
+    /// Why a tracked download was failed, stored with its state so a restart
+    /// restores what the failure asked for.
+    pub(crate) enum TrackedFailureReason {
+        /// The import gate refused the files and the release was blocklisted.
+        ImportGateRejected => "import_gate_rejected",
+        /// A person blocklisted the release and asked for its data to go.
+        ManualCleanup => "manual_blocklist_remove_data",
+        /// The same, without a search for a replacement.
+        ManualCleanupNoReacquire => "manual_blocklist_remove_data_no_reacquire",
+        /// The download client's warning lasted past the limit.
+        WarningTimeout => "warning_timeout",
+        /// A torrent that made no download progress for the configured time.
+        /// Cleanup tells one that never finished from one that has all of its
+        /// data.
+        DownloadStalled => "download_stalled",
+    }
+}
+
 pub(crate) const WARNING_TIMEOUT_STATUS_MESSAGE_PREFIX: &str =
     "download client warning persisted for 24h:";
 
@@ -2087,9 +2098,9 @@ impl TrackedDownloadService {
         {
             (
                 Some(if td.skip_reacquire_on_failure {
-                    MANUAL_FAILURE_NO_REACQUIRE_REASON
+                    TrackedFailureReason::ManualCleanupNoReacquire.code()
                 } else {
-                    MANUAL_FAILURE_CLEANUP_REASON
+                    TrackedFailureReason::ManualCleanup.code()
                 }),
                 None,
             )
@@ -2104,7 +2115,7 @@ impl TrackedDownloadService {
                 .find(|message| message.kind == TrackedStatusMessageKind::DownloadStalled)
         {
             (
-                Some(DOWNLOAD_STALLED_TRACKED_STATE_REASON),
+                Some(TrackedFailureReason::DownloadStalled.code()),
                 Some(stalled.text.as_str()),
             )
         } else if state == TrackedDownloadState::Failed && td.burned_by_import_gate {
@@ -2114,9 +2125,9 @@ impl TrackedDownloadService {
                 .find(|message| message.kind == TrackedStatusMessageKind::WarningTimeout);
             (
                 Some(if warning_timeout.is_some() {
-                    WARNING_TIMEOUT_TRACKED_STATE_REASON
+                    TrackedFailureReason::WarningTimeout.code()
                 } else {
-                    IMPORT_GATE_REJECTED_TRACKED_STATE_REASON
+                    TrackedFailureReason::ImportGateRejected.code()
                 }),
                 warning_timeout
                     .map(|message| message.text.as_str())
@@ -2360,26 +2371,30 @@ impl TrackedDownloadService {
             } else {
                 None
             };
+            let tracked_failure = terminal_failure_reason
+                .as_deref()
+                .and_then(TrackedFailureReason::parse);
             td.manual_failure_cleanup = matches!(
-                terminal_failure_reason.as_deref(),
-                Some(MANUAL_FAILURE_CLEANUP_REASON | MANUAL_FAILURE_NO_REACQUIRE_REASON)
+                tracked_failure,
+                Some(
+                    TrackedFailureReason::ManualCleanup
+                        | TrackedFailureReason::ManualCleanupNoReacquire
+                )
             );
             td.skip_reacquire_on_failure =
-                terminal_failure_reason.as_deref() == Some(MANUAL_FAILURE_NO_REACQUIRE_REASON);
+                tracked_failure == Some(TrackedFailureReason::ManualCleanupNoReacquire);
             td.blocklist_confirmation_failed = terminal_failure_reason.as_deref()
                 == Some(ImportBlockedReason::BlocklistConfirmationFailed.as_str());
             if td.blocklist_confirmation_failed {
                 td.import_attempted = true;
             }
-            td.burned_by_import_gate = terminal_failure_reason.as_deref().is_some_and(|reason| {
-                matches!(
-                    reason,
-                    IMPORT_GATE_REJECTED_TRACKED_STATE_REASON
-                        | WARNING_TIMEOUT_TRACKED_STATE_REASON
+            td.burned_by_import_gate = matches!(
+                tracked_failure,
+                Some(
+                    TrackedFailureReason::ImportGateRejected | TrackedFailureReason::WarningTimeout
                 )
-            });
-            let stalled =
-                terminal_failure_reason.as_deref() == Some(DOWNLOAD_STALLED_TRACKED_STATE_REASON);
+            );
+            let stalled = tracked_failure == Some(TrackedFailureReason::DownloadStalled);
             if state == TrackedDownloadState::Failed && (td.burned_by_import_gate || stalled) {
                 let detail = app
                     .services
@@ -2396,9 +2411,7 @@ impl TrackedDownloadService {
                 td.status = TrackedDownloadStatus::Error;
                 let kind = if stalled {
                     TrackedStatusMessageKind::DownloadStalled
-                } else if terminal_failure_reason.as_deref()
-                    == Some(WARNING_TIMEOUT_TRACKED_STATE_REASON)
-                {
+                } else if tracked_failure == Some(TrackedFailureReason::WarningTimeout) {
                     TrackedStatusMessageKind::WarningTimeout
                 } else {
                     TrackedStatusMessageKind::Informational
@@ -5940,8 +5953,8 @@ mod tests {
             TrackedDownloadState::Failed,
         ] {
             for reason in [
-                MANUAL_FAILURE_CLEANUP_REASON,
-                MANUAL_FAILURE_NO_REACQUIRE_REASON,
+                TrackedFailureReason::ManualCleanup,
+                TrackedFailureReason::ManualCleanupNoReacquire,
             ] {
                 let id = DownloadId::new();
                 let submissions = Arc::new(TestDownloadSubmissionRepo::default());
@@ -5954,7 +5967,7 @@ mod tests {
                     .canonical_identity_tracked_state_reasons
                     .lock()
                     .await
-                    .insert(id, reason.into());
+                    .insert(id, reason.to_string());
                 let app = build_app(submissions, Arc::new(TestImportRepo::default()));
                 let mut item = build_client_item();
                 item.download_id = Some(id.to_wire());
@@ -5969,7 +5982,7 @@ mod tests {
                 assert!(tracked.manual_failure_cleanup);
                 assert_eq!(
                     tracked.skip_reacquire_on_failure,
-                    reason == MANUAL_FAILURE_NO_REACQUIRE_REASON
+                    reason == TrackedFailureReason::ManualCleanupNoReacquire
                 );
             }
         }
@@ -6033,7 +6046,7 @@ mod tests {
             .await
             .insert(
                 canonical_download_id,
-                IMPORT_GATE_REJECTED_TRACKED_STATE_REASON.to_string(),
+                TrackedFailureReason::ImportGateRejected.code().to_string(),
             );
         download_submissions
             .canonical_identity_tracked_state_details

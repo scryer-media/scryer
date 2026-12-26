@@ -474,7 +474,7 @@ impl LifecycleRuleSetRepository for LifecycleRuleSetStore {
                     > 0;
                 if executing {
                     return Err(scryer_application::AppError::validation_refused(
-                        scryer_application::error_reasons::lifecycle::RULE_DELETE_HAS_ACTIVE_CANDIDATES,
+                        scryer_application::LifecycleReason::RuleDeleteHasActiveCandidates,
                         "This lifecycle rule is acting on a title right now; disable it, \
                          then delete it once that action finishes.",
                     ));
@@ -488,7 +488,7 @@ impl LifecycleRuleSetRepository for LifecycleRuleSetStore {
                 .is_some();
                 if used {
                     return Err(scryer_application::AppError::validation_refused(
-                        crate::error_reasons::CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY,
+                        crate::error_reasons::LifecycleStoreReason::RuleHasHistory,
                         "This lifecycle rule has action history; disable it instead.",
                     ));
                 }
@@ -586,7 +586,7 @@ const DISARM_AFTER_EDIT_SET: &str = "edited_since_enabled = CASE WHEN state = {}
 /// A revision save that did not follow the revision in force.
 fn revision_conflict() -> AppError {
     AppError::validation_refused(
-        scryer_application::error_reasons::lifecycle::RULE_REVISION_CONFLICT,
+        scryer_application::LifecycleReason::RuleRevisionConflict,
         "the rule was changed by another save; reload it and save again".to_string(),
     )
 }

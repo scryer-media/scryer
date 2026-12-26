@@ -37,7 +37,7 @@ pub(crate) fn resolve_mfa_route_requirement(
         && generic != legacy
     {
         return Err(to_gql_error(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_LOGIN_MFA_CONFLICT,
+            scryer_interface_core::refusal::InterfaceReason::LoginMfaConflict,
             format!("conflicting MFA requirements for {route} login"),
         )));
     }
@@ -84,7 +84,7 @@ pub(crate) fn ensure_media_server_login_allowed(
 ) -> Result<(), AppError> {
     if requested_login_enabled.unwrap_or(false) && !effective_form_login_enabled {
         Err(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_LOGIN_FORM_REQUIRED,
+            scryer_interface_core::refusal::InterfaceReason::LoginFormRequired,
             MEDIA_SERVER_LOGIN_REQUIRES_FORM_LOGIN,
         ))
     } else {
@@ -551,7 +551,7 @@ pub(crate) fn quality_profile_from_input(
         .transpose()
         .map_err(|scryer_application::DuplicateDecisionGate(gate)| {
             to_gql_error(AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_QUALITY_PROFILE_DECISION_PIPELINE_DUPLICATE_GATE,
+                scryer_interface_core::refusal::InterfaceReason::QualityProfileDecisionPipelineDuplicateGate,
                 format!("the decision order lists {gate} more than once"),
             ))
         })?;
@@ -564,7 +564,7 @@ pub(crate) fn quality_profile_from_input(
                 .filter(|count| *count >= 1)
                 .ok_or_else(|| {
                     to_gql_error(AppError::validation_refused(
-                        scryer_interface_core::refusal::INTERFACE_QUALITY_PROFILE_PACK_MIN_MISSING_EPISODES_INVALID,
+                        scryer_interface_core::refusal::InterfaceReason::QualityProfilePackMinMissingEpisodesInvalid,
                         "criteria.minMissingEpisodesForPack must be at least 1",
                     ))
                 })
@@ -578,7 +578,7 @@ pub(crate) fn quality_profile_from_input(
                 .filter(|percent| *percent <= 100)
                 .ok_or_else(|| {
                     to_gql_error(AppError::validation_refused(
-                        scryer_interface_core::refusal::INTERFACE_QUALITY_PROFILE_SERIES_PACK_MIN_MISSING_PERCENT_INVALID,
+                        scryer_interface_core::refusal::InterfaceReason::QualityProfileSeriesPackMinMissingPercentInvalid,
                         "criteria.minMissingPercentForSeriesPack must be from 0 to 100",
                     ))
                 })
@@ -645,13 +645,13 @@ pub(crate) fn quality_profile_from_input(
 
     if profile.id.is_empty() {
         return Err(to_gql_error(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_QUALITY_PROFILE_ID_REQUIRED,
+            scryer_interface_core::refusal::InterfaceReason::QualityProfileIdRequired,
             "quality profile id is required",
         )));
     }
     if profile.name.is_empty() {
         return Err(to_gql_error(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_QUALITY_PROFILE_NAME_REQUIRED,
+            scryer_interface_core::refusal::InterfaceReason::QualityProfileNameRequired,
             "quality profile name is required",
         )));
     }
@@ -661,13 +661,13 @@ pub(crate) fn quality_profile_from_input(
         .is_some_and(|delta| delta < 0)
     {
         return Err(to_gql_error(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_QUALITY_PROFILE_VALUE_INVALID,
+            scryer_interface_core::refusal::InterfaceReason::QualityProfileValueInvalid,
             "criteria.minUpgradeScoreDelta cannot be negative",
         )));
     }
     if profile.criteria.quality_tiers.is_empty() {
         return Err(to_gql_error(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_QUALITY_PROFILE_TIERS_REQUIRED,
+            scryer_interface_core::refusal::InterfaceReason::QualityProfileTiersRequired,
             "quality profile must include at least one quality tier",
         )));
     }
@@ -685,7 +685,7 @@ pub(crate) fn parse_video_codec_values(
             let trimmed = value.trim().to_string();
             scryer_application::VideoCodec::parse(trimmed.as_str()).ok_or_else(|| {
                 to_gql_error(AppError::validation_refused(
-                    scryer_interface_core::refusal::INTERFACE_QUALITY_PROFILE_VALUE_INVALID,
+                    scryer_interface_core::refusal::InterfaceReason::QualityProfileValueInvalid,
                     format!("invalid value {trimmed:?} for {field}"),
                 ))
             })
@@ -703,7 +703,7 @@ pub(crate) fn parse_source_values(
             let trimmed = value.trim().to_string();
             scryer_application::ReleaseSource::parse(trimmed.as_str()).ok_or_else(|| {
                 to_gql_error(AppError::validation_refused(
-                    scryer_interface_core::refusal::INTERFACE_QUALITY_PROFILE_VALUE_INVALID,
+                    scryer_interface_core::refusal::InterfaceReason::QualityProfileValueInvalid,
                     format!("invalid value {trimmed:?} for {field}"),
                 ))
             })
@@ -721,7 +721,7 @@ pub(crate) fn parse_audio_codec_values(
             let trimmed = value.trim().to_string();
             scryer_application::AudioCodec::parse(trimmed.as_str()).ok_or_else(|| {
                 to_gql_error(AppError::validation_refused(
-                    scryer_interface_core::refusal::INTERFACE_QUALITY_PROFILE_VALUE_INVALID,
+                    scryer_interface_core::refusal::InterfaceReason::QualityProfileValueInvalid,
                     format!("invalid value {trimmed:?} for {field}"),
                 ))
             })

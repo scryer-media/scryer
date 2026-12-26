@@ -2355,7 +2355,7 @@ async fn graphql_conflict_resolution_rejects_invalid_selection_with_a_reason() {
         assert_graphql_field_denied(&body, "previewPendingImportConflicts");
         assert_eq!(
             body["errors"][0]["extensions"]["reason"],
-            scryer_application::location::conflicts::refusal::SELECTION_INVALID,
+            scryer_application::location::conflicts::refusal::LocationConflictRefusal::SelectionInvalid.code(),
             "selection refusal must remain machine-readable: {body}"
         );
     }

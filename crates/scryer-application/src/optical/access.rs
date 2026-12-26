@@ -220,7 +220,7 @@ pub fn optical_attention_facts(row: &OpticalImport) -> Vec<RefusalFact> {
 
 fn not_found(id: &str) -> AppError {
     AppError::not_found_reason(
-        refusal::OpticalReason::ImportNotFound.code(),
+        refusal::OpticalReason::ImportNotFound,
         format!("optical import {id}"),
     )
 }
@@ -237,7 +237,7 @@ fn encode_cursor(row: &OpticalImport) -> String {
 fn decode_cursor(cursor: &str) -> AppResult<(DateTime<Utc>, String)> {
     let invalid = || {
         AppError::validation_refused(
-            refusal::OpticalReason::CursorInvalid.code(),
+            refusal::OpticalReason::CursorInvalid,
             "The page cursor is not valid.",
         )
     };
@@ -401,7 +401,7 @@ impl AppUseCase {
             || ids.is_some_and(|ids| ids.len() > MAX_OPTICAL_DISC_TITLES_PAGE)
         {
             return Err(AppError::validation_refused(
-                refusal::OpticalReason::SelectionTooLarge.code(),
+                refusal::OpticalReason::SelectionTooLarge,
                 "Too many disc titles are asked for at once.",
             ));
         }
@@ -422,7 +422,7 @@ impl AppUseCase {
                     .position(|title| title.id == after)
                     .ok_or_else(|| {
                         AppError::validation_refused(
-                            refusal::OpticalReason::CursorInvalid.code(),
+                            refusal::OpticalReason::CursorInvalid,
                             "The page cursor is not valid.",
                         )
                     })?
@@ -508,7 +508,7 @@ impl AppUseCase {
         }
         if !pieces.is_empty() {
             return Err(AppError::validation_refused(
-                refusal::OpticalReason::SelectionInvalid.code(),
+                refusal::OpticalReason::SelectionInvalid,
                 "Only a series disc's titles are split into episodes.",
             ));
         }
@@ -538,7 +538,7 @@ impl AppUseCase {
     ) -> AppResult<scryer_media_types::DiscMetadata> {
         let not_ready = || {
             AppError::validation_refused(
-                refusal::OpticalReason::ImportNotReady.code(),
+                refusal::OpticalReason::ImportNotReady,
                 "The disc is not inspected yet.",
             )
         };
@@ -563,7 +563,7 @@ impl AppUseCase {
         .await
         .map_err(|error| AppError::Repository(format!("reading a disc's titles: {error}")))?
         .map_err(|reason| {
-            AppError::validation_refused(reason.code(), "The disc's titles could not be read.")
+            AppError::validation_refused(reason, "The disc's titles could not be read.")
         })
     }
 
@@ -607,7 +607,7 @@ impl AppUseCase {
         _pieces: Vec<OpticalTitlePieces>,
     ) -> AppResult<crate::DiscFolderTitles> {
         Err(AppError::validation_refused(
-            refusal::OpticalReason::Disabled.code(),
+            refusal::OpticalReason::Disabled,
             "This build of Scryer does not read discs.",
         ))
     }
@@ -642,7 +642,7 @@ impl AppUseCase {
                 OpticalImportState::Open | OpticalImportState::Failed => {}
                 OpticalImportState::Completed | OpticalImportState::Expired => {
                     return Err(AppError::validation_refused(
-                        refusal::OpticalReason::ImportEnded.code(),
+                        refusal::OpticalReason::ImportEnded,
                         "The optical import has already ended.",
                     ));
                 }
@@ -753,7 +753,7 @@ impl AppUseCase {
                 OpticalReadPhase::Navigating | OpticalReadPhase::Queued | OpticalReadPhase::Reading
             ) {
                 return Err(AppError::validation_refused_with_facts(
-                    refusal::OpticalReason::DriveBusy.code(),
+                    refusal::OpticalReason::DriveBusy,
                     "The drive is busy.",
                     vec![RefusalFact::new("driveId", drive_id)],
                 ));
@@ -785,7 +785,7 @@ impl AppUseCase {
             Err(code) => code,
         };
         Err(AppError::validation_refused_with_facts(
-            code.as_str(),
+            code,
             "The disc was not ejected.",
             vec![RefusalFact::new("driveId", drive_id)],
         ))
@@ -1095,7 +1095,7 @@ impl AppUseCase {
         self.require_any_library_permission(actor, LibraryPermission::ResolveImports)
             .await?;
         Err(AppError::validation_refused(
-            refusal::OpticalReason::Disabled.code(),
+            refusal::OpticalReason::Disabled,
             "This build of Scryer does not read discs.",
         ))
     }

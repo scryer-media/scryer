@@ -428,7 +428,7 @@ impl InstallState {
 }
 
 fn refused(reason: refusal::InstallReason, message: impl Into<String>) -> AppError {
-    AppError::validation_refused(reason.code(), message)
+    AppError::validation_refused(reason, message)
 }
 
 /// Why `installed` is older than this build of Scryer needs, `None` when it
@@ -1320,7 +1320,7 @@ fn new_binary_check_failed(
         None => format!("{label} {version} did not pass its check ({check})"),
     };
     AppError::validation_refused_with_facts(
-        version.product().reasons().new_binary_check_failed.code(),
+        version.product().reasons().new_binary_check_failed,
         message,
         facts,
     )

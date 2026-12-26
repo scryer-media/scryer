@@ -400,7 +400,7 @@ impl MockTitleRepo {
                 )
             {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::folder_ownership::TITLE_FOLDER_CHANGED,
+                    crate::error_reasons::folder_ownership::FolderOwnershipReason::TitleFolderChanged,
                     "title folder changed before this write",
                 ));
             }
@@ -1858,7 +1858,7 @@ impl TitleRepository for MockTitleRepo {
     async fn check_title_folder_writes(&self, writes: &[crate::TitleFolderWrite]) -> AppResult<()> {
         if self.refuse_folder_checks.load(Ordering::SeqCst) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::folder_ownership::FOLDER_ALREADY_OWNED_TITLE,
+                crate::error_reasons::folder_ownership::FolderOwnershipReason::FolderAlreadyOwnedTitle,
                 "folder is already owned by another title",
             ));
         }

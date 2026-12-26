@@ -1492,7 +1492,7 @@ async fn a_manual_schedule_rule_acts_only_through_its_own_trigger() {
         .expect_err("a run that names no rule is refused");
     assert_eq!(
         refused.validation_reason(),
-        Some(crate::error_reasons::lifecycle::ACTION_RUN_RULE_REQUIRED)
+        Some(crate::LifecycleReason::ActionRunRuleRequired.code())
     );
     assert_eq!(remaining(&paths), 5);
 
@@ -1535,7 +1535,6 @@ async fn a_very_large_maximum_acts_on_every_due_title() {
 /// the refusal by code, still evaluates and previews, and acts on nothing.
 #[tokio::test]
 async fn an_armed_deleting_rule_without_a_maximum_shows_its_refusal_and_acts_on_nothing() {
-    use crate::error_reasons::lifecycle::RULE_ARMED_WITHOUT_MAX_TITLES_PER_RUN;
     use crate::lifecycle_rules::{
         LifecyclePreviewRequest, LifecyclePreviewSelection, LifecyclePreviewSource,
     };
@@ -1580,11 +1579,11 @@ async fn an_armed_deleting_rule_without_a_maximum_shows_its_refusal_and_acts_on_
     assert_eq!(detail.load_refusal, None, "evaluation is not refused");
     assert_eq!(
         detail.action_refusal,
-        Some(RULE_ARMED_WITHOUT_MAX_TITLES_PER_RUN)
+        Some(crate::LifecycleReason::RuleArmedWithoutMaxTitlesPerRun)
     );
     assert_eq!(
         detail.refusal(),
-        Some(RULE_ARMED_WITHOUT_MAX_TITLES_PER_RUN)
+        Some(crate::LifecycleReason::RuleArmedWithoutMaxTitlesPerRun)
     );
 
     app.run_lifecycle_rule_evaluation_job()
@@ -1615,7 +1614,7 @@ async fn an_armed_deleting_rule_without_a_maximum_shows_its_refusal_and_acts_on_
         .expect_err("acting now is refused");
     assert_eq!(
         refused.validation_reason(),
-        Some(RULE_ARMED_WITHOUT_MAX_TITLES_PER_RUN)
+        Some(crate::LifecycleReason::RuleArmedWithoutMaxTitlesPerRun.code())
     );
     assert_eq!(remaining(&paths), 5, "nothing is deleted");
     assert!(stray.exists());
@@ -1708,7 +1707,7 @@ async fn a_title_monitor_and_a_season_delete_hold_both_and_delete_nothing() {
         );
         assert_eq!(
             held.state_reason,
-            crate::lifecycle_rules::execution_reason::ACTIONS_CONFLICT
+            crate::lifecycle_rules::execution_reason::ExecutionReason::ActionsConflict.code()
         );
         assert!(held.actions_conflict.is_some(), "{held:?}");
         assert_no_steps(&fixture, &held).await;
@@ -1783,7 +1782,7 @@ async fn a_marked_candidate_keeps_its_sequence_view_and_a_second_hold_writes_not
             .expect("same candidate");
         assert_eq!(
             held.state_reason,
-            crate::lifecycle_rules::execution_reason::ACTIONS_CONFLICT
+            crate::lifecycle_rules::execution_reason::ExecutionReason::ActionsConflict.code()
         );
         assert_eq!(
             held.updated_at, earlier.updated_at,
@@ -1988,7 +1987,7 @@ async fn a_title_conflict_that_appears_after_evaluation_holds_at_execution() {
         .remove(0);
     assert_eq!(
         held.state_reason,
-        crate::lifecycle_rules::execution_reason::ACTIONS_CONFLICT,
+        crate::lifecycle_rules::execution_reason::ExecutionReason::ActionsConflict.code(),
         "{held:?}"
     );
     assert!(!held.state.is_terminal(), "{held:?}");
@@ -2072,7 +2071,7 @@ async fn a_manual_run_evaluates_first_and_holds_a_new_cross_level_conflict() {
         assert_eq!(held.state, scryer_domain::LifecycleCandidateState::Blocked);
         assert_eq!(
             held.state_reason,
-            crate::lifecycle_rules::execution_reason::ACTIONS_CONFLICT
+            crate::lifecycle_rules::execution_reason::ExecutionReason::ActionsConflict.code()
         );
         assert_no_steps(&fixture, held).await;
     }
@@ -2259,7 +2258,7 @@ async fn a_season_delete_holds_after_another_rule_monitored_its_title() {
     assert_eq!(held.state, scryer_domain::LifecycleCandidateState::Blocked);
     assert_eq!(
         held.state_reason,
-        crate::lifecycle_rules::execution_reason::MONITORING_CONFLICT
+        crate::lifecycle_rules::execution_reason::ExecutionReason::MonitoringConflict.code()
     );
     assert_no_steps(&fixture, held).await;
     assert!(path.exists(), "the season's file stays on disk");
@@ -2309,7 +2308,7 @@ async fn a_title_unmonitor_holds_after_another_rule_monitored_one_of_its_episode
     );
     assert_eq!(
         candidates[0].state_reason,
-        crate::lifecycle_rules::execution_reason::MONITORING_CONFLICT
+        crate::lifecycle_rules::execution_reason::ExecutionReason::MonitoringConflict.code()
     );
     assert!(
         fixture

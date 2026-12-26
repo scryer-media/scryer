@@ -61,13 +61,13 @@ impl AppUseCase {
             .collect();
         if ids.is_empty() {
             return Err(AppError::validation_refused(
-                refusal::ArrCompatRefusal::FileIdsRequired.code(),
+                refusal::ArrCompatRefusal::FileIdsRequired,
                 format!("{ids_field} must name at least one id"),
             ));
         }
         if ids.len() > ARR_FILE_DELETE_MAX_IDS {
             return Err(AppError::validation_refused(
-                refusal::ArrCompatRefusal::FileTooManyIds.code(),
+                refusal::ArrCompatRefusal::FileTooManyIds,
                 format!("{ids_field} may name at most {ARR_FILE_DELETE_MAX_IDS} ids"),
             ));
         }

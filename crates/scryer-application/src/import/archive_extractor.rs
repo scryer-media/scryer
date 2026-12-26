@@ -7147,7 +7147,7 @@ mod tests {
         assert_matches!(
             archive_workspace_is_readable(&root).unwrap_err(),
             AppError::RepositoryFailed { reason, .. }
-                if reason == crate::error_reasons::import::IO_FAILED
+                if reason == crate::ImportReason::IoFailed.code()
         );
         assert_matches!(
             download_workspace_presence(&root, "test-import").await,

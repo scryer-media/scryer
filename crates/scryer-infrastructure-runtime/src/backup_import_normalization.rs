@@ -98,7 +98,7 @@ fn normalize_import_object_with(
     for column in columns {
         if !column.nullable && !column.has_default && !object.contains_key(&column.name) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::DATASTORE_BACKUP_REQUIRED_COLUMN_MISSING,
+                crate::error_reasons::BackupReason::RequiredColumnMissing,
                 format!(
                     "backup row for {table}:{line_number} is missing required column `{}` for the current schema",
                     column.name
@@ -158,7 +158,7 @@ fn normalize_domain_event_import_object(
     let payload = legacy_json_value(payload, "domain_events.payload_json")?;
     let encoded = encoder.encode(&payload).map_err(|error| {
         AppError::validation_refused(
-            crate::error_reasons::DATASTORE_RESTORED_EVENT_INVALID,
+            crate::error_reasons::RestoreReason::EventInvalid,
             format!("failed to encode restored domain event payload: {error}"),
         )
     })?;
@@ -222,7 +222,7 @@ fn normalize_release_decision_import_object(
         let explanation = legacy_json_value(explanation, "release_decisions.explanation_json")?;
         let compact = scryer_codec::json::to_string(&explanation).map_err(|error| {
             AppError::validation_refused(
-                crate::error_reasons::DATASTORE_RESTORED_EXPLANATION_COMPACTION_FAILED,
+                crate::error_reasons::RestoreReason::ExplanationCompactionFailed,
                 format!("failed to compact restored release explanation: {error}"),
             )
         })?;
@@ -230,13 +230,13 @@ fn normalize_release_decision_import_object(
             .encode(Some(&compact))
             .map_err(|error| {
                 AppError::validation_refused(
-                    crate::error_reasons::DATASTORE_RESTORED_EXPLANATION_INVALID,
+                    crate::error_reasons::RestoreReason::ExplanationInvalid,
                     format!("failed to encode restored release explanation: {error}"),
                 )
             })?
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::DATASTORE_RESTORED_EXPLANATION_NULL,
+                    crate::error_reasons::RestoreReason::ExplanationNull,
                     "present restored release explanation encoded as null".to_string(),
                 )
             })
@@ -261,7 +261,7 @@ fn legacy_json_value(value: JsonValue, field: &str) -> AppResult<JsonValue> {
     match value {
         JsonValue::String(value) => scryer_codec::json::from_str(&value).map_err(|error| {
             AppError::validation_refused(
-                crate::error_reasons::DATASTORE_RESTORED_JSON_INVALID,
+                crate::error_reasons::RestoreReason::JsonInvalid,
                 format!("restored {field} is invalid JSON: {error}"),
             )
         }),
@@ -269,7 +269,7 @@ fn legacy_json_value(value: JsonValue, field: &str) -> AppResult<JsonValue> {
             Ok(value)
         }
         JsonValue::Null => Err(AppError::validation_refused(
-            crate::error_reasons::DATASTORE_RESTORED_REQUIRED_VALUE_NULL,
+            crate::error_reasons::RestoreReason::RequiredValueNull,
             format!("restored {field} is unexpectedly null"),
         )),
     }
@@ -323,7 +323,7 @@ fn normalize_column_value(
             return Ok(());
         }
         return Err(AppError::validation_refused(
-            crate::error_reasons::DATASTORE_BACKUP_TIMESTAMP_BLANK,
+            crate::error_reasons::BackupReason::TimestampBlank,
             format!(
                 "backup row for {table}:{line_number} contains a blank required timestamp column `{}`",
                 column.name
@@ -336,7 +336,7 @@ fn normalize_column_value(
             object.remove(&column.name);
         } else if !column.nullable {
             return Err(AppError::validation_refused(
-                crate::error_reasons::DATASTORE_BACKUP_REQUIRED_COLUMN_NULL,
+                crate::error_reasons::BackupReason::RequiredColumnNull,
                 format!(
                     "backup row for {table}:{line_number} contains null for required column `{}`",
                     column.name
@@ -619,7 +619,7 @@ impl RestoreRowReader {
             .map_err(|error| {
                 let error = error.words();
                 AppError::validation_refused(
-                    crate::error_reasons::DATASTORE_BACKUP_TABLE_MISSING,
+                    crate::error_reasons::BackupReason::TableMissing,
                     format!("backup table payload missing for {table}: {error}"),
                 )
             })?
@@ -675,7 +675,7 @@ impl RestoreRowReaderState {
             let row = (|| {
                 let line = line.map_err(|error| {
                     AppError::validation_refused(
-                        crate::error_reasons::DATASTORE_BACKUP_ROW_UNREADABLE,
+                        crate::error_reasons::BackupReason::RowUnreadable,
                         format!("failed to read backup row {table}:{line_number}: {error}"),
                     )
                 })?;
@@ -684,13 +684,13 @@ impl RestoreRowReaderState {
                 }
                 let value: JsonValue = scryer_codec::json::from_str(&line).map_err(|error| {
                     AppError::validation_refused(
-                        crate::error_reasons::DATASTORE_BACKUP_ROW_INVALID,
+                        crate::error_reasons::BackupReason::RowInvalid,
                         format!("invalid backup row for {table}:{line_number}: {error}"),
                     )
                 })?;
                 let JsonValue::Object(mut object) = value else {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::DATASTORE_BACKUP_ROW_NOT_OBJECT,
+                        crate::error_reasons::BackupReason::RowNotObject,
                         format!("backup row for {table}:{line_number} is not an object"),
                     ));
                 };
