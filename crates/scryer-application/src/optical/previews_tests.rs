@@ -750,7 +750,9 @@ mod made {
             .unwrap();
         let job = harness.link.started.lock().unwrap()[0].1.job_id.clone();
         let mut end = pass_end(TranscodePassOutcome::Failed);
-        end.guard = Some(scryer_transcode_command::codes::FFMPEG_BUILD.into());
+        end.guard = Some(crate::transcoding::jobs::TranscodePassGuard::of(
+            scryer_transcode_command::codes::FFMPEG_BUILD.to_string(),
+        ));
         harness
             .app
             .optical_preview_pass_ended(WORKER, &job, &end)

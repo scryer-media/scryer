@@ -3800,12 +3800,12 @@ async fn series_title_scan_isolates_one_files_analysis_failure_from_the_rest_of_
         .iter()
         .find(|file| file.file_path == failing_path.to_string_lossy())
         .expect("failed file is catalogued");
-    assert_eq!(failed.scan_status, "failed");
+    assert_eq!(failed.scan_status, crate::MediaFileScanStatus::ScanFailed);
     let healthy = files
         .iter()
         .find(|file| file.file_path == healthy_path.to_string_lossy())
         .expect("healthy file is catalogued");
-    assert_ne!(healthy.scan_status, "failed");
+    assert_ne!(healthy.scan_status, crate::MediaFileScanStatus::ScanFailed);
 }
 
 #[tokio::test]
@@ -14282,7 +14282,7 @@ impl EpisodeRelinkFixture {
             &std::fs::metadata(&self.episode_path).expect("stat episode file"),
         )
         .expect("episode file signature");
-        assert_eq!(row.scan_status, "scanned");
+        assert_eq!(row.scan_status, crate::MediaFileScanStatus::Scanned);
         assert_eq!(row.size_bytes, 256);
         assert_eq!(row.source_signature_scheme, Some(signature.scheme));
         assert_eq!(row.source_signature_value, Some(signature.value));
@@ -16372,7 +16372,7 @@ async fn an_encode_is_ranked_by_the_file_it_was_made_from() {
             file_path: "/data/Movies/Quill Harbor (2024)/Quill Harbor (2024).mkv".into(),
             size_bytes,
             role: crate::MediaFileRole::Primary,
-            scan_status: "scanned".into(),
+            scan_status: crate::MediaFileScanStatus::Scanned,
             created_at: "2026-01-01T00:00:00Z".into(),
             scene_name: Some(release.to_string()),
             quality_label: parsed.quality.clone(),
@@ -16477,7 +16477,7 @@ async fn a_scan_ranks_an_added_profiles_files_as_their_import_judged_them() {
         file_path: "/data/Movies/Quill Harbor (2024)/Quill Harbor (2024).mkv".into(),
         size_bytes: 20_000_000_000,
         role: crate::MediaFileRole::Primary,
-        scan_status: "imported".into(),
+        scan_status: crate::MediaFileScanStatus::Imported,
         created_at: "2026-01-01T00:00:00Z".into(),
         scene_name: Some(release.to_string()),
         quality_label: parsed.quality.clone(),

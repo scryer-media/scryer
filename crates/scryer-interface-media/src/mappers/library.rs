@@ -785,7 +785,7 @@ pub fn from_job_run(run: JobRun) -> JobRunPayload {
             position: slot
                 .position
                 .map(|position| i32::try_from(position).unwrap_or(i32::MAX)),
-            waiting_for: slot.waiting_for,
+            waiting_for: slot.waiting_for.code().to_string(),
             reason_facts: slot.reason_facts.into_iter().map(Into::into).collect(),
         }),
         source_read: run
@@ -1201,7 +1201,7 @@ pub fn from_title_media_file(file: scryer_application::TitleMediaFile) -> TitleM
         size_bytes: Long::from(file.size_bytes),
         role: file.role.as_str().to_string(),
         quality_label: file.quality_label,
-        scan_status: file.scan_status,
+        scan_status: file.scan_status.code().to_string(),
         created_at: parse_required_datetime(&file.created_at, "title media file created_at"),
         video_codec: file.video_codec.map(|codec| codec.to_string()),
         video_width: file.video_width,

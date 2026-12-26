@@ -133,6 +133,20 @@ const INSERT_IF_NONE_OPEN: &str = "INSERT INTO transcode_jobs (
                        {}, {}, {}, {})
              ON CONFLICT DO NOTHING";
 
+/// [`INSERT_IF_NONE_OPEN`] for many jobs, its `VALUES` list left to the
+/// batch helper: each statement returns the ids it stored.
+const INSERT_MANY_PREFIX: &str = "INSERT INTO transcode_jobs (
+                 id, media_file_id, import_id, disc_title_id, optical_import_id, queued_at, title_id, episode_id, profile_id,
+                 profile_revision, executor, state, worker_id, run, failed_runs,
+                 confirmed_segments, plan_json, ledger_json, disc_json, optical_json, source_path, source_size,
+                 output_path, output_size, output_blake3, reason, reason_facts_json, detail,
+                 failure_pass_end, failure_exit_code, job_run_id, queued_by, started_at,
+                 updated_at, finished_at, placement_settle, original_choice, started_by, started_by_ref_id, facet
+             )";
+
+/// The binds of one job in [`INSERT_MANY_PREFIX`].
+const INSERT_WIDTH: usize = 40;
+
 /// The arguments of [`INSERT_IF_NONE_OPEN`] for a job. The original-file
 /// choice, what queued the job and its title's facet are written once, here.
 fn insert_args(job: &TranscodeJob) -> AppResult<Vec<SqlArg>> {
@@ -163,6 +177,38 @@ const UPDATE_TEMPLATE: &str = "UPDATE transcode_jobs SET
      output_size = {}, output_blake3 = {}, reason = {}, reason_facts_json = {}, detail = {},
      failure_pass_end = {}, failure_exit_code = {}, job_run_id = {}, queued_by = {}, started_at = {}, updated_at = {}, finished_at = {}, placement_settle = {}
      WHERE id = {}";
+
+/// [`UPDATE_TEMPLATE`] for many jobs: the jobs' columns, as [`mutable_args`]
+/// and the id bind them, are a `VALUES` list the batch helper places between
+/// this prefix and [`UPDATE_MANY_SUFFIX`]. Each statement returns the ids it
+/// changed.
+const UPDATE_MANY_PREFIX: &str = "WITH v (
+     title_id, episode_id, profile_id, profile_revision, executor,
+     state, worker_id, run, failed_runs, confirmed_segments,
+     plan_json, ledger_json, disc_json, optical_json, source_path, source_size, output_path,
+     output_size, output_blake3, reason, reason_facts_json, detail,
+     failure_pass_end, failure_exit_code, job_run_id, queued_by, started_at, updated_at, finished_at, placement_settle,
+     id
+   ) AS (";
+
+const UPDATE_MANY_SUFFIX: &str = ") UPDATE transcode_jobs SET
+     title_id = v.title_id, episode_id = v.episode_id, profile_id = v.profile_id,
+     profile_revision = v.profile_revision, executor = v.executor, state = v.state,
+     worker_id = v.worker_id, run = v.run, failed_runs = v.failed_runs,
+     confirmed_segments = v.confirmed_segments, plan_json = v.plan_json,
+     ledger_json = v.ledger_json, disc_json = v.disc_json, optical_json = v.optical_json,
+     source_path = v.source_path,
+     source_size = v.source_size, output_path = v.output_path, output_size = v.output_size,
+     output_blake3 = v.output_blake3, reason = v.reason, reason_facts_json = v.reason_facts_json,
+     detail = v.detail, failure_pass_end = v.failure_pass_end,
+     failure_exit_code = v.failure_exit_code, job_run_id = v.job_run_id,
+     queued_by = v.queued_by, started_at = v.started_at, updated_at = v.updated_at,
+     finished_at = v.finished_at, placement_settle = v.placement_settle
+   FROM v WHERE transcode_jobs.id = v.id
+   RETURNING transcode_jobs.id";
+
+/// The binds of one job in [`UPDATE_MANY_PREFIX`]: its columns and its id.
+const UPDATE_WIDTH: usize = 31;
 
 /// [`UPDATE_TEMPLATE`] for a run that starts: the run's record is written
 /// with the job, and what an earlier run kept beside its record is dropped.
@@ -199,19 +245,31 @@ impl TranscodeJobRepository for TranscodeJobStore {
         }
         let args: Vec<Vec<SqlArg>> = jobs.iter().map(insert_args).collect::<AppResult<_>>()?;
         let args = std::sync::Arc::new(args);
-        SqlRuntime::run_in_transaction(&self.datastore, "insert_transcode_jobs", move |tx| {
-            let args = std::sync::Arc::clone(&args);
-            Box::pin(async move {
-                let mut stored = Vec::with_capacity(args.len());
-                for job_args in args.iter() {
-                    let rows =
-                        SqlRuntime::execute(SqlExec::Tx(tx), INSERT_IF_NONE_OPEN, job_args).await?;
-                    stored.push(rows > 0);
-                }
-                Ok(stored)
+        // Rows in one statement are stored in order, as one statement each
+        // would be: a job is refused when an earlier one, stored or in the
+        // same batch, holds its media file or import open.
+        let stored_ids =
+            SqlRuntime::run_in_transaction(&self.datastore, "insert_transcode_jobs", move |tx| {
+                let args = std::sync::Arc::clone(&args);
+                Box::pin(async move {
+                    let rows = SqlRuntime::fetch_batch_values(
+                        tx,
+                        INSERT_MANY_PREFIX,
+                        INSERT_WIDTH,
+                        args.as_ref().clone(),
+                        "ON CONFLICT DO NOTHING RETURNING id",
+                    )
+                    .await?;
+                    rows.iter()
+                        .map(|row| row.text("id"))
+                        .collect::<AppResult<std::collections::HashSet<String>>>()
+                })
             })
-        })
-        .await
+            .await?;
+        Ok(jobs
+            .iter()
+            .map(|job| stored_ids.contains(&job.id))
+            .collect())
     }
 
     async fn update(
@@ -242,26 +300,49 @@ impl TranscodeJobRepository for TranscodeJobStore {
         if jobs.is_empty() {
             return Ok(());
         }
-        let rows: Vec<(String, Vec<SqlArg>)> = jobs
+        // A job named twice is written once, as its last version, as one
+        // statement each in order would leave it.
+        let mut last: std::collections::HashMap<&str, &TranscodeJob> =
+            std::collections::HashMap::with_capacity(jobs.len());
+        let mut order = Vec::with_capacity(jobs.len());
+        for job in jobs {
+            if last.insert(job.id.as_str(), job).is_none() {
+                order.push(job.id.as_str());
+            }
+        }
+        let ids: Vec<String> = order.iter().map(|id| (*id).to_string()).collect();
+        let rows: Vec<Vec<SqlArg>> = order
             .iter()
+            .filter_map(|id| last.get(id))
             .map(|job| {
                 let mut args = mutable_args(job)?;
                 args.push(SqlArg::Text(job.id.clone()));
-                Ok((job.id.clone(), args))
+                Ok(args)
             })
             .collect::<AppResult<_>>()?;
         let rows = std::sync::Arc::new(rows);
+        let ids = std::sync::Arc::new(ids);
         SqlRuntime::run_in_transaction(&self.datastore, "update_transcode_jobs", move |tx| {
             let rows = std::sync::Arc::clone(&rows);
+            let ids = std::sync::Arc::clone(&ids);
             Box::pin(async move {
-                // One row's columns per statement, so no statement nears the
-                // bind limit however many jobs there are.
-                for (id, args) in rows.iter() {
-                    if SqlRuntime::execute(SqlExec::Tx(tx), UPDATE_TEMPLATE, args).await? == 0 {
-                        return Err(not_found(id));
-                    }
+                // Chunked under the bind limit; a job with no row fails the
+                // whole write, which the transaction then undoes.
+                let changed = SqlRuntime::fetch_batch_values(
+                    tx,
+                    UPDATE_MANY_PREFIX,
+                    UPDATE_WIDTH,
+                    rows.as_ref().clone(),
+                    UPDATE_MANY_SUFFIX,
+                )
+                .await?
+                .iter()
+                .map(|row| row.text("id"))
+                .collect::<AppResult<std::collections::HashSet<String>>>()?;
+                match ids.iter().find(|id| !changed.contains(*id)) {
+                    Some(missing) => Err(not_found(missing)),
+                    None => Ok(()),
                 }
-                Ok(())
             })
         })
         .await

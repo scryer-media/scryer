@@ -1115,7 +1115,7 @@ pub(super) async fn finalize_movie_scan_file(
         should_refresh_source_signature: existing.size_bytes != snapshot.size_bytes
             || existing.source_signature_scheme != desired_source_signature_scheme.clone()
             || existing.source_signature_value != desired_source_signature_value.clone()
-            || existing.scan_status != "scanned",
+            || existing.scan_status != crate::MediaFileScanStatus::Scanned,
         should_invalidate_full_hashes: title_media_file_quick_proof_changed(existing, &snapshot),
     });
     let arr_file = arr_match.and_then(|arr_match| {

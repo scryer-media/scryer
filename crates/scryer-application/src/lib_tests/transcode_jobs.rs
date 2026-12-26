@@ -31,8 +31,8 @@ use crate::transcoding::jobs::plan::PlannedEncoder;
 use crate::transcoding::jobs::{
     InMemoryTranscodeJobRepository, MAX_RUNS, TranscodeJob, TranscodeJobFailure,
     TranscodeJobFilter, TranscodeJobQuery, TranscodeJobRepository, TranscodeJobState,
-    TranscodePassEnd, TranscodePassOutcome, TranscodePiece, TranscodeRunAnswer, TranscodeStart,
-    refusal,
+    TranscodePassEnd, TranscodePassGuard, TranscodePassOutcome, TranscodePiece, TranscodeRunAnswer,
+    TranscodeStart, refusal,
 };
 use crate::transcoding::workers::capabilities::{
     WorkerFfmpegCapabilities, WorkerVideoEncoderDetail,
@@ -761,7 +761,7 @@ impl Fixture {
         if let Some(run) = self.run(job).await {
             let slot = run.activity.queue?;
             assert_eq!(slot.position, None, "a run keeps no place in line");
-            return Some(slot.waiting_for);
+            return Some(slot.waiting_for.code().to_owned());
         }
         self.waiting(job)
             .await
@@ -2046,7 +2046,7 @@ async fn runs_lost_again_and_again_wait_longer_and_then_fail_the_job() {
         .expect("the run waits");
     assert_eq!(
         slot.waiting_for,
-        refusal::JobReason::WaitingAfterLostRun.code()
+        refusal::JobReason::WaitingAfterLostRun.into()
     );
     assert_eq!(slot.reason_facts, waiting.reason_facts);
 
@@ -2487,7 +2487,7 @@ async fn a_worker_that_cannot_convert_a_subtitle_hands_the_job_on_and_the_last_o
     let job = f.queue(&f.media_file("file-a").await, &profile).await;
     let refused = |end_code: &str| {
         let mut end = pass_end(TranscodePassOutcome::Refused, end_code);
-        end.guard = Some(scryer_transcode_command::codes::SUBTITLE.to_string());
+        end.guard = Some(TranscodePassGuard::Subtitle);
         end.guard_stream = Some(3);
         end
     };
@@ -2772,7 +2772,7 @@ async fn a_refused_pass_fails_the_job_with_the_workers_guard() {
     f.pass().await;
     let end = TranscodePassEnd {
         ran: None,
-        guard: Some("SYNTHETIC_GUARD".to_string()),
+        guard: Some(TranscodePassGuard::Other("SYNTHETIC_GUARD".to_string())),
         ..pass_end(TranscodePassOutcome::Refused, "PASS_REFUSED")
     };
     f.app
@@ -5350,6 +5350,48 @@ async fn a_file_of_a_facet_turned_off_is_not_queued_by_hand() {
     let movie = faceted_file(&f, "synthetic-movie", MediaFacet::Movie).await;
     let job = f.queue(&movie, &profile).await;
     assert_eq!(job.facet, Some(MediaFacet::Movie));
+}
+
+/// A comparison of a file of a facet turned off for the instance is refused
+/// with the facet's reason before any machine is held.
+#[tokio::test]
+async fn a_comparison_of_a_file_of_a_facet_turned_off_is_refused() {
+    let f = fixture();
+    let file = faceted_file(&f, "synthetic-anime", MediaFacet::Anime).await;
+    super::facet_disabled_jobs::set_disabled_facets(&f.app, &[MediaFacet::Anime]).await;
+
+    let refused = f
+        .app
+        .start_transcode_comparison(
+            &f.admin,
+            crate::transcoding::compare::ComparisonRequest {
+                media_file_id: file,
+                profile: TranscodeProfileDraft {
+                    name: "Synthetic".to_string(),
+                    kind: crate::transcode_profiles::TranscodeProfileKind::Encode,
+                    level: Some(crate::transcode_profiles::TranscodeLevel::Intermediate),
+                    video: Some(simple_video()),
+                    audio: Some(simple_audio()),
+                    expert: None,
+                },
+                start_seconds: 0.0,
+                machine: crate::transcode_profiles::arguments_test::TestMachine::ScryerFfmpeg,
+            },
+        )
+        .await
+        .expect_err("refused");
+    assert_eq!(
+        refused.validation_reason(),
+        Some(crate::error_reasons::settings::FACET_DISABLED)
+    );
+    assert!(
+        f.app
+            .transcode_comparison(&f.admin)
+            .await
+            .expect("read")
+            .is_none(),
+        "no comparison was started"
+    );
 }
 
 /// A rule's batch refuses only the files of a facet turned off, with the
@@ -9001,7 +9043,7 @@ impl DiscFixture {
             result.disc_copy_end,
             Some(scryer_domain::DiscCopyEnd {
                 job_id: self.job.id.clone(),
-                state: state.to_string(),
+                state: scryer_domain::DiscCopyEndState::from(state.to_string()),
                 reason_code: reason.map(str::to_string),
             })
         );
@@ -9131,7 +9173,7 @@ async fn an_import_settled_before_its_jobs_end_was_stored_follows_the_job_after_
             disc_title_id: "00800".to_string(),
             end: scryer_domain::DiscCopyEnd {
                 job_id: d.job.id.clone(),
-                state: "cancelled".to_string(),
+                state: scryer_domain::DiscCopyEndState::Cancelled,
                 reason_code: None,
             },
         }],
@@ -9661,14 +9703,13 @@ async fn started_jobs_show_why_they_wait_on_a_disabled_instance_and_can_be_cance
         stored_runs,
         "nor any run"
     );
-    let off =
-        crate::transcoding::availability::refusal::AvailabilityReason::DisabledByEnvironment.code();
+    let off = crate::transcoding::availability::refusal::AvailabilityReason::DisabledByEnvironment;
     let tracker = &app.runtime.jobs.job_run_tracker;
     let shown = tracker.active_run(&runs[0]).await.expect("shown");
     assert_eq!(shown.status, JobRunStatus::Queued);
     assert_eq!(
         shown.activity.queue.expect("waits").waiting_for,
-        off,
+        off.into(),
         "the run says why it waits"
     );
     let paused = tracker.active_run(&runs[1]).await.expect("shown");
@@ -9685,7 +9726,7 @@ async fn started_jobs_show_why_they_wait_on_a_disabled_instance_and_can_be_cance
             .expect("listed")
             .waiting_for
             .map(|reason| reason.code()),
-        Some(off)
+        Some(off.code())
     );
 
     // Resuming is refused; cancelling works, for a paused run too.

@@ -86,12 +86,6 @@ pub enum TranscodeWaitingFor {
 }
 
 impl TranscodeWaitingFor {
-    /// What a waiting job's code names; [`Self::Unknown`] for a code this
-    /// build does not know.
-    pub fn from_code(code: &str) -> Self {
-        TranscodeReason::parse(code).map_or(Self::Unknown, Self::of)
-    }
-
     /// What a waiting job's reason names.
     pub fn of(reason: TranscodeReason) -> Self {
         match reason {
@@ -265,7 +259,7 @@ impl QueueState {
                             .activity
                             .queue
                             .as_ref()
-                            .map(|slot| TranscodeWaitingFor::from_code(&slot.waiting_for)),
+                            .map(|slot| TranscodeWaitingFor::of(slot.waiting_for)),
                         None => waiting_for.get(id).copied().map(TranscodeWaitingFor::of),
                     };
                     let Some(waits) = waits else { continue };

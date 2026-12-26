@@ -304,45 +304,33 @@ impl SqlRuntime {
         rows: Vec<Vec<SqlArg>>,
         suffix: &str,
     ) -> AppResult<u64> {
-        if row_width == 0 {
-            return Err(AppError::Repository(
-                "execute_batch_insert requires row_width >= 1, received 0".to_string(),
-            ));
-        }
-
-        // Validate every row up front: nothing touches `tx` until all rows are
-        // known good, so a ragged row can never leave a partial batch behind.
-        for (index, row) in rows.iter().enumerate() {
-            if row.len() != row_width {
-                return Err(AppError::Repository(format!(
-                    "execute_batch_insert row {index} has {} bind(s), expected row_width {row_width}",
-                    row.len()
-                )));
-            }
-        }
-
-        if rows.is_empty() {
-            return Ok(0);
-        }
-
-        let rows_per_chunk = batch_rows_per_chunk(row_width);
         let mut total: u64 = 0;
-        let mut row_iter = rows.into_iter();
-        loop {
-            // Move (never clone) each chunk's binds into one flat argument Vec.
-            let mut args: Vec<SqlArg> = Vec::with_capacity(rows_per_chunk * row_width);
-            let mut chunk_rows = 0usize;
-            for row in row_iter.by_ref().take(rows_per_chunk) {
-                args.extend(row);
-                chunk_rows += 1;
-            }
-            if chunk_rows == 0 {
-                break;
-            }
+        for (chunk_rows, args) in batch_chunks("execute_batch_insert", row_width, rows)? {
             let sql = build_batch_insert_sql(insert_prefix, row_width, chunk_rows, suffix);
             total = total.saturating_add(tx.execute(&sql, &args).await?);
         }
         Ok(total)
+    }
+
+    /// [`Self::execute_batch_insert`]'s chunking for a statement that
+    /// returns rows (a `RETURNING` suffix): every chunk's rows, in chunk
+    /// order. The `VALUES` list goes between `prefix` and `suffix`, so it
+    /// may also feed a common table expression,
+    /// `WITH v(..) AS (` .. `) UPDATE .. FROM v ..`. The same validation and
+    /// atomicity hold: the caller's transaction covers every chunk.
+    pub async fn fetch_batch_values(
+        tx: &mut SqlTx<'_>,
+        prefix: &str,
+        row_width: usize,
+        rows: Vec<Vec<SqlArg>>,
+        suffix: &str,
+    ) -> AppResult<Vec<SqlRow>> {
+        let mut found = Vec::new();
+        for (chunk_rows, args) in batch_chunks("fetch_batch_values", row_width, rows)? {
+            let sql = build_batch_insert_sql(prefix, row_width, chunk_rows, suffix);
+            found.extend(Self::fetch_all(SqlExec::Tx(&mut *tx), &sql, &args).await?);
+        }
+        Ok(found)
     }
 
     pub async fn fetch_optional(
@@ -806,6 +794,47 @@ const BATCH_INSERT_MAX_BINDS: usize = 999;
 /// belt-and-braces guard against a future zero slipping past that contract.
 fn batch_rows_per_chunk(row_width: usize) -> usize {
     (BATCH_INSERT_MAX_BINDS / row_width.max(1)).max(1)
+}
+
+/// `rows` as statement chunks, `(rows in the chunk, their binds in one flat
+/// list)`. Every row is validated before any chunk is built, so a ragged row
+/// never leaves a partial batch behind; `row_width == 0` is refused. Empty
+/// `rows` makes no chunk.
+fn batch_chunks(
+    what: &str,
+    row_width: usize,
+    rows: Vec<Vec<SqlArg>>,
+) -> AppResult<Vec<(usize, Vec<SqlArg>)>> {
+    if row_width == 0 {
+        return Err(AppError::Repository(format!(
+            "{what} requires row_width >= 1, received 0"
+        )));
+    }
+    for (index, row) in rows.iter().enumerate() {
+        if row.len() != row_width {
+            return Err(AppError::Repository(format!(
+                "{what} row {index} has {} bind(s), expected row_width {row_width}",
+                row.len()
+            )));
+        }
+    }
+    let rows_per_chunk = batch_rows_per_chunk(row_width);
+    let mut chunks = Vec::with_capacity(rows.len().div_ceil(rows_per_chunk));
+    let mut row_iter = rows.into_iter();
+    loop {
+        // Move (never clone) each chunk's binds into one flat argument Vec.
+        let mut args: Vec<SqlArg> = Vec::with_capacity(rows_per_chunk * row_width);
+        let mut chunk_rows = 0usize;
+        for row in row_iter.by_ref().take(rows_per_chunk) {
+            args.extend(row);
+            chunk_rows += 1;
+        }
+        if chunk_rows == 0 {
+            break;
+        }
+        chunks.push((chunk_rows, args));
+    }
+    Ok(chunks)
 }
 
 /// Builds the `{insert_prefix} VALUES ({}, ..), ({}, ..) {suffix}` template for

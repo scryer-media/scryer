@@ -1351,7 +1351,7 @@ fn test_media_file(path: &str) -> TitleMediaFile {
         source_signature_value: None,
         content_hashes: None,
         quality_label: Some("720p".to_string()),
-        scan_status: "scanned".to_string(),
+        scan_status: crate::MediaFileScanStatus::Scanned,
         created_at: "2026-04-11T00:00:00Z".to_string(),
         video_codec: Some(crate::release_parser::VideoCodec::H265),
         video_width: Some(3840),

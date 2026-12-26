@@ -2028,3 +2028,27 @@ fn stored_scan_events_read_and_write_the_same_json() {
             .is_err()
     );
 }
+
+#[test]
+fn a_disc_copy_end_keeps_its_stored_state() {
+    for (state, code) in [
+        (DiscCopyEndState::Failed, "failed"),
+        (DiscCopyEndState::Refused, "refused"),
+        (DiscCopyEndState::Cancelled, "cancelled"),
+    ] {
+        let end = DiscCopyEnd {
+            job_id: "job".into(),
+            state: state.clone(),
+            reason_code: None,
+        };
+        let json = serde_json::to_string(&end).expect("serializes");
+        assert_eq!(json, format!(r#"{{"job_id":"job","state":"{code}"}}"#));
+        let read: DiscCopyEnd = serde_json::from_str(&json).expect("reads");
+        assert_eq!(read.state, state);
+        assert_eq!(state.code(), code);
+    }
+    let stored = r#"{"job_id":"job","state":"placed","reason_code":"X"}"#;
+    let read: DiscCopyEnd = serde_json::from_str(stored).expect("an unnamed state reads");
+    assert_eq!(read.state, DiscCopyEndState::Other("placed".into()));
+    assert_eq!(serde_json::to_string(&read).expect("serializes"), stored);
+}

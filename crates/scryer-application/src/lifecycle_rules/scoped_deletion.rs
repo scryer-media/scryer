@@ -878,7 +878,7 @@ impl AppUseCase {
                 self.save_scoped_deletion_checkpoint(run, &mut checkpoint)
                     .await?;
                 return Ok(ActionResult::Held {
-                    reason: execution_reason::STORAGE_DELETION_IN_PROGRESS,
+                    reason: super::action_execution::execution_reason::ExecutionReason::StorageDeletionInProgress,
                     detail: serde_json::to_value(checkpoint)
                         .map_err(|error| AppError::Repository(error.to_string()))?,
                 });
@@ -897,7 +897,7 @@ impl AppUseCase {
                     self.save_scoped_deletion_checkpoint(run, &mut checkpoint)
                         .await?;
                     return Ok(ActionResult::Held {
-                        reason: execution_reason::STORAGE_DELETION_IN_PROGRESS,
+                        reason: super::action_execution::execution_reason::ExecutionReason::StorageDeletionInProgress,
                         detail: serde_json::to_value(checkpoint)
                             .map_err(|error| AppError::Repository(error.to_string()))?,
                     });
@@ -1058,7 +1058,7 @@ impl AppUseCase {
                         });
                     }
                     SafetyDecision::Hold(reason) => {
-                        checkpoint.files[index].record_reason(reason);
+                        checkpoint.files[index].record_reason(reason.code());
                         self.save_scoped_deletion_checkpoint(run, &mut checkpoint)
                             .await?;
                         return Ok(ActionResult::Held {

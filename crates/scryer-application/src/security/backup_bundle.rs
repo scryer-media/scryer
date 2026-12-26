@@ -1846,11 +1846,21 @@ pub struct BackupHydrationDerivedTable {
 /// URLs, and more-like-this recommendations (with their cards) refresh
 /// whenever a title has none. A new reset table that only hydration writes
 /// belongs here.
-pub const BACKUP_RESTORE_HYDRATION_DERIVED_TABLES: &[BackupHydrationDerivedTable] =
-    &[BackupHydrationDerivedTable {
+pub const BACKUP_RESTORE_HYDRATION_DERIVED_TABLES: &[BackupHydrationDerivedTable] = &[
+    BackupHydrationDerivedTable {
         table: "title_anime_numbering_bridges",
         facets: &[scryer_domain::MediaFacet::Anime],
-    }];
+    },
+    // The artwork picker reads only the stored catalog.
+    BackupHydrationDerivedTable {
+        table: "title_artworks",
+        facets: &[
+            scryer_domain::MediaFacet::Movie,
+            scryer_domain::MediaFacet::Series,
+            scryer_domain::MediaFacet::Anime,
+        ],
+    },
+];
 
 /// Whether a restore drops state for titles of `facet` that only hydration
 /// can rebuild.

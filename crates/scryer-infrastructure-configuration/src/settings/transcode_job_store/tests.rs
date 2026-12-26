@@ -182,6 +182,89 @@ async fn a_rule_started_job_keeps_its_original_choice_and_rule() {
     assert!(open.is_empty());
 }
 
+/// Many jobs are stored in statements of many rows, across statements, and
+/// each job's answer is its own: a job whose media file already holds an
+/// open job, stored or earlier in the same batch, is refused.
+#[tokio::test]
+async fn many_jobs_are_stored_together_with_an_answer_each() {
+    let (store, pool) = store().await;
+    assert!(
+        store
+            .insert_if_none_open(&job("job-held", "file-held", 0))
+            .await
+            .unwrap()
+    );
+    let mut jobs: Vec<TranscodeJob> = (0..70)
+        .map(|index| job(&format!("job-{index:02}"), &format!("file-{index:02}"), 1))
+        .collect();
+    // Already holding an open job, and twice in the batch.
+    jobs.insert(5, job("job-again", "file-held", 2));
+    jobs.insert(40, job("job-twin", "file-03", 2));
+    let stored = store.insert_many_if_none_open(&jobs).await.unwrap();
+    for (job, stored) in jobs.iter().zip(&stored) {
+        let expected = !matches!(job.id.as_str(), "job-again" | "job-twin");
+        assert_eq!(*stored, expected, "{}", job.id);
+    }
+    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM transcode_jobs")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(count, 71);
+    assert_eq!(
+        store.get("job-69").await.unwrap().unwrap().title_id,
+        "title-synthetic"
+    );
+}
+
+/// Many jobs are changed in statements of many rows, across statements; a
+/// job with no row fails the whole write and changes nothing.
+#[tokio::test]
+async fn many_jobs_are_changed_together_or_not_at_all() {
+    let (store, _pool) = store().await;
+    let jobs: Vec<TranscodeJob> = (0..70)
+        .map(|index| job(&format!("job-{index:02}"), &format!("file-{index:02}"), 1))
+        .collect();
+    assert!(
+        store
+            .insert_many_if_none_open(&jobs)
+            .await
+            .unwrap()
+            .iter()
+            .all(|stored| *stored)
+    );
+    let changed: Vec<TranscodeJob> = jobs
+        .iter()
+        .map(|job| {
+            let mut job = job.clone();
+            job.state = TranscodeJobState::Running;
+            job.worker_id = Some("worker-synthetic".to_string());
+            job.run = 3;
+            job
+        })
+        .collect();
+    let mut with_missing = changed.clone();
+    with_missing.insert(50, job("job-missing", "file-missing", 1));
+    assert!(store.update_many(&with_missing).await.is_err());
+    for job in &jobs {
+        let read = store.get(&job.id).await.unwrap().unwrap();
+        assert_eq!(read.state, TranscodeJobState::Queued, "{}", job.id);
+        assert_eq!(read.run, 0, "{}", job.id);
+    }
+
+    // A job named twice is left as its last version.
+    let mut twice = changed.clone();
+    let mut last = changed[7].clone();
+    last.run = 9;
+    twice.push(last);
+    store.update_many(&twice).await.unwrap();
+    for job in &changed {
+        let read = store.get(&job.id).await.unwrap().unwrap();
+        assert_eq!(read.state, TranscodeJobState::Running, "{}", job.id);
+        assert_eq!(read.worker_id.as_deref(), Some("worker-synthetic"));
+        assert_eq!(read.run, if job.id == "job-07" { 9 } else { 3 });
+    }
+}
+
 #[tokio::test]
 async fn a_media_file_holds_one_open_job_and_any_number_of_ended_ones() {
     let (store, _pool) = store().await;
@@ -277,6 +360,44 @@ async fn an_optical_read_reads_back_and_holds_one_open_job_per_import() {
             .await
             .unwrap()
     );
+}
+
+/// The writes of many jobs keep what only an optical read or a disc title's
+/// job carries.
+#[tokio::test]
+async fn optical_and_disc_title_jobs_written_together_read_back_as_written() {
+    let (store, _pool) = store().await;
+    let disc_title = |id: &str, title: &str| TranscodeJob {
+        subject: TranscodeSubject::DiscImport {
+            import_id: "import-synthetic".to_string(),
+            disc_title_id: title.to_string(),
+        },
+        ..job(id, "unused", 0)
+    };
+    let mut jobs = vec![
+        optical_job("read-a", "optical-1"),
+        disc_title("title-a", "00800"),
+        disc_title("title-b", "00801"),
+    ];
+    assert_eq!(
+        store.insert_many_if_none_open(&jobs).await.unwrap(),
+        [true, true, true]
+    );
+    for job in &jobs {
+        assert_eq!(store.get(&job.id).await.unwrap().as_ref(), Some(job));
+    }
+
+    for job in &mut jobs {
+        job.state = TranscodeJobState::Running;
+        job.run = 2;
+        if let Some(read) = &mut job.optical {
+            read.refused_runs = 3;
+        }
+    }
+    store.update_many(&jobs).await.unwrap();
+    for job in &jobs {
+        assert_eq!(store.get(&job.id).await.unwrap().as_ref(), Some(job));
+    }
 }
 
 #[tokio::test]

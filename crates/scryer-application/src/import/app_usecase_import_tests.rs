@@ -2221,7 +2221,7 @@ fn scoped_media_file(
             source_signature_value: None,
             content_hashes: None,
             quality_label: Some("1080p".to_string()),
-            scan_status: "scanned".to_string(),
+            scan_status: crate::MediaFileScanStatus::Scanned,
             created_at: chrono::Utc::now().to_rfc3339(),
             video_codec: None,
             video_width: None,

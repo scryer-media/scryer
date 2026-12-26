@@ -617,11 +617,11 @@ async fn a_bulk_switch_changes_an_added_quality_profile_for_many_titles_at_once(
         outcome.skipped,
         vec![
             crate::BulkQualityProfileSwitchSkip {
-                reason: reasons::NOT_ADDED_BY_LIBRARY,
+                reason: crate::error_reasons::profile_slots::ProfileSlotsReason::NotAddedByLibrary,
                 count: 1,
             },
             crate::BulkQualityProfileSwitchSkip {
-                reason: reasons::TITLE_NOT_FOUND,
+                reason: crate::error_reasons::profile_slots::ProfileSlotsReason::TitleNotFound,
                 count: 1,
             },
         ]
@@ -667,7 +667,7 @@ async fn a_bulk_switch_changes_an_added_quality_profile_for_many_titles_at_once(
     assert_eq!(
         outcome.skipped,
         vec![crate::BulkQualityProfileSwitchSkip {
-            reason: reasons::TITLE_CHOSE_OTHER_PROFILE,
+            reason: crate::error_reasons::profile_slots::ProfileSlotsReason::TitleChoseOtherProfile,
             count: 1,
         }]
     );
@@ -845,6 +845,75 @@ async fn file_notifications_name_the_added_quality_profile_they_belong_to() {
     );
 }
 
+/// A key switched off may save the quality profile another key uses: a bulk
+/// switch-off of that profile turns off the key that is on, not the saved
+/// choice of the key already off.
+#[tokio::test]
+async fn a_bulk_switch_off_turns_off_the_key_that_is_on() {
+    let (app, user, slots) = profile_slot_app().await;
+    let title = app
+        .add_title(
+            &user,
+            NewTitle {
+                name: "Quiet Harbor".into(),
+                facet: MediaFacet::Movie,
+                monitored: true,
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create title");
+    slots.place_title(&title.id, &title.library_id);
+    let off_key = app
+        .set_library_profile_slot(&user, &title.library_id, slot_input(None, "p1080"))
+        .await
+        .expect("add the first profile")
+        .profile_slot;
+    let on_key = app
+        .set_library_profile_slot(&user, &title.library_id, slot_input(None, "p480"))
+        .await
+        .expect("add the second profile")
+        .profile_slot;
+    app.set_title_profile_slot_override(
+        &user,
+        &title.id,
+        TitleProfileSlotOverrideInput {
+            profile_slot: off_key.as_str().into(),
+            enabled: false,
+            quality_profile_id: Some("p480".into()),
+        },
+    )
+    .await
+    .expect("save the second key's profile on the key that is off");
+
+    let outcome = app
+        .set_titles_added_quality_profile_enabled(
+            &user,
+            std::slice::from_ref(&title.id),
+            "p480",
+            false,
+        )
+        .await
+        .expect("switch off");
+    assert_eq!(outcome.changed, 1);
+    assert_eq!(outcome.unchanged, 0);
+    assert!(outcome.skipped.is_empty());
+    let effective = slots
+        .effective_profile_slots_for_titles(std::slice::from_ref(&title.id))
+        .await
+        .unwrap()
+        .remove(&title.id)
+        .unwrap();
+    assert_eq!(effective, vec![scryer_domain::EffectiveProfileSlot::Main]);
+    assert!(
+        !effective.iter().any(|slot| matches!(
+            slot,
+            scryer_domain::EffectiveProfileSlot::Added { profile_slot, .. } if *profile_slot == on_key
+        )),
+        "the key that was on is off"
+    );
+}
+
 /// A bulk switch names a quality profile: a title that chose another one for
 /// the key is left alone, and one whose own choice is the named profile is
 /// switched under that key.
@@ -913,7 +982,7 @@ async fn a_bulk_switch_leaves_a_title_that_chose_another_quality_profile_alone()
     assert_eq!(
         outcome.skipped,
         vec![crate::BulkQualityProfileSwitchSkip {
-            reason: reasons::TITLE_CHOSE_OTHER_PROFILE,
+            reason: crate::error_reasons::profile_slots::ProfileSlotsReason::TitleChoseOtherProfile,
             count: 1,
         }]
     );

@@ -15608,9 +15608,9 @@ async fn additional_movie_preparation_persists_native_analysis_and_manual_probe_
         if let Some(expected) = expected {
             assert_eq!(files[0].video_width, expected.video_width);
             assert_eq!(files[0].duration_seconds, expected.duration_seconds);
-            assert_eq!(files[0].scan_status, "scanned");
+            assert_eq!(files[0].scan_status, crate::MediaFileScanStatus::Scanned);
         } else {
-            assert_eq!(files[0].scan_status, "failed");
+            assert_eq!(files[0].scan_status, crate::MediaFileScanStatus::ScanFailed);
         }
         assert!(fixture.blocklisted_titles().await.is_empty());
     }
@@ -21661,7 +21661,7 @@ async fn manual_series_movie_preparation_case(inconclusive: bool) {
     );
     assert_eq!(files[0].video_width, Some(1280));
     assert_eq!(files[0].video_height, Some(720));
-    assert_eq!(files[0].scan_status, "scanned");
+    assert_eq!(files[0].scan_status, crate::MediaFileScanStatus::Scanned);
     assert!(
         blocklist_repo.entries.lock().await.is_empty(),
         "a manual link import must never blocklist the operator's release: {:?}",
@@ -32200,7 +32200,7 @@ async fn a_cancelled_disc_copy_settles_its_import() {
         settled.disc_copy_end,
         Some(scryer_domain::DiscCopyEnd {
             job_id: job.id.clone(),
-            state: "cancelled".to_string(),
+            state: scryer_domain::DiscCopyEndState::Cancelled,
             reason_code: None,
         })
     );
@@ -32290,7 +32290,7 @@ async fn a_cancelled_copy_of_a_picked_disc_title_settles_its_manual_import() {
         settled.disc_copy_end,
         Some(scryer_domain::DiscCopyEnd {
             job_id: job.id.clone(),
-            state: "cancelled".to_string(),
+            state: scryer_domain::DiscCopyEndState::Cancelled,
             reason_code: None,
         })
     );
@@ -32881,7 +32881,7 @@ async fn a_copy_that_ended_before_its_import_wrote_its_wait_is_recorded_as_ended
         result.disc_copy_end,
         Some(scryer_domain::DiscCopyEnd {
             job_id: job.id.clone(),
-            state: "cancelled".to_string(),
+            state: scryer_domain::DiscCopyEndState::Cancelled,
             reason_code: None,
         })
     );

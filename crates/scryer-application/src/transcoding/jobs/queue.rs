@@ -1393,6 +1393,45 @@ pub enum TranscodePassOutcome {
     Failed,
 }
 
+/// The guard of the command builder that refused a pass, read once where the
+/// worker's report comes in. The guards the queue acts on or names have a
+/// variant; any other is kept as the worker sent it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TranscodePassGuard {
+    /// The source's bit depth cannot be carried.
+    BitDepth,
+    /// The worker's ffmpeg lacks a filter the pass needs.
+    Filter,
+    /// The worker's ffmpeg cannot convert a subtitle.
+    Subtitle,
+    /// Any other guard code, as the worker sent it.
+    Other(String),
+}
+
+impl TranscodePassGuard {
+    /// Read a guard code the worker sent.
+    pub fn of(code: String) -> Self {
+        use scryer_transcode_command::codes;
+        match code.as_str() {
+            codes::BIT_DEPTH => Self::BitDepth,
+            codes::FILTER => Self::Filter,
+            codes::SUBTITLE => Self::Subtitle,
+            _ => Self::Other(code),
+        }
+    }
+
+    /// The guard code, as the worker sent it.
+    pub fn code(&self) -> &str {
+        use scryer_transcode_command::codes;
+        match self {
+            Self::BitDepth => codes::BIT_DEPTH,
+            Self::Filter => codes::FILTER,
+            Self::Subtitle => codes::SUBTITLE,
+            Self::Other(code) => code,
+        }
+    }
+}
+
 /// A pass's end as the worker reported it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TranscodePassEnd {
@@ -1402,7 +1441,7 @@ pub struct TranscodePassEnd {
     /// The facts behind `code`, when the executor gave any.
     pub facts: Vec<RefusalFact>,
     /// The worker's guard code for a refused pass.
-    pub guard: Option<String>,
+    pub guard: Option<TranscodePassGuard>,
     /// For people.
     pub detail: String,
     /// How the pass read its source, when the worker reported it.
@@ -1667,12 +1706,16 @@ fn choose_worker<'a>(
     })
 }
 
-/// Guard codes of the pass builder that Activity names on their own.
-const NAMED_GUARDS: &[&str] = &[
-    scryer_transcode_command::codes::BIT_DEPTH,
-    scryer_transcode_command::codes::FILTER,
-    scryer_transcode_command::codes::SUBTITLE,
-];
+/// The guard code Activity names on its own, for a guard that has one.
+fn named_guard(guard: &TranscodePassGuard) -> Option<&'static str> {
+    use scryer_transcode_command::codes;
+    match guard {
+        TranscodePassGuard::BitDepth => Some(codes::BIT_DEPTH),
+        TranscodePassGuard::Filter => Some(codes::FILTER),
+        TranscodePassGuard::Subtitle => Some(codes::SUBTITLE),
+        TranscodePassGuard::Other(_) => None,
+    }
+}
 
 /// Pass end codes that Activity names on their own for a job that kept
 /// failing: the worker's.
@@ -1698,28 +1741,25 @@ fn run_outcome_reason(
     reason: Option<TranscodeReason>,
     facts: &[RefusalFact],
 ) -> Option<&'static str> {
-    let named = |key: &str, names: &[&'static str]| {
+    let text = |key: &str| {
         facts
             .iter()
             .find(|fact| fact.key == key)
             .and_then(|fact| match &fact.value {
-                crate::RefusalFactValue::Text(value) => {
-                    names.iter().find(|code| value == **code).copied()
-                }
+                crate::RefusalFactValue::Text(value) => Some(value.as_str()),
                 crate::RefusalFactValue::List(_) => None,
             })
     };
     let specific = match reason {
-        Some(TranscodeReason::Job(refusal::JobReason::PassRefused)) => {
-            named(refusal::GUARD_FACT, NAMED_GUARDS)
-        }
-        Some(TranscodeReason::Job(refusal::JobReason::PassFailed)) => named(
-            refusal::PASS_END_FACT,
-            &NAMED_PASS_ENDS
-                .iter()
-                .map(|end| end.code())
-                .collect::<Vec<_>>(),
-        ),
+        Some(TranscodeReason::Job(refusal::JobReason::PassRefused)) => text(refusal::GUARD_FACT)
+            .and_then(|code| named_guard(&TranscodePassGuard::of(code.to_string()))),
+        Some(TranscodeReason::Job(refusal::JobReason::PassFailed)) => text(refusal::PASS_END_FACT)
+            .and_then(|code| {
+                NAMED_PASS_ENDS
+                    .iter()
+                    .map(|end| end.code())
+                    .find(|named| code == *named)
+            }),
         _ => None,
     };
     specific.or(reason.map(TranscodeReason::code))
@@ -3652,8 +3692,7 @@ impl AppUseCase {
                 record.activity.queue = Some(JobRunQueueSlot {
                     position: None,
                     waiting_for: availability::refusal::AvailabilityReason::DisabledByEnvironment
-                        .code()
-                        .to_string(),
+                        .into(),
                     reason_facts: Vec::new(),
                 });
             }
@@ -3808,7 +3847,7 @@ impl AppUseCase {
                 job_id,
                 Some(JobRunQueueSlot {
                     position: None,
-                    waiting_for: waiting_for.code().to_string(),
+                    waiting_for,
                     reason_facts,
                 }),
             )
@@ -3973,7 +4012,7 @@ impl AppUseCase {
                     disc_title_id: job.subject.disc_title_id()?.to_string(),
                     end: scryer_domain::DiscCopyEnd {
                         job_id: job.id.clone(),
-                        state: end.as_str().to_string(),
+                        state: disc_copy_end_state(*end),
                         reason_code: reason.map(|reason| reason.code().to_string()),
                     },
                 })
@@ -4300,7 +4339,7 @@ impl AppUseCase {
                 activity.progress = JobRunProgress::default();
                 activity.queue = Some(JobRunQueueSlot {
                     position: None,
-                    waiting_for: reason.code().to_string(),
+                    waiting_for: reason.into(),
                     reason_facts: Vec::new(),
                 });
             })
@@ -4718,9 +4757,7 @@ impl AppUseCase {
                         } else {
                             let slot = Some(JobRunQueueSlot {
                                 position: None,
-                                waiting_for: refusal::JobReason::WaitingForWorkerReturn
-                                    .code()
-                                    .to_string(),
+                                waiting_for: refusal::JobReason::WaitingForWorkerReturn.into(),
                                 reason_facts: job.reason_facts.clone(),
                             });
                             self.set_transcode_run_slot(&mut state, &job_id, slot).await;
@@ -6359,7 +6396,7 @@ impl AppUseCase {
             // the job, but another worker may: the job goes to one that
             // might, and fails only when none is left.
             TranscodePassOutcome::Refused
-                if end.guard.as_deref() == Some(scryer_transcode_command::codes::SUBTITLE) && {
+                if end.guard == Some(TranscodePassGuard::Subtitle) && {
                     state
                         .cannot_on
                         .entry(job_id.to_string())
@@ -6382,7 +6419,7 @@ impl AppUseCase {
             TranscodePassOutcome::Refused => {
                 let mut facts = vec![RefusalFact::new(refusal::PASS_END_FACT, end.code.code())];
                 if let Some(guard) = &end.guard {
-                    facts.push(RefusalFact::new(refusal::GUARD_FACT, guard.clone()));
+                    facts.push(RefusalFact::new(refusal::GUARD_FACT, guard.code()));
                 }
                 if let Some(filter) = &end.guard_filter {
                     facts.push(RefusalFact::new(refusal::FILTER_FACT, filter.clone()));
@@ -7072,6 +7109,7 @@ impl AppUseCase {
     /// transcoding off nothing ran here, so no job is marked: one an earlier
     /// start died under must not look cleanly stopped.
     pub async fn stop_transcoding_for_shutdown(&self) {
+        self.transcode_queue().compares.stop_timers();
         if self.transcoding_disabled_by_environment() {
             return;
         }
@@ -8172,6 +8210,22 @@ fn source_read_of(used: &TranscodeSourceUse) -> Option<JobRunSourceRead> {
     })
 }
 
+/// How a disc copy ended, for a job that ended in `state`. Only a failed,
+/// refused or cancelled job ends a copy; any other state is kept by name.
+fn disc_copy_end_state(state: TranscodeJobState) -> scryer_domain::DiscCopyEndState {
+    use scryer_domain::DiscCopyEndState as End;
+    match state {
+        TranscodeJobState::Failed => End::Failed,
+        TranscodeJobState::Refused => End::Refused,
+        TranscodeJobState::Cancelled => End::Cancelled,
+        TranscodeJobState::Queued
+        | TranscodeJobState::Running
+        | TranscodeJobState::Paused
+        | TranscodeJobState::Assembling
+        | TranscodeJobState::Placed => End::Other(state.as_str().to_string()),
+    }
+}
+
 /// Whether a start of `job` on `worker_id` still needs its mapped-source
 /// choice taken.
 fn needs_proof(queue: &TranscodeQueue, job: &TranscodeJob, worker_id: &str) -> bool {
@@ -8455,6 +8509,23 @@ mod tests {
                 "{end:?} does not fail a job"
             );
         }
+    }
+
+    #[test]
+    fn the_named_guards_keep_their_codes() {
+        for code in ["GUARD_BIT_DEPTH", "GUARD_FILTER", "GUARD_SUBTITLE"] {
+            let guard = TranscodePassGuard::of(code.to_string());
+            assert!(!matches!(guard, TranscodePassGuard::Other(_)), "{code}");
+            assert_eq!(guard.code(), code);
+            assert_eq!(named_guard(&guard), Some(code));
+        }
+        let other = TranscodePassGuard::of("GUARD_SYNTHETIC".to_string());
+        assert_eq!(
+            other,
+            TranscodePassGuard::Other("GUARD_SYNTHETIC".to_string())
+        );
+        assert_eq!(other.code(), "GUARD_SYNTHETIC");
+        assert_eq!(named_guard(&other), None);
     }
 
     #[test]
