@@ -161,7 +161,7 @@ pub fn background_worker_priority() -> std::io::Result<()> {
             return Err(std::io::Error::other("background QoS did not take effect"));
         }
     }
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     {
         // On Linux PRIO_PROCESS with id 0 addresses the calling thread.
         let current = unsafe { libc::getpriority(libc::PRIO_PROCESS, 0) };

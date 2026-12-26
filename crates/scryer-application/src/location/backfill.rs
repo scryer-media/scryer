@@ -962,7 +962,7 @@ fn open_full_hash_backfill_file(path: &Path) -> std::io::Result<std::fs::File> {
         options.custom_flags(FILE_FLAG_SEQUENTIAL_SCAN);
     }
     let file = options.open(path)?;
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     {
         use std::os::fd::AsRawFd;
 
@@ -995,12 +995,24 @@ fn hash_reader_priority() -> std::io::Result<()> {
             return Err(std::io::Error::last_os_error());
         }
     }
-    #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
+    // Android lowers the thread's scheduling priority above and leaves its
+    // I/O class alone: an app may not be allowed the call that sets it.
+    #[cfg(not(any(
+        target_os = "linux",
+        target_os = "android",
+        target_os = "macos",
+        windows
+    )))]
     return Err(std::io::Error::new(
         std::io::ErrorKind::Unsupported,
         "background I/O priority is unsupported",
     ));
-    #[cfg(any(target_os = "linux", target_os = "macos", windows))]
+    #[cfg(any(
+        target_os = "linux",
+        target_os = "android",
+        target_os = "macos",
+        windows
+    ))]
     Ok(())
 }
 

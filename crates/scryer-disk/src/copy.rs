@@ -589,12 +589,12 @@ fn engage_os_cache_bypass(file: File) -> ReadBackHandle {
     }
 }
 
-// Linux: `POSIX_FADV_DONTNEED` over the whole file, issued after the copy's
+// Linux and Android: `POSIX_FADV_DONTNEED` over the whole file, issued after the copy's
 // fsync so the clean pages can be dropped and the read-back goes to the
 // device. `O_DIRECT` is deliberately not used: it demands block-aligned
 // buffers and offsets and is unsupported on several filesystems media
 // libraries live on, which would turn most full proofs into quick ones.
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 fn engage_os_cache_bypass(file: File) -> ReadBackHandle {
     use std::os::unix::io::AsRawFd;
 
@@ -617,7 +617,7 @@ fn engage_os_cache_bypass(file: File) -> ReadBackHandle {
     }
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+#[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "android")))]
 fn engage_os_cache_bypass(file: File) -> ReadBackHandle {
     ReadBackHandle::Ready {
         file: file.into(),

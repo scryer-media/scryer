@@ -87,12 +87,19 @@ rmcp = { workspace = true }
 # production instance can be profiled where it runs instead of being rebuilt
 # first. `unprefixed_malloc_on_supported_platforms` is what makes jemalloc read
 # `MALLOC_CONF` rather than `_RJEM_MALLOC_CONF`.
-[target.'cfg(not(windows))'.dependencies]
+[target.'cfg(not(any(windows, target_os = "android")))'.dependencies]
 tikv-jemallocator = { version = "0.8", features = [
     "profiling",
     "stats",
     "unprefixed_malloc_on_supported_platforms",
 ] }
+
+# Android's C library owns the unprefixed allocator names, so jemalloc keeps
+# its own prefix there and reads `_RJEM_MALLOC_CONF`.
+[target.'cfg(target_os = "android")'.dependencies]
+tikv-jemallocator = { version = "0.8", features = ["profiling", "stats"] }
+
+[target.'cfg(not(windows))'.dependencies]
 # Linux turns on jemalloc's background purge thread at startup; elsewhere the
 # control interface is only needed for `jemalloc-prof` dumps.
 tikv-jemalloc-ctl = { version = "0.8", features = ["use_std"], optional = true }

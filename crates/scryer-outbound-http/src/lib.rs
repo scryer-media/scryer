@@ -1,4 +1,6 @@
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
+#[cfg(any(target_os = "android", test))]
+mod android_roots;
 
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -2583,24 +2585,7 @@ fn build_tls_client_config(extra_ca_bundle_pem: &str) -> Result<rustls::ClientCo
         .cloned()
         .ok_or_else(|| "no default rustls crypto provider is installed".to_string())?;
 
-    let verifier: Arc<dyn rustls::client::danger::ServerCertVerifier> = if extra_ca_bundle_pem
-        .is_empty()
-    {
-        Arc::new(
-            rustls_platform_verifier::Verifier::new(Arc::clone(&provider))
-                .map_err(|error| format!("failed to load platform root certificates: {error}"))?,
-        )
-    } else {
-        // Keep the pre-cache parse error for a malformed or empty bundle.
-        uploaded_root_certificates(extra_ca_bundle_pem)?;
-        Arc::new(
-            rustls_platform_verifier::Verifier::new_with_extra_roots(
-                uploaded_root_certificate_ders(extra_ca_bundle_pem)?,
-                Arc::clone(&provider),
-            )
-            .map_err(|error| format!("failed to load platform root certificates: {error}"))?,
-        )
-    };
+    let verifier = server_certificate_verifier(extra_ca_bundle_pem, &provider)?;
 
     let mut config = rustls::ClientConfig::builder_with_provider(provider)
         .with_protocol_versions(TLS_PROTOCOL_VERSIONS)
@@ -2612,7 +2597,66 @@ fn build_tls_client_config(extra_ca_bundle_pem: &str) -> Result<rustls::ClientCo
     Ok(config)
 }
 
-/// The DER form of an uploaded bundle, for the platform verifier's extra roots.
+type DynCertVerifier = dyn rustls::client::danger::ServerCertVerifier;
+
+/// The platform verifier over the system roots, with the bundle's roots added
+/// when one is supplied.
+#[cfg(not(target_os = "android"))]
+fn server_certificate_verifier(
+    extra_ca_bundle_pem: &str,
+    provider: &Arc<rustls::crypto::CryptoProvider>,
+) -> Result<Arc<DynCertVerifier>, String> {
+    let verifier: Arc<DynCertVerifier> = if extra_ca_bundle_pem.is_empty() {
+        Arc::new(
+            rustls_platform_verifier::Verifier::new(Arc::clone(provider))
+                .map_err(|error| format!("failed to load platform root certificates: {error}"))?,
+        )
+    } else {
+        // Keep the pre-cache parse error for a malformed or empty bundle.
+        uploaded_root_certificates(extra_ca_bundle_pem)?;
+        Arc::new(
+            rustls_platform_verifier::Verifier::new_with_extra_roots(
+                uploaded_root_certificate_ders(extra_ca_bundle_pem)?,
+                Arc::clone(provider),
+            )
+            .map_err(|error| format!("failed to load platform root certificates: {error}"))?,
+        )
+    };
+    Ok(verifier)
+}
+
+/// Android's own verifier is reached through the Java runtime, which this
+/// process does not have. So the roots are read as certificates instead: the
+/// file `SSL_CERT_FILE` names, which the Android app writes from the system's
+/// trusted roots (the user's own included) before it starts the server, or the
+/// system's certificate folders when it names none. The bundle's roots are
+/// added to them.
+#[cfg(target_os = "android")]
+fn server_certificate_verifier(
+    extra_ca_bundle_pem: &str,
+    provider: &Arc<rustls::crypto::CryptoProvider>,
+) -> Result<Arc<DynCertVerifier>, String> {
+    let mut roots = rustls::RootCertStore::empty();
+    roots.add_parsable_certificates(android_roots::system_roots()?);
+    if !extra_ca_bundle_pem.is_empty() {
+        // Keep the pre-cache parse error for a malformed or empty bundle.
+        uploaded_root_certificates(extra_ca_bundle_pem)?;
+        roots.add_parsable_certificates(uploaded_root_certificate_ders(extra_ca_bundle_pem)?);
+    }
+    if roots.is_empty() {
+        return Err("failed to load platform root certificates: none could be read".to_string());
+    }
+    let verifier: Arc<DynCertVerifier> =
+        rustls::client::WebPkiServerVerifier::builder_with_provider(
+            Arc::new(roots),
+            Arc::clone(provider),
+        )
+        .build()
+        .map_err(|error| format!("failed to load platform root certificates: {error}"))?;
+    Ok(verifier)
+}
+
+/// The DER form of an uploaded bundle, for the verifier's extra roots.
 fn uploaded_root_certificate_ders(
     bundle_pem: &str,
 ) -> Result<Vec<rustls::pki_types::CertificateDer<'static>>, String> {
@@ -4248,7 +4292,7 @@ mod tests {
 
     /// A self-signed CA, reused from the plugin HTTP host tests, standing in
     /// for an operator-uploaded private root.
-    const TEST_EXTRA_CA_PEM: &str = concat!(
+    pub(crate) const TEST_EXTRA_CA_PEM: &str = concat!(
         "-----BEGIN CERTIFICATE-----\n",
         "MIIDITCCAgmgAwIBAgIUY40m7DS0vG3xUR0EXxPLYFVq/WkwDQYJKoZIhvcNAQEL\n",
         "BQAwGDEWMBQGA1UEAwwNZTJlLWppbWFrdS1jYTAeFw0yNjA1MjExNzE4NTNaFw0z\n",

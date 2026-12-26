@@ -152,7 +152,7 @@ impl StorageWatch {
     }
 }
 
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[cfg(any(target_os = "macos", target_os = "linux", target_os = "android"))]
 // disk-guard: the identity is the mount's filesystem id and source, which the
 // owner does not report.
 #[allow(clippy::disallowed_methods)]
@@ -175,12 +175,13 @@ fn volume_identity(path: &Path) -> io::Result<String> {
             info.f_fstypename, info.f_mntfromname, info.f_mntonname
         ))
     }
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     {
-        // libc keeps fsid_t's two integer fields private on some Linux targets.
-        // SAFETY: Linux fsid_t consists of two initialized 32-bit integers.
+        // libc keeps the id's two integer fields private on some Linux
+        // targets, and names its type differently on Android.
+        // SAFETY: the filesystem id consists of two initialized 32-bit integers.
         let fsid = unsafe {
-            (&info.f_fsid as *const libc::fsid_t)
+            std::ptr::from_ref(&info.f_fsid)
                 .cast::<[i32; 2]>()
                 .read_unaligned()
         };
@@ -196,7 +197,12 @@ fn volume_identity(path: &Path) -> io::Result<String> {
         .ok_or_else(|| io::Error::new(io::ErrorKind::Unsupported, "volume identity unavailable"))
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
+#[cfg(not(any(
+    target_os = "macos",
+    target_os = "linux",
+    target_os = "android",
+    windows
+)))]
 fn volume_identity(_path: &Path) -> io::Result<String> {
     Err(io::Error::new(
         io::ErrorKind::Unsupported,

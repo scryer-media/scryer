@@ -369,7 +369,7 @@ fn filesystem_type(path: &std::path::Path) -> Option<String> {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 // disk-guard: the report names the filesystem type, which the owner does not
 // report.
 #[allow(clippy::disallowed_methods)]
@@ -387,7 +387,7 @@ fn filesystem_type(path: &std::path::Path) -> Option<String> {
     Some(linux_filesystem_name(magic))
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 fn linux_filesystem_name(magic: u64) -> String {
     match magic {
         0xEF53 => "ext4",
@@ -413,7 +413,7 @@ fn linux_filesystem_name(magic: u64) -> String {
     .to_string()
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+#[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "android")))]
 fn filesystem_type(_path: &std::path::Path) -> Option<String> {
     None
 }
