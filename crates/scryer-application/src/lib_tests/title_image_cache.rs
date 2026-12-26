@@ -1295,7 +1295,7 @@ async fn an_artwork_run_records_its_counts_step_and_why_it_fell_short() {
             assert_eq!(record.status, JobRunStatus::Warning);
             assert_eq!(
                 record.activity.outcome_reason.as_deref(),
-                Some(crate::error_reasons::image_jobs::IMAGES_FAILED)
+                Some(crate::ImageJobReason::ImagesFailed.code())
             );
             let progress = &record.activity.progress;
             assert_eq!(progress.done, Some(8));

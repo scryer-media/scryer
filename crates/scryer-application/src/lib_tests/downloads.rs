@@ -8981,7 +8981,7 @@ async fn an_automatic_pack_leaves_a_capped_member_to_the_library_and_imports_the
         (
             "fail.closed.pack.s01e01.1080p.web-dl.mkv",
             "already_present",
-            Some(crate::error_reasons::admission::ABOVE_ARCHIVAL_QUALITY),
+            Some(crate::GrabAdmissionReason::AboveArchivalQuality.code()),
         ),
         ("fail.closed.pack.s01e02.1080p.web-dl.mkv", "imported", None),
     ] {
@@ -9043,7 +9043,7 @@ async fn an_automatic_pack_leaves_a_capped_member_to_the_library_and_imports_the
     assert_eq!(artifacts[0].result, "rejected", "{artifacts:?}");
     assert_eq!(
         artifacts[0].reason_code.as_deref(),
-        Some(crate::error_reasons::admission::ABOVE_ARCHIVAL_QUALITY)
+        Some(crate::GrabAdmissionReason::AboveArchivalQuality.code())
     );
 }
 
@@ -9172,7 +9172,7 @@ async fn an_automatic_pack_whose_every_member_is_capped_leaves_the_library_as_it
         assert_eq!(artifacts[0].result, "already_present", "{artifacts:?}");
         assert_eq!(
             artifacts[0].reason_code.as_deref(),
-            Some(crate::error_reasons::admission::ABOVE_ARCHIVAL_QUALITY)
+            Some(crate::GrabAdmissionReason::AboveArchivalQuality.code())
         );
     }
     // The poller settles the download from this result: it completes like
@@ -9251,7 +9251,7 @@ async fn an_automatic_pack_whose_every_member_is_capped_leaves_the_library_as_it
     assert_eq!(artifacts[0].result, "rejected", "{artifacts:?}");
     assert_eq!(
         artifacts[0].reason_code.as_deref(),
-        Some(crate::error_reasons::admission::ABOVE_ARCHIVAL_QUALITY)
+        Some(crate::GrabAdmissionReason::AboveArchivalQuality.code())
     );
 }
 

@@ -394,7 +394,7 @@ async fn an_overlay_pass_run_follows_the_pass_counts_and_records_a_sync_failure(
     assert_eq!(record.status, JobRunStatus::Warning);
     assert_eq!(
         record.activity.outcome_reason.as_deref(),
-        Some(crate::error_reasons::image_jobs::COLLECTION_SYNC_FAILED)
+        Some(crate::ImageJobReason::CollectionSyncFailed.code())
     );
     assert_eq!(record.activity.progress.done, Some(5));
     assert_eq!(record.activity.progress.total, Some(5));

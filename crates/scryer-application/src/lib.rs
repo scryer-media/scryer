@@ -458,6 +458,7 @@ pub use scryer_domain::{
 };
 
 use crate::quality_profile::resolve_profile_id_for_title;
+pub use acquisition::admission::GrabAdmissionReason;
 pub use acquisition::delay_profile::{
     DELAY_PROFILE_CATALOG_KEY, DelayDecision, DelayProfile, DelayProfileCatalogError,
     DelayProfileRefusal, PreferredProtocol, is_usenet_source, normalize_delay_profile,
@@ -465,6 +466,7 @@ pub use acquisition::delay_profile::{
     validate_delay_profile_catalog,
 };
 pub use acquisition::grab_job::{GrabJobOutcome, GrabJobReport};
+pub use acquisition::pending::StandbyReason;
 pub use acquisition::policy::AcquisitionThresholds;
 pub use acquisition::seed_goals::{
     ReleaseSeedMinimums, ResolvedSeedGoals, SeedGoalRequest, SeedGoalResolutionSource,
@@ -529,6 +531,7 @@ pub use catalog::title_artwork::{
     TitleArtworkGoneReporter, TitleArtworkOptionView, TitleArtworkView, is_image_source_gone,
 };
 pub use catalog::title_hydration::start_background_title_hydration_loop;
+pub use catalog::title_images::ImageJobReason;
 pub use catalog::title_images::start_background_title_image_loop;
 pub use catalog::workflow::{
     DeleteEpisodeFilesJobAccepted, DeleteMediaFilesJobAccepted, DeleteTitlesJobAccepted,
@@ -586,6 +589,7 @@ pub use event_views::{
     sorted_download_queue_items,
 };
 pub use events::activity::{ActivityChannel, ActivityEvent, ActivityKind, ActivitySeverity};
+pub use events::activity_api::EventReason;
 pub use events::activity_api::{
     DOMAIN_EVENT_FEED_SOURCE_PAGE_BUDGET, DomainEventFeedPage,
     is_supported_title_history_event_type, supported_title_history_event_types,
@@ -593,6 +597,7 @@ pub use events::activity_api::{
 pub use external_import::ExternalImportReason;
 pub use folder_create::FolderCreateReason;
 pub use fs_safety::FsSafetyReason;
+pub use identity::authorization::AuthorizationReason;
 pub use import::archive_extraction::ArchiveExtractionReason;
 pub use import::decide::BlocklistReason;
 pub use import::disc_folder_pick::{
@@ -676,6 +681,7 @@ pub use media_servers::{
     MediaServerConnectionDraft, MediaServerConnectionPatch, MediaServerPlaybackLink,
     start_background_media_server_playback_reconciliation_loop,
 };
+pub use network_bind::NetworkReason;
 pub use plugins::plugins::{
     ManualPluginPreview, PluginCatalogStatus, RegistryPlugin, RulePackRegistryEntry,
     RulePackTemplate, VerifiedRulePack, disabled_builtin_provider_types, is_indexer_plugin_type,
@@ -703,6 +709,7 @@ pub use request_rules::{
 };
 pub use rules::arr_custom_format::ArrCustomFormatReason;
 pub use rules::refusal as rule_refusal;
+pub use scripts::schedule::ScriptReason;
 pub use security::backup::{AutoBackupRunOutcome, start_background_auto_backup_scheduler};
 pub use security::backup_bundle::{
     BACKUP_RESTORE_HYDRATION_DERIVED_TABLES, BACKUP_TABLE_CATALOG, BLOB_MARKER_BASE64,
@@ -727,6 +734,7 @@ pub use security::restore_job::{
 };
 pub use security::restore_run::RestoreRun;
 pub use services::refusal::ServiceReason;
+pub use settings::runtime::MetadataGatewayReason;
 pub use settings::settings::{
     AcquisitionSettings, AudioLanguagePreferenceOverrides, AudioLanguagePreferenceSettings,
     AutoBackupSettings, BackupSettings, DiscoveryCountry, DownloadClientRoutingSettingsEntry,

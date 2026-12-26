@@ -333,7 +333,7 @@ impl AppUseCase {
             .await?;
         if libraries.is_empty() {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
+                crate::AuthorizationReason::LibraryAccessDenied,
                 "You do not have access to this library".to_string(),
             ));
         }
@@ -620,7 +620,7 @@ impl AppUseCase {
         let row = self.optical_import(actor, id).await?;
         if !self.optical_import_viewer(actor).await?.may_cancel(&row) {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::authorization::ACTION_PERMISSION_DENIED,
+                crate::AuthorizationReason::ActionPermissionDenied,
                 "Only the import's owner or an administrator can cancel this import.",
             ));
         }
@@ -760,7 +760,7 @@ impl AppUseCase {
             }
             if owner != actor.id.as_str() && !self.is_administrator(actor).await? {
                 return Err(AppError::unauthorized_reason(
-                    crate::error_reasons::authorization::ACTION_PERMISSION_DENIED,
+                    crate::AuthorizationReason::ActionPermissionDenied,
                     "Only the import's owner or an administrator can eject this disc.",
                 ));
             }

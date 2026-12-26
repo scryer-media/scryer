@@ -573,7 +573,7 @@ impl AppUseCase {
         let authorization = self.authorization_for_actor(actor).await?;
         if !can_report_in_some_library(&authorization) {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
+                crate::AuthorizationReason::LibraryAccessDenied,
                 "You do not have access to this library".to_string(),
             ));
         }
@@ -841,7 +841,7 @@ impl AppUseCase {
         let context = self.library_permission_context(actor, None).await?;
         if !context.has_any_library_with_any(&[LibraryPermission::ManageTitles]) {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
+                crate::AuthorizationReason::LibraryAccessDenied,
                 "You do not have access to review bad-media reports",
             ));
         }

@@ -1,3 +1,16 @@
+
+crate::reason_codes! {
+    /// Conditions of the metadata gateway a refusal can name.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum MetadataGatewayReason {
+        /// The system clock is outside the metadata gateway's request-signing window.
+        ClockSkew => "METADATA_GATEWAY_CLOCK_SKEW",
+        /// The gateway refused the request because every slot for that work is
+        /// busy; it is transient and carries a retry hint when the gateway sends one.
+        QueueFull => "METADATA_GATEWAY_QUEUE_FULL",
+    }
+}
 static PEM_CERT_BLOCK_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?s)-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----")
         .expect("valid certificate PEM regex")
@@ -275,7 +288,7 @@ impl AppUseCase {
             .unwrap_or(false)
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::metadata_gateway::CLOCK_SKEW,
+                crate::MetadataGatewayReason::ClockSkew,
                 "The system clock differs from the metadata gateway by more than five minutes. Synchronize the system clock and restart Scryer.",
             ));
         }

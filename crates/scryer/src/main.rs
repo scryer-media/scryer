@@ -4057,7 +4057,7 @@ async fn resolve_startup_bind(
     }
     if let Some(fallback) = &resolution.fallback {
         tracing::warn!(
-            code = fallback.code,
+            code = fallback.code.code(),
             detail = %fallback.detail,
             address = %resolution.address,
             "the saved listening address cannot be used; using the default"
@@ -4104,7 +4104,7 @@ async fn bind_listener(
     Ok((
         listener,
         Some(network_bind::BindFallback {
-            code: scryer_application::error_reasons::network::BIND_FALLBACK_UNBINDABLE,
+            code: scryer_application::NetworkReason::BindFallbackUnbindable,
             attempted: Some(desired),
             detail: error.to_string(),
         }),
@@ -5072,7 +5072,7 @@ mod tests {
         let fallback = fallback.expect("the fallback is recorded");
         assert_eq!(
             fallback.code,
-            scryer_application::error_reasons::network::BIND_FALLBACK_UNBINDABLE
+            scryer_application::NetworkReason::BindFallbackUnbindable
         );
         assert_eq!(fallback.attempted, Some(unusable));
 

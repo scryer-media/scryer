@@ -250,7 +250,7 @@ fn titles_sharing_a_subject_are_one_node_with_every_title_id() {
 #[test]
 fn queue_full_maps_to_a_transient_run_code() {
     let queue_full = AppError::temporary_unavailable_reason(
-        error_reasons::metadata_gateway::QUEUE_FULL,
+        crate::MetadataGatewayReason::QueueFull,
         "at capacity",
         None,
     );

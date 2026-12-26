@@ -10,7 +10,6 @@
 //! facet left with no owned titles loses its stored graph.
 
 use super::*;
-use crate::error_reasons;
 use crate::library_scan::{LibraryGraphAxis, LibraryGraphGatewayInput, LibraryGraphGatewayResult};
 use crate::ports::{
     DiscoveryContextTitle, LibraryGraphClusterRecord, LibraryGraphEdgeRecord,
@@ -289,7 +288,7 @@ pub(crate) fn library_graph_retry_due(
 
 /// The run-level code a failed build records.
 fn library_graph_failure_code(error: &AppError) -> LibraryGraphReason {
-    if error.reason() == Some(error_reasons::metadata_gateway::QUEUE_FULL) {
+    if crate::MetadataGatewayReason::of(error) == Some(crate::MetadataGatewayReason::QueueFull) {
         return LibraryGraphReason::GatewayQueueFull;
     }
     match error {

@@ -6775,7 +6775,7 @@ impl MetadataGateway for SnapshotMetadataGateway {
                 .await
                 .unwrap_or(5);
             return Err(AppError::temporary_unavailable_reason(
-                crate::error_reasons::metadata_gateway::QUEUE_FULL,
+                crate::MetadataGatewayReason::QueueFull,
                 "library graph queue is full",
                 Some(std::time::Duration::from_secs(retry_after)),
             ));

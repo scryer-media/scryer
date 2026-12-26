@@ -18,6 +18,20 @@ use scryer_domain::{
 };
 use std::collections::{HashMap, HashSet};
 
+crate::reason_codes! {
+    /// Every reason an activity or history refusal can name.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum EventReason {
+        /// You do not have access to this library.
+        LibraryAccessDenied => "EVENTS_LIBRARY_ACCESS_DENIED",
+        /// No active plugin install progress for was not found.
+        ActivePluginInstallProgressNotFound => "EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND",
+        /// Episode was not found.
+        EpisodeNotFound => "EVENTS_EPISODE_NOT_FOUND",
+    }
+}
+
 /// Shortest trailing window the dashboard activity aggregate will honour.
 pub const DASHBOARD_ACTIVITY_MIN_WINDOW_HOURS: i64 = 1;
 /// Longest trailing window the dashboard activity aggregate will honour. The
@@ -258,7 +272,7 @@ async fn require_actor_view_library(app: &AppUseCase, actor: &User) -> AppResult
         Ok(())
     } else {
         Err(AppError::unauthorized_reason(
-            crate::error_reasons::events::LIBRARY_ACCESS_DENIED,
+            crate::EventReason::LibraryAccessDenied,
             "You do not have access to this library".to_string(),
         ))
     }
@@ -276,7 +290,7 @@ async fn require_actor_activity_feed(app: &AppUseCase, actor: &User) -> AppResul
         Ok(())
     } else {
         Err(AppError::unauthorized_reason(
-            crate::error_reasons::events::LIBRARY_ACCESS_DENIED,
+            crate::EventReason::LibraryAccessDenied,
             "You do not have access to this library".to_string(),
         ))
     }
@@ -2189,7 +2203,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::events::ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND,
+                    crate::EventReason::ActivePluginInstallProgressNotFound,
                     format!("no active plugin install progress for '{plugin_id}'"),
                 )
             })
@@ -2645,7 +2659,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::events::EPISODE_NOT_FOUND,
+                    crate::EventReason::EpisodeNotFound,
                     format!("episode {}", episode_id),
                 )
             })?;

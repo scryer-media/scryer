@@ -732,7 +732,7 @@ impl AppUseCase {
             .await?
         {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::authorization::ACTION_PERMISSION_DENIED,
+                crate::AuthorizationReason::ActionPermissionDenied,
                 "You do not have permission to perform this action".to_string(),
             ));
         }

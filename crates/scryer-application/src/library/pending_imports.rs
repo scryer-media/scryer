@@ -869,7 +869,7 @@ impl AppUseCase {
                     scryer_domain::LibraryPermission::ResolveImports,
                 ) {
                     outcomes[index] = Some(Err(AppError::unauthorized_reason(
-                        crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
+                        crate::AuthorizationReason::LibraryAccessDenied,
                         "You do not have access to this library".to_string(),
                     )));
                     continue;

@@ -2814,7 +2814,7 @@ fn log_saved_result_queue_covered(
         standby_release = standby.release_title.as_str(),
         queued_release,
         reason = ?reason,
-        reason_code = reason.reason_code(),
+        reason_code = reason.reason_code().map(crate::GrabAdmissionReason::code),
         detail = message,
         "saved search result not grabbed: a queued release already covers this scope"
     );

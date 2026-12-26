@@ -81,7 +81,7 @@ async fn an_optical_import_says_whether_its_viewer_may_cancel_it() {
     let refused = schema_exec(&ctx, &cancel, Some(member.clone())).await;
     assert_eq!(
         refused["errors"][0]["extensions"]["reason"],
-        json!(scryer_application::error_reasons::authorization::ACTION_PERMISSION_DENIED),
+        json!(scryer_application::AuthorizationReason::ActionPermissionDenied.code()),
         "{refused}"
     );
     let state = format!(r#"{{ opticalImport(id: "{IMPORT_ID}") {{ state }} }}"#);
@@ -432,7 +432,7 @@ async fn the_makemkv_key_is_written_and_never_shown() {
         let refused = run(query, key, member.clone()).await;
         assert_eq!(
             refused["errors"][0]["extensions"]["reason"],
-            json!(scryer_application::error_reasons::authorization::ACTION_PERMISSION_DENIED),
+            json!(scryer_application::AuthorizationReason::ActionPermissionDenied.code()),
             "{query}: {refused}"
         );
         responses.push(refused);

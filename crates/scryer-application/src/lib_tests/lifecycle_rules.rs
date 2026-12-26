@@ -1387,7 +1387,7 @@ async fn catalog_settings_alone_cannot_read_edit_or_fire_a_lifecycle_rule() {
         assert_matches!(
             &error,
             AppError::UnauthorizedReason { reason, .. }
-                if *reason == crate::error_reasons::authorization::ACTION_PERMISSION_DENIED,
+                if *reason == crate::AuthorizationReason::ActionPermissionDenied.code(),
             "{error:?}"
         );
     };

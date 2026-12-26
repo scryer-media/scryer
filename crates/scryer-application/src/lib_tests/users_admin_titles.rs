@@ -89,8 +89,8 @@ async fn a_permission_manager_lists_users_but_gains_no_other_user_call() {
         .await
         .expect_err("setting a password still needs Manage Users");
     assert_eq!(
-        refused.reason(),
-        Some(crate::error_reasons::authorization::ACTION_PERMISSION_DENIED)
+        crate::AuthorizationReason::of(&refused),
+        Some(crate::AuthorizationReason::ActionPermissionDenied)
     );
 
     let curator = test_user_with_app_permissions(
@@ -102,8 +102,8 @@ async fn a_permission_manager_lists_users_but_gains_no_other_user_call() {
         .await
         .expect_err("neither permission refuses the listing");
     assert_eq!(
-        refused.reason(),
-        Some(crate::error_reasons::authorization::ACTION_PERMISSION_DENIED)
+        crate::AuthorizationReason::of(&refused),
+        Some(crate::AuthorizationReason::ActionPermissionDenied)
     );
 }
 

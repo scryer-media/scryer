@@ -51,6 +51,28 @@ use crate::decision_pipeline::{
     DecisionGate, DecisionPipeline, Facts, LadderOutcome, ReleaseDecidingStep, SideFacts,
 };
 
+crate::reason_codes! {
+    /// Why automatic grab admission refused a candidate, where the refusal has a
+    /// code of its own.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum GrabAdmissionReason {
+        /// The candidate beats the release already downloading for its scope, but
+        /// an automatic grab is never submitted beside a download the client is
+        /// still working, so it is refused before it is parked or sent.
+        QueuedItemBlocksUpgrade => "ADMISSION_QUEUED_ITEM_BLOCKS_UPGRADE",
+        /// The candidate is the very release the title already holds, downloads
+        /// or keeps waiting for another of its quality profiles, so it is not
+        /// fetched a second time.
+        HeldForOtherProfile => "ADMISSION_HELD_FOR_OTHER_PROFILE",
+        /// The candidate sits in a better tier than the quality profile's
+        /// archival quality, and the scope already holds a file, so the
+        /// replacement is refused: replacements never go above the archival
+        /// quality.
+        AboveArchivalQuality => "ADMISSION_ABOVE_ARCHIVAL_QUALITY",
+    }
+}
+
 /// What the candidate is trying to occupy.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum AdmissionScope {
@@ -576,17 +598,13 @@ impl AdmissionRejectionReason {
     }
 
     /// The stable code of a refusal that has one of its own.
-    pub(crate) fn reason_code(&self) -> Option<&'static str> {
+    pub(crate) fn reason_code(&self) -> Option<GrabAdmissionReason> {
         match self {
             Self::QueuedItemBlocksUpgrade { .. } => {
-                Some(crate::error_reasons::admission::QUEUED_ITEM_BLOCKS_UPGRADE)
+                Some(GrabAdmissionReason::QueuedItemBlocksUpgrade)
             }
-            Self::HeldForOtherProfile { .. } => {
-                Some(crate::error_reasons::admission::HELD_FOR_OTHER_PROFILE)
-            }
-            Self::AboveArchivalQuality { .. } => {
-                Some(crate::error_reasons::admission::ABOVE_ARCHIVAL_QUALITY)
-            }
+            Self::HeldForOtherProfile { .. } => Some(GrabAdmissionReason::HeldForOtherProfile),
+            Self::AboveArchivalQuality { .. } => Some(GrabAdmissionReason::AboveArchivalQuality),
             _ => None,
         }
     }

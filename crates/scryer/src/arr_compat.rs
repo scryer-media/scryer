@@ -388,7 +388,7 @@ async fn listed_download_clients(
     .await?;
     if libraries.is_empty() {
         return Err(Box::new(repair::arr_error(AppError::unauthorized_reason(
-            scryer_application::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
+            scryer_application::AuthorizationReason::LibraryAccessDenied,
             "This key may not manage titles in any library of this endpoint".to_string(),
         ))));
     }

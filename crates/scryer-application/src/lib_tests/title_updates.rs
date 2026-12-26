@@ -4653,8 +4653,8 @@ async fn set_episodes_monitored_requires_title_management_on_every_title() {
         .expect_err("an actor without title management is refused");
 
     assert_eq!(
-        error.reason(),
-        Some(crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED),
+        crate::AuthorizationReason::of(&error),
+        Some(crate::AuthorizationReason::LibraryAccessDenied),
         "{error}"
     );
     for episode in &episodes {
@@ -4687,8 +4687,8 @@ async fn set_episodes_monitored_refuses_an_unknown_id_like_a_forbidden_one_witho
 
     for error in [&forbidden, &unknown, &mixed] {
         assert_eq!(
-            error.reason(),
-            Some(crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED),
+            crate::AuthorizationReason::of(&error),
+            Some(crate::AuthorizationReason::LibraryAccessDenied),
             "{error}"
         );
         assert_eq!(error.to_string(), forbidden.to_string());

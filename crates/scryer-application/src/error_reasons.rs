@@ -2,10 +2,10 @@
 
 pub mod metadata_gateway {
     /// The system clock is outside the metadata gateway's request-signing window.
-    pub const CLOCK_SKEW: &str = "METADATA_GATEWAY_CLOCK_SKEW";
+    pub const CLOCK_SKEW: &str = crate::MetadataGatewayReason::ClockSkew.code();
     /// The gateway refused the request because every slot for that work is
     /// busy; it is transient and carries a retry hint when the gateway sends one.
-    pub const QUEUE_FULL: &str = "METADATA_GATEWAY_QUEUE_FULL";
+    pub const QUEUE_FULL: &str = crate::MetadataGatewayReason::QueueFull.code();
     pub const ALL: &[&str] = &[CLOCK_SKEW, QUEUE_FULL];
 }
 
@@ -2535,17 +2535,17 @@ pub mod acquisition {
 /// Refusals of an operator's "queue now" on a saved standby candidate.
 pub mod standby {
     /// The saved candidate no longer exists.
-    pub const NOT_FOUND: &str = "STANDBY_NOT_FOUND";
+    pub const NOT_FOUND: &str = crate::StandbyReason::NotFound.code();
     /// Another workflow owns or has retired this candidate.
-    pub const NOT_AVAILABLE: &str = "STANDBY_NOT_AVAILABLE";
+    pub const NOT_AVAILABLE: &str = crate::StandbyReason::NotAvailable.code();
     /// Current coverage cannot safely identify what to queue.
-    pub const NOT_QUEUEABLE: &str = "STANDBY_NOT_QUEUEABLE";
+    pub const NOT_QUEUEABLE: &str = crate::StandbyReason::NotQueueable.code();
     /// The release is on this title's blocklist.
-    pub const RELEASE_BLOCKLISTED: &str = "STANDBY_RELEASE_BLOCKLISTED";
+    pub const RELEASE_BLOCKLISTED: &str = crate::StandbyReason::ReleaseBlocklisted.code();
     /// The same release is already active in a download client.
-    pub const ALREADY_ACTIVE: &str = "STANDBY_ALREADY_ACTIVE";
+    pub const ALREADY_ACTIVE: &str = crate::StandbyReason::AlreadyActive.code();
     /// An operator search or another queue action holds this title; try again once it finishes.
-    pub const TITLE_BUSY: &str = "STANDBY_TITLE_BUSY";
+    pub const TITLE_BUSY: &str = crate::StandbyReason::TitleBusy.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         NOT_FOUND,
@@ -3998,9 +3998,10 @@ pub mod folder_create {
 
 pub mod authorization {
     /// You do not have permission to perform this action.
-    pub const ACTION_PERMISSION_DENIED: &str = "AUTHORIZATION_ACTION_PERMISSION_DENIED";
+    pub const ACTION_PERMISSION_DENIED: &str =
+        crate::AuthorizationReason::ActionPermissionDenied.code();
     /// You do not have access to this library.
-    pub const LIBRARY_ACCESS_DENIED: &str = "AUTHORIZATION_LIBRARY_ACCESS_DENIED";
+    pub const LIBRARY_ACCESS_DENIED: &str = crate::AuthorizationReason::LibraryAccessDenied.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[ACTION_PERMISSION_DENIED, LIBRARY_ACCESS_DENIED];
 }
@@ -6360,12 +6361,12 @@ pub mod jobs {
 
 pub mod events {
     /// You do not have access to this library.
-    pub const LIBRARY_ACCESS_DENIED: &str = "EVENTS_LIBRARY_ACCESS_DENIED";
+    pub const LIBRARY_ACCESS_DENIED: &str = crate::EventReason::LibraryAccessDenied.code();
     /// No active plugin install progress for was not found.
     pub const ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND: &str =
-        "EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND";
+        crate::EventReason::ActivePluginInstallProgressNotFound.code();
     /// Episode was not found.
-    pub const EPISODE_NOT_FOUND: &str = "EVENTS_EPISODE_NOT_FOUND";
+    pub const EPISODE_NOT_FOUND: &str = crate::EventReason::EpisodeNotFound.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         LIBRARY_ACCESS_DENIED,
@@ -6472,16 +6473,18 @@ pub mod admission {
     /// The candidate beats the release already downloading for its scope, but
     /// an automatic grab is never submitted beside a download the client is
     /// still working, so it is refused before it is parked or sent.
-    pub const QUEUED_ITEM_BLOCKS_UPGRADE: &str = "ADMISSION_QUEUED_ITEM_BLOCKS_UPGRADE";
+    pub const QUEUED_ITEM_BLOCKS_UPGRADE: &str =
+        crate::GrabAdmissionReason::QueuedItemBlocksUpgrade.code();
     /// The candidate is the very release the title already holds, downloads
     /// or keeps waiting for another of its quality profiles, so it is not
     /// fetched a second time.
-    pub const HELD_FOR_OTHER_PROFILE: &str = "ADMISSION_HELD_FOR_OTHER_PROFILE";
+    pub const HELD_FOR_OTHER_PROFILE: &str = crate::GrabAdmissionReason::HeldForOtherProfile.code();
     /// The candidate sits in a better tier than the quality profile's
     /// archival quality, and the scope already holds a file, so the
     /// replacement is refused: replacements never go above the archival
     /// quality.
-    pub const ABOVE_ARCHIVAL_QUALITY: &str = "ADMISSION_ABOVE_ARCHIVAL_QUALITY";
+    pub const ABOVE_ARCHIVAL_QUALITY: &str =
+        crate::GrabAdmissionReason::AboveArchivalQuality.code();
     pub const ALL: &[&str] = &[
         QUEUED_ITEM_BLOCKS_UPGRADE,
         HELD_FOR_OTHER_PROFILE,
@@ -7673,21 +7676,22 @@ pub mod media {
 
 pub mod network {
     /// The listening address is not an IPv4 or IPv6 address.
-    pub const BIND_HOST_INVALID: &str = "NETWORK_BIND_HOST_INVALID";
+    pub const BIND_HOST_INVALID: &str = crate::NetworkReason::BindHostInvalid.code();
     /// `SCRYER_BIND` sets the listening address, so the saved one cannot change it.
-    pub const BIND_ENV_PINNED: &str = "NETWORK_BIND_ENV_PINNED";
+    pub const BIND_ENV_PINNED: &str = crate::NetworkReason::BindEnvPinned.code();
     /// A request asked to save and to clear the listening address together.
-    pub const BIND_SAVE_AND_RESET: &str = "NETWORK_BIND_SAVE_AND_RESET";
+    pub const BIND_SAVE_AND_RESET: &str = crate::NetworkReason::BindSaveAndReset.code();
     /// The configured address could not be listened on, so loopback is used.
-    pub const BIND_FALLBACK_UNBINDABLE: &str = "NETWORK_BIND_FALLBACK_UNBINDABLE";
+    pub const BIND_FALLBACK_UNBINDABLE: &str = crate::NetworkReason::BindFallbackUnbindable.code();
     /// The saved listening address is not a valid address, so the default is used.
-    pub const BIND_STORED_HOST_INVALID: &str = "NETWORK_BIND_STORED_HOST_INVALID";
+    pub const BIND_STORED_HOST_INVALID: &str = crate::NetworkReason::BindStoredHostInvalid.code();
     /// The saved listening address could not be read at startup, so the default is used.
-    pub const BIND_STORED_HOST_UNREADABLE: &str = "NETWORK_BIND_STORED_HOST_UNREADABLE";
+    pub const BIND_STORED_HOST_UNREADABLE: &str =
+        crate::NetworkReason::BindStoredHostUnreadable.code();
     /// Nothing about the listening address waits for a restart.
-    pub const RESTART_NOT_REQUIRED: &str = "NETWORK_RESTART_NOT_REQUIRED";
+    pub const RESTART_NOT_REQUIRED: &str = crate::NetworkReason::RestartNotRequired.code();
     /// This process cannot restart itself.
-    pub const RESTART_UNAVAILABLE: &str = "NETWORK_RESTART_UNAVAILABLE";
+    pub const RESTART_UNAVAILABLE: &str = crate::NetworkReason::RestartUnavailable.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         BIND_HOST_INVALID,
@@ -7703,7 +7707,7 @@ pub mod network {
 
 pub mod scripts {
     /// The script schedule is invalid.
-    pub const SCHEDULE_INVALID: &str = "SCRIPTS_SCHEDULE_INVALID";
+    pub const SCHEDULE_INVALID: &str = crate::ScriptReason::ScheduleInvalid.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[SCHEDULE_INVALID];
 }
@@ -8127,13 +8131,13 @@ pub mod profile_slots {
 pub mod image_jobs {
     /// A scheduled artwork run stopped because the nightly window closed;
     /// the remaining artwork waits for the next window.
-    pub const OUTSIDE_WINDOW: &str = "IMAGE_JOB_OUTSIDE_WINDOW";
+    pub const OUTSIDE_WINDOW: &str = crate::ImageJobReason::OutsideWindow.code();
     /// The run finished, but some images failed and stay pending for a
     /// later run.
-    pub const IMAGES_FAILED: &str = "IMAGE_JOB_IMAGES_FAILED";
+    pub const IMAGES_FAILED: &str = crate::ImageJobReason::ImagesFailed.code();
     /// The poster overlay pass finished, but syncing overlay collections to
     /// the media servers failed.
-    pub const COLLECTION_SYNC_FAILED: &str = "IMAGE_JOB_COLLECTION_SYNC_FAILED";
+    pub const COLLECTION_SYNC_FAILED: &str = crate::ImageJobReason::CollectionSyncFailed.code();
     /// Every reason owned by image processing runs.
     pub const ALL: &[&str] = &[OUTSIDE_WINDOW, IMAGES_FAILED, COLLECTION_SYNC_FAILED];
 

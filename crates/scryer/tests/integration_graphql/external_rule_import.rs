@@ -283,7 +283,7 @@ async fn rule_import_needs_catalog_settings_permission_and_hides_other_users_run
             assert_matches!(
                 &refused,
                 AppError::UnauthorizedReason { reason, .. }
-                    if *reason == scryer_application::error_reasons::authorization::ACTION_PERMISSION_DENIED,
+                    if *reason == scryer_application::AuthorizationReason::ActionPermissionDenied.code(),
                 "{refused:?}"
             );
         }

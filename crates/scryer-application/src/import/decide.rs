@@ -847,7 +847,7 @@ pub(crate) fn admission_rejection_to_import(
             ),
         ),
         Reason::AboveArchivalQuality { .. } => (
-            crate::error_reasons::admission::ABOVE_ARCHIVAL_QUALITY,
+            crate::GrabAdmissionReason::AboveArchivalQuality.code(),
             ImportSkipReason::PolicyMismatch,
             format!(
                 "existing file {path} for {scope_label} cannot be replaced above the quality \

@@ -6,6 +6,24 @@ use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 
+crate::reason_codes! {
+    /// Why an image processing run (artwork encoding, the title image cache
+    /// refresh, the poster overlay pass) ended the way it did.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum ImageJobReason {
+        /// A scheduled artwork run stopped because the nightly window closed;
+        /// the remaining artwork waits for the next window.
+        OutsideWindow => "IMAGE_JOB_OUTSIDE_WINDOW",
+        /// The run finished, but some images failed and stay pending for a
+        /// later run.
+        ImagesFailed => "IMAGE_JOB_IMAGES_FAILED",
+        /// The poster overlay pass finished, but syncing overlay collections to
+        /// the media servers failed.
+        CollectionSyncFailed => "IMAGE_JOB_COLLECTION_SYNC_FAILED",
+    }
+}
+
 const SCHEDULE_POLL: Duration = Duration::from_mins(1);
 
 /// The host-local hours artwork is encoded in unless someone starts it.
@@ -251,7 +269,7 @@ impl AppUseCase {
             }
             if !manual && !artwork_window_open(&now()) {
                 summary.reason = "Waiting for the next nightly window".into();
-                summary.outcome = Some(crate::error_reasons::image_jobs::OUTSIDE_WINDOW);
+                summary.outcome = Some(crate::ImageJobReason::OutsideWindow.code());
                 break;
             }
             if !self
@@ -331,7 +349,7 @@ impl AppUseCase {
                 }
                 .into();
                 summary.outcome =
-                    (summary.failed > 0).then_some(crate::error_reasons::image_jobs::IMAGES_FAILED);
+                    (summary.failed > 0).then_some(crate::ImageJobReason::ImagesFailed.code());
                 break;
             }
 

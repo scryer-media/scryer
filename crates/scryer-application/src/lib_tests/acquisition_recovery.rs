@@ -992,7 +992,7 @@ async fn an_upgrade_waits_while_the_queued_movie_download_is_live() {
         PendingGrabOutcome::QueueCovered { queued_release, reason, .. }
             if queued_release == "Lantern.Quay.2024.720p.WEB-DL-GRP"
                 && reason.reason_code()
-                    == Some(crate::error_reasons::admission::QUEUED_ITEM_BLOCKS_UPGRADE),
+                    == Some(crate::GrabAdmissionReason::QueuedItemBlocksUpgrade),
         "admission refuses the upgrade with the coded queue reason: {outcome:?}"
     );
     assert!(client.submitted_release_titles.lock().await.is_empty());
