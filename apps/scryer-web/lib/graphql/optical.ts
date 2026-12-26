@@ -769,6 +769,9 @@ export const opticalDiscMenuQuery = `query OpticalDiscMenu($importId: ID!) {
           kind
           number
           chapter
+          audio
+          subtitle
+          angle
           computed
           resolved { kind titleIds chapter page playAll }
         }

@@ -462,6 +462,7 @@ fn linked(links: &[(&str, u32)], pages: &[Vec<ResolvedMenuTarget>]) -> OpticalDi
         title_set: None,
         audio: None,
         subtitle: None,
+        angle: None,
         computed: resolved == ResolvedMenuTarget::Unresolved,
         by_running: false,
         run: Vec::new(),

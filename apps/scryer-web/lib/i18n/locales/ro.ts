@@ -6860,7 +6860,10 @@ const ro: LocaleDictionary = {
     "Trimite un rezumat al bibliotecii dvs. la gateway-ul de metadate, astfel încât Descoperirea să poată recomanda titluri pe baza a ceea ce dețineți. Datele de vizionare NU sunt trimise la gateway: ceea ce vizionați dvs. și utilizatorii rămâne pe serverul dvs. Opriți-o pentru a limita Descoperirea la fluxurile publice.",
   "settings.hiddenSubsystemsLabel": "Funcții",
   "settings.hiddenSubsystemsHelp":
-    "Dezactivează o funcție pe care nu o folosește nimeni aici pentru a o elimina din meniuri și din căutare pentru toți. Se schimbă doar ce este afișat: tot ce este deja configurat continuă să ruleze și nimic nu se șterge.",
+    "Dezactivează o funcție pe care nu o folosește nimeni aici pentru a o elimina din meniuri și din căutare pentru toți. Se schimbă doar ce este afișat: tot ce este deja configurat continuă să ruleze și nimic nu se șterge. Transcodarea este excepția: cât timp este dezactivată, lucrătorii noi nu pot cere conectarea, iar Scryer nu se anunță în rețeaua locală. Activarea transcodării deschide portul la care se conectează lucrătorii, iar dezactivarea ei nu închide portul până la repornirea Scryer.",
+  "settings.localNetworkAnnounceLabel": "Anunță Scryer în rețeaua locală",
+  "settings.localNetworkAnnounceHelp":
+    "Aplicația de transcodare de pe alt calculator poate astfel găsi acest Scryer și îi poate propune URL-ul. Se aplică numai cât timp transcodarea este activată. Un Scryer în Docker de obicei nu poate fi găsit astfel: introdu URL-ul lui în aplicație.",
   "settings.adultContentAllowedLabel": "Permite conținutul pentru adulți",
   "settings.adultContentAllowedHelp":
     "Permite fiecărei persoane să aleagă dacă vede titluri pentru adulți în descoperire și în căutare. Nu sunt afișate nimănui până când nu activează opțiunea și în propriul profil. Titlurile pe care le aveți deja nu sunt afectate.",
@@ -17064,6 +17067,12 @@ const ro: LocaleDictionary = {
     "Scryer pornește singur acest lucrător. Modificați-l prin gazda SSH a lui sau prin setarea lucrătorului local.",
   "transcoding.refusal.workerNameTaken":
     "Există deja un lucrător cu acest nume.",
+  "transcoding.refusal.pairingNotFound":
+    "Acest lucrător nu mai așteaptă. Conectați-l din nou din aplicația lui.",
+  "transcoding.refusal.pairingAlreadyRegistered":
+    "Acest calculator este deja înregistrat ca lucrător. Eliminați-l din listă pentru a-l conecta din nou.",
+  "transcoding.refusal.pairingDisabled":
+    "Lucrătorii nu se pot conecta astfel cât timp transcodarea este dezactivată sau Scryer nu ascultă conexiuni de la lucrători.",
   "transcoding.refusal.workerNotFound": "Acest lucrător nu mai există.",
   "transcoding.health.scratchNotWritable":
     "Folderul de lucru nu a trecut testul de scriere.",
@@ -17086,6 +17095,19 @@ const ro: LocaleDictionary = {
     "ffmpeg-ul lucrătorului {{release}} este mai vechi decât {{minimum}}, cea mai veche versiune folosită de Scryer, așa că nu primește sarcini.",
   "transcoding.health.ffmpegReleaseUnknown":
     "ffmpeg-ul lucrătorului nu raportează un număr de versiune. Scryer necesită ffmpeg {{minimum}} sau mai nou, așa că nu primește sarcini.",
+  "transcoding.pairing.title": "În așteptarea conectării",
+  "transcoding.pairing.help":
+    "Deschideți aplicația de transcodare pe alt calculator și introduceți URL-ul acestui Scryer. Aplicația afișează un cod și așteaptă aici cinci minute. Aprobați-o numai când codurile coincid.",
+  "transcoding.pairing.empty": "Niciun lucrător nu așteaptă.",
+  "transcoding.pairing.loadFailed":
+    "Lucrătorii în așteptare nu au putut fi încărcați.",
+  "transcoding.pairing.code": "Cod",
+  "transcoding.pairing.address": "Adresă",
+  "transcoding.pairing.timeLeft": "Timp rămas",
+  "transcoding.pairing.approveTitle": "Aprobați acest lucrător?",
+  "transcoding.pairing.approveHelp":
+    "Aprobați numai dacă aplicația afișează același cod. Lucrătorul se poate apoi conecta și poate rula codificări pentru Scryer.",
+  "transcoding.pairing.approved": "{{name}} este aprobat și se poate conecta.",
   "transcoding.workers.title": "Lucrători",
   "transcoding.workers.help":
     "Un lucrător este o mașină care rulează codificări ffmpeg pentru Scryer. Înregistrați-l aici, apoi dați-i tokenul.",
@@ -17099,7 +17121,17 @@ const ro: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "Dați acest șir de înrolare lucrătorului pentru a-l conecta. Conține adresa de legătură a Scryer, amprenta cheii sale și un token. Este afișat doar acum, funcționează o singură dată și expiră dacă nu este folosit.",
   "transcoding.workers.linkNotListening":
-    "Legătura pentru lucrători nu ascultă, așa că este afișat doar tokenul. Setați SCRYER_TRANSCODE_LINK_BIND și SCRYER_TRANSCODE_LINK_ADDRESS și reporniți Scryer pentru a emite șiruri de înrolare.",
+    "Scryer nu are o adresă pe care să o dea acestui lucrător, așa că este afișat doar tokenul. Dacă Scryer ascultă conexiunile lucrătorilor, setați SCRYER_TRANSCODE_LINK_ADDRESS și reporniți Scryer pentru a emite șiruri de înrolare.",
+  "transcoding.link.listening":
+    "Lucrătorii se conectează la Scryer pe portul TCP {{port}}. Dacă Scryer rulează în Docker, publicați și acest port.",
+  "transcoding.link.portInUse":
+    "Lucrătorii nu se pot conecta: alt program de pe acest server folosește portul TCP {{port}}. Eliberați portul, apoi dezactivați și reactivați transcodarea, sau setați alt port în SCRYER_TRANSCODE_LINK_BIND și reporniți Scryer.",
+  "transcoding.link.settingInvalid":
+    "Lucrătorii nu se pot conecta: SCRYER_TRANSCODE_LINK_BIND sau SCRYER_TRANSCODE_LINK_ADDRESS nu este setată corect. Corectați-o și reporniți Scryer.",
+  "transcoding.link.failed":
+    "Lucrătorii nu se pot conecta: Scryer nu a putut deschide portul pentru ei. Jurnalul Scryer arată motivul.",
+  "transcoding.link.stopped":
+    "Lucrătorii nu se pot conecta: Scryer a încetat să le asculte conexiunile. Cât timp transcodarea este activată, Scryer încearcă singur să asculte din nou.",
   "transcoding.workers.disconnected": "Neconectat",
   "transcoding.workers.holdsJob": "Reține o sarcină",
   "transcoding.workers.tokenExpires": "Tokenul expiră {{time}}",
@@ -18069,6 +18101,9 @@ const ro: LocaleDictionary = {
   "optical.menu.selectsTitle": "Selectează {{title}}",
   "optical.menu.selectsTitleChapter":
     "Selectează {{title}} de la capitolul {{chapter}}",
+  "optical.menu.audioTrack": "pistă audio {{number}}",
+  "optical.menu.subtitleTrack": "pistă de subtitrare {{number}}",
+  "optical.menu.angle": "unghi {{number}}",
   "optical.menu.playAll":
     "Redă {{count}} titluri pe rând și nu selectează nimic",
   "optical.menu.playAllAs": "Redă tot ca {{title}} și nu selectează nimic",

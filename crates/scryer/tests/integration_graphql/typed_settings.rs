@@ -2639,3 +2639,158 @@ async fn graphql_local_ffmpeg_switch_needs_system_settings_and_round_trips() {
     );
     assert_eq!(read().await["enabled"], json!(false));
 }
+
+/// Start a pairing and show its nonce, as the waiting worker does over HTTP.
+/// The key, nonce and commitment are one of the exchange's fixed vectors.
+async fn waiting_pairing(ctx: &TestContext) -> String {
+    use scryer_application::transcoding::workers::pairing::{
+        PairingBytes, PairingPlatform, PairingRequest,
+    };
+    let bytes = |hex: &str| PairingBytes::parse(hex).expect("64 hex digits");
+    let started = ctx
+        .app
+        .start_transcode_worker_pairing(PairingRequest {
+            protocol: 1,
+            name: String::new(),
+            platform: PairingPlatform::Macos,
+            version: "1.2.3".to_string(),
+            worker_key: bytes("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"),
+            commitment: bytes("917447d7c1467df720f77c582ca64046aa8eecec8f45c1dfd27c43958a932f6a"),
+            address: Some("192.0.2.4".parse().expect("ip")),
+            reached_by: None,
+        })
+        .await
+        .expect("started");
+    ctx.app
+        .reveal_transcode_worker_pairing(
+            &started.id,
+            started.poll.expose(),
+            bytes("404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f"),
+        )
+        .await
+        .expect("revealed");
+    started.id
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn graphql_waiting_transcode_workers_are_decided_by_administrators_only() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind");
+    let address = listener.local_addr().expect("address").to_string();
+    let serving = ctx
+        .transcode_link
+        .start_on(
+            ctx.app.clone(),
+            listener,
+            address,
+            scryer_interface_transcode_link::link::accept::ServeLimits::default(),
+        )
+        .await
+        .expect("the link listens");
+    tokio::spawn(serving);
+    let on = gql(
+        &ctx,
+        "mutation { updateGeneralSettings(input: { hiddenSubsystems: [] }) { hiddenSubsystems } }",
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&on);
+
+    let id = waiting_pairing(&ctx).await;
+    let list = "query { transcodeWorkerPairings {
+        id name platform version address code expiresAt
+    } }";
+    let approve = "mutation Approve($id: ID!, $name: String) {
+        approveTranscodeWorkerPairing(id: $id, name: $name) { name status }
+    }";
+    let deny = "mutation Deny($id: ID!) { denyTranscodeWorkerPairing(id: $id) }";
+
+    // Without the permission: neither seen nor decided.
+    for (query, variables, field) in [
+        (list, json!({}), "transcodeWorkerPairings"),
+        (
+            approve,
+            json!({"id": id, "name": "Desk"}),
+            "approveTranscodeWorkerPairing",
+        ),
+        (deny, json!({"id": id}), "denyTranscodeWorkerPairing"),
+    ] {
+        let request = graphql_turbo::Request::new(query)
+            .variables(graphql_turbo::Variables::from_json(variables))
+            .data(manage_users_actor("fixture-user-manager"));
+        let refused =
+            serde_json::to_value(ctx.schema.execute(request).await).expect("response json");
+        assert_graphql_field_denied(&refused, field);
+    }
+
+    let listed = gql(&ctx, list, json!({})).await;
+    assert_no_errors(&listed);
+    let waiting = &listed["data"]["transcodeWorkerPairings"];
+    assert_eq!(waiting.as_array().map(Vec::len), Some(1));
+    assert_eq!(waiting[0]["id"], id);
+    assert_eq!(waiting[0]["name"], Value::Null);
+    assert_eq!(waiting[0]["platform"], "MACOS");
+    assert_eq!(waiting[0]["address"], "192.0.2.4");
+    assert_eq!(waiting[0]["code"].as_str().map(str::len), Some(6));
+
+    // The wrong pairing.
+    for (query, variables) in [
+        (approve, json!({"id": "unknown", "name": "Desk"})),
+        (deny, json!({"id": "unknown"})),
+    ] {
+        let refused = gql(&ctx, query, variables).await;
+        assert_eq!(
+            refused["errors"][0]["extensions"]["reason"],
+            "TRANSCODE_PAIRING_NOT_FOUND"
+        );
+    }
+
+    let unnamed = gql(&ctx, approve, json!({"id": id})).await;
+    assert_eq!(
+        unnamed["errors"][0]["extensions"]["reason"],
+        "TRANSCODE_WORKER_NAME_REQUIRED"
+    );
+    let approved = gql(&ctx, approve, json!({"id": id, "name": "Desk"})).await;
+    assert_no_errors(&approved);
+    assert_eq!(
+        approved["data"]["approveTranscodeWorkerPairing"],
+        json!({"name": "Desk", "status": "AWAITING_ENROLMENT"})
+    );
+    let after = gql(&ctx, list, json!({})).await;
+    assert_eq!(after["data"]["transcodeWorkerPairings"], json!([]));
+
+    let other = waiting_pairing(&ctx).await;
+    let denied = gql(&ctx, deny, json!({"id": other})).await;
+    assert_no_errors(&denied);
+    assert_eq!(denied["data"]["denyTranscodeWorkerPairing"], true);
+}
+
+#[tokio::test]
+async fn graphql_local_network_announcement_is_on_until_it_is_turned_off() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    let read = "query { generalSettings { localNetworkAnnounceEnabled } }";
+    let before = gql(&ctx, read, json!({})).await;
+    assert_no_errors(&before);
+    assert_eq!(
+        before["data"]["generalSettings"]["localNetworkAnnounceEnabled"],
+        true
+    );
+    let saved = gql(
+        &ctx,
+        "mutation { updateGeneralSettings(input: { localNetworkAnnounceEnabled: false }) {
+            localNetworkAnnounceEnabled
+        } }",
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&saved);
+    let after = gql(&ctx, read, json!({})).await;
+    assert_eq!(
+        after["data"]["generalSettings"]["localNetworkAnnounceEnabled"],
+        false
+    );
+}

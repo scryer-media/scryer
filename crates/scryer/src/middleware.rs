@@ -4097,11 +4097,16 @@ pub(crate) async fn rate_limit_http_api(
     match auth_state.rate_limiter.check_http(rate_limit_class, &key) {
         Ok(()) => next.run(request).await,
         Err(decision) => {
-            let mut response = (
-                StatusCode::TOO_MANY_REQUESTS,
-                Json(ErrorResponse::new(decision.message)),
-            )
-                .into_response();
+            let mut response = if crate::transcode_pairing_routes::is_endpoint(request.uri().path())
+            {
+                crate::transcode_pairing_routes::rate_limited(decision.retry_after)
+            } else {
+                (
+                    StatusCode::TOO_MANY_REQUESTS,
+                    Json(ErrorResponse::new(decision.message)),
+                )
+                    .into_response()
+            };
             if let Some(retry_after) = decision.retry_after
                 && let Ok(value) = http::HeaderValue::from_str(&retry_after.as_secs().to_string())
             {
@@ -4123,6 +4128,9 @@ fn classify_http_rate_limit(_method: &Method, path: &str) -> Option<HttpRateLimi
     }
     if path == crate::oidc_routes::OIDC_BACKCHANNEL_LOGOUT_PATH {
         return Some(HttpRateLimitClass::OidcLogout);
+    }
+    if path == crate::transcode_pairing_routes::TRANSCODE_PAIRING_PATH {
+        return Some(HttpRateLimitClass::PairingStart);
     }
     if path == "/oauth/token"
         || path == "/oauth/authorize/decision"

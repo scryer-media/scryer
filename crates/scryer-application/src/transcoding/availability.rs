@@ -7,6 +7,10 @@
 //! [`refusal::AvailabilityReason::DisabledByEnvironment`], and everything that only reads,
 //! stops or removes still works. Nothing the user has is changed by it.
 
+use tokio::sync::broadcast::Receiver;
+use tokio::sync::broadcast::error::RecvError;
+
+use crate::settings::keys::HIDDEN_SUBSYSTEMS_KEY;
 use crate::{AppError, AppResult, AppUseCase};
 
 /// The variable the host sets to turn transcoding off.
@@ -33,6 +37,21 @@ impl AppUseCase {
         self.runtime.environment.transcoding_disabled_by_environment
     }
 
+    /// Whether transcoding is on: the host did not turn it off, and it is
+    /// not among the subsystems an administrator turned off in Settings →
+    /// General. That switch otherwise changes only what the web app offers;
+    /// what reads it here is the server work that exists only to let new
+    /// workers in, which is starting the listener they connect to, pairing,
+    /// and announcing Scryer on the local network. Workers, jobs, a listener
+    /// already running and everything already set up do not.
+    pub async fn transcoding_turned_on(&self) -> AppResult<bool> {
+        Ok(!self.transcoding_disabled_by_environment()
+            && !self
+                .hidden_subsystems()
+                .await?
+                .contains(&crate::Subsystem::Transcoding))
+    }
+
     /// Refuse when the host turned transcoding off. Every entry point that
     /// starts, resumes or sets up transcoding calls this after its own
     /// permission check, so a caller without permission still gets that
@@ -42,6 +61,39 @@ impl AppUseCase {
             return Err(transcoding_disabled_refusal());
         }
         Ok(())
+    }
+}
+
+/// Waits for saves that may have turned transcoding on or off.
+pub struct TranscodingSwitchChanges(Receiver<Vec<String>>);
+
+impl TranscodingSwitchChanges {
+    /// Wait for the next one. `false` when there will be no more.
+    pub async fn next(&mut self) -> bool {
+        next_settings_change(&mut self.0, |key| key == HIDDEN_SUBSYSTEMS_KEY).await
+    }
+}
+
+impl AppUseCase {
+    /// The saves from now on that may have turned transcoding on or off.
+    pub fn transcoding_switch_changes(&self) -> TranscodingSwitchChanges {
+        TranscodingSwitchChanges(self.runtime.events.settings_changed_broadcast.subscribe())
+    }
+}
+
+/// Wait for a save of a setting `concerns` accepts. `false` when there will
+/// be no more.
+pub(crate) async fn next_settings_change(
+    changes: &mut Receiver<Vec<String>>,
+    concerns: impl Fn(&str) -> bool,
+) -> bool {
+    loop {
+        match changes.recv().await {
+            Ok(keys) if !keys.iter().any(|key| concerns(key)) => {}
+            // Saves that were missed may have been of these.
+            Ok(_) | Err(RecvError::Lagged(_)) => return true,
+            Err(RecvError::Closed) => return false,
+        }
     }
 }
 

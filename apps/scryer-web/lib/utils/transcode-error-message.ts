@@ -108,6 +108,12 @@ export const TRANSCODE_REFUSAL_KEYS = {
   TRANSCODE_WORKER_STARTED_BY_SCRYER:
     "transcoding.refusal.workerStartedByScryer",
   TRANSCODE_WORKER_NOT_FOUND: "transcoding.refusal.workerNotFound",
+  // Deciding on a waiting worker (`transcoding/workers/pairing.rs`). The
+  // other pairing reasons answer the waiting worker itself, never the web.
+  TRANSCODE_PAIRING_NOT_FOUND: "transcoding.refusal.pairingNotFound",
+  TRANSCODE_PAIRING_ALREADY_REGISTERED:
+    "transcoding.refusal.pairingAlreadyRegistered",
+  TRANSCODE_PAIRING_DISABLED: "transcoding.refusal.pairingDisabled",
   TRANSCODE_WORKER_ALREADY_REVOKED: "transcoding.refusal.workerAlreadyRevoked",
   TRANSCODE_WORKER_LIMIT_REACHED: "transcoding.refusal.workerLimitReached",
   TRANSCODE_WORKER_TOO_MANY_PARKED_JOBS:

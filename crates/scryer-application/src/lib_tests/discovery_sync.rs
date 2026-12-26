@@ -3581,6 +3581,7 @@ fn update_discovery_country(country: &str) -> crate::UpdateGeneralSettings {
         srrdb_filename_recovery_enabled: None,
         thediscdb_lookup_enabled: None,
         adult_content_allowed: None,
+        local_network_announce_enabled: None,
         keep_history_forever: None,
         history_retention_days: None,
         image_cache_max_size_mb: None,

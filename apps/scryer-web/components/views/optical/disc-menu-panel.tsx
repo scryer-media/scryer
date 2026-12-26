@@ -30,6 +30,7 @@ import {
   type MenuRectPercent,
   choicePages,
   menuButtonChoice,
+  menuButtonSelection,
   menuChoiceActive,
   menuMissingKey,
   menuNavBack,
@@ -69,6 +70,18 @@ function effectiveChoice(
   return choice;
 }
 
+/** The streams and the angle `button` plays its title with, in words. */
+function describeSelection(button: MenuButton, t: Translate): string[] {
+  const { audio, subtitle, angle } = menuButtonSelection(button);
+  return [
+    audio !== null ? t("optical.menu.audioTrack", { number: audio }) : null,
+    subtitle !== null
+      ? t("optical.menu.subtitleTrack", { number: subtitle })
+      : null,
+    angle !== null ? t("optical.menu.angle", { number: angle }) : null,
+  ].filter((part) => part !== null);
+}
+
 /** What `button` would select, in words, for its tooltip and label. */
 function describeChoice(
   button: MenuButton,
@@ -84,12 +97,14 @@ function describeChoice(
       // A run of chapters is named by its title's own chapter numbers.
       const run = parseDiscTitleId(choice.titleId);
       const before = run.kind === "CHAPTERS" ? run.first - 1 : 0;
-      return choice.chapter !== null
-        ? t("optical.menu.selectsTitleChapter", {
-            title,
-            chapter: before + choice.chapter,
-          })
-        : t("optical.menu.selectsTitle", { title });
+      const action =
+        choice.chapter !== null
+          ? t("optical.menu.selectsTitleChapter", {
+              title,
+              chapter: before + choice.chapter,
+            })
+          : t("optical.menu.selectsTitle", { title });
+      return [action, ...describeSelection(button, t)].join(" · ");
     }
     case "PLAY_ALL": {
       // A disc's play-all is most often one title that plays the others.

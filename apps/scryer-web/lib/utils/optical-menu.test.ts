@@ -9,6 +9,7 @@ import {
   choicePageOf,
   choicePages,
   menuButtonChoice,
+  menuButtonSelection,
   menuChoiceActive,
   menuChoiceActs,
   menuMayChange,
@@ -63,6 +64,9 @@ function button(
       kind: "PLAYLIST",
       number: null,
       chapter: null,
+      audio: null,
+      subtitle: null,
+      angle: null,
       computed: target.kind === "UNRESOLVED",
       resolved: target,
     })),
@@ -112,6 +116,34 @@ const MENU: DiscMenu = {
     ]),
   ],
 };
+
+test("a button's selection is what all of its targets that play say", () => {
+  const played = resolved("TITLES", { titleIds: ["00801"] });
+  const one = button(0, [played]);
+  const [target] = one.targets;
+  const selects = (...targets: object[]) =>
+    menuButtonSelection({
+      targets: targets.map((over) => ({ ...target, ...over })),
+    });
+  const none = { audio: null, subtitle: null, angle: null };
+  assert.deepEqual(menuButtonSelection(one), none);
+  assert.deepEqual(selects({ audio: 2, subtitle: 3, angle: 4 }), {
+    audio: 2,
+    subtitle: 3,
+    angle: 4,
+  });
+  assert.deepEqual(
+    selects(
+      { audio: 2, angle: 1 },
+      { audio: 2, angle: 2 },
+      { audio: 9, resolved: resolved("UNRESOLVED") },
+    ),
+    { ...none, audio: 2 },
+  );
+  assert.deepEqual(selects({ audio: 2 }, {}), none);
+  assert.deepEqual(selects({ kind: "PAGE", audio: 2 }), none);
+  assert.deepEqual(selects(), none);
+});
 
 test("pages that only pass on are never offered", () => {
   assert.deepEqual(

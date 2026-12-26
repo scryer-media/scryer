@@ -295,6 +295,59 @@ pub struct TranscodeWorkersPayload {
     /// The oldest ffmpeg release a worker may run and be given jobs, as
     /// `major.minor`.
     pub(crate) minimum_ffmpeg_release: String,
+    /// The listener workers connect to.
+    pub(crate) link: TranscodeWorkerLinkPayload,
+}
+
+/// Where the listener that transcode workers connect to stands.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(
+    name = "TranscodeWorkerLinkState",
+    rename_items = "SCREAMING_SNAKE_CASE"
+)]
+pub enum TranscodeWorkerLinkStateValue {
+    /// Not started: it starts when transcoding is first turned on.
+    Off,
+    /// Workers can connect.
+    Listening,
+    /// It could not start, or ended; `failure` says why.
+    Failed,
+}
+
+/// Why Scryer does not listen for transcode workers.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(
+    name = "TranscodeWorkerLinkFailure",
+    rename_items = "SCREAMING_SNAKE_CASE"
+)]
+pub enum TranscodeWorkerLinkFailureValue {
+    /// Another program has the port.
+    PortInUse,
+    /// The system does not let Scryer open the port.
+    NotPermitted,
+    /// The address to listen on is not one of the host's.
+    AddressUnavailable,
+    /// The environment's link settings cannot be used.
+    SettingInvalid,
+    /// Scryer's link key could not be loaded or created.
+    IdentityUnavailable,
+    /// The port could not be opened for another reason.
+    NotOpened,
+    /// The listener ended while Scryer runs.
+    Stopped,
+}
+
+/// The listener that transcode workers connect to.
+#[derive(SimpleObject)]
+#[graphql(name = "TranscodeWorkerLink")]
+pub struct TranscodeWorkerLinkPayload {
+    /// Whether workers can connect.
+    pub(crate) state: TranscodeWorkerLinkStateValue,
+    /// The TCP port it listens on, or could not open. Null while it is off,
+    /// and when no port is known.
+    pub(crate) port: Option<i32>,
+    /// Why it does not listen; null unless it failed.
+    pub(crate) failure: Option<TranscodeWorkerLinkFailureValue>,
 }
 
 /// A job a worker parked: its passes kept failing in a way retrying does
@@ -350,6 +403,40 @@ pub struct RegisterTranscodeWorkerPayload {
     pub(crate) enrolment_string: Option<String>,
 }
 
+/// What kind of machine a waiting worker says it runs on.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum TranscodeWorkerPlatformValue {
+    /// Windows.
+    Windows,
+    /// macOS.
+    Macos,
+    /// Linux.
+    Linux,
+}
+
+/// A desktop transcode worker that asked to connect and waits for an
+/// administrator to compare its code. Everything but the code is what the
+/// worker says about itself.
+#[derive(SimpleObject)]
+#[graphql(name = "TranscodeWorkerPairing")]
+pub struct TranscodeWorkerPairingPayload {
+    /// The pairing to approve or deny.
+    pub(crate) id: ID,
+    /// What the worker calls itself; null when it sent no name.
+    pub(crate) name: Option<String>,
+    /// What it runs on.
+    pub(crate) platform: TranscodeWorkerPlatformValue,
+    /// Its version.
+    pub(crate) version: String,
+    /// The network address the request came from.
+    pub(crate) address: Option<String>,
+    /// The six digits the worker shows as well. Approve only when they match.
+    pub(crate) code: String,
+    /// When it stops waiting.
+    pub(crate) expires_at: chrono::DateTime<chrono::Utc>,
+}
+
 #[derive(Default)]
 pub struct TranscodeWorkerQueries;
 
@@ -384,6 +471,21 @@ impl TranscodeWorkerQueries {
             }
         }
         Ok(payload)
+    }
+
+    /// The desktop workers waiting for an administrator to compare their code,
+    /// oldest first; never more than eight. Needs the transcode worker admin
+    /// permission. Changes ride on `transcodeWorkerPairingsChanged`.
+    async fn transcode_worker_pairings(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<Vec<TranscodeWorkerPairingPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.list_transcode_worker_pairings(&actor)
+            .await
+            .map(|waiting| waiting.into_iter().map(Into::into).collect())
+            .map_err(to_gql_error)
     }
 
     /// What one transcode worker's ffmpeg and hardware can do, as it
@@ -443,6 +545,8 @@ pub struct TranscodeWorkerMutations;
 #[Object]
 impl TranscodeWorkerMutations {
     /// Register a transcode worker and issue its single-use enrolment token.
+    /// The enrolment string names the host this request was made to, unless
+    /// the environment names the address workers connect to.
     async fn register_transcode_worker(
         &self,
         ctx: &Context<'_>,
@@ -452,7 +556,7 @@ impl TranscodeWorkerMutations {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let registered = app
-            .register_transcode_worker(&actor, &name)
+            .register_transcode_worker(&actor, &name, request_host_from_ctx(ctx).as_deref())
             .await
             .map_err(to_gql_error)?;
         Ok(RegisterTranscodeWorkerPayload {
@@ -460,6 +564,39 @@ impl TranscodeWorkerMutations {
             enrolment_token: registered.enrolment_token,
             enrolment_string: registered.enrolment_string,
         })
+    }
+
+    /// Approve a waiting desktop worker whose code matches: it is registered
+    /// and can enrol, with the key the code was computed for and no other.
+    async fn approve_transcode_worker_pairing(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The pairing to approve.")] id: ID,
+        #[graphql(
+            desc = "The worker's name, at most 64 characters and unique ignoring case. Omit to use the name the worker sent; required when it sent none."
+        )]
+        name: Option<String>,
+    ) -> GqlResult<TranscodeWorkerPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.approve_transcode_worker_pairing(&actor, id.as_str(), name.as_deref())
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// Turn a waiting desktop worker away.
+    async fn deny_transcode_worker_pairing(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The pairing to deny.")] id: ID,
+    ) -> GqlResult<bool> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.deny_transcode_worker_pairing(&actor, id.as_str())
+            .await
+            .map_err(to_gql_error)?;
+        Ok(true)
     }
 
     /// Rename a transcode worker.
