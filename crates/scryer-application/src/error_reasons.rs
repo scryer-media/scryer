@@ -5757,49 +5757,59 @@ pub mod library_graph {
 
 pub mod application_upgrade {
     /// Invalid installer digest.
-    pub const INSTALLER_DIGEST_INVALID: &str = "APPLICATION_UPGRADE_INSTALLER_DIGEST_INVALID";
+    pub const INSTALLER_DIGEST_INVALID: &str =
+        crate::ApplicationUpgradeReason::InstallerDigestInvalid.code();
     /// ExpectedTag must not be empty.
-    pub const EXPECTEDTAG_REQUIRED: &str = "APPLICATION_UPGRADE_EXPECTEDTAG_REQUIRED";
+    pub const EXPECTEDTAG_REQUIRED: &str =
+        crate::ApplicationUpgradeReason::ExpectedtagRequired.code();
     /// ExpectedVersion must not be empty.
-    pub const EXPECTEDVERSION_REQUIRED: &str = "APPLICATION_UPGRADE_EXPECTEDVERSION_REQUIRED";
+    pub const EXPECTEDVERSION_REQUIRED: &str =
+        crate::ApplicationUpgradeReason::ExpectedversionRequired.code();
     /// No application update notice is available.
     pub const NO_APPLICATION_UPDATE_NOTICE_UNAVAILABLE: &str =
-        "APPLICATION_UPGRADE_NO_APPLICATION_UPDATE_NOTICE_UNAVAILABLE";
+        crate::ApplicationUpgradeReason::NoApplicationUpdateNoticeUnavailable.code();
     /// The application update notice is not available.
     pub const APPLICATION_UPDATE_NOTICE_UNAVAILABLE: &str =
-        "APPLICATION_UPGRADE_APPLICATION_UPDATE_NOTICE_UNAVAILABLE";
+        crate::ApplicationUpgradeReason::ApplicationUpdateNoticeUnavailable.code();
     /// ExpectedTag does not match the current application update notice.
     pub const EXPECTEDTAG_DOES_NOT_MATCH_CURRENT_APPLICATION_UPDATE_NOTICE: &str =
-        "APPLICATION_UPGRADE_EXPECTEDTAG_DOES_NOT_MATCH_CURRENT_APPLICATION_UPDATE_NOTICE";
+        crate::ApplicationUpgradeReason::ExpectedtagDoesNotMatchCurrentApplicationUpdateNotice
+            .code();
     /// ExpectedVersion does not match the current application update notice.
     pub const EXPECTEDVERSION_DOES_NOT_MATCH_CURRENT_APPLICATION_UPDATE_NOTICE: &str =
-        "APPLICATION_UPGRADE_EXPECTEDVERSION_DOES_NOT_MATCH_CURRENT_APPLICATION_UPDATE_NOTICE";
+        crate::ApplicationUpgradeReason::ExpectedversionDoesNotMatchCurrentApplicationUpdateNotice
+            .code();
     /// ExpectedVersion must be strictly newer than the running version.
-    pub const EXPECTEDVERSION_INVALID: &str = "APPLICATION_UPGRADE_EXPECTEDVERSION_INVALID";
+    pub const EXPECTEDVERSION_INVALID: &str =
+        crate::ApplicationUpgradeReason::ExpectedversionInvalid.code();
     /// Application upgrade installation is not eligible.
-    pub const INSTALLATION_UNAVAILABLE: &str = "APPLICATION_UPGRADE_INSTALLATION_UNAVAILABLE";
+    pub const INSTALLATION_UNAVAILABLE: &str =
+        crate::ApplicationUpgradeReason::InstallationUnavailable.code();
     /// An application upgrade job is already running.
-    pub const JOB_ALREADY_RUNNING: &str = "APPLICATION_UPGRADE_JOB_ALREADY_RUNNING";
+    pub const JOB_ALREADY_RUNNING: &str = crate::ApplicationUpgradeReason::JobAlreadyRunning.code();
     /// Upgrade manifest tag does not match expectedTag.
     pub const UPGRADE_MANIFEST_TAG_DOES_NOT_MATCH_EXPECTEDTAG: &str =
-        "APPLICATION_UPGRADE_UPGRADE_MANIFEST_TAG_DOES_NOT_MATCH_EXPECTEDTAG";
+        crate::ApplicationUpgradeReason::UpgradeManifestTagDoesNotMatchExpectedtag.code();
     /// Upgrade manifest version does not match expectedVersion.
     pub const UPGRADE_MANIFEST_VERSION_DOES_NOT_MATCH_EXPECTEDVERSION: &str =
-        "APPLICATION_UPGRADE_UPGRADE_MANIFEST_VERSION_DOES_NOT_MATCH_EXPECTEDVERSION";
+        crate::ApplicationUpgradeReason::UpgradeManifestVersionDoesNotMatchExpectedversion.code();
     /// Running executable has no parent directory.
     pub const RUNNING_EXECUTABLE_NO_PARENT_DIRECTORY: &str =
-        "APPLICATION_UPGRADE_RUNNING_EXECUTABLE_NO_PARENT_DIRECTORY";
+        crate::ApplicationUpgradeReason::RunningExecutableNoParentDirectory.code();
     /// Refusing to overwrite an existing application backup.
-    pub const BACKUP_ALREADY_EXISTS: &str = "APPLICATION_UPGRADE_BACKUP_ALREADY_EXISTS";
+    pub const BACKUP_ALREADY_EXISTS: &str =
+        crate::ApplicationUpgradeReason::BackupAlreadyExists.code();
     /// The application upgrade journal uses an unsupported schema.
-    pub const JOURNAL_SCHEMA_UNSUPPORTED: &str = "APPLICATION_UPGRADE_JOURNAL_SCHEMA_UNSUPPORTED";
+    pub const JOURNAL_SCHEMA_UNSUPPORTED: &str =
+        crate::ApplicationUpgradeReason::JournalSchemaUnsupported.code();
     /// The application upgrade journal records an unsupported phase.
-    pub const JOURNAL_PHASE_UNSUPPORTED: &str = "APPLICATION_UPGRADE_JOURNAL_PHASE_UNSUPPORTED";
+    pub const JOURNAL_PHASE_UNSUPPORTED: &str =
+        crate::ApplicationUpgradeReason::JournalPhaseUnsupported.code();
     /// Application upgrade run was not found.
-    pub const RUN_NOT_FOUND: &str = "APPLICATION_UPGRADE_RUN_NOT_FOUND";
+    pub const RUN_NOT_FOUND: &str = crate::ApplicationUpgradeReason::RunNotFound.code();
     /// There is not enough free space for the application upgrade.
     pub const INSUFFICIENT_FREE_SPACE_APPLICATION_UPGRADE: &str =
-        "APPLICATION_UPGRADE_INSUFFICIENT_FREE_SPACE_APPLICATION_UPGRADE";
+        crate::ApplicationUpgradeReason::InsufficientFreeSpaceApplicationUpgrade.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         INSTALLER_DIGEST_INVALID,

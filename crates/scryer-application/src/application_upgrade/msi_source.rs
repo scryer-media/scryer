@@ -18,7 +18,7 @@ pub fn retain_installer(
     // callers already validated the signed manifest.
     if artifact.blake3.len() != 64 || !artifact.blake3.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err(crate::AppError::validation_refused(
-            crate::error_reasons::application_upgrade::INSTALLER_DIGEST_INVALID,
+            crate::ApplicationUpgradeReason::InstallerDigestInvalid,
             "invalid installer digest",
         ));
     }
