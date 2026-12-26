@@ -144,6 +144,7 @@ mod library_scan_titles;
 #[path = "library/scan/unmatched.rs"]
 mod library_scan_unmatched;
 pub use library::linked_adoption::LinkedFolderReason;
+pub use library::refusal::LibraryReason;
 pub use library_scan_unmatched::{
     AnimeIdLookupReason, LibraryScanReason, PendingImportReason, StoredPendingImportReason,
 };
@@ -224,6 +225,7 @@ pub use rules::preview::{
     RuleSetTestError, RuleSetTestListingFacts, RuleSetTestListingInput, RuleSetTestParsed,
     RuleSetTestRequest, RuleSetTestResult, RuleSetTestRuleSetResult,
 };
+pub use rules::reasons::RuleReason;
 pub use rules::tracked_packs::{RulePackPreviewChange, TrackedRulePackPreview};
 pub use rules::workflow::{ClaimedNewRuleSet, ClaimedRuleSetOutcome, NewRuleSet};
 mod scheduler;
@@ -520,6 +522,7 @@ pub use catalog::interactive_release_search::{
     RAW_SEARCH_PAGE_SIZE, RawSearchOutputLease, RawSearchPage, RawSearchRow,
     RawSearchSourceProgress, SearchPrincipal,
 };
+pub use catalog::reasons::CatalogReason;
 pub use catalog::release_search::{all_releases_blocklisted, release_candidate_fingerprint};
 pub use catalog::title_artwork::{
     TitleArtworkGoneReporter, TitleArtworkOptionView, TitleArtworkView, is_image_source_gone,
@@ -648,6 +651,7 @@ pub use media_requests::{
     MEDIA_REQUEST_LIST_MAX_LIMIT, MediaRequestAdmission, SubmitMediaRequestInput,
     SubmitMediaRequestOutcome, UpdateMediaRequestInput,
 };
+pub use media_servers::refusal::MediaServerReason;
 pub use media_servers::{
     EmbyConnectionMode, EmbyLocalSetupMethod, MediaServerConnectionAccount,
     MediaServerConnectionDraft, MediaServerConnectionPatch, MediaServerPlaybackLink,
@@ -721,6 +725,7 @@ pub use subtitles::orchestration::{
     DownloadSubtitleForMediaFileRequest, SubtitleFileSearchTrigger, SubtitleSearchOutcome,
     SubtitleSearchStatus, spawn_subtitle_search_for_file, start_background_subtitle_poller,
 };
+pub use subtitles::refusal::SubtitleReason;
 
 pub(crate) const LIBRARY_SCAN_GLOBAL_TITLE_WALK_CONCURRENCY: usize = 4;
 pub(crate) const LIBRARY_SCAN_MOVIE_TITLE_ANALYSIS_GROUP_CONCURRENCY: usize = 24;
@@ -799,7 +804,9 @@ pub use library_scan::{
 };
 pub use library_scan_progress::{LibraryScanPhaseProgress, LibraryScanSession, LibraryScanTracker};
 pub use location::model::VerificationDepth;
+pub use location::reasons::LocationReason;
 pub use media::analyzer::NativeMediaAnalyzer;
+pub use media::reasons::MediaReason;
 pub use media::unreadable::{MediaSourceUnreadable, MediaSourceUnreadableCause};
 pub use notifications::dispatcher::start_notification_dispatcher;
 pub use null_repositories::NullIndexerErrorRepository;
@@ -1020,6 +1027,7 @@ pub use settings::keys::{
     TOTP_REQUIRE_EMBY_LOGIN_KEY, TOTP_REQUIRE_JELLYFIN_LOGIN_KEY, USE_SEASON_FOLDERS_KEY,
     VERIFICATION_DEPTH_KEY,
 };
+pub use settings::refusal::SettingsReason;
 pub use settings::runtime::{is_bootstrap_default_library_root_set, mcp_enabled_env_override};
 pub use types::DeleteLibraryJobAccepted;
 pub(crate) use types::JwtClaims;

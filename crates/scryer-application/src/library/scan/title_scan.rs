@@ -170,7 +170,7 @@ async fn read_episodic_title_directory(title_dir: &Path) -> AppResult<TitleDirec
             TitleDirectory::Folder
         }),
         Some(true) => Err(AppError::validation_refused(
-            crate::error_reasons::library::TITLE_DIRECTORY_NOT_DIRECTORY,
+            crate::LibraryReason::TitleDirectoryNotDirectory,
             format!(
                 "title directory is not a directory: {}",
                 title_dir.display()
@@ -2792,7 +2792,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;
@@ -2804,7 +2804,7 @@ impl AppUseCase {
             .filter(|folder| !folder.trim().is_empty())
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::library::TITLE_NO_OWNED_FOLDER,
+                    crate::LibraryReason::TitleNoOwnedFolder,
                     "title has no owned folder",
                 )
             })?;
@@ -2814,7 +2814,7 @@ impl AppUseCase {
         crate::folder_ownership::ensure_title_folder_is_not_a_library_root(self, &title).await?;
         if !episodic_title_directory_present(&stored_path_to_path_buf(folder)).await? {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::OWNED_FOLDER_UNAVAILABLE,
+                crate::LibraryReason::OwnedFolderUnavailable,
                 "owned folder is unavailable",
             ));
         }
@@ -2872,7 +2872,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", title_id),
                 )
             })?;
@@ -3314,13 +3314,13 @@ impl AppUseCase {
 
         let handler = self.facet_registry.get(&title.facet).ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::library::SCAN_UNSUPPORTED,
+                crate::LibraryReason::ScanUnsupported,
                 "library scan is not supported for this facet",
             )
         })?;
         if !handler.has_episodes() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::TITLE_LIBRARY_SCAN_ONLY_SUPPORTED_EPISODIC_TITLES,
+                crate::LibraryReason::TitleLibraryScanOnlySupportedEpisodicTitles,
                 "title library scan is only supported for episodic titles",
             ));
         }

@@ -906,8 +906,10 @@ async fn in_flight_raw_queries_count_toward_the_per_actor_running_cap() {
         .await
         .expect_err("a raw query over the cap is refused while the others are in flight");
     assert_eq!(
-        refused.validation_reason(),
-        Some(crate::error_reasons::catalog::TOO_MANY_CONCURRENT_INTERACTIVE_SEARCHES)
+        refused
+            .validation_reason()
+            .and_then(crate::CatalogReason::parse),
+        Some(crate::CatalogReason::TooManyConcurrentInteractiveSearches)
     );
     for id in &jobs {
         let snapshot = app
@@ -2120,8 +2122,10 @@ async fn an_unlinked_grab_with_an_unreadable_facet_is_refused_not_recorded_as_a_
         .await
         .expect_err("an unreadable facet is refused");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::catalog::TITLE_FACET_UNSUPPORTED)
+        error
+            .validation_reason()
+            .and_then(crate::CatalogReason::parse),
+        Some(crate::CatalogReason::TitleFacetUnsupported)
     );
     assert!(submissions.store.lock().await.is_empty());
 }

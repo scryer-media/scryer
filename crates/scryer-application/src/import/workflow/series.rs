@@ -240,8 +240,8 @@ async fn import_series_download(
                 declared_extent,
                 ..
             }) => {
-                if reason_code.as_deref()
-                    == Some(crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED)
+                if reason_code.as_deref().and_then(crate::MediaReason::parse)
+                    == Some(crate::MediaReason::ProbeContainerTruncated)
                 {
                     truncation_hold = Some(declared_extent);
                 }
@@ -355,7 +355,7 @@ async fn import_series_download(
     // container's declared extent.
     let (truncation_code, declared_extent) = match truncation_hold {
         Some(declared_extent) => (
-            Some(crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED.to_string()),
+            Some(crate::MediaReason::ProbeContainerTruncated.code().to_string()),
             declared_extent,
         ),
         None => (None, None),
@@ -1156,8 +1156,8 @@ pub(crate) async fn cleanup_superseded_episode_incumbents(
                 // link inside the media roots is refused by the bin, and the
                 // link alone is removed here, never what it names.
                 Err(error)
-                    if error.validation_reason()
-                        == Some(crate::error_reasons::library::SYMLINK_REFUSED) =>
+                    if error.validation_reason().and_then(crate::LibraryReason::parse)
+                        == Some(crate::LibraryReason::SymlinkRefused) =>
                 {
                     if let Err(error) =
                         crate::upgrade::remove_superseded_library_link(&old_path).await

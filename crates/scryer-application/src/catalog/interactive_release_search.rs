@@ -560,7 +560,7 @@ impl AppUseCase {
                     .await?
                     .ok_or_else(|| {
                         AppError::not_found_reason(
-                            crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                            crate::CatalogReason::TitleNotFound,
                             format!("title {title_id}"),
                         )
                     })?;
@@ -638,13 +638,13 @@ impl AppUseCase {
             }
             (None, Some(_)) => {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::catalog::SEARCH_QUERY_REQUIRED,
+                    crate::CatalogReason::SearchQueryRequired,
                     "search query is required".to_string(),
                 ));
             }
             _ => {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::catalog::PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY,
+                    crate::CatalogReason::ProvideExactlyOneTitleIdQuery,
                     "provide exactly one of title id or query".to_string(),
                 ));
             }
@@ -668,7 +668,7 @@ impl AppUseCase {
                 .collect::<HashSet<_>>();
             if let Some(unknown) = requested.iter().find(|id| !known.contains(id.as_str())) {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::catalog::INDEXER_UNKNOWN,
+                    crate::CatalogReason::IndexerUnknown,
                     format!("unknown indexer {unknown}"),
                 ));
             }
@@ -911,7 +911,7 @@ impl AppUseCase {
                 .count();
             if running_for_actor >= MAX_RUNNING_JOBS_PER_ACTOR {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::catalog::TOO_MANY_CONCURRENT_INTERACTIVE_SEARCHES,
+                    crate::CatalogReason::TooManyConcurrentInteractiveSearches,
                     "too many concurrent interactive searches".to_string(),
                 ));
             }
@@ -1178,7 +1178,7 @@ impl AppUseCase {
             })
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::INTERACTIVE_RELEASE_SEARCH_NOT_FOUND,
+                    crate::CatalogReason::InteractiveReleaseSearchNotFound,
                     "Raw search is no longer available",
                 )
             })?;
@@ -1944,7 +1944,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;
@@ -2002,7 +2002,7 @@ impl AppUseCase {
             .await?;
         let (_, source_kind) = result.canonical_download_source().ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::catalog::RELEASE_NO_USABLE_DOWNLOAD_SOURCE,
+                crate::CatalogReason::ReleaseNoUsableDownloadSource,
                 "release has no usable download source",
             )
         })?;
@@ -2015,7 +2015,7 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                        crate::CatalogReason::TitleNotFound,
                         format!("title {id}"),
                     )
                 })?;
@@ -2117,19 +2117,19 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::catalog::DOWNLOAD_CLIENT_DOES_NOT_EXIST,
+                    crate::CatalogReason::DownloadClientDoesNotExist,
                     format!("download client {download_client_id} does not exist"),
                 )
             })?;
         if !client.is_enabled {
             return Err(AppError::validation_refused(
-                crate::error_reasons::catalog::DOWNLOAD_CLIENT_DISABLED,
+                crate::CatalogReason::DownloadClientDisabled,
                 format!("download client {} is disabled", client.name),
             ));
         }
         let Some((source_hint, source_kind)) = result.canonical_download_source() else {
             return Err(AppError::validation_refused(
-                crate::error_reasons::catalog::RELEASE_NO_USABLE_DOWNLOAD_SOURCE,
+                crate::CatalogReason::ReleaseNoUsableDownloadSource,
                 "release has no usable download source".to_string(),
             ));
         };
@@ -2395,13 +2395,13 @@ impl AppUseCase {
             .await?;
         if targets.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::catalog::RELEASE_DOWNLOAD_REQUIRED,
+                crate::CatalogReason::ReleaseDownloadRequired,
                 "select at least one release to download".to_string(),
             ));
         }
         if targets.len() > MAX_INTERACTIVE_SEARCH_ARTIFACT_DOWNLOADS {
             return Err(AppError::validation_refused(
-                crate::error_reasons::catalog::MOST_RELEASES_DOWNLOADED_ONCE,
+                crate::CatalogReason::MostReleasesDownloadedOnce,
                 format!(
                     "at most {MAX_INTERACTIVE_SEARCH_ARTIFACT_DOWNLOADS} releases can be downloaded at once"
                 ),
@@ -2417,7 +2417,7 @@ impl AppUseCase {
                 .await?;
             let Some((source_hint, source_kind)) = result.canonical_download_source() else {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::catalog::NO_USABLE_DOWNLOAD_SOURCE,
+                    crate::CatalogReason::NoUsableDownloadSource,
                     format!("{} has no usable download source", result.title),
                 ));
             };
@@ -2470,7 +2470,7 @@ impl AppUseCase {
                 } => (".torrent", "application/x-bittorrent", bytes, content_type),
                 ResolvedDownloadArtifact::Magnet { .. } => {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::catalog::MAGNET_LINK_NO_FILE_DOWNLOAD,
+                        crate::CatalogReason::MagnetLinkNoFileDownload,
                         format!(
                             "{} is a magnet link and has no file to download",
                             result.title
@@ -2480,7 +2480,10 @@ impl AppUseCase {
             };
             total_bytes = total_bytes.saturating_add(bytes.len());
             if total_bytes > MAX_INTERACTIVE_SEARCH_ARTIFACT_BYTES {
-                return Err(AppError::validation_refused(crate::error_reasons::catalog::SELECTED_RELEASE_FILES_EXCEED_64_MIB_DOWNLOAD_BUNDLE_LIMIT, "selected release files exceed the 64 MiB download bundle limit".to_string()));
+                return Err(AppError::validation_refused(
+                    crate::CatalogReason::SelectedReleaseFilesExceed64MibDownloadBundleLimit,
+                    "selected release files exceed the 64 MiB download bundle limit".to_string(),
+                ));
             }
             // Nothing was submitted, so there is no download client to name.
             let release_facts = self
@@ -2621,7 +2624,7 @@ impl AppUseCase {
             .filter(|entry| entry.principal.is_user(&actor.id))
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::INTERACTIVE_RELEASE_SEARCH_NOT_FOUND,
+                    crate::CatalogReason::InteractiveReleaseSearchNotFound,
                     format!("interactive release search {search_id}"),
                 )
             })?;
@@ -2649,7 +2652,7 @@ impl AppUseCase {
         };
         let mut result = candidate.cloned().ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::catalog::RELEASE_NO_LONGER_SEARCH_NOT_FOUND,
+                crate::CatalogReason::ReleaseNoLongerSearchNotFound,
                 "release is no longer in this search".to_string(),
             )
         })?;
@@ -2673,7 +2676,7 @@ impl AppUseCase {
     ) -> AppResult<(Title, ResolvedReleaseSearchSubject, bool)> {
         if season.is_some() && !crate::facet_definition(&title.facet).has_episodes {
             return Err(AppError::validation_refused(
-                crate::error_reasons::catalog::MOVIE_SEARCHES_CANNOT_INCLUDE_SEASON_EPISODE,
+                crate::CatalogReason::MovieSearchesCannotIncludeSeasonEpisode,
                 "movie searches cannot include season or episode".to_string(),
             ));
         }
@@ -2687,13 +2690,13 @@ impl AppUseCase {
                     .await?
                     .ok_or_else(|| {
                         AppError::not_found_reason(
-                            crate::error_reasons::catalog::SERIES_MOVIE_NOT_FOUND,
+                            crate::CatalogReason::SeriesMovieNotFound,
                             format!("series movie {series_movie_link_id}"),
                         )
                     })?;
                 if link.series_title_id != title.id {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::catalog::SERIES_MOVIE_DOES_NOT_BELONG_TITLE,
+                        crate::CatalogReason::SeriesMovieDoesNotBelongTitle,
                         "series movie does not belong to title",
                     ));
                 }
@@ -2853,7 +2856,7 @@ fn build_release_artifact_archive(
 fn submitted_facet(submission: &crate::DownloadSubmission) -> AppResult<MediaFacet> {
     MediaFacet::from_stored(&submission.facet).map_err(|error| {
         AppError::validation_refused(
-            crate::error_reasons::catalog::TITLE_FACET_UNSUPPORTED,
+            crate::CatalogReason::TitleFacetUnsupported,
             error.to_string(),
         )
     })
@@ -2940,11 +2943,11 @@ fn validate_interactive_search_subject_shape(
         | (None, Some(_), None)
         | (None, None, None) => Ok(()),
         (None, None, Some(_)) => Err(AppError::validation_refused(
-            crate::error_reasons::catalog::EPISODE_SEARCHES_REQUIRE_SEASON,
+            crate::CatalogReason::EpisodeSearchesRequireSeason,
             "episode searches require a season".to_string(),
         )),
         (Some(_), Some(_), _) | (Some(_), _, Some(_)) => Err(AppError::validation_refused(
-            crate::error_reasons::catalog::SERIES_MOVIE_SEARCHES_CANNOT_INCLUDE_SEASON_EPISODE,
+            crate::CatalogReason::SeriesMovieSearchesCannotIncludeSeasonEpisode,
             "series movie searches cannot include season or episode".to_string(),
         )),
     }

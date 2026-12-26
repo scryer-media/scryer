@@ -704,7 +704,7 @@ impl AppUseCase {
 
         if limit <= 0 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::settings::LIMIT_REQUIRED_OUT_OF_RANGE,
+                crate::SettingsReason::LimitRequiredOutOfRange,
                 "limit is required and must be greater than zero",
             ));
         }
@@ -712,7 +712,7 @@ impl AppUseCase {
         let source = source.trim();
         if source.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::settings::SOURCE_REQUIRED,
+                crate::SettingsReason::SourceRequired,
                 "source is required",
             ));
         }

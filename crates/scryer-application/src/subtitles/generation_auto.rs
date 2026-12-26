@@ -14,7 +14,6 @@ use serde::Serialize;
 use tokio_util::sync::CancellationToken;
 
 use super::missing::{SubtitleMissingRow, SubtitleOcrState};
-use crate::error_reasons::subtitles as reasons;
 use crate::{
     AppResult, AppUseCase, DomainEventActor, JobKey, JobRunRegistration, JobTriggerSource,
 };
@@ -28,7 +27,7 @@ pub(crate) struct OcrRowOutcome {
     /// The languages made.
     pub(crate) made: Vec<String>,
     /// The reason of the first failure, when one failed.
-    pub(crate) failure: Option<&'static str>,
+    pub(crate) failure: Option<crate::reason_codes::StoredReason<crate::SubtitleReason>>,
 }
 
 /// What one nightly OCR run did.
@@ -42,7 +41,7 @@ pub struct OcrBacklogSummary {
     pub left: i64,
     /// Why the run ended early, when it did.
     #[serde(skip)]
-    pub outcome: Option<&'static str>,
+    pub outcome: Option<crate::SubtitleReason>,
 }
 
 impl OcrBacklogSummary {
@@ -134,7 +133,7 @@ impl AppUseCase {
                 self.generate_ocr_subtitle(&file, &title, pref).await
             } else {
                 Err(crate::AppError::validation_refused(
-                    reasons::GENERATE_GENERATOR_UNAVAILABLE,
+                    crate::SubtitleReason::GenerateGeneratorUnavailable,
                     format!("no installed plugin makes {} subtitles", pref.code),
                 ))
             };
@@ -145,7 +144,7 @@ impl AppUseCase {
                     tracing::warn!(
                         media_file_id = %row.media_file_id,
                         language = %pref.code,
-                        reason,
+                        reason = reason.code(),
                         %error,
                         "automatic subtitle OCR failed"
                     );
@@ -154,11 +153,11 @@ impl AppUseCase {
             }
         }
         let repo = &self.services.workflow.subtitle_wanted;
-        if let Some(reason) = outcome.failure {
+        if let Some(reason) = &outcome.failure {
             repo.set_subtitle_missing_ocr_state(
                 &row.media_file_id,
                 Some(SubtitleOcrState::Failed),
-                Some(reason),
+                Some(reason.code()),
             )
             .await?;
         }
@@ -178,11 +177,11 @@ impl AppUseCase {
                         .is_some_and(SubtitleOcrState::waits_for_ocr)
                 });
             if still_waiting {
-                outcome.failure = Some(reasons::GENERATE_FAILED);
+                outcome.failure = Some(crate::SubtitleReason::GenerateFailed.into());
                 repo.set_subtitle_missing_ocr_state(
                     &row.media_file_id,
                     Some(SubtitleOcrState::Failed),
-                    Some(reasons::GENERATE_FAILED),
+                    Some(crate::SubtitleReason::GenerateFailed.code()),
                 )
                 .await?;
             }
@@ -218,7 +217,7 @@ impl AppUseCase {
             .set_subtitle_missing_ocr_state(
                 &row.media_file_id,
                 Some(SubtitleOcrState::Failed),
-                Some(reasons::GENERATE_GENERATOR_UNAVAILABLE),
+                Some(crate::SubtitleReason::GenerateGeneratorUnavailable.code()),
             )
             .await?;
         Ok(true)
@@ -314,20 +313,26 @@ impl AppUseCase {
             }
             Ok(outcome) => {
                 let mut run = run;
-                run.activity.outcome_reason = outcome.failure.map(str::to_string);
+                run.activity.outcome_reason = outcome.failure.as_ref().map(ToString::to_string);
                 self.fail_job_run(
                     run,
                     event_actor,
                     format!(
                         "Subtitle OCR failed: {}",
-                        outcome.failure.unwrap_or(reasons::GENERATE_FAILED)
+                        outcome
+                            .failure
+                            .as_ref()
+                            .map_or(crate::SubtitleReason::GenerateFailed.code(), |reason| {
+                                reason.code()
+                            })
                     ),
                 )
                 .await
             }
             Err(error) => {
                 let mut run = run;
-                run.activity.outcome_reason = Some(reasons::GENERATE_FAILED.to_string());
+                run.activity.outcome_reason =
+                    Some(crate::SubtitleReason::GenerateFailed.code().to_string());
                 self.fail_job_run(run, event_actor, format!("Subtitle OCR failed: {error}"))
                     .await
             }
@@ -385,7 +390,7 @@ impl AppUseCase {
                     break 'pages;
                 }
                 if now() >= deadline {
-                    summary.outcome = Some(reasons::OCR_BACKLOG_WINDOW_ENDED);
+                    summary.outcome = Some(crate::SubtitleReason::OcrBacklogWindowEnded);
                     break 'pages;
                 }
                 if self.settle_unserved_ocr_row(row, &generators).await? {
@@ -415,7 +420,7 @@ impl AppUseCase {
             .count_subtitle_missing_by_ocr_state(SubtitleOcrState::Backlog)
             .await?;
         if summary.outcome.is_none() && summary.failed > 0 {
-            summary.outcome = Some(reasons::OCR_BACKLOG_FILES_FAILED);
+            summary.outcome = Some(crate::SubtitleReason::OcrBacklogFilesFailed);
         }
         Ok(summary)
     }
@@ -466,7 +471,7 @@ pub(crate) fn compute_next_subtitle_ocr_run_at(
         day = day.succ_opt().unwrap_or(day);
     }
     Err(crate::AppError::validation_refused(
-        crate::error_reasons::settings::SUBTITLE_OCR_BACKLOG_TIME_INVALID,
+        crate::SettingsReason::SubtitleOcrBacklogTimeInvalid,
         format!("the OCR start time {time_local} cannot be resolved"),
     ))
 }

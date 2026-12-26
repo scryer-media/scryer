@@ -6834,7 +6834,7 @@ async fn episode_rename_preview_includes_additional_files() {
 /// the additional file appeared is refused.
 #[tokio::test]
 async fn only_a_movie_folder_move_is_blocked_by_an_additional_file_left_behind() {
-    let blocked = crate::error_reasons::library::RENAME_ADDITIONAL_FOLDER_MOVE_BLOCKED;
+    let blocked = crate::LibraryReason::RenameAdditionalFolderMoveBlocked.code();
     let mut at_plan = Vec::new();
     let mut at_preflight = Vec::new();
     for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
@@ -9664,7 +9664,12 @@ async fn shared_native_probe_rejects_source_changes_in_both_production_paths() {
         },
     );
     assert!(
-        matches!(catalog, Err(AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. }) if message.contains("source changed"))
+        matches!(
+            catalog,
+            Ok(crate::MediaAnalysisOutcome::Unreadable(unreadable))
+                if unreadable.cause == crate::MediaSourceUnreadableCause::Changed
+        ),
+        "a source that changed under the catalog's probe is unread, not analysed"
     );
     let crate::post_download_gate::ImportedFileGateDecision::Rejected(rejection) = imported else {
         panic!("a changed source must not become an accepted metadata failure");
@@ -10355,7 +10360,7 @@ async fn manual_import_of_a_truncated_episode_proceeds_with_the_truncation_named
     assert!(result.dest_path.is_some(), "{result:?}");
     assert_eq!(
         result.reason_code.as_deref(),
-        Some(crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED)
+        Some(crate::MediaReason::ProbeContainerTruncated.code())
     );
     assert_eq!(result.declared_extent, Some(expected));
     // The copy importer leaves the operator's source where it was.
@@ -10428,7 +10433,7 @@ async fn a_pack_with_a_truncated_member_keeps_the_hold_beside_the_imported_one()
     );
     assert_eq!(
         result.reason_code.as_deref(),
-        Some(crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED),
+        Some(crate::MediaReason::ProbeContainerTruncated.code()),
         "{result:?}"
     );
     assert_eq!(result.declared_extent, Some(expected), "{result:?}");
@@ -10462,7 +10467,7 @@ async fn a_pack_with_a_truncated_member_keeps_the_hold_beside_the_imported_one()
     let overlay = crate::integration::workflow::import_record_result_overlay(&record);
     assert_eq!(
         overlay.reason_code.as_deref(),
-        Some(crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED)
+        Some(crate::MediaReason::ProbeContainerTruncated.code())
     );
     assert_eq!(overlay.declared_extent, Some(expected));
     assert!(overlay.error_message.is_some(), "{overlay:?}");

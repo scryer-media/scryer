@@ -980,10 +980,16 @@ async fn resolve_search_key_ids(
     cancel_token: Option<&CancellationToken>,
 ) -> AppResult<Option<HashMap<usize, ExternalIdHint>>> {
     let mut resolved_ids = HashMap::new();
-    for (type_hint, facet) in [
-        (METADATA_TYPE_MOVIE, MediaFacet::Movie),
-        (METADATA_TYPE_SERIES, MediaFacet::Series),
-    ] {
+    // Facets searched as the same title type share one request. The ids kept
+    // from it depend only on that type, so the first such facet stands for all.
+    let mut asked_types: Vec<&'static str> = Vec::new();
+    for definition in crate::facet_definitions() {
+        let facet = &definition.facet;
+        let type_hint = metadata_search_type(facet);
+        if asked_types.contains(&type_hint) {
+            continue;
+        }
+        asked_types.push(type_hint);
         let (indexes, refs): (Vec<_>, Vec<_>) = search_keys
             .iter()
             .enumerate()
@@ -1012,7 +1018,7 @@ async fn resolve_search_key_ids(
         };
         for resolution in resolutions {
             if let Some(&index) = indexes.get(resolution.ref_index)
-                && let Some(id) = searchable_id_of_resolution(&resolution, &facet)
+                && let Some(id) = searchable_id_of_resolution(&resolution, facet)
             {
                 resolved_ids.insert(index, id);
             }

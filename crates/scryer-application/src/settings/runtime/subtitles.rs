@@ -145,7 +145,7 @@ fn normalize_ocr_backlog_time(value: &str) -> AppResult<String> {
     let (hour, minute) =
         crate::scripts::schedule::parse_local_time_of_day(value).map_err(|_| {
             AppError::validation_refused(
-                crate::error_reasons::settings::SUBTITLE_OCR_BACKLOG_TIME_INVALID,
+                crate::SettingsReason::SubtitleOcrBacklogTimeInvalid,
                 "the nightly OCR start time must be a time between 00:00 and 23:59",
             )
         })?;
@@ -383,7 +383,7 @@ impl AppUseCase {
 
         if input.search_interval_hours < 1 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::settings::SUBTITLE_SEARCH_INTERVAL_OUT_OF_RANGE,
+                crate::SettingsReason::SubtitleSearchIntervalOutOfRange,
                 "subtitle search interval must be at least 1 hour".to_string(),
             ));
         }
@@ -391,7 +391,7 @@ impl AppUseCase {
             || !(0..=100).contains(&input.minimum_score_movie)
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::settings::SUBTITLE_MINIMUM_SCORE_PERCENTAGES_OUT_OF_RANGE,
+                crate::SettingsReason::SubtitleMinimumScorePercentagesOutOfRange,
                 "subtitle minimum score percentages must be between 0 and 100".to_string(),
             ));
         }
@@ -399,7 +399,7 @@ impl AppUseCase {
             || !(0..=100).contains(&input.sync_threshold_movie)
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::settings::SUBTITLE_SYNC_THRESHOLD_PERCENTAGES_OUT_OF_RANGE,
+                crate::SettingsReason::SubtitleSyncThresholdPercentagesOutOfRange,
                 "subtitle sync threshold percentages must be between 0 and 100".to_string(),
             ));
         }
@@ -408,7 +408,7 @@ impl AppUseCase {
             .is_some_and(|days| !(1..=MAX_SUBTITLE_UPGRADE_WINDOW_DAYS).contains(&days))
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::settings::SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE,
+                crate::SettingsReason::SubtitleUpgradeWindowOutOfRange,
                 "the subtitle upgrade window must be between 1 and 30 days".to_string(),
             ));
         }
@@ -417,7 +417,7 @@ impl AppUseCase {
             .is_some_and(|hours| !(1..=MAX_SUBTITLE_OCR_BACKLOG_HOURS).contains(&hours))
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::settings::SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE,
+                crate::SettingsReason::SubtitleOcrBacklogHoursOutOfRange,
                 "the nightly OCR run must be between 1 and 24 hours".to_string(),
             ));
         }
@@ -428,7 +428,7 @@ impl AppUseCase {
             .transpose()?;
         if input.sync_max_offset_seconds < 0 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::settings::SUBTITLE_SYNC_MAX_OFFSET_CANNOT_NEGATIVE,
+                crate::SettingsReason::SubtitleSyncMaxOffsetCannotNegative,
                 "subtitle sync max offset cannot be negative".to_string(),
             ));
         }

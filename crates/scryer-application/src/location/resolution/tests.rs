@@ -985,8 +985,10 @@ async fn an_alias_of_the_only_entry_is_refused_and_preserved() {
         .await
         .expect_err("one entry under two spellings is refused");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::location::SOURCE_DESTINATION_SAME_PATH)
+        error
+            .validation_reason()
+            .and_then(crate::LocationReason::parse),
+        Some(crate::LocationReason::SourceDestinationSamePath)
     );
     assert_eq!(std::fs::read(&source).unwrap(), b"incoming");
 }

@@ -374,7 +374,7 @@ impl AppUseCase {
         }
         let source_title = self.get_title(actor, title_id).await?.ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                crate::CatalogReason::TitleNotFound,
                 format!("title {title_id}"),
             )
         })?;

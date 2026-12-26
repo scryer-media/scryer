@@ -1955,7 +1955,7 @@ impl AppUseCase {
                 .await
             {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::SCAN_ALREADY_RUNNING,
+                    crate::LibraryReason::ScanAlreadyRunning,
                     format!("{} library scan is already running", facet.as_str()),
                 ));
             }
@@ -2515,7 +2515,7 @@ impl AppUseCase {
                 if summary.failed > 0 {
                     outcome.status_override = Some(JobRunStatus::Warning);
                 }
-                outcome.outcome_reason = summary.outcome;
+                outcome.outcome_reason = summary.outcome.map(crate::SubtitleReason::code);
                 Ok(outcome)
             }
             JobKey::ArtworkEncoding => {

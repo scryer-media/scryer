@@ -1206,7 +1206,7 @@ fn legacy_import_rejected_reason_code(reason: Option<&str>) -> Option<String> {
     const LEGACY_BAD_FILE_MATCH: &str = " [MEDIA_CONTENT_BLOCK_MATCHED]";
     reason
         .filter(|reason| reason.ends_with(LEGACY_BAD_FILE_MATCH))
-        .map(|_| crate::error_reasons::media::IMPORT_MATCHES_BAD_FILE.to_string())
+        .map(|_| crate::MediaReason::ImportMatchesBadFile.code().to_string())
 }
 
 /// Bytes to report for a history row.

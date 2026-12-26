@@ -124,7 +124,7 @@ pub(crate) fn image_source_gone(status: reqwest::StatusCode) -> Option<AppError>
     )
     .then(|| AppError::RepositoryFailed {
         message: format!("image source answered {status}"),
-        reason: scryer_application::error_reasons::media::IMAGE_SOURCE_GONE,
+        reason: scryer_application::MediaReason::ImageSourceGone.code(),
     })
 }
 

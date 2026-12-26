@@ -187,8 +187,8 @@ async fn recovery_quick_proof_holds_the_catalog_length() {
     .await
     .unwrap_err();
     assert_eq!(
-        error.reason(),
-        Some(crate::error_reasons::location::RECOVERY_DESTINATION_CONTENT_MISMATCH)
+        error.reason().and_then(crate::LocationReason::parse),
+        Some(crate::LocationReason::RecoveryDestinationContentMismatch)
     );
 }
 
@@ -638,8 +638,9 @@ async fn a_missing_source_is_located_by_name_and_size_without_reading() {
         locate_hashed_destination(&folder, 16, MissingSourceMatch::Name(name), None)
             .await
             .unwrap_err()
-            .validation_reason(),
-        Some(crate::error_reasons::location::RECOVERY_DESTINATION_NAME_SIZE_NOT_FOUND)
+            .validation_reason()
+            .and_then(crate::LocationReason::parse),
+        Some(crate::LocationReason::RecoveryDestinationNameSizeNotFound)
     );
 
     tokio::fs::write(folder.join("Synthetic Show S01E01.mkv"), b"synthetic media")
@@ -649,8 +650,9 @@ async fn a_missing_source_is_located_by_name_and_size_without_reading() {
         locate_hashed_destination(&folder, 15, MissingSourceMatch::Name(name), None)
             .await
             .unwrap_err()
-            .validation_reason(),
-        Some(crate::error_reasons::location::RECOVERY_DESTINATION_NAME_SIZE_AMBIGUOUS)
+            .validation_reason()
+            .and_then(crate::LocationReason::parse),
+        Some(crate::LocationReason::RecoveryDestinationNameSizeAmbiguous)
     );
 }
 
@@ -695,8 +697,9 @@ async fn a_name_and_size_match_is_proven_by_name_and_length_at_either_depth() {
             execute::prove_file(&file, crate::location::verify::CopyProgress::none(), depth)
                 .await
                 .unwrap_err()
-                .validation_reason(),
-            Some(crate::error_reasons::location::RECOVERY_DESTINATION_CONTENT_MISMATCH)
+                .validation_reason()
+                .and_then(crate::LocationReason::parse),
+            Some(crate::LocationReason::RecoveryDestinationContentMismatch)
         );
         file.media.size_bytes = 15;
         let renamed = base.join("recovered").join("Renamed.mkv");

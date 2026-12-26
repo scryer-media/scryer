@@ -2088,7 +2088,7 @@ impl AppUseCase {
             let scored_title = self.services.catalog.titles.get_by_id(title_id).await?;
             let Some(scored_title) = scored_title else {
                 return Err(AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id} for release scoring"),
                 ));
             };
@@ -3505,7 +3505,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;
@@ -3563,7 +3563,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;
@@ -3581,13 +3581,13 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::SERIES_MOVIE_NOT_FOUND,
+                    crate::CatalogReason::SeriesMovieNotFound,
                     format!("series movie {series_movie_link_id}"),
                 )
             })?;
         if link.series_title_id != title.id {
             return Err(AppError::validation_refused(
-                crate::error_reasons::catalog::SERIES_MOVIE_DOES_NOT_BELONG_TITLE,
+                crate::CatalogReason::SeriesMovieDoesNotBelongTitle,
                 "series movie does not belong to title",
             ));
         }
@@ -3645,7 +3645,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;
@@ -4019,7 +4019,7 @@ impl AppUseCase {
             let profile = crate::settings::runtime::quality_profile_by_id(&catalog, &profile_id)?
                 .cloned()
                 .ok_or_else(|| {
-                    AppError::validation_refused(crate::error_reasons::catalog::CONFIGURED_QUALITY_PROFILE_MISSING_CATALOG, format!(
+                    AppError::validation_refused(crate::CatalogReason::ConfiguredQualityProfileMissingCatalog, format!(
                         "configured quality profile '{profile_id}' from {} is missing from the catalog",
                         source.as_str()
                     ))
@@ -4032,7 +4032,7 @@ impl AppUseCase {
         }
 
         if !catalog.is_empty() {
-            return Err(AppError::validation_refused(crate::error_reasons::catalog::NO_QUALITY_PROFILE_NOT_CONFIGURED, "no quality profile is configured; choose a global, category, library, or title profile"
+            return Err(AppError::validation_refused(crate::CatalogReason::NoQualityProfileNotConfigured, "no quality profile is configured; choose a global, category, library, or title profile"
                     .to_string()));
         }
 

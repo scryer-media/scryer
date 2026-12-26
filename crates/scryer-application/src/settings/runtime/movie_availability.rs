@@ -26,7 +26,7 @@ fn normalize_movie_default_availability(value: &str) -> AppResult<String> {
     if matches!(value.as_str(), "announced" | "in_cinemas" | "released") {
         Ok(value)
     } else {
-        Err(AppError::validation_refused(crate::error_reasons::settings::DEFAULT_MOVIE_AVAILABILITY_INVALID, "default movie availability must be announced, in_cinemas, or released"))
+        Err(AppError::validation_refused(crate::SettingsReason::DefaultMovieAvailabilityInvalid, "default movie availability must be announced, in_cinemas, or released"))
     }
 }
 
@@ -35,7 +35,7 @@ fn normalize_movie_release_market(value: &str) -> AppResult<String> {
     if assigned_country_code(&market).is_some() {
         Ok(market)
     } else {
-        Err(AppError::validation_refused(crate::error_reasons::settings::MOVIE_RELEASE_MARKET_INVALID, "movie release market must be a two-letter ISO-3166 country code"))
+        Err(AppError::validation_refused(crate::SettingsReason::MovieReleaseMarketInvalid, "movie release market must be a two-letter ISO-3166 country code"))
     }
 }
 

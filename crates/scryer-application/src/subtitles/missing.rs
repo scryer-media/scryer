@@ -1159,7 +1159,7 @@ pub(crate) fn decode_missing_cursor(text: &str) -> AppResult<SubtitleMissingPage
         .and_then(|bytes| scryer_codec::json::from_slice(&bytes).ok())
         .ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::subtitles::MISSING_CURSOR_INVALID,
+                crate::SubtitleReason::MissingCursorInvalid,
                 "The page cursor is not valid",
             )
         })
@@ -1325,7 +1325,7 @@ impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
             .any(|existing| existing.id != profile.id && existing.name == profile.name)
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::subtitles::PROFILE_NAME_TAKEN,
+                crate::SubtitleReason::ProfileNameTaken,
                 "another subtitle language profile has this name",
             ));
         }
