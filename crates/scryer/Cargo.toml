@@ -18,11 +18,11 @@ e2e-harness = []
 jemalloc-prof = ["dep:tikv-jemalloc-ctl"]
 
 [dependencies]
-application-updater = { git = "https://github.com/scryer-media/application-updater.git", tag = "v0.1.4" }
+application-updater = { git = "https://github.com/scryer-media/application-updater.git", tag = "v0.1.6" }
 scryer-application = { path = "../scryer-application", features = ["runtime"] }
 # The transcode worker Scryer runs as its own child for "Transcode on this
 # machine" (`__transcode-worker`); tests also start it over SSH.
-scryer-transcode-worker = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "c3fd34e97399c50139d7bfe1ffbf70d43eaaf7bb" }
+scryer-transcode-worker = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "763aef67e1d8662f9cef9aa04afd4f3223d07002" }
 scryer-domain = { path = "../scryer-domain" }
 scryer-interface = { path = "../scryer-interface" }
 scryer-infrastructure-acquisition = { path = "../scryer-infrastructure-acquisition" }
@@ -49,7 +49,7 @@ futures-util = "0.3"
 axum-server = { version = "0.9", features = ["tls-rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "logging", "std", "tls12"] }
 tower = "0.5"
-tower-http = { version = "0.6", features = ["compression-br", "compression-gzip", "compression-zstd"] }
+tower-http = { version = "0.7", features = ["compression-br", "compression-gzip", "compression-zstd"] }
 http = "1.6"
 dotenvy = { workspace = true }
 chrono = { workspace = true }
@@ -138,7 +138,7 @@ libc = "0.2"
 # unused pages can be returned to the OS instead of retained through MEM_RESET.
 mimalloc = "0.1"
 libmimalloc-sys = { version = "0.1", features = ["extended"] }
-windows-sys = { version = "0.61.2", features = [
+windows-sys = { version = "0.101.0", features = [
   "Win32_Foundation",
   "Win32_System_Registry",
   # `SetConsoleCtrlHandler`, to clear an inherited ignore-Ctrl+C flag.
@@ -173,7 +173,7 @@ windows-sys = { version = "0.61.2", features = [
 # WebView2LoaderStatic.lib and links it statically, so scryer-tray.exe gains no
 # DLL dependency and the packaged file list is unchanged.
 webview2-com = "0.39"
-windows = { version = "0.62", default-features = false, features = [
+windows = { version = "0.101", default-features = false, features = [
   "Win32_Foundation",
   "Win32_System_Com",
 ] }
