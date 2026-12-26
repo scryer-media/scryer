@@ -411,7 +411,7 @@ impl AppUseCase {
 mod fetching {
     use super::*;
     use crate::optical::MENU_FETCH_DEADLINE;
-    use crate::optical::menu::{self, OpticalDiscMenu, OpticalMenuStatus, reading};
+    use crate::optical::menu::{self, OpticalDiscMenu};
     use crate::optical::menu_pages::receiving::keep_blocking;
     use scryer_domain::{OpticalDiscType, OpticalImport, OpticalImportState, OpticalReadPhase};
 
@@ -579,35 +579,8 @@ mod fetching {
             if !offered {
                 return known(OpticalMenuFetch::NotSupported);
             }
-            let Some(scratch) = self.transcode_scratch().map(Path::to_path_buf) else {
+            if self.transcode_scratch().is_none() {
                 return known(OpticalMenuFetch::Failed);
-            };
-            let (previews, id) = (
-                self.runtime.imports.optical_previews.clone(),
-                row.id.clone(),
-            );
-            let status = tokio::task::spawn_blocking(move || {
-                previews
-                    .navigation
-                    .read_through(&id, || {
-                        Ok::<_, ()>(reading::navigation_status_blocking(&scratch, &id))
-                    })
-                    .ok()
-                    .flatten()
-            })
-            .await;
-            match status {
-                Ok(Some(OpticalMenuStatus::None)) => return Err(Ended::Untold),
-                Ok(
-                    Some(
-                        OpticalMenuStatus::Java
-                        | OpticalMenuStatus::Available
-                        | OpticalMenuStatus::Unreadable
-                        | OpticalMenuStatus::NotReady,
-                    )
-                    | None,
-                ) => {}
-                Err(_) => return known(OpticalMenuFetch::Failed),
             }
             // The inspection's own pass may not have let the drive go yet.
             if !self

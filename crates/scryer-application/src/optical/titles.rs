@@ -38,26 +38,6 @@ pub fn probe_stored_navigation_blocking(
     Ok((listing, disc))
 }
 
-/// Run `read` over the stored navigation files, listed as
-/// [`probe_stored_navigation_blocking`] lists them: a stream file's read
-/// fails.
-pub(super) fn with_stored_navigation_blocking<T>(
-    scratch: &Path,
-    id: &str,
-    read: impl FnOnce(&mut dyn DiscFolder) -> T,
-) -> Result<T, refusal::OpticalReason> {
-    let listing = folder::read_listing_blocking(scratch, id)?;
-    let nav = folder::import_folder(scratch, id)
-        .ok_or(refusal::OpticalReason::ReadIncomplete)?
-        .join(folder::NAV_FOLDER);
-    let mut stored = StoredNavigation {
-        nav: &nav,
-        listing: &listing,
-        read: HashMap::new(),
-    };
-    Ok(read(&mut stored))
-}
-
 /// What [`probe_stored_navigation_blocking`] reads, with a title for each
 /// of `ids` that names a run of a title's chapters. One that the disc cannot
 /// give is not among the titles.
