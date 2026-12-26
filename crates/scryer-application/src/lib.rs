@@ -592,6 +592,8 @@ pub use events::activity_api::{
 };
 pub use external_import::ExternalImportReason;
 pub use folder_create::FolderCreateReason;
+pub use fs_safety::FsSafetyReason;
+pub use import::archive_extraction::ArchiveExtractionReason;
 pub use import::decide::BlocklistReason;
 pub use import::disc_folder_pick::{
     DiscAudioCodec, DiscAudioLayout, DiscFolderAudioTrack, DiscFolderSubtitleTrack,

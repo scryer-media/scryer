@@ -28560,8 +28560,8 @@ mod held_sources {
                     .expect_err("the plugin failed");
 
                 assert_eq!(
-                    error.reason(),
-                    Some(crate::error_reasons::archive_extraction::FAILED),
+                    crate::ArchiveExtractionReason::of(&error),
+                    Some(crate::ArchiveExtractionReason::Failed),
                     "attempt {attempt}: a failure with attempts left is retryable"
                 );
                 assert!(!download.workspace().exists(), "attempt {attempt}");
@@ -28626,8 +28626,8 @@ mod held_sources {
                 .expect_err("the path is occupied");
 
             assert_eq!(
-                error.reason(),
-                Some(crate::error_reasons::archive_extraction::WORKSPACE_OCCUPIED)
+                crate::ArchiveExtractionReason::of(&error),
+                Some(crate::ArchiveExtractionReason::WorkspaceOccupied)
             );
             assert!(occupant.exists());
             assert!(output_dirs.lock().unwrap().is_empty());
@@ -28647,7 +28647,7 @@ mod held_sources {
             );
             assert_eq!(
                 record.last_reason_code.as_deref(),
-                Some(crate::error_reasons::archive_extraction::WORKSPACE_OCCUPIED)
+                Some(crate::ArchiveExtractionReason::WorkspaceOccupied.code())
             );
             assert_eq!(record.next_attempt_at, None);
 
@@ -28659,8 +28659,8 @@ mod held_sources {
                 .await
                 .expect_err("still held");
             assert_eq!(
-                again.reason(),
-                Some(crate::error_reasons::archive_extraction::WORKSPACE_OCCUPIED)
+                crate::ArchiveExtractionReason::of(&again),
+                Some(crate::ArchiveExtractionReason::WorkspaceOccupied)
             );
             assert!(output_dirs.lock().unwrap().is_empty());
             assert_eq!(download.key.record_in(app).await.unwrap(), record);
@@ -28725,8 +28725,8 @@ mod held_sources {
                     .await
                     .expect_err("the plugin failed");
                 assert_ne!(
-                    error.reason(),
-                    Some(crate::error_reasons::archive_extraction::BLOCKED),
+                    crate::ArchiveExtractionReason::of(&error),
+                    Some(crate::ArchiveExtractionReason::Blocked),
                     "attempt {attempt}"
                 );
                 assert_eq!(
@@ -28757,8 +28757,8 @@ mod held_sources {
                     .await
                     .expect_err("the archive is corrupt");
                 assert_eq!(
-                    error.reason(),
-                    Some(crate::error_reasons::archive_extraction::FAILED)
+                    crate::ArchiveExtractionReason::of(&error),
+                    Some(crate::ArchiveExtractionReason::Failed)
                 );
                 clock.advance(app, chrono::Duration::minutes(21));
             }
@@ -28767,8 +28767,8 @@ mod held_sources {
                 .await
                 .expect_err("the last content attempt failed");
             assert_eq!(
-                error.reason(),
-                Some(crate::error_reasons::archive_extraction::BLOCKED)
+                crate::ArchiveExtractionReason::of(&error),
+                Some(crate::ArchiveExtractionReason::Blocked)
             );
             let blocked = download.key.record_in(app).await.unwrap();
             assert_eq!(blocked.state, crate::ArchiveExtractionState::Blocked);
@@ -28801,7 +28801,7 @@ mod held_sources {
             );
             legacy.attempts = crate::import::archive_extraction::MAX_ATTEMPTS;
             legacy.last_reason_code =
-                Some(crate::error_reasons::archive_extraction::FAILED.to_string());
+                Some(crate::ArchiveExtractionReason::Failed.code().to_string());
             download.key.save_in(app, &legacy).await;
 
             clock.advance(app, chrono::Duration::days(2));
@@ -28812,8 +28812,8 @@ mod held_sources {
 
             assert_eq!(calls_of(&calls), 0, "nothing was extracted again");
             assert_eq!(
-                error.reason(),
-                Some(crate::error_reasons::archive_extraction::HELD)
+                crate::ArchiveExtractionReason::of(&error),
+                Some(crate::ArchiveExtractionReason::Held)
             );
             assert_eq!(
                 crate::import::workflow::completed_import_error_skip_reason(&error),
@@ -28829,8 +28829,8 @@ mod held_sources {
                 .expect_err("the archive is corrupt");
             assert_eq!(calls_of(&calls), 1);
             assert_eq!(
-                error.reason(),
-                Some(crate::error_reasons::archive_extraction::FAILED)
+                crate::ArchiveExtractionReason::of(&error),
+                Some(crate::ArchiveExtractionReason::Failed)
             );
             let record = download.key.record_in(app).await.unwrap();
             assert_eq!(record.attempts, 1);
@@ -28860,8 +28860,8 @@ mod held_sources {
                 .expect_err("not due");
 
             assert_eq!(
-                error.reason(),
-                Some(crate::error_reasons::archive_extraction::WAITING)
+                crate::ArchiveExtractionReason::of(&error),
+                Some(crate::ArchiveExtractionReason::Waiting)
             );
             assert_eq!(calls_of(&calls), 1, "no extraction ran");
             assert_eq!(
@@ -28895,8 +28895,8 @@ mod held_sources {
                 .await
                 .expect_err("the last attempt failed");
             assert_eq!(
-                error.reason(),
-                Some(crate::error_reasons::archive_extraction::BLOCKED)
+                crate::ArchiveExtractionReason::of(&error),
+                Some(crate::ArchiveExtractionReason::Blocked)
             );
             let blocked = download.key.record_in(app).await.unwrap();
             assert_eq!(blocked.state, crate::ArchiveExtractionState::Blocked);
@@ -28914,8 +28914,8 @@ mod held_sources {
                 .await
                 .expect_err("still blocked");
             assert_eq!(
-                again.reason(),
-                Some(crate::error_reasons::archive_extraction::BLOCKED)
+                crate::ArchiveExtractionReason::of(&again),
+                Some(crate::ArchiveExtractionReason::Blocked)
             );
             assert_eq!(calls_of(&calls), 3);
             assert_eq!(download.key.record_in(app).await.unwrap(), blocked);
@@ -30708,7 +30708,7 @@ mod held_sources {
             );
             blocked.attempts = 3;
             blocked.last_reason_code =
-                Some(crate::error_reasons::archive_extraction::FAILED.to_string());
+                Some(crate::ArchiveExtractionReason::Failed.code().to_string());
             download.key.save_in(&app, &blocked).await;
 
             begin_manual(&app, &download, true).await.unwrap();
@@ -30766,8 +30766,12 @@ mod held_sources {
             });
 
             assert_eq!(
-                manual.err().expect("the extraction is running").reason(),
-                Some(crate::error_reasons::archive_extraction::IN_PROGRESS)
+                manual
+                    .err()
+                    .expect("the extraction is running")
+                    .reason()
+                    .and_then(crate::ArchiveExtractionReason::parse),
+                Some(crate::ArchiveExtractionReason::InProgress)
             );
             assert_eq!(automatic.unwrap(), Some(download.workspace()));
             assert_eq!(output_dirs.lock().unwrap().len(), 1, "one extraction");

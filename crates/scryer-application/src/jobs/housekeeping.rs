@@ -4467,21 +4467,21 @@ mod tests {
             .map(|row| probe_label(&probe_orphan_media_file(row, &mut root_checks)))
             .collect::<Vec<_>>();
         assert_eq!(actual, expected);
-        let empty_reason = crate::error_reasons::fs_safety::CONFIGURED_MEDIA_ROOT_EMPTY;
+        let empty_reason = crate::FsSafetyReason::ConfiguredMediaRootEmpty;
         let mut required = vec![
             "present".to_string(),
             "orphan".to_string(),
             format!("refused:{empty_reason}"),
             format!(
                 "refused:{}",
-                crate::error_reasons::fs_safety::CONFIGURED_MEDIA_ROOT_UNAVAILABLE
+                crate::FsSafetyReason::ConfiguredMediaRootUnavailable
             ),
             format!("refused:{}", crate::delete_refusal::PATH_OUTSIDE_ROOTS),
         ];
         if cfg!(unix) {
             required.push(format!(
                 "refused:{}",
-                crate::error_reasons::fs_safety::CONFIGURED_MEDIA_ROOT_SYMLINK
+                crate::FsSafetyReason::ConfiguredMediaRootSymlink
             ));
         }
         for label in &required {
@@ -4533,7 +4533,7 @@ mod tests {
         );
         let refused_empty = format!(
             "refused:{}",
-            crate::error_reasons::fs_safety::CONFIGURED_MEDIA_ROOT_EMPTY
+            crate::FsSafetyReason::ConfiguredMediaRootEmpty
         );
         assert!(
             labels[first_refused..]

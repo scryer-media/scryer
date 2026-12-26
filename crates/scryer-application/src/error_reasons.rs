@@ -3891,16 +3891,19 @@ pub mod api_keys {
 pub mod fs_safety {
     /// A configured media root is unavailable.
     pub const CONFIGURED_MEDIA_ROOT_UNAVAILABLE: &str =
-        "FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNAVAILABLE";
+        crate::FsSafetyReason::ConfiguredMediaRootUnavailable.code();
     /// A configured media root is a symlink.
-    pub const CONFIGURED_MEDIA_ROOT_SYMLINK: &str = "FS_SAFETY_CONFIGURED_MEDIA_ROOT_SYMLINK";
+    pub const CONFIGURED_MEDIA_ROOT_SYMLINK: &str =
+        crate::FsSafetyReason::ConfiguredMediaRootSymlink.code();
     /// A configured media root is not a directory.
     pub const CONFIGURED_MEDIA_ROOT_NOT_DIRECTORY: &str =
-        "FS_SAFETY_CONFIGURED_MEDIA_ROOT_NOT_DIRECTORY";
+        crate::FsSafetyReason::ConfiguredMediaRootNotDirectory.code();
     /// A configured media root is unreadable.
-    pub const CONFIGURED_MEDIA_ROOT_UNREADABLE: &str = "FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE";
+    pub const CONFIGURED_MEDIA_ROOT_UNREADABLE: &str =
+        crate::FsSafetyReason::ConfiguredMediaRootUnreadable.code();
     /// A configured media root is empty.
-    pub const CONFIGURED_MEDIA_ROOT_EMPTY: &str = "FS_SAFETY_CONFIGURED_MEDIA_ROOT_EMPTY";
+    pub const CONFIGURED_MEDIA_ROOT_EMPTY: &str =
+        crate::FsSafetyReason::ConfiguredMediaRootEmpty.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         CONFIGURED_MEDIA_ROOT_UNAVAILABLE,
@@ -6376,29 +6379,29 @@ pub mod archive_extraction {
     /// Another import pass of the same download is extracting its archives,
     /// or its extraction folder is being cleared, now; this pass waits and
     /// is retried.
-    pub const IN_PROGRESS: &str = "ARCHIVE_EXTRACTION_IN_PROGRESS";
+    pub const IN_PROGRESS: &str = crate::ArchiveExtractionReason::InProgress.code();
     /// An extraction was found unfinished from an earlier run of Scryer; it
     /// does not count as a failed attempt, and its partial output is removed.
-    pub const INTERRUPTED: &str = "ARCHIVE_EXTRACTION_INTERRUPTED";
+    pub const INTERRUPTED: &str = crate::ArchiveExtractionReason::Interrupted.code();
     /// The download's workspace path is taken by a folder Scryer cannot prove
     /// it created for this extraction, so nothing is extracted there; the
     /// download is held until an operator retries the import.
-    pub const WORKSPACE_OCCUPIED: &str = "ARCHIVE_EXTRACTION_WORKSPACE_OCCUPIED";
+    pub const WORKSPACE_OCCUPIED: &str = crate::ArchiveExtractionReason::WorkspaceOccupied.code();
     /// The archive extraction failed; the archives are untouched.
-    pub const FAILED: &str = "ARCHIVE_EXTRACTION_FAILED";
+    pub const FAILED: &str = crate::ArchiveExtractionReason::Failed.code();
     /// The archives need a password none of the candidates supplied.
-    pub const PASSWORD_REQUIRED: &str = "ARCHIVE_EXTRACTION_PASSWORD_REQUIRED";
+    pub const PASSWORD_REQUIRED: &str = crate::ArchiveExtractionReason::PasswordRequired.code();
     /// The extractor ran past its execution budget.
-    pub const TIMED_OUT: &str = "ARCHIVE_EXTRACTION_TIMED_OUT";
+    pub const TIMED_OUT: &str = crate::ArchiveExtractionReason::TimedOut.code();
     /// An earlier attempt failed and the next one is not due yet; this pass
     /// extracts nothing and is retried.
-    pub const WAITING: &str = "ARCHIVE_EXTRACTION_WAITING";
+    pub const WAITING: &str = crate::ArchiveExtractionReason::Waiting.code();
     /// Every allowed attempt failed; no further attempt is made until an
     /// operator retries the import.
-    pub const BLOCKED: &str = "ARCHIVE_EXTRACTION_BLOCKED";
+    pub const BLOCKED: &str = crate::ArchiveExtractionReason::Blocked.code();
     /// The extraction was blocked before the cause of its failures was
     /// recorded; it stays blocked until an operator retries the import.
-    pub const HELD: &str = "ARCHIVE_EXTRACTION_HELD";
+    pub const HELD: &str = crate::ArchiveExtractionReason::Held.code();
     pub const ALL: &[&str] = &[
         IN_PROGRESS,
         INTERRUPTED,
@@ -6491,14 +6494,15 @@ pub mod admission {
 pub mod archive_workspace_health {
     /// Downloads' extraction workspaces hold scratch on disk; facts
     /// `workspaces` and `bytes`.
-    pub const SCRATCH_IN_USE: &str = "ARCHIVE_WORKSPACE_SCRATCH_IN_USE";
+    pub const SCRATCH_IN_USE: &str = crate::HealthCheckReason::ArchiveScratchInUse.as_str();
     /// Downloads whose extraction failed on every attempt and waits for an
     /// operator retry; fact `blocked`.
-    pub const EXTRACTIONS_BLOCKED: &str = "ARCHIVE_WORKSPACE_EXTRACTIONS_BLOCKED";
+    pub const EXTRACTIONS_BLOCKED: &str =
+        crate::HealthCheckReason::ArchiveExtractionsBlocked.as_str();
     /// Entries in a library root's extraction folder that Scryer cannot
     /// prove it made, found by the last sweep and left in place; fact
     /// `unmarked`.
-    pub const UNMARKED_ENTRIES: &str = "ARCHIVE_WORKSPACE_UNMARKED_ENTRIES";
+    pub const UNMARKED_ENTRIES: &str = crate::HealthCheckReason::ArchiveUnmarkedEntries.as_str();
     pub const ALL: &[&str] = &[SCRATCH_IN_USE, EXTRACTIONS_BLOCKED, UNMARKED_ENTRIES];
 
     #[cfg(test)]
