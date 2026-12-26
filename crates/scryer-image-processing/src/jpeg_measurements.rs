@@ -88,7 +88,7 @@ pub(super) type Case = (&'static str, &'static [u32], u8, u8);
 pub(super) const POSTER_CASES: [Case; 2] =
     [("variants", &[250, 70], 4, 85), ("master", &[1000], 6, 85)];
 /// The stored variant of a backdrop.
-pub(super) const BACKDROP_CASES: [Case; 1] = [("variant", &[1280], 7, 80)];
+const BACKDROP_CASES: [Case; 1] = [("variant", &[1280], 7, 80)];
 
 /// Every measured file, with the cases it is measured in.
 pub(super) fn inputs() -> Vec<(String, Vec<u8>, &'static [Case])> {

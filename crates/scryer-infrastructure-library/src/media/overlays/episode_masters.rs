@@ -38,6 +38,7 @@
 //! title-image transport policy: public targets only, no redirects, bounded
 //! size and retries. Decoding, resizing and encoding run on the artwork pool.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
@@ -157,8 +158,8 @@ pub(crate) struct EncodedMaster {
 /// enlarging it, and encode the master and the small copy made from the
 /// master's pixels: each is one resize from the decoded still or the master
 /// and one lossy encode, so the small copy is never made from encoded
-/// bytes. Owned `bytes` are freed before the encodes. CPU work: run it on
-/// the artwork pool.
+/// bytes. Owned `bytes` are freed before the encodes, and each picture once
+/// its last encode has read it. CPU work: run it on the artwork pool.
 pub(crate) fn encode_master(bytes: impl AsRef<[u8]>) -> AppResult<EncodedMaster> {
     let master = load_fitted(bytes.as_ref(), |(width, height)| {
         fit_within(
@@ -176,9 +177,9 @@ pub(crate) fn encode_master(bytes: impl AsRef<[u8]>) -> AppResult<EncodedMaster>
     } else {
         let small: Rgba8 =
             resize(master.view(), small_width, small_height).map_err(artwork_error)?;
-        encode_master_webp(small.view())?
+        encode_master_webp_owned(small)?
     };
-    let master_bytes = encode_master_webp(master.view())?;
+    let master_bytes = encode_master_webp_owned(master)?;
     Ok(EncodedMaster {
         master: (master_width, master_height, master_bytes),
         small: (small_width, small_height, small_bytes),
@@ -192,7 +193,8 @@ pub(crate) fn encode_master(bytes: impl AsRef<[u8]>) -> AppResult<EncodedMaster>
 /// is drawn on and that canvas is encoded as it is: the master's size is
 /// kept, so there is no resize and no copy at full size. The in-app copy is
 /// one resize from the drawn pixels. Each is the second and last lossy
-/// encode of the image. The overlay carries Scryer's marker with
+/// encode of the image, and each picture is freed once its last encode has
+/// read it. The overlay carries Scryer's marker with
 /// `input_hash`, since it is sent to media servers as it is; the in-app copy
 /// never leaves Scryer. CPU work: run it on the artwork pool.
 pub(crate) fn encode_overlay(
@@ -212,9 +214,13 @@ pub(crate) fn encode_overlay(
     } else {
         let small: Rgba8 =
             resize(composed.view(), small_width, small_height).map_err(artwork_error)?;
-        encode_master_webp(small.view())?
+        encode_master_webp_owned(small)?
     };
-    let overlay_bytes = encode_episode_webp(composed.view(), Some(&marker_exif(input_hash)))?;
+    let overlay_bytes = encode_episode_webp(
+        composed.into_vec().into(),
+        (width, height),
+        Some(&marker_exif(input_hash)),
+    )?;
     Ok(EncodedMaster {
         master: (width, height, overlay_bytes),
         small: (small_width, small_height, small_bytes),
@@ -222,26 +228,35 @@ pub(crate) fn encode_overlay(
 }
 
 /// Encode master pixels as lossy WebP at [`EPISODE_MASTER_WEBP_QUALITY`]:
-/// the first of the two lossy generations an episode image goes through.
+/// the first of the two lossy generations an episode image goes through. A
+/// strided view is packed first.
 pub(crate) fn encode_master_webp(image: Rgba8View<'_>) -> AppResult<Vec<u8>> {
-    encode_episode_webp(image, None)
+    let data = match image.as_packed() {
+        Some(data) => Cow::Borrowed(data),
+        None => Cow::Owned(image.to_owned().into_vec()),
+    };
+    encode_episode_webp(data, (image.width(), image.height()), None)
 }
 
-/// Episode image pixels as lossy WebP at [`EPISODE_MASTER_WEBP_QUALITY`],
-/// with `exif` attached when given.
-fn encode_episode_webp(image: Rgba8View<'_>, exif: Option<&[u8]>) -> AppResult<Vec<u8>> {
-    let packed;
-    let data = match image.as_packed() {
-        Some(data) => data,
-        None => {
-            packed = image.to_owned();
-            packed.as_bytes()
-        }
-    };
+/// [`encode_master_webp`] of a picture the caller gives up: its pixels are
+/// freed once the encoder has read them. Same bytes.
+fn encode_master_webp_owned(image: Rgba8) -> AppResult<Vec<u8>> {
+    let size = (image.width(), image.height());
+    encode_episode_webp(image.into_vec().into(), size, None)
+}
+
+/// Packed episode image pixels as lossy WebP at
+/// [`EPISODE_MASTER_WEBP_QUALITY`], with `exif` attached when given. An owned
+/// buffer is freed once the encoder has read it.
+fn encode_episode_webp(
+    data: Cow<'_, [u8]>,
+    (width, height): (u32, u32),
+    exif: Option<&[u8]>,
+) -> AppResult<Vec<u8>> {
     encode_webp_lossy(
         data,
-        image.width(),
-        image.height(),
+        width,
+        height,
         EPISODE_MASTER_WEBP_QUALITY,
         EPISODE_MASTER_WEBP_CHROMA,
         exif,

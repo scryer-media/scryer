@@ -153,12 +153,7 @@ pub fn pool_threads() -> u16 {
     u16::try_from(rayon::current_num_threads()).unwrap_or(u16::MAX)
 }
 
-pub(crate) fn options(
-    speed: u8,
-    quality: u8,
-    exif: Option<&[u8]>,
-    threads: u16,
-) -> EncodeOptions<'_> {
+fn options(speed: u8, quality: u8, exif: Option<&[u8]>, threads: u16) -> EncodeOptions<'_> {
     let options = EncodeOptions::new(speed, quality).with_threads(threads);
     match exif {
         Some(exif) => options.with_exif(exif),

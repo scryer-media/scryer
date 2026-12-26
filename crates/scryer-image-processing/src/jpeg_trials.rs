@@ -1,18 +1,14 @@
 //! Cost and quality of a resize from each size of
-//! [`jpeg_reduced`](crate::jpeg_reduced), and of the trial of
-//! [`jpeg_planes`](crate::jpeg_planes), beside a full decode through RGB, on
-//! the JPEGs and with the settings of [`jpeg_paths`](super::jpeg_paths). With
+//! [`jpeg_reduced`](crate::jpeg_reduced), beside a full decode, on the JPEGs
+//! and with the settings of [`jpeg_paths`](super::jpeg_paths). With
 //! `SCRYER_MEASURE_IMAGES` every compared picture is also written there as
 //! PNG, for other measures of quality.
 
-use super::jpeg_paths::{
-    BACKDROP_CASES, POSTER_CASES, cost, inputs, is_progressive, sizes, to_avif,
-};
+use super::jpeg_paths::{POSTER_CASES, cost, inputs, is_progressive, sizes, to_avif};
 use super::pool;
 use crate::Rgba8;
 use crate::codec::avif_decode::{AlphaOutput, read_avif};
 use crate::jpeg::{ProgressiveRows, jpeg_dimensions};
-use crate::jpeg_planes::{Chroma, Handover, resize_jpeg_planes};
 use crate::jpeg_reduced::{resize_jpeg_keeping, resize_jpeg_keeping_into, scale};
 
 /// How `other` differs from `reference`: PSNR over RGB in dB, the mean SSIM of
@@ -195,90 +191,6 @@ fn reduced_decodes() {
                         })
                     });
                     println!("T|{label}|-|{ratio}|{scale:?}|whole path|{whole}");
-                }
-            });
-        }
-    }
-}
-
-/// Lines of `Q` give each AVIF's bytes and the quality of its picture beside
-/// the resized RGB of the path in use, before any encode; lines of `T` the
-/// cost of each path.
-#[test]
-#[ignore = "timing run, not a check"]
-fn planar_encodes() {
-    println!("Q|file|size|kind|layout|case|width|path|bytes|psnr|ssim|least ssim|most");
-    println!(
-        "T|file|size|kind|layout|case|path|stage|cpu least|cpu median|wall least|wall median|peak"
-    );
-    for (name, jpeg, _) in inputs() {
-        let source = jpeg_dimensions(&jpeg, u64::MAX).unwrap();
-        let still = jpeg_turbo::read(&jpeg, u64::MAX).unwrap();
-        let kind = if is_progressive(&jpeg) {
-            "progressive"
-        } else {
-            "baseline"
-        };
-        let layout = still.layout();
-        let cases = if name.starts_with("posters") {
-            &POSTER_CASES[..]
-        } else {
-            &BACKDROP_CASES[..]
-        };
-        for &(case, widths, speed, avif_quality) in cases {
-            let sizes = sizes(source, widths);
-            let label = format!("{name}|{}x{}|{kind}|{layout:?}|{case}", source.0, source.1);
-            let rows = ProgressiveRows::Banded;
-            let planes = |chroma, handover| {
-                resize_jpeg_planes(&jpeg, u64::MAX, rows, chroma, handover, &sizes).unwrap()
-            };
-            let encode = |chroma, handover| -> Vec<Vec<u8>> {
-                let planes = planes(chroma, handover).unwrap().into_iter();
-                planes
-                    .map(|planes| planes.encode(speed, avif_quality, 1).unwrap())
-                    .collect()
-            };
-            let today = || {
-                to_avif(&sizes, speed, avif_quality, |targets| {
-                    resize_jpeg_keeping_into(&jpeg, u64::MAX, rows, 1, None, targets)
-                })
-            };
-            pool(1).install(|| {
-                let has_planes = planes(Chroma::Full, Handover::Rows).is_some();
-                let reference =
-                    resize_jpeg_keeping(&jpeg, u64::MAX, rows, 1, None, &sizes).unwrap();
-                let mut made = vec![("rgb", today())];
-                if has_planes {
-                    made.push(("444", encode(Chroma::Full, Handover::Rows)));
-                    made.push(("420", encode(Chroma::Quarter, Handover::Rows)));
-                }
-                for picture in &reference {
-                    keep(&format!("{label}|{}|reference", picture.width()), picture);
-                }
-                for (path, files) in &made {
-                    for (avif, reference) in files.iter().zip(&reference) {
-                        let shown = read_avif(avif, u64::MAX).unwrap();
-                        let shown = shown.to_rgba(AlphaOutput::Straight).unwrap();
-                        let width = shown.width();
-                        let measured = quality(reference, &shown);
-                        println!("Q|{label}|{width}|{path}|{}|{measured}", avif.len());
-                        keep(&format!("{label}|{width}|{path}"), &shown);
-                    }
-                }
-                let resize =
-                    cost(|| resize_jpeg_keeping(&jpeg, u64::MAX, rows, 1, None, &sizes).unwrap());
-                println!("T|{label}|rgb|decode and resize|{resize}");
-                println!("T|{label}|rgb|whole path|{}", cost(today));
-                if !has_planes {
-                    return;
-                }
-                for (path, chroma) in [("444", Chroma::Full), ("420", Chroma::Quarter)] {
-                    let resize = cost(|| planes(chroma, Handover::Rows));
-                    println!("T|{label}|{path}|decode and resize|{resize}");
-                    for handover in [Handover::Rows, Handover::Lent] {
-                        let whole = cost(|| encode(chroma, handover));
-                        println!("T|{label}|{path} {handover:?}|whole path|{whole}");
-                    }
                 }
             });
         }

@@ -1730,7 +1730,6 @@ mod made {
                 folder::remove_import_folder_blocking(&scratch, IMPORT_ID).unwrap();
                 state.kept.forget(IMPORT_ID);
                 state.menus.forget(IMPORT_ID);
-                state.navigation.forget(IMPORT_ID);
             }
         }));
         let error = harness

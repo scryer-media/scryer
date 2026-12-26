@@ -453,8 +453,6 @@ pub struct OpticalPreviews {
     held_elsewhere: std::sync::Mutex<std::collections::HashMap<String, Option<String>>>,
     /// Each import's kept menu, as `menu.json` holds it.
     pub(crate) menus: ImportIndexes<std::sync::Arc<super::menu::OpticalDiscMenu>>,
-    /// What each import's stored navigation files say of its menu.
-    pub(crate) navigation: ImportIndexes<super::menu::OpticalMenuStatus>,
     /// Each import's kept previews, as `previews.json` holds them.
     kept: ImportIndexes<std::sync::Arc<KeptPreviews>>,
     /// The files each import's disc titles play.
@@ -2016,7 +2014,6 @@ impl AppUseCase {
         let state = self.optical_previews_state();
         state.lock().retain(|preview| preview.import_id != id);
         state.menus.forget(id);
-        state.navigation.forget(id);
         state.kept.forget(id);
         state.title_files.forget(id);
         #[cfg(feature = "runtime-media-analysis")]

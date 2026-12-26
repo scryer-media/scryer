@@ -14,9 +14,6 @@ codecs = ["dep:avif-turbo", "dep:jpeg-turbo", "dep:kamadak-exif", "dep:png", "de
 # is at least three times as large as what it is resized to. Without it every
 # JPEG is decoded at its full size.
 jpeg-reduced = ["codecs"]
-# A trial, off by default: encoding a JPEG's own planes to AVIF without going
-# through RGB. The tests build it.
-jpeg-planes = ["codecs"]
 
 [dependencies]
 # AVIF encoding and decoding: rav1e and rav1d forked into one crate for

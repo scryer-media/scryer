@@ -726,7 +726,8 @@ pub(in crate::optical) mod with_the_reader {
                 )
             };
             let f = fixture(&java_disc(), true, Ok(sent(&facts, &[])));
-            assert_eq!(f.menu().await.status, OpticalMenuStatus::Java);
+            // Nothing is said of the menu before its worker told of it.
+            assert_eq!(f.menu().await.status, OpticalMenuStatus::NotReady);
             f.fetch().await;
             assert_eq!(f.told().await, (false, Some(OpticalMenuFetch::Fetched)));
             let menu = f.menu().await;

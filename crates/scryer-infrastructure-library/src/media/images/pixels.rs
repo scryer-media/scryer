@@ -638,7 +638,8 @@ fn variant_records(
 
 /// A cached JPEG as lossy WebP with sharp chroma, no wider than `width`.
 /// Runs on an artwork worker. `progressive` chooses how a progressive JPEG's
-/// rows are decoded. Owned `bytes` are freed before the encode.
+/// rows are decoded. Owned `bytes` are freed before the encode, and the
+/// decoded picture once the encoder has read it.
 pub(crate) fn encode_proxy_webp(
     bytes: impl AsRef<[u8]>,
     width: u32,
@@ -646,10 +647,11 @@ pub(crate) fn encode_proxy_webp(
 ) -> AppResult<Vec<u8>> {
     let picture = proxy_picture(bytes.as_ref(), width, progressive)?;
     drop(bytes);
+    let (width, height) = (picture.width(), picture.height());
     webp::encode_webp_lossy(
-        picture.as_bytes(),
-        picture.width(),
-        picture.height(),
+        picture.into_vec(),
+        width,
+        height,
         PROXY_WEBP_QUALITY,
         PROXY_WEBP_CHROMA,
         None,
