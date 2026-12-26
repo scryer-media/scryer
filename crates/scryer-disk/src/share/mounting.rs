@@ -167,12 +167,18 @@ fn problem(failure: &ShareFailure) -> Option<ShareProblem> {
             ShareError::GuestRefused => ShareProblem::GuestOnly,
             ShareError::EncryptionUnavailable => ShareProblem::EncryptionUnavailable,
             ShareError::ShareNotFound => ShareProblem::ShareNotFound,
+            // The server takes no session from this account, or none without
+            // one, so no file on the share was asked about.
+            ShareError::SessionRefused | ShareError::EncryptionRequired => {
+                ShareProblem::AccessDenied
+            }
             ShareError::Tampered | ShareError::Malformed => ShareProblem::BadAnswer,
             ShareError::AccessDenied
             | ShareError::NotFound
             | ShareError::AlreadyExists
             | ShareError::NotADirectory
             | ShareError::IsADirectory
+            | ShareError::IsALink
             | ShareError::DirectoryNotEmpty
             | ShareError::InUse
             | ShareError::ReadOnly
@@ -183,6 +189,10 @@ fn problem(failure: &ShareFailure) -> Option<ShareProblem> {
             | ShareError::CopyUnsupported
             | ShareError::DifferentShare
             | ShareError::TooLarge { .. }
+            | ShareError::ShortWrite { .. }
+            | ShareError::FlushUnsupported
+            | ShareError::SparseUnsupported
+            | ShareError::ReserveUnsupported
             | ShareError::VerifyFailed(_)
             | ShareError::ResumeRefused(_)
             | ShareError::CheckpointUnreadable
@@ -202,6 +212,11 @@ mod tests {
         assert_eq!(problem_of(&unreachable), Some(ShareProblem::HostNotFound));
         let signed_out: io::Error = ShareFailure::Share(ShareError::SignInRefused).into();
         assert_eq!(problem_of(&signed_out), Some(ShareProblem::SignInRefused));
+        for refused in [ShareError::SessionRefused, ShareError::EncryptionRequired] {
+            let refused: io::Error = ShareFailure::Share(refused).into();
+            assert_eq!(refused.kind(), io::ErrorKind::PermissionDenied);
+            assert_eq!(problem_of(&refused), Some(ShareProblem::AccessDenied));
+        }
         let waiting: io::Error = ShareFailure::Waiting.into();
         assert_eq!(problem_of(&waiting), Some(ShareProblem::Unreachable));
         let missing: io::Error = ShareFailure::Share(ShareError::NotFound).into();

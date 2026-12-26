@@ -94,7 +94,9 @@ impl ShareFailure {
                 ShareError::AccessDenied
                 | ShareError::ReadOnly
                 | ShareError::SignInRefused
-                | ShareError::GuestRefused => Kind::PermissionDenied,
+                | ShareError::GuestRefused
+                | ShareError::SessionRefused
+                | ShareError::EncryptionRequired => Kind::PermissionDenied,
                 ShareError::NotFound => Kind::NotFound,
                 ShareError::AlreadyExists => Kind::AlreadyExists,
                 ShareError::NotADirectory => Kind::NotADirectory,
@@ -104,7 +106,13 @@ impl ShareFailure {
                 ShareError::NoRoom => Kind::StorageFull,
                 ShareError::QuotaExceeded => Kind::QuotaExceeded,
                 ShareError::NameInvalid(_) => Kind::InvalidFilename,
-                ShareError::LinksUnsupported | ShareError::CopyUnsupported => Kind::Unsupported,
+                ShareError::LinksUnsupported
+                | ShareError::CopyUnsupported
+                | ShareError::IsALink
+                | ShareError::FlushUnsupported
+                | ShareError::SparseUnsupported
+                | ShareError::ReserveUnsupported => Kind::Unsupported,
+                ShareError::ShortWrite { .. } => Kind::WriteZero,
                 ShareError::DifferentShare => Kind::CrossesDevices,
                 ShareError::TooLarge { .. } => Kind::FileTooLarge,
                 ShareError::VerifyFailed(_) | ShareError::Tampered | ShareError::Malformed => {

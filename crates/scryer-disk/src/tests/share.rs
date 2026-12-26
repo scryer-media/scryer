@@ -221,6 +221,49 @@ fn a_new_file_never_replaces_one_that_took_its_name() {
 }
 
 #[test]
+fn a_new_file_is_refused_a_name_a_link_holds_and_the_link_stays() {
+    let fixture = fixture();
+    let disk = &fixture.disk;
+    let target = fixture.root.join("target.mkv");
+    let link = fixture.root.join("link.mkv");
+    disk.write_blocking(&target, b"kept", Replace::Never, Access::Default)
+        .expect("fixture");
+    assert!(
+        fixture
+            .memory
+            .share
+            .add_link(&on_share("link.mkv"), &on_share("target.mkv"))
+    );
+
+    let refused = disk
+        .write_blocking(&link, b"new", Replace::Never, Access::Default)
+        .expect_err("the link has the name");
+    assert_eq!(
+        failure(refused),
+        ShareFailure::Share(ShareError::AlreadyExists)
+    );
+    let backend = ShareBackend::over(
+        fixture.root.clone(),
+        ShareLink::with_clock(
+            Arc::clone(&fixture.memory) as Arc<dyn Connect>,
+            timings(),
+            now,
+        ),
+    );
+    let refused = backend
+        .write_new(&link, b"new", Access::Default)
+        .expect_err("the link has the name");
+    assert!(
+        !refused.created,
+        "nothing was made, so nothing is cleaned up"
+    );
+    assert_eq!(refused.error.kind(), io::ErrorKind::AlreadyExists);
+
+    assert_eq!(fixture.names(""), ["link.mkv", "target.mkv"]);
+    assert_eq!(fixture.stored("target.mkv").as_deref(), Some(&b"kept"[..]));
+}
+
+#[test]
 fn an_exclusive_move_is_the_shares_own_and_keeps_a_taken_name() {
     let fixture = fixture();
     let disk = &fixture.disk;

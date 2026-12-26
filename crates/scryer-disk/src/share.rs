@@ -205,6 +205,24 @@ pub(crate) fn stat_of(entry: &smb_share::Entry) -> RawStat {
     }
 }
 
+/// A new file's name that a link holds is taken, as it is by anything else.
+fn taken_by_a_link(error: ShareError) -> ShareError {
+    if error == ShareError::IsALink {
+        ShareError::AlreadyExists
+    } else {
+        error
+    }
+}
+
+/// What an open that found a link at its name answers.
+fn link_at_the_name(open: Open) -> io::Error {
+    if open.follow_links {
+        unsupported(ShareUnsupported::FollowingLinks)
+    } else {
+        Refused::Link.into()
+    }
+}
+
 /// A folder's entries, fetched one server reply at a time as it is driven.
 struct Entries {
     link: Arc<Link>,
@@ -568,7 +586,12 @@ impl DiskBackend for ShareBackend {
         let at = self.share_path(path).map_err(WriteFailure::not_created)?;
         let bytes = bytes.to_vec();
         self.link
-            .change(move |share| async move { share.write_small(&at, &bytes).await })
+            .change(move |share| async move {
+                share
+                    .write_small(&at, &bytes)
+                    .await
+                    .map_err(taken_by_a_link)
+            })
             .map(|()| SyncOutcome::Durable)
             .map_err(|error| match ShareFailure::of(&error) {
                 // Refused before anything was made.
@@ -577,6 +600,7 @@ impl DiskBackend for ShareBackend {
                     | ShareError::NotFound
                     | ShareError::NotADirectory
                     | ShareError::AccessDenied
+                    | ShareError::SessionRefused
                     | ShareError::NameInvalid(_),
                 )) => WriteFailure::not_created(error),
                 _ => WriteFailure::created(error),
@@ -602,15 +626,18 @@ impl DiskBackend for ShareBackend {
                 let stat = self.entry(path)?;
                 match stat.kind {
                     EntryKind::File => {}
-                    EntryKind::Symlink if open.follow_links => {
-                        return Err(unsupported(ShareUnsupported::FollowingLinks));
-                    }
-                    EntryKind::Symlink => return Err(Refused::Link.into()),
+                    EntryKind::Symlink => return Err(link_at_the_name(open)),
                     EntryKind::Directory | EntryKind::Other => {
                         return Err(Refused::NotAFile.into());
                     }
                 }
-                file::reading(&self.link, at, stat)
+                file::reading(&self.link, at, stat).map_err(|error| {
+                    match ShareFailure::of(&error) {
+                        // A link took the name since it was read.
+                        Some(ShareFailure::Share(ShareError::IsALink)) => link_at_the_name(open),
+                        _ => error,
+                    }
+                })
             }
             OpenMode::CreateNew | OpenMode::Create if open.read_back => {
                 Err(unsupported(ShareUnsupported::ReadingWhatIsBeingWritten))
@@ -640,7 +667,10 @@ impl DiskBackend for ShareBackend {
         let bytes = bytes.to_vec();
         self.link.change(move |share| async move {
             match replace {
-                Replace::Never => share.write_small(&at, &bytes).await,
+                Replace::Never => share
+                    .write_small(&at, &bytes)
+                    .await
+                    .map_err(taken_by_a_link),
                 Replace::Allowed => share.write_small_replacing(&at, &bytes).await,
             }
         })

@@ -7364,8 +7364,8 @@ dependencies = [
 
 [[package]]
 name = "smb-share"
-version = "0.1.0"
-source = "git+https://github.com/scryer-media/smb-share.git?rev=0d5c6bad639672c5039f6e8aa92fc458c8174fdd#0d5c6bad639672c5039f6e8aa92fc458c8174fdd"
+version = "0.1.1"
+source = "git+https://github.com/scryer-media/smb-share.git?tag=v0.1.1#6fa827110d67948144c0702610f0117ec33e2679"
 dependencies = [
  "async-trait",
  "aws-lc-rs",
