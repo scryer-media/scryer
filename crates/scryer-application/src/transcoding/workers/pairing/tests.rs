@@ -3,12 +3,14 @@ use std::time::Duration;
 
 use super::*;
 use crate::Subsystem;
+use crate::identity::pairing::compared::{Polled, digits};
 use crate::lib_tests::bootstrap;
 use crate::test_wait::within_deadline;
 use crate::transcoding::workers::{
     InMemoryTranscodeWorkerRepository, TranscodeWorkerConnections, WorkerEnrolOutcome, refusal,
 };
 use scryer_domain::{AppPermission, AppPermissionMask};
+use scryer_transcode_link::pairing::{code, commitment};
 
 fn bytes(fill: u8) -> PairingBytes {
     PairingBytes([fill; 32])
