@@ -1231,6 +1231,34 @@ impl From<&TitleMediaFile> for MediaFileCutoffSummary {
     }
 }
 
+/// The fields needed to identify a media file without loading its analysis.
+#[derive(Clone, Debug)]
+pub struct MediaFileIdentity {
+    pub id: String,
+    pub title_id: String,
+    pub episode_id: Option<String>,
+    pub file_path: String,
+    pub created_at: String,
+}
+
+impl From<TitleMediaFile> for MediaFileIdentity {
+    fn from(file: TitleMediaFile) -> Self {
+        Self {
+            id: file.id,
+            title_id: file.title_id,
+            episode_id: file.episode_id,
+            file_path: file.file_path,
+            created_at: file.created_at,
+        }
+    }
+}
+
+impl MediaFileIdentity {
+    pub fn redact_path(&mut self) {
+        self.file_path = file_name_only(&self.file_path).to_string();
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct TitleMediaFile {
     pub analysis_details: scryer_media_types::AnalysisDetails,

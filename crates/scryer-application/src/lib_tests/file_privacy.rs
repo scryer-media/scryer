@@ -539,6 +539,20 @@ async fn batch_media_files_redact_per_library_for_mixed_grants() {
         SERIES_FILE_NAME,
         "view-only series library",
     );
+    let identities = fixture
+        .app
+        .list_media_file_identities_for_titles(&actor, &title_ids)
+        .await
+        .expect("mixed actor lists identities");
+    for title_id in &title_ids {
+        assert_eq!(identities[title_id][0].id, files[title_id][0].id);
+        assert_eq!(identities[title_id][0].file_path, files[title_id][0].file_path);
+    }
+    let hidden = fixture.app
+        .list_media_file_identities_for_titles(&viewer_for(&fixture.movie_library_id), &[fixture.series_title.id.clone()])
+        .await
+        .expect("hidden title");
+    assert!(hidden.is_empty());
 }
 
 #[tokio::test]

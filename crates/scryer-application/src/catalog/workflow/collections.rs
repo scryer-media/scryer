@@ -274,6 +274,52 @@ async fn sync_series_movie_links(
 }
 
 impl AppUseCase {
+    /// Actor-scoped file identities for GraphQL selections that need no analysis.
+    pub async fn list_media_file_identities_for_titles(
+        &self,
+        actor: &User,
+        title_ids: &[String],
+    ) -> AppResult<HashMap<String, Vec<crate::MediaFileIdentity>>> {
+        let title_ids = self
+            .filter_title_ids_for_permission(
+                actor,
+                title_ids,
+                scryer_domain::LibraryPermission::View,
+            )
+            .await?;
+        if title_ids.is_empty() {
+            return Ok(HashMap::new());
+        }
+        let privileged_library_ids = self
+            .privileged_library_ids(actor, None)
+            .await?
+            .into_iter()
+            .collect::<HashSet<_>>();
+        let privileged_title_ids = if privileged_library_ids.is_empty() {
+            HashSet::new()
+        } else {
+            self.services
+                .catalog
+                .titles
+                .get_by_ids(&title_ids)
+                .await?
+                .into_iter()
+                .filter(|title| privileged_library_ids.contains(&title.library_id))
+                .map(|title| title.id)
+                .collect::<HashSet<_>>()
+        };
+        let mut grouped: HashMap<String, Vec<crate::MediaFileIdentity>> = HashMap::new();
+        for mut file in self.services.library.media_files
+            .list_media_file_identities_for_titles(&title_ids).await?
+        {
+            if !privileged_title_ids.contains(&file.title_id) {
+                file.redact_path();
+            }
+            grouped.entry(file.title_id.clone()).or_default().push(file);
+        }
+        Ok(grouped)
+    }
+
     #[cfg(test)]
     pub(crate) async fn create_series_seasons_and_episodes(
         &self,

@@ -48,6 +48,39 @@ enum SqlDialect {
 }
 
 impl MediaFileStore {
+    async fn list_media_file_identities_for_titles_statement(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<scryer_application::MediaFileIdentity>> {
+        if title_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let dialect = dialect_for_datastore(&self.datastore);
+        let sql = format!(
+            "SELECT mf.id, mf.title_id, fem.episode_id, mf.file_path, mf.created_at
+             FROM media_files mf
+             LEFT JOIN file_episode_map fem ON fem.file_id = mf.id
+             WHERE mf.title_id IN ({})
+               AND {}
+             ORDER BY mf.title_id, mf.created_at DESC",
+            placeholders(title_ids.len()),
+            live_media_file_predicate(dialect, "mf"),
+        );
+        let args = title_ids.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+        let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await?;
+        rows.iter()
+            .map(|row| {
+                Ok(scryer_application::MediaFileIdentity {
+                    id: row.text("id")?,
+                    title_id: row.text("title_id")?,
+                    episode_id: row.opt_text("episode_id")?,
+                    file_path: row.text("file_path")?,
+                    created_at: row.timestamp_text("created_at")?,
+                })
+            })
+            .collect()
+    }
+
     pub fn new(datastore: StoreDatastore) -> Self {
         Self { datastore }
     }
@@ -2178,6 +2211,18 @@ impl MediaFileRepository for MediaFileStore {
         let mut files = Vec::new();
         for chunk in title_ids.chunks(per_statement) {
             files.extend(self.list_media_files_for_titles_statement(chunk).await?);
+        }
+        Ok(files)
+    }
+
+    async fn list_media_file_identities_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<scryer_application::MediaFileIdentity>> {
+        let (title_ids, per_statement) = self.title_id_statements(title_ids);
+        let mut files = Vec::new();
+        for chunk in title_ids.chunks(per_statement) {
+            files.extend(self.list_media_file_identities_for_titles_statement(chunk).await?);
         }
         Ok(files)
     }
