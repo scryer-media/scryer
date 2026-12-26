@@ -39,7 +39,7 @@ jobs:
           persist-credentials: false
       - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6
         with:
-          cosign-release: v2.6.5
+          cosign-release: v2.6.6
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends b3sum zstd
       - run: python3 scripts/materialize-builtins.py --repo-root "$GITHUB_WORKSPACE"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
@@ -79,7 +79,7 @@ jobs:
           node-version: 25
       - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772
         with:
-          toolchain: "1.100.1"
+          toolchain: "1.101.0"
           targets: ${{ env.TARGET }}
       - name: Build web assets
         shell: pwsh
@@ -176,7 +176,7 @@ jobs:
       matrix:
         arch: ${{ fromJSON(inputs.arch == 'both' && '["x86_64","arm64"]' || inputs.arch == 'arm64' && '["arm64"]' || '["x86_64"]') }}
     steps:
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: windows-input-${{ matrix.arch }}-${{ github.run_id }}
           path: payload
@@ -191,7 +191,7 @@ jobs:
         run: throw 'Missing or unexpected signing configuration'
 
       - name: Log in through GitHub OIDC
-        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
@@ -217,7 +217,7 @@ jobs:
           trace: false
 
       - name: Pass signed executables to packaging
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: windows-exes-${{ matrix.arch }}-${{ github.run_id }}
           path: |
@@ -241,7 +241,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: windows-exes-${{ matrix.arch }}-${{ github.run_id }}
           path: payload
@@ -261,7 +261,7 @@ jobs:
           ./.github/scripts/package-windows.ps1 -Architecture ${{ matrix.arch }} -BinaryDir payload `
             -Version "0.0.1"
       - name: Pass packages to installer signing
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: windows-packages-${{ matrix.arch }}-${{ github.run_id }}
           path: |
@@ -290,7 +290,7 @@ jobs:
       matrix:
         arch: ${{ fromJSON(inputs.arch == 'both' && '["x86_64","arm64"]' || inputs.arch == 'arm64' && '["arm64"]' || '["x86_64"]') }}
     steps:
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: windows-packages-${{ matrix.arch }}-${{ github.run_id }}
           path: payload
@@ -305,7 +305,7 @@ jobs:
         run: throw 'Missing or unexpected signing configuration'
 
       - name: Log in through GitHub OIDC
-        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
@@ -330,7 +330,7 @@ jobs:
           trace: false
 
       - name: Pass signed packages to native validation
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: windows-signed-${{ matrix.arch }}-${{ github.run_id }}
           path: |
@@ -358,11 +358,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: windows-exes-${{ matrix.arch }}-${{ github.run_id }}
           path: payload
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: windows-signed-${{ matrix.arch }}-${{ github.run_id }}
           path: .
@@ -383,7 +383,7 @@ jobs:
             -BuiltTrayPath "payload\scryer-tray.exe" `
             -RequireSignature
       - name: Upload validated Windows test package
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: scryer-windows-test-${{ matrix.arch }}-${{ github.run_id }}
           path: |
