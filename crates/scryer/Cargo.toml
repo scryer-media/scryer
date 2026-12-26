@@ -106,13 +106,8 @@ mdns-sd = { version = "0.21.0", default-features = false }
 tikv-jemalloc-ctl = { version = "0.8", features = ["use_std"] }
 
 [dev-dependencies]
-# The transcode worker, which tests start as Scryer's own worker and over
-# SSH. Scryer itself installs the worker's release and does not link it.
-scryer-transcode-worker = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "b69d9b507efed0e76b0f9cd7b804fe8a4719521f" }
 # Synthetic Matroska pieces a test worker uploads for the join.
 scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "b69d9b507efed0e76b0f9cd7b804fe8a4719521f", features = ["test-support"] }
-# The in-process SSH server the worker is started through.
-scryer-tunnel = { workspace = true, features = ["test-support"] }
 scryer-infrastructure-workflow = { path = "../scryer-infrastructure-workflow", features = ["test-support"] }
 # `test-util` gives tests a paused clock: a test observes a timer by the
 # virtual time it advances rather than by wall-clock elapsed time.

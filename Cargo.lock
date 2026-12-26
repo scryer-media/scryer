@@ -2164,15 +2164,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "gif"
-version = "0.14.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ee8cfcc411d9adbbaba82fb72661cc1bcca13e8bba98b364e62b2dba8f960159"
-dependencies = [
- "weezl",
-]
-
-[[package]]
 name = "gimli"
 version = "0.33.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5355,7 +5346,6 @@ dependencies = [
  "objc2-web-kit",
  "open",
  "percent-encoding",
- "proxy-tunnels",
  "reqwest",
  "rmcp",
  "rustls",
@@ -5381,7 +5371,6 @@ dependencies = [
  "scryer-rules",
  "scryer-runtime-info",
  "scryer-transcode-link",
- "scryer-transcode-worker",
  "scryer-webauthn",
  "serde",
  "serde_json",
@@ -6131,15 +6120,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "scryer-optical-freemkv"
-version = "0.2.5"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=b69d9b507efed0e76b0f9cd7b804fe8a4719521f#b69d9b507efed0e76b0f9cd7b804fe8a4719521f"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "scryer-outbound-http"
 version = "0.24.1"
 dependencies = [
@@ -6246,14 +6226,6 @@ name = "scryer-runtime-info"
 version = "0.24.1"
 
 [[package]]
-name = "scryer-transcode-bdj"
-version = "0.2.5"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=b69d9b507efed0e76b0f9cd7b804fe8a4719521f#b69d9b507efed0e76b0f9cd7b804fe8a4719521f"
-dependencies = [
- "miniz_oxide 0.9.1",
-]
-
-[[package]]
 name = "scryer-transcode-command"
 version = "0.2.5"
 source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=b69d9b507efed0e76b0f9cd7b804fe8a4719521f#b69d9b507efed0e76b0f9cd7b804fe8a4719521f"
@@ -6283,41 +6255,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "scryer-transcode-menu"
-version = "0.2.5"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=b69d9b507efed0e76b0f9cd7b804fe8a4719521f#b69d9b507efed0e76b0f9cd7b804fe8a4719521f"
-dependencies = [
- "gif",
- "jpeg-turbo",
- "mediaprobe",
- "png",
- "scryer-transcode-bdj",
- "scryer-transcode-command",
- "scryer-transcode-link",
- "serde",
- "webp-turbo",
-]
-
-[[package]]
-name = "scryer-transcode-optical"
-version = "0.2.5"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=b69d9b507efed0e76b0f9cd7b804fe8a4719521f#b69d9b507efed0e76b0f9cd7b804fe8a4719521f"
-dependencies = [
- "blake3",
- "libc",
- "mediaprobe",
- "scryer-optical-freemkv",
- "scryer-transcode-command",
- "scryer-transcode-link",
- "scryer-transcode-run",
- "serde",
- "serde_json",
- "tokio",
- "tokio-util",
- "windows-sys 0.61.2",
-]
-
-[[package]]
 name = "scryer-transcode-run"
 version = "0.2.5"
 source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=b69d9b507efed0e76b0f9cd7b804fe8a4719521f#b69d9b507efed0e76b0f9cd7b804fe8a4719521f"
@@ -6330,33 +6267,6 @@ dependencies = [
  "tokio",
  "tokio-util",
  "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "scryer-transcode-worker"
-version = "0.2.5"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=b69d9b507efed0e76b0f9cd7b804fe8a4719521f#b69d9b507efed0e76b0f9cd7b804fe8a4719521f"
-dependencies = [
- "anyhow",
- "blake3",
- "bytes",
- "crc-turbo",
- "h2",
- "http",
- "libc",
- "mediaprobe",
- "scryer-transcode-command",
- "scryer-transcode-link",
- "scryer-transcode-menu",
- "scryer-transcode-optical",
- "scryer-transcode-run",
- "serde",
- "serde_json",
- "tokio",
- "tokio-util",
- "toml",
- "windows-sys 0.61.2",
- "zeroize",
 ]
 
 [[package]]
@@ -8762,12 +8672,6 @@ dependencies = [
  "windows",
  "windows-core",
 ]
-
-[[package]]
-name = "weezl"
-version = "0.1.12"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a28ac98ddc8b9274cb41bb4d9d4d5c425b6020c50c46f25559911905610b4a88"
 
 [[package]]
 name = "whatlang"
