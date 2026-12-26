@@ -166,8 +166,9 @@ fn unreadable_sources_are_refused_with_their_codes() {
     assert_eq!(
         plan_maintainerr_rule_import(&bad_profiles, &plan_context())
             .expect_err("profiles are unreadable")
-            .validation_reason(),
-        Some(crate::error_reasons::maintainerr_import::PROFILES_JSON_INVALID)
+            .validation_reason()
+            .and_then(crate::MaintainerrImportReason::parse),
+        Some(crate::MaintainerrImportReason::ProfilesJsonInvalid)
     );
 
     let mut too_many = fetched();

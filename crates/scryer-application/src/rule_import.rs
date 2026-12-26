@@ -1013,8 +1013,8 @@ impl AppUseCase {
                         .reason()
                         .map(|reason| {
                             if reason.starts_with("RULE_IMPORT_")
-                                || reason.starts_with("EXTERNAL_IMPORT_")
-                                || reason.starts_with("MAINTAINERR_IMPORT_")
+                                || crate::ExternalImportReason::parse(reason).is_some()
+                                || crate::MaintainerrImportReason::parse(reason).is_some()
                             {
                                 reason
                             } else {
@@ -1453,8 +1453,9 @@ mod tests {
                 &RuleImportPlanContext::default()
             )
             .expect_err("constants are not readable")
-            .validation_reason(),
-            Some(crate::error_reasons::maintainerr_import::CONSTANTS_JSON_INVALID)
+            .validation_reason()
+            .and_then(crate::MaintainerrImportReason::parse),
+            Some(crate::MaintainerrImportReason::ConstantsJsonInvalid)
         );
     }
 

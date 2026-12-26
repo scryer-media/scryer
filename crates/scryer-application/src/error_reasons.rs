@@ -632,37 +632,44 @@ pub mod library {
 
 pub mod external_import {
     /// The import session no longer exists. Connect again.
-    pub const SESSION_GONE: &str = "EXTERNAL_IMPORT_SESSION_GONE";
+    pub const SESSION_GONE: &str = crate::ExternalImportReason::SessionGone.code();
     /// Could not determine the version of the external application.
-    pub const COULD_NOT_DETERMINE_VERSION: &str = "EXTERNAL_IMPORT_COULD_NOT_DETERMINE_VERSION";
+    pub const COULD_NOT_DETERMINE_VERSION: &str =
+        crate::ExternalImportReason::CouldNotDetermineVersion.code();
     /// This version of the external application is not supported; a newer major version is required.
     pub const VERSION_EXPECTED_MAJOR_NEWER_UNSUPPORTED: &str =
-        "EXTERNAL_IMPORT_VERSION_EXPECTED_MAJOR_NEWER_UNSUPPORTED";
+        crate::ExternalImportReason::VersionExpectedMajorNewerUnsupported.code();
     /// The external application did not report an API version.
-    pub const DID_NOT_REPORT_API_VERSION: &str = "EXTERNAL_IMPORT_DID_NOT_REPORT_API_VERSION";
+    pub const DID_NOT_REPORT_API_VERSION: &str =
+        crate::ExternalImportReason::DidNotReportApiVersion.code();
     /// The external application's API version is not supported.
     pub const API_VERSION_EXPECTED_ONE_UNSUPPORTED: &str =
-        "EXTERNAL_IMPORT_API_VERSION_EXPECTED_ONE_UNSUPPORTED";
+        crate::ExternalImportReason::ApiVersionExpectedOneUnsupported.code();
     /// The source URL must not include a query string or fragment.
-    pub const SOURCE_URL_QUERY_OR_FRAGMENT: &str = "EXTERNAL_IMPORT_SOURCE_URL_QUERY_OR_FRAGMENT";
+    pub const SOURCE_URL_QUERY_OR_FRAGMENT: &str =
+        crate::ExternalImportReason::SourceUrlQueryOrFragment.code();
     /// The source URL has an invalid host.
-    pub const INVALID_HOST: &str = "EXTERNAL_IMPORT_INVALID_HOST";
+    pub const INVALID_HOST: &str = crate::ExternalImportReason::InvalidHost.code();
     /// The source URL belongs to a different application.
-    pub const SOURCE_APPLICATION_MISMATCH: &str = "EXTERNAL_IMPORT_SOURCE_APPLICATION_MISMATCH";
+    pub const SOURCE_APPLICATION_MISMATCH: &str =
+        crate::ExternalImportReason::SourceApplicationMismatch.code();
     /// The source URL is invalid.
-    pub const SOURCE_URL_INVALID: &str = "EXTERNAL_IMPORT_SOURCE_URL_INVALID";
+    pub const SOURCE_URL_INVALID: &str = crate::ExternalImportReason::SourceUrlInvalid.code();
     /// The source could not be reached: refused, timed out, or the name did not resolve.
-    pub const SOURCE_UNREACHABLE: &str = "EXTERNAL_IMPORT_SOURCE_UNREACHABLE";
+    pub const SOURCE_UNREACHABLE: &str = crate::ExternalImportReason::SourceUnreachable.code();
     /// The source rejected the supplied API key.
-    pub const SOURCE_UNAUTHORIZED: &str = "EXTERNAL_IMPORT_SOURCE_UNAUTHORIZED";
+    pub const SOURCE_UNAUTHORIZED: &str = crate::ExternalImportReason::SourceUnauthorized.code();
     /// The source kept answering that requests were rate limited.
-    pub const SOURCE_RATE_LIMITED: &str = "EXTERNAL_IMPORT_SOURCE_RATE_LIMITED";
+    pub const SOURCE_RATE_LIMITED: &str = crate::ExternalImportReason::SourceRateLimited.code();
     /// The source has no such endpoint, usually because its version predates it.
-    pub const SOURCE_ENDPOINT_MISSING: &str = "EXTERNAL_IMPORT_SOURCE_ENDPOINT_MISSING";
+    pub const SOURCE_ENDPOINT_MISSING: &str =
+        crate::ExternalImportReason::SourceEndpointMissing.code();
     /// The source answered with an error status, a body that is not JSON, or JSON of the wrong shape.
-    pub const SOURCE_UNEXPECTED_RESPONSE: &str = "EXTERNAL_IMPORT_SOURCE_UNEXPECTED_RESPONSE";
+    pub const SOURCE_UNEXPECTED_RESPONSE: &str =
+        crate::ExternalImportReason::SourceUnexpectedResponse.code();
     /// The source's response exceeded the size Scryer reads from it.
-    pub const SOURCE_RESPONSE_TOO_LARGE: &str = "EXTERNAL_IMPORT_SOURCE_RESPONSE_TOO_LARGE";
+    pub const SOURCE_RESPONSE_TOO_LARGE: &str =
+        crate::ExternalImportReason::SourceResponseTooLarge.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         SOURCE_UNREACHABLE,
@@ -7691,13 +7698,13 @@ pub mod download_origin {
 
 pub mod arr_custom_formats {
     /// The pasted custom-format JSON is larger than the import accepts.
-    pub const JSON_TOO_LARGE: &str = "ARR_CUSTOM_FORMAT_JSON_TOO_LARGE";
+    pub const JSON_TOO_LARGE: &str = crate::ArrCustomFormatReason::JsonTooLarge.code();
     /// The pasted text is not valid JSON.
-    pub const JSON_INVALID: &str = "ARR_CUSTOM_FORMAT_JSON_INVALID";
+    pub const JSON_INVALID: &str = crate::ArrCustomFormatReason::JsonInvalid.code();
     /// The pasted JSON is an empty array.
-    pub const FORMATS_EMPTY: &str = "ARR_CUSTOM_FORMAT_FORMATS_EMPTY";
+    pub const FORMATS_EMPTY: &str = crate::ArrCustomFormatReason::FormatsEmpty.code();
     /// The pasted JSON holds more custom formats than one import accepts.
-    pub const FORMATS_TOO_MANY: &str = "ARR_CUSTOM_FORMAT_FORMATS_TOO_MANY";
+    pub const FORMATS_TOO_MANY: &str = crate::ArrCustomFormatReason::FormatsTooMany.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         JSON_TOO_LARGE,
@@ -7825,16 +7832,18 @@ pub mod film_link {
 
 pub mod maintainerr_import {
     /// A Maintainerr export is larger than the import accepts.
-    pub const JSON_TOO_LARGE: &str = "MAINTAINERR_IMPORT_JSON_TOO_LARGE";
+    pub const JSON_TOO_LARGE: &str = crate::MaintainerrImportReason::JsonTooLarge.code();
     /// The Maintainerr rule groups are not valid JSON in the expected shape.
-    pub const GROUPS_JSON_INVALID: &str = "MAINTAINERR_IMPORT_GROUPS_JSON_INVALID";
+    pub const GROUPS_JSON_INVALID: &str = crate::MaintainerrImportReason::GroupsJsonInvalid.code();
     /// The Maintainerr rule constants are not valid JSON in the expected shape.
-    pub const CONSTANTS_JSON_INVALID: &str = "MAINTAINERR_IMPORT_CONSTANTS_JSON_INVALID";
+    pub const CONSTANTS_JSON_INVALID: &str =
+        crate::MaintainerrImportReason::ConstantsJsonInvalid.code();
     /// The export holds more rule groups than one import accepts.
-    pub const GROUPS_TOO_MANY: &str = "MAINTAINERR_IMPORT_GROUPS_TOO_MANY";
+    pub const GROUPS_TOO_MANY: &str = crate::MaintainerrImportReason::GroupsTooMany.code();
     /// A Sonarr or Radarr quality profile list is not valid JSON in the
     /// expected shape.
-    pub const PROFILES_JSON_INVALID: &str = "MAINTAINERR_IMPORT_PROFILES_JSON_INVALID";
+    pub const PROFILES_JSON_INVALID: &str =
+        crate::MaintainerrImportReason::ProfilesJsonInvalid.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         JSON_TOO_LARGE,

@@ -584,6 +584,7 @@ pub use events::activity_api::{
     DOMAIN_EVENT_FEED_SOURCE_PAGE_BUDGET, DomainEventFeedPage,
     is_supported_title_history_event_type, supported_title_history_event_types,
 };
+pub use external_import::ExternalImportReason;
 pub use folder_create::FolderCreateReason;
 pub use import::disc_folder_pick::{
     DiscAudioCodec, DiscAudioLayout, DiscFolderAudioTrack, DiscFolderSubtitleTrack,
@@ -637,6 +638,7 @@ pub(crate) use library::rename::{
     validate_season_folder_template, validate_specials_folder_template,
     validate_title_folder_template,
 };
+pub use lifecycle_rules::maintainerr::MaintainerrImportReason;
 pub use location::backfill::start_full_hash_backfill_worker;
 pub use media::language::{
     MAX_SEARCH_LANGUAGES, METADATA_LANGUAGE_CODES, SEARCH_LANGUAGE_CODES,
@@ -686,6 +688,7 @@ pub use request_rules::{
     FALLBACK_REPORT_CONFLICT, MEDIA_ISSUE_DECISION_REQUEST_ID_PREFIX, ReportArbitration,
     ReportVerdict, RequestRuleKind, RequestRuleReportSample, arbitrate_report,
 };
+pub use rules::arr_custom_format::ArrCustomFormatReason;
 pub use rules::refusal as rule_refusal;
 pub use security::backup::{AutoBackupRunOutcome, start_background_auto_backup_scheduler};
 pub use security::backup_bundle::{

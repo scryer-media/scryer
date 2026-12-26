@@ -219,7 +219,12 @@ fn inspection_bounds_pasted_utf8_bytes_and_batch_size() {
 fn refusals_carry_their_reason_and_limit() {
     use crate::error_reasons::arr_custom_formats as reasons;
     let error = ArrImportRefusal::FormatsTooMany.into_app_error();
-    assert_eq!(error.validation_reason(), Some(reasons::FORMATS_TOO_MANY));
+    assert_eq!(
+        error
+            .validation_reason()
+            .and_then(crate::ArrCustomFormatReason::parse),
+        Some(crate::ArrCustomFormatReason::FormatsTooMany)
+    );
     let AppError::ValidationRefused { facts, .. } = ArrImportRefusal::JsonTooLarge.into_app_error()
     else {
         panic!("refusal is a coded validation error");
@@ -234,7 +239,7 @@ fn refusals_carry_their_reason_and_limit() {
         ArrImportRefusal::JsonInvalid,
         ArrImportRefusal::FormatsEmpty,
     ] {
-        assert!(reasons::ALL.contains(&refusal.reason()));
+        assert!(reasons::ALL.contains(&refusal.reason().code()));
     }
 }
 
