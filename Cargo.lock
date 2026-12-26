@@ -6198,7 +6198,7 @@ dependencies = [
 [[package]]
 name = "scryer-matroska-join"
 version = "0.2.5"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=cb1db4a70286c2d88d6eb10628c8f8d5d1772501#cb1db4a70286c2d88d6eb10628c8f8d5d1772501"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=639258ef1c467925a16054620f789879bbfe141e#639258ef1c467925a16054620f789879bbfe141e"
 dependencies = [
  "blake3",
  "crc-turbo",
@@ -6262,7 +6262,7 @@ dependencies = [
 [[package]]
 name = "scryer-optical-freemkv"
 version = "0.2.5"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=cb1db4a70286c2d88d6eb10628c8f8d5d1772501#cb1db4a70286c2d88d6eb10628c8f8d5d1772501"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=639258ef1c467925a16054620f789879bbfe141e#639258ef1c467925a16054620f789879bbfe141e"
 dependencies = [
  "serde",
  "serde_json",
@@ -6377,7 +6377,7 @@ version = "0.24.1"
 [[package]]
 name = "scryer-transcode-bdj"
 version = "0.2.5"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=cb1db4a70286c2d88d6eb10628c8f8d5d1772501#cb1db4a70286c2d88d6eb10628c8f8d5d1772501"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=639258ef1c467925a16054620f789879bbfe141e#639258ef1c467925a16054620f789879bbfe141e"
 dependencies = [
  "miniz_oxide 0.9.1",
 ]
@@ -6385,7 +6385,7 @@ dependencies = [
 [[package]]
 name = "scryer-transcode-command"
 version = "0.2.5"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=cb1db4a70286c2d88d6eb10628c8f8d5d1772501#cb1db4a70286c2d88d6eb10628c8f8d5d1772501"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=639258ef1c467925a16054620f789879bbfe141e#639258ef1c467925a16054620f789879bbfe141e"
 dependencies = [
  "serde",
 ]
@@ -6393,7 +6393,7 @@ dependencies = [
 [[package]]
 name = "scryer-transcode-link"
 version = "0.2.5"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=cb1db4a70286c2d88d6eb10628c8f8d5d1772501#cb1db4a70286c2d88d6eb10628c8f8d5d1772501"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=639258ef1c467925a16054620f789879bbfe141e#639258ef1c467925a16054620f789879bbfe141e"
 dependencies = [
  "aes-gcm",
  "base64-simd",
@@ -6415,9 +6415,10 @@ dependencies = [
 [[package]]
 name = "scryer-transcode-menu"
 version = "0.2.5"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=cb1db4a70286c2d88d6eb10628c8f8d5d1772501#cb1db4a70286c2d88d6eb10628c8f8d5d1772501"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=639258ef1c467925a16054620f789879bbfe141e#639258ef1c467925a16054620f789879bbfe141e"
 dependencies = [
  "gif",
+ "jpeg-turbo",
  "mediaprobe",
  "png",
  "scryer-transcode-bdj",
@@ -6425,14 +6426,12 @@ dependencies = [
  "scryer-transcode-link",
  "serde",
  "webp-turbo",
- "zune-core",
- "zune-jpeg",
 ]
 
 [[package]]
 name = "scryer-transcode-optical"
 version = "0.2.5"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=cb1db4a70286c2d88d6eb10628c8f8d5d1772501#cb1db4a70286c2d88d6eb10628c8f8d5d1772501"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=639258ef1c467925a16054620f789879bbfe141e#639258ef1c467925a16054620f789879bbfe141e"
 dependencies = [
  "blake3",
  "libc",
@@ -6451,7 +6450,7 @@ dependencies = [
 [[package]]
 name = "scryer-transcode-run"
 version = "0.2.5"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=cb1db4a70286c2d88d6eb10628c8f8d5d1772501#cb1db4a70286c2d88d6eb10628c8f8d5d1772501"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=639258ef1c467925a16054620f789879bbfe141e#639258ef1c467925a16054620f789879bbfe141e"
 dependencies = [
  "anyhow",
  "crc-turbo",
@@ -6466,7 +6465,7 @@ dependencies = [
 [[package]]
 name = "scryer-transcode-worker"
 version = "0.2.5"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=cb1db4a70286c2d88d6eb10628c8f8d5d1772501#cb1db4a70286c2d88d6eb10628c8f8d5d1772501"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=639258ef1c467925a16054620f789879bbfe141e#639258ef1c467925a16054620f789879bbfe141e"
 dependencies = [
  "anyhow",
  "blake3",
@@ -9612,19 +9611,4 @@ checksum = "c3f4089cda6dda4dc43c43dd9f8964140064fd2f752f3da46c3a483c3c175160"
 dependencies = [
  "cc",
  "pkg-config",
-]
-
-[[package]]
-name = "zune-core"
-version = "0.5.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c1a65ee146f41cb456b005bc898af3ab1495ded4ee61ac3637103f40ccacac18"
-
-[[package]]
-name = "zune-jpeg"
-version = "0.5.15"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "27bc9d5b815bc103f142aa054f561d9187d191692ec7c2d1e2b4737f8dbd7296"
-dependencies = [
- "zune-core",
 ]
