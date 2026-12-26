@@ -27,8 +27,8 @@ use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 
 use super::weaver::{
-    WeaverDownloadClient, WeaverProtocol, WeaverQueueItem, WeaverQueueState, WeaverTorrent,
-    weaver_item_to_queue_item, weaver_torrent_to_completed_download,
+    WeaverDownloadClient, WeaverErrorCode, WeaverProtocol, WeaverQueueItem, WeaverQueueState,
+    WeaverTorrent, weaver_item_to_queue_item, weaver_torrent_to_completed_download,
 };
 use crate::graphql::weaver as graphql_docs;
 
@@ -928,6 +928,20 @@ where
     <S as futures_util::Sink<Message>>::Error: std::fmt::Display,
 {
     let frame = decode_ws_message(text).await?;
+
+    // Weaver no longer holds the events after this position. It says so in an
+    // `error` frame or in a `next` frame, and may or may not end the stream
+    // after it. Every form ends this connection with the position dropped, so
+    // the reconnect reads the whole queue again and follows events from there.
+    if frame.id == SubscriptionId::Events && frame.payload.has_error(WeaverErrorCode::CursorExpired)
+    {
+        state.stream.last_cursor = None;
+        warn!(
+            client_id = bridge_client.client_id.as_str(),
+            "weaver queueEvents position expired; dropping it and rereading the queue"
+        );
+        return Err("queueEvents position expired".into());
+    }
 
     match frame.kind {
         WsFrameType::Next => {
@@ -1982,6 +1996,107 @@ mod tests {
         assert_eq!(sent.len(), 2);
         assert_eq!(sent[1]["id"], TORRENT_ROWS_SUBSCRIPTION_ID);
         assert_eq!(sent[1]["type"], "complete");
+    }
+
+    // ── An event position Weaver no longer holds ────────────────────────
+
+    /// Handles `frame` on a connection holding position "41"; returns what
+    /// the handler answered and the position kept for the next connect.
+    async fn handle_at_position(frame: Value) -> (Result<(), String>, Option<String>) {
+        let bridge = WeaverSubscriptionBridgeClient::from_config(&test_config())
+            .expect("bridge client should parse");
+        let (tx, _rx) = tokio::sync::mpsc::channel(1);
+        let ingest = TrackedDownloadSnapshotIngestHandle::new(tx);
+        let (mut write, _read) = RecordingSocket::default().split();
+        let mut stream = BridgeStreamState {
+            last_cursor: Some("41".to_string()),
+            nzb_only: false,
+        };
+        let mut state = WsMessageState::new(&mut stream);
+        let handled = handle_ws_message(
+            frame.to_string().into(),
+            &mut write,
+            &bridge,
+            &ingest,
+            &mut state,
+        )
+        .await;
+        (handled, stream.last_cursor)
+    }
+
+    fn weaver_errors(code: &str) -> Value {
+        json!([{
+            "message": "synthetic refusal",
+            "path": ["queueEvents"],
+            "extensions": { "code": code }
+        }])
+    }
+
+    #[tokio::test]
+    async fn an_error_frame_for_an_expired_cursor_drops_the_position_and_reconnects() {
+        let (handled, position) = handle_at_position(json!({
+            "id": "events", "type": "error", "payload": weaver_errors("CURSOR_EXPIRED")
+        }))
+        .await;
+        assert!(handled.is_err(), "the connection ends");
+        assert_eq!(position, None);
+        let resubscribe = events_subscribe_message(false, position.as_deref());
+        assert_eq!(resubscribe["payload"]["variables"]["after"], Value::Null);
+    }
+
+    // A newer Weaver follows this frame with `complete`. The position is gone
+    // before that arrives, and a `complete` alone would have kept it.
+    #[tokio::test]
+    async fn an_expired_cursor_ahead_of_complete_drops_the_position_and_reconnects() {
+        let (handled, position) = handle_at_position(json!({
+            "id": "events", "type": "next",
+            "payload": { "data": null, "errors": weaver_errors("CURSOR_EXPIRED") }
+        }))
+        .await;
+        assert!(handled.is_err(), "the connection ends");
+        assert_eq!(position, None);
+
+        let (handled, position) =
+            handle_at_position(json!({ "id": "events", "type": "complete" })).await;
+        assert!(handled.is_err(), "the connection ends");
+        assert_eq!(position.as_deref(), Some("41"));
+    }
+
+    // An older Weaver keeps the stream open after the error, so this frame is
+    // the only sign. The code is read before the data, whatever shape that has.
+    #[tokio::test]
+    async fn an_expired_cursor_on_a_stream_left_open_drops_the_position_and_reconnects() {
+        for payload in [
+            json!({ "errors": weaver_errors("CURSOR_EXPIRED") }),
+            json!({ "data": {}, "errors": weaver_errors("CURSOR_EXPIRED") }),
+            json!({ "data": { "queueEvents": null }, "errors": weaver_errors("CURSOR_EXPIRED") }),
+        ] {
+            let (handled, position) = handle_at_position(json!({
+                "id": "events", "type": "next", "payload": payload.clone()
+            }))
+            .await;
+            assert!(handled.is_err(), "the connection ends: {payload}");
+            assert_eq!(position, None, "{payload}");
+        }
+    }
+
+    #[tokio::test]
+    async fn another_error_code_keeps_the_position() {
+        let (handled, position) = handle_at_position(json!({
+            "id": "events", "type": "error", "payload": weaver_errors("CURSOR_INVALID")
+        }))
+        .await;
+        assert!(handled.is_err(), "the connection ends");
+        assert_eq!(position.as_deref(), Some("41"));
+
+        // In a `next` frame without data it is passed over, as before.
+        let (handled, position) = handle_at_position(json!({
+            "id": "events", "type": "next",
+            "payload": { "data": null, "errors": weaver_errors("STORAGE_NOT_ANSWERING") }
+        }))
+        .await;
+        assert!(handled.is_ok(), "the connection stays");
+        assert_eq!(position.as_deref(), Some("41"));
     }
 
     async fn bridge_reporting(
