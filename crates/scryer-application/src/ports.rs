@@ -508,7 +508,7 @@ pub struct LibraryGraphRunRecord {
     pub submitted_count: i64,
     /// The gateway's own `generated_at` stamp, kept verbatim.
     pub generated_at: Option<String>,
-    pub error_code: Option<String>,
+    pub error_code: Option<crate::reason_codes::StoredReason<crate::LibraryGraphReason>>,
     pub error_text: Option<String>,
     /// How long the gateway asked Scryer to wait before trying a failed
     /// build again, when it said.

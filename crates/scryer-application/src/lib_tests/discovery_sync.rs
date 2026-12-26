@@ -2935,22 +2935,22 @@ async fn discovery_neighbors_refuses_an_unknown_target_key_with_a_reason_code() 
         (
             "plex:movie:100",
             MediaFacet::Movie,
-            crate::error_reasons::discovery::NEIGHBOR_TARGET_KEY_UNSUPPORTED,
+            crate::DiscoveryReason::NeighborTargetKeyUnsupported,
         ),
         (
             "tmdb:movie",
             MediaFacet::Movie,
-            crate::error_reasons::discovery::NEIGHBOR_TARGET_KEY_UNSUPPORTED,
+            crate::DiscoveryReason::NeighborTargetKeyUnsupported,
         ),
         (
             "tmdb:movie:not-a-number",
             MediaFacet::Movie,
-            crate::error_reasons::discovery::NEIGHBOR_TARGET_KEY_UNSUPPORTED,
+            crate::DiscoveryReason::NeighborTargetKeyUnsupported,
         ),
         (
             "tmdb:series:100",
             MediaFacet::Movie,
-            crate::error_reasons::discovery::NEIGHBOR_TARGET_KEY_FACET_MISMATCH,
+            crate::DiscoveryReason::NeighborTargetKeyFacetMismatch,
         ),
     ] {
         let error = app
@@ -2964,7 +2964,13 @@ async fn discovery_neighbors_refuses_an_unknown_target_key_with_a_reason_code() 
             )
             .await
             .expect_err("an unusable anchor is refused");
-        assert_eq!(error.validation_reason(), Some(reason), "{target_key}");
+        assert_eq!(
+            error
+                .validation_reason()
+                .and_then(crate::DiscoveryReason::parse),
+            Some(reason),
+            "{target_key}"
+        );
     }
     assert!(gateway.title_recommendation_inputs.lock().await.is_empty());
 }
@@ -3037,8 +3043,10 @@ async fn discovery_neighbors_gives_an_ungated_viewer_an_empty_list_before_readin
         .await
         .expect_err("a gated viewer's unusable key is refused");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::discovery::NEIGHBOR_TARGET_KEY_UNSUPPORTED)
+        error
+            .validation_reason()
+            .and_then(crate::DiscoveryReason::parse),
+        Some(crate::DiscoveryReason::NeighborTargetKeyUnsupported)
     );
     assert!(gateway.title_recommendation_inputs.lock().await.is_empty());
 }
@@ -4664,8 +4672,8 @@ async fn discovery_sync_library_graph_queue_full_is_recorded_as_transient_withou
     assert_eq!(runs[0].facet, "movie");
     assert_eq!(runs[0].status, "failed");
     assert_eq!(
-        runs[0].error_code.as_deref(),
-        Some(crate::error_reasons::library_graph::GATEWAY_QUEUE_FULL)
+        runs[0].error_code,
+        Some(crate::LibraryGraphReason::GatewayQueueFull.into())
     );
     drop(runs);
 
@@ -4740,8 +4748,8 @@ async fn discovery_sync_retries_a_queue_full_library_graph_after_the_gateways_wa
         let runs = discovery.library_graph_runs.lock().await;
         assert_eq!(runs.len(), 1);
         assert_eq!(
-            runs[0].error_code.as_deref(),
-            Some(crate::error_reasons::library_graph::GATEWAY_QUEUE_FULL)
+            runs[0].error_code,
+            Some(crate::LibraryGraphReason::GatewayQueueFull.into())
         );
         assert_eq!(runs[0].retry_after_seconds, Some(asked_wait_seconds));
         assert_eq!(runs[0].completed_at, Some(failed_at));

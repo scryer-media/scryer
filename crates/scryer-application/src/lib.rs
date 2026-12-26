@@ -566,6 +566,8 @@ pub use contracts::{
     TitleHistoryPage, UnconfirmedDownloadSubmission, UnmarkedMediaIssue, WantedSearchOutcome,
     indexer_search_eligibility,
 };
+pub use discovery::DiscoveryReason;
+pub use discovery::LibraryGraphReason;
 pub use disk::capacity::{CapacityCaveat, sampled_available_bytes, start_storage_capacity_sampler};
 pub use domain_events::DomainEventActor;
 pub use download_client_path_mappings::{
@@ -673,6 +675,7 @@ pub use ports::{
     MediaServerCatalogItem, MediaServerCatalogItemKind, RULE_SET_HISTORY_SOURCES_KEPT,
     RuleSetHistoryAction, RuleSetHistoryChange,
 };
+pub use quality::refusal::QualityReason;
 pub use request_rules::{
     ALL_FALLBACKS, ArbitratedShaping, Arbitration, ArbitrationReason, FALLBACK_ERROR,
     FALLBACK_HELD, FALLBACK_LIBRARY_PERMISSION, FALLBACK_NO_RULE_MATCHED, FALLBACK_RULE_MANUAL,

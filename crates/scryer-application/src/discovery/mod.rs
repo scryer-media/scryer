@@ -278,9 +278,11 @@ mod presentation;
 mod public_rails;
 mod rail_labels;
 mod records;
+mod refusal;
 mod screening;
 mod section;
 mod section_kind;
+pub use refusal::DiscoveryReason;
 pub use section_kind::DiscoverySectionKind;
 mod viewer_taste;
 mod watched;
@@ -335,7 +337,8 @@ pub(crate) use library_graph::{
     LIBRARY_GRAPH_RETRY_BACKOFF_SECONDS,
 };
 pub use library_graph::{
-    LibraryGraphCluster, LibraryGraphEdge, LibraryGraphNode, LibraryGraphQuery, LibraryGraphView,
+    LibraryGraphCluster, LibraryGraphEdge, LibraryGraphNode, LibraryGraphQuery, LibraryGraphReason,
+    LibraryGraphView,
 };
 pub(crate) use library_graph::{LibraryGraphRebuildSummary, library_graph_facets_for_changes};
 pub use neighbors::{
@@ -1248,7 +1251,7 @@ impl AppUseCase {
         };
         let Some(mut candidate) = candidates_by_id.get(&hero_id).cloned() else {
             return Err(AppError::not_found_reason(
-                crate::error_reasons::discovery::HOME_HERO_NOT_FOUND,
+                crate::DiscoveryReason::HomeHeroNotFound,
                 format!("discovery home hero {hero_id}"),
             ));
         };

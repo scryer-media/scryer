@@ -4566,29 +4566,31 @@ pub mod request_rules {
 pub mod quality {
     /// Score refresh user no longer exists.
     pub const SCORE_REFRESH_USER_NO_LONGER_EXISTS: &str =
-        "QUALITY_SCORE_REFRESH_USER_NO_LONGER_EXISTS";
+        crate::QualityReason::ScoreRefreshUserNoLongerExists.code();
     /// Media file was not found.
-    pub const MEDIA_FILE_NOT_FOUND: &str = "QUALITY_MEDIA_FILE_NOT_FOUND";
+    pub const MEDIA_FILE_NOT_FOUND: &str = crate::QualityReason::MediaFileNotFound.code();
     /// Media title was not found.
-    pub const MEDIA_TITLE_NOT_FOUND: &str = "QUALITY_MEDIA_TITLE_NOT_FOUND";
+    pub const MEDIA_TITLE_NOT_FOUND: &str = crate::QualityReason::MediaTitleNotFound.code();
     /// File score evaluation failed; previous evaluation retained.
-    pub const FILE_SCORE_EVALUATION_FAILED: &str = "QUALITY_FILE_SCORE_EVALUATION_FAILED";
+    pub const FILE_SCORE_EVALUATION_FAILED: &str =
+        crate::QualityReason::FileScoreEvaluationFailed.code();
     /// File scoring inputs changed; refresh again.
-    pub const FILE_SCORING_INPUTS_CHANGED: &str = "QUALITY_FILE_SCORING_INPUTS_CHANGED";
+    pub const FILE_SCORING_INPUTS_CHANGED: &str =
+        crate::QualityReason::FileScoringInputsChanged.code();
     /// Select between 1 and 1000 files, seasons, or titles.
     pub const SELECT_BETWEEN_1_1000_FILES_SEASONS_TITLES: &str =
-        "QUALITY_SELECT_BETWEEN_1_1000_FILES_SEASONS_TITLES";
+        crate::QualityReason::SelectBetween11000FilesSeasonsTitles.code();
     /// Selected file was not found.
-    pub const FILE_NOT_FOUND: &str = "QUALITY_FILE_NOT_FOUND";
+    pub const FILE_NOT_FOUND: &str = crate::QualityReason::FileNotFound.code();
     /// Selected season was not found.
-    pub const SEASON_NOT_FOUND: &str = "QUALITY_SEASON_NOT_FOUND";
+    pub const SEASON_NOT_FOUND: &str = crate::QualityReason::SeasonNotFound.code();
     /// Selected title was not found.
-    pub const TITLE_NOT_FOUND: &str = "QUALITY_TITLE_NOT_FOUND";
+    pub const TITLE_NOT_FOUND: &str = crate::QualityReason::TitleNotFound.code();
     /// Score refresh queue is full.
-    pub const SCORE_REFRESH_QUEUE_FULL: &str = "QUALITY_SCORE_REFRESH_QUEUE_FULL";
+    pub const SCORE_REFRESH_QUEUE_FULL: &str = crate::QualityReason::ScoreRefreshQueueFull.code();
     /// Score refresh belongs to another user.
     pub const SCORE_REFRESH_BELONGS_ANOTHER_USER: &str =
-        "QUALITY_SCORE_REFRESH_BELONGS_ANOTHER_USER";
+        crate::QualityReason::ScoreRefreshBelongsAnotherUser.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         SCORE_REFRESH_USER_NO_LONGER_EXISTS,
@@ -5702,35 +5704,37 @@ pub mod integration {
 pub mod discovery {
     /// A pending discovery removal is missing its subject key.
     pub const PENDING_DISCOVERY_REMOVAL_MISSING_SUBJECT_KEY: &str =
-        "DISCOVERY_PENDING_DISCOVERY_REMOVAL_MISSING_SUBJECT_KEY";
+        crate::DiscoveryReason::PendingDiscoveryRemovalMissingSubjectKey.code();
     /// A pending discovery rematch is missing its previous subject key.
     pub const PENDING_DISCOVERY_REMATCH_MISSING_PREVIOUS_SUBJECT_KEY: &str =
-        "DISCOVERY_PENDING_DISCOVERY_REMATCH_MISSING_PREVIOUS_SUBJECT_KEY";
+        crate::DiscoveryReason::PendingDiscoveryRematchMissingPreviousSubjectKey.code();
     /// A pending discovery change is missing its subject key.
     pub const PENDING_DISCOVERY_CHANGE_MISSING_SUBJECT_KEY: &str =
-        "DISCOVERY_PENDING_DISCOVERY_CHANGE_MISSING_SUBJECT_KEY";
+        crate::DiscoveryReason::PendingDiscoveryChangeMissingSubjectKey.code();
     /// A pending discovery change is missing its raw subject JSON.
     pub const PENDING_DISCOVERY_CHANGE_MISSING_RAW_SUBJECT_JSON: &str =
-        "DISCOVERY_PENDING_DISCOVERY_CHANGE_MISSING_RAW_SUBJECT_JSON";
+        crate::DiscoveryReason::PendingDiscoveryChangeMissingRawSubjectJson.code();
     /// A pending discovery change has invalid raw subject JSON.
     pub const PENDING_DISCOVERY_CHANGE_INVALID_RAW_SUBJECT_JSON: &str =
-        "DISCOVERY_PENDING_DISCOVERY_CHANGE_INVALID_RAW_SUBJECT_JSON";
+        crate::DiscoveryReason::PendingDiscoveryChangeInvalidRawSubjectJson.code();
     /// A pending discovery change has invalid previous subject JSON.
     pub const PENDING_DISCOVERY_CHANGE_INVALID_PREVIOUS_SUBJECT_JSON: &str =
-        "DISCOVERY_PENDING_DISCOVERY_CHANGE_INVALID_PREVIOUS_SUBJECT_JSON";
+        crate::DiscoveryReason::PendingDiscoveryChangeInvalidPreviousSubjectJson.code();
     /// A discovery context change type is not supported.
-    pub const CONTEXT_CHANGE_TYPE_UNSUPPORTED: &str = "DISCOVERY_CONTEXT_CHANGE_TYPE_UNSUPPORTED";
+    pub const CONTEXT_CHANGE_TYPE_UNSUPPORTED: &str =
+        crate::DiscoveryReason::ContextChangeTypeUnsupported.code();
     /// Discovery home hero was not found.
-    pub const HOME_HERO_NOT_FOUND: &str = "DISCOVERY_HOME_HERO_NOT_FOUND";
+    pub const HOME_HERO_NOT_FOUND: &str = crate::DiscoveryReason::HomeHeroNotFound.code();
     /// The discovery incremental reload resolves to more than 250 changed subjects, above the SMG limit.
     pub const INCREMENTAL_RELOAD_RESOLVES_CHANGED_SUBJECTS_ABOVE_SMG_LIMIT: &str =
-        "DISCOVERY_INCREMENTAL_RELOAD_RESOLVES_CHANGED_SUBJECTS_ABOVE_SMG_LIMIT";
+        crate::DiscoveryReason::IncrementalReloadResolvesChangedSubjectsAboveSmgLimit.code();
     /// A neighbours anchor is not a discovery target key the server knows.
-    pub const NEIGHBOR_TARGET_KEY_UNSUPPORTED: &str = "DISCOVERY_NEIGHBOR_TARGET_KEY_UNSUPPORTED";
+    pub const NEIGHBOR_TARGET_KEY_UNSUPPORTED: &str =
+        crate::DiscoveryReason::NeighborTargetKeyUnsupported.code();
     /// A neighbours anchor names a movie for a series facet, or a series for
     /// the movie facet.
     pub const NEIGHBOR_TARGET_KEY_FACET_MISMATCH: &str =
-        "DISCOVERY_NEIGHBOR_TARGET_KEY_FACET_MISMATCH";
+        crate::DiscoveryReason::NeighborTargetKeyFacetMismatch.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         PENDING_DISCOVERY_REMOVAL_MISSING_SUBJECT_KEY,
@@ -5750,16 +5754,16 @@ pub mod discovery {
 pub mod library_graph {
     /// The gateway was at capacity for library graphs; a later sync run
     /// retries once the backoff, or the wait the gateway asked for, has passed.
-    pub const GATEWAY_QUEUE_FULL: &str = "LIBRARY_GRAPH_GATEWAY_QUEUE_FULL";
+    pub const GATEWAY_QUEUE_FULL: &str = crate::LibraryGraphReason::GatewayQueueFull.code();
     /// The gateway was temporarily unreachable or unavailable; retried like
     /// [`GATEWAY_QUEUE_FULL`].
-    pub const GATEWAY_UNAVAILABLE: &str = "LIBRARY_GRAPH_GATEWAY_UNAVAILABLE";
+    pub const GATEWAY_UNAVAILABLE: &str = crate::LibraryGraphReason::GatewayUnavailable.code();
     /// The gateway answered the library graph request with an error.
-    pub const GATEWAY_FAILED: &str = "LIBRARY_GRAPH_GATEWAY_FAILED";
+    pub const GATEWAY_FAILED: &str = crate::LibraryGraphReason::GatewayFailed.code();
     /// The graph came back but could not be stored.
-    pub const STORE_FAILED: &str = "LIBRARY_GRAPH_STORE_FAILED";
+    pub const STORE_FAILED: &str = crate::LibraryGraphReason::StoreFailed.code();
     /// A newer graph replaced the stored one twice while it was being read.
-    pub const READ_SUPERSEDED: &str = "LIBRARY_GRAPH_READ_SUPERSEDED";
+    pub const READ_SUPERSEDED: &str = crate::LibraryGraphReason::ReadSuperseded.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         GATEWAY_QUEUE_FULL,
