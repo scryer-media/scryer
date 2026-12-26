@@ -1,6 +1,6 @@
 //! The code stored beside an indexer's last error.
 
-use scryer_application::error_reasons::indexer_caps;
+use scryer_application::IndexerCapsReason;
 
 /// A stored `last_error_code`, read once into a variant. The strings are the
 /// released codes; any other stored value is [`Self::Unknown`].
@@ -27,8 +27,8 @@ impl IndexerLastErrorCode {
     /// The stored string; `None` for [`Self::Unknown`], which has none of its own.
     pub(crate) fn as_stored(self) -> Option<&'static str> {
         match self {
-            Self::CapsRefreshFailed => Some(indexer_caps::REFRESH_FAILED),
-            Self::CapsRefreshDeferred => Some(indexer_caps::REFRESH_DEFERRED),
+            Self::CapsRefreshFailed => Some(IndexerCapsReason::RefreshFailed.code()),
+            Self::CapsRefreshDeferred => Some(IndexerCapsReason::RefreshDeferred.code()),
             Self::Unknown => None,
         }
     }

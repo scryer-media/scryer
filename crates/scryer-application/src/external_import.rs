@@ -19,6 +19,45 @@ mod wire;
 pub use files::ArrSourceFile;
 pub use provider_settings::{ArrSettingValue, ProviderSettings};
 
+crate::reason_codes! {
+    /// Every reason a failure or refusal reading an external source, such as Sonarr,
+    /// Radarr, Prowlarr or Maintainerr, can name.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum ExternalImportReason {
+        /// The import session no longer exists. Connect again.
+        SessionGone => "EXTERNAL_IMPORT_SESSION_GONE",
+        /// Could not determine the version of the external application.
+        CouldNotDetermineVersion => "EXTERNAL_IMPORT_COULD_NOT_DETERMINE_VERSION",
+        /// This version of the external application is not supported; a newer major version is required.
+        VersionExpectedMajorNewerUnsupported => "EXTERNAL_IMPORT_VERSION_EXPECTED_MAJOR_NEWER_UNSUPPORTED",
+        /// The external application did not report an API version.
+        DidNotReportApiVersion => "EXTERNAL_IMPORT_DID_NOT_REPORT_API_VERSION",
+        /// The external application's API version is not supported.
+        ApiVersionExpectedOneUnsupported => "EXTERNAL_IMPORT_API_VERSION_EXPECTED_ONE_UNSUPPORTED",
+        /// The source URL must not include a query string or fragment.
+        SourceUrlQueryOrFragment => "EXTERNAL_IMPORT_SOURCE_URL_QUERY_OR_FRAGMENT",
+        /// The source URL has an invalid host.
+        InvalidHost => "EXTERNAL_IMPORT_INVALID_HOST",
+        /// The source URL belongs to a different application.
+        SourceApplicationMismatch => "EXTERNAL_IMPORT_SOURCE_APPLICATION_MISMATCH",
+        /// The source URL is invalid.
+        SourceUrlInvalid => "EXTERNAL_IMPORT_SOURCE_URL_INVALID",
+        /// The source could not be reached: refused, timed out, or the name did not resolve.
+        SourceUnreachable => "EXTERNAL_IMPORT_SOURCE_UNREACHABLE",
+        /// The source rejected the supplied API key.
+        SourceUnauthorized => "EXTERNAL_IMPORT_SOURCE_UNAUTHORIZED",
+        /// The source kept answering that requests were rate limited.
+        SourceRateLimited => "EXTERNAL_IMPORT_SOURCE_RATE_LIMITED",
+        /// The source has no such endpoint, usually because its version predates it.
+        SourceEndpointMissing => "EXTERNAL_IMPORT_SOURCE_ENDPOINT_MISSING",
+        /// The source answered with an error status, a body that is not JSON, or JSON of the wrong shape.
+        SourceUnexpectedResponse => "EXTERNAL_IMPORT_SOURCE_UNEXPECTED_RESPONSE",
+        /// The source's response exceeded the size Scryer reads from it.
+        SourceResponseTooLarge => "EXTERNAL_IMPORT_SOURCE_RESPONSE_TOO_LARGE",
+    }
+}
+
 pub const EXTERNAL_IMPORT_HOST_RPS_LANE: &str = "external_import";
 pub const EXTERNAL_IMPORT_HOST_RPS_PROFILE: HostRpsProfile = HostRpsProfile::limited(200.0, 200);
 
@@ -242,7 +281,7 @@ impl ExternalArrApiBucket {
                 )
             };
             return Err(AppError::validation_refused(
-                crate::error_reasons::external_import::SOURCE_APPLICATION_MISMATCH,
+                ExternalImportReason::SourceApplicationMismatch,
                 message,
             ));
         }
@@ -250,7 +289,7 @@ impl ExternalArrApiBucket {
         let version = version.trim();
         let Some(version_major) = external_arr_version_major(version) else {
             return Err(AppError::validation_refused(
-                crate::error_reasons::external_import::COULD_NOT_DETERMINE_VERSION,
+                ExternalImportReason::CouldNotDetermineVersion,
                 format!(
                     "could not determine {} version from '{}'",
                     self.expected_app_name(),
@@ -261,7 +300,7 @@ impl ExternalArrApiBucket {
 
         if version_major < self.minimum_supported_major() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::external_import::VERSION_EXPECTED_MAJOR_NEWER_UNSUPPORTED,
+                ExternalImportReason::VersionExpectedMajorNewerUnsupported,
                 format!(
                     "unsupported {} version '{}'; expected major {} or newer",
                     self.expected_app_name(),
@@ -278,7 +317,7 @@ impl ExternalArrApiBucket {
         let api_prefix = api_prefix.trim().trim_matches('/').to_ascii_lowercase();
         if api_prefix.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::external_import::DID_NOT_REPORT_API_VERSION,
+                ExternalImportReason::DidNotReportApiVersion,
                 format!("{} did not report an API version", self.expected_app_name()),
             ));
         }
@@ -292,7 +331,7 @@ impl ExternalArrApiBucket {
         }
 
         Err(AppError::validation_refused(
-            crate::error_reasons::external_import::API_VERSION_EXPECTED_ONE_UNSUPPORTED,
+            ExternalImportReason::ApiVersionExpectedOneUnsupported,
             format!(
                 "unsupported {} API version '{}'; expected one of {}",
                 self.expected_app_name(),
@@ -331,14 +370,11 @@ fn normalize_external_source_base_url(
 ) -> AppResult<ExternalArrBaseUrl> {
     let trimmed = raw.trim();
     let url = validate_operator_http_url(trimmed, label).map_err(|error| {
-        AppError::validation_refused(
-            crate::error_reasons::external_import::SOURCE_URL_INVALID,
-            error.to_string(),
-        )
+        AppError::validation_refused(ExternalImportReason::SourceUrlInvalid, error.to_string())
     })?;
     if url.query().is_some() || url.fragment().is_some() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::external_import::SOURCE_URL_QUERY_OR_FRAGMENT,
+            ExternalImportReason::SourceUrlQueryOrFragment,
             format!("{label} must not include a query string or fragment"),
         ));
     }
@@ -353,7 +389,7 @@ fn normalize_external_source_base_url(
     if is_http_localhost {
         effective_url.set_host(Some("127.0.0.1")).map_err(|_| {
             AppError::validation_refused(
-                crate::error_reasons::external_import::INVALID_HOST,
+                ExternalImportReason::InvalidHost,
                 format!("{label} has an invalid host"),
             )
         })?;
@@ -370,18 +406,15 @@ fn normalize_external_source_base_url(
 }
 
 /// A failure talking to an external source, coded so callers never read the sentence.
-fn source_failure(reason: &'static str, message: impl Into<String>) -> AppError {
+fn source_failure(reason: ExternalImportReason, message: impl Into<String>) -> AppError {
     AppError::RepositoryFailed {
         message: message.into(),
-        reason,
+        reason: reason.code(),
     }
 }
 
 fn unexpected_source_response(message: &'static str) -> AppError {
-    source_failure(
-        crate::error_reasons::external_import::SOURCE_UNEXPECTED_RESPONSE,
-        message,
-    )
+    source_failure(ExternalImportReason::SourceUnexpectedResponse, message)
 }
 
 /// One GET against an external source.
@@ -402,7 +435,6 @@ async fn send_source_get(
     request: SourceRequest<'_>,
     transport_message: impl FnOnce(&reqwest::Error) -> String,
 ) -> AppResult<Vec<u8>> {
-    use crate::error_reasons::external_import as reasons;
     let SourceRequest {
         url,
         display_url,
@@ -424,7 +456,7 @@ async fn send_source_get(
                 AppError::canceled("external API dispatch rejected")
             }
             OutboundHttpError::RateLimited(rate_limited) => source_failure(
-                reasons::SOURCE_RATE_LIMITED,
+                ExternalImportReason::SourceRateLimited,
                 match rate_limited.retry_after.filter(|delay| !delay.is_zero()) {
                     Some(delay) => format!(
                         "external api call to {display_url} was rate limited; retry after {}s",
@@ -433,21 +465,22 @@ async fn send_source_get(
                     None => format!("external api call to {display_url} was rate limited"),
                 },
             ),
-            OutboundHttpError::Transport { source, .. } => {
-                source_failure(reasons::SOURCE_UNREACHABLE, transport_message(&source))
-            }
+            OutboundHttpError::Transport { source, .. } => source_failure(
+                ExternalImportReason::SourceUnreachable,
+                transport_message(&source),
+            ),
         })?;
 
     let status = response.status();
     let too_large = |limit: usize| {
         source_failure(
-            reasons::SOURCE_RESPONSE_TOO_LARGE,
+            ExternalImportReason::SourceResponseTooLarge,
             format!("external api response from {display_url} exceeded {limit} bytes"),
         )
     };
     let read_failed = |err: reqwest::Error| {
         source_failure(
-            reasons::SOURCE_UNREACHABLE,
+            ExternalImportReason::SourceUnreachable,
             format!("external api response from {display_url} read failed: {err}"),
         )
     };
@@ -460,7 +493,7 @@ async fn send_source_get(
 
     if status == reqwest::StatusCode::UNAUTHORIZED {
         return Err(source_failure(
-            reasons::SOURCE_UNAUTHORIZED,
+            ExternalImportReason::SourceUnauthorized,
             unauthorized_message,
         ));
     }
@@ -472,9 +505,9 @@ async fn send_source_get(
             .take(400)
             .collect::<String>();
         let reason = if status == reqwest::StatusCode::NOT_FOUND {
-            reasons::SOURCE_ENDPOINT_MISSING
+            ExternalImportReason::SourceEndpointMissing
         } else {
-            reasons::SOURCE_UNEXPECTED_RESPONSE
+            ExternalImportReason::SourceUnexpectedResponse
         };
         return Err(source_failure(
             reason,
@@ -525,7 +558,7 @@ where
 
 fn source_non_json(display_url: &str, err: &scryer_codec::json::JsonError) -> AppError {
     source_failure(
-        crate::error_reasons::external_import::SOURCE_UNEXPECTED_RESPONSE,
+        ExternalImportReason::SourceUnexpectedResponse,
         format!("external api call to {display_url} returned non-json: {err}"),
     )
 }
@@ -1295,7 +1328,7 @@ impl ExternalMaintainerrClient {
         let version = version.trim().trim_start_matches('v');
         if !maintainerr_version_looks_valid(version) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::external_import::SOURCE_APPLICATION_MISMATCH,
+                ExternalImportReason::SourceApplicationMismatch,
                 "base_url responded but did not identify itself as Maintainerr",
             ));
         }
@@ -1646,9 +1679,9 @@ mod tests {
     use super::{
         ArrIndexer, ArrSettingValue, EXTERNAL_IMPORT_HOST_RPS_LANE,
         EXTERNAL_IMPORT_HOST_RPS_PROFILE, ExternalArrApiBucket, ExternalArrClient,
-        ProviderSettings, detect_linked_prowlarr_proxy_indexer, detect_prowlarr_proxy_indexer,
-        map_download_client_type, map_indexer_provider_type, should_skip_imported_indexer,
-        sonarr_episode_list_path,
+        ExternalImportReason, ProviderSettings, detect_linked_prowlarr_proxy_indexer,
+        detect_prowlarr_proxy_indexer, map_download_client_type, map_indexer_provider_type,
+        should_skip_imported_indexer, sonarr_episode_list_path,
     };
 
     #[test]
@@ -1927,7 +1960,6 @@ mod tests {
 
     #[test]
     fn the_reported_application_name_is_trimmed_and_ignores_ascii_case() {
-        use crate::error_reasons::external_import as reasons;
         for name in ["Sonarr", " sonarr ", "SONARR"] {
             ExternalArrApiBucket::SonarrV4
                 .validate_status(name, "4.0.17.2952")
@@ -1939,7 +1971,10 @@ mod tests {
                 .expect_err("not Sonarr")
         };
         let empty = refused("  ");
-        assert_eq!(empty.reason(), Some(reasons::SOURCE_APPLICATION_MISMATCH));
+        assert_eq!(
+            ExternalImportReason::of(&empty),
+            Some(ExternalImportReason::SourceApplicationMismatch)
+        );
         assert!(
             empty
                 .to_string()
@@ -1947,7 +1982,10 @@ mod tests {
         );
         for name in ["Radarr", "Sonarr2", "Lidarr"] {
             let error = refused(name);
-            assert_eq!(error.reason(), Some(reasons::SOURCE_APPLICATION_MISMATCH));
+            assert_eq!(
+                ExternalImportReason::of(&error),
+                Some(ExternalImportReason::SourceApplicationMismatch)
+            );
             assert!(
                 error
                     .to_string()
@@ -2179,10 +2217,9 @@ mod tests {
 #[cfg(test)]
 mod source_client_tests {
     use super::{
-        ArrSettingValue, ExternalArrClient, ExternalMaintainerrClient,
+        ArrSettingValue, ExternalArrClient, ExternalImportReason, ExternalMaintainerrClient,
         MAINTAINERR_MAX_RESPONSE_BYTES, MaintainerrArrProfiles,
     };
-    use crate::error_reasons::external_import as reasons;
     use serde_json::json;
     use wiremock::matchers::{header, method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -2359,7 +2396,10 @@ mod source_client_tests {
             .mount(&server)
             .await;
         let error = radarr(&server).test_connection().await.expect_err("401");
-        assert_eq!(error.reason(), Some(reasons::SOURCE_UNAUTHORIZED));
+        assert_eq!(
+            ExternalImportReason::of(&error),
+            Some(ExternalImportReason::SourceUnauthorized)
+        );
         assert!(error.to_string().contains("invalid API key"));
 
         let server = MockServer::start().await;
@@ -2369,7 +2409,10 @@ mod source_client_tests {
             .mount(&server)
             .await;
         let error = radarr(&server).test_connection().await.expect_err("html");
-        assert_eq!(error.reason(), Some(reasons::SOURCE_UNEXPECTED_RESPONSE));
+        assert_eq!(
+            ExternalImportReason::of(&error),
+            Some(ExternalImportReason::SourceUnexpectedResponse)
+        );
         assert!(error.to_string().contains("returned non-json"));
 
         let server = radarr_server("Sonarr").await;
@@ -2377,14 +2420,20 @@ mod source_client_tests {
             .test_connection()
             .await
             .expect_err("wrong app");
-        assert_eq!(error.reason(), Some(reasons::SOURCE_APPLICATION_MISMATCH));
+        assert_eq!(
+            ExternalImportReason::of(&error),
+            Some(ExternalImportReason::SourceApplicationMismatch)
+        );
 
         let server = radarr_server("Radarr").await;
         let error = radarr(&server)
             .list_custom_formats()
             .await
             .expect_err("404");
-        assert_eq!(error.reason(), Some(reasons::SOURCE_ENDPOINT_MISSING));
+        assert_eq!(
+            ExternalImportReason::of(&error),
+            Some(ExternalImportReason::SourceEndpointMissing)
+        );
         assert!(error.to_string().contains("returned status 404"));
 
         let server = radarr_server("Radarr").await;
@@ -2393,12 +2442,18 @@ mod source_client_tests {
             .list_custom_formats()
             .await
             .expect_err("shape");
-        assert_eq!(error.reason(), Some(reasons::SOURCE_UNEXPECTED_RESPONSE));
+        assert_eq!(
+            ExternalImportReason::of(&error),
+            Some(ExternalImportReason::SourceUnexpectedResponse)
+        );
 
         let client = ExternalArrClient::for_sonarr_v4(unreachable_url(), "synthetic-key".into())
             .expect("client");
         let error = client.test_connection().await.expect_err("refused");
-        assert_eq!(error.reason(), Some(reasons::SOURCE_UNREACHABLE));
+        assert_eq!(
+            ExternalImportReason::of(&error),
+            Some(ExternalImportReason::SourceUnreachable)
+        );
     }
 
     #[tokio::test]
@@ -2418,7 +2473,10 @@ mod source_client_tests {
             .list_custom_formats()
             .await
             .expect_err("too large");
-        assert_eq!(error.reason(), Some(reasons::SOURCE_RESPONSE_TOO_LARGE));
+        assert_eq!(
+            ExternalImportReason::of(&error),
+            Some(ExternalImportReason::SourceResponseTooLarge)
+        );
         // Without a cap, as the import wizard reads, the same body is read whole.
         assert_eq!(
             radarr(&server)
@@ -2559,7 +2617,10 @@ mod source_client_tests {
         .await;
         let client = ExternalMaintainerrClient::new(server.uri()).expect("client");
         let error = client.list_rule_groups().await.expect_err("not a list");
-        assert_eq!(error.reason(), Some(reasons::SOURCE_UNEXPECTED_RESPONSE));
+        assert_eq!(
+            ExternalImportReason::of(&error),
+            Some(ExternalImportReason::SourceUnexpectedResponse)
+        );
         assert!(
             error
                 .to_string()
@@ -2606,8 +2667,9 @@ mod source_client_tests {
                 .test_connection()
                 .await
                 .expect_err("wrong app")
-                .reason(),
-            Some(reasons::SOURCE_APPLICATION_MISMATCH)
+                .reason()
+                .and_then(ExternalImportReason::parse),
+            Some(ExternalImportReason::SourceApplicationMismatch)
         );
 
         let server = MockServer::start().await;
@@ -2617,8 +2679,13 @@ mod source_client_tests {
             .await;
         let client = ExternalMaintainerrClient::new(server.uri()).expect("client");
         assert_eq!(
-            client.test_connection().await.expect_err("401").reason(),
-            Some(reasons::SOURCE_UNAUTHORIZED)
+            client
+                .test_connection()
+                .await
+                .expect_err("401")
+                .reason()
+                .and_then(ExternalImportReason::parse),
+            Some(ExternalImportReason::SourceUnauthorized)
         );
 
         let server = maintainerr_server("").await;
@@ -2633,16 +2700,18 @@ mod source_client_tests {
                 .list_rule_groups()
                 .await
                 .expect_err("non-json")
-                .reason(),
-            Some(reasons::SOURCE_UNEXPECTED_RESPONSE)
+                .reason()
+                .and_then(ExternalImportReason::parse),
+            Some(ExternalImportReason::SourceUnexpectedResponse)
         );
         assert_eq!(
             client
                 .rule_constants()
                 .await
                 .expect_err("not served")
-                .reason(),
-            Some(reasons::SOURCE_ENDPOINT_MISSING)
+                .reason()
+                .and_then(ExternalImportReason::parse),
+            Some(ExternalImportReason::SourceEndpointMissing)
         );
 
         let server = maintainerr_server("").await;
@@ -2660,8 +2729,9 @@ mod source_client_tests {
                 .rule_constants()
                 .await
                 .expect_err("too large")
-                .reason(),
-            Some(reasons::SOURCE_RESPONSE_TOO_LARGE)
+                .reason()
+                .and_then(ExternalImportReason::parse),
+            Some(ExternalImportReason::SourceResponseTooLarge)
         );
 
         let client = ExternalMaintainerrClient::new(unreachable_url()).expect("client");
@@ -2670,8 +2740,9 @@ mod source_client_tests {
                 .test_connection()
                 .await
                 .expect_err("refused")
-                .reason(),
-            Some(reasons::SOURCE_UNREACHABLE)
+                .reason()
+                .and_then(ExternalImportReason::parse),
+            Some(ExternalImportReason::SourceUnreachable)
         );
     }
 }

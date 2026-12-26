@@ -18,6 +18,16 @@ use scryer_domain::MediaFacet;
 
 use crate::{AppError, AppResult};
 
+crate::reason_codes! {
+    /// Every reason a refusal over an indexer category can name.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum IndexerCategoryReason {
+        /// The indexer category does not match the release subject.
+        Mismatch => "INDEXER_CATEGORY_MISMATCH",
+    }
+}
+
 /// Failure code carried by the release attempt recorded when a submission is
 /// vetoed, so operators can see why the release was burned.
 pub const CATEGORY_MISMATCH_CODE: &str = "category_mismatch";
@@ -225,7 +235,7 @@ pub fn enforce_nzb_category_gate(nzb_head_bytes: &[u8], facet: &MediaFacet) -> A
     }
 
     Err(AppError::validation_refused(
-        crate::error_reasons::indexer_category::MISMATCH,
+        IndexerCategoryReason::Mismatch,
         format!(
             "indexer category '{category}' contradicts the release's {} \
          subject; the NZB was not handed to the download client",
@@ -544,7 +554,10 @@ mod tests {
             .expect_err("an anime nzb must not be submitted for a series subject");
 
         assert!(
-            error.validation_reason() == Some(crate::error_reasons::indexer_category::MISMATCH),
+            error
+                .validation_reason()
+                .and_then(IndexerCategoryReason::parse)
+                == Some(IndexerCategoryReason::Mismatch),
             "gate error must carry the category_mismatch code: {error}"
         );
         assert!(error.to_string().contains("TV > Anime"), "{error}");

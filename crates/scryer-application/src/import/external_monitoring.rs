@@ -273,7 +273,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::external_import::SESSION_GONE,
+                    crate::ExternalImportReason::SessionGone,
                     format!("no warmup session '{session_id}'"),
                 )
             })
@@ -294,7 +294,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::external_import::SESSION_GONE,
+                    crate::ExternalImportReason::SessionGone,
                     format!("no warmup session '{session_id}'"),
                 )
             })
@@ -347,7 +347,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::external_import::SESSION_GONE,
+                    crate::ExternalImportReason::SessionGone,
                     format!("no warmup session '{session_id}'"),
                 )
             })
@@ -368,7 +368,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::external_import::SESSION_GONE,
+                    crate::ExternalImportReason::SessionGone,
                     format!("no warmup session '{session_id}'"),
                 )
             })

@@ -541,7 +541,11 @@ fn import_refusal_settles_torrent(
     result: &ImportResult,
 ) -> bool {
     let archives_failed = result.skip_reason == Some(ImportSkipReason::ArchiveExtractionBlocked)
-        && result.reason_code.as_deref() == Some(crate::error_reasons::archive_extraction::BLOCKED);
+        && result
+            .reason_code
+            .as_deref()
+            .and_then(crate::ArchiveExtractionReason::parse)
+            == Some(crate::ArchiveExtractionReason::Blocked);
     result.decision != ImportDecision::Imported
         && !result.needs_reconciliation
         && (result.release_refused || archives_failed)

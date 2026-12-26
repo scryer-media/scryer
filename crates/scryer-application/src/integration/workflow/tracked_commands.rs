@@ -281,7 +281,7 @@ fn apply_tracked_download_queue_metadata(
     item.tracked_status_messages.clone_from(&tracked.status_messages);
     if let Some(stalled) = tracked.stalled.as_ref() {
         item.attention_reason = Some(stalled.text().to_string());
-        item.attention_reason_code = Some(stalled.code().to_string());
+        item.attention_reason_code = Some(stalled.code().code().to_string());
     }
     item.tracked_match_type = Some(tracked.match_type);
     item.tracked_import_retry_at = tracked.import_retry_at.map(|at| at.to_rfc3339());

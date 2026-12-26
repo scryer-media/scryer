@@ -18,6 +18,7 @@ use crate::types::{
 use std::collections::HashSet;
 
 mod standby;
+pub use standby::StandbyReason;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum PendingGrabOutcome {
@@ -1344,7 +1345,7 @@ impl AppUseCase {
         ) {
             if trigger == PendingGrabTrigger::StandbyOperator {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::standby::RELEASE_BLOCKLISTED,
+                    crate::StandbyReason::ReleaseBlocklisted,
                     "This release is on the title's blocklist",
                 ));
             }
@@ -1367,7 +1368,7 @@ impl AppUseCase {
             // cannot be read never blocks the operator's queue.
             if dl_snapshot.is_known_active(&pr.release_title) {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::standby::ALREADY_ACTIVE,
+                    crate::StandbyReason::AlreadyActive,
                     "This release is already in the download queue",
                 ));
             }

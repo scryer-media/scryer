@@ -89,9 +89,9 @@ fn assert_clock_error(error: AppError) {
     assert_matches!(
         error,
         AppError::ValidationRefused {
-            reason: scryer_application::error_reasons::metadata_gateway::CLOCK_SKEW,
+            reason,
             ..
-        }
+        } if reason == scryer_application::MetadataGatewayReason::ClockSkew.code()
     );
 }
 

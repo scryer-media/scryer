@@ -32,8 +32,41 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 
 use crate::archive_extractor::{self, ArchiveExtractionDestination, DownloadWorkspacePresence};
-use crate::error_reasons::archive_extraction as reasons;
 use crate::{AppError, AppResult, AppUseCase, ArchiveExtractorPluginProvider, ClientJobLocator};
+
+crate::reason_codes! {
+    /// Conditions of the one extraction a tracked download's archives get.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum ArchiveExtractionReason {
+        /// Another import pass of the same download is extracting its archives,
+        /// or its extraction folder is being cleared, now; this pass waits and
+        /// is retried.
+        InProgress => "ARCHIVE_EXTRACTION_IN_PROGRESS",
+        /// An extraction was found unfinished from an earlier run of Scryer; it
+        /// does not count as a failed attempt, and its partial output is removed.
+        Interrupted => "ARCHIVE_EXTRACTION_INTERRUPTED",
+        /// The download's workspace path is taken by a folder Scryer cannot prove
+        /// it created for this extraction, so nothing is extracted there; the
+        /// download is held until an operator retries the import.
+        WorkspaceOccupied => "ARCHIVE_EXTRACTION_WORKSPACE_OCCUPIED",
+        /// The archive extraction failed; the archives are untouched.
+        Failed => "ARCHIVE_EXTRACTION_FAILED",
+        /// The archives need a password none of the candidates supplied.
+        PasswordRequired => "ARCHIVE_EXTRACTION_PASSWORD_REQUIRED",
+        /// The extractor ran past its execution budget.
+        TimedOut => "ARCHIVE_EXTRACTION_TIMED_OUT",
+        /// An earlier attempt failed and the next one is not due yet; this pass
+        /// extracts nothing and is retried.
+        Waiting => "ARCHIVE_EXTRACTION_WAITING",
+        /// Every allowed attempt failed; no further attempt is made until an
+        /// operator retries the import.
+        Blocked => "ARCHIVE_EXTRACTION_BLOCKED",
+        /// The extraction was blocked before the cause of its failures was
+        /// recorded; it stays blocked until an operator retries the import.
+        Held => "ARCHIVE_EXTRACTION_HELD",
+    }
+}
 
 /// The folder in a library root that holds download workspaces. It is
 /// Scryer's scratch and never library content.
@@ -958,7 +991,7 @@ impl Drop for InFlightClaim {
 
 pub(crate) fn workspace_occupied_error() -> AppError {
     AppError::validation_refused(
-        reasons::WORKSPACE_OCCUPIED,
+        ArchiveExtractionReason::WorkspaceOccupied,
         "the download's extraction folder is held by something Scryer did not create for it; \
          it is left in place; clear it, then retry the import",
     )
@@ -966,7 +999,7 @@ pub(crate) fn workspace_occupied_error() -> AppError {
 
 fn waiting_error() -> AppError {
     AppError::validation_refused(
-        reasons::WAITING,
+        ArchiveExtractionReason::Waiting,
         "an earlier extraction of the download's archives failed; the next attempt is not due yet",
     )
 }
@@ -975,14 +1008,14 @@ fn waiting_error() -> AppError {
 /// blocked until an operator retries, as it was.
 fn held_error() -> AppError {
     AppError::validation_refused(
-        reasons::HELD,
+        ArchiveExtractionReason::Held,
         "the download's archive extraction was blocked earlier; retry the import to try again",
     )
 }
 
 pub(crate) fn blocked_error() -> AppError {
     AppError::validation_refused(
-        reasons::BLOCKED,
+        ArchiveExtractionReason::Blocked,
         "the download's archives failed to extract on every attempt; retry the import to try again",
     )
 }
@@ -1031,14 +1064,14 @@ async fn unsettle(app: &AppUseCase, record: &ArchiveExtractionRecord) -> AppResu
 /// same wait as an extraction in progress, retried by a later pass.
 fn workspace_removing_error() -> AppError {
     AppError::validation_refused(
-        reasons::IN_PROGRESS,
+        ArchiveExtractionReason::InProgress,
         "the download's extraction folder is being cleared; the import waits for it",
     )
 }
 
 fn in_progress_error() -> AppError {
     AppError::validation_refused(
-        reasons::IN_PROGRESS,
+        ArchiveExtractionReason::InProgress,
         "the download's archives are being extracted; the import waits for them",
     )
 }
@@ -1169,7 +1202,8 @@ pub(crate) async fn extract_download_archives(
                 archive_extractor::remove_download_workspace(&recorded, &owner_id).await;
                 record.state = ArchiveExtractionState::Failed;
                 record.attempts = counted_attempts(record).saturating_sub(1);
-                record.last_reason_code = Some(reasons::INTERRUPTED.to_string());
+                record.last_reason_code =
+                    Some(ArchiveExtractionReason::Interrupted.code().to_string());
                 record.last_failure_kind = Some(ArchiveExtractionFailureKind::Environment);
                 record.environment_failures = record.environment_failures.saturating_add(1);
                 record.updated_at = now;
@@ -1271,7 +1305,7 @@ pub(crate) async fn extract_download_archives(
             .save(&ArchiveExtractionRecord {
                 state: ArchiveExtractionState::Blocked,
                 next_attempt_at: None,
-                ..environment_failure(base, reasons::WORKSPACE_OCCUPIED, now)
+                ..environment_failure(base, ArchiveExtractionReason::WorkspaceOccupied.code(), now)
             })
             .await;
         if saved.is_err() {
@@ -1337,9 +1371,9 @@ pub(crate) async fn extract_download_archives(
                 error
                     .reason()
                     .unwrap_or(if archive_extractor::is_timeout_error(&error) {
-                        reasons::TIMED_OUT
+                        ArchiveExtractionReason::TimedOut.code()
                     } else {
-                        reasons::FAILED
+                        ArchiveExtractionReason::Failed.code()
                     });
             let record = if archive_extractor::is_password_required_error(&error) {
                 // Waiting for a password is not a failed attempt: it costs
@@ -1348,7 +1382,9 @@ pub(crate) async fn extract_download_archives(
                 ArchiveExtractionRecord {
                     state: ArchiveExtractionState::NeedsPassword,
                     attempts: attempts - 1,
-                    last_reason_code: Some(reasons::PASSWORD_REQUIRED.to_string()),
+                    last_reason_code: Some(
+                        ArchiveExtractionReason::PasswordRequired.code().to_string(),
+                    ),
                     updated_at: finished,
                     ..extracting
                 }
@@ -2247,8 +2283,8 @@ mod tests {
         let blocked =
             count_keyless_reextraction(&mut counts, download.clone()).expect_err("past the limit");
         assert_eq!(
-            blocked.reason(),
-            Some(crate::error_reasons::archive_extraction::BLOCKED)
+            ArchiveExtractionReason::of(&blocked),
+            Some(ArchiveExtractionReason::Blocked)
         );
         count_keyless_reextraction(&mut counts, other).expect("another download is counted apart");
         counts.remove(&download);
@@ -2296,12 +2332,16 @@ mod tests {
             message: "extract_rar: synthetic".to_string(),
         };
         let apply = |error: &AppError| match ArchiveExtractionFailureKind::of(error) {
-            ArchiveExtractionFailureKind::Content => {
-                failed_attempt(extracting.clone(), reasons::FAILED, now)
-            }
-            ArchiveExtractionFailureKind::Environment => {
-                environment_failure(extracting.clone(), reasons::FAILED, now)
-            }
+            ArchiveExtractionFailureKind::Content => failed_attempt(
+                extracting.clone(),
+                ArchiveExtractionReason::Failed.code(),
+                now,
+            ),
+            ArchiveExtractionFailureKind::Environment => environment_failure(
+                extracting.clone(),
+                ArchiveExtractionReason::Failed.code(),
+                now,
+            ),
         };
 
         let full = archive_extractor::classify_on_workspace_volume(content(), Some(40 * GIB), 0);
@@ -2438,7 +2478,11 @@ mod tests {
     }
 
     fn refused_in_progress(result: AppResult<WorkspaceReader>) -> bool {
-        result.err().and_then(|error| error.validation_reason()) == Some(reasons::IN_PROGRESS)
+        result
+            .err()
+            .and_then(|error| error.validation_reason())
+            .and_then(ArchiveExtractionReason::parse)
+            == Some(ArchiveExtractionReason::InProgress)
     }
 
     #[test]

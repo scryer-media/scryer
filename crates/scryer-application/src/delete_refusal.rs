@@ -30,20 +30,27 @@ pub(crate) fn classify_validation(error: crate::AppError, reason: &'static str) 
         }
         crate::AppError::ValidationRefused {
             message,
-            reason:
-                crate::error_reasons::fs_safety::CONFIGURED_MEDIA_ROOT_UNAVAILABLE
-                | crate::error_reasons::fs_safety::CONFIGURED_MEDIA_ROOT_SYMLINK
-                | crate::error_reasons::fs_safety::CONFIGURED_MEDIA_ROOT_NOT_DIRECTORY
-                | crate::error_reasons::fs_safety::CONFIGURED_MEDIA_ROOT_UNREADABLE
-                | crate::error_reasons::fs_safety::CONFIGURED_MEDIA_ROOT_EMPTY,
+            reason: source,
             facts,
             diagnostics,
-        } => crate::AppError::ValidationRefused {
-            message,
-            reason,
-            facts,
-            diagnostics,
-        },
+        } if matches!(
+            crate::FsSafetyReason::parse(source),
+            Some(
+                crate::FsSafetyReason::ConfiguredMediaRootUnavailable
+                    | crate::FsSafetyReason::ConfiguredMediaRootSymlink
+                    | crate::FsSafetyReason::ConfiguredMediaRootNotDirectory
+                    | crate::FsSafetyReason::ConfiguredMediaRootUnreadable
+                    | crate::FsSafetyReason::ConfiguredMediaRootEmpty
+            )
+        ) =>
+        {
+            crate::AppError::ValidationRefused {
+                message,
+                reason,
+                facts,
+                diagnostics,
+            }
+        }
         other => other,
     }
 }
@@ -85,11 +92,11 @@ mod tests {
     #[test]
     fn root_availability_codes_keep_the_deletion_boundary_reason_after_rewording() {
         for source_reason in [
-            crate::error_reasons::fs_safety::CONFIGURED_MEDIA_ROOT_UNAVAILABLE,
-            crate::error_reasons::fs_safety::CONFIGURED_MEDIA_ROOT_SYMLINK,
-            crate::error_reasons::fs_safety::CONFIGURED_MEDIA_ROOT_NOT_DIRECTORY,
-            crate::error_reasons::fs_safety::CONFIGURED_MEDIA_ROOT_UNREADABLE,
-            crate::error_reasons::fs_safety::CONFIGURED_MEDIA_ROOT_EMPTY,
+            crate::FsSafetyReason::ConfiguredMediaRootUnavailable,
+            crate::FsSafetyReason::ConfiguredMediaRootSymlink,
+            crate::FsSafetyReason::ConfiguredMediaRootNotDirectory,
+            crate::FsSafetyReason::ConfiguredMediaRootUnreadable,
+            crate::FsSafetyReason::ConfiguredMediaRootEmpty,
         ] {
             let error = classify_validation(
                 crate::AppError::validation_refused(source_reason, "rewritten explanation"),

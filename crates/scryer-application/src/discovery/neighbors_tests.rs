@@ -52,8 +52,10 @@ fn keys_outside_the_vocabulary_are_refused_with_a_code() {
         let error = discovery_neighbor_subject(target_key, &MediaFacet::Movie)
             .expect_err("key outside the vocabulary is refused");
         assert_eq!(
-            error.validation_reason(),
-            Some(error_reasons::discovery::NEIGHBOR_TARGET_KEY_UNSUPPORTED),
+            error
+                .validation_reason()
+                .and_then(crate::DiscoveryReason::parse),
+            Some(crate::DiscoveryReason::NeighborTargetKeyUnsupported),
             "{target_key:?}"
         );
     }
@@ -68,8 +70,10 @@ fn movie_and_series_keys_must_agree_with_the_facet() {
         let error =
             discovery_neighbor_subject(target_key, &facet).expect_err("facet mismatch is refused");
         assert_eq!(
-            error.validation_reason(),
-            Some(error_reasons::discovery::NEIGHBOR_TARGET_KEY_FACET_MISMATCH)
+            error
+                .validation_reason()
+                .and_then(crate::DiscoveryReason::parse),
+            Some(crate::DiscoveryReason::NeighborTargetKeyFacetMismatch)
         );
     }
 }

@@ -1122,7 +1122,7 @@ impl AppUseCase {
             )
         }) {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
+                crate::AuthorizationReason::LibraryAccessDenied,
                 "You do not have access to this library".to_string(),
             ));
         }
@@ -1217,7 +1217,7 @@ impl AppUseCase {
             )
         }) {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
+                crate::AuthorizationReason::LibraryAccessDenied,
                 "You do not have access to this library".to_string(),
             ));
         }
@@ -1493,7 +1493,7 @@ impl AppUseCase {
         let permissions = self.library_permission_context(actor, None).await?;
         let access_denied = || {
             AppError::unauthorized_reason(
-                crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
+                crate::AuthorizationReason::LibraryAccessDenied,
                 "You do not have access to this library".to_string(),
             )
         };

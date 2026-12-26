@@ -1,5 +1,24 @@
 use super::*;
-use crate::error_reasons::standby as refusal;
+
+crate::reason_codes! {
+    /// Refusals of an operator's "queue now" on a saved standby candidate.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum StandbyReason {
+        /// The saved candidate no longer exists.
+        NotFound => "STANDBY_NOT_FOUND",
+        /// Another workflow owns or has retired this candidate.
+        NotAvailable => "STANDBY_NOT_AVAILABLE",
+        /// Current coverage cannot safely identify what to queue.
+        NotQueueable => "STANDBY_NOT_QUEUEABLE",
+        /// The release is on this title's blocklist.
+        ReleaseBlocklisted => "STANDBY_RELEASE_BLOCKLISTED",
+        /// The same release is already active in a download client.
+        AlreadyActive => "STANDBY_ALREADY_ACTIVE",
+        /// An operator search or another queue action holds this title; try again once it finishes.
+        TitleBusy => "STANDBY_TITLE_BUSY",
+    }
+}
 
 fn locator(conflict: &SubmissionScopeConflict) -> ClientJobLocator {
     ClientJobLocator::new(
@@ -59,7 +78,7 @@ impl AppUseCase {
     ) -> AppResult<StandbyQueueOutcome> {
         let repo = &self.services.workflow.pending_releases;
         let initial = repo.get_pending_release(id).await?.ok_or_else(|| {
-            AppError::not_found_reason(refusal::NOT_FOUND, "Saved candidate not found")
+            AppError::not_found_reason(crate::StandbyReason::NotFound, "Saved candidate not found")
         })?;
         let title = self
             .services
@@ -68,7 +87,10 @@ impl AppUseCase {
             .get_by_id(&initial.title_id)
             .await?
             .ok_or_else(|| {
-                AppError::not_found_reason(refusal::NOT_FOUND, "Candidate title not found")
+                AppError::not_found_reason(
+                    crate::StandbyReason::NotFound,
+                    "Candidate title not found",
+                )
             })?;
         self.require_library_permission(
             actor,
@@ -88,7 +110,7 @@ impl AppUseCase {
             .await
         else {
             return Err(AppError::validation_refused(
-                refusal::TITLE_BUSY,
+                crate::StandbyReason::TitleBusy,
                 "Another search or queue action on this title is running; try again when it finishes",
             ));
         };
@@ -99,7 +121,7 @@ impl AppUseCase {
             .acquire_title(&initial.title_id)
             .await;
         let pr = repo.get_pending_release(id).await?.ok_or_else(|| {
-            AppError::not_found_reason(refusal::NOT_FOUND, "Saved candidate not found")
+            AppError::not_found_reason(crate::StandbyReason::NotFound, "Saved candidate not found")
         })?;
         if pr.status == PendingReleaseStatus::Grabbed {
             return Ok(StandbyQueueOutcome {
@@ -109,7 +131,7 @@ impl AppUseCase {
         }
         if pr.status != PendingReleaseStatus::Standby || pr.title_id != initial.title_id {
             return Err(AppError::validation_refused(
-                refusal::NOT_AVAILABLE,
+                crate::StandbyReason::NotAvailable,
                 "This saved candidate is no longer available",
             ));
         }
@@ -122,7 +144,7 @@ impl AppUseCase {
             .filter(|row| row.title_id == pr.title_id)
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    refusal::NOT_QUEUEABLE,
+                    crate::StandbyReason::NotQueueable,
                     "The saved candidate no longer has a valid target",
                 )
             })?;
@@ -133,7 +155,7 @@ impl AppUseCase {
             .await?
         else {
             return Err(AppError::validation_refused(
-                refusal::NOT_QUEUEABLE,
+                crate::StandbyReason::NotQueueable,
                 "The saved candidate cannot currently be queued",
             ));
         };
@@ -164,7 +186,7 @@ impl AppUseCase {
             PendingGrabOutcome::Grabbed { scope, job } => (scope, job),
             _ => {
                 return Err(AppError::validation_refused(
-                    refusal::NOT_QUEUEABLE,
+                    crate::StandbyReason::NotQueueable,
                     "The saved release was not accepted; it remains available to retry",
                 ));
             }

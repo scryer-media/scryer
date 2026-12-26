@@ -1319,8 +1319,7 @@ mod tests {
 
     #[test]
     fn blocking_http_quota_reason_survives_the_plugin_host_abi() {
-        let reason =
-            scryer_application::error_reasons::indexer_monthly_quota::REQUEST_LIMIT_REACHED;
+        let reason = scryer_application::IndexerMonthlyQuotaReason::RequestLimitReached;
         let response = http_service_error::<()>(HostHttpError::monthly_quota(
             AppError::validation_refused(reason, "monthly request limit reached"),
         ));
@@ -1328,7 +1327,7 @@ mod tests {
             panic!("a quota refusal must remain an error response");
         };
 
-        assert_eq!(error.code.as_str(), reason);
+        assert_eq!(error.code.as_str(), reason.code());
         assert_eq!(
             error.public_message,
             "validation: monthly request limit reached"

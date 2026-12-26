@@ -89,7 +89,7 @@ impl AppUseCase {
         let actor = if manage {
             fresh_actor = self.refreshed_caller(actor).await?.ok_or_else(|| {
                 AppError::unauthorized_reason(
-                    crate::error_reasons::quality::SCORE_REFRESH_USER_NO_LONGER_EXISTS,
+                    crate::QualityReason::ScoreRefreshUserNoLongerExists,
                     "score refresh user no longer exists",
                 )
             })?;
@@ -104,19 +104,13 @@ impl AppUseCase {
             .get_media_file_by_id(file_id)
             .await?
             .ok_or_else(|| {
-                AppError::not_found_reason(
-                    crate::error_reasons::quality::MEDIA_FILE_NOT_FOUND,
-                    "media file",
-                )
+                AppError::not_found_reason(crate::QualityReason::MediaFileNotFound, "media file")
             })?;
         let title = self
             .get_title(actor, &file.title_id)
             .await?
             .ok_or_else(|| {
-                AppError::not_found_reason(
-                    crate::error_reasons::quality::MEDIA_TITLE_NOT_FOUND,
-                    "media title",
-                )
+                AppError::not_found_reason(crate::QualityReason::MediaTitleNotFound, "media title")
             })?;
         if manage {
             self.require_library_permission(
@@ -193,19 +187,13 @@ impl AppUseCase {
             .get_media_file_summary_by_id(file_id)
             .await?
             .ok_or_else(|| {
-                AppError::not_found_reason(
-                    crate::error_reasons::quality::MEDIA_FILE_NOT_FOUND,
-                    "media file",
-                )
+                AppError::not_found_reason(crate::QualityReason::MediaFileNotFound, "media file")
             })?;
         let title = self
             .get_title(actor, &file.title_id)
             .await?
             .ok_or_else(|| {
-                AppError::not_found_reason(
-                    crate::error_reasons::quality::MEDIA_TITLE_NOT_FOUND,
-                    "media title",
-                )
+                AppError::not_found_reason(crate::QualityReason::MediaTitleNotFound, "media title")
             })?;
         // The evaluation is scoring provenance: absent, not refused, for an
         // actor who can view the title but holds no privileged access.
@@ -267,7 +255,7 @@ impl AppUseCase {
             };
             if preview.engine_error.is_some() || !preview.rule_errors.is_empty() {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::quality::FILE_SCORE_EVALUATION_FAILED,
+                    crate::QualityReason::FileScoreEvaluationFailed,
                     "file score evaluation failed; previous evaluation retained",
                 ));
             }
@@ -294,7 +282,7 @@ impl AppUseCase {
         let latest = self.file_score_inputs(actor, file_id, true).await?;
         if latest.fingerprint != fingerprint || latest.file.title_id != title_id {
             return Err(AppError::validation_refused(
-                crate::error_reasons::quality::FILE_SCORING_INPUTS_CHANGED,
+                crate::QualityReason::FileScoringInputsChanged,
                 "file scoring inputs changed; refresh again",
             ));
         }

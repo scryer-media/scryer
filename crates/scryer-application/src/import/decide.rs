@@ -58,6 +58,18 @@ use crate::post_download_gate::{
 use crate::quality::canonical_context::ResolvedScoringContext;
 use scryer_domain::{ImportSkipReason, Title};
 
+crate::reason_codes! {
+    /// Why Scryer itself wrote a blocklist entry. Stored as the entry's reason.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum BlocklistReason {
+        /// The grab finished, but import refused its file as no better than the
+        /// one the title already has, so grabbing it again would only repeat the
+        /// download. The entry names no indexer.
+        ImportNotAnUpgrade => "BLOCKLIST_IMPORT_NOT_AN_UPGRADE",
+    }
+}
+
 /// The origin determines what a failed import guard costs the release.
 /// Explicit manual import keeps its separate `operator_intent` bypass; this
 /// value describes normal post-download guard handling.
@@ -723,8 +735,8 @@ pub(crate) fn lost_library_comparison(reason: &crate::admission::AdmissionReject
 /// operator surfaces translate it.
 fn not_an_upgrade_blocklist() -> BlocklistDirective {
     BlocklistDirective {
-        code: crate::error_reasons::blocklist::IMPORT_NOT_AN_UPGRADE,
-        reason: crate::error_reasons::blocklist::IMPORT_NOT_AN_UPGRADE.to_string(),
+        code: BlocklistReason::ImportNotAnUpgrade.code(),
+        reason: BlocklistReason::ImportNotAnUpgrade.code().to_string(),
     }
 }
 
@@ -835,7 +847,7 @@ pub(crate) fn admission_rejection_to_import(
             ),
         ),
         Reason::AboveArchivalQuality { .. } => (
-            crate::error_reasons::admission::ABOVE_ARCHIVAL_QUALITY,
+            crate::GrabAdmissionReason::AboveArchivalQuality.code(),
             ImportSkipReason::PolicyMismatch,
             format!(
                 "existing file {path} for {scope_label} cannot be replaced above the quality \

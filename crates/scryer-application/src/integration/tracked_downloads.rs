@@ -20,6 +20,17 @@ use crate::{
 
 pub use crate::seeding_gate::DownloadJobProtocol;
 
+crate::reason_codes! {
+    /// Why a download kept the origin it was last known to have.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum DownloadOriginReason {
+        /// The read that says whether Scryer submitted a download failed, so the
+        /// download keeps the origin it was last known to have.
+        LookupFailed => "DOWNLOAD_ORIGIN_LOOKUP_FAILED",
+    }
+}
+
 const DEFAULT_TRACKED_DOWNLOAD_CACHE_TTL_HOURS: i64 = 24;
 const DEFAULT_TRACKED_DOWNLOAD_CACHE_MAX_ENTRIES: usize = 5_000;
 const PASSWORD_RETRY_RECONCILIATION_MESSAGE: &str =
@@ -298,10 +309,10 @@ impl StalledAttention {
             .or_else(|| text(TrackedStatusMessageKind::DownloadStalled).map(Self::Failed))
     }
 
-    pub fn code(&self) -> &'static str {
+    pub fn code(&self) -> crate::DownloadFailureReason {
         match self {
-            Self::Failed(_) => crate::error_reasons::download_failure::STALLED,
-            Self::EntryKept(_) => crate::error_reasons::download_failure::STALLED_ENTRY_KEPT,
+            Self::Failed(_) => crate::DownloadFailureReason::Stalled,
+            Self::EntryKept(_) => crate::DownloadFailureReason::StalledEntryKept,
         }
     }
 
@@ -1106,7 +1117,7 @@ impl TrackedDownloadService {
             }
             if origin_unknown && existing.client_item.is_scryer_origin {
                 tracing::debug!(
-                    reason_code = crate::error_reasons::download_origin::LOOKUP_FAILED,
+                    reason_code = DownloadOriginReason::LookupFailed.code(),
                     download_id = %download_id,
                     "download origin lookup failed; keeping the last known origin"
                 );

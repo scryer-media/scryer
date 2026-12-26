@@ -752,7 +752,7 @@ async fn library_delete_job_refuses_before_starting_a_job() {
         (
             &user,
             movie_library_id.as_str(),
-            crate::error_reasons::authorization::ACTION_PERMISSION_DENIED,
+            crate::AuthorizationReason::ActionPermissionDenied.code(),
         ),
         (
             &user,
@@ -762,7 +762,7 @@ async fn library_delete_job_refuses_before_starting_a_job() {
         (
             &viewer,
             library.id.as_str(),
-            crate::error_reasons::authorization::ACTION_PERMISSION_DENIED,
+            crate::AuthorizationReason::ActionPermissionDenied.code(),
         ),
     ] {
         let error = app
