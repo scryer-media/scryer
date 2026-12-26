@@ -2288,8 +2288,10 @@ async fn a_search_naming_a_title_and_another_titles_wanted_item_is_refused() {
         .await
         .expect_err("the wanted item is another title's");
     assert_eq!(
-        refused.validation_reason(),
-        Some(crate::error_reasons::acquisition::WANTED_ITEM_OTHER_TITLE)
+        refused
+            .validation_reason()
+            .and_then(crate::AcquisitionReason::parse),
+        Some(crate::AcquisitionReason::WantedItemOtherTitle)
     );
 
     let scopes = fixture

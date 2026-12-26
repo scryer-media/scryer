@@ -124,7 +124,7 @@ impl<'a> AppListActions<'a> {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::lists::OWNER_NOT_FOUND,
+                    crate::lists::refusal::ListReason::OwnerNotFound,
                     "list owner".to_string(),
                 )
             })
@@ -426,7 +426,7 @@ impl ListActions for AppListActions<'_> {
         let owner = self.list_owner(subscription).await?;
         if !owner.authorization.login_status.is_enabled() {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::lists::OWNER_DISABLED,
+                crate::lists::refusal::ListReason::OwnerDisabled,
                 "list owner is disabled",
             ));
         }
@@ -589,7 +589,7 @@ impl ListActions for AppListActions<'_> {
         let owner = self.list_owner(subscription).await?;
         if !owner.authorization.login_status.is_enabled() {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::lists::OWNER_DISABLED,
+                crate::lists::refusal::ListReason::OwnerDisabled,
                 "list owner is disabled",
             ));
         }
@@ -611,7 +611,7 @@ impl ListActions for AppListActions<'_> {
         let owner = self.list_owner(subscription).await?;
         if !owner.authorization.login_status.is_enabled() {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::lists::OWNER_DISABLED,
+                crate::lists::refusal::ListReason::OwnerDisabled,
                 "list owner is disabled",
             ));
         }
@@ -623,7 +623,10 @@ impl ListActions for AppListActions<'_> {
             .get_by_id(title_id)
             .await?
             .ok_or_else(|| {
-                AppError::not_found_reason(crate::error_reasons::lists::TITLE_NOT_FOUND, "title")
+                AppError::not_found_reason(
+                    crate::lists::refusal::ListReason::TitleNotFound,
+                    "title",
+                )
             })?;
         self.app
             .require_library_permission(&owner, &title.library_id, LibraryPermission::ManageTitles)

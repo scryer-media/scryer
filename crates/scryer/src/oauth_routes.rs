@@ -429,10 +429,12 @@ fn oauth_validation_error(err: AppError) -> Response {
             )
         }
         AppError::ValidationRefused {
-            message,
-            reason: scryer_application::error_reasons::oauth::INVALID_SCOPE,
-            ..
-        } => oauth_error(StatusCode::BAD_REQUEST, "invalid_scope", message),
+            message, reason, ..
+        } if scryer_application::OAuthReason::parse(reason)
+            == Some(scryer_application::OAuthReason::InvalidScope) =>
+        {
+            oauth_error(StatusCode::BAD_REQUEST, "invalid_scope", message)
+        }
         AppError::Validation(message) | AppError::ValidationRefused { message, .. } => {
             oauth_error(StatusCode::BAD_REQUEST, "invalid_request", message)
         }
@@ -458,10 +460,12 @@ fn oauth_app_error(err: AppError) -> Response {
             )
         }
         AppError::ValidationRefused {
-            message,
-            reason: scryer_application::error_reasons::oauth::INVALID_SCOPE,
-            ..
-        } => oauth_error(StatusCode::BAD_REQUEST, "invalid_scope", message),
+            message, reason, ..
+        } if scryer_application::OAuthReason::parse(reason)
+            == Some(scryer_application::OAuthReason::InvalidScope) =>
+        {
+            oauth_error(StatusCode::BAD_REQUEST, "invalid_scope", message)
+        }
         AppError::Validation(error) | AppError::ValidationRefused { message: error, .. } => {
             tracing::debug!(error = %error, "OAuth request validation failed");
             oauth_error(

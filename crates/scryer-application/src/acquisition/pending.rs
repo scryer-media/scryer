@@ -1007,7 +1007,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::acquisition::WANTED_ITEM_NOT_FOUND,
+                    crate::AcquisitionReason::WantedItemNotFound,
                     format!("wanted item {wanted_item_id}"),
                 )
             })?;

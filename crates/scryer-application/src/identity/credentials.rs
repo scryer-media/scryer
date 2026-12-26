@@ -164,10 +164,7 @@ impl AppUseCase {
 
     pub async fn authenticate_api_key(&self, raw_key: &str) -> AppResult<ApiKeyAuthentication> {
         let (lookup_id, secret) = parse_api_key(raw_key).ok_or_else(|| {
-            AppError::unauthorized_reason(
-                crate::error_reasons::api_keys::VALUE_INVALID,
-                "invalid API key",
-            )
+            AppError::unauthorized_reason(crate::ApiKeyReason::ValueInvalid, "invalid API key")
         })?;
         let record = self
             .services
@@ -176,10 +173,7 @@ impl AppUseCase {
             .get_api_key_by_lookup_id(&lookup_id)
             .await?
             .ok_or_else(|| {
-                AppError::unauthorized_reason(
-                    crate::error_reasons::api_keys::VALUE_INVALID,
-                    "invalid API key",
-                )
+                AppError::unauthorized_reason(crate::ApiKeyReason::ValueInvalid, "invalid API key")
             })?;
         if record.revoked_at.is_some()
             || record
@@ -187,7 +181,7 @@ impl AppUseCase {
                 .is_some_and(|expires_at| expires_at <= Utc::now())
         {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::api_keys::EXPIRED_REVOKED,
+                crate::ApiKeyReason::ExpiredRevoked,
                 "API key is expired or revoked",
             ));
         }
@@ -199,7 +193,7 @@ impl AppUseCase {
             &record.secret_hash,
         ) {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::api_keys::VALUE_INVALID,
+                crate::ApiKeyReason::ValueInvalid,
                 "invalid API key",
             ));
         }
@@ -211,13 +205,13 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::unauthorized_reason(
-                    crate::error_reasons::api_keys::OWNER_NO_LONGER_EXISTS,
+                    crate::ApiKeyReason::OwnerNoLongerExists,
                     "API key owner no longer exists",
                 )
             })?;
         if !user.login_status().is_enabled() {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::api_keys::OWNER_DISABLED,
+                crate::ApiKeyReason::OwnerDisabled,
                 "API key owner is disabled",
             ));
         }
@@ -231,7 +225,7 @@ impl AppUseCase {
             .await?;
         if !still_active {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::api_keys::EXPIRED_REVOKED,
+                crate::ApiKeyReason::ExpiredRevoked,
                 "API key is expired or revoked",
             ));
         }

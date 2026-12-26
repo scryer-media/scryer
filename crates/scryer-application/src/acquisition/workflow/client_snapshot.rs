@@ -221,7 +221,7 @@ pub(crate) async fn record_password_retry_failure(
         .download_submissions
         .find_by_canonical_download_id(&td.download_id)
         .await?
-        .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::acquisition::DOWNLOAD_SUBMISSION_NOT_FOUND, "download submission not found"))?;
+        .ok_or_else(|| AppError::not_found_reason(crate::AcquisitionReason::DownloadSubmissionNotFound, "download submission not found"))?;
     let attribution = resolve_failed_release_attribution(
         app,
         Some(&submission.title_id),

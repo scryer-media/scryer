@@ -3548,7 +3548,7 @@ impl WeaverDownloadClient {
                     "weaver: an earlier history operation still holds this job; rechecking later"
                 );
                 AppError::temporary_unavailable_reason(
-                    scryer_application::error_reasons::acquisition::DOWNLOAD_CLIENT_DELETE_IN_PROGRESS,
+                    scryer_application::AcquisitionReason::DownloadClientDeleteInProgress,
                     format!(
                         "weaver is still finishing an earlier history operation on job {job_id}"
                     ),
@@ -4575,10 +4575,8 @@ mod tests {
                     ..
                 } => {
                     assert_eq!(
-                        *reason,
-                        Some(
-                            scryer_application::error_reasons::acquisition::DOWNLOAD_CLIENT_DELETE_IN_PROGRESS
-                        )
+                        reason.and_then(scryer_application::AcquisitionReason::parse),
+                        Some(scryer_application::AcquisitionReason::DownloadClientDeleteInProgress)
                     );
                     let wait = retry_after.expect("an in-progress delete names its recheck");
                     assert!(

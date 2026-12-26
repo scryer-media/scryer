@@ -3166,7 +3166,7 @@ async fn a_client_still_deleting_the_entry_is_rechecked_later_and_never_asked_ag
     let (app, _user, client, repository, _config, tracked) =
         client_failure_fixture("weaver", true).await;
     *client.delete_app_error.lock().await = Some(AppError::temporary_unavailable_reason(
-        crate::error_reasons::acquisition::DOWNLOAD_CLIENT_DELETE_IN_PROGRESS,
+        crate::AcquisitionReason::DownloadClientDeleteInProgress,
         "synthetic: an earlier delete still holds this job",
         Some(std::time::Duration::from_secs(20 * 60)),
     ));

@@ -348,6 +348,7 @@ pub use ports::{
 };
 pub(crate) mod normalize;
 pub use acquisition::submission::describe_acquisition_metrics;
+pub use api_keys::reasons::ApiKeyReason;
 pub use api_keys::{
     API_KEY_PREFIX, ApiKeyAuthentication, ApiKeyExpiryPreset, ApiKeySummary, CreateApiKey,
     CreatedApiKey, DevelopmentApiKeySeed, UpdateApiKeyAccess, parse_api_key,
@@ -387,6 +388,7 @@ pub use metrics_support::describe_freshness_and_health_metrics;
 pub use notifications::runtime::{
     NotificationSubscriptionTargetCreate, NotificationSubscriptionTargetUpdate,
 };
+pub use oauth::reasons::OAuthReason;
 pub use oauth::{
     CreateOAuthClientRegistration, OAUTH_E2E_CLIENT_ENV, OAUTH_E2E_CLIENT_ID,
     OAUTH_GENERIC_NATIVE_CLIENT_ID, OAUTH_JELLYFIN_LINK_SCOPE, OAUTH_LIBRARY_SCOPE,
@@ -594,6 +596,7 @@ pub use import_workflow::disc_import::{
     disc_pick_refusal, ended_disc_copy_for_same_title, manual_pick_payload_is_disc,
 };
 pub(crate) use import_workflow::fail_active_manual_import_for_source;
+pub use import_workflow::film_link::reasons::FilmLinkReason;
 pub use import_workflow::film_link::{
     FilmLinkAddCandidate, LinkedFilmChoice, LinkedFilmDelete, LinkedFilmOther,
     LinkedFilmOtherPreview, LinkedFilmPreview, LinkedFilmRemoval, film_link_failure_code,
@@ -641,6 +644,7 @@ pub use media::language::{
     stored_audio_languages,
 };
 pub use media_file_source::{MediaFileSource, MediaFileSourceFacts, MediaFileSourceKind};
+pub use media_requests::reasons::MediaRequestReason;
 pub use media_requests::snapshot::{
     MEDIA_REQUEST_SNAPSHOT_SCHEMA_VERSION, MediaRequestMetadataSnapshot,
     MediaRequestMetadataSnapshotExt,
@@ -665,6 +669,7 @@ pub use ports::{
     MediaServerCatalogItem, MediaServerCatalogItemKind, RULE_SET_HISTORY_SOURCES_KEPT,
     RuleSetHistoryAction, RuleSetHistoryChange,
 };
+pub use request_rules::reasons::RequestRuleReason;
 pub use request_rules::{
     ALL_FALLBACKS, ArbitratedShaping, Arbitration, ArbitrationReason, FALLBACK_ERROR,
     FALLBACK_HELD, FALLBACK_LIBRARY_PERMISSION, FALLBACK_NO_RULE_MATCHED, FALLBACK_RULE_MANUAL,
@@ -733,6 +738,7 @@ pub(crate) const LIBRARY_SCAN_EPISODIC_TITLE_ANALYSIS_GROUP_CONCURRENCY: usize =
 pub(crate) const LIBRARY_SCAN_MOVIE_FILE_ANALYSIS_CONCURRENCY_PER_WALK: usize = 1;
 pub(crate) const LIBRARY_SCAN_EPISODIC_FILE_ANALYSIS_CONCURRENCY_PER_WALK: usize = 6;
 pub(crate) const GLOBAL_LIBRARY_SCAN_ANALYSIS_CONCURRENCY: usize = 24;
+pub use acquisition::reasons::AcquisitionReason;
 pub use acquisition::recorded_decision::RecordedReleaseDecisionCode;
 pub use acquisition::release_search::{ReleaseAutoDecisionCode, release_strategy_kind_for_label};
 pub use helpers::{
@@ -809,6 +815,7 @@ pub use media::analyzer::NativeMediaAnalyzer;
 pub use media::reasons::MediaReason;
 pub use media::unreadable::{MediaSourceUnreadable, MediaSourceUnreadableCause};
 pub use notifications::dispatcher::start_notification_dispatcher;
+pub use notifications::reasons::NotificationReason;
 pub use null_repositories::NullIndexerErrorRepository;
 pub use null_repositories::{
     NullAcquisitionScopeStateRepository, NullAcquisitionStateRepository, NullBlocklistRepository,

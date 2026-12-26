@@ -525,7 +525,7 @@ async fn arr_compat_file_delete_needs_manage_titles() {
         assert_eq!(
             json_body(&body)["reason"],
             // The key holds what its owner holds, so the refusal names the key.
-            scryer_application::error_reasons::api_keys::OUTSIDE_KEY_PERMISSIONS
+            scryer_application::ApiKeyReason::OutsideKeyPermissions.code()
         );
         assert_bytes(&path, MEDIA);
         assert!(row_exists(&context, &file_id).await);
@@ -631,7 +631,7 @@ async fn arr_compat_file_delete_refuses_a_shared_film_file() {
         let body = json_body(&body);
         assert_eq!(
             body["reason"],
-            scryer_application::error_reasons::film_link::FILE_ONLY_DELETE_SHARED_FILE
+            scryer_application::FilmLinkReason::FileOnlyDeleteSharedFile.code()
         );
         assert!(body["message"].is_string());
         assert_bytes(&movie_path, MEDIA);

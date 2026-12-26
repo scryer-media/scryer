@@ -3819,7 +3819,7 @@ impl AppUseCase {
             )
         }) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::acquisition::PAUSED_CONTENT_COVERED_RELEASE,
+                crate::AcquisitionReason::PausedContentCoveredRelease,
                 "Acquisition is paused for content covered by this release. Resume it before searching.",
             ));
         }
@@ -4323,7 +4323,7 @@ impl AppUseCase {
             anidb_id.as_deref(),
         ) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::acquisition::TITLE_NO_NAME_EXTERNAL_IDS,
+                crate::AcquisitionReason::TitleNoNameExternalIds,
                 "title has no name or external IDs",
             ));
         }
@@ -4393,7 +4393,7 @@ impl AppUseCase {
         let episode = episode.trim();
         if season.is_empty() || episode.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::acquisition::SEASON_EPISODE_REQUIRED,
+                crate::AcquisitionReason::SeasonEpisodeRequired,
                 "season and episode are required",
             ));
         }
@@ -4408,20 +4408,20 @@ impl AppUseCase {
             .collect();
         if season_digits.is_empty() || episode_digits.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::acquisition::SEASON_EPISODE_INVALID,
+                crate::AcquisitionReason::SeasonEpisodeInvalid,
                 "season and episode must include numeric values",
             ));
         }
 
         let season_num = season_digits.parse::<u32>().map_err(|_| {
             AppError::validation_refused(
-                crate::error_reasons::acquisition::SEASON_VALUE_INVALID,
+                crate::AcquisitionReason::SeasonValueInvalid,
                 "invalid season value",
             )
         })?;
         let episode_num = episode_digits.parse::<u32>().map_err(|_| {
             AppError::validation_refused(
-                crate::error_reasons::acquisition::EPISODE_VALUE_INVALID,
+                crate::AcquisitionReason::EpisodeValueInvalid,
                 "invalid episode value",
             )
         })?;
@@ -4666,7 +4666,10 @@ impl AppUseCase {
             queries.push(String::new());
         }
         if queries.is_empty() {
-            return Err(AppError::validation_refused(crate::error_reasons::acquisition::SEASON_PACK_SEARCH_SUBJECT_NO_SEARCHABLE_TITLE_EXTERNAL_IDS, "season pack search subject has no searchable title or external IDs"));
+            return Err(AppError::validation_refused(
+                crate::AcquisitionReason::SeasonPackSearchSubjectNoSearchableTitleExternalIds,
+                "season pack search subject has no searchable title or external IDs",
+            ));
         }
 
         Ok(PendingReleaseSearchSubject {
@@ -4713,7 +4716,7 @@ impl AppUseCase {
         let search_title = series_movie_search_title(title, link);
         if search_title.name.trim().is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::acquisition::SERIES_MOVIE_SEARCH_SUBJECT_NO_SEARCHABLE_TITLE,
+                crate::AcquisitionReason::SeriesMovieSearchSubjectNoSearchableTitle,
                 "series movie search subject has no searchable title",
             ));
         }
@@ -5026,13 +5029,13 @@ fn whole_season_number(season: &str) -> AppResult<u32> {
     let season = season.trim();
     if season.is_empty() || !season.chars().all(|value| value.is_ascii_digit()) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::acquisition::SEASON_INVALID,
+            crate::AcquisitionReason::SeasonInvalid,
             "season must be a whole number",
         ));
     }
     season.parse::<u32>().map_err(|_| {
         AppError::validation_refused(
-            crate::error_reasons::acquisition::SEASON_VALUE_INVALID,
+            crate::AcquisitionReason::SeasonValueInvalid,
             "invalid season value",
         )
     })

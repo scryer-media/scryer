@@ -20,7 +20,10 @@ impl AppUseCase {
             .map(|library| library.id)
             .collect();
         if library_id.is_some() && libraries.is_empty() {
-            return Err(AppError::validation_refused(crate::error_reasons::acquisition::SELECTED_LIBRARY_UNAVAILABLE_INCOMPATIBLE_ENDPOINT, "The selected library is unavailable or incompatible with this endpoint"));
+            return Err(AppError::validation_refused(
+                crate::AcquisitionReason::SelectedLibraryUnavailableIncompatibleEndpoint,
+                "The selected library is unavailable or incompatible with this endpoint",
+            ));
         }
         let candidate = input.into_candidate()?;
         let matching_libraries = libraries.clone();
@@ -59,7 +62,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::acquisition::MATCHED_TITLE_NO_LONGER_EXISTS_NOT_FOUND,
+                    crate::AcquisitionReason::MatchedTitleNoLongerExistsNotFound,
                     "matched title no longer exists",
                 )
             })?;

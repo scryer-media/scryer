@@ -157,19 +157,19 @@ impl ExternalReleaseInput {
         let download_url = self.download_url.trim();
         if download_url.len() > 16_384 || self.flags.len() > 32 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::acquisition::RELEASE_URL_FLAG_LIST_EXCEEDS_INPUT_LIMIT,
+                crate::AcquisitionReason::ReleaseUrlFlagListExceedsInputLimit,
                 "release URL or flag list exceeds the input limit",
             ));
         }
         if name.is_empty() || name.len() > 2048 || source.is_empty() || source.len() > 256 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::acquisition::RELEASE_NAME_SOURCE_REQUIRED_INVALID,
+                crate::AcquisitionReason::ReleaseNameSourceRequiredInvalid,
                 "release name and source are required and must be bounded",
             ));
         }
         if self.size_bytes.is_some_and(|size| size < 0) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::acquisition::RELEASE_SIZE_OUT_OF_RANGE,
+                crate::AcquisitionReason::ReleaseSizeOutOfRange,
                 "release size must not be negative",
             ));
         }
@@ -177,7 +177,7 @@ impl ExternalReleaseInput {
         let source_kind = if magnet_hash.is_some() {
             if self.protocol != ExternalReleaseProtocol::Torrent {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::acquisition::MAGNET_REQUIRES_TORRENT_PROTOCOL,
+                    crate::AcquisitionReason::MagnetRequiresTorrentProtocol,
                     "a magnet requires the torrent protocol",
                 ));
             }
@@ -185,13 +185,13 @@ impl ExternalReleaseInput {
         } else {
             let url = url::Url::parse(download_url).map_err(|_| {
                 AppError::validation_refused(
-                    crate::error_reasons::acquisition::RELEASE_DOWNLOAD_URL_INVALID,
+                    crate::AcquisitionReason::ReleaseDownloadUrlInvalid,
                     "release download URL is invalid",
                 )
             })?;
             if !matches!(url.scheme(), "http" | "https") || url.host_str().is_none() {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::acquisition::RELEASE_URL_INVALID,
+                    crate::AcquisitionReason::ReleaseUrlInvalid,
                     "release URL must use HTTP, HTTPS, or a valid magnet",
                 ));
             }
@@ -229,7 +229,7 @@ impl ExternalReleaseInput {
                     | "approved"
             ) {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::acquisition::RELEASE_FLAG_UNSUPPORTED,
+                    crate::AcquisitionReason::ReleaseFlagUnsupported,
                     format!("unsupported release flag: {flag}"),
                 ));
             }
@@ -309,7 +309,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::acquisition::MATCHED_TITLE_NO_LONGER_EXISTS_NOT_FOUND,
+                    crate::AcquisitionReason::MatchedTitleNoLongerExistsNotFound,
                     "matched title no longer exists",
                 )
             })?;

@@ -3432,14 +3432,11 @@ async fn an_automatic_approval_applies_the_shaped_monitor_and_audio_languages() 
 /// condition refuses with its own reason, and the sentence names the tag.
 #[test]
 fn an_approver_tag_list_is_checked_like_a_rule_tag() {
-    use crate::error_reasons::request_rules::{
-        TAG_CONTAINS_UNSUPPORTED_CHARACTER, TAG_LIMIT_EXCEEDED, TAG_REQUIRED, TAG_TOO_LONG,
-        TAG_USES_RESERVED_PREFIX,
-    };
+    use crate::RequestRuleReason;
     use crate::request_rules::validate_tag_list;
     use scryer_rules::policy::{MAX_TAG_LEN, MAX_TAGS, RESERVED_TAG_PREFIX};
 
-    fn refusal(tags: &[&str]) -> (&'static str, String) {
+    fn refusal(tags: &[&str]) -> (RequestRuleReason, String) {
         let error = validate_tag_list(tags.iter().map(|tag| tag.to_string()).collect())
             .expect_err("refused");
         match error {
@@ -3451,7 +3448,10 @@ fn an_approver_tag_list_is_checked_like_a_rule_tag() {
             } => {
                 assert!(facts.is_empty(), "{tags:?}");
                 assert!(diagnostics.is_empty(), "{tags:?}");
-                (reason, message)
+                (
+                    RequestRuleReason::parse(reason).expect("a request rule reason"),
+                    message,
+                )
             }
             other => panic!("{tags:?}: {other:?}"),
         }
@@ -3484,7 +3484,7 @@ fn an_approver_tag_list_is_checked_like_a_rule_tag() {
     assert_eq!(
         refusal(&too_many),
         (
-            TAG_LIMIT_EXCEEDED,
+            RequestRuleReason::TagLimitExceeded,
             format!(
                 "a request may carry at most {MAX_TAGS} tags, {} were supplied",
                 MAX_TAGS + 1
@@ -3494,14 +3494,17 @@ fn an_approver_tag_list_is_checked_like_a_rule_tag() {
     for empty in ["", "   ", "\t"] {
         assert_eq!(
             refusal(&["ok", empty]),
-            (TAG_REQUIRED, "tag must not be empty".to_string()),
+            (
+                RequestRuleReason::TagRequired,
+                "tag must not be empty".to_string()
+            ),
             "{empty:?}"
         );
     }
     assert_eq!(
         refusal(&[too_long.as_str()]),
         (
-            TAG_TOO_LONG,
+            RequestRuleReason::TagTooLong,
             format!(
                 "tag is {} characters, at most {MAX_TAG_LEN} are allowed",
                 MAX_TAG_LEN + 1
@@ -3511,7 +3514,7 @@ fn an_approver_tag_list_is_checked_like_a_rule_tag() {
     assert_eq!(
         refusal(&[wide.as_str()]),
         (
-            TAG_TOO_LONG,
+            RequestRuleReason::TagTooLong,
             format!(
                 "tag is {} characters, at most {MAX_TAG_LEN} are allowed",
                 wide.len()
@@ -3521,7 +3524,7 @@ fn an_approver_tag_list_is_checked_like_a_rule_tag() {
     assert_eq!(
         refusal(&[reserved.as_str()]),
         (
-            TAG_USES_RESERVED_PREFIX,
+            RequestRuleReason::TagUsesReservedPrefix,
             format!("tag '{reserved}' uses the reserved '{RESERVED_TAG_PREFIX}' prefix")
         )
     );
@@ -3534,7 +3537,7 @@ fn an_approver_tag_list_is_checked_like_a_rule_tag() {
         assert_eq!(
             refusal(&[tag]),
             (
-                TAG_CONTAINS_UNSUPPORTED_CHARACTER,
+                RequestRuleReason::TagContainsUnsupportedCharacter,
                 format!(
                     "tag '{tag}' contains unsupported character '{bad}'; use letters, digits, \
                      '.', '_', '-', or spaces"

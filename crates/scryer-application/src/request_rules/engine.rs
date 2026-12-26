@@ -317,7 +317,7 @@ impl AppUseCase {
                 });
                 RequestRulesEngine::build(&policies).map_err(|error| {
                     AppError::validation_refused(
-                        crate::error_reasons::request_rules::ENGINE_BUILD_FAILED,
+                        crate::RequestRuleReason::EngineBuildFailed,
                         format!("failed to build the request rules engine: {error}"),
                     )
                 })?

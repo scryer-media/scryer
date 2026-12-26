@@ -625,7 +625,7 @@ async fn marking_failed_needs_resolve_imports_and_manage_titles() {
             assert_eq!(
                 body["reason"],
                 // The key holds what its owner holds, so the refusal names the key.
-                scryer_application::error_reasons::api_keys::OUTSIDE_KEY_PERMISSIONS
+                scryer_application::ApiKeyReason::OutsideKeyPermissions.code()
             );
         }
         assert!(fixture.blocklist().await.is_empty());

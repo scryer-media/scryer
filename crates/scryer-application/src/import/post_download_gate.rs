@@ -1355,8 +1355,10 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
             }
             if runtime_sample_validation.mode == RuntimeSampleValidationMode::EnforceAutomatic {
                 let code = match ProbeFault::of(&error) {
-                    ProbeFault::Unreadable(_) | ProbeFault::EndsEarly => reasons::PROBE_IO_FAILED,
-                    ProbeFault::Malformed => reasons::PROBE_MALFORMED,
+                    ProbeFault::Unreadable(_) | ProbeFault::EndsEarly => {
+                        crate::MediaReason::ProbeIoFailed.code()
+                    }
+                    ProbeFault::Malformed => crate::MediaReason::ProbeMalformed.code(),
                     ProbeFault::Unsupported => MEDIA_ANALYSIS_REVIEW_REQUIRED_CODE,
                 };
                 return media_review_hold(code, error.to_string());
