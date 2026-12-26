@@ -4715,43 +4715,51 @@ pub mod quality {
 
 pub mod lists {
     /// List owner was not found.
-    pub const OWNER_NOT_FOUND: &str = "LIST_OWNER_NOT_FOUND";
+    pub const OWNER_NOT_FOUND: &str = crate::lists::refusal::ListReason::OwnerNotFound.code();
     /// List owner is disabled.
-    pub const OWNER_DISABLED: &str = "LIST_OWNER_DISABLED";
+    pub const OWNER_DISABLED: &str = crate::lists::refusal::ListReason::OwnerDisabled.code();
     /// Title was not found.
-    pub const TITLE_NOT_FOUND: &str = "LIST_TITLE_NOT_FOUND";
+    pub const TITLE_NOT_FOUND: &str = crate::lists::refusal::ListReason::TitleNotFound.code();
     /// List provider was not found.
-    pub const PROVIDER_NOT_FOUND: &str = "LIST_PROVIDER_NOT_FOUND";
+    pub const PROVIDER_NOT_FOUND: &str = crate::lists::refusal::ListReason::ProviderNotFound.code();
     /// List subscription was not found.
-    pub const SUBSCRIPTION_NOT_FOUND: &str = "LIST_SUBSCRIPTION_NOT_FOUND";
+    pub const SUBSCRIPTION_NOT_FOUND: &str =
+        crate::lists::refusal::ListReason::SubscriptionNotFound.code();
     /// List exclusion was not found.
-    pub const EXCLUSION_NOT_FOUND: &str = "LIST_EXCLUSION_NOT_FOUND";
+    pub const EXCLUSION_NOT_FOUND: &str =
+        crate::lists::refusal::ListReason::ExclusionNotFound.code();
     /// User was not found.
-    pub const USER_NOT_FOUND: &str = "LIST_USER_NOT_FOUND";
+    pub const USER_NOT_FOUND: &str = crate::lists::refusal::ListReason::UserNotFound.code();
     /// List subscription changed was not found.
-    pub const SUBSCRIPTION_CHANGED_NOT_FOUND: &str = "LIST_SUBSCRIPTION_CHANGED_NOT_FOUND";
+    pub const SUBSCRIPTION_CHANGED_NOT_FOUND: &str =
+        crate::lists::refusal::ListReason::SubscriptionChangedNotFound.code();
     /// Add and search need title management permission.
     pub const ADD_SEARCH_NEED_TITLE_MANAGEMENT_PERMISSION: &str =
-        "LIST_ADD_SEARCH_NEED_TITLE_MANAGEMENT_PERMISSION";
+        crate::lists::refusal::ListReason::AddSearchNeedTitleManagementPermission.code();
     /// Departure changes need title management permission.
     pub const DEPARTURE_CHANGES_NEED_TITLE_MANAGEMENT_PERMISSION: &str =
-        "LIST_DEPARTURE_CHANGES_NEED_TITLE_MANAGEMENT_PERMISSION";
+        crate::lists::refusal::ListReason::DepartureChangesNeedTitleManagementPermission.code();
     /// List account was not found.
-    pub const ACCOUNT_NOT_FOUND: &str = "LIST_ACCOUNT_NOT_FOUND";
+    pub const ACCOUNT_NOT_FOUND: &str = crate::lists::refusal::ListReason::AccountNotFound.code();
     /// List account link was not found.
-    pub const ACCOUNT_LINK_NOT_FOUND: &str = "LIST_ACCOUNT_LINK_NOT_FOUND";
+    pub const ACCOUNT_LINK_NOT_FOUND: &str =
+        crate::lists::refusal::ListReason::AccountLinkNotFound.code();
     /// Could not start account link.
-    pub const COULD_NOT_START_ACCOUNT_LINK: &str = "LIST_COULD_NOT_START_ACCOUNT_LINK";
+    pub const COULD_NOT_START_ACCOUNT_LINK: &str =
+        crate::lists::refusal::ListReason::CouldNotStartAccountLink.code();
     /// Account is disabled.
-    pub const ACCOUNT_DISABLED: &str = "LIST_ACCOUNT_DISABLED";
+    pub const ACCOUNT_DISABLED: &str = crate::lists::refusal::ListReason::AccountDisabled.code();
     /// Personal lists are not allowed for this member.
-    pub const PERSONAL_LISTS_NOT_ALLOWED_MEMBER: &str = "LIST_PERSONAL_LISTS_NOT_ALLOWED_MEMBER";
+    pub const PERSONAL_LISTS_NOT_ALLOWED_MEMBER: &str =
+        crate::lists::refusal::ListReason::PersonalListsNotAllowedMember.code();
     /// The list provider asked for fewer requests.
-    pub const SOURCE_RATE_LIMITED: &str = "LIST_SOURCE_RATE_LIMITED";
+    pub const SOURCE_RATE_LIMITED: &str =
+        crate::lists::refusal::ListReason::SourceRateLimited.code();
     /// The list provider could not be reached.
-    pub const SOURCE_UNAVAILABLE: &str = "LIST_SOURCE_UNAVAILABLE";
+    pub const SOURCE_UNAVAILABLE: &str =
+        crate::lists::refusal::ListReason::SourceUnavailable.code();
     /// The provider did not return a readable list.
-    pub const SOURCE_FAILED: &str = "LIST_SOURCE_FAILED";
+    pub const SOURCE_FAILED: &str = crate::lists::refusal::ListReason::SourceFailed.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         SOURCE_RATE_LIMITED,

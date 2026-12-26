@@ -651,8 +651,8 @@ async fn private_account_poll_ends_when_the_approved_link_can_never_be_recorded(
         panic!("a write that cannot succeed must end the link with its reason");
     };
     assert_eq!(
-        reason,
-        crate::error_reasons::lists::PERSONAL_LISTS_NOT_ALLOWED_MEMBER
+        crate::lists::refusal::ListReason::parse(reason),
+        Some(crate::lists::refusal::ListReason::PersonalListsNotAllowedMember)
     );
     assert!(message.contains("not allowed"), "{message}");
     set_member_list_policy(&harness, ListPolicy::Approval).await;

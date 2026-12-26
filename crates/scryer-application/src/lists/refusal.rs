@@ -1,10 +1,11 @@
 //! Stable names for the conditions a lists request is refused on.
 //!
-//! Each one travels beside the English sentence as `extensions.reason` on a
-//! `VALIDATION_ERROR`, so a client can say the same thing in its own language
-//! instead of showing or matching the sentence. A name states the condition,
-//! never the wording, and is API once released: reword a sentence freely, but
-//! do not rename or reuse its reason.
+//! Each one travels beside the English sentence as `extensions.reason`, on a
+//! `VALIDATION_ERROR` or on the not-found or unauthorized error it names, so a
+//! client can say the same thing in its own language instead of showing or
+//! matching the sentence. A name states the condition, never the wording, and
+//! is API once released: reword a sentence freely, but do not rename or reuse
+//! its reason.
 //!
 //! An account authentication failure names one too: each code in
 //! `account_transport::AUTH_FAILURE_CODES` has an `AccountAuth*` reason
@@ -153,6 +154,42 @@ crate::reason_codes! {
         ProviderAppIncomplete => "LIST_PROVIDER_APP_INCOMPLETE",
         /// The key is not a server-wide setting of the list provider.
         ProviderSettingUnknown => "LIST_PROVIDER_SETTING_UNKNOWN",
+        /// List owner was not found.
+        OwnerNotFound => "LIST_OWNER_NOT_FOUND",
+        /// List owner is disabled.
+        OwnerDisabled => "LIST_OWNER_DISABLED",
+        /// Title was not found.
+        TitleNotFound => "LIST_TITLE_NOT_FOUND",
+        /// List provider was not found.
+        ProviderNotFound => "LIST_PROVIDER_NOT_FOUND",
+        /// List subscription was not found.
+        SubscriptionNotFound => "LIST_SUBSCRIPTION_NOT_FOUND",
+        /// List exclusion was not found.
+        ExclusionNotFound => "LIST_EXCLUSION_NOT_FOUND",
+        /// User was not found.
+        UserNotFound => "LIST_USER_NOT_FOUND",
+        /// List subscription changed was not found.
+        SubscriptionChangedNotFound => "LIST_SUBSCRIPTION_CHANGED_NOT_FOUND",
+        /// Add and search need title management permission.
+        AddSearchNeedTitleManagementPermission => "LIST_ADD_SEARCH_NEED_TITLE_MANAGEMENT_PERMISSION",
+        /// Departure changes need title management permission.
+        DepartureChangesNeedTitleManagementPermission => "LIST_DEPARTURE_CHANGES_NEED_TITLE_MANAGEMENT_PERMISSION",
+        /// List account was not found.
+        AccountNotFound => "LIST_ACCOUNT_NOT_FOUND",
+        /// List account link was not found.
+        AccountLinkNotFound => "LIST_ACCOUNT_LINK_NOT_FOUND",
+        /// Could not start account link.
+        CouldNotStartAccountLink => "LIST_COULD_NOT_START_ACCOUNT_LINK",
+        /// Account is disabled.
+        AccountDisabled => "LIST_ACCOUNT_DISABLED",
+        /// Personal lists are not allowed for this member.
+        PersonalListsNotAllowedMember => "LIST_PERSONAL_LISTS_NOT_ALLOWED_MEMBER",
+        /// The list provider asked for fewer requests.
+        SourceRateLimited => "LIST_SOURCE_RATE_LIMITED",
+        /// The list provider could not be reached.
+        SourceUnavailable => "LIST_SOURCE_UNAVAILABLE",
+        /// The provider did not return a readable list.
+        SourceFailed => "LIST_SOURCE_FAILED",
     }
 }
 
