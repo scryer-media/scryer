@@ -29,5 +29,5 @@ scryer-application = { path = "../scryer-application", features = ["runtime-medi
 scryer-domain = { path = "../scryer-domain", optional = true }
 scryer-interface-core = { path = "../scryer-interface-core", optional = true }
 scryer-interface-media = { path = "../scryer-interface-media", default-features = false }
-scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "cf691e75d9e9f00fe24321ecaf09504814931c10", optional = true }
+scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "b69d9b507efed0e76b0f9cd7b804fe8a4719521f", optional = true }
 serde_json = { workspace = true }

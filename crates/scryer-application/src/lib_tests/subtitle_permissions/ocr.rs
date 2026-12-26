@@ -19,7 +19,7 @@ struct OcrFixture {
 
 /// A Matroska file with one PGS track and one empty segment in it.
 fn synthetic_pgs_matroska() -> Vec<u8> {
-    use scryer_matroska_join::synth::{SynthFile, SynthPacket, SynthTrack};
+    use scryer_transcode_link::join::synth::{SynthFile, SynthPacket, SynthTrack};
     let mut pgs = SynthTrack::subtitles(1, 10);
     pgs.codec_id = "S_HDMV/PGS".into();
     pgs.language = Some("swe".into());

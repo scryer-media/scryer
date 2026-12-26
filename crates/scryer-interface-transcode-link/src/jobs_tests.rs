@@ -1872,7 +1872,7 @@ async fn a_later_runs_copied_tracks_are_checked_against_what_it_was_served() {
     use scryer_application::transcoding::jobs::{
         AssemblyCheck, AssemblyRequest, AssemblySide, TranscodeAssembler,
     };
-    use scryer_matroska_join::synth::{SynthFile, SynthPacket, SynthTrack, packet_bytes};
+    use scryer_transcode_link::join::synth::{SynthFile, SynthPacket, SynthTrack, packet_bytes};
 
     let file = SynthFile {
         scale: 1_000_000,

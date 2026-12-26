@@ -955,7 +955,7 @@ async fn beat(send: &h2::client::SendRequest<Bytes>, seq: u64, job: JobState) {
 /// A synthetic source of `size` bytes.
 /// One encoded video segment as a worker writes it: 40 frames.
 fn synthetic_video_segment() -> Vec<u8> {
-    use scryer_matroska_join::synth::{SynthFile, SynthPacket, SynthTrack, packet_bytes};
+    use scryer_transcode_link::join::synth::{SynthFile, SynthPacket, SynthTrack, packet_bytes};
     let file = SynthFile {
         scale: 1_000_000,
         tracks: vec![SynthTrack::video(1, 0xA1)],
@@ -969,7 +969,7 @@ fn synthetic_video_segment() -> Vec<u8> {
 
 /// The run's side stream: the one Opus track the plan names.
 fn synthetic_side_stream() -> Vec<u8> {
-    use scryer_matroska_join::synth::{SynthFile, SynthPacket, SynthTrack, packet_bytes};
+    use scryer_transcode_link::join::synth::{SynthFile, SynthPacket, SynthTrack, packet_bytes};
     let file = SynthFile {
         scale: 1_000_000,
         tracks: vec![SynthTrack::opus(1, 0xB1)],
@@ -1519,7 +1519,8 @@ async fn a_worker_runs_a_job_over_the_wire_resumes_it_and_is_cancelled() {
     let digest = assembled.output_blake3.as_deref().expect("output hash");
     assert_eq!(digest.len(), 64);
     assert!(digest.bytes().all(|byte| byte.is_ascii_hexdigit()));
-    let packets = scryer_matroska_join::synth::read_packets(&joined).expect("joined matroska");
+    let packets =
+        scryer_transcode_link::join::synth::read_packets(&joined).expect("joined matroska");
     assert_eq!(
         packets.iter().filter(|packet| packet.track == 1).count(),
         40
@@ -1962,9 +1963,11 @@ async fn a_source_with_an_attachment_is_joined_with_it() {
 
     // The worker writes the video and a side piece that holds the font.
     let video = synthetic_video_segment();
-    let font = scryer_matroska_join::synth::packet_bytes(9, 0, 512);
+    let font = scryer_transcode_link::join::synth::packet_bytes(9, 0, 512);
     let side = {
-        use scryer_matroska_join::synth::{SynthFile, SynthPacket, SynthTrack, packet_bytes};
+        use scryer_transcode_link::join::synth::{
+            SynthFile, SynthPacket, SynthTrack, packet_bytes,
+        };
         let file = SynthFile {
             scale: 1_000_000,
             tracks: vec![SynthTrack::opus(1, 0xB1)],
