@@ -1,6 +1,7 @@
-//! WebP through webp-turbo: lossy encoding from borrowed RGBA pixels, and
-//! decoding into a buffer the caller owns.
+//! WebP through webp-turbo: lossy encoding from borrowed or owned RGBA
+//! pixels, and decoding into a buffer the caller owns.
 
+use std::borrow::Cow;
 use std::error::Error;
 
 use webp_turbo::{
@@ -29,17 +30,20 @@ pub enum WebpChroma {
 
 /// Encode `rgba` (straight alpha, `width * 4` bytes a row) as lossy WebP at
 /// `quality` (0 to 100) with `chroma`, with `exif` attached when given. A
-/// fully opaque image is written without an alpha channel. The pixels are
-/// borrowed; the encoder keeps only its own half-resolution-chroma planes
-/// while it encodes.
-pub fn encode_webp_lossy(
-    rgba: &[u8],
+/// fully opaque image is written without an alpha channel. The pixels
+/// may be borrowed or owned: the encoder converts them to its own
+/// half-resolution-chroma planes first, and an owned buffer is freed then,
+/// before the encode takes most of its memory. The file is the same either
+/// way.
+pub fn encode_webp_lossy<'a>(
+    rgba: impl Into<Cow<'a, [u8]>>,
     width: u32,
     height: u32,
     quality: f32,
     chroma: WebpChroma,
     exif: Option<&[u8]>,
 ) -> ImageResult<Vec<u8>> {
+    let rgba = rgba.into();
     if !(1..=MAX_DIMENSION).contains(&width) || !(1..=MAX_DIMENSION).contains(&height) {
         return Err(encode_failed(format!(
             "{width}x{height} is not a WebP size"

@@ -566,6 +566,21 @@ fn lossy_webp_round_trips_and_image_reads_it() {
     assert!(bytes.len() < source.as_raw().len() / 10, "{}", bytes.len());
 }
 
+/// A buffer the encoder is given makes the file a borrowed one makes, with
+/// and without alpha.
+#[test]
+fn owned_and_borrowed_pixels_make_the_same_webp() {
+    for alpha in [255u8, 128] {
+        let source = gradient(50, 75, |_, _| alpha);
+        for chroma in [WebpChroma::Standard, WebpChroma::Sharp] {
+            let borrowed = encode_webp_lossy(source.as_raw(), 50, 75, 90.0, chroma, None).unwrap();
+            let owned =
+                encode_webp_lossy(source.as_raw().clone(), 50, 75, 90.0, chroma, None).unwrap();
+            assert!(owned == borrowed, "alpha {alpha}, {chroma:?}");
+        }
+    }
+}
+
 /// A little-endian TIFF block whose only tag is the image description.
 fn description_exif(text: &[u8]) -> Vec<u8> {
     let mut text = text.to_vec();
