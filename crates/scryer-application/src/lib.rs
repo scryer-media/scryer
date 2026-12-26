@@ -958,6 +958,7 @@ pub use types::PasskeyEnrollmentCounts;
 #[cfg(test)]
 pub(crate) use types::ReleaseCandidateTokenClaims;
 pub use types::{
+    MediaFileIdentity,
     AcquisitionScopeCompleteTransition, AcquisitionScopeGrabTransition,
     AcquisitionScopePauseTransition, AcquisitionScopeState, AcquisitionScopeStatus,
     AddTitleAndQueueDownloadOutcome, AddTitleHydrationState, AddTitleOutcome,

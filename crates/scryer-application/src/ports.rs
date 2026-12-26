@@ -11592,6 +11592,20 @@ pub trait MediaFileRepository: Send + Sync {
         Ok(files)
     }
 
+    /// Read the identity fields without materializing media analysis when the
+    /// caller only needs file IDs and paths.
+    async fn list_media_file_identities_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<crate::MediaFileIdentity>> {
+        Ok(self
+            .list_media_files_for_titles(title_ids)
+            .await?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
     async fn list_live_media_files_for_episode_ids(
         &self,
         title_id: &str,

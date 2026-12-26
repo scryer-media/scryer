@@ -41,6 +41,48 @@ fn input(name: &str) -> InsertMediaFileInput {
 }
 
 #[tokio::test]
+async fn file_identities_match_full_reads() {
+    let (_services, store) = services().await;
+    for name in ["first", "second"] {
+        store.insert_media_file(&input(name)).await.expect("insert");
+    }
+    let ids = vec![MOVIE.to_string(), "missing-title".to_string()];
+    let full = store
+        .list_media_files_for_titles(&ids)
+        .await
+        .expect("full read");
+    let identities = store
+        .list_media_file_identities_for_titles(&ids)
+        .await
+        .expect("identity read");
+    let fields = |file: scryer_application::MediaFileIdentity| {
+        (
+            file.id,
+            file.title_id,
+            file.episode_id,
+            file.file_path,
+            file.created_at,
+        )
+    };
+    let mut identities = identities.into_iter().map(fields).collect::<Vec<_>>();
+    let mut full = full
+        .into_iter()
+        .map(|file| fields(file.into()))
+        .collect::<Vec<_>>();
+    // Rows with the same creation time have no specified relative order.
+    identities.sort_by(|a, b| a.0.cmp(&b.0));
+    full.sort_by(|a, b| a.0.cmp(&b.0));
+    assert_eq!(identities, full);
+    assert!(
+        store
+            .list_media_file_identities_for_titles(&[])
+            .await
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[tokio::test]
 async fn a_claimed_row_is_written_with_its_source() {
     let (_services, store) = services().await;
     let original_id = store

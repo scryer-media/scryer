@@ -16,7 +16,7 @@
 //! result means "absent or not visible" — exactly the `None`/empty semantics
 //! the nullable relationship fields already have.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -25,9 +25,9 @@ use async_graphql::runtime::{TokioSpawner, TokioTimer};
 use scryer_application::{
     AcquisitionScopeState, AppUseCase, CollectionEpisodeProgressSummary,
     CollectionMediaSizeSummary, EpisodeMediaAvailability, EpisodeMediaSizeSummary,
-    LibraryAudioLanguageDefaults, PrimaryCollectionSummary, RequestQualityProfileSettings,
-    TitleEpisodeProgressSummary, TitleMediaFile, TitleMediaSizeSummary, TitleMovieMediaSummary,
-    TitleQualitySummary, TitleRatingSummary,
+    LibraryAudioLanguageDefaults, MediaFileIdentity, PrimaryCollectionSummary,
+    RequestQualityProfileSettings, TitleEpisodeProgressSummary, TitleMediaFile,
+    TitleMediaSizeSummary, TitleMovieMediaSummary, TitleQualitySummary, TitleRatingSummary,
 };
 use scryer_domain::{Collection, Episode, Library, SeriesMovieLink, Title, User};
 
@@ -222,15 +222,78 @@ loader!(EpisodeLoader, String, Episode, |ctx, keys| {
     Ok(by_id(episodes, |e| e.id.clone()))
 });
 
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct MediaFileSelection {
+    pub title_id: String,
+    pub identity_only: bool,
+}
+
+#[derive(Clone)]
+pub enum MediaFileProjection {
+    Identity(Vec<MediaFileIdentity>),
+    Full(Vec<TitleMediaFile>),
+}
+
+// Aliases can request both projections for the same title. Read the full
+// record once in that case and derive the identity from it.
 loader!(
-    MediaFilesForTitleLoader,
-    String,
-    Vec<TitleMediaFile>,
+    MediaFileProjectionLoader,
+    MediaFileSelection,
+    MediaFileProjection,
     |ctx, keys| {
-        ctx.app
-            .list_media_files_for_titles(&ctx.actor, keys)
-            .await
-            .map_err(to_gql_error)
+        let full_ids = keys
+            .iter()
+            .filter(|key| !key.identity_only)
+            .map(|key| key.title_id.clone())
+            .collect::<HashSet<_>>();
+        let identity_ids = keys
+            .iter()
+            .filter(|key| key.identity_only && !full_ids.contains(&key.title_id))
+            .map(|key| key.title_id.clone())
+            .collect::<Vec<_>>();
+        let full_ids_vec = full_ids.iter().cloned().collect::<Vec<_>>();
+        let mut full = if full_ids_vec.is_empty() {
+            HashMap::new()
+        } else {
+            ctx.app
+                .list_media_files_for_titles(&ctx.actor, &full_ids_vec)
+                .await
+                .map_err(to_gql_error)?
+        };
+        let mut identities = if identity_ids.is_empty() {
+            HashMap::new()
+        } else {
+            ctx.app
+                .list_media_file_identities_for_titles(&ctx.actor, &identity_ids)
+                .await
+                .map_err(to_gql_error)?
+        };
+        let mut result = HashMap::new();
+        for key in keys.iter().filter(|key| key.identity_only) {
+            let files = if full_ids.contains(&key.title_id) {
+                full.get(&key.title_id)
+                    .into_iter()
+                    .flatten()
+                    .map(|file| MediaFileIdentity {
+                        id: file.id.clone(),
+                        title_id: file.title_id.clone(),
+                        episode_id: file.episode_id.clone(),
+                        file_path: file.file_path.clone(),
+                        created_at: file.created_at.clone(),
+                    })
+                    .collect()
+            } else {
+                identities.remove(&key.title_id).unwrap_or_default()
+            };
+            result.insert(key.clone(), MediaFileProjection::Identity(files));
+        }
+        for key in keys.iter().filter(|key| !key.identity_only) {
+            result.insert(
+                key.clone(),
+                MediaFileProjection::Full(full.remove(&key.title_id).unwrap_or_default()),
+            );
+        }
+        Ok(result)
     }
 );
 
@@ -710,7 +773,7 @@ pub struct RequestLoaders {
     pub library_full_hash_backfill: DataLoader<LibraryFullHashBackfillLoader>,
     pub collection: DataLoader<CollectionLoader>,
     pub episode: DataLoader<EpisodeLoader>,
-    pub media_files_for_title: DataLoader<MediaFilesForTitleLoader>,
+    pub media_file_projection: DataLoader<MediaFileProjectionLoader>,
     pub collections_for_title: DataLoader<CollectionsForTitleLoader>,
     pub episodes_for_collection: DataLoader<EpisodesForCollectionLoader>,
     pub required_audio_override: DataLoader<RequiredAudioOverrideLoader>,
@@ -771,7 +834,7 @@ impl RequestLoaders {
             library_full_hash_backfill: dl!(LibraryFullHashBackfillLoader),
             collection: dl!(CollectionLoader),
             episode: dl!(EpisodeLoader),
-            media_files_for_title: dl!(MediaFilesForTitleLoader),
+            media_file_projection: dl!(MediaFileProjectionLoader),
             collections_for_title: dl!(CollectionsForTitleLoader),
             episodes_for_collection: dl!(EpisodesForCollectionLoader),
             required_audio_override: dl!(RequiredAudioOverrideLoader),

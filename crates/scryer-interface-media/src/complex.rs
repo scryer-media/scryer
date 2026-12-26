@@ -1,7 +1,9 @@
 use async_graphql::{ComplexObject, Context, ID, Result as GqlResult};
 use scryer_application::{AcquisitionScopeStatesQuery, ReleaseDecisionsQuery};
 use scryer_interface_core::{
-    actor_from_ctx, app_from_ctx, loaders::loaders_from_ctx, to_gql_error,
+    actor_from_ctx, app_from_ctx,
+    loaders::{MediaFileProjection, MediaFileSelection, loaders_from_ctx},
+    to_gql_error,
 };
 
 use crate::mappers::{
@@ -15,6 +17,31 @@ use crate::mappers::{
 use crate::types::*;
 
 const RELATION_PAGE_MAX_LIMIT: i32 = 300;
+
+// Keep this an allowlist. New fields may depend on analysis or its fallbacks.
+fn identity_fields_only(ctx: &Context<'_>) -> bool {
+    let fields = ctx.look_ahead().selection_fields();
+    !fields.is_empty()
+        && fields.iter().all(|field| {
+            field.selection_set().all(|child| {
+                matches!(
+                    child.name(),
+                    "id" | "titleId" | "episodeId" | "filePath" | "createdAt" | "__typename"
+                )
+            })
+        })
+}
+
+fn from_media_file_identity(file: scryer_application::MediaFileIdentity) -> TitleMediaFilePayload {
+    from_title_media_file(scryer_application::TitleMediaFile {
+        id: file.id,
+        title_id: file.title_id,
+        episode_id: file.episode_id,
+        file_path: file.file_path,
+        created_at: file.created_at,
+        ..Default::default()
+    })
+}
 
 /// A title's quality profiles from the request's shared load, or null when the
 /// title is not visible to the caller.
@@ -1303,13 +1330,34 @@ impl TitlePayload {
 
     /// Media files for this title that are visible to the caller, or an empty list when none are available.
     async fn media_files(&self, ctx: &Context<'_>) -> GqlResult<Vec<TitleMediaFilePayload>> {
+        let identity_only = identity_fields_only(ctx);
         if let Some(loaders) = loaders_from_ctx(ctx) {
-            let files = loaders
-                .media_files_for_title
-                .load_one(self.id.to_string())
-                .await?
+            let selection = MediaFileSelection {
+                title_id: self.id.to_string(),
+                identity_only,
+            };
+            return Ok(
+                match loaders.media_file_projection.load_one(selection).await? {
+                    Some(MediaFileProjection::Identity(files)) => {
+                        files.into_iter().map(from_media_file_identity).collect()
+                    }
+                    Some(MediaFileProjection::Full(files)) => {
+                        files.into_iter().map(from_title_media_file).collect()
+                    }
+                    None => Vec::new(),
+                },
+            );
+        }
+        if identity_only {
+            let app = app_from_ctx(ctx)?;
+            let actor = actor_from_ctx(ctx)?;
+            let files = app
+                .list_media_file_identities_for_titles(&actor, &[self.id.to_string()])
+                .await
+                .map_err(to_gql_error)?
+                .remove(self.id.as_str())
                 .unwrap_or_default();
-            return Ok(files.into_iter().map(from_title_media_file).collect());
+            return Ok(files.into_iter().map(from_media_file_identity).collect());
         }
         Box::pin(async move {
             let app = app_from_ctx(ctx)?;
