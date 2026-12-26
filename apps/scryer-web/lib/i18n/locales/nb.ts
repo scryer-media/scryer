@@ -17737,6 +17737,9 @@ const nb: LocaleDictionary = {
   "optical.menu.selectsTitle": "Velger {{title}}",
   "optical.menu.selectsTitleChapter":
     "Velger {{title}} fra kapittel {{chapter}}",
+  "optical.menu.audioTrack": "lydspor {{number}}",
+  "optical.menu.subtitleTrack": "undertekstspor {{number}}",
+  "optical.menu.angle": "vinkel {{number}}",
   "optical.menu.playAll":
     "Spiller av {{count}} titler etter hverandre og velger ingenting",
   "optical.menu.playAllAs": "Spiller av alt som {{title}} og velger ingenting",

@@ -18119,6 +18119,9 @@ const el: LocaleDictionary = {
   "optical.menu.selectsTitle": "Επιλέγει {{title}}",
   "optical.menu.selectsTitleChapter":
     "Επιλέγει {{title}} από το κεφάλαιο {{chapter}}",
+  "optical.menu.audioTrack": "κομμάτι ήχου {{number}}",
+  "optical.menu.subtitleTrack": "κομμάτι υποτίτλων {{number}}",
+  "optical.menu.angle": "γωνία {{number}}",
   "optical.menu.playAll":
     "Αναπαράγει {{count}} τίτλους τον έναν μετά τον άλλο και δεν επιλέγει τίποτα",
   "optical.menu.playAllAs":

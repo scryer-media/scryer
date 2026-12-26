@@ -17682,6 +17682,9 @@ const fi: LocaleDictionary = {
   "optical.menu.selectsTitle": "Valitsee nimikkeen {{title}}",
   "optical.menu.selectsTitleChapter":
     "Valitsee nimikkeen {{title}} luvusta {{chapter}}",
+  "optical.menu.audioTrack": "ääniraita {{number}}",
+  "optical.menu.subtitleTrack": "tekstitysraita {{number}}",
+  "optical.menu.angle": "kuvakulma {{number}}",
   "optical.menu.playAll":
     "Toistaa {{count}} nimikettä peräkkäin eikä valitse mitään",
   "optical.menu.playAllAs":

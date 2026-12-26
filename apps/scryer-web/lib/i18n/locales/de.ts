@@ -17967,6 +17967,9 @@ const de: LocaleDictionary = {
     "Wähle eine Schaltfläche, um den Titel auszuwählen, den sie abspielt. Schaltflächen, die nichts auswählen, werden angezeigt, tun aber nichts.",
   "optical.menu.selectsTitle": "Wählt {{title}}",
   "optical.menu.selectsTitleChapter": "Wählt {{title}} ab Kapitel {{chapter}}",
+  "optical.menu.audioTrack": "Audiospur {{number}}",
+  "optical.menu.subtitleTrack": "Untertitelspur {{number}}",
+  "optical.menu.angle": "Blickwinkel {{number}}",
   "optical.menu.playAll":
     "Spielt {{count}} Titel nacheinander ab und wählt nichts",
   "optical.menu.playAllAs": "Spielt alles als {{title}} ab und wählt nichts",

@@ -415,12 +415,50 @@ pub(crate) mod receiving {
         )
         .into_iter()
         .filter_map(|(at, run, resolved)| {
-            Some(OpticalMenuTarget {
-                by_running: targets.get(at)?.by_running,
+            let from = targets.get(at..)?;
+            let in_turn = (0_u16..)
+                .zip(from)
+                .take_while(|(place, target)| target.sequence == Some(*place))
+                .count();
+            // A target that is in no run is one by itself.
+            let selection = Selection::of(from.get(..in_turn.max(1))?);
+            Some(selection.on(OpticalMenuTarget {
+                by_running: from.first()?.by_running,
                 ..reading::target_of(named.get(at)?, run, resolved)
-            })
+            }))
         })
         .collect()
+    }
+
+    /// The streams and the angle a button newly selects on the way to what it
+    /// plays.
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+    struct Selection {
+        audio: Option<u16>,
+        subtitle: Option<u16>,
+        angle: Option<u16>,
+    }
+
+    impl Selection {
+        /// What is selected once all of `plays` played in turn: a later one
+        /// that selects nothing leaves what was selected before.
+        fn of(plays: &[DrawnTarget]) -> Self {
+            plays.iter().fold(Self::default(), |before, play| Self {
+                audio: play.audio.or(before.audio),
+                subtitle: play.subtitle.or(before.subtitle),
+                angle: play.angle.or(before.angle),
+            })
+        }
+
+        /// `target` with this selected on the way to it.
+        fn on(self, target: OpticalMenuTarget) -> OpticalMenuTarget {
+            OpticalMenuTarget {
+                audio: self.audio,
+                subtitle: self.subtitle,
+                angle: self.angle,
+                ..target
+            }
+        }
     }
 
     /// `target` as the resolver takes it; `None` for a kind this build does
@@ -459,6 +497,7 @@ pub(crate) mod receiving {
             title_set: None,
             audio: None,
             subtitle: None,
+            angle: None,
             computed: false,
             by_running: false,
             run: Vec::new(),
@@ -654,15 +693,7 @@ pub(crate) mod receiving {
         came: &MenuPages,
         disc: &MenuDisc<'_>,
     ) -> OpticalMenuPage {
-        // How many items play each playlist and nothing else.
-        let mut alone: HashMap<u32, usize> = HashMap::new();
-        for playlist in page
-            .buttons
-            .iter()
-            .filter_map(|item| only_playlist(&run_of(item)))
-        {
-            *alone.entry(playlist).or_default() += 1;
-        }
+        let alone = Alone::of(page);
         let mut buttons: Vec<OpticalMenuButton> = (0_u32..)
             .zip(page.buttons.iter().filter(|item| item.area.is_some()))
             .map(|(at, item)| OpticalMenuButton {
@@ -747,13 +778,51 @@ pub(crate) mod receiving {
             .then_some(first)
     }
 
+    /// How many items of a page play each playlist and nothing else.
+    #[derive(Default)]
+    struct Alone {
+        playlists: HashMap<u32, usize>,
+        /// With the same streams and angle selected: one playlist with others
+        /// is another choice.
+        choices: HashMap<(u32, Selection), usize>,
+    }
+
+    impl Alone {
+        fn of(page: &DrawnPage) -> Self {
+            let mut alone = Self::default();
+            for item in &page.buttons {
+                let run = run_of(item);
+                if let Some(playlist) = only_playlist(&run) {
+                    *alone.playlists.entry(playlist).or_default() += 1;
+                    let choice = (playlist, Selection::of(&run));
+                    *alone.choices.entry(choice).or_default() += 1;
+                }
+            }
+            alone
+        }
+
+        /// Whether another item of the page is the same choice as `item`,
+        /// whose plays are `run`. The worker's word for it goes by the
+        /// playlist alone, so it counts only where the page shows no other
+        /// item of that playlist to compare with.
+        fn repeats(&self, item: &DrawnButton, run: &[DrawnTarget]) -> bool {
+            let Some(playlist) = only_playlist(run) else {
+                return item.playlist_repeated;
+            };
+            let is_shared = |count: Option<&usize>| count.is_some_and(|count| *count > 1);
+            is_shared(self.choices.get(&(playlist, Selection::of(run))))
+                || (item.playlist_repeated && !is_shared(self.playlists.get(&playlist)))
+        }
+    }
+
     /// What a click on `item` of the page `page` of a Java menu assigns or
     /// opens. In order:
     ///
     /// - An item that leads to another page opens it, whatever plays on the
     ///   way, and assigns nothing.
-    /// - An item whose playlist another item of the page plays alone too
-    ///   assigns nothing: the page does not say which of them is the title.
+    /// - An item whose playlist another item of the page plays alone too, with
+    ///   the same streams and angle selected, assigns nothing: the page does
+    ///   not say which of them is the title.
     /// - One play is resolved as any menu's button that plays a playlist, and
     ///   several as any menu's run: refused whole when the disc does not list
     ///   one of them.
@@ -763,7 +832,7 @@ pub(crate) mod receiving {
     fn java_targets(
         item: &DrawnButton,
         page: u32,
-        alone: &HashMap<u32, usize>,
+        alone: &Alone,
         disc: &MenuDisc<'_>,
     ) -> Vec<OpticalMenuTarget> {
         if let Some(to) = item.page.map(u32::from).filter(|to| *to != page) {
@@ -776,10 +845,8 @@ pub(crate) mod receiving {
         {
             return vec![unknown_target()];
         }
-        let repeated = item.playlist_repeated
-            || only_playlist(&run)
-                .and_then(|playlist| alone.get(&playlist))
-                .is_some_and(|items| *items > 1);
+        let repeated = alone.repeats(item, &run);
+        let selection = Selection::of(&run);
         let in_turn = run.len() > 1;
         let targets: Vec<MenuTarget> = run
             .iter()
@@ -814,7 +881,7 @@ pub(crate) mod receiving {
                 } else {
                     resolved
                 };
-                Some(reading::target_of(targets.get(at)?, playlists, resolved))
+                Some(selection.on(reading::target_of(targets.get(at)?, playlists, resolved)))
             })
             .collect()
     }

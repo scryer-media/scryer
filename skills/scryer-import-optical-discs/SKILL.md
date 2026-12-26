@@ -222,6 +222,11 @@ which Scryer decides when the read starts (`discPlace` on
      `UNRESOLVED` assigns nothing: the menu does not settle which title it is.
      `byRunning` is true when the worker found the target by running the
      disc's commands; such a target is as good as any other.
+     A target's `audio`, `subtitle` and `angle` are the numbers of the
+     streams and the angle the button newly selects. Null means it selects
+     none, not that there is none. Buttons that play one title with different
+     numbers are different choices. `subtitle` does not say that subtitles
+     are shown.
      On a DVD `dependsOn` says why: what the button does hangs on the title
      that was playing (`RESUME`), on what was chosen or played before
      (`BEFORE`), on chance (`RANDOM`), on a timer (`TIMER`), on the button

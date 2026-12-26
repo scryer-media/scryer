@@ -17751,6 +17751,9 @@ const uk: LocaleDictionary = {
     "Виберіть кнопку, щоб вибрати тайтл, який вона відтворює. Кнопки, які нічого не вибирають, показано, але вони нічого не роблять.",
   "optical.menu.selectsTitle": "Вибирає {{title}}",
   "optical.menu.selectsTitleChapter": "Вибирає {{title}} з розділу {{chapter}}",
+  "optical.menu.audioTrack": "звукова доріжка {{number}}",
+  "optical.menu.subtitleTrack": "доріжка субтитрів {{number}}",
+  "optical.menu.angle": "ракурс {{number}}",
   "optical.menu.playAll":
     "Відтворює тайтли по черзі ({{count}}) і нічого не вибирає",
   "optical.menu.playAllAs": "Відтворює все як {{title}} і нічого не вибирає",

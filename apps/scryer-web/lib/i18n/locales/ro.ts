@@ -18062,6 +18062,9 @@ const ro: LocaleDictionary = {
   "optical.menu.selectsTitle": "Selectează {{title}}",
   "optical.menu.selectsTitleChapter":
     "Selectează {{title}} de la capitolul {{chapter}}",
+  "optical.menu.audioTrack": "pistă audio {{number}}",
+  "optical.menu.subtitleTrack": "pistă de subtitrare {{number}}",
+  "optical.menu.angle": "unghi {{number}}",
   "optical.menu.playAll":
     "Redă {{count}} titluri pe rând și nu selectează nimic",
   "optical.menu.playAllAs": "Redă tot ca {{title}} și nu selectează nimic",

@@ -17760,6 +17760,9 @@ const hu: LocaleDictionary = {
   "optical.menu.selectsTitle": "Kiválasztja: {{title}}",
   "optical.menu.selectsTitleChapter":
     "Kiválasztja: {{title}}, a(z) {{chapter}}. fejezettől",
+  "optical.menu.audioTrack": "hangsáv {{number}}",
+  "optical.menu.subtitleTrack": "feliratsáv {{number}}",
+  "optical.menu.angle": "kameraállás {{number}}",
   "optical.menu.playAll":
     "{{count}} címet játszik le egymás után, és semmit sem választ ki",
   "optical.menu.playAllAs":

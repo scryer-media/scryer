@@ -17889,6 +17889,9 @@ const ru: LocaleDictionary = {
     "Выберите кнопку, чтобы выбрать воспроизводимый ею тайтл. Кнопки, которые ничего не выбирают, показаны, но ничего не делают.",
   "optical.menu.selectsTitle": "Выбирает {{title}}",
   "optical.menu.selectsTitleChapter": "Выбирает {{title}} с главы {{chapter}}",
+  "optical.menu.audioTrack": "звуковая дорожка {{number}}",
+  "optical.menu.subtitleTrack": "дорожка субтитров {{number}}",
+  "optical.menu.angle": "ракурс {{number}}",
   "optical.menu.playAll":
     "Воспроизводит тайтлы по очереди ({{count}}) и ничего не выбирает",
   "optical.menu.playAllAs":

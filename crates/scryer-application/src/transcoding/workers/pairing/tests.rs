@@ -29,7 +29,7 @@ fn request(key: u8) -> (PairingRequest, PairingBytes) {
         platform: PairingPlatform::Windows,
         version: "1.2.3".to_string(),
         worker_key,
-        commitment: PairingBytes(*commitment(worker_key, nonce).as_bytes()),
+        commitment: PairingBytes(commitment(&worker_key.0, &nonce.0)),
         address: Some("192.0.2.4".parse().expect("ip")),
         reached_by: None,
     };
@@ -62,7 +62,7 @@ fn reason<T>(result: AppResult<T>) -> Option<PairingReason> {
 fn the_code_and_the_commitment_match_the_fixed_vectors() {
     // Computed with `b3sum --derive-key`, not with this code; the desktop app
     // is tested against the same ones.
-    for (worker_key, core_key, worker_nonce, core_nonce, committed, code) in [
+    for (worker_key, core_key, worker_nonce, core_nonce, committed, shown) in [
         (
             "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
             "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
@@ -81,19 +81,17 @@ fn the_code_and_the_commitment_match_the_fixed_vectors() {
         ),
     ] {
         assert_eq!(
-            commitment(hex(worker_key), hex(worker_nonce))
-                .to_hex()
-                .as_str(),
+            PairingBytes(commitment(&hex(worker_key).0, &hex(worker_nonce).0)).to_hex(),
             committed
         );
         assert_eq!(
-            pairing_code(
-                hex(worker_key),
-                hex(core_key),
-                hex(worker_nonce),
-                hex(core_nonce)
-            ),
-            code
+            digits(code(
+                &hex(worker_key).0,
+                &hex(core_key).0,
+                &hex(worker_nonce).0,
+                &hex(core_nonce).0
+            )),
+            shown
         );
     }
 }
@@ -354,7 +352,12 @@ async fn an_approved_worker_enrols_with_the_key_that_paired_and_no_other() {
     assert_eq!(listed[0].address, Some("192.0.2.4".parse().expect("ip")));
     assert_eq!(
         listed[0].code,
-        pairing_code(bytes(1), CORE_KEY, request(1).1, started.core_nonce)
+        digits(code(
+            &bytes(1).0,
+            &CORE_KEY.0,
+            &request(1).1.0,
+            &started.core_nonce.0
+        ))
     );
 
     let worker = app

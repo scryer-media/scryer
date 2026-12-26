@@ -17510,6 +17510,9 @@ const cs: LocaleDictionary = {
   "optical.menu.selectsTitle": "Vybere {{title}}",
   "optical.menu.selectsTitleChapter":
     "Vybere {{title}} od kapitoly {{chapter}}",
+  "optical.menu.audioTrack": "zvuková stopa {{number}}",
+  "optical.menu.subtitleTrack": "stopa titulků {{number}}",
+  "optical.menu.angle": "úhel {{number}}",
   "optical.menu.playAll": "Přehraje postupně {{count}} titulů a nic nevybere",
   "optical.menu.playAllAs": "Přehraje vše jako {{title}} a nic nevybere",
   "optical.menu.titleNotOffered":

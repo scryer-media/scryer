@@ -18098,6 +18098,9 @@ const fr: LocaleDictionary = {
   "optical.menu.selectsTitle": "Sélectionne {{title}}",
   "optical.menu.selectsTitleChapter":
     "Sélectionne {{title}} à partir du chapitre {{chapter}}",
+  "optical.menu.audioTrack": "piste audio {{number}}",
+  "optical.menu.subtitleTrack": "piste de sous-titres {{number}}",
+  "optical.menu.angle": "angle {{number}}",
   "optical.menu.playAll":
     "Lit {{count}} titres à la suite et ne sélectionne rien",
   "optical.menu.playAllAs":

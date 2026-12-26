@@ -26,6 +26,8 @@ use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use chrono::{DateTime, Utc};
 use scryer_oauth::Secret;
+pub use scryer_transcode_link::pairing::PAIRING_PROTOCOL;
+use scryer_transcode_link::pairing::{Code, code, commitment};
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 use tracing::info;
@@ -34,8 +36,6 @@ use super::listener::LinkHost;
 use super::{MAX_NAME_CHARS, TranscodeWorkerView};
 use crate::{AppError, AppResult, AppUseCase, User};
 
-/// The version of the pairing exchange this build speaks.
-pub const PAIRING_PROTOCOL: u32 = 1;
 /// The most pairings held at once.
 pub const MAX_PAIRINGS: usize = 8;
 /// How long a pairing waits for an administrator.
@@ -49,9 +49,6 @@ pub const MAX_VERSION_CHARS: usize = 32;
 /// not lose an approval made in the last moments.
 const DECISION_GRACE: Duration = Duration::from_secs(30);
 
-const COMMITMENT_CONTEXT: &str = "scryer transcode pairing v1 commitment";
-const CODE_CONTEXT: &str = "scryer transcode pairing v1 code";
-const CODE_MODULUS: u64 = 1_000_000;
 /// What the configuration events of an approval and a denial name.
 const AUDIT_RESOURCE: &str = "transcode_worker_pairing";
 
@@ -184,32 +181,12 @@ fn random_token() -> AppResult<String> {
     random_bytes().map(|bytes| URL_SAFE_NO_PAD.encode(bytes))
 }
 
-/// What a worker commits to before it sees Scryer's nonce.
-fn commitment(worker_key: PairingBytes, worker_nonce: PairingBytes) -> blake3::Hash {
-    let mut hasher = blake3::Hasher::new_derive_key(COMMITMENT_CONTEXT);
-    hasher.update(&worker_key.0);
-    hasher.update(&worker_nonce.0);
-    hasher.finalize()
-}
-
-/// The six digits both sides show. Every input is 32 bytes, so no two sets of
-/// inputs run together into the same text.
-fn pairing_code(
-    worker_key: PairingBytes,
-    core_key: PairingBytes,
-    worker_nonce: PairingBytes,
-    core_nonce: PairingBytes,
-) -> String {
-    let mut hasher = blake3::Hasher::new_derive_key(CODE_CONTEXT);
-    for part in [worker_key, core_key, worker_nonce, core_nonce] {
-        hasher.update(&part.0);
-    }
-    let digest = hasher.finalize();
-    let mut head = [0u8; 8];
-    for (to, from) in head.iter_mut().zip(digest.as_bytes()) {
-        *to = *from;
-    }
-    format!("{:06}", u64::from_be_bytes(head) % CODE_MODULUS)
+/// The six digits of `code`, without the space it is shown with.
+fn digits(code: Code) -> String {
+    code.to_string()
+        .chars()
+        .filter(char::is_ascii_digit)
+        .collect()
 }
 
 /// A worker's request to pair, as it arrived, already decoded.
@@ -272,11 +249,11 @@ enum Stage {
     Committed,
     /// Both sides show the code.
     Waiting {
-        code: String,
+        code: Code,
     },
     /// An administrator's decision is being carried out.
     Deciding {
-        code: String,
+        code: Code,
     },
     Approved {
         enrolment: Secret,
@@ -417,7 +394,8 @@ impl Pairings {
         }
         let request = &pairing.request;
         // `blake3::Hash` compares in constant time.
-        if commitment(request.worker_key, worker_nonce) != request.commitment.0 {
+        let shown = blake3::Hash::from_bytes(commitment(&request.worker_key.0, &worker_nonce.0));
+        if shown != request.commitment.0 {
             held.remove(at);
             drop(held);
             self.note_changed();
@@ -425,11 +403,11 @@ impl Pairings {
         }
         match pairing.stage {
             Stage::Committed => {
-                let code = pairing_code(
-                    request.worker_key,
-                    pairing.core_key,
-                    worker_nonce,
-                    pairing.core_nonce,
+                let code = code(
+                    &request.worker_key.0,
+                    &pairing.core_key.0,
+                    &worker_nonce.0,
+                    &pairing.core_nonce.0,
                 );
                 pairing.stage = Stage::Waiting { code };
                 drop(held);
@@ -479,7 +457,7 @@ impl Pairings {
             .iter()
             .filter(|pairing| !pairing.expired(now))
             .filter_map(|pairing| {
-                let (Stage::Waiting { code } | Stage::Deciding { code }) = &pairing.stage else {
+                let (Stage::Waiting { code } | Stage::Deciding { code }) = pairing.stage else {
                     return None;
                 };
                 let request = &pairing.request;
@@ -489,7 +467,7 @@ impl Pairings {
                     platform: request.platform,
                     version: request.version.clone(),
                     address: request.address,
-                    code: code.clone(),
+                    code: digits(code),
                     expires_at: pairing.expires_at,
                 })
             })
@@ -504,10 +482,10 @@ impl Pairings {
             .iter_mut()
             .find(|pairing| pairing.id == id && !pairing.expired(now))
             .ok_or_else(|| PairingReason::NotFound.refusal())?;
-        let Stage::Waiting { code } = &pairing.stage else {
+        let Stage::Waiting { code } = pairing.stage else {
             return Err(PairingReason::NotFound.refusal());
         };
-        pairing.stage = Stage::Deciding { code: code.clone() };
+        pairing.stage = Stage::Deciding { code };
         Ok(Decision {
             pairings: self,
             id: pairing.id.clone(),
@@ -524,8 +502,8 @@ impl Pairings {
         let Some(pairing) = held.iter_mut().find(|pairing| pairing.id == id) else {
             return;
         };
-        if let Stage::Deciding { code } = &pairing.stage {
-            pairing.stage = Stage::Waiting { code: code.clone() };
+        if let Stage::Deciding { code } = pairing.stage {
+            pairing.stage = Stage::Waiting { code };
             drop(held);
             self.note_changed();
         }

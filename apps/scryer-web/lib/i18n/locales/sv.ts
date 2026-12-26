@@ -17758,6 +17758,9 @@ const sv: LocaleDictionary = {
   "optical.menu.selectsTitle": "Väljer {{title}}",
   "optical.menu.selectsTitleChapter":
     "Väljer {{title}} från kapitel {{chapter}}",
+  "optical.menu.audioTrack": "ljudspår {{number}}",
+  "optical.menu.subtitleTrack": "undertextspår {{number}}",
+  "optical.menu.angle": "vinkel {{number}}",
   "optical.menu.playAll":
     "Spelar upp {{count}} titlar i följd och väljer ingenting",
   "optical.menu.playAllAs":

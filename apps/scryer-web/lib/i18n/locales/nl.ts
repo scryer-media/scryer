@@ -17807,6 +17807,9 @@ const nl: LocaleDictionary = {
   "optical.menu.selectsTitle": "Selecteert {{title}}",
   "optical.menu.selectsTitleChapter":
     "Selecteert {{title}} vanaf hoofdstuk {{chapter}}",
+  "optical.menu.audioTrack": "audiospoor {{number}}",
+  "optical.menu.subtitleTrack": "ondertitelspoor {{number}}",
+  "optical.menu.angle": "camerahoek {{number}}",
   "optical.menu.playAll":
     "Speelt {{count}} titels achter elkaar af en selecteert niets",
   "optical.menu.playAllAs": "Speelt alles af als {{title}} en selecteert niets",

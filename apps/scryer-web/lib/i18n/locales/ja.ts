@@ -17727,6 +17727,9 @@ const ja: LocaleDictionary = {
   "optical.menu.selectsTitle": "{{title}} を選択",
   "optical.menu.selectsTitleChapter":
     "{{title}} をチャプター {{chapter}} から選択",
+  "optical.menu.audioTrack": "音声トラック {{number}}",
+  "optical.menu.subtitleTrack": "字幕トラック {{number}}",
+  "optical.menu.angle": "アングル {{number}}",
   "optical.menu.playAll":
     "{{count}} 個のタイトルを順に再生し、何も選択しません",
   "optical.menu.playAllAs": "{{title}} としてすべてを再生し、何も選択しません",

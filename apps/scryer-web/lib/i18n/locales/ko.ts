@@ -17296,6 +17296,9 @@ const ko: LocaleDictionary = {
     "버튼을 선택하면 그 버튼이 재생하는 타이틀이 선택됩니다. 아무것도 선택하지 않는 버튼은 표시되지만 동작하지 않습니다.",
   "optical.menu.selectsTitle": "{{title}} 선택",
   "optical.menu.selectsTitleChapter": "{{title}}, 챕터 {{chapter}}부터 선택",
+  "optical.menu.audioTrack": "오디오 트랙 {{number}}",
+  "optical.menu.subtitleTrack": "자막 트랙 {{number}}",
+  "optical.menu.angle": "앵글 {{number}}",
   "optical.menu.playAll":
     "타이틀 {{count}}개를 차례로 재생하며 아무것도 선택하지 않습니다",
   "optical.menu.playAllAs":

@@ -17862,6 +17862,9 @@ const pl: LocaleDictionary = {
   "optical.menu.selectsTitle": "Zaznacza {{title}}",
   "optical.menu.selectsTitleChapter":
     "Zaznacza {{title}} od rozdziału {{chapter}}",
+  "optical.menu.audioTrack": "ścieżka dźwiękowa {{number}}",
+  "optical.menu.subtitleTrack": "ścieżka napisów {{number}}",
+  "optical.menu.angle": "ujęcie {{number}}",
   "optical.menu.playAll":
     "Odtwarza kolejno tytuły ({{count}}) i niczego nie zaznacza",
   "optical.menu.playAllAs":

@@ -17445,6 +17445,9 @@ const tr: LocaleDictionary = {
     "Oynattığı başlığı seçmek için bir düğme seçin. Hiçbir şey seçmeyen düğmeler gösterilir ama bir şey yapmaz.",
   "optical.menu.selectsTitle": "{{title}} seçer",
   "optical.menu.selectsTitleChapter": "{{title}} seçer, {{chapter}}. bölümden",
+  "optical.menu.audioTrack": "ses parçası {{number}}",
+  "optical.menu.subtitleTrack": "altyazı parçası {{number}}",
+  "optical.menu.angle": "açı {{number}}",
   "optical.menu.playAll":
     "{{count}} başlığı sırayla oynatır ve hiçbir şey seçmez",
   "optical.menu.playAllAs":
