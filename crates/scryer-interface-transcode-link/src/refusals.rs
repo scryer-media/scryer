@@ -43,6 +43,7 @@ pub fn target_facts(target: Target) -> TargetFacts {
         Target::CompareEncode { .. } => ("compare_encode", None),
         Target::Navigation { .. } => ("navigation", None),
         Target::MenuPages { .. } => ("menu_pages", None),
+        Target::EarlyPreview { index, .. } => ("early_preview", Some(index)),
         Target::Disc { index, .. } => ("disc", Some(index)),
         Target::Still { index, .. } => ("still", Some(index)),
         Target::Clip { .. } => ("clip", None),

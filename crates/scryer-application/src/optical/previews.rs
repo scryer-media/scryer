@@ -593,7 +593,7 @@ impl OpticalPreviews {
 }
 
 /// `previews/` of the import `id`.
-fn previews_folder(scratch: &Path, id: &str) -> Option<PathBuf> {
+pub(super) fn previews_folder(scratch: &Path, id: &str) -> Option<PathBuf> {
     Some(folder::import_folder(scratch, id)?.join(PREVIEWS_FOLDER))
 }
 
@@ -822,7 +822,7 @@ fn remove_kept_files_blocking(scratch: &Path, id: &str, kept: &KeptPreview) {
     remove_preview_files_blocking(scratch, id, kept.number, 0..count, clip);
 }
 
-fn ensure_previews_folder_blocking(
+pub(super) fn ensure_previews_folder_blocking(
     scratch: &Path,
     id: &str,
 ) -> Result<PathBuf, refusal::OpticalReason> {
@@ -1085,6 +1085,7 @@ fn empty_spec(source: command::Source) -> command::PassSpec {
         compare: None,
         disc_read: None,
         title_read: None,
+        range_read: None,
         stills: None,
         preview_clip: None,
         menu_text: None,
@@ -2010,6 +2011,15 @@ impl AppUseCase {
             .await
         {
             warn!(optical_import_id = id, error = %error, "could not forget an optical import's previews");
+        }
+        if let Err(error) = self
+            .services
+            .workflow
+            .imports
+            .delete_optical_early_previews_of(id)
+            .await
+        {
+            warn!(optical_import_id = id, error = %error, "could not forget an optical import's early previews");
         }
         let state = self.optical_previews_state();
         state.lock().retain(|preview| preview.import_id != id);

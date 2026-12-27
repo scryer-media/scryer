@@ -365,20 +365,31 @@ async fn columns_holding(ctx: &TestContext, text: &str) -> Vec<String> {
 async fn the_makemkv_key_is_written_and_never_shown() {
     const KEY: &str = "T-synthetic-fixture-key";
     const SET: &str = "mutation($registrationKey: String!) {
-        setOpticalMakemkvKey(registrationKey: $registrationKey) { enabled makemkvKeySet }
+        setOpticalMakemkvKey(registrationKey: $registrationKey) { enabled autoFallback makemkvKeySet }
     }";
     const READ: &str = "{ opticalSettings { makemkvKeySet } }";
     let ctx = TestContext::new().await;
     ctx.settings_store
-        .batch_ensure_setting_definitions(vec![SettingDefinitionSeed {
-            category: "transcoding".into(),
-            scope: "system".into(),
-            key_name: scryer_application::optical::makemkv_key::SETTING.into(),
-            data_type: "string".into(),
-            default_value_json: "null".into(),
-            is_sensitive: true,
-            validation_json: None,
-        }])
+        .batch_ensure_setting_definitions(vec![
+            SettingDefinitionSeed {
+                category: "transcoding".into(),
+                scope: "system".into(),
+                key_name: scryer_application::optical::makemkv_key::SETTING.into(),
+                data_type: "string".into(),
+                default_value_json: "null".into(),
+                is_sensitive: true,
+                validation_json: None,
+            },
+            SettingDefinitionSeed {
+                category: "transcoding".into(),
+                scope: "system".into(),
+                key_name: scryer_application::optical::settings::AUTO_FALLBACK.into(),
+                data_type: "boolean".into(),
+                default_value_json: "true".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+        ])
         .await
         .expect("define the key's setting");
     let logs = LogLines::default();
@@ -442,7 +453,7 @@ async fn the_makemkv_key_is_written_and_never_shown() {
     assert_no_errors(&body);
     assert_eq!(
         body["data"]["setOpticalMakemkvKey"],
-        json!({ "enabled": false, "makemkvKeySet": true })
+        json!({ "enabled": false, "autoFallback": true, "makemkvKeySet": true })
     );
     responses.push(body);
     let body = run(READ, None, admin.clone()).await;
@@ -460,15 +471,15 @@ async fn the_makemkv_key_is_written_and_never_shown() {
     );
 
     let body = run(
-        "mutation { removeOpticalMakemkvKey { makemkvKeySet } }",
+        "mutation { removeOpticalMakemkvKey { autoFallback makemkvKeySet } }",
         None,
         admin.clone(),
     )
     .await;
     assert_no_errors(&body);
     assert_eq!(
-        body["data"]["removeOpticalMakemkvKey"]["makemkvKeySet"],
-        json!(false)
+        body["data"]["removeOpticalMakemkvKey"],
+        json!({ "autoFallback": false, "makemkvKeySet": false })
     );
     responses.push(body);
 
@@ -510,5 +521,215 @@ async fn a_listing_split_into_too_many_parts_is_refused() {
         refused["errors"][0]["extensions"]["reason"],
         json!("OPTICAL_IMPORT_NOT_READY"),
         "{refused}"
+    );
+}
+
+/// An import that stands beside `IMPORT_ID`.
+const OTHER_IMPORT_ID: &str = "5e2d3c4b-6f7a-4b8c-9d0e-1f2a3b4c5d6e";
+
+/// A picked library title is shown only to who may see its library; the rest
+/// of the draft stays.
+#[tokio::test]
+async fn a_draft_names_its_library_title_only_to_who_may_see_it() {
+    let ctx = TestContext::new().await;
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
+    seed_import(&ctx, &admin).await;
+    let member = member(&admin);
+    // One who may also view the series library, without resolving imports there.
+    let mut watcher = member.clone();
+    watcher.id = "watcher-synthetic".into();
+    watcher.username = "watcher-synthetic".into();
+    watcher.authorization.libraries.insert(
+        scryer_domain::default_library_id_for_facet(&MediaFacet::Series),
+        scryer_domain::LibraryPermissionMask::VIEW,
+    );
+    let show = create_catalog_title(
+        &ctx,
+        "Synthetic Show",
+        MediaFacet::Series,
+        vec![],
+        vec![],
+        true,
+    )
+    .await;
+    let film = create_catalog_title(
+        &ctx,
+        "Synthetic Film",
+        MediaFacet::Movie,
+        vec![],
+        vec![],
+        true,
+    )
+    .await;
+    sqlx::query(
+        "INSERT INTO optical_draft_titles
+             (optical_import_id, disc_title_id, state, origin, asked_for)
+         VALUES (?, '00800', 'cleared', 'operator', 0)",
+    )
+    .bind(IMPORT_ID)
+    .execute(ctx.db.pool())
+    .await
+    .expect("a title was left out");
+
+    let one = format!(
+        r#"{{ opticalImport(id: "{IMPORT_ID}") {{
+            draft {{ titleId titleName titleFacet titles {{ discTitleId state }} }}
+        }} }}"#
+    );
+    let shown = |title: &Title, facet: &str| json!([title.id, title.name, facet]);
+    let hidden = json!([null, null, null]);
+    for (picked, viewer, expected) in [
+        (&show, &admin, shown(&show, "SERIES")),
+        (&show, &member, hidden),
+        (&show, &watcher, shown(&show, "SERIES")),
+        (&film, &member, shown(&film, "MOVIE")),
+    ] {
+        sqlx::query("UPDATE optical_imports SET draft_title_id = ? WHERE id = ?")
+            .bind(&picked.id)
+            .bind(IMPORT_ID)
+            .execute(ctx.db.pool())
+            .await
+            .expect("pick the title");
+        let body = schema_exec(&ctx, &one, Some(viewer.clone())).await;
+        assert_no_errors(&body);
+        let draft = &body["data"]["opticalImport"]["draft"];
+        assert_eq!(
+            json!([draft["titleId"], draft["titleName"], draft["titleFacet"]]),
+            expected,
+            "{} sees {}",
+            viewer.username,
+            picked.name
+        );
+        assert_eq!(
+            draft["titles"],
+            json!([{ "discTitleId": "00800", "state": "CLEARED" }])
+        );
+    }
+}
+
+/// The import an inspection went on as is named only to who may open it.
+#[tokio::test]
+async fn an_inspection_names_the_import_it_went_on_as_only_to_who_may_open_it() {
+    let ctx = TestContext::new().await;
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
+    seed_import(&ctx, &admin).await;
+    let member = member(&admin);
+    let other = scryer_domain::OpticalImport::navigating(
+        OTHER_IMPORT_ID.into(),
+        admin.id.clone(),
+        "worker-synthetic".into(),
+        "drive-other".into(),
+        Utc::now() + Duration::days(1),
+    );
+    assert!(
+        ImportStore::new(ctx.db.datastore())
+            .create_optical_import(&other)
+            .await
+            .expect("create the other import")
+    );
+    sqlx::query("UPDATE optical_imports SET same_disc_import_id = ? WHERE id = ?")
+        .bind(OTHER_IMPORT_ID)
+        .bind(IMPORT_ID)
+        .execute(ctx.db.pool())
+        .await
+        .expect("the inspection went on as the other import");
+
+    let one = format!(r#"{{ opticalImport(id: "{IMPORT_ID}") {{ sameDiscImportId }} }}"#);
+    let library = |facet: MediaFacet| Some(scryer_domain::default_library_id_for_facet(&facet));
+    for (library, owner, member_sees) in [
+        // With no library yet, its owner decides.
+        (None, &admin.id, false),
+        (None, &member.id, true),
+        (library(MediaFacet::Series), &admin.id, false),
+        (library(MediaFacet::Movie), &admin.id, true),
+    ] {
+        sqlx::query("UPDATE optical_imports SET library_id = ?, created_by = ? WHERE id = ?")
+            .bind(&library)
+            .bind(owner)
+            .bind(OTHER_IMPORT_ID)
+            .execute(ctx.db.pool())
+            .await
+            .expect("place the other import");
+        for (viewer, sees) in [(&admin, true), (&member, member_sees)] {
+            let body = schema_exec(&ctx, &one, Some(viewer.clone())).await;
+            assert_no_errors(&body);
+            assert_eq!(
+                body["data"]["opticalImport"]["sameDiscImportId"],
+                if sees {
+                    json!(OTHER_IMPORT_ID)
+                } else {
+                    json!(null)
+                },
+                "{} with library {library:?}",
+                viewer.username
+            );
+        }
+    }
+}
+
+/// An edit gives a title only episodes of the library title picked.
+#[tokio::test]
+async fn an_edit_takes_only_episodes_of_the_picked_title() {
+    let ctx = TestContext::new().await;
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
+    seed_import(&ctx, &admin).await;
+    let mut shows = Vec::new();
+    for name in ["Synthetic Show", "Other Synthetic Show"] {
+        let show = create_catalog_title(&ctx, name, MediaFacet::Series, vec![], vec![], true).await;
+        let season = ctx
+            .shows
+            .create_collection(Collection {
+                id: Id::new().0,
+                title_id: show.id.clone(),
+                collection_type: scryer_domain::CollectionType::Season,
+                collection_index: "1".to_string(),
+                label: Some("Season 1".to_string()),
+                ordered_path: None,
+                narrative_order: None,
+                first_episode_number: Some("1".to_string()),
+                last_episode_number: Some("1".to_string()),
+                monitored: true,
+                created_at: Utc::now(),
+            })
+            .await
+            .expect("create the season");
+        let episode = create_series_scan_episode(&ctx, &show, &season, "1", "1", "S01E01").await;
+        shows.push((show, episode));
+    }
+    let edit = |episode: &str| {
+        format!(
+            r#"mutation {{ editOpticalImportTitles(importId: "{IMPORT_ID}", origin: OPERATOR,
+                titles: [{{ discTitleId: "00800", state: CHOSEN, episodeIds: ["{episode}"] }}])
+                {{ draft {{ titles {{ episodeIds }} }} }} }}"#
+        )
+    };
+    let refused = |body: &serde_json::Value| body["errors"][0]["extensions"]["reason"].clone();
+    let own = edit(&shows[0].1.id);
+
+    let body = schema_exec(&ctx, &own, Some(admin.clone())).await;
+    assert_eq!(
+        refused(&body),
+        json!("OPTICAL_EPISODE_NOT_IN_TITLE"),
+        "no library title is picked: {body}"
+    );
+    sqlx::query("UPDATE optical_imports SET draft_title_id = ? WHERE id = ?")
+        .bind(&shows[0].0.id)
+        .bind(IMPORT_ID)
+        .execute(ctx.db.pool())
+        .await
+        .expect("pick the title");
+    for foreign in [shows[1].1.id.as_str(), "episode-of-none"] {
+        let body = schema_exec(&ctx, &edit(foreign), Some(admin.clone())).await;
+        assert_eq!(
+            refused(&body),
+            json!("OPTICAL_EPISODE_NOT_IN_TITLE"),
+            "{body}"
+        );
+    }
+    let body = schema_exec(&ctx, &own, Some(admin.clone())).await;
+    assert_no_errors(&body);
+    assert_eq!(
+        body["data"]["editOpticalImportTitles"]["draft"]["titles"],
+        json!([{ "episodeIds": [shows[0].1.id] }])
     );
 }

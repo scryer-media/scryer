@@ -40,7 +40,7 @@ use crate::transcoding::local_ffmpeg::LOCAL_EXECUTOR_ID;
 use crate::transcoding::started_workers::refusal::StartedWorkerReason;
 use crate::transcoding::started_workers::{
     ExitReason, RunOnce, STOP_GRACE, StartedKeyPolicy, StartedWorkerExit, StartedWorkerRunner,
-    StartedWorkerSeat,
+    StartedWorkerSeat, optical_argument,
 };
 use crate::transcoding::threads::ExecutorThreads;
 
@@ -174,9 +174,6 @@ pub(crate) struct LocalWorkerWanted {
     /// itself.
     pub optical: bool,
 }
-
-/// The one optical argument of the local worker.
-const OPTICAL_ARG: &str = "--optical";
 
 /// How a local worker process ended, from its exit code and its link.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -551,17 +548,15 @@ fn launch_key(wanted: &LocalWorkerWanted) -> String {
     let mut key = [&wanted.executable, &wanted.ffmpeg, &wanted.scratch]
         .map(|path| path.to_string_lossy())
         .join("\n");
-    if wanted.optical {
+    if let Some(argument) = optical_argument(wanted.optical) {
         key.push('\n');
-        key.push_str(OPTICAL_ARG);
+        key.push_str(argument);
     }
     key
 }
 
 fn append_optical_args(args: &mut Vec<OsString>, wanted: &LocalWorkerWanted) {
-    if wanted.optical {
-        args.push(OPTICAL_ARG.into());
-    }
+    args.extend(optical_argument(wanted.optical).map(OsString::from));
 }
 
 impl AppUseCase {

@@ -2,6 +2,7 @@
 //! Pictures and preview files are never carried inline: each names the
 //! authenticated route that serves it.
 use graphql_turbo::{Enum, InputObject, OneofObject, SimpleObject};
+use scryer_domain::OpticalEarlyStillId;
 use scryer_interface_media::types::Long;
 
 use crate::optical_read_cause::OpticalReadCausePayload;
@@ -52,6 +53,140 @@ pub struct OpticalTitlePreviewAvailabilityPayload {
 /// The route of one file of a finished preview.
 pub fn optical_preview_file_path(import_id: &str, number: u32, index: u32) -> String {
     format!("{OPTICAL_IMPORTS_PATH}/{import_id}/previews/{number}/{index}")
+}
+
+/// The route of one still that came ahead of the disc's read.
+pub fn optical_early_preview_path(import_id: &str, id: OpticalEarlyStillId) -> String {
+    let (title, part, sample) = (id.title, id.part.unwrap_or(0), id.sample);
+    format!("{OPTICAL_IMPORTS_PATH}/{import_id}/early-previews/{title}/{part}/{sample}")
+}
+
+/// What came of an import's early previews.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(
+    name = "OpticalEarlyPreviewsState",
+    rename_items = "SCREAMING_SNAKE_CASE"
+)]
+pub enum OpticalEarlyPreviewsStateValue {
+    /// Every still of every title came.
+    Complete,
+    /// Some came, and are good.
+    Partial,
+    /// None came.
+    Failed,
+    /// The worker said something this version does not know.
+    Unknown,
+}
+
+/// Why an early preview, or all of them, did not come.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(
+    name = "OpticalEarlyPreviewCause",
+    rename_items = "SCREAMING_SNAKE_CASE"
+)]
+pub enum OpticalEarlyPreviewCauseValue {
+    /// The work was stopped, most often for a read that wanted the drive.
+    Stopped,
+    /// The disc's worker makes none.
+    NotSupported,
+    /// The worker's MakeMKV has no registration.
+    NoRegistration,
+    /// MakeMKV's library is not installed on the worker, or is too old.
+    LibraryMissing,
+    /// MakeMKV's library is on the worker and its system would not load it:
+    /// it is for another processor, damaged, or not signed as the system asks.
+    LibraryNotLoaded,
+    /// MakeMKV did not open the disc.
+    DiscNotOpened,
+    /// The disc could not be read.
+    DiscUnreadable,
+    /// The drive holds another disc by now, or none.
+    DiscChanged,
+    /// Something else uses the drive.
+    DriveBusy,
+    /// The disc names no title that plays.
+    NoTitles,
+    /// The disc has more titles than are sampled; the rest were left out.
+    TitleLimit,
+    /// A protected DVD: its previews come during its read.
+    Scrambled,
+    /// The disc does not say where in the title's clip the place lies.
+    NoAccessPoint,
+    /// The title's clip is not on the disc, or ends before the place.
+    ClipNotFound,
+    /// The drive could not read the clip there.
+    ClipUnreadable,
+    /// MakeMKV did not decrypt the clip there.
+    DecryptFailed,
+    /// What was read there gave no picture.
+    NotDecoded,
+    /// The picture is larger than Scryer takes.
+    TooLarge,
+    /// The worker's scratch folder has no room.
+    NoRoom,
+    /// It took too long.
+    TimedOut,
+    /// The process that reads the disc did not start or ended early.
+    HelperFailed,
+    /// The picture did not reach Scryer, or could not be kept.
+    UploadFailed,
+    /// The worker gave a reason this version does not know, or none.
+    Unknown,
+}
+
+/// One still of a title that came ahead of the disc's read.
+#[derive(SimpleObject)]
+#[graphql(name = "OpticalEarlyStill")]
+pub struct OpticalEarlyStillPayload {
+    /// Its place among the title's stills, from 0.
+    pub(crate) sample: i32,
+    /// Where in the title it lies, in milliseconds.
+    pub(crate) at_ms: Long,
+    /// The title's chapter that starts there, from 1; null when none does.
+    pub(crate) chapter: Option<i32>,
+    /// Where it is served, from the server's root: a same-origin route that
+    /// needs the caller's session in the `Authorization` header. An AVIF
+    /// picture.
+    pub(crate) url: String,
+    /// Its size in bytes.
+    pub(crate) size_bytes: Long,
+}
+
+/// One still of a title that did not come.
+#[derive(SimpleObject)]
+#[graphql(name = "OpticalEarlyStillMissing")]
+pub struct OpticalEarlyStillMissingPayload {
+    /// Its place among the title's stills, from 0.
+    pub(crate) sample: i32,
+    /// Why it did not come.
+    pub(crate) cause: OpticalEarlyPreviewCauseValue,
+}
+
+/// The early previews of one disc title.
+#[derive(SimpleObject)]
+#[graphql(name = "OpticalTitleEarlyPreviews")]
+pub struct OpticalTitleEarlyPreviewsPayload {
+    /// The disc title, or the part of one, as `opticalDiscTitles` names it.
+    pub(crate) disc_title_id: String,
+    /// The stills that came, in the title's order; at most six.
+    pub(crate) stills: Vec<OpticalEarlyStillPayload>,
+    /// Those that did not, once the work on them ended.
+    pub(crate) missing: Vec<OpticalEarlyStillMissingPayload>,
+}
+
+/// The stills of a disc's titles that come ahead of its read, on a worker
+/// that can take them from the disc in its drive.
+#[derive(SimpleObject)]
+#[graphql(name = "OpticalEarlyPreviews")]
+pub struct OpticalEarlyPreviewsPayload {
+    /// Whether more may come now.
+    pub(crate) running: bool,
+    /// How the last work on them ended; null while none has.
+    pub(crate) state: Option<OpticalEarlyPreviewsStateValue>,
+    /// Why not all of them came.
+    pub(crate) cause: Option<OpticalEarlyPreviewCauseValue>,
+    /// By title; at most thirty. A title without any is left out.
+    pub(crate) titles: Vec<OpticalTitleEarlyPreviewsPayload>,
 }
 
 /// What Scryer knows of an import's menu.
@@ -305,6 +440,9 @@ pub enum OpticalMenuFetchValue {
     WorkerFfmpegUnsupported,
     /// MakeMKV's library is not installed on the worker.
     LibraryMissing,
+    /// MakeMKV's library is on the worker and its system would not load it:
+    /// it is for another processor, damaged, or not signed as the system asks.
+    LibraryNotLoaded,
     /// MakeMKV did not open the disc.
     OpenFailed,
     /// It took too long.

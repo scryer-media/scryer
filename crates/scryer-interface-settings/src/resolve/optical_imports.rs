@@ -1,24 +1,25 @@
 use crate::optical_imports::*;
 use crate::optical_read_evidence::OpticalTitleEvidencePayload;
+use crate::resolve::optical::ImportParts;
 use graphql_turbo::{ID, Json};
 use scryer_application::optical::{
-    OpticalCopyChoices, OpticalDiscTitlePage, OpticalEpisodeSuggestionPage,
+    OpticalCopyChoices, OpticalDiscTitlePage, OpticalDraftTitleEdit, OpticalEpisodeSuggestionPage,
     OpticalEpisodeSuggestionSource, OpticalEpisodeSuggestionStatus, OpticalImportOverall,
     OpticalImportPage, OpticalImportProgress, OpticalImportTitleView, OpticalImportViewer,
-    OpticalMenuTextStatus, OpticalStartCheck, OpticalStartWarning, OpticalTitleNotOffered,
-    OpticalTitleNotOfferedReason, OpticalTitlePieces, OpticalTitleStage,
+    OpticalMenuTextStatus, OpticalPlannedWork, OpticalStartCheck, OpticalStartWarning,
+    OpticalTitleNotOffered, OpticalTitleNotOfferedReason, OpticalTitlePieces, OpticalTitleStage,
     OpticalTitlesNotOfferedPage, optical_attention_facts, optical_readers_tried,
 };
 use scryer_application::{RefusalFact, RefusalFactValue};
 use scryer_domain::{
     DiscImportTitleState, MOST_OPTICAL_READ_ATTEMPTS, MediaFacet, OpticalCopyMode,
-    OpticalDiscPlace, OpticalDiscRelease, OpticalDiscType, OpticalEjectCode, OpticalExistingFiles,
-    OpticalImport, OpticalImportState, OpticalReadAttempts, OpticalReadFailure, OpticalReadPhase,
+    OpticalDiscPlace, OpticalDiscRelease, OpticalDiscType, OpticalDraft, OpticalDraftOrigin,
+    OpticalDraftTitleState, OpticalEjectCode, OpticalExistingFiles, OpticalImport,
+    OpticalImportState, OpticalReadAttempts, OpticalReadFailure, OpticalReadPhase,
     OpticalReaderKind, OpticalReaderPhase, OpticalSelectionPhase, OpticalTitleReason,
     OpticalTitleScan, OpticalUploadReason,
 };
 use scryer_interface_media::types::MediaFacetValue;
-use std::collections::HashMap;
 
 impl From<OpticalImportState> for OpticalImportStateValue {
     fn from(value: OpticalImportState) -> Self {
@@ -209,10 +210,7 @@ impl From<OpticalCopyChoices> for OpticalCopyChoicesPayload {
         if value.titles {
             available.push(OpticalCopyModeValue::SelectedTitles);
         }
-        Self {
-            default: value.default.into(),
-            available,
-        }
+        Self { available }
     }
 }
 
@@ -244,6 +242,20 @@ impl From<OpticalTitleReason> for OpticalTitleReasonValue {
             OpticalTitleReason::Failed => Self::Failed,
             OpticalTitleReason::Skipped => Self::Skipped,
             OpticalTitleReason::NotRead => Self::NotRead,
+            OpticalTitleReason::NotDecrypted => Self::NotDecrypted,
+            OpticalTitleReason::SyncLost => Self::SyncLost,
+            OpticalTitleReason::LibraryEnded => Self::LibraryEnded,
+            OpticalTitleReason::LibraryMissing => Self::LibraryMissing,
+            OpticalTitleReason::LibraryNotLoaded => Self::LibraryNotLoaded,
+            OpticalTitleReason::DiscNotOpened => Self::DiscNotOpened,
+            OpticalTitleReason::DiscChanged => Self::DiscChanged,
+            OpticalTitleReason::NoRegistration => Self::NoRegistration,
+            OpticalTitleReason::NotOnDisc => Self::NotOnDisc,
+            OpticalTitleReason::Stopped => Self::Stopped,
+            OpticalTitleReason::TimedOut => Self::TimedOut,
+            OpticalTitleReason::NoRoom => Self::NoRoom,
+            OpticalTitleReason::NotWritten => Self::NotWritten,
+            OpticalTitleReason::HelperFailed => Self::HelperFailed,
         }
     }
 }
@@ -315,13 +327,32 @@ impl From<OpticalStartWarning> for OpticalStartWarningPayload {
     }
 }
 
+impl From<OpticalPlannedWork> for OpticalPlannedWorkValue {
+    fn from(value: OpticalPlannedWork) -> Self {
+        match value {
+            OpticalPlannedWork::Remux => Self::Remux,
+            OpticalPlannedWork::Transcode => Self::Transcode,
+        }
+    }
+}
+
 impl From<OpticalStartCheck> for OpticalStartCheckPayload {
     fn from(check: OpticalStartCheck) -> Self {
         let (refusal_code, refusal_facts) = check.refusal.map_or((None, None), |refusal| {
             (Some(refusal.code.to_owned()), facts_json(refusal.facts))
         });
         let ids = |ids: Vec<String>| ids.into_iter().map(ID).collect();
+        let (transcode_profile_id, transcode_profile_name) = check
+            .transcode_profile
+            .map(|profile| (ID(profile.id), profile.name))
+            .unzip();
         Self {
+            planned_work: check.planned_work.map(Into::into),
+            transcode_profile_id,
+            transcode_profile_name,
+            chosen_titles_bytes: check.chosen_titles_bytes.map(long),
+            copy_mode: check.copy_mode.map(Into::into),
+            read_bytes: check.read_bytes.map(long),
             refusal_code,
             refusal_facts,
             warnings: check.warnings.into_iter().map(Into::into).collect(),
@@ -382,6 +413,95 @@ pub(crate) fn progress_not_loaded() -> graphql_turbo::Error {
     ))
 }
 
+pub(crate) fn draft_not_loaded() -> graphql_turbo::Error {
+    scryer_interface_core::to_gql_error(scryer_application::AppError::Repository(
+        "the draft was not loaded".into(),
+    ))
+}
+
+impl From<OpticalDraftTitleState> for OpticalDraftTitleStateValue {
+    fn from(value: OpticalDraftTitleState) -> Self {
+        match value {
+            OpticalDraftTitleState::Undecided => Self::Undecided,
+            OpticalDraftTitleState::Chosen => Self::Chosen,
+            OpticalDraftTitleState::Cleared => Self::Cleared,
+            OpticalDraftTitleState::Removed => Self::Removed,
+        }
+    }
+}
+
+impl From<OpticalDraftTitleStateValue> for OpticalDraftTitleState {
+    fn from(value: OpticalDraftTitleStateValue) -> Self {
+        match value {
+            OpticalDraftTitleStateValue::Undecided => Self::Undecided,
+            OpticalDraftTitleStateValue::Chosen => Self::Chosen,
+            OpticalDraftTitleStateValue::Cleared => Self::Cleared,
+            OpticalDraftTitleStateValue::Removed => Self::Removed,
+        }
+    }
+}
+
+impl From<OpticalDraftOrigin> for OpticalDraftOriginValue {
+    fn from(value: OpticalDraftOrigin) -> Self {
+        match value {
+            OpticalDraftOrigin::Operator => Self::Operator,
+            OpticalDraftOrigin::Suggested => Self::Suggested,
+        }
+    }
+}
+
+impl From<OpticalDraftOriginValue> for OpticalDraftOrigin {
+    fn from(value: OpticalDraftOriginValue) -> Self {
+        match value {
+            OpticalDraftOriginValue::Operator => Self::Operator,
+            OpticalDraftOriginValue::Suggested => Self::Suggested,
+        }
+    }
+}
+
+impl From<OpticalDraftTitleInput> for OpticalDraftTitleEdit {
+    fn from(value: OpticalDraftTitleInput) -> Self {
+        Self {
+            disc_title_id: value.disc_title_id.0,
+            state: value.state.into(),
+            episode_ids: value.episode_ids.into_iter().map(|id| id.0).collect(),
+            asked_for: value.asked_for,
+        }
+    }
+}
+
+impl From<OpticalDraft> for OpticalImportDraftPayload {
+    fn from(draft: OpticalDraft) -> Self {
+        let chapter = |n: u32| i32::try_from(n).unwrap_or(i32::MAX);
+        Self {
+            title_id: draft.title_id.map(ID),
+            title_name: draft.title_name,
+            title_facet: draft.title_facet.map(MediaFacetValue::from_domain),
+            quality_profile_id: draft.quality_profile_id.map(ID),
+            titles: draft
+                .titles
+                .into_iter()
+                .map(|title| OpticalDraftTitlePayload {
+                    disc_title_id: ID(title.disc_title_id),
+                    state: title.state.into(),
+                    origin: title.origin.into(),
+                    asked_for: title.asked_for,
+                    episode_ids: title.episode_ids.into_iter().map(ID).collect(),
+                })
+                .collect(),
+            pieces: draft
+                .pieces
+                .into_iter()
+                .map(|pieces| OpticalDraftTitlePiecesPayload {
+                    disc_title_id: ID(pieces.disc_title_id),
+                    first_chapters: pieces.first_chapters.into_iter().map(chapter).collect(),
+                    last_chapter: pieces.last_chapter.map(chapter),
+                })
+                .collect(),
+        }
+    }
+}
+
 pub(crate) fn facts_json(facts: Vec<RefusalFact>) -> Option<Json<serde_json::Value>> {
     (!facts.is_empty()).then(|| {
         Json(serde_json::Value::Object(
@@ -412,14 +532,16 @@ pub(crate) fn reader_of(row: &OpticalImport) -> Option<OpticalReaderKind> {
 
 impl OpticalImportPayload {
     /// The import as `viewer` sees it; `viewer` is `None` only when the
-    /// query does not select `viewerCanCancel`, and `progress` is empty
-    /// only when it does not select `progress`.
+    /// query does not select `viewerCanCancel`, and each of `parts` is empty
+    /// only when it does not select that.
     pub fn new(
         row: OpticalImport,
         viewer: Option<&OpticalImportViewer>,
-        progress: &mut HashMap<String, OpticalImportProgress>,
+        parts: &mut ImportParts,
     ) -> Self {
-        let progress = progress.remove(&row.id).map(Into::into);
+        let progress = parts.progress.remove(&row.id).map(Into::into);
+        let draft = parts.drafts.remove(&row.id).map(Into::into);
+        let start_waiting = row.state == OpticalImportState::Open && row.start_waiting.is_some();
         let viewer_can_cancel = viewer.is_some_and(|viewer| viewer.may_cancel(&row));
         let attention_facts = facts_json(optical_attention_facts(&row));
         let disc_release = row.disc_release().into();
@@ -470,6 +592,11 @@ impl OpticalImportPayload {
             disc_upload_reason: row.disc_place.upload_reason.map(Into::into),
             title_scan: row.title_scan.into(),
             title_scan_code: row.title_scan_code,
+            start_waiting,
+            same_disc_import_id: row
+                .same_disc_import_id
+                .filter(|id| parts.openable.contains(id))
+                .map(ID),
             total_bytes: long(row.total_bytes),
             received_bytes: long(row.received_bytes),
             reader_read_bytes: row
@@ -494,6 +621,7 @@ impl OpticalImportPayload {
             updated_at: row.updated_at,
             viewer_can_cancel,
             progress,
+            draft,
         }
     }
 }
@@ -503,13 +631,13 @@ impl OpticalImportConnectionPayload {
     pub fn new(
         page: OpticalImportPage,
         viewer: Option<&OpticalImportViewer>,
-        progress: &mut HashMap<String, OpticalImportProgress>,
+        parts: &mut ImportParts,
     ) -> Self {
         Self {
             items: page
                 .items
                 .into_iter()
-                .map(|row| OpticalImportPayload::new(row, viewer, progress))
+                .map(|row| OpticalImportPayload::new(row, viewer, parts))
                 .collect(),
             end_cursor: page.end_cursor,
             has_next_page: page.has_next_page,

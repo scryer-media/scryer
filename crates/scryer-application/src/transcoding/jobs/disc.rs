@@ -21,6 +21,52 @@ pub fn title_files(scratch: &std::path::Path, job_id: &str) -> [std::path::PathB
     [dir.join(TITLE_FILE), dir.join(TITLE_RECORD_FILE)]
 }
 
+/// A stretch of a disc's clip in a file of its own.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct HeldRange {
+    pub(crate) range: scryer_transcode_command::MergedRange,
+    /// The file, as a play item names its clip.
+    pub(crate) file: String,
+}
+
+/// Stretches of clips, found by what they hold.
+pub(crate) struct HeldRanges<'a> {
+    /// By clip, its path in upper case: the stretches by where they start,
+    /// each with its place in the list they came in.
+    by_clip: std::collections::HashMap<String, Vec<(usize, &'a HeldRange)>>,
+}
+
+impl<'a> HeldRanges<'a> {
+    pub(crate) fn new(ranges: &'a [HeldRange]) -> Self {
+        let mut by_clip = std::collections::HashMap::<String, Vec<_>>::new();
+        for (index, held) in ranges.iter().enumerate() {
+            by_clip
+                .entry(held.range.path.to_ascii_uppercase())
+                .or_default()
+                .push((index, held));
+        }
+        for clip in by_clip.values_mut() {
+            clip.sort_by_key(|(_, held)| held.range.offset);
+        }
+        Self { by_clip }
+    }
+
+    /// The place in the list of the one stretch that holds the `length`
+    /// bytes of the clip `path` from `offset`, and where in it they start.
+    pub(crate) fn find(&self, path: &str, offset: u64, length: u64) -> Option<(usize, u64)> {
+        let (index, _, at) = self.held(path, offset, length)?;
+        Some((index, at))
+    }
+
+    fn held(&self, path: &str, offset: u64, length: u64) -> Option<(usize, &'a HeldRange, u64)> {
+        let clip = self.by_clip.get(&path.to_ascii_uppercase())?;
+        let after = clip.partition_point(|(_, held)| held.range.offset <= offset);
+        let (index, held) = *clip.get(after.checked_sub(1)?)?;
+        let at = offset - held.range.offset;
+        (at.checked_add(length)? <= held.range.length).then_some((index, held, at))
+    }
+}
+
 /// A disc job's title, its play items and where it is.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DiscRemux {
@@ -371,6 +417,30 @@ impl DiscRemux {
             read: copy.read.clone(),
             files: played.into_values().collect(),
         });
+        Ok(())
+    }
+
+    /// Take what the title plays from `ranges`, files of their own that each
+    /// hold one stretch of a clip: every play item then names its file and
+    /// where in it it starts. Gives back the first clip a play item reads
+    /// past what is held of it.
+    pub(crate) fn read_from_ranges(&mut self, ranges: &HeldRanges<'_>) -> Result<(), String> {
+        let take = |path: &mut String, offset: &mut u64, length: u64| match ranges
+            .held(path, *offset, length)
+        {
+            Some((_, held, at)) => {
+                path.clone_from(&held.file);
+                *offset = at;
+                Ok(())
+            }
+            None => Err(path.clone()),
+        };
+        for item in &mut self.items {
+            take(&mut item.clip_path, &mut item.offset, item.length)?;
+            for part in &mut item.continued {
+                take(&mut part.clip_path, &mut part.offset, part.length)?;
+            }
+        }
         Ok(())
     }
 

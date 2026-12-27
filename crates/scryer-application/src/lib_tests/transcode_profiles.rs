@@ -452,13 +452,20 @@ async fn a_disc_read_for_an_inheriting_title_uses_the_profile_it_resolves_to() {
     .expect("quality profiles saved");
     let title = super::make_due_hydration_title("title-synthetic", MediaFacet::Movie, 1);
 
-    let error = app
+    let inherited = app
         .optical_quality_profile(&title, None)
         .await
-        .expect_err("the inherited profile has no transcode policy yet");
+        .expect("the inherited profile");
+    assert_eq!(inherited, crate::BUILTIN_DEFAULT_QUALITY_PROFILE_ID);
+    // It names no transcode profile yet: its discs are remuxed.
+    let remux = app
+        .optical_transcode_profile(&inherited)
+        .await
+        .expect("a remux");
+    assert!(remux.is_remux());
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::optical::refusal::OpticalReason::NoTranscodePolicy.code())
+        remux.id,
+        crate::transcode_profiles::BUILT_IN_REMUX_PROFILE_ID
     );
 
     let profile = app
@@ -475,15 +482,32 @@ async fn a_disc_read_for_an_inheriting_title_uses_the_profile_it_resolves_to() {
     assert_eq!(
         app.optical_quality_profile(&title, None)
             .await
-            .expect("the inherited profile copies discs"),
+            .expect("the inherited profile"),
         crate::BUILTIN_DEFAULT_QUALITY_PROFILE_ID
     );
-    let error = app
+    let named = app
+        .optical_transcode_profile(&inherited)
+        .await
+        .expect("the profile it names");
+    assert_eq!(named.id, profile.id);
+    assert!(!named.is_remux());
+    let other = app
         .optical_quality_profile(&title, Some("synthetic-other"))
         .await
-        .expect_err("a named profile without a policy");
+        .expect("the named profile");
+    assert_eq!(other, "synthetic-other");
+    let remux = app
+        .optical_transcode_profile(&other)
+        .await
+        .expect("a remux");
+    assert!(remux.is_remux());
+    // One that does not exist is not taken for one that asks for no encode.
+    let error = app
+        .optical_transcode_profile("synthetic-gone")
+        .await
+        .expect_err("no such profile");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::optical::refusal::OpticalReason::NoTranscodePolicy.code())
+        crate::optical::refusal::OpticalReason::of(&error),
+        Some(crate::optical::refusal::OpticalReason::ProfileNotFound)
     );
 }

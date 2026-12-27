@@ -4,6 +4,8 @@
 use std::collections::BTreeSet;
 
 use super::refusal::OpticalReason;
+use super::settings::AUTO_FALLBACK;
+use crate::settings::keys::{SETTINGS_SCOPE_SYSTEM, SETTINGS_SOURCE_TYPED_GRAPHQL};
 use crate::{AppError, AppResult, AppUseCase, User};
 use scryer_domain::{AppPermission, OpticalReaderRegistration};
 use scryer_transcode_link::checkin::{Reader, Registration};
@@ -89,8 +91,9 @@ impl AppUseCase {
     }
 
     /// Keep `key` as the MakeMKV registration key, replacing the one kept,
-    /// and hand it to the connected workers that take one. Refuses with
-    /// `OPTICAL_MAKEMKV_KEY_INVALID` what cannot be a key.
+    /// and hand it to the connected workers that take one. In the same write
+    /// reads fall back to MakeMKV from now on, until the operator turns that
+    /// off. Refuses with `OPTICAL_MAKEMKV_KEY_INVALID` what cannot be a key.
     pub async fn set_optical_makemkv_key(&self, actor: &User, key: String) -> AppResult<()> {
         self.require_app_permission(actor, AppPermission::ManageSystemSettings)
             .await?;
@@ -101,12 +104,25 @@ impl AppUseCase {
                 "That is not a MakeMKV registration key.",
             )
         })?;
+        let key_json = scryer_codec::json::to_string(&key.expose())
+            .map_err(|error| AppError::Repository(error.to_string()))?;
         let stored = {
             // Held across the write, so no read of the old key is kept
             // after it.
             let mut kept = self.runtime.imports.optical_makemkv_key.lock().await;
             let stored = self
-                .upsert_system_setting_json(SETTING, &key.expose(), Some(actor.id.clone()))
+                .services
+                .config
+                .settings
+                .upsert_global_settings_json(
+                    SETTINGS_SCOPE_SYSTEM,
+                    &[
+                        (SETTING.to_owned(), key_json),
+                        (AUTO_FALLBACK.to_owned(), "true".to_owned()),
+                    ],
+                    SETTINGS_SOURCE_TYPED_GRAPHQL,
+                    Some(actor.id.clone()),
+                )
                 .await;
             *kept = KeptMakeMkvKey::Unread;
             stored
@@ -117,21 +133,25 @@ impl AppUseCase {
         Ok(())
     }
 
-    /// Stop keeping the MakeMKV registration key; every worker that was
-    /// handed it is told to drop it. Nothing happens when none is kept.
+    /// Stop keeping the MakeMKV registration key and falling back to
+    /// MakeMKV; every worker that was handed it is told to drop it. Nothing
+    /// happens when none is kept.
     pub async fn remove_optical_makemkv_key(&self, actor: &User) -> AppResult<()> {
         self.require_app_permission(actor, AppPermission::ManageSystemSettings)
             .await?;
         if self.makemkv_key().await?.is_none() {
             return Ok(());
         }
+        // First, so a stop in between leaves the key in place and removable.
+        self.upsert_system_setting_json(AUTO_FALLBACK, &false, Some(actor.id.clone()))
+            .await?;
         let removed = {
             let mut kept = self.runtime.imports.optical_makemkv_key.lock().await;
             let removed = self
                 .services
                 .config
                 .settings
-                .delete_setting_value(crate::settings::keys::SETTINGS_SCOPE_SYSTEM, SETTING, None)
+                .delete_setting_value(SETTINGS_SCOPE_SYSTEM, SETTING, None)
                 .await;
             *kept = KeptMakeMkvKey::Unread;
             removed
@@ -151,7 +171,7 @@ impl AppUseCase {
         // The change is named, never the key.
         self.emit_configuration_changed_event(actor, "optical_makemkv_key", None, action)
             .await;
-        self.publish_settings_changed(vec![SETTING.to_owned()]);
+        self.publish_settings_changed(vec![SETTING.to_owned(), AUTO_FALLBACK.to_owned()]);
     }
 
     /// The key workers are to hold now. With disc import off, none.

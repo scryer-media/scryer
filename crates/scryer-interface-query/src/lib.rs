@@ -2701,7 +2701,7 @@ impl ActivityQueries {
 
         // Every open tab polls this every 30 seconds. It is answered from the
         // cached badge facts, filtered to the actor in memory; the counting
-        // itself happens off this path.
+        // itself happens off this path. Only a disc in a drive costs a read.
         let counts = app
             .navigation_badge_counts(&actor)
             .await
@@ -2713,6 +2713,8 @@ impl ActivityQueries {
             activity_import_count: counts.activity_import_count as i32,
             plugin_update_count: counts.plugin_update_count as i32,
             plugin_blocked_count: counts.plugin_blocked_count as i32,
+            optical_discs_waiting_count: i32::try_from(counts.optical_discs_waiting_count)
+                .unwrap_or(i32::MAX),
         })
     }
 

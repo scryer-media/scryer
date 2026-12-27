@@ -290,11 +290,12 @@ pub fn disc_read_spec(
     use scryer_application::optical::OpticalReaderKind;
     use scryer_transcode_command::{DiscFile, DiscRead, PassKind, PassSpec, ReaderKind, TitleRead};
     let titles = !start.titles.is_empty();
+    let ranges = start.ranges.as_ref();
     PassSpec {
-        kind: if titles {
-            PassKind::DiscTitleRead
-        } else {
-            PassKind::DiscRead
+        kind: match ranges {
+            Some(_) => PassKind::DiscRangeRead,
+            None if titles => PassKind::DiscTitleRead,
+            None => PassKind::DiscRead,
         },
         source: None,
         video: None,
@@ -305,7 +306,7 @@ pub fn disc_read_spec(
         audio_arguments: vec![],
         length_us: None,
         compare: None,
-        disc_read: (!titles).then(|| DiscRead {
+        disc_read: (!titles && ranges.is_none()).then(|| DiscRead {
             readers: start
                 .readers
                 .iter()
@@ -329,15 +330,96 @@ pub fn disc_read_spec(
         title_read: titles.then(|| TitleRead {
             titles: start.titles.clone(),
         }),
+        range_read: ranges.map(|ranges| ranges.request()),
     }
 }
 
-/// The language the menu a disc read brings is wanted in.
+/// How the read of a stretch of a clip ended, `None` when its reader vouched
+/// for it.
+pub(crate) fn range_reason(
+    outcome: &scryer_transcode_link::clip_ranges::RangeOutcome,
+) -> Option<scryer_application::optical::OpticalTitleReason> {
+    use scryer_application::optical::OpticalTitleReason as Reason;
+    use scryer_transcode_link::clip_ranges::RangeOutcome;
+    Some(match outcome {
+        RangeOutcome::VouchedByReader => return None,
+        RangeOutcome::DriveReadError => Reason::ReadError,
+        RangeOutcome::UnitNotDecrypted => Reason::NotDecrypted,
+        RangeOutcome::SyncLost => Reason::SyncLost,
+        RangeOutcome::LibraryEnded => Reason::LibraryEnded,
+        RangeOutcome::LibraryMissing => Reason::LibraryMissing,
+        RangeOutcome::LibraryNotLoaded => Reason::LibraryNotLoaded,
+        RangeOutcome::DiscNotOpened => Reason::DiscNotOpened,
+        RangeOutcome::DiscChanged => Reason::DiscChanged,
+        RangeOutcome::NoRegistration => Reason::NoRegistration,
+        RangeOutcome::NotOnDisc => Reason::NotOnDisc,
+        RangeOutcome::Stopped => Reason::Stopped,
+        RangeOutcome::TimedOut => Reason::TimedOut,
+        RangeOutcome::NoRoom => Reason::NoRoom,
+        RangeOutcome::NotWritten => Reason::NotWritten,
+        RangeOutcome::HelperFailed => Reason::HelperFailed,
+        RangeOutcome::NotReached => Reason::NotRead,
+        RangeOutcome::Unknown(_) => Reason::Failed,
+    })
+}
+
+/// How each title of a read of clip stretches ended: done only when the
+/// reader vouched for every stretch it plays, and otherwise by the first of
+/// them it did not vouch for.
+pub(crate) fn range_titles(
+    ranges: &scryer_application::transcoding::jobs::OpticalRangesRead,
+    results: &[scryer_transcode_link::clip_ranges::RangeResult],
+) -> Vec<scryer_application::optical::OpticalTitleRead> {
+    use scryer_application::optical::{OpticalTitleRead, OpticalTitleReason};
+    let vouched = scryer_transcode_link::clip_ranges::vouched(&ranges.request(), results);
+    let is_vouched = |file: &u32| {
+        usize::try_from(*file)
+            .ok()
+            .and_then(|file| vouched.get(file))
+            .copied()
+            .unwrap_or(false)
+    };
+    let outcomes: std::collections::HashMap<u32, _> = results
+        .iter()
+        .map(|result| (result.index, &result.outcome))
+        .collect();
+    ranges
+        .titles
+        .iter()
+        .map(|title| {
+            let failed = title.files.iter().find(|file| !is_vouched(file));
+            let reason = match failed {
+                // A title of no stretch has nothing that was read.
+                None => title
+                    .files
+                    .is_empty()
+                    .then_some(OpticalTitleReason::NotRead),
+                // One said to be vouched for that is not of its stretch
+                // vouches for nothing.
+                Some(file) => Some(
+                    outcomes
+                        .get(file)
+                        .map_or(OpticalTitleReason::NotRead, |outcome| {
+                            range_reason(outcome).unwrap_or(OpticalTitleReason::Failed)
+                        }),
+                ),
+            };
+            OpticalTitleRead {
+                disc_title_id: title.disc_title_id.clone(),
+                reason,
+            }
+        })
+        .collect()
+}
+
+/// The language the menu a disc read brings is wanted in. A read of clip
+/// stretches brings none.
 pub fn menu_language(
     start: &scryer_application::transcoding::jobs::OpticalReadStart,
 ) -> Option<scryer_transcode_link::menu_pages::DiscLanguage> {
     start
         .menu_language
+        .filter(|_| start.ranges.is_none())
         .and_then(scryer_transcode_link::menu_pages::DiscLanguage::new)
 }
 

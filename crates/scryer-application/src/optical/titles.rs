@@ -3,7 +3,7 @@
 //! probe. The navigation files answer what a title plays and how many bytes
 //! it plays; the stream files answer the rest.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io;
 use std::path::Path;
 
@@ -14,8 +14,9 @@ use scryer_media_types::{DiscMetadata, DiscTitle};
 
 use super::folder::{self, Listing};
 use super::refusal;
-use crate::media::disc_files::{DVD_SECTOR, DiscFiles, cell_sectors};
+use crate::media::disc_files::{DVD_SECTOR, DiscFiles, FileRange, cell_sectors};
 use crate::media::disc_pieces::add_named_pieces;
+use crate::media::disc_selection::could_be_offered;
 
 /// The disc as its stored navigation files describe it, every title with
 /// its navigation facts; facts that need a stream file are incomplete.
@@ -115,6 +116,113 @@ pub fn titles_bytes(disc: &DiscMetadata, listing: &Listing, selected: &[String])
         .filter(|title| selected.contains(&title.id))
         .map(|title| title_bytes_in(title, &files))
         .fold(0_u64, u64::saturating_add)
+}
+
+/// The bytes of the titles `chosen`, each of them on the disc; `None` when
+/// the navigation lacks one or does not say how much one plays.
+pub(super) fn chosen_titles_bytes(
+    disc: &DiscMetadata,
+    listing: &Listing,
+    chosen: &[String],
+) -> Option<u64> {
+    let files = disc_files(listing);
+    let titles: HashMap<&str, &DiscTitle> = disc
+        .titles
+        .iter()
+        .map(|title| (title.id.as_str(), title))
+        .collect();
+    chosen
+        .iter()
+        .map(|id| {
+            let bytes = title_bytes_in(titles.get(id.as_str())?, &files);
+            (bytes > 0).then_some(bytes)
+        })
+        .try_fold(0_u64, |sum, bytes| Some(sum.saturating_add(bytes?)))
+}
+
+/// How much of the disc's title data the titles `chosen` play: a stretch of
+/// a file that several titles play counts once on each side, so a play-all
+/// and its parts are not counted twice. All of it is what the titles that can
+/// be offered for import play, with the chosen ones; stills and loops, menus
+/// and what no title plays are no part of it, nor is a title whose files the
+/// disc does not list. `None` when a chosen title is not on the disc or its
+/// size is not known.
+pub(super) fn title_data(
+    disc: &DiscMetadata,
+    listing: &Listing,
+    chosen: &[String],
+) -> Option<super::chosen_titles::TitleData> {
+    let files = disc_files(listing);
+    let wanted: HashSet<&str> = chosen.iter().map(String::as_str).collect();
+    let mut found: HashSet<&str> = HashSet::with_capacity(wanted.len());
+    let mut played = PlayedStretches::default();
+    let mut others = PlayedStretches::default();
+    for title in &disc.titles {
+        let ranges = title
+            .segments
+            .iter()
+            .enumerate()
+            .map(|(at, segment)| files.of_segment(title, at, segment))
+            .collect::<Option<Vec<_>>>()
+            .map(|ranges| ranges.into_iter().flatten().collect::<Vec<_>>());
+        if wanted.contains(title.id.as_str()) {
+            let ranges = ranges?;
+            if ranges.iter().all(|range| range.length == 0) {
+                return None;
+            }
+            found.insert(title.id.as_str());
+            played.add(ranges);
+        } else if could_be_offered(title)
+            && let Some(ranges) = ranges
+        {
+            others.add(ranges);
+        }
+    }
+    if found.len() != wanted.len() {
+        return None;
+    }
+    let chosen = played.bytes();
+    others.join(played);
+    Some(super::chosen_titles::TitleData {
+        chosen,
+        all: others.bytes(),
+    })
+}
+
+/// Stretches of the disc's files, by file, as begin and end.
+#[derive(Default)]
+struct PlayedStretches<'a>(HashMap<&'a str, Vec<(u64, u64)>>);
+
+impl<'a> PlayedStretches<'a> {
+    fn add(&mut self, ranges: Vec<FileRange<'a>>) {
+        for range in ranges {
+            let end = range.offset.saturating_add(range.length);
+            self.0
+                .entry(range.path)
+                .or_default()
+                .push((range.offset, end));
+        }
+    }
+
+    fn join(&mut self, other: Self) {
+        for (path, stretches) in other.0 {
+            self.0.entry(path).or_default().extend(stretches);
+        }
+    }
+
+    /// The bytes of them all, each byte once.
+    fn bytes(&mut self) -> u64 {
+        let mut bytes = 0_u64;
+        for stretches in self.0.values_mut() {
+            stretches.sort_unstable();
+            let mut counted = 0_u64;
+            for (begin, end) in stretches.iter().copied() {
+                bytes = bytes.saturating_add(end.saturating_sub(begin.max(counted)));
+                counted = counted.max(end);
+            }
+        }
+        bytes
+    }
 }
 
 /// The facts of a title the navigation files give, compared before and

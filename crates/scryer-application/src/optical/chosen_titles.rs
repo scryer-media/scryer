@@ -1,6 +1,10 @@
-//! Reading only the chosen titles of a disc, with MakeMKV: which of the
-//! disc's titles it can deliver, as its own scan of the disc says, what is
-//! asked of it for each, and the MKVs that arrived.
+//! Reading only the chosen titles of a disc: which of them can be read
+//! alone, what is asked of the worker for them, and what arrived.
+//!
+//! A Blu-ray's title is read as the stretches of the clips it plays
+//! ([`ranges`]), where the drive's worker has MakeMKV's library. Any other is
+//! asked of MakeMKV, which writes an MKV of those its own scan of the disc
+//! says it can deliver.
 //!
 //! A title is matched by the playlist or whole clip it is and the exact
 //! clips it plays, never by its runtime or place in a list. The scan is
@@ -36,6 +40,48 @@ pub struct ArrivedTitle {
     pub size: u64,
     /// The BLAKE3 the worker sent and Scryer checked, in hex.
     pub blake3: String,
+}
+
+/// A stretch of one of the disc's clips, in a file of its own in the
+/// import's folder.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KeptRange {
+    /// The clip's path on the disc.
+    pub path: String,
+    /// Where in the clip the file starts.
+    pub offset: u64,
+    pub length: u64,
+    /// The BLAKE3 the worker sent and Scryer checked, in hex.
+    pub blake3: String,
+}
+
+impl KeptRange {
+    /// The name of its file among the import's titles: built from what it
+    /// holds, never the clip's own.
+    pub(crate) fn file_name(&self) -> String {
+        let mut name = blake3::Hasher::new();
+        name.update(self.path.to_ascii_uppercase().as_bytes());
+        name.update(&[0]);
+        name.update(&self.offset.to_le_bytes());
+        name.update(&self.length.to_le_bytes());
+        format!("{}.m2ts", &name.finalize().to_hex().as_str()[..16])
+    }
+}
+
+/// A chosen title that arrived as the stretches of the clips it plays.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RangedTitle {
+    pub disc_title_id: String,
+    pub files: Vec<KeptRange>,
+}
+
+/// What of a chosen title is in the import's folder.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TitleHere<'a> {
+    /// The MKV MakeMKV wrote of it.
+    File(&'a ArrivedTitle),
+    /// The stretches of the clips it plays.
+    Ranges(&'a RangedTitle),
 }
 
 /// Why a title of a disc is not offered.
@@ -97,13 +143,14 @@ fn title_file(disc_title_id: &str) -> String {
     format!("{}.mkv", &name.as_str()[..16])
 }
 
+/// The folder of what arrived of the chosen titles.
+pub fn titles_folder(scratch: &Path, id: &str) -> Option<PathBuf> {
+    Some(folder::import_folder(scratch, id)?.join(TITLES_FOLDER))
+}
+
 /// Where the MKV of the title `disc_title_id` is kept.
 pub fn title_path(scratch: &Path, id: &str, disc_title_id: &str) -> Option<PathBuf> {
-    Some(
-        folder::import_folder(scratch, id)?
-            .join(TITLES_FOLDER)
-            .join(title_file(disc_title_id)),
-    )
+    Some(titles_folder(scratch, id)?.join(title_file(disc_title_id)))
 }
 
 /// Keep a scan in the import's folder, in place of an earlier one. A folder
@@ -144,11 +191,13 @@ fn write_blocking<T: Serialize>(path: &Path, value: &T) -> Result<(), refusal::O
         .map_err(|_| refusal::OpticalReason::ReadIncomplete)
 }
 
-/// What the reads of an import's chosen titles left: the MKVs that arrived,
-/// and why each other title that was asked for did not.
+/// What the reads of an import's chosen titles left: the titles that
+/// arrived, and why each other title that was asked for did not.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TitlesRead {
-    pub arrived: Vec<ArrivedTitle>,
+    arrived: Vec<ArrivedTitle>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    ranged: Vec<RangedTitle>,
     missing: Vec<MissingTitle>,
 }
 
@@ -159,14 +208,26 @@ struct MissingTitle {
 }
 
 impl TitlesRead {
-    /// The title's MKV, or why there is none.
-    pub fn of(&self, disc_title_id: &str) -> Result<&ArrivedTitle, OpticalTitleReason> {
+    /// Whether no title arrived.
+    pub fn is_empty(&self) -> bool {
+        self.arrived.is_empty() && self.ranged.is_empty()
+    }
+
+    /// What is here of the title, or why nothing is.
+    pub fn of(&self, disc_title_id: &str) -> Result<TitleHere<'_>, OpticalTitleReason> {
         if let Some(arrived) = self
             .arrived
             .iter()
             .find(|title| title.disc_title_id == disc_title_id)
         {
-            return Ok(arrived);
+            return Ok(TitleHere::File(arrived));
+        }
+        if let Some(ranged) = self
+            .ranged
+            .iter()
+            .find(|title| title.disc_title_id == disc_title_id)
+        {
+            return Ok(TitleHere::Ranges(ranged));
         }
         Err(self
             .missing
@@ -174,6 +235,16 @@ impl TitlesRead {
             .find(|title| title.disc_title_id == disc_title_id)
             .and_then(|title| title.reason.known())
             .unwrap_or(OpticalTitleReason::NotRead))
+    }
+
+    /// Forget what was said of the title.
+    fn forget(&mut self, disc_title_id: &str) {
+        self.arrived
+            .retain(|kept| kept.disc_title_id != disc_title_id);
+        self.ranged
+            .retain(|kept| kept.disc_title_id != disc_title_id);
+        self.missing
+            .retain(|kept| kept.disc_title_id != disc_title_id);
     }
 }
 
@@ -209,22 +280,65 @@ pub(crate) fn keep_titles_blocking(
     missing: Vec<(String, OpticalTitleReason)>,
     resuming: bool,
 ) -> Result<(), refusal::OpticalReason> {
+    let folder = titles_folder(scratch, id).ok_or(refusal::OpticalReason::ReadIncomplete)?;
+    let mut moves = Vec::with_capacity(titles.len());
+    let mut arrived = Vec::with_capacity(titles.len());
+    for (from, title) in titles {
+        moves.push((
+            from,
+            folder.join(title_file(&title.disc_title_id)),
+            title.size,
+        ));
+        arrived.push(title);
+    }
+    keep_blocking(scratch, id, &moves, missing, resuming, |read| {
+        for title in arrived {
+            read.forget(&title.disc_title_id);
+            read.arrived.push(title);
+        }
+    })
+}
+
+/// Move `files`, each from its upload, into the import's folder and note
+/// `titles`, which play them, as arrived; all else as
+/// [`keep_titles_blocking`] does. What an earlier read left of a title stays
+/// beside them and goes with the import's folder.
+pub(crate) fn keep_ranges_blocking(
+    scratch: &Path,
+    id: &str,
+    files: Vec<(PathBuf, KeptRange)>,
+    titles: Vec<RangedTitle>,
+    missing: Vec<(String, OpticalTitleReason)>,
+    resuming: bool,
+) -> Result<(), refusal::OpticalReason> {
+    let folder = titles_folder(scratch, id).ok_or(refusal::OpticalReason::ReadIncomplete)?;
+    let moves: Vec<_> = files
+        .into_iter()
+        .map(|(from, range)| (from, folder.join(range.file_name()), range.length))
+        .collect();
+    keep_blocking(scratch, id, &moves, missing, resuming, |read| {
+        for title in titles {
+            read.forget(&title.disc_title_id);
+            read.ranged.push(title);
+        }
+    })
+}
+
+/// Place `moves`, all or none, and note what `arrived` says came with them.
+fn keep_blocking(
+    scratch: &Path,
+    id: &str,
+    moves: &[(PathBuf, PathBuf, u64)],
+    missing: Vec<(String, OpticalTitleReason)>,
+    resuming: bool,
+    arrived: impl FnOnce(&mut TitlesRead),
+) -> Result<(), refusal::OpticalReason> {
     let folder =
         folder::import_folder(scratch, id).ok_or(refusal::OpticalReason::ReadIncomplete)?;
     let listed = format!("{TITLES_FOLDER}/{ARRIVED_FILE}");
     folder::create_parents_blocking(&folder, [listed.as_str()])?;
     let mut read = titles_read_blocking(scratch, id)?;
-    let mut moves = Vec::with_capacity(titles.len());
-    for (from, title) in titles {
-        let to = title_path(scratch, id, &title.disc_title_id)
-            .ok_or(refusal::OpticalReason::ReadIncomplete)?;
-        moves.push((from, to, title.size));
-        read.arrived
-            .retain(|kept| kept.disc_title_id != title.disc_title_id);
-        read.missing
-            .retain(|kept| kept.disc_title_id != title.disc_title_id);
-        read.arrived.push(title);
-    }
+    arrived(&mut read);
     for (disc_title_id, reason) in missing {
         read.missing
             .retain(|kept| kept.disc_title_id != disc_title_id);
@@ -233,9 +347,110 @@ pub(crate) fn keep_titles_blocking(
             reason: reason.into(),
         });
     }
-    folder::move_all_or_none_blocking(&moves, resuming, || {
+    folder::move_all_or_none_blocking(moves, resuming, || {
         write_blocking(&folder.join(listed), &read)
     })
+}
+
+#[cfg(feature = "runtime-media-analysis")]
+pub(super) use ranges::plan_ranges;
+
+/// Reading a Blu-ray's chosen titles as the stretches of the clips they
+/// play.
+#[cfg(feature = "runtime-media-analysis")]
+mod ranges {
+    use std::collections::HashMap;
+
+    use scryer_media_types::DiscMetadata;
+    use scryer_transcode_command::ClipRange;
+
+    use super::super::placement::listed_stream_folder;
+    use super::super::titles::{disc_files, title_bytes};
+    use super::folder;
+    use crate::media::disc_selection::{DiscEvidence, film_title, find_title, is_dvd, remux};
+    use crate::transcoding::jobs::disc::{HeldRange, HeldRanges};
+    use crate::transcoding::jobs::{OpticalRangeTitle, OpticalRangesRead};
+
+    /// A read of chosen titles as stretches of clips.
+    pub(in super::super) struct PlannedRanges {
+        pub(in super::super) read: OpticalRangesRead,
+        /// What the titles play, each counted whole.
+        pub(in super::super) titles_bytes: u64,
+    }
+
+    /// The read of the titles `ids`, all of what each plays and the copy
+    /// reads of it. `None` unless every one of them can be copied from such
+    /// stretches as the navigation describes it.
+    pub(in super::super) fn plan_ranges(
+        disc: &DiscMetadata,
+        listing: &folder::Listing,
+        ids: &[String],
+    ) -> Option<PlannedRanges> {
+        if ids.is_empty() || is_dvd(disc) {
+            return None;
+        }
+        let files = disc_files(listing);
+        let lengths: HashMap<&str, u64> = listing
+            .streams()
+            .map(|file| (file.path.as_str(), file.length))
+            .collect();
+        let mut clips = Vec::new();
+        let mut played = Vec::with_capacity(ids.len());
+        let mut titles_bytes = 0u64;
+        for id in ids {
+            let title = find_title(disc, id)?;
+            let ranges = files.of_title(disc, title)?;
+            for range in &ranges {
+                clips.push(ClipRange {
+                    path: range.path.to_owned(),
+                    clip_length: *lengths.get(range.path)?,
+                    offset: range.offset,
+                    length: range.length,
+                });
+            }
+            titles_bytes = titles_bytes.saturating_add(title_bytes(title, listing));
+            played.push(ranges);
+        }
+        let mut read = OpticalRangesRead {
+            clips,
+            titles: Vec::with_capacity(ids.len()),
+        };
+        let held: Vec<HeldRange> = read
+            .merged()?
+            .into_iter()
+            .map(|range| HeldRange {
+                range,
+                file: String::new(),
+            })
+            .collect();
+        let held = HeldRanges::new(&held);
+        let folder = listed_stream_folder(listing).ok()?;
+        for (id, ranges) in ids.iter().zip(played) {
+            let mut files = ranges
+                .iter()
+                .map(|range| {
+                    let (index, _) = held.find(range.path, range.offset, range.length)?;
+                    u32::try_from(index).ok()
+                })
+                .collect::<Option<Vec<u32>>>()?;
+            files.sort_unstable();
+            files.dedup();
+            let evidence = DiscEvidence {
+                runtime_seconds: None,
+                lookup: None,
+            };
+            let choice = film_title(disc, &evidence, Some(id)).ok()?;
+            remux(disc, &choice, String::new(), &folder.dir, &folder.files)
+                .ok()?
+                .read_from_ranges(&held)
+                .ok()?;
+            read.titles.push(OpticalRangeTitle {
+                disc_title_id: id.clone(),
+                files,
+            });
+        }
+        Some(PlannedRanges { read, titles_bytes })
+    }
 }
 
 #[cfg(feature = "runtime-media-analysis")]
@@ -374,7 +589,6 @@ mod scan {
     use scryer_domain::{
         OpticalImport, OpticalImportState, OpticalTitleScan, OpticalTitleScanStart, User,
     };
-    use scryer_transcode_link::checkin::DriveState;
     use tokio_util::sync::CancellationToken;
     use tracing::{info, warn};
 
@@ -386,7 +600,9 @@ mod scan {
 
     impl AppUseCase {
         /// Have the drive's worker scan its disc for the titles MakeMKV
-        /// finds, which a read of chosen titles needs. The scan runs behind
+        /// finds, which a read of chosen titles needs, so that what the
+        /// start would do is known before it; a start has the disc scanned
+        /// by itself. The scan runs behind
         /// the request and holds the drive; its outcome is recorded on the
         /// import (`title_scan`, `title_scan_code`) and announced. A scan
         /// already running is left to run. Refuses with
@@ -418,38 +634,31 @@ mod scan {
             if row.title_scan == OpticalTitleScan::Scanning {
                 return Ok(row);
             }
+            self.begin_title_scan(&row).await?;
+            self.optical_import(actor, id).await
+        }
+
+        /// Begin the scan of `row`'s disc behind the caller. Its end goes on
+        /// with a start that waits for it. Refuses as
+        /// [`Self::scan_optical_titles`] does.
+        pub(in super::super) async fn begin_title_scan(
+            &self,
+            row: &OpticalImport,
+        ) -> AppResult<()> {
             self.ensure_optical_worker_takes_work(&row.worker_id)
                 .await?;
-            self.optical_titles_mode(&row)?;
+            self.optical_titles_mode(row)?;
             let fingerprint = row
                 .disc_fingerprint
                 .as_deref()
                 .and_then(|hex| blake3::Hash::from_hex(hex).ok())
                 .map(|hash| *hash.as_bytes())
                 .ok_or_else(not_ready)?;
-            let refused = |reason: refusal::OpticalReason| {
-                AppError::validation_refused(reason, "The drive cannot scan its disc now.")
-            };
             if let Some((generation, _)) = self.optical_drive_now(&row.worker_id, &row.drive_id) {
                 self.take_drive_from_menu_fetch(&row.worker_id, &row.drive_id, generation)
                     .await;
             }
-            let generation = match self.optical_drive_now(&row.worker_id, &row.drive_id) {
-                Some((generation, DriveState::Ready)) => generation,
-                Some((_, DriveState::Reading | DriveState::Loading)) => {
-                    return Err(refused(refusal::OpticalReason::DriveBusy));
-                }
-                Some((_, DriveState::PermissionDenied)) => {
-                    return Err(refused(refusal::OpticalReason::DrivePermissionDenied));
-                }
-                Some((_, DriveState::Empty)) => {
-                    return Err(refused(refusal::OpticalReason::DiscRemoved));
-                }
-                Some((_, DriveState::Unavailable | DriveState::Faulted | DriveState::Unknown)) => {
-                    return Err(refused(refusal::OpticalReason::DiscUnreadable));
-                }
-                None => return Err(refused(refusal::OpticalReason::WorkerDisconnected)),
-            };
+            let generation = self.optical_drive_to_scan(&row.worker_id, &row.drive_id)?;
             // Counted as running before the row says so, so no
             // reconciliation takes this scan for one an earlier process left.
             let running = Running::begin(self, &row.id);
@@ -463,19 +672,25 @@ mod scan {
                 OpticalTitleScanStart::Started => {}
                 OpticalTitleScanStart::NotReady => return Err(not_ready()),
                 OpticalTitleScanStart::DriveBusy => {
-                    return Err(refused(refusal::OpticalReason::DriveBusy));
+                    return Err(super::super::inventory::cannot_scan(
+                        refusal::OpticalReason::DriveBusy,
+                    ));
                 }
             }
             self.announce_optical_import(&row.id).await;
             let app = self.clone();
+            let row = row.clone();
             self.transcode_queue()
                 .spawn_optical_until(move |stop| async move {
                     app.run_title_scan(&row, generation, fingerprint, &running, &stop)
                         .await;
                     drop(running);
                     app.announce_optical_import(&row.id).await;
+                    if !stop.is_cancelled() {
+                        app.resume_optical_start(&row.id).await;
+                    }
                 });
-            self.optical_import(actor, id).await
+            Ok(())
         }
 
         async fn run_title_scan(
@@ -589,15 +804,19 @@ mod scan {
                     .collect();
                 let asked = self.optical_title_requests(&row, None).await?;
                 let pieces = self.optical_menu_piece_ids(&row).await?;
+                let refused = asked
+                    .into_iter()
+                    .filter_map(|(id, asked)| Some((id, asked.err()?)))
+                    .chain(
+                        pieces
+                            .into_iter()
+                            .map(|id| (id, OpticalTitleReason::PartOfClip)),
+                    )
+                    .collect();
                 found.extend(
-                    asked
+                    self.optical_titles_no_range_reads(&row, refused)
+                        .await?
                         .into_iter()
-                        .filter_map(|(id, asked)| Some((id, asked.err()?)))
-                        .chain(
-                            pieces
-                                .into_iter()
-                                .map(|id| (id, OpticalTitleReason::PartOfClip)),
-                        )
                         .filter(|(id, _)| listed.insert(id.clone()))
                         .map(|(disc_title_id, reason)| OpticalTitleNotOffered {
                             disc_title_id,
@@ -633,6 +852,72 @@ mod scan {
                 end_cursor: titles.last().map(|title| title.disc_title_id.clone()),
                 titles,
                 has_next_page,
+            })
+        }
+
+        /// Those of `refused`, titles MakeMKV cannot deliver alone, that a
+        /// read of the clip stretches they play cannot deliver either.
+        async fn optical_titles_no_range_reads(
+            &self,
+            row: &OpticalImport,
+            refused: Vec<(String, OpticalTitleReason)>,
+        ) -> AppResult<Vec<(String, OpticalTitleReason)>> {
+            if refused.is_empty() || !self.optical_ranges_mode(row) {
+                return Ok(refused);
+            }
+            let scratch = self
+                .transcode_scratch()
+                .ok_or_else(not_ready)?
+                .to_path_buf();
+            let id = row.id.clone();
+            tokio::task::spawn_blocking(move || {
+                let (listing, disc) = super::super::titles::probe_stored_titles_blocking(
+                    &scratch,
+                    &id,
+                    refused.iter().map(|(id, _)| id.as_str()),
+                )?;
+                Ok(refused
+                    .into_iter()
+                    .filter(|(id, _)| {
+                        plan_ranges(&disc, &listing, std::slice::from_ref(id)).is_none()
+                    })
+                    .collect())
+            })
+            .await
+            .map_err(|error| AppError::Repository(format!("reading a disc's titles: {error}")))?
+            .map_err(|reason: refusal::OpticalReason| {
+                AppError::validation_refused(reason, "The disc's titles could not be read.")
+            })
+        }
+
+        /// The read of the titles `ids` as the clip stretches they play;
+        /// `None` where the drive's worker does not take one, or not of every
+        /// one of them.
+        pub(in super::super) async fn plan_optical_ranges(
+            &self,
+            row: &OpticalImport,
+            ids: &[String],
+        ) -> AppResult<Option<super::ranges::PlannedRanges>> {
+            if !self.optical_ranges_mode(row) {
+                return Ok(None);
+            }
+            let scratch = self
+                .transcode_scratch()
+                .ok_or_else(not_ready)?
+                .to_path_buf();
+            let (id, ids) = (row.id.clone(), ids.to_vec());
+            tokio::task::spawn_blocking(move || {
+                let (listing, disc) = super::super::titles::probe_stored_titles_blocking(
+                    &scratch,
+                    &id,
+                    ids.iter().map(String::as_str),
+                )?;
+                Ok(plan_ranges(&disc, &listing, &ids))
+            })
+            .await
+            .map_err(|error| AppError::Repository(format!("reading a disc's titles: {error}")))?
+            .map_err(|reason: refusal::OpticalReason| {
+                AppError::validation_refused(reason, "The disc's titles could not be read.")
             })
         }
 
@@ -758,7 +1043,39 @@ mod scan {
     }
 
     impl AppUseCase {
-        /// Whether the titles of the import's disc can be read alone: its
+        /// What the worker of the import's drive said of its disc work, while
+        /// it is connected and takes work.
+        fn optical_disc_worker(
+            &self,
+            row: &OpticalImport,
+        ) -> Option<scryer_transcode_link::checkin::Optical> {
+            self.services
+                .config
+                .transcode_worker_connections
+                .optical_workers()
+                .into_iter()
+                .find(|worker| worker.worker_id == row.worker_id && !worker.off)
+                .and_then(|worker| worker.optical)
+        }
+
+        /// Whether chosen titles of the import's disc can be read as the
+        /// clip stretches they play: it is a Blu-ray, and its worker says
+        /// that MakeMKV's library and a registration are there. Never where
+        /// the operator chose FreeMKV for the disc. Read from memory.
+        pub(in super::super) fn optical_ranges_mode(&self, row: &OpticalImport) -> bool {
+            use scryer_domain::{OpticalDiscType, OpticalReaderKind};
+            let bluray = match row.disc_type {
+                Some(OpticalDiscType::BluRay | OpticalDiscType::Uhd) => true,
+                Some(OpticalDiscType::Dvd) | None => false,
+            };
+            bluray
+                && row.reader_choice != Some(OpticalReaderKind::FreeMkv)
+                && self
+                    .optical_disc_worker(row)
+                    .is_some_and(|optical| optical.clip_ranges)
+        }
+
+        /// Whether MakeMKV can write chosen titles of the import's disc: its
         /// worker has a registered MakeMKV that reads titles. Otherwise
         /// `OPTICAL_WORKER_DISCONNECTED`, `OPTICAL_TITLES_MODE_UNAVAILABLE`
         /// or `OPTICAL_READER_REGISTRATION_REQUIRED`. Read from memory.
@@ -770,15 +1087,7 @@ mod scan {
             if row.disc_type.is_none() {
                 return Err(not_ready());
             }
-            let optical = self
-                .services
-                .config
-                .transcode_worker_connections
-                .optical_workers()
-                .into_iter()
-                .find(|worker| worker.worker_id == row.worker_id && !worker.off)
-                .and_then(|worker| worker.optical);
-            let Some(optical) = optical else {
+            let Some(optical) = self.optical_disc_worker(row) else {
                 return refused(
                     refusal::OpticalReason::WorkerDisconnected,
                     "The drive's worker is not connected.",
@@ -831,6 +1140,13 @@ mod no_scan {
             no_discs()
         }
 
+        pub(in super::super) async fn begin_title_scan(
+            &self,
+            _row: &OpticalImport,
+        ) -> AppResult<()> {
+            no_discs()
+        }
+
         pub async fn optical_titles_not_offered(
             &self,
             _actor: &User,
@@ -858,35 +1174,194 @@ mod no_scan {
         pub fn optical_titles_mode(&self, _row: &OpticalImport) -> AppResult<()> {
             no_discs()
         }
+
+        pub(in super::super) fn optical_ranges_mode(&self, _row: &OpticalImport) -> bool {
+            false
+        }
     }
 }
 
 impl crate::AppUseCase {
-    /// What a read of the import's disc copies when its start does not say,
-    /// and whether it can be of chosen titles alone
-    /// ([`Self::optical_titles_mode`]).
+    /// Whether the import's disc can be read for chosen titles alone.
     pub async fn optical_copy_choices(
         &self,
         actor: &scryer_domain::User,
         id: &str,
     ) -> crate::AppResult<OpticalCopyChoices> {
         let row = self.optical_import(actor, id).await?;
-        let titles = self.optical_titles_mode(&row).is_ok();
         Ok(OpticalCopyChoices {
-            default: if titles {
-                self.optical_copy_mode().await?
-            } else {
-                OpticalCopyMode::WholeDisc
-            },
-            titles,
+            titles: self.optical_reads_titles_alone(&row),
         })
+    }
+
+    /// Whether chosen titles of the import's disc can be read alone, as the
+    /// clip stretches they play ([`Self::optical_ranges_mode`]) or by MakeMKV
+    /// ([`Self::optical_titles_mode`]).
+    pub(super) fn optical_reads_titles_alone(&self, row: &scryer_domain::OpticalImport) -> bool {
+        self.optical_ranges_mode(row) || self.optical_titles_mode(row).is_ok()
+    }
+
+    /// What the stored navigation and scan of the import's disc say of the
+    /// titles `ids`; `None` when the navigation does not read.
+    #[cfg(feature = "runtime-media-analysis")]
+    pub(super) async fn optical_chosen_on_disc(
+        &self,
+        row: &scryer_domain::OpticalImport,
+        titles: &[scryer_domain::OpticalSelectedTitle],
+    ) -> Option<ChosenOnDisc> {
+        let scratch = self.transcode_scratch()?.to_path_buf();
+        let id = row.id.clone();
+        let scan_failed = row.title_scan == scryer_domain::OpticalTitleScan::Failed;
+        let (by_ranges, by_makemkv) = (
+            self.optical_ranges_mode(row),
+            self.optical_titles_mode(row).is_ok(),
+        );
+        let chosen: Vec<String> = titles
+            .iter()
+            .map(|title| title.disc_title_id.clone())
+            .collect();
+        tokio::task::spawn_blocking(move || {
+            let (listing, disc) = super::titles::probe_stored_titles_blocking(
+                &scratch,
+                &id,
+                chosen.iter().map(String::as_str),
+            )
+            .ok()?;
+            let alone = if by_ranges && plan_ranges(&disc, &listing, &chosen).is_some() {
+                TitlesAlone::Delivered
+            } else if by_makemkv {
+                let scan = read_scan_blocking(&scratch, &id).ok();
+                titles_alone(&disc, &listing, scan.as_ref(), scan_failed, &chosen)
+            } else {
+                TitlesAlone::Refused
+            };
+            Some(ChosenOnDisc {
+                titles_bytes: super::titles::chosen_titles_bytes(&disc, &listing, &chosen),
+                data: super::titles::title_data(&disc, &listing, &chosen),
+                disc_bytes: listing.stream_bytes(),
+                alone,
+            })
+        })
+        .await
+        .ok()
+        .flatten()
+    }
+
+    #[cfg(not(feature = "runtime-media-analysis"))]
+    pub(super) async fn optical_chosen_on_disc(
+        &self,
+        _row: &scryer_domain::OpticalImport,
+        _titles: &[scryer_domain::OpticalSelectedTitle],
+    ) -> Option<ChosenOnDisc> {
+        None
+    }
+}
+
+/// Whether MakeMKV can deliver each title of `chosen` alone, in one read. A
+/// run of a title's chapters it never can, scanned or not.
+#[cfg(feature = "runtime-media-analysis")]
+fn titles_alone(
+    disc: &scryer_media_types::DiscMetadata,
+    listing: &folder::Listing,
+    scan: Option<&TitleScan>,
+    scan_failed: bool,
+    chosen: &[String],
+) -> TitlesAlone {
+    use scryer_domain::DiscTitleId;
+    if chosen
+        .iter()
+        .any(|id| matches!(DiscTitleId::parse(id), DiscTitleId::Chapters { .. }))
+    {
+        return TitlesAlone::Refused;
+    }
+    let Some(scan) = scan else {
+        return if scan_failed {
+            TitlesAlone::Refused
+        } else {
+            TitlesAlone::NotScanned
+        };
+    };
+    let wanted: std::collections::HashSet<&str> = chosen.iter().map(String::as_str).collect();
+    let asked: Result<Vec<_>, _> = chosen_requests(disc, listing, scan, |id| wanted.contains(id))
+        .into_iter()
+        .map(|(_, asked)| asked)
+        .collect();
+    match asked {
+        Ok(titles) => {
+            if (scryer_transcode_command::TitleRead { titles }).within() {
+                TitlesAlone::Delivered
+            } else {
+                TitlesAlone::Refused
+            }
+        }
+        Err(_) => TitlesAlone::Refused,
+    }
+}
+
+/// How much of the disc's title data the chosen titles have to be for the
+/// whole disc to be read, in percent: at 80 and more, reading the titles
+/// alone would spare little of the read, and what is read of the disc can
+/// show its previews.
+const WHOLE_DISC_PERCENT: u64 = 80;
+
+/// The bytes the chosen titles play and those all the disc's titles play,
+/// what titles share counted once.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct TitleData {
+    pub(super) chosen: u64,
+    pub(super) all: u64,
+}
+
+/// Whether the chosen titles can be read alone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
+pub(super) enum TitlesAlone {
+    Delivered,
+    /// One of them cannot be, or MakeMKV's scan of the disc failed.
+    Refused,
+    /// The disc was not scanned, which a read of the titles asks for.
+    NotScanned,
+}
+
+/// What a disc's navigation and scan say of the titles chosen from it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct ChosenOnDisc {
+    /// What the titles play, each counted whole; `None` when none is chosen
+    /// or one's size is not known.
+    pub(super) titles_bytes: Option<u64>,
+    /// `None` when the size of a chosen title is not known.
+    pub(super) data: Option<TitleData>,
+    /// Every stream file of the disc.
+    pub(super) disc_bytes: u64,
+    pub(super) alone: TitlesAlone,
+}
+
+/// What a read for the chosen titles copies when nobody names it: the whole
+/// disc when the titles are [`WHOLE_DISC_PERCENT`] of its title data or more,
+/// when their size is not known, or when they cannot be read alone, by the
+/// drive's worker at all (`available`) or as what each of them plays; else the
+/// titles alone.
+pub(super) fn copy_mode_for(available: bool, chosen: Option<&ChosenOnDisc>) -> OpticalCopyMode {
+    let Some(chosen) = chosen.filter(|_| available) else {
+        return OpticalCopyMode::WholeDisc;
+    };
+    match chosen.alone {
+        TitlesAlone::Refused => return OpticalCopyMode::WholeDisc,
+        TitlesAlone::Delivered | TitlesAlone::NotScanned => {}
+    }
+    let part = chosen.data.is_some_and(|data| {
+        u128::from(data.chosen) * 100 < u128::from(data.all) * u128::from(WHOLE_DISC_PERCENT)
+    });
+    if part {
+        OpticalCopyMode::SelectedTitles
+    } else {
+        OpticalCopyMode::WholeDisc
     }
 }
 
 /// How a disc can be read now.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OpticalCopyChoices {
-    pub default: OpticalCopyMode,
     /// Whether chosen titles can be read alone; the whole disc always can.
     pub titles: bool,
 }

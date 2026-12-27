@@ -290,7 +290,7 @@ impl AppUseCase {
                         ) => super::held_copy::read_blocking(&scratch, &row.id).is_err(),
                         (scryer_domain::OpticalCopyMode::SelectedTitles, _) => {
                             super::chosen_titles::titles_read_blocking(&scratch, &row.id)
-                                .map_or(true, |read| read.arrived.is_empty())
+                                .map_or(true, |read| read.is_empty())
                         }
                     })
                     .collect::<Vec<_>>()

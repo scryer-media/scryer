@@ -401,10 +401,8 @@ impl TranscodeWorkerConnections for TranscodeLink {
         generation: u64,
         fingerprint: [u8; 32],
         language: Option<&str>,
-    ) -> Result<
-        scryer_application::optical::early_menu::FetchedMenu,
-        scryer_application::optical::early_menu::MenuFetchEnd,
-    > {
+        previews: bool,
+    ) -> scryer_application::optical::early_menu::MenuAnswer {
         self.jobs
             .optical_menu_clips(
                 worker_id,
@@ -413,6 +411,7 @@ impl TranscodeWorkerConnections for TranscodeLink {
                 generation,
                 fingerprint,
                 language,
+                previews,
             )
             .await
     }

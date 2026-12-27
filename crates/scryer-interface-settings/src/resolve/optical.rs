@@ -5,14 +5,17 @@ use scryer_application::AppUseCase;
 use scryer_application::optical::{
     OpticalAnswersInput, OpticalImportProgress, OpticalImportViewer, OpticalKeyFileView,
     OpticalReadChoice, OpticalWorkerReading, OpticalWorkerView, inventory::OpticalDrive,
-    makemkv_key::reader_registration, settings::OpticalSettings,
+    inventory::disc_kind as kind_of_disc, makemkv_key::reader_registration,
+    settings::OpticalSettings,
 };
-use scryer_domain::{OpticalImport, OpticalReaderRegistration, User};
-use scryer_interface_core::to_gql_error;
+use scryer_domain::{
+    OpticalDiscKind, OpticalDraft, OpticalImport, OpticalReaderRegistration, User,
+};
+use scryer_interface_core::{actor_from_ctx, to_gql_error};
 use scryer_interface_media::types::Long;
 use scryer_transcode_link::checkin::{DiscFormat, DriveState, Reader, ReaderMissing};
 use scryer_transcode_link::messages::ReaderKind;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// The caller as a viewer of optical imports, read once for the request and
 /// only when the query selects `viewerCanCancel`: on the import itself, or
@@ -39,39 +42,67 @@ pub(crate) async fn import_viewer(
         .map_err(to_gql_error)
 }
 
-/// How far each of `rows` has come, read once for all, or nothing when the
-/// query does not select `progress`, as [`import_viewer`].
+/// What the query selects beside the imports themselves, by import.
+#[derive(Default)]
+pub struct ImportParts {
+    pub(crate) progress: HashMap<String, OpticalImportProgress>,
+    pub(crate) drafts: HashMap<String, OpticalDraft>,
+    /// The imports others of these went on as that the caller may open.
+    pub(crate) openable: HashSet<String>,
+}
 
-pub(crate) async fn import_progress(
+/// How far each of `rows` has come and what is picked in it, each read once
+/// for all and only when the query selects it, as [`import_viewer`].
+pub(crate) async fn import_parts(
     ctx: &Context<'_>,
     app: &AppUseCase,
     rows: &[OpticalImport],
     in_items: bool,
-) -> GqlResult<HashMap<String, OpticalImportProgress>> {
+) -> GqlResult<ImportParts> {
     let selection = ctx.look_ahead();
     let selection = if in_items {
         selection.field("items")
     } else {
         selection
     };
-    if !selection.field("progress").exists() {
-        return Ok(HashMap::new());
+    let mut parts = ImportParts::default();
+    if selection.field("progress").exists() {
+        parts.progress = app
+            .optical_import_progress(rows)
+            .await
+            .map_err(to_gql_error)?;
     }
-    app.optical_import_progress(rows)
-        .await
-        .map_err(to_gql_error)
+    if selection.field("draft").exists() {
+        let ids: Vec<String> = rows.iter().map(|row| row.id.clone()).collect();
+        parts.drafts = app
+            .optical_import_drafts(&actor_from_ctx(ctx)?, &ids)
+            .await
+            .map_err(to_gql_error)?
+            .into_iter()
+            .collect();
+    }
+    if selection.field("sameDiscImportId").exists() {
+        let ids: Vec<String> = rows
+            .iter()
+            .filter_map(|row| row.same_disc_import_id.clone())
+            .collect();
+        parts.openable = app
+            .visible_optical_imports(&actor_from_ctx(ctx)?, &ids)
+            .await
+            .map_err(to_gql_error)?;
+    }
+    Ok(parts)
 }
 
 /// The import a field answers with.
-
 pub(crate) async fn import_payload(
     ctx: &Context<'_>,
     app: &AppUseCase,
     row: OpticalImport,
     viewer: Option<&OpticalImportViewer>,
 ) -> GqlResult<OpticalImportPayload> {
-    let mut progress = import_progress(ctx, app, std::slice::from_ref(&row), false).await?;
-    Ok(OpticalImportPayload::new(row, viewer, &mut progress))
+    let mut parts = import_parts(ctx, app, std::slice::from_ref(&row), false).await?;
+    Ok(OpticalImportPayload::new(row, viewer, &mut parts))
 }
 
 impl From<OpticalSettings> for OpticalSettingsPayload {
@@ -80,7 +111,6 @@ impl From<OpticalSettings> for OpticalSettingsPayload {
             enabled: value.enabled,
             auto_fallback: value.auto_fallback,
             eject_after_read: value.eject_after_read,
-            copy_mode: value.copy_mode.into(),
         }
     }
 }
@@ -91,7 +121,6 @@ impl From<UpdateOpticalSettingsInput> for OpticalSettings {
             enabled: value.enabled,
             auto_fallback: value.auto_fallback,
             eject_after_read: value.eject_after_read,
-            copy_mode: value.copy_mode.into(),
         }
     }
 }
@@ -246,15 +275,33 @@ impl From<DiscFormat> for OpticalDiscFormatValue {
     }
 }
 
-impl From<OpticalDrive> for OpticalDrivePayload {
-    fn from(value: OpticalDrive) -> Self {
+impl From<OpticalDiscKind> for OpticalDiscKindValue {
+    fn from(value: OpticalDiscKind) -> Self {
+        match value {
+            OpticalDiscKind::DvdVideo => Self::DvdVideo,
+            OpticalDiscKind::BlurayVideo => Self::BlurayVideo,
+            OpticalDiscKind::UhdBlurayVideo => Self::UhdBlurayVideo,
+            OpticalDiscKind::AudioCd => Self::AudioCd,
+            OpticalDiscKind::Other => Self::Other,
+            OpticalDiscKind::Unknown => Self::Unknown,
+        }
+    }
+}
+
+impl OpticalDrivePayload {
+    /// `value` with the finished import of its disc, read only when the
+    /// query selects it.
+    pub(crate) fn new(value: OpticalDrive, finished_import: Option<String>) -> Self {
+        let disc_kind = kind_of_disc(&value.drive).map(Into::into);
         Self {
             id: ID(value.id),
             worker_id: ID(value.worker_id),
             worker_name: value.worker_name,
             state: value.drive.state.into(),
             formats: value.drive.formats.into_iter().map(Into::into).collect(),
+            disc_kind,
             label: value.drive.label,
+            finished_import_id: finished_import.map(ID),
         }
     }
 }

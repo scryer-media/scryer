@@ -53,6 +53,15 @@ pub mod refusal {
     }
 }
 
+/// The argument a worker Scryer starts itself gets for disc reading, or
+/// `None` for no argument: `optical` is whether Scryer reads discs on it.
+pub fn optical_argument(optical: bool) -> Option<&'static str> {
+    match optical {
+        true => Some("--optical"),
+        false => None,
+    }
+}
+
 /// The executor id of a worker Scryer starts: `<kind>:<id>`. An enrolled
 /// worker's id is a UUID, which never holds a colon, so the two never meet.
 pub fn started_worker_id(kind: &str, id: &str) -> String {

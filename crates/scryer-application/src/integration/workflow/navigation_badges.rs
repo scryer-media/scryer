@@ -291,7 +291,10 @@ impl AppUseCase {
         })
     }
 
-    /// The navigation badge counts this actor may see.
+    /// The navigation badge counts this actor may see. All come from the
+    /// cached facts but the discs that wait in drives, which are held in
+    /// memory and cost one query bounded by their number, and none while no
+    /// drive holds a disc.
     pub async fn navigation_badge_counts(
         &self,
         actor: &User,
@@ -356,6 +359,12 @@ impl AppUseCase {
                 .count() as i64
         };
 
+        let optical_discs_waiting_count = if resolvable.is_empty() {
+            0
+        } else {
+            self.optical_discs_waiting().await?
+        };
+
         Ok(crate::types::NavigationBadgeCounts {
             pending_imports,
             pending_media_requests,
@@ -370,6 +379,7 @@ impl AppUseCase {
             } else {
                 0
             },
+            optical_discs_waiting_count,
         })
     }
 }

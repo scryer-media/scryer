@@ -2748,8 +2748,9 @@ pub struct PendingImportCounts {
 
 /// Every number the navigation badges show, for one actor.
 ///
-/// Answered from the cached badge facts rather than from the stores: the web
-/// polls this every 30 seconds per open tab.
+/// Answered from the cached badge facts rather than from the stores, but for
+/// one query while a drive holds a disc: the web polls this every 30 seconds
+/// per open tab.
 #[derive(Clone, Debug, Default)]
 pub struct NavigationBadgeCounts {
     pub pending_imports: PendingImportCounts,
@@ -2757,6 +2758,9 @@ pub struct NavigationBadgeCounts {
     pub activity_import_count: i64,
     pub plugin_update_count: i64,
     pub plugin_blocked_count: i64,
+    /// Drives of connected workers that hold a film or series disc with no
+    /// open and no finished import.
+    pub optical_discs_waiting_count: i64,
 }
 
 #[derive(Clone, Debug, Default)]

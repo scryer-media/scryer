@@ -148,8 +148,9 @@ crate::reason_codes! {
         TitleDeleted => "OPTICAL_TITLE_DELETED",
         /// The optical import was cancelled before the disc title was placed.
         ImportCancelled => "OPTICAL_IMPORT_CANCELLED",
-        /// The quality profile copies no disc title: it has no transcode policy.
-        NoTranscodePolicy => "OPTICAL_NO_TRANSCODE_POLICY",
+        /// The quality profile the disc's titles are made with, or the transcode
+        /// profile it names, is not there any more.
+        ProfileNotFound => "OPTICAL_PROFILE_NOT_FOUND",
         /// The import's menu has no picture of that page, button and state.
         MenuPictureNotFound => "OPTICAL_MENU_PICTURE_NOT_FOUND",
         /// The import has no preview of that number, or it has not arrived.
@@ -199,6 +200,9 @@ crate::reason_codes! {
         DolbyVisionLost => "OPTICAL_DOLBY_VISION_LOST",
         /// No connected worker can encode what the quality profile asks for.
         ProfileNotEncodable => "OPTICAL_PROFILE_NOT_ENCODABLE",
+        /// A start that waited for the disc's titles to be scanned could not go
+        /// on, for a reason no optical code names.
+        StartFailed => "OPTICAL_START_FAILED",
         /// The title's copy failed, and nothing more is known of why.
         TitleFailed => "OPTICAL_TITLE_FAILED",
         /// A file of the read did not reach Scryer.
@@ -811,6 +815,12 @@ crate::reason_codes! {
         AvailableBytes => "availableBytes",
         /// The disc titles a reason is about.
         TitleIds => "titleIds",
+        /// The episodes a reason is about.
+        EpisodeIds => "episodeIds",
+        /// The transcode profile no worker can run, by its name.
+        TranscodeProfile => "transcodeProfile",
+        /// The video format it asks for.
+        VideoFormat => "videoFormat",
     }
 }
 

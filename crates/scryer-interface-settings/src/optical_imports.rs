@@ -247,8 +247,6 @@ pub enum OpticalUploadReasonValue {
 #[derive(SimpleObject)]
 #[graphql(name = "OpticalCopyChoices")]
 pub struct OpticalCopyChoicesPayload {
-    /// What a read copies when its start names no mode.
-    pub(crate) default: OpticalCopyModeValue,
     /// The modes a start may name now. `SELECTED_TITLES` is missing
     /// without a connected worker whose MakeMKV is registered and reads
     /// titles.
@@ -315,6 +313,49 @@ pub enum OpticalTitleReasonValue {
     /// No read delivered it yet.
     #[graphql(name = "OPTICAL_TITLE_NOT_READ")]
     NotRead,
+    /// MakeMKV's library left a part of the title's clips encrypted.
+    #[graphql(name = "OPTICAL_TITLE_NOT_DECRYPTED")]
+    NotDecrypted,
+    /// What the library gave of the title's clips is no transport stream.
+    #[graphql(name = "OPTICAL_TITLE_SYNC_LOST")]
+    SyncLost,
+    /// The library ended while it read the title's clips.
+    #[graphql(name = "OPTICAL_TITLE_LIBRARY_ENDED")]
+    LibraryEnded,
+    /// The worker has no MakeMKV library to read clips with.
+    #[graphql(name = "OPTICAL_TITLE_LIBRARY_MISSING")]
+    LibraryMissing,
+    /// MakeMKV's library is on the worker and its system would not load it:
+    /// it is for another processor, damaged, or not signed as the system asks.
+    #[graphql(name = "OPTICAL_TITLE_LIBRARY_NOT_LOADED")]
+    LibraryNotLoaded,
+    /// The library could not open the disc.
+    #[graphql(name = "OPTICAL_TITLE_DISC_NOT_OPENED")]
+    DiscNotOpened,
+    /// Another disc was in the drive.
+    #[graphql(name = "OPTICAL_TITLE_DISC_CHANGED")]
+    DiscChanged,
+    /// The library has no registration for this disc.
+    #[graphql(name = "OPTICAL_TITLE_NO_REGISTRATION")]
+    NoRegistration,
+    /// The disc has no such stretch of one of the title's clips.
+    #[graphql(name = "OPTICAL_TITLE_NOT_ON_DISC")]
+    NotOnDisc,
+    /// The read was stopped before the title was whole.
+    #[graphql(name = "OPTICAL_TITLE_READ_STOPPED")]
+    Stopped,
+    /// The drive or the library gave nothing for too long.
+    #[graphql(name = "OPTICAL_TITLE_READ_TIMED_OUT")]
+    TimedOut,
+    /// The worker had no room left for the title's clips.
+    #[graphql(name = "OPTICAL_TITLE_NO_ROOM")]
+    NoRoom,
+    /// The worker could not write the title's clips to its scratch.
+    #[graphql(name = "OPTICAL_TITLE_NOT_WRITTEN")]
+    NotWritten,
+    /// The worker's helper that asks the library failed.
+    #[graphql(name = "OPTICAL_TITLE_HELPER_FAILED")]
+    HelperFailed,
     /// Scryer could not follow its navigation, for what `navigation` names,
     /// so it cannot tell what the title plays.
     #[graphql(name = "OPTICAL_TITLE_NAVIGATION_UNSUPPORTED")]
@@ -378,7 +419,8 @@ pub enum OpticalExistingFilesValue {
 pub struct OpticalImportAnswersPayload {
     /// Titles nothing is known to be wrong with and nothing vouches for are
     /// used. Never covers damage, a title still scrambled or cut short, or a
-    /// file two attempts got different bytes of.
+    /// file two attempts got different bytes of. Nothing of a read of
+    /// `SELECTED_TITLES` needs it.
     pub(crate) accept_unvouched: bool,
     /// Who accepted those; null when nobody did or the user is gone.
     pub(crate) accepted_by: Option<String>,
@@ -433,10 +475,45 @@ pub struct OpticalStartWarningPayload {
     pub(crate) opens_at: Option<DateTime<Utc>>,
 }
 
+/// What becomes of the chosen titles between the disc and the library.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalPlannedWork", rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum OpticalPlannedWorkValue {
+    /// Their streams are copied into the file that is imported; nothing is
+    /// encoded.
+    Remux,
+    /// They are transcoded as the quality profile's transcode profile says,
+    /// and the result is imported.
+    Transcode,
+}
+
 /// What starting an import as mapped and answered would meet.
 #[derive(SimpleObject)]
 #[graphql(name = "OpticalStartCheck")]
 pub struct OpticalStartCheckPayload {
+    /// What is done with the chosen titles under the quality profile the
+    /// start would use: `REMUX` when it names no transcode profile, or names
+    /// one that only copies. Null when that quality profile does not exist.
+    pub(crate) planned_work: Option<OpticalPlannedWorkValue>,
+    /// The transcode profile the titles are transcoded with; null unless
+    /// `plannedWork` is `TRANSCODE`.
+    pub(crate) transcode_profile_id: Option<ID>,
+    /// That transcode profile's name.
+    pub(crate) transcode_profile_name: Option<String>,
+    /// The bytes the chosen titles take on the disc, by its navigation; null
+    /// when none is chosen or the navigation does not give the size of each.
+    /// The files of a `REMUX` come to about this; those of a `TRANSCODE` are
+    /// of another size, not known before the encode.
+    pub(crate) chosen_titles_bytes: Option<Long>,
+    /// What the read would copy: the `copyMode` given, or without one what
+    /// Scryer decides from the titles. `SELECTED_TITLES` before the disc was
+    /// scanned is what the start aims for: it scans the disc first, and reads
+    /// the whole disc when that fails. Null when the `copyMode` given is not possible.
+    pub(crate) copy_mode: Option<OpticalCopyModeValue>,
+    /// The bytes that read takes from the disc: every stream file for
+    /// `WHOLE_DISC`, the chosen titles for `SELECTED_TITLES`. What an earlier
+    /// read left is counted too. Null when the navigation does not say.
+    pub(crate) read_bytes: Option<Long>,
     /// Why the start would be refused, as the reason it would carry; null
     /// when the read would start.
     pub(crate) refusal_code: Option<String>,
@@ -620,6 +697,13 @@ pub struct OpticalImportPayload {
     /// Why that scan failed, as an `OPTICAL_*` code; null unless
     /// `titleScan` is `FAILED`.
     pub(crate) title_scan_code: Option<String>,
+    /// Whether the import was started and waits for its disc to be scanned:
+    /// its read is queued by itself once the scan ends.
+    pub(crate) start_waiting: bool,
+    /// The open import of the same disc that goes on instead of this one;
+    /// null unless this inspection ended `CANCELLED` for it, and where the
+    /// caller may not see that import.
+    pub(crate) same_disc_import_id: Option<ID>,
     /// The disc's size in bytes; 0 while it is unknown.
     pub(crate) total_bytes: Long,
     /// Bytes of the disc Scryer has so far; 0 until the read sent any. With
@@ -665,6 +749,102 @@ pub struct OpticalImportPayload {
     pub(crate) viewer_can_cancel: bool,
     #[graphql(skip)]
     pub(crate) progress: Option<OpticalImportProgressPayload>,
+    #[graphql(skip)]
+    pub(crate) draft: Option<OpticalImportDraftPayload>,
+}
+
+/// What is decided of one title of a disc in an open import.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalDraftTitleState", rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum OpticalDraftTitleStateValue {
+    /// Nothing yet.
+    Undecided,
+    /// It is imported, as the episodes it holds or as the film.
+    Chosen,
+    /// The operator left it out on purpose; it is still offered.
+    Cleared,
+    /// The operator took it out of the import: no read, size or start counts
+    /// it.
+    Removed,
+}
+
+/// Who decided what is picked for a title.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalDraftOrigin", rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum OpticalDraftOriginValue {
+    /// The operator.
+    Operator,
+    /// A suggestion filled it in; another may replace it.
+    Suggested,
+}
+
+/// What is picked in an open import, kept as it is picked, so its dialog can
+/// be shown again as it was left.
+#[derive(SimpleObject, Clone)]
+#[graphql(name = "OpticalImportDraft")]
+pub struct OpticalImportDraftPayload {
+    /// The library title picked; null before one is, and where the caller
+    /// may not see the title's library.
+    pub(crate) title_id: Option<ID>,
+    /// Its name; null wherever `titleId` is and when the title is gone.
+    pub(crate) title_name: Option<String>,
+    /// Its facet; null wherever `titleId` is and when the title is gone.
+    pub(crate) title_facet: Option<MediaFacetValue>,
+    /// The quality profile picked; null for the library title's own.
+    pub(crate) quality_profile_id: Option<ID>,
+    /// The disc's titles something was decided of, by title id; at most 512.
+    /// Any other is `UNDECIDED`.
+    pub(crate) titles: Vec<OpticalDraftTitlePayload>,
+    /// The titles split by chapters or kept whole by the operator, by title
+    /// id; the disc's menu decides for any other.
+    pub(crate) pieces: Vec<OpticalDraftTitlePiecesPayload>,
+}
+
+/// What is picked for one title of an import's disc.
+#[derive(SimpleObject, Clone)]
+#[graphql(name = "OpticalDraftTitle")]
+pub struct OpticalDraftTitlePayload {
+    /// The title, as `opticalDiscTitles` names it.
+    pub(crate) disc_title_id: ID,
+    /// What is decided of it.
+    pub(crate) state: OpticalDraftTitleStateValue,
+    /// Who decided it.
+    pub(crate) origin: OpticalDraftOriginValue,
+    /// Whether the operator asked for it though the disc's list leaves it
+    /// out.
+    pub(crate) asked_for: bool,
+    /// The episodes it holds, in order; empty for a film and unless it is
+    /// `CHOSEN`.
+    pub(crate) episode_ids: Vec<ID>,
+}
+
+/// How the operator split one title of an import's disc.
+#[derive(SimpleObject, Clone)]
+#[graphql(name = "OpticalDraftTitlePieces")]
+pub struct OpticalDraftTitlePiecesPayload {
+    /// The title, as `opticalDiscTitles` names it.
+    pub(crate) disc_title_id: ID,
+    /// The chapter each run starts at, from 1; empty when it is kept whole.
+    pub(crate) first_chapters: Vec<i32>,
+    /// The last chapter of the last run; the title's own last when null.
+    pub(crate) last_chapter: Option<i32>,
+}
+
+/// What to make of one title of an import's disc.
+#[derive(InputObject)]
+pub struct OpticalDraftTitleInput {
+    /// The title, as `opticalDiscTitles` names it.
+    pub(crate) disc_title_id: ID,
+    /// What is decided of it; a suggestion takes `CHOSEN` and `UNDECIDED`
+    /// only.
+    pub(crate) state: OpticalDraftTitleStateValue,
+    /// The episodes it holds, in order; only for a `CHOSEN` title, and none
+    /// for a film.
+    #[graphql(default)]
+    pub(crate) episode_ids: Vec<ID>,
+    /// Whether the operator asked for it though the disc's list leaves it
+    /// out; null keeps what is kept.
+    pub(crate) asked_for: Option<bool>,
 }
 
 #[ComplexObject]
@@ -673,6 +853,15 @@ impl OpticalImportPayload {
     /// `opticalImportChanged` tells when to read it again.
     async fn progress(&self) -> GqlResult<OpticalImportProgressPayload> {
         self.progress.clone().ok_or_else(progress_not_loaded)
+    }
+
+    /// What is picked in the import: the library title and quality profile,
+    /// the disc's titles with their episodes, those removed, and the splits.
+    /// Everything its dialog needs to be shown as it was left, with `answers`
+    /// beside it. A start and a confirmation that name titles leave it saying
+    /// the same. `opticalImportChanged` tells when to read it again.
+    async fn draft(&self) -> GqlResult<OpticalImportDraftPayload> {
+        self.draft.clone().ok_or_else(draft_not_loaded)
     }
 }
 
@@ -789,8 +978,8 @@ pub enum OpticalEpisodeSuggestionSourceValue {
     MenuPageLink,
 }
 
-/// The series episode suggested for a disc title. A suggestion only:
-/// nothing is linked until the operator links it.
+/// The series episode suggested for a disc title. A suggestion only: a title
+/// is picked as it says once `editOpticalImportTitles` is asked to.
 #[derive(SimpleObject)]
 #[graphql(name = "OpticalEpisodeSuggestion")]
 pub struct OpticalEpisodeSuggestionPayload {

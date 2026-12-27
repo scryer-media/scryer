@@ -2721,6 +2721,8 @@ pub struct AppRuntimeImportState {
     pub(crate) optical_reservations: Arc<tokio::sync::Mutex<()>>,
     /// Each optical import's lock over its titles.
     pub(crate) optical_import_locks: Arc<crate::optical::ImportLocks>,
+    /// The starts of optical imports that wait for their disc's scan.
+    pub(crate) optical_starts_waiting: Arc<crate::optical::StartsWaiting>,
     /// The operator's key files as workers are told of them, read once and
     /// read again after each change; held while one is added or removed.
     pub(crate) optical_key_files:
@@ -3212,6 +3214,7 @@ impl AppRuntimeState {
                 optical_menu_fetches: Arc::default(),
                 optical_reservations: Default::default(),
                 optical_import_locks: Default::default(),
+                optical_starts_waiting: Default::default(),
                 optical_key_files: Default::default(),
                 optical_key_file_upload: Default::default(),
                 optical_key_access: Default::default(),

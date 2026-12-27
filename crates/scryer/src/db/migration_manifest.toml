@@ -5999,3 +5999,37 @@ kind = "sql"
 file = "postgres/migrations/0450_collection_poster_url.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 451
+description = "optical import dialog"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0451_optical_import_dialog.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0451_optical_import_dialog.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 452
+description = "optical early previews"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0452_optical_early_previews.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0452_optical_early_previews.sql"
+engine = "postgres"
+scope = "all"

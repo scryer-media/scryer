@@ -112,6 +112,7 @@ fn a_fetch_without_pages_ends_with_what_stopped_it() {
 #[cfg(feature = "runtime-media-analysis")]
 pub(in crate::optical) mod with_the_reader {
     use super::*;
+    use crate::optical::avif::fixture::{drawable, undrawable};
     use crate::optical::folder::{LISTING_FILE, ListedFile, Listing, NAV_FOLDER, TREE_FOLDER};
     use crate::optical::inventory::OpticalWorker;
     use crate::optical::menu::{OpticalDiscMenu, OpticalMenuOrigin, OpticalMenuStatus};
@@ -120,8 +121,12 @@ pub(in crate::optical) mod with_the_reader {
     use crate::optical::menu_pages::{OpticalMenuPagesFault, OpticalMenuPagesPartial};
     use crate::optical::test_harness::{Harness, IMPORT_ID, stranger};
     use crate::transcoding::workers::TranscodeWorkerConnections;
-    use scryer_domain::{OpticalDiscType, OpticalImportState, OpticalReadPhase};
+    use scryer_domain::{
+        OpticalDiscType, OpticalEarlyPreviewFault, OpticalEarlyPreviewsState, OpticalImportState,
+        OpticalReadPhase,
+    };
     use scryer_transcode_link::checkin::{Drive, DriveState, OPTICAL_CONTRACT, Optical};
+    use scryer_transcode_link::early_previews::{EarlyPreview, PreviewFacts};
     use scryer_transcode_link::menu_pages::{
         DrawnButton, DrawnTarget, DrawnTargetKind, MenuHasher, MenuPagesFacts, MenuPagesKind,
         MenuPagesSource,
@@ -134,6 +139,12 @@ pub(in crate::optical) mod with_the_reader {
     struct MenuLink {
         menu_pages: bool,
         answer: Mutex<Result<FetchedMenu, MenuFetchEnd>>,
+        /// Whether the worker samples a disc's titles ahead of its read.
+        early_previews: AtomicBool,
+        /// How it says that ended.
+        previews: Mutex<Option<OpticalEarlyPreviewsEnd>>,
+        /// Whether each request asked for early previews.
+        previews_asked: Mutex<Vec<bool>>,
         gate: Semaphore,
         /// One permit per request the worker was given.
         asked: Semaphore,
@@ -186,11 +197,14 @@ pub(in crate::optical) mod with_the_reader {
                 worker_id: "worker".into(),
                 name: "worker".into(),
                 off: false,
+                started_at: None,
                 optical: Some(Optical {
                     menu_clips: true,
                     menu_pages: self.menu_pages,
                     resume_reads: false,
                     hold_reads: false,
+                    early_previews: self.early_previews.load(Ordering::SeqCst),
+                    clip_ranges: false,
                     title_builds: None,
                     contract: OPTICAL_CONTRACT,
                     readers: vec![],
@@ -200,6 +214,7 @@ pub(in crate::optical) mod with_the_reader {
                         generation: 7,
                         label: None,
                         formats: vec![],
+                        disc_kind: None,
                     }],
                 }),
             }]
@@ -213,17 +228,22 @@ pub(in crate::optical) mod with_the_reader {
             generation: u64,
             fingerprint: [u8; 32],
             language: Option<&str>,
-        ) -> Result<FetchedMenu, MenuFetchEnd> {
+            previews: bool,
+        ) -> MenuAnswer {
             assert_eq!((worker_id, drive_id, generation), ("worker", "drive", 7));
             assert_eq!(fingerprint, [0xab; 32]);
             let mut ask = Ask(self, false);
             *lock(&self.job) = job.to_owned();
             lock(&self.languages).push(language.map(str::to_owned));
+            lock(&self.previews_asked).push(previews);
             self.requests.fetch_add(1, Ordering::SeqCst);
             self.asked.add_permits(1);
             self.gate.acquire().await.unwrap().forget();
             ask.1 = true;
-            lock(&self.answer).clone()
+            MenuAnswer {
+                menu: lock(&self.answer).clone(),
+                previews: lock(&self.previews).clone(),
+            }
         }
     }
 
@@ -266,6 +286,9 @@ pub(in crate::optical) mod with_the_reader {
         let link = Arc::new(MenuLink {
             menu_pages,
             answer: Mutex::new(answer),
+            early_previews: AtomicBool::new(false),
+            previews: Mutex::default(),
+            previews_asked: Mutex::default(),
             gate: Semaphore::new(0),
             asked: Semaphore::new(0),
             requests: AtomicUsize::new(0),
@@ -371,6 +394,184 @@ pub(in crate::optical) mod with_the_reader {
         fn requests(&self) -> usize {
             self.link.requests.load(Ordering::SeqCst)
         }
+    }
+
+    /// A still of the title 10 as its worker sends it.
+    fn still(sample: u32, picture: Vec<u8>) -> EarlyPreview {
+        EarlyPreview {
+            facts: PreviewFacts {
+                title: 10,
+                part: None,
+                sample,
+                samples: 4,
+                at_ms: 1_000 * u64::from(sample),
+                length_ms: 60_000,
+                chapter: Some(sample + 1),
+            },
+            still: picture,
+        }
+    }
+
+    impl Fixture {
+        /// A fetch under way of a worker that samples the disc's titles.
+        async fn start_with_previews(&self) {
+            self.link.early_previews.store(true, Ordering::SeqCst);
+            self.start();
+            self.asked().await;
+        }
+
+        /// The worker sends `still`; whether more are wanted.
+        async fn keep(&self, still: EarlyPreview) -> bool {
+            let job = lock(&self.link.job).clone();
+            self.harness
+                .app
+                .keep_optical_early_preview("worker", &job, still)
+                .await
+        }
+
+        async fn previews(&self) -> crate::optical::early_previews::EarlyPreviewsStatus {
+            let Harness { app, admin, .. } = &self.harness;
+            app.optical_early_previews(admin, IMPORT_ID).await.unwrap()
+        }
+
+        /// The worker says how its previews ended, and its pass with them.
+        async fn end_previews(&self, end: OpticalEarlyPreviewsEnd) {
+            *lock(&self.link.previews) = Some(end);
+            self.link.gate.add_permits(1);
+            self.ended().await;
+        }
+    }
+
+    fn all_came() -> OpticalEarlyPreviewsEnd {
+        OpticalEarlyPreviewsEnd {
+            state: OpticalEarlyPreviewsState::Complete,
+            cause: None,
+            missing: Vec::new(),
+        }
+    }
+
+    /// Each still is there once it came, with its place, while the pass that
+    /// brings them goes on. Its file is served to who may see the import.
+    #[tokio::test]
+    async fn early_previews_are_listed_before_their_pass_ends() {
+        let f = fixture(&menu_disc(), true, Ok(ahead(0)));
+        assert!(f.previews().await.previews.stills.is_empty());
+        f.start_with_previews().await;
+        assert_eq!(*lock(&f.link.previews_asked), [true]);
+        let picture = drawable();
+        assert!(f.keep(still(0, picture.clone())).await);
+        // One no browser draws is passed over, and the next is taken.
+        assert!(f.keep(still(1, undrawable())).await);
+        assert!(f.keep(still(2, picture.clone())).await);
+        let status = f.previews().await;
+        assert!(status.running);
+        assert_eq!(status.previews.end, None);
+        let told: Vec<_> = status
+            .previews
+            .stills
+            .iter()
+            .map(|still| (still.id.title, still.id.sample, still.at_ms, still.chapter))
+            .collect();
+        assert_eq!(told, [(10, 0, 0, Some(1)), (10, 2, 2_000, Some(3))]);
+
+        let Harness { app, admin, .. } = &f.harness;
+        let first = status.previews.stills[0].id;
+        let file = app
+            .optical_early_preview_file(admin, IMPORT_ID, first)
+            .await
+            .unwrap();
+        assert_eq!(std::fs::read(&file.path).unwrap(), picture);
+        assert_eq!(
+            (file.size, file.media_type),
+            (picture.len() as u64, "image/avif")
+        );
+        assert!(
+            app.optical_early_preview_file(&stranger(), IMPORT_ID, first)
+                .await
+                .is_err()
+        );
+
+        f.end_previews(all_came()).await;
+        let status = f.previews().await;
+        assert!(!status.running);
+        assert_eq!(status.previews.end, Some(all_came()));
+        assert_eq!(status.previews.stills.len(), 2);
+        // Nothing comes after the end, and a disc whose stills all came is
+        // not asked for them again.
+        assert!(!f.keep(still(3, picture)).await);
+        f.fetch().await;
+        assert_eq!(*lock(&f.link.previews_asked), [true, false]);
+        assert_eq!(f.previews().await.previews.stills.len(), 2);
+    }
+
+    /// The menu is there once its pages came, though the pass still samples
+    /// the titles.
+    #[tokio::test]
+    async fn a_menu_is_shown_while_the_titles_are_sampled() {
+        let f = fixture(&menu_disc(), true, Ok(ahead(0)));
+        let events = &f
+            .harness
+            .app
+            .runtime
+            .events
+            .optical_import_changed_broadcast;
+        let mut changes = events.subscribe();
+        f.start_with_previews().await;
+        let job = lock(&f.link.job).clone();
+        f.harness
+            .app
+            .keep_optical_menu_pages("worker", &job, ahead(0).pages.unwrap());
+        while f.menu().await.status != OpticalMenuStatus::Available {
+            tokio::time::timeout(std::time::Duration::from_secs(60), changes.recv())
+                .await
+                .expect("the menu is announced")
+                .unwrap();
+        }
+        assert_eq!(f.told().await, (true, None));
+        assert!(f.previews().await.running);
+        f.end_previews(all_came()).await;
+    }
+
+    /// A disc whose copy protection keeps its titles until the read says so,
+    /// and one whose worker cannot sample titles says that.
+    #[tokio::test]
+    async fn why_a_disc_has_no_early_preview_is_told() {
+        let scrambled = OpticalEarlyPreviewsEnd {
+            state: OpticalEarlyPreviewsState::Failed,
+            cause: Some(OpticalEarlyPreviewFault::Scrambled),
+            missing: Vec::new(),
+        };
+        let f = fixture(&menu_disc(), true, Ok(ahead(0)));
+        f.start_with_previews().await;
+        f.end_previews(scrambled.clone()).await;
+        assert_eq!(f.previews().await.previews.end, Some(scrambled));
+
+        let f = fixture(&menu_disc(), true, Ok(ahead(0)));
+        f.fetch().await;
+        assert_eq!(*lock(&f.link.previews_asked), [false]);
+        let end = f.previews().await.previews.end.expect("an end");
+        assert_eq!(end.state, OpticalEarlyPreviewsState::Failed);
+        assert_eq!(end.cause, Some(OpticalEarlyPreviewFault::NotSupported));
+        // The menu came all the same.
+        assert_eq!(f.told().await, (false, Some(OpticalMenuFetch::Fetched)));
+    }
+
+    /// Stills that come in a burst are told of once, and again when some
+    /// time has passed.
+    #[tokio::test(start_paused = true)]
+    async fn stills_are_announced_at_a_bounded_rate() {
+        let fetches = Arc::new(MenuFetches::default());
+        let running = Running::begin(&fetches, IMPORT_ID, "worker", "drive").unwrap();
+        let told = |count: usize| {
+            (0..count)
+                .filter(|_| fetches.still_to_tell(IMPORT_ID))
+                .count()
+        };
+        assert_eq!(told(30), 1);
+        tokio::time::advance(crate::optical::early_previews::STILLS_TOLD_EVERY).await;
+        assert_eq!(told(30), 1);
+        drop(running);
+        assert_eq!(told(1), 0);
     }
 
     fn button_y(menu: &OpticalDiscMenu) -> u16 {
@@ -556,6 +757,7 @@ pub(in crate::optical) mod with_the_reader {
         for outcome in [
             OpticalMenuFetch::NoRegistration,
             OpticalMenuFetch::LibraryMissing,
+            OpticalMenuFetch::LibraryNotLoaded,
             OpticalMenuFetch::OpenFailed,
             OpticalMenuFetch::Scrambled,
             OpticalMenuFetch::HelperFailed,
@@ -778,7 +980,8 @@ pub(in crate::optical) mod with_the_reader {
     #[tokio::test]
     async fn pages_that_cannot_be_read_leave_the_menu_as_it_was() {
         let mut damaged = ahead(0);
-        damaged.pages.as_mut().unwrap().pop();
+        let pages = damaged.pages.as_mut().unwrap();
+        pages.truncate(pages.len() - 1);
         let untrue = FetchedMenu {
             state: Some(OpticalMenuPagesState::Failed(OpticalMenuPagesFault::NoPage)),
             ..ahead(0)

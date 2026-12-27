@@ -135,6 +135,8 @@ impl Keeping {
             Some(scryer_transcode_link::checkin::Optical {
                 resume_reads: true,
                 hold_reads: true,
+                early_previews: false,
+                clip_ranges: false,
                 title_builds: None,
                 ..optical_inventory()
             }),

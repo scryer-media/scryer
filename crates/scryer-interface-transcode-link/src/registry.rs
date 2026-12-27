@@ -100,6 +100,8 @@ struct Connection {
     /// first check-in.
     trials: Option<bool>,
     optical: Option<scryer_application::optical::inventory::OpticalWorker>,
+    /// When its worker's process started, by its check-ins.
+    started_at: Option<DateTime<Utc>>,
     /// The ffmpeg its last check-in named; `None` before its first one.
     ffmpeg: Option<Arc<Ffmpeg>>,
     /// The key files last announced down its control stream.
@@ -299,6 +301,7 @@ impl Registry {
                 control: None,
                 trials: None,
                 optical: None,
+                started_at: None,
                 ffmpeg: None,
                 key_files: None,
                 held_keys: Vec::new(),
@@ -500,6 +503,19 @@ impl Registry {
         }
     }
 
+    /// The connection's worker said at `now` that its process runs for
+    /// `uptime_s` seconds. The earliest start it gave stays: a check-in only
+    /// arrives late.
+    pub fn note_started(&self, id: ConnectionId, uptime_s: u64, now: DateTime<Utc>) {
+        let started = i64::try_from(uptime_s)
+            .ok()
+            .and_then(chrono::Duration::try_seconds)
+            .and_then(|uptime| now.checked_sub_signed(uptime));
+        if let (Some(started), Some(conn)) = (started, self.lock().connections.get_mut(&id)) {
+            conn.started_at = Some(conn.started_at.map_or(started, |kept| kept.min(started)));
+        }
+    }
+
     /// Labels and insertion generations only live with their source connection.
     pub fn note_optical(
         &self,
@@ -514,6 +530,7 @@ impl Registry {
                 worker_id: conn.worker_id.clone(),
                 name: conn.name.clone(),
                 off,
+                started_at: conn.started_at,
                 optical,
             });
         }
@@ -1209,6 +1226,8 @@ mod tests {
                 menu_pages: false,
                 resume_reads: false,
                 hold_reads: false,
+                early_previews: false,
+                clip_ranges: false,
                 title_builds: None,
                 contract: 1,
                 readers: vec![],
@@ -1219,6 +1238,27 @@ mod tests {
         assert!(registry.optical_workers()[0].optical.is_some());
         registry.close(1);
         assert!(registry.optical_workers().is_empty());
+    }
+
+    /// When a worker's process started is reckoned from how long it says it
+    /// runs; the earliest reckoning stays, as a check-in only arrives late.
+    #[test]
+    fn a_workers_start_is_the_earliest_its_check_ins_give() {
+        let registry = Registry::default();
+        registry.remember("fp-a", known("worker-a"));
+        registry
+            .open(1, "fp-a", Closer::default(), Utc::now())
+            .unwrap();
+        let (send, _receive) = mpsc::channel(1);
+        registry.set_control(1, send);
+        let started = DateTime::from_timestamp(1_750_000_000, 0).unwrap();
+        for (uptime, late) in [(10, 2), (20, 0), (30, 5)] {
+            let now = started + chrono::Duration::seconds(uptime + late);
+            registry.note_started(1, uptime as u64, now);
+        }
+        registry.note_started(1, u64::MAX, started);
+        registry.note_optical(1, false, None, &crate::registry::disc_ffmpeg());
+        assert_eq!(registry.optical_workers()[0].started_at, Some(started));
     }
 
     #[test]
@@ -1550,6 +1590,8 @@ mod tests {
                 menu_pages: false,
                 resume_reads: false,
                 hold_reads: false,
+                early_previews: false,
+                clip_ranges: false,
                 title_builds: None,
                 contract: scryer_transcode_link::checkin::OPTICAL_CONTRACT,
                 readers: vec![],
@@ -1638,6 +1680,8 @@ mod tests {
                 menu_pages: false,
                 resume_reads: false,
                 hold_reads: false,
+                early_previews: false,
+                clip_ranges: false,
                 title_builds: None,
                 contract: scryer_transcode_link::checkin::OPTICAL_CONTRACT,
                 readers: vec![],
@@ -1718,6 +1762,8 @@ mod tests {
                 drives: vec![],
                 resume_reads: false,
                 hold_reads: false,
+                early_previews: false,
+                clip_ranges: false,
                 title_builds: None,
             }),
             &crate::registry::disc_ffmpeg(),

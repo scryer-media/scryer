@@ -76,6 +76,7 @@ use scryer_transcode_link::accept::{
 };
 use scryer_transcode_link::api::{MAX_OUTPUT_BYTES, Target, UNIT};
 use scryer_transcode_link::chunks::parse_hash_header;
+use scryer_transcode_link::early_previews::EarlyPreview;
 use scryer_transcode_link::kept as link_kept;
 use scryer_transcode_link::kept_title as link_title;
 use scryer_transcode_link::mapped as link_mapped;
@@ -244,6 +245,23 @@ pub trait JobSink: Send + Sync {
     ) {
         let _ = (job_id, language, menu);
     }
+    /// The finished pages of the menu a worker fetches as `job_id`, while its
+    /// pass goes on with the titles' early previews. They are kept behind the
+    /// caller.
+    fn optical_menu_pages(&self, worker_id: &str, job_id: &str, pages: Bytes) {
+        let _ = (worker_id, job_id, pages);
+    }
+    /// One still of a title of the disc whose menu a worker fetches as
+    /// `job_id`. Returns false when no more are wanted.
+    async fn optical_early_preview(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        preview: EarlyPreview,
+    ) -> bool {
+        let _ = (worker_id, job_id, preview);
+        false
+    }
 }
 
 #[async_trait]
@@ -373,6 +391,20 @@ impl JobSink for AppUseCase {
         menu: scryer_application::optical::early_menu::FetchedMenu,
     ) {
         self.keep_optical_menu_of_read(job_id, language, menu);
+    }
+
+    fn optical_menu_pages(&self, worker_id: &str, job_id: &str, pages: Bytes) {
+        self.keep_optical_menu_pages(worker_id, job_id, pages);
+    }
+
+    async fn optical_early_preview(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        preview: EarlyPreview,
+    ) -> bool {
+        self.keep_optical_early_preview(worker_id, job_id, preview)
+            .await
     }
 }
 
@@ -755,6 +787,7 @@ fn listed_index(target: Target) -> Option<u32> {
         | Target::CompareEncode { .. }
         | Target::Navigation { .. }
         | Target::MenuPages { .. }
+        | Target::EarlyPreview { .. }
         | Target::Still { .. }
         | Target::Clip { .. } => None,
     }
@@ -1911,6 +1944,7 @@ impl LinkJobs {
             resume: None,
             title: title_use(&start.pass),
             menu_language: None,
+            early_previews: false,
         };
         let given = self.registry.push(worker_id, &job) && self.registry.push(worker_id, &pass);
         if given {
@@ -1942,6 +1976,7 @@ impl LinkJobs {
             resume: None,
             title: None,
             menu_language: None,
+            early_previews: false,
         };
         let given = self.registry.push(worker_id, &job) && self.registry.push(worker_id, &pass);
         if !given {
@@ -2006,6 +2041,7 @@ impl LinkJobs {
             resume: None,
             title: None,
             menu_language: None,
+            early_previews: false,
         };
         let given = self.registry.push(worker_id, &job) && self.registry.push(worker_id, &pass);
         if !given {
@@ -2036,7 +2072,8 @@ impl LinkJobs {
             self.end(&earlier, job_id);
         }
         // A worker that draws the menu sends its pages with the read, and is
-        // granted exactly the room for them beside the files.
+        // granted exactly the room for them beside the files. A read of clip
+        // stretches sends no pages.
         let menu_room = self
             .registry
             .with_optical_control(worker_id, |conn| {
@@ -2045,6 +2082,7 @@ impl LinkJobs {
                     .as_ref()
                     .map_or(0, scryer_transcode_link::accept::menu_pages_room)
             })
+            .filter(|_| start.ranges.is_none())
             .unwrap_or(0);
         self.leases.grant(
             worker_id,
@@ -2132,6 +2170,7 @@ impl LinkJobs {
             resume: None,
             title: None,
             menu_language: convert::menu_language(start),
+            early_previews: false,
         };
         self.registry.drive_job_given(worker_id, &start.drive_id);
         self.registry.push(worker_id, &job) && self.registry.push(worker_id, &pass)
@@ -2283,6 +2322,7 @@ impl LinkJobs {
                     resume: None,
                     title,
                     menu_language: None,
+                    early_previews: false,
                 };
                 if !self.registry.push(worker_id, &pass) {
                     debug!(job_id = %job_id, worker_id, "no control stream took a transcode pass");
@@ -2812,7 +2852,9 @@ impl LinkJobs {
     ) -> Result<u64, LinkError> {
         let target = upload.target();
         if navigation::takes(target) {
-            return self.finish_navigation(worker_id, upload, finish).await;
+            return self
+                .finish_navigation(sink, worker_id, upload, finish)
+                .await;
         }
         let sealed = match self.take_unchecked(worker_id, upload, &finish) {
             Some(sealed) => sealed,
@@ -2829,10 +2871,10 @@ impl LinkJobs {
                 Err(error) => return Err(error),
             },
         };
-        // Every chosen title's digest is kept on its piece.
-        let title_digest = matches!(target, Target::Title { .. })
-            .then_some(finish.blake3)
-            .flatten()
+        // The digest of every file and title of a disc read is kept on its
+        // piece.
+        let read_digest = listed_index(target)
+            .and(finish.blake3)
             .map(|digest| blake3::Hash::from_bytes(digest).to_hex().to_string());
         let (sealed, part, verified_in) = self
             .checked(sink, worker_id, upload, finish, sealed)
@@ -2856,7 +2898,7 @@ impl LinkJobs {
             path: piece_path.to_string_lossy().into_owned(),
             size: finish.size,
             crc: Some(finish.crc),
-            blake3: title_digest,
+            blake3: read_digest,
         };
         // The piece is known before the lease calls the upload committed, so a
         // finish sent again at any moment is answered as busy or with the

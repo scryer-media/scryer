@@ -518,7 +518,7 @@ pub(crate) fn named_candidates<'a>(
 }
 
 /// Whether a title could be offered for import at all, whatever its length.
-fn could_be_offered(title: &DiscTitle) -> bool {
+pub(crate) fn could_be_offered(title: &DiscTitle) -> bool {
     withheld(title).is_none()
 }
 

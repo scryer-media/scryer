@@ -200,8 +200,8 @@ pub struct TranscodePiece {
     /// piece.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub item: Option<u32>,
-    /// The BLAKE3 of a chosen disc title's MKV in hex, as the worker sent
-    /// and Scryer checked it; `None` for every other piece.
+    /// The BLAKE3 in hex of a file or title a disc read brought, as the
+    /// worker sent and Scryer checked it; `None` for every other piece.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub blake3: Option<String>,
 }
@@ -514,6 +514,11 @@ pub struct OpticalRead {
     /// whole disc.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub titles: Vec<scryer_transcode_command::TitleRequest>,
+    /// Set when only the stretches of the clips the chosen titles play are
+    /// read: one of `files` for each merged stretch, by its clip's path on
+    /// the disc.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ranges: Option<OpticalRangesRead>,
     /// Whether the files are sent to Scryer, or stay on the worker that
     /// reads them.
     #[serde(default, skip_serializing_if = "sends_its_files")]
@@ -641,6 +646,36 @@ pub struct OpticalReadFile {
     pub length: u64,
 }
 
+/// What a read of only the clip stretches its chosen titles play asks for.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OpticalRangesRead {
+    /// The stretches, as the titles' play items name them.
+    pub clips: Vec<scryer_transcode_command::ClipRange>,
+    pub titles: Vec<OpticalRangeTitle>,
+}
+
+/// One title of such a read.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OpticalRangeTitle {
+    pub disc_title_id: String,
+    /// The files of the read it plays, by their place in it.
+    pub files: Vec<u32>,
+}
+
+impl OpticalRangesRead {
+    /// The files the read sends, as its worker merges the stretches.
+    pub fn merged(&self) -> Option<Vec<scryer_transcode_command::MergedRange>> {
+        self.request().merged()
+    }
+
+    /// The read as its worker is asked for it.
+    pub fn request(&self) -> scryer_transcode_command::RangeRead {
+        scryer_transcode_command::RangeRead {
+            ranges: self.clips.clone(),
+        }
+    }
+}
+
 /// One run of an optical read, as the link gives it to the drive's worker.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OpticalReadStart {
@@ -654,6 +689,8 @@ pub struct OpticalReadStart {
     pub files: Vec<OpticalReadFile>,
     /// As the read's own `titles`.
     pub titles: Vec<scryer_transcode_command::TitleRequest>,
+    /// As the read's own `ranges`.
+    pub ranges: Option<OpticalRangesRead>,
     /// As the read's own `place`.
     pub place: scryer_domain::OpticalDiscPlace,
     /// The import whose scratch folder keeps what the read sends across its
@@ -733,6 +770,7 @@ impl OpticalRead {
             readers: self.readers.clone(),
             files: self.files.clone(),
             titles: self.titles.clone(),
+            ranges: self.ranges.clone(),
             place: self.place,
             keep: Some(OpticalReadKeep {
                 import_id: import_id.to_owned(),
@@ -829,6 +867,7 @@ impl OpticalRead {
             readers,
             files,
             titles: Vec::new(),
+            ranges: None,
             place: scryer_domain::OpticalDiscPlace::Scryer,
             held: None,
             disc_hold: None,
@@ -879,9 +918,43 @@ impl OpticalRead {
         }
     }
 
-    /// Whether only chosen titles of the disc are read.
+    /// The same read, of the stretches of the clips the chosen titles play.
+    /// `None` when the stretches do not merge.
+    pub fn of_ranges(
+        worker_id: String,
+        drive_id: String,
+        fingerprint: String,
+        ranges: OpticalRangesRead,
+    ) -> Option<Self> {
+        let files = ranges
+            .merged()?
+            .into_iter()
+            .map(|range| OpticalReadFile {
+                path: range.path,
+                length: range.length,
+            })
+            .collect();
+        Some(Self {
+            ranges: Some(ranges),
+            ..Self::new(
+                worker_id,
+                drive_id,
+                fingerprint,
+                vec![scryer_domain::OpticalReaderKind::MakeMkv],
+                files,
+            )
+        })
+    }
+
+    /// Whether MakeMKV writes an MKV of each chosen title.
     pub fn reads_titles(&self) -> bool {
         !self.titles.is_empty()
+    }
+
+    /// Whether only chosen titles of the disc are read, as MKVs or as the
+    /// stretches of the clips they play.
+    pub fn reads_chosen(&self) -> bool {
+        self.reads_titles() || self.ranges.is_some()
     }
 
     /// Whether the files stay on the worker that reads them.

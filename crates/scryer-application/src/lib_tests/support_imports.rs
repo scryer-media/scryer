@@ -2663,7 +2663,11 @@ impl ImportRepository for TrackingImportRepo {
                                                     != scryer_domain::OpticalTitleVerdict::Vouched
                                                     && unaccepted)
                                         }
-                                        None => unaccepted,
+                                        None => {
+                                            row.copy_mode
+                                                != scryer_domain::OpticalCopyMode::SelectedTitles
+                                                && unaccepted
+                                        }
                                     }
                             }
                             DiscImportTitleState::Held => held_for_its_read(title),

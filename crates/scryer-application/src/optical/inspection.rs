@@ -7,7 +7,7 @@ use scryer_domain::{
     OpticalDiscType, OpticalImport, OpticalImportState, OpticalReadPhase, OpticalReadReport,
 };
 use scryer_transcode_link::checkin::{DriveState, OPTICAL_CONTRACT};
-use tracing::warn;
+use tracing::{info, warn};
 use uuid::Uuid;
 
 use super::inventory::{OpticalDrive, OpticalWorker};
@@ -48,15 +48,27 @@ impl From<refusal::FailedNavigation> for FailedInspection {
 
 impl AppUseCase {
     /// Start inspecting one worker-scoped drive and return the optical
-    /// import's id. The navigation pass runs behind the request; its outcome
-    /// is recorded on the row (`read_phase`, `attention_code`) and announced
-    /// on [`Self::subscribe_optical_import_changes`].
+    /// import's id: the open import of the disc in it when it has one, which
+    /// goes on as it was left, else a new one. The navigation pass runs behind
+    /// the request; its outcome is recorded on the row (`read_phase`,
+    /// `attention_code`) and announced on
+    /// [`Self::subscribe_optical_import_changes`].
     pub async fn inspect_optical_disc(&self, actor: &User, drive_id: &str) -> AppResult<String> {
         // The inventory checks ResolveImports before disclosing drive facts.
         let listed = |drives: Vec<OpticalDrive>| drives.into_iter().find(|d| d.id == drive_id);
         let Some(mut drive) = listed(self.optical_drives(actor).await?) else {
             return Err(self.unlisted_drive_refusal(drive_id).await?);
         };
+        if let Some(kept) = self.open_import_of_disc_in(&drive).await? {
+            return match self.optical_import(actor, &kept).await {
+                Ok(_) => Ok(kept),
+                // Another's: the disc has its one import.
+                Err(AppError::NotFound(_) | AppError::NotFoundReason { .. }) => {
+                    Err(drive_refusal(&drive, refusal::OpticalReason::DriveBusy))
+                }
+                Err(error) => Err(error),
+            };
+        }
         self.ensure_optical_worker_takes_work(&drive.worker_id)
             .await?;
         // A menu fetched ahead of a read gives way to a new inspection.
@@ -79,6 +91,7 @@ impl AppUseCase {
             Utc::now(),
         );
         row.disc_label = drive.drive.label.clone();
+        row.drive_generation = Some(drive.drive.generation);
         // Counted as running before the row exists, so a reconciliation
         // never takes this inspection for one an earlier process left.
         let running = self.runtime.imports.optical_inspections.clone();
@@ -140,6 +153,10 @@ impl AppUseCase {
         let failed = finish(&mut row, result).is_err();
         if failed {
             self.remove_optical_folder(&row.id).await;
+        } else if self.gives_way(&row).await {
+            // Its own copy of the navigation goes; the kept import has its.
+            self.remove_optical_folder(&row.id).await;
+            return None;
         }
         match self
             .services
@@ -160,6 +177,40 @@ impl AppUseCase {
             }
         }
         None
+    }
+
+    /// End the inspection `row` in favour of an open import of the same disc
+    /// in the same drive, from before the disc was taken out or its worker
+    /// restarted. Returns whether there was one that goes on.
+    async fn gives_way(&self, row: &OpticalImport) -> bool {
+        let Some(fingerprint) = row.disc_fingerprint.as_deref() else {
+            return false;
+        };
+        let imports = &self.services.workflow.imports;
+        let continued = async {
+            let Some(kept) = imports
+                .open_optical_import_of_disc(&row.worker_id, &row.drive_id, fingerprint, &row.id)
+                .await?
+            else {
+                return Ok(None);
+            };
+            let went_on = imports
+                .continue_optical_import(&row.id, &kept, row.drive_generation, Utc::now())
+                .await?;
+            AppResult::Ok(went_on.then_some(kept))
+        };
+        match continued.await {
+            Ok(Some(kept)) => {
+                info!(optical_import_id = %row.id, kept = %kept, "a disc has an open import already, which goes on");
+                self.announce_optical_import(&kept).await;
+                true
+            }
+            Ok(None) => false,
+            Err(error) => {
+                warn!(optical_import_id = %row.id, error = %error, "could not look for a disc's open import");
+                false
+            }
+        }
     }
 
     fn optical_worker_connected(&self, worker_id: &str) -> bool {
@@ -300,12 +351,14 @@ mod tests {
             id: "worker:tray".into(),
             worker_id: "worker".into(),
             worker_name: "worker".into(),
+            worker_started_at: None,
             drive: Drive {
                 id: "tray".into(),
                 state: DriveState::Ready,
                 generation: 7,
                 label: None,
                 formats: vec![],
+                disc_kind: None,
             },
         };
         let checked = |worker: &str, generation, state| {
@@ -315,9 +368,12 @@ mod tests {
                     worker_id: worker.into(),
                     name: worker.into(),
                     off: false,
+                    started_at: None,
                     optical: Some(Optical {
                         resume_reads: false,
                         hold_reads: false,
+                        early_previews: false,
+                        clip_ranges: false,
                         title_builds: None,
                         menu_clips: false,
                         menu_pages: false,

@@ -1221,6 +1221,8 @@ fn report_with(end: PassEnd, source: Option<SourceUse>, attachments: Option<u32>
         carried: None,
         fields: None,
         title_scan: None,
+        early_previews: None,
+        ranges: vec![],
         menu_text: None,
         titles: Vec::new(),
         read_cause: None,

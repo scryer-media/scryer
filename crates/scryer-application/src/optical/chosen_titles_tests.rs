@@ -10,6 +10,55 @@ fn arrived(id: &str, bytes: &[u8]) -> ArrivedTitle {
     }
 }
 
+/// The whole disc is read for nearly all of its title data, and wherever the
+/// titles' size is not known or they cannot be read alone.
+#[test]
+fn what_is_read_follows_from_how_much_of_the_disc_is_chosen() {
+    use OpticalCopyMode::{SelectedTitles, WholeDisc};
+    let chosen = |data: Option<(u64, u64)>, alone| ChosenOnDisc {
+        titles_bytes: data.map(|(chosen, _)| chosen),
+        data: data.map(|(chosen, all)| TitleData { chosen, all }),
+        disc_bytes: 1_000,
+        alone,
+    };
+    let delivered = TitlesAlone::Delivered;
+    for (available, chosen, mode) in [
+        // One short title of many, and one title fewer than nearly all.
+        (true, chosen(Some((40, 1_000)), delivered), SelectedTitles),
+        (true, chosen(Some((799, 1_000)), delivered), SelectedTitles),
+        // Nearly all, and every episode of the disc.
+        (true, chosen(Some((800, 1_000)), delivered), WholeDisc),
+        (true, chosen(Some((1_000, 1_000)), delivered), WholeDisc),
+        (
+            true,
+            chosen(Some((u64::MAX / 2, u64::MAX)), delivered),
+            SelectedTitles,
+        ),
+        // Sizes that are not known.
+        (true, chosen(None, delivered), WholeDisc),
+        (true, chosen(Some((0, 0)), delivered), WholeDisc),
+        // Titles that cannot be read alone, and ones only a scan tells of.
+        (false, chosen(Some((40, 1_000)), delivered), WholeDisc),
+        (
+            true,
+            chosen(Some((40, 1_000)), TitlesAlone::Refused),
+            WholeDisc,
+        ),
+        (
+            true,
+            chosen(Some((40, 1_000)), TitlesAlone::NotScanned),
+            SelectedTitles,
+        ),
+    ] {
+        assert_eq!(
+            copy_mode_for(available, Some(&chosen)),
+            mode,
+            "{available} {chosen:?}"
+        );
+    }
+    assert_eq!(copy_mode_for(true, None), WholeDisc);
+}
+
 #[test]
 fn arrived_titles_move_into_the_imports_folder_and_leave_every_neighbour() {
     let scratch = tempfile::tempdir().unwrap();
@@ -37,7 +86,10 @@ fn arrived_titles_move_into_the_imports_folder_and_leave_every_neighbour() {
     )
     .unwrap();
     let read = titles_read_blocking(scratch.path(), ID).unwrap();
-    assert_eq!(read.of("00001"), Ok(&arrived("00001", b"first")));
+    assert_eq!(
+        read.of("00001"),
+        Ok(TitleHere::File(&arrived("00001", b"first")))
+    );
     assert_eq!(read.of("00002"), Err(OpticalTitleReason::ReadError));
     assert_eq!(read.of("00003"), Err(OpticalTitleReason::NotRead));
     let first = title_path(scratch.path(), ID, "00001").unwrap();
@@ -56,8 +108,14 @@ fn arrived_titles_move_into_the_imports_folder_and_leave_every_neighbour() {
     )
     .unwrap();
     let read = titles_read_blocking(scratch.path(), ID).unwrap();
-    assert_eq!(read.of("00001"), Ok(&arrived("00001", b"first")));
-    assert_eq!(read.of("00002"), Ok(&arrived("00002", b"second")));
+    assert_eq!(
+        read.of("00001"),
+        Ok(TitleHere::File(&arrived("00001", b"first")))
+    );
+    assert_eq!(
+        read.of("00002"),
+        Ok(TitleHere::File(&arrived("00002", b"second")))
+    );
     assert_eq!(std::fs::read(&first).unwrap(), b"first");
 
     assert_eq!(std::fs::read(&neighbour).unwrap(), b"neighbour");
@@ -94,6 +152,75 @@ fn titles_that_cannot_all_be_placed_go_back_where_they_were() {
     );
 }
 
+/// The stretches of clips a read brought are placed like the titles' own
+/// files: moved, noted for the titles that play them, one shared by two of
+/// them once, and nothing beside them touched.
+#[test]
+fn arrived_stretches_move_beside_what_an_earlier_read_left() {
+    let scratch = tempfile::tempdir().unwrap();
+    let import = folder::create_import_folder_blocking(scratch.path(), ID).unwrap();
+    let uploads = scratch.path().join("uploads");
+    std::fs::create_dir_all(&uploads).unwrap();
+    std::fs::create_dir_all(import.join(TITLES_FOLDER)).unwrap();
+    let write = |path: &Path, bytes: &[u8]| std::fs::write(path, bytes).unwrap();
+    write(&uploads.join("r1-0.mkv"), b"earlier");
+    keep_titles_blocking(
+        scratch.path(),
+        ID,
+        vec![(uploads.join("r1-0.mkv"), arrived("00003", b"earlier"))],
+        vec![("00001".into(), OpticalTitleReason::ReadError)],
+        false,
+    )
+    .unwrap();
+    let neighbour = import.join(TITLES_FOLDER).join("operator.m2ts");
+    write(&neighbour, b"neighbour");
+    write(&uploads.join("other-job.m2ts"), b"not of this read");
+
+    let range = KeptRange {
+        path: "BDMV/STREAM/00001.m2ts".into(),
+        offset: 6144,
+        length: 7,
+        blake3: blake3::hash(b"stretch").to_hex().to_string(),
+    };
+    write(&uploads.join("r2-0.m2ts"), b"stretch");
+    let of = |id: &str| RangedTitle {
+        disc_title_id: id.into(),
+        files: vec![range.clone()],
+    };
+    keep_ranges_blocking(
+        scratch.path(),
+        ID,
+        vec![(uploads.join("r2-0.m2ts"), range.clone())],
+        vec![of("00001"), of("00002.1")],
+        vec![("00004".into(), OpticalTitleReason::NotDecrypted)],
+        false,
+    )
+    .unwrap();
+
+    let read = titles_read_blocking(scratch.path(), ID).unwrap();
+    assert_eq!(read.of("00001"), Ok(TitleHere::Ranges(&of("00001"))));
+    assert_eq!(read.of("00002.1"), Ok(TitleHere::Ranges(&of("00002.1"))));
+    assert_eq!(
+        read.of("00003"),
+        Ok(TitleHere::File(&arrived("00003", b"earlier")))
+    );
+    assert_eq!(read.of("00004"), Err(OpticalTitleReason::NotDecrypted));
+    let titles = titles_folder(scratch.path(), ID).unwrap();
+    assert_eq!(
+        std::fs::read(titles.join(range.file_name())).unwrap(),
+        b"stretch"
+    );
+    assert!(!range.file_name().contains("00001"));
+    assert!(!uploads.join("r2-0.m2ts").exists(), "moved, not copied");
+    let earlier = title_path(scratch.path(), ID, "00003").unwrap();
+    assert_eq!(std::fs::read(earlier).unwrap(), b"earlier");
+    assert_eq!(std::fs::read(&neighbour).unwrap(), b"neighbour");
+    assert_eq!(
+        std::fs::read(uploads.join("other-job.m2ts")).unwrap(),
+        b"not of this read"
+    );
+}
+
 #[test]
 fn a_titles_file_name_never_holds_its_id() {
     let scratch = Path::new("/srv/fixture");
@@ -119,7 +246,7 @@ mod requests {
 
     use super::super::super::titles::{
         probe_stored_navigation_blocking,
-        tests::{disc, frame},
+        tests::{authored, disc, frame, playlist},
     };
     use super::*;
 
@@ -248,6 +375,101 @@ mod requests {
                 ("5".to_string(), Err(OpticalTitleReason::NotMapped)),
             ]
         );
+    }
+
+    /// Each title of a Blu-ray is read as only what it plays, whole or one of
+    /// its play items, and its copy then takes the same bytes from the files
+    /// of the read as it would have taken from the disc.
+    #[test]
+    fn titles_are_read_as_what_they_play_and_copied_the_same() {
+        use crate::media::disc_selection::{DiscEvidence, film_title, remux};
+        use crate::transcoding::jobs::disc::{HeldRange, HeldRanges};
+        const CLIP: &str = "BDMV/STREAM/00001.m2ts";
+        let (mut files, half) = disc();
+        // A playlist of two items, the second the later half of the clip.
+        let packets = (half / 192) as u32;
+        files.extend([
+            (
+                "BDMV/CLIPINF/00002.clpi",
+                authored::clpi(packets, 65_536, &[(0, 0)]),
+            ),
+            (
+                "BDMV/PLAYLIST/00003.mpls",
+                playlist(&[("00002", 0, 65_536), ("00001", 65_536, 131_072)]),
+            ),
+            ("BDMV/STREAM/00002.m2ts", vec![0; half as usize]),
+        ]);
+        files.sort_by_key(|(path, _)| *path);
+        // Bytes that differ from place to place.
+        let clip: Vec<u8> = (0..2 * half).map(|at| (at / 192 % 251) as u8).collect();
+        let scratch = tempfile::tempdir().unwrap();
+        folder::store_navigation_blocking(scratch.path(), ID, &frame(&files)).unwrap();
+        for (ids, wanted) in [
+            (&["00001"][..], (0, half)),
+            (&["00003.2"], (half, half)),
+            (&["00003.2", "00001"], (0, 2 * half)),
+            (&["00002"], (0, 2 * half)),
+        ] {
+            let (listing, disc) = crate::optical::titles::probe_stored_titles_blocking(
+                scratch.path(),
+                ID,
+                ids.iter().copied(),
+            )
+            .unwrap();
+            let named: Vec<String> = ids.iter().map(|id| (*id).to_string()).collect();
+            let planned = plan_ranges(&disc, &listing, &named).expect("read as stretches");
+            let merged = planned.read.merged().unwrap();
+            assert_eq!(merged.len(), 1, "{ids:?}");
+            assert_eq!(merged[0].path, CLIP);
+            assert_eq!((merged[0].offset, merged[0].length), wanted, "{ids:?}");
+            for (title, id) in planned.read.titles.iter().zip(ids) {
+                assert_eq!(
+                    (title.disc_title_id.as_str(), &title.files[..]),
+                    (*id, &[0][..])
+                );
+            }
+
+            let held = [HeldRange {
+                range: merged[0].clone(),
+                file: "kept.m2ts".into(),
+            }];
+            let file = &clip[wanted.0 as usize..(wanted.0 + wanted.1) as usize];
+            let stream = [("00001.m2ts".to_string(), 2 * half)];
+            for id in ids.iter() {
+                let evidence = DiscEvidence {
+                    runtime_seconds: None,
+                    lookup: None,
+                };
+                let choice = film_title(&disc, &evidence, Some(id)).unwrap();
+                let whole = remux(&disc, &choice, String::new(), "BDMV/STREAM", &stream).unwrap();
+                let mut ranged = whole.clone();
+                ranged.read_from_ranges(&HeldRanges::new(&held)).unwrap();
+                assert_eq!(ranged.items.len(), whole.items.len());
+                for (ranged, whole) in ranged.items.iter().zip(&whole.items) {
+                    assert_eq!(ranged.clip_path, "kept.m2ts");
+                    assert_eq!(ranged.length, whole.length);
+                    let (from, at) = (ranged.offset as usize, whole.offset as usize);
+                    let length = whole.length as usize;
+                    assert_eq!(file[from..from + length], clip[at..at + length], "{id}");
+                }
+            }
+        }
+        // A copy that needs more than was read is not made.
+        let (listing, disc) = probe_stored_navigation_blocking(scratch.path(), ID).unwrap();
+        assert!(plan_ranges(&disc, &listing, &["99999".to_string()]).is_none());
+        assert!(plan_ranges(&disc, &listing, &[]).is_none());
+    }
+
+    /// A DVD's title is not read as stretches of clips.
+    #[test]
+    fn a_dvd_is_not_read_as_stretches() {
+        let scratch = tempfile::tempdir().unwrap();
+        let files = crate::optical::dvd_fixture::dvd_files(&[
+            crate::media::disc_pieces::tests::six_episodes(),
+        ]);
+        folder::store_navigation_blocking(scratch.path(), ID, &frame(&files)).unwrap();
+        let (listing, disc) = probe_stored_navigation_blocking(scratch.path(), ID).unwrap();
+        assert!(plan_ranges(&disc, &listing, &["1".to_string()]).is_none());
     }
 
     #[test]

@@ -82,6 +82,8 @@ pub enum OpticalReadCauseKind {
     Unvouched,
     /// Two reads of `count` of `of` files got different bytes from the disc.
     ReadsDisagree,
+    /// `count` of `of` stretches of the chosen titles' clips were not read.
+    RangesNotRead,
     /// The drive's disc is no longer the one being read.
     DiscNotHeld,
     /// `count` of `of` requested titles were not sent.
@@ -102,7 +104,7 @@ pub enum OpticalReadCauseKind {
 
 impl OpticalReadCauseKind {
     /// Every one, `Unknown` last.
-    pub const ALL: [Self; 43] = [
+    pub const ALL: [Self; 44] = [
         Self::DriveCheckFailed,
         Self::NavigationFailed,
         Self::MenuClipsFailed,
@@ -138,6 +140,7 @@ impl OpticalReadCauseKind {
         Self::Damaged,
         Self::Unvouched,
         Self::ReadsDisagree,
+        Self::RangesNotRead,
         Self::DiscNotHeld,
         Self::TitleNotSent,
         Self::TitleNotMapped,
@@ -186,6 +189,7 @@ impl OpticalReadCauseKind {
             Self::Damaged => "READ_DAMAGED",
             Self::Unvouched => "READ_UNVOUCHED",
             Self::ReadsDisagree => "READ_READS_DISAGREE",
+            Self::RangesNotRead => "READ_RANGES_NOT_READ",
             Self::DiscNotHeld => "READ_DISC_NOT_HELD",
             Self::TitleNotSent => "READ_TITLE_NOT_SENT",
             Self::TitleNotMapped => "READ_TITLE_NOT_MAPPED",
