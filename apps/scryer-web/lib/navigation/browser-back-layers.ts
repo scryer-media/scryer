@@ -25,7 +25,8 @@ export type BackLayerKind = "panel" | "menu";
 
 const TRAVERSAL_EXPIRY_MS = 1000;
 
-const inAndroidApp = isAndroidApp(window.navigator.userAgent);
+/** Set when the layers are installed: the module is also loaded where there is no browser. */
+let inAndroidApp = false;
 
 let backLayers: BackLayers | null = null;
 
@@ -34,6 +35,7 @@ let backLayers: BackLayers | null = null;
  * before the router's own listener. `connect` hands over the router.
  */
 export function installBackLayers(): { connect: (router: RouterLike) => void } {
+  inAndroidApp = isAndroidApp(window.navigator.userAgent);
   window.addEventListener(
     "popstate",
     (event) => {
