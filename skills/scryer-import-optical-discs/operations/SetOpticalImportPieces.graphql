@@ -1,0 +1,17 @@
+# Keep how a disc's titles are split by chapters, without starting. Needs the
+# operator's yes. The list takes the place of every split kept before, so
+# send them all. An empty "firstChapters" keeps a title whole.
+# Variables: {"importId": "...",
+# "pieces": [{"titleId": "1", "firstChapters": [1, 6], "lastChapter": 10}]}
+mutation SetOpticalImportPieces($importId: ID!, $pieces: [OpticalTitlePiecesInput!]!) {
+  setOpticalImportPieces(importId: $importId, pieces: $pieces) {
+    id
+    draft {
+      pieces {
+        discTitleId
+        firstChapters
+        lastChapter
+      }
+    }
+  }
+}

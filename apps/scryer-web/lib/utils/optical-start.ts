@@ -1,5 +1,6 @@
 import type { Translate } from "@/components/root/types";
 import type {
+  OpticalCopyMode,
   OpticalImport,
   OpticalImportAnswersInput,
   OpticalStartCheck,
@@ -9,6 +10,7 @@ import {
   type OpticalRefusalReason,
   opticalReasonMessage,
 } from "./optical-error-message.ts";
+import { formatByteCount } from "./byte-size.ts";
 
 /**
  * The answers an import has, as they are changed and sent. An unvouched read
@@ -29,16 +31,31 @@ export function opticalAnswersOf(
 /**
  * The answers to send with a start or a choice of titles: those changed here,
  * or those shown while nobody has answered yet. Null when what the import has
- * stands, so who gave it and when stays too.
+ * stands, so who gave it and when stays too. The answer for an unvouched read
+ * is sent only as the import has it where it is not asked for.
  */
 export function opticalAnswersToSend(
   row: Pick<OpticalImport, "answers">,
   changed: OpticalImportAnswersInput | null,
+  copyMode: OpticalCopyMode | null,
 ): OpticalImportAnswersInput | null {
+  if (!opticalAsksUnvouched(copyMode)) {
+    return changed === null
+      ? null
+      : { ...changed, acceptUnvouched: row.answers.acceptUnvouched };
+  }
   if (changed !== null) return changed;
   return row.answers.acceptUnvouchedDefault === null
     ? null
     : opticalAnswersOf(row);
+}
+
+/**
+ * Whether a read of `copyMode` needs an answer for titles its reader cannot
+ * vouch for. The files MakeMKV makes of single titles are proof enough.
+ */
+export function opticalAsksUnvouched(copyMode: OpticalCopyMode | null) {
+  return copyMode !== "SELECTED_TITLES";
 }
 
 /** The refusals the answers' own questions say already. */
@@ -50,6 +67,58 @@ const ASKED_REFUSALS: readonly OpticalRefusalReason[] = [
 /** Whether the question a refusal is about is shown, so it says enough. */
 export function opticalRefusalIsAsked(code: string): boolean {
   return ASKED_REFUSALS.some((asked) => asked === code);
+}
+
+/**
+ * What the start would read of the disc, how much that is, and what becomes
+ * of it, in one line; null while the server cannot say what it reads. A remux
+ * says its size where that is not what is read; a transcode's is not known.
+ */
+export function opticalStartPlan(
+  check: Pick<
+    OpticalStartCheck,
+    | "copyMode"
+    | "readBytes"
+    | "plannedWork"
+    | "chosenTitlesBytes"
+    | "transcodeProfileName"
+  >,
+  chosen: number,
+  t: Translate,
+): string | null {
+  if (check.copyMode === null) return null;
+  const parts = [
+    check.copyMode === "SELECTED_TITLES"
+      ? t("optical.start.planTitles", { count: chosen })
+      : t("optical.start.planDisc"),
+  ];
+  const sizeOf = (bytes: number | string | null) =>
+    bytes === null ? null : formatByteCount(Number(bytes));
+  const read = sizeOf(check.readBytes);
+  if (read !== null) parts.push(t("optical.start.planSize", { size: read }));
+  switch (check.plannedWork) {
+    case "REMUX": {
+      const size = sizeOf(check.chosenTitlesBytes);
+      parts.push(
+        size === null || size === read
+          ? t("optical.start.planRemux")
+          : t("optical.start.planRemuxSize", { size }),
+      );
+      break;
+    }
+    case "TRANSCODE":
+      parts.push(
+        check.transcodeProfileName === null
+          ? t("optical.start.planTranscode")
+          : t("optical.start.planTranscodeWith", {
+              profile: check.transcodeProfileName,
+            }),
+      );
+      break;
+    case null:
+      break;
+  }
+  return parts.join(" · ");
 }
 
 function factText(

@@ -5334,7 +5334,6 @@ const fi: LocaleDictionary = {
     "Luettavat ja tuotavat levyt, sinua odottavat levyt sekä tutkimista odottavat levyt.",
   "dashboard.discReadingEmpty": "Yhtään levyä ei lueta eikä tuoda.",
   "dashboard.discReadingMore": "Lisää tuonteja on kohdassa Optiset levyt.",
-  "dashboard.discReadingWaiting": "Odottaa tutkimista",
   "dashboard.discReadingStart": "Aloita tuonti",
   "dashboard.discReadingInsert": "Laita levy takaisin",
   "dashboard.lifecycleUpcoming": "Tulevat elinkaaritoiminnot",
@@ -8184,6 +8183,7 @@ const fi: LocaleDictionary = {
     "Varoitus hylätty. Latauspalvelun kohde, jakaminen ja tiedostot jätettiin ennalleen. Löydät sen kohdasta Hylätyt varoitukset, jos haluat jatkaa seurantaa.",
   "queue.importTrackingResumed":
     "Tuonnin seuranta jatkuu. Tavalliset tuontitarkistukset ovat edelleen voimassa.",
+  "queue.importCancelRequested": "Tuonnin peruutusta pyydetty.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_STATE_NOT_ELIGIBLE":
     "Vain estetyn tuonnin voi hylätä, ja vain hylätyn tuonnin seurantaa voi jatkaa. Päivitä jono ja yritä uudelleen.",
   "error.reason.INTEGRATION_DOWNLOAD_NOT_GRABBED":
@@ -14573,6 +14573,7 @@ const fi: LocaleDictionary = {
   "episodeAssign.loadingEpisodes": "Ladataan jaksoja…",
   "episodeAssign.loadFailed": "Jaksojen lataaminen epäonnistui.",
   "episodeAssign.unchanged": "Tiedosto on jo määritetty tähän jaksoon.",
+  "episodeAssign.suggested": "Ehdotettu",
   "episodeAssign.apply": "Määritä ja nimeä uudelleen",
   "episodeAssign.originalReleaseName": "Alkuperäinen julkaisunimi",
   "episodeAssign.applying": "Määritetään…",
@@ -16282,7 +16283,7 @@ const fi: LocaleDictionary = {
   "transcoding.settings.windowEndFor": "Aikaikkunan {{number}} loppu",
   "transcoding.detailsFor": "Tiedot: {{name}}",
   "transcoding.profile.audio": "Ääni",
-  "transcoding.profile.audioCopied": "Ääni kopioidaan muuttamattomana.",
+  "transcoding.profile.audioCopied": "Ääniraidat kopioidaan täsmälleen.",
   "transcoding.profile.deleteHelp":
     "Transkoodausprofiili poistetaan. Tätä ei voi kumota.",
   "transcoding.profile.deleteTitle": "Poistetaanko {{name}}?",
@@ -16293,7 +16294,7 @@ const fi: LocaleDictionary = {
   "transcoding.profile.new": "Uusi profiili",
   "transcoding.profile.saved": "Transkoodausprofiili tallennettu.",
   "transcoding.profile.video": "Video",
-  "transcoding.profile.videoCopied": "Video kopioidaan muuttamattomana.",
+  "transcoding.profile.videoCopied": "Video kopioidaan täsmälleen.",
   "transcoding.profile.title": "Transkoodausprofiilit",
   "transcoding.profile.editTitle": "Muokkaa transkoodausprofiilia",
   "transcoding.profile.usedBy": "Käyttää",
@@ -16402,7 +16403,8 @@ const fi: LocaleDictionary = {
   "transcoding.qualityProfile.help":
     "Muunna tämän laatuprofiilin tuomat tiedostot transkoodausprofiililla.",
   "transcoding.qualityProfile.noProfiles":
-    "Transkoodausprofiileja ei vielä ole. Luo sellainen kohdassa Automaatio, Transkoodaus.",
+    "Transkoodausprofiileja ei vielä ole.",
+  "transcoding.qualityProfile.createProfile": "Luo transkoodausprofiili",
   "transcoding.qualityProfile.noTranscode": "Älä transkoodaa",
   "transcoding.qualityProfile.original": "Alkuperäinen tiedosto",
   "transcoding.original.placeholder": "Valitse säilytys tai poisto",
@@ -17914,8 +17916,7 @@ const fi: LocaleDictionary = {
   "optical.refusal.previewTicketExpired":
     "Pääsy tähän leikkeeseen on vanhentunut. Avaa se uudelleen.",
   "optical.drive.import": "Tuo",
-  "optical.drive.viewImport": "Näytä tuonti",
-  "optical.drive.viewTitleImport": "Näytä tämän nimikkeen tuonti",
+  "optical.drive.continueImport": "Jatka tuontia",
   "optical.drive.eject": "Poista levy",
   "optical.ejected": "Aseman levykelkka avattiin.",
   "optical.importCancelled": "Levyn tuonti peruttiin.",
@@ -17939,6 +17940,8 @@ const fi: LocaleDictionary = {
     "Valikko näytetään kopioinnin jälkeen. Se voi tulla ennen kopiointia, kun workerin MakeMKV on rekisteröity.",
   "optical.menu.aheadLibraryMissing":
     "Valikko näytetään kopioinnin jälkeen: MakeMKV:n kirjastoa ei ole asennettu workerille.",
+  "optical.menu.aheadLibraryNotLoaded":
+    "Valikko näytetään kopioinnin jälkeen: MakeMKV:n kirjasto on workerilla, mutta sen järjestelmä ei ladannut sitä.",
   "optical.menu.aheadNoRoom":
     "Valikko näytetään kopioinnin jälkeen: workerilla ei ole tarpeeksi vapaata tilaa valikon tiedostoille.",
   "optical.menu.aheadCopyProtected":
@@ -17967,8 +17970,7 @@ const fi: LocaleDictionary = {
   "optical.menu.buttonLabel": "Painike {{number}}: {{action}}",
   "optical.menu.opensPage": "Avaa valikkosivun {{number}}",
   "optical.menu.heading": "Levyn valikko",
-  "optical.menu.hint":
-    "Valitse painike valitaksesi nimikkeen, jonka se toistaa. Painikkeet, jotka eivät valitse mitään, näytetään, mutta ne eivät tee mitään.",
+  "optical.menu.enlarge": "Suurempi",
   "optical.menu.selectsTitle": "Valitsee nimikkeen {{title}}",
   "optical.menu.selectsTitleChapter":
     "Valitsee nimikkeen {{title}} luvusta {{chapter}}",
@@ -18000,11 +18002,61 @@ const fi: LocaleDictionary = {
     "Ei tiedetä, mitä painike toistaa: sen komennot ovat liian pitkiä seurattaviksi",
   "optical.menu.dependsOn.unknown":
     "Se, mitä painike toistaa, ratkeaa vasta levyä toistettaessa",
+  "activity.opticalWaiting": "Tuontia odottavat levyt: {{count}}",
+  "optical.discKind.audioCd": "Ääni-CD",
+  "optical.drive.notVideo": "Ei videolevy",
+  "optical.drive.imported": "Tuotu",
+  "optical.status.starting": "Haetaan nimikkeitä",
+  "optical.start.planTranscodeWith": "transkoodataan profiililla {{profile}}",
+  "optical.refusal.startFailed":
+    "Tuontia ei voitu käynnistää. Käynnistä se uudelleen.",
+  "optical.refusal.titleNotDecrypted":
+    "Osa tästä nimikkeestä jäi salatuksi. Lue se uudelleen.",
+  "optical.refusal.titleSyncLost":
+    "MakeMKV palautti tästä nimikkeestä tietoa, joka ei ole videota. Lue se uudelleen.",
+  "optical.refusal.titleLibraryEnded":
+    "MakeMKV pysähtyi lukiessaan tätä nimikettä. Lue se uudelleen.",
+  "optical.refusal.titleLibraryMissing":
+    "MakeMKV:n kirjastoa ei ole asennettu workerille.",
+  "optical.refusal.titleLibraryNotLoaded":
+    "MakeMKV:n kirjasto on workerilla, mutta sen järjestelmä ei ladannut sitä.",
+  "optical.refusal.titleDiscNotOpened": "MakeMKV ei voinut avata levyä.",
+  "optical.refusal.titleNoRegistration":
+    "Workerin MakeMKV:tä ei ole rekisteröity.",
+  "optical.refusal.titleNotOnDisc":
+    "Levyllä ei ole tämän nimikkeen koko videota.",
+  "optical.refusal.titleReadStopped": "Tämän nimikkeen lukeminen pysäytettiin.",
+  "optical.refusal.titleReadTimedOut":
+    "Tämän nimikkeen lukeminen kesti liian kauan.",
+  "optical.refusal.titleNoRoom":
+    "Workerilla ei ole tarpeeksi vapaata tilaa tälle nimikkeelle.",
+  "optical.refusal.titleNotWritten":
+    "Worker ei voinut tallentaa tätä nimikettä.",
+  "optical.refusal.titleHelperFailed":
+    "Tämän nimikkeen lukeminen epäonnistui workerilla.",
+  "optical.cause.rangesNotRead":
+    "Valittujen nimikkeiden videota ei luettu kokonaan.",
+  "optical.preview.none": "Ei vielä esikatseluja.",
+  "optical.earlyPreview.scrambled":
+    "Tämän levyn esikatselut tulevat, kun sitä luetaan.",
+  "optical.earlyPreview.stopped": "Esikatselujen luonti pysäytettiin.",
+  "optical.earlyPreview.notSupported":
+    "Tämä worker ei voi luoda esikatseluja ennen lukemista.",
+  "optical.earlyPreview.noTitles": "Levyllä ei ole esikatseltavia nimikkeitä.",
+  "optical.earlyPreview.titleLimit":
+    "Levyllä on liikaa nimikkeitä, jotta kaikkia voisi esikatsella.",
+  "optical.earlyPreview.noPicture": "Tästä nimikkeestä ei saatu kuvaa.",
+  "optical.earlyPreview.clipUnreadable":
+    "Tämän nimikkeen videota ei voitu lukea esikatselua varten.",
+  "optical.earlyPreview.decryptFailed":
+    "Levyn videon salausta ei voitu purkaa esikatseluja varten.",
+  "optical.earlyPreview.noRoom":
+    "Workerilla ei ole tarpeeksi vapaata tilaa esikatseluille.",
+  "optical.earlyPreview.timedOut": "Esikatselujen luonti kesti liian kauan.",
+  "optical.earlyPreview.uploadFailed": "Esikatselut eivät saapuneet Scryeriin.",
   "optical.preview.showFrames": "Näytä lukujen kuvat",
   "optical.preview.show": "Esikatselu",
   "optical.preview.hide": "Piilota esikatselu",
-  "optical.preview.notReadYet":
-    "Esikatselut ovat käytettävissä, kun levy on luettu.",
   "optical.preview.titleNotCopiedYet":
     "Esikatselu on käytettävissä, kun tämä nimike on kopioitu levyltä.",
   "optical.preview.readFailed":
@@ -18051,17 +18103,10 @@ const fi: LocaleDictionary = {
     "Jatketaan aiempaa lukua: {{received}} / {{total}} on jo vastaanotettu",
   "optical.action.view": "Näytä",
   "optical.action.review": "Tarkista",
-  "optical.action.tryMakemkv": "Kokeile MakeMKV:tä",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV ottaa ajettaessa yhteyden valmistajaansa verkon kautta, eikä Scryer voi estää sitä.",
-  "optical.copy.heading": "Mitä levyltä kopioidaan",
-  "optical.copy.settingHelp":
-    "Käytetään, ellei tuonnissa valita toisin. Levy, jota ei voi lukea nimikkeittäin, kopioidaan kokonaan.",
-  "optical.copy.wholeDisc": "Koko levy",
-  "optical.copy.wholeDiscHelp":
-    "Kopioi kaiken levyllä olevan. Voit valita nimikkeet lukemisen aikana ja myöhemmin ilman levyä.",
   "optical.place.worker":
     "Levy pysyy työntekijällä, joka lukee sen. Työntekijä tekee nimikkeet ja lähettää vain ne Scryeriin.",
   "optical.place.profileEncodes":
@@ -18076,21 +18121,6 @@ const fi: LocaleDictionary = {
     "Koko levy lähetetään Scryeriin, koska työntekijä ei voi kopioida sen nimikkeitä.",
   "optical.place.alreadyStarted":
     "Koko levy lähetetään Scryeriin, koska aiempi luku lähetti jo osan siitä.",
-  "optical.copy.selectedTitles": "Vain valitsemani nimikkeet (MakeMKV)",
-  "optical.copy.selectedTitlesHelp":
-    "Valitset nimikkeet ennen lukemista. Levyn valikko, kuvat ja näytteet vaativat koko levyn, ja nimikkeen lisääminen myöhemmin vaatii levyn uudelleen.",
-  "optical.copy.chosenBanner":
-    "Vain valitsemasi nimikkeet luetaan. Toisen nimikkeen lisääminen myöhemmin vaatii levyn uudelleen.",
-  "optical.copy.scan": "Luettele nimikkeet",
-  "optical.copy.scanIntro":
-    "MakeMKV luettelee ensin nimikkeet, jotka se voi lukea tältä levyltä. Se avaa levyn ja kestää noin minuutin.",
-  "optical.copy.scanning": "MakeMKV luetteloi levyn nimikkeitä…",
-  "optical.copy.scanFailed": "Nimikkeitä ei voitu luetella: {{reason}}",
-  "optical.copy.notOffered": "Nimikkeet, joita ei voi lukea erikseen",
-  "optical.copy.notOfferedHelp":
-    "Tuo nämä kopioimalla koko levy, esimerkiksi jaksot, jotka MakeMKV tarjoaa vain yhtenä pitkänä nimikkeenä.",
-  "optical.copy.noneOffered":
-    "Mitään tämän levyn nimikettä ei voi lukea erikseen. Tuo ne valitsemalla koko levy.",
   "optical.withheld.title": "Nimikkeet, joita Scryer ei voi tuoda",
   "optical.withheld.help":
     "Nämä nimikkeet ovat riittävän pitkiä jaksoiksi, joten niiden joukossa voi olla tämän levyn jakso.",
@@ -18103,10 +18133,8 @@ const fi: LocaleDictionary = {
   "optical.import.noTitle": "Nimikettä ei ole vielä valittu",
   "optical.import.copyKeptUntil": "Kopio säilytetään {{date}} asti",
   "optical.film.target": "Tuodaan kohteeseen",
+  "optical.film.targetHidden": "Tälle levylle valittu nimike ei näy sinulle.",
   "optical.film.qualityProfile": "Laatuprofiili: {{profile}}",
-  "optical.film.readBanner":
-    "Voit valita nimikkeen, vaikka levyä luetaan vielä. Tuonti alkaa, kun lukeminen on valmis ja valintasi on vahvistettu.",
-  "optical.film.readDone": "Levy on luettu.",
   "optical.film.chooseTitle":
     "Valitse, mikä tämän levyn nimike on elokuva. Vain se nimike tuodaan.",
   "optical.mapping.discTitle": "Levyn nimike",
@@ -18127,7 +18155,6 @@ const fi: LocaleDictionary = {
   "optical.split.lastChapter": "Viimeinen käytettävä luku",
   "optical.split.useWhole": "Käytä koko nimikettä",
   "optical.split.followMenu": "Jaa kuten levyn valikossa",
-  "optical.split.listing": "Päivitetään nimikkeitä…",
   "optical.split.unused": "Käyttämättömät luvut: {{chapters}}",
   "optical.split.parentNotOffered":
     "Jaettu lukujen mukaan. Anna jaksot alla oleville osille.",
@@ -18146,7 +18173,7 @@ const fi: LocaleDictionary = {
   "optical.mapping.partOf": "Kohde {{number}} nimikkeestä {{title}}",
   "optical.mapping.playsParts": "Toistaa {{count}} kohdettaan peräkkäin",
   "optical.mapping.playAllNotOffered":
-    "Toista kaikki: toistaa levyn muut nimikkeet peräkkäin, eikä sitä tuoda. Anna jaksot niille nimikkeille.",
+    "Toista kaikki: toistaa levyn muut nimikkeet peräkkäin, eikä sitä tuoda.",
   "optical.mapping.possiblePlayAll":
     "Toistaa kaksi luettelon nimikettä peräkkäin. Linkitä joko tämä nimike tai ne kaksi.",
   "optical.mapping.menuButton": "Valikkopainike nimikkeelle {{title}}",
@@ -18222,8 +18249,8 @@ const fi: LocaleDictionary = {
     "Mikään nimike ei päättynyt ilman tiedostoaan, joten mitään ei ole yritettävä uudelleen.",
   "optical.refusal.readNotAcceptable":
     "Mikään valittu nimike ei odota tiedostoa, jota luku ei voinut lukea kokonaan, joten hyväksyttävää lukua ei ole.",
-  "optical.refusal.noTranscodePolicy":
-    "Nimikkeen laatuprofiililla ei ole transkoodauskäytäntöä, joten levyn nimikkeitä ei voi kopioida.",
+  "optical.refusal.profileNotFound":
+    "Laatuprofiilia tai sen käyttämää transkoodausprofiilia ei enää ole. Valitse toinen laatuprofiili.",
   "optical.workers.title": "Levyjen luku",
   "optical.workers.help":
     "Lukeeko Scryer levyjä kullakin workerilla ja mitkä lukijat kullakin workerilla on.",
@@ -18258,17 +18285,17 @@ const fi: LocaleDictionary = {
   "optical.refusal.readerDriveUnresolved":
     "MakeMKV ei pystynyt tunnistamaan, missä asemassa tämä levy on, joten mitään ei luettu. Lue se uudelleen tai valitse alta toinen lukija.",
   "optical.refusal.titleNotMapped":
-    "MakeMKV ei tarjoa tätä nimikettä erikseen. Tuo se kopioimalla koko levy.",
+    "MakeMKV ei tarjoa tätä nimikettä erikseen.",
   "optical.refusal.titleTooLarge":
     "Tästä nimikkeestä tuli suurempi kuin sille varattu tila, joten sitä ei lähetetty. Lue se uudelleen.",
   "optical.refusal.titlesModeUnavailable":
-    "Työntekijän MakeMKV ei voi lukea yksittäisiä nimikkeitä. Kopioi sen sijaan koko levy.",
+    "Työntekijän MakeMKV ei voi lukea yksittäisiä nimikkeitä. Scryer lukee sen sijaan koko levyn.",
   "optical.refusal.titleScanRequired":
     "Luettele ensin levyn nimikkeet MakeMKV:llä.",
   "optical.refusal.titleScanTimedOut":
-    "MakeMKV:ltä kesti liian kauan luetella levyn nimikkeet. Yritä uudelleen tai kopioi koko levy.",
+    "MakeMKV:ltä kesti liian kauan luetella levyn nimikkeet. Scryer lukee sen sijaan koko levyn.",
   "optical.refusal.titleNotOffered":
-    "Valittua nimikettä ei voi lukea erikseen. Valitse muita tai kopioi koko levy.",
+    "Valittua nimikettä ei voi lukea erikseen. Valitse muita.",
   "optical.refusal.titleNotListed": "MakeMKV ei luettele tätä nimikettä.",
   "optical.refusal.titleClipNotOffered":
     "MakeMKV tarjoaa tämän vain osana pidempää nimikettä.",
@@ -18294,7 +18321,7 @@ const fi: LocaleDictionary = {
   "optical.refusal.titleHashMismatch":
     "Tämä nimike ei saapunut sellaisena kuin työntekijä sen luki. Lue se uudelleen.",
   "optical.refusal.titleReadFailed":
-    "MakeMKV ei voinut luoda tiedostoa tästä nimikkeestä. Lue se uudelleen tai kopioi koko levy.",
+    "MakeMKV ei voinut luoda tiedostoa tästä nimikkeestä. Lue se uudelleen.",
   "optical.refusal.titleNotRead":
     "Tätä nimikettä ei luettu. Aseta levy takaisin ja lue se uudelleen.",
   "optical.refusal.workerCopyGone":
@@ -18415,14 +18442,9 @@ const fi: LocaleDictionary = {
   "optical.disc.ejected": "Levy poistettiin asemasta, ja sen voi ottaa pois.",
   "optical.disc.ejectFailed":
     "Levyä ei poistettu asemasta: {{reason}} Sen voi ottaa pois käsin.",
-  "optical.mapping.intro":
-    "Anna jokaiselle tuotavalle levyn nimikkeelle sen jaksot. Nimikkeitä ilman jaksoa ei tuoda.",
-  "optical.mapping.season": "Kausi",
-  "optical.mapping.allSeasons": "Kaikki kaudet",
   "optical.import.cancelDescription":
-    "Luku pysähtyy, ja levyltä tähän mennessä luettu kopio poistetaan. Kirjastoosi jo sijoitetut nimikkeet pysyvät paikoillaan.",
+    "Tuonti ja kaikki sitä varten levyltä luettu hylätään. Kirjastoon jo sijoitetut nimikkeet pysyvät paikoillaan.",
   "optical.import.keepImport": "Säilytä tuonti",
-  "optical.mapping.confirmed": "Nämä jaksot on vahvistettu levyn nimikkeille.",
   "optical.refusal.readUnvouched":
     "Lukija sai luvun valmiiksi ilmoittamatta ongelmista, mutta ei voi vahvistaa lukeneensa tätä nimikettä kokonaan.",
   "optical.refusal.existingFilesUnanswered":
@@ -18456,16 +18478,14 @@ const fi: LocaleDictionary = {
     "Viallista {{size}}, ensimmäisenä tiedostossa {{file}} sektorissa {{sector}}.",
   "optical.import.unvouchedHeld":
     "Lukija ei ilmoittanut ongelmista, mutta ei voi vahvistaa lukeneensa tätä nimikettä kokonaan: {{files}}. Käytä tätä lukua sellaisenaan tai lue levy uudelleen.",
-  "optical.film.inspectingNoTitle":
-    "Valitse kirjaston nimike, johon tämä levy kuuluu. Valitse sitten, mitä levyltä tuodaan.",
-  "optical.start.intro":
-    "Valitse, mitä tuodaan, vastaa alla oleviin kysymyksiin ja aloita. Sen jälkeen Scryer kysyy vain, jos jokin menee vikaan.",
-  "optical.start.underWay":
-    "Valintasi on tallennettu. Kun levy on luettu, sen nimikkeet koodataan ja tuodaan itsestään.",
   "optical.start.series": "Lue levy ja tuo nimikkeet ({{count}})",
-  "optical.start.chosenTitles": "Lue vain nämä nimikkeet ja tuo ({{count}})",
   "optical.start.film": "Lue levy ja tuo elokuva",
-  "optical.start.readOnly": "Lue levy nyt, valitse nimikkeet myöhemmin",
+  "optical.start.planTitles": "Lukee vain valitut nimikkeet ({{count}})",
+  "optical.start.planDisc": "Lukee koko levyn",
+  "optical.start.planSize": "noin {{size}}",
+  "optical.start.planRemux": "säilytetään remuxina",
+  "optical.start.planRemuxSize": "säilytetään remuxina, noin {{size}}",
+  "optical.start.planTranscode": "transkoodataan",
   "optical.start.cannot": "Tätä tuontia ei voi vielä aloittaa. {{reason}}",
   "optical.start.profileNotEncodable":
     "Transkoodausprofiili ”{{profile}}” koodaa muotoon {{format}}, eikä yksikään yhdistetty työntekijä pysty siihen. Yhdistä sellainen, joka pystyy, tai valitse toinen laatuprofiili.",
@@ -18499,71 +18519,27 @@ const fi: LocaleDictionary = {
     "Jos lukija ei ilmoita ongelmista, sen lukua käytetään. Hyväksynyt {{name}}, {{time}}.",
   "optical.answers.existingReplaced": "Nykyiset tiedostot korvataan.",
   "optical.answers.existingKept": "Nykyiset tiedostot säilytetään.",
+  "optical.answers.nothingAsked": "Tämä tuonti ei tarvinnut vastauksia.",
   "optical.answers.save": "Tallenna vastaukset",
   "optical.mapping.change": "Muuta",
+  "optical.mapping.details": "Tiedot: {{title}}",
+  "optical.mapping.remove": "Poista {{title}}",
+  "optical.mapping.removed": "Poistetut",
+  "optical.mapping.restore": "Lisää {{title}} takaisin",
   "optical.mapping.notImported": "Ei tuoda",
-  "optical.assign.episode": "Linkitettävä jakso",
-  "optical.assign.choose": "Valitse jakso",
-  "optical.assign.allLinked": "Kaikki jaksot on linkitetty",
-  "optical.assign.instructions":
-    "Valitse jakso ja napsauta valikon läpi painikkeeseen, joka toistaa sen. Jokainen napsautus linkittää sen ja siirtyy seuraavaan linkittämättömään jaksoon.",
-  "optical.assign.onTitle": "· nimikkeessä {{title}}",
-  "optical.assign.unlink": "Poista linkitys",
-  "optical.assign.undo": "Kumoa",
-  "optical.assign.linked": "{{episode}} on linkitetty nimikkeeseen {{title}}.",
-  "optical.assign.added":
-    "{{title}} sisältää nyt jaksot {{others}} ja {{episode}} yhdessä, yhtenä tiedostona.",
-  "optical.assign.moved":
-    "{{episode}} siirrettiin nimikkeestä {{from}} nimikkeeseen {{title}}.",
-  "optical.assign.already": "{{title}} sisältää jo jakson {{episode}}.",
-  "optical.assign.otherSeason":
-    "{{title}} sisältää toisen kauden jaksoja, ja yksi nimike on yksi tiedosto yhdessä kausikansiossa. Mitään ei linkitetty.",
   "optical.assign.playAll":
     "Tämä painike toistaa kaikki jaksot peräkkäin, joten sitä ei voi linkittää yhteen jaksoon. Napsauta jakson omaa painiketta.",
-  "optical.assign.listing":
-    "Lisätään {{title}} luetteloon ennen linkittämistä…",
+  "optical.assign.listing": "Lisätään {{title}} luetteloon…",
   "optical.assign.notImportable":
     "Nimikettä {{title}} ei voi tuoda, joten mitään ei linkitetty.",
-  "optical.assign.unlinked": "{{episode}} ei ole enää linkitetty.",
-  "optical.assign.undone": "Kumottu: {{episode}} on taas siellä, missä se oli.",
   "optical.assign.buttonHolds": "{{action}}; sisältää {{episodes}}",
-  "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests": "{{action}}; ehdotus: {{episode}}",
-  "optical.suggestions.suggested": "Ehdotus: {{episode}}",
-  "optical.suggestions.accept": "Hyväksy",
-  "optical.suggestions.acceptLabel":
-    "Linkitä {{episode}} nimikkeeseen {{title}} ehdotuksen mukaan",
-  "optical.suggestions.loading":
-    "Kysytään TheDiscDB:ltä, mitä jaksoja levyllä on…",
-  "optical.suggestions.noRecord": "TheDiscDB:ssä ei ole jaksoja tälle levylle.",
   "optical.suggestions.otherTitle":
     "TheDiscDB tuntee levyn, mutta ei tämän sarjan levynä, joten mitään ei ehdoteta.",
-  "optical.suggestions.noComparableId":
-    "TheDiscDB:n ehdotukset eivät ole käytettävissä: tällä sarjalla ei ole Scryerissä TMDB- eikä IMDb-tunnusta.",
-  "optical.suggestions.unavailable":
-    "TheDiscDB:hen ei saatu yhteyttä. Kysytään uudelleen, kun tämä tuonti avataan seuraavan kerran.",
-  "optical.suggestions.available":
-    "TheDiscDB ehdottaa jaksoja levyn nimikkeille. Mitään ei linkitetä, ennen kuin hyväksyt ehdotuksen.",
-  "optical.suggestions.noMatch":
-    "TheDiscDB tuntee levyn, mutta mikään sen jaksoista ei vastaa tämän sarjan jaksoja.",
+  "optical.suggestions.filled": "Scryerin täyttämä",
   "optical.suggestions.sourceTheDiscDb": "TheDiscDB:stä",
   "optical.suggestions.sourceMenuText": "levyn valikosta",
   "optical.suggestions.sourceMenuPageLink": "levyn valikon sivulta",
   "optical.suggestions.sourceBoth": "TheDiscDB:stä ja levyn valikosta",
-  "optical.suggestions.menuAvailable":
-    "Levyn valikon painikkeiden teksti ehdottaa jaksoja levyn nimikkeille. Mitään ei linkitetä, ennen kuin hyväksyt ehdotuksen.",
-  "optical.suggestions.menuNoMatch":
-    "Levyn valikon painikkeiden teksti ei vastaa selvästi tämän sarjan jaksojen nimiä.",
-  "optical.suggestions.menuNoTitles":
-    "Levyn valikko on luettu, mutta ei tiedetä, mitä nimikkeitä sen painikkeet toistavat, joten sen teksti ei ehdota mitään.",
-  "optical.suggestions.menuUnavailable":
-    "Levyn valikon piirtänyt worker ei osaa lukea sen painikkeiden tekstiä.",
-  "optical.suggestions.menuFailed":
-    "Levyn valikon painikkeiden tekstiä ei voitu lukea.",
-  "optical.suggestions.useAll": "Käytä ehdotuksia",
-  "optical.suggestions.used":
-    "Ehdotetut jaksot on linkitetty nimikkeisiin, joilla ei ollut jaksoa.",
-  "optical.suggestions.undone": "Kumottu: ehdotetut linkit on poistettu.",
   "networkShares.title": "Verkkojaot",
   "networkShares.help": "Scryer yhdistää itse NAS-laitteen tai toisen tietokoneen jakoon.",
   "networkShares.empty": "Ei vielä verkkojakoja.",

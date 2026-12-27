@@ -12,28 +12,24 @@ import {
 } from "@/components/ui/dialog";
 import {
   useOpticalDiscMenu,
+  useOpticalEarlyPreviews,
   useOpticalPreviewAvailability,
   useOpticalPreviews,
 } from "@/components/containers/optical-disc-menu";
-import { useOpticalCopyChoice } from "@/components/containers/optical-copy-choice";
+import { useOpticalImportDraft } from "@/components/containers/optical-import-draft";
 import {
   useOpticalStartCheck,
   type OpticalStartArguments,
 } from "@/components/containers/optical-start-check";
+import { OpticalTitleChooser } from "@/components/containers/optical-title-chooser";
+import { useOpticalTitlesWithheld } from "@/components/containers/optical-titles-withheld";
 import { DiscMenuPanel } from "@/components/views/optical/disc-menu-panel";
-import {
-  OpticalCopyModeChoice,
-  OpticalTitleScanStep,
-  OpticalTitlesNotOffered,
-  OpticalTitlesWithheld,
-} from "@/components/views/optical/optical-copy-mode";
 import { OpticalImportTitles } from "@/components/views/optical/optical-import-titles";
 import {
   OpticalReadAgain,
   OpticalReadFailure,
 } from "@/components/views/optical/optical-read-failure";
 import {
-  OPTICAL_MAPPING_COLUMNS_CLASS,
   OpticalSeriesMapping,
   type OpticalMappingEpisode,
   type OpticalSuggestionsView,
@@ -44,12 +40,12 @@ import {
   OpticalStartAnswers,
   type OpticalProfileOption,
 } from "@/components/views/optical/optical-start-answers";
-import { OpticalTitlePicker } from "@/components/views/optical/optical-title-picker";
+import { OpticalTitlesWithheld } from "@/components/views/optical/optical-titles-withheld";
 import {
+  OpticalEarlyStills,
   OpticalPreviewsUnavailable,
   OpticalTitlePreviews,
 } from "@/components/views/optical/optical-title-previews";
-import type { TitleRecord } from "@/lib/types";
 import {
   OpticalFilmTitleList,
   OpticalReadBanner,
@@ -61,7 +57,6 @@ import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import {
   acceptOpticalReadMutation,
-  answerOpticalImportMutation,
   confirmOpticalImportMutation,
   opticalDiscTitlesQuery,
   opticalEpisodeSuggestionsQuery,
@@ -71,9 +66,10 @@ import {
   retryOpticalTitlesMutation,
   selectOpticalReaderMutation,
   startOpticalImportMutation,
-  type OpticalCopyMode,
   type OpticalImport,
+  type OpticalDraftTitleInput,
   type OpticalImportAnswersInput,
+  type OpticalImportDetail,
   type OpticalImportTitle,
   type OpticalReaderKind,
   type OpticalSelectedTitleInput,
@@ -99,7 +95,6 @@ import {
   episodeTargetLabel,
   episodeTargetTag,
   groupEpisodesBySeason,
-  seasonGroupNumber,
 } from "@/lib/utils/episode-target";
 import {
   opticalErrorMessage,
@@ -107,10 +102,25 @@ import {
   opticalRefusalFacts,
   opticalRefusalReason,
 } from "@/lib/utils/optical-error-message";
+import { opticalDiscPlaceKey } from "@/lib/utils/optical-copy-mode";
 import {
-  opticalDiscPlaceKey,
-  opticalTitlesOffered,
-} from "@/lib/utils/optical-copy-mode";
+  askForEdit,
+  chosenTitlesKey,
+  draftAskedFor,
+  draftAssignments,
+  draftDecisions,
+  draftFilled,
+  draftFilm,
+  draftRemoved,
+  draftSplits,
+  draftTargetHidden,
+  episodesEdit,
+  filmEdits,
+  removeEdits,
+  restoreEdits,
+  suggestionEdits,
+  undecideEdits,
+} from "@/lib/utils/optical-import-draft";
 import {
   opticalCanConfirm,
   opticalTitleStagesLine,
@@ -126,8 +136,10 @@ import {
 import {
   type SplitTitle,
   type TitleSplit,
+  WHOLE_TITLE,
   assignmentsAfterListing,
   discTitleName,
+  listedPieces,
   parseDiscTitleId,
   splitAwaitsMenu,
   splitsInput,
@@ -136,10 +148,12 @@ import {
 } from "@/lib/utils/optical-pieces";
 import type { OpticalTitlePiecesInput } from "@/lib/utils/optical-piece-types";
 import type { TitleListing } from "@/lib/utils/optical-menu-assign";
+import type { MenuNavState } from "@/lib/utils/optical-menu";
 import {
   type OpticalEpisodeSuggestion,
   type OpticalEpisodeSuggestionStatus,
   type OpticalMenuTextStatus,
+  fillSuggestions,
   menuTextPending,
   suggestionOrigins,
   suggestedEpisodes,
@@ -151,9 +165,9 @@ import {
   opticalReaderChoosable,
 } from "@/lib/utils/optical-read-failure";
 import {
+  opticalAttentionMessage,
   opticalImportAwaitsStart,
   opticalImportMapsEpisodes,
-  opticalImportTargetId,
   opticalImportCanCancel,
   opticalImportChangeConcerns,
   opticalImportFacts,
@@ -166,11 +180,14 @@ import {
   opticalAnswersToSend,
 } from "@/lib/utils/optical-start";
 import {
+  earlyStills,
+  previewsPending,
   previewsUnavailable,
+  titlePreviewsNoticeKey,
   titlePreviewsUnavailable,
 } from "@/lib/utils/optical-previews";
 
-type ImportResult = { opticalImport?: OpticalImport | null };
+type ImportResult = { opticalImport?: OpticalImportDetail | null };
 type TitlesResult = {
   opticalDiscTitles?:
     | (ManualDiscFolder & { endCursor: string | null; hasNextPage: boolean })
@@ -186,7 +203,6 @@ type DiscTitlesPage = NonNullable<TitlesResult["opticalDiscTitles"]>;
 type ChosenTitles = readonly OpticalSelectedTitleInput[];
 /** What a start is asked with beside the import and its library title. */
 type ReadStart = {
-  copyMode: OpticalCopyMode;
   qualityProfileId?: string | null;
   titles?: ChosenTitles | null;
   /** Null leaves the answers the import has. */
@@ -195,7 +211,8 @@ type ReadStart = {
 
 /**
  * The disc's first `want` titles, read a page at a time, as one page: its
- * cursor and whether more follow are those of the last page read.
+ * cursor and whether more follow are those of the last page read. The titles
+ * in `added` follow, where the list leaves them out.
  */
 async function readDiscTitles(
   client: ReturnType<typeof useClient>,
@@ -203,7 +220,26 @@ async function readDiscTitles(
   titleId: string | null,
   want: number,
   pieces: readonly OpticalTitlePiecesInput[] | null,
+  added: readonly string[],
 ): Promise<DiscTitlesPage | null> {
+  const withAdded = async (page: DiscTitlesPage): Promise<DiscTitlesPage> => {
+    const listed = new Set(page.titles.map((title) => title.id));
+    const ids = added.filter((id) => !listed.has(id));
+    if (ids.length === 0) return page;
+    const { data, error } = await client
+      .query<TitlesResult>(
+        opticalDiscTitlesQuery,
+        { importId, titleId, ids, pieces },
+        { requestPolicy: "network-only" },
+      )
+      .toPromise();
+    if (error) throw error;
+    const found = data?.opticalDiscTitles?.titles ?? [];
+    return {
+      ...page,
+      titles: [...page.titles, ...found.filter(({ id }) => !listed.has(id))],
+    };
+  };
   let merged: DiscTitlesPage | null = null;
   let after: string | null = null;
   for (;;) {
@@ -232,7 +268,7 @@ async function readDiscTitles(
       page.titles.length === 0 ||
       merged.titles.length >= want
     ) {
-      return merged;
+      return withAdded(merged);
     }
     after = page.endCursor;
   }
@@ -253,6 +289,7 @@ type SplitChoice = {
   } | null;
 };
 const NO_SPLITS: ReadonlyMap<string, TitleSplit> = new Map();
+const NO_TITLES: ReadonlySet<string> = new Set();
 const NO_SPLIT_CHOICE: SplitChoice = {
   key: "",
   splits: NO_SPLITS,
@@ -385,68 +422,90 @@ function MoreDiscTitles({
         disabled={loading}
         onClick={onLoad}
       >
-        {loading ? <LoadingMark className="h-3.5 w-3.5" /> : null}
         {t("label.loadMore")}
       </Button>
     </div>
   );
 }
 
-/**
- * One optical import: where its read stands, the library title it is read
- * for, and the disc's titles: one chosen for a film, or each mapped to its
- * episodes for a series. Before the read the titles are chosen and what the
- * import will need is answered, then one start does the rest. With
- * `startForTitleId` that is the library title, else it is picked here, with
- * `suggestedTitleId` chosen until the operator clears it or picks another.
- */
-export function OpticalImportDialog({
-  importId,
-  startForTitleId = null,
-  suggestedTitleId = null,
-  cancelling,
-  onCancel,
-  onClose,
-}: {
-  importId: string | null;
-  startForTitleId?: string | null;
+/** Cancelling as an outlined button in the colour of what it ends. */
+const CANCEL_BUTTON_CLASS =
+  "mr-auto border-[var(--scry-danger-border)] text-[var(--scry-danger-text)] hover:bg-[var(--scry-danger-bg)] hover:text-[var(--scry-danger-text)]";
+
+type OpticalImportDialogProps = {
+  /** The library title the dialog is opened from; another can be chosen. */
   suggestedTitleId?: string | null;
   cancelling: boolean;
   onCancel: (row: OpticalImport) => void;
+  /** The import on screen was cancelled, here or elsewhere. */
+  onCancelled: () => void;
+  /** Another import already has this one's disc: that one is to be shown. */
+  onOtherImport: (importId: string) => void;
   onClose: () => void;
-}) {
+};
+
+/**
+ * One optical import: the library title it is for, then where its read stands
+ * and the disc's titles, one chosen for a film or each mapped to its episodes
+ * for a series. The titles are chosen and what the import will need is
+ * answered before the read, then one start does the rest. The server keeps
+ * what was picked, so it opens again as it was left.
+ */
+export function OpticalImportDialog({
+  importId,
+  ...props
+}: OpticalImportDialogProps & { importId: string | null }) {
+  return (
+    <Dialog
+      open={importId !== null}
+      onOpenChange={(open) => {
+        if (!open) props.onClose();
+      }}
+    >
+      {importId !== null ? (
+        <OpticalImportDialogContent
+          key={importId}
+          importId={importId}
+          {...props}
+        />
+      ) : null}
+    </Dialog>
+  );
+}
+
+function OpticalImportDialogContent({
+  importId,
+  suggestedTitleId = null,
+  cancelling,
+  onCancel,
+  onCancelled,
+  onOtherImport,
+  onClose,
+}: OpticalImportDialogProps & { importId: string }) {
   const t = useTranslate();
   const client = useClient();
   const setGlobalStatus = useGlobalStatus();
   const dateTimeFormat = useUiDateTimeFormat();
-  const [row, setRow] = useState<OpticalImport | null>(null);
+  const [row, setRow] = useState<OpticalImportDetail | null>(null);
   const [folder, setFolder] = useState<ManualDiscFolder | null>(null);
   const [target, setTarget] = useState<TargetResult["title"]>(null);
-  // The film title chosen here, once the operator has chosen; until then
-  // the confirmed title, else the one the application would pick, is shown.
-  const [ownSelection, setOwnSelection] = useState<{
-    value: ManualDiscSelection | null;
-  } | null>(null);
-  const setSelection = useCallback(
-    (value: ManualDiscSelection | null) => setOwnSelection({ value }),
-    [],
-  );
   const [importTitles, setImportTitles] = useState<OpticalImportTitle[]>([]);
+  // Whether the confirmed titles of a started import were read.
+  const [importTitlesRead, setImportTitlesRead] = useState(false);
   // Why the start asked for here was refused, in the viewer's language.
   const [startRefusal, setStartRefusal] = useState<{
     message: string;
     /** The titles it was refused with; others are a start not tried yet. */
     titles: string;
   } | null>(null);
-  // The start under way: with the chosen titles, or of the read alone.
-  const [starting, setStarting] = useState<"IMPORT" | "READ" | null>(null);
-  // The answers as changed here and not sent yet; null shows the import's.
+  const [starting, setStarting] = useState(false);
+  // A start waits on the server for the list of the disc's titles.
+  const startPending = starting || (row?.startWaiting ?? false);
+  // The answers as changed here and not saved yet; null shows the import's.
   const [draftAnswers, setDraftAnswers] =
     useState<OpticalImportAnswersInput | null>(null);
   const [changingAnswers, setChangingAnswers] = useState(false);
   const [savingAnswers, setSavingAnswers] = useState(false);
-  // The quality profile chosen for the start; null is the title's own.
-  const [chosenProfileId, setChosenProfileId] = useState<string | null>(null);
   const [profiles, setProfiles] = useState<OpticalProfileOption[] | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [retrying, setRetrying] = useState<string | null>(null);
@@ -454,6 +513,7 @@ export function OpticalImportDialog({
   const [readingAgain, setReadingAgain] = useState(false);
   const [choosingReader, setChoosingReader] = useState(false);
   const [episodes, setEpisodes] = useState<OpticalMappingEpisode[]>([]);
+  const [episodesLoading, setEpisodesLoading] = useState(false);
   // TheDiscDB's answer for the disc, asked once each time the dialog opens
   // a series import; null until asked.
   const [suggestionAnswer, setSuggestionAnswer] = useState<{
@@ -462,8 +522,8 @@ export function OpticalImportDialog({
     menuText: OpticalMenuTextStatus | null;
     suggestions: OpticalEpisodeSuggestion[];
   } | null>(null);
-  const [assignments, setAssignmentsState] =
-    useState<OpticalEpisodeAssignments>(() => new Map());
+  const [menuNav, setMenuNav] = useState<MenuNavState | null>(null);
+  const [menuEnlarged, setMenuEnlarged] = useState(false);
   // Titles split by their chapters: what was chosen here, what the titles on
   // screen were listed with, and what the last change came to.
   const [splitChoice, setSplitChoice] = useState<SplitChoice>(NO_SPLIT_CHOICE);
@@ -475,40 +535,30 @@ export function OpticalImportDialog({
     message: string;
   } | null>(null);
   const [splitCleared, setSplitCleared] = useState<readonly string[]>([]);
-  // The list whose confirmed chapter runs were asked for already.
-  const runsRestoredFor = useRef<string | null>(null);
+  // The list whose chosen titles were asked for as they were chosen, and
+  // whether the confirmed ones were among them.
+  const chosenRestored = useRef<{ key: string; confirmed: boolean } | null>(
+    null,
+  );
+  // The automatic pick of the film last saved.
+  const automaticPickSaved = useRef<string | null>(null);
   // A title to split as the menu does, whatever it holds, in the next list.
   const followsMenu = useRef<string | null>(null);
   // The last confirmation's refusal, on the rows it concerns until the
   // mapping changes.
   const [mappingRefusal, setMappingRefusal] =
     useState<OpticalMappingRefusal | null>(null);
-  const setAssignments = useCallback(
-    (
-      next:
-        | OpticalEpisodeAssignments
-        | ((current: OpticalEpisodeAssignments) => OpticalEpisodeAssignments),
-    ) => {
-      setMappingRefusal(null);
-      setSplitCleared([]);
-      setAssignmentsState(next);
-    },
-    [],
-  );
-  // How far each copying title has come, as a percentage by disc title.
   // Whether more of the disc's titles are listed than were read.
   const [titlesPage, setTitlesPage] = useState<{
     endCursor: string | null;
     hasNextPage: boolean;
   }>({ endCursor: null, hasNextPage: false });
   const [loadingMoreTitles, setLoadingMoreTitles] = useState(false);
-  // The library title chosen here for an import opened without one.
-  // The library title picked here; null until the operator picks or clears.
-  const [picked, setPicked] = useState<{ title: TitleRecord | null } | null>(
-    null,
-  );
+  // The chosen title is being changed for another.
+  const [changingTitle, setChangingTitle] = useState(false);
+  const [chooserLoading, setChooserLoading] = useState(false);
   // A confirmed series mapping is opened for a change on request.
-  const [changingMapping, setChangingMapping] = useState(false);
+  const [mappingOpened, setMappingOpened] = useState(false);
 
   // Each read below is numbered, and only the latest one's answer is kept:
   // the ring, a mutation's follow-up and a slow earlier read can overlap,
@@ -519,15 +569,49 @@ export function OpticalImportDialog({
   // Why the import could not be shown at all, and the import on screen: a
   // later read of it that fails leaves it there.
   const [loadFailure, setLoadFailure] = useState<{
-    importId: string;
     message: string;
     canRetry: boolean;
   } | null>(null);
-  const shownImport = useRef<string | null>(null);
+  const isShown = useRef(false);
+
+  // What an edit, a start or an answer came to replaces every read of the
+  // import that began before it.
+  const showSaved = useCallback((detail: OpticalImportDetail) => {
+    loadSeq.current += 1;
+    setRow(detail);
+  }, []);
+  const {
+    draft,
+    adopt,
+    stamp,
+    editTitles,
+    setTarget: saveTarget,
+    setPieces,
+    answer,
+    settled,
+  } = useOpticalImportDraft({
+    importId,
+    onSaved: showSaved,
+    onRefused: (error, save) => {
+      // A suggestion that came late was for the library title before.
+      const late =
+        save.kind === "titles" &&
+        save.origin === "SUGGESTED" &&
+        opticalRefusalReason(error) === "OPTICAL_EPISODE_NOT_IN_TITLE";
+      if (!late) {
+        setGlobalStatus(
+          opticalErrorMessage(error, t, t("status.failedToUpdate")),
+          { level: "ERROR" },
+        );
+      }
+      void load(importId);
+    },
+  });
 
   const load = useCallback(
     async (id: string) => {
       const seq = ++loadSeq.current;
+      const since = stamp();
       try {
         const { data, error } = await client
           .query<ImportResult>(
@@ -542,26 +626,26 @@ export function OpticalImportDialog({
           throw new Error(t("status.failedToLoad"));
         }
         setRow(data.opticalImport);
-        shownImport.current = id;
+        adopt(data.opticalImport, since);
+        isShown.current = true;
         setLoadFailure(null);
       } catch (error) {
         if (seq !== loadSeq.current) return;
         const failure = opticalImportLoadFailure(error, t);
-        if (shownImport.current === id) {
+        if (isShown.current) {
           setGlobalStatus(failure.message, { level: "ERROR" });
           return;
         }
-        setRow(null);
-        shownImport.current = null;
-        setLoadFailure({ importId: id, ...failure });
+        setLoadFailure(failure);
       }
     },
-    [client, setGlobalStatus, t],
+    [adopt, client, setGlobalStatus, stamp, t],
   );
 
   // Start the read for a library title. Without a quality profile the
   // server uses the one the import was started with before, else the one
-  // the title resolves to. A read that failed starts again the same way.
+  // the title resolves to, and it decides from the titles whether only they
+  // are read. A read that failed starts again the same way.
   // Returns whether it was asked for; `onRefused` says whether it showed a
   // refusal.
   const startRead = useCallback(
@@ -572,12 +656,14 @@ export function OpticalImportDialog({
       onRefused: (error: unknown) => boolean = () => false,
     ): Promise<boolean> => {
       setStartRefusal(null);
-      const { error } = await client
-        .mutation(startOpticalImportMutation, {
+      await settled();
+      const { data, error } = await client
+        .mutation<{
+          startOpticalImport?: OpticalImportDetail | null;
+        }>(startOpticalImportMutation, {
           importId: id,
           titleId: forTitleId,
           qualityProfileId: start.qualityProfileId ?? null,
-          copyMode: start.copyMode,
           titles: start.titles ?? null,
           answers: start.answers ?? null,
         })
@@ -588,31 +674,30 @@ export function OpticalImportDialog({
           { level: "ERROR" },
         );
       }
-      await load(id);
+      const started = data?.startOpticalImport ?? null;
+      if (started) {
+        showSaved(started);
+        adopt(started, stamp());
+      } else {
+        await load(id);
+      }
       return !error;
     },
-    [client, load, setGlobalStatus, t],
+    [adopt, client, load, setGlobalStatus, settled, showSaved, stamp, t],
   );
 
   const titleId = row?.titleId ?? null;
   // The library title the import is for: its own once linked, else the one
-  // the dialog was opened for or the operator picked.
-  const targetId = opticalImportTargetId({
-    titleId,
-    startForTitleId,
-    suggestedTitleId,
-    picked,
-  });
-  const copy = useOpticalCopyChoice(row, targetId, load);
-  const titlesMode = copy.mode === "SELECTED_TITLES";
-  // The disc is inspected and nothing is read yet, or MakeMKV lists its
-  // titles, and reading only chosen titles can be picked.
-  const choosesCopy =
-    row !== null &&
-    row.state === "OPEN" &&
-    row.titleId === null &&
-    copy.offered &&
-    (row.readPhase === "NONE" || row.titleScan === "SCANNING");
+  // picked for it, else the one the dialog was opened from. One picked that
+  // the viewer may not see is left alone, not taken for none.
+  const targetHidden = titleId === null && draftTargetHidden(draft);
+  const targetId =
+    titleId ?? draft.titleId ?? (targetHidden ? null : suggestedTitleId);
+  // Whether the server has the library title that episodes are picked for.
+  const targetSaved = titleId !== null || draft.titleId !== null;
+  const withheld = useOpticalTitlesWithheld(row, targetId);
+  // Only the chosen titles are read, so no other is ever here.
+  const titlesMode = titleId !== null && row?.copyMode === "SELECTED_TITLES";
   // The disc is inspected and its read waits for what is decided here.
   const awaitsStart = row !== null && opticalImportAwaitsStart(row);
 
@@ -633,35 +718,6 @@ export function OpticalImportDialog({
     };
   }, [client, profilesWanted]);
 
-  useEffect(() => {
-    if (importId === null) {
-      // A read still under way answers for a dialog that closed.
-      loadSeq.current += 1;
-      shownImport.current = null;
-      setLoadFailure(null);
-      setRow(null);
-      setFolder(null);
-      setTarget(null);
-      setOwnSelection(null);
-      setImportTitles([]);
-      setStartRefusal(null);
-      setEpisodes([]);
-      setSuggestionAnswer(null);
-      setAssignments(new Map());
-      setPicked(null);
-      setDraftAnswers(null);
-      setChangingAnswers(false);
-      setChosenProfileId(null);
-      setChangingMapping(false);
-      setTitlesPage({ endCursor: null, hasNextPage: false });
-      setSplitChoice(NO_SPLIT_CHOICE);
-      setListedSplits(NO_SPLITS);
-      setSplitRefusal(null);
-      followsMenu.current = null;
-      runsRestoredFor.current = null;
-    }
-  }, [importId, setAssignments]);
-
   // The confirmed titles, read with the import and again whenever
   // `opticalImportChanged` rings for it: a title's start and end ring it.
   // A copy that moves to another stage or comes further rings it too, at a
@@ -679,10 +735,12 @@ export function OpticalImportDialog({
       .toPromise();
     if (seq !== titlesSeq.current || error) return;
     setImportTitles(data?.opticalImportTitles ?? []);
+    setImportTitlesRead(true);
   }, [client, titlesTarget]);
   useEffect(() => {
     if (!titlesTarget) {
       setImportTitles([]);
+      setImportTitlesRead(false);
       return;
     }
     void readImportTitles();
@@ -691,7 +749,6 @@ export function OpticalImportDialog({
   // that arrived.
   const [importChanges, setImportChanges] = useState(0);
   const refreshImport = useCallback(async () => {
-    if (!importId) return;
     setImportChanges((count) => count + 1);
     await load(importId);
     await readImportTitles();
@@ -736,19 +793,33 @@ export function OpticalImportDialog({
       };
     }
   }, [folder, titlesImportId]);
+  // Titles of the disc no longer listed let go of their episodes, each as
+  // whoever chose it.
+  const letGo = useCallback(
+    (from: typeof draft, kept: OpticalEpisodeAssignments) => {
+      const gone = new Set(
+        [...draftAssignments(from).keys()].filter((id) => !kept.has(id)),
+      );
+      for (const [origin, titles] of undecideEdits(from, gone)) {
+        editTitles(origin, titles);
+      }
+    },
+    [editTitles],
+  );
+  // The draft as a new listing starts from it, set before that asks for it.
+  const draftNow = useRef(draft);
+  useEffect(() => {
+    draftNow.current = draft;
+  }, [draft]);
   // What a new listing goes by, as it stands when it is asked for.
   const listingBasis = useRef<{
     titles: readonly SplitTitle[];
+    /** What each title holds on screen. */
     assignments: OpticalEpisodeAssignments;
-    importTitles: readonly OpticalImportTitle[];
-  }>({ titles: [], assignments: new Map(), importTitles: [] });
-  useEffect(() => {
-    listingBasis.current = {
-      titles: folder?.titles ?? [],
-      assignments,
-      importTitles,
-    };
-  }, [folder, assignments, importTitles]);
+    draft: typeof draft;
+    /** Whether what is picked may still change with the list. */
+    open: boolean;
+  }>({ titles: [], assignments: new Map(), draft, open: false });
   // What was known of the menu when the titles were listed last.
   const menuKnown = useRef("");
   const listedWithMenu = useRef("");
@@ -758,14 +829,17 @@ export function OpticalImportDialog({
     // A film's list is never shown for a series, nor the other way round:
     // the old one goes at once, not when the new one arrives.
     const key = `${titlesImportId}:${listedFor}`;
-    const sameList = shownFor.current === key;
-    if (shownFor.current !== null && !sameList) setFolder(null);
+    const shownBefore = shownFor.current;
+    const sameList = shownBefore === key;
+    if (shownBefore !== null && !sameList) setFolder(null);
     shownFor.current = key;
     const basis = listingBasis.current;
     const splits = splitsToList(
-      splitChoice.key === key ? splitChoice.splits : NO_SPLITS,
+      splitChoice.key === key
+        ? splitChoice.splits
+        : draftSplits(draftNow.current),
       sameList ? basis.titles : [],
-      sameList ? basis.assignments : new Map(),
+      sameList || shownBefore === null ? basis.assignments : new Map(),
       followsMenu.current,
     );
     followsMenu.current = null;
@@ -781,39 +855,30 @@ export function OpticalImportDialog({
       targetId,
       want,
       splitsInput(splits),
+      draftAskedFor(draftNow.current),
     )
       .then((page) => {
         if (generation !== titlesGeneration.current) return;
         setFolder(page);
         setListedSplits(splits);
         setSplitListing(false);
+        // A split changed here is kept once the server lists the disc so.
+        if (splitChoice.key === key && splitChoice.changed) {
+          setPieces(splitsInput(splits) ?? []);
+        }
         // With every title listed, episodes held by a title the disc no
         // longer lists are dropped; otherwise they hold the confirmation
-        // until their title is listed again. Confirmed chapter runs stay
-        // until they were asked for.
-        if (page) {
-          const listing = {
+        // until their title is listed again. Nothing is dropped before the
+        // titles were asked for as they were chosen.
+        const now = listingBasis.current;
+        if (page && now.open && chosenRestored.current?.key === key) {
+          const listed = assignmentsAfterListing(draftAssignments(now.draft), {
             titles: page.titles,
             hasNextPage: page.hasNextPage,
             splits,
-          };
-          const kept = new Set(
-            runsRestoredFor.current === key
-              ? []
-              : listingBasis.current.importTitles
-                  .map((title) => title.discTitleId)
-                  .filter((id) => parseDiscTitleId(id).kind === "CHAPTERS"),
-          );
-          setSplitCleared(
-            assignmentsAfterListing(
-              listingBasis.current.assignments,
-              listing,
-              kept,
-            ).cleared,
-          );
-          setAssignmentsState(
-            (current) => assignmentsAfterListing(current, listing, kept).next,
-          );
+          });
+          setSplitCleared(listed.cleared);
+          letGo(now.draft, listed.next);
         }
         setTitlesPage({
           endCursor: page?.endCursor ?? null,
@@ -840,6 +905,8 @@ export function OpticalImportDialog({
     targetId,
     listedFor,
     splitChoice,
+    setPieces,
+    letGo,
     setGlobalStatus,
     t,
   ]);
@@ -896,10 +963,20 @@ export function OpticalImportDialog({
   };
 
   // A title a menu button leads to that the list leaves out, as a short
-  // one: listed once asked for, whatever its length. Says how asking ended,
-  // so a menu click links the title only once it is listed.
+  // one: listed once asked for, whatever its length. One taken off the list
+  // comes back. Says how asking ended, so the title's episodes are picked
+  // only once it is listed.
   const listTitle = async (discTitleId: string): Promise<TitleListing> => {
     if (!titlesImportId) return "FAILED";
+    const putBack = () =>
+      editTitles(
+        "OPERATOR",
+        restoreEdits(draft, discTitleId, parseDiscTitleId(discTitleId).titleId),
+      );
+    if (folder?.titles.some((title) => title.id === discTitleId)) {
+      putBack();
+      return "LISTED";
+    }
     const generation = titlesGeneration.current;
     try {
       const { data, error } = await client
@@ -934,6 +1011,15 @@ export function OpticalImportDialog({
             }
           : current,
       );
+      // One edit: asked for from now on, and back with what it is a part of.
+      editTitles("OPERATOR", [
+        ...restoreEdits(
+          draft,
+          discTitleId,
+          parseDiscTitleId(discTitleId).titleId,
+        ).filter((edit) => edit.discTitleId !== discTitleId),
+        askForEdit(draft, discTitleId),
+      ]);
       return "LISTED";
     } catch (error) {
       if (generation !== titlesGeneration.current) return "STALE";
@@ -950,6 +1036,7 @@ export function OpticalImportDialog({
       return;
     }
     let current = true;
+    setTarget((shown) => (shown?.id === targetId ? shown : null));
     void client
       .query<TargetResult>(targetTitleQuery, { id: targetId })
       .toPromise()
@@ -974,6 +1061,7 @@ export function OpticalImportDialog({
       return;
     }
     let current = true;
+    setEpisodesLoading(true);
     void client
       .query<EpisodesResult>(
         titleEpisodeTargetsQuery,
@@ -983,6 +1071,7 @@ export function OpticalImportDialog({
       .toPromise()
       .then(({ data, error }) => {
         if (!current) return;
+        setEpisodesLoading(false);
         if (error) {
           setGlobalStatus(
             opticalErrorMessage(error, t, t("status.failedToLoad")),
@@ -994,17 +1083,14 @@ export function OpticalImportDialog({
           (collection) => collection.episodes ?? [],
         );
         setEpisodes(
-          [...groupEpisodesBySeason(all)].flatMap(([key, group]) => {
-            const number = seasonGroupNumber(key);
-            const season = t("episodeAssign.seasonGroup", { season: number });
-            return group.map((episode) => ({
-              id: episode.id,
+          [...groupEpisodesBySeason(all)].flatMap(([season, group]) =>
+            group.map((episode) => ({
+              ...episode,
               label: episodeTargetLabel(episode, t),
               tag: episodeTargetTag(episode),
               season,
-              seasonNumber: Number(number),
-            }));
-          }),
+            })),
+          ),
         );
       });
     return () => {
@@ -1021,9 +1107,7 @@ export function OpticalImportDialog({
       ? `${suggestionsImportId}:${targetId}`
       : null;
   const suggestionsAsked = useRef<string | null>(null);
-  useEffect(() => {
-    if (importId === null) suggestionsAsked.current = null;
-  }, [importId]);
+  const suggestionsSaved = useRef<string | null>(null);
   useEffect(() => {
     if (
       !suggestionsImportId ||
@@ -1123,58 +1207,41 @@ export function OpticalImportDialog({
     return () => menuTextPoller.stop();
   }, [menuTextAwaited, suggestionsFor, menuTextPoller]);
 
-  // The disc's titles as this read can give them: every one of a whole
-  // disc; before a read of chosen titles, those MakeMKV delivers alone, once
-  // it has listed them; after its start, the chosen ones.
-  const { notOffered } = copy;
+  // The disc's titles as they are listed: after the start of a read of chosen
+  // titles, those; else every one that was not taken off the list, with the
+  // parts of one that was.
+  const removed = useMemo(() => draftRemoved(draft), [draft]);
   const chosenKey = importTitles.map((title) => title.discTitleId).join(";");
-  const { shown, refused } = useMemo<{
-    shown: ManualDiscFolder | null;
-    refused: ReturnType<typeof opticalTitlesOffered>["refused"];
-  }>(() => {
-    if (!folder || !titlesMode) return { shown: folder, refused: [] };
-    if (titleId !== null) {
+  const shown = useMemo<ManualDiscFolder | null>(() => {
+    if (!folder) return null;
+    if (titlesMode) {
       const chosen = new Set(chosenKey.split(";"));
       const titles = folder.titles.filter((title) => chosen.has(title.id));
-      return {
-        shown: { ...folder, titles, titleCount: titles.length },
-        refused: [],
-      };
+      return { ...folder, titles, titleCount: titles.length };
     }
-    if (!notOffered || targetId === null) return { shown: null, refused: [] };
-    const offered = opticalTitlesOffered(folder, notOffered);
-    return { shown: offered.folder, refused: offered.refused };
-  }, [folder, titlesMode, titleId, targetId, notOffered, chosenKey]);
-  const refusedTitles = useMemo(
-    () =>
-      folder
-        ? refused.map(({ title, reason }) => ({
-            id: title.id,
-            label: discFolderTitleLabel(title, folder, t),
-            reason,
-          }))
-        : [],
-    [refused, folder, t],
-  );
-  // Episodes given to a title before it was known not to come alone are
-  // not kept for it.
-  const mapped = useMemo<OpticalEpisodeAssignments>(() => {
-    if (refused.length === 0) return assignments;
-    const gone = new Set(refused.map(({ title }) => title.id));
-    return new Map([...assignments].filter(([id]) => !gone.has(id)));
-  }, [assignments, refused]);
-  // A play-all and a title that cannot come alone are not offered, so
-  // nothing is suggested for them.
-  const unsuggestedIds = useMemo(
-    () =>
-      new Set([
-        ...(folder?.titles ?? [])
-          .filter((title) => title.playAll)
-          .map((title) => title.id),
-        ...refused.map(({ title }) => title.id),
-      ]),
-    [folder, refused],
-  );
+    if (removed.size === 0) return folder;
+    return {
+      ...folder,
+      titles: folder.titles.filter(
+        (title) =>
+          !removed.has(title.id) &&
+          !(title.partOf && removed.has(title.partOf.titleId)),
+      ),
+    };
+  }, [folder, titlesMode, chosenKey, removed]);
+  // The titles a suggestion can fill: neither a play-all nor one split into
+  // the parts listed for it. A confirmed mapping is the operator's own.
+  const confirmed = importTitles.length > 0;
+  const undecided = awaitsStart || (importTitlesRead && !confirmed);
+  const fillable = useMemo(() => {
+    if (!shown || !undecided || titlesMode) return NO_TITLES;
+    const split = listedPieces(shown.titles);
+    return new Set(
+      shown.titles
+        .filter((title) => !title.playAll && !split.has(title.id))
+        .map((title) => title.id),
+    );
+  }, [shown, undecided, titlesMode]);
   const suggestions = useMemo<OpticalSuggestionsView | null>(() => {
     if (!suggestionAnswer || suggestionAnswer.importId !== suggestionsFor) {
       return null;
@@ -1183,59 +1250,144 @@ export function OpticalImportDialog({
       suggestionAnswer.suggestions,
       new Set(episodes.map((episode) => episode.id)),
     );
-    const offered = new Map(
-      [...byTitle].filter(([titleId]) => !unsuggestedIds.has(titleId)),
-    );
     return {
-      status: suggestionAnswer.status,
-      menuText: suggestionAnswer.menuText,
-      byTitle: offered,
-      origins: suggestionOrigins(suggestionAnswer.suggestions, offered),
+      byTitle,
+      origins: suggestionOrigins(suggestionAnswer.suggestions, byTitle),
     };
-  }, [suggestionAnswer, suggestionsFor, episodes, unsuggestedIds]);
+  }, [suggestionAnswer, suggestionsFor, episodes]);
+  // What Scryer fills in is saved as its own, never over the operator's.
+  useEffect(() => {
+    if (!suggestions || !targetSaved || fillable.size === 0) return;
+    const { assignments, filled } = fillSuggestions(
+      draftDecisions(draft),
+      suggestions.byTitle,
+      fillable,
+    );
+    const edits = suggestionEdits(
+      draft,
+      new Map([...assignments].filter(([id]) => filled.has(id))),
+    );
+    // What the server did not take is not asked of it again.
+    const asked = JSON.stringify([draft.titles, edits]);
+    if (edits.length === 0 || suggestionsSaved.current === asked) return;
+    suggestionsSaved.current = asked;
+    editTitles("SUGGESTED", edits);
+  }, [draft, suggestions, targetSaved, fillable, editTitles]);
 
-  // A confirmed series selection shows again as its assignments.
   const confirmedKey = importTitles
     .map((title) => `${title.discTitleId}:${title.episodeIds.join(",")}`)
     .join(";");
+  const chosen = useMemo(() => draftAssignments(draft), [draft]);
+  const filled = useMemo(() => draftFilled(draft), [draft]);
+  // A confirmed mapping is locked and shown as the server holds it; it may
+  // change only while the application takes a new confirmation. One that was
+  // left changed and not confirmed is open still.
+  const mappingChangeable =
+    row !== null && !titlesMode && opticalCanConfirm(row, 1, importTitles);
+  const mappingLeftChanged =
+    chosen.size > 0 &&
+    chosenTitlesKey(
+      [...chosen].map(([discTitleId, episodeIds]) => ({
+        discTitleId,
+        episodeIds,
+      })),
+    ) !== chosenTitlesKey(importTitles);
+  const mappingLocked =
+    mapsEpisodes &&
+    confirmedKey !== "" &&
+    !(mappingChangeable && (mappingOpened || mappingLeftChanged));
+  const mapped = useMemo<OpticalEpisodeAssignments>(
+    () => (mappingLocked ? opticalAssignmentsFrom(importTitles) : chosen),
+    [mappingLocked, importTitles, chosen],
+  );
+  // Every refusal on the rows is of the mapping it was said of.
+  const editMapping = (titles: readonly OpticalDraftTitleInput[]) => {
+    setMappingRefusal(null);
+    setSplitCleared([]);
+    editTitles("OPERATOR", titles);
+  };
+  const mappingOpen =
+    mapsEpisodes &&
+    (awaitsStart || (importTitlesRead && !titlesMode && !mappingLocked));
   useEffect(() => {
-    if (!mapsEpisodes || confirmedKey === "") return;
-    setAssignmentsState((current) =>
-      current.size > 0 ? current : opticalAssignmentsFrom(importTitles),
-    );
-    // importTitles is read through confirmedKey.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapsEpisodes, confirmedKey]);
-  // A confirmed run of chapters the menu does not give is asked for by its
-  // id, once: its title was split here.
+    listingBasis.current = {
+      titles: folder?.titles ?? [],
+      assignments: mapped,
+      draft,
+      open: mappingOpen,
+    };
+  }, [folder, mapped, draft, mappingOpen]);
+  // The titles chosen earlier are asked for once as they were chosen: a run
+  // of chapters by its id, since its title was split here, and a whole title
+  // whole, though the menu splits it. What is on the disc no more is dropped.
   const listKey = `${titlesImportId ?? ""}:${listedFor}`;
   useEffect(() => {
-    if (!mapsEpisodes || confirmedKey === "" || !folder) return;
-    if (runsRestoredFor.current === listKey) return;
-    runsRestoredFor.current = listKey;
+    if (!mapsEpisodes || !folder || splitListing) return;
+    const restored = chosenRestored.current;
+    if (
+      restored?.key === listKey &&
+      (restored.confirmed || confirmedKey === "")
+    ) {
+      return;
+    }
+    chosenRestored.current = { key: listKey, confirmed: confirmedKey !== "" };
     const listed = new Set(folder.titles.map((title) => title.id));
-    const splits = splitsOfIds(importTitles.map((title) => title.discTitleId));
+    const held = [
+      ...new Set([
+        ...importTitles.map((title) => title.discTitleId),
+        ...chosen.keys(),
+      ]),
+    ];
+    const splits = splitsOfIds(held);
     for (const titleId of splits.keys()) {
-      const whole = importTitles.every(({ discTitleId }) => {
-        const parsed = parseDiscTitleId(discTitleId);
+      const whole = held.every((id) => {
+        const parsed = parseDiscTitleId(id);
         return (
           parsed.kind !== "CHAPTERS" ||
           parsed.titleId !== titleId ||
-          listed.has(discTitleId)
+          listed.has(id)
         );
       });
       if (whole) splits.delete(titleId);
     }
-    if (splits.size === 0) return;
-    setSplitChoice((current) => ({
-      key: listKey,
-      splits: new Map([
-        ...(current.key === listKey ? current.splits : NO_SPLITS),
-        ...splits,
-      ]),
-      changed: null,
-    }));
-  }, [mapsEpisodes, confirmedKey, folder, listKey, importTitles]);
+    const pieces = listedPieces(folder.titles);
+    for (const id of held) {
+      if (pieces.has(id) && !splits.has(id)) splits.set(id, WHOLE_TITLE);
+    }
+    if (splits.size > 0) {
+      setSplitChoice((current) => ({
+        key: listKey,
+        splits: new Map([
+          ...(current.key === listKey ? current.splits : draftSplits(draft)),
+          ...splits,
+        ]),
+        changed: null,
+      }));
+      return;
+    }
+    if (mappingOpen) {
+      const { next, cleared } = assignmentsAfterListing(chosen, {
+        titles: folder.titles,
+        hasNextPage: titlesPage.hasNextPage,
+        splits: listedSplits,
+      });
+      if (cleared.length > 0) setSplitCleared(cleared);
+      letGo(draft, next);
+    }
+  }, [
+    mapsEpisodes,
+    confirmedKey,
+    folder,
+    splitListing,
+    listKey,
+    importTitles,
+    chosen,
+    draft,
+    mappingOpen,
+    titlesPage.hasNextPage,
+    listedSplits,
+    letGo,
+  ]);
 
   const changeSplit = (titleId: string, split: TitleSplit | null) => {
     const before =
@@ -1259,15 +1411,27 @@ export function OpticalImportDialog({
   // application marks as its automatic pick. The web never guesses one.
   const confirmedTitleId = importTitles[0]?.discTitleId ?? null;
   const defaultTitleId = confirmedTitleId ?? shown?.automaticTitleId ?? null;
-  const selection = useMemo<ManualDiscSelection | null>(
-    () =>
-      ownSelection
-        ? ownSelection.value
-        : defaultTitleId
-          ? { titleId: defaultTitleId, episodeMappings: [] }
-          : null,
-    [ownSelection, defaultTitleId],
-  );
+  const film = useMemo(() => draftFilm(draft), [draft]);
+  const selection = useMemo<ManualDiscSelection | null>(() => {
+    const picked = film ? film.titleId : defaultTitleId;
+    return picked ? { titleId: picked, episodeMappings: [] } : null;
+  }, [film, defaultTitleId]);
+  const pickFilm = (discTitleId: string | null) =>
+    editTitles("OPERATOR", filmEdits(draft, discTitleId));
+  // The application's own pick is saved as such while nobody chose.
+  const automaticTitleId =
+    undecided && !titlesMode && targetSaved && target?.id === targetId
+      ? mapsEpisodes
+        ? null
+        : (shown?.automaticTitleId ?? null)
+      : null;
+  useEffect(() => {
+    if (automaticTitleId === null || film?.origin === "OPERATOR") return;
+    if (film?.titleId === automaticTitleId) return;
+    if (automaticPickSaved.current === automaticTitleId) return;
+    automaticPickSaved.current = automaticTitleId;
+    editTitles("SUGGESTED", filmEdits(draft, automaticTitleId));
+  }, [automaticTitleId, film, draft, editTitles]);
 
   const previews = useOpticalPreviews(row?.id ?? null, noPreviews === null);
   const menuTitles = useMemo(
@@ -1307,12 +1471,6 @@ export function OpticalImportDialog({
   const mappingKey = mapping
     .map((title) => `${title.discTitleId}:${title.episodeIds.join(",")}`)
     .join(";");
-  // A confirmed mapping is locked; it may change only while the application
-  // takes a new confirmation.
-  const mappingConfirmed = mapsEpisodes && confirmedKey !== "";
-  const mappingChangeable =
-    row !== null && !titlesMode && opticalCanConfirm(row, 1, importTitles);
-  const mappingLocked = mappingConfirmed && !changingMapping;
   // Previews help to choose: a confirmed choice offers none until it is
   // opened again, with Change for a series or another title for a film.
   const choosing = mapsEpisodes
@@ -1332,6 +1490,21 @@ export function OpticalImportDialog({
     previewAvailability,
     chosenTitleId ?? "",
   );
+  const earlyPreviews = useOpticalEarlyPreviews(
+    choosing && row?.state === "OPEN" ? titlesImportId : null,
+    row?.readPhase ?? null,
+    importChanges,
+  );
+  const filmStills = selectedTitle
+    ? earlyStills(earlyPreviews, selectedTitle)
+    : [];
+  const filmPreviewsNotice = selectedTitle
+    ? titlePreviewsNoticeKey(
+        filmPreviewsUnavailable,
+        earlyPreviews,
+        selectedTitle,
+      )
+    : null;
   const mappingWhole = opticalMappingConfirmable(
     discTitleIds,
     mapped,
@@ -1341,11 +1514,9 @@ export function OpticalImportDialog({
   // the library title is known.
   const targetKnown =
     targetId !== null && target !== null && target?.id === targetId;
-  // Everything the import needs is chosen. Titles read alone are always
-  // chosen before the read, which delivers no other.
+  // Everything the import needs is chosen, which comes before its read.
   const startable =
     awaitsStart &&
-    copy.known &&
     targetKnown &&
     shown !== null &&
     (mapsEpisodes
@@ -1406,15 +1577,11 @@ export function OpticalImportDialog({
             discTitleId,
             episodeIds,
           }));
-    // A read of chosen titles has nothing to check without them, and after
-    // the start only the chosen titles' files are asked about.
-    if ((titlesMode || !awaitsStart) && titles === null) return null;
-    if (!copy.known && awaitsStart) return null;
+    if (titles === null) return null;
     return {
       importId: row.id,
       titleId: targetId,
-      qualityProfileId: chosenProfileId,
-      copyMode: copy.mode,
+      qualityProfileId: draft.qualityProfileId,
       titles,
       answers,
     };
@@ -1424,6 +1591,12 @@ export function OpticalImportDialog({
     startArguments(),
     importChanges + startsRefused,
   );
+
+  // What the read copies: decided once it started, else as the check says.
+  const readCopies =
+    row !== null && !awaitsStart
+      ? row.copyMode
+      : (startCheck?.copyMode ?? null);
 
   // A series refusal that names its titles or episodes is shown on those
   // rows; any other goes to the status line.
@@ -1439,20 +1612,21 @@ export function OpticalImportDialog({
     return onRows !== null;
   };
 
-  // Start the read, with the chosen titles so they import on their own once
-  // it ends, or alone, to choose them during it.
-  const start = async (what: "IMPORT" | "READ") => {
+  // Start the read with the chosen titles, so they import on their own once
+  // it ends.
+  const start = async () => {
     if (!row || !targetId) return;
-    setStarting(what);
+    const titles = chosenTitles();
+    if (titles.length === 0) return;
+    setStarting(true);
     try {
       const ok = await startRead(
         row.id,
         targetId,
         {
-          copyMode: copy.mode,
-          qualityProfileId: chosenProfileId,
-          titles: what === "IMPORT" ? chosenTitles() : null,
-          answers: opticalAnswersToSend(row, draftAnswers),
+          qualityProfileId: draft.qualityProfileId,
+          titles,
+          answers: opticalAnswersToSend(row, draftAnswers, readCopies),
         },
         (error) => {
           // Beside the start, so what to change is read where it is changed.
@@ -1463,7 +1637,7 @@ export function OpticalImportDialog({
                 t,
                 t("status.failedToUpdate"),
               ),
-              titles: JSON.stringify(chosenTitles()),
+              titles: JSON.stringify(titles),
             });
           }
           setStartsRefused((count) => count + 1);
@@ -1472,35 +1646,32 @@ export function OpticalImportDialog({
       );
       if (ok) setDraftAnswers(null);
     } finally {
-      setStarting(null);
+      setStarting(false);
     }
   };
 
+  // Answers given before the start, or with a new choice of titles, are
+  // saved as they are given; those of an import under way with "Save".
   const changeAnswers = (next: OpticalImportAnswersInput) => {
     setStartRefusal(null);
     setDraftAnswers(next);
+    if (!row || (!awaitsStart && !confirmingTitles)) return;
+    const save = opticalAnswersToSend(row, next, readCopies);
+    if (!save) return;
+    void answer(save).then(() =>
+      setDraftAnswers((current) => (current === next ? null : current)),
+    );
   };
 
   const saveAnswers = async () => {
     if (!row) return;
     setSavingAnswers(true);
     try {
-      const { error } = await client
-        .mutation(answerOpticalImportMutation, {
-          importId: row.id,
-          answers,
-        })
-        .toPromise();
-      if (error) throw error;
+      // A refusal is said where every other edit's is.
+      if (!(await answer(answers))) return;
       setDraftAnswers(null);
       setChangingAnswers(false);
-      await load(row.id);
       await readImportTitles();
-    } catch (error) {
-      setGlobalStatus(
-        opticalErrorMessage(error, t, t("status.failedToUpdate")),
-        { level: "ERROR" },
-      );
     } finally {
       setSavingAnswers(false);
     }
@@ -1512,19 +1683,20 @@ export function OpticalImportDialog({
     if (titles.length === 0) return;
     setConfirming(true);
     try {
+      await settled();
       const { error } = await client
         .mutation(confirmOpticalImportMutation, {
           importId: row.id,
           titles,
-          answers: opticalAnswersToSend(row, draftAnswers),
+          answers: opticalAnswersToSend(row, draftAnswers, readCopies),
         })
         .toPromise();
       if (error) throw error;
-      setChangingMapping(false);
       setDraftAnswers(null);
       setChangingAnswers(false);
       await load(row.id);
       await readImportTitles();
+      setMappingOpened(false);
     } catch (error) {
       if (!refusedOnRows(error)) {
         setGlobalStatus(
@@ -1548,40 +1720,77 @@ export function OpticalImportDialog({
   const titleStages = row
     ? opticalTitleStagesLine(row.progress.stageCounts, t)
     : null;
+  // Why the whole disc is read though single titles were chosen.
+  const scanFailure =
+    row !== null &&
+    row.state === "OPEN" &&
+    row.titleId !== null &&
+    row.readPhase !== "READY" &&
+    row.titleScan === "FAILED"
+      ? opticalAttentionMessage(row.titleScanCode, t)
+      : null;
+  // A start asked for before that ended without a read.
+  const startFailure = awaitsStart
+    ? opticalAttentionMessage(row.attentionCode, t)
+    : null;
   const standing = row
     ? [
         ...opticalReadAttemptLines(row, t, (at) =>
           formatUiTime(at, dateTimeFormat),
         ),
         ...(titleStages ? [titleStages] : []),
+        ...(scanFailure ? [scanFailure] : []),
       ]
     : [];
-  // An import opened without a library title asks for one here.
-  const choosesTitle =
+  // The library title comes first, and can change until the read starts.
+  const titleChangeable =
     row !== null &&
-    startForTitleId === null &&
     row.titleId === null &&
+    !startPending &&
     (presentation?.status === "inspecting" ||
       presentation?.status === "inspected");
+  const choosesTitle =
+    titleChangeable && (changingTitle || (targetId === null && !targetHidden));
+  const chooseLibraryTitle = (chosen: string) => {
+    setChangingTitle(false);
+    if (chosen === targetId) return;
+    // Another title's episodes, profile and pick are not its own: the draft
+    // lets go of them with the title.
+    setStartRefusal(null);
+    setMappingRefusal(null);
+    setSplitCleared([]);
+    automaticPickSaved.current = null;
+    saveTarget(chosen, null);
+  };
+
+  // The title the dialog was opened from, where none was picked before. Saved
+  // once: a refusal of it leaves none picked again.
+  const takesSuggested =
+    titleChangeable && draft.titleId === null && !targetHidden
+      ? suggestedTitleId
+      : null;
+  const suggestedSaved = useRef<string | null>(null);
+  useEffect(() => {
+    if (takesSuggested === null || suggestedSaved.current === takesSuggested) {
+      return;
+    }
+    suggestedSaved.current = takesSuggested;
+    saveTarget(takesSuggested, null);
+  }, [takesSuggested, saveTarget]);
 
   const readAgain = async () => {
     if (!row?.titleId) return;
     setReadingAgain(true);
     try {
-      await startRead(
-        row.id,
-        row.titleId,
-        { copyMode: row.copyMode },
-        (error) => {
-          // A file came to a chosen episode since: ask what to do with it.
-          if (
-            opticalRefusalReason(error) === "OPTICAL_EXISTING_FILES_UNANSWERED"
-          ) {
-            setChangingAnswers(true);
-          }
-          return false;
-        },
-      );
+      await startRead(row.id, row.titleId, {}, (error) => {
+        // A file came to a chosen episode since: ask what to do with it.
+        if (
+          opticalRefusalReason(error) === "OPTICAL_EXISTING_FILES_UNANSWERED"
+        ) {
+          setChangingAnswers(true);
+        }
+        return false;
+      });
       // The titles held for the read before wait for the new one.
       await readImportTitles();
     } finally {
@@ -1627,9 +1836,36 @@ export function OpticalImportDialog({
         : [],
     [shown, t],
   );
-  const noneOffered =
-    shown !== null &&
-    !shown.titles.some((title) => !(mapsEpisodes && title.playAll));
+  const removedTitles = useMemo(
+    () =>
+      [...removed]
+        .filter((id) => {
+          const parent = parseDiscTitleId(id).titleId;
+          return parent === id || !removed.has(parent);
+        })
+        .map((id) => {
+          const title = folder?.titles.find((each) => each.id === id);
+          return {
+            id,
+            label:
+              title && folder
+                ? discFolderTitleLabel(title, folder, t)
+                : discTitleName(id, t),
+          };
+        }),
+    [removed, folder, t],
+  );
+  // Its listed parts go with it, and what they held.
+  const removeTitle = (discTitleId: string) =>
+    editMapping(
+      removeEdits(
+        draft,
+        discTitleId,
+        (folder?.titles ?? [])
+          .filter((title) => title.partOf?.titleId === discTitleId)
+          .map((title) => title.id),
+      ),
+    );
 
   const retry = async (discTitleId: string | null) => {
     if (!row) return;
@@ -1677,152 +1913,235 @@ export function OpticalImportDialog({
     }
   };
 
+  // An import that ended because another already has its disc gives way to
+  // that one; nobody cancelled it.
+  const otherImportId = row?.sameDiscImportId ?? null;
+  const cancelledHere = row?.state === "CANCELLED" && otherImportId === null;
+  const endings = useRef({ onCancelled, onOtherImport });
+  useEffect(() => {
+    endings.current = { onCancelled, onOtherImport };
+  });
+  useEffect(() => {
+    if (otherImportId !== null) endings.current.onOtherImport(otherImportId);
+    else if (cancelledHere) endings.current.onCancelled();
+  }, [cancelledHere, otherImportId]);
+
+  // One mark for the whole dialog while anything in it is read or sent.
+  const busy =
+    (row === null && loadFailure === null) ||
+    row?.readPhase === "NAVIGATING" ||
+    chooserLoading ||
+    splitListing ||
+    loadingMoreTitles ||
+    episodesLoading ||
+    suggestionAnswer?.status === "LOADING" ||
+    menuTextAwaited ||
+    (!choosesTitle &&
+      !titlesMode &&
+      titlesImportId !== null &&
+      ((menu === null && menuStopped === null) ||
+        (menu !== null &&
+          menu.fetchingAhead &&
+          menu.status !== "AVAILABLE"))) ||
+    previewsPending(previews.previews) ||
+    startPending ||
+    confirming ||
+    savingAnswers ||
+    readingAgain ||
+    choosingReader ||
+    retrying !== null ||
+    accepting !== null ||
+    cancelling;
+  const leads = confirmable || awaitsStart;
+
   return (
-    <Dialog
-      open={importId !== null}
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
+    <DialogContent
+      id="optical-import-dialog"
+      className={cn(
+        // The header and footer stay in view; only the body scrolls.
+        "flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden sm:max-w-3xl",
+        // A series maps titles under the disc's menu, which needs the room.
+        // It grows and shrinks at its foot, so the menu stays where the
+        // operator is clicking.
+        mapsEpisodes &&
+          !choosesTitle &&
+          (menuEnlarged
+            ? "top-4 translate-y-0 lg:max-w-[calc(100%-2rem)]"
+            : "top-4 translate-y-0 lg:max-w-[min(80rem,calc(100%-2rem))]"),
+      )}
+      aria-describedby={undefined}
     >
-      <DialogContent
-        id="optical-import-dialog"
-        className={cn(
-          // The header and footer stay in view; only the body scrolls.
-          "flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden sm:max-w-3xl",
-          // A series maps titles beside the disc menu, which needs the room.
-          // It grows and shrinks at its foot, so the menu stays where the
-          // operator is clicking.
-          mapsEpisodes &&
-            "top-4 translate-y-0 lg:max-w-[min(80rem,calc(100%-2rem))]",
-        )}
-        aria-describedby={undefined}
+      <DialogHeader>
+        <DialogTitle className="flex items-center gap-2">
+          {row?.discLabel ?? t("optical.importView.title")}
+          <span role="status" className="flex h-4 w-4 shrink-0">
+            {busy ? (
+              <>
+                <LoadingMark className="h-4 w-4" />
+                <span className="sr-only">{t("label.loading")}</span>
+              </>
+            ) : null}
+          </span>
+        </DialogTitle>
+      </DialogHeader>
+      <div
+        id="optical-import-body"
+        className="-mx-6 min-h-0 flex-1 overflow-y-auto px-6 py-1 [scrollbar-gutter:stable]"
       >
-        <DialogHeader>
-          <DialogTitle>
-            {row?.discLabel ?? t("optical.importView.title")}
-          </DialogTitle>
-        </DialogHeader>
-        <div
-          id="optical-import-body"
-          className="-mx-6 min-h-0 flex-1 overflow-y-auto px-6 py-1 [scrollbar-gutter:stable]"
-        >
-          {loadFailure !== null && loadFailure.importId === importId ? (
-            <div
-              id="optical-import-load-failed"
-              className="flex flex-col items-center gap-3 py-10 text-center text-sm"
-            >
-              <p role="alert" className="text-[var(--scry-danger-text-soft)]">
-                {loadFailure.message}
-              </p>
-              {loadFailure.canRetry ? (
-                <Button
-                  id="optical-import-load-retry"
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setLoadFailure(null);
-                    void refreshImport();
-                  }}
-                >
-                  {t("label.retry")}
-                </Button>
-              ) : null}
-            </div>
-          ) : row === null || presentation === null ? (
-            <div
-              role="status"
-              className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground"
-            >
-              <LoadingMark className="h-4 w-4" />
-              {t("label.loading")}
-            </div>
-          ) : (
-            <div className="space-y-4 text-sm">
-              {/* What the disc is for beside where it stands, so the titles
-                  below start as high as they can. */}
-              <div
-                className={cn(
-                  "grid gap-3 lg:gap-x-4",
-                  target !== null &&
-                    !readFailed &&
-                    (mapsEpisodes
-                      ? OPTICAL_MAPPING_COLUMNS_CLASS
-                      : "sm:grid-cols-2"),
-                )}
+        {loadFailure !== null ? (
+          <div
+            id="optical-import-load-failed"
+            className="flex flex-col items-center gap-3 py-10 text-center text-sm"
+          >
+            <p role="alert" className="text-[var(--scry-danger-text-soft)]">
+              {loadFailure.message}
+            </p>
+            {loadFailure.canRetry ? (
+              <Button
+                id="optical-import-load-retry"
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setLoadFailure(null);
+                  void refreshImport();
+                }}
               >
-                {target ? (
-                  <OpticalTargetSummary
-                    id="optical-import-target"
-                    title={target.name}
-                    year={target.year}
-                    posterUrl={target.posterUrl}
-                    qualityProfile={row.qualityProfileName}
-                    episodic={mapsEpisodes}
-                  />
-                ) : null}
-                {readFailed ? null : (
-                  <OpticalReadBanner
-                    id="optical-import-read"
-                    presentation={presentation}
-                    overall={row.progress.state}
-                    progress={progress}
-                    lines={standing}
-                    needsTitle={choosesTitle && targetId === null}
-                    message={
-                      titlesMode && titleId !== null
-                        ? t("optical.copy.chosenBanner")
-                        : awaitsStart && targetId !== null
-                          ? t("optical.start.intro")
-                          : titleId !== null &&
-                              row.selectionPhase === "CONFIRMED"
-                            ? t("optical.start.underWay")
-                            : null
-                    }
-                  />
-                )}
-              </div>
-              {choosesTitle ? (
-                <section id="optical-import-choose-title" className="space-y-2">
-                  <OpticalTitlePicker
-                    id="optical-import-title-search"
-                    value={picked?.title ?? null}
-                    valueId={targetId}
-                    onChange={(title) => {
-                      setPicked({ title });
-                      setStartRefusal(null);
-                      // Another title's episodes and pick are not its own.
-                      setAssignments(new Map());
-                      setOwnSelection(null);
-                      setChosenProfileId(null);
-                    }}
-                    disabled={starting !== null}
-                  />
-                </section>
-              ) : null}
-              {choosesCopy ? (
-                <OpticalCopyModeChoice
-                  id="optical-import-copy-mode"
-                  value={copy.mode}
-                  disabled={
-                    starting !== null ||
-                    copy.scanning ||
-                    row.titleScan === "SCANNING"
+                {t("label.retry")}
+              </Button>
+            ) : null}
+          </div>
+        ) : row === null || presentation === null ? null : choosesTitle ? (
+          <OpticalTitleChooser
+            id="optical-import-choose-title"
+            discLabel={row.discLabel}
+            currentTitleId={targetId}
+            onLoadingChange={setChooserLoading}
+            onChoose={chooseLibraryTitle}
+          />
+        ) : targetHidden && row.state === "OPEN" ? (
+          <section
+            id="optical-import-target-hidden"
+            className={cn(
+              PANEL_INSET_CLASS,
+              "flex flex-wrap items-center gap-3 p-3 text-sm",
+            )}
+          >
+            <p className="min-w-0 text-muted-foreground">
+              {t("optical.film.targetHidden")}
+            </p>
+            {titleChangeable ? (
+              <Button
+                id="optical-import-target-hidden-change"
+                type="button"
+                variant="outline"
+                size="sm"
+                className="ml-auto shrink-0"
+                onClick={() => setChangingTitle(true)}
+              >
+                {t("optical.mapping.change")}
+              </Button>
+            ) : null}
+            <OpticalStandingLines
+              id="optical-import-target-hidden-standing"
+              lines={standing}
+            />
+          </section>
+        ) : (
+          <div className="space-y-4 text-sm">
+            <div
+              className={cn(
+                "grid gap-3",
+                target !== null &&
+                  !readFailed &&
+                  !awaitsStart &&
+                  "sm:grid-cols-2",
+              )}
+            >
+              {target ? (
+                <OpticalTargetSummary
+                  id="optical-import-target"
+                  title={target.name}
+                  year={target.year}
+                  posterUrl={target.posterUrl}
+                  qualityProfile={row.qualityProfileName}
+                  episodic={mapsEpisodes}
+                  onChange={
+                    titleChangeable ? () => setChangingTitle(true) : undefined
                   }
-                  onChange={copy.choose}
                 />
               ) : null}
-              {choosesCopy && titlesMode ? (
-                <OpticalTitleScanStep
-                  id="optical-import-title-scan"
-                  row={row}
-                  starting={copy.scanning}
-                  onScan={() => void copy.scan()}
+              {readFailed || awaitsStart ? null : (
+                <OpticalReadBanner
+                  id="optical-import-read"
+                  presentation={presentation}
+                  overall={row.progress.state}
+                  progress={progress}
+                  lines={standing}
                 />
-              ) : null}
-              {readFailed ? (
-                <OpticalReadFailure
-                  id="optical-import-read-failure"
+              )}
+            </div>
+            {readFailed ? (
+              <OpticalReadFailure
+                id="optical-import-read-failure"
+                row={row}
+                canReadAgain={canReadAgain}
+                canChooseReader={opticalReaderChoosable(row, importTitles)}
+                reading={readingAgain}
+                choosing={choosingReader}
+                onReadAgain={() => void readAgain()}
+                onChooseReader={(reader) => void chooseReader(reader)}
+              />
+            ) : null}
+            {readFailed ? (
+              <OpticalStandingLines
+                id="optical-import-standing"
+                lines={standing}
+              />
+            ) : null}
+            {titleId !== null && discPlaceKey ? (
+              <p
+                id="optical-import-disc-place"
+                className="text-xs text-muted-foreground"
+              >
+                {t(discPlaceKey)}
+              </p>
+            ) : null}
+            {discRelease ? (
+              <p
+                id="optical-import-disc-release"
+                className="text-xs text-muted-foreground"
+              >
+                {discRelease}
+              </p>
+            ) : null}
+            {row.hashesUnverified && row.readPhase === "READY" ? (
+              <p
+                id="optical-import-hashes-unverified"
+                className="text-xs text-muted-foreground"
+              >
+                {t("optical.read.hashesUnverified")}
+              </p>
+            ) : null}
+            <OpticalImportTitles
+              id="optical-import-chosen"
+              titles={importTitles}
+              labelOf={labelOf}
+              canRetry={row.state === "OPEN"}
+              retrying={retrying}
+              onRetry={(discTitleId) => void retry(discTitleId)}
+              accepting={accepting}
+              onAccept={(discTitleId) => void acceptRead(discTitleId)}
+            />
+            {/* A finished read whose titles wait for files it could not
+                  read whole: read again, or accept it above. */}
+            {canReadAgain && !readFailed ? (
+              <section
+                id="optical-import-read-again"
+                className={cn(PANEL_INSET_CLASS, "space-y-3 p-3 text-sm")}
+              >
+                <OpticalReadAgain
+                  id="optical-import-read-again"
                   row={row}
                   canReadAgain={canReadAgain}
                   canChooseReader={opticalReaderChoosable(row, importTitles)}
@@ -1831,326 +2150,292 @@ export function OpticalImportDialog({
                   onReadAgain={() => void readAgain()}
                   onChooseReader={(reader) => void chooseReader(reader)}
                 />
-              ) : null}
-              {readFailed ? (
-                <OpticalStandingLines
-                  id="optical-import-standing"
-                  lines={standing}
-                />
-              ) : null}
-              {discPlaceKey ? (
-                <p
-                  id="optical-import-disc-place"
-                  className="text-xs text-muted-foreground"
-                >
-                  {t(discPlaceKey)}
-                </p>
-              ) : null}
-              {discRelease ? (
-                <p
-                  id="optical-import-disc-release"
-                  className="text-xs text-muted-foreground"
-                >
-                  {discRelease}
-                </p>
-              ) : null}
-              {row.hashesUnverified && row.readPhase === "READY" ? (
-                <p
-                  id="optical-import-hashes-unverified"
-                  className="text-xs text-muted-foreground"
-                >
-                  {t("optical.read.hashesUnverified")}
-                </p>
-              ) : null}
-              <OpticalImportTitles
-                id="optical-import-chosen"
-                titles={importTitles}
-                labelOf={labelOf}
-                canRetry={row.state === "OPEN"}
-                retrying={retrying}
-                onRetry={(discTitleId) => void retry(discTitleId)}
-                accepting={accepting}
-                onAccept={(discTitleId) => void acceptRead(discTitleId)}
+              </section>
+            ) : null}
+            <OpticalTitlesWithheld
+              id="optical-import-withheld"
+              titles={withheld}
+            />
+            {suggestionAnswer?.status === "OTHER_TITLE" &&
+            suggestionAnswer.importId === suggestionsFor ? (
+              <p
+                id="optical-import-other-title"
+                className="text-xs text-[var(--scry-warning-text)]"
+              >
+                {t("optical.suggestions.otherTitle")}
+              </p>
+            ) : null}
+            {shown && mapsEpisodes && row.state === "OPEN" ? (
+              <OpticalSeriesMapping
+                id="optical-import-mapping"
+                showMenu={!titlesMode}
+                menu={menu}
+                menuStopped={menuStopped}
+                menuNav={menuNav}
+                onMenuNavChange={setMenuNav}
+                menuEnlarged={menuEnlarged}
+                onMenuEnlargedChange={setMenuEnlarged}
+                previews={previews}
+                previewsUnavailable={noPreviews}
+                previewAvailability={previewAvailability}
+                earlyPreviews={earlyPreviews}
+                titles={mappingTitles}
+                removed={titlesMode ? [] : removedTitles}
+                episodes={episodes}
+                assignments={mapped}
+                filled={mappingLocked ? undefined : filled}
+                locked={
+                  mappingLocked ||
+                  startPending ||
+                  (titlesMode && titleId !== null)
+                }
+                refusal={mappingRefusal}
+                onChangeConfirmed={
+                  mappingChangeable
+                    ? () => {
+                        // An import confirmed without a draft gives it one.
+                        if (chosen.size === 0) {
+                          editMapping(
+                            importTitles.map((title) =>
+                              episodesEdit(title.discTitleId, title.episodeIds),
+                            ),
+                          );
+                        }
+                        setMappingOpened(true);
+                      }
+                    : undefined
+                }
+                onTitleWanted={listTitle}
+                suggestions={suggestions}
+                splitting={
+                  // MakeMKV reads whole titles only.
+                  titlesMode
+                    ? null
+                    : {
+                        splits:
+                          splitListing && splitChoice.key === listKey
+                            ? new Map([...listedSplits, ...splitChoice.splits])
+                            : listedSplits,
+                        refusal: splitRefusal,
+                        menuAvailable: menu?.status === "AVAILABLE",
+                        cleared: splitCleared,
+                        onSplit: changeSplit,
+                        onFollowMenu: (titleId) => changeSplit(titleId, null),
+                      }
+                }
+                onChoose={(discTitleId, episodeIds) =>
+                  editMapping([episodesEdit(discTitleId, episodeIds)])
+                }
+                onRemove={removeTitle}
+                onRestore={(discTitleId) => void listTitle(discTitleId)}
               />
-              {/* A finished read whose titles wait for files it could not
-                  read whole: read again, or accept it above. */}
-              {canReadAgain && !readFailed ? (
-                <section
-                  id="optical-import-read-again"
-                  className={cn(PANEL_INSET_CLASS, "space-y-3 p-3 text-sm")}
-                >
-                  <OpticalReadAgain
-                    id="optical-import-read-again"
-                    row={row}
-                    canReadAgain={canReadAgain}
-                    canChooseReader={opticalReaderChoosable(row, importTitles)}
-                    reading={readingAgain}
-                    choosing={choosingReader}
-                    onReadAgain={() => void readAgain()}
-                    onChooseReader={(reader) => void chooseReader(reader)}
+            ) : null}
+            {shown &&
+            mapsEpisodes &&
+            row.state === "OPEN" &&
+            !(titlesMode && titleId !== null) &&
+            titlesPage.hasNextPage ? (
+              <MoreDiscTitles
+                loading={loadingMoreTitles}
+                onLoad={() => void loadMoreTitles()}
+              />
+            ) : null}
+            {!mapsEpisodes &&
+            row.state === "OPEN" &&
+            !(titlesMode && titleId !== null) ? (
+              <>
+                {shown ? (
+                  <OpticalFilmTitleList
+                    id="optical-import-titles"
+                    folder={shown}
+                    value={selection}
+                    onChange={(value) => pickFilm(value?.titleId ?? null)}
                   />
-                </section>
-              ) : null}
-              <OpticalTitlesNotOffered
-                id="optical-import-not-offered"
-                titles={refusedTitles}
-                noneOffered={noneOffered}
-              />
-              <OpticalTitlesWithheld
-                id="optical-import-withheld"
-                titles={copy.withheld}
-              />
-              {shown && mapsEpisodes && row.state === "OPEN" ? (
-                <OpticalSeriesMapping
-                  id="optical-import-mapping"
-                  showMenu={!titlesMode}
-                  menu={menu}
-                  menuStopped={menuStopped}
-                  previews={previews}
-                  previewsUnavailable={noPreviews}
-                  previewAvailability={previewAvailability}
-                  titles={mappingTitles}
-                  episodes={episodes}
-                  assignments={mapped}
-                  locked={mappingLocked || (titlesMode && titleId !== null)}
-                  refusal={mappingRefusal}
-                  onChangeConfirmed={
-                    mappingChangeable
-                      ? () => setChangingMapping(true)
-                      : undefined
-                  }
-                  onTitleWanted={listTitle}
-                  suggestions={suggestions}
-                  splitting={
-                    // MakeMKV reads whole titles only.
-                    titlesMode
-                      ? null
-                      : {
-                          splits:
-                            splitListing && splitChoice.key === listKey
-                              ? new Map([
-                                  ...listedSplits,
-                                  ...splitChoice.splits,
-                                ])
-                              : listedSplits,
-                          listing: splitListing,
-                          refusal: splitRefusal,
-                          menuAvailable: menu?.status === "AVAILABLE",
-                          cleared: splitCleared,
-                          onSplit: changeSplit,
-                          onFollowMenu: (titleId) => changeSplit(titleId, null),
-                        }
-                  }
-                  onAssignmentsChange={setAssignments}
-                />
-              ) : null}
-              {shown &&
-              mapsEpisodes &&
-              row.state === "OPEN" &&
-              !(titlesMode && titleId !== null) &&
-              titlesPage.hasNextPage ? (
-                <MoreDiscTitles
-                  loading={loadingMoreTitles}
-                  onLoad={() => void loadMoreTitles()}
-                />
-              ) : null}
-              {!mapsEpisodes &&
-              row.state === "OPEN" &&
-              !(titlesMode && titleId !== null) ? (
-                <>
-                  {shown ? (
-                    <OpticalFilmTitleList
-                      id="optical-import-titles"
-                      folder={shown}
-                      value={selection}
-                      onChange={setSelection}
+                ) : null}
+                {shown && titlesPage.hasNextPage ? (
+                  <MoreDiscTitles
+                    loading={loadingMoreTitles}
+                    onLoad={() => void loadMoreTitles()}
+                  />
+                ) : null}
+                {folder && !titlesMode ? (
+                  <section id="optical-import-menu" className="space-y-2">
+                    <h3 className="font-semibold text-[var(--scry-ink2)]">
+                      {t("optical.menu.heading")}
+                    </h3>
+                    <DiscMenuPanel
+                      idPrefix="optical-import-menu-panel"
+                      menu={menu}
+                      stopped={menuStopped}
+                      titles={menuTitles}
+                      selected={selectedTitles}
+                      onChooseTitle={pickFilm}
                     />
-                  ) : null}
-                  {shown && titlesPage.hasNextPage ? (
-                    <MoreDiscTitles
-                      loading={loadingMoreTitles}
-                      onLoad={() => void loadMoreTitles()}
-                    />
-                  ) : null}
-                  {folder && !titlesMode ? (
-                    <section id="optical-import-menu" className="space-y-2">
-                      <h3 className="font-semibold text-[var(--scry-ink2)]">
-                        {t("optical.menu.heading")}
-                      </h3>
-                      <DiscMenuPanel
-                        idPrefix="optical-import-menu-panel"
-                        menu={menu}
-                        stopped={menuStopped}
-                        titles={menuTitles}
-                        selected={selectedTitles}
-                        onChooseTitle={(titleId) =>
-                          setSelection({ titleId, episodeMappings: [] })
-                        }
-                      />
-                    </section>
-                  ) : null}
-                </>
-              ) : null}
-              {!mapsEpisodes &&
-              selectedTitle &&
-              choosing &&
-              row.state === "OPEN" &&
-              filmPreviewsUnavailable === null ? (
-                <OpticalTitlePreviews
-                  id="optical-import-title-previews"
-                  titleId={selectedTitle.id}
-                  durationSeconds={selectedTitle.durationSeconds}
-                  previews={previews}
+                  </section>
+                ) : null}
+              </>
+            ) : null}
+            {!mapsEpisodes &&
+            choosing &&
+            row.state === "OPEN" &&
+            filmStills.length > 0 ? (
+              <OpticalEarlyStills
+                id="optical-import-title-stills"
+                stills={filmStills}
+              />
+            ) : null}
+            {!mapsEpisodes &&
+            selectedTitle &&
+            choosing &&
+            row.state === "OPEN" &&
+            filmPreviewsUnavailable === null ? (
+              <OpticalTitlePreviews
+                id="optical-import-title-previews"
+                titleId={selectedTitle.id}
+                durationSeconds={selectedTitle.durationSeconds}
+                previews={previews}
+              />
+            ) : null}
+            {!mapsEpisodes &&
+            choosing &&
+            filmPreviewsNotice !== null &&
+            row.state === "OPEN" ? (
+              <OpticalPreviewsUnavailable
+                id="optical-import-previews-unavailable"
+                messageKey={filmPreviewsNotice}
+              />
+            ) : null}
+            {answering && targetKnown ? (
+              <>
+                <OpticalStartAnswers
+                  id="optical-import-answers"
+                  profiles={awaitsStart ? profiles : null}
+                  profileId={draft.qualityProfileId}
+                  onProfileChange={(profileId) => {
+                    setStartRefusal(null);
+                    if (targetId !== null) saveTarget(targetId, profileId);
+                  }}
+                  answers={answers}
+                  onAnswersChange={changeAnswers}
+                  check={startCheck}
+                  copyMode={readCopies}
+                  beforeStart={awaitsStart && !startPending}
+                  chosen={mapsEpisodes ? mapping.length : 1}
+                  labelOf={labelOf}
+                  disabled={startPending || confirming || savingAnswers}
                 />
-              ) : null}
-              {!mapsEpisodes &&
-              selectedTitle &&
-              choosing &&
-              filmPreviewsUnavailable !== null &&
-              row.state === "OPEN" ? (
-                <OpticalPreviewsUnavailable
-                  id="optical-import-previews-unavailable"
-                  reason={filmPreviewsUnavailable}
-                />
-              ) : null}
-              {answering && targetKnown ? (
-                <>
-                  <OpticalStartAnswers
+                {changingAnswers && !awaitsStart && !confirmingTitles ? (
+                  <OpticalAnswersActions
                     id="optical-import-answers"
-                    profiles={awaitsStart ? profiles : null}
-                    profileId={chosenProfileId}
-                    onProfileChange={(profileId) => {
-                      setStartRefusal(null);
-                      setChosenProfileId(profileId);
+                    saving={savingAnswers}
+                    onSave={() => void saveAnswers()}
+                    onDiscard={() => {
+                      setDraftAnswers(null);
+                      setChangingAnswers(false);
                     }}
-                    answers={answers}
-                    onAnswersChange={changeAnswers}
-                    check={startCheck}
-                    beforeStart={awaitsStart}
-                    labelOf={labelOf}
-                    disabled={starting !== null || confirming || savingAnswers}
                   />
-                  {changingAnswers && !awaitsStart && !confirmingTitles ? (
-                    <OpticalAnswersActions
-                      id="optical-import-answers"
-                      saving={savingAnswers}
-                      onSave={() => void saveAnswers()}
-                      onDiscard={() => {
-                        setDraftAnswers(null);
-                        setChangingAnswers(false);
-                      }}
-                    />
-                  ) : null}
-                </>
-              ) : row.titleId !== null ? (
-                <OpticalAnswersSummary
-                  id="optical-import-answered"
-                  answers={row.answers}
-                  onChange={
-                    row.state === "OPEN"
-                      ? () => setChangingAnswers(true)
-                      : undefined
-                  }
-                />
-              ) : null}
-              {/* The check says it already, once it answers the same. */}
-              {startRefusal &&
-              startRefusal.titles === JSON.stringify(chosenTitles()) &&
-              !startCheck?.refusalCode ? (
-                <p
-                  id="optical-import-start-refused"
-                  role="alert"
-                  className="text-xs text-[var(--scry-warning-text)]"
-                >
-                  {startRefusal.message}
-                </p>
-              ) : null}
-            </div>
-          )}
-        </div>
-        {importId ? (
-          <OpticalImportWatcher importId={importId} refresh={refreshImport} />
+                ) : null}
+              </>
+            ) : row.titleId !== null ? (
+              <OpticalAnswersSummary
+                id="optical-import-answered"
+                answers={row.answers}
+                copyMode={row.copyMode}
+                onChange={
+                  row.state === "OPEN"
+                    ? () => setChangingAnswers(true)
+                    : undefined
+                }
+              />
+            ) : null}
+            {startFailure && !startRefusal && !startCheck?.refusalCode ? (
+              <p
+                id="optical-import-start-failed"
+                role="alert"
+                className="text-xs text-[var(--scry-warning-text)]"
+              >
+                {startFailure}
+              </p>
+            ) : null}
+            {/* The check says it already, once it answers the same. */}
+            {startRefusal &&
+            startRefusal.titles === JSON.stringify(chosenTitles()) &&
+            !startCheck?.refusalCode ? (
+              <p
+                id="optical-import-start-refused"
+                role="alert"
+                className="text-xs text-[var(--scry-warning-text)]"
+              >
+                {startRefusal.message}
+              </p>
+            ) : null}
+          </div>
+        )}
+      </div>
+      <OpticalImportWatcher importId={importId} refresh={refreshImport} />
+      <DialogFooter className="flex-row flex-wrap items-center justify-end">
+        {row && opticalImportCanCancel(row) ? (
+          <Button
+            id="optical-import-cancel"
+            type="button"
+            variant="outline"
+            className={CANCEL_BUTTON_CLASS}
+            disabled={cancelling}
+            onClick={() => onCancel(row)}
+          >
+            {t("uiAttr.Cancel_import")}
+          </Button>
         ) : null}
-        {/* The cancel is a text button, so a phone keeps the dialog's body
-            for the disc: Confirm and Close share one row, the cancel sits
-            under them. */}
-        <DialogFooter className="flex-row flex-wrap items-center justify-end">
-          {row && opticalImportCanCancel(row) ? (
+        {choosesTitle ? (
+          targetId !== null || targetHidden ? (
             <Button
-              id="optical-import-cancel"
-              type="button"
-              variant="ghost"
-              className="px-2 text-[var(--scry-danger-text)] hover:bg-[var(--scry-danger-bg)] hover:text-[var(--scry-danger-text)] max-sm:order-last max-sm:h-8 max-sm:w-full sm:mr-auto"
-              disabled={cancelling}
-              onClick={() => onCancel(row)}
-            >
-              {cancelling ? <LoadingMark className="h-3.5 w-3.5" /> : null}
-              {t("uiAttr.Cancel_import")}
-            </Button>
-          ) : null}
-          {confirmable ? (
-            <Button
-              id="optical-import-confirm"
-              type="button"
-              variant="primary"
-              disabled={confirming}
-              onClick={() => void confirm()}
-            >
-              {confirming ? <LoadingMark className="h-3.5 w-3.5" /> : null}
-              {t("optical.import.confirm")}
-            </Button>
-          ) : null}
-          {awaitsStart && copy.known && targetKnown && !titlesMode ? (
-            <Button
-              id="optical-import-read-only"
+              id="optical-import-keep-title"
               type="button"
               variant="outline"
-              disabled={starting !== null}
-              onClick={() => void start("READ")}
+              onClick={() => setChangingTitle(false)}
             >
-              {starting === "READ" ? (
-                <LoadingMark className="h-3.5 w-3.5" />
-              ) : null}
-              {t("optical.start.readOnly")}
+              {t("label.back")}
             </Button>
-          ) : null}
-          {awaitsStart ? (
-            <Button
-              id="optical-import-start"
-              type="button"
-              variant="primary"
-              disabled={!startable || starting !== null}
-              onClick={() => void start("IMPORT")}
-            >
-              {starting === "IMPORT" ? (
-                <LoadingMark className="h-3.5 w-3.5" />
-              ) : null}
-              {!mapsEpisodes
-                ? t("optical.start.film")
-                : titlesMode
-                  ? t("optical.start.chosenTitles", { count: mapping.length })
-                  : t("optical.start.series", { count: mapping.length })}
-            </Button>
-          ) : null}
-          <Button
-            id="optical-import-close"
-            type="button"
-            // Only one button leads: the start, while that is offered.
-            variant={
-              confirmable ||
-              awaitsStart ||
-              choosesTitle ||
-              choosesCopy ||
-              (readFailed && canReadAgain)
-                ? "outline"
-                : "primary"
-            }
-            onClick={onClose}
-          >
-            {t("label.close")}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          ) : null
+        ) : (
+          <>
+            {confirmable ? (
+              <Button
+                id="optical-import-confirm"
+                type="button"
+                variant="primary"
+                disabled={confirming}
+                onClick={() => void confirm()}
+              >
+                {t("optical.import.confirm")}
+              </Button>
+            ) : null}
+            {awaitsStart && !targetHidden ? (
+              <Button
+                id="optical-import-start"
+                type="button"
+                variant="primary"
+                disabled={!startable || startPending}
+                onClick={() => void start()}
+              >
+                {mapsEpisodes
+                  ? t("optical.start.series", { count: mapping.length })
+                  : t("optical.start.film")}
+              </Button>
+            ) : null}
+            {leads ? null : (
+              <Button
+                id="optical-import-close"
+                type="button"
+                variant={readFailed && canReadAgain ? "outline" : "primary"}
+                onClick={onClose}
+              >
+                {t("label.close")}
+              </Button>
+            )}
+          </>
+        )}
+      </DialogFooter>
+    </DialogContent>
   );
 }

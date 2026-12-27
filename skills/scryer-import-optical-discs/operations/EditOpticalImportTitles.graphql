@@ -1,0 +1,21 @@
+# Change what is picked for some of a disc's titles, without starting. Needs
+# the operator's yes. Titles not named stay as they are. "state" is
+# "CHOSEN" (with "episodeIds" for a series, none for a film), "CLEARED" (left
+# out, still offered), "REMOVED" (off the import) or "UNDECIDED".
+# "origin" is always "OPERATOR" for what the operator agreed to.
+# Variables: {"importId": "...", "origin": "OPERATOR",
+# "titles": [{"discTitleId": "...", "state": "CHOSEN", "episodeIds": ["..."]}]}
+mutation EditOpticalImportTitles($importId: ID!, $origin: OpticalDraftOrigin!, $titles: [OpticalDraftTitleInput!]!) {
+  editOpticalImportTitles(importId: $importId, origin: $origin, titles: $titles) {
+    id
+    draft {
+      titles {
+        discTitleId
+        state
+        origin
+        askedFor
+        episodeIds
+      }
+    }
+  }
+}

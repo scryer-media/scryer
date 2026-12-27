@@ -1205,9 +1205,7 @@ function TitleContextPanel({
   // Offered to a viewer who may resolve imports in the title's library: in
   // the action bar when it shows, on its own otherwise.
   const discImport = useTitleDiscImport(
-    title
-      ? { id: title.id, facet: title.facet, libraryId: title.libraryId }
-      : null,
+    title ? { id: title.id, libraryId: title.libraryId } : null,
   );
   const settingsFocus = useTitleSettingsFocusRequest(titleId ?? "");
   const hasDownloadClients = useDownloadClientsConfigured(titleId);

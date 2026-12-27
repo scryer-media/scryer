@@ -5327,7 +5327,6 @@ const da: LocaleDictionary = {
     "Diske, der læses og importeres, dem, der har brug for dig, og diske, der venter på at blive undersøgt.",
   "dashboard.discReadingEmpty": "Ingen disk læses eller importeres.",
   "dashboard.discReadingMore": "Flere importer vises under Optiske diske.",
-  "dashboard.discReadingWaiting": "Venter på at blive undersøgt",
   "dashboard.discReadingStart": "Start import",
   "dashboard.discReadingInsert": "Læg disken i igen",
   "dashboard.lifecycleUpcoming": "Kommende livscyklushandlinger",
@@ -8197,6 +8196,7 @@ const da: LocaleDictionary = {
     "Advarslen er afvist. Downloadklientens post, seeding og filer blev ikke ændret. Find den under Afviste advarsler for at genoptage sporingen.",
   "queue.importTrackingResumed":
     "Importsporing genoptaget. Normale importkontroller gælder stadig.",
+  "queue.importCancelRequested": "Annullering af importen er anmodet.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_STATE_NOT_ELIGIBLE":
     "Kun en blokeret import kan afvises, og kun en afvist import kan genoptages. Opdater køen, og prøv igen.",
   "error.reason.INTEGRATION_DOWNLOAD_NOT_GRABBED":
@@ -14607,6 +14607,7 @@ const da: LocaleDictionary = {
   "episodeAssign.loadingEpisodes": "Indlæser afsnit…",
   "episodeAssign.loadFailed": "Afsnittene kunne ikke indlæses.",
   "episodeAssign.unchanged": "Filen er allerede tildelt dette afsnit.",
+  "episodeAssign.suggested": "Foreslået",
   "episodeAssign.apply": "Tildel og omdøb",
   "episodeAssign.originalReleaseName": "Oprindeligt udgivelsesnavn",
   "episodeAssign.applying": "Tildeler…",
@@ -16314,7 +16315,7 @@ const da: LocaleDictionary = {
   "transcoding.settings.windowEndFor": "Slut på tidsrum {{number}}",
   "transcoding.detailsFor": "Detaljer for {{name}}",
   "transcoding.profile.audio": "Lyd",
-  "transcoding.profile.audioCopied": "Lyden kopieres uændret.",
+  "transcoding.profile.audioCopied": "Lydsporene kopieres nøjagtigt.",
   "transcoding.profile.deleteHelp":
     "Transkodningsprofilen slettes. Dette kan ikke fortrydes.",
   "transcoding.profile.deleteTitle": "Slet {{name}}?",
@@ -16325,7 +16326,7 @@ const da: LocaleDictionary = {
   "transcoding.profile.new": "Ny profil",
   "transcoding.profile.saved": "Transkodningsprofil gemt.",
   "transcoding.profile.video": "Video",
-  "transcoding.profile.videoCopied": "Videoen kopieres uændret.",
+  "transcoding.profile.videoCopied": "Videoen kopieres nøjagtigt.",
   "transcoding.profile.title": "Transkodningsprofiler",
   "transcoding.profile.editTitle": "Rediger transkodningsprofil",
   "transcoding.profile.usedBy": "Bruges af",
@@ -16430,8 +16431,8 @@ const da: LocaleDictionary = {
     "Filen ændrede sig, mens maskinen læste den.",
   "transcoding.qualityProfile.help":
     "Konvertér de filer, denne kvalitetsprofil henter ind, med en transkodningsprofil.",
-  "transcoding.qualityProfile.noProfiles":
-    "Ingen transkodningsprofiler endnu. Opret en under Automatisering, Transkodning.",
+  "transcoding.qualityProfile.noProfiles": "Ingen transkodningsprofiler endnu.",
+  "transcoding.qualityProfile.createProfile": "Opret en transkodningsprofil",
   "transcoding.qualityProfile.noTranscode": "Transkod ikke",
   "transcoding.qualityProfile.original": "Originalfil",
   "transcoding.original.placeholder": "Vælg behold eller slet",
@@ -17936,8 +17937,7 @@ const da: LocaleDictionary = {
   "optical.refusal.previewTicketExpired":
     "Adgangen til dette klip er udløbet. Åbn det igen.",
   "optical.drive.import": "Importér",
-  "optical.drive.viewImport": "Vis import",
-  "optical.drive.viewTitleImport": "Vis denne titels import",
+  "optical.drive.continueImport": "Fortsæt import",
   "optical.drive.eject": "Skub ud",
   "optical.ejected": "Drevets skuffe blev åbnet.",
   "optical.importCancelled": "Diskimporten blev annulleret.",
@@ -17961,6 +17961,8 @@ const da: LocaleDictionary = {
     "Menuen vises efter kopieringen. Den kan komme før kopieringen, når workerens MakeMKV er registreret.",
   "optical.menu.aheadLibraryMissing":
     "Menuen vises efter kopieringen: MakeMKV's bibliotek er ikke installeret på workeren.",
+  "optical.menu.aheadLibraryNotLoaded":
+    "Menuen vises efter kopieringen: MakeMKV's bibliotek findes på workeren, men dens system indlæste det ikke.",
   "optical.menu.aheadNoRoom":
     "Menuen vises efter kopieringen: workeren har ikke nok ledig plads til menuens filer.",
   "optical.menu.aheadCopyProtected":
@@ -17988,8 +17990,7 @@ const da: LocaleDictionary = {
   "optical.menu.buttonLabel": "Knap {{number}}: {{action}}",
   "optical.menu.opensPage": "Åbner menuside {{number}}",
   "optical.menu.heading": "Diskmenu",
-  "optical.menu.hint":
-    "Vælg en knap for at vælge den titel, den afspiller. Knapper, der ikke vælger noget, vises, men gør ingenting.",
+  "optical.menu.enlarge": "Større",
   "optical.menu.selectsTitle": "Vælger {{title}}",
   "optical.menu.selectsTitleChapter":
     "Vælger {{title}} fra kapitel {{chapter}}",
@@ -18019,11 +18020,63 @@ const da: LocaleDictionary = {
     "Hvad den afspiller, vides ikke: dens kommandoer er for lange at følge",
   "optical.menu.dependsOn.unknown":
     "Hvad den afspiller, afgøres først, mens disken afspilles",
+  "activity.opticalWaiting": "Diske, der venter på import: {{count}}",
+  "optical.discKind.audioCd": "Lyd-cd",
+  "optical.drive.notVideo": "Ikke en videodisk",
+  "optical.drive.imported": "Importeret",
+  "optical.status.starting": "Henter titler",
+  "optical.start.planTranscodeWith": "transkodes med {{profile}}",
+  "optical.refusal.startFailed": "Importen kunne ikke startes. Start den igen.",
+  "optical.refusal.titleNotDecrypted":
+    "En del af denne titel forblev krypteret. Læs den igen.",
+  "optical.refusal.titleSyncLost":
+    "MakeMKV returnerede data for denne titel, som ikke er video. Læs den igen.",
+  "optical.refusal.titleLibraryEnded":
+    "MakeMKV stoppede under læsningen af denne titel. Læs den igen.",
+  "optical.refusal.titleLibraryMissing":
+    "MakeMKV's bibliotek er ikke installeret på workeren.",
+  "optical.refusal.titleLibraryNotLoaded":
+    "MakeMKV's bibliotek findes på workeren, men dens system indlæste det ikke.",
+  "optical.refusal.titleDiscNotOpened": "MakeMKV kunne ikke åbne disken.",
+  "optical.refusal.titleNoRegistration":
+    "MakeMKV på workeren er ikke registreret.",
+  "optical.refusal.titleNotOnDisc":
+    "Disken indeholder ikke hele denne titels video.",
+  "optical.refusal.titleReadStopped": "Læsningen af denne titel blev stoppet.",
+  "optical.refusal.titleReadTimedOut":
+    "Læsningen af denne titel tog for lang tid.",
+  "optical.refusal.titleNoRoom":
+    "Workeren har ikke nok ledig plads til denne titel.",
+  "optical.refusal.titleNotWritten": "Workeren kunne ikke gemme denne titel.",
+  "optical.refusal.titleHelperFailed":
+    "Workerens læsning af denne titel mislykkedes.",
+  "optical.cause.rangesNotRead":
+    "Ikke al video fra de valgte titler blev læst.",
+  "optical.preview.none": "Ingen forhåndsvisninger endnu.",
+  "optical.earlyPreview.scrambled":
+    "Forhåndsvisninger af denne disk kommer, mens den læses.",
+  "optical.earlyPreview.stopped":
+    "Oprettelsen af forhåndsvisninger blev stoppet.",
+  "optical.earlyPreview.notSupported":
+    "Denne worker kan ikke lave forhåndsvisninger før læsningen.",
+  "optical.earlyPreview.noTitles": "Disken har ingen titler at forhåndsvise.",
+  "optical.earlyPreview.titleLimit":
+    "Disken har for mange titler til at forhåndsvise dem alle.",
+  "optical.earlyPreview.noPicture":
+    "Der kunne ikke tages et billede fra denne titel.",
+  "optical.earlyPreview.clipUnreadable":
+    "Denne titels video kunne ikke læses til en forhåndsvisning.",
+  "optical.earlyPreview.decryptFailed":
+    "Diskens video kunne ikke dekrypteres til forhåndsvisninger.",
+  "optical.earlyPreview.noRoom":
+    "Workeren har ikke nok ledig plads til forhåndsvisninger.",
+  "optical.earlyPreview.timedOut":
+    "Oprettelsen af forhåndsvisninger tog for lang tid.",
+  "optical.earlyPreview.uploadFailed":
+    "Forhåndsvisningerne nåede ikke frem til Scryer.",
   "optical.preview.showFrames": "Vis kapitelbilleder",
   "optical.preview.show": "Forhåndsvisning",
   "optical.preview.hide": "Skjul forhåndsvisning",
-  "optical.preview.notReadYet":
-    "Forhåndsvisninger er tilgængelige, når disken er læst.",
   "optical.preview.titleNotCopiedYet":
     "Forhåndsvisning er tilgængelig, når denne titel er kopieret fra disken.",
   "optical.preview.readFailed":
@@ -18070,17 +18123,10 @@ const da: LocaleDictionary = {
     "Fortsætter den tidligere læsning: {{received}} af {{total}} er allerede modtaget",
   "optical.action.view": "Vis",
   "optical.action.review": "Gennemse",
-  "optical.action.tryMakemkv": "Prøv MakeMKV",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV kontakter sin udgiver over netværket, når det kører, og Scryer kan ikke slå det fra.",
-  "optical.copy.heading": "Hvad der skal kopieres fra en disk",
-  "optical.copy.settingHelp":
-    "Bruges, medmindre en import vælger noget andet. En disk, der ikke kan læses titel for titel, kopieres helt.",
-  "optical.copy.wholeDisc": "Hele disken",
-  "optical.copy.wholeDiscHelp":
-    "Kopierer alt på disken. Du kan vælge titler, mens den læses, og senere uden disken.",
   "optical.place.worker":
     "Disken bliver på den arbejder, der læser den. Den laver titlerne og sender kun dem til Scryer.",
   "optical.place.profileEncodes":
@@ -18095,21 +18141,6 @@ const da: LocaleDictionary = {
     "Hele disken sendes til Scryer, fordi arbejderen ikke kan kopiere dens titler.",
   "optical.place.alreadyStarted":
     "Hele disken sendes til Scryer, fordi en tidligere læsning allerede har sendt en del af den.",
-  "optical.copy.selectedTitles": "Kun de titler, jeg vælger (MakeMKV)",
-  "optical.copy.selectedTitlesHelp":
-    "Du vælger titlerne før læsningen. Diskmenuen, billeder og klip kræver hele disken, og en titel, der tilføjes senere, kræver disken igen.",
-  "optical.copy.chosenBanner":
-    "Kun de titler, du har valgt, læses. Det kræver disken igen at tilføje en titel senere.",
-  "optical.copy.scan": "Vis titler",
-  "optical.copy.scanIntro":
-    "MakeMKV viser først de titler, det kan læse fra denne disk. Det åbner disken og tager cirka et minut.",
-  "optical.copy.scanning": "MakeMKV finder diskens titler…",
-  "optical.copy.scanFailed": "Titlerne kunne ikke vises: {{reason}}",
-  "optical.copy.notOffered": "Titler, der ikke kan læses for sig",
-  "optical.copy.notOfferedHelp":
-    "Kopiér hele disken for at importere dem, for eksempel afsnit, som MakeMKV kun tilbyder som én lang titel.",
-  "optical.copy.noneOffered":
-    "Ingen af diskens titler kan læses for sig. Vælg hele disken for at importere dem.",
   "optical.withheld.title": "Titler, som Scryer ikke kan importere",
   "optical.withheld.help":
     "Disse titler er lange nok til at være et afsnit, så et af diskens afsnit kan være blandt dem.",
@@ -18122,10 +18153,9 @@ const da: LocaleDictionary = {
   "optical.import.noTitle": "Ingen titel valgt endnu",
   "optical.import.copyKeptUntil": "Kopi gemmes til {{date}}",
   "optical.film.target": "Importerer til",
+  "optical.film.targetHidden":
+    "Du har ikke adgang til at se den titel, der er valgt til denne disk.",
   "optical.film.qualityProfile": "Kvalitetsprofil: {{profile}}",
-  "optical.film.readBanner":
-    "Du kan vælge titlen, mens disken stadig læses. Importen starter, når læsningen er færdig, og dit valg er bekræftet.",
-  "optical.film.readDone": "Disken er læst.",
   "optical.film.chooseTitle":
     "Vælg, hvilken titel på denne disk der er filmen. Kun den titel importeres.",
   "optical.mapping.discTitle": "Disktitel",
@@ -18146,7 +18176,6 @@ const da: LocaleDictionary = {
   "optical.split.lastChapter": "Sidste kapitel, der bruges",
   "optical.split.useWhole": "Brug hele titlen",
   "optical.split.followMenu": "Opdel som diskens menu",
-  "optical.split.listing": "Opdaterer titlerne…",
   "optical.split.unused": "Kapitler, der ikke bruges: {{chapters}}",
   "optical.split.parentNotOffered":
     "Opdelt efter kapitler. Giv afsnittene til delene herunder.",
@@ -18166,7 +18195,7 @@ const da: LocaleDictionary = {
   "optical.mapping.playsParts":
     "Afspiller sine {{count}} elementer efter hinanden",
   "optical.mapping.playAllNotOffered":
-    "Afspil alle: den afspiller diskens andre titler efter hinanden og importeres ikke. Giv episoderne til de titler.",
+    "Afspil alle: den afspiller diskens andre titler efter hinanden og importeres ikke.",
   "optical.mapping.possiblePlayAll":
     "Afspiller to af de viste titler efter hinanden. Tilknyt enten denne titel eller de to.",
   "optical.mapping.menuButton": "Menuknap til {{title}}",
@@ -18241,8 +18270,8 @@ const da: LocaleDictionary = {
     "Ingen titel sluttede uden sin fil, så der er intet at prøve igen.",
   "optical.refusal.readNotAcceptable":
     "Ingen valgt titel venter på en fil, som læsningen ikke kunne læse helt, så der er ingen læsning at godkende.",
-  "optical.refusal.noTranscodePolicy":
-    "Titlens kvalitetsprofil har ingen transkodningspolitik, så ingen af diskens titler kan kopieres.",
+  "optical.refusal.profileNotFound":
+    "Kvalitetsprofilen, eller den transkodningsprofil den bruger, findes ikke længere. Vælg en anden kvalitetsprofil.",
   "optical.workers.title": "Disklæsning",
   "optical.workers.help":
     "Om Scryer læser diske på hver worker, og hvilke læsere hver worker har.",
@@ -18277,17 +18306,17 @@ const da: LocaleDictionary = {
   "optical.refusal.readerDriveUnresolved":
     "MakeMKV kunne ikke afgøre, hvilket drev der indeholder denne disk, så intet blev læst. Læs den igen, eller vælg en anden læser nedenfor.",
   "optical.refusal.titleNotMapped":
-    "MakeMKV tilbyder ikke denne titel for sig. Kopiér hele disken for at importere den.",
+    "MakeMKV tilbyder ikke denne titel for sig.",
   "optical.refusal.titleTooLarge":
     "Denne titel blev større end den plads, der var afsat til den, så den blev ikke sendt. Læs den igen.",
   "optical.refusal.titlesModeUnavailable":
-    "Workerens MakeMKV kan ikke læse enkelte titler. Kopiér hele disken i stedet.",
+    "Workerens MakeMKV kan ikke læse enkelte titler. Scryer læser hele disken i stedet.",
   "optical.refusal.titleScanRequired":
     "Få først MakeMKV til at vise diskens titler.",
   "optical.refusal.titleScanTimedOut":
-    "MakeMKV var for længe om at vise diskens titler. Prøv igen, eller kopiér hele disken.",
+    "MakeMKV var for længe om at vise diskens titler. Scryer læser hele disken i stedet.",
   "optical.refusal.titleNotOffered":
-    "En valgt titel kan ikke læses for sig. Vælg andre, eller kopiér hele disken.",
+    "En valgt titel kan ikke læses for sig. Vælg andre.",
   "optical.refusal.titleNotListed": "MakeMKV viser ikke denne titel.",
   "optical.refusal.titleClipNotOffered":
     "MakeMKV tilbyder kun dette som en del af en længere titel.",
@@ -18314,7 +18343,7 @@ const da: LocaleDictionary = {
   "optical.refusal.titleHashMismatch":
     "Denne titel nåede ikke frem, som workeren læste den. Læs den igen.",
   "optical.refusal.titleReadFailed":
-    "MakeMKV kunne ikke lave en fil af denne titel. Læs den igen, eller kopiér hele disken.",
+    "MakeMKV kunne ikke lave en fil af denne titel. Læs den igen.",
   "optical.refusal.titleNotRead":
     "Denne titel blev ikke læst. Sæt disken i igen, og læs den på ny.",
   "optical.refusal.workerCopyGone":
@@ -18433,14 +18462,9 @@ const da: LocaleDictionary = {
   "optical.disc.ejected": "Disken blev skubbet ud og kan tages ud.",
   "optical.disc.ejectFailed":
     "Disken blev ikke skubbet ud: {{reason}} Den kan tages ud manuelt.",
-  "optical.mapping.intro":
-    "Giv hver disktitel, du vil importere, dens afsnit. Titler uden afsnit importeres ikke.",
-  "optical.mapping.season": "Sæson",
-  "optical.mapping.allSeasons": "Alle sæsoner",
   "optical.import.cancelDescription":
-    "Læsningen stopper, og den kopi af disken, der er læst indtil nu, fjernes. Titler, der allerede er lagt i dit bibliotek, bliver, hvor de er.",
+    "Importen og alt, der er læst fra disken til den, kasseres. Titler, der allerede ligger i biblioteket, bliver, hvor de er.",
   "optical.import.keepImport": "Behold importen",
-  "optical.mapping.confirmed": "Disse afsnit er bekræftet for diskens titler.",
   "optical.refusal.readUnvouched":
     "Læseren blev færdig uden at melde om problemer, men kan ikke bekræfte, at den læste hele denne titel.",
   "optical.refusal.existingFilesUnanswered":
@@ -18475,16 +18499,14 @@ const da: LocaleDictionary = {
     "{{size}} er beskadiget, først i {{file}} ved sektor {{sector}}.",
   "optical.import.unvouchedHeld":
     "Læseren meldte ikke om problemer, men kan ikke bekræfte, at den læste hele denne titel: {{files}}. Brug denne læsning, som den er, eller læs disken igen.",
-  "optical.film.inspectingNoTitle":
-    "Vælg den titel i biblioteket, som disken hører til. Vælg derefter, hvad der skal importeres fra disken.",
-  "optical.start.intro":
-    "Vælg, hvad der skal importeres, besvar spørgsmålene nedenfor, og start. Derefter spørger Scryer kun, hvis noget går galt.",
-  "optical.start.underWay":
-    "Dine valg er gemt. Når disken er læst, bliver titlerne kodet og importeret af sig selv.",
   "optical.start.series": "Læs disk og importer titler ({{count}})",
-  "optical.start.chosenTitles": "Læs kun disse titler og importer ({{count}})",
   "optical.start.film": "Læs disk og importer film",
-  "optical.start.readOnly": "Læs disk nu, vælg titler senere",
+  "optical.start.planTitles": "Læser kun de valgte titler ({{count}})",
+  "optical.start.planDisc": "Læser hele disken",
+  "optical.start.planSize": "ca. {{size}}",
+  "optical.start.planRemux": "beholdes som remux",
+  "optical.start.planRemuxSize": "beholdes som remux på ca. {{size}}",
+  "optical.start.planTranscode": "transkodes",
   "optical.start.cannot": "Denne import kan ikke starte endnu. {{reason}}",
   "optical.start.profileNotEncodable":
     'Transkodningsprofilen "{{profile}}" koder til {{format}}, og det kan ingen tilsluttet arbejder. Tilslut en, der kan, eller vælg en anden kvalitetsprofil.',
@@ -18518,71 +18540,27 @@ const da: LocaleDictionary = {
     "Hvis læseren ikke melder om problemer, bruges læsningen. Accepteret af {{name}}, {{time}}.",
   "optical.answers.existingReplaced": "Eksisterende filer erstattes.",
   "optical.answers.existingKept": "Eksisterende filer beholdes.",
+  "optical.answers.nothingAsked": "Denne import krævede ingen svar.",
   "optical.answers.save": "Gem svar",
   "optical.mapping.change": "Skift",
+  "optical.mapping.details": "Detaljer om {{title}}",
+  "optical.mapping.remove": "Fjern {{title}}",
+  "optical.mapping.removed": "Fjernet",
+  "optical.mapping.restore": "Tilføj {{title}} igen",
   "optical.mapping.notImported": "Importeres ikke",
-  "optical.assign.episode": "Afsnit, der skal knyttes",
-  "optical.assign.choose": "Vælg et afsnit",
-  "optical.assign.allLinked": "Alle afsnit er knyttet",
-  "optical.assign.instructions":
-    "Vælg et afsnit, og klik dig gennem menuen til den knap, der afspiller det. Hvert klik knytter det og går videre til næste afsnit, der ikke er knyttet.",
-  "optical.assign.onTitle": "· på {{title}}",
-  "optical.assign.unlink": "Fjern tilknytning",
-  "optical.assign.undo": "Fortryd",
-  "optical.assign.linked": "{{episode}} er knyttet til {{title}}.",
-  "optical.assign.added":
-    "{{title}} indeholder nu {{others}} og {{episode}} sammen, som én fil.",
-  "optical.assign.moved":
-    "{{episode}} blev flyttet fra {{from}} til {{title}}.",
-  "optical.assign.already": "{{title}} indeholder allerede {{episode}}.",
-  "optical.assign.otherSeason":
-    "{{title}} indeholder afsnit fra en anden sæson, og én titel er én fil i én sæsonmappe. Intet blev knyttet.",
   "optical.assign.playAll":
     "Denne knap afspiller alle afsnit efter hinanden og kan derfor ikke knyttes til ét afsnit. Klik på afsnittets egen knap.",
-  "optical.assign.listing": "Viser {{title}} på listen, før det knyttes…",
+  "optical.assign.listing": "Føjer {{title}} til listen…",
   "optical.assign.notImportable":
     "{{title}} kan ikke importeres, så intet blev knyttet.",
-  "optical.assign.unlinked": "{{episode}} er ikke længere knyttet.",
-  "optical.assign.undone": "Fortrudt: {{episode}} er tilbage, hvor det var.",
   "optical.assign.buttonHolds": "{{action}}; indeholder {{episodes}}",
-  "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests": "{{action}}; forslag: {{episode}}",
-  "optical.suggestions.suggested": "Forslag: {{episode}}",
-  "optical.suggestions.accept": "Acceptér",
-  "optical.suggestions.acceptLabel":
-    "Knyt {{episode}} til {{title}} som foreslået",
-  "optical.suggestions.loading":
-    "Spørger TheDiscDB, hvilke afsnit disken indeholder…",
-  "optical.suggestions.noRecord": "TheDiscDB har ingen afsnit for denne disk.",
   "optical.suggestions.otherTitle":
     "TheDiscDB kender disken, men ikke som denne serie, så intet foreslås.",
-  "optical.suggestions.noComparableId":
-    "Forslag fra TheDiscDB er ikke tilgængelige: denne serie har intet TMDB- eller IMDb-id i Scryer.",
-  "optical.suggestions.unavailable":
-    "TheDiscDB kunne ikke nås. Der spørges igen, næste gang denne import åbnes.",
-  "optical.suggestions.available":
-    "TheDiscDB foreslår afsnit til diskens titler. Intet knyttes, før du accepterer et forslag.",
-  "optical.suggestions.noMatch":
-    "TheDiscDB kender disken, men ingen af dens afsnit passer til seriens afsnit.",
+  "optical.suggestions.filled": "Udfyldt af Scryer",
   "optical.suggestions.sourceTheDiscDb": "fra TheDiscDB",
   "optical.suggestions.sourceMenuText": "fra diskens menu",
   "optical.suggestions.sourceMenuPageLink": "fra en side i diskens menu",
   "optical.suggestions.sourceBoth": "fra TheDiscDB og diskens menu",
-  "optical.suggestions.menuAvailable":
-    "Teksten på knapperne i diskens menu foreslår afsnit til dens titler. Intet knyttes, før du accepterer et forslag.",
-  "optical.suggestions.menuNoMatch":
-    "Teksten på knapperne i diskens menu passer ikke entydigt til seriens afsnitstitler.",
-  "optical.suggestions.menuNoTitles":
-    "Diskens menu er læst, men det vides ikke, hvilke titler knapperne afspiller, så teksten foreslår intet.",
-  "optical.suggestions.menuUnavailable":
-    "Den worker, der tegnede diskens menu, kan ikke læse teksten på knapperne.",
-  "optical.suggestions.menuFailed":
-    "Teksten på knapperne i diskens menu kunne ikke læses.",
-  "optical.suggestions.useAll": "Brug forslag",
-  "optical.suggestions.used":
-    "De foreslåede afsnit er knyttet til de titler, der ikke havde nogen.",
-  "optical.suggestions.undone":
-    "Fortrudt: de foreslåede tilknytninger er fjernet.",
   "networkShares.title": "Netværksshares",
   "networkShares.help": "Scryer opretter selv forbindelse til et share på en NAS eller en anden computer.",
   "networkShares.empty": "Ingen netværksshares endnu.",

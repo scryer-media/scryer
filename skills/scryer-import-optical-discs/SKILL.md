@@ -58,22 +58,34 @@ needs to be done.
 
 **MakeMKV contacts its vendor over the network when it runs, and Scryer
 cannot turn that off.** Say this whenever the operator chooses MakeMKV,
-turns on the fallback to it, scans a disc for its titles, or asks about it.
+turns on the fallback to it, enters a registration key in Scryer (which turns
+that fallback on), scans a disc for its titles, starts a read of chosen
+titles, or asks about it.
 
 ## What a read copies
 
-- `WHOLE_DISC` (default): the whole disc, by either reader. Titles are best
-  chosen before the read, so the import finishes on its own; they can also
-  be chosen during or after it, with previews and the menu to tell them
-  apart.
-- `SELECTED_TITLES`: only the titles chosen **before** the read, each made
-  into its own MKV by MakeMKV, on a worker whose MakeMKV is registered.
-  There are no previews, the menu is there only when the worker drew it
-  (step 7), a title added later needs the disc again, and MakeMKV may offer several episodes only as one combined title:
-  then use `WHOLE_DISC`.
+Scryer decides from the titles chosen for the start; nobody is asked, and
+no `copyMode` is sent. `OpticalStartCheck.graphql` answers what it decided:
 
-Either way each title is then transcoded unless its transcode profile
-keeps it as it is.
+- `SELECTED_TITLES`: only the chosen titles, each made into its own MKV by
+  MakeMKV, on a worker whose MakeMKV is registered. The start scans the disc
+  for its titles first (step 6). A title MakeMKV does not deliver as its own
+  file can still be read alone, by the parts of the disc it plays. No new
+  previews are made once the read started, the stills taken before it stay
+  (step 7), the
+  menu is there only when the worker drew it (step 7), and a title added
+  later needs the disc again.
+- `WHOLE_DISC`: the whole disc, by either reader, when the chosen titles are
+  nearly all of the disc's title data, when their size is not known, or when
+  they cannot be read alone: a run of a title's chapters, a title in
+  `OpticalTitlesNotOffered.graphql`, or a worker without a registered
+  MakeMKV.
+  `OpticalCopyChoices.graphql` has `SELECTED_TITLES` in `available` when the
+  worker can read titles alone.
+
+Either way each title is then transcoded with the transcode profile its
+quality profile names, or kept as a remux, its streams copied unchanged,
+when the quality profile names none.
 
 A read of the whole disc leaves the disc's files in one of two places,
 which Scryer decides when the read starts (`discPlace` on
@@ -84,7 +96,7 @@ which Scryer decides when the read starts (`discPlace` on
   piece. This is so when the disc is a Blu-ray or UHD, its titles were
   chosen before the read, and the worker can do what the title's transcode
   profile asks. An encode follows that worker's schedule and the pause
-  switch. There are then no previews once the read has started; the menu
+  switch. No new previews are made then once the read has started; the menu
   still comes, as that worker draws it (step 7). The titles wait for that
   one worker whenever it is away.
 - `SCRYER`: the whole disc is sent to Scryer, and any worker can go on from
@@ -102,9 +114,10 @@ which Scryer decides when the read starts (`discPlace` on
    `sh "$G" "$S"/operations/OpticalWorkers.graphql > workers.json`.
    - `enabled: false`: nothing is read anywhere. `autoFallback`: when
      FreeMKV cannot read a disc, MakeMKV tries on a worker registered
-     for it. `ejectAfterRead`: the tray opens after a successful read.
-     `copyMode`: what a read copies unless its start says otherwise.
-     Changes go through `UpdateOpticalSettings.graphql` with all four
+     for it. Saving a MakeMKV registration key in Scryer switches it on, and
+     removing that key switches it off (step 2). `ejectAfterRead`: the tray
+     opens after a successful read.
+     Changes go through `UpdateOpticalSettings.graphql` with all three
      fields.
    - A worker's `enabled` is Scryer's own switch for it
      (`SetOpticalWorkerEnabled.graphql`). Its `reading` is what the worker
@@ -134,19 +147,37 @@ which Scryer decides when the read starts (`discPlace` on
    **MakeMKV registration key (optional).** `makemkvKeySet` in
    `OpticalSettings` says whether Scryer keeps one; the key itself is never
    returned. The operator enters or replaces it in the web UI: **Settings →
-   Transcoding → Optical discs → MakeMKV registration key**. Then re-read
+   Transcoding → Optical discs → MakeMKV registration key**. Saving one also
+   turns `autoFallback` on, so give the network note first; the operator can
+   turn it off again. Then re-read
    `OpticalWorkers.graphql`: a worker that took it shows `SCRYER`. Removing
-   it is `RemoveOpticalMakemkvKey.graphql`; workers holding it drop it.
+   it is `RemoveOpticalMakemkvKey.graphql`; workers holding it drop it, and
+   `autoFallback` turns off. Agree on both before removing it: a worker with a
+   registration of its own needs `autoFallback` turned on again
+   (`UpdateOpticalSettings.graphql`).
 
 3. **Pick the drive.** `OpticalDrives.graphql`. A drive is usable when
-   `state` is `READY`. Show worker name, label and formats.
+   `state` is `READY`. Show worker name, label and formats. `discKind` is
+   what the worker found on the disc: `DVD_VIDEO`, `BLURAY_VIDEO` and
+   `UHD_BLURAY_VIDEO` can be imported. `AUDIO_CD` and `OTHER` hold no video
+   Scryer imports: say so and leave them. `UNKNOWN` or null means the worker
+   did not say, and inspecting the disc tells. `finishedImportId` names the
+   import that already took this disc in: show that one, and inspect the disc
+   again only when the operator asks for it.
+   `OpticalDiscsWaiting.graphql` counts the drives with a film or series disc
+   nobody has imported; the web UI shows it beside **Optical discs**.
 
 4. **Inspect the disc.** `InspectOpticalDisc.graphql` with `driveId`
    returns the import id at once. Re-read `OpticalImport.graphql` every 15
    seconds or so until `readPhase` leaves `NAVIGATING`. `NAVIGATION_FAILED`
    carries `attentionCode`, with the worker's own words in `readDetail` and
    the `kind` and `file` of what failed in `readCause` where the worker gave
-   them.
+   them. A disc has one open import. When the inspection ends `CANCELLED`
+   with `sameDiscImportId`, this disc's import was already open: go on with
+   that id.
+   In the web UI, **Import** on the disc does this. While a drive holds a
+   disc it is listed on the **Activity** page, under **Activity**, **Optical
+   discs**, and at the top of **Settings → Transcoding → Optical discs**.
 
 5. **Know the disc's titles.**
    - `OpticalDiscTitles.graphql` pages the titles (50 a page, follow
@@ -271,22 +302,43 @@ which Scryer decides when the read starts (`discPlace` on
      A suggestion is only a suggestion: show it, and link nothing the
      operator has not accepted.
 
+   - What is picked before the start is kept with the import, in `draft` on
+     `OpticalImport.graphql`: the library title, the quality profile, the
+     titles with their episodes, and the splits. The web UI's dialog and you
+     share it, so read it first and go on from what is there. A null
+     `titleId` beside titles or splits means the key's user may not see the
+     library title picked: say so, and pick another only when the operator
+     asks for it.
+     `SetOpticalImportTarget.graphql`, `EditOpticalImportTitles.graphql` and
+     `SetOpticalImportPieces.graphql` change it; none of them starts
+     anything. Use them when the operator wants to stop midway or go on in
+     the web UI; a start that sends everything does not need them. Set the
+     library title before the episodes: an episode that is not one of its own
+     is refused with `OPTICAL_EPISODE_NOT_IN_TITLE`. In
+     `titles`, `origin` `SUGGESTED` was filled in by Scryer and not yet
+     confirmed by anybody, `CLEARED` was left out on purpose, and `REMOVED`
+     was taken off the import: a start leaves it out even when it is sent,
+     until it is `CHOSEN` again.
+
 6. **Choose, answer and start.** Agree on the titles as in step 8 before the
    start, and on these answers, so nothing waits for the operator unless
-   something goes wrong:
+   something goes wrong. They can be given with the start, or before it with
+   `AnswerOpticalImport.graphql`:
    - `acceptUnvouched`: rarely needed. After a whole DVD is read, its worker
      checks the bytes of every title, and a title that passes is used
      whichever reader read it. The answer is for what stays unconfirmed: a
-     title the checks cannot settle, and reads the worker does not check
-     (chosen titles, Blu-rays, an older worker) by a reader that cannot
-     confirm its files, as MakeMKV cannot. `true` uses those when nothing is
+     title the checks cannot settle, and whole-disc reads the worker does not
+     check (Blu-rays, an older worker) by a reader that cannot confirm its
+     files, as MakeMKV cannot. Do not ask when the start check's `copyMode`
+     is `SELECTED_TITLES`: a title MakeMKV wrote by itself is confirmed by
+     that. `true` uses those when nothing is
      known to be wrong. It never covers damage, titles still scrambled or cut
      short, or a file two attempts at the read got different bytes of.
      `answers.acceptUnvouchedDefault` in `OpticalImport.graphql` is what to
      propose: `true` when the drive's worker has MakeMKV with a registration,
      null once it was answered, and then leave the saved answer. It matters
-     only for a read that brings no findings of its own (chosen titles,
-     Blu-rays, an older worker): a whole DVD's titles are judged by their
+     only for a whole-disc read that brings no findings of its own (Blu-rays,
+     an older worker): a whole DVD's titles are judged by their
      check, whatever it says. Nothing is accepted by the default itself. Send `true` only on the operator's own
      yes; Scryer keeps who and when.
    - `existingFiles`: needed when a chosen episode or film has a file.
@@ -296,8 +348,13 @@ which Scryer decides when the read starts (`discPlace` on
    - The quality profile, when not the title's own.
 
    Run `OpticalStartCheck.graphql` with exactly what the start will send. It
-   changes nothing. `refusalCode` is why the start would be refused (null:
-   it would start). `titleIdsWithFiles` are chosen titles whose episode or
+   changes nothing. `copyMode` is what the read would copy, `readBytes` how
+   much it takes from the disc and `plannedWork` whether the titles are kept
+   as a `REMUX` or go through a `TRANSCODE`, with the transcode profile
+   `transcodeProfileName`; say so before the start.
+   `chosenTitlesBytes` is about what the files of a `REMUX` come to. The
+   size after a `TRANSCODE` is not known before it: give none.
+   `refusalCode` is why the start would be refused (null: it would start). `titleIdsWithFiles` are chosen titles whose episode or
    film has a file: ask about `existingFiles`. `titleIdsLosingDolbyVision`
    are titles whose Dolby Vision the profile would lose: agree on a profile
    that copies the video unchanged, or leave them out. `warnings` stop
@@ -306,44 +363,39 @@ which Scryer decides when the read starts (`discPlace` on
    mean the disc is read and its titles wait. Show it all, then start with
    the same variables and tell the operator the import can be left alone.
 
-   `OpticalCopyChoices.graphql` says what this disc's
-   read can copy (`available`) and what it copies unless told (`default`).
-   When `SELECTED_TITLES` is available, ask which the operator wants; always
-   send the answer as `copyMode`.
-
-   For `SELECTED_TITLES`, first give the network note and, on a yes,
-   `ScanOpticalTitles.graphql`: MakeMKV opens the disc, about a minute, 30
-   at most. Re-read `OpticalImport.graphql` until `titleScan` leaves
-   `SCANNING`; `FAILED` carries `titleScanCode` and can be tried again. Then
-   `OpticalTitlesNotOffered.graphql`, with `scanned` true, also lists the
-   titles MakeMKV cannot deliver alone, each with a `reason`; every other
-   listed title it can.
+   When `copyMode` is `SELECTED_TITLES`, MakeMKV has to list the disc's
+   titles before the read, and the start does that by itself: give the
+   network note before it. `startWaiting` is then `true` and `titleScan`
+   `SCANNING`, about a minute, 30 at most. The read is queued once the scan
+   ends, also when nobody watches and after Scryer restarted, so do not start
+   again. What stands in `draft` when the scan ends is what is read. When the
+   scan is `FAILED`, with `titleScanCode`, the whole disc is read. When the
+   start cannot go on after the scan, `startWaiting` is `false`, `readPhase`
+   is still `NONE` and `attentionCode` says why: `OPTICAL_START_FAILED` when
+   no other code names it. Settle that, then start again. The library title
+   and the quality profile cannot change while a start waits
+   (`OPTICAL_SELECTION_LOCKED`).
+   To know before the start which titles can be read alone,
+   `ScanOpticalTitles.graphql` scans without starting: re-read
+   `OpticalImport.graphql` until `titleScan` leaves `SCANNING`, then run
+   `OpticalStartCheck.graphql` again. `OpticalTitlesNotOffered.graphql`, with
+   `scanned` true, then lists the titles that cannot be read alone, each with
+   a `reason`.
 
    `StartOpticalImport.graphql` with the import, the library title, the
-   `titles` and the `answers`. Titles sent with the start are confirmed by
-   it, so skip step 8. For a whole disc `titles` may be left out; they are
-   then chosen in step 8, and the import waits for that. The title's own or
+   `titles` and the `answers`. It returns the import. Titles sent with the
+   start are confirmed by it, so skip step 8. Always send them: a first start
+   without `titles` takes those `CHOSEN` in `draft`, and with none there reads
+   the whole disc, whatever is wanted of it. The title's own or
    inherited quality profile is used unless `qualityProfileId` names
    another; a disc read again keeps the profile it was started with. A
    refused start starts nothing.
 
-   `OPTICAL_NO_TRANSCODE_POLICY`, as the start check's `refusalCode` or the
-   start's refusal, means the quality profile that would be used names no
-   transcode profile. Offer the operator both ways out:
-   - Another quality profile that has one, for this import only: send its id
-     as `qualityProfileId`.
-   - A transcode profile for this quality profile: the operator picks one
-     under "Transcode profile" in the quality profile's settings in the web
-     app (transcode profiles are made under Automation, Transcoding), or, on
-     their yes, `setQualityProfileTranscoding` with `qualityProfileId`,
-     `transcodeProfileId` and `original`. This applies to every title that
-     uses the quality profile. The operator also chooses whether the original
-     files stay or go (`original`).
-
-   Then run `OpticalStartCheck.graphql` again, and start. Titles held with
-   the same code after a start lost their transcode profile since: set it
-   again as above, then run `RetryOpticalTitles.graphql`. The import keeps
-   the quality profile it was started with.
+   Another quality profile for this import only goes in as
+   `qualityProfileId`: one that names no transcode profile keeps the titles
+   as a remux. `OPTICAL_PROFILE_NOT_FOUND`, on the start check, the start or a
+   held title, means the quality profile, or the transcode profile it names,
+   was deleted: agree on another and start with it.
 
    To force one reader for this
    read, `SelectOpticalReader.graphql` first (`null` returns to the default
@@ -416,7 +468,21 @@ which Scryer decides when the read starts (`discPlace` on
    `OPTICAL_ANOTHER_DISC_IN_DRIVE`, or `OPTICAL_DISC_UNREADABLE` when the
    disc put back could not be checked; take it out and put it back).
 
-7. **Previews and menus, to tell titles apart** (whole disc only). A title
+7. **Previews and menus, to tell titles apart.** Where the worker has a
+   registered MakeMKV and its library, stills of the disc's titles come soon
+   after the inspection, before any read. `OpticalEarlyPreviews.graphql`
+   lists them for each title, up to six, with where each lies in the title:
+   `atMs`, and the `chapter` that starts there. While `running` is true more
+   may come. `state` says how it ended (`COMPLETE`, `PARTIAL`, `FAILED`) and
+   `cause` why not all came: `SCRAMBLED` means the disc's copy protection
+   keeps them back until it is read, `NO_REGISTRATION` and `LIBRARY_MISSING`
+   that the worker has no registered MakeMKV or not its library,
+   `LIBRARY_NOT_LOADED` that its system would not load that library,
+   `NOT_SUPPORTED` that the worker is too old for it. `missing` gives a
+   `cause` for one still. None of this stops an import. They stay after the
+   read started.
+
+   Longer previews are made from the read. A title
    can be previewed once every file it plays has arrived in Scryer's copy,
    which may be before the read is `READY`:
    `OpticalPreviewAvailability.graphql` answers `AVAILABLE` or
@@ -425,12 +491,14 @@ which Scryer decides when the read starts (`discPlace` on
    read, and it is `NOT_READY` until then. Where the worker has a registered
    MakeMKV and its library, a disc's menu is fetched and drawn right after
    the inspection, before any read: `fetchingAhead` is true while that runs,
-   which takes minutes as a rule, and up to two and a half hours for a
+   which takes minutes as a rule (`status` can be `AVAILABLE` already), and up to two and a half hours for a
    protected menu in a slow drive. With `aheadFetchProgress` the worker
    reads a copy-protected menu from the disc (`READING_PROTECTED_MENU`) and
    has `readBytes` of the `totalBytes` it needs; it is null again once the
    menu is read and the worker draws it. `aheadFetch` says how the fetch ended
-   (`NO_REGISTRATION`, `LIBRARY_MISSING`, `WORKER_FFMPEG_UNSUPPORTED` when
+   (`NO_REGISTRATION`, `LIBRARY_MISSING`, `LIBRARY_NOT_LOADED` when the
+   library is there and the worker's system would not load it,
+   `WORKER_FFMPEG_UNSUPPORTED` when
    the worker's ffmpeg does no menu work, `SCRAMBLED` when the disc's copy
    protection kept the worker from reading the menu early, `STALLED` when
    the disc gave no more data for ten minutes, `NO_ROOM` when
@@ -449,14 +517,17 @@ which Scryer decides when the read starts (`discPlace` on
    `scrubStrip` of a title, or a `clip` from `startMs`.
    `OpticalPreviews.graphql` shows when each is `READY`.
    Pictures and clips are for the operator's eyes: point them to the
-   import in the web UI, at `/activity/optical?open=<import id>`, where the
-   disc dialog shows them until the choice is confirmed, and again after
+   import in the web UI, at `/activity/optical?open=<import id>`, where
+   **Preview** on a title shows its stills and what was made since, until the choice is confirmed, and again after
    **Change** or, for a film, when another title is picked. Previews are a
-   selection aid only; they change nothing. For a series, the dialog also
-   links episodes from the menu: the operator picks an episode, then
-   clicks through the menu to the button that plays it, and the dialog
-   moves on to the next unlinked episode. A play-all button links nothing.
-   The links are confirmed with the dialog's Confirm, the same as step 8.
+   selection aid only; they change nothing. For a series, a click on a menu
+   button that plays a title opens the episode picker for that title. A
+   play-all button opens none. Everything picked there is saved to the import's
+   `draft` at once and is there again when the dialog is opened later or on
+   another device. The dialog fills in the episodes Scryer
+   suggests by itself, marks them, and never replaces what was chosen there;
+   the operator starts the read with them, or confirms them with **Confirm
+   choice** once the disc is read, the same as step 8.
 
 8. **Choose and confirm.** Agree on the titles in plain terms, and send them
    with the start (step 6). When the read was started without them, or to
@@ -520,11 +591,10 @@ which Scryer decides when the read starts (`discPlace` on
    acceptable; `attentionCode` and `readersTried` tell of the read that
    failed. Trying
    such a title again holds it again; accepting releases it to be copied. After a read of `SELECTED_TITLES`
-   every title that arrived is held with `OPTICAL_READ_UNVOUCHED` unless
-   `acceptUnvouched` was answered, and accepted the same way. One that
+   every title that arrived goes on with nothing more asked. One that
    did not arrive is `HELD` with an `OPTICAL_TITLE_*` code: only another
-   read brings it (`StartOpticalImport.graphql` again, `copyMode`
-   `SELECTED_TITLES` without `titles` for those still missing).
+   read brings it (`StartOpticalImport.graphql` again without `titles`, for
+   those still missing).
    A title held with `OPTICAL_WORKER_COPY_GONE` or
    `OPTICAL_WORKER_COPY_DAMAGED` was to be made from a copy its worker no
    longer has whole: put the disc back and read it again
@@ -535,6 +605,9 @@ which Scryer decides when the read starts (`discPlace` on
     ends, the import closes `CANCELLED` and Scryer's copy of the disc is
     removed.
     `EjectOpticalDisc.graphql` opens the tray.
+    In the web UI an open import is a row under **Activity**, **Optical
+    discs**, with **Continue import**, **Cancel import**, which asks first,
+    and **Eject**.
 
 ## Codes
 
@@ -578,13 +651,16 @@ which Scryer decides when the read starts (`discPlace` on
   `OPTICAL_WORKER_DISCONNECTED`, `OPTICAL_WORKER_BUSY` (the worker held
   another job; start again), `OPTICAL_WORKER_SCRATCH_INSUFFICIENT` and
   `OPTICAL_SCRATCH_INSUFFICIENT` (not enough space on the worker or on
-  Scryer), `OPTICAL_NO_TRANSCODE_POLICY` (the title's quality profile has no
-  transcode policy, so nothing is copied; see step 6).
+  Scryer), `OPTICAL_PROFILE_NOT_FOUND` (the quality profile, or the
+  transcode profile it names, no longer exists; see step 6).
 - Reading chosen titles: `OPTICAL_TITLES_MODE_UNAVAILABLE` (the drive's
-  worker has no MakeMKV that can do it), `OPTICAL_TITLE_SCAN_REQUIRED` (scan
-  first), `OPTICAL_TITLE_SCAN_TIMED_OUT` (scan again),
-  `OPTICAL_TITLE_NOT_OFFERED` (`titleIds` names chosen titles MakeMKV cannot
-  deliver). Per title, MakeMKV cannot deliver it alone:
+  worker has no MakeMKV that can do it; a start reads the whole disc),
+  `OPTICAL_START_FAILED` (a start that waited for the disc's titles to be
+  scanned could not go on; start again),
+  `OPTICAL_TITLE_SCAN_TIMED_OUT` (scan again, or start and the whole disc is
+  read),
+  `OPTICAL_TITLE_NOT_OFFERED` (`titleIds` names chosen titles that cannot be
+  read alone). Per title, it cannot be read alone:
   `OPTICAL_TITLE_NOT_LISTED`, `OPTICAL_TITLE_CLIP_NOT_OFFERED` (only as part
   of a longer title), `OPTICAL_TITLE_PART_OF_CLIP`,
   `OPTICAL_TITLE_LISTED_MORE_THAN_ONCE`, `OPTICAL_TITLE_CLIPS_DIFFER`,
@@ -593,7 +669,19 @@ which Scryer decides when the read starts (`discPlace` on
   read did not deliver it: `OPTICAL_TITLE_READ_ERROR` (clean the disc),
   `OPTICAL_TITLE_HASH_MISMATCH`, `OPTICAL_TITLE_TOO_LARGE`,
   `OPTICAL_TITLE_READ_FAILED`, `OPTICAL_TITLE_READ_SKIPPED`,
-  `OPTICAL_TITLE_NOT_READ`.
+  `OPTICAL_TITLE_NOT_READ`, `OPTICAL_TITLE_READ_STOPPED`,
+  `OPTICAL_TITLE_READ_TIMED_OUT` (clean the disc), `OPTICAL_TITLE_SYNC_LOST`,
+  `OPTICAL_TITLE_LIBRARY_ENDED`, `OPTICAL_TITLE_HELPER_FAILED`,
+  `OPTICAL_TITLE_DISC_NOT_OPENED`: read again.
+  `OPTICAL_TITLE_NOT_DECRYPTED` (part of the title is still scrambled) and
+  `OPTICAL_TITLE_NOT_ON_DISC` (the disc does not have a part the title
+  plays): read the whole disc instead. `OPTICAL_TITLE_DISC_CHANGED` (put the
+  right disc back), `OPTICAL_TITLE_LIBRARY_MISSING` and
+  `OPTICAL_TITLE_NO_REGISTRATION` (see the worker's MakeMKV, step 2),
+  `OPTICAL_TITLE_LIBRARY_NOT_LOADED` (the worker's system would not load
+  MakeMKV's library; the operator checks the MakeMKV installation there),
+  `OPTICAL_TITLE_NO_ROOM` and `OPTICAL_TITLE_NOT_WRITTEN` (the worker's
+  scratch folder is full or cannot be written).
 - Import: `OPTICAL_IMPORT_NOT_FOUND`, `OPTICAL_IMPORT_NOT_READY` (too early
   for this step, a preview's files have not arrived yet, or a read is
   already queued or running),
@@ -613,7 +701,8 @@ which Scryer decides when the read starts (`discPlace` on
   disc expired; read it again), `OPTICAL_CURSOR_INVALID`.
 - Selection: `OPTICAL_SELECTION_INVALID`, `OPTICAL_SELECTION_TOO_LARGE`,
   `OPTICAL_SELECTION_STALE`, `OPTICAL_SELECTION_LOCKED` (a chosen title
-  already runs or was placed), `OPTICAL_EPISODES_REQUIRED`,
+  already runs or was placed, a confirmed title would be removed, or the
+  library title would change once a start waits or the disc is read), `OPTICAL_EPISODES_REQUIRED`,
   `OPTICAL_EPISODE_CHOSEN_TWICE`, `OPTICAL_EPISODE_NOT_IN_TITLE`,
   `OPTICAL_EPISODE_SEASONS_MIXED`, `OPTICAL_TITLE_PLAY_ALL`,
   `OPTICAL_TITLE_DUPLICATE`, `OPTICAL_TITLE_UNSUPPORTED` (the disc reader
@@ -670,8 +759,9 @@ A code not listed here: report it with the step it came from through
 ## Stop and ask
 
 - Before every mutation.
-- Before choosing MakeMKV, scanning for its titles or turning on
-  `autoFallback` (give the network note first).
+- Before choosing MakeMKV, scanning for its titles, starting a read of
+  `SELECTED_TITLES`, or turning on `autoFallback`, also by a registration key
+  (give the network note first).
 - When the operator asks for keys, a registration, or help reading a disc
   their readers cannot read: Scryer uses only the readers the worker has,
   and the key files and registration key the operator entered. Do not go

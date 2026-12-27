@@ -53,6 +53,7 @@ export const OPTICAL_READ_CAUSE_KEYS: Readonly<
   READ_TITLE_TOO_LARGE: "optical.cause.titleTooLarge",
   READ_TITLE_UNNAMED: "optical.cause.titleNoFile",
   READ_TITLE_NO_FILE: "optical.cause.titleNoFile",
+  READ_RANGES_NOT_READ: "optical.cause.rangesNotRead",
   UNKNOWN: null,
 };
 

@@ -5096,7 +5096,6 @@ const fr: LocaleDictionary = {
     "Aucun disque n'est en cours de lecture ou d'importation.",
   "dashboard.discReadingMore":
     "D'autres importations figurent dans Disques optiques.",
-  "dashboard.discReadingWaiting": "En attente d'inspection",
   "dashboard.discReadingStart": "Démarrer l'importation",
   "dashboard.discReadingInsert": "Remettre le disque",
   "dashboard.lifecycleUpcoming": "Actions de cycle de vie à venir",
@@ -8632,6 +8631,7 @@ const fr: LocaleDictionary = {
     "Avertissement ignoré. L'entrée du client de téléchargement, le partage et les fichiers n'ont pas été modifiés. Retrouvez-le dans Avertissements ignorés pour reprendre le suivi.",
   "queue.importTrackingResumed":
     "Suivi de l'importation repris. Les vérifications d'importation habituelles s'appliquent toujours.",
+  "queue.importCancelRequested": "Annulation de l'importation demandée.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_STATE_NOT_ELIGIBLE":
     "Seule une importation bloquée peut être ignorée, et seule une importation ignorée peut être reprise. Actualisez la file d'attente et réessayez.",
   "error.reason.INTEGRATION_DOWNLOAD_NOT_GRABBED":
@@ -14533,6 +14533,7 @@ const fr: LocaleDictionary = {
   "episodeAssign.loadingEpisodes": "Chargement des épisodes…",
   "episodeAssign.loadFailed": "Impossible de charger les épisodes.",
   "episodeAssign.unchanged": "Le fichier est déjà attribué à cet épisode.",
+  "episodeAssign.suggested": "Suggéré",
   "episodeAssign.apply": "Attribuer et renommer",
   "episodeAssign.originalReleaseName": "Nom d’origine de la release",
   "episodeAssign.applying": "Attribution…",
@@ -16672,7 +16673,8 @@ const fr: LocaleDictionary = {
   "transcoding.settings.windowEndFor": "Fin de la plage {{number}}",
   "transcoding.detailsFor": "Détails de {{name}}",
   "transcoding.profile.audio": "Audio",
-  "transcoding.profile.audioCopied": "L’audio est copié sans modification.",
+  "transcoding.profile.audioCopied":
+    "Les pistes audio sont copiées à l'identique.",
   "transcoding.profile.deleteHelp":
     "Le profil de transcodage est supprimé. Cette action est irréversible.",
   "transcoding.profile.deleteTitle": "Supprimer {{name}} ?",
@@ -16683,7 +16685,7 @@ const fr: LocaleDictionary = {
   "transcoding.profile.new": "Nouveau profil",
   "transcoding.profile.saved": "Profil de transcodage enregistré.",
   "transcoding.profile.video": "Vidéo",
-  "transcoding.profile.videoCopied": "La vidéo est copiée sans modification.",
+  "transcoding.profile.videoCopied": "La vidéo est copiée à l'identique.",
   "transcoding.profile.title": "Profils de transcodage",
   "transcoding.profile.editTitle": "Modifier le profil de transcodage",
   "transcoding.profile.usedBy": "Utilisé par",
@@ -16793,7 +16795,8 @@ const fr: LocaleDictionary = {
   "transcoding.qualityProfile.help":
     "Convertit avec un profil de transcodage les fichiers obtenus par ce profil de qualité.",
   "transcoding.qualityProfile.noProfiles":
-    "Aucun profil de transcodage pour l’instant. Créez-en un dans Automatisation, Transcodage.",
+    "Aucun profil de transcodage pour l’instant.",
+  "transcoding.qualityProfile.createProfile": "Créer un profil de transcodage",
   "transcoding.qualityProfile.noTranscode": "Ne pas transcoder",
   "transcoding.qualityProfile.original": "Fichier d’origine",
   "transcoding.original.placeholder": "Choisir conserver ou supprimer",
@@ -18332,8 +18335,7 @@ const fr: LocaleDictionary = {
   "optical.refusal.previewTicketExpired":
     "L'accès à cet extrait a expiré. Ouvrez-le à nouveau.",
   "optical.drive.import": "Importer",
-  "optical.drive.viewImport": "Voir l'importation",
-  "optical.drive.viewTitleImport": "Voir l'importation de ce titre",
+  "optical.drive.continueImport": "Continuer l'importation",
   "optical.drive.eject": "Éjecter",
   "optical.ejected": "Le tiroir du lecteur a été ouvert.",
   "optical.importCancelled": "L'importation du disque a été annulée.",
@@ -18359,6 +18361,8 @@ const fr: LocaleDictionary = {
     "Le menu s'affiche après la copie. Il peut arriver avant la copie si MakeMKV est enregistré sur le worker.",
   "optical.menu.aheadLibraryMissing":
     "Le menu s'affiche après la copie : la bibliothèque de MakeMKV n'est pas installée sur le worker.",
+  "optical.menu.aheadLibraryNotLoaded":
+    "Le menu s'affiche après la copie : la bibliothèque de MakeMKV est présente sur le worker, mais son système ne l'a pas chargée.",
   "optical.menu.aheadNoRoom":
     "Le menu s'affiche après la copie : le worker n'a pas assez d'espace libre pour les fichiers du menu.",
   "optical.menu.aheadCopyProtected":
@@ -18387,8 +18391,7 @@ const fr: LocaleDictionary = {
   "optical.menu.buttonLabel": "Bouton {{number}} : {{action}}",
   "optical.menu.opensPage": "Ouvre la page de menu {{number}}",
   "optical.menu.heading": "Menu du disque",
-  "optical.menu.hint":
-    "Choisissez un bouton pour sélectionner le titre qu’il lit. Les boutons qui ne sélectionnent rien sont affichés, mais ne font rien.",
+  "optical.menu.enlarge": "Agrandir",
   "optical.menu.selectsTitle": "Sélectionne {{title}}",
   "optical.menu.selectsTitleChapter":
     "Sélectionne {{title}} à partir du chapitre {{chapter}}",
@@ -18419,11 +18422,64 @@ const fr: LocaleDictionary = {
     "On ne sait pas ce qu’il lit : ses commandes sont trop longues à suivre",
   "optical.menu.dependsOn.unknown":
     "Ce qu’il lit n’est déterminé que pendant la lecture du disque",
+  "activity.opticalWaiting": "Disques en attente d'importation : {{count}}",
+  "optical.discKind.audioCd": "CD audio",
+  "optical.drive.notVideo": "Ce n'est pas un disque vidéo",
+  "optical.drive.imported": "Importé",
+  "optical.status.starting": "Recherche des titres",
+  "optical.start.planTranscodeWith": "transcodé avec {{profile}}",
+  "optical.refusal.startFailed":
+    "L'importation n'a pas pu démarrer. Relancez-la.",
+  "optical.refusal.titleNotDecrypted":
+    "Une partie de ce titre est restée chiffrée. Relisez-le.",
+  "optical.refusal.titleSyncLost":
+    "MakeMKV a renvoyé pour ce titre des données qui ne sont pas de la vidéo. Relisez-le.",
+  "optical.refusal.titleLibraryEnded":
+    "MakeMKV s'est arrêté pendant la lecture de ce titre. Relisez-le.",
+  "optical.refusal.titleLibraryMissing":
+    "La bibliothèque de MakeMKV n'est pas installée sur le worker.",
+  "optical.refusal.titleLibraryNotLoaded":
+    "La bibliothèque de MakeMKV est présente sur le worker, mais son système ne l'a pas chargée.",
+  "optical.refusal.titleDiscNotOpened": "MakeMKV n'a pas pu ouvrir le disque.",
+  "optical.refusal.titleNoRegistration":
+    "MakeMKV n'est pas enregistré sur le worker.",
+  "optical.refusal.titleNotOnDisc":
+    "Le disque ne contient pas toute la vidéo de ce titre.",
+  "optical.refusal.titleReadStopped": "La lecture de ce titre a été arrêtée.",
+  "optical.refusal.titleReadTimedOut":
+    "La lecture de ce titre a pris trop de temps.",
+  "optical.refusal.titleNoRoom":
+    "Le worker n'a pas assez d'espace libre pour ce titre.",
+  "optical.refusal.titleNotWritten":
+    "Le worker n'a pas pu enregistrer ce titre.",
+  "optical.refusal.titleHelperFailed":
+    "La lecture de ce titre a échoué sur le worker.",
+  "optical.cause.rangesNotRead":
+    "La vidéo des titres choisis n'a pas été lue en entier.",
+  "optical.preview.none": "Pas encore d'aperçu.",
+  "optical.earlyPreview.scrambled":
+    "Les aperçus de ce disque arrivent pendant sa lecture.",
+  "optical.earlyPreview.stopped": "La création des aperçus a été arrêtée.",
+  "optical.earlyPreview.notSupported":
+    "Ce worker ne peut pas créer d'aperçus avant la lecture.",
+  "optical.earlyPreview.noTitles": "Le disque n'a aucun titre à prévisualiser.",
+  "optical.earlyPreview.titleLimit":
+    "Le disque a trop de titres pour tous les prévisualiser.",
+  "optical.earlyPreview.noPicture":
+    "Aucune image n'a pu être tirée de ce titre.",
+  "optical.earlyPreview.clipUnreadable":
+    "La vidéo de ce titre n'a pas pu être lue pour un aperçu.",
+  "optical.earlyPreview.decryptFailed":
+    "La vidéo du disque n'a pas pu être déchiffrée pour les aperçus.",
+  "optical.earlyPreview.noRoom":
+    "Le worker n'a pas assez d'espace libre pour les aperçus.",
+  "optical.earlyPreview.timedOut":
+    "La création des aperçus a pris trop de temps.",
+  "optical.earlyPreview.uploadFailed":
+    "Les aperçus ne sont pas parvenus à Scryer.",
   "optical.preview.showFrames": "Afficher les images des chapitres",
   "optical.preview.show": "Aperçu",
   "optical.preview.hide": "Masquer l’aperçu",
-  "optical.preview.notReadYet":
-    "Les aperçus sont disponibles une fois le disque lu.",
   "optical.preview.titleNotCopiedYet":
     "Aperçu disponible une fois ce titre copié depuis le disque.",
   "optical.preview.readFailed":
@@ -18472,17 +18528,10 @@ const fr: LocaleDictionary = {
     "Reprise de la lecture précédente : {{received}} sur {{total}} déjà reçus",
   "optical.action.view": "Afficher",
   "optical.action.review": "Vérifier",
-  "optical.action.tryMakemkv": "Essayer MakeMKV",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV contacte son éditeur par le réseau lorsqu'il s'exécute, et Scryer ne peut pas le désactiver.",
-  "optical.copy.heading": "Ce qu'il faut copier d'un disque",
-  "optical.copy.settingHelp":
-    "Utilisé sauf si une importation en décide autrement. Un disque qui ne peut pas être lu titre par titre est copié en entier.",
-  "optical.copy.wholeDisc": "Le disque entier",
-  "optical.copy.wholeDiscHelp":
-    "Copie tout le contenu du disque. Vous pouvez choisir ses titres pendant la lecture, et plus tard sans le disque.",
   "optical.place.worker":
     "Le disque reste sur le worker qui le lit. Celui-ci crée les titres et n'envoie qu'eux à Scryer.",
   "optical.place.profileEncodes":
@@ -18497,22 +18546,6 @@ const fr: LocaleDictionary = {
     "Le disque entier est envoyé à Scryer, car le worker ne peut pas copier ses titres.",
   "optical.place.alreadyStarted":
     "Le disque entier est envoyé à Scryer, car une lecture précédente en a déjà envoyé une partie.",
-  "optical.copy.selectedTitles":
-    "Seulement les titres que je choisis (MakeMKV)",
-  "optical.copy.selectedTitlesHelp":
-    "Vous choisissez les titres avant la lecture. Le menu du disque, les images et les extraits nécessitent le disque entier, et ajouter un titre plus tard nécessite de nouveau le disque.",
-  "optical.copy.chosenBanner":
-    "Seuls les titres que vous avez choisis sont lus. Ajouter un autre titre plus tard nécessite de nouveau le disque.",
-  "optical.copy.scan": "Lister les titres",
-  "optical.copy.scanIntro":
-    "MakeMKV liste d'abord les titres qu'il peut lire sur ce disque. Il ouvre pour cela le disque, ce qui prend environ une minute.",
-  "optical.copy.scanning": "MakeMKV liste les titres du disque…",
-  "optical.copy.scanFailed": "Impossible de lister les titres : {{reason}}",
-  "optical.copy.notOffered": "Titres qui ne peuvent pas être lus séparément",
-  "optical.copy.notOfferedHelp":
-    "Copiez le disque entier pour les importer, par exemple des épisodes que MakeMKV ne propose que comme un seul long titre.",
-  "optical.copy.noneOffered":
-    "Aucun titre de ce disque ne peut être lu séparément. Choisissez le disque entier pour les importer.",
   "optical.withheld.title": "Titres que Scryer ne peut pas importer",
   "optical.withheld.help":
     "Ces titres sont assez longs pour être un épisode ; un épisode de ce disque peut donc se trouver parmi eux.",
@@ -18525,10 +18558,9 @@ const fr: LocaleDictionary = {
   "optical.import.noTitle": "Aucun titre choisi",
   "optical.import.copyKeptUntil": "Copie conservée jusqu'au {{date}}",
   "optical.film.target": "Importation vers",
+  "optical.film.targetHidden":
+    "Le titre choisi pour ce disque ne vous est pas visible.",
   "optical.film.qualityProfile": "Profil de qualité : {{profile}}",
-  "optical.film.readBanner":
-    "Vous pouvez choisir le titre pendant la lecture du disque. L'importation commence une fois la lecture terminée et votre choix confirmé.",
-  "optical.film.readDone": "Le disque a été lu.",
   "optical.film.chooseTitle":
     "Choisissez quel titre de ce disque est le film. Seul ce titre est importé.",
   "optical.mapping.discTitle": "Titre du disque",
@@ -18549,7 +18581,6 @@ const fr: LocaleDictionary = {
   "optical.split.lastChapter": "Dernier chapitre utilisé",
   "optical.split.useWhole": "Utiliser le titre entier",
   "optical.split.followMenu": "Diviser comme le menu du disque",
-  "optical.split.listing": "Mise à jour des titres…",
   "optical.split.unused": "Chapitres non utilisés : {{chapters}}",
   "optical.split.parentNotOffered":
     "Divisé par chapitres. Attribuez les épisodes aux parties ci-dessous.",
@@ -18570,7 +18601,7 @@ const fr: LocaleDictionary = {
   "optical.mapping.partOf": "Élément {{number}} de {{title}}",
   "optical.mapping.playsParts": "Lit ses {{count}} éléments à la suite",
   "optical.mapping.playAllNotOffered":
-    "Tout lire : ce titre lit d'autres titres du disque l'un après l'autre et n'est pas importé. Attribuez les épisodes à ces titres.",
+    "Tout lire : ce titre lit d'autres titres du disque l'un après l'autre et n'est pas importé.",
   "optical.mapping.possiblePlayAll":
     "Lit deux des titres de la liste l'un après l'autre. Associez soit ce titre, soit ces deux-là.",
   "optical.mapping.menuButton": "Bouton du menu pour {{title}}",
@@ -18646,8 +18677,8 @@ const fr: LocaleDictionary = {
     "Aucun titre ne s'est terminé sans son fichier ; il n'y a donc rien à réessayer.",
   "optical.refusal.readNotAcceptable":
     "Aucun titre choisi n'attend un fichier que la lecture n'a pas pu lire en entier : il n'y a aucune lecture à accepter.",
-  "optical.refusal.noTranscodePolicy":
-    "Le profil de qualité du titre n'a pas de politique de transcodage ; aucun titre du disque ne peut donc être copié.",
+  "optical.refusal.profileNotFound":
+    "Le profil de qualité, ou le profil de transcodage qu'il utilise, n'existe plus. Choisissez un autre profil de qualité.",
   "optical.workers.title": "Lecture de disques",
   "optical.workers.help":
     "Si Scryer lit des disques sur chaque worker, et les lecteurs dont dispose chaque worker.",
@@ -18683,17 +18714,17 @@ const fr: LocaleDictionary = {
   "optical.refusal.readerDriveUnresolved":
     "MakeMKV n'a pas pu déterminer quel lecteur contient ce disque, donc rien n'a été lu. Relisez-le ou choisissez un autre logiciel de lecture ci-dessous.",
   "optical.refusal.titleNotMapped":
-    "MakeMKV ne propose pas ce titre séparément. Copiez le disque entier pour l'importer.",
+    "MakeMKV ne propose pas ce titre séparément.",
   "optical.refusal.titleTooLarge":
     "Ce titre est plus volumineux que l'espace qui lui était réservé, il n'a donc pas été envoyé. Relisez-le.",
   "optical.refusal.titlesModeUnavailable":
-    "Le MakeMKV du worker ne peut pas lire des titres isolés. Copiez plutôt le disque entier.",
+    "Le MakeMKV du worker ne peut pas lire des titres isolés. Scryer lit le disque entier à la place.",
   "optical.refusal.titleScanRequired":
     "Listez d'abord les titres du disque avec MakeMKV.",
   "optical.refusal.titleScanTimedOut":
-    "MakeMKV a mis trop de temps à lister les titres du disque. Réessayez ou copiez le disque entier.",
+    "MakeMKV a mis trop de temps à lister les titres du disque. Scryer lit le disque entier à la place.",
   "optical.refusal.titleNotOffered":
-    "Un titre choisi ne peut pas être lu séparément. Choisissez-en d'autres ou copiez le disque entier.",
+    "Un titre choisi ne peut pas être lu séparément. Choisissez-en d'autres.",
   "optical.refusal.titleNotListed": "MakeMKV ne liste pas ce titre.",
   "optical.refusal.titleClipNotOffered":
     "MakeMKV ne propose cela que dans un titre plus long.",
@@ -18720,7 +18751,7 @@ const fr: LocaleDictionary = {
   "optical.refusal.titleHashMismatch":
     "Ce titre n'est pas arrivé tel que le worker l'a lu. Relisez-le.",
   "optical.refusal.titleReadFailed":
-    "MakeMKV n'a pas pu créer de fichier à partir de ce titre. Relisez-le ou copiez le disque entier.",
+    "MakeMKV n'a pas pu créer de fichier à partir de ce titre. Relisez-le.",
   "optical.refusal.titleNotRead":
     "Ce titre n'a pas été lu. Remettez le disque et relisez-le.",
   "optical.refusal.workerCopyGone":
@@ -18853,15 +18884,9 @@ const fr: LocaleDictionary = {
   "optical.disc.ejected": "Le disque a été éjecté et peut être retiré.",
   "optical.disc.ejectFailed":
     "Le disque n'a pas été éjecté : {{reason}} Il peut être retiré à la main.",
-  "optical.mapping.intro":
-    "Attribuez à chaque titre du disque à importer ses épisodes. Les titres sans épisode ne sont pas importés.",
-  "optical.mapping.season": "Saison",
-  "optical.mapping.allSeasons": "Toutes les saisons",
   "optical.import.cancelDescription":
-    "La lecture s'arrête et la copie lue jusqu'ici depuis le disque est supprimée. Les titres déjà placés dans votre bibliothèque restent où ils sont.",
+    "L'importation et tout ce qui a été lu du disque pour elle sont abandonnés. Les titres déjà placés dans la bibliothèque restent où ils sont.",
   "optical.import.keepImport": "Garder l'importation",
-  "optical.mapping.confirmed":
-    "Ces épisodes sont confirmés pour les titres du disque.",
   "optical.refusal.readUnvouched":
     "Le logiciel de lecture a terminé sans signaler de problème, mais ne peut pas confirmer qu'il a lu ce titre en entier.",
   "optical.refusal.existingFilesUnanswered":
@@ -18895,18 +18920,14 @@ const fr: LocaleDictionary = {
     "{{size}} en erreur, d’abord dans {{file}} au secteur {{sector}}.",
   "optical.import.unvouchedHeld":
     "Le logiciel de lecture n'a signalé aucun problème, mais ne peut pas confirmer qu'il a lu ce titre en entier : {{files}}. Utilisez cette lecture telle quelle, ou relisez le disque.",
-  "optical.film.inspectingNoTitle":
-    "Choisissez le titre de la bibliothèque auquel appartient ce disque. Choisissez ensuite ce qu'il faut en importer.",
-  "optical.start.intro":
-    "Choisissez quoi importer, répondez aux questions ci-dessous, puis démarrez. Ensuite, Scryer ne vous sollicite que si quelque chose se passe mal.",
-  "optical.start.underWay":
-    "Vos choix sont enregistrés. Une fois le disque lu, ses titres sont encodés et importés d'eux-mêmes.",
   "optical.start.series": "Lire le disque et importer les titres ({{count}})",
-  "optical.start.chosenTitles":
-    "Lire seulement ces titres et importer ({{count}})",
   "optical.start.film": "Lire le disque et importer le film",
-  "optical.start.readOnly":
-    "Lire le disque maintenant, choisir les titres plus tard",
+  "optical.start.planTitles": "Lit seulement les titres choisis ({{count}})",
+  "optical.start.planDisc": "Lit le disque entier",
+  "optical.start.planSize": "environ {{size}}",
+  "optical.start.planRemux": "conservé en remux",
+  "optical.start.planRemuxSize": "conservé en remux d'environ {{size}}",
+  "optical.start.planTranscode": "transcodé",
   "optical.start.cannot":
     "Cette importation ne peut pas encore démarrer. {{reason}}",
   "optical.start.profileNotEncodable":
@@ -18942,72 +18963,29 @@ const fr: LocaleDictionary = {
     "Si le logiciel de lecture ne signale aucun problème, sa lecture est utilisée. Accepté par {{name}}, {{time}}.",
   "optical.answers.existingReplaced": "Les fichiers existants sont remplacés.",
   "optical.answers.existingKept": "Les fichiers existants sont conservés.",
+  "optical.answers.nothingAsked":
+    "Cette importation n'a demandé aucune réponse.",
   "optical.answers.save": "Enregistrer les réponses",
   "optical.mapping.change": "Modifier",
+  "optical.mapping.details": "Détails de {{title}}",
+  "optical.mapping.remove": "Retirer {{title}}",
+  "optical.mapping.removed": "Retirés",
+  "optical.mapping.restore": "Remettre {{title}}",
   "optical.mapping.notImported": "Non importé",
-  "optical.assign.episode": "Épisode à lier",
-  "optical.assign.choose": "Choisir un épisode",
-  "optical.assign.allLinked": "Tous les épisodes sont liés",
-  "optical.assign.instructions":
-    "Choisissez un épisode, puis parcourez le menu jusqu'au bouton qui le lit. Chaque clic le lie et passe à l'épisode suivant non lié.",
-  "optical.assign.onTitle": "· sur {{title}}",
-  "optical.assign.unlink": "Délier",
-  "optical.assign.undo": "Annuler",
-  "optical.assign.linked": "{{episode}} est lié à {{title}}.",
-  "optical.assign.added":
-    "{{title}} contient maintenant {{others}} et {{episode}} ensemble, en un seul fichier.",
-  "optical.assign.moved":
-    "{{episode}} a été déplacé de {{from}} vers {{title}}.",
-  "optical.assign.already": "{{title}} contient déjà {{episode}}.",
-  "optical.assign.otherSeason":
-    "{{title}} contient des épisodes d'une autre saison, et un titre est un fichier dans un dossier de saison. Rien n'a été lié.",
   "optical.assign.playAll":
     "Ce bouton lit tous les épisodes à la suite, il ne peut donc pas être lié à un seul épisode. Cliquez sur le bouton de l'épisode lui-même.",
-  "optical.assign.listing": "Ajout de {{title}} à la liste avant de le lier…",
+  "optical.assign.listing": "Ajout de {{title}} à la liste…",
   "optical.assign.notImportable":
     "{{title}} ne peut pas être importé, rien n'a donc été lié.",
-  "optical.assign.unlinked": "{{episode}} n'est plus lié.",
-  "optical.assign.undone": "Annulé : {{episode}} est revenu à sa place.",
   "optical.assign.buttonHolds": "{{action}} ; contient {{episodes}}",
-  "optical.suggestions.badge": "{{tag}} ?",
-  "optical.suggestions.buttonSuggests": "{{action}} ; suggestion : {{episode}}",
-  "optical.suggestions.suggested": "Suggestion : {{episode}}",
-  "optical.suggestions.accept": "Accepter",
-  "optical.suggestions.acceptLabel":
-    "Associer {{episode}} à {{title}}, comme suggéré",
-  "optical.suggestions.loading":
-    "Interrogation de TheDiscDB sur les épisodes du disque…",
-  "optical.suggestions.noRecord": "TheDiscDB n’a aucun épisode pour ce disque.",
   "optical.suggestions.otherTitle":
     "TheDiscDB connaît ce disque, mais pas pour cette série : rien n’est suggéré.",
-  "optical.suggestions.noComparableId":
-    "Les suggestions de TheDiscDB ne sont pas disponibles : cette série n’a aucun identifiant TMDB ni IMDb dans Scryer.",
-  "optical.suggestions.unavailable":
-    "TheDiscDB est injoignable. La question sera posée à nouveau à la prochaine ouverture de cette importation.",
-  "optical.suggestions.available":
-    "TheDiscDB suggère des épisodes pour les titres de ce disque. Rien n’est associé tant que vous n’acceptez pas une suggestion.",
-  "optical.suggestions.noMatch":
-    "TheDiscDB connaît ce disque, mais aucun de ses épisodes ne correspond à ceux de cette série.",
+  "optical.suggestions.filled": "Rempli par Scryer",
   "optical.suggestions.sourceTheDiscDb": "d’après TheDiscDB",
   "optical.suggestions.sourceMenuText": "d’après le menu du disque",
   "optical.suggestions.sourceMenuPageLink":
     "d’après une page du menu du disque",
   "optical.suggestions.sourceBoth": "d’après TheDiscDB et le menu du disque",
-  "optical.suggestions.menuAvailable":
-    "Le texte des boutons du menu du disque suggère des épisodes pour ses titres. Rien n’est associé tant que vous n’acceptez pas une suggestion.",
-  "optical.suggestions.menuNoMatch":
-    "Le texte des boutons du menu du disque ne correspond pas clairement aux titres des épisodes de cette série.",
-  "optical.suggestions.menuNoTitles":
-    "Le menu du disque a été lu, mais on ne sait pas quels titres ses boutons lisent, donc son texte ne suggère rien.",
-  "optical.suggestions.menuUnavailable":
-    "Le worker qui a dessiné le menu du disque ne peut pas lire le texte de ses boutons.",
-  "optical.suggestions.menuFailed":
-    "Le texte des boutons du menu du disque n’a pas pu être lu.",
-  "optical.suggestions.useAll": "Utiliser les suggestions",
-  "optical.suggestions.used":
-    "Les épisodes suggérés sont associés aux titres qui n’en avaient pas.",
-  "optical.suggestions.undone":
-    "Annulé : les associations suggérées sont retirées.",
   "networkShares.title": "Partages réseau",
   "networkShares.help": "Scryer se connecte lui-même à un partage sur un NAS ou un autre ordinateur.",
   "networkShares.empty": "Aucun partage réseau pour le moment.",

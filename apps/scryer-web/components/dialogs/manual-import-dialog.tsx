@@ -36,7 +36,6 @@ import {
 import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
-import type { Translate } from "@/components/root/types";
 import {
   graphQlErrorExtension,
   hasGraphQlErrorCode,
@@ -68,10 +67,10 @@ import {
   episodeTargetLabel,
   episodeTargetValue,
   groupEpisodesBySeason,
-  seasonGroupNumber,
   seriesMovieTargetLabel,
   seriesMovieTargetValue,
 } from "@/lib/utils/episode-target";
+import { manualImportTargetLabels } from "@/lib/utils/episode-target-labels";
 import {
   DISC_IMPORT_TARGET,
   MOVIE_IMPORT_TARGET,
@@ -228,24 +227,10 @@ const MOBILE_BAR_BUTTON_CLASS = "max-sm:grow max-sm:px-2 max-sm:text-xs";
 
 const UNASSIGNED = UNASSIGNED_IMPORT_TARGET;
 
-function manualImportTargetLabels(t: Translate): EpisodeTargetPickerLabels {
-  return {
-    unassigned: t("mediaInfo.discSkip"),
-    seriesMovies: t("monitorSelection.seriesMovies"),
-    seasonGroup: (groupKey) =>
-      t("episodeAssign.seasonGroup", { season: seasonGroupNumber(groupKey) }),
-    filterPlaceholder: t("episodeAssign.filterPlaceholder"),
-    filterLabel: t("queue.manualImportTargetFilterLabel"),
-    listLabel: t("queue.manualImportTargetListLabel"),
-    noMatches: t("queue.manualImportTargetNoMatches"),
-    selectPlaceholder: t("queue.manualImportTargetSelectPlaceholder"),
-  };
-}
-
 type ManualImportTargetSelectProps = {
   candidateId: string;
   value: string;
-  groupedEpisodes: ReadonlyMap<string, AvailableEpisode[]>;
+  groupedEpisodes: ReadonlyMap<number, AvailableEpisode[]>;
   seriesMovies: readonly AvailableSeriesMovie[];
   targetLabels: ReadonlyMap<string, string>;
   labels: EpisodeTargetPickerLabels;

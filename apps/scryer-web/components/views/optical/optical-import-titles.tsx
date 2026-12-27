@@ -1,6 +1,5 @@
 import type { ComponentProps } from "react";
 import { Check, RotateCcw } from "lucide-react";
-import { LoadingMark } from "@/components/common/loading-mark";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -113,11 +112,7 @@ export function OpticalImportTitles({
               disabled={busy}
               onClick={() => onAccept(null)}
             >
-              {accepting === "" ? (
-                <LoadingMark className="h-3.5 w-3.5" />
-              ) : (
-                <Check aria-hidden="true" />
-              )}
+              <Check aria-hidden="true" />
               {t("optical.import.acceptReadAll")}
             </Button>
           ) : null}
@@ -130,11 +125,7 @@ export function OpticalImportTitles({
               disabled={busy}
               onClick={() => onRetry(null)}
             >
-              {retrying === "" ? (
-                <LoadingMark className="h-3.5 w-3.5" />
-              ) : (
-                <RotateCcw aria-hidden="true" />
-              )}
+              <RotateCcw aria-hidden="true" />
               {t("optical.import.retryAll")}
             </Button>
           ) : null}
@@ -205,7 +196,6 @@ export function OpticalImportTitles({
                   data-stage={stage}
                   tone={STAGE_TONE[stage]}
                 >
-                  {bar ? <LoadingMark className="h-3 w-3" /> : null}
                   {t(OPTICAL_TITLE_STAGE_KEYS[stage])}
                 </Badge>
                 {bar && bar.percent !== null ? (
@@ -225,11 +215,7 @@ export function OpticalImportTitles({
                     disabled={busy}
                     onClick={() => onAccept(title.discTitleId)}
                   >
-                    {accepting === title.discTitleId ? (
-                      <LoadingMark className="h-3.5 w-3.5" />
-                    ) : (
-                      <Check aria-hidden="true" />
-                    )}
+                    <Check aria-hidden="true" />
                     {t("optical.import.acceptRead")}
                   </Button>
                 ) : null}
@@ -242,11 +228,7 @@ export function OpticalImportTitles({
                     disabled={busy}
                     onClick={() => onRetry(title.discTitleId)}
                   >
-                    {retrying === title.discTitleId ? (
-                      <LoadingMark className="h-3.5 w-3.5" />
-                    ) : (
-                      <RotateCcw aria-hidden="true" />
-                    )}
+                    <RotateCcw aria-hidden="true" />
                     {t("optical.import.retry")}
                   </Button>
                 ) : null}

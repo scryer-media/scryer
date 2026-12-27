@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { useClient } from "urql";
 import {
   opticalStartCheckQuery,
-  type OpticalCopyMode,
   type OpticalImportAnswersInput,
   type OpticalSelectedTitleInput,
   type OpticalStartCheck,
@@ -16,7 +15,6 @@ export type OpticalStartArguments = {
   importId: string;
   titleId: string;
   qualityProfileId: string | null;
-  copyMode: OpticalCopyMode;
   /** Null while no titles are chosen that could be started with. */
   titles: readonly OpticalSelectedTitleInput[] | null;
   answers: OpticalImportAnswersInput;

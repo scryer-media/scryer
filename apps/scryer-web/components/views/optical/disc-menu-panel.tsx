@@ -5,9 +5,17 @@ import {
   ChevronRight,
   ChevronUp,
   Disc3,
+  Maximize2,
+  Minimize2,
 } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { LoadingMark } from "@/components/common/loading-mark";
+import {
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Translate } from "@/components/root/types";
@@ -28,6 +36,7 @@ import {
   type MenuPage,
   type MenuRect,
   type MenuRectPercent,
+  type MenuTagSide,
   choicePages,
   menuButtonChoice,
   menuButtonSelection,
@@ -43,6 +52,7 @@ import {
   menuPicture,
   menuRectPercent,
   menuRectRatio,
+  menuTagSide,
   menuWaitKey,
   protectedMenuRead,
 } from "@/lib/utils/optical-menu";
@@ -282,6 +292,8 @@ export function DiscMenuPageView({
   describe,
   active,
   playAllActs = false,
+  opensPicker = false,
+  enlarged = false,
   badge,
   onChoose,
 }: {
@@ -292,20 +304,34 @@ export function DiscMenuPageView({
   active: (button: MenuButton) => boolean;
   /** A play-all button can be chosen, so the form can explain it. */
   playAllActs?: boolean;
-  /** What the form has put on, or suggests for, a button's title. */
+  /** A button that plays a title opens a picker beside it. */
+  opensPicker?: boolean;
+  /** The page takes nearly the height of the window. */
+  enlarged?: boolean;
+  /** What the form has put on a button's title. */
   badge?: (button: MenuButton) => readonly MenuButtonBadge[] | null;
-  onChoose: (button: MenuButton) => void;
+  /** `element` is the clicked button, for what opens beside it. */
+  onChoose: (button: MenuButton, element: HTMLElement) => void;
 }) {
   const t = useTranslate();
+  const ratio = menuPageRatio(page);
+  const places = useMemo(
+    () => page.buttons.map((button) => menuRectPercent(button.rect, page)),
+    [page],
+  );
   return (
     <div
       id={idPrefix}
-      className="relative w-full overflow-hidden rounded-[12px] border border-[var(--scry-border2)] bg-black"
-      style={{ aspectRatio: menuPageRatio(page) }}
+      className="relative mx-auto w-full overflow-hidden rounded-[12px] border border-[var(--scry-border2)] bg-black"
+      // As wide as there is room for, while the whole page stays in view.
+      style={{
+        aspectRatio: ratio,
+        maxWidth: `calc(${enlarged ? 82 : 62}dvh * ${ratio.toFixed(4)})`,
+      }}
     >
       {page.still ? <MenuImage path={page.still.url} crop={null} /> : null}
       {page.buttons.map((button, index) => {
-        const place = menuRectPercent(button.rect, page);
+        const place = places[index];
         const choice = choices.get(button.number) ?? { kind: "NONE" };
         const acts =
           choice.kind === "TITLE" ||
@@ -333,8 +359,11 @@ export function DiscMenuPageView({
             aria-pressed={
               acts && choice.kind === "TITLE" ? isActive : undefined
             }
-            onClick={() => {
-              if (acts) onChoose(button);
+            aria-haspopup={
+              opensPicker && choice.kind === "TITLE" ? "dialog" : undefined
+            }
+            onClick={(event) => {
+              if (acts) onChoose(button, event.currentTarget);
             }}
             className={cn(
               // Square enough that a button a few pixels tall keeps its corners.
@@ -377,27 +406,45 @@ export function DiscMenuPageView({
               button={button}
               page={page}
             />
-            <MenuButtonTag
-              id={selectorId(idPrefix, "badge", index)}
-              tags={badge?.(button) ?? []}
-            />
           </button>
         );
       })}
+      {badge
+        ? page.buttons.map((button, index) => (
+            <MenuButtonTag
+              key={button.number}
+              id={selectorId(idPrefix, "badge", index)}
+              place={places[index]}
+              side={menuTagSide(places, index)}
+              tags={badge(button) ?? []}
+            />
+          ))
+        : null}
     </div>
   );
 }
 
+const TAG_SIDE_CLASSES: Record<MenuTagSide, string> = {
+  RIGHT: "left-full top-1/2 ml-1 -translate-y-1/2",
+  LEFT: "right-full top-1/2 mr-1 -translate-y-1/2",
+  BELOW: "left-1/2 top-full mt-0.5 -translate-x-1/2",
+  ABOVE: "bottom-full left-1/2 mb-0.5 -translate-x-1/2",
+  INSIDE: "bottom-0 right-0",
+};
+
 /**
- * What a button's title holds or is suggested, inside the button's own box:
- * the disc puts its buttons side by side, so nothing is drawn over a
- * neighbour. It shrinks with the button; the button's label says it whole.
+ * What a button's title holds, beside the button so that its words stay
+ * readable. It takes no clicks; the button's label says the same.
  */
 function MenuButtonTag({
   id,
+  place,
+  side,
   tags,
 }: {
   id: string;
+  place: MenuRectPercent;
+  side: MenuTagSide;
   tags: readonly MenuButtonBadge[];
 }) {
   const [first, ...others] = tags;
@@ -408,21 +455,25 @@ function MenuButtonTag({
     <span
       id={id}
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 flex items-end justify-end overflow-hidden [container-type:size]"
+      data-side={side}
+      className="pointer-events-none absolute"
+      style={{
+        left: `${place.left}%`,
+        top: `${place.top}%`,
+        width: `${place.width}%`,
+        height: `${place.height}%`,
+      }}
     >
       <Badge
-        tone={first.suggested ? "outline" : "accent"}
-        data-suggested={first.suggested || undefined}
+        tone={first.filled ? "outline" : "accent"}
+        data-filled={first.filled || undefined}
         className={cn(
-          "h-[min(100cqh,1.125rem)] max-w-full shrink rounded-xs bg-background px-0.5 py-0 leading-none tabular-nums",
-          first.suggested && "border-dashed",
+          "absolute rounded-sm bg-background px-1.5 py-0.5 text-xs leading-none whitespace-nowrap tabular-nums shadow-sm",
+          first.filled && "border-dashed",
+          TAG_SIDE_CLASSES[side],
         )}
-        // As large as the button's height and width leave room for.
-        style={{
-          fontSize: `min(11px, 78cqh, (100cqw - 6px) / ${(text.length * 0.72).toFixed(2)})`,
-        }}
       >
-        <span className="truncate">{text}</span>
+        {text}
       </Badge>
     </span>
   );
@@ -466,9 +517,9 @@ export function DiscMenuNotice({
     return (
       <div
         role="status"
-        className="flex items-center gap-2 text-sm text-muted-foreground"
+        className="flex items-start gap-2 text-sm text-muted-foreground"
       >
-        <LoadingMark className="h-4 w-4 shrink-0" />
+        <Disc3 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <div className="min-w-0 space-y-1">
           <p>{t(menuWaitKey(menu), protectedMenuRead(menu) ?? undefined)}</p>
           <OpticalReadCauseLine id={`${idPrefix}-fetch-cause`} cause={cause} />
@@ -491,8 +542,8 @@ export function DiscMenuNotice({
   );
 }
 
-/** A badge on a menu button: an episode its title holds or is suggested. */
-export type MenuButtonBadge = { text: string; suggested: boolean };
+/** A tag on a menu button: an episode its title holds, and who gave it. */
+export type MenuButtonBadge = { text: string; filled: boolean };
 
 /**
  * The disc's menu beside the import form, as an aid to choosing its titles.
@@ -510,8 +561,12 @@ export function DiscMenuPanel({
   idPrefix = "optical-disc-menu",
   reachesUnlisted = false,
   tags,
-  suggestedTags,
-  hint,
+  filled,
+  opensPicker = false,
+  enlarged = false,
+  onEnlargedChange,
+  initialNav = null,
+  onNavChange,
   status,
   onChoosePlayAll,
   onChooseTitle,
@@ -533,13 +588,16 @@ export function DiscMenuPanel({
    * leading to it and read out with their labels.
    */
   tags?: ReadonlyMap<string, readonly string[]>;
-  /**
-   * The tag of the episode suggested for each title that does not hold it
-   * yet, by title id: shown apart from `tags`, on the buttons leading to it.
-   */
-  suggestedTags?: ReadonlyMap<string, string>;
-  /** The line under the page, in place of the general hint. */
-  hint?: string;
+  /** The titles whose tags Scryer filled in: drawn apart from chosen ones. */
+  filled?: ReadonlySet<string>;
+  /** A button that plays a title opens a picker beside it. */
+  opensPicker?: boolean;
+  enlarged?: boolean;
+  /** With this, the page can be made larger and small again. */
+  onEnlargedChange?: (enlarged: boolean) => void;
+  /** The page the panel opens on, as `onNavChange` last told it. */
+  initialNav?: MenuNavState | null;
+  onNavChange?: (nav: MenuNavState) => void;
   /**
    * What the last click did. Under the page, like every line that comes and
    * goes, so the page's buttons stay where the operator is clicking.
@@ -550,7 +608,8 @@ export function DiscMenuPanel({
    * takes nothing; without it, the button is inert.
    */
   onChoosePlayAll?: (titleIds: readonly string[]) => void;
-  onChooseTitle: (titleId: string, chapter: number | null) => void;
+  /** `element` is the clicked button, for what opens beside it. */
+  onChooseTitle: (titleId: string, element: HTMLElement) => void;
 }) {
   const t = useTranslate();
   const available = menu?.status === "AVAILABLE" ? menu : null;
@@ -558,12 +617,18 @@ export function DiscMenuPanel({
     () => (available ? choicePages(available) : []),
     [available],
   );
-  const [nav, setNav] = useState<MenuNavState>(() =>
-    menuNavStart(available ?? { pages: [] }),
+  const [nav, setNav] = useState<MenuNavState>(
+    () => initialNav ?? menuNavStart(available ?? { pages: [] }),
   );
+  const tellNav = useRef(onNavChange);
+  useLayoutEffect(() => {
+    tellNav.current = onNavChange;
+  }, [onNavChange]);
+  useEffect(() => tellNav.current?.(nav), [nav]);
 
+  // Until the menu is here there is nothing to check the page against.
   useEffect(() => {
-    setNav((current) => menuNavReconcile(current, available ?? { pages: [] }));
+    if (available) setNav((current) => menuNavReconcile(current, available));
   }, [available]);
 
   const labels = useMemo(
@@ -605,10 +670,10 @@ export function DiscMenuPanel({
   const choiceOf = (button: MenuButton) =>
     choices.get(button.number) ?? { kind: "NONE" as const };
 
-  const choose = (button: MenuButton) => {
+  const choose = (button: MenuButton, element: HTMLElement) => {
     const choice = choiceOf(button);
     if (choice.kind === "TITLE") {
-      onChooseTitle(choice.titleId, choice.chapter);
+      onChooseTitle(choice.titleId, element);
     } else if (choice.kind === "PAGE") {
       setNav((current) => menuNavOpen(current, available, choice.page));
     } else if (choice.kind === "PLAY_ALL") {
@@ -619,31 +684,19 @@ export function DiscMenuPanel({
     const choice = choiceOf(button);
     return choice.kind === "TITLE" ? (tags?.get(choice.titleId) ?? null) : null;
   };
-  const suggestionOf = (button: MenuButton): string | null => {
+  const isFilled = (button: MenuButton): boolean => {
     const choice = choiceOf(button);
-    return choice.kind === "TITLE"
-      ? (suggestedTags?.get(choice.titleId) ?? null)
-      : null;
+    return choice.kind === "TITLE" && (filled?.has(choice.titleId) ?? false);
   };
-  const badgesOf = (button: MenuButton): readonly MenuButtonBadge[] => {
-    const suggestion = suggestionOf(button);
-    return [
-      ...(tagsOf(button) ?? []).map((text) => ({ text, suggested: false })),
-      ...(suggestion
-        ? [
-            {
-              text: t("optical.suggestions.badge", { tag: suggestion }),
-              suggested: true,
-            },
-          ]
-        : []),
-    ];
-  };
+  const badgesOf = (button: MenuButton): readonly MenuButtonBadge[] =>
+    (tagsOf(button) ?? []).map((text) => ({
+      text,
+      filled: isFilled(button),
+    }));
 
   return (
     <div id={idPrefix} className="space-y-2 text-sm">
-      {/* As tall with Back as without it. */}
-      <div className="flex h-6 items-center justify-between gap-2">
+      <div className="flex min-h-7 items-center justify-between gap-2">
         <span className="min-w-0 truncate text-xs text-muted-foreground">
           {t("optical.menu.page", {
             number: pageIndex + 1,
@@ -658,18 +711,37 @@ export function DiscMenuPanel({
             </>
           ) : null}
         </span>
-        {nav.history.length > 0 ? (
-          <Button
-            id={selectorId(idPrefix, "back")}
-            type="button"
-            variant="ghost"
-            size="xs"
-            onClick={() => setNav(menuNavBack)}
-          >
-            <ArrowLeft aria-hidden="true" />
-            {t("label.back")}
-          </Button>
-        ) : null}
+        <span className="flex shrink-0 items-center gap-2">
+          {nav.history.length > 0 ? (
+            <Button
+              id={selectorId(idPrefix, "back")}
+              type="button"
+              variant="outline"
+              size="xs"
+              onClick={() => setNav(menuNavBack)}
+            >
+              <ArrowLeft aria-hidden="true" />
+              {t("label.back")}
+            </Button>
+          ) : null}
+          {onEnlargedChange ? (
+            <Button
+              id={selectorId(idPrefix, "enlarge")}
+              type="button"
+              variant="outline"
+              size="xs"
+              aria-pressed={enlarged}
+              onClick={() => onEnlargedChange(!enlarged)}
+            >
+              {enlarged ? (
+                <Minimize2 aria-hidden="true" />
+              ) : (
+                <Maximize2 aria-hidden="true" />
+              )}
+              {t("optical.menu.enlarge")}
+            </Button>
+          ) : null}
+        </span>
       </div>
       <DiscMenuPageView
         page={page}
@@ -691,12 +763,8 @@ export function DiscMenuPanel({
                   episodes: held.join(", "),
                 })
               : action;
-          const suggestion = suggestionOf(button);
-          return suggestion
-            ? t("optical.suggestions.buttonSuggests", {
-                action: described,
-                episode: suggestion,
-              })
+          return isFilled(button)
+            ? `${described} · ${t("optical.suggestions.filled")}`
             : described;
         }}
         active={(button) => {
@@ -706,12 +774,11 @@ export function DiscMenuPanel({
           );
         }}
         playAllActs={onChoosePlayAll !== undefined}
-        badge={tags || suggestedTags ? badgesOf : undefined}
+        opensPicker={opensPicker}
+        enlarged={enlarged}
+        badge={tags ? badgesOf : undefined}
         onChoose={choose}
       />
-      <p className="text-xs text-muted-foreground">
-        {hint ?? t("optical.menu.hint")}
-      </p>
       {available.pagesOutcome?.state === "PARTIAL" ||
       available.pagesOutcome?.state === "UNKNOWN" ? (
         <p

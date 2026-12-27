@@ -4981,7 +4981,6 @@ const nl: LocaleDictionary = {
     "Schijven die worden gelezen en geïmporteerd, schijven die je nodig hebben en schijven die op inspectie wachten.",
   "dashboard.discReadingEmpty": "Er wordt geen schijf gelezen of geïmporteerd.",
   "dashboard.discReadingMore": "Meer imports staan onder Optische schijven.",
-  "dashboard.discReadingWaiting": "Wacht op inspectie",
   "dashboard.discReadingStart": "Import starten",
   "dashboard.discReadingInsert": "Plaats de schijf terug",
   "dashboard.lifecycleUpcoming": "Komende levenscyclusacties",
@@ -8434,6 +8433,7 @@ const nl: LocaleDictionary = {
     "Waarschuwing genegeerd. Het item in de downloadclient, het seeden en de bestanden zijn ongewijzigd gelaten. Je vindt het onder Genegeerde waarschuwingen om de bewaking te hervatten.",
   "queue.importTrackingResumed":
     "Importbewaking hervat. De normale importcontroles blijven gelden.",
+  "queue.importCancelRequested": "Annulering van de import aangevraagd.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_STATE_NOT_ELIGIBLE":
     "Alleen een geblokkeerde import kan worden genegeerd, en alleen een genegeerde import kan worden hervat. Vernieuw de wachtrij en probeer het opnieuw.",
   "error.reason.INTEGRATION_DOWNLOAD_NOT_GRABBED":
@@ -14249,6 +14249,7 @@ const nl: LocaleDictionary = {
   "episodeAssign.loadFailed": "Afleveringen konden niet worden geladen.",
   "episodeAssign.unchanged":
     "Het bestand is al aan deze aflevering toegewezen.",
+  "episodeAssign.suggested": "Voorgesteld",
   "episodeAssign.apply": "Toewijzen en hernoemen",
   "episodeAssign.originalReleaseName": "Oorspronkelijke releasenaam",
   "episodeAssign.applying": "Toewijzen…",
@@ -16393,7 +16394,7 @@ const nl: LocaleDictionary = {
   "transcoding.settings.windowEndFor": "Einde van tijdvak {{number}}",
   "transcoding.detailsFor": "Details van {{name}}",
   "transcoding.profile.audio": "Audio",
-  "transcoding.profile.audioCopied": "Audio wordt ongewijzigd gekopieerd.",
+  "transcoding.profile.audioCopied": "Audiosporen worden exact gekopieerd.",
   "transcoding.profile.deleteHelp":
     "Het transcodeerprofiel wordt verwijderd. Dit kan niet ongedaan worden gemaakt.",
   "transcoding.profile.deleteTitle": "{{name}} verwijderen?",
@@ -16404,7 +16405,7 @@ const nl: LocaleDictionary = {
   "transcoding.profile.new": "Nieuw profiel",
   "transcoding.profile.saved": "Transcodeerprofiel opgeslagen.",
   "transcoding.profile.video": "Video",
-  "transcoding.profile.videoCopied": "Video wordt ongewijzigd gekopieerd.",
+  "transcoding.profile.videoCopied": "De video wordt exact gekopieerd.",
   "transcoding.profile.title": "Transcodeerprofielen",
   "transcoding.profile.editTitle": "Transcodeerprofiel bewerken",
   "transcoding.profile.usedBy": "Gebruikt door",
@@ -16512,8 +16513,8 @@ const nl: LocaleDictionary = {
     "Het bestand is gewijzigd terwijl de machine het las.",
   "transcoding.qualityProfile.help":
     "Zet de bestanden die dit kwaliteitsprofiel binnenhaalt om met een transcodeerprofiel.",
-  "transcoding.qualityProfile.noProfiles":
-    "Nog geen transcodeerprofielen. Maak er een aan onder Automatisering, Transcoderen.",
+  "transcoding.qualityProfile.noProfiles": "Nog geen transcodeerprofielen.",
+  "transcoding.qualityProfile.createProfile": "Een transcodeerprofiel maken",
   "transcoding.qualityProfile.noTranscode": "Niet transcoderen",
   "transcoding.qualityProfile.original": "Origineel bestand",
   "transcoding.original.placeholder": "Kies behouden of verwijderen",
@@ -18039,8 +18040,7 @@ const nl: LocaleDictionary = {
   "optical.refusal.previewTicketExpired":
     "De toegang tot deze clip is verlopen. Open hem opnieuw.",
   "optical.drive.import": "Importeren",
-  "optical.drive.viewImport": "Import bekijken",
-  "optical.drive.viewTitleImport": "Import van deze titel bekijken",
+  "optical.drive.continueImport": "Import voortzetten",
   "optical.drive.eject": "Uitwerpen",
   "optical.ejected": "De lade van het station is geopend.",
   "optical.importCancelled": "De schijfimport is geannuleerd.",
@@ -18065,6 +18065,8 @@ const nl: LocaleDictionary = {
     "Het menu wordt na het kopiëren getoond. Het kan al vóór het kopiëren komen als MakeMKV op de worker is geregistreerd.",
   "optical.menu.aheadLibraryMissing":
     "Het menu wordt na het kopiëren getoond: de bibliotheek van MakeMKV is niet op de worker geïnstalleerd.",
+  "optical.menu.aheadLibraryNotLoaded":
+    "Het menu wordt na het kopiëren getoond: de bibliotheek van MakeMKV staat op de worker, maar het systeem heeft die niet geladen.",
   "optical.menu.aheadNoRoom":
     "Het menu wordt na het kopiëren getoond: de worker heeft niet genoeg vrije ruimte voor de bestanden van het menu.",
   "optical.menu.aheadCopyProtected":
@@ -18093,8 +18095,7 @@ const nl: LocaleDictionary = {
   "optical.menu.buttonLabel": "Knop {{number}}: {{action}}",
   "optical.menu.opensPage": "Opent menupagina {{number}}",
   "optical.menu.heading": "Schijfmenu",
-  "optical.menu.hint":
-    "Kies een knop om de titel te selecteren die hij afspeelt. Knoppen die niets selecteren, worden getoond maar doen niets.",
+  "optical.menu.enlarge": "Groter",
   "optical.menu.selectsTitle": "Selecteert {{title}}",
   "optical.menu.selectsTitleChapter":
     "Selecteert {{title}} vanaf hoofdstuk {{chapter}}",
@@ -18124,11 +18125,64 @@ const nl: LocaleDictionary = {
     "Wat hij afspeelt, is niet bekend: zijn opdrachten zijn te lang om te volgen",
   "optical.menu.dependsOn.unknown":
     "Wat hij afspeelt, staat pas vast terwijl de schijf wordt afgespeeld",
+  "activity.opticalWaiting": "Schijven die op import wachten: {{count}}",
+  "optical.discKind.audioCd": "Audio-cd",
+  "optical.drive.notVideo": "Geen videoschijf",
+  "optical.drive.imported": "Geïmporteerd",
+  "optical.status.starting": "Titels ophalen",
+  "optical.start.planTranscodeWith": "getranscodeerd met {{profile}}",
+  "optical.refusal.startFailed":
+    "De import kon niet worden gestart. Start hem opnieuw.",
+  "optical.refusal.titleNotDecrypted":
+    "Een deel van deze titel bleef versleuteld. Lees hem opnieuw.",
+  "optical.refusal.titleSyncLost":
+    "MakeMKV gaf voor deze titel gegevens terug die geen video zijn. Lees hem opnieuw.",
+  "optical.refusal.titleLibraryEnded":
+    "MakeMKV stopte tijdens het lezen van deze titel. Lees hem opnieuw.",
+  "optical.refusal.titleLibraryMissing":
+    "De bibliotheek van MakeMKV is niet op de worker geïnstalleerd.",
+  "optical.refusal.titleLibraryNotLoaded":
+    "De bibliotheek van MakeMKV staat op de worker, maar het systeem heeft die niet geladen.",
+  "optical.refusal.titleDiscNotOpened": "MakeMKV kon de schijf niet openen.",
+  "optical.refusal.titleNoRegistration":
+    "MakeMKV op de worker is niet geregistreerd.",
+  "optical.refusal.titleNotOnDisc":
+    "De schijf bevat niet alle video van deze titel.",
+  "optical.refusal.titleReadStopped": "Het lezen van deze titel is gestopt.",
+  "optical.refusal.titleReadTimedOut":
+    "Het lezen van deze titel duurde te lang.",
+  "optical.refusal.titleNoRoom":
+    "De worker heeft niet genoeg vrije ruimte voor deze titel.",
+  "optical.refusal.titleNotWritten": "De worker kon deze titel niet opslaan.",
+  "optical.refusal.titleHelperFailed":
+    "Het lezen van deze titel is op de worker mislukt.",
+  "optical.cause.rangesNotRead":
+    "Niet alle video van de gekozen titels is gelezen.",
+  "optical.preview.none": "Nog geen voorbeelden.",
+  "optical.earlyPreview.scrambled":
+    "Voorbeelden van deze schijf komen tijdens het lezen.",
+  "optical.earlyPreview.stopped": "Het maken van de voorbeelden is gestopt.",
+  "optical.earlyPreview.notSupported":
+    "Deze worker kan geen voorbeelden maken vóór het lezen.",
+  "optical.earlyPreview.noTitles":
+    "De schijf heeft geen titels om een voorbeeld van te tonen.",
+  "optical.earlyPreview.titleLimit":
+    "De schijf heeft te veel titels om van allemaal een voorbeeld te tonen.",
+  "optical.earlyPreview.noPicture":
+    "Uit deze titel kon geen beeld worden gehaald.",
+  "optical.earlyPreview.clipUnreadable":
+    "De video van deze titel kon niet worden gelezen voor een voorbeeld.",
+  "optical.earlyPreview.decryptFailed":
+    "De video van de schijf kon niet worden ontsleuteld voor voorbeelden.",
+  "optical.earlyPreview.noRoom":
+    "De worker heeft niet genoeg vrije ruimte voor voorbeelden.",
+  "optical.earlyPreview.timedOut":
+    "Het maken van de voorbeelden duurde te lang.",
+  "optical.earlyPreview.uploadFailed":
+    "De voorbeelden zijn niet bij Scryer aangekomen.",
   "optical.preview.showFrames": "Hoofdstukbeelden tonen",
   "optical.preview.show": "Voorbeeld",
   "optical.preview.hide": "Voorbeeld verbergen",
-  "optical.preview.notReadYet":
-    "Voorbeelden zijn beschikbaar zodra de schijf is gelezen.",
   "optical.preview.titleNotCopiedYet":
     "Voorbeeld beschikbaar zodra deze titel van de schijf is gekopieerd.",
   "optical.preview.readFailed":
@@ -18174,17 +18228,10 @@ const nl: LocaleDictionary = {
     "De eerdere leesbeurt wordt voortgezet: {{received}} van {{total}} al ontvangen",
   "optical.action.view": "Bekijken",
   "optical.action.review": "Beoordelen",
-  "optical.action.tryMakemkv": "MakeMKV proberen",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV neemt tijdens het draaien via het netwerk contact op met de leverancier, en Scryer kan dat niet uitschakelen.",
-  "optical.copy.heading": "Wat van een schijf wordt gekopieerd",
-  "optical.copy.settingHelp":
-    "Wordt gebruikt tenzij een import iets anders kiest. Een schijf die niet per titel kan worden gelezen, wordt helemaal gekopieerd.",
-  "optical.copy.wholeDisc": "De hele schijf",
-  "optical.copy.wholeDiscHelp":
-    "Kopieert alles op de schijf. Je kunt de titels kiezen terwijl de schijf wordt gelezen, en later zonder de schijf.",
   "optical.place.worker":
     "De schijf blijft op de worker die hem leest. Die maakt de titels en stuurt alleen die naar Scryer.",
   "optical.place.profileEncodes":
@@ -18199,23 +18246,6 @@ const nl: LocaleDictionary = {
     "De hele schijf wordt naar Scryer gestuurd, omdat de worker de titels niet kan kopiëren.",
   "optical.place.alreadyStarted":
     "De hele schijf wordt naar Scryer gestuurd, omdat een eerdere lezing al een deel heeft gestuurd.",
-  "optical.copy.selectedTitles": "Alleen de titels die ik kies (MakeMKV)",
-  "optical.copy.selectedTitlesHelp":
-    "Je kiest de titels vóór het lezen. Het schijfmenu, beelden en clips hebben de hele schijf nodig, en om later een titel toe te voegen is de schijf opnieuw nodig.",
-  "optical.copy.chosenBanner":
-    "Alleen de titels die je hebt gekozen, worden gelezen. Om later nog een titel toe te voegen is de schijf opnieuw nodig.",
-  "optical.copy.scan": "Titels weergeven",
-  "optical.copy.scanIntro":
-    "MakeMKV geeft eerst de titels weer die het van deze schijf kan lezen. Daarvoor wordt de schijf geopend, wat ongeveer een minuut duurt.",
-  "optical.copy.scanning": "MakeMKV zoekt de titels van de schijf op…",
-  "optical.copy.scanFailed":
-    "De titels konden niet worden weergegeven: {{reason}}",
-  "optical.copy.notOffered":
-    "Titels die niet afzonderlijk kunnen worden gelezen",
-  "optical.copy.notOfferedHelp":
-    "Kopieer de hele schijf om deze te importeren, bijvoorbeeld afleveringen die MakeMKV alleen als één lange titel aanbiedt.",
-  "optical.copy.noneOffered":
-    "Geen van de titels op deze schijf kan afzonderlijk worden gelezen. Kies de hele schijf om ze te importeren.",
   "optical.withheld.title": "Titels die Scryer niet kan importeren",
   "optical.withheld.help":
     "Deze titels zijn lang genoeg om een aflevering te zijn, dus er kan een aflevering van deze schijf bij zitten.",
@@ -18228,10 +18258,9 @@ const nl: LocaleDictionary = {
   "optical.import.noTitle": "Nog geen titel gekozen",
   "optical.import.copyKeptUntil": "Kopie bewaard tot {{date}}",
   "optical.film.target": "Importeren naar",
+  "optical.film.targetHidden":
+    "De titel die voor deze schijf is gekozen, is niet zichtbaar voor je.",
   "optical.film.qualityProfile": "Kwaliteitsprofiel: {{profile}}",
-  "optical.film.readBanner":
-    "Je kunt de titel kiezen terwijl de schijf nog wordt gelezen. De import begint zodra het lezen klaar is en je keuze is bevestigd.",
-  "optical.film.readDone": "De schijf is gelezen.",
   "optical.film.chooseTitle":
     "Kies welke titel van deze schijf de film is. Alleen die titel wordt geïmporteerd.",
   "optical.mapping.discTitle": "Schijftitel",
@@ -18252,7 +18281,6 @@ const nl: LocaleDictionary = {
   "optical.split.lastChapter": "Laatste gebruikte hoofdstuk",
   "optical.split.useWhole": "De hele titel gebruiken",
   "optical.split.followMenu": "Splitsen zoals het schijfmenu",
-  "optical.split.listing": "Titels worden bijgewerkt…",
   "optical.split.unused": "Niet-gebruikte hoofdstukken: {{chapters}}",
   "optical.split.parentNotOffered":
     "Gesplitst op hoofdstukken. Geef de afleveringen aan de delen hieronder.",
@@ -18273,7 +18301,7 @@ const nl: LocaleDictionary = {
   "optical.mapping.partOf": "Onderdeel {{number}} van {{title}}",
   "optical.mapping.playsParts": "Speelt zijn {{count}} onderdelen na elkaar af",
   "optical.mapping.playAllNotOffered":
-    "Alles afspelen: speelt andere titels van de schijf na elkaar af en wordt niet geïmporteerd. Wijs de afleveringen toe aan die titels.",
+    "Alles afspelen: speelt andere titels van de schijf na elkaar af en wordt niet geïmporteerd.",
   "optical.mapping.possiblePlayAll":
     "Speelt twee van de vermelde titels na elkaar af. Koppel deze titel of die twee.",
   "optical.mapping.menuButton": "Menuknop voor {{title}}",
@@ -18349,8 +18377,8 @@ const nl: LocaleDictionary = {
     "Geen enkele titel eindigde zonder zijn bestand, dus er is niets opnieuw te proberen.",
   "optical.refusal.readNotAcceptable":
     "Geen gekozen titel wacht op een bestand dat de leesbeurt niet volledig kon lezen, dus er is niets te accepteren.",
-  "optical.refusal.noTranscodePolicy":
-    "Het kwaliteitsprofiel van de titel heeft geen transcodeerbeleid, dus geen enkele titel van de schijf kan worden gekopieerd.",
+  "optical.refusal.profileNotFound":
+    "Het kwaliteitsprofiel, of het transcodeerprofiel dat het gebruikt, bestaat niet meer. Kies een ander kwaliteitsprofiel.",
   "optical.workers.title": "Schijven lezen",
   "optical.workers.help":
     "Of Scryer op elke worker schijven leest, en welke lezers elke worker heeft.",
@@ -18385,17 +18413,17 @@ const nl: LocaleDictionary = {
   "optical.refusal.readerDriveUnresolved":
     "MakeMKV kon niet bepalen in welke drive deze schijf zit, dus er is niets gelezen. Lees de schijf opnieuw of kies hieronder een andere lezer.",
   "optical.refusal.titleNotMapped":
-    "MakeMKV biedt deze titel niet afzonderlijk aan. Kopieer de hele schijf om hem te importeren.",
+    "MakeMKV biedt deze titel niet afzonderlijk aan.",
   "optical.refusal.titleTooLarge":
     "Deze titel werd groter dan de ruimte die ervoor was gereserveerd en is dus niet verzonden. Lees hem opnieuw.",
   "optical.refusal.titlesModeUnavailable":
-    "MakeMKV op de worker kan geen losse titels lezen. Kopieer in plaats daarvan de hele schijf.",
+    "MakeMKV op de worker kan geen losse titels lezen. Scryer leest in plaats daarvan de hele schijf.",
   "optical.refusal.titleScanRequired":
     "Laat MakeMKV eerst de titels van de schijf weergeven.",
   "optical.refusal.titleScanTimedOut":
-    "MakeMKV deed er te lang over om de titels van de schijf weer te geven. Probeer het opnieuw of kopieer de hele schijf.",
+    "MakeMKV deed er te lang over om de titels van de schijf weer te geven. Scryer leest in plaats daarvan de hele schijf.",
   "optical.refusal.titleNotOffered":
-    "Een gekozen titel kan niet afzonderlijk worden gelezen. Kies andere of kopieer de hele schijf.",
+    "Een gekozen titel kan niet afzonderlijk worden gelezen. Kies andere.",
   "optical.refusal.titleNotListed": "MakeMKV geeft deze titel niet weer.",
   "optical.refusal.titleClipNotOffered":
     "MakeMKV biedt dit alleen aan als deel van een langere titel.",
@@ -18422,7 +18450,7 @@ const nl: LocaleDictionary = {
   "optical.refusal.titleHashMismatch":
     "Deze titel kwam niet aan zoals de worker hem las. Lees hem opnieuw.",
   "optical.refusal.titleReadFailed":
-    "MakeMKV kon van deze titel geen bestand maken. Lees hem opnieuw of kopieer de hele schijf.",
+    "MakeMKV kon van deze titel geen bestand maken. Lees hem opnieuw.",
   "optical.refusal.titleNotRead":
     "Deze titel is niet gelezen. Plaats de schijf terug en lees hem opnieuw.",
   "optical.refusal.workerCopyGone":
@@ -18550,15 +18578,9 @@ const nl: LocaleDictionary = {
   "optical.disc.ejected": "De schijf is uitgeworpen en kan worden verwijderd.",
   "optical.disc.ejectFailed":
     "De schijf is niet uitgeworpen: {{reason}} Je kunt hem met de hand verwijderen.",
-  "optical.mapping.intro":
-    "Geef elke schijftitel die je wilt importeren zijn afleveringen. Titels zonder aflevering worden niet geïmporteerd.",
-  "optical.mapping.season": "Seizoen",
-  "optical.mapping.allSeasons": "Alle seizoenen",
   "optical.import.cancelDescription":
-    "Het lezen stopt en de tot nu toe van de schijf gelezen kopie wordt verwijderd. Titels die al in je bibliotheek staan, blijven waar ze zijn.",
+    "De import en alles wat daarvoor van de schijf is gelezen, worden verwijderd. Titels die al in de bibliotheek staan, blijven waar ze zijn.",
   "optical.import.keepImport": "Import behouden",
-  "optical.mapping.confirmed":
-    "Deze afleveringen zijn bevestigd voor de titels van de schijf.",
   "optical.refusal.readUnvouched":
     "De lezer is klaar zonder een probleem te melden, maar kan niet bevestigen dat deze titel volledig is gelezen.",
   "optical.refusal.existingFilesUnanswered":
@@ -18593,17 +18615,14 @@ const nl: LocaleDictionary = {
     "{{size}} is slecht, het eerst in {{file}} bij sector {{sector}}.",
   "optical.import.unvouchedHeld":
     "De lezer heeft geen probleem gemeld, maar kan niet bevestigen dat deze titel volledig is gelezen: {{files}}. Gebruik deze leesbeurt zoals hij is, of lees de schijf opnieuw.",
-  "optical.film.inspectingNoTitle":
-    "Kies de bibliotheektitel waar deze schijf bij hoort. Kies daarna wat er van de schijf wordt geïmporteerd.",
-  "optical.start.intro":
-    "Kies wat je wilt importeren, beantwoord de vragen hieronder en start. Daarna vraagt Scryer alleen iets als er iets misgaat.",
-  "optical.start.underWay":
-    "Je keuzes zijn opgeslagen. Zodra de schijf is gelezen, worden de titels vanzelf gecodeerd en geïmporteerd.",
   "optical.start.series": "Schijf lezen en titels importeren ({{count}})",
-  "optical.start.chosenTitles":
-    "Alleen deze titels lezen en importeren ({{count}})",
   "optical.start.film": "Schijf lezen en film importeren",
-  "optical.start.readOnly": "Schijf nu lezen, titels later kiezen",
+  "optical.start.planTitles": "Leest alleen de gekozen titels ({{count}})",
+  "optical.start.planDisc": "Leest de hele schijf",
+  "optical.start.planSize": "ongeveer {{size}}",
+  "optical.start.planRemux": "bewaard als remux",
+  "optical.start.planRemuxSize": "bewaard als remux van ongeveer {{size}}",
+  "optical.start.planTranscode": "getranscodeerd",
   "optical.start.cannot": "Deze import kan nog niet starten. {{reason}}",
   "optical.start.profileNotEncodable":
     "Het transcodeerprofiel ‘{{profile}}’ codeert naar {{format}} en geen enkele verbonden worker kan dat. Verbind er een die dat kan, of kies een ander kwaliteitsprofiel.",
@@ -18638,74 +18657,27 @@ const nl: LocaleDictionary = {
     "Als de lezer geen probleem meldt, wordt de leesbeurt gebruikt. Geaccepteerd door {{name}}, {{time}}.",
   "optical.answers.existingReplaced": "Bestaande bestanden worden vervangen.",
   "optical.answers.existingKept": "Bestaande bestanden worden behouden.",
+  "optical.answers.nothingAsked": "Deze import had geen antwoorden nodig.",
   "optical.answers.save": "Antwoorden opslaan",
   "optical.mapping.change": "Wijzigen",
+  "optical.mapping.details": "Details van {{title}}",
+  "optical.mapping.remove": "{{title}} verwijderen",
+  "optical.mapping.removed": "Verwijderd",
+  "optical.mapping.restore": "{{title}} weer toevoegen",
   "optical.mapping.notImported": "Wordt niet geïmporteerd",
-  "optical.assign.episode": "Te koppelen aflevering",
-  "optical.assign.choose": "Kies een aflevering",
-  "optical.assign.allLinked": "Alle afleveringen zijn gekoppeld",
-  "optical.assign.instructions":
-    "Kies een aflevering en klik door het menu naar de knop die haar afspeelt. Elke klik koppelt haar en gaat door naar de volgende niet-gekoppelde aflevering.",
-  "optical.assign.onTitle": "· op {{title}}",
-  "optical.assign.unlink": "Ontkoppelen",
-  "optical.assign.undo": "Ongedaan maken",
-  "optical.assign.linked": "{{episode}} is gekoppeld aan {{title}}.",
-  "optical.assign.added":
-    "{{title}} bevat nu {{others}} en {{episode}} samen, als één bestand.",
-  "optical.assign.moved":
-    "{{episode}} is verplaatst van {{from}} naar {{title}}.",
-  "optical.assign.already": "{{title}} bevat {{episode}} al.",
-  "optical.assign.otherSeason":
-    "{{title}} bevat afleveringen van een ander seizoen, en één titel is één bestand in één seizoensmap. Er is niets gekoppeld.",
   "optical.assign.playAll":
     "Deze knop speelt alle afleveringen na elkaar af en kan dus niet aan één aflevering worden gekoppeld. Klik op de knop van de aflevering zelf.",
-  "optical.assign.listing":
-    "{{title}} wordt opgenomen in de lijst voordat het wordt gekoppeld…",
+  "optical.assign.listing": "{{title}} wordt aan de lijst toegevoegd…",
   "optical.assign.notImportable":
     "{{title}} kan niet worden geïmporteerd, dus er is niets gekoppeld.",
-  "optical.assign.unlinked": "{{episode}} is niet meer gekoppeld.",
-  "optical.assign.undone":
-    "Ongedaan gemaakt: {{episode}} staat weer waar het stond.",
   "optical.assign.buttonHolds": "{{action}}; bevat {{episodes}}",
-  "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests": "{{action}}; voorstel: {{episode}}",
-  "optical.suggestions.suggested": "Voorstel: {{episode}}",
-  "optical.suggestions.accept": "Accepteren",
-  "optical.suggestions.acceptLabel":
-    "{{episode}} koppelen aan {{title}}, zoals voorgesteld",
-  "optical.suggestions.loading":
-    "TheDiscDB wordt gevraagd welke afleveringen de schijf bevat…",
-  "optical.suggestions.noRecord":
-    "TheDiscDB heeft geen afleveringen voor deze schijf.",
   "optical.suggestions.otherTitle":
     "TheDiscDB kent deze schijf, maar niet als deze serie, dus er wordt niets voorgesteld.",
-  "optical.suggestions.noComparableId":
-    "Suggesties van TheDiscDB zijn niet beschikbaar: deze serie heeft geen TMDB- of IMDb-id in Scryer.",
-  "optical.suggestions.unavailable":
-    "TheDiscDB was niet bereikbaar. Er wordt opnieuw gevraagd wanneer deze import weer wordt geopend.",
-  "optical.suggestions.available":
-    "TheDiscDB stelt afleveringen voor bij de titels van deze schijf. Er wordt niets gekoppeld tot je een voorstel accepteert.",
-  "optical.suggestions.noMatch":
-    "TheDiscDB kent deze schijf, maar geen van de afleveringen komt overeen met die van deze serie.",
+  "optical.suggestions.filled": "Ingevuld door Scryer",
   "optical.suggestions.sourceTheDiscDb": "uit TheDiscDB",
   "optical.suggestions.sourceMenuText": "uit het schijfmenu",
   "optical.suggestions.sourceMenuPageLink": "van een pagina van het schijfmenu",
   "optical.suggestions.sourceBoth": "uit TheDiscDB en het schijfmenu",
-  "optical.suggestions.menuAvailable":
-    "De tekst op de knoppen van het schijfmenu stelt afleveringen voor bij de titels. Er wordt niets gekoppeld tot je een voorstel accepteert.",
-  "optical.suggestions.menuNoMatch":
-    "De tekst op de knoppen van het schijfmenu komt niet duidelijk overeen met de afleveringstitels van deze serie.",
-  "optical.suggestions.menuNoTitles":
-    "Het schijfmenu is gelezen, maar het is niet bekend welke titels de knoppen afspelen, dus de tekst stelt niets voor.",
-  "optical.suggestions.menuUnavailable":
-    "De worker die het schijfmenu heeft getekend, kan de tekst op de knoppen niet lezen.",
-  "optical.suggestions.menuFailed":
-    "De tekst op de knoppen van het schijfmenu kon niet worden gelezen.",
-  "optical.suggestions.useAll": "Voorstellen gebruiken",
-  "optical.suggestions.used":
-    "De voorgestelde afleveringen zijn gekoppeld aan de titels die er nog geen hadden.",
-  "optical.suggestions.undone":
-    "Ongedaan gemaakt: de voorgestelde koppelingen zijn verwijderd.",
   "networkShares.title": "Netwerkshares",
   "networkShares.help": "Scryer maakt zelf verbinding met een share op een NAS of een andere computer.",
   "networkShares.empty": "Nog geen netwerkshares.",

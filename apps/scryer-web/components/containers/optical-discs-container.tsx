@@ -10,16 +10,14 @@ import {
 import { useClient } from "urql";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { PageHeader } from "@/components/common/page-header";
-import {
-  OpticalTitleChooser,
-  useOpticalImportForTitle,
-} from "@/components/containers/optical-disc-import";
-import { OpticalImportDialog } from "@/components/containers/optical-import-dialog";
+import { useOpticalImportForTitle } from "@/components/containers/optical-disc-import";
+import { useOpticalDiscEject } from "@/components/containers/optical-discs-panel";
 import { Button } from "@/components/ui/button";
 import {
-  OpticalDriveRow,
-  OpticalWorkerGroup,
-} from "@/components/views/optical/optical-drive-row";
+  OpticalDiscGroups,
+  type OpticalDriveImport,
+  OpticalLoadFailed,
+} from "@/components/views/optical/optical-disc-entry";
 import {
   OpticalImportRow,
   OpticalImportsTable,
@@ -32,25 +30,21 @@ import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import {
-  cancelOpticalImportMutation,
-  ejectOpticalDiscMutation,
   opticalDrivesQuery,
   opticalImportChangedSubscription,
   opticalImportsQuery,
-  startOpticalImportMutation,
   type OpticalDrive,
   type OpticalImport,
 } from "@/lib/graphql/optical";
 import { transcodeWorkersChangedSubscription } from "@/lib/graphql/transcoding";
 import { useOpenItemParam } from "@/lib/hooks/use-open-item-param";
 import { useRefreshOnChange } from "@/lib/hooks/use-refresh-on-change";
-import { OpticalCancelConfirm } from "@/components/views/optical/optical-cancel-confirm";
 import { cn } from "@/lib/utils";
 import { formatUiTime } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
 import {
-  groupOpticalDrivesByWorker,
-  opticalDriveActions,
+  opticalDriveCanEject,
+  opticalDrivesWithoutImport,
   opticalOpenImportsByDrive,
 } from "@/lib/utils/optical-drives";
 import { opticalErrorMessage } from "@/lib/utils/optical-error-message";
@@ -63,9 +57,9 @@ import {
   opticalDiscReleaseMessage,
   opticalImportCanCancel,
   opticalImportFacts,
+  opticalImportOpens,
   opticalImportPresentation,
   opticalReadProgress,
-  opticalReadProgressLabel,
 } from "@/lib/utils/optical-import-status";
 
 type DrivesResult = { opticalDrives?: OpticalDrive[] | null };
@@ -77,15 +71,15 @@ type ImportsResult = {
   } | null;
 };
 
+/** The page shows a disc with an open import by the import's row alone. */
+const NO_IMPORTS: ReadonlyMap<string, OpticalDriveImport> = new Map();
 /** How many imports a page of the list holds. */
 const IMPORTS_PAGE = 50;
 
-/** The drive and import action running, so one runs at a time. */
-type Busy = { key: string; kind: "eject" | "cancel" | "retry" } | null;
-
 /**
  * Activity → Optical discs: the drives on connected workers, grouped by
- * worker, with the actions each drive offers, and the disc imports below.
+ * worker, with the actions each drive offers, and the disc imports below. A
+ * disc with an open import is shown by the import's row alone.
  */
 export function OpticalDiscsContainer() {
   const t = useTranslate();
@@ -97,19 +91,17 @@ export function OpticalDiscsContainer() {
   const [cursor, setCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [busy, setBusy] = useState<Busy>(null);
-  /** The import open in the dialog, by id. */
-  const [viewing, setViewing] = useState<string | null>(null);
+  const { ejecting, eject } = useOpticalDiscEject();
+  const refreshLists = useRef<() => void>(() => {});
+  const importFlow = useOpticalImportForTitle(() => refreshLists.current());
+  const viewImport = importFlow.view;
   // A link names the import to open, listed on this page or not.
   const [openImportId, clearOpenImportId] = useOpenItemParam();
   useEffect(() => {
     if (openImportId === null) return;
-    setViewing(openImportId);
+    viewImport(openImportId, null);
     clearOpenImportId();
-  }, [openImportId, clearOpenImportId]);
-  /** The drive a library title is being chosen for. */
-  const [importing, setImporting] = useState<OpticalDrive | null>(null);
-  const importFlow = useOpticalImportForTitle();
+  }, [openImportId, clearOpenImportId, viewImport]);
   /** Why the first load of a section failed, until one succeeds. */
   const [drivesError, setDrivesError] = useState<string | null>(null);
   const [importsError, setImportsError] = useState<string | null>(null);
@@ -167,6 +159,13 @@ export function OpticalDiscsContainer() {
     }
   }, [readImports, t]);
 
+  useEffect(() => {
+    refreshLists.current = () => {
+      void loadDrives();
+      void loadImports();
+    };
+  }, [loadDrives, loadImports]);
+
   const loadMore = async () => {
     if (!cursor) return;
     setLoadingMore(true);
@@ -202,69 +201,23 @@ export function OpticalDiscsContainer() {
     refresh: loadImports,
   });
 
-  const groups = useMemo(
-    () => (drives ? groupOpticalDrivesByWorker(drives) : []),
-    [drives],
-  );
   const openByDrive = useMemo(
-    () => opticalOpenImportsByDrive(imports ?? []),
-    [imports],
+    () => opticalOpenImportsByDrive(imports ?? [], drives ?? []),
+    [imports, drives],
   );
-
-  const run = async (
-    next: NonNullable<Busy>,
-    action: () => Promise<string | null>,
-  ) => {
-    setBusy(next);
-    try {
-      const done = await action();
-      if (done) setGlobalStatus(done, { level: "SUCCESS" });
-    } catch (error) {
-      setGlobalStatus(
-        opticalErrorMessage(error, t, t("status.failedToUpdate")),
-        { level: "ERROR" },
-      );
-    } finally {
-      setBusy(null);
+  const waiting = useMemo(
+    () => opticalDrivesWithoutImport(drives ?? [], openByDrive),
+    [drives, openByDrive],
+  );
+  /** The drive holding the disc of each open import, by import id. */
+  const driveByImport = useMemo(() => {
+    const byImport = new Map<string, OpticalDrive>();
+    for (const drive of drives ?? []) {
+      const open = openByDrive.get(drive.id);
+      if (open && drive.state !== "EMPTY") byImport.set(open.id, drive);
     }
-  };
-
-  const eject = (drive: OpticalDrive) =>
-    run({ key: drive.id, kind: "eject" }, async () => {
-      const { error } = await client
-        .mutation(ejectOpticalDiscMutation, { driveId: drive.id })
-        .toPromise();
-      if (error) throw error;
-      return t("optical.ejected");
-    });
-
-  // A paused read of the whole disc starts a new set of attempts as it was.
-  const readAgain = (row: OpticalImport) =>
-    run({ key: row.id, kind: "retry" }, async () => {
-      const { error } = await client
-        .mutation(startOpticalImportMutation, {
-          importId: row.id,
-          titleId: row.titleId,
-          copyMode: row.copyMode,
-          titles: null,
-        })
-        .toPromise();
-      if (error) throw error;
-      await loadImports();
-      return null;
-    });
-
-  // Cancelling cannot be undone, so it is asked first.
-  const [cancelAsked, setCancelAsked] = useState<string | null>(null);
-  const cancel = (id: string) =>
-    run({ key: id, kind: "cancel" }, async () => {
-      const { error } = await client
-        .mutation(cancelOpticalImportMutation, { id })
-        .toPromise();
-      if (error) throw error;
-      setCancelAsked(null);
-      return t("optical.importCancelled");
-    });
+    return byImport;
+  }, [drives, openByDrive]);
 
   if (
     (drives === null && drivesError === null) ||
@@ -280,7 +233,7 @@ export function OpticalDiscsContainer() {
   return (
     <OpticalDiscsPage>
       {drives === null ? (
-        <SectionLoadFailed
+        <OpticalLoadFailed
           id="optical-discs-load-failed"
           message={drivesError}
           onRetry={() => {
@@ -288,7 +241,7 @@ export function OpticalDiscsContainer() {
             void loadDrives();
           }}
         />
-      ) : groups.length === 0 ? (
+      ) : drives.length === 0 ? (
         <div
           id="optical-discs-empty"
           className="flex flex-col items-center gap-2 py-12 text-center text-muted-foreground"
@@ -299,35 +252,22 @@ export function OpticalDiscsContainer() {
           </p>
           <p>{t("optical.noDrivesHelp")}</p>
         </div>
-      ) : (
-        <div id="optical-discs" className="space-y-4">
-          {groups.map((group, groupIndex) => {
-            const groupId = selectorId("optical-worker", String(groupIndex));
-            return (
-              <OpticalWorkerGroup
-                key={group.workerId}
-                id={groupId}
-                workerName={group.workerName}
-              >
-                {group.drives.map((drive, driveIndex) => (
-                  <OpticalDriveEntry
-                    key={drive.id}
-                    id={selectorId(groupId, "drive", String(driveIndex))}
-                    drive={drive}
-                    index={driveIndex}
-                    openImport={openByDrive.get(drive.id) ?? null}
-                    busy={busy}
-                    inspecting={importFlow.inspecting === drive.id}
-                    onInspect={() => setImporting(drive)}
-                    onView={(row) => setViewing(row.id)}
-                    onCancel={(row) => setCancelAsked(row.id)}
-                    onEject={() => void eject(drive)}
-                  />
-                ))}
-              </OpticalWorkerGroup>
-            );
-          })}
-        </div>
+      ) : waiting.length === 0 ? null : (
+        <OpticalDiscGroups
+          id="optical-discs"
+          idPrefix="optical"
+          drives={waiting}
+          openByDrive={NO_IMPORTS}
+          actions={{
+            inspecting: importFlow.inspecting,
+            ejecting,
+            cancelling: importFlow.cancelling,
+            onImport: (drive) => void importFlow.inspect(drive, null),
+            onContinue: (importId) => viewImport(importId, null),
+            onCancel: importFlow.askCancel,
+            onEject: (drive) => void eject(drive),
+          }}
+        />
       )}
 
       <TranscodeSectionCard
@@ -335,7 +275,7 @@ export function OpticalDiscsContainer() {
         title={t("optical.imports.title")}
       >
         {imports === null ? (
-          <SectionLoadFailed
+          <OpticalLoadFailed
             id="optical-imports-load-failed"
             message={importsError}
             onRetry={() => {
@@ -355,20 +295,7 @@ export function OpticalDiscsContainer() {
             {imports.map((row, rowIndex) => {
               const facts = opticalImportFacts(row);
               const presentation = opticalImportPresentation(facts);
-              // A failed read is read again from the import, where its
-              // reader is chosen; a failed inspection is not retried here.
-              const paused = presentation.status === "readPaused";
-              // Chosen titles are named again, which the import does.
-              const retryHere =
-                paused && row.titleId !== null && row.copyMode === "WHOLE_DISC";
-              const served =
-                retryHere ||
-                presentation.action === "VIEW" ||
-                presentation.action === "REVIEW"
-                  ? presentation
-                  : presentation.status === "readFailed" || paused
-                    ? { ...presentation, action: "REVIEW" as const }
-                    : { ...presentation, action: null };
+              const drive = driveByImport.get(row.id);
               return (
                 <OpticalImportRow
                   key={row.id}
@@ -377,7 +304,7 @@ export function OpticalDiscsContainer() {
                   discFormat={row.discType}
                   libraryTitle={row.titleName}
                   titleChosen={row.titleId !== null}
-                  presentation={served}
+                  presentation={presentation}
                   overall={row.progress}
                   progress={opticalReadProgress(facts)}
                   discRelease={opticalDiscReleaseMessage(row, t)}
@@ -390,16 +317,18 @@ export function OpticalDiscsContainer() {
                     formatUiTime(at, dateTimeFormat),
                   )}
                   expiresAt={row.expiresAt}
-                  busy={busy !== null}
-                  onAction={(action) =>
-                    action === "RETRY"
-                      ? void readAgain(row)
-                      : setViewing(row.id)
-                  }
-                  onView={retryHere ? () => setViewing(row.id) : undefined}
+                  busy={ejecting !== null || importFlow.cancelling !== null}
+                  opens={opticalImportOpens(row.state)}
+                  onOpen={() => viewImport(row.id, null)}
                   onCancel={
-                    paused && opticalImportCanCancel(row)
-                      ? () => setCancelAsked(row.id)
+                    opticalImportCanCancel(row)
+                      ? () => importFlow.askCancel(row.id)
+                      : undefined
+                  }
+                  cancelling={importFlow.cancelling === row.id}
+                  onEject={
+                    drive && opticalDriveCanEject(drive, row)
+                      ? () => void eject(drive)
                       : undefined
                   }
                 />
@@ -424,30 +353,7 @@ export function OpticalDiscsContainer() {
         ) : null}
       </TranscodeSectionCard>
 
-      <OpticalTitleChooser
-        open={importing !== null}
-        busy={importFlow.inspecting !== null}
-        onChoose={(title) => {
-          if (!importing) return;
-          void importFlow
-            .inspect(importing, title)
-            .then(() => setImporting(null));
-        }}
-        onClose={() => setImporting(null)}
-      />
       {importFlow.dialog}
-      <OpticalImportDialog
-        importId={viewing}
-        cancelling={busy?.kind === "cancel" && busy.key === viewing}
-        onCancel={(row) => setCancelAsked(row.id)}
-        onClose={() => setViewing(null)}
-      />
-      <OpticalCancelConfirm
-        open={cancelAsked !== null}
-        busy={busy?.kind === "cancel"}
-        onConfirm={() => (cancelAsked ? cancel(cancelAsked) : undefined)}
-        onClose={() => setCancelAsked(null)}
-      />
     </OpticalDiscsPage>
   );
 }
@@ -480,142 +386,5 @@ function SectionLoading() {
       <LoadingMark className="h-4 w-4" />
       {t("label.loading")}
     </div>
-  );
-}
-
-/** A section that could not be read at all, and reading it again. */
-function SectionLoadFailed({
-  id,
-  message,
-  onRetry,
-}: {
-  id: string;
-  message: string | null;
-  onRetry: () => void;
-}) {
-  const t = useTranslate();
-  return (
-    <div
-      id={id}
-      className="flex flex-col items-center gap-3 px-4 py-8 text-center"
-    >
-      <p role="alert" className="text-[var(--scry-danger-text-soft)]">
-        {message}
-      </p>
-      <Button
-        id={selectorId(id, "retry")}
-        type="button"
-        variant="outline"
-        size="sm"
-        onClick={onRetry}
-      >
-        {t("label.retry")}
-      </Button>
-    </div>
-  );
-}
-
-/** One drive with the actions it offers. */
-function OpticalDriveEntry({
-  id,
-  drive,
-  index,
-  openImport,
-  busy,
-  inspecting,
-  onInspect,
-  onView,
-  onCancel,
-  onEject,
-}: {
-  id: string;
-  drive: OpticalDrive;
-  index: number;
-  openImport: OpticalImport | null;
-  busy: Busy;
-  inspecting: boolean;
-  onInspect: () => void;
-  onView: (row: OpticalImport) => void;
-  onCancel: (row: OpticalImport) => void;
-  onEject: () => void;
-}) {
-  const t = useTranslate();
-  const actions = opticalDriveActions(drive, openImport);
-  const facts = openImport ? opticalImportFacts(openImport) : null;
-  const progress = facts ? opticalReadProgress(facts) : null;
-  const pending = (kind: NonNullable<Busy>["kind"], key: string) =>
-    busy?.kind === kind && busy.key === key;
-  return (
-    <OpticalDriveRow
-      id={id}
-      drive={drive}
-      index={index}
-      read={
-        progress
-          ? {
-              fraction: progress.fraction,
-              label: opticalReadProgressLabel(progress, t),
-            }
-          : null
-      }
-      actions={
-        <>
-          {actions.import ? (
-            <Button
-              id={selectorId(id, "import")}
-              type="button"
-              variant="primary"
-              size="sm"
-              disabled={busy !== null || inspecting}
-              onClick={onInspect}
-            >
-              {inspecting ? <LoadingMark className="h-3.5 w-3.5" /> : null}
-              {inspecting ? t("optical.inspecting") : t("optical.drive.import")}
-            </Button>
-          ) : null}
-          {actions.view && openImport ? (
-            <Button
-              id={selectorId(id, "view")}
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => onView(openImport)}
-            >
-              {t("optical.drive.viewImport")}
-            </Button>
-          ) : null}
-          {actions.cancel && openImport ? (
-            <Button
-              id={selectorId(id, "cancel")}
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={busy !== null}
-              onClick={() => onCancel(openImport)}
-            >
-              {pending("cancel", openImport.id) ? (
-                <LoadingMark className="h-3.5 w-3.5" />
-              ) : null}
-              {t("uiAttr.Cancel_import")}
-            </Button>
-          ) : null}
-          {actions.eject ? (
-            <Button
-              id={selectorId(id, "eject")}
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={busy !== null}
-              onClick={onEject}
-            >
-              {pending("eject", drive.id) ? (
-                <LoadingMark className="h-3.5 w-3.5" />
-              ) : null}
-              {t("optical.drive.eject")}
-            </Button>
-          ) : null}
-        </>
-      }
-    />
   );
 }

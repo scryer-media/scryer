@@ -5249,7 +5249,6 @@ const tr: LocaleDictionary = {
   "dashboard.discReadingEmpty": "Okunan veya içe aktarılan disk yok.",
   "dashboard.discReadingMore":
     "Diğer içe aktarmalar Optik diskler altında listelenir.",
-  "dashboard.discReadingWaiting": "İncelenmeyi bekliyor",
   "dashboard.discReadingStart": "İçe aktarmayı başlat",
   "dashboard.discReadingInsert": "Diski geri takın",
   "dashboard.lifecycleUpcoming": "Yaklaşan yaşam döngüsü eylemleri",
@@ -8075,6 +8074,7 @@ const tr: LocaleDictionary = {
     "Uyarı kapatıldı. İndirme istemcisi girdisi, gönderim ve dosyalar değiştirilmeden bırakıldı. İzlemeyi sürdürmek için onu Kapatılan uyarılar altında bulun.",
   "queue.importTrackingResumed":
     "İçe aktarma izlemesi sürdürüldü. Normal içe aktarma denetimleri yine uygulanır.",
+  "queue.importCancelRequested": "İçe aktarmanın iptali istendi.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_STATE_NOT_ELIGIBLE":
     "Yalnızca engellenmiş bir içe aktarma kapatılabilir ve yalnızca kapatılmış bir içe aktarma sürdürülebilir. Kuyruğu yenileyip yeniden deneyin.",
   "error.reason.INTEGRATION_DOWNLOAD_NOT_GRABBED":
@@ -14373,6 +14373,7 @@ const tr: LocaleDictionary = {
   "episodeAssign.loadingEpisodes": "Bölümler yükleniyor…",
   "episodeAssign.loadFailed": "Bölümler yüklenemedi.",
   "episodeAssign.unchanged": "Dosya zaten bu bölüme atanmış.",
+  "episodeAssign.suggested": "Önerilen",
   "episodeAssign.apply": "Ata ve yeniden adlandır",
   "episodeAssign.originalReleaseName": "Özgün sürüm adı",
   "episodeAssign.applying": "Atanıyor…",
@@ -16074,7 +16075,7 @@ const tr: LocaleDictionary = {
   "transcoding.settings.windowEndFor": "{{number}}. pencerenin bitişi",
   "transcoding.detailsFor": "{{name}} ayrıntıları",
   "transcoding.profile.audio": "Ses",
-  "transcoding.profile.audioCopied": "Ses değiştirilmeden kopyalanır.",
+  "transcoding.profile.audioCopied": "Ses parçaları birebir kopyalanır.",
   "transcoding.profile.deleteHelp":
     "Dönüştürme profili silinir. Bu geri alınamaz.",
   "transcoding.profile.deleteTitle": "Silinsin mi: {{name}}?",
@@ -16085,7 +16086,7 @@ const tr: LocaleDictionary = {
   "transcoding.profile.new": "Yeni profil",
   "transcoding.profile.saved": "Dönüştürme profili kaydedildi.",
   "transcoding.profile.video": "Video",
-  "transcoding.profile.videoCopied": "Video değiştirilmeden kopyalanır.",
+  "transcoding.profile.videoCopied": "Video birebir kopyalanır.",
   "transcoding.profile.title": "Dönüştürme profilleri",
   "transcoding.profile.editTitle": "Dönüştürme profilini düzenle",
   "transcoding.profile.usedBy": "Kullanan",
@@ -16189,8 +16190,8 @@ const tr: LocaleDictionary = {
   "transcoding.refusal.testSourceChanged": "Makine okurken dosya değişti.",
   "transcoding.qualityProfile.help":
     "Bu kalite profilinin getirdiği dosyaları bir dönüştürme profiliyle dönüştürün.",
-  "transcoding.qualityProfile.noProfiles":
-    "Henüz dönüştürme profili yok. Otomasyon, Dönüştürme altında bir tane oluşturun.",
+  "transcoding.qualityProfile.noProfiles": "Henüz dönüştürme profili yok.",
+  "transcoding.qualityProfile.createProfile": "Dönüştürme profili oluştur",
   "transcoding.qualityProfile.noTranscode": "Dönüştürme yapma",
   "transcoding.qualityProfile.original": "Özgün dosya",
   "transcoding.original.placeholder": "Koru veya sil seçin",
@@ -17678,8 +17679,7 @@ const tr: LocaleDictionary = {
   "optical.refusal.previewTicketExpired":
     "Bu klibe erişimin süresi doldu. Yeniden açın.",
   "optical.drive.import": "İçe aktar",
-  "optical.drive.viewImport": "İçe aktarmayı görüntüle",
-  "optical.drive.viewTitleImport": "Bu başlığın içe aktarmasını görüntüle",
+  "optical.drive.continueImport": "İçe aktarmaya devam et",
   "optical.drive.eject": "Çıkar",
   "optical.ejected": "Sürücünün tepsisi açıldı.",
   "optical.importCancelled": "Disk içe aktarması iptal edildi.",
@@ -17703,6 +17703,8 @@ const tr: LocaleDictionary = {
     "Menü kopyalamadan sonra gösterilir. Worker'daki MakeMKV kayıtlıysa kopyalamadan önce gelebilir.",
   "optical.menu.aheadLibraryMissing":
     "Menü kopyalamadan sonra gösterilir: MakeMKV kitaplığı worker'da kurulu değil.",
+  "optical.menu.aheadLibraryNotLoaded":
+    "Menü kopyalamadan sonra gösterilir: MakeMKV kitaplığı worker'da var, ancak sistemi onu yüklemedi.",
   "optical.menu.aheadNoRoom":
     "Menü kopyalamadan sonra gösterilir: worker'da menünün dosyaları için yeterli boş alan yok.",
   "optical.menu.aheadCopyProtected":
@@ -17731,8 +17733,7 @@ const tr: LocaleDictionary = {
   "optical.menu.buttonLabel": "Düğme {{number}}: {{action}}",
   "optical.menu.opensPage": "{{number}}. menü sayfasını açar",
   "optical.menu.heading": "Disk menüsü",
-  "optical.menu.hint":
-    "Oynattığı başlığı seçmek için bir düğme seçin. Hiçbir şey seçmeyen düğmeler gösterilir ama bir şey yapmaz.",
+  "optical.menu.enlarge": "Daha büyük",
   "optical.menu.selectsTitle": "{{title}} seçer",
   "optical.menu.selectsTitleChapter": "{{title}} seçer, {{chapter}}. bölümden",
   "optical.menu.audioTrack": "ses parçası {{number}}",
@@ -17762,11 +17763,57 @@ const tr: LocaleDictionary = {
     "Ne oynattığı bilinmiyor: komutları izlenemeyecek kadar uzun",
   "optical.menu.dependsOn.unknown":
     "Ne oynattığı ancak disk oynatılırken belli olur",
+  "activity.opticalWaiting": "İçe aktarılmayı bekleyen diskler: {{count}}",
+  "optical.discKind.audioCd": "Ses CD'si",
+  "optical.drive.notVideo": "Video diski değil",
+  "optical.drive.imported": "İçe aktarıldı",
+  "optical.status.starting": "Başlıklar listeleniyor",
+  "optical.start.planTranscodeWith": "{{profile}} ile dönüştürülür",
+  "optical.refusal.startFailed": "İçe aktarma başlatılamadı. Yeniden başlatın.",
+  "optical.refusal.titleNotDecrypted":
+    "Bu başlığın bir bölümü şifreli kaldı. Yeniden okuyun.",
+  "optical.refusal.titleSyncLost":
+    "MakeMKV bu başlık için video olmayan veri döndürdü. Yeniden okuyun.",
+  "optical.refusal.titleLibraryEnded":
+    "MakeMKV bu başlığı okurken durdu. Yeniden okuyun.",
+  "optical.refusal.titleLibraryMissing":
+    "MakeMKV kitaplığı worker'da kurulu değil.",
+  "optical.refusal.titleLibraryNotLoaded":
+    "MakeMKV kitaplığı worker'da var, ancak sistemi onu yüklemedi.",
+  "optical.refusal.titleDiscNotOpened": "MakeMKV diski açamadı.",
+  "optical.refusal.titleNoRegistration": "Worker'daki MakeMKV kayıtlı değil.",
+  "optical.refusal.titleNotOnDisc":
+    "Disk bu başlığın videosunun tamamını içermiyor.",
+  "optical.refusal.titleReadStopped": "Bu başlığın okunması durduruldu.",
+  "optical.refusal.titleReadTimedOut": "Bu başlığın okunması çok uzun sürdü.",
+  "optical.refusal.titleNoRoom":
+    "Worker'da bu başlık için yeterli boş alan yok.",
+  "optical.refusal.titleNotWritten": "Worker bu başlığı kaydedemedi.",
+  "optical.refusal.titleHelperFailed": "Bu başlık worker'da okunamadı.",
+  "optical.cause.rangesNotRead":
+    "Seçilen başlıkların videosunun tamamı okunmadı.",
+  "optical.preview.none": "Henüz önizleme yok.",
+  "optical.earlyPreview.scrambled":
+    "Bu diskin önizlemeleri disk okunurken gelir.",
+  "optical.earlyPreview.stopped": "Önizlemelerin oluşturulması durduruldu.",
+  "optical.earlyPreview.notSupported":
+    "Bu worker okumadan önce önizleme oluşturamaz.",
+  "optical.earlyPreview.noTitles": "Diskte önizlenecek başlık yok.",
+  "optical.earlyPreview.titleLimit":
+    "Diskte hepsini önizlemek için çok fazla başlık var.",
+  "optical.earlyPreview.noPicture": "Bu başlıktan görüntü alınamadı.",
+  "optical.earlyPreview.clipUnreadable":
+    "Bu başlığın videosu önizleme için okunamadı.",
+  "optical.earlyPreview.decryptFailed":
+    "Diskin videosunun şifresi önizlemeler için çözülemedi.",
+  "optical.earlyPreview.noRoom":
+    "Worker'da önizlemeler için yeterli boş alan yok.",
+  "optical.earlyPreview.timedOut":
+    "Önizlemelerin oluşturulması çok uzun sürdü.",
+  "optical.earlyPreview.uploadFailed": "Önizlemeler Scryer'a ulaşmadı.",
   "optical.preview.showFrames": "Bölüm karelerini göster",
   "optical.preview.show": "Önizleme",
   "optical.preview.hide": "Önizlemeyi gizle",
-  "optical.preview.notReadYet":
-    "Önizlemeler disk okunduktan sonra kullanılabilir.",
   "optical.preview.titleNotCopiedYet":
     "Önizleme, bu başlık diskten kopyalandıktan sonra kullanılabilir.",
   "optical.preview.readFailed":
@@ -17813,17 +17860,10 @@ const tr: LocaleDictionary = {
     "Önceki okuma sürdürülüyor: {{received}} / {{total}} zaten alındı",
   "optical.action.view": "Görüntüle",
   "optical.action.review": "İncele",
-  "optical.action.tryMakemkv": "MakeMKV'yi dene",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV çalışırken ağ üzerinden üreticisiyle iletişim kurar ve Scryer bunu kapatamaz.",
-  "optical.copy.heading": "Diskten ne kopyalansın",
-  "optical.copy.settingHelp":
-    "Bir içe aktarma başka bir seçim yapmadıkça kullanılır. Başlık başlık okunamayan disk bütünüyle kopyalanır.",
-  "optical.copy.wholeDisc": "Diskin tamamı",
-  "optical.copy.wholeDiscHelp":
-    "Diskteki her şeyi kopyalar. Başlıkları disk okunurken ve daha sonra disk olmadan seçebilirsiniz.",
   "optical.place.worker":
     "Disk, onu okuyan çalışanda kalır. Çalışan başlıkları oluşturur ve Scryer'a yalnızca onları gönderir.",
   "optical.place.profileEncodes":
@@ -17838,21 +17878,6 @@ const tr: LocaleDictionary = {
     "Çalışan başlıklarını kopyalayamadığı için diskin tamamı Scryer'a gönderilir.",
   "optical.place.alreadyStarted":
     "Önceki bir okuma bir kısmını zaten gönderdiği için diskin tamamı Scryer'a gönderilir.",
-  "optical.copy.selectedTitles": "Yalnızca seçtiğim başlıklar (MakeMKV)",
-  "optical.copy.selectedTitlesHelp":
-    "Başlıkları okumadan önce seçersiniz. Disk menüsü, görüntüler ve klipler diskin tamamını gerektirir; sonradan başlık eklemek için disk yeniden gerekir.",
-  "optical.copy.chosenBanner":
-    "Yalnızca seçtiğiniz başlıklar okunur. Sonradan başka bir başlık eklemek için disk yeniden gerekir.",
-  "optical.copy.scan": "Başlıkları listele",
-  "optical.copy.scanIntro":
-    "MakeMKV önce bu diskten okuyabildiği başlıkları listeler. Bunun için diski açar ve bu yaklaşık bir dakika sürer.",
-  "optical.copy.scanning": "MakeMKV diskin başlıklarını listeliyor…",
-  "optical.copy.scanFailed": "Başlıklar listelenemedi: {{reason}}",
-  "optical.copy.notOffered": "Tek başına okunamayan başlıklar",
-  "optical.copy.notOfferedHelp":
-    "Bunları içe aktarmak için diskin tamamını kopyalayın; örneğin MakeMKV'nin yalnızca tek bir uzun başlık olarak sunduğu bölümler.",
-  "optical.copy.noneOffered":
-    "Bu diskin hiçbir başlığı tek başına okunamıyor. İçe aktarmak için diskin tamamını seçin.",
   "optical.withheld.title": "Scryer'ın içe aktaramadığı başlıklar",
   "optical.withheld.help":
     "Bu başlıklar bir bölüm olacak kadar uzun, bu yüzden bu diskin bir bölümü aralarında olabilir.",
@@ -17865,10 +17890,9 @@ const tr: LocaleDictionary = {
   "optical.import.noTitle": "Henüz başlık seçilmedi",
   "optical.import.copyKeptUntil": "Kopya {{date}} tarihine kadar saklanır",
   "optical.film.target": "İçe aktarılacağı yer",
+  "optical.film.targetHidden":
+    "Bu disk için seçilen başlık size görünür değil.",
   "optical.film.qualityProfile": "Kalite profili: {{profile}}",
-  "optical.film.readBanner":
-    "Disk hâlâ okunurken başlığı seçebilirsiniz. İçe aktarma, okuma bittiğinde ve seçiminiz onaylandığında başlar.",
-  "optical.film.readDone": "Disk okundu.",
   "optical.film.chooseTitle":
     "Bu diskin hangi başlığının film olduğunu seçin. Yalnızca o başlık içe aktarılır.",
   "optical.mapping.discTitle": "Disk başlığı",
@@ -17889,7 +17913,6 @@ const tr: LocaleDictionary = {
   "optical.split.lastChapter": "Kullanılan son disk bölümü",
   "optical.split.useWhole": "Başlığın tamamını kullan",
   "optical.split.followMenu": "Disk menüsündeki gibi ayır",
-  "optical.split.listing": "Başlıklar güncelleniyor…",
   "optical.split.unused": "Kullanılmayan disk bölümleri: {{chapters}}",
   "optical.split.parentNotOffered":
     "Disk bölümlerine göre ayrıldı. Dizi bölümlerini aşağıdaki parçalara atayın.",
@@ -17908,7 +17931,7 @@ const tr: LocaleDictionary = {
   "optical.mapping.partOf": "{{title}} öğesinin {{number}}. parçası",
   "optical.mapping.playsParts": "{{count}} parçasını sırayla oynatır",
   "optical.mapping.playAllNotOffered":
-    "Tümünü oynat: diskin diğer başlıklarını art arda oynatır ve içe aktarılmaz. Bölümleri o başlıklara atayın.",
+    "Tümünü oynat: diskin diğer başlıklarını art arda oynatır ve içe aktarılmaz.",
   "optical.mapping.possiblePlayAll":
     "Listedeki başlıklardan ikisini art arda oynatır. Ya bu başlığı ya da o ikisini bağlayın.",
   "optical.mapping.menuButton": "{{title}} için menü düğmesi",
@@ -17984,8 +18007,8 @@ const tr: LocaleDictionary = {
     "Hiçbir başlık dosyası olmadan sona ermedi, bu yüzden yeniden denenecek bir şey yok.",
   "optical.refusal.readNotAcceptable":
     "Seçilen hiçbir başlık, okumanın tamamını okuyamadığı bir dosyayı beklemiyor; bu yüzden kabul edilecek bir okuma yok.",
-  "optical.refusal.noTranscodePolicy":
-    "Başlığın kalite profilinde dönüştürme ilkesi yok, bu yüzden diskin hiçbir başlığı kopyalanamaz.",
+  "optical.refusal.profileNotFound":
+    "Kalite profili veya kullandığı dönüştürme profili artık yok. Başka bir kalite profili seçin.",
   "optical.workers.title": "Disk okuma",
   "optical.workers.help":
     "Scryer'ın her worker'da disk okuyup okumadığı ve her worker'ın hangi okuyuculara sahip olduğu.",
@@ -18020,18 +18043,17 @@ const tr: LocaleDictionary = {
     "Sürücü, okuyucunun bu diskin kilidini açmasına izin vermedi. Yeniden okuyun veya aşağıdan başka bir okuyucu seçin.",
   "optical.refusal.readerDriveUnresolved":
     "MakeMKV bu diskin hangi sürücüde olduğunu belirleyemedi, bu yüzden hiçbir şey okunmadı. Yeniden okuyun veya aşağıdan başka bir okuyucu seçin.",
-  "optical.refusal.titleNotMapped":
-    "MakeMKV bu başlığı tek başına sunmuyor. İçe aktarmak için diskin tamamını kopyalayın.",
+  "optical.refusal.titleNotMapped": "MakeMKV bu başlığı tek başına sunmuyor.",
   "optical.refusal.titleTooLarge":
     "Bu başlık kendisi için ayrılan alandan büyük çıktı, bu yüzden gönderilmedi. Yeniden okuyun.",
   "optical.refusal.titlesModeUnavailable":
-    "Çalışandaki MakeMKV tek tek başlıkları okuyamıyor. Bunun yerine diskin tamamını kopyalayın.",
+    "Çalışandaki MakeMKV tek tek başlıkları okuyamıyor. Scryer bunun yerine diskin tamamını okur.",
   "optical.refusal.titleScanRequired":
     "Önce diskin başlıklarını MakeMKV ile listeleyin.",
   "optical.refusal.titleScanTimedOut":
-    "MakeMKV'nin diskin başlıklarını listelemesi çok uzun sürdü. Yeniden deneyin ya da diskin tamamını kopyalayın.",
+    "MakeMKV'nin diskin başlıklarını listelemesi çok uzun sürdü. Scryer bunun yerine diskin tamamını okur.",
   "optical.refusal.titleNotOffered":
-    "Seçilen bir başlık tek başına okunamıyor. Başkalarını seçin ya da diskin tamamını kopyalayın.",
+    "Seçilen bir başlık tek başına okunamıyor. Başkalarını seçin.",
   "optical.refusal.titleNotListed": "MakeMKV bu başlığı listelemiyor.",
   "optical.refusal.titleClipNotOffered":
     "MakeMKV bunu yalnızca daha uzun bir başlığın parçası olarak sunuyor.",
@@ -18057,7 +18079,7 @@ const tr: LocaleDictionary = {
   "optical.refusal.titleHashMismatch":
     "Bu başlık çalışanın okuduğu gibi ulaşmadı. Yeniden okuyun.",
   "optical.refusal.titleReadFailed":
-    "MakeMKV bu başlıktan bir dosya oluşturamadı. Yeniden okuyun ya da diskin tamamını kopyalayın.",
+    "MakeMKV bu başlıktan bir dosya oluşturamadı. Yeniden okuyun.",
   "optical.refusal.titleNotRead":
     "Bu başlık okunmadı. Diski yeniden takın ve tekrar okuyun.",
   "optical.refusal.workerCopyGone":
@@ -18171,14 +18193,9 @@ const tr: LocaleDictionary = {
   "optical.disc.ejected": "Disk çıkarıldı ve alınabilir.",
   "optical.disc.ejectFailed":
     "Disk çıkarılamadı: {{reason}} Elle çıkarılabilir.",
-  "optical.mapping.intro":
-    "İçe aktarmak istediğiniz her disk başlığına bölümlerini atayın. Bölümü olmayan başlıklar içe aktarılmaz.",
-  "optical.mapping.season": "Sezon",
-  "optical.mapping.allSeasons": "Tüm sezonlar",
   "optical.import.cancelDescription":
-    "Okuma durur ve diskten şimdiye kadar okunan kopya kaldırılır. Kitaplığınıza zaten yerleştirilmiş başlıklar olduğu yerde kalır.",
+    "İçe aktarma ve onun için diskten okunan her şey silinir. Kitaplığa zaten yerleştirilmiş başlıklar yerinde kalır.",
   "optical.import.keepImport": "İçe aktarmayı sürdür",
-  "optical.mapping.confirmed": "Bu bölümler diskin başlıkları için onaylandı.",
   "optical.refusal.readUnvouched":
     "Okuyucu sorun bildirmeden bitirdi, ancak bu başlığın tamamını okuduğunu doğrulayamıyor.",
   "optical.refusal.existingFilesUnanswered":
@@ -18211,17 +18228,15 @@ const tr: LocaleDictionary = {
     "{{size}} bozuk; ilki {{file}} dosyasında, {{sector}} numaralı sektörde.",
   "optical.import.unvouchedHeld":
     "Okuyucu sorun bildirmedi, ancak bu başlığın tamamını okuduğunu doğrulayamıyor: {{files}}. Bu okumayı olduğu gibi kullanın ya da diski yeniden okuyun.",
-  "optical.film.inspectingNoTitle":
-    "Bu diskin ait olduğu kitaplık başlığını seçin. Ardından diskten nelerin içe aktarılacağını seçin.",
-  "optical.start.intro":
-    "Nelerin içe aktarılacağını seçin, aşağıdaki soruları yanıtlayın ve başlatın. Bundan sonra Scryer yalnızca bir sorun çıkarsa size sorar.",
-  "optical.start.underWay":
-    "Seçimleriniz kaydedildi. Disk okunduktan sonra başlıkları kendiliğinden kodlanır ve içe aktarılır.",
   "optical.start.series": "Diski oku ve başlıkları içe aktar ({{count}})",
-  "optical.start.chosenTitles":
-    "Yalnızca bu başlıkları oku ve içe aktar ({{count}})",
   "optical.start.film": "Diski oku ve filmi içe aktar",
-  "optical.start.readOnly": "Diski şimdi oku, başlıkları sonra seç",
+  "optical.start.planTitles": "Yalnızca seçilen başlıkları okur ({{count}})",
+  "optical.start.planDisc": "Diskin tamamını okur",
+  "optical.start.planSize": "yaklaşık {{size}}",
+  "optical.start.planRemux": "remux olarak tutulur",
+  "optical.start.planRemuxSize":
+    "yaklaşık {{size}} boyutunda remux olarak tutulur",
+  "optical.start.planTranscode": "dönüştürülür",
   "optical.start.cannot": "Bu içe aktarma henüz başlatılamaz. {{reason}}",
   "optical.start.profileNotEncodable":
     '"{{profile}}" dönüştürme profili {{format}} biçimine kodluyor ve bağlı hiçbir çalışan bunu yapamıyor. Yapabilen birini bağlayın veya başka bir kalite profili seçin.',
@@ -18254,69 +18269,27 @@ const tr: LocaleDictionary = {
     "Okuyucu sorun bildirmezse okuması kullanılır. Kabul eden: {{name}}, {{time}}.",
   "optical.answers.existingReplaced": "Var olan dosyalar değiştirilir.",
   "optical.answers.existingKept": "Var olan dosyalar korunur.",
+  "optical.answers.nothingAsked": "Bu içe aktarma için yanıt gerekmedi.",
   "optical.answers.save": "Yanıtları kaydet",
   "optical.mapping.change": "Değiştir",
+  "optical.mapping.details": "{{title}} ayrıntıları",
+  "optical.mapping.remove": "{{title}} kaldır",
+  "optical.mapping.removed": "Kaldırılanlar",
+  "optical.mapping.restore": "{{title}} geri ekle",
   "optical.mapping.notImported": "İçe aktarılmaz",
-  "optical.assign.episode": "Bağlanacak bölüm",
-  "optical.assign.choose": "Bir bölüm seçin",
-  "optical.assign.allLinked": "Tüm bölümler bağlandı",
-  "optical.assign.instructions":
-    "Bir bölüm seçin, ardından menüde onu oynatan düğmeye kadar ilerleyin. Her tıklama onu bağlar ve bağlanmamış sonraki bölüme geçer.",
-  "optical.assign.onTitle": "· {{title}} üzerinde",
-  "optical.assign.unlink": "Bağlantıyı kaldır",
-  "optical.assign.undo": "Geri al",
-  "optical.assign.linked": "{{episode}}, {{title}} ile bağlandı.",
-  "optical.assign.added":
-    "{{title}} artık {{others}} ve {{episode}} bölümlerini tek dosya olarak birlikte içeriyor.",
-  "optical.assign.moved":
-    "{{episode}}, {{from}} başlığından {{title}} başlığına taşındı.",
-  "optical.assign.already": "{{title}} zaten {{episode}} bölümünü içeriyor.",
-  "optical.assign.otherSeason":
-    "{{title}} başka bir sezonun bölümlerini içeriyor ve bir başlık, bir sezon klasöründe bir dosyadır. Hiçbir şey bağlanmadı.",
   "optical.assign.playAll":
     "Bu düğme tüm bölümleri art arda oynatır, bu yüzden tek bir bölüme bağlanamaz. Bölümün kendi düğmesine tıklayın.",
-  "optical.assign.listing": "{{title}} bağlanmadan önce listeye ekleniyor…",
+  "optical.assign.listing": "{{title}} listeye ekleniyor…",
   "optical.assign.notImportable":
     "{{title}} içe aktarılamıyor, bu yüzden hiçbir şey bağlanmadı.",
-  "optical.assign.unlinked": "{{episode}} artık bağlı değil.",
-  "optical.assign.undone": "Geri alındı: {{episode}} eski yerinde.",
   "optical.assign.buttonHolds": "{{action}}; {{episodes}} içeriyor",
-  "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests": "{{action}}; öneri: {{episode}}",
-  "optical.suggestions.suggested": "Öneri: {{episode}}",
-  "optical.suggestions.accept": "Kabul et",
-  "optical.suggestions.acceptLabel":
-    "{{episode}} bölümünü önerildiği gibi {{title}} ile bağla",
-  "optical.suggestions.loading": "Diskteki bölümler TheDiscDB'ye soruluyor…",
-  "optical.suggestions.noRecord": "TheDiscDB'de bu disk için bölüm yok.",
   "optical.suggestions.otherTitle":
     "TheDiscDB bu diski tanıyor ancak bu dizi olarak değil, bu yüzden öneri yok.",
-  "optical.suggestions.noComparableId":
-    "TheDiscDB önerileri kullanılamıyor: bu dizinin Scryer'da TMDB veya IMDb kimliği yok.",
-  "optical.suggestions.unavailable":
-    "TheDiscDB'ye ulaşılamadı. Bu içe aktarma bir sonraki açılışta yeniden sorulacak.",
-  "optical.suggestions.available":
-    "TheDiscDB bu diskin başlıkları için bölüm öneriyor. Bir öneriyi kabul edene kadar hiçbir şey bağlanmaz.",
-  "optical.suggestions.noMatch":
-    "TheDiscDB bu diski tanıyor ancak bölümlerinin hiçbiri bu dizinin bölümleriyle eşleşmiyor.",
+  "optical.suggestions.filled": "Scryer doldurdu",
   "optical.suggestions.sourceTheDiscDb": "TheDiscDB'den",
   "optical.suggestions.sourceMenuText": "disk menüsünden",
   "optical.suggestions.sourceMenuPageLink": "disk menüsünün bir sayfasından",
   "optical.suggestions.sourceBoth": "TheDiscDB ve disk menüsünden",
-  "optical.suggestions.menuAvailable":
-    "Disk menüsündeki düğmelerin metni, diskin başlıkları için bölüm öneriyor. Bir öneriyi kabul edene kadar hiçbir şey bağlanmaz.",
-  "optical.suggestions.menuNoMatch":
-    "Disk menüsündeki düğmelerin metni bu dizinin bölüm adlarıyla açıkça eşleşmiyor.",
-  "optical.suggestions.menuNoTitles":
-    "Disk menüsü okundu, ancak düğmelerinin hangi başlıkları oynattığı bilinmiyor, bu yüzden metni hiçbir şey önermiyor.",
-  "optical.suggestions.menuUnavailable":
-    "Disk menüsünü çizen worker, düğmelerin metnini okuyamıyor.",
-  "optical.suggestions.menuFailed":
-    "Disk menüsündeki düğmelerin metni okunamadı.",
-  "optical.suggestions.useAll": "Önerileri kullan",
-  "optical.suggestions.used":
-    "Önerilen bölümler, bölümü olmayan başlıklara bağlandı.",
-  "optical.suggestions.undone": "Geri alındı: önerilen bağlantılar kaldırıldı.",
   "networkShares.title": "Ağ paylaşımları",
   "networkShares.help": "Scryer, bir NAS veya başka bir bilgisayardaki paylaşıma kendisi bağlanır.",
   "networkShares.empty": "Henüz ağ paylaşımı yok.",

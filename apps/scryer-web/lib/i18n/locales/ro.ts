@@ -5406,7 +5406,6 @@ const ro: LocaleDictionary = {
   "dashboard.discReadingEmpty": "Niciun disc nu este citit sau importat.",
   "dashboard.discReadingMore":
     "Mai multe importuri sunt listate la Discuri optice.",
-  "dashboard.discReadingWaiting": "Așteaptă inspectarea",
   "dashboard.discReadingStart": "Pornește importul",
   "dashboard.discReadingInsert": "Puneți discul la loc",
   "dashboard.lifecycleUpcoming": "Acțiuni de ciclu de viață iminente",
@@ -8361,6 +8360,7 @@ const ro: LocaleDictionary = {
     "Avertismentul a fost respins. Intrarea din clientul de descărcare, partajarea și fișierele au rămas neschimbate. O găsiți la „Avertismente respinse” pentru a relua urmărirea.",
   "queue.importTrackingResumed":
     "Urmărirea importului a fost reluată. Verificările normale de import se aplică în continuare.",
+  "queue.importCancelRequested": "Anularea importului a fost solicitată.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_STATE_NOT_ELIGIBLE":
     "Doar un import blocat poate fi respins și doar un import respins poate fi reluat. Reîmprospătați coada și încercați din nou.",
   "error.reason.INTEGRATION_DOWNLOAD_NOT_GRABBED":
@@ -14912,6 +14912,7 @@ const ro: LocaleDictionary = {
   "episodeAssign.loadingEpisodes": "Se încarcă episoadele…",
   "episodeAssign.loadFailed": "Încărcarea episoadelor a eșuat.",
   "episodeAssign.unchanged": "Fișierul este deja atribuit acestui episod.",
+  "episodeAssign.suggested": "Sugerat",
   "episodeAssign.apply": "Atribuie și redenumește",
   "episodeAssign.originalReleaseName": "Numele original al lansării",
   "episodeAssign.applying": "Se atribuie…",
@@ -16646,7 +16647,7 @@ const ro: LocaleDictionary = {
   "transcoding.settings.windowEndFor": "Sfârșitul intervalului {{number}}",
   "transcoding.detailsFor": "Detalii pentru {{name}}",
   "transcoding.profile.audio": "Audio",
-  "transcoding.profile.audioCopied": "Audio este copiat neschimbat.",
+  "transcoding.profile.audioCopied": "Pistele audio sunt copiate exact.",
   "transcoding.profile.deleteHelp":
     "Profilul de transcodare este șters. Acțiunea nu poate fi anulată.",
   "transcoding.profile.deleteTitle": "Ștergeți {{name}}?",
@@ -16657,7 +16658,7 @@ const ro: LocaleDictionary = {
   "transcoding.profile.new": "Profil nou",
   "transcoding.profile.saved": "Profilul de transcodare a fost salvat.",
   "transcoding.profile.video": "Video",
-  "transcoding.profile.videoCopied": "Video este copiat neschimbat.",
+  "transcoding.profile.videoCopied": "Videoclipul este copiat exact.",
   "transcoding.profile.title": "Profiluri de transcodare",
   "transcoding.profile.editTitle": "Editează profilul de transcodare",
   "transcoding.profile.usedBy": "Folosit de",
@@ -16763,8 +16764,9 @@ const ro: LocaleDictionary = {
     "Fișierul s-a schimbat în timp ce mașina îl citea.",
   "transcoding.qualityProfile.help":
     "Convertiți cu un profil de transcodare fișierele aduse de acest profil de calitate.",
-  "transcoding.qualityProfile.noProfiles":
-    "Încă niciun profil de transcodare. Creați unul în Automatizare, Transcodare.",
+  "transcoding.qualityProfile.noProfiles": "Încă niciun profil de transcodare.",
+  "transcoding.qualityProfile.createProfile":
+    "Creează un profil de transcodare",
   "transcoding.qualityProfile.noTranscode": "Nu transcoda",
   "transcoding.qualityProfile.original": "Fișierul original",
   "transcoding.original.placeholder": "Alege păstrarea sau ștergerea",
@@ -18295,8 +18297,7 @@ const ro: LocaleDictionary = {
   "optical.refusal.previewTicketExpired":
     "Accesul la acest clip a expirat. Deschideți-l din nou.",
   "optical.drive.import": "Importă",
-  "optical.drive.viewImport": "Vezi importul",
-  "optical.drive.viewTitleImport": "Vezi importul acestui titlu",
+  "optical.drive.continueImport": "Continuă importul",
   "optical.drive.eject": "Scoate",
   "optical.ejected": "Sertarul unității a fost deschis.",
   "optical.importCancelled": "Importul discului a fost anulat.",
@@ -18320,6 +18321,8 @@ const ro: LocaleDictionary = {
     "Meniul apare după copiere. Poate veni înainte de copiere când MakeMKV de pe worker este înregistrat.",
   "optical.menu.aheadLibraryMissing":
     "Meniul apare după copiere: biblioteca MakeMKV nu este instalată pe worker.",
+  "optical.menu.aheadLibraryNotLoaded":
+    "Meniul apare după copiere: biblioteca MakeMKV există pe worker, dar sistemul acestuia nu a încărcat-o.",
   "optical.menu.aheadNoRoom":
     "Meniul apare după copiere: workerul nu are destul spațiu liber pentru fișierele meniului.",
   "optical.menu.aheadCopyProtected":
@@ -18348,8 +18351,7 @@ const ro: LocaleDictionary = {
   "optical.menu.buttonLabel": "Butonul {{number}}: {{action}}",
   "optical.menu.opensPage": "Deschide pagina de meniu {{number}}",
   "optical.menu.heading": "Meniul discului",
-  "optical.menu.hint":
-    "Alegeți un buton pentru a selecta titlul pe care îl redă. Butoanele care nu selectează nimic sunt afișate, dar nu fac nimic.",
+  "optical.menu.enlarge": "Mai mare",
   "optical.menu.selectsTitle": "Selectează {{title}}",
   "optical.menu.selectsTitleChapter":
     "Selectează {{title}} de la capitolul {{chapter}}",
@@ -18379,11 +18381,63 @@ const ro: LocaleDictionary = {
     "Nu se știe ce redă: comenzile sale sunt prea lungi pentru a fi urmărite",
   "optical.menu.dependsOn.unknown":
     "Ce redă se stabilește abia în timpul redării discului",
+  "activity.opticalWaiting": "Discuri care așteaptă importul: {{count}}",
+  "optical.discKind.audioCd": "CD audio",
+  "optical.drive.notVideo": "Nu este un disc video",
+  "optical.drive.imported": "Importat",
+  "optical.status.starting": "Se obțin titlurile",
+  "optical.start.planTranscodeWith": "transcodat cu {{profile}}",
+  "optical.refusal.startFailed":
+    "Importul nu a putut fi pornit. Porniți-l din nou.",
+  "optical.refusal.titleNotDecrypted":
+    "O parte din acest titlu a rămas criptată. Citiți-l din nou.",
+  "optical.refusal.titleSyncLost":
+    "MakeMKV a returnat pentru acest titlu date care nu sunt video. Citiți-l din nou.",
+  "optical.refusal.titleLibraryEnded":
+    "MakeMKV s-a oprit în timp ce citea acest titlu. Citiți-l din nou.",
+  "optical.refusal.titleLibraryMissing":
+    "Biblioteca MakeMKV nu este instalată pe worker.",
+  "optical.refusal.titleLibraryNotLoaded":
+    "Biblioteca MakeMKV există pe worker, dar sistemul acestuia nu a încărcat-o.",
+  "optical.refusal.titleDiscNotOpened": "MakeMKV nu a putut deschide discul.",
+  "optical.refusal.titleNoRegistration":
+    "MakeMKV de pe worker nu este înregistrat.",
+  "optical.refusal.titleNotOnDisc":
+    "Discul nu conține tot videoclipul acestui titlu.",
+  "optical.refusal.titleReadStopped": "Citirea acestui titlu a fost oprită.",
+  "optical.refusal.titleReadTimedOut":
+    "Citirea acestui titlu a durat prea mult.",
+  "optical.refusal.titleNoRoom":
+    "Workerul nu are suficient spațiu liber pentru acest titlu.",
+  "optical.refusal.titleNotWritten": "Workerul nu a putut salva acest titlu.",
+  "optical.refusal.titleHelperFailed":
+    "Citirea acestui titlu a eșuat pe worker.",
+  "optical.cause.rangesNotRead":
+    "Nu s-a citit tot conținutul video al titlurilor alese.",
+  "optical.preview.none": "Încă nu există previzualizări.",
+  "optical.earlyPreview.scrambled":
+    "Previzualizările acestui disc apar în timp ce este citit.",
+  "optical.earlyPreview.stopped": "Crearea previzualizărilor a fost oprită.",
+  "optical.earlyPreview.notSupported":
+    "Acest worker nu poate crea previzualizări înainte de citire.",
+  "optical.earlyPreview.noTitles": "Discul nu are titluri de previzualizat.",
+  "optical.earlyPreview.titleLimit":
+    "Discul are prea multe titluri pentru a le previzualiza pe toate.",
+  "optical.earlyPreview.noPicture":
+    "Nu s-a putut obține nicio imagine din acest titlu.",
+  "optical.earlyPreview.clipUnreadable":
+    "Conținutul video al acestui titlu nu a putut fi citit pentru previzualizare.",
+  "optical.earlyPreview.decryptFailed":
+    "Conținutul video al discului nu a putut fi decriptat pentru previzualizări.",
+  "optical.earlyPreview.noRoom":
+    "Workerul nu are suficient spațiu liber pentru previzualizări.",
+  "optical.earlyPreview.timedOut":
+    "Crearea previzualizărilor a durat prea mult.",
+  "optical.earlyPreview.uploadFailed":
+    "Previzualizările nu au ajuns la Scryer.",
   "optical.preview.showFrames": "Afișează cadrele capitolelor",
   "optical.preview.show": "Previzualizare",
   "optical.preview.hide": "Ascunde previzualizarea",
-  "optical.preview.notReadYet":
-    "Previzualizările sunt disponibile după ce discul a fost citit.",
   "optical.preview.titleNotCopiedYet":
     "Previzualizarea este disponibilă după ce acest titlu a fost copiat de pe disc.",
   "optical.preview.readFailed":
@@ -18429,17 +18483,10 @@ const ro: LocaleDictionary = {
     "Se continuă citirea anterioară: {{received}} din {{total}} deja primiți",
   "optical.action.view": "Vezi",
   "optical.action.review": "Revizuiește",
-  "optical.action.tryMakemkv": "Încearcă MakeMKV",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV contactează producătorul prin rețea când rulează, iar Scryer nu poate dezactiva acest lucru.",
-  "optical.copy.heading": "Ce se copiază de pe un disc",
-  "optical.copy.settingHelp":
-    "Se folosește dacă un import nu alege altfel. Un disc care nu poate fi citit pe titluri este copiat în întregime.",
-  "optical.copy.wholeDisc": "Întregul disc",
-  "optical.copy.wholeDiscHelp":
-    "Copiază tot ce se află pe disc. Puteți alege titlurile în timpul citirii și mai târziu, fără disc.",
   "optical.place.worker":
     "Discul rămâne pe lucrătorul care îl citește. Acesta creează titlurile și le trimite doar pe ele către Scryer.",
   "optical.place.profileEncodes":
@@ -18454,21 +18501,6 @@ const ro: LocaleDictionary = {
     "Întregul disc este trimis către Scryer, deoarece lucrătorul nu îi poate copia titlurile.",
   "optical.place.alreadyStarted":
     "Întregul disc este trimis către Scryer, deoarece o citire anterioară a trimis deja o parte din el.",
-  "optical.copy.selectedTitles": "Doar titlurile pe care le aleg (MakeMKV)",
-  "optical.copy.selectedTitlesHelp":
-    "Alegeți titlurile înainte de citire. Meniul discului, imaginile și clipurile au nevoie de întregul disc, iar adăugarea ulterioară a unui titlu necesită din nou discul.",
-  "optical.copy.chosenBanner":
-    "Se citesc doar titlurile pe care le-ați ales. Adăugarea ulterioară a altui titlu necesită din nou discul.",
-  "optical.copy.scan": "Listează titlurile",
-  "optical.copy.scanIntro":
-    "MakeMKV listează mai întâi titlurile pe care le poate citi de pe acest disc. Pentru aceasta deschide discul, ceea ce durează aproximativ un minut.",
-  "optical.copy.scanning": "MakeMKV listează titlurile discului…",
-  "optical.copy.scanFailed": "Titlurile nu au putut fi listate: {{reason}}",
-  "optical.copy.notOffered": "Titluri care nu pot fi citite separat",
-  "optical.copy.notOfferedHelp":
-    "Copiați întregul disc pentru a le importa, de exemplu episoade pe care MakeMKV le oferă doar ca un singur titlu lung.",
-  "optical.copy.noneOffered":
-    "Niciun titlu de pe acest disc nu poate fi citit separat. Alegeți întregul disc pentru a le importa.",
   "optical.withheld.title": "Titluri pe care Scryer nu le poate importa",
   "optical.withheld.help":
     "Aceste titluri sunt destul de lungi pentru a fi un episod, așa că printre ele se poate afla un episod de pe acest disc.",
@@ -18481,10 +18513,9 @@ const ro: LocaleDictionary = {
   "optical.import.noTitle": "Niciun titlu ales încă",
   "optical.import.copyKeptUntil": "Copia este păstrată până la {{date}}",
   "optical.film.target": "Import în",
+  "optical.film.targetHidden":
+    "Titlul ales pentru acest disc nu este vizibil pentru dvs.",
   "optical.film.qualityProfile": "Profil de calitate: {{profile}}",
-  "optical.film.readBanner":
-    "Poți alege titlul cât timp discul încă se citește. Importul începe după ce citirea s-a terminat și alegerea ta este confirmată.",
-  "optical.film.readDone": "Discul a fost citit.",
   "optical.film.chooseTitle":
     "Alege care titlu al acestui disc este filmul. Doar acel titlu este importat.",
   "optical.mapping.discTitle": "Titlu de pe disc",
@@ -18505,7 +18536,6 @@ const ro: LocaleDictionary = {
   "optical.split.lastChapter": "Ultimul capitol folosit",
   "optical.split.useWhole": "Folosește titlul întreg",
   "optical.split.followMenu": "Împarte ca în meniul discului",
-  "optical.split.listing": "Se actualizează titlurile…",
   "optical.split.unused": "Capitole nefolosite: {{chapters}}",
   "optical.split.parentNotOffered":
     "Împărțit pe capitole. Atribuie episoadele părților de mai jos.",
@@ -18526,7 +18556,7 @@ const ro: LocaleDictionary = {
   "optical.mapping.partOf": "Elementul {{number}} din {{title}}",
   "optical.mapping.playsParts": "Redă pe rând cele {{count}} elemente ale sale",
   "optical.mapping.playAllNotOffered":
-    "Redă tot: redă alte titluri ale discului unul după altul și nu este importat. Atribuie episoadele acelor titluri.",
+    "Redă tot: redă alte titluri ale discului unul după altul și nu este importat.",
   "optical.mapping.possiblePlayAll":
     "Redă două dintre titlurile din listă unul după altul. Asociați fie acest titlu, fie pe celelalte două.",
   "optical.mapping.menuButton": "Butonul de meniu pentru {{title}}",
@@ -18605,8 +18635,8 @@ const ro: LocaleDictionary = {
     "Niciun titlu nu s-a încheiat fără fișierul său, deci nu este nimic de reîncercat.",
   "optical.refusal.readNotAcceptable":
     "Niciun titlu ales nu așteaptă un fișier pe care citirea nu l-a putut citi complet, deci nu există nicio citire de acceptat.",
-  "optical.refusal.noTranscodePolicy":
-    "Profilul de calitate al titlului nu are o politică de transcodare, deci niciun titlu al discului nu poate fi copiat.",
+  "optical.refusal.profileNotFound":
+    "Profilul de calitate sau profilul de transcodare pe care îl folosește nu mai există. Alege alt profil de calitate.",
   "optical.workers.title": "Citirea discurilor",
   "optical.workers.help":
     "Dacă Scryer citește discuri pe fiecare worker și ce cititoare are fiecare worker.",
@@ -18640,18 +18670,17 @@ const ro: LocaleDictionary = {
     "Unitatea nu a permis cititorului să deblocheze acest disc. Citiți-l din nou sau alegeți mai jos alt cititor.",
   "optical.refusal.readerDriveUnresolved":
     "MakeMKV nu a putut stabili în ce unitate se află acest disc, așa că nu s-a citit nimic. Citiți-l din nou sau alegeți alt cititor mai jos.",
-  "optical.refusal.titleNotMapped":
-    "MakeMKV nu oferă acest titlu separat. Copiați întregul disc pentru a-l importa.",
+  "optical.refusal.titleNotMapped": "MakeMKV nu oferă acest titlu separat.",
   "optical.refusal.titleTooLarge":
     "Acest titlu a ieșit mai mare decât spațiul rezervat pentru el, așa că nu a fost trimis. Citiți-l din nou.",
   "optical.refusal.titlesModeUnavailable":
-    "MakeMKV de pe lucrător nu poate citi titluri individuale. Copiați în schimb întregul disc.",
+    "MakeMKV de pe lucrător nu poate citi titluri individuale. Scryer citește în schimb întregul disc.",
   "optical.refusal.titleScanRequired":
     "Listați mai întâi titlurile discului cu MakeMKV.",
   "optical.refusal.titleScanTimedOut":
-    "MakeMKV a avut nevoie de prea mult timp pentru a lista titlurile discului. Încercați din nou sau copiați întregul disc.",
+    "MakeMKV a avut nevoie de prea mult timp pentru a lista titlurile discului. Scryer citește în schimb întregul disc.",
   "optical.refusal.titleNotOffered":
-    "Un titlu ales nu poate fi citit separat. Alegeți altele sau copiați întregul disc.",
+    "Un titlu ales nu poate fi citit separat. Alegeți altele.",
   "optical.refusal.titleNotListed": "MakeMKV nu listează acest titlu.",
   "optical.refusal.titleClipNotOffered":
     "MakeMKV oferă acest lucru doar ca parte a unui titlu mai lung.",
@@ -18678,7 +18707,7 @@ const ro: LocaleDictionary = {
   "optical.refusal.titleHashMismatch":
     "Acest titlu nu a ajuns așa cum l-a citit lucrătorul. Citiți-l din nou.",
   "optical.refusal.titleReadFailed":
-    "MakeMKV nu a putut crea un fișier din acest titlu. Citiți-l din nou sau copiați întregul disc.",
+    "MakeMKV nu a putut crea un fișier din acest titlu. Citiți-l din nou.",
   "optical.refusal.titleNotRead":
     "Acest titlu nu a fost citit. Introduceți din nou discul și citiți-l încă o dată.",
   "optical.refusal.workerCopyGone":
@@ -18805,15 +18834,9 @@ const ro: LocaleDictionary = {
   "optical.disc.ejected": "Discul a fost ejectat și poate fi scos.",
   "optical.disc.ejectFailed":
     "Discul nu a fost ejectat: {{reason}} Poate fi scos manual.",
-  "optical.mapping.intro":
-    "Atribuiți fiecărui titlu de pe disc pe care vreți să-l importați episoadele sale. Titlurile fără episod nu sunt importate.",
-  "optical.mapping.season": "Sezon",
-  "optical.mapping.allSeasons": "Toate sezoanele",
   "optical.import.cancelDescription":
-    "Citirea se oprește, iar copia citită de pe disc până acum este eliminată. Titlurile deja plasate în biblioteca ta rămân unde sunt.",
+    "Importul și tot ce s-a citit de pe disc pentru el sunt eliminate. Titlurile aflate deja în bibliotecă rămân la locul lor.",
   "optical.import.keepImport": "Păstrează importul",
-  "optical.mapping.confirmed":
-    "Aceste episoade sunt confirmate pentru titlurile discului.",
   "optical.refusal.readUnvouched":
     "Cititorul a terminat fără să raporteze vreo problemă, dar nu poate confirma că a citit acest titlu în întregime.",
   "optical.refusal.existingFilesUnanswered":
@@ -18848,17 +18871,14 @@ const ro: LocaleDictionary = {
     "{{size}} cu defecte, mai întâi în {{file}} la sectorul {{sector}}.",
   "optical.import.unvouchedHeld":
     "Cititorul nu a raportat nicio problemă, dar nu poate confirma că a citit acest titlu în întregime: {{files}}. Folosește această citire așa cum este sau citește discul din nou.",
-  "optical.film.inspectingNoTitle":
-    "Alege titlul din bibliotecă de care aparține acest disc. Apoi alege ce se importă de pe disc.",
-  "optical.start.intro":
-    "Alege ce se importă, răspunde la întrebările de mai jos, apoi pornește. După aceea, Scryer întreabă doar dacă ceva nu merge bine.",
-  "optical.start.underWay":
-    "Alegerile tale sunt salvate. După ce discul a fost citit, titlurile lui sunt codificate și importate de la sine.",
   "optical.start.series": "Citește discul și importă titlurile ({{count}})",
-  "optical.start.chosenTitles":
-    "Citește doar aceste titluri și importă ({{count}})",
   "optical.start.film": "Citește discul și importă filmul",
-  "optical.start.readOnly": "Citește discul acum, alege titlurile mai târziu",
+  "optical.start.planTitles": "Citește doar titlurile alese ({{count}})",
+  "optical.start.planDisc": "Citește întregul disc",
+  "optical.start.planSize": "aproximativ {{size}}",
+  "optical.start.planRemux": "păstrat ca remux",
+  "optical.start.planRemuxSize": "păstrat ca remux de aproximativ {{size}}",
+  "optical.start.planTranscode": "transcodat",
   "optical.start.cannot": "Acest import nu poate începe încă. {{reason}}",
   "optical.start.profileNotEncodable":
     "Profilul de transcodare „{{profile}}” codifică în {{format}}, iar niciun lucrător conectat nu poate face asta. Conectează unul care poate sau alege alt profil de calitate.",
@@ -18893,74 +18913,29 @@ const ro: LocaleDictionary = {
     "Dacă cititorul nu raportează probleme, citirea lui este folosită. Acceptat de {{name}}, {{time}}.",
   "optical.answers.existingReplaced": "Fișierele existente sunt înlocuite.",
   "optical.answers.existingKept": "Fișierele existente sunt păstrate.",
+  "optical.answers.nothingAsked":
+    "Acest import nu a avut nevoie de răspunsuri.",
   "optical.answers.save": "Salvează răspunsurile",
   "optical.mapping.change": "Modifică",
+  "optical.mapping.details": "Detalii despre {{title}}",
+  "optical.mapping.remove": "Elimină {{title}}",
+  "optical.mapping.removed": "Eliminate",
+  "optical.mapping.restore": "Adaugă {{title}} înapoi",
   "optical.mapping.notImported": "Nu se importă",
-  "optical.assign.episode": "Episod de legat",
-  "optical.assign.choose": "Alegeți un episod",
-  "optical.assign.allLinked": "Toate episoadele sunt legate",
-  "optical.assign.instructions":
-    "Alegeți un episod, apoi parcurgeți meniul până la butonul care îl redă. Fiecare clic îl leagă și trece la următorul episod nelegat.",
-  "optical.assign.onTitle": "· pe {{title}}",
-  "optical.assign.unlink": "Dezleagă",
-  "optical.assign.undo": "Anulează",
-  "optical.assign.linked": "{{episode}} este legat de {{title}}.",
-  "optical.assign.added":
-    "{{title}} conține acum {{others}} și {{episode}} împreună, ca un singur fișier.",
-  "optical.assign.moved":
-    "{{episode}} a fost mutat de pe {{from}} pe {{title}}.",
-  "optical.assign.already": "{{title}} conține deja {{episode}}.",
-  "optical.assign.otherSeason":
-    "{{title}} conține episoade din alt sezon, iar un titlu este un fișier într-un dosar de sezon. Nu s-a legat nimic.",
   "optical.assign.playAll":
     "Acest buton redă toate episoadele unul după altul, deci nu poate fi legat de un singur episod. Faceți clic pe butonul episodului însuși.",
-  "optical.assign.listing":
-    "Se adaugă {{title}} în listă înainte de a fi legat…",
+  "optical.assign.listing": "Se adaugă {{title}} în listă…",
   "optical.assign.notImportable":
     "{{title}} nu poate fi importat, deci nu s-a legat nimic.",
-  "optical.assign.unlinked": "{{episode}} nu mai este legat.",
-  "optical.assign.undone": "Anulat: {{episode}} este din nou unde era.",
   "optical.assign.buttonHolds": "{{action}}; conține {{episodes}}",
-  "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests": "{{action}}; sugestie: {{episode}}",
-  "optical.suggestions.suggested": "Sugestie: {{episode}}",
-  "optical.suggestions.accept": "Acceptă",
-  "optical.suggestions.acceptLabel":
-    "Asociază {{episode}} cu {{title}}, conform sugestiei",
-  "optical.suggestions.loading":
-    "Se întreabă TheDiscDB ce episoade conține discul…",
-  "optical.suggestions.noRecord":
-    "TheDiscDB nu are episoade pentru acest disc.",
   "optical.suggestions.otherTitle":
     "TheDiscDB cunoaște acest disc, dar nu ca acest serial, deci nu sugerează nimic.",
-  "optical.suggestions.noComparableId":
-    "Sugestiile TheDiscDB nu sunt disponibile: acest serial nu are niciun ID TMDB sau IMDb în Scryer.",
-  "optical.suggestions.unavailable":
-    "TheDiscDB nu a putut fi contactat. Va fi întrebat din nou la următoarea deschidere a acestui import.",
-  "optical.suggestions.available":
-    "TheDiscDB sugerează episoade pentru titlurile acestui disc. Nimic nu este asociat până nu accepți o sugestie.",
-  "optical.suggestions.noMatch":
-    "TheDiscDB cunoaște acest disc, dar niciunul dintre episoadele lui nu corespunde episoadelor acestui serial.",
+  "optical.suggestions.filled": "Completat de Scryer",
   "optical.suggestions.sourceTheDiscDb": "din TheDiscDB",
   "optical.suggestions.sourceMenuText": "din meniul discului",
   "optical.suggestions.sourceMenuPageLink":
     "dintr-o pagină a meniului discului",
   "optical.suggestions.sourceBoth": "din TheDiscDB și din meniul discului",
-  "optical.suggestions.menuAvailable":
-    "Textul butoanelor din meniul discului sugerează episoade pentru titlurile lui. Nimic nu este asociat până nu accepți o sugestie.",
-  "optical.suggestions.menuNoMatch":
-    "Textul butoanelor din meniul discului nu corespunde clar titlurilor episoadelor acestui serial.",
-  "optical.suggestions.menuNoTitles":
-    "Meniul discului a fost citit, dar nu se știe ce titluri redau butoanele lui, așa că textul lui nu sugerează nimic.",
-  "optical.suggestions.menuUnavailable":
-    "Workerul care a desenat meniul discului nu poate citi textul butoanelor.",
-  "optical.suggestions.menuFailed":
-    "Textul butoanelor din meniul discului nu a putut fi citit.",
-  "optical.suggestions.useAll": "Folosește sugestiile",
-  "optical.suggestions.used":
-    "Episoadele sugerate sunt asociate titlurilor care nu aveau niciunul.",
-  "optical.suggestions.undone":
-    "Anulat: asocierile sugerate au fost eliminate.",
   "networkShares.title": "Partajări de rețea",
   "networkShares.help": "Scryer se conectează singur la o partajare de pe un NAS sau de pe alt computer.",
   "networkShares.empty": "Nicio partajare de rețea încă.",

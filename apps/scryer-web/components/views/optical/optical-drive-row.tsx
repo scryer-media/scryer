@@ -11,7 +11,9 @@ import { getProgressBarColor } from "@/lib/utils/activity-utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import {
   OPTICAL_DISC_FORMAT_KEYS,
+  OPTICAL_DISC_KIND_KEYS,
   OPTICAL_DRIVE_STATE_KEYS,
+  opticalDiscNoteKey,
   opticalDriveTone,
 } from "@/lib/utils/optical-drives";
 import type { OpticalReaderKind } from "@/lib/utils/optical-import-status";
@@ -77,22 +79,40 @@ export function OpticalDriveRow({
   id,
   drive,
   index,
+  workerName,
   read,
   actions,
 }: {
   id: string;
-  drive: Pick<OpticalDrive, "label" | "state" | "formats">;
+  /** The disc's kind and import are left out where only drives are listed. */
+  drive: Pick<OpticalDrive, "label" | "state" | "formats"> &
+    Partial<Pick<OpticalDrive, "discKind" | "finishedImportId">>;
   /** The drive's place on its worker, for a drive without a label. */
   index: number;
+  /** The drive's worker, where the drives are not grouped by it. */
+  workerName?: string;
   read?: OpticalDriveRead | null;
   actions?: ReactNode;
 }) {
   const t = useTranslate();
   const tone = opticalDriveTone(drive.state);
-  const formats = drive.formats
-    .filter((format) => format !== "UNKNOWN")
-    .map((format) => t(OPTICAL_DISC_FORMAT_KEYS[format]))
-    .join(", ");
+  const kindKey = drive.discKind
+    ? OPTICAL_DISC_KIND_KEYS[drive.discKind]
+    : null;
+  const noteKey = opticalDiscNoteKey({
+    state: drive.state,
+    discKind: drive.discKind ?? null,
+    finishedImportId: drive.finishedImportId ?? null,
+  });
+  // The disc's own kind, else what the drive says it may be.
+  const formats = kindKey
+    ? t(kindKey)
+    : noteKey
+      ? ""
+      : drive.formats
+          .filter((format) => format !== "UNKNOWN")
+          .map((format) => t(OPTICAL_DISC_FORMAT_KEYS[format]))
+          .join(", ");
   return (
     <li
       id={id}
@@ -104,11 +124,22 @@ export function OpticalDriveRow({
           {drive.label ?? t("optical.driveNumber", { number: index + 1 })}
         </div>
         <div className="flex flex-wrap gap-x-2 text-xs">
-          <span className={cn(tone ? STATUS_TONE_CLASS[tone] : null)}>
-            {t(OPTICAL_DRIVE_STATE_KEYS[drive.state])}
+          <span
+            className={cn(
+              noteKey
+                ? STATUS_TONE_CLASS.muted
+                : tone
+                  ? STATUS_TONE_CLASS[tone]
+                  : null,
+            )}
+          >
+            {t(noteKey ?? OPTICAL_DRIVE_STATE_KEYS[drive.state])}
           </span>
           {formats ? (
             <span className="text-muted-foreground">{formats}</span>
+          ) : null}
+          {workerName ? (
+            <span className="text-muted-foreground">{workerName}</span>
           ) : null}
         </div>
         {read ? (

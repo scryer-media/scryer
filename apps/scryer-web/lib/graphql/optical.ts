@@ -18,21 +18,16 @@ export type OpticalSettings = {
   enabled: boolean;
   autoFallback: boolean;
   ejectAfterRead: boolean;
-  /** What a disc read copies unless its start says otherwise. */
-  copyMode: OpticalCopyMode;
 };
 
 /** What a disc read copies. */
 export type OpticalCopyMode = "WHOLE_DISC" | "SELECTED_TITLES";
 
-/** How an import's disc can be read, and how it is unless said otherwise. */
-export type OpticalCopyChoices = {
-  default: OpticalCopyMode;
-  available: OpticalCopyMode[];
-};
-
 /** Where MakeMKV's scan of a disc for its titles stands. */
 export type OpticalTitleScan = "NONE" | "SCANNING" | "READY" | "FAILED";
+
+/** What becomes of the chosen titles between the disc and the library. */
+export type OpticalPlannedWork = "REMUX" | "TRANSCODE";
 
 /** Why a disc title cannot be, or was not, read alone. */
 export type OpticalTitleReason =
@@ -49,7 +44,21 @@ export type OpticalTitleReason =
   | "OPTICAL_TITLE_HASH_MISMATCH"
   | "OPTICAL_TITLE_READ_FAILED"
   | "OPTICAL_TITLE_READ_SKIPPED"
-  | "OPTICAL_TITLE_NOT_READ";
+  | "OPTICAL_TITLE_NOT_READ"
+  | "OPTICAL_TITLE_NOT_DECRYPTED"
+  | "OPTICAL_TITLE_SYNC_LOST"
+  | "OPTICAL_TITLE_LIBRARY_ENDED"
+  | "OPTICAL_TITLE_LIBRARY_MISSING"
+  | "OPTICAL_TITLE_LIBRARY_NOT_LOADED"
+  | "OPTICAL_TITLE_DISC_NOT_OPENED"
+  | "OPTICAL_TITLE_DISC_CHANGED"
+  | "OPTICAL_TITLE_NO_REGISTRATION"
+  | "OPTICAL_TITLE_NOT_ON_DISC"
+  | "OPTICAL_TITLE_READ_STOPPED"
+  | "OPTICAL_TITLE_READ_TIMED_OUT"
+  | "OPTICAL_TITLE_NO_ROOM"
+  | "OPTICAL_TITLE_NOT_WRITTEN"
+  | "OPTICAL_TITLE_HELPER_FAILED";
 
 /** Why Scryer leaves a title of the disc out, before anything reads it. */
 export type OpticalTitleWithheldReason =
@@ -73,8 +82,6 @@ export type OpticalTitleNotOffered = {
 
 /** One page of the titles of a disc that are not offered. */
 export type OpticalTitlesNotOfferedPage = {
-  /** MakeMKV scanned the disc, so what it cannot deliver is among them. */
-  scanned: boolean;
   titles: OpticalTitleNotOffered[];
   endCursor: string | null;
   hasNextPage: boolean;
@@ -97,6 +104,15 @@ export type OpticalDriveState =
 
 export type OpticalDiscFormat = "BLU_RAY" | "UHD" | "DVD" | "UNKNOWN";
 
+/** What kind of disc is in a drive. */
+export type OpticalDiscKind =
+  | "DVD_VIDEO"
+  | "BLURAY_VIDEO"
+  | "UHD_BLURAY_VIDEO"
+  | "AUDIO_CD"
+  | "OTHER"
+  | "UNKNOWN";
+
 /** An optical drive on a connected worker. Its ids are not for display. */
 export type OpticalDrive = {
   id: string;
@@ -105,13 +121,16 @@ export type OpticalDrive = {
   state: OpticalDriveState;
   formats: OpticalDiscFormat[];
   label: string | null;
+  /** Null when no disc is known to be in it. */
+  discKind: OpticalDiscKind | null;
+  /** The import that brought in the disc it holds; null when none did. */
+  finishedImportId: string | null;
 };
 
 const SETTINGS_FIELDS = `
     enabled
     autoFallback
-    ejectAfterRead
-    copyMode`;
+    ejectAfterRead`;
 
 export const opticalSettingsQuery = `query OpticalSettings {
   opticalSettings {${SETTINGS_FIELDS}
@@ -120,13 +139,13 @@ export const opticalSettingsQuery = `query OpticalSettings {
 }`;
 
 export const setOpticalMakemkvKeyMutation = `mutation SetOpticalMakemkvKey($registrationKey: String!) {
-  setOpticalMakemkvKey(registrationKey: $registrationKey) {
+  setOpticalMakemkvKey(registrationKey: $registrationKey) {${SETTINGS_FIELDS}
     makemkvKeySet
   }
 }`;
 
 export const removeOpticalMakemkvKeyMutation = `mutation RemoveOpticalMakemkvKey {
-  removeOpticalMakemkvKey {
+  removeOpticalMakemkvKey {${SETTINGS_FIELDS}
     makemkvKeySet
   }
 }`;
@@ -144,6 +163,8 @@ export const opticalDrivesQuery = `query OpticalDrives {
     state
     formats
     label
+    discKind
+    finishedImportId
   }
 }`;
 
@@ -160,12 +181,6 @@ export const opticalDrivesForWorkersQuery = `query OpticalDrivesForWorkers {
 
 export const inspectOpticalDiscMutation = `mutation InspectOpticalDisc($driveId: ID!) {
   inspectOpticalDisc(driveId: $driveId)
-}`;
-
-// Without a quality profile the server uses the one the import was started
-// with before, else the one the title resolves to.
-export const startOpticalImportMutation = `mutation StartOpticalImport($importId: ID!, $titleId: ID!, $qualityProfileId: ID, $copyMode: OpticalCopyMode, $titles: [OpticalSelectedTitleInput!], $answers: OpticalImportAnswersInput) {
-  startOpticalImport(importId: $importId, titleId: $titleId, qualityProfileId: $qualityProfileId, copyMode: $copyMode, titles: $titles, answers: $answers)
 }`;
 
 /** What becomes of a chosen episode or film that has a file already. */
@@ -211,40 +226,38 @@ export type OpticalStartCheck = {
   titleIdsWithFiles: string[];
   /** Chosen titles whose Dolby Vision the quality profile would lose. */
   titleIdsLosingDolbyVision: string[];
+  /** Null when the quality profile is gone. */
+  plannedWork: OpticalPlannedWork | null;
+  /** The transcode profile that encodes them; null for a remux. */
+  transcodeProfileName: string | null;
+  /**
+   * What the chosen titles take on the disc, which the files of a remux come
+   * to about; null when not known.
+   */
+  chosenTitlesBytes: number | string | null;
+  /** What Scryer decided from the chosen titles that the read copies. */
+  copyMode: OpticalCopyMode | null;
+  /** The bytes that read takes from the disc; null when not known. */
+  readBytes: number | string | null;
 };
 
-export const opticalStartCheckQuery = `query OpticalStartCheck($importId: ID!, $titleId: ID!, $qualityProfileId: ID, $copyMode: OpticalCopyMode, $titles: [OpticalSelectedTitleInput!], $answers: OpticalImportAnswersInput) {
-  opticalStartCheck(importId: $importId, titleId: $titleId, qualityProfileId: $qualityProfileId, copyMode: $copyMode, titles: $titles, answers: $answers) {
+export const opticalStartCheckQuery = `query OpticalStartCheck($importId: ID!, $titleId: ID!, $qualityProfileId: ID, $titles: [OpticalSelectedTitleInput!], $answers: OpticalImportAnswersInput) {
+  opticalStartCheck(importId: $importId, titleId: $titleId, qualityProfileId: $qualityProfileId, titles: $titles, answers: $answers) {
     refusalCode
     refusalFacts
     warnings { kind opensAt }
     titleIdsWithFiles
     titleIdsLosingDolbyVision
-  }
-}`;
-
-export const answerOpticalImportMutation = `mutation AnswerOpticalImport($importId: ID!, $answers: OpticalImportAnswersInput!) {
-  answerOpticalImport(importId: $importId, answers: $answers) {
-    id
-    answers { acceptUnvouched acceptUnvouchedDefault acceptedBy acceptedAt existingFiles }
-  }
-}`;
-
-export const opticalCopyChoicesQuery = `query OpticalCopyChoices($importId: ID!) {
-  opticalCopyChoices(importId: $importId) { default available }
-}`;
-
-// MakeMKV opens the disc and lists its titles; `titleScan` says how far.
-export const scanOpticalTitlesMutation = `mutation ScanOpticalTitles($importId: ID!) {
-  scanOpticalTitles(importId: $importId) {
-    id
-    titleScan
+    plannedWork
+    transcodeProfileName
+    chosenTitlesBytes
+    copyMode
+    readBytes
   }
 }`;
 
 export const opticalTitlesNotOfferedQuery = `query OpticalTitlesNotOffered($importId: ID!, $first: Int, $after: String, $titleId: ID) {
   opticalTitlesNotOffered(importId: $importId, first: $first, after: $after, titleId: $titleId) {
-    scanned
     titles { discTitleId reason navigation durationSeconds }
     endCursor
     hasNextPage
@@ -366,6 +379,7 @@ export type OpticalReadCauseKind =
   | "READ_TITLE_TOO_LARGE"
   | "READ_TITLE_UNNAMED"
   | "READ_TITLE_NO_FILE"
+  | "READ_RANGES_NOT_READ"
   | "UNKNOWN";
 
 /** How a file's upload from the worker to Scryer failed. */
@@ -512,13 +526,13 @@ export type OpticalImport = {
   readerPhase: OpticalReaderPhase | null;
   /** What the last read copied, or the next one would. */
   copyMode: OpticalCopyMode;
+  titleScan: OpticalTitleScan;
+  /** Why the scan failed, as an `OPTICAL_*` code; null otherwise. */
+  titleScanCode: string | null;
   /** Where its read leaves the disc's files. */
   discPlace: OpticalDiscPlace;
   /** Why the read sends the disc to Scryer; null when it does not. */
   discUploadReason: OpticalUploadReason | null;
-  titleScan: OpticalTitleScan;
-  /** Why the scan failed, as an `OPTICAL_*` code; null otherwise. */
-  titleScanCode: string | null;
   titleId: string | null;
   /** The library title's name; null until the read starts. */
   titleName: string | null;
@@ -536,8 +550,62 @@ export type OpticalImport = {
   };
   /** Whether the viewer may cancel it: its owner or an administrator. */
   viewerCanCancel: boolean;
+  /** A start was asked for and waits for the scan of the disc's titles. */
+  startWaiting: boolean;
+  /** The import that already had this disc, which ended this one. */
+  sameDiscImportId: string | null;
   expiresAt: string;
   updatedAt: string;
+};
+
+/**
+ * What a draft says of one title: nobody decided, chosen, not imported by the
+ * operator's word, or taken off the import.
+ */
+export type OpticalDraftTitleState =
+  "UNDECIDED" | "CHOSEN" | "CLEARED" | "REMOVED";
+
+/** Whether the operator said it or Scryer filled it in. */
+export type OpticalDraftOrigin = "OPERATOR" | "SUGGESTED";
+
+export type OpticalDraftTitle = {
+  discTitleId: string;
+  state: OpticalDraftTitleState;
+  origin: OpticalDraftOrigin;
+  /** The operator asked for it by name, off a menu or a list. */
+  askedFor: boolean;
+  /** Empty unless chosen, and for a film. */
+  episodeIds: string[];
+};
+
+/** How one title is divided; no chapters keeps it whole. */
+export type OpticalDraftPieces = {
+  discTitleId: string;
+  firstChapters: number[];
+  lastChapter: number | null;
+};
+
+/** What was picked for an import so far, kept by the server. */
+export type OpticalImportDraft = {
+  titleId: string | null;
+  titleName: string | null;
+  titleFacet: "MOVIE" | "SERIES" | "ANIME" | null;
+  qualityProfileId: string | null;
+  titles: OpticalDraftTitle[];
+  pieces: OpticalDraftPieces[];
+};
+
+/** One import with what was picked for it. */
+export type OpticalImportDetail = OpticalImport & {
+  draft: OpticalImportDraft;
+};
+
+export type OpticalDraftTitleInput = {
+  discTitleId: string;
+  state: OpticalDraftTitleState;
+  episodeIds?: string[];
+  /** Left out to keep what the draft has. */
+  askedFor?: boolean;
 };
 
 const CAUSE_FIELDS = `kind file count of expectedBytes actualBytes message error exitStatus ioFault uploadFault uploadStatus uploadRefusal`;
@@ -567,10 +635,10 @@ const IMPORT_FIELDS = `
     readerTotalBytes
     readerPhase
     copyMode
-    discPlace
-    discUploadReason
     titleScan
     titleScanCode
+    discPlace
+    discUploadReason
     titleId
     titleName
     titleFacet
@@ -578,8 +646,20 @@ const IMPORT_FIELDS = `
     answers { acceptUnvouched acceptUnvouchedDefault acceptedBy acceptedAt existingFiles }
     progress { state stageCounts { stage count } }
     viewerCanCancel
+    startWaiting
+    sameDiscImportId
     expiresAt
     updatedAt`;
+
+const IMPORT_DETAIL_FIELDS = `${IMPORT_FIELDS}
+    draft {
+      titleId
+      titleName
+      titleFacet
+      qualityProfileId
+      titles { discTitleId state origin askedFor episodeIds }
+      pieces { discTitleId firstChapters lastChapter }
+    }`;
 
 export const opticalImportsQuery = `query OpticalImports($first: Int, $after: String, $state: OpticalImportState) {
   opticalImports(first: $first, after: $after, state: $state) {
@@ -601,6 +681,7 @@ export const opticalOpenImportsQuery = `query OpticalOpenImports($after: String)
       readPhase
       titleId
       discLabel
+      viewerCanCancel
     }
     endCursor
     hasNextPage
@@ -608,7 +689,37 @@ export const opticalOpenImportsQuery = `query OpticalOpenImports($after: String)
 }`;
 
 export const opticalImportQuery = `query OpticalImport($id: ID!) {
-  opticalImport(id: $id) {${IMPORT_FIELDS}
+  opticalImport(id: $id) {${IMPORT_DETAIL_FIELDS}
+  }
+}`;
+
+// Without a quality profile the server uses the draft's, else the one the
+// title resolves to. What the read copies is the server's to decide, from the
+// chosen titles; it lists the disc's titles by itself when it needs them, and
+// `startWaiting` says so meanwhile.
+export const startOpticalImportMutation = `mutation StartOpticalImport($importId: ID!, $titleId: ID!, $qualityProfileId: ID, $titles: [OpticalSelectedTitleInput!], $answers: OpticalImportAnswersInput) {
+  startOpticalImport(importId: $importId, titleId: $titleId, qualityProfileId: $qualityProfileId, titles: $titles, answers: $answers) {${IMPORT_DETAIL_FIELDS}
+  }
+}`;
+
+// Before a start or after it, until the import ends.
+export const answerOpticalImportMutation = `mutation AnswerOpticalImport($importId: ID!, $answers: OpticalImportAnswersInput!) {
+  answerOpticalImport(importId: $importId, answers: $answers) {${IMPORT_DETAIL_FIELDS}
+  }
+}`;
+
+export const setOpticalImportTargetMutation = `mutation SetOpticalImportTarget($importId: ID!, $titleId: ID, $qualityProfileId: ID) {
+  setOpticalImportTarget(importId: $importId, titleId: $titleId, qualityProfileId: $qualityProfileId) {${IMPORT_DETAIL_FIELDS}
+  }
+}`;
+
+export const editOpticalImportTitlesMutation = `mutation EditOpticalImportTitles($importId: ID!, $origin: OpticalDraftOrigin!, $titles: [OpticalDraftTitleInput!]!) {
+  editOpticalImportTitles(importId: $importId, origin: $origin, titles: $titles) {${IMPORT_DETAIL_FIELDS}
+  }
+}`;
+
+export const setOpticalImportPiecesMutation = `mutation SetOpticalImportPieces($importId: ID!, $pieces: [OpticalTitlePiecesInput!]!) {
+  setOpticalImportPieces(importId: $importId, pieces: $pieces) {${IMPORT_DETAIL_FIELDS}
   }
 }`;
 
@@ -842,6 +953,70 @@ export type OpticalPreviewRequestInput =
 
 export const requestOpticalPreviewMutation = `mutation RequestOpticalPreview($importId: ID!, $request: OpticalPreviewRequestInput!) {
   requestOpticalPreview(importId: $importId, request: $request) { ${opticalPreviewFields} }
+}`;
+
+export type OpticalEarlyPreviewsState =
+  "COMPLETE" | "PARTIAL" | "FAILED" | "UNKNOWN";
+
+/** Why stills taken before the read are missing, one or all of them. */
+export type OpticalEarlyPreviewCause =
+  | "STOPPED"
+  | "NOT_SUPPORTED"
+  | "NO_REGISTRATION"
+  | "LIBRARY_MISSING"
+  | "LIBRARY_NOT_LOADED"
+  | "DISC_NOT_OPENED"
+  | "DISC_UNREADABLE"
+  | "DISC_CHANGED"
+  | "DRIVE_BUSY"
+  | "NO_TITLES"
+  | "TITLE_LIMIT"
+  | "SCRAMBLED"
+  | "NO_ACCESS_POINT"
+  | "CLIP_NOT_FOUND"
+  | "CLIP_UNREADABLE"
+  | "DECRYPT_FAILED"
+  | "NOT_DECODED"
+  | "TOO_LARGE"
+  | "NO_ROOM"
+  | "TIMED_OUT"
+  | "HELPER_FAILED"
+  | "UPLOAD_FAILED"
+  | "UNKNOWN";
+
+export type OpticalEarlyStill = {
+  sample: number;
+  /** A Long scalar, as the API sends it. */
+  atMs: number | string;
+  chapter: number | null;
+  /** Of this server, fetched with the session like every preview file. */
+  url: string;
+};
+
+/** The stills taken of a disc's titles before its read. */
+export type OpticalEarlyPreviews = {
+  running: boolean;
+  /** Null while none ended. */
+  state: OpticalEarlyPreviewsState | null;
+  cause: OpticalEarlyPreviewCause | null;
+  titles: {
+    discTitleId: string;
+    stills: OpticalEarlyStill[];
+    missing: { sample: number; cause: OpticalEarlyPreviewCause }[];
+  }[];
+};
+
+export const opticalEarlyPreviewsQuery = `query OpticalEarlyPreviews($importId: ID!) {
+  opticalEarlyPreviews(importId: $importId) {
+    running
+    state
+    cause
+    titles {
+      discTitleId
+      stills { sample atMs chapter url }
+      missing { sample cause }
+    }
+  }
 }`;
 
 /** A short-lived ticket a `<video>` element opens one preview file with. */

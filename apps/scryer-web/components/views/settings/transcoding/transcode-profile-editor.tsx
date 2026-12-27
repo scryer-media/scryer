@@ -244,11 +244,15 @@ function ToggleGroup<T extends string>({
   );
 }
 
-/** A panel with an on/off switch in its header; off hides the body. */
+/**
+ * A panel with an on/off switch in its header; off puts a line on what then
+ * happens in place of the body.
+ */
 function SwitchPanel({
   id,
   title,
   help,
+  whenOff,
   on,
   disabled,
   onChange,
@@ -257,6 +261,7 @@ function SwitchPanel({
   id: string;
   title: string;
   help: string;
+  whenOff: string;
   on: boolean;
   disabled: boolean;
   onChange: (on: boolean) => void;
@@ -281,7 +286,14 @@ function SwitchPanel({
         <div className="space-y-4 border-t border-[var(--scry-border3)] p-4">
           {children}
         </div>
-      ) : null}
+      ) : (
+        <p
+          id={selectorId(id, "off")}
+          className="border-t border-[var(--scry-border3)] px-4 py-3 text-sm text-muted-foreground"
+        >
+          {whenOff}
+        </p>
+      )}
     </div>
   );
 }
@@ -473,6 +485,7 @@ export function TranscodeProfileEditor({
                 id={id("video")}
                 title={t("transcoding.profile.video")}
                 help={t("transcoding.profile.videoOffHelp")}
+                whenOff={t("transcoding.profile.videoCopied")}
                 on={draft.videoOn}
                 disabled={disabled}
                 onChange={(videoOn) => onChange({ videoOn })}
@@ -523,6 +536,7 @@ export function TranscodeProfileEditor({
                 id={id("audio")}
                 title={t("transcoding.profile.audio")}
                 help={t("transcoding.profile.audioOffHelp")}
+                whenOff={t("transcoding.profile.audioCopied")}
                 on={draft.audioOn}
                 disabled={disabled}
                 onChange={(audioOn) => onChange({ audioOn })}

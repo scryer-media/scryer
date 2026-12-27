@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   opticalAssignmentsFrom,
+  opticalEpisodesOfOneSeason,
   opticalMappingConfirmable,
   opticalMappingNamesUnlisted,
   opticalMappingRefusal,
@@ -56,14 +57,14 @@ test("a confirmed selection shows again as its assignments", () => {
 });
 
 const seasonOf = new Map([
-  ["e1", "Season 1"],
-  ["e2", "Season 1"],
-  ["e9", "Season 2"],
+  ["e1", 1],
+  ["e2", 1],
+  ["e9", 2],
 ]);
 
 test("a title takes the season of its first episode, and holds no other", () => {
   assert.equal(opticalTitleSeason([], seasonOf), null);
-  assert.equal(opticalTitleSeason(["unknown", "e9"], seasonOf), "Season 2");
+  assert.equal(opticalTitleSeason(["unknown", "e9"], seasonOf), 2);
   const mixed = new Map([
     ["t1", ["e1", "e9"]],
     ["t2", ["e2"]],
@@ -154,4 +155,26 @@ test("each play item's title follows its playlist in item order", () => {
     grouped.map((title) => title.id),
     ["00001", "00001.1", "00001.2", "00004", "00009.1"],
   );
+});
+
+test("an episode of another season replaces those of the season a title had", () => {
+  const seasonOf = new Map([
+    ["e1", 1],
+    ["e2", 1],
+    ["f1", 2],
+  ]);
+  assert.deepEqual(opticalEpisodesOfOneSeason(["e1"], ["e1", "e2"], seasonOf), [
+    "e1",
+    "e2",
+  ]);
+  assert.deepEqual(
+    opticalEpisodesOfOneSeason(["e1", "e2"], ["e1", "e2", "f1"], seasonOf),
+    ["f1"],
+  );
+  assert.deepEqual(opticalEpisodesOfOneSeason(["e1"], [], seasonOf), []);
+  // An episode whose season is not known is kept.
+  assert.deepEqual(opticalEpisodesOfOneSeason([], ["x", "e1"], seasonOf), [
+    "x",
+    "e1",
+  ]);
 });

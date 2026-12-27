@@ -1,13 +1,13 @@
 import { Images, Play, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { LoadingMark } from "@/components/common/loading-mark";
 import { Button } from "@/components/ui/button";
 import type { Translate } from "@/components/root/types";
 import type { OpticalPreviews } from "@/components/containers/optical-disc-menu";
 import { useTranslate } from "@/lib/context/translate-context";
-import type { OpticalPreview } from "@/lib/graphql/optical";
+import type { OpticalEarlyStill, OpticalPreview } from "@/lib/graphql/optical";
 import { useOpticalFileUrl } from "@/lib/hooks/use-optical-file-url";
 import { getRuntimeBasePath } from "@/lib/runtime-config";
+import { formatMediaTime } from "@/lib/utils/activity-jobs";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { opticalReasonMessage } from "@/lib/utils/optical-error-message";
 import {
@@ -17,9 +17,7 @@ import {
   previewCanRemake,
   ticketLapsed,
   titlePreview,
-  PREVIEWS_UNAVAILABLE_KEYS,
   PREVIEW_READ_INCOMPLETE,
-  type PreviewsUnavailable,
 } from "@/lib/utils/optical-previews";
 
 /**
@@ -40,7 +38,13 @@ function previewFailureMessage(reasonCode: string | null, t: Translate) {
 function RemakeButton({ id, onRemake }: { id: string; onRemake: () => void }) {
   const t = useTranslate();
   return (
-    <Button id={id} type="button" variant="ghost" size="xs" onClick={onRemake}>
+    <Button
+      id={id}
+      type="button"
+      variant="outline"
+      size="xs"
+      onClick={onRemake}
+    >
       <RotateCcw aria-hidden="true" />
       {t("optical.preview.remake")}
     </Button>
@@ -92,8 +96,7 @@ function PreviewState({
     );
   }
   return (
-    <p className="flex items-center gap-2 text-xs text-muted-foreground">
-      <LoadingMark className="h-3.5 w-3.5" />
+    <p className="text-xs text-muted-foreground">
       {preview.state === "WAITING"
         ? t("optical.preview.waiting")
         : t("optical.preview.running")}
@@ -136,10 +139,8 @@ function StillSheet({
     <div
       role="img"
       aria-label={label}
-      className="flex h-20 w-64 shrink-0 items-center justify-center rounded-sm bg-muted"
-    >
-      {file.state === "loading" ? <LoadingMark className="h-4 w-4" /> : null}
-    </div>
+      className="h-20 w-64 shrink-0 rounded-sm bg-muted"
+    />
   );
 }
 
@@ -209,7 +210,7 @@ function ClipPlayer({
   }, [source, ask]);
   if (source.state !== "ready") {
     return source.state === "loading" ? (
-      <LoadingMark className="h-4 w-4" />
+      <div className="aspect-video w-full max-w-xl rounded-md bg-muted" />
     ) : null;
   }
   return (
@@ -234,19 +235,68 @@ function ClipPlayer({
   );
 }
 
-/** Why the import has no previews to ask for, in a line of its own. */
+/** Why there are no previews to look at, in a line of its own. */
 export function OpticalPreviewsUnavailable({
   id,
-  reason,
+  messageKey,
 }: {
   id: string;
-  reason: PreviewsUnavailable;
+  messageKey: string;
 }) {
   const t = useTranslate();
   return (
     <p id={id} className="text-xs text-muted-foreground">
-      {t(PREVIEWS_UNAVAILABLE_KEYS[reason])}
+      {t(messageKey)}
     </p>
+  );
+}
+
+function EarlyStill({ still }: { still: OpticalEarlyStill }) {
+  const t = useTranslate();
+  const file = useOpticalFileUrl(still.url);
+  const [undrawable, setUndrawable] = useState<string | null>(null);
+  const time = formatMediaTime(Number(still.atMs) / 1000);
+  const label =
+    still.chapter === null
+      ? time
+      : t("optical.split.chapterAt", { chapter: still.chapter, time });
+  return (
+    <figure className="w-44 shrink-0 space-y-1">
+      {file.state === "ready" && file.url !== undrawable ? (
+        <img
+          src={file.url}
+          alt=""
+          className="aspect-video w-full rounded-sm bg-muted object-contain"
+          draggable={false}
+          onError={() => setUndrawable(file.url)}
+        />
+      ) : (
+        <div className="aspect-video w-full rounded-sm bg-muted" />
+      )}
+      <figcaption className="text-xs text-muted-foreground tabular-nums">
+        {label}
+      </figcaption>
+    </figure>
+  );
+}
+
+/**
+ * The stills taken of a title ahead of the disc's read, in playing order.
+ * Each is fetched when the sheet is shown.
+ */
+export function OpticalEarlyStills({
+  id,
+  stills,
+}: {
+  id: string;
+  stills: readonly OpticalEarlyStill[];
+}) {
+  return (
+    <div id={id} className="flex gap-2 overflow-x-auto pb-1">
+      {stills.map((still) => (
+        <EarlyStill key={still.sample} still={still} />
+      ))}
+    </div>
   );
 }
 

@@ -1,10 +1,11 @@
 /**
  * The episode suggestions for a series disc, from TheDiscDB and from the text
  * of its menu's buttons, as the server placed them on the series' episodes in
- * Scryer. A suggestion is shown, never applied: the operator links each one,
- * alone or all at once.
+ * Scryer. A suggestion fills a title the operator has not chosen for, and never
+ * replaces what the operator chose.
  */
 
+import { titleOfEpisode } from "./optical-menu-assign.ts";
 import type { OpticalEpisodeAssignments } from "./optical-mapping.ts";
 
 /** Where an import's episode suggestions stand, as the server says. */
@@ -66,22 +67,6 @@ export function suggestionOrigins(
   return origins;
 }
 
-/** Whether any suggestion in `origins` comes from TheDiscDB. */
-export function suggestedByDiscDb(
-  origins: ReadonlyMap<string, SuggestionOrigin>,
-): boolean {
-  return [...origins.values()].some(
-    (origin) => origin === "THE_DISC_DB" || origin === "BOTH",
-  );
-}
-
-/** Whether any suggestion in `origins` comes from the text of the menu. */
-export function suggestedByMenu(
-  origins: ReadonlyMap<string, SuggestionOrigin>,
-): boolean {
-  return [...origins.values()].some((origin) => origin !== "THE_DISC_DB");
-}
-
 /**
  * Whether asking again may answer more: the menu's text comes with its pages,
  * and those are here or the disc is read. Before either there is nothing to
@@ -117,64 +102,41 @@ export function suggestedEpisodes(
   return found;
 }
 
-/** One suggestion "Use suggestions" linked. */
-export type AppliedSuggestion = { titleId: string; episodeId: string };
+/** The assignments shown, and the titles among them Scryer filled. */
+export type FilledAssignments = {
+  assignments: OpticalEpisodeAssignments;
+  filled: ReadonlySet<string>;
+};
 
 /**
- * Link every suggestion that fits as things stand: the title is listed and
- * holds no episode, and the episode is on no title. Every other title and
- * episode stays as the operator left it. Returns what was linked, in
- * suggestion order.
+ * `own`, the operator's choices, with every other title that `accepts` a
+ * suggestion filled with the episode suggested for it. A title in `own` is
+ * the operator's, one deliberately left without an episode too, so nothing
+ * fills it. An episode the operator gave to a title fills no other.
  */
-export function applySuggestions(
-  assignments: OpticalEpisodeAssignments,
+export function fillSuggestions(
+  own: OpticalEpisodeAssignments,
   suggested: ReadonlyMap<string, string>,
-  listed: ReadonlySet<string>,
-): { next: OpticalEpisodeAssignments; applied: AppliedSuggestion[] } {
-  const linked = new Set<string>();
-  for (const episodeIds of assignments.values()) {
-    for (const episodeId of episodeIds) linked.add(episodeId);
+  accepts: ReadonlySet<string>,
+): FilledAssignments {
+  const held = titleOfEpisode(own);
+  const assignments = new Map<string, readonly string[]>();
+  for (const [titleId, episodeIds] of own) {
+    if (episodeIds.length > 0) assignments.set(titleId, episodeIds);
   }
-  const next = new Map(assignments);
-  const applied: AppliedSuggestion[] = [];
-  for (const [titleId, episodeId] of suggested) {
-    if (!listed.has(titleId) || linked.has(episodeId)) continue;
-    if ((next.get(titleId) ?? []).length > 0) continue;
-    next.set(titleId, [episodeId]);
-    linked.add(episodeId);
-    applied.push({ titleId, episodeId });
-  }
-  return { next: applied.length > 0 ? next : assignments, applied };
-}
-
-/**
- * Reverse "Use suggestions": each episode it linked leaves the title it
- * put it on, if it is still there. Everything changed since stays.
- */
-export function undoSuggestions(
-  assignments: OpticalEpisodeAssignments,
-  applied: readonly AppliedSuggestion[],
-): OpticalEpisodeAssignments {
-  const next = new Map(assignments);
-  for (const { titleId, episodeId } of applied) {
-    const held = next.get(titleId);
-    if (!held?.includes(episodeId)) continue;
-    const kept = held.filter((id) => id !== episodeId);
-    if (kept.length > 0) next.set(titleId, kept);
-    else next.delete(titleId);
-  }
-  return next;
-}
-
-/** The suggestions not yet followed: those whose title lacks the episode. */
-export function openSuggestions(
-  assignments: OpticalEpisodeAssignments,
-  suggested: ReadonlyMap<string, string>,
-): Map<string, string> {
-  return new Map(
-    [...suggested].filter(
-      ([titleId, episodeId]) =>
-        !(assignments.get(titleId) ?? []).includes(episodeId),
-    ),
+  const filled = new Set<string>();
+  const claims = new Map<string, number>();
+  const open = [...suggested].filter(
+    ([titleId, episodeId]) =>
+      accepts.has(titleId) && !own.has(titleId) && !held.has(episodeId),
   );
+  for (const [, episodeId] of open) {
+    claims.set(episodeId, (claims.get(episodeId) ?? 0) + 1);
+  }
+  for (const [titleId, episodeId] of open) {
+    if (claims.get(episodeId) !== 1) continue;
+    assignments.set(titleId, [episodeId]);
+    filled.add(titleId);
+  }
+  return { assignments, filled };
 }

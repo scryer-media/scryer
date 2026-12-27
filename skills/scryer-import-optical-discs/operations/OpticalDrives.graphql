@@ -1,4 +1,4 @@
-# The drives of workers that read discs. Variables: none.
+# The drives of workers that read discs, and what is in them. Variables: none.
 query OpticalDrives {
   opticalDrives {
     id
@@ -7,5 +7,7 @@ query OpticalDrives {
     state
     formats
     label
+    discKind
+    finishedImportId
   }
 }

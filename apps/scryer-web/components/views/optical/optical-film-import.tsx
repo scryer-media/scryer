@@ -1,5 +1,6 @@
 import { Disc3, Film, Tv } from "lucide-react";
 import { ManualDiscFolderSelectionControl } from "@/components/dialogs/manual-disc-selection";
+import { Button } from "@/components/ui/button";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { OpticalImportProgressState } from "@/lib/graphql/optical";
 import { cn } from "@/lib/utils";
@@ -38,6 +39,7 @@ export function OpticalTargetSummary({
   posterUrl,
   qualityProfile,
   episodic = false,
+  onChange,
 }: {
   id: string;
   title: string;
@@ -46,6 +48,8 @@ export function OpticalTargetSummary({
   qualityProfile: string | null;
   /** A series or anime title, whose placeholder is not a film. */
   episodic?: boolean;
+  /** Another title may still be chosen. */
+  onChange?: () => void;
 }) {
   const Placeholder = episodic ? Tv : Film;
   const t = useTranslate();
@@ -78,14 +82,25 @@ export function OpticalTargetSummary({
           </div>
         ) : null}
       </div>
+      {onChange ? (
+        <Button
+          id={selectorId(id, "change")}
+          type="button"
+          variant="outline"
+          size="sm"
+          className="ml-auto shrink-0"
+          onClick={onChange}
+        >
+          {t("optical.mapping.change")}
+        </Button>
+      ) : null}
     </section>
   );
 }
 
 /**
  * Where the import stands, above the title list: as a whole, its read with
- * its attempts, and its chosen titles by stage. The operator can choose while
- * the disc is still read, and the titles go on once both are done.
+ * its attempts, and its chosen titles by stage.
  */
 export function OpticalReadBanner({
   id,
@@ -93,8 +108,6 @@ export function OpticalReadBanner({
   overall,
   progress,
   lines = [],
-  needsTitle = false,
-  message = null,
 }: {
   id: string;
   presentation: OpticalImportPresentation;
@@ -102,25 +115,9 @@ export function OpticalReadBanner({
   progress: OpticalReadProgress | null;
   /** What to say of the read's attempts and the titles, a line each. */
   lines?: readonly string[];
-  /** No library title is chosen yet, so nothing can be chosen from the disc. */
-  needsTitle?: boolean;
-  /** What is said until the disc is read, instead of the usual sentence. */
-  message?: string | null;
 }) {
   const t = useTranslate();
   const attention = opticalAttentionMessage(presentation.attentionCode, t);
-  const readDone =
-    presentation.status === "awaitingSelection" ||
-    presentation.status === "importing" ||
-    presentation.status === "titleFailed" ||
-    presentation.status === "titleHeld" ||
-    presentation.status === "completed";
-  // An import that ended offers nothing more to choose; its chip says how
-  // it ended.
-  const ended =
-    presentation.status === "cancelled" ||
-    presentation.status === "expired" ||
-    presentation.status === "failed";
   return (
     <section
       id={id}
@@ -134,18 +131,6 @@ export function OpticalReadBanner({
         <Disc3 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
         <OpticalImportChips overall={overall} presentation={presentation} />
       </div>
-      {ended ? null : (
-        <p className="text-[var(--scry-ink2)]">
-          {readDone
-            ? t("optical.film.readDone")
-            : (message ??
-              t(
-                needsTitle
-                  ? "optical.film.inspectingNoTitle"
-                  : "optical.film.readBanner",
-              ))}
-        </p>
-      )}
       {progress ? <OpticalReadProgressBar progress={progress} /> : null}
       <OpticalStandingLines id={selectorId(id, "standing")} lines={lines} />
       {attention ? (

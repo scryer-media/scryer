@@ -32,10 +32,10 @@ import { OPTICAL_DISC_FORMAT_KEYS } from "@/lib/utils/optical-drives";
 import { opticalTitleStagesLine } from "@/lib/utils/optical-import-titles";
 import type { OpticalReadOutcome } from "@/lib/utils/optical-read-outcome";
 import {
-  type OpticalImportAction,
   type OpticalImportPresentation,
   type OpticalReadProgress,
   type OpticalStatusTone,
+  type OpticalImportOpens,
   opticalAttentionMessage,
   opticalProgressPercent,
   opticalReadProgressLabel,
@@ -51,13 +51,6 @@ const BADGE_TONE: Record<
   danger: "negative",
   accent: "accent",
   neutral: "neutral",
-};
-
-const ACTION_KEYS: Record<Exclude<OpticalImportAction, null>, string> = {
-  VIEW: "optical.action.view",
-  REVIEW: "optical.action.review",
-  TRY_MAKEMKV: "optical.action.tryMakemkv",
-  RETRY: "label.retry",
 };
 
 /**
@@ -176,9 +169,11 @@ export function OpticalImportRow({
   attempts = [],
   expiresAt,
   busy = false,
-  onAction,
-  onView,
+  opens = null,
+  onOpen,
   onCancel,
+  cancelling = false,
+  onEject,
 }: {
   id: string;
   discLabel: string | null;
@@ -200,11 +195,15 @@ export function OpticalImportRow({
   /** When an idle copy of the disc lapses. */
   expiresAt: string | null;
   busy?: boolean;
-  onAction?: (action: Exclude<OpticalImportAction, null>) => void;
-  /** Open the import beside an action that does not. */
-  onView?: () => void;
-  /** Cancel an import that waits for a decision. */
+  /** What opening the import does: go on with it, or show how it ended. */
+  opens?: OpticalImportOpens;
+  onOpen?: () => void;
+  /** Cancel an import the viewer may cancel. */
   onCancel?: () => void;
+  /** Its cancel is under way. */
+  cancelling?: boolean;
+  /** Open the tray of the drive its disc is still in. */
+  onEject?: () => void;
 }) {
   const t = useTranslate();
   const dateTimeFormat = useUiDateTimeFormat();
@@ -214,11 +213,11 @@ export function OpticalImportRow({
     presentation.status === "completed" ||
     presentation.status === "cancelled" ||
     presentation.status === "expired";
-  const { action } = presentation;
   return (
     <TableRow
       id={id}
       data-status={presentation.status}
+      aria-busy={cancelling || undefined}
       className={cn(
         SECTION_TABLE_ROW_CLASS,
         "max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-y-1.5 max-md:px-4 max-md:py-3",
@@ -293,43 +292,47 @@ export function OpticalImportRow({
         ) : null}
       </TableCell>
       <TableActionsCell className="align-top text-right max-md:w-auto max-md:p-0 max-md:ps-3 md:pe-4">
-        {action && onAction ? (
-          <Button
-            id={selectorId(id, "action")}
-            type="button"
-            variant={action === "VIEW" ? "outline" : "primary"}
-            size="sm"
-            disabled={busy}
-            onClick={() => onAction(action)}
-          >
-            {t(ACTION_KEYS[action])}
-          </Button>
-        ) : null}
-        {onView ? (
-          <Button
-            id={selectorId(id, "view")}
-            type="button"
-            variant="outline"
-            size="sm"
-            className="ms-2"
-            onClick={onView}
-          >
-            {t("optical.action.view")}
-          </Button>
-        ) : null}
-        {onCancel ? (
-          <Button
-            id={selectorId(id, "cancel")}
-            type="button"
-            variant="outline"
-            size="sm"
-            className="ms-2"
-            disabled={busy}
-            onClick={onCancel}
-          >
-            {t("uiAttr.Cancel_import")}
-          </Button>
-        ) : null}
+        <div className="flex flex-wrap justify-end gap-2">
+          {opens && onOpen ? (
+            <Button
+              id={selectorId(id, "open")}
+              type="button"
+              variant={opens === "CONTINUE" ? "primary" : "outline"}
+              size="sm"
+              disabled={cancelling}
+              onClick={onOpen}
+            >
+              {opens === "CONTINUE"
+                ? t("optical.drive.continueImport")
+                : t("optical.action.view")}
+            </Button>
+          ) : null}
+          {onCancel ? (
+            <Button
+              id={selectorId(id, "cancel")}
+              type="button"
+              variant="outline"
+              size="sm"
+              className="border-[var(--scry-danger-border)] text-[var(--scry-danger-text)] hover:bg-[var(--scry-danger-bg)] hover:text-[var(--scry-danger-text)]"
+              disabled={busy || cancelling}
+              onClick={onCancel}
+            >
+              {t("uiAttr.Cancel_import")}
+            </Button>
+          ) : null}
+          {onEject ? (
+            <Button
+              id={selectorId(id, "eject")}
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={busy || cancelling}
+              onClick={onEject}
+            >
+              {t("optical.drive.eject")}
+            </Button>
+          ) : null}
+        </div>
       </TableActionsCell>
     </TableRow>
   );

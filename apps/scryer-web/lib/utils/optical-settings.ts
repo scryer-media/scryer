@@ -8,7 +8,6 @@ export function opticalSettingsInput(
     enabled: settings.enabled,
     autoFallback: settings.autoFallback,
     ejectAfterRead: settings.ejectAfterRead,
-    copyMode: settings.copyMode,
   };
 }
 
@@ -20,7 +19,6 @@ export function opticalSettingsDirty(
   return (
     saved.enabled !== edited.enabled ||
     saved.autoFallback !== edited.autoFallback ||
-    saved.ejectAfterRead !== edited.ejectAfterRead ||
-    saved.copyMode !== edited.copyMode
+    saved.ejectAfterRead !== edited.ejectAfterRead
   );
 }

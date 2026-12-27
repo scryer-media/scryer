@@ -5083,7 +5083,6 @@ const ja: LocaleDictionary = {
     "読み取り中またはインポート中のディスクはありません。",
   "dashboard.discReadingMore":
     "ほかのインポートは「光ディスク」に表示されます。",
-  "dashboard.discReadingWaiting": "検査待ち",
   "dashboard.discReadingStart": "インポートを開始",
   "dashboard.discReadingInsert": "ディスクを戻してください",
   "dashboard.lifecycleUpcoming": "予定されているライフサイクルアクション",
@@ -8506,6 +8505,7 @@ const ja: LocaleDictionary = {
     "警告を閉じました。ダウンロードクライアントの項目、シード、ファイルは変更していません。追跡を再開するには「閉じた警告」から探してください。",
   "queue.importTrackingResumed":
     "インポートの追跡を再開しました。通常のインポートのチェックは引き続き適用されます。",
+  "queue.importCancelRequested": "インポートのキャンセルを要求しました。",
   "error.reason.INTEGRATION_IMPORT_TRACKING_STATE_NOT_ELIGIBLE":
     "閉じられるのはブロックされたインポートだけで、再開できるのは閉じたインポートだけです。キューを更新して、もう一度お試しください。",
   "error.reason.INTEGRATION_DOWNLOAD_NOT_GRABBED":
@@ -14232,6 +14232,7 @@ const ja: LocaleDictionary = {
   "episodeAssign.loadFailed": "エピソードを読み込めませんでした。",
   "episodeAssign.unchanged":
     "このファイルはすでにこのエピソードに割り当てられています。",
+  "episodeAssign.suggested": "候補",
   "episodeAssign.apply": "割り当て",
   "episodeAssign.originalReleaseName": "元のリリース名",
   "episodeAssign.applying": "割り当て中…",
@@ -16325,7 +16326,7 @@ const ja: LocaleDictionary = {
   "transcoding.settings.windowEndFor": "時間帯 {{number}} の終了",
   "transcoding.detailsFor": "{{name}} の詳細",
   "transcoding.profile.audio": "音声",
-  "transcoding.profile.audioCopied": "音声はそのままコピーされます。",
+  "transcoding.profile.audioCopied": "音声トラックはそのままコピーされます。",
   "transcoding.profile.deleteHelp":
     "トランスコードプロファイルを削除します。元に戻すことはできません。",
   "transcoding.profile.deleteTitle": "{{name}} を削除しますか？",
@@ -16444,7 +16445,9 @@ const ja: LocaleDictionary = {
   "transcoding.qualityProfile.help":
     "この品質プロファイルで取得したファイルを、トランスコードプロファイルで変換します。",
   "transcoding.qualityProfile.noProfiles":
-    "トランスコードプロファイルはまだありません。「自動化」の「トランスコード」で作成してください。",
+    "トランスコードプロファイルはまだありません。",
+  "transcoding.qualityProfile.createProfile":
+    "トランスコードプロファイルを作成",
   "transcoding.qualityProfile.noTranscode": "トランスコードしない",
   "transcoding.qualityProfile.original": "元のファイル",
   "transcoding.original.placeholder": "残すか削除するかを選択",
@@ -17959,8 +17962,7 @@ const ja: LocaleDictionary = {
   "optical.refusal.previewTicketExpired":
     "このクリップへのアクセスの有効期限が切れました。もう一度開いてください。",
   "optical.drive.import": "インポート",
-  "optical.drive.viewImport": "インポートを表示",
-  "optical.drive.viewTitleImport": "このタイトルのインポートを表示",
+  "optical.drive.continueImport": "インポートを続ける",
   "optical.drive.eject": "取り出し",
   "optical.ejected": "ドライブのトレイを開きました。",
   "optical.importCancelled": "ディスクのインポートをキャンセルしました。",
@@ -17986,6 +17988,8 @@ const ja: LocaleDictionary = {
     "メニューはコピー後に表示されます。ワーカーの MakeMKV が登録済みであれば、コピーの前に表示できます。",
   "optical.menu.aheadLibraryMissing":
     "メニューはコピー後に表示されます。ワーカーに MakeMKV のライブラリがインストールされていません。",
+  "optical.menu.aheadLibraryNotLoaded":
+    "メニューはコピー後に表示されます。ワーカーに MakeMKV のライブラリはありますが、システムが読み込めませんでした。",
   "optical.menu.aheadNoRoom":
     "メニューはコピー後に表示されます。ワーカーにメニューのファイルを置くための空き容量が足りません。",
   "optical.menu.aheadCopyProtected":
@@ -18014,8 +18018,7 @@ const ja: LocaleDictionary = {
   "optical.menu.buttonLabel": "ボタン {{number}}: {{action}}",
   "optical.menu.opensPage": "メニューページ {{number}} を開く",
   "optical.menu.heading": "ディスクメニュー",
-  "optical.menu.hint":
-    "ボタンを選ぶと、そのボタンが再生するタイトルが選択されます。何も選択しないボタンは表示されますが、何も起こりません。",
+  "optical.menu.enlarge": "大きく表示",
   "optical.menu.selectsTitle": "{{title}} を選択",
   "optical.menu.selectsTitleChapter":
     "{{title}} をチャプター {{chapter}} から選択",
@@ -18044,11 +18047,66 @@ const ja: LocaleDictionary = {
     "再生する内容は不明です。コマンドが長すぎて追跡できません",
   "optical.menu.dependsOn.unknown":
     "再生する内容は、ディスクの再生中に初めて決まります",
+  "activity.opticalWaiting": "インポート待ちのディスク: {{count}}",
+  "optical.discKind.audioCd": "音楽 CD",
+  "optical.drive.notVideo": "映像ディスクではありません",
+  "optical.drive.imported": "インポート済み",
+  "optical.status.starting": "タイトルを取得中",
+  "optical.start.planTranscodeWith": "{{profile}} でトランスコード",
+  "optical.refusal.startFailed":
+    "インポートを開始できませんでした。もう一度開始してください。",
+  "optical.refusal.titleNotDecrypted":
+    "このタイトルの一部が暗号化されたままです。もう一度読み取ってください。",
+  "optical.refusal.titleSyncLost":
+    "MakeMKV がこのタイトルについて動画ではないデータを返しました。もう一度読み取ってください。",
+  "optical.refusal.titleLibraryEnded":
+    "このタイトルの読み取り中に MakeMKV が停止しました。もう一度読み取ってください。",
+  "optical.refusal.titleLibraryMissing":
+    "ワーカーに MakeMKV のライブラリがインストールされていません。",
+  "optical.refusal.titleLibraryNotLoaded":
+    "ワーカーに MakeMKV のライブラリはありますが、システムが読み込めませんでした。",
+  "optical.refusal.titleDiscNotOpened":
+    "MakeMKV はディスクを開けませんでした。",
+  "optical.refusal.titleNoRegistration":
+    "ワーカーの MakeMKV が登録されていません。",
+  "optical.refusal.titleNotOnDisc":
+    "ディスクにこのタイトルの動画がすべて含まれていません。",
+  "optical.refusal.titleReadStopped":
+    "このタイトルの読み取りは停止されました。",
+  "optical.refusal.titleReadTimedOut":
+    "このタイトルの読み取りに時間がかかりすぎました。",
+  "optical.refusal.titleNoRoom":
+    "ワーカーにこのタイトル用の空き容量が足りません。",
+  "optical.refusal.titleNotWritten":
+    "ワーカーはこのタイトルを保存できませんでした。",
+  "optical.refusal.titleHelperFailed":
+    "ワーカーでこのタイトルの読み取りに失敗しました。",
+  "optical.cause.rangesNotRead":
+    "選択したタイトルの動画をすべて読み取れませんでした。",
+  "optical.preview.none": "プレビューはまだありません。",
+  "optical.earlyPreview.scrambled":
+    "このディスクのプレビューは読み取り中に表示されます。",
+  "optical.earlyPreview.stopped": "プレビューの作成は停止されました。",
+  "optical.earlyPreview.notSupported":
+    "このワーカーは読み取り前にプレビューを作成できません。",
+  "optical.earlyPreview.noTitles":
+    "ディスクにプレビューできるタイトルがありません。",
+  "optical.earlyPreview.titleLimit":
+    "ディスクのタイトルが多すぎるため、すべてはプレビューできません。",
+  "optical.earlyPreview.noPicture":
+    "このタイトルから画像を取得できませんでした。",
+  "optical.earlyPreview.clipUnreadable":
+    "プレビュー用にこのタイトルの動画を読み取れませんでした。",
+  "optical.earlyPreview.decryptFailed":
+    "プレビュー用にディスクの動画を復号できませんでした。",
+  "optical.earlyPreview.noRoom":
+    "ワーカーにプレビュー用の空き容量が足りません。",
+  "optical.earlyPreview.timedOut": "プレビューの作成に時間がかかりすぎました。",
+  "optical.earlyPreview.uploadFailed":
+    "プレビューが Scryer に届きませんでした。",
   "optical.preview.showFrames": "チャプターのフレームを表示",
   "optical.preview.show": "プレビュー",
   "optical.preview.hide": "プレビューを隠す",
-  "optical.preview.notReadYet":
-    "プレビューは、ディスクの読み取りが終わると利用できます。",
   "optical.preview.titleNotCopiedYet":
     "プレビューは、このタイトルがディスクからコピーされると利用できます。",
   "optical.preview.readFailed":
@@ -18094,17 +18152,10 @@ const ja: LocaleDictionary = {
     "前回の読み取りを再開しています: {{total}} 中 {{received}} を受信済み",
   "optical.action.view": "表示",
   "optical.action.review": "確認",
-  "optical.action.tryMakemkv": "MakeMKV を試す",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV は実行時にネットワーク経由で提供元に接続します。Scryer はこれを無効にできません。",
-  "optical.copy.heading": "ディスクからコピーする内容",
-  "optical.copy.settingHelp":
-    "インポートで別の指定をしない限り使用されます。タイトル単位で読み取れないディスクは全体をコピーします。",
-  "optical.copy.wholeDisc": "ディスク全体",
-  "optical.copy.wholeDiscHelp":
-    "ディスクの内容をすべてコピーします。タイトルは読み取り中にも、後からディスクなしでも選択できます。",
   "optical.place.worker":
     "ディスクは読み取ったワーカーに残ります。そのワーカーがタイトルを作成し、タイトルだけを Scryer に送ります。",
   "optical.place.profileEncodes":
@@ -18118,21 +18169,6 @@ const ja: LocaleDictionary = {
     "ワーカーがタイトルをコピーできないため、ディスク全体を Scryer に送ります。",
   "optical.place.alreadyStarted":
     "以前の読み取りですでに一部が送られているため、ディスク全体を Scryer に送ります。",
-  "optical.copy.selectedTitles": "選択したタイトルのみ (MakeMKV)",
-  "optical.copy.selectedTitlesHelp":
-    "タイトルは読み取り前に選択します。ディスクメニュー、画像、クリップにはディスク全体が必要で、後からタイトルを追加するにはディスクが再度必要です。",
-  "optical.copy.chosenBanner":
-    "選択したタイトルだけが読み取られます。後から別のタイトルを追加するには、ディスクが再度必要です。",
-  "optical.copy.scan": "タイトルを一覧表示",
-  "optical.copy.scanIntro":
-    "まず MakeMKV が、このディスクから読み取れるタイトルを一覧にします。ディスクを開くため、約 1 分かかります。",
-  "optical.copy.scanning": "MakeMKV がディスクのタイトルを一覧にしています…",
-  "optical.copy.scanFailed": "タイトルを一覧にできませんでした: {{reason}}",
-  "optical.copy.notOffered": "単独では読み取れないタイトル",
-  "optical.copy.notOfferedHelp":
-    "これらをインポートするにはディスク全体をコピーしてください。MakeMKV が 1 つの長いタイトルとしてしか提供しないエピソードなどが該当します。",
-  "optical.copy.noneOffered":
-    "このディスクには単独で読み取れるタイトルがありません。インポートするにはディスク全体を選択してください。",
   "optical.withheld.title": "Scryer がインポートできないタイトル",
   "optical.withheld.help":
     "これらのタイトルはエピソードになり得る長さなので、このディスクのエピソードが含まれている可能性があります。",
@@ -18145,10 +18181,9 @@ const ja: LocaleDictionary = {
   "optical.import.noTitle": "タイトルはまだ選択されていません",
   "optical.import.copyKeptUntil": "コピーの保持期限: {{date}}",
   "optical.film.target": "インポート先",
+  "optical.film.targetHidden":
+    "このディスクに選択されているタイトルを表示する権限がありません。",
   "optical.film.qualityProfile": "品質プロファイル: {{profile}}",
-  "optical.film.readBanner":
-    "ディスクの読み取り中でもタイトルを選択できます。読み取りが終わり、選択を確定するとインポートが始まります。",
-  "optical.film.readDone": "ディスクを読み取りました。",
   "optical.film.chooseTitle":
     "このディスクのどのタイトルが映画かを選択してください。そのタイトルだけがインポートされます。",
   "optical.mapping.discTitle": "ディスクのタイトル",
@@ -18169,7 +18204,6 @@ const ja: LocaleDictionary = {
   "optical.split.lastChapter": "使用する最後のチャプター",
   "optical.split.useWhole": "タイトル全体を使用",
   "optical.split.followMenu": "ディスクのメニューどおりに分割",
-  "optical.split.listing": "タイトルを更新しています…",
   "optical.split.unused": "使用しないチャプター: {{chapters}}",
   "optical.split.parentNotOffered":
     "チャプターで分割済みです。エピソードは下の各部分に割り当ててください。",
@@ -18189,7 +18223,7 @@ const ja: LocaleDictionary = {
   "optical.mapping.partOf": "{{title}} の項目 {{number}}",
   "optical.mapping.playsParts": "{{count}} 個の項目を順に再生します",
   "optical.mapping.playAllNotOffered":
-    "すべて再生: ディスクの他のタイトルを順に再生するもので、インポートされません。エピソードはそれらのタイトルに割り当ててください。",
+    "すべて再生: ディスクの他のタイトルを順に再生するもので、インポートされません。",
   "optical.mapping.possiblePlayAll":
     "一覧のタイトルのうち 2 つを続けて再生します。このタイトルか、その 2 つのどちらかをリンクしてください。",
   "optical.mapping.menuButton": "{{title}} のメニューボタン",
@@ -18265,8 +18299,8 @@ const ja: LocaleDictionary = {
     "ファイルなしで終了したタイトルがないため、再試行するものはありません。",
   "optical.refusal.readNotAcceptable":
     "読み取りで完全に読めなかったファイルを待っている選択済みタイトルがないため、承認する読み取りはありません。",
-  "optical.refusal.noTranscodePolicy":
-    "タイトルの品質プロファイルにトランスコードポリシーがないため、ディスクのタイトルをコピーできません。",
+  "optical.refusal.profileNotFound":
+    "品質プロファイル、またはそれが使うトランスコードプロファイルがもうありません。別の品質プロファイルを選択してください。",
   "optical.workers.title": "ディスク読み取り",
   "optical.workers.help":
     "各ワーカーで Scryer がディスクを読み取るかどうかと、各ワーカーにあるリーダー。",
@@ -18302,17 +18336,17 @@ const ja: LocaleDictionary = {
   "optical.refusal.readerDriveUnresolved":
     "MakeMKV はこのディスクが入っているドライブを特定できなかったため、何も読み取られませんでした。もう一度読み取るか、下で別のリーダーを選んでください。",
   "optical.refusal.titleNotMapped":
-    "MakeMKV はこのタイトルを単独では提供していません。インポートするにはディスク全体をコピーしてください。",
+    "MakeMKV はこのタイトルを単独では提供していません。",
   "optical.refusal.titleTooLarge":
     "このタイトルは確保した容量より大きくなったため、送信されませんでした。もう一度読み取ってください。",
   "optical.refusal.titlesModeUnavailable":
-    "ワーカーの MakeMKV は個別のタイトルを読み取れません。代わりにディスク全体をコピーしてください。",
+    "ワーカーの MakeMKV は個別のタイトルを読み取れません。代わりに Scryer がディスク全体を読み取ります。",
   "optical.refusal.titleScanRequired":
     "先に MakeMKV でディスクのタイトルを一覧にしてください。",
   "optical.refusal.titleScanTimedOut":
-    "MakeMKV によるディスクのタイトル一覧の作成に時間がかかりすぎました。もう一度試すか、ディスク全体をコピーしてください。",
+    "MakeMKV によるディスクのタイトル一覧の作成に時間がかかりすぎました。代わりに Scryer がディスク全体を読み取ります。",
   "optical.refusal.titleNotOffered":
-    "選択したタイトルに単独で読み取れないものがあります。別のタイトルを選択するか、ディスク全体をコピーしてください。",
+    "選択したタイトルに単独で読み取れないものがあります。別のタイトルを選択してください。",
   "optical.refusal.titleNotListed":
     "MakeMKV の一覧にこのタイトルはありません。",
   "optical.refusal.titleClipNotOffered":
@@ -18340,7 +18374,7 @@ const ja: LocaleDictionary = {
   "optical.refusal.titleHashMismatch":
     "このタイトルは、ワーカーが読み取ったとおりに届きませんでした。もう一度読み取ってください。",
   "optical.refusal.titleReadFailed":
-    "MakeMKV はこのタイトルのファイルを作成できませんでした。もう一度読み取るか、ディスク全体をコピーしてください。",
+    "MakeMKV はこのタイトルのファイルを作成できませんでした。もう一度読み取ってください。",
   "optical.refusal.titleNotRead":
     "このタイトルは読み取られていません。ディスクを入れ直して、もう一度読み取ってください。",
   "optical.refusal.workerCopyGone":
@@ -18470,15 +18504,9 @@ const ja: LocaleDictionary = {
   "optical.disc.ejected": "ディスクを排出しました。取り出せます。",
   "optical.disc.ejectFailed":
     "ディスクを排出できませんでした: {{reason}} 手動で取り出せます。",
-  "optical.mapping.intro":
-    "インポートするディスクのタイトルごとにエピソードを割り当ててください。エピソードのないタイトルはインポートされません。",
-  "optical.mapping.season": "シーズン",
-  "optical.mapping.allSeasons": "すべてのシーズン",
   "optical.import.cancelDescription":
-    "読み取りを止め、これまでにディスクから読み取ったコピーを削除します。すでにライブラリに配置されたタイトルはそのまま残ります。",
+    "インポートと、そのためにディスクから読み取ったものはすべて破棄されます。すでにライブラリに配置されたタイトルはそのまま残ります。",
   "optical.import.keepImport": "インポートを続ける",
-  "optical.mapping.confirmed":
-    "これらのエピソードはディスクのタイトルに確定済みです。",
   "optical.refusal.readUnvouched":
     "読み取りツールは問題を報告せずに終了しましたが、このタイトル全体を読み取れたことを確認できません。",
   "optical.refusal.existingFilesUnanswered":
@@ -18513,18 +18541,15 @@ const ja: LocaleDictionary = {
     "{{size}} が不良です。最初の箇所は {{file}} のセクター {{sector}} です。",
   "optical.import.unvouchedHeld":
     "読み取りツールは問題を報告していませんが、このタイトル全体を読み取れたことを確認できません: {{files}}。この読み取りをそのまま使うか、ディスクを再度読み取ってください。",
-  "optical.film.inspectingNoTitle":
-    "このディスクが属するライブラリのタイトルを選んでください。次に、ディスクからインポートするものを選びます。",
-  "optical.start.intro":
-    "インポートするものを選び、下の質問に答えてから開始してください。その後、Scryer が確認を求めるのは問題が起きたときだけです。",
-  "optical.start.underWay":
-    "選択内容は保存されました。ディスクの読み取りが終わると、タイトルは自動的にエンコードされ、インポートされます。",
   "optical.start.series":
     "ディスクを読み取ってタイトルをインポート ({{count}})",
-  "optical.start.chosenTitles":
-    "これらのタイトルだけを読み取ってインポート ({{count}})",
   "optical.start.film": "ディスクを読み取って映画をインポート",
-  "optical.start.readOnly": "今すぐディスクを読み取り、タイトルは後で選ぶ",
+  "optical.start.planTitles": "選択したタイトルのみ読み取り ({{count}})",
+  "optical.start.planDisc": "ディスク全体を読み取り",
+  "optical.start.planSize": "約 {{size}}",
+  "optical.start.planRemux": "Remux のまま保持",
+  "optical.start.planRemuxSize": "約 {{size}} の Remux として保持",
+  "optical.start.planTranscode": "トランスコード",
   "optical.start.cannot": "このインポートはまだ開始できません。{{reason}}",
   "optical.start.profileNotEncodable":
     "トランスコードプロファイル「{{profile}}」は {{format}} にエンコードしますが、対応できる接続済みワーカーがありません。対応するワーカーを接続するか、別の品質プロファイルを選んでください。",
@@ -18558,72 +18583,28 @@ const ja: LocaleDictionary = {
     "読み取りツールが問題を報告しなければ、その読み取りを使います。承認: {{name}}、{{time}}。",
   "optical.answers.existingReplaced": "既存のファイルは置き換えられます。",
   "optical.answers.existingKept": "既存のファイルは残されます。",
+  "optical.answers.nothingAsked":
+    "このインポートには回答は必要ありませんでした。",
   "optical.answers.save": "回答を保存",
   "optical.mapping.change": "変更",
+  "optical.mapping.details": "{{title}} の詳細",
+  "optical.mapping.remove": "{{title}} を外す",
+  "optical.mapping.removed": "外したタイトル",
+  "optical.mapping.restore": "{{title}} を戻す",
   "optical.mapping.notImported": "インポートしない",
-  "optical.assign.episode": "リンクするエピソード",
-  "optical.assign.choose": "エピソードを選択",
-  "optical.assign.allLinked": "すべてのエピソードがリンク済みです",
-  "optical.assign.instructions":
-    "エピソードを選び、メニューをたどってそれを再生するボタンをクリックしてください。クリックごとにリンクされ、次の未リンクのエピソードに進みます。",
-  "optical.assign.onTitle": "· {{title}} に割り当て済み",
-  "optical.assign.unlink": "リンク解除",
-  "optical.assign.undo": "元に戻す",
-  "optical.assign.linked": "{{episode}} を {{title}} にリンクしました。",
-  "optical.assign.added":
-    "{{title}} には {{others}} と {{episode}} が 1 つのファイルとしてまとめて入ります。",
-  "optical.assign.moved":
-    "{{episode}} を {{from}} から {{title}} に移動しました。",
-  "optical.assign.already": "{{title}} にはすでに {{episode}} があります。",
-  "optical.assign.otherSeason":
-    "{{title}} には別のシーズンのエピソードがあります。1 つのタイトルは 1 つのシーズンフォルダー内の 1 ファイルです。何もリンクしていません。",
   "optical.assign.playAll":
     "このボタンはすべてのエピソードを順に再生するため、1 つのエピソードにはリンクできません。エピソード自体のボタンをクリックしてください。",
-  "optical.assign.listing": "リンクする前に {{title}} を一覧に追加しています…",
+  "optical.assign.listing": "{{title}} を一覧に追加しています…",
   "optical.assign.notImportable":
     "{{title}} はインポートできないため、何もリンクしていません。",
-  "optical.assign.unlinked": "{{episode}} のリンクを解除しました。",
-  "optical.assign.undone":
-    "元に戻しました: {{episode}} は元の場所に戻りました。",
   "optical.assign.buttonHolds": "{{action}}、{{episodes}} を含む",
-  "optical.suggestions.badge": "{{tag}}？",
-  "optical.suggestions.buttonSuggests": "{{action}}。候補: {{episode}}",
-  "optical.suggestions.suggested": "候補: {{episode}}",
-  "optical.suggestions.accept": "採用",
-  "optical.suggestions.acceptLabel":
-    "候補どおり {{episode}} を {{title}} にリンク",
-  "optical.suggestions.loading":
-    "このディスクのエピソードを TheDiscDB に問い合わせています…",
-  "optical.suggestions.noRecord":
-    "TheDiscDB にこのディスクのエピソードはありません。",
   "optical.suggestions.otherTitle":
     "TheDiscDB はこのディスクを知っていますが、このシリーズのものではないため、候補はありません。",
-  "optical.suggestions.noComparableId":
-    "TheDiscDB の候補は利用できません: このシリーズには Scryer に TMDB または IMDb の ID がありません。",
-  "optical.suggestions.unavailable":
-    "TheDiscDB に接続できませんでした。次にこのインポートを開いたときに再度問い合わせます。",
-  "optical.suggestions.available":
-    "TheDiscDB がこのディスクのタイトルにエピソードの候補を示しています。候補を採用するまで何もリンクされません。",
-  "optical.suggestions.noMatch":
-    "TheDiscDB はこのディスクを知っていますが、どのエピソードもこのシリーズのエピソードと一致しません。",
+  "optical.suggestions.filled": "Scryer が入力",
   "optical.suggestions.sourceTheDiscDb": "TheDiscDB から",
   "optical.suggestions.sourceMenuText": "ディスクメニューから",
   "optical.suggestions.sourceMenuPageLink": "ディスクメニューのページから",
   "optical.suggestions.sourceBoth": "TheDiscDB とディスクメニューから",
-  "optical.suggestions.menuAvailable":
-    "ディスクメニューのボタンの文字から、タイトルに対応するエピソードの候補を示しています。候補を採用するまで何もリンクされません。",
-  "optical.suggestions.menuNoMatch":
-    "ディスクメニューのボタンの文字は、このシリーズのエピソードタイトルとはっきり一致しません。",
-  "optical.suggestions.menuNoTitles":
-    "ディスクメニューは読み取れましたが、ボタンがどのタイトルを再生するか分からないため、その文字からは何も提案されません。",
-  "optical.suggestions.menuUnavailable":
-    "ディスクメニューを描画したワーカーは、ボタンの文字を読み取れません。",
-  "optical.suggestions.menuFailed":
-    "ディスクメニューのボタンの文字を読み取れませんでした。",
-  "optical.suggestions.useAll": "候補を使う",
-  "optical.suggestions.used":
-    "候補のエピソードを、エピソードのないタイトルにリンクしました。",
-  "optical.suggestions.undone": "元に戻しました: 候補のリンクを外しました。",
   "networkShares.title": "ネットワーク共有",
   "networkShares.help": "Scryer は NAS やほかのコンピューターの共有に自分で接続します。",
   "networkShares.empty": "ネットワーク共有はまだありません。",

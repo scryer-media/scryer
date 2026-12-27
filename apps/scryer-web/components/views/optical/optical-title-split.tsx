@@ -1,4 +1,3 @@
-import { LoadingMark } from "@/components/common/loading-mark";
 import { Button } from "@/components/ui/button";
 import { CheckboxField } from "@/components/ui/checkbox";
 import {
@@ -40,8 +39,6 @@ const CUT_KEYS: Record<OpticalChapterCut, string> = {
 export type OpticalSplitting = {
   /** The splits chosen here, by title id; any other title's is as listed. */
   splits: ReadonlyMap<string, TitleSplit>;
-  /** The titles are being listed with a changed split. */
-  listing: boolean;
   /** Why the last split was refused, and of which title; null when none was. */
   refusal: { titleId: string | null; message: string } | null;
   /** The disc's menu is here, so its own split can be asked for again. */
@@ -62,7 +59,6 @@ export function OpticalTitleSplit({
   id,
   title,
   split,
-  listing,
   refusal,
   onSplit,
   onFollowMenu,
@@ -70,7 +66,6 @@ export function OpticalTitleSplit({
   id: string;
   title: SplitTitle & { label: string };
   split: TitleSplit;
-  listing: boolean;
   refusal: string | null;
   onSplit: (split: TitleSplit) => void;
   /** Absent when the menu gives no split to go back to. */
@@ -186,14 +181,6 @@ export function OpticalTitleSplit({
             {t("optical.split.followMenu")}
           </Button>
         ) : null}
-        <span role="status" aria-live="polite" className="flex items-center">
-          {listing ? (
-            <span className="flex items-center gap-1.5 text-muted-foreground">
-              <LoadingMark className="h-3 w-3 shrink-0" />
-              {t("optical.split.listing")}
-            </span>
-          ) : null}
-        </span>
       </div>
       {refusal ? (
         <p

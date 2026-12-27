@@ -5335,7 +5335,6 @@ const sr: LocaleDictionary = {
   "dashboard.discReadingEmpty": "Ниједан диск се не чита нити увози.",
   "dashboard.discReadingMore":
     "Још увоза је наведено у одељку Оптички дискови.",
-  "dashboard.discReadingWaiting": "Чека преглед",
   "dashboard.discReadingStart": "Покрени увоз",
   "dashboard.discReadingInsert": "Вратите диск",
   "dashboard.lifecycleUpcoming": "Предстојеће радње животног циклуса",
@@ -8208,6 +8207,7 @@ const sr: LocaleDictionary = {
     "Упозорење је одбачено. Ставка у клијенту за преузимање, донирање и датотеке нису мењани. Пронађите је под Одбаченим упозорењима да бисте наставили праћење.",
   "queue.importTrackingResumed":
     "Праћење увоза је настављено. Уобичајене провере увоза и даље важе.",
+  "queue.importCancelRequested": "Затражено је отказивање увоза.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_STATE_NOT_ELIGIBLE":
     "Може да се одбаци само блокиран увоз, а да се настави само одбачен увоз. Освежите ред и покушајте поново.",
   "error.reason.INTEGRATION_DOWNLOAD_NOT_GRABBED":
@@ -14635,6 +14635,7 @@ const sr: LocaleDictionary = {
   "episodeAssign.loadingEpisodes": "Учитавање епизода…",
   "episodeAssign.loadFailed": "Учитавање епизода није успело.",
   "episodeAssign.unchanged": "Датотека је већ додељена овој епизоди.",
+  "episodeAssign.suggested": "Предложено",
   "episodeAssign.apply": "Додели и преименуј",
   "episodeAssign.originalReleaseName": "Оригинално име издања",
   "episodeAssign.applying": "Додељивање…",
@@ -16344,7 +16345,8 @@ const sr: LocaleDictionary = {
   "transcoding.settings.windowEndFor": "Крај прозора {{number}}",
   "transcoding.detailsFor": "Детаљи: {{name}}",
   "transcoding.profile.audio": "Звук",
-  "transcoding.profile.audioCopied": "Звук се копира непромењен.",
+  "transcoding.profile.audioCopied":
+    "Аудио траке се копирају тачно какве јесу.",
   "transcoding.profile.deleteHelp":
     "Профил транскодирања се брише. Ово не може да се поништи.",
   "transcoding.profile.deleteTitle": "Обрисати {{name}}?",
@@ -16355,7 +16357,7 @@ const sr: LocaleDictionary = {
   "transcoding.profile.new": "Нови профил",
   "transcoding.profile.saved": "Профил транскодирања је сачуван.",
   "transcoding.profile.video": "Видео",
-  "transcoding.profile.videoCopied": "Видео се копира непромењен.",
+  "transcoding.profile.videoCopied": "Видео се копира тачно како јесте.",
   "transcoding.profile.title": "Профили транскодирања",
   "transcoding.profile.editTitle": "Уреди профил транскодирања",
   "transcoding.profile.usedBy": "Користи",
@@ -16459,8 +16461,8 @@ const sr: LocaleDictionary = {
     "Datoteka se promenila dok ju je mašina čitala.",
   "transcoding.qualityProfile.help":
     "Конвертујте датотеке које овај профил квалитета доноси помоћу профила транскодирања.",
-  "transcoding.qualityProfile.noProfiles":
-    "Још нема профила транскодирања. Направите један у Аутоматизација, Транскодирање.",
+  "transcoding.qualityProfile.noProfiles": "Још нема профила транскодирања.",
+  "transcoding.qualityProfile.createProfile": "Направи профил транскодирања",
   "transcoding.qualityProfile.noTranscode": "Не транскодирај",
   "transcoding.qualityProfile.original": "Оригинална датотека",
   "transcoding.original.placeholder": "Изаберите задржавање или брисање",
@@ -17952,8 +17954,7 @@ const sr: LocaleDictionary = {
   "optical.refusal.previewTicketExpired":
     "Приступ овом исечку је истекао. Отворите га поново.",
   "optical.drive.import": "Увези",
-  "optical.drive.viewImport": "Прикажи увоз",
-  "optical.drive.viewTitleImport": "Прикажи увоз овог наслова",
+  "optical.drive.continueImport": "Настави увоз",
   "optical.drive.eject": "Избаци",
   "optical.ejected": "Фиока уређаја је отворена.",
   "optical.importCancelled": "Увоз диска је отказан.",
@@ -17977,6 +17978,8 @@ const sr: LocaleDictionary = {
     "Мени се приказује после копирања. Може стићи пре копирања када је MakeMKV на воркеру регистрован.",
   "optical.menu.aheadLibraryMissing":
     "Мени се приказује после копирања: библиотека MakeMKV није инсталирана на воркеру.",
+  "optical.menu.aheadLibraryNotLoaded":
+    "Мени се приказује после копирања: библиотека MakeMKV постоји на воркеру, али је његов систем није учитао.",
   "optical.menu.aheadNoRoom":
     "Мени се приказује после копирања: воркер нема довољно слободног простора за датотеке менија.",
   "optical.menu.aheadCopyProtected":
@@ -18005,8 +18008,7 @@ const sr: LocaleDictionary = {
   "optical.menu.buttonLabel": "Дугме {{number}}: {{action}}",
   "optical.menu.opensPage": "Отвара страницу менија {{number}}",
   "optical.menu.heading": "Мени диска",
-  "optical.menu.hint":
-    "Изаберите дугме да бисте изабрали наслов који оно пушта. Дугмад која ништа не бирају су приказана, али ништа не раде.",
+  "optical.menu.enlarge": "Веће",
   "optical.menu.selectsTitle": "Бира {{title}}",
   "optical.menu.selectsTitleChapter": "Бира {{title}} од поглавља {{chapter}}",
   "optical.menu.audioTrack": "аудио запис {{number}}",
@@ -18033,10 +18035,57 @@ const sr: LocaleDictionary = {
     "Није познато шта пушта: његове команде су предугачке за праћење",
   "optical.menu.dependsOn.unknown":
     "Шта пушта одређује се тек током репродукције диска",
+  "activity.opticalWaiting": "Дискови који чекају увоз: {{count}}",
+  "optical.discKind.audioCd": "Аудио CD",
+  "optical.drive.notVideo": "Није видео диск",
+  "optical.drive.imported": "Увезено",
+  "optical.status.starting": "Преузимање списка наслова",
+  "optical.start.planTranscodeWith": "транскодира се помоћу {{profile}}",
+  "optical.refusal.startFailed":
+    "Увоз није могао да се покрене. Покрените га поново.",
+  "optical.refusal.titleNotDecrypted":
+    "Део овог наслова је остао шифрован. Прочитајте га поново.",
+  "optical.refusal.titleSyncLost":
+    "MakeMKV је за овај наслов вратио податке који нису видео. Прочитајте га поново.",
+  "optical.refusal.titleLibraryEnded":
+    "MakeMKV се зауставио током читања овог наслова. Прочитајте га поново.",
+  "optical.refusal.titleLibraryMissing":
+    "Библиотека MakeMKV није инсталирана на воркеру.",
+  "optical.refusal.titleLibraryNotLoaded":
+    "Библиотека MakeMKV постоји на воркеру, али је његов систем није учитао.",
+  "optical.refusal.titleDiscNotOpened": "MakeMKV није могао да отвори диск.",
+  "optical.refusal.titleNoRegistration": "MakeMKV на воркеру није регистрован.",
+  "optical.refusal.titleNotOnDisc": "Диск не садржи цео видео овог наслова.",
+  "optical.refusal.titleReadStopped": "Читање овог наслова је заустављено.",
+  "optical.refusal.titleReadTimedOut":
+    "Читање овог наслова је трајало предуго.",
+  "optical.refusal.titleNoRoom":
+    "Воркер нема довољно слободног простора за овај наслов.",
+  "optical.refusal.titleNotWritten": "Воркер није могао да сачува овај наслов.",
+  "optical.refusal.titleHelperFailed":
+    "Читање овог наслова на воркеру није успело.",
+  "optical.cause.rangesNotRead": "Није прочитан цео видео изабраних наслова.",
+  "optical.preview.none": "Још нема прегледа.",
+  "optical.earlyPreview.scrambled": "Прегледи овог диска стижу док се он чита.",
+  "optical.earlyPreview.stopped": "Прављење прегледа је заустављено.",
+  "optical.earlyPreview.notSupported":
+    "Овај воркер не може да направи прегледе пре читања.",
+  "optical.earlyPreview.noTitles": "Диск нема наслова за преглед.",
+  "optical.earlyPreview.titleLimit":
+    "Диск има превише наслова да би се сви прегледали.",
+  "optical.earlyPreview.noPicture":
+    "Из овог наслова није могла да се добије слика.",
+  "optical.earlyPreview.clipUnreadable":
+    "Видео овог наслова није могао да се прочита за преглед.",
+  "optical.earlyPreview.decryptFailed":
+    "Видео са диска није могао да се дешифрује за прегледе.",
+  "optical.earlyPreview.noRoom":
+    "Воркер нема довољно слободног простора за прегледе.",
+  "optical.earlyPreview.timedOut": "Прављење прегледа је трајало предуго.",
+  "optical.earlyPreview.uploadFailed": "Прегледи нису стигли до Scryer-а.",
   "optical.preview.showFrames": "Прикажи кадрове поглавља",
   "optical.preview.show": "Преглед",
   "optical.preview.hide": "Сакриј преглед",
-  "optical.preview.notReadYet": "Прегледи су доступни када се диск прочита.",
   "optical.preview.titleNotCopiedYet":
     "Преглед је доступан када се овај наслов копира са диска.",
   "optical.preview.readFailed":
@@ -18082,17 +18131,10 @@ const sr: LocaleDictionary = {
     "Наставља се раније читање: већ примљено {{received}} од {{total}}",
   "optical.action.view": "Прикажи",
   "optical.action.review": "Прегледај",
-  "optical.action.tryMakemkv": "Пробај MakeMKV",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV се током рада повезује преко мреже са својим произвођачем, и Scryer то не може да искључи.",
-  "optical.copy.heading": "Шта копирати са диска",
-  "optical.copy.settingHelp":
-    "Користи се осим ако увоз не изабере другачије. Диск који не може да се чита по насловима копира се цео.",
-  "optical.copy.wholeDisc": "Цео диск",
-  "optical.copy.wholeDiscHelp":
-    "Копира све што је на диску. Наслове можете изабрати током читања, а и касније, без диска.",
   "optical.place.worker":
     "Диск остаје на раднику који га чита. Он прави наслове и само њих шаље у Scryer.",
   "optical.place.profileEncodes":
@@ -18106,21 +18148,6 @@ const sr: LocaleDictionary = {
     "Цео диск се шаље у Scryer јер радник не може да копира његове наслове.",
   "optical.place.alreadyStarted":
     "Цео диск се шаље у Scryer јер је раније читање већ послало његов део.",
-  "optical.copy.selectedTitles": "Само наслови које изаберем (MakeMKV)",
-  "optical.copy.selectedTitlesHelp":
-    "Наслове бирате пре читања. Мени диска, слике и исечци захтевају цео диск, а за касније додавање наслова диск је поново потребан.",
-  "optical.copy.chosenBanner":
-    "Читају се само наслови које сте изабрали. За касније додавање другог наслова диск је поново потребан.",
-  "optical.copy.scan": "Прикажи наслове",
-  "optical.copy.scanIntro":
-    "MakeMKV прво приказује наслове које може да прочита са овог диска. При томе отвара диск, што траје око минут.",
-  "optical.copy.scanning": "MakeMKV прави списак наслова на диску…",
-  "optical.copy.scanFailed": "Наслови нису могли да се прикажу: {{reason}}",
-  "optical.copy.notOffered": "Наслови који не могу да се прочитају засебно",
-  "optical.copy.notOfferedHelp":
-    "Копирајте цео диск да бисте их увезли, на пример епизоде које MakeMKV нуди само као један дуг наслов.",
-  "optical.copy.noneOffered":
-    "Ниједан наслов са овог диска не може да се прочита засебно. Изаберите цео диск да бисте их увезли.",
   "optical.withheld.title": "Наслови које Scryer не може да увезе",
   "optical.withheld.help":
     "Ови наслови су довољно дуги да буду епизода, па међу њима може бити епизода са овог диска.",
@@ -18133,10 +18160,8 @@ const sr: LocaleDictionary = {
   "optical.import.noTitle": "Наслов још није изабран",
   "optical.import.copyKeptUntil": "Копија се чува до {{date}}",
   "optical.film.target": "Увоз у",
+  "optical.film.targetHidden": "Наслов изабран за овај диск није вам видљив.",
   "optical.film.qualityProfile": "Профил квалитета: {{profile}}",
-  "optical.film.readBanner":
-    "Наслов можете изабрати док се диск још чита. Увоз почиње када се читање заврши и ваш избор буде потврђен.",
-  "optical.film.readDone": "Диск је прочитан.",
   "optical.film.chooseTitle":
     "Изаберите који наслов на овом диску је филм. Увози се само тај наслов.",
   "optical.mapping.discTitle": "Наслов на диску",
@@ -18157,7 +18182,6 @@ const sr: LocaleDictionary = {
   "optical.split.lastChapter": "Последње коришћено поглавље",
   "optical.split.useWhole": "Користи цео наслов",
   "optical.split.followMenu": "Подели као мени диска",
-  "optical.split.listing": "Ажурирање наслова…",
   "optical.split.unused": "Некоришћена поглавља: {{chapters}}",
   "optical.split.parentNotOffered":
     "Подељено по поглављима. Доделите епизоде деловима испод.",
@@ -18177,7 +18201,7 @@ const sr: LocaleDictionary = {
   "optical.mapping.partOf": "Ставка {{number}} наслова {{title}}",
   "optical.mapping.playsParts": "Пушта своје ставке редом: {{count}}",
   "optical.mapping.playAllNotOffered":
-    "Пусти све: пушта друге наслове диска један за другим и не увози се. Доделите епизоде тим насловима.",
+    "Пусти све: пушта друге наслове диска један за другим и не увози се.",
   "optical.mapping.possiblePlayAll":
     "Пушта два наслова са списка један за другим. Повежите или овај наслов или та два.",
   "optical.mapping.menuButton": "Дугме менија за {{title}}",
@@ -18254,8 +18278,8 @@ const sr: LocaleDictionary = {
     "Ниједан наслов се није завршио без своје датотеке, па нема шта да се понови.",
   "optical.refusal.readNotAcceptable":
     "Ниједан изабрани наслов не чека датотеку коју читање није могло да прочита у целости, па нема читања за прихватање.",
-  "optical.refusal.noTranscodePolicy":
-    "Профил квалитета наслова нема политику транскодирања, па ниједан наслов диска не може да се копира.",
+  "optical.refusal.profileNotFound":
+    "Профил квалитета или профил транскодирања који користи више не постоји. Изаберите други профил квалитета.",
   "optical.workers.title": "Читање дискова",
   "optical.workers.help":
     "Да ли Scryer чита дискове на сваком воркеру и које читаче сваки воркер има.",
@@ -18289,18 +18313,17 @@ const sr: LocaleDictionary = {
     "Уређај није дозволио читачу да откључа овај диск. Прочитајте га поново или испод изаберите други читач.",
   "optical.refusal.readerDriveUnresolved":
     "MakeMKV није могао да утврди у ком уређају је овај диск, па ништа није прочитано. Прочитајте га поново или изаберите други читач испод.",
-  "optical.refusal.titleNotMapped":
-    "MakeMKV не нуди овај наслов засебно. Копирајте цео диск да бисте га увезли.",
+  "optical.refusal.titleNotMapped": "MakeMKV не нуди овај наслов засебно.",
   "optical.refusal.titleTooLarge":
     "Овај наслов је испао већи од простора који је за њега одвојен, па није послат. Прочитајте га поново.",
   "optical.refusal.titlesModeUnavailable":
-    "MakeMKV на раднику не може да чита појединачне наслове. Уместо тога копирајте цео диск.",
+    "MakeMKV на раднику не може да чита појединачне наслове. Scryer уместо тога чита цео диск.",
   "optical.refusal.titleScanRequired":
     "Прво прикажите наслове диска помоћу програма MakeMKV.",
   "optical.refusal.titleScanTimedOut":
-    "MakeMKV је предуго правио списак наслова на диску. Покушајте поново или копирајте цео диск.",
+    "MakeMKV је предуго правио списак наслова на диску. Scryer уместо тога чита цео диск.",
   "optical.refusal.titleNotOffered":
-    "Изабрани наслов не може да се прочита засебно. Изаберите друге или копирајте цео диск.",
+    "Изабрани наслов не може да се прочита засебно. Изаберите друге.",
   "optical.refusal.titleNotListed": "MakeMKV не приказује овај наслов.",
   "optical.refusal.titleClipNotOffered":
     "MakeMKV ово нуди само као део дужег наслова.",
@@ -18326,7 +18349,7 @@ const sr: LocaleDictionary = {
   "optical.refusal.titleHashMismatch":
     "Овај наслов није стигао онакав какав га је радник прочитао. Прочитајте га поново.",
   "optical.refusal.titleReadFailed":
-    "MakeMKV није могао да направи датотеку од овог наслова. Прочитајте га поново или копирајте цео диск.",
+    "MakeMKV није могао да направи датотеку од овог наслова. Прочитајте га поново.",
   "optical.refusal.titleNotRead":
     "Овај наслов није прочитан. Вратите диск и прочитајте га поново.",
   "optical.refusal.workerCopyGone":
@@ -18448,14 +18471,9 @@ const sr: LocaleDictionary = {
   "optical.disc.ejected": "Диск је избачен и може се извадити.",
   "optical.disc.ejectFailed":
     "Диск није избачен: {{reason}} Може се извадити ручно.",
-  "optical.mapping.intro":
-    "Сваком наслову диска који желите да увезете доделите његове епизоде. Наслови без епизоде се не увозе.",
-  "optical.mapping.season": "Сезона",
-  "optical.mapping.allSeasons": "Све сезоне",
   "optical.import.cancelDescription":
-    "Читање се зауставља, а до сада прочитана копија диска се уклања. Наслови који су већ смештени у вашу библиотеку остају где јесу.",
+    "Увоз и све што је за њега прочитано са диска се одбацује. Наслови који су већ у библиотеци остају где јесу.",
   "optical.import.keepImport": "Задржи увоз",
-  "optical.mapping.confirmed": "Ове епизоде су потврђене за наслове диска.",
   "optical.refusal.readUnvouched":
     "Читач је завршио без пријаве проблема, али не може да потврди да је овај наслов прочитао у целини.",
   "optical.refusal.existingFilesUnanswered":
@@ -18488,16 +18506,14 @@ const sr: LocaleDictionary = {
     "Неисправно: {{size}}, прво у {{file}} у сектору {{sector}}.",
   "optical.import.unvouchedHeld":
     "Читач није пријавио проблем, али не може да потврди да је овај наслов прочитао у целини: {{files}}. Користите ово читање какво јесте или поново прочитајте диск.",
-  "optical.film.inspectingNoTitle":
-    "Изаберите наслов из библиотеке коме овај диск припада. Затим изаберите шта да се увезе са диска.",
-  "optical.start.intro":
-    "Изаберите шта да се увезе, одговорите на питања испод и покрените. После тога Scryer пита само ако нешто крене наопако.",
-  "optical.start.underWay":
-    "Ваши избори су сачувани. Када се диск прочита, његови наслови се сами кодирају и увозе.",
   "optical.start.series": "Прочитај диск и увези наслове ({{count}})",
-  "optical.start.chosenTitles": "Прочитај само ове наслове и увези ({{count}})",
   "optical.start.film": "Прочитај диск и увези филм",
-  "optical.start.readOnly": "Прочитај диск сада, изабери наслове касније",
+  "optical.start.planTitles": "Чита само изабране наслове ({{count}})",
+  "optical.start.planDisc": "Чита цео диск",
+  "optical.start.planSize": "око {{size}}",
+  "optical.start.planRemux": "задржава се као remux",
+  "optical.start.planRemuxSize": "задржава се као remux од око {{size}}",
+  "optical.start.planTranscode": "транскодира се",
   "optical.start.cannot": "Овај увоз још не може да почне. {{reason}}",
   "optical.start.profileNotEncodable":
     "Профил транскодирања „{{profile}}“ кодира у {{format}}, а ниједан повезани радник то не може. Повежите онај који може или изаберите други профил квалитета.",
@@ -18530,68 +18546,27 @@ const sr: LocaleDictionary = {
     "Ако читач не пријави проблем, његово читање се користи. Прихватио: {{name}}, {{time}}.",
   "optical.answers.existingReplaced": "Постојеће датотеке се замењују.",
   "optical.answers.existingKept": "Постојеће датотеке се задржавају.",
+  "optical.answers.nothingAsked": "За овај увоз нису били потребни одговори.",
   "optical.answers.save": "Сачувај одговоре",
   "optical.mapping.change": "Промени",
+  "optical.mapping.details": "Детаљи: {{title}}",
+  "optical.mapping.remove": "Уклони {{title}}",
+  "optical.mapping.removed": "Уклоњено",
+  "optical.mapping.restore": "Врати {{title}}",
   "optical.mapping.notImported": "Не увози се",
-  "optical.assign.episode": "Епизода за повезивање",
-  "optical.assign.choose": "Изаберите епизоду",
-  "optical.assign.allLinked": "Све епизоде су повезане",
-  "optical.assign.instructions":
-    "Изаберите епизоду, а затим прођите кроз мени до дугмета које је пушта. Сваки клик је повезује и прелази на следећу неповезану епизоду.",
-  "optical.assign.onTitle": "· на {{title}}",
-  "optical.assign.unlink": "Уклони везу",
-  "optical.assign.undo": "Опозови",
-  "optical.assign.linked": "{{episode}} је повезана са {{title}}.",
-  "optical.assign.added":
-    "{{title}} сада садржи {{others}} и {{episode}} заједно, као једну датотеку.",
-  "optical.assign.moved": "{{episode}} је премештена са {{from}} на {{title}}.",
-  "optical.assign.already": "{{title}} већ садржи {{episode}}.",
-  "optical.assign.otherSeason":
-    "{{title}} садржи епизоде друге сезоне, а један наслов је једна датотека у једној фасцикли сезоне. Ништа није повезано.",
   "optical.assign.playAll":
     "Ово дугме пушта све епизоде једну за другом, па се не може повезати са једном епизодом. Кликните на дугме саме епизоде.",
-  "optical.assign.listing": "Додавање {{title}} на списак пре повезивања…",
+  "optical.assign.listing": "Додавање {{title}} на списак…",
   "optical.assign.notImportable":
     "{{title}} се не може увести, па ништа није повезано.",
-  "optical.assign.unlinked": "{{episode}} више није повезана.",
-  "optical.assign.undone": "Опозвано: {{episode}} је поново где је била.",
   "optical.assign.buttonHolds": "{{action}}; садржи {{episodes}}",
-  "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests": "{{action}}; предлог: {{episode}}",
-  "optical.suggestions.suggested": "Предлог: {{episode}}",
-  "optical.suggestions.accept": "Прихвати",
-  "optical.suggestions.acceptLabel":
-    "Повежи {{episode}} са {{title}}, како је предложено",
-  "optical.suggestions.loading": "Пита се TheDiscDB које епизоде диск садржи…",
-  "optical.suggestions.noRecord": "TheDiscDB нема епизоде за овај диск.",
   "optical.suggestions.otherTitle":
     "TheDiscDB познаје овај диск, али не као ову серију, па ништа не предлаже.",
-  "optical.suggestions.noComparableId":
-    "Предлози из TheDiscDB-а нису доступни: ова серија нема TMDB ни IMDb ID у Scryer-у.",
-  "optical.suggestions.unavailable":
-    "TheDiscDB није доступан. Биће поново упитан следећи пут када се овај увоз отвори.",
-  "optical.suggestions.available":
-    "TheDiscDB предлаже епизоде за наслове овог диска. Ништа се не повезује док не прихватите предлог.",
-  "optical.suggestions.noMatch":
-    "TheDiscDB познаје овај диск, али ниједна његова епизода не одговара епизодама ове серије.",
+  "optical.suggestions.filled": "Попунио Scryer",
   "optical.suggestions.sourceTheDiscDb": "из TheDiscDB",
   "optical.suggestions.sourceMenuText": "из менија диска",
   "optical.suggestions.sourceMenuPageLink": "са странице менија диска",
   "optical.suggestions.sourceBoth": "из TheDiscDB и менија диска",
-  "optical.suggestions.menuAvailable":
-    "Текст дугмади у менију диска предлаже епизоде за његове наслове. Ништа се не повезује док не прихватите предлог.",
-  "optical.suggestions.menuNoMatch":
-    "Текст дугмади у менију диска се не поклапа јасно са насловима епизода ове серије.",
-  "optical.suggestions.menuNoTitles":
-    "Мени диска је прочитан, али није познато које наслове пуштају његова дугмад, па његов текст ништа не предлаже.",
-  "optical.suggestions.menuUnavailable":
-    "Воркер који је исцртао мени диска не може да прочита текст његове дугмади.",
-  "optical.suggestions.menuFailed":
-    "Текст дугмади у менију диска није могао да се прочита.",
-  "optical.suggestions.useAll": "Користи предлоге",
-  "optical.suggestions.used":
-    "Предложене епизоде су повезане са насловима који их нису имали.",
-  "optical.suggestions.undone": "Опозвано: предложене везе су уклоњене.",
   "networkShares.title": "Мрежна дељења",
   "networkShares.help": "Scryer се сам повезује са дељењем на NAS-у или другом рачунару.",
   "networkShares.empty": "Још нема мрежних дељења.",

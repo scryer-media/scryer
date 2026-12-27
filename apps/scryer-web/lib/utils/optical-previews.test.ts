@@ -1,10 +1,18 @@
 import assert from "node:assert/strict";
-import type { OpticalPreviewAvailability } from "@/lib/graphql/optical";
+import type {
+  OpticalEarlyPreviews,
+  OpticalEarlyStill,
+  OpticalPreviewAvailability,
+} from "@/lib/graphql/optical";
 import test from "node:test";
 
+import en from "../i18n/locales/en.ts";
 import {
   type OpticalPreviewView,
   clipStartMs,
+  EARLY_PREVIEW_CAUSE_KEYS,
+  earlyStills,
+  earlyStillsAwaited,
   OpticalFileError,
   fetchOpticalFile,
   opticalFileGone,
@@ -13,8 +21,10 @@ import {
   previewRequestsBlocked,
   opticalFilePath,
   opticalTicketUrl,
+  previewsNoticeKey,
   previewsPending,
   previewsUnavailable,
+  titlePreviewsNoticeKey,
   titlePreviewsUnavailable,
   titlesToAskAbout,
   ticketLapsed,
@@ -276,4 +286,105 @@ test("a disc that stays on its worker has no previews, read or not", () => {
 test("each reason for having no previews has its own sentence", () => {
   const keys = Object.values(PREVIEWS_UNAVAILABLE_KEYS);
   assert.equal(new Set(keys).size, keys.length);
+});
+
+const still = (sample: number, chapter: number | null): OpticalEarlyStill => ({
+  sample,
+  atMs: sample * 1000,
+  chapter,
+  url: `/still/${sample}`,
+});
+const early = (
+  over: Partial<OpticalEarlyPreviews> = {},
+): OpticalEarlyPreviews => ({
+  running: false,
+  state: null,
+  cause: null,
+  titles: [],
+  ...over,
+});
+
+test("a run of chapters shows the stills of its title that lie in it", () => {
+  const previews = early({
+    titles: [
+      {
+        discTitleId: "1",
+        stills: [still(0, 1), still(1, 4), still(2, 6), still(3, null)],
+        missing: [],
+      },
+    ],
+  });
+  const samples = (title: Parameters<typeof earlyStills>[1]) =>
+    earlyStills(previews, title).map(({ sample }) => sample);
+  assert.deepEqual(samples({ id: "1" }), [0, 1, 2, 3]);
+  const run = { titleId: "1", item: 0, chapters: { first: 4, last: 6 } };
+  assert.deepEqual(samples({ id: "1.4-6", partOf: run }), [1, 2]);
+  assert.deepEqual(samples({ id: "2" }), []);
+  assert.deepEqual(earlyStills(null, { id: "1" }), []);
+});
+
+test("stills are awaited while they come, but not for a title that failed", () => {
+  const running = early({
+    running: true,
+    titles: [
+      { discTitleId: "here", stills: [still(0, 1)], missing: [] },
+      {
+        discTitleId: "failed",
+        stills: [],
+        missing: [{ sample: 0, cause: "NOT_DECODED" }],
+      },
+    ],
+  });
+  assert.equal(earlyStillsAwaited(running, { id: "here" }), false);
+  assert.equal(earlyStillsAwaited(running, { id: "failed" }), false);
+  assert.equal(earlyStillsAwaited(running, { id: "later" }), true);
+  assert.equal(earlyStillsAwaited(early(), { id: "later" }), false);
+  assert.equal(earlyStillsAwaited(null, { id: "later" }), false);
+});
+
+test("why no stills came is said once nothing is here and nothing is coming", () => {
+  const scrambled = early({ state: "FAILED", cause: "SCRAMBLED" });
+  const cause = EARLY_PREVIEW_CAUSE_KEYS.SCRAMBLED;
+  assert.equal(previewsNoticeKey("NOT_READ_YET", scrambled), cause);
+  assert.equal(
+    titlePreviewsNoticeKey("NOT_READ_YET", scrambled, { id: "1" }),
+    cause,
+  );
+  // Previews can be asked for: what happened before no longer matters.
+  assert.equal(previewsNoticeKey(null, scrambled), null);
+  assert.equal(titlePreviewsNoticeKey(null, scrambled, { id: "1" }), null);
+  // Nobody knows yet.
+  assert.equal(previewsNoticeKey("NOT_READ_YET", null), null);
+  assert.equal(
+    previewsNoticeKey("NOT_READ_YET", { ...scrambled, running: true }),
+    null,
+  );
+  // Some titles have stills; one that has none says why.
+  const partial = early({
+    state: "PARTIAL",
+    cause: "NOT_DECODED",
+    titles: [
+      { discTitleId: "1", stills: [still(0, 1)], missing: [] },
+      {
+        discTitleId: "2",
+        stills: [],
+        missing: [{ sample: 0, cause: "TIMED_OUT" }],
+      },
+    ],
+  });
+  assert.equal(previewsNoticeKey("DISC_ON_WORKER", partial), null);
+  assert.equal(
+    titlePreviewsNoticeKey("NOT_READ_YET", partial, { id: "1" }),
+    null,
+  );
+  assert.equal(
+    titlePreviewsNoticeKey("NOT_READ_YET", partial, { id: "2" }),
+    EARLY_PREVIEW_CAUSE_KEYS.TIMED_OUT,
+  );
+});
+
+test("every reason stills did not come has an English sentence", () => {
+  for (const key of Object.values(EARLY_PREVIEW_CAUSE_KEYS)) {
+    assert.ok((en as Record<string, string>)[key], key);
+  }
 });

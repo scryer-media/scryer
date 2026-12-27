@@ -1,7 +1,4 @@
-import type { ManualDiscFolder } from "./manual-import-video-facts";
 import type {
-  OpticalCopyChoices,
-  OpticalCopyMode,
   OpticalImport,
   OpticalTitleNotOffered,
   OpticalTitleReason,
@@ -25,6 +22,20 @@ const TITLE_REASONS: Readonly<Record<OpticalTitleReason, true>> = {
   OPTICAL_TITLE_READ_FAILED: true,
   OPTICAL_TITLE_READ_SKIPPED: true,
   OPTICAL_TITLE_NOT_READ: true,
+  OPTICAL_TITLE_NOT_DECRYPTED: true,
+  OPTICAL_TITLE_SYNC_LOST: true,
+  OPTICAL_TITLE_LIBRARY_ENDED: true,
+  OPTICAL_TITLE_LIBRARY_MISSING: true,
+  OPTICAL_TITLE_LIBRARY_NOT_LOADED: true,
+  OPTICAL_TITLE_DISC_NOT_OPENED: true,
+  OPTICAL_TITLE_DISC_CHANGED: true,
+  OPTICAL_TITLE_NO_REGISTRATION: true,
+  OPTICAL_TITLE_NOT_ON_DISC: true,
+  OPTICAL_TITLE_READ_STOPPED: true,
+  OPTICAL_TITLE_READ_TIMED_OUT: true,
+  OPTICAL_TITLE_NO_ROOM: true,
+  OPTICAL_TITLE_NOT_WRITTEN: true,
+  OPTICAL_TITLE_HELPER_FAILED: true,
 };
 
 /** Whether a code says a title's own read did not deliver it. */
@@ -75,59 +86,4 @@ export function opticalDiscPlaceKey(
         ? null
         : (UPLOAD_REASON_KEYS[row.discUploadReason] ?? null);
   }
-}
-
-/** Whether a read of chosen titles can be picked for the disc now. */
-export function opticalTitlesModeOffered(
-  choices: OpticalCopyChoices | null,
-): boolean {
-  return choices?.available.includes("SELECTED_TITLES") ?? false;
-}
-
-/**
- * What the import's read copies: what its read was started with, else the
- * operator's choice here, else what the settings say; only a mode the disc
- * and its worker allow.
- */
-export function opticalCopyModeShown(
-  row: Pick<OpticalImport, "titleId" | "copyMode">,
-  chosen: OpticalCopyMode | null,
-  choices: OpticalCopyChoices | null,
-): OpticalCopyMode {
-  if (row.titleId !== null) return row.copyMode;
-  const mode = chosen ?? choices?.default ?? "WHOLE_DISC";
-  return choices?.available.includes(mode) ? mode : "WHOLE_DISC";
-}
-
-/**
- * The disc's titles as MakeMKV can deliver each alone: those to choose
- * from, and those it cannot with why.
- */
-export function opticalTitlesOffered(
-  folder: ManualDiscFolder,
-  notOffered: readonly OpticalTitleNotOffered[],
-): {
-  folder: ManualDiscFolder;
-  refused: {
-    title: ManualDiscFolder["titles"][number];
-    reason: OpticalTitleNotOffered["reason"];
-  }[];
-} {
-  const reasons = new Map(
-    notOffered.map((title) => [title.discTitleId, title.reason]),
-  );
-  const refused = folder.titles.flatMap((title) => {
-    const reason = reasons.get(title.id);
-    return reason ? [{ title, reason }] : [];
-  });
-  const automatic = folder.automaticTitleId;
-  return {
-    folder: {
-      ...folder,
-      titles: folder.titles.filter((title) => !reasons.has(title.id)),
-      titleCount: folder.titleCount - refused.length,
-      automaticTitleId: automatic && !reasons.has(automatic) ? automatic : null,
-    },
-    refused,
-  };
 }

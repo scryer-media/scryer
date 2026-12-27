@@ -1485,6 +1485,7 @@ function AuthenticatedHomePage({
     manualImportRequiredCount,
     pluginUpdateCount,
     pluginBlockedCount,
+    opticalDiscsWaitingCount,
     scryerVersion,
     manualImportCountKnown,
     manualImportCountStale,
@@ -1492,6 +1493,7 @@ function AuthenticatedHomePage({
     serviceRestarting,
     canManageTitle,
     canRequestMedia,
+    canResolveImports,
   });
   const runningScryerVersion = scryerVersion?.trim() ?? "";
   const updateNoticeCurrentVersion =
@@ -2135,6 +2137,9 @@ function AuthenticatedHomePage({
                               manualImportCountStale={manualImportCountStale}
                               pluginUpdateCount={pluginUpdateCount}
                               pluginBlockedCount={pluginBlockedCount}
+                              opticalDiscsWaitingCount={
+                                opticalDiscsWaitingCount
+                              }
                               header={
                                 <RootHeader
                                   onOpenOverview={handleOpenOverview}

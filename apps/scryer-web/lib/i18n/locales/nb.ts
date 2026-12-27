@@ -5336,7 +5336,6 @@ const nb: LocaleDictionary = {
     "Plater som leses og importeres, de som trenger deg, og plater som venter på å bli undersøkt.",
   "dashboard.discReadingEmpty": "Ingen plate leses eller importeres.",
   "dashboard.discReadingMore": "Flere importer vises under Optiske plater.",
-  "dashboard.discReadingWaiting": "Venter på å bli undersøkt",
   "dashboard.discReadingStart": "Start import",
   "dashboard.discReadingInsert": "Legg platen inn igjen",
   "dashboard.lifecycleUpcoming": "Kommende livssyklushandlinger",
@@ -8207,6 +8206,7 @@ const nb: LocaleDictionary = {
     "Advarselen er avvist. Oppføringen i nedlastingsklienten, delingen og filene ble ikke endret. Finn den under Avviste advarsler for å gjenoppta sporingen.",
   "queue.importTrackingResumed":
     "Importsporingen er gjenopptatt. Vanlige importkontroller gjelder fortsatt.",
+  "queue.importCancelRequested": "Avbrytelse av importen er forespurt.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_STATE_NOT_ELIGIBLE":
     "Bare en blokkert import kan avvises, og bare en avvist import kan gjenopptas. Oppdater køen og prøv igjen.",
   "error.reason.INTEGRATION_DOWNLOAD_NOT_GRABBED":
@@ -14635,6 +14635,7 @@ const nb: LocaleDictionary = {
   "episodeAssign.loadingEpisodes": "Laster inn episoder…",
   "episodeAssign.loadFailed": "Kunne ikke laste inn episoder.",
   "episodeAssign.unchanged": "Filen er allerede tilordnet denne episoden.",
+  "episodeAssign.suggested": "Foreslått",
   "episodeAssign.apply": "Tilordne og gi nytt navn",
   "episodeAssign.originalReleaseName": "Opprinnelig utgivelsesnavn",
   "episodeAssign.applying": "Tilordner…",
@@ -16350,7 +16351,7 @@ const nb: LocaleDictionary = {
   "transcoding.settings.windowEndFor": "Slutt på tidsvindu {{number}}",
   "transcoding.detailsFor": "Detaljer for {{name}}",
   "transcoding.profile.audio": "Lyd",
-  "transcoding.profile.audioCopied": "Lyden kopieres uendret.",
+  "transcoding.profile.audioCopied": "Lydsporene kopieres nøyaktig.",
   "transcoding.profile.deleteHelp":
     "Omkodingsprofilen slettes. Dette kan ikke angres.",
   "transcoding.profile.deleteTitle": "Slette {{name}}?",
@@ -16361,7 +16362,7 @@ const nb: LocaleDictionary = {
   "transcoding.profile.new": "Ny profil",
   "transcoding.profile.saved": "Omkodingsprofilen er lagret.",
   "transcoding.profile.video": "Video",
-  "transcoding.profile.videoCopied": "Videoen kopieres uendret.",
+  "transcoding.profile.videoCopied": "Videoen kopieres nøyaktig.",
   "transcoding.profile.title": "Omkodingsprofiler",
   "transcoding.profile.editTitle": "Rediger omkodingsprofil",
   "transcoding.profile.usedBy": "Brukes av",
@@ -16467,8 +16468,8 @@ const nb: LocaleDictionary = {
     "Filen endret seg mens maskinen leste den.",
   "transcoding.qualityProfile.help":
     "Konverter filene denne kvalitetsprofilen henter inn, med en omkodingsprofil.",
-  "transcoding.qualityProfile.noProfiles":
-    "Ingen omkodingsprofiler ennå. Opprett en under Automatisering, Omkoding.",
+  "transcoding.qualityProfile.noProfiles": "Ingen omkodingsprofiler ennå.",
+  "transcoding.qualityProfile.createProfile": "Opprett en omkodingsprofil",
   "transcoding.qualityProfile.noTranscode": "Ikke omkod",
   "transcoding.qualityProfile.original": "Originalfil",
   "transcoding.original.placeholder": "Velg behold eller slett",
@@ -17970,8 +17971,7 @@ const nb: LocaleDictionary = {
   "optical.refusal.previewTicketExpired":
     "Tilgangen til dette klippet er utløpt. Åpne det på nytt.",
   "optical.drive.import": "Importer",
-  "optical.drive.viewImport": "Vis import",
-  "optical.drive.viewTitleImport": "Vis importen for denne tittelen",
+  "optical.drive.continueImport": "Fortsett import",
   "optical.drive.eject": "Løs ut",
   "optical.ejected": "Skuffen i stasjonen ble åpnet.",
   "optical.importCancelled": "Plateimporten ble avbrutt.",
@@ -17995,6 +17995,8 @@ const nb: LocaleDictionary = {
     "Menyen vises etter kopieringen. Den kan komme før kopieringen når MakeMKV på workeren er registrert.",
   "optical.menu.aheadLibraryMissing":
     "Menyen vises etter kopieringen: MakeMKV-biblioteket er ikke installert på workeren.",
+  "optical.menu.aheadLibraryNotLoaded":
+    "Menyen vises etter kopieringen: MakeMKV-biblioteket finnes på workeren, men systemet lastet det ikke.",
   "optical.menu.aheadNoRoom":
     "Menyen vises etter kopieringen: workeren har ikke nok ledig plass til menyens filer.",
   "optical.menu.aheadCopyProtected":
@@ -18023,8 +18025,7 @@ const nb: LocaleDictionary = {
   "optical.menu.buttonLabel": "Knapp {{number}}: {{action}}",
   "optical.menu.opensPage": "Åpner menyside {{number}}",
   "optical.menu.heading": "Diskmeny",
-  "optical.menu.hint":
-    "Velg en knapp for å velge tittelen den spiller av. Knapper som ikke velger noe, vises, men gjør ingenting.",
+  "optical.menu.enlarge": "Større",
   "optical.menu.selectsTitle": "Velger {{title}}",
   "optical.menu.selectsTitleChapter":
     "Velger {{title}} fra kapittel {{chapter}}",
@@ -18054,11 +18055,65 @@ const nb: LocaleDictionary = {
     "Det er ukjent hva den spiller av: kommandoene er for lange å følge",
   "optical.menu.dependsOn.unknown":
     "Hva den spiller av, avgjøres først mens disken spilles av",
+  "activity.opticalWaiting": "Plater som venter på import: {{count}}",
+  "optical.discKind.audioCd": "Lyd-CD",
+  "optical.drive.notVideo": "Ikke en videoplate",
+  "optical.drive.imported": "Importert",
+  "optical.status.starting": "Henter titler",
+  "optical.start.planTranscodeWith": "omkodes med {{profile}}",
+  "optical.refusal.startFailed":
+    "Importen kunne ikke startes. Start den på nytt.",
+  "optical.refusal.titleNotDecrypted":
+    "En del av denne tittelen forble kryptert. Les den på nytt.",
+  "optical.refusal.titleSyncLost":
+    "MakeMKV returnerte data for denne tittelen som ikke er video. Les den på nytt.",
+  "optical.refusal.titleLibraryEnded":
+    "MakeMKV stoppet mens denne tittelen ble lest. Les den på nytt.",
+  "optical.refusal.titleLibraryMissing":
+    "MakeMKV-biblioteket er ikke installert på workeren.",
+  "optical.refusal.titleLibraryNotLoaded":
+    "MakeMKV-biblioteket finnes på workeren, men systemet lastet det ikke.",
+  "optical.refusal.titleDiscNotOpened": "MakeMKV kunne ikke åpne platen.",
+  "optical.refusal.titleNoRegistration":
+    "MakeMKV på workeren er ikke registrert.",
+  "optical.refusal.titleNotOnDisc":
+    "Platen inneholder ikke hele videoen til denne tittelen.",
+  "optical.refusal.titleReadStopped": "Lesingen av denne tittelen ble stoppet.",
+  "optical.refusal.titleReadTimedOut":
+    "Lesingen av denne tittelen tok for lang tid.",
+  "optical.refusal.titleNoRoom":
+    "Workeren har ikke nok ledig plass til denne tittelen.",
+  "optical.refusal.titleNotWritten":
+    "Workeren kunne ikke lagre denne tittelen.",
+  "optical.refusal.titleHelperFailed":
+    "Lesingen av denne tittelen mislyktes på workeren.",
+  "optical.cause.rangesNotRead":
+    "Ikke all video fra de valgte titlene ble lest.",
+  "optical.preview.none": "Ingen forhåndsvisninger ennå.",
+  "optical.earlyPreview.scrambled":
+    "Forhåndsvisninger av denne platen kommer mens den leses.",
+  "optical.earlyPreview.stopped":
+    "Opprettelsen av forhåndsvisninger ble stoppet.",
+  "optical.earlyPreview.notSupported":
+    "Denne workeren kan ikke lage forhåndsvisninger før lesingen.",
+  "optical.earlyPreview.noTitles": "Platen har ingen titler å forhåndsvise.",
+  "optical.earlyPreview.titleLimit":
+    "Platen har for mange titler til å forhåndsvise alle.",
+  "optical.earlyPreview.noPicture":
+    "Det kunne ikke hentes noe bilde fra denne tittelen.",
+  "optical.earlyPreview.clipUnreadable":
+    "Videoen til denne tittelen kunne ikke leses for en forhåndsvisning.",
+  "optical.earlyPreview.decryptFailed":
+    "Videoen på platen kunne ikke dekrypteres for forhåndsvisninger.",
+  "optical.earlyPreview.noRoom":
+    "Workeren har ikke nok ledig plass til forhåndsvisninger.",
+  "optical.earlyPreview.timedOut":
+    "Opprettelsen av forhåndsvisninger tok for lang tid.",
+  "optical.earlyPreview.uploadFailed":
+    "Forhåndsvisningene nådde ikke fram til Scryer.",
   "optical.preview.showFrames": "Vis kapittelbilder",
   "optical.preview.show": "Forhåndsvisning",
   "optical.preview.hide": "Skjul forhåndsvisning",
-  "optical.preview.notReadYet":
-    "Forhåndsvisninger er tilgjengelige når platen er lest.",
   "optical.preview.titleNotCopiedYet":
     "Forhåndsvisning er tilgjengelig når denne tittelen er kopiert fra platen.",
   "optical.preview.readFailed":
@@ -18104,17 +18159,10 @@ const nb: LocaleDictionary = {
     "Fortsetter den tidligere lesingen: {{received}} av {{total}} er allerede mottatt",
   "optical.action.view": "Vis",
   "optical.action.review": "Gå gjennom",
-  "optical.action.tryMakemkv": "Prøv MakeMKV",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV kontakter leverandøren sin over nettverket når det kjører, og Scryer kan ikke slå det av.",
-  "optical.copy.heading": "Hva som skal kopieres fra en plate",
-  "optical.copy.settingHelp":
-    "Brukes med mindre en import velger noe annet. En plate som ikke kan leses tittel for tittel, kopieres i sin helhet.",
-  "optical.copy.wholeDisc": "Hele platen",
-  "optical.copy.wholeDiscHelp":
-    "Kopierer alt på platen. Du kan velge titler mens den leses, og senere uten platen.",
   "optical.place.worker":
     "Platen blir på arbeideren som leser den. Den lager titlene og sender bare dem til Scryer.",
   "optical.place.profileEncodes":
@@ -18129,21 +18177,6 @@ const nb: LocaleDictionary = {
     "Hele platen sendes til Scryer fordi arbeideren ikke kan kopiere titlene.",
   "optical.place.alreadyStarted":
     "Hele platen sendes til Scryer fordi en tidligere lesing allerede har sendt en del av den.",
-  "optical.copy.selectedTitles": "Bare titlene jeg velger (MakeMKV)",
-  "optical.copy.selectedTitlesHelp":
-    "Du velger titlene før lesingen. Platemenyen, bilder og klipp krever hele platen, og en tittel som legges til senere, krever platen på nytt.",
-  "optical.copy.chosenBanner":
-    "Bare titlene du valgte, leses. Å legge til en annen tittel senere krever platen på nytt.",
-  "optical.copy.scan": "Vis titler",
-  "optical.copy.scanIntro":
-    "MakeMKV viser først titlene det kan lese fra denne platen. Det åpner platen og tar omtrent ett minutt.",
-  "optical.copy.scanning": "MakeMKV finner titlene på platen…",
-  "optical.copy.scanFailed": "Titlene kunne ikke vises: {{reason}}",
-  "optical.copy.notOffered": "Titler som ikke kan leses for seg selv",
-  "optical.copy.notOfferedHelp":
-    "Kopier hele platen for å importere disse, for eksempel episoder MakeMKV bare tilbyr som én lang tittel.",
-  "optical.copy.noneOffered":
-    "Ingen av titlene på denne platen kan leses for seg selv. Velg hele platen for å importere dem.",
   "optical.withheld.title": "Titler Scryer ikke kan importere",
   "optical.withheld.help":
     "Disse titlene er lange nok til å være en episode, så en av platens episoder kan være blant dem.",
@@ -18156,10 +18189,9 @@ const nb: LocaleDictionary = {
   "optical.import.noTitle": "Ingen tittel valgt ennå",
   "optical.import.copyKeptUntil": "Kopien beholdes til {{date}}",
   "optical.film.target": "Importerer til",
+  "optical.film.targetHidden":
+    "Tittelen som er valgt for denne platen, er ikke synlig for deg.",
   "optical.film.qualityProfile": "Kvalitetsprofil: {{profile}}",
-  "optical.film.readBanner":
-    "Du kan velge tittelen mens platen fortsatt leses. Importen starter når lesingen er ferdig og valget ditt er bekreftet.",
-  "optical.film.readDone": "Platen er lest.",
   "optical.film.chooseTitle":
     "Velg hvilken tittel på denne platen som er filmen. Bare den tittelen importeres.",
   "optical.mapping.discTitle": "Platetittel",
@@ -18180,7 +18212,6 @@ const nb: LocaleDictionary = {
   "optical.split.lastChapter": "Siste kapittel som brukes",
   "optical.split.useWhole": "Bruk hele tittelen",
   "optical.split.followMenu": "Del opp slik platens meny gjør",
-  "optical.split.listing": "Oppdaterer titlene…",
   "optical.split.unused": "Kapitler som ikke brukes: {{chapters}}",
   "optical.split.parentNotOffered":
     "Delt opp etter kapitler. Gi episodene til delene nedenfor.",
@@ -18201,7 +18232,7 @@ const nb: LocaleDictionary = {
   "optical.mapping.playsParts":
     "Spiller av sine {{count}} elementer etter hverandre",
   "optical.mapping.playAllNotOffered":
-    "Spill alle: den spiller diskens andre titler etter hverandre og importeres ikke. Gi episodene til de titlene.",
+    "Spill alle: den spiller diskens andre titler etter hverandre og importeres ikke.",
   "optical.mapping.possiblePlayAll":
     "Spiller av to av titlene i listen etter hverandre. Koble enten denne tittelen eller de to.",
   "optical.mapping.menuButton": "Menyknapp for {{title}}",
@@ -18277,8 +18308,8 @@ const nb: LocaleDictionary = {
     "Ingen tittel endte uten filen sin, så det er ingenting å prøve igjen.",
   "optical.refusal.readNotAcceptable":
     "Ingen valgt tittel venter på en fil som lesingen ikke kunne lese helt, så det er ingen lesing å godta.",
-  "optical.refusal.noTranscodePolicy":
-    "Tittelens kvalitetsprofil har ingen transkodingspolicy, så ingen av platens titler kan kopieres.",
+  "optical.refusal.profileNotFound":
+    "Kvalitetsprofilen, eller omkodingsprofilen den bruker, finnes ikke lenger. Velg en annen kvalitetsprofil.",
   "optical.workers.title": "Platelesing",
   "optical.workers.help":
     "Om Scryer leser plater på hver worker, og hvilke lesere hver worker har.",
@@ -18313,17 +18344,17 @@ const nb: LocaleDictionary = {
   "optical.refusal.readerDriveUnresolved":
     "MakeMKV kunne ikke avgjøre hvilken stasjon denne platen ligger i, så ingenting ble lest. Les den på nytt, eller velg en annen leser nedenfor.",
   "optical.refusal.titleNotMapped":
-    "MakeMKV tilbyr ikke denne tittelen for seg selv. Kopier hele platen for å importere den.",
+    "MakeMKV tilbyr ikke denne tittelen for seg selv.",
   "optical.refusal.titleTooLarge":
     "Denne tittelen ble større enn plassen som var satt av til den, så den ble ikke sendt. Les den på nytt.",
   "optical.refusal.titlesModeUnavailable":
-    "MakeMKV på arbeideren kan ikke lese enkelttitler. Kopier hele platen i stedet.",
+    "MakeMKV på arbeideren kan ikke lese enkelttitler. Scryer leser hele platen i stedet.",
   "optical.refusal.titleScanRequired":
     "La først MakeMKV vise titlene på platen.",
   "optical.refusal.titleScanTimedOut":
-    "MakeMKV brukte for lang tid på å vise titlene på platen. Prøv igjen, eller kopier hele platen.",
+    "MakeMKV brukte for lang tid på å vise titlene på platen. Scryer leser hele platen i stedet.",
   "optical.refusal.titleNotOffered":
-    "En valgt tittel kan ikke leses for seg selv. Velg andre, eller kopier hele platen.",
+    "En valgt tittel kan ikke leses for seg selv. Velg andre.",
   "optical.refusal.titleNotListed": "MakeMKV viser ikke denne tittelen.",
   "optical.refusal.titleClipNotOffered":
     "MakeMKV tilbyr dette bare som del av en lengre tittel.",
@@ -18350,7 +18381,7 @@ const nb: LocaleDictionary = {
   "optical.refusal.titleHashMismatch":
     "Denne tittelen kom ikke frem slik arbeideren leste den. Les den på nytt.",
   "optical.refusal.titleReadFailed":
-    "MakeMKV kunne ikke lage en fil av denne tittelen. Les den på nytt, eller kopier hele platen.",
+    "MakeMKV kunne ikke lage en fil av denne tittelen. Les den på nytt.",
   "optical.refusal.titleNotRead":
     "Denne tittelen ble ikke lest. Sett inn platen igjen, og les den på nytt.",
   "optical.refusal.workerCopyGone":
@@ -18470,15 +18501,9 @@ const nb: LocaleDictionary = {
   "optical.disc.ejected": "Platen ble løst ut og kan tas ut.",
   "optical.disc.ejectFailed":
     "Platen ble ikke løst ut: {{reason}} Den kan tas ut for hånd.",
-  "optical.mapping.intro":
-    "Gi hver platetittel du vil importere, episodene sine. Titler uten episode importeres ikke.",
-  "optical.mapping.season": "Sesong",
-  "optical.mapping.allSeasons": "Alle sesonger",
   "optical.import.cancelDescription":
-    "Lesingen stopper, og kopien som er lest fra platen så langt, fjernes. Titler som allerede er lagt i biblioteket ditt, blir der de er.",
+    "Importen og alt som er lest fra disken for den, forkastes. Titler som allerede ligger i biblioteket, blir der de er.",
   "optical.import.keepImport": "Behold importen",
-  "optical.mapping.confirmed":
-    "Disse episodene er bekreftet for platens titler.",
   "optical.refusal.readUnvouched":
     "Leseren ble ferdig uten å melde om problemer, men kan ikke bekrefte at den leste hele denne tittelen.",
   "optical.refusal.existingFilesUnanswered":
@@ -18513,17 +18538,14 @@ const nb: LocaleDictionary = {
     "{{size}} er skadet, først i {{file}} ved sektor {{sector}}.",
   "optical.import.unvouchedHeld":
     "Leseren meldte ikke om problemer, men kan ikke bekrefte at den leste hele denne tittelen: {{files}}. Bruk denne lesingen som den er, eller les platen på nytt.",
-  "optical.film.inspectingNoTitle":
-    "Velg tittelen i biblioteket som denne platen hører til. Velg deretter hva som skal importeres fra platen.",
-  "optical.start.intro":
-    "Velg hva som skal importeres, svar på spørsmålene nedenfor, og start. Deretter spør Scryer bare hvis noe går galt.",
-  "optical.start.underWay":
-    "Valgene dine er lagret. Når platen er lest, blir titlene kodet og importert av seg selv.",
   "optical.start.series": "Les plate og importer titler ({{count}})",
-  "optical.start.chosenTitles":
-    "Les bare disse titlene og importer ({{count}})",
   "optical.start.film": "Les plate og importer film",
-  "optical.start.readOnly": "Les plate nå, velg titler senere",
+  "optical.start.planTitles": "Leser bare de valgte titlene ({{count}})",
+  "optical.start.planDisc": "Leser hele platen",
+  "optical.start.planSize": "ca. {{size}}",
+  "optical.start.planRemux": "beholdes som remux",
+  "optical.start.planRemuxSize": "beholdes som remux på ca. {{size}}",
+  "optical.start.planTranscode": "omkodes",
   "optical.start.cannot": "Denne importen kan ikke starte ennå. {{reason}}",
   "optical.start.profileNotEncodable":
     "Transkodingsprofilen «{{profile}}» koder til {{format}}, og det kan ingen tilkoblet arbeider. Koble til en som kan, eller velg en annen kvalitetsprofil.",
@@ -18557,70 +18579,27 @@ const nb: LocaleDictionary = {
     "Hvis leseren ikke melder om problemer, brukes lesingen. Godtatt av {{name}}, {{time}}.",
   "optical.answers.existingReplaced": "Eksisterende filer erstattes.",
   "optical.answers.existingKept": "Eksisterende filer beholdes.",
+  "optical.answers.nothingAsked": "Denne importen trengte ingen svar.",
   "optical.answers.save": "Lagre svar",
   "optical.mapping.change": "Endre",
+  "optical.mapping.details": "Detaljer om {{title}}",
+  "optical.mapping.remove": "Fjern {{title}}",
+  "optical.mapping.removed": "Fjernet",
+  "optical.mapping.restore": "Legg til {{title}} igjen",
   "optical.mapping.notImported": "Importeres ikke",
-  "optical.assign.episode": "Episode som skal kobles",
-  "optical.assign.choose": "Velg en episode",
-  "optical.assign.allLinked": "Alle episodene er koblet",
-  "optical.assign.instructions":
-    "Velg en episode, og klikk deg gjennom menyen til knappen som spiller den av. Hvert klikk kobler den og går videre til neste episode som ikke er koblet.",
-  "optical.assign.onTitle": "· på {{title}}",
-  "optical.assign.unlink": "Fjern kobling",
-  "optical.assign.undo": "Angre",
-  "optical.assign.linked": "{{episode}} er koblet til {{title}}.",
-  "optical.assign.added":
-    "{{title}} inneholder nå {{others}} og {{episode}} sammen, som én fil.",
-  "optical.assign.moved": "{{episode}} ble flyttet fra {{from}} til {{title}}.",
-  "optical.assign.already": "{{title}} inneholder allerede {{episode}}.",
-  "optical.assign.otherSeason":
-    "{{title}} inneholder episoder fra en annen sesong, og én tittel er én fil i én sesongmappe. Ingenting ble koblet.",
   "optical.assign.playAll":
     "Denne knappen spiller av alle episodene etter hverandre og kan derfor ikke kobles til én episode. Klikk på episodens egen knapp.",
-  "optical.assign.listing": "Legger {{title}} til i listen før den kobles…",
+  "optical.assign.listing": "Legger {{title}} til i listen…",
   "optical.assign.notImportable":
     "{{title}} kan ikke importeres, så ingenting ble koblet.",
-  "optical.assign.unlinked": "{{episode}} er ikke lenger koblet.",
-  "optical.assign.undone": "Angret: {{episode}} er tilbake der den var.",
   "optical.assign.buttonHolds": "{{action}}; inneholder {{episodes}}",
-  "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests": "{{action}}; forslag: {{episode}}",
-  "optical.suggestions.suggested": "Forslag: {{episode}}",
-  "optical.suggestions.accept": "Godta",
-  "optical.suggestions.acceptLabel":
-    "Koble {{episode}} til {{title}} som foreslått",
-  "optical.suggestions.loading":
-    "Spør TheDiscDB hvilke episoder platen inneholder…",
-  "optical.suggestions.noRecord":
-    "TheDiscDB har ingen episoder for denne platen.",
   "optical.suggestions.otherTitle":
     "TheDiscDB kjenner platen, men ikke som denne serien, så ingenting foreslås.",
-  "optical.suggestions.noComparableId":
-    "Forslag fra TheDiscDB er ikke tilgjengelige: denne serien har ingen TMDB- eller IMDb-ID i Scryer.",
-  "optical.suggestions.unavailable":
-    "TheDiscDB kunne ikke nås. Det spørres igjen neste gang denne importen åpnes.",
-  "optical.suggestions.available":
-    "TheDiscDB foreslår episoder for titlene på platen. Ingenting kobles før du godtar et forslag.",
-  "optical.suggestions.noMatch":
-    "TheDiscDB kjenner platen, men ingen av episodene passer med episodene i denne serien.",
+  "optical.suggestions.filled": "Fylt ut av Scryer",
   "optical.suggestions.sourceTheDiscDb": "fra TheDiscDB",
   "optical.suggestions.sourceMenuText": "fra platens meny",
   "optical.suggestions.sourceMenuPageLink": "fra en side i platens meny",
   "optical.suggestions.sourceBoth": "fra TheDiscDB og platens meny",
-  "optical.suggestions.menuAvailable":
-    "Teksten på knappene i platens meny foreslår episoder for titlene. Ingenting kobles før du godtar et forslag.",
-  "optical.suggestions.menuNoMatch":
-    "Teksten på knappene i platens meny passer ikke tydelig med episodetitlene i denne serien.",
-  "optical.suggestions.menuNoTitles":
-    "Platens meny er lest, men det er ikke kjent hvilke titler knappene spiller av, så teksten foreslår ingenting.",
-  "optical.suggestions.menuUnavailable":
-    "Workeren som tegnet platens meny, kan ikke lese teksten på knappene.",
-  "optical.suggestions.menuFailed":
-    "Teksten på knappene i platens meny kunne ikke leses.",
-  "optical.suggestions.useAll": "Bruk forslag",
-  "optical.suggestions.used":
-    "De foreslåtte episodene er koblet til titlene som ikke hadde noen.",
-  "optical.suggestions.undone": "Angret: de foreslåtte koblingene er fjernet.",
   "networkShares.title": "Nettverksressurser",
   "networkShares.help": "Scryer kobler selv til en delt ressurs på en NAS eller en annen datamaskin.",
   "networkShares.empty": "Ingen nettverksressurser ennå.",
