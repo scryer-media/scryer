@@ -16192,9 +16192,25 @@ const hu: LocaleDictionary = {
     "A Scryer leállította: nem válaszolt időben a kapcsolatán.",
   "transcoding.localWorker.exit.startFailed":
     "Nem sikerült elindítani. A részletek a Scryer naplójában vannak.",
-  "transcoding.managedFfmpeg.title": "A Scryer ffmpeg-je",
-  "transcoding.managedFfmpeg.help":
-    "A Scryer letöltheti saját ffmpeg-buildjét, hogy ezen a gépen futtasson átkódolásokat. Csak a Scryer aláírt ffmpeg-kiadásait telepíti, és mindegyiket ellenőrzi használat előtt.",
+  "transcoding.local.enabledHelp":
+    "Átkódolási feladatokat futtat ezen a gépen. Bekapcsoláskor a Scryer telepíti az átkódoló workerét és az ffmpeget, és minden kiadást ellenőriz használat előtt. Kikapcsoláskor eltávolítja őket.",
+  "transcoding.local.enableTitle": "Átkódol ezen a gépen?",
+  "transcoding.local.enableDescription":
+    "Az ezen a gépen végzett átkódoláshoz a Scryernek további szoftvereket kell telepítenie: az átkódoló workerét és az ffmpeget.",
+  "transcoding.local.enableConfirm": "Telepítés és bekapcsolás",
+  "transcoding.local.disableTitle": "Leállítja az átkódolást ezen a gépen?",
+  "transcoding.local.disableDescription":
+    "Az átkódolás kikapcsolása ezen a gépen eltávolítja a telepített szoftvereket.",
+  "transcoding.local.disableConfirm": "Kikapcsolás és eltávolítás",
+  "transcoding.local.autoUpdateOffTitle":
+    "Kikapcsolja az automatikus frissítéseket?",
+  "transcoding.local.autoUpdateOffDescription":
+    "A frissítések kikapcsolásával a Scryer nem tudja frissíteni ezeket a szoftvereket a sebezhetőségek javításához.",
+  "transcoding.local.autoUpdateOffConfirm": "Frissítések kikapcsolása",
+  "transcoding.local.autoUpdateHelp":
+    "Az átkódoló worker és az ffmpeg újabb kiadásainak telepítése megjelenéskor. A telepített kiadások használatban maradnak, amíg az újak ellenőrzése meg nem történik.",
+  "transcoding.local.removing": "A telepített szoftverek eltávolítása…",
+  "transcoding.local.installNow": "Telepítés most",
   "transcoding.managedFfmpeg.unavailable":
     "Erre a platformra nem készül a Scryer ffmpeg-jéből build.",
   "transcoding.managedFfmpeg.notInstalled": "Nincs telepítve.",
@@ -16204,14 +16220,8 @@ const hu: LocaleDictionary = {
   "transcoding.managedFfmpeg.upToDate": "Naprakész.",
   "transcoding.managedFfmpeg.lastChecked": "Utoljára ellenőrizve: {{time}}.",
   "transcoding.managedFfmpeg.check": "Frissítések keresése",
-  "transcoding.managedFfmpeg.install": "ffmpeg {{version}} telepítése",
-  "transcoding.managedFfmpeg.update": "Frissítés erre: {{version}}",
   "transcoding.managedFfmpeg.outdated":
     "A Scryer {{installed}} verziójú ffmpegje túl régi a lemezek olvasásához, a menüik megjelenítéséhez és az előnézetek készítéséhez. A többi átkódolást továbbra is elvégzi. A lemezekhez frissítsen erre: {{required}}.",
-  "transcoding.managedFfmpeg.installStarted":
-    "A Scryer ffmpeg-jének telepítése a háttérben.",
-  "transcoding.managedFfmpeg.updateStarted":
-    "A Scryer ffmpeg-jének frissítése a háttérben.",
   "transcoding.managedFfmpeg.phase.verifying":
     "A(z) {{version}} kiadás ellenőrzése…",
   "transcoding.managedFfmpeg.phase.downloading":
@@ -16220,13 +16230,7 @@ const hu: LocaleDictionary = {
   "transcoding.managedFfmpeg.lastFailure":
     "Az utolsó kísérlet sikertelen volt ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Automatikus frissítés",
-  "transcoding.managedFfmpeg.autoUpdateHelp":
-    "A Scryer a közzétételükkor telepíti az ffmpeg-jének újabb kiadásait. A telepített build addig használatban marad, amíg a Scryer nem ellenőrizte az újat.",
   "transcoding.managedFfmpeg.enabled": "Átkódolás ezen a gépen",
-  "transcoding.managedFfmpeg.enabledHelp":
-    "A Scryer ffmpeg-je átkódolási feladatokat vállal ezen a gépen. Alapértelmezés szerint ki van kapcsolva.",
-  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
-    "A Scryer ffmpeg-je a telepítése után átkódolási feladatokat vállal ezen a gépen. A telepítés ezt nem kapcsolja be.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Ez a gép kis teljesítményű gazdagép, így csak távoli feldolgozókon és SSH-gazdagépeken kódol át.",
   "transcoding.refusal.managedFfmpegNotInstalled":
@@ -16257,7 +16261,6 @@ const hu: LocaleDictionary = {
     "A Scryer ezen buildje nem tudja ellenőrizni az ffmpeg-kiadásokat, ezért egyiket sem telepíti.",
   "transcoding.managedFfmpeg.binaryMissing":
     "A kiadás bináris fájlja hiányzik. A Scryer ffmpeg-jének ismételt használatához telepítse újra.",
-  "transcoding.managedFfmpeg.reinstall": "{{version}} újratelepítése",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "A Scryer ffmpeg-jének ez a buildje glibc {{required}} vagy újabb verziót igényel, ezen a gépen pedig glibc {{host}} van, így a Scryer semmit sem telepített.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
@@ -16270,18 +16273,11 @@ const hu: LocaleDictionary = {
     "A Scryer ffmpeg {{version}} letöltődött, de a Scryer által igényeltnél régebbi verziót jelez, ezért nincs használatban. Továbbra is a(z) {{kept}} van használatban.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "A Scryer ffmpeg-jét nem sikerült telepíteni. A részletek a szervernaplóban találhatók.",
+  "transcoding.refusal.managedFfmpegRemoveFailed":
+    "A Scryer ffmpeg-jét nem sikerült eltávolítani. A Scryer hamarosan újra megpróbálja.",
   "transcoding.managedWorker.heading": "Átkódoló worker",
-  "transcoding.managedWorker.install": "Worker {{version}} telepítése",
-  "transcoding.managedWorker.installStarted":
-    "Az átkódoló worker telepítése a háttérben folyik.",
-  "transcoding.managedWorker.updateStarted":
-    "Az átkódoló worker frissítése a háttérben folyik.",
-  "transcoding.managedWorker.autoUpdateHelp":
-    "Az átkódoló worker újabb kiadásainak telepítése megjelenéskor. A telepített worker használatban marad, amíg az új ellenőrzése meg nem történik.",
   "transcoding.managedWorker.binaryMissing":
     "Ennek a kiadásnak a workere hiányzik. Telepítse újra, hogy ezen a gépen ismét lehessen átkódolni.",
-  "transcoding.managedWorker.waiting":
-    "A gép átkódolási feladatai várnak, amíg a worker telepítve nincs.",
   "transcoding.managedWorker.unavailable":
     "Ehhez a platformhoz nem készül átkódoló worker.",
   "transcoding.managedWorker.outdated":
@@ -16318,6 +16314,8 @@ const hu: LocaleDictionary = {
     "Az átkódoló worker ezen buildjéhez glibc {{required}} vagy újabb kell, ezen a gépen glibc {{host}} van, ezért semmi sem lett telepítve.",
   "transcoding.refusal.managedWorkerInstallFailed":
     "Az átkódoló workert nem sikerült telepíteni. A részletek a szervernaplóban vannak.",
+  "transcoding.refusal.managedWorkerRemoveFailed":
+    "Az átkódoló workert nem sikerült eltávolítani. A Scryer hamarosan újra megpróbálja.",
   "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
     "Az átkódoló worker {{version}} letöltődött, de nem indult el, ezért nem lett telepítve.",
   "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
@@ -16407,9 +16405,8 @@ const hu: LocaleDictionary = {
   "transcoding.expert.commandLine": "Parancssor",
   "transcoding.expert.test": "Teszt",
   "transcoding.expert.testMachine": "Teszt ezen",
-  "transcoding.expert.scryerFfmpeg": "A Scryer ffmpeg-je",
   "transcoding.expert.noTestMachine":
-    "Nincs gép a teszteléshez. Kapcsolja be a Scryer ffmpeg-jét, adjon hozzá SSH-gazdagépet, vagy csatlakoztasson egy feldolgozót.",
+    "Nincs gép a teszteléshez. Kapcsolja be az átkódolást ezen a gépen, adjon hozzá SSH-gazdagépet, vagy csatlakoztasson egy feldolgozót.",
   "transcoding.expert.testPassed":
     "Sikeres ezen: {{machine}}: {{frames}} képkocka, {{seconds}} mp",
   "transcoding.expert.testFailed": "Sikertelen ezen: {{machine}}",
@@ -17541,8 +17538,7 @@ const hu: LocaleDictionary = {
     "A csatlakozáshoz nyissa meg a Scryert a nyilvános URL-jén, vagy javítsa a nyilvános URL-t a beállításokban.",
   "error.reason.WEAVER_LINK_FLOW_EXPIRED":
     "A csatlakozás lejárt, vagy másik böngészőben indult.",
-  "error.reason.WEAVER_LINK_BUSY":
-    "Túl sok csatlakozás vár válaszra.",
+  "error.reason.WEAVER_LINK_BUSY": "Túl sok csatlakozás vár válaszra.",
   "error.reason.WEAVER_LINK_DENIED": "A hozzáférést a Weaverben elutasították.",
   "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
     "A Weaver elutasította a csatlakozási kérést.",
@@ -17552,8 +17548,7 @@ const hu: LocaleDictionary = {
     "A Weaver nem regisztrálta a Scryert.",
   "error.reason.WEAVER_LINK_ANSWER_INVALID":
     "A Weaver olyan választ küldött, amelyet a Scryer nem tud használni.",
-  "error.reason.WEAVER_LINK_ENDED":
-    "A Weaver megszüntette ezt a kapcsolatot.",
+  "error.reason.WEAVER_LINK_ENDED": "A Weaver megszüntette ezt a kapcsolatot.",
   "error.reason.WEAVER_LINK_CLIENT_REJECTED":
     "A Weaver már nem ismeri a Scryert.",
   "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
@@ -17689,9 +17684,11 @@ const hu: LocaleDictionary = {
     "Az OCR futási hosszának 1 és 24 óra között kell lennie.",
   "pairing.title": "Egyéb eszközök",
   "pairing.addDevice": "Eszköz hozzáadása",
-  "pairing.instructions": "Olvassa be a kódot, vagy nyissa meg ezt a címet, és írja be az alábbi kódot.",
+  "pairing.instructions":
+    "Olvassa be a kódot, vagy nyissa meg ezt a címet, és írja be az alábbi kódot.",
   "pairing.newCodeIn": "Új kód {{time}} múlva",
-  "pairing.paused": "A párosítás túl sok hibás kód után szünetel. Új kód jelenik meg {{time}} múlva.",
+  "pairing.paused":
+    "A párosítás túl sok hibás kód után szünetel. Új kód jelenik meg {{time}} múlva.",
   "pairing.networkOff": "A Scryer csak erre az eszközre figyel.",
   "pairing.noDevices": "Nincs más párosított eszköz.",
   "pairing.deviceLabel": "{{browser}}, {{platform}}",
@@ -17700,7 +17697,8 @@ const hu: LocaleDictionary = {
   "pairing.qrLabel": "Párosítási QR-kód",
   "pairing.failed": "Hiba történt.",
   "pairing.enterTitle": "Az eszköz párosítása",
-  "pairing.enterDescription": "Írja be a Scryert futtató eszközön a Beállítások, Biztonság alatt látható kódot.",
+  "pairing.enterDescription":
+    "Írja be a Scryert futtató eszközön a Beállítások, Biztonság alatt látható kódot.",
   "pairing.codeLabel": "Párosítási kód",
   "pairing.pair": "Párosítás",
   "pairing.pairing": "Párosítás…",
@@ -17709,8 +17707,10 @@ const hu: LocaleDictionary = {
   "error.reason.DEVICE_PAIRING_PAUSED": "Túl sok hibás kód.",
   "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "Túl sok eszköz van párosítva.",
   "error.reason.DEVICE_PAIRING_REMOVED": "Ezt az eszközt eltávolították.",
-  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY": "Csak a Scryert futtató eszköz adhat hozzá vagy távolíthat el eszközöket.",
-  "error.reason.DEVICE_PAIRING_SESSION_FIXED": "Egy párosított eszköz nem indíthat másik munkamenetet.",
+  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY":
+    "Csak a Scryert futtató eszköz adhat hozzá vagy távolíthat el eszközöket.",
+  "error.reason.DEVICE_PAIRING_SESSION_FIXED":
+    "Egy párosított eszköz nem indíthat másik munkamenetet.",
   "tvSetup.keyOk": "OK",
   "tvSetup.keyBack": "VISSZA",
   "tvSetup.hintChoose": "Kiválasztás",
@@ -17732,14 +17732,18 @@ const hu: LocaleDictionary = {
   "tvSetup.phoneTitle": "Fejezze be telefonon vagy laptopon",
   "tvSetup.phoneStep1": "Csatlakozzon ugyanarra a hálózatra, mint ez a tévé",
   "tvSetup.phoneStep2": "Olvassa be a kódot",
-  "tvSetup.phoneStep2Note": "Vagy nyissa meg a címet egy böngészőben, és írja be a kódot.",
+  "tvSetup.phoneStep2Note":
+    "Vagy nyissa meg a címet egy böngészőben, és írja be a kódot.",
   "tvSetup.phoneStep3": "Folytassa ott",
-  "tvSetup.phoneStep3Note": "A telefon bejelentkezve marad. Bármikor eltávolíthatja a Beállításokban.",
+  "tvSetup.phoneStep3Note":
+    "A telefon bejelentkezve marad. Bármikor eltávolíthatja a Beállításokban.",
   "tvSetup.phoneHere": "Mégis itt állítom be",
   "tvSetup.pairOrOpen": "vagy nyissa meg ezt a címet, és írja be a kódot",
-  "tvSetup.pairNetworkOff": "A Scryer egyelőre csak ennek a tévének válaszol. Telefon vagy laptop akkor csatlakozhat, ha az otthoni hálózatnak is válaszol.",
+  "tvSetup.pairNetworkOff":
+    "A Scryer egyelőre csak ennek a tévének válaszol. Telefon vagy laptop akkor csatlakozhat, ha az otthoni hálózatnak is válaszol.",
   "tvSetup.pairAllow": "Más eszközök engedélyezése",
-  "tvSetup.pairAllowNote": "A Scryer újraindul, ez néhány másodpercig tart. Az eszköznek továbbra is szüksége van az ezen a képernyőn látható kódra a belépéshez.",
+  "tvSetup.pairAllowNote":
+    "A Scryer újraindul, ez néhány másodpercig tart. Az eszköznek továbbra is szüksége van az ezen a képernyőn látható kódra a belépéshez.",
   "tvSetup.collectTitle": "Mit gyűjt?",
   "tvSetup.storageTitle": "Hol legyen a könyvtára?",
   "tvSetup.storageOwn": "A Scryer saját mappája",
@@ -17750,12 +17754,14 @@ const hu: LocaleDictionary = {
   "tvSetup.storageNone": "Nem található tárhely.",
   "tvSetup.storagePlanTitle": "Új könyvtár itt: {{name}}",
   "tvSetup.storageFits": "Elférő filmek 1080p-ben: körülbelül {{count}}",
-  "tvSetup.storageShared": "Az ezen a tévén futó médiaszerver azonnal olvashatja az új fájlokat.",
+  "tvSetup.storageShared":
+    "Az ezen a tévén futó médiaszerver azonnal olvashatja az új fájlokat.",
   "tvSetup.storageOwnPrivate": "Más alkalmazások nem olvashatják ezt a mappát.",
   "tvSetup.storageUse": "Ennek a meghajtónak a használata",
   "tvSetup.chooseFolders": "Mappák kiválasztása",
   "tvSetup.foldersTitle": "Válassza ki a mappákat",
-  "tvSetup.foldersBody": "Már meglévő könyvtárhoz. A Scryer beolvassa, ami ott van, és az újakat mellé teszi.",
+  "tvSetup.foldersBody":
+    "Már meglévő könyvtárhoz. A Scryer beolvassa, ami ott van, és az újakat mellé teszi.",
   "tvSetup.foldersChoose": "Válasszon mappát",
   "tvSetup.foldersChoosing": "Kiválasztás folyamatban",
   "tvSetup.foldersChosen": "Kiválasztva",
@@ -17767,35 +17773,43 @@ const hu: LocaleDictionary = {
   "tvSetup.foldersTooMany": "Az első {{count}} mappa látható.",
   "tvSetup.foldersAllChosen": "Minden mappa ki van választva.",
   "tvSetup.qualityTitle": "Milyen jól nézzen ki?",
-  "tvSetup.qualityBody": "A kép, amelyre a Scryer törekszik. Eddig a szintig a legjobb kiadást veszi, és lecseréli, amikor jobb jelenik meg.",
+  "tvSetup.qualityBody":
+    "A kép, amelyre a Scryer törekszik. Eddig a szintig a legjobb kiadást veszi, és lecseréli, amikor jobb jelenik meg.",
   "tvSetup.qualityFilmSize": "Egy film mérete körülbelül",
   "tvSetup.qualityFits": "Elférő filmek, körülbelül",
-  "tvSetup.qualityCounted": "A számítás alapja a(z) {{name}} {{available}} szabad helye. A Filmek, a Sorozatok és az Anime később eltérhet a Beállításokban.",
-  "tvSetup.qualityLater": "A Filmek, a Sorozatok és az Anime később eltérhet a Beállításokban.",
+  "tvSetup.qualityCounted":
+    "A számítás alapja a(z) {{name}} {{available}} szabad helye. A Filmek, a Sorozatok és az Anime később eltérhet a Beállításokban.",
+  "tvSetup.qualityLater":
+    "A Filmek, a Sorozatok és az Anime később eltérhet a Beállításokban.",
   "tvSetup.scryerDoes": "Megkeresi és a helyére teszi",
   "tvSetup.weaverDoes": "Letölt",
   "tvSetup.weaverLooking": "A Weaver keresése ezen a tévén…",
   "tvSetup.weaverHere": "A Weaver ezen a tévén van",
-  "tvSetup.weaverHereBody": "A Scryer hozzáférést kér a Weavertől. Egyszer kell igent mondania, a Weaver saját képernyőjén, és semmit sem kell begépelnie.",
+  "tvSetup.weaverHereBody":
+    "A Scryer hozzáférést kér a Weavertől. Egyszer kell igent mondania, a Weaver saját képernyőjén, és semmit sem kell begépelnie.",
   "tvSetup.weaverConnect": "A Weaver csatlakoztatása",
   "tvSetup.weaverConnected": "A Weaver csatlakoztatva",
   "tvSetup.weaverMay": "A Scryer jogosultsága",
   "tvSetup.weaverRuns": "A Weaver helye",
   "tvSetup.weaverOnThisTv": "Ezen a tévén",
   "tvSetup.otherDownloader": "Másik letöltő használata",
-  "tvSetup.otherDownloaderNote": "SABnzbd, NZBGet, qBittorrent és mások a hálózatán",
+  "tvSetup.otherDownloaderNote":
+    "SABnzbd, NZBGet, qBittorrent és mások a hálózatán",
   "tvSetup.downloaderTitle": "Mi töltsön le a Scryernek?",
   "tvSetup.weaverNotInstalled": "A Weaver még nincs ezen a tévén.",
   "tvSetup.weaverNotStarted": "A Weaver ezen a tévén van, de nem fut.",
   "tvSetup.weaverNotAnswering": "A Weaver nem válaszol.",
-  "tvSetup.weaverNotRecognised": "Az ezen a tévén lévő Weaver nem fogad kéréseket a Scryer ezen példányától.",
+  "tvSetup.weaverNotRecognised":
+    "Az ezen a tévén lévő Weaver nem fogad kéréseket a Scryer ezen példányától.",
   "tvSetup.weaverNoAddress": "A Weaver nem közölte, hol fut.",
   "tvSetup.lookAgain": "Újra megnézem",
   "tvSetup.lookAgainNote": "A Weaver már telepítve van és fut",
-  "tvSetup.skipDownloaderNote": "A Scryer tud keresni, de még semmi sem töltődik le",
+  "tvSetup.skipDownloaderNote":
+    "A Scryer tud keresni, de még semmi sem töltődik le",
   "tvSetup.weaverWhat": "Usenet és torrentek, ezen a tévén",
   "tvSetup.indexerTitle": "Egy lépéshez billentyűzet kell",
-  "tvSetup.indexerBody": "Az indexelő az a hely, ahol a Scryer keres. A hozzáadásához cím és hosszú kulcs kell, ezért telefonról vagy laptopról végezze el.",
+  "tvSetup.indexerBody":
+    "Az indexelő az a hely, ahol a Scryer keres. A hozzáadásához cím és hosszú kulcs kell, ezért telefonról vagy laptopról végezze el.",
   "tvSetup.indexerWaiting": "Várakozás indexelőre",
   "tvSetup.indexerSaved": "Egy indexelő el van mentve",
   "tvSetup.indexerPaired": "Egy telefon vagy laptop párosítva van",
@@ -17835,7 +17849,8 @@ const hu: LocaleDictionary = {
   "tvApp.episodesHave": "Epizódok: {{have}} / {{expected}}",
   "tvApp.activityEmpty": "Nincs folyamatban letöltés",
   "tvApp.timeLeft": "{{time}} van hátra",
-  "tvApp.searchPrompt": "Keressen egy címet a könyvtárában, vagy egy újat a hozzáadáshoz",
+  "tvApp.searchPrompt":
+    "Keressen egy címet a könyvtárában, vagy egy újat a hozzáadáshoz",
   "tvApp.searchNew": "Még nincs a könyvtárában",
   "tvApp.addOptions": "Lehetőségek",
   "tvApp.addTo": "Hozzáadás ide: {{library}}",
@@ -17846,7 +17861,8 @@ const hu: LocaleDictionary = {
   "tvApp.storageEmpty": "Még nincsenek könyvtármappák.",
   "tvApp.seasonEmpty": "Ebben az évadban még nincsenek epizódok",
   "tvApp.searchNewFailed": "Az új címek keresése nem sikerült",
-  "tvApp.emptyHomeSearchNote": "Keressen egy filmet vagy sorozatot a hozzáadásához.",
+  "tvApp.emptyHomeSearchNote":
+    "Keressen egy filmet vagy sorozatot a hozzáadásához.",
   "label.scrollDownIn": "{{label}}: görgetés lefelé",
   "title.metadataInactive": "Inaktív metaadatok",
   "title.table.ratingScryer": "Scryer-értékelés",
@@ -18654,10 +18670,12 @@ const hu: LocaleDictionary = {
   "optical.suggestions.undone":
     "Visszavonva: a javasolt kapcsolatok eltávolítva.",
   "networkShares.title": "Hálózati megosztások",
-  "networkShares.help": "A Scryer maga csatlakozik egy NAS-on vagy másik számítógépen lévő megosztáshoz.",
+  "networkShares.help":
+    "A Scryer maga csatlakozik egy NAS-on vagy másik számítógépen lévő megosztáshoz.",
   "networkShares.empty": "Még nincs hálózati megosztás.",
   "networkShares.share": "Megosztás",
-  "networkShares.passwordKeep": "Hagyja üresen a jelenlegi jelszó megtartásához",
+  "networkShares.passwordKeep":
+    "Hagyja üresen a jelenlegi jelszó megtartásához",
   "networkShares.domain": "Tartomány (nem kötelező)",
   "networkShares.requireEncryption": "Titkosított kapcsolat megkövetelése",
   "networkShares.add": "Megosztás hozzáadása",
@@ -18668,29 +18686,50 @@ const hu: LocaleDictionary = {
   "networkShares.protectionSigned": "Aláírt kapcsolat, nem titkosított",
   "networkShares.protectionUnprotected": "Védtelen kapcsolat",
   "networkShares.failed": "A hálózati megosztásra vonatkozó kérés sikertelen.",
-  "networkShares.noSharesFound": "A kiszolgáló ennek a fióknak nem kínál megosztásokat.",
-  "error.reason.NETWORK_SHARE_HOST_INVALID": "A kiszolgálónak gazdagépnévnek vagy IP-címnek kell lennie.",
-  "error.reason.NETWORK_SHARE_NAME_INVALID": "Egyetlen megosztásnevet adjon meg, perjelek nélkül.",
-  "error.reason.NETWORK_SHARE_PORT_INVALID": "A portnak 1 és 65535 között kell lennie.",
-  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "A felhasználónév, a jelszó vagy a tartomány túl hosszú.",
-  "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Ez a megosztás már hozzá van adva.",
-  "error.reason.NETWORK_SHARE_LIMIT": "Nem adható hozzá több hálózati megosztás.",
-  "error.reason.NETWORK_SHARE_NOT_FOUND": "Ez a hálózati megosztás már nem létezik.",
-  "error.reason.NETWORK_SHARE_IN_USE": "Egy könyvtármappa vagy a lomtár ezen a megosztáson van.",
-  "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "A kiszolgáló neve nem található.",
+  "networkShares.noSharesFound":
+    "A kiszolgáló ennek a fióknak nem kínál megosztásokat.",
+  "error.reason.NETWORK_SHARE_HOST_INVALID":
+    "A kiszolgálónak gazdagépnévnek vagy IP-címnek kell lennie.",
+  "error.reason.NETWORK_SHARE_NAME_INVALID":
+    "Egyetlen megosztásnevet adjon meg, perjelek nélkül.",
+  "error.reason.NETWORK_SHARE_PORT_INVALID":
+    "A portnak 1 és 65535 között kell lennie.",
+  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID":
+    "A felhasználónév, a jelszó vagy a tartomány túl hosszú.",
+  "error.reason.NETWORK_SHARE_ALREADY_ADDED":
+    "Ez a megosztás már hozzá van adva.",
+  "error.reason.NETWORK_SHARE_LIMIT":
+    "Nem adható hozzá több hálózati megosztás.",
+  "error.reason.NETWORK_SHARE_NOT_FOUND":
+    "Ez a hálózati megosztás már nem létezik.",
+  "error.reason.NETWORK_SHARE_IN_USE":
+    "Egy könyvtármappa vagy a lomtár ezen a megosztáson van.",
+  "error.reason.NETWORK_SHARE_HOST_NOT_FOUND":
+    "A kiszolgáló neve nem található.",
   "error.reason.NETWORK_SHARE_UNREACHABLE": "A kiszolgáló nem érhető el.",
-  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "A kiszolgáló elutasította a kapcsolatot.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED":
+    "A kiszolgáló elutasította a kapcsolatot.",
   "error.reason.NETWORK_SHARE_TIMED_OUT": "A kiszolgáló nem válaszolt időben.",
-  "error.reason.NETWORK_SHARE_CONNECTION_LOST": "Megszakadt a kapcsolat a kiszolgálóval.",
-  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "A kiszolgáló elutasította a felhasználónevet vagy a jelszót.",
-  "error.reason.NETWORK_SHARE_GUEST_ONLY": "A kiszolgáló vendégként jelentkeztette be ezt a fiókot.",
-  "error.reason.NETWORK_SHARE_SESSION_REFUSED": "A kiszolgáló nem engedélyezett munkamenetet ennek a fióknak.",
-  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "A kiszolgáló nem tudja titkosítani a kapcsolatot.",
-  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED": "A kiszolgáló titkosítást követel meg, amelyhez felhasználónév és jelszó szükséges.",
-  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "A kiszolgálón nincs ilyen nevű megosztás.",
-  "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Ez a fiók nem nyithatja meg a megosztást.",
-  "error.reason.NETWORK_SHARE_BAD_ANSWER": "A kiszolgáló válaszát nem lehetett beolvasni vagy megbízhatónak tekinteni.",
-  "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "A Scryer ezen buildje nem tud hálózati megosztásokhoz csatlakozni.",
+  "error.reason.NETWORK_SHARE_CONNECTION_LOST":
+    "Megszakadt a kapcsolat a kiszolgálóval.",
+  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED":
+    "A kiszolgáló elutasította a felhasználónevet vagy a jelszót.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY":
+    "A kiszolgáló vendégként jelentkeztette be ezt a fiókot.",
+  "error.reason.NETWORK_SHARE_SESSION_REFUSED":
+    "A kiszolgáló nem engedélyezett munkamenetet ennek a fióknak.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE":
+    "A kiszolgáló nem tudja titkosítani a kapcsolatot.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED":
+    "A kiszolgáló titkosítást követel meg, amelyhez felhasználónév és jelszó szükséges.",
+  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND":
+    "A kiszolgálón nincs ilyen nevű megosztás.",
+  "error.reason.NETWORK_SHARE_ACCESS_DENIED":
+    "Ez a fiók nem nyithatja meg a megosztást.",
+  "error.reason.NETWORK_SHARE_BAD_ANSWER":
+    "A kiszolgáló válaszát nem lehetett beolvasni vagy megbízhatónak tekinteni.",
+  "error.reason.NETWORK_SHARE_NOT_BUILT_IN":
+    "A Scryer ezen buildje nem tud hálózati megosztásokhoz csatlakozni.",
   "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
     "A lemezképek és a médiadiagnosztika nem olvasható hálózati megosztásról.",
   "error.reason.NETWORK_SHARE_FAILED": "A megosztást nem lehetett használni.",
@@ -18702,7 +18741,8 @@ const hu: LocaleDictionary = {
   "networkShares.searchFailed": "A hálózatot nem sikerült átkutatni.",
   "networkShares.noServersFound": "Egyetlen fájlkiszolgáló sem válaszolt.",
   "networkShares.unnamedServer": "Névtelen kiszolgáló",
-  "networkShares.foundNote": "Ezek a kiszolgálók válaszoltak a hálózaton. A Scryer csak ahhoz csatlakozik, amelyiket kiválasztja.",
+  "networkShares.foundNote":
+    "Ezek a kiszolgálók válaszoltak a hálózaton. A Scryer csak ahhoz csatlakozik, amelyiket kiválasztja.",
   "networkShares.typeAddress": "Írja be a kiszolgáló nevét vagy címét",
   "networkShares.connect": "Csatlakozás",
   "networkShares.connecting": "Csatlakozás…",

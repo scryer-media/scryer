@@ -16485,9 +16485,24 @@ const ro: LocaleDictionary = {
     "Scryer l-a oprit: nu a răspuns la timp pe legătura sa.",
   "transcoding.localWorker.exit.startFailed":
     "Nu a putut fi pornit. Jurnalul Scryer conține detaliile.",
-  "transcoding.managedFfmpeg.title": "ffmpeg-ul Scryer",
-  "transcoding.managedFfmpeg.help":
-    "Scryer își poate descărca propria versiune de ffmpeg pentru a rula transcodări pe această mașină. Se instalează doar versiunile ffmpeg semnate ale Scryer, iar fiecare este verificată înainte de a fi folosită.",
+  "transcoding.local.enabledHelp":
+    "Rulează sarcini de transcodare pe această mașină. Pornirea instalează workerul de transcodare și ffmpeg-ul Scryer, iar fiecare versiune este verificată înainte de a fi folosită. Oprirea le elimină.",
+  "transcoding.local.enableTitle": "Transcodezi pe această mașină?",
+  "transcoding.local.enableDescription":
+    "Scryer trebuie să instaleze software suplimentar pentru a transcoda pe această mașină: workerul său de transcodare și ffmpeg.",
+  "transcoding.local.enableConfirm": "Instalează și pornește",
+  "transcoding.local.disableTitle": "Oprești transcodarea pe această mașină?",
+  "transcoding.local.disableDescription":
+    "Dezactivarea transcodării pe această mașină va elimina software-ul instalat.",
+  "transcoding.local.disableConfirm": "Oprește și elimină",
+  "transcoding.local.autoUpdateOffTitle": "Oprești actualizările automate?",
+  "transcoding.local.autoUpdateOffDescription":
+    "Dezactivarea actualizărilor împiedică Scryer să actualizeze acest software pentru a remedia vulnerabilități.",
+  "transcoding.local.autoUpdateOffConfirm": "Oprește actualizările",
+  "transcoding.local.autoUpdateHelp":
+    "Instalează versiunile mai noi ale workerului de transcodare și ale ffmpeg când sunt publicate. Versiunile instalate rămân în uz până când cele noi sunt verificate.",
+  "transcoding.local.removing": "Se elimină software-ul instalat…",
+  "transcoding.local.installNow": "Instalează acum",
   "transcoding.managedFfmpeg.unavailable":
     "Nu există o versiune a ffmpeg-ului Scryer pentru această platformă.",
   "transcoding.managedFfmpeg.notInstalled": "Neinstalat.",
@@ -16497,14 +16512,8 @@ const ro: LocaleDictionary = {
   "transcoding.managedFfmpeg.upToDate": "La zi.",
   "transcoding.managedFfmpeg.lastChecked": "Ultima verificare: {{time}}.",
   "transcoding.managedFfmpeg.check": "Caută actualizări",
-  "transcoding.managedFfmpeg.install": "Instalează ffmpeg {{version}}",
-  "transcoding.managedFfmpeg.update": "Actualizează la {{version}}",
   "transcoding.managedFfmpeg.outdated":
     "ffmpeg-ul Scryer {{installed}} este prea vechi pentru a citi discuri, a le afișa meniurile sau a face previzualizări. Execută în continuare celelalte transcodări. Actualizează la {{required}} pentru lucrul cu discuri.",
-  "transcoding.managedFfmpeg.installStarted":
-    "Se instalează ffmpeg-ul Scryer în fundal.",
-  "transcoding.managedFfmpeg.updateStarted":
-    "Se actualizează ffmpeg-ul Scryer în fundal.",
   "transcoding.managedFfmpeg.phase.verifying":
     "Se verifică versiunea {{version}}…",
   "transcoding.managedFfmpeg.phase.downloading":
@@ -16513,13 +16522,7 @@ const ro: LocaleDictionary = {
   "transcoding.managedFfmpeg.lastFailure":
     "Ultima încercare a eșuat ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Actualizare automată",
-  "transcoding.managedFfmpeg.autoUpdateHelp":
-    "Instalează versiunile mai noi ale ffmpeg-ului Scryer când sunt publicate. Versiunea instalată rămâne în uz până când cea nouă este verificată.",
   "transcoding.managedFfmpeg.enabled": "Transcodare pe această mașină",
-  "transcoding.managedFfmpeg.enabledHelp":
-    "ffmpeg-ul Scryer preia sarcini de transcodare pe această mașină. Dezactivat implicit.",
-  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
-    "ffmpeg-ul Scryer va prelua sarcini de transcodare pe această mașină după ce este instalat. Instalarea nu activează această opțiune.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Această mașină este o gazdă mică, așa că transcodează doar pe lucrători la distanță și gazde SSH.",
   "transcoding.refusal.managedFfmpegNotInstalled":
@@ -16550,7 +16553,6 @@ const ro: LocaleDictionary = {
     "Această versiune de Scryer nu poate verifica versiunile ffmpeg, așa că nu instalează niciuna.",
   "transcoding.managedFfmpeg.binaryMissing":
     "Executabilul acestei versiuni lipsește. Reinstalați-o pentru a folosi din nou ffmpeg-ul Scryer.",
-  "transcoding.managedFfmpeg.reinstall": "Reinstalează {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "Această versiune a ffmpeg-ului Scryer necesită glibc {{required}} sau mai nou, iar această mașină are glibc {{host}}, așa că nu s-a instalat nimic.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
@@ -16563,18 +16565,11 @@ const ro: LocaleDictionary = {
     "ffmpeg-ul Scryer {{version}} a fost descărcat, dar raportează o versiune mai veche decât are nevoie Scryer, așa că nu este folosit. {{kept}} rămâne în uz.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "ffmpeg-ul Scryer nu a putut fi instalat. Jurnalul serverului conține detaliile.",
+  "transcoding.refusal.managedFfmpegRemoveFailed":
+    "ffmpeg-ul Scryer nu a putut fi eliminat. Scryer va încerca din nou în curând.",
   "transcoding.managedWorker.heading": "Worker de transcodare",
-  "transcoding.managedWorker.install": "Instalează workerul {{version}}",
-  "transcoding.managedWorker.installStarted":
-    "Workerul de transcodare se instalează în fundal.",
-  "transcoding.managedWorker.updateStarted":
-    "Workerul de transcodare se actualizează în fundal.",
-  "transcoding.managedWorker.autoUpdateHelp":
-    "Instalează versiunile noi ale workerului de transcodare când sunt publicate. Workerul instalat rămâne în uz până când cel nou este verificat.",
   "transcoding.managedWorker.binaryMissing":
     "Workerul acestei versiuni lipsește. Reinstalează-l pentru a transcoda din nou pe această mașină.",
-  "transcoding.managedWorker.waiting":
-    "Sarcinile de transcodare pentru această mașină așteaptă până când workerul este instalat.",
   "transcoding.managedWorker.unavailable":
     "Pentru această platformă nu se compilează workerul de transcodare.",
   "transcoding.managedWorker.outdated":
@@ -16611,6 +16606,8 @@ const ro: LocaleDictionary = {
     "Această versiune a workerului de transcodare necesită glibc {{required}} sau mai nou, iar această mașină are glibc {{host}}, deci nu s-a instalat nimic.",
   "transcoding.refusal.managedWorkerInstallFailed":
     "Workerul de transcodare nu a putut fi instalat. Jurnalul serverului conține detaliile.",
+  "transcoding.refusal.managedWorkerRemoveFailed":
+    "Workerul de transcodare nu a putut fi eliminat. Scryer va încerca din nou în curând.",
   "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
     "Workerul de transcodare {{version}} a fost descărcat, dar nu a rulat, deci nu a fost instalat.",
   "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
@@ -16700,9 +16697,8 @@ const ro: LocaleDictionary = {
   "transcoding.expert.commandLine": "Linie de comandă",
   "transcoding.expert.test": "Testează",
   "transcoding.expert.testMachine": "Testează pe",
-  "transcoding.expert.scryerFfmpeg": "ffmpeg-ul Scryer",
   "transcoding.expert.noTestMachine":
-    "Nicio mașină pe care să testezi. Pornește ffmpeg-ul Scryer, adaugă o gazdă SSH sau conectează un lucrător.",
+    "Nicio mașină pe care să testezi. Pornește transcodarea pe această mașină, adaugă o gazdă SSH sau conectează un lucrător.",
   "transcoding.expert.testPassed":
     "Reușit pe {{machine}}: cadre {{frames}}, în {{seconds}} s",
   "transcoding.expert.testFailed": "Eșuat pe {{machine}}",
@@ -17839,8 +17835,7 @@ const ro: LocaleDictionary = {
     "Deschideți Scryer la adresa sa URL publică pentru conectare sau corectați adresa URL publică în setări.",
   "error.reason.WEAVER_LINK_FLOW_EXPIRED":
     "Conectarea a expirat sau a fost începută în alt browser.",
-  "error.reason.WEAVER_LINK_BUSY":
-    "Prea multe conectări așteaptă un răspuns.",
+  "error.reason.WEAVER_LINK_BUSY": "Prea multe conectări așteaptă un răspuns.",
   "error.reason.WEAVER_LINK_DENIED": "Accesul a fost refuzat în Weaver.",
   "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
     "Weaver a respins cererea de conectare.",
@@ -17850,8 +17845,7 @@ const ro: LocaleDictionary = {
     "Weaver nu a înregistrat Scryer.",
   "error.reason.WEAVER_LINK_ANSWER_INVALID":
     "Weaver a trimis un răspuns pe care Scryer nu îl poate folosi.",
-  "error.reason.WEAVER_LINK_ENDED":
-    "Weaver a încheiat această conexiune.",
+  "error.reason.WEAVER_LINK_ENDED": "Weaver a încheiat această conexiune.",
   "error.reason.WEAVER_LINK_CLIENT_REJECTED":
     "Weaver nu mai recunoaște Scryer.",
   "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
@@ -17986,9 +17980,11 @@ const ro: LocaleDictionary = {
     "Durata rulării OCR trebuie să fie între 1 și 24 de ore.",
   "pairing.title": "Alte dispozitive",
   "pairing.addDevice": "Adaugă un dispozitiv",
-  "pairing.instructions": "Scanează codul sau deschide această adresă și introdu codul de mai jos.",
+  "pairing.instructions":
+    "Scanează codul sau deschide această adresă și introdu codul de mai jos.",
   "pairing.newCodeIn": "Cod nou în {{time}}",
-  "pairing.paused": "Asocierea este în pauză după prea multe coduri greșite. Un cod nou apare în {{time}}.",
+  "pairing.paused":
+    "Asocierea este în pauză după prea multe coduri greșite. Un cod nou apare în {{time}}.",
   "pairing.networkOff": "Scryer ascultă doar acest dispozitiv.",
   "pairing.noDevices": "Niciun alt dispozitiv nu este asociat.",
   "pairing.deviceLabel": "{{browser}} pe {{platform}}",
@@ -17997,17 +17993,22 @@ const ro: LocaleDictionary = {
   "pairing.qrLabel": "Cod QR de asociere",
   "pairing.failed": "Ceva nu a mers bine.",
   "pairing.enterTitle": "Asociază acest dispozitiv",
-  "pairing.enterDescription": "Introdu codul afișat pe dispozitivul care rulează Scryer, în Setări, Securitate.",
+  "pairing.enterDescription":
+    "Introdu codul afișat pe dispozitivul care rulează Scryer, în Setări, Securitate.",
   "pairing.codeLabel": "Cod de asociere",
   "pairing.pair": "Asociază",
   "pairing.pairing": "Se asociază…",
-  "error.reason.DEVICE_PAIRING_NOT_OFFERED": "Niciun cod de asociere nu este disponibil.",
+  "error.reason.DEVICE_PAIRING_NOT_OFFERED":
+    "Niciun cod de asociere nu este disponibil.",
   "error.reason.DEVICE_PAIRING_CODE_WRONG": "Acesta nu este codul de pe ecran.",
   "error.reason.DEVICE_PAIRING_PAUSED": "Prea multe coduri greșite.",
-  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "Sunt asociate prea multe dispozitive.",
+  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT":
+    "Sunt asociate prea multe dispozitive.",
   "error.reason.DEVICE_PAIRING_REMOVED": "Acest dispozitiv a fost eliminat.",
-  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY": "Doar dispozitivul care rulează Scryer poate adăuga sau elimina dispozitive.",
-  "error.reason.DEVICE_PAIRING_SESSION_FIXED": "Un dispozitiv asociat nu poate începe altă sesiune.",
+  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY":
+    "Doar dispozitivul care rulează Scryer poate adăuga sau elimina dispozitive.",
+  "error.reason.DEVICE_PAIRING_SESSION_FIXED":
+    "Un dispozitiv asociat nu poate începe altă sesiune.",
   "tvSetup.keyOk": "OK",
   "tvSetup.keyBack": "ÎNAPOI",
   "tvSetup.hintChoose": "Alege",
@@ -18029,14 +18030,18 @@ const ro: LocaleDictionary = {
   "tvSetup.phoneTitle": "Termină pe un telefon sau laptop",
   "tvSetup.phoneStep1": "Conectează-te la aceeași rețea ca acest televizor",
   "tvSetup.phoneStep2": "Scanează codul",
-  "tvSetup.phoneStep2Note": "Sau deschide adresa într-un browser și tastează codul.",
+  "tvSetup.phoneStep2Note":
+    "Sau deschide adresa într-un browser și tastează codul.",
   "tvSetup.phoneStep3": "Continuă acolo",
-  "tvSetup.phoneStep3Note": "Telefonul rămâne conectat. Îl poți elimina oricând din Setări.",
+  "tvSetup.phoneStep3Note":
+    "Telefonul rămâne conectat. Îl poți elimina oricând din Setări.",
   "tvSetup.phoneHere": "Configurează totuși aici",
   "tvSetup.pairOrOpen": "sau deschide această adresă și tastează codul",
-  "tvSetup.pairNetworkOff": "Deocamdată Scryer răspunde doar acestui televizor. Un telefon sau laptop se poate alătura după ce Scryer răspunde și în rețeaua de acasă.",
+  "tvSetup.pairNetworkOff":
+    "Deocamdată Scryer răspunde doar acestui televizor. Un telefon sau laptop se poate alătura după ce Scryer răspunde și în rețeaua de acasă.",
   "tvSetup.pairAllow": "Permite alte dispozitive",
-  "tvSetup.pairAllowNote": "Scryer repornește, ceea ce durează câteva secunde. Un dispozitiv are în continuare nevoie de codul de pe acest ecran ca să intre.",
+  "tvSetup.pairAllowNote":
+    "Scryer repornește, ceea ce durează câteva secunde. Un dispozitiv are în continuare nevoie de codul de pe acest ecran ca să intre.",
   "tvSetup.collectTitle": "Ce colecționezi?",
   "tvSetup.storageTitle": "Unde să stea biblioteca ta?",
   "tvSetup.storageOwn": "Dosarul propriu al Scryer",
@@ -18047,12 +18052,14 @@ const ro: LocaleDictionary = {
   "tvSetup.storageNone": "Nu s-a găsit niciun spațiu de stocare.",
   "tvSetup.storagePlanTitle": "O bibliotecă nouă pe {{name}}",
   "tvSetup.storageFits": "Filme care încap la 1080p: aproximativ {{count}}",
-  "tvSetup.storageShared": "Un server media de pe acest televizor poate citi imediat fișierele noi.",
+  "tvSetup.storageShared":
+    "Un server media de pe acest televizor poate citi imediat fișierele noi.",
   "tvSetup.storageOwnPrivate": "Alte aplicații nu pot citi acest dosar.",
   "tvSetup.storageUse": "Folosește această unitate",
   "tvSetup.chooseFolders": "Alege dosarele",
   "tvSetup.foldersTitle": "Alege dosarele",
-  "tvSetup.foldersBody": "Pentru o bibliotecă pe care o ai deja. Scryer citește ce este acolo și așază lucrurile noi alături.",
+  "tvSetup.foldersBody":
+    "Pentru o bibliotecă pe care o ai deja. Scryer citește ce este acolo și așază lucrurile noi alături.",
   "tvSetup.foldersChoose": "Alege un dosar",
   "tvSetup.foldersChoosing": "Se alege",
   "tvSetup.foldersChosen": "Ales",
@@ -18064,35 +18071,43 @@ const ro: LocaleDictionary = {
   "tvSetup.foldersTooMany": "Se afișează primele {{count}} dosare.",
   "tvSetup.foldersAllChosen": "Toate dosarele sunt alese.",
   "tvSetup.qualityTitle": "Cât de bine să arate?",
-  "tvSetup.qualityBody": "Imaginea pe care o țintește Scryer. Ia cea mai bună lansare până la acest nivel și o înlocuiește când apare una mai bună.",
+  "tvSetup.qualityBody":
+    "Imaginea pe care o țintește Scryer. Ia cea mai bună lansare până la acest nivel și o înlocuiește când apare una mai bună.",
   "tvSetup.qualityFilmSize": "Un film ocupă aproximativ",
   "tvSetup.qualityFits": "Filme care încap, aproximativ",
-  "tvSetup.qualityCounted": "Calculat pe baza celor {{available}} liberi pe {{name}}. Filmele, Serialele și Anime pot diferi mai târziu, în Setări.",
-  "tvSetup.qualityLater": "Filmele, Serialele și Anime pot diferi mai târziu, în Setări.",
+  "tvSetup.qualityCounted":
+    "Calculat pe baza celor {{available}} liberi pe {{name}}. Filmele, Serialele și Anime pot diferi mai târziu, în Setări.",
+  "tvSetup.qualityLater":
+    "Filmele, Serialele și Anime pot diferi mai târziu, în Setări.",
   "tvSetup.scryerDoes": "Găsește și așază",
   "tvSetup.weaverDoes": "Descarcă",
   "tvSetup.weaverLooking": "Se caută Weaver pe acest televizor…",
   "tvSetup.weaverHere": "Weaver este pe acest televizor",
-  "tvSetup.weaverHereBody": "Scryer îi cere acces lui Weaver. Spui da o singură dată, pe ecranul Weaver, și nu ai nimic de tastat.",
+  "tvSetup.weaverHereBody":
+    "Scryer îi cere acces lui Weaver. Spui da o singură dată, pe ecranul Weaver, și nu ai nimic de tastat.",
   "tvSetup.weaverConnect": "Conectează Weaver",
   "tvSetup.weaverConnected": "Weaver este conectat",
   "tvSetup.weaverMay": "Scryer poate",
   "tvSetup.weaverRuns": "Weaver rulează",
   "tvSetup.weaverOnThisTv": "Pe acest televizor",
   "tvSetup.otherDownloader": "Folosește alt program de descărcare",
-  "tvSetup.otherDownloaderNote": "SABnzbd, NZBGet, qBittorrent și altele din rețeaua ta",
+  "tvSetup.otherDownloaderNote":
+    "SABnzbd, NZBGet, qBittorrent și altele din rețeaua ta",
   "tvSetup.downloaderTitle": "Ce să descarce pentru Scryer?",
   "tvSetup.weaverNotInstalled": "Weaver nu este încă pe acest televizor.",
   "tvSetup.weaverNotStarted": "Weaver este pe acest televizor, dar nu rulează.",
   "tvSetup.weaverNotAnswering": "Weaver nu răspunde.",
-  "tvSetup.weaverNotRecognised": "Weaver de pe acest televizor nu acceptă cereri de la această copie de Scryer.",
+  "tvSetup.weaverNotRecognised":
+    "Weaver de pe acest televizor nu acceptă cereri de la această copie de Scryer.",
   "tvSetup.weaverNoAddress": "Weaver nu a spus unde rulează.",
   "tvSetup.lookAgain": "Verifică din nou",
   "tvSetup.lookAgainNote": "Weaver este acum instalat și rulează",
-  "tvSetup.skipDownloaderNote": "Scryer poate căuta, dar încă nu se descarcă nimic",
+  "tvSetup.skipDownloaderNote":
+    "Scryer poate căuta, dar încă nu se descarcă nimic",
   "tvSetup.weaverWhat": "Usenet și torrente, pe acest televizor",
   "tvSetup.indexerTitle": "Un pas are nevoie de tastatură",
-  "tvSetup.indexerBody": "Un indexator este locul în care caută Scryer. Adăugarea unuia cere o adresă și o cheie lungă, așa că fă asta de pe un telefon sau laptop.",
+  "tvSetup.indexerBody":
+    "Un indexator este locul în care caută Scryer. Adăugarea unuia cere o adresă și o cheie lungă, așa că fă asta de pe un telefon sau laptop.",
   "tvSetup.indexerWaiting": "Se așteaptă un indexator",
   "tvSetup.indexerSaved": "Un indexator este salvat",
   "tvSetup.indexerPaired": "Un telefon sau laptop este asociat",
@@ -18126,13 +18141,15 @@ const ro: LocaleDictionary = {
   "tvApp.onDisk": "Pe disc: {{size}}",
   "tvApp.noFile": "Încă niciun fișier",
   "tvApp.noFileWatching": "Scryer așteaptă o lansare.",
-  "tvApp.noFileNotWatching": "Acest titlu nu este monitorizat, așa că Scryer nu îl caută.",
+  "tvApp.noFileNotWatching":
+    "Acest titlu nu este monitorizat, așa că Scryer nu îl caută.",
   "tvApp.factHdr": "HDR",
   "tvApp.specials": "Episoade speciale",
   "tvApp.episodesHave": "Episoade: {{have}} din {{expected}}",
   "tvApp.activityEmpty": "Nu se descarcă nimic",
   "tvApp.timeLeft": "{{time}} rămase",
-  "tvApp.searchPrompt": "Găsește un titlu în biblioteca ta sau unul nou de adăugat",
+  "tvApp.searchPrompt":
+    "Găsește un titlu în biblioteca ta sau unul nou de adăugat",
   "tvApp.searchNew": "Încă nu este în biblioteca ta",
   "tvApp.addOptions": "Opțiuni",
   "tvApp.addTo": "Adaugă în {{library}}",
@@ -18962,7 +18979,8 @@ const ro: LocaleDictionary = {
   "optical.suggestions.undone":
     "Anulat: asocierile sugerate au fost eliminate.",
   "networkShares.title": "Partajări de rețea",
-  "networkShares.help": "Scryer se conectează singur la o partajare de pe un NAS sau de pe alt computer.",
+  "networkShares.help":
+    "Scryer se conectează singur la o partajare de pe un NAS sau de pe alt computer.",
   "networkShares.empty": "Nicio partajare de rețea încă.",
   "networkShares.share": "Partajare",
   "networkShares.passwordKeep": "Lăsați gol pentru a păstra parola actuală",
@@ -18976,29 +18994,50 @@ const ro: LocaleDictionary = {
   "networkShares.protectionSigned": "Conexiune semnată, necriptată",
   "networkShares.protectionUnprotected": "Conexiune neprotejată",
   "networkShares.failed": "Solicitarea pentru partajarea de rețea a eșuat.",
-  "networkShares.noSharesFound": "Serverul nu oferă acestui cont nicio partajare.",
-  "error.reason.NETWORK_SHARE_HOST_INVALID": "Serverul trebuie să fie un nume de gazdă sau o adresă IP.",
-  "error.reason.NETWORK_SHARE_NAME_INVALID": "Introduceți un singur nume de partajare, fără bare oblice.",
-  "error.reason.NETWORK_SHARE_PORT_INVALID": "Portul trebuie să fie între 1 și 65535.",
-  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "Numele de utilizator, parola sau domeniul sunt prea lungi.",
-  "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Această partajare este deja adăugată.",
-  "error.reason.NETWORK_SHARE_LIMIT": "Nu se mai pot adăuga partajări de rețea.",
-  "error.reason.NETWORK_SHARE_NOT_FOUND": "Această partajare de rețea nu mai există.",
-  "error.reason.NETWORK_SHARE_IN_USE": "Un dosar de bibliotecă sau coșul de reciclare se află pe această partajare.",
-  "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "Numele serverului nu a fost găsit.",
+  "networkShares.noSharesFound":
+    "Serverul nu oferă acestui cont nicio partajare.",
+  "error.reason.NETWORK_SHARE_HOST_INVALID":
+    "Serverul trebuie să fie un nume de gazdă sau o adresă IP.",
+  "error.reason.NETWORK_SHARE_NAME_INVALID":
+    "Introduceți un singur nume de partajare, fără bare oblice.",
+  "error.reason.NETWORK_SHARE_PORT_INVALID":
+    "Portul trebuie să fie între 1 și 65535.",
+  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID":
+    "Numele de utilizator, parola sau domeniul sunt prea lungi.",
+  "error.reason.NETWORK_SHARE_ALREADY_ADDED":
+    "Această partajare este deja adăugată.",
+  "error.reason.NETWORK_SHARE_LIMIT":
+    "Nu se mai pot adăuga partajări de rețea.",
+  "error.reason.NETWORK_SHARE_NOT_FOUND":
+    "Această partajare de rețea nu mai există.",
+  "error.reason.NETWORK_SHARE_IN_USE":
+    "Un dosar de bibliotecă sau coșul de reciclare se află pe această partajare.",
+  "error.reason.NETWORK_SHARE_HOST_NOT_FOUND":
+    "Numele serverului nu a fost găsit.",
   "error.reason.NETWORK_SHARE_UNREACHABLE": "Serverul nu poate fi contactat.",
-  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Serverul a refuzat conexiunea.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED":
+    "Serverul a refuzat conexiunea.",
   "error.reason.NETWORK_SHARE_TIMED_OUT": "Serverul nu a răspuns la timp.",
-  "error.reason.NETWORK_SHARE_CONNECTION_LOST": "Conexiunea cu serverul s-a pierdut.",
-  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "Serverul a refuzat numele de utilizator sau parola.",
-  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Serverul a autentificat acest cont ca invitat.",
-  "error.reason.NETWORK_SHARE_SESSION_REFUSED": "Serverul a refuzat să deschidă o sesiune pentru acest cont.",
-  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "Serverul nu poate cripta conexiunea.",
-  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED": "Serverul cere criptare, pentru care sunt necesare un nume de utilizator și o parolă.",
-  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "Serverul nu are nicio partajare cu acest nume.",
-  "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Acest cont nu are voie să deschidă partajarea.",
-  "error.reason.NETWORK_SHARE_BAD_ANSWER": "Răspunsul serverului nu a putut fi citit sau considerat de încredere.",
-  "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Această versiune de Scryer nu se poate conecta la partajări de rețea.",
+  "error.reason.NETWORK_SHARE_CONNECTION_LOST":
+    "Conexiunea cu serverul s-a pierdut.",
+  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED":
+    "Serverul a refuzat numele de utilizator sau parola.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY":
+    "Serverul a autentificat acest cont ca invitat.",
+  "error.reason.NETWORK_SHARE_SESSION_REFUSED":
+    "Serverul a refuzat să deschidă o sesiune pentru acest cont.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE":
+    "Serverul nu poate cripta conexiunea.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED":
+    "Serverul cere criptare, pentru care sunt necesare un nume de utilizator și o parolă.",
+  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND":
+    "Serverul nu are nicio partajare cu acest nume.",
+  "error.reason.NETWORK_SHARE_ACCESS_DENIED":
+    "Acest cont nu are voie să deschidă partajarea.",
+  "error.reason.NETWORK_SHARE_BAD_ANSWER":
+    "Răspunsul serverului nu a putut fi citit sau considerat de încredere.",
+  "error.reason.NETWORK_SHARE_NOT_BUILT_IN":
+    "Această versiune de Scryer nu se poate conecta la partajări de rețea.",
   "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
     "Imaginile de disc și diagnosticarea media nu pot fi citite de pe o partajare de rețea.",
   "error.reason.NETWORK_SHARE_FAILED": "Partajarea nu a putut fi folosită.",
@@ -19010,7 +19049,8 @@ const ro: LocaleDictionary = {
   "networkShares.searchFailed": "Rețeaua nu a putut fi căutată.",
   "networkShares.noServersFound": "Niciun server de fișiere nu a răspuns.",
   "networkShares.unnamedServer": "Server fără nume",
-  "networkShares.foundNote": "Aceste servere au răspuns în rețeaua dvs. Scryer se conectează doar la cel pe care îl alegeți.",
+  "networkShares.foundNote":
+    "Aceste servere au răspuns în rețeaua dvs. Scryer se conectează doar la cel pe care îl alegeți.",
   "networkShares.typeAddress": "Introduceți numele sau adresa unui server",
   "networkShares.connect": "Conectare",
   "networkShares.connecting": "Se conectează…",

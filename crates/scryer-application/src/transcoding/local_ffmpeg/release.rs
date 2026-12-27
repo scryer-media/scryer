@@ -37,6 +37,9 @@ pub enum Product {
 }
 
 impl Product {
+    /// Everything "Transcode on this machine" needs installed.
+    pub const ALL: [Self; 2] = [Self::Ffmpeg, Self::Worker];
+
     /// The repository whose releases carry the product.
     pub const fn repository(self) -> &'static str {
         match self {

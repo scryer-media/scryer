@@ -15849,9 +15849,24 @@ const en: LocaleDictionary = {
     "Scryer stopped it: it did not answer on its link in time.",
   "transcoding.localWorker.exit.startFailed":
     "It could not be started. Scryer's log has the details.",
-  "transcoding.managedFfmpeg.title": "Scryer's ffmpeg",
-  "transcoding.managedFfmpeg.help":
-    "Scryer can download its own ffmpeg build to run transcodes on this machine. Only Scryer's signed ffmpeg releases are installed, and each one is verified before it is used.",
+  "transcoding.local.enabledHelp":
+    "Runs transcode jobs on this machine. Turning it on installs Scryer's transcode worker and ffmpeg, and each release is verified before it is used. Turning it off removes them.",
+  "transcoding.local.enableTitle": "Transcode on this machine?",
+  "transcoding.local.enableDescription":
+    "Scryer needs to install additional software to transcode on this machine: its transcode worker and ffmpeg.",
+  "transcoding.local.enableConfirm": "Install and turn on",
+  "transcoding.local.disableTitle": "Stop transcoding on this machine?",
+  "transcoding.local.disableDescription":
+    "Disabling transcoding on this machine will remove the installed software.",
+  "transcoding.local.disableConfirm": "Turn off and remove",
+  "transcoding.local.autoUpdateOffTitle": "Turn off automatic updates?",
+  "transcoding.local.autoUpdateOffDescription":
+    "Disabling updates prevents Scryer from updating this software to patch vulnerabilities.",
+  "transcoding.local.autoUpdateOffConfirm": "Turn off updates",
+  "transcoding.local.autoUpdateHelp":
+    "Install newer releases of the transcode worker and ffmpeg when they are published. The installed releases stay in use until the new ones are verified.",
+  "transcoding.local.removing": "Removing the installed software…",
+  "transcoding.local.installNow": "Install now",
   "transcoding.managedFfmpeg.unavailable":
     "No build of Scryer's ffmpeg is made for this platform.",
   "transcoding.managedFfmpeg.notInstalled": "Not installed.",
@@ -15861,14 +15876,8 @@ const en: LocaleDictionary = {
   "transcoding.managedFfmpeg.upToDate": "Up to date.",
   "transcoding.managedFfmpeg.lastChecked": "Last checked {{time}}.",
   "transcoding.managedFfmpeg.check": "Check for updates",
-  "transcoding.managedFfmpeg.install": "Install ffmpeg {{version}}",
-  "transcoding.managedFfmpeg.update": "Upgrade to {{version}}",
   "transcoding.managedFfmpeg.outdated":
     "Scryer's ffmpeg {{installed}} is too old to read discs, show their menus or make previews. It still runs other transcodes. Upgrade to {{required}} for disc work.",
-  "transcoding.managedFfmpeg.installStarted":
-    "Installing Scryer's ffmpeg in the background.",
-  "transcoding.managedFfmpeg.updateStarted":
-    "Updating Scryer's ffmpeg in the background.",
   "transcoding.managedFfmpeg.phase.verifying": "Verifying release {{version}}…",
   "transcoding.managedFfmpeg.phase.downloading":
     "Downloading {{version}}: {{downloaded}} of {{total}}",
@@ -15876,13 +15885,7 @@ const en: LocaleDictionary = {
   "transcoding.managedFfmpeg.lastFailure":
     "The last attempt failed ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Update automatically",
-  "transcoding.managedFfmpeg.autoUpdateHelp":
-    "Install newer releases of Scryer's ffmpeg when they are published. The installed build stays in use until the new one is verified.",
   "transcoding.managedFfmpeg.enabled": "Transcode on this machine",
-  "transcoding.managedFfmpeg.enabledHelp":
-    "Let Scryer's ffmpeg take transcode jobs here. Off by default.",
-  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
-    "Let Scryer's ffmpeg take transcode jobs here once it is installed. Installing it does not turn this on.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "This machine is a small host, so it transcodes on remote workers and SSH hosts only.",
   "transcoding.refusal.managedFfmpegNotInstalled":
@@ -15913,7 +15916,6 @@ const en: LocaleDictionary = {
     "This build of Scryer cannot verify ffmpeg releases, so it installs none.",
   "transcoding.managedFfmpeg.binaryMissing":
     "The binary for this release is missing. Reinstall it to use Scryer's ffmpeg again.",
-  "transcoding.managedFfmpeg.reinstall": "Reinstall {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "This build of Scryer's ffmpeg needs glibc {{required}} or newer, and this machine has glibc {{host}}, so nothing was installed.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
@@ -15926,18 +15928,11 @@ const en: LocaleDictionary = {
     "Scryer's ffmpeg {{version}} was downloaded but reports a version older than Scryer needs, so it was not used. {{kept}} stays in use.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryer's ffmpeg could not be installed. The server log has the details.",
+  "transcoding.refusal.managedFfmpegRemoveFailed":
+    "Scryer's ffmpeg could not be removed. Scryer will try again soon.",
   "transcoding.managedWorker.heading": "Transcode worker",
-  "transcoding.managedWorker.install": "Install worker {{version}}",
-  "transcoding.managedWorker.installStarted":
-    "Installing the transcode worker in the background.",
-  "transcoding.managedWorker.updateStarted":
-    "Updating the transcode worker in the background.",
-  "transcoding.managedWorker.autoUpdateHelp":
-    "Install newer releases of the transcode worker when they are published. The installed worker stays in use until the new one is verified.",
   "transcoding.managedWorker.binaryMissing":
     "The worker for this release is missing. Reinstall it to transcode on this machine again.",
-  "transcoding.managedWorker.waiting":
-    "Transcode jobs for this machine wait until the worker is installed.",
   "transcoding.managedWorker.unavailable":
     "No build of the transcode worker is made for this platform.",
   "transcoding.managedWorker.outdated":
@@ -15974,6 +15969,8 @@ const en: LocaleDictionary = {
     "This build of the transcode worker needs glibc {{required}} or newer, and this machine has glibc {{host}}, so nothing was installed.",
   "transcoding.refusal.managedWorkerInstallFailed":
     "The transcode worker could not be installed. The server log has the details.",
+  "transcoding.refusal.managedWorkerRemoveFailed":
+    "The transcode worker could not be removed. Scryer will try again soon.",
   "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
     "Transcode worker {{version}} was downloaded but did not run, so it was not installed.",
   "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
@@ -16060,9 +16057,8 @@ const en: LocaleDictionary = {
   "transcoding.expert.commandLine": "Command line",
   "transcoding.expert.test": "Test",
   "transcoding.expert.testMachine": "Test on",
-  "transcoding.expert.scryerFfmpeg": "Scryer's ffmpeg",
   "transcoding.expert.noTestMachine":
-    "No machine to test on. Turn on Scryer's ffmpeg, add an SSH host or connect a worker.",
+    "No machine to test on. Turn on transcoding on this machine, add an SSH host or connect a worker.",
   "transcoding.expert.testPassed":
     "Passed on {{machine}}: {{frames}} frames in {{seconds}} seconds",
   "transcoding.expert.testFailed": "Failed on {{machine}}",
@@ -17182,10 +17178,8 @@ const en: LocaleDictionary = {
     "Weaver would not register Scryer.",
   "error.reason.WEAVER_LINK_ANSWER_INVALID":
     "Weaver sent an answer Scryer cannot use.",
-  "error.reason.WEAVER_LINK_ENDED":
-    "Weaver ended this connection.",
-  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
-    "Weaver no longer knows Scryer.",
+  "error.reason.WEAVER_LINK_ENDED": "Weaver ended this connection.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED": "Weaver no longer knows Scryer.",
   "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
     "The address now points at another Weaver than the one that was connected.",
   "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
@@ -17313,9 +17307,11 @@ const en: LocaleDictionary = {
     "The OCR run length must be from 1 to 24 hours.",
   "pairing.title": "Other devices",
   "pairing.addDevice": "Add a device",
-  "pairing.instructions": "Scan the code, or open this address and enter the code below.",
+  "pairing.instructions":
+    "Scan the code, or open this address and enter the code below.",
   "pairing.newCodeIn": "New code in {{time}}",
-  "pairing.paused": "Pairing paused after too many wrong codes. A new code appears in {{time}}.",
+  "pairing.paused":
+    "Pairing paused after too many wrong codes. A new code appears in {{time}}.",
   "pairing.networkOff": "Scryer only listens to this device.",
   "pairing.noDevices": "No other devices are paired.",
   "pairing.deviceLabel": "{{browser}} on {{platform}}",
@@ -17324,17 +17320,21 @@ const en: LocaleDictionary = {
   "pairing.qrLabel": "Pairing QR code",
   "pairing.failed": "Something went wrong.",
   "pairing.enterTitle": "Pair this device",
-  "pairing.enterDescription": "Enter the code shown on the device that runs Scryer, under Settings, Security.",
+  "pairing.enterDescription":
+    "Enter the code shown on the device that runs Scryer, under Settings, Security.",
   "pairing.codeLabel": "Pairing code",
   "pairing.pair": "Pair",
   "pairing.pairing": "Pairing…",
   "error.reason.DEVICE_PAIRING_NOT_OFFERED": "No pairing code is on offer.",
-  "error.reason.DEVICE_PAIRING_CODE_WRONG": "That is not the code on the screen.",
+  "error.reason.DEVICE_PAIRING_CODE_WRONG":
+    "That is not the code on the screen.",
   "error.reason.DEVICE_PAIRING_PAUSED": "Too many wrong codes.",
   "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "Too many devices are paired.",
   "error.reason.DEVICE_PAIRING_REMOVED": "This device was removed.",
-  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY": "Only the device that runs Scryer can add or remove devices.",
-  "error.reason.DEVICE_PAIRING_SESSION_FIXED": "A paired device cannot start another session.",
+  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY":
+    "Only the device that runs Scryer can add or remove devices.",
+  "error.reason.DEVICE_PAIRING_SESSION_FIXED":
+    "A paired device cannot start another session.",
   "tvSetup.keyOk": "OK",
   "tvSetup.keyBack": "BACK",
   "tvSetup.hintChoose": "Choose",
@@ -17356,14 +17356,18 @@ const en: LocaleDictionary = {
   "tvSetup.phoneTitle": "Finish on a phone or laptop",
   "tvSetup.phoneStep1": "Join the same network as this TV",
   "tvSetup.phoneStep2": "Scan the code",
-  "tvSetup.phoneStep2Note": "Or open the address in a browser and type the code.",
+  "tvSetup.phoneStep2Note":
+    "Or open the address in a browser and type the code.",
   "tvSetup.phoneStep3": "Carry on there",
-  "tvSetup.phoneStep3Note": "The phone stays signed in. Remove it any time in Settings.",
+  "tvSetup.phoneStep3Note":
+    "The phone stays signed in. Remove it any time in Settings.",
   "tvSetup.phoneHere": "Set up here instead",
   "tvSetup.pairOrOpen": "or open this address and type the code",
-  "tvSetup.pairNetworkOff": "Scryer only answers this TV for now. A phone or laptop can join once it also answers your home network.",
+  "tvSetup.pairNetworkOff":
+    "Scryer only answers this TV for now. A phone or laptop can join once it also answers your home network.",
   "tvSetup.pairAllow": "Let other devices connect",
-  "tvSetup.pairAllowNote": "Scryer restarts, which takes a few seconds. A device still needs the code on this screen to get in.",
+  "tvSetup.pairAllowNote":
+    "Scryer restarts, which takes a few seconds. A device still needs the code on this screen to get in.",
   "tvSetup.collectTitle": "What do you collect?",
   "tvSetup.storageTitle": "Where should your library live?",
   "tvSetup.storageOwn": "Scryer's own folder",
@@ -17374,12 +17378,14 @@ const en: LocaleDictionary = {
   "tvSetup.storageNone": "No storage was found.",
   "tvSetup.storagePlanTitle": "A new library on {{name}}",
   "tvSetup.storageFits": "Films that fit at 1080p: about {{count}}",
-  "tvSetup.storageShared": "A media server on this TV can read new files straight away.",
+  "tvSetup.storageShared":
+    "A media server on this TV can read new files straight away.",
   "tvSetup.storageOwnPrivate": "Other apps cannot read this folder.",
   "tvSetup.storageUse": "Use this drive",
   "tvSetup.chooseFolders": "Choose folders",
   "tvSetup.foldersTitle": "Choose the folders",
-  "tvSetup.foldersBody": "For a library you already have. Scryer reads what is there and files new things beside it.",
+  "tvSetup.foldersBody":
+    "For a library you already have. Scryer reads what is there and files new things beside it.",
   "tvSetup.foldersChoose": "Choose a folder",
   "tvSetup.foldersChoosing": "Choosing",
   "tvSetup.foldersChosen": "Chosen",
@@ -17391,35 +17397,42 @@ const en: LocaleDictionary = {
   "tvSetup.foldersTooMany": "Showing the first {{count}} folders.",
   "tvSetup.foldersAllChosen": "Every folder is chosen.",
   "tvSetup.qualityTitle": "How good should it look?",
-  "tvSetup.qualityBody": "The picture Scryer aims for. It takes the best release it can find up to this, and upgrades when a better one appears.",
+  "tvSetup.qualityBody":
+    "The picture Scryer aims for. It takes the best release it can find up to this, and upgrades when a better one appears.",
   "tvSetup.qualityFilmSize": "A film takes about",
   "tvSetup.qualityFits": "Films that fit, about",
-  "tvSetup.qualityCounted": "Counted against the {{available}} free on {{name}}. Movies, Series and Anime can each differ later, in Settings.",
-  "tvSetup.qualityLater": "Movies, Series and Anime can each differ later, in Settings.",
+  "tvSetup.qualityCounted":
+    "Counted against the {{available}} free on {{name}}. Movies, Series and Anime can each differ later, in Settings.",
+  "tvSetup.qualityLater":
+    "Movies, Series and Anime can each differ later, in Settings.",
   "tvSetup.scryerDoes": "Finds and files",
   "tvSetup.weaverDoes": "Downloads",
   "tvSetup.weaverLooking": "Looking for Weaver on this TV…",
   "tvSetup.weaverHere": "Weaver is on this TV",
-  "tvSetup.weaverHereBody": "Scryer asks Weaver for access. You say yes once, on Weaver's own screen, and there is nothing to type.",
+  "tvSetup.weaverHereBody":
+    "Scryer asks Weaver for access. You say yes once, on Weaver's own screen, and there is nothing to type.",
   "tvSetup.weaverConnect": "Connect Weaver",
   "tvSetup.weaverConnected": "Weaver is connected",
   "tvSetup.weaverMay": "Scryer may",
   "tvSetup.weaverRuns": "Weaver runs",
   "tvSetup.weaverOnThisTv": "On this TV",
   "tvSetup.otherDownloader": "Use another downloader",
-  "tvSetup.otherDownloaderNote": "SABnzbd, NZBGet, qBittorrent and others on your network",
+  "tvSetup.otherDownloaderNote":
+    "SABnzbd, NZBGet, qBittorrent and others on your network",
   "tvSetup.downloaderTitle": "What should download for Scryer?",
   "tvSetup.weaverNotInstalled": "Weaver is not on this TV yet.",
   "tvSetup.weaverNotStarted": "Weaver is on this TV but is not running.",
   "tvSetup.weaverNotAnswering": "Weaver is not answering.",
-  "tvSetup.weaverNotRecognised": "The Weaver on this TV does not accept requests from this copy of Scryer.",
+  "tvSetup.weaverNotRecognised":
+    "The Weaver on this TV does not accept requests from this copy of Scryer.",
   "tvSetup.weaverNoAddress": "Weaver did not say where it runs.",
   "tvSetup.lookAgain": "Look again",
   "tvSetup.lookAgainNote": "Weaver is installed and running now",
   "tvSetup.skipDownloaderNote": "Scryer can search, but nothing downloads yet",
   "tvSetup.weaverWhat": "Usenet and torrents, on this TV",
   "tvSetup.indexerTitle": "One step needs a keyboard",
-  "tvSetup.indexerBody": "An indexer is where Scryer searches. Adding one means an address and a long key, so do it from a phone or laptop.",
+  "tvSetup.indexerBody":
+    "An indexer is where Scryer searches. Adding one means an address and a long key, so do it from a phone or laptop.",
   "tvSetup.indexerWaiting": "Waiting for an indexer",
   "tvSetup.indexerSaved": "An indexer is saved",
   "tvSetup.indexerPaired": "A phone or laptop is paired",
@@ -17453,7 +17466,8 @@ const en: LocaleDictionary = {
   "tvApp.onDisk": "On disk: {{size}}",
   "tvApp.noFile": "No file yet",
   "tvApp.noFileWatching": "Scryer is watching for a release.",
-  "tvApp.noFileNotWatching": "This title is not monitored, so Scryer is not looking for it.",
+  "tvApp.noFileNotWatching":
+    "This title is not monitored, so Scryer is not looking for it.",
   "tvApp.factHdr": "HDR",
   "tvApp.specials": "Specials",
   "tvApp.episodesHave": "Episodes: {{have}} of {{expected}}",
@@ -18259,7 +18273,8 @@ const en: LocaleDictionary = {
     "The suggested episodes are linked to the titles that had none.",
   "optical.suggestions.undone": "Undone: the suggested links are removed.",
   "networkShares.title": "Network shares",
-  "networkShares.help": "Scryer connects to a share on a NAS or another computer itself.",
+  "networkShares.help":
+    "Scryer connects to a share on a NAS or another computer itself.",
   "networkShares.empty": "No network shares yet.",
   "networkShares.share": "Share",
   "networkShares.passwordKeep": "Leave empty to keep the current password",
@@ -18274,28 +18289,46 @@ const en: LocaleDictionary = {
   "networkShares.protectionUnprotected": "Unprotected connection",
   "networkShares.failed": "The network share request failed.",
   "networkShares.noSharesFound": "The server offers this account no shares.",
-  "error.reason.NETWORK_SHARE_HOST_INVALID": "The server must be a host name or an IP address.",
-  "error.reason.NETWORK_SHARE_NAME_INVALID": "Enter one share name, without slashes.",
-  "error.reason.NETWORK_SHARE_PORT_INVALID": "The port must be from 1 to 65535.",
-  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "The user name, password or domain is too long.",
+  "error.reason.NETWORK_SHARE_HOST_INVALID":
+    "The server must be a host name or an IP address.",
+  "error.reason.NETWORK_SHARE_NAME_INVALID":
+    "Enter one share name, without slashes.",
+  "error.reason.NETWORK_SHARE_PORT_INVALID":
+    "The port must be from 1 to 65535.",
+  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID":
+    "The user name, password or domain is too long.",
   "error.reason.NETWORK_SHARE_ALREADY_ADDED": "This share is already added.",
   "error.reason.NETWORK_SHARE_LIMIT": "No more network shares can be added.",
-  "error.reason.NETWORK_SHARE_NOT_FOUND": "This network share no longer exists.",
-  "error.reason.NETWORK_SHARE_IN_USE": "A library folder or the recycle bin is on this share.",
-  "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "The server's name was not found.",
+  "error.reason.NETWORK_SHARE_NOT_FOUND":
+    "This network share no longer exists.",
+  "error.reason.NETWORK_SHARE_IN_USE":
+    "A library folder or the recycle bin is on this share.",
+  "error.reason.NETWORK_SHARE_HOST_NOT_FOUND":
+    "The server's name was not found.",
   "error.reason.NETWORK_SHARE_UNREACHABLE": "The server cannot be reached.",
-  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "The server refused the connection.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED":
+    "The server refused the connection.",
   "error.reason.NETWORK_SHARE_TIMED_OUT": "The server did not answer in time.",
-  "error.reason.NETWORK_SHARE_CONNECTION_LOST": "The connection to the server was lost.",
-  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "The server refused the user name or password.",
-  "error.reason.NETWORK_SHARE_GUEST_ONLY": "The server signed this account in as a guest.",
-  "error.reason.NETWORK_SHARE_SESSION_REFUSED": "The server refused to open a session for this account.",
-  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "The server cannot encrypt the connection.",
-  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED": "The server requires encryption, which needs a user name and password.",
-  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "The server has no share with that name.",
-  "error.reason.NETWORK_SHARE_ACCESS_DENIED": "This account may not open the share.",
-  "error.reason.NETWORK_SHARE_BAD_ANSWER": "The server's answer could not be read or trusted.",
-  "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "This build of Scryer cannot connect to network shares.",
+  "error.reason.NETWORK_SHARE_CONNECTION_LOST":
+    "The connection to the server was lost.",
+  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED":
+    "The server refused the user name or password.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY":
+    "The server signed this account in as a guest.",
+  "error.reason.NETWORK_SHARE_SESSION_REFUSED":
+    "The server refused to open a session for this account.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE":
+    "The server cannot encrypt the connection.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED":
+    "The server requires encryption, which needs a user name and password.",
+  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND":
+    "The server has no share with that name.",
+  "error.reason.NETWORK_SHARE_ACCESS_DENIED":
+    "This account may not open the share.",
+  "error.reason.NETWORK_SHARE_BAD_ANSWER":
+    "The server's answer could not be read or trusted.",
+  "error.reason.NETWORK_SHARE_NOT_BUILT_IN":
+    "This build of Scryer cannot connect to network shares.",
   "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
     "Disc images and media diagnostics cannot be read from a network share.",
   "error.reason.NETWORK_SHARE_FAILED": "The share could not be used.",
@@ -18307,7 +18340,8 @@ const en: LocaleDictionary = {
   "networkShares.searchFailed": "The network could not be searched.",
   "networkShares.noServersFound": "No file servers answered.",
   "networkShares.unnamedServer": "Unnamed server",
-  "networkShares.foundNote": "These servers answered on your network. Scryer connects only to the one you choose.",
+  "networkShares.foundNote":
+    "These servers answered on your network. Scryer connects only to the one you choose.",
   "networkShares.typeAddress": "Type a server name or address",
   "networkShares.connect": "Connect",
   "networkShares.connecting": "Connecting…",

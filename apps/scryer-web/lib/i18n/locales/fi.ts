@@ -16121,9 +16121,25 @@ const fi: LocaleDictionary = {
     "Scryer pysäytti sen: se ei vastannut yhteydessään ajoissa.",
   "transcoding.localWorker.exit.startFailed":
     "Sitä ei voitu käynnistää. Tiedot löytyvät Scryerin lokista.",
-  "transcoding.managedFfmpeg.title": "Scryerin ffmpeg",
-  "transcoding.managedFfmpeg.help":
-    "Scryer voi ladata oman ffmpeg-koontiversionsa transkoodausten ajamiseen tällä koneella. Vain Scryerin allekirjoitetut ffmpeg-julkaisut asennetaan, ja jokainen tarkistetaan ennen käyttöä.",
+  "transcoding.local.enabledHelp":
+    "Suorittaa transkoodaustöitä tällä koneella. Käyttöönotto asentaa Scryerin transkoodaustyöntekijän ja ffmpegin, ja jokainen julkaisu tarkistetaan ennen käyttöä. Käytöstä poistaminen poistaa ne.",
+  "transcoding.local.enableTitle": "Transkoodataanko tällä koneella?",
+  "transcoding.local.enableDescription":
+    "Scryerin on asennettava lisäohjelmistoja, jotta se voi transkoodata tällä koneella: transkoodaustyöntekijänsä ja ffmpeg.",
+  "transcoding.local.enableConfirm": "Asenna ja ota käyttöön",
+  "transcoding.local.disableTitle": "Lopetetaanko transkoodaus tällä koneella?",
+  "transcoding.local.disableDescription":
+    "Kun transkoodaus tällä koneella poistetaan käytöstä, asennettu ohjelmisto poistetaan.",
+  "transcoding.local.disableConfirm": "Poista käytöstä ja poista ohjelmisto",
+  "transcoding.local.autoUpdateOffTitle":
+    "Poistetaanko automaattiset päivitykset käytöstä?",
+  "transcoding.local.autoUpdateOffDescription":
+    "Jos päivitykset poistetaan käytöstä, Scryer ei voi päivittää tätä ohjelmistoa haavoittuvuuksien korjaamiseksi.",
+  "transcoding.local.autoUpdateOffConfirm": "Poista päivitykset käytöstä",
+  "transcoding.local.autoUpdateHelp":
+    "Asenna transkoodaustyöntekijän ja ffmpegin uudemmat julkaisut, kun ne julkaistaan. Asennetut julkaisut pysyvät käytössä, kunnes uudet on tarkistettu.",
+  "transcoding.local.removing": "Poistetaan asennettua ohjelmistoa…",
+  "transcoding.local.installNow": "Asenna nyt",
   "transcoding.managedFfmpeg.unavailable":
     "Scryerin ffmpegistä ei tehdä koontiversiota tälle alustalle.",
   "transcoding.managedFfmpeg.notInstalled": "Ei asennettu.",
@@ -16133,14 +16149,8 @@ const fi: LocaleDictionary = {
   "transcoding.managedFfmpeg.upToDate": "Ajan tasalla.",
   "transcoding.managedFfmpeg.lastChecked": "Tarkistettu viimeksi {{time}}.",
   "transcoding.managedFfmpeg.check": "Tarkista päivitykset",
-  "transcoding.managedFfmpeg.install": "Asenna ffmpeg {{version}}",
-  "transcoding.managedFfmpeg.update": "Päivitä versioon {{version}}",
   "transcoding.managedFfmpeg.outdated":
     "Scryerin ffmpeg {{installed}} on liian vanha lukemaan levyjä, näyttämään niiden valikoita tai tekemään esikatseluja. Muut transkoodaukset se tekee edelleen. Päivitä versioon {{required}} levyjen käsittelyä varten.",
-  "transcoding.managedFfmpeg.installStarted":
-    "Asennetaan Scryerin ffmpegiä taustalla.",
-  "transcoding.managedFfmpeg.updateStarted":
-    "Päivitetään Scryerin ffmpegiä taustalla.",
   "transcoding.managedFfmpeg.phase.verifying":
     "Tarkistetaan julkaisua {{version}}…",
   "transcoding.managedFfmpeg.phase.downloading":
@@ -16149,13 +16159,7 @@ const fi: LocaleDictionary = {
   "transcoding.managedFfmpeg.lastFailure":
     "Viimeisin yritys epäonnistui ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Päivitä automaattisesti",
-  "transcoding.managedFfmpeg.autoUpdateHelp":
-    "Asenna Scryerin ffmpegin uudemmat julkaisut, kun ne julkaistaan. Asennettu koontiversio pysyy käytössä, kunnes uusi on tarkistettu.",
   "transcoding.managedFfmpeg.enabled": "Transkoodaa tällä koneella",
-  "transcoding.managedFfmpeg.enabledHelp":
-    "Scryerin ffmpeg ottaa transkoodaustöitä tällä koneella. Oletuksena pois päältä.",
-  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
-    "Scryerin ffmpeg ottaa transkoodaustöitä tällä koneella, kun se on asennettu. Asentaminen ei ota tätä käyttöön.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Tämä kone on pieni isäntä, joten se transkoodaa vain etätyöntekijöillä ja SSH-isännillä.",
   "transcoding.refusal.managedFfmpegNotInstalled":
@@ -16186,7 +16190,6 @@ const fi: LocaleDictionary = {
     "Tämä Scryerin koontiversio ei voi tarkistaa ffmpeg-julkaisuja, joten se ei asenna yhtään.",
   "transcoding.managedFfmpeg.binaryMissing":
     "Tämän julkaisun ohjelmatiedosto puuttuu. Asenna se uudelleen käyttääksesi taas Scryerin ffmpegiä.",
-  "transcoding.managedFfmpeg.reinstall": "Asenna {{version}} uudelleen",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "Tämä Scryerin ffmpeg-koontiversio vaatii glibc:n {{required}} tai uudemman, ja tällä koneella on glibc {{host}}, joten mitään ei asennettu.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
@@ -16199,18 +16202,11 @@ const fi: LocaleDictionary = {
     "Scryerin ffmpeg {{version}} ladattiin, mutta se ilmoittaa vanhemman version kuin Scryer tarvitsee, joten sitä ei otettu käyttöön. {{kept}} pysyy käytössä.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryerin ffmpegiä ei voitu asentaa. Palvelimen lokissa on lisätiedot.",
+  "transcoding.refusal.managedFfmpegRemoveFailed":
+    "Scryerin ffmpegiä ei voitu poistaa. Scryer yrittää pian uudelleen.",
   "transcoding.managedWorker.heading": "Transkoodaustyöntekijä",
-  "transcoding.managedWorker.install": "Asenna työntekijä {{version}}",
-  "transcoding.managedWorker.installStarted":
-    "Transkoodaustyöntekijää asennetaan taustalla.",
-  "transcoding.managedWorker.updateStarted":
-    "Transkoodaustyöntekijää päivitetään taustalla.",
-  "transcoding.managedWorker.autoUpdateHelp":
-    "Asenna transkoodaustyöntekijän uudet versiot, kun ne julkaistaan. Asennettu työntekijä pysyy käytössä, kunnes uusi on tarkistettu.",
   "transcoding.managedWorker.binaryMissing":
     "Tämän version työntekijä puuttuu. Asenna se uudelleen, jotta tällä koneella voi taas transkoodata.",
-  "transcoding.managedWorker.waiting":
-    "Tämän koneen transkoodaustyöt odottavat, kunnes työntekijä on asennettu.",
   "transcoding.managedWorker.unavailable":
     "Tälle alustalle ei tehdä transkoodaustyöntekijän koontiversiota.",
   "transcoding.managedWorker.outdated":
@@ -16247,6 +16243,8 @@ const fi: LocaleDictionary = {
     "Tämä transkoodaustyöntekijän koontiversio vaatii glibc {{required}} tai uudemman, ja tällä koneella on glibc {{host}}, joten mitään ei asennettu.",
   "transcoding.refusal.managedWorkerInstallFailed":
     "Transkoodaustyöntekijää ei voitu asentaa. Palvelimen lokissa on lisätietoja.",
+  "transcoding.refusal.managedWorkerRemoveFailed":
+    "Transkoodaustyöntekijää ei voitu poistaa. Scryer yrittää pian uudelleen.",
   "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
     "Transkoodaustyöntekijä {{version}} ladattiin, mutta se ei käynnistynyt, joten sitä ei asennettu.",
   "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
@@ -16336,9 +16334,8 @@ const fi: LocaleDictionary = {
   "transcoding.expert.commandLine": "Komentorivi",
   "transcoding.expert.test": "Testaa",
   "transcoding.expert.testMachine": "Testaa koneella",
-  "transcoding.expert.scryerFfmpeg": "Scryerin ffmpeg",
   "transcoding.expert.noTestMachine":
-    "Ei konetta, jolla testata. Ota Scryerin ffmpeg käyttöön, lisää SSH-isäntä tai yhdistä työntekijä.",
+    "Ei konetta, jolla testata. Ota transkoodaus tällä koneella käyttöön, lisää SSH-isäntä tai yhdistä työntekijä.",
   "transcoding.expert.testPassed":
     "Onnistui koneella {{machine}}: kuvia {{frames}}, aika {{seconds}} s",
   "transcoding.expert.testFailed": "Epäonnistui koneella {{machine}}",
@@ -17453,8 +17450,7 @@ const fi: LocaleDictionary = {
     "Vahvista mieluummin todennussovelluksella tai pääsyavaimella.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
     "Viimeistele kirjautuminen selaimessa, jossa aloitit.",
-  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
-    "Tämä Weaver ei tue yhdistämistä.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE": "Tämä Weaver ei tue yhdistämistä.",
   "error.reason.WEAVER_LINK_UNREACHABLE": "Weaveriin ei saatu yhteyttä.",
   "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
     "Vain Weaver-latausasiakkaan voi yhdistää näin.",
@@ -17466,8 +17462,7 @@ const fi: LocaleDictionary = {
     "Yhdistä avaamalla Scryer sen julkisessa URL-osoitteessa tai korjaa julkinen URL asetuksissa.",
   "error.reason.WEAVER_LINK_FLOW_EXPIRED":
     "Yhdistäminen vanheni tai aloitettiin toisessa selaimessa.",
-  "error.reason.WEAVER_LINK_BUSY":
-    "Liian moni yhdistäminen odottaa vastausta.",
+  "error.reason.WEAVER_LINK_BUSY": "Liian moni yhdistäminen odottaa vastausta.",
   "error.reason.WEAVER_LINK_DENIED": "Pääsy evättiin Weaverissa.",
   "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
     "Weaver hylkäsi yhdistämispyynnön.",
@@ -17477,10 +17472,8 @@ const fi: LocaleDictionary = {
     "Weaver ei suostunut rekisteröimään Scryeria.",
   "error.reason.WEAVER_LINK_ANSWER_INVALID":
     "Weaver lähetti vastauksen, jota Scryer ei voi käyttää.",
-  "error.reason.WEAVER_LINK_ENDED":
-    "Weaver päätti tämän yhteyden.",
-  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
-    "Weaver ei enää tunne Scryeria.",
+  "error.reason.WEAVER_LINK_ENDED": "Weaver päätti tämän yhteyden.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED": "Weaver ei enää tunne Scryeria.",
   "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
     "Osoite johtaa nyt eri Weaveriin kuin se, johon yhdistettiin.",
   "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
@@ -17609,9 +17602,11 @@ const fi: LocaleDictionary = {
     "OCR:n ajon pituuden on oltava 1–24 tuntia.",
   "pairing.title": "Muut laitteet",
   "pairing.addDevice": "Lisää laite",
-  "pairing.instructions": "Skannaa koodi tai avaa tämä osoite ja anna alla oleva koodi.",
+  "pairing.instructions":
+    "Skannaa koodi tai avaa tämä osoite ja anna alla oleva koodi.",
   "pairing.newCodeIn": "Uusi koodi {{time}} kuluttua",
-  "pairing.paused": "Paritus on keskeytetty liian monen väärän koodin jälkeen. Uusi koodi näkyy {{time}} kuluttua.",
+  "pairing.paused":
+    "Paritus on keskeytetty liian monen väärän koodin jälkeen. Uusi koodi näkyy {{time}} kuluttua.",
   "pairing.networkOff": "Scryer kuuntelee vain tätä laitetta.",
   "pairing.noDevices": "Muita laitteita ei ole paritettu.",
   "pairing.deviceLabel": "{{browser}}, {{platform}}",
@@ -17620,17 +17615,21 @@ const fi: LocaleDictionary = {
   "pairing.qrLabel": "Parituksen QR-koodi",
   "pairing.failed": "Jokin meni vikaan.",
   "pairing.enterTitle": "Parita tämä laite",
-  "pairing.enterDescription": "Anna koodi, joka näkyy Scryeria suorittavassa laitteessa kohdassa Asetukset, Tietoturva.",
+  "pairing.enterDescription":
+    "Anna koodi, joka näkyy Scryeria suorittavassa laitteessa kohdassa Asetukset, Tietoturva.",
   "pairing.codeLabel": "Parituskoodi",
   "pairing.pair": "Parita",
   "pairing.pairing": "Paritetaan…",
   "error.reason.DEVICE_PAIRING_NOT_OFFERED": "Parituskoodia ei ole tarjolla.",
   "error.reason.DEVICE_PAIRING_CODE_WRONG": "Se ei ole näytöllä oleva koodi.",
   "error.reason.DEVICE_PAIRING_PAUSED": "Liian monta väärää koodia.",
-  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "Liian monta laitetta on paritettu.",
+  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT":
+    "Liian monta laitetta on paritettu.",
   "error.reason.DEVICE_PAIRING_REMOVED": "Tämä laite poistettiin.",
-  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY": "Vain Scryeria suorittava laite voi lisätä tai poistaa laitteita.",
-  "error.reason.DEVICE_PAIRING_SESSION_FIXED": "Paritettu laite ei voi aloittaa toista istuntoa.",
+  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY":
+    "Vain Scryeria suorittava laite voi lisätä tai poistaa laitteita.",
+  "error.reason.DEVICE_PAIRING_SESSION_FIXED":
+    "Paritettu laite ei voi aloittaa toista istuntoa.",
   "tvSetup.keyOk": "OK",
   "tvSetup.keyBack": "TAKAISIN",
   "tvSetup.hintChoose": "Valitse",
@@ -17654,12 +17653,15 @@ const fi: LocaleDictionary = {
   "tvSetup.phoneStep2": "Skannaa koodi",
   "tvSetup.phoneStep2Note": "Tai avaa osoite selaimessa ja kirjoita koodi.",
   "tvSetup.phoneStep3": "Jatka siellä",
-  "tvSetup.phoneStep3Note": "Puhelin pysyy kirjautuneena. Voit poistaa sen milloin tahansa Asetuksissa.",
+  "tvSetup.phoneStep3Note":
+    "Puhelin pysyy kirjautuneena. Voit poistaa sen milloin tahansa Asetuksissa.",
   "tvSetup.phoneHere": "Tee asetukset sittenkin tässä",
   "tvSetup.pairOrOpen": "tai avaa tämä osoite ja kirjoita koodi",
-  "tvSetup.pairNetworkOff": "Scryer vastaa toistaiseksi vain tälle televisiolle. Puhelin tai kannettava voi liittyä, kun Scryer vastaa myös kotiverkollesi.",
+  "tvSetup.pairNetworkOff":
+    "Scryer vastaa toistaiseksi vain tälle televisiolle. Puhelin tai kannettava voi liittyä, kun Scryer vastaa myös kotiverkollesi.",
   "tvSetup.pairAllow": "Salli muut laitteet",
-  "tvSetup.pairAllowNote": "Scryer käynnistyy uudelleen, mikä kestää muutaman sekunnin. Laite tarvitsee silti tämän näytön koodin päästäkseen sisään.",
+  "tvSetup.pairAllowNote":
+    "Scryer käynnistyy uudelleen, mikä kestää muutaman sekunnin. Laite tarvitsee silti tämän näytön koodin päästäkseen sisään.",
   "tvSetup.collectTitle": "Mitä keräät?",
   "tvSetup.storageTitle": "Missä kirjastosi sijaitsee?",
   "tvSetup.storageOwn": "Scryerin oma kansio",
@@ -17670,12 +17672,15 @@ const fi: LocaleDictionary = {
   "tvSetup.storageNone": "Tallennustilaa ei löytynyt.",
   "tvSetup.storagePlanTitle": "Uusi kirjasto kohteessa {{name}}",
   "tvSetup.storageFits": "Mahtuvia elokuvia 1080p-laadulla: noin {{count}}",
-  "tvSetup.storageShared": "Tämän television mediapalvelin voi lukea uudet tiedostot heti.",
-  "tvSetup.storageOwnPrivate": "Muut sovellukset eivät voi lukea tätä kansiota.",
+  "tvSetup.storageShared":
+    "Tämän television mediapalvelin voi lukea uudet tiedostot heti.",
+  "tvSetup.storageOwnPrivate":
+    "Muut sovellukset eivät voi lukea tätä kansiota.",
   "tvSetup.storageUse": "Käytä tätä asemaa",
   "tvSetup.chooseFolders": "Valitse kansiot",
   "tvSetup.foldersTitle": "Valitse kansiot",
-  "tvSetup.foldersBody": "Kirjastolle, joka sinulla jo on. Scryer lukee sen sisällön ja tallentaa uudet viereen.",
+  "tvSetup.foldersBody":
+    "Kirjastolle, joka sinulla jo on. Scryer lukee sen sisällön ja tallentaa uudet viereen.",
   "tvSetup.foldersChoose": "Valitse kansio",
   "tvSetup.foldersChoosing": "Valitaan",
   "tvSetup.foldersChosen": "Valittu",
@@ -17687,35 +17692,44 @@ const fi: LocaleDictionary = {
   "tvSetup.foldersTooMany": "Näytetään ensimmäiset {{count}} kansiota.",
   "tvSetup.foldersAllChosen": "Kaikki kansiot on valittu.",
   "tvSetup.qualityTitle": "Miten hyvältä sen pitää näyttää?",
-  "tvSetup.qualityBody": "Kuva, johon Scryer tähtää. Se ottaa parhaan löytämänsä julkaisun tähän tasoon asti ja päivittää, kun parempi ilmestyy.",
+  "tvSetup.qualityBody":
+    "Kuva, johon Scryer tähtää. Se ottaa parhaan löytämänsä julkaisun tähän tasoon asti ja päivittää, kun parempi ilmestyy.",
   "tvSetup.qualityFilmSize": "Elokuva vie noin",
   "tvSetup.qualityFits": "Mahtuvia elokuvia noin",
-  "tvSetup.qualityCounted": "Laskettu kohteen {{name}} vapaasta tilasta ({{available}}). Elokuvat, Sarjat ja Anime voivat myöhemmin erota toisistaan Asetuksissa.",
-  "tvSetup.qualityLater": "Elokuvat, Sarjat ja Anime voivat myöhemmin erota toisistaan Asetuksissa.",
+  "tvSetup.qualityCounted":
+    "Laskettu kohteen {{name}} vapaasta tilasta ({{available}}). Elokuvat, Sarjat ja Anime voivat myöhemmin erota toisistaan Asetuksissa.",
+  "tvSetup.qualityLater":
+    "Elokuvat, Sarjat ja Anime voivat myöhemmin erota toisistaan Asetuksissa.",
   "tvSetup.scryerDoes": "Etsii ja järjestää",
   "tvSetup.weaverDoes": "Lataa",
   "tvSetup.weaverLooking": "Etsitään Weaveria tältä televisiolta…",
   "tvSetup.weaverHere": "Weaver on tässä televisiossa",
-  "tvSetup.weaverHereBody": "Scryer pyytää Weaverilta käyttöoikeutta. Hyväksyt kerran Weaverin omalla näytöllä, eikä mitään tarvitse kirjoittaa.",
+  "tvSetup.weaverHereBody":
+    "Scryer pyytää Weaverilta käyttöoikeutta. Hyväksyt kerran Weaverin omalla näytöllä, eikä mitään tarvitse kirjoittaa.",
   "tvSetup.weaverConnect": "Yhdistä Weaver",
   "tvSetup.weaverConnected": "Weaver on yhdistetty",
   "tvSetup.weaverMay": "Scryer saa",
   "tvSetup.weaverRuns": "Weaver toimii",
   "tvSetup.weaverOnThisTv": "Tässä televisiossa",
   "tvSetup.otherDownloader": "Käytä toista lataajaa",
-  "tvSetup.otherDownloaderNote": "SABnzbd, NZBGet, qBittorrent ja muut verkossasi",
+  "tvSetup.otherDownloaderNote":
+    "SABnzbd, NZBGet, qBittorrent ja muut verkossasi",
   "tvSetup.downloaderTitle": "Mikä lataa Scryerille?",
   "tvSetup.weaverNotInstalled": "Weaver ei ole vielä tässä televisiossa.",
-  "tvSetup.weaverNotStarted": "Weaver on tässä televisiossa, mutta se ei ole käynnissä.",
+  "tvSetup.weaverNotStarted":
+    "Weaver on tässä televisiossa, mutta se ei ole käynnissä.",
   "tvSetup.weaverNotAnswering": "Weaver ei vastaa.",
-  "tvSetup.weaverNotRecognised": "Tämän television Weaver ei hyväksy pyyntöjä tältä Scryerin kopiolta.",
+  "tvSetup.weaverNotRecognised":
+    "Tämän television Weaver ei hyväksy pyyntöjä tältä Scryerin kopiolta.",
   "tvSetup.weaverNoAddress": "Weaver ei kertonut, missä se toimii.",
   "tvSetup.lookAgain": "Katso uudelleen",
   "tvSetup.lookAgainNote": "Weaver on nyt asennettu ja käynnissä",
-  "tvSetup.skipDownloaderNote": "Scryer voi hakea, mutta mitään ei vielä ladata",
+  "tvSetup.skipDownloaderNote":
+    "Scryer voi hakea, mutta mitään ei vielä ladata",
   "tvSetup.weaverWhat": "Usenet ja torrentit tässä televisiossa",
   "tvSetup.indexerTitle": "Yksi vaihe vaatii näppäimistön",
-  "tvSetup.indexerBody": "Hakupalvelu on paikka, josta Scryer hakee. Sen lisääminen vaatii osoitteen ja pitkän avaimen, joten tee se puhelimella tai kannettavalla.",
+  "tvSetup.indexerBody":
+    "Hakupalvelu on paikka, josta Scryer hakee. Sen lisääminen vaatii osoitteen ja pitkän avaimen, joten tee se puhelimella tai kannettavalla.",
   "tvSetup.indexerWaiting": "Odotetaan hakupalvelua",
   "tvSetup.indexerSaved": "Hakupalvelu on tallennettu",
   "tvSetup.indexerPaired": "Puhelin tai kannettava on paritettu",
@@ -17749,7 +17763,8 @@ const fi: LocaleDictionary = {
   "tvApp.onDisk": "Levyllä: {{size}}",
   "tvApp.noFile": "Ei vielä tiedostoa",
   "tvApp.noFileWatching": "Scryer odottaa julkaisua.",
-  "tvApp.noFileNotWatching": "Tätä nimikettä ei valvota, joten Scryer ei etsi sitä.",
+  "tvApp.noFileNotWatching":
+    "Tätä nimikettä ei valvota, joten Scryer ei etsi sitä.",
   "tvApp.factHdr": "HDR",
   "tvApp.specials": "Erikoisjaksot",
   "tvApp.episodesHave": "Jaksoja: {{have}} / {{expected}}",
@@ -18565,10 +18580,12 @@ const fi: LocaleDictionary = {
     "Ehdotetut jaksot on linkitetty nimikkeisiin, joilla ei ollut jaksoa.",
   "optical.suggestions.undone": "Kumottu: ehdotetut linkit on poistettu.",
   "networkShares.title": "Verkkojaot",
-  "networkShares.help": "Scryer yhdistää itse NAS-laitteen tai toisen tietokoneen jakoon.",
+  "networkShares.help":
+    "Scryer yhdistää itse NAS-laitteen tai toisen tietokoneen jakoon.",
   "networkShares.empty": "Ei vielä verkkojakoja.",
   "networkShares.share": "Jako",
-  "networkShares.passwordKeep": "Jätä tyhjäksi, jos haluat säilyttää nykyisen salasanan",
+  "networkShares.passwordKeep":
+    "Jätä tyhjäksi, jos haluat säilyttää nykyisen salasanan",
   "networkShares.domain": "Toimialue (valinnainen)",
   "networkShares.requireEncryption": "Vaadi salattu yhteys",
   "networkShares.add": "Lisää jako",
@@ -18580,28 +18597,41 @@ const fi: LocaleDictionary = {
   "networkShares.protectionUnprotected": "Suojaamaton yhteys",
   "networkShares.failed": "Verkkojakopyyntö epäonnistui.",
   "networkShares.noSharesFound": "Palvelin ei tarjoa tälle tilille jakoja.",
-  "error.reason.NETWORK_SHARE_HOST_INVALID": "Palvelimen on oltava isäntänimi tai IP-osoite.",
-  "error.reason.NETWORK_SHARE_NAME_INVALID": "Anna yksi jaon nimi ilman kauttaviivoja.",
-  "error.reason.NETWORK_SHARE_PORT_INVALID": "Portin on oltava väliltä 1–65535.",
-  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "Käyttäjänimi, salasana tai toimialue on liian pitkä.",
+  "error.reason.NETWORK_SHARE_HOST_INVALID":
+    "Palvelimen on oltava isäntänimi tai IP-osoite.",
+  "error.reason.NETWORK_SHARE_NAME_INVALID":
+    "Anna yksi jaon nimi ilman kauttaviivoja.",
+  "error.reason.NETWORK_SHARE_PORT_INVALID":
+    "Portin on oltava väliltä 1–65535.",
+  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID":
+    "Käyttäjänimi, salasana tai toimialue on liian pitkä.",
   "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Tämä jako on jo lisätty.",
   "error.reason.NETWORK_SHARE_LIMIT": "Verkkojakoja ei voi lisätä enempää.",
   "error.reason.NETWORK_SHARE_NOT_FOUND": "Tätä verkkojakoa ei enää ole.",
-  "error.reason.NETWORK_SHARE_IN_USE": "Tällä jaolla on kirjastokansio tai roskakori.",
+  "error.reason.NETWORK_SHARE_IN_USE":
+    "Tällä jaolla on kirjastokansio tai roskakori.",
   "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "Palvelimen nimeä ei löytynyt.",
   "error.reason.NETWORK_SHARE_UNREACHABLE": "Palvelimeen ei saada yhteyttä.",
   "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Palvelin hylkäsi yhteyden.",
   "error.reason.NETWORK_SHARE_TIMED_OUT": "Palvelin ei vastannut ajoissa.",
   "error.reason.NETWORK_SHARE_CONNECTION_LOST": "Yhteys palvelimeen katkesi.",
-  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "Palvelin hylkäsi käyttäjänimen tai salasanan.",
-  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Palvelin kirjasi tämän tilin sisään vieraana.",
-  "error.reason.NETWORK_SHARE_SESSION_REFUSED": "Palvelin kieltäytyi avaamasta istuntoa tälle tilille.",
-  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "Palvelin ei pysty salaamaan yhteyttä.",
-  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED": "Palvelin vaatii salauksen, johon tarvitaan käyttäjänimi ja salasana.",
-  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "Palvelimella ei ole sen nimistä jakoa.",
+  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED":
+    "Palvelin hylkäsi käyttäjänimen tai salasanan.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY":
+    "Palvelin kirjasi tämän tilin sisään vieraana.",
+  "error.reason.NETWORK_SHARE_SESSION_REFUSED":
+    "Palvelin kieltäytyi avaamasta istuntoa tälle tilille.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE":
+    "Palvelin ei pysty salaamaan yhteyttä.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED":
+    "Palvelin vaatii salauksen, johon tarvitaan käyttäjänimi ja salasana.",
+  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND":
+    "Palvelimella ei ole sen nimistä jakoa.",
   "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Tämä tili ei saa avata jakoa.",
-  "error.reason.NETWORK_SHARE_BAD_ANSWER": "Palvelimen vastausta ei voitu lukea tai siihen ei voitu luottaa.",
-  "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Tämä Scryerin koontiversio ei voi yhdistää verkkojakoihin.",
+  "error.reason.NETWORK_SHARE_BAD_ANSWER":
+    "Palvelimen vastausta ei voitu lukea tai siihen ei voitu luottaa.",
+  "error.reason.NETWORK_SHARE_NOT_BUILT_IN":
+    "Tämä Scryerin koontiversio ei voi yhdistää verkkojakoihin.",
   "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
     "Levykuvia ja mediadiagnostiikkaa ei voi lukea verkkojaosta.",
   "error.reason.NETWORK_SHARE_FAILED": "Jakoa ei voitu käyttää.",
@@ -18613,7 +18643,8 @@ const fi: LocaleDictionary = {
   "networkShares.searchFailed": "Verkkoa ei voitu hakea.",
   "networkShares.noServersFound": "Yksikään tiedostopalvelin ei vastannut.",
   "networkShares.unnamedServer": "Nimetön palvelin",
-  "networkShares.foundNote": "Nämä palvelimet vastasivat verkossasi. Scryer yhdistää vain valitsemaasi palvelimeen.",
+  "networkShares.foundNote":
+    "Nämä palvelimet vastasivat verkossasi. Scryer yhdistää vain valitsemaasi palvelimeen.",
   "networkShares.typeAddress": "Kirjoita palvelimen nimi tai osoite",
   "networkShares.connect": "Yhdistä",
   "networkShares.connecting": "Yhdistetään…",

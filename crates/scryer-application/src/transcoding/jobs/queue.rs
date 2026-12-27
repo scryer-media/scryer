@@ -7111,11 +7111,14 @@ impl AppUseCase {
     /// transcoding off nothing ran here, so no job is marked: one an earlier
     /// start died under must not look cleanly stopped.
     pub async fn stop_transcoding_for_shutdown(&self) {
-        self.transcode_queue().compares.stop_timers();
+        let queue = self.transcode_queue();
+        queue.compares.stop_timers();
+        // Installs and removals of the local transcode software; a removal
+        // runs while the host turned transcoding off too.
+        queue.local.stop_tasks().await;
         if self.transcoding_disabled_by_environment() {
             return;
         }
-        let queue = self.transcode_queue();
         queue
             .clean_stop
             .get_or_init(|| async {

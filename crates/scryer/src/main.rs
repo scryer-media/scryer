@@ -2230,19 +2230,20 @@ async fn bootstrap_application(
         tracing::warn!(error = %error, "could not load the installed managed worker");
     }
     // With the installed releases known and before any install starts: what
-    // earlier runs left in the managed folders goes, by Scryer's own names.
+    // earlier runs left in the managed folders goes, by Scryer's own names;
+    // all of it while transcoding on this machine is off.
     app_use_case.sweep_managed_installs().await;
     if !transcoding_disabled {
-        // Once at startup: with "Transcode on this machine" on and the worker
-        // Scryer needs not in place (none installed, an older release, or its
-        // binary gone), install it in the background. The worker starts once
-        // it is in place; a failure shows on its status, where the operator
-        // retries.
-        app_use_case.ensure_managed_worker().await;
-        // Auto-update of the managed ffmpeg and worker. While it is off or
-        // nothing is installed a pass makes no request and writes nothing;
-        // while it is on the newest release is looked up at most once per
-        // freshness period.
+        // Once at startup: with "Transcode on this machine" on and the ffmpeg
+        // or worker Scryer needs not in place (none installed, an older
+        // release, or its binary gone), install it in the background. The
+        // worker starts once both are in place; a failure shows on the
+        // status, where the operator retries.
+        app_use_case.ensure_transcode_local().await;
+        // Auto-update of the managed ffmpeg and worker while transcoding on
+        // this machine is on. With auto-update off or nothing installed a
+        // pass makes no request and writes nothing; otherwise the newest
+        // release is looked up at most once per freshness period.
         let update_app = app_use_case.clone();
         let update_shutdown = restore_workers.shutdown_workers.child_token();
         restore_workers.spawn_worker(async move {
@@ -2255,8 +2256,7 @@ async fn bootstrap_application(
                     _ = update_shutdown.cancelled() => break,
                     _ = async {
                         interval.tick().await;
-                        update_app.managed_ffmpeg_auto_update_pass().await;
-                        update_app.managed_worker_auto_update_pass().await;
+                        update_app.managed_auto_update_pass().await;
                     } => {}
                 }
             }

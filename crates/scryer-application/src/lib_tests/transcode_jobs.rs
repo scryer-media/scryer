@@ -9497,6 +9497,22 @@ async fn a_disabled_instance_refuses_what_starts_or_sets_up_transcoding() {
         "turn the local ffmpeg on",
     );
     assert_disabled(
+        app.set_transcode_local_enabled(admin, true).await,
+        "turn transcoding on this machine on",
+    );
+    assert_disabled(
+        app.check_transcode_local_update(admin).await,
+        "look for updates of the local software",
+    );
+    assert_disabled(
+        app.update_transcode_local(admin).await,
+        "update the local software",
+    );
+    assert_disabled(
+        app.set_transcode_local_auto_update(admin, true).await,
+        "turn auto-update of the local software on",
+    );
+    assert_disabled(
         app.install_transcode_managed_ffmpeg(admin).await,
         "install ffmpeg",
     );
@@ -9630,6 +9646,12 @@ async fn a_disabled_instance_still_stops_and_removes() {
     app.set_transcode_local_ffmpeg_enabled(admin, false)
         .await
         .expect("local ffmpeg turned off");
+    app.set_transcode_local_enabled(admin, false)
+        .await
+        .expect("transcoding on this machine turned off");
+    app.set_transcode_local_auto_update(admin, false)
+        .await
+        .expect("auto-update of the local software turned off");
     app.set_transcode_managed_ffmpeg_auto_update(admin, false)
         .await
         .expect("auto-update turned off");

@@ -119,7 +119,9 @@ which Scryer decides when the read starts (`discPlace` on
      The worker's own release comes with the right ffmpeg: the operator
      updates the worker on its host and starts it with no other ffmpeg set.
      On Scryer's own worker the ffmpeg is updated in the web UI under
-     **Settings → Transcoding**.
+     **Settings → Transcoding → This machine**: **Install now** replaces an
+     ffmpeg that is too old. Newer releases install themselves there unless
+     **Update automatically** was turned off.
 
 2. **Key files (optional).** `OpticalKeyFiles.graphql` lists the files the
    operator added and `heldBy`, how many workers hold each. The operator

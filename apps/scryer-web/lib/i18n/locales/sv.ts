@@ -16216,9 +16216,25 @@ const sv: LocaleDictionary = {
     "Scryer stoppade den: den svarade inte på sin anslutning i tid.",
   "transcoding.localWorker.exit.startFailed":
     "Den kunde inte startas. Scryers logg har detaljerna.",
-  "transcoding.managedFfmpeg.title": "Scryers ffmpeg",
-  "transcoding.managedFfmpeg.help":
-    "Scryer kan ladda ner en egen ffmpeg-version för att köra omkodningar på den här datorn. Bara Scryers signerade ffmpeg-utgåvor installeras, och var och en verifieras innan den används.",
+  "transcoding.local.enabledHelp":
+    "Kör omkodningsjobb på den här datorn. När det slås på installeras Scryers omkodningsworker och ffmpeg, och varje utgåva verifieras innan den används. När det stängs av tas de bort.",
+  "transcoding.local.enableTitle": "Koda om på den här datorn?",
+  "transcoding.local.enableDescription":
+    "Scryer behöver installera ytterligare programvara för att koda om på den här datorn: sin omkodningsworker och ffmpeg.",
+  "transcoding.local.enableConfirm": "Installera och slå på",
+  "transcoding.local.disableTitle": "Sluta koda om på den här datorn?",
+  "transcoding.local.disableDescription":
+    "Om du stänger av omkodning på den här datorn tas den installerade programvaran bort.",
+  "transcoding.local.disableConfirm": "Stäng av och ta bort",
+  "transcoding.local.autoUpdateOffTitle":
+    "Stänga av automatiska uppdateringar?",
+  "transcoding.local.autoUpdateOffDescription":
+    "Om uppdateringar stängs av kan Scryer inte uppdatera den här programvaran för att täppa till sårbarheter.",
+  "transcoding.local.autoUpdateOffConfirm": "Stäng av uppdateringar",
+  "transcoding.local.autoUpdateHelp":
+    "Installera nyare utgåvor av omkodningsworkern och ffmpeg när de publiceras. De installerade utgåvorna används tills de nya har verifierats.",
+  "transcoding.local.removing": "Tar bort den installerade programvaran…",
+  "transcoding.local.installNow": "Installera nu",
   "transcoding.managedFfmpeg.unavailable":
     "Ingen version av Scryers ffmpeg byggs för den här plattformen.",
   "transcoding.managedFfmpeg.notInstalled": "Inte installerad.",
@@ -16228,14 +16244,8 @@ const sv: LocaleDictionary = {
   "transcoding.managedFfmpeg.upToDate": "Aktuell.",
   "transcoding.managedFfmpeg.lastChecked": "Senast kontrollerad {{time}}.",
   "transcoding.managedFfmpeg.check": "Sök efter uppdateringar",
-  "transcoding.managedFfmpeg.install": "Installera ffmpeg {{version}}",
-  "transcoding.managedFfmpeg.update": "Uppgradera till {{version}}",
   "transcoding.managedFfmpeg.outdated":
     "Scryers ffmpeg {{installed}} är för gammal för att läsa skivor, visa deras menyer eller göra förhandsvisningar. Den kör fortfarande andra omkodningar. Uppgradera till {{required}} för att arbeta med skivor.",
-  "transcoding.managedFfmpeg.installStarted":
-    "Installerar Scryers ffmpeg i bakgrunden.",
-  "transcoding.managedFfmpeg.updateStarted":
-    "Uppdaterar Scryers ffmpeg i bakgrunden.",
   "transcoding.managedFfmpeg.phase.verifying": "Verifierar utgåva {{version}}…",
   "transcoding.managedFfmpeg.phase.downloading":
     "Laddar ner {{version}}: {{downloaded}} av {{total}}",
@@ -16243,13 +16253,7 @@ const sv: LocaleDictionary = {
   "transcoding.managedFfmpeg.lastFailure":
     "Det senaste försöket misslyckades ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Uppdatera automatiskt",
-  "transcoding.managedFfmpeg.autoUpdateHelp":
-    "Installera nyare utgåvor av Scryers ffmpeg när de publiceras. Den installerade versionen används tills den nya har verifierats.",
   "transcoding.managedFfmpeg.enabled": "Koda om på den här datorn",
-  "transcoding.managedFfmpeg.enabledHelp":
-    "Låt Scryers ffmpeg ta omkodningsjobb på den här datorn. Av som standard.",
-  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
-    "Låt Scryers ffmpeg ta omkodningsjobb på den här datorn när den är installerad. Installationen slår inte på detta.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Den här datorn är en liten värd, så den kodar bara om på fjärrarbetare och SSH-värdar.",
   "transcoding.refusal.managedFfmpegNotInstalled":
@@ -16280,7 +16284,6 @@ const sv: LocaleDictionary = {
     "Den här versionen av Scryer kan inte verifiera ffmpeg-utgåvor, så den installerar ingen.",
   "transcoding.managedFfmpeg.binaryMissing":
     "Den körbara filen för den här utgåvan saknas. Installera om den för att använda Scryers ffmpeg igen.",
-  "transcoding.managedFfmpeg.reinstall": "Installera om {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "Den här versionen av Scryers ffmpeg kräver glibc {{required}} eller nyare, och den här datorn har glibc {{host}}, så inget installerades.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
@@ -16293,18 +16296,11 @@ const sv: LocaleDictionary = {
     "Scryers ffmpeg {{version}} laddades ned men anger en äldre version än Scryer behöver, så den används inte. {{kept}} används fortfarande.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryers ffmpeg kunde inte installeras. Serverloggen innehåller detaljerna.",
+  "transcoding.refusal.managedFfmpegRemoveFailed":
+    "Scryers ffmpeg kunde inte tas bort. Scryer försöker snart igen.",
   "transcoding.managedWorker.heading": "Omkodningsworker",
-  "transcoding.managedWorker.install": "Installera worker {{version}}",
-  "transcoding.managedWorker.installStarted":
-    "Omkodningsworkern installeras i bakgrunden.",
-  "transcoding.managedWorker.updateStarted":
-    "Omkodningsworkern uppdateras i bakgrunden.",
-  "transcoding.managedWorker.autoUpdateHelp":
-    "Installera nyare versioner av omkodningsworkern när de publiceras. Den installerade workern används tills den nya är verifierad.",
   "transcoding.managedWorker.binaryMissing":
     "Workern för den här versionen saknas. Installera om den för att omkoda på den här datorn igen.",
-  "transcoding.managedWorker.waiting":
-    "Omkodningsjobb för den här datorn väntar tills workern är installerad.",
   "transcoding.managedWorker.unavailable":
     "Ingen version av omkodningsworkern byggs för den här plattformen.",
   "transcoding.managedWorker.outdated":
@@ -16341,6 +16337,8 @@ const sv: LocaleDictionary = {
     "Den här versionen av omkodningsworkern kräver glibc {{required}} eller nyare, och den här datorn har glibc {{host}}, så inget installerades.",
   "transcoding.refusal.managedWorkerInstallFailed":
     "Omkodningsworkern kunde inte installeras. Serverloggen har detaljerna.",
+  "transcoding.refusal.managedWorkerRemoveFailed":
+    "Omkodningsworkern kunde inte tas bort. Scryer försöker snart igen.",
   "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
     "Omkodningsworker {{version}} laddades ned men startade inte, så den installerades inte.",
   "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
@@ -16427,9 +16425,8 @@ const sv: LocaleDictionary = {
   "transcoding.expert.commandLine": "Kommandorad",
   "transcoding.expert.test": "Testa",
   "transcoding.expert.testMachine": "Testa på",
-  "transcoding.expert.scryerFfmpeg": "Scryers ffmpeg",
   "transcoding.expert.noTestMachine":
-    "Ingen maskin att testa på. Slå på Scryers ffmpeg, lägg till en SSH-värd eller anslut en arbetare.",
+    "Ingen maskin att testa på. Slå på omkodning på den här datorn, lägg till en SSH-värd eller anslut en arbetare.",
   "transcoding.expert.testPassed":
     "Godkänt på {{machine}}: {{frames}} bildrutor på {{seconds}} sekunder",
   "transcoding.expert.testFailed": "Misslyckades på {{machine}}",
@@ -17543,8 +17540,7 @@ const sv: LocaleDictionary = {
     "Öppna Scryer på dess publika URL för att ansluta, eller rätta den publika URL:en i inställningarna.",
   "error.reason.WEAVER_LINK_FLOW_EXPIRED":
     "Anslutningen gick ut eller startades i en annan webbläsare.",
-  "error.reason.WEAVER_LINK_BUSY":
-    "För många anslutningar väntar på svar.",
+  "error.reason.WEAVER_LINK_BUSY": "För många anslutningar väntar på svar.",
   "error.reason.WEAVER_LINK_DENIED": "Åtkomsten nekades i Weaver.",
   "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
     "Weaver avvisade begäran om att ansluta.",
@@ -17554,8 +17550,7 @@ const sv: LocaleDictionary = {
     "Weaver ville inte registrera Scryer.",
   "error.reason.WEAVER_LINK_ANSWER_INVALID":
     "Weaver skickade ett svar som Scryer inte kan använda.",
-  "error.reason.WEAVER_LINK_ENDED":
-    "Weaver avslutade den här anslutningen.",
+  "error.reason.WEAVER_LINK_ENDED": "Weaver avslutade den här anslutningen.",
   "error.reason.WEAVER_LINK_CLIENT_REJECTED":
     "Weaver känner inte längre igen Scryer.",
   "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
@@ -17688,9 +17683,11 @@ const sv: LocaleDictionary = {
     "OCR-körningens längd måste vara 1–24 timmar.",
   "pairing.title": "Andra enheter",
   "pairing.addDevice": "Lägg till en enhet",
-  "pairing.instructions": "Skanna koden, eller öppna den här adressen och ange koden nedan.",
+  "pairing.instructions":
+    "Skanna koden, eller öppna den här adressen och ange koden nedan.",
   "pairing.newCodeIn": "Ny kod om {{time}}",
-  "pairing.paused": "Parkopplingen är pausad efter för många felaktiga koder. En ny kod visas om {{time}}.",
+  "pairing.paused":
+    "Parkopplingen är pausad efter för många felaktiga koder. En ny kod visas om {{time}}.",
   "pairing.networkOff": "Scryer lyssnar bara på den här enheten.",
   "pairing.noDevices": "Inga andra enheter är parkopplade.",
   "pairing.deviceLabel": "{{browser}} på {{platform}}",
@@ -17699,17 +17696,21 @@ const sv: LocaleDictionary = {
   "pairing.qrLabel": "QR-kod för parkoppling",
   "pairing.failed": "Något gick fel.",
   "pairing.enterTitle": "Parkoppla den här enheten",
-  "pairing.enterDescription": "Ange koden som visas på enheten som kör Scryer, under Inställningar, Säkerhet.",
+  "pairing.enterDescription":
+    "Ange koden som visas på enheten som kör Scryer, under Inställningar, Säkerhet.",
   "pairing.codeLabel": "Parkopplingskod",
   "pairing.pair": "Parkoppla",
   "pairing.pairing": "Parkopplar…",
   "error.reason.DEVICE_PAIRING_NOT_OFFERED": "Ingen parkopplingskod erbjuds.",
   "error.reason.DEVICE_PAIRING_CODE_WRONG": "Det är inte koden på skärmen.",
   "error.reason.DEVICE_PAIRING_PAUSED": "För många felaktiga koder.",
-  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "För många enheter är parkopplade.",
+  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT":
+    "För många enheter är parkopplade.",
   "error.reason.DEVICE_PAIRING_REMOVED": "Den här enheten togs bort.",
-  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY": "Bara enheten som kör Scryer kan lägga till eller ta bort enheter.",
-  "error.reason.DEVICE_PAIRING_SESSION_FIXED": "En parkopplad enhet kan inte starta en annan session.",
+  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY":
+    "Bara enheten som kör Scryer kan lägga till eller ta bort enheter.",
+  "error.reason.DEVICE_PAIRING_SESSION_FIXED":
+    "En parkopplad enhet kan inte starta en annan session.",
   "tvSetup.keyOk": "OK",
   "tvSetup.keyBack": "BAKÅT",
   "tvSetup.hintChoose": "Välj",
@@ -17731,14 +17732,18 @@ const sv: LocaleDictionary = {
   "tvSetup.phoneTitle": "Slutför på en telefon eller dator",
   "tvSetup.phoneStep1": "Anslut till samma nätverk som den här tv:n",
   "tvSetup.phoneStep2": "Skanna koden",
-  "tvSetup.phoneStep2Note": "Eller öppna adressen i en webbläsare och skriv koden.",
+  "tvSetup.phoneStep2Note":
+    "Eller öppna adressen i en webbläsare och skriv koden.",
   "tvSetup.phoneStep3": "Fortsätt där",
-  "tvSetup.phoneStep3Note": "Telefonen förblir inloggad. Ta bort den när som helst i Inställningar.",
+  "tvSetup.phoneStep3Note":
+    "Telefonen förblir inloggad. Ta bort den när som helst i Inställningar.",
   "tvSetup.phoneHere": "Ställ in här i stället",
   "tvSetup.pairOrOpen": "eller öppna den här adressen och skriv koden",
-  "tvSetup.pairNetworkOff": "Scryer svarar bara den här tv:n just nu. En telefon eller dator kan ansluta när Scryer också svarar på ditt hemnätverk.",
+  "tvSetup.pairNetworkOff":
+    "Scryer svarar bara den här tv:n just nu. En telefon eller dator kan ansluta när Scryer också svarar på ditt hemnätverk.",
   "tvSetup.pairAllow": "Tillåt andra enheter",
-  "tvSetup.pairAllowNote": "Scryer startar om, vilket tar några sekunder. En enhet behöver fortfarande koden på den här skärmen för att komma in.",
+  "tvSetup.pairAllowNote":
+    "Scryer startar om, vilket tar några sekunder. En enhet behöver fortfarande koden på den här skärmen för att komma in.",
   "tvSetup.collectTitle": "Vad samlar du på?",
   "tvSetup.storageTitle": "Var ska ditt bibliotek ligga?",
   "tvSetup.storageOwn": "Scryers egen mapp",
@@ -17749,12 +17754,14 @@ const sv: LocaleDictionary = {
   "tvSetup.storageNone": "Ingen lagring hittades.",
   "tvSetup.storagePlanTitle": "Ett nytt bibliotek på {{name}}",
   "tvSetup.storageFits": "Filmer som får plats i 1080p: cirka {{count}}",
-  "tvSetup.storageShared": "En medieserver på den här tv:n kan läsa nya filer direkt.",
+  "tvSetup.storageShared":
+    "En medieserver på den här tv:n kan läsa nya filer direkt.",
   "tvSetup.storageOwnPrivate": "Andra appar kan inte läsa den här mappen.",
   "tvSetup.storageUse": "Använd den här disken",
   "tvSetup.chooseFolders": "Välj mappar",
   "tvSetup.foldersTitle": "Välj mapparna",
-  "tvSetup.foldersBody": "För ett bibliotek du redan har. Scryer läser det som finns och lägger nytt bredvid.",
+  "tvSetup.foldersBody":
+    "För ett bibliotek du redan har. Scryer läser det som finns och lägger nytt bredvid.",
   "tvSetup.foldersChoose": "Välj en mapp",
   "tvSetup.foldersChoosing": "Väljer",
   "tvSetup.foldersChosen": "Vald",
@@ -17766,35 +17773,42 @@ const sv: LocaleDictionary = {
   "tvSetup.foldersTooMany": "Visar de första {{count}} mapparna.",
   "tvSetup.foldersAllChosen": "Alla mappar är valda.",
   "tvSetup.qualityTitle": "Hur bra ska det se ut?",
-  "tvSetup.qualityBody": "Bilden Scryer siktar på. Den tar den bästa utgåvan upp till den här nivån och uppgraderar när en bättre dyker upp.",
+  "tvSetup.qualityBody":
+    "Bilden Scryer siktar på. Den tar den bästa utgåvan upp till den här nivån och uppgraderar när en bättre dyker upp.",
   "tvSetup.qualityFilmSize": "En film tar ungefär",
   "tvSetup.qualityFits": "Filmer som får plats, cirka",
-  "tvSetup.qualityCounted": "Räknat på de {{available}} som är lediga på {{name}}. Filmer, Serier och Anime kan skilja sig åt senare, i Inställningar.",
-  "tvSetup.qualityLater": "Filmer, Serier och Anime kan skilja sig åt senare, i Inställningar.",
+  "tvSetup.qualityCounted":
+    "Räknat på de {{available}} som är lediga på {{name}}. Filmer, Serier och Anime kan skilja sig åt senare, i Inställningar.",
+  "tvSetup.qualityLater":
+    "Filmer, Serier och Anime kan skilja sig åt senare, i Inställningar.",
   "tvSetup.scryerDoes": "Hittar och sorterar",
   "tvSetup.weaverDoes": "Laddar ner",
   "tvSetup.weaverLooking": "Letar efter Weaver på den här tv:n…",
   "tvSetup.weaverHere": "Weaver finns på den här tv:n",
-  "tvSetup.weaverHereBody": "Scryer ber Weaver om åtkomst. Du säger ja en gång, på Weavers egen skärm, och behöver inte skriva något.",
+  "tvSetup.weaverHereBody":
+    "Scryer ber Weaver om åtkomst. Du säger ja en gång, på Weavers egen skärm, och behöver inte skriva något.",
   "tvSetup.weaverConnect": "Anslut Weaver",
   "tvSetup.weaverConnected": "Weaver är anslutet",
   "tvSetup.weaverMay": "Scryer får",
   "tvSetup.weaverRuns": "Weaver körs",
   "tvSetup.weaverOnThisTv": "På den här tv:n",
   "tvSetup.otherDownloader": "Använd en annan nedladdare",
-  "tvSetup.otherDownloaderNote": "SABnzbd, NZBGet, qBittorrent och andra på ditt nätverk",
+  "tvSetup.otherDownloaderNote":
+    "SABnzbd, NZBGet, qBittorrent och andra på ditt nätverk",
   "tvSetup.downloaderTitle": "Vad ska ladda ner åt Scryer?",
   "tvSetup.weaverNotInstalled": "Weaver finns inte på den här tv:n än.",
   "tvSetup.weaverNotStarted": "Weaver finns på den här tv:n men körs inte.",
   "tvSetup.weaverNotAnswering": "Weaver svarar inte.",
-  "tvSetup.weaverNotRecognised": "Weaver på den här tv:n tar inte emot förfrågningar från den här kopian av Scryer.",
+  "tvSetup.weaverNotRecognised":
+    "Weaver på den här tv:n tar inte emot förfrågningar från den här kopian av Scryer.",
   "tvSetup.weaverNoAddress": "Weaver sa inte var det körs.",
   "tvSetup.lookAgain": "Titta igen",
   "tvSetup.lookAgainNote": "Weaver är installerat och körs nu",
   "tvSetup.skipDownloaderNote": "Scryer kan söka, men inget laddas ner än",
   "tvSetup.weaverWhat": "Usenet och torrenter, på den här tv:n",
   "tvSetup.indexerTitle": "Ett steg kräver tangentbord",
-  "tvSetup.indexerBody": "En indexerare är där Scryer söker. Att lägga till en kräver en adress och en lång nyckel, så gör det från en telefon eller dator.",
+  "tvSetup.indexerBody":
+    "En indexerare är där Scryer söker. Att lägga till en kräver en adress och en lång nyckel, så gör det från en telefon eller dator.",
   "tvSetup.indexerWaiting": "Väntar på en indexerare",
   "tvSetup.indexerSaved": "En indexerare är sparad",
   "tvSetup.indexerPaired": "En telefon eller dator är parkopplad",
@@ -17828,13 +17842,15 @@ const sv: LocaleDictionary = {
   "tvApp.onDisk": "På disk: {{size}}",
   "tvApp.noFile": "Ingen fil ännu",
   "tvApp.noFileWatching": "Scryer håller utkik efter en utgåva.",
-  "tvApp.noFileNotWatching": "Den här titeln är inte bevakad, så Scryer letar inte efter den.",
+  "tvApp.noFileNotWatching":
+    "Den här titeln är inte bevakad, så Scryer letar inte efter den.",
   "tvApp.factHdr": "HDR",
   "tvApp.specials": "Specialavsnitt",
   "tvApp.episodesHave": "Avsnitt: {{have}} av {{expected}}",
   "tvApp.activityEmpty": "Inget laddas ned",
   "tvApp.timeLeft": "{{time}} kvar",
-  "tvApp.searchPrompt": "Hitta en titel i ditt bibliotek, eller en ny att lägga till",
+  "tvApp.searchPrompt":
+    "Hitta en titel i ditt bibliotek, eller en ny att lägga till",
   "tvApp.searchNew": "Inte i ditt bibliotek än",
   "tvApp.addOptions": "Alternativ",
   "tvApp.addTo": "Lägg till i {{library}}",
@@ -17845,7 +17861,8 @@ const sv: LocaleDictionary = {
   "tvApp.storageEmpty": "Inga biblioteksmappar ännu.",
   "tvApp.seasonEmpty": "Inga avsnitt i den här säsongen ännu",
   "tvApp.searchNewFailed": "Det gick inte att söka efter nya titlar",
-  "tvApp.emptyHomeSearchNote": "Sök efter en film eller serie för att lägga till den.",
+  "tvApp.emptyHomeSearchNote":
+    "Sök efter en film eller serie för att lägga till den.",
   "label.scrollDownIn": "{{label}}: rulla nedåt",
   "title.metadataInactive": "Metadata inaktiva",
   "title.table.ratingScryer": "Scryer-betyg",
@@ -18646,7 +18663,8 @@ const sv: LocaleDictionary = {
   "optical.suggestions.undone":
     "Ångrat: de föreslagna kopplingarna är borttagna.",
   "networkShares.title": "Nätverksresurser",
-  "networkShares.help": "Scryer ansluter själv till en delad resurs på en NAS eller en annan dator.",
+  "networkShares.help":
+    "Scryer ansluter själv till en delad resurs på en NAS eller en annan dator.",
   "networkShares.empty": "Inga nätverksresurser ännu.",
   "networkShares.share": "Delad resurs",
   "networkShares.passwordKeep": "Lämna tomt för att behålla nuvarande lösenord",
@@ -18660,32 +18678,53 @@ const sv: LocaleDictionary = {
   "networkShares.protectionSigned": "Signerad anslutning, inte krypterad",
   "networkShares.protectionUnprotected": "Oskyddad anslutning",
   "networkShares.failed": "Begäran om nätverksresursen misslyckades.",
-  "networkShares.noSharesFound": "Servern erbjuder inga delade resurser för det här kontot.",
-  "error.reason.NETWORK_SHARE_HOST_INVALID": "Servern måste vara ett värdnamn eller en IP-adress.",
-  "error.reason.NETWORK_SHARE_NAME_INVALID": "Ange ett namn på en delad resurs, utan snedstreck.",
-  "error.reason.NETWORK_SHARE_PORT_INVALID": "Porten måste vara från 1 till 65535.",
-  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "Användarnamnet, lösenordet eller domänen är för långt.",
-  "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Den här delade resursen är redan tillagd.",
-  "error.reason.NETWORK_SHARE_LIMIT": "Det går inte att lägga till fler nätverksresurser.",
-  "error.reason.NETWORK_SHARE_NOT_FOUND": "Den här nätverksresursen finns inte längre.",
-  "error.reason.NETWORK_SHARE_IN_USE": "En biblioteksmapp eller papperskorgen ligger på den här delade resursen.",
+  "networkShares.noSharesFound":
+    "Servern erbjuder inga delade resurser för det här kontot.",
+  "error.reason.NETWORK_SHARE_HOST_INVALID":
+    "Servern måste vara ett värdnamn eller en IP-adress.",
+  "error.reason.NETWORK_SHARE_NAME_INVALID":
+    "Ange ett namn på en delad resurs, utan snedstreck.",
+  "error.reason.NETWORK_SHARE_PORT_INVALID":
+    "Porten måste vara från 1 till 65535.",
+  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID":
+    "Användarnamnet, lösenordet eller domänen är för långt.",
+  "error.reason.NETWORK_SHARE_ALREADY_ADDED":
+    "Den här delade resursen är redan tillagd.",
+  "error.reason.NETWORK_SHARE_LIMIT":
+    "Det går inte att lägga till fler nätverksresurser.",
+  "error.reason.NETWORK_SHARE_NOT_FOUND":
+    "Den här nätverksresursen finns inte längre.",
+  "error.reason.NETWORK_SHARE_IN_USE":
+    "En biblioteksmapp eller papperskorgen ligger på den här delade resursen.",
   "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "Serverns namn hittades inte.",
   "error.reason.NETWORK_SHARE_UNREACHABLE": "Servern kan inte nås.",
-  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Servern nekade anslutningen.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED":
+    "Servern nekade anslutningen.",
   "error.reason.NETWORK_SHARE_TIMED_OUT": "Servern svarade inte i tid.",
-  "error.reason.NETWORK_SHARE_CONNECTION_LOST": "Anslutningen till servern bröts.",
-  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "Servern nekade användarnamnet eller lösenordet.",
-  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Servern loggade in det här kontot som gäst.",
-  "error.reason.NETWORK_SHARE_SESSION_REFUSED": "Servern nekade att öppna en session för det här kontot.",
-  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "Servern kan inte kryptera anslutningen.",
-  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED": "Servern kräver kryptering, vilket kräver användarnamn och lösenord.",
-  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "Servern har ingen delad resurs med det namnet.",
-  "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Det här kontot får inte öppna den delade resursen.",
-  "error.reason.NETWORK_SHARE_BAD_ANSWER": "Serverns svar kunde inte läsas eller litas på.",
-  "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Den här versionen av Scryer kan inte ansluta till nätverksresurser.",
+  "error.reason.NETWORK_SHARE_CONNECTION_LOST":
+    "Anslutningen till servern bröts.",
+  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED":
+    "Servern nekade användarnamnet eller lösenordet.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY":
+    "Servern loggade in det här kontot som gäst.",
+  "error.reason.NETWORK_SHARE_SESSION_REFUSED":
+    "Servern nekade att öppna en session för det här kontot.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE":
+    "Servern kan inte kryptera anslutningen.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED":
+    "Servern kräver kryptering, vilket kräver användarnamn och lösenord.",
+  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND":
+    "Servern har ingen delad resurs med det namnet.",
+  "error.reason.NETWORK_SHARE_ACCESS_DENIED":
+    "Det här kontot får inte öppna den delade resursen.",
+  "error.reason.NETWORK_SHARE_BAD_ANSWER":
+    "Serverns svar kunde inte läsas eller litas på.",
+  "error.reason.NETWORK_SHARE_NOT_BUILT_IN":
+    "Den här versionen av Scryer kan inte ansluta till nätverksresurser.",
   "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
     "Skivavbilder och mediediagnostik kan inte läsas från en nätverksresurs.",
-  "error.reason.NETWORK_SHARE_FAILED": "Den delade resursen kunde inte användas.",
+  "error.reason.NETWORK_SHARE_FAILED":
+    "Den delade resursen kunde inte användas.",
   "networkShares.stepServer": "Server",
   "networkShares.stepAccount": "Konto",
   "networkShares.chooseServer": "Välj en server",
@@ -18694,7 +18733,8 @@ const sv: LocaleDictionary = {
   "networkShares.searchFailed": "Nätverket kunde inte genomsökas.",
   "networkShares.noServersFound": "Inga filservrar svarade.",
   "networkShares.unnamedServer": "Namnlös server",
-  "networkShares.foundNote": "De här servrarna svarade i ditt nätverk. Scryer ansluter bara till den du väljer.",
+  "networkShares.foundNote":
+    "De här servrarna svarade i ditt nätverk. Scryer ansluter bara till den du väljer.",
   "networkShares.typeAddress": "Skriv ett servernamn eller en adress",
   "networkShares.connect": "Anslut",
   "networkShares.connecting": "Ansluter…",

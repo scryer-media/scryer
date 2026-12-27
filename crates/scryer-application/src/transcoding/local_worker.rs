@@ -376,7 +376,7 @@ impl LocalWorkerRestartRefusal {
             .unwrap_or(Self::Failed)
     }
 
-    fn error(self) -> crate::AppError {
+    pub(crate) fn error(self) -> crate::AppError {
         let message = match self {
             Self::TranscodingDisabled => {
                 return crate::transcoding::availability::transcoding_disabled_refusal();
@@ -671,7 +671,7 @@ impl AppUseCase {
         self.require_transcode_worker_admin(actor).await?;
         self.ensure_transcoding_allowed()?;
         let Some(wanted) = self.local_worker_wanted().await? else {
-            return Err(self.local_worker_not_wanted_refusal().error());
+            return Err(self.local_worker_not_wanted_refusal().await?.error());
         };
         let _ = self.replace_local_worker(Some(wanted), true);
         self.transcode_local_worker(actor).await
@@ -694,16 +694,52 @@ impl AppUseCase {
     }
 
     /// Why [`Self::local_worker_wanted`] found none.
-    fn local_worker_not_wanted_refusal(&self) -> LocalWorkerRestartRefusal {
-        if self.managed_worker().is_none() {
+    /// The switch comes first: turned off, the software is not installed
+    /// either.
+    async fn local_worker_not_wanted_refusal(&self) -> crate::AppResult<LocalWorkerRestartRefusal> {
+        Ok(if !self.local_ffmpeg_enabled().await? {
+            LocalWorkerRestartRefusal::SwitchedOff
+        } else if self.managed_worker().is_none() {
             LocalWorkerRestartRefusal::WorkerNotInstalled
         } else if self.managed_ffmpeg().is_none() {
             LocalWorkerRestartRefusal::FfmpegNotInstalled
         } else if self.transcode_scratch().is_none() {
             LocalWorkerRestartRefusal::NoScratch
         } else {
-            LocalWorkerRestartRefusal::SwitchedOff
+            // What was missing came in place since it was looked for.
+            LocalWorkerRestartRefusal::Failed
+        })
+    }
+
+    /// Stop the local worker and wait until it, and every change asked for
+    /// before, has ended, so nothing it ran is still in use; `false` when it
+    /// did not in time. For removing its software: the caller has already
+    /// made it unwanted.
+    pub(crate) async fn end_local_worker(&self) -> bool {
+        let _ = self.sync_local_worker(None);
+        let supervisor = self.transcode_queue().local.worker.clone();
+        let ended_rx = {
+            // Held so no other change takes the task in between.
+            let _kept = supervisor.lock();
+            let Some(previous) = supervisor.take_task() else {
+                return true;
+            };
+            let (ended, ended_rx) = tokio::sync::oneshot::channel();
+            // The next change waits for this task, and so for the stop.
+            supervisor.set_task(tokio::spawn(async move {
+                let _ = previous.await;
+                let _ = ended.send(());
+            }));
+            ended_rx
+        };
+        let in_time = matches!(
+            tokio::time::timeout(STOP_GRACE + Duration::from_secs(5), ended_rx).await,
+            Ok(Ok(()))
+        );
+        if !in_time {
+            warn!("the local transcode worker did not stop in time");
         }
+        in_time
     }
 
     /// Stop the local worker and wait for it to end. For Scryer's own

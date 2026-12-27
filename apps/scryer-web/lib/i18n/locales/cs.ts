@@ -15971,9 +15971,24 @@ const cs: LocaleDictionary = {
     "Scryer ho zastavil: na spojení včas neodpověděl.",
   "transcoding.localWorker.exit.startFailed":
     "Nepodařilo se ho spustit. Podrobnosti jsou v protokolu Scryeru.",
-  "transcoding.managedFfmpeg.title": "ffmpeg Scryeru",
-  "transcoding.managedFfmpeg.help":
-    "Scryer si může stáhnout vlastní build ffmpeg a spouštět překódování na tomto počítači. Instalují se jen podepsaná vydání ffmpeg od Scryeru a každé se před použitím ověří.",
+  "transcoding.local.enabledHelp":
+    "Spouští úlohy překódování na tomto počítači. Zapnutím se nainstaluje transkódovací worker a ffmpeg od Scryeru a každé vydání se před použitím ověří. Vypnutím se odeberou.",
+  "transcoding.local.enableTitle": "Překódovat na tomto počítači?",
+  "transcoding.local.enableDescription":
+    "Aby mohl Scryer překódovat na tomto počítači, musí nainstalovat další software: svůj transkódovací worker a ffmpeg.",
+  "transcoding.local.enableConfirm": "Nainstalovat a zapnout",
+  "transcoding.local.disableTitle": "Ukončit překódování na tomto počítači?",
+  "transcoding.local.disableDescription":
+    "Vypnutím překódování na tomto počítači se odebere nainstalovaný software.",
+  "transcoding.local.disableConfirm": "Vypnout a odebrat",
+  "transcoding.local.autoUpdateOffTitle": "Vypnout automatické aktualizace?",
+  "transcoding.local.autoUpdateOffDescription":
+    "Po vypnutí aktualizací nebude Scryer moci tento software aktualizovat a opravovat jeho zranitelnosti.",
+  "transcoding.local.autoUpdateOffConfirm": "Vypnout aktualizace",
+  "transcoding.local.autoUpdateHelp":
+    "Instalovat novější vydání transkódovacího workeru a ffmpeg, jakmile vyjdou. Nainstalovaná vydání se používají, dokud se nová neověří.",
+  "transcoding.local.removing": "Odebírá se nainstalovaný software…",
+  "transcoding.local.installNow": "Nainstalovat nyní",
   "transcoding.managedFfmpeg.unavailable":
     "Pro tuto platformu žádný build ffmpeg Scryeru neexistuje.",
   "transcoding.managedFfmpeg.notInstalled": "Nenainstalováno.",
@@ -15983,14 +15998,8 @@ const cs: LocaleDictionary = {
   "transcoding.managedFfmpeg.upToDate": "Aktuální.",
   "transcoding.managedFfmpeg.lastChecked": "Naposledy zkontrolováno: {{time}}.",
   "transcoding.managedFfmpeg.check": "Zkontrolovat aktualizace",
-  "transcoding.managedFfmpeg.install": "Nainstalovat ffmpeg {{version}}",
-  "transcoding.managedFfmpeg.update": "Upgradovat na {{version}}",
   "transcoding.managedFfmpeg.outdated":
     "Scryerův ffmpeg {{installed}} je příliš starý na čtení disků, zobrazování jejich nabídek a vytváření náhledů. Ostatní transkódování dál provádí. Pro práci s disky upgradujte na {{required}}.",
-  "transcoding.managedFfmpeg.installStarted":
-    "ffmpeg Scryeru se instaluje na pozadí.",
-  "transcoding.managedFfmpeg.updateStarted":
-    "ffmpeg Scryeru se aktualizuje na pozadí.",
   "transcoding.managedFfmpeg.phase.verifying": "Ověřuje se vydání {{version}}…",
   "transcoding.managedFfmpeg.phase.downloading":
     "Stahuje se {{version}}: {{downloaded}} z {{total}}",
@@ -15998,13 +16007,7 @@ const cs: LocaleDictionary = {
   "transcoding.managedFfmpeg.lastFailure":
     "Poslední pokus selhal ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Aktualizovat automaticky",
-  "transcoding.managedFfmpeg.autoUpdateHelp":
-    "Instalovat novější vydání ffmpeg Scryeru, jakmile vyjdou. Nainstalovaný build se používá, dokud se nový neověří.",
   "transcoding.managedFfmpeg.enabled": "Překódovat na tomto počítači",
-  "transcoding.managedFfmpeg.enabledHelp":
-    "Ffmpeg Scryeru bude přebírat úlohy překódování na tomto počítači. Ve výchozím stavu vypnuto.",
-  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
-    "Ffmpeg Scryeru bude přebírat úlohy překódování na tomto počítači, jakmile bude nainstalován. Instalace tuto volbu nezapne.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Tento počítač je malý hostitel, a proto překódovává jen na vzdálených workerech a SSH hostitelích.",
   "transcoding.refusal.managedFfmpegNotInstalled":
@@ -16035,7 +16038,6 @@ const cs: LocaleDictionary = {
     "Tento build Scryeru neumí ověřit vydání ffmpeg, a proto žádné neinstaluje.",
   "transcoding.managedFfmpeg.binaryMissing":
     "Binární soubor tohoto vydání chybí. Nainstalujte ho znovu, aby šlo ffmpeg Scryeru znovu používat.",
-  "transcoding.managedFfmpeg.reinstall": "Znovu nainstalovat {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "Toto sestavení ffmpeg Scryeru vyžaduje glibc {{required}} nebo novější, ale tento počítač má glibc {{host}}, takže nebylo nic nainstalováno.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
@@ -16048,18 +16050,11 @@ const cs: LocaleDictionary = {
     "ffmpeg Scryeru {{version}} byl stažen, ale hlásí starší verzi, než Scryer potřebuje, proto nebyl použit. Dál se používá {{kept}}.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "ffmpeg Scryeru se nepodařilo nainstalovat. Podrobnosti jsou v protokolu serveru.",
+  "transcoding.refusal.managedFfmpegRemoveFailed":
+    "ffmpeg Scryeru se nepodařilo odebrat. Scryer to brzy zkusí znovu.",
   "transcoding.managedWorker.heading": "Transkódovací worker",
-  "transcoding.managedWorker.install": "Nainstalovat worker {{version}}",
-  "transcoding.managedWorker.installStarted":
-    "Transkódovací worker se instaluje na pozadí.",
-  "transcoding.managedWorker.updateStarted":
-    "Transkódovací worker se aktualizuje na pozadí.",
-  "transcoding.managedWorker.autoUpdateHelp":
-    "Instalovat novější verze transkódovacího workeru, jakmile vyjdou. Nainstalovaný worker zůstává v provozu, dokud není nový ověřen.",
   "transcoding.managedWorker.binaryMissing":
     "Worker této verze chybí. Nainstalujte ho znovu, aby se na tomto počítači dalo znovu transkódovat.",
-  "transcoding.managedWorker.waiting":
-    "Transkódovací úlohy pro tento počítač čekají, dokud nebude worker nainstalován.",
   "transcoding.managedWorker.unavailable":
     "Pro tuto platformu se transkódovací worker nesestavuje.",
   "transcoding.managedWorker.outdated":
@@ -16096,6 +16091,8 @@ const cs: LocaleDictionary = {
     "Toto sestavení transkódovacího workeru vyžaduje glibc {{required}} nebo novější a tento počítač má glibc {{host}}, takže nic nebylo nainstalováno.",
   "transcoding.refusal.managedWorkerInstallFailed":
     "Transkódovací worker se nepodařilo nainstalovat. Podrobnosti jsou v protokolu serveru.",
+  "transcoding.refusal.managedWorkerRemoveFailed":
+    "Transkódovací worker se nepodařilo odebrat. Scryer to brzy zkusí znovu.",
   "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
     "Transkódovací worker {{version}} byl stažen, ale nespustil se, takže nebyl nainstalován.",
   "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
@@ -16185,9 +16182,8 @@ const cs: LocaleDictionary = {
   "transcoding.expert.commandLine": "Příkazový řádek",
   "transcoding.expert.test": "Otestovat",
   "transcoding.expert.testMachine": "Otestovat na",
-  "transcoding.expert.scryerFfmpeg": "ffmpeg Scryeru",
   "transcoding.expert.noTestMachine":
-    "Není na čem testovat. Zapněte ffmpeg Scryeru, přidejte SSH hostitele nebo připojte worker.",
+    "Není na čem testovat. Zapněte překódování na tomto počítači, přidejte SSH hostitele nebo připojte worker.",
   "transcoding.expert.testPassed":
     "Úspěch na {{machine}}: snímků {{frames}}, za {{seconds}} s",
   "transcoding.expert.testFailed": "Selhalo na {{machine}}",
@@ -17293,8 +17289,7 @@ const cs: LocaleDictionary = {
     "Pro připojení otevřete Scryer na jeho veřejné URL nebo veřejnou URL v nastavení opravte.",
   "error.reason.WEAVER_LINK_FLOW_EXPIRED":
     "Připojení vypršelo nebo bylo zahájeno v jiném prohlížeči.",
-  "error.reason.WEAVER_LINK_BUSY":
-    "Na odpověď čeká příliš mnoho připojení.",
+  "error.reason.WEAVER_LINK_BUSY": "Na odpověď čeká příliš mnoho připojení.",
   "error.reason.WEAVER_LINK_DENIED": "Přístup byl ve Weaveru odmítnut.",
   "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
     "Weaver požadavek na připojení odmítl.",
@@ -17304,10 +17299,8 @@ const cs: LocaleDictionary = {
     "Weaver odmítl Scryer zaregistrovat.",
   "error.reason.WEAVER_LINK_ANSWER_INVALID":
     "Weaver poslal odpověď, kterou Scryer nemůže použít.",
-  "error.reason.WEAVER_LINK_ENDED":
-    "Weaver toto připojení ukončil.",
-  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
-    "Weaver už Scryer nezná.",
+  "error.reason.WEAVER_LINK_ENDED": "Weaver toto připojení ukončil.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED": "Weaver už Scryer nezná.",
   "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
     "Adresa nyní vede na jiný Weaver než ten, který byl připojen.",
   "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
@@ -17438,9 +17431,11 @@ const cs: LocaleDictionary = {
     "Délka běhu OCR musí být od 1 do 24 hodin.",
   "pairing.title": "Další zařízení",
   "pairing.addDevice": "Přidat zařízení",
-  "pairing.instructions": "Naskenujte kód, nebo otevřete tuto adresu a zadejte kód níže.",
+  "pairing.instructions":
+    "Naskenujte kód, nebo otevřete tuto adresu a zadejte kód níže.",
   "pairing.newCodeIn": "Nový kód za {{time}}",
-  "pairing.paused": "Párování je pozastaveno po příliš mnoha chybných kódech. Nový kód se zobrazí za {{time}}.",
+  "pairing.paused":
+    "Párování je pozastaveno po příliš mnoha chybných kódech. Nový kód se zobrazí za {{time}}.",
   "pairing.networkOff": "Scryer naslouchá jen tomuto zařízení.",
   "pairing.noDevices": "Žádná další zařízení nejsou spárována.",
   "pairing.deviceLabel": "{{browser}} v systému {{platform}}",
@@ -17449,17 +17444,22 @@ const cs: LocaleDictionary = {
   "pairing.qrLabel": "QR kód pro párování",
   "pairing.failed": "Něco se pokazilo.",
   "pairing.enterTitle": "Spárovat toto zařízení",
-  "pairing.enterDescription": "Zadejte kód zobrazený na zařízení, na kterém běží Scryer, v Nastavení, Zabezpečení.",
+  "pairing.enterDescription":
+    "Zadejte kód zobrazený na zařízení, na kterém běží Scryer, v Nastavení, Zabezpečení.",
   "pairing.codeLabel": "Párovací kód",
   "pairing.pair": "Spárovat",
   "pairing.pairing": "Párování…",
-  "error.reason.DEVICE_PAIRING_NOT_OFFERED": "Žádný párovací kód není k dispozici.",
+  "error.reason.DEVICE_PAIRING_NOT_OFFERED":
+    "Žádný párovací kód není k dispozici.",
   "error.reason.DEVICE_PAIRING_CODE_WRONG": "To není kód na obrazovce.",
   "error.reason.DEVICE_PAIRING_PAUSED": "Příliš mnoho chybných kódů.",
-  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "Je spárováno příliš mnoho zařízení.",
+  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT":
+    "Je spárováno příliš mnoho zařízení.",
   "error.reason.DEVICE_PAIRING_REMOVED": "Toto zařízení bylo odebráno.",
-  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY": "Přidávat a odebírat zařízení lze jen na zařízení, na kterém běží Scryer.",
-  "error.reason.DEVICE_PAIRING_SESSION_FIXED": "Spárované zařízení nemůže zahájit další relaci.",
+  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY":
+    "Přidávat a odebírat zařízení lze jen na zařízení, na kterém běží Scryer.",
+  "error.reason.DEVICE_PAIRING_SESSION_FIXED":
+    "Spárované zařízení nemůže zahájit další relaci.",
   "tvSetup.keyOk": "OK",
   "tvSetup.keyBack": "ZPĚT",
   "tvSetup.hintChoose": "Vybrat",
@@ -17483,12 +17483,15 @@ const cs: LocaleDictionary = {
   "tvSetup.phoneStep2": "Naskenujte kód",
   "tvSetup.phoneStep2Note": "Nebo otevřete adresu v prohlížeči a zadejte kód.",
   "tvSetup.phoneStep3": "Pokračujte tam",
-  "tvSetup.phoneStep3Note": "Telefon zůstane přihlášený. Kdykoli ho odeberete v Nastavení.",
+  "tvSetup.phoneStep3Note":
+    "Telefon zůstane přihlášený. Kdykoli ho odeberete v Nastavení.",
   "tvSetup.phoneHere": "Nastavit přece jen tady",
   "tvSetup.pairOrOpen": "nebo otevřete tuto adresu a zadejte kód",
-  "tvSetup.pairNetworkOff": "Scryer zatím odpovídá jen této televizi. Telefon nebo notebook se připojí, až bude odpovídat i vaší domácí síti.",
+  "tvSetup.pairNetworkOff":
+    "Scryer zatím odpovídá jen této televizi. Telefon nebo notebook se připojí, až bude odpovídat i vaší domácí síti.",
   "tvSetup.pairAllow": "Povolit další zařízení",
-  "tvSetup.pairAllowNote": "Scryer se restartuje, což trvá pár sekund. Zařízení i tak potřebuje kód z této obrazovky, aby se dostalo dovnitř.",
+  "tvSetup.pairAllowNote":
+    "Scryer se restartuje, což trvá pár sekund. Zařízení i tak potřebuje kód z této obrazovky, aby se dostalo dovnitř.",
   "tvSetup.collectTitle": "Co sbíráte?",
   "tvSetup.storageTitle": "Kde má být vaše knihovna?",
   "tvSetup.storageOwn": "Vlastní složka Scryeru",
@@ -17499,16 +17502,19 @@ const cs: LocaleDictionary = {
   "tvSetup.storageNone": "Nenašlo se žádné úložiště.",
   "tvSetup.storagePlanTitle": "Nová knihovna na: {{name}}",
   "tvSetup.storageFits": "Filmy, které se vejdou v 1080p: asi {{count}}",
-  "tvSetup.storageShared": "Mediální server na této televizi přečte nové soubory hned.",
+  "tvSetup.storageShared":
+    "Mediální server na této televizi přečte nové soubory hned.",
   "tvSetup.storageOwnPrivate": "Jiné aplikace tuto složku číst nemohou.",
   "tvSetup.storageUse": "Použít tento disk",
   "tvSetup.chooseFolders": "Vybrat složky",
   "tvSetup.foldersTitle": "Vyberte složky",
-  "tvSetup.foldersBody": "Pro knihovnu, kterou už máte. Scryer přečte, co v ní je, a nové věci ukládá vedle.",
+  "tvSetup.foldersBody":
+    "Pro knihovnu, kterou už máte. Scryer přečte, co v ní je, a nové věci ukládá vedle.",
   "tvSetup.foldersChoose": "Vyberte složku",
   "tvSetup.foldersChoosing": "Vybírá se",
   "tvSetup.foldersChosen": "Vybráno",
-  "tvSetup.foldersLeft": "Chcete-li pokračovat, vyberte složku pro každou položku.",
+  "tvSetup.foldersLeft":
+    "Chcete-li pokračovat, vyberte složku pro každou položku.",
   "tvSetup.foldersFor": "Složka pro: {{name}}",
   "tvSetup.foldersUp": "O složku výš",
   "tvSetup.foldersUse": "Použít: {{name}}",
@@ -17516,35 +17522,42 @@ const cs: LocaleDictionary = {
   "tvSetup.foldersTooMany": "Zobrazeno prvních {{count}} složek.",
   "tvSetup.foldersAllChosen": "Všechny složky jsou vybrané.",
   "tvSetup.qualityTitle": "Jak dobře to má vypadat?",
-  "tvSetup.qualityBody": "Obraz, o který Scryer usiluje. Vezme nejlepší vydání až po tuto úroveň a vymění ho, jakmile se objeví lepší.",
+  "tvSetup.qualityBody":
+    "Obraz, o který Scryer usiluje. Vezme nejlepší vydání až po tuto úroveň a vymění ho, jakmile se objeví lepší.",
   "tvSetup.qualityFilmSize": "Film zabere asi",
   "tvSetup.qualityFits": "Vejde se filmů, asi",
-  "tvSetup.qualityCounted": "Počítáno s {{available}} volného místa na: {{name}}. Filmy, Seriály a Anime lze později nastavit zvlášť v Nastavení.",
-  "tvSetup.qualityLater": "Filmy, Seriály a Anime lze později nastavit zvlášť v Nastavení.",
+  "tvSetup.qualityCounted":
+    "Počítáno s {{available}} volného místa na: {{name}}. Filmy, Seriály a Anime lze později nastavit zvlášť v Nastavení.",
+  "tvSetup.qualityLater":
+    "Filmy, Seriály a Anime lze později nastavit zvlášť v Nastavení.",
   "tvSetup.scryerDoes": "Hledá a uklízí",
   "tvSetup.weaverDoes": "Stahuje",
   "tvSetup.weaverLooking": "Hledá se Weaver na této televizi…",
   "tvSetup.weaverHere": "Weaver je na této televizi",
-  "tvSetup.weaverHereBody": "Scryer požádá Weaver o přístup. Jednou potvrdíte na obrazovce Weaveru a nemusíte nic psát.",
+  "tvSetup.weaverHereBody":
+    "Scryer požádá Weaver o přístup. Jednou potvrdíte na obrazovce Weaveru a nemusíte nic psát.",
   "tvSetup.weaverConnect": "Připojit Weaver",
   "tvSetup.weaverConnected": "Weaver je připojen",
   "tvSetup.weaverMay": "Scryer smí",
   "tvSetup.weaverRuns": "Weaver běží",
   "tvSetup.weaverOnThisTv": "Na této televizi",
   "tvSetup.otherDownloader": "Použít jiný program pro stahování",
-  "tvSetup.otherDownloaderNote": "SABnzbd, NZBGet, qBittorrent a další ve vaší síti",
+  "tvSetup.otherDownloaderNote":
+    "SABnzbd, NZBGet, qBittorrent a další ve vaší síti",
   "tvSetup.downloaderTitle": "Co má pro Scryer stahovat?",
   "tvSetup.weaverNotInstalled": "Weaver na této televizi zatím není.",
   "tvSetup.weaverNotStarted": "Weaver na této televizi je, ale neběží.",
   "tvSetup.weaverNotAnswering": "Weaver neodpovídá.",
-  "tvSetup.weaverNotRecognised": "Weaver na této televizi nepřijímá požadavky od této kopie Scryeru.",
+  "tvSetup.weaverNotRecognised":
+    "Weaver na této televizi nepřijímá požadavky od této kopie Scryeru.",
   "tvSetup.weaverNoAddress": "Weaver neuvedl, kde běží.",
   "tvSetup.lookAgain": "Podívat se znovu",
   "tvSetup.lookAgainNote": "Weaver je teď nainstalovaný a běží",
   "tvSetup.skipDownloaderNote": "Scryer umí hledat, ale zatím se nic nestahuje",
   "tvSetup.weaverWhat": "Usenet a torrenty, na této televizi",
   "tvSetup.indexerTitle": "Jeden krok potřebuje klávesnici",
-  "tvSetup.indexerBody": "Indexer je místo, kde Scryer hledá. K jeho přidání je potřeba adresa a dlouhý klíč, proto to udělejte z telefonu nebo notebooku.",
+  "tvSetup.indexerBody":
+    "Indexer je místo, kde Scryer hledá. K jeho přidání je potřeba adresa a dlouhý klíč, proto to udělejte z telefonu nebo notebooku.",
   "tvSetup.indexerWaiting": "Čeká se na indexer",
   "tvSetup.indexerSaved": "Indexer je uložen",
   "tvSetup.indexerPaired": "Telefon nebo notebook je spárován",
@@ -17578,7 +17591,8 @@ const cs: LocaleDictionary = {
   "tvApp.onDisk": "Na disku: {{size}}",
   "tvApp.noFile": "Zatím žádný soubor",
   "tvApp.noFileWatching": "Scryer čeká na vydání.",
-  "tvApp.noFileNotWatching": "Tento titul není sledován, takže ho Scryer nehledá.",
+  "tvApp.noFileNotWatching":
+    "Tento titul není sledován, takže ho Scryer nehledá.",
   "tvApp.factHdr": "HDR",
   "tvApp.specials": "Speciály",
   "tvApp.episodesHave": "Epizody: {{have}} z {{expected}}",
@@ -18388,10 +18402,12 @@ const cs: LocaleDictionary = {
     "Navržené epizody jsou propojeny s tituly, které žádnou neměly.",
   "optical.suggestions.undone": "Vráceno: navržená propojení jsou odebrána.",
   "networkShares.title": "Síťové sdílené složky",
-  "networkShares.help": "Scryer se ke sdílené složce na NAS nebo jiném počítači připojuje sám.",
+  "networkShares.help":
+    "Scryer se ke sdílené složce na NAS nebo jiném počítači připojuje sám.",
   "networkShares.empty": "Zatím žádné síťové sdílené složky.",
   "networkShares.share": "Sdílená složka",
-  "networkShares.passwordKeep": "Ponechte prázdné pro zachování současného hesla",
+  "networkShares.passwordKeep":
+    "Ponechte prázdné pro zachování současného hesla",
   "networkShares.domain": "Doména (volitelné)",
   "networkShares.requireEncryption": "Vyžadovat šifrované připojení",
   "networkShares.add": "Přidat sdílenou složku",
@@ -18402,29 +18418,47 @@ const cs: LocaleDictionary = {
   "networkShares.protectionSigned": "Podepsané připojení, nešifrované",
   "networkShares.protectionUnprotected": "Nechráněné připojení",
   "networkShares.failed": "Požadavek na síťovou sdílenou složku selhal.",
-  "networkShares.noSharesFound": "Server tomuto účtu nenabízí žádné sdílené složky.",
-  "error.reason.NETWORK_SHARE_HOST_INVALID": "Server musí být název hostitele nebo IP adresa.",
-  "error.reason.NETWORK_SHARE_NAME_INVALID": "Zadejte jeden název sdílené složky bez lomítek.",
+  "networkShares.noSharesFound":
+    "Server tomuto účtu nenabízí žádné sdílené složky.",
+  "error.reason.NETWORK_SHARE_HOST_INVALID":
+    "Server musí být název hostitele nebo IP adresa.",
+  "error.reason.NETWORK_SHARE_NAME_INVALID":
+    "Zadejte jeden název sdílené složky bez lomítek.",
   "error.reason.NETWORK_SHARE_PORT_INVALID": "Port musí být od 1 do 65535.",
-  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "Uživatelské jméno, heslo nebo doména jsou příliš dlouhé.",
-  "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Tato sdílená složka je již přidána.",
-  "error.reason.NETWORK_SHARE_LIMIT": "Další síťové sdílené složky přidat nelze.",
-  "error.reason.NETWORK_SHARE_NOT_FOUND": "Tato síťová sdílená složka již neexistuje.",
-  "error.reason.NETWORK_SHARE_IN_USE": "Na této sdílené složce je složka knihovny nebo koš.",
+  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID":
+    "Uživatelské jméno, heslo nebo doména jsou příliš dlouhé.",
+  "error.reason.NETWORK_SHARE_ALREADY_ADDED":
+    "Tato sdílená složka je již přidána.",
+  "error.reason.NETWORK_SHARE_LIMIT":
+    "Další síťové sdílené složky přidat nelze.",
+  "error.reason.NETWORK_SHARE_NOT_FOUND":
+    "Tato síťová sdílená složka již neexistuje.",
+  "error.reason.NETWORK_SHARE_IN_USE":
+    "Na této sdílené složce je složka knihovny nebo koš.",
   "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "Název serveru nebyl nalezen.",
   "error.reason.NETWORK_SHARE_UNREACHABLE": "Server není dostupný.",
   "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Server odmítl připojení.",
   "error.reason.NETWORK_SHARE_TIMED_OUT": "Server neodpověděl včas.",
-  "error.reason.NETWORK_SHARE_CONNECTION_LOST": "Spojení se serverem bylo ztraceno.",
-  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "Server odmítl uživatelské jméno nebo heslo.",
-  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Server přihlásil tento účet jako hosta.",
-  "error.reason.NETWORK_SHARE_SESSION_REFUSED": "Server odmítl pro tento účet otevřít relaci.",
-  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "Server neumí připojení šifrovat.",
-  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED": "Server vyžaduje šifrování, ke kterému je potřeba uživatelské jméno a heslo.",
-  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "Server nemá sdílenou složku s tímto názvem.",
-  "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Tento účet nesmí sdílenou složku otevřít.",
-  "error.reason.NETWORK_SHARE_BAD_ANSWER": "Odpověď serveru nebylo možné přečíst nebo jí důvěřovat.",
-  "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Toto sestavení Scryeru se k síťovým sdíleným složkám připojit neumí.",
+  "error.reason.NETWORK_SHARE_CONNECTION_LOST":
+    "Spojení se serverem bylo ztraceno.",
+  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED":
+    "Server odmítl uživatelské jméno nebo heslo.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY":
+    "Server přihlásil tento účet jako hosta.",
+  "error.reason.NETWORK_SHARE_SESSION_REFUSED":
+    "Server odmítl pro tento účet otevřít relaci.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE":
+    "Server neumí připojení šifrovat.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED":
+    "Server vyžaduje šifrování, ke kterému je potřeba uživatelské jméno a heslo.",
+  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND":
+    "Server nemá sdílenou složku s tímto názvem.",
+  "error.reason.NETWORK_SHARE_ACCESS_DENIED":
+    "Tento účet nesmí sdílenou složku otevřít.",
+  "error.reason.NETWORK_SHARE_BAD_ANSWER":
+    "Odpověď serveru nebylo možné přečíst nebo jí důvěřovat.",
+  "error.reason.NETWORK_SHARE_NOT_BUILT_IN":
+    "Toto sestavení Scryeru se k síťovým sdíleným složkám připojit neumí.",
   "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
     "Obrazy disků a diagnostiku médií nelze číst ze síťové sdílené složky.",
   "error.reason.NETWORK_SHARE_FAILED": "Sdílenou složku nelze použít.",
@@ -18436,7 +18470,8 @@ const cs: LocaleDictionary = {
   "networkShares.searchFailed": "Síť se nepodařilo prohledat.",
   "networkShares.noServersFound": "Žádný souborový server neodpověděl.",
   "networkShares.unnamedServer": "Server bez názvu",
-  "networkShares.foundNote": "Tyto servery odpověděly ve vaší síti. Scryer se připojí jen k tomu, který vyberete.",
+  "networkShares.foundNote":
+    "Tyto servery odpověděly ve vaší síti. Scryer se připojí jen k tomu, který vyberete.",
   "networkShares.typeAddress": "Zadejte název nebo adresu serveru",
   "networkShares.connect": "Připojit",
   "networkShares.connecting": "Připojování…",

@@ -2,7 +2,7 @@ use crate::transcode_executors::*;
 use graphql_turbo::ID;
 use scryer_application::transcoding::executors::ExecutorRef;
 use scryer_application::transcoding::local_ffmpeg::install::{
-    InstallFailure, InstallPhase, InstallProgress, ManagedInstallStatus,
+    InstallFailure, InstallPhase, InstallProgress, ManagedInstallStatus, TranscodeLocalStatus,
 };
 use scryer_application::transcoding::ssh_hosts::{TranscodeSshHostInput, TranscodeSshHostView};
 use scryer_application::transcoding::storage_mappings::StorageMapping;
@@ -135,6 +135,19 @@ impl From<ManagedInstallStatus> for TranscodeManagedFfmpegPayload {
             last_failure: status.last_failure.map(Into::into),
             enabled: status.enabled,
             available: status.available,
+        }
+    }
+}
+
+impl From<TranscodeLocalStatus> for TranscodeLocalPayload {
+    fn from(status: TranscodeLocalStatus) -> Self {
+        Self {
+            enabled: status.enabled,
+            auto_update: status.auto_update,
+            available: status.available,
+            ffmpeg: status.ffmpeg.into(),
+            worker: status.worker.into(),
+            removing: status.removing,
         }
     }
 }

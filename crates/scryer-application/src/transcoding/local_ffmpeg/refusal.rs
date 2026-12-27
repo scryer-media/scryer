@@ -31,7 +31,8 @@ crate::reason_codes! {
         /// No build of the managed ffmpeg is made for Scryer's platform, or the
         /// release has no artifact for it.
         PlatformUnsupported => "TRANSCODE_LOCAL_FFMPEG_PLATFORM_UNSUPPORTED",
-        /// An install or update of the managed ffmpeg is already running.
+        /// An install, update or removal of the managed ffmpeg is already
+        /// running.
         InstallInProgress => "TRANSCODE_LOCAL_FFMPEG_INSTALL_IN_PROGRESS",
         /// A managed ffmpeg is already installed; it is changed by an update.
         AlreadyInstalled => "TRANSCODE_LOCAL_FFMPEG_ALREADY_INSTALLED",
@@ -65,6 +66,9 @@ crate::reason_codes! {
         GlibcTooOld => "TRANSCODE_LOCAL_FFMPEG_GLIBC_TOO_OLD",
         /// An install or update failed for a reason with no code of its own.
         InstallFailed => "TRANSCODE_LOCAL_FFMPEG_INSTALL_FAILED",
+        /// "Transcode on this machine" is off, but the managed ffmpeg could not
+        /// be removed. Scryer tries again on its own.
+        RemoveFailed => "TRANSCODE_LOCAL_FFMPEG_REMOVE_FAILED",
         /// The new release's binary was verified and unpacked, but did not pass
         /// its own check (its version line), so it was not made
         /// active: the installed one, if any, stays in use. The release travels as
@@ -117,6 +121,7 @@ pub struct InstallReasons {
     pub verification_not_compiled: InstallReason,
     pub glibc_too_old: InstallReason,
     pub install_failed: InstallReason,
+    pub remove_failed: InstallReason,
     pub new_binary_check_failed: InstallReason,
 }
 
@@ -137,6 +142,7 @@ pub const FFMPEG_INSTALL: InstallReasons = InstallReasons {
     verification_not_compiled: InstallReason::Ffmpeg(LocalFfmpegReason::VerificationNotCompiled),
     glibc_too_old: InstallReason::Ffmpeg(LocalFfmpegReason::GlibcTooOld),
     install_failed: InstallReason::Ffmpeg(LocalFfmpegReason::InstallFailed),
+    remove_failed: InstallReason::Ffmpeg(LocalFfmpegReason::RemoveFailed),
     new_binary_check_failed: InstallReason::Ffmpeg(LocalFfmpegReason::NewBinaryCheckFailed),
 };
 
@@ -155,7 +161,8 @@ pub mod worker {
             /// No build of the worker is made for Scryer's platform, or the release
             /// has no artifact for it.
             PlatformUnsupported => "TRANSCODE_MANAGED_WORKER_PLATFORM_UNSUPPORTED",
-            /// An install or update of the managed worker is already running.
+            /// An install, update or removal of the managed worker is already
+            /// running.
             InstallInProgress => "TRANSCODE_MANAGED_WORKER_INSTALL_IN_PROGRESS",
             /// A managed worker is already installed; it is changed by an update.
             AlreadyInstalled => "TRANSCODE_MANAGED_WORKER_ALREADY_INSTALLED",
@@ -187,6 +194,9 @@ pub mod worker {
             GlibcTooOld => "TRANSCODE_MANAGED_WORKER_GLIBC_TOO_OLD",
             /// An install or update failed for a reason with no code of its own.
             InstallFailed => "TRANSCODE_MANAGED_WORKER_INSTALL_FAILED",
+            /// "Transcode on this machine" is off, but the managed worker could
+            /// not be stopped or removed. Scryer tries again on its own.
+            RemoveFailed => "TRANSCODE_MANAGED_WORKER_REMOVE_FAILED",
             /// The new release's worker was verified and unpacked, but did not pass
             /// its own check (its version banner), so it was not made active: the
             /// installed one, if any, stays in use. Why travels as
@@ -229,6 +239,7 @@ pub mod worker {
         ),
         glibc_too_old: InstallReason::Worker(ManagedWorkerReason::GlibcTooOld),
         install_failed: InstallReason::Worker(ManagedWorkerReason::InstallFailed),
+        remove_failed: InstallReason::Worker(ManagedWorkerReason::RemoveFailed),
         new_binary_check_failed: InstallReason::Worker(ManagedWorkerReason::NewBinaryCheckFailed),
     };
 }

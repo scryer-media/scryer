@@ -16232,9 +16232,24 @@ const nl: LocaleDictionary = {
     "Scryer heeft hem gestopt: hij antwoordde niet op tijd op zijn verbinding.",
   "transcoding.localWorker.exit.startFailed":
     "Hij kon niet worden gestart. Het logboek van Scryer bevat de details.",
-  "transcoding.managedFfmpeg.title": "Scryers ffmpeg",
-  "transcoding.managedFfmpeg.help":
-    "Scryer kan een eigen ffmpeg-build downloaden om transcodes op deze machine uit te voeren. Alleen ondertekende ffmpeg-releases van Scryer worden geïnstalleerd, en elke release wordt gecontroleerd voordat hij wordt gebruikt.",
+  "transcoding.local.enabledHelp":
+    "Voert transcodeertaken uit op deze machine. Inschakelen installeert de transcodeerworker en ffmpeg van Scryer, en elke release wordt gecontroleerd voordat hij wordt gebruikt. Uitschakelen verwijdert ze.",
+  "transcoding.local.enableTitle": "Op deze machine transcoderen?",
+  "transcoding.local.enableDescription":
+    "Scryer moet extra software installeren om op deze machine te transcoderen: zijn transcodeerworker en ffmpeg.",
+  "transcoding.local.enableConfirm": "Installeren en inschakelen",
+  "transcoding.local.disableTitle": "Stoppen met transcoderen op deze machine?",
+  "transcoding.local.disableDescription":
+    "Als u transcoderen op deze machine uitschakelt, wordt de geïnstalleerde software verwijderd.",
+  "transcoding.local.disableConfirm": "Uitschakelen en verwijderen",
+  "transcoding.local.autoUpdateOffTitle": "Automatische updates uitschakelen?",
+  "transcoding.local.autoUpdateOffDescription":
+    "Zonder updates kan Scryer deze software niet bijwerken om kwetsbaarheden te verhelpen.",
+  "transcoding.local.autoUpdateOffConfirm": "Updates uitschakelen",
+  "transcoding.local.autoUpdateHelp":
+    "Nieuwere releases van de transcodeerworker en ffmpeg installeren zodra ze verschijnen. De geïnstalleerde releases blijven in gebruik tot de nieuwe zijn gecontroleerd.",
+  "transcoding.local.removing": "De geïnstalleerde software wordt verwijderd…",
+  "transcoding.local.installNow": "Nu installeren",
   "transcoding.managedFfmpeg.unavailable":
     "Er bestaat geen build van Scryers ffmpeg voor dit platform.",
   "transcoding.managedFfmpeg.notInstalled": "Niet geïnstalleerd.",
@@ -16244,14 +16259,8 @@ const nl: LocaleDictionary = {
   "transcoding.managedFfmpeg.upToDate": "Up-to-date.",
   "transcoding.managedFfmpeg.lastChecked": "Laatst gecontroleerd: {{time}}.",
   "transcoding.managedFfmpeg.check": "Controleren op updates",
-  "transcoding.managedFfmpeg.install": "ffmpeg {{version}} installeren",
-  "transcoding.managedFfmpeg.update": "Upgraden naar {{version}}",
   "transcoding.managedFfmpeg.outdated":
     "Scryers ffmpeg {{installed}} is te oud om schijven te lezen, hun menu's te tonen of voorbeelden te maken. Andere transcodes voert hij nog wel uit. Upgrade naar {{required}} voor schijven.",
-  "transcoding.managedFfmpeg.installStarted":
-    "Scryers ffmpeg wordt op de achtergrond geïnstalleerd.",
-  "transcoding.managedFfmpeg.updateStarted":
-    "Scryers ffmpeg wordt op de achtergrond bijgewerkt.",
   "transcoding.managedFfmpeg.phase.verifying":
     "Release {{version}} controleren…",
   "transcoding.managedFfmpeg.phase.downloading":
@@ -16260,13 +16269,7 @@ const nl: LocaleDictionary = {
   "transcoding.managedFfmpeg.lastFailure":
     "De laatste poging is mislukt ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Automatisch bijwerken",
-  "transcoding.managedFfmpeg.autoUpdateHelp":
-    "Nieuwere releases van Scryers ffmpeg installeren zodra ze verschijnen. De geïnstalleerde build blijft in gebruik tot de nieuwe is gecontroleerd.",
   "transcoding.managedFfmpeg.enabled": "Op deze machine transcoderen",
-  "transcoding.managedFfmpeg.enabledHelp":
-    "Scryers ffmpeg neemt transcodeertaken aan op deze machine. Standaard uit.",
-  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
-    "Scryers ffmpeg neemt transcodeertaken aan op deze machine zodra hij is geïnstalleerd. Installeren zet dit niet aan.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Deze machine is een kleine host en transcodeert dus alleen op externe workers en SSH-hosts.",
   "transcoding.refusal.managedFfmpegNotInstalled":
@@ -16297,7 +16300,6 @@ const nl: LocaleDictionary = {
     "Deze build van Scryer kan ffmpeg-releases niet controleren en installeert er dus geen.",
   "transcoding.managedFfmpeg.binaryMissing":
     "Het programmabestand van deze release ontbreekt. Installeer het opnieuw om Scryers ffmpeg weer te gebruiken.",
-  "transcoding.managedFfmpeg.reinstall": "{{version}} opnieuw installeren",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "Deze build van Scryers ffmpeg heeft glibc {{required}} of nieuwer nodig en dit systeem heeft glibc {{host}}, dus er is niets geïnstalleerd.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
@@ -16310,18 +16312,11 @@ const nl: LocaleDictionary = {
     "Scryers ffmpeg {{version}} is gedownload maar meldt een oudere versie dan Scryer nodig heeft, dus wordt niet gebruikt. {{kept}} blijft in gebruik.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryers ffmpeg kon niet worden geïnstalleerd. Het serverlogboek bevat de details.",
+  "transcoding.refusal.managedFfmpegRemoveFailed":
+    "Scryers ffmpeg kon niet worden verwijderd. Scryer probeert het binnenkort opnieuw.",
   "transcoding.managedWorker.heading": "Transcodeerworker",
-  "transcoding.managedWorker.install": "Worker {{version}} installeren",
-  "transcoding.managedWorker.installStarted":
-    "De transcodeerworker wordt op de achtergrond geïnstalleerd.",
-  "transcoding.managedWorker.updateStarted":
-    "De transcodeerworker wordt op de achtergrond bijgewerkt.",
-  "transcoding.managedWorker.autoUpdateHelp":
-    "Nieuwere versies van de transcodeerworker installeren zodra ze verschijnen. De geïnstalleerde worker blijft in gebruik tot de nieuwe is gecontroleerd.",
   "transcoding.managedWorker.binaryMissing":
     "De worker van deze versie ontbreekt. Installeer hem opnieuw om weer op deze machine te transcoderen.",
-  "transcoding.managedWorker.waiting":
-    "Transcodeertaken voor deze machine wachten tot de worker is geïnstalleerd.",
   "transcoding.managedWorker.unavailable":
     "Voor dit platform wordt geen build van de transcodeerworker gemaakt.",
   "transcoding.managedWorker.outdated":
@@ -16358,6 +16353,8 @@ const nl: LocaleDictionary = {
     "Deze build van de transcodeerworker heeft glibc {{required}} of nieuwer nodig, en deze machine heeft glibc {{host}}, dus er is niets geïnstalleerd.",
   "transcoding.refusal.managedWorkerInstallFailed":
     "De transcodeerworker kon niet worden geïnstalleerd. Het serverlogboek bevat de details.",
+  "transcoding.refusal.managedWorkerRemoveFailed":
+    "De transcodeerworker kon niet worden verwijderd. Scryer probeert het binnenkort opnieuw.",
   "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
     "Transcodeerworker {{version}} is gedownload maar startte niet, dus hij is niet geïnstalleerd.",
   "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
@@ -16448,9 +16445,8 @@ const nl: LocaleDictionary = {
   "transcoding.expert.commandLine": "Opdrachtregel",
   "transcoding.expert.test": "Testen",
   "transcoding.expert.testMachine": "Testen op",
-  "transcoding.expert.scryerFfmpeg": "ffmpeg van Scryer",
   "transcoding.expert.noTestMachine":
-    "Geen machine om op te testen. Zet de ffmpeg van Scryer aan, voeg een SSH-host toe of verbind een worker.",
+    "Geen machine om op te testen. Schakel transcoderen op deze machine in, voeg een SSH-host toe of verbind een worker.",
   "transcoding.expert.testPassed":
     "Geslaagd op {{machine}}: {{frames}} frames in {{seconds}} seconden",
   "transcoding.expert.testFailed": "Mislukt op {{machine}}",
@@ -17595,10 +17591,8 @@ const nl: LocaleDictionary = {
     "Weaver wilde Scryer niet registreren.",
   "error.reason.WEAVER_LINK_ANSWER_INVALID":
     "Weaver stuurde een antwoord dat Scryer niet kan gebruiken.",
-  "error.reason.WEAVER_LINK_ENDED":
-    "Weaver heeft deze verbinding beëindigd.",
-  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
-    "Weaver kent Scryer niet meer.",
+  "error.reason.WEAVER_LINK_ENDED": "Weaver heeft deze verbinding beëindigd.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED": "Weaver kent Scryer niet meer.",
   "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
     "Het adres wijst nu naar een andere Weaver dan de verbonden Weaver.",
   "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
@@ -17729,9 +17723,11 @@ const nl: LocaleDictionary = {
     "De OCR-duur moet tussen 1 en 24 uur liggen.",
   "pairing.title": "Andere apparaten",
   "pairing.addDevice": "Apparaat toevoegen",
-  "pairing.instructions": "Scan de code, of open dit adres en voer de onderstaande code in.",
+  "pairing.instructions":
+    "Scan de code, of open dit adres en voer de onderstaande code in.",
   "pairing.newCodeIn": "Nieuwe code over {{time}}",
-  "pairing.paused": "Koppelen is gepauzeerd na te veel onjuiste codes. Over {{time}} verschijnt een nieuwe code.",
+  "pairing.paused":
+    "Koppelen is gepauzeerd na te veel onjuiste codes. Over {{time}} verschijnt een nieuwe code.",
   "pairing.networkOff": "Scryer luistert alleen naar dit apparaat.",
   "pairing.noDevices": "Er zijn geen andere apparaten gekoppeld.",
   "pairing.deviceLabel": "{{browser}} op {{platform}}",
@@ -17740,17 +17736,23 @@ const nl: LocaleDictionary = {
   "pairing.qrLabel": "QR-code voor koppelen",
   "pairing.failed": "Er is iets misgegaan.",
   "pairing.enterTitle": "Dit apparaat koppelen",
-  "pairing.enterDescription": "Voer de code in die wordt getoond op het apparaat waarop Scryer draait, onder Instellingen, Beveiliging.",
+  "pairing.enterDescription":
+    "Voer de code in die wordt getoond op het apparaat waarop Scryer draait, onder Instellingen, Beveiliging.",
   "pairing.codeLabel": "Koppelcode",
   "pairing.pair": "Koppelen",
   "pairing.pairing": "Koppelen…",
-  "error.reason.DEVICE_PAIRING_NOT_OFFERED": "Er wordt geen koppelcode aangeboden.",
-  "error.reason.DEVICE_PAIRING_CODE_WRONG": "Dat is niet de code op het scherm.",
+  "error.reason.DEVICE_PAIRING_NOT_OFFERED":
+    "Er wordt geen koppelcode aangeboden.",
+  "error.reason.DEVICE_PAIRING_CODE_WRONG":
+    "Dat is niet de code op het scherm.",
   "error.reason.DEVICE_PAIRING_PAUSED": "Te veel onjuiste codes.",
-  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "Er zijn te veel apparaten gekoppeld.",
+  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT":
+    "Er zijn te veel apparaten gekoppeld.",
   "error.reason.DEVICE_PAIRING_REMOVED": "Dit apparaat is verwijderd.",
-  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY": "Alleen het apparaat waarop Scryer draait, kan apparaten toevoegen of verwijderen.",
-  "error.reason.DEVICE_PAIRING_SESSION_FIXED": "Een gekoppeld apparaat kan geen andere sessie starten.",
+  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY":
+    "Alleen het apparaat waarop Scryer draait, kan apparaten toevoegen of verwijderen.",
+  "error.reason.DEVICE_PAIRING_SESSION_FIXED":
+    "Een gekoppeld apparaat kan geen andere sessie starten.",
   "tvSetup.keyOk": "OK",
   "tvSetup.keyBack": "TERUG",
   "tvSetup.hintChoose": "Kiezen",
@@ -17774,12 +17776,15 @@ const nl: LocaleDictionary = {
   "tvSetup.phoneStep2": "Scan de code",
   "tvSetup.phoneStep2Note": "Of open het adres in een browser en typ de code.",
   "tvSetup.phoneStep3": "Ga daar verder",
-  "tvSetup.phoneStep3Note": "De telefoon blijft aangemeld. Verwijder hem wanneer je wilt in Instellingen.",
+  "tvSetup.phoneStep3Note":
+    "De telefoon blijft aangemeld. Verwijder hem wanneer je wilt in Instellingen.",
   "tvSetup.phoneHere": "Toch hier instellen",
   "tvSetup.pairOrOpen": "of open dit adres en typ de code",
-  "tvSetup.pairNetworkOff": "Scryer reageert voorlopig alleen op deze tv. Een telefoon of laptop kan meedoen zodra Scryer ook op je thuisnetwerk reageert.",
+  "tvSetup.pairNetworkOff":
+    "Scryer reageert voorlopig alleen op deze tv. Een telefoon of laptop kan meedoen zodra Scryer ook op je thuisnetwerk reageert.",
   "tvSetup.pairAllow": "Andere apparaten toelaten",
-  "tvSetup.pairAllowNote": "Scryer start opnieuw op, dat duurt een paar seconden. Een apparaat heeft nog steeds de code op dit scherm nodig.",
+  "tvSetup.pairAllowNote":
+    "Scryer start opnieuw op, dat duurt een paar seconden. Een apparaat heeft nog steeds de code op dit scherm nodig.",
   "tvSetup.collectTitle": "Wat verzamel je?",
   "tvSetup.storageTitle": "Waar moet je bibliotheek staan?",
   "tvSetup.storageOwn": "De eigen map van Scryer",
@@ -17790,12 +17795,14 @@ const nl: LocaleDictionary = {
   "tvSetup.storageNone": "Geen opslag gevonden.",
   "tvSetup.storagePlanTitle": "Een nieuwe bibliotheek op {{name}}",
   "tvSetup.storageFits": "Films die passen in 1080p: ongeveer {{count}}",
-  "tvSetup.storageShared": "Een mediaserver op deze tv kan nieuwe bestanden meteen lezen.",
+  "tvSetup.storageShared":
+    "Een mediaserver op deze tv kan nieuwe bestanden meteen lezen.",
   "tvSetup.storageOwnPrivate": "Andere apps kunnen deze map niet lezen.",
   "tvSetup.storageUse": "Deze schijf gebruiken",
   "tvSetup.chooseFolders": "Mappen kiezen",
   "tvSetup.foldersTitle": "Kies de mappen",
-  "tvSetup.foldersBody": "Voor een bibliotheek die je al hebt. Scryer leest wat er staat en zet nieuwe dingen ernaast.",
+  "tvSetup.foldersBody":
+    "Voor een bibliotheek die je al hebt. Scryer leest wat er staat en zet nieuwe dingen ernaast.",
   "tvSetup.foldersChoose": "Kies een map",
   "tvSetup.foldersChoosing": "Bezig met kiezen",
   "tvSetup.foldersChosen": "Gekozen",
@@ -17807,35 +17814,43 @@ const nl: LocaleDictionary = {
   "tvSetup.foldersTooMany": "De eerste {{count}} mappen worden getoond.",
   "tvSetup.foldersAllChosen": "Alle mappen zijn gekozen.",
   "tvSetup.qualityTitle": "Hoe goed moet het eruitzien?",
-  "tvSetup.qualityBody": "Het beeld waar Scryer naar streeft. Het pakt de beste release tot dit niveau en vervangt die zodra er een betere verschijnt.",
+  "tvSetup.qualityBody":
+    "Het beeld waar Scryer naar streeft. Het pakt de beste release tot dit niveau en vervangt die zodra er een betere verschijnt.",
   "tvSetup.qualityFilmSize": "Een film neemt ongeveer",
   "tvSetup.qualityFits": "Films die passen, ongeveer",
-  "tvSetup.qualityCounted": "Berekend met de {{available}} vrij op {{name}}. Films, Series en Anime kunnen later elk anders, in Instellingen.",
-  "tvSetup.qualityLater": "Films, Series en Anime kunnen later elk anders, in Instellingen.",
+  "tvSetup.qualityCounted":
+    "Berekend met de {{available}} vrij op {{name}}. Films, Series en Anime kunnen later elk anders, in Instellingen.",
+  "tvSetup.qualityLater":
+    "Films, Series en Anime kunnen later elk anders, in Instellingen.",
   "tvSetup.scryerDoes": "Zoekt en ordent",
   "tvSetup.weaverDoes": "Downloadt",
   "tvSetup.weaverLooking": "Weaver zoeken op deze tv…",
   "tvSetup.weaverHere": "Weaver staat op deze tv",
-  "tvSetup.weaverHereBody": "Scryer vraagt Weaver om toegang. Je zegt één keer ja, op het scherm van Weaver zelf, en je hoeft niets te typen.",
+  "tvSetup.weaverHereBody":
+    "Scryer vraagt Weaver om toegang. Je zegt één keer ja, op het scherm van Weaver zelf, en je hoeft niets te typen.",
   "tvSetup.weaverConnect": "Weaver verbinden",
   "tvSetup.weaverConnected": "Weaver is verbonden",
   "tvSetup.weaverMay": "Scryer mag",
   "tvSetup.weaverRuns": "Weaver draait",
   "tvSetup.weaverOnThisTv": "Op deze tv",
   "tvSetup.otherDownloader": "Een andere downloader gebruiken",
-  "tvSetup.otherDownloaderNote": "SABnzbd, NZBGet, qBittorrent en andere op je netwerk",
+  "tvSetup.otherDownloaderNote":
+    "SABnzbd, NZBGet, qBittorrent en andere op je netwerk",
   "tvSetup.downloaderTitle": "Wat moet er voor Scryer downloaden?",
   "tvSetup.weaverNotInstalled": "Weaver staat nog niet op deze tv.",
   "tvSetup.weaverNotStarted": "Weaver staat op deze tv maar draait niet.",
   "tvSetup.weaverNotAnswering": "Weaver reageert niet.",
-  "tvSetup.weaverNotRecognised": "De Weaver op deze tv accepteert geen verzoeken van deze kopie van Scryer.",
+  "tvSetup.weaverNotRecognised":
+    "De Weaver op deze tv accepteert geen verzoeken van deze kopie van Scryer.",
   "tvSetup.weaverNoAddress": "Weaver heeft niet gezegd waar het draait.",
   "tvSetup.lookAgain": "Opnieuw kijken",
   "tvSetup.lookAgainNote": "Weaver is nu geïnstalleerd en draait",
-  "tvSetup.skipDownloaderNote": "Scryer kan zoeken, maar er wordt nog niets gedownload",
+  "tvSetup.skipDownloaderNote":
+    "Scryer kan zoeken, maar er wordt nog niets gedownload",
   "tvSetup.weaverWhat": "Usenet en torrents, op deze tv",
   "tvSetup.indexerTitle": "Eén stap vraagt een toetsenbord",
-  "tvSetup.indexerBody": "Een indexer is waar Scryer zoekt. Er een toevoegen vraagt een adres en een lange sleutel, dus doe dat vanaf een telefoon of laptop.",
+  "tvSetup.indexerBody":
+    "Een indexer is waar Scryer zoekt. Er een toevoegen vraagt een adres en een lange sleutel, dus doe dat vanaf een telefoon of laptop.",
   "tvSetup.indexerWaiting": "Wachten op een indexer",
   "tvSetup.indexerSaved": "Er is een indexer opgeslagen",
   "tvSetup.indexerPaired": "Er is een telefoon of laptop gekoppeld",
@@ -17869,13 +17884,15 @@ const nl: LocaleDictionary = {
   "tvApp.onDisk": "Op schijf: {{size}}",
   "tvApp.noFile": "Nog geen bestand",
   "tvApp.noFileWatching": "Scryer kijkt uit naar een release.",
-  "tvApp.noFileNotWatching": "Deze titel wordt niet gemonitord, dus Scryer zoekt er niet naar.",
+  "tvApp.noFileNotWatching":
+    "Deze titel wordt niet gemonitord, dus Scryer zoekt er niet naar.",
   "tvApp.factHdr": "HDR",
   "tvApp.specials": "Specials",
   "tvApp.episodesHave": "Afleveringen: {{have}} van {{expected}}",
   "tvApp.activityEmpty": "Er wordt niets gedownload",
   "tvApp.timeLeft": "nog {{time}}",
-  "tvApp.searchPrompt": "Zoek een titel in je bibliotheek, of een nieuwe om toe te voegen",
+  "tvApp.searchPrompt":
+    "Zoek een titel in je bibliotheek, of een nieuwe om toe te voegen",
   "tvApp.searchNew": "Nog niet in je bibliotheek",
   "tvApp.addOptions": "Opties",
   "tvApp.addTo": "Toevoegen aan {{library}}",
@@ -18707,10 +18724,12 @@ const nl: LocaleDictionary = {
   "optical.suggestions.undone":
     "Ongedaan gemaakt: de voorgestelde koppelingen zijn verwijderd.",
   "networkShares.title": "Netwerkshares",
-  "networkShares.help": "Scryer maakt zelf verbinding met een share op een NAS of een andere computer.",
+  "networkShares.help":
+    "Scryer maakt zelf verbinding met een share op een NAS of een andere computer.",
   "networkShares.empty": "Nog geen netwerkshares.",
   "networkShares.share": "Share",
-  "networkShares.passwordKeep": "Laat leeg om het huidige wachtwoord te behouden",
+  "networkShares.passwordKeep":
+    "Laat leeg om het huidige wachtwoord te behouden",
   "networkShares.domain": "Domein (optioneel)",
   "networkShares.requireEncryption": "Versleutelde verbinding vereisen",
   "networkShares.add": "Share toevoegen",
@@ -18722,28 +18741,48 @@ const nl: LocaleDictionary = {
   "networkShares.protectionUnprotected": "Onbeveiligde verbinding",
   "networkShares.failed": "Het verzoek voor de netwerkshare is mislukt.",
   "networkShares.noSharesFound": "De server biedt dit account geen shares aan.",
-  "error.reason.NETWORK_SHARE_HOST_INVALID": "De server moet een hostnaam of een IP-adres zijn.",
-  "error.reason.NETWORK_SHARE_NAME_INVALID": "Voer één sharenaam in, zonder schuine strepen.",
-  "error.reason.NETWORK_SHARE_PORT_INVALID": "De poort moet tussen 1 en 65535 liggen.",
-  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "De gebruikersnaam, het wachtwoord of het domein is te lang.",
+  "error.reason.NETWORK_SHARE_HOST_INVALID":
+    "De server moet een hostnaam of een IP-adres zijn.",
+  "error.reason.NETWORK_SHARE_NAME_INVALID":
+    "Voer één sharenaam in, zonder schuine strepen.",
+  "error.reason.NETWORK_SHARE_PORT_INVALID":
+    "De poort moet tussen 1 en 65535 liggen.",
+  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID":
+    "De gebruikersnaam, het wachtwoord of het domein is te lang.",
   "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Deze share is al toegevoegd.",
-  "error.reason.NETWORK_SHARE_LIMIT": "Er kunnen geen netwerkshares meer worden toegevoegd.",
-  "error.reason.NETWORK_SHARE_NOT_FOUND": "Deze netwerkshare bestaat niet meer.",
-  "error.reason.NETWORK_SHARE_IN_USE": "Er staat een bibliotheekmap of de prullenbak op deze share.",
-  "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "De naam van de server is niet gevonden.",
+  "error.reason.NETWORK_SHARE_LIMIT":
+    "Er kunnen geen netwerkshares meer worden toegevoegd.",
+  "error.reason.NETWORK_SHARE_NOT_FOUND":
+    "Deze netwerkshare bestaat niet meer.",
+  "error.reason.NETWORK_SHARE_IN_USE":
+    "Er staat een bibliotheekmap of de prullenbak op deze share.",
+  "error.reason.NETWORK_SHARE_HOST_NOT_FOUND":
+    "De naam van de server is niet gevonden.",
   "error.reason.NETWORK_SHARE_UNREACHABLE": "De server is niet bereikbaar.",
-  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "De server heeft de verbinding geweigerd.",
-  "error.reason.NETWORK_SHARE_TIMED_OUT": "De server heeft niet op tijd geantwoord.",
-  "error.reason.NETWORK_SHARE_CONNECTION_LOST": "De verbinding met de server is verbroken.",
-  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "De server heeft de gebruikersnaam of het wachtwoord geweigerd.",
-  "error.reason.NETWORK_SHARE_GUEST_ONLY": "De server heeft dit account als gast aangemeld.",
-  "error.reason.NETWORK_SHARE_SESSION_REFUSED": "De server heeft geweigerd een sessie voor dit account te openen.",
-  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "De server kan de verbinding niet versleutelen.",
-  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED": "De server vereist versleuteling, waarvoor een gebruikersnaam en wachtwoord nodig zijn.",
-  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "De server heeft geen share met die naam.",
-  "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Dit account mag de share niet openen.",
-  "error.reason.NETWORK_SHARE_BAD_ANSWER": "Het antwoord van de server kon niet worden gelezen of vertrouwd.",
-  "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Deze build van Scryer kan geen verbinding maken met netwerkshares.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED":
+    "De server heeft de verbinding geweigerd.",
+  "error.reason.NETWORK_SHARE_TIMED_OUT":
+    "De server heeft niet op tijd geantwoord.",
+  "error.reason.NETWORK_SHARE_CONNECTION_LOST":
+    "De verbinding met de server is verbroken.",
+  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED":
+    "De server heeft de gebruikersnaam of het wachtwoord geweigerd.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY":
+    "De server heeft dit account als gast aangemeld.",
+  "error.reason.NETWORK_SHARE_SESSION_REFUSED":
+    "De server heeft geweigerd een sessie voor dit account te openen.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE":
+    "De server kan de verbinding niet versleutelen.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED":
+    "De server vereist versleuteling, waarvoor een gebruikersnaam en wachtwoord nodig zijn.",
+  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND":
+    "De server heeft geen share met die naam.",
+  "error.reason.NETWORK_SHARE_ACCESS_DENIED":
+    "Dit account mag de share niet openen.",
+  "error.reason.NETWORK_SHARE_BAD_ANSWER":
+    "Het antwoord van de server kon niet worden gelezen of vertrouwd.",
+  "error.reason.NETWORK_SHARE_NOT_BUILT_IN":
+    "Deze build van Scryer kan geen verbinding maken met netwerkshares.",
   "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
     "Schijfkopieën en mediadiagnostiek kunnen niet vanaf een netwerkshare worden gelezen.",
   "error.reason.NETWORK_SHARE_FAILED": "De share kon niet worden gebruikt.",
@@ -18755,7 +18794,8 @@ const nl: LocaleDictionary = {
   "networkShares.searchFailed": "Het netwerk kon niet worden doorzocht.",
   "networkShares.noServersFound": "Geen enkele bestandsserver antwoordde.",
   "networkShares.unnamedServer": "Naamloze server",
-  "networkShares.foundNote": "Deze servers antwoordden in je netwerk. Scryer maakt alleen verbinding met de server die je kiest.",
+  "networkShares.foundNote":
+    "Deze servers antwoordden in je netwerk. Scryer maakt alleen verbinding met de server die je kiest.",
   "networkShares.typeAddress": "Typ een servernaam of adres",
   "networkShares.connect": "Verbinden",
   "networkShares.connecting": "Verbinden…",

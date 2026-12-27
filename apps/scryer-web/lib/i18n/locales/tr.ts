@@ -15913,9 +15913,25 @@ const tr: LocaleDictionary = {
     "Scryer durdurdu: bağlantısında zamanında yanıt vermedi.",
   "transcoding.localWorker.exit.startFailed":
     "Başlatılamadı. Ayrıntılar Scryer günlüğünde.",
-  "transcoding.managedFfmpeg.title": "Scryer'ın ffmpeg'i",
-  "transcoding.managedFfmpeg.help":
-    "Scryer, bu makinede dönüştürme çalıştırmak için kendi ffmpeg derlemesini indirebilir. Yalnızca Scryer'ın imzalı ffmpeg sürümleri kurulur ve her biri kullanılmadan önce doğrulanır.",
+  "transcoding.local.enabledHelp":
+    "Dönüştürme işlerini bu makinede çalıştırır. Açıldığında Scryer'ın dönüştürme worker'ı ve ffmpeg'i kurulur ve her sürüm kullanılmadan önce doğrulanır. Kapatıldığında bunlar kaldırılır.",
+  "transcoding.local.enableTitle": "Bu makinede dönüştürülsün mü?",
+  "transcoding.local.enableDescription":
+    "Scryer'ın bu makinede dönüştürme yapabilmesi için ek yazılım kurması gerekiyor: dönüştürme worker'ı ve ffmpeg.",
+  "transcoding.local.enableConfirm": "Kur ve aç",
+  "transcoding.local.disableTitle": "Bu makinede dönüştürme durdurulsun mu?",
+  "transcoding.local.disableDescription":
+    "Bu makinede dönüştürmeyi kapatmak, kurulu yazılımı kaldırır.",
+  "transcoding.local.disableConfirm": "Kapat ve kaldır",
+  "transcoding.local.autoUpdateOffTitle":
+    "Otomatik güncellemeler kapatılsın mı?",
+  "transcoding.local.autoUpdateOffDescription":
+    "Güncellemeleri kapatmak, Scryer'ın güvenlik açıklarını gidermek için bu yazılımı güncellemesini engeller.",
+  "transcoding.local.autoUpdateOffConfirm": "Güncellemeleri kapat",
+  "transcoding.local.autoUpdateHelp":
+    "Dönüştürme worker'ının ve ffmpeg'in yeni sürümlerini yayımlandıklarında kur. Kurulu sürümler, yenileri doğrulanana kadar kullanımda kalır.",
+  "transcoding.local.removing": "Kurulu yazılım kaldırılıyor…",
+  "transcoding.local.installNow": "Şimdi kur",
   "transcoding.managedFfmpeg.unavailable":
     "Bu platform için Scryer'ın ffmpeg derlemesi yapılmıyor.",
   "transcoding.managedFfmpeg.notInstalled": "Kurulu değil.",
@@ -15925,14 +15941,8 @@ const tr: LocaleDictionary = {
   "transcoding.managedFfmpeg.upToDate": "Güncel.",
   "transcoding.managedFfmpeg.lastChecked": "Son denetim: {{time}}.",
   "transcoding.managedFfmpeg.check": "Güncellemeleri denetle",
-  "transcoding.managedFfmpeg.install": "ffmpeg {{version}} kur",
-  "transcoding.managedFfmpeg.update": "Şu sürüme yükselt: {{version}}",
   "transcoding.managedFfmpeg.outdated":
     "Scryer'ın ffmpeg'i {{installed}}, disk okumak, menülerini göstermek veya önizleme yapmak için çok eski. Diğer dönüştürmeleri yapmaya devam eder. Disk işleri için {{required}} sürümüne yükseltin.",
-  "transcoding.managedFfmpeg.installStarted":
-    "Scryer'ın ffmpeg'i arka planda kuruluyor.",
-  "transcoding.managedFfmpeg.updateStarted":
-    "Scryer'ın ffmpeg'i arka planda güncelleniyor.",
   "transcoding.managedFfmpeg.phase.verifying":
     "{{version}} sürümü doğrulanıyor…",
   "transcoding.managedFfmpeg.phase.downloading":
@@ -15941,13 +15951,7 @@ const tr: LocaleDictionary = {
   "transcoding.managedFfmpeg.lastFailure":
     "Son deneme başarısız oldu ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Otomatik güncelle",
-  "transcoding.managedFfmpeg.autoUpdateHelp":
-    "Scryer'ın ffmpeg'inin daha yeni sürümleri yayımlandığında onları kur. Kurulu derleme, yenisi doğrulanana kadar kullanımda kalır.",
   "transcoding.managedFfmpeg.enabled": "Bu makinede dönüştür",
-  "transcoding.managedFfmpeg.enabledHelp":
-    "Scryer'ın ffmpeg'i bu makinede dönüştürme işlerini üstlenir. Varsayılan olarak kapalı.",
-  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
-    "Scryer'ın ffmpeg'i kurulduğunda bu makinede dönüştürme işlerini üstlenir. Kurulum bunu açmaz.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Bu makine küçük bir ana makine, bu yüzden yalnızca uzak çalışanlarda ve SSH ana makinelerinde dönüştürme yapar.",
   "transcoding.refusal.managedFfmpegNotInstalled":
@@ -15978,7 +15982,6 @@ const tr: LocaleDictionary = {
     "Scryer'ın bu derlemesi ffmpeg sürümlerini doğrulayamıyor, bu yüzden hiçbirini kurmaz.",
   "transcoding.managedFfmpeg.binaryMissing":
     "Bu sürümün ikili dosyası eksik. Scryer'ın ffmpeg'ini yeniden kullanmak için onu yeniden kurun.",
-  "transcoding.managedFfmpeg.reinstall": "Yeniden kur: {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "Scryer'ın ffmpeg'inin bu derlemesi glibc {{required}} veya daha yenisini gerektirir; bu makinede glibc {{host}} var, bu yüzden hiçbir şey kurulmadı.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
@@ -15991,18 +15994,11 @@ const tr: LocaleDictionary = {
     "Scryer'ın ffmpeg {{version}} sürümü indirildi ancak Scryer'ın gerektirdiğinden eski bir sürüm bildiriyor, bu yüzden kullanılmıyor. {{kept}} kullanılmaya devam ediyor.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryer'ın ffmpeg'i kurulamadı. Ayrıntılar sunucu günlüğünde.",
+  "transcoding.refusal.managedFfmpegRemoveFailed":
+    "Scryer'ın ffmpeg'i kaldırılamadı. Scryer yakında yeniden deneyecek.",
   "transcoding.managedWorker.heading": "Dönüştürme worker'ı",
-  "transcoding.managedWorker.install": "Worker {{version}} sürümünü yükle",
-  "transcoding.managedWorker.installStarted":
-    "Dönüştürme worker'ı arka planda yükleniyor.",
-  "transcoding.managedWorker.updateStarted":
-    "Dönüştürme worker'ı arka planda güncelleniyor.",
-  "transcoding.managedWorker.autoUpdateHelp":
-    "Dönüştürme worker'ının yeni sürümlerini yayımlandıklarında yükle. Yüklü worker, yenisi doğrulanana kadar kullanımda kalır.",
   "transcoding.managedWorker.binaryMissing":
     "Bu sürümün worker'ı eksik. Bu makinede yeniden dönüştürme yapmak için onu yeniden yükleyin.",
-  "transcoding.managedWorker.waiting":
-    "Bu makinenin dönüştürme işleri worker yüklenene kadar bekler.",
   "transcoding.managedWorker.unavailable":
     "Bu platform için dönüştürme worker'ı derlenmiyor.",
   "transcoding.managedWorker.outdated":
@@ -16039,6 +16035,8 @@ const tr: LocaleDictionary = {
     "Dönüştürme worker'ının bu derlemesi glibc {{required}} veya daha yenisini gerektiriyor, bu makinede glibc {{host}} var, bu yüzden hiçbir şey yüklenmedi.",
   "transcoding.refusal.managedWorkerInstallFailed":
     "Dönüştürme worker'ı yüklenemedi. Ayrıntılar sunucu günlüğünde.",
+  "transcoding.refusal.managedWorkerRemoveFailed":
+    "Dönüştürme worker'ı kaldırılamadı. Scryer yakında yeniden deneyecek.",
   "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
     "Dönüştürme worker'ı {{version}} indirildi ancak çalışmadı, bu yüzden yüklenmedi.",
   "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
@@ -16128,9 +16126,8 @@ const tr: LocaleDictionary = {
   "transcoding.expert.commandLine": "Komut satırı",
   "transcoding.expert.test": "Test et",
   "transcoding.expert.testMachine": "Şurada test et",
-  "transcoding.expert.scryerFfmpeg": "Scryer'ın ffmpeg'i",
   "transcoding.expert.noTestMachine":
-    "Test edilecek makine yok. Scryer'ın ffmpeg'ini açın, bir SSH ana makinesi ekleyin ya da bir çalışan bağlayın.",
+    "Test edilecek makine yok. Bu makinede dönüştürmeyi açın, bir SSH ana makinesi ekleyin ya da bir çalışan bağlayın.",
   "transcoding.expert.testPassed":
     "{{machine}} üzerinde başarılı: {{seconds}} saniyede {{frames}} kare",
   "transcoding.expert.testFailed": "{{machine}} üzerinde başarısız",
@@ -17237,8 +17234,7 @@ const tr: LocaleDictionary = {
     "Bağlanmak için Scryer'ı genel URL'sinden açın veya genel URL'yi ayarlardan düzeltin.",
   "error.reason.WEAVER_LINK_FLOW_EXPIRED":
     "Bağlantının süresi doldu veya başka bir tarayıcıda başlatıldı.",
-  "error.reason.WEAVER_LINK_BUSY":
-    "Çok fazla bağlantı yanıt bekliyor.",
+  "error.reason.WEAVER_LINK_BUSY": "Çok fazla bağlantı yanıt bekliyor.",
   "error.reason.WEAVER_LINK_DENIED": "Erişim Weaver'da reddedildi.",
   "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
     "Weaver bağlanma isteğini geri çevirdi.",
@@ -17248,8 +17244,7 @@ const tr: LocaleDictionary = {
     "Weaver, Scryer'ı kaydetmedi.",
   "error.reason.WEAVER_LINK_ANSWER_INVALID":
     "Weaver, Scryer'ın kullanamayacağı bir yanıt gönderdi.",
-  "error.reason.WEAVER_LINK_ENDED":
-    "Weaver bu bağlantıyı sonlandırdı.",
+  "error.reason.WEAVER_LINK_ENDED": "Weaver bu bağlantıyı sonlandırdı.",
   "error.reason.WEAVER_LINK_CLIENT_REJECTED":
     "Weaver artık Scryer'ı tanımıyor.",
   "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
@@ -17376,9 +17371,11 @@ const tr: LocaleDictionary = {
     "OCR çalışma süresi 1 ile 24 saat arasında olmalıdır.",
   "pairing.title": "Diğer cihazlar",
   "pairing.addDevice": "Cihaz ekle",
-  "pairing.instructions": "Kodu tarayın veya bu adresi açıp aşağıdaki kodu girin.",
+  "pairing.instructions":
+    "Kodu tarayın veya bu adresi açıp aşağıdaki kodu girin.",
   "pairing.newCodeIn": "{{time}} sonra yeni kod",
-  "pairing.paused": "Çok fazla yanlış kod girildiği için eşleştirme duraklatıldı. Yeni kod {{time}} sonra görünecek.",
+  "pairing.paused":
+    "Çok fazla yanlış kod girildiği için eşleştirme duraklatıldı. Yeni kod {{time}} sonra görünecek.",
   "pairing.networkOff": "Scryer yalnızca bu cihazı dinliyor.",
   "pairing.noDevices": "Eşleştirilmiş başka cihaz yok.",
   "pairing.deviceLabel": "{{platform}} üzerinde {{browser}}",
@@ -17387,7 +17384,8 @@ const tr: LocaleDictionary = {
   "pairing.qrLabel": "Eşleştirme QR kodu",
   "pairing.failed": "Bir sorun oluştu.",
   "pairing.enterTitle": "Bu cihazı eşleştir",
-  "pairing.enterDescription": "Scryer’ı çalıştıran cihazda Ayarlar, Güvenlik altında gösterilen kodu girin.",
+  "pairing.enterDescription":
+    "Scryer’ı çalıştıran cihazda Ayarlar, Güvenlik altında gösterilen kodu girin.",
   "pairing.codeLabel": "Eşleştirme kodu",
   "pairing.pair": "Eşleştir",
   "pairing.pairing": "Eşleştiriliyor…",
@@ -17396,8 +17394,10 @@ const tr: LocaleDictionary = {
   "error.reason.DEVICE_PAIRING_PAUSED": "Çok fazla yanlış kod.",
   "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "Çok fazla cihaz eşleştirilmiş.",
   "error.reason.DEVICE_PAIRING_REMOVED": "Bu cihaz kaldırıldı.",
-  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY": "Yalnızca Scryer’ı çalıştıran cihaz cihaz ekleyebilir veya kaldırabilir.",
-  "error.reason.DEVICE_PAIRING_SESSION_FIXED": "Eşleştirilmiş bir cihaz başka bir oturum başlatamaz.",
+  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY":
+    "Yalnızca Scryer’ı çalıştıran cihaz cihaz ekleyebilir veya kaldırabilir.",
+  "error.reason.DEVICE_PAIRING_SESSION_FIXED":
+    "Eşleştirilmiş bir cihaz başka bir oturum başlatamaz.",
   "tvSetup.keyOk": "OK",
   "tvSetup.keyBack": "GERİ",
   "tvSetup.hintChoose": "Seç",
@@ -17421,12 +17421,15 @@ const tr: LocaleDictionary = {
   "tvSetup.phoneStep2": "Kodu tarayın",
   "tvSetup.phoneStep2Note": "Ya da adresi bir tarayıcıda açıp kodu yazın.",
   "tvSetup.phoneStep3": "Orada devam edin",
-  "tvSetup.phoneStep3Note": "Telefon oturumu açık kalır. İstediğiniz zaman Ayarlar'dan kaldırabilirsiniz.",
+  "tvSetup.phoneStep3Note":
+    "Telefon oturumu açık kalır. İstediğiniz zaman Ayarlar'dan kaldırabilirsiniz.",
   "tvSetup.phoneHere": "Yine de burada kur",
   "tvSetup.pairOrOpen": "veya bu adresi açıp kodu yazın",
-  "tvSetup.pairNetworkOff": "Scryer şimdilik yalnızca bu TV'ye yanıt veriyor. Ev ağınıza da yanıt verdiğinde bir telefon veya dizüstü katılabilir.",
+  "tvSetup.pairNetworkOff":
+    "Scryer şimdilik yalnızca bu TV'ye yanıt veriyor. Ev ağınıza da yanıt verdiğinde bir telefon veya dizüstü katılabilir.",
   "tvSetup.pairAllow": "Diğer cihazlara izin ver",
-  "tvSetup.pairAllowNote": "Scryer yeniden başlar, bu birkaç saniye sürer. Bir cihazın girmek için yine bu ekrandaki koda ihtiyacı vardır.",
+  "tvSetup.pairAllowNote":
+    "Scryer yeniden başlar, bu birkaç saniye sürer. Bir cihazın girmek için yine bu ekrandaki koda ihtiyacı vardır.",
   "tvSetup.collectTitle": "Ne biriktiriyorsunuz?",
   "tvSetup.storageTitle": "Kitaplığınız nerede dursun?",
   "tvSetup.storageOwn": "Scryer'ın kendi klasörü",
@@ -17437,12 +17440,14 @@ const tr: LocaleDictionary = {
   "tvSetup.storageNone": "Depolama bulunamadı.",
   "tvSetup.storagePlanTitle": "{{name}} üzerinde yeni bir kitaplık",
   "tvSetup.storageFits": "1080p'de sığan film: yaklaşık {{count}}",
-  "tvSetup.storageShared": "Bu TV'deki bir medya sunucusu yeni dosyaları hemen okuyabilir.",
+  "tvSetup.storageShared":
+    "Bu TV'deki bir medya sunucusu yeni dosyaları hemen okuyabilir.",
   "tvSetup.storageOwnPrivate": "Diğer uygulamalar bu klasörü okuyamaz.",
   "tvSetup.storageUse": "Bu sürücüyü kullan",
   "tvSetup.chooseFolders": "Klasörleri seç",
   "tvSetup.foldersTitle": "Klasörleri seçin",
-  "tvSetup.foldersBody": "Zaten sahip olduğunuz bir kitaplık için. Scryer orada olanı okur ve yenileri yanına yerleştirir.",
+  "tvSetup.foldersBody":
+    "Zaten sahip olduğunuz bir kitaplık için. Scryer orada olanı okur ve yenileri yanına yerleştirir.",
   "tvSetup.foldersChoose": "Bir klasör seçin",
   "tvSetup.foldersChoosing": "Seçiliyor",
   "tvSetup.foldersChosen": "Seçildi",
@@ -17454,35 +17459,43 @@ const tr: LocaleDictionary = {
   "tvSetup.foldersTooMany": "İlk {{count}} klasör gösteriliyor.",
   "tvSetup.foldersAllChosen": "Tüm klasörler seçildi.",
   "tvSetup.qualityTitle": "Görüntü ne kadar iyi olsun?",
-  "tvSetup.qualityBody": "Scryer'ın hedeflediği görüntü. Bu seviyeye kadar bulabildiği en iyi sürümü alır ve daha iyisi çıkınca yükseltir.",
+  "tvSetup.qualityBody":
+    "Scryer'ın hedeflediği görüntü. Bu seviyeye kadar bulabildiği en iyi sürümü alır ve daha iyisi çıkınca yükseltir.",
   "tvSetup.qualityFilmSize": "Bir filmin boyutu, yaklaşık",
   "tvSetup.qualityFits": "Sığan film, yaklaşık",
-  "tvSetup.qualityCounted": "{{name}} üzerindeki {{available}} boş alana göre hesaplandı. Filmler, Diziler ve Anime daha sonra Ayarlar'da ayrı ayrı belirlenebilir.",
-  "tvSetup.qualityLater": "Filmler, Diziler ve Anime daha sonra Ayarlar'da ayrı ayrı belirlenebilir.",
+  "tvSetup.qualityCounted":
+    "{{name}} üzerindeki {{available}} boş alana göre hesaplandı. Filmler, Diziler ve Anime daha sonra Ayarlar'da ayrı ayrı belirlenebilir.",
+  "tvSetup.qualityLater":
+    "Filmler, Diziler ve Anime daha sonra Ayarlar'da ayrı ayrı belirlenebilir.",
   "tvSetup.scryerDoes": "Bulur ve yerleştirir",
   "tvSetup.weaverDoes": "İndirir",
   "tvSetup.weaverLooking": "Bu TV'de Weaver aranıyor…",
   "tvSetup.weaverHere": "Weaver bu TV'de",
-  "tvSetup.weaverHereBody": "Scryer, Weaver'dan erişim ister. Weaver'ın kendi ekranında bir kez evet dersiniz, yazmanız gereken bir şey yoktur.",
+  "tvSetup.weaverHereBody":
+    "Scryer, Weaver'dan erişim ister. Weaver'ın kendi ekranında bir kez evet dersiniz, yazmanız gereken bir şey yoktur.",
   "tvSetup.weaverConnect": "Weaver'ı bağla",
   "tvSetup.weaverConnected": "Weaver bağlı",
   "tvSetup.weaverMay": "Scryer'ın izni",
   "tvSetup.weaverRuns": "Weaver'ın çalıştığı yer",
   "tvSetup.weaverOnThisTv": "Bu TV'de",
   "tvSetup.otherDownloader": "Başka bir indirici kullan",
-  "tvSetup.otherDownloaderNote": "Ağınızdaki SABnzbd, NZBGet, qBittorrent ve diğerleri",
+  "tvSetup.otherDownloaderNote":
+    "Ağınızdaki SABnzbd, NZBGet, qBittorrent ve diğerleri",
   "tvSetup.downloaderTitle": "Scryer için ne indirsin?",
   "tvSetup.weaverNotInstalled": "Weaver henüz bu TV'de değil.",
   "tvSetup.weaverNotStarted": "Weaver bu TV'de ama çalışmıyor.",
   "tvSetup.weaverNotAnswering": "Weaver yanıt vermiyor.",
-  "tvSetup.weaverNotRecognised": "Bu TV'deki Weaver, Scryer'ın bu kopyasından gelen istekleri kabul etmiyor.",
+  "tvSetup.weaverNotRecognised":
+    "Bu TV'deki Weaver, Scryer'ın bu kopyasından gelen istekleri kabul etmiyor.",
   "tvSetup.weaverNoAddress": "Weaver nerede çalıştığını bildirmedi.",
   "tvSetup.lookAgain": "Yeniden bak",
   "tvSetup.lookAgainNote": "Weaver artık kurulu ve çalışıyor",
-  "tvSetup.skipDownloaderNote": "Scryer arama yapabilir ama henüz hiçbir şey indirilmez",
+  "tvSetup.skipDownloaderNote":
+    "Scryer arama yapabilir ama henüz hiçbir şey indirilmez",
   "tvSetup.weaverWhat": "Usenet ve torrentler, bu TV'de",
   "tvSetup.indexerTitle": "Bir adım klavye gerektiriyor",
-  "tvSetup.indexerBody": "İndeksleyici, Scryer'ın arama yaptığı yerdir. Eklemek için bir adres ve uzun bir anahtar gerekir, bu yüzden telefondan veya dizüstünden yapın.",
+  "tvSetup.indexerBody":
+    "İndeksleyici, Scryer'ın arama yaptığı yerdir. Eklemek için bir adres ve uzun bir anahtar gerekir, bu yüzden telefondan veya dizüstünden yapın.",
   "tvSetup.indexerWaiting": "İndeksleyici bekleniyor",
   "tvSetup.indexerSaved": "Bir indeksleyici kaydedildi",
   "tvSetup.indexerPaired": "Bir telefon veya dizüstü eşleştirildi",
@@ -17516,13 +17529,15 @@ const tr: LocaleDictionary = {
   "tvApp.onDisk": "Diskte: {{size}}",
   "tvApp.noFile": "Henüz dosya yok",
   "tvApp.noFileWatching": "Scryer bir sürüm bekliyor.",
-  "tvApp.noFileNotWatching": "Bu içerik takip edilmiyor, bu yüzden Scryer onu aramıyor.",
+  "tvApp.noFileNotWatching":
+    "Bu içerik takip edilmiyor, bu yüzden Scryer onu aramıyor.",
   "tvApp.factHdr": "HDR",
   "tvApp.specials": "Özel bölümler",
   "tvApp.episodesHave": "Bölümler: {{have}} / {{expected}}",
   "tvApp.activityEmpty": "Hiçbir şey indirilmiyor",
   "tvApp.timeLeft": "{{time}} kaldı",
-  "tvApp.searchPrompt": "Kitaplığınızda bir içerik veya eklenecek yeni bir içerik bulun",
+  "tvApp.searchPrompt":
+    "Kitaplığınızda bir içerik veya eklenecek yeni bir içerik bulun",
   "tvApp.searchNew": "Henüz kitaplığınızda değil",
   "tvApp.addOptions": "Seçenekler",
   "tvApp.addTo": "Şuraya ekle: {{library}}",
@@ -18318,7 +18333,8 @@ const tr: LocaleDictionary = {
     "Önerilen bölümler, bölümü olmayan başlıklara bağlandı.",
   "optical.suggestions.undone": "Geri alındı: önerilen bağlantılar kaldırıldı.",
   "networkShares.title": "Ağ paylaşımları",
-  "networkShares.help": "Scryer, bir NAS veya başka bir bilgisayardaki paylaşıma kendisi bağlanır.",
+  "networkShares.help":
+    "Scryer, bir NAS veya başka bir bilgisayardaki paylaşıma kendisi bağlanır.",
   "networkShares.empty": "Henüz ağ paylaşımı yok.",
   "networkShares.share": "Paylaşım",
   "networkShares.passwordKeep": "Geçerli parolayı korumak için boş bırakın",
@@ -18333,28 +18349,43 @@ const tr: LocaleDictionary = {
   "networkShares.protectionUnprotected": "Korumasız bağlantı",
   "networkShares.failed": "Ağ paylaşımı isteği başarısız oldu.",
   "networkShares.noSharesFound": "Sunucu bu hesaba hiçbir paylaşım sunmuyor.",
-  "error.reason.NETWORK_SHARE_HOST_INVALID": "Sunucu bir ana bilgisayar adı veya IP adresi olmalıdır.",
-  "error.reason.NETWORK_SHARE_NAME_INVALID": "Eğik çizgi içermeyen tek bir paylaşım adı girin.",
-  "error.reason.NETWORK_SHARE_PORT_INVALID": "Bağlantı noktası 1 ile 65535 arasında olmalıdır.",
-  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "Kullanıcı adı, parola veya etki alanı çok uzun.",
+  "error.reason.NETWORK_SHARE_HOST_INVALID":
+    "Sunucu bir ana bilgisayar adı veya IP adresi olmalıdır.",
+  "error.reason.NETWORK_SHARE_NAME_INVALID":
+    "Eğik çizgi içermeyen tek bir paylaşım adı girin.",
+  "error.reason.NETWORK_SHARE_PORT_INVALID":
+    "Bağlantı noktası 1 ile 65535 arasında olmalıdır.",
+  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID":
+    "Kullanıcı adı, parola veya etki alanı çok uzun.",
   "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Bu paylaşım zaten eklenmiş.",
   "error.reason.NETWORK_SHARE_LIMIT": "Daha fazla ağ paylaşımı eklenemez.",
   "error.reason.NETWORK_SHARE_NOT_FOUND": "Bu ağ paylaşımı artık yok.",
-  "error.reason.NETWORK_SHARE_IN_USE": "Bu paylaşımda bir kitaplık klasörü veya geri dönüşüm kutusu var.",
+  "error.reason.NETWORK_SHARE_IN_USE":
+    "Bu paylaşımda bir kitaplık klasörü veya geri dönüşüm kutusu var.",
   "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "Sunucunun adı bulunamadı.",
   "error.reason.NETWORK_SHARE_UNREACHABLE": "Sunucuya ulaşılamıyor.",
-  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Sunucu bağlantıyı reddetti.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED":
+    "Sunucu bağlantıyı reddetti.",
   "error.reason.NETWORK_SHARE_TIMED_OUT": "Sunucu zamanında yanıt vermedi.",
   "error.reason.NETWORK_SHARE_CONNECTION_LOST": "Sunucuyla bağlantı kesildi.",
-  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "Sunucu kullanıcı adını veya parolayı reddetti.",
-  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Sunucu bu hesabı konuk olarak oturum açtırdı.",
-  "error.reason.NETWORK_SHARE_SESSION_REFUSED": "Sunucu bu hesap için oturum açmayı reddetti.",
-  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "Sunucu bağlantıyı şifreleyemiyor.",
-  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED": "Sunucu şifreleme gerektiriyor; bunun için kullanıcı adı ve parola gerekir.",
-  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "Sunucuda bu adda bir paylaşım yok.",
-  "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Bu hesabın paylaşımı açma izni yok.",
-  "error.reason.NETWORK_SHARE_BAD_ANSWER": "Sunucunun yanıtı okunamadı veya güvenilemedi.",
-  "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Scryer'ın bu derlemesi ağ paylaşımlarına bağlanamaz.",
+  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED":
+    "Sunucu kullanıcı adını veya parolayı reddetti.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY":
+    "Sunucu bu hesabı konuk olarak oturum açtırdı.",
+  "error.reason.NETWORK_SHARE_SESSION_REFUSED":
+    "Sunucu bu hesap için oturum açmayı reddetti.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE":
+    "Sunucu bağlantıyı şifreleyemiyor.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED":
+    "Sunucu şifreleme gerektiriyor; bunun için kullanıcı adı ve parola gerekir.",
+  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND":
+    "Sunucuda bu adda bir paylaşım yok.",
+  "error.reason.NETWORK_SHARE_ACCESS_DENIED":
+    "Bu hesabın paylaşımı açma izni yok.",
+  "error.reason.NETWORK_SHARE_BAD_ANSWER":
+    "Sunucunun yanıtı okunamadı veya güvenilemedi.",
+  "error.reason.NETWORK_SHARE_NOT_BUILT_IN":
+    "Scryer'ın bu derlemesi ağ paylaşımlarına bağlanamaz.",
   "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
     "Disk kalıpları ve medya tanılamaları ağ paylaşımından okunamaz.",
   "error.reason.NETWORK_SHARE_FAILED": "Paylaşım kullanılamadı.",
@@ -18366,7 +18397,8 @@ const tr: LocaleDictionary = {
   "networkShares.searchFailed": "Ağda arama yapılamadı.",
   "networkShares.noServersFound": "Hiçbir dosya sunucusu yanıt vermedi.",
   "networkShares.unnamedServer": "Adsız sunucu",
-  "networkShares.foundNote": "Bu sunucular ağınızda yanıt verdi. Scryer yalnızca seçtiğiniz sunucuya bağlanır.",
+  "networkShares.foundNote":
+    "Bu sunucular ağınızda yanıt verdi. Scryer yalnızca seçtiğiniz sunucuya bağlanır.",
   "networkShares.typeAddress": "Bir sunucu adı veya adresi yazın",
   "networkShares.connect": "Bağlan",
   "networkShares.connecting": "Bağlanıyor…",

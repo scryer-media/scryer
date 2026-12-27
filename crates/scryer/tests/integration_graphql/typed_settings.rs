@@ -2546,16 +2546,28 @@ async fn graphql_audio_language_preferences_round_trip() {
 async fn graphql_local_ffmpeg_switch_needs_system_settings_and_round_trips() {
     let ctx = TestContext::new().await;
     ctx.settings_store
-        .batch_ensure_setting_definitions(vec![SettingDefinitionSeed {
-            category: "transcoding".into(),
-            scope: "system".into(),
-            key_name: scryer_application::transcoding::local_ffmpeg::LOCAL_FFMPEG_ENABLED_KEY
-                .into(),
-            data_type: "boolean".into(),
-            default_value_json: "false".into(),
-            is_sensitive: false,
-            validation_json: None,
-        }])
+        .batch_ensure_setting_definitions(
+            [
+                (
+                    scryer_application::transcoding::local_ffmpeg::LOCAL_FFMPEG_ENABLED_KEY,
+                    "false",
+                ),
+                (
+                    scryer_application::transcoding::local_ffmpeg::install::MANAGED_AUTO_UPDATE_KEY,
+                    "true",
+                ),
+            ]
+            .map(|(key, default)| SettingDefinitionSeed {
+                category: "transcoding".into(),
+                scope: "system".into(),
+                key_name: key.into(),
+                data_type: "boolean".into(),
+                default_value_json: default.into(),
+                is_sensitive: false,
+                validation_json: None,
+            })
+            .to_vec(),
+        )
         .await
         .unwrap();
     let admin = ctx.app.find_or_create_default_user().await.unwrap();
@@ -2584,13 +2596,8 @@ async fn graphql_local_ffmpeg_switch_needs_system_settings_and_round_trips() {
     )
     .await;
     assert_graphql_field_denied(&denied, "transcodeManagedFfmpeg");
-    let denied = schema_exec(
-        &ctx,
-        "{ transcodeManagedWorker { installedVersion } }",
-        Some(viewer.clone()),
-    )
-    .await;
-    assert_graphql_field_denied(&denied, "transcodeManagedWorker");
+    let denied = schema_exec(&ctx, "{ transcodeLocal { enabled } }", Some(viewer.clone())).await;
+    assert_graphql_field_denied(&denied, "transcodeLocal");
     let denied = schema_exec(
         &ctx,
         "mutation { restartTranscodeLocalWorker { restartingAt } }",
@@ -2600,11 +2607,32 @@ async fn graphql_local_ffmpeg_switch_needs_system_settings_and_round_trips() {
     assert_graphql_field_denied(&denied, "restartTranscodeLocalWorker");
     let denied = schema_exec(
         &ctx,
-        "mutation { installTranscodeManagedWorker { installedVersion } }",
+        "mutation { setTranscodeLocalEnabled(enabled: true) { enabled } }",
+        Some(viewer.clone()),
+    )
+    .await;
+    assert_graphql_field_denied(&denied, "setTranscodeLocalEnabled");
+    let denied = schema_exec(
+        &ctx,
+        "mutation { setTranscodeLocalAutoUpdate(enabled: false) { enabled } }",
+        Some(viewer.clone()),
+    )
+    .await;
+    assert_graphql_field_denied(&denied, "setTranscodeLocalAutoUpdate");
+    let denied = schema_exec(
+        &ctx,
+        "mutation { checkTranscodeLocalUpdate { enabled } }",
+        Some(viewer.clone()),
+    )
+    .await;
+    assert_graphql_field_denied(&denied, "checkTranscodeLocalUpdate");
+    let denied = schema_exec(
+        &ctx,
+        "mutation { updateTranscodeLocal { enabled } }",
         Some(viewer),
     )
     .await;
-    assert_graphql_field_denied(&denied, "installTranscodeManagedWorker");
+    assert_graphql_field_denied(&denied, "updateTranscodeLocal");
 
     let read = || async {
         let body = gql(
@@ -2638,6 +2666,58 @@ async fn graphql_local_ffmpeg_switch_needs_system_settings_and_round_trips() {
         json!(false)
     );
     assert_eq!(read().await["enabled"], json!(false));
+
+    // The same switch, with everything it installs.
+    let local = "{ transcodeLocal {
+        enabled autoUpdate available removing
+        ffmpeg { enabled autoUpdate installedVersion }
+        worker { autoUpdate installedVersion }
+    } }";
+    let read = || async {
+        let body = gql(&ctx, local, json!({})).await;
+        assert_no_errors(&body);
+        body["data"]["transcodeLocal"].clone()
+    };
+    let before = read().await;
+    assert_eq!(before["enabled"], json!(false));
+    assert_eq!(before["autoUpdate"], json!(true), "on by default");
+    assert_eq!(before["ffmpeg"]["installedVersion"], json!(null));
+    assert_eq!(before["worker"]["installedVersion"], json!(null));
+
+    let set = r#"mutation Set($enabled: Boolean!) {
+        setTranscodeLocalAutoUpdate(enabled: $enabled) {
+            autoUpdate ffmpeg { autoUpdate } worker { autoUpdate }
+        }
+    }"#;
+    let off = gql(&ctx, set, json!({"enabled": false})).await;
+    assert_no_errors(&off);
+    let off = &off["data"]["setTranscodeLocalAutoUpdate"];
+    assert_eq!(off["autoUpdate"], json!(false));
+    assert_eq!(off["ffmpeg"]["autoUpdate"], json!(false));
+    assert_eq!(off["worker"]["autoUpdate"], json!(false));
+
+    let refused = gql(
+        &ctx,
+        "mutation { updateTranscodeLocal { enabled } }",
+        json!({}),
+    )
+    .await;
+    assert_eq!(
+        refused["errors"][0]["extensions"]["reason"],
+        json!("TRANSCODE_LOCAL_WORKER_SWITCHED_OFF")
+    );
+
+    let set = r#"mutation Set($enabled: Boolean!) {
+        setTranscodeLocalEnabled(enabled: $enabled) { enabled ffmpeg { enabled } }
+    }"#;
+    for enabled in [true, false] {
+        let answer = gql(&ctx, set, json!({ "enabled": enabled })).await;
+        assert_no_errors(&answer);
+        let answer = &answer["data"]["setTranscodeLocalEnabled"];
+        assert_eq!(answer["enabled"], json!(enabled));
+        assert_eq!(answer["ffmpeg"]["enabled"], json!(enabled));
+        assert_eq!(read().await["enabled"], json!(enabled));
+    }
 }
 
 /// Start a pairing and show its nonce, as the waiting worker does over HTTP.
