@@ -47,7 +47,7 @@ export type TestMachine = {
 };
 
 type MachinesResult = {
-  transcodeManagedFfmpeg?: { enabled: boolean } | null;
+  transcodeLocal?: { enabled: boolean } | null;
   transcodeSshHosts?: { id: string; name: string; isEnabled: boolean }[] | null;
   transcodeWorkers?: {
     workers: { id: string; name: string; connected: boolean }[];
@@ -72,8 +72,9 @@ type TestOutcome = { sentWith: TranscodeExpert; machine: string } & (
 );
 
 /**
- * The machines a test or a comparison can run on: Scryer's own ffmpeg when
- * it is on, enabled SSH hosts and connected workers. Read once on mount.
+ * The machines a test or a comparison can run on: this machine when
+ * transcoding on it is on, enabled SSH hosts and connected workers. Read once
+ * on mount.
  */
 export function useTranscodeTestMachines(): {
   machines: TestMachine[] | null;
@@ -99,12 +100,12 @@ export function useTranscodeTestMachines(): {
           return;
         }
         const found: TestMachine[] = [];
-        if (data.transcodeManagedFfmpeg?.enabled) {
+        if (data.transcodeLocal?.enabled) {
           found.push({
             value: "SCRYER_FFMPEG",
             kind: "SCRYER_FFMPEG",
             id: null,
-            name: t("transcoding.expert.scryerFfmpeg"),
+            name: t("transcoding.localWorker.machineName"),
           });
         }
         for (const host of data.transcodeSshHosts ?? []) {

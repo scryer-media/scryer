@@ -5,7 +5,6 @@ import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { Button } from "@/components/ui/button";
 import { STATUS_TONE_CLASS } from "@/components/views/settings/transcoding/transcode-section-card";
-import { TranscodeManagedWorkerInstall } from "@/components/views/settings/transcoding/transcode-managed-worker-install";
 import { TranscodeWorkerCapabilitiesDialog } from "@/components/views/settings/transcoding/transcode-worker-capabilities-dialog";
 import {
   TranscodeWorkerDetail,
@@ -39,10 +38,9 @@ import {
 const ID = "settings-transcoding-local-worker";
 
 /**
- * Scryer's own worker: the managed worker's installed release and install
- * state, then the worker detail every worker has. The detail is read again
- * when the server says it changed, while the tab is visible, and once on
- * return to the tab.
+ * Scryer's own worker: its schedule, how it runs, and the detail every worker
+ * has. It is read again when the server says it changed, while the tab is
+ * visible, and once on return to the tab.
  */
 export function TranscodeLocalWorkerStatus() {
   const t = useTranslate();
@@ -101,7 +99,7 @@ export function TranscodeLocalWorkerStatus() {
     }
   };
 
-  if (!status) return <TranscodeManagedWorkerInstall />;
+  if (!status) return null;
   const worker = status.worker;
   const connected = worker?.connected ?? false;
   // Once it has run or tried to, there is a worker to restart.
@@ -115,161 +113,152 @@ export function TranscodeLocalWorkerStatus() {
     setStatus((current) => (current ? { ...current, worker: next } : current));
 
   return (
-    <>
-      <TranscodeManagedWorkerInstall />
-      <div id={ID} className="space-y-3 pb-4">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-medium text-foreground">
-              {t("transcoding.localWorker.heading")}
-            </p>
-            <div className="flex flex-wrap gap-2">
+    <div id={ID} className="space-y-3 pb-4">
+      <div className="space-y-1">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-medium text-foreground">
+            {t("transcoding.localWorker.heading")}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              id={`${ID}-schedule`}
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setDialog("schedule")}
+            >
+              {t("transcoding.settings.schedule")}
+            </Button>
+            {started ? (
               <Button
-                id={`${ID}-schedule`}
+                id={`${ID}-restart`}
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => setDialog("schedule")}
+                disabled={restarting}
+                onClick={() =>
+                  worker?.busy ? setDialog("restart") : void restart()
+                }
               >
-                {t("transcoding.settings.schedule")}
+                {restarting ? (
+                  <LoadingMark className="h-4 w-4" />
+                ) : (
+                  <RefreshCw className="h-4 w-4" />
+                )}
+                {t("transcoding.localWorker.restart")}
               </Button>
-              {started ? (
+            ) : null}
+          </div>
+        </div>
+        <p
+          id={`${ID}-status`}
+          className={cn("text-sm", state.tone && STATUS_TONE_CLASS[state.tone])}
+        >
+          {state.text}
+        </p>
+        <TranscodeWorkerScheduleStatus
+          id={`${ID}-outside-schedule`}
+          schedule={status.schedule}
+        />
+        {!connected && status.lastExitReason ? (
+          <p
+            id={`${ID}-exit`}
+            data-code={status.lastExitReason}
+            className={cn(
+              "text-xs",
+              transcodeLocalWorkerEndedCleanly(status.lastExitReason)
+                ? "text-muted-foreground"
+                : STATUS_TONE_CLASS.warn,
+            )}
+          >
+            {transcodeLocalWorkerExitMessage(status.lastExitReason, t)}
+          </p>
+        ) : null}
+        {!connected && status.restartingAt ? (
+          <p id={`${ID}-restarting`} className="text-xs text-muted-foreground">
+            {t("transcoding.localWorker.restartingAt", {
+              time: formatUiDateTime(status.restartingAt, dateTimeFormat),
+            })}
+          </p>
+        ) : null}
+      </div>
+      {worker ? (
+        <TranscodeWorkerDetail
+          worker={worker}
+          idPrefix={ID}
+          t={t}
+          lastExit={
+            connected && status.lastExitReason
+              ? transcodeLocalWorkerExitMessage(status.lastExitReason, t)
+              : null
+          }
+          actions={
+            <>
+              {worker.status === "SEEN" ? (
                 <Button
-                  id={`${ID}-restart`}
+                  id={`${ID}-capabilities`}
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={restarting}
-                  onClick={() =>
-                    worker?.busy ? setDialog("restart") : void restart()
-                  }
+                  onClick={() => setDialog("capabilities")}
                 >
-                  {restarting ? (
-                    <LoadingMark className="h-4 w-4" />
-                  ) : (
-                    <RefreshCw className="h-4 w-4" />
-                  )}
-                  {t("transcoding.localWorker.restart")}
+                  {t("transcoding.workers.capabilities")}
                 </Button>
               ) : null}
-            </div>
-          </div>
-          <p
-            id={`${ID}-status`}
-            className={cn(
-              "text-sm",
-              state.tone && STATUS_TONE_CLASS[state.tone],
-            )}
-          >
-            {state.text}
-          </p>
-          <TranscodeWorkerScheduleStatus
-            id={`${ID}-outside-schedule`}
-            schedule={status.schedule}
-          />
-          {!connected && status.lastExitReason ? (
-            <p
-              id={`${ID}-exit`}
-              data-code={status.lastExitReason}
-              className={cn(
-                "text-xs",
-                transcodeLocalWorkerEndedCleanly(status.lastExitReason)
-                  ? "text-muted-foreground"
-                  : STATUS_TONE_CLASS.warn,
-              )}
-            >
-              {transcodeLocalWorkerExitMessage(status.lastExitReason, t)}
-            </p>
-          ) : null}
-          {!connected && status.restartingAt ? (
-            <p
-              id={`${ID}-restarting`}
-              className="text-xs text-muted-foreground"
-            >
-              {t("transcoding.localWorker.restartingAt", {
-                time: formatUiDateTime(status.restartingAt, dateTimeFormat),
-              })}
-            </p>
-          ) : null}
-        </div>
-        {worker ? (
-          <TranscodeWorkerDetail
-            worker={worker}
-            idPrefix={ID}
-            t={t}
-            lastExit={
-              connected && status.lastExitReason
-                ? transcodeLocalWorkerExitMessage(status.lastExitReason, t)
-                : null
-            }
-            actions={
-              <>
-                {worker.status === "SEEN" ? (
-                  <Button
-                    id={`${ID}-capabilities`}
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setDialog("capabilities")}
-                  >
-                    {t("transcoding.workers.capabilities")}
-                  </Button>
-                ) : null}
-                {worker.parkedJobCount > 0 ? (
-                  <Button
-                    id={`${ID}-parked`}
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setDialog("parked")}
-                  >
-                    {t("transcoding.workers.parkedJobs")}
-                  </Button>
-                ) : null}
-              </>
-            }
-          />
-        ) : null}
-        <ConfirmDialog
-          open={dialog === "restart"}
-          title={t("transcoding.localWorker.restartConfirmTitle")}
-          description={t("transcoding.localWorker.restartConfirm")}
-          confirmLabel={t("transcoding.localWorker.restart")}
-          cancelLabel={t("label.cancel")}
-          contentId={`${ID}-restart-confirm`}
-          confirmButtonId={`${ID}-restart-confirm-button`}
-          isBusy={restarting}
-          onConfirm={restart}
-          onCancel={() => setDialog(null)}
+              {worker.parkedJobCount > 0 ? (
+                <Button
+                  id={`${ID}-parked`}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setDialog("parked")}
+                >
+                  {t("transcoding.workers.parkedJobs")}
+                </Button>
+              ) : null}
+            </>
+          }
         />
-        {dialog === "schedule" ? (
-          <TranscodeWorkerScheduleDialog
-            workerName={worker?.name ?? t("transcoding.localWorker.heading")}
-            schedule={status.schedule}
-            canManage
-            onSaved={(schedule) =>
-              setStatus((current) =>
-                current ? { ...current, schedule } : current,
-              )
-            }
-            onClose={() => setDialog(null)}
-          />
-        ) : null}
-        {worker && dialog === "capabilities" ? (
-          <TranscodeWorkerCapabilitiesDialog
-            worker={worker}
-            onClose={() => setDialog(null)}
-          />
-        ) : null}
-        {worker && dialog === "parked" ? (
-          <TranscodeWorkerParkedJobsDialog
-            worker={worker}
-            canManage
-            onWorkerChange={replaceWorker}
-            onClose={() => setDialog(null)}
-          />
-        ) : null}
-      </div>
-    </>
+      ) : null}
+      <ConfirmDialog
+        open={dialog === "restart"}
+        title={t("transcoding.localWorker.restartConfirmTitle")}
+        description={t("transcoding.localWorker.restartConfirm")}
+        confirmLabel={t("transcoding.localWorker.restart")}
+        cancelLabel={t("label.cancel")}
+        contentId={`${ID}-restart-confirm`}
+        confirmButtonId={`${ID}-restart-confirm-button`}
+        isBusy={restarting}
+        onConfirm={restart}
+        onCancel={() => setDialog(null)}
+      />
+      {dialog === "schedule" ? (
+        <TranscodeWorkerScheduleDialog
+          workerName={worker?.name ?? t("transcoding.localWorker.heading")}
+          schedule={status.schedule}
+          canManage
+          onSaved={(schedule) =>
+            setStatus((current) =>
+              current ? { ...current, schedule } : current,
+            )
+          }
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+      {worker && dialog === "capabilities" ? (
+        <TranscodeWorkerCapabilitiesDialog
+          worker={worker}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+      {worker && dialog === "parked" ? (
+        <TranscodeWorkerParkedJobsDialog
+          worker={worker}
+          canManage
+          onWorkerChange={replaceWorker}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+    </div>
   );
 }

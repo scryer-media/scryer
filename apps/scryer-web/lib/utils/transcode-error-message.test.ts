@@ -650,6 +650,20 @@ test("a managed ffmpeg failure follows its stored code", () => {
     ),
     en["transcoding.refusal.managedFfmpegInstallFailed"],
   );
+  assert.equal(
+    transcodeManagedFfmpegFailureMessage(
+      failure("TRANSCODE_LOCAL_FFMPEG_REMOVE_FAILED"),
+      t,
+    ),
+    en["transcoding.refusal.managedFfmpegRemoveFailed"],
+  );
+  assert.equal(
+    transcodeManagedFfmpegFailureMessage(
+      failure("TRANSCODE_MANAGED_WORKER_REMOVE_FAILED"),
+      t,
+    ),
+    en["transcoding.refusal.managedWorkerRemoveFailed"],
+  );
   // A glibc refusal names both versions from their fields.
   const glibc = transcodeManagedFfmpegFailureMessage(
     {

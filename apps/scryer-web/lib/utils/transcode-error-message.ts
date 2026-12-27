@@ -244,6 +244,8 @@ export const TRANSCODE_REFUSAL_KEYS = {
     "transcoding.refusal.managedFfmpegGlibcTooOld",
   TRANSCODE_LOCAL_FFMPEG_INSTALL_FAILED:
     "transcoding.refusal.managedFfmpegInstallFailed",
+  TRANSCODE_LOCAL_FFMPEG_REMOVE_FAILED:
+    "transcoding.refusal.managedFfmpegRemoveFailed",
   TRANSCODE_LOCAL_FFMPEG_NEW_BINARY_CHECK_FAILED:
     "transcoding.refusal.managedFfmpegNewBinaryDidNotRun",
   TRANSCODE_LOCAL_FFMPEG_VERIFICATION_NOT_COMPILED:
@@ -283,6 +285,8 @@ export const TRANSCODE_REFUSAL_KEYS = {
     "transcoding.refusal.managedWorkerGlibcTooOld",
   TRANSCODE_MANAGED_WORKER_INSTALL_FAILED:
     "transcoding.refusal.managedWorkerInstallFailed",
+  TRANSCODE_MANAGED_WORKER_REMOVE_FAILED:
+    "transcoding.refusal.managedWorkerRemoveFailed",
   TRANSCODE_MANAGED_WORKER_NEW_BINARY_CHECK_FAILED:
     "transcoding.refusal.managedWorkerNewBinaryDidNotRun",
   TRANSCODE_TEST_NOTHING_TO_TEST: "transcoding.refusal.testNothingToTest",

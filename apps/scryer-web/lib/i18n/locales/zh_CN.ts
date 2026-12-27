@@ -601,10 +601,8 @@ const zh_CN: LocaleDictionary = {
     "网络共享不允许访问此路径。",
   "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
     "此文件位于网络共享上，而网络共享不会说明文件是否还有其他硬链接，因此已保留该文件。",
-  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
-    "网络共享未连接。",
-  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
-    "网络共享未响应。",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED": "网络共享未连接。",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE": "网络共享未响应。",
   "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
     "无法读取网络共享上的此路径。",
   "error.reason.HTTP_API_EXPLORER_DISABLED": "API 浏览器已禁用。",
@@ -3425,8 +3423,7 @@ const zh_CN: LocaleDictionary = {
   "importHistory.skipReason.ARCHIVE_EXTRACTION_BLOCKED":
     "解压缩已被阻止，需重试才能继续",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT": "作品文件夹需要处理",
-  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
-    "已完成的下载不在其位置。",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING": "已完成的下载不在其位置。",
   "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
     "对已完成下载的访问遭拒。",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
@@ -3435,8 +3432,7 @@ const zh_CN: LocaleDictionary = {
     "无法连接到已完成下载所在的服务器。",
   "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
     "已完成下载所在的服务器拒绝了连接。",
-  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
-    "读取已完成的下载超时。",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT": "读取已完成的下载超时。",
   "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
     "读取已完成的下载时，与服务器的连接已断开。",
   "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
@@ -9107,8 +9103,7 @@ const zh_CN: LocaleDictionary = {
     "此账号在该服务的配额已用完。请等待配额重置或提高上限。",
   "plugins.failure.itemNotFound": "服务上已不再有此项目。",
   "plugins.failure.downloadRejected": "下载客户端拒绝了此下载。",
-  "plugins.failure.pathNotWritable":
-    "插件无法写入配置的文件夹。",
+  "plugins.failure.pathNotWritable": "插件无法写入配置的文件夹。",
   "plugins.failure.unknown": "插件报告了一个问题：{{code}}",
   "status.testingIndexerConnection": "正在测试连接…",
   "status.indexerConnectionTestPassed": "索引器连接测试通过。",
@@ -14540,9 +14535,24 @@ const zh_CN: LocaleDictionary = {
   "transcoding.localWorker.exit.linkTimeout":
     "Scryer 已将其停止：它未在规定时间内响应连接。",
   "transcoding.localWorker.exit.startFailed": "无法启动。详情见 Scryer 日志。",
-  "transcoding.managedFfmpeg.title": "Scryer 的 ffmpeg",
-  "transcoding.managedFfmpeg.help":
-    "Scryer 可以下载自己的 ffmpeg 构建，在这台机器上执行转码。只会安装 Scryer 已签名的 ffmpeg 版本，且每个版本在使用前都会经过验证。",
+  "transcoding.local.enabledHelp":
+    "在这台机器上执行转码任务。开启后会安装 Scryer 的转码工作进程和 ffmpeg，每个版本在使用前都会经过验证。关闭后会将其移除。",
+  "transcoding.local.enableTitle": "在这台机器上转码？",
+  "transcoding.local.enableDescription":
+    "要在这台机器上转码，Scryer 需要安装额外的软件：它的转码工作进程和 ffmpeg。",
+  "transcoding.local.enableConfirm": "安装并开启",
+  "transcoding.local.disableTitle": "停止在这台机器上转码？",
+  "transcoding.local.disableDescription":
+    "关闭这台机器上的转码会移除已安装的软件。",
+  "transcoding.local.disableConfirm": "关闭并移除",
+  "transcoding.local.autoUpdateOffTitle": "关闭自动更新？",
+  "transcoding.local.autoUpdateOffDescription":
+    "关闭更新后，Scryer 将无法更新此软件来修补漏洞。",
+  "transcoding.local.autoUpdateOffConfirm": "关闭更新",
+  "transcoding.local.autoUpdateHelp":
+    "转码工作进程和 ffmpeg 发布新版本时自动安装。新版本通过验证前，继续使用已安装的版本。",
+  "transcoding.local.removing": "正在移除已安装的软件…",
+  "transcoding.local.installNow": "立即安装",
   "transcoding.managedFfmpeg.unavailable": "此平台没有 Scryer 的 ffmpeg 构建。",
   "transcoding.managedFfmpeg.notInstalled": "未安装。",
   "transcoding.managedFfmpeg.installed": "已安装：{{version}}",
@@ -14550,12 +14560,8 @@ const zh_CN: LocaleDictionary = {
   "transcoding.managedFfmpeg.upToDate": "已是最新。",
   "transcoding.managedFfmpeg.lastChecked": "上次检查：{{time}}。",
   "transcoding.managedFfmpeg.check": "检查更新",
-  "transcoding.managedFfmpeg.install": "安装 ffmpeg {{version}}",
-  "transcoding.managedFfmpeg.update": "升级到 {{version}}",
   "transcoding.managedFfmpeg.outdated":
     "Scryer 的 ffmpeg {{installed}} 过旧，无法读取光盘、显示光盘菜单或生成预览。它仍会执行其他转码。如需处理光盘，请升级到 {{required}}。",
-  "transcoding.managedFfmpeg.installStarted": "正在后台安装 Scryer 的 ffmpeg。",
-  "transcoding.managedFfmpeg.updateStarted": "正在后台更新 Scryer 的 ffmpeg。",
   "transcoding.managedFfmpeg.phase.verifying": "正在验证版本 {{version}}…",
   "transcoding.managedFfmpeg.phase.downloading":
     "正在下载 {{version}}：{{downloaded}} / {{total}}",
@@ -14563,13 +14569,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.managedFfmpeg.lastFailure":
     "上次尝试失败（{{time}}）：{{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "自动更新",
-  "transcoding.managedFfmpeg.autoUpdateHelp":
-    "Scryer 的 ffmpeg 发布新版本后自动安装。在新构建通过验证之前，继续使用已安装的构建。",
   "transcoding.managedFfmpeg.enabled": "在这台机器上转码",
-  "transcoding.managedFfmpeg.enabledHelp":
-    "让 Scryer 的 ffmpeg 在这台机器上承接转码任务。默认关闭。",
-  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
-    "安装后，让 Scryer 的 ffmpeg 在这台机器上承接转码任务。安装本身不会开启此项。",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "这台机器是小型主机，因此只在远程工作节点和 SSH 主机上转码。",
   "transcoding.refusal.managedFfmpegNotInstalled": "未安装 Scryer 的 ffmpeg。",
@@ -14599,7 +14599,6 @@ const zh_CN: LocaleDictionary = {
     "此 Scryer 构建无法验证 ffmpeg 版本，因此不会安装任何版本。",
   "transcoding.managedFfmpeg.binaryMissing":
     "此版本的二进制文件缺失。重新安装后即可再次使用 Scryer 的 ffmpeg。",
-  "transcoding.managedFfmpeg.reinstall": "重新安装 {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "此 Scryer 的 ffmpeg 构建需要 glibc {{required}} 或更高版本，而本机的 glibc 为 {{host}}，因此未安装任何内容。",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
@@ -14612,16 +14611,11 @@ const zh_CN: LocaleDictionary = {
     "Scryer 的 ffmpeg {{version}} 已下载，但报告的版本低于 Scryer 所需，因此未启用。继续使用 {{kept}}。",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "无法安装 Scryer 的 ffmpeg。详细信息请查看服务器日志。",
+  "transcoding.refusal.managedFfmpegRemoveFailed":
+    "无法移除 Scryer 的 ffmpeg。Scryer 稍后会重试。",
   "transcoding.managedWorker.heading": "转码工作进程",
-  "transcoding.managedWorker.install": "安装工作进程 {{version}}",
-  "transcoding.managedWorker.installStarted": "正在后台安装转码工作进程。",
-  "transcoding.managedWorker.updateStarted": "正在后台更新转码工作进程。",
-  "transcoding.managedWorker.autoUpdateHelp":
-    "转码工作进程发布新版本时自动安装。新版本通过验证前，继续使用已安装的工作进程。",
   "transcoding.managedWorker.binaryMissing":
     "此版本的工作进程已丢失。请重新安装，以便在本机重新转码。",
-  "transcoding.managedWorker.waiting":
-    "本机的转码任务会等待，直到工作进程安装完成。",
   "transcoding.managedWorker.unavailable": "此平台没有转码工作进程的构建。",
   "transcoding.managedWorker.outdated":
     "工作进程 {{installed}} 早于此版本 Scryer 所需的 {{required}}，因此不会启动。请安装 {{required}} 以在本机转码。",
@@ -14655,6 +14649,8 @@ const zh_CN: LocaleDictionary = {
     "此转码工作进程构建需要 glibc {{required}} 或更高版本，而本机为 glibc {{host}}，因此未安装任何内容。",
   "transcoding.refusal.managedWorkerInstallFailed":
     "无法安装转码工作进程。详情请查看服务器日志。",
+  "transcoding.refusal.managedWorkerRemoveFailed":
+    "无法移除转码工作进程。Scryer 稍后会重试。",
   "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
     "已下载转码工作进程 {{version}}，但无法运行，因此未安装。",
   "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
@@ -14735,9 +14731,8 @@ const zh_CN: LocaleDictionary = {
   "transcoding.expert.commandLine": "命令行",
   "transcoding.expert.test": "测试",
   "transcoding.expert.testMachine": "测试机器",
-  "transcoding.expert.scryerFfmpeg": "Scryer 的 ffmpeg",
   "transcoding.expert.noTestMachine":
-    "没有可用于测试的机器。请开启 Scryer 的 ffmpeg、添加 SSH 主机或连接工作节点。",
+    "没有可用于测试的机器。请开启在这台机器上转码、添加 SSH 主机或连接工作节点。",
   "transcoding.expert.testPassed":
     "在 {{machine}} 上通过：{{seconds}} 秒处理 {{frames}} 帧",
   "transcoding.expert.testFailed": "在 {{machine}} 上失败",
@@ -15735,8 +15730,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.OIDC_STEP_UP_NOT_ALLOWED":
     "请改用身份验证器应用或通行密钥进行确认。",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "请在开始登录的浏览器中完成登录。",
-  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
-    "此 Weaver 不支持连接。",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE": "此 Weaver 不支持连接。",
   "error.reason.WEAVER_LINK_UNREACHABLE": "无法访问 Weaver。",
   "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
     "只有 Weaver 下载客户端可以这样连接。",
@@ -15756,8 +15750,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.WEAVER_LINK_ANSWER_INVALID":
     "Weaver 发送了 Scryer 无法使用的响应。",
   "error.reason.WEAVER_LINK_ENDED": "Weaver 已结束此连接。",
-  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
-    "Weaver 不再识别 Scryer。",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED": "Weaver 不再识别 Scryer。",
   "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
     "该地址现在指向的 Weaver 与之前连接的不同。",
   "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
@@ -15876,7 +15869,8 @@ const zh_CN: LocaleDictionary = {
   "pairing.addDevice": "添加设备",
   "pairing.instructions": "扫描二维码，或打开此地址并输入下方的代码。",
   "pairing.newCodeIn": "{{time}} 后更换新代码",
-  "pairing.paused": "错误代码次数过多，配对已暂停。新代码将在 {{time}} 后显示。",
+  "pairing.paused":
+    "错误代码次数过多，配对已暂停。新代码将在 {{time}} 后显示。",
   "pairing.networkOff": "Scryer 目前只接受本设备的连接。",
   "pairing.noDevices": "尚未配对其他设备。",
   "pairing.deviceLabel": "{{platform}} 上的 {{browser}}",
@@ -15885,7 +15879,8 @@ const zh_CN: LocaleDictionary = {
   "pairing.qrLabel": "配对二维码",
   "pairing.failed": "出了点问题。",
   "pairing.enterTitle": "配对此设备",
-  "pairing.enterDescription": "请输入运行 Scryer 的设备上“设置”→“安全”中显示的代码。",
+  "pairing.enterDescription":
+    "请输入运行 Scryer 的设备上“设置”→“安全”中显示的代码。",
   "pairing.codeLabel": "配对代码",
   "pairing.pair": "配对",
   "pairing.pairing": "正在配对…",
@@ -15894,7 +15889,8 @@ const zh_CN: LocaleDictionary = {
   "error.reason.DEVICE_PAIRING_PAUSED": "错误代码次数过多。",
   "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "已配对的设备过多。",
   "error.reason.DEVICE_PAIRING_REMOVED": "此设备已被移除。",
-  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY": "只有运行 Scryer 的设备才能添加或移除设备。",
+  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY":
+    "只有运行 Scryer 的设备才能添加或移除设备。",
   "error.reason.DEVICE_PAIRING_SESSION_FIXED": "已配对的设备无法开始其他会话。",
   "tvSetup.keyOk": "OK",
   "tvSetup.keyBack": "返回",
@@ -15922,9 +15918,11 @@ const zh_CN: LocaleDictionary = {
   "tvSetup.phoneStep3Note": "手机会保持登录状态。可随时在设置中移除。",
   "tvSetup.phoneHere": "还是在这里设置",
   "tvSetup.pairOrOpen": "或者打开此地址并输入代码",
-  "tvSetup.pairNetworkOff": "目前 Scryer 只响应这台电视。让它也响应家庭网络后，手机或笔记本电脑才能加入。",
+  "tvSetup.pairNetworkOff":
+    "目前 Scryer 只响应这台电视。让它也响应家庭网络后，手机或笔记本电脑才能加入。",
   "tvSetup.pairAllow": "允许其他设备",
-  "tvSetup.pairAllowNote": "Scryer 将重新启动，需要几秒钟。设备仍需输入此屏幕上的代码才能进入。",
+  "tvSetup.pairAllowNote":
+    "Scryer 将重新启动，需要几秒钟。设备仍需输入此屏幕上的代码才能进入。",
   "tvSetup.collectTitle": "你收藏什么？",
   "tvSetup.storageTitle": "媒体库放在哪里？",
   "tvSetup.storageOwn": "Scryer 自己的文件夹",
@@ -15940,7 +15938,8 @@ const zh_CN: LocaleDictionary = {
   "tvSetup.storageUse": "使用这块磁盘",
   "tvSetup.chooseFolders": "选择文件夹",
   "tvSetup.foldersTitle": "选择文件夹",
-  "tvSetup.foldersBody": "适用于已有的媒体库。Scryer 会读取其中的内容，并把新内容整理到旁边。",
+  "tvSetup.foldersBody":
+    "适用于已有的媒体库。Scryer 会读取其中的内容，并把新内容整理到旁边。",
   "tvSetup.foldersChoose": "选择一个文件夹",
   "tvSetup.foldersChoosing": "正在选择",
   "tvSetup.foldersChosen": "已选择",
@@ -15952,16 +15951,19 @@ const zh_CN: LocaleDictionary = {
   "tvSetup.foldersTooMany": "仅显示前 {{count}} 个文件夹。",
   "tvSetup.foldersAllChosen": "所有文件夹都已选好。",
   "tvSetup.qualityTitle": "画质要多好？",
-  "tvSetup.qualityBody": "Scryer 追求的画质。它会获取不超过此级别的最佳发布版本，并在出现更好的版本时升级。",
+  "tvSetup.qualityBody":
+    "Scryer 追求的画质。它会获取不超过此级别的最佳发布版本，并在出现更好的版本时升级。",
   "tvSetup.qualityFilmSize": "一部电影约占",
   "tvSetup.qualityFits": "可容纳电影（部），约",
-  "tvSetup.qualityCounted": "按 {{name}} 上的 {{available}} 可用空间计算。电影、剧集和动漫以后可在设置中分别调整。",
+  "tvSetup.qualityCounted":
+    "按 {{name}} 上的 {{available}} 可用空间计算。电影、剧集和动漫以后可在设置中分别调整。",
   "tvSetup.qualityLater": "电影、剧集和动漫以后可在设置中分别调整。",
   "tvSetup.scryerDoes": "查找并整理",
   "tvSetup.weaverDoes": "下载",
   "tvSetup.weaverLooking": "正在这台电视上查找 Weaver…",
   "tvSetup.weaverHere": "Weaver 就在这台电视上",
-  "tvSetup.weaverHereBody": "Scryer 会向 Weaver 请求访问权限。你只需在 Weaver 的屏幕上同意一次，无需输入任何内容。",
+  "tvSetup.weaverHereBody":
+    "Scryer 会向 Weaver 请求访问权限。你只需在 Weaver 的屏幕上同意一次，无需输入任何内容。",
   "tvSetup.weaverConnect": "连接 Weaver",
   "tvSetup.weaverConnected": "Weaver 已连接",
   "tvSetup.weaverMay": "Scryer 可以",
@@ -15973,14 +15975,16 @@ const zh_CN: LocaleDictionary = {
   "tvSetup.weaverNotInstalled": "这台电视上还没有 Weaver。",
   "tvSetup.weaverNotStarted": "Weaver 已在这台电视上，但没有运行。",
   "tvSetup.weaverNotAnswering": "Weaver 没有响应。",
-  "tvSetup.weaverNotRecognised": "这台电视上的 Weaver 不接受来自此 Scryer 的请求。",
+  "tvSetup.weaverNotRecognised":
+    "这台电视上的 Weaver 不接受来自此 Scryer 的请求。",
   "tvSetup.weaverNoAddress": "Weaver 没有说明它在哪里运行。",
   "tvSetup.lookAgain": "再检查一次",
   "tvSetup.lookAgainNote": "Weaver 现已安装并在运行",
   "tvSetup.skipDownloaderNote": "Scryer 可以搜索，但暂时不会下载任何内容",
   "tvSetup.weaverWhat": "Usenet 和种子，就在这台电视上",
   "tvSetup.indexerTitle": "有一步需要键盘",
-  "tvSetup.indexerBody": "索引器是 Scryer 搜索的地方。添加索引器需要地址和一长串密钥，请用手机或笔记本电脑完成。",
+  "tvSetup.indexerBody":
+    "索引器是 Scryer 搜索的地方。添加索引器需要地址和一长串密钥，请用手机或笔记本电脑完成。",
   "tvSetup.indexerWaiting": "正在等待索引器",
   "tvSetup.indexerSaved": "已保存一个索引器",
   "tvSetup.indexerPaired": "已配对一部手机或笔记本电脑",
@@ -16762,7 +16766,8 @@ const zh_CN: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_GUEST_ONLY": "服务器以访客身份登录了此账户。",
   "error.reason.NETWORK_SHARE_SESSION_REFUSED": "服务器拒绝为此账户打开会话。",
   "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "服务器无法加密连接。",
-  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED": "服务器要求加密，这需要用户名和密码。",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED":
+    "服务器要求加密，这需要用户名和密码。",
   "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "服务器上没有该名称的共享。",
   "error.reason.NETWORK_SHARE_ACCESS_DENIED": "此账户无权打开该共享。",
   "error.reason.NETWORK_SHARE_BAD_ANSWER": "无法读取或信任服务器的响应。",
@@ -16778,7 +16783,8 @@ const zh_CN: LocaleDictionary = {
   "networkShares.searchFailed": "无法搜索网络。",
   "networkShares.noServersFound": "没有文件服务器响应。",
   "networkShares.unnamedServer": "未命名的服务器",
-  "networkShares.foundNote": "这些服务器在您的网络中作出了响应。Scryer 只会连接您选择的那一台。",
+  "networkShares.foundNote":
+    "这些服务器在您的网络中作出了响应。Scryer 只会连接您选择的那一台。",
   "networkShares.typeAddress": "输入服务器名称或地址",
   "networkShares.connect": "连接",
   "networkShares.connecting": "正在连接…",
@@ -16804,7 +16810,8 @@ const zh_CN: LocaleDictionary = {
   "tvApp.openFullAppNote": "适合鼠标或触控，不适合遥控器",
   "tvApp.shareAdded": "已添加 {{share}}",
   "tvApp.shareRemoved": "已移除 {{share}}",
-  "tvApp.shareRemoveNote": "移除后，Scryer 将不再使用该共享，并清除其账户信息。不会删除任何文件。",
+  "tvApp.shareRemoveNote":
+    "移除后，Scryer 将不再使用该共享，并清除其账户信息。不会删除任何文件。",
   "tvApp.more": "更多",
   "tvApp.refreshTitle": "刷新此影片",
   "tvApp.refreshStarted": "正在刷新 {{title}}",

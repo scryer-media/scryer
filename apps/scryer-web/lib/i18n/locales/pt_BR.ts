@@ -16339,9 +16339,25 @@ const pt_BR: LocaleDictionary = {
     "O Scryer o interrompeu: ele não respondeu a tempo na conexão.",
   "transcoding.localWorker.exit.startFailed":
     "Não foi possível iniciá-lo. O log do Scryer tem os detalhes.",
-  "transcoding.managedFfmpeg.title": "ffmpeg do Scryer",
-  "transcoding.managedFfmpeg.help":
-    "O Scryer pode baixar o próprio build do ffmpeg para executar transcodificações nesta máquina. Só são instaladas versões assinadas do ffmpeg do Scryer, e cada uma é verificada antes de ser usada.",
+  "transcoding.local.enabledHelp":
+    "Executa tarefas de transcodificação nesta máquina. Ao ativar, o worker de transcodificação e o ffmpeg do Scryer são instalados, e cada versão é verificada antes de ser usada. Ao desativar, eles são removidos.",
+  "transcoding.local.enableTitle": "Transcodificar nesta máquina?",
+  "transcoding.local.enableDescription":
+    "O Scryer precisa instalar software adicional para transcodificar nesta máquina: seu worker de transcodificação e o ffmpeg.",
+  "transcoding.local.enableConfirm": "Instalar e ativar",
+  "transcoding.local.disableTitle": "Parar de transcodificar nesta máquina?",
+  "transcoding.local.disableDescription":
+    "Desativar a transcodificação nesta máquina removerá o software instalado.",
+  "transcoding.local.disableConfirm": "Desativar e remover",
+  "transcoding.local.autoUpdateOffTitle":
+    "Desativar as atualizações automáticas?",
+  "transcoding.local.autoUpdateOffDescription":
+    "Desativar as atualizações impede o Scryer de atualizar este software para corrigir vulnerabilidades.",
+  "transcoding.local.autoUpdateOffConfirm": "Desativar atualizações",
+  "transcoding.local.autoUpdateHelp":
+    "Instala versões mais novas do worker de transcodificação e do ffmpeg quando são publicadas. As versões instaladas continuam em uso até as novas serem verificadas.",
+  "transcoding.local.removing": "Removendo o software instalado…",
+  "transcoding.local.installNow": "Instalar agora",
   "transcoding.managedFfmpeg.unavailable":
     "Não há build do ffmpeg do Scryer para esta plataforma.",
   "transcoding.managedFfmpeg.notInstalled": "Não instalado.",
@@ -16351,14 +16367,8 @@ const pt_BR: LocaleDictionary = {
   "transcoding.managedFfmpeg.upToDate": "Atualizado.",
   "transcoding.managedFfmpeg.lastChecked": "Última verificação: {{time}}.",
   "transcoding.managedFfmpeg.check": "Verificar atualizações",
-  "transcoding.managedFfmpeg.install": "Instalar ffmpeg {{version}}",
-  "transcoding.managedFfmpeg.update": "Atualizar para {{version}}",
   "transcoding.managedFfmpeg.outdated":
     "O ffmpeg {{installed}} do Scryer é antigo demais para ler discos, exibir seus menus ou gerar prévias. Ele ainda faz as outras transcodificações. Atualize para {{required}} para trabalhar com discos.",
-  "transcoding.managedFfmpeg.installStarted":
-    "Instalando o ffmpeg do Scryer em segundo plano.",
-  "transcoding.managedFfmpeg.updateStarted":
-    "Atualizando o ffmpeg do Scryer em segundo plano.",
   "transcoding.managedFfmpeg.phase.verifying":
     "Verificando a versão {{version}}…",
   "transcoding.managedFfmpeg.phase.downloading":
@@ -16367,13 +16377,7 @@ const pt_BR: LocaleDictionary = {
   "transcoding.managedFfmpeg.lastFailure":
     "A última tentativa falhou ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Atualizar automaticamente",
-  "transcoding.managedFfmpeg.autoUpdateHelp":
-    "Instala versões mais novas do ffmpeg do Scryer quando são publicadas. O build instalado continua em uso até o novo ser verificado.",
   "transcoding.managedFfmpeg.enabled": "Transcodificar nesta máquina",
-  "transcoding.managedFfmpeg.enabledHelp":
-    "O ffmpeg do Scryer aceita tarefas de transcodificação nesta máquina. Desativado por padrão.",
-  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
-    "O ffmpeg do Scryer vai aceitar tarefas de transcodificação nesta máquina depois de instalado. Instalar não ativa esta opção.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Esta máquina é um host pequeno, então só transcodifica em workers remotos e hosts SSH.",
   "transcoding.refusal.managedFfmpegNotInstalled":
@@ -16404,7 +16408,6 @@ const pt_BR: LocaleDictionary = {
     "Este build do Scryer não consegue verificar versões do ffmpeg, então não instala nenhuma.",
   "transcoding.managedFfmpeg.binaryMissing":
     "O binário desta versão está faltando. Reinstale-o para usar o ffmpeg do Scryer novamente.",
-  "transcoding.managedFfmpeg.reinstall": "Reinstalar {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "Esta compilação do ffmpeg do Scryer precisa da glibc {{required}} ou mais recente, e esta máquina tem a glibc {{host}}, então nada foi instalado.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
@@ -16417,18 +16420,11 @@ const pt_BR: LocaleDictionary = {
     "O ffmpeg {{version}} do Scryer foi baixado, mas informa uma versão mais antiga do que o Scryer precisa, então não está em uso. {{kept}} continua em uso.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Não foi possível instalar o ffmpeg do Scryer. O log do servidor tem os detalhes.",
+  "transcoding.refusal.managedFfmpegRemoveFailed":
+    "Não foi possível remover o ffmpeg do Scryer. O Scryer tentará novamente em breve.",
   "transcoding.managedWorker.heading": "Worker de transcodificação",
-  "transcoding.managedWorker.install": "Instalar worker {{version}}",
-  "transcoding.managedWorker.installStarted":
-    "Instalando o worker de transcodificação em segundo plano.",
-  "transcoding.managedWorker.updateStarted":
-    "Atualizando o worker de transcodificação em segundo plano.",
-  "transcoding.managedWorker.autoUpdateHelp":
-    "Instalar novas versões do worker de transcodificação quando forem publicadas. O worker instalado continua em uso até o novo ser verificado.",
   "transcoding.managedWorker.binaryMissing":
     "O worker desta versão está faltando. Reinstale-o para voltar a transcodificar nesta máquina.",
-  "transcoding.managedWorker.waiting":
-    "As tarefas de transcodificação desta máquina aguardam até o worker ser instalado.",
   "transcoding.managedWorker.unavailable":
     "Nenhuma build do worker de transcodificação é feita para esta plataforma.",
   "transcoding.managedWorker.outdated":
@@ -16465,6 +16461,8 @@ const pt_BR: LocaleDictionary = {
     "Esta build do worker de transcodificação precisa da glibc {{required}} ou mais nova, e esta máquina tem glibc {{host}}, então nada foi instalado.",
   "transcoding.refusal.managedWorkerInstallFailed":
     "Não foi possível instalar o worker de transcodificação. O log do servidor tem os detalhes.",
+  "transcoding.refusal.managedWorkerRemoveFailed":
+    "Não foi possível remover o worker de transcodificação. O Scryer tentará novamente em breve.",
   "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
     "O worker de transcodificação {{version}} foi baixado mas não executou, então não foi instalado.",
   "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
@@ -16555,9 +16553,8 @@ const pt_BR: LocaleDictionary = {
   "transcoding.expert.commandLine": "Linha de comando",
   "transcoding.expert.test": "Testar",
   "transcoding.expert.testMachine": "Testar em",
-  "transcoding.expert.scryerFfmpeg": "ffmpeg do Scryer",
   "transcoding.expert.noTestMachine":
-    "Nenhuma máquina para testar. Ative o ffmpeg do Scryer, adicione um host SSH ou conecte um worker.",
+    "Nenhuma máquina para testar. Ative a transcodificação nesta máquina, adicione um host SSH ou conecte um worker.",
   "transcoding.expert.testPassed":
     "Passou em {{machine}}: {{frames}} quadros em {{seconds}} segundos",
   "transcoding.expert.testFailed": "Falhou em {{machine}}",
@@ -17691,8 +17688,7 @@ const pt_BR: LocaleDictionary = {
     "Abra o Scryer na URL pública dele para conectar ou corrija a URL pública nas configurações.",
   "error.reason.WEAVER_LINK_FLOW_EXPIRED":
     "A conexão expirou ou foi iniciada em outro navegador.",
-  "error.reason.WEAVER_LINK_BUSY":
-    "Há conexões demais aguardando resposta.",
+  "error.reason.WEAVER_LINK_BUSY": "Há conexões demais aguardando resposta.",
   "error.reason.WEAVER_LINK_DENIED": "O acesso foi negado no Weaver.",
   "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
     "O Weaver recusou a solicitação de conexão.",
@@ -17702,8 +17698,7 @@ const pt_BR: LocaleDictionary = {
     "O Weaver não registrou o Scryer.",
   "error.reason.WEAVER_LINK_ANSWER_INVALID":
     "O Weaver enviou uma resposta que o Scryer não pode usar.",
-  "error.reason.WEAVER_LINK_ENDED":
-    "O Weaver encerrou esta conexão.",
+  "error.reason.WEAVER_LINK_ENDED": "O Weaver encerrou esta conexão.",
   "error.reason.WEAVER_LINK_CLIENT_REJECTED":
     "O Weaver não reconhece mais o Scryer.",
   "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
@@ -17836,9 +17831,11 @@ const pt_BR: LocaleDictionary = {
     "A duração do OCR deve ser de 1 a 24 horas.",
   "pairing.title": "Outros dispositivos",
   "pairing.addDevice": "Adicionar um dispositivo",
-  "pairing.instructions": "Escaneie o código ou abra este endereço e digite o código abaixo.",
+  "pairing.instructions":
+    "Escaneie o código ou abra este endereço e digite o código abaixo.",
   "pairing.newCodeIn": "Novo código em {{time}}",
-  "pairing.paused": "O pareamento foi pausado após muitos códigos incorretos. Um novo código aparecerá em {{time}}.",
+  "pairing.paused":
+    "O pareamento foi pausado após muitos códigos incorretos. Um novo código aparecerá em {{time}}.",
   "pairing.networkOff": "O Scryer só escuta este dispositivo.",
   "pairing.noDevices": "Nenhum outro dispositivo está pareado.",
   "pairing.deviceLabel": "{{browser}} no {{platform}}",
@@ -17847,17 +17844,22 @@ const pt_BR: LocaleDictionary = {
   "pairing.qrLabel": "Código QR de pareamento",
   "pairing.failed": "Algo deu errado.",
   "pairing.enterTitle": "Parear este dispositivo",
-  "pairing.enterDescription": "Digite o código exibido no dispositivo que executa o Scryer, em Configurações, Segurança.",
+  "pairing.enterDescription":
+    "Digite o código exibido no dispositivo que executa o Scryer, em Configurações, Segurança.",
   "pairing.codeLabel": "Código de pareamento",
   "pairing.pair": "Parear",
   "pairing.pairing": "Pareando…",
-  "error.reason.DEVICE_PAIRING_NOT_OFFERED": "Nenhum código de pareamento está disponível.",
+  "error.reason.DEVICE_PAIRING_NOT_OFFERED":
+    "Nenhum código de pareamento está disponível.",
   "error.reason.DEVICE_PAIRING_CODE_WRONG": "Esse não é o código da tela.",
   "error.reason.DEVICE_PAIRING_PAUSED": "Muitos códigos incorretos.",
-  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "Há dispositivos demais pareados.",
+  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT":
+    "Há dispositivos demais pareados.",
   "error.reason.DEVICE_PAIRING_REMOVED": "Este dispositivo foi removido.",
-  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY": "Somente o dispositivo que executa o Scryer pode adicionar ou remover dispositivos.",
-  "error.reason.DEVICE_PAIRING_SESSION_FIXED": "Um dispositivo pareado não pode iniciar outra sessão.",
+  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY":
+    "Somente o dispositivo que executa o Scryer pode adicionar ou remover dispositivos.",
+  "error.reason.DEVICE_PAIRING_SESSION_FIXED":
+    "Um dispositivo pareado não pode iniciar outra sessão.",
   "tvSetup.keyOk": "OK",
   "tvSetup.keyBack": "VOLTAR",
   "tvSetup.hintChoose": "Escolher",
@@ -17879,14 +17881,18 @@ const pt_BR: LocaleDictionary = {
   "tvSetup.phoneTitle": "Termine em um celular ou notebook",
   "tvSetup.phoneStep1": "Entre na mesma rede desta TV",
   "tvSetup.phoneStep2": "Escaneie o código",
-  "tvSetup.phoneStep2Note": "Ou abra o endereço em um navegador e digite o código.",
+  "tvSetup.phoneStep2Note":
+    "Ou abra o endereço em um navegador e digite o código.",
   "tvSetup.phoneStep3": "Continue por lá",
-  "tvSetup.phoneStep3Note": "O celular continua conectado. Remova-o quando quiser em Configurações.",
+  "tvSetup.phoneStep3Note":
+    "O celular continua conectado. Remova-o quando quiser em Configurações.",
   "tvSetup.phoneHere": "Configurar aqui mesmo",
   "tvSetup.pairOrOpen": "ou abra este endereço e digite o código",
-  "tvSetup.pairNetworkOff": "Por enquanto o Scryer só responde a esta TV. Um celular ou notebook poderá entrar quando ele também responder à sua rede doméstica.",
+  "tvSetup.pairNetworkOff":
+    "Por enquanto o Scryer só responde a esta TV. Um celular ou notebook poderá entrar quando ele também responder à sua rede doméstica.",
   "tvSetup.pairAllow": "Permitir outros dispositivos",
-  "tvSetup.pairAllowNote": "O Scryer reinicia, o que leva alguns segundos. Um dispositivo ainda precisa do código desta tela para entrar.",
+  "tvSetup.pairAllowNote":
+    "O Scryer reinicia, o que leva alguns segundos. Um dispositivo ainda precisa do código desta tela para entrar.",
   "tvSetup.collectTitle": "O que você coleciona?",
   "tvSetup.storageTitle": "Onde sua biblioteca deve ficar?",
   "tvSetup.storageOwn": "A pasta do próprio Scryer",
@@ -17897,12 +17903,14 @@ const pt_BR: LocaleDictionary = {
   "tvSetup.storageNone": "Nenhum armazenamento encontrado.",
   "tvSetup.storagePlanTitle": "Uma biblioteca nova em {{name}}",
   "tvSetup.storageFits": "Filmes que cabem em 1080p: cerca de {{count}}",
-  "tvSetup.storageShared": "Um servidor de mídia nesta TV consegue ler os arquivos novos na hora.",
+  "tvSetup.storageShared":
+    "Um servidor de mídia nesta TV consegue ler os arquivos novos na hora.",
   "tvSetup.storageOwnPrivate": "Outros apps não conseguem ler esta pasta.",
   "tvSetup.storageUse": "Usar esta unidade",
   "tvSetup.chooseFolders": "Escolher pastas",
   "tvSetup.foldersTitle": "Escolha as pastas",
-  "tvSetup.foldersBody": "Para uma biblioteca que você já tem. O Scryer lê o que existe e guarda o que é novo ao lado.",
+  "tvSetup.foldersBody":
+    "Para uma biblioteca que você já tem. O Scryer lê o que existe e guarda o que é novo ao lado.",
   "tvSetup.foldersChoose": "Escolha uma pasta",
   "tvSetup.foldersChoosing": "Escolhendo",
   "tvSetup.foldersChosen": "Escolhida",
@@ -17914,35 +17922,43 @@ const pt_BR: LocaleDictionary = {
   "tvSetup.foldersTooMany": "Mostrando as primeiras {{count}} pastas.",
   "tvSetup.foldersAllChosen": "Todas as pastas foram escolhidas.",
   "tvSetup.qualityTitle": "Qual deve ser a qualidade da imagem?",
-  "tvSetup.qualityBody": "A imagem que o Scryer busca. Ele pega o melhor lançamento que encontrar até este nível e troca quando aparece um melhor.",
+  "tvSetup.qualityBody":
+    "A imagem que o Scryer busca. Ele pega o melhor lançamento que encontrar até este nível e troca quando aparece um melhor.",
   "tvSetup.qualityFilmSize": "Um filme ocupa cerca de",
   "tvSetup.qualityFits": "Filmes que cabem, cerca de",
-  "tvSetup.qualityCounted": "Calculado com os {{available}} livres em {{name}}. Filmes, Séries e Anime podem ser diferentes depois, em Configurações.",
-  "tvSetup.qualityLater": "Filmes, Séries e Anime podem ser diferentes depois, em Configurações.",
+  "tvSetup.qualityCounted":
+    "Calculado com os {{available}} livres em {{name}}. Filmes, Séries e Anime podem ser diferentes depois, em Configurações.",
+  "tvSetup.qualityLater":
+    "Filmes, Séries e Anime podem ser diferentes depois, em Configurações.",
   "tvSetup.scryerDoes": "Encontra e organiza",
   "tvSetup.weaverDoes": "Baixa",
   "tvSetup.weaverLooking": "Procurando o Weaver nesta TV…",
   "tvSetup.weaverHere": "O Weaver está nesta TV",
-  "tvSetup.weaverHereBody": "O Scryer pede acesso ao Weaver. Você diz sim uma vez, na tela do próprio Weaver, e não há nada para digitar.",
+  "tvSetup.weaverHereBody":
+    "O Scryer pede acesso ao Weaver. Você diz sim uma vez, na tela do próprio Weaver, e não há nada para digitar.",
   "tvSetup.weaverConnect": "Conectar o Weaver",
   "tvSetup.weaverConnected": "O Weaver está conectado",
   "tvSetup.weaverMay": "O Scryer pode",
   "tvSetup.weaverRuns": "O Weaver roda",
   "tvSetup.weaverOnThisTv": "Nesta TV",
   "tvSetup.otherDownloader": "Usar outro baixador",
-  "tvSetup.otherDownloaderNote": "SABnzbd, NZBGet, qBittorrent e outros na sua rede",
+  "tvSetup.otherDownloaderNote":
+    "SABnzbd, NZBGet, qBittorrent e outros na sua rede",
   "tvSetup.downloaderTitle": "O que deve baixar para o Scryer?",
   "tvSetup.weaverNotInstalled": "O Weaver ainda não está nesta TV.",
   "tvSetup.weaverNotStarted": "O Weaver está nesta TV, mas não está rodando.",
   "tvSetup.weaverNotAnswering": "O Weaver não está respondendo.",
-  "tvSetup.weaverNotRecognised": "O Weaver desta TV não aceita pedidos desta cópia do Scryer.",
+  "tvSetup.weaverNotRecognised":
+    "O Weaver desta TV não aceita pedidos desta cópia do Scryer.",
   "tvSetup.weaverNoAddress": "O Weaver não informou onde roda.",
   "tvSetup.lookAgain": "Procurar de novo",
   "tvSetup.lookAgainNote": "O Weaver já está instalado e rodando",
-  "tvSetup.skipDownloaderNote": "O Scryer consegue buscar, mas nada é baixado ainda",
+  "tvSetup.skipDownloaderNote":
+    "O Scryer consegue buscar, mas nada é baixado ainda",
   "tvSetup.weaverWhat": "Usenet e torrents, nesta TV",
   "tvSetup.indexerTitle": "Uma etapa precisa de teclado",
-  "tvSetup.indexerBody": "Um indexador é onde o Scryer busca. Adicionar um exige um endereço e uma chave longa, então faça isso em um celular ou notebook.",
+  "tvSetup.indexerBody":
+    "Um indexador é onde o Scryer busca. Adicionar um exige um endereço e uma chave longa, então faça isso em um celular ou notebook.",
   "tvSetup.indexerWaiting": "Aguardando um indexador",
   "tvSetup.indexerSaved": "Um indexador foi salvo",
   "tvSetup.indexerPaired": "Um celular ou notebook está pareado",
@@ -17976,13 +17992,15 @@ const pt_BR: LocaleDictionary = {
   "tvApp.onDisk": "Em disco: {{size}}",
   "tvApp.noFile": "Nenhum arquivo ainda",
   "tvApp.noFileWatching": "O Scryer está de olho em um lançamento.",
-  "tvApp.noFileNotWatching": "Este título não é monitorado, então o Scryer não está procurando por ele.",
+  "tvApp.noFileNotWatching":
+    "Este título não é monitorado, então o Scryer não está procurando por ele.",
   "tvApp.factHdr": "HDR",
   "tvApp.specials": "Especiais",
   "tvApp.episodesHave": "Episódios: {{have}} de {{expected}}",
   "tvApp.activityEmpty": "Nada está sendo baixado",
   "tvApp.timeLeft": "{{time}} restantes",
-  "tvApp.searchPrompt": "Encontre um título na sua biblioteca ou um novo para adicionar",
+  "tvApp.searchPrompt":
+    "Encontre um título na sua biblioteca ou um novo para adicionar",
   "tvApp.searchNew": "Ainda não está na sua biblioteca",
   "tvApp.addOptions": "Opções",
   "tvApp.addTo": "Adicionar a {{library}}",
@@ -18805,7 +18823,8 @@ const pt_BR: LocaleDictionary = {
   "optical.suggestions.undone":
     "Desfeito: os vínculos sugeridos foram removidos.",
   "networkShares.title": "Compartilhamentos de rede",
-  "networkShares.help": "O Scryer se conecta por conta própria a um compartilhamento em um NAS ou outro computador.",
+  "networkShares.help":
+    "O Scryer se conecta por conta própria a um compartilhamento em um NAS ou outro computador.",
   "networkShares.empty": "Ainda não há compartilhamentos de rede.",
   "networkShares.share": "Compartilhamento",
   "networkShares.passwordKeep": "Deixe em branco para manter a senha atual",
@@ -18819,32 +18838,55 @@ const pt_BR: LocaleDictionary = {
   "networkShares.protectionSigned": "Conexão assinada, não criptografada",
   "networkShares.protectionUnprotected": "Conexão sem proteção",
   "networkShares.failed": "A solicitação do compartilhamento de rede falhou.",
-  "networkShares.noSharesFound": "O servidor não oferece compartilhamentos a esta conta.",
-  "error.reason.NETWORK_SHARE_HOST_INVALID": "O servidor deve ser um nome de host ou um endereço IP.",
-  "error.reason.NETWORK_SHARE_NAME_INVALID": "Informe um único nome de compartilhamento, sem barras.",
-  "error.reason.NETWORK_SHARE_PORT_INVALID": "A porta deve estar entre 1 e 65535.",
-  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "O nome de usuário, a senha ou o domínio é longo demais.",
-  "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Este compartilhamento já foi adicionado.",
-  "error.reason.NETWORK_SHARE_LIMIT": "Não é possível adicionar mais compartilhamentos de rede.",
-  "error.reason.NETWORK_SHARE_NOT_FOUND": "Este compartilhamento de rede não existe mais.",
-  "error.reason.NETWORK_SHARE_IN_USE": "Uma pasta de biblioteca ou a lixeira está neste compartilhamento.",
-  "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "O nome do servidor não foi encontrado.",
-  "error.reason.NETWORK_SHARE_UNREACHABLE": "Não é possível alcançar o servidor.",
-  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "O servidor recusou a conexão.",
+  "networkShares.noSharesFound":
+    "O servidor não oferece compartilhamentos a esta conta.",
+  "error.reason.NETWORK_SHARE_HOST_INVALID":
+    "O servidor deve ser um nome de host ou um endereço IP.",
+  "error.reason.NETWORK_SHARE_NAME_INVALID":
+    "Informe um único nome de compartilhamento, sem barras.",
+  "error.reason.NETWORK_SHARE_PORT_INVALID":
+    "A porta deve estar entre 1 e 65535.",
+  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID":
+    "O nome de usuário, a senha ou o domínio é longo demais.",
+  "error.reason.NETWORK_SHARE_ALREADY_ADDED":
+    "Este compartilhamento já foi adicionado.",
+  "error.reason.NETWORK_SHARE_LIMIT":
+    "Não é possível adicionar mais compartilhamentos de rede.",
+  "error.reason.NETWORK_SHARE_NOT_FOUND":
+    "Este compartilhamento de rede não existe mais.",
+  "error.reason.NETWORK_SHARE_IN_USE":
+    "Uma pasta de biblioteca ou a lixeira está neste compartilhamento.",
+  "error.reason.NETWORK_SHARE_HOST_NOT_FOUND":
+    "O nome do servidor não foi encontrado.",
+  "error.reason.NETWORK_SHARE_UNREACHABLE":
+    "Não é possível alcançar o servidor.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED":
+    "O servidor recusou a conexão.",
   "error.reason.NETWORK_SHARE_TIMED_OUT": "O servidor não respondeu a tempo.",
-  "error.reason.NETWORK_SHARE_CONNECTION_LOST": "A conexão com o servidor foi perdida.",
-  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "O servidor recusou o nome de usuário ou a senha.",
-  "error.reason.NETWORK_SHARE_GUEST_ONLY": "O servidor conectou esta conta como convidado.",
-  "error.reason.NETWORK_SHARE_SESSION_REFUSED": "O servidor se recusou a abrir uma sessão para esta conta.",
-  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "O servidor não consegue criptografar a conexão.",
-  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED": "O servidor exige criptografia, que requer nome de usuário e senha.",
-  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "O servidor não tem um compartilhamento com esse nome.",
-  "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Esta conta não pode abrir o compartilhamento.",
-  "error.reason.NETWORK_SHARE_BAD_ANSWER": "A resposta do servidor não pôde ser lida ou considerada confiável.",
-  "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Esta compilação do Scryer não consegue se conectar a compartilhamentos de rede.",
+  "error.reason.NETWORK_SHARE_CONNECTION_LOST":
+    "A conexão com o servidor foi perdida.",
+  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED":
+    "O servidor recusou o nome de usuário ou a senha.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY":
+    "O servidor conectou esta conta como convidado.",
+  "error.reason.NETWORK_SHARE_SESSION_REFUSED":
+    "O servidor se recusou a abrir uma sessão para esta conta.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE":
+    "O servidor não consegue criptografar a conexão.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED":
+    "O servidor exige criptografia, que requer nome de usuário e senha.",
+  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND":
+    "O servidor não tem um compartilhamento com esse nome.",
+  "error.reason.NETWORK_SHARE_ACCESS_DENIED":
+    "Esta conta não pode abrir o compartilhamento.",
+  "error.reason.NETWORK_SHARE_BAD_ANSWER":
+    "A resposta do servidor não pôde ser lida ou considerada confiável.",
+  "error.reason.NETWORK_SHARE_NOT_BUILT_IN":
+    "Esta compilação do Scryer não consegue se conectar a compartilhamentos de rede.",
   "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
     "Imagens de disco e diagnósticos de mídia não podem ser lidos de um compartilhamento de rede.",
-  "error.reason.NETWORK_SHARE_FAILED": "Não foi possível usar o compartilhamento.",
+  "error.reason.NETWORK_SHARE_FAILED":
+    "Não foi possível usar o compartilhamento.",
   "networkShares.stepServer": "Servidor",
   "networkShares.stepAccount": "Conta",
   "networkShares.chooseServer": "Escolha um servidor",
@@ -18853,7 +18895,8 @@ const pt_BR: LocaleDictionary = {
   "networkShares.searchFailed": "Não foi possível buscar na rede.",
   "networkShares.noServersFound": "Nenhum servidor de arquivos respondeu.",
   "networkShares.unnamedServer": "Servidor sem nome",
-  "networkShares.foundNote": "Estes servidores responderam na sua rede. O Scryer se conecta apenas ao que você escolher.",
+  "networkShares.foundNote":
+    "Estes servidores responderam na sua rede. O Scryer se conecta apenas ao que você escolher.",
   "networkShares.typeAddress": "Digite o nome ou o endereço de um servidor",
   "networkShares.connect": "Conectar",
   "networkShares.connecting": "Conectando…",

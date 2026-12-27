@@ -15,10 +15,11 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
+use tokio_util::sync::CancellationToken;
 
 use super::super::refusal::{self, InstallReasons};
 use super::super::release::{ArchiveFormat, ReleaseVersion};
-use super::pipeline::{GlibcVersion, InstallRequest, signature_failure};
+use super::pipeline::{GlibcVersion, InstallRequest, signature_failure, stopped};
 use super::{InstallPhase, InstallProgress, binary_path, install_folder, refused};
 use crate::disk::{Access, Disk, Open, OwnerOnly, Parents, Replace, Staged};
 use crate::{AppError, AppResult, RefusalFact};
@@ -110,6 +111,7 @@ pub(super) async fn install_release(request: InstallRequest<'_>) -> AppResult<Pa
         verify,
         host_glibc,
         progress,
+        stop,
     } = request;
     let reasons = version.product().reasons();
     let client = scryer_outbound_http::release_download_reqwest_client();
@@ -122,8 +124,17 @@ pub(super) async fn install_release(request: InstallRequest<'_>) -> AppResult<Pa
         });
     };
     report(InstallPhase::Verifying, 0, 0);
-    let manifest_raw = fetch_signed_asset(reasons, &client, &source.manifest_url(version)).await?;
-    let bundle_raw = fetch_signed_asset(reasons, &client, &source.bundle_url(version)).await?;
+    let (manifest_url, bundle_url) = (source.manifest_url(version), source.bundle_url(version));
+    let signed = async {
+        let manifest = fetch_signed_asset(reasons, &client, &manifest_url).await?;
+        let bundle = fetch_signed_asset(reasons, &client, &bundle_url).await?;
+        Ok::<_, AppError>((manifest, bundle))
+    };
+    let (manifest_raw, bundle_raw) = tokio::select! {
+        biased;
+        () = stop.cancelled() => return Err(stopped(reasons)),
+        signed = signed => signed?,
+    };
     verify(manifest_raw.clone(), bundle_raw, version.signer())
         .await
         .map_err(|error| signature_failure(reasons, error))?;
@@ -143,8 +154,13 @@ pub(super) async fn install_release(request: InstallRequest<'_>) -> AppResult<Pa
         &archive_dest,
         &artifact,
         &|downloaded| report(InstallPhase::Downloading, downloaded, artifact.size),
+        stop,
     )
     .await?;
+    if stop.is_cancelled() {
+        discard(Some(archive)).await;
+        return Err(stopped(reasons));
+    }
 
     report(InstallPhase::Unpacking, artifact.size, artifact.size);
     super::pipeline::ensure_dir(reasons, &folder).await?;
@@ -447,7 +463,8 @@ impl ManifestSha256 {
 
 /// Stream the archive into a staging file beside `dest` and check it. The
 /// staging file is never committed: dropping the returned [`Staged`]
-/// removes it.
+/// removes it. `stop` ends the download, once the writer let go of the file.
+#[expect(clippy::too_many_arguments)]
 async fn download_archive(
     reasons: &'static InstallReasons,
     client: &reqwest::Client,
@@ -455,8 +472,13 @@ async fn download_archive(
     dest: &Path,
     artifact: &Artifact,
     progress: &(dyn Fn(u64) + Send + Sync),
+    stop: &CancellationToken,
 ) -> AppResult<Staged> {
-    let mut response = request(reasons, client, url).await?;
+    let mut response = tokio::select! {
+        biased;
+        () = stop.cancelled() => return Err(stopped(reasons)),
+        response = request(reasons, client, url) => response?,
+    };
     if response
         .content_length()
         .is_some_and(|length| length != artifact.size)
@@ -484,7 +506,7 @@ async fn download_archive(
         Ok((staged, blake3.finalize().to_hex().to_string(), sha256.hex()))
     });
     let mut downloaded: u64 = 0;
-    let streamed: AppResult<()> = async {
+    let stream = async {
         while let Some(chunk) = response
             .chunk()
             .await
@@ -504,8 +526,12 @@ async fn download_archive(
             progress(downloaded);
         }
         Ok(())
-    }
-    .await;
+    };
+    let streamed: AppResult<()> = tokio::select! {
+        biased;
+        () = stop.cancelled() => Err(stopped(reasons)),
+        streamed = stream => streamed,
+    };
     drop(chunks);
     let written = writer
         .await

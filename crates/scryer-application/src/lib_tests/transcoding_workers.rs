@@ -1187,6 +1187,15 @@ async fn restarting_the_local_worker_is_refused_with_why_there_is_none() {
         restart(&f).await.validation_reason(),
         Some(LocalWorkerRestartRefusal::SwitchedOff.code())
     );
+    // Switched on, and something it needs is missing.
+    f.app
+        .store_local_ffmpeg_setting(
+            &f.admin,
+            crate::transcoding::local_ffmpeg::LOCAL_FFMPEG_ENABLED_KEY,
+            "true".to_string(),
+        )
+        .await
+        .expect("enabled");
     f.app.services.config.transcode_scratch = None;
     assert_eq!(
         restart(&f).await.validation_reason(),

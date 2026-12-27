@@ -16165,9 +16165,26 @@ const ja: LocaleDictionary = {
     "接続で時間内に応答がなかったため、Scryer が停止しました。",
   "transcoding.localWorker.exit.startFailed":
     "起動できませんでした。詳細は Scryer のログにあります。",
-  "transcoding.managedFfmpeg.title": "Scryer の ffmpeg",
-  "transcoding.managedFfmpeg.help":
-    "Scryer は独自の ffmpeg ビルドをダウンロードして、このマシンでトランスコードを実行できます。インストールされるのは Scryer の署名付き ffmpeg リリースだけで、それぞれ使用前に検証されます。",
+  "transcoding.local.enabledHelp":
+    "このマシンでトランスコードジョブを実行します。オンにすると Scryer のトランスコードワーカーと ffmpeg がインストールされ、各リリースは使用前に検証されます。オフにすると削除されます。",
+  "transcoding.local.enableTitle": "このマシンでトランスコードしますか？",
+  "transcoding.local.enableDescription":
+    "このマシンでトランスコードするには、Scryer が追加のソフトウェア（トランスコードワーカーと ffmpeg）をインストールする必要があります。",
+  "transcoding.local.enableConfirm": "インストールしてオンにする",
+  "transcoding.local.disableTitle":
+    "このマシンでのトランスコードを停止しますか？",
+  "transcoding.local.disableDescription":
+    "このマシンでのトランスコードをオフにすると、インストール済みのソフトウェアが削除されます。",
+  "transcoding.local.disableConfirm": "オフにして削除",
+  "transcoding.local.autoUpdateOffTitle": "自動アップデートをオフにしますか？",
+  "transcoding.local.autoUpdateOffDescription":
+    "アップデートをオフにすると、Scryer は脆弱性を修正するためにこのソフトウェアを更新できなくなります。",
+  "transcoding.local.autoUpdateOffConfirm": "アップデートをオフにする",
+  "transcoding.local.autoUpdateHelp":
+    "トランスコードワーカーと ffmpeg の新しいリリースが公開されたらインストールします。新しいリリースが検証されるまで、インストール済みのリリースを使い続けます。",
+  "transcoding.local.removing":
+    "インストール済みのソフトウェアを削除しています…",
+  "transcoding.local.installNow": "今すぐインストール",
   "transcoding.managedFfmpeg.unavailable":
     "このプラットフォーム向けの Scryer の ffmpeg ビルドはありません。",
   "transcoding.managedFfmpeg.notInstalled": "未インストールです。",
@@ -16177,14 +16194,8 @@ const ja: LocaleDictionary = {
   "transcoding.managedFfmpeg.upToDate": "最新です。",
   "transcoding.managedFfmpeg.lastChecked": "最終確認: {{time}}。",
   "transcoding.managedFfmpeg.check": "アップデートを確認",
-  "transcoding.managedFfmpeg.install": "ffmpeg {{version}} をインストール",
-  "transcoding.managedFfmpeg.update": "{{version}} にアップグレード",
   "transcoding.managedFfmpeg.outdated":
     "Scryer の ffmpeg {{installed}} は古すぎるため、ディスクの読み取り、メニューの表示、プレビューの作成ができません。ほかのトランスコードは引き続き実行します。ディスクを扱うには {{required}} にアップグレードしてください。",
-  "transcoding.managedFfmpeg.installStarted":
-    "Scryer の ffmpeg をバックグラウンドでインストールしています。",
-  "transcoding.managedFfmpeg.updateStarted":
-    "Scryer の ffmpeg をバックグラウンドでアップデートしています。",
   "transcoding.managedFfmpeg.phase.verifying": "リリース {{version}} を検証中…",
   "transcoding.managedFfmpeg.phase.downloading":
     "{{version}} をダウンロード中: {{total}} 中 {{downloaded}}",
@@ -16192,13 +16203,7 @@ const ja: LocaleDictionary = {
   "transcoding.managedFfmpeg.lastFailure":
     "前回の試行は失敗しました ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "自動でアップデート",
-  "transcoding.managedFfmpeg.autoUpdateHelp":
-    "Scryer の ffmpeg の新しいリリースが公開されたらインストールします。新しいビルドの検証が終わるまで、インストール済みのビルドが使われます。",
   "transcoding.managedFfmpeg.enabled": "このマシンでトランスコード",
-  "transcoding.managedFfmpeg.enabledHelp":
-    "Scryer の ffmpeg がこのマシンでトランスコードジョブを引き受けます。既定ではオフです。",
-  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
-    "インストール後、Scryer の ffmpeg がこのマシンでトランスコードジョブを引き受けます。インストールしてもこの設定はオンになりません。",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "このマシンは小規模ホストのため、トランスコードはリモートワーカーと SSH ホストでのみ行います。",
   "transcoding.refusal.managedFfmpegNotInstalled":
@@ -16229,7 +16234,6 @@ const ja: LocaleDictionary = {
     "この Scryer ビルドは ffmpeg リリースを検証できないため、何もインストールしません。",
   "transcoding.managedFfmpeg.binaryMissing":
     "このリリースのバイナリが見つかりません。Scryer の ffmpeg を再び使うには再インストールしてください。",
-  "transcoding.managedFfmpeg.reinstall": "{{version}} を再インストール",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "この Scryer の ffmpeg ビルドには glibc {{required}} 以降が必要ですが、このマシンの glibc は {{host}} のため、何もインストールされませんでした。",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
@@ -16242,18 +16246,11 @@ const ja: LocaleDictionary = {
     "Scryer の ffmpeg {{version}} はダウンロードされましたが、Scryer が必要とするより古いバージョンを報告したため、使用されていません。引き続き {{kept}} を使用します。",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryer の ffmpeg をインストールできませんでした。詳細はサーバーログを確認してください。",
+  "transcoding.refusal.managedFfmpegRemoveFailed":
+    "Scryer の ffmpeg を削除できませんでした。Scryer がまもなく再試行します。",
   "transcoding.managedWorker.heading": "トランスコードワーカー",
-  "transcoding.managedWorker.install": "ワーカー {{version}} をインストール",
-  "transcoding.managedWorker.installStarted":
-    "トランスコードワーカーをバックグラウンドでインストールしています。",
-  "transcoding.managedWorker.updateStarted":
-    "トランスコードワーカーをバックグラウンドで更新しています。",
-  "transcoding.managedWorker.autoUpdateHelp":
-    "トランスコードワーカーの新しいリリースが公開されたらインストールします。新しいワーカーが検証されるまで、インストール済みのワーカーを使い続けます。",
   "transcoding.managedWorker.binaryMissing":
     "このリリースのワーカーが見つかりません。このマシンで再びトランスコードするには再インストールしてください。",
-  "transcoding.managedWorker.waiting":
-    "このマシンのトランスコードジョブは、ワーカーがインストールされるまで待機します。",
   "transcoding.managedWorker.unavailable":
     "このプラットフォーム向けのトランスコードワーカーは作られていません。",
   "transcoding.managedWorker.outdated":
@@ -16290,6 +16287,8 @@ const ja: LocaleDictionary = {
     "このトランスコードワーカーのビルドには glibc {{required}} 以降が必要ですが、このマシンは glibc {{host}} のため、何もインストールしていません。",
   "transcoding.refusal.managedWorkerInstallFailed":
     "トランスコードワーカーをインストールできませんでした。詳細はサーバーログを確認してください。",
+  "transcoding.refusal.managedWorkerRemoveFailed":
+    "トランスコードワーカーを削除できませんでした。Scryer がまもなく再試行します。",
   "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
     "トランスコードワーカー {{version}} をダウンロードしましたが実行できなかったため、インストールしていません。",
   "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
@@ -16378,9 +16377,8 @@ const ja: LocaleDictionary = {
   "transcoding.expert.commandLine": "コマンドライン",
   "transcoding.expert.test": "テスト",
   "transcoding.expert.testMachine": "テスト先",
-  "transcoding.expert.scryerFfmpeg": "Scryer の ffmpeg",
   "transcoding.expert.noTestMachine":
-    "テストできるマシンがありません。Scryer の ffmpeg をオンにするか、SSH ホストを追加するか、ワーカーを接続してください。",
+    "テストできるマシンがありません。このマシンでのトランスコードをオンにするか、SSH ホストを追加するか、ワーカーを接続してください。",
   "transcoding.expert.testPassed":
     "{{machine}} で成功: {{frames}} フレームを {{seconds}} 秒で処理",
   "transcoding.expert.testFailed": "{{machine}} で失敗",
@@ -17501,8 +17499,7 @@ const ja: LocaleDictionary = {
     "接続するには Scryer を公開 URL で開くか、設定で公開 URL を修正してください。",
   "error.reason.WEAVER_LINK_FLOW_EXPIRED":
     "接続の期限が切れたか、別のブラウザーで開始されました。",
-  "error.reason.WEAVER_LINK_BUSY":
-    "応答待ちの接続が多すぎます。",
+  "error.reason.WEAVER_LINK_BUSY": "応答待ちの接続が多すぎます。",
   "error.reason.WEAVER_LINK_DENIED": "Weaver でアクセスが拒否されました。",
   "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
     "Weaver が接続要求を受け付けませんでした。",
@@ -17512,8 +17509,7 @@ const ja: LocaleDictionary = {
     "Weaver が Scryer の登録を受け付けませんでした。",
   "error.reason.WEAVER_LINK_ANSWER_INVALID":
     "Weaver から Scryer が使用できない応答が返されました。",
-  "error.reason.WEAVER_LINK_ENDED":
-    "Weaver がこの接続を終了しました。",
+  "error.reason.WEAVER_LINK_ENDED": "Weaver がこの接続を終了しました。",
   "error.reason.WEAVER_LINK_CLIENT_REJECTED":
     "Weaver が Scryer を認識しなくなりました。",
   "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
@@ -17647,9 +17643,11 @@ const ja: LocaleDictionary = {
     "OCR の実行時間は 1〜24 時間にしてください。",
   "pairing.title": "ほかのデバイス",
   "pairing.addDevice": "デバイスを追加",
-  "pairing.instructions": "コードをスキャンするか、このアドレスを開いて下のコードを入力してください。",
+  "pairing.instructions":
+    "コードをスキャンするか、このアドレスを開いて下のコードを入力してください。",
   "pairing.newCodeIn": "新しいコードまで {{time}}",
-  "pairing.paused": "間違ったコードが多すぎたため、ペアリングを一時停止しました。新しいコードは {{time}} 後に表示されます。",
+  "pairing.paused":
+    "間違ったコードが多すぎたため、ペアリングを一時停止しました。新しいコードは {{time}} 後に表示されます。",
   "pairing.networkOff": "Scryer はこのデバイスからの接続のみ受け付けています。",
   "pairing.noDevices": "ペアリングされたほかのデバイスはありません。",
   "pairing.deviceLabel": "{{platform}} の {{browser}}",
@@ -17658,17 +17656,22 @@ const ja: LocaleDictionary = {
   "pairing.qrLabel": "ペアリング用 QR コード",
   "pairing.failed": "問題が発生しました。",
   "pairing.enterTitle": "このデバイスをペアリング",
-  "pairing.enterDescription": "Scryer を実行しているデバイスの「設定」→「セキュリティ」に表示されているコードを入力してください。",
+  "pairing.enterDescription":
+    "Scryer を実行しているデバイスの「設定」→「セキュリティ」に表示されているコードを入力してください。",
   "pairing.codeLabel": "ペアリングコード",
   "pairing.pair": "ペアリング",
   "pairing.pairing": "ペアリング中…",
-  "error.reason.DEVICE_PAIRING_NOT_OFFERED": "ペアリングコードが表示されていません。",
+  "error.reason.DEVICE_PAIRING_NOT_OFFERED":
+    "ペアリングコードが表示されていません。",
   "error.reason.DEVICE_PAIRING_CODE_WRONG": "画面のコードと一致しません。",
   "error.reason.DEVICE_PAIRING_PAUSED": "間違ったコードが多すぎます。",
-  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "ペアリングされたデバイスが多すぎます。",
+  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT":
+    "ペアリングされたデバイスが多すぎます。",
   "error.reason.DEVICE_PAIRING_REMOVED": "このデバイスは削除されました。",
-  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY": "デバイスの追加と削除は、Scryer を実行しているデバイスでのみ行えます。",
-  "error.reason.DEVICE_PAIRING_SESSION_FIXED": "ペアリングされたデバイスは別のセッションを開始できません。",
+  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY":
+    "デバイスの追加と削除は、Scryer を実行しているデバイスでのみ行えます。",
+  "error.reason.DEVICE_PAIRING_SESSION_FIXED":
+    "ペアリングされたデバイスは別のセッションを開始できません。",
   "tvSetup.keyOk": "OK",
   "tvSetup.keyBack": "戻る",
   "tvSetup.hintChoose": "選択",
@@ -17690,14 +17693,18 @@ const ja: LocaleDictionary = {
   "tvSetup.phoneTitle": "スマートフォンまたはパソコンで仕上げる",
   "tvSetup.phoneStep1": "このテレビと同じネットワークに接続",
   "tvSetup.phoneStep2": "コードをスキャン",
-  "tvSetup.phoneStep2Note": "または、ブラウザーでアドレスを開いてコードを入力します。",
+  "tvSetup.phoneStep2Note":
+    "または、ブラウザーでアドレスを開いてコードを入力します。",
   "tvSetup.phoneStep3": "そちらで続ける",
-  "tvSetup.phoneStep3Note": "スマートフォンはサインインしたままになります。設定からいつでも削除できます。",
+  "tvSetup.phoneStep3Note":
+    "スマートフォンはサインインしたままになります。設定からいつでも削除できます。",
   "tvSetup.phoneHere": "やはりここでセットアップ",
   "tvSetup.pairOrOpen": "または、このアドレスを開いてコードを入力",
-  "tvSetup.pairNetworkOff": "今のところ Scryer はこのテレビにだけ応答します。家庭内ネットワークにも応答するようにすると、スマートフォンやパソコンから参加できます。",
+  "tvSetup.pairNetworkOff":
+    "今のところ Scryer はこのテレビにだけ応答します。家庭内ネットワークにも応答するようにすると、スマートフォンやパソコンから参加できます。",
   "tvSetup.pairAllow": "他の機器を許可",
-  "tvSetup.pairAllowNote": "Scryer が再起動します。数秒かかります。機器が入るには、引き続きこの画面のコードが必要です。",
+  "tvSetup.pairAllowNote":
+    "Scryer が再起動します。数秒かかります。機器が入るには、引き続きこの画面のコードが必要です。",
   "tvSetup.collectTitle": "何を集めますか？",
   "tvSetup.storageTitle": "ライブラリをどこに置きますか？",
   "tvSetup.storageOwn": "Scryer 専用フォルダー",
@@ -17708,12 +17715,14 @@ const ja: LocaleDictionary = {
   "tvSetup.storageNone": "ストレージが見つかりません。",
   "tvSetup.storagePlanTitle": "{{name}} に新しいライブラリ",
   "tvSetup.storageFits": "1080p で入る映画：約 {{count}} 本",
-  "tvSetup.storageShared": "このテレビのメディアサーバーが、新しいファイルをすぐに読み取れます。",
+  "tvSetup.storageShared":
+    "このテレビのメディアサーバーが、新しいファイルをすぐに読み取れます。",
   "tvSetup.storageOwnPrivate": "他のアプリはこのフォルダーを読み取れません。",
   "tvSetup.storageUse": "このドライブを使う",
   "tvSetup.chooseFolders": "フォルダーを選ぶ",
   "tvSetup.foldersTitle": "フォルダーを選ぶ",
-  "tvSetup.foldersBody": "すでにあるライブラリ向けです。Scryer は今あるものを読み取り、新しいものをその横に整理します。",
+  "tvSetup.foldersBody":
+    "すでにあるライブラリ向けです。Scryer は今あるものを読み取り、新しいものをその横に整理します。",
   "tvSetup.foldersChoose": "フォルダーを選択",
   "tvSetup.foldersChoosing": "選択中",
   "tvSetup.foldersChosen": "選択済み",
@@ -17725,35 +17734,44 @@ const ja: LocaleDictionary = {
   "tvSetup.foldersTooMany": "最初の {{count}} 個のフォルダーを表示しています。",
   "tvSetup.foldersAllChosen": "すべてのフォルダーが選ばれています。",
   "tvSetup.qualityTitle": "どのくらいの画質にしますか？",
-  "tvSetup.qualityBody": "Scryer が目指す画質です。この水準までで見つかる最良のリリースを取得し、より良いものが出たら入れ替えます。",
+  "tvSetup.qualityBody":
+    "Scryer が目指す画質です。この水準までで見つかる最良のリリースを取得し、より良いものが出たら入れ替えます。",
   "tvSetup.qualityFilmSize": "映画 1 本あたり約",
   "tvSetup.qualityFits": "入る映画の本数（約）",
-  "tvSetup.qualityCounted": "{{name}} の空き {{available}} をもとに計算しています。映画、シリーズ、アニメは、あとで設定から別々に変えられます。",
-  "tvSetup.qualityLater": "映画、シリーズ、アニメは、あとで設定から別々に変えられます。",
+  "tvSetup.qualityCounted":
+    "{{name}} の空き {{available}} をもとに計算しています。映画、シリーズ、アニメは、あとで設定から別々に変えられます。",
+  "tvSetup.qualityLater":
+    "映画、シリーズ、アニメは、あとで設定から別々に変えられます。",
   "tvSetup.scryerDoes": "探して整理",
   "tvSetup.weaverDoes": "ダウンロード",
   "tvSetup.weaverLooking": "このテレビで Weaver を探しています…",
   "tvSetup.weaverHere": "Weaver はこのテレビにあります",
-  "tvSetup.weaverHereBody": "Scryer が Weaver にアクセスを求めます。Weaver の画面で一度許可するだけで、入力は何もいりません。",
+  "tvSetup.weaverHereBody":
+    "Scryer が Weaver にアクセスを求めます。Weaver の画面で一度許可するだけで、入力は何もいりません。",
   "tvSetup.weaverConnect": "Weaver を接続",
   "tvSetup.weaverConnected": "Weaver は接続済みです",
   "tvSetup.weaverMay": "Scryer にできること",
   "tvSetup.weaverRuns": "Weaver の動作場所",
   "tvSetup.weaverOnThisTv": "このテレビ",
   "tvSetup.otherDownloader": "別のダウンローダーを使う",
-  "tvSetup.otherDownloaderNote": "ネットワーク上の SABnzbd、NZBGet、qBittorrent など",
+  "tvSetup.otherDownloaderNote":
+    "ネットワーク上の SABnzbd、NZBGet、qBittorrent など",
   "tvSetup.downloaderTitle": "Scryer のために何がダウンロードしますか？",
   "tvSetup.weaverNotInstalled": "Weaver はまだこのテレビにありません。",
-  "tvSetup.weaverNotStarted": "Weaver はこのテレビにありますが、動いていません。",
+  "tvSetup.weaverNotStarted":
+    "Weaver はこのテレビにありますが、動いていません。",
   "tvSetup.weaverNotAnswering": "Weaver が応答しません。",
-  "tvSetup.weaverNotRecognised": "このテレビの Weaver は、この Scryer からのリクエストを受け付けません。",
+  "tvSetup.weaverNotRecognised":
+    "このテレビの Weaver は、この Scryer からのリクエストを受け付けません。",
   "tvSetup.weaverNoAddress": "Weaver が動作場所を伝えてきませんでした。",
   "tvSetup.lookAgain": "もう一度確認",
   "tvSetup.lookAgainNote": "Weaver をインストールして起動しました",
-  "tvSetup.skipDownloaderNote": "Scryer は検索できますが、まだ何もダウンロードされません",
+  "tvSetup.skipDownloaderNote":
+    "Scryer は検索できますが、まだ何もダウンロードされません",
   "tvSetup.weaverWhat": "Usenet とトレント。このテレビで",
   "tvSetup.indexerTitle": "キーボードが必要なステップが 1 つあります",
-  "tvSetup.indexerBody": "インデクサーは Scryer が検索する場所です。追加にはアドレスと長いキーが必要なので、スマートフォンかパソコンから行ってください。",
+  "tvSetup.indexerBody":
+    "インデクサーは Scryer が検索する場所です。追加にはアドレスと長いキーが必要なので、スマートフォンかパソコンから行ってください。",
   "tvSetup.indexerWaiting": "インデクサーを待っています",
   "tvSetup.indexerSaved": "インデクサーが保存されました",
   "tvSetup.indexerPaired": "スマートフォンまたはパソコンがペアリングされました",
@@ -17776,7 +17794,8 @@ const ja: LocaleDictionary = {
   "tvApp.searchTitle": "検索する",
   "tvApp.searchEpisodes": "未取得のエピソードを検索",
   "tvApp.searchStarted": "{{title}} を検索しています",
-  "tvApp.searchSeasonStarted": "{{title}} のシーズン {{number}} を検索しています",
+  "tvApp.searchSeasonStarted":
+    "{{title}} のシーズン {{number}} を検索しています",
   "tvApp.searchFailed": "検索を開始できませんでした",
   "tvApp.saveFailed": "保存できませんでした",
   "tvApp.loadFailed": "読み込めませんでした",
@@ -17787,13 +17806,15 @@ const ja: LocaleDictionary = {
   "tvApp.onDisk": "ディスク上: {{size}}",
   "tvApp.noFile": "ファイルはまだありません",
   "tvApp.noFileWatching": "Scryer がリリースを待っています。",
-  "tvApp.noFileNotWatching": "このタイトルはモニタリングされていないため、Scryer は探していません。",
+  "tvApp.noFileNotWatching":
+    "このタイトルはモニタリングされていないため、Scryer は探していません。",
   "tvApp.factHdr": "HDR",
   "tvApp.specials": "スペシャル",
   "tvApp.episodesHave": "エピソード: {{have}} / {{expected}}",
   "tvApp.activityEmpty": "ダウンロード中のものはありません",
   "tvApp.timeLeft": "残り {{time}}",
-  "tvApp.searchPrompt": "ライブラリのタイトル、または追加する新しいタイトルを検索",
+  "tvApp.searchPrompt":
+    "ライブラリのタイトル、または追加する新しいタイトルを検索",
   "tvApp.searchNew": "まだライブラリにありません",
   "tvApp.addOptions": "オプション",
   "tvApp.addTo": "{{library}}に追加",
@@ -18625,10 +18646,12 @@ const ja: LocaleDictionary = {
     "候補のエピソードを、エピソードのないタイトルにリンクしました。",
   "optical.suggestions.undone": "元に戻しました: 候補のリンクを外しました。",
   "networkShares.title": "ネットワーク共有",
-  "networkShares.help": "Scryer は NAS やほかのコンピューターの共有に自分で接続します。",
+  "networkShares.help":
+    "Scryer は NAS やほかのコンピューターの共有に自分で接続します。",
   "networkShares.empty": "ネットワーク共有はまだありません。",
   "networkShares.share": "共有",
-  "networkShares.passwordKeep": "現在のパスワードを維持するには空のままにします",
+  "networkShares.passwordKeep":
+    "現在のパスワードを維持するには空のままにします",
   "networkShares.domain": "ドメイン (任意)",
   "networkShares.requireEncryption": "暗号化された接続を必須にする",
   "networkShares.add": "共有を追加",
@@ -18639,29 +18662,51 @@ const ja: LocaleDictionary = {
   "networkShares.protectionSigned": "署名付きの接続（暗号化なし）",
   "networkShares.protectionUnprotected": "保護されていない接続",
   "networkShares.failed": "ネットワーク共有のリクエストに失敗しました。",
-  "networkShares.noSharesFound": "サーバーはこのアカウントに共有を提供していません。",
-  "error.reason.NETWORK_SHARE_HOST_INVALID": "サーバーにはホスト名または IP アドレスを指定してください。",
-  "error.reason.NETWORK_SHARE_NAME_INVALID": "スラッシュを含まない共有名を 1 つ入力してください。",
-  "error.reason.NETWORK_SHARE_PORT_INVALID": "ポートは 1 から 65535 の範囲で指定してください。",
-  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "ユーザー名、パスワード、またはドメインが長すぎます。",
-  "error.reason.NETWORK_SHARE_ALREADY_ADDED": "この共有はすでに追加されています。",
-  "error.reason.NETWORK_SHARE_LIMIT": "これ以上ネットワーク共有を追加できません。",
-  "error.reason.NETWORK_SHARE_NOT_FOUND": "このネットワーク共有はもう存在しません。",
-  "error.reason.NETWORK_SHARE_IN_USE": "ライブラリのフォルダーまたはごみ箱がこの共有上にあります。",
-  "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "サーバーの名前が見つかりませんでした。",
+  "networkShares.noSharesFound":
+    "サーバーはこのアカウントに共有を提供していません。",
+  "error.reason.NETWORK_SHARE_HOST_INVALID":
+    "サーバーにはホスト名または IP アドレスを指定してください。",
+  "error.reason.NETWORK_SHARE_NAME_INVALID":
+    "スラッシュを含まない共有名を 1 つ入力してください。",
+  "error.reason.NETWORK_SHARE_PORT_INVALID":
+    "ポートは 1 から 65535 の範囲で指定してください。",
+  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID":
+    "ユーザー名、パスワード、またはドメインが長すぎます。",
+  "error.reason.NETWORK_SHARE_ALREADY_ADDED":
+    "この共有はすでに追加されています。",
+  "error.reason.NETWORK_SHARE_LIMIT":
+    "これ以上ネットワーク共有を追加できません。",
+  "error.reason.NETWORK_SHARE_NOT_FOUND":
+    "このネットワーク共有はもう存在しません。",
+  "error.reason.NETWORK_SHARE_IN_USE":
+    "ライブラリのフォルダーまたはごみ箱がこの共有上にあります。",
+  "error.reason.NETWORK_SHARE_HOST_NOT_FOUND":
+    "サーバーの名前が見つかりませんでした。",
   "error.reason.NETWORK_SHARE_UNREACHABLE": "サーバーに到達できません。",
-  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "サーバーが接続を拒否しました。",
-  "error.reason.NETWORK_SHARE_TIMED_OUT": "サーバーが時間内に応答しませんでした。",
-  "error.reason.NETWORK_SHARE_CONNECTION_LOST": "サーバーとの接続が失われました。",
-  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "サーバーがユーザー名またはパスワードを拒否しました。",
-  "error.reason.NETWORK_SHARE_GUEST_ONLY": "サーバーはこのアカウントをゲストとしてサインインさせました。",
-  "error.reason.NETWORK_SHARE_SESSION_REFUSED": "サーバーがこのアカウントのセッションを拒否しました。",
-  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "サーバーは接続を暗号化できません。",
-  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED": "サーバーは暗号化を必須としており、ユーザー名とパスワードが必要です。",
-  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "サーバーにその名前の共有はありません。",
-  "error.reason.NETWORK_SHARE_ACCESS_DENIED": "このアカウントは共有を開くことができません。",
-  "error.reason.NETWORK_SHARE_BAD_ANSWER": "サーバーの応答を読み取れないか、信頼できませんでした。",
-  "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "この Scryer のビルドはネットワーク共有に接続できません。",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED":
+    "サーバーが接続を拒否しました。",
+  "error.reason.NETWORK_SHARE_TIMED_OUT":
+    "サーバーが時間内に応答しませんでした。",
+  "error.reason.NETWORK_SHARE_CONNECTION_LOST":
+    "サーバーとの接続が失われました。",
+  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED":
+    "サーバーがユーザー名またはパスワードを拒否しました。",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY":
+    "サーバーはこのアカウントをゲストとしてサインインさせました。",
+  "error.reason.NETWORK_SHARE_SESSION_REFUSED":
+    "サーバーがこのアカウントのセッションを拒否しました。",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE":
+    "サーバーは接続を暗号化できません。",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED":
+    "サーバーは暗号化を必須としており、ユーザー名とパスワードが必要です。",
+  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND":
+    "サーバーにその名前の共有はありません。",
+  "error.reason.NETWORK_SHARE_ACCESS_DENIED":
+    "このアカウントは共有を開くことができません。",
+  "error.reason.NETWORK_SHARE_BAD_ANSWER":
+    "サーバーの応答を読み取れないか、信頼できませんでした。",
+  "error.reason.NETWORK_SHARE_NOT_BUILT_IN":
+    "この Scryer のビルドはネットワーク共有に接続できません。",
   "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
     "ディスクイメージとメディア診断はネットワーク共有から読み取れません。",
   "error.reason.NETWORK_SHARE_FAILED": "共有を使用できませんでした。",
@@ -18673,7 +18718,8 @@ const ja: LocaleDictionary = {
   "networkShares.searchFailed": "ネットワークを検索できませんでした。",
   "networkShares.noServersFound": "応答したファイルサーバーはありません。",
   "networkShares.unnamedServer": "名前のないサーバー",
-  "networkShares.foundNote": "これらのサーバーがネットワーク上で応答しました。Scryer は選択したサーバーにのみ接続します。",
+  "networkShares.foundNote":
+    "これらのサーバーがネットワーク上で応答しました。Scryer は選択したサーバーにのみ接続します。",
   "networkShares.typeAddress": "サーバーの名前またはアドレスを入力",
   "networkShares.connect": "接続",
   "networkShares.connecting": "接続中…",
@@ -18689,14 +18735,17 @@ const ja: LocaleDictionary = {
   "tvApp.recentlyFinished": "最近終了したもの",
   "tvApp.recentSearches": "最近の検索",
   "tvApp.removeRecentSearch": "「{{text}}」を最近の検索から削除",
-  "tvApp.downloadNoTitle": "「{{name}}」はライブラリのタイトルに関連付けられていません",
+  "tvApp.downloadNoTitle":
+    "「{{name}}」はライブラリのタイトルに関連付けられていません",
   "tvApp.moreOptions": "その他のオプション",
   "tvApp.phoneSetup": "スマートフォンまたはパソコンで設定する",
   "tvApp.phoneSetupNote": "キーボードを使って Scryer のすべてを操作できます",
   "tvApp.phoneShareNote": "アドレスとパスワードはそちらで入力できます",
-  "tvApp.serverNote": "アドレス、バージョン、ファイルへのアクセス、サーバーの停止",
+  "tvApp.serverNote":
+    "アドレス、バージョン、ファイルへのアクセス、サーバーの停止",
   "tvApp.openFullAppHere": "ここでフルアプリを開く",
-  "tvApp.openFullAppNote": "マウスまたはタッチ向けで、リモコン向けではありません",
+  "tvApp.openFullAppNote":
+    "マウスまたはタッチ向けで、リモコン向けではありません",
   "tvApp.shareAdded": "{{share}} を追加しました",
   "tvApp.shareRemoved": "{{share}} を削除しました",
   "tvApp.shareRemoveNote":
@@ -18705,9 +18754,11 @@ const ja: LocaleDictionary = {
   "tvApp.refreshTitle": "このタイトルを更新",
   "tvApp.refreshStarted": "{{title}} を更新しています",
   "tvApp.searchEpisode": "このエピソードを検索",
-  "tvApp.emptyHomeNote": "スマートフォンやパソコンからタイトルを追加してください。",
+  "tvApp.emptyHomeNote":
+    "スマートフォンやパソコンからタイトルを追加してください。",
   "tvSetup.lookTitle": "外観を選ぶ",
-  "tvSetup.lookBody": "OK を押すと外観が切り替わり、その場で確認できます。設定でいつでも変更できます。",
+  "tvSetup.lookBody":
+    "OK を押すと外観が切り替わり、その場で確認できます。設定でいつでも変更できます。",
   "tvSetup.privacySrrdbShort": "ファイル名の復元",
   "tvSetup.privacyDiscdbShort": "Blu-ray タイトルの照会",
   "tvApp.shareRemoveAsk": "{{share}} を削除しますか？",

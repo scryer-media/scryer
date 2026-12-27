@@ -1551,7 +1551,7 @@ impl TestContext {
         // when it is missing; a test reads its releases from a closed local
         // port, so it never reaches GitHub. Tests that need the worker set
         // `managed_worker` themselves.
-        scryer_application::testing::AppUseCaseTestExt::read_managed_worker_releases_from(
+        scryer_application::testing::AppUseCaseTestExt::read_managed_releases_from(
             &app,
             "http://127.0.0.1:9",
         );

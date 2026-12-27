@@ -149,16 +149,16 @@ export type TranscodeWorkerSchedule = {
   changesAt: string | null;
 };
 
-/** Where an install or update of Scryer's ffmpeg has got to. */
+/** Where an install or update of one of the tools has got to. */
 export type TranscodeManagedFfmpegPhase =
   "VERIFYING" | "DOWNLOADING" | "UNPACKING";
 
-/** Scryer's own ffmpeg build, as the transcoding settings page shows it. */
-export type TranscodeManagedFfmpeg = {
+/** One of the tools Scryer installs to transcode on this machine. */
+export type TranscodeLocalTool = {
+  /** Null where no build of the tool is made for Scryer's platform. */
   target: string | null;
   installedVersion: string | null;
-  path: string | null;
-  /** The installed release's binary is gone; install or update puts it back. */
+  /** The installed release's binary is gone; installing puts it back. */
   binaryMissing: boolean;
   defaultVersion: string;
   /**
@@ -169,7 +169,6 @@ export type TranscodeManagedFfmpeg = {
    */
   heldReason: string | null;
   updateVersion: string | null;
-  autoUpdate: boolean;
   progress: {
     version: string;
     phase: TranscodeManagedFfmpegPhase;
@@ -178,19 +177,22 @@ export type TranscodeManagedFfmpeg = {
   } | null;
   lastCheckedAt: string | null;
   lastFailure: TranscodeManagedFfmpegFailure | null;
-  /** Whether Scryer's own ffmpeg takes transcode jobs. */
-  enabled: boolean;
-  /** False on a host too small to transcode itself. */
-  available: boolean;
 };
 
-/** The managed transcode worker Scryer installs and runs on this machine. */
-export type TranscodeManagedWorker = Omit<
-  TranscodeManagedFfmpeg,
-  "enabled" | "available"
->;
+/** Transcoding on this machine: its one switch and the tools it installs. */
+export type TranscodeLocal = {
+  enabled: boolean;
+  /** Whether newer releases of both tools install themselves. */
+  autoUpdate: boolean;
+  /** False where the tools are not built for Scryer's platform. */
+  available: boolean;
+  /** Switched off, and the tools are being removed. */
+  removing: boolean;
+  worker: TranscodeLocalTool;
+  ffmpeg: TranscodeLocalTool;
+};
 
-/** The last install, update or check of Scryer's ffmpeg that failed. */
+/** The last install, update or check of one of the tools that failed. */
 export type TranscodeManagedFfmpegFailure = {
   code: string;
   message: string;
@@ -532,7 +534,7 @@ export const transcodeCommandPreviewQuery = `query TranscodeCommandPreview($expe
 
 /** The machines an Expert profile's arguments can be tested on. */
 export const transcodeTestMachinesQuery = `query TranscodeTestMachines {
-  transcodeManagedFfmpeg { enabled }
+  transcodeLocal { enabled }
   transcodeSshHosts { id name isEnabled }
   transcodeWorkers {
     workers { id name connected }
@@ -778,114 +780,59 @@ export const transcodeSettingsQuery = `query TranscodeSettings {
   }
 }`;
 
-const MANAGED_FFMPEG_FIELDS = `
-    target
-    installedVersion
-    path
-    binaryMissing
-    defaultVersion
-    heldReason
-    updateVersion
-    autoUpdate
-    progress {
-      version
-      phase
-      downloadedBytes
-      totalBytes
-    }
-    lastCheckedAt
-    lastFailure {
-      code
-      message
-      at
-      hostGlibc
-      requiredGlibc
-      version
-      keptVersion
-      checkReason
-    }
-    enabled
-    available`;
+const TRANSCODE_LOCAL_TOOL_FIELDS = `
+      target
+      installedVersion
+      binaryMissing
+      defaultVersion
+      heldReason
+      updateVersion
+      progress { version phase downloadedBytes totalBytes }
+      lastCheckedAt
+      lastFailure {
+        code
+        message
+        at
+        hostGlibc
+        requiredGlibc
+        version
+        keptVersion
+        checkReason
+      }`;
 
-const MANAGED_WORKER_FIELDS = `
-    target
-    installedVersion
-    path
-    binaryMissing
-    defaultVersion
-    heldReason
-    updateVersion
+const TRANSCODE_LOCAL_FIELDS = `
+    enabled
     autoUpdate
-    progress {
-      version
-      phase
-      downloadedBytes
-      totalBytes
+    available
+    removing
+    worker {${TRANSCODE_LOCAL_TOOL_FIELDS}
     }
-    lastCheckedAt
-    lastFailure {
-      code
-      message
-      at
-      hostGlibc
-      requiredGlibc
-      version
-      keptVersion
-      checkReason
+    ffmpeg {${TRANSCODE_LOCAL_TOOL_FIELDS}
     }`;
 
-export const transcodeManagedWorkerQuery = `query TranscodeManagedWorker {
-  transcodeManagedWorker {${MANAGED_WORKER_FIELDS}
+export const transcodeLocalQuery = `query TranscodeLocal {
+  transcodeLocal {${TRANSCODE_LOCAL_FIELDS}
   }
 }`;
 
-export const installTranscodeManagedWorkerMutation = `mutation InstallTranscodeManagedWorker {
-  installTranscodeManagedWorker {${MANAGED_WORKER_FIELDS}
+/** On installs what is missing; off removes what was installed. */
+export const setTranscodeLocalEnabledMutation = `mutation SetTranscodeLocalEnabled($enabled: Boolean!) {
+  setTranscodeLocalEnabled(enabled: $enabled) {${TRANSCODE_LOCAL_FIELDS}
   }
 }`;
 
-export const checkTranscodeManagedWorkerUpdateMutation = `mutation CheckTranscodeManagedWorkerUpdate {
-  checkTranscodeManagedWorkerUpdate {${MANAGED_WORKER_FIELDS}
+export const setTranscodeLocalAutoUpdateMutation = `mutation SetTranscodeLocalAutoUpdate($enabled: Boolean!) {
+  setTranscodeLocalAutoUpdate(enabled: $enabled) {${TRANSCODE_LOCAL_FIELDS}
   }
 }`;
 
-export const updateTranscodeManagedWorkerMutation = `mutation UpdateTranscodeManagedWorker {
-  updateTranscodeManagedWorker {${MANAGED_WORKER_FIELDS}
+export const checkTranscodeLocalUpdateMutation = `mutation CheckTranscodeLocalUpdate {
+  checkTranscodeLocalUpdate {${TRANSCODE_LOCAL_FIELDS}
   }
 }`;
 
-export const setTranscodeManagedWorkerAutoUpdateMutation = `mutation SetTranscodeManagedWorkerAutoUpdate($enabled: Boolean!) {
-  setTranscodeManagedWorkerAutoUpdate(enabled: $enabled) {${MANAGED_WORKER_FIELDS}
-  }
-}`;
-
-export const transcodeManagedFfmpegQuery = `query TranscodeManagedFfmpeg {
-  transcodeManagedFfmpeg {${MANAGED_FFMPEG_FIELDS}
-  }
-}`;
-
-export const installTranscodeManagedFfmpegMutation = `mutation InstallTranscodeManagedFfmpeg {
-  installTranscodeManagedFfmpeg {${MANAGED_FFMPEG_FIELDS}
-  }
-}`;
-
-export const checkTranscodeManagedFfmpegUpdateMutation = `mutation CheckTranscodeManagedFfmpegUpdate {
-  checkTranscodeManagedFfmpegUpdate {${MANAGED_FFMPEG_FIELDS}
-  }
-}`;
-
-export const updateTranscodeManagedFfmpegMutation = `mutation UpdateTranscodeManagedFfmpeg {
-  updateTranscodeManagedFfmpeg {${MANAGED_FFMPEG_FIELDS}
-  }
-}`;
-
-export const setTranscodeManagedFfmpegAutoUpdateMutation = `mutation SetTranscodeManagedFfmpegAutoUpdate($enabled: Boolean!) {
-  setTranscodeManagedFfmpegAutoUpdate(enabled: $enabled) {${MANAGED_FFMPEG_FIELDS}
-  }
-}`;
-
-export const setTranscodeLocalFfmpegEnabledMutation = `mutation SetTranscodeLocalFfmpegEnabled($enabled: Boolean!) {
-  setTranscodeLocalFfmpegEnabled(enabled: $enabled) {${MANAGED_FFMPEG_FIELDS}
+export const updateTranscodeLocalMutation = `mutation UpdateTranscodeLocal {
+  updateTranscodeLocal {${TRANSCODE_LOCAL_FIELDS}
   }
 }`;
 

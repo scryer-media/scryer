@@ -235,6 +235,31 @@ async fn answer_latest(server: &MockServer, tag: &str) {
         .await;
 }
 
+/// Store a yes or no setting directly, as an earlier run left it.
+async fn store_switch(app: &AppUseCase, key: &str, value: bool) {
+    app.services
+        .config
+        .settings
+        .upsert_global_settings_json(
+            crate::settings::keys::SETTINGS_SCOPE_SYSTEM,
+            &[(
+                key.to_string(),
+                serde_json::to_string(&value).expect("value"),
+            )],
+            crate::settings::keys::SETTINGS_SOURCE_TYPED_GRAPHQL,
+            None,
+        )
+        .await
+        .expect("stored");
+}
+
+/// Transcoding on this machine is on and auto-update off, so a test starts
+/// each install and lookup itself.
+async fn transcoding_here_without_auto_update(app: &AppUseCase) {
+    store_switch(app, super::super::LOCAL_FFMPEG_ENABLED_KEY, true).await;
+    store_switch(app, MANAGED_AUTO_UPDATE_KEY, false).await;
+}
+
 struct Bench {
     app: AppUseCase,
     admin: User,
@@ -252,6 +277,10 @@ impl Bench {
         let state = app.managed_install();
         state.set_source(ReleaseSource::at(&server.uri()));
         state.set_verifier(synthetic_verifier);
+        // Serves no worker, so nothing here reaches the published releases.
+        app.managed_state(Product::Worker)
+            .set_source(ReleaseSource::at(&server.uri()));
+        transcoding_here_without_auto_update(&app).await;
         Self {
             app,
             admin,
@@ -419,7 +448,7 @@ async fn an_ffmpeg_below_the_disc_level_is_held_until_it_is_updated() {
             .publish(&bench.server)
             .await;
 
-        bench.app.managed_ffmpeg_auto_update_pass().await;
+        bench.app.managed_auto_update_pass().await;
         bench.settle().await;
 
         let held = bench.status().await;
@@ -486,8 +515,7 @@ async fn an_install_verifies_the_release_and_keeps_only_its_binary() {
 
     assert_eq!(status.last_failure, None);
     assert_eq!(status.installed_version.as_deref(), Some("9.1-scryer.7"));
-    // Installing never turns Scryer's own ffmpeg on.
-    assert!(!status.enabled);
+    assert!(status.enabled);
     assert!(status.available);
     assert_eq!(status.progress, None);
     let binary = bench.binary("9.1-scryer.7");
@@ -998,12 +1026,12 @@ async fn auto_update_is_idle_until_turned_on_and_never_goes_back() {
             .expect(0)
             .mount_as_scoped(&bench.server)
             .await;
-        bench.app.managed_ffmpeg_auto_update_pass().await;
+        bench.app.managed_auto_update_pass().await;
         Release::good(release::FFMPEG_DEFAULT_VERSION)
             .publish(&bench.server)
             .await;
         bench.install().await;
-        bench.app.managed_ffmpeg_auto_update_pass().await;
+        bench.app.managed_auto_update_pass().await;
     }
     assert!(!bench.status().await.auto_update);
 
@@ -1024,9 +1052,9 @@ async fn auto_update_is_idle_until_turned_on_and_never_goes_back() {
             .expect(1)
             .mount_as_scoped(&bench.server)
             .await;
-        bench.app.managed_ffmpeg_auto_update_pass().await;
+        bench.app.managed_auto_update_pass().await;
         // The answer is kept: a second pass makes no request.
-        bench.app.managed_ffmpeg_auto_update_pass().await;
+        bench.app.managed_auto_update_pass().await;
     }
     let status = bench.status().await;
     assert_eq!(status.installed_version.as_deref(), Some("9.1-scryer.7"));
@@ -1049,7 +1077,7 @@ async fn auto_update_moves_to_a_newer_release() {
     Release::good("9.1-scryer.8").publish(&bench.server).await;
     answer_latest(&bench.server, "n9.1-scryer.8").await;
 
-    bench.app.managed_ffmpeg_auto_update_pass().await;
+    bench.app.managed_auto_update_pass().await;
 
     let status = bench.status().await;
     assert_eq!(status.installed_version.as_deref(), Some("9.1-scryer.8"));
@@ -1123,7 +1151,7 @@ async fn an_update_pass_that_waited_keeps_the_binary_installed_meanwhile() {
 
     let pass = tokio::spawn({
         let app = bench.app.clone();
-        async move { app.managed_ffmpeg_auto_update_pass().await }
+        async move { app.managed_auto_update_pass().await }
     });
     bounded(arrived.recv()).await.expect("the pass looked up");
     // While the pass waits on its lookup, the operator updates to the
@@ -1199,17 +1227,37 @@ async fn a_missing_binary_is_reported_and_put_back() {
     );
 }
 
-/// The app's settings, except that recording an installed release fails.
-struct RecordWriteFails(Arc<dyn crate::SettingsRepository>);
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Fault {
+    /// Recording an installed ffmpeg fails.
+    RecordWrite,
+    /// Whether transcoding on this machine is on cannot be read.
+    SwitchRead,
+}
+
+/// The app's settings, except for one fault.
+struct FaultySettings(Arc<dyn crate::SettingsRepository>, Fault);
+
+impl FaultySettings {
+    fn read(&self, key_name: &str) -> AppResult<()> {
+        if self.1 == Fault::SwitchRead && key_name == super::super::LOCAL_FFMPEG_ENABLED_KEY {
+            return Err(AppError::Repository(
+                "the settings store is unreadable".into(),
+            ));
+        }
+        Ok(())
+    }
+}
 
 #[async_trait::async_trait]
-impl crate::SettingsRepository for RecordWriteFails {
+impl crate::SettingsRepository for FaultySettings {
     async fn get_setting_json(
         &self,
         scope: &str,
         key_name: &str,
         scope_id: Option<String>,
     ) -> AppResult<Option<String>> {
+        self.read(key_name)?;
         self.0.get_setting_json(scope, key_name, scope_id).await
     }
 
@@ -1219,6 +1267,7 @@ impl crate::SettingsRepository for RecordWriteFails {
         key_name: &str,
         scope_id: Option<String>,
     ) -> AppResult<Option<String>> {
+        self.read(key_name)?;
         self.0
             .get_setting_json_explicit(scope, key_name, scope_id)
             .await
@@ -1252,9 +1301,10 @@ impl crate::SettingsRepository for RecordWriteFails {
         source: &str,
         updated_by_user_id: Option<String>,
     ) -> AppResult<()> {
-        if values
-            .iter()
-            .any(|(key, _)| key == MANAGED_FFMPEG_INSTALLED_KEY)
+        if self.1 == Fault::RecordWrite
+            && values
+                .iter()
+                .any(|(key, _)| key == MANAGED_FFMPEG_INSTALLED_KEY)
         {
             return Err(AppError::Repository(
                 "the settings store is read-only".into(),
@@ -1286,9 +1336,9 @@ async fn a_record_that_cannot_be_written_is_reported_as_such() {
         .publish(&bench.server)
         .await;
     let settings = bench.app.services.config.settings.clone();
-    let app = bench
-        .app
-        .with_test_overrides(|builder| builder.with_settings(Arc::new(RecordWriteFails(settings))));
+    let app = bench.app.with_test_overrides(|builder| {
+        builder.with_settings(Arc::new(FaultySettings(settings, Fault::RecordWrite)))
+    });
 
     app.install_transcode_managed_ffmpeg(&bench.admin)
         .await
@@ -1607,6 +1657,7 @@ async fn the_published_default_release_installs_for_linux_aarch64() {
         verify: pipeline::verify_manifest_signature,
         host_glibc: pipeline::GlibcVersion::parse("2.28"),
         progress: &progress,
+        stop: &CancellationToken::new(),
     }))
     .await
     .expect("the published release installs");
@@ -1824,6 +1875,13 @@ impl WorkerBench {
         let state = app.managed_state(Product::Worker);
         state.set_source(ReleaseSource::at(&server.uri()));
         state.set_verifier(synthetic_worker_verifier);
+        let ffmpeg = app.managed_install();
+        ffmpeg.set_source(
+            ReleaseSource::at(&server.uri())
+                .with_latest_url(format!("{}/latest-ffmpeg", server.uri())),
+        );
+        ffmpeg.set_verifier(synthetic_verifier);
+        transcoding_here_without_auto_update(&app).await;
         Self {
             app,
             admin,
@@ -1848,7 +1906,7 @@ impl WorkerBench {
 
     async fn install(&self) -> ManagedInstallStatus {
         self.app
-            .install_transcode_managed_worker(&self.admin)
+            .install_managed_for(&self.admin, Product::Worker)
             .await
             .expect("install started");
         self.settle().await;
@@ -1857,11 +1915,11 @@ impl WorkerBench {
 
     async fn update(&self) -> ManagedInstallStatus {
         self.app
-            .check_transcode_managed_worker_update(&self.admin)
+            .check_managed_update_for(&self.admin, Product::Worker)
             .await
             .expect("checked");
         self.app
-            .update_transcode_managed_worker(&self.admin)
+            .update_managed_for(&self.admin, Product::Worker)
             .await
             .expect("update started");
         self.settle().await;
@@ -1870,7 +1928,7 @@ impl WorkerBench {
 
     async fn status(&self) -> ManagedInstallStatus {
         self.app
-            .transcode_managed_worker_status(&self.admin)
+            .managed_status(Product::Worker)
             .await
             .expect("status")
     }
@@ -2031,7 +2089,7 @@ async fn a_worker_install_places_the_worker_and_its_helper_in_one_folder() {
 
     let again = bench
         .app
-        .install_transcode_managed_worker(&bench.admin)
+        .install_managed_for(&bench.admin, Product::Worker)
         .await
         .expect_err("already installed");
     assert_eq!(
@@ -2231,7 +2289,8 @@ async fn transcoding_on_this_machine_installs_and_upgrades_the_worker() {
         .await;
 
     // Off: a pass installs nothing.
-    assert!(!bench.app.ensure_managed_worker().await);
+    store_switch(&bench.app, super::super::LOCAL_FFMPEG_ENABLED_KEY, false).await;
+    assert!(!bench.app.ensure_managed(Product::Worker).await);
     assert_eq!(bench.status().await.installed_version, None);
 
     // An older release in place, as left by an earlier build of Scryer.
@@ -2269,12 +2328,12 @@ async fn transcoding_on_this_machine_installs_and_upgrades_the_worker() {
     assert!(!bench.folder("0.2.3").exists());
 
     // In place: the next pass does nothing.
-    assert!(!bench.app.ensure_managed_worker().await);
+    assert!(!bench.app.ensure_managed(Product::Worker).await);
 
     // The binary gone: the next pass puts it back.
     std::fs::remove_dir_all(bench.folder("0.2.4")).expect("removed");
     assert!(bench.status().await.binary_missing);
-    assert!(bench.app.ensure_managed_worker().await);
+    assert!(bench.app.ensure_managed(Product::Worker).await);
     bench.settle().await;
     let status = bench.status().await;
     assert!(!status.binary_missing);
@@ -2335,19 +2394,7 @@ impl WorkerBench {
     }
 
     async fn transcode_here(&self) {
-        let value = serde_json::to_string(&true).expect("value");
-        self.app
-            .services
-            .config
-            .settings
-            .upsert_global_settings_json(
-                crate::settings::keys::SETTINGS_SCOPE_SYSTEM,
-                &[(super::super::LOCAL_FFMPEG_ENABLED_KEY.to_string(), value)],
-                crate::settings::keys::SETTINGS_SOURCE_TYPED_GRAPHQL,
-                None,
-            )
-            .await
-            .expect("enabled");
+        store_switch(&self.app, super::super::LOCAL_FFMPEG_ENABLED_KEY, true).await;
     }
 }
 
@@ -2371,7 +2418,7 @@ async fn an_older_installed_worker_is_replaced_by_the_pinned_release_before_it_s
     WorkerRelease::good(release::WORKER_DEFAULT_VERSION)
         .publish(&bench.server)
         .await;
-    assert!(bench.app.ensure_managed_worker().await);
+    assert!(bench.app.ensure_managed(Product::Worker).await);
     bench.settle().await;
 
     let status = bench.status().await;
@@ -2395,7 +2442,7 @@ async fn a_failed_pinned_install_does_not_start_the_older_worker() {
     bench.transcode_here().await;
 
     // The pinned release is not published: the install fails.
-    assert!(bench.app.ensure_managed_worker().await);
+    assert!(bench.app.ensure_managed(Product::Worker).await);
     bench.settle().await;
 
     let status = bench.status().await;
@@ -2474,7 +2521,10 @@ async fn a_worker_at_or_past_the_pin_is_used_as_is() {
             .expect("recorded")
             .len();
 
-        assert!(!bench.app.ensure_managed_worker().await, "{version}");
+        assert!(
+            !bench.app.ensure_managed(Product::Worker).await,
+            "{version}"
+        );
 
         let status = bench.status().await;
         assert_eq!(status.held_reason, None, "{version}");
@@ -2503,9 +2553,10 @@ async fn a_worker_at_or_past_the_pin_is_used_as_is() {
 #[tokio::test]
 async fn nothing_installed_and_no_local_transcoding_does_nothing() {
     let bench = WorkerBench::new().await;
+    store_switch(&bench.app, super::super::LOCAL_FFMPEG_ENABLED_KEY, false).await;
     bench.restart().await;
 
-    assert!(!bench.app.ensure_managed_worker().await);
+    assert!(!bench.app.ensure_managed(Product::Worker).await);
 
     let status = bench.status().await;
     assert_eq!(status.installed_version, None);
@@ -2621,7 +2672,7 @@ async fn a_missing_worker_helper_is_reported_and_put_back() {
     assert!(bench.status().await.binary_missing);
     bench.transcode_here().await;
     assert!(
-        bench.app.ensure_managed_worker().await,
+        bench.app.ensure_managed(Product::Worker).await,
         "repaired at startup"
     );
     bench.settle().await;
@@ -2660,7 +2711,7 @@ async fn a_held_worker_is_retried_once_per_auto_update_tick() {
     let bench = WorkerBench::new().await;
     bench.installed_by_an_earlier_build("0.2.3").await;
     bench.transcode_here().await;
-    assert!(bench.app.ensure_managed_worker().await);
+    assert!(bench.app.ensure_managed(Product::Worker).await);
     bench.settle().await;
     assert_eq!(
         bench.status().await.held_reason,
@@ -2669,7 +2720,7 @@ async fn a_held_worker_is_retried_once_per_auto_update_tick() {
     bench.server.reset().await;
 
     // Still unreachable: one attempt, and the worker stays held.
-    bench.app.managed_worker_auto_update_pass().await;
+    bench.app.managed_auto_update_pass().await;
     bench.settle().await;
     let requests = bench.server.received_requests().await.expect("recorded");
     assert_eq!(manifest_requests(&requests), 1);
@@ -2685,7 +2736,7 @@ async fn a_held_worker_is_retried_once_per_auto_update_tick() {
             .app
             .take_install_flight(Product::Worker)
             .expect("flight");
-        bench.app.managed_worker_auto_update_pass().await;
+        bench.app.managed_auto_update_pass().await;
     }
     assert_eq!(
         bench
@@ -2701,7 +2752,7 @@ async fn a_held_worker_is_retried_once_per_auto_update_tick() {
     WorkerRelease::good(release::WORKER_DEFAULT_VERSION)
         .publish(&bench.server)
         .await;
-    bench.app.managed_worker_auto_update_pass().await;
+    bench.app.managed_auto_update_pass().await;
     bench.settle().await;
     let status = bench.status().await;
     assert_eq!(status.held_reason, None);
@@ -2816,7 +2867,7 @@ async fn a_tick_with_nothing_held_makes_no_request_and_no_write() {
             builder.with_settings(Arc::new(CountingWrites(settings, writes.clone())))
         });
 
-        app.managed_worker_auto_update_pass().await;
+        app.managed_auto_update_pass().await;
         bench.settle().await;
 
         assert_eq!(
@@ -2953,6 +3004,8 @@ async fn the_startup_sweep_keeps_the_recorded_ffmpeg() {
 async fn the_startup_sweep_makes_nothing_when_nothing_is_installed() {
     let bench = WorkerBench::new().await;
     bench.app.sweep_managed_installs().await;
+    store_switch(&bench.app, super::super::LOCAL_FFMPEG_ENABLED_KEY, false).await;
+    bench.app.sweep_managed_installs().await;
     assert!(!bench.managed.exists());
     assert!(
         !bench
@@ -2962,4 +3015,554 @@ async fn the_startup_sweep_makes_nothing_when_nothing_is_installed() {
             .join("managed-ffmpeg")
             .exists()
     );
+}
+
+/// What transcoding on this machine is refused with while it is off.
+const SWITCHED_OFF: &str = "TRANSCODE_LOCAL_WORKER_SWITCHED_OFF";
+
+impl WorkerBench {
+    /// The managed ffmpeg's folder.
+    fn ffmpeg_dir(&self) -> PathBuf {
+        self.managed
+            .parent()
+            .expect("config")
+            .join("managed-ffmpeg")
+    }
+
+    fn ffmpeg_binary(&self) -> PathBuf {
+        self.ffmpeg_dir()
+            .join(binary_file_name(&v(release::FFMPEG_DEFAULT_VERSION)))
+    }
+
+    async fn publish_both(&self) {
+        Release::good(release::FFMPEG_DEFAULT_VERSION)
+            .publish(&self.server)
+            .await;
+        WorkerRelease::good(release::WORKER_DEFAULT_VERSION)
+            .publish(&self.server)
+            .await;
+    }
+
+    /// Turn transcoding on this machine on or off and wait for the installs
+    /// or removals it starts.
+    async fn switch(&self, enabled: bool) -> TranscodeLocalStatus {
+        self.app
+            .set_transcode_local_enabled(&self.admin, enabled)
+            .await
+            .expect("switched");
+        self.ended().await
+    }
+
+    async fn ended(&self) -> TranscodeLocalStatus {
+        bounded(self.app.transcode_queue().local.tasks_ended()).await;
+        self.local().await
+    }
+
+    async fn local(&self) -> TranscodeLocalStatus {
+        self.app
+            .transcode_local_status(&self.admin)
+            .await
+            .expect("status")
+    }
+
+    async fn requests(&self) -> usize {
+        self.server
+            .received_requests()
+            .await
+            .expect("recorded")
+            .len()
+    }
+
+    /// Start again: nothing in memory is kept, the records are read anew.
+    async fn restart_both(&self) {
+        self.app
+            .managed_install()
+            .with(|live| *live = Live::default());
+        self.app.services.config.managed_ffmpeg.set_active(None);
+        self.app.load_managed_ffmpeg().await.expect("loaded");
+        self.restart().await;
+    }
+
+    fn both_in_place(&self, status: &TranscodeLocalStatus) {
+        assert_eq!(status.ffmpeg.last_failure, None);
+        assert_eq!(status.worker.last_failure, None);
+        assert_eq!(
+            status.ffmpeg.installed_version.as_deref(),
+            Some(release::FFMPEG_DEFAULT_VERSION)
+        );
+        assert_eq!(
+            status.worker.installed_version.as_deref(),
+            Some(release::WORKER_DEFAULT_VERSION)
+        );
+        assert_eq!(
+            self.app.services.config.managed_ffmpeg.active(),
+            Some(self.ffmpeg_binary())
+        );
+        assert_eq!(
+            self.active(),
+            Some(self.binary(release::WORKER_DEFAULT_VERSION))
+        );
+        assert!(!status.ffmpeg.binary_missing && !status.worker.binary_missing);
+    }
+
+    fn both_removed(&self, status: &TranscodeLocalStatus) {
+        assert!(!status.removing);
+        for product in [&status.ffmpeg, &status.worker] {
+            assert_eq!(product.last_failure, None);
+            assert_eq!(product.installed_version, None);
+            assert_eq!(product.path, None);
+        }
+        assert_eq!(self.app.services.config.managed_ffmpeg.active(), None);
+        assert_eq!(self.active(), None);
+        assert!(!self.ffmpeg_binary().exists());
+        assert!(!self.binary(release::WORKER_DEFAULT_VERSION).exists());
+    }
+}
+
+fn reason(result: AppResult<impl std::fmt::Debug>) -> String {
+    result
+        .expect_err("refused")
+        .validation_reason()
+        .expect("a coded refusal")
+        .to_string()
+}
+
+/// One switch installs both; doing it again retries the one that failed and
+/// leaves the one in place alone.
+#[tokio::test]
+async fn turning_transcoding_here_on_installs_both_and_again_retries_a_failure() {
+    let bench = WorkerBench::new().await;
+    store_switch(&bench.app, super::super::LOCAL_FFMPEG_ENABLED_KEY, false).await;
+    Release::good(release::FFMPEG_DEFAULT_VERSION)
+        .publish(&bench.server)
+        .await;
+
+    let status = bench.switch(true).await;
+
+    assert!(status.enabled && status.available && !status.removing);
+    assert_eq!(
+        status.ffmpeg.installed_version.as_deref(),
+        Some(release::FFMPEG_DEFAULT_VERSION)
+    );
+    assert_eq!(status.worker.installed_version, None);
+    assert_eq!(
+        status
+            .worker
+            .last_failure
+            .as_ref()
+            .map(|failure| failure.code.code()),
+        Some(refusal::worker::ManagedWorkerReason::ReleaseUnreachable.code())
+    );
+    assert_eq!(
+        bench.app.local_worker_wanted().await.expect("wanted"),
+        None,
+        "jobs wait while the worker is missing"
+    );
+
+    WorkerRelease::good(release::WORKER_DEFAULT_VERSION)
+        .publish(&bench.server)
+        .await;
+    let status = bench.switch(true).await;
+    bench.both_in_place(&status);
+
+    // Everything in place: on again downloads nothing.
+    let before = bench.requests().await;
+    let status = bench.switch(true).await;
+    bench.both_in_place(&status);
+    assert_eq!(bench.requests().await, before);
+}
+
+/// Turning it off removes both by the names Scryer builds and clears their
+/// records. Every other file stays: beside the releases, inside a release's
+/// folder and behind a link.
+#[tokio::test]
+async fn turning_transcoding_here_off_removes_both_and_nothing_else() {
+    let bench = WorkerBench::new().await;
+    bench.publish_both().await;
+    let status = bench.switch(true).await;
+    bench.both_in_place(&status);
+    bench.plant_neighbours();
+    let folder = bench.folder(release::WORKER_DEFAULT_VERSION);
+    std::fs::write(folder.join("operator-file"), b"keep").expect("inside the release");
+    std::fs::write(bench.managed.join(".scryer-0123abcde.partial"), b"partial").expect("partial");
+    let ffmpeg = bench.ffmpeg_dir();
+    std::fs::write(ffmpeg.join("operator-notes.txt"), b"keep").expect("notes");
+    std::fs::write(ffmpeg.join("ffmpeg-9.1-scryer.7.bak"), b"keep").expect("lookalike");
+    std::fs::write(ffmpeg.join("ffmpeg-9.0-scryer.1"), b"orphan").expect("orphan");
+    std::fs::create_dir(ffmpeg.join("ffmpeg-9.0-scryer.2")).expect("a folder of that name");
+    std::fs::write(ffmpeg.join("ffmpeg-9.0-scryer.2/inside"), b"keep").expect("inside");
+
+    // The removal waits for what holds the worker's flight.
+    let flight = bench
+        .app
+        .take_install_flight(Product::Worker)
+        .expect("flight");
+    let status = bench
+        .app
+        .set_transcode_local_enabled(&bench.admin, false)
+        .await
+        .expect("off");
+    assert!(!status.enabled);
+    assert!(status.removing);
+    drop(flight);
+    let status = bench.ended().await;
+
+    bench.both_removed(&status);
+    bench.neighbours_survive();
+    assert_eq!(names(&folder), vec!["operator-file"]);
+    assert!(!bench.managed.join(".scryer-0123abcde.partial").exists());
+    assert_eq!(
+        names(&ffmpeg),
+        vec![
+            "ffmpeg-9.0-scryer.2",
+            "ffmpeg-9.1-scryer.7.bak",
+            "operator-notes.txt"
+        ]
+    );
+    assert_eq!(
+        std::fs::read(ffmpeg.join("ffmpeg-9.0-scryer.2/inside")).expect("inside"),
+        b"keep"
+    );
+
+    // The cleared records survive a restart, and on again installs both.
+    bench.restart_both().await;
+    bench.both_removed(&bench.local().await);
+    let status = bench.switch(true).await;
+    bench.both_in_place(&status);
+}
+
+/// A removal that cannot be made keeps the record and says so; the next pass
+/// tries again. A managed folder replaced by a link is never followed.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_removal_that_fails_is_reported_and_tried_again() {
+    let bench = WorkerBench::new().await;
+    bench.publish_both().await;
+    let status = bench.switch(true).await;
+    bench.both_in_place(&status);
+    let elsewhere = bench._dir.path().join("elsewhere");
+    std::fs::rename(bench.ffmpeg_dir(), &elsewhere).expect("moved");
+    std::os::unix::fs::symlink(&elsewhere, bench.ffmpeg_dir()).expect("linked");
+
+    let status = bench.switch(false).await;
+
+    assert!(!status.removing);
+    assert_eq!(
+        status
+            .ffmpeg
+            .last_failure
+            .as_ref()
+            .map(|failure| failure.code.code()),
+        Some(refusal::LocalFfmpegReason::RemoveFailed.code())
+    );
+    assert_eq!(
+        status.ffmpeg.installed_version.as_deref(),
+        Some(release::FFMPEG_DEFAULT_VERSION),
+        "the record stays until the files are gone"
+    );
+    assert_eq!(bench.app.services.config.managed_ffmpeg.active(), None);
+    assert_eq!(
+        names(&elsewhere),
+        vec![binary_file_name(&v(release::FFMPEG_DEFAULT_VERSION))]
+    );
+    assert_eq!(status.worker.installed_version, None);
+    assert_eq!(status.worker.last_failure, None);
+
+    std::fs::remove_file(bench.ffmpeg_dir()).expect("the link");
+    std::fs::rename(&elsewhere, bench.ffmpeg_dir()).expect("moved back");
+    bench.app.managed_auto_update_pass().await;
+    bench.both_removed(&bench.ended().await);
+}
+
+/// A removal whose record cannot be cleared is a failed one too.
+#[tokio::test]
+async fn a_removal_that_cannot_be_recorded_is_reported() {
+    let bench = Bench::new().await;
+    Release::good(release::FFMPEG_DEFAULT_VERSION)
+        .publish(&bench.server)
+        .await;
+    bench.install().await;
+    let settings = bench.app.services.config.settings.clone();
+    let app = bench.app.with_test_overrides(|builder| {
+        builder.with_settings(Arc::new(FaultySettings(settings, Fault::RecordWrite)))
+    });
+    store_switch(&bench.app, super::super::LOCAL_FFMPEG_ENABLED_KEY, false).await;
+
+    app.sweep_managed_installs().await;
+    assert_eq!(
+        bench.failure_code().await,
+        Some(refusal::LocalFfmpegReason::RemoveFailed.code())
+    );
+    assert!(!bench.binary(release::FFMPEG_DEFAULT_VERSION).exists());
+
+    // The store writes again: the next pass finishes.
+    bench.app.managed_auto_update_pass().await;
+    let status = bench.status().await;
+    assert_eq!(status.last_failure, None);
+    assert_eq!(status.installed_version, None);
+}
+
+/// At startup with the switch off everything Scryer installed goes: an
+/// ffmpeg an older Scryer kept installed with the switch off, and what a
+/// removal that was cut short left without a record.
+#[tokio::test]
+async fn a_start_with_transcoding_here_off_removes_what_is_installed() {
+    let bench = WorkerBench::new().await;
+    bench.publish_both().await;
+    let status = bench.switch(true).await;
+    bench.both_in_place(&status);
+    bench.plant_neighbours();
+    store_switch(&bench.app, super::super::LOCAL_FFMPEG_ENABLED_KEY, false).await;
+    bench
+        .app
+        .store_managed_record(Product::Worker, None)
+        .await
+        .expect("the worker's record is gone, its files are not");
+    bench.restart_both().await;
+
+    bench.app.sweep_managed_installs().await;
+
+    bench.both_removed(&bench.local().await);
+    bench.neighbours_survive();
+    assert!(!bench.folder(release::WORKER_DEFAULT_VERSION).exists());
+    assert!(!bench.app.ensure_transcode_local().await);
+}
+
+/// When the switch cannot be read, nothing is removed or installed.
+#[tokio::test]
+async fn an_unreadable_switch_removes_nothing() {
+    let bench = WorkerBench::new().await;
+    bench.publish_both().await;
+    let status = bench.switch(true).await;
+    bench.both_in_place(&status);
+    let settings = bench.app.services.config.settings.clone();
+    let app = bench.app.with_test_overrides(|builder| {
+        builder.with_settings(Arc::new(FaultySettings(settings, Fault::SwitchRead)))
+    });
+    let before = bench.requests().await;
+
+    app.sweep_managed_installs().await;
+    app.managed_auto_update_pass().await;
+    assert!(!app.ensure_transcode_local().await);
+
+    let status = bench.ended().await;
+    bench.both_in_place(&status);
+    assert_eq!(bench.requests().await, before);
+}
+
+/// Turning it off while an install runs ends the install at once: nothing of
+/// it stays, and it is no failure.
+#[tokio::test]
+async fn turning_transcoding_here_off_ends_a_running_install() {
+    let bench = WorkerBench::new().await;
+    // The ffmpeg's release is served by its own server, which holds it.
+    let gate = MockServer::start().await;
+    bench
+        .app
+        .managed_install()
+        .set_source(ReleaseSource::at(&gate.uri()));
+    let (arrived_tx, mut arrived) = tokio::sync::mpsc::unbounded_channel();
+    let (release_tx, release_rx) = std::sync::mpsc::channel();
+    Mock::given(method("GET"))
+        .respond_with(HeldLatest {
+            arrived: arrived_tx,
+            release: std::sync::Mutex::new(release_rx),
+            tag: "n9.1-scryer.7",
+        })
+        .mount(&gate)
+        .await;
+    WorkerRelease::good(release::WORKER_DEFAULT_VERSION)
+        .publish(&bench.server)
+        .await;
+    let status = bench
+        .app
+        .set_transcode_local_enabled(&bench.admin, true)
+        .await
+        .expect("on");
+    assert!(status.ffmpeg.progress.is_some());
+    bounded(arrived.recv()).await.expect("the install asked");
+
+    let status = bench.switch(false).await;
+
+    bench.both_removed(&status);
+    assert_eq!(status.ffmpeg.progress, None);
+    // Lets the held answer go, for a request nobody waits for any more.
+    release_tx.send(()).expect("release the answer");
+}
+
+/// The last choice wins: turned off and on again before the removal ran,
+/// both stay installed.
+#[tokio::test]
+async fn off_and_on_again_leaves_both_installed() {
+    let bench = WorkerBench::new().await;
+    bench.publish_both().await;
+    let status = bench.switch(true).await;
+    bench.both_in_place(&status);
+    let flights = Product::ALL.map(|product| {
+        bench
+            .app
+            .take_install_flight(product)
+            .expect("nothing is running")
+    });
+    for enabled in [false, true] {
+        bench
+            .app
+            .set_transcode_local_enabled(&bench.admin, enabled)
+            .await
+            .expect("switched");
+    }
+    drop(flights);
+
+    let status = bench.ended().await;
+    assert!(status.enabled && !status.removing);
+    bench.both_in_place(&status);
+}
+
+/// Auto-update is on until it is turned off, and covers both; with
+/// transcoding here off a pass asks nothing.
+#[tokio::test]
+async fn auto_update_is_on_by_default_and_covers_both() {
+    let bench = WorkerBench::new().await;
+    bench
+        .app
+        .services
+        .config
+        .settings
+        .delete_setting_value(
+            crate::settings::keys::SETTINGS_SCOPE_SYSTEM,
+            MANAGED_AUTO_UPDATE_KEY,
+            None,
+        )
+        .await
+        .expect("nothing stored");
+    bench.publish_both().await;
+    let status = bench.switch(true).await;
+    assert!(status.auto_update && status.ffmpeg.auto_update && status.worker.auto_update);
+
+    Release::good("9.1-scryer.8").publish(&bench.server).await;
+    WorkerRelease::good("0.2.5").publish(&bench.server).await;
+    Mock::given(method("GET"))
+        .and(path("/latest-ffmpeg"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_json(serde_json::json!({ "tag_name": "n9.1-scryer.8" })),
+        )
+        .mount(&bench.server)
+        .await;
+    answer_latest(&bench.server, "v0.2.5").await;
+    bench.app.managed_auto_update_pass().await;
+    let status = bench.ended().await;
+    assert_eq!(
+        status.ffmpeg.installed_version.as_deref(),
+        Some("9.1-scryer.8")
+    );
+    assert_eq!(status.worker.installed_version.as_deref(), Some("0.2.5"));
+
+    // One setting for both, changed through either operation.
+    let status = bench
+        .app
+        .set_transcode_local_auto_update(&bench.admin, false)
+        .await
+        .expect("auto-update off");
+    assert!(!status.auto_update && !status.ffmpeg.auto_update && !status.worker.auto_update);
+    bench
+        .app
+        .set_transcode_managed_ffmpeg_auto_update(&bench.admin, true)
+        .await
+        .expect("auto-update on");
+    assert!(bench.local().await.worker.auto_update);
+
+    let status = bench.switch(false).await;
+    assert!(status.auto_update, "the setting is kept");
+    let before = bench.requests().await;
+    bench.app.managed_auto_update_pass().await;
+    bench.ended().await;
+    assert_eq!(bench.requests().await, before);
+}
+
+/// The newest releases of both are looked up and installed together, and
+/// each refusal has its own code.
+#[tokio::test]
+async fn both_are_checked_and_updated_together() {
+    let bench = WorkerBench::new().await;
+    bench.publish_both().await;
+    let status = bench.switch(false).await;
+    assert!(!status.enabled);
+    assert_eq!(
+        reason(bench.app.update_transcode_local(&bench.admin).await),
+        SWITCHED_OFF
+    );
+    assert_eq!(
+        reason(
+            bench
+                .app
+                .install_transcode_managed_ffmpeg(&bench.admin)
+                .await
+        ),
+        SWITCHED_OFF
+    );
+    assert_eq!(
+        reason(
+            bench
+                .app
+                .update_transcode_managed_ffmpeg(&bench.admin)
+                .await
+        ),
+        SWITCHED_OFF
+    );
+    assert_eq!(bench.requests().await, 0);
+
+    bench.switch(true).await;
+    assert_eq!(
+        reason(bench.app.update_transcode_local(&bench.admin).await),
+        refusal::LocalFfmpegReason::NoUpdate.code()
+    );
+    Mock::given(method("GET"))
+        .and(path("/latest-ffmpeg"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_json(serde_json::json!({ "tag_name": "n9.1-scryer.7" })),
+        )
+        .mount(&bench.server)
+        .await;
+    answer_latest(&bench.server, "v0.2.5").await;
+    WorkerRelease::good("0.2.5").publish(&bench.server).await;
+    let status = bench
+        .app
+        .check_transcode_local_update(&bench.admin)
+        .await
+        .expect("checked");
+    assert_eq!(status.ffmpeg.update_version, None);
+    assert_eq!(status.worker.update_version.as_deref(), Some("0.2.5"));
+
+    bench
+        .app
+        .update_transcode_local(&bench.admin)
+        .await
+        .expect("update started");
+    let status = bench.ended().await;
+    assert_eq!(status.worker.installed_version.as_deref(), Some("0.2.5"));
+    assert_eq!(
+        status.ffmpeg.installed_version.as_deref(),
+        Some(release::FFMPEG_DEFAULT_VERSION)
+    );
+}
+
+/// Off with nothing installed, a pass writes nothing.
+#[tokio::test]
+async fn a_pass_with_transcoding_here_off_writes_nothing() {
+    let bench = WorkerBench::new().await;
+    store_switch(&bench.app, super::super::LOCAL_FFMPEG_ENABLED_KEY, false).await;
+    let writes = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let settings = bench.app.services.config.settings.clone();
+    let app = bench.app.with_test_overrides(|builder| {
+        builder.with_settings(Arc::new(CountingWrites(settings, writes.clone())))
+    });
+
+    app.sweep_managed_installs().await;
+    app.managed_auto_update_pass().await;
+    bench.ended().await;
+
+    assert_eq!(writes.load(std::sync::atomic::Ordering::SeqCst), 0);
+    assert_eq!(bench.requests().await, 0);
 }

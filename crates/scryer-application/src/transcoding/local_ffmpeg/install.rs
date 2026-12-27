@@ -8,6 +8,10 @@
 //! only once the new files are verified and in place. With auto-update on, a
 //! background pass does the update by itself.
 //!
+//! Both come and go with "Transcode on this machine": [`local`] installs
+//! them when it is turned on, keeps them in place while it is on, and
+//! removes them when it is turned off.
+//!
 //! A managed folder holds only names Scryer builds, and the disk service's
 //! `.scryer-<digest>.partial` staging files. The ffmpeg folder holds the
 //! binary `ffmpeg-<version>`; the worker folder holds one folder per release,
@@ -16,16 +20,19 @@
 
 #[cfg(feature = "runtime-plugin-trust")]
 mod archive;
+mod local;
 mod pipeline;
 #[cfg(test)]
 mod tests;
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 
 use super::refusal;
@@ -35,18 +42,17 @@ use crate::transcoding::executors::ExecutorRef;
 use crate::transcoding::workers::{Answered, LatestRelease, LatestReleaseLookup};
 use crate::{AppError, AppResult, AppUseCase, RefusalFactValue, User};
 
+pub use local::TranscodeLocalStatus;
 pub use pipeline::VerifyManifest;
 
 /// The installed managed ffmpeg's release, as JSON, or `null`.
 pub const MANAGED_FFMPEG_INSTALLED_KEY: &str = "transcode.local_ffmpeg.installed";
-/// Whether a background pass moves the managed ffmpeg to newer releases.
-/// Default off.
-pub const MANAGED_FFMPEG_AUTO_UPDATE_KEY: &str = "transcode.local_ffmpeg.auto_update";
+/// Whether a background pass moves the managed ffmpeg and worker to newer
+/// releases. Default on. Scryer 0.24.0 kept the ffmpeg's own setting under
+/// this key, so a choice made there holds for both.
+pub const MANAGED_AUTO_UPDATE_KEY: &str = "transcode.local_ffmpeg.auto_update";
 /// The installed managed worker's release, as JSON, or `null`.
 pub const MANAGED_WORKER_INSTALLED_KEY: &str = "transcode.local_worker.installed";
-/// Whether a background pass moves the managed worker to newer releases.
-/// Default off.
-pub const MANAGED_WORKER_AUTO_UPDATE_KEY: &str = "transcode.local_worker.auto_update";
 /// A check the operator asks for reuses an answer this young rather than
 /// asking GitHub again.
 const ASKED_CHECK_FRESH_FOR: Duration = Duration::from_secs(60);
@@ -56,14 +62,6 @@ const fn installed_key(product: Product) -> &'static str {
     match product {
         Product::Ffmpeg => MANAGED_FFMPEG_INSTALLED_KEY,
         Product::Worker => MANAGED_WORKER_INSTALLED_KEY,
-    }
-}
-
-/// The auto-update setting's key.
-const fn auto_update_key(product: Product) -> &'static str {
-    match product {
-        Product::Ffmpeg => MANAGED_FFMPEG_AUTO_UPDATE_KEY,
-        Product::Worker => MANAGED_WORKER_AUTO_UPDATE_KEY,
     }
 }
 
@@ -198,13 +196,16 @@ enum Attempt {
     Lookup,
     /// Install this release.
     Install(ReleaseVersion),
+    /// Remove the installed software.
+    Remove,
 }
 
 impl InstallFailure {
     /// Whether the failure still describes the state after a lookup that
     /// succeeded: a failed lookup no longer does; a failed install does
     /// while nothing is installed, while it was for the installed release
-    /// (a repair), or while its release is still the one an update takes.
+    /// (a repair), or while its release is still the one an update takes; a
+    /// failed removal does until a removal or an install settles it.
     fn still_current(
         &self,
         installed: Option<&ReleaseVersion>,
@@ -212,6 +213,7 @@ impl InstallFailure {
     ) -> bool {
         match &self.attempt {
             Attempt::Lookup => false,
+            Attempt::Remove => true,
             Attempt::Install(version) => {
                 installed.is_none_or(|installed| installed == version || update == Some(version))
             }
@@ -263,8 +265,7 @@ pub struct ManagedInstallStatus {
     /// [`refusal::LocalFfmpegReason::Outdated`] for an ffmpeg below the level
     /// disc and menu work needs, which only encodes.
     pub held_reason: Option<refusal::InstallReason>,
-    /// Whether "Transcode on this machine" is on. Installing never turns
-    /// this on.
+    /// Whether "Transcode on this machine" is on.
     pub enabled: bool,
     /// Always `true`: every host may turn Scryer's own ffmpeg on.
     pub available: bool,
@@ -274,8 +275,16 @@ pub struct ManagedInstallStatus {
 /// restart forgets the progress, the last check and the last failure.
 pub struct InstallState {
     product: Product,
-    /// One install, update or update pass at a time.
+    /// One install, update, update pass or removal at a time. What to do is
+    /// decided from the switch and the record read while holding it.
     flight: Arc<tokio::sync::Mutex<()>>,
+    /// Ends the install of the flight that is held; every flight has its own.
+    stop: std::sync::Mutex<CancellationToken>,
+    /// The software is being removed, or is about to be.
+    removing: AtomicBool,
+    /// A task already waits for the flight to bring the software in line
+    /// with the switch, as the switch is once the flight is its.
+    settling: AtomicBool,
     live: std::sync::Mutex<Live>,
     /// The managed ffmpeg's newest-release lookup. The worker's is the
     /// shared worker release lookup in the app's services.
@@ -304,6 +313,9 @@ impl InstallState {
         Self {
             product,
             flight: Arc::default(),
+            stop: std::sync::Mutex::default(),
+            removing: AtomicBool::new(false),
+            settling: AtomicBool::new(false),
             live: std::sync::Mutex::default(),
             lookup: std::sync::OnceLock::new(),
             source: std::sync::Mutex::default(),
@@ -319,6 +331,32 @@ impl InstallState {
             .live
             .lock()
             .unwrap_or_else(|poison| poison.into_inner()))
+    }
+
+    /// The token the running install ends on.
+    fn stop_token(&self) -> CancellationToken {
+        self.stop
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+            .clone()
+    }
+
+    /// Give the flight just taken a token of its own.
+    fn renew_stop_token(&self) {
+        *self
+            .stop
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner()) = CancellationToken::new();
+    }
+
+    /// End the running install: it leaves nothing behind and records nothing.
+    fn stop_install(&self) {
+        self.stop_token().cancel();
+    }
+
+    /// Whether an install is running that nothing has asked to stop.
+    fn is_installing(&self) -> bool {
+        self.with(|live| live.progress.is_some()) && !self.stop_token().is_cancelled()
     }
 
     fn source(&self) -> ReleaseSource {
@@ -387,7 +425,7 @@ impl InstallState {
             host_glibc: refusal_fact(error, refusal::HOST_GLIBC_FACT),
             required_glibc: refusal_fact(error, refusal::REQUIRED_GLIBC_FACT),
             version: match &attempt {
-                Attempt::Lookup => None,
+                Attempt::Lookup | Attempt::Remove => None,
                 Attempt::Install(version) => Some(version.to_string()),
             },
             kept_version: refusal_fact(error, refusal::KEPT_VERSION_FACT),
@@ -501,11 +539,11 @@ impl AppUseCase {
             .join(managed_dir_name(product))
     }
 
-    async fn managed_auto_update(&self, product: Product) -> AppResult<bool> {
+    async fn managed_auto_update(&self) -> AppResult<bool> {
         Ok(self
-            .read_setting_bool_value(auto_update_key(product), None)
+            .read_setting_bool_value(MANAGED_AUTO_UPDATE_KEY, None)
             .await?
-            .unwrap_or(false))
+            .unwrap_or(true))
     }
 
     /// The installed release, read from the settings once.
@@ -545,7 +583,7 @@ impl AppUseCase {
     /// Make the stored managed worker the one Scryer runs on its own
     /// machine. Called once at startup; it reads the settings only. A worker
     /// older than the release this build is made against is not made active,
-    /// so it is never started; [`Self::ensure_managed_worker`] installs that
+    /// so it is never started; [`Self::ensure_transcode_local`] installs that
     /// release, which becomes active once it is in place.
     pub async fn load_managed_worker(&self) -> AppResult<()> {
         self.load_managed(Product::Worker).await
@@ -570,20 +608,21 @@ impl AppUseCase {
         self.managed_status(Product::Ffmpeg).await
     }
 
-    /// The managed worker's install state. Reads the settings and memory
-    /// only, and probes the installed binary's one path.
-    pub async fn transcode_managed_worker_status(
-        &self,
-        actor: &User,
-    ) -> AppResult<ManagedInstallStatus> {
-        self.require_transcode_executor_admin(actor, &ExecutorRef::LocalFfmpeg)
-            .await?;
-        self.managed_status(Product::Worker).await
+    async fn managed_status(&self, product: Product) -> AppResult<ManagedInstallStatus> {
+        let enabled = self.local_ffmpeg_enabled().await?;
+        let auto_update = self.managed_auto_update().await?;
+        self.managed_status_with(product, enabled, auto_update)
+            .await
     }
 
-    async fn managed_status(&self, product: Product) -> AppResult<ManagedInstallStatus> {
+    /// The product's state beside the two settings both products share.
+    async fn managed_status_with(
+        &self,
+        product: Product,
+        enabled: bool,
+        auto_update: bool,
+    ) -> AppResult<ManagedInstallStatus> {
         let installed = self.installed_managed(product).await?;
-        let auto_update = self.managed_auto_update(product).await?;
         let latest = self.managed_latest_known(product);
         let update_version = installed
             .as_ref()
@@ -618,7 +657,7 @@ impl AppUseCase {
             progress,
             last_checked_at,
             last_failure,
-            enabled: self.local_ffmpeg_enabled().await?,
+            enabled,
             available: true,
         })
     }
@@ -626,7 +665,8 @@ impl AppUseCase {
     /// Whether the binary of `version`, or a helper it runs from beside
     /// itself, is gone from its managed folder: one probe of each path, in
     /// order, until one is gone, made only when the operator asks for the
-    /// status, an install or an update, or once at startup for the worker.
+    /// status, an install or an update or turns transcoding here on, and at
+    /// startup while it is on.
     /// A probe that cannot tell counts as present, so nothing is reinstalled
     /// on a guess.
     async fn managed_binary_missing(&self, version: &ReleaseVersion) -> bool {
@@ -657,22 +697,16 @@ impl AppUseCase {
     }
 
     /// Install the default release when no managed ffmpeg is installed or the
-    /// installed one is below the level disc and menu work needs, or put the installed release back when its binary is gone. The install
-    /// runs in the background; its progress and any failure are in the
-    /// status.
+    /// installed one is below the level disc and menu work needs, or put the
+    /// installed release back when its binary is gone. The install runs in
+    /// the background; its progress and any failure are in the status.
+    /// Refused while "Transcode on this machine" is off: turning it on
+    /// installs what is missing.
     pub async fn install_transcode_managed_ffmpeg(
         &self,
         actor: &User,
     ) -> AppResult<ManagedInstallStatus> {
         self.install_managed_for(actor, Product::Ffmpeg).await
-    }
-
-    /// [`Self::install_transcode_managed_ffmpeg`], for the managed worker.
-    pub async fn install_transcode_managed_worker(
-        &self,
-        actor: &User,
-    ) -> AppResult<ManagedInstallStatus> {
-        self.install_managed_for(actor, Product::Worker).await
     }
 
     async fn install_managed_for(
@@ -687,70 +721,36 @@ impl AppUseCase {
         // Decided while holding the flight: no other install can change the
         // record before this one runs.
         let flight = self.take_install_flight(product)?;
-        let version = match self.installed_managed(product).await? {
-            None => product.default_version(),
-            // A release older than this build needs is replaced by the default.
-            Some((installed, _)) if outdated(&installed).is_some() => product.default_version(),
-            Some((installed, _)) if self.managed_binary_missing(&installed).await => {
-                installed.max(product.default_version())
-            }
-            Some(_) => {
-                return Err(refused(
-                    product.reasons().already_installed,
-                    format!(
-                        "{} is already installed; update it instead",
-                        product.label()
-                    ),
-                ));
-            }
+        self.ensure_transcode_local_on().await?;
+        let Some(version) = self.needed_version(product).await? else {
+            return Err(refused(
+                product.reasons().already_installed,
+                format!(
+                    "{} is already installed; update it instead",
+                    product.label()
+                ),
+            ));
         };
         self.spawn_managed_install(flight, version, target);
         self.managed_status(product).await
     }
 
-    /// Install the managed worker when Scryer transcodes on its own machine
-    /// and the worker it needs is not in place: none is installed, the
-    /// installed one is older than the release Scryer is built against, or
-    /// its binary is gone. Run once at startup and when the operator turns
-    /// "Transcode on this machine" on, never on a timer: the operator opted
-    /// into local transcoding and the downloads it takes. Local jobs wait
-    /// while it is missing, and an older worker is not started in the
-    /// meantime; the status shows the install's progress or its failure, and
-    /// the operator's install retries it. Returns whether an install was
-    /// started.
-    pub async fn ensure_managed_worker(&self) -> bool {
-        if self.transcoding_disabled_by_environment() {
-            return false;
-        }
-        match self.local_ffmpeg_enabled().await {
-            Ok(true) => {}
-            Ok(false) => return false,
-            Err(error) => {
-                warn!(error = %error, "could not read whether Scryer transcodes on its own machine");
-                return false;
+    /// The release to install so that what this build of Scryer needs is in
+    /// place; `None` when it is. The default release where none is installed
+    /// or the installed one is older than this build needs; the installed
+    /// one, or the default when that is newer, where its binary is gone.
+    /// Read while holding the flight: no install can change the record
+    /// before the one decided here runs.
+    async fn needed_version(&self, product: Product) -> AppResult<Option<ReleaseVersion>> {
+        let default = product.default_version();
+        Ok(match self.installed_managed(product).await? {
+            None => Some(default),
+            Some((installed, _)) if outdated(&installed).is_some() => Some(default),
+            Some((installed, _)) if self.managed_binary_missing(&installed).await => {
+                Some(installed.max(default))
             }
-        }
-        let Some(target) = Product::Worker.this_target() else {
-            return false;
-        };
-        let Ok(flight) = self.take_install_flight(Product::Worker) else {
-            // An install already running puts it in place.
-            return false;
-        };
-        let default = Product::Worker.default_version();
-        let version = match self.installed_managed(Product::Worker).await {
-            Ok(None) => default,
-            Ok(Some((installed, _))) if installed < default => default,
-            Ok(Some((installed, _))) if self.managed_binary_missing(&installed).await => installed,
-            Ok(Some(_)) => return false,
-            Err(error) => {
-                warn!(error = %error, "could not read the installed managed worker");
-                return false;
-            }
-        };
-        info!(version = %version, "installing Scryer's transcode worker");
-        self.spawn_managed_install(flight, version, target);
-        true
+            Some(_) => None,
+        })
     }
 
     /// Look the newest release up now, unless it was looked up within the
@@ -760,15 +760,6 @@ impl AppUseCase {
         actor: &User,
     ) -> AppResult<ManagedInstallStatus> {
         self.check_managed_update_for(actor, Product::Ffmpeg).await
-    }
-
-    /// [`Self::check_transcode_managed_ffmpeg_update`], for the managed
-    /// worker.
-    pub async fn check_transcode_managed_worker_update(
-        &self,
-        actor: &User,
-    ) -> AppResult<ManagedInstallStatus> {
-        self.check_managed_update_for(actor, Product::Worker).await
     }
 
     async fn check_managed_update_for(
@@ -862,20 +853,13 @@ impl AppUseCase {
     /// Update the installed managed ffmpeg to the newest known release, or
     /// put the installed release back when its binary is gone. The update
     /// runs in the background; the installed binary stays in use until the
-    /// new one is verified and in place.
+    /// new one is verified and in place. Refused while "Transcode on this
+    /// machine" is off.
     pub async fn update_transcode_managed_ffmpeg(
         &self,
         actor: &User,
     ) -> AppResult<ManagedInstallStatus> {
         self.update_managed_for(actor, Product::Ffmpeg).await
-    }
-
-    /// [`Self::update_transcode_managed_ffmpeg`], for the managed worker.
-    pub async fn update_transcode_managed_worker(
-        &self,
-        actor: &User,
-    ) -> AppResult<ManagedInstallStatus> {
-        self.update_managed_for(actor, Product::Worker).await
     }
 
     async fn update_managed_for(
@@ -888,6 +872,7 @@ impl AppUseCase {
         self.ensure_transcoding_allowed()?;
         let platform = Self::this_platform(product)?;
         let flight = self.take_install_flight(product)?;
+        self.ensure_transcode_local_on().await?;
         let (installed, target) = self.installed_managed(product).await?.ok_or_else(|| {
             refused(
                 product.reasons().not_installed,
@@ -914,119 +899,47 @@ impl AppUseCase {
         self.managed_status(product).await
     }
 
-    /// Turn auto-update of the managed ffmpeg on or off.
+    /// Turn auto-update on or off: one setting for the managed ffmpeg and
+    /// worker.
     pub async fn set_transcode_managed_ffmpeg_auto_update(
         &self,
         actor: &User,
         enabled: bool,
     ) -> AppResult<ManagedInstallStatus> {
-        self.set_managed_auto_update_for(actor, Product::Ffmpeg, enabled)
-            .await
+        self.store_managed_auto_update(actor, enabled).await?;
+        self.managed_status(Product::Ffmpeg).await
     }
 
-    /// Turn auto-update of the managed worker on or off.
-    pub async fn set_transcode_managed_worker_auto_update(
-        &self,
-        actor: &User,
-        enabled: bool,
-    ) -> AppResult<ManagedInstallStatus> {
-        self.set_managed_auto_update_for(actor, Product::Worker, enabled)
-            .await
-    }
-
-    async fn set_managed_auto_update_for(
-        &self,
-        actor: &User,
-        product: Product,
-        enabled: bool,
-    ) -> AppResult<ManagedInstallStatus> {
+    /// Store the one auto-update setting.
+    async fn store_managed_auto_update(&self, actor: &User, enabled: bool) -> AppResult<()> {
         self.require_transcode_executor_admin(actor, &ExecutorRef::LocalFfmpeg)
             .await?;
         // Turning auto-update off only stops; turning it on sets it up.
         if enabled {
             self.ensure_transcoding_allowed()?;
         }
-        let key = auto_update_key(product);
         let value = scryer_codec::json::to_string(&enabled)
             .map_err(|error| AppError::Repository(error.to_string()))?;
-        self.services
-            .config
-            .settings
-            .upsert_global_settings_json(
-                crate::settings::keys::SETTINGS_SCOPE_SYSTEM,
-                &[(key.to_string(), value)],
-                crate::settings::keys::SETTINGS_SOURCE_TYPED_GRAPHQL,
-                Some(actor.id.clone()),
-            )
+        self.store_local_ffmpeg_setting(actor, MANAGED_AUTO_UPDATE_KEY, value)
             .await?;
-        self.emit_configuration_changed_event(
-            actor,
-            "transcode_local_ffmpeg",
-            None,
-            scryer_domain::ConfigurationChangeAction::Updated,
-        )
-        .await;
-        let _ = self
-            .runtime
-            .events
-            .settings_changed_broadcast
-            .send(vec![key.to_string()]);
         info!(
             enabled,
-            product = product.label(),
-            "saved whether a managed program updates itself"
+            "saved whether the managed ffmpeg and transcode worker update themselves"
         );
-        self.managed_status(product).await
+        Ok(())
     }
 
-    /// One pass of the managed ffmpeg's auto-update. With auto-update off or
-    /// nothing installed it makes no request and writes nothing. Otherwise it
-    /// looks the newest release up at most once per
-    /// [`crate::transcoding::workers::release::FRESH_FOR`] and installs it
-    /// when it is newer than what is installed once the flight is held;
-    /// never an older one.
-    pub async fn managed_ffmpeg_auto_update_pass(&self) {
-        self.managed_auto_update_pass(Product::Ffmpeg).await;
-    }
-
-    /// One pass of the managed worker's auto-update, as for ffmpeg. Putting
-    /// the release Scryer needs in place is [`Self::ensure_managed_worker`]'s,
-    /// at startup and when transcoding on this machine is turned on. While
-    /// the installed worker is held back as older than that release, as
-    /// after a start-up install that failed, each pass tries that install
-    /// once more, under the one install flight; otherwise the pass is the
-    /// auto-update alone.
-    pub async fn managed_worker_auto_update_pass(&self) {
-        let held = matches!(
-            self.installed_managed(Product::Worker).await,
-            Ok(Some((installed, _))) if outdated(&installed).is_some()
-        );
-        if held {
-            self.ensure_managed_worker().await;
-            return;
-        }
-        self.managed_auto_update_pass(Product::Worker).await;
-    }
-
-    async fn managed_auto_update_pass(&self, product: Product) {
-        // While the host turned transcoding off, nothing is looked up,
-        // downloaded or installed.
-        if self.transcoding_disabled_by_environment() {
-            return;
-        }
+    /// One auto-update of `product`. With nothing installed it makes no
+    /// request and writes nothing. Otherwise it looks the newest release up
+    /// at most once per [`crate::transcoding::workers::release::FRESH_FOR`]
+    /// and installs it when it is newer than what is installed once the
+    /// flight is held; never an older one.
+    async fn auto_update_managed(&self, product: Product) {
         match self.installed_managed(product).await {
             Ok(Some(_)) => {}
             Ok(None) => return,
             Err(error) => {
                 warn!(error = %error, product = product.label(), "could not read the installed managed release");
-                return;
-            }
-        }
-        match self.managed_auto_update(product).await {
-            Ok(true) => {}
-            Ok(false) => return,
-            Err(error) => {
-                warn!(error = %error, product = product.label(), "could not read whether a managed program updates itself");
                 return;
             }
         }
@@ -1043,8 +956,17 @@ impl AppUseCase {
         let Ok(flight) = self.take_install_flight(product) else {
             return;
         };
-        // The lookup waited on the network; an install may have finished
-        // meanwhile. Decide from the record as it is now.
+        // The lookup waited on the network; transcoding here may have been
+        // turned off or an install may have finished meanwhile. Decide from
+        // the switch and the record as they are now.
+        match self.local_ffmpeg_enabled().await {
+            Ok(true) => {}
+            Ok(false) => return,
+            Err(error) => {
+                warn!(error = %error, "could not read whether Scryer transcodes on its own machine");
+                return;
+            }
+        }
         let installed = match self.installed_managed(product).await {
             Ok(Some((installed, _))) => installed,
             Ok(None) => return,
@@ -1060,54 +982,31 @@ impl AppUseCase {
         self.run_managed_install(flight, next, platform).await;
     }
 
-    /// At startup, once the installed releases are loaded: remove what
-    /// earlier runs left in the managed ffmpeg and worker folders, staging
-    /// files, releases no record names and folders of installs that were cut
-    /// short, by the exact names Scryer builds. The recorded release stays,
-    /// a worker held back as outdated included: an install replaces it.
-    /// Skipped for a product while an install holds its flight, or when its
-    /// record cannot be read. A file that cannot be removed now, such as a
-    /// binary still running on Windows, is left for the next sweep. Reads
-    /// the settings and lists the folders; writes no setting.
-    pub async fn sweep_managed_installs(&self) {
-        for product in [Product::Ffmpeg, Product::Worker] {
-            let Ok(flight) = self.take_install_flight(product) else {
-                continue;
-            };
-            let keep = match self.installed_managed(product).await {
-                Ok(installed) => installed.map(|(version, _)| version),
-                Err(error) => {
-                    warn!(error = %error, product = product.label(), "could not read the installed managed release; its folder is not swept");
-                    continue;
-                }
-            };
-            pipeline::sweep_leftovers(product, &self.managed_dir(product), keep.as_ref()).await;
-            drop(flight);
-        }
-    }
-
     fn take_install_flight(&self, product: Product) -> AppResult<tokio::sync::OwnedMutexGuard<()>> {
-        self.managed_state(product)
-            .flight
-            .clone()
-            .try_lock_owned()
-            .map_err(|_| {
-                refused(
-                    product.reasons().install_in_progress,
-                    format!(
-                        "an install or update of {} is already running",
-                        product.label()
-                    ),
-                )
-            })
+        let state = self.managed_state(product);
+        let flight = state.flight.clone().try_lock_owned().map_err(|_| {
+            refused(
+                product.reasons().install_in_progress,
+                format!(
+                    "an install, update or removal of {} is already running",
+                    product.label()
+                ),
+            )
+        })?;
+        state.renew_stop_token();
+        Ok(flight)
     }
 
-    fn spawn_managed_install(
-        &self,
-        flight: tokio::sync::OwnedMutexGuard<()>,
-        version: ReleaseVersion,
-        target: &'static str,
-    ) {
+    /// [`Self::take_install_flight`], waiting for the one that holds it.
+    async fn wait_for_install_flight(&self, product: Product) -> tokio::sync::OwnedMutexGuard<()> {
+        let state = self.managed_state(product);
+        let flight = state.flight.clone().lock_owned().await;
+        state.renew_stop_token();
+        flight
+    }
+
+    /// Show the install of `version` as running.
+    fn begin_install_progress(&self, version: &ReleaseVersion) {
         self.managed_state(version.product()).with(|live| {
             live.progress = Some(InstallProgress {
                 version: version.to_string(),
@@ -1116,15 +1015,25 @@ impl AppUseCase {
                 total_bytes: 0,
             });
         });
+    }
+
+    fn spawn_managed_install(
+        &self,
+        flight: tokio::sync::OwnedMutexGuard<()>,
+        version: ReleaseVersion,
+        target: &'static str,
+    ) {
+        self.begin_install_progress(&version);
         let app = self.clone();
-        tokio::spawn(async move {
+        self.spawn_local_task(async move {
             app.run_managed_install(flight, version, target).await;
         });
     }
 
     /// Install `version` while holding the install flight, then make it the
     /// active release and remove the one it replaces. A failure leaves the
-    /// installed release installed and active.
+    /// installed release installed and active; an install that was asked to
+    /// stop leaves it too and is no failure.
     async fn run_managed_install(
         &self,
         flight: tokio::sync::OwnedMutexGuard<()>,
@@ -1133,6 +1042,8 @@ impl AppUseCase {
     ) {
         let product = version.product();
         let state = self.managed_state(product);
+        let stop = state.stop_token();
+        self.begin_install_progress(&version);
         let result = self.install_managed_release(&version, target).await;
         state.with(|live| live.progress = None);
         match result {
@@ -1140,12 +1051,16 @@ impl AppUseCase {
                 state.with(|live| live.last_failure = None);
                 info!(version = %version, product = product.label(), "a managed program is installed");
             }
+            Err(_) if stop.is_cancelled() => {
+                info!(version = %version, product = product.label(), "stopped installing a managed program");
+            }
             Err(error) => {
                 warn!(version = %version, product = product.label(), error = %error, "a managed program could not be installed");
                 state.fail(Attempt::Install(version), &error);
             }
         }
         drop(flight);
+        self.transcode_queue().local.worker.ring();
     }
 
     /// Runs only under the install flight, so the record read here is the
@@ -1158,6 +1073,7 @@ impl AppUseCase {
         let product = version.product();
         let reasons = product.reasons();
         let state = self.managed_state(product);
+        let stop = state.stop_token();
         let dir = self.managed_dir(product);
         let recorded = self
             .installed_managed(product)
@@ -1173,6 +1089,7 @@ impl AppUseCase {
             target,
             verify: state.verifier(),
             host_glibc: state.host_glibc(),
+            stop: &stop,
             progress: &report,
         })
         .await;
@@ -1211,6 +1128,10 @@ impl AppUseCase {
             let kept = recorded.filter(|_| self.managed_binary(product).active().is_some());
             return Err(new_binary_check_failed(version, kept, reason));
         }
+        if stop.is_cancelled() {
+            pipeline::sweep_leftovers(product, &dir, recorded.as_ref()).await;
+            return Err(pipeline::stopped(reasons));
+        }
         self.record_managed_install(version, target)
             .await
             .map_err(|error| {
@@ -1238,11 +1159,22 @@ impl AppUseCase {
         version: &ReleaseVersion,
         target: &str,
     ) -> AppResult<()> {
-        let product = version.product();
-        let record = InstalledRecord {
-            version: version.to_string(),
-            target: target.to_string(),
-        };
+        self.store_managed_record(
+            version.product(),
+            Some(InstalledRecord {
+                version: version.to_string(),
+                target: target.to_string(),
+            }),
+        )
+        .await
+    }
+
+    /// Store what is installed of `product`; `None` when nothing is.
+    async fn store_managed_record(
+        &self,
+        product: Product,
+        record: Option<InstalledRecord>,
+    ) -> AppResult<()> {
         let value = scryer_codec::json::to_string(&record)
             .map_err(|error| AppError::Repository(error.to_string()))?;
         self.services
@@ -1256,7 +1188,7 @@ impl AppUseCase {
             )
             .await?;
         self.managed_state(product)
-            .with(|live| live.installed = Some(Some(record)));
+            .with(|live| live.installed = Some(record));
         Ok(())
     }
 }

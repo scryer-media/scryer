@@ -9985,8 +9985,7 @@ const ko: LocaleDictionary = {
   "plugins.failure.itemNotFound": "서비스에 이 항목이 더 이상 없습니다.",
   "plugins.failure.downloadRejected":
     "다운로드 클라이언트가 이 다운로드를 거부했습니다.",
-  "plugins.failure.pathNotWritable":
-    "플러그인이 설정된 폴더에 쓸 수 없습니다.",
+  "plugins.failure.pathNotWritable": "플러그인이 설정된 폴더에 쓸 수 없습니다.",
   "plugins.failure.unknown": "플러그인이 문제를 보고했습니다: {{code}}",
   "status.testingIndexerConnection": "연결 테스트 중…",
   "status.indexerConnectionTestPassed": "인덱서 연결 테스트를 통과했습니다.",
@@ -15761,9 +15760,24 @@ const ko: LocaleDictionary = {
     "연결에서 제시간에 응답하지 않아 Scryer가 중지했습니다.",
   "transcoding.localWorker.exit.startFailed":
     "시작할 수 없습니다. 자세한 내용은 Scryer 로그에 있습니다.",
-  "transcoding.managedFfmpeg.title": "Scryer ffmpeg",
-  "transcoding.managedFfmpeg.help":
-    "Scryer는 자체 ffmpeg 빌드를 내려받아 이 컴퓨터에서 트랜스코딩을 실행할 수 있습니다. 서명된 Scryer ffmpeg 릴리스만 설치되며, 각 릴리스는 사용 전에 검증됩니다.",
+  "transcoding.local.enabledHelp":
+    "이 컴퓨터에서 트랜스코딩 작업을 실행합니다. 켜면 Scryer의 트랜스코딩 워커와 ffmpeg가 설치되며, 각 릴리스는 사용 전에 검증됩니다. 끄면 제거됩니다.",
+  "transcoding.local.enableTitle": "이 컴퓨터에서 트랜스코딩할까요?",
+  "transcoding.local.enableDescription":
+    "이 컴퓨터에서 트랜스코딩하려면 Scryer가 추가 소프트웨어인 트랜스코딩 워커와 ffmpeg를 설치해야 합니다.",
+  "transcoding.local.enableConfirm": "설치하고 켜기",
+  "transcoding.local.disableTitle": "이 컴퓨터에서 트랜스코딩을 중지할까요?",
+  "transcoding.local.disableDescription":
+    "이 컴퓨터에서의 트랜스코딩을 끄면 설치된 소프트웨어가 제거됩니다.",
+  "transcoding.local.disableConfirm": "끄고 제거",
+  "transcoding.local.autoUpdateOffTitle": "자동 업데이트를 끌까요?",
+  "transcoding.local.autoUpdateOffDescription":
+    "업데이트를 끄면 Scryer가 취약점을 패치하기 위해 이 소프트웨어를 업데이트할 수 없습니다.",
+  "transcoding.local.autoUpdateOffConfirm": "업데이트 끄기",
+  "transcoding.local.autoUpdateHelp":
+    "트랜스코딩 워커와 ffmpeg의 새 릴리스가 게시되면 설치합니다. 새 릴리스가 검증될 때까지 설치된 릴리스를 계속 사용합니다.",
+  "transcoding.local.removing": "설치된 소프트웨어를 제거하는 중…",
+  "transcoding.local.installNow": "지금 설치",
   "transcoding.managedFfmpeg.unavailable":
     "이 플랫폼용 Scryer ffmpeg 빌드는 없습니다.",
   "transcoding.managedFfmpeg.notInstalled": "설치되지 않았습니다.",
@@ -15773,14 +15787,8 @@ const ko: LocaleDictionary = {
   "transcoding.managedFfmpeg.upToDate": "최신 상태입니다.",
   "transcoding.managedFfmpeg.lastChecked": "마지막 확인: {{time}}.",
   "transcoding.managedFfmpeg.check": "업데이트 확인",
-  "transcoding.managedFfmpeg.install": "ffmpeg {{version}} 설치",
-  "transcoding.managedFfmpeg.update": "{{version}}(으)로 업그레이드",
   "transcoding.managedFfmpeg.outdated":
     "Scryer의 ffmpeg {{installed}}은(는) 너무 오래되어 디스크를 읽거나 메뉴를 표시하거나 미리 보기를 만들 수 없습니다. 다른 트랜스코딩은 계속 실행합니다. 디스크 작업을 하려면 {{required}}(으)로 업그레이드하세요.",
-  "transcoding.managedFfmpeg.installStarted":
-    "백그라운드에서 Scryer ffmpeg를 설치하는 중입니다.",
-  "transcoding.managedFfmpeg.updateStarted":
-    "백그라운드에서 Scryer ffmpeg를 업데이트하는 중입니다.",
   "transcoding.managedFfmpeg.phase.verifying": "릴리스 {{version}} 검증 중…",
   "transcoding.managedFfmpeg.phase.downloading":
     "{{version}} 다운로드 중: {{total}} 중 {{downloaded}}",
@@ -15788,13 +15796,7 @@ const ko: LocaleDictionary = {
   "transcoding.managedFfmpeg.lastFailure":
     "마지막 시도가 실패했습니다({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "자동 업데이트",
-  "transcoding.managedFfmpeg.autoUpdateHelp":
-    "Scryer ffmpeg의 새 릴리스가 게시되면 설치합니다. 새 빌드가 검증될 때까지 설치된 빌드를 계속 사용합니다.",
   "transcoding.managedFfmpeg.enabled": "이 컴퓨터에서 트랜스코딩",
-  "transcoding.managedFfmpeg.enabledHelp":
-    "Scryer ffmpeg가 이 컴퓨터에서 트랜스코딩 작업을 맡습니다. 기본값은 꺼짐입니다.",
-  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
-    "설치되면 Scryer ffmpeg가 이 컴퓨터에서 트랜스코딩 작업을 맡습니다. 설치해도 이 설정은 켜지지 않습니다.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "이 컴퓨터는 소형 호스트이므로 원격 워커와 SSH 호스트에서만 트랜스코딩합니다.",
   "transcoding.refusal.managedFfmpegNotInstalled":
@@ -15825,7 +15827,6 @@ const ko: LocaleDictionary = {
     "이 Scryer 빌드는 ffmpeg 릴리스를 검증할 수 없으므로 아무것도 설치하지 않습니다.",
   "transcoding.managedFfmpeg.binaryMissing":
     "이 릴리스의 바이너리가 없습니다. Scryer ffmpeg를 다시 사용하려면 다시 설치하세요.",
-  "transcoding.managedFfmpeg.reinstall": "{{version}} 다시 설치",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "이 Scryer ffmpeg 빌드에는 glibc {{required}} 이상이 필요하지만 이 컴퓨터의 glibc는 {{host}}이므로 아무것도 설치하지 않았습니다.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
@@ -15838,18 +15839,11 @@ const ko: LocaleDictionary = {
     "Scryer ffmpeg {{version}}을(를) 다운로드했지만 Scryer에 필요한 것보다 오래된 버전으로 보고되어 사용하지 않습니다. {{kept}}을(를) 계속 사용합니다.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryer ffmpeg를 설치할 수 없습니다. 자세한 내용은 서버 로그를 확인하세요.",
+  "transcoding.refusal.managedFfmpegRemoveFailed":
+    "Scryer ffmpeg를 제거할 수 없습니다. Scryer가 곧 다시 시도합니다.",
   "transcoding.managedWorker.heading": "트랜스코딩 워커",
-  "transcoding.managedWorker.install": "워커 {{version}} 설치",
-  "transcoding.managedWorker.installStarted":
-    "트랜스코딩 워커를 백그라운드에서 설치하는 중입니다.",
-  "transcoding.managedWorker.updateStarted":
-    "트랜스코딩 워커를 백그라운드에서 업데이트하는 중입니다.",
-  "transcoding.managedWorker.autoUpdateHelp":
-    "트랜스코딩 워커의 새 릴리스가 게시되면 설치합니다. 새 워커가 검증될 때까지 설치된 워커를 계속 사용합니다.",
   "transcoding.managedWorker.binaryMissing":
     "이 릴리스의 워커가 없습니다. 이 컴퓨터에서 다시 트랜스코딩하려면 다시 설치하세요.",
-  "transcoding.managedWorker.waiting":
-    "이 컴퓨터의 트랜스코딩 작업은 워커가 설치될 때까지 대기합니다.",
   "transcoding.managedWorker.unavailable":
     "이 플랫폼용 트랜스코딩 워커 빌드는 제공되지 않습니다.",
   "transcoding.managedWorker.outdated":
@@ -15886,6 +15880,8 @@ const ko: LocaleDictionary = {
     "이 트랜스코딩 워커 빌드에는 glibc {{required}} 이상이 필요하지만 이 컴퓨터에는 glibc {{host}}가 있어 아무것도 설치하지 않았습니다.",
   "transcoding.refusal.managedWorkerInstallFailed":
     "트랜스코딩 워커를 설치할 수 없습니다. 자세한 내용은 서버 로그를 확인하세요.",
+  "transcoding.refusal.managedWorkerRemoveFailed":
+    "트랜스코딩 워커를 제거할 수 없습니다. Scryer가 곧 다시 시도합니다.",
   "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
     "트랜스코딩 워커 {{version}}을(를) 다운로드했지만 실행되지 않아 설치하지 않았습니다.",
   "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
@@ -15973,9 +15969,8 @@ const ko: LocaleDictionary = {
   "transcoding.expert.commandLine": "명령줄",
   "transcoding.expert.test": "테스트",
   "transcoding.expert.testMachine": "테스트 대상",
-  "transcoding.expert.scryerFfmpeg": "Scryer의 ffmpeg",
   "transcoding.expert.noTestMachine":
-    "테스트할 머신이 없습니다. Scryer의 ffmpeg을 켜거나, SSH 호스트를 추가하거나, 워커를 연결하세요.",
+    "테스트할 머신이 없습니다. 이 컴퓨터에서의 트랜스코딩을 켜거나, SSH 호스트를 추가하거나, 워커를 연결하세요.",
   "transcoding.expert.testPassed":
     "{{machine}}에서 통과: {{seconds}}초 동안 {{frames}}프레임",
   "transcoding.expert.testFailed": "{{machine}}에서 실패",
@@ -17077,8 +17072,7 @@ const ko: LocaleDictionary = {
     "연결하려면 공개 URL로 Scryer를 열거나 설정에서 공개 URL을 수정하세요.",
   "error.reason.WEAVER_LINK_FLOW_EXPIRED":
     "연결이 만료되었거나 다른 브라우저에서 시작되었습니다.",
-  "error.reason.WEAVER_LINK_BUSY":
-    "응답을 기다리는 연결이 너무 많습니다.",
+  "error.reason.WEAVER_LINK_BUSY": "응답을 기다리는 연결이 너무 많습니다.",
   "error.reason.WEAVER_LINK_DENIED": "Weaver에서 액세스가 거부되었습니다.",
   "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
     "Weaver가 연결 요청을 거절했습니다.",
@@ -17088,8 +17082,7 @@ const ko: LocaleDictionary = {
     "Weaver가 Scryer를 등록하지 않았습니다.",
   "error.reason.WEAVER_LINK_ANSWER_INVALID":
     "Weaver가 Scryer에서 사용할 수 없는 응답을 보냈습니다.",
-  "error.reason.WEAVER_LINK_ENDED":
-    "Weaver가 이 연결을 종료했습니다.",
+  "error.reason.WEAVER_LINK_ENDED": "Weaver가 이 연결을 종료했습니다.",
   "error.reason.WEAVER_LINK_CLIENT_REJECTED":
     "Weaver가 더 이상 Scryer를 인식하지 못합니다.",
   "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
@@ -17222,9 +17215,11 @@ const ko: LocaleDictionary = {
     "OCR 실행 시간은 1~24시간이어야 합니다.",
   "pairing.title": "다른 기기",
   "pairing.addDevice": "기기 추가",
-  "pairing.instructions": "코드를 스캔하거나 이 주소를 열고 아래 코드를 입력하세요.",
+  "pairing.instructions":
+    "코드를 스캔하거나 이 주소를 열고 아래 코드를 입력하세요.",
   "pairing.newCodeIn": "{{time}} 후 새 코드",
-  "pairing.paused": "잘못된 코드가 너무 많아 페어링이 일시 중지되었습니다. {{time}} 후에 새 코드가 표시됩니다.",
+  "pairing.paused":
+    "잘못된 코드가 너무 많아 페어링이 일시 중지되었습니다. {{time}} 후에 새 코드가 표시됩니다.",
   "pairing.networkOff": "Scryer는 이 기기의 연결만 받고 있습니다.",
   "pairing.noDevices": "페어링된 다른 기기가 없습니다.",
   "pairing.deviceLabel": "{{platform}}의 {{browser}}",
@@ -17233,17 +17228,21 @@ const ko: LocaleDictionary = {
   "pairing.qrLabel": "페어링 QR 코드",
   "pairing.failed": "문제가 발생했습니다.",
   "pairing.enterTitle": "이 기기 페어링",
-  "pairing.enterDescription": "Scryer를 실행하는 기기의 설정, 보안에 표시된 코드를 입력하세요.",
+  "pairing.enterDescription":
+    "Scryer를 실행하는 기기의 설정, 보안에 표시된 코드를 입력하세요.",
   "pairing.codeLabel": "페어링 코드",
   "pairing.pair": "페어링",
   "pairing.pairing": "페어링 중…",
-  "error.reason.DEVICE_PAIRING_NOT_OFFERED": "제공 중인 페어링 코드가 없습니다.",
+  "error.reason.DEVICE_PAIRING_NOT_OFFERED":
+    "제공 중인 페어링 코드가 없습니다.",
   "error.reason.DEVICE_PAIRING_CODE_WRONG": "화면의 코드와 다릅니다.",
   "error.reason.DEVICE_PAIRING_PAUSED": "잘못된 코드가 너무 많습니다.",
   "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "페어링된 기기가 너무 많습니다.",
   "error.reason.DEVICE_PAIRING_REMOVED": "이 기기는 제거되었습니다.",
-  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY": "Scryer를 실행하는 기기에서만 기기를 추가하거나 제거할 수 있습니다.",
-  "error.reason.DEVICE_PAIRING_SESSION_FIXED": "페어링된 기기는 다른 세션을 시작할 수 없습니다.",
+  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY":
+    "Scryer를 실행하는 기기에서만 기기를 추가하거나 제거할 수 있습니다.",
+  "error.reason.DEVICE_PAIRING_SESSION_FIXED":
+    "페어링된 기기는 다른 세션을 시작할 수 없습니다.",
   "tvSetup.keyOk": "OK",
   "tvSetup.keyBack": "뒤로",
   "tvSetup.hintChoose": "선택",
@@ -17267,12 +17266,15 @@ const ko: LocaleDictionary = {
   "tvSetup.phoneStep2": "코드 스캔",
   "tvSetup.phoneStep2Note": "또는 브라우저에서 주소를 열고 코드를 입력하세요.",
   "tvSetup.phoneStep3": "그곳에서 계속",
-  "tvSetup.phoneStep3Note": "휴대폰은 로그인된 상태로 유지됩니다. 설정에서 언제든지 제거할 수 있습니다.",
+  "tvSetup.phoneStep3Note":
+    "휴대폰은 로그인된 상태로 유지됩니다. 설정에서 언제든지 제거할 수 있습니다.",
   "tvSetup.phoneHere": "그냥 여기서 설정",
   "tvSetup.pairOrOpen": "또는 이 주소를 열고 코드를 입력하세요",
-  "tvSetup.pairNetworkOff": "지금은 Scryer가 이 TV에만 응답합니다. 홈 네트워크에도 응답하게 하면 휴대폰이나 노트북이 참여할 수 있습니다.",
+  "tvSetup.pairNetworkOff":
+    "지금은 Scryer가 이 TV에만 응답합니다. 홈 네트워크에도 응답하게 하면 휴대폰이나 노트북이 참여할 수 있습니다.",
   "tvSetup.pairAllow": "다른 기기 허용",
-  "tvSetup.pairAllowNote": "Scryer가 다시 시작되며 몇 초가 걸립니다. 기기가 들어오려면 여전히 이 화면의 코드가 필요합니다.",
+  "tvSetup.pairAllowNote":
+    "Scryer가 다시 시작되며 몇 초가 걸립니다. 기기가 들어오려면 여전히 이 화면의 코드가 필요합니다.",
   "tvSetup.collectTitle": "무엇을 모으시나요?",
   "tvSetup.storageTitle": "라이브러리를 어디에 둘까요?",
   "tvSetup.storageOwn": "Scryer 전용 폴더",
@@ -17283,12 +17285,14 @@ const ko: LocaleDictionary = {
   "tvSetup.storageNone": "저장 공간을 찾지 못했습니다.",
   "tvSetup.storagePlanTitle": "{{name}}의 새 라이브러리",
   "tvSetup.storageFits": "1080p로 들어가는 영화: 약 {{count}}편",
-  "tvSetup.storageShared": "이 TV의 미디어 서버가 새 파일을 바로 읽을 수 있습니다.",
+  "tvSetup.storageShared":
+    "이 TV의 미디어 서버가 새 파일을 바로 읽을 수 있습니다.",
   "tvSetup.storageOwnPrivate": "다른 앱은 이 폴더를 읽을 수 없습니다.",
   "tvSetup.storageUse": "이 드라이브 사용",
   "tvSetup.chooseFolders": "폴더 선택",
   "tvSetup.foldersTitle": "폴더를 고르세요",
-  "tvSetup.foldersBody": "이미 가지고 있는 라이브러리용입니다. Scryer는 있는 것을 읽고 새 항목을 그 옆에 정리합니다.",
+  "tvSetup.foldersBody":
+    "이미 가지고 있는 라이브러리용입니다. Scryer는 있는 것을 읽고 새 항목을 그 옆에 정리합니다.",
   "tvSetup.foldersChoose": "폴더 선택",
   "tvSetup.foldersChoosing": "선택 중",
   "tvSetup.foldersChosen": "선택됨",
@@ -17300,16 +17304,20 @@ const ko: LocaleDictionary = {
   "tvSetup.foldersTooMany": "처음 {{count}}개 폴더를 표시합니다.",
   "tvSetup.foldersAllChosen": "모든 폴더를 골랐습니다.",
   "tvSetup.qualityTitle": "화질은 어느 정도로 할까요?",
-  "tvSetup.qualityBody": "Scryer가 목표로 하는 화질입니다. 이 수준까지 찾을 수 있는 가장 좋은 릴리스를 받고, 더 좋은 것이 나오면 교체합니다.",
+  "tvSetup.qualityBody":
+    "Scryer가 목표로 하는 화질입니다. 이 수준까지 찾을 수 있는 가장 좋은 릴리스를 받고, 더 좋은 것이 나오면 교체합니다.",
   "tvSetup.qualityFilmSize": "영화 한 편 용량, 약",
   "tvSetup.qualityFits": "들어가는 영화 수, 약",
-  "tvSetup.qualityCounted": "{{name}}의 남은 공간 {{available}} 기준으로 계산했습니다. 영화, 시리즈, 애니메이션은 나중에 설정에서 각각 다르게 할 수 있습니다.",
-  "tvSetup.qualityLater": "영화, 시리즈, 애니메이션은 나중에 설정에서 각각 다르게 할 수 있습니다.",
+  "tvSetup.qualityCounted":
+    "{{name}}의 남은 공간 {{available}} 기준으로 계산했습니다. 영화, 시리즈, 애니메이션은 나중에 설정에서 각각 다르게 할 수 있습니다.",
+  "tvSetup.qualityLater":
+    "영화, 시리즈, 애니메이션은 나중에 설정에서 각각 다르게 할 수 있습니다.",
   "tvSetup.scryerDoes": "찾고 정리",
   "tvSetup.weaverDoes": "다운로드",
   "tvSetup.weaverLooking": "이 TV에서 Weaver를 찾는 중…",
   "tvSetup.weaverHere": "Weaver가 이 TV에 있습니다",
-  "tvSetup.weaverHereBody": "Scryer가 Weaver에 접근 권한을 요청합니다. Weaver 화면에서 한 번만 허용하면 되고, 입력할 것은 없습니다.",
+  "tvSetup.weaverHereBody":
+    "Scryer가 Weaver에 접근 권한을 요청합니다. Weaver 화면에서 한 번만 허용하면 되고, 입력할 것은 없습니다.",
   "tvSetup.weaverConnect": "Weaver 연결",
   "tvSetup.weaverConnected": "Weaver가 연결되었습니다",
   "tvSetup.weaverMay": "Scryer 권한",
@@ -17321,14 +17329,17 @@ const ko: LocaleDictionary = {
   "tvSetup.weaverNotInstalled": "Weaver가 아직 이 TV에 없습니다.",
   "tvSetup.weaverNotStarted": "Weaver가 이 TV에 있지만 실행 중이 아닙니다.",
   "tvSetup.weaverNotAnswering": "Weaver가 응답하지 않습니다.",
-  "tvSetup.weaverNotRecognised": "이 TV의 Weaver는 이 Scryer의 요청을 받지 않습니다.",
+  "tvSetup.weaverNotRecognised":
+    "이 TV의 Weaver는 이 Scryer의 요청을 받지 않습니다.",
   "tvSetup.weaverNoAddress": "Weaver가 실행 위치를 알려 주지 않았습니다.",
   "tvSetup.lookAgain": "다시 확인",
   "tvSetup.lookAgainNote": "이제 Weaver가 설치되어 실행 중입니다",
-  "tvSetup.skipDownloaderNote": "Scryer가 검색은 할 수 있지만 아직 아무것도 내려받지 않습니다",
+  "tvSetup.skipDownloaderNote":
+    "Scryer가 검색은 할 수 있지만 아직 아무것도 내려받지 않습니다",
   "tvSetup.weaverWhat": "유즈넷과 토렌트, 이 TV에서",
   "tvSetup.indexerTitle": "한 단계는 키보드가 필요합니다",
-  "tvSetup.indexerBody": "인덱서는 Scryer가 검색하는 곳입니다. 추가하려면 주소와 긴 키가 필요하므로 휴대폰이나 노트북에서 진행하세요.",
+  "tvSetup.indexerBody":
+    "인덱서는 Scryer가 검색하는 곳입니다. 추가하려면 주소와 긴 키가 필요하므로 휴대폰이나 노트북에서 진행하세요.",
   "tvSetup.indexerWaiting": "인덱서를 기다리는 중",
   "tvSetup.indexerSaved": "인덱서가 저장되었습니다",
   "tvSetup.indexerPaired": "휴대폰 또는 노트북이 페어링되었습니다",
@@ -17362,7 +17373,8 @@ const ko: LocaleDictionary = {
   "tvApp.onDisk": "디스크: {{size}}",
   "tvApp.noFile": "아직 파일 없음",
   "tvApp.noFileWatching": "Scryer가 릴리스를 기다리고 있습니다.",
-  "tvApp.noFileNotWatching": "이 타이틀은 모니터링되지 않아 Scryer가 찾지 않습니다.",
+  "tvApp.noFileNotWatching":
+    "이 타이틀은 모니터링되지 않아 Scryer가 찾지 않습니다.",
   "tvApp.factHdr": "HDR",
   "tvApp.specials": "스페셜",
   "tvApp.episodesHave": "에피소드: {{have}} / {{expected}}",
@@ -18187,28 +18199,44 @@ const ko: LocaleDictionary = {
   "networkShares.protectionUnprotected": "보호되지 않은 연결",
   "networkShares.failed": "네트워크 공유 요청에 실패했습니다.",
   "networkShares.noSharesFound": "서버가 이 계정에 제공하는 공유가 없습니다.",
-  "error.reason.NETWORK_SHARE_HOST_INVALID": "서버는 호스트 이름 또는 IP 주소여야 합니다.",
-  "error.reason.NETWORK_SHARE_NAME_INVALID": "슬래시 없이 공유 이름 하나를 입력하세요.",
-  "error.reason.NETWORK_SHARE_PORT_INVALID": "포트는 1에서 65535 사이여야 합니다.",
-  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "사용자 이름, 비밀번호 또는 도메인이 너무 깁니다.",
+  "error.reason.NETWORK_SHARE_HOST_INVALID":
+    "서버는 호스트 이름 또는 IP 주소여야 합니다.",
+  "error.reason.NETWORK_SHARE_NAME_INVALID":
+    "슬래시 없이 공유 이름 하나를 입력하세요.",
+  "error.reason.NETWORK_SHARE_PORT_INVALID":
+    "포트는 1에서 65535 사이여야 합니다.",
+  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID":
+    "사용자 이름, 비밀번호 또는 도메인이 너무 깁니다.",
   "error.reason.NETWORK_SHARE_ALREADY_ADDED": "이 공유는 이미 추가되었습니다.",
   "error.reason.NETWORK_SHARE_LIMIT": "네트워크 공유를 더 추가할 수 없습니다.",
-  "error.reason.NETWORK_SHARE_NOT_FOUND": "이 네트워크 공유는 더 이상 존재하지 않습니다.",
-  "error.reason.NETWORK_SHARE_IN_USE": "라이브러리 폴더 또는 휴지통이 이 공유에 있습니다.",
+  "error.reason.NETWORK_SHARE_NOT_FOUND":
+    "이 네트워크 공유는 더 이상 존재하지 않습니다.",
+  "error.reason.NETWORK_SHARE_IN_USE":
+    "라이브러리 폴더 또는 휴지통이 이 공유에 있습니다.",
   "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "서버 이름을 찾을 수 없습니다.",
   "error.reason.NETWORK_SHARE_UNREACHABLE": "서버에 연결할 수 없습니다.",
-  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "서버가 연결을 거부했습니다.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED":
+    "서버가 연결을 거부했습니다.",
   "error.reason.NETWORK_SHARE_TIMED_OUT": "서버가 제때 응답하지 않았습니다.",
   "error.reason.NETWORK_SHARE_CONNECTION_LOST": "서버와의 연결이 끊어졌습니다.",
-  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "서버가 사용자 이름 또는 비밀번호를 거부했습니다.",
-  "error.reason.NETWORK_SHARE_GUEST_ONLY": "서버가 이 계정을 게스트로 로그인시켰습니다.",
-  "error.reason.NETWORK_SHARE_SESSION_REFUSED": "서버가 이 계정의 세션을 거부했습니다.",
-  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "서버가 연결을 암호화할 수 없습니다.",
-  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED": "서버가 암호화를 요구하며, 이를 위해 사용자 이름과 비밀번호가 필요합니다.",
-  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "서버에 해당 이름의 공유가 없습니다.",
-  "error.reason.NETWORK_SHARE_ACCESS_DENIED": "이 계정은 공유를 열 수 없습니다.",
-  "error.reason.NETWORK_SHARE_BAD_ANSWER": "서버의 응답을 읽거나 신뢰할 수 없습니다.",
-  "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "이 Scryer 빌드는 네트워크 공유에 연결할 수 없습니다.",
+  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED":
+    "서버가 사용자 이름 또는 비밀번호를 거부했습니다.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY":
+    "서버가 이 계정을 게스트로 로그인시켰습니다.",
+  "error.reason.NETWORK_SHARE_SESSION_REFUSED":
+    "서버가 이 계정의 세션을 거부했습니다.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE":
+    "서버가 연결을 암호화할 수 없습니다.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED":
+    "서버가 암호화를 요구하며, 이를 위해 사용자 이름과 비밀번호가 필요합니다.",
+  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND":
+    "서버에 해당 이름의 공유가 없습니다.",
+  "error.reason.NETWORK_SHARE_ACCESS_DENIED":
+    "이 계정은 공유를 열 수 없습니다.",
+  "error.reason.NETWORK_SHARE_BAD_ANSWER":
+    "서버의 응답을 읽거나 신뢰할 수 없습니다.",
+  "error.reason.NETWORK_SHARE_NOT_BUILT_IN":
+    "이 Scryer 빌드는 네트워크 공유에 연결할 수 없습니다.",
   "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
     "디스크 이미지와 미디어 진단은 네트워크 공유에서 읽을 수 없습니다.",
   "error.reason.NETWORK_SHARE_FAILED": "공유를 사용할 수 없습니다.",
@@ -18220,7 +18248,8 @@ const ko: LocaleDictionary = {
   "networkShares.searchFailed": "네트워크를 검색할 수 없습니다.",
   "networkShares.noServersFound": "응답한 파일 서버가 없습니다.",
   "networkShares.unnamedServer": "이름 없는 서버",
-  "networkShares.foundNote": "이 서버들이 네트워크에서 응답했습니다. Scryer는 선택한 서버에만 연결합니다.",
+  "networkShares.foundNote":
+    "이 서버들이 네트워크에서 응답했습니다. Scryer는 선택한 서버에만 연결합니다.",
   "networkShares.typeAddress": "서버 이름 또는 주소 입력",
   "networkShares.connect": "연결",
   "networkShares.connecting": "연결 중…",
@@ -18236,7 +18265,8 @@ const ko: LocaleDictionary = {
   "tvApp.recentlyFinished": "최근 종료됨",
   "tvApp.recentSearches": "최근 검색",
   "tvApp.removeRecentSearch": "최근 검색에서 “{{text}}” 제거",
-  "tvApp.downloadNoTitle": "“{{name}}”은(는) 라이브러리의 타이틀에 연결되어 있지 않습니다",
+  "tvApp.downloadNoTitle":
+    "“{{name}}”은(는) 라이브러리의 타이틀에 연결되어 있지 않습니다",
   "tvApp.moreOptions": "옵션 더 보기",
   "tvApp.phoneSetup": "휴대폰이나 컴퓨터에서 설정",
   "tvApp.phoneSetupNote": "키보드로 Scryer의 모든 기능을 사용합니다",
@@ -18254,7 +18284,8 @@ const ko: LocaleDictionary = {
   "tvApp.searchEpisode": "이 에피소드 검색",
   "tvApp.emptyHomeNote": "휴대폰이나 컴퓨터에서 타이틀을 추가하세요.",
   "tvSetup.lookTitle": "모양 선택",
-  "tvSetup.lookBody": "OK를 누르면 모양이 적용되어 바로 볼 수 있습니다. 설정에서 언제든지 바꿀 수 있습니다.",
+  "tvSetup.lookBody":
+    "OK를 누르면 모양이 적용되어 바로 볼 수 있습니다. 설정에서 언제든지 바꿀 수 있습니다.",
   "tvSetup.privacySrrdbShort": "파일 이름 복구",
   "tvSetup.privacyDiscdbShort": "블루레이 타이틀 조회",
   "tvApp.shareRemoveAsk": "{{share}}을(를) 제거할까요?",

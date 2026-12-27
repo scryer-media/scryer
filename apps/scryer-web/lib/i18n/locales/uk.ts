@@ -16203,9 +16203,25 @@ const uk: LocaleDictionary = {
     "Scryer зупинив його: він вчасно не відповів на зв'язку.",
   "transcoding.localWorker.exit.startFailed":
     "Його не вдалося запустити. Подробиці в журналі Scryer.",
-  "transcoding.managedFfmpeg.title": "ffmpeg від Scryer",
-  "transcoding.managedFfmpeg.help":
-    "Scryer може завантажити власну збірку ffmpeg для перекодування на цій машині. Установлюються лише підписані випуски ffmpeg від Scryer, і кожен перевіряється перед використанням.",
+  "transcoding.local.enabledHelp":
+    "Виконує завдання перекодування на цій машині. Увімкнення встановлює воркер перекодування та ffmpeg від Scryer, і кожен випуск перевіряється перед використанням. Вимкнення видаляє їх.",
+  "transcoding.local.enableTitle": "Перекодувати на цій машині?",
+  "transcoding.local.enableDescription":
+    "Щоб перекодувати на цій машині, Scryer має встановити додаткове програмне забезпечення: свій воркер перекодування та ffmpeg.",
+  "transcoding.local.enableConfirm": "Встановити й увімкнути",
+  "transcoding.local.disableTitle": "Припинити перекодування на цій машині?",
+  "transcoding.local.disableDescription":
+    "Вимкнення перекодування на цій машині видалить установлене програмне забезпечення.",
+  "transcoding.local.disableConfirm": "Вимкнути й видалити",
+  "transcoding.local.autoUpdateOffTitle": "Вимкнути автоматичні оновлення?",
+  "transcoding.local.autoUpdateOffDescription":
+    "Якщо вимкнути оновлення, Scryer не зможе оновлювати це програмне забезпечення, щоб усувати вразливості.",
+  "transcoding.local.autoUpdateOffConfirm": "Вимкнути оновлення",
+  "transcoding.local.autoUpdateHelp":
+    "Встановлювати новіші випуски воркера перекодування та ffmpeg, коли їх опубліковано. Установлені випуски використовуються, доки нові не перевірено.",
+  "transcoding.local.removing":
+    "Видалення встановленого програмного забезпечення…",
+  "transcoding.local.installNow": "Встановити зараз",
   "transcoding.managedFfmpeg.unavailable":
     "Для цієї платформи немає збірки ffmpeg від Scryer.",
   "transcoding.managedFfmpeg.notInstalled": "Не встановлено.",
@@ -16214,14 +16230,8 @@ const uk: LocaleDictionary = {
   "transcoding.managedFfmpeg.upToDate": "Актуальна версія.",
   "transcoding.managedFfmpeg.lastChecked": "Востаннє перевірено {{time}}.",
   "transcoding.managedFfmpeg.check": "Перевірити оновлення",
-  "transcoding.managedFfmpeg.install": "Установити ffmpeg {{version}}",
-  "transcoding.managedFfmpeg.update": "Оновити до {{version}}",
   "transcoding.managedFfmpeg.outdated":
     "ffmpeg від Scryer {{installed}} застарий, щоб читати диски, показувати їхні меню чи створювати попередні перегляди. Інші перекодування він і далі виконує. Для роботи з дисками оновіть до {{required}}.",
-  "transcoding.managedFfmpeg.installStarted":
-    "ffmpeg від Scryer встановлюється у фоні.",
-  "transcoding.managedFfmpeg.updateStarted":
-    "ffmpeg від Scryer оновлюється у фоні.",
   "transcoding.managedFfmpeg.phase.verifying": "Перевірка випуску {{version}}…",
   "transcoding.managedFfmpeg.phase.downloading":
     "Завантаження {{version}}: {{downloaded}} з {{total}}",
@@ -16229,13 +16239,7 @@ const uk: LocaleDictionary = {
   "transcoding.managedFfmpeg.lastFailure":
     "Остання спроба не вдалася ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Оновлювати автоматично",
-  "transcoding.managedFfmpeg.autoUpdateHelp":
-    "Установлювати новіші випуски ffmpeg від Scryer, коли їх опубліковано. Установлена збірка використовується, доки нову не перевірено.",
   "transcoding.managedFfmpeg.enabled": "Перекодувати на цій машині",
-  "transcoding.managedFfmpeg.enabledHelp":
-    "ffmpeg від Scryer бере завдання перекодування на цій машині. Типово вимкнено.",
-  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
-    "ffmpeg від Scryer братиме завдання перекодування на цій машині після встановлення. Установлення не вмикає цей параметр.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Ця машина — малий хост, тож вона перекодовує лише на віддалених обробниках і SSH-хостах.",
   "transcoding.refusal.managedFfmpegNotInstalled":
@@ -16266,7 +16270,6 @@ const uk: LocaleDictionary = {
     "Ця збірка Scryer не може перевіряти випуски ffmpeg, тож не встановлює жодного.",
   "transcoding.managedFfmpeg.binaryMissing":
     "Виконуваний файл цього випуску відсутній. Перевстановіть його, щоб знову користуватися ffmpeg від Scryer.",
-  "transcoding.managedFfmpeg.reinstall": "Перевстановити {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "Ця збірка ffmpeg від Scryer потребує glibc {{required}} або новішої, а ця машина має glibc {{host}}, тож нічого не встановлено.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
@@ -16279,18 +16282,11 @@ const uk: LocaleDictionary = {
     "ffmpeg {{version}} від Scryer завантажено, але він повідомляє версію, старішу за потрібну Scryer, тому він не використовується. Далі використовується {{kept}}.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Не вдалося встановити ffmpeg від Scryer. Подробиці — в журналі сервера.",
+  "transcoding.refusal.managedFfmpegRemoveFailed":
+    "Не вдалося вилучити ffmpeg від Scryer. Scryer незабаром спробує знову.",
   "transcoding.managedWorker.heading": "Воркер перекодування",
-  "transcoding.managedWorker.install": "Встановити воркер {{version}}",
-  "transcoding.managedWorker.installStarted":
-    "Воркер перекодування встановлюється у фоні.",
-  "transcoding.managedWorker.updateStarted":
-    "Воркер перекодування оновлюється у фоні.",
-  "transcoding.managedWorker.autoUpdateHelp":
-    "Встановлювати нові версії воркера перекодування, щойно вони виходять. Встановлений воркер працює, доки новий не буде перевірено.",
   "transcoding.managedWorker.binaryMissing":
     "Воркер цієї версії відсутній. Перевстановіть його, щоб знову перекодовувати на цій машині.",
-  "transcoding.managedWorker.waiting":
-    "Завдання перекодування для цієї машини чекають, доки воркер не буде встановлено.",
   "transcoding.managedWorker.unavailable":
     "Для цієї платформи воркер перекодування не збирається.",
   "transcoding.managedWorker.outdated":
@@ -16327,6 +16323,8 @@ const uk: LocaleDictionary = {
     "Цій збірці воркера перекодування потрібна glibc {{required}} або новіша, а на цій машині glibc {{host}}, тому нічого не встановлено.",
   "transcoding.refusal.managedWorkerInstallFailed":
     "Не вдалося встановити воркер перекодування. Подробиці в журналі сервера.",
+  "transcoding.refusal.managedWorkerRemoveFailed":
+    "Не вдалося вилучити воркер перекодування. Scryer незабаром спробує знову.",
   "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
     "Воркер перекодування {{version}} завантажено, але він не запустився, тому його не встановлено.",
   "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
@@ -16416,9 +16414,8 @@ const uk: LocaleDictionary = {
   "transcoding.expert.commandLine": "Командний рядок",
   "transcoding.expert.test": "Перевірити",
   "transcoding.expert.testMachine": "Перевірити на",
-  "transcoding.expert.scryerFfmpeg": "ffmpeg від Scryer",
   "transcoding.expert.noTestMachine":
-    "Немає на чому перевірити. Увімкніть ffmpeg від Scryer, додайте SSH-хост або підключіть обробник.",
+    "Немає на чому перевірити. Увімкніть перекодування на цій машині, додайте SSH-хост або підключіть обробник.",
   "transcoding.expert.testPassed":
     "Успішно на {{machine}}: кадрів: {{frames}}, час: {{seconds}} с",
   "transcoding.expert.testFailed": "Помилка на {{machine}}",
@@ -17532,8 +17529,7 @@ const uk: LocaleDictionary = {
     "Щоб підключитися, відкрийте Scryer за його публічним URL або виправте публічний URL у налаштуваннях.",
   "error.reason.WEAVER_LINK_FLOW_EXPIRED":
     "Час підключення минув, або його розпочато в іншому браузері.",
-  "error.reason.WEAVER_LINK_BUSY":
-    "Забагато підключень очікують на відповідь.",
+  "error.reason.WEAVER_LINK_BUSY": "Забагато підключень очікують на відповідь.",
   "error.reason.WEAVER_LINK_DENIED": "У доступі відмовлено у Weaver.",
   "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
     "Weaver відхилив запит на підключення.",
@@ -17543,8 +17539,7 @@ const uk: LocaleDictionary = {
     "Weaver не зареєстрував Scryer.",
   "error.reason.WEAVER_LINK_ANSWER_INVALID":
     "Weaver надіслав відповідь, яку Scryer не може використати.",
-  "error.reason.WEAVER_LINK_ENDED":
-    "Weaver завершив це підключення.",
+  "error.reason.WEAVER_LINK_ENDED": "Weaver завершив це підключення.",
   "error.reason.WEAVER_LINK_CLIENT_REJECTED":
     "Weaver більше не розпізнає Scryer.",
   "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
@@ -17675,9 +17670,11 @@ const uk: LocaleDictionary = {
     "Тривалість запуску OCR має бути від 1 до 24 годин.",
   "pairing.title": "Інші пристрої",
   "pairing.addDevice": "Додати пристрій",
-  "pairing.instructions": "Відскануйте код або відкрийте цю адресу та введіть код нижче.",
+  "pairing.instructions":
+    "Відскануйте код або відкрийте цю адресу та введіть код нижче.",
   "pairing.newCodeIn": "Новий код через {{time}}",
-  "pairing.paused": "Сполучення призупинено після надто великої кількості хибних кодів. Новий код з’явиться через {{time}}.",
+  "pairing.paused":
+    "Сполучення призупинено після надто великої кількості хибних кодів. Новий код з’явиться через {{time}}.",
   "pairing.networkOff": "Scryer приймає підключення лише з цього пристрою.",
   "pairing.noDevices": "Інших пристроїв не сполучено.",
   "pairing.deviceLabel": "{{browser}} на {{platform}}",
@@ -17686,7 +17683,8 @@ const uk: LocaleDictionary = {
   "pairing.qrLabel": "QR-код для сполучення",
   "pairing.failed": "Щось пішло не так.",
   "pairing.enterTitle": "Сполучити цей пристрій",
-  "pairing.enterDescription": "Введіть код, показаний на пристрої, де працює Scryer, у розділі «Налаштування», «Безпека».",
+  "pairing.enterDescription":
+    "Введіть код, показаний на пристрої, де працює Scryer, у розділі «Налаштування», «Безпека».",
   "pairing.codeLabel": "Код сполучення",
   "pairing.pair": "Сполучити",
   "pairing.pairing": "Сполучення…",
@@ -17695,8 +17693,10 @@ const uk: LocaleDictionary = {
   "error.reason.DEVICE_PAIRING_PAUSED": "Забагато хибних кодів.",
   "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "Сполучено забагато пристроїв.",
   "error.reason.DEVICE_PAIRING_REMOVED": "Цей пристрій вилучено.",
-  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY": "Додавати та вилучати пристрої можна лише на пристрої, де працює Scryer.",
-  "error.reason.DEVICE_PAIRING_SESSION_FIXED": "Сполучений пристрій не може розпочати інший сеанс.",
+  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY":
+    "Додавати та вилучати пристрої можна лише на пристрої, де працює Scryer.",
+  "error.reason.DEVICE_PAIRING_SESSION_FIXED":
+    "Сполучений пристрій не може розпочати інший сеанс.",
   "tvSetup.keyOk": "OK",
   "tvSetup.keyBack": "НАЗАД",
   "tvSetup.hintChoose": "Вибрати",
@@ -17716,16 +17716,20 @@ const uk: LocaleDictionary = {
   "tvSetup.recommended": "Рекомендовано",
   "tvSetup.phoneWaiting": "Очікування телефона або ноутбука",
   "tvSetup.phoneTitle": "Завершіть на телефоні або ноутбуці",
-  "tvSetup.phoneStep1": "Під'єднайтеся до тієї самої мережі, що й цей телевізор",
+  "tvSetup.phoneStep1":
+    "Під'єднайтеся до тієї самої мережі, що й цей телевізор",
   "tvSetup.phoneStep2": "Відскануйте код",
   "tvSetup.phoneStep2Note": "Або відкрийте адресу в браузері та введіть код.",
   "tvSetup.phoneStep3": "Продовжуйте там",
-  "tvSetup.phoneStep3Note": "Телефон залишається в системі. Вилучити його можна будь-коли в Налаштуваннях.",
+  "tvSetup.phoneStep3Note":
+    "Телефон залишається в системі. Вилучити його можна будь-коли в Налаштуваннях.",
   "tvSetup.phoneHere": "Усе ж налаштувати тут",
   "tvSetup.pairOrOpen": "або відкрийте цю адресу та введіть код",
-  "tvSetup.pairNetworkOff": "Поки що Scryer відповідає лише цьому телевізору. Телефон або ноутбук зможе приєднатися, коли Scryer відповідатиме й у домашній мережі.",
+  "tvSetup.pairNetworkOff":
+    "Поки що Scryer відповідає лише цьому телевізору. Телефон або ноутбук зможе приєднатися, коли Scryer відповідатиме й у домашній мережі.",
   "tvSetup.pairAllow": "Дозволити інші пристрої",
-  "tvSetup.pairAllowNote": "Scryer перезапуститься, це триватиме кілька секунд. Щоб увійти, пристрою однаково потрібен код із цього екрана.",
+  "tvSetup.pairAllowNote":
+    "Scryer перезапуститься, це триватиме кілька секунд. Щоб увійти, пристрою однаково потрібен код із цього екрана.",
   "tvSetup.collectTitle": "Що ви збираєте?",
   "tvSetup.storageTitle": "Де розмістити бібліотеку?",
   "tvSetup.storageOwn": "Власна папка Scryer",
@@ -17736,12 +17740,14 @@ const uk: LocaleDictionary = {
   "tvSetup.storageNone": "Сховище не знайдено.",
   "tvSetup.storagePlanTitle": "Нова бібліотека на: {{name}}",
   "tvSetup.storageFits": "Фільмів поміститься у 1080p: близько {{count}}",
-  "tvSetup.storageShared": "Медіасервер на цьому телевізорі одразу зможе читати нові файли.",
+  "tvSetup.storageShared":
+    "Медіасервер на цьому телевізорі одразу зможе читати нові файли.",
   "tvSetup.storageOwnPrivate": "Інші застосунки не можуть читати цю папку.",
   "tvSetup.storageUse": "Використати цей диск",
   "tvSetup.chooseFolders": "Вибрати папки",
   "tvSetup.foldersTitle": "Виберіть папки",
-  "tvSetup.foldersBody": "Для бібліотеки, яку ви вже маєте. Scryer читає те, що там є, і кладе нове поруч.",
+  "tvSetup.foldersBody":
+    "Для бібліотеки, яку ви вже маєте. Scryer читає те, що там є, і кладе нове поруч.",
   "tvSetup.foldersChoose": "Виберіть папку",
   "tvSetup.foldersChoosing": "Вибір",
   "tvSetup.foldersChosen": "Вибрано",
@@ -17753,35 +17759,43 @@ const uk: LocaleDictionary = {
   "tvSetup.foldersTooMany": "Показано перші папки: {{count}}.",
   "tvSetup.foldersAllChosen": "Усі папки вибрано.",
   "tvSetup.qualityTitle": "Наскільки гарною має бути картинка?",
-  "tvSetup.qualityBody": "Якість, до якої прагне Scryer. Він бере найкращий реліз аж до цього рівня й замінює його, коли з'являється кращий.",
+  "tvSetup.qualityBody":
+    "Якість, до якої прагне Scryer. Він бере найкращий реліз аж до цього рівня й замінює його, коли з'являється кращий.",
   "tvSetup.qualityFilmSize": "Фільм займає близько",
   "tvSetup.qualityFits": "Фільмів поміститься, близько",
-  "tvSetup.qualityCounted": "Розраховано за вільним місцем {{available}} на: {{name}}. Для розділів «Фільми», «Серіали» та «Аніме» пізніше можна задати різну якість у Налаштуваннях.",
-  "tvSetup.qualityLater": "Для розділів «Фільми», «Серіали» та «Аніме» пізніше можна задати різну якість у Налаштуваннях.",
+  "tvSetup.qualityCounted":
+    "Розраховано за вільним місцем {{available}} на: {{name}}. Для розділів «Фільми», «Серіали» та «Аніме» пізніше можна задати різну якість у Налаштуваннях.",
+  "tvSetup.qualityLater":
+    "Для розділів «Фільми», «Серіали» та «Аніме» пізніше можна задати різну якість у Налаштуваннях.",
   "tvSetup.scryerDoes": "Знаходить і розкладає",
   "tvSetup.weaverDoes": "Завантажує",
   "tvSetup.weaverLooking": "Пошук Weaver на цьому телевізорі…",
   "tvSetup.weaverHere": "Weaver є на цьому телевізорі",
-  "tvSetup.weaverHereBody": "Scryer просить у Weaver доступ. Ви один раз погоджуєтеся на екрані Weaver, і вводити нічого не треба.",
+  "tvSetup.weaverHereBody":
+    "Scryer просить у Weaver доступ. Ви один раз погоджуєтеся на екрані Weaver, і вводити нічого не треба.",
   "tvSetup.weaverConnect": "Під'єднати Weaver",
   "tvSetup.weaverConnected": "Weaver під'єднано",
   "tvSetup.weaverMay": "Scryer може",
   "tvSetup.weaverRuns": "Weaver працює",
   "tvSetup.weaverOnThisTv": "На цьому телевізорі",
   "tvSetup.otherDownloader": "Використати інший завантажувач",
-  "tvSetup.otherDownloaderNote": "SABnzbd, NZBGet, qBittorrent та інші у вашій мережі",
+  "tvSetup.otherDownloaderNote":
+    "SABnzbd, NZBGet, qBittorrent та інші у вашій мережі",
   "tvSetup.downloaderTitle": "Що завантажуватиме для Scryer?",
   "tvSetup.weaverNotInstalled": "Weaver на цьому телевізорі ще немає.",
   "tvSetup.weaverNotStarted": "Weaver є на цьому телевізорі, але не запущений.",
   "tvSetup.weaverNotAnswering": "Weaver не відповідає.",
-  "tvSetup.weaverNotRecognised": "Weaver на цьому телевізорі не приймає запити від цієї копії Scryer.",
+  "tvSetup.weaverNotRecognised":
+    "Weaver на цьому телевізорі не приймає запити від цієї копії Scryer.",
   "tvSetup.weaverNoAddress": "Weaver не повідомив, де він працює.",
   "tvSetup.lookAgain": "Перевірити знову",
   "tvSetup.lookAgainNote": "Weaver уже встановлено й запущено",
-  "tvSetup.skipDownloaderNote": "Scryer може шукати, але поки що нічого не завантажується",
+  "tvSetup.skipDownloaderNote":
+    "Scryer може шукати, але поки що нічого не завантажується",
   "tvSetup.weaverWhat": "Usenet і торенти, на цьому телевізорі",
   "tvSetup.indexerTitle": "Для одного кроку потрібна клавіатура",
-  "tvSetup.indexerBody": "Індексатор — це місце, де Scryer шукає. Щоб додати його, потрібні адреса й довгий ключ, тож зробіть це з телефона або ноутбука.",
+  "tvSetup.indexerBody":
+    "Індексатор — це місце, де Scryer шукає. Щоб додати його, потрібні адреса й довгий ключ, тож зробіть це з телефона або ноутбука.",
   "tvSetup.indexerWaiting": "Очікування індексатора",
   "tvSetup.indexerSaved": "Індексатор збережено",
   "tvSetup.indexerPaired": "Телефон або ноутбук під'єднано",
@@ -17815,13 +17829,15 @@ const uk: LocaleDictionary = {
   "tvApp.onDisk": "На диску: {{size}}",
   "tvApp.noFile": "Файлу поки немає",
   "tvApp.noFileWatching": "Scryer чекає на реліз.",
-  "tvApp.noFileNotWatching": "Цей тайтл не відстежується, тому Scryer його не шукає.",
+  "tvApp.noFileNotWatching":
+    "Цей тайтл не відстежується, тому Scryer його не шукає.",
   "tvApp.factHdr": "HDR",
   "tvApp.specials": "Спецвипуски",
   "tvApp.episodesHave": "Серії: {{have}} з {{expected}}",
   "tvApp.activityEmpty": "Нічого не завантажується",
   "tvApp.timeLeft": "залишилося {{time}}",
-  "tvApp.searchPrompt": "Знайдіть тайтл у своїй бібліотеці або новий, щоб додати",
+  "tvApp.searchPrompt":
+    "Знайдіть тайтл у своїй бібліотеці або новий, щоб додати",
   "tvApp.searchNew": "Ще немає у вашій бібліотеці",
   "tvApp.addOptions": "Параметри",
   "tvApp.addTo": "Додати до розділу «{{library}}»",
@@ -18636,10 +18652,12 @@ const uk: LocaleDictionary = {
     "Запропоновані епізоди пов’язано із заголовками, які їх не мали.",
   "optical.suggestions.undone": "Скасовано: запропоновані зв’язки видалено.",
   "networkShares.title": "Мережеві папки",
-  "networkShares.help": "Scryer сам підключається до мережевої папки на NAS або іншому комп'ютері.",
+  "networkShares.help":
+    "Scryer сам підключається до мережевої папки на NAS або іншому комп'ютері.",
   "networkShares.empty": "Мережевих папок ще немає.",
   "networkShares.share": "Мережева папка",
-  "networkShares.passwordKeep": "Залиште порожнім, щоб зберегти поточний пароль",
+  "networkShares.passwordKeep":
+    "Залиште порожнім, щоб зберегти поточний пароль",
   "networkShares.domain": "Домен (необов'язково)",
   "networkShares.requireEncryption": "Вимагати шифроване з'єднання",
   "networkShares.add": "Додати мережеву папку",
@@ -18650,29 +18668,45 @@ const uk: LocaleDictionary = {
   "networkShares.protectionSigned": "Підписане з'єднання, без шифрування",
   "networkShares.protectionUnprotected": "Незахищене з'єднання",
   "networkShares.failed": "Не вдалося виконати запит до мережевої папки.",
-  "networkShares.noSharesFound": "Сервер не пропонує цьому обліковому запису мережевих папок.",
-  "error.reason.NETWORK_SHARE_HOST_INVALID": "Сервер має бути іменем вузла або IP-адресою.",
-  "error.reason.NETWORK_SHARE_NAME_INVALID": "Введіть одну назву мережевої папки без скісних рисок.",
+  "networkShares.noSharesFound":
+    "Сервер не пропонує цьому обліковому запису мережевих папок.",
+  "error.reason.NETWORK_SHARE_HOST_INVALID":
+    "Сервер має бути іменем вузла або IP-адресою.",
+  "error.reason.NETWORK_SHARE_NAME_INVALID":
+    "Введіть одну назву мережевої папки без скісних рисок.",
   "error.reason.NETWORK_SHARE_PORT_INVALID": "Порт має бути від 1 до 65535.",
-  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "Ім'я користувача, пароль або домен задовгі.",
+  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID":
+    "Ім'я користувача, пароль або домен задовгі.",
   "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Цю мережеву папку вже додано.",
   "error.reason.NETWORK_SHARE_LIMIT": "Більше мережевих папок додати не можна.",
   "error.reason.NETWORK_SHARE_NOT_FOUND": "Цієї мережевої папки більше немає.",
-  "error.reason.NETWORK_SHARE_IN_USE": "У цій мережевій папці розташовано папку бібліотеки або кошик.",
+  "error.reason.NETWORK_SHARE_IN_USE":
+    "У цій мережевій папці розташовано папку бібліотеки або кошик.",
   "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "Ім'я сервера не знайдено.",
   "error.reason.NETWORK_SHARE_UNREACHABLE": "Сервер недоступний.",
-  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Сервер відхилив підключення.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED":
+    "Сервер відхилив підключення.",
   "error.reason.NETWORK_SHARE_TIMED_OUT": "Сервер не відповів вчасно.",
-  "error.reason.NETWORK_SHARE_CONNECTION_LOST": "З'єднання із сервером втрачено.",
-  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "Сервер відхилив ім'я користувача або пароль.",
-  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Сервер виконав вхід цього облікового запису як гостя.",
-  "error.reason.NETWORK_SHARE_SESSION_REFUSED": "Сервер відмовився відкрити сеанс для цього облікового запису.",
-  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "Сервер не може шифрувати з'єднання.",
-  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED": "Сервер вимагає шифрування, для якого потрібні ім'я користувача та пароль.",
-  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "На сервері немає мережевої папки з такою назвою.",
-  "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Цьому обліковому запису не дозволено відкривати мережеву папку.",
-  "error.reason.NETWORK_SHARE_BAD_ANSWER": "Відповідь сервера не вдалося прочитати або їй не можна довіряти.",
-  "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Ця збірка Scryer не вміє підключатися до мережевих папок.",
+  "error.reason.NETWORK_SHARE_CONNECTION_LOST":
+    "З'єднання із сервером втрачено.",
+  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED":
+    "Сервер відхилив ім'я користувача або пароль.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY":
+    "Сервер виконав вхід цього облікового запису як гостя.",
+  "error.reason.NETWORK_SHARE_SESSION_REFUSED":
+    "Сервер відмовився відкрити сеанс для цього облікового запису.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE":
+    "Сервер не може шифрувати з'єднання.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED":
+    "Сервер вимагає шифрування, для якого потрібні ім'я користувача та пароль.",
+  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND":
+    "На сервері немає мережевої папки з такою назвою.",
+  "error.reason.NETWORK_SHARE_ACCESS_DENIED":
+    "Цьому обліковому запису не дозволено відкривати мережеву папку.",
+  "error.reason.NETWORK_SHARE_BAD_ANSWER":
+    "Відповідь сервера не вдалося прочитати або їй не можна довіряти.",
+  "error.reason.NETWORK_SHARE_NOT_BUILT_IN":
+    "Ця збірка Scryer не вміє підключатися до мережевих папок.",
   "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
     "Образи дисків і діагностику медіа не можна читати з мережевої папки.",
   "error.reason.NETWORK_SHARE_FAILED": "Не вдалося використати мережеву папку.",
@@ -18684,7 +18718,8 @@ const uk: LocaleDictionary = {
   "networkShares.searchFailed": "Не вдалося виконати пошук у мережі.",
   "networkShares.noServersFound": "Жоден файловий сервер не відповів.",
   "networkShares.unnamedServer": "Сервер без імені",
-  "networkShares.foundNote": "Ці сервери відповіли у вашій мережі. Scryer підключається лише до того, який ви виберете.",
+  "networkShares.foundNote":
+    "Ці сервери відповіли у вашій мережі. Scryer підключається лише до того, який ви виберете.",
   "networkShares.typeAddress": "Введіть ім'я або адресу сервера",
   "networkShares.connect": "Підключитися",
   "networkShares.connecting": "Підключення…",

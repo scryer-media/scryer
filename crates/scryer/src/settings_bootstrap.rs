@@ -1660,7 +1660,7 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
             default_value_json: "null",
             is_sensitive: false,
         },
-        // No managed ffmpeg until the operator installs one.
+        // No managed ffmpeg until transcoding on this machine is turned on.
         ServiceSettingSeed {
             category: SETTINGS_CATEGORY_TRANSCODING,
             scope: SETTINGS_SCOPE_SYSTEM,
@@ -1669,29 +1669,23 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
             default_value_json: "null",
             is_sensitive: false,
         },
+        // Both managed programs keep themselves up to date until an
+        // administrator turns that off.
         ServiceSettingSeed {
             category: SETTINGS_CATEGORY_TRANSCODING,
             scope: SETTINGS_SCOPE_SYSTEM,
-            key_name: scryer_application::transcoding::local_ffmpeg::install::MANAGED_FFMPEG_AUTO_UPDATE_KEY,
+            key_name: scryer_application::transcoding::local_ffmpeg::install::MANAGED_AUTO_UPDATE_KEY,
             data_type: "boolean",
-            default_value_json: "false",
+            default_value_json: "true",
             is_sensitive: false,
         },
-        // No managed worker until one is installed.
+        // No managed worker until transcoding on this machine is turned on.
         ServiceSettingSeed {
             category: SETTINGS_CATEGORY_TRANSCODING,
             scope: SETTINGS_SCOPE_SYSTEM,
             key_name: scryer_application::transcoding::local_ffmpeg::install::MANAGED_WORKER_INSTALLED_KEY,
             data_type: "json",
             default_value_json: "null",
-            is_sensitive: false,
-        },
-        ServiceSettingSeed {
-            category: SETTINGS_CATEGORY_TRANSCODING,
-            scope: SETTINGS_SCOPE_SYSTEM,
-            key_name: scryer_application::transcoding::local_ffmpeg::install::MANAGED_WORKER_AUTO_UPDATE_KEY,
-            data_type: "boolean",
-            default_value_json: "false",
             is_sensitive: false,
         },
         // Optical imports are off until an administrator turns them on.

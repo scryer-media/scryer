@@ -992,8 +992,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // TheDiscDB's episode suggestions for a disc add
     // `opticalEpisodeSuggestions`: 286->287.
     assert!(query_field_names.contains(&"opticalEpisodeSuggestions"));
-    // The managed transcode worker adds `transcodeManagedWorker`: 287->288.
-    assert!(query_field_names.contains(&"transcodeManagedWorker"));
+    // Transcoding on this machine, with the ffmpeg and worker it installs,
+    // adds `transcodeLocal`: 287->288.
+    assert!(query_field_names.contains(&"transcodeLocal"));
     // Reading chosen disc titles adds `opticalCopyChoices` and
     // `opticalTitlesNotOffered`: 288->290.
     assert!(query_field_names.contains(&"opticalCopyChoices"));
@@ -1278,8 +1279,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Activity dismisses failed runs through `dismissFailedJobRuns`: 366->367.
     assert!(mutation_field_names.contains(&"dismissFailedJobRuns"));
     // Turning Scryer's own ffmpeg on or off adds
-    // `setTranscodeLocalFfmpegEnabled`: 367->368.
-    assert!(mutation_field_names.contains(&"setTranscodeLocalFfmpegEnabled"));
+    // `setTranscodeLocalFfmpegEnabled`: 367->368. Deprecated since, and so
+    // left out of default introspection with the managed ffmpeg's own
+    // install, check, update and auto-update mutations (counted below).
+    assert!(!mutation_field_names.contains(&"setTranscodeLocalFfmpegEnabled"));
     // Queueing a failed or cancelled transcode job again adds
     // `retryTranscodeJob`: 368->369.
     assert!(mutation_field_names.contains(&"retryTranscodeJob"));
@@ -1337,9 +1340,19 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // A ticket for a player to open one preview file adds
     // `requestOpticalPreviewTicket`: 416->417.
     assert!(mutation_field_names.contains(&"requestOpticalPreviewTicket"));
-    // The managed transcode worker adds its install, update check, update
-    // and auto-update mutations: 417->421.
-    assert!(mutation_field_names.contains(&"installTranscodeManagedWorker"));
+    // Transcoding on this machine adds its switch, update check, update and
+    // auto-update mutations: 417->421.
+    for name in [
+        "setTranscodeLocalEnabled",
+        "checkTranscodeLocalUpdate",
+        "updateTranscodeLocal",
+        "setTranscodeLocalAutoUpdate",
+    ] {
+        assert!(
+            mutation_field_names.contains(&name),
+            "missing mutation {name}"
+        );
+    }
     // Accepting a disc read a title waits on because it plays files the read
     // could not read whole adds `acceptOpticalRead`: 421->422.
     assert!(mutation_field_names.contains(&"acceptOpticalRead"));
@@ -1386,8 +1399,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Pairing a device adds `showDevicePairing`, `closeDevicePairing`,
     // `pairDevice` and `removePairedDevice`: 441->445.
     assert!(mutation_field_names.contains(&"pairDevice"));
+    // The five managed ffmpeg mutations those replace are deprecated:
+    // 445->440.
+    assert!(!mutation_field_names.contains(&"installTranscodeManagedFfmpeg"));
     assert_eq!(
-        mutation_field_count, 445,
+        mutation_field_count, 440,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2416,9 +2432,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
+    // Transcoding on this machine adds TranscodeLocal: 1592->1593.
     assert_eq!(
         public_types.len(),
-        1592,
+        1593,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2663,7 +2680,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Network shares add three: 801->804.
     // LocalNetworkServer: 804->805.
     // The Weaver link payloads: 805->809.
-    assert_eq!(kind_count("OBJECT"), 812);
+    // TranscodeLocal: 812->813.
+    assert!(public_type_names.contains(&"TranscodeLocal"));
+    assert_eq!(kind_count("OBJECT"), 813);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).

@@ -16527,9 +16527,26 @@ const el: LocaleDictionary = {
     "Το Scryer τον σταμάτησε: δεν απάντησε εγκαίρως στη σύνδεσή του.",
   "transcoding.localWorker.exit.startFailed":
     "Δεν ήταν δυνατό να ξεκινήσει. Λεπτομέρειες στο αρχείο καταγραφής του Scryer.",
-  "transcoding.managedFfmpeg.title": "Το ffmpeg του Scryer",
-  "transcoding.managedFfmpeg.help":
-    "Το Scryer μπορεί να κατεβάσει τη δική του έκδοση ffmpeg για να εκτελεί διακωδικοποιήσεις σε αυτό το μηχάνημα. Εγκαθίστανται μόνο υπογεγραμμένες εκδόσεις ffmpeg του Scryer, και η καθεμία επαληθεύεται πριν χρησιμοποιηθεί.",
+  "transcoding.local.enabledHelp":
+    "Εκτελεί εργασίες διακωδικοποίησης σε αυτό το μηχάνημα. Η ενεργοποίηση εγκαθιστά τον worker μετακωδικοποίησης και το ffmpeg του Scryer, και κάθε έκδοση επαληθεύεται πριν χρησιμοποιηθεί. Η απενεργοποίηση τα αφαιρεί.",
+  "transcoding.local.enableTitle": "Διακωδικοποίηση σε αυτό το μηχάνημα;",
+  "transcoding.local.enableDescription":
+    "Το Scryer πρέπει να εγκαταστήσει πρόσθετο λογισμικό για να διακωδικοποιεί σε αυτό το μηχάνημα: τον worker μετακωδικοποίησης και το ffmpeg του.",
+  "transcoding.local.enableConfirm": "Εγκατάσταση και ενεργοποίηση",
+  "transcoding.local.disableTitle":
+    "Διακοπή της διακωδικοποίησης σε αυτό το μηχάνημα;",
+  "transcoding.local.disableDescription":
+    "Η απενεργοποίηση της διακωδικοποίησης σε αυτό το μηχάνημα θα αφαιρέσει το εγκατεστημένο λογισμικό.",
+  "transcoding.local.disableConfirm": "Απενεργοποίηση και αφαίρεση",
+  "transcoding.local.autoUpdateOffTitle":
+    "Απενεργοποίηση αυτόματων ενημερώσεων;",
+  "transcoding.local.autoUpdateOffDescription":
+    "Η απενεργοποίηση των ενημερώσεων δεν επιτρέπει στο Scryer να ενημερώνει αυτό το λογισμικό για να διορθώνει ευπάθειες.",
+  "transcoding.local.autoUpdateOffConfirm": "Απενεργοποίηση ενημερώσεων",
+  "transcoding.local.autoUpdateHelp":
+    "Εγκατάσταση νεότερων εκδόσεων του worker μετακωδικοποίησης και του ffmpeg όταν δημοσιεύονται. Οι εγκατεστημένες εκδόσεις παραμένουν σε χρήση μέχρι να επαληθευτούν οι νέες.",
+  "transcoding.local.removing": "Αφαίρεση του εγκατεστημένου λογισμικού…",
+  "transcoding.local.installNow": "Εγκατάσταση τώρα",
   "transcoding.managedFfmpeg.unavailable":
     "Δεν υπάρχει έκδοση του ffmpeg του Scryer για αυτή την πλατφόρμα.",
   "transcoding.managedFfmpeg.notInstalled": "Δεν είναι εγκατεστημένο.",
@@ -16539,14 +16556,8 @@ const el: LocaleDictionary = {
   "transcoding.managedFfmpeg.upToDate": "Ενημερωμένο.",
   "transcoding.managedFfmpeg.lastChecked": "Τελευταίος έλεγχος: {{time}}.",
   "transcoding.managedFfmpeg.check": "Έλεγχος για ενημερώσεις",
-  "transcoding.managedFfmpeg.install": "Εγκατάσταση ffmpeg {{version}}",
-  "transcoding.managedFfmpeg.update": "Αναβάθμιση σε {{version}}",
   "transcoding.managedFfmpeg.outdated":
     "Το ffmpeg {{installed}} του Scryer είναι πολύ παλιό για ανάγνωση δίσκων, εμφάνιση των μενού τους ή δημιουργία προεπισκοπήσεων. Εξακολουθεί να εκτελεί άλλες μετακωδικοποιήσεις. Αναβαθμίστε σε {{required}} για εργασίες δίσκων.",
-  "transcoding.managedFfmpeg.installStarted":
-    "Εγκατάσταση του ffmpeg του Scryer στο παρασκήνιο.",
-  "transcoding.managedFfmpeg.updateStarted":
-    "Ενημέρωση του ffmpeg του Scryer στο παρασκήνιο.",
   "transcoding.managedFfmpeg.phase.verifying":
     "Επαλήθευση της έκδοσης {{version}}…",
   "transcoding.managedFfmpeg.phase.downloading":
@@ -16555,13 +16566,7 @@ const el: LocaleDictionary = {
   "transcoding.managedFfmpeg.lastFailure":
     "Η τελευταία προσπάθεια απέτυχε ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Αυτόματη ενημέρωση",
-  "transcoding.managedFfmpeg.autoUpdateHelp":
-    "Εγκατάσταση νεότερων εκδόσεων του ffmpeg του Scryer όταν δημοσιεύονται. Η εγκατεστημένη έκδοση παραμένει σε χρήση μέχρι να επαληθευτεί η νέα.",
   "transcoding.managedFfmpeg.enabled": "Διακωδικοποίηση σε αυτό το μηχάνημα",
-  "transcoding.managedFfmpeg.enabledHelp":
-    "Το ffmpeg του Scryer αναλαμβάνει εργασίες διακωδικοποίησης σε αυτό το μηχάνημα. Απενεργοποιημένο από προεπιλογή.",
-  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
-    "Το ffmpeg του Scryer αναλαμβάνει εργασίες διακωδικοποίησης σε αυτό το μηχάνημα μόλις εγκατασταθεί. Η εγκατάσταση δεν το ενεργοποιεί.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Αυτό το μηχάνημα είναι μικρός κεντρικός υπολογιστής, οπότε διακωδικοποιεί μόνο σε απομακρυσμένους εργάτες και κεντρικούς υπολογιστές SSH.",
   "transcoding.refusal.managedFfmpegNotInstalled":
@@ -16592,7 +16597,6 @@ const el: LocaleDictionary = {
     "Αυτή η έκδοση του Scryer δεν μπορεί να επαληθεύσει εκδόσεις ffmpeg, οπότε δεν εγκαθιστά καμία.",
   "transcoding.managedFfmpeg.binaryMissing":
     "Το εκτελέσιμο αυτής της έκδοσης λείπει. Επανεγκαταστήστε την για να χρησιμοποιήσετε ξανά το ffmpeg του Scryer.",
-  "transcoding.managedFfmpeg.reinstall": "Επανεγκατάσταση {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "Αυτή η έκδοση του ffmpeg του Scryer χρειάζεται glibc {{required}} ή νεότερο, και αυτό το μηχάνημα έχει glibc {{host}}, οπότε δεν εγκαταστάθηκε τίποτα.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
@@ -16605,18 +16609,11 @@ const el: LocaleDictionary = {
     "Το ffmpeg {{version}} του Scryer λήφθηκε αλλά αναφέρει έκδοση παλαιότερη από αυτήν που χρειάζεται το Scryer, οπότε δεν χρησιμοποιήθηκε. Παραμένει σε χρήση το {{kept}}.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Δεν ήταν δυνατή η εγκατάσταση του ffmpeg του Scryer. Οι λεπτομέρειες υπάρχουν στο αρχείο καταγραφής του διακομιστή.",
+  "transcoding.refusal.managedFfmpegRemoveFailed":
+    "Δεν ήταν δυνατή η κατάργηση του ffmpeg του Scryer. Το Scryer θα προσπαθήσει ξανά σύντομα.",
   "transcoding.managedWorker.heading": "Worker μετακωδικοποίησης",
-  "transcoding.managedWorker.install": "Εγκατάσταση worker {{version}}",
-  "transcoding.managedWorker.installStarted":
-    "Ο worker μετακωδικοποίησης εγκαθίσταται στο παρασκήνιο.",
-  "transcoding.managedWorker.updateStarted":
-    "Ο worker μετακωδικοποίησης ενημερώνεται στο παρασκήνιο.",
-  "transcoding.managedWorker.autoUpdateHelp":
-    "Εγκατάσταση νεότερων εκδόσεων του worker μετακωδικοποίησης όταν δημοσιεύονται. Ο εγκατεστημένος worker παραμένει σε χρήση μέχρι να επαληθευτεί ο νέος.",
   "transcoding.managedWorker.binaryMissing":
     "Ο worker αυτής της έκδοσης λείπει. Εγκαταστήστε τον ξανά για να μετακωδικοποιείτε ξανά σε αυτό το μηχάνημα.",
-  "transcoding.managedWorker.waiting":
-    "Οι εργασίες μετακωδικοποίησης αυτού του μηχανήματος περιμένουν μέχρι να εγκατασταθεί ο worker.",
   "transcoding.managedWorker.unavailable":
     "Δεν δημιουργείται έκδοση του worker μετακωδικοποίησης για αυτή την πλατφόρμα.",
   "transcoding.managedWorker.outdated":
@@ -16653,6 +16650,8 @@ const el: LocaleDictionary = {
     "Αυτή η έκδοση του worker μετακωδικοποίησης χρειάζεται glibc {{required}} ή νεότερη, και αυτό το μηχάνημα έχει glibc {{host}}, οπότε δεν εγκαταστάθηκε τίποτα.",
   "transcoding.refusal.managedWorkerInstallFailed":
     "Ο worker μετακωδικοποίησης δεν ήταν δυνατό να εγκατασταθεί. Το αρχείο καταγραφής του διακομιστή έχει τις λεπτομέρειες.",
+  "transcoding.refusal.managedWorkerRemoveFailed":
+    "Ο worker μετακωδικοποίησης δεν ήταν δυνατό να καταργηθεί. Το Scryer θα προσπαθήσει ξανά σύντομα.",
   "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
     "Ο worker μετακωδικοποίησης {{version}} λήφθηκε αλλά δεν εκτελέστηκε, οπότε δεν εγκαταστάθηκε.",
   "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
@@ -16745,9 +16744,8 @@ const el: LocaleDictionary = {
   "transcoding.expert.commandLine": "Γραμμή εντολών",
   "transcoding.expert.test": "Δοκιμή",
   "transcoding.expert.testMachine": "Δοκιμή σε",
-  "transcoding.expert.scryerFfmpeg": "Το ffmpeg του Scryer",
   "transcoding.expert.noTestMachine":
-    "Δεν υπάρχει μηχάνημα για δοκιμή. Ενεργοποιήστε το ffmpeg του Scryer, προσθέστε κεντρικό υπολογιστή SSH ή συνδέστε έναν εργάτη.",
+    "Δεν υπάρχει μηχάνημα για δοκιμή. Ενεργοποιήστε τη διακωδικοποίηση σε αυτό το μηχάνημα, προσθέστε κεντρικό υπολογιστή SSH ή συνδέστε έναν εργάτη.",
   "transcoding.expert.testPassed":
     "Επιτυχία στο {{machine}}: καρέ {{frames}} σε {{seconds}} δευτ.",
   "transcoding.expert.testFailed": "Αποτυχία στο {{machine}}",
@@ -17897,8 +17895,7 @@ const el: LocaleDictionary = {
     "Ανοίξτε το Scryer στη δημόσια διεύθυνση URL του για να συνδεθείτε ή διορθώστε τη δημόσια διεύθυνση URL στις ρυθμίσεις.",
   "error.reason.WEAVER_LINK_FLOW_EXPIRED":
     "Η σύνδεση έληξε ή ξεκίνησε σε άλλο πρόγραμμα περιήγησης.",
-  "error.reason.WEAVER_LINK_BUSY":
-    "Πάρα πολλές συνδέσεις περιμένουν απάντηση.",
+  "error.reason.WEAVER_LINK_BUSY": "Πάρα πολλές συνδέσεις περιμένουν απάντηση.",
   "error.reason.WEAVER_LINK_DENIED": "Η πρόσβαση απορρίφθηκε στο Weaver.",
   "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
     "Το Weaver αρνήθηκε το αίτημα σύνδεσης.",
@@ -17908,8 +17905,7 @@ const el: LocaleDictionary = {
     "Το Weaver δεν δέχτηκε να καταχωρίσει το Scryer.",
   "error.reason.WEAVER_LINK_ANSWER_INVALID":
     "Το Weaver έστειλε απάντηση που το Scryer δεν μπορεί να χρησιμοποιήσει.",
-  "error.reason.WEAVER_LINK_ENDED":
-    "Το Weaver τερμάτισε αυτή τη σύνδεση.",
+  "error.reason.WEAVER_LINK_ENDED": "Το Weaver τερμάτισε αυτή τη σύνδεση.",
   "error.reason.WEAVER_LINK_CLIENT_REJECTED":
     "Το Weaver δεν αναγνωρίζει πλέον το Scryer.",
   "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
@@ -18044,9 +18040,11 @@ const el: LocaleDictionary = {
     "Η διάρκεια εκτέλεσης του OCR πρέπει να είναι από 1 έως 24 ώρες.",
   "pairing.title": "Άλλες συσκευές",
   "pairing.addDevice": "Προσθήκη συσκευής",
-  "pairing.instructions": "Σαρώστε τον κωδικό ή ανοίξτε αυτή τη διεύθυνση και πληκτρολογήστε τον παρακάτω κωδικό.",
+  "pairing.instructions":
+    "Σαρώστε τον κωδικό ή ανοίξτε αυτή τη διεύθυνση και πληκτρολογήστε τον παρακάτω κωδικό.",
   "pairing.newCodeIn": "Νέος κωδικός σε {{time}}",
-  "pairing.paused": "Η σύζευξη τέθηκε σε παύση μετά από πάρα πολλούς λανθασμένους κωδικούς. Νέος κωδικός θα εμφανιστεί σε {{time}}.",
+  "pairing.paused":
+    "Η σύζευξη τέθηκε σε παύση μετά από πάρα πολλούς λανθασμένους κωδικούς. Νέος κωδικός θα εμφανιστεί σε {{time}}.",
   "pairing.networkOff": "Το Scryer ακούει μόνο αυτή τη συσκευή.",
   "pairing.noDevices": "Δεν έχει γίνει σύζευξη άλλων συσκευών.",
   "pairing.deviceLabel": "{{browser}} σε {{platform}}",
@@ -18055,17 +18053,23 @@ const el: LocaleDictionary = {
   "pairing.qrLabel": "Κωδικός QR σύζευξης",
   "pairing.failed": "Κάτι πήγε στραβά.",
   "pairing.enterTitle": "Σύζευξη αυτής της συσκευής",
-  "pairing.enterDescription": "Πληκτρολογήστε τον κωδικό που εμφανίζεται στη συσκευή όπου εκτελείται το Scryer, στις Ρυθμίσεις, Ασφάλεια.",
+  "pairing.enterDescription":
+    "Πληκτρολογήστε τον κωδικό που εμφανίζεται στη συσκευή όπου εκτελείται το Scryer, στις Ρυθμίσεις, Ασφάλεια.",
   "pairing.codeLabel": "Κωδικός σύζευξης",
   "pairing.pair": "Σύζευξη",
   "pairing.pairing": "Σύζευξη…",
-  "error.reason.DEVICE_PAIRING_NOT_OFFERED": "Δεν προσφέρεται κωδικός σύζευξης.",
-  "error.reason.DEVICE_PAIRING_CODE_WRONG": "Αυτός δεν είναι ο κωδικός στην οθόνη.",
+  "error.reason.DEVICE_PAIRING_NOT_OFFERED":
+    "Δεν προσφέρεται κωδικός σύζευξης.",
+  "error.reason.DEVICE_PAIRING_CODE_WRONG":
+    "Αυτός δεν είναι ο κωδικός στην οθόνη.",
   "error.reason.DEVICE_PAIRING_PAUSED": "Πάρα πολλοί λανθασμένοι κωδικοί.",
-  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "Έχει γίνει σύζευξη πάρα πολλών συσκευών.",
+  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT":
+    "Έχει γίνει σύζευξη πάρα πολλών συσκευών.",
   "error.reason.DEVICE_PAIRING_REMOVED": "Αυτή η συσκευή αφαιρέθηκε.",
-  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY": "Μόνο η συσκευή όπου εκτελείται το Scryer μπορεί να προσθέτει ή να αφαιρεί συσκευές.",
-  "error.reason.DEVICE_PAIRING_SESSION_FIXED": "Μια συζευγμένη συσκευή δεν μπορεί να ξεκινήσει άλλη συνεδρία.",
+  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY":
+    "Μόνο η συσκευή όπου εκτελείται το Scryer μπορεί να προσθέτει ή να αφαιρεί συσκευές.",
+  "error.reason.DEVICE_PAIRING_SESSION_FIXED":
+    "Μια συζευγμένη συσκευή δεν μπορεί να ξεκινήσει άλλη συνεδρία.",
   "tvSetup.keyOk": "OK",
   "tvSetup.keyBack": "ΠΙΣΩ",
   "tvSetup.hintChoose": "Επιλογή",
@@ -18087,14 +18091,19 @@ const el: LocaleDictionary = {
   "tvSetup.phoneTitle": "Ολοκληρώστε σε τηλέφωνο ή φορητό υπολογιστή",
   "tvSetup.phoneStep1": "Συνδεθείτε στο ίδιο δίκτυο με αυτή την τηλεόραση",
   "tvSetup.phoneStep2": "Σαρώστε τον κωδικό",
-  "tvSetup.phoneStep2Note": "Ή ανοίξτε τη διεύθυνση σε πρόγραμμα περιήγησης και πληκτρολογήστε τον κωδικό.",
+  "tvSetup.phoneStep2Note":
+    "Ή ανοίξτε τη διεύθυνση σε πρόγραμμα περιήγησης και πληκτρολογήστε τον κωδικό.",
   "tvSetup.phoneStep3": "Συνεχίστε εκεί",
-  "tvSetup.phoneStep3Note": "Το τηλέφωνο παραμένει συνδεδεμένο. Αφαιρέστε το όποτε θέλετε από τις Ρυθμίσεις.",
+  "tvSetup.phoneStep3Note":
+    "Το τηλέφωνο παραμένει συνδεδεμένο. Αφαιρέστε το όποτε θέλετε από τις Ρυθμίσεις.",
   "tvSetup.phoneHere": "Ρύθμιση εδώ τελικά",
-  "tvSetup.pairOrOpen": "ή ανοίξτε αυτή τη διεύθυνση και πληκτρολογήστε τον κωδικό",
-  "tvSetup.pairNetworkOff": "Προς το παρόν το Scryer απαντά μόνο σε αυτή την τηλεόραση. Ένα τηλέφωνο ή φορητός μπορεί να συνδεθεί όταν απαντά και στο οικιακό σας δίκτυο.",
+  "tvSetup.pairOrOpen":
+    "ή ανοίξτε αυτή τη διεύθυνση και πληκτρολογήστε τον κωδικό",
+  "tvSetup.pairNetworkOff":
+    "Προς το παρόν το Scryer απαντά μόνο σε αυτή την τηλεόραση. Ένα τηλέφωνο ή φορητός μπορεί να συνδεθεί όταν απαντά και στο οικιακό σας δίκτυο.",
   "tvSetup.pairAllow": "Να επιτρέπονται άλλες συσκευές",
-  "tvSetup.pairAllowNote": "Το Scryer επανεκκινείται, κάτι που διαρκεί λίγα δευτερόλεπτα. Μια συσκευή εξακολουθεί να χρειάζεται τον κωδικό αυτής της οθόνης για να μπει.",
+  "tvSetup.pairAllowNote":
+    "Το Scryer επανεκκινείται, κάτι που διαρκεί λίγα δευτερόλεπτα. Μια συσκευή εξακολουθεί να χρειάζεται τον κωδικό αυτής της οθόνης για να μπει.",
   "tvSetup.collectTitle": "Τι συλλέγετε;",
   "tvSetup.storageTitle": "Πού να βρίσκεται η βιβλιοθήκη σας;",
   "tvSetup.storageOwn": "Ο φάκελος του ίδιου του Scryer",
@@ -18105,16 +18114,20 @@ const el: LocaleDictionary = {
   "tvSetup.storageNone": "Δεν βρέθηκε χώρος αποθήκευσης.",
   "tvSetup.storagePlanTitle": "Νέα βιβλιοθήκη σε: {{name}}",
   "tvSetup.storageFits": "Ταινίες που χωρούν σε 1080p: περίπου {{count}}",
-  "tvSetup.storageShared": "Ένας διακομιστής πολυμέσων σε αυτή την τηλεόραση διαβάζει αμέσως τα νέα αρχεία.",
-  "tvSetup.storageOwnPrivate": "Άλλες εφαρμογές δεν μπορούν να διαβάσουν αυτόν τον φάκελο.",
+  "tvSetup.storageShared":
+    "Ένας διακομιστής πολυμέσων σε αυτή την τηλεόραση διαβάζει αμέσως τα νέα αρχεία.",
+  "tvSetup.storageOwnPrivate":
+    "Άλλες εφαρμογές δεν μπορούν να διαβάσουν αυτόν τον φάκελο.",
   "tvSetup.storageUse": "Χρήση αυτού του δίσκου",
   "tvSetup.chooseFolders": "Επιλογή φακέλων",
   "tvSetup.foldersTitle": "Επιλέξτε τους φακέλους",
-  "tvSetup.foldersBody": "Για βιβλιοθήκη που έχετε ήδη. Το Scryer διαβάζει ό,τι υπάρχει και τοποθετεί τα νέα δίπλα.",
+  "tvSetup.foldersBody":
+    "Για βιβλιοθήκη που έχετε ήδη. Το Scryer διαβάζει ό,τι υπάρχει και τοποθετεί τα νέα δίπλα.",
   "tvSetup.foldersChoose": "Επιλέξτε φάκελο",
   "tvSetup.foldersChoosing": "Γίνεται επιλογή",
   "tvSetup.foldersChosen": "Επιλέχθηκε",
-  "tvSetup.foldersLeft": "Επιλέξτε έναν φάκελο για το καθένα για να συνεχίσετε.",
+  "tvSetup.foldersLeft":
+    "Επιλέξτε έναν φάκελο για το καθένα για να συνεχίσετε.",
   "tvSetup.foldersFor": "Φάκελος για: {{name}}",
   "tvSetup.foldersUp": "Έναν φάκελο πάνω",
   "tvSetup.foldersUse": "Χρήση: {{name}}",
@@ -18122,35 +18135,45 @@ const el: LocaleDictionary = {
   "tvSetup.foldersTooMany": "Εμφανίζονται οι πρώτοι {{count}} φάκελοι.",
   "tvSetup.foldersAllChosen": "Όλοι οι φάκελοι έχουν επιλεγεί.",
   "tvSetup.qualityTitle": "Πόσο καλή να είναι η εικόνα;",
-  "tvSetup.qualityBody": "Η εικόνα που επιδιώκει το Scryer. Παίρνει την καλύτερη κυκλοφορία έως αυτό το επίπεδο και την αναβαθμίζει όταν εμφανιστεί καλύτερη.",
+  "tvSetup.qualityBody":
+    "Η εικόνα που επιδιώκει το Scryer. Παίρνει την καλύτερη κυκλοφορία έως αυτό το επίπεδο και την αναβαθμίζει όταν εμφανιστεί καλύτερη.",
   "tvSetup.qualityFilmSize": "Μια ταινία πιάνει περίπου",
   "tvSetup.qualityFits": "Ταινίες που χωρούν, περίπου",
-  "tvSetup.qualityCounted": "Υπολογίστηκε με βάση τα {{available}} ελεύθερα σε: {{name}}. Οι Ταινίες, οι Σειρές και το Anime μπορούν να διαφέρουν αργότερα, στις Ρυθμίσεις.",
-  "tvSetup.qualityLater": "Οι Ταινίες, οι Σειρές και το Anime μπορούν να διαφέρουν αργότερα, στις Ρυθμίσεις.",
+  "tvSetup.qualityCounted":
+    "Υπολογίστηκε με βάση τα {{available}} ελεύθερα σε: {{name}}. Οι Ταινίες, οι Σειρές και το Anime μπορούν να διαφέρουν αργότερα, στις Ρυθμίσεις.",
+  "tvSetup.qualityLater":
+    "Οι Ταινίες, οι Σειρές και το Anime μπορούν να διαφέρουν αργότερα, στις Ρυθμίσεις.",
   "tvSetup.scryerDoes": "Βρίσκει και τακτοποιεί",
   "tvSetup.weaverDoes": "Κατεβάζει",
   "tvSetup.weaverLooking": "Αναζήτηση του Weaver σε αυτή την τηλεόραση…",
   "tvSetup.weaverHere": "Το Weaver είναι σε αυτή την τηλεόραση",
-  "tvSetup.weaverHereBody": "Το Scryer ζητά πρόσβαση από το Weaver. Λέτε ναι μία φορά, στην οθόνη του Weaver, και δεν χρειάζεται να πληκτρολογήσετε τίποτα.",
+  "tvSetup.weaverHereBody":
+    "Το Scryer ζητά πρόσβαση από το Weaver. Λέτε ναι μία φορά, στην οθόνη του Weaver, και δεν χρειάζεται να πληκτρολογήσετε τίποτα.",
   "tvSetup.weaverConnect": "Σύνδεση του Weaver",
   "tvSetup.weaverConnected": "Το Weaver είναι συνδεδεμένο",
   "tvSetup.weaverMay": "Το Scryer μπορεί",
   "tvSetup.weaverRuns": "Το Weaver εκτελείται",
   "tvSetup.weaverOnThisTv": "Σε αυτή την τηλεόραση",
   "tvSetup.otherDownloader": "Χρήση άλλου προγράμματος λήψης",
-  "tvSetup.otherDownloaderNote": "SABnzbd, NZBGet, qBittorrent και άλλα στο δίκτυό σας",
+  "tvSetup.otherDownloaderNote":
+    "SABnzbd, NZBGet, qBittorrent και άλλα στο δίκτυό σας",
   "tvSetup.downloaderTitle": "Τι να κατεβάζει για το Scryer;",
-  "tvSetup.weaverNotInstalled": "Το Weaver δεν υπάρχει ακόμη σε αυτή την τηλεόραση.",
-  "tvSetup.weaverNotStarted": "Το Weaver υπάρχει σε αυτή την τηλεόραση αλλά δεν εκτελείται.",
+  "tvSetup.weaverNotInstalled":
+    "Το Weaver δεν υπάρχει ακόμη σε αυτή την τηλεόραση.",
+  "tvSetup.weaverNotStarted":
+    "Το Weaver υπάρχει σε αυτή την τηλεόραση αλλά δεν εκτελείται.",
   "tvSetup.weaverNotAnswering": "Το Weaver δεν απαντά.",
-  "tvSetup.weaverNotRecognised": "Το Weaver σε αυτή την τηλεόραση δεν δέχεται αιτήματα από αυτό το αντίγραφο του Scryer.",
+  "tvSetup.weaverNotRecognised":
+    "Το Weaver σε αυτή την τηλεόραση δεν δέχεται αιτήματα από αυτό το αντίγραφο του Scryer.",
   "tvSetup.weaverNoAddress": "Το Weaver δεν είπε πού εκτελείται.",
   "tvSetup.lookAgain": "Έλεγχος ξανά",
   "tvSetup.lookAgainNote": "Το Weaver είναι πλέον εγκατεστημένο και εκτελείται",
-  "tvSetup.skipDownloaderNote": "Το Scryer μπορεί να αναζητά, αλλά δεν κατεβαίνει τίποτα ακόμη",
+  "tvSetup.skipDownloaderNote":
+    "Το Scryer μπορεί να αναζητά, αλλά δεν κατεβαίνει τίποτα ακόμη",
   "tvSetup.weaverWhat": "Usenet και torrent, σε αυτή την τηλεόραση",
   "tvSetup.indexerTitle": "Ένα βήμα χρειάζεται πληκτρολόγιο",
-  "tvSetup.indexerBody": "Ο indexer είναι το μέρος όπου αναζητά το Scryer. Για να προσθέσετε έναν χρειάζονται μια διεύθυνση και ένα μακρύ κλειδί, οπότε κάντε το από τηλέφωνο ή φορητό.",
+  "tvSetup.indexerBody":
+    "Ο indexer είναι το μέρος όπου αναζητά το Scryer. Για να προσθέσετε έναν χρειάζονται μια διεύθυνση και ένα μακρύ κλειδί, οπότε κάντε το από τηλέφωνο ή φορητό.",
   "tvSetup.indexerWaiting": "Αναμονή για indexer",
   "tvSetup.indexerSaved": "Ένας indexer αποθηκεύτηκε",
   "tvSetup.indexerPaired": "Ένα τηλέφωνο ή φορητός έχει συζευχθεί",
@@ -18173,7 +18196,8 @@ const el: LocaleDictionary = {
   "tvApp.searchTitle": "Αναζήτηση",
   "tvApp.searchEpisodes": "Αναζήτηση επεισοδίων που λείπουν",
   "tvApp.searchStarted": "Αναζήτηση για {{title}}",
-  "tvApp.searchSeasonStarted": "Αναζήτηση για τη σεζόν {{number}} του {{title}}",
+  "tvApp.searchSeasonStarted":
+    "Αναζήτηση για τη σεζόν {{number}} του {{title}}",
   "tvApp.searchFailed": "Η αναζήτηση δεν μπόρεσε να ξεκινήσει",
   "tvApp.saveFailed": "Δεν ήταν δυνατή η αποθήκευση",
   "tvApp.loadFailed": "Δεν ήταν δυνατή η φόρτωση",
@@ -18184,13 +18208,15 @@ const el: LocaleDictionary = {
   "tvApp.onDisk": "Στον δίσκο: {{size}}",
   "tvApp.noFile": "Κανένα αρχείο ακόμη",
   "tvApp.noFileWatching": "Το Scryer περιμένει μια κυκλοφορία.",
-  "tvApp.noFileNotWatching": "Αυτός ο τίτλος δεν παρακολουθείται, οπότε το Scryer δεν τον αναζητά.",
+  "tvApp.noFileNotWatching":
+    "Αυτός ο τίτλος δεν παρακολουθείται, οπότε το Scryer δεν τον αναζητά.",
   "tvApp.factHdr": "HDR",
   "tvApp.specials": "Ειδικά επεισόδια",
   "tvApp.episodesHave": "Επεισόδια: {{have}} από {{expected}}",
   "tvApp.activityEmpty": "Δεν γίνεται καμία λήψη",
   "tvApp.timeLeft": "απομένουν {{time}}",
-  "tvApp.searchPrompt": "Βρείτε έναν τίτλο στη βιβλιοθήκη σας ή έναν νέο για προσθήκη",
+  "tvApp.searchPrompt":
+    "Βρείτε έναν τίτλο στη βιβλιοθήκη σας ή έναν νέο για προσθήκη",
   "tvApp.searchNew": "Δεν υπάρχει ακόμη στη βιβλιοθήκη σας",
   "tvApp.addOptions": "Επιλογές",
   "tvApp.addTo": "Προσθήκη σε: {{library}}",
@@ -18201,7 +18227,8 @@ const el: LocaleDictionary = {
   "tvApp.storageEmpty": "Δεν υπάρχουν ακόμη φάκελοι βιβλιοθήκης.",
   "tvApp.seasonEmpty": "Δεν υπάρχουν ακόμη επεισόδια σε αυτή τη σεζόν",
   "tvApp.searchNewFailed": "Δεν ήταν δυνατή η αναζήτηση νέων τίτλων",
-  "tvApp.emptyHomeSearchNote": "Αναζητήστε μια ταινία ή μια σειρά για να την προσθέσετε.",
+  "tvApp.emptyHomeSearchNote":
+    "Αναζητήστε μια ταινία ή μια σειρά για να την προσθέσετε.",
   "label.scrollDownIn": "{{label}}: κύλιση κάτω",
   "title.metadataInactive": "Ανενεργά μεταδεδομένα",
   "title.table.ratingScryer": "Βαθμολογία Scryer",
@@ -19034,10 +19061,12 @@ const el: LocaleDictionary = {
   "optical.suggestions.undone":
     "Αναιρέθηκε: οι προτεινόμενες συνδέσεις αφαιρέθηκαν.",
   "networkShares.title": "Κοινόχρηστοι φάκελοι δικτύου",
-  "networkShares.help": "Το Scryer συνδέεται το ίδιο σε έναν κοινόχρηστο φάκελο σε NAS ή άλλον υπολογιστή.",
+  "networkShares.help":
+    "Το Scryer συνδέεται το ίδιο σε έναν κοινόχρηστο φάκελο σε NAS ή άλλον υπολογιστή.",
   "networkShares.empty": "Δεν υπάρχουν ακόμη κοινόχρηστοι φάκελοι δικτύου.",
   "networkShares.share": "Κοινόχρηστος φάκελος",
-  "networkShares.passwordKeep": "Αφήστε το κενό για να διατηρηθεί ο τρέχων κωδικός",
+  "networkShares.passwordKeep":
+    "Αφήστε το κενό για να διατηρηθεί ο τρέχων κωδικός",
   "networkShares.domain": "Τομέας (προαιρετικό)",
   "networkShares.requireEncryption": "Απαίτηση κρυπτογραφημένης σύνδεσης",
   "networkShares.add": "Προσθήκη κοινόχρηστου φακέλου",
@@ -19045,35 +19074,61 @@ const el: LocaleDictionary = {
   "networkShares.checking": "Έλεγχος…",
   "networkShares.space": "{{available}} ελεύθερα από {{total}}",
   "networkShares.protectionEncrypted": "Κρυπτογραφημένη σύνδεση",
-  "networkShares.protectionSigned": "Υπογεγραμμένη σύνδεση, χωρίς κρυπτογράφηση",
+  "networkShares.protectionSigned":
+    "Υπογεγραμμένη σύνδεση, χωρίς κρυπτογράφηση",
   "networkShares.protectionUnprotected": "Απροστάτευτη σύνδεση",
-  "networkShares.failed": "Το αίτημα για τον κοινόχρηστο φάκελο δικτύου απέτυχε.",
-  "networkShares.noSharesFound": "Ο διακομιστής δεν προσφέρει κοινόχρηστους φακέλους σε αυτόν τον λογαριασμό.",
-  "error.reason.NETWORK_SHARE_HOST_INVALID": "Ο διακομιστής πρέπει να είναι όνομα κεντρικού υπολογιστή ή διεύθυνση IP.",
-  "error.reason.NETWORK_SHARE_NAME_INVALID": "Εισαγάγετε ένα όνομα κοινόχρηστου φακέλου, χωρίς καθέτους.",
-  "error.reason.NETWORK_SHARE_PORT_INVALID": "Η θύρα πρέπει να είναι από 1 έως 65535.",
-  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "Το όνομα χρήστη, ο κωδικός ή ο τομέας είναι πολύ μεγάλα.",
-  "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Αυτός ο κοινόχρηστος φάκελος έχει ήδη προστεθεί.",
-  "error.reason.NETWORK_SHARE_LIMIT": "Δεν μπορούν να προστεθούν άλλοι κοινόχρηστοι φάκελοι δικτύου.",
-  "error.reason.NETWORK_SHARE_NOT_FOUND": "Αυτός ο κοινόχρηστος φάκελος δικτύου δεν υπάρχει πλέον.",
-  "error.reason.NETWORK_SHARE_IN_USE": "Ένας φάκελος βιβλιοθήκης ή ο κάδος ανακύκλωσης βρίσκεται σε αυτόν τον κοινόχρηστο φάκελο.",
-  "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "Το όνομα του διακομιστή δεν βρέθηκε.",
-  "error.reason.NETWORK_SHARE_UNREACHABLE": "Δεν είναι δυνατή η πρόσβαση στον διακομιστή.",
-  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Ο διακομιστής αρνήθηκε τη σύνδεση.",
-  "error.reason.NETWORK_SHARE_TIMED_OUT": "Ο διακομιστής δεν απάντησε εγκαίρως.",
-  "error.reason.NETWORK_SHARE_CONNECTION_LOST": "Η σύνδεση με τον διακομιστή χάθηκε.",
-  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "Ο διακομιστής απέρριψε το όνομα χρήστη ή τον κωδικό.",
-  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Ο διακομιστής συνέδεσε αυτόν τον λογαριασμό ως επισκέπτη.",
-  "error.reason.NETWORK_SHARE_SESSION_REFUSED": "Ο διακομιστής αρνήθηκε να ανοίξει συνεδρία για αυτόν τον λογαριασμό.",
-  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "Ο διακομιστής δεν μπορεί να κρυπτογραφήσει τη σύνδεση.",
-  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED": "Ο διακομιστής απαιτεί κρυπτογράφηση, για την οποία χρειάζονται όνομα χρήστη και κωδικός.",
-  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "Ο διακομιστής δεν έχει κοινόχρηστο φάκελο με αυτό το όνομα.",
-  "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Αυτός ο λογαριασμός δεν επιτρέπεται να ανοίξει τον κοινόχρηστο φάκελο.",
-  "error.reason.NETWORK_SHARE_BAD_ANSWER": "Η απάντηση του διακομιστή δεν ήταν δυνατό να διαβαστεί ή να θεωρηθεί αξιόπιστη.",
-  "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Αυτή η έκδοση του Scryer δεν μπορεί να συνδεθεί σε κοινόχρηστους φακέλους δικτύου.",
+  "networkShares.failed":
+    "Το αίτημα για τον κοινόχρηστο φάκελο δικτύου απέτυχε.",
+  "networkShares.noSharesFound":
+    "Ο διακομιστής δεν προσφέρει κοινόχρηστους φακέλους σε αυτόν τον λογαριασμό.",
+  "error.reason.NETWORK_SHARE_HOST_INVALID":
+    "Ο διακομιστής πρέπει να είναι όνομα κεντρικού υπολογιστή ή διεύθυνση IP.",
+  "error.reason.NETWORK_SHARE_NAME_INVALID":
+    "Εισαγάγετε ένα όνομα κοινόχρηστου φακέλου, χωρίς καθέτους.",
+  "error.reason.NETWORK_SHARE_PORT_INVALID":
+    "Η θύρα πρέπει να είναι από 1 έως 65535.",
+  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID":
+    "Το όνομα χρήστη, ο κωδικός ή ο τομέας είναι πολύ μεγάλα.",
+  "error.reason.NETWORK_SHARE_ALREADY_ADDED":
+    "Αυτός ο κοινόχρηστος φάκελος έχει ήδη προστεθεί.",
+  "error.reason.NETWORK_SHARE_LIMIT":
+    "Δεν μπορούν να προστεθούν άλλοι κοινόχρηστοι φάκελοι δικτύου.",
+  "error.reason.NETWORK_SHARE_NOT_FOUND":
+    "Αυτός ο κοινόχρηστος φάκελος δικτύου δεν υπάρχει πλέον.",
+  "error.reason.NETWORK_SHARE_IN_USE":
+    "Ένας φάκελος βιβλιοθήκης ή ο κάδος ανακύκλωσης βρίσκεται σε αυτόν τον κοινόχρηστο φάκελο.",
+  "error.reason.NETWORK_SHARE_HOST_NOT_FOUND":
+    "Το όνομα του διακομιστή δεν βρέθηκε.",
+  "error.reason.NETWORK_SHARE_UNREACHABLE":
+    "Δεν είναι δυνατή η πρόσβαση στον διακομιστή.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED":
+    "Ο διακομιστής αρνήθηκε τη σύνδεση.",
+  "error.reason.NETWORK_SHARE_TIMED_OUT":
+    "Ο διακομιστής δεν απάντησε εγκαίρως.",
+  "error.reason.NETWORK_SHARE_CONNECTION_LOST":
+    "Η σύνδεση με τον διακομιστή χάθηκε.",
+  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED":
+    "Ο διακομιστής απέρριψε το όνομα χρήστη ή τον κωδικό.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY":
+    "Ο διακομιστής συνέδεσε αυτόν τον λογαριασμό ως επισκέπτη.",
+  "error.reason.NETWORK_SHARE_SESSION_REFUSED":
+    "Ο διακομιστής αρνήθηκε να ανοίξει συνεδρία για αυτόν τον λογαριασμό.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE":
+    "Ο διακομιστής δεν μπορεί να κρυπτογραφήσει τη σύνδεση.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED":
+    "Ο διακομιστής απαιτεί κρυπτογράφηση, για την οποία χρειάζονται όνομα χρήστη και κωδικός.",
+  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND":
+    "Ο διακομιστής δεν έχει κοινόχρηστο φάκελο με αυτό το όνομα.",
+  "error.reason.NETWORK_SHARE_ACCESS_DENIED":
+    "Αυτός ο λογαριασμός δεν επιτρέπεται να ανοίξει τον κοινόχρηστο φάκελο.",
+  "error.reason.NETWORK_SHARE_BAD_ANSWER":
+    "Η απάντηση του διακομιστή δεν ήταν δυνατό να διαβαστεί ή να θεωρηθεί αξιόπιστη.",
+  "error.reason.NETWORK_SHARE_NOT_BUILT_IN":
+    "Αυτή η έκδοση του Scryer δεν μπορεί να συνδεθεί σε κοινόχρηστους φακέλους δικτύου.",
   "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
     "Τα είδωλα δίσκων και τα διαγνωστικά πολυμέσων δεν μπορούν να διαβαστούν από κοινόχρηστο φάκελο δικτύου.",
-  "error.reason.NETWORK_SHARE_FAILED": "Ο κοινόχρηστος φάκελος δεν ήταν δυνατό να χρησιμοποιηθεί.",
+  "error.reason.NETWORK_SHARE_FAILED":
+    "Ο κοινόχρηστος φάκελος δεν ήταν δυνατό να χρησιμοποιηθεί.",
   "networkShares.stepServer": "Διακομιστής",
   "networkShares.stepAccount": "Λογαριασμός",
   "networkShares.chooseServer": "Επιλέξτε διακομιστή",
@@ -19082,7 +19137,8 @@ const el: LocaleDictionary = {
   "networkShares.searchFailed": "Δεν ήταν δυνατή η αναζήτηση στο δίκτυο.",
   "networkShares.noServersFound": "Δεν απάντησε κανένας διακομιστής αρχείων.",
   "networkShares.unnamedServer": "Διακομιστής χωρίς όνομα",
-  "networkShares.foundNote": "Αυτοί οι διακομιστές απάντησαν στο δίκτυό σας. Το Scryer συνδέεται μόνο σε αυτόν που θα επιλέξετε.",
+  "networkShares.foundNote":
+    "Αυτοί οι διακομιστές απάντησαν στο δίκτυό σας. Το Scryer συνδέεται μόνο σε αυτόν που θα επιλέξετε.",
   "networkShares.typeAddress": "Πληκτρολογήστε όνομα ή διεύθυνση διακομιστή",
   "networkShares.connect": "Σύνδεση",
   "networkShares.connecting": "Γίνεται σύνδεση…",

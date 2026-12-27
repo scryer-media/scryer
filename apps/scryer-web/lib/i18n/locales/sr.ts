@@ -16184,9 +16184,25 @@ const sr: LocaleDictionary = {
     "Scryer га је зауставио: није одговорио на вези на време.",
   "transcoding.localWorker.exit.startFailed":
     "Није могао да се покрене. Детаљи су у Scryer дневнику.",
-  "transcoding.managedFfmpeg.title": "Scryer-ов ffmpeg",
-  "transcoding.managedFfmpeg.help":
-    "Scryer може да преузме сопствену верзију ffmpeg-а за транскодирање на овом рачунару. Инсталирају се само потписана Scryer-ова издања ffmpeg-а, и свако се проверава пре употребе.",
+  "transcoding.local.enabledHelp":
+    "Извршава послове транскодирања на овом рачунару. Укључивање инсталира Scryer-ов worker за транскодирање и ffmpeg, а свако издање се проверава пре употребе. Искључивање их уклања.",
+  "transcoding.local.enableTitle": "Транскодирати на овом рачунару?",
+  "transcoding.local.enableDescription":
+    "Scryer мора да инсталира додатни софтвер за транскодирање на овом рачунару: свој worker за транскодирање и ffmpeg.",
+  "transcoding.local.enableConfirm": "Инсталирај и укључи",
+  "transcoding.local.disableTitle":
+    "Зауставити транскодирање на овом рачунару?",
+  "transcoding.local.disableDescription":
+    "Искључивање транскодирања на овом рачунару уклониће инсталирани софтвер.",
+  "transcoding.local.disableConfirm": "Искључи и уклони",
+  "transcoding.local.autoUpdateOffTitle": "Искључити аутоматска ажурирања?",
+  "transcoding.local.autoUpdateOffDescription":
+    "Искључивање ажурирања спречава Scryer да ажурира овај софтвер ради отклањања рањивости.",
+  "transcoding.local.autoUpdateOffConfirm": "Искључи ажурирања",
+  "transcoding.local.autoUpdateHelp":
+    "Инсталира новија издања worker-а за транскодирање и ffmpeg-а када буду објављена. Инсталирана издања остају у употреби док се нова не провере.",
+  "transcoding.local.removing": "Уклањање инсталираног софтвера…",
+  "transcoding.local.installNow": "Инсталирај сада",
   "transcoding.managedFfmpeg.unavailable":
     "За ову платформу не постоји верзија Scryer-овог ffmpeg-а.",
   "transcoding.managedFfmpeg.notInstalled": "Није инсталирано.",
@@ -16196,14 +16212,8 @@ const sr: LocaleDictionary = {
   "transcoding.managedFfmpeg.upToDate": "Ажурно.",
   "transcoding.managedFfmpeg.lastChecked": "Последња провера: {{time}}.",
   "transcoding.managedFfmpeg.check": "Провери ажурирања",
-  "transcoding.managedFfmpeg.install": "Инсталирај ffmpeg {{version}}",
-  "transcoding.managedFfmpeg.update": "Надогради на {{version}}",
   "transcoding.managedFfmpeg.outdated":
     "Scryer-ов ffmpeg {{installed}} је престар да чита дискове, приказује њихове меније или прави прегледе. Остала транскодирања и даље обавља. За рад са дисковима надоградите на {{required}}.",
-  "transcoding.managedFfmpeg.installStarted":
-    "Scryer-ов ffmpeg се инсталира у позадини.",
-  "transcoding.managedFfmpeg.updateStarted":
-    "Scryer-ов ffmpeg се ажурира у позадини.",
   "transcoding.managedFfmpeg.phase.verifying": "Провера издања {{version}}…",
   "transcoding.managedFfmpeg.phase.downloading":
     "Преузимање {{version}}: {{downloaded}} од {{total}}",
@@ -16211,13 +16221,7 @@ const sr: LocaleDictionary = {
   "transcoding.managedFfmpeg.lastFailure":
     "Последњи покушај није успео ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Ажурирај аутоматски",
-  "transcoding.managedFfmpeg.autoUpdateHelp":
-    "Инсталира новија издања Scryer-овог ffmpeg-а када буду објављена. Инсталирана верзија остаје у употреби док се нова не провери.",
   "transcoding.managedFfmpeg.enabled": "Транскодирај на овом рачунару",
-  "transcoding.managedFfmpeg.enabledHelp":
-    "Scryer-ов ffmpeg преузима послове транскодирања на овом рачунару. Подразумевано искључено.",
-  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
-    "Scryer-ов ffmpeg ће преузимати послове транскодирања на овом рачунару када буде инсталиран. Инсталација ово не укључује.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Овај рачунар је мали хост, па транскодира само на удаљеним радницима и SSH хостовима.",
   "transcoding.refusal.managedFfmpegNotInstalled":
@@ -16248,7 +16252,6 @@ const sr: LocaleDictionary = {
     "Ова верзија Scryer-а не може да проверава издања ffmpeg-а, па их не инсталира.",
   "transcoding.managedFfmpeg.binaryMissing":
     "Извршна датотека за ово издање недостаје. Поново га инсталирајте да бисте опет користили Scryer-ов ffmpeg.",
-  "transcoding.managedFfmpeg.reinstall": "Поново инсталирај {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "Овој верзији Scryer-овог ffmpeg-а потребан је glibc {{required}} или новији, а овај рачунар има glibc {{host}}, па ништа није инсталирано.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
@@ -16261,18 +16264,11 @@ const sr: LocaleDictionary = {
     "Scryer-ов ffmpeg {{version}} је преузет, али пријављује старију верзију него што Scryer захтева, па се не користи. И даље се користи {{kept}}.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryer-ов ffmpeg није могао да се инсталира. Детаљи су у дневнику сервера.",
+  "transcoding.refusal.managedFfmpegRemoveFailed":
+    "Scryer-ов ffmpeg није могао да се уклони. Scryer ће ускоро покушати поново.",
   "transcoding.managedWorker.heading": "Worker za transkodovanje",
-  "transcoding.managedWorker.install": "Instaliraj worker {{version}}",
-  "transcoding.managedWorker.installStarted":
-    "Worker za transkodovanje se instalira u pozadini.",
-  "transcoding.managedWorker.updateStarted":
-    "Worker za transkodovanje se ažurira u pozadini.",
-  "transcoding.managedWorker.autoUpdateHelp":
-    "Instaliraj novije verzije workera za transkodovanje kada budu objavljene. Instalirani worker ostaje u upotrebi dok se novi ne proveri.",
   "transcoding.managedWorker.binaryMissing":
     "Worker ove verzije nedostaje. Ponovo ga instalirajte da biste opet transkodovali na ovoj mašini.",
-  "transcoding.managedWorker.waiting":
-    "Poslovi transkodovanja za ovu mašinu čekaju dok worker ne bude instaliran.",
   "transcoding.managedWorker.unavailable":
     "Za ovu platformu se ne pravi worker za transkodovanje.",
   "transcoding.managedWorker.outdated":
@@ -16309,6 +16305,8 @@ const sr: LocaleDictionary = {
     "Ova verzija workera za transkodovanje zahteva glibc {{required}} ili noviji, a ova mašina ima glibc {{host}}, pa ništa nije instalirano.",
   "transcoding.refusal.managedWorkerInstallFailed":
     "Worker za transkodovanje nije mogao da se instalira. Detalji su u dnevniku servera.",
+  "transcoding.refusal.managedWorkerRemoveFailed":
+    "Worker za transkodovanje nije mogao da se ukloni. Scryer će uskoro pokušati ponovo.",
   "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
     "Worker za transkodovanje {{version}} je preuzet, ali se nije pokrenuo, pa nije instaliran.",
   "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
@@ -16397,9 +16395,8 @@ const sr: LocaleDictionary = {
   "transcoding.expert.commandLine": "Командна линија",
   "transcoding.expert.test": "Тестирај",
   "transcoding.expert.testMachine": "Тестирај на",
-  "transcoding.expert.scryerFfmpeg": "Scryer-ов ffmpeg",
   "transcoding.expert.noTestMachine":
-    "Нема машине за тест. Укључите Scryer-ов ffmpeg, додајте SSH хост или повежите радника.",
+    "Нема машине за тест. Укључите транскодирање на овом рачунару, додајте SSH хост или повежите радника.",
   "transcoding.expert.testPassed":
     "Успело на {{machine}}: кадрова: {{frames}}, време: {{seconds}} s",
   "transcoding.expert.testFailed": "Није успело на {{machine}}",
@@ -17502,8 +17499,7 @@ const sr: LocaleDictionary = {
     "Отворите Scryer на његовој јавној URL адреси да бисте се повезали или исправите јавну URL адресу у подешавањима.",
   "error.reason.WEAVER_LINK_FLOW_EXPIRED":
     "Повезивање је истекло или је започето у другом прегледачу.",
-  "error.reason.WEAVER_LINK_BUSY":
-    "Превише повезивања чека одговор.",
+  "error.reason.WEAVER_LINK_BUSY": "Превише повезивања чека одговор.",
   "error.reason.WEAVER_LINK_DENIED": "Приступ је одбијен у Weaver-у.",
   "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
     "Weaver је одбио захтев за повезивање.",
@@ -17513,8 +17509,7 @@ const sr: LocaleDictionary = {
     "Weaver није регистровао Scryer.",
   "error.reason.WEAVER_LINK_ANSWER_INVALID":
     "Weaver је послао одговор који Scryer не може да користи.",
-  "error.reason.WEAVER_LINK_ENDED":
-    "Weaver је прекинуо ову везу.",
+  "error.reason.WEAVER_LINK_ENDED": "Weaver је прекинуо ову везу.",
   "error.reason.WEAVER_LINK_CLIENT_REJECTED":
     "Weaver више не препознаје Scryer.",
   "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
@@ -17647,9 +17642,11 @@ const sr: LocaleDictionary = {
     "Трајање покретања OCR-а мора бити од 1 до 24 сата.",
   "pairing.title": "Други уређаји",
   "pairing.addDevice": "Додај уређај",
-  "pairing.instructions": "Скенирајте кôд или отворите ову адресу и унесите кôд испод.",
+  "pairing.instructions":
+    "Скенирајте кôд или отворите ову адресу и унесите кôд испод.",
   "pairing.newCodeIn": "Нови кôд за {{time}}",
-  "pairing.paused": "Упаривање је паузирано после превише погрешних кодова. Нови кôд ће се појавити за {{time}}.",
+  "pairing.paused":
+    "Упаривање је паузирано после превише погрешних кодова. Нови кôд ће се појавити за {{time}}.",
   "pairing.networkOff": "Scryer слуша само овај уређај.",
   "pairing.noDevices": "Нема других упарених уређаја.",
   "pairing.deviceLabel": "{{browser}} на {{platform}}",
@@ -17658,7 +17655,8 @@ const sr: LocaleDictionary = {
   "pairing.qrLabel": "QR кôд за упаривање",
   "pairing.failed": "Нешто је пошло наопако.",
   "pairing.enterTitle": "Упари овај уређај",
-  "pairing.enterDescription": "Унесите кôд приказан на уређају на ком ради Scryer, у Подешавањима, Безбедност.",
+  "pairing.enterDescription":
+    "Унесите кôд приказан на уређају на ком ради Scryer, у Подешавањима, Безбедност.",
   "pairing.codeLabel": "Кôд за упаривање",
   "pairing.pair": "Упари",
   "pairing.pairing": "Упаривање…",
@@ -17667,8 +17665,10 @@ const sr: LocaleDictionary = {
   "error.reason.DEVICE_PAIRING_PAUSED": "Превише погрешних кодова.",
   "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "Упарено је превише уређаја.",
   "error.reason.DEVICE_PAIRING_REMOVED": "Овај уређај је уклоњен.",
-  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY": "Само уређај на ком ради Scryer може да додаје или уклања уређаје.",
-  "error.reason.DEVICE_PAIRING_SESSION_FIXED": "Упарени уређај не може да започне другу сесију.",
+  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY":
+    "Само уређај на ком ради Scryer може да додаје или уклања уређаје.",
+  "error.reason.DEVICE_PAIRING_SESSION_FIXED":
+    "Упарени уређај не може да започне другу сесију.",
   "tvSetup.keyOk": "OK",
   "tvSetup.keyBack": "НАЗАД",
   "tvSetup.hintChoose": "Изабери",
@@ -17692,12 +17692,15 @@ const sr: LocaleDictionary = {
   "tvSetup.phoneStep2": "Скенирајте кôд",
   "tvSetup.phoneStep2Note": "Или отворите адресу у прегледачу и укуцајте кôд.",
   "tvSetup.phoneStep3": "Наставите тамо",
-  "tvSetup.phoneStep3Note": "Телефон остаје пријављен. Уклоните га било када у Подешавањима.",
+  "tvSetup.phoneStep3Note":
+    "Телефон остаје пријављен. Уклоните га било када у Подешавањима.",
   "tvSetup.phoneHere": "Ипак подеси овде",
   "tvSetup.pairOrOpen": "или отворите ову адресу и укуцајте кôд",
-  "tvSetup.pairNetworkOff": "Scryer за сада одговара само овом телевизору. Телефон или лаптоп може да се придружи када Scryer буде одговарао и на кућној мрежи.",
+  "tvSetup.pairNetworkOff":
+    "Scryer за сада одговара само овом телевизору. Телефон или лаптоп може да се придружи када Scryer буде одговарао и на кућној мрежи.",
   "tvSetup.pairAllow": "Дозволи друге уређаје",
-  "tvSetup.pairAllowNote": "Scryer се поново покреће, што траје неколико секунди. Уређају је и даље потребан кôд са овог екрана да би ушао.",
+  "tvSetup.pairAllowNote":
+    "Scryer се поново покреће, што траје неколико секунди. Уређају је и даље потребан кôд са овог екрана да би ушао.",
   "tvSetup.collectTitle": "Шта сакупљате?",
   "tvSetup.storageTitle": "Где да буде ваша библиотека?",
   "tvSetup.storageOwn": "Сопствена фасцикла Scryer-а",
@@ -17708,16 +17711,20 @@ const sr: LocaleDictionary = {
   "tvSetup.storageNone": "Складиште није пронађено.",
   "tvSetup.storagePlanTitle": "Нова библиотека на: {{name}}",
   "tvSetup.storageFits": "Филмова који стају у 1080p: око {{count}}",
-  "tvSetup.storageShared": "Медијски сервер на овом телевизору може одмах да чита нове датотеке.",
-  "tvSetup.storageOwnPrivate": "Друге апликације не могу да читају ову фасциклу.",
+  "tvSetup.storageShared":
+    "Медијски сервер на овом телевизору може одмах да чита нове датотеке.",
+  "tvSetup.storageOwnPrivate":
+    "Друге апликације не могу да читају ову фасциклу.",
   "tvSetup.storageUse": "Користи овај диск",
   "tvSetup.chooseFolders": "Изабери фасцикле",
   "tvSetup.foldersTitle": "Изаберите фасцикле",
-  "tvSetup.foldersBody": "За библиотеку коју већ имате. Scryer чита оно што је тамо и слаже ново поред.",
+  "tvSetup.foldersBody":
+    "За библиотеку коју већ имате. Scryer чита оно што је тамо и слаже ново поред.",
   "tvSetup.foldersChoose": "Изаберите фасциклу",
   "tvSetup.foldersChoosing": "Бира се",
   "tvSetup.foldersChosen": "Изабрано",
-  "tvSetup.foldersLeft": "Изаберите фасциклу за сваку ставку да бисте наставили.",
+  "tvSetup.foldersLeft":
+    "Изаберите фасциклу за сваку ставку да бисте наставили.",
   "tvSetup.foldersFor": "Фасцикла за: {{name}}",
   "tvSetup.foldersUp": "Једна фасцикла навише",
   "tvSetup.foldersUse": "Користи: {{name}}",
@@ -17725,35 +17732,44 @@ const sr: LocaleDictionary = {
   "tvSetup.foldersTooMany": "Приказане су прве фасцикле: {{count}}.",
   "tvSetup.foldersAllChosen": "Све фасцикле су изабране.",
   "tvSetup.qualityTitle": "Колико добро треба да изгледа?",
-  "tvSetup.qualityBody": "Слика којој Scryer тежи. Узима најбоље издање до овог нивоа и замењује га када се појави боље.",
+  "tvSetup.qualityBody":
+    "Слика којој Scryer тежи. Узима најбоље издање до овог нивоа и замењује га када се појави боље.",
   "tvSetup.qualityFilmSize": "Филм заузима око",
   "tvSetup.qualityFits": "Филмова који стају, око",
-  "tvSetup.qualityCounted": "Рачунато према {{available}} слободног простора на: {{name}}. Филмови, Серије и Аниме касније могу да се разликују, у Подешавањима.",
-  "tvSetup.qualityLater": "Филмови, Серије и Аниме касније могу да се разликују, у Подешавањима.",
+  "tvSetup.qualityCounted":
+    "Рачунато према {{available}} слободног простора на: {{name}}. Филмови, Серије и Аниме касније могу да се разликују, у Подешавањима.",
+  "tvSetup.qualityLater":
+    "Филмови, Серије и Аниме касније могу да се разликују, у Подешавањима.",
   "tvSetup.scryerDoes": "Проналази и слаже",
   "tvSetup.weaverDoes": "Преузима",
   "tvSetup.weaverLooking": "Тражи се Weaver на овом телевизору…",
   "tvSetup.weaverHere": "Weaver је на овом телевизору",
-  "tvSetup.weaverHereBody": "Scryer тражи приступ од Weaver-а. Једном потврдите на екрану Weaver-а и ништа не морате да куцате.",
+  "tvSetup.weaverHereBody":
+    "Scryer тражи приступ од Weaver-а. Једном потврдите на екрану Weaver-а и ништа не морате да куцате.",
   "tvSetup.weaverConnect": "Повежи Weaver",
   "tvSetup.weaverConnected": "Weaver је повезан",
   "tvSetup.weaverMay": "Scryer сме",
   "tvSetup.weaverRuns": "Weaver ради",
   "tvSetup.weaverOnThisTv": "На овом телевизору",
   "tvSetup.otherDownloader": "Користи други преузимач",
-  "tvSetup.otherDownloaderNote": "SABnzbd, NZBGet, qBittorrent и други на вашој мрежи",
+  "tvSetup.otherDownloaderNote":
+    "SABnzbd, NZBGet, qBittorrent и други на вашој мрежи",
   "tvSetup.downloaderTitle": "Шта треба да преузима за Scryer?",
   "tvSetup.weaverNotInstalled": "Weaver још није на овом телевизору.",
-  "tvSetup.weaverNotStarted": "Weaver је на овом телевизору, али није покренут.",
+  "tvSetup.weaverNotStarted":
+    "Weaver је на овом телевизору, али није покренут.",
   "tvSetup.weaverNotAnswering": "Weaver не одговара.",
-  "tvSetup.weaverNotRecognised": "Weaver на овом телевизору не прихвата захтеве од ове копије Scryer-а.",
+  "tvSetup.weaverNotRecognised":
+    "Weaver на овом телевизору не прихвата захтеве од ове копије Scryer-а.",
   "tvSetup.weaverNoAddress": "Weaver није рекао где ради.",
   "tvSetup.lookAgain": "Погледај поново",
   "tvSetup.lookAgainNote": "Weaver је сада инсталиран и покренут",
-  "tvSetup.skipDownloaderNote": "Scryer може да претражује, али се још ништа не преузима",
+  "tvSetup.skipDownloaderNote":
+    "Scryer може да претражује, али се још ништа не преузима",
   "tvSetup.weaverWhat": "Usenet и торенти, на овом телевизору",
   "tvSetup.indexerTitle": "За један корак треба тастатура",
-  "tvSetup.indexerBody": "Индексер је место где Scryer претражује. За додавање су потребни адреса и дугачак кључ, па то урадите са телефона или лаптопа.",
+  "tvSetup.indexerBody":
+    "Индексер је место где Scryer претражује. За додавање су потребни адреса и дугачак кључ, па то урадите са телефона или лаптопа.",
   "tvSetup.indexerWaiting": "Чека се индексер",
   "tvSetup.indexerSaved": "Индексер је сачуван",
   "tvSetup.indexerPaired": "Телефон или лаптоп је упарен",
@@ -17793,7 +17809,8 @@ const sr: LocaleDictionary = {
   "tvApp.episodesHave": "Епизоде: {{have}} од {{expected}}",
   "tvApp.activityEmpty": "Ништа се не преузима",
   "tvApp.timeLeft": "преостало {{time}}",
-  "tvApp.searchPrompt": "Пронађите наслов у својој библиотеци или нови за додавање",
+  "tvApp.searchPrompt":
+    "Пронађите наслов у својој библиотеци или нови за додавање",
   "tvApp.searchNew": "Још није у вашој библиотеци",
   "tvApp.addOptions": "Опције",
   "tvApp.addTo": "Додај у: {{library}}",
@@ -18593,7 +18610,8 @@ const sr: LocaleDictionary = {
     "Предложене епизоде су повезане са насловима који их нису имали.",
   "optical.suggestions.undone": "Опозвано: предложене везе су уклоњене.",
   "networkShares.title": "Мрежна дељења",
-  "networkShares.help": "Scryer се сам повезује са дељењем на NAS-у или другом рачунару.",
+  "networkShares.help":
+    "Scryer се сам повезује са дељењем на NAS-у или другом рачунару.",
   "networkShares.empty": "Још нема мрежних дељења.",
   "networkShares.share": "Дељење",
   "networkShares.passwordKeep": "Оставите празно да задржите тренутну лозинку",
@@ -18608,28 +18626,42 @@ const sr: LocaleDictionary = {
   "networkShares.protectionUnprotected": "Незаштићена веза",
   "networkShares.failed": "Захтев за мрежно дељење није успео.",
   "networkShares.noSharesFound": "Сервер овом налогу не нуди ниједно дељење.",
-  "error.reason.NETWORK_SHARE_HOST_INVALID": "Сервер мора бити назив хоста или IP адреса.",
-  "error.reason.NETWORK_SHARE_NAME_INVALID": "Унесите један назив дељења, без косих црта.",
+  "error.reason.NETWORK_SHARE_HOST_INVALID":
+    "Сервер мора бити назив хоста или IP адреса.",
+  "error.reason.NETWORK_SHARE_NAME_INVALID":
+    "Унесите један назив дељења, без косих црта.",
   "error.reason.NETWORK_SHARE_PORT_INVALID": "Порт мора бити од 1 до 65535.",
-  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "Корисничко име, лозинка или домен су предугачки.",
+  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID":
+    "Корисничко име, лозинка или домен су предугачки.",
   "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Ово дељење је већ додато.",
   "error.reason.NETWORK_SHARE_LIMIT": "Није могуће додати још мрежних дељења.",
   "error.reason.NETWORK_SHARE_NOT_FOUND": "Ово мрежно дељење више не постоји.",
-  "error.reason.NETWORK_SHARE_IN_USE": "Фасцикла библиотеке или корпа за отпатке налази се на овом дељењу.",
+  "error.reason.NETWORK_SHARE_IN_USE":
+    "Фасцикла библиотеке или корпа за отпатке налази се на овом дељењу.",
   "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "Назив сервера није пронађен.",
   "error.reason.NETWORK_SHARE_UNREACHABLE": "Сервер није доступан.",
   "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Сервер је одбио везу.",
   "error.reason.NETWORK_SHARE_TIMED_OUT": "Сервер није одговорио на време.",
-  "error.reason.NETWORK_SHARE_CONNECTION_LOST": "Веза са сервером је прекинута.",
-  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "Сервер је одбио корисничко име или лозинку.",
-  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Сервер је пријавио овај налог као госта.",
-  "error.reason.NETWORK_SHARE_SESSION_REFUSED": "Сервер је одбио да отвори сесију за овај налог.",
-  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "Сервер не може да шифрује везу.",
-  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED": "Сервер захтева шифровање, за које су потребни корисничко име и лозинка.",
-  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "Сервер нема дељење са тим називом.",
-  "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Овај налог не сме да отвори дељење.",
-  "error.reason.NETWORK_SHARE_BAD_ANSWER": "Одговор сервера није могао да се прочита или му се не може веровати.",
-  "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Ово издање Scryer-а не може да се повеже са мрежним дељењима.",
+  "error.reason.NETWORK_SHARE_CONNECTION_LOST":
+    "Веза са сервером је прекинута.",
+  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED":
+    "Сервер је одбио корисничко име или лозинку.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY":
+    "Сервер је пријавио овај налог као госта.",
+  "error.reason.NETWORK_SHARE_SESSION_REFUSED":
+    "Сервер је одбио да отвори сесију за овај налог.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE":
+    "Сервер не може да шифрује везу.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED":
+    "Сервер захтева шифровање, за које су потребни корисничко име и лозинка.",
+  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND":
+    "Сервер нема дељење са тим називом.",
+  "error.reason.NETWORK_SHARE_ACCESS_DENIED":
+    "Овај налог не сме да отвори дељење.",
+  "error.reason.NETWORK_SHARE_BAD_ANSWER":
+    "Одговор сервера није могао да се прочита или му се не може веровати.",
+  "error.reason.NETWORK_SHARE_NOT_BUILT_IN":
+    "Ово издање Scryer-а не може да се повеже са мрежним дељењима.",
   "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
     "Слике дискова и дијагностика медија не могу се читати са мрежног дељеног ресурса.",
   "error.reason.NETWORK_SHARE_FAILED": "Дељење није могло да се користи.",
@@ -18641,7 +18673,8 @@ const sr: LocaleDictionary = {
   "networkShares.searchFailed": "Мрежу није било могуће претражити.",
   "networkShares.noServersFound": "Ниједан сервер датотека није одговорио.",
   "networkShares.unnamedServer": "Сервер без имена",
-  "networkShares.foundNote": "Ови сервери су одговорили у вашој мрежи. Scryer се повезује само са оним који изаберете.",
+  "networkShares.foundNote":
+    "Ови сервери су одговорили у вашој мрежи. Scryer се повезује само са оним који изаберете.",
   "networkShares.typeAddress": "Унесите име или адресу сервера",
   "networkShares.connect": "Повежи се",
   "networkShares.connecting": "Повезивање…",

@@ -16153,9 +16153,24 @@ const da: LocaleDictionary = {
     "Scryer stoppede den: den svarede ikke på sin forbindelse i tide.",
   "transcoding.localWorker.exit.startFailed":
     "Den kunne ikke startes. Scryers log har detaljerne.",
-  "transcoding.managedFfmpeg.title": "Scryers ffmpeg",
-  "transcoding.managedFfmpeg.help":
-    "Scryer kan downloade sin egen ffmpeg-build til at køre transkodninger på denne maskine. Kun Scryers signerede ffmpeg-udgivelser installeres, og hver enkelt verificeres, før den bruges.",
+  "transcoding.local.enabledHelp":
+    "Kører transkodningsjobs på denne maskine. Når det slås til, installeres Scryers transkodningsworker og ffmpeg, og hver udgivelse verificeres, før den bruges. Når det slås fra, fjernes de.",
+  "transcoding.local.enableTitle": "Transkod på denne maskine?",
+  "transcoding.local.enableDescription":
+    "Scryer skal installere yderligere software for at transkode på denne maskine: sin transkodningsworker og ffmpeg.",
+  "transcoding.local.enableConfirm": "Installer og slå til",
+  "transcoding.local.disableTitle": "Stop transkodning på denne maskine?",
+  "transcoding.local.disableDescription":
+    "Når transkodning på denne maskine slås fra, fjernes den installerede software.",
+  "transcoding.local.disableConfirm": "Slå fra og fjern",
+  "transcoding.local.autoUpdateOffTitle": "Slå automatiske opdateringer fra?",
+  "transcoding.local.autoUpdateOffDescription":
+    "Når opdateringer er slået fra, kan Scryer ikke opdatere denne software for at lukke sårbarheder.",
+  "transcoding.local.autoUpdateOffConfirm": "Slå opdateringer fra",
+  "transcoding.local.autoUpdateHelp":
+    "Installer nyere udgivelser af transkodningsworkeren og ffmpeg, når de udgives. De installerede udgivelser forbliver i brug, indtil de nye er verificeret.",
+  "transcoding.local.removing": "Fjerner den installerede software…",
+  "transcoding.local.installNow": "Installer nu",
   "transcoding.managedFfmpeg.unavailable":
     "Der laves ingen build af Scryers ffmpeg til denne platform.",
   "transcoding.managedFfmpeg.notInstalled": "Ikke installeret.",
@@ -16165,14 +16180,8 @@ const da: LocaleDictionary = {
   "transcoding.managedFfmpeg.upToDate": "Opdateret.",
   "transcoding.managedFfmpeg.lastChecked": "Sidst kontrolleret {{time}}.",
   "transcoding.managedFfmpeg.check": "Søg efter opdateringer",
-  "transcoding.managedFfmpeg.install": "Installer ffmpeg {{version}}",
-  "transcoding.managedFfmpeg.update": "Opgrader til {{version}}",
   "transcoding.managedFfmpeg.outdated":
     "Scryers ffmpeg {{installed}} er for gammel til at læse diske, vise deres menuer eller lave forhåndsvisninger. Den kører stadig andre transkodninger. Opgrader til {{required}} for at arbejde med diske.",
-  "transcoding.managedFfmpeg.installStarted":
-    "Installerer Scryers ffmpeg i baggrunden.",
-  "transcoding.managedFfmpeg.updateStarted":
-    "Opdaterer Scryers ffmpeg i baggrunden.",
   "transcoding.managedFfmpeg.phase.verifying":
     "Verificerer udgivelse {{version}}…",
   "transcoding.managedFfmpeg.phase.downloading":
@@ -16181,13 +16190,7 @@ const da: LocaleDictionary = {
   "transcoding.managedFfmpeg.lastFailure":
     "Det seneste forsøg mislykkedes ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Opdater automatisk",
-  "transcoding.managedFfmpeg.autoUpdateHelp":
-    "Installer nyere udgivelser af Scryers ffmpeg, når de udgives. Den installerede build forbliver i brug, indtil den nye er verificeret.",
   "transcoding.managedFfmpeg.enabled": "Transkod på denne maskine",
-  "transcoding.managedFfmpeg.enabledHelp":
-    "Lad Scryers ffmpeg tage transkodningsjobs her. Slået fra som standard.",
-  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
-    "Lad Scryers ffmpeg tage transkodningsjobs her, når den er installeret. Installationen slår ikke dette til.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Denne maskine er en lille vært, så den transkoder kun på eksterne workers og SSH-værter.",
   "transcoding.refusal.managedFfmpegNotInstalled":
@@ -16218,7 +16221,6 @@ const da: LocaleDictionary = {
     "Denne build af Scryer kan ikke verificere ffmpeg-udgivelser, så den installerer ingen.",
   "transcoding.managedFfmpeg.binaryMissing":
     "Den eksekverbare fil til denne udgivelse mangler. Geninstaller den for at bruge Scryers ffmpeg igen.",
-  "transcoding.managedFfmpeg.reinstall": "Geninstaller {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "Denne build af Scryers ffmpeg kræver glibc {{required}} eller nyere, og denne maskine har glibc {{host}}, så intet blev installeret.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
@@ -16231,18 +16233,11 @@ const da: LocaleDictionary = {
     "Scryers ffmpeg {{version}} blev hentet, men angiver en ældre version, end Scryer kræver, så den blev ikke brugt. {{kept}} bruges fortsat.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryers ffmpeg kunne ikke installeres. Serverloggen indeholder detaljerne.",
+  "transcoding.refusal.managedFfmpegRemoveFailed":
+    "Scryers ffmpeg kunne ikke fjernes. Scryer prøver snart igen.",
   "transcoding.managedWorker.heading": "Transkodningsworker",
-  "transcoding.managedWorker.install": "Installér worker {{version}}",
-  "transcoding.managedWorker.installStarted":
-    "Transkodningsworkeren installeres i baggrunden.",
-  "transcoding.managedWorker.updateStarted":
-    "Transkodningsworkeren opdateres i baggrunden.",
-  "transcoding.managedWorker.autoUpdateHelp":
-    "Installér nyere versioner af transkodningsworkeren, når de udgives. Den installerede worker bruges, indtil den nye er verificeret.",
   "transcoding.managedWorker.binaryMissing":
     "Workeren til denne version mangler. Geninstallér den for at transkode på denne maskine igen.",
-  "transcoding.managedWorker.waiting":
-    "Transkodningsjob til denne maskine venter, indtil workeren er installeret.",
   "transcoding.managedWorker.unavailable":
     "Der bygges ingen version af transkodningsworkeren til denne platform.",
   "transcoding.managedWorker.outdated":
@@ -16279,6 +16274,8 @@ const da: LocaleDictionary = {
     "Denne version af transkodningsworkeren kræver glibc {{required}} eller nyere, og denne maskine har glibc {{host}}, så intet blev installeret.",
   "transcoding.refusal.managedWorkerInstallFailed":
     "Transkodningsworkeren kunne ikke installeres. Serverloggen har detaljerne.",
+  "transcoding.refusal.managedWorkerRemoveFailed":
+    "Transkodningsworkeren kunne ikke fjernes. Scryer prøver snart igen.",
   "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
     "Transkodningsworker {{version}} blev hentet, men startede ikke, så den blev ikke installeret.",
   "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
@@ -16367,9 +16364,8 @@ const da: LocaleDictionary = {
   "transcoding.expert.commandLine": "Kommandolinje",
   "transcoding.expert.test": "Test",
   "transcoding.expert.testMachine": "Test på",
-  "transcoding.expert.scryerFfmpeg": "Scryers ffmpeg",
   "transcoding.expert.noTestMachine":
-    "Ingen maskine at teste på. Slå Scryers ffmpeg til, tilføj en SSH-vært eller forbind en worker.",
+    "Ingen maskine at teste på. Slå transkodning på denne maskine til, tilføj en SSH-vært eller forbind en worker.",
   "transcoding.expert.testPassed":
     "Bestået på {{machine}}: {{frames}} billeder på {{seconds}} sekunder",
   "transcoding.expert.testFailed": "Fejlede på {{machine}}",
@@ -17486,8 +17482,7 @@ const da: LocaleDictionary = {
     "Åbn Scryer på dens offentlige URL for at forbinde, eller ret den offentlige URL i indstillingerne.",
   "error.reason.WEAVER_LINK_FLOW_EXPIRED":
     "Forbindelsen udløb eller blev startet i en anden browser.",
-  "error.reason.WEAVER_LINK_BUSY":
-    "For mange forbindelser venter på svar.",
+  "error.reason.WEAVER_LINK_BUSY": "For mange forbindelser venter på svar.",
   "error.reason.WEAVER_LINK_DENIED": "Adgangen blev afvist i Weaver.",
   "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
     "Weaver afviste anmodningen om at forbinde.",
@@ -17497,8 +17492,7 @@ const da: LocaleDictionary = {
     "Weaver ville ikke registrere Scryer.",
   "error.reason.WEAVER_LINK_ANSWER_INVALID":
     "Weaver sendte et svar, som Scryer ikke kan bruge.",
-  "error.reason.WEAVER_LINK_ENDED":
-    "Weaver afsluttede denne forbindelse.",
+  "error.reason.WEAVER_LINK_ENDED": "Weaver afsluttede denne forbindelse.",
   "error.reason.WEAVER_LINK_CLIENT_REJECTED":
     "Weaver kender ikke længere Scryer.",
   "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
@@ -17630,9 +17624,11 @@ const da: LocaleDictionary = {
     "OCR-kørselslængden skal være fra 1 til 24 timer.",
   "pairing.title": "Andre enheder",
   "pairing.addDevice": "Tilføj en enhed",
-  "pairing.instructions": "Scan koden, eller åbn denne adresse og indtast koden nedenfor.",
+  "pairing.instructions":
+    "Scan koden, eller åbn denne adresse og indtast koden nedenfor.",
   "pairing.newCodeIn": "Ny kode om {{time}}",
-  "pairing.paused": "Parring er sat på pause efter for mange forkerte koder. En ny kode vises om {{time}}.",
+  "pairing.paused":
+    "Parring er sat på pause efter for mange forkerte koder. En ny kode vises om {{time}}.",
   "pairing.networkOff": "Scryer lytter kun til denne enhed.",
   "pairing.noDevices": "Ingen andre enheder er parret.",
   "pairing.deviceLabel": "{{browser}} på {{platform}}",
@@ -17641,7 +17637,8 @@ const da: LocaleDictionary = {
   "pairing.qrLabel": "QR-kode til parring",
   "pairing.failed": "Noget gik galt.",
   "pairing.enterTitle": "Par denne enhed",
-  "pairing.enterDescription": "Indtast koden, der vises på den enhed, der kører Scryer, under Indstillinger, Sikkerhed.",
+  "pairing.enterDescription":
+    "Indtast koden, der vises på den enhed, der kører Scryer, under Indstillinger, Sikkerhed.",
   "pairing.codeLabel": "Parringskode",
   "pairing.pair": "Par",
   "pairing.pairing": "Parrer…",
@@ -17650,8 +17647,10 @@ const da: LocaleDictionary = {
   "error.reason.DEVICE_PAIRING_PAUSED": "For mange forkerte koder.",
   "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "For mange enheder er parret.",
   "error.reason.DEVICE_PAIRING_REMOVED": "Denne enhed blev fjernet.",
-  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY": "Kun den enhed, der kører Scryer, kan tilføje eller fjerne enheder.",
-  "error.reason.DEVICE_PAIRING_SESSION_FIXED": "En parret enhed kan ikke starte en ny session.",
+  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY":
+    "Kun den enhed, der kører Scryer, kan tilføje eller fjerne enheder.",
+  "error.reason.DEVICE_PAIRING_SESSION_FIXED":
+    "En parret enhed kan ikke starte en ny session.",
   "tvSetup.keyOk": "OK",
   "tvSetup.keyBack": "TILBAGE",
   "tvSetup.hintChoose": "Vælg",
@@ -17675,12 +17674,15 @@ const da: LocaleDictionary = {
   "tvSetup.phoneStep2": "Scan koden",
   "tvSetup.phoneStep2Note": "Eller åbn adressen i en browser, og skriv koden.",
   "tvSetup.phoneStep3": "Fortsæt der",
-  "tvSetup.phoneStep3Note": "Telefonen forbliver logget ind. Fjern den når som helst i Indstillinger.",
+  "tvSetup.phoneStep3Note":
+    "Telefonen forbliver logget ind. Fjern den når som helst i Indstillinger.",
   "tvSetup.phoneHere": "Sæt op her i stedet",
   "tvSetup.pairOrOpen": "eller åbn denne adresse, og skriv koden",
-  "tvSetup.pairNetworkOff": "Scryer svarer kun dette tv indtil videre. En telefon eller bærbar kan være med, når Scryer også svarer på dit hjemmenetværk.",
+  "tvSetup.pairNetworkOff":
+    "Scryer svarer kun dette tv indtil videre. En telefon eller bærbar kan være med, når Scryer også svarer på dit hjemmenetværk.",
   "tvSetup.pairAllow": "Tillad andre enheder",
-  "tvSetup.pairAllowNote": "Scryer genstarter, hvilket tager et par sekunder. En enhed skal stadig bruge koden på denne skærm for at komme ind.",
+  "tvSetup.pairAllowNote":
+    "Scryer genstarter, hvilket tager et par sekunder. En enhed skal stadig bruge koden på denne skærm for at komme ind.",
   "tvSetup.collectTitle": "Hvad samler du på?",
   "tvSetup.storageTitle": "Hvor skal dit bibliotek ligge?",
   "tvSetup.storageOwn": "Scryers egen mappe",
@@ -17691,12 +17693,14 @@ const da: LocaleDictionary = {
   "tvSetup.storageNone": "Ingen lagerplads fundet.",
   "tvSetup.storagePlanTitle": "Et nyt bibliotek på {{name}}",
   "tvSetup.storageFits": "Film, der er plads til i 1080p: cirka {{count}}",
-  "tvSetup.storageShared": "En medieserver på dette tv kan læse nye filer med det samme.",
+  "tvSetup.storageShared":
+    "En medieserver på dette tv kan læse nye filer med det samme.",
   "tvSetup.storageOwnPrivate": "Andre apps kan ikke læse denne mappe.",
   "tvSetup.storageUse": "Brug dette drev",
   "tvSetup.chooseFolders": "Vælg mapper",
   "tvSetup.foldersTitle": "Vælg mapperne",
-  "tvSetup.foldersBody": "Til et bibliotek, du allerede har. Scryer læser det, der er, og arkiverer nyt ved siden af.",
+  "tvSetup.foldersBody":
+    "Til et bibliotek, du allerede har. Scryer læser det, der er, og arkiverer nyt ved siden af.",
   "tvSetup.foldersChoose": "Vælg en mappe",
   "tvSetup.foldersChoosing": "Vælger",
   "tvSetup.foldersChosen": "Valgt",
@@ -17708,35 +17712,42 @@ const da: LocaleDictionary = {
   "tvSetup.foldersTooMany": "Viser de første {{count}} mapper.",
   "tvSetup.foldersAllChosen": "Alle mapper er valgt.",
   "tvSetup.qualityTitle": "Hvor godt skal det se ud?",
-  "tvSetup.qualityBody": "Det billede, Scryer går efter. Den tager den bedste udgivelse op til dette niveau og opgraderer, når en bedre dukker op.",
+  "tvSetup.qualityBody":
+    "Det billede, Scryer går efter. Den tager den bedste udgivelse op til dette niveau og opgraderer, når en bedre dukker op.",
   "tvSetup.qualityFilmSize": "En film fylder cirka",
   "tvSetup.qualityFits": "Film, der er plads til, cirka",
-  "tvSetup.qualityCounted": "Regnet ud fra de {{available}}, der er ledige på {{name}}. Film, Serier og Anime kan være forskellige senere, i Indstillinger.",
-  "tvSetup.qualityLater": "Film, Serier og Anime kan være forskellige senere, i Indstillinger.",
+  "tvSetup.qualityCounted":
+    "Regnet ud fra de {{available}}, der er ledige på {{name}}. Film, Serier og Anime kan være forskellige senere, i Indstillinger.",
+  "tvSetup.qualityLater":
+    "Film, Serier og Anime kan være forskellige senere, i Indstillinger.",
   "tvSetup.scryerDoes": "Finder og arkiverer",
   "tvSetup.weaverDoes": "Henter",
   "tvSetup.weaverLooking": "Leder efter Weaver på dette tv…",
   "tvSetup.weaverHere": "Weaver er på dette tv",
-  "tvSetup.weaverHereBody": "Scryer beder Weaver om adgang. Du siger ja én gang, på Weavers egen skærm, og der er intet at skrive.",
+  "tvSetup.weaverHereBody":
+    "Scryer beder Weaver om adgang. Du siger ja én gang, på Weavers egen skærm, og der er intet at skrive.",
   "tvSetup.weaverConnect": "Forbind Weaver",
   "tvSetup.weaverConnected": "Weaver er forbundet",
   "tvSetup.weaverMay": "Scryer må",
   "tvSetup.weaverRuns": "Weaver kører",
   "tvSetup.weaverOnThisTv": "På dette tv",
   "tvSetup.otherDownloader": "Brug en anden downloader",
-  "tvSetup.otherDownloaderNote": "SABnzbd, NZBGet, qBittorrent og andre på dit netværk",
+  "tvSetup.otherDownloaderNote":
+    "SABnzbd, NZBGet, qBittorrent og andre på dit netværk",
   "tvSetup.downloaderTitle": "Hvad skal hente for Scryer?",
   "tvSetup.weaverNotInstalled": "Weaver er ikke på dette tv endnu.",
   "tvSetup.weaverNotStarted": "Weaver er på dette tv, men kører ikke.",
   "tvSetup.weaverNotAnswering": "Weaver svarer ikke.",
-  "tvSetup.weaverNotRecognised": "Weaver på dette tv accepterer ikke anmodninger fra denne kopi af Scryer.",
+  "tvSetup.weaverNotRecognised":
+    "Weaver på dette tv accepterer ikke anmodninger fra denne kopi af Scryer.",
   "tvSetup.weaverNoAddress": "Weaver oplyste ikke, hvor den kører.",
   "tvSetup.lookAgain": "Se igen",
   "tvSetup.lookAgainNote": "Weaver er installeret og kører nu",
   "tvSetup.skipDownloaderNote": "Scryer kan søge, men intet hentes endnu",
   "tvSetup.weaverWhat": "Usenet og torrents, på dette tv",
   "tvSetup.indexerTitle": "Ét trin kræver et tastatur",
-  "tvSetup.indexerBody": "En indekser er der, hvor Scryer søger. At tilføje en kræver en adresse og en lang nøgle, så gør det fra en telefon eller bærbar.",
+  "tvSetup.indexerBody":
+    "En indekser er der, hvor Scryer søger. At tilføje en kræver en adresse og en lang nøgle, så gør det fra en telefon eller bærbar.",
   "tvSetup.indexerWaiting": "Venter på en indekser",
   "tvSetup.indexerSaved": "En indekser er gemt",
   "tvSetup.indexerPaired": "En telefon eller bærbar er parret",
@@ -17770,7 +17781,8 @@ const da: LocaleDictionary = {
   "tvApp.onDisk": "På disken: {{size}}",
   "tvApp.noFile": "Ingen fil endnu",
   "tvApp.noFileWatching": "Scryer holder øje med en udgivelse.",
-  "tvApp.noFileNotWatching": "Denne titel er ikke overvåget, så Scryer leder ikke efter den.",
+  "tvApp.noFileNotWatching":
+    "Denne titel er ikke overvåget, så Scryer leder ikke efter den.",
   "tvApp.factHdr": "HDR",
   "tvApp.specials": "Specialafsnit",
   "tvApp.episodesHave": "Afsnit: {{have}} af {{expected}}",
@@ -17787,7 +17799,8 @@ const da: LocaleDictionary = {
   "tvApp.storageEmpty": "Ingen biblioteksmapper endnu.",
   "tvApp.seasonEmpty": "Ingen afsnit i denne sæson endnu",
   "tvApp.searchNewFailed": "Der kunne ikke søges efter nye titler",
-  "tvApp.emptyHomeSearchNote": "Søg efter en film eller en serie for at tilføje den.",
+  "tvApp.emptyHomeSearchNote":
+    "Søg efter en film eller en serie for at tilføje den.",
   "label.scrollDownIn": "{{label}}: rul ned",
   "title.metadataInactive": "Metadata inaktive",
   "title.table.ratingScryer": "Scryer-vurdering",
@@ -18584,10 +18597,12 @@ const da: LocaleDictionary = {
   "optical.suggestions.undone":
     "Fortrudt: de foreslåede tilknytninger er fjernet.",
   "networkShares.title": "Netværksshares",
-  "networkShares.help": "Scryer opretter selv forbindelse til et share på en NAS eller en anden computer.",
+  "networkShares.help":
+    "Scryer opretter selv forbindelse til et share på en NAS eller en anden computer.",
   "networkShares.empty": "Ingen netværksshares endnu.",
   "networkShares.share": "Share",
-  "networkShares.passwordKeep": "Lad feltet stå tomt for at beholde den nuværende adgangskode",
+  "networkShares.passwordKeep":
+    "Lad feltet stå tomt for at beholde den nuværende adgangskode",
   "networkShares.domain": "Domæne (valgfrit)",
   "networkShares.requireEncryption": "Kræv krypteret forbindelse",
   "networkShares.add": "Tilføj share",
@@ -18598,29 +18613,50 @@ const da: LocaleDictionary = {
   "networkShares.protectionSigned": "Signeret forbindelse, ikke krypteret",
   "networkShares.protectionUnprotected": "Ubeskyttet forbindelse",
   "networkShares.failed": "Anmodningen om netværksshare mislykkedes.",
-  "networkShares.noSharesFound": "Serveren tilbyder ingen shares til denne konto.",
-  "error.reason.NETWORK_SHARE_HOST_INVALID": "Serveren skal være et værtsnavn eller en IP-adresse.",
-  "error.reason.NETWORK_SHARE_NAME_INVALID": "Angiv ét sharenavn uden skråstreger.",
-  "error.reason.NETWORK_SHARE_PORT_INVALID": "Porten skal være fra 1 til 65535.",
-  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "Brugernavnet, adgangskoden eller domænet er for langt.",
-  "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Dette share er allerede tilføjet.",
-  "error.reason.NETWORK_SHARE_LIMIT": "Der kan ikke tilføjes flere netværksshares.",
-  "error.reason.NETWORK_SHARE_NOT_FOUND": "Dette netværksshare findes ikke længere.",
-  "error.reason.NETWORK_SHARE_IN_USE": "En biblioteksmappe eller papirkurven ligger på dette share.",
-  "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "Serverens navn blev ikke fundet.",
+  "networkShares.noSharesFound":
+    "Serveren tilbyder ingen shares til denne konto.",
+  "error.reason.NETWORK_SHARE_HOST_INVALID":
+    "Serveren skal være et værtsnavn eller en IP-adresse.",
+  "error.reason.NETWORK_SHARE_NAME_INVALID":
+    "Angiv ét sharenavn uden skråstreger.",
+  "error.reason.NETWORK_SHARE_PORT_INVALID":
+    "Porten skal være fra 1 til 65535.",
+  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID":
+    "Brugernavnet, adgangskoden eller domænet er for langt.",
+  "error.reason.NETWORK_SHARE_ALREADY_ADDED":
+    "Dette share er allerede tilføjet.",
+  "error.reason.NETWORK_SHARE_LIMIT":
+    "Der kan ikke tilføjes flere netværksshares.",
+  "error.reason.NETWORK_SHARE_NOT_FOUND":
+    "Dette netværksshare findes ikke længere.",
+  "error.reason.NETWORK_SHARE_IN_USE":
+    "En biblioteksmappe eller papirkurven ligger på dette share.",
+  "error.reason.NETWORK_SHARE_HOST_NOT_FOUND":
+    "Serverens navn blev ikke fundet.",
   "error.reason.NETWORK_SHARE_UNREACHABLE": "Serveren kan ikke nås.",
-  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Serveren afviste forbindelsen.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED":
+    "Serveren afviste forbindelsen.",
   "error.reason.NETWORK_SHARE_TIMED_OUT": "Serveren svarede ikke i tide.",
-  "error.reason.NETWORK_SHARE_CONNECTION_LOST": "Forbindelsen til serveren blev afbrudt.",
-  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "Serveren afviste brugernavnet eller adgangskoden.",
-  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Serveren loggede denne konto ind som gæst.",
-  "error.reason.NETWORK_SHARE_SESSION_REFUSED": "Serveren afviste at åbne en session for denne konto.",
-  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "Serveren kan ikke kryptere forbindelsen.",
-  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED": "Serveren kræver kryptering, og det kræver et brugernavn og en adgangskode.",
-  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "Serveren har ikke noget share med det navn.",
-  "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Denne konto må ikke åbne sharet.",
-  "error.reason.NETWORK_SHARE_BAD_ANSWER": "Serverens svar kunne ikke læses eller stoles på.",
-  "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Denne udgave af Scryer kan ikke oprette forbindelse til netværksshares.",
+  "error.reason.NETWORK_SHARE_CONNECTION_LOST":
+    "Forbindelsen til serveren blev afbrudt.",
+  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED":
+    "Serveren afviste brugernavnet eller adgangskoden.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY":
+    "Serveren loggede denne konto ind som gæst.",
+  "error.reason.NETWORK_SHARE_SESSION_REFUSED":
+    "Serveren afviste at åbne en session for denne konto.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE":
+    "Serveren kan ikke kryptere forbindelsen.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED":
+    "Serveren kræver kryptering, og det kræver et brugernavn og en adgangskode.",
+  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND":
+    "Serveren har ikke noget share med det navn.",
+  "error.reason.NETWORK_SHARE_ACCESS_DENIED":
+    "Denne konto må ikke åbne sharet.",
+  "error.reason.NETWORK_SHARE_BAD_ANSWER":
+    "Serverens svar kunne ikke læses eller stoles på.",
+  "error.reason.NETWORK_SHARE_NOT_BUILT_IN":
+    "Denne udgave af Scryer kan ikke oprette forbindelse til netværksshares.",
   "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
     "Diskbilleder og mediediagnostik kan ikke læses fra et netværksshare.",
   "error.reason.NETWORK_SHARE_FAILED": "Sharet kunne ikke bruges.",
@@ -18632,7 +18668,8 @@ const da: LocaleDictionary = {
   "networkShares.searchFailed": "Netværket kunne ikke gennemsøges.",
   "networkShares.noServersFound": "Ingen filservere svarede.",
   "networkShares.unnamedServer": "Server uden navn",
-  "networkShares.foundNote": "Disse servere svarede på dit netværk. Scryer opretter kun forbindelse til den, du vælger.",
+  "networkShares.foundNote":
+    "Disse servere svarede på dit netværk. Scryer opretter kun forbindelse til den, du vælger.",
   "networkShares.typeAddress": "Skriv et servernavn eller en adresse",
   "networkShares.connect": "Opret forbindelse",
   "networkShares.connecting": "Opretter forbindelse…",

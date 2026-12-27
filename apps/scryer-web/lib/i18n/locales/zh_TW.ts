@@ -923,8 +923,7 @@ const zh_TW: LocaleDictionary = {
   "importHistory.skipReason.ARCHIVE_EXTRACTION_BLOCKED":
     "解壓縮已封鎖，需重試才能繼續",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT": "作品資料夾需要處理",
-  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
-    "已完成的下載不在其位置。",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING": "已完成的下載不在其位置。",
   "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
     "對已完成下載的存取遭拒。",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
@@ -933,8 +932,7 @@ const zh_TW: LocaleDictionary = {
     "無法連線到已完成下載所在的伺服器。",
   "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
     "已完成下載所在的伺服器拒絕了連線。",
-  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
-    "讀取已完成的下載逾時。",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT": "讀取已完成的下載逾時。",
   "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
     "讀取已完成的下載時，與伺服器的連線已中斷。",
   "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
@@ -6522,8 +6520,7 @@ const zh_TW: LocaleDictionary = {
     "此帳號在該服務的配額已用完。請等待配額重設或提高上限。",
   "plugins.failure.itemNotFound": "服務上已不再有此項目。",
   "plugins.failure.downloadRejected": "下載用戶端拒絕了此下載。",
-  "plugins.failure.pathNotWritable":
-    "外掛程式無法寫入設定的資料夾。",
+  "plugins.failure.pathNotWritable": "外掛程式無法寫入設定的資料夾。",
   "plugins.failure.unknown": "外掛程式回報了一個問題：{{code}}",
   "status.testingIndexerConnection": "正在測試連線…",
   "status.indexerConnectionTestPassed": "索引器連線測試通過。",
@@ -10840,10 +10837,8 @@ const zh_TW: LocaleDictionary = {
     "網路共用不允許存取此路徑。",
   "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
     "此檔案位於網路共用上，而網路共用不會說明檔案是否還有其他硬連結，因此已保留該檔案。",
-  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
-    "網路共用未連線。",
-  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
-    "網路共用沒有回應。",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED": "網路共用未連線。",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE": "網路共用沒有回應。",
   "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
     "無法讀取網路共用上的此路徑。",
   "error.reason.HTTP_API_EXPLORER_DISABLED": "API 瀏覽器已停用。",
@@ -14578,9 +14573,24 @@ const zh_TW: LocaleDictionary = {
     "Scryer 已將其停止：它未在時限內回應連線。",
   "transcoding.localWorker.exit.startFailed":
     "無法啟動。詳細資訊請見 Scryer 日誌。",
-  "transcoding.managedFfmpeg.title": "Scryer 的 ffmpeg",
-  "transcoding.managedFfmpeg.help":
-    "Scryer 可以下載自己的 ffmpeg 組建，在這台機器上執行轉碼。只會安裝 Scryer 已簽署的 ffmpeg 版本，且每個版本在使用前都會經過驗證。",
+  "transcoding.local.enabledHelp":
+    "在這台機器上執行轉碼工作。開啟後會安裝 Scryer 的轉碼工作程序和 ffmpeg，每個版本在使用前都會經過驗證。關閉後會將它們移除。",
+  "transcoding.local.enableTitle": "在這台機器上轉碼？",
+  "transcoding.local.enableDescription":
+    "要在這台機器上轉碼，Scryer 需要安裝額外的軟體：它的轉碼工作程序和 ffmpeg。",
+  "transcoding.local.enableConfirm": "安裝並開啟",
+  "transcoding.local.disableTitle": "停止在這台機器上轉碼？",
+  "transcoding.local.disableDescription":
+    "關閉這台機器上的轉碼會移除已安裝的軟體。",
+  "transcoding.local.disableConfirm": "關閉並移除",
+  "transcoding.local.autoUpdateOffTitle": "關閉自動更新？",
+  "transcoding.local.autoUpdateOffDescription":
+    "關閉更新後，Scryer 將無法更新此軟體以修補漏洞。",
+  "transcoding.local.autoUpdateOffConfirm": "關閉更新",
+  "transcoding.local.autoUpdateHelp":
+    "轉碼工作程序和 ffmpeg 發布新版本時自動安裝。新版本通過驗證前，會繼續使用已安裝的版本。",
+  "transcoding.local.removing": "正在移除已安裝的軟體…",
+  "transcoding.local.installNow": "立即安裝",
   "transcoding.managedFfmpeg.unavailable": "此平台沒有 Scryer 的 ffmpeg 組建。",
   "transcoding.managedFfmpeg.notInstalled": "未安裝。",
   "transcoding.managedFfmpeg.installed": "已安裝：{{version}}",
@@ -14588,12 +14598,8 @@ const zh_TW: LocaleDictionary = {
   "transcoding.managedFfmpeg.upToDate": "已是最新版本。",
   "transcoding.managedFfmpeg.lastChecked": "上次檢查：{{time}}。",
   "transcoding.managedFfmpeg.check": "檢查更新",
-  "transcoding.managedFfmpeg.install": "安裝 ffmpeg {{version}}",
-  "transcoding.managedFfmpeg.update": "升級至 {{version}}",
   "transcoding.managedFfmpeg.outdated":
     "Scryer 的 ffmpeg {{installed}} 過舊，無法讀取光碟、顯示光碟選單或產生預覽。它仍會執行其他轉碼。如需處理光碟，請升級至 {{required}}。",
-  "transcoding.managedFfmpeg.installStarted": "正在背景安裝 Scryer 的 ffmpeg。",
-  "transcoding.managedFfmpeg.updateStarted": "正在背景更新 Scryer 的 ffmpeg。",
   "transcoding.managedFfmpeg.phase.verifying": "正在驗證版本 {{version}}…",
   "transcoding.managedFfmpeg.phase.downloading":
     "正在下載 {{version}}：{{downloaded}} / {{total}}",
@@ -14601,13 +14607,7 @@ const zh_TW: LocaleDictionary = {
   "transcoding.managedFfmpeg.lastFailure":
     "上次嘗試失敗（{{time}}）：{{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "自動更新",
-  "transcoding.managedFfmpeg.autoUpdateHelp":
-    "Scryer 的 ffmpeg 發布新版本後自動安裝。在新組建通過驗證之前，會繼續使用已安裝的組建。",
   "transcoding.managedFfmpeg.enabled": "在這台機器上轉碼",
-  "transcoding.managedFfmpeg.enabledHelp":
-    "讓 Scryer 的 ffmpeg 在這台機器上承接轉碼工作。預設關閉。",
-  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
-    "安裝後，讓 Scryer 的 ffmpeg 在這台機器上承接轉碼工作。安裝本身不會開啟此項。",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "這台機器是小型主機，因此只在遠端工作節點和 SSH 主機上轉碼。",
   "transcoding.refusal.managedFfmpegNotInstalled":
@@ -14638,7 +14638,6 @@ const zh_TW: LocaleDictionary = {
     "此 Scryer 組建無法驗證 ffmpeg 版本，因此不會安裝任何版本。",
   "transcoding.managedFfmpeg.binaryMissing":
     "此版本的二進位檔遺失。重新安裝後即可再次使用 Scryer 的 ffmpeg。",
-  "transcoding.managedFfmpeg.reinstall": "重新安裝 {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "此 Scryer 的 ffmpeg 建置需要 glibc {{required}} 或更新版本，但這部電腦的 glibc 為 {{host}}，因此未安裝任何項目。",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
@@ -14651,16 +14650,11 @@ const zh_TW: LocaleDictionary = {
     "Scryer 的 ffmpeg {{version}} 已下載，但回報的版本低於 Scryer 所需，因此未啟用。繼續使用 {{kept}}。",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "無法安裝 Scryer 的 ffmpeg。詳細資訊請查看伺服器記錄檔。",
+  "transcoding.refusal.managedFfmpegRemoveFailed":
+    "無法移除 Scryer 的 ffmpeg。Scryer 稍後會重試。",
   "transcoding.managedWorker.heading": "轉碼工作程序",
-  "transcoding.managedWorker.install": "安裝工作程序 {{version}}",
-  "transcoding.managedWorker.installStarted": "正在背景安裝轉碼工作程序。",
-  "transcoding.managedWorker.updateStarted": "正在背景更新轉碼工作程序。",
-  "transcoding.managedWorker.autoUpdateHelp":
-    "轉碼工作程序發布新版本時自動安裝。新版本通過驗證前，繼續使用已安裝的工作程序。",
   "transcoding.managedWorker.binaryMissing":
     "此版本的工作程序已遺失。請重新安裝，以便在這台電腦上再次轉碼。",
-  "transcoding.managedWorker.waiting":
-    "這台電腦的轉碼工作會等待，直到工作程序安裝完成。",
   "transcoding.managedWorker.unavailable": "此平台沒有轉碼工作程序的建置。",
   "transcoding.managedWorker.outdated":
     "工作程序 {{installed}} 比此版本 Scryer 所需的 {{required}} 舊，因此不會啟動。請安裝 {{required}} 以在本機轉碼。",
@@ -14694,6 +14688,8 @@ const zh_TW: LocaleDictionary = {
     "此轉碼工作程序建置需要 glibc {{required}} 或更新版本，而這台電腦為 glibc {{host}}，因此未安裝任何內容。",
   "transcoding.refusal.managedWorkerInstallFailed":
     "無法安裝轉碼工作程序。詳細資訊請查看伺服器記錄。",
+  "transcoding.refusal.managedWorkerRemoveFailed":
+    "無法移除轉碼工作程序。Scryer 稍後會重試。",
   "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
     "已下載轉碼工作程序 {{version}}，但無法執行，因此未安裝。",
   "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
@@ -14774,9 +14770,8 @@ const zh_TW: LocaleDictionary = {
   "transcoding.expert.commandLine": "命令列",
   "transcoding.expert.test": "測試",
   "transcoding.expert.testMachine": "測試機器",
-  "transcoding.expert.scryerFfmpeg": "Scryer 的 ffmpeg",
   "transcoding.expert.noTestMachine":
-    "沒有可供測試的機器。請開啟 Scryer 的 ffmpeg、新增 SSH 主機或連接工作節點。",
+    "沒有可供測試的機器。請開啟在這台機器上轉碼、新增 SSH 主機或連接工作節點。",
   "transcoding.expert.testPassed":
     "在 {{machine}} 上通過：{{seconds}} 秒處理 {{frames}} 個影格",
   "transcoding.expert.testFailed": "在 {{machine}} 上失敗",
@@ -15778,8 +15773,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.OIDC_STEP_UP_NOT_ALLOWED":
     "請改用驗證器應用程式或通行密鑰確認。",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "請在開始登入的瀏覽器中完成登入。",
-  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
-    "此 Weaver 不支援連線。",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE": "此 Weaver 不支援連線。",
   "error.reason.WEAVER_LINK_UNREACHABLE": "無法連上 Weaver。",
   "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
     "只有 Weaver 下載用戶端可以這樣連線。",
@@ -15799,8 +15793,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.WEAVER_LINK_ANSWER_INVALID":
     "Weaver 傳送了 Scryer 無法使用的回應。",
   "error.reason.WEAVER_LINK_ENDED": "Weaver 已結束此連線。",
-  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
-    "Weaver 不再識別 Scryer。",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED": "Weaver 不再識別 Scryer。",
   "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
     "該位址現在指向的 Weaver 與先前連線的不同。",
   "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
@@ -15920,7 +15913,8 @@ const zh_TW: LocaleDictionary = {
   "pairing.addDevice": "新增裝置",
   "pairing.instructions": "掃描 QR 碼，或開啟此位址並輸入下方的代碼。",
   "pairing.newCodeIn": "{{time}} 後更換新代碼",
-  "pairing.paused": "錯誤代碼次數過多，配對已暫停。新代碼將於 {{time}} 後顯示。",
+  "pairing.paused":
+    "錯誤代碼次數過多，配對已暫停。新代碼將於 {{time}} 後顯示。",
   "pairing.networkOff": "Scryer 目前只接受本裝置的連線。",
   "pairing.noDevices": "尚未配對其他裝置。",
   "pairing.deviceLabel": "{{platform}} 上的 {{browser}}",
@@ -15929,7 +15923,8 @@ const zh_TW: LocaleDictionary = {
   "pairing.qrLabel": "配對 QR 碼",
   "pairing.failed": "發生問題。",
   "pairing.enterTitle": "配對此裝置",
-  "pairing.enterDescription": "請輸入執行 Scryer 的裝置上「設定」→「安全性」中顯示的代碼。",
+  "pairing.enterDescription":
+    "請輸入執行 Scryer 的裝置上「設定」→「安全性」中顯示的代碼。",
   "pairing.codeLabel": "配對代碼",
   "pairing.pair": "配對",
   "pairing.pairing": "正在配對…",
@@ -15938,8 +15933,10 @@ const zh_TW: LocaleDictionary = {
   "error.reason.DEVICE_PAIRING_PAUSED": "錯誤代碼次數過多。",
   "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "已配對的裝置過多。",
   "error.reason.DEVICE_PAIRING_REMOVED": "此裝置已被移除。",
-  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY": "只有執行 Scryer 的裝置才能新增或移除裝置。",
-  "error.reason.DEVICE_PAIRING_SESSION_FIXED": "已配對的裝置無法開始其他工作階段。",
+  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY":
+    "只有執行 Scryer 的裝置才能新增或移除裝置。",
+  "error.reason.DEVICE_PAIRING_SESSION_FIXED":
+    "已配對的裝置無法開始其他工作階段。",
   "tvSetup.keyOk": "OK",
   "tvSetup.keyBack": "返回",
   "tvSetup.hintChoose": "選擇",
@@ -15966,9 +15963,11 @@ const zh_TW: LocaleDictionary = {
   "tvSetup.phoneStep3Note": "手機會保持登入。隨時可在設定中移除。",
   "tvSetup.phoneHere": "還是在這裡設定",
   "tvSetup.pairOrOpen": "或開啟這個網址並輸入代碼",
-  "tvSetup.pairNetworkOff": "目前 Scryer 只回應這台電視。讓它也回應家用網路後，手機或筆記型電腦才能加入。",
+  "tvSetup.pairNetworkOff":
+    "目前 Scryer 只回應這台電視。讓它也回應家用網路後，手機或筆記型電腦才能加入。",
   "tvSetup.pairAllow": "允許其他裝置",
-  "tvSetup.pairAllowNote": "Scryer 會重新啟動，需要幾秒鐘。裝置仍須輸入這個畫面上的代碼才能進入。",
+  "tvSetup.pairAllowNote":
+    "Scryer 會重新啟動，需要幾秒鐘。裝置仍須輸入這個畫面上的代碼才能進入。",
   "tvSetup.collectTitle": "你收藏什麼？",
   "tvSetup.storageTitle": "媒體庫要放在哪裡？",
   "tvSetup.storageOwn": "Scryer 自己的資料夾",
@@ -15984,7 +15983,8 @@ const zh_TW: LocaleDictionary = {
   "tvSetup.storageUse": "使用這顆硬碟",
   "tvSetup.chooseFolders": "選擇資料夾",
   "tvSetup.foldersTitle": "選擇資料夾",
-  "tvSetup.foldersBody": "適用於已有的媒體庫。Scryer 會讀取裡面的內容，並把新內容整理在旁邊。",
+  "tvSetup.foldersBody":
+    "適用於已有的媒體庫。Scryer 會讀取裡面的內容，並把新內容整理在旁邊。",
   "tvSetup.foldersChoose": "選擇一個資料夾",
   "tvSetup.foldersChoosing": "選擇中",
   "tvSetup.foldersChosen": "已選擇",
@@ -15996,16 +15996,19 @@ const zh_TW: LocaleDictionary = {
   "tvSetup.foldersTooMany": "只顯示前 {{count}} 個資料夾。",
   "tvSetup.foldersAllChosen": "所有資料夾都已選好。",
   "tvSetup.qualityTitle": "畫質要多好？",
-  "tvSetup.qualityBody": "Scryer 追求的畫質。它會取得不超過此等級的最佳版本，並在出現更好的版本時升級。",
+  "tvSetup.qualityBody":
+    "Scryer 追求的畫質。它會取得不超過此等級的最佳版本，並在出現更好的版本時升級。",
   "tvSetup.qualityFilmSize": "一部電影約佔",
   "tvSetup.qualityFits": "可容納電影（部），約",
-  "tvSetup.qualityCounted": "依 {{name}} 上的 {{available}} 可用空間計算。電影、單集和動漫之後可在設定中分別調整。",
+  "tvSetup.qualityCounted":
+    "依 {{name}} 上的 {{available}} 可用空間計算。電影、單集和動漫之後可在設定中分別調整。",
   "tvSetup.qualityLater": "電影、單集和動漫之後可在設定中分別調整。",
   "tvSetup.scryerDoes": "尋找並整理",
   "tvSetup.weaverDoes": "下載",
   "tvSetup.weaverLooking": "正在這台電視上尋找 Weaver…",
   "tvSetup.weaverHere": "Weaver 就在這台電視上",
-  "tvSetup.weaverHereBody": "Scryer 會向 Weaver 要求存取權。你只要在 Weaver 的畫面上同意一次，不必輸入任何內容。",
+  "tvSetup.weaverHereBody":
+    "Scryer 會向 Weaver 要求存取權。你只要在 Weaver 的畫面上同意一次，不必輸入任何內容。",
   "tvSetup.weaverConnect": "連接 Weaver",
   "tvSetup.weaverConnected": "Weaver 已連接",
   "tvSetup.weaverMay": "Scryer 可以",
@@ -16017,14 +16020,16 @@ const zh_TW: LocaleDictionary = {
   "tvSetup.weaverNotInstalled": "這台電視上還沒有 Weaver。",
   "tvSetup.weaverNotStarted": "Weaver 已在這台電視上，但沒有執行。",
   "tvSetup.weaverNotAnswering": "Weaver 沒有回應。",
-  "tvSetup.weaverNotRecognised": "這台電視上的 Weaver 不接受來自這個 Scryer 的要求。",
+  "tvSetup.weaverNotRecognised":
+    "這台電視上的 Weaver 不接受來自這個 Scryer 的要求。",
   "tvSetup.weaverNoAddress": "Weaver 沒有說明它在哪裡執行。",
   "tvSetup.lookAgain": "再檢查一次",
   "tvSetup.lookAgainNote": "Weaver 現在已安裝並在執行",
   "tvSetup.skipDownloaderNote": "Scryer 可以搜尋，但暫時不會下載任何內容",
   "tvSetup.weaverWhat": "Usenet 和種子，就在這台電視上",
   "tvSetup.indexerTitle": "有一個步驟需要鍵盤",
-  "tvSetup.indexerBody": "索引器是 Scryer 搜尋的地方。新增索引器需要網址和一長串金鑰，請用手機或筆記型電腦完成。",
+  "tvSetup.indexerBody":
+    "索引器是 Scryer 搜尋的地方。新增索引器需要網址和一長串金鑰，請用手機或筆記型電腦完成。",
   "tvSetup.indexerWaiting": "正在等待索引器",
   "tvSetup.indexerSaved": "已儲存一個索引器",
   "tvSetup.indexerPaired": "已配對一支手機或一台筆記型電腦",
@@ -16792,27 +16797,34 @@ const zh_TW: LocaleDictionary = {
   "networkShares.failed": "網路共用要求失敗。",
   "networkShares.noSharesFound": "伺服器未向此帳戶提供任何共用資料夾。",
   "error.reason.NETWORK_SHARE_HOST_INVALID": "伺服器必須是主機名稱或 IP 位址。",
-  "error.reason.NETWORK_SHARE_NAME_INVALID": "請輸入一個共用資料夾名稱，不含斜線。",
+  "error.reason.NETWORK_SHARE_NAME_INVALID":
+    "請輸入一個共用資料夾名稱，不含斜線。",
   "error.reason.NETWORK_SHARE_PORT_INVALID": "連接埠必須介於 1 到 65535 之間。",
   "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "使用者名稱、密碼或網域過長。",
   "error.reason.NETWORK_SHARE_ALREADY_ADDED": "此共用資料夾已新增。",
   "error.reason.NETWORK_SHARE_LIMIT": "無法再新增網路共用。",
   "error.reason.NETWORK_SHARE_NOT_FOUND": "此網路共用已不存在。",
-  "error.reason.NETWORK_SHARE_IN_USE": "媒體庫資料夾或資源回收筒位於此共用資料夾上。",
+  "error.reason.NETWORK_SHARE_IN_USE":
+    "媒體庫資料夾或資源回收筒位於此共用資料夾上。",
   "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "找不到伺服器名稱。",
   "error.reason.NETWORK_SHARE_UNREACHABLE": "無法連線到伺服器。",
   "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "伺服器拒絕了連線。",
   "error.reason.NETWORK_SHARE_TIMED_OUT": "伺服器未及時回應。",
   "error.reason.NETWORK_SHARE_CONNECTION_LOST": "與伺服器的連線已中斷。",
-  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "伺服器拒絕了使用者名稱或密碼。",
+  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED":
+    "伺服器拒絕了使用者名稱或密碼。",
   "error.reason.NETWORK_SHARE_GUEST_ONLY": "伺服器以訪客身分登入了此帳戶。",
-  "error.reason.NETWORK_SHARE_SESSION_REFUSED": "伺服器拒絕為此帳戶開啟工作階段。",
+  "error.reason.NETWORK_SHARE_SESSION_REFUSED":
+    "伺服器拒絕為此帳戶開啟工作階段。",
   "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "伺服器無法加密連線。",
-  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED": "伺服器要求加密，這需要使用者名稱和密碼。",
-  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "伺服器上沒有該名稱的共用資料夾。",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED":
+    "伺服器要求加密，這需要使用者名稱和密碼。",
+  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND":
+    "伺服器上沒有該名稱的共用資料夾。",
   "error.reason.NETWORK_SHARE_ACCESS_DENIED": "此帳戶無權開啟該共用資料夾。",
   "error.reason.NETWORK_SHARE_BAD_ANSWER": "無法讀取或信任伺服器的回應。",
-  "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "此 Scryer 版本無法連線到網路共用。",
+  "error.reason.NETWORK_SHARE_NOT_BUILT_IN":
+    "此 Scryer 版本無法連線到網路共用。",
   "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
     "無法從網路共用讀取光碟映像檔與媒體診斷。",
   "error.reason.NETWORK_SHARE_FAILED": "無法使用該共用資料夾。",
@@ -16824,7 +16836,8 @@ const zh_TW: LocaleDictionary = {
   "networkShares.searchFailed": "無法搜尋網路。",
   "networkShares.noServersFound": "沒有檔案伺服器回應。",
   "networkShares.unnamedServer": "未命名的伺服器",
-  "networkShares.foundNote": "這些伺服器在您的網路中有回應。Scryer 只會連線到您選擇的那一台。",
+  "networkShares.foundNote":
+    "這些伺服器在您的網路中有回應。Scryer 只會連線到您選擇的那一台。",
   "networkShares.typeAddress": "輸入伺服器名稱或位址",
   "networkShares.connect": "連線",
   "networkShares.connecting": "正在連線…",
@@ -16850,7 +16863,8 @@ const zh_TW: LocaleDictionary = {
   "tvApp.openFullAppNote": "適合滑鼠或觸控，不適合遙控器",
   "tvApp.shareAdded": "已新增 {{share}}",
   "tvApp.shareRemoved": "已移除 {{share}}",
-  "tvApp.shareRemoveNote": "移除後，Scryer 會停止使用此共用資料夾並清除其帳號資料。不會刪除任何檔案。",
+  "tvApp.shareRemoveNote":
+    "移除後，Scryer 會停止使用此共用資料夾並清除其帳號資料。不會刪除任何檔案。",
   "tvApp.more": "更多",
   "tvApp.refreshTitle": "重新整理此影片",
   "tvApp.refreshStarted": "正在重新整理 {{title}}",
