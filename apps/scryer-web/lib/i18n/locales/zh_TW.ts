@@ -1800,7 +1800,6 @@ const zh_TW: LocaleDictionary = {
     "正在讀取和匯入的光碟、需要你處理的光碟，以及等待檢查的光碟。",
   "dashboard.discReadingEmpty": "沒有正在讀取或匯入的光碟。",
   "dashboard.discReadingMore": "更多匯入列在「光碟」中。",
-  "dashboard.discReadingWaiting": "等待檢查",
   "dashboard.discReadingStart": "開始匯入",
   "dashboard.discReadingInsert": "請放回光碟",
   "dashboard.lifecycleUpcoming": "即將執行的生命週期動作",
@@ -4938,6 +4937,7 @@ const zh_TW: LocaleDictionary = {
   "queue.importDismissedSuccess":
     "已關閉警告。下載用戶端項目、做種與檔案均未變更。可在「已關閉的警告」中找到它以恢復追蹤。",
   "queue.importTrackingResumed": "已恢復匯入追蹤。一般匯入檢查仍然適用。",
+  "queue.importCancelRequested": "已請求取消匯入。",
   "error.reason.INTEGRATION_IMPORT_TRACKING_STATE_NOT_ELIGIBLE":
     "只能關閉被封鎖的匯入，也只能恢復已關閉的匯入。請重新整理佇列後再試一次。",
   "error.reason.INTEGRATION_DOWNLOAD_NOT_GRABBED":
@@ -10444,6 +10444,7 @@ const zh_TW: LocaleDictionary = {
   "episodeAssign.loadingEpisodes": "正在載入劇集…",
   "episodeAssign.loadFailed": "無法載入劇集。",
   "episodeAssign.unchanged": "此檔案已指派至這一集。",
+  "episodeAssign.suggested": "建議",
   "episodeAssign.apply": "指派",
   "episodeAssign.originalReleaseName": "原始發行名稱",
   "episodeAssign.applying": "正在指派…",
@@ -14721,7 +14722,7 @@ const zh_TW: LocaleDictionary = {
   "transcoding.settings.windowEndFor": "時段 {{number}} 的結束",
   "transcoding.detailsFor": "{{name}} 的詳細資料",
   "transcoding.profile.audio": "音訊",
-  "transcoding.profile.audioCopied": "音訊按原樣複製。",
+  "transcoding.profile.audioCopied": "音軌會原樣複製。",
   "transcoding.profile.deleteHelp": "將刪除此轉碼配置。此操作無法復原。",
   "transcoding.profile.deleteTitle": "刪除 {{name}}？",
   "transcoding.profile.empty": "還沒有轉碼配置。",
@@ -14731,7 +14732,7 @@ const zh_TW: LocaleDictionary = {
   "transcoding.profile.new": "新增配置",
   "transcoding.profile.saved": "轉碼配置已儲存。",
   "transcoding.profile.video": "視訊",
-  "transcoding.profile.videoCopied": "視訊按原樣複製。",
+  "transcoding.profile.videoCopied": "影片會原樣複製。",
   "transcoding.profile.title": "轉碼配置",
   "transcoding.profile.editTitle": "編輯轉碼配置",
   "transcoding.profile.usedBy": "使用者",
@@ -14824,8 +14825,8 @@ const zh_TW: LocaleDictionary = {
     "該機器沒有適用於此設定檔影片的編碼器。",
   "transcoding.refusal.testSourceChanged": "機器讀取檔案時，檔案發生了變更。",
   "transcoding.qualityProfile.help": "用轉碼配置轉換此品質配置取得的檔案。",
-  "transcoding.qualityProfile.noProfiles":
-    "還沒有轉碼配置。請在「自動化」的「轉碼」中建立。",
+  "transcoding.qualityProfile.noProfiles": "還沒有轉碼配置。",
+  "transcoding.qualityProfile.createProfile": "建立轉碼配置",
   "transcoding.qualityProfile.noTranscode": "不轉碼",
   "transcoding.qualityProfile.original": "原始檔案",
   "transcoding.original.placeholder": "選擇保留或刪除",
@@ -16209,8 +16210,7 @@ const zh_TW: LocaleDictionary = {
   "optical.refusal.previewTicketInvalid": "此片段已無法開啟。請重新開啟。",
   "optical.refusal.previewTicketExpired": "此片段的存取權已過期。請重新開啟。",
   "optical.drive.import": "匯入",
-  "optical.drive.viewImport": "檢視匯入",
-  "optical.drive.viewTitleImport": "檢視此標題的匯入",
+  "optical.drive.continueImport": "繼續匯入",
   "optical.drive.eject": "退出",
   "optical.ejected": "光碟機托盤已開啟。",
   "optical.importCancelled": "光碟匯入已取消。",
@@ -16232,6 +16232,8 @@ const zh_TW: LocaleDictionary = {
     "選單會在複製之後顯示。如果工作節點上的 MakeMKV 已註冊，選單可在複製之前顯示。",
   "optical.menu.aheadLibraryMissing":
     "選單會在複製之後顯示：工作節點上未安裝 MakeMKV 的函式庫。",
+  "optical.menu.aheadLibraryNotLoaded":
+    "選單會在複製之後顯示：工作節點上有 MakeMKV 的函式庫，但其系統未能載入它。",
   "optical.menu.aheadNoRoom":
     "選單會在複製之後顯示：工作節點沒有足夠的可用空間來存放選單的檔案。",
   "optical.menu.aheadCopyProtected":
@@ -16255,8 +16257,7 @@ const zh_TW: LocaleDictionary = {
   "optical.menu.buttonLabel": "按鈕 {{number}}：{{action}}",
   "optical.menu.opensPage": "開啟選單第 {{number}} 頁",
   "optical.menu.heading": "光碟選單",
-  "optical.menu.hint":
-    "選擇一個按鈕即可選取它播放的標題。不選取任何內容的按鈕會顯示，但不會有作用。",
+  "optical.menu.enlarge": "放大",
   "optical.menu.selectsTitle": "選取 {{title}}",
   "optical.menu.selectsTitleChapter": "選取 {{title}}，從第 {{chapter}} 章開始",
   "optical.menu.audioTrack": "音軌 {{number}}",
@@ -16277,10 +16278,46 @@ const zh_TW: LocaleDictionary = {
   "optical.menu.dependsOn.nowhere": "在此光碟上不通往任何內容",
   "optical.menu.dependsOn.limit": "不知道會播放什麼：它的指令過長，無法追蹤",
   "optical.menu.dependsOn.unknown": "播放的內容只有在光碟播放時才能確定",
+  "activity.opticalWaiting": "等待匯入的光碟：{{count}}",
+  "optical.discKind.audioCd": "音樂 CD",
+  "optical.drive.notVideo": "不是影片光碟",
+  "optical.drive.imported": "已匯入",
+  "optical.status.starting": "正在列出標題",
+  "optical.start.planTranscodeWith": "使用 {{profile}} 轉碼",
+  "optical.refusal.startFailed": "無法開始匯入。請重新開始。",
+  "optical.refusal.titleNotDecrypted":
+    "此標題有一部分仍為加密狀態。請重新讀取。",
+  "optical.refusal.titleSyncLost":
+    "MakeMKV 為此標題傳回了非影片資料。請重新讀取。",
+  "optical.refusal.titleLibraryEnded":
+    "MakeMKV 在讀取此標題時停止。請重新讀取。",
+  "optical.refusal.titleLibraryMissing": "工作節點上未安裝 MakeMKV 的函式庫。",
+  "optical.refusal.titleLibraryNotLoaded":
+    "工作節點上有 MakeMKV 的函式庫，但其系統未能載入它。",
+  "optical.refusal.titleDiscNotOpened": "MakeMKV 無法開啟光碟。",
+  "optical.refusal.titleNoRegistration": "工作節點上的 MakeMKV 未註冊。",
+  "optical.refusal.titleNotOnDisc": "光碟不包含此標題的全部影片。",
+  "optical.refusal.titleReadStopped": "此標題的讀取已停止。",
+  "optical.refusal.titleReadTimedOut": "讀取此標題花費的時間過長。",
+  "optical.refusal.titleNoRoom": "工作節點沒有足夠的可用空間存放此標題。",
+  "optical.refusal.titleNotWritten": "工作節點無法儲存此標題。",
+  "optical.refusal.titleHelperFailed": "工作節點讀取此標題失敗。",
+  "optical.cause.rangesNotRead": "未能讀取所選標題的全部影片。",
+  "optical.preview.none": "尚無預覽。",
+  "optical.earlyPreview.scrambled": "此光碟的預覽會在讀取期間顯示。",
+  "optical.earlyPreview.stopped": "預覽的產生已停止。",
+  "optical.earlyPreview.notSupported": "此工作節點無法在讀取前產生預覽。",
+  "optical.earlyPreview.noTitles": "光碟沒有可預覽的標題。",
+  "optical.earlyPreview.titleLimit": "光碟的標題過多，無法全部預覽。",
+  "optical.earlyPreview.noPicture": "無法從此標題取得畫面。",
+  "optical.earlyPreview.clipUnreadable": "無法讀取此標題的影片來產生預覽。",
+  "optical.earlyPreview.decryptFailed": "無法解密光碟的影片來產生預覽。",
+  "optical.earlyPreview.noRoom": "工作節點沒有足夠的可用空間存放預覽。",
+  "optical.earlyPreview.timedOut": "產生預覽花費的時間過長。",
+  "optical.earlyPreview.uploadFailed": "預覽未能送達 Scryer。",
   "optical.preview.showFrames": "顯示章節畫面",
   "optical.preview.show": "預覽",
   "optical.preview.hide": "隱藏預覽",
-  "optical.preview.notReadYet": "光碟讀取完成後即可使用預覽。",
   "optical.preview.titleNotCopiedYet": "此標題從光碟複製完成後即可預覽。",
   "optical.preview.readFailed": "無法讀取光碟，因此沒有可用來產生預覽的副本。",
   "optical.preview.selectedTitlesOnly":
@@ -16324,17 +16361,10 @@ const zh_TW: LocaleDictionary = {
     "正在繼續先前的讀取：已接收 {{received}} / {{total}}",
   "optical.action.view": "檢視",
   "optical.action.review": "審閱",
-  "optical.action.tryMakemkv": "嘗試 MakeMKV",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV 執行時會透過網路聯絡其開發商，Scryer 無法關閉此行為。",
-  "optical.copy.heading": "從光碟複製的內容",
-  "optical.copy.settingHelp":
-    "除非匯入時另行選擇，否則使用此項。無法依標題讀取的光碟會整張複製。",
-  "optical.copy.wholeDisc": "整張光碟",
-  "optical.copy.wholeDiscHelp":
-    "複製光碟上的所有內容。可以在讀取時選擇標題，之後沒有光碟也能選擇。",
   "optical.place.worker":
     "光碟會留在讀取它的工作節點上。該節點製作標題，並且只將標題傳送到 Scryer。",
   "optical.place.profileEncodes":
@@ -16348,21 +16378,6 @@ const zh_TW: LocaleDictionary = {
     "由於該工作節點無法複製標題，整張光碟會傳送到 Scryer。",
   "optical.place.alreadyStarted":
     "由於先前的讀取已傳送部分內容，整張光碟會傳送到 Scryer。",
-  "optical.copy.selectedTitles": "僅我選擇的標題 (MakeMKV)",
-  "optical.copy.selectedTitlesHelp":
-    "需在讀取前選擇標題。光碟選單、畫面和片段需要整張光碟，之後新增標題需要再次放入光碟。",
-  "optical.copy.chosenBanner":
-    "僅讀取您選擇的標題。之後新增其他標題需要再次放入光碟。",
-  "optical.copy.scan": "列出標題",
-  "optical.copy.scanIntro":
-    "MakeMKV 會先列出它能從此光碟讀取的標題。這需要開啟光碟，約需一分鐘。",
-  "optical.copy.scanning": "MakeMKV 正在列出光碟的標題…",
-  "optical.copy.scanFailed": "無法列出標題：{{reason}}",
-  "optical.copy.notOffered": "無法單獨讀取的標題",
-  "optical.copy.notOfferedHelp":
-    "要匯入這些標題，請複製整張光碟，例如 MakeMKV 僅以一個長標題提供的劇集。",
-  "optical.copy.noneOffered":
-    "此光碟沒有可單獨讀取的標題。請選擇整張光碟以匯入它們。",
   "optical.withheld.title": "Scryer 無法匯入的標題",
   "optical.withheld.help":
     "這些標題的長度足以是一集，因此此光碟的某一集可能就在其中。",
@@ -16375,10 +16390,8 @@ const zh_TW: LocaleDictionary = {
   "optical.import.noTitle": "尚未選擇標題",
   "optical.import.copyKeptUntil": "副本保留至 {{date}}",
   "optical.film.target": "匯入至",
+  "optical.film.targetHidden": "您無權檢視為此光碟選擇的影片。",
   "optical.film.qualityProfile": "品質設定檔：{{profile}}",
-  "optical.film.readBanner":
-    "光碟仍在讀取時即可選擇標題。讀取完成並確認選擇後開始匯入。",
-  "optical.film.readDone": "光碟已讀取完成。",
   "optical.film.chooseTitle": "選擇此光碟中哪個標題是電影。只匯入該標題。",
   "optical.mapping.discTitle": "光碟標題",
   "optical.mapping.episodes": "集數",
@@ -16396,7 +16409,6 @@ const zh_TW: LocaleDictionary = {
   "optical.split.lastChapter": "使用的最後一章",
   "optical.split.useWhole": "使用整個標題",
   "optical.split.followMenu": "依光碟選單分割",
-  "optical.split.listing": "正在更新標題…",
   "optical.split.unused": "未使用的章節：{{chapters}}",
   "optical.split.parentNotOffered":
     "已依章節分割。請將單集指派給下方的各部分。",
@@ -16413,7 +16425,7 @@ const zh_TW: LocaleDictionary = {
   "optical.mapping.partOf": "{{title}} 的第 {{number}} 項",
   "optical.mapping.playsParts": "依序播放其 {{count}} 個項目",
   "optical.mapping.playAllNotOffered":
-    "全部播放：依序播放光碟的其他標題，不會匯入。請將劇集指派給這些標題。",
+    "全部播放：依序播放光碟的其他標題，不會匯入。",
   "optical.mapping.possiblePlayAll":
     "依序播放清單中的兩個標題。請連結此標題，或連結那兩個標題。",
   "optical.mapping.menuButton": "{{title}} 的選單按鈕",
@@ -16484,8 +16496,8 @@ const zh_TW: LocaleDictionary = {
     "沒有標題在缺少檔案的情況下結束，因此無需重試。",
   "optical.refusal.readNotAcceptable":
     "沒有所選標題正在等待讀取未能完整讀取的檔案，因此沒有可接受的讀取。",
-  "optical.refusal.noTranscodePolicy":
-    "該標題的品質設定檔沒有轉碼原則，因此無法複製光碟中的任何標題。",
+  "optical.refusal.profileNotFound":
+    "該品質設定檔或其使用的轉碼配置已不存在。請選擇其他品質設定檔。",
   "optical.workers.title": "光碟讀取",
   "optical.workers.help":
     "Scryer 是否在各工作節點上讀取光碟，以及各工作節點擁有的讀取器。",
@@ -16518,17 +16530,16 @@ const zh_TW: LocaleDictionary = {
     "光碟機不允許讀取器解鎖此光碟。請再讀取一次，或在下方選擇其他讀取器。",
   "optical.refusal.readerDriveUnresolved":
     "MakeMKV 無法確定此光碟在哪個光碟機中，因此未讀取任何內容。請再讀取一次，或在下方選擇其他讀取器。",
-  "optical.refusal.titleNotMapped":
-    "MakeMKV 不單獨提供此標題。請複製整張光碟以匯入它。",
+  "optical.refusal.titleNotMapped": "MakeMKV 不單獨提供此標題。",
   "optical.refusal.titleTooLarge":
     "此標題超出了為其預留的空間，因此未傳送。請重新讀取。",
   "optical.refusal.titlesModeUnavailable":
-    "工作節點的 MakeMKV 無法讀取個別標題。請改為複製整張光碟。",
+    "工作節點的 MakeMKV 無法讀取個別標題。Scryer 會改為讀取整張光碟。",
   "optical.refusal.titleScanRequired": "請先用 MakeMKV 列出光碟的標題。",
   "optical.refusal.titleScanTimedOut":
-    "MakeMKV 列出光碟標題耗時過長。請再試一次，或複製整張光碟。",
+    "MakeMKV 列出光碟標題耗時過長。Scryer 會改為讀取整張光碟。",
   "optical.refusal.titleNotOffered":
-    "所選標題中有無法單獨讀取的標題。請選擇其他標題，或複製整張光碟。",
+    "所選標題中有無法單獨讀取的標題。請選擇其他標題。",
   "optical.refusal.titleNotListed": "MakeMKV 未列出此標題。",
   "optical.refusal.titleClipNotOffered":
     "MakeMKV 僅將其作為較長標題的一部分提供。",
@@ -16553,7 +16564,7 @@ const zh_TW: LocaleDictionary = {
   "optical.refusal.titleHashMismatch":
     "收到的此標題與工作節點讀取的不一致。請重新讀取。",
   "optical.refusal.titleReadFailed":
-    "MakeMKV 無法為此標題產生檔案。請重新讀取，或複製整張光碟。",
+    "MakeMKV 無法為此標題產生檔案。請重新讀取。",
   "optical.refusal.titleNotRead": "此標題未讀取。請重新放入光碟並再次讀取。",
   "optical.refusal.workerCopyGone":
     "工作節點已沒有此光碟的副本。請重新放入光碟並再次讀取。",
@@ -16647,14 +16658,9 @@ const zh_TW: LocaleDictionary = {
   "optical.disc.removable": "可以取出光碟了。",
   "optical.disc.ejected": "光碟已退出，可以取出。",
   "optical.disc.ejectFailed": "光碟未退出：{{reason}} 可以手動取出。",
-  "optical.mapping.intro":
-    "為每個要匯入的光碟標題指定其集數。沒有集數的標題不會匯入。",
-  "optical.mapping.season": "季",
-  "optical.mapping.allSeasons": "所有季",
   "optical.import.cancelDescription":
-    "讀取會停止，目前已從光碟讀取的副本將被移除。已放入媒體庫的作品維持不變。",
+    "此次匯入以及為其從光碟讀取的所有內容都會被捨棄。已放入媒體庫的標題保持不變。",
   "optical.import.keepImport": "保留匯入",
-  "optical.mapping.confirmed": "這些劇集已為光碟的標題確認。",
   "optical.refusal.readUnvouched":
     "讀取器結束時未回報問題，但無法確認已完整讀取此標題。",
   "optical.refusal.existingFilesUnanswered":
@@ -16684,16 +16690,14 @@ const zh_TW: LocaleDictionary = {
     "{{size}} 已損毀，第一處位於 {{file}} 的磁區 {{sector}}。",
   "optical.import.unvouchedHeld":
     "讀取器未回報問題，但無法確認已完整讀取此標題：{{files}}。依原樣使用這次讀取，或重新讀取光碟。",
-  "optical.film.inspectingNoTitle":
-    "選擇這張光碟所屬的媒體庫作品。然後選擇要從光碟匯入的內容。",
-  "optical.start.intro":
-    "選擇要匯入的內容，回答下面的問題，然後開始。之後只有發生問題時 Scryer 才會詢問你。",
-  "optical.start.underWay":
-    "你的選擇已儲存。光碟讀取完成後，其標題會自動編碼並匯入。",
   "optical.start.series": "讀取光碟並匯入標題 ({{count}})",
-  "optical.start.chosenTitles": "僅讀取這些標題並匯入 ({{count}})",
   "optical.start.film": "讀取光碟並匯入電影",
-  "optical.start.readOnly": "現在讀取光碟，稍後選擇標題",
+  "optical.start.planTitles": "只讀取所選標題 ({{count}})",
+  "optical.start.planDisc": "讀取整張光碟",
+  "optical.start.planSize": "約 {{size}}",
+  "optical.start.planRemux": "保留為 Remux",
+  "optical.start.planRemuxSize": "保留為約 {{size}} 的 Remux",
+  "optical.start.planTranscode": "轉碼",
   "optical.start.cannot": "這次匯入還不能開始。{{reason}}",
   "optical.start.profileNotEncodable":
     "轉碼設定檔「{{profile}}」編碼為 {{format}}，但沒有已連線的工作節點能做到。請連接能夠編碼的工作節點，或選擇其他品質設定檔。",
@@ -16722,64 +16726,26 @@ const zh_TW: LocaleDictionary = {
     "如果讀取器未回報問題，則使用其讀取結果。由 {{name}} 於 {{time}} 接受。",
   "optical.answers.existingReplaced": "現有檔案會被取代。",
   "optical.answers.existingKept": "現有檔案會被保留。",
+  "optical.answers.nothingAsked": "這次匯入無需回答任何問題。",
   "optical.answers.save": "儲存回答",
   "optical.mapping.change": "變更",
+  "optical.mapping.details": "{{title}} 的詳細資訊",
+  "optical.mapping.remove": "移除 {{title}}",
+  "optical.mapping.removed": "已移除",
+  "optical.mapping.restore": "重新加入 {{title}}",
   "optical.mapping.notImported": "不匯入",
-  "optical.assign.episode": "要連結的集數",
-  "optical.assign.choose": "選擇集數",
-  "optical.assign.allLinked": "所有集數皆已連結",
-  "optical.assign.instructions":
-    "選擇一集，然後在選單中點到播放它的按鈕。每次點擊都會連結它，並移到下一個未連結的集數。",
-  "optical.assign.onTitle": "· 在 {{title}}",
-  "optical.assign.unlink": "取消連結",
-  "optical.assign.undo": "復原",
-  "optical.assign.linked": "{{episode}} 已連結到 {{title}}。",
-  "optical.assign.added":
-    "{{title}} 現在將 {{others}} 和 {{episode}} 合為一個檔案。",
-  "optical.assign.moved": "{{episode}} 已從 {{from}} 移到 {{title}}。",
-  "optical.assign.already": "{{title}} 已包含 {{episode}}。",
-  "optical.assign.otherSeason":
-    "{{title}} 包含另一季的集數，而一個標題是一個季資料夾中的一個檔案。未連結任何內容。",
   "optical.assign.playAll":
     "此按鈕會依序播放所有集數，因此無法連結到單一集數。請點擊該集本身的按鈕。",
-  "optical.assign.listing": "正在將 {{title}} 加入清單，然後再連結…",
+  "optical.assign.listing": "正在將 {{title}} 加入清單…",
   "optical.assign.notImportable": "{{title}} 無法匯入，因此未連結任何內容。",
-  "optical.assign.unlinked": "{{episode}} 已取消連結。",
-  "optical.assign.undone": "已復原：{{episode}} 已回到原處。",
   "optical.assign.buttonHolds": "{{action}}；包含 {{episodes}}",
-  "optical.suggestions.badge": "{{tag}}？",
-  "optical.suggestions.buttonSuggests": "{{action}}；建議：{{episode}}",
-  "optical.suggestions.suggested": "建議：{{episode}}",
-  "optical.suggestions.accept": "接受",
-  "optical.suggestions.acceptLabel": "依建議將 {{episode}} 連結到 {{title}}",
-  "optical.suggestions.loading": "正在向 TheDiscDB 查詢此光碟包含的影集集數…",
-  "optical.suggestions.noRecord": "TheDiscDB 沒有此光碟的集數。",
   "optical.suggestions.otherTitle":
     "TheDiscDB 收錄了此光碟，但不是此影集的光碟，因此沒有建議。",
-  "optical.suggestions.noComparableId":
-    "TheDiscDB 建議無法使用：此影集在 Scryer 中沒有 TMDB 或 IMDb ID。",
-  "optical.suggestions.unavailable":
-    "無法連線至 TheDiscDB。下次開啟此匯入時會再次查詢。",
-  "optical.suggestions.available":
-    "TheDiscDB 為此光碟的標題建議了集數。在您接受建議之前，不會連結任何內容。",
-  "optical.suggestions.noMatch":
-    "TheDiscDB 收錄了此光碟，但其中沒有任何一集與此影集的集數相符。",
+  "optical.suggestions.filled": "由 Scryer 填寫",
   "optical.suggestions.sourceTheDiscDb": "來自 TheDiscDB",
   "optical.suggestions.sourceMenuText": "來自光碟選單",
   "optical.suggestions.sourceMenuPageLink": "來自光碟選單的頁面",
   "optical.suggestions.sourceBoth": "來自 TheDiscDB 與光碟選單",
-  "optical.suggestions.menuAvailable":
-    "光碟選單按鈕上的文字為其標題建議了集數。在您接受建議之前，不會連結任何內容。",
-  "optical.suggestions.menuNoMatch":
-    "光碟選單按鈕上的文字與此影集的集數標題沒有明確相符。",
-  "optical.suggestions.menuNoTitles":
-    "已讀取光碟選單，但不知道其按鈕會播放哪些標題，因此其文字沒有提出任何建議。",
-  "optical.suggestions.menuUnavailable":
-    "繪製光碟選單的工作節點無法讀取按鈕上的文字。",
-  "optical.suggestions.menuFailed": "無法讀取光碟選單按鈕上的文字。",
-  "optical.suggestions.useAll": "使用建議",
-  "optical.suggestions.used": "建議的集數已連結到原本沒有集數的標題。",
-  "optical.suggestions.undone": "已復原：已移除建議的連結。",
   "networkShares.title": "網路共用",
   "networkShares.help": "Scryer 會自行連線到 NAS 或其他電腦上的共用資料夾。",
   "networkShares.empty": "尚無網路共用。",

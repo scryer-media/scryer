@@ -9,6 +9,22 @@ import {
 } from "@/lib/utils/permissions";
 
 /**
+ * Whether a disc may be imported into a title: one of a visible facet, in a
+ * library the viewer may resolve imports in.
+ */
+export function useOpticalTitleFilter(): (title: TitleRecord) => boolean {
+  const user = useSessionUser();
+  const { isVisible } = useFacets();
+  return (title) =>
+    isVisible(title.facet) &&
+    hasLibraryPermission(
+      user,
+      title.libraryId,
+      LIBRARY_PERMISSIONS.resolveImports,
+    );
+}
+
+/**
  * The library title a disc is imported into, from the app's title search,
  * limited to visible facets and to libraries the viewer may resolve imports
  * in.
@@ -28,8 +44,7 @@ export function OpticalTitlePicker({
   disabled: boolean;
 }) {
   const t = useTranslate();
-  const user = useSessionUser();
-  const { isVisible } = useFacets();
+  const keeps = useOpticalTitleFilter();
   return (
     <TitleAutocompletePicker
       id={id}
@@ -39,14 +54,7 @@ export function OpticalTitlePicker({
       placeholder={t("optical.discImport.titlePlaceholder")}
       ariaLabel={t("optical.discImport.titleHeading")}
       disabled={disabled}
-      keepResult={(found) =>
-        isVisible(found.facet) &&
-        hasLibraryPermission(
-          user,
-          found.libraryId,
-          LIBRARY_PERMISSIONS.resolveImports,
-        )
-      }
+      keepResult={keeps}
     />
   );
 }

@@ -11238,6 +11238,107 @@ pub trait ImportRepository: Send + Sync {
         ))
     }
 
+    /// What was picked in each of the imports `ids` that exists, in the order
+    /// asked for.
+    async fn optical_drafts(
+        &self,
+        _ids: &[String],
+    ) -> AppResult<Vec<(String, scryer_domain::OpticalDraft)>> {
+        Ok(Vec::new())
+    }
+
+    /// What decides who may see each of the imports `ids` that exists.
+    async fn optical_import_access(
+        &self,
+        _ids: &[String],
+    ) -> AppResult<Vec<scryer_domain::OpticalImportAccess>> {
+        Ok(Vec::new())
+    }
+
+    /// Write one change of what was picked in the open import `id`, whole.
+    /// Returns whether the import was open to take it.
+    async fn save_optical_draft(
+        &self,
+        _id: &str,
+        _change: &scryer_domain::OpticalDraftChange,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Keep a start until its disc was scanned, with everything it was
+    /// started with, while no read of the import is queued, running or done.
+    /// Returns whether it was kept.
+    async fn wait_optical_start(
+        &self,
+        _wait: &scryer_domain::OpticalStartWait,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// End the wait of a start whose read was not queued: taken back, or
+    /// refused for a reason that then asks for the operator, with its facts
+    /// as a JSON object. Returns whether a start waited.
+    async fn end_optical_start_wait(
+        &self,
+        _id: &str,
+        _refused: Option<(crate::optical::refusal::OpticalReason, Option<String>)>,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// The open imports whose start waits for a scan, each with its worker.
+    async fn optical_starts_waiting(&self) -> AppResult<Vec<(String, String)>> {
+        Ok(Vec::new())
+    }
+
+    /// The open and finished imports of the discs that are in drives now.
+    async fn optical_imports_in_drives(
+        &self,
+        _discs: &[scryer_domain::OpticalDriveDisc],
+    ) -> AppResult<Vec<scryer_domain::OpticalDriveImport>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// The newest open import of the disc `fingerprint` read in that drive,
+    /// other than `except`.
+    async fn open_optical_import_of_disc(
+        &self,
+        _worker_id: &str,
+        _drive_id: &str,
+        _fingerprint: &str,
+        _except: &str,
+    ) -> AppResult<Option<String>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// End the inspection `id` in favour of `kept`, the open import of the
+    /// same disc, which is of the disc in the drive as `generation` from now
+    /// on. Returns whether it did: not when `kept` ended meanwhile.
+    async fn continue_optical_import(
+        &self,
+        _id: &str,
+        _kept: &str,
+        _generation: Option<u64>,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
     /// The open inspections whose read is queued or reading with no read
     /// job open: one an earlier write left so. At most 500.
     async fn optical_reads_without_job(&self) -> AppResult<Vec<String>> {
@@ -11313,6 +11414,56 @@ pub trait ImportRepository: Send + Sync {
         Err(AppError::Repository(
             "optical inspections are unavailable".into(),
         ))
+    }
+
+    /// Record a still of a title that came ahead of the disc's read, whose
+    /// file is kept, in place of the same one kept before. Returns whether
+    /// the import took it: only an open one does, up to
+    /// [`crate::optical::early_previews::MAX_EARLY_STILLS`].
+    async fn keep_optical_early_preview(
+        &self,
+        _import_id: &str,
+        _still: &scryer_domain::OpticalEarlyStill,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Record how the work on an open import's early stills ended, in place
+    /// of how an earlier one did.
+    async fn end_optical_early_previews(
+        &self,
+        _import_id: &str,
+        _end: &scryer_domain::OpticalEarlyPreviewsEnd,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<()> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// The stills of an import that came ahead of its read, by title, part
+    /// and place, and how the work on them ended.
+    async fn optical_early_previews(
+        &self,
+        _import_id: &str,
+    ) -> AppResult<scryer_domain::OpticalEarlyPreviews> {
+        Ok(scryer_domain::OpticalEarlyPreviews::default())
+    }
+
+    /// One of those stills; `None` for one the import does not have.
+    async fn optical_early_preview(
+        &self,
+        _import_id: &str,
+        _id: scryer_domain::OpticalEarlyStillId,
+    ) -> AppResult<Option<scryer_domain::OpticalEarlyStill>> {
+        Ok(None)
+    }
+
+    /// Forget the import's early stills and how their work ended.
+    async fn delete_optical_early_previews_of(&self, _import_id: &str) -> AppResult<()> {
+        Ok(())
     }
 
     /// The open inspections whose read has ended well, with the id of the

@@ -5336,7 +5336,6 @@ const uk: LocaleDictionary = {
   "dashboard.discReadingEmpty": "Жоден диск не читається й не імпортується.",
   "dashboard.discReadingMore":
     "Інші імпорти показано в розділі «Оптичні диски».",
-  "dashboard.discReadingWaiting": "Очікує перевірки",
   "dashboard.discReadingStart": "Почати імпорт",
   "dashboard.discReadingInsert": "Поверніть диск у привід",
   "dashboard.lifecycleUpcoming": "Найближчі дії життєвого циклу",
@@ -8217,6 +8216,7 @@ const uk: LocaleDictionary = {
     "Попередження відхилено. Запис у клієнті завантаження, роздачу й файли залишено без змін. Знайдіть його у «Відхилених попередженнях», щоб відновити відстеження.",
   "queue.importTrackingResumed":
     "Відстеження імпорту відновлено. Звичайні перевірки імпорту все ще застосовуються.",
+  "queue.importCancelRequested": "Запит на скасування імпорту надіслано.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_STATE_NOT_ELIGIBLE":
     "Відхилити можна лише заблокований імпорт, а відновити — лише відхилений. Оновіть чергу й спробуйте ще раз.",
   "error.reason.INTEGRATION_DOWNLOAD_NOT_GRABBED":
@@ -14646,6 +14646,7 @@ const uk: LocaleDictionary = {
   "episodeAssign.loadingEpisodes": "Завантаження епізодів…",
   "episodeAssign.loadFailed": "Не вдалося завантажити епізоди.",
   "episodeAssign.unchanged": "Файл уже призначено цьому епізоду.",
+  "episodeAssign.suggested": "Запропоновано",
   "episodeAssign.apply": "Призначити й перейменувати",
   "episodeAssign.originalReleaseName": "Оригінальна назва релізу",
   "episodeAssign.applying": "Призначення…",
@@ -16360,7 +16361,7 @@ const uk: LocaleDictionary = {
   "transcoding.settings.windowEndFor": "Кінець вікна {{number}}",
   "transcoding.detailsFor": "Відомості: {{name}}",
   "transcoding.profile.audio": "Аудіо",
-  "transcoding.profile.audioCopied": "Аудіо копіюється без змін.",
+  "transcoding.profile.audioCopied": "Аудіодоріжки копіюються точно.",
   "transcoding.profile.deleteHelp":
     "Профіль перекодування буде видалено. Це неможливо скасувати.",
   "transcoding.profile.deleteTitle": "Видалити {{name}}?",
@@ -16371,7 +16372,7 @@ const uk: LocaleDictionary = {
   "transcoding.profile.new": "Новий профіль",
   "transcoding.profile.saved": "Профіль перекодування збережено.",
   "transcoding.profile.video": "Відео",
-  "transcoding.profile.videoCopied": "Відео копіюється без змін.",
+  "transcoding.profile.videoCopied": "Відео копіюється точно.",
   "transcoding.profile.title": "Профілі перекодування",
   "transcoding.profile.editTitle": "Змінити профіль перекодування",
   "transcoding.profile.usedBy": "Використовується",
@@ -16475,8 +16476,8 @@ const uk: LocaleDictionary = {
     "Файл змінився, поки машина його читала.",
   "transcoding.qualityProfile.help":
     "Конвертувати файли, які приносить цей профіль якості, за профілем перекодування.",
-  "transcoding.qualityProfile.noProfiles":
-    "Профілів перекодування ще немає. Створіть його в «Автоматизація», «Перекодування».",
+  "transcoding.qualityProfile.noProfiles": "Профілів перекодування ще немає.",
+  "transcoding.qualityProfile.createProfile": "Створити профіль перекодування",
   "transcoding.qualityProfile.noTranscode": "Не перекодовувати",
   "transcoding.qualityProfile.original": "Оригінальний файл",
   "transcoding.original.placeholder": "Виберіть: зберегти чи видалити",
@@ -18000,8 +18001,7 @@ const uk: LocaleDictionary = {
   "optical.refusal.previewTicketExpired":
     "Доступ до цього фрагмента закінчився. Відкрийте його знову.",
   "optical.drive.import": "Імпортувати",
-  "optical.drive.viewImport": "Переглянути імпорт",
-  "optical.drive.viewTitleImport": "Переглянути імпорт цієї назви",
+  "optical.drive.continueImport": "Продовжити імпорт",
   "optical.drive.eject": "Вийняти",
   "optical.ejected": "Лоток приводу відкрито.",
   "optical.importCancelled": "Імпорт диска скасовано.",
@@ -18025,6 +18025,8 @@ const uk: LocaleDictionary = {
     "Меню з’явиться після копіювання. Воно може надійти до копіювання, якщо MakeMKV на воркері зареєстровано.",
   "optical.menu.aheadLibraryMissing":
     "Меню з’явиться після копіювання: бібліотеку MakeMKV не встановлено на воркері.",
+  "optical.menu.aheadLibraryNotLoaded":
+    "Меню з’явиться після копіювання: бібліотека MakeMKV є на воркері, але його система її не завантажила.",
   "optical.menu.aheadNoRoom":
     "Меню з’явиться після копіювання: воркеру бракує вільного місця для файлів меню.",
   "optical.menu.aheadCopyProtected":
@@ -18053,8 +18055,7 @@ const uk: LocaleDictionary = {
   "optical.menu.buttonLabel": "Кнопка {{number}}: {{action}}",
   "optical.menu.opensPage": "Відкриває сторінку меню {{number}}",
   "optical.menu.heading": "Меню диска",
-  "optical.menu.hint":
-    "Виберіть кнопку, щоб вибрати тайтл, який вона відтворює. Кнопки, які нічого не вибирають, показано, але вони нічого не роблять.",
+  "optical.menu.enlarge": "Більше",
   "optical.menu.selectsTitle": "Вибирає {{title}}",
   "optical.menu.selectsTitleChapter": "Вибирає {{title}} з розділу {{chapter}}",
   "optical.menu.audioTrack": "звукова доріжка {{number}}",
@@ -18083,11 +18084,63 @@ const uk: LocaleDictionary = {
     "Невідомо, що вона відтворює: її команди задовгі, щоб їх простежити",
   "optical.menu.dependsOn.unknown":
     "Що вона відтворює, визначається лише під час відтворення диска",
+  "activity.opticalWaiting": "Диски, що очікують імпорту: {{count}}",
+  "optical.discKind.audioCd": "Аудіо-CD",
+  "optical.drive.notVideo": "Це не відеодиск",
+  "optical.drive.imported": "Імпортовано",
+  "optical.status.starting": "Отримання списку заголовків",
+  "optical.start.planTranscodeWith": "перекодовується з профілем {{profile}}",
+  "optical.refusal.startFailed":
+    "Не вдалося почати імпорт. Запустіть його ще раз.",
+  "optical.refusal.titleNotDecrypted":
+    "Частина цього заголовка залишилася зашифрованою. Прочитайте його ще раз.",
+  "optical.refusal.titleSyncLost":
+    "MakeMKV повернув для цього заголовка дані, які не є відео. Прочитайте його ще раз.",
+  "optical.refusal.titleLibraryEnded":
+    "MakeMKV зупинився під час читання цього заголовка. Прочитайте його ще раз.",
+  "optical.refusal.titleLibraryMissing":
+    "Бібліотеку MakeMKV не встановлено на воркері.",
+  "optical.refusal.titleLibraryNotLoaded":
+    "Бібліотека MakeMKV є на воркері, але його система її не завантажила.",
+  "optical.refusal.titleDiscNotOpened": "MakeMKV не зміг відкрити диск.",
+  "optical.refusal.titleNoRegistration": "MakeMKV на воркері не зареєстровано.",
+  "optical.refusal.titleNotOnDisc":
+    "На диску немає всього відео цього заголовка.",
+  "optical.refusal.titleReadStopped": "Читання цього заголовка зупинено.",
+  "optical.refusal.titleReadTimedOut":
+    "Читання цього заголовка тривало надто довго.",
+  "optical.refusal.titleNoRoom":
+    "На воркері недостатньо вільного місця для цього заголовка.",
+  "optical.refusal.titleNotWritten": "Воркер не зміг зберегти цей заголовок.",
+  "optical.refusal.titleHelperFailed":
+    "Читання цього заголовка на воркері не вдалося.",
+  "optical.cause.rangesNotRead":
+    "Відео вибраних заголовків прочитано не повністю.",
+  "optical.preview.none": "Попереднього перегляду ще немає.",
+  "optical.earlyPreview.scrambled":
+    "Попередній перегляд цього диска з’явиться під час його читання.",
+  "optical.earlyPreview.stopped": "Створення попереднього перегляду зупинено.",
+  "optical.earlyPreview.notSupported":
+    "Цей воркер не може створити попередній перегляд до читання.",
+  "optical.earlyPreview.noTitles":
+    "На диску немає заголовків для попереднього перегляду.",
+  "optical.earlyPreview.titleLimit":
+    "На диску забагато заголовків для попереднього перегляду кожного.",
+  "optical.earlyPreview.noPicture":
+    "Із цього заголовка не вдалося отримати зображення.",
+  "optical.earlyPreview.clipUnreadable":
+    "Відео цього заголовка не вдалося прочитати для попереднього перегляду.",
+  "optical.earlyPreview.decryptFailed":
+    "Відео з диска не вдалося розшифрувати для попереднього перегляду.",
+  "optical.earlyPreview.noRoom":
+    "На воркері недостатньо вільного місця для попереднього перегляду.",
+  "optical.earlyPreview.timedOut":
+    "Створення попереднього перегляду тривало надто довго.",
+  "optical.earlyPreview.uploadFailed":
+    "Попередній перегляд не надійшов до Scryer.",
   "optical.preview.showFrames": "Показати кадри розділів",
   "optical.preview.show": "Попередній перегляд",
   "optical.preview.hide": "Сховати попередній перегляд",
-  "optical.preview.notReadYet":
-    "Попередній перегляд стане доступним після читання диска.",
   "optical.preview.titleNotCopiedYet":
     "Попередній перегляд стане доступним після копіювання цього заголовка з диска.",
   "optical.preview.readFailed":
@@ -18134,17 +18187,10 @@ const uk: LocaleDictionary = {
     "Продовження попереднього читання: уже отримано {{received}} з {{total}}",
   "optical.action.view": "Відкрити",
   "optical.action.review": "Переглянути",
-  "optical.action.tryMakemkv": "Спробувати MakeMKV",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV під час роботи зв'язується зі своїм розробником через мережу, і Scryer не може це вимкнути.",
-  "optical.copy.heading": "Що копіювати з диска",
-  "optical.copy.settingHelp":
-    "Використовується, якщо для імпорту не вибрано інше. Диск, який не можна прочитати за заголовками, копіюється повністю.",
-  "optical.copy.wholeDisc": "Увесь диск",
-  "optical.copy.wholeDiscHelp":
-    "Копіює весь вміст диска. Заголовки можна вибрати під час читання та пізніше, вже без диска.",
   "optical.place.worker":
     "Диск залишається на обробнику, який його читає. Він створює файли заголовків і надсилає до Scryer лише їх.",
   "optical.place.profileEncodes":
@@ -18158,22 +18204,6 @@ const uk: LocaleDictionary = {
     "Увесь диск надсилається до Scryer, бо обробник не може скопіювати його заголовки.",
   "optical.place.alreadyStarted":
     "Увесь диск надсилається до Scryer, бо попереднє читання вже надіслало його частину.",
-  "optical.copy.selectedTitles": "Лише вибрані мною заголовки (MakeMKV)",
-  "optical.copy.selectedTitlesHelp":
-    "Заголовки вибираються до читання. Для меню диска, кадрів і фрагментів потрібен увесь диск, а щоб додати заголовок пізніше, диск знадобиться знову.",
-  "optical.copy.chosenBanner":
-    "Читаються лише вибрані заголовки. Щоб додати ще один заголовок пізніше, диск знадобиться знову.",
-  "optical.copy.scan": "Показати заголовки",
-  "optical.copy.scanIntro":
-    "Спочатку MakeMKV складе список заголовків, які може прочитати з цього диска. Для цього він відкриє диск; це триває близько хвилини.",
-  "optical.copy.scanning": "MakeMKV складає список заголовків диска…",
-  "optical.copy.scanFailed":
-    "Не вдалося отримати список заголовків: {{reason}}",
-  "optical.copy.notOffered": "Заголовки, які не можна прочитати окремо",
-  "optical.copy.notOfferedHelp":
-    "Щоб імпортувати їх, скопіюйте весь диск. Наприклад, це епізоди, які MakeMKV пропонує лише одним довгим заголовком.",
-  "optical.copy.noneOffered":
-    "Жоден заголовок цього диска не можна прочитати окремо. Щоб імпортувати їх, виберіть увесь диск.",
   "optical.withheld.title": "Заголовки, які Scryer не може імпортувати",
   "optical.withheld.help":
     "Ці заголовки достатньо довгі, щоб бути епізодом, тому серед них може бути епізод із цього диска.",
@@ -18186,10 +18216,9 @@ const uk: LocaleDictionary = {
   "optical.import.noTitle": "Назву ще не вибрано",
   "optical.import.copyKeptUntil": "Копія зберігається до {{date}}",
   "optical.film.target": "Імпорт до",
+  "optical.film.targetHidden":
+    "Заголовок, вибраний для цього диска, вам не видно.",
   "optical.film.qualityProfile": "Профіль якості: {{profile}}",
-  "optical.film.readBanner":
-    "Назву можна вибрати, поки диск ще читається. Імпорт почнеться, коли читання завершиться і вибір буде підтверджено.",
-  "optical.film.readDone": "Диск прочитано.",
   "optical.film.chooseTitle":
     "Виберіть, яка назва на цьому диску — фільм. Імпортується лише вона.",
   "optical.mapping.discTitle": "Назва на диску",
@@ -18210,7 +18239,6 @@ const uk: LocaleDictionary = {
   "optical.split.lastChapter": "Останній використаний розділ",
   "optical.split.useWhole": "Використати весь заголовок",
   "optical.split.followMenu": "Поділити як у меню диска",
-  "optical.split.listing": "Оновлення заголовків…",
   "optical.split.unused": "Невикористані розділи: {{chapters}}",
   "optical.split.parentNotOffered":
     "Поділено за розділами. Призначте епізоди частинам нижче.",
@@ -18230,7 +18258,7 @@ const uk: LocaleDictionary = {
   "optical.mapping.partOf": "Елемент {{number}} з {{title}}",
   "optical.mapping.playsParts": "Відтворює свої елементи по черзі: {{count}}",
   "optical.mapping.playAllNotOffered":
-    "Відтворити все: відтворює інші тайтли диска один за одним і не імпортується. Призначте епізоди цим тайтлам.",
+    "Відтворити все: відтворює інші тайтли диска один за одним і не імпортується.",
   "optical.mapping.possiblePlayAll":
     "Відтворює поспіль два заголовки зі списку. Пов’яжіть або цей заголовок, або ті два.",
   "optical.mapping.menuButton": "Кнопка меню для {{title}}",
@@ -18307,8 +18335,8 @@ const uk: LocaleDictionary = {
     "Жоден заголовок не завершився без свого файлу, тому повторювати нічого.",
   "optical.refusal.readNotAcceptable":
     "Жоден вибраний тайтл не чекає на файл, який читання не змогло прочитати повністю, тож приймати нічого.",
-  "optical.refusal.noTranscodePolicy":
-    "Профіль якості цієї назви не має політики перекодування, тому жоден заголовок диска не можна скопіювати.",
+  "optical.refusal.profileNotFound":
+    "Профіль якості або профіль перекодування, який він використовує, більше не існує. Виберіть інший профіль якості.",
   "optical.workers.title": "Читання дисків",
   "optical.workers.help":
     "Чи читає Scryer диски на кожному воркері та які зчитувачі має кожен воркер.",
@@ -18343,18 +18371,17 @@ const uk: LocaleDictionary = {
     "Привід не дозволив зчитувачу розблокувати цей диск. Прочитайте його ще раз або виберіть нижче інший зчитувач.",
   "optical.refusal.readerDriveUnresolved":
     "MakeMKV не зміг визначити, у якому приводі цей диск, тому нічого не прочитано. Прочитайте його ще раз або виберіть нижче іншу програму читання.",
-  "optical.refusal.titleNotMapped":
-    "MakeMKV не пропонує цей заголовок окремо. Щоб імпортувати його, скопіюйте весь диск.",
+  "optical.refusal.titleNotMapped": "MakeMKV не пропонує цей заголовок окремо.",
   "optical.refusal.titleTooLarge":
     "Цей заголовок виявився більшим за відведене для нього місце, тому його не надіслано. Прочитайте його ще раз.",
   "optical.refusal.titlesModeUnavailable":
-    "MakeMKV на обробнику не може читати окремі заголовки. Натомість скопіюйте весь диск.",
+    "MakeMKV на обробнику не може читати окремі заголовки. Натомість Scryer читає весь диск.",
   "optical.refusal.titleScanRequired":
     "Спочатку отримайте список заголовків диска за допомогою MakeMKV.",
   "optical.refusal.titleScanTimedOut":
-    "MakeMKV занадто довго складав список заголовків диска. Спробуйте ще раз або скопіюйте весь диск.",
+    "MakeMKV занадто довго складав список заголовків диска. Натомість Scryer читає весь диск.",
   "optical.refusal.titleNotOffered":
-    "Вибраний заголовок не можна прочитати окремо. Виберіть інші або скопіюйте весь диск.",
+    "Вибраний заголовок не можна прочитати окремо. Виберіть інші.",
   "optical.refusal.titleNotListed": "MakeMKV не показує цей заголовок.",
   "optical.refusal.titleClipNotOffered":
     "MakeMKV пропонує це лише як частину довшого заголовка.",
@@ -18380,7 +18407,7 @@ const uk: LocaleDictionary = {
   "optical.refusal.titleHashMismatch":
     "Цей заголовок надійшов не таким, яким його прочитав обробник. Прочитайте його ще раз.",
   "optical.refusal.titleReadFailed":
-    "MakeMKV не зміг створити файл із цього заголовка. Прочитайте його ще раз або скопіюйте весь диск.",
+    "MakeMKV не зміг створити файл із цього заголовка. Прочитайте його ще раз.",
   "optical.refusal.titleNotRead":
     "Цей заголовок не було прочитано. Вставте диск знову й прочитайте його ще раз.",
   "optical.refusal.workerCopyGone":
@@ -18505,14 +18532,9 @@ const uk: LocaleDictionary = {
   "optical.disc.ejected": "Диск висунуто, його можна вийняти.",
   "optical.disc.ejectFailed":
     "Диск не висунуто: {{reason}} Його можна вийняти вручну.",
-  "optical.mapping.intro":
-    "Призначте кожному заголовку диска, який хочете імпортувати, його епізоди. Заголовки без епізоду не імпортуються.",
-  "optical.mapping.season": "Сезон",
-  "optical.mapping.allSeasons": "Усі сезони",
   "optical.import.cancelDescription":
-    "Читання зупиниться, а вже прочитану копію диска буде видалено. Тайтли, які вже розміщено у вашій бібліотеці, залишаться на місці.",
+    "Імпорт і все, що було прочитано для нього з диска, буде відкинуто. Заголовки, уже розміщені в бібліотеці, залишаться на місці.",
   "optical.import.keepImport": "Залишити імпорт",
-  "optical.mapping.confirmed": "Ці епізоди підтверджено для тайтлів диска.",
   "optical.refusal.readUnvouched":
     "Програма читання завершила без повідомлень про проблеми, але не може підтвердити, що прочитала цей заголовок повністю.",
   "optical.refusal.existingFilesUnanswered":
@@ -18545,17 +18567,15 @@ const uk: LocaleDictionary = {
     "Пошкоджено {{size}}, перше місце: {{file}}, сектор {{sector}}.",
   "optical.import.unvouchedHeld":
     "Програма читання не повідомила про проблеми, але не може підтвердити, що прочитала цей заголовок повністю: {{files}}. Використайте це читання як є або прочитайте диск знову.",
-  "optical.film.inspectingNoTitle":
-    "Виберіть тайтл у бібліотеці, до якого належить цей диск. Потім виберіть, що імпортувати з диска.",
-  "optical.start.intro":
-    "Виберіть, що імпортувати, дайте відповіді на запитання нижче й почніть. Після цього Scryer звернеться до вас, лише якщо щось піде не так.",
-  "optical.start.underWay":
-    "Ваш вибір збережено. Коли диск буде прочитано, його заголовки самі перекодуються та імпортуються.",
   "optical.start.series": "Прочитати диск та імпортувати заголовки ({{count}})",
-  "optical.start.chosenTitles":
-    "Прочитати лише ці заголовки та імпортувати ({{count}})",
   "optical.start.film": "Прочитати диск та імпортувати фільм",
-  "optical.start.readOnly": "Прочитати диск зараз, вибрати заголовки пізніше",
+  "optical.start.planTitles": "Читаються лише вибрані заголовки ({{count}})",
+  "optical.start.planDisc": "Читається весь диск",
+  "optical.start.planSize": "близько {{size}}",
+  "optical.start.planRemux": "зберігається як remux",
+  "optical.start.planRemuxSize":
+    "зберігається як remux розміром близько {{size}}",
+  "optical.start.planTranscode": "перекодовується",
   "optical.start.cannot": "Цей імпорт поки не можна почати. {{reason}}",
   "optical.start.profileNotEncodable":
     "Профіль перекодування «{{profile}}» кодує у {{format}}, а жоден підключений обробник цього не вміє. Підключіть той, що може, або виберіть інший профіль якості.",
@@ -18589,68 +18609,27 @@ const uk: LocaleDictionary = {
     "Якщо про проблеми не повідомлено, читання використовується. Прийнято: {{name}}, {{time}}.",
   "optical.answers.existingReplaced": "Наявні файли замінюються.",
   "optical.answers.existingKept": "Наявні файли зберігаються.",
+  "optical.answers.nothingAsked": "Для цього імпорту відповіді не знадобилися.",
   "optical.answers.save": "Зберегти відповіді",
   "optical.mapping.change": "Змінити",
+  "optical.mapping.details": "Подробиці: {{title}}",
+  "optical.mapping.remove": "Прибрати {{title}}",
+  "optical.mapping.removed": "Прибрано",
+  "optical.mapping.restore": "Повернути {{title}}",
   "optical.mapping.notImported": "Не імпортується",
-  "optical.assign.episode": "Епізод для прив'язки",
-  "optical.assign.choose": "Виберіть епізод",
-  "optical.assign.allLinked": "Усі епізоди прив'язано",
-  "optical.assign.instructions":
-    "Виберіть епізод, потім пройдіть меню до кнопки, яка його відтворює. Кожне натискання прив'язує його й переходить до наступного неприв'язаного епізоду.",
-  "optical.assign.onTitle": "· у {{title}}",
-  "optical.assign.unlink": "Відв'язати",
-  "optical.assign.undo": "Скасувати",
-  "optical.assign.linked": "{{episode}} прив'язано до {{title}}.",
-  "optical.assign.added":
-    "{{title}} тепер містить {{others}} і {{episode}} разом, одним файлом.",
-  "optical.assign.moved": "{{episode}} переміщено з {{from}} до {{title}}.",
-  "optical.assign.already": "{{title}} уже містить {{episode}}.",
-  "optical.assign.otherSeason":
-    "{{title}} містить епізоди іншого сезону, а один заголовок — це один файл в одній теці сезону. Нічого не прив'язано.",
   "optical.assign.playAll":
     "Ця кнопка відтворює всі епізоди поспіль, тому її не можна прив'язати до одного епізоду. Натисніть кнопку самого епізоду.",
-  "optical.assign.listing": "Додавання {{title}} до списку перед прив'язкою…",
+  "optical.assign.listing": "Додавання {{title}} до списку…",
   "optical.assign.notImportable":
     "{{title}} не можна імпортувати, тому нічого не прив'язано.",
-  "optical.assign.unlinked": "{{episode}} більше не прив'язано.",
-  "optical.assign.undone": "Скасовано: {{episode}} знову там, де був.",
   "optical.assign.buttonHolds": "{{action}}; містить {{episodes}}",
-  "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests": "{{action}}; пропозиція: {{episode}}",
-  "optical.suggestions.suggested": "Пропозиція: {{episode}}",
-  "optical.suggestions.accept": "Прийняти",
-  "optical.suggestions.acceptLabel":
-    "Пов’язати {{episode}} з {{title}}, як запропоновано",
-  "optical.suggestions.loading": "Запит до TheDiscDB про епізоди на диску…",
-  "optical.suggestions.noRecord": "У TheDiscDB немає епізодів для цього диска.",
   "optical.suggestions.otherTitle":
     "TheDiscDB знає цей диск, але не як цей серіал, тож нічого не пропонує.",
-  "optical.suggestions.noComparableId":
-    "Пропозиції TheDiscDB недоступні: цей серіал не має ідентифікатора TMDB або IMDb у Scryer.",
-  "optical.suggestions.unavailable":
-    "Не вдалося зв’язатися з TheDiscDB. Запит повториться наступного разу, коли цей імпорт буде відкрито.",
-  "optical.suggestions.available":
-    "TheDiscDB пропонує епізоди для заголовків цього диска. Нічого не пов’язується, доки ви не приймете пропозицію.",
-  "optical.suggestions.noMatch":
-    "TheDiscDB знає цей диск, але жоден його епізод не збігається з епізодами цього серіалу.",
+  "optical.suggestions.filled": "Заповнено Scryer",
   "optical.suggestions.sourceTheDiscDb": "з TheDiscDB",
   "optical.suggestions.sourceMenuText": "з меню диска",
   "optical.suggestions.sourceMenuPageLink": "зі сторінки меню диска",
   "optical.suggestions.sourceBoth": "з TheDiscDB і меню диска",
-  "optical.suggestions.menuAvailable":
-    "Текст кнопок меню диска підказує епізоди для його заголовків. Нічого не пов’язується, доки ви не приймете пропозицію.",
-  "optical.suggestions.menuNoMatch":
-    "Текст кнопок меню диска не збігається однозначно з назвами епізодів цього серіалу.",
-  "optical.suggestions.menuNoTitles":
-    "Меню диска прочитано, але невідомо, які заголовки відтворюють його кнопки, тому його текст нічого не пропонує.",
-  "optical.suggestions.menuUnavailable":
-    "Воркер, що намалював меню диска, не вміє читати текст його кнопок.",
-  "optical.suggestions.menuFailed":
-    "Не вдалося прочитати текст кнопок меню диска.",
-  "optical.suggestions.useAll": "Використати пропозиції",
-  "optical.suggestions.used":
-    "Запропоновані епізоди пов’язано із заголовками, які їх не мали.",
-  "optical.suggestions.undone": "Скасовано: запропоновані зв’язки видалено.",
   "networkShares.title": "Мережеві папки",
   "networkShares.help":
     "Scryer сам підключається до мережевої папки на NAS або іншому комп'ютері.",

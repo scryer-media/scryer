@@ -31,6 +31,20 @@ macro_rules! optical_codes {
 
 pub(crate) use optical_codes;
 
+optical_codes!(
+    /// What is on the disc in a drive, as its worker finds it.
+    OpticalDiscKind {
+        DvdVideo => "dvd_video",
+        BlurayVideo => "bluray_video",
+        UhdBlurayVideo => "uhd_bluray_video",
+        AudioCd => "audio_cd",
+        /// Files of data, say: it holds no video disc.
+        Other => "other",
+        /// A kind this version does not know.
+        Unknown => "unknown",
+    }
+);
+
 optical_codes!(OpticalDiscType {
     BluRay => "blu_ray",
     Uhd => "uhd",
@@ -110,14 +124,6 @@ optical_codes!(OpticalCopyMode {
     WholeDisc => "whole_disc",
     SelectedTitles => "selected_titles",
 });
-
-impl OpticalCopyMode {
-    /// The mode a stored setting names; anything else is the default, the
-    /// whole disc.
-    pub fn of_setting(value: Option<&str>) -> Self {
-        value.and_then(Self::parse).unwrap_or(Self::WholeDisc)
-    }
-}
 
 // Where a read of the whole disc leaves the disc.
 optical_codes!(OpticalDiscPlace {
@@ -220,6 +226,8 @@ optical_codes!(OpticalMenuFetch {
     NotSupported => "not_supported",
     WorkerFfmpegUnsupported => "worker_ffmpeg_unsupported",
     LibraryMissing => "library_missing",
+    // It is there and the system would not load it.
+    LibraryNotLoaded => "library_not_loaded",
     OpenFailed => "open_failed",
     TimedOut => "timed_out",
     Stalled => "stalled",
@@ -337,6 +345,15 @@ pub struct OpticalAnswersGiven {
     pub by: String,
 }
 
+/// What decides who may see an import.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpticalImportAccess {
+    pub id: String,
+    /// `None` until the import was started or confirmed for a title.
+    pub library_id: Option<String>,
+    pub created_by: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OpticalImport {
     pub id: String,
@@ -420,6 +437,13 @@ pub struct OpticalImport {
     /// play one waits for the operator: to be chosen, or to accept the read
     /// for it. Read with the import; not stored on it.
     pub unreadable_pending: bool,
+    /// Which disc put in the drive was inspected, as the worker counts them;
+    /// `None` when it did not say.
+    pub drive_generation: Option<u64>,
+    /// A start that goes on once the disc was scanned.
+    pub start_waiting: Option<crate::OpticalStartWaiting>,
+    /// The open import of the same disc this inspection ended in favour of.
+    pub same_disc_import_id: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     /// The library title's name and facet, read with the import when it
@@ -552,6 +576,9 @@ impl OpticalImport {
             disc_eject_code: None,
             answers: OpticalAnswers::default(),
             unreadable_pending: false,
+            drive_generation: None,
+            start_waiting: None,
+            same_disc_import_id: None,
             created_at: now,
             updated_at: now,
             title_name: None,
@@ -682,11 +709,39 @@ optical_codes!(OpticalTitleReason {
     Failed => "OPTICAL_TITLE_READ_FAILED",
     Skipped => "OPTICAL_TITLE_READ_SKIPPED",
     NotRead => "OPTICAL_TITLE_NOT_READ",
+    /// MakeMKV's library left a part of the title's clips encrypted.
+    NotDecrypted => "OPTICAL_TITLE_NOT_DECRYPTED",
+    /// What the library gave of the title's clips is no transport stream.
+    SyncLost => "OPTICAL_TITLE_SYNC_LOST",
+    /// The library ended while it read the title's clips.
+    LibraryEnded => "OPTICAL_TITLE_LIBRARY_ENDED",
+    /// The worker has no MakeMKV library to read clips with.
+    LibraryMissing => "OPTICAL_TITLE_LIBRARY_MISSING",
+    /// The library is there and the system would not load it.
+    LibraryNotLoaded => "OPTICAL_TITLE_LIBRARY_NOT_LOADED",
+    /// The library could not open the disc.
+    DiscNotOpened => "OPTICAL_TITLE_DISC_NOT_OPENED",
+    /// Another disc was in the drive.
+    DiscChanged => "OPTICAL_TITLE_DISC_CHANGED",
+    /// The library has no registration for this disc.
+    NoRegistration => "OPTICAL_TITLE_NO_REGISTRATION",
+    /// The disc has no such stretch of one of the title's clips.
+    NotOnDisc => "OPTICAL_TITLE_NOT_ON_DISC",
+    /// The read was stopped before the title was whole.
+    Stopped => "OPTICAL_TITLE_READ_STOPPED",
+    /// The drive or the library gave nothing for too long.
+    TimedOut => "OPTICAL_TITLE_READ_TIMED_OUT",
+    /// The worker had no room left for the title's clips.
+    NoRoom => "OPTICAL_TITLE_NO_ROOM",
+    /// The worker could not write the title's clips to its scratch.
+    NotWritten => "OPTICAL_TITLE_NOT_WRITTEN",
+    /// The worker's helper that asks the library failed.
+    HelperFailed => "OPTICAL_TITLE_HELPER_FAILED",
 });
 
 impl OpticalTitleReason {
     /// Every reason a disc's title cannot be, or was not, read alone.
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 28] = [
         Self::NotMapped,
         Self::NotListed,
         Self::ClipNotOffered,
@@ -701,6 +756,20 @@ impl OpticalTitleReason {
         Self::Failed,
         Self::Skipped,
         Self::NotRead,
+        Self::NotDecrypted,
+        Self::SyncLost,
+        Self::LibraryEnded,
+        Self::LibraryMissing,
+        Self::LibraryNotLoaded,
+        Self::DiscNotOpened,
+        Self::DiscChanged,
+        Self::NoRegistration,
+        Self::NotOnDisc,
+        Self::Stopped,
+        Self::TimedOut,
+        Self::NoRoom,
+        Self::NotWritten,
+        Self::HelperFailed,
     ];
 }
 

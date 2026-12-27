@@ -1,11 +1,6 @@
 import * as React from "react";
-import {
-  ChevronRight,
-  FolderOpen,
-  LoaderCircle,
-  RefreshCw,
-  Server,
-} from "lucide-react";
+import { ChevronRight, FolderOpen, RefreshCw, Server } from "lucide-react";
+import { LoadingMark } from "@/components/common/loading-mark";
 import { Button } from "@/components/ui/button";
 import { CheckboxField } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -136,7 +131,7 @@ function ServerStep({ setup, titleId }: StepProps) {
           role="status"
           className="flex items-center gap-2 text-sm text-[var(--scry-muted)]"
         >
-          <LoaderCircle aria-hidden className="size-4 animate-spin" />
+          <LoadingMark className="size-4" />
           {t("networkShares.searching")}
         </p>
       ) : search.status === "failed" ? (
@@ -168,7 +163,7 @@ function ServerStep({ setup, titleId }: StepProps) {
                     </span>
                     <span className="block truncate font-mono text-xs text-[var(--scry-muted)]">
                       {server.address}
-                      {server.workgroup ?? server.domain
+                      {(server.workgroup ?? server.domain)
                         ? ` · ${server.workgroup ?? server.domain}`
                         : ""}
                     </span>
@@ -387,10 +382,7 @@ function ShareStep({ setup, titleId }: StepProps) {
                   {name}
                 </span>
                 {setup.busy === "add" && setup.share === name ? (
-                  <LoaderCircle
-                    aria-hidden
-                    className="size-4 shrink-0 animate-spin text-[var(--scry-muted)]"
-                  />
+                  <LoadingMark className="size-4 shrink-0" />
                 ) : null}
               </button>
             </li>

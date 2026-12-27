@@ -361,6 +361,8 @@ impl LinkHandler {
         let check_in = CheckIn::decode_for(&bytes, who)?;
         // First, so the drives are never seen without what reads them.
         self.registry.note_disc_and_menu_work(id, &check_in);
+        self.registry
+            .note_started(id, check_in.status.uptime_s, Utc::now());
         self.registry.note_optical(
             id,
             check_in.optical_off,

@@ -123,6 +123,10 @@ async fn active_binding_download_id(
 
 #[path = "disc_import_titles.rs"]
 mod disc_import_titles;
+#[path = "optical_draft.rs"]
+mod optical_draft;
+#[path = "optical_early_previews.rs"]
+mod optical_early_previews;
 #[path = "optical_import.rs"]
 mod optical_import;
 #[path = "optical_key_files.rs"]
@@ -228,6 +232,81 @@ impl ImportRepository for ImportStore {
         optical_import::expire(&self.datastore, now, code.code()).await
     }
 
+    async fn optical_drafts(
+        &self,
+        ids: &[String],
+    ) -> AppResult<Vec<(String, scryer_domain::OpticalDraft)>> {
+        optical_draft::drafts(&self.datastore, ids).await
+    }
+
+    async fn optical_import_access(
+        &self,
+        ids: &[String],
+    ) -> AppResult<Vec<scryer_domain::OpticalImportAccess>> {
+        optical_draft::access(&self.datastore, ids).await
+    }
+
+    async fn save_optical_draft(
+        &self,
+        id: &str,
+        change: &scryer_domain::OpticalDraftChange,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        optical_draft::save(&self.datastore, id, change, at).await
+    }
+
+    async fn wait_optical_start(
+        &self,
+        wait: &scryer_domain::OpticalStartWait,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        optical_draft::wait_start(&self.datastore, wait, at).await
+    }
+
+    async fn end_optical_start_wait(
+        &self,
+        id: &str,
+        refused: Option<(
+            scryer_application::optical::refusal::OpticalReason,
+            Option<String>,
+        )>,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        let refused = refused.map(|(reason, facts)| (reason.code(), facts));
+        optical_draft::end_start_wait(&self.datastore, id, refused, at).await
+    }
+
+    async fn optical_starts_waiting(&self) -> AppResult<Vec<(String, String)>> {
+        optical_draft::starts_waiting(&self.datastore).await
+    }
+
+    async fn optical_imports_in_drives(
+        &self,
+        discs: &[scryer_domain::OpticalDriveDisc],
+    ) -> AppResult<Vec<scryer_domain::OpticalDriveImport>> {
+        optical_draft::in_drives(&self.datastore, discs).await
+    }
+
+    async fn open_optical_import_of_disc(
+        &self,
+        worker_id: &str,
+        drive_id: &str,
+        fingerprint: &str,
+        except: &str,
+    ) -> AppResult<Option<String>> {
+        optical_draft::open_of_disc(&self.datastore, worker_id, drive_id, fingerprint, except).await
+    }
+
+    async fn continue_optical_import(
+        &self,
+        id: &str,
+        kept: &str,
+        generation: Option<u64>,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        optical_draft::give_way(&self.datastore, id, kept, generation, at).await
+    }
+
     async fn optical_reads_without_job(&self) -> AppResult<Vec<String>> {
         optical_import::reads_without_job(&self.datastore).await
     }
@@ -276,6 +355,42 @@ impl ImportRepository for ImportStore {
         &self,
     ) -> AppResult<Vec<scryer_application::optical::previews::OpticalPreviewRecord>> {
         optical_previews::list(&self.datastore).await
+    }
+
+    async fn keep_optical_early_preview(
+        &self,
+        import_id: &str,
+        still: &scryer_domain::OpticalEarlyStill,
+    ) -> AppResult<bool> {
+        optical_early_previews::keep(&self.datastore, import_id, still).await
+    }
+
+    async fn end_optical_early_previews(
+        &self,
+        import_id: &str,
+        end: &scryer_domain::OpticalEarlyPreviewsEnd,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<()> {
+        optical_early_previews::end(&self.datastore, import_id, end, at).await
+    }
+
+    async fn optical_early_previews(
+        &self,
+        import_id: &str,
+    ) -> AppResult<scryer_domain::OpticalEarlyPreviews> {
+        optical_early_previews::of(&self.datastore, import_id).await
+    }
+
+    async fn optical_early_preview(
+        &self,
+        import_id: &str,
+        id: scryer_domain::OpticalEarlyStillId,
+    ) -> AppResult<Option<scryer_domain::OpticalEarlyStill>> {
+        optical_early_previews::one(&self.datastore, import_id, id).await
+    }
+
+    async fn delete_optical_early_previews_of(&self, import_id: &str) -> AppResult<()> {
+        optical_early_previews::delete_of(&self.datastore, import_id).await
     }
 
     async fn optical_import_summary(

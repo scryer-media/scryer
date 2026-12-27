@@ -79,13 +79,14 @@ const titles = ["t1", "t2", "t3"].map((id) => ({
   durationSeconds: 1400,
 }));
 const episodes = [
-  { id: "s1", tag: "S00E01", seasonNumber: 0 },
-  { id: "e1", tag: "S01E01", seasonNumber: 1 },
-  { id: "e2", tag: "S01E02", seasonNumber: 1 },
+  { id: "s1", tag: "S00E01", seasonNumber: "0", episodeNumber: "1" },
+  { id: "e1", tag: "S01E01", seasonNumber: "1", episodeNumber: "1" },
+  { id: "e2", tag: "S01E02", seasonNumber: "1", episodeNumber: "2" },
 ].map((episode) => ({
   ...episode,
+  title: null,
   label: `Episode ${episode.tag}`,
-  season: `Season ${episode.seasonNumber}`,
+  season: Number(episode.seasonNumber),
 }));
 
 let server: ViteDevServer;
@@ -138,6 +139,14 @@ const noneAsked = {
   request: () => {},
   ticket: async () => ({ reason: null }),
 };
+const splitting = {
+  splits: new Map(),
+  refusal: null,
+  menuAvailable: true,
+  cleared: [],
+  onSplit: () => {},
+  onFollowMenu: () => {},
+};
 const renderMapping = (assignments: [string, string[]][], over: object = {}) =>
   render("mapping", "OpticalSeriesMapping", {
     id: "map",
@@ -147,7 +156,7 @@ const renderMapping = (assignments: [string, string[]][], over: object = {}) =>
     titles,
     episodes,
     assignments: new Map(assignments),
-    onAssignmentsChange: () => {},
+    onChoose: () => {},
     ...over,
   });
 
@@ -215,28 +224,26 @@ test("nothing that comes and goes is drawn above the menu page", () => {
   assert.ok(renderPanel({ status: status("Linked") }).includes('id="status"'));
 });
 
-test("linking keeps the same controls above the menu and its status below", () => {
-  for (const assignments of [
-    [],
-    [["t1", ["e1"]]],
-    // Every episode is linked.
-    [
-      ["t1", ["e1", "e2"]],
-      ["t2", ["s1"]],
-    ],
-  ] as [string, string[]][][]) {
-    const html = renderMapping(assignments);
-    const before = above(html, "map-menu-page");
-    assert.ok(before.includes('id="map-linking-episode"'));
-    assert.ok(before.includes('id="map-linking-unlink"'));
-    assert.ok(!before.includes('id="map-linking-status"'));
-    assert.ok(html.includes('id="map-linking-status"'));
-  }
-  // Nothing is linked: the button keeps its place and does nothing.
-  assert.match(
-    element(renderMapping([]), "map-linking-unlink", "button"),
-    / disabled=""/,
-  );
+test("a menu button that plays a title says it opens a picker", () => {
+  const opens = (html: string) =>
+    / aria-haspopup="dialog"/.test(
+      element(html, "map-menu-page-button-0", "button"),
+    );
+  assert.ok(opens(renderMapping([])));
+  assert.ok(opens(renderMapping([["t1", ["e1"]]])));
+  // A confirmed mapping, and a series without episodes, have none to open.
+  assert.ok(!opens(renderMapping([], { locked: true })));
+  assert.ok(!opens(renderMapping([], { episodes: [] })));
+});
+
+test("what a menu button came to is said below the menu", () => {
+  const plain = above(renderMapping([]), "map-menu-page");
+  assert.ok(!plain.includes('id="map-menu-notice"'));
+  // Assigning episodes moves nothing above the menu.
+  const assigned = renderMapping([["t1", ["e1"]]]);
+  assert.equal(above(assigned, "map-menu-page"), plain);
+  // The line is there before it has anything to say.
+  assert.match(element(assigned, "map-menu-notice", "p"), /role="status"/);
 });
 
 test("assigned episodes stay with their titles when another menu comes", () => {
@@ -249,7 +256,7 @@ test("assigned episodes stay with their titles when another menu comes", () => {
   const tagged = (shown: DiscMenu) => {
     const html = renderMapping(assignments, {
       menu: shown,
-      onAssignmentsChange: (next: unknown) => changes.push(next),
+      onChoose: (...choice: unknown[]) => changes.push(choice),
     });
     return [0, 1, 2].map(
       (index) =>
@@ -284,55 +291,65 @@ test("assigned episodes stay with their titles when another menu comes", () => {
   assert.deepEqual(changes, []);
 });
 
-test("a followed suggestion's line takes no room", () => {
-  const over = {
-    suggestions: {
-      status: "AVAILABLE",
-      menuText: null,
-      byTitle: new Map([["t1", "e1"]]),
-      origins: new Map([["t1", "THE_DISC_DB"]]),
+test("an episode Scryer filled in is marked, and a chosen one is not", () => {
+  const html = renderMapping(
+    [
+      ["t1", ["e1"]],
+      ["t2", ["e2"]],
+    ],
+    {
+      filled: new Set(["t1"]),
+      suggestions: {
+        byTitle: new Map([
+          ["t1", "e1"],
+          ["t2", "e1"],
+        ]),
+        origins: new Map([
+          ["t1", "THE_DISC_DB"],
+          ["t2", "THE_DISC_DB"],
+        ]),
+      },
     },
-  };
-  const line = (html: string) =>
-    element(html, "map-titles-title-0-suggestion", "div");
-  // The line's own class list, not its children's.
-  const takesNoRoom = /^<div[^>]*\sclass="(?:[^"]* )?hidden(?: [^"]*)?"/;
-  assert.doesNotMatch(line(renderMapping([], over)), takesNoRoom);
-  assert.match(line(renderMapping([["t1", ["e1"]]], over)), takesNoRoom);
+  );
+  const mark = element(html, "map-titles-title-0-filled", "span");
+  assert.ok(mark.includes(en["optical.suggestions.sourceTheDiscDb"]));
+  assert.ok(!html.includes('id="map-titles-title-1-filled"'));
+  // The menu's tags tell the two apart as well.
+  const tag = (index: number) =>
+    html
+      .slice(html.indexOf(`id="map-menu-page-badge-${index}"`))
+      .split("</span>")[0];
+  assert.match(tag(0), /data-filled="true"/);
+  assert.doesNotMatch(tag(1), /data-filled/);
 });
 
-test("a button's tag stays inside its own button and takes no clicks", () => {
+test("a button's tag is beside it, takes no clicks and is read out with it", () => {
   const html = renderPanel({
     tags: new Map([
       ["t1", ["S01E01"]],
       ["t2", ["S01E02", "S01E03"]],
     ]),
-    suggestedTags: new Map([["t3", "S01E04"]]),
   });
   for (const [index, held] of [
     [0, ["S01E01"]],
     [1, ["S01E02", "S01E03"]],
-    [2, ["S01E04"]],
   ] as const) {
     const own = element(html, `menu-page-button-${index}`, "button");
-    assert.ok(own.includes(`id="menu-page-badge-${index}"`));
-    // The button clips what is in it, and the tag is its positioned child.
-    assert.match(own, /^<button[^>]*class="[^"]*\boverflow-hidden\b/);
+    // It would hide the button's own words, and be clipped by it.
+    assert.ok(!own.includes("badge"));
     assert.match(
       element(html, `menu-page-badge-${index}`, "span"),
-      /^<span[^>]*class="[^"]*\bpointer-events-none\b[^"]*\binset-0\b/,
+      /^<span[^>]*aria-hidden="true"[^>]*class="[^"]*\bpointer-events-none\b/,
     );
     const label = /aria-label="([^"]*)"/.exec(own)?.[1] ?? "";
     for (const tag of held) assert.ok(label.includes(tag), label);
   }
-  // No tag is drawn outside a button.
-  assert.ok(!html.replace(/<button.*?<\/button>/gs, "").includes("badge"));
+  assert.ok(!html.includes('id="menu-page-badge-2"'));
 });
 
 test("a preview button without previews works and is tied to the reason", () => {
   const sentences = new Set<string>();
   for (const reason of [
-    "NOT_READ_YET",
     "READ_FAILED",
     "SELECTED_TITLES_ONLY",
     "DISC_ON_WORKER",
@@ -346,10 +363,37 @@ test("a preview button without previews works and is tied to the reason", () => 
     );
     assert.ok(!/\sdisabled(=|>|\s)/.test(button));
   }
-  assert.equal(sentences.size, 4);
+  assert.equal(sentences.size, 3);
 
-  const ready = renderMapping([]);
-  assert.ok(!ready.includes("previews-unavailable"));
+  // Before the read stills may still come, so nothing is ruled out.
+  for (const previewsUnavailable of [null, "NOT_READ_YET"]) {
+    const html = renderMapping([], { previewsUnavailable });
+    assert.ok(!html.includes("previews-unavailable"));
+  }
+});
+
+test("before the read a preview button waits for stills only while they come", () => {
+  const early = (over: object) => ({
+    previewsUnavailable: "NOT_READ_YET",
+    earlyPreviews: {
+      running: false,
+      state: null,
+      cause: null,
+      titles: [],
+      ...over,
+    },
+  });
+  const failed = renderMapping(
+    [],
+    early({ state: "FAILED", cause: "SCRAMBLED" }),
+  );
+  assert.ok(
+    element(failed, "map-titles-previews-unavailable", "p").includes(
+      en["optical.earlyPreview.scrambled"],
+    ),
+  );
+  const running = renderMapping([], early({ running: true }));
+  assert.ok(!running.includes("previews-unavailable"));
 });
 
 test("a title not copied yet says so in its own row, and the others do not", () => {
@@ -399,27 +443,31 @@ test("a button is shown beside its title by its picture, or by the still where i
   };
   const area = { x: 0, y: 900, width: 1000, height: 40 };
   const shown = (still: object | null) => {
-    const html = renderMapping([], {
-      menu: {
-        ...menu,
-        pages: [
-          {
-            ...page,
-            still,
-            buttons: page.buttons.map((button, index) => ({
-              ...button,
-              pictures: index === 1 ? [box] : [],
-              wordsArea: index === 0 ? area : null,
-            })),
-          },
-        ],
-      },
+    const shownMenu = {
+      ...menu,
+      pages: [
+        {
+          ...page,
+          still,
+          buttons: page.buttons.map((button, index) => ({
+            ...button,
+            pictures: index === 1 ? [box] : [],
+            wordsArea: index === 0 ? area : null,
+          })),
+        },
+      ],
+    };
+    // The details of a disc's only title start open.
+    return titles.map((title) => {
+      const html = renderMapping([], {
+        menu: shownMenu,
+        titles: [{ ...title, chapters: [], splitStatus: "NO_MENU" }],
+        splitting,
+      });
+      return html.includes('id="map-titles-title-0-button"')
+        ? element(html, "map-titles-title-0-button", "div")
+        : null;
     });
-    return [0, 1, 2].map((index) =>
-      html.includes(`id="map-titles-title-${index}-button"`)
-        ? element(html, `map-titles-title-${index}-button`, "div")
-        : null,
-    );
   };
   const ratio = (html: string | null | undefined) =>
     Number(Number(/aspect-ratio:([\d.]+)/.exec(html ?? "")?.[1]).toFixed(3));

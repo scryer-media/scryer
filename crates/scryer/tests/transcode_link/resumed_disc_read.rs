@@ -8,20 +8,22 @@ use scryer_application::optical::folder::{
 };
 use scryer_application::optical::settings::OpticalSettings;
 use scryer_application::optical::{
-    OpticalAnswersInput, OpticalCopyMode, OpticalReadChoice, OpticalStartWarning,
+    OpticalAnswersInput, OpticalCopyMode, OpticalDraftTitleEdit, OpticalPlannedWork,
+    OpticalReadChoice, OpticalStartCheck, OpticalStartOutcome, OpticalStartWarning,
 };
 use scryer_application::transcode_profiles::TranscodeOriginal;
 use scryer_application::{AppError, AppResult, ImportRepository};
 use scryer_domain::{
-    AppPermissionMask, DiscImportTitleState, OpticalDiscType, OpticalExistingFiles,
-    OpticalFileDoubt, OpticalImport, OpticalReadAttempts, OpticalReadChange, OpticalReadFailure,
-    OpticalReadPhase, OpticalSelectedTitle, OpticalUnreadableFile,
+    AppPermissionMask, DiscImportTitleState, OpticalDiscType, OpticalDraftOrigin,
+    OpticalDraftTitleState, OpticalExistingFiles, OpticalFileDoubt, OpticalImport,
+    OpticalReadAttempts, OpticalReadChange, OpticalReadFailure, OpticalReadPhase,
+    OpticalSelectedTitle, OpticalTitleScan, OpticalUnreadableFile,
 };
 use scryer_infrastructure_workflow::workflow::stores::ImportStore;
 use scryer_interface_transcode_link::command::ReaderKind;
 use scryer_transcode_link::checkin::{
-    DiscFormat, Drive, DriveState, ForkLevel, OPTICAL_CONTRACT, Optical, Reader, ReaderMissing,
-    Registration,
+    DiscFormat, DiscKind, Drive, DriveState, ForkLevel, OPTICAL_CONTRACT, Optical, Reader,
+    ReaderMissing, Registration,
 };
 use scryer_transcode_link::chunks::{
     AcceptedFile, CHUNK, CHUNK_HASH_HEADER, ChunkMap, FileDamage, KeptUse, chunk_hash, chunk_span,
@@ -144,10 +146,13 @@ fn disc_worker() -> CheckIn {
                 state: DriveState::Ready,
                 generation: 1,
                 formats: vec![DiscFormat::BluRay],
+                disc_kind: None,
                 label: Some("Synthetic drive".into()),
             }],
             resume_reads: true,
             hold_reads: false,
+            early_previews: false,
+            clip_ranges: false,
             title_builds: None,
         }),
         ffmpeg: Ffmpeg {
@@ -196,7 +201,7 @@ impl Import {
                     (settings::ENABLED, "boolean", "false"),
                     (settings::AUTO_FALLBACK, "boolean", "true"),
                     (settings::EJECT_AFTER_READ, "boolean", "false"),
-                    (settings::COPY_MODE, "string", "\"whole_disc\""),
+                    (scryer_application::HIDDEN_SUBSYSTEMS_KEY, "json", "[]"),
                     (
                         scryer_application::transcoding::TRANSCODE_PAUSED_KEY,
                         "boolean",
@@ -317,6 +322,7 @@ impl Import {
             .app
             .start_optical_import(actor, import, &self.title, quality_profile, choice)
             .await
+            .map(job_of)
     }
 
     /// Wait until the import's read is at `phase`.
@@ -1176,6 +1182,14 @@ fn as_it_stands() -> OpticalReadChoice {
     }
 }
 
+/// The job of a read that was queued at once.
+fn job_of(outcome: OpticalStartOutcome) -> String {
+    match outcome {
+        OpticalStartOutcome::Queued(job) => job,
+        OpticalStartOutcome::WaitsForScan => panic!("the read waits for a scan"),
+    }
+}
+
 fn selected(title: &str) -> OpticalSelectedTitle {
     OpticalSelectedTitle {
         disc_title_id: title.into(),
@@ -1348,7 +1362,7 @@ async fn a_file_to_keep_holds_its_title_until_the_answer_changes() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_start_that_lacks_something_is_refused_and_starts_nothing() {
     let replace = || mapped("00001", true, Some(OpticalExistingFiles::Replace));
-    let import = Import::inspected().await;
+    let mut import = Import::inspected().await;
     import
         .assert_refused(
             mapped("00001", true, None),
@@ -1384,12 +1398,100 @@ async fn a_start_that_lacks_something_is_refused_and_starts_nothing() {
             ],
         )
         .await;
-    app.set_quality_profile_transcoding(&import.admin, profile, None)
-        .await
-        .expect("no policy");
+    import.quality_profile = "synthetic-gone".into();
     import
-        .assert_refused(replace(), "OPTICAL_NO_TRANSCODE_POLICY", &[])
+        .assert_refused(replace(), "OPTICAL_PROFILE_NOT_FOUND", &[])
         .await;
+    import.wire.stop().await;
+}
+
+/// What the check says of a start of `import` with `choice`.
+async fn check(import: &Import, choice: OpticalReadChoice) -> OpticalStartCheck {
+    import
+        .ctx
+        .app
+        .optical_start_check(
+            &import.admin,
+            IMPORT,
+            &import.title,
+            Some(&import.quality_profile),
+            choice,
+        )
+        .await
+        .expect("checked")
+}
+
+/// The check before the start says whether the chosen titles are transcoded
+/// or remuxed, and what they take on the disc. A quality profile that names
+/// no transcode profile has them remuxed, and its read starts and goes on by
+/// itself.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_start_says_what_is_done_with_the_titles_and_one_that_only_copies_goes_on() {
+    let mut import = Import::inspected().await;
+    let choice = || mapped("00001", true, Some(OpticalExistingFiles::Replace));
+    let encoded = check(&import, choice()).await;
+    assert_eq!(encoded.refusal, None);
+    let profile = encoded.transcode_profile.as_ref().expect("its profile");
+    assert!(!profile.id.is_empty() && !profile.name.is_empty());
+    assert_eq!(encoded.planned_work, Some(OpticalPlannedWork::Transcode));
+    let clip = import
+        .files
+        .iter()
+        .find(|(path, _)| *path == "BDMV/STREAM/00001.m2ts")
+        .expect("the clip")
+        .1
+        .len() as u64;
+    let bytes = encoded.chosen_titles_bytes.expect("the title's size");
+    assert!(bytes > 0 && bytes <= clip, "{bytes} of {clip}");
+    // Its worker's MakeMKV reads no titles alone: left to Scryer the whole
+    // disc is read, as when the start asks for it.
+    let whole = import
+        .files
+        .iter()
+        .filter(|(path, _)| path.ends_with(".m2ts"))
+        .map(|(_, data)| data.len() as u64)
+        .sum::<u64>();
+    let left_to_scryer = OpticalReadChoice {
+        mode: None,
+        ..choice()
+    };
+    for check in [&encoded, &check(&import, left_to_scryer).await] {
+        assert_eq!(check.copy_mode, Some(OpticalCopyMode::WholeDisc));
+        assert_eq!(check.read_bytes, Some(whole));
+    }
+    let titles_alone = OpticalReadChoice {
+        mode: Some(OpticalCopyMode::SelectedTitles),
+        ..choice()
+    };
+    let refused = check(&import, titles_alone).await;
+    assert_eq!((refused.copy_mode, refused.read_bytes), (None, None));
+    assert_eq!(
+        refused.refusal.map(|refusal| refusal.code),
+        Some("OPTICAL_TITLES_MODE_UNAVAILABLE")
+    );
+
+    import
+        .ctx
+        .app
+        .set_quality_profile_transcoding(&import.admin, &import.quality_profile, None)
+        .await
+        .expect("no transcode profile");
+    let copied = check(&import, choice()).await;
+    assert_eq!(copied.refusal, None);
+    assert_eq!(copied.planned_work, Some(OpticalPlannedWork::Remux));
+    assert_eq!(copied.transcode_profile, None);
+    assert_eq!(copied.chosen_titles_bytes, Some(bytes));
+    let unmapped = check(&import, as_it_stands()).await;
+    assert_eq!(unmapped.planned_work, Some(OpticalPlannedWork::Remux));
+    assert_eq!(unmapped.chosen_titles_bytes, None);
+
+    read_as(&mut import, choice(), |run| {
+        vec![run.said(0, None), run.said(1, None)]
+    })
+    .await;
+    let titles = import.settled_titles().await;
+    assert_eq!(titles.len(), 1);
+    assert_ne!(titles[0].1, DiscImportTitleState::Held, "{titles:?}");
     import.wire.stop().await;
 }
 
@@ -1659,6 +1761,7 @@ async fn a_read_started_again_keeps_what_the_import_was_started_with() {
             },
         )
         .await
+        .map(job_of)
         .expect("the read starts again");
     let again = import.run_of(queued).await;
     let row = import.row().await;
@@ -1892,5 +1995,305 @@ async fn an_answer_given_ahead_never_covers_a_file_two_attempts_differ_on() {
         .expect("accepted");
     let titles = import.settled_titles().await;
     assert_ne!(titles[0].1, DiscImportTitleState::Held, "{titles:?}");
+    import.wire.stop().await;
+}
+
+/// A worker whose MakeMKV also reads chosen titles alone.
+fn worker_that_reads_titles() -> CheckIn {
+    let mut check_in = disc_worker();
+    let readers = &mut check_in.optical.as_mut().expect("optical").readers;
+    readers.push(Reader {
+        kind: ReaderKind::MakeMkv,
+        title_read: true,
+        ..readers[0].clone()
+    });
+    check_in
+}
+
+/// A start that needs the disc scanned is kept, scans it, and goes on with no
+/// one asking again; the scan fails, so the whole disc is read.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_start_scans_the_disc_and_goes_on_by_itself() {
+    let mut import = Import::inspected_by(worker_that_reads_titles()).await;
+    let choice = OpticalReadChoice {
+        mode: Some(OpticalCopyMode::SelectedTitles),
+        ..mapped("00001", true, Some(OpticalExistingFiles::Replace))
+    };
+    let app = import.ctx.app.clone();
+    let outcome = app
+        .start_optical_import(
+            &import.admin,
+            IMPORT,
+            &import.title,
+            Some(&import.quality_profile),
+            choice,
+        )
+        .await
+        .expect("the start is kept");
+    assert_eq!(outcome, OpticalStartOutcome::WaitsForScan);
+    let waits = import.row().await;
+    assert_eq!(
+        waits.start_waiting.expect("it waits").mode,
+        Some(OpticalCopyMode::SelectedTitles)
+    );
+    let drafts = app
+        .optical_import_drafts(&import.admin, &[IMPORT.to_owned()])
+        .await
+        .expect("the drafts");
+    let draft = &drafts[0].1;
+    assert_eq!(draft.title_id.as_deref(), Some(import.title.as_str()));
+    assert_eq!(draft.titles[0].disc_title_id, "00001");
+    assert_eq!(draft.titles[0].state, OpticalDraftTitleState::Chosen);
+
+    let (job, run) = loop {
+        match import.control.next().await {
+            Push::Pass { job, run, spec, .. } => {
+                assert_eq!(
+                    spec.kind,
+                    scryer_interface_transcode_link::command::PassKind::DiscTitleScan
+                );
+                break (job, run);
+            }
+            Push::Job { .. } | Push::KeyFiles { .. } => {}
+            other => panic!("expected the scan, got {other:?}"),
+        }
+    };
+    // Its report has no list.
+    let answer = call(
+        &import.worker.send,
+        &Route::Report {
+            job: job.clone(),
+            run,
+        },
+        report(PassEnd::PassDone),
+    )
+    .await;
+    assert_eq!(answer, (204, None));
+    wait_until("the read to be queued", || async {
+        import.row().await.read_job_id.is_some()
+    })
+    .await;
+    let row = import.row().await;
+    assert_eq!(row.title_scan, OpticalTitleScan::Failed);
+    assert_eq!(row.start_waiting, None);
+    assert_eq!(row.copy_mode, OpticalCopyMode::WholeDisc);
+    assert_eq!(row.attention_code, None);
+    assert_eq!(
+        row.answers.existing_files,
+        Some(OpticalExistingFiles::Replace)
+    );
+    import.wire.stop().await;
+}
+
+/// One play item of a playlist is chosen: only the stretch of the clip it
+/// plays is read, which needs neither MakeMKV's titles nor a scan. What its
+/// reader vouched for is the title's, and its copy queues by itself.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn one_play_item_is_read_as_the_stretch_it_plays() {
+    use scryer_interface_transcode_link::command::PassKind;
+    use scryer_transcode_link::clip_ranges::{RangeOutcome, RangeResult};
+    let mut check_in = worker_that_reads_titles();
+    let optical = check_in.optical.as_mut().expect("optical");
+    optical.clip_ranges = true;
+    let mut import = Import::inspected_by(check_in).await;
+    // A playlist of two items, the second the later half of the clip.
+    let clip = stream_file(&import.files, "BDMV/STREAM/00001.m2ts");
+    let packets = (clip.len() / 192) as u32;
+    import.files.retain(|(path, _)| !path.ends_with(".clpi"));
+    import.files.push((
+        "BDMV/CLIPINF/00001.clpi",
+        authored::clpi(packets, 65_536, &[(0, 0), (packets / 2, 32_768)]),
+    ));
+    import.files.push((
+        "BDMV/PLAYLIST/00003.mpls",
+        playlist(&[("00002", 0, 65_536), ("00001", 32_768, 65_536)]),
+    ));
+    import.files.push((
+        "BDMV/CLIPINF/00002.clpi",
+        authored::clpi(packets, 65_536, &[(0, 0)]),
+    ));
+    import.files.sort_by_key(|(path, _)| *path);
+    import.replace_navigation(&navigation(&import.files));
+    import
+        .ctx
+        .app
+        .set_quality_profile_transcoding(&import.admin, &import.quality_profile, None)
+        .await
+        .expect("no transcode profile");
+
+    let choice = || OpticalReadChoice {
+        mode: None,
+        ..mapped("00003.2", false, Some(OpticalExistingFiles::Replace))
+    };
+    let half = clip.len() as u64 / 2;
+    let planned = check(&import, choice()).await;
+    assert_eq!(planned.refusal, None);
+    assert_eq!(planned.copy_mode, Some(OpticalCopyMode::SelectedTitles));
+    assert_eq!(planned.read_bytes, Some(half));
+    let queued = import.queue_as(choice()).await.expect("the read starts");
+    let (run, merged) = loop {
+        match import.control.next().await {
+            Push::Pass { job, run, spec, .. } => {
+                assert_eq!(job, queued);
+                assert_eq!(spec.kind, PassKind::DiscRangeRead);
+                let merged = spec
+                    .range_read
+                    .and_then(|read| read.merged())
+                    .expect("stretches");
+                break (run, merged);
+            }
+            Push::Job { .. } | Push::KeyFiles { .. } => {}
+            other => panic!("expected the read, got {other:?}"),
+        }
+    };
+    assert_eq!(merged.len(), 1);
+    assert_eq!((merged[0].offset, merged[0].length), (half, half));
+    let stretch = clip[half as usize..].to_vec();
+    let run = Run {
+        job: queued,
+        run,
+        files: vec![("BDMV/STREAM/00001.m2ts", stretch.clone())],
+    };
+    import.deliver(&run, 0).await;
+    let report = PassReport {
+        reader: Some(ReaderKind::MakeMkv),
+        kept: Some(KeptUse {
+            chunks_sent: 1,
+            ..ALL_SENT
+        }),
+        ranges: vec![RangeResult::new(
+            0,
+            &merged[0],
+            RangeOutcome::VouchedByReader,
+        )],
+        ..PassReport::decode(&report(PassEnd::PassDone)).expect("a report")
+    };
+    let answer = call(
+        &import.worker.send,
+        &Route::Report {
+            job: run.job.clone(),
+            run: run.run,
+        },
+        report.encode().expect("report"),
+    )
+    .await;
+    assert_eq!(answer, (204, None));
+    let row = import.until(OpticalReadPhase::Ready).await;
+    assert_eq!(row.attention_code, None);
+    assert_eq!(row.copy_mode, OpticalCopyMode::SelectedTitles);
+    let titles = import.settled_titles().await;
+    assert_eq!(titles.len(), 1);
+    assert_eq!(titles[0].0, "00003.2");
+    assert_ne!(titles[0].1, DiscImportTitleState::Held, "{titles:?}");
+    let folder =
+        scryer_application::optical::chosen_titles::titles_folder(&scratch(&import.ctx), IMPORT)
+            .expect("the import's folder");
+    let kept: Vec<_> = std::fs::read_dir(folder)
+        .expect("the titles")
+        .map(|entry| entry.expect("an entry").path())
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|extension| extension == "m2ts")
+        })
+        .collect();
+    assert_eq!(kept.len(), 1);
+    assert!(std::fs::read(&kept[0]).expect("the stretch") == stretch);
+    import.wire.stop().await;
+}
+
+fn stream_file(files: &[DiscFile], wanted: &str) -> Vec<u8> {
+    let (_, bytes) = files
+        .iter()
+        .find(|(path, _)| *path == wanted)
+        .expect("the clip");
+    bytes.clone()
+}
+
+/// A disc in a drive waits until it has an import, and has one: inspecting it
+/// again gives the import it has. A disc the worker says holds no video waits
+/// for nothing, whatever its drive reads.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_disc_waits_until_its_one_import_is_made() {
+    let import = Import::inspected().await;
+    let (app, admin) = (&import.ctx.app, &import.admin);
+    let waiting = async || {
+        app.navigation_badge_counts(admin)
+            .await
+            .expect("the counts")
+            .optical_discs_waiting_count
+    };
+    // The import made here says of no disc in the drive that it is its own.
+    assert_eq!(waiting().await, 1);
+    let drives = app.optical_drives(admin).await.expect("the drives");
+    let first = app
+        .inspect_optical_disc(admin, &drives[0].id)
+        .await
+        .expect("inspected");
+    assert_ne!(first, IMPORT);
+    assert_eq!(waiting().await, 0);
+    let again = app.inspect_optical_disc(admin, &drives[0].id).await;
+    assert_eq!(again.expect("the same import"), first);
+    let finished = app.finished_optical_imports(&drives).await.expect("read");
+    assert!(finished.is_empty());
+    import.wire.stop().await;
+
+    let mut check_in = disc_worker();
+    let optical = check_in.optical.as_mut().expect("optical");
+    optical.drives[0].disc_kind = Some(DiscKind::AudioCd);
+    let import = Import::inspected_by(check_in).await;
+    let counts = import.ctx.app.navigation_badge_counts(&import.admin).await;
+    assert_eq!(counts.expect("the counts").optical_discs_waiting_count, 0);
+    import.wire.stop().await;
+}
+
+/// What is picked in an open import comes back with it, and a title taken
+/// out is in no start until it is put back.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_title_taken_out_is_in_no_start() {
+    let import = Import::inspected().await;
+    let (app, admin) = (&import.ctx.app, &import.admin);
+    let edit = |id: &str, state| OpticalDraftTitleEdit {
+        disc_title_id: id.into(),
+        state,
+        episode_ids: Vec::new(),
+        asked_for: None,
+    };
+    let of_one = check(&import, mapped("00001", false, None)).await;
+    let mut both = mapped("00001", false, None);
+    both.titles.push(selected("00002"));
+    app.edit_optical_import_titles(
+        admin,
+        IMPORT,
+        OpticalDraftOrigin::Operator,
+        &[edit("00002", OpticalDraftTitleState::Removed)],
+    )
+    .await
+    .expect("taken out");
+    let without = check(&import, both.clone()).await;
+    assert_eq!(without.chosen_titles_bytes, of_one.chosen_titles_bytes);
+    // No suggestion puts it back.
+    app.edit_optical_import_titles(
+        admin,
+        IMPORT,
+        OpticalDraftOrigin::Suggested,
+        &[edit("00002", OpticalDraftTitleState::Chosen)],
+    )
+    .await
+    .expect("nothing changes");
+    let drafts = app
+        .optical_import_drafts(admin, &[IMPORT.to_owned()])
+        .await
+        .expect("the drafts");
+    assert_eq!(drafts[0].1.titles[0].state, OpticalDraftTitleState::Removed);
+    app.edit_optical_import_titles(
+        admin,
+        IMPORT,
+        OpticalDraftOrigin::Operator,
+        &[edit("00002", OpticalDraftTitleState::Undecided)],
+    )
+    .await
+    .expect("put back");
+    let with = check(&import, both).await;
+    assert!(with.chosen_titles_bytes > of_one.chosen_titles_bytes);
     import.wire.stop().await;
 }

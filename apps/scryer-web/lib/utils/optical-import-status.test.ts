@@ -13,17 +13,18 @@ import {
   opticalImportCanCancel,
   opticalImportChangeConcerns,
   opticalImportFacts,
+  opticalImportOpens,
   opticalImportPresentation,
   opticalImportMapsEpisodes,
-  opticalImportTargetId,
   opticalDiscReleaseMessage,
   opticalReadProgress,
   opticalReadProgressLabel,
   opticalReadStoppedAt,
 } from "./optical-import-status.ts";
 import {
-  opticalDriveActions,
+  opticalDriveCanEject,
   opticalDriveChoices,
+  opticalDrivesWithoutImport,
   opticalOpenImportsByDrive,
 } from "./optical-drives.ts";
 import {
@@ -53,9 +54,8 @@ function facts(overrides: Partial<OpticalImportFacts>): OpticalImportFacts {
     receivedBytes: 0,
     discPlace: "SCRYER",
     readerProgress: null,
-    readersTried: [],
-    makemkvReady: false,
     titleStages: [],
+    startWaiting: false,
     ...overrides,
   };
 }
@@ -100,50 +100,15 @@ test("every status has an English label", () => {
   }
 });
 
-test("an inspected disc is offered for review", () => {
+test("an inspected disc says so", () => {
   const shown = opticalImportPresentation(facts({ readPhase: "NONE" }));
   assert.equal(shown.status, "inspected");
-  assert.equal(shown.action, "REVIEW");
 });
 
-test("titles can be chosen while the disc is read, and viewed once chosen", () => {
-  assert.equal(
-    opticalImportPresentation(facts({ readPhase: "READING" })).action,
-    "REVIEW",
-  );
-  assert.equal(
-    opticalImportPresentation(
-      facts({ readPhase: "READING", selectionPhase: "CONFIRMED" }),
-    ).action,
-    "VIEW",
-  );
-});
-
-test("a paused read is offered for retry", () => {
-  const shown = opticalImportPresentation(facts({ readPhase: "PAUSED" }));
-  assert.equal(shown.status, "readPaused");
-  assert.equal(shown.action, "RETRY");
-});
-
-test("a failed FreeMKV read offers MakeMKV only when it is ready and untried", () => {
-  const failed = facts({
-    readPhase: "FAILED",
-    attentionCode: "OPTICAL_READER_FAILED",
-    readersTried: ["FREE_MKV"],
-  });
-  assert.equal(opticalImportPresentation(failed).action, "RETRY");
-  const shown = opticalImportPresentation({ ...failed, makemkvReady: true });
-  assert.equal(shown.status, "readFailed");
-  assert.equal(shown.tone, "danger");
-  assert.equal(shown.action, "TRY_MAKEMKV");
-  assert.equal(
-    opticalImportPresentation({
-      ...failed,
-      makemkvReady: true,
-      readersTried: ["FREE_MKV", "MAKE_MKV"],
-    }).action,
-    "RETRY",
-  );
+test("a started import whose disc is still scanned says it is starting", () => {
+  const shown = opticalImportPresentation(facts({ startWaiting: true }));
+  assert.equal(shown.status, "starting");
+  assert.ok(dictionary[shown.labelKey]);
 });
 
 test("after the read, the titles decide the status", () => {
@@ -158,7 +123,6 @@ test("after the read, the titles decide the status", () => {
     titleStages: ["PLACED", "FAILED"],
   });
   assert.equal(failed.status, "titleFailed");
-  assert.equal(failed.action, "VIEW");
   const status = (
     ...titleStages: OpticalImportFacts["titleStages"]
   ): ReturnType<typeof opticalImportPresentation>["status"] =>
@@ -180,16 +144,20 @@ test("after the read, the titles decide the status", () => {
   );
 });
 
-test("a closed import offers nothing to act on but its record", () => {
-  assert.equal(
-    opticalImportPresentation(facts({ state: "CANCELLED" })).action,
-    null,
-  );
+test("a row goes on with an open import, and shows how one ended", () => {
+  assert.equal(opticalImportOpens("OPEN"), "CONTINUE");
+  assert.equal(opticalImportOpens("COMPLETED"), "VIEW");
+  assert.equal(opticalImportOpens("FAILED"), "VIEW");
+  // Nothing of a cancelled or lapsed import is left to show.
+  assert.equal(opticalImportOpens("CANCELLED"), null);
+  assert.equal(opticalImportOpens("EXPIRED"), null);
+});
+
+test("a lapsed import says why it ended", () => {
   const expired = opticalImportPresentation(
     facts({ state: "EXPIRED", attentionCode: "OPTICAL_COPY_EXPIRED" }),
   );
   assert.equal(expired.status, "expired");
-  assert.equal(expired.action, null);
   assert.equal(
     opticalAttentionMessage(expired.attentionCode, t),
     dictionary["optical.refusal.copyExpired"],
@@ -445,21 +413,12 @@ test("an import as the API serves it reads as its facts", () => {
     readerReadBytes: null,
     readerTotalBytes: null,
     readerPhase: null,
-    readersTried: [
-      {
-        reader: "FREE_MKV",
-        endCode: null,
-        cause: null,
-        readBytes: null,
-        totalBytes: null,
-      },
-    ],
+    startWaiting: false,
     progress: { state: "RUNNING", stageCounts: [] },
   };
   const read = opticalImportFacts(row);
   assert.equal(read.totalBytes, 50_000_000_000);
   assert.equal(read.receivedBytes, 12_500_000_000);
-  assert.deepEqual(read.readersTried, ["FREE_MKV"]);
   assert.equal(opticalReadProgress(read)?.fraction, 0.25);
   assert.equal(opticalImportPresentation(read).status, "reading");
   const finished = opticalImportFacts({
@@ -487,7 +446,7 @@ test("an import whose titles all failed says so, not that it imports", () => {
     readerReadBytes: null,
     readerTotalBytes: null,
     readerPhase: null,
-    readersTried: [],
+    startWaiting: false,
     progress: {
       state: "NEEDS_YOU",
       stageCounts: [{ stage: "FAILED", count: 6 }],
@@ -498,7 +457,7 @@ test("an import whose titles all failed says so, not that it imports", () => {
   assert.equal(shown.tone, "danger");
 });
 
-test("only an open import the viewer may cancel can be cancelled", () => {
+test("an open or failed import can be cancelled by who may", () => {
   assert.equal(
     opticalImportCanCancel({ state: "OPEN", viewerCanCancel: true }),
     true,
@@ -507,12 +466,11 @@ test("only an open import the viewer may cancel can be cancelled", () => {
     opticalImportCanCancel({ state: "OPEN", viewerCanCancel: false }),
     false,
   );
-  for (const state of [
-    "COMPLETED",
-    "CANCELLED",
-    "EXPIRED",
-    "FAILED",
-  ] as const) {
+  assert.equal(
+    opticalImportCanCancel({ state: "FAILED", viewerCanCancel: true }),
+    true,
+  );
+  for (const state of ["COMPLETED", "CANCELLED", "EXPIRED"] as const) {
     assert.equal(
       opticalImportCanCancel({ state, viewerCanCancel: true }),
       false,
@@ -520,74 +478,91 @@ test("only an open import the viewer may cancel can be cancelled", () => {
   }
 });
 
-test("a drive imports a ready disc, and opens or cancels its open import", () => {
-  const imports = [
-    {
-      id: "a",
-      driveId: "w:1",
-      state: "CANCELLED" as const,
-      readPhase: "NONE" as const,
-      viewerCanCancel: true,
-    },
-    {
-      id: "b",
-      driveId: "w:1",
-      state: "OPEN" as const,
-      readPhase: "READING" as const,
-      viewerCanCancel: true,
-    },
-    {
-      id: "c",
-      driveId: "w:2",
-      state: "OPEN" as const,
-      readPhase: "NONE" as const,
-      viewerCanCancel: false,
-    },
+test("a drive is shown on its own only while no import is of its disc", () => {
+  const row = (
+    id: string,
+    driveId: string,
+    state: "OPEN" | "CANCELLED",
+    readPhase: "NONE" | "READING" = "NONE",
+    discLabel: string | null = "DISC",
+  ) => ({ id, driveId, state, readPhase, discLabel });
+  const drive = (
+    id: string,
+    state: "READY" | "READING" | "EMPTY",
+    label: string | null = "DISC",
+  ) => ({
+    id,
+    state,
+    label,
+    discKind: null,
+    finishedImportId: null,
+  });
+  const drives = [
+    drive("w:1", "READING"),
+    drive("w:2", "READY"),
+    drive("w:3", "READY"),
+    drive("w:4", "READY", "NEW DISC"),
+    drive("w:5", "EMPTY", null),
+    drive("w:6", "READY", null),
   ];
-  const open = opticalOpenImportsByDrive(imports);
-  assert.equal(open.get("w:1")?.id, "b");
-  assert.equal(open.get("w:3"), undefined);
-
-  assert.deepEqual(opticalDriveActions({ state: "READY" }, null), {
-    import: true,
-    view: false,
-    cancel: false,
-    eject: true,
-  });
-  assert.deepEqual(
-    opticalDriveActions({ state: "READING" }, open.get("w:1")!),
-    {
-      import: false,
-      view: true,
-      cancel: true,
-      eject: false,
-    },
+  const open = opticalOpenImportsByDrive(
+    [
+      row("ended", "w:1", "CANCELLED"),
+      row("waits", "w:1", "OPEN"),
+      row("reads", "w:1", "OPEN", "READING"),
+      row("cancelled", "w:2", "CANCELLED"),
+      row("inspected", "w:3", "OPEN"),
+      row("earlier", "w:4", "OPEN"),
+      row("ejected", "w:5", "OPEN"),
+      row("unnamed", "w:6", "OPEN"),
+    ],
+    drives,
   );
-  // Someone else's import opens for viewing but is not cancelled here.
-  // It holds no drive while it waits, so another disc can be imported.
-  assert.deepEqual(opticalDriveActions({ state: "READY" }, open.get("w:2")!), {
-    import: true,
-    view: true,
-    cancel: false,
-    eject: true,
-  });
-  assert.equal(opticalDriveActions({ state: "EMPTY" }, null).eject, true);
-  assert.equal(opticalDriveActions({ state: "FAULTED" }, null).eject, false);
+  // The import that holds the drive comes before one that waits.
+  assert.equal(open.get("w:1")?.id, "reads");
+  // One whose import ended, one with a new disc, and an empty one.
+  assert.deepEqual(
+    opticalDrivesWithoutImport(drives, open).map((each) => each.id),
+    ["w:2", "w:4", "w:5"],
+  );
 });
 
-test("a drive offers a new disc beside an import that no longer holds it", () => {
+test("a tray opens while its disc is neither inspected nor read", () => {
+  const row = (readPhase: "READY" | "READING" | "NAVIGATING" | "QUEUED") => ({
+    state: "OPEN" as const,
+    readPhase,
+  });
+  assert.equal(opticalDriveCanEject({ state: "READY" }, null), true);
+  assert.equal(opticalDriveCanEject({ state: "EMPTY" }, null), true);
+  assert.equal(opticalDriveCanEject({ state: "FAULTED" }, null), false);
+  assert.equal(opticalDriveCanEject({ state: "READING" }, null), false);
+  assert.equal(opticalDriveCanEject({ state: "READY" }, row("READY")), true);
+  for (const phase of ["READING", "NAVIGATING", "QUEUED"] as const) {
+    assert.equal(opticalDriveCanEject({ state: "READY" }, row(phase)), false);
+  }
+});
+
+test("a drive offers the open import of its disc and no second one", () => {
   const row = (
     id: string,
     driveId: string,
     readPhase: "READING" | "QUEUED" | "READY" | "HELD_FOR_DISC",
     titleId: string,
-  ) => ({ id, driveId, readPhase, titleId, state: "OPEN" as const });
+    discLabel = "DISC",
+  ) => ({
+    id,
+    driveId,
+    readPhase,
+    titleId,
+    discLabel,
+    state: "OPEN" as const,
+  });
   const drives = [
-    { id: "w:1", state: "READY" as const },
-    { id: "w:2", state: "READING" as const },
-    { id: "w:3", state: "EMPTY" as const },
-    { id: "w:4", state: "READY" as const },
-  ];
+    { id: "w:1", state: "READY" as const, label: "DISC" },
+    { id: "w:2", state: "READING" as const, label: "DISC" },
+    { id: "w:3", state: "EMPTY" as const, label: null },
+    { id: "w:4", state: "READY" as const, label: "NEW DISC" },
+  ].map((each) => ({ ...each, discKind: null, finishedImportId: null }));
   const { byDrive, elsewhere } = opticalDriveChoices(
     drives,
     [
@@ -597,6 +572,7 @@ test("a drive offers a new disc beside an import that no longer holds it", () =>
       row("waiting", "w:2", "READY", "t1"),
       row("reading", "w:2", "READING", "t2"),
       row("held", "w:3", "HELD_FOR_DISC", "t1"),
+      row("earlier", "w:4", "READY", "t1"),
       row("gone", "w:9", "READY", "t1"),
       row("gone-other", "w:9", "READY", "t2"),
     ],
@@ -606,18 +582,17 @@ test("a drive offers a new disc beside an import that no longer holds it", () =>
     const choice = byDrive.get(drive);
     return [choice?.inspect, choice?.view?.id ?? null];
   };
-  // A finished read keeps its import, not the drive: this title's first.
-  assert.deepEqual(offered("w:1"), [true, "own"]);
+  // Its disc is imported already: this title's own import first.
+  assert.deepEqual(offered("w:1"), [false, "own"]);
   // The import that reads the disc holds the drive.
   assert.deepEqual(offered("w:2"), [false, "reading"]);
   assert.deepEqual(offered("w:3"), [false, "held"]);
+  // Another disc went in after the import's left.
   assert.deepEqual(offered("w:4"), [true, null]);
-  // This title's other imports are still offered: a second on one drive, one
-  // whose drive another title's import holds, and one on a drive no worker
-  // reports now.
+  // This title's other imports are still offered.
   assert.deepEqual(
     elsewhere.map((each) => each.id),
-    ["own-second", "waiting", "gone"],
+    ["own-second", "waiting", "earlier", "gone"],
   );
 });
 
@@ -626,8 +601,10 @@ test("only an inspected import without a title waits for its read to start", () 
     state: "OPEN" as const,
     readPhase: "NONE" as const,
     titleId: null,
+    startWaiting: false,
   };
   assert.equal(opticalImportAwaitsStart(row), true);
+  assert.equal(opticalImportAwaitsStart({ ...row, startWaiting: true }), false);
   assert.equal(opticalImportAwaitsStart({ ...row, titleId: "t1" }), false);
   assert.equal(
     opticalImportAwaitsStart({ ...row, readPhase: "NAVIGATING" }),
@@ -689,30 +666,6 @@ test("a failed read says how much of it had arrived, when any had", () => {
   );
   assert.equal(
     opticalReadStoppedAt({ ...failed, readPhase: "READING" }, say),
-    null,
-  );
-});
-
-test("the title an import is viewed from stands picked until it is cleared", () => {
-  const from = {
-    titleId: null,
-    startForTitleId: null,
-    suggestedTitleId: "page",
-    picked: null,
-  };
-  assert.equal(opticalImportTargetId(from), "page");
-  assert.equal(
-    opticalImportTargetId({ ...from, picked: { title: null } }),
-    null,
-  );
-  assert.equal(
-    opticalImportTargetId({ ...from, picked: { title: { id: "other" } } }),
-    "other",
-  );
-  // An import that has its title keeps it, wherever it is viewed from.
-  assert.equal(opticalImportTargetId({ ...from, titleId: "own" }), "own");
-  assert.equal(
-    opticalImportTargetId({ ...from, suggestedTitleId: null }),
     null,
   );
 });

@@ -2651,36 +2651,25 @@ impl AppUseCase {
         Ok(job)
     }
 
-    /// Queue the copy of a held disc import's title with a profile. The job
+    /// Queue the copy of a held disc import's title with `profile`, which
+    /// the job keeps as it is now: it need not be a stored one. The job
     /// reads the disc folder only. Callers check permission.
     #[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
     pub(crate) async fn queue_disc_import_job(
         &self,
         import: DiscImportJob,
-        profile_id: &str,
+        profile: &crate::transcode_profiles::TranscodeProfile,
         origin: TranscodeJobOrigin,
     ) -> AppResult<TranscodeJob> {
         self.ensure_transcoding_allowed()?;
-        let profile = self
-            .services
-            .config
-            .transcode_profiles
-            .get(profile_id)
-            .await?
-            .ok_or_else(|| {
-                AppError::not_found_reason(
-                    refusal::JobReason::ProfileNotFound,
-                    format!("transcode profile {profile_id}"),
-                )
-            })?;
         if let Some(facet) = &import.facet {
             self.ensure_facet_enabled(facet, "Transcoding a file")
                 .await?;
         }
-        let mut plan = plan::compose_disc(&profile, &import.disc)?;
+        let mut plan = plan::compose_disc(profile, &import.disc)?;
         // The copied title is planned later; the languages it keeps are
         // the title's settings now, as a media file's job takes them.
-        if keeps_user_languages(&profile) {
+        if keeps_user_languages(profile) {
             let title = self
                 .services
                 .catalog
@@ -4418,6 +4407,8 @@ impl AppUseCase {
         self.sweep_transcode_comparisons().await;
         // Inspections live in this process's tasks: none survives a restart.
         self.end_stale_optical_navigation(None).await;
+        // A start that waited for a scan goes on once its worker is back.
+        self.restore_waiting_optical_starts().await;
         // A read an earlier write left queued or reading with no job.
         self.fail_optical_reads_without_job().await;
         // A disc read's files must still be where a ready import says, one
@@ -7922,7 +7913,13 @@ impl AppUseCase {
                 retry: None,
             });
         };
-        if let Some(expected) = super::place::expected_dolby_vision(job) {
+        let expected = super::place::expected_dolby_vision(job);
+        let was_encoded = job
+            .disc
+            .as_ref()
+            .is_some_and(|disc| disc.stage == DiscStage::Encode);
+        let mut encoded = None;
+        if expected.is_some() || was_encoded {
             // A file that cannot be read is left to the import, which reads
             // it again and rejects it with its own reason.
             if let Ok(
@@ -7932,7 +7929,10 @@ impl AppUseCase {
                 .analyze_transcode_file(output.clone(), source_analysis::QUEUED_ANALYSIS_LIMIT)
                 .await
             {
-                super::place::dolby_vision_kept(Some(expected), analysis.dovi_profile)?;
+                if expected.is_some() {
+                    super::place::dolby_vision_kept(expected, analysis.dovi_profile)?;
+                }
+                encoded = was_encoded.then(|| analysis.derived_labels());
             }
         }
         match complete_disc_import(
@@ -7942,6 +7942,7 @@ impl AppUseCase {
             &job.title_id,
             &output,
             job.disc.as_ref(),
+            encoded.as_ref(),
             &original,
         )
         .await

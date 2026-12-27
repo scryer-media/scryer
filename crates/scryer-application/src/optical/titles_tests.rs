@@ -8,7 +8,7 @@ use scryer_transcode_link::navigation::{NavEntry, contents_required};
     reason = "share the download tests' playlist and clip builders"
 )]
 #[path = "../lib_tests/authored_disc/disc_image.rs"]
-mod authored;
+pub(crate) mod authored;
 
 const ID: &str = "6f1c2a1e-3b9d-4c0e-9a51-2f7d8e4b6a10";
 
@@ -36,7 +36,7 @@ pub(crate) fn frame(files: &[(&str, Vec<u8>)]) -> Vec<u8> {
 }
 
 /// One stream table per play item, offering AVC video on packet id 0x1011.
-fn playlist(cuts: &[(&str, u32, u32)]) -> Vec<u8> {
+pub(crate) fn playlist(cuts: &[(&str, u32, u32)]) -> Vec<u8> {
     let mut bytes = authored::mpls(cuts);
     let items = bytes.split_off(50);
     let mut table = vec![0_u8; 14];
@@ -150,10 +150,57 @@ fn title_sizes_come_from_the_stored_navigation_and_the_read_folder_agrees() {
         half * 3
     );
     assert_eq!(titles_bytes(&before, &listing, &["99999".into()]), 0);
+    // What is told before the read counts the chosen titles only, and
+    // nothing when one of them is not on the disc.
+    let chosen = |ids: &[&str]| {
+        let ids: Vec<String> = ids.iter().map(ToString::to_string).collect();
+        chosen_titles_bytes(&before, &listing, &ids)
+    };
+    assert_eq!(chosen(&["00001"]), Some(half));
+    assert_eq!(chosen(&["00001", "00002"]), Some(half * 3));
+    assert_eq!(chosen(&["00001", "99999"]), None);
+    // 00002 plays its clip twice, a loop that is not offered: it counts only
+    // where it was chosen, and then what 00001 plays of it counts once.
+    let data = |ids: &[&str]| {
+        let ids: Vec<String> = ids.iter().map(ToString::to_string).collect();
+        title_data(&before, &listing, &ids).map(|data| (data.chosen, data.all))
+    };
+    assert_eq!(data(&["00001"]), Some((half, half)));
+    assert_eq!(data(&["00002"]), Some((half * 2, half * 2)));
+    assert_eq!(data(&["00001", "00002"]), Some((half * 2, half * 2)));
+    assert_eq!(data(&["00001", "99999"]), None);
 
     let after = probe_tree_blocking(scratch.path(), ID).unwrap();
     let confirmed = ["00001".to_string(), "00002".to_string()];
     assert!(stale_titles(&before, &after, &confirmed).is_empty());
+}
+
+/// What a play-all plays with its parts counts once, so its parts are half of
+/// the disc each and all of it together.
+#[test]
+fn a_play_all_and_its_parts_count_what_they_share_once() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mut files = disc_of_two_clips();
+    files.push((
+        "BDMV/PLAYLIST/00003.mpls",
+        playlist(&[("00001", 0, 65_536), ("00002", 0, 65_536)]),
+    ));
+    files.sort_by_key(|(path, _)| *path);
+    stored(scratch.path(), &files, &[]);
+    let (listing, disc) = probe_stored_navigation_blocking(scratch.path(), ID).unwrap();
+    let clip = include_bytes!("../../test-fixtures/media/matrix_ts_002.m2ts").len() as u64;
+    for (ids, chosen) in [
+        (&["00001"][..], clip),
+        (&["00002"], clip),
+        (&["00001", "00002"], clip * 2),
+        (&["00003"], clip * 2),
+        (&["00001", "00003"], clip * 2),
+        (&["00001", "00002", "00003"], clip * 2),
+    ] {
+        let ids: Vec<String> = ids.iter().map(ToString::to_string).collect();
+        let data = title_data(&disc, &listing, &ids).unwrap();
+        assert_eq!((data.chosen, data.all), (chosen, clip * 2), "{ids:?}");
+    }
 }
 
 /// A disc folder held in memory, whose names match only as they are spelled:

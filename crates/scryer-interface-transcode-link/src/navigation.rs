@@ -1,10 +1,11 @@
 //! Direct requests of a drive, a disc's navigation data, the list of
-//! titles MakeMKV finds on it and its menu, live only for the owning control
-//! stream.
+//! titles MakeMKV finds on it, its menu and early previews of its titles, live
+//! only for the owning control stream.
 //! Frames never become scratch pieces or enter the encoder queue.
 
 use super::*;
-use scryer_application::optical::early_menu::{self, FetchedMenu, MenuFetchEnd};
+use scryer_application::optical::early_menu::{self, FetchedMenu, MenuAnswer, MenuFetchEnd};
+use scryer_application::optical::early_previews::reported_end;
 use scryer_application::optical::refusal::{DriveRequestError, FailedNavigation, PassReason};
 use scryer_application::optical::{
     OpticalMenuFetch, OpticalReadCause, OpticalReadCauseKind, read_cause, with_navigation_fault,
@@ -13,6 +14,7 @@ use scryer_transcode_command::{PassKind, PassSpec};
 use scryer_transcode_link::accept::output_budget;
 use scryer_transcode_link::api::MAX_NAVIGATION_BYTES;
 use scryer_transcode_link::checkin::{DriveState, Optical};
+use scryer_transcode_link::early_previews::{self, EarlyPreview, MAX_FRAME_BYTES};
 use scryer_transcode_link::menu_pages::{DiscLanguage, MAX_MENU_PAGES_BYTES, MenuPagesState};
 use scryer_transcode_link::messages::{DriveSource, PassReport};
 use scryer_transcode_link::navigation_fault::IoFaultKind;
@@ -33,8 +35,9 @@ enum Wanted {
     /// pass's report carries.
     Titles([u8; 32]),
     /// The menu of the disc of this fingerprint, its finished pages uploaded
-    /// as one frame, in this language where the menu has it.
-    Menu([u8; 32], Option<DiscLanguage>),
+    /// as one frame, in this language where the menu has it; then, where the
+    /// last is set, early previews of its titles, each a frame of its own.
+    Menu([u8; 32], Option<DiscLanguage>, bool),
 }
 
 impl Wanted {
@@ -60,7 +63,7 @@ impl Wanted {
     fn fingerprint(self) -> Option<[u8; 32]> {
         match self {
             Self::Frame => None,
-            Self::Titles(fingerprint) | Self::Menu(fingerprint, _) => Some(fingerprint),
+            Self::Titles(fingerprint) | Self::Menu(fingerprint, ..) => Some(fingerprint),
         }
     }
 }
@@ -117,7 +120,7 @@ pub(super) fn drive_ready(state: DriveState) -> Result<(), DriveRequestError> {
 
 /// The answer to a [`Wanted`] request.
 enum Reply {
-    Frame(Vec<u8>),
+    Frame(Bytes),
     /// The pass for the navigation data ended without it, and what the worker
     /// said of it.
     Failed {
@@ -125,10 +128,10 @@ enum Reply {
         report: Box<OpticalReadReport>,
     },
     Titles(TitleScan),
-    /// What the worker brought of the menu, or why it brought nothing, and
-    /// whether its pass was done.
+    /// What the worker brought of the menu, or why it brought nothing, how
+    /// its early previews ended, and whether its pass was done.
     Menu {
-        menu: Result<FetchedMenu, MenuFetchEnd>,
+        answer: MenuAnswer,
         done: bool,
     },
 }
@@ -149,7 +152,7 @@ impl Reply {
 #[derive(Default)]
 pub(super) struct Arriving {
     bytes: NavigationBytes,
-    committed: Option<Vec<u8>>,
+    committed: Option<Bytes>,
 }
 
 pub(super) struct Navigation {
@@ -158,6 +161,9 @@ pub(super) struct Navigation {
     connection: ConnectionId,
     /// The navigation frame, or the frame of the menu's pages.
     frame: Arriving,
+    /// The early previews on their way, by their index; each goes when it
+    /// came. Its lease bounds what a worker may have here.
+    stills: HashMap<u32, Arriving>,
     wanted: Wanted,
     answer: Option<oneshot::Sender<Answer<Reply>>>,
 }
@@ -168,6 +174,7 @@ fn frame_limit(target: Target) -> Option<u64> {
     match target {
         Target::Navigation { .. } => Some(MAX_NAVIGATION_BYTES),
         Target::MenuPages { .. } => Some(MAX_MENU_PAGES_BYTES),
+        Target::EarlyPreview { .. } => Some(MAX_FRAME_BYTES as u64),
         Target::Video { .. }
         | Target::Side { .. }
         | Target::CompareSource { .. }
@@ -188,7 +195,7 @@ pub(crate) fn takes(target: Target) -> bool {
 /// What a pass that ended as `report` says brought of the disc's menu, with
 /// the frame it uploaded; `None` when nothing is said of a menu, or it says
 /// that all of it came and nothing did.
-pub(super) fn brought_menu(report: &PassReport, frame: Option<Vec<u8>>) -> Option<FetchedMenu> {
+pub(super) fn brought_menu(report: &PassReport, frame: Option<Bytes>) -> Option<FetchedMenu> {
     let state = report.menu_pages.clone();
     match (&state, &frame) {
         (None | Some(MenuPagesState::Complete), None) => None,
@@ -288,6 +295,18 @@ pub(super) fn write_block(
     Ok(())
 }
 
+/// The frame that came as `bytes`, held to what its worker says of it.
+fn whole_frame(bytes: &Mutex<Vec<u8>>, finish: &UploadFinish) -> Result<Bytes, LinkError> {
+    let bytes = std::mem::take(&mut *bytes.lock().unwrap_or_else(|e| e.into_inner()));
+    if bytes.len() as u64 != finish.size || crc64(&bytes) != finish.crc {
+        return Err(LinkError::new(
+            ErrorKind::UploadMismatch,
+            "invalid navigation frame CRC64-NVMe",
+        ));
+    }
+    Ok(bytes.into())
+}
+
 fn pass_spec(wanted: Wanted) -> PassSpec {
     PassSpec {
         kind: wanted.pass(),
@@ -305,15 +324,33 @@ fn pass_spec(wanted: Wanted) -> PassSpec {
         preview_clip: None,
         menu_text: None,
         title_read: None,
+        range_read: None,
     }
 }
 
 impl Inner {
-    /// Where the frame of `job` on `worker` goes: a direct request's that
-    /// still waits for it, or the menu of a disc read's current run.
-    fn frame_of(&mut self, worker: &str, job: &str) -> Option<&mut Arriving> {
+    /// Where the frame of `job` for `target` on `worker` goes: a direct
+    /// request's that still waits for it, or the menu of a disc read's current
+    /// run.
+    fn frame_of(&mut self, worker: &str, job: &str, target: Target) -> Option<&mut Arriving> {
+        let still = match target {
+            Target::EarlyPreview { index, .. } => Some(index),
+            _ => None,
+        };
         if let Some(nav) = self.navigation.get_mut(job) {
-            return (nav.worker == worker && nav.answer.is_some()).then_some(&mut nav.frame);
+            if nav.worker != worker || nav.answer.is_none() {
+                return None;
+            }
+            return match (still, nav.wanted) {
+                (None, _) => Some(&mut nav.frame),
+                (Some(index), Wanted::Menu(_, _, true)) => {
+                    Some(nav.stills.entry(index).or_default())
+                }
+                (Some(_), Wanted::Menu(..) | Wanted::Frame | Wanted::Titles(_)) => None,
+            };
+        }
+        if still.is_some() {
+            return None;
         }
         self.jobs
             .get_mut(job)
@@ -324,7 +361,7 @@ impl Inner {
 
 impl Arriving {
     /// The frame that came whole, which is then no longer held here.
-    pub(super) fn take(&mut self) -> Option<Vec<u8>> {
+    pub(super) fn take(&mut self) -> Option<Bytes> {
         self.committed.take()
     }
 }
@@ -341,7 +378,7 @@ impl LinkJobs {
             .ask_drive(worker, job, drive_id, generation, Wanted::Frame)
             .await?
         {
-            Reply::Frame(frame) => Ok(frame),
+            Reply::Frame(frame) => Ok(frame.into()),
             Reply::Failed { error, report } => Err(FailedNavigation {
                 error,
                 report: Some(report),
@@ -377,8 +414,10 @@ impl LinkJobs {
     }
 
     /// The menu of the disc in a drive as its worker drew it, in the
-    /// two-letter `language` where the menu has it, or why there is nothing.
-    /// Dropping the future has the worker stop and free the drive.
+    /// two-letter `language` where the menu has it, or why there is nothing,
+    /// with how its early previews of the titles ended where `previews` asks
+    /// for them. Dropping the future has the worker stop and free the drive.
+    #[allow(clippy::too_many_arguments)]
     pub async fn optical_menu_clips(
         &self,
         worker: &str,
@@ -387,16 +426,18 @@ impl LinkJobs {
         generation: u64,
         fingerprint: [u8; 32],
         language: Option<&str>,
-    ) -> Result<FetchedMenu, MenuFetchEnd> {
-        let wanted = Wanted::Menu(fingerprint, language.and_then(DiscLanguage::new));
+        previews: bool,
+    ) -> MenuAnswer {
+        let language = language.and_then(DiscLanguage::new);
+        let wanted = Wanted::Menu(fingerprint, language, previews);
         match self
             .ask_drive(worker, job, drive_id, generation, wanted)
             .await
         {
-            Ok(Reply::Menu { menu, .. }) => menu,
-            Ok(Reply::Failed { error, .. }) => Err(early_menu::refused_fetch(error).into()),
-            Ok(Reply::Frame(_) | Reply::Titles(_)) => Err(OpticalMenuFetch::Failed.into()),
-            Err(error) => Err(early_menu::refused_fetch(error).into()),
+            Ok(Reply::Menu { answer, .. }) => answer,
+            Ok(Reply::Failed { error, .. }) => early_menu::refused_fetch(error).into(),
+            Ok(Reply::Frame(_) | Reply::Titles(_)) => OpticalMenuFetch::Failed.into(),
+            Err(error) => early_menu::refused_fetch(error).into(),
         }
     }
 
@@ -499,6 +540,7 @@ impl LinkJobs {
                         drive: drive_id.to_owned(),
                         connection: conn.id,
                         frame: Arriving::default(),
+                        stills: HashMap::new(),
                         wanted,
                         answer: Some(answer),
                     },
@@ -527,9 +569,10 @@ impl LinkJobs {
                     resume: None,
                     title: None,
                     menu_language: match wanted {
-                        Wanted::Menu(_, language) => language,
+                        Wanted::Menu(_, language, _) => language,
                         Wanted::Frame | Wanted::Titles(_) => None,
                     },
+                    early_previews: matches!(wanted, Wanted::Menu(_, _, true)),
                 };
                 for (slot, push) in slots.zip([grant, pass]) {
                     slot.send(push);
@@ -618,45 +661,59 @@ impl LinkJobs {
     ) -> Result<(NavigationBytes, u64), LinkError> {
         let limit = frame_limit(upload.target()).ok_or_else(unknown)?;
         self.lock()
-            .frame_of(worker, upload.job())
+            .frame_of(worker, upload.job(), upload.target())
             .map(|arriving| (arriving.bytes.clone(), limit))
             .ok_or_else(unknown)
     }
 
     pub(super) async fn finish_navigation(
         &self,
+        sink: &dyn JobSink,
         worker: &str,
         upload: &UploadLease,
         finish: UploadFinish,
     ) -> Result<u64, LinkError> {
+        if let Target::EarlyPreview { index, .. } = upload.target() {
+            let taken = self
+                .finish_early_preview(sink, worker, upload, finish)
+                .await;
+            if let Some(nav) = self.lock().navigation.get_mut(upload.job()) {
+                nav.stills.remove(&index);
+            }
+            return taken;
+        }
         let (bytes, _) = self.navigation_bytes(worker, upload)?;
         let sealed = match self.leases.seal(upload, &finish) {
             Ok(sealed) => sealed,
             Err(error) if error.kind() == ErrorKind::UploadCommitted => return Ok(KEEP_FROM),
             Err(error) => return Err(error),
         };
-        let frame = self
-            .blocking(move || {
-                let bytes = std::mem::take(&mut *bytes.lock().unwrap_or_else(|e| e.into_inner()));
-                if bytes.len() as u64 != finish.size || crc64(&bytes) != finish.crc {
-                    return Err(LinkError::new(
-                        ErrorKind::UploadMismatch,
-                        "invalid navigation frame CRC64-NVMe",
-                    ));
-                }
-                Ok(bytes)
-            })
-            .await;
+        let frame = self.blocking(move || whole_frame(&bytes, &finish)).await;
         let mut inner = self.lock();
         match frame {
             // Nothing but a move in memory, so the runtime does not wait.
             Ok(frame) => {
-                let arriving = inner.frame_of(worker, upload.job()).ok_or_else(unknown)?;
+                // The pass goes on after these pages, for minutes at most, so
+                // they are not left to wait for its end.
+                let early = inner
+                    .navigation
+                    .get(upload.job())
+                    .is_some_and(|nav| matches!(nav.wanted, Wanted::Menu(_, _, true)))
+                    .then(|| frame.clone());
+                let arriving = inner
+                    .frame_of(worker, upload.job(), upload.target())
+                    .ok_or_else(unknown)?;
                 match self.leases.commit(sealed, || {
                     arriving.committed = Some(frame);
                     Ok(KEEP_FROM)
                 })? {
-                    Commit::Stands(keep_from) => Ok(keep_from),
+                    Commit::Stands(keep_from) => {
+                        drop(inner);
+                        if let Some(pages) = early {
+                            sink.optical_menu_pages(worker, upload.job(), pages);
+                        }
+                        Ok(keep_from)
+                    }
                     Commit::LeaseEnded(_) => {
                         arriving.committed = None;
                         Err(unknown())
@@ -674,6 +731,40 @@ impl LinkJobs {
                 }
                 Err(error)
             }
+        }
+    }
+
+    /// Take one early preview that came whole. It is kept before the worker is
+    /// answered, so what it counts as sent is here; whatever is wrong with it
+    /// ends the previews alone, never the request for the menu.
+    async fn finish_early_preview(
+        &self,
+        sink: &dyn JobSink,
+        worker: &str,
+        upload: &UploadLease,
+        finish: UploadFinish,
+    ) -> Result<u64, LinkError> {
+        let (bytes, _) = self.navigation_bytes(worker, upload)?;
+        let sealed = match self.leases.seal(upload, &finish) {
+            Ok(sealed) => sealed,
+            Err(error) if error.kind() == ErrorKind::UploadCommitted => return Ok(KEEP_FROM),
+            Err(error) => return Err(error),
+        };
+        let preview: EarlyPreview = self
+            .blocking(move || {
+                early_previews::decode(&whole_frame(&bytes, &finish)?)
+                    .map_err(|_| LinkError::new(ErrorKind::UploadMismatch, "invalid early preview"))
+            })
+            .await?;
+        if !sink
+            .optical_early_preview(worker, upload.job(), preview)
+            .await
+        {
+            return Err(unknown());
+        }
+        match self.leases.commit(sealed, || Ok(KEEP_FROM))? {
+            Commit::Stands(keep_from) => Ok(keep_from),
+            Commit::LeaseEnded(_) => Err(unknown()),
         }
     }
 
@@ -720,7 +811,9 @@ impl LinkJobs {
                             Err(MenuFetchEnd::without_pages(told, state, cause))
                         }
                     };
-                    Some(Reply::Menu { menu, done })
+                    let previews = report.early_previews.as_ref().map(reported_end);
+                    let answer = MenuAnswer { menu, previews };
+                    Some(Reply::Menu { answer, done })
                 }
                 Wanted::Frame => match ended {
                     Some(ended) => Some(Reply::Failed {

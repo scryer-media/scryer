@@ -3,14 +3,10 @@ import { describe, it } from "node:test";
 
 import {
   type OpticalEpisodeSuggestionSource,
-  applySuggestions,
+  fillSuggestions,
   menuTextPending,
-  openSuggestions,
-  suggestedByDiscDb,
-  suggestedByMenu,
   suggestedEpisodes,
   suggestionOrigins,
-  undoSuggestions,
 } from "./optical-episode-suggestions.ts";
 
 const suggestion = (
@@ -56,84 +52,85 @@ describe("suggestedEpisodes", () => {
   });
 });
 
-describe("applySuggestions", () => {
+describe("fillSuggestions", () => {
   const suggested = new Map([
     ["t1", "e1"],
     ["t2", "e2"],
     ["t3", "e3"],
-    ["t4", "e4"],
   ]);
+  const all = new Set(["t1", "t2", "t3"]);
 
-  it("links only empty listed titles with unlinked episodes", () => {
-    const assignments = new Map<string, readonly string[]>([
-      ["t2", ["e9"]],
-      ["t5", ["e3"]],
-    ]);
-    const { next, applied } = applySuggestions(
-      assignments,
-      suggested,
-      new Set(["t1", "t2", "t3"]),
-    );
-    assert.deepEqual(applied, [{ titleId: "t1", episodeId: "e1" }]);
-    assert.deepEqual(
-      [...next],
-      [
-        ["t2", ["e9"]],
-        ["t5", ["e3"]],
-        ["t1", ["e1"]],
-      ],
-    );
-    // Nothing changed for the operator's own links.
+  it("fills every title the operator has not chosen for", () => {
+    const { assignments, filled } = fillSuggestions(new Map(), suggested, all);
     assert.deepEqual(
       [...assignments],
       [
-        ["t2", ["e9"]],
-        ["t5", ["e3"]],
-      ],
-    );
-  });
-
-  it("returns the same assignments when nothing fits", () => {
-    const assignments = new Map<string, readonly string[]>();
-    const result = applySuggestions(assignments, suggested, new Set());
-    assert.equal(result.next, assignments);
-    assert.deepEqual(result.applied, []);
-  });
-
-  it("undo removes only what it linked and keeps later edits", () => {
-    const { next, applied } = applySuggestions(
-      new Map(),
-      suggested,
-      new Set(["t1", "t2"]),
-    );
-    const edited = new Map(next);
-    edited.set("t2", ["e2", "e7"]);
-    edited.set("t1", []);
-    edited.delete("t1");
-    edited.set("t6", ["e1"]);
-    assert.deepEqual(
-      [...undoSuggestions(edited, applied)],
-      [
-        ["t2", ["e7"]],
-        ["t6", ["e1"]],
-      ],
-    );
-  });
-});
-
-describe("openSuggestions", () => {
-  it("leaves out suggestions already followed", () => {
-    const open = openSuggestions(
-      new Map([
         ["t1", ["e1"]],
-        ["t2", ["e9"]],
+        ["t2", ["e2"]],
+        ["t3", ["e3"]],
+      ],
+    );
+    assert.deepEqual([...filled], ["t1", "t2", "t3"]);
+  });
+
+  it("never replaces a choice, nor fills a title that was cleared", () => {
+    const own = new Map<string, readonly string[]>([
+      ["t1", ["e9"]],
+      ["t2", []],
+    ]);
+    const { assignments, filled } = fillSuggestions(own, suggested, all);
+    assert.deepEqual(
+      [...assignments],
+      [
+        ["t1", ["e9"]],
+        ["t3", ["e3"]],
+      ],
+    );
+    assert.deepEqual([...filled], ["t3"]);
+    // A later, different suggestion changes neither.
+    const later = fillSuggestions(
+      own,
+      new Map([
+        ["t1", "e4"],
+        ["t2", "e5"],
       ]),
+      all,
+    );
+    assert.deepEqual([...later.assignments], [["t1", ["e9"]]]);
+  });
+
+  it("takes a late suggestion for a title still untouched", () => {
+    const own = new Map<string, readonly string[]>([["t1", ["e1"]]]);
+    assert.deepEqual([...fillSuggestions(own, new Map(), all).filled], []);
+    assert.deepEqual(
+      [...fillSuggestions(own, suggested, all).filled],
+      ["t2", "t3"],
+    );
+  });
+
+  it("leaves an episode the operator placed out of every other title", () => {
+    const own = new Map<string, readonly string[]>([["t3", ["e1"]]]);
+    const { assignments } = fillSuggestions(own, suggested, all);
+    assert.equal(assignments.has("t1"), false);
+    assert.deepEqual(assignments.get("t2"), ["e2"]);
+  });
+
+  it("fills neither of two titles suggested the same episode", () => {
+    const { filled } = fillSuggestions(
+      new Map(),
       new Map([
         ["t1", "e1"],
-        ["t2", "e2"],
+        ["t2", "e1"],
+        ["t3", "e3"],
       ]),
+      all,
     );
-    assert.deepEqual([...open], [["t2", "e2"]]);
+    assert.deepEqual([...filled], ["t3"]);
+  });
+
+  it("fills only titles that accept a suggestion", () => {
+    const { filled } = fillSuggestions(new Map(), suggested, new Set(["t2"]));
+    assert.deepEqual([...filled], ["t2"]);
   });
 });
 
@@ -165,19 +162,6 @@ describe("suggestionOrigins", () => {
         ["t8", "BOTH"],
       ],
     );
-  });
-
-  it("counts a suggestion both sources give for each of them", () => {
-    const both = new Map([["t1", "BOTH"]] as const);
-    assert.equal(suggestedByDiscDb(both), true);
-    assert.equal(suggestedByMenu(both), true);
-    for (const origin of ["MENU_TEXT", "MENU_PAGE_LINK"] as const) {
-      const menu = new Map([["t1", origin]]);
-      assert.equal(suggestedByDiscDb(menu), false);
-      assert.equal(suggestedByMenu(menu), true);
-    }
-    assert.equal(suggestedByMenu(new Map([["t1", "THE_DISC_DB"]])), false);
-    assert.equal(suggestedByMenu(new Map()), false);
   });
 });
 

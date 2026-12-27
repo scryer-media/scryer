@@ -24,6 +24,8 @@ export type {
 
 /** The facts of an import that its status is shown from. */
 export type OpticalImportFacts = {
+  /** A start waits for the list of the disc's titles. */
+  startWaiting: boolean;
   state: OpticalImportState;
   readPhase: OpticalReadPhase;
   selectionPhase: OpticalSelectionPhase;
@@ -38,10 +40,6 @@ export type OpticalImportFacts = {
     totalBytes: number;
     phase: OpticalReaderPhase;
   } | null;
-  /** The readers already tried on this disc. */
-  readersTried: readonly OpticalReaderKind[];
-  /** Whether the drive's worker has MakeMKV ready to read with. */
-  makemkvReady: boolean;
   /** The stages the chosen titles are at, in any order. */
   titleStages: readonly OpticalTitleStage[];
 };
@@ -53,6 +51,7 @@ export type OpticalImportStatus =
   | "inspecting"
   | "inspectionFailed"
   | "inspected"
+  | "starting"
   | "queued"
   | "reading"
   | "heldForDisc"
@@ -68,16 +67,11 @@ export type OpticalImportStatus =
   | "expired"
   | "failed";
 
-/** The one action offered beside an import's status. */
-export type OpticalImportAction =
-  "VIEW" | "REVIEW" | "TRY_MAKEMKV" | "RETRY" | null;
-
 export type OpticalImportPresentation = {
   status: OpticalImportStatus;
   /** The translation key of the status. */
   labelKey: string;
   tone: OpticalStatusTone;
-  action: OpticalImportAction;
   /** The attention code, when the import carries one. */
   attentionCode: string | null;
 };
@@ -86,6 +80,7 @@ const STATUS_TONE: Record<OpticalImportStatus, OpticalStatusTone> = {
   inspecting: "info",
   inspectionFailed: "danger",
   inspected: "accent",
+  starting: "info",
   queued: "warning",
   reading: "info",
   heldForDisc: "warning",
@@ -104,14 +99,12 @@ const STATUS_TONE: Record<OpticalImportStatus, OpticalStatusTone> = {
 
 function present(
   status: OpticalImportStatus,
-  action: OpticalImportAction,
   facts: Pick<OpticalImportFacts, "attentionCode">,
 ): OpticalImportPresentation {
   return {
     status,
     labelKey: `optical.status.${status}`,
     tone: STATUS_TONE[status],
-    action,
     attentionCode: facts.attentionCode,
   };
 }
@@ -127,68 +120,55 @@ const TITLE_ENDS: ReadonlySet<OpticalTitleStage> = new Set([
 /** The status after the read, from where the selected titles stand. */
 function afterRead(facts: OpticalImportFacts): OpticalImportPresentation {
   if (facts.selectionPhase === "AWAITING") {
-    return present("awaitingSelection", "REVIEW", facts);
+    return present("awaitingSelection", facts);
   }
   const some = (stage: OpticalTitleStage) => facts.titleStages.includes(stage);
   // What waits for the operator is said first, though others still copy.
-  if (some("FAILED")) return present("titleFailed", "VIEW", facts);
-  if (some("HELD")) return present("titleHeld", "VIEW", facts);
+  if (some("FAILED")) return present("titleFailed", facts);
+  if (some("HELD")) return present("titleHeld", facts);
   if (facts.titleStages.some((stage) => !TITLE_ENDS.has(stage))) {
-    return present("importing", "VIEW", facts);
+    return present("importing", facts);
   }
-  if (some("PLACED")) return present("completed", "VIEW", facts);
-  if (some("CANCELLED")) return present("cancelled", "VIEW", facts);
-  return present("importing", "VIEW", facts);
+  if (some("PLACED")) return present("completed", facts);
+  if (some("CANCELLED")) return present("cancelled", facts);
+  return present("importing", facts);
 }
 
-/**
- * One status for an import, its tone, and the one action offered: a disc to
- * review while it is inspected or read, MakeMKV when FreeMKV failed and
- * MakeMKV is ready but untried, Retry for anything else that failed.
- */
+/** One status for an import, and its tone. */
 export function opticalImportPresentation(
   facts: OpticalImportFacts,
 ): OpticalImportPresentation {
   switch (facts.state) {
     case "COMPLETED":
-      return present("completed", "VIEW", facts);
+      return present("completed", facts);
     case "CANCELLED":
-      return present("cancelled", null, facts);
+      return present("cancelled", facts);
     case "EXPIRED":
-      return present("expired", null, facts);
+      return present("expired", facts);
     case "FAILED":
-      return present("failed", "VIEW", facts);
+      return present("failed", facts);
     case "OPEN":
       break;
   }
-  const reviewWhileReading =
-    facts.selectionPhase === "AWAITING" ? "REVIEW" : "VIEW";
   switch (facts.readPhase) {
     case "NAVIGATING":
-      return present("inspecting", null, facts);
+      return present("inspecting", facts);
     case "NAVIGATION_FAILED":
-      return present("inspectionFailed", "RETRY", facts);
+      return present("inspectionFailed", facts);
     case "NONE":
-      return present("inspected", "REVIEW", facts);
+      return present(facts.startWaiting ? "starting" : "inspected", facts);
     case "QUEUED":
-      return present("queued", reviewWhileReading, facts);
+      return present("queued", facts);
     case "READING":
-      return present("reading", reviewWhileReading, facts);
+      return present("reading", facts);
     case "HELD_FOR_DISC":
-      return present("heldForDisc", reviewWhileReading, facts);
+      return present("heldForDisc", facts);
     case "WAITING_FOR_WORKER":
-      return present("waitingForWorker", reviewWhileReading, facts);
-    case "FAILED": {
-      const makemkvLeft =
-        facts.makemkvReady && !facts.readersTried.includes("MAKE_MKV");
-      return present(
-        "readFailed",
-        makemkvLeft ? "TRY_MAKEMKV" : "RETRY",
-        facts,
-      );
-    }
+      return present("waitingForWorker", facts);
+    case "FAILED":
+      return present("readFailed", facts);
     case "PAUSED":
-      return present("readPaused", "RETRY", facts);
+      return present("readPaused", facts);
     case "READY":
       return afterRead(facts);
   }
@@ -392,14 +372,12 @@ export function opticalReadStoppedAt(
   });
 }
 
-/**
- * The facts of an import as the API serves it. Whether the worker has
- * MakeMKV ready is not served for an import yet, so it reads as not.
- */
+/** The facts of an import as the API serves it. */
 export function opticalImportFacts(
   row: Pick<
     OpticalImport,
     | "state"
+    | "startWaiting"
     | "readPhase"
     | "selectionPhase"
     | "attentionCode"
@@ -409,7 +387,6 @@ export function opticalImportFacts(
     | "readerReadBytes"
     | "readerTotalBytes"
     | "readerPhase"
-    | "readersTried"
     | "progress"
   >,
 ): OpticalImportFacts {
@@ -417,6 +394,7 @@ export function opticalImportFacts(
   const readerTotal = row.readerTotalBytes;
   const readerPhase = row.readerPhase;
   return {
+    startWaiting: row.startWaiting,
     state: row.state,
     readPhase: row.readPhase,
     selectionPhase: row.selectionPhase,
@@ -432,53 +410,58 @@ export function opticalImportFacts(
             totalBytes: byteCount(readerTotal),
             phase: readerPhase,
           },
-    readersTried: row.readersTried.map((tried) => tried.reader),
-    makemkvReady: false,
     titleStages: row.progress.stageCounts.map(({ stage }) => stage),
   };
 }
 
+/** What opening an import does, or null when it has nothing to show. */
+export type OpticalImportOpens = "CONTINUE" | "VIEW" | null;
+
 /**
- * Whether the viewer can cancel an import: it is still open, and the server
- * says the viewer is its owner or an administrator.
+ * What an import's row opens: an open import goes on where it was left, one
+ * that finished or failed shows how it ended, and one that was cancelled or
+ * lapsed has nothing more to show.
+ */
+export function opticalImportOpens(
+  state: OpticalImportState,
+): OpticalImportOpens {
+  switch (state) {
+    case "OPEN":
+      return "CONTINUE";
+    case "COMPLETED":
+    case "FAILED":
+      return "VIEW";
+    case "CANCELLED":
+    case "EXPIRED":
+      return null;
+  }
+}
+
+/**
+ * Whether the viewer can cancel an import: it is open or failed, and the
+ * server says the viewer is its owner or an administrator.
  */
 export function opticalImportCanCancel(
   row: Pick<OpticalImport, "state" | "viewerCanCancel">,
 ) {
-  return row.state === "OPEN" && row.viewerCanCancel;
-}
-
-/**
- * Whether an import is inspected and waits for the library title its read
- * starts for.
- */
-export function opticalImportAwaitsStart(
-  row: Pick<OpticalImport, "state" | "readPhase" | "titleId">,
-): boolean {
   return (
-    row.state === "OPEN" && row.readPhase === "NONE" && row.titleId === null
+    (row.state === "OPEN" || row.state === "FAILED") && row.viewerCanCancel
   );
 }
 
 /**
- * The library title an import is for: its own once linked, then the one its
- * dialog was opened to start it for, then what the operator picked there.
- * Until something is picked or cleared, `suggestedTitleId` stands picked.
+ * Whether an import is inspected and waits for the library title its read
+ * starts for. One whose start was asked for goes on by itself.
  */
-export function opticalImportTargetId({
-  titleId,
-  startForTitleId,
-  suggestedTitleId,
-  picked,
-}: {
-  titleId: string | null;
-  startForTitleId: string | null;
-  suggestedTitleId: string | null;
-  /** The operator's choice: a title, or none; null before any. */
-  picked: { title: { id: string } | null } | null;
-}): string | null {
-  const chosen = picked ? (picked.title?.id ?? null) : suggestedTitleId;
-  return titleId ?? startForTitleId ?? chosen;
+export function opticalImportAwaitsStart(
+  row: Pick<OpticalImport, "state" | "readPhase" | "titleId" | "startWaiting">,
+): boolean {
+  return (
+    row.state === "OPEN" &&
+    row.readPhase === "NONE" &&
+    row.titleId === null &&
+    !row.startWaiting
+  );
 }
 
 /**

@@ -1104,6 +1104,7 @@ export function SettingsQualityProfilesSection({
           <>
             <Panel
               id="settings-quality-profile-editor"
+              data-slot="nested-panels"
               title={
                 editorMode === "create"
                   ? t("qualityProfile.createNewProfile")

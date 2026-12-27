@@ -253,6 +253,25 @@ fn only_names_scryer_builds_for_previews_are_recognised() {
     }
 }
 
+/// The sweep of finished previews takes only the files of its own that no row
+/// holds: an early still, which has rows of its own, and a file Scryer did
+/// not make stay.
+#[test]
+fn a_sweep_leaves_early_stills_and_other_files() {
+    let harness = Harness::new(OpticalReadPhase::Ready);
+    let previews = harness.import_folder().join(PREVIEWS_FOLDER);
+    std::fs::create_dir_all(&previews).unwrap();
+    let kept = ["early-7-0-1.avif", "early-7-2-0.avif", "operator.avif"];
+    for name in kept.into_iter().chain(["3-0.avif"]) {
+        std::fs::write(previews.join(name), name).unwrap();
+    }
+    sweep_previews_blocking(harness.scratch(), IMPORT_ID, &KeptPreviews::default());
+    for name in kept {
+        assert_eq!(std::fs::read(previews.join(name)).unwrap(), name.as_bytes());
+    }
+    assert!(!previews.join("3-0.avif").exists());
+}
+
 #[test]
 fn a_kept_clip_past_the_bound_drops_the_oldest_and_its_file_only() {
     let harness = Harness::new(OpticalReadPhase::Ready);

@@ -1,5 +1,4 @@
-import { AlertTriangle, Pencil } from "lucide-react";
-import { LoadingMark } from "@/components/common/loading-mark";
+import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CheckboxField } from "@/components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -13,6 +12,7 @@ import {
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import type {
+  OpticalCopyMode,
   OpticalExistingFiles,
   OpticalImportAnswers,
   OpticalImportAnswersInput,
@@ -22,7 +22,9 @@ import { cn } from "@/lib/utils";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
 import {
+  opticalAsksUnvouched,
   opticalRefusalIsAsked,
+  opticalStartPlan,
   opticalStartRefusalMessage,
   opticalStartWarningMessage,
 } from "@/lib/utils/optical-start";
@@ -65,7 +67,9 @@ export function OpticalStartAnswers({
   answers,
   onAnswersChange,
   check,
+  copyMode,
   beforeStart,
+  chosen,
   labelOf,
   disabled,
 }: {
@@ -78,8 +82,12 @@ export function OpticalStartAnswers({
   answers: OpticalImportAnswersInput;
   onAnswersChange: (answers: OpticalImportAnswersInput) => void;
   check: OpticalStartCheck | null;
+  /** What the read copies; null while that is not known. */
+  copyMode: OpticalCopyMode | null;
   /** The read has not started, so what stops the start is said. */
   beforeStart: boolean;
+  /** How many titles of the disc are chosen. */
+  chosen: number;
   /** The disc title's label, or null when it is not listed. */
   labelOf: (discTitleId: string) => string | null;
   disabled: boolean;
@@ -139,18 +147,20 @@ export function OpticalStartAnswers({
           {t("optical.answers.dolbyVision", { titles: names(losing) })}
         </p>
       ) : null}
-      <CheckboxField
-        id={selectorId(id, "unvouched")}
-        size="compact"
-        checked={answers.acceptUnvouched}
-        disabled={disabled}
-        label={t("optical.answers.unvouched")}
-        description={t("optical.answers.unvouchedHelp")}
-        descriptionClassName="text-xs"
-        onCheckedChange={(checked) =>
-          onAnswersChange({ ...answers, acceptUnvouched: checked === true })
-        }
-      />
+      {opticalAsksUnvouched(copyMode) ? (
+        <CheckboxField
+          id={selectorId(id, "unvouched")}
+          size="compact"
+          checked={answers.acceptUnvouched}
+          disabled={disabled}
+          label={t("optical.answers.unvouched")}
+          description={t("optical.answers.unvouchedHelp")}
+          descriptionClassName="text-xs"
+          onCheckedChange={(checked) =>
+            onAnswersChange({ ...answers, acceptUnvouched: checked === true })
+          }
+        />
+      ) : null}
       {withFiles.length > 0 ? (
         <fieldset id={existingId} className="space-y-2">
           <legend className="mb-1 text-[var(--scry-ink2)]">
@@ -194,19 +204,21 @@ export function OpticalStartAnswers({
         </fieldset>
       ) : null}
       {check && beforeStart ? (
-        <OpticalStartNotices id={id} check={check} />
+        <OpticalStartNotices id={id} check={check} chosen={chosen} />
       ) : null}
     </section>
   );
 }
 
-/** What stops a start, and what only makes its encodes wait. */
+/** What a start reads, what stops it, and what only makes its encodes wait. */
 export function OpticalStartNotices({
   id,
   check,
+  chosen,
 }: {
   id: string;
   check: OpticalStartCheck;
+  chosen: number;
 }) {
   const t = useTranslate();
   const dateTimeFormat = useUiDateTimeFormat();
@@ -214,9 +226,17 @@ export function OpticalStartNotices({
     check.refusalCode !== null && !opticalRefusalIsAsked(check.refusalCode)
       ? opticalStartRefusalMessage(check, t)
       : null;
-  if (refusal === null && check.warnings.length === 0) return null;
+  const plan = opticalStartPlan(check, chosen, t);
+  if (plan === null && refusal === null && check.warnings.length === 0) {
+    return null;
+  }
   return (
     <div className="space-y-1 text-xs text-[var(--scry-warning-text)]">
+      {plan ? (
+        <p id={selectorId(id, "plan")} className="text-[var(--scry-ink2)]">
+          {plan}
+        </p>
+      ) : null}
       {refusal ? (
         <p id={selectorId(id, "refused")} role="alert" className="flex gap-1.5">
           <AlertTriangle
@@ -244,15 +264,19 @@ export function OpticalStartNotices({
 export function OpticalAnswersSummary({
   id,
   answers,
+  copyMode,
   onChange,
 }: {
   id: string;
   answers: OpticalImportAnswers;
+  /** What the import's read copies. */
+  copyMode: OpticalCopyMode;
   /** Absent once the answers can no longer change. */
   onChange?: () => void;
 }) {
   const t = useTranslate();
   const dateTimeFormat = useUiDateTimeFormat();
+  const asksUnvouched = opticalAsksUnvouched(copyMode);
   const accepted = !answers.acceptUnvouched
     ? t("optical.answers.unvouchedHeld")
     : answers.acceptedBy !== null && answers.acceptedAt !== null
@@ -273,12 +297,22 @@ export function OpticalAnswersSummary({
         <h3 className="font-semibold text-[var(--scry-ink2)]">
           {t("optical.answers.given")}
         </h3>
-        <p
-          id={selectorId(id, "unvouched")}
-          className="text-xs text-muted-foreground"
-        >
-          {accepted}
-        </p>
+        {asksUnvouched ? (
+          <p
+            id={selectorId(id, "unvouched")}
+            className="text-xs text-muted-foreground"
+          >
+            {accepted}
+          </p>
+        ) : null}
+        {!asksUnvouched && answers.existingFiles === null ? (
+          <p
+            id={selectorId(id, "none")}
+            className="text-xs text-muted-foreground"
+          >
+            {t("optical.answers.nothingAsked")}
+          </p>
+        ) : null}
         {answers.existingFiles !== null ? (
           <p
             id={selectorId(id, "existing")}
@@ -298,7 +332,6 @@ export function OpticalAnswersSummary({
           size="sm"
           onClick={onChange}
         >
-          <Pencil aria-hidden="true" />
           {t("optical.mapping.change")}
         </Button>
       ) : null}
@@ -339,7 +372,6 @@ export function OpticalAnswersActions({
         disabled={saving}
         onClick={onSave}
       >
-        {saving ? <LoadingMark className="h-3.5 w-3.5" /> : null}
         {t("optical.answers.save")}
       </Button>
     </div>

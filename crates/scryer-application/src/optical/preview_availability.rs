@@ -70,7 +70,7 @@ impl ArrivedFiles {
         let Some(read) = job.optical.as_ref().filter(|read| {
             job.state == TranscodeJobState::Running
                 && job.subject.optical_import_id() == Some(import_id)
-                && !read.reads_titles()
+                && !read.reads_chosen()
                 && read.placement.is_none()
         }) else {
             return Self::default();

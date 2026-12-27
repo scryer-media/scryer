@@ -1,10 +1,14 @@
 use super::super::navigation::{drive_ready, refused_frame, refused_request};
 use super::*;
 use scryer_application::optical::OpticalMenuFetch;
-use scryer_application::optical::early_menu::{FetchedMenu, MenuFetchEnd};
+use scryer_application::optical::early_menu::{FetchedMenu, MenuAnswer, MenuFetchEnd};
 use scryer_application::optical::refusal::{DriveRequestError, PassReason};
+use scryer_application::optical::{OpticalEarlyPreviewFault, OpticalEarlyPreviewsState};
 use scryer_transcode_command::PassKind;
 use scryer_transcode_link::checkin::{Drive, DriveState, OPTICAL_CONTRACT, Optical};
+use scryer_transcode_link::early_previews::{
+    self, EarlyPreview, EarlyPreviewFault, EarlyPreviewsReport, MissingPreview, PreviewFacts,
+};
 use scryer_transcode_link::menu_clips::{MenuClipsFault, MenuClipsReason};
 use scryer_transcode_link::menu_pages::{
     DiscLanguage, MenuPagesFault, MenuPagesPartial, MenuPagesState,
@@ -23,6 +27,8 @@ fn ready(jobs: &LinkJobs, id: ConnectionId, generation: u64) {
             menu_pages: false,
             resume_reads: false,
             hold_reads: false,
+            early_previews: false,
+            clip_ranges: false,
             title_builds: None,
             contract: OPTICAL_CONTRACT,
             readers: vec![],
@@ -31,6 +37,7 @@ fn ready(jobs: &LinkJobs, id: ConnectionId, generation: u64) {
                 generation,
                 label: None,
                 formats: vec![],
+                disc_kind: None,
                 state: DriveState::Ready,
             }],
         }),
@@ -295,6 +302,8 @@ async fn a_title_scan_answers_with_the_reports_list_for_the_disc_it_names() {
                 menu_pages: false,
                 resume_reads: false,
                 hold_reads: false,
+                early_previews: false,
+                clip_ranges: false,
                 title_builds: None,
                 contract: OPTICAL_CONTRACT,
                 readers: vec![Reader {
@@ -311,6 +320,7 @@ async fn a_title_scan_answers_with_the_reports_list_for_the_disc_it_names() {
                     generation: 5,
                     label: None,
                     formats: vec![],
+                    disc_kind: None,
                     state: DriveState::Ready,
                 }],
             }),
@@ -346,6 +356,12 @@ async fn a_title_scan_answers_with_the_reports_list_for_the_disc_it_names() {
 /// A worker with one ready drive that fetches menus, and draws them when
 /// `menu_pages` says so.
 fn ready_for_menus(f: &mut Fixture, menu_pages: bool) {
+    ready_to_fetch(f, menu_pages, false);
+}
+
+/// [`ready_for_menus`], sampling the disc's titles too when `early_previews`
+/// says so.
+fn ready_to_fetch(f: &mut Fixture, menu_pages: bool, early_previews: bool) {
     f.jobs.registry.note_held_jobs(1, &Default::default());
     f.jobs.registry.note_optical(
         1,
@@ -355,6 +371,8 @@ fn ready_for_menus(f: &mut Fixture, menu_pages: bool) {
             menu_pages,
             resume_reads: false,
             hold_reads: false,
+            early_previews,
+            clip_ranges: false,
             title_builds: None,
             contract: OPTICAL_CONTRACT,
             readers: vec![],
@@ -363,6 +381,7 @@ fn ready_for_menus(f: &mut Fixture, menu_pages: bool) {
                 generation: 5,
                 label: None,
                 formats: vec![],
+                disc_kind: None,
                 state: DriveState::Ready,
             }],
         }),
@@ -393,8 +412,20 @@ fn ask_menu<'a>(
     jobs: &'a LinkJobs,
     pushes: &mut mpsc::Receiver<Push>,
     language: Option<&'a str>,
-) -> std::pin::Pin<Box<impl Future<Output = Result<FetchedMenu, MenuFetchEnd>> + use<'a>>> {
-    let mut reply = Box::pin(jobs.optical_menu_clips(WORKER, JOB, "drive", 5, MENU_DISC, language));
+) -> std::pin::Pin<Box<impl Future<Output = MenuAnswer> + use<'a>>> {
+    ask_menu_and_previews(jobs, pushes, language, false)
+}
+
+/// [`ask_menu`], with early previews of the disc's titles where `previews`
+/// says so.
+fn ask_menu_and_previews<'a>(
+    jobs: &'a LinkJobs,
+    pushes: &mut mpsc::Receiver<Push>,
+    language: Option<&'a str>,
+    previews: bool,
+) -> std::pin::Pin<Box<impl Future<Output = MenuAnswer> + use<'a>>> {
+    let mut reply =
+        Box::pin(jobs.optical_menu_clips(WORKER, JOB, "drive", 5, MENU_DISC, language, previews));
     assert!(
         reply
             .as_mut()
@@ -408,8 +439,9 @@ fn ask_menu<'a>(
     ));
     assert!(matches!(
         pushes.try_recv(),
-        Ok(Push::Pass { spec, menu_language, .. })
+        Ok(Push::Pass { spec, menu_language, early_previews, .. })
             if spec.kind == PassKind::DiscMenuClips
+                && early_previews == previews
                 && spec.validate().is_ok()
                 && menu_language == language.and_then(DiscLanguage::new)
     ));
@@ -428,10 +460,10 @@ async fn a_menu_is_answered_with_what_the_worker_brought_of_it() {
     assert_eq!(
         bounded(
             f.jobs
-                .optical_menu_clips(WORKER, JOB, "drive", 5, MENU_DISC, None)
+                .optical_menu_clips(WORKER, JOB, "drive", 5, MENU_DISC, None, false)
         )
         .await,
-        Err(OpticalMenuFetch::NotSupported.into())
+        OpticalMenuFetch::NotSupported.into()
     );
     assert!(f.pushes.try_recv().is_err());
     assert!(f.jobs.leased_jobs(WORKER).is_empty());
@@ -442,7 +474,7 @@ async fn a_menu_is_answered_with_what_the_worker_brought_of_it() {
     let brought = |state: Option<&MenuPagesState>, pages: Option<&[u8]>| {
         Ok(FetchedMenu {
             state: state.cloned(),
-            pages: pages.map(<[u8]>::to_vec),
+            pages: pages.map(Bytes::copy_from_slice),
             cause: None,
         })
     };
@@ -517,7 +549,7 @@ async fn a_menu_is_answered_with_what_the_worker_brought_of_it() {
         bounded(f.jobs.report(&f.sink, WORKER, &f.pass_lease(0), told))
             .await
             .unwrap();
-        assert_eq!(bounded(reply).await, wanted);
+        assert_eq!(bounded(reply).await, wanted.into());
         // The worker frees the drive by itself only after a fetch that was
         // done.
         match f.pushes.try_recv() {
@@ -597,7 +629,7 @@ async fn a_failed_menu_fetch_says_why() {
         bounded(f.jobs.report(&f.sink, WORKER, &f.pass_lease(0), told))
             .await
             .unwrap();
-        let end = bounded(reply).await.unwrap_err();
+        let end = bounded(reply).await.menu.unwrap_err();
         assert_eq!((end.outcome, end.state), (outcome, Some(state)));
         let cause = end.cause.expect("a cause");
         assert_eq!(cause.kind, OpticalReadCauseKind::MenuClipsFailed);
@@ -630,7 +662,7 @@ async fn a_fetch_whose_pages_failed_names_the_file() {
     bounded(f.jobs.report(&f.sink, WORKER, &f.pass_lease(0), told))
         .await
         .unwrap();
-    let end = bounded(reply).await.unwrap_err();
+    let end = bounded(reply).await.menu.unwrap_err();
     assert_eq!(
         (end.outcome, end.state),
         (OpticalMenuFetch::Undrawable, Some(state))
@@ -642,6 +674,142 @@ async fn a_fetch_whose_pages_failed_names_the_file() {
         cause.navigation.map(|fault| fault.kind),
         Some(OpticalNavigationFaultKind::FileMalformed)
     );
+}
+
+/// A still of the title 7, as its worker sends it.
+fn still(sample: u32) -> EarlyPreview {
+    let head = b"ftypavif\0\0\0\0mif1avif";
+    EarlyPreview {
+        facts: PreviewFacts {
+            title: 7,
+            part: Some(2),
+            sample,
+            samples: 3,
+            at_ms: 1_000 * u64::from(sample),
+            length_ms: 60_000,
+            chapter: None,
+        },
+        still: [&24u32.to_be_bytes()[..], &head[..], b"synthetic"].concat(),
+    }
+}
+
+/// The stills of a disc's titles are there as each came, and its menu's pages
+/// too, though the pass that brings them goes on. A frame that is no still is
+/// refused, and the menu's request goes on.
+#[tokio::test]
+async fn early_previews_come_while_the_menus_pass_goes_on() {
+    const PAGES: &[u8] = b"synthetic pages";
+    let mut f = Fixture::new("menu-early-previews", 16);
+    ready_to_fetch(&mut f, true, true);
+    let reply = ask_menu_and_previews(&f.jobs, &mut f.pushes, None, true);
+    sent(&f, Target::MenuPages { run: 0 }, PAGES).await;
+    assert_eq!(
+        *f.sink.menu_pages.lock().unwrap(),
+        [(
+            WORKER.to_string(),
+            JOB.to_string(),
+            Bytes::from_static(PAGES)
+        )]
+    );
+    let frame = |sample| {
+        let EarlyPreview { facts, still } = still(sample);
+        early_previews::encode(&facts, &still).unwrap()
+    };
+    let at = |index| Target::EarlyPreview { run: 0, index };
+    sent(&f, at(0), &frame(0)).await;
+    let taken = |sample| (WORKER.to_string(), JOB.to_string(), still(sample));
+    assert_eq!(*f.sink.early_previews.lock().unwrap(), [taken(0)]);
+    // What is no still ends nothing but itself.
+    let torn = b"torn";
+    let upload = bounded(f.upload(at(1), torn, 4)).await;
+    let refused = bounded(f.jobs.finish(
+        &f.sink,
+        WORKER,
+        &upload,
+        UploadFinish {
+            size: torn.len() as u64,
+            crc: crc64(torn),
+            blake3: None,
+        },
+    ))
+    .await
+    .unwrap_err();
+    assert_eq!(refused.kind(), ErrorKind::UploadMismatch);
+    sent(&f, at(2), &frame(2)).await;
+    assert_eq!(*f.sink.early_previews.lock().unwrap(), [taken(0), taken(2)]);
+
+    let told = PassReport {
+        menu_pages: Some(MenuPagesState::Complete),
+        early_previews: Some(EarlyPreviewsReport::of(
+            2,
+            1,
+            vec![MissingPreview {
+                title: 7,
+                part: Some(2),
+                sample: 1,
+                fault: EarlyPreviewFault::UploadFailed,
+            }],
+            None,
+        )),
+        ..report(PassEnd::PassDone)
+    };
+    bounded(f.jobs.report(&f.sink, WORKER, &f.pass_lease(0), told))
+        .await
+        .unwrap();
+    let answer = bounded(reply).await;
+    assert_eq!(
+        answer.menu,
+        Ok(FetchedMenu {
+            state: Some(MenuPagesState::Complete),
+            pages: Some(Bytes::from_static(PAGES)),
+            cause: None,
+        })
+    );
+    let previews = answer.previews.expect("how the previews ended");
+    assert_eq!(previews.state, OpticalEarlyPreviewsState::Partial);
+    assert_eq!(previews.missing.len(), 1);
+    assert_eq!(
+        previews.missing[0].fault,
+        OpticalEarlyPreviewFault::UploadFailed
+    );
+}
+
+/// A disc whose titles cannot be sampled ahead of its read says so beside its
+/// menu, and a still no one wants any more is refused.
+#[tokio::test]
+async fn why_no_early_preview_came_is_told_beside_the_menu() {
+    let mut f = Fixture::new("menu-early-scrambled", 16);
+    ready_to_fetch(&mut f, true, true);
+    let reply = ask_menu_and_previews(&f.jobs, &mut f.pushes, None, true);
+    f.sink.no_early_previews.store(true, Ordering::Relaxed);
+    let EarlyPreview { facts, still } = still(0);
+    let frame = early_previews::encode(&facts, &still).unwrap();
+    let upload = bounded(f.upload(Target::EarlyPreview { run: 0, index: 0 }, &frame, 64)).await;
+    bounded(f.jobs.finish(
+        &f.sink,
+        WORKER,
+        &upload,
+        UploadFinish {
+            size: frame.len() as u64,
+            crc: crc64(&frame),
+            blake3: None,
+        },
+    ))
+    .await
+    .unwrap_err();
+    let told = PassReport {
+        menu_clips: Some(MenuClipsReason::Known(MenuClipsFault::NoMenu)),
+        early_previews: Some(EarlyPreviewsReport::failed(EarlyPreviewFault::Scrambled)),
+        ..report(PassEnd::PassDone)
+    };
+    bounded(f.jobs.report(&f.sink, WORKER, &f.pass_lease(0), told))
+        .await
+        .unwrap();
+    let answer = bounded(reply).await;
+    assert_eq!(answer.menu.unwrap_err().outcome, OpticalMenuFetch::NoMenu);
+    let previews = answer.previews.expect("how the previews ended");
+    assert_eq!(previews.state, OpticalEarlyPreviewsState::Failed);
+    assert_eq!(previews.cause, Some(OpticalEarlyPreviewFault::Scrambled));
 }
 
 /// Only a worker that says it draws menus may send a menu's pages.
@@ -657,10 +825,10 @@ async fn a_worker_that_draws_no_menus_is_not_offered_their_target() {
             assert_eq!(
                 bounded(
                     f.jobs
-                        .optical_menu_clips(WORKER, JOB, "drive", 5, MENU_DISC, None)
+                        .optical_menu_clips(WORKER, JOB, "drive", 5, MENU_DISC, None, false)
                 )
                 .await,
-                Err(OpticalMenuFetch::NotSupported.into())
+                OpticalMenuFetch::NotSupported.into()
             );
             assert!(f.pushes.try_recv().is_err());
             assert!(f.jobs.leased_jobs(WORKER).is_empty());

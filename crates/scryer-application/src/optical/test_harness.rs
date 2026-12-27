@@ -22,6 +22,7 @@ use crate::{AppResult, AppUseCase, User};
 pub(crate) struct OneImport {
     pub(crate) row: Mutex<Option<OpticalImport>>,
     pub(crate) previews: Mutex<Vec<OpticalPreviewRecord>>,
+    pub(crate) early: Mutex<scryer_domain::OpticalEarlyPreviews>,
     /// Whether the import's copy has outlived its lifetime.
     pub(crate) lapsed: std::sync::atomic::AtomicBool,
     /// How many writes of preview changes it took.
@@ -156,6 +157,49 @@ impl crate::ImportRepository for OneImport {
             .lock()
             .unwrap()
             .retain(|preview| preview.optical_import_id != import_id);
+        Ok(())
+    }
+    async fn keep_optical_early_preview(
+        &self,
+        import_id: &str,
+        still: &scryer_domain::OpticalEarlyStill,
+    ) -> AppResult<bool> {
+        if self.optical_import_summary(import_id).await?.is_none() {
+            return Ok(false);
+        }
+        let mut early = self.early.lock().unwrap();
+        early.stills.retain(|kept| kept.id != still.id);
+        early.stills.push(*still);
+        early
+            .stills
+            .sort_by_key(|still| (still.id.title, still.id.part, still.id.sample));
+        Ok(true)
+    }
+    async fn end_optical_early_previews(
+        &self,
+        _: &str,
+        end: &scryer_domain::OpticalEarlyPreviewsEnd,
+        _: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<()> {
+        self.early.lock().unwrap().end = Some(end.clone());
+        Ok(())
+    }
+    async fn optical_early_previews(
+        &self,
+        _: &str,
+    ) -> AppResult<scryer_domain::OpticalEarlyPreviews> {
+        Ok(self.early.lock().unwrap().clone())
+    }
+    async fn optical_early_preview(
+        &self,
+        _: &str,
+        id: scryer_domain::OpticalEarlyStillId,
+    ) -> AppResult<Option<scryer_domain::OpticalEarlyStill>> {
+        let early = self.early.lock().unwrap();
+        Ok(early.stills.iter().find(|still| still.id == id).copied())
+    }
+    async fn delete_optical_early_previews_of(&self, _: &str) -> AppResult<()> {
+        *self.early.lock().unwrap() = Default::default();
         Ok(())
     }
     async fn end_open_optical_previews(

@@ -11,7 +11,11 @@ import {
   navigationBadgeCountsQuery,
   scryerVersionQuery,
 } from "@/lib/graphql/queries";
+import { opticalImportChangedSubscription } from "@/lib/graphql/optical";
+import { transcodeWorkersChangedSubscription } from "@/lib/graphql/transcoding";
+import { useDeferredWsSubscription } from "@/lib/hooks/use-deferred-ws-subscription";
 import { useMediaRequestsSubscription } from "@/lib/hooks/use-media-requests-subscription";
+import { usePageVisible } from "@/lib/hooks/use-refresh-on-change";
 import { scheduleAfterFirstPaint } from "@/lib/utils/scheduling";
 import {
   dispatchNavigationBadgesRefresh,
@@ -29,6 +33,7 @@ type NavigationBadgeCountsPayload = {
   activityImportCount?: number | null;
   pluginUpdateCount?: number | null;
   pluginBlockedCount?: number | null;
+  opticalDiscsWaitingCount?: number | null;
 };
 
 const EMPTY_PENDING_IMPORT_COUNTS: PendingImportCounts = {
@@ -51,17 +56,73 @@ function samePendingImportCounts(
 
 const BADGE_REFRESH_COALESCE_MS = 2_000;
 
+/**
+ * Workers check in and reads move on many times a minute, and most of it
+ * leaves the count of waiting discs as it was: one read answers all the
+ * rings of this long, the last one included.
+ */
+const DISC_REFRESH_COALESCE_MS = 5_000;
+
+/** Calls `onChanged` once for the rings of a while, after its last. */
+function useWaitingDiscRings(onChanged: () => void, paused: boolean) {
+  const enabled = usePageVisible() && !paused;
+  const onChangedRef = useRef(onChanged);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => {
+    onChangedRef.current = onChanged;
+  });
+  useEffect(() => {
+    if (!enabled) return;
+    return () => {
+      clearTimeout(timerRef.current);
+      timerRef.current = undefined;
+    };
+  }, [enabled]);
+  const ring = () => {
+    if (timerRef.current !== undefined) return;
+    timerRef.current = setTimeout(() => {
+      timerRef.current = undefined;
+      onChangedRef.current();
+    }, DISC_REFRESH_COALESCE_MS);
+  };
+  useDeferredWsSubscription<unknown>({
+    enabled,
+    requestKey: "navigationBadgesWorkers",
+    request: { query: transcodeWorkersChangedSubscription },
+    onNext: ring,
+    onError(error) {
+      console.error("[navigation-badges] worker subscription error:", error);
+    },
+  });
+  useDeferredWsSubscription<unknown>({
+    enabled,
+    requestKey: "navigationBadgesOpticalImports",
+    request: { query: opticalImportChangedSubscription },
+    onNext: ring,
+    onError(error) {
+      console.error("[navigation-badges] import subscription error:", error);
+    },
+  });
+}
+
 export function useNavigationBadges({
   serviceRestarting,
   canManageTitle,
   canRequestMedia,
+  canResolveImports,
 }: {
   serviceRestarting: boolean;
   canManageTitle: boolean;
   canRequestMedia: boolean;
+  canResolveImports: boolean;
 }) {
   const authScope = useQueryAuthScope();
-  const scope = JSON.stringify([authScope, canManageTitle, canRequestMedia]);
+  const scope = JSON.stringify([
+    authScope,
+    canManageTitle,
+    canRequestMedia,
+    canResolveImports,
+  ]);
   const scopeRef = useRef(scope);
   useLayoutEffect(() => {
     scopeRef.current = scope;
@@ -78,6 +139,7 @@ export function useNavigationBadges({
   const [manualImportRequiredCount, setManualImportRequiredCount] = useState(0);
   const [pluginUpdateCount, setPluginUpdateCount] = useState(0);
   const [pluginBlockedCount, setPluginBlockedCount] = useState(0);
+  const [opticalDiscsWaitingCount, setOpticalDiscsWaitingCount] = useState(0);
   const [scryerVersion, setScryerVersion] = useState<string | null>(null);
 
   const refreshScryerVersion = useCallback(async () => {
@@ -172,6 +234,9 @@ export function useNavigationBadges({
           );
           setPluginUpdateCount(Number(badgeCounts?.pluginUpdateCount ?? 0));
           setPluginBlockedCount(Number(badgeCounts?.pluginBlockedCount ?? 0));
+          setOpticalDiscsWaitingCount(
+            Number(badgeCounts?.opticalDiscsWaitingCount ?? 0),
+          );
           setLoadedAuth(scope);
           setManualImportCountStale(false);
           succeeded = true;
@@ -195,6 +260,7 @@ export function useNavigationBadges({
     setPendingImportCounts(null);
     setPendingMediaRequestCounts(null);
     setManualImportRequiredCount(0);
+    setOpticalDiscsWaitingCount(0);
     setManualImportCountStale(false);
     const cancelScheduled = scheduleAfterFirstPaint(() => {
       void refreshNavigationBadges();
@@ -269,6 +335,9 @@ export function useNavigationBadges({
     },
     { pause: !canManageTitle && !canRequestMedia },
   );
+  useWaitingDiscRings(() => {
+    void refreshNavigationBadges({ force: true });
+  }, !canResolveImports);
 
   return {
     pendingImportCounts: loadedAuth === scope ? pendingImportCounts : null,
@@ -280,6 +349,8 @@ export function useNavigationBadges({
     manualImportCountStale: loadedAuth === scope && manualImportCountStale,
     pluginUpdateCount: loadedAuth === scope ? pluginUpdateCount : 0,
     pluginBlockedCount: loadedAuth === scope ? pluginBlockedCount : 0,
+    opticalDiscsWaitingCount:
+      loadedAuth === scope ? opticalDiscsWaitingCount : 0,
     scryerVersion,
   };
 }

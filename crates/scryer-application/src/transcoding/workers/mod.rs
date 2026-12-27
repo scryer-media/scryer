@@ -473,8 +473,10 @@ pub trait TranscodeWorkerConnections: Send + Sync {
 
     /// Ask for the menu of the disc of `fingerprint` ahead of a read, on this
     /// connection only: its finished pages in the menu language `language`, a
-    /// two-letter code, or how its worker's work on it ended without any.
+    /// two-letter code, or how its worker's work on it ended without any, and
+    /// where `previews` is set stills of its titles, each kept as it comes.
     /// Dropping the future has the worker stop and free the drive.
+    #[allow(clippy::too_many_arguments)]
     async fn optical_menu_clips(
         &self,
         worker_id: &str,
@@ -483,8 +485,8 @@ pub trait TranscodeWorkerConnections: Send + Sync {
         generation: u64,
         fingerprint: [u8; 32],
         language: Option<&str>,
-    ) -> Result<crate::optical::early_menu::FetchedMenu, crate::optical::early_menu::MenuFetchEnd>
-    {
+        previews: bool,
+    ) -> crate::optical::early_menu::MenuAnswer {
         let _ = (
             worker_id,
             job_id,
@@ -492,8 +494,9 @@ pub trait TranscodeWorkerConnections: Send + Sync {
             generation,
             fingerprint,
             language,
+            previews,
         );
-        Err(scryer_domain::OpticalMenuFetch::Failed.into())
+        scryer_domain::OpticalMenuFetch::Failed.into()
     }
 
     /// Ask the worker to eject the disc of `generation` from its drive
@@ -1433,9 +1436,11 @@ impl AppUseCase {
     }
 
     /// A worker's check-in reported its drives: a disc read waiting there
-    /// for its disc is decided again.
+    /// for its disc is decided again, and a start waiting there for its
+    /// disc's scan goes on.
     pub fn transcode_optical_drives_reported(&self, worker_id: &str) {
         self.transcode_queue().note_drives_reported(worker_id);
+        self.resume_optical_starts_of(worker_id);
     }
 
     /// A worker opened its control stream: a disc read waiting there for its

@@ -32091,6 +32091,7 @@ async fn a_clear_disc_is_copied_by_a_job_and_its_title_placed_by_the_import() {
         &fixture.title.id,
         &title_file,
         job.disc.as_ref(),
+        None,
         &crate::import_workflow::disc_import::DiscOriginalChoice::default(),
     )
     .await
@@ -33072,6 +33073,7 @@ async fn a_disc_placement_that_may_pass_keeps_its_import_open_until_the_job_ends
         &fixture.title.id,
         &title_file,
         job.disc.as_ref(),
+        None,
         &crate::import_workflow::disc_import::DiscOriginalChoice::default(),
     )
     .await;
@@ -33127,6 +33129,7 @@ async fn place_disc_copy(
         &fixture.title.id,
         &title_file,
         job.disc.as_ref(),
+        None,
         &crate::import_workflow::disc_import::DiscOriginalChoice::default(),
     )
     .await
@@ -34456,6 +34459,7 @@ async fn place_optical_title(
         disc_title_id,
         title_id,
         &output,
+        None,
         None,
         &crate::import_workflow::disc_import::DiscOriginalChoice::default(),
     )

@@ -9,9 +9,9 @@ use scryer_domain::{
     OpticalImport, OpticalImportListing, OpticalImportState, OpticalMenuFetch, OpticalPlace,
     OpticalReadAttempts, OpticalReadChange, OpticalReadFailure, OpticalReadPhase,
     OpticalReadQueued, OpticalReadReport, OpticalReadReservation, OpticalReaderKind,
-    OpticalReaderPhase, OpticalReaderProgress, OpticalSelectionPhase, OpticalTitleReason,
-    OpticalTitleScan, OpticalTitleScanStart, OpticalTitleVerdict, OpticalUnreadableFile,
-    OpticalUploadReason, optical_copy_expires_at,
+    OpticalReaderPhase, OpticalReaderProgress, OpticalSelectionPhase, OpticalStartWaiting,
+    OpticalTitleReason, OpticalTitleScan, OpticalTitleScanStart, OpticalTitleVerdict,
+    OpticalUnreadableFile, OpticalUploadReason, optical_copy_expires_at,
 };
 
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore};
@@ -23,8 +23,8 @@ const BUSY: &str = "SELECT id FROM optical_imports
 
 const CREATE: &str = "INSERT INTO optical_imports
     (id, created_by, worker_id, drive_id, disc_label, state, read_phase, selection_phase,
-     expires_at, created_at, updated_at)
-    VALUES ({}, {}, {}, {}, {}, 'open', 'navigating', 'awaiting', {}, {}, {})
+     expires_at, created_at, updated_at, drive_generation, drive_generation_at)
+    VALUES ({}, {}, {}, {}, {}, 'open', 'navigating', 'awaiting', {}, {}, {}, {}, {})
     ON CONFLICT (worker_id, drive_id)
         WHERE state = 'open' AND read_phase IN ('navigating', 'queued', 'reading')
     DO NOTHING";
@@ -45,7 +45,8 @@ const COLUMNS: &str = "id, import_id, created_by, worker_id, drive_id,
     read_cause_json, copy_mode, earlier_read_kept, title_scan, title_scan_code, menu_fetch,
     unvouched_accepted_by, unvouched_accepted_at, unvouched_declined, existing_files, created_at,
     updated_at, read_paused, read_attempt, read_finished_files, read_total_files, read_failure,
-    read_retry_at, disc_place, upload_reason";
+    read_retry_at, disc_place, upload_reason, drive_generation, start_waiting_by,
+    start_waiting_at, start_waiting_mode, same_disc_import_id";
 
 /// `phase` as the `read_phase` and `read_paused` columns keep it: a paused
 /// read is a failed one that waits for the operator.
@@ -58,7 +59,7 @@ fn stored_phase(phase: OpticalReadPhase) -> (&'static str, bool) {
 }
 
 /// The phase [`stored_phase`] kept in `row`.
-fn read_phase(row: &SqlRow) -> AppResult<OpticalReadPhase> {
+pub(super) fn read_phase(row: &SqlRow) -> AppResult<OpticalReadPhase> {
     let phase =
         OpticalReadPhase::parse(&row.text("read_phase")?).ok_or_else(|| invalid("read phase"))?;
     Ok(
@@ -117,7 +118,9 @@ fn may_be_read() -> String {
 /// may, and after that one held for such files, one held because a read of
 /// chosen titles did not deliver it, or one not yet checked. One not yet
 /// checked does not wait when the operator accepted unvouched files ahead
-/// and none is worse: reported damage, or two attempts that differ.
+/// and none is worse: reported damage, or two attempts that differ. Nor does
+/// one of a read of chosen titles: a title MakeMKV wrote is vouched for, and
+/// one it did not is held for that.
 ///
 /// A read whose bytes were looked at is judged by that alone, whoever read
 /// them: a title it vouches for waits only for files two attempts differ on,
@@ -177,11 +180,12 @@ fn unreadable_waits() -> String {
                         AND CASE WHEN {evidence} THEN {differ}
                                 OR {found_bad}
                                 OR (NOT {found_whole} AND {unaccepted})
-                            ELSE {unaccepted} END)
+                            ELSE o.copy_mode <> '{titles}' AND {unaccepted} END)
                     OR (d.state = 'held' AND (
                         (d.reason_code IN ({unreadable}) AND d.reason_facts_json IS NOT NULL)
                         OR d.reason_code IN ({not_read}))))))))",
         make_mkv = OpticalReaderKind::MakeMkv.as_str(),
+        titles = OpticalCopyMode::SelectedTitles.as_str(),
         confirmed = OpticalSelectionPhase::Confirmed.as_str(),
         unreadable = file_hold_codes(),
         not_read = not_read_codes(),
@@ -499,6 +503,7 @@ const QUEUE: &str = "UPDATE optical_imports
         read_failure = NULL, read_retry_at = NULL,
         title_id = {}, library_id = {}, quality_profile_id = {}, copy_mode = {},
         disc_place = {}, upload_reason = {},
+        start_waiting_by = NULL, start_waiting_at = NULL, start_waiting_mode = NULL,
         expires_at = {}, updated_at = {}
     WHERE id = {} AND state = 'open' AND read_phase IN ('none', 'failed', 'ready')";
 
@@ -1326,6 +1331,11 @@ pub(super) async fn create(db: &StoreDatastore, row: &OpticalImport) -> AppResul
     {
         return Err(invalid("initial state"));
     }
+    let generation = row
+        .drive_generation
+        .map(i64::try_from)
+        .transpose()
+        .map_err(|_| invalid("drive generation"))?;
     let inserted = SqlRuntime::execute_write(
         db,
         "create_optical_import",
@@ -1339,6 +1349,8 @@ pub(super) async fn create(db: &StoreDatastore, row: &OpticalImport) -> AppResul
             SqlArg::Timestamp(row.expires_at),
             SqlArg::Timestamp(row.created_at),
             SqlArg::Timestamp(row.updated_at),
+            SqlArg::OptI64(generation),
+            SqlArg::OptTimestamp(generation.map(|_| row.created_at)),
         ],
     )
     .await?;
@@ -1565,11 +1577,10 @@ async fn list_page(
         }
         None => {}
     }
-    let filter = if clauses.is_empty() {
-        String::new()
-    } else {
-        format!("WHERE {}", clauses.join(" AND "))
-    };
+    // An inspection that ended in favour of the open import of the same disc
+    // is that import.
+    clauses.push("o.same_disc_import_id IS NULL".to_string());
+    let filter = format!("WHERE {}", clauses.join(" AND "));
     let limit = listing.limit.clamp(1, MAX_OPTICAL_IMPORTS_PAGE + 1);
     let sql = format!(
         "SELECT {} FROM {TITLE_JOIN} {filter}
@@ -1754,6 +1765,26 @@ fn decode(row: SqlRow, selection: bool) -> AppResult<OpticalImport> {
                 .transpose()?,
         },
         unreadable_pending: row.i64("unreadable_pending")? != 0,
+        drive_generation: row
+            .opt_i64("drive_generation")?
+            .map(u64::try_from)
+            .transpose()
+            .map_err(|_| invalid("drive generation"))?,
+        start_waiting: match (
+            row.opt_text("start_waiting_by")?,
+            row.opt_timestamp("start_waiting_at")?,
+        ) {
+            (Some(by), Some(at)) => Some(OpticalStartWaiting {
+                by,
+                at,
+                mode: row
+                    .opt_text("start_waiting_mode")?
+                    .map(|v| OpticalCopyMode::parse(&v).ok_or_else(|| invalid("waiting mode")))
+                    .transpose()?,
+            }),
+            _ => None,
+        },
+        same_disc_import_id: row.opt_text("same_disc_import_id")?,
         created_at: row.timestamp("created_at")?,
         updated_at: row.timestamp("updated_at")?,
         title_name: None,
@@ -1763,7 +1794,7 @@ fn decode(row: SqlRow, selection: bool) -> AppResult<OpticalImport> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::workflow::stores::ImportStore;
     use scryer_application::ImportRepository;
@@ -1806,6 +1837,12 @@ mod tests {
         "../../../../scryer/src/db/postgres/migrations/0445_optical_read_evidence.sql"
     );
 
+    const SQLITE_DIALOG: &str =
+        include_str!("../../../../scryer/src/db/migrations/0451_optical_import_dialog.sql");
+    const POSTGRES_DIALOG: &str = include_str!(
+        "../../../../scryer/src/db/postgres/migrations/0451_optical_import_dialog.sql"
+    );
+
     const SQLITE_EARLIER_READ: &str =
         include_str!("../../../../scryer/src/db/migrations/0436_optical_earlier_read.sql");
     const SQLITE_MENU_FETCH: &str =
@@ -1815,7 +1852,7 @@ mod tests {
 
     /// The tables the optical import store reads, on a new database that has
     /// its `imports`.
-    async fn create_sqlite(pool: &sqlx::SqlitePool) {
+    pub(crate) async fn create_sqlite(pool: &sqlx::SqlitePool) {
         let titles = disc_titles_table(SQLITE_DISC_TITLES);
         for sql in [
             SQLITE,
@@ -1838,6 +1875,7 @@ mod tests {
             SQLITE_DISC_PLACE,
             SQLITE_EVIDENCE,
             SQLITE_READER_RUNNING,
+            SQLITE_DIALOG,
         ] {
             sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
                 .execute(pool)
@@ -1975,6 +2013,17 @@ mod tests {
         assert_eq!(
             POSTGRES_READER_RUNNING.replace(" text", " TEXT"),
             SQLITE_READER_RUNNING
+        );
+        assert_eq!(
+            POSTGRES_DIALOG
+                .replace("timestamp with time zone", "TEXT")
+                .replace(" text", " TEXT")
+                .replace(" bigint", " INTEGER")
+                .replace(
+                    "boolean NOT NULL DEFAULT false",
+                    "INTEGER NOT NULL DEFAULT 0"
+                ),
+            SQLITE_DIALOG
         );
         assert_eq!(
             POSTGRES_ANSWERS
@@ -2735,6 +2784,45 @@ mod tests {
                 sqlx::query_scalar("SELECT earlier_copy_mode FROM optical_imports WHERE id = 'disc'")
                     .fetch_one(&pool).await.unwrap();
             assert_eq!(earlier, None);
+        })
+        .await
+        .expect("bounded");
+    }
+
+    /// A title of a disc MakeMKV read whole waits for an answer; one MakeMKV
+    /// wrote in a read of chosen titles does not.
+    #[tokio::test]
+    async fn a_title_makemkv_wrote_waits_for_no_answer() {
+        tokio::time::timeout(std::time::Duration::from_secs(60), async {
+            let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
+            sqlx::query("CREATE TABLE imports (id TEXT PRIMARY KEY NOT NULL)").execute(&pool).await.unwrap();
+            sqlx::query("INSERT INTO imports (id) VALUES ('import-1')").execute(&pool).await.unwrap();
+            create_sqlite(&pool).await;
+            let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
+            let now = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
+            let row = OpticalImport::navigating(
+                "disc".into(), "operator".into(), "worker".into(), "drive".into(), now,
+            );
+            assert!(store.create_optical_import(&row).await.unwrap());
+            sqlx::query(
+                "INSERT INTO disc_import_titles
+                 (import_id, disc_title_id, episode_ids_json, state, created_at, updated_at)
+                 VALUES ('import-1', '00001', '[]', 'pending', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            )
+            .execute(&pool).await.unwrap();
+            for (mode, waits) in [
+                (OpticalCopyMode::WholeDisc, true),
+                (OpticalCopyMode::SelectedTitles, false),
+            ] {
+                sqlx::query(
+                    "UPDATE optical_imports SET read_phase = 'ready', selection_phase = 'confirmed',
+                     import_id = 'import-1', reader_kind = 'make_mkv', copy_mode = ? WHERE id = 'disc'",
+                )
+                .bind(mode.as_str())
+                .execute(&pool).await.unwrap();
+                let read = store.optical_import("disc").await.unwrap().unwrap();
+                assert_eq!(read.unreadable_pending, waits, "{mode:?}");
+            }
         })
         .await
         .expect("bounded");

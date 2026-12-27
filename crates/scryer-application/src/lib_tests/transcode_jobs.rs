@@ -609,6 +609,47 @@ impl Fixture {
             .collect()
     }
 
+    async fn stored_profile(&self, id: &str) -> crate::transcode_profiles::TranscodeProfile {
+        self.app
+            .services
+            .config
+            .transcode_profiles
+            .get(id)
+            .await
+            .expect("read")
+            .expect("the profile")
+    }
+
+    /// The quality profile a read disc is imported with exists, and names no
+    /// transcode profile.
+    #[cfg(feature = "runtime-media-analysis")]
+    async fn names_no_transcode_profile(&self) {
+        self.app
+            .save_quality_profile_settings(
+                &self.admin,
+                crate::SaveQualityProfileSettings {
+                    profiles: vec![
+                        crate::builtin_default_quality_profile(),
+                        test_quality_profile("profile"),
+                    ],
+                    replace_existing: true,
+                    global_profile_id: Some(crate::BUILTIN_DEFAULT_QUALITY_PROFILE_ID.to_string()),
+                    category_selections: Vec::new(),
+                    global_scoring_persona: None,
+                    category_persona_selections: Vec::new(),
+                },
+            )
+            .await
+            .expect("quality profiles saved");
+        self.app
+            .services
+            .config
+            .transcode_profiles
+            .clear_quality_profile_transcoding("profile")
+            .await
+            .expect("no transcode profile");
+    }
+
     async fn profile(&self, name: &str, hardware: TranscodeHardware) -> String {
         self.profile_in_depth(name, hardware, simple_video().bit_depth)
             .await
@@ -5767,6 +5808,81 @@ fn synthetic_disc(
     }
 }
 
+/// A copied title is named a remux of its disc; an encoded one is named after
+/// the encoder's file, so the parser reads what the file is.
+#[test]
+fn an_encoded_disc_title_is_named_after_its_file_and_not_a_remux() {
+    use crate::import_workflow::disc_import::optical_release_name;
+    use crate::release_parser::{AudioCodec, ReleaseSource, VideoCodec};
+    use crate::transcoding::jobs::disc::DiscStage;
+    use scryer_domain::OpticalDiscType;
+
+    let dir = tempfile::tempdir().expect("disc folder");
+    let mut disc = synthetic_disc(dir.path(), 1);
+    let mut title = synthetic_title();
+    title.name = "Synthetic Film".to_string();
+    title.year = Some(2014);
+    let labels = |resolution: &str, video, audio: &str| crate::contracts::MediaAnalysisLabels {
+        resolution: Some(resolution.to_string()),
+        video_codec: Some(video),
+        audio_codec: Some(audio.to_string()),
+        audio_channels: None,
+    };
+    let encoded = labels("1080p", VideoCodec::Av1, "Opus");
+
+    let name = optical_release_name(
+        &title,
+        Some(OpticalDiscType::Uhd),
+        Some(&disc),
+        Some(&encoded),
+    );
+    assert_eq!(name, "Synthetic.Film.2014.2160p.UHD.BluRay.REMUX.HEVC.DD");
+    assert!(crate::parse_release_metadata(&name).is_remux);
+
+    disc.stage = DiscStage::Encode;
+    for (disc_type, file, name, source, video, audio) in [
+        (
+            OpticalDiscType::Uhd,
+            &encoded,
+            "Synthetic.Film.2014.1080p.UHD.BluRay.AV1.Opus",
+            ReleaseSource::BluRay,
+            VideoCodec::Av1,
+            AudioCodec::Opus,
+        ),
+        (
+            OpticalDiscType::BluRay,
+            &labels("1080p", VideoCodec::H265, "AAC"),
+            "Synthetic.Film.2014.1080p.BluRay.H.265.AAC",
+            ReleaseSource::BluRay,
+            VideoCodec::H265,
+            AudioCodec::Aac,
+        ),
+        (
+            OpticalDiscType::Dvd,
+            &labels("480p", VideoCodec::H264, "AAC"),
+            "Synthetic.Film.2014.480p.DVD.H.264.AAC",
+            ReleaseSource::Dvd,
+            VideoCodec::H264,
+            AudioCodec::Aac,
+        ),
+    ] {
+        let named = optical_release_name(&title, Some(disc_type), Some(&disc), Some(file));
+        assert_eq!(named, name);
+        let parsed = crate::parse_release_metadata(&named);
+        assert!(!parsed.is_remux, "{named}");
+        assert_eq!(parsed.quality, file.resolution, "{named}");
+        assert_eq!(parsed.source, Some(source), "{named}");
+        assert_eq!(parsed.video_codec, Some(video), "{named}");
+        assert_eq!(parsed.audio, Some(audio), "{named}");
+    }
+
+    // A file that could not be measured claims nothing it may not be.
+    assert_eq!(
+        optical_release_name(&title, Some(OpticalDiscType::Dvd), Some(&disc), None),
+        "Synthetic.Film.2014.DVD"
+    );
+}
+
 /// Every file under `root` with its bytes, by path.
 fn folder_bytes(root: &std::path::Path) -> std::collections::BTreeMap<std::path::PathBuf, Vec<u8>> {
     let mut found = std::collections::BTreeMap::new();
@@ -5900,6 +6016,7 @@ async fn disc_fixture_using(
                 .id
         }
     };
+    let profile = f.stored_profile(&profile).await;
     let worker = f.worker("Only", software_worker()).await;
     let disc = edit(synthetic_disc(disc_dir.path(), items));
     let job = f
@@ -10965,11 +11082,14 @@ async fn queue_disc_read_as(
             worker_id: worker.clone(),
             name: "Drive".into(),
             off: false,
+            started_at: None,
             optical: Some(Optical {
                 menu_clips: false,
                 menu_pages: false,
                 resume_reads: false,
                 hold_reads: false,
+                early_previews: false,
+                clip_ranges: false,
                 title_builds: None,
                 contract: OPTICAL_CONTRACT,
                 readers: reports,
@@ -10978,6 +11098,7 @@ async fn queue_disc_read_as(
                     generation: 4,
                     label: None,
                     formats: vec![],
+                    disc_kind: None,
                     state: DriveState::Ready,
                 }],
             }),
@@ -11521,6 +11642,7 @@ async fn a_disc_titles_copy_progress_goes_on_from_one_item_to_the_next() {
 async fn an_imports_copy_jobs_are_cancelled_in_one_write() {
     let d = disc_fixture(2).await;
     let profile = d.f.job(&d.job.id).await.profile_id.clone();
+    let profile = d.f.stored_profile(&profile).await;
     let queue = |import: &str, title: &str| {
         let mut disc = synthetic_disc(d.disc_dir.path(), 2);
         disc.title_id = title.to_string();
@@ -11716,11 +11838,14 @@ async fn an_operator_names_the_reader_of_a_disc_read_unless_it_cannot_read_it() 
             worker_id: worker.clone(),
             name: "Drive".into(),
             off: false,
+            started_at: None,
             optical: Some(Optical {
                 menu_clips: false,
                 menu_pages: false,
                 resume_reads: false,
                 hold_reads: false,
+                early_previews: false,
+                clip_ranges: false,
                 title_builds: None,
                 contract: OPTICAL_CONTRACT,
                 readers: vec![
@@ -15375,39 +15500,7 @@ async fn a_read_discs_title_that_cannot_be_copied_is_held_with_its_facts() {
 /// import that chose them, whose disc is nowhere in the scratch.
 #[cfg(feature = "runtime-media-analysis")]
 async fn running_titles_read() -> RunningRead {
-    use scryer_domain::{OpticalCopyMode, OpticalReadPhase, OpticalReaderKind};
     use scryer_transcode_command::{TitleRequest, TitleSource};
-    let mut f = fixture();
-    let scratch = tempfile::tempdir().expect("scratch");
-    f.app.services.config.transcode_scratch = Some(scratch.path().to_path_buf());
-    let imports = Arc::new(TrackingImportRepo::default());
-    f.app = f
-        .app
-        .with_test_overrides(|services| services.with_imports(imports.clone()));
-    set_eject_after_read(&mut f, true).await;
-    seed_read_disc(
-        &f,
-        &imports,
-        scratch.path(),
-        RUNNING_READ,
-        OpticalReaderKind::MakeMkv,
-        &["00001", "00002"],
-    )
-    .await;
-    // The disc itself is never read.
-    let stream = crate::optical::folder::import_folder(scratch.path(), RUNNING_READ)
-        .expect("the folder")
-        .join(crate::optical::folder::TREE_FOLDER)
-        .join("BDMV/STREAM/00001.m2ts");
-    std::fs::remove_file(stream).expect("no stream file");
-    {
-        let mut rows = imports.optical_rows.lock().await;
-        let row = rows.last_mut().expect("the import");
-        row.read_phase = OpticalReadPhase::Queued;
-        row.copy_mode = OpticalCopyMode::SelectedTitles;
-        row.read_job_id = Some("read-job".into());
-        row.reader_kind = None;
-    }
     let request = |number: u32, clips: &[u32]| TitleRequest {
         source: TitleSource::Playlist { number },
         clips: clips.to_vec(),
@@ -15417,7 +15510,8 @@ async fn running_titles_read() -> RunningRead {
         ("00001".to_string(), request(1, &[1])),
         ("00002".to_string(), request(2, &[1, 1])),
     ];
-    let worker = queue_disc_read_as(&f, vec![], RUNNING_READ, |worker| {
+    let (files, _) = crate::optical::titles::tests::disc();
+    running_chosen_read(&files, b"synthetic title".to_vec(), |worker| {
         crate::transcoding::jobs::OpticalRead::of_titles(
             worker,
             "drive-1".into(),
@@ -15425,7 +15519,95 @@ async fn running_titles_read() -> RunningRead {
             titles,
         )
     })
+    .await
+}
+
+/// [`running_titles_read`] of a disc whose two titles each play a clip of
+/// their own, read as the stretches they play.
+#[cfg(feature = "runtime-media-analysis")]
+async fn running_ranges_read() -> RunningRead {
+    use crate::transcoding::jobs::{OpticalRangeTitle, OpticalRangesRead};
+    let files = crate::optical::titles::tests::disc_of_two_clips();
+    let clip = files
+        .iter()
+        .find(|(path, _)| *path == "BDMV/STREAM/00001.m2ts")
+        .expect("the clip")
+        .1
+        .clone();
+    let length = clip.len() as u64;
+    let numbers = ["00001", "00002"];
+    let ranges = OpticalRangesRead {
+        clips: numbers
+            .map(|number| scryer_transcode_command::ClipRange {
+                path: format!("BDMV/STREAM/{number}.m2ts"),
+                clip_length: length,
+                offset: 0,
+                length,
+            })
+            .to_vec(),
+        titles: (0..)
+            .zip(numbers)
+            .map(|(file, number)| OpticalRangeTitle {
+                disc_title_id: number.into(),
+                files: vec![file],
+            })
+            .collect(),
+    };
+    running_chosen_read(&files, clip, |worker| {
+        crate::transcoding::jobs::OpticalRead::of_ranges(
+            worker,
+            "drive-1".into(),
+            "ab".repeat(32),
+            ranges,
+        )
+        .expect("stretches of the disc's clips")
+    })
+    .await
+}
+
+/// `read_of` the titles 00001 and 00002 of the disc `files`, running, each
+/// upload of which holds `clip`.
+#[cfg(feature = "runtime-media-analysis")]
+async fn running_chosen_read(
+    files: &[(&str, Vec<u8>)],
+    clip: Vec<u8>,
+    read_of: impl FnOnce(String) -> crate::transcoding::jobs::OpticalRead,
+) -> RunningRead {
+    use scryer_domain::{OpticalCopyMode, OpticalReadPhase, OpticalReaderKind};
+    let mut f = fixture();
+    let scratch = tempfile::tempdir().expect("scratch");
+    f.app.services.config.transcode_scratch = Some(scratch.path().to_path_buf());
+    let imports = Arc::new(TrackingImportRepo::default());
+    f.app = f
+        .app
+        .with_test_overrides(|services| services.with_imports(imports.clone()));
+    set_eject_after_read(&mut f, true).await;
+    seed_read_disc_of(
+        &f,
+        &imports,
+        scratch.path(),
+        RUNNING_READ,
+        OpticalReaderKind::MakeMkv,
+        &["00001", "00002"],
+        files,
+    )
     .await;
+    // The disc itself is never read.
+    let tree = crate::optical::folder::import_folder(scratch.path(), RUNNING_READ)
+        .expect("the folder")
+        .join(crate::optical::folder::TREE_FOLDER);
+    for (path, _) in files.iter().filter(|(path, _)| path.ends_with(".m2ts")) {
+        std::fs::remove_file(tree.join(path)).expect("no stream file");
+    }
+    {
+        let mut rows = imports.optical_rows.lock().await;
+        let row = rows.last_mut().expect("the import");
+        row.read_phase = OpticalReadPhase::Queued;
+        row.copy_mode = OpticalCopyMode::SelectedTitles;
+        row.read_job_id = Some("read-job".into());
+        row.reader_kind = None;
+    }
+    let worker = queue_disc_read_as(&f, vec![], RUNNING_READ, read_of).await;
     f.pass().await;
     assert_eq!(disc_read_runs(&f, &worker), [(1, 4)]);
     RunningRead {
@@ -15433,7 +15615,7 @@ async fn running_titles_read() -> RunningRead {
         imports,
         scratch,
         worker,
-        clip: b"synthetic title".to_vec(),
+        clip,
     }
 }
 
@@ -15464,9 +15646,8 @@ impl RunningRead {
         );
     }
 
-    /// Give the import a film in the library and a profile that encodes.
-    async fn encodes_titles(&mut self) {
-        self.f.app.services.library.media_analyzer = Arc::new(DiscTitleAnalyzer);
+    /// Give the import a film in the library.
+    async fn has_its_film(&mut self) {
         self.f.app.services.config.transcode_scratch_floor = 0;
         self.f
             .app
@@ -15480,6 +15661,12 @@ impl RunningRead {
             ))
             .await
             .expect("title stored");
+    }
+
+    /// Give the import a film in the library and a profile that encodes.
+    async fn encodes_titles(&mut self) {
+        self.has_its_film().await;
+        self.f.app.services.library.media_analyzer = Arc::new(DiscTitleAnalyzer);
         let profile = self
             .f
             .profile("Archive", TranscodeHardware::PreferGpu)
@@ -15587,7 +15774,76 @@ async fn chosen_titles_are_offered_only_where_makemkv_reads_them() {
     let id = row.id.as_str();
     let choices = app.optical_copy_choices(&read.f.admin, id).await.unwrap();
     assert!(choices.titles);
-    assert_eq!(choices.default, OpticalCopyMode::WholeDisc);
+    // Left to Scryer, half of the disc's title data is read alone and all of
+    // it as the whole disc. A mode the start names stands. The disc has two
+    // titles, each of a clip of its own.
+    let folder = crate::optical::folder::import_folder(read.scratch.path(), id).expect("a folder");
+    std::fs::remove_dir_all(folder).expect("the fixture's folder");
+    crate::optical::folder::store_navigation_blocking(
+        read.scratch.path(),
+        id,
+        &crate::optical::titles::tests::frame(&crate::optical::titles::tests::disc_of_two_clips()),
+    )
+    .expect("navigation");
+    let titles = |ids: &[&str]| -> Vec<scryer_domain::OpticalSelectedTitle> {
+        ids.iter()
+            .map(|id| scryer_domain::OpticalSelectedTitle {
+                disc_title_id: (*id).into(),
+                episode_ids: Vec::new(),
+            })
+            .collect()
+    };
+    let (whole, selected) = (OpticalCopyMode::WholeDisc, OpticalCopyMode::SelectedTitles);
+    for (named, ids, mode) in [
+        (None, &["00001"][..], selected),
+        (None, &["00002"], selected),
+        (None, &["00001", "00002"], whole),
+        (None, &["99999"], whole),
+        (Some(whole), &["00001"], whole),
+        (Some(selected), &["00001", "00002"], selected),
+    ] {
+        let read = app.optical_read_mode(&row, named, &titles(ids)).await;
+        assert_eq!(read.unwrap(), mode, "{named:?} {ids:?}");
+    }
+    // The reader the operator chose reads only whole discs, and so does what
+    // is left when MakeMKV could not scan the disc.
+    let mut freemkv = row.clone();
+    freemkv.reader_choice = Some(scryer_domain::OpticalReaderKind::FreeMkv);
+    let mut unscanned = row.clone();
+    unscanned.title_scan = scryer_domain::OpticalTitleScan::Failed;
+    for row in [freemkv, unscanned] {
+        let read = app.optical_read_mode(&row, None, &titles(&["00001"])).await;
+        assert_eq!(read.unwrap(), whole);
+    }
+    // A worker that reads only the stretches of clips a title plays needs
+    // neither MakeMKV's titles nor its scan for a Blu-ray. A DVD, and a disc
+    // FreeMKV is to read, are read whole; so is every disc of one without.
+    let reads_ranges = |clip_ranges| {
+        for worker in read.f.link.optical.lock().unwrap().iter_mut() {
+            let optical = worker.optical.as_mut().expect("optical");
+            optical.readers.clear();
+            optical.clip_ranges = clip_ranges;
+        }
+    };
+    let mut dvd = row.clone();
+    dvd.disc_type = Some(OpticalDiscType::Dvd);
+    let mut unscanned = row.clone();
+    unscanned.title_scan = scryer_domain::OpticalTitleScan::Failed;
+    let mut freemkv = row.clone();
+    freemkv.reader_choice = Some(scryer_domain::OpticalReaderKind::FreeMkv);
+    for (clip_ranges, row, ids, mode) in [
+        (true, &row, &["00001"][..], selected),
+        (true, &unscanned, &["00002"], selected),
+        (true, &row, &["00001", "00002"], whole),
+        (true, &row, &["99999"], whole),
+        (true, &dvd, &["00001"], whole),
+        (true, &freemkv, &["00001"], whole),
+        (false, &row, &["00001"], whole),
+    ] {
+        reads_ranges(clip_ranges);
+        let read = app.optical_read_mode(row, None, &titles(ids)).await;
+        assert_eq!(read.unwrap(), mode, "{clip_ranges} {ids:?}");
+    }
     // Denied: a caller who may resolve no imports. Wrong object: one who
     // may, for an import another user started.
     let mut member = test_user_with_app_permissions("member", AppPermissionMask::NONE);
@@ -15606,17 +15862,32 @@ async fn chosen_titles_are_offered_only_where_makemkv_reads_them() {
     read.f.link.optical.lock().unwrap().clear();
     let choices = app.optical_copy_choices(&read.f.admin, id).await.unwrap();
     assert!(!choices.titles);
+    let read = app.optical_read_mode(&row, None, &titles(&["00001"])).await;
+    assert_eq!(read.unwrap(), whole);
 }
 
-/// Each title of a read of chosen titles stands alone: the one that
-/// arrived is kept in the import's folder and waits for the operator, as
-/// after any MakeMKV read, and the other is held with why it did not.
+/// Each title of a read of chosen titles stands alone: the one MakeMKV
+/// wrote is kept in the import's folder and, under a quality profile that
+/// names no transcode profile, is placed as it arrived with nothing asked
+/// and no worker given it. The other is held with why it did not arrive.
 #[cfg(feature = "runtime-media-analysis")]
 #[tokio::test]
 async fn a_read_of_chosen_titles_keeps_each_that_arrived_and_says_why_another_did_not() {
-    use crate::optical::{chosen_titles, refusal::OpticalReason, refusal::PassReason};
-    use scryer_domain::{DiscImportTitleState::Held, OpticalReadPhase, OpticalTitleReason};
-    let read = running_titles_read().await;
+    use crate::optical::{chosen_titles, refusal::PassReason};
+    use crate::transcode_profiles::{BUILT_IN_REMUX_PROFILE_ID, TranscodeProfileKind};
+    use crate::transcoding::jobs::{ProofGate, disc::DiscStage};
+    use scryer_domain::{
+        DiscImportTitleState::{Held, Running},
+        OpticalReadPhase, OpticalTitleReason,
+    };
+    let mut read = running_titles_read().await;
+    read.has_its_film().await;
+    read.f.names_no_transcode_profile().await;
+    // The read's own files are placed; the title is held as its placement
+    // begins.
+    let gate = Arc::new(ProofGate::default());
+    gate.release.add_permits(1);
+    read.f.app.hold_transcode_placements(gate.clone());
     let neighbour = read.scratch.path().join("r1-another.mkv");
     std::fs::write(&neighbour, b"neighbour").expect("a neighbour");
     read.accept_title(0).await;
@@ -15639,7 +15910,7 @@ async fn a_read_of_chosen_titles_keeps_each_that_arrived_and_says_why_another_di
         OpticalReadPhase::Ready
     );
     let kept = chosen_titles::title_path(read.scratch.path(), RUNNING_READ, "00001").unwrap();
-    assert_eq!(std::fs::read(kept).expect("the title"), read.clip);
+    assert_eq!(std::fs::read(&kept).expect("the title"), read.clip);
     assert_eq!(std::fs::read(&neighbour).unwrap(), b"neighbour");
     let holds: Vec<_> = disc_title_holds(&read.imports, &format!("import-{RUNNING_READ}"))
         .await
@@ -15649,11 +15920,7 @@ async fn a_read_of_chosen_titles_keeps_each_that_arrived_and_says_why_another_di
     assert_eq!(
         holds,
         [
-            (
-                "00001".into(),
-                Held,
-                Some(OpticalReason::ReadUnvouched.code().to_string())
-            ),
+            ("00001".into(), Running, None),
             (
                 "00002".into(),
                 Held,
@@ -15661,6 +15928,184 @@ async fn a_read_of_chosen_titles_keeps_each_that_arrived_and_says_why_another_di
             ),
         ]
     );
+    let row = {
+        use crate::ImportRepository;
+        read.imports
+            .optical_import_summary(RUNNING_READ)
+            .await
+            .unwrap()
+            .unwrap()
+    };
+    assert!(!row.unreadable_pending);
+
+    tokio::time::timeout(Duration::from_secs(60), gate.entered.acquire_many(2))
+        .await
+        .expect("the title's placement began")
+        .expect("gate open")
+        .forget();
+    let import = format!("import-{RUNNING_READ}");
+    let id = read
+        .f
+        .app
+        .open_disc_import_title_job(&import, "00001")
+        .await
+        .expect("read")
+        .expect("the title's job");
+    let job = read.f.job(&id).await;
+    assert_eq!(job.state, TranscodeJobState::Assembling);
+    assert_eq!(job.profile_id, BUILT_IN_REMUX_PROFILE_ID);
+    assert_eq!(job.plan.profile.kind, TranscodeProfileKind::Remux);
+    assert_eq!(job.disc.expect("a disc title").stage, DiscStage::Remux);
+    assert_eq!(job.output_path.as_deref(), Some(&*kept.to_string_lossy()));
+    let started = read.f.link.started.lock().unwrap();
+    assert!(started.iter().all(|(_, start)| start.job_id != id));
+}
+
+/// A read of only the clip stretches its titles play holds each title by its
+/// own: the one whose stretch the drive could not read is held with that,
+/// and the other is remuxed from its stretch, kept in the import's folder.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_stretch_that_failed_holds_only_the_titles_that_play_it() {
+    use crate::optical::{chosen_titles, refusal::PassReason};
+    use crate::transcode_profiles::TranscodeProfileKind;
+    use scryer_domain::{
+        DiscImportTitleState::{Held, Running},
+        OpticalReadPhase, OpticalTitleReason,
+    };
+    let mut read = running_ranges_read().await;
+    read.has_its_film().await;
+    read.f.names_no_transcode_profile().await;
+    at_the_last_attempt(&mut read.f).await;
+    let neighbour = read.scratch.path().join("r1-another.m2ts");
+    std::fs::write(&neighbour, b"neighbour").expect("a neighbour");
+    // The worker sent both stretches, and vouches for the first alone.
+    read.accept_title(0).await;
+    read.accept_title(1).await;
+    let report = read.titles_report(&[
+        ("00001", None),
+        ("00002", Some(OpticalTitleReason::ReadError)),
+    ]);
+    read.end(
+        TranscodePassOutcome::Failed,
+        "PASS_READER_READ_ERROR",
+        Some(PassReason::DriveReadError),
+        report,
+    )
+    .await;
+
+    assert_eq!(
+        last_read_change(&read.imports).await.0,
+        OpticalReadPhase::Ready
+    );
+    let import = format!("import-{RUNNING_READ}");
+    let holds: Vec<_> = disc_title_holds(&read.imports, &import)
+        .await
+        .into_iter()
+        .map(|(id, state, reason, _, _)| (id, state, reason))
+        .collect();
+    assert_eq!(
+        holds,
+        [
+            ("00001".into(), Running, None),
+            (
+                "00002".into(),
+                Held,
+                Some(OpticalTitleReason::ReadError.as_str().to_string())
+            ),
+        ]
+    );
+    assert_eq!(std::fs::read(&neighbour).unwrap(), b"neighbour");
+
+    let id = read
+        .f
+        .app
+        .open_disc_import_title_job(&import, "00001")
+        .await
+        .expect("read")
+        .expect("the title's job");
+    let job = read.f.job(&id).await;
+    assert_eq!(job.plan.profile.kind, TranscodeProfileKind::Remux);
+    let disc = job.disc.expect("a disc title");
+    let titles = chosen_titles::titles_folder(read.scratch.path(), RUNNING_READ).unwrap();
+    assert_eq!(disc.root, titles.to_string_lossy());
+    assert_eq!(disc.items.len(), 1);
+    let item = &disc.items[0];
+    assert_eq!((item.offset, item.length), (0, read.clip.len() as u64));
+    assert_eq!(
+        std::fs::read(titles.join(&item.clip_path)).expect("its stretch"),
+        read.clip
+    );
+    // The stretch no title that arrived plays was not kept.
+    let stretches = std::fs::read_dir(&titles)
+        .unwrap()
+        .filter(|entry| {
+            entry
+                .as_ref()
+                .is_ok_and(|entry| entry.path().extension().is_some_and(|ext| ext == "m2ts"))
+        })
+        .count();
+    assert_eq!(stretches, 1);
+}
+
+/// The titles of a disc read whole for a quality profile that names no
+/// transcode profile are copied from it, and nothing is encoded. A quality
+/// profile that is gone holds them instead.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_read_disc_is_remuxed_for_a_quality_profile_without_a_transcode_profile() {
+    use crate::transcode_profiles::{BUILT_IN_REMUX_PROFILE_ID, TranscodeProfileKind};
+    use scryer_domain::DiscImportTitleState::{Held, Running};
+    const ID: &str = "3e7a9c41-5b2d-4f68-9d03-7c1e4a8b6f25";
+    for exists in [true, false] {
+        let (f, imports, scratch) = disc_copy_fixture().await;
+        if exists {
+            f.names_no_transcode_profile().await;
+        } else {
+            f.app
+                .services
+                .config
+                .transcode_profiles
+                .clear_quality_profile_transcoding("profile")
+                .await
+                .expect("no transcode profile");
+        }
+        seed_read_disc(
+            &f,
+            &imports,
+            scratch.path(),
+            ID,
+            scryer_domain::OpticalReaderKind::FreeMkv,
+            &["00001", "00002"],
+        )
+        .await;
+        f.app.queue_optical_titles_if_ready(ID).await;
+        let import = format!("import-{ID}");
+        let holds: Vec<_> = disc_title_holds(&imports, &import)
+            .await
+            .into_iter()
+            .map(|(_, state, reason, _, _)| (state, reason))
+            .collect();
+        if !exists {
+            let gone = crate::optical::refusal::OpticalReason::ProfileNotFound.code();
+            let held = (Held, Some(gone.to_string()));
+            assert_eq!(holds, [held.clone(), held]);
+            continue;
+        }
+        assert_eq!(holds, [(Running, None), (Running, None)]);
+        for title in ["00001", "00002"] {
+            let id = f
+                .app
+                .open_disc_import_title_job(&import, title)
+                .await
+                .expect("read")
+                .expect("the title's copy is queued");
+            let job = f.job(&id).await;
+            assert_eq!(job.state, TranscodeJobState::Queued);
+            assert_eq!(job.profile_id, BUILT_IN_REMUX_PROFILE_ID);
+            assert_eq!(job.plan.profile.kind, TranscodeProfileKind::Remux);
+        }
+    }
 }
 
 /// Every chosen title arrived and MakeMKV only cannot vouch for them: its
@@ -15765,15 +16210,14 @@ async fn a_read_of_chosen_titles_that_delivered_none_fails() {
     assert_eq!(read.ejected(), 0);
 }
 
-/// Scryer restarts while the disc is read: what was mapped and answered
-/// before the read applies when it ends, with nothing more asked.
+/// Scryer restarts while the disc is read: what was mapped before the read
+/// applies when it ends, with nothing more asked.
 #[cfg(feature = "runtime-media-analysis")]
 #[tokio::test]
-async fn a_mapping_and_its_answers_apply_to_a_read_that_outlived_a_restart() {
+async fn a_mapping_applies_to_a_read_that_outlived_a_restart() {
     use scryer_domain::DiscImportTitleState::Running;
     let mut read = running_titles_read().await;
     read.encodes_titles().await;
-    accept_unvouched_ahead(&read.f, &read.imports).await;
 
     read.f.app = restarted(&read.f);
     read.accept_title(0).await;
@@ -15792,13 +16236,14 @@ async fn a_mapping_and_its_answers_apply_to_a_read_that_outlived_a_restart() {
     );
 }
 
-/// Accepting a title that arrived as its own file goes straight on from
-/// it: no worker copies anything of the disc, and a profile that encodes
-/// has the MKV as its source. The file stays in the import's folder when
+/// A title that arrived as its own file goes straight on from it with
+/// nothing accepted, though its reader's pass ended as an unreadable disc's:
+/// no worker copies anything of the disc, and a profile that encodes has the
+/// MKV as its source. The file stays in the import's folder when
 /// that job ends, for a retry.
 #[cfg(feature = "runtime-media-analysis")]
 #[tokio::test]
-async fn an_accepted_chosen_title_is_transcoded_from_its_own_file() {
+async fn a_chosen_title_is_transcoded_from_its_own_file() {
     use crate::optical::{chosen_titles, refusal::PassReason};
     use crate::transcoding::jobs::disc::DiscStage;
     let mut read = running_titles_read().await;
@@ -15813,11 +16258,6 @@ async fn an_accepted_chosen_title_is_transcoded_from_its_own_file() {
     )
     .await;
 
-    read.f
-        .app
-        .accept_optical_read(&read.f.admin, RUNNING_READ, Some("00001"))
-        .await
-        .expect("accepted");
     let import = format!("import-{RUNNING_READ}");
     let id = read
         .f

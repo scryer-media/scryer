@@ -487,7 +487,30 @@ pub struct TranscodeProfile {
     pub updated_at: DateTime<Utc>,
 }
 
+/// The id of [`TranscodeProfile::built_in_remux`], which no stored profile
+/// has.
+pub const BUILT_IN_REMUX_PROFILE_ID: &str = "built-in-remux";
+
 impl TranscodeProfile {
+    /// The Remux profile of a disc read for a quality profile that names no
+    /// transcode profile: the title's streams are copied and nothing is
+    /// encoded. It is not stored, listed or edited; a job keeps its own copy
+    /// of the profile it was queued with.
+    pub fn built_in_remux() -> Self {
+        Self {
+            id: BUILT_IN_REMUX_PROFILE_ID.to_string(),
+            name: "Remux".to_string(),
+            kind: TranscodeProfileKind::Remux,
+            level: None,
+            video: None,
+            audio: None,
+            expert: None,
+            revision: 1,
+            created_at: DateTime::UNIX_EPOCH,
+            updated_at: DateTime::UNIX_EPOCH,
+        }
+    }
+
     fn produces_the_same_as(&self, draft: &TranscodeProfileDraft) -> bool {
         self.kind == draft.kind
             && self.level == draft.level

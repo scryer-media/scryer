@@ -130,7 +130,7 @@ pub(in crate::optical) fn facts(
 pub(in crate::optical) fn sent(facts: &MenuPagesFacts, pictures: &[Vec<u8>]) -> FetchedMenu {
     FetchedMenu {
         state: Some(facts.state.clone()),
-        pages: Some(menu_pages::encode(facts, pictures).unwrap()),
+        pages: Some(menu_pages::encode(facts, pictures).unwrap().into()),
         cause: None,
     }
 }
@@ -1409,7 +1409,10 @@ async fn pages_that_do_not_agree_with_their_report_are_not_kept() {
         ),
         (Some(OpticalMenuPagesState::Complete), None),
         (Some(OpticalMenuPagesState::Complete), Some(damaged)),
-        (Some(OpticalMenuPagesState::Complete), Some(Vec::new())),
+        (
+            Some(OpticalMenuPagesState::Complete),
+            Some(bytes::Bytes::new()),
+        ),
         (None, None),
     ] {
         assert_eq!(

@@ -117,6 +117,9 @@ pub enum OpticalReadCauseKindValue {
     /// Two reads of `count` of `of` files got different bytes from the disc.
     #[graphql(name = "READ_READS_DISAGREE")]
     ReadsDisagree,
+    /// `count` of `of` stretches of the chosen titles' clips were not read.
+    #[graphql(name = "READ_RANGES_NOT_READ")]
+    RangesNotRead,
     /// The drive's disc is no longer the one being read.
     #[graphql(name = "READ_DISC_NOT_HELD")]
     DiscNotHeld,

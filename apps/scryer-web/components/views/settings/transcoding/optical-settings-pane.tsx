@@ -4,7 +4,6 @@ import { LoadingMark } from "@/components/common/loading-mark";
 import { Button } from "@/components/ui/button";
 import { OpticalMakemkvKeySection } from "@/components/views/settings/transcoding/optical-makemkv-key-section";
 import { OpticalKeyFilesSection } from "@/components/views/settings/transcoding/optical-settings-sections";
-import { OpticalCopyModeChoice } from "@/components/views/optical/optical-copy-mode";
 import { OpticalWorkersSection } from "@/components/views/settings/transcoding/optical-workers-section";
 import {
   SECTION_FOOTER_CLASS,
@@ -68,6 +67,14 @@ export function OpticalSettingsPane({
     setSaved(next);
     setDraft(next);
   }, []);
+
+  // The key decides whether MakeMKV is fallen back to. Switches changed here
+  // and not saved yet stay as they are.
+  const keyChanged = (next: OpticalSettingsRecord) => {
+    setMakemkvKeySet(next.makemkvKeySet);
+    setSaved(next);
+    setDraft((value) => value && { ...value, autoFallback: next.autoFallback });
+  };
 
   const loadKeyFiles = useCallback(async () => {
     const { data, error } = await client
@@ -223,15 +230,6 @@ export function OpticalSettingsPane({
           onChange={(autoFallback) => patch({ autoFallback })}
           className="px-4 py-2.5"
         />
-        <div className="border-t border-[var(--scry-border3)] px-4 py-2.5">
-          <OpticalCopyModeChoice
-            id="settings-optical-copy-mode"
-            value={draft.copyMode}
-            disabled={saving}
-            help={t("optical.copy.settingHelp")}
-            onChange={(copyMode) => patch({ copyMode })}
-          />
-        </div>
         <SwitchRow
           id="settings-optical-eject-after-read"
           label={t("optical.settings.ejectAfterRead")}
@@ -282,7 +280,7 @@ export function OpticalSettingsPane({
         keySet={makemkvKeySet}
         entryRequest={keyEntryRequest}
         onRequestEntry={requestKeyEntry}
-        onChanged={setMakemkvKeySet}
+        onChanged={keyChanged}
       />
       <OpticalWorkersSection
         canManage={canManageSystem}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useClient } from "urql";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
+  type OpticalEarlyPreviews,
   type OpticalPreview,
   type OpticalPreviewAvailability,
   type OpticalPreviewRequestInput,
@@ -9,6 +10,7 @@ import {
   type OpticalTitlePreviewAvailability,
   PREVIEW_AVAILABILITY_TITLES,
   opticalDiscMenuQuery,
+  opticalEarlyPreviewsQuery,
   opticalPreviewAvailabilityQuery,
   opticalPreviewsQuery,
   requestOpticalPreviewMutation,
@@ -105,6 +107,57 @@ export function useOpticalDiscMenu(
   }, [client, importId, readReady, arrivals, awaited, t]);
 
   return useMemo(() => ({ menu, stopped }), [menu, stopped]);
+}
+
+/**
+ * The stills of an import's titles that come ahead of its read, read again
+ * on each of the import's `changes` until the work on them ended, and once
+ * more on each step of the read, which may start it again. A refused read
+ * keeps what was shown: the title's row says it has none.
+ */
+export function useOpticalEarlyPreviews(
+  importId: string | null,
+  step: string | null,
+  changes: number,
+): OpticalEarlyPreviews | null {
+  const client = useClient();
+  const [early, setEarly] = useState<OpticalEarlyPreviews | null>(null);
+  // The import and step whose stills are all that will come.
+  const ended = useRef<string | null>(null);
+  // Changes can come faster than answers: each answer newer than the one
+  // shown is taken, so stills appear as they come.
+  const asks = useRef(0);
+  const taken = useRef(0);
+
+  useEffect(() => {
+    ended.current = null;
+    // Answers for another import that are still to come are not taken.
+    taken.current = asks.current;
+    setEarly(null);
+  }, [importId]);
+
+  useEffect(() => {
+    if (!importId) return;
+    const asked = `${importId}:${step ?? ""}`;
+    if (ended.current === asked) return;
+    const number = ++asks.current;
+    void client
+      .query<{ opticalEarlyPreviews?: OpticalEarlyPreviews | null }>(
+        opticalEarlyPreviewsQuery,
+        { importId },
+        { requestPolicy: "network-only" },
+      )
+      .toPromise()
+      .then(({ data, error }) => {
+        const next = data?.opticalEarlyPreviews;
+        if (number <= taken.current || error || !next) return;
+        taken.current = number;
+        if (!next.running && next.state !== null) ended.current = asked;
+        setEarly(next);
+      });
+  }, [client, importId, step, changes]);
+
+  return early;
 }
 
 /**

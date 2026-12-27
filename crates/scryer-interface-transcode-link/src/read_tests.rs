@@ -23,6 +23,8 @@ pub(super) fn optical_inventory() -> Optical {
         menu_pages: false,
         resume_reads: false,
         hold_reads: false,
+        early_previews: false,
+        clip_ranges: false,
         title_builds: None,
         contract: OPTICAL_CONTRACT,
         readers: vec![],
@@ -31,6 +33,7 @@ pub(super) fn optical_inventory() -> Optical {
             generation: GENERATION,
             label: None,
             formats: vec![],
+            disc_kind: None,
             state: DriveState::Ready,
         }],
     }
@@ -71,6 +74,7 @@ pub(super) fn read_start(job: &str, run: u32, files: &[Vec<u8>]) -> OpticalReadS
             })
             .collect(),
         titles: Vec::new(),
+        ranges: None,
         place: OpticalDiscPlace::Scryer,
         keep: None,
         menu_language: None,
@@ -276,6 +280,7 @@ impl Drives {
                 resume: None,
                 title: None,
                 menu_language: None,
+                early_previews: false,
             } => {
                 assert_eq!((job.as_str(), run), (start.job_id.as_str(), start.run));
                 assert_eq!(spec.kind, PassKind::DiscRead);
@@ -397,7 +402,7 @@ async fn a_disc_read_brings_its_menu_where_the_worker_draws_menus() {
             .map(|state| {
                 let menu = FetchedMenu {
                     state: Some(state),
-                    pages: frame.map(<[u8]>::to_vec),
+                    pages: frame.map(Bytes::copy_from_slice),
                     cause: None,
                 };
                 (start.job_id.clone(), Some("de"), menu)
@@ -1008,6 +1013,148 @@ async fn a_read_of_chosen_titles_keeps_each_mkv_and_reports_each_title() {
             ("00003", Some(OpticalTitleReason::ReadError)),
         ]
     );
+}
+
+/// Every way a stretch of a clip can end is a reason of its own for the
+/// titles that play it, and only the one its reader vouched for is none.
+#[test]
+fn every_end_of_a_stretch_says_why_its_titles_did_not_arrive() {
+    use scryer_application::optical::OpticalTitleReason;
+    use scryer_transcode_link::clip_ranges::RangeOutcome;
+    let mut reasons = std::collections::HashSet::new();
+    for outcome in RangeOutcome::ALL {
+        let reason = convert::range_reason(outcome);
+        assert_eq!(reason.is_none(), outcome.vouched(), "{outcome:?}");
+        if let Some(reason) = reason {
+            assert!(reasons.insert(reason.as_str()), "{outcome:?}");
+        }
+    }
+    let later = RangeOutcome::Unknown("RANGE_LATER".into());
+    let unknown = convert::range_reason(&later).expect("it vouches for nothing");
+    assert_eq!(unknown, OpticalTitleReason::Failed);
+    assert!(!reasons.contains(unknown.as_str()));
+}
+
+/// Titles read as the stretches of the clips they play: a worker that takes
+/// no such read is sent nothing, each stretch arrives as a file with its
+/// hash, and a title is done only when all it plays was vouched for.
+#[tokio::test]
+async fn a_read_of_clip_stretches_reports_each_title_by_what_it_plays() {
+    use scryer_application::optical::OpticalTitleReason;
+    use scryer_application::transcoding::jobs::{OpticalRangeTitle, OpticalRangesRead};
+    use scryer_transcode_command::{CLIP_UNIT, ClipRange};
+    use scryer_transcode_link::clip_ranges::{RangeOutcome, RangeResult};
+    let mut drives = Drives::new("range-read", 1);
+    let worker = worker(0);
+    let clip = |number: u32, offset: u64| ClipRange {
+        path: format!("BDMV/STREAM/{number:05}.m2ts"),
+        clip_length: 4 * CLIP_UNIT,
+        offset,
+        length: CLIP_UNIT,
+    };
+    let title = |id: &str, files: &[u32]| OpticalRangeTitle {
+        disc_title_id: id.into(),
+        files: files.to_vec(),
+    };
+    let ranges = OpticalRangesRead {
+        clips: vec![clip(1, 0), clip(1, 2 * CLIP_UNIT), clip(2, CLIP_UNIT)],
+        titles: vec![
+            title("00001.1", &[0]),
+            title("00002", &[0, 1]),
+            title("00003", &[2]),
+        ],
+    };
+    let merged = ranges.merged().expect("stretches of clips");
+    assert_eq!(merged.len(), 3);
+    let start = OpticalReadStart {
+        readers: vec![OpticalReaderKind::MakeMkv],
+        files: merged
+            .iter()
+            .map(|range| OpticalReadFile {
+                path: range.path.clone(),
+                length: range.length,
+            })
+            .collect(),
+        ranges: Some(ranges.clone()),
+        ..read_start("read-ranges", 1, &[])
+    };
+    assert!(!drives.jobs.start_optical_read(&worker, &start));
+    assert!(drives.pushes[0].try_recv().is_err());
+    let inventory = Optical {
+        clip_ranges: true,
+        ..optical_inventory()
+    };
+    drives
+        .registry
+        .note_optical(1, false, Some(inventory), &crate::registry::disc_ffmpeg());
+    assert!(drives.jobs.start_optical_read(&worker, &start));
+    assert!(matches!(
+        drives.pushes[0].try_recv(),
+        Ok(Push::Job { drive: Some(_), .. })
+    ));
+    match drives.pushes[0].try_recv().expect("the pass") {
+        Push::Pass { spec, .. } => {
+            assert_eq!(spec.kind, PassKind::DiscRangeRead);
+            assert!(spec.validate().is_ok());
+            assert!(spec.disc_read.is_none() && spec.title_read.is_none());
+            assert_eq!(spec.range_read, Some(ranges.request()));
+        }
+        other => panic!("not a pass: {other:?}"),
+    }
+
+    let bytes = pattern(CLIP_UNIT as usize);
+    let upload = drives
+        .send(&worker, &start, 0, &bytes, 0, bytes.len())
+        .await
+        .map_err(|refusal| refusal.error)
+        .unwrap();
+    bounded(drives.finish(&worker, &upload, &bytes, digest(&bytes)))
+        .await
+        .unwrap();
+    let pieces = drives.sink.pieces.lock().unwrap().clone();
+    assert_eq!(pieces.len(), 1);
+    assert_eq!(
+        pieces[0].blake3.as_deref(),
+        Some(blake3::hash(&bytes).to_hex().as_str())
+    );
+
+    let outcomes = [
+        RangeOutcome::VouchedByReader,
+        RangeOutcome::UnitNotDecrypted,
+        RangeOutcome::NotReached,
+    ];
+    let mut end = report(PassEnd::PassReaderFailed);
+    end.ranges = (0..)
+        .zip(&merged)
+        .zip(outcomes)
+        .map(|((index, range), outcome)| RangeResult::new(index, range, outcome))
+        .collect();
+    bounded(drives.jobs.report(
+        &drives.sink,
+        &worker,
+        &drives.pass_lease(&worker, "read-ranges", 1),
+        end,
+    ))
+    .await
+    .unwrap();
+    let reports = drives.sink.read_reports.lock().unwrap().clone();
+    assert_eq!(
+        reports[0]
+            .titles
+            .iter()
+            .map(|title| (title.disc_title_id.as_str(), title.reason))
+            .collect::<Vec<_>>(),
+        [
+            ("00001.1", None),
+            ("00002", Some(OpticalTitleReason::NotDecrypted)),
+            ("00003", Some(OpticalTitleReason::NotRead)),
+        ]
+    );
+
+    // One said to be vouched for that is of another stretch vouches for none.
+    let elsewhere = RangeResult::new(0, &merged[1], RangeOutcome::VouchedByReader);
+    let said = convert::range_titles(&ranges, &[elsewhere]);
+    assert!(said.iter().all(|title| title.reason.is_some()), "{said:?}");
 }
 
 /// Holds the checks of finished uploads at one of their chunks until opened.

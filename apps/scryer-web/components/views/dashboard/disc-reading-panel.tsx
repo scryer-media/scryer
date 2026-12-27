@@ -2,7 +2,13 @@ import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useClient } from "urql";
 
+import { useOpticalImportForTitle } from "@/components/containers/optical-disc-import";
+import { useOpticalDiscEject } from "@/components/containers/optical-discs-panel";
 import { DashboardPanelLoad } from "@/components/views/dashboard-view";
+import {
+  OpticalDiscEntry,
+  type OpticalDiscActions,
+} from "@/components/views/optical/optical-disc-entry";
 import {
   OpticalImportChips,
   OpticalReadProgressBar,
@@ -12,7 +18,10 @@ import { DASHBOARD_PANEL_ICONS } from "./dashboard-panel-icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useTranslate } from "@/lib/context/translate-context";
-import { opticalImportChangedSubscription } from "@/lib/graphql/optical";
+import {
+  opticalImportChangedSubscription,
+  type OpticalDrive,
+} from "@/lib/graphql/optical";
 import { dashboardDiscReadingQuery } from "@/lib/graphql/queries";
 import { transcodeWorkersChangedSubscription } from "@/lib/graphql/transcoding";
 import { useRefreshOnChange } from "@/lib/hooks/use-refresh-on-change";
@@ -22,11 +31,11 @@ import {
   discAsk,
   discImportsByNeed,
   drivesWaitingForInspection,
-  type DashboardDiscDrive,
   type DashboardDiscImport,
 } from "@/lib/utils/dashboard-disc-reading";
 import type { DashboardTier } from "@/lib/utils/dashboard-layout";
 import { selectorId } from "@/lib/utils/dom-ids";
+import { groupOpticalDrivesByWorker } from "@/lib/utils/optical-drives";
 import { opticalErrorMessage } from "@/lib/utils/optical-error-message";
 import {
   opticalAttentionMessage,
@@ -39,15 +48,13 @@ import { opticalImportPath } from "@/lib/utils/routing";
 
 type DiscReading = {
   opticalImports: { items: DashboardDiscImport[]; hasNextPage: boolean };
-  opticalDrives: DashboardDiscDrive[];
+  opticalDrives: OpticalDrive[];
 };
 
 /** How many open imports a panel reads, newest first. */
 const IMPORTS_LIMIT = 25;
 const DISCS_PATH = "/activity/optical";
 const ID = "dashboard-disc-reading";
-const ROW_CLASS =
-  "min-w-0 space-y-1 border-b border-border px-3 py-2 last:border-b-0";
 
 /**
  * The discs in play: what each open import does or asks for, and the discs
@@ -110,71 +117,99 @@ function DiscReadingContent({ tier }: { tier: DashboardTier }) {
   const waiting = useMemo(
     () =>
       data
-        ? drivesWaitingForInspection(
-            data.opticalDrives,
-            data.opticalImports.items,
+        ? groupOpticalDrivesByWorker(
+            drivesWaitingForInspection(
+              data.opticalDrives,
+              data.opticalImports.items,
+            ),
           )
         : [],
     [data],
   );
+  const importFlow = useOpticalImportForTitle(() => void read());
+  const { ejecting, eject } = useOpticalDiscEject();
+  // Whoever is shown the drives may import from them.
+  const discActions: OpticalDiscActions = {
+    inspecting: importFlow.inspecting,
+    ejecting,
+    cancelling: importFlow.cancelling,
+    onImport: (drive) => void importFlow.inspect(drive, null),
+    onContinue: (importId) => importFlow.view(importId, null),
+    onCancel: importFlow.askCancel,
+    onEject: (drive) => void eject(drive),
+  };
   const needsYou = imports.filter((row) => discAsk(row) !== null).length;
   const more = data?.opticalImports.hasNextPage ?? false;
 
+  // The dialog outlives its disc's row, which goes once the import is open.
   return (
-    <DashboardPanelLoad
-      state={{
-        loading: data === null && error === null,
-        ready: data !== null,
-        error,
-      }}
-    >
-      <DashboardPanel
-        icon={DASHBOARD_PANEL_ICONS["disc-reading"]}
-        title={t("dashboard.discReading")}
-        count={more ? null : imports.length}
-        pills={
-          needsYou > 0 ? (
-            <Badge
-              id={selectorId(ID, "needs-you")}
-              tone="warning"
-              className="tabular-nums"
-            >
-              {t("optical.progress.needsYou")}: {needsYou}
-            </Badge>
-          ) : null
-        }
-        linkTo={DISCS_PATH}
-        linkLabel={t("activity.optical")}
-        bodyClassName="overflow-y-auto"
+    <>
+      <DashboardPanelLoad
+        state={{
+          loading: data === null && error === null,
+          ready: data !== null,
+          error,
+        }}
       >
-        {imports.length === 0 && waiting.length === 0 ? (
-          <DashboardPanelEmpty
-            message={t(
-              data?.opticalDrives.length === 0
-                ? "optical.noDrives"
-                : "dashboard.discReadingEmpty",
-            )}
-          />
-        ) : (
-          <ul id={selectorId(ID, "list")}>
-            {imports.map((row) => (
-              <DiscImportRow key={row.id} row={row} tier={tier} />
-            ))}
-            {waiting.map((drive) => (
-              <WaitingDiscRow key={drive.id} drive={drive} />
-            ))}
-          </ul>
-        )}
-        {more ? (
-          <p
-            id={selectorId(ID, "more")}
-            className="px-3 py-2 text-[11px] text-[var(--scry-muted)]"
-          >
-            {t("dashboard.discReadingMore")}
-          </p>
-        ) : null}
-      </DashboardPanel>
-    </DashboardPanelLoad>
+        <DashboardPanel
+          icon={DASHBOARD_PANEL_ICONS["disc-reading"]}
+          title={t("dashboard.discReading")}
+          count={more ? null : imports.length}
+          pills={
+            needsYou > 0 ? (
+              <Badge
+                id={selectorId(ID, "needs-you")}
+                tone="warning"
+                className="tabular-nums"
+              >
+                {t("optical.progress.needsYou")}: {needsYou}
+              </Badge>
+            ) : null
+          }
+          linkTo={DISCS_PATH}
+          linkLabel={t("activity.optical")}
+          bodyClassName="overflow-y-auto"
+        >
+          {imports.length === 0 && waiting.length === 0 ? (
+            <DashboardPanelEmpty
+              message={t(
+                data?.opticalDrives.length === 0
+                  ? "optical.noDrives"
+                  : "dashboard.discReadingEmpty",
+              )}
+            />
+          ) : (
+            <ul id={selectorId(ID, "list")} className="divide-y divide-border">
+              {imports.map((row) => (
+                <DiscImportRow key={row.id} row={row} tier={tier} />
+              ))}
+              {waiting.flatMap(({ drives }) =>
+                drives.map((drive, index) => (
+                  <OpticalDiscEntry
+                    key={drive.id}
+                    id={selectorId(ID, "drive", drive.id)}
+                    drive={drive}
+                    index={index}
+                    openImport={null}
+                    showWorker
+                    actions={discActions}
+                  />
+                )),
+              )}
+            </ul>
+          )}
+          {more ? (
+            <p
+              id={selectorId(ID, "more")}
+              className="px-3 py-2 text-[11px] text-[var(--scry-muted)]"
+            >
+              {t("dashboard.discReadingMore")}
+            </p>
+          ) : null}
+        </DashboardPanel>
+      </DashboardPanelLoad>
+      {importFlow.dialog}
+    </>
   );
 }
 
@@ -187,7 +222,7 @@ function DiscImportRow({
 }) {
   const t = useTranslate();
   // The readers tried only choose between retries, which the dialog offers.
-  const facts = opticalImportFacts({ ...row, readersTried: [] });
+  const facts = opticalImportFacts(row);
   const presentation = opticalImportPresentation(facts);
   const progress = opticalReadProgress(facts);
   const attention = opticalAttentionMessage(presentation.attentionCode, t);
@@ -200,7 +235,7 @@ function DiscImportRow({
     <li
       id={selectorId(ID, "import", row.id)}
       data-ask={ask ?? undefined}
-      className={ROW_CLASS}
+      className="min-w-0 space-y-1 px-3 py-2"
     >
       <div className="flex min-w-0 items-center gap-2">
         <span
@@ -239,32 +274,6 @@ function DiscImportRow({
           {attention}
         </p>
       ) : null}
-    </li>
-  );
-}
-
-function WaitingDiscRow({ drive }: { drive: DashboardDiscDrive }) {
-  const t = useTranslate();
-  const disc = drive.label ?? t("optical.import.unlabelled");
-  const action = t("optical.drive.import");
-  return (
-    <li id={selectorId(ID, "drive", drive.id)} className={ROW_CLASS}>
-      <div className="flex min-w-0 items-center gap-2">
-        <span
-          className="min-w-0 flex-1 truncate text-[12px] font-medium text-[var(--scry-ink2)]"
-          title={disc}
-        >
-          {disc}
-        </span>
-        <Button asChild size="xs" variant="outline">
-          <Link to={DISCS_PATH} aria-label={`${action}: ${disc}`}>
-            {action}
-          </Link>
-        </Button>
-      </div>
-      <p className="text-[11px] text-[var(--scry-muted)]">
-        {t("dashboard.discReadingWaiting")} · {drive.workerName}
-      </p>
     </li>
   );
 }

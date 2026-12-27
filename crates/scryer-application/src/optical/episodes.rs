@@ -173,6 +173,34 @@ fn overlapping_pieces(titles: &[OpticalSelectedTitle]) -> Vec<String> {
         .collect()
 }
 
+/// Every episode of `ids` is one of the library title's, by its id.
+/// `episodes` are those the catalog holds of them.
+pub(crate) fn check_episodes_of_title<'e, 'i>(
+    title_id: &str,
+    ids: impl Iterator<Item = &'i String>,
+    episodes: &'e [Episode],
+) -> AppResult<HashMap<&'e str, &'e Episode>> {
+    let known: HashMap<&str, &Episode> = episodes
+        .iter()
+        .filter(|episode| episode.title_id == title_id)
+        .map(|episode| (episode.id.as_str(), episode))
+        .collect();
+    let mut foreign: Vec<String> = ids
+        .filter(|id| !known.contains_key(id.as_str()))
+        .cloned()
+        .collect();
+    if foreign.is_empty() {
+        return Ok(known);
+    }
+    foreign.sort();
+    Err(refused(
+        refusal::OpticalReason::EpisodeNotInTitle,
+        "An assigned episode is not one of the title's.",
+        refusal::EPISODE_IDS_FACT,
+        foreign,
+    ))
+}
+
 /// Every assigned episode is one of the library title's, and one title's
 /// episodes share a season: one file lands in one season folder. `episodes`
 /// are those the catalog holds of the assigned ids.
@@ -181,26 +209,11 @@ pub(crate) fn check_assigned_episodes(
     titles: &[OpticalSelectedTitle],
     episodes: &[Episode],
 ) -> AppResult<()> {
-    let known: HashMap<&str, &Episode> = episodes
-        .iter()
-        .filter(|episode| episode.title_id == title_id)
-        .map(|episode| (episode.id.as_str(), episode))
-        .collect();
-    let mut foreign: Vec<String> = titles
-        .iter()
-        .flat_map(|title| title.episode_ids.iter())
-        .filter(|id| !known.contains_key(id.as_str()))
-        .cloned()
-        .collect();
-    if !foreign.is_empty() {
-        foreign.sort();
-        return Err(refused(
-            refusal::OpticalReason::EpisodeNotInTitle,
-            "An assigned episode is not one of the title's.",
-            refusal::EPISODE_IDS_FACT,
-            foreign,
-        ));
-    }
+    let known = check_episodes_of_title(
+        title_id,
+        titles.iter().flat_map(|title| title.episode_ids.iter()),
+        episodes,
+    )?;
     for title in titles {
         let seasons: HashSet<&str> = title
             .episode_ids

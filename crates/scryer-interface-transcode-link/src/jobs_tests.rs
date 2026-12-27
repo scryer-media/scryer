@@ -64,6 +64,12 @@ struct Sink {
     arriving: Mutex<Vec<(String, u32, u32, u64)>>,
     /// Menus that came with disc reads: job, language asked and what came.
     menus: Mutex<Vec<BroughtMenu>>,
+    /// Pages of a menu taken while its pass goes on: worker, job and bytes.
+    menu_pages: Mutex<Vec<(String, String, Bytes)>>,
+    /// Early previews taken: worker, job and the still.
+    early_previews: Mutex<Vec<(String, String, EarlyPreview)>>,
+    /// No early preview is wanted.
+    no_early_previews: AtomicBool,
     /// What passes that were stopped found of their source: job and run.
     stopped_ended: Mutex<Vec<StoppedEnd>>,
     /// Recording a piece panics.
@@ -93,6 +99,27 @@ impl JobSink for Sink {
             .lock()
             .unwrap()
             .push((job_id.to_string(), language, menu));
+    }
+
+    fn optical_menu_pages(&self, worker_id: &str, job_id: &str, pages: Bytes) {
+        self.menu_pages
+            .lock()
+            .unwrap()
+            .push((worker_id.to_string(), job_id.to_string(), pages));
+    }
+
+    async fn optical_early_preview(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        preview: EarlyPreview,
+    ) -> bool {
+        self.early_previews.lock().unwrap().push((
+            worker_id.to_string(),
+            job_id.to_string(),
+            preview,
+        ));
+        !self.no_early_previews.load(Ordering::Relaxed)
     }
 
     async fn record_piece(
@@ -371,6 +398,8 @@ fn report(end: PassEnd) -> PassReport {
         carried: None,
         fields: None,
         title_scan: None,
+        early_previews: None,
+        ranges: vec![],
         menu_text: None,
         titles: Vec::new(),
         read_cause: None,
@@ -995,6 +1024,7 @@ async fn a_report_goes_to_the_queue_and_its_answer_is_pushed() {
             title: None,
             mapped,
             menu_language: None,
+            early_previews: false,
         } => {
             assert_eq!((job.as_str(), run, keep_from), (JOB, 2, Some(0)));
             assert!(spec.video.is_none());

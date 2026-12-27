@@ -24,6 +24,7 @@ import {
   menuPicture,
   menuRectPercent,
   menuRectRatio,
+  menuTagSide,
   menuWaitKey,
   protectedMenuRead,
   titleButtons,
@@ -370,6 +371,10 @@ test("a form without a menu says when it comes", () => {
     "optical.menu.aheadLibraryMissing",
   );
   assert.equal(
+    menuWaitKey({ aheadFetch: "LIBRARY_NOT_LOADED" }),
+    "optical.menu.aheadLibraryNotLoaded",
+  );
+  assert.equal(
     menuWaitKey({ aheadFetch: "NO_ROOM" }),
     "optical.menu.aheadNoRoom",
   );
@@ -463,4 +468,30 @@ test("what is said of a menu without pages follows how its making went", () => {
       assert.equal(found({ state: "FAILED", failure }), key);
     }
   }
+});
+
+test("a menu tag goes where it covers neither a button nor the page's edge", () => {
+  const button = (left: number, top: number) => ({
+    left,
+    top,
+    width: 20,
+    height: 10,
+  });
+  const alone = [button(40, 45)];
+  const side = menuTagSide(alone, 0);
+  assert.notEqual(side, "INSIDE");
+  // A button that fills the page has no room beside it.
+  assert.equal(
+    menuTagSide([{ left: 0, top: 0, width: 100, height: 100 }], 0),
+    "INSIDE",
+  );
+  // Neighbours on every side leave none either.
+  const crowded = [button(40, 45)];
+  for (const left of [0, 20, 40, 60, 80]) {
+    for (const top of [25, 35, 45, 55, 65]) {
+      if (left !== 40 || top !== 45) crowded.push(button(left, top));
+    }
+  }
+  assert.equal(menuTagSide(crowded, 0), "INSIDE");
+  assert.equal(menuTagSide([], 0), "INSIDE");
 });

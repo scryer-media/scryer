@@ -5,9 +5,9 @@ import {
   discAsk,
   discImportsByNeed,
   drivesWaitingForInspection,
-  type DashboardDiscDrive,
   type DashboardDiscImport,
 } from "./dashboard-disc-reading.ts";
+import type { OpticalDrive } from "../graphql/optical.ts";
 
 const row = (over: Partial<DashboardDiscImport> = {}): DashboardDiscImport => ({
   id: "import-1",
@@ -27,17 +27,22 @@ const row = (over: Partial<DashboardDiscImport> = {}): DashboardDiscImport => ({
   titleName: "Sample",
   progress: { state: "RUNNING", stageCounts: [] },
   readAttempts: null,
+  startWaiting: false,
   ...over,
 });
 const needsYou = { state: "NEEDS_YOU", stageCounts: [] } as const;
 const asks = (over: Partial<DashboardDiscImport>) =>
   discAsk(row({ progress: { ...needsYou, stageCounts: [] }, ...over }));
 
-const drive = (over: Partial<DashboardDiscDrive> = {}): DashboardDiscDrive => ({
+const drive = (over: Partial<OpticalDrive> = {}): OpticalDrive => ({
   id: "drive-1",
+  workerId: "worker-1",
   workerName: "worker",
+  formats: ["DVD"],
   state: "READY",
   label: "SAMPLE_DISC",
+  discKind: "DVD_VIDEO",
+  finishedImportId: null,
   ...over,
 });
 
@@ -73,10 +78,8 @@ test("imports that need the operator come first, in the order listed", () => {
 });
 
 test("only a ready disc no import has waits to be inspected", () => {
-  const waits = (
-    drives: DashboardDiscDrive[],
-    imports: DashboardDiscImport[],
-  ) => drivesWaitingForInspection(drives, imports).map(({ id }) => id);
+  const waits = (drives: OpticalDrive[], imports: DashboardDiscImport[]) =>
+    drivesWaitingForInspection(drives, imports).map(({ id }) => id);
   assert.deepEqual(waits([drive()], []), ["drive-1"]);
   assert.deepEqual(waits([drive({ state: "EMPTY" })], []), []);
   assert.deepEqual(waits([drive()], [row({ driveId: "drive-2" })]), [
@@ -85,6 +88,9 @@ test("only a ready disc no import has waits to be inspected", () => {
   // Inspected, or read and still in the drive.
   assert.deepEqual(waits([drive()], [row({ readPhase: "NONE" })]), []);
   assert.deepEqual(waits([drive()], [row({ readPhase: "READY" })]), []);
+  // Imported already, or nothing to import.
+  assert.deepEqual(waits([drive({ finishedImportId: "import-1" })], []), []);
+  assert.deepEqual(waits([drive({ discKind: "AUDIO_CD" })], []), []);
   // Another disc went in after that one was read.
   assert.deepEqual(
     waits(

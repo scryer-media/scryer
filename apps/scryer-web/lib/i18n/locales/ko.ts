@@ -5001,7 +5001,6 @@ const ko: LocaleDictionary = {
     "읽고 가져오는 중인 디스크, 조치가 필요한 디스크, 검사를 기다리는 디스크를 표시합니다.",
   "dashboard.discReadingEmpty": "읽거나 가져오는 중인 디스크가 없습니다.",
   "dashboard.discReadingMore": "더 많은 가져오기는 광 디스크에 있습니다.",
-  "dashboard.discReadingWaiting": "검사 대기 중",
   "dashboard.discReadingStart": "가져오기 시작",
   "dashboard.discReadingInsert": "디스크를 다시 넣으세요",
   "dashboard.lifecycleUpcoming": "예정된 수명 주기 작업",
@@ -8331,6 +8330,7 @@ const ko: LocaleDictionary = {
     "경고를 무시했습니다. 다운로드 클라이언트 항목, 시딩, 파일은 그대로 두었습니다. 추적을 재개하려면 무시한 경고에서 찾으세요.",
   "queue.importTrackingResumed":
     "가져오기 추적을 재개했습니다. 일반 가져오기 검사는 계속 적용됩니다.",
+  "queue.importCancelRequested": "가져오기 취소를 요청했습니다.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_STATE_NOT_ELIGIBLE":
     "차단된 가져오기만 무시할 수 있고, 무시한 가져오기만 재개할 수 있습니다. 대기열을 새로 고친 후 다시 시도하세요.",
   "error.reason.INTEGRATION_DOWNLOAD_NOT_GRABBED":
@@ -13871,6 +13871,7 @@ const ko: LocaleDictionary = {
   "episodeAssign.loadingEpisodes": "에피소드 불러오는 중…",
   "episodeAssign.loadFailed": "에피소드를 불러오지 못했습니다.",
   "episodeAssign.unchanged": "이 파일은 이미 이 에피소드에 할당되어 있습니다.",
+  "episodeAssign.suggested": "추천",
   "episodeAssign.apply": "할당",
   "episodeAssign.originalReleaseName": "원본 릴리스 이름",
   "episodeAssign.applying": "할당 중…",
@@ -15917,7 +15918,7 @@ const ko: LocaleDictionary = {
   "transcoding.settings.windowEndFor": "시간대 {{number}} 종료",
   "transcoding.detailsFor": "{{name}} 세부 정보",
   "transcoding.profile.audio": "오디오",
-  "transcoding.profile.audioCopied": "오디오는 변경 없이 복사됩니다.",
+  "transcoding.profile.audioCopied": "오디오 트랙은 그대로 복사됩니다.",
   "transcoding.profile.deleteHelp":
     "트랜스코딩 프로필이 삭제됩니다. 되돌릴 수 없습니다.",
   "transcoding.profile.deleteTitle": "{{name}}을(를) 삭제할까요?",
@@ -15928,7 +15929,7 @@ const ko: LocaleDictionary = {
   "transcoding.profile.new": "새 프로필",
   "transcoding.profile.saved": "트랜스코딩 프로필을 저장했습니다.",
   "transcoding.profile.video": "비디오",
-  "transcoding.profile.videoCopied": "비디오는 변경 없이 복사됩니다.",
+  "transcoding.profile.videoCopied": "비디오는 그대로 복사됩니다.",
   "transcoding.profile.title": "트랜스코딩 프로필",
   "transcoding.profile.editTitle": "트랜스코딩 프로필 편집",
   "transcoding.profile.usedBy": "사용처",
@@ -16034,8 +16035,8 @@ const ko: LocaleDictionary = {
     "머신이 읽는 동안 파일이 변경되었습니다.",
   "transcoding.qualityProfile.help":
     "이 품질 프로필로 가져온 파일을 트랜스코딩 프로필로 변환합니다.",
-  "transcoding.qualityProfile.noProfiles":
-    "아직 트랜스코딩 프로필이 없습니다. 자동화의 트랜스코딩에서 만드세요.",
+  "transcoding.qualityProfile.noProfiles": "아직 트랜스코딩 프로필이 없습니다.",
+  "transcoding.qualityProfile.createProfile": "트랜스코딩 프로필 만들기",
   "transcoding.qualityProfile.noTranscode": "트랜스코딩 안 함",
   "transcoding.qualityProfile.original": "원본 파일",
   "transcoding.original.placeholder": "유지 또는 삭제 선택",
@@ -17542,8 +17543,7 @@ const ko: LocaleDictionary = {
   "optical.refusal.previewTicketExpired":
     "이 클립에 대한 접근이 만료되었습니다. 다시 여세요.",
   "optical.drive.import": "가져오기",
-  "optical.drive.viewImport": "가져오기 보기",
-  "optical.drive.viewTitleImport": "이 타이틀의 가져오기 보기",
+  "optical.drive.continueImport": "가져오기 계속",
   "optical.drive.eject": "꺼내기",
   "optical.ejected": "드라이브 트레이가 열렸습니다.",
   "optical.importCancelled": "디스크 가져오기가 취소되었습니다.",
@@ -17567,6 +17567,8 @@ const ko: LocaleDictionary = {
     "메뉴는 복사 후에 표시됩니다. 워커의 MakeMKV가 등록되어 있으면 복사 전에 표시될 수 있습니다.",
   "optical.menu.aheadLibraryMissing":
     "메뉴는 복사 후에 표시됩니다. 워커에 MakeMKV 라이브러리가 설치되어 있지 않습니다.",
+  "optical.menu.aheadLibraryNotLoaded":
+    "메뉴는 복사 후에 표시됩니다. 워커에 MakeMKV 라이브러리가 있지만 시스템이 불러오지 못했습니다.",
   "optical.menu.aheadNoRoom":
     "메뉴는 복사 후에 표시됩니다. 워커에 메뉴 파일을 저장할 여유 공간이 부족합니다.",
   "optical.menu.aheadCopyProtected":
@@ -17595,8 +17597,7 @@ const ko: LocaleDictionary = {
   "optical.menu.buttonLabel": "버튼 {{number}}: {{action}}",
   "optical.menu.opensPage": "메뉴 페이지 {{number}} 열기",
   "optical.menu.heading": "디스크 메뉴",
-  "optical.menu.hint":
-    "버튼을 선택하면 그 버튼이 재생하는 타이틀이 선택됩니다. 아무것도 선택하지 않는 버튼은 표시되지만 동작하지 않습니다.",
+  "optical.menu.enlarge": "크게",
   "optical.menu.selectsTitle": "{{title}} 선택",
   "optical.menu.selectsTitleChapter": "{{title}}, 챕터 {{chapter}}부터 선택",
   "optical.menu.audioTrack": "오디오 트랙 {{number}}",
@@ -17626,11 +17627,62 @@ const ko: LocaleDictionary = {
     "무엇을 재생하는지 알 수 없습니다. 명령이 너무 길어 따라갈 수 없습니다",
   "optical.menu.dependsOn.unknown":
     "재생할 내용은 디스크를 재생하는 동안에만 정해집니다",
+  "activity.opticalWaiting": "가져오기를 기다리는 디스크: {{count}}",
+  "optical.discKind.audioCd": "오디오 CD",
+  "optical.drive.notVideo": "비디오 디스크가 아님",
+  "optical.drive.imported": "가져옴",
+  "optical.status.starting": "타이틀 목록 확인 중",
+  "optical.start.planTranscodeWith": "{{profile}}(으)로 트랜스코딩",
+  "optical.refusal.startFailed":
+    "가져오기를 시작하지 못했습니다. 다시 시작하세요.",
+  "optical.refusal.titleNotDecrypted":
+    "이 타이틀의 일부가 암호화된 채로 남았습니다. 다시 읽으세요.",
+  "optical.refusal.titleSyncLost":
+    "MakeMKV가 이 타이틀에 대해 비디오가 아닌 데이터를 반환했습니다. 다시 읽으세요.",
+  "optical.refusal.titleLibraryEnded":
+    "이 타이틀을 읽는 중에 MakeMKV가 중지되었습니다. 다시 읽으세요.",
+  "optical.refusal.titleLibraryMissing":
+    "워커에 MakeMKV 라이브러리가 설치되어 있지 않습니다.",
+  "optical.refusal.titleLibraryNotLoaded":
+    "워커에 MakeMKV 라이브러리가 있지만 시스템이 불러오지 못했습니다.",
+  "optical.refusal.titleDiscNotOpened": "MakeMKV가 디스크를 열지 못했습니다.",
+  "optical.refusal.titleNoRegistration":
+    "워커의 MakeMKV가 등록되어 있지 않습니다.",
+  "optical.refusal.titleNotOnDisc":
+    "디스크에 이 타이틀의 비디오가 모두 들어 있지 않습니다.",
+  "optical.refusal.titleReadStopped": "이 타이틀 읽기가 중지되었습니다.",
+  "optical.refusal.titleReadTimedOut":
+    "이 타이틀을 읽는 데 시간이 너무 오래 걸렸습니다.",
+  "optical.refusal.titleNoRoom":
+    "워커에 이 타이틀을 위한 여유 공간이 부족합니다.",
+  "optical.refusal.titleNotWritten": "워커가 이 타이틀을 저장하지 못했습니다.",
+  "optical.refusal.titleHelperFailed": "워커에서 이 타이틀을 읽지 못했습니다.",
+  "optical.cause.rangesNotRead":
+    "선택한 타이틀의 비디오를 모두 읽지 못했습니다.",
+  "optical.preview.none": "아직 미리 보기가 없습니다.",
+  "optical.earlyPreview.scrambled":
+    "이 디스크의 미리 보기는 디스크를 읽는 동안 표시됩니다.",
+  "optical.earlyPreview.stopped": "미리 보기 만들기가 중지되었습니다.",
+  "optical.earlyPreview.notSupported":
+    "이 워커는 읽기 전에 미리 보기를 만들 수 없습니다.",
+  "optical.earlyPreview.noTitles": "디스크에 미리 볼 타이틀이 없습니다.",
+  "optical.earlyPreview.titleLimit":
+    "디스크에 타이틀이 너무 많아 모두 미리 볼 수 없습니다.",
+  "optical.earlyPreview.noPicture":
+    "이 타이틀에서 이미지를 가져오지 못했습니다.",
+  "optical.earlyPreview.clipUnreadable":
+    "미리 보기를 위해 이 타이틀의 비디오를 읽지 못했습니다.",
+  "optical.earlyPreview.decryptFailed":
+    "미리 보기를 위해 디스크의 비디오를 복호화하지 못했습니다.",
+  "optical.earlyPreview.noRoom":
+    "워커에 미리 보기를 위한 여유 공간이 부족합니다.",
+  "optical.earlyPreview.timedOut":
+    "미리 보기를 만드는 데 시간이 너무 오래 걸렸습니다.",
+  "optical.earlyPreview.uploadFailed":
+    "미리 보기가 Scryer에 도착하지 않았습니다.",
   "optical.preview.showFrames": "챕터 프레임 보기",
   "optical.preview.show": "미리 보기",
   "optical.preview.hide": "미리 보기 숨기기",
-  "optical.preview.notReadYet":
-    "디스크를 읽고 나면 미리 보기를 사용할 수 있습니다.",
   "optical.preview.titleNotCopiedYet":
     "이 타이틀이 디스크에서 복사되면 미리 보기를 사용할 수 있습니다.",
   "optical.preview.readFailed":
@@ -17676,17 +17728,10 @@ const ko: LocaleDictionary = {
     "이전 읽기를 이어서 진행 중: {{total}} 중 {{received}} 이미 수신됨",
   "optical.action.view": "보기",
   "optical.action.review": "검토",
-  "optical.action.tryMakemkv": "MakeMKV 시도",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV는 실행될 때 네트워크를 통해 제작사에 연결하며, Scryer는 이를 끌 수 없습니다.",
-  "optical.copy.heading": "디스크에서 복사할 항목",
-  "optical.copy.settingHelp":
-    "가져오기에서 다르게 선택하지 않으면 사용됩니다. 타이틀별로 읽을 수 없는 디스크는 전체를 복사합니다.",
-  "optical.copy.wholeDisc": "디스크 전체",
-  "optical.copy.wholeDiscHelp":
-    "디스크의 모든 내용을 복사합니다. 읽는 동안은 물론 나중에 디스크 없이도 타이틀을 선택할 수 있습니다.",
   "optical.place.worker":
     "디스크는 읽은 워커에 남습니다. 그 워커가 타이틀을 만들어 타이틀만 Scryer로 보냅니다.",
   "optical.place.profileEncodes":
@@ -17700,21 +17745,6 @@ const ko: LocaleDictionary = {
     "워커가 타이틀을 복사할 수 없으므로 디스크 전체를 Scryer로 보냅니다.",
   "optical.place.alreadyStarted":
     "이전 읽기에서 이미 일부를 보냈으므로 디스크 전체를 Scryer로 보냅니다.",
-  "optical.copy.selectedTitles": "선택한 타이틀만(MakeMKV)",
-  "optical.copy.selectedTitlesHelp":
-    "읽기 전에 타이틀을 선택합니다. 디스크 메뉴, 이미지, 클립에는 디스크 전체가 필요하며, 나중에 타이틀을 추가하려면 디스크가 다시 필요합니다.",
-  "optical.copy.chosenBanner":
-    "선택한 타이틀만 읽습니다. 나중에 다른 타이틀을 추가하려면 디스크가 다시 필요합니다.",
-  "optical.copy.scan": "타이틀 목록 가져오기",
-  "optical.copy.scanIntro":
-    "먼저 MakeMKV가 이 디스크에서 읽을 수 있는 타이틀을 나열합니다. 디스크를 열어야 하므로 1분 정도 걸립니다.",
-  "optical.copy.scanning": "MakeMKV가 디스크의 타이틀을 나열하는 중…",
-  "optical.copy.scanFailed": "타이틀을 나열하지 못했습니다: {{reason}}",
-  "optical.copy.notOffered": "단독으로 읽을 수 없는 타이틀",
-  "optical.copy.notOfferedHelp":
-    "이 타이틀을 가져오려면 디스크 전체를 복사하세요. MakeMKV가 하나의 긴 타이틀로만 제공하는 에피소드 등이 해당됩니다.",
-  "optical.copy.noneOffered":
-    "이 디스크에는 단독으로 읽을 수 있는 타이틀이 없습니다. 가져오려면 디스크 전체를 선택하세요.",
   "optical.withheld.title": "Scryer가 가져올 수 없는 타이틀",
   "optical.withheld.help":
     "이 타이틀들은 에피소드일 만큼 길어서 이 디스크의 에피소드가 포함되어 있을 수 있습니다.",
@@ -17727,10 +17757,9 @@ const ko: LocaleDictionary = {
   "optical.import.noTitle": "아직 선택한 타이틀이 없음",
   "optical.import.copyKeptUntil": "{{date}}까지 사본 보관",
   "optical.film.target": "가져올 대상",
+  "optical.film.targetHidden":
+    "이 디스크에 선택된 타이틀을 볼 수 있는 권한이 없습니다.",
   "optical.film.qualityProfile": "품질 프로필: {{profile}}",
-  "optical.film.readBanner":
-    "디스크를 읽는 동안에도 타이틀을 선택할 수 있습니다. 읽기가 끝나고 선택을 확정하면 가져오기가 시작됩니다.",
-  "optical.film.readDone": "디스크를 읽었습니다.",
   "optical.film.chooseTitle":
     "이 디스크에서 영화인 타이틀을 선택하세요. 그 타이틀만 가져옵니다.",
   "optical.mapping.discTitle": "디스크 타이틀",
@@ -17751,7 +17780,6 @@ const ko: LocaleDictionary = {
   "optical.split.lastChapter": "사용할 마지막 챕터",
   "optical.split.useWhole": "타이틀 전체 사용",
   "optical.split.followMenu": "디스크 메뉴대로 나누기",
-  "optical.split.listing": "타이틀을 업데이트하는 중…",
   "optical.split.unused": "사용하지 않는 챕터: {{chapters}}",
   "optical.split.parentNotOffered":
     "챕터로 나누었습니다. 에피소드는 아래 각 부분에 지정하세요.",
@@ -17771,7 +17799,7 @@ const ko: LocaleDictionary = {
   "optical.mapping.partOf": "{{title}}의 항목 {{number}}",
   "optical.mapping.playsParts": "{{count}}개 항목을 차례로 재생합니다",
   "optical.mapping.playAllNotOffered":
-    "모두 재생: 디스크의 다른 타이틀을 차례로 재생하며 가져오지 않습니다. 에피소드는 해당 타이틀에 지정하세요.",
+    "모두 재생: 디스크의 다른 타이틀을 차례로 재생하며 가져오지 않습니다.",
   "optical.mapping.possiblePlayAll":
     "목록의 타이틀 두 개를 이어서 재생합니다. 이 타이틀 또는 그 두 개 중 하나만 연결하세요.",
   "optical.mapping.menuButton": "{{title}}의 메뉴 버튼",
@@ -17847,8 +17875,8 @@ const ko: LocaleDictionary = {
     "파일 없이 끝난 타이틀이 없어 다시 시도할 것이 없습니다.",
   "optical.refusal.readNotAcceptable":
     "읽기에서 완전히 읽지 못한 파일을 기다리는 선택된 타이틀이 없어 승인할 읽기가 없습니다.",
-  "optical.refusal.noTranscodePolicy":
-    "타이틀의 품질 프로필에 트랜스코딩 정책이 없어 디스크의 타이틀을 복사할 수 없습니다.",
+  "optical.refusal.profileNotFound":
+    "품질 프로필 또는 이 프로필이 사용하는 트랜스코딩 프로필이 더 이상 없습니다. 다른 품질 프로필을 선택하세요.",
   "optical.workers.title": "디스크 읽기",
   "optical.workers.help":
     "각 워커에서 Scryer가 디스크를 읽는지 여부와 각 워커에 있는 리더.",
@@ -17884,17 +17912,17 @@ const ko: LocaleDictionary = {
   "optical.refusal.readerDriveUnresolved":
     "MakeMKV가 이 디스크가 든 드라이브를 확인하지 못해 아무것도 읽지 않았습니다. 다시 읽거나 아래에서 다른 리더를 선택하세요.",
   "optical.refusal.titleNotMapped":
-    "MakeMKV가 이 타이틀을 단독으로 제공하지 않습니다. 가져오려면 디스크 전체를 복사하세요.",
+    "MakeMKV가 이 타이틀을 단독으로 제공하지 않습니다.",
   "optical.refusal.titleTooLarge":
     "이 타이틀이 확보해 둔 공간보다 커서 전송되지 않았습니다. 다시 읽으세요.",
   "optical.refusal.titlesModeUnavailable":
-    "워커의 MakeMKV는 개별 타이틀을 읽을 수 없습니다. 대신 디스크 전체를 복사하세요.",
+    "워커의 MakeMKV는 개별 타이틀을 읽을 수 없습니다. 대신 Scryer가 디스크 전체를 읽습니다.",
   "optical.refusal.titleScanRequired":
     "먼저 MakeMKV로 디스크의 타이틀을 나열하세요.",
   "optical.refusal.titleScanTimedOut":
-    "MakeMKV가 디스크의 타이틀을 나열하는 데 너무 오래 걸렸습니다. 다시 시도하거나 디스크 전체를 복사하세요.",
+    "MakeMKV가 디스크의 타이틀을 나열하는 데 너무 오래 걸렸습니다. 대신 Scryer가 디스크 전체를 읽습니다.",
   "optical.refusal.titleNotOffered":
-    "선택한 타이틀 중 단독으로 읽을 수 없는 것이 있습니다. 다른 타이틀을 선택하거나 디스크 전체를 복사하세요.",
+    "선택한 타이틀 중 단독으로 읽을 수 없는 것이 있습니다. 다른 타이틀을 선택하세요.",
   "optical.refusal.titleNotListed": "MakeMKV 목록에 이 타이틀이 없습니다.",
   "optical.refusal.titleClipNotOffered":
     "MakeMKV는 이것을 더 긴 타이틀의 일부로만 제공합니다.",
@@ -17920,7 +17948,7 @@ const ko: LocaleDictionary = {
   "optical.refusal.titleHashMismatch":
     "이 타이틀이 워커가 읽은 그대로 도착하지 않았습니다. 다시 읽으세요.",
   "optical.refusal.titleReadFailed":
-    "MakeMKV가 이 타이틀로 파일을 만들지 못했습니다. 다시 읽거나 디스크 전체를 복사하세요.",
+    "MakeMKV가 이 타이틀로 파일을 만들지 못했습니다. 다시 읽으세요.",
   "optical.refusal.titleNotRead":
     "이 타이틀을 읽지 않았습니다. 디스크를 다시 넣고 다시 읽으세요.",
   "optical.refusal.workerCopyGone":
@@ -18035,15 +18063,9 @@ const ko: LocaleDictionary = {
   "optical.disc.ejected": "디스크가 배출되었으며 꺼낼 수 있습니다.",
   "optical.disc.ejectFailed":
     "디스크가 배출되지 않았습니다: {{reason}} 직접 꺼낼 수 있습니다.",
-  "optical.mapping.intro":
-    "가져올 디스크 타이틀마다 에피소드를 지정하세요. 에피소드가 없는 타이틀은 가져오지 않습니다.",
-  "optical.mapping.season": "시즌",
-  "optical.mapping.allSeasons": "모든 시즌",
   "optical.import.cancelDescription":
-    "읽기가 멈추고 지금까지 디스크에서 읽은 사본이 삭제됩니다. 이미 라이브러리에 배치된 타이틀은 그대로 남습니다.",
+    "가져오기와 이를 위해 디스크에서 읽은 모든 내용이 버려집니다. 이미 라이브러리에 배치된 타이틀은 그대로 유지됩니다.",
   "optical.import.keepImport": "가져오기 유지",
-  "optical.mapping.confirmed":
-    "이 에피소드들은 디스크 타이틀에 확정되었습니다.",
   "optical.refusal.readUnvouched":
     "리더가 문제를 보고하지 않고 끝났지만 이 타이틀을 전부 읽었는지 확인할 수 없습니다.",
   "optical.refusal.existingFilesUnanswered":
@@ -18076,16 +18098,14 @@ const ko: LocaleDictionary = {
     "{{size}}가 불량이며, 첫 위치는 {{file}}의 섹터 {{sector}}입니다.",
   "optical.import.unvouchedHeld":
     "리더가 문제를 보고하지 않았지만 이 타이틀을 전부 읽었는지 확인할 수 없습니다: {{files}}. 이 읽기를 그대로 사용하거나 디스크를 다시 읽으세요.",
-  "optical.film.inspectingNoTitle":
-    "이 디스크가 속한 라이브러리 타이틀을 선택하세요. 그런 다음 디스크에서 가져올 항목을 선택하세요.",
-  "optical.start.intro":
-    "가져올 항목을 선택하고 아래 질문에 답한 다음 시작하세요. 그 뒤에는 문제가 생길 때만 Scryer가 묻습니다.",
-  "optical.start.underWay":
-    "선택 내용이 저장되었습니다. 디스크를 다 읽으면 타이틀이 자동으로 인코딩되고 가져와집니다.",
   "optical.start.series": "디스크를 읽고 타이틀 가져오기 ({{count}})",
-  "optical.start.chosenTitles": "이 타이틀만 읽고 가져오기 ({{count}})",
   "optical.start.film": "디스크를 읽고 영화 가져오기",
-  "optical.start.readOnly": "지금 디스크를 읽고 타이틀은 나중에 선택",
+  "optical.start.planTitles": "선택한 타이틀만 읽음 ({{count}})",
+  "optical.start.planDisc": "디스크 전체를 읽음",
+  "optical.start.planSize": "약 {{size}}",
+  "optical.start.planRemux": "Remux로 유지",
+  "optical.start.planRemuxSize": "약 {{size}}의 Remux로 유지",
+  "optical.start.planTranscode": "트랜스코딩",
   "optical.start.cannot": "이 가져오기는 아직 시작할 수 없습니다. {{reason}}",
   "optical.start.profileNotEncodable":
     '트랜스코딩 프로필 "{{profile}}"은(는) {{format}}(으)로 인코딩하는데, 이를 할 수 있는 연결된 워커가 없습니다. 가능한 워커를 연결하거나 다른 품질 프로필을 선택하세요.',
@@ -18118,71 +18138,27 @@ const ko: LocaleDictionary = {
     "리더가 문제를 보고하지 않으면 그 읽기를 사용합니다. 승인: {{name}}, {{time}}.",
   "optical.answers.existingReplaced": "기존 파일을 교체합니다.",
   "optical.answers.existingKept": "기존 파일을 유지합니다.",
+  "optical.answers.nothingAsked": "이 가져오기에는 답변이 필요하지 않았습니다.",
   "optical.answers.save": "답변 저장",
   "optical.mapping.change": "변경",
+  "optical.mapping.details": "{{title}} 세부 정보",
+  "optical.mapping.remove": "{{title}} 제거",
+  "optical.mapping.removed": "제거됨",
+  "optical.mapping.restore": "{{title}} 다시 추가",
   "optical.mapping.notImported": "가져오지 않음",
-  "optical.assign.episode": "연결할 에피소드",
-  "optical.assign.choose": "에피소드 선택",
-  "optical.assign.allLinked": "모든 에피소드가 연결되었습니다",
-  "optical.assign.instructions":
-    "에피소드를 선택한 다음 메뉴를 따라가 그 에피소드를 재생하는 버튼을 클릭하세요. 클릭할 때마다 연결되고 연결되지 않은 다음 에피소드로 넘어갑니다.",
-  "optical.assign.onTitle": "· {{title}}에 연결됨",
-  "optical.assign.unlink": "연결 해제",
-  "optical.assign.undo": "실행 취소",
-  "optical.assign.linked": "{{episode}}이(가) {{title}}에 연결되었습니다.",
-  "optical.assign.added":
-    "이제 {{title}}에 {{others}}와(과) {{episode}}이(가) 하나의 파일로 함께 들어 있습니다.",
-  "optical.assign.moved":
-    "{{episode}}을(를) {{from}}에서 {{title}}(으)로 옮겼습니다.",
-  "optical.assign.already": "{{title}}에 이미 {{episode}}이(가) 있습니다.",
-  "optical.assign.otherSeason":
-    "{{title}}에는 다른 시즌의 에피소드가 있으며, 타이틀 하나는 시즌 폴더 하나에 들어가는 파일 하나입니다. 아무것도 연결하지 않았습니다.",
   "optical.assign.playAll":
     "이 버튼은 모든 에피소드를 차례로 재생하므로 에피소드 하나에 연결할 수 없습니다. 에피소드 자체의 버튼을 클릭하세요.",
-  "optical.assign.listing": "연결하기 전에 {{title}}을(를) 목록에 추가하는 중…",
+  "optical.assign.listing": "{{title}}을(를) 목록에 추가하는 중…",
   "optical.assign.notImportable":
     "{{title}}은(는) 가져올 수 없어 아무것도 연결하지 않았습니다.",
-  "optical.assign.unlinked": "{{episode}}의 연결이 해제되었습니다.",
-  "optical.assign.undone":
-    "실행 취소됨: {{episode}}이(가) 원래 자리로 돌아갔습니다.",
   "optical.assign.buttonHolds": "{{action}}; {{episodes}} 포함",
-  "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests": "{{action}}; 제안: {{episode}}",
-  "optical.suggestions.suggested": "제안: {{episode}}",
-  "optical.suggestions.accept": "수락",
-  "optical.suggestions.acceptLabel":
-    "제안대로 {{episode}}을(를) {{title}}에 연결",
-  "optical.suggestions.loading": "TheDiscDB에 이 디스크의 에피소드를 묻는 중…",
-  "optical.suggestions.noRecord":
-    "TheDiscDB에 이 디스크의 에피소드가 없습니다.",
   "optical.suggestions.otherTitle":
     "TheDiscDB가 이 디스크를 알고 있지만 이 시리즈로는 아니므로 제안이 없습니다.",
-  "optical.suggestions.noComparableId":
-    "TheDiscDB 제안을 사용할 수 없습니다: 이 시리즈에는 Scryer에 TMDB 또는 IMDb ID가 없습니다.",
-  "optical.suggestions.unavailable":
-    "TheDiscDB에 연결할 수 없습니다. 다음에 이 가져오기를 열 때 다시 묻습니다.",
-  "optical.suggestions.available":
-    "TheDiscDB가 이 디스크의 타이틀에 에피소드를 제안합니다. 제안을 수락하기 전에는 아무것도 연결되지 않습니다.",
-  "optical.suggestions.noMatch":
-    "TheDiscDB가 이 디스크를 알고 있지만 어떤 에피소드도 이 시리즈의 에피소드와 일치하지 않습니다.",
+  "optical.suggestions.filled": "Scryer가 채움",
   "optical.suggestions.sourceTheDiscDb": "TheDiscDB 기준",
   "optical.suggestions.sourceMenuText": "디스크 메뉴 기준",
   "optical.suggestions.sourceMenuPageLink": "디스크 메뉴의 페이지 기준",
   "optical.suggestions.sourceBoth": "TheDiscDB 및 디스크 메뉴 기준",
-  "optical.suggestions.menuAvailable":
-    "디스크 메뉴 버튼의 글자를 바탕으로 타이틀에 에피소드를 제안합니다. 제안을 수락하기 전에는 아무것도 연결되지 않습니다.",
-  "optical.suggestions.menuNoMatch":
-    "디스크 메뉴 버튼의 글자가 이 시리즈의 에피소드 제목과 명확하게 일치하지 않습니다.",
-  "optical.suggestions.menuNoTitles":
-    "디스크 메뉴를 읽었지만 버튼이 어떤 타이틀을 재생하는지 알 수 없어 메뉴의 글자로는 아무것도 제안하지 않습니다.",
-  "optical.suggestions.menuUnavailable":
-    "디스크 메뉴를 그린 워커는 버튼의 글자를 읽을 수 없습니다.",
-  "optical.suggestions.menuFailed":
-    "디스크 메뉴 버튼의 글자를 읽지 못했습니다.",
-  "optical.suggestions.useAll": "제안 사용",
-  "optical.suggestions.used":
-    "제안된 에피소드를 에피소드가 없던 타이틀에 연결했습니다.",
-  "optical.suggestions.undone": "실행 취소됨: 제안된 연결을 제거했습니다.",
   "networkShares.title": "네트워크 공유",
   "networkShares.help": "Scryer가 NAS나 다른 컴퓨터의 공유에 직접 연결합니다.",
   "networkShares.empty": "아직 네트워크 공유가 없습니다.",

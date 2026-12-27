@@ -29,8 +29,7 @@ const ACCENT_TONE = {
 
 /**
  * One switchable part of the app as a card: a large icon, its name and a
- * large switch. Laid out by `FeatureToggleGrid`, four to a row on a wide
- * screen.
+ * large switch. Laid out by `FeatureToggleGrid`.
  */
 export function FeatureToggleCard({
   id,
@@ -144,11 +143,14 @@ export function FeatureToggleCard({
   );
 }
 
-/** Lays `FeatureToggleCard`s out: one column on a phone, four on a wide screen. */
+/**
+ * Lays `FeatureToggleCard`s out, three to a row where the panel has the room
+ * and one below that, so every group of them lines up with the next.
+ */
 export function FeatureToggleGrid({ children }: { children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-      {children}
+    <div className="@container">
+      <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-3">{children}</div>
     </div>
   );
 }

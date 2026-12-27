@@ -1807,6 +1807,18 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
+        table: "optical_draft_titles",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "optical_draft_episodes",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "optical_draft_pieces",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
         table: "optical_unreadable_files",
         classification: BackupTableClassification::Export,
     },
@@ -1836,6 +1848,20 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
     // operator asks for one again.
     BackupTableCatalogEntry {
         table: "optical_previews",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    // Stills a disc's worker made ahead of its read: their files are in this
+    // host's scratch, and an inspection of the disc makes them again.
+    BackupTableCatalogEntry {
+        table: "optical_early_previews",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
+        table: "optical_early_preview_misses",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
+        table: "optical_early_preview_ends",
         classification: BackupTableClassification::ResetOnRestore,
     },
 ];

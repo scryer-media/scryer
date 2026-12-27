@@ -5064,8 +5064,10 @@ export const dashboardDiscReadingQuery = `query DashboardDiscReading($first: Int
   }
   opticalDrives {
     id
+    workerId
     workerName
     state
+    formats
     label
   }
 }`;
@@ -5802,6 +5804,7 @@ export const navigationBadgeCountsQuery = `query NavigationBadgeCounts {
     activityImportCount
     pluginUpdateCount
     pluginBlockedCount
+    opticalDiscsWaitingCount
   }
 }`;
 

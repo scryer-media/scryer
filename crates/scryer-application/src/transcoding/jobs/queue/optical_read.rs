@@ -1275,7 +1275,7 @@ impl AppUseCase {
             Some(PassReason::DiscRemoved | PassReason::DiscChanged)
         );
         let mut titles_missing = true;
-        let titles = (reads_titles(&job) && discs_own)
+        let titles = (reads_chosen(&job) && discs_own)
             .then(|| {
                 let ends = said
                     .as_ref()
@@ -1291,7 +1291,7 @@ impl AppUseCase {
         let failure = reason
             .and_then(PassReason::failed_attempt)
             .filter(|failure| {
-                let stands = if reads_titles(&job) {
+                let stands = if reads_chosen(&job) {
                     titles.is_some()
                         && (!titles_missing || *failure == OpticalReadFailure::DiscUnreadable)
                 } else {
@@ -1329,7 +1329,7 @@ impl AppUseCase {
         let titles = titles.filter(|_| !sends_the_rest && !reads_again);
         // Whether the run's files become the import's: only then do they
         // take the place of an earlier read's.
-        let delivered = if reads_titles(&job) {
+        let delivered = if reads_chosen(&job) {
             titles.is_some()
         } else {
             match reason {
@@ -1345,8 +1345,9 @@ impl AppUseCase {
         };
         if let Some(told) = told {
             let mut report = unreadable_files_named(&job, reason, told);
-            // Titles are MakeMKV's alone, which says no more of one it read.
-            let only_unvouched = if reads_titles(&job) {
+            // Titles are MakeMKV's or its library's alone, which say no more
+            // of one they read.
+            let only_unvouched = if reads_chosen(&job) {
                 !titles_missing
             } else {
                 // With no file named, the look at the titles' bytes says it.
@@ -1365,7 +1366,7 @@ impl AppUseCase {
             }
             // A read of chosen titles names no stream file: what it could
             // not vouch for is each title it delivered.
-            if reads_titles(&job) {
+            if reads_chosen(&job) {
                 let report = report.to_mut();
                 report.unreadable.clear();
                 // Nothing yet looks at the bytes of a title's own file.
@@ -1436,7 +1437,7 @@ impl AppUseCase {
             // before the first file, could not read the disc.
             // One of chosen titles that got here delivered none.
             (_, Some(PassReason::DiscUnreadable))
-                if reads_titles(&job) || !every_file_accepted(&job) =>
+                if reads_chosen(&job) || !every_file_accepted(&job) =>
             {
                 warn_read_failed(&job, worker_id, end, PassReason::DiscUnreadable, &detail);
                 self.finish_optical_read(
@@ -1450,7 +1451,7 @@ impl AppUseCase {
                 Ok(drop)
             }
             (TranscodePassOutcome::Done, None) | (_, Some(PassReason::DiscUnreadable))
-                if !reads_titles(&job) =>
+                if !reads_chosen(&job) =>
             {
                 self.place_optical_read(state, job).await?;
                 Ok(drop)
@@ -1914,6 +1915,27 @@ impl AppUseCase {
                         .unwrap_or(0);
                 }
             }
+            if let Some(ranges) = &read.ranges {
+                // Of the stretches only what a title that arrived plays was
+                // kept.
+                let whole: HashSet<&str> = read
+                    .title_ends
+                    .iter()
+                    .filter(|title| title.reason.is_none())
+                    .map(|title| title.disc_title_id.as_str())
+                    .collect();
+                let kept: HashSet<u32> = ranges
+                    .titles
+                    .iter()
+                    .filter(|title| whole.contains(title.disc_title_id.as_str()))
+                    .flat_map(|title| title.files.iter().copied())
+                    .collect();
+                for (index, file) in read.files.iter_mut().enumerate() {
+                    if !u32::try_from(index).is_ok_and(|index| kept.contains(&index)) {
+                        file.length = 0;
+                    }
+                }
+            }
             read.title_ends.clear();
             read.held = None;
             read.placement = Some(OpticalPlacement::Moved);
@@ -1946,18 +1968,29 @@ impl AppUseCase {
         if read.placement == Some(OpticalPlacement::Moved) {
             return Ok(());
         }
-        let work: Box<dyn FnOnce() -> Result<(), OpticalReason> + Send> = if read.reads_titles() {
+        let work: Box<dyn FnOnce() -> Result<(), OpticalReason> + Send> = if read.reads_chosen() {
             let titles = titles_of_run(job, &read.title_ends)
                 .ok_or(optical_refusal::OpticalReason::ReadIncomplete)?;
-            info!(job_id = %job.id, arrived = titles.arrived.len(), missing = titles.missing.len(), "a read of chosen titles ended");
+            info!(job_id = %job.id, arrived = titles.sum(), missing = titles.missing.len(), "a read of chosen titles ended");
             let import = import.clone();
             Box::new(move || {
-                if titles
+                let mut uploads = titles
                     .arrived
                     .iter()
-                    .any(|(from, _)| !inside_transcode_scratch(&scratch, from))
-                {
+                    .map(|(from, _)| from)
+                    .chain(titles.ranges.iter().map(|(from, _)| from));
+                if uploads.any(|from| !inside_transcode_scratch(&scratch, from)) {
                     return Err(optical_refusal::OpticalReason::ReadIncomplete);
+                }
+                if !titles.ranged.is_empty() {
+                    return crate::optical::chosen_titles::keep_ranges_blocking(
+                        &scratch,
+                        &import,
+                        titles.ranges,
+                        titles.ranged,
+                        titles.missing,
+                        resuming,
+                    );
                 }
                 crate::optical::chosen_titles::keep_titles_blocking(
                     &scratch,
@@ -2223,7 +2256,7 @@ impl AppUseCase {
                 let arrived = read
                     .files
                     .iter()
-                    .filter(|file| !read.reads_titles() || file.length > 0)
+                    .filter(|file| !read.reads_chosen() || file.length > 0)
                     .count();
                 u32::try_from(arrived).unwrap_or(u32::MAX)
             }),
@@ -2403,8 +2436,8 @@ fn piece_of_each<'a>(
 }
 
 /// Whether the job reads chosen titles of its disc alone.
-fn reads_titles(job: &TranscodeJob) -> bool {
-    job.optical.as_ref().is_some_and(OpticalRead::reads_titles)
+fn reads_chosen(job: &TranscodeJob) -> bool {
+    job.optical.as_ref().is_some_and(OpticalRead::reads_chosen)
 }
 
 /// What a run of chosen titles delivered.
@@ -2412,12 +2445,23 @@ fn reads_titles(job: &TranscodeJob) -> bool {
 struct TitlesOfRun {
     /// Each title's upload, with the title.
     arrived: Vec<(PathBuf, crate::optical::chosen_titles::ArrivedTitle)>,
+    /// The uploads of the clip stretches `ranged` play, each once.
+    ranges: Vec<(PathBuf, crate::optical::chosen_titles::KeptRange)>,
+    /// The titles that arrived as such stretches.
+    ranged: Vec<crate::optical::chosen_titles::RangedTitle>,
     /// Each other title, with why it did not arrive.
     missing: Vec<(String, OpticalTitleReason)>,
 }
 
-/// The titles of the job's current run, by whether their file was accepted
-/// and its worker calls it done in `ends`; `None` when none was.
+impl TitlesOfRun {
+    fn sum(&self) -> usize {
+        self.arrived.len() + self.ranged.len()
+    }
+}
+
+/// The titles of the job's current run, by whether their file, or every
+/// stretch of a clip they play, was accepted and its worker calls it done in
+/// `ends`; `None` when none was.
 fn titles_of_run(job: &TranscodeJob, ends: &[OpticalTitleRead]) -> Option<TitlesOfRun> {
     let read = job.optical.as_ref()?;
     let pieces: HashMap<u32, &TranscodePiece> = job
@@ -2433,8 +2477,14 @@ fn titles_of_run(job: &TranscodeJob, ends: &[OpticalTitleRead]) -> Option<Titles
         .collect();
     let mut titles = TitlesOfRun {
         arrived: Vec::new(),
+        ranges: Vec::new(),
+        ranged: Vec::new(),
         missing: Vec::new(),
     };
+    if let Some(ranges) = &read.ranges {
+        titles.take_ranges(ranges, &pieces, &said)?;
+        return (titles.sum() > 0).then_some(titles);
+    }
     for (index, file) in read.files.iter().enumerate() {
         let ended = said.get(file.path.as_str()).copied();
         let piece = u32::try_from(index)
@@ -2458,7 +2508,64 @@ fn titles_of_run(job: &TranscodeJob, ends: &[OpticalTitleRead]) -> Option<Titles
                 .push((file.path.clone(), OpticalTitleReason::NotRead)),
         }
     }
-    (!titles.arrived.is_empty()).then_some(titles)
+    (titles.sum() > 0).then_some(titles)
+}
+
+impl TitlesOfRun {
+    /// The titles of a read of clip stretches: one arrived when its worker
+    /// calls it done and each stretch it plays was accepted at its length
+    /// with its hash. Two titles share a stretch both play. `None` when the
+    /// read's stretches do not merge.
+    fn take_ranges(
+        &mut self,
+        ranges: &super::super::OpticalRangesRead,
+        pieces: &HashMap<u32, &TranscodePiece>,
+        said: &HashMap<&str, Option<OpticalTitleReason>>,
+    ) -> Option<()> {
+        use crate::optical::chosen_titles::{KeptRange, RangedTitle};
+        let merged = ranges.merged()?;
+        let here = |index: &u32| {
+            let range = merged.get(usize::try_from(*index).ok()?)?;
+            let piece = pieces
+                .get(index)
+                .filter(|piece| piece.size == range.length)?;
+            Some(KeptRange {
+                path: range.path.clone(),
+                offset: range.offset,
+                length: range.length,
+                blake3: piece.blake3.clone()?,
+            })
+        };
+        let mut taken = HashSet::new();
+        for title in &ranges.titles {
+            let id = title.disc_title_id.as_str();
+            let files = match said.get(id).copied() {
+                Some(None) => title.files.iter().map(here).collect::<Option<Vec<_>>>(),
+                Some(Some(reason)) => {
+                    self.missing.push((id.to_owned(), reason));
+                    continue;
+                }
+                None => None,
+            };
+            let Some(files) = files.filter(|files| !files.is_empty()) else {
+                self.missing
+                    .push((id.to_owned(), OpticalTitleReason::NotRead));
+                continue;
+            };
+            for (index, file) in title.files.iter().zip(&files) {
+                if taken.insert(*index)
+                    && let Some(piece) = pieces.get(index)
+                {
+                    self.ranges.push((PathBuf::from(&piece.path), file.clone()));
+                }
+            }
+            self.ranged.push(RangedTitle {
+                disc_title_id: id.to_owned(),
+                files,
+            });
+        }
+        Some(())
+    }
 }
 
 /// Whether Scryer accepted every file of the read's current run, or the

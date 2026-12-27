@@ -4,19 +4,17 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { useClient } from "urql";
-import { LoadingMark } from "@/components/common/loading-mark";
 import { OpticalImportDialog } from "@/components/containers/optical-import-dialog";
 import { OpticalCancelConfirm } from "@/components/views/optical/optical-cancel-confirm";
-import { OpticalTitlePicker } from "@/components/views/optical/optical-title-picker";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -31,10 +29,10 @@ import {
   type OpticalImport,
 } from "@/lib/graphql/optical";
 import { useSessionUser } from "@/lib/hooks/use-auth";
-import type { TitleRecord } from "@/lib/types";
 import { selectorId } from "@/lib/utils/dom-ids";
 import {
   OPTICAL_DRIVE_STATE_KEYS,
+  opticalDiscNoteKey,
   opticalDriveChoices,
 } from "@/lib/utils/optical-drives";
 import { opticalErrorMessage } from "@/lib/utils/optical-error-message";
@@ -45,9 +43,16 @@ import {
 } from "@/lib/utils/permissions";
 
 type DrivesResult = { opticalDrives?: OpticalDrive[] | null };
-type OpenImport = Pick<
+/** An open import, as far as a drive's disc is matched to it and offered. */
+export type OpenImport = Pick<
   OpticalImport,
-  "id" | "driveId" | "state" | "readPhase" | "titleId" | "discLabel"
+  | "id"
+  | "driveId"
+  | "state"
+  | "readPhase"
+  | "titleId"
+  | "discLabel"
+  | "viewerCanCancel"
 >;
 type OpenImportsResult = {
   opticalImports?: {
@@ -61,7 +66,7 @@ type OpenImportsResult = {
  * The open imports the viewer may see, newest first, read a page at a time up
  * to a bound.
  */
-async function readOpenImports(
+export async function readOpenImports(
   client: ReturnType<typeof useClient>,
 ): Promise<OpenImport[]> {
   const imports: OpenImport[] = [];
@@ -83,41 +88,46 @@ async function readOpenImports(
   }
 }
 
-/** The library title a disc is imported into. */
-export type OpticalImportTarget = { id: string; facet: string };
-
 /**
- * Inspect the disc in a drive for a library title and follow the import,
- * whose dialog chooses its titles and starts it. Returns the inspect call
- * and the dialog.
+ * Inspect the disc in a drive, and the one import dialog, which chooses its
+ * library title and titles and starts it. Cancelling an import asks first,
+ * from the dialog and from a list alike; `onCancelled` runs once one is.
  */
-export function useOpticalImportForTitle(): {
+export function useOpticalImportForTitle(onCancelled?: () => void): {
+  /** The drive whose disc is being inspected. */
   inspecting: string | null;
+  /** Inspect a disc, for a library title already known or chosen after. */
   inspect: (
     drive: Pick<OpticalDrive, "id">,
-    target: OpticalImportTarget,
+    titleId: string | null,
   ) => Promise<void>;
   /**
-   * Open an import already started on a drive; one with no library title yet
-   * starts with `suggestedTitleId` chosen.
+   * Open an import already started, as it was left; one with no library
+   * title yet starts with `suggestedTitleId` chosen.
    */
-  view: (importId: string, suggestedTitleId: string) => void;
+  view: (importId: string, suggestedTitleId: string | null) => void;
+  /** Ask whether to cancel an import. */
+  askCancel: (importId: string) => void;
+  /** The import being cancelled. */
+  cancelling: string | null;
   dialog: ReactNode;
 } {
   const t = useTranslate();
   const client = useClient();
   const setGlobalStatus = useGlobalStatus();
   const [inspecting, setInspecting] = useState<string | null>(null);
-  const [cancelling, setCancelling] = useState(false);
+  const [cancelling, setCancelling] = useState<string | null>(null);
   const [cancelAsked, setCancelAsked] = useState<string | null>(null);
   const [viewing, setViewing] = useState<{
     importId: string;
-    startForTitleId: string | null;
     suggestedTitleId: string | null;
   } | null>(null);
+  // An import cancelled here is announced once, whichever is known first:
+  // the server's answer or the change it rings.
+  const announced = useRef(new Set<string>());
 
   const inspect = useCallback(
-    async (drive: Pick<OpticalDrive, "id">, target: OpticalImportTarget) => {
+    async (drive: Pick<OpticalDrive, "id">, titleId: string | null) => {
       setInspecting(drive.id);
       try {
         const { data, error } = await client
@@ -130,8 +140,7 @@ export function useOpticalImportForTitle(): {
         if (data?.inspectOpticalDisc) {
           setViewing({
             importId: data.inspectOpticalDisc,
-            startForTitleId: target.id,
-            suggestedTitleId: null,
+            suggestedTitleId: titleId,
           });
         }
       } catch (error) {
@@ -146,46 +155,65 @@ export function useOpticalImportForTitle(): {
     [client, setGlobalStatus, t],
   );
 
+  const cancelled = (id: string) => {
+    setViewing((shown) => (shown?.importId === id ? null : shown));
+    setCancelAsked((asked) => (asked === id ? null : asked));
+    if (announced.current.has(id)) return;
+    announced.current.add(id);
+    setGlobalStatus(t("optical.importCancelled"), { level: "SUCCESS" });
+    onCancelled?.();
+  };
+
   const cancel = async (id: string) => {
-    setCancelling(true);
+    setCancelling(id);
     try {
       const { error } = await client
         .mutation(cancelOpticalImportMutation, { id })
         .toPromise();
       if (error) throw error;
-      setGlobalStatus(t("optical.importCancelled"), { level: "SUCCESS" });
-      setCancelAsked(null);
+      cancelled(id);
     } catch (error) {
+      // The import stays as it was, and so does what shows it.
+      setCancelAsked(null);
       setGlobalStatus(
         opticalErrorMessage(error, t, t("status.failedToUpdate")),
         { level: "ERROR" },
       );
     } finally {
-      setCancelling(false);
+      setCancelling(null);
     }
   };
 
-  const view = useCallback((importId: string, suggestedTitleId: string) => {
-    setViewing({ importId, startForTitleId: null, suggestedTitleId });
-  }, []);
+  const view = useCallback(
+    (importId: string, suggestedTitleId: string | null) =>
+      setViewing({ importId, suggestedTitleId }),
+    [],
+  );
 
   return {
     inspecting,
     inspect,
     view,
+    askCancel: setCancelAsked,
+    cancelling,
     dialog: (
       <>
         <OpticalImportDialog
           importId={viewing?.importId ?? null}
-          startForTitleId={viewing?.startForTitleId ?? null}
           suggestedTitleId={viewing?.suggestedTitleId ?? null}
-          cancelling={cancelling}
+          cancelling={cancelling !== null && cancelling === viewing?.importId}
           onCancel={(row) => setCancelAsked(row.id)}
+          onCancelled={() => {
+            if (viewing) cancelled(viewing.importId);
+          }}
+          onOtherImport={(importId) =>
+            setViewing((shown) => shown && { ...shown, importId })
+          }
           onClose={() => setViewing(null)}
         />
         <OpticalCancelConfirm
           open={cancelAsked !== null}
-          busy={cancelling}
+          busy={cancelling !== null}
           onConfirm={() => (cancelAsked ? cancel(cancelAsked) : undefined)}
           onClose={() => setCancelAsked(null)}
         />
@@ -201,7 +229,7 @@ export function useOpticalImportForTitle(): {
  * when the chooser opens.
  */
 export function useTitleDiscImport(
-  title: (OpticalImportTarget & { libraryId: string | null }) | null,
+  title: { id: string; libraryId: string | null } | null,
 ): { available: boolean; open: () => void; dialogs: ReactNode } {
   const t = useTranslate();
   const client = useClient();
@@ -266,7 +294,7 @@ export function useTitleDiscImport(
             titleId={title.id}
             inspecting={flow.inspecting}
             onChoose={(drive) =>
-              void flow.inspect(drive, title).then(() => setChoosing(false))
+              void flow.inspect(drive, title.id).then(() => setChoosing(false))
             }
             onView={(importId) => {
               setChoosing(false);
@@ -283,9 +311,9 @@ export function useTitleDiscImport(
 }
 
 /**
- * The drives to import from. A drive holding a ready disc can be chosen; an
- * open import on it is offered beside that, and alone while it holds the
- * drive. The title's own open import is offered whatever its drive holds.
+ * The drives to import from. A drive holding a ready disc can be chosen; one
+ * whose disc has an open import offers to continue that alone. The title's
+ * own open import is offered whatever its drive holds.
  */
 function OpticalDriveChooser({
   open,
@@ -317,18 +345,16 @@ function OpticalDriveChooser({
   const offered =
     elsewhere.length > 0 ||
     [...byDrive.values()].some((choice) => choice.inspect || choice.view);
-  const viewButton = (id: string, row: OpenImport) => (
+  const continueButton = (id: string, row: OpenImport) => (
     <Button
       id={id}
       type="button"
-      variant="outline"
+      variant="primary"
       className="h-auto shrink-0"
       disabled={inspecting !== null}
       onClick={() => onView(row.id)}
     >
-      {row.titleId === titleId
-        ? t("optical.drive.viewTitleImport")
-        : t("optical.drive.viewImport")}
+      {t("optical.drive.continueImport")}
     </Button>
   );
   return (
@@ -357,11 +383,7 @@ function OpticalDriveChooser({
                   disabled={!choice?.inspect || inspecting !== null}
                   onClick={() => onChoose(drive)}
                 >
-                  {inspecting === drive.id ? (
-                    <LoadingMark className="h-4 w-4" />
-                  ) : (
-                    <Disc3 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  )}
+                  <Disc3 className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">
                       {drive.label ??
@@ -369,12 +391,17 @@ function OpticalDriveChooser({
                     </span>
                     <span className="block truncate text-xs text-muted-foreground">
                       {drive.workerName} ·{" "}
-                      {t(OPTICAL_DRIVE_STATE_KEYS[drive.state])}
+                      {inspecting === drive.id
+                        ? t("optical.inspecting")
+                        : t(
+                            opticalDiscNoteKey(drive) ??
+                              OPTICAL_DRIVE_STATE_KEYS[drive.state],
+                          )}
                     </span>
                   </span>
                 </Button>
                 {choice?.view
-                  ? viewButton(selectorId(id, "view"), choice.view)
+                  ? continueButton(selectorId(id, "view"), choice.view)
                   : null}
               </li>
             );
@@ -386,7 +413,7 @@ function OpticalDriveChooser({
                 <span className="min-w-0 flex-1 truncate">
                   {row.discLabel ?? t("optical.import.unlabelled")}
                 </span>
-                {viewButton(id, row)}
+                {continueButton(id, row)}
               </li>
             );
           })}
@@ -399,74 +426,6 @@ function OpticalDriveChooser({
             {t("optical.discImport.noReadyDrive")}
           </p>
         ) : null}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-/**
- * Activity's Import on a drive: the library title to import the disc into,
- * from the app's title search, limited to visible facets and to libraries the
- * viewer may resolve imports in.
- */
-export function OpticalTitleChooser({
-  open,
-  busy,
-  onChoose,
-  onClose,
-}: {
-  open: boolean;
-  busy: boolean;
-  onChoose: (title: TitleRecord) => void;
-  onClose: () => void;
-}) {
-  const t = useTranslate();
-  const [title, setTitle] = useState<TitleRecord | null>(null);
-
-  useEffect(() => {
-    if (!open) setTitle(null);
-  }, [open]);
-
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) onClose();
-      }}
-    >
-      <DialogContent id="optical-title-chooser" className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{t("optical.discImport.titleHeading")}</DialogTitle>
-          <DialogDescription>
-            {t("optical.discImport.chooseTitle")}
-          </DialogDescription>
-        </DialogHeader>
-        <OpticalTitlePicker
-          id="optical-title-chooser-search"
-          value={title}
-          onChange={setTitle}
-          disabled={busy}
-        />
-        <DialogFooter>
-          <Button
-            id="optical-title-chooser-cancel"
-            type="button"
-            variant="outline"
-            onClick={onClose}
-          >
-            {t("label.cancel")}
-          </Button>
-          <Button
-            id="optical-title-chooser-import"
-            type="button"
-            variant="primary"
-            disabled={title === null || busy}
-            onClick={() => title && onChoose(title)}
-          >
-            {busy ? <LoadingMark className="h-3.5 w-3.5" /> : null}
-            {t("optical.drive.import")}
-          </Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

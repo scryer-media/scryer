@@ -558,6 +558,8 @@ mod tests {
         include_str!("../../../../scryer/src/db/migrations/0440_optical_answers.sql");
     const EVIDENCE: &str =
         include_str!("../../../../scryer/src/db/migrations/0445_optical_read_evidence.sql");
+    const DIALOG: &str =
+        include_str!("../../../../scryer/src/db/migrations/0451_optical_import_dialog.sql");
     const ACCEPTED_BY_POSTGRES: &str = include_str!(
         "../../../../scryer/src/db/postgres/migrations/0433_disc_read_accepted_by.sql"
     );
@@ -638,6 +640,7 @@ mod tests {
         sqlx::raw_sql(ACCEPTED_BY).execute(&pool).await.unwrap();
         sqlx::raw_sql(ANSWERS).execute(&pool).await.unwrap();
         sqlx::raw_sql(EVIDENCE).execute(&pool).await.unwrap();
+        sqlx::raw_sql(DIALOG).execute(&pool).await.unwrap();
         (
             ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default())),
             pool,

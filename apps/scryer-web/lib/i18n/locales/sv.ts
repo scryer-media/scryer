@@ -5328,7 +5328,6 @@ const sv: LocaleDictionary = {
     "Skivor som läses och importeras, de som behöver dig och skivor som väntar på att undersökas.",
   "dashboard.discReadingEmpty": "Ingen skiva läses eller importeras.",
   "dashboard.discReadingMore": "Fler importer visas under Optiska skivor.",
-  "dashboard.discReadingWaiting": "Väntar på att undersökas",
   "dashboard.discReadingStart": "Starta import",
   "dashboard.discReadingInsert": "Sätt tillbaka skivan",
   "dashboard.lifecycleUpcoming": "Kommande livscykelåtgärder",
@@ -8206,6 +8205,7 @@ const sv: LocaleDictionary = {
     "Varningen avfärdades. Posten i nedladdningsklienten, distributionen och filerna lämnades oförändrade. Du hittar den under Avfärdade varningar om du vill återuppta spårningen.",
   "queue.importTrackingResumed":
     "Importspårningen har återupptagits. Vanliga importkontroller gäller fortfarande.",
+  "queue.importCancelRequested": "Avbrott av importen har begärts.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_STATE_NOT_ELIGIBLE":
     "Bara en blockerad import kan avfärdas, och bara en avfärdad import kan återupptas. Uppdatera kön och försök igen.",
   "error.reason.INTEGRATION_DOWNLOAD_NOT_GRABBED":
@@ -14669,6 +14669,7 @@ const sv: LocaleDictionary = {
   "episodeAssign.loadingEpisodes": "Läser in avsnitt…",
   "episodeAssign.loadFailed": "Det gick inte att läsa in avsnitt.",
   "episodeAssign.unchanged": "Filen är redan tilldelad det här avsnittet.",
+  "episodeAssign.suggested": "Föreslaget",
   "episodeAssign.apply": "Tilldela och byt namn",
   "episodeAssign.originalReleaseName": "Ursprungligt utgåvenamn",
   "episodeAssign.applying": "Tilldelar…",
@@ -16374,7 +16375,7 @@ const sv: LocaleDictionary = {
   "transcoding.settings.windowEndFor": "Slut för fönster {{number}}",
   "transcoding.detailsFor": "Detaljer för {{name}}",
   "transcoding.profile.audio": "Ljud",
-  "transcoding.profile.audioCopied": "Ljudet kopieras oförändrat.",
+  "transcoding.profile.audioCopied": "Ljudspåren kopieras exakt.",
   "transcoding.profile.deleteHelp":
     "Omkodningsprofilen tas bort. Det går inte att ångra.",
   "transcoding.profile.deleteTitle": "Ta bort {{name}}?",
@@ -16385,7 +16386,7 @@ const sv: LocaleDictionary = {
   "transcoding.profile.new": "Ny profil",
   "transcoding.profile.saved": "Omkodningsprofilen har sparats.",
   "transcoding.profile.video": "Video",
-  "transcoding.profile.videoCopied": "Videon kopieras oförändrad.",
+  "transcoding.profile.videoCopied": "Videon kopieras exakt.",
   "transcoding.profile.title": "Omkodningsprofiler",
   "transcoding.profile.editTitle": "Redigera omkodningsprofil",
   "transcoding.profile.usedBy": "Används av",
@@ -16488,8 +16489,8 @@ const sv: LocaleDictionary = {
     "Filen ändrades medan maskinen läste den.",
   "transcoding.qualityProfile.help":
     "Konvertera filerna som den här kvalitetsprofilen tar in med en omkodningsprofil.",
-  "transcoding.qualityProfile.noProfiles":
-    "Inga omkodningsprofiler än. Skapa en under Automatisering, Omkodning.",
+  "transcoding.qualityProfile.noProfiles": "Inga omkodningsprofiler än.",
+  "transcoding.qualityProfile.createProfile": "Skapa en omkodningsprofil",
   "transcoding.qualityProfile.noTranscode": "Koda inte om",
   "transcoding.qualityProfile.original": "Originalfil",
   "transcoding.original.placeholder": "Välj behåll eller radera",
@@ -18008,8 +18009,7 @@ const sv: LocaleDictionary = {
   "optical.refusal.previewTicketExpired":
     "Åtkomsten till det här klippet har gått ut. Öppna det igen.",
   "optical.drive.import": "Importera",
-  "optical.drive.viewImport": "Visa import",
-  "optical.drive.viewTitleImport": "Visa den här titelns import",
+  "optical.drive.continueImport": "Fortsätt import",
   "optical.drive.eject": "Mata ut",
   "optical.ejected": "Enhetens lucka öppnades.",
   "optical.importCancelled": "Skivimporten avbröts.",
@@ -18032,6 +18032,8 @@ const sv: LocaleDictionary = {
     "Menyn visas efter kopieringen. Den kan komma före kopieringen när MakeMKV på workern är registrerat.",
   "optical.menu.aheadLibraryMissing":
     "Menyn visas efter kopieringen: MakeMKV:s bibliotek är inte installerat på workern.",
+  "optical.menu.aheadLibraryNotLoaded":
+    "Menyn visas efter kopieringen: MakeMKV:s bibliotek finns på workern, men dess system läste inte in det.",
   "optical.menu.aheadNoRoom":
     "Menyn visas efter kopieringen: workern har inte tillräckligt med ledigt utrymme för menyns filer.",
   "optical.menu.aheadCopyProtected":
@@ -18060,8 +18062,7 @@ const sv: LocaleDictionary = {
   "optical.menu.buttonLabel": "Knapp {{number}}: {{action}}",
   "optical.menu.opensPage": "Öppnar menysida {{number}}",
   "optical.menu.heading": "Skivmeny",
-  "optical.menu.hint":
-    "Välj en knapp för att välja titeln den spelar upp. Knappar som inte väljer något visas men gör ingenting.",
+  "optical.menu.enlarge": "Större",
   "optical.menu.selectsTitle": "Väljer {{title}}",
   "optical.menu.selectsTitleChapter":
     "Väljer {{title}} från kapitel {{chapter}}",
@@ -18092,11 +18093,62 @@ const sv: LocaleDictionary = {
     "Det är okänt vad den spelar upp: dess kommandon är för långa att följa",
   "optical.menu.dependsOn.unknown":
     "Vad den spelar upp avgörs först när skivan spelas upp",
+  "activity.opticalWaiting": "Skivor som väntar på import: {{count}}",
+  "optical.discKind.audioCd": "Ljud-cd",
+  "optical.drive.notVideo": "Inte en videoskiva",
+  "optical.drive.imported": "Importerad",
+  "optical.status.starting": "Hämtar titlar",
+  "optical.start.planTranscodeWith": "omkodas med {{profile}}",
+  "optical.refusal.startFailed":
+    "Importen kunde inte startas. Starta den igen.",
+  "optical.refusal.titleNotDecrypted":
+    "En del av den här titeln förblev krypterad. Läs den igen.",
+  "optical.refusal.titleSyncLost":
+    "MakeMKV returnerade data för den här titeln som inte är video. Läs den igen.",
+  "optical.refusal.titleLibraryEnded":
+    "MakeMKV stannade medan den här titeln lästes. Läs den igen.",
+  "optical.refusal.titleLibraryMissing":
+    "MakeMKV:s bibliotek är inte installerat på workern.",
+  "optical.refusal.titleLibraryNotLoaded":
+    "MakeMKV:s bibliotek finns på workern, men dess system läste inte in det.",
+  "optical.refusal.titleDiscNotOpened": "MakeMKV kunde inte öppna skivan.",
+  "optical.refusal.titleNoRegistration":
+    "MakeMKV på workern är inte registrerat.",
+  "optical.refusal.titleNotOnDisc":
+    "Skivan innehåller inte hela den här titelns video.",
+  "optical.refusal.titleReadStopped": "Läsningen av den här titeln stoppades.",
+  "optical.refusal.titleReadTimedOut":
+    "Läsningen av den här titeln tog för lång tid.",
+  "optical.refusal.titleNoRoom":
+    "Workern har inte tillräckligt med ledigt utrymme för den här titeln.",
+  "optical.refusal.titleNotWritten": "Workern kunde inte spara den här titeln.",
+  "optical.refusal.titleHelperFailed":
+    "Läsningen av den här titeln misslyckades på workern.",
+  "optical.cause.rangesNotRead":
+    "All video från de valda titlarna lästes inte.",
+  "optical.preview.none": "Inga förhandsvisningar ännu.",
+  "optical.earlyPreview.scrambled":
+    "Förhandsvisningar av den här skivan kommer medan den läses.",
+  "optical.earlyPreview.stopped": "Skapandet av förhandsvisningar stoppades.",
+  "optical.earlyPreview.notSupported":
+    "Den här workern kan inte skapa förhandsvisningar före läsningen.",
+  "optical.earlyPreview.noTitles": "Skivan har inga titlar att förhandsvisa.",
+  "optical.earlyPreview.titleLimit":
+    "Skivan har för många titlar för att alla ska kunna förhandsvisas.",
+  "optical.earlyPreview.noPicture":
+    "Det gick inte att ta någon bild från den här titeln.",
+  "optical.earlyPreview.clipUnreadable":
+    "Den här titelns video kunde inte läsas för en förhandsvisning.",
+  "optical.earlyPreview.decryptFailed":
+    "Skivans video kunde inte dekrypteras för förhandsvisningar.",
+  "optical.earlyPreview.noRoom":
+    "Workern har inte tillräckligt med ledigt utrymme för förhandsvisningar.",
+  "optical.earlyPreview.timedOut":
+    "Skapandet av förhandsvisningar tog för lång tid.",
+  "optical.earlyPreview.uploadFailed": "Förhandsvisningarna nådde inte Scryer.",
   "optical.preview.showFrames": "Visa kapitelbilder",
   "optical.preview.show": "Förhandsvisning",
   "optical.preview.hide": "Dölj förhandsvisning",
-  "optical.preview.notReadYet":
-    "Förhandsvisningar är tillgängliga när skivan har lästs.",
   "optical.preview.titleNotCopiedYet":
     "Förhandsvisning är tillgänglig när den här titeln har kopierats från skivan.",
   "optical.preview.readFailed":
@@ -18142,17 +18194,10 @@ const sv: LocaleDictionary = {
     "Fortsätter den tidigare läsningen: {{received}} av {{total}} redan mottaget",
   "optical.action.view": "Visa",
   "optical.action.review": "Granska",
-  "optical.action.tryMakemkv": "Prova MakeMKV",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV kontaktar sin leverantör över nätverket när det körs, och Scryer kan inte stänga av det.",
-  "optical.copy.heading": "Vad som ska kopieras från en skiva",
-  "optical.copy.settingHelp":
-    "Används om inte en import väljer annat. En skiva som inte kan läsas titel för titel kopieras i sin helhet.",
-  "optical.copy.wholeDisc": "Hela skivan",
-  "optical.copy.wholeDiscHelp":
-    "Kopierar allt på skivan. Du kan välja titlar medan den läses, och senare utan skivan.",
   "optical.place.worker":
     "Skivan stannar på arbetaren som läser den. Den skapar titlarna och skickar bara dem till Scryer.",
   "optical.place.profileEncodes":
@@ -18167,21 +18212,6 @@ const sv: LocaleDictionary = {
     "Hela skivan skickas till Scryer eftersom arbetaren inte kan kopiera titlarna.",
   "optical.place.alreadyStarted":
     "Hela skivan skickas till Scryer eftersom en tidigare läsning redan har skickat en del av den.",
-  "optical.copy.selectedTitles": "Bara titlarna jag väljer (MakeMKV)",
-  "optical.copy.selectedTitlesHelp":
-    "Du väljer titlarna före läsningen. Skivmenyn, bilder och klipp kräver hela skivan, och att lägga till en titel senare kräver skivan igen.",
-  "optical.copy.chosenBanner":
-    "Bara titlarna du valde läses. Att lägga till en annan titel senare kräver skivan igen.",
-  "optical.copy.scan": "Lista titlar",
-  "optical.copy.scanIntro":
-    "MakeMKV listar först de titlar det kan läsa från den här skivan. Då öppnas skivan, vilket tar ungefär en minut.",
-  "optical.copy.scanning": "MakeMKV listar skivans titlar…",
-  "optical.copy.scanFailed": "Titlarna kunde inte listas: {{reason}}",
-  "optical.copy.notOffered": "Titlar som inte kan läsas för sig",
-  "optical.copy.notOfferedHelp":
-    "Kopiera hela skivan för att importera dem, till exempel avsnitt som MakeMKV bara erbjuder som en enda lång titel.",
-  "optical.copy.noneOffered":
-    "Ingen av skivans titlar kan läsas för sig. Välj hela skivan för att importera dem.",
   "optical.withheld.title": "Titlar som Scryer inte kan importera",
   "optical.withheld.help":
     "De här titlarna är långa nog för att vara ett avsnitt, så ett av skivans avsnitt kan finnas bland dem.",
@@ -18194,10 +18224,9 @@ const sv: LocaleDictionary = {
   "optical.import.noTitle": "Ingen titel vald ännu",
   "optical.import.copyKeptUntil": "Kopian sparas till {{date}}",
   "optical.film.target": "Importerar till",
+  "optical.film.targetHidden":
+    "Titeln som valts för den här skivan är inte synlig för dig.",
   "optical.film.qualityProfile": "Kvalitetsprofil: {{profile}}",
-  "optical.film.readBanner":
-    "Du kan välja titeln medan skivan fortfarande läses. Importen börjar när läsningen är klar och ditt val är bekräftat.",
-  "optical.film.readDone": "Skivan har lästs.",
   "optical.film.chooseTitle":
     "Välj vilken titel på den här skivan som är filmen. Bara den titeln importeras.",
   "optical.mapping.discTitle": "Skivtitel",
@@ -18218,7 +18247,6 @@ const sv: LocaleDictionary = {
   "optical.split.lastChapter": "Sista kapitlet som används",
   "optical.split.useWhole": "Använd hela titeln",
   "optical.split.followMenu": "Dela upp som skivans meny",
-  "optical.split.listing": "Uppdaterar titlarna…",
   "optical.split.unused": "Kapitel som inte används: {{chapters}}",
   "optical.split.parentNotOffered":
     "Uppdelad efter kapitel. Ge avsnitten till delarna nedan.",
@@ -18239,7 +18267,7 @@ const sv: LocaleDictionary = {
   "optical.mapping.playsParts":
     "Spelar upp sina {{count}} objekt i tur och ordning",
   "optical.mapping.playAllNotOffered":
-    "Spela alla: den spelar skivans andra titlar efter varandra och importeras inte. Ge avsnitten till de titlarna.",
+    "Spela alla: den spelar skivans andra titlar efter varandra och importeras inte.",
   "optical.mapping.possiblePlayAll":
     "Spelar två av titlarna i listan efter varandra. Koppla antingen den här titeln eller de två.",
   "optical.mapping.menuButton": "Menyknapp för {{title}}",
@@ -18315,8 +18343,8 @@ const sv: LocaleDictionary = {
     "Ingen titel slutade utan sin fil, så det finns inget att försöka igen.",
   "optical.refusal.readNotAcceptable":
     "Ingen vald titel väntar på en fil som läsningen inte kunde läsa helt, så det finns ingen läsning att godkänna.",
-  "optical.refusal.noTranscodePolicy":
-    "Titelns kvalitetsprofil saknar transkodningspolicy, så ingen av skivans titlar kan kopieras.",
+  "optical.refusal.profileNotFound":
+    "Kvalitetsprofilen, eller omkodningsprofilen den använder, finns inte längre. Välj en annan kvalitetsprofil.",
   "optical.workers.title": "Skivläsning",
   "optical.workers.help":
     "Om Scryer läser skivor på varje worker, och vilka läsare varje worker har.",
@@ -18351,17 +18379,17 @@ const sv: LocaleDictionary = {
   "optical.refusal.readerDriveUnresolved":
     "MakeMKV kunde inte avgöra vilken enhet som innehåller den här skivan, så ingenting lästes. Läs den igen eller välj en annan läsare nedan.",
   "optical.refusal.titleNotMapped":
-    "MakeMKV erbjuder inte den här titeln för sig. Kopiera hela skivan för att importera den.",
+    "MakeMKV erbjuder inte den här titeln för sig.",
   "optical.refusal.titleTooLarge":
     "Den här titeln blev större än utrymmet som avsatts för den, så den skickades inte. Läs den igen.",
   "optical.refusal.titlesModeUnavailable":
-    "Arbetarens MakeMKV kan inte läsa enskilda titlar. Kopiera hela skivan i stället.",
+    "Arbetarens MakeMKV kan inte läsa enskilda titlar. Scryer läser hela skivan i stället.",
   "optical.refusal.titleScanRequired":
     "Lista först skivans titlar med MakeMKV.",
   "optical.refusal.titleScanTimedOut":
-    "MakeMKV tog för lång tid på sig att lista skivans titlar. Försök igen eller kopiera hela skivan.",
+    "MakeMKV tog för lång tid på sig att lista skivans titlar. Scryer läser hela skivan i stället.",
   "optical.refusal.titleNotOffered":
-    "En vald titel kan inte läsas för sig. Välj andra eller kopiera hela skivan.",
+    "En vald titel kan inte läsas för sig. Välj andra.",
   "optical.refusal.titleNotListed": "MakeMKV listar inte den här titeln.",
   "optical.refusal.titleClipNotOffered":
     "MakeMKV erbjuder detta bara som en del av en längre titel.",
@@ -18388,7 +18416,7 @@ const sv: LocaleDictionary = {
   "optical.refusal.titleHashMismatch":
     "Den här titeln kom inte fram så som arbetaren läste den. Läs den igen.",
   "optical.refusal.titleReadFailed":
-    "MakeMKV kunde inte skapa en fil av den här titeln. Läs den igen eller kopiera hela skivan.",
+    "MakeMKV kunde inte skapa en fil av den här titeln. Läs den igen.",
   "optical.refusal.titleNotRead":
     "Den här titeln lästes inte. Sätt in skivan igen och läs den på nytt.",
   "optical.refusal.workerCopyGone":
@@ -18510,15 +18538,9 @@ const sv: LocaleDictionary = {
   "optical.disc.ejected": "Skivan matades ut och kan tas ut.",
   "optical.disc.ejectFailed":
     "Skivan matades inte ut: {{reason}} Den kan tas ut för hand.",
-  "optical.mapping.intro":
-    "Ge varje skivtitel du vill importera dess avsnitt. Titlar utan avsnitt importeras inte.",
-  "optical.mapping.season": "Säsong",
-  "optical.mapping.allSeasons": "Alla säsonger",
   "optical.import.cancelDescription":
-    "Läsningen stoppas och kopian som hittills lästs från skivan tas bort. Titlar som redan finns i ditt bibliotek stannar där de är.",
+    "Importen och allt som lästs från skivan för den kasseras. Titlar som redan ligger i biblioteket stannar där de är.",
   "optical.import.keepImport": "Behåll importen",
-  "optical.mapping.confirmed":
-    "Dessa avsnitt är bekräftade för skivans titlar.",
   "optical.refusal.readUnvouched":
     "Läsaren blev klar utan att rapportera något problem, men kan inte bekräfta att den läste hela den här titeln.",
   "optical.refusal.existingFilesUnanswered":
@@ -18553,17 +18575,14 @@ const sv: LocaleDictionary = {
     "{{size}} är skadat, först i {{file}} vid sektor {{sector}}.",
   "optical.import.unvouchedHeld":
     "Läsaren rapporterade inget problem, men kan inte bekräfta att den läste hela den här titeln: {{files}}. Använd den här läsningen som den är, eller läs skivan igen.",
-  "optical.film.inspectingNoTitle":
-    "Välj den titel i biblioteket som skivan hör till. Välj sedan vad som ska importeras från skivan.",
-  "optical.start.intro":
-    "Välj vad som ska importeras, svara på frågorna nedan och starta. Därefter frågar Scryer bara om något går fel.",
-  "optical.start.underWay":
-    "Dina val är sparade. När skivan har lästs kodas och importeras titlarna av sig själva.",
   "optical.start.series": "Läs skiva och importera titlar ({{count}})",
-  "optical.start.chosenTitles":
-    "Läs bara dessa titlar och importera ({{count}})",
   "optical.start.film": "Läs skiva och importera film",
-  "optical.start.readOnly": "Läs skivan nu, välj titlar senare",
+  "optical.start.planTitles": "Läser bara de valda titlarna ({{count}})",
+  "optical.start.planDisc": "Läser hela skivan",
+  "optical.start.planSize": "cirka {{size}}",
+  "optical.start.planRemux": "behålls som remux",
+  "optical.start.planRemuxSize": "behålls som remux på cirka {{size}}",
+  "optical.start.planTranscode": "omkodas",
   "optical.start.cannot": "Den här importen kan inte starta än. {{reason}}",
   "optical.start.profileNotEncodable":
     "Transkodningsprofilen ”{{profile}}” kodar till {{format}}, och det kan ingen ansluten arbetare. Anslut en som kan, eller välj en annan kvalitetsprofil.",
@@ -18597,71 +18616,27 @@ const sv: LocaleDictionary = {
     "Om läsaren inte rapporterar något problem används läsningen. Godkänt av {{name}}, {{time}}.",
   "optical.answers.existingReplaced": "Befintliga filer ersätts.",
   "optical.answers.existingKept": "Befintliga filer behålls.",
+  "optical.answers.nothingAsked": "Den här importen behövde inga svar.",
   "optical.answers.save": "Spara svar",
   "optical.mapping.change": "Ändra",
+  "optical.mapping.details": "Detaljer om {{title}}",
+  "optical.mapping.remove": "Ta bort {{title}}",
+  "optical.mapping.removed": "Borttagna",
+  "optical.mapping.restore": "Lägg tillbaka {{title}}",
   "optical.mapping.notImported": "Importeras inte",
-  "optical.assign.episode": "Avsnitt att länka",
-  "optical.assign.choose": "Välj ett avsnitt",
-  "optical.assign.allLinked": "Alla avsnitt är länkade",
-  "optical.assign.instructions":
-    "Välj ett avsnitt och klicka dig sedan genom menyn till knappen som spelar det. Varje klick länkar det och går vidare till nästa olänkade avsnitt.",
-  "optical.assign.onTitle": "· på {{title}}",
-  "optical.assign.unlink": "Ta bort länk",
-  "optical.assign.undo": "Ångra",
-  "optical.assign.linked": "{{episode}} är länkat till {{title}}.",
-  "optical.assign.added":
-    "{{title}} innehåller nu {{others}} och {{episode}} tillsammans, som en fil.",
-  "optical.assign.moved": "{{episode}} flyttades från {{from}} till {{title}}.",
-  "optical.assign.already": "{{title}} innehåller redan {{episode}}.",
-  "optical.assign.otherSeason":
-    "{{title}} innehåller avsnitt från en annan säsong, och en titel är en fil i en säsongsmapp. Inget länkades.",
   "optical.assign.playAll":
     "Den här knappen spelar alla avsnitt i tur och ordning och kan därför inte länkas till ett enskilt avsnitt. Klicka på avsnittets egen knapp.",
-  "optical.assign.listing": "Listar {{title}} innan det länkas…",
+  "optical.assign.listing": "Lägger till {{title}} i listan…",
   "optical.assign.notImportable":
     "{{title}} kan inte importeras, så inget länkades.",
-  "optical.assign.unlinked": "{{episode}} är inte längre länkat.",
-  "optical.assign.undone": "Ångrat: {{episode}} är tillbaka där det var.",
   "optical.assign.buttonHolds": "{{action}}; innehåller {{episodes}}",
-  "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests": "{{action}}; förslag: {{episode}}",
-  "optical.suggestions.suggested": "Förslag: {{episode}}",
-  "optical.suggestions.accept": "Godkänn",
-  "optical.suggestions.acceptLabel":
-    "Koppla {{episode}} till {{title}} enligt förslaget",
-  "optical.suggestions.loading":
-    "Frågar TheDiscDB vilka avsnitt skivan innehåller…",
-  "optical.suggestions.noRecord":
-    "TheDiscDB har inga avsnitt för den här skivan.",
   "optical.suggestions.otherTitle":
     "TheDiscDB känner till skivan, men inte som den här serien, så inget föreslås.",
-  "optical.suggestions.noComparableId":
-    "Förslag från TheDiscDB är inte tillgängliga: den här serien har inget TMDB- eller IMDb-id i Scryer.",
-  "optical.suggestions.unavailable":
-    "TheDiscDB gick inte att nå. Frågan ställs igen nästa gång den här importen öppnas.",
-  "optical.suggestions.available":
-    "TheDiscDB föreslår avsnitt för skivans titlar. Inget kopplas förrän du godkänner ett förslag.",
-  "optical.suggestions.noMatch":
-    "TheDiscDB känner till skivan, men inget av dess avsnitt matchar seriens avsnitt.",
+  "optical.suggestions.filled": "Ifyllt av Scryer",
   "optical.suggestions.sourceTheDiscDb": "från TheDiscDB",
   "optical.suggestions.sourceMenuText": "från skivans meny",
   "optical.suggestions.sourceMenuPageLink": "från en sida i skivans meny",
   "optical.suggestions.sourceBoth": "från TheDiscDB och skivans meny",
-  "optical.suggestions.menuAvailable":
-    "Texten på knapparna i skivans meny föreslår avsnitt för dess titlar. Inget kopplas förrän du godkänner ett förslag.",
-  "optical.suggestions.menuNoMatch":
-    "Texten på knapparna i skivans meny matchar inte tydligt seriens avsnittstitlar.",
-  "optical.suggestions.menuNoTitles":
-    "Skivans meny har lästs, men det är inte känt vilka titlar dess knappar spelar, så texten föreslår ingenting.",
-  "optical.suggestions.menuUnavailable":
-    "Workern som ritade skivans meny kan inte läsa texten på knapparna.",
-  "optical.suggestions.menuFailed":
-    "Texten på knapparna i skivans meny kunde inte läsas.",
-  "optical.suggestions.useAll": "Använd förslag",
-  "optical.suggestions.used":
-    "De föreslagna avsnitten är kopplade till titlarna som saknade avsnitt.",
-  "optical.suggestions.undone":
-    "Ångrat: de föreslagna kopplingarna är borttagna.",
   "networkShares.title": "Nätverksresurser",
   "networkShares.help":
     "Scryer ansluter själv till en delad resurs på en NAS eller en annan dator.",

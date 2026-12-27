@@ -5425,7 +5425,6 @@ const el: LocaleDictionary = {
   "dashboard.discReadingEmpty": "Κανένας δίσκος δεν διαβάζεται ούτε εισάγεται.",
   "dashboard.discReadingMore":
     "Περισσότερες εισαγωγές εμφανίζονται στους Οπτικούς δίσκους.",
-  "dashboard.discReadingWaiting": "Περιμένει επιθεώρηση",
   "dashboard.discReadingStart": "Έναρξη εισαγωγής",
   "dashboard.discReadingInsert": "Βάλτε ξανά τον δίσκο",
   "dashboard.lifecycleUpcoming": "Επερχόμενες ενέργειες κύκλου ζωής",
@@ -8385,6 +8384,7 @@ const el: LocaleDictionary = {
     "Η προειδοποίηση απορρίφθηκε. Η εγγραφή στο πρόγραμμα λήψης, το seeding και τα αρχεία έμειναν αμετάβλητα. Θα τη βρείτε στις Απορριφθείσες προειδοποιήσεις για να συνεχίσετε την παρακολούθηση.",
   "queue.importTrackingResumed":
     "Η παρακολούθηση εισαγωγής συνεχίστηκε. Οι κανονικοί έλεγχοι εισαγωγής εξακολουθούν να ισχύουν.",
+  "queue.importCancelRequested": "Ζητήθηκε ακύρωση της εισαγωγής.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_STATE_NOT_ELIGIBLE":
     "Μόνο μια αποκλεισμένη εισαγωγή μπορεί να απορριφθεί, και μόνο μια απορριφθείσα εισαγωγή μπορεί να συνεχιστεί. Ανανεώστε την ουρά και δοκιμάστε ξανά.",
   "error.reason.INTEGRATION_DOWNLOAD_NOT_GRABBED":
@@ -14945,6 +14945,7 @@ const el: LocaleDictionary = {
   "episodeAssign.loadFailed": "Η φόρτωση των επεισοδίων απέτυχε.",
   "episodeAssign.unchanged":
     "Το αρχείο έχει ήδη ανατεθεί σε αυτό το επεισόδιο.",
+  "episodeAssign.suggested": "Προτεινόμενο",
   "episodeAssign.apply": "Ανάθεση & μετονομασία",
   "episodeAssign.originalReleaseName": "Αρχικό όνομα κυκλοφορίας",
   "episodeAssign.applying": "Ανάθεση…",
@@ -16688,7 +16689,7 @@ const el: LocaleDictionary = {
   "transcoding.settings.windowEndFor": "Τέλος του παραθύρου {{number}}",
   "transcoding.detailsFor": "Λεπτομέρειες για {{name}}",
   "transcoding.profile.audio": "Ήχος",
-  "transcoding.profile.audioCopied": "Ο ήχος αντιγράφεται χωρίς αλλαγές.",
+  "transcoding.profile.audioCopied": "Τα κομμάτια ήχου αντιγράφονται ακριβώς.",
   "transcoding.profile.deleteHelp":
     "Το προφίλ διακωδικοποίησης διαγράφεται. Δεν μπορεί να αναιρεθεί.",
   "transcoding.profile.deleteTitle": "Διαγραφή {{name}};",
@@ -16699,7 +16700,7 @@ const el: LocaleDictionary = {
   "transcoding.profile.new": "Νέο προφίλ",
   "transcoding.profile.saved": "Το προφίλ διακωδικοποίησης αποθηκεύτηκε.",
   "transcoding.profile.video": "Βίντεο",
-  "transcoding.profile.videoCopied": "Το βίντεο αντιγράφεται χωρίς αλλαγές.",
+  "transcoding.profile.videoCopied": "Το βίντεο αντιγράφεται ακριβώς.",
   "transcoding.profile.title": "Προφίλ διακωδικοποίησης",
   "transcoding.profile.editTitle": "Επεξεργασία προφίλ διακωδικοποίησης",
   "transcoding.profile.usedBy": "Χρησιμοποιείται από",
@@ -16811,7 +16812,9 @@ const el: LocaleDictionary = {
   "transcoding.qualityProfile.help":
     "Μετατροπή των αρχείων που φέρνει αυτό το προφίλ ποιότητας με ένα προφίλ διακωδικοποίησης.",
   "transcoding.qualityProfile.noProfiles":
-    "Δεν υπάρχουν ακόμα προφίλ διακωδικοποίησης. Δημιουργήστε ένα στην Αυτοματοποίηση, Διακωδικοποίηση.",
+    "Δεν υπάρχουν ακόμα προφίλ διακωδικοποίησης.",
+  "transcoding.qualityProfile.createProfile":
+    "Δημιουργία προφίλ διακωδικοποίησης",
   "transcoding.qualityProfile.noTranscode": "Χωρίς διακωδικοποίηση",
   "transcoding.qualityProfile.original": "Πρωτότυπο αρχείο",
   "transcoding.original.placeholder": "Επιλέξτε διατήρηση ή διαγραφή",
@@ -18383,8 +18386,7 @@ const el: LocaleDictionary = {
   "optical.refusal.previewTicketExpired":
     "Η πρόσβαση σε αυτό το απόσπασμα έληξε. Ανοίξτε το ξανά.",
   "optical.drive.import": "Εισαγωγή",
-  "optical.drive.viewImport": "Προβολή εισαγωγής",
-  "optical.drive.viewTitleImport": "Προβολή εισαγωγής αυτού του τίτλου",
+  "optical.drive.continueImport": "Συνέχεια εισαγωγής",
   "optical.drive.eject": "Εξαγωγή δίσκου",
   "optical.ejected": "Η θήκη της μονάδας άνοιξε.",
   "optical.importCancelled": "Η εισαγωγή δίσκου ακυρώθηκε.",
@@ -18409,6 +18411,8 @@ const el: LocaleDictionary = {
     "Το μενού εμφανίζεται μετά την αντιγραφή. Μπορεί να έρθει πριν από αυτήν όταν το MakeMKV του worker είναι εγγεγραμμένο.",
   "optical.menu.aheadLibraryMissing":
     "Το μενού εμφανίζεται μετά την αντιγραφή: η βιβλιοθήκη του MakeMKV δεν είναι εγκατεστημένη στον worker.",
+  "optical.menu.aheadLibraryNotLoaded":
+    "Το μενού εμφανίζεται μετά την αντιγραφή: η βιβλιοθήκη του MakeMKV υπάρχει στον worker, αλλά το σύστημά του δεν τη φόρτωσε.",
   "optical.menu.aheadNoRoom":
     "Το μενού εμφανίζεται μετά την αντιγραφή: ο worker δεν έχει αρκετό ελεύθερο χώρο για τα αρχεία του μενού.",
   "optical.menu.aheadCopyProtected":
@@ -18437,8 +18441,7 @@ const el: LocaleDictionary = {
   "optical.menu.buttonLabel": "Κουμπί {{number}}: {{action}}",
   "optical.menu.opensPage": "Ανοίγει τη σελίδα μενού {{number}}",
   "optical.menu.heading": "Μενού δίσκου",
-  "optical.menu.hint":
-    "Επιλέξτε ένα κουμπί για να επιλέξετε τον τίτλο που αναπαράγει. Τα κουμπιά που δεν επιλέγουν τίποτα εμφανίζονται, αλλά δεν κάνουν τίποτα.",
+  "optical.menu.enlarge": "Μεγαλύτερο",
   "optical.menu.selectsTitle": "Επιλέγει {{title}}",
   "optical.menu.selectsTitleChapter":
     "Επιλέγει {{title}} από το κεφάλαιο {{chapter}}",
@@ -18470,11 +18473,66 @@ const el: LocaleDictionary = {
     "Δεν είναι γνωστό τι αναπαράγει: οι εντολές του είναι πολύ μεγάλες για να ακολουθηθούν",
   "optical.menu.dependsOn.unknown":
     "Το τι αναπαράγει κρίνεται μόνο κατά την αναπαραγωγή του δίσκου",
+  "activity.opticalWaiting": "Δίσκοι που περιμένουν εισαγωγή: {{count}}",
+  "optical.discKind.audioCd": "CD ήχου",
+  "optical.drive.notVideo": "Δεν είναι δίσκος βίντεο",
+  "optical.drive.imported": "Έγινε εισαγωγή",
+  "optical.status.starting": "Λήψη λίστας τίτλων",
+  "optical.start.planTranscodeWith": "διακωδικοποιείται με {{profile}}",
+  "optical.refusal.startFailed":
+    "Δεν ήταν δυνατή η έναρξη της εισαγωγής. Ξεκινήστε την ξανά.",
+  "optical.refusal.titleNotDecrypted":
+    "Μέρος αυτού του τίτλου έμεινε κρυπτογραφημένο. Διαβάστε τον ξανά.",
+  "optical.refusal.titleSyncLost":
+    "Το MakeMKV επέστρεψε για αυτόν τον τίτλο δεδομένα που δεν είναι βίντεο. Διαβάστε τον ξανά.",
+  "optical.refusal.titleLibraryEnded":
+    "Το MakeMKV σταμάτησε ενώ διάβαζε αυτόν τον τίτλο. Διαβάστε τον ξανά.",
+  "optical.refusal.titleLibraryMissing":
+    "Η βιβλιοθήκη του MakeMKV δεν είναι εγκατεστημένη στον worker.",
+  "optical.refusal.titleLibraryNotLoaded":
+    "Η βιβλιοθήκη του MakeMKV υπάρχει στον worker, αλλά το σύστημά του δεν τη φόρτωσε.",
+  "optical.refusal.titleDiscNotOpened":
+    "Το MakeMKV δεν μπόρεσε να ανοίξει τον δίσκο.",
+  "optical.refusal.titleNoRegistration":
+    "Το MakeMKV στον worker δεν είναι εγγεγραμμένο.",
+  "optical.refusal.titleNotOnDisc":
+    "Ο δίσκος δεν περιέχει ολόκληρο το βίντεο αυτού του τίτλου.",
+  "optical.refusal.titleReadStopped": "Η ανάγνωση αυτού του τίτλου διακόπηκε.",
+  "optical.refusal.titleReadTimedOut":
+    "Η ανάγνωση αυτού του τίτλου διήρκεσε πάρα πολύ.",
+  "optical.refusal.titleNoRoom":
+    "Ο worker δεν έχει αρκετό ελεύθερο χώρο για αυτόν τον τίτλο.",
+  "optical.refusal.titleNotWritten":
+    "Ο worker δεν μπόρεσε να αποθηκεύσει αυτόν τον τίτλο.",
+  "optical.refusal.titleHelperFailed":
+    "Η ανάγνωση αυτού του τίτλου απέτυχε στον worker.",
+  "optical.cause.rangesNotRead":
+    "Δεν διαβάστηκε όλο το βίντεο των επιλεγμένων τίτλων.",
+  "optical.preview.none": "Δεν υπάρχουν ακόμη προεπισκοπήσεις.",
+  "optical.earlyPreview.scrambled":
+    "Οι προεπισκοπήσεις αυτού του δίσκου έρχονται ενώ διαβάζεται.",
+  "optical.earlyPreview.stopped": "Η δημιουργία των προεπισκοπήσεων διακόπηκε.",
+  "optical.earlyPreview.notSupported":
+    "Αυτός ο worker δεν μπορεί να δημιουργήσει προεπισκοπήσεις πριν από την ανάγνωση.",
+  "optical.earlyPreview.noTitles":
+    "Ο δίσκος δεν έχει τίτλους για προεπισκόπηση.",
+  "optical.earlyPreview.titleLimit":
+    "Ο δίσκος έχει πάρα πολλούς τίτλους για προεπισκόπηση όλων.",
+  "optical.earlyPreview.noPicture":
+    "Δεν ήταν δυνατή η λήψη εικόνας από αυτόν τον τίτλο.",
+  "optical.earlyPreview.clipUnreadable":
+    "Το βίντεο αυτού του τίτλου δεν μπόρεσε να διαβαστεί για προεπισκόπηση.",
+  "optical.earlyPreview.decryptFailed":
+    "Το βίντεο του δίσκου δεν μπόρεσε να αποκρυπτογραφηθεί για προεπισκοπήσεις.",
+  "optical.earlyPreview.noRoom":
+    "Ο worker δεν έχει αρκετό ελεύθερο χώρο για προεπισκοπήσεις.",
+  "optical.earlyPreview.timedOut":
+    "Η δημιουργία των προεπισκοπήσεων διήρκεσε πάρα πολύ.",
+  "optical.earlyPreview.uploadFailed":
+    "Οι προεπισκοπήσεις δεν έφτασαν στο Scryer.",
   "optical.preview.showFrames": "Εμφάνιση καρέ κεφαλαίων",
   "optical.preview.show": "Προεπισκόπηση",
   "optical.preview.hide": "Απόκρυψη προεπισκόπησης",
-  "optical.preview.notReadYet":
-    "Οι προεπισκοπήσεις είναι διαθέσιμες μόλις διαβαστεί ο δίσκος.",
   "optical.preview.titleNotCopiedYet":
     "Η προεπισκόπηση είναι διαθέσιμη μόλις αντιγραφεί αυτός ο τίτλος από τον δίσκο.",
   "optical.preview.readFailed":
@@ -18522,17 +18580,10 @@ const el: LocaleDictionary = {
     "Συνέχεια της προηγούμενης ανάγνωσης: {{received}} από {{total}} έχουν ήδη ληφθεί",
   "optical.action.view": "Προβολή",
   "optical.action.review": "Έλεγχος",
-  "optical.action.tryMakemkv": "Δοκιμή MakeMKV",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "Το MakeMKV επικοινωνεί μέσω δικτύου με τον κατασκευαστή του όταν εκτελείται, και το Scryer δεν μπορεί να το απενεργοποιήσει.",
-  "optical.copy.heading": "Τι να αντιγραφεί από έναν δίσκο",
-  "optical.copy.settingHelp":
-    "Ισχύει εκτός αν μια εισαγωγή επιλέξει κάτι άλλο. Ένας δίσκος που δεν διαβάζεται ανά τίτλο αντιγράφεται ολόκληρος.",
-  "optical.copy.wholeDisc": "Ολόκληρος ο δίσκος",
-  "optical.copy.wholeDiscHelp":
-    "Αντιγράφει όλο το περιεχόμενο του δίσκου. Μπορείτε να επιλέξετε τίτλους όσο διαβάζεται, αλλά και αργότερα χωρίς τον δίσκο.",
   "optical.place.worker":
     "Ο δίσκος μένει στον εργάτη που τον διαβάζει. Αυτός φτιάχνει τους τίτλους και στέλνει μόνο αυτούς στο Scryer.",
   "optical.place.profileEncodes":
@@ -18547,22 +18598,6 @@ const el: LocaleDictionary = {
     "Ολόκληρος ο δίσκος στέλνεται στο Scryer, επειδή ο εργάτης δεν μπορεί να αντιγράψει τους τίτλους του.",
   "optical.place.alreadyStarted":
     "Ολόκληρος ο δίσκος στέλνεται στο Scryer, επειδή μια προηγούμενη ανάγνωση έστειλε ήδη ένα μέρος του.",
-  "optical.copy.selectedTitles": "Μόνο οι τίτλοι που επιλέγω (MakeMKV)",
-  "optical.copy.selectedTitlesHelp":
-    "Επιλέγετε τους τίτλους πριν από την ανάγνωση. Το μενού δίσκου, οι εικόνες και τα αποσπάσματα χρειάζονται ολόκληρο τον δίσκο, και η προσθήκη τίτλου αργότερα χρειάζεται ξανά τον δίσκο.",
-  "optical.copy.chosenBanner":
-    "Διαβάζονται μόνο οι τίτλοι που επιλέξατε. Η προσθήκη άλλου τίτλου αργότερα χρειάζεται ξανά τον δίσκο.",
-  "optical.copy.scan": "Εμφάνιση τίτλων",
-  "optical.copy.scanIntro":
-    "Το MakeMKV εμφανίζει πρώτα τους τίτλους που μπορεί να διαβάσει από αυτόν τον δίσκο. Αυτό ανοίγει τον δίσκο και διαρκεί περίπου ένα λεπτό.",
-  "optical.copy.scanning": "Το MakeMKV καταγράφει τους τίτλους του δίσκου…",
-  "optical.copy.scanFailed":
-    "Δεν ήταν δυνατή η εμφάνιση των τίτλων: {{reason}}",
-  "optical.copy.notOffered": "Τίτλοι που δεν μπορούν να διαβαστούν ξεχωριστά",
-  "optical.copy.notOfferedHelp":
-    "Αντιγράψτε ολόκληρο τον δίσκο για να τους εισαγάγετε, όπως επεισόδια που το MakeMKV προσφέρει μόνο ως έναν μεγάλο τίτλο.",
-  "optical.copy.noneOffered":
-    "Κανένας τίτλος αυτού του δίσκου δεν μπορεί να διαβαστεί ξεχωριστά. Επιλέξτε ολόκληρο τον δίσκο για να τους εισαγάγετε.",
   "optical.withheld.title": "Τίτλοι που το Scryer δεν μπορεί να εισαγάγει",
   "optical.withheld.help":
     "Αυτοί οι τίτλοι έχουν αρκετή διάρκεια για επεισόδιο, οπότε ένα επεισόδιο αυτού του δίσκου μπορεί να είναι ανάμεσά τους.",
@@ -18575,10 +18610,9 @@ const el: LocaleDictionary = {
   "optical.import.noTitle": "Δεν έχει επιλεγεί τίτλος",
   "optical.import.copyKeptUntil": "Το αντίγραφο διατηρείται έως {{date}}",
   "optical.film.target": "Εισαγωγή σε",
+  "optical.film.targetHidden":
+    "Ο τίτλος που επιλέχθηκε για αυτόν τον δίσκο δεν είναι ορατός σε εσάς.",
   "optical.film.qualityProfile": "Προφίλ ποιότητας: {{profile}}",
-  "optical.film.readBanner":
-    "Μπορείτε να επιλέξετε τον τίτλο ενώ ο δίσκος διαβάζεται ακόμη. Η εισαγωγή ξεκινά όταν ολοκληρωθεί η ανάγνωση και επιβεβαιωθεί η επιλογή σας.",
-  "optical.film.readDone": "Ο δίσκος διαβάστηκε.",
   "optical.film.chooseTitle":
     "Επιλέξτε ποιος τίτλος αυτού του δίσκου είναι η ταινία. Εισάγεται μόνο αυτός ο τίτλος.",
   "optical.mapping.discTitle": "Τίτλος δίσκου",
@@ -18599,7 +18633,6 @@ const el: LocaleDictionary = {
   "optical.split.lastChapter": "Τελευταίο κεφάλαιο που χρησιμοποιείται",
   "optical.split.useWhole": "Χρήση ολόκληρου του τίτλου",
   "optical.split.followMenu": "Διαχωρισμός όπως στο μενού του δίσκου",
-  "optical.split.listing": "Ενημέρωση των τίτλων…",
   "optical.split.unused": "Κεφάλαια που δεν χρησιμοποιούνται: {{chapters}}",
   "optical.split.parentNotOffered":
     "Διαχωρίστηκε ανά κεφάλαια. Αντιστοιχίστε τα επεισόδια στα παρακάτω μέρη.",
@@ -18621,7 +18654,7 @@ const el: LocaleDictionary = {
   "optical.mapping.playsParts":
     "Αναπαράγει τα {{count}} στοιχεία του διαδοχικά",
   "optical.mapping.playAllNotOffered":
-    "Αναπαραγωγή όλων: παίζει άλλους τίτλους του δίσκου τον έναν μετά τον άλλον και δεν εισάγεται. Αντιστοιχίστε τα επεισόδια σε αυτούς τους τίτλους.",
+    "Αναπαραγωγή όλων: παίζει άλλους τίτλους του δίσκου τον έναν μετά τον άλλον και δεν εισάγεται.",
   "optical.mapping.possiblePlayAll":
     "Αναπαράγει δύο από τους τίτλους της λίστας τον έναν μετά τον άλλο. Συνδέστε είτε αυτόν τον τίτλο είτε εκείνους τους δύο.",
   "optical.mapping.menuButton": "Κουμπί μενού για {{title}}",
@@ -18699,8 +18732,8 @@ const el: LocaleDictionary = {
     "Κανένας τίτλος δεν τελείωσε χωρίς το αρχείο του, οπότε δεν υπάρχει κάτι για νέα προσπάθεια.",
   "optical.refusal.readNotAcceptable":
     "Κανένας επιλεγμένος τίτλος δεν περιμένει αρχείο που η ανάγνωση δεν μπόρεσε να διαβάσει ολόκληρο, οπότε δεν υπάρχει ανάγνωση προς αποδοχή.",
-  "optical.refusal.noTranscodePolicy":
-    "Το προφίλ ποιότητας του τίτλου δεν έχει πολιτική διακωδικοποίησης, οπότε κανένας τίτλος του δίσκου δεν μπορεί να αντιγραφεί.",
+  "optical.refusal.profileNotFound":
+    "Το προφίλ ποιότητας ή το προφίλ διακωδικοποίησης που χρησιμοποιεί δεν υπάρχει πια. Επιλέξτε άλλο προφίλ ποιότητας.",
   "optical.workers.title": "Ανάγνωση δίσκων",
   "optical.workers.help":
     "Αν το Scryer διαβάζει δίσκους σε κάθε worker και ποιους αναγνώστες έχει κάθε worker.",
@@ -18735,17 +18768,17 @@ const el: LocaleDictionary = {
   "optical.refusal.readerDriveUnresolved":
     "Το MakeMKV δεν μπόρεσε να αναγνωρίσει ποια μονάδα περιέχει αυτόν τον δίσκο, οπότε δεν διαβάστηκε τίποτα. Διαβάστε τον ξανά ή επιλέξτε άλλον αναγνώστη παρακάτω.",
   "optical.refusal.titleNotMapped":
-    "Το MakeMKV δεν προσφέρει αυτόν τον τίτλο ξεχωριστά. Αντιγράψτε ολόκληρο τον δίσκο για να τον εισαγάγετε.",
+    "Το MakeMKV δεν προσφέρει αυτόν τον τίτλο ξεχωριστά.",
   "optical.refusal.titleTooLarge":
     "Αυτός ο τίτλος βγήκε μεγαλύτερος από τον χώρο που είχε δεσμευτεί για αυτόν, οπότε δεν στάλθηκε. Διαβάστε τον ξανά.",
   "optical.refusal.titlesModeUnavailable":
-    "Το MakeMKV του εργάτη δεν μπορεί να διαβάσει μεμονωμένους τίτλους. Αντιγράψτε ολόκληρο τον δίσκο.",
+    "Το MakeMKV του εργάτη δεν μπορεί να διαβάσει μεμονωμένους τίτλους. Το Scryer διαβάζει αντ' αυτού ολόκληρο τον δίσκο.",
   "optical.refusal.titleScanRequired":
     "Εμφανίστε πρώτα τους τίτλους του δίσκου με το MakeMKV.",
   "optical.refusal.titleScanTimedOut":
-    "Το MakeMKV άργησε πολύ να εμφανίσει τους τίτλους του δίσκου. Δοκιμάστε ξανά ή αντιγράψτε ολόκληρο τον δίσκο.",
+    "Το MakeMKV άργησε πολύ να εμφανίσει τους τίτλους του δίσκου. Το Scryer διαβάζει αντ' αυτού ολόκληρο τον δίσκο.",
   "optical.refusal.titleNotOffered":
-    "Ένας επιλεγμένος τίτλος δεν μπορεί να διαβαστεί ξεχωριστά. Επιλέξτε άλλους ή αντιγράψτε ολόκληρο τον δίσκο.",
+    "Ένας επιλεγμένος τίτλος δεν μπορεί να διαβαστεί ξεχωριστά. Επιλέξτε άλλους.",
   "optical.refusal.titleNotListed": "Το MakeMKV δεν εμφανίζει αυτόν τον τίτλο.",
   "optical.refusal.titleClipNotOffered":
     "Το MakeMKV το προσφέρει μόνο ως μέρος μεγαλύτερου τίτλου.",
@@ -18772,7 +18805,7 @@ const el: LocaleDictionary = {
   "optical.refusal.titleHashMismatch":
     "Αυτός ο τίτλος δεν έφτασε όπως τον διάβασε ο εργάτης. Διαβάστε τον ξανά.",
   "optical.refusal.titleReadFailed":
-    "Το MakeMKV δεν μπόρεσε να δημιουργήσει αρχείο από αυτόν τον τίτλο. Διαβάστε τον ξανά ή αντιγράψτε ολόκληρο τον δίσκο.",
+    "Το MakeMKV δεν μπόρεσε να δημιουργήσει αρχείο από αυτόν τον τίτλο. Διαβάστε τον ξανά.",
   "optical.refusal.titleNotRead":
     "Αυτός ο τίτλος δεν διαβάστηκε. Βάλτε ξανά τον δίσκο και διαβάστε τον πάλι.",
   "optical.refusal.workerCopyGone":
@@ -18905,15 +18938,9 @@ const el: LocaleDictionary = {
   "optical.disc.ejected": "Ο δίσκος εξήχθη και μπορεί να αφαιρεθεί.",
   "optical.disc.ejectFailed":
     "Ο δίσκος δεν εξήχθη: {{reason}} Μπορεί να αφαιρεθεί χειροκίνητα.",
-  "optical.mapping.intro":
-    "Δώστε σε κάθε τίτλο του δίσκου που θέλετε να εισαγάγετε τα επεισόδιά του. Τίτλοι χωρίς επεισόδιο δεν εισάγονται.",
-  "optical.mapping.season": "Σεζόν",
-  "optical.mapping.allSeasons": "Όλες οι σεζόν",
   "optical.import.cancelDescription":
-    "Η ανάγνωση σταματά και το αντίγραφο που διαβάστηκε από τον δίσκο μέχρι τώρα αφαιρείται. Οι τίτλοι που έχουν ήδη τοποθετηθεί στη βιβλιοθήκη σας μένουν εκεί που είναι.",
+    "Η εισαγωγή και ό,τι διαβάστηκε από τον δίσκο για αυτήν απορρίπτονται. Οι τίτλοι που βρίσκονται ήδη στη βιβλιοθήκη μένουν εκεί που είναι.",
   "optical.import.keepImport": "Διατήρηση εισαγωγής",
-  "optical.mapping.confirmed":
-    "Αυτά τα επεισόδια έχουν επιβεβαιωθεί για τους τίτλους του δίσκου.",
   "optical.refusal.readUnvouched":
     "Ο αναγνώστης τελείωσε χωρίς να αναφέρει πρόβλημα, αλλά δεν μπορεί να επιβεβαιώσει ότι διάβασε ολόκληρο αυτόν τον τίτλο.",
   "optical.refusal.existingFilesUnanswered":
@@ -18947,17 +18974,15 @@ const el: LocaleDictionary = {
     "Ελαττωματικά: {{size}}, πρώτα στο {{file}}, στον τομέα {{sector}}.",
   "optical.import.unvouchedHeld":
     "Ο αναγνώστης δεν ανέφερε πρόβλημα, αλλά δεν μπορεί να επιβεβαιώσει ότι διάβασε ολόκληρο αυτόν τον τίτλο: {{files}}. Χρησιμοποιήστε αυτή την ανάγνωση ως έχει ή διαβάστε ξανά τον δίσκο.",
-  "optical.film.inspectingNoTitle":
-    "Επιλέξτε τον τίτλο της βιβλιοθήκης στον οποίο ανήκει αυτός ο δίσκος. Μετά επιλέξτε τι θα εισαχθεί από τον δίσκο.",
-  "optical.start.intro":
-    "Επιλέξτε τι θα εισαχθεί, απαντήστε στις παρακάτω ερωτήσεις και ξεκινήστε. Μετά το Scryer θα σας ρωτήσει μόνο αν κάτι πάει στραβά.",
-  "optical.start.underWay":
-    "Οι επιλογές σας αποθηκεύτηκαν. Μόλις διαβαστεί ο δίσκος, οι τίτλοι του κωδικοποιούνται και εισάγονται αυτόματα.",
   "optical.start.series": "Ανάγνωση δίσκου και εισαγωγή τίτλων ({{count}})",
-  "optical.start.chosenTitles":
-    "Ανάγνωση μόνο αυτών των τίτλων και εισαγωγή ({{count}})",
   "optical.start.film": "Ανάγνωση δίσκου και εισαγωγή ταινίας",
-  "optical.start.readOnly": "Ανάγνωση δίσκου τώρα, επιλογή τίτλων αργότερα",
+  "optical.start.planTitles":
+    "Διαβάζει μόνο τους επιλεγμένους τίτλους ({{count}})",
+  "optical.start.planDisc": "Διαβάζει ολόκληρο τον δίσκο",
+  "optical.start.planSize": "περίπου {{size}}",
+  "optical.start.planRemux": "διατηρείται ως remux",
+  "optical.start.planRemuxSize": "διατηρείται ως remux περίπου {{size}}",
+  "optical.start.planTranscode": "διακωδικοποιείται",
   "optical.start.cannot":
     "Αυτή η εισαγωγή δεν μπορεί να ξεκινήσει ακόμη. {{reason}}",
   "optical.start.profileNotEncodable":
@@ -18992,74 +19017,27 @@ const el: LocaleDictionary = {
     "Αν ο αναγνώστης δεν αναφέρει πρόβλημα, η ανάγνωσή του χρησιμοποιείται. Αποδοχή από {{name}}, {{time}}.",
   "optical.answers.existingReplaced": "Τα υπάρχοντα αρχεία αντικαθίστανται.",
   "optical.answers.existingKept": "Τα υπάρχοντα αρχεία διατηρούνται.",
+  "optical.answers.nothingAsked": "Αυτή η εισαγωγή δεν χρειάστηκε απαντήσεις.",
   "optical.answers.save": "Αποθήκευση απαντήσεων",
   "optical.mapping.change": "Αλλαγή",
+  "optical.mapping.details": "Λεπτομέρειες: {{title}}",
+  "optical.mapping.remove": "Αφαίρεση του {{title}}",
+  "optical.mapping.removed": "Αφαιρέθηκαν",
+  "optical.mapping.restore": "Επαναφορά του {{title}}",
   "optical.mapping.notImported": "Δεν εισάγεται",
-  "optical.assign.episode": "Επεισόδιο προς σύνδεση",
-  "optical.assign.choose": "Επιλέξτε επεισόδιο",
-  "optical.assign.allLinked": "Όλα τα επεισόδια έχουν συνδεθεί",
-  "optical.assign.instructions":
-    "Επιλέξτε ένα επεισόδιο και περιηγηθείτε στο μενού μέχρι το κουμπί που το αναπαράγει. Κάθε κλικ το συνδέει και περνά στο επόμενο ασύνδετο επεισόδιο.",
-  "optical.assign.onTitle": "· στο {{title}}",
-  "optical.assign.unlink": "Αποσύνδεση",
-  "optical.assign.undo": "Αναίρεση",
-  "optical.assign.linked": "Το {{episode}} συνδέθηκε με το {{title}}.",
-  "optical.assign.added":
-    "Το {{title}} περιέχει πλέον τα {{others}} και {{episode}} μαζί, ως ένα αρχείο.",
-  "optical.assign.moved":
-    "Το {{episode}} μετακινήθηκε από το {{from}} στο {{title}}.",
-  "optical.assign.already": "Το {{title}} περιέχει ήδη το {{episode}}.",
-  "optical.assign.otherSeason":
-    "Το {{title}} περιέχει επεισόδια άλλης σεζόν, και ένας τίτλος είναι ένα αρχείο σε έναν φάκελο σεζόν. Δεν συνδέθηκε τίποτα.",
   "optical.assign.playAll":
     "Αυτό το κουμπί αναπαράγει όλα τα επεισόδια διαδοχικά, οπότε δεν μπορεί να συνδεθεί με ένα επεισόδιο. Κάντε κλικ στο κουμπί του ίδιου του επεισοδίου.",
-  "optical.assign.listing":
-    "Προσθήκη του {{title}} στη λίστα πριν από τη σύνδεση…",
+  "optical.assign.listing": "Προσθήκη του {{title}} στη λίστα…",
   "optical.assign.notImportable":
     "Το {{title}} δεν μπορεί να εισαχθεί, οπότε δεν συνδέθηκε τίποτα.",
-  "optical.assign.unlinked": "Το {{episode}} δεν είναι πλέον συνδεδεμένο.",
-  "optical.assign.undone":
-    "Αναιρέθηκε: το {{episode}} είναι ξανά εκεί που ήταν.",
   "optical.assign.buttonHolds": "{{action}}· περιέχει {{episodes}}",
-  "optical.suggestions.badge": "{{tag}};",
-  "optical.suggestions.buttonSuggests": "{{action}}· πρόταση: {{episode}}",
-  "optical.suggestions.suggested": "Πρόταση: {{episode}}",
-  "optical.suggestions.accept": "Αποδοχή",
-  "optical.suggestions.acceptLabel":
-    "Σύνδεση του {{episode}} με το {{title}}, όπως προτείνεται",
-  "optical.suggestions.loading":
-    "Ερώτηση στο TheDiscDB για τα επεισόδια του δίσκου…",
-  "optical.suggestions.noRecord":
-    "Το TheDiscDB δεν έχει επεισόδια για αυτόν τον δίσκο.",
   "optical.suggestions.otherTitle":
     "Το TheDiscDB γνωρίζει τον δίσκο, αλλά όχι ως αυτή τη σειρά, οπότε δεν προτείνεται τίποτα.",
-  "optical.suggestions.noComparableId":
-    "Οι προτάσεις του TheDiscDB δεν είναι διαθέσιμες: αυτή η σειρά δεν έχει αναγνωριστικό TMDB ή IMDb στο Scryer.",
-  "optical.suggestions.unavailable":
-    "Το TheDiscDB δεν ήταν διαθέσιμο. Θα ερωτηθεί ξανά την επόμενη φορά που θα ανοίξει αυτή η εισαγωγή.",
-  "optical.suggestions.available":
-    "Το TheDiscDB προτείνει επεισόδια για τους τίτλους του δίσκου. Τίποτα δεν συνδέεται μέχρι να αποδεχτείτε μια πρόταση.",
-  "optical.suggestions.noMatch":
-    "Το TheDiscDB γνωρίζει τον δίσκο, αλλά κανένα επεισόδιό του δεν ταιριάζει με τα επεισόδια αυτής της σειράς.",
+  "optical.suggestions.filled": "Συμπληρώθηκε από το Scryer",
   "optical.suggestions.sourceTheDiscDb": "από το TheDiscDB",
   "optical.suggestions.sourceMenuText": "από το μενού του δίσκου",
   "optical.suggestions.sourceMenuPageLink": "από σελίδα του μενού του δίσκου",
   "optical.suggestions.sourceBoth": "από το TheDiscDB και το μενού του δίσκου",
-  "optical.suggestions.menuAvailable":
-    "Το κείμενο των κουμπιών στο μενού του δίσκου προτείνει επεισόδια για τους τίτλους του. Τίποτα δεν συνδέεται μέχρι να αποδεχτείτε μια πρόταση.",
-  "optical.suggestions.menuNoMatch":
-    "Το κείμενο των κουμπιών στο μενού του δίσκου δεν ταιριάζει ξεκάθαρα με τους τίτλους των επεισοδίων αυτής της σειράς.",
-  "optical.suggestions.menuNoTitles":
-    "Το μενού του δίσκου διαβάστηκε, αλλά δεν είναι γνωστό ποιους τίτλους αναπαράγουν τα κουμπιά του, οπότε το κείμενό του δεν προτείνει τίποτα.",
-  "optical.suggestions.menuUnavailable":
-    "Ο worker που σχεδίασε το μενού του δίσκου δεν μπορεί να διαβάσει το κείμενο των κουμπιών του.",
-  "optical.suggestions.menuFailed":
-    "Δεν ήταν δυνατή η ανάγνωση του κειμένου των κουμπιών στο μενού του δίσκου.",
-  "optical.suggestions.useAll": "Χρήση προτάσεων",
-  "optical.suggestions.used":
-    "Τα προτεινόμενα επεισόδια συνδέθηκαν με τους τίτλους που δεν είχαν κανένα.",
-  "optical.suggestions.undone":
-    "Αναιρέθηκε: οι προτεινόμενες συνδέσεις αφαιρέθηκαν.",
   "networkShares.title": "Κοινόχρηστοι φάκελοι δικτύου",
   "networkShares.help":
     "Το Scryer συνδέεται το ίδιο σε έναν κοινόχρηστο φάκελο σε NAS ή άλλον υπολογιστή.",

@@ -977,6 +977,7 @@ html[data-style="GLASS"] {
   --glass-line: color-mix(in srgb, var(--palette-ink) 10%, transparent);
   --glass-hover: color-mix(in srgb, var(--palette-ink) 6%, transparent);
   --glass-select: color-mix(in srgb, var(--palette-ink) 8%, transparent);
+  --glass-nested: color-mix(in srgb, var(--palette-ink) 4%, transparent);
   --glass-blur: blur(12px) saturate(170%);
   --glass-lift: 0 1px 2px rgba(0, 0, 0, 0.05), 0 6px 20px rgba(0, 0, 0, 0.05);
   /* A quiet fall of the palette's own ground, so a fixed palette reads as
@@ -1522,6 +1523,33 @@ html[data-style="GLASS"] {
     inset 0 1px 0 var(--glass-edge), inset 0 0 0 1px var(--glass-rim);
 }
 
+/* Panels nested several deep would each add their tint to the ones under
+   them and turn milky. Inside one pane only the pane is tinted: what it holds
+   is told apart by its lines, and a list box by one field shade. */
+html[data-style="GLASS"] [data-slot="nested-panels"] .panel-body {
+  --glass-nested: transparent;
+}
+
+/* A section or a strip across the pane drawn as a field has no shade of its
+   own there; the controls in it keep theirs. */
+html[data-style="GLASS"]
+  [data-slot="nested-panels"]
+  :is(.panel-body details, .panel-body > div)[class*="bg-[var(--scry-inset)"] {
+  --scry-inset: transparent;
+}
+
+html[data-style="GLASS"]
+  [data-slot="nested-panels"]
+  :is(.panel-body details, .panel-body > div)[class*="bg-[var(--scry-inset)"]
+  > * {
+  --scry-inset: var(--glass-field);
+}
+
+/* The list box is the field; its rows and their number chips are lines. */
+html[data-style="GLASS"] [data-slot="nested-panels"] [data-reorder-list] > * {
+  --scry-inset: transparent;
+}
+
 /* Panels resting on the colour field. */
 html[data-style="GLASS"]
   :is(
@@ -1918,11 +1946,7 @@ html[data-style="GLASS"]
   )[class*="rounded"]:not([class*="aspect-"]):not(
     [data-slot="floating-panel"]
   ) {
-  background-color: color-mix(
-    in srgb,
-    var(--palette-ink) 4%,
-    transparent
-  ) !important;
+  background-color: var(--glass-nested) !important;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }

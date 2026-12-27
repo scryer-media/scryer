@@ -81,6 +81,8 @@ fn blank_report() -> PassReport {
         carried: None,
         fields: None,
         title_scan: None,
+        early_previews: None,
+        ranges: vec![],
         title: None,
         phases: Vec::new(),
         menu_text: None,

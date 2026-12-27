@@ -32,11 +32,14 @@ pub(super) fn says_it_makes(f: &Fixture, worker: &str, hold_reads: bool, analysi
         worker_id: worker.into(),
         name: "Synthetic".into(),
         off: false,
+        started_at: None,
         optical: Some(scryer_transcode_link::checkin::Optical {
             menu_clips: false,
             menu_pages: false,
             resume_reads: true,
             hold_reads,
+            early_previews: false,
+            clip_ranges: false,
             title_builds: analysis
                 .map(|analysis| scryer_transcode_link::checkin::TitleBuilds { analysis }),
             contract: scryer_transcode_link::checkin::OPTICAL_CONTRACT,

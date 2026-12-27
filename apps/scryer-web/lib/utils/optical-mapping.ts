@@ -87,8 +87,8 @@ export function opticalMappingSelection(
  */
 export function opticalTitleSeason(
   episodeIds: readonly string[],
-  seasonOf: ReadonlyMap<string, string>,
-): string | null {
+  seasonOf: ReadonlyMap<string, number>,
+): number | null {
   for (const episodeId of episodeIds) {
     const season = seasonOf.get(episodeId);
     if (season !== undefined) return season;
@@ -96,10 +96,28 @@ export function opticalTitleSeason(
   return null;
 }
 
+/**
+ * What a title holds once `chosen` replaces `held` in its picker. A title
+ * takes episodes of one season, so choosing one of another season drops the
+ * episodes of the season it had.
+ */
+export function opticalEpisodesOfOneSeason(
+  held: readonly string[],
+  chosen: readonly string[],
+  seasonOf: ReadonlyMap<string, number>,
+): string[] {
+  const before = new Set(held);
+  const added = chosen.filter((id) => !before.has(id));
+  const season =
+    opticalTitleSeason(added, seasonOf) ?? opticalTitleSeason(chosen, seasonOf);
+  if (season === null) return [...chosen];
+  return chosen.filter((id) => (seasonOf.get(id) ?? season) === season);
+}
+
 /** The titles whose episodes are in more than one season. */
 export function opticalMixedSeasonTitles(
   assignments: OpticalEpisodeAssignments,
-  seasonOf: ReadonlyMap<string, string>,
+  seasonOf: ReadonlyMap<string, number>,
 ): Set<string> {
   const mixed = new Set<string>();
   for (const [titleId, episodeIds] of assignments) {
@@ -114,10 +132,6 @@ export function opticalMixedSeasonTitles(
   return mixed;
 }
 
-/**
- * Whether a mapping can be confirmed: a title is given an episode, no
- * episode is on two titles, and no title holds episodes of two seasons.
- */
 /** Whether a title holding episodes is not among the listed titles. */
 export function opticalMappingNamesUnlisted(
   titleIds: readonly string[],
@@ -130,10 +144,14 @@ export function opticalMappingNamesUnlisted(
   return false;
 }
 
+/**
+ * Whether a mapping can be confirmed: a title is given an episode, no
+ * episode is on two titles, and no title holds episodes of two seasons.
+ */
 export function opticalMappingConfirmable(
   titleIds: readonly string[],
   assignments: OpticalEpisodeAssignments,
-  seasonOf: ReadonlyMap<string, string> = new Map(),
+  seasonOf: ReadonlyMap<string, number> = new Map(),
 ): boolean {
   const chosen = opticalMappingSelection(titleIds, assignments);
   if (chosen.length === 0) return false;

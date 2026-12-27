@@ -5361,7 +5361,6 @@ const hu: LocaleDictionary = {
     "Egyetlen lemez olvasása vagy importálása sincs folyamatban.",
   "dashboard.discReadingMore":
     "További importálások az Optikai lemezek alatt láthatók.",
-  "dashboard.discReadingWaiting": "Vizsgálatra vár",
   "dashboard.discReadingStart": "Importálás indítása",
   "dashboard.discReadingInsert": "Tegye vissza a lemezt",
   "dashboard.lifecycleUpcoming": "Közelgő életciklus-műveletek",
@@ -8245,6 +8244,7 @@ const hu: LocaleDictionary = {
     "Figyelmeztetés elvetve. A letöltőkliens bejegyzése, a seedelés és a fájlok változatlanok maradtak. A követés folytatásához keresse meg az Elvetett figyelmeztetések között.",
   "queue.importTrackingResumed":
     "Az importálás követése folytatódik. A szokásos importálási ellenőrzések továbbra is érvényesek.",
+  "queue.importCancelRequested": "Az importálás megszakítása kérve.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_STATE_NOT_ELIGIBLE":
     "Csak blokkolt importálás vethető el, és csak elvetett importálás folytatható. Frissítse a sort, és próbálja újra.",
   "error.reason.INTEGRATION_DOWNLOAD_NOT_GRABBED":
@@ -14627,6 +14627,7 @@ const hu: LocaleDictionary = {
   "episodeAssign.loadingEpisodes": "Epizódok betöltése…",
   "episodeAssign.loadFailed": "Nem sikerült betölteni az epizódokat.",
   "episodeAssign.unchanged": "A fájl már ehhez az epizódhoz van rendelve.",
+  "episodeAssign.suggested": "Javasolt",
   "episodeAssign.apply": "Hozzárendelés és átnevezés",
   "episodeAssign.originalReleaseName": "Eredeti kiadásnév",
   "episodeAssign.applying": "Hozzárendelés…",
@@ -16351,7 +16352,7 @@ const hu: LocaleDictionary = {
   "transcoding.settings.windowEndFor": "A(z) {{number}}. időablak vége",
   "transcoding.detailsFor": "Részletek: {{name}}",
   "transcoding.profile.audio": "Hang",
-  "transcoding.profile.audioCopied": "A hang változatlanul átmásolódik.",
+  "transcoding.profile.audioCopied": "A hangsávok pontosan másolódnak.",
   "transcoding.profile.deleteHelp":
     "A Scryer törli az átkódolási profilt. Ez nem vonható vissza.",
   "transcoding.profile.deleteTitle": "Törli: {{name}}?",
@@ -16362,7 +16363,7 @@ const hu: LocaleDictionary = {
   "transcoding.profile.new": "Új profil",
   "transcoding.profile.saved": "Átkódolási profil mentve.",
   "transcoding.profile.video": "Videó",
-  "transcoding.profile.videoCopied": "A videó változatlanul átmásolódik.",
+  "transcoding.profile.videoCopied": "A videó pontosan másolódik.",
   "transcoding.profile.title": "Átkódolási profilok",
   "transcoding.profile.editTitle": "Átkódolási profil szerkesztése",
   "transcoding.profile.usedBy": "Használja",
@@ -16468,8 +16469,8 @@ const hu: LocaleDictionary = {
     "A fájl megváltozott, miközben a gép olvasta.",
   "transcoding.qualityProfile.help":
     "Az ezzel a minőségi profillal beérkező fájlok konvertálása egy átkódolási profillal.",
-  "transcoding.qualityProfile.noProfiles":
-    "Még nincsenek átkódolási profilok. Hozzon létre egyet az Automatizálás, Átkódolás alatt.",
+  "transcoding.qualityProfile.noProfiles": "Még nincsenek átkódolási profilok.",
+  "transcoding.qualityProfile.createProfile": "Átkódolási profil létrehozása",
   "transcoding.qualityProfile.noTranscode": "Nincs átkódolás",
   "transcoding.qualityProfile.original": "Eredeti fájl",
   "transcoding.original.placeholder": "Válasszon: megtartás vagy törlés",
@@ -18010,8 +18011,7 @@ const hu: LocaleDictionary = {
   "optical.refusal.previewTicketExpired":
     "A klip elérése lejárt. Nyissa meg újra.",
   "optical.drive.import": "Importálás",
-  "optical.drive.viewImport": "Importálás megtekintése",
-  "optical.drive.viewTitleImport": "E cím importálásának megtekintése",
+  "optical.drive.continueImport": "Importálás folytatása",
   "optical.drive.eject": "Kiadás",
   "optical.ejected": "A meghajtó tálcája kinyílt.",
   "optical.importCancelled": "A lemezimportálás megszakítva.",
@@ -18036,6 +18036,8 @@ const hu: LocaleDictionary = {
     "A menü a másolás után jelenik meg. A másolás előtt is megérkezhet, ha a worker MakeMKV programja regisztrálva van.",
   "optical.menu.aheadLibraryMissing":
     "A menü a másolás után jelenik meg: a MakeMKV könyvtára nincs telepítve a workeren.",
+  "optical.menu.aheadLibraryNotLoaded":
+    "A menü a másolás után jelenik meg: a MakeMKV könyvtára megvan a workeren, de a rendszere nem töltötte be.",
   "optical.menu.aheadNoRoom":
     "A menü a másolás után jelenik meg: a workeren nincs elég szabad hely a menü fájljaihoz.",
   "optical.menu.aheadCopyProtected":
@@ -18064,8 +18066,7 @@ const hu: LocaleDictionary = {
   "optical.menu.buttonLabel": "{{number}}. gomb: {{action}}",
   "optical.menu.opensPage": "Megnyitja a(z) {{number}}. menüoldalt",
   "optical.menu.heading": "Lemezmenü",
-  "optical.menu.hint":
-    "Válasszon egy gombot a lejátszott cím kiválasztásához. A semmit sem kiválasztó gombok megjelennek, de nem csinálnak semmit.",
+  "optical.menu.enlarge": "Nagyobb",
   "optical.menu.selectsTitle": "Kiválasztja: {{title}}",
   "optical.menu.selectsTitleChapter":
     "Kiválasztja: {{title}}, a(z) {{chapter}}. fejezettől",
@@ -18096,11 +18097,66 @@ const hu: LocaleDictionary = {
     "Nem tudható, mit játszik le: a parancsai túl hosszúak a követéshez",
   "optical.menu.dependsOn.unknown":
     "Hogy mit játszik le, csak a lemez lejátszása közben dől el",
+  "activity.opticalWaiting": "Importálásra váró lemezek: {{count}}",
+  "optical.discKind.audioCd": "Hang-CD",
+  "optical.drive.notVideo": "Nem videolemez",
+  "optical.drive.imported": "Importálva",
+  "optical.status.starting": "Címek lekérése",
+  "optical.start.planTranscodeWith": "átkódolva ezzel: {{profile}}",
+  "optical.refusal.startFailed":
+    "Az importálást nem sikerült elindítani. Indítsa el újra.",
+  "optical.refusal.titleNotDecrypted":
+    "Ennek a címnek egy része titkosítva maradt. Olvassa be újra.",
+  "optical.refusal.titleSyncLost":
+    "A MakeMKV ehhez a címhez nem videoadatot adott vissza. Olvassa be újra.",
+  "optical.refusal.titleLibraryEnded":
+    "A MakeMKV leállt a cím olvasása közben. Olvassa be újra.",
+  "optical.refusal.titleLibraryMissing":
+    "A MakeMKV könyvtára nincs telepítve a workeren.",
+  "optical.refusal.titleLibraryNotLoaded":
+    "A MakeMKV könyvtára megvan a workeren, de a rendszere nem töltötte be.",
+  "optical.refusal.titleDiscNotOpened":
+    "A MakeMKV nem tudta megnyitni a lemezt.",
+  "optical.refusal.titleNoRegistration":
+    "A worker MakeMKV programja nincs regisztrálva.",
+  "optical.refusal.titleNotOnDisc":
+    "A lemez nem tartalmazza ennek a címnek a teljes videóját.",
+  "optical.refusal.titleReadStopped":
+    "Ennek a címnek az olvasását leállították.",
+  "optical.refusal.titleReadTimedOut":
+    "Ennek a címnek az olvasása túl sokáig tartott.",
+  "optical.refusal.titleNoRoom":
+    "A workeren nincs elég szabad hely ehhez a címhez.",
+  "optical.refusal.titleNotWritten": "A worker nem tudta menteni ezt a címet.",
+  "optical.refusal.titleHelperFailed":
+    "Ennek a címnek az olvasása nem sikerült a workeren.",
+  "optical.cause.rangesNotRead":
+    "A kiválasztott címek videóját nem sikerült teljesen beolvasni.",
+  "optical.preview.none": "Még nincs előnézet.",
+  "optical.earlyPreview.scrambled":
+    "Ennek a lemeznek az előnézetei az olvasás közben érkeznek.",
+  "optical.earlyPreview.stopped": "Az előnézetek készítését leállították.",
+  "optical.earlyPreview.notSupported":
+    "Ez a worker nem tud előnézetet készíteni az olvasás előtt.",
+  "optical.earlyPreview.noTitles":
+    "A lemezen nincs előnézetben megjeleníthető cím.",
+  "optical.earlyPreview.titleLimit":
+    "A lemezen túl sok cím van ahhoz, hogy mindegyiknek legyen előnézete.",
+  "optical.earlyPreview.noPicture":
+    "Ebből a címből nem sikerült képet készíteni.",
+  "optical.earlyPreview.clipUnreadable":
+    "Ennek a címnek a videóját nem sikerült beolvasni az előnézethez.",
+  "optical.earlyPreview.decryptFailed":
+    "A lemez videóját nem sikerült visszafejteni az előnézetekhez.",
+  "optical.earlyPreview.noRoom":
+    "A workeren nincs elég szabad hely az előnézetekhez.",
+  "optical.earlyPreview.timedOut":
+    "Az előnézetek készítése túl sokáig tartott.",
+  "optical.earlyPreview.uploadFailed":
+    "Az előnézetek nem érkeztek meg a Scryerhez.",
   "optical.preview.showFrames": "Fejezetképek megjelenítése",
   "optical.preview.show": "Előnézet",
   "optical.preview.hide": "Előnézet elrejtése",
-  "optical.preview.notReadYet":
-    "Az előnézetek a lemez beolvasása után érhetők el.",
   "optical.preview.titleNotCopiedYet":
     "Az előnézet akkor érhető el, ha ez a cím át lett másolva a lemezről.",
   "optical.preview.readFailed":
@@ -18146,17 +18202,10 @@ const hu: LocaleDictionary = {
     "A korábbi olvasás folytatása: {{received}} / {{total}} már megérkezett",
   "optical.action.view": "Megtekintés",
   "optical.action.review": "Áttekintés",
-  "optical.action.tryMakemkv": "MakeMKV kipróbálása",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "A MakeMKV futás közben a hálózaton keresztül kapcsolatba lép a gyártójával, és ezt a Scryer nem tudja kikapcsolni.",
-  "optical.copy.heading": "Mit másoljon a lemezről",
-  "optical.copy.settingHelp":
-    "Akkor érvényes, ha az importálásnál mást nem választ. A címenként nem olvasható lemezt a Scryer egészben másolja.",
-  "optical.copy.wholeDisc": "A teljes lemez",
-  "optical.copy.wholeDiscHelp":
-    "A lemez teljes tartalmát átmásolja. A címeket olvasás közben és később, a lemez nélkül is kiválaszthatja.",
   "optical.place.worker":
     "A lemez azon a feldolgozón marad, amelyik beolvassa. Az elkészíti a címeket, és csak azokat küldi el a Scryernek.",
   "optical.place.profileEncodes":
@@ -18171,21 +18220,6 @@ const hu: LocaleDictionary = {
     "A teljes lemez a Scryerhez kerül, mert a feldolgozó nem tudja kimásolni a címeit.",
   "optical.place.alreadyStarted":
     "A teljes lemez a Scryerhez kerül, mert egy korábbi beolvasás már elküldte egy részét.",
-  "optical.copy.selectedTitles": "Csak az általam választott címek (MakeMKV)",
-  "optical.copy.selectedTitlesHelp":
-    "A címeket az olvasás előtt választja ki. A lemezmenühöz, a képekhez és a részletekhez a teljes lemez kell, egy cím későbbi hozzáadásához pedig újra szükség van a lemezre.",
-  "optical.copy.chosenBanner":
-    "Csak a kiválasztott címek beolvasása történik meg. Másik cím későbbi hozzáadásához újra szükség van a lemezre.",
-  "optical.copy.scan": "Címek listázása",
-  "optical.copy.scanIntro":
-    "A MakeMKV először felsorolja a lemezről beolvasható címeket. Ehhez megnyitja a lemezt, ami nagyjából egy percig tart.",
-  "optical.copy.scanning": "A MakeMKV a lemez címeit listázza…",
-  "optical.copy.scanFailed": "A címeket nem sikerült listázni: {{reason}}",
-  "optical.copy.notOffered": "Önállóan nem olvasható címek",
-  "optical.copy.notOfferedHelp":
-    "Az importálásukhoz másolja át az egész lemezt, például ha a MakeMKV az epizódokat csak egyetlen hosszú címként kínálja.",
-  "optical.copy.noneOffered":
-    "A lemez egyetlen címe sem olvasható önállóan. Az importálásukhoz válassza a teljes lemezt.",
   "optical.withheld.title": "Címek, amelyeket a Scryer nem tud importálni",
   "optical.withheld.help":
     "Ezek a címek elég hosszúak ahhoz, hogy epizódok legyenek, ezért a lemez valamelyik epizódja köztük lehet.",
@@ -18198,10 +18232,9 @@ const hu: LocaleDictionary = {
   "optical.import.noTitle": "Még nincs kiválasztott cím",
   "optical.import.copyKeptUntil": "A másolat megőrzése eddig: {{date}}",
   "optical.film.target": "Importálás ide",
+  "optical.film.targetHidden":
+    "A lemezhez kiválasztott cím az Ön számára nem látható.",
   "optical.film.qualityProfile": "Minőségi profil: {{profile}}",
-  "optical.film.readBanner":
-    "A címet a lemez olvasása közben is kiválaszthatja. Az importálás akkor indul, amikor az olvasás befejeződött, és a választását megerősítette.",
-  "optical.film.readDone": "A lemez beolvasása kész.",
   "optical.film.chooseTitle":
     "Válassza ki, hogy a lemez melyik címe a film. Csak az a cím lesz importálva.",
   "optical.mapping.discTitle": "Lemezcím",
@@ -18221,7 +18254,6 @@ const hu: LocaleDictionary = {
   "optical.split.lastChapter": "Utolsó felhasznált fejezet",
   "optical.split.useWhole": "A teljes cím használata",
   "optical.split.followMenu": "Felosztás a lemez menüje szerint",
-  "optical.split.listing": "Címek frissítése…",
   "optical.split.unused": "Nem használt fejezetek: {{chapters}}",
   "optical.split.parentNotOffered":
     "Fejezetek szerint felosztva. Az epizódokat az alábbi részekhez rendelje.",
@@ -18241,7 +18273,7 @@ const hu: LocaleDictionary = {
   "optical.mapping.partOf": "{{title}} {{number}}. eleme",
   "optical.mapping.playsParts": "Egymás után lejátssza {{count}} elemét",
   "optical.mapping.playAllNotOffered":
-    "Összes lejátszása: egymás után játssza le a lemez más címeit, ezért nem kerül importálásra. Az epizódokat azokhoz a címekhez rendelje.",
+    "Összes lejátszása: egymás után játssza le a lemez más címeit, ezért nem kerül importálásra.",
   "optical.mapping.possiblePlayAll":
     "A felsorolt címek közül kettőt játszik le egymás után. Vagy ezt a címet, vagy azt a kettőt kapcsolja össze.",
   "optical.mapping.menuButton": "Menügomb ehhez: {{title}}",
@@ -18319,8 +18351,8 @@ const hu: LocaleDictionary = {
     "Egyetlen cím sem ért véget a fájlja nélkül, így nincs mit újra megpróbálni.",
   "optical.refusal.readNotAcceptable":
     "Egyik kiválasztott cím sem vár olyan fájlra, amelyet a beolvasás nem tudott teljesen beolvasni, így nincs mit elfogadni.",
-  "optical.refusal.noTranscodePolicy":
-    "A cím minőségi profiljának nincs átkódolási szabályzata, ezért a lemez egyetlen címe sem másolható.",
+  "optical.refusal.profileNotFound":
+    "A minőségi profil vagy az általa használt átkódolási profil már nem létezik. Válasszon másik minőségi profilt.",
   "optical.workers.title": "Lemezolvasás",
   "optical.workers.help":
     "Olvas-e a Scryer lemezeket az egyes workereken, és milyen olvasói vannak az egyes workereknek.",
@@ -18356,17 +18388,17 @@ const hu: LocaleDictionary = {
   "optical.refusal.readerDriveUnresolved":
     "A MakeMKV nem tudta megállapítani, melyik meghajtóban van ez a lemez, ezért semmi sem lett beolvasva. Olvassa be újra, vagy válasszon másik olvasót alább.",
   "optical.refusal.titleNotMapped":
-    "A MakeMKV ezt a címet nem kínálja önállóan. Az importálásához másolja át az egész lemezt.",
+    "A MakeMKV ezt a címet nem kínálja önállóan.",
   "optical.refusal.titleTooLarge":
     "Ez a cím nagyobb lett a számára fenntartott helynél, ezért nem lett elküldve. Olvassa be újra.",
   "optical.refusal.titlesModeUnavailable":
-    "A feldolgozón lévő MakeMKV nem tud egyes címeket beolvasni. Másolja át inkább az egész lemezt.",
+    "A feldolgozón lévő MakeMKV nem tud egyes címeket beolvasni. Helyette a Scryer az egész lemezt olvassa be.",
   "optical.refusal.titleScanRequired":
     "Előbb listáztassa a lemez címeit a MakeMKV-val.",
   "optical.refusal.titleScanTimedOut":
-    "A MakeMKV túl sokáig listázta a lemez címeit. Próbálja újra, vagy másolja át az egész lemezt.",
+    "A MakeMKV túl sokáig listázta a lemez címeit. Helyette a Scryer az egész lemezt olvassa be.",
   "optical.refusal.titleNotOffered":
-    "Az egyik kiválasztott cím nem olvasható önállóan. Válasszon másikat, vagy másolja át az egész lemezt.",
+    "Az egyik kiválasztott cím nem olvasható önállóan. Válasszon másikat.",
   "optical.refusal.titleNotListed": "A MakeMKV nem sorolja fel ezt a címet.",
   "optical.refusal.titleClipNotOffered":
     "A MakeMKV ezt csak egy hosszabb cím részeként kínálja.",
@@ -18393,7 +18425,7 @@ const hu: LocaleDictionary = {
   "optical.refusal.titleHashMismatch":
     "Ez a cím nem úgy érkezett meg, ahogy a feldolgozó beolvasta. Olvassa be újra.",
   "optical.refusal.titleReadFailed":
-    "A MakeMKV nem tudott fájlt készíteni ebből a címből. Olvassa be újra, vagy másolja át az egész lemezt.",
+    "A MakeMKV nem tudott fájlt készíteni ebből a címből. Olvassa be újra.",
   "optical.refusal.titleNotRead":
     "Ezt a címet a rendszer nem olvasta be. Helyezze vissza a lemezt, és olvassa be újra.",
   "optical.refusal.workerCopyGone":
@@ -18516,15 +18548,9 @@ const hu: LocaleDictionary = {
   "optical.disc.ejected": "A lemez ki lett adva, és kivehető.",
   "optical.disc.ejectFailed":
     "A lemez nem lett kiadva: {{reason}} Kézzel kivehető.",
-  "optical.mapping.intro":
-    "Rendelje hozzá minden importálni kívánt lemezcímhez az epizódjait. Az epizód nélküli címek nem lesznek importálva.",
-  "optical.mapping.season": "Évad",
-  "optical.mapping.allSeasons": "Minden évad",
   "optical.import.cancelDescription":
-    "Az olvasás leáll, és a lemezről eddig beolvasott másolat törlődik. A könyvtárba már elhelyezett címek a helyükön maradnak.",
+    "Az importálás és minden, amit a lemezről hozzá beolvasott, elvész. A könyvtárban már elhelyezett címek a helyükön maradnak.",
   "optical.import.keepImport": "Importálás megtartása",
-  "optical.mapping.confirmed":
-    "Ezek az epizódok jóvá vannak hagyva a lemez címeihez.",
   "optical.refusal.readUnvouched":
     "Az olvasó hibajelzés nélkül végzett, de nem tudja megerősíteni, hogy ezt a címet teljes egészében beolvasta.",
   "optical.refusal.existingFilesUnanswered":
@@ -18558,17 +18584,15 @@ const hu: LocaleDictionary = {
     "{{size}} hibás, először itt: {{file}}, {{sector}}. szektor.",
   "optical.import.unvouchedHeld":
     "Az olvasó nem jelzett hibát, de nem tudja megerősíteni, hogy ezt a címet teljes egészében beolvasta: {{files}}. Használja ezt a beolvasást így, vagy olvassa be újra a lemezt.",
-  "optical.film.inspectingNoTitle":
-    "Válassza ki a könyvtár címét, amelyhez ez a lemez tartozik. Ezután válassza ki, mit importáljon a lemezről.",
-  "optical.start.intro":
-    "Válassza ki, mit importáljon, válaszoljon az alábbi kérdésekre, majd indítsa el. Ezután a Scryer csak akkor kérdez, ha valami gond van.",
-  "optical.start.underWay":
-    "A választásai mentve vannak. A lemez beolvasása után a címek maguktól kódolódnak és importálódnak.",
   "optical.start.series": "Lemez beolvasása és címek importálása ({{count}})",
-  "optical.start.chosenTitles":
-    "Csak ezeknek a címeknek a beolvasása és importálása ({{count}})",
   "optical.start.film": "Lemez beolvasása és film importálása",
-  "optical.start.readOnly": "Lemez beolvasása most, címek kiválasztása később",
+  "optical.start.planTitles":
+    "Csak a kiválasztott címeket olvassa be ({{count}})",
+  "optical.start.planDisc": "Az egész lemezt beolvassa",
+  "optical.start.planSize": "kb. {{size}}",
+  "optical.start.planRemux": "remuxként megtartva",
+  "optical.start.planRemuxSize": "kb. {{size}} méretű remuxként megtartva",
+  "optical.start.planTranscode": "átkódolva",
   "optical.start.cannot": "Ez az importálás még nem indulhat el. {{reason}}",
   "optical.start.profileNotEncodable":
     "A(z) „{{profile}}” átkódolási profil {{format}} formátumba kódol, és erre egyetlen csatlakoztatott feldolgozó sem képes. Csatlakoztasson olyat, amelyik képes rá, vagy válasszon másik minőségi profilt.",
@@ -18602,73 +18626,27 @@ const hu: LocaleDictionary = {
     "Ha az olvasó nem jelez hibát, a beolvasása felhasználásra kerül. Elfogadta: {{name}}, {{time}}.",
   "optical.answers.existingReplaced": "A meglévő fájlok lecserélődnek.",
   "optical.answers.existingKept": "A meglévő fájlok megmaradnak.",
+  "optical.answers.nothingAsked": "Ehhez az importáláshoz nem kellett válasz.",
   "optical.answers.save": "Válaszok mentése",
   "optical.mapping.change": "Módosítás",
+  "optical.mapping.details": "{{title}} részletei",
+  "optical.mapping.remove": "{{title}} eltávolítása",
+  "optical.mapping.removed": "Eltávolítva",
+  "optical.mapping.restore": "{{title}} visszaadása",
   "optical.mapping.notImported": "Nem lesz importálva",
-  "optical.assign.episode": "Összekapcsolandó epizód",
-  "optical.assign.choose": "Válasszon epizódot",
-  "optical.assign.allLinked": "Minden epizód össze van kapcsolva",
-  "optical.assign.instructions":
-    "Válasszon egy epizódot, majd kattintson végig a menün az azt lejátszó gombig. Minden kattintás összekapcsolja, és a következő össze nem kapcsolt epizódra lép.",
-  "optical.assign.onTitle": "· ebben: {{title}}",
-  "optical.assign.unlink": "Kapcsolat bontása",
-  "optical.assign.undo": "Visszavonás",
-  "optical.assign.linked": "{{episode}} össze van kapcsolva ezzel: {{title}}.",
-  "optical.assign.added":
-    "{{title}} most együtt tartalmazza ezeket: {{others}} és {{episode}}, egy fájlként.",
-  "optical.assign.moved":
-    "{{episode}} áthelyezve innen: {{from}}, ide: {{title}}.",
-  "optical.assign.already": "{{title}} már tartalmazza ezt: {{episode}}.",
-  "optical.assign.otherSeason":
-    "{{title}} egy másik évad epizódjait tartalmazza, és egy cím egy fájl egy évadmappában. Semmi sem lett összekapcsolva.",
   "optical.assign.playAll":
     "Ez a gomb az összes epizódot egymás után játssza le, ezért nem kapcsolható egyetlen epizódhoz. Kattintson magának az epizódnak a gombjára.",
-  "optical.assign.listing":
-    "{{title}} felvétele a listára az összekapcsolás előtt…",
+  "optical.assign.listing": "{{title}} felvétele a listára…",
   "optical.assign.notImportable":
     "{{title}} nem importálható, ezért semmi sem lett összekapcsolva.",
-  "optical.assign.unlinked": "{{episode}} már nincs összekapcsolva.",
-  "optical.assign.undone": "Visszavonva: {{episode}} visszakerült a helyére.",
   "optical.assign.buttonHolds": "{{action}}; tartalmazza: {{episodes}}",
-  "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests": "{{action}}; javaslat: {{episode}}",
-  "optical.suggestions.suggested": "Javaslat: {{episode}}",
-  "optical.suggestions.accept": "Elfogadás",
-  "optical.suggestions.acceptLabel":
-    "{{episode}} összekapcsolása ezzel: {{title}}, a javaslat szerint",
-  "optical.suggestions.loading":
-    "A TheDiscDB lekérdezése a lemez epizódjairól…",
-  "optical.suggestions.noRecord":
-    "A TheDiscDB-ben nincsenek epizódok ehhez a lemezhez.",
   "optical.suggestions.otherTitle":
     "A TheDiscDB ismeri a lemezt, de nem ehhez a sorozathoz, ezért nincs javaslat.",
-  "optical.suggestions.noComparableId":
-    "A TheDiscDB javaslatai nem érhetők el: ennek a sorozatnak nincs TMDB- vagy IMDb-azonosítója a Scryerben.",
-  "optical.suggestions.unavailable":
-    "A TheDiscDB nem érhető el. Az import következő megnyitásakor újra lekérdezzük.",
-  "optical.suggestions.available":
-    "A TheDiscDB epizódokat javasol a lemez címeihez. Semmi sem kapcsolódik össze, amíg el nem fogad egy javaslatot.",
-  "optical.suggestions.noMatch":
-    "A TheDiscDB ismeri a lemezt, de egyik epizódja sem egyezik a sorozat epizódjaival.",
+  "optical.suggestions.filled": "A Scryer töltötte ki",
   "optical.suggestions.sourceTheDiscDb": "a TheDiscDB-ből",
   "optical.suggestions.sourceMenuText": "a lemez menüjéből",
   "optical.suggestions.sourceMenuPageLink": "a lemez menüjének egyik oldaláról",
   "optical.suggestions.sourceBoth": "a TheDiscDB-ből és a lemez menüjéből",
-  "optical.suggestions.menuAvailable":
-    "A lemezmenü gombjain lévő szöveg epizódokat javasol a lemez címeihez. Semmi sem kapcsolódik össze, amíg el nem fogad egy javaslatot.",
-  "optical.suggestions.menuNoMatch":
-    "A lemezmenü gombjain lévő szöveg nem egyezik egyértelműen a sorozat epizódcímeivel.",
-  "optical.suggestions.menuNoTitles":
-    "A lemez menüje be van olvasva, de nem ismert, hogy a gombjai mely címeket játsszák le, ezért a szövege semmit sem javasol.",
-  "optical.suggestions.menuUnavailable":
-    "A lemezmenüt kirajzoló worker nem tudja olvasni a gombokon lévő szöveget.",
-  "optical.suggestions.menuFailed":
-    "A lemezmenü gombjain lévő szöveget nem sikerült elolvasni.",
-  "optical.suggestions.useAll": "Javaslatok használata",
-  "optical.suggestions.used":
-    "A javasolt epizódok összekapcsolva azokkal a címekkel, amelyeknek nem volt epizódjuk.",
-  "optical.suggestions.undone":
-    "Visszavonva: a javasolt kapcsolatok eltávolítva.",
   "networkShares.title": "Hálózati megosztások",
   "networkShares.help":
     "A Scryer maga csatlakozik egy NAS-on vagy másik számítógépen lévő megosztáshoz.",

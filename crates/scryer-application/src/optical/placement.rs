@@ -137,6 +137,7 @@ impl AppUseCase {
     /// Confirm which titles of the disc `id` go into the library, and the
     /// episodes each carries. Nothing is copied by the confirmation
     /// itself: the copies queue once the read has left the disc ready.
+    /// A title taken out of the import is left out of `titles`.
     ///
     /// Refuses with `OPTICAL_SELECTION_INVALID` or
     /// `OPTICAL_SELECTION_TOO_LARGE` for a selection of the wrong shape or
@@ -163,8 +164,9 @@ impl AppUseCase {
             ));
         }
         let import_id = row.import_id.clone().ok_or_else(not_ready)?;
-        check_selection(&titles)?;
         let title_id = row.title_id.as_deref().ok_or_else(not_ready)?;
+        let titles = self.optical_titles_named(&row, title_id, titles).await?;
+        check_selection(&titles)?;
         self.check_optical_selection(&row, title_id, &titles)
             .await?;
         let answers = answers.map(|answers| answers.given_by(actor));
@@ -185,8 +187,8 @@ impl AppUseCase {
         }
         let now = Utc::now();
         let rows: Vec<DiscImportTitle> = titles
-            .into_iter()
-            .map(|title| DiscImportTitle::pending(import_id.clone(), title, now))
+            .iter()
+            .map(|title| DiscImportTitle::pending(import_id.clone(), title.clone(), now))
             .collect();
         if !self
             .services
@@ -200,14 +202,16 @@ impl AppUseCase {
                 "A chosen title already runs or was placed; the selection stays as it is.",
             ));
         }
+        self.settle_optical_draft(&row.id, None, &titles).await;
         self.announce_optical_import(&row.id).await;
         self.queue_optical_titles_if_ready(&row.id).await;
         self.eject_disc_once_settled(&row);
         self.optical_import(actor, id).await
     }
 
-    /// Change what was answered ahead for the open import `id`. A title held
-    /// for an answer that is now given goes on. Refuses with
+    /// Change what was answered ahead for the open import `id`, before its
+    /// read is started too. A title held for an answer that is now given
+    /// goes on. Refuses with
     /// `OPTICAL_IMPORT_ENDED` once the import has ended.
     pub async fn answer_optical_import(
         &self,
@@ -216,9 +220,10 @@ impl AppUseCase {
         answers: OpticalAnswersInput,
     ) -> AppResult<OpticalImport> {
         let row = self.optical_import(actor, id).await?;
-        let library_id = row.library_id.clone().ok_or_else(not_ready)?;
-        self.require_library_permission(actor, &library_id, LibraryPermission::ResolveImports)
-            .await?;
+        if let Some(library_id) = row.library_id.as_deref() {
+            self.require_library_permission(actor, library_id, LibraryPermission::ResolveImports)
+                .await?;
+        }
         let released = self
             .services
             .workflow
@@ -694,29 +699,33 @@ impl AppUseCase {
                 arrived
             }
         };
+        // Every chosen title left here is one MakeMKV said it wrote in full, or
+        // whose every stretch its library said it read and decrypted, and whose
+        // files arrived as they were sent: that vouches for it, and nothing
+        // more is asked. What an earlier read of the disc left says nothing of
+        // it.
+        //
         // A title of a read whose bytes the worker looked at is judged by what
         // was found of it, whichever reader ran. Of any other read, a title
         // that plays a file with reported damage, or one two attempts at the
         // read differ on, is held, with the files named, until the operator
         // accepts the read for it; a title that plays only files nobody
-        // vouches for, as every one after a read by MakeMKV, is held so too
+        // vouches for, as every one of a disc MakeMKV read whole, is held so too
         // unless the operator accepted those ahead. The other titles proceed.
-        let evidence = match row.copy_mode {
-            OpticalCopyMode::WholeDisc => imports.optical_read_evidence(&row.id).await?,
-            OpticalCopyMode::SelectedTitles => None,
-        };
-        let judge = super::read_evidence::ReadJudge {
-            disc: &before,
-            files: super::titles::UnreadableFiles::new(
-                imports.optical_unreadable_files(&row.id).await?,
-                listing
-                    .streams()
-                    .map(|file| (file.path.as_str(), file.length)),
-            ),
-            evidence,
-            every: row.copy_mode == OpticalCopyMode::SelectedTitles
-                || row.reader_kind == Some(scryer_domain::OpticalReaderKind::MakeMkv),
-            accepted_ahead: row.answers.unvouched_accepted.is_some(),
+        let judge = match &read {
+            ReadDisc::Titles(_) => None,
+            ReadDisc::Whole(_) | ReadDisc::Kept(_) => Some(super::read_evidence::ReadJudge {
+                disc: &before,
+                files: super::titles::UnreadableFiles::new(
+                    imports.optical_unreadable_files(&row.id).await?,
+                    listing
+                        .streams()
+                        .map(|file| (file.path.as_str(), file.length)),
+                ),
+                evidence: imports.optical_read_evidence(&row.id).await?,
+                every: row.reader_kind == Some(scryer_domain::OpticalReaderKind::MakeMkv),
+                accepted_ahead: row.answers.unvouched_accepted.is_some(),
+            }),
         };
         let mut unreadable_held = Vec::new();
         let pending: Vec<DiscImportTitle> = pending
@@ -725,7 +734,10 @@ impl AppUseCase {
                 if title.unreadable_accepted {
                     return Some(title);
                 }
-                let Some(hold) = judge.hold(&title.disc_title_id) else {
+                let Some(hold) = judge
+                    .as_ref()
+                    .and_then(|judge| judge.hold(&title.disc_title_id))
+                else {
                     return Some(title);
                 };
                 unreadable_held.push((title, hold));
@@ -742,30 +754,37 @@ impl AppUseCase {
             return Ok(());
         }
         let title = title.ok_or_else(|| title_not_found(&title_id))?;
-        let policy = self
-            .services
-            .config
-            .transcode_profiles
-            .list_quality_profile_transcodings()
-            .await?
-            .into_iter()
-            .find(|choice| choice.quality_profile_id == payload.quality_profile_id);
-        let Some(policy) = policy else {
-            self.hold_optical_titles(
-                &import_id,
-                &pending,
-                &DiscHold::new(refusal::OpticalReason::NoTranscodePolicy),
-            )
-            .await;
-            self.announce_optical_import(&row.id).await;
-            crate::import::workflow::disc_import::finish_optical_import(self, &import_id).await;
-            return Ok(());
+        let profile = match self
+            .optical_transcode_profile(&payload.quality_profile_id)
+            .await
+        {
+            Ok(profile) => profile,
+            Err(error) => {
+                let gone = refusal::OpticalReason::ProfileNotFound;
+                if refusal::OpticalReason::of(&error) != Some(gone) {
+                    return Err(error);
+                }
+                self.hold_optical_titles(&import_id, &pending, &DiscHold::new(gone))
+                    .await;
+                self.announce_optical_import(&row.id).await;
+                crate::import::workflow::disc_import::finish_optical_import(self, &import_id).await;
+                return Ok(());
+            }
         };
         let root = folder::tree_folder(&scratch, &row.id).ok_or_else(not_ready)?;
         // The tree's stream folder is listed once for every title it holds.
         // What a worker holds is as the navigation listed it.
         let folder = match &read {
-            ReadDisc::Titles(_) => Ok(None),
+            ReadDisc::Titles(read) => pending
+                .iter()
+                .any(|title| {
+                    matches!(
+                        read.of(&title.disc_title_id),
+                        Ok(super::chosen_titles::TitleHere::Ranges(_))
+                    )
+                })
+                .then(|| listed_stream_folder(&listing))
+                .transpose(),
             ReadDisc::Kept(_) => listed_stream_folder(&listing).map(Some),
             ReadDisc::Whole(disc) => {
                 let root = root.clone();
@@ -785,8 +804,12 @@ impl AppUseCase {
                 return Ok(());
             }
         };
+        let titles_root =
+            super::chosen_titles::titles_folder(&scratch, &row.id).ok_or_else(not_ready)?;
         let mut running = Vec::new();
         let mut held = Vec::new();
+        // Jobs of titles that arrived as files of their own.
+        let mut delivered = HashSet::new();
         for pending_title in &pending {
             let disc_title_id = pending_title.disc_title_id.as_str();
             let source = match (&read, &folder) {
@@ -799,10 +822,8 @@ impl AppUseCase {
                 (ReadDisc::Whole(_) | ReadDisc::Kept(_), None) => {
                     Err(DiscHold::new(refusal::OpticalReason::ReadIncomplete))
                 }
-                (ReadDisc::Titles(titles), _) => titles
-                    .of(disc_title_id)
-                    .map_err(DiscHold::new)
-                    .and_then(|title| {
+                (ReadDisc::Titles(titles), folder) => match titles.of(disc_title_id) {
+                    Ok(super::chosen_titles::TitleHere::File(title)) => {
                         super::chosen_titles::title_path(&scratch, &row.id, disc_title_id)
                             .map(|path| TitleSource::File {
                                 disc: &before,
@@ -813,7 +834,22 @@ impl AppUseCase {
                                 },
                             })
                             .ok_or_else(|| DiscHold::new(refusal::OpticalReason::ReadIncomplete))
-                    }),
+                    }
+                    Ok(super::chosen_titles::TitleHere::Ranges(title)) => folder
+                        .as_ref()
+                        .map(|folder| TitleSource::Ranges {
+                            disc: &before,
+                            folder,
+                            files: &title.files,
+                        })
+                        .ok_or_else(|| DiscHold::new(refusal::OpticalReason::ReadIncomplete)),
+                    Err(reason) => Err(DiscHold::new(reason)),
+                },
+            };
+            let as_file = matches!(source, Ok(TitleSource::File { .. }));
+            let root = match source {
+                Ok(TitleSource::Ranges { .. }) => &titles_root,
+                _ => &root,
             };
             let queued = match source {
                 Ok(source) => {
@@ -821,14 +857,18 @@ impl AppUseCase {
                         &import_id,
                         &title,
                         source,
-                        &root,
+                        root,
                         disc_title_id,
-                        &policy,
+                        &profile,
+                        &payload.quality_profile_id,
                     )
                     .await
                 }
                 Err(hold) => Err(hold),
             };
+            if as_file && let Ok(job_id) = &queued {
+                delivered.insert(job_id.clone());
+            }
             match queued {
                 Ok(job_id) => running.push(DiscImportTitleChange {
                     import_id: import_id.clone(),
@@ -870,13 +910,14 @@ impl AppUseCase {
             let changed = changed?;
             // Nothing copies a title that arrived as its own file: its job
             // goes on once the title says it runs.
-            if matches!(read, ReadDisc::Titles(_)) {
+            if !delivered.is_empty() {
                 self.go_on_with_delivered_titles(
                     running
                         .iter()
                         .zip(&changed)
                         .filter(|(_, changed)| **changed)
-                        .filter_map(|(change, _)| change.job_id.as_deref()),
+                        .filter_map(|(change, _)| change.job_id.as_deref())
+                        .filter(|job_id| delivered.contains(*job_id)),
                 );
             }
         }
@@ -888,8 +929,13 @@ impl AppUseCase {
         Ok(())
     }
 
-    /// Queue the copy of one title of the assembled disc, or why it is held.
+    /// Queue the copy of one title of the assembled disc with `profile`, the
+    /// one `quality_profile_id` gives, or why it is held.
     #[cfg(feature = "runtime-media-analysis")]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one title's place, source and profile"
+    )]
     async fn queue_optical_title(
         &self,
         import_id: &str,
@@ -897,9 +943,11 @@ impl AppUseCase {
         source: TitleSource<'_>,
         root: &std::path::Path,
         disc_title_id: &str,
-        policy: &crate::transcode_profiles::QualityProfileTranscoding,
+        profile: &crate::transcode_profiles::TranscodeProfile,
+        quality_profile_id: &str,
     ) -> Result<String, DiscHold> {
         use crate::media::disc_selection::{self, DiscEvidence};
+        use crate::transcoding::jobs::disc::{HeldRange, HeldRanges};
         // A film's runtime checks its title; an episode's title is the one
         // the operator assigned, and no runtime judges it.
         let evidence = DiscEvidence {
@@ -927,6 +975,35 @@ impl AppUseCase {
                 })?;
                 (remux, None)
             }
+            // Only what the title plays of its clips is here, each stretch in
+            // a file of its own.
+            TitleSource::Ranges {
+                disc,
+                folder,
+                files,
+            } => {
+                let choice = disc_selection::film_title(disc, &evidence, Some(disc_title_id))?;
+                let mut remux =
+                    disc_selection::remux(disc, &choice, root, &folder.dir, &folder.files)?;
+                let held: Vec<HeldRange> = files
+                    .iter()
+                    .map(|file| HeldRange {
+                        range: scryer_transcode_command::MergedRange {
+                            path: file.path.clone(),
+                            offset: file.offset,
+                            length: file.length,
+                        },
+                        file: file.file_name(),
+                    })
+                    .collect();
+                remux
+                    .read_from_ranges(&HeldRanges::new(&held))
+                    .map_err(|clip| {
+                        DiscHold::new(refusal::OpticalReason::ReadIncomplete)
+                            .fact(refusal::FILES_FACT, serde_json::json!([clip]))
+                    })?;
+                (remux, None)
+            }
             // MakeMKV made the operator's title into this file; nothing of
             // the disc is left to judge it by.
             TitleSource::File { disc, file } => {
@@ -934,14 +1011,7 @@ impl AppUseCase {
                 (remux, Some(file))
             }
         };
-        if remux.has_dolby_vision()
-            && let Ok(Some(profile)) = self
-                .services
-                .config
-                .transcode_profiles
-                .get(&policy.transcode_profile_id)
-                .await
-            && crate::transcoding::jobs::disc::dolby_vision_lost_by(&profile)
+        if remux.has_dolby_vision() && crate::transcoding::jobs::disc::dolby_vision_lost_by(profile)
         {
             return Err(DiscHold::new(DiscImportReason::DolbyVisionNeedsRemux));
         }
@@ -955,14 +1025,14 @@ impl AppUseCase {
                     sole_copy: false,
                     delivered,
                 },
-                &policy.transcode_profile_id,
+                profile,
                 crate::transcoding::jobs::TranscodeJobOrigin {
                     queued_by: None,
                     // A read disc is Scryer's own copy: nothing of it is
                     // the operator's to keep.
                     original: Some(crate::transcode_profiles::TranscodeOriginal::Keep),
                     trigger: crate::JobTriggerSource::QualityProfile,
-                    trigger_ref_id: Some(policy.quality_profile_id.clone()),
+                    trigger_ref_id: Some(quality_profile_id.to_string()),
                 },
             )
             .await;
@@ -1083,7 +1153,8 @@ enum ReadDisc {
     Whole(Box<scryer_media_types::DiscMetadata>),
     /// The whole disc, on the worker that read it.
     Kept(scryer_domain::OpticalHeldCopy),
-    /// The chosen titles' own files.
+    /// The chosen titles alone: each its own file, or the stretches of the
+    /// clips it plays.
     Titles(super::chosen_titles::TitlesRead),
 }
 
@@ -1101,6 +1172,13 @@ enum TitleSource<'a> {
         disc: &'a scryer_media_types::DiscMetadata,
         folder: &'a crate::media::disc_folder::StreamFolder,
         copy: &'a scryer_domain::OpticalHeldCopy,
+    },
+    /// The stretches of clips the title plays, each a file in the folder of
+    /// the import's titles; `disc` and `folder` are what the navigation says.
+    Ranges {
+        disc: &'a scryer_media_types::DiscMetadata,
+        folder: &'a crate::media::disc_folder::StreamFolder,
+        files: &'a [super::chosen_titles::KeptRange],
     },
     /// The title's own file; `disc` is what the navigation says of it.
     File {
@@ -1134,7 +1212,7 @@ fn read_stream_folder_blocking(
 /// A Blu-ray's stream folder as the navigation listed it, or the hold its
 /// titles get when it lists none.
 #[cfg(feature = "runtime-media-analysis")]
-fn listed_stream_folder(
+pub(super) fn listed_stream_folder(
     listing: &folder::Listing,
 ) -> Result<crate::media::disc_folder::StreamFolder, DiscHold> {
     let mut found: Option<crate::media::disc_folder::StreamFolder> = None;

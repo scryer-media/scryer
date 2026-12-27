@@ -154,19 +154,6 @@ export function listedPieces(
 }
 
 /**
- * Whether a change of splits took `titleId` away as a title to give episodes
- * to: a run of chapters no longer listed, or a title now listed as its runs.
- */
-export function splitAway(
-  titleId: string,
-  titles: readonly SplitTitle[],
-): boolean {
-  return parseDiscTitleId(titleId).kind === "CHAPTERS"
-    ? !titles.some((title) => title.id === titleId)
-    : listedPieces(titles).has(titleId);
-}
-
-/**
  * The split that gives every run in `runs`. Chapters between two of them,
  * which nothing named, are a part of their own.
  */

@@ -119,6 +119,7 @@ export type DiscMenuFetch =
   | "NO_REGISTRATION"
   | "NOT_SUPPORTED"
   | "LIBRARY_MISSING"
+  | "LIBRARY_NOT_LOADED"
   | "WORKER_FFMPEG_UNSUPPORTED"
   | "OPEN_FAILED"
   | "TIMED_OUT"
@@ -223,6 +224,8 @@ export function menuWaitKey(
       return "optical.menu.aheadNoRegistration";
     case "LIBRARY_MISSING":
       return "optical.menu.aheadLibraryMissing";
+    case "LIBRARY_NOT_LOADED":
+      return "optical.menu.aheadLibraryNotLoaded";
     case "NO_ROOM":
       return "optical.menu.aheadNoRoom";
     case "SCRAMBLED":
@@ -626,4 +629,65 @@ export function titleButtons(
     }
   }
   return found;
+}
+
+/** Where a button's tag is drawn: beside it, or in its corner. */
+export type MenuTagSide = "RIGHT" | "LEFT" | "BELOW" | "ABOVE" | "INSIDE";
+
+/** The room a tag needs beside a button, as a share of the page. */
+const TAG_ROOM = { width: 10, height: 6 } as const;
+
+const TAG_SIDES = ["RIGHT", "LEFT", "BELOW", "ABOVE"] as const;
+
+/** Where a tag beside `place` would sit. */
+function tagBox(
+  place: MenuRectPercent,
+  side: (typeof TAG_SIDES)[number],
+): MenuRectPercent {
+  const middle = place.top + (place.height - TAG_ROOM.height) / 2;
+  const centre = place.left + (place.width - TAG_ROOM.width) / 2;
+  switch (side) {
+    case "RIGHT":
+      return { ...TAG_ROOM, left: place.left + place.width, top: middle };
+    case "LEFT":
+      return { ...TAG_ROOM, left: place.left - TAG_ROOM.width, top: middle };
+    case "BELOW":
+      return { ...TAG_ROOM, left: centre, top: place.top + place.height };
+    case "ABOVE":
+      return { ...TAG_ROOM, left: centre, top: place.top - TAG_ROOM.height };
+  }
+}
+
+function overlaps(a: MenuRectPercent, b: MenuRectPercent): boolean {
+  return (
+    a.left < b.left + b.width &&
+    b.left < a.left + a.width &&
+    a.top < b.top + b.height &&
+    b.top < a.top + a.height
+  );
+}
+
+/**
+ * Which side of the button at `index` its tag goes on, so that the tag
+ * covers neither the button's own words nor another button. Only a button
+ * without room on any side takes its tag in its corner.
+ */
+export function menuTagSide(
+  places: readonly MenuRectPercent[],
+  index: number,
+): MenuTagSide {
+  const place = places[index];
+  if (!place) return "INSIDE";
+  return (
+    TAG_SIDES.find((side) => {
+      const box = tagBox(place, side);
+      return (
+        box.left >= 0 &&
+        box.top >= 0 &&
+        box.left + box.width <= 100 &&
+        box.top + box.height <= 100 &&
+        !places.some((other, at) => at !== index && overlaps(box, other))
+      );
+    }) ?? "INSIDE"
+  );
 }

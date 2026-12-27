@@ -27,7 +27,7 @@ use crate::transcoding::ssh_hosts::session::{ssh_session, tunnel_error};
 use crate::transcoding::ssh_hosts::{DEFAULT_FFMPEG_PATH, TranscodeSshHost};
 use crate::transcoding::started_workers::{
     ExitReason, RunOnce, StartedWorkerExit, StartedWorkerRunner, StartedWorkerSeat,
-    started_worker_id,
+    optical_argument, started_worker_id,
 };
 use crate::transcoding::workers::TranscodeWorkerView;
 use crate::{AppError, AppResult, AppUseCase, User};
@@ -95,9 +95,6 @@ pub fn host_of(executor_id: &str) -> Option<&str> {
         .and_then(|rest| rest.strip_prefix(':'))
 }
 
-/// The one optical argument of a host's worker.
-const OPTICAL_ARG: &str = "--optical";
-
 /// The command that starts the worker on the host. Its standard error
 /// carries warnings only: its log reaches Scryer over the link. `optical`
 /// starts it with disc reading.
@@ -121,9 +118,7 @@ pub fn worker_argv(
         argv.push("--ffmpeg".to_string());
         argv.push(host.ffmpeg_path.clone());
     }
-    if optical {
-        argv.push(OPTICAL_ARG.to_string());
-    }
+    argv.extend(optical_argument(optical).map(str::to_string));
     argv
 }
 
@@ -430,9 +425,9 @@ fn launch_key(host: &TranscodeSshHost, optical: bool) -> String {
         host.ffmpeg_path.as_str(),
     ]
     .join("\n");
-    if optical {
+    if let Some(argument) = optical_argument(optical) {
         key.push('\n');
-        key.push_str(OPTICAL_ARG);
+        key.push_str(argument);
     }
     key
 }
@@ -775,9 +770,9 @@ mod tests {
     fn a_host_worker_reads_discs_only_when_started_for_it() {
         let host = synthetic_host();
         let off = worker_argv(&host, &host.worker_path, "core", false);
-        assert!(!off.iter().any(|arg| arg == OPTICAL_ARG));
+        assert!(!off.iter().any(|arg| arg == "--optical"));
         let on = worker_argv(&host, &host.worker_path, "core", true);
-        assert_eq!(on.last().map(String::as_str), Some(OPTICAL_ARG));
+        assert_eq!(on.last().map(String::as_str), Some("--optical"));
         assert_eq!(&on[..on.len() - 1], off.as_slice(), "only the flag differs");
     }
 

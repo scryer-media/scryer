@@ -391,6 +391,8 @@ type RootSidebarProps = {
   manualImportCountStale?: boolean;
   pluginUpdateCount: number;
   pluginBlockedCount: number;
+  /** Discs in drives, ready to import. */
+  opticalDiscsWaitingCount: number;
   header?: React.ReactNode;
   children?: React.ReactNode;
   onNavigate: (
@@ -769,12 +771,18 @@ function FacetNavBadges({ importCount }: { importCount: number }) {
 function LeafNavBadge({
   count,
   tone = "cta",
+  label,
 }: {
   count: number;
   tone?: NavBadgeTone;
+  label?: string;
 }) {
   return (
-    <span className={cn(LEAF_NAV_BADGE_BASE_CLASS, navBadgeToneClass(tone))}>
+    <span
+      className={cn(LEAF_NAV_BADGE_BASE_CLASS, navBadgeToneClass(tone))}
+      title={label}
+      aria-label={label}
+    >
       {count}
     </span>
   );
@@ -823,6 +831,7 @@ function RootSidebarContent({
   manualImportCountStale = false,
   pluginUpdateCount,
   pluginBlockedCount,
+  opticalDiscsWaitingCount,
   header,
   children,
   onNavigate,
@@ -2062,6 +2071,19 @@ function RootSidebarContent({
                                             >
                                               {activityImportBadgeText}
                                             </span>
+                                          ) : null}
+                                          {entry.id === "optical" &&
+                                          opticalDiscsWaitingCount > 0 ? (
+                                            <LeafNavBadge
+                                              count={opticalDiscsWaitingCount}
+                                              label={t(
+                                                "activity.opticalWaiting",
+                                                {
+                                                  count:
+                                                    opticalDiscsWaitingCount,
+                                                },
+                                              )}
+                                            />
                                           ) : null}
                                         </SidebarMenuSubButton>
                                       </SidebarMenuSubItem>

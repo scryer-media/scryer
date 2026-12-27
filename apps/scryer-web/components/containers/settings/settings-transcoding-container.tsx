@@ -1,5 +1,6 @@
 import { useLocation } from "react-router";
 import { LoadingMark } from "@/components/common/loading-mark";
+import { OpticalDiscsPanel } from "@/components/containers/optical-discs-panel";
 import { RulePaneTabs } from "@/components/views/settings/rule-pane-tabs";
 import { OpticalSettingsPane } from "@/components/views/settings/transcoding/optical-settings-pane";
 import { TRANSCODING_TABS } from "@/components/views/settings/transcoding/transcoding-tabs";
@@ -69,7 +70,10 @@ export function SettingsTranscodingContainer() {
           canManageSystem={canManageSystem}
         />
       ) : section === "optical" ? (
-        <OpticalSettingsPane canManageSystem={canManageSystem} />
+        <>
+          <OpticalDiscsPanel id="settings-optical-discs" />
+          <OpticalSettingsPane canManageSystem={canManageSystem} />
+        </>
       ) : (
         <div className="space-y-4 text-sm">
           <TranscodingSettingsPane canManage={canManage} />

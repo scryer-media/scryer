@@ -3,6 +3,8 @@
 //! may resolve imports in some library; a started one only to those who may
 //! in its title's library. An import a caller may not see is not found.
 
+use std::collections::HashSet;
+
 use chrono::{DateTime, Utc};
 use scryer_domain::{
     DEFAULT_OPTICAL_IMPORTS_PAGE, LibraryPermission, MAX_OPTICAL_IMPORTS_PAGE, OpticalDiscEject,
@@ -317,6 +319,41 @@ impl AppUseCase {
             return Err(not_found(id));
         }
         Ok(row)
+    }
+
+    /// Those of the imports `ids` that [`Self::optical_import`] gives the
+    /// caller. One read for all of them.
+    pub async fn visible_optical_imports(
+        &self,
+        actor: &User,
+        ids: &[String],
+    ) -> AppResult<HashSet<String>> {
+        if ids.is_empty() {
+            return Ok(HashSet::new());
+        }
+        let libraries: HashSet<String> = self
+            .authorized_library_ids(actor, None, LibraryPermission::ResolveImports)
+            .await?
+            .into_iter()
+            .collect();
+        if libraries.is_empty() {
+            return Ok(HashSet::new());
+        }
+        let viewer = self.optical_import_viewer(actor).await?;
+        let found = self
+            .services
+            .workflow
+            .imports
+            .optical_import_access(ids)
+            .await?;
+        Ok(found
+            .into_iter()
+            .filter(|import| match &import.library_id {
+                Some(library) => libraries.contains(library),
+                None => viewer.may_see_unplaced(&import.created_by),
+            })
+            .map(|import| import.id)
+            .collect())
     }
 
     /// A page of the imports the caller may see, newest first: `first`
@@ -1223,6 +1260,7 @@ mod tests {
             worker_id: id.into(),
             name: name.into(),
             off: true,
+            started_at: None,
             optical: None,
         };
         let own = optical_worker_view(

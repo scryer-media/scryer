@@ -2159,7 +2159,6 @@ const cs: LocaleDictionary = {
     "Disky, které se čtou a importují, ty, které čekají na vás, a disky čekající na prozkoumání.",
   "dashboard.discReadingEmpty": "Žádný disk se nečte ani neimportuje.",
   "dashboard.discReadingMore": "Další importy najdete v části Optické disky.",
-  "dashboard.discReadingWaiting": "Čeká na prozkoumání",
   "dashboard.discReadingStart": "Spustit import",
   "dashboard.discReadingInsert": "Vraťte disk zpět",
   "dashboard.lifecycleUpcoming": "Nadcházející akce životního cyklu",
@@ -5272,6 +5271,7 @@ const cs: LocaleDictionary = {
     "Varování zavřeno. Položka v klientovi pro stahování, seedování i soubory zůstaly beze změny. Sledování obnovíte v Zavřených varováních.",
   "queue.importTrackingResumed":
     "Sledování importu obnoveno. Běžné kontroly importu stále platí.",
+  "queue.importCancelRequested": "Bylo požádáno o zrušení importu.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_STATE_NOT_ELIGIBLE":
     "Zavřít lze jen zablokovaný import a obnovit jen zavřený import. Obnovte frontu a zkuste to znovu.",
   "queue.ignoreSuccess": "Stažení ignorováno.",
@@ -11796,6 +11796,7 @@ const cs: LocaleDictionary = {
   "episodeAssign.loadingEpisodes": "Načítání epizod…",
   "episodeAssign.loadFailed": "Načtení epizod se nezdařilo.",
   "episodeAssign.unchanged": "Soubor je už přiřazen k této epizodě.",
+  "episodeAssign.suggested": "Navrženo",
   "episodeAssign.apply": "Přiřadit a přejmenovat",
   "episodeAssign.originalReleaseName": "Původní název vydání",
   "episodeAssign.applying": "Přiřazování…",
@@ -16128,7 +16129,7 @@ const cs: LocaleDictionary = {
   "transcoding.settings.windowEndFor": "Konec okna {{number}}",
   "transcoding.detailsFor": "Podrobnosti: {{name}}",
   "transcoding.profile.audio": "Zvuk",
-  "transcoding.profile.audioCopied": "Zvuk se zkopíruje beze změny.",
+  "transcoding.profile.audioCopied": "Zvukové stopy se zkopírují beze změny.",
   "transcoding.profile.deleteHelp":
     "Profil překódování bude smazán. Tuto akci nelze vrátit.",
   "transcoding.profile.deleteTitle": "Smazat {{name}}?",
@@ -16242,8 +16243,8 @@ const cs: LocaleDictionary = {
     "Soubor se změnil, zatímco ho stroj četl.",
   "transcoding.qualityProfile.help":
     "Převádět soubory získané tímto profilem kvality pomocí profilu překódování.",
-  "transcoding.qualityProfile.noProfiles":
-    "Zatím žádné profily překódování. Vytvořte je v části Automatizace, Překódování.",
+  "transcoding.qualityProfile.noProfiles": "Zatím žádné profily překódování.",
+  "transcoding.qualityProfile.createProfile": "Vytvořit profil překódování",
   "transcoding.qualityProfile.noTranscode": "Nepřekódovávat",
   "transcoding.qualityProfile.original": "Původní soubor",
   "transcoding.original.placeholder": "Zvolte ponechat nebo smazat",
@@ -17756,8 +17757,7 @@ const cs: LocaleDictionary = {
   "optical.refusal.previewTicketExpired":
     "Přístup k tomuto klipu vypršel. Otevřete jej znovu.",
   "optical.drive.import": "Importovat",
-  "optical.drive.viewImport": "Zobrazit import",
-  "optical.drive.viewTitleImport": "Zobrazit import tohoto titulu",
+  "optical.drive.continueImport": "Pokračovat v importu",
   "optical.drive.eject": "Vysunout",
   "optical.ejected": "Mechanika disku byla otevřena.",
   "optical.importCancelled": "Import disku byl zrušen.",
@@ -17782,6 +17782,8 @@ const cs: LocaleDictionary = {
     "Nabídka se zobrazí po kopírování. Před kopírováním může přijít, když je MakeMKV na workeru registrován.",
   "optical.menu.aheadLibraryMissing":
     "Nabídka se zobrazí po kopírování: na workeru není nainstalována knihovna MakeMKV.",
+  "optical.menu.aheadLibraryNotLoaded":
+    "Nabídka se zobrazí po kopírování: knihovna MakeMKV na workeru je, ale jeho systém ji nenačetl.",
   "optical.menu.aheadNoRoom":
     "Nabídka se zobrazí po kopírování: worker nemá dost volného místa pro soubory nabídky.",
   "optical.menu.aheadCopyProtected":
@@ -17810,8 +17812,7 @@ const cs: LocaleDictionary = {
   "optical.menu.buttonLabel": "Tlačítko {{number}}: {{action}}",
   "optical.menu.opensPage": "Otevře stránku nabídky {{number}}",
   "optical.menu.heading": "Nabídka disku",
-  "optical.menu.hint":
-    "Vyberte tlačítko a zvolíte titul, který přehrává. Tlačítka, která nic nevybírají, jsou zobrazena, ale nic nedělají.",
+  "optical.menu.enlarge": "Zvětšit",
   "optical.menu.selectsTitle": "Vybere {{title}}",
   "optical.menu.selectsTitleChapter":
     "Vybere {{title}} od kapitoly {{chapter}}",
@@ -17840,10 +17841,57 @@ const cs: LocaleDictionary = {
     "Co přehraje, není známo: jeho příkazy jsou příliš dlouhé na sledování",
   "optical.menu.dependsOn.unknown":
     "Co přehraje, se rozhodne až při přehrávání disku",
+  "activity.opticalWaiting": "Disky čekající na import: {{count}}",
+  "optical.discKind.audioCd": "Zvukové CD",
+  "optical.drive.notVideo": "Není to disk s videem",
+  "optical.drive.imported": "Importováno",
+  "optical.status.starting": "Načítání titulů",
+  "optical.start.planTranscodeWith": "překódováno s profilem {{profile}}",
+  "optical.refusal.startFailed":
+    "Import se nepodařilo spustit. Spusťte ho znovu.",
+  "optical.refusal.titleNotDecrypted":
+    "Část tohoto titulu zůstala zašifrovaná. Přečtěte ho znovu.",
+  "optical.refusal.titleSyncLost":
+    "MakeMKV vrátil pro tento titul data, která nejsou video. Přečtěte ho znovu.",
+  "optical.refusal.titleLibraryEnded":
+    "MakeMKV se při čtení tohoto titulu zastavil. Přečtěte ho znovu.",
+  "optical.refusal.titleLibraryMissing":
+    "Na workeru není nainstalována knihovna MakeMKV.",
+  "optical.refusal.titleLibraryNotLoaded":
+    "Knihovna MakeMKV na workeru je, ale jeho systém ji nenačetl.",
+  "optical.refusal.titleDiscNotOpened": "MakeMKV nedokázal disk otevřít.",
+  "optical.refusal.titleNoRegistration": "MakeMKV na workeru není registrován.",
+  "optical.refusal.titleNotOnDisc": "Disk neobsahuje celé video tohoto titulu.",
+  "optical.refusal.titleReadStopped": "Čtení tohoto titulu bylo zastaveno.",
+  "optical.refusal.titleReadTimedOut":
+    "Čtení tohoto titulu trvalo příliš dlouho.",
+  "optical.refusal.titleNoRoom":
+    "Worker nemá pro tento titul dost volného místa.",
+  "optical.refusal.titleNotWritten": "Worker nedokázal tento titul uložit.",
+  "optical.refusal.titleHelperFailed":
+    "Čtení tohoto titulu na workeru selhalo.",
+  "optical.cause.rangesNotRead": "Nepřečetlo se celé video vybraných titulů.",
+  "optical.preview.none": "Zatím žádné náhledy.",
+  "optical.earlyPreview.scrambled":
+    "Náhledy tohoto disku se objeví během jeho čtení.",
+  "optical.earlyPreview.stopped": "Vytváření náhledů bylo zastaveno.",
+  "optical.earlyPreview.notSupported":
+    "Tento worker neumí vytvářet náhledy před čtením.",
+  "optical.earlyPreview.noTitles": "Disk nemá žádné tituly k náhledu.",
+  "optical.earlyPreview.titleLimit":
+    "Disk má příliš mnoho titulů na to, aby měly náhled všechny.",
+  "optical.earlyPreview.noPicture":
+    "Z tohoto titulu se nepodařilo získat žádný snímek.",
+  "optical.earlyPreview.clipUnreadable":
+    "Video tohoto titulu se pro náhled nepodařilo přečíst.",
+  "optical.earlyPreview.decryptFailed":
+    "Video na disku se pro náhledy nepodařilo dešifrovat.",
+  "optical.earlyPreview.noRoom": "Worker nemá pro náhledy dost volného místa.",
+  "optical.earlyPreview.timedOut": "Vytváření náhledů trvalo příliš dlouho.",
+  "optical.earlyPreview.uploadFailed": "Náhledy do Scryeru nedorazily.",
   "optical.preview.showFrames": "Zobrazit snímky kapitol",
   "optical.preview.show": "Náhled",
   "optical.preview.hide": "Skrýt náhled",
-  "optical.preview.notReadYet": "Náhledy budou k dispozici po načtení disku.",
   "optical.preview.titleNotCopiedYet":
     "Náhled bude k dispozici, jakmile se tento titul zkopíruje z disku.",
   "optical.preview.readFailed":
@@ -17889,17 +17937,10 @@ const cs: LocaleDictionary = {
     "Pokračuje se v dřívějším čtení: {{received}} z {{total}} už přijato",
   "optical.action.view": "Zobrazit",
   "optical.action.review": "Zkontrolovat",
-  "optical.action.tryMakemkv": "Zkusit MakeMKV",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV se při spuštění spojí po síti se svým výrobcem a Scryer to nemůže vypnout.",
-  "optical.copy.heading": "Co z disku kopírovat",
-  "optical.copy.settingHelp":
-    "Použije se, pokud import neurčí jinak. Disk, který nelze číst po titulech, se zkopíruje celý.",
-  "optical.copy.wholeDisc": "Celý disk",
-  "optical.copy.wholeDiscHelp":
-    "Zkopíruje vše, co na disku je. Tituly můžete vybírat během čtení i později bez disku.",
   "optical.place.worker":
     "Disk zůstává na workeru, který ho čte. Ten vytvoří tituly a do Scryeru pošle jen je.",
   "optical.place.profileEncodes":
@@ -17914,21 +17955,6 @@ const cs: LocaleDictionary = {
     "Celý disk se posílá do Scryeru, protože worker neumí jeho tituly zkopírovat.",
   "optical.place.alreadyStarted":
     "Celý disk se posílá do Scryeru, protože jeho část už poslalo dřívější čtení.",
-  "optical.copy.selectedTitles": "Jen tituly, které vyberu (MakeMKV)",
-  "optical.copy.selectedTitlesHelp":
-    "Tituly vyberete před čtením. Nabídka disku, snímky a ukázky vyžadují celý disk a pro pozdější přidání titulu je disk potřeba znovu.",
-  "optical.copy.chosenBanner":
-    "Čtou se jen tituly, které jste vybrali. Pro pozdější přidání dalšího titulu bude disk potřeba znovu.",
-  "optical.copy.scan": "Vypsat tituly",
-  "optical.copy.scanIntro":
-    "MakeMKV nejprve vypíše tituly, které z tohoto disku umí přečíst. Otevře přitom disk a trvá to asi minutu.",
-  "optical.copy.scanning": "MakeMKV vypisuje tituly disku…",
-  "optical.copy.scanFailed": "Tituly se nepodařilo vypsat: {{reason}}",
-  "optical.copy.notOffered": "Tituly, které nelze přečíst samostatně",
-  "optical.copy.notOfferedHelp":
-    "Chcete-li je importovat, zkopírujte celý disk. Týká se to třeba epizod, které MakeMKV nabízí jen jako jeden dlouhý titul.",
-  "optical.copy.noneOffered":
-    "Žádný titul tohoto disku nelze přečíst samostatně. Chcete-li je importovat, zvolte celý disk.",
   "optical.withheld.title": "Tituly, které Scryer nemůže importovat",
   "optical.withheld.help":
     "Tyto tituly jsou dost dlouhé na to, aby byly epizodou, takže mezi nimi může být některá epizoda z tohoto disku.",
@@ -17941,10 +17967,9 @@ const cs: LocaleDictionary = {
   "optical.import.noTitle": "Zatím nebyl vybrán žádný titul",
   "optical.import.copyKeptUntil": "Kopie uchována do {{date}}",
   "optical.film.target": "Import do",
+  "optical.film.targetHidden":
+    "Titul vybraný pro tento disk nemáte oprávnění vidět.",
   "optical.film.qualityProfile": "Profil kvality: {{profile}}",
-  "optical.film.readBanner":
-    "Titul můžete vybrat, zatímco se disk ještě čte. Import začne, jakmile čtení skončí a váš výběr bude potvrzen.",
-  "optical.film.readDone": "Disk byl přečten.",
   "optical.film.chooseTitle":
     "Vyberte, který titul tohoto disku je film. Importuje se jen tento titul.",
   "optical.mapping.discTitle": "Titul disku",
@@ -17965,7 +17990,6 @@ const cs: LocaleDictionary = {
   "optical.split.lastChapter": "Poslední použitá kapitola",
   "optical.split.useWhole": "Použít celý titul",
   "optical.split.followMenu": "Rozdělit podle nabídky disku",
-  "optical.split.listing": "Aktualizují se tituly…",
   "optical.split.unused": "Nepoužité kapitoly: {{chapters}}",
   "optical.split.parentNotOffered":
     "Rozděleno podle kapitol. Epizody přiřaďte částem níže.",
@@ -17985,7 +18009,7 @@ const cs: LocaleDictionary = {
   "optical.mapping.partOf": "Položka {{number}} titulu {{title}}",
   "optical.mapping.playsParts": "Přehraje postupně svých {{count}} položek",
   "optical.mapping.playAllNotOffered":
-    "Přehrát vše: přehrává jiné tituly disku jeden po druhém a neimportuje se. Přiřaďte epizody těmto titulům.",
+    "Přehrát vše: přehrává jiné tituly disku jeden po druhém a neimportuje se.",
   "optical.mapping.possiblePlayAll":
     "Přehraje dva z uvedených titulů po sobě. Propojte buď tento titul, nebo ty dva.",
   "optical.mapping.menuButton": "Tlačítko nabídky pro {{title}}",
@@ -18062,8 +18086,8 @@ const cs: LocaleDictionary = {
     "Žádný titul neskončil bez svého souboru, proto není co zkoušet znovu.",
   "optical.refusal.readNotAcceptable":
     "Žádný vybraný titul nečeká na soubor, který čtení nepřečetlo celý, takže není co přijmout.",
-  "optical.refusal.noTranscodePolicy":
-    "Profil kvality titulu nemá zásadu překódování, proto nelze zkopírovat žádný titul disku.",
+  "optical.refusal.profileNotFound":
+    "Profil kvality nebo profil překódování, který používá, už neexistuje. Vyberte jiný profil kvality.",
   "optical.workers.title": "Čtení disků",
   "optical.workers.help":
     "Zda Scryer čte disky na jednotlivých workerech a jaké čtečky každý worker má.",
@@ -18097,18 +18121,17 @@ const cs: LocaleDictionary = {
     "Mechanika nedovolila čtečce tento disk odemknout. Přečtěte ho znovu, nebo níže zvolte jinou čtečku.",
   "optical.refusal.readerDriveUnresolved":
     "MakeMKV nedokázal určit, ve které mechanice tento disk je, takže se nic nepřečetlo. Přečtěte ho znovu, nebo níže zvolte jinou čtečku.",
-  "optical.refusal.titleNotMapped":
-    "MakeMKV tento titul samostatně nenabízí. Chcete-li ho importovat, zkopírujte celý disk.",
+  "optical.refusal.titleNotMapped": "MakeMKV tento titul samostatně nenabízí.",
   "optical.refusal.titleTooLarge":
     "Tento titul vyšel větší než místo, které pro něj bylo vyhrazeno, takže nebyl odeslán. Přečtěte ho znovu.",
   "optical.refusal.titlesModeUnavailable":
-    "MakeMKV na workeru neumí číst jednotlivé tituly. Zkopírujte místo toho celý disk.",
+    "MakeMKV na workeru neumí číst jednotlivé tituly. Scryer místo toho přečte celý disk.",
   "optical.refusal.titleScanRequired":
     "Nejprve nechte MakeMKV vypsat tituly disku.",
   "optical.refusal.titleScanTimedOut":
-    "Vypisování titulů disku trvalo MakeMKV příliš dlouho. Zkuste to znovu, nebo zkopírujte celý disk.",
+    "Vypisování titulů disku trvalo MakeMKV příliš dlouho. Scryer místo toho přečte celý disk.",
   "optical.refusal.titleNotOffered":
-    "Vybraný titul nelze přečíst samostatně. Vyberte jiné, nebo zkopírujte celý disk.",
+    "Vybraný titul nelze přečíst samostatně. Vyberte jiné.",
   "optical.refusal.titleNotListed": "MakeMKV tento titul neuvádí.",
   "optical.refusal.titleClipNotOffered":
     "MakeMKV to nabízí jen jako součást delšího titulu.",
@@ -18134,7 +18157,7 @@ const cs: LocaleDictionary = {
   "optical.refusal.titleHashMismatch":
     "Tento titul nedorazil tak, jak ho worker přečetl. Přečtěte ho znovu.",
   "optical.refusal.titleReadFailed":
-    "MakeMKV z tohoto titulu nedokázal vytvořit soubor. Přečtěte ho znovu, nebo zkopírujte celý disk.",
+    "MakeMKV z tohoto titulu nedokázal vytvořit soubor. Přečtěte ho znovu.",
   "optical.refusal.titleNotRead":
     "Tento titul nebyl přečten. Vložte disk zpět a přečtěte ho znovu.",
   "optical.refusal.workerCopyGone":
@@ -18254,14 +18277,9 @@ const cs: LocaleDictionary = {
   "optical.disc.ejected": "Disk byl vysunut a lze jej vyjmout.",
   "optical.disc.ejectFailed":
     "Disk nebyl vysunut: {{reason}} Lze jej vyjmout ručně.",
-  "optical.mapping.intro":
-    "Každému titulu disku, který chcete importovat, přiřaďte jeho epizody. Tituly bez epizody se neimportují.",
-  "optical.mapping.season": "Řada",
-  "optical.mapping.allSeasons": "Všechny řady",
   "optical.import.cancelDescription":
-    "Čtení se zastaví a dosud načtená kopie disku se odstraní. Tituly, které už jsou ve vaší knihovně, zůstanou na svém místě.",
+    "Import i vše, co pro něj bylo z disku načteno, se zahodí. Tituly, které už jsou v knihovně, zůstanou na místě.",
   "optical.import.keepImport": "Ponechat import",
-  "optical.mapping.confirmed": "Tyto díly jsou pro tituly disku potvrzeny.",
   "optical.refusal.readUnvouched":
     "Čtečka skončila bez hlášení problému, ale nemůže potvrdit, že tento titul přečetla celý.",
   "optical.refusal.existingFilesUnanswered":
@@ -18294,17 +18312,15 @@ const cs: LocaleDictionary = {
     "Vadných je {{size}}, poprvé v {{file}} v sektoru {{sector}}.",
   "optical.import.unvouchedHeld":
     "Čtečka nehlásila žádný problém, ale nemůže potvrdit, že tento titul přečetla celý: {{files}}. Použijte toto čtení tak, jak je, nebo disk přečtěte znovu.",
-  "optical.film.inspectingNoTitle":
-    "Vyberte titul z knihovny, ke kterému tento disk patří. Potom vyberte, co se má z disku importovat.",
-  "optical.start.intro":
-    "Vyberte, co se má importovat, odpovězte na otázky níže a spusťte import. Potom se Scryer ozve, jen když se něco nepovede.",
-  "optical.start.underWay":
-    "Vaše volby jsou uloženy. Po přečtení disku se jeho tituly samy překódují a importují.",
   "optical.start.series": "Přečíst disk a importovat tituly ({{count}})",
-  "optical.start.chosenTitles":
-    "Přečíst jen tyto tituly a importovat ({{count}})",
   "optical.start.film": "Přečíst disk a importovat film",
-  "optical.start.readOnly": "Přečíst disk hned, tituly vybrat později",
+  "optical.start.planTitles": "Přečte jen vybrané tituly ({{count}})",
+  "optical.start.planDisc": "Přečte celý disk",
+  "optical.start.planSize": "asi {{size}}",
+  "optical.start.planRemux": "zachováno jako remux",
+  "optical.start.planRemuxSize":
+    "zachováno jako remux o velikosti asi {{size}}",
+  "optical.start.planTranscode": "překódováno",
   "optical.start.cannot": "Tento import zatím nelze spustit. {{reason}}",
   "optical.start.profileNotEncodable":
     "Profil překódování „{{profile}}“ kóduje do {{format}} a žádný připojený worker to neumí. Připojte takový, který to umí, nebo vyberte jiný profil kvality.",
@@ -18337,70 +18353,27 @@ const cs: LocaleDictionary = {
     "Pokud čtečka nehlásí problém, její čtení se použije. Přijal(a) {{name}}, {{time}}.",
   "optical.answers.existingReplaced": "Stávající soubory se nahradí.",
   "optical.answers.existingKept": "Stávající soubory se ponechají.",
+  "optical.answers.nothingAsked": "Tento import nepotřeboval žádné odpovědi.",
   "optical.answers.save": "Uložit odpovědi",
   "optical.mapping.change": "Změnit",
+  "optical.mapping.details": "Podrobnosti: {{title}}",
+  "optical.mapping.remove": "Odebrat {{title}}",
+  "optical.mapping.removed": "Odebráno",
+  "optical.mapping.restore": "Vrátit {{title}}",
   "optical.mapping.notImported": "Neimportuje se",
-  "optical.assign.episode": "Epizoda k propojení",
-  "optical.assign.choose": "Vyberte epizodu",
-  "optical.assign.allLinked": "Všechny epizody jsou propojené",
-  "optical.assign.instructions":
-    "Vyberte epizodu a pak proklikejte nabídku až k tlačítku, které ji přehrává. Každé kliknutí ji propojí a přejde na další nepropojenou epizodu.",
-  "optical.assign.onTitle": "· v {{title}}",
-  "optical.assign.unlink": "Zrušit propojení",
-  "optical.assign.undo": "Zpět",
-  "optical.assign.linked": "{{episode}} je propojena s {{title}}.",
-  "optical.assign.added":
-    "{{title}} nyní obsahuje {{others}} a {{episode}} společně, jako jeden soubor.",
-  "optical.assign.moved": "{{episode}} byla přesunuta z {{from}} do {{title}}.",
-  "optical.assign.already": "{{title}} už obsahuje {{episode}}.",
-  "optical.assign.otherSeason":
-    "{{title}} obsahuje epizody jiné řady a jeden titul je jeden soubor v jedné složce řady. Nic nebylo propojeno.",
   "optical.assign.playAll":
     "Toto tlačítko přehrává všechny epizody za sebou, a proto ho nelze propojit s jednou epizodou. Klikněte na tlačítko samotné epizody.",
-  "optical.assign.listing": "Přidávání {{title}} do seznamu před propojením…",
+  "optical.assign.listing": "Přidávání {{title}} do seznamu…",
   "optical.assign.notImportable":
     "{{title}} nelze importovat, proto nebylo nic propojeno.",
-  "optical.assign.unlinked": "{{episode}} už není propojena.",
-  "optical.assign.undone": "Vráceno: {{episode}} je zpět tam, kde byla.",
   "optical.assign.buttonHolds": "{{action}}; obsahuje {{episodes}}",
-  "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests": "{{action}}; návrh: {{episode}}",
-  "optical.suggestions.suggested": "Návrh: {{episode}}",
-  "optical.suggestions.accept": "Přijmout",
-  "optical.suggestions.acceptLabel":
-    "Propojit {{episode}} s {{title}} podle návrhu",
-  "optical.suggestions.loading":
-    "Zjišťování v TheDiscDB, které epizody disk obsahuje…",
-  "optical.suggestions.noRecord":
-    "TheDiscDB pro tento disk nemá žádné epizody.",
   "optical.suggestions.otherTitle":
     "TheDiscDB tento disk zná, ale ne jako tento seriál, proto nic nenavrhuje.",
-  "optical.suggestions.noComparableId":
-    "Návrhy z TheDiscDB nejsou k dispozici: tento seriál nemá ve Scryeru žádné ID TMDB ani IMDb.",
-  "optical.suggestions.unavailable":
-    "TheDiscDB není dostupná. Dotaz se zopakuje při příštím otevření tohoto importu.",
-  "optical.suggestions.available":
-    "TheDiscDB navrhuje epizody pro tituly tohoto disku. Nic se nepropojí, dokud návrh nepřijmete.",
-  "optical.suggestions.noMatch":
-    "TheDiscDB tento disk zná, ale žádná z jeho epizod neodpovídá epizodám tohoto seriálu.",
+  "optical.suggestions.filled": "Vyplnil Scryer",
   "optical.suggestions.sourceTheDiscDb": "z TheDiscDB",
   "optical.suggestions.sourceMenuText": "z menu disku",
   "optical.suggestions.sourceMenuPageLink": "ze stránky menu disku",
   "optical.suggestions.sourceBoth": "z TheDiscDB a menu disku",
-  "optical.suggestions.menuAvailable":
-    "Text tlačítek v menu disku navrhuje epizody pro jeho tituly. Nic se nepropojí, dokud návrh nepřijmete.",
-  "optical.suggestions.menuNoMatch":
-    "Text tlačítek v menu disku jednoznačně neodpovídá názvům epizod tohoto seriálu.",
-  "optical.suggestions.menuNoTitles":
-    "Menu disku je přečtené, ale není známo, které tituly jeho tlačítka přehrávají, takže jeho text nic nenavrhuje.",
-  "optical.suggestions.menuUnavailable":
-    "Worker, který vykreslil menu disku, neumí číst text jeho tlačítek.",
-  "optical.suggestions.menuFailed":
-    "Text tlačítek v menu disku se nepodařilo přečíst.",
-  "optical.suggestions.useAll": "Použít návrhy",
-  "optical.suggestions.used":
-    "Navržené epizody jsou propojeny s tituly, které žádnou neměly.",
-  "optical.suggestions.undone": "Vráceno: navržená propojení jsou odebrána.",
   "networkShares.title": "Síťové sdílené složky",
   "networkShares.help":
     "Scryer se ke sdílené složce na NAS nebo jiném počítači připojuje sám.",

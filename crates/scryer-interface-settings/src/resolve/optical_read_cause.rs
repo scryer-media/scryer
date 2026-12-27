@@ -42,6 +42,7 @@ impl From<OpticalReadCauseKind> for OpticalReadCauseKindValue {
             OpticalReadCauseKind::Damaged => Self::Damaged,
             OpticalReadCauseKind::Unvouched => Self::Unvouched,
             OpticalReadCauseKind::ReadsDisagree => Self::ReadsDisagree,
+            OpticalReadCauseKind::RangesNotRead => Self::RangesNotRead,
             OpticalReadCauseKind::DiscNotHeld => Self::DiscNotHeld,
             OpticalReadCauseKind::TitleNotSent => Self::TitleNotSent,
             OpticalReadCauseKind::TitleNotMapped => Self::TitleNotMapped,

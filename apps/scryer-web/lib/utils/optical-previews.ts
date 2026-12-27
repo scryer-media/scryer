@@ -8,10 +8,14 @@
 
 import type {
   OpticalDiscPlace,
+  OpticalEarlyPreviewCause,
+  OpticalEarlyPreviews,
+  OpticalEarlyStill,
   OpticalPreviewAvailability,
   OpticalReadPhase,
 } from "@/lib/graphql/optical";
 import type { OpticalRefusalReason } from "./optical-error-message.ts";
+import type { OpticalTitlePart } from "./optical-piece-types.ts";
 
 /** Why an import, or one title of it, has no previews to ask for. */
 export type PreviewsUnavailable =
@@ -93,12 +97,114 @@ export function titlesToAskAbout(
 
 /** The sentence shown for each reason. */
 export const PREVIEWS_UNAVAILABLE_KEYS: Record<PreviewsUnavailable, string> = {
-  NOT_READ_YET: "optical.preview.notReadYet",
+  NOT_READ_YET: "optical.preview.none",
   TITLE_NOT_COPIED_YET: "optical.preview.titleNotCopiedYet",
   READ_FAILED: "optical.preview.readFailed",
   SELECTED_TITLES_ONLY: "optical.preview.selectedTitlesOnly",
   DISC_ON_WORKER: "optical.preview.discOnWorker",
 };
+
+/** Why stills taken ahead of the read did not come. */
+export const EARLY_PREVIEW_CAUSE_KEYS: Record<
+  OpticalEarlyPreviewCause,
+  string
+> = {
+  STOPPED: "optical.earlyPreview.stopped",
+  NOT_SUPPORTED: "optical.earlyPreview.notSupported",
+  NO_REGISTRATION: "optical.refusal.titleNoRegistration",
+  LIBRARY_MISSING: "optical.refusal.titleLibraryMissing",
+  LIBRARY_NOT_LOADED: "optical.refusal.titleLibraryNotLoaded",
+  DISC_NOT_OPENED: "optical.refusal.titleDiscNotOpened",
+  DISC_UNREADABLE: "optical.refusal.discUnreadable",
+  DISC_CHANGED: "optical.refusal.discChanged",
+  DRIVE_BUSY: "optical.refusal.driveBusy",
+  NO_TITLES: "optical.earlyPreview.noTitles",
+  TITLE_LIMIT: "optical.earlyPreview.titleLimit",
+  SCRAMBLED: "optical.earlyPreview.scrambled",
+  NO_ACCESS_POINT: "optical.earlyPreview.noPicture",
+  CLIP_NOT_FOUND: "optical.refusal.titleNotOnDisc",
+  CLIP_UNREADABLE: "optical.earlyPreview.clipUnreadable",
+  DECRYPT_FAILED: "optical.earlyPreview.decryptFailed",
+  NOT_DECODED: "optical.earlyPreview.noPicture",
+  TOO_LARGE: "optical.preview.failed",
+  NO_ROOM: "optical.earlyPreview.noRoom",
+  TIMED_OUT: "optical.earlyPreview.timedOut",
+  HELPER_FAILED: "optical.preview.failed",
+  UPLOAD_FAILED: "optical.earlyPreview.uploadFailed",
+  UNKNOWN: "optical.preview.failed",
+};
+
+/** A disc title, or a part of one, as its stills are looked up. */
+export type PreviewedTitle = { id: string; partOf?: OpticalTitlePart | null };
+
+function earlyTitle(early: OpticalEarlyPreviews | null, titleId: string) {
+  return early?.titles.find((title) => title.discTitleId === titleId) ?? null;
+}
+
+/**
+ * The stills taken of a title ahead of the read. A run of chapters has those
+ * of its title that lie at one of its chapters.
+ */
+export function earlyStills(
+  early: OpticalEarlyPreviews | null,
+  title: PreviewedTitle,
+): readonly OpticalEarlyStill[] {
+  const own = earlyTitle(early, title.id)?.stills ?? [];
+  const chapters = title.partOf?.chapters;
+  if (own.length > 0 || !title.partOf || !chapters) return own;
+  return (earlyTitle(early, title.partOf.titleId)?.stills ?? []).filter(
+    ({ chapter }) =>
+      chapter !== null && chapter >= chapters.first && chapter <= chapters.last,
+  );
+}
+
+/** Whether a title's stills may still come ahead of the read. */
+export function earlyStillsAwaited(
+  early: OpticalEarlyPreviews | null,
+  title: PreviewedTitle,
+): boolean {
+  if (!early?.running || earlyStills(early, title).length > 0) return false;
+  // One that already failed is not coming.
+  return !earlyTitle(early, title.id)?.missing.length;
+}
+
+/**
+ * What to say over the titles of an import whose previews cannot be asked
+ * for, as a translation key: null while stills are here or coming, or when
+ * nobody knows yet whether any will.
+ */
+export function previewsNoticeKey(
+  importWide: PreviewsUnavailable | null,
+  early: OpticalEarlyPreviews | null,
+): string | null {
+  if (importWide === null || early?.running) return null;
+  if (early?.titles.some((title) => title.stills.length > 0)) return null;
+  if (importWide !== "NOT_READ_YET") {
+    return PREVIEWS_UNAVAILABLE_KEYS[importWide];
+  }
+  if (early?.cause) return EARLY_PREVIEW_CAUSE_KEYS[early.cause];
+  return early?.state === "FAILED" ? "optical.preview.failed" : null;
+}
+
+/**
+ * What an opened title without anything to show says, as a translation key;
+ * null when it has stills or its previews can be asked for.
+ */
+export function titlePreviewsNoticeKey(
+  unavailable: PreviewsUnavailable | null,
+  early: OpticalEarlyPreviews | null,
+  title: PreviewedTitle,
+): string | null {
+  if (unavailable === null || earlyStills(early, title).length > 0) return null;
+  if (earlyStillsAwaited(early, title)) return "optical.preview.running";
+  if (unavailable !== "NOT_READ_YET") {
+    return PREVIEWS_UNAVAILABLE_KEYS[unavailable];
+  }
+  const cause = earlyTitle(early, title.id)?.missing[0]?.cause ?? early?.cause;
+  return cause
+    ? EARLY_PREVIEW_CAUSE_KEYS[cause]
+    : PREVIEWS_UNAVAILABLE_KEYS.NOT_READ_YET;
+}
 
 export type OpticalPreviewView = {
   kind: "CHAPTER_FRAMES" | "SCRUB_STRIP" | "CLIP";

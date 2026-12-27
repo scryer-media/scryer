@@ -1,7 +1,7 @@
 import type { OpticalDrive, OpticalImport } from "../graphql/optical.ts";
 import {
   opticalDriveCanInspect,
-  opticalImportHoldsDrive,
+  opticalImportIsOfDisc,
 } from "./optical-drives.ts";
 import { opticalImportAwaitsStart } from "./optical-import-status.ts";
 
@@ -23,6 +23,7 @@ export type DashboardDiscImport = Pick<
   | "discPlace"
   | "titleId"
   | "titleName"
+  | "startWaiting"
   | "progress"
 > & {
   readAttempts: Pick<
@@ -30,11 +31,6 @@ export type DashboardDiscImport = Pick<
     "attempt" | "mostAttempts"
   > | null;
 };
-
-export type DashboardDiscDrive = Pick<
-  OpticalDrive,
-  "id" | "workerName" | "state" | "label"
->;
 
 /** What an import that waits for the operator asks for. */
 export type DiscAsk = "START" | "INSERT_DISC" | "RETRY" | "REVIEW";
@@ -82,9 +78,9 @@ export function discImportsByNeed(
  * names another disc was read before this one went in.
  */
 export function drivesWaitingForInspection(
-  drives: readonly DashboardDiscDrive[],
+  drives: readonly OpticalDrive[],
   imports: readonly DashboardDiscImport[],
-): DashboardDiscDrive[] {
+): OpticalDrive[] {
   const byDrive = new Map<string, DashboardDiscImport[]>();
   for (const row of imports) {
     const rows = byDrive.get(row.driveId);
@@ -94,12 +90,8 @@ export function drivesWaitingForInspection(
   return drives.filter(
     (drive) =>
       opticalDriveCanInspect(drive) &&
-      !(byDrive.get(drive.id) ?? []).some(
-        (row) =>
-          opticalImportHoldsDrive(row) ||
-          row.discLabel === null ||
-          drive.label === null ||
-          row.discLabel === drive.label,
+      !(byDrive.get(drive.id) ?? []).some((row) =>
+        opticalImportIsOfDisc(drive, row),
       ),
   );
 }

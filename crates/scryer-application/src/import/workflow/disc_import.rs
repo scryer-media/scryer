@@ -49,6 +49,7 @@ pub(crate) async fn complete_disc_import(
     title_id: &str,
     output: &Path,
     disc: Option<&crate::transcoding::jobs::disc::DiscRemux>,
+    encoded: Option<&crate::contracts::MediaAnalysisLabels>,
     original: &DiscOriginalChoice,
 ) -> AppResult<DiscImportPlacement> {
     let imports = &app.services.workflow.imports;
@@ -59,7 +60,7 @@ pub(crate) async fn complete_disc_import(
         )
     })?;
     if record.import_type == ImportType::OpticalDisc {
-        return complete_optical_title(app, &record, disc_title_id, output, disc).await;
+        return complete_optical_title(app, &record, disc_title_id, output, disc, encoded).await;
     }
     let title_placed = imports
         .disc_import_titles(import_id)
@@ -984,17 +985,22 @@ pub(super) async fn start_disc_import(
                 DiscImportReason::NoRemuxPolicy.into(),
             )));
         };
+        let Some(profile) = app
+            .services
+            .config
+            .transcode_profiles
+            .get(&policy.transcode_profile_id)
+            .await?
+        else {
+            return Ok(DiscStart::Held(Some(
+                DiscImportReason::NoRemuxPolicy.into(),
+            )));
+        };
         // A 10-bit AV1 or HEVC encode by a software encoder carries Dolby
         // Vision, and a copy keeps it. A profile
         // that encodes with settings no Dolby Vision encoder meets, or that
         // rewrites the file only to convert audio, would lose it.
         if remux.has_dolby_vision()
-            && let Some(profile) = app
-                .services
-                .config
-                .transcode_profiles
-                .get(&policy.transcode_profile_id)
-                .await?
             && crate::transcoding::jobs::disc::dolby_vision_lost_by(&profile)
         {
             return Ok(DiscStart::Held(Some(
@@ -1034,7 +1040,7 @@ pub(super) async fn start_disc_import(
                             sole_copy: true,
                             delivered: None,
                         },
-                        &policy.transcode_profile_id,
+                        &profile,
                         crate::transcoding::jobs::TranscodeJobOrigin {
                             queued_by: crate::WorkOwner::of(actor).user_id().map(str::to_string),
                             original: Some(policy.original),
@@ -1566,16 +1572,19 @@ pub(crate) async fn disc_title_placed(
         }))
 }
 
-/// A release name for a title copied from a read disc, from the disc's own
-/// facts: the film's name and year, the resolution and source its type
-/// implies, the remux marker and the copy's first video and audio codecs.
-/// It names no group.
+/// A release name for a title of a read disc: the film's name and year, a
+/// resolution, the disc's source and the first video and audio codecs. It
+/// names no group. A copied title takes the resolution its disc's type
+/// implies and the copy's codecs, and is a remux. An encoded one is not: it
+/// takes what `encoded` measured of the encoder's file, and leaves out what
+/// was not.
 pub(crate) fn optical_release_name(
     title: &scryer_domain::Title,
     disc_type: Option<OpticalDiscType>,
     disc: Option<&crate::transcoding::jobs::disc::DiscRemux>,
+    encoded: Option<&crate::contracts::MediaAnalysisLabels>,
 ) -> String {
-    use crate::transcoding::jobs::disc::DiscTrackKind;
+    use crate::transcoding::jobs::disc::{DiscStage, DiscTrackKind};
     let mut parts: Vec<String> = vec![title.name.clone()];
     if let Some(year) = title.year {
         parts.push(year.to_string());
@@ -1585,15 +1594,27 @@ pub(crate) fn optical_release_name(
         Some(OpticalDiscType::Dvd) => (None, "DVD"),
         Some(OpticalDiscType::BluRay) | None => (Some("1080p"), "BluRay"),
     };
-    parts.extend(resolution.map(str::to_string));
-    parts.push(source.to_string());
-    parts.push("REMUX".to_string());
-    let codec = |kind: DiscTrackKind| {
-        disc.and_then(|disc| disc.tracks.iter().find(|track| track.kind == kind))
-            .and_then(|track| release_codec(&track.codec_id))
-    };
-    parts.extend(codec(DiscTrackKind::Video).map(str::to_string));
-    parts.extend(codec(DiscTrackKind::Audio).map(str::to_string));
+    if disc.is_some_and(|disc| disc.stage == DiscStage::Encode) {
+        parts.extend(encoded.and_then(|file| file.resolution.clone()));
+        parts.push(source.to_string());
+        parts.extend(
+            encoded
+                .and_then(|file| file.video_codec.as_ref())
+                .and_then(crate::media::release_labels::normalize_video_codec_for_release)
+                .map(str::to_string),
+        );
+        parts.extend(encoded.and_then(|file| file.audio_codec.clone()));
+    } else {
+        parts.extend(resolution.map(str::to_string));
+        parts.push(source.to_string());
+        parts.push("REMUX".to_string());
+        let codec = |kind: DiscTrackKind| {
+            disc.and_then(|disc| disc.tracks.iter().find(|track| track.kind == kind))
+                .and_then(|track| release_codec(&track.codec_id))
+        };
+        parts.extend(codec(DiscTrackKind::Video).map(str::to_string));
+        parts.extend(codec(DiscTrackKind::Audio).map(str::to_string));
+    }
     parts
         .iter()
         .map(|part| part.split_whitespace().collect::<Vec<_>>().join("."))
@@ -1631,6 +1652,7 @@ async fn complete_optical_title(
     disc_title_id: &str,
     output: &Path,
     disc: Option<&crate::transcoding::jobs::disc::DiscRemux>,
+    encoded: Option<&crate::contracts::MediaAnalysisLabels>,
 ) -> AppResult<DiscImportPlacement> {
     let import_id = record.id.as_str();
     if disc_title_placed(app, import_id, disc_title_id).await? {
@@ -1664,7 +1686,7 @@ async fn complete_optical_title(
                 "The optical import has no folder in the transcode scratch.",
             )
         })?;
-    let release_name = optical_release_name(&title, payload.disc_type, disc);
+    let release_name = optical_release_name(&title, payload.disc_type, disc, encoded);
     let release_evidence = ReleaseEvidence::OpticalDisc {
         release_name: release_name.clone(),
         title_id: title.id.clone(),

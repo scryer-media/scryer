@@ -561,9 +561,7 @@ function SeriesOverviewViewImpl({
   // The series' import opens for its episodes to be mapped; it never starts
   // a read on its own.
   const discImport = useTitleDiscImport(
-    title
-      ? { id: title.id, facet: title.facet, libraryId: title.libraryId }
-      : null,
+    title ? { id: title.id, libraryId: title.libraryId } : null,
   );
   const episodeActions = episodeSelectionActions(
     canManageTitle && Boolean(onRequestDeleteEpisodeFiles),

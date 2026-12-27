@@ -1022,8 +1022,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(query_field_names.contains(&"weaverLinkAvailability"));
     // Pairing a device with the instance adds `pairedDevices`: 300->301.
     assert!(query_field_names.contains(&"pairedDevices"));
+    // The stills a worker brings ahead of a disc's read add
+    // `opticalEarlyPreviews`: 301->302.
+    assert!(query_field_names.contains(&"opticalEarlyPreviews"));
     assert_eq!(
-        query_field_count, 301,
+        query_field_count, 302,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1402,8 +1405,20 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The five managed ffmpeg mutations those replace are deprecated:
     // 445->440.
     assert!(!mutation_field_names.contains(&"installTranscodeManagedFfmpeg"));
+    // What is picked in an open optical import adds `setOpticalImportTarget`,
+    // `editOpticalImportTitles` and `setOpticalImportPieces`: 440->443.
+    for name in [
+        "setOpticalImportTarget",
+        "editOpticalImportTitles",
+        "setOpticalImportPieces",
+    ] {
+        assert!(
+            mutation_field_names.contains(&name),
+            "missing mutation {name}"
+        );
+    }
     assert_eq!(
-        mutation_field_count, 440,
+        mutation_field_count, 443,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2433,9 +2448,14 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
     // Transcoding on this machine adds TranscodeLocal: 1592->1593.
+    // What is done with a disc's titles adds OpticalPlannedWork: 1593->1594.
+    // What is picked in an open optical import adds three objects, one input
+    // and two enums: 1594->1600.
+    // Stills ahead of a disc's read add four objects and two enums, and the
+    // kind of the disc in a drive one: 1600->1607.
     assert_eq!(
         public_types.len(),
-        1593,
+        1607,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2682,7 +2702,13 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The Weaver link payloads: 805->809.
     // TranscodeLocal: 812->813.
     assert!(public_type_names.contains(&"TranscodeLocal"));
-    assert_eq!(kind_count("OBJECT"), 813);
+    // OpticalImportDraft, OpticalDraftTitle, OpticalDraftTitlePieces:
+    // 813->816.
+    assert!(public_type_names.contains(&"OpticalImportDraft"));
+    // OpticalEarlyPreviews, OpticalTitleEarlyPreviews, OpticalEarlyStill and
+    // OpticalEarlyStillMissing: 816->820.
+    assert!(public_type_names.contains(&"OpticalEarlyPreviews"));
+    assert_eq!(kind_count("OBJECT"), 820);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2747,7 +2773,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalBackgroundPreviewInput is gone: 341->340.
     assert!(!public_type_names.contains(&"OpticalBackgroundPreviewInput"));
     // NetworkShareInput and NetworkShareAccountInput: 340->342.
-    assert_eq!(kind_count("INPUT_OBJECT"), 343);
+    // OpticalDraftTitleInput: 343->344.
+    assert!(public_type_names.contains(&"OpticalDraftTitleInput"));
+    assert_eq!(kind_count("INPUT_OBJECT"), 344);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
@@ -2927,7 +2955,14 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // TranscodeWorkerLinkState and TranscodeWorkerLinkFailure: 414->416.
     assert!(public_type_names.contains(&"TranscodeWorkerPlatformValue"));
     // The Weaver link availability and scope: 416->418.
-    assert_eq!(kind_count("ENUM"), 425);
+    // OpticalPlannedWork: 425->426.
+    assert!(public_type_names.contains(&"OpticalPlannedWork"));
+    // OpticalDraftTitleState and OpticalDraftOrigin: 426->428.
+    assert!(public_type_names.contains(&"OpticalDraftOrigin"));
+    // OpticalEarlyPreviewsState, OpticalEarlyPreviewCause and
+    // OpticalDiscKind: 428->431.
+    assert!(public_type_names.contains(&"OpticalDiscKind"));
+    assert_eq!(kind_count("ENUM"), 431);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

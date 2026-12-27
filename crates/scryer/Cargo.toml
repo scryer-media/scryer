@@ -114,7 +114,7 @@ tikv-jemalloc-ctl = { version = "0.8", features = ["use_std"] }
 
 [dev-dependencies]
 # Synthetic Matroska pieces a test worker uploads for the join.
-scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "3df772cfa674147557cda65225ac9f3e0176b0e6", features = ["test-support"] }
+scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "608987eaf021725f3f43780dea256600f0fe4784", features = ["test-support"] }
 scryer-infrastructure-workflow = { path = "../scryer-infrastructure-workflow", features = ["test-support"] }
 # `test-util` gives tests a paused clock: a test observes a timer by the
 # virtual time it advances rather than by wall-clock elapsed time.

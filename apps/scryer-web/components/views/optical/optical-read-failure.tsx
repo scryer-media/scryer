@@ -1,5 +1,4 @@
 import { RotateCcw } from "lucide-react";
-import { LoadingMark } from "@/components/common/loading-mark";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useTranslate } from "@/lib/context/translate-context";
@@ -317,11 +316,7 @@ export function OpticalReadAgain({
             disabled={reading || choosing}
             onClick={onReadAgain}
           >
-            {reading ? (
-              <LoadingMark className="h-3.5 w-3.5" />
-            ) : (
-              <RotateCcw aria-hidden="true" />
-            )}
+            <RotateCcw aria-hidden="true" />
             {t("optical.read.again")}
           </Button>
         </div>

@@ -100,7 +100,6 @@ const runs = splitTitleIds("1", TWO, chapters.length).map((id) => {
 });
 const splitting = {
   splits: new Map(),
-  listing: false,
   refusal: null,
   menuAvailable: true,
   cleared: [],
@@ -161,15 +160,16 @@ const renderMapping = (over: object = {}) =>
     previewsUnavailable: null,
     titles: [whole("SPLIT"), ...runs],
     episodes: [
-      { id: "e1", tag: "S01E01", seasonNumber: 1 },
-      { id: "e2", tag: "S01E02", seasonNumber: 1 },
+      { id: "e1", tag: "S01E01", seasonNumber: "1", episodeNumber: "1" },
+      { id: "e2", tag: "S01E02", seasonNumber: "1", episodeNumber: "2" },
     ].map((episode) => ({
       ...episode,
+      title: null,
       label: `Episode ${episode.tag}`,
-      season: `Season ${episode.seasonNumber}`,
+      season: Number(episode.seasonNumber),
     })),
     assignments: new Map(),
-    onAssignmentsChange: () => {},
+    onChoose: () => {},
     splitting,
     ...over,
   });
@@ -193,15 +193,17 @@ test("a split title's parts are listed under it and take the episodes", () => {
 
 test("a title can be split by hand only where it is offered", () => {
   const button = "map-titles-title-0-split";
-  const html = renderMapping();
+  // The details of a disc's only title start open.
+  const only = { titles: [whole("NO_MENU")] };
+  const html = renderMapping(only);
   assert.match(element(html, button, "button"), /aria-expanded="false"/);
   assert.match(
     element(html, button, "button"),
     /aria-label="Split Title 1 by chapters"/,
   );
   for (const over of [
-    { splitting: null },
-    { locked: true },
+    { ...only, splitting: null },
+    { ...only, locked: true },
     { titles: [whole("NOT_SPLITTABLE")] },
   ]) {
     assert.ok(!renderMapping(over).includes(`id="${button}"`));
@@ -212,8 +214,8 @@ test("the only title left whole says why it was not split", () => {
   const line = (status: OpticalSplitStatus) =>
     element(
       renderMapping({ titles: [whole(status)] }),
-      "map-titles-title-0-split-status",
-      "div",
+      "map-titles-title-0-details",
+      "tr",
     );
   const lines = (
     [
@@ -227,7 +229,8 @@ test("the only title left whole says why it was not split", () => {
   ).map(line);
   assert.equal(new Set(lines).size, lines.length);
   assert.ok(!lines.some((each) => each.includes("optical.")));
-  assert.ok(!renderMapping().includes("split-status"));
+  // With several titles their details start closed.
+  assert.ok(!renderMapping().includes('id="map-titles-title-0-details"'));
 });
 
 test("episodes a changed split gave up are named", () => {
@@ -255,7 +258,6 @@ const renderSplit = (over: object = {}) =>
     id: "split",
     title: whole("SPLIT"),
     split: TWO,
-    listing: false,
     refusal: null,
     onSplit: () => {},
     onFollowMenu: () => {},

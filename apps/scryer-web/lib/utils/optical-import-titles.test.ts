@@ -92,8 +92,8 @@ test("a title's reason is an optical one first, then an import hold's", () => {
   const holds = (code: string) =>
     code === "IMPORT_DISC_MULTI_ANGLE" ? "hold.multiAngle" : null;
   assert.equal(
-    opticalTitleReasonKey("OPTICAL_NO_TRANSCODE_POLICY", holds),
-    "optical.refusal.noTranscodePolicy",
+    opticalTitleReasonKey("OPTICAL_PROFILE_NOT_FOUND", holds),
+    "optical.refusal.profileNotFound",
   );
   assert.equal(
     opticalTitleReasonKey("IMPORT_DISC_MULTI_ANGLE", holds),
@@ -151,7 +151,7 @@ test("only a title held for files its read could not read whole can have its rea
   );
   assert.equal(
     opticalTitleUnreadableFiles(
-      title("HELD", "OPTICAL_NO_TRANSCODE_POLICY", { files }),
+      title("HELD", "OPTICAL_PROFILE_NOT_FOUND", { files }),
     ),
     null,
   );

@@ -5,8 +5,10 @@
 //! same lookup the film path uses, and only while the operator has the
 //! lookup on. The menu's text is what a worker read of the buttons that lead
 //! to each title (`menu_text.rs`), matched to the series' episode titles
-//! (`menu_match.rs`), in the menu's own language too (`episode_names.rs`). Where the two disagree nothing is suggested. A
-//! suggestion is never applied here: the operator links each episode.
+//! (`menu_match.rs`), in the menu's own language too (`episode_names.rs`).
+//! Where the two disagree nothing is suggested. Nothing is applied here: a
+//! suggestion is filled in as an edit of the import's picks (`draft.rs`),
+//! which keeps what the operator decided.
 
 #[cfg(feature = "runtime-media-analysis")]
 use std::collections::HashMap;

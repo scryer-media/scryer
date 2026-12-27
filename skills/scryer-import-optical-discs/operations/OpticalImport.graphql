@@ -73,6 +73,8 @@ query OpticalImport($id: ID!) {
     discUploadReason
     titleScan
     titleScanCode
+    startWaiting
+    sameDiscImportId
     titleId
     titleName
     titleFacet
@@ -83,6 +85,23 @@ query OpticalImport($id: ID!) {
       acceptedBy
       acceptedAt
       existingFiles
+    }
+    draft {
+      titleId
+      titleName
+      qualityProfileId
+      titles {
+        discTitleId
+        state
+        origin
+        askedFor
+        episodeIds
+      }
+      pieces {
+        discTitleId
+        firstChapters
+        lastChapter
+      }
     }
     progress {
       state

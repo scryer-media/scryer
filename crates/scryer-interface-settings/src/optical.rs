@@ -1,13 +1,14 @@
 use crate::optical_imports::{
     OpticalCopyChoicesPayload, OpticalCopyModeValue, OpticalDiscTitleConnectionPayload,
-    OpticalEpisodeSuggestionConnectionPayload, OpticalExistingFilesValue,
-    OpticalImportConnectionPayload, OpticalImportPayload, OpticalImportStateValue,
-    OpticalImportTitlePayload, OpticalReaderKindValue, OpticalStartCheckPayload,
-    OpticalTitleNotOfferedConnectionPayload, OpticalTitlePiecesInput,
+    OpticalDraftOriginValue, OpticalDraftTitleInput, OpticalEpisodeSuggestionConnectionPayload,
+    OpticalExistingFilesValue, OpticalImportConnectionPayload, OpticalImportPayload,
+    OpticalImportStateValue, OpticalImportTitlePayload, OpticalReaderKindValue,
+    OpticalStartCheckPayload, OpticalTitleNotOfferedConnectionPayload, OpticalTitlePiecesInput,
 };
 use crate::optical_menus::{
-    OpticalDiscMenuPayload, OpticalPreviewPayload, OpticalPreviewRequestInput,
-    OpticalPreviewTicketPayload, OpticalTitlePreviewAvailabilityPayload,
+    OpticalDiscMenuPayload, OpticalEarlyPreviewsPayload, OpticalPreviewPayload,
+    OpticalPreviewRequestInput, OpticalPreviewTicketPayload,
+    OpticalTitlePreviewAvailabilityPayload,
 };
 use crate::resolve::*;
 use chrono::{DateTime, Utc};
@@ -30,9 +31,6 @@ pub struct OpticalSettingsPayload {
     pub(crate) auto_fallback: bool,
     /// Whether the tray opens once a read ends well.
     pub(crate) eject_after_read: bool,
-    /// What a disc read copies unless its start says otherwise; the whole
-    /// disc by default.
-    pub(crate) copy_mode: OpticalCopyModeValue,
 }
 
 #[ComplexObject]
@@ -57,8 +55,6 @@ pub struct UpdateOpticalSettingsInput {
     pub(crate) auto_fallback: bool,
     /// Whether the tray opens once a read ends well.
     pub(crate) eject_after_read: bool,
-    /// What a disc read copies unless its start says otherwise.
-    pub(crate) copy_mode: OpticalCopyModeValue,
 }
 
 /// Whether Scryer has a record of a key file.
@@ -121,7 +117,8 @@ pub struct OpticalImportAnswersInput {
     /// Use titles nothing is known to be wrong with and nothing vouches for:
     /// neither the worker's look at their bytes (see
     /// `OpticalTitleEvidence`) nor, where it did not look, the reader. A
-    /// title found bad is held all the same.
+    /// title found bad is held all the same. A title MakeMKV wrote in a read
+    /// of `SELECTED_TITLES` is vouched for and needs no answer.
     pub(crate) accept_unvouched: bool,
     /// What becomes of a chosen episode or film that has a file already.
     /// Absent: not answered, which a selection with such a title refuses.
@@ -244,6 +241,24 @@ pub enum OpticalDiscFormatValue {
     Unknown,
 }
 
+/// What is on the disc in a drive.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalDiscKind", rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum OpticalDiscKindValue {
+    /// A DVD with video.
+    DvdVideo,
+    /// A Blu-ray with video.
+    BlurayVideo,
+    /// A UHD Blu-ray with video.
+    UhdBlurayVideo,
+    /// An audio CD.
+    AudioCd,
+    /// Anything else, such as files of data: nothing Scryer imports.
+    Other,
+    /// A kind this Scryer does not know.
+    Unknown,
+}
+
 /// An optical drive on a connected transcode worker. Holds no device path.
 #[derive(SimpleObject)]
 #[graphql(name = "OpticalDrive")]
@@ -258,8 +273,15 @@ pub struct OpticalDrivePayload {
     pub(crate) state: OpticalDriveStateValue,
     /// The disc formats the drive reads.
     pub(crate) formats: Vec<OpticalDiscFormatValue>,
+    /// What is on the disc in the drive; null when there is none, or its
+    /// worker does not say.
+    pub(crate) disc_kind: Option<OpticalDiscKindValue>,
     /// The label of the disc in the drive, when it has one.
     pub(crate) label: Option<String>,
+    /// The finished import of the disc in the drive, while that disc stays
+    /// in and has no open import; null otherwise. A worker that restarted
+    /// tells no disc from the one before, so it is null then too.
+    pub(crate) finished_import_id: Option<ID>,
 }
 
 #[derive(Default)]
@@ -323,14 +345,26 @@ impl OpticalQueries {
 
     /// Every optical drive on every connected worker that reads discs, by
     /// worker and drive. Empty while optical imports are off. Changes ride
-    /// on `transcodeWorkersChanged`.
+    /// on `transcodeWorkersChanged`, those of `finishedImportId` on
+    /// `opticalImportChanged` too.
     async fn optical_drives(&self, ctx: &Context<'_>) -> GqlResult<Vec<OpticalDrivePayload>> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
-        app.optical_drives(&actor)
-            .await
-            .map(|drives| drives.into_iter().map(Into::into).collect())
-            .map_err(to_gql_error)
+        let drives = app.optical_drives(&actor).await.map_err(to_gql_error)?;
+        let mut finished = if ctx.look_ahead().field("finishedImportId").exists() {
+            app.finished_optical_imports(&drives)
+                .await
+                .map_err(to_gql_error)?
+        } else {
+            Default::default()
+        };
+        Ok(drives
+            .into_iter()
+            .map(|drive| {
+                let finished = finished.remove(&drive.id);
+                OpticalDrivePayload::new(drive, finished)
+            })
+            .collect())
     }
 
     /// One optical import. Before its read starts it is visible to anyone
@@ -353,7 +387,9 @@ impl OpticalQueries {
     }
 
     /// What `startOpticalImport` would do with the same arguments, starting
-    /// nothing: why it would be refused, what would make its encodes wait,
+    /// nothing: what would be read of the disc, what would be done with the
+    /// titles and how large they are,
+    /// why it would be refused, what would make its encodes wait,
     /// and which titles need an answer. Scratch space other reads reserve
     /// meanwhile can still refuse the start. Needs the import resolving
     /// permission in the title's library.
@@ -411,11 +447,11 @@ impl OpticalQueries {
             )
             .await
             .map_err(to_gql_error)?;
-        let mut progress = import_progress(ctx, &app, &page.items, true).await?;
+        let mut loaded = import_parts(ctx, &app, &page.items, true).await?;
         Ok(OpticalImportConnectionPayload::new(
             page,
             viewer.as_ref(),
-            &mut progress,
+            &mut loaded,
         ))
     }
 
@@ -525,7 +561,7 @@ impl OpticalQueries {
     }
 
     /// How an import's disc can be read, by its drive's worker as it is
-    /// now, and how it is unless the start says otherwise.
+    /// now. What a read for chosen titles copies is in `opticalStartCheck`.
     async fn optical_copy_choices(
         &self,
         ctx: &Context<'_>,
@@ -634,6 +670,23 @@ impl OpticalQueries {
             .map_err(to_gql_error)
     }
 
+    /// The stills of the disc's titles that come ahead of its read, by title,
+    /// each listed as it comes: `opticalImportChanged` names the import then.
+    /// They stay when the read's own previews can be asked for. Visible to
+    /// whoever may see the import.
+    async fn optical_early_previews(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The optical import.")] import_id: ID,
+    ) -> GqlResult<OpticalEarlyPreviewsPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.optical_early_previews(&actor, import_id.as_str())
+            .await
+            .map(|status| OpticalEarlyPreviewsPayload::new(import_id.as_str(), status))
+            .map_err(to_gql_error)
+    }
+
     /// An import's previews: those kept, in the order they finished, then
     /// those waiting, running or failed, in request order. A kept still
     /// browsers cannot draw is made again when this is read, and is
@@ -720,8 +773,9 @@ impl OpticalMutations {
 
     /// Keep a MakeMKV registration key, replacing the one kept, and hand it
     /// to every connected worker that reads discs with MakeMKV and has no
-    /// key of its own. It is never returned. Needs the system settings
-    /// permission. Refused with `OPTICAL_MAKEMKV_KEY_INVALID` for what
+    /// key of its own. It is never returned. Turns `autoFallback` on; turned
+    /// off afterwards, it stays off until a key is given again. Needs the
+    /// system settings permission. Refused with `OPTICAL_MAKEMKV_KEY_INVALID` for what
     /// cannot be a key.
     async fn set_optical_makemkv_key(
         &self,
@@ -740,8 +794,8 @@ impl OpticalMutations {
     }
 
     /// Stop keeping the MakeMKV registration key; every worker it was
-    /// handed to is told to drop it. Needs the system settings permission.
-    /// Changes nothing when none is kept.
+    /// handed to is told to drop it. Turns `autoFallback` off. Needs the
+    /// system settings permission. Changes nothing when none is kept.
     async fn remove_optical_makemkv_key(
         &self,
         ctx: &Context<'_>,
@@ -760,7 +814,11 @@ impl OpticalMutations {
     /// Start inspecting the disc in a drive: its navigation files are read
     /// and the disc recorded, without reading its streams. Returns the
     /// optical import's id at once; `opticalImportChanged` names it when
-    /// the inspection ends. Refusals carry an `OPTICAL_*` reason with
+    /// the inspection ends. A disc has one open import: while the disc of one
+    /// stays in the drive that import's id is returned and nothing is
+    /// inspected. A disc put in again, or whose worker restarted, is
+    /// recognized once it is inspected: the inspection then ends `CANCELLED`
+    /// with the open import in `sameDiscImportId`. Refusals carry an `OPTICAL_*` reason with
     /// `driveId` or `workerId` beside it.
     async fn inspect_optical_disc(
         &self,
@@ -776,7 +834,8 @@ impl OpticalMutations {
     }
 
     /// Have MakeMKV list the titles of an inspected disc, which a read of
-    /// `SELECTED_TITLES` needs first. It opens the disc, which takes about a
+    /// `SELECTED_TITLES` needs first, so that `opticalStartCheck` can say
+    /// which can be read alone. `startOpticalImport` does it by itself. It opens the disc, which takes about a
     /// minute, and MakeMKV contacts its vendor over the network. Returns at
     /// once; `titleScan` tells when it ended and `opticalImportChanged`
     /// names the import then. A scan already running is left to run.
@@ -798,14 +857,18 @@ impl OpticalMutations {
         import_payload(ctx, &app, row, viewer.as_ref()).await
     }
 
-    /// Queue the read of an inspected disc for a library title and return
-    /// the read job's id. Scryer's share of the space is reserved first. A
-    /// start while the read is queued or running returns that read's job.
-    /// Needs the import resolving permission in the title's library.
+    /// Start the read of an inspected disc for a library title, and return
+    /// the import. Scryer's share of the space is reserved first. A start
+    /// while the read is queued or running changes nothing. Needs the import resolving permission in the title's library.
     /// Refusals carry an `OPTICAL_*` reason; a space refusal has
     /// `requiredBytes` and `availableBytes` beside it, and a quality
-    /// profile with no transcode policy is refused with
-    /// `OPTICAL_NO_TRANSCODE_POLICY`.
+    /// profile that does not exist is refused with
+    /// `OPTICAL_PROFILE_NOT_FOUND`.
+    ///
+    /// Titles are transcoded with the transcode profile the quality profile
+    /// names. Where it names none they are remuxed: their streams are copied
+    /// and nothing is encoded. A title MakeMKV wrote in a read of
+    /// `SELECTED_TITLES` goes on to that with nothing more asked.
     ///
     /// `titles` and `answers` are stored before the read is queued, with the
     /// refusals of `confirmOpticalImport`: once the read ends the titles are
@@ -816,8 +879,13 @@ impl OpticalMutations {
     /// the drive's worker reports that no reader of the read is ready.
     /// `opticalStartCheck` answers the same without starting.
     ///
-    /// A read of `SELECTED_TITLES` needs the disc scanned first
-    /// (`scanOpticalTitles`, else `OPTICAL_TITLE_SCAN_REQUIRED`);
+    /// A read of `SELECTED_TITLES` needs the disc scanned for its titles.
+    /// When it was not, the start does that first: `startWaiting` is true
+    /// while the scan runs, `titleScan` says how it goes, and the read is
+    /// queued once it ends, whoever is watching and across a restart. A scan
+    /// that fails has the whole disc read. A start that cannot go on then
+    /// ends with its reason in `attentionCode`; what is chosen in `draft` by
+    /// then is what is read. A start while the disc is scanned waits as well.
     /// `OPTICAL_TITLE_NOT_OFFERED` names in
     /// `titleIds` the titles MakeMKV cannot deliver. It is refused with
     /// `OPTICAL_TITLES_MODE_UNAVAILABLE`,
@@ -829,24 +897,25 @@ impl OpticalMutations {
         #[graphql(desc = "The optical import, as `inspectOpticalDisc` returned it.")] import_id: ID,
         #[graphql(desc = "The library title the disc is read for.")] title_id: ID,
         #[graphql(
-            desc = "The quality profile whose transcode policy copies the chosen titles. Absent: the one the import was started with before, else the profile the title resolves to, its own or the one it inherits."
+            desc = "The quality profile the chosen titles are made with: transcoded with the transcode profile it names, or remuxed when it names none. Absent: the one the import was started with before, else the profile the title resolves to, its own or the one it inherits."
         )]
         quality_profile_id: Option<ID>,
         #[graphql(
-            desc = "What the read copies. Absent: as the optical settings say, or the whole disc where the disc or its worker does not allow reading titles alone."
+            desc = "What the read copies. Absent: Scryer decides from `titles`. It reads the whole disc when they are 80% or more of the disc's title data, what titles share counted once, when a size is not known, or when they cannot be read alone; otherwise only them. Without `titles` it goes on as the import was read before, and reads the whole disc the first time."
         )]
         copy_mode: Option<OpticalCopyModeValue>,
         #[graphql(
-            desc = "The titles to import, each once, and all that a read of `SELECTED_TITLES` reads. Absent: those already chosen; a whole disc can then be read and its titles confirmed later."
+            desc = "The titles to import, each once, and all that a read of `SELECTED_TITLES` reads; those `REMOVED` in `draft` are left out. Absent: those already chosen, or before the first start those `CHOSEN` in `draft` for this library title; a whole disc can then be read and its titles confirmed later."
         )]
         titles: Option<Vec<OpticalSelectedTitleInput>>,
         #[graphql(
             desc = "What is answered ahead, in place of what the import has. Absent: the import's answers stay."
         )]
         answers: Option<OpticalImportAnswersInput>,
-    ) -> GqlResult<ID> {
+    ) -> GqlResult<OpticalImportPayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
+        let viewer = import_viewer(ctx, &app, &actor, false).await?;
         app.start_optical_import(
             &actor,
             import_id.as_str(),
@@ -855,8 +924,107 @@ impl OpticalMutations {
             read_choice(copy_mode, titles, answers),
         )
         .await
-        .map(ID)
-        .map_err(to_gql_error)
+        .map_err(to_gql_error)?;
+        let row = app
+            .optical_import(&actor, import_id.as_str())
+            .await
+            .map_err(to_gql_error)?;
+        import_payload(ctx, &app, row, viewer.as_ref()).await
+    }
+
+    /// Pick the library title an open import goes into, and its quality
+    /// profile; null takes the one the title has. Kept in the import's
+    /// `draft`; nothing starts. Another title than before lets go of the
+    /// titles chosen and left out, and of the `existingFiles` answer, which
+    /// were for the earlier one. Picking what is picked changes nothing.
+    /// Needs the import resolving permission in the title's library. Refused
+    /// with `OPTICAL_SELECTION_LOCKED` while a start waits and once the
+    /// disc's read is under way or done, with `OPTICAL_PROFILE_NOT_FOUND`
+    /// for a profile that does not exist, and with `OPTICAL_IMPORT_ENDED` for
+    /// an import that ended.
+    async fn set_optical_import_target(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The optical import.")] import_id: ID,
+        #[graphql(desc = "The library title; null for none.")] title_id: Option<ID>,
+        #[graphql(desc = "The quality profile; null for the library title's own.")]
+        quality_profile_id: Option<ID>,
+    ) -> GqlResult<OpticalImportPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let viewer = import_viewer(ctx, &app, &actor, false).await?;
+        let row = app
+            .set_optical_import_target(
+                &actor,
+                import_id.as_str(),
+                title_id.as_ref().map(|id| id.as_str()),
+                quality_profile_id.as_ref().map(|id| id.as_str()),
+            )
+            .await
+            .map_err(to_gql_error)?;
+        import_payload(ctx, &app, row, viewer.as_ref()).await
+    }
+
+    /// Change what is picked for some titles of an open import's disc, all
+    /// at once, in the import's `draft`. Titles not named stay as they are,
+    /// and an edit that changes nothing writes nothing.
+    ///
+    /// With `origin` `OPERATOR` each title becomes what is given; an episode
+    /// given to it leaves a title that held it by suggestion. With
+    /// `SUGGESTED` a title is filled in only where the operator has not
+    /// chosen, left out or removed it and no other title holds an episode of
+    /// it, and nothing is while a start waits; the rest of the edit still
+    /// counts, and `draft` tells what was taken.
+    ///
+    /// A `REMOVED` title is in no read, no size and no start until it is
+    /// `UNDECIDED` or `CHOSEN` again. Refused with
+    /// `OPTICAL_SELECTION_INVALID` or `OPTICAL_SELECTION_TOO_LARGE` for an
+    /// edit of the wrong shape, with `OPTICAL_EPISODE_NOT_IN_TITLE` for an
+    /// episode that is not one of the library title picked, with
+    /// `OPTICAL_SELECTION_LOCKED` for removing
+    /// a title the import was confirmed with (confirm it without that title
+    /// first), and with `OPTICAL_IMPORT_ENDED` for an import that ended.
+    /// Whether the disc has the titles is checked when the import starts.
+    async fn edit_optical_import_titles(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The optical import.")] import_id: ID,
+        #[graphql(desc = "Whose edit it is.")] origin: OpticalDraftOriginValue,
+        #[graphql(desc = "The titles that change, each once.")] titles: Vec<OpticalDraftTitleInput>,
+    ) -> GqlResult<OpticalImportPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let viewer = import_viewer(ctx, &app, &actor, false).await?;
+        let edits: Vec<_> = titles.into_iter().map(Into::into).collect();
+        let row = app
+            .edit_optical_import_titles(&actor, import_id.as_str(), origin.into(), &edits)
+            .await
+            .map_err(to_gql_error)?;
+        import_payload(ctx, &app, row, viewer.as_ref()).await
+    }
+
+    /// Keep how the titles of an open import's disc are split by chapters,
+    /// in place of every split kept in its `draft`. Refused with
+    /// `OPTICAL_SELECTION_INVALID` or `OPTICAL_SELECTION_TOO_LARGE` for
+    /// splits of the wrong shape, and with `OPTICAL_IMPORT_ENDED` for an
+    /// import that ended.
+    async fn set_optical_import_pieces(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The optical import.")] import_id: ID,
+        #[graphql(desc = "Every title split or kept whole, each once.")] pieces: Vec<
+            OpticalTitlePiecesInput,
+        >,
+    ) -> GqlResult<OpticalImportPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let viewer = import_viewer(ctx, &app, &actor, false).await?;
+        let pieces = pieces.into_iter().map(Into::into).collect();
+        let row = app
+            .set_optical_import_pieces(&actor, import_id.as_str(), pieces)
+            .await
+            .map_err(to_gql_error)?;
+        import_payload(ctx, &app, row, viewer.as_ref()).await
     }
 
     /// Confirm which titles of an import's disc go into the library, and
@@ -894,13 +1062,13 @@ impl OpticalMutations {
         import_payload(ctx, &app, row, viewer.as_ref()).await
     }
 
-    /// Change what was answered ahead for an open import whose read was
-    /// started. A title held for want of an answer now given goes on: one
+    /// Change what was answered ahead for an open import, before or after its
+    /// read is started. A title held for want of an answer now given goes on: one
     /// held with `OPTICAL_READ_UNVOUCHED` when `acceptUnvouched` is true,
     /// and one held with `OPTICAL_EXISTING_FILE_KEPT` when `existingFiles`
     /// is `REPLACE`. Needs the import resolving permission in the title's
-    /// library. Refused with `OPTICAL_IMPORT_NOT_READY` before the read was
-    /// started and with `OPTICAL_IMPORT_ENDED` for an import that ended.
+    /// library once the import has one. Refused with `OPTICAL_IMPORT_ENDED`
+    /// for an import that ended.
     async fn answer_optical_import(
         &self,
         ctx: &Context<'_>,

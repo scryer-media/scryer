@@ -1,7 +1,7 @@
 # What a start with these variables would meet. Changes nothing. Variables:
 # the same as StartOpticalImport.
-query OpticalStartCheck($importId: ID!, $titleId: ID!, $qualityProfileId: ID, $copyMode: OpticalCopyMode, $titles: [OpticalSelectedTitleInput!], $answers: OpticalImportAnswersInput) {
-  opticalStartCheck(importId: $importId, titleId: $titleId, qualityProfileId: $qualityProfileId, copyMode: $copyMode, titles: $titles, answers: $answers) {
+query OpticalStartCheck($importId: ID!, $titleId: ID!, $qualityProfileId: ID, $titles: [OpticalSelectedTitleInput!], $answers: OpticalImportAnswersInput) {
+  opticalStartCheck(importId: $importId, titleId: $titleId, qualityProfileId: $qualityProfileId, titles: $titles, answers: $answers) {
     refusalCode
     refusalFacts
     warnings {
@@ -10,5 +10,10 @@ query OpticalStartCheck($importId: ID!, $titleId: ID!, $qualityProfileId: ID, $c
     }
     titleIdsWithFiles
     titleIdsLosingDolbyVision
+    plannedWork
+    transcodeProfileName
+    chosenTitlesBytes
+    copyMode
+    readBytes
   }
 }

@@ -1,5 +1,8 @@
+use std::collections::BTreeMap;
+
 use crate::optical_menus::*;
 use scryer_application::optical::early_menu::{MenuFetchPhase, MenuFetchProgress, MenuFetchStatus};
+use scryer_application::optical::early_previews::{EarlyPreviewsStatus, title_of};
 use scryer_application::optical::{
     OpticalDiscMenu, OpticalMenuAspect, OpticalMenuBackground, OpticalMenuButton,
     OpticalMenuButtonRef, OpticalMenuButtonState, OpticalMenuDependsOn, OpticalMenuEdge,
@@ -10,6 +13,7 @@ use scryer_application::optical::{
     OpticalPreviewRequest, OpticalPreviewState, OpticalTitlePreviewAvailability,
     ResolvedMenuTarget,
 };
+use scryer_domain::{OpticalEarlyPreviewFault, OpticalEarlyPreviews, OpticalEarlyPreviewsState};
 
 /// The route of one menu picture: a page's still when `button` is
 /// `None`, else that button's picture.
@@ -46,6 +50,96 @@ impl From<OpticalTitlePreviewAvailability> for OpticalTitlePreviewAvailabilityPa
         Self {
             title_id: title.title_id,
             availability: title.availability.into(),
+        }
+    }
+}
+
+impl From<OpticalEarlyPreviewsState> for OpticalEarlyPreviewsStateValue {
+    fn from(value: OpticalEarlyPreviewsState) -> Self {
+        match value {
+            OpticalEarlyPreviewsState::Complete => Self::Complete,
+            OpticalEarlyPreviewsState::Partial => Self::Partial,
+            OpticalEarlyPreviewsState::Failed => Self::Failed,
+            OpticalEarlyPreviewsState::Unknown => Self::Unknown,
+        }
+    }
+}
+
+impl From<OpticalEarlyPreviewFault> for OpticalEarlyPreviewCauseValue {
+    fn from(value: OpticalEarlyPreviewFault) -> Self {
+        match value {
+            OpticalEarlyPreviewFault::Stopped => Self::Stopped,
+            OpticalEarlyPreviewFault::NotSupported => Self::NotSupported,
+            OpticalEarlyPreviewFault::NoRegistration => Self::NoRegistration,
+            OpticalEarlyPreviewFault::LibraryMissing => Self::LibraryMissing,
+            OpticalEarlyPreviewFault::LibraryNotLoaded => Self::LibraryNotLoaded,
+            OpticalEarlyPreviewFault::DiscNotOpened => Self::DiscNotOpened,
+            OpticalEarlyPreviewFault::DiscUnreadable => Self::DiscUnreadable,
+            OpticalEarlyPreviewFault::DiscChanged => Self::DiscChanged,
+            OpticalEarlyPreviewFault::DriveBusy => Self::DriveBusy,
+            OpticalEarlyPreviewFault::NoTitles => Self::NoTitles,
+            OpticalEarlyPreviewFault::TitleLimit => Self::TitleLimit,
+            OpticalEarlyPreviewFault::Scrambled => Self::Scrambled,
+            OpticalEarlyPreviewFault::NoAccessPoint => Self::NoAccessPoint,
+            OpticalEarlyPreviewFault::ClipNotFound => Self::ClipNotFound,
+            OpticalEarlyPreviewFault::ClipUnreadable => Self::ClipUnreadable,
+            OpticalEarlyPreviewFault::DecryptFailed => Self::DecryptFailed,
+            OpticalEarlyPreviewFault::NotDecoded => Self::NotDecoded,
+            OpticalEarlyPreviewFault::TooLarge => Self::TooLarge,
+            OpticalEarlyPreviewFault::NoRoom => Self::NoRoom,
+            OpticalEarlyPreviewFault::TimedOut => Self::TimedOut,
+            OpticalEarlyPreviewFault::HelperFailed => Self::HelperFailed,
+            OpticalEarlyPreviewFault::UploadFailed => Self::UploadFailed,
+            OpticalEarlyPreviewFault::Unknown => Self::Unknown,
+        }
+    }
+}
+
+impl OpticalEarlyPreviewsPayload {
+    pub fn new(import_id: &str, status: EarlyPreviewsStatus) -> Self {
+        let OpticalEarlyPreviews { stills, end } = status.previews;
+        let (state, cause, missing) = match end {
+            Some(end) => (Some(end.state), end.cause, end.missing),
+            None => (None, None, Vec::new()),
+        };
+        // By title, then part, which is how the disc's titles are numbered.
+        let mut titles: BTreeMap<(u32, Option<u32>), OpticalTitleEarlyPreviewsPayload> =
+            BTreeMap::new();
+        if let Some(disc_type) = status.disc_type {
+            let blank = |id| OpticalTitleEarlyPreviewsPayload {
+                disc_title_id: title_of(id, disc_type).to_string(),
+                stills: Vec::new(),
+                missing: Vec::new(),
+            };
+            for still in stills {
+                titles
+                    .entry((still.id.title, still.id.part))
+                    .or_insert_with(|| blank(still.id))
+                    .stills
+                    .push(OpticalEarlyStillPayload {
+                        sample: int(still.id.sample),
+                        at_ms: long(still.at_ms),
+                        chapter: still.chapter.map(int),
+                        url: optical_early_preview_path(import_id, still.id),
+                        size_bytes: long(still.size_bytes),
+                    });
+            }
+            for miss in missing {
+                titles
+                    .entry((miss.id.title, miss.id.part))
+                    .or_insert_with(|| blank(miss.id))
+                    .missing
+                    .push(OpticalEarlyStillMissingPayload {
+                        sample: int(miss.id.sample),
+                        cause: miss.fault.into(),
+                    });
+            }
+        }
+        Self {
+            running: status.running,
+            state: state.map(Into::into),
+            cause: cause.map(Into::into),
+            titles: titles.into_values().collect(),
         }
     }
 }
@@ -302,6 +396,7 @@ impl From<OpticalMenuFetch> for OpticalMenuFetchValue {
             OpticalMenuFetch::NotSupported => Self::NotSupported,
             OpticalMenuFetch::WorkerFfmpegUnsupported => Self::WorkerFfmpegUnsupported,
             OpticalMenuFetch::LibraryMissing => Self::LibraryMissing,
+            OpticalMenuFetch::LibraryNotLoaded => Self::LibraryNotLoaded,
             OpticalMenuFetch::OpenFailed => Self::OpenFailed,
             OpticalMenuFetch::TimedOut => Self::TimedOut,
             OpticalMenuFetch::Stalled => Self::Stalled,

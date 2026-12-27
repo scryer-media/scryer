@@ -3,9 +3,11 @@
 mod access;
 mod avif;
 pub mod chosen_titles;
+mod draft;
 #[cfg(all(test, feature = "runtime-media-analysis"))]
 pub(crate) mod dvd_fixture;
 pub mod early_menu;
+pub mod early_previews;
 #[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
 mod episode_names;
 #[cfg(feature = "runtime-media-analysis")]
@@ -43,6 +45,7 @@ mod read_evidence;
 mod records;
 pub mod refusal;
 pub mod settings;
+mod starts_waiting;
 mod suggestions;
 #[cfg(test)]
 pub(crate) mod test_harness;
@@ -52,6 +55,7 @@ pub mod titles;
 
 use std::time::Duration;
 
+use scryer_transcode_link::early_previews::PREVIEWS_BOUND;
 use scryer_transcode_link::menu_clips::MENU_BOUND;
 
 pub use access::{
@@ -63,6 +67,7 @@ pub use chosen_titles::{
     OpticalCopyChoices, OpticalTitleNotOffered, OpticalTitleNotOfferedReason,
     OpticalTitlesNotOfferedPage, unmapped_reason,
 };
+pub use draft::OpticalDraftTitleEdit;
 pub use keys::{OpticalKeyFileView, UnrecordedKeyFile, valid_key_file_name};
 pub use menu::{
     OpticalDiscMenu, OpticalMenuAspect, OpticalMenuBackground, OpticalMenuButton,
@@ -75,7 +80,10 @@ pub use menu_pages::{OpticalMenuPagesFault, OpticalMenuPagesPartial, OpticalMenu
 pub use menu_painted::{OpticalMenuWordsPlace, OpticalPaintedWords};
 pub use menu_targets::ResolvedMenuTarget;
 pub use menu_text::OpticalMenuTextStatus;
-pub use preflight::{OpticalStartCheck, OpticalStartRefusal, OpticalStartWarning};
+pub use preflight::{
+    OpticalPlannedWork, OpticalStartCheck, OpticalStartProfile, OpticalStartRefusal,
+    OpticalStartWarning,
+};
 pub use preview_availability::{
     MAX_PREVIEW_AVAILABILITY_TITLES, OpticalPreviewAvailability, OpticalTitlePreviewAvailability,
 };
@@ -88,21 +96,23 @@ pub use progress::{
     OpticalImportOverall, OpticalImportProgress, OpticalImportTitleParts, OpticalImportTitleView,
     OpticalTitleProgress, OpticalTitleStage,
 };
-pub use read::{OpticalAnswersInput, OpticalReadChoice};
+pub use read::{OpticalAnswersInput, OpticalReadChoice, OpticalStartOutcome};
 pub use read_cause::{read_cause, with_navigation_fault};
 pub use records::OpticalImportChangeFilter;
 pub use refusal::OpticalReason;
 pub use scryer_domain::{
     OpticalAnswerGiven, OpticalAnswers, OpticalAnswersGiven, OpticalCheckOutcome, OpticalCheckRan,
-    OpticalCopyMode, OpticalDescrambleCounts, OpticalDiscPlace, OpticalEjectCode,
-    OpticalExistingFiles, OpticalFileDoubt, OpticalHeldCopy, OpticalHeldFile, OpticalIoFaultKind,
-    OpticalMenuFetch, OpticalNavigationFaultKind, OpticalPlace, OpticalReadCause,
-    OpticalReadCauseKind, OpticalReadCheck, OpticalReadEvidence, OpticalReadReport,
-    OpticalReaderKind, OpticalReaderPhase, OpticalReaderProgress, OpticalReaderTried,
-    OpticalReread, OpticalSectorFault, OpticalTitleEvidence, OpticalTitleFault, OpticalTitleRead,
+    OpticalCopyMode, OpticalDescrambleCounts, OpticalDiscPlace, OpticalEarlyPreviewFault,
+    OpticalEarlyPreviewsState, OpticalEjectCode, OpticalExistingFiles, OpticalFileDoubt,
+    OpticalHeldCopy, OpticalHeldFile, OpticalIoFaultKind, OpticalMenuFetch,
+    OpticalNavigationFaultKind, OpticalPlace, OpticalReadCause, OpticalReadCauseKind,
+    OpticalReadCheck, OpticalReadEvidence, OpticalReadReport, OpticalReaderKind,
+    OpticalReaderPhase, OpticalReaderProgress, OpticalReaderTried, OpticalReread,
+    OpticalSectorFault, OpticalTitleEvidence, OpticalTitleFault, OpticalTitleRead,
     OpticalTitleReason, OpticalTitleScan, OpticalTitleVerdict, OpticalUndecided,
     OpticalUnreadableFile, OpticalUploadReason,
 };
+pub(crate) use starts_waiting::StartsWaiting;
 pub use suggestions::{
     OpticalEpisodeSuggestion, OpticalEpisodeSuggestionPage, OpticalEpisodeSuggestionSource,
     OpticalEpisodeSuggestionStatus,
@@ -125,11 +135,14 @@ pub const NAVIGATION_DEADLINE: Duration = Duration::from_secs(600);
 const MENU_FETCH_MARGIN: Duration = Duration::from_secs(600);
 
 /// How long a menu fetch may run, from the grant to its last upload: longer
-/// than its worker takes at most ([`MENU_BOUND`]), so the worker's own bounds
-/// end it first and say why. 8,887 s + 600 s = 9,487 s, or 2 h 38 min. The
-/// only bound on it here; whatever else needs the drive ends it sooner.
-pub const MENU_FETCH_DEADLINE: Duration =
-    Duration::from_secs(MENU_BOUND.as_secs() + MENU_FETCH_MARGIN.as_secs());
+/// than its worker takes at most, for the menu ([`MENU_BOUND`]) and then for
+/// the early previews of the titles ([`PREVIEWS_BOUND`]), so the worker's own
+/// bounds end it first and say why. 8,887 s + 900 s + 600 s = 10,387 s, or
+/// 2 h 53 min. The only bound on it here; whatever else needs the drive ends
+/// it sooner.
+pub const MENU_FETCH_DEADLINE: Duration = Duration::from_secs(
+    MENU_BOUND.as_secs() + PREVIEWS_BOUND.as_secs() + MENU_FETCH_MARGIN.as_secs(),
+);
 
 /// An optical import whose state changed, with what decides who may see
 /// it: the library it imports into, or before that its owner.

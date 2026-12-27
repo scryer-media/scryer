@@ -18,8 +18,6 @@ import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { opticalErrorMessage } from "@/lib/utils/optical-error-message";
 
-type KeySet = Pick<OpticalSettingsRecord, "makemkvKeySet">;
-
 /**
  * Settings → Transcoding → Optical discs → MakeMKV registration key. The
  * key is only ever sent: once saved, the section shows that one is kept,
@@ -41,7 +39,8 @@ export function OpticalMakemkvKeySection({
    */
   entryRequest: number;
   onRequestEntry: () => void;
-  onChanged: (keySet: boolean) => void;
+  /** The settings as the change left them: a key turns the fallback on. */
+  onChanged: (settings: OpticalSettingsRecord) => void;
 }) {
   const t = useTranslate();
   const client = useClient();
@@ -70,14 +69,14 @@ export function OpticalMakemkvKeySection({
     setProblem(null);
     try {
       const { data, error } = await client
-        .mutation<{ setOpticalMakemkvKey?: KeySet | null }>(
+        .mutation<{ setOpticalMakemkvKey?: OpticalSettingsRecord | null }>(
           setOpticalMakemkvKeyMutation,
           { registrationKey: typed },
         )
         .toPromise();
       if (error) throw error;
       close();
-      onChanged(data?.setOpticalMakemkvKey?.makemkvKeySet ?? true);
+      if (data?.setOpticalMakemkvKey) onChanged(data.setOpticalMakemkvKey);
       setGlobalStatus(t("optical.makemkvKey.savedStatus"), {
         level: "SUCCESS",
       });
@@ -94,13 +93,15 @@ export function OpticalMakemkvKeySection({
     setProblem(null);
     try {
       const { data, error } = await client
-        .mutation<{ removeOpticalMakemkvKey?: KeySet | null }>(
+        .mutation<{ removeOpticalMakemkvKey?: OpticalSettingsRecord | null }>(
           removeOpticalMakemkvKeyMutation,
           {},
         )
         .toPromise();
       if (error) throw error;
-      onChanged(data?.removeOpticalMakemkvKey?.makemkvKeySet ?? false);
+      if (data?.removeOpticalMakemkvKey) {
+        onChanged(data.removeOpticalMakemkvKey);
+      }
       setGlobalStatus(t("optical.makemkvKey.removedStatus"), {
         level: "SUCCESS",
       });

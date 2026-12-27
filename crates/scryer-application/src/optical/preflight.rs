@@ -7,22 +7,17 @@ use std::collections::HashSet;
 
 use chrono::{DateTime, Utc};
 use scryer_domain::{
-    OpticalDiscType, OpticalExistingFiles, OpticalImport, OpticalReaderKind,
-    OpticalReaderRegistration, OpticalSelectedTitle, Title, User,
+    OpticalCopyMode, OpticalDiscType, OpticalExistingFiles, OpticalImport, OpticalReaderKind,
+    OpticalReaderRegistration, OpticalSelectedTitle, OpticalTitleScan, Title, User,
 };
 use scryer_transcode_link::checkin::{Reader, ReaderMissing};
 
 use super::makemkv_key::reader_registration;
 use super::read::{OpticalReadChoice, PreparedStart};
-use super::refusal::{self, OpticalReason};
+use super::refusal::{self, OpticalFactKey, OpticalReason};
 use crate::transcode_profiles::TranscodeProfile;
 use crate::transcoding::schedule::{TranscodeAllowance, TranscodeBlock};
 use crate::{AppError, AppResult, AppUseCase, RefusalFact};
-
-/// The transcode profile no worker can run, by its name.
-const PROFILE_FACT: &str = "transcodeProfile";
-/// The video format it asks for.
-const FORMAT_FACT: &str = "videoFormat";
 
 /// Why a start would be refused now, as the start itself refuses it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -42,9 +37,52 @@ pub enum OpticalStartWarning {
     OutsideSchedule { opens_at: Option<DateTime<Utc>> },
 }
 
+/// What becomes of the chosen titles between the disc and the library.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OpticalPlannedWork {
+    /// Their streams are copied into the file that is imported; nothing is
+    /// encoded.
+    Remux,
+    /// They are transcoded as the quality profile's transcode profile says,
+    /// and the result is imported.
+    Transcode,
+}
+
+impl OpticalPlannedWork {
+    fn of(profile: &TranscodeProfile) -> Self {
+        if profile.is_remux() {
+            Self::Remux
+        } else {
+            Self::Transcode
+        }
+    }
+}
+
+/// The transcode profile titles are transcoded with.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OpticalStartProfile {
+    pub id: String,
+    pub name: String,
+}
+
 /// What a start of an import as it is mapped and answered would meet.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct OpticalStartCheck {
+    /// `None` when the quality profile does not exist.
+    pub planned_work: Option<OpticalPlannedWork>,
+    /// The transcode profile the titles are transcoded with; `None` unless
+    /// they are.
+    pub transcode_profile: Option<OpticalStartProfile>,
+    /// The bytes the chosen titles take on the disc, by its navigation;
+    /// `None` when no title is chosen or the navigation does not say of
+    /// each. A remux's files come to about as much.
+    pub chosen_titles_bytes: Option<u64>,
+    /// What the read would copy: the mode the start names, or the one Scryer
+    /// decides on. `None` when the start names one that is not possible.
+    pub copy_mode: Option<OpticalCopyMode>,
+    /// The bytes that read takes from the disc, by its navigation, with what
+    /// an earlier read left counted too; `None` when it does not say.
+    pub read_bytes: Option<u64>,
     /// `None` when the read would start.
     pub refusal: Option<OpticalStartRefusal>,
     pub warnings: Vec<OpticalStartWarning>,
@@ -94,7 +132,9 @@ pub(super) fn checked_in_kind(
 impl AppUseCase {
     /// What [`Self::start_optical_import`] would do with the same
     /// arguments, starting nothing: every check it makes, without the last
-    /// word on scratch space, which the start has when it reserves it.
+    /// word on scratch space, which the start has when it reserves it. A
+    /// start that would have the disc scanned first is refused only for what
+    /// keeps that scan from starting.
     /// Refuses only a caller who may not see the import or import into the
     /// title's library.
     pub async fn optical_start_check(
@@ -107,10 +147,20 @@ impl AppUseCase {
     ) -> AppResult<OpticalStartCheck> {
         self.require_library_of(actor, title_id).await?;
         let row = self.optical_import(actor, id).await?;
-        let titles = if choice.titles.is_empty() {
+        let named = match self
+            .optical_titles_named(&row, title_id, choice.titles.clone())
+            .await
+        {
+            Ok(named) => named,
+            // The start refuses them below.
+            Err(error) if error.validation_reason().is_some() => Vec::new(),
+            Err(error) => return Err(error),
+        };
+        let copy_mode = self.optical_read_mode(&row, choice.mode, &named).await.ok();
+        let titles = if named.is_empty() {
             self.optical_titles_to_read(&row).await?
         } else {
-            choice.titles.clone()
+            named
         };
         let refusal = match self
             .prepare_optical_start(actor, id, title_id, quality_profile_id, choice)
@@ -118,6 +168,7 @@ impl AppUseCase {
         {
             Ok(PreparedStart::Ready(ready)) => ready.short_of_scratch(),
             Ok(PreparedStart::Started(_)) => Some(super::read::not_ready()),
+            Ok(PreparedStart::Scan(_)) => self.scan_refusal(&row).await?,
             Err(error) => Some(error),
         };
         let refusal = refusal
@@ -132,29 +183,71 @@ impl AppUseCase {
         let mut check = OpticalStartCheck {
             refusal,
             warnings: self.optical_start_warnings(&row.worker_id).await?,
+            copy_mode,
             ..OpticalStartCheck::default()
         };
+        if let Some(chosen) = self.optical_chosen_on_disc(&row, &titles).await {
+            if !titles.is_empty() {
+                check.chosen_titles_bytes = chosen.titles_bytes;
+            }
+            check.read_bytes = match copy_mode {
+                Some(OpticalCopyMode::WholeDisc) => Some(chosen.disc_bytes),
+                Some(OpticalCopyMode::SelectedTitles) => check.chosen_titles_bytes,
+                None => None,
+            };
+        }
+        let Some(title) = self.services.catalog.titles.get_by_id(title_id).await? else {
+            return Ok(check);
+        };
+        // A quality profile that does not exist, or a disc that does not
+        // read, is a refusal above.
+        let requested = quality_profile_id.or(row.quality_profile_id.as_deref());
+        let profile = match self.optical_quality_profile(&title, requested).await {
+            Ok(id) => self.optical_transcode_profile(&id).await.ok(),
+            Err(_) => None,
+        };
+        check.planned_work = profile.as_ref().map(OpticalPlannedWork::of);
+        check.transcode_profile =
+            profile
+                .as_ref()
+                .filter(|profile| !profile.is_remux())
+                .map(|profile| OpticalStartProfile {
+                    id: profile.id.clone(),
+                    name: profile.name.clone(),
+                });
         if titles.is_empty() {
             return Ok(check);
         }
-        if let Some(title) = self.services.catalog.titles.get_by_id(title_id).await? {
-            check.titles_with_files = self.optical_titles_with_files(&title, &titles).await?;
-            // A title with no profile to copy with, or a disc that does not
-            // read, is a refusal above.
-            if let Ok(profile) = self
-                .optical_transcode_profile(
-                    &title,
-                    quality_profile_id.or(row.quality_profile_id.as_deref()),
-                )
+        check.titles_with_files = self.optical_titles_with_files(&title, &titles).await?;
+        if let Some(profile) = &profile {
+            check.titles_losing_dolby_vision = self
+                .optical_titles_losing_dolby_vision(&row, profile, &titles)
                 .await
-            {
-                check.titles_losing_dolby_vision = self
-                    .optical_titles_losing_dolby_vision(&row, &profile, &titles)
-                    .await
-                    .unwrap_or_default();
-            }
+                .unwrap_or_default();
         }
         Ok(check)
+    }
+
+    /// Why the scan a start of `row` would begin with cannot begin now. A
+    /// drive another job holds is not one: Scryer may hold it for the disc's
+    /// menu, which gives way.
+    async fn scan_refusal(&self, row: &OpticalImport) -> AppResult<Option<AppError>> {
+        if row.title_scan == OpticalTitleScan::Scanning {
+            return Ok(None);
+        }
+        let refused = match self.ensure_optical_worker_takes_work(&row.worker_id).await {
+            Ok(()) => self
+                .optical_drive_to_scan(&row.worker_id, &row.drive_id)
+                .err(),
+            Err(error) => Some(error),
+        };
+        match refused {
+            Some(error) if error.validation_reason().is_none() => Err(error),
+            Some(error) if error.validation_reason() == Some(OpticalReason::DriveBusy.code()) => {
+                Ok(None)
+            }
+            refused => Ok(refused),
+        }
     }
 
     /// What holds back the encodes of the worker `worker_id`, whose drive has
@@ -162,24 +255,6 @@ impl AppUseCase {
     async fn optical_start_warnings(&self, worker_id: &str) -> AppResult<Vec<OpticalStartWarning>> {
         let schedule = self.transcode_worker_schedules().await?.of(worker_id);
         Ok(schedule_warning(&schedule.allowance).into_iter().collect())
-    }
-
-    /// The transcode profile the quality profile of
-    /// [`Self::optical_quality_profile`] copies `title` with.
-    pub(super) async fn optical_transcode_profile(
-        &self,
-        title: &Title,
-        quality_profile_id: Option<&str>,
-    ) -> AppResult<TranscodeProfile> {
-        let choice = self
-            .optical_profile_choice(title, quality_profile_id)
-            .await?;
-        self.services
-            .config
-            .transcode_profiles
-            .get(&choice.transcode_profile_id)
-            .await?
-            .ok_or_else(super::read::no_transcode_policy)
     }
 
     /// Refuse a profile that no connected worker can encode with, naming
@@ -200,8 +275,11 @@ impl AppUseCase {
             OpticalReason::ProfileNotEncodable,
             "No connected worker can encode with the quality profile's transcode profile.",
             vec![
-                RefusalFact::new(PROFILE_FACT, profile.name.clone()),
-                RefusalFact::new(FORMAT_FACT, needs.format.as_str()),
+                RefusalFact::new(
+                    OpticalFactKey::TranscodeProfile.code(),
+                    profile.name.clone(),
+                ),
+                RefusalFact::new(OpticalFactKey::VideoFormat.code(), needs.format.as_str()),
             ],
         ))
     }

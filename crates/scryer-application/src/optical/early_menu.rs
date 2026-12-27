@@ -2,7 +2,9 @@
 //! worker is asked for the menu. It reads the menu's files from the disc,
 //! decrypted with the installed MakeMKV where they are encrypted, draws the
 //! pages from them and sends those, which are kept as the import's menu
-//! ([`super::menu_pages`]).
+//! ([`super::menu_pages`]). The same pass then samples the disc's titles,
+//! where its worker can ([`super::early_previews`]); the menu is kept as soon
+//! as it came, not only once those did.
 //!
 //! A fetch holds the drive, so everything else that wants the drive stops it
 //! first ([`MenuFetches::stop_on`]): a read is never kept waiting past the
@@ -15,7 +17,10 @@ use std::collections::hash_map::Entry;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use scryer_domain::{OpticalIoFaultKind, OpticalMenuFetch, OpticalReadCause};
+use bytes::Bytes;
+use scryer_domain::{
+    OpticalEarlyPreviewsEnd, OpticalIoFaultKind, OpticalMenuFetch, OpticalReadCause,
+};
 use scryer_transcode_link::menu_clips::{MenuClipsFault, MenuClipsReason};
 use tokio_util::sync::CancellationToken;
 
@@ -40,6 +45,7 @@ pub fn faulted_fetch(reason: &MenuClipsReason) -> OpticalMenuFetch {
         MenuClipsFault::NoRegistration => OpticalMenuFetch::NoRegistration,
         MenuClipsFault::NotSupported => OpticalMenuFetch::NotSupported,
         MenuClipsFault::LibraryMissing => OpticalMenuFetch::LibraryMissing,
+        MenuClipsFault::LibraryNotLoaded => OpticalMenuFetch::LibraryNotLoaded,
         MenuClipsFault::OpenFailed => OpticalMenuFetch::OpenFailed,
         MenuClipsFault::TimedOut => OpticalMenuFetch::TimedOut,
         MenuClipsFault::Stalled => OpticalMenuFetch::Stalled,
@@ -63,9 +69,33 @@ pub struct FetchedMenu {
     pub state: Option<OpticalMenuPagesState>,
     /// The pages, one frame of [`scryer_transcode_link::menu_pages`] of at
     /// most that contract's size; `None` when there are none.
-    pub pages: Option<Vec<u8>>,
+    pub pages: Option<Bytes>,
     /// Without pages, what failed and at which file, where its worker told.
     pub cause: Option<Box<OpticalReadCause>>,
+}
+
+/// What the pass that fetches a disc's menu brought.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MenuAnswer {
+    pub menu: Result<FetchedMenu, MenuFetchEnd>,
+    /// How its work on the titles' early previews ended; `None` when it was
+    /// not asked for them, or said nothing of them.
+    pub previews: Option<OpticalEarlyPreviewsEnd>,
+}
+
+impl From<Result<FetchedMenu, MenuFetchEnd>> for MenuAnswer {
+    fn from(menu: Result<FetchedMenu, MenuFetchEnd>) -> Self {
+        Self {
+            menu,
+            previews: None,
+        }
+    }
+}
+
+impl From<OpticalMenuFetch> for MenuAnswer {
+    fn from(outcome: OpticalMenuFetch) -> Self {
+        Self::from(Err(outcome.into()))
+    }
 }
 
 /// How a fetch ended whose request of the drive failed before the worker
@@ -168,6 +198,7 @@ fn copy_protected(outcome: OpticalMenuFetch) -> OpticalMenuFetch {
         | OpticalMenuFetch::NotSupported
         | OpticalMenuFetch::WorkerFfmpegUnsupported
         | OpticalMenuFetch::LibraryMissing
+        | OpticalMenuFetch::LibraryNotLoaded
         | OpticalMenuFetch::TimedOut
         | OpticalMenuFetch::Stalled
         | OpticalMenuFetch::TooLarge
@@ -228,6 +259,12 @@ struct Fetch {
     job: String,
     /// What its worker told last.
     progress: Option<MenuFetchProgress>,
+    /// The menu language it asked for.
+    language: Option<&'static str>,
+    /// Whether early previews of the titles may come of it.
+    previews: bool,
+    /// When its import was last announced for a still.
+    still_told: Option<tokio::time::Instant>,
     cancel: CancellationToken,
     /// Cancelled once it no longer uses the drive.
     drive_free: CancellationToken,
@@ -268,6 +305,43 @@ impl MenuFetches {
             .find(|(_, fetch)| fetch.job == job && fetch.worker_id == worker_id)?;
         let news = std::mem::replace(&mut fetch.progress, progress) != progress;
         news.then(|| id.clone())
+    }
+
+    /// Whether early previews of the import `id` may still come.
+    pub(super) fn makes_previews(&self, id: &str) -> bool {
+        lock(&self.0)
+            .get(id)
+            .is_some_and(|fetch| fetch.previews && !fetch.drive_free.is_cancelled())
+    }
+
+    /// The import whose disc `worker_id` works on as `job`; `None` once
+    /// nothing more is taken of it.
+    pub(super) fn import_of(&self, worker_id: &str, job: &str) -> Option<String> {
+        self.asked_as(worker_id, job).map(|(id, _)| id)
+    }
+
+    /// [`Self::import_of`], with the menu language it was asked for in.
+    fn asked_as(&self, worker_id: &str, job: &str) -> Option<(String, Option<&'static str>)> {
+        lock(&self.0)
+            .iter()
+            .find(|(_, fetch)| fetch.job == job && fetch.worker_id == worker_id)
+            .filter(|(_, fetch)| !fetch.cancel.is_cancelled() && !fetch.drive_free.is_cancelled())
+            .map(|(id, fetch)| (id.clone(), fetch.language))
+    }
+
+    /// Whether a still of the import `id` that was just kept is announced:
+    /// the first is, then one every [`super::early_previews::STILLS_TOLD_EVERY`].
+    pub(super) fn still_to_tell(&self, id: &str) -> bool {
+        let now = tokio::time::Instant::now();
+        lock(&self.0).get_mut(id).is_some_and(|fetch| {
+            let due = fetch.still_told.is_none_or(|told| {
+                now.duration_since(told) >= super::early_previews::STILLS_TOLD_EVERY
+            });
+            if due {
+                fetch.still_told = Some(now);
+            }
+            due
+        })
     }
 
     /// Stop the fetch of the import `id`, when one runs.
@@ -328,6 +402,9 @@ impl Running {
                 drive_id: drive_id.to_owned(),
                 job: job.clone(),
                 progress: None,
+                language: None,
+                previews: true,
+                still_told: None,
                 cancel: cancel.clone(),
                 drive_free: drive_free.clone(),
             }),
@@ -339,6 +416,12 @@ impl Running {
             cancel,
             drive_free,
         })
+    }
+
+    fn note(&self, change: impl FnOnce(&mut Fetch)) {
+        if let Some(fetch) = lock(&self.fetches.0).get_mut(&self.id) {
+            change(fetch);
+        }
     }
 }
 
@@ -389,6 +472,30 @@ impl AppUseCase {
         }
     }
 
+    /// Keep the finished pages `worker_id` sent of the menu it fetches as
+    /// `job`, behind the caller, while its pass goes on with the titles'
+    /// early previews.
+    pub fn keep_optical_menu_pages(&self, worker_id: &str, job: &str, pages: Bytes) {
+        #[cfg(feature = "runtime-media-analysis")]
+        {
+            let fetches = &self.runtime.imports.optical_menu_fetches;
+            let Some((import, language)) = fetches.asked_as(worker_id, job) else {
+                return;
+            };
+            let menu = FetchedMenu {
+                state: None,
+                pages: Some(pages),
+                cause: None,
+            };
+            let app = self.clone();
+            self.transcode_queue().spawn_optical(async move {
+                app.keep_optical_menu_brought(&import, language, menu).await;
+            });
+        }
+        #[cfg(not(feature = "runtime-media-analysis"))]
+        let _ = (worker_id, job, pages);
+    }
+
     /// Stop a menu fetch on a drive something else needs, and wait until its
     /// worker let the drive go. Returns whether one was using it.
     pub(crate) async fn take_drive_from_menu_fetch(
@@ -411,9 +518,13 @@ impl AppUseCase {
 mod fetching {
     use super::*;
     use crate::optical::MENU_FETCH_DEADLINE;
+    use crate::optical::early_previews;
     use crate::optical::menu::{self, OpticalDiscMenu};
     use crate::optical::menu_pages::receiving::keep_blocking;
-    use scryer_domain::{OpticalDiscType, OpticalImport, OpticalImportState, OpticalReadPhase};
+    use scryer_domain::{
+        OpticalDiscType, OpticalEarlyPreviewFault, OpticalImport, OpticalImportState,
+        OpticalReadPhase,
+    };
 
     /// What a fetch came to.
     enum Ended {
@@ -455,8 +566,17 @@ mod fetching {
             let app = self.clone();
             self.transcode_queue()
                 .spawn_optical_until(move |stop| async move {
-                    let ended = app.fetch_menu(&row, generation, &running, &stop).await;
+                    let wanted = app.wants_early_previews(&row.id).await;
+                    if !wanted {
+                        running.note(|fetch| fetch.previews = false);
+                    }
+                    let (ended, previews) =
+                        app.fetch_menu(&row, generation, wanted, &running, &stop).await;
                     if let Ended::Known(MenuFetchEnd { outcome, cause, .. }) = ended {
+                        if wanted {
+                            let end = previews.unwrap_or_else(|| early_previews::untold(outcome));
+                            app.end_early_previews(&row.id, end).await;
+                        }
                         tracing::info!(
                             optical_import_id = %row.id,
                             outcome = outcome.as_str(),
@@ -487,21 +607,25 @@ mod fetching {
             &self,
             row: &OpticalImport,
             generation: u64,
+            previews: bool,
             running: &Running,
             stop: &CancellationToken,
-        ) -> Ended {
+        ) -> (Ended, Option<OpticalEarlyPreviewsEnd>) {
             let fetched = tokio::select! {
                 biased;
-                () = stop.cancelled() => return Ended::Untold,
+                () = stop.cancelled() => return (Ended::Untold, None),
                 () = running.cancel.cancelled() => Err(Ended::Known(OpticalMenuFetch::DriveNeeded.into())),
-                fetched = tokio::time::timeout(MENU_FETCH_DEADLINE, self.ask_for_menu(row, generation, &running.job)) =>
+                fetched = tokio::time::timeout(MENU_FETCH_DEADLINE, self.ask_for_menu(row, generation, previews, running)) =>
                     fetched.unwrap_or(Err(Ended::Known(OpticalMenuFetch::TimedOut.into()))),
             };
             // Whatever comes now leaves the drive alone.
             running.drive_free.cancel();
             match fetched {
-                Ok((menu, language)) => self.keep_fetched_menu(&row.id, menu, language).await,
-                Err(ended) => ended,
+                Ok((MenuAnswer { menu, previews }, language)) => (
+                    self.keep_fetched_menu(&row.id, menu, language).await,
+                    previews,
+                ),
+                Err(ended) => (ended, None),
             }
         }
 
@@ -541,14 +665,16 @@ mod fetching {
         }
 
         /// The menu as the worker made it, or how its work on it ended without
-        /// pages, and the menu language it was asked for in. It is asked as
-        /// `job`. Dropping the future has the worker let the drive go.
+        /// pages, and the menu language it was asked for in, with how its work
+        /// on the titles' early previews ended where `previews` asks for them.
+        /// Dropping the future has the worker let the drive go.
         async fn ask_for_menu(
             &self,
             row: &OpticalImport,
             generation: u64,
-            job: &str,
-        ) -> Result<(Result<FetchedMenu, MenuFetchEnd>, Option<&'static str>), Ended> {
+            previews: bool,
+            running: &Running,
+        ) -> Result<(MenuAnswer, Option<&'static str>), Ended> {
             let known = |outcome: OpticalMenuFetch| Err(Ended::Known(outcome.into()));
             match row.disc_type {
                 Some(OpticalDiscType::BluRay | OpticalDiscType::Uhd | OpticalDiscType::Dvd) => {}
@@ -574,9 +700,11 @@ mod fetching {
                 .optical_workers()
                 .into_iter()
                 .find(|worker| worker.worker_id == row.worker_id)
-                .and_then(|worker| worker.optical)
-                .is_some_and(|optical| optical.menu_clips && optical.menu_pages);
-            if !offered {
+                .and_then(|worker| worker.optical);
+            let samples_titles = offered
+                .as_ref()
+                .is_some_and(|optical| optical.early_previews);
+            if !offered.is_some_and(|optical| optical.menu_clips && optical.menu_pages) {
                 return known(OpticalMenuFetch::NotSupported);
             }
             if self.transcode_scratch().is_none() {
@@ -610,16 +738,27 @@ mod fetching {
                 Err(_) => return known(OpticalMenuFetch::Failed),
             }
             let language = self.optical_menu_language().await;
-            let answer = connections
+            let previews_made = previews && samples_titles;
+            running.note(|fetch| {
+                fetch.language = language;
+                fetch.previews = previews_made;
+            });
+            let mut answer = connections
                 .optical_menu_clips(
                     &row.worker_id,
-                    job,
+                    &running.job,
                     &row.drive_id,
                     generation,
                     *fingerprint.as_bytes(),
                     language,
+                    previews_made,
                 )
                 .await;
+            if previews && !samples_titles {
+                answer.previews = Some(early_previews::failed(
+                    OpticalEarlyPreviewFault::NotSupported,
+                ));
+            }
             Ok((answer, language))
         }
 

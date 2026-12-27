@@ -73,7 +73,9 @@ pub struct TranscodeJobPayload {
     pub(crate) title_id: ID,
     /// The episode the media file belongs to; null for a movie.
     pub(crate) episode_id: Option<ID>,
-    /// The transcode profile the job was planned from.
+    /// The transcode profile the job was planned from. A disc title remuxed
+    /// because its quality profile names no transcode profile has
+    /// `built-in-remux`, which is no saved profile.
     pub(crate) profile_id: ID,
     /// The revision of the transcode profile the job was planned from.
     pub(crate) profile_revision: Long,

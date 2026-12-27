@@ -7,6 +7,8 @@
 //!   button's picture.
 //! - `GET /api/optical/imports/{id}/previews/{number}/{index}`: one file of a
 //!   finished preview, with byte ranges so a player can seek a clip.
+//! - `GET /api/optical/imports/{id}/early-previews/{title}/{part}/{sample}`:
+//!   one still that came ahead of the disc's read; part 0 is the whole title.
 //!
 //! Each needs a full session that may see the import; the application
 //! checks that, and its refusals travel as `{error, reason}`. A preview file
@@ -23,6 +25,7 @@ use axum::response::{IntoResponse, Response};
 use scryer_application::disk::{Disk, Open};
 use scryer_application::optical::{OpticalMenuButtonState, OpticalPreviewFile};
 use scryer_application::{AppError, JwtSessionScope};
+use scryer_domain::OpticalEarlyStillId;
 use serde_json::json;
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
 use tokio_util::io::ReaderStream;
@@ -37,6 +40,8 @@ pub(crate) const OPTICAL_MENU_BUTTON_PICTURE_PATH: &str =
     "/api/optical/imports/{id}/menu/{page}/buttons/{button}/{state}";
 pub(crate) const OPTICAL_PREVIEW_FILE_PATH: &str =
     "/api/optical/imports/{id}/previews/{number}/{index}";
+pub(crate) const OPTICAL_EARLY_PREVIEW_PATH: &str =
+    "/api/optical/imports/{id}/early-previews/{title}/{part}/{sample}";
 
 /// The optical routes that carry bytes: menu pictures, preview files and the
 /// key file upload. They are metered by the API rate limit like every other
@@ -56,6 +61,10 @@ pub(crate) fn optical_file_router(auth_state: AuthState) -> axum::Router {
         .route(
             OPTICAL_PREVIEW_FILE_PATH,
             get(optical_preview_file_handler).with_state(auth_state.clone()),
+        )
+        .route(
+            OPTICAL_EARLY_PREVIEW_PATH,
+            get(optical_early_preview_handler).with_state(auth_state.clone()),
         )
         .route(
             crate::optical_key_file_routes::OPTICAL_KEY_FILES_PATH,
@@ -211,6 +220,38 @@ pub(crate) async fn optical_preview_file_handler(
         }
     };
     serve_preview_file(&id, file, &headers).await
+}
+
+pub(crate) async fn optical_early_preview_handler(
+    State(state): State<AuthState>,
+    headers: HeaderMap,
+    ConnectInfo(remote_addr): ConnectInfo<SocketAddr>,
+    AxumPath((id, title, part, sample)): AxumPath<(String, String, String, String)>,
+) -> Response {
+    let actor = match full_actor(&state, &headers, remote_addr).await {
+        Ok(actor) => actor,
+        Err(response) => return response,
+    };
+    let (Ok(title), Ok(part), Ok(sample)) = (
+        title.parse::<u32>(),
+        part.parse::<u32>(),
+        sample.parse::<u32>(),
+    ) else {
+        return not_found();
+    };
+    let still = OpticalEarlyStillId {
+        title,
+        part: (part > 0).then_some(part),
+        sample,
+    };
+    match state
+        .app
+        .optical_early_preview_file(&actor.user, &id, still)
+        .await
+    {
+        Ok(file) => serve_preview_file(&id, file, &headers).await,
+        Err(error) => refused(error),
+    }
 }
 
 /// A ticket that opens nothing here is refused as forbidden with its code;
@@ -448,7 +489,7 @@ mod tests {
     #[tokio::test]
     async fn optical_file_routes_are_metered_by_the_api_rate_limit() {
         let context = common::TestContext::new().await;
-        let state = signed_in_state(&context, ScryerRateLimiter::for_api_test(4));
+        let state = signed_in_state(&context, ScryerRateLimiter::for_api_test(5));
         let router = optical_file_router(state);
         let routes = [
             ("GET", "/api/optical/imports/missing/menu/0/normal"),
@@ -457,6 +498,7 @@ mod tests {
                 "/api/optical/imports/missing/menu/0/buttons/2/normal",
             ),
             ("GET", "/api/optical/imports/missing/previews/1/0"),
+            ("GET", "/api/optical/imports/missing/early-previews/1/0/0"),
             ("POST", "/api/optical/key-files?name=KEYDB.cfg"),
         ];
         let mut statuses = Vec::new();
@@ -472,10 +514,10 @@ mod tests {
             let response = router.clone().oneshot(request).await.expect("response");
             statuses.push(response.status());
         }
-        // The bucket admits four requests; every later one, on any of the
+        // The bucket admits five requests; every later one, on any of the
         // routes, is turned away before its handler runs.
-        assert_eq!(&statuses[..4], &[StatusCode::UNAUTHORIZED; 4]);
-        assert_eq!(&statuses[4..], &[StatusCode::TOO_MANY_REQUESTS; 4]);
+        assert_eq!(&statuses[..5], &[StatusCode::UNAUTHORIZED; 5]);
+        assert_eq!(&statuses[5..], &[StatusCode::TOO_MANY_REQUESTS; 5]);
     }
 
     #[test]
@@ -514,6 +556,10 @@ mod tests {
                 get(optical_menu_button_picture_handler),
             )
             .route(OPTICAL_PREVIEW_FILE_PATH, get(optical_preview_file_handler))
+            .route(
+                OPTICAL_EARLY_PREVIEW_PATH,
+                get(optical_early_preview_handler),
+            )
             .with_state(state);
         let send = |token: Option<String>, uri: &'static str| {
             let router = router.clone();
@@ -549,7 +595,8 @@ mod tests {
         let picture = "/api/optical/imports/missing/menu/0/normal";
         let button = "/api/optical/imports/missing/menu/0/buttons/2/normal";
         let file = "/api/optical/imports/missing/previews/1/0";
-        for uri in [picture, button, file] {
+        let early = "/api/optical/imports/missing/early-previews/800/2/0";
+        for uri in [picture, button, file, early] {
             assert_eq!(
                 send(None, uri).await,
                 (
@@ -617,7 +664,7 @@ mod tests {
         );
         // Past the gates, an import that does not exist is the application's
         // own refusal, or optical imports being off.
-        for uri in [picture, button, file] {
+        for uri in [picture, button, file, early] {
             let (status, reason) = send(Some(admin_token.clone()), uri).await;
             assert!(
                 reason

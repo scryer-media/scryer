@@ -392,10 +392,13 @@ function ActivityTableLoadingMask({ label }: { label: string }) {
 export function ActivityView({
   state,
   operationPanel,
+  discs,
   runningJobs,
 }: {
   state: ActivityViewState;
   operationPanel?: import("react").ReactNode;
+  /** The discs in workers' drives, above everything else. */
+  discs?: import("react").ReactNode;
   /** The long-running jobs, above the downloads. */
   runningJobs?: import("react").ReactNode;
 }) {
@@ -1728,6 +1731,7 @@ export function ActivityView({
             className="min-h-0 flex-1 rounded-none border-0 bg-transparent p-0 shadow-none"
           >
             <CardContent {...menuGesture} className="space-y-3 p-0">
+              {discs}
               {runningJobs}
               {queueError ? (
                 <div

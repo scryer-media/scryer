@@ -44,7 +44,7 @@ use chrono::Utc;
 use scryer_application::AppResult;
 use scryer_application::optical::refusal::PassReason;
 use scryer_application::optical::{
-    OpticalDiscPlace, OpticalHeldCopy, OpticalHeldFile, OpticalReadCauseKind,
+    OpticalDiscPlace, OpticalHeldCopy, OpticalHeldFile, OpticalReadCauseKind, OpticalReadReport,
 };
 use scryer_application::transcoding::jobs::{
     OpticalReadFile, OpticalReadHeld, OpticalReadKept, OpticalReadStart, SettledOpticalRead,
@@ -56,6 +56,7 @@ use scryer_transcode_link::chunks::{
     AcceptedFile, ChunkMap, Hash, KeptUse, MAX_KEEP_SECS, MAX_RELEASED_READS, ReadId, Resume,
     hash_header_value,
 };
+use scryer_transcode_link::clip_ranges::{RangeOutcome, RangeResult};
 use scryer_transcode_link::messages::{PassEnd, PassReport, Push, UploadFinish};
 use scryer_transcode_link::read_cause::{ReadCause, ReadCauseKind};
 use scryer_transcode_link::titles::{TitleOutcome, TitleResult};
@@ -216,6 +217,21 @@ fn held_copy(
     })
 }
 
+/// What the use cases hear of a run's report: with a read of clip stretches,
+/// each chosen title by the stretches it plays.
+fn read_report_of(start: &OpticalReadStart, report: &PassReport) -> OpticalReadReport {
+    let mut read = optical_read_report(report, &start.files);
+    if let Some(ranges) = &start.ranges {
+        read.titles = convert::range_titles(ranges, &report.ranges);
+    }
+    read
+}
+
+/// Whether the run is of the whole disc, and not of chosen titles alone.
+fn reads_whole_disc(start: &OpticalReadStart) -> bool {
+    start.titles.is_empty() && start.ranges.is_none()
+}
+
 /// Tell the use cases how a disc read's run ended.
 pub(super) async fn read_ended(
     sink: &dyn JobSink,
@@ -225,7 +241,7 @@ pub(super) async fn read_ended(
 ) -> AppResult<TranscodeRunAnswer> {
     let (job_id, run) = (start.job_id.as_str(), start.run);
     let reason = PassReason::of_report(report.end, report.guard.as_deref());
-    let mut read = optical_read_report(&report, &start.files);
+    let mut read = read_report_of(start, &report);
     read.held = held_copy(worker_id, start, &report);
     let kept = report.kept.map(kept_use);
     sink.optical_read_ended(worker_id, job_id, run, pass_end(report), reason, read, kept)
@@ -435,7 +451,7 @@ impl LinkJobs {
                 .leases
                 .allow_title_pass(worker_id, job, run, &spec, &optical, &ffmpeg),
             // Only a read of the whole disc has a menu's files to send first.
-            ReadForm::Chunks(_) if start.titles.is_empty() && !stays_with_worker(start) => self
+            ReadForm::Chunks(_) if reads_whole_disc(start) && !stays_with_worker(start) => self
                 .leases
                 .allow_menu_first_read(worker_id, job, run, &spec, &optical, &ffmpeg),
             ReadForm::Chunks(_) => self
@@ -612,11 +628,12 @@ impl LinkJobs {
             mapped: None,
             resume: Some(Resume {
                 keep_secs,
-                menu_first: start.titles.is_empty() && !hold,
+                menu_first: reads_whole_disc(start) && !hold,
                 hold,
             }),
             title: None,
             menu_language: convert::menu_language(start),
+            early_previews: false,
         };
         self.registry.drive_job_given(worker_id, &start.drive_id);
         if self.registry.push(worker_id, job) && self.registry.push(worker_id, &pass) {
@@ -949,7 +966,7 @@ impl LinkJobs {
         Some(SettledOpticalRead {
             pieces,
             reason: PassReason::of_report(report.end, report.guard.as_deref()),
-            report: optical_read_report(&report, &start.files),
+            report: read_report_of(start, &report),
             end: pass_end(report),
         })
     }
@@ -1116,6 +1133,8 @@ struct Wanted {
     lengths: Vec<FileLength>,
     /// Whether they are chosen titles.
     titles: bool,
+    /// The stretches of clips they are, in a read of those.
+    ranges: Vec<scryer_transcode_command::MergedRange>,
 }
 
 impl Wanted {
@@ -1131,6 +1150,11 @@ impl Wanted {
         Self {
             lengths: start.files.iter().map(length).collect(),
             titles,
+            ranges: start
+                .ranges
+                .as_ref()
+                .and_then(|ranges| ranges.merged())
+                .unwrap_or_default(),
         }
     }
 
@@ -1175,6 +1199,13 @@ fn whole_report_blocking(
                 makemkv_title: None,
                 cause: None,
             })
+            .collect();
+    }
+    if let Some(report) = report.as_mut().filter(|_| !wanted.ranges.is_empty()) {
+        // A worker keeps and sends only the stretches its reader vouched for.
+        report.ranges = (0u32..)
+            .zip(&wanted.ranges)
+            .map(|(index, range)| RangeResult::new(index, range, RangeOutcome::VouchedByReader))
             .collect();
     }
     Ok(report)

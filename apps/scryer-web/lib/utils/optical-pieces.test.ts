@@ -23,7 +23,6 @@ import {
   parseDiscTitleId,
   shownSplit,
   splitAwaitsMenu,
-  splitAway,
   splitEnds,
   splitStarts,
   splitTitleIds,
@@ -257,16 +256,6 @@ test("with more titles to list only replaced parts are given up", () => {
     splits: new Map([["1", SIX]]),
   });
   assert.equal(later.next, assignments);
-});
-
-test("a link is only told of while its title still takes episodes", () => {
-  const titles = [...listed(SIX), { id: "2" }];
-  assert.equal(splitAway("1.6-10", titles), false);
-  assert.equal(splitAway("1.6-15", titles), true);
-  assert.equal(splitAway("1", titles), true);
-  assert.equal(splitAway("1", [parent]), false);
-  // A title not listed for another reason was not split away.
-  assert.equal(splitAway("9", titles), false);
 });
 
 test("a confirmed run stays until it was asked for", () => {
