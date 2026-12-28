@@ -50,10 +50,29 @@ export function drawGraphRelations(
   nodes: ReadonlyMap<string, GraphRelationNode>,
   focus: { key: string; accent: string } | null,
 ): GraphRelationHit[] {
-  const batches = new Map<
-    string,
-    { color: string; opacity: number; width: number; lines: GraphRelationHit[] }
-  >();
+  type Batch = {
+    color: string;
+    opacity: number;
+    width: number;
+    lines: GraphRelationHit[];
+  };
+  const batches: Batch[] = [];
+  // Found by colour, then opacity, then width: thousands of relations are
+  // drawn each frame, and one text key for the three costs more than the rest.
+  const batchesByColor = new Map<string, Map<number, Batch[]>>();
+  const batchFor = (color: string, opacity: number, width: number) => {
+    let byOpacity = batchesByColor.get(color);
+    if (!byOpacity) batchesByColor.set(color, (byOpacity = new Map()));
+    let alike = byOpacity.get(opacity);
+    if (!alike) byOpacity.set(opacity, (alike = []));
+    let batch = alike.find((other) => other.width === width);
+    if (!batch) {
+      batch = { color, opacity, width, lines: [] };
+      alike.push(batch);
+      batches.push(batch);
+    }
+    return batch;
+  };
   const hits: GraphRelationHit[] = [];
   for (const edge of relations) {
     const a = nodes.get(edge.from);
@@ -74,23 +93,33 @@ export function drawGraphRelations(
     // Relations stay in screen pixels as posters grow. Scaling their width
     // with camera magnification turns a dense graph into expensive overdraw.
     const width = edge.size + (focus ? 1 : 0);
-    const hit = { ...edge, ...segment, width, opacity: alpha };
+    const hit: GraphRelationHit = {
+      key: edge.key,
+      from: edge.from,
+      to: edge.to,
+      color: edge.color,
+      size: edge.size,
+      kinds: edge.kinds,
+      start: segment.start,
+      end: segment.end,
+      width,
+      opacity: alpha,
+    };
     hits.push(hit);
-    const key = `${color}|${alpha}|${width}`;
-    const batch = batches.get(key);
-    if (batch) batch.lines.push(hit);
-    else batches.set(key, { color, opacity: alpha, width, lines: [hit] });
+    batchFor(color, alpha, width).lines.push(hit);
   }
   context.save();
   context.lineCap = "round";
-  for (const batch of batches.values()) {
+  for (const batch of batches) {
     context.strokeStyle = batch.color;
     context.globalAlpha = batch.opacity;
     context.lineWidth = batch.width;
     // Bound each path's rasterization work when thousands of lines cross.
     for (let offset = 0; offset < batch.lines.length; offset += 128) {
       context.beginPath();
-      for (const line of batch.lines.slice(offset, offset + 128)) {
+      const end = Math.min(batch.lines.length, offset + 128);
+      for (let index = offset; index < end; index += 1) {
+        const line = batch.lines[index];
         context.moveTo(line.start.x, line.start.y);
         context.lineTo(line.end.x, line.end.y);
       }

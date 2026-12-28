@@ -50,13 +50,13 @@ export function graphRelationOpacity(size: number, detailOpacity = 1) {
 }
 
 /** Refresh only edges incident to viewport crossings or changed fade levels. */
-export function changedGraphViewportEdges(
+export function changedGraphViewportEdges<Edge>(
   previous: ReadonlySet<string>,
   next: ReadonlySet<string>,
-  edgesForNode: (key: string) => readonly string[],
+  edgesForNode: (key: string) => Iterable<Edge>,
   changed: Iterable<string> = [],
 ) {
-  const edges = new Set<string>();
+  const edges = new Set<Edge>();
   for (const key of previous) {
     if (!next.has(key)) for (const edge of edgesForNode(key)) edges.add(edge);
   }
