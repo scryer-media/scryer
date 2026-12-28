@@ -158,7 +158,7 @@ impl AppUseCase {
                         .await
                     {
                         Ok(runtime) => {
-                            self.validate_component_upgrade_runtime(installation, &runtime)
+                            self.validate_plugin_compatibility(installation, &runtime)
                                 .await
                                 .is_ok()
                                 && self
@@ -442,7 +442,7 @@ impl AppUseCase {
 
         let blockers = self.runtime.plugins.compatibility_blockers.read().await;
         for plugin in &mut result {
-            plugin.blocked_reason = blockers.get(&plugin.id).cloned();
+            plugin.blocked_reason = blockers.get(&plugin.id).map(PluginBlocker::sentence);
         }
         Ok(result)
     }

@@ -1,12 +1,8 @@
 //! WASI Preview 2 host for archive-extractor components.
 //!
-//! Archive extractors are components, and only components: the core-module
-//! archive backing (wasip1 command + raw pointer crypto ABI) was removed in the
-//! hard cut to `scryer:archive/archive-extractor@1.0.0`. What survives from it
-//! is the shape of the sandbox — a read-only source preopen, a writable output
-//! preopen, a private `TMPDIR` scratch dir, a memory cap, and an epoch deadline
-//! — and the crypto/CRC cores, which now back the world's `crypto` import
-//! instead of a hand-registered linker namespace.
+//! The sandbox is a read-only source preopen, a writable output preopen, a
+//! private `TMPDIR` scratch dir, a memory cap, and an epoch deadline. The
+//! crypto/CRC cores back the world's `crypto` import.
 //!
 //! Three package versions are served. `@1.1.0` adds the catalog `crc` import;
 //! its world exports are identical to `@1.0.0`, so both `crypto`
@@ -17,8 +13,7 @@
 //! content is in its preopened directories, so the interface has nothing to
 //! hold and every call answers `not-available`.
 //!
-//! Instance-per-request, exactly as the command protocol was: one `process`
-//! call per plugin invocation, then the whole `Store` is dropped.
+//! Instance-per-request: one `process` call per plugin invocation, then the whole `Store` is dropped.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -32,9 +27,9 @@ use wasmtime_wasi::p2::pipe::MemoryOutputPipe;
 use wasmtime_wasi::{WasiCtx, WasiCtxView, WasiView};
 
 use crate::runtime_backing::PluginInstanceSpec;
-use crate::wasmtime_host::command_host::CommandHost;
 use crate::wasmtime_host::held_payload::HeldPayloads;
 use crate::wasmtime_host::held_payload_host::{self, HeldAccess, HoldsPayloads, PayloadEgress};
+use crate::wasmtime_host::host_services::HostServices;
 use crate::wasmtime_host::sandbox::{self, HostLimits, PreparedComponentSandbox};
 use crate::wasmtime_host::{crypto_host, engine, error, module_cache};
 
@@ -104,7 +99,7 @@ impl HoldsPayloads for ArchiveComponentCtx {
     fn held_access(&self) -> HeldAccess {
         HeldAccess {
             payloads: HeldPayloads::default(),
-            egress: PayloadEgress::Command(CommandHost::disabled()),
+            egress: PayloadEgress::Services(HostServices::disabled()),
         }
     }
 }
@@ -392,8 +387,7 @@ async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, String> {
     })
 }
 
-/// Compile (or reuse) the component off the async worker, with the same
-/// preparation timeout the core-module path used.
+/// Compile (or reuse) the component off the async worker, bounded by `timeout`.
 async fn prepare_archive_component(
     wasm: Arc<Vec<u8>>,
     timeout: Duration,
@@ -1103,7 +1097,7 @@ mod tests {
             preopens: Vec::new(),
             timeout: Duration::from_secs(30),
             memory_max_bytes: None,
-            command_host: crate::wasmtime_host::command_host::CommandHost::disabled(),
+            host_services: crate::wasmtime_host::host_services::HostServices::disabled(),
         }
     }
 
@@ -1119,12 +1113,8 @@ mod tests {
 
     #[test]
     fn a_core_module_archive_artifact_fails_world_validation() {
-        let core_module = wat::parse_str(
-            r#"(module
-                (memory (export "memory") 1)
-                (func (export "_start")))"#,
-        )
-        .expect("core module WAT must parse");
+        let core_module = wat::parse_str(r#"(module (memory (export "memory") 1))"#)
+            .expect("core module WAT must parse");
 
         let error = validate_archive_component(&core_module)
             .expect_err("a core module must not validate as an archive component");

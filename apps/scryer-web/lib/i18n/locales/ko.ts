@@ -2601,6 +2601,8 @@ const ko: LocaleDictionary = {
     "압축 파일 플러그인 경로가 안전한 상대 경로가 아닙니다.",
   "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
     "플러그인 아티팩트에는 다이제스트가 하나 이상 있어야 합니다.",
+  "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
+    "플러그인 파일이 WebAssembly 컴포넌트가 아닙니다.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "이 플러그인 아티팩트에는 리디렉션이 허용되지 않습니다.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":

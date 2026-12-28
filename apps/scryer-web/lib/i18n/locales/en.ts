@@ -3133,6 +3133,8 @@ const en: LocaleDictionary = {
     "The archive plugin path is not a safe relative path.",
   "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
     "The plugin artifact must include at least one digest.",
+  "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
+    "The plugin file is not a WebAssembly component.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "Redirects are not allowed for this plugin artifact.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":

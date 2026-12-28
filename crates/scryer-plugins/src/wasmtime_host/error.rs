@@ -21,7 +21,7 @@ pub(crate) enum FailureKind {
     ResourceLimit,
     /// Non-zero `proc_exit`, or any other trap: a guest-side fault.
     PluginFailure,
-    /// The guest exited cleanly but produced malformed / absent stdout JSON.
+    /// The guest answered, but its response is missing or malformed.
     Protocol,
 }
 
@@ -76,7 +76,7 @@ pub(crate) struct InvocationContext<'a> {
     pub(crate) stderr_tail: &'a str,
 }
 
-/// Classify a wasmtime error raised during instantiation or the `_start` call.
+/// Classify a wasmtime error raised while a guest is instantiated or called.
 ///
 /// `memory_denied` is checked first: a limiter denial surfaces downstream as a
 /// trap (or as a non-zero exit once the guest aborts), but the resource limit is
@@ -103,7 +103,7 @@ pub(crate) fn classify_error(error: &wasmtime::Error, memory_denied: bool) -> Ru
     RunFailure::new(FailureKind::PluginFailure, format!("{error:#}"))
 }
 
-/// A malformed / absent stdout response after an otherwise clean run.
+/// A malformed / absent response after an otherwise clean run.
 pub(crate) fn protocol_failure(detail: impl Into<String>) -> RunFailure {
     RunFailure::new(FailureKind::Protocol, detail)
 }

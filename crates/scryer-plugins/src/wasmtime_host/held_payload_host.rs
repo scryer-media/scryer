@@ -8,21 +8,21 @@
 //! answers `not-available` to every call.
 //!
 //! `scryer:payload/archive@1.0.0` beside it opens a held archive with the
-//! extraction service of the family's [`CommandHost`].
+//! extraction service of the family's [`HostServices`].
 
 use bytes::Bytes;
 use scryer_application::{AppError, AppResult};
 use scryer_plugin_sdk::{ArchivePluginFormat, PluginDescriptor};
 use wasmtime::component::{Accessor, HasData, Linker};
 
-use super::command_host::{
-    ArchiveRefusal, ArchiveToExtract, CommandHost, HeldExtractError, MAX_ARCHIVE_RESPONSE_FILES,
-    MAX_HOST_REQUEST_BYTES,
-};
 use super::component_host::ComponentHost;
 use super::family_component_host;
 use super::held_payload::{
     ComposedHead, ComposedHttpError, GuestBodyPart, HeldPayloads, PayloadError,
+};
+use super::host_services::{
+    ArchiveRefusal, ArchiveToExtract, HeldExtractError, HostServices, MAX_ARCHIVE_RESPONSE_FILES,
+    MAX_HOST_REQUEST_BYTES,
 };
 use crate::plugin_http_host::HostHttpErrorKind;
 
@@ -41,7 +41,7 @@ use contract::scryer::payload::{archive, held};
 /// How the requests of one family leave the host.
 #[derive(Clone)]
 pub(crate) enum PayloadEgress {
-    Command(CommandHost),
+    Services(HostServices),
     Indexer(ComponentHost),
 }
 
@@ -68,13 +68,13 @@ pub(crate) trait HoldsPayloads {
 /// that does not declare `host_held_payload`.
 pub(crate) fn open_payloads(
     descriptor: &PluginDescriptor,
-    command_host: &CommandHost,
+    host_services: &HostServices,
     supplied_bytes: usize,
 ) -> AppResult<HeldPayloads> {
     if !descriptor.host_held_payload() {
         return Ok(HeldPayloads::default());
     }
-    let own = command_host
+    let own = host_services
         .max_http_response_bytes()
         .map_err(|error| AppError::Repository(error.to_string()))?;
     Ok(HeldPayloads::open(
@@ -99,7 +99,7 @@ pub(crate) fn add_to_linker<T: HoldsPayloads + Send + 'static>(
 impl PayloadEgress {
     fn max_response_bytes(&self) -> Result<usize, HostHttpErrorKind> {
         match self {
-            Self::Command(host) => host
+            Self::Services(host) => host
                 .max_http_response_bytes()
                 .map(|max| usize::try_from(max).unwrap_or(usize::MAX))
                 .map_err(|error| error.kind),
@@ -115,7 +115,7 @@ impl PayloadEgress {
         max_response_bytes: usize,
     ) -> Result<HeldAnswer, ComposedHttpError> {
         match self {
-            Self::Command(host) => family_component_host::dispatch_composed_http_request(
+            Self::Services(host) => family_component_host::dispatch_composed_http_request(
                 host,
                 payloads,
                 head,
@@ -288,7 +288,7 @@ impl<T: Send + 'static> held::HostWithStore<T> for HeldInterface {
 #[derive(Clone)]
 pub(crate) struct ArchiveAccess {
     pub(crate) payloads: HeldPayloads,
-    pub(crate) command_host: CommandHost,
+    pub(crate) host_services: HostServices,
 }
 
 pub(crate) trait ExtractsArchives {
@@ -329,7 +329,7 @@ impl ArchiveAccess {
         };
         // Staging, the extractor and the listing all block.
         tokio::task::spawn_blocking(move || {
-            self.command_host.extract_held(&self.payloads, to_extract)
+            self.host_services.extract_held(&self.payloads, to_extract)
         })
         .await
         .map_err(|_| archive::ExtractError::Failed)?

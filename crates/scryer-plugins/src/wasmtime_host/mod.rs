@@ -1,9 +1,9 @@
-//! Native wasmtime hosts for Scryer's plugin runtimes.
+//! Native wasmtime hosts for Scryer's plugin components.
 //!
 //! A process-wide engine with epoch cancellation and the full wasm feature
 //! surface ([`engine`]), per-invocation sandboxes with a memory cap
 //! ([`sandbox`]), the frozen crypto/CRC cores ([`crypto_host`]), the shared
-//! host-call service layer every family world imports ([`command_host`]), the
+//! host-call service layer every family world imports ([`host_services`]), the
 //! WASI Preview 2 component hosts for indexers ([`component_host`]), archive
 //! extractors ([`archive_component_host`]), subtitle providers
 //! ([`subtitle_component_host`]), download clients
@@ -15,7 +15,6 @@
 //! native PAR2, providers, SDK shapes) is owned above this layer.
 
 pub(crate) mod archive_component_host;
-pub(crate) mod command_host;
 pub(crate) mod component_host;
 mod crypto_host;
 pub(crate) mod download_client_component_host;
@@ -25,6 +24,7 @@ mod family_component_host;
 pub(crate) mod held_payload;
 pub(crate) mod held_payload_host;
 mod host_call_wire;
+pub(crate) mod host_services;
 pub(crate) mod list_component_host;
 pub(crate) mod module_cache;
 pub(crate) mod notification_component_host;

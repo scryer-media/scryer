@@ -100,16 +100,18 @@ fn declared_ip(declared: &str) -> Option<std::net::IpAddr> {
 /// implements. Every component-backed plugin kind classifies on this first and
 /// lets its generated binding validate the concrete package/world during
 /// instantiation.
-pub(crate) fn is_component_binary(wasm: &[u8]) -> Result<bool, String> {
+pub(crate) fn is_component_binary(wasm: &[u8]) -> bool {
     let mut parser = wasmparser::Parser::new(0);
-    match parser.parse(wasm, true) {
+    matches!(
+        parser.parse(wasm, true),
         Ok(wasmparser::Chunk::Parsed {
-            payload: wasmparser::Payload::Version { encoding, .. },
+            payload: wasmparser::Payload::Version {
+                encoding: wasmparser::Encoding::Component,
+                ..
+            },
             ..
-        }) => Ok(matches!(encoding, wasmparser::Encoding::Component)),
-        Ok(_) => Ok(false),
-        Err(error) => Err(format!("invalid WASM binary: {error}")),
-    }
+        })
+    )
 }
 
 pub(crate) fn validate_indexer_component(wasm: &[u8]) -> Result<(), String> {
@@ -2833,7 +2835,7 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
-    async fn component_store_enforces_legacy_memory_limit() {
+    async fn component_store_enforces_the_default_memory_limit() {
         let host = ComponentHost::for_indexer(
             BTreeMap::new(),
             Vec::new(),
@@ -2866,7 +2868,7 @@ mod tests {
                 .grow_async(&mut store, past_default_limit_pages)
                 .await
                 .is_err(),
-            "component Store must reject core-memory growth past the legacy cap"
+            "component Store must reject core-memory growth past the default cap"
         );
         assert!(
             store.data().limits.memory_denied,

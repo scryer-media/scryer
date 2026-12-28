@@ -574,7 +574,7 @@ fn client_with(wasm: Vec<u8>, descriptor: PluginDescriptor) -> WasmDownloadClien
         descriptor,
         "config-1".to_string(),
         "Fixture".to_string(),
-        CommandHost::with_archive_provider(
+        HostServices::with_archive_provider(
             "fixture-download-client".to_string(),
             BTreeMap::new(),
             vec!["127.0.0.1".to_string()],
@@ -766,7 +766,7 @@ async fn without_the_capability_the_payload_travels_in_the_request() {
 /// Every refusal reaches the guest as its own case, before anything is sent.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_refused_composed_request_names_its_cause() {
-    let oversized = vec![b' '; crate::wasmtime_host::command_host::MAX_HOST_REQUEST_BYTES];
+    let oversized = vec![b' '; crate::wasmtime_host::host_services::MAX_HOST_REQUEST_BYTES];
     let cases: [(&str, &str, &[FixturePart<'_>], &str); 3] = [
         (
             "repeated-payload",
@@ -799,7 +799,7 @@ async fn a_refused_composed_request_names_its_cause() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_request_the_host_refused_for_its_size_names_the_client_and_the_sizes() {
     let url = "http://127.0.0.1:9/add";
-    let limit = crate::wasmtime_host::command_host::MAX_HOST_REQUEST_BYTES;
+    let limit = crate::wasmtime_host::host_services::MAX_HOST_REQUEST_BYTES;
     let sent = http_request_head(url, limit).len() + limit;
     for reported in [
         Some(PluginErrorCode::Temporary),
@@ -824,7 +824,7 @@ fn assert_too_large(error: &AppError, request_bytes: usize, case: &str) {
         Some(DownloadSubmitRefusal::PayloadTooLargeForClient),
         "{case}: {error:?}"
     );
-    let limit = crate::wasmtime_host::command_host::MAX_HOST_REQUEST_BYTES;
+    let limit = crate::wasmtime_host::host_services::MAX_HOST_REQUEST_BYTES;
     assert_eq!(
         error.refusal_facts(),
         [

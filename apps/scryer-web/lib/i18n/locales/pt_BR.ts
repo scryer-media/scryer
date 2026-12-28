@@ -2647,6 +2647,8 @@ const pt_BR: LocaleDictionary = {
     "O caminho do plugin de arquivos compactados não é um caminho relativo seguro.",
   "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
     "O artefato do plugin deve incluir pelo menos um digest.",
+  "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
+    "O arquivo do plugin não é um componente WebAssembly.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "Redirecionamentos não são permitidos para este artefato de plugin.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":

@@ -1,14 +1,10 @@
 //! The frozen crypto/CRC cores served to archive-extractor guests.
 //!
-//! The AES-CBC (aws-lc, stateless per call) and CRC-32 (`crc-turbo`, seeded)
-//! cores are unchanged from the core-module host ABI (`host_aes_cbc_decrypt` /
-//! `host_crc32`); only the binding layer moved. Archive extractors are WASI
-//! Preview 2 components now, so buffers cross the boundary as `list<u8>`
-//! values through the `scryer:archive/crypto@1.0.0` interface instead of as
-//! guest pointers into an exported linear memory. The canonical ABI owns the
-//! bounds checking the old `checked_range` helper performed, so the `-3` /
-//! `-1` out-of-bounds statuses have no counterpart; every other status and
-//! every numeric result is bit-for-bit what the core ABI produced.
+//! AES-CBC is aws-lc, stateless per call; CRC-32 is `crc-turbo`, seeded.
+//! Buffers cross the boundary as `list<u8>` values through the
+//! `scryer:archive/crypto` interface, and the canonical ABI owns their bounds
+//! checking. Published extractors depend on the numeric results and on the
+//! order in which bad lengths are rejected, so neither changes.
 //!
 //! `crc` is the 1.1.0 catalog function: any named `crc-turbo` algorithm,
 //! started fresh or resumed from a previous finalized result.

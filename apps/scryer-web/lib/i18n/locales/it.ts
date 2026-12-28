@@ -2638,6 +2638,8 @@ const it: LocaleDictionary = {
     "Il percorso del plugin di archivio non è un percorso relativo sicuro.",
   "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
     "L'artefatto del plugin deve includere almeno un digest.",
+  "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
+    "Il file del plugin non è un componente WebAssembly.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "I reindirizzamenti non sono consentiti per questo artefatto del plugin.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":

@@ -41,6 +41,8 @@ scryer_application::reason_codes! {
         SubtitleSyncOutputPathMismatch => "PLUGIN_SUBTITLE_SYNC_OUTPUT_PATH_MISMATCH",
         /// The selected Newznab provider profile is invalid.
         NewznabProfileInvalid => "PLUGIN_NEWZNAB_PROFILE_INVALID",
+        /// The plugin file is not a WebAssembly component.
+        ArtifactNotComponent => "PLUGIN_ARTIFACT_NOT_COMPONENT",
     }
 }
 
@@ -73,6 +75,7 @@ mod tests {
                 "PLUGIN_SUBTITLE_SYNC_OUTPUT_NOT_FILE",
                 "PLUGIN_SUBTITLE_SYNC_OUTPUT_PATH_MISMATCH",
                 "PLUGIN_NEWZNAB_PROFILE_INVALID",
+                "PLUGIN_ARTIFACT_NOT_COMPONENT",
             ]
         );
     }

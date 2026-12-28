@@ -202,7 +202,7 @@ impl AppUseCase {
         trigger_values: BTreeMap<String, String>,
     ) -> AppResult<Option<PluginDynamicConfigFields>> {
         if self
-            .plugin_component_blocker_for_provider(provider_type)
+            .plugin_blocker_for_provider(provider_type)
             .await
             .is_some()
         {

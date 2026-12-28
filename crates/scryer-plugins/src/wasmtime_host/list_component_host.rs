@@ -9,7 +9,7 @@
 //!
 //! Nothing in this file implements a service. `host-call` and the typed `http`
 //! both go through [`family_component_host::dispatch_host_call`] into the
-//! plugin's own [`CommandHost`], so allowed-host enforcement, the response
+//! plugin's own [`HostServices`], so allowed-host enforcement, the response
 //! cap, the proxy policy and the per-invocation deadline apply once.
 //!
 //! Instance-per-request: one `process` call per invocation, then the whole
@@ -28,13 +28,13 @@ use wasmtime::{Engine, Store};
 use wasmtime_wasi::{WasiCtx, WasiCtxView, WasiView};
 
 use crate::runtime_backing::PluginInstanceSpec;
-use crate::wasmtime_host::command_host::CommandHost;
 use crate::wasmtime_host::family_component_host::{
     DESCRIBE_TIMEOUT, HostCallError, HostCallFailure, stderr_suffix, tail_of,
 };
 use crate::wasmtime_host::held_payload::HeldPayloads;
 use crate::wasmtime_host::held_payload_host::{self, HeldAccess, HoldsPayloads, PayloadEgress};
 use crate::wasmtime_host::host_call_wire::GuestHttpRequest;
+use crate::wasmtime_host::host_services::HostServices;
 use crate::wasmtime_host::sandbox::{self, HostLimits, PreparedComponentSandbox};
 use crate::wasmtime_host::{engine, error, family_component_host, module_cache};
 
@@ -70,7 +70,7 @@ pub(crate) struct ListComponentCtx {
     table: ResourceTable,
     wasi: WasiCtx,
     limits: HostLimits,
-    command_host: CommandHost,
+    host_services: HostServices,
     payloads: HeldPayloads,
     /// Zero of the monotonic clock reported to the guest; the invocation
     /// deadline is reported on the same timebase.
@@ -91,14 +91,14 @@ impl HoldsPayloads for ListComponentCtx {
     fn held_access(&self) -> HeldAccess {
         HeldAccess {
             payloads: self.payloads.clone(),
-            egress: PayloadEgress::Command(self.command_host.clone()),
+            egress: PayloadEgress::Services(self.host_services.clone()),
         }
     }
 }
 
 impl ServicesHost for ListComponentCtx {
     async fn host_call(&mut self, request: Vec<u8>) -> Result<Vec<u8>, HostError> {
-        match family_component_host::dispatch_host_call(&self.command_host, request).await {
+        match family_component_host::dispatch_host_call(&self.host_services, request).await {
             Ok(response) => Ok(response),
             Err(HostCallError::Service { failure, error }) => {
                 tracing::debug!(
@@ -150,7 +150,7 @@ impl runtime_host::Host for ListComponentCtx {
     }
 
     async fn config_get(&mut self, key: String) -> Option<String> {
-        self.command_host.config_get(&key)
+        self.host_services.config_get(&key)
     }
 
     /// List providers carry no provider profile; `none` means "use your
@@ -160,7 +160,7 @@ impl runtime_host::Host for ListComponentCtx {
     }
 
     async fn state_get(&mut self, key: String) -> Option<Vec<u8>> {
-        self.command_host.state_get(&key)
+        self.host_services.state_get(&key)
     }
 
     async fn state_cas(
@@ -169,7 +169,7 @@ impl runtime_host::Host for ListComponentCtx {
         expected: Option<Vec<u8>>,
         replacement: Option<Vec<u8>>,
     ) -> bool {
-        self.command_host.state_cas(key, expected, replacement)
+        self.host_services.state_cas(key, expected, replacement)
     }
 
     async fn log(&mut self, level: runtime_host::LogLevel, message: String) {
@@ -193,9 +193,9 @@ impl runtime_host::HostWithStore<ListComponentCtx> for HasSelf<ListComponentCtx>
     ) -> Result<runtime_host::HttpResponse, runtime_host::TransportError> {
         use runtime_host::{Header, HttpResponse};
 
-        let command_host = accessor.with(|mut access| access.get().command_host.clone());
+        let host_services = accessor.with(|mut access| access.get().host_services.clone());
         let response = family_component_host::dispatch_http_request(
-            &command_host,
+            &host_services,
             GuestHttpRequest {
                 url: request.url,
                 method: Some(request.method),
@@ -306,7 +306,7 @@ impl ListComponentRuntime {
     async fn instantiate(
         &self,
         wasi: WasiCtx,
-        command_host: CommandHost,
+        host_services: HostServices,
         payloads: HeldPayloads,
         memory_max_bytes: Option<usize>,
         timeout: Duration,
@@ -318,7 +318,7 @@ impl ListComponentRuntime {
                 table: ResourceTable::new(),
                 wasi,
                 limits: HostLimits::new(memory_max_bytes),
-                command_host,
+                host_services,
                 payloads,
                 clock_origin,
                 deadline: clock_origin + timeout,
@@ -357,7 +357,7 @@ async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, String> {
     let (mut store, plugin) = runtime
         .instantiate(
             wasi,
-            CommandHost::disabled(),
+            HostServices::disabled(),
             HeldPayloads::default(),
             None,
             DESCRIBE_TIMEOUT,
@@ -452,7 +452,7 @@ async fn instrumented_list_component(
     let (mut store, plugin) = match runtime
         .instantiate(
             wasi,
-            spec.command_host.for_invocation(spec.timeout),
+            spec.host_services.for_invocation(spec.timeout),
             payloads,
             spec.memory_max_bytes,
             spec.timeout,

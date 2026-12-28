@@ -2647,6 +2647,8 @@ const ja: LocaleDictionary = {
     "アーカイブプラグインのパスが安全な相対パスではありません。",
   "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
     "プラグインのアーティファクトには少なくとも 1 つのダイジェストが必要です。",
+  "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
+    "プラグインファイルは WebAssembly コンポーネントではありません。",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "このプラグインのアーティファクトではリダイレクトは許可されていません。",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":

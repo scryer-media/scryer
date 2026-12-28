@@ -1,7 +1,7 @@
 //! The shared host-service layer behind `scryer:host/services@1.0.0`.
 //!
 //! One postcard request in, one postcard response out — every family world's
-//! `host-call` import binds straight to [`CommandHost::call_bytes`]. The host
+//! `host-call` import binds straight to [`HostServices::call_bytes`]. The host
 //! starts fail-closed: adapters opt services in only with their existing
 //! descriptor policy and configuration rather than artifacts inheriting ambient
 //! WASI authority.
@@ -52,12 +52,12 @@ const MAX_ARCHIVE_RESPONSE_BYTES: usize = 15 * 1024 * 1024;
 pub(crate) const MAX_ARCHIVE_RESPONSE_FILES: usize = 4096;
 const STAGED_ARCHIVE_OUTPUT_DIR: &str = "output";
 #[derive(Debug)]
-pub(crate) enum CommandHostError {
+pub(crate) enum HostServicesError {
     InvalidRequest(String),
     Failed(String),
 }
 
-impl std::fmt::Display for CommandHostError {
+impl std::fmt::Display for HostServicesError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::InvalidRequest(message) | Self::Failed(message) => message.fmt(formatter),
@@ -66,8 +66,8 @@ impl std::fmt::Display for CommandHostError {
 }
 
 #[derive(Clone)]
-pub(crate) struct CommandHost {
-    services: Option<Arc<CommandHostServices>>,
+pub(crate) struct HostServices {
+    services: Option<Arc<ConfiguredServices>>,
     read_only_config: Option<Arc<BTreeMap<String, String>>>,
     request_deadline: Option<Instant>,
     size_refusal: Option<RequestSizeRefusal>,
@@ -92,10 +92,10 @@ impl RequestSizeRefusal {
     }
 }
 
-struct CommandHostServices {
+struct ConfiguredServices {
     plugin_id: String,
     config: BTreeMap<String, String>,
-    state: Mutex<CommandState>,
+    state: Mutex<PluginStateValues>,
     http: PluginHttpHost,
     timeout: Duration,
     archive_provider: Option<Arc<dyn ArchiveExtractorPluginProvider>>,
@@ -116,12 +116,12 @@ struct CommandHostServices {
 }
 
 #[derive(Default)]
-struct CommandState {
+struct PluginStateValues {
     values: BTreeMap<String, Vec<u8>>,
     bytes: usize,
 }
 
-impl CommandHost {
+impl HostServices {
     pub(crate) fn disabled() -> Self {
         Self {
             services: None,
@@ -136,11 +136,11 @@ impl CommandHost {
         self
     }
 
-    /// Build the host services for a command plugin whose egress needs no
+    /// Build the host services for a plugin whose egress needs no
     /// indexer-specific shaping — download clients, subtitle providers,
     /// notification channels, and every other non-indexer family.
     ///
-    /// `archive_provider` backs the `ArchiveExtract` service. Every command
+    /// `archive_provider` backs the `ArchiveExtract` service. Every such
     /// family receives it when an extractor is installed: a container is a
     /// container regardless of which plugin found it, and the alternative is
     /// each family shipping its own decoder inside the sandbox. Archive
@@ -157,10 +157,10 @@ impl CommandHost {
     ) -> Self {
         Self {
             read_only_config: None,
-            services: Some(Arc::new(CommandHostServices {
+            services: Some(Arc::new(ConfiguredServices {
                 plugin_id,
                 config,
-                state: Mutex::new(CommandState::default()),
+                state: Mutex::new(PluginStateValues::default()),
                 http: PluginHttpHost::new(
                     allowed_hosts,
                     egress_policy,
@@ -184,7 +184,7 @@ impl CommandHost {
     ///
     /// This exists rather than a seventh positional argument on
     /// [`Self::with_archive_provider`] for the same reason
-    /// [`Self::for_notification`] does: every other command family would pass
+    /// [`Self::for_notification`] does: every other family would pass
     /// `None`, and "who may have their egress rerouted" should be a question
     /// with one answer in the source — whoever calls this or
     /// [`Self::for_indexer`].
@@ -208,10 +208,10 @@ impl CommandHost {
     ) -> Self {
         Self {
             read_only_config: None,
-            services: Some(Arc::new(CommandHostServices {
+            services: Some(Arc::new(ConfiguredServices {
                 plugin_id,
                 config,
-                state: Mutex::new(CommandState::default()),
+                state: Mutex::new(PluginStateValues::default()),
                 http: PluginHttpHost::new(
                     allowed_hosts,
                     egress_policy,
@@ -262,10 +262,10 @@ impl CommandHost {
     ) -> Self {
         Self {
             read_only_config: None,
-            services: Some(Arc::new(CommandHostServices {
+            services: Some(Arc::new(ConfiguredServices {
                 plugin_id,
                 config,
-                state: Mutex::new(CommandState::default()),
+                state: Mutex::new(PluginStateValues::default()),
                 http: PluginHttpHost::new(
                     allowed_hosts,
                     egress_policy,
@@ -284,7 +284,7 @@ impl CommandHost {
         }
     }
 
-    /// Clone this host for one command invocation and bind HTTP calls to the
+    /// Clone this host for one plugin invocation and bind HTTP calls to the
     /// invocation's remaining wall-clock budget.
     pub(crate) fn for_invocation(&self, timeout: Duration) -> Self {
         let now = Instant::now();
@@ -322,7 +322,7 @@ impl CommandHost {
         };
         let remaining = deadline.saturating_duration_since(Instant::now());
         if remaining.is_zero() {
-            return Err("command plugin HTTP deadline exhausted".to_string());
+            return Err("plugin HTTP deadline exhausted".to_string());
         }
         Ok(remaining.min(maximum))
     }
@@ -336,15 +336,18 @@ impl CommandHost {
     ///
     /// A payload in the request stays in the buffer the guest call arrived in,
     /// and the response is encoded once at its exact size.
-    pub(crate) fn call_bytes(&self, encoded_request: Vec<u8>) -> Result<Vec<u8>, CommandHostError> {
+    pub(crate) fn call_bytes(
+        &self,
+        encoded_request: Vec<u8>,
+    ) -> Result<Vec<u8>, HostServicesError> {
         if encoded_request.len() > MAX_HOST_REQUEST_BYTES {
             self.note_request_too_large(encoded_request.len());
-            return Err(CommandHostError::InvalidRequest(format!(
+            return Err(HostServicesError::InvalidRequest(format!(
                 "encoded host request exceeds {MAX_HOST_REQUEST_BYTES} bytes"
             )));
         }
         let call = decode_call(&Bytes::from(encoded_request)).map_err(|error| {
-            CommandHostError::InvalidRequest(format!("invalid postcard host request: {error}"))
+            HostServicesError::InvalidRequest(format!("invalid postcard host request: {error}"))
         })?;
         let reply = match call {
             GuestCall::Http(request) => HostReply::Http(self.http_answer(request)),
@@ -354,11 +357,11 @@ impl CommandHost {
             GuestCall::Plain(request) => HostReply::Plain(self.service_request(request)),
         };
         encode_reply(reply, MAX_RESPONSE_BYTES).map_err(|error| match error {
-            EncodeReplyError::TooLarge => CommandHostError::Failed(format!(
+            EncodeReplyError::TooLarge => HostServicesError::Failed(format!(
                 "encoded host response exceeds {MAX_RESPONSE_BYTES} bytes"
             )),
             EncodeReplyError::Encoding(error) => {
-                CommandHostError::Failed(format!("failed to encode host response: {error}"))
+                HostServicesError::Failed(format!("failed to encode host response: {error}"))
             }
         })
     }
@@ -563,7 +566,7 @@ impl CommandHost {
         }
     }
 
-    fn http_services(&self) -> Result<&CommandHostServices, HostHttpError> {
+    fn http_services(&self) -> Result<&ConfiguredServices, HostHttpError> {
         self.services.as_deref().ok_or_else(|| {
             HostHttpError::new(
                 HostHttpErrorKind::ForbiddenOrigin,
@@ -727,7 +730,7 @@ impl CommandHost {
 /// The total is recomputed from the surviving entries rather than subtracted,
 /// so a delete can never leave `bytes` above the real footprint and slowly
 /// starve a plugin out of its `MAX_STATE_BYTES` budget.
-fn remove_state_value(state: &mut CommandState, key: &str) -> bool {
+fn remove_state_value(state: &mut PluginStateValues, key: &str) -> bool {
     let changed = state.values.remove(key).is_some();
     state.bytes = state
         .values
@@ -737,7 +740,11 @@ fn remove_state_value(state: &mut CommandState, key: &str) -> bool {
     changed
 }
 
-fn set_state_value(state: &mut CommandState, key: String, value: Vec<u8>) -> Result<bool, String> {
+fn set_state_value(
+    state: &mut PluginStateValues,
+    key: String,
+    value: Vec<u8>,
+) -> Result<bool, String> {
     let prior = state
         .values
         .get(&key)
@@ -746,11 +753,9 @@ fn set_state_value(state: &mut CommandState, key: String, value: Vec<u8>) -> Res
         .bytes
         .checked_sub(prior)
         .and_then(|bytes| bytes.checked_add(key.len() + value.len()))
-        .ok_or_else(|| "command plugin state byte accounting overflow".to_string())?;
+        .ok_or_else(|| "plugin state byte accounting overflow".to_string())?;
     if next > MAX_STATE_BYTES {
-        return Err(format!(
-            "command plugin state exceeds {MAX_STATE_BYTES} bytes"
-        ));
+        return Err(format!("plugin state exceeds {MAX_STATE_BYTES} bytes"));
     }
     state.values.insert(key, value);
     state.bytes = next;
@@ -760,7 +765,7 @@ fn set_state_value(state: &mut CommandState, key: String, value: Vec<u8>) -> Res
 fn unsupported_error() -> PluginError {
     PluginError {
         code: PluginErrorCode::Unsupported,
-        public_message: "this command plugin host service is not configured".to_string(),
+        public_message: "this plugin host service is not configured".to_string(),
         // `PluginError` predates the postcard host ABI and omits `None` fields
         // during serialization. Keep its optional fields present on this ABI.
         debug_message: Some(String::new()),
@@ -793,7 +798,7 @@ fn socket_result<T>(outcome: Option<Result<T, SocketCallError>>) -> PluginResult
 fn service_error<T>(message: String) -> PluginResult<T> {
     PluginResult::Err(PluginError {
         code: PluginErrorCode::Temporary,
-        public_message: "command plugin host service failed".to_string(),
+        public_message: "plugin host service failed".to_string(),
         debug_message: Some(message),
         retry_after_seconds: Some(0),
         details: None,
@@ -976,7 +981,7 @@ fn staged_archive_name(filename: Option<&str>, format: ArchivePluginFormat) -> S
 }
 
 fn extract_archive(
-    services: &CommandHostServices,
+    services: &ConfiguredServices,
     request: ArchiveToExtract,
     bounds: &ExtractionBounds,
 ) -> Result<Extraction, ArchiveExtractFailure> {
@@ -1005,7 +1010,7 @@ fn extract_archive(
         })?;
     let client = selection.client;
     // A captured handle is the normal case; falling back to the ambient one
-    // keeps the service working on hosts that build their CommandHost outside a
+    // keeps the service working on hosts that build their HostServices outside a
     // runtime context.
     let runtime = services
         .runtime
@@ -1310,7 +1315,7 @@ mod tests {
     use std::assert_matches;
 
     /// One call the way a guest makes it: SDK bytes in, SDK bytes out.
-    fn serve(host: &CommandHost, request: PluginHostRequest) -> PluginHostResponse {
+    fn serve(host: &HostServices, request: PluginHostRequest) -> PluginHostResponse {
         let reply = host
             .call_bytes(postcard::to_allocvec(&request).expect("the call encodes"))
             .expect("the call is served");
@@ -1351,7 +1356,7 @@ mod tests {
     #[test]
     fn read_only_plugin_settings_do_not_grant_host_services() {
         use scryer_plugin_sdk::host::{PluginConfigGetRequest, PluginStateSetRequest};
-        let host = CommandHost::disabled()
+        let host = HostServices::disabled()
             .with_read_only_config(BTreeMap::from([(
                 "plugin.settings.synthetic".into(),
                 "fixture-value".into(),
@@ -1433,7 +1438,7 @@ mod tests {
 
     #[test]
     fn invocation_http_budget_uses_only_remaining_time() {
-        let host = CommandHost::disabled();
+        let host = HostServices::disabled();
         assert_eq!(
             host.remaining_http_timeout(Duration::from_secs(5))
                 .expect("unbound host uses its configured maximum"),
@@ -1452,7 +1457,7 @@ mod tests {
             expired
                 .remaining_http_timeout(Duration::from_secs(5))
                 .unwrap_err(),
-            "command plugin HTTP deadline exhausted"
+            "plugin HTTP deadline exhausted"
         );
     }
 
@@ -1497,7 +1502,7 @@ mod tests {
             ProcessExec(PluginProcessExecRequest),
         }
 
-        let host = CommandHost::disabled();
+        let host = HostServices::disabled();
         let batch = postcard::to_allocvec(&PreReleasePluginHostRequest::HttpBatch(
             PreReleaseHttpBatchRequest {
                 requests: Vec::new(),
@@ -1522,13 +1527,13 @@ mod tests {
             }))
         );
 
-        let legacy_later_operation = postcard::to_allocvec(
-            &PreReleasePluginHostRequest::SocketClose(SocketCloseRequest { handle: 1 }),
-        )
+        let later_operation = postcard::to_allocvec(&PreReleasePluginHostRequest::SocketClose(
+            SocketCloseRequest { handle: 1 },
+        ))
         .expect("pre-release later request serializes");
         let response: PluginHostResponse = postcard::from_bytes(
             &host
-                .call_bytes(legacy_later_operation)
+                .call_bytes(later_operation)
                 .expect("pre-release later request receives a response"),
         )
         .expect("later response decodes");
@@ -1543,7 +1548,7 @@ mod tests {
 
     #[test]
     fn disabled_host_returns_typed_unsupported_response() {
-        let host = CommandHost::disabled();
+        let host = HostServices::disabled();
         let request = postcard::to_allocvec(&PluginHostRequest::ConfigGet(
             scryer_plugin_sdk::host::PluginConfigGetRequest {
                 key: "base_url".to_string(),
@@ -1563,7 +1568,7 @@ mod tests {
 
     #[test]
     fn typed_http_reports_deadline_and_request_failures_without_parsing_text() {
-        let host = CommandHost::with_archive_provider(
+        let host = HostServices::with_archive_provider(
             "typed-http".into(),
             BTreeMap::new(),
             vec!["allowed.example".into()],
@@ -1589,8 +1594,8 @@ mod tests {
             HostHttpErrorKind::RequestTooLarge
         );
         assert_matches!(
-            CommandHost::disabled().call_bytes(vec![255]),
-            Err(CommandHostError::InvalidRequest(_))
+            HostServices::disabled().call_bytes(vec![255]),
+            Err(HostServicesError::InvalidRequest(_))
         );
     }
 
@@ -1628,7 +1633,7 @@ mod tests {
                 13_369_140,
             ),
         ];
-        let host = CommandHost::disabled();
+        let host = HostServices::disabled();
         for (transport, content_type, framing, base64, largest) in transports {
             let accepted = |raw: usize| {
                 let carried = if base64 { raw.div_ceil(3) * 4 } else { raw };
@@ -1641,7 +1646,7 @@ mod tests {
                 let encoded = postcard::to_allocvec(&request).expect("the request encodes");
                 match host.call_bytes(encoded) {
                     Ok(_) => true,
-                    Err(CommandHostError::InvalidRequest(_)) => false,
+                    Err(HostServicesError::InvalidRequest(_)) => false,
                     Err(error) => panic!("{transport}: {error}"),
                 }
             };
@@ -1653,10 +1658,10 @@ mod tests {
     #[test]
     fn host_rejects_oversized_encoded_request_before_decoding() {
         let request = vec![0; MAX_HOST_REQUEST_BYTES + 1];
-        let error = CommandHost::disabled()
+        let error = HostServices::disabled()
             .call_bytes(request)
             .expect_err("oversized encoded request must be rejected");
-        assert_matches!(error, CommandHostError::InvalidRequest(_));
+        assert_matches!(error, HostServicesError::InvalidRequest(_));
     }
 
     struct StubArchiveProvider {
@@ -1721,8 +1726,8 @@ mod tests {
         }
     }
 
-    fn host_with_stub_provider(provider: StubArchiveProvider) -> CommandHost {
-        CommandHost::with_archive_provider(
+    fn host_with_stub_provider(provider: StubArchiveProvider) -> HostServices {
+        HostServices::with_archive_provider(
             "archive-host-test".to_string(),
             BTreeMap::new(),
             Vec::new(),
@@ -1963,7 +1968,7 @@ mod tests {
 
     #[test]
     fn host_without_an_archive_provider_reports_unsupported() {
-        let host = CommandHost::with_archive_provider(
+        let host = HostServices::with_archive_provider(
             "archive-host-test".to_string(),
             BTreeMap::new(),
             Vec::new(),
@@ -1982,7 +1987,7 @@ mod tests {
 
     #[test]
     fn disabled_host_rejects_archive_extraction() {
-        let response = serve(&CommandHost::disabled(), archive_request("xz"));
+        let response = serve(&HostServices::disabled(), archive_request("xz"));
 
         assert_matches!(
             response,
@@ -1997,9 +2002,9 @@ mod tests {
     // Socket and process service arms.
     //
     // These are the arms that carry authority no other family holds, so the
-    // assertions are about *parity with the legacy pointer ABI*, not merely
-    // about the arms answering: the same denial, the same message, the same
-    // handle table.
+    // assertions are about the socket and process hosts' own answers reaching
+    // the guest, not merely about the arms answering: the same denial, the same
+    // message, the same handle table.
     // ------------------------------------------------------------------
 
     use scryer_codec::base64::STANDARD as BASE64;
@@ -2075,9 +2080,9 @@ mod tests {
         (port, handle)
     }
 
-    fn notification_host(descriptor: &PluginDescriptor, config_json: Option<&str>) -> CommandHost {
+    fn notification_host(descriptor: &PluginDescriptor, config_json: Option<&str>) -> HostServices {
         let config = config_json.map(crate::loader::saved_config);
-        CommandHost::for_notification(
+        HostServices::for_notification(
             descriptor.id.clone(),
             BTreeMap::new(),
             Vec::new(),
@@ -2158,7 +2163,7 @@ mod tests {
     fn a_descriptor_without_socket_permissions_is_denied_with_the_socket_layers_own_message() {
         let descriptor = notification_descriptor(Vec::new(), false);
         let socket_host = SocketHost::from_descriptor(&descriptor, None);
-        let host = CommandHost::for_notification(
+        let host = HostServices::for_notification(
             descriptor.id.clone(),
             BTreeMap::new(),
             Vec::new(),
@@ -2215,7 +2220,7 @@ mod tests {
     /// tell them apart: `Unsupported` means no host here has sockets at all.
     #[test]
     fn a_host_without_the_socket_service_reports_unsupported() {
-        let host = CommandHost::with_archive_provider(
+        let host = HostServices::with_archive_provider(
             "no-sockets".to_string(),
             BTreeMap::new(),
             Vec::new(),
@@ -2255,7 +2260,7 @@ mod tests {
 
     #[test]
     fn a_disabled_host_reports_unsupported_for_sockets_and_processes() {
-        let host = CommandHost::disabled();
+        let host = HostServices::disabled();
 
         assert_matches!(
             serve(&host, open_request(25)),
@@ -2284,8 +2289,7 @@ mod tests {
     }
 
     /// STARTTLS is refused for a socket that was not opened in STARTTLS mode,
-    /// through the host-call door exactly as through the legacy one — the check
-    /// lives in the socket host, not in either transport.
+    /// and the check lives in the socket host, not in the host-call door.
     #[test]
     fn starttls_on_a_plain_socket_is_refused() {
         let (port, listener) = echo_listener();
@@ -2310,8 +2314,8 @@ mod tests {
         drop(listener);
     }
 
-    /// The process arm spawns through the same allowlist the legacy
-    /// registration uses, and projects the legacy response onto the SDK shape.
+    /// The process arm spawns through the process host's allowlist and answers
+    /// in the SDK's shape.
     #[test]
     fn the_process_arm_runs_an_allowlisted_command() {
         let descriptor = notification_descriptor(Vec::new(), true);
@@ -2322,7 +2326,7 @@ mod tests {
         let config = serde_json::json!({ "path": command }).to_string();
         let host = notification_host(&descriptor, Some(&config));
         let test_name =
-            "wasmtime_host::command_host::tests::the_process_arm_runs_an_allowlisted_command";
+            "wasmtime_host::host_services::tests::the_process_arm_runs_an_allowlisted_command";
 
         let PluginHostResponse::ProcessExec(PluginResult::Ok(response)) = serve(
             &host,
@@ -2348,8 +2352,8 @@ mod tests {
         assert!(response.stderr.is_empty());
     }
 
-    /// A command outside the descriptor's allowlist is denied with the legacy
-    /// `permission_denied` code carried through, and never spawns.
+    /// A command outside the descriptor's allowlist is denied with the process
+    /// host's `permission_denied` code carried through, and never spawns.
     #[test]
     fn the_process_arm_denies_a_command_outside_the_allowlist() {
         let descriptor = notification_descriptor(Vec::new(), true);

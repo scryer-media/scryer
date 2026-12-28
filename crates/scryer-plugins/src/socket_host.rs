@@ -590,7 +590,7 @@ fn tls_config() -> Result<Arc<ClientConfig>, SocketError> {
 /// needs the exact discriminant (an SMTP client distinguishing
 /// `tls_verification_failed` from `starttls_failed`, say) parses it back out;
 /// one that only needs to branch reads `code`. `public_message` stays the socket
-/// layer's own message, unchanged from what the legacy envelope carries.
+/// layer's own message, unchanged.
 pub(crate) fn socket_plugin_error(error: &SocketError) -> PluginError {
     let code = match error.code {
         // A denial is a decision about this plugin's descriptor permissions,

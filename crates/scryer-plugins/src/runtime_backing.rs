@@ -5,10 +5,9 @@
 //! their sandbox/timeout requirements through the spec so every family's
 //! component host is handed the same shape.
 //!
-//! There is exactly one runtime family left: WASI Preview 2 components. The
-//! Extism-PDK reactor and the wasip1 stdin/stdout command ABI are gone, so a
-//! non-component artifact is not a fallback — it is an artifact that has to be
-//! rebuilt, and [`PluginRuntimeBacking::for_artifact`] says so in those words.
+//! Every plugin is a WebAssembly component, and each family has its own world
+//! and its own component host. [`require_component`] is the one place that
+//! refuses a file that is not a component.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -16,7 +15,9 @@ use std::time::Duration;
 
 use scryer_plugin_sdk::{PluginDescriptor, ProviderDescriptor};
 
-use crate::wasmtime_host::command_host::CommandHost;
+use crate::loader::PluginLoadError;
+use crate::wasmtime_host::component_host::is_component_binary;
+use crate::wasmtime_host::host_services::HostServices;
 
 /// One preopened directory mapping for a plugin instance.
 #[derive(Debug, Clone)]
@@ -83,13 +84,12 @@ pub(crate) struct PluginInstanceSpec {
     /// Hard memory cap; `None` = the runtime's default cap.
     pub(crate) memory_max_bytes: Option<usize>,
     /// Descriptor-scoped native host services for component guests.
-    pub(crate) command_host: CommandHost,
+    pub(crate) host_services: HostServices,
 }
 
 /// Which component host executes a `PluginInstanceSpec`.
 ///
-/// One variant per family world. There is no non-component variant: an artifact
-/// that is not a component never reaches this enum.
+/// One variant per family world.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PluginRuntimeBacking {
     /// `scryer:archive/archive-extractor@1.2.0` (and its 1.0 and 1.1 predecessors).
@@ -106,59 +106,35 @@ pub(crate) enum PluginRuntimeBacking {
     List,
 }
 
-/// The operator-facing diagnostic for a pre-component artifact of `provider`'s
-/// family.
+/// Refuse a file that is not a WebAssembly component.
 ///
-/// This is the hard cut's whole user experience, and it is deliberately the
-/// same sentence in every family: an installed plugin built against a removed
-/// ABI must say what to do, not merely fail to instantiate deeper down with a
-/// missing-import trap. The archive family's wording — which shipped first,
-/// while the other four still had a legacy fallback — is the template.
-pub(crate) fn core_module_rejected(provider: &ProviderDescriptor) -> String {
-    let (family, world) = match provider {
-        ProviderDescriptor::Indexer(_) => {
-            ("indexer plugins", "scryer:indexer/indexer-plugin@1.1.0")
-        }
-        ProviderDescriptor::ArchiveExtractor(_) => (
-            "archive extractor plugins",
-            "scryer:archive/archive-extractor@1.1.0",
-        ),
-        ProviderDescriptor::Subtitle(_) => (
-            "subtitle provider plugins",
-            "scryer:subtitle/subtitle-provider@1.0.0",
-        ),
-        ProviderDescriptor::DownloadClient(_) => (
-            "download client plugins",
-            "scryer:download-client/download-client@1.0.0",
-        ),
-        ProviderDescriptor::Notification(_) => (
-            "notification plugins",
-            "scryer:notification/notification@1.0.0",
-        ),
-        ProviderDescriptor::ListProvider(_) => {
-            ("list provider plugins", "scryer:lists/list-provider@1.0.0")
-        }
-    };
-    format!(
-        "{family} must be WASI Preview 2 components (world {world}); this artifact is a legacy \
-         core wasm module. Upgrade the plugin to a build that targets wasm32-wasip2."
-    )
+/// Raised before anything else is read from the file, so the refusal is the
+/// same whether or not the file carries a descriptor, and whatever family it
+/// was meant for.
+pub(crate) fn require_component(wasm: &[u8]) -> Result<(), PluginLoadError> {
+    if is_component_binary(wasm) {
+        Ok(())
+    } else {
+        Err(PluginLoadError::NotAComponent)
+    }
 }
 
 impl PluginRuntimeBacking {
-    /// Select the component host for one artifact, or explain the upgrade.
+    /// Select the component host for one artifact, or refuse a file that is not
+    /// a component.
     ///
     /// The component funnel is per-family by descriptor, not one catch-all:
     /// each family has its own world, so accepting an artifact here is the same
     /// statement as "a host exists for that world". Every `ProviderDescriptor`
-    /// variant now names one — so this `match` has no fallback arm on purpose,
+    /// variant names one — so this `match` has no fallback arm on purpose,
     /// and a family added to the SDK fails to compile here until its world
     /// exists rather than silently reporting "components are not supported for
     /// you".
-    pub(crate) fn for_artifact(descriptor: &PluginDescriptor, wasm: &[u8]) -> Result<Self, String> {
-        if !crate::wasmtime_host::component_host::is_component_binary(wasm)? {
-            return Err(core_module_rejected(&descriptor.provider));
-        }
+    pub(crate) fn for_artifact(
+        descriptor: &PluginDescriptor,
+        wasm: &[u8],
+    ) -> Result<Self, PluginLoadError> {
+        require_component(wasm)?;
         Ok(match descriptor.provider {
             ProviderDescriptor::Indexer(_) => Self::Indexer,
             ProviderDescriptor::ArchiveExtractor(_) => Self::Archive,
@@ -172,19 +148,15 @@ impl PluginRuntimeBacking {
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
+
     use super::*;
     use scryer_plugin_sdk::SubtitleProviderMode;
 
-    /// A minimal core module: exports a memory and `_start`, imports nothing.
-    /// Every family's pre-component artifact reduces to this shape as far as
-    /// runtime selection is concerned.
+    /// Valid WebAssembly that is not a component.
     fn core_module() -> Vec<u8> {
-        wat::parse_str(
-            r#"(module
-                (memory (export "memory") 1)
-                (func (export "_start")))"#,
-        )
-        .expect("core module WAT must parse")
+        wat::parse_str(r#"(module (memory (export "memory") 1))"#)
+            .expect("core module WAT must parse")
     }
 
     fn component() -> Vec<u8> {
@@ -318,58 +290,39 @@ mod tests {
         }
     }
 
-    /// The hard cut's operator-facing contract, in EVERY family: a
-    /// pre-component artifact is refused at runtime selection with an upgrade
-    /// instruction, not silently ignored and not failed deep inside
-    /// instantiation with a missing-import trap.
+    /// Every family refuses a file that is not a component when its runtime is
+    /// selected, with the same typed error.
     #[test]
-    fn every_family_rejects_a_core_module_with_an_upgrade_diagnostic() {
-        let core_module = core_module();
-        for (descriptor, world) in [
-            (indexer_descriptor(), "scryer:indexer/indexer-plugin@1.1.0"),
-            (
+    fn every_family_refuses_a_file_that_is_not_a_component() {
+        for wasm in [core_module(), b"not WebAssembly".to_vec(), Vec::new()] {
+            for descriptor in [
+                indexer_descriptor(),
                 archive_descriptor(),
-                "scryer:archive/archive-extractor@1.1.0",
-            ),
-            (
                 subtitle_descriptor(SubtitleProviderMode::Catalog),
-                "scryer:subtitle/subtitle-provider@1.0.0",
-            ),
-            (
+                subtitle_descriptor(SubtitleProviderMode::Sync),
                 download_client_descriptor(),
-                "scryer:download-client/download-client@1.0.0",
-            ),
-            (
                 notification_descriptor(),
-                "scryer:notification/notification@1.0.0",
-            ),
-            (list_descriptor(), "scryer:lists/list-provider@1.0.0"),
-        ] {
-            let error = PluginRuntimeBacking::for_artifact(&descriptor, &core_module)
-                .expect_err("a core-module artifact must not select a runtime");
-
-            assert!(error.contains(world), "{error}");
-            assert!(error.contains("wasm32-wasip2"), "{error}");
-            assert!(error.contains("Upgrade the plugin"), "{error}");
+                list_descriptor(),
+            ] {
+                assert_matches!(
+                    PluginRuntimeBacking::for_artifact(&descriptor, &wasm),
+                    Err(PluginLoadError::NotAComponent),
+                    "{} accepted a file that is not a component",
+                    descriptor.provider_type()
+                );
+            }
         }
     }
 
-    /// A sync-capable subtitle descriptor gets the same answer as any other
-    /// subtitle artifact: the mode is no longer a runtime selector, because the
-    /// wasip1 subtitle-sync command host it used to select is gone.
+    /// The subtitle mode does not select a runtime: a sync provider runs on the
+    /// same host as every other subtitle provider.
     #[test]
-    fn a_sync_subtitle_descriptor_selects_no_special_runtime() {
+    fn a_sync_subtitle_descriptor_selects_the_subtitle_runtime() {
         let descriptor = subtitle_descriptor(SubtitleProviderMode::Sync);
 
-        assert_eq!(
-            PluginRuntimeBacking::for_artifact(&descriptor, &component())
-                .expect("a subtitle component must select a runtime"),
-            PluginRuntimeBacking::Subtitle
-        );
-        assert!(
-            PluginRuntimeBacking::for_artifact(&descriptor, &core_module())
-                .expect_err("a core-module sync subtitle must not select a runtime")
-                .contains("wasm32-wasip2")
+        assert_matches!(
+            PluginRuntimeBacking::for_artifact(&descriptor, &component()),
+            Ok(PluginRuntimeBacking::Subtitle)
         );
     }
 }

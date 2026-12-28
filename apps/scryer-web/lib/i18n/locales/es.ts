@@ -2644,6 +2644,8 @@ const es: LocaleDictionary = {
     "La ruta del plugin de archivos comprimidos no es una ruta relativa segura.",
   "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
     "El artefacto del plugin debe incluir al menos un resumen.",
+  "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
+    "El archivo del plugin no es un componente WebAssembly.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "No se permiten redirecciones para este artefacto de plugin.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":

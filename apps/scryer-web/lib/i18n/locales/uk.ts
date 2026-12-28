@@ -3159,6 +3159,8 @@ const uk: LocaleDictionary = {
     "Шлях плагіна архівів не є безпечним відносним шляхом.",
   "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
     "Артефакт плагіна має містити принаймні один дайджест.",
+  "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
+    "Файл плагіна не є компонентом WebAssembly.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "Для цього артефакту плагіна переспрямування не дозволені.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":

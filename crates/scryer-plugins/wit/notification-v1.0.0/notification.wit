@@ -5,18 +5,15 @@ package scryer:notification@1.0.0;
 /// Both payloads are UTF-8 JSON, matching the indexer, archive, subtitle and
 /// download-client worlds: `describe` returns a `PluginDescriptor` document, and
 /// `process` exchanges a `scryer_plugin_sdk::command::PluginCommandRequest` for a
-/// `PluginCommandResponse` — the *same* envelope the wasip1 command ABI already
-/// carries on stdin/stdout, carrying `PluginCommand::Notification` and its
-/// `send` and `action` operations. A guest migrating from the command ABI keeps
-/// its request and response types and its dispatch `match`; only the transport
-/// changes. Keeping the payload an opaque byte string is what lets the SDK add
+/// `PluginCommandResponse`, carrying `PluginCommand::Notification` and its
+/// `send` and `action` operations. Keeping the payload an opaque byte string is what lets the SDK add
 /// notification event types and payload fields — and it has added many — without
 /// a WIT revision and without re-generated bindings for the other families.
 ///
 /// Host services arrive through the shared `scryer:host/services@1.0.0` import
 /// rather than a notification-specific interface, so config, plugin state, HTTP,
-/// and host-owned archive extraction reach a channel by exactly the bytes the
-/// core-module ABI uses. See that package for the encoding and for why
+/// and host-owned archive extraction reach a channel the way they reach every
+/// other family. See that package for the encoding and for why
 /// capability availability is expressed in-band.
 ///
 /// # Sockets and host processes ride the same door
@@ -58,9 +55,7 @@ package scryer:notification@1.0.0;
 /// (`wasmtime_wasi::p2::add_to_linker_async`), so a guest sees clocks, random,
 /// and its captured stdio through `wasi:*` without those imports appearing in
 /// this world. Notification channels receive NO filesystem preopens on any
-/// operation — neither the legacy reactor nor the wasip1 command host has ever
-/// handed this family a preopened directory, so a component sees precisely the
-/// authority a migrating guest already had.
+/// operation.
 world notification {
   import scryer:host/services@1.0.0;
 

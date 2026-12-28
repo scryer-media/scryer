@@ -39,7 +39,7 @@ use crate::types::{
     PluginDownloadListRecentCompletedRequest, PluginDownloadRelease, PluginDownloadRouting,
     PluginDownloadSource, PluginDownloadTitle, PluginTorrentOptions, PluginTorrentQueuePlacement,
 };
-use crate::wasmtime_host::command_host::{CommandHost, RequestSizeRefusal};
+use crate::wasmtime_host::host_services::{HostServices, RequestSizeRefusal};
 use crate::wasmtime_host::{
     DownloadClientComponentInvocation, SCRATCH_GUEST_PATH, client_folder_unreachable,
     process_download_client_component,
@@ -49,16 +49,11 @@ use crate::wasmtime_host::{
 // room for large client responses on slower hosts.
 pub(crate) const DOWNLOAD_CLIENT_PLUGIN_TIMEOUT: std::time::Duration =
     scryer_outbound_http::DOWNLOAD_CLIENT_PLUGIN_TIMEOUT;
-/// Which runtime serves this client's operations.
+/// One configured download client, served by a component plugin.
 ///
-/// The legacy reactor is instantiated once and re-entered under a mutex. The
-/// other two arms carry *identical* state — the artifact bytes and the
-/// client-scoped [`CommandHost`] — because the wasip1 command ABI and the
-/// `scryer:download-client/download-client` component worlds differ only
-/// in transport: the same `PluginCommandRequest` envelope, the same host
-/// services, the same folders from the client's settings. Everything a client
-/// observes across invocations, the [`CommandHost`] state map included, is
-/// therefore the same object on both.
+/// The guest instance is dropped after every call. What a client keeps between
+/// calls — its [`HostServices`] with the plugin state map, and the folders from
+/// its settings — belongs to this value.
 pub struct WasmDownloadClient {
     runtime: Arc<ComponentDownloadClient>,
     descriptor: PluginDescriptor,
@@ -135,7 +130,7 @@ impl SeedingObservationCache {
 /// contract version.
 struct ComponentDownloadClient {
     wasm: Arc<Vec<u8>>,
-    command_host: CommandHost,
+    host_services: HostServices,
     folders: Vec<ClientFolderGrant>,
     invocation_lock: tokio::sync::Mutex<()>,
 }
@@ -143,12 +138,12 @@ struct ComponentDownloadClient {
 impl ComponentDownloadClient {
     fn new(
         wasm: Arc<Vec<u8>>,
-        command_host: CommandHost,
+        host_services: HostServices,
         folders: Vec<ClientFolderGrant>,
     ) -> Arc<Self> {
         Arc::new(Self {
             wasm,
-            command_host,
+            host_services,
             folders,
             invocation_lock: tokio::sync::Mutex::new(()),
         })
@@ -324,11 +319,11 @@ impl WasmDownloadClient {
         descriptor: PluginDescriptor,
         client_id: String,
         client_name: String,
-        command_host: CommandHost,
+        host_services: HostServices,
         folders: Vec<ClientFolderGrant>,
     ) -> Self {
         Self {
-            runtime: ComponentDownloadClient::new(wasm.into(), command_host, folders),
+            runtime: ComponentDownloadClient::new(wasm.into(), host_services, folders),
             descriptor,
             client_name,
             client_id,
@@ -440,22 +435,22 @@ impl WasmDownloadClient {
         command: PluginDownloadClientCommand,
         operation: &'static str,
     ) -> AppResult<PluginDownloadClientCommandResult> {
-        self.invoke_on(&self.runtime.command_host, command, operation, None)
+        self.invoke_on(&self.runtime.host_services, command, operation, None)
             .await
     }
 
-    /// Run one command against `command_host`, this client's own or a clone of
+    /// Run one command against `host_services`, this client's own or a clone of
     /// it. `payload` is what the host holds for the command.
     async fn invoke_on(
         &self,
-        command_host: &CommandHost,
+        host_services: &HostServices,
         command: PluginDownloadClientCommand,
         operation: &'static str,
         payload: Option<ArtifactBytes>,
     ) -> AppResult<PluginDownloadClientCommandResult> {
         let client = &self.runtime;
         // One invocation at a time: the component is instance-per-request, but
-        // the client's `CommandHost` state map — where it keeps the session
+        // the client's `HostServices` state map — where it keeps the session
         // cookie it re-uses between calls — is not.
         let _guard = client.invocation_lock.lock().await;
         // The only filesystem authority this family gets: the folders the
@@ -466,7 +461,7 @@ impl WasmDownloadClient {
             preopens,
             timeout: DOWNLOAD_CLIENT_PLUGIN_TIMEOUT,
             memory_max_bytes: None,
-            command_host: command_host.clone(),
+            host_services: host_services.clone(),
         };
         let request = PluginCommandRequest::new(PluginCommand::DownloadClient(command));
         let response = process_download_client_component(
@@ -483,7 +478,7 @@ impl WasmDownloadClient {
         match response.response {
             PluginCommandResult::DownloadClient(result) => Ok(result),
             _ => Err(AppError::Repository(format!(
-                "command plugin {} returned a response for another plugin family",
+                "plugin {} returned a response for another plugin family",
                 self.descriptor.id
             ))),
         }
@@ -1597,10 +1592,13 @@ impl DownloadClient for WasmDownloadClient {
         let plugin_request = build_plugin_add_request(request, source_kind, source);
 
         let size_refusal = RequestSizeRefusal::default();
-        let command_host = self.runtime.command_host.noting_size_refusal(&size_refusal);
+        let host_services = self
+            .runtime
+            .host_services
+            .noting_size_refusal(&size_refusal);
         let added = self
             .invoke_on(
-                &command_host,
+                &host_services,
                 PluginDownloadClientCommand::Add(plugin_request),
                 "add",
                 payload,
@@ -3728,8 +3726,8 @@ mod component_routing_tests {
         }
     }
 
-    fn command_host() -> CommandHost {
-        CommandHost::with_archive_provider(
+    fn host_services() -> HostServices {
+        HostServices::with_archive_provider(
             "fixture-download-client".to_string(),
             std::collections::BTreeMap::new(),
             Vec::new(),
@@ -3753,7 +3751,7 @@ mod component_routing_tests {
             descriptor(),
             "config-1".to_string(),
             "Fixture".to_string(),
-            command_host(),
+            host_services(),
             folders,
         )
     }
@@ -4162,7 +4160,7 @@ mod component_routing_tests {
     }
 
     /// A component client answers a real `DownloadClient` trait call through
-    /// the component host, and the client-scoped `CommandHost` reaches the
+    /// the component host, and the client-scoped `HostServices` reaches the
     /// guest: the value only exists in this client's host state.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_component_client_answers_through_the_component_host() {

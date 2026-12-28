@@ -2,7 +2,7 @@
 //!
 //! The download-client host is this file's template, and at the level of the
 //! world they are the same shape: both import the shared
-//! `scryer:host/services@1.0.0` interface and both carry the command ABI's
+//! `scryer:host/services@1.0.0` interface and both carry the SDK's
 //! [`PluginCommandRequest`]/[`PluginCommandResponse`] JSON envelope on
 //! `process`. What is different about this family is not the transport but the
 //! *authority* on the other side of the import.
@@ -14,9 +14,9 @@
 //! stream — and a first-party script notifier needs to spawn one allowlisted
 //! executable. Both arrive through the *same* `host-call` every other family
 //! uses, as [`PluginHostRequest`] variants the SDK already defines, and both are
-//! served by [`CommandHost`]'s socket and process arms. Nothing about that is
-//! visible in this host beyond the [`CommandHost`] it is handed: a notification
-//! host is one built by [`CommandHost::for_notification`], and every other
+//! served by [`HostServices`]'s socket and process arms. Nothing about that is
+//! visible in this host beyond the [`HostServices`] it is handed: a notification
+//! host is one built by [`HostServices::for_notification`], and every other
 //! family's host answers those same variants with an in-band `Unsupported`.
 //!
 //! That is why this host does *not* link `wasi:sockets` or grow a second
@@ -28,16 +28,14 @@
 //!
 //! # Lifecycle
 //!
-//! Instance-per-request, exactly as the command protocol is: one `process` call
+//! Instance-per-request: one `process` call
 //! per plugin invocation, then the whole `Store` is dropped. The socket handle
 //! table does *not* live in the store — it belongs to the channel's
-//! [`CommandHost`] — so a guest that opens a socket in one `process` call could
-//! in principle read it in the next. The adapter closes that gap the same way it
-//! always has, by calling `SocketHost::cleanup` after every notification, so a
-//! component channel leaks no more sockets between sends than a reactor one.
+//! [`HostServices`] — so a guest that opens a socket in one `process` call could
+//! in principle read it in the next. The adapter closes that gap by calling `SocketHost::cleanup` after every notification, so
+//! a channel leaks no sockets between sends.
 //!
-//! This family grants no filesystem preopens on any operation, matching both
-//! older runtimes.
+//! This family grants no filesystem preopens on any operation.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -52,12 +50,12 @@ use wasmtime::{Engine, Store};
 use wasmtime_wasi::{WasiCtx, WasiCtxView, WasiView};
 
 use crate::runtime_backing::PluginInstanceSpec;
-use crate::wasmtime_host::command_host::CommandHost;
 use crate::wasmtime_host::family_component_host::{
     DESCRIBE_TIMEOUT, HostCallError, HostCallFailure, stderr_suffix, tail_of,
 };
 use crate::wasmtime_host::held_payload::HeldPayloads;
 use crate::wasmtime_host::held_payload_host::{self, HeldAccess, HoldsPayloads, PayloadEgress};
+use crate::wasmtime_host::host_services::HostServices;
 use crate::wasmtime_host::sandbox::{self, HostLimits, PreparedComponentSandbox};
 use crate::wasmtime_host::{engine, error, family_component_host, module_cache};
 
@@ -109,7 +107,7 @@ pub(crate) struct NotificationComponentCtx {
     table: ResourceTable,
     wasi: WasiCtx,
     limits: HostLimits,
-    command_host: CommandHost,
+    host_services: HostServices,
     payloads: HeldPayloads,
 }
 
@@ -126,22 +124,21 @@ impl HoldsPayloads for NotificationComponentCtx {
     fn held_access(&self) -> HeldAccess {
         HeldAccess {
             payloads: self.payloads.clone(),
-            egress: PayloadEgress::Command(self.command_host.clone()),
+            egress: PayloadEgress::Services(self.host_services.clone()),
         }
     }
 }
 
 impl ServicesHost for NotificationComponentCtx {
-    /// The shared host import, backed by the channel's own [`CommandHost`].
+    /// The shared host import, backed by the channel's own [`HostServices`].
     ///
     /// The service layer is synchronous and blocks for real on this family — a
     /// socket read waits on the wire and a `ProcessExec` waits on a child — so
-    /// it runs on the blocking pool rather than on this async worker, exactly as
-    /// the core-module `scryer_host_call` shim does. A `CommandHost` is a cheap
-    /// `Arc` clone, so the move costs nothing and the socket handle table stays
-    /// shared with the legacy registrations.
+    /// it runs on the blocking pool rather than on this async worker. A
+    /// `HostServices` is a cheap `Arc` clone, so the move costs nothing and the
+    /// channel keeps one socket handle table.
     async fn host_call(&mut self, request: Vec<u8>) -> Result<Vec<u8>, HostError> {
-        match family_component_host::dispatch_host_call(&self.command_host, request).await {
+        match family_component_host::dispatch_host_call(&self.host_services, request).await {
             Ok(response) => Ok(response),
             Err(HostCallError::Service { failure, error }) => {
                 tracing::debug!(
@@ -260,7 +257,7 @@ impl NotificationComponentRuntime {
     async fn instantiate(
         &self,
         wasi: WasiCtx,
-        command_host: CommandHost,
+        host_services: HostServices,
         payloads: HeldPayloads,
         memory_max_bytes: Option<usize>,
         timeout: Duration,
@@ -271,7 +268,7 @@ impl NotificationComponentRuntime {
                 table: ResourceTable::new(),
                 wasi,
                 limits: HostLimits::new(memory_max_bytes),
-                command_host,
+                host_services,
                 payloads,
             },
         );
@@ -326,7 +323,7 @@ async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, String> {
     let (mut store, plugin) = runtime
         .instantiate(
             wasi,
-            CommandHost::disabled(),
+            HostServices::disabled(),
             HeldPayloads::default(),
             None,
             DESCRIBE_TIMEOUT,
@@ -437,7 +434,7 @@ async fn instrumented_notification_component(
     let (mut store, plugin) = match runtime
         .instantiate(
             wasi,
-            spec.command_host.for_invocation(spec.timeout),
+            spec.host_services.for_invocation(spec.timeout),
             payloads,
             spec.memory_max_bytes,
             spec.timeout,
@@ -994,8 +991,8 @@ pub(crate) mod tests {
         socket_fixture_component(&notification_descriptor(Vec::new()), 1)
     }
 
-    fn command_host_for(descriptor: &PluginDescriptor) -> CommandHost {
-        CommandHost::for_notification(
+    fn host_services_for(descriptor: &PluginDescriptor) -> HostServices {
+        HostServices::for_notification(
             descriptor.id.clone(),
             BTreeMap::new(),
             Vec::new(),
@@ -1008,13 +1005,13 @@ pub(crate) mod tests {
         )
     }
 
-    fn test_spec(wasm: Vec<u8>, command_host: CommandHost) -> PluginInstanceSpec {
+    fn test_spec(wasm: Vec<u8>, host_services: HostServices) -> PluginInstanceSpec {
         PluginInstanceSpec {
             wasm: Arc::new(wasm),
             preopens: Vec::new(),
             timeout: Duration::from_secs(30),
             memory_max_bytes: None,
-            command_host,
+            host_services,
         }
     }
 
@@ -1059,12 +1056,8 @@ pub(crate) mod tests {
 
     #[test]
     fn a_core_module_notification_artifact_fails_world_validation() {
-        let core_module = wat::parse_str(
-            r#"(module
-                (memory (export "memory") 1)
-                (func (export "_start")))"#,
-        )
-        .expect("core module WAT must parse");
+        let core_module = wat::parse_str(r#"(module (memory (export "memory") 1))"#)
+            .expect("core module WAT must parse");
 
         let error = validate_notification_component(&core_module)
             .expect_err("a core module must not validate as a notification component");
@@ -1110,7 +1103,7 @@ pub(crate) mod tests {
     /// It is a sharper statement for this family than for the others: a
     /// notification component and a subtitle component are structurally
     /// interchangeable, and yet only one of them is ever handed a socket,
-    /// because the authority rides on the `CommandHost` the loader builds and
+    /// because the authority rides on the `HostServices` the loader builds and
     /// not on the world.
     #[test]
     fn the_services_worlds_are_structurally_the_same_world() {
@@ -1147,7 +1140,7 @@ pub(crate) mod tests {
         let descriptor = notification_descriptor(vec![loopback_permission(port)]);
         let spec = test_spec(
             socket_fixture_component(&descriptor, port),
-            command_host_for(&descriptor),
+            host_services_for(&descriptor),
         );
 
         let response = process_notification_component(
@@ -1184,7 +1177,7 @@ pub(crate) mod tests {
         let ungranted = notification_descriptor(Vec::new());
         let spec = test_spec(
             socket_fixture_component(&granted, port),
-            command_host_for(&ungranted),
+            host_services_for(&ungranted),
         );
 
         let response = process_notification_component(
@@ -1222,7 +1215,7 @@ pub(crate) mod tests {
             &expected,
         ))
         .expect("fixture notification component WAT must assemble");
-        let spec = test_spec(wasm, command_host_for(&descriptor));
+        let spec = test_spec(wasm, host_services_for(&descriptor));
 
         let response = process_notification_component(
             &spec,
@@ -1254,7 +1247,7 @@ pub(crate) mod tests {
         let descriptor = notification_descriptor(vec![loopback_permission(port)]);
         let spec = test_spec(
             socket_fixture_component(&descriptor, port),
-            CommandHost::disabled(),
+            HostServices::disabled(),
         );
 
         let response = process_notification_component(
@@ -1275,14 +1268,14 @@ pub(crate) mod tests {
     }
 
     /// A notification host built without the socket service — what every other
-    /// family's `CommandHost` is — refuses the same sequence, in-band.
+    /// family's `HostServices` is — refuses the same sequence, in-band.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_host_without_the_socket_service_reports_unsupported_in_band() {
         let (port, listener) = echo_listener();
         let descriptor = notification_descriptor(vec![loopback_permission(port)]);
         let spec = test_spec(
             socket_fixture_component(&descriptor, port),
-            CommandHost::with_archive_provider(
+            HostServices::with_archive_provider(
                 descriptor.id.clone(),
                 BTreeMap::new(),
                 Vec::new(),
@@ -1326,7 +1319,7 @@ pub(crate) mod tests {
             &expected_socket_read_response(),
         ))
         .expect("fixture notification component WAT must assemble");
-        let spec = test_spec(wasm, command_host_for(&descriptor));
+        let spec = test_spec(wasm, host_services_for(&descriptor));
 
         let error = process_notification_component(
             &spec,

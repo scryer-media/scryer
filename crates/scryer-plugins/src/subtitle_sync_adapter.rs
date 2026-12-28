@@ -1,21 +1,15 @@
 //! Subtitle-*sync* alignment, on the subtitle component world.
 //!
-//! # Why this file came back
+//! # How alignment reaches the guest
 //!
-//! Alignment was never a `PluginSubtitleCommand`. It rode its own
-//! [`SubtitleSyncPluginProcessRequest`] over the Preview 1 stdin/stdout command
-//! transport, and when that transport was deleted the capability was orphaned:
-//! the loader logged a warning and handed the application `None`, so every
-//! align job degraded to "no sync plugin installed".
-//!
-//! It is restored here without a WIT revision. The
-//! `scryer:subtitle/subtitle-provider@1.0.0` world's `process` payload is
-//! opaque UTF-8 JSON carrying the SDK's command envelope, and the SDK — not the
-//! WIT — owns the operation set. Adding `PluginSubtitleCommand::Sync`, whose
-//! payload is the Preview 1 request type verbatim, was therefore enough: a sync
-//! plugin already ships a `ProviderDescriptor::Subtitle`, so it validates,
-//! classifies and instantiates as the subtitle world exactly like a catalog
-//! provider, and [`process_subtitle_component`] moves the bytes.
+//! The `scryer:subtitle/subtitle-provider` world's `process` payload is opaque
+//! UTF-8 JSON carrying the SDK's command envelope, and the SDK — not the WIT —
+//! owns the operation set. Alignment is one of those operations:
+//! `PluginSubtitleCommand::Sync`, whose payload is a
+//! [`SubtitleSyncPluginProcessRequest`]. A sync plugin ships a
+//! `ProviderDescriptor::Subtitle`, so it validates, classifies and instantiates
+//! as the subtitle world exactly like a catalog provider, and
+//! [`process_subtitle_component`] moves the bytes.
 //!
 //! # Why this is a separate client from `WasmSubtitleClient`
 //!
@@ -25,7 +19,7 @@
 //! and is instantiated once per *job*, because its preopens are derived from
 //! the media file being aligned. Folding them together would mean a spec that
 //! is rebuilt per call for one caller and cached for the other, so they stay
-//! apart — as they were before the teardown.
+//! apart.
 //!
 //! # The filesystem contract
 //!
@@ -67,10 +61,11 @@ use scryer_plugin_sdk::{
 };
 
 use crate::guest_path::guest_child_path;
+use crate::loader::PluginLoadError;
 use crate::runtime_backing::{PluginInstanceSpec, PluginRuntimeBacking, PreopenSpec};
 use crate::types::PluginDescriptor;
-use crate::wasmtime_host::command_host::CommandHost;
 use crate::wasmtime_host::held_payload::HeldPayloads;
+use crate::wasmtime_host::host_services::HostServices;
 use crate::wasmtime_host::{SubtitleComponentInvocation, process_subtitle_component};
 
 const GUEST_INPUT_ROOT: &str = "/input";
@@ -79,9 +74,8 @@ const GUEST_REFERENCE_ROOT: &str = "/reference";
 const GUEST_OUTPUT_ROOT: &str = "/output";
 const GUEST_SCRATCH_ROOT: &str = "/scratch";
 
-/// Alignment decodes and correlates a whole audio track, so it keeps the
-/// hour-long budget the Preview 1 runner used rather than the 30s budget a
-/// catalog lookup runs under.
+/// Alignment decodes and correlates a whole audio track, so it gets an
+/// hour rather than the 30s budget a catalog lookup runs under.
 const SUBTITLE_SYNC_TIMEOUT: std::time::Duration = std::time::Duration::from_hours(1);
 const MAX_REWRITTEN_SUBTITLE_BYTES: u64 = 16 * 1024 * 1024;
 
@@ -101,17 +95,13 @@ impl WasmSubtitleSyncClient {
     /// Classify the artifact, then build the client.
     ///
     /// Classification happens here rather than at first align for the same
-    /// reason it does in [`crate::subtitle_adapter::WasmSubtitleClient`]: a
-    /// subtitle descriptor looks identical whether the artifact is a stale
-    /// pre-component build or a `scryer:subtitle/subtitle-provider@1.0.0`
-    /// component, so the operator-facing upgrade diagnostic belongs at provider
-    /// construction. An installed Preview 1 subtitle-sync plugin therefore
-    /// reports "rebuild against the component ABI", not a missing-import trap
-    /// an hour into an align job.
-    pub fn new(
+    /// reason it does in [`crate::subtitle_adapter::WasmSubtitleClient`]: a file
+    /// that is not a component is refused when the provider is built, not an
+    /// hour into an align job.
+    pub(crate) fn new(
         wasm_bytes: impl Into<Arc<Vec<u8>>>,
         descriptor: &PluginDescriptor,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, PluginLoadError> {
         let wasm_bytes = wasm_bytes.into();
         PluginRuntimeBacking::for_artifact(descriptor, &wasm_bytes)?;
         Ok(Self {
@@ -138,8 +128,8 @@ impl SubtitleSyncClient for WasmSubtitleSyncClient {
             off_runtime(move || PreparedSubtitleSyncCommand::new(job)).await?;
         let mut spec = prepared.instance_spec(Arc::clone(&self.wasm_bytes));
         if !self.settings.is_empty() {
-            spec.command_host = spec
-                .command_host
+            spec.host_services = spec
+                .host_services
                 .with_read_only_config(self.settings.clone());
         }
 
@@ -334,7 +324,7 @@ impl PreparedSubtitleSyncCommand {
 
     /// The per-job instance spec.
     ///
-    /// `CommandHost::disabled()` is deliberate: a sync plugin has no
+    /// `HostServices::disabled()` is deliberate: a sync plugin has no
     /// configuration, makes no HTTP requests and opens no sockets — it decodes
     /// audio and correlates it against subtitle timings. The
     /// `scryer:host/services@1.0.0` import the component world declares is
@@ -359,7 +349,7 @@ impl PreparedSubtitleSyncCommand {
             preopens,
             timeout: SUBTITLE_SYNC_TIMEOUT,
             memory_max_bytes: None,
-            command_host: CommandHost::disabled(),
+            host_services: HostServices::disabled(),
         }
     }
 
@@ -783,7 +773,7 @@ mod tests {
             .expect("encode host request");
 
         let encoded = spec
-            .command_host
+            .host_services
             .call_bytes(request)
             .expect("host call is served");
         let response: PluginHostResponse =

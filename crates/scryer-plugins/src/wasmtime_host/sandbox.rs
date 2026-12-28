@@ -104,17 +104,17 @@ pub(crate) const DEFAULT_ARCHIVE_TABLE_ELEMENTS: usize = 1_000_000;
 /// large-member spill.
 pub(crate) const SCRATCH_GUEST_PATH: &str = "/tmp";
 
-/// argv[0] presented to the guest command for a process invocation.
+/// The program name every guest sees as `argv[0]`, whatever its family. Guests
+/// can read it through WASI, so the value does not change.
 const GUEST_ARGV0: &str = "scryer-archive-plugin";
 
-/// WASI subcommand arg for a describe invocation. The command binary
-/// self-describes when run as `<argv0> describe` — i.e. `"describe"` in argv[1],
-/// which the guest reads via `std::env::args().nth(1)` (coordinated guest
-/// contract) — printing its `PluginDescriptor` JSON to stdout and exiting 0.
+/// `argv[1]` of a describe invocation. The host calls the world's `describe`
+/// export; the argument only lets a guest see through WASI which kind of
+/// invocation it is in, so the value does not change.
 const DESCRIBE_ARG: &str = "describe";
 
-/// stdout capacity. Generous — the response is a JSON file listing; a write past
-/// this bound traps and is reported as a plugin failure.
+/// stdout capacity (diagnostic only); a write past this bound traps and is
+/// reported as a plugin failure.
 const STDOUT_CAPACITY_BYTES: usize = 64 * 1024 * 1024;
 /// stderr capacity (diagnostic only; the logged/attached portion is tailed).
 const STDERR_CAPACITY_BYTES: usize = 4 * 1024 * 1024;
@@ -198,8 +198,8 @@ impl wasmtime::ResourceLimiter for HostLimits {
 
 /// A built WASI Preview 2 context for one archive component invocation.
 ///
-/// The component protocol carries the request and the response through the
-/// world's `process` export, so p2 stdio is diagnostics only: stdin is empty
+/// The request and the response travel through the world's `process` export, so
+/// stdio is diagnostics only: stdin is empty
 /// and stdout/stderr are captured for the failure message.
 pub(crate) struct PreparedComponentSandbox {
     pub(crate) wasi: WasiCtx,

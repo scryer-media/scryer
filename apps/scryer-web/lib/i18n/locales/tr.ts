@@ -3120,6 +3120,8 @@ const tr: LocaleDictionary = {
     "Arşiv eklentisi yolu güvenli bir göreli yol değil.",
   "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
     "Eklenti paketi en az bir özet içermelidir.",
+  "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
+    "Eklenti dosyası bir WebAssembly bileşeni değil.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "Bu eklenti paketi için yönlendirmelere izin verilmiyor.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":

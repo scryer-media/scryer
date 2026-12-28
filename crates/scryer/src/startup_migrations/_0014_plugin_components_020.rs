@@ -1,4 +1,6 @@
-use scryer_application::{AppUseCase, PluginInstallationRepository};
+use std::sync::Arc;
+
+use scryer_application::{AppUseCase, PluginBlocker, PluginInstallationRepository};
 use scryer_infrastructure_runtime::DatastoreCustomizationStore;
 use scryer_infrastructure_sql::runtime::StoreDatastore;
 
@@ -90,7 +92,7 @@ pub(crate) async fn run_pass(
         )
         .await?;
         let mut outcome = app
-            .repair_plugin_component_installation(installation.clone())
+            .repair_plugin_installation_compatibility(installation.clone())
             .await;
         // A stale catalog must not strand a recoverable upgrade. This refresh
         // is independent of scheduled auto-updates and attempted once per boot.
@@ -116,12 +118,15 @@ pub(crate) async fn run_pass(
                 }
             }
             outcome = app
-                .repair_plugin_component_installation(installation.clone())
+                .repair_plugin_installation_compatibility(installation.clone())
                 .await;
         }
         let replaced = matches!(outcome, Ok(true));
-        let reason = outcome.err().map(|error| error.to_string());
-        app.set_plugin_component_blocker(&installation, reason.clone())
+        let blocker = outcome
+            .err()
+            .map(|error| PluginBlocker::Incompatible(Arc::new(error)));
+        let reason = blocker.as_ref().map(PluginBlocker::sentence);
+        app.set_plugin_blocker(&installation, blocker)
             .await
             .map_err(|error| error.to_string())?;
         journal::record(

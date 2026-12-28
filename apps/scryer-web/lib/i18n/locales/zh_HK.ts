@@ -12560,6 +12560,8 @@ const zh_HK: LocaleDictionary = {
     "壓縮檔插件路徑不是安全的相對路徑。",
   "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
     "插件成品必須包含至少一個摘要。",
+  "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
+    "插件檔案不是 WebAssembly 元件。",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "此插件成品不允許重新導向。",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":

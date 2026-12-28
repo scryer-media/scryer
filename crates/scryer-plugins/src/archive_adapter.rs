@@ -35,13 +35,10 @@ impl WasmArchiveExtractorClient {
         descriptor: PluginDescriptor,
     ) -> AppResult<Self> {
         let wasm_bytes = wasm_bytes.into();
-        // Classify from the artifact, not the descriptor: a descriptor alone
-        // cannot tell a component from the removed core-module build, and the
-        // upgrade diagnostic belongs here rather than at first extraction. An
-        // archive descriptor can only select the archive component host, so the
-        // selection itself is not retained — only the refusal matters.
-        PluginRuntimeBacking::for_artifact(&descriptor, &wasm_bytes)
-            .map_err(AppError::Repository)?;
+        // A file that is not a component is refused here rather than at first
+        // extraction. An archive descriptor can only select the archive
+        // component host, so the selection itself is not retained.
+        PluginRuntimeBacking::for_artifact(&descriptor, &wasm_bytes)?;
         Ok(Self {
             wasm_bytes,
             enforced_limits: descriptor
@@ -247,7 +244,7 @@ impl PreparedArchiveRequest {
             // Archive extractors are the terminal delegation boundary. Keeping
             // host services disabled prevents extractor -> host -> extractor
             // recursion even when the invoking plugin used host extraction.
-            command_host: crate::wasmtime_host::command_host::CommandHost::disabled(),
+            host_services: crate::wasmtime_host::host_services::HostServices::disabled(),
         }
     }
 }

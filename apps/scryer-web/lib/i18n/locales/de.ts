@@ -2649,6 +2649,8 @@ const de: LocaleDictionary = {
     "Der Pfad des Archiv-Plugins ist kein sicherer relativer Pfad.",
   "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
     "Das Plugin-Artefakt muss mindestens einen Digest enthalten.",
+  "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
+    "Die Plugin-Datei ist keine WebAssembly-Komponente.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "Weiterleitungen sind für dieses Plugin-Artefakt nicht erlaubt.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":

@@ -2,23 +2,18 @@ package scryer:archive@1.0.0;
 
 /// Host crypto/CRC services for archive extractors.
 ///
-/// Semantics are the frozen §5 ABI the core-module archive host served
-/// natively (`host_aes_cbc_decrypt` / `host_crc32`): the same aws-lc AES-CBC
-/// core and the same seeded reflected IEEE CRC-32. Only the plumbing changes —
-/// a component cannot hand the host raw guest pointers, so buffers cross the
-/// boundary as `list<u8>` values and the `-3` / `-1` "out of bounds or missing
-/// memory export" statuses have no counterpart here; the canonical ABI owns
-/// that validation.
+/// AES-CBC decryption and a seeded reflected IEEE CRC-32. Buffers cross the
+/// boundary as `list<u8>` values, and the canonical ABI owns their bounds
+/// checking.
 interface crypto {
   /// Length/alignment rejections, in the frozen validation order: key length
   /// first, then block alignment.
   enum aes-error {
-    /// `key` was neither 16 nor 32 bytes (statuses -1).
+    /// `key` was neither 16 nor 32 bytes.
     bad-key-length,
-    /// `data` was not a whole number of 16-byte AES blocks (status -2).
+    /// `data` was not a whole number of 16-byte AES blocks.
     bad-block-length,
-    /// `iv` was not exactly 16 bytes. The core ABI read a fixed 16 bytes at an
-    /// `iv` pointer and so could not express this; passing the IV by value can.
+    /// `iv` was not exactly 16 bytes.
     bad-iv-length,
   }
 

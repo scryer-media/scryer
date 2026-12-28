@@ -2328,6 +2328,8 @@ const zh_CN: LocaleDictionary = {
     "压缩包插件路径不是安全的相对路径。",
   "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
     "插件成品必须包含至少一个摘要。",
+  "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
+    "插件文件不是 WebAssembly 元件。",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "此插件成品不允许重新导向。",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":

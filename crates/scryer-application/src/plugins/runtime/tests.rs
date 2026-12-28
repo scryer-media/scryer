@@ -1217,7 +1217,7 @@ mod plugin_http_client_tests {
 mod app_usecase_plugins_tests;
 
 #[cfg(test)]
-mod component_blocker_message_tests {
+mod compatibility_blocker_message_tests {
     use super::*;
 
     fn catalog_entry(

@@ -26,7 +26,7 @@ use crate::held_payload_contract::{HeldPayloadRefusal, check_held_payload_contra
 use crate::indexer_adapter::WasmIndexerClient;
 use crate::notification_adapter::WasmNotificationClient;
 use crate::process_host::ProcessHost;
-use crate::runtime_backing::{PluginInstanceSpec, PluginRuntimeBacking};
+use crate::runtime_backing::{PluginInstanceSpec, PluginRuntimeBacking, require_component};
 use crate::socket_host::SocketHost;
 use crate::subtitle_adapter::WasmSubtitleClient;
 use crate::subtitle_sync_adapter::WasmSubtitleSyncClient;
@@ -81,7 +81,7 @@ pub fn schedule_plugin_rehydration(runtime_plugins: &[RuntimePluginLoad]) {
 fn module_flavor_for_artifact(
     descriptor: &PluginDescriptor,
     wasm: &[u8],
-) -> Result<ModuleFlavor, String> {
+) -> Result<ModuleFlavor, PluginLoadError> {
     Ok(
         match PluginRuntimeBacking::for_artifact(descriptor, wasm)? {
             PluginRuntimeBacking::Indexer => ModuleFlavor::Indexer,
@@ -1096,21 +1096,21 @@ impl WasmIndexerPluginProvider {
 /// Pick the runtime for one indexer artifact, or explain why it is unusable.
 ///
 /// Indexers accept exactly one runtime: the `scryer:indexer` component world. A
-/// pre-component artifact is refused here with the upgrade diagnostic, and any
-/// other component family means the descriptor and the artifact disagree about
-/// what this plugin is — running it would be a guess, so the loader drops the
-/// indexer instead. Keeping the decision here (rather than inline) is what makes
-/// the refusal a tested property rather than an incidental `else`.
+/// file that is not a component is refused here, and any other component family
+/// means the descriptor and the artifact disagree about what this plugin is —
+/// running it would be a guess, so the loader drops the indexer instead. Keeping
+/// the decision here (rather than inline) is what makes the refusal a tested
+/// property rather than an incidental `else`.
 fn indexer_runtime_backing(
     descriptor: &PluginDescriptor,
     wasm: &[u8],
-) -> Result<PluginRuntimeBacking, String> {
+) -> Result<PluginRuntimeBacking, PluginLoadError> {
     let backing = PluginRuntimeBacking::for_artifact(descriptor, wasm)?;
     match backing {
         PluginRuntimeBacking::Indexer => Ok(backing),
-        other => Err(format!(
+        other => Err(PluginLoadError::Artifact(format!(
             "runtime {other:?} is not valid for an indexer descriptor"
-        )),
+        ))),
     }
 }
 
@@ -1686,7 +1686,7 @@ impl WasmDownloadClientPluginProvider {
         }
         command_config.extend(saved);
         loaded.bind_settings(&mut command_config);
-        let command_host = crate::wasmtime_host::command_host::CommandHost::for_download_client(
+        let host_services = crate::wasmtime_host::host_services::HostServices::for_download_client(
             loaded.descriptor.id.clone(),
             command_config,
             allowed_hosts,
@@ -1705,7 +1705,7 @@ impl WasmDownloadClientPluginProvider {
             loaded.descriptor.clone(),
             config.id.clone(),
             config.name.clone(),
-            command_host,
+            host_services,
             folders,
         )))
     }
@@ -2559,14 +2559,11 @@ impl WasmSubtitlePluginProvider {
 
     /// Build the align client for a loaded subtitle-*sync* plugin.
     ///
-    /// Alignment rode its own `SubtitleSyncPluginProcessRequest` on the wasip1
-    /// stdin/stdout transport, and when that transport was deleted the
-    /// capability was orphaned. It now travels as
-    /// `PluginSubtitleCommand::Sync` — the same request type, verbatim, inside
-    /// the command envelope the `scryer:subtitle/subtitle-provider@1.0.0`
-    /// world's opaque JSON payload already carries — so a sync plugin needs no
-    /// world of its own and routes through the ordinary subtitle component
-    /// host. See [`crate::subtitle_sync_adapter`].
+    /// Alignment travels as `PluginSubtitleCommand::Sync`, whose payload is a
+    /// `SubtitleSyncPluginProcessRequest`, inside the command envelope the
+    /// `scryer:subtitle/subtitle-provider` world's opaque JSON payload carries.
+    /// A sync plugin therefore needs no world of its own and routes through the
+    /// ordinary subtitle component host. See [`crate::subtitle_sync_adapter`].
     fn subtitle_sync_client_from_loaded(
         loaded: &LoadedPlugin,
     ) -> Option<Arc<dyn SubtitleSyncClient>> {
@@ -2582,10 +2579,8 @@ impl WasmSubtitlePluginProvider {
                 return None;
             }
         };
-        // A pre-component artifact classifies here, so an operator running a
-        // stale subtitle-sync build gets the fleet's shared "rebuild against
-        // the component ABI" diagnostic at load rather than a missing-import
-        // trap an hour into an align job.
+        // The client refuses a file that is not a component, so that reaches
+        // the log at load and not an hour into an align job.
         match WasmSubtitleSyncClient::new(wasm_bytes, &loaded.descriptor) {
             Ok(client) => Some(Arc::new(
                 client.with_plugin_settings(loaded.settings.clone()),
@@ -3650,7 +3645,7 @@ fn compute_base_url(parsed: &SavedConfig) -> Option<String> {
     Some(url)
 }
 
-/// Build the Extism allowed-hosts list for a plugin manifest.
+/// Build the list of hosts a plugin may reach.
 ///
 /// The allowed hosts are derived from:
 /// 1. The plugin's `allowed_hosts` descriptor field (static declarations).
@@ -3733,6 +3728,8 @@ fn descriptor_source_label(descriptor: &PluginDescriptor) -> &'static str {
 /// Why an artifact is not a plugin this host can load.
 #[derive(Debug)]
 pub(crate) enum PluginLoadError {
+    /// The file is not a WebAssembly component.
+    NotAComponent,
     /// Its descriptor and its component disagree about held payloads.
     HeldPayload(HeldPayloadRefusal),
     /// It cannot be read, linked or described.
@@ -3742,6 +3739,9 @@ pub(crate) enum PluginLoadError {
 impl std::fmt::Display for PluginLoadError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::NotAComponent => {
+                formatter.write_str("the plugin file is not a WebAssembly component")
+            }
             Self::HeldPayload(refusal) => refusal.fmt(formatter),
             Self::Artifact(detail) => formatter.write_str(detail),
         }
@@ -3771,6 +3771,10 @@ impl From<PluginLoadError> for String {
 impl From<PluginLoadError> for AppError {
     fn from(error: PluginLoadError) -> Self {
         match error {
+            PluginLoadError::NotAComponent => Self::validation_refused(
+                crate::error_reasons::PluginHostReason::ArtifactNotComponent,
+                error.to_string(),
+            ),
             PluginLoadError::HeldPayload(refusal) => {
                 Self::validation_refused(refusal, refusal.to_string())
             }
@@ -3783,13 +3787,11 @@ pub(crate) fn load_from_bytes(
     wasm_bytes: &[u8],
 ) -> Result<(PluginDescriptor, Vec<u8>), PluginLoadError> {
     let started_at = Instant::now();
+    require_component(wasm_bytes)?;
     module_cache::reset_failed_modules(wasm_bytes);
     let bytes = wasm_bytes.to_vec();
 
     if let Some(embedded) = embedded_descriptor_from_wasm(&bytes)? {
-        // `for_artifact` refuses a pre-component artifact here with the
-        // upgrade diagnostic, so a stale install fails at load with an
-        // actionable message rather than being silently skipped.
         let backing = PluginRuntimeBacking::for_artifact(&embedded.descriptor, &bytes)?;
         // Before linking, whose own message would not name the declaration.
         check_held_payload_contract(&embedded.descriptor, &bytes)?;
@@ -3823,18 +3825,6 @@ pub(crate) fn load_from_bytes(
         return Ok((descriptor, bytes));
     }
 
-    if !crate::wasmtime_host::component_host::is_component_binary(&bytes)? {
-        // No embedded descriptor and not a component: nothing here can run it,
-        // and the family cannot be named because the descriptor is what would
-        // have named it. Say what to do anyway.
-        return Err(
-            "plugins must be WASI Preview 2 components; this artifact is a legacy core \
-             wasm module. Upgrade the plugin to a build that targets wasm32-wasip2."
-                .to_string()
-                .into(),
-        );
-    }
-
     // A component with no embedded descriptor can still self-describe through
     // its world's `describe` export. The worlds are structurally identical, so
     // an attempt against the wrong host can succeed — the returned descriptor,
@@ -3859,7 +3849,7 @@ pub(crate) fn load_from_bytes(
         }
     }
     Err(PluginLoadError::Artifact(
-        "WASI Preview 2 indexer components must embed a top-level plugin descriptor".to_string(),
+        "indexer components must embed a top-level plugin descriptor".to_string(),
     ))
 }
 
@@ -4100,9 +4090,8 @@ impl WasmNotificationPluginProvider {
             }
         };
 
-        // Classify from the artifact, not the descriptor: a notification
-        // descriptor is identical whether the artifact is a legacy reactor or a
-        // `scryer:notification/notification@1.0.0` component.
+        // Classify from the artifact: the descriptor alone does not say that
+        // the file is a component.
         let backing = match PluginRuntimeBacking::for_artifact(&loaded.descriptor, &wasm_bytes) {
             Ok(backing) => backing,
             Err(error) => {
@@ -4126,9 +4115,9 @@ impl WasmNotificationPluginProvider {
         }
 
         // ONE construction. The socket and process grants, the allowed hosts,
-        // the timeout, the config map and the archive-provider `CommandHost`
+        // the timeout, the config map and the archive-provider `HostServices`
         // are decided here, once; `socket_host` reaches both the service layer
-        // (through the `CommandHost`) and the adapter's per-send cleanup, and
+        // (through the `HostServices`) and the adapter's per-send cleanup, and
         // because it is an `Arc` clone over shared state, both see the same
         // resolved permission set and the same socket handle table.
         let saved = match parse_config_json(&config.config_json) {
@@ -4156,7 +4145,7 @@ impl WasmNotificationPluginProvider {
         let timeout = crate::notification_adapter::NOTIFICATION_PLUGIN_TIMEOUT;
 
         loaded.bind_settings(&mut channel_config);
-        let command_host = crate::wasmtime_host::command_host::CommandHost::for_notification(
+        let host_services = crate::wasmtime_host::host_services::HostServices::for_notification(
             loaded.descriptor.id.clone(),
             channel_config,
             allowed_hosts,
@@ -4175,7 +4164,7 @@ impl WasmNotificationPluginProvider {
                 preopens: Vec::new(),
                 timeout,
                 memory_max_bytes: None,
-                command_host,
+                host_services,
             },
             loaded.descriptor.clone(),
             config.name.clone(),
@@ -4952,24 +4941,20 @@ mod tests {
         );
     }
 
-    /// The hard cut at the loader's own door: a pre-component artifact — even
-    /// one carrying a valid embedded descriptor — is refused with the upgrade
-    /// instruction rather than being loaded and failed later.
+    /// The loader refuses a file that is not a component, and the refusal
+    /// reaches the application with its reason.
     #[test]
-    fn a_core_module_artifact_is_refused_with_an_upgrade_diagnostic() {
-        let core_module = wat::parse_str(
-            r#"(module
-                (memory (export "memory") 1)
-                (func (export "scryer_describe") (result i32) unreachable))"#,
-        )
-        .unwrap();
+    fn a_file_that_is_not_a_component_is_refused() {
+        let core_module = wat::parse_str(r#"(module (memory (export "memory") 1))"#).unwrap();
 
-        let error = load_from_bytes(&core_module)
-            .expect_err("a core module must not load")
-            .to_string();
-
-        assert!(error.contains("wasm32-wasip2"), "got: {error}");
-        assert!(error.contains("Upgrade the plugin"), "got: {error}");
+        for bytes in [core_module.as_slice(), b"not WebAssembly", b""] {
+            let error = load_from_bytes(bytes).expect_err("only a component loads");
+            assert_matches!(error, PluginLoadError::NotAComponent);
+            assert_eq!(
+                AppError::from(error).validation_reason(),
+                Some(crate::error_reasons::PluginHostReason::ArtifactNotComponent.code())
+            );
+        }
     }
 
     fn runtime_plugin_load(
@@ -6256,9 +6241,8 @@ mod tests {
     }
 
     /// Indexers accept exactly one runtime, and the two ways an artifact can
-    /// fail to reach it are different messages: a pre-component artifact gets
-    /// the upgrade instruction, while an artifact whose descriptor belongs to
-    /// another family gets the runtime-mismatch message.
+    /// fail to reach it are different errors: a file that is not a component,
+    /// and a component whose descriptor belongs to another family.
     #[test]
     fn indexer_runtime_backing_accepts_only_the_indexer_component() {
         let indexer = descriptor("indexer");
@@ -6271,17 +6255,15 @@ mod tests {
             PluginRuntimeBacking::Indexer
         );
 
-        let error = indexer_runtime_backing(&indexer, &core_module)
-            .expect_err("a pre-component indexer artifact is not usable");
-        assert!(error.contains("wasm32-wasip2"), "got: {error}");
-        assert!(
-            error.contains("scryer:indexer/indexer-plugin@1.1.0"),
-            "got: {error}"
+        assert_matches!(
+            indexer_runtime_backing(&indexer, &core_module),
+            Err(PluginLoadError::NotAComponent)
         );
 
         let archive = descriptor("archive_extractor");
-        let error = indexer_runtime_backing(&archive, &component)
-            .expect_err("an archive runtime is not valid for an indexer");
-        assert!(error.contains("not valid for an indexer"), "got: {error}");
+        assert_matches!(
+            indexer_runtime_backing(&archive, &component),
+            Err(PluginLoadError::Artifact(_))
+        );
     }
 }

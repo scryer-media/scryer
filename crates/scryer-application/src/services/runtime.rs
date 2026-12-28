@@ -2833,7 +2833,8 @@ pub struct AppRuntimePluginState {
     pub(crate) settings_write_lock: Arc<tokio::sync::Mutex<()>>,
     pub plugin_operation_guards: PluginOperationGuardTable,
     pub plugin_install_orchestrator: PluginInstallOrchestrator,
-    pub(crate) compatibility_blockers: Arc<tokio::sync::RwLock<HashMap<String, String>>>,
+    pub(crate) compatibility_blockers:
+        Arc<tokio::sync::RwLock<HashMap<String, crate::PluginBlocker>>>,
     pub(crate) dynamic_config_fields_cache:
         Arc<crate::integration::dynamic_config_fields::DynamicConfigFieldsCache>,
     /// Subtitle provider configs whose circuit opened in the last subtitle

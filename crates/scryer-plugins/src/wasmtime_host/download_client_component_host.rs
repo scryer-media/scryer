@@ -2,21 +2,20 @@
 //!
 //! The subtitle host is this file's template, and the difference between them
 //! is only which family package the world comes from: both import the shared
-//! `scryer:host/services@1.0.0` interface and both carry the command ABI's
+//! `scryer:host/services@1.0.0` interface and both carry the SDK's
 //! [`PluginCommandRequest`]/[`PluginCommandResponse`] JSON envelope on
 //! `process`. A download client needs *config, plugin state, HTTP and
-//! host-owned archive extraction*, which [`CommandHost`] already implements
+//! host-owned archive extraction*, which [`HostServices`] already implements
 //! once, so this host binds `host-call` straight to that service layer.
 //!
 //! Plugin state is what makes the shared service layer load-bearing for this
 //! family rather than merely available: the guest instance is dropped after
 //! every `process` call, so a client that authenticates once keeps its session
-//! cookie in the host's state map. The [`CommandHost`] handed to
+//! cookie in the host's state map. The [`HostServices`] handed to
 //! [`process_download_client_component`] belongs to the configured client, not
-//! to the invocation, so the cookie outlives the instance that stored it —
-//! exactly as it does on the wasip1 command path.
+//! to the invocation, so the cookie outlives the instance that stored it.
 //!
-//! Instance-per-request, exactly as the command protocol is: one `process` call
+//! Instance-per-request: one `process` call
 //! per plugin invocation, then the whole `Store` is dropped. The only folders
 //! this family is given are the ones a client's own settings name, for a
 //! plugin whose descriptor asks for them (see
@@ -31,7 +30,7 @@
 //! adds the typed runtime import and the `payload` interface: the torrent or
 //! NZB of an add stays on the host, and the guest names the place in a request
 //! body where it goes. Both HTTP doors of 1.1 end in
-//! [`CommandHost`], so allowed hosts, the assigned proxy, redirects and the
+//! [`HostServices`], so allowed hosts, the assigned proxy, redirects and the
 //! invocation's deadline are applied by the same code as for 1.0.
 
 use std::sync::Arc;
@@ -47,7 +46,6 @@ use wasmtime::{Engine, Store};
 use wasmtime_wasi::{WasiCtx, WasiCtxView, WasiView};
 
 use crate::runtime_backing::PluginInstanceSpec;
-use crate::wasmtime_host::command_host::CommandHost;
 use crate::wasmtime_host::family_component_host::{
     DESCRIBE_TIMEOUT, HostCallError, HostCallFailure, stderr_suffix, tail_of,
 };
@@ -55,6 +53,7 @@ use crate::wasmtime_host::held_payload::{
     ComposedHead, ComposedHttpError, GuestBodyPart, HeldPayloads,
 };
 use crate::wasmtime_host::host_call_wire::{GuestHttpRequest, GuestHttpResponse};
+use crate::wasmtime_host::host_services::HostServices;
 use crate::wasmtime_host::sandbox::{self, HostLimits, PreparedComponentSandbox};
 use crate::wasmtime_host::{engine, error, family_component_host, module_cache};
 
@@ -108,7 +107,7 @@ pub(crate) struct DownloadClientComponentCtx {
     table: ResourceTable,
     wasi: WasiCtx,
     limits: HostLimits,
-    command_host: CommandHost,
+    host_services: HostServices,
     /// The zero of the monotonic clock this instance reports to the guest.
     clock_origin: Instant,
     /// When this invocation must be finished, on the same timebase.
@@ -129,15 +128,14 @@ impl WasiView for DownloadClientComponentCtx {
 }
 
 impl ServicesHost for DownloadClientComponentCtx {
-    /// The shared host import, backed by the client's own [`CommandHost`].
+    /// The shared host import, backed by the client's own [`HostServices`].
     ///
     /// The service layer is synchronous and can block — `ArchiveExtract` drives
     /// a nested extractor invocation through a runtime handle — so it runs on
-    /// the blocking pool rather than on this async worker, exactly as the
-    /// core-module `scryer_host_call` shim does. A `CommandHost` is a cheap
-    /// `Arc` clone, so the move costs nothing and the state map stays shared.
+    /// the blocking pool rather than on this async worker. A `HostServices` is
+    /// a cheap `Arc` clone, so the move costs nothing and the state map stays shared.
     async fn host_call(&mut self, request: Vec<u8>) -> Result<Vec<u8>, HostError> {
-        match family_component_host::dispatch_host_call(&self.command_host, request).await {
+        match family_component_host::dispatch_host_call(&self.host_services, request).await {
             Ok(response) => Ok(response),
             Err(HostCallError::Service { failure, error }) => {
                 tracing::debug!(
@@ -163,7 +161,7 @@ impl ServicesHost for DownloadClientComponentCtx {
 }
 
 /// The typed runtime import of contract 1.1, answered from the same
-/// [`CommandHost`] as the encoded door.
+/// [`HostServices`] as the encoded door.
 impl contract_v1_1::scryer::runtime::host::Host for DownloadClientComponentCtx {
     async fn monotonic_now_ms(&mut self) -> u64 {
         self.clock_origin
@@ -191,7 +189,7 @@ impl contract_v1_1::scryer::runtime::host::Host for DownloadClientComponentCtx {
     }
 
     async fn config_get(&mut self, key: String) -> Option<String> {
-        self.command_host.config_get(&key)
+        self.host_services.config_get(&key)
     }
 
     /// Profiles are an indexer concept: a download client has none.
@@ -200,7 +198,7 @@ impl contract_v1_1::scryer::runtime::host::Host for DownloadClientComponentCtx {
     }
 
     async fn state_get(&mut self, key: String) -> Option<Vec<u8>> {
-        self.command_host.state_get(&key)
+        self.host_services.state_get(&key)
     }
 
     async fn state_cas(
@@ -209,7 +207,7 @@ impl contract_v1_1::scryer::runtime::host::Host for DownloadClientComponentCtx {
         expected: Option<Vec<u8>>,
         replacement: Option<Vec<u8>>,
     ) -> bool {
-        self.command_host.state_cas(key, expected, replacement)
+        self.host_services.state_cas(key, expected, replacement)
     }
 
     async fn log(
@@ -250,9 +248,9 @@ impl contract_v1_1::scryer::runtime::host::HostWithStore<DownloadClientComponent
         contract_v1_1::scryer::runtime::host::HttpResponse,
         contract_v1_1::scryer::runtime::host::TransportError,
     > {
-        let command_host = accessor.with(|mut access| access.get().command_host.clone());
+        let host_services = accessor.with(|mut access| access.get().host_services.clone());
         let response = family_component_host::dispatch_http_request(
-            &command_host,
+            &host_services,
             GuestHttpRequest {
                 url: request.url,
                 method: Some(request.method),
@@ -313,9 +311,9 @@ impl contract_v1_1::scryer::download_client::payload::HostWithStore<DownloadClie
     > {
         use contract_v1_1::scryer::download_client::payload::{HttpError, Part};
 
-        let (command_host, payloads, payload) = accessor.with(|mut access| {
+        let (host_services, payloads, payload) = accessor.with(|mut access| {
             let ctx = access.get();
-            (ctx.command_host.clone(), ctx.payloads.clone(), ctx.payload)
+            (ctx.host_services.clone(), ctx.payloads.clone(), ctx.payload)
         });
         let parts = body
             .into_iter()
@@ -330,7 +328,7 @@ impl contract_v1_1::scryer::download_client::payload::HostWithStore<DownloadClie
             })
             .collect::<Result<_, _>>()?;
         family_component_host::dispatch_composed_http_request(
-            &command_host,
+            &host_services,
             &payloads,
             ComposedHead {
                 method: head.method,
@@ -342,7 +340,7 @@ impl contract_v1_1::scryer::download_client::payload::HostWithStore<DownloadClie
                     .collect(),
             },
             parts,
-            CommandHost::send_http,
+            HostServices::send_http,
         )
         .await
         .map(http_response)
@@ -531,7 +529,7 @@ impl DownloadClientComponentRuntime {
     async fn instantiate(
         &self,
         wasi: WasiCtx,
-        command_host: CommandHost,
+        host_services: HostServices,
         payload: Option<Bytes>,
         memory_max_bytes: Option<usize>,
         timeout: Duration,
@@ -545,7 +543,7 @@ impl DownloadClientComponentRuntime {
                 table: ResourceTable::new(),
                 wasi,
                 limits: HostLimits::new(memory_max_bytes),
-                command_host,
+                host_services,
                 clock_origin,
                 deadline: clock_origin + timeout,
                 payloads,
@@ -602,7 +600,7 @@ async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, String> {
     // reaches for the host during describe is told `Unsupported` in-band rather
     // than being handed a configured client.
     let (mut store, plugin) = runtime
-        .instantiate(wasi, CommandHost::disabled(), None, None, DESCRIBE_TIMEOUT)
+        .instantiate(wasi, HostServices::disabled(), None, None, DESCRIBE_TIMEOUT)
         .await
         .map_err(|error| {
             format!("failed to instantiate download client component for describe: {error:#}")
@@ -761,7 +759,7 @@ async fn instrumented_download_client_component(
     let (mut store, plugin) = match runtime
         .instantiate(
             wasi,
-            spec.command_host.for_invocation(spec.timeout),
+            spec.host_services.for_invocation(spec.timeout),
             payload,
             spec.memory_max_bytes,
             spec.timeout,
@@ -956,7 +954,7 @@ pub(crate) mod tests {
 
     /// The state key/value the fixture round-trips through `host-call`. This is
     /// the cookie-persistence path in miniature: the value exists only in the
-    /// host's `CommandHost` state map, so a guest can only produce the expected
+    /// host's `HostServices` state map, so a guest can only produce the expected
     /// response bytes by actually reaching the service layer.
     const FIXTURE_STATE_KEY: &str = "session_cookie";
     pub(crate) const FIXTURE_STATE_VALUE: &str = "fixture-session-cookie";
@@ -1253,8 +1251,8 @@ pub(crate) mod tests {
         .expect("fixture download client component WAT must assemble")
     }
 
-    fn configured_command_host() -> CommandHost {
-        CommandHost::with_archive_provider(
+    fn configured_host_services() -> HostServices {
+        HostServices::with_archive_provider(
             "fixture-download-client".to_string(),
             BTreeMap::new(),
             Vec::new(),
@@ -1265,13 +1263,13 @@ pub(crate) mod tests {
         )
     }
 
-    fn test_spec(wasm: Vec<u8>, command_host: CommandHost) -> PluginInstanceSpec {
+    fn test_spec(wasm: Vec<u8>, host_services: HostServices) -> PluginInstanceSpec {
         PluginInstanceSpec {
             wasm: Arc::new(wasm),
             preopens: Vec::new(),
             timeout: Duration::from_secs(30),
             memory_max_bytes: None,
-            command_host,
+            host_services,
         }
     }
 
@@ -1301,12 +1299,8 @@ pub(crate) mod tests {
 
     #[test]
     fn a_core_module_download_client_artifact_fails_world_validation() {
-        let core_module = wat::parse_str(
-            r#"(module
-                (memory (export "memory") 1)
-                (func (export "_start")))"#,
-        )
-        .expect("core module WAT must parse");
+        let core_module = wat::parse_str(r#"(module (memory (export "memory") 1))"#)
+            .expect("core module WAT must parse");
 
         let error = validate_download_client_component(&core_module)
             .expect_err("a core module must not validate as a download client component");
@@ -1356,7 +1350,7 @@ pub(crate) mod tests {
         assert!(!Arc::ptr_eq(&first, &changed));
         assert!(!Arc::ptr_eq(&first.component, &changed.component));
 
-        let spec = test_spec(fixture_component(), configured_command_host());
+        let spec = test_spec(fixture_component(), configured_host_services());
         for _ in 0..2 {
             let response = process_download_client_component(
                 &spec,
@@ -1411,11 +1405,11 @@ pub(crate) mod tests {
 
     /// The end-to-end host path: the command envelope crosses as JSON, the
     /// shared `scryer:host/services@1.0.0` import is callable and reaches the
-    /// client's own `CommandHost` state, and the response deserializes into the
+    /// client's own `HostServices` state, and the response deserializes into the
     /// SDK command types.
     #[tokio::test(flavor = "multi_thread")]
     async fn process_round_trips_the_command_envelope_through_the_shared_host_call() {
-        let spec = test_spec(fixture_component(), configured_command_host());
+        let spec = test_spec(fixture_component(), configured_host_services());
 
         let response =
             process_download_client_component(&spec, test_connection_request(), None, invocation())
@@ -1438,9 +1432,9 @@ pub(crate) mod tests {
     /// the writing guest has run and sees the value afterwards.
     #[tokio::test(flavor = "multi_thread")]
     async fn client_state_outlives_the_instance_that_stored_it() {
-        let command_host = configured_command_host();
-        let reader = test_spec(read_only_fixture_component(), command_host.clone());
-        let writer = test_spec(fixture_component(), command_host.clone());
+        let host_services = configured_host_services();
+        let reader = test_spec(read_only_fixture_component(), host_services.clone());
+        let writer = test_spec(fixture_component(), host_services.clone());
 
         let before = process_download_client_component(
             &reader,
@@ -1480,7 +1474,7 @@ pub(crate) mod tests {
     /// a guest that ignores the host.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_mismatched_host_response_drives_the_guest_failure_branch() {
-        let spec = test_spec(mismatched_fixture_component(), configured_command_host());
+        let spec = test_spec(mismatched_fixture_component(), configured_host_services());
 
         let response =
             process_download_client_component(&spec, test_connection_request(), None, invocation())
@@ -1503,7 +1497,7 @@ pub(crate) mod tests {
     /// documents.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_disabled_host_reports_unsupported_in_band() {
-        let spec = test_spec(fixture_component(), CommandHost::disabled());
+        let spec = test_spec(fixture_component(), HostServices::disabled());
 
         let response =
             process_download_client_component(&spec, test_connection_request(), None, invocation())
@@ -1531,7 +1525,7 @@ pub(crate) mod tests {
             true,
         ))
         .expect("fixture download client component WAT must assemble");
-        let spec = test_spec(wasm, configured_command_host());
+        let spec = test_spec(wasm, configured_host_services());
 
         let error =
             process_download_client_component(&spec, test_connection_request(), None, invocation())

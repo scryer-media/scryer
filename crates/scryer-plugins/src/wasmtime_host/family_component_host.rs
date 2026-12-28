@@ -1,15 +1,15 @@
 //! The parts of a family component host that are genuinely family-neutral.
 //!
-//! Three worlds now share the same shape — `scryer:subtitle`,
-//! `scryer:download-client` and `scryer:notification` all import
-//! `scryer:host/services@1.0.0` and export the command ABI's `describe` /
-//! `process` — and each host file is otherwise a near-copy of the last. This
+//! Several worlds share the same shape — `scryer:subtitle`,
+//! `scryer:download-client`, `scryer:notification` and `scryer:lists` all
+//! import `scryer:host/services@1.0.0` and export `describe` and `process` —
+//! and each host file is otherwise a near-copy of the last. This
 //! module holds the pieces where copying would be a hazard rather than merely
 //! repetition:
 //!
 //! * [`dispatch_host_call`], which decides where a host call runs and how its
 //!   failure is classified. That is the authority-bearing half of the shared
-//!   import, and three independently drifting copies of it is exactly the bug
+//!   import, and independently drifting copies of it is exactly the bug
 //!   this factoring prevents.
 //! * the describe budget and the guest-stderr tail, whose *values* are the
 //!   contract ("every backing gets the same 10s describe budget").
@@ -32,11 +32,11 @@ use wasmtime_wasi::p2::pipe::MemoryOutputPipe;
 
 use crate::http_body::HttpBody;
 use crate::plugin_http_host::{HostHttpError, HostHttpErrorKind, PluginHttpRequest};
-use crate::wasmtime_host::command_host::{CommandHost, CommandHostError};
 use crate::wasmtime_host::held_payload::{
     ComposedHead, ComposedHttpError, GuestBodyPart, HeldPayloads,
 };
 use crate::wasmtime_host::host_call_wire::{GuestHttpRequest, GuestHttpResponse};
+use crate::wasmtime_host::host_services::{HostServices, HostServicesError};
 
 /// Describe runs reuse the 10s describe budget of every other backing.
 pub(crate) const DESCRIBE_TIMEOUT: Duration = Duration::from_secs(10);
@@ -58,14 +58,13 @@ pub(crate) enum HostCallFailure {
     Failed,
 }
 
-/// Run one encoded host request against a family host's [`CommandHost`].
+/// Run one encoded host request against a family host's [`HostServices`].
 ///
 /// The service layer is synchronous and can block — `ArchiveExtract` drives a
 /// nested extractor invocation through a runtime handle, and a socket read
 /// blocks on the wire — so it runs on the blocking pool rather than on the async
-/// worker that is servicing the guest, exactly as the core-module
-/// `scryer_host_call` shim does. A `CommandHost` is a cheap `Arc` clone, so the
-/// move costs nothing and every piece of shared state it holds — the plugin
+/// worker that is servicing the guest. A `HostServices` is a cheap `Arc` clone,
+/// so the move costs nothing and every piece of shared state it holds — the plugin
 /// state map, the socket handle table — stays shared.
 ///
 /// The failure carries its own diagnostic rather than logging it: a `tracing`
@@ -73,16 +72,16 @@ pub(crate) enum HostCallFailure {
 /// (`scryer_plugins::subtitle`, `scryer_plugins::notification`, …) and logs the
 /// string this returns.
 pub(crate) async fn dispatch_host_call(
-    command_host: &CommandHost,
+    host_services: &HostServices,
     request: Vec<u8>,
 ) -> Result<Vec<u8>, HostCallError> {
-    let command_host = command_host.clone();
-    match tokio::task::spawn_blocking(move || command_host.call_bytes(request)).await {
+    let host_services = host_services.clone();
+    match tokio::task::spawn_blocking(move || host_services.call_bytes(request)).await {
         Ok(Ok(response)) => Ok(response),
         Ok(Err(error)) => {
             let failure = match &error {
-                CommandHostError::InvalidRequest(_) => HostCallFailure::InvalidRequest,
-                CommandHostError::Failed(_) => HostCallFailure::Failed,
+                HostServicesError::InvalidRequest(_) => HostCallFailure::InvalidRequest,
+                HostServicesError::Failed(_) => HostCallFailure::Failed,
             };
             Err(HostCallError::Service {
                 failure,
@@ -95,28 +94,28 @@ pub(crate) async fn dispatch_host_call(
 
 /// Execute the common HTTP service without flattening its typed host failure.
 pub(crate) async fn dispatch_http_request(
-    command_host: &CommandHost,
+    host_services: &HostServices,
     request: GuestHttpRequest,
 ) -> Result<GuestHttpResponse, HostHttpErrorKind> {
-    let command_host = command_host.clone();
-    run_http(move || command_host.http_request(request)).await
+    let host_services = host_services.clone();
+    run_http(move || host_services.http_request(request)).await
 }
 
 /// Service one typed guest HTTP request whose body the host puts together from
 /// the guest's own bytes and the payloads held for this command. `send` runs on
 /// the blocking pool.
 pub(crate) async fn dispatch_composed_http_request<R: Send + 'static>(
-    command_host: &CommandHost,
+    host_services: &HostServices,
     payloads: &HeldPayloads,
     mut head: ComposedHead,
     parts: Vec<GuestBodyPart>,
-    send: impl FnOnce(&CommandHost, PluginHttpRequest, Option<HttpBody>) -> Result<R, HostHttpError>
+    send: impl FnOnce(&HostServices, PluginHttpRequest, Option<HttpBody>) -> Result<R, HostHttpError>
     + Send
     + 'static,
 ) -> Result<R, ComposedHttpError> {
     let body = head.compose_body(payloads, parts).inspect_err(|error| {
         if let ComposedHttpError::PartsTooLarge { supplied_bytes } = error {
-            command_host.note_request_too_large(*supplied_bytes);
+            host_services.note_request_too_large(*supplied_bytes);
         }
     })?;
     let request = PluginHttpRequest {
@@ -124,8 +123,8 @@ pub(crate) async fn dispatch_composed_http_request<R: Send + 'static>(
         method: Some(head.method),
         headers: head.headers.into_iter().collect(),
     };
-    let command_host = command_host.clone();
-    run_http(move || send(&command_host, request, body))
+    let host_services = host_services.clone();
+    run_http(move || send(&host_services, request, body))
         .await
         .map_err(ComposedHttpError::Transport)
 }

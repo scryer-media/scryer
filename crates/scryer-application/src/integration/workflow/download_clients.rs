@@ -138,7 +138,7 @@ impl AppUseCase {
             .download_client_configs
             .list(client_type)
             .await?;
-        self.apply_component_blockers_to_download_clients(&mut configs)
+        self.apply_plugin_blockers_to_download_clients(&mut configs)
             .await;
         Ok(configs)
     }
@@ -149,7 +149,7 @@ impl AppUseCase {
     /// ran, which after an upgrade that blocks the plugin is a stale `healthy`
     /// with no error: the operator is told the client is fine while nothing can
     /// dial it. The stored row is left alone; only what is reported changes.
-    pub(crate) async fn apply_component_blockers_to_download_clients(
+    pub(crate) async fn apply_plugin_blockers_to_download_clients(
         &self,
         configs: &mut [DownloadClientConfig],
     ) {
@@ -158,13 +158,13 @@ impl AppUseCase {
             .map(|config| config.client_type.clone())
             .collect();
         let provider_types: Vec<&str> = provider_types.iter().map(String::as_str).collect();
-        let reasons = self
-            .plugin_component_blockers_for_providers(&provider_types)
+        let blockers = self
+            .plugin_blockers_for_providers(&provider_types)
             .await;
-        for (config, reason) in configs.iter_mut().zip(reasons) {
-            if let Some(reason) = reason {
+        for (config, blocker) in configs.iter_mut().zip(blockers) {
+            if let Some(blocker) = blocker {
                 config.status = scryer_domain::DownloadClientStatus::Error;
-                config.last_error = Some(reason);
+                config.last_error = Some(blocker.sentence());
             }
         }
     }

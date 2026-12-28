@@ -1720,7 +1720,7 @@ async fn bootstrap_application(
     let disabled_builtin_plugins = disabled_builtin_provider_types(&customization_store)
         .await
         .map_err(|e| format!("failed to read disabled builtin plugins: {e}"))?;
-    // Built first because every other plugin family's command host takes it:
+    // Built first because every other plugin family's host services take it:
     // the host-owned `ArchiveExtract` service delegates to whatever extractor
     // is installed, so the extractor provider has to exist before the families
     // that borrow it.

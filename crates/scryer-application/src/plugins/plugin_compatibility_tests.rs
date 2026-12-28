@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn component_upgrade_catalog_replacements_must_preserve_publisher_source_and_identity() {
+fn plugin_compatibility_catalog_replacements_must_preserve_publisher_source_and_identity() {
     let catalog_entry: CatalogV3PluginEntry = serde_json::from_value(catalog_entry_with_releases(
         "alpha",
         vec![catalog_v3_release(
@@ -27,10 +27,7 @@ fn component_upgrade_catalog_replacements_must_preserve_publisher_source_and_ide
     let mut installation = official_catalog_installation("alpha", "0.1.0");
     installation.publisher = Some(resolved.catalog_entry.publisher.clone());
     installation.source_repo = Some(resolved.catalog_entry.source_repo.clone());
-    assert!(component_replacement_has_same_origin(
-        &installation,
-        &resolved
-    ));
+    assert!(replacement_has_same_origin(&installation, &resolved));
     for changed in 0..6 {
         let mut candidate = resolved.clone();
         match changed {
@@ -44,7 +41,7 @@ fn component_upgrade_catalog_replacements_must_preserve_publisher_source_and_ide
             _ => candidate.effective_support_tier = PluginSupportTier::Unverified,
         }
         assert!(
-            !component_replacement_has_same_origin(&installation, &candidate),
+            !replacement_has_same_origin(&installation, &candidate),
             "changed identity field {changed} must be refused"
         );
     }
@@ -107,7 +104,7 @@ async fn an_unusable_catalog_override_of_a_builtin_reverts_to_the_builtin_and_is
 
         assert!(
             h.app
-                .repair_plugin_component_installation(original.clone())
+                .repair_plugin_installation_compatibility(original.clone())
                 .await
                 .unwrap()
         );
@@ -140,7 +137,7 @@ async fn an_unusable_catalog_override_of_a_builtin_reverts_to_the_builtin_and_is
 
         assert!(
             !h.app
-                .repair_plugin_component_installation(repaired.clone())
+                .repair_plugin_installation_compatibility(repaired.clone())
                 .await
                 .unwrap()
         );
@@ -161,7 +158,7 @@ async fn a_working_catalog_override_of_a_builtin_is_kept() {
 
     assert!(
         !h.app
-            .repair_plugin_component_installation(original.clone())
+            .repair_plugin_installation_compatibility(original.clone())
             .await
             .unwrap()
     );
@@ -169,14 +166,14 @@ async fn a_working_catalog_override_of_a_builtin_is_kept() {
 }
 
 #[tokio::test]
-async fn component_upgrade_rejects_invalid_artifact_without_mutating_original() {
+async fn plugin_compatibility_rejects_invalid_artifact_without_mutating_original() {
     let h = bootstrap_plugins(None);
     let original = official_catalog_installation("alpha", "0.1.0");
     seed_auto_update_installation(&h, original.clone()).await;
     // No descriptor registration: the runtime loader rejects these bytes.
     assert!(
         h.app
-            .repair_plugin_component_installation(original.clone())
+            .repair_plugin_installation_compatibility(original.clone())
             .await
             .is_err()
     );
@@ -184,7 +181,7 @@ async fn component_upgrade_rejects_invalid_artifact_without_mutating_original() 
 }
 
 #[tokio::test]
-async fn component_upgrade_does_not_replace_other_origins_with_a_same_named_builtin() {
+async fn plugin_compatibility_does_not_replace_other_origins_with_a_same_named_builtin() {
     for source_kind in [PluginSourceKind::Manual, PluginSourceKind::Community] {
         let (provider, _) = provider_with_builtin_alpha();
         let h = bootstrap_plugins(Some(provider));
@@ -193,7 +190,7 @@ async fn component_upgrade_does_not_replace_other_origins_with_a_same_named_buil
         seed_auto_update_installation(&h, original.clone()).await;
         assert!(
             h.app
-                .repair_plugin_component_installation(original.clone())
+                .repair_plugin_installation_compatibility(original.clone())
                 .await
                 .is_err()
         );
@@ -202,7 +199,7 @@ async fn component_upgrade_does_not_replace_other_origins_with_a_same_named_buil
 }
 
 #[tokio::test]
-async fn component_upgrade_does_not_revert_to_a_builtin_with_another_plugin_id() {
+async fn plugin_compatibility_does_not_revert_to_a_builtin_with_another_plugin_id() {
     let (provider, _) = provider_with_builtin_alpha();
     let h = bootstrap_plugins(Some(provider));
     let mut original = official_catalog_installation("alpha-fork", "0.1.0");
@@ -210,7 +207,7 @@ async fn component_upgrade_does_not_revert_to_a_builtin_with_another_plugin_id()
     seed_auto_update_installation(&h, original.clone()).await;
     assert!(
         h.app
-            .repair_plugin_component_installation(original.clone())
+            .repair_plugin_installation_compatibility(original.clone())
             .await
             .is_err()
     );
@@ -218,7 +215,7 @@ async fn component_upgrade_does_not_revert_to_a_builtin_with_another_plugin_id()
 }
 
 #[tokio::test]
-async fn component_upgrade_rejects_descriptor_mismatch_and_wrong_provider_family() {
+async fn plugin_compatibility_rejects_descriptor_mismatch_and_wrong_provider_family() {
     for wrong_family in [false, true] {
         let h = bootstrap_plugins(None);
         let mut original = official_catalog_installation("alpha", "0.1.0");
@@ -242,7 +239,7 @@ async fn component_upgrade_rejects_descriptor_mismatch_and_wrong_provider_family
             .register(AUTO_UPDATE_WASM_BYTES, embedded);
         assert!(
             h.app
-                .repair_plugin_component_installation(original.clone())
+                .repair_plugin_installation_compatibility(original.clone())
                 .await
                 .is_err()
         );
@@ -251,13 +248,13 @@ async fn component_upgrade_rejects_descriptor_mismatch_and_wrong_provider_family
 }
 
 #[tokio::test]
-async fn component_upgrade_blocker_survives_unrelated_mutation_and_clears_after_valid_repair() {
+async fn plugin_compatibility_blocker_survives_unrelated_mutation_and_clears_after_valid_repair() {
     let (provider, _) = provider_with_builtin_alpha();
     let h = bootstrap_plugins(Some(provider));
     let original = official_catalog_installation("alpha", "0.1.0");
     seed_auto_update_installation(&h, original.clone()).await;
     h.app
-        .set_plugin_component_blocker(&original, Some("legacy artifact".into()))
+        .set_plugin_blocker(&original, Some(incompatible("incompatible artifact")))
         .await
         .unwrap();
     h.app
@@ -275,7 +272,7 @@ async fn component_upgrade_blocker_survives_unrelated_mutation_and_clears_after_
     );
     assert!(
         h.app
-            .repair_plugin_component_installation(original)
+            .repair_plugin_installation_compatibility(original)
             .await
             .unwrap()
     );
@@ -295,7 +292,7 @@ async fn component_upgrade_blocker_survives_unrelated_mutation_and_clears_after_
 }
 
 #[tokio::test]
-async fn component_upgrade_unrelated_mutation_preserves_incompatible_host_and_sdk_blockers() {
+async fn plugin_compatibility_unrelated_mutation_preserves_incompatible_host_and_sdk_blockers() {
     for host_constraint in [true, false] {
         let h = bootstrap_plugins(None);
         let original = official_catalog_installation("alpha", "0.1.0");
@@ -303,7 +300,7 @@ async fn component_upgrade_unrelated_mutation_preserves_incompatible_host_and_sd
         register_stored_component(&h, &original);
         assert!(
             !h.app
-                .repair_plugin_component_installation(original)
+                .repair_plugin_installation_compatibility(original)
                 .await
                 .unwrap()
         );
@@ -323,7 +320,7 @@ async fn component_upgrade_unrelated_mutation_preserves_incompatible_host_and_sd
             .await
             .unwrap();
         h.app
-            .set_plugin_component_blocker(&installation, Some("incompatible contract".into()))
+            .set_plugin_blocker(&installation, Some(incompatible("incompatible contract")))
             .await
             .unwrap();
         h.app
@@ -366,6 +363,22 @@ async fn component_upgrade_unrelated_mutation_preserves_incompatible_host_and_sd
     }
 }
 
+async fn blocker_sentence(h: &TestHarness, provider: &str) -> Option<String> {
+    h.app
+        .plugin_blocker_for_provider(provider)
+        .await
+        .map(|blocker| blocker.sentence())
+}
+
+async fn blocker_sentences(h: &TestHarness, providers: &[&str]) -> Vec<Option<String>> {
+    h.app
+        .plugin_blockers_for_providers(providers)
+        .await
+        .into_iter()
+        .map(|blocker| blocker.map(|blocker| blocker.sentence()))
+        .collect()
+}
+
 #[tokio::test]
 async fn blocked_plugins_are_found_by_provider_type_not_only_by_plugin_id() {
     let h = bootstrap_plugins(None);
@@ -373,26 +386,21 @@ async fn blocked_plugins_are_found_by_provider_type_not_only_by_plugin_id() {
     installation.provider_type = "alpha".into();
     seed_auto_update_installation(&h, installation.clone()).await;
     h.app
-        .set_plugin_component_blocker(&installation, Some("no compatible build".into()))
+        .set_plugin_blocker(&installation, Some(incompatible("no compatible build")))
         .await
         .unwrap();
 
     assert_eq!(
-        h.app.plugin_component_blocker_for_provider("alpha").await,
-        Some("no compatible build".to_string()),
+        blocker_sentence(&h, "alpha").await,
+        Some(incompatible("no compatible build").sentence()),
         "the configured provider type must reach a blocker keyed by plugin id"
     );
     assert_eq!(
-        h.app
-            .plugin_component_blocker_for_provider("  ALPHA  ")
-            .await,
-        Some("no compatible build".to_string()),
+        blocker_sentence(&h, "  ALPHA  ").await,
+        Some(incompatible("no compatible build").sentence()),
         "provider keys are normalized before lookup"
     );
-    assert_eq!(
-        h.app.plugin_component_blocker_for_provider("beta").await,
-        None
-    );
+    assert_eq!(blocker_sentence(&h, "beta").await, None);
 }
 
 #[tokio::test]
@@ -400,10 +408,8 @@ async fn batched_provider_blockers_match_the_per_provider_lookup() {
     let h = bootstrap_plugins(None);
     let providers = ["beta", "  ALPHA  ", "gamma", "alpha", "", "delta"];
     assert_eq!(
-        h.app
-            .plugin_component_blockers_for_providers(&providers)
-            .await,
-        vec![None; providers.len()],
+        blocker_sentences(&h, &providers).await,
+        vec![None::<String>; providers.len()],
         "no blockers means no reasons"
     );
     let mut legacy = official_catalog_installation("alpha-legacy", "0.1.0");
@@ -412,41 +418,31 @@ async fn batched_provider_blockers_match_the_per_provider_lookup() {
     let gamma = official_catalog_installation("gamma", "0.1.0");
     seed_auto_update_installation(&h, gamma.clone()).await;
     h.app
-        .set_plugin_component_blocker(&legacy, Some("no compatible build".into()))
+        .set_plugin_blocker(&legacy, Some(incompatible("no compatible build")))
         .await
         .unwrap();
     h.app
-        .set_plugin_component_blocker(&gamma, Some("gamma is retired".into()))
+        .set_plugin_blocker(&gamma, Some(incompatible("gamma is retired")))
         .await
         .unwrap();
 
     let mut expected = Vec::new();
     for provider in providers {
-        expected.push(h.app.plugin_component_blocker_for_provider(provider).await);
+        expected.push(blocker_sentence(&h, provider).await);
     }
-    assert_eq!(
-        h.app
-            .plugin_component_blockers_for_providers(&providers)
-            .await,
-        expected
-    );
+    assert_eq!(blocker_sentences(&h, &providers).await, expected);
     assert_eq!(
         expected,
         vec![
             None,
-            Some("no compatible build".to_string()),
-            Some("gamma is retired".to_string()),
-            Some("no compatible build".to_string()),
+            Some(incompatible("no compatible build").sentence()),
+            Some(incompatible("gamma is retired").sentence()),
+            Some(incompatible("no compatible build").sentence()),
             None,
             None,
         ]
     );
-    assert!(
-        h.app
-            .plugin_component_blockers_for_providers(&[])
-            .await
-            .is_empty()
-    );
+    assert!(h.app.plugin_blockers_for_providers(&[]).await.is_empty());
 }
 
 #[tokio::test]
@@ -455,9 +451,11 @@ async fn testing_a_blocked_provider_says_it_is_blocked_and_why() {
     let installation = official_catalog_installation("alpha", "0.1.0");
     seed_auto_update_installation(&h, installation.clone()).await;
     h.app
-        .set_plugin_component_blocker(
+        .set_plugin_blocker(
             &installation,
-            Some("Alpha is deprecated and has no build for this version of Scryer.".into()),
+            Some(incompatible(
+                "Alpha is deprecated and has no build for this version of Scryer.",
+            )),
         )
         .await
         .unwrap();
@@ -489,7 +487,7 @@ async fn a_blocked_download_client_stops_reporting_stale_healthy() {
     installation.provider_type = "alpha".into();
     seed_auto_update_installation(&h, installation.clone()).await;
     h.app
-        .set_plugin_component_blocker(&installation, Some("no compatible build".into()))
+        .set_plugin_blocker(&installation, Some(incompatible("no compatible build")))
         .await
         .unwrap();
 
@@ -510,7 +508,7 @@ async fn a_blocked_download_client_stops_reporting_stale_healthy() {
     };
     let mut configs = vec![client("alpha"), client("beta")];
     h.app
-        .apply_component_blockers_to_download_clients(&mut configs)
+        .apply_plugin_blockers_to_download_clients(&mut configs)
         .await;
 
     assert_eq!(
@@ -519,7 +517,7 @@ async fn a_blocked_download_client_stops_reporting_stale_healthy() {
     );
     assert_eq!(
         configs[0].last_error.as_deref(),
-        Some("no compatible build"),
+        Some(incompatible("no compatible build").sentence().as_str()),
         "the operator must see why the client cannot run"
     );
     assert_eq!(

@@ -5,18 +5,15 @@
 //! the one family that needs raw AES/CRC cores. Every other family — subtitles
 //! first, download clients and notifications next — needs *config, state, HTTP
 //! and host-owned archive extraction*, which are already implemented once in
-//! [`CommandHost`]. So this host binds the shared
+//! [`HostServices`]. So this host binds the shared
 //! `scryer:host/services@1.0.0` import straight to that service layer instead
 //! of growing a second copy of it, and the WIT payload is the SDK's postcard
-//! `PluginHostRequest`/`PluginHostResponse` — the same bytes the core-module
-//! `scryer_host_call` ABI carries today.
+//! `PluginHostRequest`/`PluginHostResponse`.
 //!
-//! The `process` payload is likewise not new: it is the wasip1 command ABI's
-//! [`PluginCommandRequest`]/[`PluginCommandResponse`] JSON envelope, moved from
-//! stdin/stdout onto the world's `process` export. A command-ABI subtitle guest
-//! migrates by changing its transport, not its types.
+//! The `process` payload is the SDK's
+//! [`PluginCommandRequest`]/[`PluginCommandResponse`] JSON envelope.
 //!
-//! Instance-per-request, exactly as the command protocol is: one `process` call
+//! Instance-per-request: one `process` call
 //! per plugin invocation, then the whole `Store` is dropped.
 //!
 //! # Two contracts on one linker
@@ -32,13 +29,13 @@
 //! The typed runtime import does **not** get a second implementation of
 //! anything. `http` builds the SDK's `PluginHostRequest::Http` and goes through
 //! [`family_component_host::dispatch_host_call`] into the very same
-//! [`CommandHost`] the encoded door uses, so allowed-host enforcement, the
+//! [`HostServices`] the encoded door uses, so allowed-host enforcement, the
 //! response cap, the proxy policy and the per-invocation deadline are enforced
 //! once, in one place; the typed binding only projects the service layer's
 //! `PluginError` onto the world's `transport-error` (see
 //! [`http_transport_error`] for that table). `config-get` and `state-get` read
 //! the same maps the `ConfigGet`/`StateGet` arms read, and `state-cas` is a
-//! `CommandHost` method that takes that same lock once rather than a
+//! `HostServices` method that takes that same lock once rather than a
 //! get-then-set the guest could race against itself.
 
 use std::sync::Arc;
@@ -53,7 +50,6 @@ use wasmtime::{Engine, Store};
 use wasmtime_wasi::{WasiCtx, WasiCtxView, WasiView};
 
 use crate::runtime_backing::PluginInstanceSpec;
-use crate::wasmtime_host::command_host::CommandHost;
 use crate::wasmtime_host::family_component_host::{
     DESCRIBE_TIMEOUT, HostCallError, HostCallFailure, stderr_suffix, tail_of,
 };
@@ -62,6 +58,7 @@ use crate::wasmtime_host::held_payload_host::{
     self, ArchiveAccess, ExtractsArchives, HeldAccess, HoldsPayloads, PayloadEgress,
 };
 use crate::wasmtime_host::host_call_wire::GuestHttpRequest;
+use crate::wasmtime_host::host_services::HostServices;
 use crate::wasmtime_host::sandbox::{self, HostLimits, PreparedComponentSandbox};
 use crate::wasmtime_host::{engine, error, family_component_host, module_cache};
 
@@ -124,7 +121,7 @@ pub(crate) struct SubtitleComponentCtx {
     table: ResourceTable,
     wasi: WasiCtx,
     limits: HostLimits,
-    command_host: CommandHost,
+    host_services: HostServices,
     /// Content the host keeps for this invocation. Closed unless the plugin
     /// declares it and the operation has some.
     payloads: HeldPayloads,
@@ -152,7 +149,7 @@ impl HoldsPayloads for SubtitleComponentCtx {
     fn held_access(&self) -> HeldAccess {
         HeldAccess {
             payloads: self.payloads.clone(),
-            egress: PayloadEgress::Command(self.command_host.clone()),
+            egress: PayloadEgress::Services(self.host_services.clone()),
         }
     }
 }
@@ -161,21 +158,20 @@ impl ExtractsArchives for SubtitleComponentCtx {
     fn archive_access(&self) -> ArchiveAccess {
         ArchiveAccess {
             payloads: self.payloads.clone(),
-            command_host: self.command_host.clone(),
+            host_services: self.host_services.clone(),
         }
     }
 }
 
 impl ServicesHost for SubtitleComponentCtx {
-    /// The shared host import, backed by the plugin's own [`CommandHost`].
+    /// The shared host import, backed by the plugin's own [`HostServices`].
     ///
     /// The service layer is synchronous and can block — `ArchiveExtract` drives
     /// a nested extractor invocation through a runtime handle — so it runs on
-    /// the blocking pool rather than on this async worker, exactly as the
-    /// core-module `scryer_host_call` shim does. A `CommandHost` is a cheap
-    /// `Arc` clone, so the move costs nothing.
+    /// the blocking pool rather than on this async worker. A `HostServices` is
+    /// a cheap `Arc` clone, so the move costs nothing.
     async fn host_call(&mut self, request: Vec<u8>) -> Result<Vec<u8>, HostError> {
-        match family_component_host::dispatch_host_call(&self.command_host, request).await {
+        match family_component_host::dispatch_host_call(&self.host_services, request).await {
             Ok(response) => Ok(response),
             Err(HostCallError::Service { failure, error }) => {
                 tracing::debug!(
@@ -202,7 +198,7 @@ impl ServicesHost for SubtitleComponentCtx {
 
 /// The typed, family-neutral runtime import of contract 1.1.
 ///
-/// Everything here answers from the same [`CommandHost`] the encoded door
+/// Everything here answers from the same [`HostServices`] the encoded door
 /// answers from — the same config map, the same state map under the same lock
 /// — so a 1.1 guest and a 1.0 guest observe one host, not two. What the typed
 /// binding buys is shape: an `option<string>` instead of a postcard round trip
@@ -235,7 +231,7 @@ impl contract_v1_1::scryer::runtime::host::Host for SubtitleComponentCtx {
     }
 
     async fn config_get(&mut self, key: String) -> Option<String> {
-        self.command_host.config_get(&key)
+        self.host_services.config_get(&key)
     }
 
     /// Subtitle instances carry no provider profile.
@@ -250,7 +246,7 @@ impl contract_v1_1::scryer::runtime::host::Host for SubtitleComponentCtx {
     }
 
     async fn state_get(&mut self, key: String) -> Option<Vec<u8>> {
-        self.command_host.state_get(&key)
+        self.host_services.state_get(&key)
     }
 
     async fn state_cas(
@@ -259,7 +255,7 @@ impl contract_v1_1::scryer::runtime::host::Host for SubtitleComponentCtx {
         expected: Option<Vec<u8>>,
         replacement: Option<Vec<u8>>,
     ) -> bool {
-        self.command_host.state_cas(key, expected, replacement)
+        self.host_services.state_cas(key, expected, replacement)
     }
 
     async fn log(
@@ -288,9 +284,9 @@ impl contract_v1_1::scryer::runtime::host::HostWithStore<SubtitleComponentCtx>
     ///
     /// This is the rule the whole revision hangs on: there is no second HTTP
     /// implementation for subtitle providers. Both doors call the shared
-    /// [`CommandHost::http_request`] service, so allowed-host
+    /// [`HostServices::http_request`] service, so allowed-host
     /// enforcement, the response-size cap, the assigned proxy policy and the
-    /// remaining per-invocation budget are applied once, by [`CommandHost`],
+    /// remaining per-invocation budget are applied once, by [`HostServices`],
     /// exactly as they are for a 1.0 guest calling `host-call` directly. The
     /// only thing that happens here is the projection back onto the world's
     /// types.
@@ -303,9 +299,9 @@ impl contract_v1_1::scryer::runtime::host::HostWithStore<SubtitleComponentCtx>
     > {
         use contract_v1_1::scryer::runtime::host::{Header, HttpResponse};
 
-        let command_host = accessor.with(|mut access| access.get().command_host.clone());
+        let host_services = accessor.with(|mut access| access.get().host_services.clone());
         let response = family_component_host::dispatch_http_request(
-            &command_host,
+            &host_services,
             GuestHttpRequest {
                 url: request.url,
                 method: Some(request.method),
@@ -544,7 +540,7 @@ impl SubtitleComponentRuntime {
     async fn instantiate(
         &self,
         wasi: WasiCtx,
-        command_host: CommandHost,
+        host_services: HostServices,
         payloads: HeldPayloads,
         memory_max_bytes: Option<usize>,
         timeout: Duration,
@@ -556,7 +552,7 @@ impl SubtitleComponentRuntime {
                 table: ResourceTable::new(),
                 wasi,
                 limits: HostLimits::new(memory_max_bytes),
-                command_host,
+                host_services,
                 payloads,
                 clock_origin,
                 deadline: clock_origin + timeout,
@@ -612,7 +608,7 @@ async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, String> {
     let (mut store, plugin) = runtime
         .instantiate(
             wasi,
-            CommandHost::disabled(),
+            HostServices::disabled(),
             HeldPayloads::default(),
             None,
             DESCRIBE_TIMEOUT,
@@ -721,7 +717,7 @@ async fn instrumented_subtitle_component(
     let (mut store, plugin) = match runtime
         .instantiate(
             wasi,
-            spec.command_host.for_invocation(spec.timeout),
+            spec.host_services.for_invocation(spec.timeout),
             payloads,
             spec.memory_max_bytes,
             spec.timeout,
@@ -961,7 +957,7 @@ pub(crate) mod tests {
     const HOST_RETURN_PTR: usize = 25632;
 
     /// The config key/value the fixture round-trips through `host-call`. The
-    /// value only exists in the host's `CommandHost` config, so a guest can
+    /// value only exists in the host's `HostServices` config, so a guest can
     /// only produce the expected response bytes by actually reaching the
     /// service layer.
     const FIXTURE_CONFIG_KEY: &str = "api_key";
@@ -1546,13 +1542,13 @@ pub(crate) mod tests {
         .expect("fixture subtitle component WAT must assemble")
     }
 
-    pub(crate) fn configured_command_host() -> CommandHost {
+    pub(crate) fn configured_host_services() -> HostServices {
         let mut config = BTreeMap::new();
         config.insert(
             FIXTURE_CONFIG_KEY.to_string(),
             FIXTURE_CONFIG_VALUE.to_string(),
         );
-        CommandHost::with_archive_provider(
+        HostServices::with_archive_provider(
             "fixture-subtitle".to_string(),
             config,
             Vec::new(),
@@ -1563,13 +1559,13 @@ pub(crate) mod tests {
         )
     }
 
-    pub(crate) fn test_spec(wasm: Vec<u8>, command_host: CommandHost) -> PluginInstanceSpec {
+    pub(crate) fn test_spec(wasm: Vec<u8>, host_services: HostServices) -> PluginInstanceSpec {
         PluginInstanceSpec {
             wasm: Arc::new(wasm),
             preopens: Vec::new(),
             timeout: Duration::from_secs(30),
             memory_max_bytes: None,
-            command_host,
+            host_services,
         }
     }
 
@@ -1624,12 +1620,8 @@ pub(crate) mod tests {
 
     #[test]
     fn a_core_module_subtitle_artifact_fails_world_validation() {
-        let core_module = wat::parse_str(
-            r#"(module
-                (memory (export "memory") 1)
-                (func (export "_start")))"#,
-        )
-        .expect("core module WAT must parse");
+        let core_module = wat::parse_str(r#"(module (memory (export "memory") 1))"#)
+            .expect("core module WAT must parse");
 
         let error = validate_subtitle_component(&core_module)
             .expect_err("a core module must not validate as a subtitle component");
@@ -1703,7 +1695,7 @@ pub(crate) mod tests {
     /// that is genuinely atomic against the plugin's own state map.
     #[tokio::test(flavor = "multi_thread")]
     async fn process_drives_the_async_export_and_the_typed_runtime_imports() {
-        let spec = test_spec(fixture_component_v1_1(), configured_command_host());
+        let spec = test_spec(fixture_component_v1_1(), configured_host_services());
 
         let response = process_subtitle_component(
             &spec,
@@ -1739,7 +1731,7 @@ pub(crate) mod tests {
             2,
         ))
         .expect("fixture subtitle 1.1 component WAT must assemble");
-        let spec = test_spec(wasm, configured_command_host());
+        let spec = test_spec(wasm, configured_host_services());
 
         let response = process_subtitle_component(
             &spec,
@@ -1792,11 +1784,11 @@ pub(crate) mod tests {
 
     /// The end-to-end host path: the command envelope crosses as JSON, the
     /// shared `scryer:host/services@1.0.0` import is callable and reaches the
-    /// plugin's own `CommandHost` config, and the response deserializes into
+    /// plugin's own `HostServices` config, and the response deserializes into
     /// the SDK command types.
     #[tokio::test(flavor = "multi_thread")]
     async fn process_round_trips_the_command_envelope_through_the_shared_host_call() {
-        let spec = test_spec(fixture_component(), configured_command_host());
+        let spec = test_spec(fixture_component(), configured_host_services());
 
         let response = process_subtitle_component(
             &spec,
@@ -1823,7 +1815,7 @@ pub(crate) mod tests {
     /// a guest that ignores the host.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_mismatched_host_response_drives_the_guest_failure_branch() {
-        let spec = test_spec(mismatched_fixture_component(), configured_command_host());
+        let spec = test_spec(mismatched_fixture_component(), configured_host_services());
 
         let response = process_subtitle_component(
             &spec,
@@ -1850,7 +1842,7 @@ pub(crate) mod tests {
     /// documents.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_disabled_host_reports_unsupported_in_band() {
-        let spec = test_spec(fixture_component(), CommandHost::disabled());
+        let spec = test_spec(fixture_component(), HostServices::disabled());
 
         let response = process_subtitle_component(
             &spec,
@@ -1880,7 +1872,7 @@ pub(crate) mod tests {
             &expected_host_response_bytes(),
         ))
         .expect("fixture subtitle component WAT must assemble");
-        let spec = test_spec(wasm, configured_command_host());
+        let spec = test_spec(wasm, configured_host_services());
 
         let error = process_subtitle_component(
             &spec,

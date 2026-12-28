@@ -3208,6 +3208,8 @@ const ro: LocaleDictionary = {
     "Calea pluginului de arhivă nu este o cale relativă sigură.",
   "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
     "Artefactul pluginului trebuie să includă cel puțin un digest.",
+  "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
+    "Fișierul pluginului nu este o componentă WebAssembly.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "Redirecționările nu sunt permise pentru acest artefact de plugin.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":

@@ -34,9 +34,9 @@ use crate::types::{
     SubtitlePluginValidateConfigResponse, SubtitleProviderMode, SubtitleQueryMediaKind,
     SubtitleValidateConfigStatus, host_binding_to_domain,
 };
-use crate::wasmtime_host::command_host::CommandHost;
 use crate::wasmtime_host::held_payload::{HeldPayloads, PayloadError};
 use crate::wasmtime_host::held_payload_host::open_payloads;
+use crate::wasmtime_host::host_services::HostServices;
 use crate::wasmtime_host::{SubtitleComponentInvocation, process_subtitle_component};
 
 const GENERATOR_MAX_INPUT_SIZE_BYTES: i64 = 512 * 1024 * 1024;
@@ -108,13 +108,9 @@ impl WasmSubtitleClient {
             &settings,
             SUBTITLE_PLUGIN_TIMEOUT,
         )?;
-        // Classify from the artifact, not the descriptor: a subtitle descriptor
-        // is identical whether the artifact is a stale pre-component build or a
-        // `scryer:subtitle/subtitle-provider@1.0.0` component, and the upgrade
-        // diagnostic belongs at provider construction rather than at first
-        // search.
-        PluginRuntimeBacking::for_artifact(&descriptor, &wasm_bytes)
-            .map_err(AppError::Repository)?;
+        // A file that is not a component is refused at provider construction
+        // rather than at first search.
+        PluginRuntimeBacking::for_artifact(&descriptor, &wasm_bytes)?;
 
         Ok(Self {
             spec,
@@ -191,7 +187,7 @@ impl WasmSubtitleClient {
         spec: &PluginInstanceSpec,
         supplied_bytes: usize,
     ) -> AppResult<HeldPayloads> {
-        open_payloads(&self.descriptor, &spec.command_host, supplied_bytes)
+        open_payloads(&self.descriptor, &spec.host_services, supplied_bytes)
     }
 }
 
@@ -731,7 +727,7 @@ fn build_subtitle_spec(
         preopens,
         timeout,
         memory_max_bytes: None,
-        command_host: CommandHost::with_archive_provider(
+        host_services: HostServices::with_archive_provider(
             descriptor.id.clone(),
             config,
             allowed_hosts,
@@ -1741,7 +1737,7 @@ mod component_routing_tests {
     }
 
     /// A component artifact builds a client whose spec carries the
-    /// descriptor-scoped `CommandHost` and this family's sandbox decisions.
+    /// descriptor-scoped `HostServices` and this family's sandbox decisions.
     #[test]
     fn a_component_artifact_builds_a_component_spec() {
         let client = client_for(fixture_component());
@@ -1753,11 +1749,10 @@ mod component_routing_tests {
         assert_eq!(client.spec.timeout, SUBTITLE_PLUGIN_TIMEOUT);
     }
 
-    /// The hard cut: a pre-component subtitle artifact is refused at provider
-    /// construction with the upgrade instruction, not silently accepted and
-    /// then failed at first search.
+    /// A file that is not a component is refused at provider construction, not
+    /// accepted and then failed at first search.
     #[test]
-    fn a_core_module_artifact_is_rejected_with_an_upgrade_diagnostic() {
+    fn a_file_that_is_not_a_component_is_refused_at_construction() {
         let core_module =
             wat::parse_str("(module (memory (export \"memory\") 1))").expect("core module WAT");
 
@@ -1768,14 +1763,12 @@ mod component_routing_tests {
             HashMap::new(),
             None,
         ) else {
-            panic!("a pre-component subtitle artifact must be refused");
+            panic!("only a component becomes a subtitle provider");
         };
 
-        let message = error.to_string();
-        assert!(message.contains("wasm32-wasip2"), "{message}");
-        assert!(
-            message.contains("scryer:subtitle/subtitle-provider@1.0.0"),
-            "{message}"
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::PluginHostReason::ArtifactNotComponent.code())
         );
     }
 

@@ -10563,6 +10563,8 @@ const ru: LocaleDictionary = {
     "Путь плагина в архиве не является безопасным относительным путём.",
   "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
     "Артефакт плагина должен содержать хотя бы один хеш.",
+  "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
+    "Файл плагина не является компонентом WebAssembly.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "Перенаправления для этого артефакта плагина не разрешены.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":

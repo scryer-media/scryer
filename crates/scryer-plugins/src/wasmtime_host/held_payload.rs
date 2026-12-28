@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use bytes::Bytes;
 
-use super::command_host::MAX_HOST_REQUEST_BYTES;
+use super::host_services::MAX_HOST_REQUEST_BYTES;
 use crate::http_body::{BodyPiece, HttpBody};
 use crate::plugin_http_host::HostHttpErrorKind;
 

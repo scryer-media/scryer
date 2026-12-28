@@ -65,7 +65,6 @@ pub use plugin_http_host::PluginHttpRuntime;
 pub use plugin_http_host::shared_plugin_http_runtime;
 pub use runtime_features::PLUGIN_REQUIRED_FEATURE_RELAXED_SIMD;
 pub use runtime_features::PLUGIN_REQUIRED_FEATURE_SIMD128;
-pub use runtime_features::PLUGIN_RUNTIME_TARGET_WASIP1;
 pub use runtime_features::PLUGIN_RUNTIME_TARGET_WASIP2;
 pub use runtime_features::detect_plugin_runtime_capabilities;
 pub use runtime_features::detect_supported_plugin_required_features;

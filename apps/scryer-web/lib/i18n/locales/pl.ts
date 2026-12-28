@@ -3199,6 +3199,8 @@ const pl: LocaleDictionary = {
     "Ścieżka wtyczki archiwów nie jest bezpieczną ścieżką względną.",
   "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
     "Artefakt wtyczki musi zawierać co najmniej jeden skrót.",
+  "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
+    "Plik wtyczki nie jest komponentem WebAssembly.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "Przekierowania są niedozwolone dla tego artefaktu wtyczki.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":

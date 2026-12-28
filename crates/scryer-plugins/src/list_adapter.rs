@@ -34,9 +34,9 @@ use crate::loader::{
     remove_loaded_plugin, resolve_loaded_plugin, validate_descriptor_for_type,
 };
 use crate::runtime_backing::{PluginInstanceSpec, PluginRuntimeBacking};
-use crate::wasmtime_host::command_host::CommandHost;
 use crate::wasmtime_host::held_payload::HeldPayloads;
 use crate::wasmtime_host::held_payload_host::open_payloads;
+use crate::wasmtime_host::host_services::HostServices;
 use crate::wasmtime_host::{ListComponentInvocation, process_list_component};
 
 const LIST_PLUGIN_TYPE: &str = "list_provider";
@@ -138,7 +138,7 @@ pub struct WasmListClient {
     pacer: ListFetchPacer,
     /// The host built for the last fetch that linked extra hosts, reused
     /// while later pages carry the same links.
-    widened: Mutex<Option<(Vec<String>, CommandHost)>>,
+    widened: Mutex<Option<(Vec<String>, HostServices)>>,
 }
 
 impl WasmListClient {
@@ -184,10 +184,10 @@ impl WasmListClient {
             .widened
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let command_host = match widened.as_ref() {
+        let host_services = match widened.as_ref() {
             Some((hosts, host)) if *hosts == extra => host.clone(),
             _ => {
-                let host = CommandHost::with_archive_provider(
+                let host = HostServices::with_archive_provider(
                     self.descriptor.id.clone(),
                     binding.plugin_config.clone(),
                     self.allowed_hosts_for_fetch(request),
@@ -201,7 +201,7 @@ impl WasmListClient {
             }
         };
         PluginInstanceSpec {
-            command_host,
+            host_services,
             ..self.spec.clone()
         }
     }
@@ -286,7 +286,7 @@ impl ListProviderClient for WasmListClient {
             .await;
         // The reply is typed items and names no payload: whatever is left in
         // the store goes with it.
-        let payloads = open_payloads(&self.descriptor, &spec.command_host, 0)?;
+        let payloads = open_payloads(&self.descriptor, &spec.host_services, 0)?;
         match self
             .invoke_with(
                 &spec,
@@ -486,7 +486,7 @@ impl WasmListPluginProvider {
         let egress_policy = operator_egress_policy_for_descriptor(None, plugin_config.values());
 
         loaded.bind_settings(&mut plugin_config);
-        let command_host = CommandHost::with_archive_provider(
+        let host_services = HostServices::with_archive_provider(
             loaded.descriptor.id.clone(),
             plugin_config.clone(),
             allowed_hosts.clone(),
@@ -502,7 +502,7 @@ impl WasmListPluginProvider {
                 preopens: Vec::new(),
                 timeout: LIST_PLUGIN_TIMEOUT,
                 memory_max_bytes: None,
-                command_host,
+                host_services,
             },
             loaded.descriptor.clone(),
         );

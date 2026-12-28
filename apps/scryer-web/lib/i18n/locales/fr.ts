@@ -2640,6 +2640,8 @@ const fr: LocaleDictionary = {
     "Le chemin du plugin d'archives n'est pas un chemin relatif sûr.",
   "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
     "L'artefact du plugin doit inclure au moins une empreinte.",
+  "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
+    "Le fichier du plugin n'est pas un composant WebAssembly.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "Les redirections ne sont pas autorisées pour cet artefact de plugin.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":

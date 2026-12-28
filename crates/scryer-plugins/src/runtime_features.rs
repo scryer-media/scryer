@@ -3,24 +3,20 @@ use std::collections::HashSet;
 pub const PLUGIN_REQUIRED_FEATURE_SIMD128: &str = "simd128";
 pub const PLUGIN_REQUIRED_FEATURE_RELAXED_SIMD: &str = "relaxed-simd";
 
-/// WASI targets, spelled exactly as the catalog spells an artifact's `runtime`.
-pub const PLUGIN_RUNTIME_TARGET_WASIP1: &str = "wasm32-wasip1";
+/// The WASI target of a plugin component, spelled exactly as the catalog spells an artifact's `runtime`.
 pub const PLUGIN_RUNTIME_TARGET_WASIP2: &str = "wasm32-wasip2";
 
 /// The WASI targets this host can actually instantiate.
 ///
 /// This is a declaration, not a probe: unlike a wasm feature — which either
 /// compiles on this CPU or does not — a WASI target is a property of the
-/// loader that is linked into this binary. The components-only runtime loads
-/// `wasm32-wasip2` components and nothing else; the Preview 1 command and
-/// Extism runtimes were deleted with the component migration, so
-/// `wasm32-wasip1` is deliberately absent.
+/// component hosts that are linked into this binary. A target is listed here
+/// only when those hosts can instantiate a component built for it.
 ///
-/// Adding Preview 3 later is a one-line change here plus the wasmtime bump —
-/// the catalog wire format, the renderer, and the selection code stay as they
-/// are, because both halves of an artifact's requirement (`runtime` and
+/// Both halves of an artifact's requirement (`runtime` and
 /// `required_features`) are matched as opaque capability tokens against the
-/// set this module returns.
+/// set this module returns, so the catalog wire format, the renderer and the
+/// selection code do not depend on which targets are listed.
 const SUPPORTED_PLUGIN_RUNTIME_TARGETS: &[&str] = &[PLUGIN_RUNTIME_TARGET_WASIP2];
 
 const SIMD128_PROBE_WASM: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/simd128.wasm"));
@@ -162,13 +158,10 @@ mod tests {
     }
 
     #[test]
-    fn declared_targets_are_the_components_only_runtime() {
-        let targets = supported_plugin_runtime_targets();
-        assert!(targets.contains(PLUGIN_RUNTIME_TARGET_WASIP2));
-        assert!(
-            !targets.contains(PLUGIN_RUNTIME_TARGET_WASIP1),
-            "the Preview 1 command runtime was deleted; declaring it would make the client \
-             download wasip1 artifacts it cannot instantiate"
+    fn declared_targets_are_the_ones_a_component_host_runs() {
+        assert_eq!(
+            supported_plugin_runtime_targets(),
+            HashSet::from([PLUGIN_RUNTIME_TARGET_WASIP2.to_string()])
         );
     }
 

@@ -12575,6 +12575,8 @@ const zh_TW: LocaleDictionary = {
     "壓縮檔外掛路徑不是安全的相對路徑。",
   "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
     "外掛成品必須包含至少一個摘要。",
+  "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
+    "外掛檔案不是 WebAssembly 元件。",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "此外掛成品不允許重新導向。",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":
