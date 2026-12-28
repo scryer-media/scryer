@@ -22,8 +22,8 @@ use crate::{
     },
 };
 use scryer_plugin_sdk::{
-    SubtitleSyncAlignSkipReason, SubtitleSyncAudioCodec, SubtitleSyncMediaMetadataSnapshot,
-    SubtitleSyncOptions,
+    AudioStreamSelector, SubtitleSyncAlignSkipReason, SubtitleSyncAudioCodec,
+    SubtitleSyncMediaMetadataSnapshot, SubtitleSyncOptions,
 };
 
 /// Result of a subtitle sync operation.
@@ -372,7 +372,10 @@ async fn align_subtitle(
 ) -> AppResult<(SyncResult, Option<(Vec<u8>, Access)>)> {
     // The engine opens the video itself, from its folder on a local disk.
     crate::media::probe::require_local_file(video_path)?;
-    let audio_language = targets.audio.as_ref().map(|audio| audio.language.clone());
+    let audio_selector = targets
+        .audio
+        .as_ref()
+        .map_or(AudioStreamSelector::Default, SyncAudioTrack::selector);
     let prepared = prepare_subtitle_sync_job_blocking(
         video_path.to_path_buf(),
         subtitle_path.to_path_buf(),
@@ -413,7 +416,7 @@ async fn align_subtitle(
             sync_options: SubtitleSyncOptions::default(),
             expected_codec: prepared.expected_codec,
             media_metadata: prepared.media_metadata,
-            audio_language,
+            audio_selector,
         })
         .await
     {
@@ -1189,6 +1192,7 @@ mod tests {
             SyncTargets {
                 reference: None,
                 audio: Some(SyncAudioTrack {
+                    container_index: None,
                     language: "jpn".to_string(),
                     codec: Some("eac3".to_string()),
                     profile: None,
@@ -1207,7 +1211,10 @@ mod tests {
         );
         assert_eq!(std::fs::read(&subtitle_path).unwrap(), original);
         let jobs = client.jobs.lock().unwrap();
-        assert_eq!(jobs[0].audio_language.as_deref(), Some("jpn"));
+        assert!(matches!(
+            &jobs[0].audio_selector,
+            AudioStreamSelector::Language { language } if language == "jpn"
+        ));
         assert_eq!(jobs[0].expected_codec, Some(SubtitleSyncAudioCodec::Eac3));
     }
 
@@ -1335,7 +1342,10 @@ mod tests {
                 reference.content,
                 b"1\n00:00:03,000 --> 00:00:04,000\nembedded line\n\n".to_vec()
             );
-            assert_eq!(jobs[0].audio_language, None);
+            assert!(matches!(
+                jobs[0].audio_selector,
+                AudioStreamSelector::Default
+            ));
         }
 
         // An image track gives no reference, and the sync still runs.

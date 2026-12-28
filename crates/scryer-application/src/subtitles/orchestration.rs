@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
@@ -1539,6 +1539,8 @@ pub async fn start_background_subtitle_poller(
     token: tokio_util::sync::CancellationToken,
 ) {
     info!("background subtitle poller started");
+    // Before the first search, so it sees the files as they should be.
+    app.settle_interrupted_file_swaps().await;
     let mut settings_changed = app.runtime.events.settings_changed_broadcast.subscribe();
     let mut settings = load_poller_settings(&app).await;
     let mut next_trigger_source = if settings.as_ref().is_some_and(|current| current.enabled) {
@@ -2217,51 +2219,145 @@ async fn media_file_episode_context(
     let Some(episode_id) = media_file.episode_id.as_deref() else {
         return SubtitleEpisodeContext::default();
     };
-
-    match app
-        .services
-        .catalog
-        .shows
-        .get_episode_by_id(episode_id)
+    SubtitleEpisodeLookup::read(app, &[(title.id.as_str(), episode_id)])
         .await
-    {
-        Ok(Some(episode)) => {
-            let external_ids = subtitle_episode_external_ids(app, &episode).await;
-            let season = episode
-                .season_number
-                .as_deref()
-                .and_then(|value| value.parse::<i32>().ok());
-            let episode_number = episode
-                .episode_number
-                .as_deref()
-                .and_then(|value| value.parse::<i32>().ok());
-            let community_entry = match (season, episode_number) {
-                (Some(season), Some(episode_number)) => app
-                    .services
-                    .catalog
-                    .shows
-                    .get_anime_numbering_bridge(&title.id)
-                    .await
-                    .ok()
-                    .flatten()
-                    .and_then(|bridge| {
-                        subtitle_community_entry(title, &bridge, season, episode_number)
-                    }),
-                _ => None,
-            };
-            SubtitleEpisodeContext {
-                season,
-                episode: episode_number,
-                absolute_episode: episode
-                    .absolute_number
-                    .as_deref()
-                    .and_then(|value| value.parse::<i32>().ok()),
-                community_entry,
-                external_ids,
+        .context(title, media_file)
+}
+
+/// What subtitle queries need about the episodes of some files, read
+/// together: one statement for the episodes and one for each kind of external
+/// id, however many files there are, and each title's numbering bridge once.
+#[derive(Default)]
+struct SubtitleEpisodeLookup {
+    episodes: HashMap<String, scryer_domain::Episode>,
+    collection_ids: HashMap<String, Vec<ScopedExternalId>>,
+    episode_ids: HashMap<String, Vec<ScopedExternalId>>,
+    bridges: HashMap<String, AnimeNumberingBridge>,
+}
+
+impl SubtitleEpisodeLookup {
+    /// `wanted` pairs each title with an episode of one of its files. A read
+    /// that fails leaves its facts out, and the search runs without them.
+    async fn read(app: &AppUseCase, wanted: &[(&str, &str)]) -> Self {
+        let distinct = |ids: Vec<&str>| {
+            ids.into_iter()
+                .collect::<BTreeSet<_>>()
+                .into_iter()
+                .map(str::to_string)
+                .collect::<Vec<_>>()
+        };
+        let by_scope = |rows: AppResult<Vec<ScopedExternalId>>| {
+            let mut ids = HashMap::<String, Vec<ScopedExternalId>>::new();
+            for row in rows.unwrap_or_else(|error| {
+                warn!(%error, "subtitle search runs without external ids it could not read");
+                Vec::new()
+            }) {
+                ids.entry(row.scope_id.clone()).or_default().push(row);
+            }
+            ids
+        };
+        let shows = &app.services.catalog.shows;
+        let wanted_episodes = distinct(wanted.iter().map(|(_, episode)| *episode).collect());
+        if wanted_episodes.is_empty() {
+            return Self::default();
+        }
+        let episodes = match shows.get_episodes_by_ids(&wanted_episodes).await {
+            Ok(episodes) => episodes
+                .into_iter()
+                .map(|episode| (episode.id.clone(), episode))
+                .collect::<HashMap<_, _>>(),
+            Err(error) => {
+                warn!(%error, "subtitle search runs without episodes it could not read");
+                return Self::default();
+            }
+        };
+        if episodes.is_empty() {
+            return Self::default();
+        }
+        let collections = distinct(
+            episodes
+                .values()
+                .filter_map(|episode| episode.collection_id.as_deref())
+                .collect(),
+        );
+        let collection_ids = if collections.is_empty() {
+            HashMap::new()
+        } else {
+            by_scope(shows.list_external_ids_for_collections(&collections).await)
+        };
+        let episode_ids = by_scope(
+            shows
+                .list_external_ids_for_episodes(&distinct(
+                    episodes.keys().map(String::as_str).collect(),
+                ))
+                .await,
+        );
+        // The store keeps bridges in memory, so a title is read from the
+        // database at most once.
+        let mut bridges = HashMap::new();
+        for title_id in distinct(
+            wanted
+                .iter()
+                .filter(|(_, episode)| {
+                    episodes
+                        .get(*episode)
+                        .is_some_and(|episode| subtitle_episode_numbers(episode).is_some())
+                })
+                .map(|(title, _)| *title)
+                .collect(),
+        ) {
+            if let Ok(Some(bridge)) = shows.get_anime_numbering_bridge(&title_id).await {
+                bridges.insert(title_id, bridge);
             }
         }
-        _ => SubtitleEpisodeContext::default(),
+        Self {
+            episodes,
+            collection_ids,
+            episode_ids,
+            bridges,
+        }
     }
+
+    /// The episode `media_file` names, as a query describes it; empty when it
+    /// names none or the episode is unknown.
+    fn context(&self, title: &Title, media_file: &TitleMediaFile) -> SubtitleEpisodeContext {
+        let Some(episode) = media_file
+            .episode_id
+            .as_ref()
+            .and_then(|episode_id| self.episodes.get(episode_id))
+        else {
+            return SubtitleEpisodeContext::default();
+        };
+        let mut external_ids = episode_external_ids(episode);
+        if let Some(ids) = episode
+            .collection_id
+            .as_ref()
+            .and_then(|collection_id| self.collection_ids.get(collection_id))
+        {
+            insert_scoped_external_ids(&mut external_ids, ids, false);
+        }
+        if let Some(ids) = self.episode_ids.get(&episode.id) {
+            insert_scoped_external_ids(&mut external_ids, ids, true);
+        }
+        let number = |value: &Option<String>| value.as_deref()?.parse::<i32>().ok();
+        SubtitleEpisodeContext {
+            season: number(&episode.season_number),
+            episode: number(&episode.episode_number),
+            absolute_episode: number(&episode.absolute_number),
+            community_entry: subtitle_episode_numbers(episode).and_then(|(season, episode)| {
+                subtitle_community_entry(title, self.bridges.get(&title.id)?, season, episode)
+            }),
+            external_ids,
+        }
+    }
+}
+
+/// The season and episode number of `episode`, when it has both.
+fn subtitle_episode_numbers(episode: &scryer_domain::Episode) -> Option<(i32, i32)> {
+    Some((
+        episode.season_number.as_deref()?.parse().ok()?,
+        episode.episode_number.as_deref()?.parse().ok()?,
+    ))
 }
 
 /// The anime community entry a TVDB episode belongs to, read from the title's
@@ -2299,39 +2395,9 @@ fn subtitle_community_entry(
     })
 }
 
-async fn subtitle_episode_external_ids(
-    app: &AppUseCase,
-    episode: &scryer_domain::Episode,
-) -> BTreeMap<String, Vec<String>> {
-    let mut ids = episode_external_ids(episode);
-
-    if let Some(collection_id) = episode.collection_id.as_deref()
-        && let Ok(collection_ids) = app
-            .services
-            .catalog
-            .shows
-            .list_collection_external_ids(collection_id)
-            .await
-    {
-        insert_scoped_external_ids(&mut ids, collection_ids, false);
-    }
-
-    if let Ok(episode_ids) = app
-        .services
-        .catalog
-        .shows
-        .list_episode_external_ids(&episode.id)
-        .await
-    {
-        insert_scoped_external_ids(&mut ids, episode_ids, true);
-    }
-
-    ids
-}
-
 fn insert_scoped_external_ids(
     ids: &mut BTreeMap<String, Vec<String>>,
-    scoped_ids: Vec<ScopedExternalId>,
+    scoped_ids: &[ScopedExternalId],
     replace_existing_source: bool,
 ) {
     let mut seen_sources = std::collections::HashSet::new();
@@ -3007,14 +3073,11 @@ async fn search_automatic_subtitles_for_file(
 
     let embedded = embedded_subtitle_streams(mf);
 
-    let missing = profile.missing_for_file(
-        &mf.audio_languages,
-        &existing,
-        &embedded,
-        EmbeddedSubtitlePolicy {
-            count_image_streams: settings.count_embedded_image_subtitles,
-        },
-    );
+    let embedded_policy = EmbeddedSubtitlePolicy {
+        count_image_streams: settings.count_embedded_image_subtitles,
+    };
+    let missing =
+        profile.missing_for_file(&mf.audio_languages, &existing, &embedded, embedded_policy);
     if missing.is_empty() {
         return Ok(outcome);
     }
@@ -3140,9 +3203,17 @@ async fn search_automatic_subtitles_for_file(
         })
     };
 
+    // What the profile still misses, worked out again after each download: a
+    // cutoff may leave nothing more to fetch. `existing` stays as read, for a
+    // file saved by this search is not one a later language may replace.
+    let mut still_missing = missing.clone();
+    let mut present = existing.clone();
     for lang_pref in &missing {
         if app.restore_coordinator().shutdown_workers.is_cancelled() {
             break;
+        }
+        if !still_missing.contains(lang_pref) {
+            continue;
         }
         outcome.searched += 1;
         let query = build_subtitle_query(
@@ -3423,6 +3494,13 @@ async fn search_automatic_subtitles_for_file(
                         None,
                     )
                     .await;
+                    present.push(record);
+                    still_missing = profile.missing_for_file(
+                        &mf.audio_languages,
+                        &present,
+                        &embedded,
+                        embedded_policy,
+                    );
                 }
 
                 outcome.downloaded += 1;
@@ -3801,8 +3879,10 @@ impl SubtitleUpgradePass {
 }
 
 /// Search again for the subtitles Scryer chose below a full match that are
-/// due, and replace one only with a clearly better subtitle. One bounded read
-/// when nothing is due, and no write. Returns whether any was due.
+/// due, and replace one only with a clearly better subtitle. A facet turned
+/// off for the instance is frozen: its rows are neither worked nor dropped.
+/// Two reads when nothing is due, the facets and one bounded page, and no
+/// write. Returns whether any was due.
 async fn run_subtitle_upgrade_pass(
     app: &AppUseCase,
     search: &mut AutomaticSubtitleSearch,
@@ -3814,13 +3894,13 @@ async fn run_subtitle_upgrade_pass(
     }
     let repo = app.services.workflow.subtitle_wanted.clone();
     let now = app.runtime.environment.now();
+    let disabled_facets = app.disabled_facets().await?;
     let due = repo
-        .list_due_subtitle_upgrades(now, upgrade::SUBTITLE_UPGRADE_PASS_LIMIT)
+        .list_due_subtitle_upgrades(now, &disabled_facets, upgrade::SUBTITLE_UPGRADE_PASS_LIMIT)
         .await?;
     if due.is_empty() {
         return Ok(false);
     }
-    let disabled_facets = app.disabled_facets().await?;
     let mut media_file_ids = due
         .iter()
         .map(|row| row.media_file_id.clone())
@@ -3857,10 +3937,50 @@ async fn run_subtitle_upgrade_pass(
         .media_files
         .list_media_files_by_ids(&media_file_ids)
         .await?;
-    let files_by_id = files
+    // File rows carry no episode: it is taken from each file's links.
+    let unnamed = files
         .iter()
-        .map(|file| (file.id.as_str(), file))
-        .collect::<HashMap<_, _>>();
+        .filter(|file| file.episode_id.is_none())
+        .map(|file| file.id.clone())
+        .collect::<Vec<_>>();
+    let mut links = HashMap::<String, Vec<String>>::new();
+    if !unnamed.is_empty() {
+        for (file_id, episode_id) in app
+            .services
+            .library
+            .media_files
+            .list_media_file_episode_ids(&unnamed)
+            .await?
+        {
+            links.entry(file_id).or_default().push(episode_id);
+        }
+    }
+    let mut files_by_id = HashMap::with_capacity(files.len());
+    for file in &files {
+        let links = links.get(&file.id).map_or(&[][..], Vec::as_slice);
+        files_by_id.insert(
+            file.id.as_str(),
+            with_subtitle_episode(app, file, Some(links)).await?,
+        );
+    }
+    let wanted_episodes = files_by_id
+        .values()
+        .filter_map(|file| Some((file.title_id.as_str(), file.episode_id.as_deref()?)))
+        .collect::<Vec<_>>();
+    let episodes = SubtitleEpisodeLookup::read(app, &wanted_episodes).await;
+    let mut blocklists = HashMap::<String, Vec<SubtitleBlocklistEntry>>::new();
+    for entry in app
+        .services
+        .workflow
+        .subtitle_downloads
+        .list_blocklist_for_media_files(&media_file_ids)
+        .await?
+    {
+        blocklists
+            .entry(entry.media_file_id.clone())
+            .or_default()
+            .push(entry);
+    }
     if let Some(profiles) = search.profiles.as_mut() {
         profiles.load_titles(repo.as_ref(), &title_ids).await?;
     }
@@ -3885,7 +4005,12 @@ async fn run_subtitle_upgrade_pass(
         }
         let download = downloads.get(&row.subtitle_download_id);
         let title = titles.get(&row.title_id);
-        let file = files_by_id.get(row.media_file_id.as_str());
+        if title.is_some_and(|title| disabled_facets.contains(&title.facet)) {
+            continue;
+        }
+        let file = files_by_id
+            .get(row.media_file_id.as_str())
+            .map(std::borrow::Cow::as_ref);
         let (Some(download), Some(title), Some(file)) = (download, title, file) else {
             dropped.push(row.subtitle_download_id.clone());
             continue;
@@ -3894,12 +4019,19 @@ async fn run_subtitle_upgrade_pass(
             || download.source_kind != ExternalSubtitleSourceKind::Downloaded
             || download.media_file_id != file.id
             || file.title_id != title.id
-            || disabled_facets.contains(&title.facet)
         {
             dropped.push(row.subtitle_download_id.clone());
             continue;
         }
-        match upgrade_subtitle_download(app, title, file, download, row, search, &mut pass).await {
+        let watched = WatchedSubtitle {
+            title,
+            file,
+            episode: episodes.context(title, file),
+            download,
+            row,
+            blocklist: blocklists.get(&file.id).map_or(&[], Vec::as_slice),
+        };
+        match upgrade_subtitle_download(app, watched, search, &mut pass).await {
             Ok(SubtitleUpgradeStep::Drop | SubtitleUpgradeStep::Replaced) => {
                 dropped.push(row.subtitle_download_id.clone())
             }
@@ -3916,18 +4048,36 @@ async fn run_subtitle_upgrade_pass(
     Ok(true)
 }
 
-/// Search once more for a clearly better subtitle than `download` and, when
-/// one is found, put it in its place. The old file goes to the recycle bin
-/// only while it holds exactly what Scryer left there.
+/// One subtitle an upgrade pass works, with what the pass read for it before
+/// its first search.
+struct WatchedSubtitle<'a> {
+    title: &'a Title,
+    /// The video file, carrying its [`subtitle_episode_id`].
+    file: &'a TitleMediaFile,
+    episode: SubtitleEpisodeContext,
+    download: &'a SubtitleDownload,
+    row: &'a crate::subtitles::upgrade::SubtitleUpgradeRow,
+    /// The file's blocklist.
+    blocklist: &'a [SubtitleBlocklistEntry],
+}
+
+/// Search once more for a clearly better subtitle than the one watched and,
+/// when one is found, put it in its place. The old file goes to the recycle
+/// bin only while it holds exactly what Scryer left there.
 async fn upgrade_subtitle_download(
     app: &AppUseCase,
-    title: &Title,
-    mf: &TitleMediaFile,
-    download: &SubtitleDownload,
-    row: &crate::subtitles::upgrade::SubtitleUpgradeRow,
+    watched: WatchedSubtitle<'_>,
     search: &mut AutomaticSubtitleSearch,
     pass: &mut SubtitleUpgradePass,
 ) -> AppResult<SubtitleUpgradeStep> {
+    let WatchedSubtitle {
+        title,
+        file: mf,
+        episode: episode_context,
+        download,
+        row,
+        blocklist,
+    } = watched;
     use crate::subtitles::upgrade::{self, SubtitleSwap, SubtitleSwapRequest};
     let guard_key = format!("subtitle-file:{}", mf.id);
     let _guard = tokio::select! {
@@ -3978,11 +4128,7 @@ async fn upgrade_subtitle_download(
     let Some((root, config)) = usable else {
         return Ok(SubtitleUpgradeStep::Later);
     };
-    // The file rows of an upgrade pass carry no episode either.
-    let linked = with_subtitle_episode(app, mf, None).await?;
-    let mf = linked.as_ref();
     let file_path = stored_path_to_path_buf(&mf.file_path);
-    let episode_context = media_file_episode_context(app, title, mf).await;
     let query = build_subtitle_query(
         title,
         mf,
@@ -4001,17 +4147,15 @@ async fn upgrade_subtitle_download(
         Some(&mut search.circuit),
     )
     .await?;
-    let blocklist = app
-        .services
-        .workflow
-        .subtitle_downloads
-        .list_blocklist_for_media_file(&mf.id)
-        .await?;
     let candidates = found
         .matches
         .iter()
         .filter(|candidate| {
-            Some(candidate.provider_file_id.as_str()) != download.provider_file_id.as_deref()
+            // File ids are each provider's own.
+            let current = download.provider.as_deref() == Some(candidate.provider.as_str())
+                && download.provider_file_id.as_deref()
+                    == Some(candidate.provider_file_id.as_str());
+            !current
                 && !blocklist.iter().any(|entry| {
                     entry.provider == candidate.provider
                         && entry.provider_file_id == candidate.provider_file_id

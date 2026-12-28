@@ -2080,7 +2080,7 @@ impl CatalogQueries {
             } else {
                 i32::MAX
             }),
-            skipped_reason: preview.skipped_reason,
+            skipped_reason: preview.skipped_reason.map(Into::into),
             preview: preview.preview.map(SubtitleTextPreviewPayload::from_app),
         })
     }

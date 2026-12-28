@@ -49,6 +49,13 @@ const EMBEDDED_BUDGET: scryer_transcode_link::join::TextTrackBudget =
         elements: 1 << 30,
     };
 
+/// What reading a `.sub` file may take, headers and passed over packets
+/// included: as much as an embedded track may take from its video.
+const SUB_LIMITS: DepacketiseLimits = DepacketiseLimits {
+    input: EMBEDDED_BUDGET.bytes,
+    output: MAX_STAGED_IMAGE_BYTES,
+};
+
 /// Staged file names inside the scratch directory. The generator is told
 /// the codec, so one stream name serves both.
 const STREAM: &str = "track.stream";
@@ -140,6 +147,10 @@ fn too_large() -> AppError {
         crate::SubtitleReason::GenerateInputTooLarge,
         format!("the image subtitle is larger than {MAX_STAGED_IMAGE_BYTES} bytes"),
     )
+}
+
+fn read_limit(message: &str) -> AppError {
+    AppError::validation_refused(crate::SubtitleReason::GenerateReadLimit, message)
 }
 
 fn empty() -> AppError {
@@ -251,10 +262,7 @@ fn stage_embedded(
         ),
         ImageTrackError::Undecodable => unreadable("a stored picture does not decode"),
         ImageTrackError::ReadLimit { .. } | ImageTrackError::ElementLimit { .. } => {
-            AppError::validation_refused(
-                crate::SubtitleReason::GenerateReadLimit,
-                "reading the track needs more of the video than generation reads",
-            )
+            read_limit("reading the track needs more of the video than generation reads")
         }
         ImageTrackError::OutputLimit { .. } => too_large(),
         ImageTrackError::Write(kind) => write_failed(kind.into()),
@@ -362,10 +370,11 @@ fn stage_idx_sub(
         BufReader::with_capacity(256 << 10, open_read(sub)?),
         stream,
         times,
-        MAX_STAGED_IMAGE_BYTES,
+        SUB_LIMITS,
         &mut writer,
     )
     .map_err(|error| match error {
+        DepacketiseError::InputLimit => read_limit("the .sub file is larger than generation reads"),
         DepacketiseError::OutputLimit => too_large(),
         DepacketiseError::Read(error) => unreadable(error),
         DepacketiseError::Write(error) => write_failed(error),
@@ -499,21 +508,42 @@ fn parse_idx_time(text: &str) -> Option<i64> {
 /// Why a `.sub` file could not be depacketised.
 #[derive(Debug)]
 pub enum DepacketiseError {
+    /// The file goes on past the bytes that may be read.
+    InputLimit,
+    /// The records would pass the bytes that may be written.
     OutputLimit,
     Read(io::Error),
     Write(io::Error),
 }
 
-/// A reader that knows its position.
+/// The bytes depacketising one `.sub` file may read and write.
+#[derive(Debug, Clone, Copy)]
+pub struct DepacketiseLimits {
+    /// Every byte read counts, whatever becomes of it.
+    pub input: u64,
+    pub output: u64,
+}
+
+/// A reader that knows its position and never goes past `limit`.
 struct Positioned<R> {
     inner: R,
     pos: u64,
+    limit: u64,
 }
 
 impl<R: Read> Positioned<R> {
+    /// Refuses a read of `n` more bytes that would go past the limit.
+    fn admit(&self, n: u64) -> Result<(), DepacketiseError> {
+        if self.pos.saturating_add(n) > self.limit {
+            return Err(DepacketiseError::InputLimit);
+        }
+        Ok(())
+    }
+
     /// Fills `buf`; `Ok(false)` when the file ends first. A file cut off
     /// part way through a pack ends there: what came before it is kept.
     fn fill(&mut self, buf: &mut [u8]) -> Result<bool, DepacketiseError> {
+        self.admit(buf.len() as u64)?;
         let mut got = 0;
         while got < buf.len() {
             match self.inner.read(&mut buf[got..]) {
@@ -529,6 +559,7 @@ impl<R: Read> Positioned<R> {
 
     /// Passes over `n` bytes; `Ok(false)` when the file ends first.
     fn skip(&mut self, n: u64) -> Result<bool, DepacketiseError> {
+        self.admit(n)?;
         let skipped = io::copy(&mut self.inner.by_ref().take(n), &mut io::sink())
             .map_err(DepacketiseError::Read)?;
         self.pos += skipped;
@@ -546,19 +577,21 @@ struct Assembling {
 /// Turns the MPEG program stream of a `.sub` file into VobSub records for
 /// subpicture stream `stream` (0 to 31). `times` maps the file position of
 /// a subtitle's first pack to its start time; a subtitle without an entry
-/// takes its PTS. Returns the packets written. A packet cut short by the
+/// takes its PTS. Reads and writes no more than `limits`. Returns the packets
+/// written. A packet cut short by the
 /// next one, or by the end of the file, is dropped; a file that ends part
 /// way through a pack keeps the packets before it.
 pub fn depacketise_sub<R: Read, W: Write>(
     reader: R,
     stream: u8,
     times: Option<&HashMap<u64, u64>>,
-    max_output: u64,
+    limits: DepacketiseLimits,
     out: &mut W,
 ) -> Result<u64, DepacketiseError> {
     let mut r = Positioned {
         inner: reader,
         pos: 0,
+        limit: limits.input,
     };
     // A DVD carries subpicture streams 0 to 31; no other index names one.
     if stream > 0x1F {
@@ -659,7 +692,7 @@ pub fn depacketise_sub<R: Read, W: Write>(
                     && let Some(packet) = current.take()
                 {
                     let record = 12 + packet.bytes.len() as u64;
-                    if written + record > max_output {
+                    if written + record > limits.output {
                         return Err(DepacketiseError::OutputLimit);
                     }
                     out.write_all(&packet.ms.to_be_bytes())
@@ -736,6 +769,11 @@ fn read_pts(b: &[u8]) -> u64 {
 mod tests {
     use super::*;
 
+    const UNBOUNDED: DepacketiseLimits = DepacketiseLimits {
+        input: u64::MAX,
+        output: u64::MAX,
+    };
+
     fn pts_bytes(pts: u64, marker: u8) -> [u8; 5] {
         [
             (marker << 4) | (((pts >> 29) as u8) & 0x0E) | 1,
@@ -801,13 +839,13 @@ mod tests {
         sub.extend(pack(0x20, Some(450_000), &second));
 
         let mut out = Vec::new();
-        let n = depacketise_sub(&sub[..], 0, None, u64::MAX, &mut out).unwrap();
+        let n = depacketise_sub(&sub[..], 0, None, UNBOUNDED, &mut out).unwrap();
         assert_eq!(n, 2);
         assert_eq!(records(&out), vec![(1_000, first), (5_000, second)]);
 
         let mut other = Vec::new();
         assert_eq!(
-            depacketise_sub(&sub[..], 1, None, u64::MAX, &mut other).unwrap(),
+            depacketise_sub(&sub[..], 1, None, UNBOUNDED, &mut other).unwrap(),
             1
         );
     }
@@ -831,7 +869,7 @@ timestamp: 00:02:00:000, filepos: 000000800\n";
             &sub[..],
             0,
             Some(&parsed.streams[0].times),
-            u64::MAX,
+            UNBOUNDED,
             &mut out,
         )
         .unwrap();
@@ -847,16 +885,67 @@ timestamp: 00:02:00:000, filepos: 000000800\n";
         sub.extend(pack(0x20, Some(90_000), &spu(30, 1)));
         let mut out = Vec::new();
         assert_eq!(
-            depacketise_sub(&sub[..], 0, None, u64::MAX, &mut out).unwrap(),
+            depacketise_sub(&sub[..], 0, None, UNBOUNDED, &mut out).unwrap(),
             1
         );
         assert_eq!(records(&out)[0].0, 1_000);
 
         let mut small = Vec::new();
         assert!(matches!(
-            depacketise_sub(&sub[..], 0, None, 41, &mut small),
+            depacketise_sub(
+                &sub[..],
+                0,
+                None,
+                DepacketiseLimits {
+                    output: 41,
+                    ..UNBOUNDED
+                },
+                &mut small
+            ),
             Err(DepacketiseError::OutputLimit)
         ));
+    }
+
+    /// A file of nothing but packets of other streams writes no record, so
+    /// only the bytes read can stop it.
+    #[test]
+    fn discarded_packets_count_against_the_bytes_that_may_be_read() {
+        let sub = pack(0x21, Some(90_000), &spu(30, 1)).repeat(64);
+        let limit = 10 * 2048;
+        let mut left = &sub[..];
+        let mut out = Vec::new();
+        assert!(matches!(
+            depacketise_sub(
+                &mut left,
+                0,
+                None,
+                DepacketiseLimits {
+                    input: limit,
+                    ..UNBOUNDED
+                },
+                &mut out
+            ),
+            Err(DepacketiseError::InputLimit)
+        ));
+        assert!(out.is_empty());
+        assert!((sub.len() - left.len()) as u64 <= limit);
+
+        // Bytes that are no packet at all count the same way.
+        let mut garbage = io::repeat(0x47).take(limit * 4);
+        assert!(matches!(
+            depacketise_sub(
+                &mut garbage,
+                0,
+                None,
+                DepacketiseLimits {
+                    input: limit,
+                    ..UNBOUNDED
+                },
+                &mut out
+            ),
+            Err(DepacketiseError::InputLimit)
+        ));
+        assert!(garbage.limit() >= limit * 3);
     }
 
     #[test]
@@ -868,13 +957,13 @@ timestamp: 00:02:00:000, filepos: 000000800\n";
         sub.extend(pack(0x20, Some(180_000), &second));
         let mut whole = Vec::new();
         assert_eq!(
-            depacketise_sub(&sub[..], 0, None, u64::MAX, &mut whole).unwrap(),
+            depacketise_sub(&sub[..], 0, None, UNBOUNDED, &mut whole).unwrap(),
             2
         );
         let mut last = 0;
         for cut in 0..=sub.len() {
             let mut out = Vec::new();
-            let n = depacketise_sub(&sub[..cut], 0, None, u64::MAX, &mut out)
+            let n = depacketise_sub(&sub[..cut], 0, None, UNBOUNDED, &mut out)
                 .unwrap_or_else(|error| panic!("cut at {cut}: {error:?}"));
             // Never fewer than a shorter file gave, and always a prefix of
             // what the whole file gives.
@@ -895,7 +984,7 @@ timestamp: 00:02:00:000, filepos: 000000800\n";
         for stream in [32u8, 64, 255] {
             let mut out = Vec::new();
             assert_eq!(
-                depacketise_sub(&sub[..], stream, None, u64::MAX, &mut out).unwrap(),
+                depacketise_sub(&sub[..], stream, None, UNBOUNDED, &mut out).unwrap(),
                 0
             );
             assert!(out.is_empty());
@@ -908,7 +997,7 @@ timestamp: 00:02:00:000, filepos: 000000800\n";
         sub.extend(pack(0x20, Some(90_000), &spu(30, 1)));
         let mut out = Vec::new();
         assert_eq!(
-            depacketise_sub(&sub[..], 0, None, u64::MAX, &mut out).unwrap(),
+            depacketise_sub(&sub[..], 0, None, UNBOUNDED, &mut out).unwrap(),
             1
         );
     }

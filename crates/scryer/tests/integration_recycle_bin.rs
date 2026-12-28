@@ -351,6 +351,7 @@ async fn seed_recycled_file_in_bin(
             episode_ids: None,
             media_row: None,
             link_target: None,
+            swap: None,
         },
         scryer_domain::VerificationDepth::Quick,
     )
@@ -1915,6 +1916,7 @@ async fn restoring_conflict_scans_title_and_tracks_restored_file_as_additional()
             episode_ids: None,
             media_row: None,
             link_target: None,
+            swap: None,
         },
         scryer_domain::VerificationDepth::Quick,
     )
@@ -2074,6 +2076,7 @@ async fn restoring_recreates_row_with_snapshotted_score_and_emits_one_restore_ev
                 ..Default::default()
             }),
             link_target: None,
+            swap: None,
         },
         scryer_domain::VerificationDepth::Quick,
     )
@@ -2215,6 +2218,7 @@ async fn failed_restore_job_keeps_recycle_entry_available() {
             episode_ids: None,
             media_row: None,
             link_target: None,
+            swap: None,
         },
         scryer_domain::VerificationDepth::Quick,
     )
@@ -2295,6 +2299,7 @@ async fn restoring_out_of_root_manifest_is_refused_and_entry_remains() {
             episode_ids: None,
             media_row: None,
             link_target: None,
+            swap: None,
         },
         scryer_domain::VerificationDepth::Quick,
     )
@@ -2365,6 +2370,7 @@ async fn restoring_root_equal_manifest_is_refused_and_entry_remains() {
             episode_ids: None,
             media_row: None,
             link_target: None,
+            swap: None,
         },
         scryer_domain::VerificationDepth::Quick,
     )
@@ -2467,6 +2473,7 @@ async fn disabled_recycle_bin_paths_are_inert_and_direct_delete_new_files() {
             episode_ids: None,
             media_row: None,
             link_target: None,
+            swap: None,
         },
         scryer_domain::VerificationDepth::Quick,
     )
@@ -2961,6 +2968,7 @@ fn removal_manifest(source: &Path) -> RecycleManifest {
         episode_ids: None,
         media_row: None,
         link_target: None,
+        swap: None,
     }
 }
 
@@ -3305,6 +3313,7 @@ async fn laid_out_recycle_entry_of_row(
             episode_ids: Some(episode_ids.clone()),
             media_row,
             link_target: None,
+            swap: None,
         },
         scryer_domain::VerificationDepth::Quick,
     )

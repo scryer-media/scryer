@@ -15,7 +15,7 @@ use chrono::{DateTime, Duration, Utc};
 use super::scoring::SubtitleScoreKind;
 use crate::disk::{Access, Disk, Parents, Replace};
 use crate::location::model::VerificationDepth;
-use crate::recycle_bin::{RecycleBinConfig, RecycleManifest};
+use crate::recycle_bin::{RecycleBinConfig, RecycleManifest, RecycleSwapIntent};
 use crate::{AppError, AppResult};
 
 /// How long a subtitle waits between two searches for a better one.
@@ -132,6 +132,11 @@ pub(crate) struct SubtitleSwapRequest<'a> {
 /// committed. When the rename fails the old file is restored from its entry.
 /// Nothing is ever deleted: with the bin off or unsafe nothing moves.
 ///
+/// The entry records the swap before the old file moves. A process that stops
+/// in between leaves that record behind, and the next start finishes the swap
+/// or puts the old file back; until then the entry stays pending, which no
+/// retention sweep touches.
+///
 /// Probes: when the new name differs from the old one, one look at the new
 /// name before anything else, so a taken name never moves the old file out
 /// and back; then two version reads and one read of the old file, one
@@ -195,6 +200,10 @@ async fn swap_checked_subtitle_file(request: SubtitleSwapRequest<'_>) -> AppResu
     );
     manifest.original_file_id = None;
     manifest.reason = request.reason.to_string();
+    manifest.swap = Some(RecycleSwapIntent::new(
+        request.new_path,
+        subtitle_content_hash(request.new_content),
+    ));
     let recycled =
         crate::recycle_bin::recycle_file_pending(config, request.old_path, manifest, request.depth)
             .await?;
@@ -229,10 +238,8 @@ async fn swap_checked_subtitle_file(request: SubtitleSwapRequest<'_>) -> AppResu
                     error = %restore,
                     path = %request.old_path.display(),
                     recycled = %recycled.recycled_path.display(),
-                    "the old subtitle could not be put back; it is kept in the recycle bin"
+                    "the old subtitle could not be put back yet; its recycle entry is kept and tried again"
                 );
-                let _ =
-                    crate::recycle_bin::commit_recycle_entry_without_replacement(&recycled).await;
             }
         }
         return Err(AppError::Repository(format!(
@@ -446,6 +453,154 @@ mod tests {
             upgrade_expiry(now, 7).to_rfc3339(),
             "2026-12-24T10:00:01+00:00"
         );
+    }
+
+    /// Runs a swap that stops for good right after the old subtitle moved to
+    /// the bin, as a killed process does, and returns its recycle entry.
+    async fn swap_killed_before_placement(
+        fixture: &Fixture,
+        config: &RecycleBinConfig,
+        new_path: &Path,
+    ) -> PathBuf {
+        let hash = subtitle_content_hash(OLD);
+        set_before_placement_hook_for_tests(|| panic!("synthetic kill"));
+        let swap = std::panic::AssertUnwindSafe(swap_subtitle_file(
+            fixture.request(config, new_path, &hash),
+        ));
+        assert!(futures_util::FutureExt::catch_unwind(swap).await.is_err());
+        assert!(!fixture.old.exists());
+        std::fs::read_dir(&config.base_path)
+            .expect("bin")
+            .flatten()
+            .map(|entry| entry.path())
+            .find(|path| path.is_dir())
+            .expect("one recycle entry")
+    }
+
+    fn manifest_of(entry: &Path) -> RecycleManifest {
+        let bytes = std::fs::read(entry.join("manifest.json")).expect("manifest");
+        scryer_codec::json::from_slice(&bytes).expect("manifest reads")
+    }
+
+    fn change_manifest(entry: &Path, change: impl FnOnce(&mut RecycleManifest)) {
+        let mut manifest = manifest_of(entry);
+        change(&mut manifest);
+        let text = scryer_codec::json::to_string_pretty(&manifest).expect("manifest writes");
+        std::fs::write(entry.join("manifest.json"), text).expect("manifest");
+    }
+
+    fn started_by_an_earlier_run(manifest: &mut RecycleManifest) {
+        manifest
+            .swap
+            .as_mut()
+            .expect("the swap was recorded")
+            .run_id = "earlier-run".to_string();
+    }
+
+    fn older_than_the_grace_period(manifest: &mut RecycleManifest) {
+        manifest.recycled_at = (Utc::now() - Duration::days(30)).to_rfc3339();
+    }
+
+    #[tokio::test]
+    async fn a_swap_killed_before_the_new_subtitle_arrives_is_undone_at_the_next_start() {
+        let fixture = fixture();
+        let config = bin(&fixture.root, true);
+        let entry = swap_killed_before_placement(&fixture, &config, &fixture.old).await;
+
+        // A swap of this run may still be under way.
+        let settled = crate::recycle_bin::settle_interrupted_swaps(&config).await;
+        assert_eq!(settled.expect("settle"), 0);
+        assert!(!fixture.old.exists());
+
+        change_manifest(&entry, started_by_an_earlier_run);
+        let settled = crate::recycle_bin::settle_interrupted_swaps(&config).await;
+        assert_eq!(settled.expect("settle"), 1);
+        assert_eq!(std::fs::read(&fixture.old).expect("old restored"), OLD);
+        assert!(!entry.exists());
+        fixture.assert_neighbours_kept();
+    }
+
+    #[tokio::test]
+    async fn housekeeping_puts_the_only_copy_back_instead_of_letting_it_expire() {
+        let fixture = fixture();
+        let config = bin(&fixture.root, true);
+        let entry = swap_killed_before_placement(&fixture, &config, &fixture.old).await;
+        change_manifest(&entry, older_than_the_grace_period);
+
+        let settled = crate::recycle_bin::reconcile_stale_pending_entries(&config).await;
+        assert_eq!(settled.expect("reconcile"), 1);
+        assert_eq!(std::fs::read(&fixture.old).expect("old restored"), OLD);
+        let purged = crate::recycle_bin::purge_expired(&config).await;
+        assert_eq!(purged.expect("purge"), 0);
+        fixture.assert_neighbours_kept();
+    }
+
+    #[tokio::test]
+    async fn a_swap_killed_after_the_new_subtitle_arrived_is_finished() {
+        let fixture = fixture();
+        let config = bin(&fixture.root, true);
+        let new_path = fixture.old.with_file_name("Synthetic.Show.S01E01.eng.ass");
+        let entry = swap_killed_before_placement(&fixture, &config, &new_path).await;
+        std::fs::write(&new_path, NEW).expect("the new subtitle arrived");
+        change_manifest(&entry, started_by_an_earlier_run);
+
+        let settled = crate::recycle_bin::settle_interrupted_swaps(&config).await;
+        assert_eq!(settled.expect("settle"), 1);
+        assert!(!fixture.old.exists());
+        assert_eq!(std::fs::read(&new_path).expect("new kept"), NEW);
+        assert_eq!(fixture.recycled_payloads(), vec![OLD.to_vec()]);
+        let manifest = manifest_of(&entry);
+        assert_eq!(
+            manifest.status.as_deref(),
+            Some(crate::recycle_bin::RECYCLE_STATUS_COMMITTED)
+        );
+        assert_eq!(manifest.swap, None);
+        fixture.assert_neighbours_kept();
+    }
+
+    #[tokio::test]
+    async fn another_file_under_the_old_name_is_kept_and_the_old_subtitle_gets_full_retention() {
+        let fixture = fixture();
+        let config = bin(&fixture.root, true);
+        let entry = swap_killed_before_placement(&fixture, &config, &fixture.old).await;
+        std::fs::write(&fixture.old, b"operator's own subtitle").expect("operator file");
+        change_manifest(&entry, older_than_the_grace_period);
+
+        let settled = crate::recycle_bin::reconcile_stale_pending_entries(&config).await;
+        assert_eq!(settled.expect("reconcile"), 1);
+        assert_eq!(
+            std::fs::read(&fixture.old).expect("operator file kept"),
+            b"operator's own subtitle"
+        );
+        let purged = crate::recycle_bin::purge_expired(&config).await;
+        assert_eq!(purged.expect("purge"), 0);
+        assert_eq!(fixture.recycled_payloads(), vec![OLD.to_vec()]);
+        fixture.assert_neighbours_kept();
+    }
+
+    #[tokio::test]
+    async fn a_swap_whose_folder_is_away_stays_pending_until_the_folder_is_back() {
+        let fixture = fixture();
+        let config = bin(&fixture.root, true);
+        let entry = swap_killed_before_placement(&fixture, &config, &fixture.old).await;
+        change_manifest(&entry, older_than_the_grace_period);
+        let folder = fixture.old.parent().expect("folder");
+        let away = fixture.root.join("away");
+        std::fs::rename(folder, &away).expect("folder goes away");
+
+        let settled = crate::recycle_bin::reconcile_stale_pending_entries(&config).await;
+        assert_eq!(settled.expect("reconcile"), 0);
+        assert!(!folder.exists());
+        let purged = crate::recycle_bin::purge_expired(&config).await;
+        assert_eq!(purged.expect("purge"), 0);
+        assert_eq!(fixture.recycled_payloads(), vec![OLD.to_vec()]);
+        assert!(manifest_of(&entry).swap.is_some());
+
+        std::fs::rename(&away, folder).expect("folder is back");
+        let settled = crate::recycle_bin::reconcile_stale_pending_entries(&config).await;
+        assert_eq!(settled.expect("reconcile"), 1);
+        assert_eq!(std::fs::read(&fixture.old).expect("old restored"), OLD);
+        fixture.assert_neighbours_kept();
     }
 
     #[tokio::test]

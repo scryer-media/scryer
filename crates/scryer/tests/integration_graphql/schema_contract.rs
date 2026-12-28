@@ -2453,9 +2453,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // and two enums: 1594->1600.
     // Stills ahead of a disc's read add four objects and two enums, and the
     // kind of the disc in a drive one: 1600->1607.
+    // Why a re-sync left the timing alone adds SubtitleSyncSkipReasonValue:
+    // 1607->1608.
     assert_eq!(
         public_types.len(),
-        1607,
+        1608,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2962,7 +2964,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalEarlyPreviewsState, OpticalEarlyPreviewCause and
     // OpticalDiscKind: 428->431.
     assert!(public_type_names.contains(&"OpticalDiscKind"));
-    assert_eq!(kind_count("ENUM"), 431);
+    // SubtitleSyncSkipReasonValue: 431->432.
+    assert!(public_type_names.contains(&"SubtitleSyncSkipReasonValue"));
+    assert_eq!(kind_count("ENUM"), 432);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

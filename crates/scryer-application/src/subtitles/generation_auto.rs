@@ -84,14 +84,13 @@ impl AppUseCase {
     }
 
     /// Makes the subtitles OCR serves for one missing row, one language at a
-    /// time under the generation permit, then works out the file's title
+    /// time under the generation permit, then works out the file's row
     /// again. A failure leaves the row `failed` with its reason.
     pub(crate) async fn work_subtitle_ocr_row(
         &self,
         row: &SubtitleMissingRow,
     ) -> AppResult<OcrRowOutcome> {
         let mut outcome = OcrRowOutcome::default();
-        let title_ids = [row.title_id.clone()];
         let file = self
             .services
             .library
@@ -105,9 +104,9 @@ impl AppUseCase {
             .get_by_id(&row.title_id)
             .await?;
         let (Some(file), Some(title)) = (file, title) else {
-            // The file or title went: working the title out again drops the
-            // row.
-            self.recompute_subtitle_missing(&title_ids).await?;
+            // The file or title went: working the row out again drops it.
+            self.recompute_subtitle_missing_for_file(&row.title_id, &row.media_file_id)
+                .await?;
             return Ok(outcome);
         };
         let generators = self.image_generators();
@@ -161,7 +160,8 @@ impl AppUseCase {
             )
             .await?;
         }
-        self.recompute_subtitle_missing(&title_ids).await?;
+        self.recompute_subtitle_missing_for_file(&row.title_id, &row.media_file_id)
+            .await?;
         if outcome.failure.is_none() {
             // Every language OCR served was made, so the row is gone or no
             // longer OCR's. One that still waits made something that does not
@@ -437,7 +437,8 @@ impl AppUseCase {
 }
 
 /// The immediate lane: one pass at start, then one each time a row OCR is
-/// to serve now is written. Nothing else wakes it.
+/// to serve now is written, or the installed generators change while there is
+/// one. Nothing else wakes it.
 pub async fn start_subtitle_ocr_worker(app: AppUseCase, token: CancellationToken) {
     let wake = app.runtime.plugins.subtitle_ocr_wake.clone();
     loop {

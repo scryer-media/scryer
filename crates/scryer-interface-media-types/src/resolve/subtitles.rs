@@ -86,6 +86,26 @@ impl SubtitleResyncInput {
     }
 }
 
+impl From<scryer_application::subtitles::sync::SyncSkipReason> for SubtitleSyncSkipReasonValue {
+    fn from(reason: scryer_application::subtitles::sync::SyncSkipReason) -> Self {
+        use scryer_application::subtitles::sync::SyncSkipReason;
+        match reason {
+            SyncSkipReason::Disabled => Self::Disabled,
+            SyncSkipReason::ForcedSubtitle => Self::ForcedSubtitle,
+            SyncSkipReason::ScoreAboveThreshold => Self::ScoreAboveThreshold,
+            SyncSkipReason::SubtitleSyncPluginNotInstalled => Self::SubtitleSyncPluginNotInstalled,
+            SyncSkipReason::SubtitleSyncPluginRequired => Self::SubtitleSyncPluginRequired,
+            SyncSkipReason::UnsupportedSubtitleFormat => Self::UnsupportedSubtitleFormat,
+            SyncSkipReason::AudioDecodeFailed => Self::AudioDecodeFailed,
+            SyncSkipReason::NotEnoughReferenceSpans => Self::NotEnoughReferenceSpans,
+            SyncSkipReason::WeakAlignment => Self::WeakAlignment,
+            SyncSkipReason::LowAlignmentConsistency => Self::LowAlignmentConsistency,
+            SyncSkipReason::OffsetExceedsMaximum => Self::OffsetExceedsMaximum,
+            SyncSkipReason::OffsetTooSmall => Self::OffsetTooSmall,
+        }
+    }
+}
+
 impl SubtitleTextPreviewPayload {
     pub fn from_app(preview: scryer_application::subtitles::manual::SubtitleTextPreview) -> Self {
         Self {

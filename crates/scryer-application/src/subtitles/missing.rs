@@ -547,6 +547,33 @@ impl AppUseCase {
         title_ids: &[String],
         origin: &SubtitleOcrOrigin,
     ) -> AppResult<usize> {
+        self.recompute_subtitle_missing_scoped(title_ids, None, origin)
+            .await
+    }
+
+    /// As [`Self::recompute_subtitle_missing`] for one file of a title: the
+    /// title's other files are neither read nor written.
+    pub(crate) async fn recompute_subtitle_missing_for_file(
+        &self,
+        title_id: &str,
+        media_file_id: &str,
+    ) -> AppResult<usize> {
+        self.recompute_subtitle_missing_scoped(
+            &[title_id.to_string()],
+            Some(&[media_file_id.to_string()]),
+            &SubtitleOcrOrigin::default(),
+        )
+        .await
+    }
+
+    /// Works out the rows of these titles, or of `media_file_ids` alone when
+    /// given.
+    async fn recompute_subtitle_missing_scoped(
+        &self,
+        title_ids: &[String],
+        media_file_ids: Option<&[String]>,
+        origin: &SubtitleOcrOrigin,
+    ) -> AppResult<usize> {
         if title_ids.is_empty() {
             return Ok(0);
         }
@@ -570,7 +597,14 @@ impl AppUseCase {
         for page in title_ids.chunks(SUBTITLE_MISSING_TITLE_PAGE) {
             resolver.load_titles(repo.as_ref(), page).await?;
             written += self
-                .recompute_subtitle_missing_page(&resolver, &providers_keys, policy, &ocr, page)
+                .recompute_subtitle_missing_page(
+                    &resolver,
+                    &providers_keys,
+                    policy,
+                    &ocr,
+                    page,
+                    media_file_ids,
+                )
                 .await?;
         }
         Ok(written)
@@ -583,9 +617,11 @@ impl AppUseCase {
         policy: EmbeddedSubtitlePolicy,
         ocr: &OcrPass<'_>,
         title_ids: &[String],
+        media_file_ids: Option<&[String]>,
     ) -> AppResult<usize> {
         let repo = &self.services.workflow.subtitle_wanted;
         let titles = self.services.catalog.titles.get_by_ids(title_ids).await?;
+        let media_files = &self.services.library.media_files;
         let files = if titles.is_empty() {
             Vec::new()
         } else {
@@ -593,11 +629,18 @@ impl AppUseCase {
                 .iter()
                 .map(|title| title.id.clone())
                 .collect::<Vec<_>>();
-            self.services
-                .library
-                .media_files
-                .list_media_file_subtitle_facts_for_titles(&ids)
-                .await?
+            match media_file_ids {
+                None => {
+                    media_files
+                        .list_media_file_subtitle_facts_for_titles(&ids)
+                        .await?
+                }
+                Some(file_ids) => {
+                    media_files
+                        .list_media_file_subtitle_facts_for_files(&ids, file_ids)
+                        .await?
+                }
+            }
         };
         let mut file_ids = files.iter().map(|file| file.id.clone()).collect::<Vec<_>>();
         file_ids.sort();
@@ -614,25 +657,51 @@ impl AppUseCase {
             .subtitle_downloads
             .list_search_backoffs_for_media_files(&file_ids)
             .await?;
-        let episode_titles = files
-            .iter()
-            .filter(|file| file.episode_id.is_some())
-            .map(|file| file.title_id.clone())
-            .collect::<BTreeSet<_>>()
-            .into_iter()
-            .collect::<Vec<_>>();
-        let unmonitored = if episode_titles.is_empty() {
-            HashSet::new()
-        } else {
-            self.services
-                .catalog
-                .shows
-                .list_unmonitored_episode_ids_for_titles(&episode_titles)
-                .await?
+        let shows = &self.services.catalog.shows;
+        let unmonitored = if media_file_ids.is_some() {
+            let episode_ids = files
+                .iter()
+                .filter_map(|file| file.episode_id.clone())
+                .collect::<BTreeSet<_>>()
                 .into_iter()
-                .collect::<HashSet<_>>()
+                .collect::<Vec<_>>();
+            if episode_ids.is_empty() {
+                HashSet::new()
+            } else {
+                shows
+                    .get_episodes_by_ids(&episode_ids)
+                    .await?
+                    .into_iter()
+                    .filter(|episode| !episode.monitored)
+                    .map(|episode| episode.id)
+                    .collect::<HashSet<_>>()
+            }
+        } else {
+            let episode_titles = files
+                .iter()
+                .filter(|file| file.episode_id.is_some())
+                .map(|file| file.title_id.clone())
+                .collect::<BTreeSet<_>>()
+                .into_iter()
+                .collect::<Vec<_>>();
+            if episode_titles.is_empty() {
+                HashSet::new()
+            } else {
+                shows
+                    .list_unmonitored_episode_ids_for_titles(&episode_titles)
+                    .await?
+                    .into_iter()
+                    .collect::<HashSet<_>>()
+            }
         };
-        let mut current = repo.list_subtitle_missing_for_titles(title_ids).await?;
+        let mut current = match media_file_ids {
+            None => repo.list_subtitle_missing_for_titles(title_ids).await?,
+            Some(file_ids) => repo.list_subtitle_missing_for_files(file_ids).await?,
+        };
+        if media_file_ids.is_some() {
+            // A file that now belongs to another title keeps that title's row.
+            current.retain(|row| title_ids.contains(&row.title_id));
+        }
         // A title missing from the read above is either gone, and its rows go
         // with it, or still there with a facet that cannot be read. The rows of
         // the second kind stay as they are.
@@ -1082,6 +1151,7 @@ struct InMemoryWantedState {
     rebuilds: HashMap<String, SubtitleMissingRebuild>,
     upgrades: HashMap<String, crate::subtitles::upgrade::SubtitleUpgradeRow>,
     writes: usize,
+    title_reads: usize,
 }
 
 impl InMemorySubtitleWantedRepository {
@@ -1094,6 +1164,12 @@ impl InMemorySubtitleWantedRepository {
     /// How many write calls changed something, for tests of idle passes.
     pub fn writes(&self) -> usize {
         self.state().writes
+    }
+
+    /// How many reads took every row of a title, for tests of file-scoped
+    /// work.
+    pub fn title_reads(&self) -> usize {
+        self.state().title_reads
     }
 
     /// Every stored upgrade row, for tests.
@@ -1416,8 +1492,9 @@ impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
         title_ids: &[String],
     ) -> AppResult<Vec<SubtitleMissingRow>> {
         let ids = title_ids.iter().collect::<HashSet<_>>();
-        Ok(self
-            .state()
+        let mut state = self.state();
+        state.title_reads += 1;
+        Ok(state
             .missing
             .values()
             .filter(|row| ids.contains(&row.title_id))
@@ -1716,9 +1793,11 @@ impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
         Ok(())
     }
 
+    // Rows here carry no facet, so none is left out.
     async fn list_due_subtitle_upgrades(
         &self,
         now: DateTime<Utc>,
+        _skip_facets: &[scryer_domain::MediaFacet],
         limit: usize,
     ) -> AppResult<Vec<crate::subtitles::upgrade::SubtitleUpgradeRow>> {
         let mut rows = self

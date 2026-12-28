@@ -862,36 +862,50 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
     async fn list_due_subtitle_upgrades(
         &self,
         now: DateTime<Utc>,
+        skip_facets: &[scryer_domain::MediaFacet],
         limit: usize,
     ) -> AppResult<Vec<SubtitleUpgradeRow>> {
-        SqlRuntime::fetch_all(
-            self.datastore.read_exec(),
+        let mut args = vec![self.datastore.timestamp_text_arg(&due_text(now))?];
+        // A row whose title is gone stays in, so the pass can drop it.
+        let skip = if skip_facets.is_empty() {
+            String::new()
+        } else {
+            args.extend(
+                skip_facets
+                    .iter()
+                    .map(|facet| SqlArg::Text(facet.as_str().to_string())),
+            );
+            format!(
+                "AND NOT EXISTS (SELECT 1 FROM titles t
+                      WHERE t.id = subtitle_upgrades.title_id AND t.facet IN ({}))",
+                placeholders(skip_facets.len())
+            )
+        };
+        args.push(SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)));
+        let sql = format!(
             "SELECT subtitle_download_id, media_file_id, title_id, score, content_hash,
                     attempts, due_at, expires_at
                FROM subtitle_upgrades
-              WHERE due_at <= {}
+              WHERE due_at <= {{}} {skip}
               ORDER BY due_at, subtitle_download_id
-              LIMIT {}",
-            &[
-                self.datastore.timestamp_text_arg(&due_text(now))?,
-                SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)),
-            ],
-        )
-        .await?
-        .iter()
-        .map(|row| {
-            Ok(SubtitleUpgradeRow {
-                subtitle_download_id: row.text("subtitle_download_id")?,
-                media_file_id: row.text("media_file_id")?,
-                title_id: row.text("title_id")?,
-                score: i32::try_from(row.i64("score")?).unwrap_or(i32::MAX),
-                content_hash: row.text("content_hash")?,
-                attempts: i32::try_from(row.i64("attempts")?).unwrap_or(i32::MAX),
-                due_at: row.timestamp("due_at")?,
-                expires_at: row.timestamp("expires_at")?,
+              LIMIT {{}}"
+        );
+        SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
+            .await?
+            .iter()
+            .map(|row| {
+                Ok(SubtitleUpgradeRow {
+                    subtitle_download_id: row.text("subtitle_download_id")?,
+                    media_file_id: row.text("media_file_id")?,
+                    title_id: row.text("title_id")?,
+                    score: i32::try_from(row.i64("score")?).unwrap_or(i32::MAX),
+                    content_hash: row.text("content_hash")?,
+                    attempts: i32::try_from(row.i64("attempts")?).unwrap_or(i32::MAX),
+                    due_at: row.timestamp("due_at")?,
+                    expires_at: row.timestamp("expires_at")?,
+                })
             })
-        })
-        .collect()
+            .collect()
     }
 
     async fn reschedule_subtitle_upgrades(

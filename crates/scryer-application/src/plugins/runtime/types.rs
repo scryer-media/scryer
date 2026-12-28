@@ -503,6 +503,7 @@ impl AppUseCase {
             .subtitle_plugin_provider
             .available()
         {
+            let generators = provider.image_subtitle_generators();
             provider
                 .reload_runtime_plugins_with_builtin_settings(
                     &subtitle_plugins,
@@ -512,6 +513,11 @@ impl AppUseCase {
                 .map_err(|e| {
                     AppError::Repository(format!("failed to reload subtitle plugin provider: {e}"))
                 })?;
+            // Files may have waited for a generator to serve them.
+            let reloaded = provider.image_subtitle_generators();
+            if !reloaded.is_empty() && reloaded != generators {
+                self.runtime.plugins.subtitle_ocr_wake.notify_one();
+            }
         }
 
         if let Some(provider) = self
@@ -583,7 +589,9 @@ impl AppUseCase {
             else {
                 continue;
             };
-            if reserved.contains(&pt) { continue; }
+            if reserved.contains(&pt) {
+                continue;
+            }
             let Some(default_url) = provider.default_base_url_for_provider(&pt) else {
                 continue;
             };
