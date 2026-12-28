@@ -841,6 +841,7 @@ impl AppUseCase {
                             disc: &before,
                             folder,
                             files: &title.files,
+                            held: title.held.as_ref(),
                         })
                         .ok_or_else(|| DiscHold::new(refusal::OpticalReason::ReadIncomplete)),
                     Err(reason) => Err(DiscHold::new(reason)),
@@ -975,12 +976,13 @@ impl AppUseCase {
                 })?;
                 (remux, None)
             }
-            // Only what the title plays of its clips is here, each stretch in
-            // a file of its own.
+            // Only what the title plays of its clips was read, each stretch
+            // into a file of its own, here or in its worker's copy.
             TitleSource::Ranges {
                 disc,
                 folder,
                 files,
+                held: copy,
             } => {
                 let choice = disc_selection::film_title(disc, &evidence, Some(disc_title_id))?;
                 let mut remux =
@@ -1002,6 +1004,18 @@ impl AppUseCase {
                         DiscHold::new(refusal::OpticalReason::ReadIncomplete)
                             .fact(refusal::FILES_FACT, serde_json::json!([clip]))
                     })?;
+                // The play items name the stretches' files now, as the copy
+                // does: two stretches of one clip stay two files of it.
+                if let Some(copy) = copy {
+                    remux.read_from_worker(copy).map_err(|lost| {
+                        let clip = held
+                            .iter()
+                            .find(|stretch| stretch.file == lost)
+                            .map_or(lost.as_str(), |stretch| stretch.range.path.as_str());
+                        DiscHold::new(refusal::CopyLost::Gone)
+                            .fact(refusal::FILES_FACT, serde_json::json!([clip]))
+                    })?;
+                }
                 (remux, None)
             }
             // MakeMKV made the operator's title into this file; nothing of
@@ -1174,11 +1188,14 @@ enum TitleSource<'a> {
         copy: &'a scryer_domain::OpticalHeldCopy,
     },
     /// The stretches of clips the title plays, each a file in the folder of
-    /// the import's titles; `disc` and `folder` are what the navigation says.
+    /// the import's titles or in its worker's copy; `disc` and `folder` are
+    /// what the navigation says.
     Ranges {
         disc: &'a scryer_media_types::DiscMetadata,
         folder: &'a crate::media::disc_folder::StreamFolder,
         files: &'a [super::chosen_titles::KeptRange],
+        /// The worker's copy the files are in, when they are not here.
+        held: Option<&'a scryer_domain::OpticalHeldCopy>,
     },
     /// The title's own file; `disc` is what the navigation says of it.
     File {

@@ -205,7 +205,8 @@ pub enum OpticalCopyModeValue {
     SelectedTitles,
 }
 
-/// Where a read leaves the disc its titles are made from.
+/// Where a read leaves what the titles are made from: the whole disc, or the
+/// parts of it the chosen titles play.
 #[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
 #[graphql(name = "OpticalDiscPlace", rename_items = "SCREAMING_SNAKE_CASE")]
 pub enum OpticalDiscPlaceValue {
@@ -216,8 +217,8 @@ pub enum OpticalDiscPlaceValue {
     Worker,
 }
 
-/// Why a whole disc is sent to Scryer and does not stay on the worker that
-/// reads it. Each value is the `OPTICAL_*` code Scryer stores.
+/// Why what a read reads, the whole disc or the parts of it the chosen titles
+/// play, is sent to Scryer and does not stay on the worker that reads it. Each value is the `OPTICAL_*` code Scryer stores.
 #[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
 #[graphql(name = "OpticalUploadReason")]
 pub enum OpticalUploadReasonValue {
@@ -685,11 +686,12 @@ pub struct OpticalImportPayload {
     pub(crate) disc_eject_code: Option<OpticalEjectCodeValue>,
     /// What the last started read copies; the whole disc before one started.
     pub(crate) copy_mode: OpticalCopyModeValue,
-    /// Where the last started read leaves the disc; `SCRYER` before one
+    /// Where the last started read leaves what it reads; `SCRYER` before one
     /// started.
     pub(crate) disc_place: OpticalDiscPlaceValue,
-    /// Why the whole disc is sent to Scryer; null when it stays on its
-    /// worker, when only chosen titles are read, and before a read started.
+    /// Why what is read is sent to Scryer; null when it stays on its worker,
+    /// when MakeMKV writes the chosen titles as files of their own, and before
+    /// a read started.
     pub(crate) disc_upload_reason: Option<OpticalUploadReasonValue>,
     /// Where MakeMKV's scan of the disc for its titles stands, which a read
     /// of chosen titles needs first.

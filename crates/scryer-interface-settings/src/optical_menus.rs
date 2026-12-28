@@ -2,6 +2,7 @@
 //! Pictures and preview files are never carried inline: each names the
 //! authenticated route that serves it.
 use graphql_turbo::{Enum, InputObject, OneofObject, SimpleObject};
+#[cfg(feature = "resolvers")]
 use scryer_domain::OpticalEarlyStillId;
 use scryer_interface_media::types::Long;
 
@@ -56,6 +57,7 @@ pub fn optical_preview_file_path(import_id: &str, number: u32, index: u32) -> St
 }
 
 /// The route of one still that came ahead of the disc's read.
+#[cfg(feature = "resolvers")]
 pub fn optical_early_preview_path(import_id: &str, id: OpticalEarlyStillId) -> String {
     let (title, part, sample) = (id.title, id.part.unwrap_or(0), id.sample);
     format!("{OPTICAL_IMPORTS_PATH}/{import_id}/early-previews/{title}/{part}/{sample}")

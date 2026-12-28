@@ -6,13 +6,17 @@ use super::resumed_reads::{end, kept_read_leaving, row};
 use super::*;
 use crate::ImportRepository;
 use crate::optical::refusal::{CopyLost, PassReason};
-use crate::optical::{folder, held_copy};
+use crate::optical::{chosen_titles, folder, held_copy};
+use crate::transcoding::jobs::disc::DiscStage;
 use crate::transcoding::jobs::refusal::JobReason;
-use crate::transcoding::jobs::{OpticalRead, OpticalReadFile, TranscodeSource};
+use crate::transcoding::jobs::{
+    OpticalPlacement, OpticalRangeTitle, OpticalRangesRead, OpticalRead, OpticalReadFile,
+    TranscodeSource,
+};
 use scryer_domain::{
     DiscImportTitleState, OpticalDiscPlace, OpticalDiscType, OpticalHeldCopy, OpticalHeldFile,
     OpticalImport, OpticalPlace, OpticalReadPhase, OpticalReadReport, OpticalReaderKind,
-    OpticalUploadReason,
+    OpticalTitleReason, OpticalUploadReason,
 };
 
 pub(super) const ID: &str = "9f4b6d7c-1082-4edf-b61a-5d2c7a4e8fb6";
@@ -627,6 +631,609 @@ async fn a_disc_is_sent_only_when_its_worker_cannot_make_the_titles() {
         place(&able, BluRay, &remux, true, same).await,
         OpticalPlace::uploaded(OpticalUploadReason::AlreadyStarted)
     );
+}
+
+/// The stretches of clips chosen titles play stay where the whole disc would,
+/// and are sent for the same reasons. A title MakeMKV writes as its own file
+/// is always sent, and no reason is given.
+#[tokio::test]
+async fn chosen_stretches_stay_with_a_worker_that_can_make_the_titles() {
+    let f = fixture();
+    let able = f.worker("Able", software_worker()).await;
+    let old = f.worker("Old", software_worker()).await;
+    let maker = f.worker("Maker", software_worker()).await;
+    says_it_holds(&f, &able, true);
+    says_it_holds(&f, &old, false);
+    says_it_makes(
+        &f,
+        &maker,
+        true,
+        Some(scryer_media_types::ANALYSIS_REVISION),
+    );
+    let remux = f
+        .app
+        .create_transcode_profile(
+            &f.admin,
+            crate::transcode_profiles::tests::remux_draft("Remux"),
+        )
+        .await
+        .expect("created");
+    let encode = f.profile("Encode", TranscodeHardware::PreferGpu).await;
+    let encode = f
+        .app
+        .services
+        .config
+        .transcode_profiles
+        .get(&encode)
+        .await
+        .expect("read")
+        .expect("stored");
+    let stretches = |worker: &str| {
+        let clips = vec![scryer_transcode_command::ClipRange {
+            path: "BDMV/STREAM/00001.m2ts".into(),
+            clip_length: 12_288,
+            offset: 6_144,
+            length: 6_144,
+        }];
+        let titles = vec![OpticalRangeTitle {
+            disc_title_id: TITLES[0].into(),
+            files: vec![0],
+        }];
+        OpticalRead::of_ranges(
+            worker.into(),
+            "drive-1".into(),
+            "ab".repeat(32),
+            OpticalRangesRead { clips, titles },
+        )
+        .expect("a stretch of a clip")
+    };
+    let own_file = |worker: &str| {
+        let request = scryer_transcode_command::TitleRequest {
+            source: scryer_transcode_command::TitleSource::Playlist { number: 1 },
+            clips: vec![1],
+            max_bytes: 1 << 20,
+        };
+        OpticalRead::of_titles(
+            worker.into(),
+            "drive-1".into(),
+            "ab".repeat(32),
+            vec![(TITLES[0].into(), request)],
+        )
+    };
+    let place = async |read: OpticalRead, profile| {
+        let row = OpticalImport::navigating(
+            ID.into(),
+            f.admin.id.clone(),
+            read.worker_id.clone(),
+            "drive-1".into(),
+            Utc::now(),
+        );
+        f.app
+            .optical_disc_place(&row, OpticalDiscType::BluRay, profile, true, &read)
+            .await
+            .expect("decided")
+    };
+    for (worker, profile, expected) in [
+        (&able, &remux, OpticalPlace::WORKER),
+        (&maker, &encode, OpticalPlace::WORKER),
+        (
+            &able,
+            &encode,
+            OpticalPlace::uploaded(OpticalUploadReason::ProfileEncodes),
+        ),
+        (
+            &old,
+            &remux,
+            OpticalPlace::uploaded(OpticalUploadReason::WorkerTooOld),
+        ),
+    ] {
+        assert_eq!(place(stretches(worker), profile).await, expected);
+        assert_eq!(
+            place(own_file(worker), profile).await,
+            OpticalPlace::default()
+        );
+    }
+    f.link
+        .optical_held
+        .store(1, std::sync::atomic::Ordering::SeqCst);
+    assert_eq!(
+        place(stretches(&able), &remux).await,
+        OpticalPlace::uploaded(OpticalUploadReason::AlreadyStarted)
+    );
+}
+
+/// A worker that reads discs, and could copy and encode, but is given no jobs,
+/// or has no room to make a title beside the read, would keep the read where
+/// nobody can go on with it. The read is sent to Scryer.
+#[tokio::test]
+async fn stretches_are_sent_when_their_worker_would_never_make_the_titles() {
+    let f = fixture();
+    let remux = f
+        .app
+        .create_transcode_profile(
+            &f.admin,
+            crate::transcode_profiles::tests::remux_draft("Remux"),
+        )
+        .await
+        .expect("created");
+    let encode = f.profile("Encode", TranscodeHardware::PreferGpu).await;
+    let encode = f.stored_profile(&encode).await;
+    // One stretch of 6144 bytes: itself, its title and the title's one piece.
+    let need = 3 * 6_144;
+    let with_free = |free| WorkerCheckIn {
+        scratch_free_bytes: Some(free),
+        ..software_worker()
+    };
+    let mut lacks_ffmpeg = software_worker();
+    lacks_ffmpeg.ffmpeg.found = false;
+    let below_floor = WorkerCheckIn {
+        scratch_below_floor: true,
+        ..software_worker()
+    };
+    let cannot_copy = OpticalPlace::uploaded(OpticalUploadReason::WorkerCannotCopy);
+    let encodes = OpticalPlace::uploaded(OpticalUploadReason::ProfileEncodes);
+    let kept = OpticalPlace::WORKER;
+    for (name, check_in, copied, encoded) in [
+        ("Room", with_free(need), kept, kept),
+        ("Tight", with_free(need - 1), kept, encodes),
+        ("Below floor", below_floor, cannot_copy, encodes),
+        ("No ffmpeg", lacks_ffmpeg, cannot_copy, encodes),
+    ] {
+        let worker = f.worker(name, check_in).await;
+        says_it_makes(
+            &f,
+            &worker,
+            true,
+            Some(scryer_media_types::ANALYSIS_REVISION),
+        );
+        let clips = vec![scryer_transcode_command::ClipRange {
+            path: FIRST_CLIP.into(),
+            clip_length: 12_288,
+            offset: 6_144,
+            length: 6_144,
+        }];
+        let titles = vec![OpticalRangeTitle {
+            disc_title_id: TITLES[0].into(),
+            files: vec![0],
+        }];
+        let read = OpticalRead::of_ranges(
+            worker.clone(),
+            "drive-1".into(),
+            "ab".repeat(32),
+            OpticalRangesRead { clips, titles },
+        )
+        .expect("a stretch of a clip");
+        let row = OpticalImport::navigating(
+            ID.into(),
+            f.admin.id.clone(),
+            worker,
+            "drive-1".into(),
+            Utc::now(),
+        );
+        for (profile, expected) in [(&remux, copied), (&encode, encoded)] {
+            let place = f
+                .app
+                .optical_disc_place(&row, OpticalDiscType::BluRay, profile, true, &read)
+                .await
+                .expect("decided");
+            assert_eq!(place, expected, "{name} {}", profile.name);
+        }
+    }
+}
+
+/// Have `worker` copy the play items of the title of `job`, one a run, until
+/// Scryer has the title's file; the job as it waits for its encode then.
+pub(super) async fn copied_to_scryer(
+    f: &Fixture,
+    scratch: &std::path::Path,
+    worker: &str,
+    job: &str,
+) -> TranscodeJob {
+    let items = f.job(job).await.disc.expect("a disc's title").items.len();
+    for item in 0..items {
+        let running = f.job(job).await;
+        assert_eq!(running.state, TranscodeJobState::Running, "item {item}");
+        assert_eq!(running.worker_id.as_deref(), Some(worker));
+        let dir = scratch.join(job);
+        std::fs::create_dir_all(&dir).expect("the job's folder");
+        let piece = dir.join(format!("r{}-side.mkv", running.run));
+        std::fs::write(&piece, b"synthetic piece").expect("the piece");
+        let piece = TranscodePiece {
+            run: running.run,
+            segment: None,
+            path: piece.to_string_lossy().into_owned(),
+            size: 15,
+            crc: None,
+            item: None,
+            blake3: None,
+        };
+        assert!(
+            f.app
+                .record_transcode_piece(worker, job, piece)
+                .await
+                .expect("recorded")
+        );
+        f.app
+            .transcode_pass_ended(
+                worker,
+                job,
+                running.run,
+                pass_end(TranscodePassOutcome::Done, "PASS_DONE"),
+            )
+            .await
+            .expect("answered");
+        let added = wait_for("the item to be added", || async {
+            let job = f.job(job).await;
+            let disc = job.disc.as_ref().expect("a disc's title");
+            let added = disc.stage == DiscStage::Encode || disc.next_item() > item;
+            (added && job.state == TranscodeJobState::Queued).then_some(job)
+        })
+        .await;
+        if item + 1 == items {
+            assert_eq!(added.disc.as_ref().unwrap().stage, DiscStage::Encode);
+            return added;
+        }
+        f.pass().await;
+    }
+    panic!("a title of no play item");
+}
+
+/// The machine with the drive cannot encode: what it read goes to Scryer, and
+/// another worker copies the title from there and encodes it, with Scryer
+/// between them. The machine with the drive is not needed again.
+#[tokio::test]
+async fn stretches_read_on_one_machine_are_transcoded_on_another_through_scryer() {
+    let mut read = running_ranges_read().await;
+    read.encodes_titles().await;
+    read.f.app.services.config.transcode_assembler = Arc::new(DiscAssembler::default());
+    let reader = WorkerCheckIn {
+        pass_fields: vec![],
+        ..without_encoders()
+    };
+    let capabilities = listed_capabilities(&reader, &[]);
+    read.f.report_as(&read.worker, reader, capabilities).await;
+    read.accept_title(0).await;
+    read.accept_title(1).await;
+    let report = read.titles_report(&[(TITLES[0], None), (TITLES[1], None)]);
+    read.end(TranscodePassOutcome::Done, "PASS_DONE", None, report)
+        .await;
+
+    // It holds reads and makes titles, but not with this profile.
+    says_it_makes(
+        &read.f,
+        &read.worker,
+        true,
+        Some(scryer_media_types::ANALYSIS_REVISION),
+    );
+    let job = title_job(&read.f.app, &read, TITLES[0]).await;
+    let profile = job.plan.profile.profile(job.queued_at);
+    let optical = read.f.job("read-job").await.optical.expect("the read");
+    let import = OpticalImport {
+        worker_id: read.worker.clone(),
+        ..row(&read).await
+    };
+    let place = read
+        .f
+        .app
+        .optical_disc_place(&import, OpticalDiscType::BluRay, &profile, true, &optical)
+        .await
+        .expect("decided");
+    assert_eq!(
+        place,
+        OpticalPlace::uploaded(OpticalUploadReason::ProfileEncodes)
+    );
+
+    let disc = job.disc.as_ref().expect("a disc's title");
+    assert_eq!(disc.stage, DiscStage::Remux);
+    assert!(disc.worker_copy.is_none(), "tied to no worker");
+    read.f.pass().await;
+    assert!(read.f.link.started_on(&job.id).is_empty());
+
+    let encoder = read.f.worker("Encoder", software_worker()).await;
+    read.f.pass().await;
+    let start = read.f.started().pop().expect("the copy");
+    assert_eq!(start.job_id, job.id);
+    assert!(start.pass.remux.is_some());
+    assert!(
+        matches!(start.source, TranscodeSource::Extents(_)),
+        "read from Scryer: {:?}",
+        start.source
+    );
+    let copied = copied_to_scryer(&read.f, read.scratch.path(), &encoder, &job.id).await;
+    read.f.pass().await;
+    let start = read.f.started().pop().expect("the encode");
+    assert_eq!(start.job_id, job.id);
+    assert!(start.pass.video.is_some());
+    assert!(
+        matches!(&start.source, TranscodeSource::File { path, .. } if path.to_string_lossy() == copied.source_path),
+        "read from Scryer: {:?}",
+        start.source
+    );
+    let ran_on = read.f.link.started_on(&job.id);
+    assert_eq!(ran_on.len(), 2);
+    assert!(ran_on.iter().all(|(worker, _)| *worker == encoder));
+}
+
+/// What `worker` says it holds of a read of stretches: each by its place in
+/// the read, its clip, its length and its hash.
+pub(super) fn stretches_on(worker: &str, files: &[(u32, &str, u64, &str)]) -> OpticalHeldCopy {
+    OpticalHeldCopy {
+        worker_id: worker.into(),
+        read: "synthetic-read".into(),
+        files: files
+            .iter()
+            .map(|(index, path, size, hash)| OpticalHeldFile {
+                index: *index,
+                path: (*path).into(),
+                size: *size,
+                blake3: hash.repeat(32),
+            })
+            .collect(),
+    }
+}
+
+pub(super) const FIRST_CLIP: &str = "BDMV/STREAM/00001.m2ts";
+pub(super) const SECOND_CLIP: &str = "BDMV/STREAM/00002.m2ts";
+
+/// The names in the folder of the import's titles.
+pub(super) fn kept_names(read: &RunningRead) -> Vec<String> {
+    let titles = chosen_titles::titles_folder(read.scratch.path(), RUNNING_READ).unwrap();
+    let mut names: Vec<String> = std::fs::read_dir(titles)
+        .expect("the titles' folder")
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    names
+}
+
+pub(super) async fn title_job(app: &AppUseCase, read: &RunningRead, title: &str) -> TranscodeJob {
+    let id = app
+        .open_disc_import_title_job(&format!("import-{RUNNING_READ}"), title)
+        .await
+        .expect("read")
+        .expect("the title's job");
+    read.f.job(&id).await
+}
+
+async fn holds_of(read: &RunningRead) -> Vec<(String, DiscImportTitleState, Option<String>)> {
+    disc_title_holds(&read.imports, &format!("import-{RUNNING_READ}"))
+        .await
+        .into_iter()
+        .map(|(id, state, reason, _, _)| (id, state, reason))
+        .collect()
+}
+
+/// Two stretches of one clip, which the worker names by that one clip, stay
+/// two files: each play item reads its own, from where the item starts in it,
+/// whether the title is copied or encoded. Nothing of the disc comes here.
+#[tokio::test]
+async fn stretches_of_one_clip_stay_two_files_of_their_workers_copy() {
+    let (files, part) = crate::optical::titles::tests::disc_of_one_clip_in_three();
+    let stretch = |offset| scryer_transcode_command::ClipRange {
+        path: FIRST_CLIP.into(),
+        clip_length: part * 3,
+        offset,
+        length: part,
+    };
+    let plays = |id: &str, files: &[u32]| OpticalRangeTitle {
+        disc_title_id: id.into(),
+        files: files.to_vec(),
+    };
+    for encodes in [false, true] {
+        let ranges = OpticalRangesRead {
+            clips: vec![stretch(0), stretch(part * 2)],
+            titles: vec![plays(TITLES[0], &[1]), plays(TITLES[1], &[0, 1])],
+        };
+        let mut read =
+            running_ranges_read_of(&files, Vec::new(), ranges, OpticalDiscPlace::Worker).await;
+        let started = read.f.link.optical_started.lock().unwrap()[0].1.clone();
+        assert_eq!(started.place, OpticalDiscPlace::Worker);
+        if encodes {
+            read.encodes_titles().await;
+        } else {
+            read.has_its_film().await;
+            read.f.names_no_transcode_profile().await;
+        }
+        let mut report = read.titles_report(&[(TITLES[0], None), (TITLES[1], None)]);
+        report.held = Some(stretches_on(
+            &read.worker,
+            &[(0, FIRST_CLIP, part, "aa"), (1, FIRST_CLIP, part, "bb")],
+        ));
+        read.end(TranscodePassOutcome::Done, "PASS_DONE", None, report)
+            .await;
+        assert_eq!(row(&read).await.read_phase, OpticalReadPhase::Ready);
+        assert_eq!(kept_names(&read), ["arrived.json"]);
+
+        let (first, last) = ("aa".repeat(32), "bb".repeat(32));
+        for (title, expected) in [
+            (TITLES[0], vec![(1, &last)]),
+            (TITLES[1], vec![(0, &first), (1, &last)]),
+        ] {
+            let disc = title_job(&read.f.app, &read, title)
+                .await
+                .disc
+                .expect("a disc's title");
+            let stage = if encodes {
+                DiscStage::Title
+            } else {
+                DiscStage::Remux
+            };
+            assert_eq!(disc.stage, stage);
+            let copy = disc.worker_copy.as_ref().expect("its worker's copy");
+            assert_eq!(copy.worker_id, read.worker);
+            assert_eq!(copy.files.len(), expected.len());
+            let reads: Vec<_> = disc
+                .items
+                .iter()
+                .flat_map(|item| disc.kept_extents(item).expect("held").extents)
+                .map(|extent| {
+                    let file = &copy.files[extent.file];
+                    ((file.index, &file.blake3), extent.offset, extent.length)
+                })
+                .collect();
+            let expected: Vec<_> = expected.into_iter().map(|file| (file, 0, part)).collect();
+            assert_eq!(reads, expected, "{title}");
+        }
+
+        says_it_makes(
+            &read.f,
+            &read.worker,
+            true,
+            Some(scryer_media_types::ANALYSIS_REVISION),
+        );
+        read.f.pass().await;
+        let started = read.f.link.started.lock().unwrap().clone();
+        let [(worker, start)] = started.as_slice() else {
+            panic!("one title at a time on its one worker: {started:?}");
+        };
+        assert_eq!(worker, &read.worker);
+        let TranscodeSource::Kept(source) = &start.source else {
+            panic!("not of the worker's copy: {:?}", start.source);
+        };
+        assert_eq!(source.copy.read, "synthetic-read");
+        assert_eq!(source.title.is_some(), encodes);
+    }
+}
+
+/// A read whose worker holds only some of the stretches makes the titles of
+/// those; a title of another is held, with why when the worker said so.
+#[tokio::test]
+async fn a_title_whose_stretch_the_worker_lacks_leaves_the_others() {
+    for (reason, said, held_for) in [
+        (
+            Some(PassReason::DriveReadError),
+            Some(OpticalTitleReason::ReadError),
+            OpticalTitleReason::ReadError,
+        ),
+        (None, None, OpticalTitleReason::NotRead),
+    ] {
+        let mut read = running_ranges_read_leaving(OpticalDiscPlace::Worker).await;
+        read.has_its_film().await;
+        read.f.names_no_transcode_profile().await;
+        at_the_last_attempt(&mut read.f).await;
+        let length = read.clip.len() as u64;
+        let mut held = vec![(0, FIRST_CLIP, length, "aa")];
+        if reason.is_none() {
+            // Said done, but held shorter than it was asked for.
+            held.push((1, SECOND_CLIP, length - 1, "bb"));
+        }
+        let mut report = read.titles_report(&[(TITLES[0], None), (TITLES[1], said)]);
+        report.held = Some(stretches_on(&read.worker, &held));
+        end(&read, 1, reason, report, None).await;
+
+        assert_eq!(row(&read).await.read_phase, OpticalReadPhase::Ready);
+        assert_eq!(
+            holds_of(&read).await,
+            [
+                (TITLES[0].into(), DiscImportTitleState::Running, None),
+                (
+                    TITLES[1].into(),
+                    DiscImportTitleState::Held,
+                    Some(held_for.as_str().to_string())
+                ),
+            ]
+        );
+        let disc = title_job(&read.f.app, &read, TITLES[0]).await.disc;
+        let copy = disc.and_then(|disc| disc.worker_copy).expect("held");
+        assert_eq!(copy.files.len(), 1);
+        assert_eq!(copy.files[0].blake3, "aa".repeat(32));
+    }
+}
+
+/// Scryer stopped while it noted what a worker holds of the chosen titles,
+/// before the note, after it, or once the read was marked placed: the next
+/// start finishes that, gives the read to no worker, and queues each title
+/// once however often Scryer starts.
+#[tokio::test]
+async fn a_start_finishes_the_note_of_stretches_that_stay_on_their_worker() {
+    for (placement, noted) in [
+        (OpticalPlacement::Moving, false),
+        (OpticalPlacement::Moving, true),
+        (OpticalPlacement::Moved, true),
+    ] {
+        let mut read = running_ranges_read_leaving(OpticalDiscPlace::Worker).await;
+        read.has_its_film().await;
+        read.f.names_no_transcode_profile().await;
+        let length = read.clip.len() as u64;
+        let held = [
+            (0, FIRST_CLIP, length, "aa"),
+            (1, SECOND_CLIP, length, "bb"),
+        ];
+        let copy = stretches_on(&read.worker, &held);
+        if noted {
+            let titles = TITLES
+                .iter()
+                .zip(&copy.files)
+                .map(|(id, file)| {
+                    let range = chosen_titles::KeptRange {
+                        path: file.path.clone(),
+                        offset: 0,
+                        length,
+                        blake3: file.blake3.clone(),
+                    };
+                    let named = OpticalHeldFile {
+                        path: range.file_name(),
+                        ..file.clone()
+                    };
+                    chosen_titles::RangedTitle {
+                        disc_title_id: (*id).into(),
+                        files: vec![range],
+                        held: Some(OpticalHeldCopy {
+                            files: vec![named],
+                            ..copy.clone()
+                        }),
+                    }
+                })
+                .collect();
+            chosen_titles::keep_ranges_blocking(
+                read.scratch.path(),
+                RUNNING_READ,
+                Vec::new(),
+                titles,
+                Vec::new(),
+                false,
+            )
+            .expect("noted");
+        }
+        let mut job = read.f.job("read-job").await;
+        let optical = job.optical.as_mut().unwrap();
+        optical.placement = Some(placement);
+        match placement {
+            OpticalPlacement::Moving => {
+                optical.hold(Some(copy));
+                optical.title_ends = read
+                    .titles_report(&[(TITLES[0], None), (TITLES[1], None)])
+                    .titles;
+            }
+            OpticalPlacement::Moved => {}
+        }
+        read.f.jobs.update(&job, None).await.expect("stored");
+
+        let mut queued = Vec::new();
+        for _ in 0..2 {
+            let app = restarted(&read.f);
+            let given = app
+                .transcode_assignment_for_worker(&read.worker)
+                .await
+                .expect("loaded");
+            assert!(given.iter().all(|given| given.drive.is_none()));
+            within_deadline("the placement", app.transcode_queue().optical_tasks_ended()).await;
+            assert_eq!(row(&read).await.read_phase, OpticalReadPhase::Ready);
+            assert_eq!(kept_names(&read), ["arrived.json"]);
+            let mut ids = Vec::new();
+            for (title, hash) in TITLES.into_iter().zip(["aa", "bb"]) {
+                let job = title_job(&app, &read, title).await;
+                let copy = job.disc.and_then(|disc| disc.worker_copy).expect("held");
+                assert_eq!(copy.read, "synthetic-read");
+                assert_eq!(copy.files.len(), 1);
+                assert_eq!(copy.files[0].blake3, hash.repeat(32));
+                ids.push(job.id);
+            }
+            queued.push(ids);
+        }
+        assert_eq!(queued[0], queued[1], "{placement:?} {noted}");
+        assert_eq!(disc_read_runs(&read.f, &read.worker), [(1, 4)]);
+    }
 }
 
 /// A worker whose ffmpeg has no encoder.

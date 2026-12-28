@@ -186,6 +186,7 @@ fn arrived_stretches_move_beside_what_an_earlier_read_left() {
     let of = |id: &str| RangedTitle {
         disc_title_id: id.into(),
         files: vec![range.clone()],
+        held: None,
     };
     keep_ranges_blocking(
         scratch.path(),
@@ -219,6 +220,68 @@ fn arrived_stretches_move_beside_what_an_earlier_read_left() {
         std::fs::read(uploads.join("other-job.m2ts")).unwrap(),
         b"not of this read"
     );
+}
+
+/// Titles whose worker holds their stretches are noted alone: nothing moves,
+/// and what two reads left on two workers stays apart, though both read the
+/// same stretch.
+#[test]
+fn stretches_on_their_worker_are_noted_for_each_title_by_its_own_read() {
+    let scratch = tempfile::tempdir().unwrap();
+    let import = folder::create_import_folder_blocking(scratch.path(), ID).unwrap();
+    std::fs::create_dir_all(import.join(TITLES_FOLDER)).unwrap();
+    let neighbour = import.join(TITLES_FOLDER).join("operator.m2ts");
+    std::fs::write(&neighbour, b"neighbour").unwrap();
+    let range = KeptRange {
+        path: "BDMV/STREAM/00001.m2ts".into(),
+        offset: 6144,
+        length: 6144,
+        blake3: "ab".repeat(32),
+    };
+    let of = |id: &str, worker: &str, read: &str| RangedTitle {
+        disc_title_id: id.into(),
+        files: vec![range.clone()],
+        held: Some(OpticalHeldCopy {
+            worker_id: worker.into(),
+            read: read.into(),
+            files: vec![scryer_domain::OpticalHeldFile {
+                index: 0,
+                path: range.file_name(),
+                size: range.length,
+                blake3: range.blake3.clone(),
+            }],
+        }),
+    };
+    let first = of("00001", "worker-a", "read-a");
+    let second = of("00002", "worker-b", "read-b");
+    let keep = |title: &RangedTitle, missing| {
+        keep_ranges_blocking(
+            scratch.path(),
+            ID,
+            Vec::new(),
+            vec![title.clone()],
+            missing,
+            false,
+        )
+        .unwrap();
+    };
+    keep(
+        &first,
+        vec![("00002".into(), OpticalTitleReason::ReadError)],
+    );
+    keep(&second, Vec::new());
+
+    let read = titles_read_blocking(scratch.path(), ID).unwrap();
+    assert_eq!(read.of("00001"), Ok(TitleHere::Ranges(&first)));
+    assert_eq!(read.of("00002"), Ok(TitleHere::Ranges(&second)));
+    assert!(!read.is_empty());
+    let mut names: Vec<_> = std::fs::read_dir(import.join(TITLES_FOLDER))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    assert_eq!(names, [ARRIVED_FILE, "operator.m2ts"]);
+    assert_eq!(std::fs::read(&neighbour).unwrap(), b"neighbour");
 }
 
 #[test]

@@ -15530,6 +15530,12 @@ async fn running_titles_read() -> RunningRead {
 /// their own, read as the stretches they play.
 #[cfg(feature = "runtime-media-analysis")]
 async fn running_ranges_read() -> RunningRead {
+    running_ranges_read_leaving(scryer_domain::OpticalDiscPlace::Scryer).await
+}
+
+/// [`running_ranges_read`] of a read that leaves the stretches at `place`.
+#[cfg(feature = "runtime-media-analysis")]
+async fn running_ranges_read_leaving(place: scryer_domain::OpticalDiscPlace) -> RunningRead {
     use crate::transcoding::jobs::{OpticalRangeTitle, OpticalRangesRead};
     let files = crate::optical::titles::tests::disc_of_two_clips();
     let clip = files
@@ -15557,16 +15563,32 @@ async fn running_ranges_read() -> RunningRead {
             })
             .collect(),
     };
-    running_chosen_read(&files, clip, |worker| {
-        crate::transcoding::jobs::OpticalRead::of_ranges(
+    running_ranges_read_of(&files, clip, ranges, place).await
+}
+
+/// The read of the stretches `ranges` of the disc `files`, running, which
+/// leaves them at `place`.
+#[cfg(feature = "runtime-media-analysis")]
+async fn running_ranges_read_of(
+    files: &[(&str, Vec<u8>)],
+    clip: Vec<u8>,
+    ranges: crate::transcoding::jobs::OpticalRangesRead,
+    place: scryer_domain::OpticalDiscPlace,
+) -> RunningRead {
+    let read = running_chosen_read(files, clip, |worker| {
+        let mut read = crate::transcoding::jobs::OpticalRead::of_ranges(
             worker,
             "drive-1".into(),
             "ab".repeat(32),
             ranges,
         )
-        .expect("stretches of the disc's clips")
+        .expect("stretches of the disc's clips");
+        read.place = place;
+        read
     })
-    .await
+    .await;
+    read.imports.optical_rows.lock().await[0].disc_place.place = place;
+    read
 }
 
 /// `read_of` the titles 00001 and 00002 of the disc `files`, running, each

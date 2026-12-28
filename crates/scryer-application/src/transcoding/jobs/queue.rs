@@ -6639,12 +6639,7 @@ impl AppUseCase {
         Ok(Some(
             views
                 .iter()
-                .filter(|view| {
-                    view.connected
-                        && view.takes_jobs_unpaused()
-                        && view.worker.revoked_at.is_none()
-                        && view.dispatch_refusal_reason().is_none()
-                })
+                .filter(|view| view.connected && view.given_jobs_unpaused())
                 .any(|view| {
                     let depths = queue.encoder_depths(&view.worker.id);
                     view.worker.check_in.as_ref().is_some_and(|check_in| {

@@ -197,6 +197,15 @@ impl TranscodeWorkerView {
     pub(crate) fn takes_jobs_unpaused(&self) -> bool {
         takes_jobs_unpaused(self.status, &self.standing, &self.worker)
     }
+
+    /// Whether the dispatcher gives the worker jobs, or would once it is
+    /// resumed on its machine: it takes them, was not revoked and is not set
+    /// aside.
+    pub(crate) fn given_jobs_unpaused(&self) -> bool {
+        self.takes_jobs_unpaused()
+            && self.worker.revoked_at.is_none()
+            && self.dispatch_refusal_reason().is_none()
+    }
 }
 
 /// The workers and the newest release they are judged against.
