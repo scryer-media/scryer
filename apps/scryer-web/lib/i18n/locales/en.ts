@@ -18252,10 +18252,6 @@ const en: LocaleDictionary = {
   "optical.suggestions.otherTitle":
     "TheDiscDB knows this disc, but not as this series, so nothing is suggested.",
   "optical.suggestions.filled": "Filled in by Scryer",
-  "optical.suggestions.sourceTheDiscDb": "from TheDiscDB",
-  "optical.suggestions.sourceMenuText": "from the disc menu",
-  "optical.suggestions.sourceMenuPageLink": "from a page of the disc menu",
-  "optical.suggestions.sourceBoth": "from TheDiscDB and the disc menu",
   "networkShares.title": "Network shares",
   "networkShares.help":
     "Scryer connects to a share on a NAS or another computer itself.",

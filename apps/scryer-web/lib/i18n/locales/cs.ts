@@ -18378,10 +18378,6 @@ const cs: LocaleDictionary = {
   "optical.suggestions.otherTitle":
     "TheDiscDB tento disk zná, ale ne jako tento seriál, proto nic nenavrhuje.",
   "optical.suggestions.filled": "Vyplnil Scryer",
-  "optical.suggestions.sourceTheDiscDb": "z TheDiscDB",
-  "optical.suggestions.sourceMenuText": "z menu disku",
-  "optical.suggestions.sourceMenuPageLink": "ze stránky menu disku",
-  "optical.suggestions.sourceBoth": "z TheDiscDB a menu disku",
   "networkShares.title": "Síťové sdílené složky",
   "networkShares.help":
     "Scryer se ke sdílené složce na NAS nebo jiném počítači připojuje sám.",

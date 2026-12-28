@@ -16722,10 +16722,6 @@ const zh_HK: LocaleDictionary = {
   "optical.suggestions.otherTitle":
     "TheDiscDB 收錄了此光碟，但不是此劇集的光碟，因此沒有建議。",
   "optical.suggestions.filled": "由 Scryer 填寫",
-  "optical.suggestions.sourceTheDiscDb": "來自 TheDiscDB",
-  "optical.suggestions.sourceMenuText": "來自光碟選單",
-  "optical.suggestions.sourceMenuPageLink": "來自光碟選單的頁面",
-  "optical.suggestions.sourceBoth": "來自 TheDiscDB 和光碟選單",
   "networkShares.title": "網絡共用",
   "networkShares.help": "Scryer 會自行連接到 NAS 或其他電腦上的共用資料夾。",
   "networkShares.empty": "尚未有網絡共用。",

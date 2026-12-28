@@ -18641,10 +18641,6 @@ const sv: LocaleDictionary = {
   "optical.suggestions.otherTitle":
     "TheDiscDB känner till skivan, men inte som den här serien, så inget föreslås.",
   "optical.suggestions.filled": "Ifyllt av Scryer",
-  "optical.suggestions.sourceTheDiscDb": "från TheDiscDB",
-  "optical.suggestions.sourceMenuText": "från skivans meny",
-  "optical.suggestions.sourceMenuPageLink": "från en sida i skivans meny",
-  "optical.suggestions.sourceBoth": "från TheDiscDB och skivans meny",
   "networkShares.title": "Nätverksresurser",
   "networkShares.help":
     "Scryer ansluter själv till en delad resurs på en NAS eller en annan dator.",

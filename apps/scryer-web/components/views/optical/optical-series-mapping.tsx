@@ -4,7 +4,6 @@ import {
   Eye,
   Plus,
   Scissors,
-  Sparkles,
   TriangleAlert,
   X,
 } from "lucide-react";
@@ -66,7 +65,6 @@ import {
   type TitleListing,
   menuTitleTags,
 } from "@/lib/utils/optical-menu-assign";
-import type { SuggestionOrigin } from "@/lib/utils/optical-episode-suggestions";
 import type {
   OpticalEarlyPreviews,
   OpticalPreviewAvailability,
@@ -129,18 +127,9 @@ export type OpticalMappingEpisode = EpisodeTargetEpisode & {
   season: number;
 };
 
-/** The episode suggested for each title and what suggests it, by title id. */
+/** The episode suggested for each title, by title id. */
 export type OpticalSuggestionsView = {
   byTitle: ReadonlyMap<string, string>;
-  origins: ReadonlyMap<string, SuggestionOrigin>;
-};
-
-/** What a suggestion comes from, as its row says it. */
-const ORIGIN_KEYS: Record<SuggestionOrigin, string> = {
-  THE_DISC_DB: "optical.suggestions.sourceTheDiscDb",
-  MENU_TEXT: "optical.suggestions.sourceMenuText",
-  MENU_PAGE_LINK: "optical.suggestions.sourceMenuPageLink",
-  BOTH: "optical.suggestions.sourceBoth",
 };
 
 const NO_TITLES: ReadonlySet<string> = new Set();
@@ -216,8 +205,6 @@ function OpticalMappingTable({
   withheld,
   picker,
   assignments,
-  filled,
-  origins,
   highlighted,
   previews,
   previewsUnavailable,
@@ -236,10 +223,6 @@ function OpticalMappingTable({
   withheld: readonly OpticalTitleNotOffered[];
   picker: EpisodePicker;
   assignments: OpticalEpisodeAssignments;
-  /** The titles whose episode Scryer filled in. */
-  filled: ReadonlySet<string>;
-  /** What each title's suggestion comes from, by title id. */
-  origins?: ReadonlyMap<string, SuggestionOrigin>;
   /** The title the clicked menu button leads to. */
   highlighted: string | null;
   previews: OpticalPreviews;
@@ -371,9 +354,6 @@ function OpticalMappingTable({
               const button = buttons?.get(title.id);
               const thumbnail =
                 button && hasMenuButtonThumbnail(button) ? button : null;
-              const origin = filled.has(title.id)
-                ? origins?.get(title.id)
-                : undefined;
               const isSplit = pieces.has(title.id);
               const splittable =
                 splitting !== null && !locked && titleCanBeSplit(title);
@@ -521,20 +501,6 @@ function OpticalMappingTable({
                             })}
                             onChange={(value) => onChoose(title.id, value)}
                           />
-                          {filled.has(title.id) ? (
-                            <span
-                              id={selectorId(rowId, "filled")}
-                              role="img"
-                              className="shrink-0 text-[var(--scry-accent)]"
-                              title={filledText(origin, t)}
-                              aria-label={filledText(origin, t)}
-                            >
-                              <Sparkles
-                                className="h-3.5 w-3.5"
-                                aria-hidden="true"
-                              />
-                            </span>
-                          ) : null}
                         </div>
                       )}
                       {title.possiblePlayAll && !locked ? (
@@ -747,15 +713,6 @@ function OpticalMappingTable({
       </div>
     </div>
   );
-}
-
-/** That Scryer filled a title's episode in, and from what. */
-function filledText(
-  origin: SuggestionOrigin | undefined,
-  t: ReturnType<typeof useTranslate>,
-): string {
-  const text = t("optical.suggestions.filled");
-  return origin ? `${text} · ${t(ORIGIN_KEYS[origin])}` : text;
 }
 
 /** What the last click in the menu came to, when it opened no picker. */
@@ -1057,8 +1014,6 @@ export function OpticalSeriesMapping({
         withheld={withheld}
         picker={picker}
         assignments={assignments}
-        filled={filled}
-        origins={suggestions?.origins}
         highlighted={highlighted}
         previews={previews}
         previewsUnavailable={previewsUnavailable}

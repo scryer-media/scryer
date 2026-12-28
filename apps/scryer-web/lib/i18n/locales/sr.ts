@@ -18588,10 +18588,6 @@ const sr: LocaleDictionary = {
   "optical.suggestions.otherTitle":
     "TheDiscDB познаје овај диск, али не као ову серију, па ништа не предлаже.",
   "optical.suggestions.filled": "Попунио Scryer",
-  "optical.suggestions.sourceTheDiscDb": "из TheDiscDB",
-  "optical.suggestions.sourceMenuText": "из менија диска",
-  "optical.suggestions.sourceMenuPageLink": "са странице менија диска",
-  "optical.suggestions.sourceBoth": "из TheDiscDB и менија диска",
   "networkShares.title": "Мрежна дељења",
   "networkShares.help":
     "Scryer се сам повезује са дељењем на NAS-у или другом рачунару.",

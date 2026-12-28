@@ -18309,10 +18309,6 @@ const tr: LocaleDictionary = {
   "optical.suggestions.otherTitle":
     "TheDiscDB bu diski tanıyor ancak bu dizi olarak değil, bu yüzden öneri yok.",
   "optical.suggestions.filled": "Scryer doldurdu",
-  "optical.suggestions.sourceTheDiscDb": "TheDiscDB'den",
-  "optical.suggestions.sourceMenuText": "disk menüsünden",
-  "optical.suggestions.sourceMenuPageLink": "disk menüsünün bir sayfasından",
-  "optical.suggestions.sourceBoth": "TheDiscDB ve disk menüsünden",
   "networkShares.title": "Ağ paylaşımları",
   "networkShares.help":
     "Scryer, bir NAS veya başka bir bilgisayardaki paylaşıma kendisi bağlanır.",

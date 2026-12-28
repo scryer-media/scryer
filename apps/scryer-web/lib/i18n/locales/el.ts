@@ -19042,10 +19042,6 @@ const el: LocaleDictionary = {
   "optical.suggestions.otherTitle":
     "Το TheDiscDB γνωρίζει τον δίσκο, αλλά όχι ως αυτή τη σειρά, οπότε δεν προτείνεται τίποτα.",
   "optical.suggestions.filled": "Συμπληρώθηκε από το Scryer",
-  "optical.suggestions.sourceTheDiscDb": "από το TheDiscDB",
-  "optical.suggestions.sourceMenuText": "από το μενού του δίσκου",
-  "optical.suggestions.sourceMenuPageLink": "από σελίδα του μενού του δίσκου",
-  "optical.suggestions.sourceBoth": "από το TheDiscDB και το μενού του δίσκου",
   "networkShares.title": "Κοινόχρηστοι φάκελοι δικτύου",
   "networkShares.help":
     "Το Scryer συνδέεται το ίδιο σε έναν κοινόχρηστο φάκελο σε NAS ή άλλον υπολογιστή.",

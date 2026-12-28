@@ -18620,10 +18620,6 @@ const nb: LocaleDictionary = {
   "optical.suggestions.otherTitle":
     "TheDiscDB kjenner platen, men ikke som denne serien, så ingenting foreslås.",
   "optical.suggestions.filled": "Fylt ut av Scryer",
-  "optical.suggestions.sourceTheDiscDb": "fra TheDiscDB",
-  "optical.suggestions.sourceMenuText": "fra platens meny",
-  "optical.suggestions.sourceMenuPageLink": "fra en side i platens meny",
-  "optical.suggestions.sourceBoth": "fra TheDiscDB og platens meny",
   "networkShares.title": "Nettverksressurser",
   "networkShares.help":
     "Scryer kobler selv til en delt ressurs på en NAS eller en annen datamaskin.",

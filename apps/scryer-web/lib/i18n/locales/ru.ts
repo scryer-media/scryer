@@ -18779,10 +18779,6 @@ const ru: LocaleDictionary = {
   "optical.suggestions.otherTitle":
     "TheDiscDB знает этот диск, но не как этот сериал, поэтому ничего не предлагается.",
   "optical.suggestions.filled": "Заполнено Scryer",
-  "optical.suggestions.sourceTheDiscDb": "из TheDiscDB",
-  "optical.suggestions.sourceMenuText": "из меню диска",
-  "optical.suggestions.sourceMenuPageLink": "со страницы меню диска",
-  "optical.suggestions.sourceBoth": "из TheDiscDB и меню диска",
   "networkShares.title": "Сетевые папки",
   "networkShares.help":
     "Scryer сам подключается к сетевой папке на NAS или другом компьютере.",

@@ -16703,10 +16703,6 @@ const zh_CN: LocaleDictionary = {
   "optical.suggestions.otherTitle":
     "TheDiscDB 收录了此光盘，但不是此剧集的光盘，因此没有建议。",
   "optical.suggestions.filled": "由 Scryer 填写",
-  "optical.suggestions.sourceTheDiscDb": "来自 TheDiscDB",
-  "optical.suggestions.sourceMenuText": "来自光盘菜单",
-  "optical.suggestions.sourceMenuPageLink": "来自光盘菜单的页面",
-  "optical.suggestions.sourceBoth": "来自 TheDiscDB 和光盘菜单",
   "networkShares.title": "网络共享",
   "networkShares.help": "Scryer 会自行连接到 NAS 或其他计算机上的共享。",
   "networkShares.empty": "尚无网络共享。",

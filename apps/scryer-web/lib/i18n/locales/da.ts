@@ -18578,10 +18578,6 @@ const da: LocaleDictionary = {
   "optical.suggestions.otherTitle":
     "TheDiscDB kender disken, men ikke som denne serie, så intet foreslås.",
   "optical.suggestions.filled": "Udfyldt af Scryer",
-  "optical.suggestions.sourceTheDiscDb": "fra TheDiscDB",
-  "optical.suggestions.sourceMenuText": "fra diskens menu",
-  "optical.suggestions.sourceMenuPageLink": "fra en side i diskens menu",
-  "optical.suggestions.sourceBoth": "fra TheDiscDB og diskens menu",
   "networkShares.title": "Netværksshares",
   "networkShares.help":
     "Scryer opretter selv forbindelse til et share på en NAS eller en anden computer.",

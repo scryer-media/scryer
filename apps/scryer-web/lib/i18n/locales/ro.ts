@@ -18956,11 +18956,6 @@ const ro: LocaleDictionary = {
   "optical.suggestions.otherTitle":
     "TheDiscDB cunoaște acest disc, dar nu ca acest serial, deci nu sugerează nimic.",
   "optical.suggestions.filled": "Completat de Scryer",
-  "optical.suggestions.sourceTheDiscDb": "din TheDiscDB",
-  "optical.suggestions.sourceMenuText": "din meniul discului",
-  "optical.suggestions.sourceMenuPageLink":
-    "dintr-o pagină a meniului discului",
-  "optical.suggestions.sourceBoth": "din TheDiscDB și din meniul discului",
   "networkShares.title": "Partajări de rețea",
   "networkShares.help":
     "Scryer se conectează singur la o partajare de pe un NAS sau de pe alt computer.",

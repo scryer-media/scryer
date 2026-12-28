@@ -18699,10 +18699,6 @@ const nl: LocaleDictionary = {
   "optical.suggestions.otherTitle":
     "TheDiscDB kent deze schijf, maar niet als deze serie, dus er wordt niets voorgesteld.",
   "optical.suggestions.filled": "Ingevuld door Scryer",
-  "optical.suggestions.sourceTheDiscDb": "uit TheDiscDB",
-  "optical.suggestions.sourceMenuText": "uit het schijfmenu",
-  "optical.suggestions.sourceMenuPageLink": "van een pagina van het schijfmenu",
-  "optical.suggestions.sourceBoth": "uit TheDiscDB en het schijfmenu",
   "networkShares.title": "Netwerkshares",
   "networkShares.help":
     "Scryer maakt zelf verbinding met een share op een NAS of een andere computer.",

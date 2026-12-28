@@ -18163,10 +18163,6 @@ const ko: LocaleDictionary = {
   "optical.suggestions.otherTitle":
     "TheDiscDB가 이 디스크를 알고 있지만 이 시리즈로는 아니므로 제안이 없습니다.",
   "optical.suggestions.filled": "Scryer가 채움",
-  "optical.suggestions.sourceTheDiscDb": "TheDiscDB 기준",
-  "optical.suggestions.sourceMenuText": "디스크 메뉴 기준",
-  "optical.suggestions.sourceMenuPageLink": "디스크 메뉴의 페이지 기준",
-  "optical.suggestions.sourceBoth": "TheDiscDB 및 디스크 메뉴 기준",
   "networkShares.title": "네트워크 공유",
   "networkShares.help": "Scryer가 NAS나 다른 컴퓨터의 공유에 직접 연결합니다.",
   "networkShares.empty": "아직 네트워크 공유가 없습니다.",

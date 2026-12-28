@@ -18651,10 +18651,6 @@ const hu: LocaleDictionary = {
   "optical.suggestions.otherTitle":
     "A TheDiscDB ismeri a lemezt, de nem ehhez a sorozathoz, ezért nincs javaslat.",
   "optical.suggestions.filled": "A Scryer töltötte ki",
-  "optical.suggestions.sourceTheDiscDb": "a TheDiscDB-ből",
-  "optical.suggestions.sourceMenuText": "a lemez menüjéből",
-  "optical.suggestions.sourceMenuPageLink": "a lemez menüjének egyik oldaláról",
-  "optical.suggestions.sourceBoth": "a TheDiscDB-ből és a lemez menüjéből",
   "networkShares.title": "Hálózati megosztások",
   "networkShares.help":
     "A Scryer maga csatlakozik egy NAS-on vagy másik számítógépen lévő megosztáshoz.",

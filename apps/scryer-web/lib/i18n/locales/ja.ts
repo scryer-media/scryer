@@ -18630,10 +18630,6 @@ const ja: LocaleDictionary = {
   "optical.suggestions.otherTitle":
     "TheDiscDB はこのディスクを知っていますが、このシリーズのものではないため、候補はありません。",
   "optical.suggestions.filled": "Scryer が入力",
-  "optical.suggestions.sourceTheDiscDb": "TheDiscDB から",
-  "optical.suggestions.sourceMenuText": "ディスクメニューから",
-  "optical.suggestions.sourceMenuPageLink": "ディスクメニューのページから",
-  "optical.suggestions.sourceBoth": "TheDiscDB とディスクメニューから",
   "networkShares.title": "ネットワーク共有",
   "networkShares.help":
     "Scryer は NAS やほかのコンピューターの共有に自分で接続します。",

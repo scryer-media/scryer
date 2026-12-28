@@ -304,7 +304,7 @@ test("assigned episodes stay with their titles when another menu comes", () => {
   assert.deepEqual(changes, []);
 });
 
-test("an episode Scryer filled in is marked, and a chosen one is not", () => {
+test("an episode Scryer filled in is marked on the menu, and a chosen one is not", () => {
   const html = renderMapping(
     [
       ["t1", ["e1"]],
@@ -317,17 +317,11 @@ test("an episode Scryer filled in is marked, and a chosen one is not", () => {
           ["t1", "e1"],
           ["t2", "e1"],
         ]),
-        origins: new Map([
-          ["t1", "THE_DISC_DB"],
-          ["t2", "THE_DISC_DB"],
-        ]),
       },
     },
   );
-  const mark = element(html, "map-titles-title-0-filled", "span");
-  assert.ok(mark.includes(en["optical.suggestions.sourceTheDiscDb"]));
-  assert.ok(!html.includes('id="map-titles-title-1-filled"'));
-  // The menu's tags tell the two apart as well.
+  // The menu's tags tell the two apart; the rows carry no mark.
+  assert.ok(!html.includes('id="map-titles-title-0-filled"'));
   const tag = (index: number) =>
     html
       .slice(html.indexOf(`id="map-menu-page-badge-${index}"`))

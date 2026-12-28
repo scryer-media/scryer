@@ -154,7 +154,6 @@ import {
   type OpticalMenuTextStatus,
   fillSuggestions,
   menuTextPending,
-  suggestionOrigins,
   suggestedEpisodes,
 } from "@/lib/utils/optical-episode-suggestions";
 import { opticalReadAttemptLines } from "@/lib/utils/optical-read-attempts";
@@ -1250,10 +1249,7 @@ function OpticalImportDialogContent({
       suggestionAnswer.suggestions,
       new Set(episodes.map((episode) => episode.id)),
     );
-    return {
-      byTitle,
-      origins: suggestionOrigins(suggestionAnswer.suggestions, byTitle),
-    };
+    return { byTitle };
   }, [suggestionAnswer, suggestionsFor, episodes]);
   // What Scryer fills in is saved as its own, never over the operator's.
   useEffect(() => {

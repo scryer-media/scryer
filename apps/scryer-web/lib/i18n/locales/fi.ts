@@ -18559,10 +18559,6 @@ const fi: LocaleDictionary = {
   "optical.suggestions.otherTitle":
     "TheDiscDB tuntee levyn, mutta ei tämän sarjan levynä, joten mitään ei ehdoteta.",
   "optical.suggestions.filled": "Scryerin täyttämä",
-  "optical.suggestions.sourceTheDiscDb": "TheDiscDB:stä",
-  "optical.suggestions.sourceMenuText": "levyn valikosta",
-  "optical.suggestions.sourceMenuPageLink": "levyn valikon sivulta",
-  "optical.suggestions.sourceBoth": "TheDiscDB:stä ja levyn valikosta",
   "networkShares.title": "Verkkojaot",
   "networkShares.help":
     "Scryer yhdistää itse NAS-laitteen tai toisen tietokoneen jakoon.",

@@ -18747,10 +18747,6 @@ const pl: LocaleDictionary = {
   "optical.suggestions.otherTitle":
     "TheDiscDB zna tę płytę, ale nie jako ten serial, więc nic nie proponuje.",
   "optical.suggestions.filled": "Uzupełnione przez Scryer",
-  "optical.suggestions.sourceTheDiscDb": "z TheDiscDB",
-  "optical.suggestions.sourceMenuText": "z menu płyty",
-  "optical.suggestions.sourceMenuPageLink": "ze strony menu płyty",
-  "optical.suggestions.sourceBoth": "z TheDiscDB i menu płyty",
   "networkShares.title": "Udziały sieciowe",
   "networkShares.help":
     "Scryer sam łączy się z udziałem na serwerze NAS lub innym komputerze.",

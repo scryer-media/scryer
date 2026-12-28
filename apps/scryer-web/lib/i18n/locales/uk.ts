@@ -18634,10 +18634,6 @@ const uk: LocaleDictionary = {
   "optical.suggestions.otherTitle":
     "TheDiscDB знає цей диск, але не як цей серіал, тож нічого не пропонує.",
   "optical.suggestions.filled": "Заповнено Scryer",
-  "optical.suggestions.sourceTheDiscDb": "з TheDiscDB",
-  "optical.suggestions.sourceMenuText": "з меню диска",
-  "optical.suggestions.sourceMenuPageLink": "зі сторінки меню диска",
-  "optical.suggestions.sourceBoth": "з TheDiscDB і меню диска",
   "networkShares.title": "Мережеві папки",
   "networkShares.help":
     "Scryer сам підключається до мережевої папки на NAS або іншому комп'ютері.",

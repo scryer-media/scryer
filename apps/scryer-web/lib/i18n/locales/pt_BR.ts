@@ -18807,10 +18807,6 @@ const pt_BR: LocaleDictionary = {
   "optical.suggestions.otherTitle":
     "O TheDiscDB conhece este disco, mas não como esta série, então nada é sugerido.",
   "optical.suggestions.filled": "Preenchido pelo Scryer",
-  "optical.suggestions.sourceTheDiscDb": "do TheDiscDB",
-  "optical.suggestions.sourceMenuText": "do menu do disco",
-  "optical.suggestions.sourceMenuPageLink": "de uma página do menu do disco",
-  "optical.suggestions.sourceBoth": "do TheDiscDB e do menu do disco",
   "networkShares.title": "Compartilhamentos de rede",
   "networkShares.help":
     "O Scryer se conecta por conta própria a um compartilhamento em um NAS ou outro computador.",
