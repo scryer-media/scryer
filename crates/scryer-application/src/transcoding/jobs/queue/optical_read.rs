@@ -1950,8 +1950,9 @@ impl AppUseCase {
 
     /// Move the accepted files of `job`'s run into its import's folder: the
     /// disc's into its `tree/`, or the chosen titles that arrived beside why
-    /// each other did not. Of a read that stays on its worker only what the
-    /// worker holds is noted. Nothing removes the folder or draws from it
+    /// each other did not. Of a read that stays on its worker, of the whole
+    /// disc or of the stretches the titles play, only what the worker holds is
+    /// noted. Nothing removes the folder or draws from it
     /// meanwhile. With `resuming`, a move cut short before goes on.
     async fn move_optical_files(
         &self,
@@ -1971,7 +1972,7 @@ impl AppUseCase {
         let work: Box<dyn FnOnce() -> Result<(), OpticalReason> + Send> = if read.reads_chosen() {
             let titles = titles_of_run(job, &read.title_ends)
                 .ok_or(optical_refusal::OpticalReason::ReadIncomplete)?;
-            info!(job_id = %job.id, arrived = titles.sum(), missing = titles.missing.len(), "a read of chosen titles ended");
+            info!(job_id = %job.id, arrived = titles.sum(), missing = titles.missing.len(), on_worker = read.stays_on_worker(), "a read of chosen titles ended");
             let import = import.clone();
             Box::new(move || {
                 let mut uploads = titles
@@ -2440,14 +2441,24 @@ fn reads_chosen(job: &TranscodeJob) -> bool {
     job.optical.as_ref().is_some_and(OpticalRead::reads_chosen)
 }
 
+/// Where the clip stretches of a run are.
+#[derive(Clone, Copy)]
+enum StretchesOfRun<'a> {
+    /// Sent to Scryer: the accepted pieces, by their place in the read.
+    Sent(&'a HashMap<u32, &'a TranscodePiece>),
+    /// On the worker that read them: what it said it holds.
+    Held(Option<&'a scryer_domain::OpticalHeldCopy>),
+}
+
 /// What a run of chosen titles delivered.
 #[derive(Debug, PartialEq, Eq)]
 struct TitlesOfRun {
     /// Each title's upload, with the title.
     arrived: Vec<(PathBuf, crate::optical::chosen_titles::ArrivedTitle)>,
-    /// The uploads of the clip stretches `ranged` play, each once.
+    /// The uploads of the clip stretches `ranged` play, each once; none when
+    /// the stretches stay on their worker.
     ranges: Vec<(PathBuf, crate::optical::chosen_titles::KeptRange)>,
-    /// The titles that arrived as such stretches.
+    /// The titles that were read as such stretches.
     ranged: Vec<crate::optical::chosen_titles::RangedTitle>,
     /// Each other title, with why it did not arrive.
     missing: Vec<(String, OpticalTitleReason)>,
@@ -2460,8 +2471,8 @@ impl TitlesOfRun {
 }
 
 /// The titles of the job's current run, by whether their file, or every
-/// stretch of a clip they play, was accepted and its worker calls it done in
-/// `ends`; `None` when none was.
+/// stretch of a clip they play, was accepted, or is held by the worker it
+/// stays on, and that worker calls it done in `ends`; `None` when none was.
 fn titles_of_run(job: &TranscodeJob, ends: &[OpticalTitleRead]) -> Option<TitlesOfRun> {
     let read = job.optical.as_ref()?;
     let pieces: HashMap<u32, &TranscodePiece> = job
@@ -2482,7 +2493,12 @@ fn titles_of_run(job: &TranscodeJob, ends: &[OpticalTitleRead]) -> Option<Titles
         missing: Vec::new(),
     };
     if let Some(ranges) = &read.ranges {
-        titles.take_ranges(ranges, &pieces, &said)?;
+        let stretches = if read.stays_on_worker() {
+            StretchesOfRun::Held(read.held.as_ref())
+        } else {
+            StretchesOfRun::Sent(&pieces)
+        };
+        titles.take_ranges(ranges, stretches, &said)?;
         return (titles.sum() > 0).then_some(titles);
     }
     for (index, file) in read.files.iter().enumerate() {
@@ -2513,27 +2529,42 @@ fn titles_of_run(job: &TranscodeJob, ends: &[OpticalTitleRead]) -> Option<Titles
 
 impl TitlesOfRun {
     /// The titles of a read of clip stretches: one arrived when its worker
-    /// calls it done and each stretch it plays was accepted at its length
-    /// with its hash. Two titles share a stretch both play. `None` when the
-    /// read's stretches do not merge.
+    /// calls it done and each stretch it plays was accepted, or is held by
+    /// that worker, at its length with its hash. Two titles share a stretch
+    /// both play. `None` when the read's stretches do not merge.
     fn take_ranges(
         &mut self,
         ranges: &super::super::OpticalRangesRead,
-        pieces: &HashMap<u32, &TranscodePiece>,
+        stretches: StretchesOfRun<'_>,
         said: &HashMap<&str, Option<OpticalTitleReason>>,
     ) -> Option<()> {
         use crate::optical::chosen_titles::{KeptRange, RangedTitle};
         let merged = ranges.merged()?;
+        let held: HashMap<u32, &scryer_domain::OpticalHeldFile> = match stretches {
+            StretchesOfRun::Sent(_) | StretchesOfRun::Held(None) => HashMap::new(),
+            StretchesOfRun::Held(Some(copy)) => {
+                copy.files.iter().map(|file| (file.index, file)).collect()
+            }
+        };
         let here = |index: &u32| {
             let range = merged.get(usize::try_from(*index).ok()?)?;
-            let piece = pieces
-                .get(index)
-                .filter(|piece| piece.size == range.length)?;
+            let blake3 = match stretches {
+                StretchesOfRun::Sent(pieces) => pieces
+                    .get(index)
+                    .filter(|piece| piece.size == range.length)?
+                    .blake3
+                    .clone()?,
+                StretchesOfRun::Held(_) => held
+                    .get(index)
+                    .filter(|file| file.size == range.length && file.path == range.path)?
+                    .blake3
+                    .clone(),
+            };
             Some(KeptRange {
                 path: range.path.clone(),
                 offset: range.offset,
                 length: range.length,
-                blake3: piece.blake3.clone()?,
+                blake3,
             })
         };
         let mut taken = HashSet::new();
@@ -2552,16 +2583,40 @@ impl TitlesOfRun {
                     .push((id.to_owned(), OpticalTitleReason::NotRead));
                 continue;
             };
-            for (index, file) in title.files.iter().zip(&files) {
-                if taken.insert(*index)
-                    && let Some(piece) = pieces.get(index)
-                {
-                    self.ranges.push((PathBuf::from(&piece.path), file.clone()));
+            let held = match stretches {
+                StretchesOfRun::Sent(pieces) => {
+                    for (index, file) in title.files.iter().zip(&files) {
+                        if taken.insert(*index)
+                            && let Some(piece) = pieces.get(index)
+                        {
+                            self.ranges.push((PathBuf::from(&piece.path), file.clone()));
+                        }
+                    }
+                    None
                 }
-            }
+                // Nothing of it moves. The worker names a file by its clip
+                // alone, which two stretches of one clip share: from here on
+                // each has the name of what it holds.
+                StretchesOfRun::Held(copy) => copy.map(|copy| scryer_domain::OpticalHeldCopy {
+                    worker_id: copy.worker_id.clone(),
+                    read: copy.read.clone(),
+                    files: title
+                        .files
+                        .iter()
+                        .zip(&files)
+                        .map(|(index, file)| scryer_domain::OpticalHeldFile {
+                            index: *index,
+                            path: file.file_name(),
+                            size: file.length,
+                            blake3: file.blake3.clone(),
+                        })
+                        .collect(),
+                }),
+            };
             self.ranged.push(RangedTitle {
                 disc_title_id: id.to_owned(),
                 files,
+                held,
             });
         }
         Some(())

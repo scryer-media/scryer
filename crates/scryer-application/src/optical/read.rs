@@ -115,14 +115,14 @@ struct PlannedRead {
     read: OpticalRead,
     /// Bytes Scryer's scratch needs, and the worker's.
     required: u64,
-    /// The same when the disc stays on the worker that reads it.
+    /// The same when what is read stays on the worker that reads it.
     required_on_worker: u64,
     /// The titles to confirm with the start; `None` leaves the selection.
     selection: Option<Vec<OpticalSelectedTitle>>,
 }
 
 impl PlannedRead {
-    /// Leave the disc on the worker that reads it.
+    /// Leave what is read on the worker that reads it.
     fn stay_on_worker(&mut self) {
         self.read.place = OpticalDiscPlace::Worker;
         self.required = self.required_on_worker;
@@ -395,19 +395,15 @@ impl AppUseCase {
         if mode == OpticalCopyMode::WholeDisc {
             self.ensure_optical_reader_ready(&row, &planned.read.readers)?;
         }
-        let place = match mode {
-            OpticalCopyMode::WholeDisc => {
-                self.optical_disc_place(
-                    &row,
-                    disc_type,
-                    &transcode_profile,
-                    !titles.is_empty(),
-                    &planned.read,
-                )
-                .await?
-            }
-            OpticalCopyMode::SelectedTitles => OpticalPlace::default(),
-        };
+        let place = self
+            .optical_disc_place(
+                &row,
+                disc_type,
+                &transcode_profile,
+                !titles.is_empty(),
+                &planned.read,
+            )
+            .await?;
         if place.place == OpticalDiscPlace::Worker {
             planned.stay_on_worker();
         }
@@ -988,9 +984,11 @@ impl AppUseCase {
         ))
     }
 
-    /// Where a read of the whole disc leaves the disc: on the worker that
-    /// reads it whenever that worker can make the titles from it, else with
-    /// Scryer, and then why.
+    /// Where a read leaves what it reads, the whole disc or the clip
+    /// stretches the chosen titles play: on the worker that reads it whenever
+    /// that worker can make the titles from it, else with Scryer, and then
+    /// why. A title MakeMKV writes as a file of its own is always sent, for no
+    /// reason: that file is the title, and nothing is made from it.
     pub(crate) async fn optical_disc_place(
         &self,
         row: &OpticalImport,
@@ -999,6 +997,9 @@ impl AppUseCase {
         titles_chosen: bool,
         read: &OpticalRead,
     ) -> AppResult<OpticalPlace> {
+        if read.reads_titles() {
+            return Ok(OpticalPlace::default());
+        }
         // A DVD's title is stretches of sectors only its own files place.
         if disc_type == OpticalDiscType::Dvd {
             return Ok(OpticalPlace::uploaded(OpticalUploadReason::DiscFormat));
@@ -1017,13 +1018,16 @@ impl AppUseCase {
         if !holds_reads {
             return Ok(OpticalPlace::uploaded(OpticalUploadReason::WorkerTooOld));
         }
-        let check_in = self
-            .transcode_worker_view(&row.worker_id)
-            .await?
+        let view = self.transcode_worker_view(&row.worker_id).await?;
+        // A worker that reads discs may still be given no title: what it held
+        // would wait for it, and no other worker can read that.
+        let check_in = view
             .worker
-            .check_in;
+            .check_in
+            .as_ref()
+            .filter(|check_in| view.given_jobs_unpaused() && !check_in.scratch_below_floor);
         let able = |able: &dyn Fn(&crate::transcoding::workers::WorkerCheckIn) -> bool| {
-            check_in.as_ref().is_some_and(able)
+            check_in.is_some_and(able)
         };
         if profile.is_remux() {
             if !able(&crate::transcoding::jobs::copies_disc_titles) {
@@ -1036,7 +1040,13 @@ impl AppUseCase {
             // Its titles are encoded where the disc is, by that worker.
             let needs = plan::EncoderNeeds::least_of(profile)?;
             let depths = self.transcode_queue().encoder_depths(&row.worker_id);
-            let encodes = self.worker_makes_titles(&row.worker_id)
+            // It makes each title's file beside what it read.
+            let room = read.title_room().is_none_or(|room| {
+                free_scratch(&view)
+                    .is_none_or(|free| free >= read.total_bytes().saturating_add(room))
+            });
+            let encodes = room
+                && self.worker_makes_titles(&row.worker_id)
                 && able(&|check_in| {
                     plan::choose_encoder_for(needs.as_ref(), check_in, depths.as_deref()).is_some()
                 });
@@ -1063,12 +1073,7 @@ impl AppUseCase {
     /// free: it makes way for a job that needs the room.
     async fn ensure_worker_scratch(&self, worker_id: &str, disc_bytes: u64) -> AppResult<()> {
         let view = self.transcode_worker_view(worker_id).await?;
-        let free = view
-            .worker
-            .check_in
-            .and_then(|check_in| check_in.scratch_free_bytes)
-            .map(|free| free.saturating_add(view.scratch_kept_bytes));
-        match free {
+        match free_scratch(&view) {
             Some(free) if free < disc_bytes => Err(short(
                 refusal::OpticalReason::WorkerScratchInsufficient,
                 disc_bytes,
@@ -1077,6 +1082,13 @@ impl AppUseCase {
             _ => Ok(()),
         }
     }
+}
+
+/// The bytes a worker's scratch has for a read, when it reported them. What it
+/// keeps of earlier reads makes way.
+fn free_scratch(view: &crate::transcoding::workers::TranscodeWorkerView) -> Option<u64> {
+    let free = view.worker.check_in.as_ref()?.scratch_free_bytes?;
+    Some(free.saturating_add(view.scratch_kept_bytes))
 }
 
 impl AppUseCase {

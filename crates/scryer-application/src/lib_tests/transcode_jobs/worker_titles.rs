@@ -4,12 +4,15 @@
 
 use scryer_transcode_link::kept_title::{PhaseFound, StreamGrid, TitleFacts, TitleFile, TitleGrid};
 
-use super::worker_copies::{HeldDisc, TITLES, held_disc_on, says_it_makes, tree};
+use super::worker_copies::{
+    FIRST_CLIP, HeldDisc, SECOND_CLIP, TITLES, copied_to_scryer, held_disc_on, kept_names,
+    says_it_makes, stretches_on, title_job, tree,
+};
 use super::*;
 use crate::transcoding::jobs::disc::DiscStage;
 use crate::transcoding::jobs::refusal::JobReason;
 use crate::transcoding::jobs::worker_title::PassTitle;
-use crate::transcoding::jobs::{DiscAppendFault, TranscodeSource};
+use crate::transcoding::jobs::{DiscAppendFault, TranscodeJobStage, TranscodeSource};
 use scryer_domain::DiscImportTitleState;
 
 const ANALYSIS: u32 = scryer_media_types::ANALYSIS_REVISION;
@@ -162,6 +165,10 @@ async fn a_title_is_made_and_encoded_where_its_disc_is() {
     let held = encoding_disc().await;
     let job = held.making().await;
     assert_eq!(stage(&job), DiscStage::Title);
+    assert_eq!(
+        TranscodeJobStage::of(&job),
+        Some(TranscodeJobStage::Copying)
+    );
     let (_, start) = held.last_start();
     let TranscodeSource::Kept(source) = &start.source else {
         panic!("not of the worker's copy: {:?}", start.source);
@@ -190,10 +197,101 @@ async fn a_title_is_made_and_encoded_where_its_disc_is() {
     assert_eq!((title.file, title.phases.len()), (FILE, 0));
     let job = held.f.job(&job.id).await;
     assert_eq!(stage(&job), DiscStage::Encode);
+    assert_eq!(
+        TranscodeJobStage::of(&job),
+        Some(TranscodeJobStage::Encoding)
+    );
     assert_eq!(job.source_size, FILE.size);
     assert_eq!(job.worker_id.as_deref(), Some(held.holder.as_str()));
     assert!(held.f.link.started_on(&job.id).len() == 1);
     assert!(!tree(&held.scratch).exists());
+}
+
+/// Read, made and encoded on one machine: a chosen title's stretches stay on
+/// the worker that read them, and one start of its job makes the title there
+/// and encodes it. Scryer gives out no bytes of it, asks for no copy, and has
+/// nothing of it until encoded segments come.
+#[tokio::test]
+async fn a_chosen_title_is_read_made_and_encoded_with_nothing_sent_between() {
+    let mut read = running_ranges_read_leaving(scryer_domain::OpticalDiscPlace::Worker).await;
+    read.encodes_titles().await;
+    read.f.app.services.config.transcode_assembler = Arc::new(ResumingAssembler);
+    let other = read.f.worker("Other", software_worker()).await;
+    let length = read.clip.len() as u64;
+    let mut report = read.titles_report(&[(TITLES[0], None), (TITLES[1], None)]);
+    let held = [
+        (0, FIRST_CLIP, length, "aa"),
+        (1, SECOND_CLIP, length, "bb"),
+    ];
+    report.held = Some(stretches_on(&read.worker, &held));
+    read.end(TranscodePassOutcome::Done, "PASS_DONE", None, report)
+        .await;
+    for worker in [&read.worker, &other] {
+        says_it_makes(&read.f, worker, true, Some(ANALYSIS));
+    }
+    let queued = title_job(&read.f.app, &read, TITLES[0]).await;
+    assert_eq!(stage(&queued), DiscStage::Title);
+    let nothing_here = |job: &TranscodeJob| {
+        assert!(job.ledger.pieces.is_empty());
+        assert_eq!(job.disc.as_ref().unwrap().appended, 0);
+        assert_eq!(kept_names(&read), ["arrived.json"]);
+        assert!(!read.scratch.path().join(&job.id).exists());
+    };
+
+    read.f.pass().await;
+    let start = read.f.started().pop().expect("the title's job");
+    assert_eq!(start.job_id, queued.id);
+    assert!(start.pass.builds_title() && start.pass.remux.is_none());
+    assert!(matches!(start.source, TranscodeSource::Kept(_)));
+    let making = read.f.job(&queued.id).await;
+    nothing_here(&making);
+
+    let answer = read
+        .f
+        .app
+        .transcode_pass_ended(&read.worker, &queued.id, making.run, made(facts()))
+        .await
+        .expect("answered");
+    let TranscodeRunAnswer::Start { pass, source, .. } = answer else {
+        panic!("the encode does not follow at once: {answer:?}");
+    };
+    assert!(pass.video.is_some() && pass.remux.is_none());
+    assert!(matches!(pass.title, Some(PassTitle::Use(_))));
+    assert_eq!(source, start.source, "still the worker's own copy");
+    let encoding = read.f.job(&queued.id).await;
+    assert_eq!(stage(&encoding), DiscStage::Encode);
+    assert_eq!(encoding.state, TranscodeJobState::Running);
+    assert_eq!(encoding.job_run_id, making.job_run_id, "one run is shown");
+    nothing_here(&encoding);
+
+    // The first bytes of the title to come are encoded ones.
+    let piece = TranscodePiece {
+        run: encoding.run,
+        segment: Some(0),
+        path: read
+            .scratch
+            .path()
+            .join("synthetic.mkv")
+            .to_string_lossy()
+            .into_owned(),
+        size: 17,
+        crc: Some(7),
+        item: None,
+        blake3: None,
+    };
+    assert!(
+        read.f
+            .app
+            .record_transcode_piece(&read.worker, &queued.id, piece.clone())
+            .await
+            .expect("recorded")
+    );
+    read.f.pass().await;
+    let job = read.f.job(&queued.id).await;
+    assert_eq!(job.ledger.pieces, [piece]);
+    assert_eq!(stage(&job), DiscStage::Encode);
+    let started = read.f.link.started_on(&queued.id);
+    assert_eq!(started, [(read.worker.clone(), making.run)], "one start");
 }
 
 /// The worker lets go of the job after a segment came: the next run encodes
@@ -438,7 +536,9 @@ async fn a_worker_that_cannot_make_titles_copies_them_to_scryer() {
 /// title, for a worker that can.
 #[tokio::test]
 async fn a_title_its_worker_cannot_encode_goes_to_scryer() {
-    let held = encoding_disc().await;
+    let mut held = encoding_disc().await;
+    held.f.app.services.config.transcode_assembler = Arc::new(DiscAssembler::default());
+    held.f.app.services.library.media_analyzer = Arc::new(DiscTitleAnalyzer);
     let job = held.making().await;
     // Its encoder is gone since.
     held.f
@@ -463,6 +563,17 @@ async fn a_title_its_worker_cannot_encode_goes_to_scryer() {
     let (worker, start) = held.last_start();
     assert_eq!(worker, held.holder, "it alone has the disc");
     assert!(start.pass.remux.is_some());
+
+    // Once Scryer has the title, the other worker encodes it from there.
+    let copied = copied_to_scryer(&held.f, held.scratch.path(), &held.holder, &job.id).await;
+    held.f.pass().await;
+    let started = held.f.link.started_on(&job.id);
+    assert_eq!(started.last().map(|(worker, _)| worker), Some(&held.other));
+    let sources = held.f.started().into_iter();
+    let encode = sources.filter(|start| start.job_id == job.id).next_back();
+    assert!(
+        matches!(encode.unwrap().source, TranscodeSource::File { path, .. } if path.to_string_lossy() == copied.source_path)
+    );
 }
 
 /// The pause switch stops the encode and a title waits for the schedule of

@@ -12,7 +12,7 @@
 
 use std::path::{Path, PathBuf};
 
-use scryer_domain::{OpticalCopyMode, OpticalTitleReason};
+use scryer_domain::{OpticalCopyMode, OpticalHeldCopy, OpticalTitleReason};
 use scryer_media_types::DvdNavigationWarning;
 use scryer_transcode_link::titles::{TitleScan, TitleUnmapped};
 use serde::{Deserialize, Serialize};
@@ -42,8 +42,8 @@ pub struct ArrivedTitle {
     pub blake3: String,
 }
 
-/// A stretch of one of the disc's clips, in a file of its own in the
-/// import's folder.
+/// A stretch of one of the disc's clips, in a file of its own: in the
+/// import's folder, or on the worker that read it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KeptRange {
     /// The clip's path on the disc.
@@ -51,13 +51,15 @@ pub struct KeptRange {
     /// Where in the clip the file starts.
     pub offset: u64,
     pub length: u64,
-    /// The BLAKE3 the worker sent and Scryer checked, in hex.
+    /// The BLAKE3 the worker sent, in hex. Scryer checked it of a file that is
+    /// in the import's folder.
     pub blake3: String,
 }
 
 impl KeptRange {
-    /// The name of its file among the import's titles: built from what it
-    /// holds, never the clip's own.
+    /// The name of its file among the import's titles, or in its worker's
+    /// copy: built from what it holds, never the clip's own, so two stretches
+    /// of one clip have two names.
     pub(crate) fn file_name(&self) -> String {
         let mut name = blake3::Hasher::new();
         name.update(self.path.to_ascii_uppercase().as_bytes());
@@ -68,19 +70,23 @@ impl KeptRange {
     }
 }
 
-/// A chosen title that arrived as the stretches of the clips it plays.
+/// A chosen title that was read as the stretches of the clips it plays.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RangedTitle {
     pub disc_title_id: String,
     pub files: Vec<KeptRange>,
+    /// The copy of `files` its worker holds, each by its
+    /// [`KeptRange::file_name`]; `None` when they are in the import's folder.
+    /// Each title has its own: two reads of one disc are two copies.
+    pub held: Option<OpticalHeldCopy>,
 }
 
-/// What of a chosen title is in the import's folder.
+/// What was read of a chosen title.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TitleHere<'a> {
     /// The MKV MakeMKV wrote of it.
     File(&'a ArrivedTitle),
-    /// The stretches of the clips it plays.
+    /// The stretches of the clips it plays, here or on their worker.
     Ranges(&'a RangedTitle),
 }
 
@@ -213,7 +219,7 @@ impl TitlesRead {
         self.arrived.is_empty() && self.ranged.is_empty()
     }
 
-    /// What is here of the title, or why nothing is.
+    /// What was read of the title, or why nothing was.
     pub fn of(&self, disc_title_id: &str) -> Result<TitleHere<'_>, OpticalTitleReason> {
         if let Some(arrived) = self
             .arrived
@@ -301,8 +307,9 @@ pub(crate) fn keep_titles_blocking(
 
 /// Move `files`, each from its upload, into the import's folder and note
 /// `titles`, which play them, as arrived; all else as
-/// [`keep_titles_blocking`] does. What an earlier read left of a title stays
-/// beside them and goes with the import's folder.
+/// [`keep_titles_blocking`] does. Titles whose worker holds their stretches
+/// bring no `files`, and are only noted. What an earlier read left of a title
+/// stays beside them and goes with the import's folder.
 pub(crate) fn keep_ranges_blocking(
     scratch: &Path,
     id: &str,

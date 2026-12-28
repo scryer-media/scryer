@@ -77,6 +77,26 @@ pub(crate) fn disc() -> (Vec<(&'static str, Vec<u8>)>, u64) {
     (files, clip.len() as u64)
 }
 
+/// A disc of one clip in three equal parts, and the length of a part: title
+/// 00001 plays the last, and title 00002 the first and then the last.
+pub(crate) fn disc_of_one_clip_in_three() -> (Vec<(&'static str, Vec<u8>)>, u64) {
+    let clip = include_bytes!("../../test-fixtures/media/matrix_ts_002.m2ts");
+    let packets = (clip.len() / 192) as u32;
+    let starts = [(0, 0), (packets, 65_536), (packets * 2, 131_072)];
+    let (first, last) = (("00001", 0, 65_536), ("00001", 131_072, 196_608));
+    let files = vec![
+        (
+            "BDMV/CLIPINF/00001.clpi",
+            authored::clpi(packets * 3, 196_608, &starts),
+        ),
+        ("BDMV/PLAYLIST/00001.mpls", playlist(&[last])),
+        ("BDMV/PLAYLIST/00002.mpls", playlist(&[first, last])),
+        ("BDMV/STREAM/00001.m2ts", clip.repeat(3)),
+        ("BDMV/index.bdmv", b"INDX0300".to_vec()),
+    ];
+    (files, clip.len() as u64)
+}
+
 /// A disc of two clips, each played whole by the title of its number.
 pub(crate) fn disc_of_two_clips() -> Vec<(&'static str, Vec<u8>)> {
     let clip = include_bytes!("../../test-fixtures/media/matrix_ts_002.m2ts");

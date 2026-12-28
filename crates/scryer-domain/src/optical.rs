@@ -125,14 +125,15 @@ optical_codes!(OpticalCopyMode {
     SelectedTitles => "selected_titles",
 });
 
-// Where a read of the whole disc leaves the disc.
+// Where a read leaves what it reads: the whole disc, or what the chosen
+// titles play of it.
 optical_codes!(OpticalDiscPlace {
     Scryer => "scryer",
     Worker => "worker",
 });
 
-// Why a read of the whole disc sends the disc to Scryer instead of leaving
-// it on the worker that reads it.
+// Why a read sends what it reads to Scryer instead of leaving it on the worker
+// that reads it.
 optical_codes!(OpticalUploadReason {
     ProfileEncodes => "OPTICAL_UPLOAD_PROFILE_ENCODES",
     DiscFormat => "OPTICAL_UPLOAD_DISC_FORMAT",
@@ -143,7 +144,7 @@ optical_codes!(OpticalUploadReason {
 });
 
 impl OpticalUploadReason {
-    /// Every reason a disc is sent to Scryer.
+    /// Every reason what a read reads is sent to Scryer.
     pub const ALL: [Self; 6] = [
         Self::ProfileEncodes,
         Self::DiscFormat,
@@ -154,17 +155,18 @@ impl OpticalUploadReason {
     ];
 }
 
-/// Where a read leaves its disc, and why when that is Scryer.
+/// Where a read leaves what it reads, and why when that is Scryer.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct OpticalPlace {
     pub place: OpticalDiscPlace,
-    /// Why the disc is sent to Scryer; `None` when it stays on its worker,
-    /// for a read of chosen titles, and for a read from before the choice.
+    /// Why it is sent to Scryer; `None` when it stays on its worker, for
+    /// chosen titles MakeMKV writes as files of their own, and for a read from
+    /// before the choice.
     pub upload_reason: Option<OpticalUploadReason>,
 }
 
 impl OpticalPlace {
-    /// The disc stays on the worker that reads it.
+    /// What is read stays on the worker that reads it.
     pub const WORKER: Self = Self {
         place: OpticalDiscPlace::Worker,
         upload_reason: None,

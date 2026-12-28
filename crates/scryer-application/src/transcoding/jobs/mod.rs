@@ -1006,6 +1006,24 @@ impl OpticalRead {
         &self.resource
     }
 
+    /// The room a worker needs beside the stretches it holds to make any one
+    /// of the chosen titles of them: the title's file, and a play item's
+    /// piece. `None` for a read that is not of stretches.
+    pub fn title_room(&self) -> Option<u64> {
+        let titles = self.ranges.as_ref()?.titles.iter();
+        titles
+            .map(|title| {
+                let lengths = title
+                    .files
+                    .iter()
+                    .filter_map(|file| self.files.get(usize::try_from(*file).ok()?))
+                    .map(|file| file.length);
+                let largest = lengths.clone().max().unwrap_or(0);
+                lengths.fold(largest, u64::saturating_add)
+            })
+            .max()
+    }
+
     /// Bytes every stream file holds together, or the most the chosen
     /// titles may.
     pub fn total_bytes(&self) -> u64 {
@@ -1147,7 +1165,7 @@ pub enum TranscodeJobStage {
     /// It waits to be resumed.
     Paused,
     /// A disc title's streams are copied out of the disc and added to its
-    /// file.
+    /// file, here or by the worker that holds the disc.
     Copying,
     /// A worker encodes its source.
     Encoding,
@@ -1160,10 +1178,10 @@ pub enum TranscodeJobStage {
 impl TranscodeJobStage {
     /// What `job` does; `None` for a job that has ended.
     pub(crate) fn of(job: &TranscodeJob) -> Option<Self> {
-        let copies = job
-            .disc
-            .as_ref()
-            .is_some_and(|disc| disc.stage == disc::DiscStage::Remux);
+        let copies = job.disc.as_ref().is_some_and(|disc| match disc.stage {
+            disc::DiscStage::Remux | disc::DiscStage::Title => true,
+            disc::DiscStage::Encode => false,
+        });
         match job.state {
             TranscodeJobState::Queued => Some(Self::Queued),
             TranscodeJobState::Paused => Some(Self::Paused),
