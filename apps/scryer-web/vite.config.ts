@@ -1,4 +1,4 @@
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, type Plugin, type Rolldown } from "vite";
 import babel from "@rolldown/plugin-babel";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { readFileSync } from "node:fs";
@@ -42,12 +42,86 @@ function devServerPort(): string {
   return /^\d+$/.test(value ?? "") ? value! : "3000";
 }
 
+/** Modules whose chunks are downloaded on first use, not ahead of time. */
+const ON_DEMAND_ONLY_MODULES = [
+  "/components/containers/api-explorer-container.tsx",
+];
+
+/**
+ * The script and style files needed only by the on-demand modules: every
+ * chunk that no entry reaches without going through one of them, plus the
+ * styles only those chunks import.
+ */
+function onDemandOnlyFiles(bundle: Rolldown.OutputBundle): Set<string> {
+  const chunks = new Map<string, Rolldown.OutputChunk>();
+  for (const output of Object.values(bundle)) {
+    if (output.type === "chunk") {
+      chunks.set(output.fileName, output);
+    }
+  }
+  const isOnDemandRoot = (chunk: Rolldown.OutputChunk) =>
+    ON_DEMAND_ONLY_MODULES.some((suffix) =>
+      (chunk.facadeModuleId ?? "").endsWith(suffix),
+    );
+
+  const reached = new Set<string>();
+  const queue: string[] = [];
+  for (const chunk of chunks.values()) {
+    if (chunk.isEntry && !isOnDemandRoot(chunk)) {
+      reached.add(chunk.fileName);
+      queue.push(chunk.fileName);
+    }
+  }
+  for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
+    const chunk = chunks.get(next);
+    if (!chunk) {
+      continue;
+    }
+    for (const fileName of [...chunk.imports, ...chunk.dynamicImports]) {
+      const imported = chunks.get(fileName);
+      if (imported && !isOnDemandRoot(imported) && !reached.has(fileName)) {
+        reached.add(fileName);
+        queue.push(fileName);
+      }
+    }
+  }
+
+  const styles = (chunk: Rolldown.OutputChunk) =>
+    (chunk as { viteMetadata?: { importedCss?: Set<string> } }).viteMetadata
+      ?.importedCss ?? new Set<string>();
+  const keptStyles = new Set<string>();
+  for (const fileName of reached) {
+    const chunk = chunks.get(fileName);
+    if (chunk) {
+      for (const style of styles(chunk)) {
+        keptStyles.add(style);
+      }
+    }
+  }
+  const onDemand = new Set<string>();
+  for (const chunk of chunks.values()) {
+    if (reached.has(chunk.fileName)) {
+      continue;
+    }
+    onDemand.add(chunk.fileName);
+    for (const style of styles(chunk)) {
+      if (!keptStyles.has(style)) {
+        onDemand.add(style);
+      }
+    }
+  }
+  return onDemand;
+}
+
 /**
  * Writes `sw-precache.json`, the list of build chunks the service worker
  * downloads in the background so lazy routes still load when the network
  * drops. Locale dictionaries are left out: a page only needs its own, and the
- * service worker caches that one when the page loads it. `files` lists every
- * built asset so the service worker can drop cached files from older builds.
+ * service worker caches that one when the page loads it. The API explorer is
+ * left out too: its editor is a large part of the build and most people never
+ * open it, so its chunks are downloaded when it is first opened. `files` lists
+ * every built asset so the service worker can drop cached files from older
+ * builds.
  */
 function serviceWorkerPrecacheManifest(): Plugin {
   return {
@@ -56,6 +130,7 @@ function serviceWorkerPrecacheManifest(): Plugin {
     generateBundle(_options, bundle) {
       const precache: string[] = [];
       const files: string[] = [];
+      const onDemand = onDemandOnlyFiles(bundle);
       for (const output of Object.values(bundle)) {
         if (!output.fileName.startsWith("assets/")) {
           continue;
@@ -66,7 +141,7 @@ function serviceWorkerPrecacheManifest(): Plugin {
         const isLocale =
           output.type === "chunk" &&
           /\/locales\//.test(output.facadeModuleId ?? "");
-        if (isScriptOrStyle && !isLocale) {
+        if (isScriptOrStyle && !isLocale && !onDemand.has(output.fileName)) {
           precache.push(output.fileName);
         }
       }
