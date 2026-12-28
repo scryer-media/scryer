@@ -29,6 +29,7 @@ pub(crate) mod host_services;
 pub(crate) mod list_component_host;
 pub(crate) mod module_cache;
 pub(crate) mod notification_component_host;
+pub(crate) mod row_stream;
 mod sandbox;
 pub(crate) mod subtitle_component_host;
 pub(crate) mod wasi;

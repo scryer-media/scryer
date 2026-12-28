@@ -20,6 +20,14 @@ name = "download_client"
 crate-type = ["cdylib"]
 
 [[example]]
+name = "indexer_json"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "indexer_rows"
+crate-type = ["cdylib"]
+
+[[example]]
 name = "limited_writer"
 crate-type = ["cdylib"]
 

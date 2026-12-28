@@ -12562,8 +12562,8 @@ const zh_HK: LocaleDictionary = {
     "插件成品必須包含至少一個摘要。",
   "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
     "插件檔案不是 WebAssembly 元件。",
-  "error.reason.PLUGIN_ARCHIVE_WASI_FILES_UNSUPPORTED":
-    "此壓縮檔插件是為某個 WASI 版本建置的，而在此版本的 Scryer 中，壓縮檔插件無法使用該 WASI 版本的檔案功能。",
+  "error.reason.PLUGIN_WASI_FILES_UNSUPPORTED":
+    "此插件是為某個 WASI 版本建置的，而其插件合約無法使用該 WASI 版本的檔案功能。",
   "error.reason.PLUGIN_WASI_VERSION_UNSUPPORTED":
     "此插件是為此版本 Scryer 不支援的 WASI 版本建置的。",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":

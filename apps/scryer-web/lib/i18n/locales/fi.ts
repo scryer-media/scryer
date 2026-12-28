@@ -3161,8 +3161,8 @@ const fi: LocaleDictionary = {
     "Liitännäisen artefaktissa on oltava vähintään yksi tiiviste.",
   "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
     "Liitännäistiedosto ei ole WebAssembly-komponentti.",
-  "error.reason.PLUGIN_ARCHIVE_WASI_FILES_UNSUPPORTED":
-    "Arkistoliitännäinen on koottu WASI-versiolle, jonka tiedostoja arkistoliitännäiset eivät voi käyttää tässä Scryerin versiossa.",
+  "error.reason.PLUGIN_WASI_FILES_UNSUPPORTED":
+    "Liitännäinen on koottu WASI-versiolle, jonka tiedostoja ei voi käyttää sen liitännäissopimuksen kanssa.",
   "error.reason.PLUGIN_WASI_VERSION_UNSUPPORTED":
     "Liitännäinen on koottu WASI-versiolle, jota tämä Scryerin versio ei tue.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":

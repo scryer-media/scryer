@@ -3171,8 +3171,8 @@ const da: LocaleDictionary = {
     "Plugin-artefaktet skal indeholde mindst én digest.",
   "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
     "Pluginfilen er ikke en WebAssembly-komponent.",
-  "error.reason.PLUGIN_ARCHIVE_WASI_FILES_UNSUPPORTED":
-    "Arkivpluginnet er bygget til en WASI-version, hvis filer arkivplugins ikke kan bruge i denne version af Scryer.",
+  "error.reason.PLUGIN_WASI_FILES_UNSUPPORTED":
+    "Pluginnet er bygget til en WASI-version, hvis filer ikke kan bruges med dets pluginkontrakt.",
   "error.reason.PLUGIN_WASI_VERSION_UNSUPPORTED":
     "Pluginnet er bygget til en WASI-version, som denne version af Scryer ikke understøtter.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":

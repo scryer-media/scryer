@@ -12,8 +12,8 @@ use std::time::{Duration, Instant};
 use bytes::Bytes;
 use scryer_application::{
     CALL_SOLVER, CapturedIndexerHttpHeader, CapturedIndexerHttpResponse, IndexerRequestResult,
-    IndexerRequestTally, challenge_solver as solver, classify_indexer_http_response,
-    transport_proxy,
+    IndexerRequestTally, PluginFailureReason, challenge_solver as solver,
+    classify_indexer_http_response, transport_proxy,
 };
 use tokio::sync::mpsc;
 use wasmtime::component::{HasSelf, Linker, ResourceTable};
@@ -31,6 +31,7 @@ use crate::wasmtime_host::held_payload_host::{
     self, HeldAccess, HeldAnswer, HoldsPayloads, PayloadEgress,
 };
 use crate::wasmtime_host::module_cache::{self, CompiledModule};
+use crate::wasmtime_host::row_stream::{self, ComponentReply, RowInbox, RowScope, RowsRefusal};
 use crate::wasmtime_host::sandbox::HostLimits;
 pub(crate) use crate::wasmtime_host::sandbox::{INDEXER_MEMORY_CAP_ENV, IndexerMemoryPolicy};
 use crate::wasmtime_host::wasi;
@@ -46,6 +47,10 @@ mod contract_v1_1 {
     wasmtime::component::bindgen!({
         world: "scryer:indexer/indexer-plugin@1.1.0",
         path: "wit/indexer-v1.1.0",
+        // Rows that do not fit an event end the invocation.
+        imports: {
+            "scryer:indexer/host.emit-strategy-event": async | store | trappable,
+        },
     });
 }
 
@@ -121,8 +126,8 @@ pub(crate) fn validate_indexer_component(wasm: &[u8]) -> Result<(), ComponentLoa
     ComponentRuntime::new(crate::wasmtime_host::engine::shared_async_engine(), wasm).map(|_| ())
 }
 
-pub(crate) fn component_strategy_event_channel() -> (mpsc::Sender<Vec<u8>>, mpsc::Receiver<Vec<u8>>)
-{
+pub(crate) fn component_strategy_event_channel()
+-> (mpsc::Sender<ComponentReply>, mpsc::Receiver<ComponentReply>) {
     mpsc::channel(COMPONENT_STRATEGY_EVENT_CAPACITY)
 }
 
@@ -196,7 +201,7 @@ struct StrategyEventState {
 
 struct ActiveStrategyEventSink {
     scope_id: u64,
-    sender: mpsc::Sender<Vec<u8>>,
+    sender: mpsc::Sender<ComponentReply>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -449,7 +454,7 @@ impl ComponentHost {
 
     fn begin_strategy_plan(
         &self,
-        sender: mpsc::Sender<Vec<u8>>,
+        sender: mpsc::Sender<ComponentReply>,
     ) -> Result<StrategyPlanScope, String> {
         if sender.is_closed() {
             return Err("indexer component strategy event sink is closed".to_string());
@@ -471,7 +476,10 @@ impl ComponentHost {
         })
     }
 
-    async fn emit_strategy_event(&self, event: Vec<u8>) -> Result<(), StrategyEventSinkError> {
+    async fn emit_strategy_event(
+        &self,
+        event: ComponentReply,
+    ) -> Result<(), StrategyEventSinkError> {
         let sender = {
             let state = self
                 .inner
@@ -494,7 +502,7 @@ impl ComponentHost {
         }
     }
 
-    pub(crate) fn new_store(&self, engine: &Engine) -> Store<ComponentCtx> {
+    fn new_store(&self, engine: &Engine, rows: RowInbox) -> Store<ComponentCtx> {
         let mut store = Store::new(
             engine,
             ComponentCtx {
@@ -502,6 +510,7 @@ impl ComponentHost {
                 wasi: WasiCtxBuilder::new().build(),
                 host: self.clone(),
                 limits: HostLimits::with_cap(self.inner.memory_max_bytes),
+                rows,
             },
         );
         store.limiter(|ctx: &mut ComponentCtx| &mut ctx.limits);
@@ -1763,6 +1772,18 @@ pub(crate) struct ComponentCtx {
     wasi: WasiCtx,
     host: ComponentHost,
     limits: HostLimits,
+    rows: RowInbox,
+}
+
+impl ComponentCtx {
+    pub(super) const fn rows(&mut self) -> &mut RowInbox {
+        &mut self.rows
+    }
+
+    /// Whether the caller of the running operation has stopped waiting for it.
+    pub(super) fn search_cancelled(&self) -> bool {
+        self.host.cancellation().is_cancelled()
+    }
 }
 
 impl WasiView for ComponentCtx {
@@ -1958,11 +1979,21 @@ impl contract_v1_1::scryer::indexer::host::HostWithStore<ComponentCtx> for HasSe
         accessor: &wasmtime::component::Accessor<ComponentCtx, Self>,
         event: Vec<u8>,
     ) -> impl std::future::Future<
-        Output = Result<(), contract_v1_1::scryer::indexer::host::StrategyEventError>,
+        Output = wasmtime::Result<
+            Result<(), contract_v1_1::scryer::indexer::host::StrategyEventError>,
+        >,
     > + Send {
-        let host = accessor.with(|mut access| access.get().host.clone());
+        let (host, rows) = accessor.with(|mut access| {
+            let ctx = access.get();
+            (ctx.host.clone(), ctx.rows.claim())
+        });
         async move {
-            host.emit_strategy_event(event)
+            let event = ComponentReply {
+                json: event,
+                rows: rows?,
+            };
+            Ok(host
+                .emit_strategy_event(event)
                 .await
                 .map_err(|error| match error {
                     StrategyEventSinkError::NoActivePlan => {
@@ -1971,7 +2002,7 @@ impl contract_v1_1::scryer::indexer::host::HostWithStore<ComponentCtx> for HasSe
                     StrategyEventSinkError::Closed => {
                         contract_v1_1::scryer::indexer::host::StrategyEventError::Closed
                     }
-                })
+                }))
         }
     }
 }
@@ -1995,7 +2026,10 @@ fn v1_1_transport_error(
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum ComponentContractVersion {
     V1_0,
+    /// 1.1, and 1.2, which adds an import.
     V1_1,
+    /// 1.3: the exports of 1.1, and the rows of a search on a stream.
+    V1_3,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -2003,6 +2037,40 @@ pub(crate) enum ComponentInvocationError {
     Failed,
     Cancelled,
     InvalidResponse,
+}
+
+/// Why a call into a component ended without an answer.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum ComponentCallError {
+    /// The host refused the rows the component sent.
+    Rows(RowsRefusal),
+    /// The component trapped, or could not be called.
+    Failed(String),
+}
+
+impl ComponentCallError {
+    fn new(what: &str, error: &wasmtime::Error) -> Self {
+        RowsRefusal::of(error).map_or_else(
+            || Self::Failed(format!("indexer component {what} failed: {error:#}")),
+            Self::Rows,
+        )
+    }
+
+    pub(crate) const fn reason(&self) -> PluginFailureReason {
+        match self {
+            Self::Rows(refusal) => refusal.reason(),
+            Self::Failed(_) => PluginFailureReason::HostFailure,
+        }
+    }
+}
+
+impl std::fmt::Display for ComponentCallError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Rows(refusal) => refusal.fmt(f),
+            Self::Failed(message) => f.write_str(message),
+        }
+    }
 }
 
 enum ComponentInstancePre {
@@ -2013,6 +2081,8 @@ enum ComponentInstancePre {
 pub(crate) struct ComponentRuntime {
     module: Arc<CompiledModule>,
     instance_pre: ComponentInstancePre,
+    /// The component imports the row stream of contract 1.3.
+    streams_rows: bool,
 }
 
 impl ComponentRuntime {
@@ -2040,6 +2110,14 @@ impl ComponentRuntime {
         // through the 1.1 binding. Older artifacts never name it.
         held_payload_host::add_to_linker(&mut linker)
             .map_err(|error| format!("failed to register the held payload host: {error:#}"))?;
+        // Contract 1.3 is 1.2 plus the row stream. Its exports are those of 1.1
+        // as well.
+        row_stream::add_to_linker(&mut linker)
+            .map_err(|error| format!("failed to register the search row host: {error:#}"))?;
+        let streams_rows = component
+            .component_type()
+            .imports(engine)
+            .any(|(name, _)| name == row_stream::RESULTS_IMPORT);
         let raw_instance_pre = linker
             .instantiate_pre(component)
             .map_err(|error| format!("failed to preinstantiate indexer component: {error:#}"))?;
@@ -2061,18 +2139,21 @@ impl ComponentRuntime {
         Ok(Self {
             module,
             instance_pre,
+            streams_rows,
         })
     }
 
     pub(crate) const fn contract_version(&self) -> ComponentContractVersion {
         match &self.instance_pre {
             ComponentInstancePre::V1_0(_) => ComponentContractVersion::V1_0,
+            ComponentInstancePre::V1_1(_) if self.streams_rows => ComponentContractVersion::V1_3,
             ComponentInstancePre::V1_1(_) => ComponentContractVersion::V1_1,
         }
     }
 
     pub(crate) async fn instantiate(&self, host: &ComponentHost) -> Result<ComponentActor, String> {
-        let mut store = host.new_store(self.module.component.engine());
+        let rows = RowInbox::new(self.streams_rows);
+        let mut store = host.new_store(self.module.component.engine(), rows);
         let plugin = match &self.instance_pre {
             ComponentInstancePre::V1_0(instance_pre) => instance_pre
                 .instantiate_async(&mut store)
@@ -2125,75 +2206,110 @@ impl ComponentActor {
         }
     }
 
+    /// Runs `search`. `scope` takes the rows of a component that streams them.
     pub(crate) async fn search(
         &mut self,
         request: Vec<u8>,
-    ) -> Result<Result<Vec<u8>, ComponentInvocationError>, String> {
-        let host = self.store.data().host.clone();
-        host.begin_operation(&mut self.store);
-        match &self.plugin {
+        scope: RowScope,
+    ) -> Result<Result<ComponentReply, ComponentInvocationError>, ComponentCallError> {
+        const EXPORT: &str = "search";
+        self.begin(Some(scope));
+        let answer = match &self.plugin {
             ComponentPlugin::V1_0(plugin) => self
                 .store
                 .run_concurrent(async move |accessor| plugin.call_search(accessor, request).await)
                 .await
-                .map_err(|error| format!("indexer component search scheduling failed: {error:#}"))?
-                .map_err(|error| format!("indexer component search failed: {error:#}"))
+                .flatten()
                 .map(|result| result.map_err(component_invocation_error_v1_0)),
             ComponentPlugin::V1_1(plugin) => self
                 .store
                 .run_concurrent(async move |accessor| plugin.call_search(accessor, request).await)
                 .await
-                .map_err(|error| format!("indexer component search scheduling failed: {error:#}"))?
-                .map_err(|error| format!("indexer component search failed: {error:#}"))
+                .flatten()
                 .map(|result| result.map_err(component_invocation_error_v1_1)),
         }
+        .map_err(|error| ComponentCallError::new(EXPORT, &error))?;
+        let json = match answer {
+            Ok(json) => json,
+            Err(error) => {
+                self.store.data_mut().rows.end();
+                return Ok(Err(error));
+            }
+        };
+        let inbox = &mut self.store.data_mut().rows;
+        let rows = inbox.claim().map_err(ComponentCallError::Rows)?;
+        inbox.end();
+        Ok(Ok(ComponentReply { json, rows }))
     }
 
+    /// Runs `search-plan` and returns its summary. Each event goes to
+    /// `event_sink` as it arrives, with the rows sent ahead of it.
     pub(crate) async fn search_plan(
         &mut self,
         request: Vec<u8>,
-        event_sink: mpsc::Sender<Vec<u8>>,
-    ) -> Result<Result<Vec<u8>, ComponentInvocationError>, String> {
+        scope: RowScope,
+        event_sink: mpsc::Sender<ComponentReply>,
+    ) -> Result<Result<Vec<u8>, ComponentInvocationError>, ComponentCallError> {
+        const EXPORT: &str = "strategy plan";
+        let _scope = self
+            .store
+            .data()
+            .host
+            .begin_strategy_plan(event_sink)
+            .map_err(ComponentCallError::Failed)?;
+        self.begin(Some(scope));
         let ComponentPlugin::V1_1(plugin) = &self.plugin else {
-            return Err(
+            return Err(ComponentCallError::Failed(
                 "indexer component contract 1.0 does not support strategy plans".to_string(),
-            );
+            ));
         };
-        let host = self.store.data().host.clone();
-        let _scope = host.begin_strategy_plan(event_sink)?;
-        host.begin_operation(&mut self.store);
-        self.store
+        let answer = self
+            .store
             .run_concurrent(async move |accessor| plugin.call_search_plan(accessor, request).await)
             .await
-            .map_err(|error| {
-                format!("indexer component strategy plan scheduling failed: {error:#}")
-            })?
-            .map_err(|error| format!("indexer component strategy plan failed: {error:#}"))
-            .map(|result| result.map_err(component_invocation_error_v1_1))
+            .flatten()
+            .map_err(|error| ComponentCallError::new(EXPORT, &error))?;
+        let summary = match answer {
+            Ok(summary) => summary,
+            Err(error) => {
+                self.store.data_mut().rows.end();
+                return Ok(Err(component_invocation_error_v1_1(error)));
+            }
+        };
+        let inbox = &mut self.store.data_mut().rows;
+        inbox.settled().map_err(ComponentCallError::Rows)?;
+        inbox.end();
+        Ok(Ok(summary))
     }
 
     pub(crate) async fn action(
         &mut self,
         request: Vec<u8>,
-    ) -> Result<Result<Vec<u8>, ComponentInvocationError>, String> {
-        let host = self.store.data().host.clone();
-        host.begin_operation(&mut self.store);
+    ) -> Result<Result<Vec<u8>, ComponentInvocationError>, ComponentCallError> {
+        const EXPORT: &str = "action";
+        self.begin(None);
         match &self.plugin {
             ComponentPlugin::V1_0(plugin) => self
                 .store
                 .run_concurrent(async move |accessor| plugin.call_action(accessor, request).await)
                 .await
-                .map_err(|error| format!("indexer component action scheduling failed: {error:#}"))?
-                .map_err(|error| format!("indexer component action failed: {error:#}"))
+                .flatten()
                 .map(|result| result.map_err(component_invocation_error_v1_0)),
             ComponentPlugin::V1_1(plugin) => self
                 .store
                 .run_concurrent(async move |accessor| plugin.call_action(accessor, request).await)
                 .await
-                .map_err(|error| format!("indexer component action scheduling failed: {error:#}"))?
-                .map_err(|error| format!("indexer component action failed: {error:#}"))
+                .flatten()
                 .map(|result| result.map_err(component_invocation_error_v1_1)),
         }
+        .map_err(|error| ComponentCallError::new(EXPORT, &error))
+    }
+
+    /// Starts an operation, whose rows go to `scope`.
+    fn begin(&mut self, scope: Option<RowScope>) {
+        let host = self.store.data().host.clone();
+        host.begin_operation(&mut self.store);
+        self.store.data_mut().rows.begin(scope);
     }
 }
 
@@ -2643,12 +2759,19 @@ mod tests {
         );
     }
 
+    fn event(json: Vec<u8>) -> ComponentReply {
+        ComponentReply {
+            json,
+            rows: row_stream::ReplyRows::InJson,
+        }
+    }
+
     #[tokio::test]
     async fn strategy_events_require_an_active_plan() {
         let host = strategy_test_host(None);
 
         assert_eq!(
-            host.emit_strategy_event(vec![1]).await,
+            host.emit_strategy_event(event(vec![1])).await,
             Err(StrategyEventSinkError::NoActivePlan)
         );
     }
@@ -2706,15 +2829,18 @@ mod tests {
             .begin_strategy_plan(sender)
             .expect("strategy plan should begin");
 
-        host.emit_strategy_event(vec![1, 2, 3])
+        host.emit_strategy_event(event(vec![1, 2, 3]))
             .await
             .expect("strategy event should be accepted");
-        assert_eq!(receiver.recv().await, Some(vec![1, 2, 3]));
+        assert_eq!(
+            receiver.recv().await.map(|event| event.json),
+            Some(vec![1, 2, 3])
+        );
         assert_eq!(host.provider_profile(), Some(vec![9, 8, 7]));
 
         drop(scope);
         assert_eq!(
-            host.emit_strategy_event(vec![4]).await,
+            host.emit_strategy_event(event(vec![4])).await,
             Err(StrategyEventSinkError::NoActivePlan)
         );
     }
@@ -2729,7 +2855,7 @@ mod tests {
         drop(receiver);
 
         assert_eq!(
-            host.emit_strategy_event(vec![1]).await,
+            host.emit_strategy_event(event(vec![1])).await,
             Err(StrategyEventSinkError::Closed)
         );
     }
@@ -2742,7 +2868,7 @@ mod tests {
             .begin_strategy_plan(sender)
             .expect("strategy plan should begin");
         for value in 0..COMPONENT_STRATEGY_EVENT_CAPACITY {
-            host.emit_strategy_event(vec![u8::try_from(value).expect("test value fits")])
+            host.emit_strategy_event(event(vec![u8::try_from(value).expect("test value fits")]))
                 .await
                 .expect("buffered event should be accepted");
         }
@@ -2750,7 +2876,7 @@ mod tests {
         assert!(
             tokio::time::timeout(
                 Duration::from_millis(20),
-                host.emit_strategy_event(vec![u8::MAX])
+                host.emit_strategy_event(event(vec![u8::MAX]))
             )
             .await
             .is_err(),
@@ -2854,7 +2980,7 @@ mod tests {
                 .expect("core module WAT must parse"),
         )
         .expect("core module must compile");
-        let mut store = host.new_store(engine);
+        let mut store = host.new_store(engine, RowInbox::new(false));
         let instance = wasmtime::Instance::new_async(&mut store, &module, &[])
             .await
             .expect("core module must instantiate");
@@ -2900,7 +3026,7 @@ mod tests {
                 .expect("core module WAT must parse"),
         )
         .expect("core module must compile");
-        let mut store = host.new_store(engine);
+        let mut store = host.new_store(engine, RowInbox::new(false));
         assert_eq!(
             store.data().limits.max_memory_bytes(),
             DEFAULT_INDEXER_MEMORY_CAP_BYTES
@@ -2961,7 +3087,7 @@ mod tests {
                 .expect("multi-memory WAT must parse"),
         )
         .expect("a two-memory core module must compile");
-        let mut store = host.new_store(engine);
+        let mut store = host.new_store(engine, RowInbox::new(false));
         let instance = wasmtime::Instance::new_async(&mut store, &module, &[])
             .await
             .expect("core module must instantiate");
@@ -3022,12 +3148,19 @@ mod tests {
         .expect("component host should build");
         let engine = crate::wasmtime_host::engine::shared_async_engine();
         assert_eq!(
-            host.new_store(engine).data().limits.max_memory_bytes(),
+            host.new_store(engine, RowInbox::new(false))
+                .data()
+                .limits
+                .max_memory_bytes(),
             8 * 1024 * 1024
         );
         let resolver = host.endpoint_resolver().expect("resolver host");
         assert_eq!(
-            resolver.new_store(engine).data().limits.max_memory_bytes(),
+            resolver
+                .new_store(engine, RowInbox::new(false))
+                .data()
+                .limits
+                .max_memory_bytes(),
             8 * 1024 * 1024
         );
     }

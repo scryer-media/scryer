@@ -45,8 +45,8 @@ scryer_application::reason_codes! {
         ArtifactNotComponent => "PLUGIN_ARTIFACT_NOT_COMPONENT",
         /// the plugin needs {interface}, a WASI version this version of Scryer does not support
         WasiVersionUnsupported => "PLUGIN_WASI_VERSION_UNSUPPORTED",
-        /// the archive plugin was built for a WASI version whose files an archive plugin cannot read or write in this version of Scryer
-        ArchiveWasiFilesUnsupported => "PLUGIN_ARCHIVE_WASI_FILES_UNSUPPORTED",
+        /// the plugin was built for a WASI version whose files cannot be used with the plugin contract it implements
+        WasiFilesUnsupported => "PLUGIN_WASI_FILES_UNSUPPORTED",
     }
 }
 
@@ -81,7 +81,7 @@ mod tests {
                 "PLUGIN_NEWZNAB_PROFILE_INVALID",
                 "PLUGIN_ARTIFACT_NOT_COMPONENT",
                 "PLUGIN_WASI_VERSION_UNSUPPORTED",
-                "PLUGIN_ARCHIVE_WASI_FILES_UNSUPPORTED",
+                "PLUGIN_WASI_FILES_UNSUPPORTED",
             ]
         );
     }

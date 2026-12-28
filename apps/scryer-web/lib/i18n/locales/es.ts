@@ -2646,8 +2646,8 @@ const es: LocaleDictionary = {
     "El artefacto del plugin debe incluir al menos un resumen.",
   "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
     "El archivo del plugin no es un componente WebAssembly.",
-  "error.reason.PLUGIN_ARCHIVE_WASI_FILES_UNSUPPORTED":
-    "El plugin de archivos comprimidos se compiló para una versión de WASI cuyos archivos no pueden usar estos plugins en esta versión de Scryer.",
+  "error.reason.PLUGIN_WASI_FILES_UNSUPPORTED":
+    "El plugin se compiló para una versión de WASI cuyos archivos no se pueden usar con su contrato de plugin.",
   "error.reason.PLUGIN_WASI_VERSION_UNSUPPORTED":
     "El plugin se compiló para una versión de WASI que esta versión de Scryer no admite.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":

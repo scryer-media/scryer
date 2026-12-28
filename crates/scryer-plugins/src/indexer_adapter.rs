@@ -1,15 +1,14 @@
 use async_trait::async_trait;
 use scryer_application::{
-    AppError, AppResult, DownloadSourceKind, IndexerClient, IndexerErrorOperation,
-    IndexerErrorRecorder, IndexerFirstPageGate, IndexerFirstPageVerdict, IndexerLoginChallenge,
-    IndexerResponseAttributes, IndexerRoutingPlan, IndexerSearchCompletion,
-    IndexerSearchIncompleteReason as HostIncompleteReason, IndexerSearchPlanCapability,
-    IndexerSearchPlanRequest, IndexerSearchPlanSummary, IndexerSearchResponse, IndexerSearchResult,
-    IndexerSearchStrategyEvent, IndexerSearchStrategyEventSink, IndexerSearchStrategyRequest,
-    IndexerStatsTracker, MetadataEntity, NullIndexerStatsTracker, PluginDynamicConfigFields,
-    PluginFailureReason, ResolvedDownloadArtifact, SearchMode, extract_magnet_info_hash,
-    facet_definition_by_id, is_password_protection_marker, is_valid_magnet_uri,
-    normalize_release_password,
+    AppError, AppResult, IndexerClient, IndexerErrorOperation, IndexerErrorRecorder,
+    IndexerFirstPageGate, IndexerFirstPageVerdict, IndexerLoginChallenge, IndexerRoutingPlan,
+    IndexerSearchCompletion, IndexerSearchIncompleteReason as HostIncompleteReason,
+    IndexerSearchPlanCapability, IndexerSearchPlanRequest, IndexerSearchPlanSummary,
+    IndexerSearchResponse, IndexerSearchStrategyEvent, IndexerSearchStrategyEventSink,
+    IndexerSearchStrategyRequest, IndexerStatsTracker, MetadataEntity, NullIndexerStatsTracker,
+    PluginDynamicConfigFields, PluginFailureReason, ResolvedDownloadArtifact, SearchMode,
+    extract_magnet_info_hash, facet_definition_by_id, is_password_protection_marker,
+    is_valid_magnet_uri,
 };
 use scryer_domain::{IndexerConfig, ProxyConfig, TaggedAlias};
 use scryer_plugin_sdk::command::{
@@ -32,18 +31,24 @@ use crate::loader::{allowed_hosts_for_descriptor, parse_config_json_entries};
 use crate::login_session_carry::{LoginSessionCarry, LoginSessionKey};
 use crate::native_indexer::{IndexerBackend, IndexerBackendKind, NativeIndexer, record_operation};
 use crate::plugin_http_host::{IndexerErrorCaptureContext, ProxyPolicy};
+use crate::search_rows::{
+    ReplyFault, RowContext, SearchPage, SearchReply, decode_event, decode_reply,
+};
 use crate::types::{
-    ConfigFieldRole, IndexerProtocol, IndexerSourceKind, PluginDescriptor, PluginSearchContext,
-    PluginSearchOrigin, PluginSearchQueryKind, PluginSearchRequest, PluginSearchRequestKind,
-    PluginSearchResponse, PluginSearchSubjectKind, normalize_external_ids,
+    ConfigFieldRole, PluginDescriptor, PluginSearchContext, PluginSearchOrigin,
+    PluginSearchQueryKind, PluginSearchRequest, PluginSearchRequestKind, PluginSearchSubjectKind,
     normalize_indexer_info_hash, tagged_alias_to_sdk,
 };
 use crate::wasmtime_host::component_host::{
-    ComponentActor, ComponentContractVersion, ComponentHost, ComponentRuntime, GuestMemoryUsage,
-    INDEXER_MEMORY_CAP_ENV, IndexerMemoryPolicy, component_strategy_event_channel,
+    ComponentActor, ComponentCallError, ComponentContractVersion, ComponentHost, ComponentRuntime,
+    GuestMemoryUsage, INDEXER_MEMORY_CAP_ENV, IndexerMemoryPolicy,
+    component_strategy_event_channel,
 };
 use crate::wasmtime_host::engine;
 use crate::wasmtime_host::held_payload::{HeldPayloadScope, HeldPayloads};
+use crate::wasmtime_host::row_stream::{
+    ComponentReply, ReplyRows, RowLimits, RowScope, RowStrategies,
+};
 
 /// One configured indexer, backed by its `scryer:indexer` component.
 pub struct WasmIndexerClient {
@@ -51,7 +56,8 @@ pub struct WasmIndexerClient {
     indexer_id: String,
     indexer_name: String,
     indexer_base_url: String,
-    credential_parameter: Option<String>,
+    /// What turns a row of this indexer into a result.
+    row_context: Arc<RowContext>,
     host_caps: Option<scryer_plugin_sdk::PluginSearchCaps>,
     indexer_error_recorder: Arc<dyn IndexerErrorRecorder>,
     /// Counts outbound indexer requests. Defaults to the null tracker so the
@@ -76,6 +82,99 @@ struct ComponentIndexer {
     memory_policy: IndexerMemoryPolicy,
     invocation_lock: tokio::sync::Mutex<()>,
     actor: tokio::sync::Mutex<Option<ComponentActor>>,
+    idle: IdleTimer,
+}
+
+/// How long an instance nobody calls is kept.
+///
+/// Long enough to span the calls of one piece of work (the pages and retries of
+/// a search, the searches of a run of wanted items, a grab after an interactive
+/// search), short enough that an indexer used now and then holds no guest
+/// memory in between. Giving one up is cheap: the compiled component and its
+/// resolved imports stay with the client, so the next call instantiates and
+/// compiles nothing. An indexer that names its hosts itself also runs that one
+/// action again.
+const ACTOR_IDLE_PERIOD: std::time::Duration = std::time::Duration::from_mins(2);
+
+/// The one timer that drops an idle instance: set again whenever a call starts
+/// to use an instance or leaves one behind, cancelled when the instance is
+/// dropped for another reason, and aborted with its client.
+///
+/// It is set at the start as well because the caller may drop a call before it
+/// finishes. A call in flight holds the actor lock, which the timer needs.
+#[derive(Default)]
+struct IdleTimer {
+    /// Counts how often the timer was set, so that one that has already fired
+    /// knows that a later one replaced it.
+    uses: std::sync::atomic::AtomicU64,
+    task: std::sync::Mutex<Option<tokio::task::JoinHandle<()>>>,
+}
+
+impl IdleTimer {
+    fn set(&self, task: Option<tokio::task::JoinHandle<()>>) {
+        let mut current = self
+            .task
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(previous) = std::mem::replace(&mut *current, task) {
+            previous.abort();
+        }
+    }
+
+    fn uses(&self) -> u64 {
+        self.uses.load(std::sync::atomic::Ordering::Relaxed)
+    }
+}
+
+impl Drop for IdleTimer {
+    fn drop(&mut self) {
+        self.set(None);
+    }
+}
+
+/// Which indexer a release is logged for.
+struct ActorOwner {
+    indexer_id: String,
+    indexer_name: String,
+    plugin_id: String,
+}
+
+impl ComponentIndexer {
+    /// Drops the instance once [`ACTOR_IDLE_PERIOD`] passes without a call.
+    /// Called under the actor lock.
+    fn arm_idle_release(self: &Arc<Self>, owner: ActorOwner) {
+        let indexer = Arc::downgrade(self);
+        let uses = self
+            .idle
+            .uses
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+            + 1;
+        // The period starts here, not when the task first runs.
+        let period = tokio::time::sleep(ACTOR_IDLE_PERIOD);
+        self.idle.set(Some(tokio::spawn(async move {
+            period.await;
+            if let Some(indexer) = indexer.upgrade() {
+                indexer.release_idle(uses, &owner).await;
+            }
+        })));
+    }
+
+    async fn release_idle(&self, uses: u64, owner: &ActorOwner) {
+        let mut actor = self.actor.lock().await;
+        if self.idle.uses() != uses {
+            return;
+        }
+        if let Some(idle) = actor.take() {
+            tracing::debug!(
+                indexer_id = %owner.indexer_id,
+                indexer = %owner.indexer_name,
+                plugin = %owner.plugin_id,
+                guest_memory_bytes = idle.memory_usage().resident_bytes,
+                actor = ActorRelease::Idle.as_str(),
+                "indexer component instance released"
+            );
+        }
+    }
 }
 
 /// What happened to the retained component actor after one invocation.
@@ -93,6 +192,8 @@ enum ActorRelease {
     /// paging deep catch-up feeds, so re-instantiating costs far less than
     /// retaining a Store sized for the deepest page burst.
     Rss,
+    /// Dropped because no call came for [`ACTOR_IDLE_PERIOD`].
+    Idle,
     /// Dropped because the call trapped, timed out, was cancelled, or hit
     /// the memory cap.
     Error,
@@ -104,6 +205,7 @@ impl ActorRelease {
             Self::Retained => "retained",
             Self::Watermark => "watermark",
             Self::Rss => "rss",
+            Self::Idle => "idle",
             Self::Error => "error",
         }
     }
@@ -132,7 +234,7 @@ impl ActorRelease {
 }
 
 struct PluginSearchCallResponse {
-    response: PluginSearchResponse,
+    response: SearchPage,
     completion: IndexerSearchCompletion,
 }
 
@@ -166,9 +268,9 @@ fn native_plugin_result<T>(result: Result<T, scryer_nab::NabError>) -> PluginRes
 }
 
 /// The export one component call runs.
-#[derive(Clone, Copy)]
 enum ComponentExport {
-    Search,
+    /// The scope takes the rows of a component that streams them.
+    Search(RowScope),
     Action,
 }
 
@@ -482,12 +584,17 @@ impl WasmIndexerClient {
         } else {
             None
         };
+        let row_context = Arc::new(RowContext::new(
+            &descriptor,
+            &indexer_name,
+            credential_parameter,
+        ));
         Ok(Self {
             descriptor,
+            row_context,
             host_caps,
             accounting: scryer_application::IndexerAccountingContext::for_config(&config),
             indexer_base_url,
-            credential_parameter,
             indexer_id: config.id,
             indexer_name,
             indexer_error_recorder,
@@ -500,6 +607,7 @@ impl WasmIndexerClient {
                 memory_policy,
                 invocation_lock: tokio::sync::Mutex::new(()),
                 actor: tokio::sync::Mutex::new(None),
+                idle: IdleTimer::default(),
             }),
         })
     }
@@ -616,6 +724,14 @@ impl WasmIndexerClient {
         }
     }
 
+    fn actor_owner(&self) -> ActorOwner {
+        ActorOwner {
+            indexer_id: self.indexer_id.clone(),
+            indexer_name: self.indexer_name.clone(),
+            plugin_id: self.descriptor.id.clone(),
+        }
+    }
+
     /// Decide whether the actor survives this invocation, drop it if not, and
     /// log what the guest cost. Returns the guest's memory usage so a failure
     /// can be attributed to the memory cap.
@@ -633,6 +749,11 @@ impl WasmIndexerClient {
             ActorRelease::after_invocation(context, usage, self.component.memory_policy, failed);
         if release.drops_actor() {
             actor.take();
+        }
+        if actor.is_some() {
+            self.component.arm_idle_release(self.actor_owner());
+        } else {
+            self.component.idle.set(None);
         }
         let duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
         match self.component.backend.kind() {
@@ -704,7 +825,7 @@ impl WasmIndexerClient {
         operation: &'static str,
         context: IndexerErrorOperation,
         cancel_token: &CancellationToken,
-    ) -> AppResult<PluginResult<PluginSearchResponse>> {
+    ) -> AppResult<SearchReply> {
         if let IndexerBackend::Native(native) = &self.component.backend {
             return match self
                 .invoke_native(
@@ -716,26 +837,57 @@ impl WasmIndexerClient {
                 )
                 .await?
             {
-                PluginIndexerCommandResult::Search(result) => Ok(result),
+                PluginIndexerCommandResult::Search(result) => {
+                    Ok(SearchReply::from_native(&self.row_context, result))
+                }
                 PluginIndexerCommandResult::Action(_) => Err(wrong_native_result(operation)),
             };
         }
         let encoded = scryer_codec::json::to_vec(&request).map_err(component_request_error)?;
         drop(request);
-        let bytes = self
+        let reply = self
             .invoke_component(
-                ComponentExport::Search,
+                ComponentExport::Search(self.row_scope(RowStrategies::Search)),
                 encoded,
                 operation,
                 context,
                 Some(cancel_token),
             )
             .await?;
-        // Plugin-produced JSON: decoded with the tolerance plugins were built against.
-        let result = scryer_codec::json::legacy::from_slice(&bytes)
-            .map_err(|error| self.unreadable_reply(operation, &error))?;
+        let result = decode_reply(&self.row_context, reply).map_err(|fault| match fault {
+            ReplyFault::Unreadable(error) => self.unreadable_reply(operation, &error),
+            ReplyFault::Rows(refusal) => {
+                self.call_failed(operation, None, &ComponentCallError::Rows(refusal))
+            }
+        })?;
         self.share_login_session();
         Ok(result)
+    }
+
+    /// Takes the rows a component streams for one operation.
+    fn row_scope(&self, strategies: RowStrategies) -> RowScope {
+        RowScope {
+            context: Arc::clone(&self.row_context),
+            strategies,
+            limits: RowLimits::for_responses_of(self.component.host.max_response_bytes()),
+        }
+    }
+
+    fn call_failed(
+        &self,
+        operation: &str,
+        usage: Option<GuestMemoryUsage>,
+        error: &ComponentCallError,
+    ) -> AppError {
+        self.component_call_error(
+            operation,
+            usage,
+            error.reason(),
+            format!(
+                "indexer component {} {operation} failed: {error}",
+                self.descriptor.id
+            ),
+        )
     }
 
     /// Run one action with the retained instance or the native engine, and
@@ -772,10 +924,10 @@ impl WasmIndexerClient {
             };
         }
         let encoded = encode_action(action, payload).map_err(component_request_error)?;
-        let bytes = self
+        let reply = self
             .invoke_component(ComponentExport::Action, encoded, operation, context, None)
             .await?;
-        let result = match decode_action_reply(&bytes) {
+        let result = match decode_action_reply(&reply.json) {
             Ok(result) => Ok(result),
             Err(ActionReplyFault::WrongShape(error)) => Err(wrong_shape(&error)),
             Err(ActionReplyFault::Unreadable(error)) => {
@@ -823,7 +975,7 @@ impl WasmIndexerClient {
         operation: &'static str,
         context: IndexerErrorOperation,
         cancel_token: Option<&CancellationToken>,
-    ) -> AppResult<Vec<u8>> {
+    ) -> AppResult<ComponentReply> {
         let indexer = &self.component;
         record_operation(indexer.backend.kind(), operation);
         let token = cancel_token.cloned().unwrap_or_else(CancellationToken::new);
@@ -834,6 +986,7 @@ impl WasmIndexerClient {
         if actor.is_none() {
             *actor = Some(self.initialize_component(&token).await?);
         }
+        indexer.arm_idle_release(self.actor_owner());
 
         let started = std::time::Instant::now();
         let call = async {
@@ -842,8 +995,13 @@ impl WasmIndexerClient {
             };
             tokio::time::timeout(indexer.timeout, async move {
                 match export {
-                    ComponentExport::Search => actor.search(request).await,
-                    ComponentExport::Action => actor.action(request).await,
+                    ComponentExport::Search(rows) => actor.search(request, rows).await,
+                    ComponentExport::Action => actor.action(request).await.map(|reply| {
+                        reply.map(|json| ComponentReply {
+                            json,
+                            rows: ReplyRows::InJson,
+                        })
+                    }),
                 }
             })
             .await
@@ -858,12 +1016,7 @@ impl WasmIndexerClient {
                 Ok(Err(error)) => {
                     let usage =
                         self.finish_actor_invocation(&mut actor, operation, context, started, 0, true);
-                    return Err(self.component_call_error(
-                        operation,
-                        usage,
-                        PluginFailureReason::HostFailure,
-                        format!("indexer component {} {operation} failed: {error}", self.descriptor.id),
-                    ));
+                    return Err(self.call_failed(operation, usage, &error));
                 }
                 Err(_) => {
                     let usage =
@@ -881,7 +1034,7 @@ impl WasmIndexerClient {
                 }
             },
         };
-        let response_bytes = response.as_ref().map_or_default(Vec::len);
+        let response_bytes = response.as_ref().map_or_default(ComponentReply::bytes);
         let usage = self.finish_actor_invocation(
             &mut actor,
             operation,
@@ -1024,7 +1177,8 @@ impl WasmIndexerClient {
                     break;
                 };
                 let strategy_id = event.strategy_id.clone();
-                forward_strategy_event(self, event, attested, event_sink).await?;
+                let reply = SearchReply::from_native(&self.row_context, event.result);
+                forward_strategy_event(event.strategy_id, reply, attested, event_sink).await?;
                 emitted_strategy_ids.push(strategy_id);
             }
             Ok(PluginSearchPlanSummary {
@@ -1106,6 +1260,13 @@ impl WasmIndexerClient {
             indexer.host.finish_indexer_error_capture(result.is_err());
             return result;
         }
+        let rows = self.row_scope(RowStrategies::Plan(
+            request
+                .strategies
+                .iter()
+                .map(|strategy| strategy.strategy_id.clone())
+                .collect(),
+        ));
         let request = scryer_codec::json::to_vec(request).map_err(|error| {
             AppError::Repository(format!(
                 "failed to encode indexer component strategy plan: {error}"
@@ -1127,6 +1288,8 @@ impl WasmIndexerClient {
             }
         }
 
+        indexer.arm_idle_release(self.actor_owner());
+
         const PLAN_OPERATION: &str = "strategy_plan";
         let started = std::time::Instant::now();
         let (raw_event_tx, mut raw_event_rx) = component_strategy_event_channel();
@@ -1137,7 +1300,7 @@ impl WasmIndexerClient {
             };
             let call = tokio::time::timeout(
                 indexer.timeout,
-                component_actor.search_plan(request, raw_event_tx),
+                component_actor.search_plan(request, rows, raw_event_tx),
             );
             tokio::pin!(call);
             loop {
@@ -1151,7 +1314,7 @@ impl WasmIndexerClient {
                         };
                         if let Err(error) = forward_component_strategy_event(
                             self,
-                            &event,
+                            event,
                             attested,
                             event_sink,
                         )
@@ -1164,10 +1327,15 @@ impl WasmIndexerClient {
                     result = &mut call => {
                         break match result {
                             Ok(Ok(response)) => Ok(response),
-                            Ok(Err(error)) => Err(AppError::Repository(format!(
-                                "indexer component {} strategy plan failed: {error}",
-                                self.descriptor.id
-                            ))),
+                            Ok(Err(error @ ComponentCallError::Rows(_))) => {
+                                Err(self.call_failed(PLAN_OPERATION, None, &error))
+                            }
+                            Ok(Err(ComponentCallError::Failed(error))) => {
+                                Err(AppError::Repository(format!(
+                                    "indexer component {} strategy plan failed: {error}",
+                                    self.descriptor.id
+                                )))
+                            }
                             Err(_) => Err(AppError::Repository(format!(
                                 "indexer component {} strategy plan timed out after {} ms",
                                 self.descriptor.id,
@@ -1219,7 +1387,7 @@ impl WasmIndexerClient {
         };
         while let Ok(event) = raw_event_rx.try_recv() {
             if let Err(error) =
-                forward_component_strategy_event(self, &event, attested, event_sink).await
+                forward_component_strategy_event(self, event, attested, event_sink).await
             {
                 self.finish_actor_invocation(
                     &mut actor,
@@ -1629,12 +1797,12 @@ fn decode_grab_result(
 }
 
 fn decode_search_result(
-    result: PluginResult<PluginSearchResponse>,
+    result: SearchReply,
     attested: bool,
     context: &str,
 ) -> AppResult<PluginSearchCallResponse> {
     match result {
-        PluginResult::Ok(response) => Ok(PluginSearchCallResponse {
+        SearchReply::Answered(response) => Ok(PluginSearchCallResponse {
             response,
             completion: if attested {
                 IndexerSearchCompletion::Complete
@@ -1645,16 +1813,12 @@ fn decode_search_result(
                 }
             },
         }),
-        PluginResult::Err(PluginError {
-            details:
-                Some(PluginErrorDetails::IndexerSearch(IndexerSearchPluginError::PartialResults {
-                    response,
-                    reason,
-                    retry_after_seconds,
-                })),
-            ..
-        }) => Ok(PluginSearchCallResponse {
-            response: *response,
+        SearchReply::Partial {
+            page,
+            reason,
+            retry_after_seconds,
+        } => Ok(PluginSearchCallResponse {
+            response: page,
             completion: IndexerSearchCompletion::Partial {
                 reason: Some(host_incomplete_reason(reason)),
                 retry_after: retry_after_seconds
@@ -1662,7 +1826,7 @@ fn decode_search_result(
                     .map(std::time::Duration::from_secs),
             },
         }),
-        PluginResult::Err(PluginError {
+        SearchReply::Failed(PluginError {
             public_message,
             details:
                 Some(PluginErrorDetails::IndexerSearch(IndexerSearchPluginError::Deferred {
@@ -1683,7 +1847,7 @@ fn decode_search_result(
             };
             Err(AppError::temporary_unavailable(message, retry_after))
         }
-        PluginResult::Err(error) => Err(indexer_search_plugin_error(error, context)),
+        SearchReply::Failed(error) => Err(indexer_search_plugin_error(error, context)),
     }
 }
 
@@ -2296,301 +2460,6 @@ fn generic_search_fallback_request(
     fallback
 }
 
-#[cfg(test)]
-fn merge_result_extra(
-    result: &scryer_plugin_sdk::PluginSearchResult,
-) -> std::collections::HashMap<String, serde_json::Value> {
-    merge_result_extra_from(result, result.provider_extra.clone())
-}
-
-/// The result's typed fields as extra entries, with `provider_extra` (taken
-/// out of the result by the caller, never copied) filling every key the typed
-/// fields left unset.
-fn merge_result_extra_from(
-    result: &scryer_plugin_sdk::PluginSearchResult,
-    provider_extra: std::collections::HashMap<String, serde_json::Value>,
-) -> std::collections::HashMap<String, serde_json::Value> {
-    let mut extra = std::collections::HashMap::new();
-
-    insert_value(&mut extra, "source_kind", result.source_kind);
-    insert_value(&mut extra, "protocol", result.protocol);
-
-    let normalized_external_ids = normalize_external_ids(
-        result
-            .external_ids
-            .iter()
-            .map(|(key, value)| (key.as_str(), value.as_str())),
-    );
-    if !normalized_external_ids.is_empty() {
-        insert_json(&mut extra, "external_ids", &normalized_external_ids);
-        if let Some(imdb_id) = normalized_external_ids.get("imdb_id") {
-            insert_json(&mut extra, "response_imdbid", imdb_id);
-        }
-        if let Some(tvdb_id) = normalized_external_ids.get("tvdb_id") {
-            insert_json(&mut extra, "response_tvdbid", tvdb_id);
-        }
-        if let Some(anidb_id) = normalized_external_ids.get("anidb_id") {
-            insert_json(&mut extra, "response_anidbid", anidb_id);
-        }
-    }
-
-    if !result.categories.is_empty() {
-        insert_json(&mut extra, "categories", &result.categories);
-    }
-    if !result.provider_categories.is_empty() {
-        insert_json(
-            &mut extra,
-            "provider_categories",
-            &result.provider_categories,
-        );
-    }
-
-    if let Some(magnet_url) = result.magnet_url.as_deref() {
-        insert_json(&mut extra, "magnet_url", magnet_url);
-        insert_json(&mut extra, "magnet_uri", magnet_url);
-    }
-
-    let info_hash_v1 = normalize_indexer_info_hash(result.info_hash_v1.as_deref())
-        .filter(|value| value.len() == 40);
-    let info_hash_v2 = normalize_indexer_info_hash(result.info_hash_v2.as_deref())
-        .filter(|value| value.len() == 64);
-    if let Some(info_hash_v1) = info_hash_v1.as_deref() {
-        insert_json(&mut extra, "info_hash_v1", info_hash_v1);
-        insert_json(&mut extra, "info_hash", info_hash_v1);
-    }
-    if let Some(info_hash_v2) = info_hash_v2.as_deref() {
-        insert_json(&mut extra, "info_hash_v2", info_hash_v2);
-    }
-
-    insert_value(&mut extra, "seeders", result.seeders);
-    insert_value(&mut extra, "peers", result.peers);
-    insert_value(&mut extra, "leechers", result.leechers);
-    insert_value(
-        &mut extra,
-        "download_volume_factor",
-        result.download_volume_factor,
-    );
-    insert_value(
-        &mut extra,
-        "upload_volume_factor",
-        result.upload_volume_factor,
-    );
-    insert_value(
-        &mut extra,
-        "downloadvolumefactor",
-        result.download_volume_factor,
-    );
-    insert_value(
-        &mut extra,
-        "uploadvolumefactor",
-        result.upload_volume_factor,
-    );
-    insert_value(&mut extra, "origin", result.origin.as_deref());
-    insert_value(&mut extra, "source", result.source.as_deref());
-    insert_value(&mut extra, "container", result.container.as_deref());
-    insert_value(&mut extra, "codec", result.codec.as_deref());
-    insert_value(&mut extra, "resolution", result.resolution.as_deref());
-
-    if !result.indexer_flags.is_empty() {
-        insert_json(&mut extra, "indexer_flags", &result.indexer_flags);
-    }
-
-    insert_value(&mut extra, "comment_url", result.comment_url.as_deref());
-    insert_value(&mut extra, "minimum_seed_ratio", result.minimum_seed_ratio);
-    insert_value(
-        &mut extra,
-        "minimum_seed_time_minutes",
-        result.minimum_seed_time_minutes,
-    );
-    insert_value(
-        &mut extra,
-        "season_pack_seed_ratio",
-        result.season_pack_seed_ratio,
-    );
-    insert_value(
-        &mut extra,
-        "season_pack_seed_time_minutes",
-        result.season_pack_seed_time_minutes,
-    );
-
-    for (key, value) in provider_extra {
-        extra.entry(key).or_insert(value);
-    }
-
-    extra
-}
-
-/// Lift the indexer-asserted response attrs the auto evaluator consumes (the
-/// A2(2) id disambiguator and the D2 category veto) out of the merged extra map.
-/// Both the SDK-typed `external_ids`/`categories` fields and the `response_*`
-/// keys plugins set directly through `provider_extra` land there, so a single
-/// read covers every plugin shape without touching the ABI.
-fn response_attributes(
-    extra: &std::collections::HashMap<String, serde_json::Value>,
-    standard_category_names: bool,
-) -> IndexerResponseAttributes {
-    let external_ids = extra
-        .get("external_ids")
-        .and_then(|value| value.as_object());
-    let response_id = |normalized_key: &str, response_key: &str| {
-        external_ids
-            .and_then(|ids| ids.get(normalized_key))
-            .or_else(|| extra.get(response_key))
-            .and_then(response_attribute_id)
-    };
-
-    IndexerResponseAttributes {
-        tvdb_id: response_id("tvdb_id", "response_tvdbid"),
-        tmdb_id: response_id("tmdb_id", "response_tmdbid"),
-        imdb_id: response_id("imdb_id", "response_imdbid"),
-        anidb_id: response_id("anidb_id", "response_anidbid"),
-        categories: response_attribute_categories(extra, standard_category_names),
-        ..Default::default()
-    }
-}
-
-/// The Cardigann engine names a result's categories with the standard Newznab
-/// names its definition maps to; no other plugin's category names are read as
-/// standard ones.
-fn names_standard_categories(descriptor: &PluginDescriptor) -> bool {
-    descriptor.id == "cardigann-engine" && descriptor.provider_type() == "cardigann"
-}
-
-/// Newznab writes `0` for "no id", so it is treated as absence rather than as a
-/// disagreeing assertion.
-fn response_attribute_id(value: &serde_json::Value) -> Option<String> {
-    response_attribute_text(value).filter(|value| value != "0")
-}
-
-/// Categories from both the SDK-typed field and the provider-specific list, in
-/// indexer order, deduped — a dual-categorized item keeps every value so the
-/// set-level rule can find the compatible one.
-///
-/// With `standard_category_names`, a standard Newznab category the result
-/// names (`Audio/Lossless`) becomes its id (`3040`); site categories stay as
-/// the site gives them.
-fn response_attribute_categories(
-    extra: &std::collections::HashMap<String, serde_json::Value>,
-    standard_category_names: bool,
-) -> Vec<String> {
-    let mut categories: Vec<String> = Vec::new();
-    for key in ["categories", "provider_categories"] {
-        let Some(values) = extra.get(key).and_then(|value| value.as_array()) else {
-            continue;
-        };
-        for category in values.iter().filter_map(response_attribute_text) {
-            let category = if standard_category_names && key == "categories" {
-                scryer_domain::newznab_categories::newznab_standard_category_id(&category)
-                    .map_or(category, |id| id.to_string())
-            } else {
-                category
-            };
-            if !categories.contains(&category) {
-                categories.push(category);
-            }
-        }
-    }
-    categories
-}
-
-fn response_attribute_text(value: &serde_json::Value) -> Option<String> {
-    let text = match value {
-        serde_json::Value::String(text) => text.trim().to_string(),
-        serde_json::Value::Number(number) => number.to_string(),
-        _ => return None,
-    };
-    (!text.is_empty()).then_some(text)
-}
-
-fn explicit_source_kind(
-    result: &scryer_plugin_sdk::PluginSearchResult,
-    extra: &std::collections::HashMap<String, serde_json::Value>,
-) -> Option<DownloadSourceKind> {
-    match result.source_kind {
-        Some(IndexerSourceKind::Usenet) => Some(DownloadSourceKind::NzbUrl),
-        Some(IndexerSourceKind::Http) => Some(DownloadSourceKind::HttpResource),
-        Some(IndexerSourceKind::Torrent) => {
-            if result
-                .magnet_url
-                .as_deref()
-                .is_some_and(is_valid_magnet_uri)
-                || extra
-                    .get("magnet_uri")
-                    .and_then(serde_json::Value::as_str)
-                    .is_some_and(is_valid_magnet_uri)
-            {
-                Some(DownloadSourceKind::MagnetUri)
-            } else {
-                Some(DownloadSourceKind::TorrentFile)
-            }
-        }
-        Some(IndexerSourceKind::Generic) | None => match result.protocol {
-            Some(IndexerProtocol::Usenet) => Some(DownloadSourceKind::NzbUrl),
-            Some(IndexerProtocol::Http) => Some(DownloadSourceKind::HttpResource),
-            Some(IndexerProtocol::Torrent) => {
-                if result
-                    .magnet_url
-                    .as_deref()
-                    .is_some_and(is_valid_magnet_uri)
-                    || extra
-                        .get("magnet_uri")
-                        .and_then(serde_json::Value::as_str)
-                        .is_some_and(is_valid_magnet_uri)
-                {
-                    Some(DownloadSourceKind::MagnetUri)
-                } else {
-                    Some(DownloadSourceKind::TorrentFile)
-                }
-            }
-            _ => None,
-        },
-    }
-}
-
-fn plugin_password_hint(
-    result: &scryer_plugin_sdk::PluginSearchResult,
-    extra: &std::collections::HashMap<String, serde_json::Value>,
-) -> Option<String> {
-    // Both fields come from the indexer, and plugins forward whatever the
-    // indexer's password attribute held, so a protection marker can arrive in
-    // the typed hint as well as in the legacy provider-extra field.
-    result
-        .password_hint
-        .as_deref()
-        .filter(|value| !is_password_protection_marker(value))
-        .and_then(|value| normalize_release_password(Some(value)))
-        .or_else(|| {
-            extra
-                .get("password")
-                .and_then(|value| value.as_str())
-                .filter(|value| !is_password_protection_marker(value))
-                .and_then(|value| normalize_release_password(Some(value)))
-        })
-}
-
-fn insert_json<T: serde::Serialize>(
-    extra: &mut std::collections::HashMap<String, serde_json::Value>,
-    key: &str,
-    value: T,
-) {
-    if !extra.contains_key(key)
-        && let Ok(value) = serde_json::to_value(value)
-    {
-        if value.is_null() {
-            return;
-        }
-        extra.insert(key.to_string(), value);
-    }
-}
-
-fn insert_value<T: serde::Serialize>(
-    extra: &mut std::collections::HashMap<String, serde_json::Value>,
-    key: &str,
-    value: T,
-) {
-    insert_json(extra, key, value);
-}
-
 fn provider_stops_continuation(completion: IndexerSearchCompletion) -> bool {
     matches!(
         completion,
@@ -2610,10 +2479,7 @@ fn preserve_raw_provider_stop(mut response: PluginSearchCallResponse) -> PluginS
     response
 }
 
-fn host_search_response(
-    client: &WasmIndexerClient,
-    response: PluginSearchCallResponse,
-) -> IndexerSearchResponse {
+fn host_search_response(response: PluginSearchCallResponse) -> IndexerSearchResponse {
     let PluginSearchCallResponse {
         response,
         completion,
@@ -2628,70 +2494,9 @@ fn host_search_response(
     } else {
         completion
     };
-    let source = format!(
-        "{} ({})",
-        client.indexer_name,
-        client.descriptor.provider_type()
-    );
-    let results = response
-        .results
-        .into_iter()
-        .map(|mut result| {
-            let provider_extra = std::mem::take(&mut result.provider_extra);
-            let extra = merge_result_extra_from(&result, provider_extra);
-            let mut response_attributes =
-                response_attributes(&extra, names_standard_categories(&client.descriptor));
-            let password_hint = plugin_password_hint(&result, &extra);
-            let source_kind = explicit_source_kind(&result, &extra).or_else(|| {
-                DownloadSourceKind::infer_from_indexer_result(
-                    Some(client.descriptor.plugin_type()),
-                    result.download_url.as_deref(),
-                    result.link.as_deref(),
-                    &extra,
-                )
-            });
-
-            response_attributes.original = result.attributes;
-            response_attributes.credential_parameter = client.credential_parameter.clone();
-            IndexerSearchResult {
-                indexer_id: None,
-                source: source.clone(),
-                title: result.title,
-                link: result.link,
-                download_url: result.download_url,
-                source_kind,
-                size_bytes: result.size_bytes,
-                published_at: result
-                    .published_at
-                    .map(scryer_domain::publish_time::normalize_publish_time),
-                thumbs_up: result.thumbs_up,
-                thumbs_down: result.thumbs_down,
-                indexer_languages: (!result.languages.is_empty()).then_some(result.languages),
-                indexer_subtitles: (!result.subtitles.is_empty()).then_some(result.subtitles),
-                indexer_grabs: result.grabs,
-                password_hint,
-                candidate_token: None,
-                parsed_release_metadata: None,
-                quality_profile_decision: None,
-                extra,
-                response_attributes,
-                guid: result.guid,
-                info_url: result.info_url,
-                provenance: None,
-                queue_scope: None,
-                coverage_scope: None,
-                auto_eligible: None,
-                auto_decision_code: None,
-                auto_decision_summary: None,
-                release_listing_json: None,
-                http: result.http,
-            }
-        })
-        .collect();
-
     IndexerSearchResponse {
         next_cursor: response.next_cursor,
-        results,
+        results: response.results,
         indexer_outcomes: Vec::new(),
         completion,
         api_current: response.api_current,
@@ -2703,36 +2508,36 @@ fn host_search_response(
 
 async fn forward_component_strategy_event(
     client: &WasmIndexerClient,
-    bytes: &[u8],
+    event: ComponentReply,
     attested: bool,
     sink: &IndexerSearchStrategyEventSink,
 ) -> AppResult<()> {
-    // Plugin-produced JSON: decoded with the tolerance plugins were built against.
-    let event = scryer_codec::json::legacy::from_slice::<PluginSearchStrategyEvent>(bytes)
-        .map_err(|error| {
-            AppError::Repository(format!(
+    let (strategy_id, reply) =
+        decode_event(&client.row_context, event).map_err(|fault| match fault {
+            ReplyFault::Unreadable(error) => AppError::Repository(format!(
                 "indexer component {} emitted an invalid strategy event: {error}",
                 client.descriptor.id
-            ))
+            )),
+            ReplyFault::Rows(refusal) => client.call_failed(
+                "strategy plan event",
+                None,
+                &ComponentCallError::Rows(refusal),
+            ),
         })?;
-    forward_strategy_event(client, event, attested, sink).await
+    forward_strategy_event(strategy_id, reply, attested, sink).await
 }
 
 /// Hand one finished strategy to the caller, decoded as a search result.
 async fn forward_strategy_event(
-    client: &WasmIndexerClient,
-    event: PluginSearchStrategyEvent,
+    strategy_id: String,
+    reply: SearchReply,
     attested: bool,
     sink: &IndexerSearchStrategyEventSink,
 ) -> AppResult<()> {
-    let response = decode_search_result(
-        event.result,
-        attested,
-        "indexer strategy-plan component event",
-    )
-    .map(|response| host_search_response(client, response));
+    let response = decode_search_result(reply, attested, "indexer strategy-plan component event")
+        .map(host_search_response);
     sink.send(IndexerSearchStrategyEvent {
-        strategy_id: event.strategy_id,
+        strategy_id,
         response,
     })
     .await
@@ -2763,7 +2568,7 @@ struct PagedRead {
     first_page_fingerprint: Option<String>,
     pages: u32,
     unattested: bool,
-    merged: Option<PluginSearchResponse>,
+    merged: Option<SearchPage>,
 }
 
 /// What a paged search does after a page.
@@ -2993,7 +2798,7 @@ impl WasmIndexerClient {
         // The native engine serves the 1.1 world its built-in artifact
         // targets; a component reports its own.
         if let IndexerBackend::Component(runtime) = &self.component.backend
-            && runtime.contract_version() != ComponentContractVersion::V1_1
+            && runtime.contract_version() == ComponentContractVersion::V1_0
         {
             return None;
         }
@@ -3078,7 +2883,7 @@ impl WasmIndexerClient {
                     first_page_gate,
                 )
                 .await?;
-            return Ok(host_search_response(self, response));
+            return Ok(host_search_response(response));
         }
         let legacy_adapter_fallback = self.declared_search_plan_capability().is_none();
         let response = match self
@@ -3114,7 +2919,7 @@ impl WasmIndexerClient {
         };
         // Preserve unexpected cursors too: the boundary below must not mistake
         // a successful page from a misdeclared plugin for an exhausted search.
-        Ok(host_search_response(self, response))
+        Ok(host_search_response(response))
     }
 }
 
@@ -3525,10 +3330,7 @@ impl IndexerClient for WasmIndexerClient {
                     cancel_token,
                 )
                 .await?;
-            return Ok(host_search_response(
-                self,
-                preserve_raw_provider_stop(response),
-            ));
+            return Ok(host_search_response(preserve_raw_provider_stop(response)));
         }
         self.search_with_request(
             request,
@@ -3677,7 +3479,13 @@ mod tests {
     use std::assert_matches;
 
     use crate::held_guest_tests::{self, FAULT, GuestReply, GuestWorld, HeldPart, HeldStep, guest};
+    use crate::search_rows::{merge_result_extra, plugin_password_hint, response_attributes};
+    use crate::types::{IndexerProtocol, IndexerSourceKind};
     use crate::wasmtime_host::held_payload::PayloadError;
+    use scryer_plugin_sdk::PluginSearchResult;
+
+    mod idle;
+    mod rows;
 
     /// The reply a component sends for one action, read as the host reads it.
     fn action_reply<T: serde::de::DeserializeOwned>(
@@ -3976,14 +3784,21 @@ mod tests {
         assert!(validate_network_endpoints(b"{}").is_err());
     }
 
+    /// What converts the rows of a synthetic newznab indexer.
+    fn row_context() -> RowContext {
+        RowContext::new(&descriptor_with_base_url_role("newznab"), "Synthetic", None)
+    }
+
     fn page(titles: &[&str], next_cursor: Option<&str>) -> PluginSearchCallResponse {
         PluginSearchCallResponse {
-            response: PluginSearchResponse {
+            response: SearchPage {
                 results: titles
                     .iter()
-                    .map(|title| scryer_plugin_sdk::PluginSearchResult {
-                        title: (*title).to_string(),
-                        ..Default::default()
+                    .map(|title| {
+                        row_context().result(PluginSearchResult {
+                            title: (*title).to_string(),
+                            ..Default::default()
+                        })
                     })
                     .collect(),
                 next_cursor: next_cursor.map(str::to_string),
@@ -4632,19 +4447,11 @@ mod tests {
     #[test]
     fn partial_search_preserves_typed_reason_and_retry_delay() {
         let decoded = decode_search_result(
-            PluginResult::Err(PluginError {
-                code: scryer_plugin_sdk::PluginErrorCode::Temporary,
-                public_message: "partial search".to_string(),
-                debug_message: None,
-                retry_after_seconds: None,
-                details: Some(PluginErrorDetails::IndexerSearch(
-                    IndexerSearchPluginError::PartialResults {
-                        response: Box::new(PluginSearchResponse::default()),
-                        reason: PluginIncompleteReason::PageCeilingReached,
-                        retry_after_seconds: Some(45),
-                    },
-                )),
-            }),
+            SearchReply::Partial {
+                page: SearchPage::default(),
+                reason: PluginIncompleteReason::PageCeilingReached,
+                retry_after_seconds: Some(45),
+            },
             true,
             "test search",
         )
@@ -4665,7 +4472,7 @@ mod tests {
     #[test]
     fn deferred_rate_limit_keeps_the_plugin_retry_after_on_the_error() {
         let error = decode_search_result(
-            PluginResult::Err(PluginError {
+            SearchReply::Failed(PluginError {
                 code: PluginErrorCode::RateLimited,
                 public_message: "Newznab upstream rate limit reached".to_string(),
                 debug_message: Some("HTTP 429 after 1 attempt(s) and 0s total wait".to_string()),
@@ -4696,7 +4503,7 @@ mod tests {
     #[test]
     fn component_api_key_rejection_is_actionable_without_exposing_debug_detail() {
         let error = decode_search_result(
-            PluginResult::Err(PluginError {
+            SearchReply::Failed(PluginError {
                 code: PluginErrorCode::Temporary,
                 public_message: "indexer component failed".to_string(),
                 debug_message: Some(
@@ -4723,8 +4530,14 @@ mod tests {
     fn a_plugin_code_the_sdk_never_named_reaches_the_client_as_its_own_reason() {
         // What a guest writes for a code newer than any host or SDK release.
         let bytes = br#"{"err":{"code":"geo_blocked","public_message":"The site refuses requests from this region","debug_message":"form answered 451 with key=example-secret"}}"#;
-        let result = serde_json::from_slice::<PluginResult<PluginSearchResponse>>(bytes)
-            .expect("an unknown code decodes unchanged");
+        let result = decode_reply(
+            &row_context(),
+            ComponentReply {
+                json: bytes.to_vec(),
+                rows: ReplyRows::InJson,
+            },
+        )
+        .expect("an unknown code decodes unchanged");
 
         let error = decode_search_result(result, true, "indexer search")
             .err()
@@ -4741,7 +4554,7 @@ mod tests {
 
     fn coded_search_error(code: &str, public_message: &str, debug_message: &str) -> AppError {
         decode_search_result(
-            PluginResult::Err(PluginError {
+            SearchReply::Failed(PluginError {
                 code: PluginErrorCode::from(code),
                 public_message: public_message.to_string(),
                 debug_message: Some(debug_message.to_string()),
@@ -4806,7 +4619,7 @@ mod tests {
     #[test]
     fn a_plugin_search_error_names_its_reason_and_keeps_its_public_sentence() {
         let error = decode_search_result(
-            PluginResult::Err(PluginError {
+            SearchReply::Failed(PluginError {
                 code: PluginErrorCode::AuthFailed,
                 public_message: "Tracker login failed: account disabled".to_string(),
                 debug_message: Some("login form answered 200 with key=example-secret".to_string()),
@@ -4835,7 +4648,7 @@ mod tests {
     #[test]
     fn unattested_success_is_typed_as_incomplete() {
         let decoded = decode_search_result(
-            PluginResult::Ok(PluginSearchResponse::default()),
+            SearchReply::Answered(SearchPage::default()),
             false,
             "test search",
         )
@@ -5709,6 +5522,7 @@ mod tests {
         for release in [
             ActorRelease::Watermark,
             ActorRelease::Rss,
+            ActorRelease::Idle,
             ActorRelease::Error,
         ] {
             assert!(release.drops_actor(), "{release:?}");
@@ -6530,10 +6344,7 @@ mod tests {
                 .expect("the test indexer answers without HTTP")
                 .response;
             assert_eq!(response.results.len(), 1);
-            answers.push((
-                described,
-                serde_json::to_value(response).expect("search response"),
-            ));
+            answers.push((described, response.results, response.next_cursor));
         }
         assert_eq!(answers.len(), 2);
         assert_eq!(answers[0], answers[1]);
@@ -6964,6 +6775,57 @@ mod tests {
         }
     }
 
+    /// The fixture component `name`, under the descriptor of the test indexer.
+    fn row_component(name: &str) -> (Vec<u8>, PluginDescriptor) {
+        let fixtures = std::env::var_os("SCRYER_TEST_PLUGIN_FIXTURES_DIR")
+            .map(std::path::PathBuf::from)
+            .expect("cargo nextest must build the test plugin fixture before this test");
+        let wasm = std::fs::read(fixtures.join(name).join("plugin.wasm")).expect("the fixture");
+        let (_, descriptor) = test_component();
+        (wasm, descriptor)
+    }
+
+    /// Prints what the host holds at its peak during one search.
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "a measurement, not a check"]
+    async fn measure_a_search() {
+        for rows in [100, 1000] {
+            let mut peaks = Vec::new();
+            for name in ["indexer_json", "indexer_rows"] {
+                let (wasm, descriptor) = row_component(name);
+                let client = component_client(wasm, descriptor, "http://127.0.0.1:9");
+                let search = |query: String| {
+                    client.search_with_request(
+                        PluginSearchRequest {
+                            query,
+                            ..fixture_search_request()
+                        },
+                        SearchMode::Interactive,
+                        IndexerErrorOperation::InteractiveSearch,
+                        CancellationToken::new(),
+                        None,
+                        None,
+                    )
+                };
+                // Creates the instance, which is not what is measured.
+                search("releases 1".to_string()).await.expect("a search");
+                let (response, peak) =
+                    held_guest_tests::peak_while(search(format!("releases {rows}"))).await;
+                let response = response.expect("the search");
+                assert_eq!(response.results.len(), rows);
+                let held = crate::test_alloc::process_live_bytes();
+                drop(response);
+                let held = held - crate::test_alloc::process_live_bytes();
+                println!("MEASURE search {name} rows={rows} peak={peak} results={held}");
+                peaks.push(peak);
+            }
+            let [json, stream] = peaks[..] else {
+                panic!("two peaks, not {peaks:?}");
+            };
+            assert!(stream < json, "stream={stream} json={json}");
+        }
+    }
+
     #[tokio::test]
     async fn host_results_carry_provider_extra_under_the_typed_fields() {
         let client = native_fixture_client("torznab", "https://indexer.invalid");
@@ -6980,16 +6842,15 @@ mod tests {
             ]),
             ..scryer_plugin_sdk::PluginSearchResult::default()
         };
-        let response = host_search_response(
-            &client,
-            PluginSearchCallResponse {
-                response: PluginSearchResponse {
-                    results: vec![result("Example.One"), result("Example.Two")],
-                    ..PluginSearchResponse::default()
-                },
-                completion: IndexerSearchCompletion::Complete,
+        let response = host_search_response(PluginSearchCallResponse {
+            response: SearchPage {
+                results: ["Example.One", "Example.Two"]
+                    .map(|title| client.row_context.result(result(title)))
+                    .into(),
+                ..SearchPage::default()
             },
-        );
+            completion: IndexerSearchCompletion::Complete,
+        });
         let expected = std::collections::HashMap::from([
             ("seeders".to_owned(), serde_json::Value::from(42)),
             (
@@ -7016,26 +6877,17 @@ mod tests {
             serde_json::json!({"provider_profile": "custom", "api_key_parameter": "access.key"})
                 .to_string(),
         );
-        assert_eq!(client.credential_parameter.as_deref(), Some("access.key"));
-        let response = serde_json::from_value(serde_json::json!({
-            "results": [{"title": "Fixture", "download_url": "https://indexer.invalid/?access.key=secret"}]
-        })).unwrap();
-        let response = host_search_response(
-            &client,
-            PluginSearchCallResponse {
-                response,
-                completion: IndexerSearchCompletion::Complete,
-            },
-        );
+        let row = serde_json::from_value(serde_json::json!({
+            "title": "Fixture", "download_url": "https://indexer.invalid/?access.key=secret"
+        }))
+        .unwrap();
+        let result = client.row_context.result(row);
         assert_eq!(
-            response.results[0]
-                .response_attributes
-                .credential_parameter
-                .as_deref(),
+            result.response_attributes.credential_parameter.as_deref(),
             Some("access.key")
         );
         assert_eq!(
-            response.results[0].download_url.as_deref(),
+            result.download_url.as_deref(),
             Some("https://indexer.invalid/?access.key=secret")
         );
     }

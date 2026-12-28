@@ -3221,8 +3221,8 @@ const el: LocaleDictionary = {
     "Το πακέτο του πρόσθετου πρέπει να περιέχει τουλάχιστον μία σύνοψη (digest).",
   "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
     "Το αρχείο του πρόσθετου δεν είναι στοιχείο WebAssembly.",
-  "error.reason.PLUGIN_ARCHIVE_WASI_FILES_UNSUPPORTED":
-    "Το πρόσθετο αρχειοθηκών δημιουργήθηκε για έκδοση του WASI της οποίας τα αρχεία δεν μπορούν να χρησιμοποιήσουν τα πρόσθετα αρχειοθηκών σε αυτή την έκδοση του Scryer.",
+  "error.reason.PLUGIN_WASI_FILES_UNSUPPORTED":
+    "Το πρόσθετο δημιουργήθηκε για έκδοση του WASI της οποίας τα αρχεία δεν μπορούν να χρησιμοποιηθούν με το συμβόλαιο προσθέτου του.",
   "error.reason.PLUGIN_WASI_VERSION_UNSUPPORTED":
     "Το πρόσθετο δημιουργήθηκε για έκδοση του WASI που δεν υποστηρίζεται από αυτή την έκδοση του Scryer.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":

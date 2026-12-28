@@ -68,6 +68,7 @@ impl CompiledModule {
         let component = Component::from_binary(engine, wasm)
             .map_err(|error| format!("failed to compile plugin component: {error:#}"))?;
         let wasi = WasiGenerations::detect(&component)?;
+        wasi.check_files(&component)?;
         Ok(Self { component, wasi })
     }
 }

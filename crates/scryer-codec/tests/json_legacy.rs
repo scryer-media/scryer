@@ -7,7 +7,7 @@ use std::fmt::Debug;
 
 use scryer_codec::json::{JsonCause, JsonError, JsonErrorKind, Limits, legacy};
 use serde::Deserialize;
-use serde::de::DeserializeOwned;
+use serde::de::{DeserializeOwned, DeserializeSeed, Deserializer, SeqAccess, Visitor};
 
 /// A reply whose `value` is what a test is about.
 #[derive(Debug, Deserialize)]
@@ -340,5 +340,49 @@ fn an_error_never_repeats_the_reply() {
             assert!(!error.to_string().contains(secret), "{error}");
             assert!(!format!("{error:?}").contains(secret), "{error:?}");
         }
+    }
+}
+
+/// Reads a list of releases and keeps the titles alone.
+struct Titles;
+
+impl<'de> DeserializeSeed<'de> for Titles {
+    type Value = Vec<String>;
+
+    fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
+        deserializer.deserialize_seq(self)
+    }
+}
+
+impl<'de> Visitor<'de> for Titles {
+    type Value = Vec<String>;
+
+    fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("a list of releases")
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+        let mut titles = Vec::new();
+        while let Some(release) = seq.next_element::<Release>()? {
+            titles.push(release.title);
+        }
+        Ok(titles)
+    }
+}
+
+#[test]
+fn a_seed_reads_what_the_tolerant_decode_reads() {
+    let valid: &[u8] = br#"[{"title":"One","other":"x"},{"title":"Two","size":2}]"#;
+    let invalid: &[u8] = b"[{\"title\":\"One\",\"other\":\"\xff\"},{\"title\":\"Two\",\"size\":2}]";
+    for reply in [valid, invalid] {
+        assert_eq!(
+            legacy::from_slice_seed(reply, Titles).unwrap(),
+            ["One", "Two"]
+        );
+    }
+    let trailing: &[u8] = br#"[{"title":"One"}] x"#;
+    let unread: &[u8] = b"[{\"title\":\"\xff\"}]";
+    for reply in [trailing, unread] {
+        assert!(legacy::from_slice_seed(reply, Titles).is_err());
     }
 }

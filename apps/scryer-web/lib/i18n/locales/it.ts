@@ -2640,8 +2640,8 @@ const it: LocaleDictionary = {
     "L'artefatto del plugin deve includere almeno un digest.",
   "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
     "Il file del plugin non è un componente WebAssembly.",
-  "error.reason.PLUGIN_ARCHIVE_WASI_FILES_UNSUPPORTED":
-    "Il plugin per archivi è stato compilato per una versione di WASI i cui file non possono essere usati dai plugin per archivi in questa versione di Scryer.",
+  "error.reason.PLUGIN_WASI_FILES_UNSUPPORTED":
+    "Il plugin è stato compilato per una versione di WASI i cui file non possono essere usati con il suo contratto di plugin.",
   "error.reason.PLUGIN_WASI_VERSION_UNSUPPORTED":
     "Il plugin è stato compilato per una versione di WASI non supportata da questa versione di Scryer.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":

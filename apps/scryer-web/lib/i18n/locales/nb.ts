@@ -3161,8 +3161,8 @@ const nb: LocaleDictionary = {
     "Artefakten for programtillegget må ha minst ett sammendrag.",
   "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
     "Programtilleggsfilen er ikke en WebAssembly-komponent.",
-  "error.reason.PLUGIN_ARCHIVE_WASI_FILES_UNSUPPORTED":
-    "Programtillegget for arkiver er bygget for en WASI-versjon med filer som slike programtillegg ikke kan bruke i denne versjonen av Scryer.",
+  "error.reason.PLUGIN_WASI_FILES_UNSUPPORTED":
+    "Programtillegget er bygget for en WASI-versjon med filer som ikke kan brukes med programtilleggets kontrakt.",
   "error.reason.PLUGIN_WASI_VERSION_UNSUPPORTED":
     "Programtillegget er bygget for en WASI-versjon som denne versjonen av Scryer ikke støtter.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":

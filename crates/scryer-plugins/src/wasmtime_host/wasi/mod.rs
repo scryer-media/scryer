@@ -16,6 +16,7 @@ mod preview3;
 use std::fmt;
 use std::future::Future;
 
+use wasmtime::component::types::ComponentItem;
 use wasmtime::component::{Component, Linker};
 use wasmtime_wasi::{WasiCtxBuilder, WasiView};
 
@@ -142,16 +143,31 @@ impl WasiGenerations {
             .any(WasiGeneration::files_block_the_calling_thread)
     }
 
-    /// Refuse an archive extractor that cannot read or write its files.
+    /// Refuse `component`, whose generations these are, when its work export
+    /// cannot reach the files it imports.
     ///
-    /// The `process` export of every archive contract is a plain function, and
-    /// all of an extractor's work is on files.
-    pub(crate) fn check_archive_files(self) -> Result<(), UnsupportedWasi> {
-        let stuck = WasiGeneration::ALL.into_iter().any(|generation| {
-            self.files & generation.bit() != 0 && generation.files_need_an_async_export()
-        });
+    /// The export decides, not the family: `process` is a plain function in
+    /// every archive contract and in the first subtitle, download-client and
+    /// notification contracts, and an `async` one in the later ones. The work
+    /// exports of an indexer are `async` in every contract.
+    pub(crate) fn check_files(self, component: &Component) -> Result<(), UnsupportedWasi> {
+        let plain_process = component
+            .component_type()
+            .exports(component.engine())
+            .any(|(name, export)| {
+                name == "process"
+                    && matches!(export.ty, ComponentItem::ComponentFunc(function) if !function.async_())
+            });
+        self.check_files_of(plain_process)
+    }
+
+    fn check_files_of(self, plain_process: bool) -> Result<(), UnsupportedWasi> {
+        let stuck = plain_process
+            && WasiGeneration::ALL.into_iter().any(|generation| {
+                self.files & generation.bit() != 0 && generation.files_need_an_async_export()
+            });
         if stuck {
-            return Err(UnsupportedWasi::ArchiveFiles);
+            return Err(UnsupportedWasi::Files);
         }
         Ok(())
     }
@@ -162,9 +178,8 @@ impl WasiGenerations {
 pub(crate) enum UnsupportedWasi {
     /// It imports an interface of a version the host does not serve.
     Version { interface: String },
-    /// It is an archive extractor whose file interfaces do not work from the
-    /// exports of the archive contracts.
-    ArchiveFiles,
+    /// Its files do not work from the exports of the contract it implements.
+    Files,
 }
 
 impl UnsupportedWasi {
@@ -181,7 +196,7 @@ impl UnsupportedWasi {
     pub(crate) const fn reason(&self) -> PluginHostReason {
         match self {
             Self::Version { .. } => PluginHostReason::WasiVersionUnsupported,
-            Self::ArchiveFiles => PluginHostReason::ArchiveWasiFilesUnsupported,
+            Self::Files => PluginHostReason::WasiFilesUnsupported,
         }
     }
 }
@@ -193,8 +208,8 @@ impl fmt::Display for UnsupportedWasi {
                 formatter,
                 "the plugin needs {interface}, a WASI version this version of Scryer does not support"
             ),
-            Self::ArchiveFiles => formatter.write_str(
-                "the archive plugin was built for a WASI version whose files an archive plugin cannot read or write in this version of Scryer",
+            Self::Files => formatter.write_str(
+                "the plugin was built for a WASI version whose files cannot be used with the plugin contract it implements",
             ),
         }
     }

@@ -3122,8 +3122,8 @@ const tr: LocaleDictionary = {
     "Eklenti paketi en az bir özet içermelidir.",
   "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
     "Eklenti dosyası bir WebAssembly bileşeni değil.",
-  "error.reason.PLUGIN_ARCHIVE_WASI_FILES_UNSUPPORTED":
-    "Arşiv eklentisi, Scryer'ın bu sürümünde arşiv eklentilerinin dosyalarını kullanamadığı bir WASI sürümü için derlenmiş.",
+  "error.reason.PLUGIN_WASI_FILES_UNSUPPORTED":
+    "Eklenti, dosyaları kendi eklenti sözleşmesiyle kullanılamayan bir WASI sürümü için derlenmiş.",
   "error.reason.PLUGIN_WASI_VERSION_UNSUPPORTED":
     "Eklenti, Scryer'ın bu sürümünün desteklemediği bir WASI sürümü için derlenmiş.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":

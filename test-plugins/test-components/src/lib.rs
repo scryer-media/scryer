@@ -4,6 +4,8 @@
 //! standard library, so the same source is built for every WASI target and
 //! imports the interfaces of that target's generation.
 
+pub mod search;
+
 use std::collections::HashMap;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};

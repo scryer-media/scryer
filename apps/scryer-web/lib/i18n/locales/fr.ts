@@ -2642,8 +2642,8 @@ const fr: LocaleDictionary = {
     "L'artefact du plugin doit inclure au moins une empreinte.",
   "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
     "Le fichier du plugin n'est pas un composant WebAssembly.",
-  "error.reason.PLUGIN_ARCHIVE_WASI_FILES_UNSUPPORTED":
-    "Le plugin d'archives a été compilé pour une version de WASI dont les fichiers ne sont pas utilisables par les plugins d'archives dans cette version de Scryer.",
+  "error.reason.PLUGIN_WASI_FILES_UNSUPPORTED":
+    "Le plugin a été compilé pour une version de WASI dont les fichiers ne sont pas utilisables avec son contrat de plugin.",
   "error.reason.PLUGIN_WASI_VERSION_UNSUPPORTED":
     "Le plugin a été compilé pour une version de WASI que cette version de Scryer ne prend pas en charge.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":

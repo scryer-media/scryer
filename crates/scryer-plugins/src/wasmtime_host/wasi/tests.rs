@@ -61,15 +61,12 @@ fn a_wasi_import_of_any_other_version_is_refused() {
     }
 }
 
-/// Only the filesystem matters, and only of a generation whose files need an
-/// `async` export.
+/// Only the filesystem matters, only of a generation whose files need an
+/// `async` export, and only for a component whose work export is not one.
 #[test]
-fn an_archive_extractor_is_refused_for_preview_3_files_alone() {
-    let check = |names: &[&str]| {
-        WasiGenerations::of_imports(names.iter().copied())
-            .unwrap()
-            .check_archive_files()
-    };
+fn a_plain_work_export_is_refused_for_preview_3_files_alone() {
+    let generations = |names: &[&str]| WasiGenerations::of_imports(names.iter().copied()).unwrap();
+    let check = |names: &[&str]| generations(names).check_files_of(true);
     assert_eq!(check(&["wasi:filesystem/types@0.2.6"]), Ok(()));
     assert_eq!(
         check(&[
@@ -84,8 +81,9 @@ fn an_archive_extractor_is_refused_for_preview_3_files_alone() {
     ] {
         assert_eq!(
             check(&["wasi:filesystem/types@0.2.6", name]),
-            Err(UnsupportedWasi::ArchiveFiles)
+            Err(UnsupportedWasi::Files)
         );
+        assert_eq!(generations(&[name]).check_files_of(false), Ok(()));
     }
 }
 

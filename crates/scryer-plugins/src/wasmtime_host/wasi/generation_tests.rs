@@ -173,10 +173,10 @@ fn assert_same_answers(component: &str, answers: &[serde_json::Value]) {
 }
 
 /// The refusal reaches the application with its own reason.
-fn assert_archive_files_refused(error: AppError) {
+fn assert_files_refused(error: AppError) {
     assert_eq!(
         error.validation_reason(),
-        Some(PluginHostReason::ArchiveWasiFilesUnsupported.code()),
+        Some(PluginHostReason::WasiFilesUnsupported.code()),
         "{error}"
     );
 }
@@ -187,19 +187,19 @@ fn assert_archive_files_refused(error: AppError) {
 #[tokio::test(flavor = "multi_thread")]
 async fn an_archive_extractor_with_preview_3_files_is_refused() {
     let wasm = built("archive", WasiTarget::Wasip3);
-    assert_archive_files_refused(crate::loader::load_from_bytes(&wasm).unwrap_err().into());
-    assert_archive_files_refused(
+    assert_files_refused(crate::loader::load_from_bytes(&wasm).unwrap_err().into());
+    assert_files_refused(
         archive_component_describe(&wasm)
             .unwrap_err()
             .into_app_error("test"),
     );
-    assert_archive_files_refused(
+    assert_files_refused(
         archive::validate_archive_component(&wasm)
             .unwrap_err()
             .into_app_error("test"),
     );
     let (answer, left) = extract(WasiTarget::Wasip3, "write a 1").await;
-    assert_archive_files_refused(answer.unwrap_err());
+    assert_files_refused(answer.unwrap_err());
     assert_eq!(left, 0);
 }
 

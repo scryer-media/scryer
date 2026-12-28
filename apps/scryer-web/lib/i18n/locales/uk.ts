@@ -3161,8 +3161,8 @@ const uk: LocaleDictionary = {
     "Артефакт плагіна має містити принаймні один дайджест.",
   "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
     "Файл плагіна не є компонентом WebAssembly.",
-  "error.reason.PLUGIN_ARCHIVE_WASI_FILES_UNSUPPORTED":
-    "Плагін архівів зібрано для версії WASI, файли якої плагіни архівів не можуть використовувати в цій версії Scryer.",
+  "error.reason.PLUGIN_WASI_FILES_UNSUPPORTED":
+    "Плагін зібрано для версії WASI, файли якої не можна використовувати з його контрактом плагіна.",
   "error.reason.PLUGIN_WASI_VERSION_UNSUPPORTED":
     "Плагін зібрано для версії WASI, яку ця версія Scryer не підтримує.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":

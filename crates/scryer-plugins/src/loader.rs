@@ -3861,8 +3861,7 @@ pub(crate) fn load_from_bytes(
     ] {
         let descriptor = match describe(&bytes) {
             Ok(descriptor) => descriptor,
-            // No family can run it, or it is an archive extractor that cannot
-            // work, so no other attempt can succeed.
+            // No family can run it, so no other attempt can succeed.
             Err(ComponentLoadError::UnsupportedWasi(error)) => return Err(error.into()),
             Err(ComponentLoadError::WasiLink(_) | ComponentLoadError::Host(_)) => continue,
         };

@@ -374,11 +374,13 @@ const TEST_PLUGIN_TARGETS: [(&str, &str); 2] = [
     ("wasm32-wasip3", "plugin-wasip3.wasm"),
 ];
 
-/// The components of `test-plugins/test-components`: one per plugin family other
-/// than the indexer, and one that only writes files.
-const TEST_COMPONENTS: [&str; 6] = [
+/// The components of `test-plugins/test-components`: one per plugin family, one
+/// more indexer, and one that only writes files.
+const TEST_COMPONENTS: [&str; 8] = [
     "archive",
     "download_client",
+    "indexer_json",
+    "indexer_rows",
     "limited_writer",
     "list",
     "notification",
@@ -439,7 +441,7 @@ fn build_test_plugin_fixture(ctx: &TaskContext) -> Result<()> {
             &fixtures_dir.join("test-indexer").join(file_name),
             &embed_plugin_descriptor_custom_section(&indexer, &descriptor_json)?,
         )?;
-        // The other families are asked for their descriptor.
+        // These are asked for their descriptor, or a test brings it.
         for component in TEST_COMPONENTS {
             write_test_plugin_fixture(
                 &fixtures_dir.join(component).join(file_name),

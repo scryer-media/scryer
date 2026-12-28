@@ -23,6 +23,7 @@ mod process_host;
 pub mod resource_cache;
 mod runtime_backing;
 mod runtime_features;
+mod search_rows;
 mod seeding_trust;
 mod socket_host;
 mod subtitle_adapter;

@@ -23,9 +23,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use scryer_application::{AppError, AppResult};
-use scryer_plugin_sdk::{
-    ArchiveExtractionLimits, ArchivePluginProcessResponse, PluginDescriptor, ProviderDescriptor,
-};
+use scryer_plugin_sdk::{ArchiveExtractionLimits, ArchivePluginProcessResponse, PluginDescriptor};
 use tracing::Instrument;
 use wasmtime::component::{HasSelf, Linker, ResourceTable};
 use wasmtime::{Engine, Store, UpdateDeadline};
@@ -79,8 +77,7 @@ pub(crate) struct ArchiveInvocation<'a> {
 /// Compile-and-link validation for an archive component artifact, mirroring
 /// `validate_indexer_component`.
 pub(crate) fn validate_archive_component(wasm: &[u8]) -> Result<(), ComponentLoadError> {
-    let runtime = ArchiveComponentRuntime::new(engine::shared_async_engine(), wasm)?;
-    Ok(runtime.wasi_generations().check_archive_files()?)
+    ArchiveComponentRuntime::new(engine::shared_async_engine(), wasm).map(|_| ())
 }
 
 /// Store data for one archive component invocation.
@@ -411,11 +408,6 @@ async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, ComponentLoadEr
         .map_err(|error| {
         format!("archive component describe returned invalid PluginDescriptor JSON: {error}")
     })?;
-    // Another family's component can answer here too; its files are its own
-    // host's matter.
-    if matches!(descriptor.provider, ProviderDescriptor::ArchiveExtractor(_)) {
-        runtime.wasi_generations().check_archive_files()?;
-    }
     Ok(descriptor)
 }
 
@@ -486,10 +478,6 @@ async fn instrumented_archive_component(
 
     let runtime = prepare_archive_component(Arc::clone(&spec.wasm), spec.timeout)
         .await
-        .and_then(|runtime| {
-            runtime.wasi_generations().check_archive_files()?;
-            Ok(runtime)
-        })
         .map_err(|error| {
             error.into_app_error(&format!(
                 "archive extractor plugin {}@{}",
