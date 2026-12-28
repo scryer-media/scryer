@@ -558,11 +558,11 @@ impl WasmIndexerClient {
             host.seed_state(carried);
         }
         let backend = match artifact {
-            IndexerArtifact::Component(wasm_bytes) => IndexerBackend::Component(Arc::new(
+            IndexerArtifact::Component(wasm_bytes) => IndexerBackend::Component(
                 ComponentRuntime::new(engine::shared_async_engine(), &wasm_bytes).map_err(
                     |error| error.into_app_error(&format!("indexer plugin {}", descriptor.id)),
                 )?,
-            )),
+            ),
             IndexerArtifact::Native(provider) => IndexerBackend::Native(NativeIndexer {
                 provider,
                 profile: native_profile,

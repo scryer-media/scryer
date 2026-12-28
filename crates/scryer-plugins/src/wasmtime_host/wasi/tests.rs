@@ -12,6 +12,7 @@ use wasmtime_wasi::{FsPerms, WasiCtx, WasiCtxView};
 use super::*;
 use crate::wasmtime_host::archive_filesystem_limits::{FilesystemLimits, Root};
 use crate::wasmtime_host::engine;
+use wasmtime::component::Component;
 
 fn generations(names: &[&str]) -> Vec<WasiGeneration> {
     WasiGenerations::of_imports(names.iter().copied())

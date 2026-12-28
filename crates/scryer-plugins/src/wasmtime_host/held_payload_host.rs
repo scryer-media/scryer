@@ -16,7 +16,7 @@ use scryer_plugin_sdk::{ArchivePluginFormat, PluginDescriptor};
 use wasmtime::component::{Accessor, HasData, Linker};
 
 use super::component_host::ComponentHost;
-use super::family_component_host;
+use super::guest_http;
 use super::held_payload::{
     ComposedHead, ComposedHttpError, GuestBodyPart, HeldPayloads, PayloadError,
 };
@@ -115,7 +115,7 @@ impl PayloadEgress {
         max_response_bytes: usize,
     ) -> Result<HeldAnswer, ComposedHttpError> {
         match self {
-            Self::Services(host) => family_component_host::dispatch_composed_http_request(
+            Self::Services(host) => guest_http::dispatch_composed_http_request(
                 host,
                 payloads,
                 head,

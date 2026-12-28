@@ -1110,8 +1110,8 @@ fn indexer_runtime_backing(
     let backing = PluginRuntimeBacking::for_artifact(descriptor, wasm)?;
     match backing {
         PluginRuntimeBacking::Indexer => Ok(backing),
-        other => Err(PluginLoadError::Artifact(format!(
-            "runtime {other:?} is not valid for an indexer descriptor"
+        other => Err(PluginLoadError::Artifact(ArtifactFailure::NotAnIndexer(
+            other,
         ))),
     }
 }
@@ -3737,7 +3737,44 @@ pub(crate) enum PluginLoadError {
     /// It uses WASI in a way this host cannot serve.
     UnsupportedWasi(UnsupportedWasi),
     /// It cannot be read, linked or described.
-    Artifact(String),
+    Artifact(ArtifactFailure),
+}
+
+/// Where reading, linking or describing an artifact ended.
+#[derive(Debug)]
+pub(crate) enum ArtifactFailure {
+    /// The component host's own cause.
+    Component(ComponentLoadError),
+    /// The artifact of an indexer descriptor belongs to another family.
+    NotAnIndexer(PluginRuntimeBacking),
+    /// No family describes the component, and it embeds no descriptor.
+    NoDescriptor,
+    /// The thread that enters an indexer once got no runtime of its own.
+    InitializationRuntime(std::io::Error),
+    InitializationPanicked,
+    /// A cause without a type: the words of the embedded descriptor's reader
+    /// or of the indexer host's settings.
+    Untyped(String),
+}
+
+impl std::fmt::Display for ArtifactFailure {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Component(error) => error.fmt(formatter),
+            Self::NotAnIndexer(backing) => write!(
+                formatter,
+                "runtime {backing:?} is not valid for an indexer descriptor"
+            ),
+            Self::NoDescriptor => {
+                formatter.write_str("indexer components must embed a top-level plugin descriptor")
+            }
+            Self::InitializationRuntime(error) => error.fmt(formatter),
+            Self::InitializationPanicked => {
+                formatter.write_str("component initialization thread panicked")
+            }
+            Self::Untyped(detail) => formatter.write_str(detail),
+        }
+    }
 }
 
 impl std::fmt::Display for PluginLoadError {
@@ -3748,7 +3785,7 @@ impl std::fmt::Display for PluginLoadError {
             }
             Self::HeldPayload(refusal) => refusal.fmt(formatter),
             Self::UnsupportedWasi(error) => error.fmt(formatter),
-            Self::Artifact(detail) => formatter.write_str(detail),
+            Self::Artifact(failure) => failure.fmt(formatter),
         }
     }
 }
@@ -3763,7 +3800,7 @@ impl From<UnsupportedWasi> for PluginLoadError {
 
 impl From<String> for PluginLoadError {
     fn from(detail: String) -> Self {
-        Self::Artifact(detail)
+        Self::Artifact(ArtifactFailure::Untyped(detail))
     }
 }
 
@@ -3771,8 +3808,9 @@ impl From<ComponentLoadError> for PluginLoadError {
     fn from(error: ComponentLoadError) -> Self {
         match error {
             ComponentLoadError::UnsupportedWasi(error) => Self::UnsupportedWasi(error),
-            ComponentLoadError::WasiLink(error) => Self::Artifact(error.to_string()),
-            ComponentLoadError::Host(detail) => Self::Artifact(detail),
+            error @ (ComponentLoadError::WasiLink(_) | ComponentLoadError::Host(_)) => {
+                Self::Artifact(ArtifactFailure::Component(error))
+            }
         }
     }
 }
@@ -3800,7 +3838,7 @@ impl From<PluginLoadError> for AppError {
                 Self::validation_refused(refusal, refusal.to_string())
             }
             PluginLoadError::UnsupportedWasi(error) => unsupported_wasi_refusal(&error),
-            PluginLoadError::Artifact(detail) => Self::Validation(detail),
+            PluginLoadError::Artifact(failure) => Self::Validation(failure.to_string()),
         }
     }
 }
@@ -3874,9 +3912,7 @@ pub(crate) fn load_from_bytes(
         );
         return Ok((descriptor, bytes));
     }
-    Err(PluginLoadError::Artifact(
-        "indexer components must embed a top-level plugin descriptor".to_string(),
-    ))
+    Err(PluginLoadError::Artifact(ArtifactFailure::NoDescriptor))
 }
 
 /// Deadline for entering a trusted indexer component once at startup.
@@ -3910,7 +3946,11 @@ impl PluginDescriptorLoader for WasmPluginDescriptorLoader {
                             let executor = tokio::runtime::Builder::new_current_thread()
                                 .enable_all()
                                 .build()
-                                .map_err(|error| error.to_string())?;
+                                .map_err(|error| {
+                                    PluginLoadError::Artifact(
+                                        ArtifactFailure::InitializationRuntime(error),
+                                    )
+                                })?;
                             executor.block_on(async {
                                 use crate::wasmtime_host::component_host::{
                                     ComponentHost, ComponentRuntime,
@@ -3937,7 +3977,9 @@ impl PluginDescriptorLoader for WasmPluginDescriptorLoader {
                             })
                         })
                         .join()
-                        .map_err(|_| "component initialization thread panicked".to_string())?
+                        .map_err(|_| {
+                            PluginLoadError::Artifact(ArtifactFailure::InitializationPanicked)
+                        })?
                 })
                 .map_err(AppError::from)?;
                 descriptor.clone()

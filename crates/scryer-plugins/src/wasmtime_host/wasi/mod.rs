@@ -3,7 +3,7 @@
 //! A plugin component imports the interfaces of one WASI generation or of
 //! several: a component built for `wasm32-wasip3` still names some 0.2
 //! interfaces beside the 0.3 ones. The host therefore reads which generations
-//! a component uses ([`WasiGenerations::detect`]) and serves each of them.
+//! a component uses ([`WasiGenerations::of_imports`]) and serves each of them.
 //!
 //! This file is the only one that matches on [`WasiGeneration`], and the two
 //! generation files are the only ones that name that generation's API. A new
@@ -16,8 +16,7 @@ mod preview3;
 use std::fmt;
 use std::future::Future;
 
-use wasmtime::component::types::ComponentItem;
-use wasmtime::component::{Component, Linker};
+use wasmtime::component::Linker;
 use wasmtime_wasi::{WasiCtxBuilder, WasiView};
 
 use super::archive_filesystem_limits::LimitsFilesystem;
@@ -97,17 +96,11 @@ pub(crate) struct WasiGenerations {
 }
 
 impl WasiGenerations {
-    /// Read the generations `component` uses from its imports.
-    pub(crate) fn detect(component: &Component) -> Result<Self, UnsupportedWasi> {
-        let component_type = component.component_type();
-        Self::of_imports(
-            component_type
-                .imports(component.engine())
-                .map(|(name, _)| name),
-        )
-    }
-
-    fn of_imports<'a>(names: impl IntoIterator<Item = &'a str>) -> Result<Self, UnsupportedWasi> {
+    /// The generations of the interfaces in `names`, the imports of one
+    /// component.
+    pub(super) fn of_imports<'a>(
+        names: impl IntoIterator<Item = &'a str>,
+    ) -> Result<Self, UnsupportedWasi> {
         let mut generations = Self::default();
         for name in names {
             let Some(interface) = name.strip_prefix("wasi:") else {
@@ -129,6 +122,17 @@ impl WasiGenerations {
         self.used & generation.bit() != 0
     }
 
+    /// The generations of `component`.
+    #[cfg(test)]
+    fn detect(component: &wasmtime::component::Component) -> Result<Self, UnsupportedWasi> {
+        let component_type = component.component_type();
+        Self::of_imports(
+            component_type
+                .imports(component.engine())
+                .map(|(name, _)| name),
+        )
+    }
+
     fn iter(self) -> impl Iterator<Item = WasiGeneration> {
         WasiGeneration::ALL
             .into_iter()
@@ -143,19 +147,15 @@ impl WasiGenerations {
             .any(WasiGeneration::files_block_the_calling_thread)
     }
 
-    /// Refuse `component`, whose generations these are, when its work export
-    /// cannot reach the files it imports.
+    /// Refuse a component with these generations when its work export cannot
+    /// reach the files it imports. `plain_process` says that it exports a
+    /// `process` that is not `async`.
     ///
     /// The export decides, not the family: `process` is a plain function in
     /// the archive contracts before 1.3 and in the first subtitle,
     /// download-client and notification contracts, and an `async` one in the
     /// later ones. The work exports of an indexer are `async` in every contract.
-    pub(crate) fn check_files(self, component: &Component) -> Result<(), UnsupportedWasi> {
-        let plain_process = process_is_async(component) == Some(false);
-        self.check_files_of(plain_process)
-    }
-
-    fn check_files_of(self, plain_process: bool) -> Result<(), UnsupportedWasi> {
+    pub(super) fn check_files_of(self, plain_process: bool) -> Result<(), UnsupportedWasi> {
         let stuck = plain_process
             && WasiGeneration::ALL.into_iter().any(|generation| {
                 self.files & generation.bit() != 0 && generation.files_need_an_async_export()
@@ -165,18 +165,6 @@ impl WasiGenerations {
         }
         Ok(())
     }
-}
-
-/// Whether the `process` export of `component` is an `async` function, or
-/// `None` when it exports no such function.
-pub(super) fn process_is_async(component: &Component) -> Option<bool> {
-    component
-        .component_type()
-        .exports(component.engine())
-        .find_map(|(name, export)| match export.ty {
-            ComponentItem::ComponentFunc(function) if name == "process" => Some(function.async_()),
-            _ => None,
-        })
 }
 
 /// A component uses WASI in a way this host cannot serve.

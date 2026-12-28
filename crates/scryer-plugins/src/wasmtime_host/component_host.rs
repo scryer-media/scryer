@@ -25,16 +25,22 @@ use crate::plugin_http_host::{
     HostHttpErrorKind, IndexerErrorCaptureContext, IndexerRequestAccountingContext, PluginHttpHost,
     ProxyPolicy, enforce_allowed_hosts, shared_plugin_http_runtime,
 };
-use crate::wasmtime_host::error::ComponentLoadError;
+use crate::wasmtime_host::component_facts::{ComponentFacts, ContractImport};
+use crate::wasmtime_host::deadline::DeadlinePolicy;
+pub(crate) use crate::wasmtime_host::error::ComponentInvocationError;
+use crate::wasmtime_host::error::{
+    ComponentLoadError, HostInterface, HostLoadError, contract_invocation_errors,
+};
+use crate::wasmtime_host::family_host::{self, ComponentFamily, FamilyRuntime, LinkedComponent};
 use crate::wasmtime_host::held_payload::{ComposedHead, HeldPayloadScope, HeldPayloads};
 use crate::wasmtime_host::held_payload_host::{
     self, HeldAccess, HeldAnswer, HoldsPayloads, PayloadEgress,
 };
-use crate::wasmtime_host::module_cache::{self, CompiledModule};
+use crate::wasmtime_host::module_cache::ModuleFlavor;
 use crate::wasmtime_host::row_stream::{self, ComponentReply, RowInbox, RowScope, RowsRefusal};
 use crate::wasmtime_host::sandbox::HostLimits;
 pub(crate) use crate::wasmtime_host::sandbox::{INDEXER_MEMORY_CAP_ENV, IndexerMemoryPolicy};
-use crate::wasmtime_host::wasi;
+use crate::wasmtime_host::wasi::WasiGenerations;
 
 mod contract_v1_0 {
     wasmtime::component::bindgen!({
@@ -53,6 +59,8 @@ mod contract_v1_1 {
         },
     });
 }
+
+contract_invocation_errors!(contract_v1_0, contract_v1_1);
 
 use self::contract_v1_0::scryer::indexer::host::{
     Header, Host, HostWithStore, HttpRequest, HttpResponse, LogLevel, TransportError,
@@ -123,7 +131,7 @@ pub(crate) fn is_component_binary(wasm: &[u8]) -> bool {
 }
 
 pub(crate) fn validate_indexer_component(wasm: &[u8]) -> Result<(), ComponentLoadError> {
-    ComponentRuntime::new(crate::wasmtime_host::engine::shared_async_engine(), wasm).map(|_| ())
+    family_host::validate::<IndexerFamily>(wasm)
 }
 
 pub(crate) fn component_strategy_event_channel()
@@ -455,17 +463,17 @@ impl ComponentHost {
     fn begin_strategy_plan(
         &self,
         sender: mpsc::Sender<ComponentReply>,
-    ) -> Result<StrategyPlanScope, String> {
+    ) -> Result<StrategyPlanScope, StrategyPlanRefusal> {
         if sender.is_closed() {
-            return Err("indexer component strategy event sink is closed".to_string());
+            return Err(StrategyPlanRefusal::EventSinkClosed);
         }
         let mut state = self
             .inner
             .strategy_events
             .lock()
-            .map_err(|_| "indexer component strategy event state is unavailable".to_string())?;
+            .map_err(|_| StrategyPlanRefusal::EventStateUnavailable)?;
         if state.active.is_some() {
-            return Err("indexer component strategy plan is already active".to_string());
+            return Err(StrategyPlanRefusal::AlreadyActive);
         }
         state.next_scope_id = state.next_scope_id.wrapping_add(1);
         let scope_id = state.next_scope_id;
@@ -522,13 +530,12 @@ impl ComponentHost {
     /// `Store::set_epoch_deadline` is relative to the engine's current epoch,
     /// so it must be renewed for every retained actor invocation.
     pub(crate) fn begin_operation(&self, store: &mut Store<ComponentCtx>) {
-        let deadline = std::time::Instant::now() + self.inner.timeout;
+        let now = Instant::now();
+        let deadline = now + self.inner.timeout;
         if let Ok(mut operation_deadline) = self.inner.operation_deadline.lock() {
             *operation_deadline = deadline;
         }
-        store.set_epoch_deadline(crate::wasmtime_host::engine::deadline_ticks(
-            self.inner.timeout,
-        ));
+        IndexerFamily::DEADLINE.begin(store, now, self.inner.timeout);
     }
 
     /// Let the plugin leave payloads on the host until the returned scope
@@ -2032,26 +2039,91 @@ pub(crate) enum ComponentContractVersion {
     V1_3,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum ComponentInvocationError {
-    Failed,
-    Cancelled,
-    InvalidResponse,
-}
-
 /// Why a call into a component ended without an answer.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum ComponentCallError {
     /// The host refused the rows the component sent.
     Rows(RowsRefusal),
     /// The component trapped, or could not be called.
-    Failed(String),
+    Failed(ComponentCallFailure),
+}
+
+/// Why a component was not called, or trapped when it was.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum ComponentCallFailure {
+    Trapped {
+        export: IndexerExport,
+        /// The runtime's own words.
+        cause: String,
+    },
+    StrategyPlan(StrategyPlanRefusal),
+}
+
+/// Why the host did not start a strategy plan.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum StrategyPlanRefusal {
+    EventSinkClosed,
+    EventStateUnavailable,
+    AlreadyActive,
+    /// The component speaks contract 1.0, which has none.
+    NotInContract,
+}
+
+/// The work exports of an indexer.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum IndexerExport {
+    Search,
+    SearchPlan,
+    Action,
+}
+
+impl std::fmt::Display for IndexerExport {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Search => "search",
+            Self::SearchPlan => "strategy plan",
+            Self::Action => "action",
+        })
+    }
+}
+
+impl std::fmt::Display for StrategyPlanRefusal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::EventSinkClosed => "indexer component strategy event sink is closed",
+            Self::EventStateUnavailable => "indexer component strategy event state is unavailable",
+            Self::AlreadyActive => "indexer component strategy plan is already active",
+            Self::NotInContract => "indexer component contract 1.0 does not support strategy plans",
+        })
+    }
+}
+
+impl std::fmt::Display for ComponentCallFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Trapped { export, cause } => {
+                write!(f, "indexer component {export} failed: {cause}")
+            }
+            Self::StrategyPlan(refusal) => refusal.fmt(f),
+        }
+    }
+}
+
+impl From<StrategyPlanRefusal> for ComponentCallError {
+    fn from(refusal: StrategyPlanRefusal) -> Self {
+        Self::Failed(ComponentCallFailure::StrategyPlan(refusal))
+    }
 }
 
 impl ComponentCallError {
-    fn new(what: &str, error: &wasmtime::Error) -> Self {
+    fn new(export: IndexerExport, error: &wasmtime::Error) -> Self {
         RowsRefusal::of(error).map_or_else(
-            || Self::Failed(format!("indexer component {what} failed: {error:#}")),
+            || {
+                Self::Failed(ComponentCallFailure::Trapped {
+                    export,
+                    cause: format!("{error:#}"),
+                })
+            },
             Self::Rows,
         )
     }
@@ -2068,103 +2140,128 @@ impl std::fmt::Display for ComponentCallError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Rows(refusal) => refusal.fmt(f),
-            Self::Failed(message) => f.write_str(message),
+            Self::Failed(failure) => failure.fmt(f),
         }
     }
 }
 
-enum ComponentInstancePre {
+pub(crate) struct IndexerFamily;
+
+/// Which exports an indexer has, and whether it sends rows.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct IndexerRevision {
+    /// It exports the strategy plan contract 1.1 adds.
+    plans_searches: bool,
+    /// It imports the row stream of contract 1.3.
+    streams_rows: bool,
+}
+
+pub(crate) struct IndexerBound {
+    exports: IndexerExports,
+    streams_rows: bool,
+}
+
+/// The export bindings. Contract 1.2 is 1.1 plus the held payload import, and
+/// 1.3 is 1.2 plus the row stream, so 1.1 serves all three.
+enum IndexerExports {
     V1_0(contract_v1_0::IndexerPluginPre<ComponentCtx>),
     V1_1(contract_v1_1::IndexerPluginPre<ComponentCtx>),
 }
 
-pub(crate) struct ComponentRuntime {
-    module: Arc<CompiledModule>,
-    instance_pre: ComponentInstancePre,
-    /// The component imports the row stream of contract 1.3.
-    streams_rows: bool,
-}
+impl ComponentFamily for IndexerFamily {
+    const FLAVOR: ModuleFlavor = ModuleFlavor::Indexer;
+    const DEADLINE: DeadlinePolicy = DeadlinePolicy::RenewedPerOperation;
 
-impl ComponentRuntime {
-    pub(crate) fn new(engine: &Engine, wasm: &[u8]) -> Result<Self, ComponentLoadError> {
-        let module = module_cache::indexer_module(wasm)?;
-        let component = &module.component;
-        if !Engine::same(component.engine(), engine) {
-            return Err(
-                "indexer component cache returned an artifact for a different engine".into(),
-            );
+    type Ctx = ComponentCtx;
+    type Revision = IndexerRevision;
+    type Bound = IndexerBound;
+
+    fn revision(facts: &ComponentFacts) -> IndexerRevision {
+        IndexerRevision {
+            plans_searches: facts.exports_search_plan(),
+            streams_rows: facts.imports(ContractImport::IndexerResults),
         }
-        let mut linker = Linker::new(engine);
-        wasi::add_to_linker(module.wasi, &mut linker)?;
-        contract_v1_0::IndexerPlugin::add_to_linker::<ComponentCtx, HasSelf<ComponentCtx>>(
-            &mut linker,
-            |ctx| ctx,
-        )
-        .map_err(|error| format!("failed to register indexer 1.0 component host: {error:#}"))?;
-        contract_v1_1::IndexerPlugin::add_to_linker::<ComponentCtx, HasSelf<ComponentCtx>>(
-            &mut linker,
-            |ctx| ctx,
-        )
-        .map_err(|error| format!("failed to register indexer 1.1 component host: {error:#}"))?;
-        // Contract 1.2 is 1.1 plus this import, so its exports are read
-        // through the 1.1 binding. Older artifacts never name it.
-        held_payload_host::add_to_linker(&mut linker)
-            .map_err(|error| format!("failed to register the held payload host: {error:#}"))?;
-        // Contract 1.3 is 1.2 plus the row stream. Its exports are those of 1.1
-        // as well.
-        row_stream::add_to_linker(&mut linker)
-            .map_err(|error| format!("failed to register the search row host: {error:#}"))?;
-        let streams_rows = component
-            .component_type()
-            .imports(engine)
-            .any(|(name, _)| name == row_stream::RESULTS_IMPORT);
-        let raw_instance_pre = linker
-            .instantiate_pre(component)
-            .map_err(|error| format!("failed to preinstantiate indexer component: {error:#}"))?;
-        let instance_pre = match contract_v1_1::IndexerPluginPre::new(raw_instance_pre) {
-            Ok(instance_pre) => ComponentInstancePre::V1_1(instance_pre),
-            Err(v1_1_error) => {
-                let raw_instance_pre = linker.instantiate_pre(component).map_err(|error| {
-                    format!("failed to preinstantiate indexer component: {error:#}")
-                })?;
-                contract_v1_0::IndexerPluginPre::new(raw_instance_pre)
-                    .map(ComponentInstancePre::V1_0)
-                    .map_err(|v1_0_error| {
-                        format!(
-                            "indexer component exports are incompatible with 1.1 ({v1_1_error:#}) and 1.0 ({v1_0_error:#})"
-                        )
-                    })?
+    }
+
+    fn link(
+        linker: &mut Linker<ComponentCtx>,
+        _generations: WasiGenerations,
+    ) -> Result<(), ComponentLoadError> {
+        let register = |interface| {
+            move |error| HostLoadError::Register {
+                family: Self::FLAVOR,
+                interface,
+                error,
             }
         };
-        Ok(Self {
-            module,
-            instance_pre,
-            streams_rows,
-        })
+        contract_v1_0::IndexerPlugin::add_to_linker::<ComponentCtx, HasSelf<ComponentCtx>>(
+            linker,
+            |ctx| ctx,
+        )
+        .map_err(register(HostInterface::ContractV1_0))?;
+        contract_v1_1::IndexerPlugin::add_to_linker::<ComponentCtx, HasSelf<ComponentCtx>>(
+            linker,
+            |ctx| ctx,
+        )
+        .map_err(register(HostInterface::ContractV1_1))?;
+        held_payload_host::add_to_linker(linker).map_err(register(HostInterface::Payload))?;
+        row_stream::add_to_linker(linker).map_err(register(HostInterface::SearchRows))?;
+        Ok(())
     }
 
+    fn bind(
+        revision: IndexerRevision,
+        component: &LinkedComponent<'_, ComponentCtx>,
+    ) -> Result<IndexerBound, HostLoadError> {
+        let exports = component.bind_either(
+            revision.plans_searches,
+            ("1.1", |pre| {
+                contract_v1_1::IndexerPluginPre::new(pre).map(IndexerExports::V1_1)
+            }),
+            ("1.0", |pre| {
+                contract_v1_0::IndexerPluginPre::new(pre).map(IndexerExports::V1_0)
+            }),
+        )?;
+        Ok(IndexerBound {
+            exports,
+            streams_rows: revision.streams_rows,
+        })
+    }
+}
+
+/// An indexer's compiled component and binding. Every configured indexer of the
+/// same artifact shares it; each keeps an instance of its own.
+pub(crate) type ComponentRuntime = FamilyRuntime<IndexerFamily>;
+
+impl FamilyRuntime<IndexerFamily> {
     pub(crate) const fn contract_version(&self) -> ComponentContractVersion {
-        match &self.instance_pre {
-            ComponentInstancePre::V1_0(_) => ComponentContractVersion::V1_0,
-            ComponentInstancePre::V1_1(_) if self.streams_rows => ComponentContractVersion::V1_3,
-            ComponentInstancePre::V1_1(_) => ComponentContractVersion::V1_1,
+        match &self.bound.exports {
+            IndexerExports::V1_0(_) => ComponentContractVersion::V1_0,
+            IndexerExports::V1_1(_) if self.bound.streams_rows => ComponentContractVersion::V1_3,
+            IndexerExports::V1_1(_) => ComponentContractVersion::V1_1,
         }
     }
 
-    pub(crate) async fn instantiate(&self, host: &ComponentHost) -> Result<ComponentActor, String> {
-        let rows = RowInbox::new(self.streams_rows);
+    pub(crate) async fn instantiate(
+        &self,
+        host: &ComponentHost,
+    ) -> Result<ComponentActor, ComponentLoadError> {
+        let rows = RowInbox::new(self.bound.streams_rows);
         let mut store = host.new_store(self.module.component.engine(), rows);
-        let plugin = match &self.instance_pre {
-            ComponentInstancePre::V1_0(instance_pre) => instance_pre
+        let plugin = match &self.bound.exports {
+            IndexerExports::V1_0(instance_pre) => instance_pre
                 .instantiate_async(&mut store)
                 .await
                 .map(ComponentPlugin::V1_0),
-            ComponentInstancePre::V1_1(instance_pre) => instance_pre
+            IndexerExports::V1_1(instance_pre) => instance_pre
                 .instantiate_async(&mut store)
                 .await
                 .map(ComponentPlugin::V1_1),
         }
-        .map_err(|error| format!("failed to instantiate indexer component: {error:#}"))?;
+        .map_err(|error| HostLoadError::Instantiate {
+            family: IndexerFamily::FLAVOR,
+            error,
+        })?;
         Ok(ComponentActor { store, plugin })
     }
 }
@@ -2212,7 +2309,7 @@ impl ComponentActor {
         request: Vec<u8>,
         scope: RowScope,
     ) -> Result<Result<ComponentReply, ComponentInvocationError>, ComponentCallError> {
-        const EXPORT: &str = "search";
+        const EXPORT: IndexerExport = IndexerExport::Search;
         self.begin(Some(scope));
         let answer = match &self.plugin {
             ComponentPlugin::V1_0(plugin) => self
@@ -2220,13 +2317,13 @@ impl ComponentActor {
                 .run_concurrent(async move |accessor| plugin.call_search(accessor, request).await)
                 .await
                 .flatten()
-                .map(|result| result.map_err(component_invocation_error_v1_0)),
+                .map(|result| result.map_err(Into::into)),
             ComponentPlugin::V1_1(plugin) => self
                 .store
                 .run_concurrent(async move |accessor| plugin.call_search(accessor, request).await)
                 .await
                 .flatten()
-                .map(|result| result.map_err(component_invocation_error_v1_1)),
+                .map(|result| result.map_err(Into::into)),
         }
         .map_err(|error| ComponentCallError::new(EXPORT, &error))?;
         let json = match answer {
@@ -2250,18 +2347,11 @@ impl ComponentActor {
         scope: RowScope,
         event_sink: mpsc::Sender<ComponentReply>,
     ) -> Result<Result<Vec<u8>, ComponentInvocationError>, ComponentCallError> {
-        const EXPORT: &str = "strategy plan";
-        let _scope = self
-            .store
-            .data()
-            .host
-            .begin_strategy_plan(event_sink)
-            .map_err(ComponentCallError::Failed)?;
+        const EXPORT: IndexerExport = IndexerExport::SearchPlan;
+        let _scope = self.store.data().host.begin_strategy_plan(event_sink)?;
         self.begin(Some(scope));
         let ComponentPlugin::V1_1(plugin) = &self.plugin else {
-            return Err(ComponentCallError::Failed(
-                "indexer component contract 1.0 does not support strategy plans".to_string(),
-            ));
+            return Err(StrategyPlanRefusal::NotInContract.into());
         };
         let answer = self
             .store
@@ -2273,7 +2363,7 @@ impl ComponentActor {
             Ok(summary) => summary,
             Err(error) => {
                 self.store.data_mut().rows.end();
-                return Ok(Err(component_invocation_error_v1_1(error)));
+                return Ok(Err(error.into()));
             }
         };
         let inbox = &mut self.store.data_mut().rows;
@@ -2286,7 +2376,7 @@ impl ComponentActor {
         &mut self,
         request: Vec<u8>,
     ) -> Result<Result<Vec<u8>, ComponentInvocationError>, ComponentCallError> {
-        const EXPORT: &str = "action";
+        const EXPORT: IndexerExport = IndexerExport::Action;
         self.begin(None);
         match &self.plugin {
             ComponentPlugin::V1_0(plugin) => self
@@ -2294,13 +2384,13 @@ impl ComponentActor {
                 .run_concurrent(async move |accessor| plugin.call_action(accessor, request).await)
                 .await
                 .flatten()
-                .map(|result| result.map_err(component_invocation_error_v1_0)),
+                .map(|result| result.map_err(Into::into)),
             ComponentPlugin::V1_1(plugin) => self
                 .store
                 .run_concurrent(async move |accessor| plugin.call_action(accessor, request).await)
                 .await
                 .flatten()
-                .map(|result| result.map_err(component_invocation_error_v1_1)),
+                .map(|result| result.map_err(Into::into)),
         }
         .map_err(|error| ComponentCallError::new(EXPORT, &error))
     }
@@ -2310,30 +2400,6 @@ impl ComponentActor {
         let host = self.store.data().host.clone();
         host.begin_operation(&mut self.store);
         self.store.data_mut().rows.begin(scope);
-    }
-}
-
-fn component_invocation_error_v1_0(
-    error: contract_v1_0::InvocationError,
-) -> ComponentInvocationError {
-    match error {
-        contract_v1_0::InvocationError::Failed => ComponentInvocationError::Failed,
-        contract_v1_0::InvocationError::Cancelled => ComponentInvocationError::Cancelled,
-        contract_v1_0::InvocationError::InvalidResponse => {
-            ComponentInvocationError::InvalidResponse
-        }
-    }
-}
-
-fn component_invocation_error_v1_1(
-    error: contract_v1_1::InvocationError,
-) -> ComponentInvocationError {
-    match error {
-        contract_v1_1::InvocationError::Failed => ComponentInvocationError::Failed,
-        contract_v1_1::InvocationError::Cancelled => ComponentInvocationError::Cancelled,
-        contract_v1_1::InvocationError::InvalidResponse => {
-            ComponentInvocationError::InvalidResponse
-        }
     }
 }
 

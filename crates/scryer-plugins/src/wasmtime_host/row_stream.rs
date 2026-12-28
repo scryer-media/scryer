@@ -49,9 +49,6 @@ mod contract {
 
 use contract::results::{self as wit, SearchRow};
 
-/// The import only an indexer of contract 1.3 has.
-pub(super) const RESULTS_IMPORT: &str = "scryer:indexer/results@1.3.0";
-
 /// How an indexer broke the contract of its row stream, or went past a bound.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum RowsRefusal {

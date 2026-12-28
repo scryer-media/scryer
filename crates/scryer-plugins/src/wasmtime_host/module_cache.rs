@@ -14,9 +14,9 @@ use std::time::Instant;
 use wasmtime::Engine;
 use wasmtime::component::Component;
 
+use super::component_facts::ComponentFacts;
 use super::engine;
-use super::error::ComponentLoadError;
-use super::wasi::WasiGenerations;
+use super::error::{ComponentLoadError, HostLoadError};
 
 const MAX_READY_MODULES_PER_FLAVOR: usize = 128;
 
@@ -31,6 +31,18 @@ pub(crate) enum ModuleFlavor {
 }
 
 impl ModuleFlavor {
+    /// The family as messages name it.
+    pub(crate) const fn noun(self) -> &'static str {
+        match self {
+            Self::Indexer => "indexer",
+            Self::Archive => "archive",
+            Self::Subtitle => "subtitle",
+            Self::DownloadClient => "download client",
+            Self::Notification => "notification",
+            Self::ListProvider => "list",
+        }
+    }
+
     fn label(self) -> &'static str {
         match self {
             Self::Indexer => "indexer_component",
@@ -59,17 +71,14 @@ enum ModuleEntry {
 /// it, for every later instantiation.
 pub(crate) struct CompiledModule {
     pub(crate) component: Component,
-    /// The WASI generations the component imports.
-    pub(crate) wasi: WasiGenerations,
+    pub(crate) facts: ComponentFacts,
 }
 
 impl CompiledModule {
     fn compile(engine: &Engine, wasm: &[u8]) -> Result<Self, ComponentLoadError> {
-        let component = Component::from_binary(engine, wasm)
-            .map_err(|error| format!("failed to compile plugin component: {error:#}"))?;
-        let wasi = WasiGenerations::detect(&component)?;
-        wasi.check_files(&component)?;
-        Ok(Self { component, wasi })
+        let component = Component::from_binary(engine, wasm).map_err(HostLoadError::Compile)?;
+        let facts = ComponentFacts::read(&component)?;
+        Ok(Self { component, facts })
     }
 }
 
@@ -169,8 +178,21 @@ impl ModuleRegistry {
 static MODULE_REGISTRY: LazyLock<Mutex<ModuleRegistry>> =
     LazyLock::new(|| Mutex::new(ModuleRegistry::default()));
 
+#[cfg(test)]
 pub(crate) fn indexer_module(wasm: &[u8]) -> Result<Arc<CompiledModule>, ComponentLoadError> {
     module_for(ModuleFlavor::Indexer, wasm)
+}
+
+#[cfg(test)]
+fn module_for(
+    flavor: ModuleFlavor,
+    wasm: &[u8],
+) -> Result<Arc<CompiledModule>, ComponentLoadError> {
+    let key = ModuleKey {
+        flavor,
+        wasm_digest: *blake3::hash(wasm).as_bytes(),
+    };
+    module_for_key(key, wasm)
 }
 
 /// A deliberate plugin load retries a prior compilation failure. This is used
@@ -280,17 +302,6 @@ pub(crate) fn schedule_rehydration(artifacts: Vec<RehydrationArtifact>) {
             }
         })
         .expect("spawn plugin module rehydration worker");
-}
-
-fn module_for(
-    flavor: ModuleFlavor,
-    wasm: &[u8],
-) -> Result<Arc<CompiledModule>, ComponentLoadError> {
-    let key = ModuleKey {
-        flavor,
-        wasm_digest: *blake3::hash(wasm).as_bytes(),
-    };
-    module_for_key(key, wasm)
 }
 
 /// The compiled module for `wasm` and the binding `build` makes from it,

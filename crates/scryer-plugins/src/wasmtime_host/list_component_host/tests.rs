@@ -21,6 +21,7 @@ use scryer_plugin_sdk::{
 };
 
 use super::*;
+use crate::wasmtime_host::host_services::HostServices;
 use crate::wasmtime_host::subtitle_component_host::tests as fixtures;
 
 fn list_descriptor_json(id: &str) -> String {

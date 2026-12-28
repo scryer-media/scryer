@@ -46,7 +46,7 @@ pub(super) struct StreamPosition {
     pub(super) position: WritePosition,
 }
 
-pub(super) struct FilesystemLimits {
+pub(crate) struct FilesystemLimits {
     limits: ArchiveExtractionLimits,
     /// Keyed by descriptor resource. The generations share one resource table,
     /// so a key names one descriptor whichever of them opened it.

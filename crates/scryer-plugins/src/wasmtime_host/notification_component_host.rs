@@ -1,8 +1,7 @@
 //! Host for notification components.
 //!
-//! The download-client host is this file's template, and at the level of the
-//! world they are the same shape: both import the shared
-//! `scryer:host/services@1.0.0` interface and both carry the SDK's
+//! A notification world imports the shared `scryer:host/services@1.0.0`
+//! interface and carries the SDK's
 //! [`PluginCommandRequest`]/[`PluginCommandResponse`] JSON envelope on
 //! `process`. What is different about this family is not the transport but the
 //! *authority* on the other side of the import.
@@ -13,68 +12,63 @@
 //! — connect, `EHLO`, read the greeting, `STARTTLS`, keep going on the upgraded
 //! stream — and a first-party script notifier needs to spawn one allowlisted
 //! executable. Both arrive through the *same* `host-call` every other family
-//! uses, as [`PluginHostRequest`] variants the SDK already defines, and both are
+//! uses, as `PluginHostRequest` variants the SDK already defines, and both are
 //! served by [`HostServices`]'s socket and process arms. Nothing about that is
 //! visible in this host beyond the [`HostServices`] it is handed: a notification
 //! host is one built by [`HostServices::for_notification`], and every other
 //! family's host answers those same variants with an in-band `Unsupported`.
 //!
-//! That is why this host does *not* link `wasi:sockets` or grow a second
-//! import. Scryer's socket grant is per-channel and descriptor-shaped — host
-//! pattern, port set, TLS mode, resolved against the channel's own config — and
-//! a p2 socket capability is ambient within whatever network the host opens.
+//! That is why this host does *not* link `wasi:sockets` or the typed runtime.
+//! Scryer's socket grant is per-channel and descriptor-shaped — host pattern,
+//! port set, TLS mode, resolved against the channel's own config — and a p2
+//! socket capability is ambient within whatever network the host opens.
 //! Routing the grant through the single host-call door is what keeps the check
 //! on every connection.
 //!
 //! # Lifecycle
 //!
-//! Instance-per-request: one `process` call
-//! per plugin invocation, then the whole `Store` is dropped. The socket handle
-//! table does *not* live in the store — it belongs to the channel's
-//! [`HostServices`] — so a guest that opens a socket in one `process` call could
-//! in principle read it in the next. The adapter closes that gap by calling `SocketHost::cleanup` after every notification, so
-//! a channel leaks no sockets between sends.
+//! The socket handle table does *not* live in the store, which is dropped after
+//! one `process` call. It belongs to the channel's [`HostServices`], so a guest
+//! that opens a socket in one `process` call could in principle read it in the
+//! next. The adapter closes that gap by calling `SocketHost::cleanup` after
+//! every notification, so a channel leaks no sockets between sends.
 //!
 //! This family grants no filesystem preopens on any operation.
+//!
+//! [`HostServices`]: super::host_services::HostServices
+//! [`HostServices::for_notification`]: super::host_services::HostServices::for_notification
 
-use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::borrow::Cow;
 
-use scryer_application::{AppError, AppResult};
+use scryer_application::AppResult;
 use scryer_plugin_sdk::PluginDescriptor;
 use scryer_plugin_sdk::command::{PluginCommandRequest, PluginCommandResponse};
-use tracing::Instrument;
-use wasmtime::component::types::ComponentItem;
-use wasmtime::component::{Component, HasSelf, Linker, ResourceTable};
-use wasmtime::{Engine, Store};
-use wasmtime_wasi::{WasiCtx, WasiCtxView, WasiView};
+use wasmtime::Store;
+use wasmtime::component::Linker;
 
-use crate::runtime_backing::PluginInstanceSpec;
-use crate::wasmtime_host::error::ComponentLoadError;
-use crate::wasmtime_host::family_component_host::{
-    DESCRIBE_TIMEOUT, HostCallError, HostCallFailure, stderr_suffix, tail_of,
+use super::component_facts::ComponentFacts;
+use super::deadline::DeadlinePolicy;
+use super::error::{
+    ComponentLoadError, HostInterface, HostLoadError, PluginHostKind, contract_invocation_errors,
 };
-use crate::wasmtime_host::held_payload::HeldPayloads;
-use crate::wasmtime_host::held_payload_host::{self, HeldAccess, HoldsPayloads, PayloadEgress};
-use crate::wasmtime_host::host_services::HostServices;
-use crate::wasmtime_host::module_cache::CompiledModule;
-use crate::wasmtime_host::sandbox::{self, HostLimits, PreparedComponentSandbox};
-use crate::wasmtime_host::wasi::{self, WasiGenerations};
-use crate::wasmtime_host::{engine, error, family_component_host, module_cache};
+use super::family_host::{
+    self, CommandFamily, ComponentFamily, ComponentInvocation, InstanceCtx, InstanceFamily,
+    LinkedComponent, ProcessResult, family_events,
+};
+use super::held_payload::HeldPayloads;
+use super::module_cache::ModuleFlavor;
+use super::wasi::WasiGenerations;
+use super::{held_payload_host, services_host};
+use crate::runtime_backing::PluginInstanceSpec;
 
 mod contract_v1_0 {
     wasmtime::component::bindgen!({
         world: "scryer:notification/notification@1.0.0",
-        // Two packages, two paths, host package first — the layout the subtitle
-        // and download-client worlds established so
+        // Two packages, two paths, host package first, so that
         // `import scryer:host/services@1.0.0` resolves against one canonical
         // copy of `scryer:host` with no `deps/` duplicates and no symlinks to
         // keep in sync.
         path: ["wit/host-v1.0.0", "wit/notification-v1.0.0"],
-        // The WIT signature stays synchronous so a guest needs no async runtime
-        // to call it, while the host implementation may await: the service
-        // layer reaches HTTP, archive extraction, blocking socket I/O and
-        // process execution.
         imports: { default: async },
         exports: { default: async },
     });
@@ -88,310 +82,167 @@ mod contract_v1_1 {
         exports: { default: async },
     });
 }
-
-use self::contract_v1_0::InvocationError;
-use self::contract_v1_0::scryer::host::services::{Host as ServicesHost, HostError};
+contract_invocation_errors!(contract_v1_0, contract_v1_1);
 
 /// Identifying context for one notification component invocation.
-pub(crate) struct NotificationComponentInvocation<'a> {
-    pub(crate) plugin_id: &'a str,
-    pub(crate) plugin_version: &'a str,
-    pub(crate) operation: &'a str,
-}
+pub(crate) type NotificationComponentInvocation<'a> = ComponentInvocation<'a>;
 
-/// Compile-and-link validation for a notification component artifact, mirroring
-/// `validate_download_client_component`.
-pub(crate) fn validate_notification_component(wasm: &[u8]) -> Result<(), ComponentLoadError> {
-    NotificationComponentRuntime::new(engine::shared_async_engine(), wasm).map(|_| ())
-}
-
-/// Store data for one notification component invocation.
-pub(crate) struct NotificationComponentCtx {
-    table: ResourceTable,
-    wasi: WasiCtx,
-    limits: HostLimits,
-    host_services: HostServices,
-    payloads: HeldPayloads,
-}
-
-impl WasiView for NotificationComponentCtx {
-    fn ctx(&mut self) -> WasiCtxView<'_> {
-        WasiCtxView {
-            ctx: &mut self.wasi,
-            table: &mut self.table,
-        }
-    }
-}
-
-impl HoldsPayloads for NotificationComponentCtx {
-    fn held_access(&self) -> HeldAccess {
-        HeldAccess {
-            payloads: self.payloads.clone(),
-            egress: PayloadEgress::Services(self.host_services.clone()),
-        }
-    }
-}
-
-impl ServicesHost for NotificationComponentCtx {
-    /// The shared host import, backed by the channel's own [`HostServices`].
-    ///
-    /// The service layer is synchronous and blocks for real on this family — a
-    /// socket read waits on the wire and a `ProcessExec` waits on a child — so
-    /// it runs on the blocking pool rather than on this async worker. A
-    /// `HostServices` is a cheap `Arc` clone, so the move costs nothing and the
-    /// channel keeps one socket handle table.
-    async fn host_call(&mut self, request: Vec<u8>) -> Result<Vec<u8>, HostError> {
-        match family_component_host::dispatch_host_call(&self.host_services, request).await {
-            Ok(response) => Ok(response),
-            Err(HostCallError::Service { failure, error }) => {
-                tracing::debug!(
-                    target: "scryer_plugins::notification",
-                    error = error.as_str(),
-                    "notification component host-call failed",
-                );
-                Err(match failure {
-                    HostCallFailure::InvalidRequest => HostError::InvalidRequest,
-                    HostCallFailure::Failed => HostError::Failed,
-                })
-            }
-            Err(HostCallError::Task(error)) => {
-                tracing::debug!(
-                    target: "scryer_plugins::notification",
-                    error = %error,
-                    "notification component host-call task failed",
-                );
-                Err(HostError::Failed)
-            }
-        }
-    }
-}
-
-/// The two revisions of the notification world. 1.1 lifts `process` as an
+/// The revisions of the notification world. 1.1 lifts `process` as an
 /// `async func`, so that it can wait for `scryer:payload/held`'s `http`.
-enum NotificationInstancePre {
-    V1_0(contract_v1_0::NotificationPre<NotificationComponentCtx>),
-    V1_1(contract_v1_1::NotificationPre<NotificationComponentCtx>),
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum NotificationContractVersion {
+    V1_0,
+    V1_1,
 }
 
-enum NotificationPlugin {
+pub(crate) struct NotificationFamily;
+
+type Ctx = InstanceCtx<NotificationFamily>;
+
+impl InstanceFamily for NotificationFamily {
+    type State = ();
+
+    family_events! {
+        noun: "notification",
+        target: "scryer_plugins::notification",
+        span: "notification_plugin_invoke",
+        stderr: debug(tail => tail),
+    }
+}
+
+pub(crate) enum NotificationBound {
+    V1_0(contract_v1_0::NotificationPre<Ctx>),
+    V1_1(contract_v1_1::NotificationPre<Ctx>),
+}
+
+pub(crate) enum NotificationPlugin {
     V1_0(contract_v1_0::Notification),
     V1_1(contract_v1_1::Notification),
 }
 
-/// Whether `component` exports `process` as an `async func`. The generated
-/// binding does not tell: it accepts either form for both revisions.
-fn exports_async_process(engine: &Engine, component: &Component) -> bool {
-    component
-        .component_type()
-        .exports(engine)
-        .any(|(name, export)| {
-            name == "process"
-                && matches!(export.ty, ComponentItem::ComponentFunc(function) if function.async_())
-        })
-}
+impl ComponentFamily for NotificationFamily {
+    const FLAVOR: ModuleFlavor = ModuleFlavor::Notification;
+    const DEADLINE: DeadlinePolicy = DeadlinePolicy::TrapWhenSpent;
 
-/// A compiled notification component plus its pre-instantiated world binding.
-pub(crate) struct NotificationComponentRuntime {
-    module: Arc<CompiledModule>,
-    instance_pre: NotificationInstancePre,
-}
+    type Ctx = Ctx;
+    type Revision = NotificationContractVersion;
+    type Bound = NotificationBound;
 
-impl NotificationComponentRuntime {
-    /// The runtime for `wasm`, linked once per cached module and shared by
-    /// every invocation of the same bytes. Each invocation still builds its own
-    /// `Store`, so nothing a guest does outlives it.
-    pub(crate) fn new(engine: &Engine, wasm: &[u8]) -> Result<Arc<Self>, ComponentLoadError> {
-        let (module, runtime) =
-            module_cache::binding_for(module_cache::ModuleFlavor::Notification, wasm, |module| {
-                Self::link(engine, Arc::clone(module))
-            })?;
-        if !Engine::same(module.component.engine(), engine) {
-            return Err(
-                "notification component cache returned an artifact for a different engine".into(),
-            );
-        }
-        Ok(runtime)
-    }
-
-    fn link(engine: &Engine, module: Arc<CompiledModule>) -> Result<Self, ComponentLoadError> {
-        if !Engine::same(module.component.engine(), engine) {
-            return Err(
-                "notification component cache returned an artifact for a different engine".into(),
-            );
-        }
-        let mut linker = Linker::new(engine);
-        wasi::add_to_linker(module.wasi, &mut linker)?;
-        contract_v1_0::Notification::add_to_linker::<
-            NotificationComponentCtx,
-            HasSelf<NotificationComponentCtx>,
-        >(&mut linker, |ctx| ctx)
-        .map_err(|error| format!("failed to register notification component host: {error:#}"))?;
-        held_payload_host::add_to_linker(&mut linker)
-            .map_err(|error| format!("failed to register notification payload host: {error:#}"))?;
-        let raw_instance_pre = linker.instantiate_pre(&module.component).map_err(|error| {
-            format!("failed to preinstantiate notification component: {error:#}")
-        })?;
-        let (version, bound) = if exports_async_process(engine, &module.component) {
-            (
-                "1.1.0",
-                contract_v1_1::NotificationPre::new(raw_instance_pre)
-                    .map(NotificationInstancePre::V1_1),
-            )
+    fn revision(facts: &ComponentFacts) -> NotificationContractVersion {
+        if facts.exports_async_process() {
+            NotificationContractVersion::V1_1
         } else {
-            (
-                "1.0.0",
-                contract_v1_0::NotificationPre::new(raw_instance_pre)
-                    .map(NotificationInstancePre::V1_0),
-            )
-        };
-        let instance_pre = bound.map_err(|error| {
-            format!(
-                "notification component exports do not match scryer:notification/notification@{version}: {error:#}"
-            )
-        })?;
-        Ok(Self {
-            module,
-            instance_pre,
-        })
+            NotificationContractVersion::V1_0
+        }
     }
 
-    /// The WASI generations the component imports.
-    fn wasi_generations(&self) -> WasiGenerations {
-        self.module.wasi
+    fn link(
+        linker: &mut Linker<Ctx>,
+        _generations: WasiGenerations,
+    ) -> Result<(), ComponentLoadError> {
+        services_host::add_services_to_linker(linker)?;
+        held_payload_host::add_to_linker(linker).map_err(|error| HostLoadError::Register {
+            family: Self::FLAVOR,
+            interface: HostInterface::Payload,
+            error,
+        })?;
+        Ok(())
+    }
+
+    fn bind(
+        revision: NotificationContractVersion,
+        component: &LinkedComponent<'_, Ctx>,
+    ) -> Result<NotificationBound, HostLoadError> {
+        match revision {
+            NotificationContractVersion::V1_0 => component
+                .bind(
+                    "scryer:notification/notification@1.0.0",
+                    contract_v1_0::NotificationPre::new,
+                )
+                .map(NotificationBound::V1_0),
+            NotificationContractVersion::V1_1 => component
+                .bind(
+                    "scryer:notification/notification@1.1.0",
+                    contract_v1_1::NotificationPre::new,
+                )
+                .map(NotificationBound::V1_1),
+        }
+    }
+}
+
+impl CommandFamily for NotificationFamily {
+    const KIND: PluginHostKind = PluginHostKind::Notification;
+
+    type Plugin = NotificationPlugin;
+    type Content = HeldPayloads;
+    type Reply = PluginCommandResponse;
+
+    fn store_content(payloads: HeldPayloads) -> (HeldPayloads, ()) {
+        (payloads, ())
     }
 
     async fn instantiate(
-        &self,
-        wasi: WasiCtx,
-        host_services: HostServices,
-        payloads: HeldPayloads,
-        memory_max_bytes: Option<usize>,
-        timeout: Duration,
-    ) -> Result<(Store<NotificationComponentCtx>, NotificationPlugin), wasmtime::Error> {
-        let mut store = Store::new(
-            self.module.component.engine(),
-            NotificationComponentCtx {
-                table: ResourceTable::new(),
-                wasi,
-                limits: HostLimits::new(memory_max_bytes),
-                host_services,
-                payloads,
-            },
-        );
-        store.limiter(|ctx: &mut NotificationComponentCtx| &mut ctx.limits);
-        store.set_epoch_deadline(engine::deadline_ticks(timeout));
-        let generations = self.wasi_generations();
-        let plugin = match &self.instance_pre {
-            NotificationInstancePre::V1_0(instance_pre) => {
-                wasi::run_guest(generations, instance_pre.instantiate_async(&mut store))
-                    .await
-                    .map(NotificationPlugin::V1_0)?
+        bound: &NotificationBound,
+        store: &mut Store<Ctx>,
+    ) -> wasmtime::Result<NotificationPlugin> {
+        Ok(match bound {
+            NotificationBound::V1_0(pre) => {
+                NotificationPlugin::V1_0(pre.instantiate_async(store).await?)
             }
-            NotificationInstancePre::V1_1(instance_pre) => {
-                wasi::run_guest(generations, instance_pre.instantiate_async(&mut store))
-                    .await
-                    .map(NotificationPlugin::V1_1)?
+            NotificationBound::V1_1(pre) => {
+                NotificationPlugin::V1_1(pre.instantiate_async(store).await?)
             }
-        };
-        Ok((store, plugin))
+        })
+    }
+
+    async fn call_describe(
+        plugin: &NotificationPlugin,
+        store: &mut Store<Ctx>,
+    ) -> wasmtime::Result<Vec<u8>> {
+        match plugin {
+            NotificationPlugin::V1_0(plugin) => plugin.call_describe(store).await,
+            NotificationPlugin::V1_1(plugin) => plugin.call_describe(store).await,
+        }
+    }
+
+    async fn call_process(
+        plugin: &NotificationPlugin,
+        store: &mut Store<Ctx>,
+        request: Cow<'_, [u8]>,
+    ) -> ProcessResult {
+        match plugin {
+            NotificationPlugin::V1_0(plugin) => plugin
+                .call_process(store, &request)
+                .await
+                .map(|reply| reply.map_err(Into::into)),
+            NotificationPlugin::V1_1(plugin) => {
+                let request = request.into_owned();
+                store
+                    .run_concurrent(async move |accessor| {
+                        plugin.call_process(accessor, request).await
+                    })
+                    .await
+                    .flatten()
+                    .map(|reply| reply.map_err(Into::into))
+            }
+        }
     }
 }
 
-/// Extract a descriptor from a notification component through the world's
-/// `describe` export.
-///
-/// The loader's descriptor path is synchronous while component guests run on
-/// the async engine, so the call is driven on a private current-thread runtime
-/// on its own thread — safe from inside a Tokio worker (no nested `block_on`)
-/// and from a plain thread alike. Describe happens on install and reload, never
-/// per invocation.
+/// Compile-and-link validation for a notification component artifact.
+pub(crate) fn validate_notification_component(wasm: &[u8]) -> Result<(), ComponentLoadError> {
+    family_host::validate::<NotificationFamily>(wasm)
+}
+
+/// Extract a descriptor through the world's `describe` export.
 pub(crate) fn notification_component_describe(
     wasm: &[u8],
 ) -> Result<PluginDescriptor, ComponentLoadError> {
-    std::thread::scope(|scope| {
-        scope
-            .spawn(|| {
-                let runtime = tokio::runtime::Builder::new_current_thread()
-                    .enable_all()
-                    .build()
-                    .map_err(|error| {
-                        format!("failed to start notification component describe runtime: {error}")
-                    })?;
-                runtime.block_on(describe_async(wasm))
-            })
-            .join()
-            .map_err(|_| "notification component describe thread panicked".to_string())?
-    })
+    family_host::describe::<NotificationFamily>(wasm)
 }
 
-async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, ComponentLoadError> {
-    let runtime = NotificationComponentRuntime::new(engine::shared_async_engine(), wasm)?;
-    let (wasi, stderr) = sandbox::build_component_describe_sandbox(runtime.wasi_generations());
-    // Describe is a pure function of the artifact: no services, and in
-    // particular no sockets and no process execution, so a guest that reaches
-    // for the host during describe is told `Unsupported` in-band rather than
-    // being handed a configured channel's authority.
-    let (mut store, plugin) = runtime
-        .instantiate(
-            wasi,
-            HostServices::disabled(),
-            HeldPayloads::default(),
-            None,
-            DESCRIBE_TIMEOUT,
-        )
-        .await
-        .map_err(|error| {
-            format!("failed to instantiate notification component for describe: {error:#}")
-        })?;
-    let described = wasi::run_guest(runtime.wasi_generations(), async {
-        match &plugin {
-            NotificationPlugin::V1_0(plugin) => plugin.call_describe(&mut store).await,
-            NotificationPlugin::V1_1(plugin) => plugin.call_describe(&mut store).await,
-        }
-    })
-    .await;
-    let descriptor_json = described.map_err(|error| {
-        let denied = store.data().limits.memory_denied;
-        let failure = error::classify_error(&error, denied);
-        let stderr_tail = tail_of(&stderr);
-        format!(
-            "notification component describe failed ({:?}): {}{}",
-            failure.kind,
-            failure.detail,
-            stderr_suffix(&stderr_tail)
-        )
-    })?;
-    // Plugin-produced JSON: decoded with the tolerance plugins were built against.
-    scryer_codec::json::legacy::from_slice::<PluginDescriptor>(&descriptor_json).map_err(|error| {
-        format!("notification component describe returned invalid PluginDescriptor JSON: {error}")
-            .into()
-    })
-}
-
-/// Compile (or reuse) the component off the async worker, with the same
-/// preparation timeout the other component paths use.
-async fn prepare_notification_component(
-    wasm: Arc<Vec<u8>>,
-    timeout: Duration,
-) -> Result<Arc<NotificationComponentRuntime>, ComponentLoadError> {
-    let prepare = tokio::task::spawn_blocking(move || {
-        NotificationComponentRuntime::new(engine::shared_async_engine(), &wasm)
-    });
-    match tokio::time::timeout(timeout, prepare).await {
-        Ok(Ok(result)) => result,
-        Ok(Err(error)) => {
-            Err(format!("notification component preparation task failed: {error}").into())
-        }
-        Err(_) => Err(format!(
-            "timed out waiting for notification component rehydration after {} ms",
-            timeout.as_millis()
-        )
-        .into()),
-    }
-}
-
-/// Instantiate the notification component and run one command
-/// request→response exchange. `payloads` is what the guest reaches through
+/// Instantiate the notification component and run one command request→response
+/// exchange. `payloads` is what the guest reaches through
 /// `scryer:payload/held`.
 pub(crate) async fn process_notification_component(
     spec: &PluginInstanceSpec,
@@ -399,251 +250,19 @@ pub(crate) async fn process_notification_component(
     payloads: HeldPayloads,
     invocation: NotificationComponentInvocation<'_>,
 ) -> AppResult<PluginCommandResponse> {
-    let span = tracing::info_span!(
-        "notification_plugin_invoke",
-        plugin_id = invocation.plugin_id,
-        plugin_version = invocation.plugin_version,
-        operation = invocation.operation,
-    );
-    // The span instruments the future rather than an `enter()` guard held
-    // across the awaits below: a guard that straddles an await is left behind
-    // on whichever worker entered it once tokio moves the task, and that
-    // worker then panics on the next span it opens.
-    instrumented_notification_component(spec, request, payloads, invocation)
-        .instrument(span)
-        .await
-}
-
-async fn instrumented_notification_component(
-    spec: &PluginInstanceSpec,
-    request: PluginCommandRequest,
-    payloads: HeldPayloads,
-    invocation: NotificationComponentInvocation<'_>,
-) -> AppResult<PluginCommandResponse> {
-    let started = Instant::now();
-    let request_bytes = scryer_codec::json::to_vec(&request).map_err(|error| {
-        AppError::Repository(format!(
-            "failed to serialize notification plugin command: {error}"
-        ))
-    })?;
-    let request_len = request_bytes.len();
-    // The encoded copy is the one the guest reads; holding the typed one
-    // beside it for the whole call would double a payload-bearing request.
-    drop(request);
-
-    let runtime = prepare_notification_component(Arc::clone(&spec.wasm), spec.timeout)
-        .await
-        .map_err(|error| {
-            error.into_app_error(&format!(
-                "notification plugin {}@{}",
-                invocation.plugin_id, invocation.plugin_version
-            ))
-        })?;
-
-    let PreparedComponentSandbox {
-        wasi,
-        stdout: _stdout,
-        stderr,
-        _scratch,
-    } = sandbox::prepare_component_sandbox(runtime.wasi_generations(), &spec.preopens).await?;
-
-    let (mut store, plugin) = match runtime
-        .instantiate(
-            wasi,
-            spec.host_services.for_invocation(spec.timeout),
-            payloads,
-            spec.memory_max_bytes,
-            spec.timeout,
-        )
-        .await
-    {
-        Ok(instantiated) => instantiated,
-        Err(error) => {
-            let failure = error::classify_error(&error, false);
-            return Err(finish_error(
-                &invocation,
-                spec.timeout,
-                &tail_of(&stderr),
-                &failure,
-                started,
-                request_len,
-            ));
-        }
-    };
-
-    let call_result = wasi::run_guest(runtime.wasi_generations(), async {
-        match plugin {
-            NotificationPlugin::V1_0(plugin) => plugin
-                .call_process(&mut store, &request_bytes)
-                .await
-                .map(|result| result.map_err(invocation_error_label)),
-            NotificationPlugin::V1_1(plugin) => store
-                .run_concurrent(async move |accessor| {
-                    plugin.call_process(accessor, request_bytes).await
-                })
-                .await
-                .flatten()
-                .map(|result| result.map_err(invocation_error_label_v1_1)),
-        }
-    })
-    .await;
-    let denied = store.data().limits.memory_denied;
-    let stderr_tail = tail_of(&stderr);
-
-    if !stderr_tail.is_empty() {
-        tracing::debug!(
-            target: "scryer_plugins::notification",
-            plugin_id = invocation.plugin_id,
-            stderr = stderr_tail.as_str(),
-            "notification plugin stderr",
-        );
-    }
-
-    let response_bytes = match call_result {
-        Ok(Ok(response_bytes)) => response_bytes,
-        Ok(Err(label)) => {
-            let failure =
-                error::protocol_failure(format!("notification component reported {label}"));
-            return Err(finish_error(
-                &invocation,
-                spec.timeout,
-                &stderr_tail,
-                &failure,
-                started,
-                request_len,
-            ));
-        }
-        Err(error) => {
-            let failure = error::classify_error(&error, denied);
-            return Err(finish_error(
-                &invocation,
-                spec.timeout,
-                &stderr_tail,
-                &failure,
-                started,
-                request_len,
-            ));
-        }
-    };
-
-    if denied {
-        let failure = error::classify_error(
-            &wasmtime::Error::msg("guest exceeded the configured memory cap"),
-            true,
-        );
-        return Err(finish_error(
-            &invocation,
-            spec.timeout,
-            &stderr_tail,
-            &failure,
-            started,
-            request_len,
-        ));
-    }
-
-    // Plugin-produced JSON: decoded with the tolerance plugins were built against.
-    let response: PluginCommandResponse =
-        match scryer_codec::json::legacy::from_slice(&response_bytes) {
-            Ok(response) => response,
-            Err(error) => {
-                let failure = error::protocol_failure(format!(
-                    "notification component returned invalid PluginCommandResponse JSON: {error}"
-                ));
-                return Err(finish_error(
-                    &invocation,
-                    spec.timeout,
-                    &stderr_tail,
-                    &failure,
-                    started,
-                    request_len,
-                ));
-            }
-        };
-
-    if response.abi_version != scryer_plugin_sdk::command::COMMAND_ABI_VERSION {
-        let failure = error::protocol_failure(format!(
-            "notification component response used unsupported ABI version {}",
-            response.abi_version
-        ));
-        return Err(finish_error(
-            &invocation,
-            spec.timeout,
-            &stderr_tail,
-            &failure,
-            started,
-            request_len,
-        ));
-    }
-
-    tracing::debug!(
-        target: "scryer_plugins::notification",
-        plugin_id = invocation.plugin_id,
-        plugin_version = invocation.plugin_version,
-        operation = invocation.operation,
-        duration_ms = started.elapsed().as_millis() as u64,
-        request_bytes = request_len,
-        response_bytes = response_bytes.len(),
-        disposition = "ok",
-        "notification plugin invocation complete",
-    );
-
-    Ok(response)
-}
-
-const fn invocation_error_label(error: InvocationError) -> &'static str {
-    match error {
-        InvocationError::Failed => "failed",
-        InvocationError::Cancelled => "cancelled",
-        InvocationError::InvalidResponse => "invalid-response",
-    }
-}
-
-const fn invocation_error_label_v1_1(error: contract_v1_1::InvocationError) -> &'static str {
-    match error {
-        contract_v1_1::InvocationError::Failed => "failed",
-        contract_v1_1::InvocationError::Cancelled => "cancelled",
-        contract_v1_1::InvocationError::InvalidResponse => "invalid-response",
-    }
-}
-
-fn finish_error(
-    invocation: &NotificationComponentInvocation<'_>,
-    budget: Duration,
-    stderr_tail: &str,
-    failure: &error::RunFailure,
-    started: Instant,
-    request_len: usize,
-) -> AppError {
-    tracing::debug!(
-        target: "scryer_plugins::notification",
-        plugin_id = invocation.plugin_id,
-        plugin_version = invocation.plugin_version,
-        operation = invocation.operation,
-        duration_ms = started.elapsed().as_millis() as u64,
-        request_bytes = request_len,
-        disposition = ?failure.kind,
-        "notification plugin invocation failed",
-    );
-    error::to_app_error(
-        failure,
-        &error::InvocationContext {
-            plugin_kind: error::PluginHostKind::Notification,
-            plugin_id: invocation.plugin_id,
-            plugin_version: invocation.plugin_version,
-            operation: invocation.operation,
-            budget,
-            stderr_tail,
-        },
-    )
+    family_host::process_command::<NotificationFamily>(spec, request, payloads, invocation).await
 }
 
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::wasmtime_host::host_services::HostServices;
     use std::assert_matches;
     use std::collections::BTreeMap;
     use std::io::{Read, Write};
     use std::net::TcpListener;
+    use std::sync::Arc;
+    use std::time::Duration;
 
     use scryer_codec::base64::STANDARD;
     use scryer_plugin_sdk::PluginResult;
