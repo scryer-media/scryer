@@ -832,7 +832,7 @@ export function MoveTitlesDialog({
             aria-live="polite"
             className="flex min-h-64 flex-col items-center justify-center gap-4"
           >
-            <LoadingMark className="h-9 w-9 text-primary" />
+            <LoadingMark size="full" className="h-9 w-9 text-primary" />
             <p className="text-sm text-muted-foreground">
               {t(
                 step === "manual" ? "move.manualLoading" : "move.gatheringInfo",

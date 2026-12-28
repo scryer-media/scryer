@@ -308,7 +308,7 @@ fn maintenance_html(status_text: &str, health: &serde_json::Value) -> String {
 <main>
   <picture class="loading-mark">
     <source media="(prefers-reduced-motion: reduce)" srcset="{loading_mark_still_url}"/>
-    <img src="{loading_mark_url}" width="531" height="522" alt=""/>
+    <img src="{loading_mark_url}" width="160" height="160" alt=""/>
   </picture>
   <h1><img class="wordmark" src="{wordmark_url}" width="1200" height="400" alt="Scryer"/></h1>
   <div class="status" role="status">{status_text}&hellip;</div>
