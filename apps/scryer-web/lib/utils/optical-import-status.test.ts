@@ -216,7 +216,12 @@ test("progress is bytes read of the disc's size, while the read runs", () => {
     1,
   );
   assert.equal(opticalReadProgress({ ...reading, readPhase: "READY" }), null);
-  const unknown = opticalReadProgress({ ...reading, totalBytes: 0 });
+  // Neither the disc's size nor the reader's is known.
+  const unknown = opticalReadProgress({
+    ...reading,
+    totalBytes: 0,
+    readerProgress: null,
+  });
   assert.equal(unknown?.fraction, null);
   assert.equal(unknown?.totalBytes, null);
 });
@@ -257,7 +262,8 @@ test("a reader reading on the worker shows its stage, then the copy", () => {
     },
   });
   assert.equal(copy?.stage, "COPY_TO_SCRYER");
-  assert.equal(copy?.fraction, 0.5);
+  // Of what the reader read, not of the disc's size.
+  assert.equal(copy?.fraction, 0.4);
 });
 
 test("a read going on with an earlier one says so until its reader reports", () => {
