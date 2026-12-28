@@ -46,7 +46,7 @@ const FAILURES_SHOWN = 3;
 
 /** One row: a card on a narrow block, columns on a wide one. */
 const ROW_CLASS =
-  "grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 px-3 py-2.5 @min-[56rem]/running:grid-cols-[6.5rem_minmax(0,1fr)_minmax(0,18rem)_14rem]";
+  "grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 px-3 py-2.5 @min-[56rem]/running:grid-cols-[6.5rem_minmax(0,1fr)_minmax(0,18rem)_14rem] @min-[56rem]/running:items-center";
 const STATUS_CLASS =
   "col-start-2 row-start-1 justify-self-end @min-[56rem]/running:col-start-1 @min-[56rem]/running:justify-self-start";
 const NAME_CLASS =
