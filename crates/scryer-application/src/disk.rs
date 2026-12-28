@@ -23,12 +23,13 @@ pub(crate) use scryer_disk::open_cache_bypassed;
 pub use scryer_disk::{
     Access, ApprovedFolder, AsideRemoval, CannotLink, Disk, DiskError, DiskFile, DiskFileAsync,
     Done, Doubt, Drift, EntryAlias, EntryKind, Fallback, FileInFolderRemoval, Fit,
-    FolderFilesRemoval, FolderStanding, FolderVisit, FreeNameMove, FreeNameRename, Holding,
-    IfPresent, Leftover, Link, LinkAfter, LinkOutcome, LinkProof, Listed, ListedFile, Mark, Method,
-    NameRead, Open, OwnerOnly, Pair, Parents, PathFault, PathFaultCause, PathReading, PlaceRefusal,
-    Placed, Placement, PutBackAside, ReadAt, ReadBefore, Refused, Removal, Remove, Replace,
-    Sameness, ScratchDir, Side, Since, Staged, Staging, StoredVersion, SyncOutcome, Unproven,
-    Verify, Visited, VolumeClass, Witness, aside_path_for, reason,
+    FolderFilesRemoval, FolderPin, FolderStanding, FolderVisit, FreeNameMove, FreeNameRename,
+    Holding, IfPresent, Leftover, Link, LinkAfter, LinkOutcome, LinkProof, Listed, ListedFile,
+    Mark, Method, NameRead, Open, OwnerOnly, Pair, Parents, PathFault, PathFaultCause, PathReading,
+    PinnedFolder, PinnedOpen, PlaceRefusal, Placed, Placement, PutBackAside, ReadAt, ReadBefore,
+    Refused, Removal, Remove, Replace, Sameness, ScratchDir, Side, Since, Staged, Staging,
+    StoredVersion, SyncOutcome, Unproven, Verify, Visited, VolumeClass, Witness, aside_path_for,
+    reason,
 };
 pub use scryer_disk::{
     BuiltFolderRemoval, LinkFolderPlan, LinkRead, LinkRemoval, LinkResolution, LinkSwap,

@@ -65,6 +65,7 @@ mod links;
 mod mark;
 mod name;
 mod network;
+mod pin;
 mod place;
 mod reading;
 mod sample;
@@ -116,6 +117,7 @@ pub use network::{
     DEFAULT_SHARE_PORT, FoundServer, NETWORK_ROOT, NetworkShare, NetworkShareCheck,
     ShareAddressRefused, ShareProblem, ShareProtection, ShareProtectionCause,
 };
+pub use pin::{FolderPin, PinnedFolder, PinnedOpen};
 pub use place::{
     CannotLink, Done, Doubt, Fallback, FreeNameMove, Leftover, LinkAfter, LinkProof, LinkProven,
     Method, PlaceRefusal, Placed, Placement, ReadBefore, Refused, Side, Unproven, Verify,

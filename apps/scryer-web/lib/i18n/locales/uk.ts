@@ -1834,6 +1834,10 @@ const uk: LocaleDictionary = {
     "Не вдається використати теку з налаштувань клієнта завантаження. Переконайтеся, що це повний шлях до наявної теки, до якої Scryer має доступ.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
     "Тека лише для читання з налаштувань клієнта завантаження розташована всередині теки, яку клієнт може змінювати. Виберіть теки, що не перетинаються.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_WRITABLE_FOLDER_INSIDE_WRITABLE":
+    "Тека з правом запису з налаштувань клієнта завантаження розташована всередині іншої теки, яку клієнт може змінювати. Виберіть теки, що не перетинаються.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_BEHIND_LINK":
+    "Тека з налаштувань клієнта завантаження є посиланням або доступна через посилання. Вкажіть справжній шлях, до якого веде посилання.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "Не вдалося зв'язатися з індексатором.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

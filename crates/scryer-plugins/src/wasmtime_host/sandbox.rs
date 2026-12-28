@@ -5,12 +5,12 @@
 //! private rw scratch dir (`TMPDIR`). Stdio is host-owned and captured for
 //! diagnostics — never inherited. No network, no env beyond `TMPDIR`.
 
-use scryer_application::disk::{Disk, ScratchDir};
+use scryer_application::disk::{Disk, FolderPin, PinnedFolder, PinnedOpen, ScratchDir};
 use scryer_application::{AppError, AppResult};
 use wasmtime_wasi::{FsPerms, WasiCtx};
 
 use super::wasi::{self, CapturedOutput, WasiGenerations};
-use crate::runtime_backing::PreopenSpec;
+use crate::runtime_backing::{ClientFolderOrigin, PreopenSpec};
 
 /// Provisional default memory cap for an archive instance: 1 GiB.
 ///
@@ -250,14 +250,21 @@ pub(crate) fn build_component_sandbox(
         .args(&[GUEST_ARGV0])
         .env("TMPDIR", SCRATCH_GUEST_PATH);
 
-    for preopen in preopens {
+    // Held until every folder is open, so none is opened from under its pin.
+    let pinned = pin_client_folders(preopens)?;
+    for (preopen, pinned) in preopens.iter().zip(&pinned) {
         let perms = if preopen.writable {
             FsPerms::ReadWrite
         } else {
             FsPerms::ReadOnly
         };
+        let open_as = pinned.as_ref().map(PinnedFolder::open_as);
+        let host_path = match &open_as {
+            Some(PinnedOpen::Held(path) | PinnedOpen::ByName(path)) => path,
+            None => &preopen.host_path,
+        };
         builder
-            .preopened_dir(&preopen.host_path, &preopen.guest_path, perms)
+            .preopened_dir(host_path, &preopen.guest_path, perms)
             .map_err(|error| match &preopen.client_folder {
                 Some(origin) => client_folder_unreachable(
                     &origin.setting,
@@ -272,6 +279,16 @@ pub(crate) fn build_component_sandbox(
                     preopen.guest_path
                 )),
             })?;
+        // Opened by name: the name must still lead to the folder that was
+        // checked, or what was opened is another one.
+        if let (Some(origin), Some(pinned), Some(PinnedOpen::ByName(path))) =
+            (&preopen.client_folder, pinned, &open_as)
+            && !Disk::process()
+                .pin_still_named_blocking(pinned)
+                .map_err(|error| unopened(origin, error))?
+        {
+            return Err(client_folder_behind_link(origin, path));
+        }
     }
 
     builder
@@ -288,6 +305,127 @@ pub(crate) fn build_component_sandbox(
         stderr,
         _scratch: scratch,
     })
+}
+
+/// Reaches each preopen that is a client's own folder without following a
+/// link, and holds it; `None` for a folder Scryer chose itself.
+///
+/// A plugin may have put links in any folder a client was ever granted, so a
+/// link at a granted folder, or on the way to it, is refused rather than
+/// followed. The folders held also tell where one lies inside another by a
+/// path that does not show it: another letter case, or a second mount.
+///
+/// Probes, for each command: one open and one read of the open folder per
+/// name in each client folder's path; where the folder can only be opened by
+/// name, the same walk once more after the open.
+fn pin_client_folders(preopens: &[PreopenSpec]) -> AppResult<Vec<Option<PinnedFolder>>> {
+    let mut pinned = Vec::with_capacity(preopens.len());
+    for preopen in preopens {
+        let Some(origin) = &preopen.client_folder else {
+            pinned.push(None);
+            continue;
+        };
+        let found = Disk::process()
+            .pin_folder_blocking(&preopen.host_path)
+            .map_err(|error| unopened(origin, error))?;
+        pinned.push(Some(match found {
+            FolderPin::Pinned(folder) => folder,
+            FolderPin::Link { at } => return Err(client_folder_behind_link(origin, &at)),
+            FolderPin::NotAFolder { .. } => {
+                return Err(client_folder_unreachable(
+                    &origin.setting,
+                    &origin.folder,
+                    Some(std::io::ErrorKind::NotADirectory),
+                ));
+            }
+        }));
+    }
+    for (preopen, inner) in preopens.iter().zip(&pinned) {
+        let (Some(origin), Some(inner)) = (&preopen.client_folder, inner) else {
+            continue;
+        };
+        if preopens.iter().zip(&pinned).any(|(outer_spec, outer)| {
+            outer_spec.writable && outer.as_ref().is_some_and(|outer| inner.lies_below(outer))
+        }) {
+            return Err(client_folder_inside_writable(
+                &origin.setting,
+                &origin.folder,
+                preopen.writable,
+            ));
+        }
+    }
+    Ok(pinned)
+}
+
+fn unopened(origin: &ClientFolderOrigin, error: scryer_application::disk::DiskError) -> AppError {
+    client_folder_unreachable(
+        &origin.setting,
+        &origin.folder,
+        Some(std::io::Error::from(error).kind()),
+    )
+}
+
+/// The refusal for a client folder that is a link, or lies behind one.
+fn client_folder_behind_link(origin: &ClientFolderOrigin, link: &std::path::Path) -> AppError {
+    use scryer_application::RefusalFact;
+    use scryer_application::error_reasons::integration;
+
+    let setting = &origin.setting;
+    AppError::validation_refused_with_facts(
+        scryer_application::IntegrationReason::DownloadClientFolderBehindLink,
+        format!(
+            "The folder in the download client's {setting} setting is a link, or is reached through one. Enter the real path the link leads to."
+        ),
+        vec![
+            RefusalFact::new(
+                integration::DOWNLOAD_CLIENT_FOLDER_FIELD_FACT,
+                setting.as_str(),
+            ),
+            RefusalFact::new(
+                integration::DOWNLOAD_CLIENT_FOLDER_FACT,
+                origin.folder.as_str(),
+            ),
+            RefusalFact::new(
+                integration::DOWNLOAD_CLIENT_FOLDER_LINK_FACT,
+                link.to_string_lossy().into_owned(),
+            ),
+        ],
+    )
+}
+
+/// The refusal for a client folder that lies inside another folder of the
+/// same client its plugin may write.
+pub(crate) fn client_folder_inside_writable(
+    setting: &str,
+    folder: &str,
+    writable: bool,
+) -> AppError {
+    use scryer_application::error_reasons::integration;
+    use scryer_application::{IntegrationReason, RefusalFact};
+
+    let (reason, sentence) = if writable {
+        (
+            IntegrationReason::DownloadClientWritableFolderInsideWritable,
+            format!(
+                "The folder in the download client's {setting} setting lies inside another folder the client may change. Choose folders that do not overlap."
+            ),
+        )
+    } else {
+        (
+            IntegrationReason::DownloadClientReadOnlyFolderInsideWritable,
+            format!(
+                "The folder in the download client's {setting} setting is read-only but lies inside a folder the client may change."
+            ),
+        )
+    };
+    AppError::validation_refused_with_facts(
+        reason,
+        sentence,
+        vec![
+            RefusalFact::new(integration::DOWNLOAD_CLIENT_FOLDER_FIELD_FACT, setting),
+            RefusalFact::new(integration::DOWNLOAD_CLIENT_FOLDER_FACT, folder),
+        ],
+    )
 }
 
 /// The refusal for a folder a download client's settings name that its plugin
@@ -566,6 +704,66 @@ mod tests {
             vec![
                 (drop, true),
                 (watch, false),
+                (SCRATCH_GUEST_PATH.to_string(), true),
+            ]
+        );
+    }
+
+    /// A granted folder replaced by a link is refused, whether the link takes
+    /// the folder's own name or one on the way to it, and what the link leads
+    /// to is not opened. A folder beside it is still granted.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_client_folder_replaced_by_a_link_is_refused() {
+        use scryer_application::error_reasons::integration;
+
+        let temp = tempfile::tempdir().expect("fixture root");
+        let root = temp.path().canonicalize().expect("fixture root resolves");
+        let outer = root.join("drop");
+        let inner = outer.join("inner");
+        let beside = root.join("beside");
+        std::fs::create_dir_all(inner.join("deep")).unwrap();
+        std::fs::create_dir(&beside).unwrap();
+        let build = |folder: &std::path::Path| {
+            let folder = folder.to_string_lossy().into_owned();
+            build_component_sandbox(
+                WasiGenerations::default(),
+                &[PreopenSpec::client_folder(
+                    &folder,
+                    true,
+                    origin("watch_folder", &folder),
+                )],
+            )
+        };
+        build(&inner).expect("a real folder opens");
+
+        // What a plugin that could write the outer folder leaves behind.
+        std::fs::rename(&inner, root.join("moved")).unwrap();
+        std::fs::create_dir_all(root.join("elsewhere/deep")).unwrap();
+        std::os::unix::fs::symlink("../elsewhere", &inner).unwrap();
+
+        for folder in [inner.clone(), inner.join("deep")] {
+            let Err(error) = build(&folder) else {
+                panic!("{} must be refused", folder.display());
+            };
+            assert_eq!(
+                error.validation_reason(),
+                Some("INTEGRATION_DOWNLOAD_CLIENT_FOLDER_BEHIND_LINK")
+            );
+            assert_eq!(
+                error.refusal_facts()[2],
+                scryer_application::RefusalFact::new(
+                    integration::DOWNLOAD_CLIENT_FOLDER_LINK_FACT,
+                    inner.to_string_lossy().into_owned(),
+                )
+            );
+        }
+
+        let sandbox = build(&beside).expect("an unrelated folder opens");
+        assert_eq!(
+            reachable_directories(sandbox).await,
+            vec![
+                (beside.to_string_lossy().into_owned(), true),
                 (SCRATCH_GUEST_PATH.to_string(), true),
             ]
         );

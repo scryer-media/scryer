@@ -1289,6 +1289,10 @@ const pt_BR: LocaleDictionary = {
     "Não é possível usar uma pasta das configurações do cliente de download. Verifique se é o caminho completo de uma pasta existente que o Scryer pode acessar.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
     "Uma pasta somente leitura das configurações do cliente de download fica dentro de uma pasta que o cliente pode alterar. Escolha pastas que não se sobreponham.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_WRITABLE_FOLDER_INSIDE_WRITABLE":
+    "Uma pasta gravável das configurações do cliente de download fica dentro de outra pasta que o cliente pode alterar. Escolha pastas que não se sobreponham.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_BEHIND_LINK":
+    "Uma pasta das configurações do cliente de download é um link ou é acessada por meio de um. Informe o caminho real para onde o link leva.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "Não foi possível acessar o indexador.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

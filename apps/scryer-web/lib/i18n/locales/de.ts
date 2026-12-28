@@ -1286,6 +1286,10 @@ const de: LocaleDictionary = {
     "Ein Ordner aus den Einstellungen des Download-Clients kann nicht verwendet werden. Prüfe, ob es der vollständige Pfad eines vorhandenen Ordners ist, auf den Scryer zugreifen kann.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
     "Ein schreibgeschützter Ordner aus den Einstellungen des Download-Clients liegt in einem Ordner, den der Client ändern darf. Wähle Ordner, die sich nicht überschneiden.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_WRITABLE_FOLDER_INSIDE_WRITABLE":
+    "Ein beschreibbarer Ordner aus den Einstellungen des Download-Clients liegt in einem anderen Ordner, den der Client ändern darf. Wähle Ordner, die sich nicht überschneiden.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_BEHIND_LINK":
+    "Ein Ordner aus den Einstellungen des Download-Clients ist eine Verknüpfung oder wird über eine erreicht. Gib den tatsächlichen Pfad an, auf den die Verknüpfung zeigt.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "Der Indexer war nicht erreichbar.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

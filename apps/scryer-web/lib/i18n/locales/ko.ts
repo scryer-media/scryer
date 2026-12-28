@@ -1269,6 +1269,10 @@ const ko: LocaleDictionary = {
     "다운로드 클라이언트 설정의 폴더를 사용할 수 없습니다. Scryer가 접근할 수 있는 기존 폴더의 전체 경로인지 확인하세요.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
     "다운로드 클라이언트 설정의 읽기 전용 폴더가 클라이언트가 변경할 수 있는 폴더 안에 있습니다. 서로 겹치지 않는 폴더를 선택하세요.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_WRITABLE_FOLDER_INSIDE_WRITABLE":
+    "다운로드 클라이언트 설정의 쓰기 가능한 폴더가 클라이언트가 변경할 수 있는 다른 폴더 안에 있습니다. 서로 겹치지 않는 폴더를 선택하세요.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_BEHIND_LINK":
+    "다운로드 클라이언트 설정의 폴더가 링크이거나 링크를 거쳐 연결됩니다. 링크가 가리키는 실제 경로를 입력하세요.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "인덱서에 연결할 수 없습니다.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

@@ -1827,6 +1827,10 @@ const sr: LocaleDictionary = {
     "Фасцикла из подешавања клијента за преузимање не може да се користи. Проверите да ли је то пуна путања постојеће фасцикле којој Scryer може да приступи.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
     "Фасцикла само за читање из подешавања клијента за преузимање налази се унутар фасцикле коју клијент сме да мења. Изаберите фасцикле које се не преклапају.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_WRITABLE_FOLDER_INSIDE_WRITABLE":
+    "Фасцикла са дозволом уписа из подешавања клијента за преузимање налази се унутар друге фасцикле коју клијент сме да мења. Изаберите фасцикле које се не преклапају.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_BEHIND_LINK":
+    "Фасцикла из подешавања клијента за преузимање је веза или се до ње стиже преко везе. Унесите стварну путању на коју веза води.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "Индексер није доступан.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

@@ -46,6 +46,16 @@ crate::reason_codes! {
         /// of the same client it may write, so it would be writable after all.
         /// The refusal names the read-only setting and its folder as facts.
         DownloadClientReadOnlyFolderInsideWritable => "INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE",
+        /// A folder a download client's plugin may write lies inside another folder
+        /// of the same client it may write, so the plugin could replace it with a
+        /// link to somewhere else. The refusal names the inner setting and its
+        /// folder as facts.
+        DownloadClientWritableFolderInsideWritable => "INTEGRATION_DOWNLOAD_CLIENT_WRITABLE_FOLDER_INSIDE_WRITABLE",
+        /// A folder named in a download client's settings is a link, or is reached
+        /// through one, so what the plugin would be given can change without the
+        /// setting changing. The refusal names the setting, the folder and the
+        /// link as facts.
+        DownloadClientFolderBehindLink => "INTEGRATION_DOWNLOAD_CLIENT_FOLDER_BEHIND_LINK",
         /// Base URL must use http or https.
         BaseUrlInvalid => "INTEGRATION_BASE_URL_INVALID",
         /// Base URL must include a host.

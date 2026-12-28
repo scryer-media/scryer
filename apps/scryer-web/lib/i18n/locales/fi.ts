@@ -1826,6 +1826,10 @@ const fi: LocaleDictionary = {
     "Latauspalvelun asetuksissa olevaa kansiota ei voi käyttää. Tarkista, että se on olemassa olevan kansion koko polku ja että Scryer pääsee siihen.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
     "Latauspalvelun asetuksissa oleva vain luku -kansio on kansion sisällä, jota palvelu saa muuttaa. Valitse kansiot, jotka eivät ole päällekkäin.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_WRITABLE_FOLDER_INSIDE_WRITABLE":
+    "Latauspalvelun asetuksissa oleva kirjoitettava kansio on toisen kansion sisällä, jota palvelu saa muuttaa. Valitse kansiot, jotka eivät ole päällekkäin.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_BEHIND_LINK":
+    "Latauspalvelun asetuksissa oleva kansio on linkki, tai siihen kuljetaan linkin kautta. Anna todellinen polku, johon linkki johtaa.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "Hakupalveluun ei saatu yhteyttä.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":
