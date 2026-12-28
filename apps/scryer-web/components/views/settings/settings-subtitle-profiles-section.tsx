@@ -29,6 +29,7 @@ import { cn } from "@/lib/utils";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useFacets } from "@/lib/facets/use-facets";
 import type {
+  LibrarySubtitleLanguageProfile,
   SubtitleAudioCondition,
   SubtitleHearingImpairedMode,
   SubtitleLanguageProfile,
@@ -77,8 +78,13 @@ function itemLabel(item: SubtitleProfileItem, forcedLabel: string): string {
 }
 
 type SectionProps = {
+  /** The pages loaded so far, the default profile first. */
   profiles: SubtitleLanguageProfile[];
+  hasMore: boolean;
+  onLoadMore: () => void;
   libraries: ProfileLibrary[];
+  /** The profile each library names, loaded or not. */
+  libraryProfiles: LibrarySubtitleLanguageProfile[];
   busy: boolean;
   onCreate: () => void;
   onEdit: (profile: SubtitleLanguageProfile) => void;
@@ -91,7 +97,10 @@ const subtitleProfileId = (profile: SubtitleLanguageProfile) => profile.id;
 
 export function SettingsSubtitleProfilesSection({
   profiles,
+  hasMore,
+  onLoadMore,
   libraries,
+  libraryProfiles,
   busy,
   onCreate,
   onEdit,
@@ -101,10 +110,23 @@ export function SettingsSubtitleProfilesSection({
   const t = useTranslate();
   const { filter } = useFacets();
   const defaultProfile = profiles.find((profile) => profile.isDefault);
-  const profileOfLibrary = (libraryId: string) =>
-    profiles.find((profile) => profile.libraryIds.includes(libraryId))?.id ??
-    defaultProfile?.id ??
-    "default";
+  const namedByLibrary = new Map(
+    libraryProfiles.map((entry) => [entry.libraryId, entry]),
+  );
+  const loadedProfileIds = new Set(profiles.map((profile) => profile.id));
+  const profileOptions = profiles.map((profile) => ({
+    value: profile.id,
+    label: profile.name,
+  }));
+  // A library keeps showing the profile it names when that profile is on a
+  // page not loaded yet.
+  const optionsFor = (named: LibrarySubtitleLanguageProfile | undefined) =>
+    named && !loadedProfileIds.has(named.profileId)
+      ? [
+          ...profileOptions,
+          { value: named.profileId, label: named.profileName },
+        ]
+      : profileOptions;
   // A library is a choice offered here: those of a facet the user hides or
   // the instance turns off are left out, as `useFacets()` merges both.
   const visibleLibraries = filter(libraries, (library) => library.facet);
@@ -225,6 +247,18 @@ export function SettingsSubtitleProfilesSection({
             </div>
           </div>
         ))}
+        {hasMore ? (
+          <Button
+            id="settings-subtitle-profiles-load-more"
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={busy}
+            onClick={onLoadMore}
+          >
+            {t("label.loadMore")}
+          </Button>
+        ) : null}
       </div>
       {visibleLibraries.length > 0 && profiles.length > 1 ? (
         <div className="space-y-2 pt-2">
@@ -241,7 +275,11 @@ export function SettingsSubtitleProfilesSection({
                   library: library.name,
                 })}
                 labelClassName="sr-only"
-                value={profileOfLibrary(library.id)}
+                value={
+                  namedByLibrary.get(library.id)?.profileId ??
+                  defaultProfile?.id ??
+                  "default"
+                }
                 disabled={busy}
                 onValueChange={(value) =>
                   onAssignLibrary(
@@ -249,10 +287,7 @@ export function SettingsSubtitleProfilesSection({
                     value === defaultProfile?.id ? null : value,
                   )
                 }
-                options={profiles.map((profile) => ({
-                  value: profile.id,
-                  label: profile.name,
-                }))}
+                options={optionsFor(namedByLibrary.get(library.id))}
               />
             </div>
           ))}

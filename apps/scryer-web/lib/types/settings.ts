@@ -29,8 +29,18 @@ export type SubtitleLanguageProfile = {
   items: SubtitleProfileItem[];
   cutoff: SubtitleProfileCutoff;
   cutoffPosition: number | null;
-  libraryIds: string[];
 };
+
+/** A library that names a profile. A library with none uses the default. */
+export type LibrarySubtitleLanguageProfile = {
+  libraryId: string;
+  profileId: string;
+  profileName: string;
+};
+
+/** The most subtitle language profiles one page holds; the server's own
+ *  maximum. */
+export const SUBTITLE_PROFILE_PAGE_SIZE = 200;
 
 export type SubtitleSettings = {
   enabled: boolean;

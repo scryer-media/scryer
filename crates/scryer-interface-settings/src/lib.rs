@@ -960,24 +960,59 @@ impl SettingsQueries {
             .collect())
     }
 
-    /// Lists subtitle language profiles, the default first, with the
-    /// libraries that name each. Needs the catalog-settings permission or the
-    /// manage-subtitles permission on a library.
+    /// One page of subtitle language profiles, the default first, then by
+    /// name. Needs the catalog-settings permission or the manage-subtitles
+    /// permission on a library.
     async fn subtitle_language_profiles(
         &self,
         ctx: &Context<'_>,
-    ) -> GqlResult<Vec<SubtitleLanguageProfilePayload>> {
+        #[graphql(
+            desc = "Page size; defaults to 50 and clamps to 1 through 200.",
+            default = 50
+        )]
+        limit: i32,
+        #[graphql(
+            desc = "Zero-based page offset; defaults to 0 and negative values become 0.",
+            default = 0
+        )]
+        offset: i32,
+    ) -> GqlResult<SubtitleLanguageProfilePagePayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
-        Ok(app
-            .list_subtitle_profiles(&actor)
+        let selection = ctx.look_ahead();
+        let parts = scryer_application::subtitles::profiles::SubtitleProfilePageParts {
+            library_ids: selection.field("items").field("libraryIds").exists(),
+            total: selection.field("totalCount").exists() || selection.field("hasMore").exists(),
+            library_profiles: selection.field("libraryProfiles").exists(),
+        };
+        let offset = offset.max(0);
+        let page = app
+            .list_subtitle_profile_page(&actor, limit.max(1) as usize, offset as usize, parts)
             .await
-            .map_err(to_gql_error)?
-            .into_iter()
-            .map(|listing| {
-                SubtitleLanguageProfilePayload::from_profile(listing.profile, listing.library_ids)
-            })
-            .collect())
+            .map_err(to_gql_error)?;
+        Ok(SubtitleLanguageProfilePagePayload {
+            has_more: i64::from(offset).saturating_add(page.items.len() as i64) < page.total,
+            total_count: page.total,
+            items: page
+                .items
+                .into_iter()
+                .map(|listing| {
+                    SubtitleLanguageProfilePayload::from_profile(
+                        listing.profile,
+                        listing.library_ids,
+                    )
+                })
+                .collect(),
+            library_profiles: page
+                .library_profiles
+                .into_iter()
+                .map(|library| LibrarySubtitleLanguageProfilePayload {
+                    library_id: ID::from(library.library_id),
+                    profile_id: ID::from(library.profile_id),
+                    profile_name: library.profile_name,
+                })
+                .collect(),
+        })
     }
 
     /// The subtitle language profile a title names, and the one it uses.
@@ -996,6 +1031,7 @@ impl SettingsQueries {
             title_id,
             assigned_profile_id: profile.assigned_profile_id.map(ID::from),
             effective_profile_id: ID::from(profile.effective_profile_id),
+            effective_profile_name: profile.effective_profile_name,
         })
     }
 

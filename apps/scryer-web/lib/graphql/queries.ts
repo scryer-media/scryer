@@ -4260,11 +4260,20 @@ export const SUBTITLE_LANGUAGE_PROFILE_FIELDS = `
       audioCondition
     }
     cutoff
-    cutoffPosition
-    libraryIds`;
+    cutoffPosition`;
 
-export const subtitleLanguageProfilesQuery = `query SubtitleLanguageProfiles {
-  subtitleLanguageProfiles {${SUBTITLE_LANGUAGE_PROFILE_FIELDS}
+/** The first page of the profiles, the libraries, and the profile each one
+ *  names. */
+export const subtitleLanguageProfilesQuery = `query SubtitleLanguageProfiles($limit: Int!) {
+  subtitleLanguageProfiles(limit: $limit) {
+    items {${SUBTITLE_LANGUAGE_PROFILE_FIELDS}
+    }
+    hasMore
+    libraryProfiles {
+      libraryId
+      profileId
+      profileName
+    }
   }
   libraries {
     id
@@ -4273,15 +4282,40 @@ export const subtitleLanguageProfilesQuery = `query SubtitleLanguageProfiles {
   }
 }`;
 
-/** The profiles a title can pick from, and the one it names and uses. */
-export const titleSubtitleLanguageProfileQuery = `query TitleSubtitleLanguageProfile($titleId: ID!) {
-  subtitleLanguageProfiles {
-    id
-    name
+/** A later page of the profiles alone. */
+export const moreSubtitleLanguageProfilesQuery = `query MoreSubtitleLanguageProfiles($limit: Int!, $offset: Int!) {
+  subtitleLanguageProfiles(limit: $limit, offset: $offset) {
+    items {${SUBTITLE_LANGUAGE_PROFILE_FIELDS}
+    }
+    hasMore
+  }
+}`;
+
+/** The first page of profiles a title can pick from, and the one it names
+ *  and uses. */
+export const titleSubtitleLanguageProfileQuery = `query TitleSubtitleLanguageProfile($titleId: ID!, $limit: Int!) {
+  subtitleLanguageProfiles(limit: $limit) {
+    items {
+      id
+      name
+    }
+    hasMore
   }
   titleSubtitleLanguageProfile(titleId: $titleId) {
     assignedProfileId
     effectiveProfileId
+    effectiveProfileName
+  }
+}`;
+
+/** A later page of profiles a title can pick from. */
+export const moreSubtitleLanguageProfileOptionsQuery = `query MoreSubtitleLanguageProfileOptions($limit: Int!, $offset: Int!) {
+  subtitleLanguageProfiles(limit: $limit, offset: $offset) {
+    items {
+      id
+      name
+    }
+    hasMore
   }
 }`;
 

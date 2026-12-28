@@ -2,7 +2,7 @@ pub(crate) use crate::resolve::*;
 use chrono::{DateTime, Utc};
 use std::time::Instant;
 
-use graphql_turbo::{Context, Error, ID, MaybeUndefined, Object, Result as GqlResult};
+use graphql_turbo::{Context, ID, MaybeUndefined, Object, Result as GqlResult};
 
 use scryer_interface_media::types::*;
 
@@ -291,12 +291,9 @@ impl SettingsMutations {
             .await
             .map_err(to_gql_error)?;
         let listing = app
-            .list_subtitle_profiles(&actor)
+            .subtitle_profile_listing(&actor, id.as_str())
             .await
-            .map_err(to_gql_error)?
-            .into_iter()
-            .find(|listing| listing.profile.id == id.as_str())
-            .ok_or_else(|| Error::new("subtitle language profile not found"))?;
+            .map_err(to_gql_error)?;
         Ok(SubtitleLanguageProfilePayload::from_profile(
             listing.profile,
             listing.library_ids,
@@ -321,13 +318,14 @@ impl SettingsMutations {
     }
 
     /// Names the subtitle language profile a library uses, or the default
-    /// when `profileId` is null. Needs the catalog-settings permission.
+    /// when `profileId` is null, and returns the profile it now uses. Needs
+    /// the catalog-settings permission.
     async fn set_library_subtitle_language_profile(
         &self,
         ctx: &Context<'_>,
         #[graphql(desc = "Library to change.")] library_id: ID,
         #[graphql(desc = "Profile to use; null uses the default profile.")] profile_id: Option<ID>,
-    ) -> GqlResult<Vec<SubtitleLanguageProfilePayload>> {
+    ) -> GqlResult<SubtitleLanguageProfilePayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         app.set_library_subtitle_profile(
@@ -337,15 +335,20 @@ impl SettingsMutations {
         )
         .await
         .map_err(to_gql_error)?;
-        Ok(app
-            .list_subtitle_profiles(&actor)
+        let listing = app
+            .subtitle_profile_listing(
+                &actor,
+                profile_id.as_ref().map_or(
+                    scryer_application::subtitles::profiles::DEFAULT_SUBTITLE_PROFILE_ID,
+                    |id| id.as_str(),
+                ),
+            )
             .await
-            .map_err(to_gql_error)?
-            .into_iter()
-            .map(|listing| {
-                SubtitleLanguageProfilePayload::from_profile(listing.profile, listing.library_ids)
-            })
-            .collect())
+            .map_err(to_gql_error)?;
+        Ok(SubtitleLanguageProfilePayload::from_profile(
+            listing.profile,
+            listing.library_ids,
+        ))
     }
 
     /// Names the subtitle language profile a title uses, or its library's
@@ -373,6 +376,7 @@ impl SettingsMutations {
             title_id,
             assigned_profile_id: profile.assigned_profile_id.map(ID::from),
             effective_profile_id: ID::from(profile.effective_profile_id),
+            effective_profile_name: profile.effective_profile_name,
         })
     }
 

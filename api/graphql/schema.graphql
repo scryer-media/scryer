@@ -14588,6 +14588,24 @@ type LibrarySettingsPayload {
 }
 
 """
+A library that names a subtitle language profile.
+"""
+type LibrarySubtitleLanguageProfilePayload {
+	"""
+	Library identity.
+	"""
+	libraryId: ID!
+	"""
+	The profile the library names.
+	"""
+	profileId: ID!
+	"""
+	That profile's display name.
+	"""
+	profileName: String!
+}
+
+"""
 An action a lifecycle rule's source can define.
 
 Each value is a Rego rule name: `unmonitor if { … }`,
@@ -24844,7 +24862,8 @@ type MutationRoot {
 	): ID!
 	"""
 	Names the subtitle language profile a library uses, or the default
-	when `profileId` is null. Needs the catalog-settings permission.
+	when `profileId` is null, and returns the profile it now uses. Needs
+	the catalog-settings permission.
 	"""
 	setLibrarySubtitleLanguageProfile(
 		"""
@@ -24855,7 +24874,7 @@ type MutationRoot {
 		Profile to use; null uses the default profile.
 		"""
 		profileId: ID
-	): [SubtitleLanguageProfilePayload!]!
+	): SubtitleLanguageProfilePayload!
 	"""
 	Names the subtitle language profile a title uses, or its library's
 	when `profileId` is null. Needs the manage-subtitles permission on the
@@ -38619,11 +38638,20 @@ type QueryRoot {
 	"""
 	downloadClientConfigs: [DownloadClientConfigPayload!]!
 	"""
-	Lists subtitle language profiles, the default first, with the
-	libraries that name each. Needs the catalog-settings permission or the
-	manage-subtitles permission on a library.
+	One page of subtitle language profiles, the default first, then by
+	name. Needs the catalog-settings permission or the manage-subtitles
+	permission on a library.
 	"""
-	subtitleLanguageProfiles: [SubtitleLanguageProfilePayload!]!
+	subtitleLanguageProfiles(
+		"""
+		Page size; defaults to 50 and clamps to 1 through 200.
+		"""
+		limit: Int! = 50,
+		"""
+		Zero-based page offset; defaults to 0 and negative values become 0.
+		"""
+		offset: Int! = 0
+	): SubtitleLanguageProfilePagePayload!
 	"""
 	The subtitle language profile a title names, and the one it uses.
 	"""
@@ -46499,6 +46527,29 @@ input SubtitleLanguageProfileInput {
 }
 
 """
+One page of subtitle language profiles plus the full count.
+"""
+type SubtitleLanguageProfilePagePayload {
+	"""
+	Profiles in the requested page, the default first, then by name.
+	"""
+	items: [SubtitleLanguageProfilePayload!]!
+	"""
+	Total profiles before pagination.
+	"""
+	totalCount: Int!
+	"""
+	Whether more profiles exist after this page.
+	"""
+	hasMore: Boolean!
+	"""
+	Every library that names a profile, whichever page that profile is
+	on. A library left out uses the default profile.
+	"""
+	libraryProfiles: [LibrarySubtitleLanguageProfilePayload!]!
+}
+
+"""
 An ordered list of wanted subtitle languages, used by libraries and titles.
 """
 type SubtitleLanguageProfilePayload {
@@ -49830,6 +49881,10 @@ type TitleSubtitleProfilePayload {
 	default.
 	"""
 	effectiveProfileId: ID!
+	"""
+	Display name of the profile the title uses.
+	"""
+	effectiveProfileName: String!
 }
 
 """

@@ -258,11 +258,45 @@ pub struct SubtitleProfileListing {
     pub library_ids: Vec<String>,
 }
 
+/// A library that names a profile, and that profile's name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LibrarySubtitleProfile {
+    pub library_id: String,
+    pub profile_id: String,
+    pub profile_name: String,
+}
+
+/// The most profiles one page holds.
+pub const MAX_SUBTITLE_PROFILE_PAGE: usize = 200;
+
+/// The parts of a page of profiles a caller reads. A part left out costs no
+/// query.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct SubtitleProfilePageParts {
+    /// The libraries that name each profile of the page.
+    pub library_ids: bool,
+    /// How many profiles there are in all.
+    pub total: bool,
+    /// Every library that names a profile, whichever page the profile is on.
+    pub library_profiles: bool,
+}
+
+/// One page of the profiles.
+#[derive(Clone, Debug)]
+pub struct SubtitleProfilePage {
+    pub items: Vec<SubtitleProfileListing>,
+    /// Zero when it was not asked for.
+    pub total: i64,
+    /// Empty when it was not asked for.
+    pub library_profiles: Vec<LibrarySubtitleProfile>,
+}
+
 /// The profile one title names, if any, and the one it uses.
 #[derive(Clone, Debug)]
 pub struct TitleSubtitleProfile {
     pub assigned_profile_id: Option<String>,
     pub effective_profile_id: String,
+    pub effective_profile_name: String,
 }
 
 fn profile_refusal(reason: crate::SubtitleReason, message: &str) -> AppError {
@@ -294,34 +328,93 @@ impl AppUseCase {
             .await
     }
 
-    /// Every profile, the default first, with the libraries that name each.
-    pub async fn list_subtitle_profiles(
+    /// One page of the profiles, the default first, then by name. `limit` is
+    /// held to 1 through [`MAX_SUBTITLE_PROFILE_PAGE`].
+    pub async fn list_subtitle_profile_page(
         &self,
         actor: &User,
-    ) -> AppResult<Vec<SubtitleProfileListing>> {
+        limit: usize,
+        offset: usize,
+        parts: SubtitleProfilePageParts,
+    ) -> AppResult<SubtitleProfilePage> {
         self.require_subtitle_profile_reader(actor).await?;
         let repo = &self.services.workflow.subtitle_wanted;
-        let assignments = repo.list_library_subtitle_profiles().await?;
-        Ok(repo
-            .list_subtitle_profiles()
+        let profiles = repo
+            .list_subtitle_profiles_page(limit.clamp(1, MAX_SUBTITLE_PROFILE_PAGE), offset)
+            .await?;
+        let items = if parts.library_ids {
+            self.subtitle_profile_listings(profiles).await?
+        } else {
+            profiles
+                .into_iter()
+                .map(|profile| SubtitleProfileListing {
+                    profile: normalize_profile(profile),
+                    library_ids: Vec::new(),
+                })
+                .collect()
+        };
+        Ok(SubtitleProfilePage {
+            items,
+            total: if parts.total {
+                repo.count_subtitle_profiles().await?
+            } else {
+                0
+            },
+            library_profiles: if parts.library_profiles {
+                repo.list_named_library_subtitle_profiles().await?
+            } else {
+                Vec::new()
+            },
+        })
+    }
+
+    /// These profiles with the libraries that name each, read in one query.
+    async fn subtitle_profile_listings(
+        &self,
+        profiles: Vec<SubtitleLanguageProfile>,
+    ) -> AppResult<Vec<SubtitleProfileListing>> {
+        let ids = profiles
+            .iter()
+            .map(|profile| profile.id.clone())
+            .collect::<Vec<_>>();
+        let mut libraries = std::collections::HashMap::<String, Vec<String>>::new();
+        for (library_id, profile_id) in self
+            .services
+            .workflow
+            .subtitle_wanted
+            .list_libraries_of_subtitle_profiles(&ids)
             .await?
+        {
+            libraries.entry(profile_id).or_default().push(library_id);
+        }
+        Ok(profiles
             .into_iter()
-            .map(normalize_profile)
-            .map(|profile| {
-                let mut library_ids = assignments
-                    .iter()
-                    .filter(|(_, profile_id)| *profile_id == profile.id)
-                    .map(|(library_id, _)| library_id.clone())
-                    .collect::<Vec<_>>();
-                library_ids.sort();
-                SubtitleProfileListing {
-                    profile,
-                    library_ids,
-                }
+            .map(|profile| SubtitleProfileListing {
+                library_ids: libraries.remove(&profile.id).unwrap_or_default(),
+                profile: normalize_profile(profile),
             })
             .collect())
     }
 
+    /// One profile with the libraries that name it.
+    pub async fn subtitle_profile_listing(
+        &self,
+        actor: &User,
+        profile_id: &str,
+    ) -> AppResult<SubtitleProfileListing> {
+        self.require_subtitle_profile_reader(actor).await?;
+        let profile = self
+            .subtitle_profile_by_id(profile_id)
+            .await?
+            .ok_or_else(profile_not_found)?;
+        self.subtitle_profile_listings(vec![profile])
+            .await?
+            .pop()
+            .ok_or_else(profile_not_found)
+    }
+
+    /// One profile. The default always exists: a store that holds none yet
+    /// answers with an empty one.
     async fn subtitle_profile_by_id(
         &self,
         profile_id: &str,
@@ -330,10 +423,12 @@ impl AppUseCase {
             .services
             .workflow
             .subtitle_wanted
-            .list_subtitle_profiles()
+            .get_subtitle_profile(profile_id)
             .await?
-            .into_iter()
-            .find(|profile| profile.id == profile_id))
+            .or_else(|| {
+                (profile_id == DEFAULT_SUBTITLE_PROFILE_ID)
+                    .then(SubtitleLanguageProfile::empty_default)
+            }))
     }
 
     fn validated_subtitle_profile(
@@ -413,10 +508,6 @@ impl AppUseCase {
         let existing = self
             .subtitle_profile_by_id(profile_id)
             .await?
-            .or_else(|| {
-                (profile_id == DEFAULT_SUBTITLE_PROFILE_ID)
-                    .then(SubtitleLanguageProfile::empty_default)
-            })
             .ok_or_else(profile_not_found)?;
         let profile = Self::validated_subtitle_profile(existing.id.clone(), input)?;
         if profile == normalize_profile(existing) {
@@ -614,19 +705,35 @@ impl AppUseCase {
             .into_iter()
             .find(|(id, _)| id == library_id)
             .map(|(_, profile)| profile);
-        let known = repo
-            .list_subtitle_profiles()
-            .await?
+        // At most three reads by id: the title's, the library's, the default.
+        let mut known = std::collections::HashMap::new();
+        for id in [assigned.as_deref(), library.as_deref()]
             .into_iter()
-            .map(|profile| profile.id)
-            .collect::<std::collections::HashSet<_>>();
+            .flatten()
+        {
+            if !known.contains_key(id)
+                && let Some(profile) = repo.get_subtitle_profile(id).await?
+            {
+                known.insert(profile.id, profile.name);
+            }
+        }
         let effective = resolve_profile_id(assigned.as_deref(), library.as_deref(), |id| {
-            known.contains(id)
+            known.contains_key(id)
         })
         .to_string();
+        let effective_profile_name = match known.remove(&effective) {
+            Some(name) => name,
+            None => {
+                self.subtitle_profile_by_id(&effective)
+                    .await?
+                    .ok_or_else(profile_not_found)?
+                    .name
+            }
+        };
         Ok(TitleSubtitleProfile {
             assigned_profile_id: assigned,
             effective_profile_id: effective,
+            effective_profile_name,
         })
     }
 }

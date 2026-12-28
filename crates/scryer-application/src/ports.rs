@@ -17782,7 +17782,18 @@ pub trait NotificationPluginProvider: Send + Sync {
     }
 }
 
+/// One installed plugin that may declare downloaded resources.
+#[derive(Clone, Debug)]
+pub struct InstalledPluginResources {
+    pub plugin_id: String,
+    /// What it declares. `None` when its stored descriptor cannot be read.
+    pub descriptor: Option<scryer_plugin_sdk::PluginDescriptor>,
+}
+
 pub trait SubtitlePluginProvider: Send + Sync {
+    /// Told every installed subtitle plugin, disabled ones too, whenever that
+    /// changes, so what they downloaded is kept and the rest may go.
+    fn set_installed_plugins(&self, _installed: &[InstalledPluginResources]) {}
     fn client_for_config(
         &self,
         config: &scryer_domain::SubtitleProviderConfig,
@@ -19094,10 +19105,19 @@ pub trait SubtitleDownloadRepository: Send + Sync {
 /// and the stored list of media files still missing a wanted subtitle.
 #[async_trait]
 pub trait SubtitleWantedRepository: Send + Sync {
-    /// Every profile, the default first, then by name.
+    /// Every profile, the default first, then by name. Only for the pass that
+    /// works out every title's profile; a request reads a page.
     async fn list_subtitle_profiles(
         &self,
     ) -> AppResult<Vec<crate::subtitles::profiles::SubtitleLanguageProfile>>;
+    /// One page of the profiles, the default first, then by name.
+    async fn list_subtitle_profiles_page(
+        &self,
+        limit: usize,
+        offset: usize,
+    ) -> AppResult<Vec<crate::subtitles::profiles::SubtitleLanguageProfile>>;
+    /// How many profiles there are, the default included.
+    async fn count_subtitle_profiles(&self) -> AppResult<i64>;
     /// One profile, when it exists.
     async fn get_subtitle_profile(
         &self,
@@ -19114,6 +19134,17 @@ pub trait SubtitleWantedRepository: Send + Sync {
     async fn count_subtitle_profile_users(&self, profile_id: &str) -> AppResult<i64>;
     /// `(library_id, profile_id)` for every library that names a profile.
     async fn list_library_subtitle_profiles(&self) -> AppResult<Vec<(String, String)>>;
+    /// `(library_id, profile_id)` for the libraries that name one of these
+    /// profiles, in library id order.
+    async fn list_libraries_of_subtitle_profiles(
+        &self,
+        profile_ids: &[String],
+    ) -> AppResult<Vec<(String, String)>>;
+    /// Every library that names a profile, with that profile's name, in
+    /// library id order.
+    async fn list_named_library_subtitle_profiles(
+        &self,
+    ) -> AppResult<Vec<crate::subtitles::profiles::LibrarySubtitleProfile>>;
     /// Name a profile for a library, or `None` to use the default.
     async fn set_library_subtitle_profile(
         &self,
