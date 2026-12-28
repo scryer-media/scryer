@@ -7,6 +7,7 @@ use std::collections::{HashMap, HashSet};
 use scryer_domain::{DiscTitleId, Episode, OpticalSelectedTitle};
 
 use super::refusal;
+use super::title_episodes::check_episodes_of_title;
 pub(crate) use crate::media::disc_selection::PlayedRange;
 use crate::media::disc_selection::{SeriesPlayAlls, covers};
 use crate::reason_codes::ReasonCode;
@@ -171,34 +172,6 @@ fn overlapping_pieces(titles: &[OpticalSelectedTitle]) -> Vec<String> {
         .filter(|(_, sharing)| *sharing)
         .map(|(run, _)| run.3.to_owned())
         .collect()
-}
-
-/// Every episode of `ids` is one of the library title's, by its id.
-/// `episodes` are those the catalog holds of them.
-pub(crate) fn check_episodes_of_title<'e, 'i>(
-    title_id: &str,
-    ids: impl Iterator<Item = &'i String>,
-    episodes: &'e [Episode],
-) -> AppResult<HashMap<&'e str, &'e Episode>> {
-    let known: HashMap<&str, &Episode> = episodes
-        .iter()
-        .filter(|episode| episode.title_id == title_id)
-        .map(|episode| (episode.id.as_str(), episode))
-        .collect();
-    let mut foreign: Vec<String> = ids
-        .filter(|id| !known.contains_key(id.as_str()))
-        .cloned()
-        .collect();
-    if foreign.is_empty() {
-        return Ok(known);
-    }
-    foreign.sort();
-    Err(refused(
-        refusal::OpticalReason::EpisodeNotInTitle,
-        "An assigned episode is not one of the title's.",
-        refusal::EPISODE_IDS_FACT,
-        foreign,
-    ))
 }
 
 /// Every assigned episode is one of the library title's, and one title's
