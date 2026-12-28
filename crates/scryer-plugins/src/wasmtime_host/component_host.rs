@@ -1,4 +1,4 @@
-//! Async WASI Preview 2 host for indexer components.
+//! Async host for indexer components.
 //!
 //! The component ABI intentionally has a single HTTP operation.  Indexer
 //! plugins own fanout, pacing, quotas, and retries; this module owns only the
@@ -16,7 +16,7 @@ use scryer_application::{
     transport_proxy,
 };
 use tokio::sync::mpsc;
-use wasmtime::component::{Component, HasSelf, Linker, ResourceTable};
+use wasmtime::component::{HasSelf, Linker, ResourceTable};
 use wasmtime::{Engine, Store};
 use wasmtime_wasi::{WasiCtx, WasiCtxBuilder, WasiCtxView, WasiView};
 
@@ -25,12 +25,15 @@ use crate::plugin_http_host::{
     HostHttpErrorKind, IndexerErrorCaptureContext, IndexerRequestAccountingContext, PluginHttpHost,
     ProxyPolicy, enforce_allowed_hosts, shared_plugin_http_runtime,
 };
+use crate::wasmtime_host::error::ComponentLoadError;
 use crate::wasmtime_host::held_payload::{ComposedHead, HeldPayloadScope, HeldPayloads};
 use crate::wasmtime_host::held_payload_host::{
     self, HeldAccess, HeldAnswer, HoldsPayloads, PayloadEgress,
 };
+use crate::wasmtime_host::module_cache::{self, CompiledModule};
 use crate::wasmtime_host::sandbox::HostLimits;
 pub(crate) use crate::wasmtime_host::sandbox::{INDEXER_MEMORY_CAP_ENV, IndexerMemoryPolicy};
+use crate::wasmtime_host::wasi;
 
 mod contract_v1_0 {
     wasmtime::component::bindgen!({
@@ -114,7 +117,7 @@ pub(crate) fn is_component_binary(wasm: &[u8]) -> bool {
     )
 }
 
-pub(crate) fn validate_indexer_component(wasm: &[u8]) -> Result<(), String> {
+pub(crate) fn validate_indexer_component(wasm: &[u8]) -> Result<(), ComponentLoadError> {
     ComponentRuntime::new(crate::wasmtime_host::engine::shared_async_engine(), wasm).map(|_| ())
 }
 
@@ -2008,21 +2011,21 @@ enum ComponentInstancePre {
 }
 
 pub(crate) struct ComponentRuntime {
-    pub(crate) component: Arc<Component>,
+    module: Arc<CompiledModule>,
     instance_pre: ComponentInstancePre,
 }
 
 impl ComponentRuntime {
-    pub(crate) fn new(engine: &Engine, wasm: &[u8]) -> Result<Self, String> {
-        let component = crate::wasmtime_host::module_cache::indexer_component(wasm)?;
+    pub(crate) fn new(engine: &Engine, wasm: &[u8]) -> Result<Self, ComponentLoadError> {
+        let module = module_cache::indexer_module(wasm)?;
+        let component = &module.component;
         if !Engine::same(component.engine(), engine) {
             return Err(
                 "indexer component cache returned an artifact for a different engine".into(),
             );
         }
         let mut linker = Linker::new(engine);
-        wasmtime_wasi::p2::add_to_linker_async(&mut linker)
-            .map_err(|error| format!("failed to register WASI Preview 2: {error:#}"))?;
+        wasi::add_to_linker(module.wasi, &mut linker)?;
         contract_v1_0::IndexerPlugin::add_to_linker::<ComponentCtx, HasSelf<ComponentCtx>>(
             &mut linker,
             |ctx| ctx,
@@ -2038,12 +2041,12 @@ impl ComponentRuntime {
         held_payload_host::add_to_linker(&mut linker)
             .map_err(|error| format!("failed to register the held payload host: {error:#}"))?;
         let raw_instance_pre = linker
-            .instantiate_pre(&component)
+            .instantiate_pre(component)
             .map_err(|error| format!("failed to preinstantiate indexer component: {error:#}"))?;
         let instance_pre = match contract_v1_1::IndexerPluginPre::new(raw_instance_pre) {
             Ok(instance_pre) => ComponentInstancePre::V1_1(instance_pre),
             Err(v1_1_error) => {
-                let raw_instance_pre = linker.instantiate_pre(&component).map_err(|error| {
+                let raw_instance_pre = linker.instantiate_pre(component).map_err(|error| {
                     format!("failed to preinstantiate indexer component: {error:#}")
                 })?;
                 contract_v1_0::IndexerPluginPre::new(raw_instance_pre)
@@ -2056,7 +2059,7 @@ impl ComponentRuntime {
             }
         };
         Ok(Self {
-            component,
+            module,
             instance_pre,
         })
     }
@@ -2069,7 +2072,7 @@ impl ComponentRuntime {
     }
 
     pub(crate) async fn instantiate(&self, host: &ComponentHost) -> Result<ComponentActor, String> {
-        let mut store = host.new_store(self.component.engine());
+        let mut store = host.new_store(self.module.component.engine());
         let plugin = match &self.instance_pre {
             ComponentInstancePre::V1_0(instance_pre) => instance_pre
                 .instantiate_async(&mut store)

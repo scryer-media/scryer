@@ -1,4 +1,4 @@
-//! WASI Preview 2 host for list-provider components.
+//! Host for list-provider components.
 //!
 //! The subtitle host's 1.1 contract is this file's template: a list provider
 //! imports the shared encoded door (`scryer:host/services@1.0.0`) and the
@@ -23,11 +23,12 @@ use scryer_application::{AppError, AppResult};
 use scryer_plugin_sdk::PluginDescriptor;
 use scryer_plugin_sdk::command::{PluginCommandRequest, PluginCommandResponse};
 use tracing::Instrument;
-use wasmtime::component::{Component, HasSelf, Linker, ResourceTable};
+use wasmtime::component::{HasSelf, Linker, ResourceTable};
 use wasmtime::{Engine, Store};
 use wasmtime_wasi::{WasiCtx, WasiCtxView, WasiView};
 
 use crate::runtime_backing::PluginInstanceSpec;
+use crate::wasmtime_host::error::ComponentLoadError;
 use crate::wasmtime_host::family_component_host::{
     DESCRIBE_TIMEOUT, HostCallError, HostCallFailure, stderr_suffix, tail_of,
 };
@@ -35,7 +36,9 @@ use crate::wasmtime_host::held_payload::HeldPayloads;
 use crate::wasmtime_host::held_payload_host::{self, HeldAccess, HoldsPayloads, PayloadEgress};
 use crate::wasmtime_host::host_call_wire::GuestHttpRequest;
 use crate::wasmtime_host::host_services::HostServices;
+use crate::wasmtime_host::module_cache::CompiledModule;
 use crate::wasmtime_host::sandbox::{self, HostLimits, PreparedComponentSandbox};
+use crate::wasmtime_host::wasi::{self, WasiGenerations};
 use crate::wasmtime_host::{engine, error, family_component_host, module_cache};
 
 mod contract {
@@ -61,7 +64,7 @@ pub(crate) struct ListComponentInvocation<'a> {
 }
 
 /// Compile-and-link validation for a list component artifact.
-pub(crate) fn validate_list_component(wasm: &[u8]) -> Result<(), String> {
+pub(crate) fn validate_list_component(wasm: &[u8]) -> Result<(), ComponentLoadError> {
     ListComponentRuntime::new(engine::shared_async_engine(), wasm).map(|_| ())
 }
 
@@ -255,7 +258,7 @@ fn http_transport_error(
 
 /// A compiled list component plus its pre-instantiated world binding.
 pub(crate) struct ListComponentRuntime {
-    component: Arc<Component>,
+    module: Arc<CompiledModule>,
     instance_pre: contract::ListProviderPre<ListComponentCtx>,
 }
 
@@ -263,25 +266,23 @@ impl ListComponentRuntime {
     /// The runtime for `wasm`, linked once per cached module and shared by
     /// every invocation of the same bytes. Each invocation still builds its own
     /// `Store`, so nothing a guest does outlives it.
-    pub(crate) fn new(engine: &Engine, wasm: &[u8]) -> Result<Arc<Self>, String> {
-        let (component, runtime) = module_cache::binding_for(
-            module_cache::ModuleFlavor::ListProvider,
-            wasm,
-            |component| Self::link(engine, Arc::clone(component)),
-        )?;
-        if !Engine::same(component.engine(), engine) {
+    pub(crate) fn new(engine: &Engine, wasm: &[u8]) -> Result<Arc<Self>, ComponentLoadError> {
+        let (module, runtime) =
+            module_cache::binding_for(module_cache::ModuleFlavor::ListProvider, wasm, |module| {
+                Self::link(engine, Arc::clone(module))
+            })?;
+        if !Engine::same(module.component.engine(), engine) {
             return Err("list component cache returned an artifact for a different engine".into());
         }
         Ok(runtime)
     }
 
-    fn link(engine: &Engine, component: Arc<Component>) -> Result<Self, String> {
-        if !Engine::same(component.engine(), engine) {
+    fn link(engine: &Engine, module: Arc<CompiledModule>) -> Result<Self, ComponentLoadError> {
+        if !Engine::same(module.component.engine(), engine) {
             return Err("list component cache returned an artifact for a different engine".into());
         }
         let mut linker = Linker::new(engine);
-        wasmtime_wasi::p2::add_to_linker_async(&mut linker)
-            .map_err(|error| format!("failed to register WASI Preview 2: {error}"))?;
+        wasi::add_to_linker(module.wasi, &mut linker)?;
         contract::ListProvider::add_to_linker::<ListComponentCtx, HasSelf<ListComponentCtx>>(
             &mut linker,
             |ctx| ctx,
@@ -290,7 +291,7 @@ impl ListComponentRuntime {
         held_payload_host::add_to_linker(&mut linker)
             .map_err(|error| format!("failed to register list payload host: {error:#}"))?;
         let pre = linker
-            .instantiate_pre(&component)
+            .instantiate_pre(&module.component)
             .map_err(|error| format!("failed to preinstantiate list component: {error:#}"))?;
         let instance_pre = contract::ListProviderPre::new(pre).map_err(|error| {
             format!(
@@ -298,9 +299,14 @@ impl ListComponentRuntime {
             )
         })?;
         Ok(Self {
-            component,
+            module,
             instance_pre,
         })
+    }
+
+    /// The WASI generations the component imports.
+    fn wasi_generations(&self) -> WasiGenerations {
+        self.module.wasi
     }
 
     async fn instantiate(
@@ -313,7 +319,7 @@ impl ListComponentRuntime {
     ) -> Result<(Store<ListComponentCtx>, contract::ListProvider), wasmtime::Error> {
         let clock_origin = Instant::now();
         let mut store = Store::new(
-            self.component.engine(),
+            self.module.component.engine(),
             ListComponentCtx {
                 table: ResourceTable::new(),
                 wasi,
@@ -326,7 +332,11 @@ impl ListComponentRuntime {
         );
         store.limiter(|ctx: &mut ListComponentCtx| &mut ctx.limits);
         store.set_epoch_deadline(engine::deadline_ticks(timeout));
-        let plugin = self.instance_pre.instantiate_async(&mut store).await?;
+        let plugin = wasi::run_guest(
+            self.wasi_generations(),
+            self.instance_pre.instantiate_async(&mut store),
+        )
+        .await?;
         Ok((store, plugin))
     }
 }
@@ -334,7 +344,7 @@ impl ListComponentRuntime {
 /// Extract a descriptor through the world's `describe` export, on a private
 /// current-thread runtime so the synchronous loader path can call it from
 /// anywhere.
-pub(crate) fn list_component_describe(wasm: &[u8]) -> Result<PluginDescriptor, String> {
+pub(crate) fn list_component_describe(wasm: &[u8]) -> Result<PluginDescriptor, ComponentLoadError> {
     std::thread::scope(|scope| {
         scope
             .spawn(|| {
@@ -351,9 +361,9 @@ pub(crate) fn list_component_describe(wasm: &[u8]) -> Result<PluginDescriptor, S
     })
 }
 
-async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, String> {
+async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, ComponentLoadError> {
     let runtime = ListComponentRuntime::new(engine::shared_async_engine(), wasm)?;
-    let (wasi, stderr) = sandbox::build_component_describe_sandbox();
+    let (wasi, stderr) = sandbox::build_component_describe_sandbox(runtime.wasi_generations());
     let (mut store, plugin) = runtime
         .instantiate(
             wasi,
@@ -364,37 +374,41 @@ async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, String> {
         )
         .await
         .map_err(|error| format!("failed to instantiate list component for describe: {error:#}"))?;
-    let descriptor_json = plugin.call_describe(&mut store).await.map_err(|error| {
-        let denied = store.data().limits.memory_denied;
-        let failure = error::classify_error(&error, denied);
-        let stderr_tail = tail_of(&stderr);
-        format!(
-            "list component describe failed ({:?}): {}{}",
-            failure.kind,
-            failure.detail,
-            stderr_suffix(&stderr_tail)
-        )
-    })?;
+    let descriptor_json =
+        wasi::run_guest(runtime.wasi_generations(), plugin.call_describe(&mut store))
+            .await
+            .map_err(|error| {
+                let denied = store.data().limits.memory_denied;
+                let failure = error::classify_error(&error, denied);
+                let stderr_tail = tail_of(&stderr);
+                format!(
+                    "list component describe failed ({:?}): {}{}",
+                    failure.kind,
+                    failure.detail,
+                    stderr_suffix(&stderr_tail)
+                )
+            })?;
     // Plugin-produced JSON: decoded with the tolerance plugins were built against.
     scryer_codec::json::legacy::from_slice::<PluginDescriptor>(&descriptor_json).map_err(|error| {
-        format!("list component describe returned invalid PluginDescriptor JSON: {error}")
+        format!("list component describe returned invalid PluginDescriptor JSON: {error}").into()
     })
 }
 
 async fn prepare_list_component(
     wasm: Arc<Vec<u8>>,
     timeout: Duration,
-) -> Result<Arc<ListComponentRuntime>, String> {
+) -> Result<Arc<ListComponentRuntime>, ComponentLoadError> {
     let prepare = tokio::task::spawn_blocking(move || {
         ListComponentRuntime::new(engine::shared_async_engine(), &wasm)
     });
     match tokio::time::timeout(timeout, prepare).await {
         Ok(Ok(result)) => result,
-        Ok(Err(error)) => Err(format!("list component preparation task failed: {error}")),
+        Ok(Err(error)) => Err(format!("list component preparation task failed: {error}").into()),
         Err(_) => Err(format!(
             "timed out waiting for list component rehydration after {} ms",
             timeout.as_millis()
-        )),
+        )
+        .into()),
     }
 }
 
@@ -436,8 +450,8 @@ async fn instrumented_list_component(
     let runtime = prepare_list_component(Arc::clone(&spec.wasm), spec.timeout)
         .await
         .map_err(|error| {
-            AppError::Repository(format!(
-                "list provider plugin {}@{} failed to prepare: {error}",
+            error.into_app_error(&format!(
+                "list provider plugin {}@{}",
                 invocation.plugin_id, invocation.plugin_version
             ))
         })?;
@@ -447,7 +461,7 @@ async fn instrumented_list_component(
         stdout: _stdout,
         stderr,
         _scratch,
-    } = sandbox::prepare_component_sandbox(&spec.preopens).await?;
+    } = sandbox::prepare_component_sandbox(runtime.wasi_generations(), &spec.preopens).await?;
 
     let (mut store, plugin) = match runtime
         .instantiate(
@@ -473,11 +487,15 @@ async fn instrumented_list_component(
         }
     };
 
-    let call_result = store
-        .run_concurrent(async move |accessor| plugin.call_process(accessor, request_bytes).await)
-        .await
-        .flatten()
-        .map(|result| result.map_err(invocation_error_label));
+    let call_result = wasi::run_guest(
+        runtime.wasi_generations(),
+        store.run_concurrent(async move |accessor| {
+            plugin.call_process(accessor, request_bytes).await
+        }),
+    )
+    .await
+    .flatten()
+    .map(|result| result.map_err(invocation_error_label));
     let denied = store.data().limits.memory_denied;
     let stderr_tail = tail_of(&stderr);
 

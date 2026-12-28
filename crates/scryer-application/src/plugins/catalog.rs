@@ -7,6 +7,7 @@ use semver::{Version, VersionReq};
 use serde::{Deserialize, Serialize};
 use url::Url;
 
+use super::wasi_target::WasiTarget;
 use crate::{AppError, AppResult};
 use scryer_domain::PluginSupportTier;
 
@@ -49,37 +50,51 @@ pub const CATALOG_V3_SCHEMA_VERSION: &str = "scryer.plugin.catalog.v3";
 pub const CATALOG_V3_REDIRECT_SCHEMA_VERSION: &str = "scryer.plugin.catalog.v3.redirect";
 pub const CATALOG_V3_REDIRECT_BUNDLE_SUFFIX: &str = ".bundle.json";
 pub const CATALOG_V3_RUNTIME_WASIP1: &str = "wasm32-wasip1";
-pub const CATALOG_V3_RUNTIME_WASIP2: &str = "wasm32-wasip2";
 
-/// Ordering used when a release ships the same plugin for several WASI targets:
-/// a host that satisfies more than one takes the newest it can run.
+/// The WASI target an artifact row names, in the order a host that can take more
+/// than one picks from: the greatest wins.
 ///
-/// Unknown targets sort above every known one on purpose. A target this build
-/// has never heard of can only be present in `runtime_capabilities` because the
-/// host put it there, which means the host is newer than this table, and the
-/// newest thing the host declares is the thing it wants.
-const CATALOG_V3_RUNTIME_RANK: &[&str] = &[CATALOG_V3_RUNTIME_WASIP1, CATALOG_V3_RUNTIME_WASIP2];
+/// A target outside this list is not an error in the catalog. It yields `None`
+/// from [`CatalogV3Runtime::parse`] and its row is skipped.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum CatalogV3Runtime {
+    /// A core module target. No component host runs it.
+    Wasip1,
+    Component(WasiTarget),
+}
 
-fn catalog_v3_runtime_rank(runtime: &str) -> usize {
-    CATALOG_V3_RUNTIME_RANK
-        .iter()
-        .position(|known| *known == runtime)
-        .unwrap_or(CATALOG_V3_RUNTIME_RANK.len())
+impl CatalogV3Runtime {
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::Wasip1 => CATALOG_V3_RUNTIME_WASIP1,
+            Self::Component(target) => target.as_str(),
+        }
+    }
+
+    fn parse(runtime: &str) -> Option<Self> {
+        if runtime
+            .trim()
+            .eq_ignore_ascii_case(CATALOG_V3_RUNTIME_WASIP1)
+        {
+            return Some(Self::Wasip1);
+        }
+        WasiTarget::parse(runtime).map(Self::Component)
+    }
 }
 
 /// Whether this host can run `artifact`.
 ///
-/// Both halves of an artifact's requirement are opaque capability tokens
-/// matched against the set the host declares (WASI target plus wasm features,
-/// one namespace — see `scryer_plugins::runtime_features`). Nothing here
-/// enumerates the tokens it knows about, which is exactly why a wasip3 artifact
-/// row added to the catalog years from now is a skipped artifact on this build
-/// rather than a rejected catalog.
+/// `runtime_capabilities` holds the WASI targets the host advertises plus its
+/// wasm features, one namespace of tokens (see
+/// `scryer_plugins::detect_plugin_runtime_capabilities`). A row naming a target
+/// or a feature this build does not know is a skipped row, never a rejected
+/// catalog.
 pub fn catalog_v3_artifact_is_runnable(
     artifact: &CatalogV3PluginArtifact,
     runtime_capabilities: &HashSet<String>,
 ) -> bool {
-    runtime_capabilities.contains(&normalize_capability_token(&artifact.runtime))
+    CatalogV3Runtime::parse(&artifact.runtime)
+        .is_some_and(|runtime| runtime_capabilities.contains(runtime.as_str()))
         && artifact
             .required_features
             .iter()
@@ -90,9 +105,11 @@ pub fn catalog_v3_artifact_is_runnable(
 /// How specific a runnable artifact is, for picking between the variants of one
 /// release. Higher is better: newest WASI target first, then the most
 /// specialised feature set (a `simd128` build over the baseline build).
-pub fn catalog_v3_artifact_preference(artifact: &CatalogV3PluginArtifact) -> (usize, usize) {
+pub fn catalog_v3_artifact_preference(
+    artifact: &CatalogV3PluginArtifact,
+) -> (Option<CatalogV3Runtime>, usize) {
     (
-        catalog_v3_runtime_rank(artifact.runtime.trim()),
+        CatalogV3Runtime::parse(&artifact.runtime),
         artifact.required_features.len(),
     )
 }
@@ -1282,7 +1299,11 @@ mod tests {
         );
         assert!(
             !catalog_v3_artifact_is_runnable(&test_artifact("wasm32-wasip3", &[]), &host),
-            "a target this build has never heard of must not be selected"
+            "a target the host runs but does not declare must not be selected"
+        );
+        assert!(
+            !catalog_v3_artifact_is_runnable(&test_artifact("wasm32-wasip4", &[]), &host),
+            "a target this build does not know must not be selected"
         );
         assert!(
             !catalog_v3_artifact_is_runnable(
@@ -1331,7 +1352,7 @@ mod tests {
                             "deprecation_notice": "a field from the future",
                             "artifacts": [
                                 {
-                                    "runtime": "wasm32-wasip3",
+                                    "runtime": "wasm32-wasip4",
                                     "required_features": ["memory64"],
                                     "url": "https://github.com/scryer-media/alpha/releases/download/v2.0.0/alpha.wasm.zst",
                                     "signature_url": "https://github.com/scryer-media/alpha/releases/download/v2.0.0/alpha.wasm.zst.bundle.json",

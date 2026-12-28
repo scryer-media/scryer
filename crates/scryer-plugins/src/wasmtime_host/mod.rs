@@ -4,22 +4,23 @@
 //! surface ([`engine`]), per-invocation sandboxes with a memory cap
 //! ([`sandbox`]), the frozen crypto/CRC cores ([`crypto_host`]), the shared
 //! host-call service layer every family world imports ([`host_services`]), the
-//! WASI Preview 2 component hosts for indexers ([`component_host`]), archive
+//! component hosts for indexers ([`component_host`]), archive
 //! extractors ([`archive_component_host`]), subtitle providers
 //! ([`subtitle_component_host`]), download clients
 //! ([`download_client_component_host`]) and notification channels
 //! ([`notification_component_host`]) and list providers
 //! ([`list_component_host`]) — the last four sharing what
-//! [`family_component_host`] holds — and trap→`AppError` mapping
-//! ([`error`]). Everything else in the archive pipeline (path sandboxing,
+//! [`family_component_host`] holds —, the WASI generations those components
+//! import ([`wasi`]), and trap→`AppError` mapping ([`error`]). Everything else in the archive pipeline (path sandboxing,
 //! native PAR2, providers, SDK shapes) is owned above this layer.
 
 pub(crate) mod archive_component_host;
+mod archive_filesystem_limits;
 pub(crate) mod component_host;
 mod crypto_host;
 pub(crate) mod download_client_component_host;
 pub(crate) mod engine;
-mod error;
+pub(crate) mod error;
 mod family_component_host;
 pub(crate) mod held_payload;
 pub(crate) mod held_payload_host;
@@ -30,6 +31,7 @@ pub(crate) mod module_cache;
 pub(crate) mod notification_component_host;
 mod sandbox;
 pub(crate) mod subtitle_component_host;
+pub(crate) mod wasi;
 
 pub(crate) use archive_component_host::{
     ArchiveInvocation, archive_component_describe, validate_archive_component,

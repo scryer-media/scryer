@@ -3135,6 +3135,10 @@ const en: LocaleDictionary = {
     "The plugin artifact must include at least one digest.",
   "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
     "The plugin file is not a WebAssembly component.",
+  "error.reason.PLUGIN_ARCHIVE_WASI_FILES_UNSUPPORTED":
+    "The archive plugin was built for a WASI version whose files archive plugins cannot use in this version of Scryer.",
+  "error.reason.PLUGIN_WASI_VERSION_UNSUPPORTED":
+    "The plugin was built for a WASI version that this version of Scryer does not support.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "Redirects are not allowed for this plugin artifact.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":

@@ -3048,7 +3048,7 @@ pub fn blocking_proxy_reqwest_client(extra_ca_bundle_pem: &str) -> Result<Blocki
         .map_err(|error| format!("failed to build proxy HTTP client: {error}"))
 }
 
-/// Builds the async operator-managed client used by WASI Preview 2 indexer
+/// Builds the async operator-managed client used by indexer
 /// components for challenge-solver requests. Redirects stay disabled and the
 /// operator-installed private roots match the guarded target client.
 pub fn proxy_reqwest_client_with_extra_ca(extra_ca_bundle_pem: &str) -> Result<Client, String> {

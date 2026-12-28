@@ -396,7 +396,7 @@ jobs:
 
       - name: Add Rust targets
         if: steps.scope.outputs.run == 'true'
-        run: rustup target add x86_64-unknown-linux-musl wasm32-wasip2
+        run: rustup target add x86_64-unknown-linux-musl wasm32-wasip2 wasm32-wasip3
 
       - name: Download embedded web artifact
         if: steps.scope.outputs.run == 'true'

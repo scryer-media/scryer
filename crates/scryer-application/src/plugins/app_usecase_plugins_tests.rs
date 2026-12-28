@@ -1536,7 +1536,7 @@ fn bootstrap_plugins_inner(
     .with_plugin_installations(plugin_repo.clone())
     .with_plugin_descriptor_loader(plugin_descriptor_loader.clone())
     // The runtime environment carries one capability-token set: the WASI
-    // targets this host can instantiate plus the wasm features it detected.
+    // targets this host advertises plus the wasm features it detected.
     // Production assembles it via `scryer_plugins::detect_plugin_runtime_capabilities`;
     // tests name the feature half and inherit the same target the fleet builds for.
     .with_supported_plugin_required_features(
@@ -1545,7 +1545,7 @@ fn bootstrap_plugins_inner(
             .copied()
             .map(str::to_string)
             .chain(std::iter::once(
-                crate::plugins::catalog::CATALOG_V3_RUNTIME_WASIP2.to_string(),
+                crate::WasiTarget::Wasip2.as_str().to_string(),
             )),
     );
     let plugin_provider = provider.map(Arc::new);

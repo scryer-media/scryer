@@ -1,4 +1,4 @@
-//! WASI Preview 2 host for subtitle-provider components.
+//! Host for subtitle-provider components.
 //!
 //! The archive host is this file's template; the difference is what the world
 //! imports. An archive extractor imports family-specific crypto because it is
@@ -50,6 +50,7 @@ use wasmtime::{Engine, Store};
 use wasmtime_wasi::{WasiCtx, WasiCtxView, WasiView};
 
 use crate::runtime_backing::PluginInstanceSpec;
+use crate::wasmtime_host::error::ComponentLoadError;
 use crate::wasmtime_host::family_component_host::{
     DESCRIBE_TIMEOUT, HostCallError, HostCallFailure, stderr_suffix, tail_of,
 };
@@ -59,7 +60,9 @@ use crate::wasmtime_host::held_payload_host::{
 };
 use crate::wasmtime_host::host_call_wire::GuestHttpRequest;
 use crate::wasmtime_host::host_services::HostServices;
+use crate::wasmtime_host::module_cache::CompiledModule;
 use crate::wasmtime_host::sandbox::{self, HostLimits, PreparedComponentSandbox};
+use crate::wasmtime_host::wasi::{self, WasiGenerations};
 use crate::wasmtime_host::{engine, error, family_component_host, module_cache};
 
 mod contract_v1_0 {
@@ -112,7 +115,7 @@ pub(crate) struct SubtitleComponentInvocation<'a> {
 
 /// Compile-and-link validation for a subtitle component artifact, mirroring
 /// `validate_archive_component`.
-pub(crate) fn validate_subtitle_component(wasm: &[u8]) -> Result<(), String> {
+pub(crate) fn validate_subtitle_component(wasm: &[u8]) -> Result<(), ComponentLoadError> {
     SubtitleComponentRuntime::new(engine::shared_async_engine(), wasm).map(|_| ())
 }
 
@@ -412,7 +415,7 @@ fn imports_beyond_v1_0(engine: &Engine, component: &Component) -> bool {
 
 /// A compiled subtitle component plus its pre-instantiated world binding.
 pub(crate) struct SubtitleComponentRuntime {
-    component: Arc<Component>,
+    module: Arc<CompiledModule>,
     instance_pre: SubtitleInstancePre,
 }
 
@@ -420,12 +423,12 @@ impl SubtitleComponentRuntime {
     /// The runtime for `wasm`, linked once per cached module and shared by
     /// every invocation of the same bytes. Each invocation still builds its own
     /// `Store`, so nothing a guest does outlives it.
-    pub(crate) fn new(engine: &Engine, wasm: &[u8]) -> Result<Arc<Self>, String> {
-        let (component, runtime) =
-            module_cache::binding_for(module_cache::ModuleFlavor::Subtitle, wasm, |component| {
-                Self::link(engine, Arc::clone(component))
+    pub(crate) fn new(engine: &Engine, wasm: &[u8]) -> Result<Arc<Self>, ComponentLoadError> {
+        let (module, runtime) =
+            module_cache::binding_for(module_cache::ModuleFlavor::Subtitle, wasm, |module| {
+                Self::link(engine, Arc::clone(module))
             })?;
-        if !Engine::same(component.engine(), engine) {
+        if !Engine::same(module.component.engine(), engine) {
             return Err(
                 "subtitle component cache returned an artifact for a different engine".into(),
             );
@@ -433,15 +436,14 @@ impl SubtitleComponentRuntime {
         Ok(runtime)
     }
 
-    fn link(engine: &Engine, component: Arc<Component>) -> Result<Self, String> {
-        if !Engine::same(component.engine(), engine) {
+    fn link(engine: &Engine, module: Arc<CompiledModule>) -> Result<Self, ComponentLoadError> {
+        if !Engine::same(module.component.engine(), engine) {
             return Err(
                 "subtitle component cache returned an artifact for a different engine".into(),
             );
         }
         let mut linker = Linker::new(engine);
-        wasmtime_wasi::p2::add_to_linker_async(&mut linker)
-            .map_err(|error| format!("failed to register WASI Preview 2: {error}"))?;
+        wasi::add_to_linker(module.wasi, &mut linker)?;
         // `scryer:host/services@1.0.0` is the *same* interface in both
         // contracts, so it is registered once — through the 1.0 world, which is
         // the only import that world has. Registering the 1.1 world wholesale
@@ -468,16 +470,21 @@ impl SubtitleComponentRuntime {
         // world and an async-lifted one satisfies the 1.0 world — so the export
         // signature cannot tell the two revisions apart. The runtime import
         // can: only a 1.1 guest names `scryer:runtime/host@1.0.0`.
-        let declared = if imports_beyond_v1_0(engine, &component) {
+        let declared = if imports_beyond_v1_0(engine, &module.component) {
             SubtitleContractVersion::V1_1
         } else {
             SubtitleContractVersion::V1_0
         };
-        let instance_pre = Self::bind(&linker, &component, declared)?;
+        let instance_pre = Self::bind(&linker, &module.component, declared)?;
         Ok(Self {
-            component,
+            module,
             instance_pre,
         })
+    }
+
+    /// The WASI generations the component imports.
+    fn wasi_generations(&self) -> WasiGenerations {
+        self.module.wasi
     }
 
     /// Bind `component` to `declared`, falling back to the other revision so a
@@ -547,7 +554,7 @@ impl SubtitleComponentRuntime {
     ) -> Result<(Store<SubtitleComponentCtx>, SubtitlePlugin), wasmtime::Error> {
         let clock_origin = Instant::now();
         let mut store = Store::new(
-            self.component.engine(),
+            self.module.component.engine(),
             SubtitleComponentCtx {
                 table: ResourceTable::new(),
                 wasi,
@@ -560,15 +567,18 @@ impl SubtitleComponentRuntime {
         );
         store.limiter(|ctx: &mut SubtitleComponentCtx| &mut ctx.limits);
         store.set_epoch_deadline(engine::deadline_ticks(timeout));
+        let generations = self.wasi_generations();
         let plugin = match &self.instance_pre {
-            SubtitleInstancePre::V1_0(instance_pre) => instance_pre
-                .instantiate_async(&mut store)
-                .await
-                .map(SubtitlePlugin::V1_0)?,
-            SubtitleInstancePre::V1_1(instance_pre) => instance_pre
-                .instantiate_async(&mut store)
-                .await
-                .map(SubtitlePlugin::V1_1)?,
+            SubtitleInstancePre::V1_0(instance_pre) => {
+                wasi::run_guest(generations, instance_pre.instantiate_async(&mut store))
+                    .await
+                    .map(SubtitlePlugin::V1_0)?
+            }
+            SubtitleInstancePre::V1_1(instance_pre) => {
+                wasi::run_guest(generations, instance_pre.instantiate_async(&mut store))
+                    .await
+                    .map(SubtitlePlugin::V1_1)?
+            }
         };
         Ok((store, plugin))
     }
@@ -582,7 +592,9 @@ impl SubtitleComponentRuntime {
 /// on its own thread — safe from inside a Tokio worker (no nested `block_on`)
 /// and from a plain thread alike. Describe happens on install and reload, never
 /// per invocation.
-pub(crate) fn subtitle_component_describe(wasm: &[u8]) -> Result<PluginDescriptor, String> {
+pub(crate) fn subtitle_component_describe(
+    wasm: &[u8],
+) -> Result<PluginDescriptor, ComponentLoadError> {
     std::thread::scope(|scope| {
         scope
             .spawn(|| {
@@ -599,9 +611,9 @@ pub(crate) fn subtitle_component_describe(wasm: &[u8]) -> Result<PluginDescripto
     })
 }
 
-async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, String> {
+async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, ComponentLoadError> {
     let runtime = SubtitleComponentRuntime::new(engine::shared_async_engine(), wasm)?;
-    let (wasi, stderr) = sandbox::build_component_describe_sandbox();
+    let (wasi, stderr) = sandbox::build_component_describe_sandbox(runtime.wasi_generations());
     // Describe is a pure function of the artifact: no services, so a guest that
     // reaches for the host during describe is told `Unsupported` in-band rather
     // than being handed a configured provider.
@@ -617,7 +629,12 @@ async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, String> {
         .map_err(|error| {
             format!("failed to instantiate subtitle component for describe: {error:#}")
         })?;
-    let descriptor_json = call_describe(&mut store, &plugin).await.map_err(|error| {
+    let descriptor_json = wasi::run_guest(
+        runtime.wasi_generations(),
+        call_describe(&mut store, &plugin),
+    )
+    .await
+    .map_err(|error| {
         let denied = store.data().limits.memory_denied;
         let failure = error::classify_error(&error, denied);
         let stderr_tail = tail_of(&stderr);
@@ -631,6 +648,7 @@ async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, String> {
     // Plugin-produced JSON: decoded with the tolerance plugins were built against.
     scryer_codec::json::legacy::from_slice::<PluginDescriptor>(&descriptor_json).map_err(|error| {
         format!("subtitle component describe returned invalid PluginDescriptor JSON: {error}")
+            .into()
     })
 }
 
@@ -639,19 +657,20 @@ async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, String> {
 async fn prepare_subtitle_component(
     wasm: Arc<Vec<u8>>,
     timeout: Duration,
-) -> Result<Arc<SubtitleComponentRuntime>, String> {
+) -> Result<Arc<SubtitleComponentRuntime>, ComponentLoadError> {
     let prepare = tokio::task::spawn_blocking(move || {
         SubtitleComponentRuntime::new(engine::shared_async_engine(), &wasm)
     });
     match tokio::time::timeout(timeout, prepare).await {
         Ok(Ok(result)) => result,
-        Ok(Err(error)) => Err(format!(
-            "subtitle component preparation task failed: {error}"
-        )),
+        Ok(Err(error)) => {
+            Err(format!("subtitle component preparation task failed: {error}").into())
+        }
         Err(_) => Err(format!(
             "timed out waiting for subtitle component rehydration after {} ms",
             timeout.as_millis()
-        )),
+        )
+        .into()),
     }
 }
 
@@ -699,8 +718,8 @@ async fn instrumented_subtitle_component(
     let runtime = prepare_subtitle_component(Arc::clone(&spec.wasm), spec.timeout)
         .await
         .map_err(|error| {
-            AppError::Repository(format!(
-                "subtitle provider plugin {}@{} failed to prepare: {error}",
+            error.into_app_error(&format!(
+                "subtitle provider plugin {}@{}",
                 invocation.plugin_id, invocation.plugin_version
             ))
         })?;
@@ -712,7 +731,7 @@ async fn instrumented_subtitle_component(
         stdout: _stdout,
         stderr,
         _scratch,
-    } = sandbox::prepare_component_sandbox(&spec.preopens).await?;
+    } = sandbox::prepare_component_sandbox(runtime.wasi_generations(), &spec.preopens).await?;
 
     let (mut store, plugin) = match runtime
         .instantiate(
@@ -738,7 +757,11 @@ async fn instrumented_subtitle_component(
         }
     };
 
-    let call_result = call_process(&mut store, &plugin, request_bytes).await;
+    let call_result = wasi::run_guest(
+        runtime.wasi_generations(),
+        call_process(&mut store, &plugin, request_bytes),
+    )
+    .await;
     let denied = store.data().limits.memory_denied;
     let stderr_tail = tail_of(&stderr);
 
@@ -1569,7 +1592,7 @@ pub(crate) mod tests {
         }
     }
 
-    fn search_command_request() -> PluginCommandRequest {
+    pub(crate) fn search_command_request() -> PluginCommandRequest {
         PluginCommandRequest::new(PluginCommand::Subtitle(PluginSubtitleCommand::Search(
             SubtitlePluginSearchRequest {
                 media_kind: SubtitleQueryMediaKind::Movie,
@@ -1626,7 +1649,7 @@ pub(crate) mod tests {
         let error = validate_subtitle_component(&core_module)
             .expect_err("a core module must not validate as a subtitle component");
         assert!(
-            error.contains("component") || error.contains("compile"),
+            error.to_string().contains("component") || error.to_string().contains("compile"),
             "{error}"
         );
     }
@@ -1640,9 +1663,11 @@ pub(crate) mod tests {
         // The dual-contract loader reports both attempts, so the message names
         // each world it tried and why the component did not fit it.
         assert!(
-            error.contains("scryer:subtitle/subtitle-provider@1.1.0")
-                && error.contains("@1.0.0")
-                && error.contains("describe"),
+            error
+                .to_string()
+                .contains("scryer:subtitle/subtitle-provider@1.1.0")
+                && error.to_string().contains("@1.0.0")
+                && error.to_string().contains("describe"),
             "{error}"
         );
     }
@@ -1767,7 +1792,7 @@ pub(crate) mod tests {
     fn a_subtitle_component_does_not_validate_as_an_archive_component() {
         let error = crate::wasmtime_host::validate_archive_component(&fixture_component())
             .expect_err("a subtitle component must not satisfy the archive world");
-        assert!(!error.is_empty(), "{error}");
+        assert_matches!(error, ComponentLoadError::Host(_));
     }
 
     #[test]

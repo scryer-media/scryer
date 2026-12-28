@@ -7,9 +7,80 @@
 //! category is captured in the testable `FailureKind` enum before it is
 //! flattened into the message.
 
+use std::fmt;
+use std::sync::Arc;
+
 use scryer_application::AppError;
 use wasmtime::Trap;
 use wasmtime_wasi::I32Exit;
+
+use super::wasi::{UnsupportedWasi, WasiLinkError};
+
+/// Why an artifact cannot be made ready to run on this host.
+#[derive(Clone, Debug)]
+pub(crate) enum ComponentLoadError {
+    /// The component uses WASI in a way this host cannot serve.
+    UnsupportedWasi(UnsupportedWasi),
+    /// The host functions of a WASI generation could not be registered.
+    WasiLink(Arc<WasiLinkError>),
+    /// Everything else, in words: compilation, linking and binding failures as
+    /// the runtime reports them.
+    Host(String),
+}
+
+impl fmt::Display for ComponentLoadError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::UnsupportedWasi(error) => error.fmt(formatter),
+            Self::WasiLink(error) => error.fmt(formatter),
+            Self::Host(message) => formatter.write_str(message),
+        }
+    }
+}
+
+impl std::error::Error for ComponentLoadError {}
+
+impl From<UnsupportedWasi> for ComponentLoadError {
+    fn from(error: UnsupportedWasi) -> Self {
+        Self::UnsupportedWasi(error)
+    }
+}
+
+impl From<WasiLinkError> for ComponentLoadError {
+    fn from(error: WasiLinkError) -> Self {
+        Self::WasiLink(Arc::new(error))
+    }
+}
+
+impl From<String> for ComponentLoadError {
+    fn from(message: String) -> Self {
+        Self::Host(message)
+    }
+}
+
+impl From<&str> for ComponentLoadError {
+    fn from(message: &str) -> Self {
+        Self::Host(message.to_string())
+    }
+}
+
+/// The refusal for an artifact that uses WASI in a way this host cannot serve.
+pub(crate) fn unsupported_wasi_refusal(error: &UnsupportedWasi) -> AppError {
+    AppError::validation_refused(error.reason(), error.to_string())
+}
+
+impl ComponentLoadError {
+    /// The failure of an invocation whose artifact could not be made ready.
+    /// `plugin` names the plugin, for example `list provider plugin a@1.0.0`.
+    pub(crate) fn into_app_error(self, plugin: &str) -> AppError {
+        match self {
+            Self::UnsupportedWasi(error) => unsupported_wasi_refusal(&error),
+            Self::WasiLink(_) | Self::Host(_) => {
+                AppError::Repository(format!("{plugin} failed to prepare: {self}"))
+            }
+        }
+    }
+}
 
 /// The invocation failure categories, kept as a discriminated value so the
 /// classification logic can be unit-tested without a running guest.

@@ -1,4 +1,4 @@
-//! WASI Preview 2 host for download-client components.
+//! Host for download-client components.
 //!
 //! The subtitle host is this file's template, and the difference between them
 //! is only which family package the world comes from: both import the shared
@@ -46,6 +46,7 @@ use wasmtime::{Engine, Store};
 use wasmtime_wasi::{WasiCtx, WasiCtxView, WasiView};
 
 use crate::runtime_backing::PluginInstanceSpec;
+use crate::wasmtime_host::error::ComponentLoadError;
 use crate::wasmtime_host::family_component_host::{
     DESCRIBE_TIMEOUT, HostCallError, HostCallFailure, stderr_suffix, tail_of,
 };
@@ -54,7 +55,9 @@ use crate::wasmtime_host::held_payload::{
 };
 use crate::wasmtime_host::host_call_wire::{GuestHttpRequest, GuestHttpResponse};
 use crate::wasmtime_host::host_services::HostServices;
+use crate::wasmtime_host::module_cache::CompiledModule;
 use crate::wasmtime_host::sandbox::{self, HostLimits, PreparedComponentSandbox};
+use crate::wasmtime_host::wasi::{self, WasiGenerations};
 use crate::wasmtime_host::{engine, error, family_component_host, module_cache};
 
 mod contract_v1_0 {
@@ -98,7 +101,7 @@ pub(crate) struct DownloadClientComponentInvocation<'a> {
 
 /// Compile-and-link validation for a download-client component artifact,
 /// mirroring `validate_subtitle_component`.
-pub(crate) fn validate_download_client_component(wasm: &[u8]) -> Result<(), String> {
+pub(crate) fn validate_download_client_component(wasm: &[u8]) -> Result<(), ComponentLoadError> {
     DownloadClientComponentRuntime::new(engine::shared_async_engine(), wasm).map(|_| ())
 }
 
@@ -441,7 +444,7 @@ fn declared_contract(engine: &Engine, component: &Component) -> DownloadClientCo
 /// A compiled download-client component plus its pre-instantiated world
 /// binding.
 pub(crate) struct DownloadClientComponentRuntime {
-    component: Arc<Component>,
+    module: Arc<CompiledModule>,
     instance_pre: DownloadClientInstancePre,
 }
 
@@ -449,13 +452,13 @@ impl DownloadClientComponentRuntime {
     /// The runtime for `wasm`, linked once per cached module and shared by
     /// every invocation of the same bytes. Each invocation still builds its own
     /// `Store` in [`Self::instantiate`], so nothing a guest does outlives it.
-    pub(crate) fn new(engine: &Engine, wasm: &[u8]) -> Result<Arc<Self>, String> {
-        let (component, runtime) = module_cache::binding_for(
+    pub(crate) fn new(engine: &Engine, wasm: &[u8]) -> Result<Arc<Self>, ComponentLoadError> {
+        let (module, runtime) = module_cache::binding_for(
             module_cache::ModuleFlavor::DownloadClient,
             wasm,
-            |component| Self::link(engine, Arc::clone(component)),
+            |module| Self::link(engine, Arc::clone(module)),
         )?;
-        if !Engine::same(component.engine(), engine) {
+        if !Engine::same(module.component.engine(), engine) {
             return Err(
                 "download client component cache returned an artifact for a different engine"
                     .into(),
@@ -464,16 +467,15 @@ impl DownloadClientComponentRuntime {
         Ok(runtime)
     }
 
-    fn link(engine: &Engine, component: Arc<Component>) -> Result<Self, String> {
-        if !Engine::same(component.engine(), engine) {
+    fn link(engine: &Engine, module: Arc<CompiledModule>) -> Result<Self, ComponentLoadError> {
+        if !Engine::same(module.component.engine(), engine) {
             return Err(
                 "download client component cache returned an artifact for a different engine"
                     .into(),
             );
         }
         let mut linker = Linker::new(engine);
-        wasmtime_wasi::p2::add_to_linker_async(&mut linker)
-            .map_err(|error| format!("failed to register WASI Preview 2: {error}"))?;
+        wasi::add_to_linker(module.wasi, &mut linker)?;
         // Both contracts import `scryer:host/services@1.0.0`, which can be
         // registered once: through the 1.0 world, whose only import it is. The
         // two interfaces 1.1 adds go on top, and a 1.0 client never names them.
@@ -492,10 +494,10 @@ impl DownloadClientComponentRuntime {
             HasSelf<DownloadClientComponentCtx>,
         >(&mut linker, |ctx| ctx)
         .map_err(|error| format!("failed to register download client payload host: {error:#}"))?;
-        let raw_instance_pre = linker.instantiate_pre(&component).map_err(|error| {
+        let raw_instance_pre = linker.instantiate_pre(&module.component).map_err(|error| {
             format!("failed to preinstantiate download client component: {error:#}")
         })?;
-        let declared = declared_contract(engine, &component);
+        let declared = declared_contract(engine, &module.component);
         let instance_pre = match declared {
             DownloadClientContractVersion::V1_0 => {
                 contract_v1_0::DownloadClientPre::new(raw_instance_pre)
@@ -513,9 +515,14 @@ impl DownloadClientComponentRuntime {
             )
         })?;
         Ok(Self {
-            component,
+            module,
             instance_pre,
         })
+    }
+
+    /// The WASI generations the component imports.
+    fn wasi_generations(&self) -> WasiGenerations {
+        self.module.wasi
     }
 
     /// Which revision of the world this artifact speaks.
@@ -538,7 +545,7 @@ impl DownloadClientComponentRuntime {
         let payloads = HeldPayloads::open(payload.as_ref().map_or(0, Bytes::len));
         let payload = payload.and_then(|payload| payloads.supply(payload).ok());
         let mut store = Store::new(
-            self.component.engine(),
+            self.module.component.engine(),
             DownloadClientComponentCtx {
                 table: ResourceTable::new(),
                 wasi,
@@ -552,15 +559,18 @@ impl DownloadClientComponentRuntime {
         );
         store.limiter(|ctx: &mut DownloadClientComponentCtx| &mut ctx.limits);
         store.set_epoch_deadline(engine::deadline_ticks(timeout));
+        let generations = self.wasi_generations();
         let plugin = match &self.instance_pre {
-            DownloadClientInstancePre::V1_0(instance_pre) => instance_pre
-                .instantiate_async(&mut store)
-                .await
-                .map(DownloadClientPlugin::V1_0)?,
-            DownloadClientInstancePre::V1_1(instance_pre) => instance_pre
-                .instantiate_async(&mut store)
-                .await
-                .map(DownloadClientPlugin::V1_1)?,
+            DownloadClientInstancePre::V1_0(instance_pre) => {
+                wasi::run_guest(generations, instance_pre.instantiate_async(&mut store))
+                    .await
+                    .map(DownloadClientPlugin::V1_0)?
+            }
+            DownloadClientInstancePre::V1_1(instance_pre) => {
+                wasi::run_guest(generations, instance_pre.instantiate_async(&mut store))
+                    .await
+                    .map(DownloadClientPlugin::V1_1)?
+            }
         };
         Ok((store, plugin))
     }
@@ -574,7 +584,9 @@ impl DownloadClientComponentRuntime {
 /// on its own thread — safe from inside a Tokio worker (no nested `block_on`)
 /// and from a plain thread alike. Describe happens on install and reload, never
 /// per invocation.
-pub(crate) fn download_client_component_describe(wasm: &[u8]) -> Result<PluginDescriptor, String> {
+pub(crate) fn download_client_component_describe(
+    wasm: &[u8],
+) -> Result<PluginDescriptor, ComponentLoadError> {
     std::thread::scope(|scope| {
         scope
             .spawn(|| {
@@ -593,9 +605,9 @@ pub(crate) fn download_client_component_describe(wasm: &[u8]) -> Result<PluginDe
     })
 }
 
-async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, String> {
+async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, ComponentLoadError> {
     let runtime = DownloadClientComponentRuntime::new(engine::shared_async_engine(), wasm)?;
-    let (wasi, stderr) = sandbox::build_component_describe_sandbox();
+    let (wasi, stderr) = sandbox::build_component_describe_sandbox(runtime.wasi_generations());
     // Describe is a pure function of the artifact: no services, so a guest that
     // reaches for the host during describe is told `Unsupported` in-band rather
     // than being handed a configured client.
@@ -605,7 +617,12 @@ async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, String> {
         .map_err(|error| {
             format!("failed to instantiate download client component for describe: {error:#}")
         })?;
-    let descriptor_json = call_describe(&mut store, &plugin).await.map_err(|error| {
+    let descriptor_json = wasi::run_guest(
+        runtime.wasi_generations(),
+        call_describe(&mut store, &plugin),
+    )
+    .await
+    .map_err(|error| {
         let denied = store.data().limits.memory_denied;
         let failure = error::classify_error(&error, denied);
         let stderr_tail = tail_of(&stderr);
@@ -621,6 +638,7 @@ async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, String> {
         format!(
             "download client component describe returned invalid PluginDescriptor JSON: {error}"
         )
+        .into()
     })
 }
 
@@ -665,19 +683,20 @@ async fn call_process(
 async fn prepare_download_client_component(
     wasm: Arc<Vec<u8>>,
     timeout: Duration,
-) -> Result<Arc<DownloadClientComponentRuntime>, String> {
+) -> Result<Arc<DownloadClientComponentRuntime>, ComponentLoadError> {
     let prepare = tokio::task::spawn_blocking(move || {
         DownloadClientComponentRuntime::new(engine::shared_async_engine(), &wasm)
     });
     match tokio::time::timeout(timeout, prepare).await {
         Ok(Ok(result)) => result,
-        Ok(Err(error)) => Err(format!(
-            "download client component preparation task failed: {error}"
-        )),
+        Ok(Err(error)) => {
+            Err(format!("download client component preparation task failed: {error}").into())
+        }
         Err(_) => Err(format!(
             "timed out waiting for download client component rehydration after {} ms",
             timeout.as_millis()
-        )),
+        )
+        .into()),
     }
 }
 
@@ -727,8 +746,8 @@ async fn instrumented_download_client_component(
     let runtime = prepare_download_client_component(Arc::clone(&spec.wasm), spec.timeout)
         .await
         .map_err(|error| {
-            AppError::Repository(format!(
-                "download client plugin {}@{} failed to prepare: {error}",
+            error.into_app_error(&format!(
+                "download client plugin {}@{}",
                 invocation.plugin_id, invocation.plugin_version
             ))
         })?;
@@ -754,7 +773,7 @@ async fn instrumented_download_client_component(
         stdout: _stdout,
         stderr,
         _scratch,
-    } = sandbox::prepare_component_sandbox(&spec.preopens).await?;
+    } = sandbox::prepare_component_sandbox(runtime.wasi_generations(), &spec.preopens).await?;
 
     let (mut store, plugin) = match runtime
         .instantiate(
@@ -780,7 +799,11 @@ async fn instrumented_download_client_component(
         }
     };
 
-    let call_result = call_process(&mut store, &plugin, request_bytes).await;
+    let call_result = wasi::run_guest(
+        runtime.wasi_generations(),
+        call_process(&mut store, &plugin, request_bytes),
+    )
+    .await;
     let denied = store.data().limits.memory_denied;
     let stderr_tail = tail_of(&stderr);
 
@@ -1305,7 +1328,7 @@ pub(crate) mod tests {
         let error = validate_download_client_component(&core_module)
             .expect_err("a core module must not validate as a download client component");
         assert!(
-            error.contains("component") || error.contains("compile"),
+            error.to_string().contains("component") || error.to_string().contains("compile"),
             "{error}"
         );
     }
@@ -1316,7 +1339,10 @@ pub(crate) mod tests {
 
         let error = validate_download_client_component(&wasm)
             .expect_err("an arbitrary component must not pass download-client-world validation");
-        assert!(error.contains("exports do not match"), "{error}");
+        assert!(
+            error.to_string().contains("exports do not match"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -1348,7 +1374,7 @@ pub(crate) mod tests {
 
         assert!(Arc::ptr_eq(&first, &second));
         assert!(!Arc::ptr_eq(&first, &changed));
-        assert!(!Arc::ptr_eq(&first.component, &changed.component));
+        assert!(!Arc::ptr_eq(&first.module, &changed.module));
 
         let spec = test_spec(fixture_component(), configured_host_services());
         for _ in 0..2 {
@@ -1371,7 +1397,7 @@ pub(crate) mod tests {
     fn a_download_client_component_does_not_validate_as_an_archive_component() {
         let error = crate::wasmtime_host::validate_archive_component(&fixture_component())
             .expect_err("a download client component must not satisfy the archive world");
-        assert!(!error.is_empty(), "{error}");
+        assert_matches!(error, ComponentLoadError::Host(_));
     }
 
     /// The subtitle and download-client worlds import the same shared services

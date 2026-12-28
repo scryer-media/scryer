@@ -3184,6 +3184,10 @@ const hu: LocaleDictionary = {
     "A bővítménycsomagnak legalább egy kivonatot tartalmaznia kell.",
   "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
     "A bővítményfájl nem WebAssembly-összetevő.",
+  "error.reason.PLUGIN_ARCHIVE_WASI_FILES_UNSUPPORTED":
+    "Az archívumbővítmény olyan WASI-verzióhoz készült, amelynek fájljait az archívumbővítmények a Scryer ezen verziójában nem tudják használni.",
+  "error.reason.PLUGIN_WASI_VERSION_UNSUPPORTED":
+    "A bővítmény olyan WASI-verzióhoz készült, amelyet a Scryer ezen verziója nem támogat.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "Ennél a bővítménycsomagnál az átirányítások nem engedélyezettek.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":

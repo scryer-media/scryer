@@ -225,7 +225,7 @@ async fn login_challenge_session_carries_to_clients_of_the_same_settings() {
 
 /// This is intentionally opt-in: the component artifact is built in the plugin
 /// worktree, while this suite owns only the normal Scryer host path. When both
-/// are available it proves the artifact registers as a WASIp2 indexer component
+/// are available it proves the artifact registers as an indexer component
 /// and reaches the assigned Trawl proxy through the ordinary indexer
 /// provider/client route, for search and for the indexer-owned grab.
 ///

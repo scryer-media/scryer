@@ -127,7 +127,9 @@ fn an_arbitrary_component_fails_list_world_validation() {
     let error = validate_list_component(&wasm)
         .expect_err("an arbitrary component must not pass list-world validation");
     assert!(
-        error.contains("scryer:lists/list-provider@1.0.0"),
+        error
+            .to_string()
+            .contains("scryer:lists/list-provider@1.0.0"),
         "{error}"
     );
 }

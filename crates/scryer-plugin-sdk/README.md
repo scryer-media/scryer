@@ -34,9 +34,11 @@ messages, and generated JSON Schema. It does not run a plugin by itself.
 
 ## Plugin runtime
 
-Scryer loads plugins exclusively as WASI Preview 2 components built for
-`wasm32-wasip2`, one WIT world per plugin family, with host services reaching
-the guest through the shared `scryer:host/services@1.0.0` import. Older
+Scryer loads plugins exclusively as WebAssembly components, one WIT world per
+plugin family, with host services reaching the guest through the shared
+`scryer:host/services@1.0.0` import. Build them for `wasm32-wasip2`. Scryer also
+runs components built for `wasm32-wasip3`, except archive extractors that use
+files, but the plugin catalog does not select those builds. Older
 guest transports have been removed from the host: a legacy artifact is refused
 at load time with an upgrade diagnostic, and this crate carries no guest-side
 transport at all.

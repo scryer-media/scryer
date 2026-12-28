@@ -3210,6 +3210,10 @@ const ro: LocaleDictionary = {
     "Artefactul pluginului trebuie să includă cel puțin un digest.",
   "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
     "Fișierul pluginului nu este o componentă WebAssembly.",
+  "error.reason.PLUGIN_ARCHIVE_WASI_FILES_UNSUPPORTED":
+    "Pluginul pentru arhive a fost compilat pentru o versiune WASI ale cărei fișiere nu pot fi folosite de pluginurile pentru arhive în această versiune de Scryer.",
+  "error.reason.PLUGIN_WASI_VERSION_UNSUPPORTED":
+    "Pluginul a fost compilat pentru o versiune WASI pe care această versiune de Scryer nu o acceptă.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "Redirecționările nu sunt permise pentru acest artefact de plugin.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":

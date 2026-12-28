@@ -2649,6 +2649,10 @@ const ja: LocaleDictionary = {
     "プラグインのアーティファクトには少なくとも 1 つのダイジェストが必要です。",
   "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
     "プラグインファイルは WebAssembly コンポーネントではありません。",
+  "error.reason.PLUGIN_ARCHIVE_WASI_FILES_UNSUPPORTED":
+    "このアーカイブプラグインは、このバージョンの Scryer ではアーカイブプラグインがファイルを扱えない WASI バージョン向けにビルドされています。",
+  "error.reason.PLUGIN_WASI_VERSION_UNSUPPORTED":
+    "このプラグインは、このバージョンの Scryer が対応していない WASI バージョン向けにビルドされています。",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "このプラグインのアーティファクトではリダイレクトは許可されていません。",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":

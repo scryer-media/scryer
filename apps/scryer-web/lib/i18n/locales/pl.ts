@@ -3201,6 +3201,10 @@ const pl: LocaleDictionary = {
     "Artefakt wtyczki musi zawierać co najmniej jeden skrót.",
   "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
     "Plik wtyczki nie jest komponentem WebAssembly.",
+  "error.reason.PLUGIN_ARCHIVE_WASI_FILES_UNSUPPORTED":
+    "Wtyczkę archiwów zbudowano dla wersji WASI, której plików wtyczki archiwów nie mogą używać w tej wersji Scryer.",
+  "error.reason.PLUGIN_WASI_VERSION_UNSUPPORTED":
+    "Wtyczkę zbudowano dla wersji WASI, której ta wersja Scryer nie obsługuje.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "Przekierowania są niedozwolone dla tego artefaktu wtyczki.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":

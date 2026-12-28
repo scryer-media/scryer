@@ -1,7 +1,5 @@
 #[cfg(test)]
-use super::catalog::{
-    CATALOG_V3_RUNTIME_WASIP1, CATALOG_V3_RUNTIME_WASIP2, ChildCatalog, ChildCatalogRelease,
-};
+use super::catalog::{CATALOG_V3_RUNTIME_WASIP1, ChildCatalog, ChildCatalogRelease};
 use super::catalog::{
     CatalogV3, CatalogV3CommunitySource, CatalogV3DistributionArtifact, CatalogV3PluginArtifact,
     CatalogV3PluginEntry, CatalogV3PluginRelease, CatalogV3Redirect, CatalogV3RulePackEntry,

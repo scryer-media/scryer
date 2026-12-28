@@ -2649,6 +2649,10 @@ const pt_BR: LocaleDictionary = {
     "O artefato do plugin deve incluir pelo menos um digest.",
   "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
     "O arquivo do plugin não é um componente WebAssembly.",
+  "error.reason.PLUGIN_ARCHIVE_WASI_FILES_UNSUPPORTED":
+    "O plugin de arquivos compactados foi compilado para uma versão do WASI cujos arquivos esses plugins não podem usar nesta versão do Scryer.",
+  "error.reason.PLUGIN_WASI_VERSION_UNSUPPORTED":
+    "O plugin foi compilado para uma versão do WASI que esta versão do Scryer não suporta.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "Redirecionamentos não são permitidos para este artefato de plugin.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":

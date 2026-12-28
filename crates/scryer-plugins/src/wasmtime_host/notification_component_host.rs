@@ -1,4 +1,4 @@
-//! WASI Preview 2 host for notification components.
+//! Host for notification components.
 //!
 //! The download-client host is this file's template, and at the level of the
 //! world they are the same shape: both import the shared
@@ -50,13 +50,16 @@ use wasmtime::{Engine, Store};
 use wasmtime_wasi::{WasiCtx, WasiCtxView, WasiView};
 
 use crate::runtime_backing::PluginInstanceSpec;
+use crate::wasmtime_host::error::ComponentLoadError;
 use crate::wasmtime_host::family_component_host::{
     DESCRIBE_TIMEOUT, HostCallError, HostCallFailure, stderr_suffix, tail_of,
 };
 use crate::wasmtime_host::held_payload::HeldPayloads;
 use crate::wasmtime_host::held_payload_host::{self, HeldAccess, HoldsPayloads, PayloadEgress};
 use crate::wasmtime_host::host_services::HostServices;
+use crate::wasmtime_host::module_cache::CompiledModule;
 use crate::wasmtime_host::sandbox::{self, HostLimits, PreparedComponentSandbox};
+use crate::wasmtime_host::wasi::{self, WasiGenerations};
 use crate::wasmtime_host::{engine, error, family_component_host, module_cache};
 
 mod contract_v1_0 {
@@ -98,7 +101,7 @@ pub(crate) struct NotificationComponentInvocation<'a> {
 
 /// Compile-and-link validation for a notification component artifact, mirroring
 /// `validate_download_client_component`.
-pub(crate) fn validate_notification_component(wasm: &[u8]) -> Result<(), String> {
+pub(crate) fn validate_notification_component(wasm: &[u8]) -> Result<(), ComponentLoadError> {
     NotificationComponentRuntime::new(engine::shared_async_engine(), wasm).map(|_| ())
 }
 
@@ -189,7 +192,7 @@ fn exports_async_process(engine: &Engine, component: &Component) -> bool {
 
 /// A compiled notification component plus its pre-instantiated world binding.
 pub(crate) struct NotificationComponentRuntime {
-    component: Arc<Component>,
+    module: Arc<CompiledModule>,
     instance_pre: NotificationInstancePre,
 }
 
@@ -197,13 +200,12 @@ impl NotificationComponentRuntime {
     /// The runtime for `wasm`, linked once per cached module and shared by
     /// every invocation of the same bytes. Each invocation still builds its own
     /// `Store`, so nothing a guest does outlives it.
-    pub(crate) fn new(engine: &Engine, wasm: &[u8]) -> Result<Arc<Self>, String> {
-        let (component, runtime) = module_cache::binding_for(
-            module_cache::ModuleFlavor::Notification,
-            wasm,
-            |component| Self::link(engine, Arc::clone(component)),
-        )?;
-        if !Engine::same(component.engine(), engine) {
+    pub(crate) fn new(engine: &Engine, wasm: &[u8]) -> Result<Arc<Self>, ComponentLoadError> {
+        let (module, runtime) =
+            module_cache::binding_for(module_cache::ModuleFlavor::Notification, wasm, |module| {
+                Self::link(engine, Arc::clone(module))
+            })?;
+        if !Engine::same(module.component.engine(), engine) {
             return Err(
                 "notification component cache returned an artifact for a different engine".into(),
             );
@@ -211,15 +213,14 @@ impl NotificationComponentRuntime {
         Ok(runtime)
     }
 
-    fn link(engine: &Engine, component: Arc<Component>) -> Result<Self, String> {
-        if !Engine::same(component.engine(), engine) {
+    fn link(engine: &Engine, module: Arc<CompiledModule>) -> Result<Self, ComponentLoadError> {
+        if !Engine::same(module.component.engine(), engine) {
             return Err(
                 "notification component cache returned an artifact for a different engine".into(),
             );
         }
         let mut linker = Linker::new(engine);
-        wasmtime_wasi::p2::add_to_linker_async(&mut linker)
-            .map_err(|error| format!("failed to register WASI Preview 2: {error}"))?;
+        wasi::add_to_linker(module.wasi, &mut linker)?;
         contract_v1_0::Notification::add_to_linker::<
             NotificationComponentCtx,
             HasSelf<NotificationComponentCtx>,
@@ -227,10 +228,10 @@ impl NotificationComponentRuntime {
         .map_err(|error| format!("failed to register notification component host: {error:#}"))?;
         held_payload_host::add_to_linker(&mut linker)
             .map_err(|error| format!("failed to register notification payload host: {error:#}"))?;
-        let raw_instance_pre = linker.instantiate_pre(&component).map_err(|error| {
+        let raw_instance_pre = linker.instantiate_pre(&module.component).map_err(|error| {
             format!("failed to preinstantiate notification component: {error:#}")
         })?;
-        let (version, bound) = if exports_async_process(engine, &component) {
+        let (version, bound) = if exports_async_process(engine, &module.component) {
             (
                 "1.1.0",
                 contract_v1_1::NotificationPre::new(raw_instance_pre)
@@ -249,9 +250,14 @@ impl NotificationComponentRuntime {
             )
         })?;
         Ok(Self {
-            component,
+            module,
             instance_pre,
         })
+    }
+
+    /// The WASI generations the component imports.
+    fn wasi_generations(&self) -> WasiGenerations {
+        self.module.wasi
     }
 
     async fn instantiate(
@@ -263,7 +269,7 @@ impl NotificationComponentRuntime {
         timeout: Duration,
     ) -> Result<(Store<NotificationComponentCtx>, NotificationPlugin), wasmtime::Error> {
         let mut store = Store::new(
-            self.component.engine(),
+            self.module.component.engine(),
             NotificationComponentCtx {
                 table: ResourceTable::new(),
                 wasi,
@@ -274,15 +280,18 @@ impl NotificationComponentRuntime {
         );
         store.limiter(|ctx: &mut NotificationComponentCtx| &mut ctx.limits);
         store.set_epoch_deadline(engine::deadline_ticks(timeout));
+        let generations = self.wasi_generations();
         let plugin = match &self.instance_pre {
-            NotificationInstancePre::V1_0(instance_pre) => instance_pre
-                .instantiate_async(&mut store)
-                .await
-                .map(NotificationPlugin::V1_0)?,
-            NotificationInstancePre::V1_1(instance_pre) => instance_pre
-                .instantiate_async(&mut store)
-                .await
-                .map(NotificationPlugin::V1_1)?,
+            NotificationInstancePre::V1_0(instance_pre) => {
+                wasi::run_guest(generations, instance_pre.instantiate_async(&mut store))
+                    .await
+                    .map(NotificationPlugin::V1_0)?
+            }
+            NotificationInstancePre::V1_1(instance_pre) => {
+                wasi::run_guest(generations, instance_pre.instantiate_async(&mut store))
+                    .await
+                    .map(NotificationPlugin::V1_1)?
+            }
         };
         Ok((store, plugin))
     }
@@ -296,7 +305,9 @@ impl NotificationComponentRuntime {
 /// on its own thread — safe from inside a Tokio worker (no nested `block_on`)
 /// and from a plain thread alike. Describe happens on install and reload, never
 /// per invocation.
-pub(crate) fn notification_component_describe(wasm: &[u8]) -> Result<PluginDescriptor, String> {
+pub(crate) fn notification_component_describe(
+    wasm: &[u8],
+) -> Result<PluginDescriptor, ComponentLoadError> {
     std::thread::scope(|scope| {
         scope
             .spawn(|| {
@@ -313,9 +324,9 @@ pub(crate) fn notification_component_describe(wasm: &[u8]) -> Result<PluginDescr
     })
 }
 
-async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, String> {
+async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, ComponentLoadError> {
     let runtime = NotificationComponentRuntime::new(engine::shared_async_engine(), wasm)?;
-    let (wasi, stderr) = sandbox::build_component_describe_sandbox();
+    let (wasi, stderr) = sandbox::build_component_describe_sandbox(runtime.wasi_generations());
     // Describe is a pure function of the artifact: no services, and in
     // particular no sockets and no process execution, so a guest that reaches
     // for the host during describe is told `Unsupported` in-band rather than
@@ -332,10 +343,13 @@ async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, String> {
         .map_err(|error| {
             format!("failed to instantiate notification component for describe: {error:#}")
         })?;
-    let described = match &plugin {
-        NotificationPlugin::V1_0(plugin) => plugin.call_describe(&mut store).await,
-        NotificationPlugin::V1_1(plugin) => plugin.call_describe(&mut store).await,
-    };
+    let described = wasi::run_guest(runtime.wasi_generations(), async {
+        match &plugin {
+            NotificationPlugin::V1_0(plugin) => plugin.call_describe(&mut store).await,
+            NotificationPlugin::V1_1(plugin) => plugin.call_describe(&mut store).await,
+        }
+    })
+    .await;
     let descriptor_json = described.map_err(|error| {
         let denied = store.data().limits.memory_denied;
         let failure = error::classify_error(&error, denied);
@@ -350,6 +364,7 @@ async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, String> {
     // Plugin-produced JSON: decoded with the tolerance plugins were built against.
     scryer_codec::json::legacy::from_slice::<PluginDescriptor>(&descriptor_json).map_err(|error| {
         format!("notification component describe returned invalid PluginDescriptor JSON: {error}")
+            .into()
     })
 }
 
@@ -358,19 +373,20 @@ async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, String> {
 async fn prepare_notification_component(
     wasm: Arc<Vec<u8>>,
     timeout: Duration,
-) -> Result<Arc<NotificationComponentRuntime>, String> {
+) -> Result<Arc<NotificationComponentRuntime>, ComponentLoadError> {
     let prepare = tokio::task::spawn_blocking(move || {
         NotificationComponentRuntime::new(engine::shared_async_engine(), &wasm)
     });
     match tokio::time::timeout(timeout, prepare).await {
         Ok(Ok(result)) => result,
-        Ok(Err(error)) => Err(format!(
-            "notification component preparation task failed: {error}"
-        )),
+        Ok(Err(error)) => {
+            Err(format!("notification component preparation task failed: {error}").into())
+        }
         Err(_) => Err(format!(
             "timed out waiting for notification component rehydration after {} ms",
             timeout.as_millis()
-        )),
+        )
+        .into()),
     }
 }
 
@@ -418,8 +434,8 @@ async fn instrumented_notification_component(
     let runtime = prepare_notification_component(Arc::clone(&spec.wasm), spec.timeout)
         .await
         .map_err(|error| {
-            AppError::Repository(format!(
-                "notification plugin {}@{} failed to prepare: {error}",
+            error.into_app_error(&format!(
+                "notification plugin {}@{}",
                 invocation.plugin_id, invocation.plugin_version
             ))
         })?;
@@ -429,7 +445,7 @@ async fn instrumented_notification_component(
         stdout: _stdout,
         stderr,
         _scratch,
-    } = sandbox::prepare_component_sandbox(&spec.preopens).await?;
+    } = sandbox::prepare_component_sandbox(runtime.wasi_generations(), &spec.preopens).await?;
 
     let (mut store, plugin) = match runtime
         .instantiate(
@@ -455,19 +471,22 @@ async fn instrumented_notification_component(
         }
     };
 
-    let call_result = match plugin {
-        NotificationPlugin::V1_0(plugin) => plugin
-            .call_process(&mut store, &request_bytes)
-            .await
-            .map(|result| result.map_err(invocation_error_label)),
-        NotificationPlugin::V1_1(plugin) => store
-            .run_concurrent(async move |accessor| {
-                plugin.call_process(accessor, request_bytes).await
-            })
-            .await
-            .flatten()
-            .map(|result| result.map_err(invocation_error_label_v1_1)),
-    };
+    let call_result = wasi::run_guest(runtime.wasi_generations(), async {
+        match plugin {
+            NotificationPlugin::V1_0(plugin) => plugin
+                .call_process(&mut store, &request_bytes)
+                .await
+                .map(|result| result.map_err(invocation_error_label)),
+            NotificationPlugin::V1_1(plugin) => store
+                .run_concurrent(async move |accessor| {
+                    plugin.call_process(accessor, request_bytes).await
+                })
+                .await
+                .flatten()
+                .map(|result| result.map_err(invocation_error_label_v1_1)),
+        }
+    })
+    .await;
     let denied = store.data().limits.memory_denied;
     let stderr_tail = tail_of(&stderr);
 
@@ -1062,7 +1081,7 @@ pub(crate) mod tests {
         let error = validate_notification_component(&core_module)
             .expect_err("a core module must not validate as a notification component");
         assert!(
-            error.contains("component") || error.contains("compile"),
+            error.to_string().contains("component") || error.to_string().contains("compile"),
             "{error}"
         );
     }
@@ -1073,7 +1092,10 @@ pub(crate) mod tests {
 
         let error = validate_notification_component(&wasm)
             .expect_err("an arbitrary component must not pass notification-world validation");
-        assert!(error.contains("exports do not match"), "{error}");
+        assert!(
+            error.to_string().contains("exports do not match"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -1089,7 +1111,7 @@ pub(crate) mod tests {
     fn a_notification_component_does_not_validate_as_an_archive_component() {
         let error = crate::wasmtime_host::validate_archive_component(&fixture_component())
             .expect_err("a notification component must not satisfy the archive world");
-        assert!(!error.is_empty(), "{error}");
+        assert_matches!(error, ComponentLoadError::Host(_));
     }
 
     /// The subtitle, download-client and notification worlds import the same

@@ -180,7 +180,7 @@ mod catalog_artifact_selection_tests {
     use crate::services::RuntimePerformanceClass;
     use std::collections::HashSet;
 
-    /// A host capability set: the WASI target this build declares plus the
+    /// A host capability set: the WASI targets this build advertises plus the
     /// wasm features named. Production builds this the same way, via
     /// `scryer_plugins::detect_plugin_runtime_capabilities`.
     fn host_capabilities(features: &[&str]) -> HashSet<String> {
@@ -188,13 +188,17 @@ mod catalog_artifact_selection_tests {
             .iter()
             .map(|feature| (*feature).to_string())
             .collect::<HashSet<_>>();
-        capabilities.insert(CATALOG_V3_RUNTIME_WASIP2.to_string());
+        capabilities.extend(
+            ADVERTISED_WASI_TARGETS
+                .iter()
+                .map(|target| target.as_str().to_string()),
+        );
         capabilities
     }
 
     fn artifact(required_features: &[&str], url: &str) -> CatalogV3PluginArtifact {
         CatalogV3PluginArtifact {
-            runtime: CATALOG_V3_RUNTIME_WASIP2.to_string(),
+            runtime: WasiTarget::Wasip2.as_str().to_string(),
             required_features: required_features
                 .iter()
                 .map(|feature| (*feature).to_string())
@@ -644,7 +648,7 @@ mod catalog_artifact_selection_tests {
         )]);
         legacy.version = "2.0.3".to_string();
         let mut component = release(vec![artifact_for(
-            CATALOG_V3_RUNTIME_WASIP2,
+            WasiTarget::Wasip2.as_str(),
             "https://example.invalid/plugin-p2.zst",
         )]);
         component.version = "2.0.4".to_string();
@@ -670,7 +674,7 @@ mod catalog_artifact_selection_tests {
         )]);
         legacy.version = "2.0.3".to_string();
         let mut component = release(vec![artifact_for(
-            CATALOG_V3_RUNTIME_WASIP2,
+            WasiTarget::Wasip2.as_str(),
             "https://example.invalid/plugin-p2.zst",
         )]);
         component.version = "2.0.4".to_string();
@@ -684,18 +688,18 @@ mod catalog_artifact_selection_tests {
         .expect("a component host must take the component release");
 
         assert_eq!(selected_release.version, "2.0.4");
-        assert_eq!(selected_artifact.runtime, CATALOG_V3_RUNTIME_WASIP2);
+        assert_eq!(selected_artifact.runtime, WasiTarget::Wasip2.as_str());
     }
 
     #[test]
     fn a_future_target_only_release_is_skipped_not_fatal() {
         let mut current = release(vec![artifact_for(
-            CATALOG_V3_RUNTIME_WASIP2,
+            WasiTarget::Wasip2.as_str(),
             "https://example.invalid/plugin-p2.zst",
         )]);
         current.version = "3.0.0".to_string();
         let mut future = release(vec![artifact_for(
-            "wasm32-wasip3",
+            WasiTarget::Wasip3.as_str(),
             "https://example.invalid/plugin-p3.zst",
         )]);
         future.version = "4.0.0".to_string();
@@ -709,17 +713,20 @@ mod catalog_artifact_selection_tests {
         .expect("a wasip3-only release must not strand a wasip2 host");
 
         assert_eq!(selected_release.version, "3.0.0");
-        assert_eq!(selected_artifact.runtime, CATALOG_V3_RUNTIME_WASIP2);
+        assert_eq!(selected_artifact.runtime, WasiTarget::Wasip2.as_str());
     }
 
     #[test]
     fn a_release_shipping_both_targets_serves_each_host_its_own_artifact() {
         let both = release(vec![
             artifact_for(
-                CATALOG_V3_RUNTIME_WASIP2,
+                WasiTarget::Wasip2.as_str(),
                 "https://example.invalid/plugin-p2.zst",
             ),
-            artifact_for("wasm32-wasip3", "https://example.invalid/plugin-p3.zst"),
+            artifact_for(
+                WasiTarget::Wasip3.as_str(),
+                "https://example.invalid/plugin-p3.zst",
+            ),
         ]);
         let plugin = plugin(vec![both]);
 
@@ -729,11 +736,11 @@ mod catalog_artifact_selection_tests {
             RuntimePerformanceClass::Slow,
         )
         .expect("wasip2 host");
-        assert_eq!(on_wasip2.runtime, CATALOG_V3_RUNTIME_WASIP2);
+        assert_eq!(on_wasip2.runtime, WasiTarget::Wasip2.as_str());
 
         let wasip3_host = HashSet::from([
-            CATALOG_V3_RUNTIME_WASIP2.to_string(),
-            "wasm32-wasip3".to_string(),
+            WasiTarget::Wasip2.as_str().to_string(),
+            WasiTarget::Wasip3.as_str().to_string(),
         ]);
         let (_, on_wasip3) = select_catalog_release_and_artifact(
             &plugin,
@@ -742,7 +749,8 @@ mod catalog_artifact_selection_tests {
         )
         .expect("wasip3 host");
         assert_eq!(
-            on_wasip3.runtime, "wasm32-wasip3",
+            on_wasip3.runtime,
+            WasiTarget::Wasip3.as_str(),
             "a host that declares the newer target must prefer it within the same release"
         );
     }
@@ -750,7 +758,7 @@ mod catalog_artifact_selection_tests {
     #[test]
     fn an_unrunnable_newest_release_does_not_hide_the_plugin() {
         let mut only_future = release(vec![artifact_for(
-            "wasm32-wasip3",
+            WasiTarget::Wasip3.as_str(),
             "https://example.invalid/plugin-p3.zst",
         )]);
         only_future.version = "4.0.0".to_string();

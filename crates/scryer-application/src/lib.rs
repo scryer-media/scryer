@@ -417,6 +417,7 @@ pub use plugins::plugins::{PluginBlocker, RuntimePluginLoadReport};
 pub use plugins::reasons::PluginReason;
 pub use plugins::settings::PluginSettingsView;
 pub use plugins::update_refusal::PluginUpdateRefusalReason;
+pub use plugins::wasi_target::{ADVERTISED_WASI_TARGETS, RUNNABLE_WASI_TARGETS, WasiTarget};
 pub use quality::evaluations::{
     FileScoreEvaluation, FileScoreEvaluationView, ScoreEvaluationEntry, ScoreRefreshSelection,
 };

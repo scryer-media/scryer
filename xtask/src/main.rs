@@ -367,13 +367,29 @@ fn pinned_toolchain_channel(toolchain_toml: &str) -> Option<String> {
     })
 }
 
+/// The WASI targets the fixtures are built for, each with the file name its
+/// build has in a fixture folder.
+const TEST_PLUGIN_TARGETS: [(&str, &str); 2] = [
+    ("wasm32-wasip2", "plugin.wasm"),
+    ("wasm32-wasip3", "plugin-wasip3.wasm"),
+];
+
+/// The components of `test-plugins/test-components`: one per plugin family other
+/// than the indexer, and one that only writes files.
+const TEST_COMPONENTS: [&str; 6] = [
+    "archive",
+    "download_client",
+    "limited_writer",
+    "list",
+    "notification",
+    "subtitle",
+];
+
 fn build_test_plugin_fixture(ctx: &TaskContext) -> Result<()> {
-    let manifest = ctx.repo_root.join("test-plugins/test-indexer/Cargo.toml");
     let build_target = ctx.repo_root.join("target/test-plugin-build");
     let fixtures_dir = ctx.repo_root.join("target/test-plugin-fixtures");
-    let fixture_dir = fixtures_dir.join("test-indexer");
 
-    step("Building test indexer WebAssembly fixture from source");
+    step("Building test plugin WebAssembly fixtures from source");
     let toolchain_file = ctx.repo_root.join("rust-toolchain.toml");
     let toolchain = pinned_toolchain_channel(
         &fs::read_to_string(&toolchain_file)
@@ -383,53 +399,54 @@ fn build_test_plugin_fixture(ctx: &TaskContext) -> Result<()> {
     let mut locate_rustc = ctx.command_in("rustup", &ctx.repo_root);
     locate_rustc.args(["which", "rustc", "--toolchain", &toolchain]);
     let rustc = PathBuf::from(run_capture(&mut locate_rustc)?.trim());
-    let mut build = ctx.command_in("rustup", &ctx.repo_root);
-    build
-        .args([
-            "run",
-            &toolchain,
-            "cargo",
-            "build",
-            "--locked",
-            "--release",
-            "--target",
-            "wasm32-wasip2",
-            "--manifest-path",
-        ])
-        .arg(&manifest)
-        .arg("--target-dir")
-        .arg(&build_target)
-        .env("RUSTC", rustc)
-        .env_remove("RUSTFLAGS")
-        .env_remove("CARGO_ENCODED_RUSTFLAGS");
-    run_checked(&mut build)?;
 
-    let built_wasm = build_target.join("wasm32-wasip2/release/test_indexer.wasm");
-    if !built_wasm.is_file() {
-        bail!(
-            "test indexer build did not produce expected artifact: {}",
-            built_wasm.display()
-        );
-    }
-
-    // The loader identifies an indexer component by its top-level descriptor
-    // custom section, never by calling `describe`, so the fixture is embedded
-    // the same way the plugin release tooling embeds shipped artifacts.
-    let component = fs::read(&built_wasm)
-        .with_context(|| format!("failed to read {}", built_wasm.display()))?;
     let descriptor_json = serde_json::to_vec(&test_indexer_descriptor::descriptor())
         .context("failed to serialize the test indexer descriptor")?;
-    let embedded = embed_plugin_descriptor_custom_section(&component, &descriptor_json)?;
+    for (target, file_name) in TEST_PLUGIN_TARGETS {
+        for (manifest, products) in [
+            ("test-plugins/test-indexer/Cargo.toml", "--lib"),
+            ("test-plugins/test-components/Cargo.toml", "--examples"),
+        ] {
+            let mut build = ctx.command_in("rustup", &ctx.repo_root);
+            build
+                .args([
+                    "run",
+                    &toolchain,
+                    "cargo",
+                    "build",
+                    "--locked",
+                    "--release",
+                    products,
+                    "--target",
+                    target,
+                    "--manifest-path",
+                ])
+                .arg(ctx.repo_root.join(manifest))
+                .arg("--target-dir")
+                .arg(&build_target)
+                .env("RUSTC", &rustc)
+                .env_remove("RUSTFLAGS")
+                .env_remove("CARGO_ENCODED_RUSTFLAGS");
+            run_checked(&mut build)?;
+        }
 
-    fs::create_dir_all(&fixture_dir)
-        .with_context(|| format!("failed to create {}", fixture_dir.display()))?;
-    let fixture_wasm = fixture_dir.join("plugin.wasm");
-    fs::write(&fixture_wasm, embedded).with_context(|| {
-        format!(
-            "failed to write test indexer fixture to {}",
-            fixture_wasm.display()
-        )
-    })?;
+        // The loader identifies an indexer component by its top-level descriptor
+        // custom section, never by calling `describe`, so the fixture is embedded
+        // the same way the plugin release tooling embeds shipped artifacts.
+        let release = build_target.join(target).join("release");
+        let indexer = read_built_component(&release.join("test_indexer.wasm"))?;
+        write_test_plugin_fixture(
+            &fixtures_dir.join("test-indexer").join(file_name),
+            &embed_plugin_descriptor_custom_section(&indexer, &descriptor_json)?,
+        )?;
+        // The other families are asked for their descriptor.
+        for component in TEST_COMPONENTS {
+            write_test_plugin_fixture(
+                &fixtures_dir.join(component).join(file_name),
+                &read_built_component(&release.join(format!("examples/{component}.wasm")))?,
+            )?;
+        }
+    }
 
     if let Some(nextest_env) = std::env::var_os("NEXTEST_ENV") {
         let mut nextest_env = fs::OpenOptions::new()
@@ -446,10 +463,28 @@ fn build_test_plugin_fixture(ctx: &TaskContext) -> Result<()> {
     }
 
     ok(format!(
-        "Generated test plugin fixture at {}",
-        fixture_wasm.display()
+        "Generated test plugin fixtures in {}",
+        fixtures_dir.display()
     ));
     Ok(())
+}
+
+fn read_built_component(path: &Path) -> Result<Vec<u8>> {
+    fs::read(path).with_context(|| {
+        format!(
+            "test plugin build did not produce expected artifact: {}",
+            path.display()
+        )
+    })
+}
+
+fn write_test_plugin_fixture(path: &Path, component: &[u8]) -> Result<()> {
+    if let Some(folder) = path.parent() {
+        fs::create_dir_all(folder)
+            .with_context(|| format!("failed to create {}", folder.display()))?;
+    }
+    fs::write(path, component)
+        .with_context(|| format!("failed to write test plugin fixture to {}", path.display()))
 }
 
 /// Name of the custom section the plugin loader reads a component's descriptor

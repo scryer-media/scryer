@@ -10565,6 +10565,10 @@ const ru: LocaleDictionary = {
     "Артефакт плагина должен содержать хотя бы один хеш.",
   "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
     "Файл плагина не является компонентом WebAssembly.",
+  "error.reason.PLUGIN_ARCHIVE_WASI_FILES_UNSUPPORTED":
+    "Плагин архивов собран для версии WASI, файлы которой плагины архивов не могут использовать в этой версии Scryer.",
+  "error.reason.PLUGIN_WASI_VERSION_UNSUPPORTED":
+    "Плагин собран для версии WASI, которую эта версия Scryer не поддерживает.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "Перенаправления для этого артефакта плагина не разрешены.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":

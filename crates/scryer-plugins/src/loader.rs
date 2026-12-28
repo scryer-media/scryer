@@ -36,7 +36,9 @@ use crate::types::{
     SubtitleProviderMode, config_fields_to_domain, indexer_capabilities_to_domain,
     plugin_descriptor_sdk_constraint, validate_plugin_descriptor_sdk_contract,
 };
+use crate::wasmtime_host::error::{ComponentLoadError, unsupported_wasi_refusal};
 use crate::wasmtime_host::module_cache::{self, ModuleFlavor, RehydrationArtifact};
+use crate::wasmtime_host::wasi::UnsupportedWasi;
 
 const INDEXER_PLUGIN_TYPES: &[&str] = &[
     "indexer",
@@ -3732,6 +3734,8 @@ pub(crate) enum PluginLoadError {
     NotAComponent,
     /// Its descriptor and its component disagree about held payloads.
     HeldPayload(HeldPayloadRefusal),
+    /// It uses WASI in a way this host cannot serve.
+    UnsupportedWasi(UnsupportedWasi),
     /// It cannot be read, linked or described.
     Artifact(String),
 }
@@ -3743,6 +3747,7 @@ impl std::fmt::Display for PluginLoadError {
                 formatter.write_str("the plugin file is not a WebAssembly component")
             }
             Self::HeldPayload(refusal) => refusal.fmt(formatter),
+            Self::UnsupportedWasi(error) => error.fmt(formatter),
             Self::Artifact(detail) => formatter.write_str(detail),
         }
     }
@@ -3750,9 +3755,25 @@ impl std::fmt::Display for PluginLoadError {
 
 impl std::error::Error for PluginLoadError {}
 
+impl From<UnsupportedWasi> for PluginLoadError {
+    fn from(error: UnsupportedWasi) -> Self {
+        Self::UnsupportedWasi(error)
+    }
+}
+
 impl From<String> for PluginLoadError {
     fn from(detail: String) -> Self {
         Self::Artifact(detail)
+    }
+}
+
+impl From<ComponentLoadError> for PluginLoadError {
+    fn from(error: ComponentLoadError) -> Self {
+        match error {
+            ComponentLoadError::UnsupportedWasi(error) => Self::UnsupportedWasi(error),
+            ComponentLoadError::WasiLink(error) => Self::Artifact(error.to_string()),
+            ComponentLoadError::Host(detail) => Self::Artifact(detail),
+        }
     }
 }
 
@@ -3778,6 +3799,7 @@ impl From<PluginLoadError> for AppError {
             PluginLoadError::HeldPayload(refusal) => {
                 Self::validation_refused(refusal, refusal.to_string())
             }
+            PluginLoadError::UnsupportedWasi(error) => unsupported_wasi_refusal(&error),
             PluginLoadError::Artifact(detail) => Self::Validation(detail),
         }
     }
@@ -3831,22 +3853,27 @@ pub(crate) fn load_from_bytes(
     // not the attempt order, is what identifies the family.
     for describe in [
         crate::wasmtime_host::archive_component_describe
-            as fn(&[u8]) -> Result<PluginDescriptor, String>,
+            as fn(&[u8]) -> Result<PluginDescriptor, ComponentLoadError>,
         crate::wasmtime_host::subtitle_component_describe,
         crate::wasmtime_host::download_client_component_describe,
         crate::wasmtime_host::notification_component_describe,
         crate::wasmtime_host::list_component_describe,
     ] {
-        if let Ok(descriptor) = describe(&bytes) {
-            check_held_payload_contract(&descriptor, &bytes)?;
-            debug!(
-                descriptor_source = descriptor_source_label(&descriptor),
-                descriptor_load_ms = started_at.elapsed().as_millis() as u64,
-                plugin_id = descriptor.id.as_str(),
-                "loaded plugin descriptor"
-            );
-            return Ok((descriptor, bytes));
-        }
+        let descriptor = match describe(&bytes) {
+            Ok(descriptor) => descriptor,
+            // No family can run it, or it is an archive extractor that cannot
+            // work, so no other attempt can succeed.
+            Err(ComponentLoadError::UnsupportedWasi(error)) => return Err(error.into()),
+            Err(ComponentLoadError::WasiLink(_) | ComponentLoadError::Host(_)) => continue,
+        };
+        check_held_payload_contract(&descriptor, &bytes)?;
+        debug!(
+            descriptor_source = descriptor_source_label(&descriptor),
+            descriptor_load_ms = started_at.elapsed().as_millis() as u64,
+            plugin_id = descriptor.id.as_str(),
+            "loaded plugin descriptor"
+        );
+        return Ok((descriptor, bytes));
     }
     Err(PluginLoadError::Artifact(
         "indexer components must embed a top-level plugin descriptor".to_string(),
@@ -3880,7 +3907,7 @@ impl PluginDescriptorLoader for WasmPluginDescriptorLoader {
                 // or resource failure in component initialization.
                 std::thread::scope(|scope| {
                     scope
-                        .spawn(|| -> Result<(), String> {
+                        .spawn(|| -> Result<(), PluginLoadError> {
                             let executor = tokio::runtime::Builder::new_current_thread()
                                 .enable_all()
                                 .build()
@@ -3906,34 +3933,35 @@ impl PluginDescriptorLoader for WasmPluginDescriptorLoader {
                                     None,
                                     None,
                                 )?;
-                                runtime.instantiate(&host).await.map(|_| ())
+                                runtime.instantiate(&host).await?;
+                                Ok(())
                             })
                         })
                         .join()
                         .map_err(|_| "component initialization thread panicked".to_string())?
                 })
-                .map_err(AppError::Validation)?;
+                .map_err(AppError::from)?;
                 descriptor.clone()
             }
             ProviderDescriptor::ArchiveExtractor(_) => {
                 crate::wasmtime_host::archive_component_describe(wasm_bytes)
-                    .map_err(AppError::Validation)?
+                    .map_err(PluginLoadError::from)?
             }
             ProviderDescriptor::Subtitle(_) => {
                 crate::wasmtime_host::subtitle_component_describe(wasm_bytes)
-                    .map_err(AppError::Validation)?
+                    .map_err(PluginLoadError::from)?
             }
             ProviderDescriptor::DownloadClient(_) => {
                 crate::wasmtime_host::download_client_component_describe(wasm_bytes)
-                    .map_err(AppError::Validation)?
+                    .map_err(PluginLoadError::from)?
             }
             ProviderDescriptor::Notification(_) => {
                 crate::wasmtime_host::notification_component_describe(wasm_bytes)
-                    .map_err(AppError::Validation)?
+                    .map_err(PluginLoadError::from)?
             }
             ProviderDescriptor::ListProvider(_) => {
                 crate::wasmtime_host::list_component_describe(wasm_bytes)
-                    .map_err(AppError::Validation)?
+                    .map_err(PluginLoadError::from)?
             }
         };
         if serde_json::to_value(&initialized_descriptor).ok()
@@ -4954,6 +4982,25 @@ mod tests {
                 AppError::from(error).validation_reason(),
                 Some(crate::error_reasons::PluginHostReason::ArtifactNotComponent.code())
             );
+        }
+    }
+
+    /// A component that needs a WASI version this host does not serve is
+    /// refused for that, whether or not it carries a descriptor.
+    #[test]
+    fn a_component_of_another_wasi_version_is_refused() {
+        for interface in ["wasi:cli/environment@0.4.0", "wasi:cli/environment"] {
+            let bare = wat::parse_str(format!(r#"(component (import "{interface}" (instance)))"#))
+                .unwrap();
+            let described = with_embedded_descriptor(bare.clone(), &descriptor("indexer"));
+            for bytes in [bare, described] {
+                let error = load_from_bytes(&bytes).expect_err("no host serves this version");
+                assert_matches!(error, PluginLoadError::UnsupportedWasi(_));
+                assert_eq!(
+                    AppError::from(error).validation_reason(),
+                    Some(crate::error_reasons::PluginHostReason::WasiVersionUnsupported.code())
+                );
+            }
         }
     }
 

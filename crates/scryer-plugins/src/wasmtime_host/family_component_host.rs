@@ -28,8 +28,6 @@
 
 use std::time::Duration;
 
-use wasmtime_wasi::p2::pipe::MemoryOutputPipe;
-
 use crate::http_body::HttpBody;
 use crate::plugin_http_host::{HostHttpError, HostHttpErrorKind, PluginHttpRequest};
 use crate::wasmtime_host::held_payload::{
@@ -37,6 +35,7 @@ use crate::wasmtime_host::held_payload::{
 };
 use crate::wasmtime_host::host_call_wire::{GuestHttpRequest, GuestHttpResponse};
 use crate::wasmtime_host::host_services::{HostServices, HostServicesError};
+use crate::wasmtime_host::wasi::CapturedOutput;
 
 /// Describe runs reuse the 10s describe budget of every other backing.
 pub(crate) const DESCRIBE_TIMEOUT: Duration = Duration::from_secs(10);
@@ -156,7 +155,7 @@ pub(crate) enum HostCallError {
 }
 
 /// Size-capped, lossy tail of a captured output pipe.
-pub(crate) fn tail_of(pipe: &MemoryOutputPipe) -> String {
+pub(crate) fn tail_of(pipe: &CapturedOutput) -> String {
     let bytes = pipe.contents();
     let start = bytes.len().saturating_sub(STDERR_TAIL_BYTES);
     // The cut can split a character; lossy is the intent for a diagnostic.

@@ -64,7 +64,7 @@ pub struct WasmIndexerClient {
     component: Arc<ComponentIndexer>,
 }
 
-/// A retained WASI Preview 2 instance for one configured indexer. Calls are
+/// A retained component instance for one configured indexer. Calls are
 /// serialized at this boundary, while the component may drive as much
 /// upstream HTTP fanout as its own policy allows.
 struct ComponentIndexer {
@@ -287,7 +287,7 @@ fn validate_network_endpoints(bytes: &[u8]) -> AppResult<Vec<String>> {
 }
 
 impl WasmIndexerClient {
-    /// Build an async WASI Preview 2 component indexer. The component is
+    /// Build an async component indexer. The component is
     /// compiled once for this configured client and instantiated lazily on its
     /// first operation; its state then remains alive until a trap, timeout,
     /// cancellation, provider reload, or configuration change replaces this
@@ -457,8 +457,9 @@ impl WasmIndexerClient {
         }
         let backend = match artifact {
             IndexerArtifact::Component(wasm_bytes) => IndexerBackend::Component(Arc::new(
-                ComponentRuntime::new(engine::shared_async_engine(), &wasm_bytes)
-                    .map_err(AppError::Repository)?,
+                ComponentRuntime::new(engine::shared_async_engine(), &wasm_bytes).map_err(
+                    |error| error.into_app_error(&format!("indexer plugin {}", descriptor.id)),
+                )?,
             )),
             IndexerArtifact::Native(provider) => IndexerBackend::Native(NativeIndexer {
                 provider,
@@ -6489,11 +6490,20 @@ mod tests {
     /// The tracked test indexer component (`test-plugins/test-indexer`), which
     /// the nextest setup script builds, and its descriptor.
     fn test_component() -> (Vec<u8>, PluginDescriptor) {
+        test_component_build(scryer_application::WasiTarget::Wasip2)
+    }
+
+    /// The test indexer component built for `target`.
+    fn test_component_build(target: scryer_application::WasiTarget) -> (Vec<u8>, PluginDescriptor) {
+        let file = match target {
+            scryer_application::WasiTarget::Wasip2 => "plugin.wasm",
+            scryer_application::WasiTarget::Wasip3 => "plugin-wasip3.wasm",
+        };
         let fixtures = std::env::var_os("SCRYER_TEST_PLUGIN_FIXTURES_DIR")
             .map(std::path::PathBuf::from)
             .expect("cargo nextest must build the test plugin fixture before this test");
-        let wasm = std::fs::read(fixtures.join("test-indexer").join("plugin.wasm"))
-            .expect("test indexer fixture");
+        let wasm =
+            std::fs::read(fixtures.join("test-indexer").join(file)).expect("test indexer fixture");
         let descriptor =
             scryer_application::PluginDescriptorLoader::load_descriptor_from_wasm_bytes(
                 &crate::WasmPluginDescriptorLoader,
@@ -6501,6 +6511,32 @@ mod tests {
             )
             .expect("test indexer descriptor");
         (wasm, descriptor)
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn every_build_of_the_test_indexer_answers_the_same() {
+        let mut answers = Vec::new();
+        for target in scryer_application::RUNNABLE_WASI_TARGETS {
+            let (wasm, descriptor) = test_component_build(*target);
+            let described = serde_json::to_value(&descriptor).expect("descriptor");
+            let client = component_client(wasm, descriptor, "http://127.0.0.1:9");
+            let response = client
+                .call_search_request(
+                    &fixture_search_request(),
+                    IndexerErrorOperation::AutomaticSearch,
+                    CancellationToken::new(),
+                )
+                .await
+                .expect("the test indexer answers without HTTP")
+                .response;
+            assert_eq!(response.results.len(), 1);
+            answers.push((
+                described,
+                serde_json::to_value(response).expect("search response"),
+            ));
+        }
+        assert_eq!(answers.len(), 2);
+        assert_eq!(answers[0], answers[1]);
     }
 
     fn component_client(
