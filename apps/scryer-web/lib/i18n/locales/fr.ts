@@ -1286,6 +1286,10 @@ const fr: LocaleDictionary = {
     "Un dossier des paramètres du client de téléchargement ne peut pas être utilisé. Vérifiez qu'il s'agit du chemin complet d'un dossier existant auquel Scryer peut accéder.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
     "Un dossier en lecture seule des paramètres du client de téléchargement se trouve dans un dossier que le client peut modifier. Choisissez des dossiers qui ne se chevauchent pas.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_WRITABLE_FOLDER_INSIDE_WRITABLE":
+    "Un dossier modifiable des paramètres du client de téléchargement se trouve dans un autre dossier que le client peut modifier. Choisissez des dossiers qui ne se chevauchent pas.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_BEHIND_LINK":
+    "Un dossier des paramètres du client de téléchargement est un lien ou est atteint par un lien. Saisissez le chemin réel vers lequel mène le lien.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "L'indexeur est injoignable.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

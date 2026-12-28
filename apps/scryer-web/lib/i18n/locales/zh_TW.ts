@@ -11394,6 +11394,10 @@ const zh_TW: LocaleDictionary = {
     "無法使用下載用戶端設定中的資料夾。請確認它是 Scryer 可以存取的現有資料夾的完整路徑。",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
     "下載用戶端設定中的一個唯讀資料夾位於用戶端可以修改的資料夾內。請選擇互不重疊的資料夾。",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_WRITABLE_FOLDER_INSIDE_WRITABLE":
+    "下載用戶端設定中的一個可寫入資料夾位於用戶端可以修改的另一個資料夾內。請選擇互不重疊的資料夾。",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_BEHIND_LINK":
+    "下載用戶端設定中的一個資料夾是連結，或需要經過連結才能到達。請輸入連結指向的真實路徑。",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "無法連線到索引器。",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

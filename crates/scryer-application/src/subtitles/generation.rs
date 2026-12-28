@@ -329,7 +329,13 @@ impl AppUseCase {
                     JobTriggerSource::Manual,
                     event_actor.clone(),
                 )
-                .operation_type(format!("{kind}:{}", media_file.id))
+                .operation_type(
+                    super::run_scope::SubtitleRunScope::Generation {
+                        library_id: title.library_id.clone(),
+                        media_file_id: media_file.id.clone(),
+                    }
+                    .to_stored(),
+                )
                 .owner(Some(actor.id.clone()))
                 .progress_json(Some(
                     serde_json::json!({

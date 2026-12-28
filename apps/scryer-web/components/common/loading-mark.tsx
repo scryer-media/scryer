@@ -31,8 +31,7 @@ export type LoadingMarkSize = keyof typeof LOADING_MARKS;
 
 function pickLoadingMark(size: LoadingMarkSize) {
   const { animated } = LOADING_MARKS[size];
-  const [value] = crypto.getRandomValues(new Uint8Array(1));
-  return animated[value % animated.length];
+  return animated[Math.floor(Math.random() * animated.length)];
 }
 
 // Choose the restart overlay's mark while the server can still serve it.

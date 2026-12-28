@@ -1805,6 +1805,10 @@ const tr: LocaleDictionary = {
     "İndirme istemcisi ayarlarındaki bir klasör kullanılamıyor. Scryer'ın erişebildiği, var olan bir klasörün tam yolu olduğunu kontrol edin.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
     "İndirme istemcisi ayarlarındaki salt okunur bir klasör, istemcinin değiştirebildiği bir klasörün içinde. Çakışmayan klasörler seçin.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_WRITABLE_FOLDER_INSIDE_WRITABLE":
+    "İndirme istemcisi ayarlarındaki yazılabilir bir klasör, istemcinin değiştirebildiği başka bir klasörün içinde. Çakışmayan klasörler seçin.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_BEHIND_LINK":
+    "İndirme istemcisi ayarlarındaki bir klasör ya bir bağlantı ya da ona bir bağlantı üzerinden erişiliyor. Bağlantının götürdüğü gerçek yolu girin.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "İndeksleyiciye ulaşılamadı.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

@@ -4841,6 +4841,82 @@ async fn a_generated_subtitle_is_cleaned_saved_beside_the_video_and_recorded() {
     assert_neighbours_kept(&neighbours);
 }
 
+/// Replace the grants stored for `actor` with those of `authorization`.
+async fn store_grants(app: &AppUseCase, actor: &User, authorization: &User) {
+    let grants = authorization
+        .authorization
+        .libraries
+        .iter()
+        .map(|(library_id, permissions)| scryer_domain::LibraryGrant {
+            user_id: actor.id.clone(),
+            library_id: library_id.clone(),
+            permissions: *permissions,
+        })
+        .collect();
+    set_test_library_grants(app, &actor.id, grants)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn a_generation_run_is_shown_to_its_starter_while_they_manage_subtitles_there() {
+    let (mut fixture, _video, sup) = seed_image_subtitle().await;
+    fixture.app = fixture.app.with_test_overrides(|services| {
+        services.with_job_runs(Arc::new(RecordingJobRunRepo::default()))
+    });
+    let app = &fixture.app;
+    let starter = subtitle_manager_for(&fixture.movie_library_id);
+    store_grants(app, &starter, &starter).await;
+
+    // Held before its work, so the run stays active while it is listed.
+    let permit = app.subtitle_generation_permit().await.unwrap();
+    let mut events = app.runtime.jobs.job_run_tracker.subscribe();
+    let accepted = app
+        .start_subtitle_generation(
+            &starter,
+            &fixture.movie_media_file_id,
+            &sup_source(&sup),
+            Some("fra".to_string()),
+        )
+        .await
+        .expect("accepted");
+    let active = app.active_job_runs(&starter).await.unwrap();
+    assert_eq!(
+        active.iter().map(|run| &run.id).collect::<Vec<_>>(),
+        vec![&accepted.id]
+    );
+    drop(permit);
+    wait_subtitle_batch(&mut events, &accepted.id).await;
+
+    let listed = async |actor: &User| {
+        app.list_job_runs(actor, crate::JobKey::SubtitleSearch, 10)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|run| run.id)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(listed(&starter).await, vec![accepted.id.clone()]);
+
+    // Another manager of the same library did not start it.
+    let other = subtitle_manager_for(&fixture.movie_library_id);
+    store_grants(app, &other, &other).await;
+    assert_eq!(listed(&other).await, Vec::<String>::new());
+
+    // The starter only views the library now.
+    store_grants(app, &starter, &viewer_for(&fixture.movie_library_id)).await;
+    assert_eq!(listed(&starter).await, Vec::<String>::new());
+
+    // The starter manages subtitles in another library only.
+    store_grants(
+        app,
+        &starter,
+        &subtitle_manager_for(&fixture.series_library_id),
+    )
+    .await;
+    assert_eq!(listed(&starter).await, Vec::<String>::new());
+}
+
 #[tokio::test]
 async fn a_cleanup_that_fails_or_answers_nothing_keeps_the_recognised_text() {
     for cleanup in [CLEANUP_FAILS.to_vec(), Vec::new()] {

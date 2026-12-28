@@ -33,7 +33,7 @@ use crate::reading::EntryKind;
 
 /// Why an open without following a link was refused.
 #[cfg(any(unix, windows))]
-enum Refused {
+pub(super) enum Refused {
     Link,
     NotAFolder,
 }
@@ -104,7 +104,7 @@ struct HeldDescriptor {
 
 /// `name` as a terminated string, refusing an inner NUL.
 #[cfg(unix)]
-fn c_name(name: &std::ffi::OsStr) -> io::Result<std::ffi::CString> {
+pub(super) fn c_name(name: &std::ffi::OsStr) -> io::Result<std::ffi::CString> {
     use std::os::unix::ffi::OsStrExt;
     std::ffi::CString::new(name.as_bytes()).map_err(|_| io::ErrorKind::InvalidInput.into())
 }
@@ -169,7 +169,7 @@ fn stream_of(folder: std::fs::File) -> io::Result<std::sync::Arc<Stream>> {
 /// The folder at `path`, opened as itself and held against removal and
 /// renaming, or why it was refused.
 #[cfg(windows)]
-fn hold_folder(path: &Path) -> io::Result<Result<std::fs::File, Refused>> {
+pub(super) fn hold_folder(path: &Path) -> io::Result<Result<std::fs::File, Refused>> {
     use std::os::windows::fs::OpenOptionsExt;
     // FILE_SHARE_READ | FILE_SHARE_WRITE, without FILE_SHARE_DELETE: while
     // the handle is held the folder cannot be removed or renamed, so another

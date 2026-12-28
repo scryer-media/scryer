@@ -25,6 +25,7 @@ use super::{Access, Open, OpenMode, OwnerOnly, Replace};
 mod android_api;
 #[cfg(windows)]
 pub(crate) mod by_handle;
+pub(crate) mod pinned_folder;
 mod unfollowed_dir;
 #[cfg(any(windows, test))]
 pub(crate) mod win_facts;

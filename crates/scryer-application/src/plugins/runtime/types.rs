@@ -500,6 +500,7 @@ impl AppUseCase {
                 })?;
         }
 
+        self.tell_installed_subtitle_plugins(&all_installations);
         if let Some(provider) = self
             .services
             .integrations

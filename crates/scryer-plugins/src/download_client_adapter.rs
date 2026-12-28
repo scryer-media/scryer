@@ -41,8 +41,8 @@ use crate::types::{
 };
 use crate::wasmtime_host::host_services::{HostServices, RequestSizeRefusal};
 use crate::wasmtime_host::{
-    DownloadClientComponentInvocation, SCRATCH_GUEST_PATH, client_folder_unreachable,
-    process_download_client_component,
+    DownloadClientComponentInvocation, SCRATCH_GUEST_PATH, client_folder_inside_writable,
+    client_folder_unreachable, process_download_client_component,
 };
 
 // Keep plugin work below the outer download-feedback gate while leaving enough
@@ -209,10 +209,12 @@ pub(crate) fn client_folder_grants(
 /// `..` parts: a relative path would resolve against Scryer's own working
 /// folder, `..` could climb to the root, and the root would open the whole
 /// disk. The plugin's private scratch folder already owns its path. A folder
-/// the plugin may only read must not lie inside one it may write, or it would
-/// be writable through the outer folder. Grants that name the same folder in
-/// different spellings share one preopen, writable if either is. Lexical
-/// only; the sandbox opens the folders.
+/// inside one the plugin may write is refused: one it may only read would be
+/// writable through the outer folder, and one it may write could be replaced
+/// through the outer folder by a link that leads elsewhere. Grants that name
+/// the same folder in different spellings share one preopen, writable if
+/// either is. Lexical only; the sandbox opens the folders, refuses links, and
+/// looks for nesting the paths do not show.
 fn client_folder_preopens(grants: &[ClientFolderGrant]) -> AppResult<Vec<PreopenSpec>> {
     let scratch = std::path::Path::new(SCRATCH_GUEST_PATH);
     let mut folders: Vec<(std::path::PathBuf, &ClientFolderGrant, bool)> = Vec::new();
@@ -231,16 +233,13 @@ fn client_folder_preopens(grants: &[ClientFolderGrant]) -> AppResult<Vec<Preopen
         folders.push((path, grant, grant.writable));
     }
     for (path, grant, writable) in &folders {
-        if *writable {
-            continue;
-        }
-        if folders
-            .iter()
-            .any(|(outer, _, outer_writable)| *outer_writable && path.starts_with(outer))
-        {
-            return Err(read_only_folder_inside_writable(
+        if folders.iter().any(|(outer, _, outer_writable)| {
+            *outer_writable && outer != path && path.starts_with(outer)
+        }) {
+            return Err(client_folder_inside_writable(
                 &grant.setting,
                 &grant.folder,
+                *writable,
             ));
         }
     }
@@ -294,22 +293,6 @@ fn normal_client_folder(folder: &str) -> Option<std::path::PathBuf> {
         }
     }
     (names > 0).then_some(normal)
-}
-
-fn read_only_folder_inside_writable(setting: &str, folder: &str) -> AppError {
-    use scryer_application::RefusalFact;
-    use scryer_application::error_reasons::integration;
-
-    AppError::validation_refused_with_facts(
-        scryer_application::IntegrationReason::DownloadClientReadOnlyFolderInsideWritable,
-        format!(
-            "The folder in the download client's {setting} setting is read-only but lies inside a folder the client may change."
-        ),
-        vec![
-            RefusalFact::new(integration::DOWNLOAD_CLIENT_FOLDER_FIELD_FACT, setting),
-            RefusalFact::new(integration::DOWNLOAD_CLIENT_FOLDER_FACT, folder),
-        ],
-    )
 }
 
 impl WasmDownloadClient {
@@ -4019,6 +4002,54 @@ mod component_routing_tests {
                 ("/fixture", false),
             ]
         );
+    }
+
+    /// A folder the plugin may write cannot lie inside another it may write,
+    /// whichever setting comes first; folders beside each other are granted.
+    #[test]
+    fn a_writable_folder_inside_a_writable_one_is_refused() {
+        use scryer_application::error_reasons::integration;
+
+        let outer = grant("watch_folder", "/fixture/watch", true);
+        let inner = grant("output", "//fixture/watch/deep/output/", true);
+        for grants in [
+            [outer.clone(), inner.clone()],
+            [inner.clone(), outer.clone()],
+        ] {
+            let error = client_folder_preopens(&grants).expect_err("nested writable folders");
+            assert_eq!(
+                error.validation_reason(),
+                Some("INTEGRATION_DOWNLOAD_CLIENT_WRITABLE_FOLDER_INSIDE_WRITABLE")
+            );
+            assert_eq!(
+                error.refusal_facts(),
+                &[
+                    scryer_application::RefusalFact::new(
+                        integration::DOWNLOAD_CLIENT_FOLDER_FIELD_FACT,
+                        "output"
+                    ),
+                    scryer_application::RefusalFact::new(
+                        integration::DOWNLOAD_CLIENT_FOLDER_FACT,
+                        "//fixture/watch/deep/output/"
+                    ),
+                ]
+            );
+        }
+
+        let shared = client_folder_preopens(&[
+            grant("watch_folder", "/fixture/shared", true),
+            grant("output", "//fixture/shared/", true),
+        ])
+        .unwrap();
+        assert_eq!(shared.len(), 1);
+        assert_eq!(shared[0].guest_path, "/fixture/shared");
+
+        let beside = client_folder_preopens(&[
+            grant("watch_folder", "/fixture/watch", true),
+            grant("output", "/fixture/watched", true),
+        ])
+        .unwrap();
+        assert_eq!(beside.len(), 2);
     }
 
     fn saved_client(

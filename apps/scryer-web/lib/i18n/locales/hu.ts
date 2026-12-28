@@ -1845,6 +1845,10 @@ const hu: LocaleDictionary = {
     "A letöltőkliens beállításaiban megadott egyik mappa nem használható. Ellenőrizze, hogy egy létező mappa teljes elérési útja-e, és hogy a Scryer hozzáfér-e.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
     "A letöltőkliens beállításaiban egy csak olvasható mappa olyan mappán belül van, amelyet a kliens módosíthat. Válasszon egymással nem átfedő mappákat.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_WRITABLE_FOLDER_INSIDE_WRITABLE":
+    "A letöltőkliens beállításaiban egy írható mappa egy másik olyan mappán belül van, amelyet a kliens módosíthat. Válasszon egymással nem átfedő mappákat.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_BEHIND_LINK":
+    "A letöltőkliens beállításaiban megadott egyik mappa hivatkozás, vagy hivatkozáson keresztül érhető el. Adja meg a valódi elérési utat, ahová a hivatkozás vezet.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "Az indexelő nem érhető el.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

@@ -1702,6 +1702,31 @@ pub struct SubtitleLanguageProfilePayload {
     pub library_ids: Vec<ID>,
 }
 
+#[derive(SimpleObject, Clone)]
+/// A library that names a subtitle language profile.
+pub struct LibrarySubtitleLanguageProfilePayload {
+    /// Library identity.
+    pub library_id: ID,
+    /// The profile the library names.
+    pub profile_id: ID,
+    /// That profile's display name.
+    pub profile_name: String,
+}
+
+#[derive(SimpleObject, Clone)]
+/// One page of subtitle language profiles plus the full count.
+pub struct SubtitleLanguageProfilePagePayload {
+    /// Profiles in the requested page, the default first, then by name.
+    pub items: Vec<SubtitleLanguageProfilePayload>,
+    /// Total profiles before pagination.
+    pub total_count: i64,
+    /// Whether more profiles exist after this page.
+    pub has_more: bool,
+    /// Every library that names a profile, whichever page that profile is
+    /// on. A library left out uses the default profile.
+    pub library_profiles: Vec<LibrarySubtitleLanguageProfilePayload>,
+}
+
 #[derive(InputObject, Clone)]
 /// One language of a subtitle profile.
 pub struct SubtitleProfileItemInput {
@@ -1735,6 +1760,8 @@ pub struct TitleSubtitleProfilePayload {
     /// The profile the title uses: its own, else its library's, else the
     /// default.
     pub effective_profile_id: ID,
+    /// Display name of the profile the title uses.
+    pub effective_profile_name: String,
 }
 
 #[derive(InputObject, Clone)]

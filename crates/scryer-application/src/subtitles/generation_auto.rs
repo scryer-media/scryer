@@ -277,7 +277,13 @@ impl AppUseCase {
                     JobTriggerSource::SystemInternal,
                     event_actor.clone(),
                 )
-                .operation_type(format!("{kind}:{}", row.media_file_id))
+                .operation_type(
+                    super::run_scope::SubtitleRunScope::Generation {
+                        library_id: row.library_id.clone(),
+                        media_file_id: row.media_file_id.clone(),
+                    }
+                    .to_stored(),
+                )
                 .summary_json(Some(
                     serde_json::json!({"kind": kind, "media_file_id": row.media_file_id})
                         .to_string(),

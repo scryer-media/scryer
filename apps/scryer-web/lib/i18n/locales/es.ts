@@ -1288,6 +1288,10 @@ const es: LocaleDictionary = {
     "No se puede usar una carpeta de la configuración del cliente de descarga. Comprueba que sea la ruta completa de una carpeta existente a la que Scryer pueda acceder.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
     "Una carpeta de solo lectura de la configuración del cliente de descarga está dentro de una carpeta que el cliente puede modificar. Elige carpetas que no se solapen.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_WRITABLE_FOLDER_INSIDE_WRITABLE":
+    "Una carpeta con escritura de la configuración del cliente de descarga está dentro de otra carpeta que el cliente puede modificar. Elige carpetas que no se solapen.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_BEHIND_LINK":
+    "Una carpeta de la configuración del cliente de descarga es un enlace o se accede a ella a través de uno. Introduce la ruta real a la que lleva el enlace.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "No se pudo contactar con el indexador.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

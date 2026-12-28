@@ -1867,6 +1867,10 @@ const el: LocaleDictionary = {
     "Δεν είναι δυνατή η χρήση ενός φακέλου από τις ρυθμίσεις του προγράμματος λήψης. Ελέγξτε ότι είναι η πλήρης διαδρομή ενός υπάρχοντος φακέλου στον οποίο έχει πρόσβαση το Scryer.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
     "Ένας φάκελος μόνο για ανάγνωση στις ρυθμίσεις του προγράμματος λήψης βρίσκεται μέσα σε φάκελο που το πρόγραμμα μπορεί να αλλάζει. Επιλέξτε φακέλους που δεν επικαλύπτονται.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_WRITABLE_FOLDER_INSIDE_WRITABLE":
+    "Ένας εγγράψιμος φάκελος στις ρυθμίσεις του προγράμματος λήψης βρίσκεται μέσα σε άλλον φάκελο που το πρόγραμμα μπορεί να αλλάζει. Επιλέξτε φακέλους που δεν επικαλύπτονται.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_BEHIND_LINK":
+    "Ένας φάκελος στις ρυθμίσεις του προγράμματος λήψης είναι σύνδεσμος ή η διαδρομή του περνά από σύνδεσμο. Εισαγάγετε την πραγματική διαδρομή στην οποία οδηγεί ο σύνδεσμος.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "Δεν ήταν δυνατή η επικοινωνία με τον indexer.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

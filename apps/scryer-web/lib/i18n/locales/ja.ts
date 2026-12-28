@@ -1288,6 +1288,10 @@ const ja: LocaleDictionary = {
     "ダウンロードクライアントの設定にあるフォルダーを使用できません。Scryer がアクセスできる既存のフォルダーのフルパスであることを確認してください。",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
     "ダウンロードクライアントの設定にある読み取り専用フォルダーが、クライアントが変更できるフォルダーの中にあります。重ならないフォルダーを選んでください。",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_WRITABLE_FOLDER_INSIDE_WRITABLE":
+    "ダウンロードクライアントの設定にある書き込み可能なフォルダーが、クライアントが変更できる別のフォルダーの中にあります。重ならないフォルダーを選んでください。",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_BEHIND_LINK":
+    "ダウンロードクライアントの設定にあるフォルダーがリンクであるか、リンクを経由しています。リンク先の実際のパスを入力してください。",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "インデクサーに接続できませんでした。",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

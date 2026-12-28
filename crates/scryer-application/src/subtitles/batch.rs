@@ -248,10 +248,13 @@ impl AppUseCase {
                     JobTriggerSource::Manual,
                     event_actor.clone(),
                 )
-                .operation_type(format!(
-                    "episode_subtitle_search:{}:{}",
-                    title.library_id, title.id
-                ))
+                .operation_type(
+                    crate::subtitles::run_scope::SubtitleRunScope::EpisodeSearch {
+                        library_id: title.library_id.clone(),
+                        title_id: title.id.clone(),
+                    }
+                    .to_stored(),
+                )
                 .owner(Some(actor.id.clone()))
                 .progress_json(Some(
                     serde_json::json!({

@@ -1285,6 +1285,10 @@ const it: LocaleDictionary = {
     "Non è possibile usare una cartella delle impostazioni del client di download. Verifica che sia il percorso completo di una cartella esistente a cui Scryer può accedere.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
     "Una cartella di sola lettura delle impostazioni del client di download si trova dentro una cartella che il client può modificare. Scegli cartelle che non si sovrappongano.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_WRITABLE_FOLDER_INSIDE_WRITABLE":
+    "Una cartella scrivibile delle impostazioni del client di download si trova dentro un'altra cartella che il client può modificare. Scegli cartelle che non si sovrappongano.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_BEHIND_LINK":
+    "Una cartella delle impostazioni del client di download è un collegamento o si raggiunge tramite un collegamento. Inserisci il percorso reale a cui porta il collegamento.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "Impossibile raggiungere l'indexer.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

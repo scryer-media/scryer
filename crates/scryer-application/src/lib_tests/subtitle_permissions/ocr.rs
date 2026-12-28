@@ -387,6 +387,10 @@ async fn a_failure_is_recorded_once_and_providers_are_searched_again() {
     let fixture = seed_ocr_import(false).await;
     let movie = fixture.base.movie_media_file_id.clone();
     fixture.import_movie().await;
+    let recorded_as = format!(
+        "subtitle_generation:{}:{movie}",
+        fixture.base.movie_library_id
+    );
     let mut runs = fixture.app().runtime.jobs.job_run_tracker.subscribe();
     assert_eq!(fixture.immediate_pass().await, 0);
 
@@ -401,9 +405,7 @@ async fn a_failure_is_recorded_once_and_providers_are_searched_again() {
     let failed_run = tokio::time::timeout(std::time::Duration::from_secs(60), async {
         loop {
             let run = runs.recv().await.expect("the run stream stays open");
-            if run.completed_at.is_some()
-                && run.operation_type == format!("subtitle_generation:{movie}")
-            {
+            if run.completed_at.is_some() && run.operation_type == recorded_as {
                 break run;
             }
         }

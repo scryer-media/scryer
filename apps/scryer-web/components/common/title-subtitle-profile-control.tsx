@@ -2,6 +2,7 @@ import * as React from "react";
 import { useClient } from "urql";
 import { Captions } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import { SettingsRow } from "@/components/common/title-options-settings-grid";
 import {
   Select,
@@ -15,7 +16,11 @@ import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useSessionUser } from "@/lib/hooks/use-auth";
 import { useSubsystemOffered } from "@/lib/subsystems/use-subsystems";
 import { setTitleSubtitleLanguageProfileMutation } from "@/lib/graphql/mutations";
-import { titleSubtitleLanguageProfileQuery } from "@/lib/graphql/queries";
+import {
+  moreSubtitleLanguageProfileOptionsQuery,
+  titleSubtitleLanguageProfileQuery,
+} from "@/lib/graphql/queries";
+import { SUBTITLE_PROFILE_PAGE_SIZE } from "@/lib/types/settings";
 import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { canManageLibrarySubtitles } from "@/lib/utils/permissions";
@@ -25,6 +30,7 @@ type ProfileOption = { id: string; name: string };
 type TitleProfile = {
   assignedProfileId: string | null;
   effectiveProfileId: string;
+  effectiveProfileName: string;
 };
 
 /** Stands for "no profile of its own" in the picker. */
@@ -54,6 +60,7 @@ function TitleSubtitleProfileRow({ titleId }: { titleId: string }) {
   const t = useTranslate();
   const setStatus = useGlobalStatus();
   const [profiles, setProfiles] = React.useState<ProfileOption[]>([]);
+  const [hasMore, setHasMore] = React.useState(false);
   const [current, setCurrent] = React.useState<TitleProfile | null>(null);
   const [saving, setSaving] = React.useState(false);
 
@@ -62,13 +69,16 @@ function TitleSubtitleProfileRow({ titleId }: { titleId: string }) {
     void client
       .query(
         titleSubtitleLanguageProfileQuery,
-        { titleId },
+        { titleId, limit: SUBTITLE_PROFILE_PAGE_SIZE },
         { requestPolicy: "network-only" },
       )
       .toPromise()
       .then(({ data, error }) => {
         if (cancelled || error) return;
-        setProfiles((data?.subtitleLanguageProfiles ?? []) as ProfileOption[]);
+        setProfiles(
+          (data?.subtitleLanguageProfiles?.items ?? []) as ProfileOption[],
+        );
+        setHasMore(data?.subtitleLanguageProfiles?.hasMore ?? false);
         setCurrent(
           (data?.titleSubtitleLanguageProfile as TitleProfile | null) ?? null,
         );
@@ -80,9 +90,12 @@ function TitleSubtitleProfileRow({ titleId }: { titleId: string }) {
 
   if (!current || profiles.length === 0) return null;
 
-  const effectiveName =
-    profiles.find((profile) => profile.id === current.effectiveProfileId)
-      ?.name ?? "";
+  const effectiveName = current.effectiveProfileName;
+  // The title's own profile stays in the picker when it is on a page not
+  // loaded yet.
+  const ownProfileMissing =
+    current.assignedProfileId === current.effectiveProfileId &&
+    !profiles.some((profile) => profile.id === current.assignedProfileId);
   const options = [
     {
       value: LIBRARY_CHOICE,
@@ -91,7 +104,34 @@ function TitleSubtitleProfileRow({ titleId }: { titleId: string }) {
         : t("subtitle.titleProfileFromLibraryNamed", { name: effectiveName }),
     },
     ...profiles.map((profile) => ({ value: profile.id, label: profile.name })),
+    ...(ownProfileMissing
+      ? [{ value: current.effectiveProfileId, label: effectiveName }]
+      : []),
   ];
+
+  const loadMore = async () => {
+    const offset = profiles.length;
+    setSaving(true);
+    const { data, error } = await client
+      .query(
+        moreSubtitleLanguageProfileOptionsQuery,
+        { limit: SUBTITLE_PROFILE_PAGE_SIZE, offset },
+        { requestPolicy: "network-only" },
+      )
+      .toPromise();
+    setSaving(false);
+    if (error) {
+      setStatus(
+        userFacingGraphQlErrorMessage(error, t("status.failedToLoad"), t),
+        { level: "ERROR" },
+      );
+      return;
+    }
+    const items = (data?.subtitleLanguageProfiles?.items ??
+      []) as ProfileOption[];
+    setProfiles((loaded) => [...loaded.slice(0, offset), ...items]);
+    setHasMore(data?.subtitleLanguageProfiles?.hasMore ?? false);
+  };
 
   const change = async (value: string) => {
     const profileId = value === LIBRARY_CHOICE ? null : value;
@@ -152,6 +192,18 @@ function TitleSubtitleProfileRow({ titleId }: { titleId: string }) {
           ))}
         </SelectContent>
       </Select>
+      {hasMore ? (
+        <Button
+          id={selectorId("title-subtitle-profile-load-more", titleId)}
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={saving}
+          onClick={() => void loadMore()}
+        >
+          {t("label.loadMore")}
+        </Button>
+      ) : null}
     </SettingsRow>
   );
 }
