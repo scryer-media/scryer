@@ -1304,6 +1304,7 @@ async fn run_application(tray: tray_commands::TrayChannel) {
                     log_ring_buffer,
                     metrics_handle,
                     data_dir,
+                    wasmtime_cache_dir,
                     bootstrap_base_path,
                     application_upgrade_assessment,
                     restore_coordinator.clone(),
@@ -1488,6 +1489,7 @@ async fn bootstrap_application(
     log_ring_buffer: log_buffer::LogRingBuffer,
     metrics_handle: Option<metrics_exporter_prometheus::PrometheusHandle>,
     data_dir: PathBuf,
+    wasmtime_cache_dir: PathBuf,
     base_path: BasePath,
     application_upgrade_assessment: scryer_application::application_upgrade::InstallationAssessment,
     restore_coordinator: Arc<scryer_application::RestoreCoordinator>,
@@ -1579,7 +1581,11 @@ async fn bootstrap_application(
     .await
     .map_err(|error| format!("failed to initialize application migrator: {error}"))?;
     application_migrator
-        .run_early(datastore.indexer_configs(), &customization_store)
+        .run_early(
+            datastore.indexer_configs(),
+            &customization_store,
+            &wasmtime_cache_dir,
+        )
         .await
         .map_err(|error| format!("required early application migration failed: {error}"))?;
     application_migrator

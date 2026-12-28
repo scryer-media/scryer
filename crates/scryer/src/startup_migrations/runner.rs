@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 use std::future::Future;
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -223,6 +224,12 @@ const MIGRATIONS: &[MigrationSpec] = &[
         phase: MigrationPhase::Background,
         legacy_state_key: None,
     },
+    MigrationSpec {
+        id: super::_0029_plugin_code_cache_clear::ID,
+        description: super::_0029_plugin_code_cache_clear::DESCRIPTION,
+        phase: MigrationPhase::Early,
+        legacy_state_key: None,
+    },
 ];
 
 #[derive(Clone)]
@@ -346,6 +353,7 @@ impl ApplicationMigrator {
         &mut self,
         indexer_configs: Arc<dyn IndexerConfigRepository>,
         plugin_installations: &DatastoreCustomizationStore,
+        plugin_code_cache_dir: &Path,
     ) -> Result<(), String> {
         for spec in MIGRATIONS
             .iter()
@@ -406,6 +414,13 @@ impl ApplicationMigrator {
                     let started = Instant::now();
                     migration_0026::migrate(&self.ledger.datastore, &self.settings).await?;
                     self.record_success(spec, started).await?;
+                }
+                super::_0029_plugin_code_cache_clear::ID => {
+                    self.run_retryable(
+                        spec,
+                        super::_0029_plugin_code_cache_clear::migrate(plugin_code_cache_dir),
+                    )
+                    .await;
                 }
                 _ => unreachable!("early migration registry and dispatcher must agree"),
             }
@@ -912,14 +927,14 @@ mod tests {
 
     #[tokio::test]
     async fn the_upgrade_screen_counts_only_the_migrations_startup_waits_for() {
-        let (_temp, settings, migrator) = test_migrator().await;
+        let (temp, settings, migrator) = test_migrator().await;
         let datastore = migrator.ledger.datastore.clone();
         let blocking = MIGRATIONS
             .iter()
             .copied()
             .filter(|spec| spec.phase.blocks_startup())
             .collect::<Vec<_>>();
-        assert_eq!((blocking.len(), MIGRATIONS.len()), (14, 27));
+        assert_eq!((blocking.len(), MIGRATIONS.len()), (15, 28));
 
         for spec in &blocking[1..] {
             migrator.ledger.record(*spec, 0).await.expect("record");
@@ -943,6 +958,7 @@ mod tests {
             .run_early(
                 indexers,
                 &DatastoreCustomizationStore::new(datastore.clone()),
+                &temp.path().join("cache"),
             )
             .await
             .expect("early migrations");
@@ -1085,7 +1101,7 @@ mod tests {
 
     #[tokio::test]
     async fn accounting_epoch_failure_aborts_early_startup_and_remains_retryable() {
-        let (_temp, _, mut migrator) = test_migrator().await;
+        let (temp, _, mut migrator) = test_migrator().await;
         let datastore = migrator.ledger.datastore.clone();
         let indexers = Arc::new(
             scryer_infrastructure_acquisition::indexers::config_store::IndexerConfigStore::new(
@@ -1105,7 +1121,7 @@ mod tests {
         .await
         .unwrap();
         let error = migrator
-            .run_early(indexers.clone(), &plugins)
+            .run_early(indexers.clone(), &plugins, &temp.path().join("cache"))
             .await
             .expect_err("required epoch failure");
         assert!(error.contains("accounting epoch"), "{error}");
@@ -1126,7 +1142,7 @@ mod tests {
         .await
         .unwrap();
         migrator
-            .run_early(indexers, &plugins)
+            .run_early(indexers, &plugins, &temp.path().join("cache"))
             .await
             .expect("retry required epoch");
         assert!(
@@ -1143,7 +1159,7 @@ mod tests {
     async fn accounting_epoch_write_is_visible_through_a_warm_settings_cache() {
         use scryer_application::SettingsRepository;
 
-        let (_temp, settings, mut migrator) = test_migrator().await;
+        let (temp, settings, mut migrator) = test_migrator().await;
         let datastore = migrator.ledger.datastore.clone();
         let indexers = Arc::new(
             scryer_infrastructure_acquisition::indexers::config_store::IndexerConfigStore::new(
@@ -1163,7 +1179,7 @@ mod tests {
         // settings store.
         let before = read_epoch().await.expect("read epoch before migration");
         migrator
-            .run_early(indexers, &plugins)
+            .run_early(indexers, &plugins, &temp.path().join("cache"))
             .await
             .expect("early migrations");
         let after = read_epoch().await.expect("read epoch after migration");
@@ -1175,7 +1191,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_new_install_set_up_after_its_first_start_keeps_the_hidden_default() {
-        let (_temp, settings, mut migrator) = test_migrator().await;
+        let (temp, settings, mut migrator) = test_migrator().await;
         let datastore = migrator.ledger.datastore.clone();
         let indexers = Arc::new(
             scryer_infrastructure_acquisition::indexers::config_store::IndexerConfigStore::new(
@@ -1185,7 +1201,7 @@ mod tests {
         );
         let plugins = DatastoreCustomizationStore::new(datastore.clone());
         migrator
-            .run_early(indexers.clone(), &plugins)
+            .run_early(indexers.clone(), &plugins, &temp.path().join("cache"))
             .await
             .expect("first start");
         assert!(
@@ -1211,7 +1227,7 @@ mod tests {
         ApplicationMigrator::load(datastore, settings.clone(), MigrationProgress::default())
             .await
             .expect("reload application migrator")
-            .run_early(indexers, &plugins)
+            .run_early(indexers, &plugins, &temp.path().join("cache"))
             .await
             .expect("second start");
 
@@ -1228,6 +1244,39 @@ mod tests {
         assert_eq!(
             record.effective_value_json,
             scryer_application::HIDDEN_SUBSYSTEMS_DEFAULT_JSON
+        );
+    }
+
+    #[tokio::test]
+    async fn the_plugin_code_cache_is_cleared_once() {
+        let (temp, settings, mut migrator) = test_migrator().await;
+        let datastore = migrator.ledger.datastore.clone();
+        let indexers = Arc::new(
+            scryer_infrastructure_acquisition::indexers::config_store::IndexerConfigStore::new(
+                datastore.clone(),
+                Arc::new(std::sync::RwLock::new(None)),
+            ),
+        );
+        let plugins = DatastoreCustomizationStore::new(datastore.clone());
+        let cache = temp.path().join("cache").join("wasmtime");
+        std::fs::create_dir_all(&cache).unwrap();
+        std::fs::write(cache.join("old"), "old code").unwrap();
+        migrator
+            .run_early(indexers.clone(), &plugins, &cache)
+            .await
+            .expect("first start");
+        assert!(!cache.join("old").exists());
+
+        std::fs::write(cache.join("new"), "new code").unwrap();
+        ApplicationMigrator::load(datastore, settings, MigrationProgress::default())
+            .await
+            .expect("reload application migrator")
+            .run_early(indexers, &plugins, &cache)
+            .await
+            .expect("second start");
+        assert_eq!(
+            std::fs::read_to_string(cache.join("new")).unwrap(),
+            "new code"
         );
     }
 
