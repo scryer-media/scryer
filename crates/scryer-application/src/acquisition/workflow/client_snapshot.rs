@@ -2882,7 +2882,7 @@ fn standby_row(
         });
 
     PendingRelease {
-        http_release: candidate.http.clone(),
+        http_release: candidate.http.as_deref().cloned(),
         id: Id::new().0,
         wanted_item_id: wanted_item_id.to_string(),
         title_id: title_id.to_string(),
@@ -3110,7 +3110,7 @@ mod client_snapshot_tests {
             ..Default::default()
         };
         let candidate = IndexerSearchResult {
-            http: Some(release.clone()),
+            http: Some(Box::new(release.clone())),
             indexer_id: Some("indexer-http".into()),
             source: "synthetic".into(),
             title: "Synthetic.Show.S01E01.720p.WEB".into(),

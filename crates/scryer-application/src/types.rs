@@ -3716,7 +3716,9 @@ pub struct IndexerSearchResult {
     pub indexer_subtitles: Option<Vec<String>>,
     pub indexer_grabs: Option<i64>,
     pub password_hint: Option<String>,
-    pub parsed_release_metadata: Option<ParsedReleaseMetadata>,
+    /// Absent until scoring parses the title. Boxed, with `http`, because the
+    /// two are most of the size of a result that has neither.
+    pub parsed_release_metadata: Option<Box<ParsedReleaseMetadata>>,
     pub quality_profile_decision: Option<QualityProfileDecision>,
     /// Arbitrary indexer-specific metadata from WASM plugins.
     /// Passed through to OPA scoring as `input.release.extra`.
@@ -3751,7 +3753,7 @@ pub struct IndexerSearchResult {
     /// The HTTP-family release description an `http` indexer attached. The
     /// grab carries it to submission, where the host resolves it and builds
     /// the client selection. `None` for every other protocol family.
-    pub http: Option<scryer_plugin_sdk::PluginHttpRelease>,
+    pub http: Option<Box<scryer_plugin_sdk::PluginHttpRelease>>,
 }
 
 impl IndexerSearchResult {
@@ -4006,12 +4008,12 @@ mod canonical_download_source_tests {
         let page_url = "https://video.invalid/watch?v=synthetic-1";
         let mut result = result(None);
         result.source_kind = Some(DownloadSourceKind::HttpResource);
-        result.http = Some(scryer_plugin_sdk::PluginHttpRelease {
+        result.http = Some(Box::new(scryer_plugin_sdk::PluginHttpRelease {
             provider: "synthetic".to_string(),
             item_id: "synthetic-1".to_string(),
             page_url: format!(" {page_url} "),
             ..Default::default()
-        });
+        }));
         let expected = Some((page_url.to_string(), DownloadSourceKind::HttpResource));
         // A download URL the indexer also set is not the release identity.
         assert_eq!(result.canonical_download_source(), expected);

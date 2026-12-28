@@ -930,7 +930,8 @@ impl ListingGuardScope {
     fn covered_by(&self, result: &IndexerSearchResult) -> bool {
         let parsed = result
             .parsed_release_metadata
-            .clone()
+            .as_deref()
+            .cloned()
             .unwrap_or_else(|| scryer_application::parse_release_metadata(&result.title));
         let numbering = parsed.episode.as_ref();
         let names_season = self.season.is_some_and(|season| {
@@ -9776,8 +9777,9 @@ impl IndexerClient for MultiIndexerSearchClient {
                         });
                         for result in &mut results {
                             if result.parsed_release_metadata.is_none() {
-                                result.parsed_release_metadata =
-                                    Some(scryer_application::parse_release_metadata(&result.title));
+                                result.parsed_release_metadata = Some(Box::new(
+                                    scryer_application::parse_release_metadata(&result.title),
+                                ));
                             }
                         }
                         if !results.is_empty() {
@@ -9937,8 +9939,9 @@ impl IndexerClient for MultiIndexerSearchClient {
 
         for result in &mut all_results {
             if result.parsed_release_metadata.is_none() {
-                result.parsed_release_metadata =
-                    Some(scryer_application::parse_release_metadata(&result.title));
+                result.parsed_release_metadata = Some(Box::new(
+                    scryer_application::parse_release_metadata(&result.title),
+                ));
             }
         }
         // An unsupported indexer was never asked, so it cannot make the
@@ -11147,8 +11150,9 @@ fn filter_strategy_results(
             title_validated_upstream: context.title_guard_mode != TitleGuardMode::Exact,
         });
         if result.parsed_release_metadata.is_none() {
-            result.parsed_release_metadata =
-                Some(scryer_application::parse_release_metadata(&result.title));
+            result.parsed_release_metadata = Some(Box::new(
+                scryer_application::parse_release_metadata(&result.title),
+            ));
         }
     }
 
@@ -13549,12 +13553,12 @@ mod tests {
     async fn an_http_release_result_is_only_ever_taken_from_a_live_search() {
         let now = Utc::now();
         let mut http = search_result("Synthetic.Show.S01E01.720p.WEB");
-        http.http = Some(scryer_plugin_sdk::PluginHttpRelease {
+        http.http = Some(Box::new(scryer_plugin_sdk::PluginHttpRelease {
             provider: "synthetic-provider".into(),
             item_id: "item-1".into(),
             page_url: "https://provider.invalid/watch/item-1".into(),
             ..Default::default()
-        });
+        }));
         assert!(
             candidate_reusable_until(&http, now) < now,
             "a replay would drop the HTTP release description"
@@ -13885,12 +13889,12 @@ mod tests {
                             result.password_hint = Some("archive-password".into());
                         }
                         if run_id == "http" && id == total - 1 {
-                            result.http = Some(scryer_plugin_sdk::PluginHttpRelease {
+                            result.http = Some(Box::new(scryer_plugin_sdk::PluginHttpRelease {
                                 provider: "synthetic".into(),
                                 item_id: "item".into(),
                                 page_url: "https://provider.invalid/item".into(),
                                 ..Default::default()
-                            });
+                            }));
                         }
                         ReusableIndexerSearchCandidate {
                             normalized: normalized_candidate(&result, None, None, Utc::now()),
@@ -25944,7 +25948,7 @@ mod tests {
             episode_numbers: episode_numbers.to_vec(),
             ..Default::default()
         });
-        result.parsed_release_metadata = Some(parsed);
+        result.parsed_release_metadata = Some(Box::new(parsed));
         result
     }
 

@@ -3580,7 +3580,7 @@ async fn commit_season_pack_proposal(
             let canonical_result = app
                 .submit_canonical_download(CanonicalDownloadSubmissionIntent {
                     automatic,
-                    http_release: best_pack.http.clone(),
+                    http_release: best_pack.http.as_deref().cloned(),
                     request: DownloadClientAddRequest {
                         http: None,
                         title: title.clone(),
@@ -3782,7 +3782,7 @@ async fn commit_season_pack_proposal(
                     let release_facts = app
                         .grabbed_release_facts(
                             &best_pack.title,
-                            best_pack.parsed_release_metadata.as_ref(),
+                            best_pack.parsed_release_metadata.as_deref(),
                             best_pack.size_bytes,
                             best_pack.source_kind,
                             grab_indexer.clone(),
@@ -6185,7 +6185,7 @@ async fn process_single_target(
                             .unwrap_or(*now)
                     };
                 let pending = PendingRelease {
-                    http_release: candidate.http.clone(),
+                    http_release: candidate.http.as_deref().cloned(),
                     id: Id::new().0,
                     wanted_item_id: item.id.clone(),
                     title_id: title.id.clone(),
@@ -6792,7 +6792,7 @@ async fn commit_scope_grab(
         let canonical_result = app
             .submit_canonical_download(CanonicalDownloadSubmissionIntent {
                 automatic,
-                http_release: candidate.http.clone(),
+                http_release: candidate.http.as_deref().cloned(),
                 request: DownloadClientAddRequest {
                     http: None,
                     title: title.clone(),
@@ -6959,7 +6959,7 @@ async fn commit_scope_grab(
                 let release_facts = app
                     .grabbed_release_facts(
                         &candidate.title,
-                        candidate.parsed_release_metadata.as_ref(),
+                        candidate.parsed_release_metadata.as_deref(),
                         candidate.size_bytes,
                         canonical_source_kind,
                         grab_indexer.clone(),
@@ -10045,7 +10045,7 @@ mod task_runner_tests {
             indexer_subtitles: None,
             indexer_grabs: None,
             password_hint: None,
-            parsed_release_metadata: Some(crate::parse_release_metadata(release_title)),
+            parsed_release_metadata: Some(Box::new(crate::parse_release_metadata(release_title))),
             quality_profile_decision: decision,
             extra: Default::default(),
             response_attributes: Default::default(),

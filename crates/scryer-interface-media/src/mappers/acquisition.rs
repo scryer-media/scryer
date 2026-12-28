@@ -239,7 +239,9 @@ pub fn from_search_result(result: IndexerSearchResult) -> IndexerSearchResultPay
         thumbs_up: result.thumbs_up,
         thumbs_down: result.thumbs_down,
         grabs: result.indexer_grabs.map(|grabs| grabs as i32),
-        parsed_release: result.parsed_release_metadata.map(from_parsed_release),
+        parsed_release: result
+            .parsed_release_metadata
+            .map(|parsed| from_parsed_release(*parsed)),
         quality_profile_decision: result
             .quality_profile_decision
             .map(from_quality_profile_decision),

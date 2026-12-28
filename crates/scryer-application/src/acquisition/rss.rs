@@ -426,7 +426,7 @@ fn pending_release_as_rss_result(pending: &PendingRelease) -> IndexerSearchResul
 
     let response_attributes = external::restore_announcement(pending, &mut extra);
     IndexerSearchResult {
-        http: pending.http_release.clone(),
+        http: pending.http_release.clone().map(Box::new),
         indexer_id: pending.indexer_id.clone(),
         source: pending
             .indexer_source
@@ -5596,7 +5596,7 @@ impl AppUseCase {
                 .await
                 .with_queued(queued)
             };
-            let parsed = candidate.parsed_release_metadata.as_ref();
+            let parsed = candidate.parsed_release_metadata.as_deref();
             let decision = candidate.quality_profile_decision.as_ref();
             let facts = crate::admission::CandidateFacts::new(
                 decision.and_then(|decision| decision.tier_index),
@@ -5953,7 +5953,7 @@ impl AppUseCase {
                     }
                     .to_rfc3339();
                 let pending = PendingRelease {
-                    http_release: candidate.http.clone(),
+                    http_release: candidate.http.as_deref().cloned(),
                     id: Id::new().0,
                     wanted_item_id: wanted.id.clone(),
                     title_id: title.id.clone(),
@@ -6188,7 +6188,7 @@ impl AppUseCase {
         let canonical_result = self
             .submit_canonical_download(CanonicalDownloadSubmissionIntent {
                 automatic: true,
-                http_release: best.http.clone(),
+                http_release: best.http.as_deref().cloned(),
                 request: DownloadClientAddRequest {
                     http: None,
                     title: title.clone(),
@@ -6339,7 +6339,7 @@ impl AppUseCase {
                 let release_facts = self
                     .grabbed_release_facts(
                         &best.title,
-                        best.parsed_release_metadata.as_ref(),
+                        best.parsed_release_metadata.as_deref(),
                         best.size_bytes,
                         canonical_source_kind,
                         grab_indexer.clone(),
@@ -6375,7 +6375,7 @@ impl AppUseCase {
                     .and_then(|decision| decision.tier_index);
                 let winner_revision = best
                     .parsed_release_metadata
-                    .as_ref()
+                    .as_deref()
                     .map_or_default(crate::acquisition::scoring::revision_rank);
                 let winner_pending = pending_scopes
                     .iter()
@@ -6413,7 +6413,7 @@ impl AppUseCase {
                             .and_then(|decision| decision.tier_index);
                         let pending_revision = pending_candidate
                             .parsed_release_metadata
-                            .as_ref()
+                            .as_deref()
                             .map_or_default(crate::acquisition::scoring::revision_rank);
                         let lower_or_equal = match (winner_tier, pending_tier) {
                             (Some(winner), Some(pending)) => {
@@ -8813,7 +8813,7 @@ mod tests {
         restored.http_release =
             serde_json::from_value(serde_json::to_value(&pending.http_release).unwrap()).unwrap();
         let candidate = pending_release_as_rss_result(&restored);
-        assert_eq!(candidate.http, pending.http_release);
+        assert_eq!(candidate.http.as_deref(), pending.http_release.as_ref());
         assert!(candidate.parsed_release_metadata.is_none());
         assert!(candidate.quality_profile_decision.is_none());
     }

@@ -126,7 +126,7 @@ fn make_search_result(
         indexer_subtitles: None,
         indexer_grabs: None,
         password_hint: None,
-        parsed_release_metadata: Some(parse_release_metadata(title)),
+        parsed_release_metadata: Some(Box::new(parse_release_metadata(title))),
         quality_profile_decision: None,
         extra: HashMap::new(),
         response_attributes: Default::default(),

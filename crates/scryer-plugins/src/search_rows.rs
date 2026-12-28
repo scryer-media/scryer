@@ -103,7 +103,7 @@ impl RowContext {
             auto_decision_code: None,
             auto_decision_summary: None,
             release_listing_json: None,
-            http: row.http,
+            http: row.http.map(Box::new),
         }
     }
 }
