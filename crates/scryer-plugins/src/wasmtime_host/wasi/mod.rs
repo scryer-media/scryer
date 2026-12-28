@@ -147,17 +147,11 @@ impl WasiGenerations {
     /// cannot reach the files it imports.
     ///
     /// The export decides, not the family: `process` is a plain function in
-    /// every archive contract and in the first subtitle, download-client and
-    /// notification contracts, and an `async` one in the later ones. The work
-    /// exports of an indexer are `async` in every contract.
+    /// the archive contracts before 1.3 and in the first subtitle,
+    /// download-client and notification contracts, and an `async` one in the
+    /// later ones. The work exports of an indexer are `async` in every contract.
     pub(crate) fn check_files(self, component: &Component) -> Result<(), UnsupportedWasi> {
-        let plain_process = component
-            .component_type()
-            .exports(component.engine())
-            .any(|(name, export)| {
-                name == "process"
-                    && matches!(export.ty, ComponentItem::ComponentFunc(function) if !function.async_())
-            });
+        let plain_process = process_is_async(component) == Some(false);
         self.check_files_of(plain_process)
     }
 
@@ -171,6 +165,18 @@ impl WasiGenerations {
         }
         Ok(())
     }
+}
+
+/// Whether the `process` export of `component` is an `async` function, or
+/// `None` when it exports no such function.
+pub(super) fn process_is_async(component: &Component) -> Option<bool> {
+    component
+        .component_type()
+        .exports(component.engine())
+        .find_map(|(name, export)| match export.ty {
+            ComponentItem::ComponentFunc(function) if name == "process" => Some(function.async_()),
+            _ => None,
+        })
 }
 
 /// A component uses WASI in a way this host cannot serve.
@@ -287,8 +293,10 @@ pub(super) async fn settle_filesystem_writes<T: LimitsFilesystem>(
     for generation in generations.iter() {
         match generation {
             WasiGeneration::Preview2 => preview2::settle_filesystem_writes(ctx).await?,
-            // A Preview 3 write has reached the file by the time the guest
-            // sees it complete.
+            // A Preview 3 write reaches the file while the guest is being
+            // driven, on the thread that drives it. What a guest left unread
+            // in an open stream when its call ended is never written, so
+            // nothing is queued here to wait for.
             WasiGeneration::Preview3 => {}
         }
     }

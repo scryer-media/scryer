@@ -16,6 +16,10 @@ name = "archive"
 crate-type = ["cdylib"]
 
 [[example]]
+name = "archive_async"
+crate-type = ["cdylib"]
+
+[[example]]
 name = "download_client"
 crate-type = ["cdylib"]
 

@@ -1,8 +1,9 @@
 //! The same guest built for each WASI target behaves the same.
 //!
 //! The guests are `test-plugins/test-components`, which the nextest setup script
-//! builds: one per plugin family, and one that writes files under the filesystem
-//! limits from an `async` export. The indexer's test is with its adapter.
+//! builds: one per plugin family, a second archive extractor whose `process` is
+//! `async`, and one that only writes files under the filesystem limits. The
+//! indexer's test is with its adapter.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -78,6 +79,7 @@ fn spec(component: &str, target: WasiTarget) -> PluginInstanceSpec {
 fn each_build_imports_the_filesystem_of_its_generation() {
     for component in [
         "archive",
+        "archive_async",
         "download_client",
         "limited_writer",
         "list",
@@ -112,11 +114,17 @@ fn each_build_imports_the_filesystem_of_its_generation() {
     }
 }
 
-/// The archive family is not here: its Preview 3 build is refused.
+/// The extractor whose `process` is a plain function is not here: its Preview 3
+/// build is refused.
 #[test]
 fn every_build_of_a_family_describes_itself_the_same() {
     type Describe = fn(&[u8]) -> Result<PluginDescriptor, ComponentLoadError>;
-    let families: [(&str, PluginKind, Describe); 4] = [
+    let families: [(&str, PluginKind, Describe); 5] = [
+        (
+            "archive_async",
+            PluginKind::ArchiveExtractor,
+            archive_component_describe,
+        ),
         (
             "download_client",
             PluginKind::DownloadClient,
@@ -181,11 +189,11 @@ fn assert_files_refused(error: AppError) {
     );
 }
 
-/// An extractor built for Preview 3 could not read its archive, so it is refused
-/// wherever it is taken in: as an upload, with an embedded descriptor, and when
-/// an installed one is run.
+/// From a plain `process` an extractor built for Preview 3 could not read its
+/// archive, so it is refused wherever it is taken in: as an upload, with an
+/// embedded descriptor, and when an installed one is run.
 #[tokio::test(flavor = "multi_thread")]
-async fn an_archive_extractor_with_preview_3_files_is_refused() {
+async fn a_plain_archive_extractor_with_preview_3_files_is_refused() {
     let wasm = built("archive", WasiTarget::Wasip3);
     assert_files_refused(crate::loader::load_from_bytes(&wasm).unwrap_err().into());
     assert_files_refused(
@@ -198,30 +206,42 @@ async fn an_archive_extractor_with_preview_3_files_is_refused() {
             .unwrap_err()
             .into_app_error("test"),
     );
-    let (answer, left) = extract(WasiTarget::Wasip3, "write a 1").await;
+    let (answer, left) = extract("archive", WasiTarget::Wasip3, "write a 1").await;
     assert_files_refused(answer.unwrap_err());
     assert_eq!(left, 0);
 }
 
+/// Every build of an extractor that the host runs: the plain `process` with
+/// Preview 2 files, and the `async` one with either.
+const EXTRACTORS: [(&str, WasiTarget); 3] = [
+    ("archive", WasiTarget::Wasip2),
+    ("archive_async", WasiTarget::Wasip2),
+    ("archive_async", WasiTarget::Wasip3),
+];
+
 #[tokio::test(flavor = "multi_thread")]
-async fn the_archive_guest_reads_and_writes_its_scratch_folder() {
+async fn every_build_of_the_archive_guest_uses_its_scratch_folder() {
     let request = ArchivePluginProcessRequest {
         operation: ArchivePluginOperation::Inspect {
             source_dir: "/scryer/source".to_string(),
             archive_path: None,
         },
     };
-    let response = archive::process_archive_component(
-        &spec("archive", WasiTarget::Wasip2),
-        &serde_json::to_vec(&request).unwrap(),
-        archive_invocation(),
-    )
-    .await
-    .unwrap();
-    assert_eq!(
-        response.message.as_deref(),
-        Some("archive:written+appended")
-    );
+    for (component, target) in EXTRACTORS {
+        let response = archive::process_archive_component(
+            &spec(component, target),
+            &serde_json::to_vec(&request).unwrap(),
+            archive_invocation(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            response.message.as_deref(),
+            Some("archive:written+appended"),
+            "{component} for {}",
+            target.as_str()
+        );
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -342,7 +362,16 @@ const BUDGET: ArchiveExtractionLimits = ArchiveExtractionLimits {
 /// Run `steps` in the archive guest within [`BUDGET`]. Returns its answer and
 /// the total size of the files left in the output folder.
 async fn extract(
+    component: &str,
     target: WasiTarget,
+    steps: &str,
+) -> (Result<ArchivePluginProcessResponse, AppError>, u64) {
+    extract_with(spec(component, target), steps).await
+}
+
+/// [`extract`] with the module, timeout and memory cap of `spec`.
+async fn extract_with(
+    spec: PluginInstanceSpec,
     steps: &str,
 ) -> (Result<ArchivePluginProcessResponse, AppError>, u64) {
     let source = tempfile::tempdir().unwrap();
@@ -361,7 +390,7 @@ async fn extract(
             PreopenSpec::read_only(source.path(), "/scryer/source"),
             PreopenSpec::writable(output.path(), "/scryer/output"),
         ],
-        ..spec("archive", target)
+        ..spec
     };
     let answer = archive::process_archive_component_with_limits(
         &spec,
@@ -379,26 +408,165 @@ async fn extract(
     (answer, left)
 }
 
-/// The archive host puts the budget in front of its guest.
-#[tokio::test(flavor = "multi_thread")]
-async fn the_archive_host_holds_its_guest_to_the_budget() {
-    let (answer, left) = extract(WasiTarget::Wasip2, "folder d\nwrite d/a 5\nwrite b 3").await;
-    let answer = answer.unwrap();
-    assert_eq!(answer.status, ArchivePluginStatus::Ok, "{answer:?}");
-    let files = answer
+fn extracted(answer: &ArchivePluginProcessResponse) -> Vec<(&str, u64, &str)> {
+    answer
         .files
         .iter()
-        .map(|file| (file.relative_path.as_str(), file.size.unwrap()))
-        .collect::<Vec<_>>();
-    assert_eq!(files, [("b", 3), ("d/a", 5)]);
-    assert_eq!(left, 3);
+        .map(|file| {
+            (
+                file.relative_path.as_str(),
+                file.size.unwrap(),
+                file.checksum.as_deref().unwrap(),
+            )
+        })
+        .collect()
+}
 
-    let (answer, left) = extract(WasiTarget::Wasip2, "write a 9").await;
-    assert!(
-        matches!(answer, Err(AppError::ArchiveExtractionFailed { .. })),
-        "{answer:?}"
-    );
-    assert!(left <= BUDGET.max_output_bytes);
+#[tokio::test(flavor = "multi_thread")]
+async fn every_build_of_the_archive_guest_extracts_the_same_files() {
+    for (component, target) in EXTRACTORS {
+        let build = format!("{component} for {}", target.as_str());
+        // The checksums are the CRC-32 of that many `x`.
+        for (steps, files, total) in [
+            (
+                "folder d\nwrite d/a 5\nwrite b 3",
+                &[("b", 3, "1c9bea0a"), ("d/a", 5, "42d1e778")][..],
+                3,
+            ),
+            (
+                "write a 3\nsymlink a s",
+                &[("a", 3, "1c9bea0a"), ("s", 3, "1c9bea0a")][..],
+                3,
+            ),
+            // Scratch has its own budget.
+            ("write /tmp/a 4\nwrite b 3", &[("b", 3, "1c9bea0a")][..], 3),
+        ] {
+            let (answer, left) = extract(component, target, steps).await;
+            let answer = answer.unwrap();
+            assert_eq!(
+                answer.status,
+                ArchivePluginStatus::Ok,
+                "{build}: {answer:?}"
+            );
+            assert_eq!(extracted(&answer), files, "{build} {steps:?}");
+            assert_eq!(left, total, "{build} {steps:?}");
+        }
+    }
+}
+
+/// The archive host puts the budget in front of its guest.
+#[tokio::test(flavor = "multi_thread")]
+async fn every_build_of_the_archive_guest_is_stopped_at_its_budget() {
+    for (component, target) in EXTRACTORS {
+        for steps in [
+            "write a 9",
+            "write a 5\nappend a 4",
+            "write a 1\nresize a 9",
+            "write /tmp/a 5",
+            "write a 1\nwrite b 1\nwrite c 1",
+            "write a 1\nwrite b 1\nlink a c",
+            "write a 1\nwrite b 1\nsymlink a c",
+            "folder d\nfolder e",
+        ] {
+            let (answer, left) = extract(component, target, steps).await;
+            assert!(
+                matches!(answer, Err(AppError::ArchiveExtractionFailed { .. })),
+                "{component} for {} {steps:?}: {answer:?}",
+                target.as_str()
+            );
+            assert!(left <= BUDGET.max_output_bytes, "{steps:?} left {left}");
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn no_build_of_the_archive_guest_moves_scratch_files_into_the_output() {
+    for (component, target) in EXTRACTORS {
+        for steps in [
+            "write /tmp/a 1\nrename /tmp/a a",
+            "write /tmp/a 1\nlink /tmp/a a",
+        ] {
+            let (answer, left) = extract(component, target, steps).await;
+            let answer = answer.unwrap();
+            assert_eq!(answer.status, ArchivePluginStatus::Failed, "{answer:?}");
+            assert_eq!(
+                answer.message.as_deref(),
+                Some("PermissionDenied"),
+                "{component} for {} {steps:?}",
+                target.as_str()
+            );
+            assert_eq!(left, 0);
+        }
+    }
+}
+
+/// A guest that waits runs no code that could notice the deadline, and one that
+/// never waits gives nothing else a turn. Both end at it.
+#[tokio::test(flavor = "multi_thread")]
+async fn every_build_of_the_async_archive_guest_ends_at_its_deadline() {
+    for target in RUNNABLE_WASI_TARGETS {
+        let spec = PluginInstanceSpec {
+            timeout: Duration::from_millis(500),
+            ..spec("archive_async", *target)
+        };
+        // The time to compile the module also counts, and is not what is tested.
+        archive::validate_archive_component(&spec.wasm).unwrap();
+        for steps in ["wait 86400", "spin"] {
+            let (answer, left) = extract_with(spec.clone(), steps).await;
+            let Err(AppError::Repository(message)) = answer else {
+                panic!("{} {steps:?}: {answer:?}", target.as_str());
+            };
+            assert!(
+                message.starts_with(
+                    "archive extractor plugin test-archive@1.0.0 timed out during test after 500ms"
+                ),
+                "{} {steps:?}: {message}",
+                target.as_str()
+            );
+            assert_eq!(left, 0);
+        }
+    }
+}
+
+/// Dropping the call, which is how a job is cancelled, ends a guest that waits
+/// or runs.
+#[tokio::test(flavor = "multi_thread")]
+async fn every_build_of_the_async_archive_guest_can_be_cancelled() {
+    for target in RUNNABLE_WASI_TARGETS {
+        let spec = spec("archive_async", *target);
+        archive::validate_archive_component(&spec.wasm).unwrap();
+        for steps in ["wait 86400", "spin"] {
+            let call = extract_with(spec.clone(), steps);
+            assert!(
+                tokio::time::timeout(Duration::from_millis(500), call)
+                    .await
+                    .is_err(),
+                "{} {steps:?}",
+                target.as_str()
+            );
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn every_build_of_the_archive_guest_is_held_to_its_memory() {
+    for (component, target) in EXTRACTORS {
+        let spec = PluginInstanceSpec {
+            memory_max_bytes: Some(16 * 1024 * 1024),
+            ..spec(component, target)
+        };
+        let (answer, _) = extract_with(spec.clone(), "hold 1048576").await;
+        assert_eq!(answer.unwrap().status, ArchivePluginStatus::Ok);
+        let (answer, _) = extract_with(spec, "hold 33554432").await;
+        let Err(AppError::Repository(message)) = answer else {
+            panic!("{component} for {}: {answer:?}", target.as_str());
+        };
+        assert!(
+            message.contains("exceeded its memory limit"),
+            "{component} for {}: {message}",
+            target.as_str()
+        );
+    }
 }
 
 /// How a run of the writer ended.
@@ -480,7 +648,7 @@ async fn write_limited(target: WasiTarget, steps: &str) -> (Ended, Vec<(String, 
 
 #[tokio::test(flavor = "multi_thread")]
 async fn every_build_of_a_guest_writes_within_its_budget() {
-    let cases: [(&str, &[(&str, u64)]); 9] = [
+    let cases: [(&str, &[(&str, u64)]); 10] = [
         ("write a 8", &[("a", 8)]),
         // A byte written twice is one byte of the budget.
         ("write a 8\noverwrite a 8", &[("a", 8)]),
@@ -490,6 +658,7 @@ async fn every_build_of_a_guest_writes_within_its_budget() {
         ("folder d\nwrite d/a 8", &[("d/a", 8)]),
         ("write a 4\nwrite b 4", &[("a", 4), ("b", 4)]),
         ("write a 8\nrename a b", &[("b", 8)]),
+        ("write a 7\nsymlink a s", &[("a", 7), ("s", 7)]),
         // Scratch has its own budget.
         ("write /tmp/a 4\nwrite a 8", &[("a", 8)]),
     ];
@@ -518,6 +687,7 @@ async fn every_build_of_a_guest_is_stopped_at_its_budget() {
         "write /tmp/a 4\nappend /tmp/a 1",
         "write a 1\nwrite b 1\nwrite c 1",
         "write a 1\nwrite b 1\nlink a c",
+        "write a 1\nwrite b 1\nsymlink a c",
         "folder d\nfolder e",
     ] {
         for target in RUNNABLE_WASI_TARGETS {

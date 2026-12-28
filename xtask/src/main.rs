@@ -374,10 +374,12 @@ const TEST_PLUGIN_TARGETS: [(&str, &str); 2] = [
     ("wasm32-wasip3", "plugin-wasip3.wasm"),
 ];
 
-/// The components of `test-plugins/test-components`: one per plugin family, one
-/// more indexer, and one that only writes files.
-const TEST_COMPONENTS: [&str; 8] = [
+/// The components of `test-plugins/test-components`: one per plugin family,
+/// one more archive extractor and one more indexer, and one that only writes
+/// files.
+const TEST_COMPONENTS: [&str; 9] = [
     "archive",
+    "archive_async",
     "download_client",
     "indexer_json",
     "indexer_rows",

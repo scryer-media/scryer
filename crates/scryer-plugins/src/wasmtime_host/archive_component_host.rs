@@ -4,7 +4,7 @@
 //! private `TMPDIR` scratch dir, a memory cap, and an epoch deadline. The
 //! crypto/CRC cores back the world's `crypto` import.
 //!
-//! Three package versions are served. `@1.1.0` adds the catalog `crc` import;
+//! Four package versions are served. `@1.1.0` adds the catalog `crc` import;
 //! its world exports are identical to `@1.0.0`, so both `crypto`
 //! interfaces are registered in one linker and a single `@1.1.0` export
 //! binding drives either kind of guest.
@@ -13,9 +13,10 @@
 //! content is in its preopened directories, so the interface has nothing to
 //! hold and every call answers `not-available`.
 //!
-//! An extractor whose files are Preview 3 ones is refused: the `process` export
-//! of all three versions is a plain function, from which such a guest cannot wait
-//! for a read or a write to end.
+//! `@1.3.0` imports what 1.2 does and makes `process` an `async func`. The type
+//! of that export tells it apart, and only its extractors may use Preview 3
+//! files: from the plain function of the earlier versions a guest cannot wait
+//! for such a read or write to end, so one built that way is refused.
 //!
 //! Instance-per-request: one `process` call per plugin invocation, then the whole `Store` is dropped.
 
@@ -53,6 +54,16 @@ mod contract_v1_1 {
         world: "scryer:archive/archive-extractor@1.1.0",
         path: "wit/archive-v1.1.0",
         imports: { "scryer:archive/crypto.crc": trappable },
+        exports: { default: async },
+    });
+}
+
+mod contract_v1_3 {
+    wasmtime::component::bindgen!({
+        world: "scryer:archive/archive-extractor@1.3.0",
+        // The imports are those of 1.1 and the held payload interface, whose
+        // hosts are registered for the earlier versions.
+        path: ["wit/payload-v1.0.0", "wit/archive-v1.1.0", "wit/archive-v1.3.0"],
         exports: { default: async },
     });
 }
@@ -232,10 +243,22 @@ const fn catalog_algorithm(algorithm: crypto_v1_1::CrcAlgorithm) -> crc_turbo::C
     }
 }
 
+/// The export bindings: one serves 1.0, 1.1 and 1.2, which export the same
+/// functions and differ in their imports only.
+enum ArchiveInstancePre {
+    V1_1(contract_v1_1::ArchiveExtractorPre<ArchiveComponentCtx>),
+    V1_3(contract_v1_3::ArchiveExtractorPre<ArchiveComponentCtx>),
+}
+
+enum ArchivePlugin {
+    V1_1(contract_v1_1::ArchiveExtractor),
+    V1_3(contract_v1_3::ArchiveExtractor),
+}
+
 /// A compiled archive component plus its pre-instantiated world binding.
 pub(crate) struct ArchiveComponentRuntime {
     module: Arc<CompiledModule>,
-    instance_pre: contract_v1_1::ArchiveExtractorPre<ArchiveComponentCtx>,
+    instance_pre: ArchiveInstancePre,
 }
 
 impl ArchiveComponentRuntime {
@@ -279,16 +302,23 @@ impl ArchiveComponentRuntime {
         let raw_instance_pre = linker
             .instantiate_pre(&module.component)
             .map_err(|error| format!("failed to preinstantiate archive component: {error:#}"))?;
-        // The 1.0, 1.1 and 1.2 worlds export the same functions, so the 1.1
-        // export binding serves them all; only the imports differ, and all are
-        // linked.
-        let instance_pre = contract_v1_1::ArchiveExtractorPre::new(raw_instance_pre).map_err(
-            |error| {
-                format!(
-                    "archive component exports do not match scryer:archive/archive-extractor@1.1.0 (or @1.0.0): {error:#}"
-                )
-            },
-        )?;
+        let instance_pre = if wasi::process_is_async(&module.component) == Some(true) {
+            contract_v1_3::ArchiveExtractorPre::new(raw_instance_pre)
+                .map(ArchiveInstancePre::V1_3)
+                .map_err(|error| {
+                    format!(
+                        "archive component exports do not match scryer:archive/archive-extractor@1.3.0: {error:#}"
+                    )
+                })?
+        } else {
+            contract_v1_1::ArchiveExtractorPre::new(raw_instance_pre)
+                .map(ArchiveInstancePre::V1_1)
+                .map_err(|error| {
+                    format!(
+                        "archive component exports do not match scryer:archive/archive-extractor@1.1.0 (or @1.0.0): {error:#}"
+                    )
+                })?
+        };
         Ok(Self {
             module,
             instance_pre,
@@ -304,10 +334,9 @@ impl ArchiveComponentRuntime {
         &self,
         wasi: WasiCtx,
         memory_max_bytes: Option<usize>,
-        timeout: Duration,
+        deadline: tokio::time::Instant,
         filesystem_limits: ArchiveExtractionLimits,
-    ) -> Result<(Store<ArchiveComponentCtx>, contract_v1_1::ArchiveExtractor), wasmtime::Error>
-    {
+    ) -> Result<(Store<ArchiveComponentCtx>, ArchivePlugin), wasmtime::Error> {
         let mut store = Store::new(
             self.module.component.engine(),
             ArchiveComponentCtx {
@@ -318,12 +347,20 @@ impl ArchiveComponentRuntime {
             },
         );
         store.limiter(|ctx: &mut ArchiveComponentCtx| &mut ctx.limits);
-        configure_epoch_deadline(&mut store, tokio::time::Instant::now() + timeout);
-        let plugin = wasi::run_guest(
-            self.wasi_generations(),
-            self.instance_pre.instantiate_async(&mut store),
-        )
-        .await?;
+        configure_epoch_deadline(&mut store, deadline);
+        let generations = self.wasi_generations();
+        let plugin = match &self.instance_pre {
+            ArchiveInstancePre::V1_1(instance_pre) => {
+                wasi::run_guest(generations, instance_pre.instantiate_async(&mut store))
+                    .await
+                    .map(ArchivePlugin::V1_1)?
+            }
+            ArchiveInstancePre::V1_3(instance_pre) => {
+                wasi::run_guest(generations, instance_pre.instantiate_async(&mut store))
+                    .await
+                    .map(ArchivePlugin::V1_3)?
+            }
+        };
         Ok((store, plugin))
     }
 }
@@ -346,6 +383,46 @@ fn configure_epoch_deadline<T: Send + 'static>(
             ))
         }
     });
+}
+
+/// Call `describe`, a plain function in every version.
+async fn call_describe(
+    store: &mut Store<ArchiveComponentCtx>,
+    plugin: &ArchivePlugin,
+) -> Result<Vec<u8>, wasmtime::Error> {
+    match plugin {
+        ArchivePlugin::V1_1(plugin) => plugin.call_describe(&mut *store).await,
+        ArchivePlugin::V1_3(plugin) => plugin.call_describe(&mut *store).await,
+    }
+}
+
+/// Call `process` on whichever version the artifact was bound to.
+///
+/// The epoch deadline ends a guest that is running. An `async` export also
+/// waits, for a read, a write or a timer, and no guest code runs then to reach
+/// an epoch check, so that call is bounded by the same deadline here as well.
+/// Both ends are the same trap to the caller.
+async fn call_process(
+    store: &mut Store<ArchiveComponentCtx>,
+    plugin: &ArchivePlugin,
+    request: &[u8],
+    deadline: tokio::time::Instant,
+) -> Result<Result<Vec<u8>, &'static str>, wasmtime::Error> {
+    match plugin {
+        ArchivePlugin::V1_1(plugin) => plugin
+            .call_process(&mut *store, request)
+            .await
+            .map(|result| result.map_err(invocation_error_label)),
+        ArchivePlugin::V1_3(plugin) => {
+            let request = request.to_vec();
+            let call = store
+                .run_concurrent(async move |accessor| plugin.call_process(accessor, request).await);
+            tokio::time::timeout_at(deadline, call)
+                .await
+                .map_err(|_| wasmtime::Error::from(wasmtime::Trap::Interrupt))??
+                .map(|result| result.map_err(invocation_error_label_v1_3))
+        }
+    }
 }
 
 /// Extract a descriptor from an archive component through the world's
@@ -382,27 +459,29 @@ async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, ComponentLoadEr
         .instantiate(
             wasi,
             None,
-            DESCRIBE_TIMEOUT,
+            tokio::time::Instant::now() + DESCRIBE_TIMEOUT,
             ArchiveExtractionLimits::default(),
         )
         .await
         .map_err(|error| {
             format!("failed to instantiate archive component for describe: {error:#}")
         })?;
-    let descriptor_json =
-        wasi::run_guest(runtime.wasi_generations(), plugin.call_describe(&mut store))
-            .await
-            .map_err(|error| {
-                let denied = store.data().limits.memory_denied;
-                let failure = error::classify_error(&error, denied);
-                let stderr_tail = tail_of(&stderr);
-                format!(
-                    "archive component describe failed ({:?}): {}{}",
-                    failure.kind,
-                    failure.detail,
-                    stderr_suffix(&stderr_tail)
-                )
-            })?;
+    let descriptor_json = wasi::run_guest(
+        runtime.wasi_generations(),
+        call_describe(&mut store, &plugin),
+    )
+    .await
+    .map_err(|error| {
+        let denied = store.data().limits.memory_denied;
+        let failure = error::classify_error(&error, denied);
+        let stderr_tail = tail_of(&stderr);
+        format!(
+            "archive component describe failed ({:?}): {}{}",
+            failure.kind,
+            failure.detail,
+            stderr_suffix(&stderr_tail)
+        )
+    })?;
     // Plugin-produced JSON: decoded with the tolerance plugins were built against.
     let descriptor = scryer_codec::json::legacy::from_slice::<PluginDescriptor>(&descriptor_json)
         .map_err(|error| {
@@ -492,8 +571,9 @@ async fn instrumented_archive_component(
         _scratch,
     } = sandbox::prepare_component_sandbox(runtime.wasi_generations(), &spec.preopens).await?;
 
+    let deadline = tokio::time::Instant::now() + spec.timeout;
     let (mut store, plugin) = match runtime
-        .instantiate(wasi, spec.memory_max_bytes, spec.timeout, filesystem_limits)
+        .instantiate(wasi, spec.memory_max_bytes, deadline, filesystem_limits)
         .await
     {
         Ok(instantiated) => instantiated,
@@ -512,7 +592,7 @@ async fn instrumented_archive_component(
 
     let call_result = wasi::run_guest(
         runtime.wasi_generations(),
-        plugin.call_process(&mut store, request_json),
+        call_process(&mut store, &plugin, request_json, deadline),
     )
     .await;
     // A guest may return while retaining a nonblocking file stream. Finish
@@ -545,10 +625,8 @@ async fn instrumented_archive_component(
     let response_bytes = match call_result {
         Ok(Ok(response_bytes)) => response_bytes,
         Ok(Err(invocation_error)) => {
-            let failure = error::protocol_failure(format!(
-                "archive component reported {}",
-                invocation_error_label(invocation_error)
-            ));
+            let failure =
+                error::protocol_failure(format!("archive component reported {invocation_error}"));
             return Err(finish_error(
                 &invocation,
                 spec.timeout,
@@ -625,6 +703,14 @@ const fn invocation_error_label(error: InvocationError) -> &'static str {
         InvocationError::Failed => "failed",
         InvocationError::Cancelled => "cancelled",
         InvocationError::InvalidResponse => "invalid-response",
+    }
+}
+
+const fn invocation_error_label_v1_3(error: contract_v1_3::InvocationError) -> &'static str {
+    match error {
+        contract_v1_3::InvocationError::Failed => "failed",
+        contract_v1_3::InvocationError::Cancelled => "cancelled",
+        contract_v1_3::InvocationError::InvalidResponse => "invalid-response",
     }
 }
 
@@ -716,6 +802,17 @@ mod tests {
         ArchivePluginOperation, ArchivePluginProcessRequest, ArchivePluginStatus,
     };
     use std::assert_matches;
+
+    /// The contract is published with the plugin development kit, which carries
+    /// its own copy. An edit here alone would make the two differ.
+    #[test]
+    fn the_1_3_contract_is_the_published_one() {
+        let contract = include_bytes!("../../wit/archive-v1.3.0/archive.wit");
+        assert_eq!(
+            blake3::hash(contract).to_hex().as_str(),
+            "c2af75faca9a72332ea89b8ea803a2f53b6ea8cae103da94ac7de8461fd40fec"
+        );
+    }
 
     #[test]
     fn a_filesystem_quota_denial_is_an_extraction_failure() {

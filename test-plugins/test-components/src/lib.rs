@@ -4,13 +4,15 @@
 //! standard library, so the same source is built for every WASI target and
 //! imports the interfaces of that target's generation.
 
+pub mod archive;
 pub mod search;
 
 use std::collections::HashMap;
+use std::ffi::{CString, c_char, c_int};
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use scryer_plugin_sdk::{PluginDescriptor, ProviderDescriptor};
 
@@ -78,6 +80,22 @@ fn fill(file: &mut fs::File, bytes: usize) -> io::Result<()> {
     file.write_all(&vec![b'x'; bytes])
 }
 
+/// The standard library has no stable way to make one on WASI.
+fn symlink(target: &str, link: &Path) -> io::Result<()> {
+    unsafe extern "C" {
+        #[link_name = "symlink"]
+        fn c_symlink(target: *const c_char, link: *const c_char) -> c_int;
+    }
+    let target = CString::new(target)?;
+    let link = CString::new(link.to_string_lossy().as_bytes())?;
+    // SAFETY: both are strings with their terminator that outlive the call.
+    if unsafe { c_symlink(target.as_ptr(), link.as_ptr()) } == 0 {
+        Ok(())
+    } else {
+        Err(io::Error::last_os_error())
+    }
+}
+
 fn run_step(output: &Path, step: &str) -> io::Result<()> {
     let words = step.split_whitespace().collect::<Vec<_>>();
     // An absolute path replaces the folder it is joined to.
@@ -100,6 +118,18 @@ fn run_step(output: &Path, step: &str) -> io::Result<()> {
         ["folder", name] => fs::create_dir(path(name)),
         ["rename", from, to] => fs::rename(path(from), path(to)),
         ["link", from, to] => fs::hard_link(path(from), path(to)),
+        ["symlink", target, name] => symlink(target, &path(name)),
+        ["wait", seconds] => {
+            std::thread::sleep(Duration::from_secs(bytes(seconds)? as u64));
+            Ok(())
+        }
+        ["spin"] => loop {
+            std::hint::black_box(());
+        },
+        ["hold", count] => {
+            std::hint::black_box(vec![1u8; bytes(count)?]);
+            Ok(())
+        }
         _ => Err(io::ErrorKind::InvalidInput.into()),
     }
 }
@@ -113,6 +143,9 @@ fn run_step(output: &Path, step: &str) -> io::Result<()> {
 /// - `resize <path> <bytes>` sets the size of a file
 /// - `folder <path>` creates a folder
 /// - `rename <path> <path>` and `link <path> <path>`
+/// - `symlink <target> <path>`, with the target as it is written
+/// - `wait <seconds>` sleeps, and `spin` never ends
+/// - `hold <bytes>` fills that much memory
 pub fn run_steps(folder: &Path, steps: &str) -> io::Result<()> {
     steps.lines().try_for_each(|step| run_step(folder, step))
 }
