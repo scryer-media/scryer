@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useMemo } from "react";
 import {
   Select,
   SelectContent,
@@ -18,7 +18,15 @@ import {
   formatDiscDuration,
 } from "@/lib/utils/disc-review";
 import { useTranscodingAvailable } from "@/lib/hooks/use-transcoding-available";
+import type { OpticalTitleNotOffered } from "@/lib/graphql/optical";
+import { selectorId } from "@/lib/utils/dom-ids";
 import { importHoldReasonKey } from "@/lib/utils/download-queue";
+import { discTitleName } from "@/lib/utils/optical-pieces";
+import { withheldTitleReason } from "@/lib/utils/optical-withheld-reason";
+import {
+  longestFirst,
+  withWithheldTitles,
+} from "@/lib/utils/optical-withheld-rows";
 import { probeWarningText } from "@/lib/utils/probe-warning";
 import type {
   ManualDiscFolder,
@@ -161,6 +169,8 @@ export function ManualDiscSelectionControl({
 /** The value of the choice that imports nothing: an item cannot be empty. */
 const SKIP_TITLE = "__skip__";
 
+const NONE_WITHHELD: readonly OpticalTitleNotOffered[] = [];
+
 type FolderProps = {
   folder: ManualDiscFolder;
   value: ManualDiscSelection | null;
@@ -170,6 +180,10 @@ type FolderProps = {
    * a drive is a DVD as often as a Blu-ray, and was not downloaded.
    */
   intro?: string;
+  /** Titles that cannot be picked: they are listed at their place with why. */
+  withheld?: readonly OpticalTitleNotOffered[];
+  /** The start of the id of each withheld title's line. */
+  withheldId?: string;
 };
 
 /**
@@ -182,8 +196,14 @@ export function ManualDiscFolderSelectionControl({
   value,
   onChange,
   intro,
+  withheld = NONE_WITHHELD,
+  withheldId = "disc-title-withheld",
 }: FolderProps) {
   const t = useTranslate();
+  const entries = useMemo(
+    () => withWithheldTitles(folder.titles, withheld, longestFirst),
+    [folder.titles, withheld],
+  );
   // A disc folder becomes a movie file through a transcode job, so its title
   // is picked only while transcoding is offered.
   const transcodingAvailable = useTranscodingAvailable();
@@ -221,11 +241,34 @@ export function ManualDiscFolderSelectionControl({
               <SelectItem value={SKIP_TITLE}>
                 {t("mediaInfo.discSkip")}
               </SelectItem>
-              {folder.titles.map((title) => (
-                <SelectItem key={title.id} value={title.id}>
-                  {discFolderTitleLabel(title, folder, t)}
-                </SelectItem>
-              ))}
+              {entries.map((entry) =>
+                entry.kind === "WITHHELD" ? (
+                  <SelectItem
+                    key={`withheld:${entry.title.discTitleId}`}
+                    id={selectorId(
+                      withheldId,
+                      "option",
+                      entry.title.discTitleId,
+                    )}
+                    value={entry.title.discTitleId}
+                    disabled
+                  >
+                    <span className="block">
+                      {discTitleName(entry.title.discTitleId, t)}
+                      {" · "}
+                      {formatDiscDuration(entry.title.durationSeconds) ??
+                        t("label.unknown")}
+                      <span className="block text-xs">
+                        {withheldTitleReason(entry.title, t)}
+                      </span>
+                    </span>
+                  </SelectItem>
+                ) : (
+                  <SelectItem key={entry.title.id} value={entry.title.id}>
+                    {discFolderTitleLabel(entry.title, folder, t)}
+                  </SelectItem>
+                ),
+              )}
             </SelectContent>
           </Select>
         </div>
@@ -241,13 +284,32 @@ export function ManualDiscFolderSelectionControl({
           })}
         </p>
       )}
-      {folder.titles.length > 0 && (
+      {entries.length > 0 && (
         <details className="border-t pt-2">
           <summary className="cursor-pointer font-medium">
             {t("mediaFile.discInspectTitles")}
           </summary>
           <ul className="mt-1 space-y-1">
-            {folder.titles.map((title) => {
+            {entries.map((entry) => {
+              if (entry.kind === "WITHHELD") {
+                const { discTitleId, durationSeconds } = entry.title;
+                return (
+                  <li
+                    key={`withheld:${discTitleId}`}
+                    id={selectorId(withheldId, discTitleId)}
+                    className="text-muted-foreground"
+                  >
+                    <span className="font-medium">
+                      {discTitleName(discTitleId, t)}
+                    </span>{" "}
+                    {formatDiscDuration(durationSeconds) ?? t("label.unknown")}
+                    <span className="block">
+                      {withheldTitleReason(entry.title, t)}
+                    </span>
+                  </li>
+                );
+              }
+              const { title } = entry;
               const audio = discFolderAudioTracks(title.audioTracks, t);
               const subtitles = discFolderLanguages(title.subtitleTracks);
               const sameClips = discFolderSameClipsNote(title, t);

@@ -70,6 +70,7 @@ import type { SuggestionOrigin } from "@/lib/utils/optical-episode-suggestions";
 import type {
   OpticalEarlyPreviews,
   OpticalPreviewAvailability,
+  OpticalTitleNotOffered,
 } from "@/lib/graphql/optical";
 import type { OpticalChapterRange } from "@/lib/utils/optical-piece-types";
 import {
@@ -98,6 +99,11 @@ import {
   opticalMappingFlags,
   opticalTitlesGrouped,
 } from "@/lib/utils/optical-mapping";
+import { withheldTitleReason } from "@/lib/utils/optical-withheld-reason";
+import {
+  inDiscOrder,
+  withWithheldTitles,
+} from "@/lib/utils/optical-withheld-rows";
 
 /** One disc title in the mapping table. */
 export type OpticalMappingTitle = DiscMenuTitle &
@@ -139,6 +145,7 @@ const ORIGIN_KEYS: Record<SuggestionOrigin, string> = {
 
 const NO_TITLES: ReadonlySet<string> = new Set();
 const NO_MOVIES: readonly never[] = [];
+const NONE_WITHHELD: readonly OpticalTitleNotOffered[] = [];
 
 /** What the episode picker offers, built once for every title's picker. */
 function useEpisodePicker(episodes: readonly OpticalMappingEpisode[]) {
@@ -165,10 +172,48 @@ function useEpisodePicker(episodes: readonly OpticalMappingEpisode[]) {
 }
 type EpisodePicker = ReturnType<typeof useEpisodePicker>;
 
+/** A title Scryer does not offer: its line in the table says why. */
+function WithheldTitleRow({
+  id,
+  title,
+  columns,
+}: {
+  id: string;
+  title: OpticalTitleNotOffered;
+  /** How many columns the table has. */
+  columns: number;
+}) {
+  const t = useTranslate();
+  return (
+    <TableRow
+      id={id}
+      className={cn(
+        SECTION_TABLE_ROW_CLASS,
+        "text-muted-foreground max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-center max-sm:gap-2 max-sm:p-3",
+      )}
+    >
+      <TableCell className="font-medium whitespace-nowrap max-sm:p-0">
+        {discTitleName(title.discTitleId, t)}
+      </TableCell>
+      <TableCell className="whitespace-nowrap tabular-nums max-sm:p-0 max-sm:text-right">
+        {formatDiscDuration(title.durationSeconds) ?? t("label.unknown")}
+      </TableCell>
+      {/* Nothing to choose or preview: the reason takes the rest. */}
+      <TableCell
+        colSpan={columns - 2}
+        className="text-xs max-sm:col-span-2 max-sm:min-w-0 max-sm:p-0 sm:max-w-0"
+      >
+        {withheldTitleReason(title, t)}
+      </TableCell>
+    </TableRow>
+  );
+}
+
 /** The table of disc titles and the episodes each holds, a line each. */
 function OpticalMappingTable({
   id,
   titles,
+  withheld,
   picker,
   assignments,
   filled,
@@ -187,6 +232,8 @@ function OpticalMappingTable({
 }: {
   id: string;
   titles: readonly OpticalMappingTitle[];
+  /** The titles Scryer does not offer, drawn at their place with why. */
+  withheld: readonly OpticalTitleNotOffered[];
   picker: EpisodePicker;
   assignments: OpticalEpisodeAssignments;
   /** The titles whose episode Scryer filled in. */
@@ -238,7 +285,11 @@ function OpticalMappingTable({
   const wholeTitle = useMemo(() => onlyWholeTitle(titles), [titles]);
   // A title's parts, a playlist's items or runs of chapters, are listed
   // under it, in playing order.
-  const rows = useMemo(() => opticalTitlesGrouped(titles), [titles]);
+  const rows = useMemo(
+    () =>
+      withWithheldTitles(opticalTitlesGrouped(titles), withheld, inDiscOrder),
+    [titles, withheld],
+  );
   const labels = useMemo(
     () => new Map(titles.map((title) => [title.id, title.label])),
     [titles],
@@ -278,7 +329,19 @@ function OpticalMappingTable({
             </TableRow>
           </TableHeader>
           <TableBody className="max-sm:block">
-            {rows.map((title, index) => {
+            {rows.map((entry) => {
+              if (entry.kind === "WITHHELD") {
+                const { discTitleId } = entry.title;
+                return (
+                  <WithheldTitleRow
+                    key={`withheld:${discTitleId}`}
+                    id={selectorId(id, "withheld", discTitleId)}
+                    title={entry.title}
+                    columns={columns}
+                  />
+                );
+              }
+              const { title, index } = entry;
               const rowId = selectorId(id, "title", index);
               const chosen = assignments.get(title.id) ?? [];
               const refused = refusal?.titleIds.has(title.id) ?? false;
@@ -722,6 +785,7 @@ export function OpticalSeriesMapping({
   previewAvailability = null,
   earlyPreviews = null,
   titles,
+  withheld = NONE_WITHHELD,
   removed = [],
   episodes,
   assignments,
@@ -760,6 +824,8 @@ export function OpticalSeriesMapping({
   /** The stills taken ahead of the read; null before they were read. */
   earlyPreviews?: OpticalEarlyPreviews | null;
   titles: readonly OpticalMappingTitle[];
+  /** The titles Scryer does not offer: the table says why, no more. */
+  withheld?: readonly OpticalTitleNotOffered[];
   /** The titles removed from the list, which can be put back. */
   removed?: readonly DiscMenuTitle[];
   episodes: readonly OpticalMappingEpisode[];
@@ -988,6 +1054,7 @@ export function OpticalSeriesMapping({
       <OpticalMappingTable
         id={selectorId(id, "titles")}
         titles={titles}
+        withheld={withheld}
         picker={picker}
         assignments={assignments}
         filled={filled}

@@ -17894,9 +17894,6 @@ const tr: LocaleDictionary = {
     "Çalışan başlıklarını kopyalayamadığı için diskin tamamı Scryer'a gönderilir.",
   "optical.place.alreadyStarted":
     "Önceki bir okuma bir kısmını zaten gönderdiği için diskin tamamı Scryer'a gönderilir.",
-  "optical.withheld.title": "Scryer'ın içe aktaramadığı başlıklar",
-  "optical.withheld.help":
-    "Bu başlıklar bir bölüm olacak kadar uzun, bu yüzden bu diskin bir bölümü aralarında olabilir.",
   "optical.reader.ready": "{{reader}} hazır",
   "optical.reader.missingExecutable": "{{reader}}: yüklü değil",
   "optical.reader.missingKeys": "{{reader}}: anahtar dosyası eksik",

@@ -18191,9 +18191,6 @@ const ja: LocaleDictionary = {
     "ワーカーがタイトルをコピーできないため、ディスク全体を Scryer に送ります。",
   "optical.place.alreadyStarted":
     "以前の読み取りですでに一部が送られているため、ディスク全体を Scryer に送ります。",
-  "optical.withheld.title": "Scryer がインポートできないタイトル",
-  "optical.withheld.help":
-    "これらのタイトルはエピソードになり得る長さなので、このディスクのエピソードが含まれている可能性があります。",
   "optical.reader.ready": "{{reader}} 準備完了",
   "optical.reader.missingExecutable": "{{reader}}: 未インストール",
   "optical.reader.missingKeys": "{{reader}}: キーファイルがありません",

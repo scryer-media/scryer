@@ -18194,9 +18194,6 @@ const nb: LocaleDictionary = {
     "Hele platen sendes til Scryer fordi arbeideren ikke kan kopiere titlene.",
   "optical.place.alreadyStarted":
     "Hele platen sendes til Scryer fordi en tidligere lesing allerede har sendt en del av den.",
-  "optical.withheld.title": "Titler Scryer ikke kan importere",
-  "optical.withheld.help":
-    "Disse titlene er lange nok til å være en episode, så en av platens episoder kan være blant dem.",
   "optical.reader.ready": "{{reader}} klar",
   "optical.reader.missingExecutable": "{{reader}}: ikke installert",
   "optical.reader.missingKeys": "{{reader}}: nøkkelfil mangler",

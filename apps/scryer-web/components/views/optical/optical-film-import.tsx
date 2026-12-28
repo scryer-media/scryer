@@ -2,7 +2,10 @@ import { Disc3, Film, Tv } from "lucide-react";
 import { ManualDiscFolderSelectionControl } from "@/components/dialogs/manual-disc-selection";
 import { Button } from "@/components/ui/button";
 import { useTranslate } from "@/lib/context/translate-context";
-import type { OpticalImportProgressState } from "@/lib/graphql/optical";
+import type {
+  OpticalImportProgressState,
+  OpticalTitleNotOffered,
+} from "@/lib/graphql/optical";
 import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
@@ -162,11 +165,14 @@ export function OpticalStandingLines({
 export function OpticalFilmTitleList({
   id,
   folder,
+  withheld,
   value,
   onChange,
 }: {
   id: string;
   folder: ManualDiscFolder;
+  /** The titles Scryer does not offer: the list says why, no more. */
+  withheld?: readonly OpticalTitleNotOffered[];
   value: ManualDiscSelection | null;
   onChange: (value: ManualDiscSelection | null) => void;
 }) {
@@ -175,6 +181,8 @@ export function OpticalFilmTitleList({
     <section id={id}>
       <ManualDiscFolderSelectionControl
         folder={folder}
+        withheld={withheld}
+        withheldId={selectorId(id, "withheld")}
         value={value}
         onChange={onChange}
         intro={t("optical.film.chooseTitle")}

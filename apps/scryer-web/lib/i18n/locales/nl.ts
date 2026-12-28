@@ -18264,9 +18264,6 @@ const nl: LocaleDictionary = {
     "De hele schijf wordt naar Scryer gestuurd, omdat de worker de titels niet kan kopiëren.",
   "optical.place.alreadyStarted":
     "De hele schijf wordt naar Scryer gestuurd, omdat een eerdere lezing al een deel heeft gestuurd.",
-  "optical.withheld.title": "Titels die Scryer niet kan importeren",
-  "optical.withheld.help":
-    "Deze titels zijn lang genoeg om een aflevering te zijn, dus er kan een aflevering van deze schijf bij zitten.",
   "optical.reader.ready": "{{reader}} gereed",
   "optical.reader.missingExecutable": "{{reader}}: niet geïnstalleerd",
   "optical.reader.missingKeys": "{{reader}}: sleutelbestand ontbreekt",

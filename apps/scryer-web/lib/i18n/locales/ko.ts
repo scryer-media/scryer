@@ -17746,9 +17746,6 @@ const ko: LocaleDictionary = {
     "워커가 타이틀을 복사할 수 없으므로 디스크 전체를 Scryer로 보냅니다.",
   "optical.place.alreadyStarted":
     "이전 읽기에서 이미 일부를 보냈으므로 디스크 전체를 Scryer로 보냅니다.",
-  "optical.withheld.title": "Scryer가 가져올 수 없는 타이틀",
-  "optical.withheld.help":
-    "이 타이틀들은 에피소드일 만큼 길어서 이 디스크의 에피소드가 포함되어 있을 수 있습니다.",
   "optical.reader.ready": "{{reader}} 준비됨",
   "optical.reader.missingExecutable": "{{reader}}: 설치되지 않음",
   "optical.reader.missingKeys": "{{reader}}: 키 파일 없음",

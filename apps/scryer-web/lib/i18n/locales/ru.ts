@@ -18346,9 +18346,6 @@ const ru: LocaleDictionary = {
     "Весь диск отправляется в Scryer, потому что обработчик не может скопировать его заголовки.",
   "optical.place.alreadyStarted":
     "Весь диск отправляется в Scryer, потому что предыдущее чтение уже отправило его часть.",
-  "optical.withheld.title": "Заголовки, которые Scryer не может импортировать",
-  "optical.withheld.help":
-    "Эти заголовки достаточно длинные, чтобы быть серией, поэтому среди них может быть серия с этого диска.",
   "optical.reader.ready": "{{reader}} готов",
   "optical.reader.missingExecutable": "{{reader}}: не установлен",
   "optical.reader.missingKeys": "{{reader}}: нет файла ключей",

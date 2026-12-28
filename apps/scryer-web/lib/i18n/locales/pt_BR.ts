@@ -18375,9 +18375,6 @@ const pt_BR: LocaleDictionary = {
     "O disco inteiro é enviado ao Scryer porque o worker não consegue copiar os títulos.",
   "optical.place.alreadyStarted":
     "O disco inteiro é enviado ao Scryer porque uma leitura anterior já enviou parte dele.",
-  "optical.withheld.title": "Títulos que o Scryer não pode importar",
-  "optical.withheld.help":
-    "Estes títulos são longos o bastante para ser um episódio, então pode haver um episódio deste disco entre eles.",
   "optical.reader.ready": "{{reader}} pronto",
   "optical.reader.missingExecutable": "{{reader}}: não instalado",
   "optical.reader.missingKeys": "{{reader}}: arquivo de chaves ausente",

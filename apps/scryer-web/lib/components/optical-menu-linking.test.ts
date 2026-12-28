@@ -11,7 +11,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createServer, type ViteDevServer } from "vite";
 import type { Translate } from "@/components/root/types";
 import en from "../i18n/locales/en.ts";
+import { opticalRefusalMessage } from "../utils/optical-error-message.ts";
 import { interpolate } from "../i18n/types.ts";
+import type { OpticalTitleNotOffered } from "../graphql/optical.ts";
 import type {
   DiscMenu,
   MenuButton,
@@ -109,7 +111,14 @@ before(async () => {
   const mapping = await server.ssrLoadModule(
     "/components/views/optical/optical-series-mapping.tsx",
   );
-  const modules: Record<string, Record<string, unknown>> = { panel, mapping };
+  const film = await server.ssrLoadModule(
+    "/components/views/optical/optical-film-import.tsx",
+  );
+  const modules: Record<string, Record<string, unknown>> = {
+    panel,
+    mapping,
+    film,
+  };
   render = (module, name, props) =>
     renderToStaticMarkup(
       createElement(
@@ -159,6 +168,10 @@ const renderMapping = (assignments: [string, string[]][], over: object = {}) =>
     onChoose: () => {},
     ...over,
   });
+
+/** `text` as markup spells it. */
+const renderText = (text: string) =>
+  renderToStaticMarkup(createElement("i", null, text)).slice(3, -4);
 
 /** Everything drawn before the menu page. */
 const above = (html: string, pageId: string) => {
@@ -537,4 +550,96 @@ test("a menu that came in part says so under its page", () => {
     renderPanel({ menu: { ...menu, pagesOutcome: { state, failure: null } } });
   assert.ok(under("PARTIAL").includes('id="menu-partial"'));
   assert.ok(!under("COMPLETE").includes('id="menu-partial"'));
+});
+
+const withheldTitles: OpticalTitleNotOffered[] = [
+  {
+    discTitleId: "t2.5",
+    reason: "OPTICAL_TITLE_NAVIGATION_UNSUPPORTED",
+    navigation: ["PROGRAM_CHAIN_LOOP"],
+    durationSeconds: 1500,
+  },
+  {
+    discTitleId: "t4",
+    reason: "OPTICAL_TITLE_STILL",
+    navigation: [],
+    durationSeconds: null,
+  },
+];
+const LOOP = t("mediaInfo.dvdNavigation.PROGRAM_CHAIN_LOOP");
+const STILL = opticalRefusalMessage("OPTICAL_TITLE_STILL", t);
+/** The ids drawn, in the order they are drawn, of `wanted`. */
+const drawn = (html: string, wanted: RegExp) =>
+  [...html.matchAll(/ id="([^"]*)"/g)]
+    .map((match) => match[1]!)
+    .filter((id) => wanted.test(id));
+
+test("a title that is not offered is a row of the listing with its reason", () => {
+  for (const locked of [false, true]) {
+    const html = renderMapping([["t1", ["e1"]]], {
+      withheld: withheldTitles,
+      locked,
+    });
+    assert.deepEqual(
+      drawn(html, /^map-titles-(title-\d+|withheld-[a-z0-9-]+)$/),
+      [
+        "map-titles-title-0",
+        "map-titles-title-1",
+        "map-titles-withheld-t2-5",
+        "map-titles-title-2",
+        "map-titles-withheld-t4",
+      ],
+    );
+    const loop = element(html, "map-titles-withheld-t2-5", "tr");
+    assert.ok(loop.includes(renderText(LOOP)));
+    assert.ok(loop.includes("Title t2.5"));
+    const still = element(html, "map-titles-withheld-t4", "tr");
+    assert.ok(still.includes(renderText(STILL)));
+    // Neither can be mapped, previewed or removed.
+    for (const row of [loop, still]) {
+      assert.doesNotMatch(row, /<(button|input|select)|role="(alert|status)"/);
+    }
+  }
+});
+
+test("a listing without withheld titles is drawn as before", () => {
+  assert.equal(renderMapping([], { withheld: [] }), renderMapping([]));
+});
+
+test("a film's list says why a title is not offered, at its place", () => {
+  const title = (id: string, durationSeconds: number) => ({
+    id,
+    durationSeconds,
+    chapterCount: 1,
+    clipCount: 1,
+    angleCount: 1,
+    audioTracks: [],
+    subtitleTracks: [],
+    dolbyVision: false,
+    sameClipsAs: [],
+    sameClipsCopiedTitleId: null,
+  });
+  const html = render("film", "OpticalFilmTitleList", {
+    id: "film",
+    folder: {
+      holdReasonCode: null,
+      automaticTitleId: null,
+      titleCount: 2,
+      titles: [title("t1", 7200), title("t3", 1400)],
+    },
+    withheld: withheldTitles,
+    value: null,
+    onChange: () => {},
+  });
+  assert.deepEqual(drawn(html, /^film-withheld/), [
+    "film-withheld-t2-5",
+    "film-withheld-t4",
+  ]);
+  const row = element(html, "film-withheld-t2-5", "li");
+  assert.ok(row.includes(renderText(LOOP)));
+  assert.doesNotMatch(row, /<(button|input|select)/);
+  // By length: after the film, before the shorter title.
+  const at = (text: string) => html.lastIndexOf(text);
+  assert.ok(at("Title t1") < at("Title t2.5"));
+  assert.ok(at("Title t2.5") < at("Title t3"));
 });

@@ -18205,9 +18205,6 @@ const uk: LocaleDictionary = {
     "Увесь диск надсилається до Scryer, бо обробник не може скопіювати його заголовки.",
   "optical.place.alreadyStarted":
     "Увесь диск надсилається до Scryer, бо попереднє читання вже надіслало його частину.",
-  "optical.withheld.title": "Заголовки, які Scryer не може імпортувати",
-  "optical.withheld.help":
-    "Ці заголовки достатньо довгі, щоб бути епізодом, тому серед них може бути епізод із цього диска.",
   "optical.reader.ready": "{{reader}} готовий",
   "optical.reader.missingExecutable": "{{reader}}: не встановлено",
   "optical.reader.missingKeys": "{{reader}}: немає файлу ключів",
