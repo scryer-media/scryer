@@ -569,8 +569,8 @@ async fn a_title_its_worker_cannot_encode_goes_to_scryer() {
     held.f.pass().await;
     let started = held.f.link.started_on(&job.id);
     assert_eq!(started.last().map(|(worker, _)| worker), Some(&held.other));
-    let sources = held.f.started().into_iter();
-    let encode = sources.filter(|start| start.job_id == job.id).next_back();
+    let mut sources = held.f.started().into_iter();
+    let encode = sources.rfind(|start| start.job_id == job.id);
     assert!(
         matches!(encode.unwrap().source, TranscodeSource::File { path, .. } if path.to_string_lossy() == copied.source_path)
     );

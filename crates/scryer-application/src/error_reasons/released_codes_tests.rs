@@ -1287,8 +1287,6 @@ const RELEASED: &[(&str, &str)] = &[
     (crate::IntegrationReason::ProviderTypeDoesNotSupportManagedChildSync.code(), "INTEGRATION_PROVIDER_TYPE_DOES_NOT_SUPPORT_MANAGED_CHILD_SYNC"),
     (crate::IntegrationReason::IndexerConnectionTestFailed.code(), "INTEGRATION_INDEXER_CONNECTION_TEST_FAILED"),
     (crate::IntegrationReason::DownloadClientConnectionTestFailed.code(), "INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED"),
-    (crate::IntegrationReason::DownloadClientFolderUnreachable.code(), "INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE"),
-    (crate::IntegrationReason::DownloadClientReadOnlyFolderInsideWritable.code(), "INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE"),
     (crate::IntegrationReason::BaseUrlInvalid.code(), "INTEGRATION_BASE_URL_INVALID"),
     (crate::IntegrationReason::BaseUrlHostRequired.code(), "INTEGRATION_BASE_URL_HOST_REQUIRED"),
     (crate::IntegrationReason::BaseUrlCredentialsForbidden.code(), "INTEGRATION_BASE_URL_CREDENTIALS_FORBIDDEN"),
@@ -3785,6 +3783,8 @@ const NOT_YET_RELEASED: &[&str] = &[
     "AWAY",
     "PRESENT",
     // IntegrationReason
+    "INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE",
+    "INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE",
     "INTEGRATION_DOWNLOAD_CLIENT_WRITABLE_FOLDER_INSIDE_WRITABLE",
     "INTEGRATION_DOWNLOAD_CLIENT_FOLDER_BEHIND_LINK",
     // LocalFfmpegReason

@@ -1,6 +1,8 @@
 //! Folders pinned without following a link, on the real filesystem.
 
-use crate::{Disk, FolderPin, PinnedFolder, PinnedOpen};
+#[cfg(unix)]
+use crate::PinnedOpen;
+use crate::{Disk, FolderPin, PinnedFolder};
 use std::path::{Path, PathBuf};
 
 /// A fixture root whose own path holds no link.
