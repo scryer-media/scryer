@@ -699,3 +699,21 @@ test("an import at work by itself is told from one that waits or is over", () =>
   for (const status of attended)
     assert.equal(opticalImportRunsUnattended(status), false, status);
 });
+
+test("the copy of selected titles is measured against what was read, not the disc", () => {
+  const copy = opticalReadProgress(
+    facts({
+      readPhase: "READING",
+      totalBytes: 49_379_059_820,
+      receivedBytes: 3_874_544_640,
+      readerProgress: {
+        readBytes: 7_749_089_280,
+        totalBytes: 7_749_089_280,
+        phase: "FINISHED",
+      },
+    }),
+  );
+  assert.equal(copy?.stage, "COPY_TO_SCRYER");
+  assert.equal(copy?.fraction, 0.5);
+  assert.equal(copy?.totalBytes, 7_749_089_280);
+});

@@ -258,7 +258,13 @@ export function opticalReadProgress(
       totalBytes: null,
     };
   }
-  if (facts.totalBytes <= 0) {
+  // What a finished reader read is what is copied: the selected titles, not
+  // the whole disc.
+  const total =
+    reader?.phase === "FINISHED" && reader.totalBytes > 0
+      ? reader.totalBytes
+      : facts.totalBytes;
+  if (total <= 0) {
     return {
       stage: "COPY_TO_SCRYER",
       fraction: null,
@@ -269,9 +275,9 @@ export function opticalReadProgress(
   return {
     // Bytes held without a reader's report are an earlier read's.
     stage: reader === null && received > 0 ? "RESUMING" : "COPY_TO_SCRYER",
-    fraction: Math.min(received / facts.totalBytes, 1),
+    fraction: Math.min(received / total, 1),
     doneBytes: received,
-    totalBytes: facts.totalBytes,
+    totalBytes: total,
   };
 }
 
