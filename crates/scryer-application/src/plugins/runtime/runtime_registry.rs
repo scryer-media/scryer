@@ -102,6 +102,28 @@ impl AppUseCase {
     }
 }
 impl AppUseCase {
+    /// Tells the subtitle provider which plugins are installed.
+    fn tell_installed_subtitle_plugins(&self, installations: &[PluginInstallation]) {
+        let Some(provider) = self
+            .services
+            .integrations
+            .subtitle_plugin_provider
+            .available()
+        else {
+            return;
+        };
+        let installed = installations
+            .iter()
+            .filter(|installation| installation.plugin_type == "subtitle_provider")
+            .map(|installation| crate::InstalledPluginResources {
+                plugin_id: installation.plugin_id.clone(),
+                descriptor: parse_persisted_plugin_descriptor(installation).ok(),
+            })
+            .collect::<Vec<_>>();
+        provider.set_installed_plugins(&installed);
+    }
+}
+impl AppUseCase {
     async fn finalize_runtime_plugin_mutation(
         &self,
         plugin_type: &str,
@@ -198,6 +220,23 @@ impl AppUseCase {
                     .any(|plugin_type| is_indexer_plugin_type(plugin_type)))
         {
             self.rebuild_user_rules_engine().await?;
+        }
+
+        if plugin_types.contains(&"subtitle_provider") {
+            // The change is already made; what is told here only decides which
+            // downloaded files are kept, and the next change tells it again.
+            match self
+                .services
+                .customization
+                .plugin_installations
+                .list_plugin_installations()
+                .await
+            {
+                Ok(installations) => self.tell_installed_subtitle_plugins(&installations),
+                Err(error) => {
+                    tracing::warn!(error = %error, "installed subtitle plugins not read");
+                }
+            }
         }
 
         let mut families = plugin_types

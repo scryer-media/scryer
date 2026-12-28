@@ -4466,6 +4466,38 @@ impl SubtitleDownloadRepository for SubtitleDownloadStore {
         .collect()
     }
 
+    async fn list_blocklist_for_media_files(
+        &self,
+        media_file_ids: &[String],
+    ) -> AppResult<Vec<SubtitleBlocklistEntry>> {
+        if media_file_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let exec = self.datastore.read_exec();
+        let (ids, per_statement) = id_list_statements(
+            media_file_ids,
+            1,
+            0,
+            max_binds(&exec),
+            SEARCH_BACKOFF_ID_CHUNK,
+        );
+        let mut entries = Vec::new();
+        for chunk in ids.chunks(per_statement) {
+            let sql = format!(
+                "SELECT {SUBTITLE_BLOCKLIST_COLUMNS}
+                   FROM subtitle_blocklist
+                  WHERE media_file_id IN ({})
+                  ORDER BY media_file_id, created_at DESC",
+                placeholders(chunk.len())
+            );
+            let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+            for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
+                entries.push(subtitle_blocklist_row_to_entry(&row)?);
+            }
+        }
+        Ok(entries)
+    }
+
     async fn insert(&self, download: &SubtitleDownload) -> AppResult<()> {
         execute_datastore_write(
             &self.datastore,

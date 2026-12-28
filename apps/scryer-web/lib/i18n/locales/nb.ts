@@ -1204,6 +1204,8 @@ const nb: LocaleDictionary = {
     "Disken eller volumet for tittelmappen mangler.",
   "error.missingDriveNamed":
     "Tittelmappen {{titleFolder}} kan ikke nås: disken eller volumet {{missingDrive}} mangler.",
+  "error.downloadClientFolderBehindLinkNamed":
+    "En mappe i nedlastingsklientens innstillinger er en lenke eller nås gjennom en lenke. Skriv inn denne banen i stedet: {{realPath}}",
   "error.downloadClientFolderUnreachableNamed":
     "Mappen {{folder}} i nedlastingsklientens innstillinger kan ikke brukes. Kontroller at det er den fullstendige banen til en eksisterende mappe som Scryer har tilgang til.",
   "error.weaverVersionUnsupportedNamed":
@@ -1830,6 +1832,10 @@ const nb: LocaleDictionary = {
     "En mappe i nedlastingsklientens innstillinger kan ikke brukes. Kontroller at det er den fullstendige banen til en eksisterende mappe som Scryer har tilgang til.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
     "En skrivebeskyttet mappe i nedlastingsklientens innstillinger ligger inne i en mappe klienten kan endre. Velg mapper som ikke overlapper.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_WRITABLE_FOLDER_INSIDE_WRITABLE":
+    "En skrivbar mappe i nedlastingsklientens innstillinger ligger inne i en annen mappe klienten kan endre. Velg mapper som ikke overlapper.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_BEHIND_LINK":
+    "En mappe i nedlastingsklientens innstillinger er en lenke eller nås gjennom en lenke. Skriv inn den faktiske banen lenken fører til.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "Indekseren kunne ikke nås.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

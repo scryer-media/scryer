@@ -105,6 +105,38 @@ pub struct RecycleManifest {
     /// written before links were recycled, have none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub link_target: Option<String>,
+    /// Set while the recycled file is being swapped for another one: what is
+    /// needed to finish or undo the swap when the process stops part way.
+    /// Written before the file moves and cleared when the entry is committed.
+    /// An entry that has one is never committed by its age alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub swap: Option<RecycleSwapIntent>,
+}
+
+/// A swap of one file for another that has not been settled yet.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RecycleSwapIntent {
+    /// Where the replacement goes, in stored-path form.
+    pub replacement_path: String,
+    /// The BLAKE3 hash of the replacement's bytes, in hex.
+    pub replacement_hash: String,
+    /// The process run that started the swap. Start-up settles only the swaps
+    /// of earlier runs: one of this run may still be under way.
+    pub run_id: String,
+}
+
+/// Names this run of the process in the swaps it starts.
+static SWAP_RUN_ID: std::sync::LazyLock<String> =
+    std::sync::LazyLock::new(|| scryer_domain::Id::new().0);
+
+impl RecycleSwapIntent {
+    pub(crate) fn new(replacement_path: &Path, replacement_hash: String) -> Self {
+        Self {
+            replacement_path: crate::stored_paths::path_to_stored_string(replacement_path),
+            replacement_hash,
+            run_id: SWAP_RUN_ID.clone(),
+        }
+    }
 }
 
 /// The parts of a `media_files` row that were decided at acquisition time and
@@ -300,6 +332,7 @@ impl RecycleManifest {
             episode_ids: None,
             media_row: None,
             link_target: None,
+            swap: None,
         }
     }
 
@@ -2759,6 +2792,7 @@ pub async fn commit_recycle_entry(
     manifest.status = Some(RECYCLE_STATUS_COMMITTED.to_string());
     manifest.replacement_file_id = Some(replacement_file_id.to_string());
     manifest.replacement_path = Some(crate::stored_paths::path_to_stored_string(replacement_path));
+    manifest.swap = None;
     write_manifest(&result.entry_dir, &manifest).await
 }
 
@@ -2774,6 +2808,7 @@ pub(crate) async fn commit_recycle_entry_without_replacement(
             ))
         })?;
     manifest.status = Some(RECYCLE_STATUS_COMMITTED.to_string());
+    manifest.swap = None;
     write_manifest(&recycle_result.entry_dir, &manifest).await
 }
 
@@ -3228,7 +3263,10 @@ const STALE_PENDING_RECYCLE_ENTRY_GRACE_HOURS: i64 = 24;
 /// with no operator-visible surface. Committing it makes the file visible in
 /// the recycle bin (restorable again) and subject to normal retention expiry.
 ///
-/// Returns the number of entries committed.
+/// An entry of an unfinished swap is settled instead, see
+/// [`settle_pending_swap`]: its file may be the only copy there is.
+///
+/// Returns the number of entries committed or settled.
 pub(crate) async fn reconcile_stale_pending_entries(config: &RecycleBinConfig) -> AppResult<u32> {
     if !cleanup_ready(config) {
         return Ok(0);
@@ -3266,6 +3304,10 @@ pub(crate) async fn reconcile_stale_pending_entries(config: &RecycleBinConfig) -
         if recycled_at >= cutoff {
             continue;
         }
+        if manifest.swap.is_some() {
+            reconciled += u32::from(settle_or_keep_pending(config, &entry_dir, manifest).await);
+            continue;
+        }
 
         manifest.status = Some(RECYCLE_STATUS_COMMITTED.to_string());
         if let Err(error) = write_manifest(&entry_dir, &manifest).await {
@@ -3285,6 +3327,163 @@ pub(crate) async fn reconcile_stale_pending_entries(config: &RecycleBinConfig) -
     }
 
     Ok(reconciled)
+}
+
+/// Settles the swaps an earlier run of the process left unfinished in this
+/// bin. Called once at start-up, so a replaced file whose replacement never
+/// arrived is back in its place without waiting for housekeeping.
+///
+/// Reads one manifest per entry, once per start. Returns the number settled.
+pub(crate) async fn settle_interrupted_swaps(config: &RecycleBinConfig) -> AppResult<u32> {
+    if !cleanup_ready(config) {
+        return Ok(0);
+    }
+    let directories = |entry: &Visited| entry.kind().is_ok_and(|kind| kind == EntryKind::Directory);
+    let mut settled = 0u32;
+    for entry_dir in recycle_root_entries(config, directories).await? {
+        let manifest = match read_manifest(&entry_dir).await {
+            Ok(Some(manifest)) => manifest,
+            Ok(None) => continue,
+            Err(error) => {
+                warn!(
+                    path = %entry_dir.display(),
+                    error = %error,
+                    "failed to inspect recycle entry for an interrupted swap, skipping"
+                );
+                continue;
+            }
+        };
+        let from_an_earlier_run = manifest
+            .swap
+            .as_ref()
+            .is_some_and(|swap| swap.run_id != *SWAP_RUN_ID);
+        if from_an_earlier_run && manifest.status.as_deref() == Some(RECYCLE_STATUS_PENDING) {
+            settled += u32::from(settle_or_keep_pending(config, &entry_dir, manifest).await);
+        }
+    }
+    Ok(settled)
+}
+
+/// How an unfinished swap ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SettledSwap {
+    /// The replacement is in place; the entry is an ordinary recycled file.
+    Replaced,
+    /// The replacement never arrived; the old file is back in its place.
+    Restored,
+    /// Another file holds the old name. It was left alone, and the old file
+    /// stays in the bin for a full retention period from now.
+    Superseded,
+    /// The old file never left its place; the empty entry is gone.
+    NeverMoved,
+}
+
+/// [`settle_pending_swap`], reporting the outcome. Whatever cannot be decided
+/// stays pending, which no retention sweep touches, and is tried again.
+async fn settle_or_keep_pending(
+    config: &RecycleBinConfig,
+    entry_dir: &Path,
+    manifest: RecycleManifest,
+) -> bool {
+    match settle_pending_swap(config, entry_dir, manifest).await {
+        Ok(outcome) => {
+            info!(
+                path = %entry_dir.display(),
+                ?outcome,
+                "settled a file swap that was interrupted"
+            );
+            true
+        }
+        Err(error) => {
+            warn!(
+                path = %entry_dir.display(),
+                error = %error,
+                "an interrupted file swap could not be settled; its recycled file is kept"
+            );
+            false
+        }
+    }
+}
+
+/// Finishes or undoes the unfinished swap recorded in `manifest`.
+///
+/// Nothing is overwritten and no file is removed but the bin's own copy after
+/// it is back in place. An error means it could not be decided and nothing
+/// was changed that the next attempt does not find.
+async fn settle_pending_swap(
+    config: &RecycleBinConfig,
+    entry_dir: &Path,
+    mut manifest: RecycleManifest,
+) -> AppResult<SettledSwap> {
+    let undecided = |why: &str| AppError::Repository(format!("{}: {why}", entry_dir.display()));
+    let Some(swap) = manifest.swap.take() else {
+        return Err(undecided("the entry records no swap"));
+    };
+    trusted_entry_layout(config, entry_dir, &manifest).map_err(|reason| undecided(&reason))?;
+    let old_path = manifest.original_path_buf();
+    let new_path = crate::stored_paths::stored_path_to_path_buf(&swap.replacement_path);
+    ensure_source_within_roots(config, &old_path)?;
+    ensure_source_within_roots(config, &new_path)?;
+    // A missing folder may be a disk that is not mounted: nothing is put
+    // there, and it says nothing of the files that belong in it.
+    let folder = old_path
+        .parent()
+        .ok_or_else(|| undecided("the recycled file had no folder"))?;
+    if !is_there(folder).await? {
+        return Err(undecided("the folder of the recycled file is not there"));
+    }
+
+    let payload = recycled_payload_path(entry_dir, &manifest).await?;
+    let old_name_taken = is_there(&old_path).await?;
+    if !is_there(&payload).await? {
+        if !old_name_taken {
+            return Err(undecided(
+                "neither the recycled file nor its original is there",
+            ));
+        }
+        discard_unfilled_entry(entry_dir, &payload).await;
+        return Ok(SettledSwap::NeverMoved);
+    }
+
+    // Under a new name the replacement leaves the old name free; under the
+    // same name it takes it.
+    let name_as_after_the_swap = old_name_taken == (old_path == new_path);
+    if name_as_after_the_swap && holds_bytes(&new_path, &swap.replacement_hash).await? {
+        manifest.status = Some(RECYCLE_STATUS_COMMITTED.to_string());
+        manifest.replacement_path = Some(swap.replacement_path);
+        write_manifest(entry_dir, &manifest).await?;
+        return Ok(SettledSwap::Replaced);
+    }
+    if old_name_taken {
+        manifest.status = Some(RECYCLE_STATUS_COMMITTED.to_string());
+        manifest.recycled_at = Utc::now().to_rfc3339();
+        write_manifest(entry_dir, &manifest).await?;
+        return Ok(SettledSwap::Superseded);
+    }
+    // Swapped files are small, so a restore that has to copy checks it all.
+    restore_recycled_file_exact(&payload, &old_path, VerificationDepth::Full).await?;
+    discard_unfilled_entry(entry_dir, &payload).await;
+    Ok(SettledSwap::Restored)
+}
+
+/// Whether anything holds the name `path`; an error when that is unknown.
+async fn is_there(path: &Path) -> AppResult<bool> {
+    let reading = settled_reading(path).await?;
+    reading.exists().ok_or_else(|| unreadable(path, reading))
+}
+
+/// Whether `path` is a regular file whose bytes have the BLAKE3 hash `hash`.
+/// A link, another kind of entry or a file too large to be a swapped one is
+/// not; a file that cannot be read is an error.
+async fn holds_bytes(path: &Path, hash: &str) -> AppResult<bool> {
+    if !is_there(path).await? {
+        return Ok(false);
+    }
+    match crate::subtitles::manual::read_subtitle(path).await {
+        Ok(bytes) => Ok(crate::subtitles::upgrade::subtitle_content_hash(&bytes) == hash),
+        Err(AppError::ValidationRefused { .. }) => Ok(false),
+        Err(error) => Err(error),
+    }
 }
 
 pub(crate) async fn purge_committed_entry(
@@ -4393,6 +4592,7 @@ mod tests {
                 profile_slot: scryer_domain::ProfileSlot::default(),
             }),
             link_target: Some("../elsewhere/Synthetic Film.mkv".into()),
+            swap: None,
         };
         let tmp = TempDir::new().unwrap();
         write_manifest(tmp.path(), &manifest).await.unwrap();
@@ -4444,6 +4644,7 @@ mod tests {
             episode_ids: None,
             media_row: None,
             link_target: None,
+            swap: None,
         }
     }
 
@@ -4471,6 +4672,7 @@ mod tests {
             episode_ids: None,
             media_row: None,
             link_target: None,
+            swap: None,
         }
     }
 

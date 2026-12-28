@@ -1225,6 +1225,8 @@ const pl: LocaleDictionary = {
     "Brakuje dysku lub woluminu folderu tytułu.",
   "error.missingDriveNamed":
     "Folder tytułu {{titleFolder}} jest nieosiągalny: brakuje dysku lub woluminu {{missingDrive}}.",
+  "error.downloadClientFolderBehindLinkNamed":
+    "Folder z ustawień klienta pobierania jest dowiązaniem lub prowadzi do niego dowiązanie. Zamiast tego wpisz tę ścieżkę: {{realPath}}",
   "error.downloadClientFolderUnreachableNamed":
     "Nie można użyć folderu {{folder}} z ustawień klienta pobierania. Sprawdź, czy to pełna ścieżka istniejącego folderu, do którego Scryer ma dostęp.",
   "error.weaverVersionUnsupportedNamed":
@@ -1853,6 +1855,10 @@ const pl: LocaleDictionary = {
     "Nie można użyć folderu z ustawień klienta pobierania. Sprawdź, czy to pełna ścieżka istniejącego folderu, do którego Scryer ma dostęp.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
     "Folder tylko do odczytu z ustawień klienta pobierania leży wewnątrz folderu, który klient może zmieniać. Wybierz foldery, które się nie pokrywają.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_WRITABLE_FOLDER_INSIDE_WRITABLE":
+    "Folder z prawem zapisu z ustawień klienta pobierania leży wewnątrz innego folderu, który klient może zmieniać. Wybierz foldery, które się nie pokrywają.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_BEHIND_LINK":
+    "Folder z ustawień klienta pobierania jest dowiązaniem lub prowadzi do niego dowiązanie. Wpisz rzeczywistą ścieżkę, do której prowadzi dowiązanie.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "Nie udało się połączyć z indekserem.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

@@ -1206,6 +1206,8 @@ const da: LocaleDictionary = {
     "Drevet eller diskenheden for titelmappen mangler.",
   "error.missingDriveNamed":
     "Titelmappen {{titleFolder}} kan ikke nås: drevet eller diskenheden {{missingDrive}} mangler.",
+  "error.downloadClientFolderBehindLinkNamed":
+    "En mappe i downloadklientens indstillinger er et link eller nås gennem et link. Angiv denne sti i stedet: {{realPath}}",
   "error.downloadClientFolderUnreachableNamed":
     "Mappen {{folder}} i downloadklientens indstillinger kan ikke bruges. Kontrollér, at det er den fulde sti til en eksisterende mappe, som Scryer har adgang til.",
   "error.weaverVersionUnsupportedNamed":
@@ -1831,6 +1833,10 @@ const da: LocaleDictionary = {
     "En mappe i downloadklientens indstillinger kan ikke bruges. Kontrollér, at det er den fulde sti til en eksisterende mappe, som Scryer har adgang til.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
     "En skrivebeskyttet mappe i downloadklientens indstillinger ligger inde i en mappe, som klienten må ændre. Vælg mapper, der ikke overlapper.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_WRITABLE_FOLDER_INSIDE_WRITABLE":
+    "En skrivbar mappe i downloadklientens indstillinger ligger inde i en anden mappe, som klienten må ændre. Vælg mapper, der ikke overlapper.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_BEHIND_LINK":
+    "En mappe i downloadklientens indstillinger er et link eller nås gennem et link. Angiv den rigtige sti, som linket fører til.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "Indekseren kunne ikke nås.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

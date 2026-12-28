@@ -97,6 +97,7 @@ impl UpgradeFixture {
                 episode_ids: None,
                 media_row: None,
                 link_target: None,
+                swap: None,
             },
         )
         .await
@@ -124,6 +125,7 @@ impl UpgradeFixture {
                 episode_ids: None,
                 media_row: None,
                 link_target: None,
+                swap: None,
             },
         )
         .await
@@ -416,6 +418,7 @@ async fn an_episodic_entry_whose_replacement_row_is_gone_is_quarantined(facet: M
                 episode_ids: None,
                 media_row: None,
                 link_target: None,
+                swap: None,
             },
         )
         .await;
@@ -554,6 +557,7 @@ impl UpgradeFixture {
                     .map(|ids| ids.iter().map(|id| (*id).to_string()).collect()),
                 media_row: None,
                 link_target: None,
+                swap: None,
             },
         )
         .await

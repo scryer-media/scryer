@@ -1211,6 +1211,8 @@ const sv: LocaleDictionary = {
     "Enheten eller volymen för titelmappen saknas.",
   "error.missingDriveNamed":
     "Titelmappen {{titleFolder}} kan inte nås: enheten eller volymen {{missingDrive}} saknas.",
+  "error.downloadClientFolderBehindLinkNamed":
+    "En mapp i nedladdningsklientens inställningar är en länk eller nås via en länk. Ange den här sökvägen i stället: {{realPath}}",
   "error.downloadClientFolderUnreachableNamed":
     "Mappen {{folder}} i nedladdningsklientens inställningar kan inte användas. Kontrollera att det är den fullständiga sökvägen till en befintlig mapp som Scryer har åtkomst till.",
   "error.weaverVersionUnsupportedNamed":
@@ -1835,6 +1837,10 @@ const sv: LocaleDictionary = {
     "En mapp i nedladdningsklientens inställningar kan inte användas. Kontrollera att det är den fullständiga sökvägen till en befintlig mapp som Scryer har åtkomst till.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
     "En skrivskyddad mapp i nedladdningsklientens inställningar ligger inuti en mapp som klienten får ändra. Välj mappar som inte överlappar.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_WRITABLE_FOLDER_INSIDE_WRITABLE":
+    "En skrivbar mapp i nedladdningsklientens inställningar ligger inuti en annan mapp som klienten får ändra. Välj mappar som inte överlappar.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_BEHIND_LINK":
+    "En mapp i nedladdningsklientens inställningar är en länk eller nås via en länk. Ange den verkliga sökvägen som länken leder till.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "Indexeraren kunde inte nås.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

@@ -31,6 +31,7 @@ pub mod orchestration;
 pub mod profiles;
 pub mod provider;
 pub(crate) mod refusal;
+pub(crate) mod run_scope;
 pub mod scoring;
 pub mod search;
 pub mod search_backoff;

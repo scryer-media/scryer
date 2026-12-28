@@ -8607,6 +8607,8 @@ const ru: LocaleDictionary = {
     "Диск или том, на котором находится папка тайтла, отсутствует.",
   "error.missingDriveNamed":
     "Папка тайтла {{titleFolder}} недоступна: диск или том {{missingDrive}} отсутствует.",
+  "error.downloadClientFolderBehindLinkNamed":
+    "Папка из настроек клиента загрузки является ссылкой или доступна через ссылку. Укажите вместо неё этот путь: {{realPath}}",
   "error.downloadClientFolderUnreachableNamed":
     "Не удаётся использовать папку {{folder}} из настроек клиента загрузки. Убедитесь, что это полный путь к существующей папке, к которой у Scryer есть доступ.",
   "error.weaverVersionUnsupportedNamed":
@@ -15053,6 +15055,10 @@ const ru: LocaleDictionary = {
     "Не удаётся использовать папку из настроек клиента загрузки. Убедитесь, что это полный путь к существующей папке, к которой у Scryer есть доступ.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
     "Папка только для чтения из настроек клиента загрузки находится внутри папки, которую клиент может изменять. Выберите непересекающиеся папки.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_WRITABLE_FOLDER_INSIDE_WRITABLE":
+    "Папка с правом записи из настроек клиента загрузки находится внутри другой папки, которую клиент может изменять. Выберите непересекающиеся папки.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_BEHIND_LINK":
+    "Папка из настроек клиента загрузки является ссылкой или доступна через ссылку. Укажите настоящий путь, на который ведёт ссылка.",
   "error.reason.INTERFACE_DISCOVERY_SECTION_BLANK":
     "Выберите раздел обзора, который нужно открыть.",
   "settings.publicUrlBindPending": "Адрес прослушивания после перезапуска",

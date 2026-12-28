@@ -2453,9 +2453,19 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // and two enums: 1594->1600.
     // Stills ahead of a disc's read add four objects and two enums, and the
     // kind of the disc in a drive one: 1600->1607.
+    // A page of subtitle language profiles adds SubtitleLanguageProfilePagePayload
+    // and LibrarySubtitleLanguageProfilePayload: 1607->1609.
+    for name in [
+        "SubtitleLanguageProfilePagePayload",
+        "LibrarySubtitleLanguageProfilePayload",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
+    // Why a re-sync left the timing alone adds SubtitleSyncSkipReasonValue:
+    // 1609->1610.
     assert_eq!(
         public_types.len(),
-        1607,
+        1610,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2708,7 +2718,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalEarlyPreviews, OpticalTitleEarlyPreviews, OpticalEarlyStill and
     // OpticalEarlyStillMissing: 816->820.
     assert!(public_type_names.contains(&"OpticalEarlyPreviews"));
-    assert_eq!(kind_count("OBJECT"), 820);
+    // SubtitleLanguageProfilePagePayload and
+    // LibrarySubtitleLanguageProfilePayload: 820->822.
+    assert_eq!(kind_count("OBJECT"), 822);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2962,7 +2974,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalEarlyPreviewsState, OpticalEarlyPreviewCause and
     // OpticalDiscKind: 428->431.
     assert!(public_type_names.contains(&"OpticalDiscKind"));
-    assert_eq!(kind_count("ENUM"), 431);
+    // SubtitleSyncSkipReasonValue: 431->432.
+    assert!(public_type_names.contains(&"SubtitleSyncSkipReasonValue"));
+    assert_eq!(kind_count("ENUM"), 432);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

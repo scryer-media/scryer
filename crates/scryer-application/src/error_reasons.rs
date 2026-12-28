@@ -1944,6 +1944,8 @@ pub mod integration {
         crate::IntegrationReason::DownloadClientConnectionTestFailed.code(),
         crate::IntegrationReason::DownloadClientFolderUnreachable.code(),
         crate::IntegrationReason::DownloadClientReadOnlyFolderInsideWritable.code(),
+        crate::IntegrationReason::DownloadClientWritableFolderInsideWritable.code(),
+        crate::IntegrationReason::DownloadClientFolderBehindLink.code(),
         crate::IntegrationReason::BaseUrlInvalid.code(),
         crate::IntegrationReason::BaseUrlHostRequired.code(),
         crate::IntegrationReason::BaseUrlCredentialsForbidden.code(),
@@ -2089,11 +2091,18 @@ pub mod integration {
     pub const DOWNLOAD_CLIENT_FOLDER_FIELD_FACT: &str = "fieldKey";
     /// The folder that setting names, as saved.
     pub const DOWNLOAD_CLIENT_FOLDER_FACT: &str = "folder";
+    /// The link at that folder, or on the way to it.
+    pub const DOWNLOAD_CLIENT_FOLDER_LINK_FACT: &str = "link";
+    /// That folder's path with every link resolved: the one to enter instead.
+    /// Absent when the link leads nowhere.
+    pub const DOWNLOAD_CLIENT_FOLDER_REAL_PATH_FACT: &str = "realPath";
 
     /// Every refusal fact key this area publishes.
     pub const ALL_FACTS: &[&str] = &[
         DOWNLOAD_CLIENT_FOLDER_FIELD_FACT,
         DOWNLOAD_CLIENT_FOLDER_FACT,
+        DOWNLOAD_CLIENT_FOLDER_LINK_FACT,
+        DOWNLOAD_CLIENT_FOLDER_REAL_PATH_FACT,
     ];
 
     #[cfg(test)]

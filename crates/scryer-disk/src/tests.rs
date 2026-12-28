@@ -531,6 +531,7 @@ mod links;
 mod mark;
 mod mounts;
 mod name;
+mod pin;
 mod place;
 #[cfg(feature = "smb")]
 mod server_copy;

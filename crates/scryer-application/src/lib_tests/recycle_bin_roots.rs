@@ -131,6 +131,7 @@ fn removal_manifest(source: &Path) -> crate::recycle_bin::RecycleManifest {
         episode_ids: None,
         media_row: None,
         link_target: None,
+        swap: None,
     }
 }
 

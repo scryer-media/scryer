@@ -324,6 +324,7 @@ impl RootChangeFixture {
                 episode_ids: None,
                 media_row: None,
                 link_target: None,
+                swap: None,
             },
             crate::location::model::VerificationDepth::Full,
         )

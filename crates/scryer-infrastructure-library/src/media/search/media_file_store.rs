@@ -1150,9 +1150,10 @@ impl MediaFileStore {
     /// the columns the subtitle facts read.
     async fn list_media_file_subtitle_facts_statement(
         &self,
-        title_ids: &[String],
+        key: SubtitleFactsKey,
+        ids: &[String],
     ) -> AppResult<Vec<scryer_application::MediaFileSubtitleFacts>> {
-        if title_ids.is_empty() {
+        if ids.is_empty() {
             return Ok(Vec::new());
         }
 
@@ -1164,17 +1165,17 @@ impl MediaFileStore {
                         AS analysis
              FROM media_files mf
              LEFT JOIN file_episode_map fem ON fem.file_id = mf.id
-             WHERE mf.title_id IN ({})
+             WHERE {} IN ({})
                AND {}
              ORDER BY mf.title_id, mf.created_at DESC",
-            placeholders(title_ids.len()),
+            match key {
+                SubtitleFactsKey::Title => "mf.title_id",
+                SubtitleFactsKey::File => "mf.id",
+            },
+            placeholders(ids.len()),
             live_media_file_predicate(dialect, "mf")
         );
-        let args = title_ids
-            .iter()
-            .cloned()
-            .map(SqlArg::Text)
-            .collect::<Vec<_>>();
+        let args = ids.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
         let mut decoder = SubtitleFactsRowDecoder::default();
         SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
             .await?
@@ -2626,7 +2627,26 @@ impl MediaFileRepository for MediaFileStore {
         let (title_ids, per_statement) = self.title_id_statements(title_ids);
         let mut files = Vec::new();
         for chunk in title_ids.chunks(per_statement) {
-            files.extend(self.list_media_file_subtitle_facts_statement(chunk).await?);
+            files.extend(
+                self.list_media_file_subtitle_facts_statement(SubtitleFactsKey::Title, chunk)
+                    .await?,
+            );
+        }
+        Ok(files)
+    }
+
+    async fn list_media_file_subtitle_facts_for_files(
+        &self,
+        _title_ids: &[String],
+        media_file_ids: &[String],
+    ) -> AppResult<Vec<scryer_application::MediaFileSubtitleFacts>> {
+        let (file_ids, per_statement) = self.title_id_statements(media_file_ids);
+        let mut files = Vec::new();
+        for chunk in file_ids.chunks(per_statement) {
+            files.extend(
+                self.list_media_file_subtitle_facts_statement(SubtitleFactsKey::File, chunk)
+                    .await?,
+            );
         }
         Ok(files)
     }
@@ -3993,19 +4013,21 @@ impl MediaFileRepository for MediaFileStore {
                     .map(|row| row.text("episode_id"))
                     .collect::<AppResult<Vec<_>>>()?;
                     // An episode the replacement also covers that has no
-                    // primary file in its quality profile is filled by this
+                    // other file in its quality profile is filled by this
                     // import, so the replacement is primary there too, as a
-                    // fresh import would be.
+                    // fresh import would be. One that has files but no
+                    // primary, a replaced additional file's included, is left
+                    // so: only the operator promotes a file there.
                     let empty_episode_ids = SqlRuntime::fetch_all(
                         SqlExec::Tx(tx),
                         "SELECT replacement_link.episode_id
                            FROM file_episode_map replacement_link
                           WHERE replacement_link.file_id = {}
                             AND NOT EXISTS (
-                                SELECT 1 FROM file_episode_map primary_link
-                                 WHERE primary_link.episode_id = replacement_link.episode_id
-                                   AND primary_link.profile_slot = replacement_link.profile_slot
-                                   AND primary_link.role = 'primary'
+                                SELECT 1 FROM file_episode_map other_link
+                                 WHERE other_link.episode_id = replacement_link.episode_id
+                                   AND other_link.profile_slot = replacement_link.profile_slot
+                                   AND other_link.file_id <> replacement_link.file_id
                             )",
                         &[SqlArg::Text(replacement_file_id.clone())],
                     )
@@ -6151,6 +6173,13 @@ fn normalized_subtitle_streams(
             .and_then(scryer_application::normalize_detected_subtitle_language_code);
     }
     streams
+}
+
+/// What the ids of a subtitle facts read name.
+#[derive(Clone, Copy)]
+enum SubtitleFactsKey {
+    Title,
+    File,
 }
 
 /// Decodes the rows of one subtitle facts read. A file on several rows, one
@@ -15212,6 +15241,18 @@ mod tests {
         assert_eq!(
             facts.iter().map(|file| file.id.clone()).collect::<Vec<_>>(),
             ids
+        );
+        // Two files by id read as the title read gives them.
+        let picked = files
+            .list_media_file_subtitle_facts_for_files(
+                &["facts-title".into()],
+                &[ids[2].clone(), ids[0].clone(), "gone".into()],
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            format!("{picked:?}"),
+            format!("{:?}", [&facts[0], &facts[2]])
         );
         assert_eq!(
             full.iter().map(|file| file.id.clone()).collect::<Vec<_>>(),

@@ -267,6 +267,20 @@ fn recycled_item_from_entry(
 }
 
 impl AppUseCase {
+    /// Finishes or undoes the file swaps an earlier run left part way, in
+    /// every recycle bin. Runs once at start-up.
+    pub(crate) async fn settle_interrupted_file_swaps(&self) {
+        for (media_root, config) in self.resolve_all_recycle_configs().await {
+            if let Err(error) = crate::recycle_bin::settle_interrupted_swaps(&config).await {
+                warn!(
+                    error = %error,
+                    media_root = %media_root,
+                    "could not look for interrupted file swaps in the recycle bin"
+                );
+            }
+        }
+    }
+
     /// Resolve media root paths and their recycle configs.
     async fn resolve_all_recycle_configs(
         &self,
@@ -1528,7 +1542,7 @@ impl AppUseCase {
             .await;
 
         // 5. Commit stale pending recycle entries orphaned by interrupted move
-        // transactions (per media root). This deliberately runs after the
+        // transactions, and settle unfinished file swaps (per media root). This deliberately runs after the
         // expiry purge: an entry committed here stays restorable for at least
         // one housekeeping interval before any sweep can expire it.
         let mut recycled_pending_reconciled = 0u32;
@@ -3381,6 +3395,7 @@ impl AppUseCase {
                 .as_ref()
                 .map(crate::recycle_bin::RecycledMediaRowSnapshot::from_media_file),
             link_target: None,
+            swap: None,
         };
         let displaced = crate::recycle_bin::recycle_file_pending(
             &context.recycle_config,

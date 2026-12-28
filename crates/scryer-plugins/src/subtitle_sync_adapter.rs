@@ -53,11 +53,10 @@ use scryer_plugin_sdk::command::{
     PluginSubtitleCommandResult,
 };
 use scryer_plugin_sdk::{
-    AudioStreamSelector, PluginResult, SubtitleSyncCommandAlignRequest,
-    SubtitleSyncCommandAlignResponse, SubtitleSyncCommandInputFile,
-    SubtitleSyncCommandOutputSubtitle, SubtitleSyncCommandOutputTarget,
-    SubtitleSyncCommandSubtitleFile, SubtitleSyncPluginOperation, SubtitleSyncPluginProcessRequest,
-    SubtitleSyncPluginResponse,
+    PluginResult, SubtitleSyncCommandAlignRequest, SubtitleSyncCommandAlignResponse,
+    SubtitleSyncCommandInputFile, SubtitleSyncCommandOutputSubtitle,
+    SubtitleSyncCommandOutputTarget, SubtitleSyncCommandSubtitleFile, SubtitleSyncPluginOperation,
+    SubtitleSyncPluginProcessRequest, SubtitleSyncPluginResponse,
 };
 
 use crate::guest_path::guest_child_path;
@@ -298,10 +297,7 @@ impl PreparedSubtitleSyncCommand {
             subtitle_spans: Vec::new(),
             max_offset_seconds: job.max_offset_seconds,
             sync_options: Some(job.sync_options),
-            selector: Some(match job.audio_language.clone() {
-                Some(language) => AudioStreamSelector::Language { language },
-                None => AudioStreamSelector::Default,
-            }),
+            selector: Some(job.audio_selector),
             expected_codec: job.expected_codec,
         };
 
@@ -522,6 +518,8 @@ fn read_guest_output_file(output_root: &Path, path: &Path) -> AppResult<Vec<u8>>
 
 #[cfg(test)]
 mod tests {
+    use scryer_plugin_sdk::AudioStreamSelector;
+
     use super::*;
     use scryer_plugin_sdk::SubtitleSyncOptions;
     use scryer_plugin_sdk::host::{PluginConfigGetRequest, PluginHostRequest, PluginHostResponse};
@@ -540,7 +538,7 @@ mod tests {
             sync_options: SubtitleSyncOptions::default(),
             expected_codec: None,
             media_metadata: None,
-            audio_language: None,
+            audio_selector: AudioStreamSelector::Default,
         }
     }
 
@@ -674,10 +672,9 @@ mod tests {
         request
     }
 
-    /// A chosen audio language reaches the engine as its stream selector;
-    /// without one the engine takes the default track.
+    /// The job's audio track reaches the engine as it was chosen.
     #[test]
-    fn a_chosen_audio_language_becomes_the_stream_selector() {
+    fn the_chosen_audio_track_becomes_the_stream_selector() {
         let (_prepared, request) =
             PreparedSubtitleSyncCommand::new(sample_job()).expect("prepare command");
         assert!(matches!(
@@ -686,11 +683,11 @@ mod tests {
         ));
 
         let mut job = sample_job();
-        job.audio_language = Some("jpn".to_string());
+        job.audio_selector = AudioStreamSelector::StreamIndex { index: 3 };
         let (_prepared, request) = PreparedSubtitleSyncCommand::new(job).expect("prepare command");
         assert!(matches!(
-            &align_request(&request).selector,
-            Some(AudioStreamSelector::Language { language }) if language == "jpn"
+            align_request(&request).selector,
+            Some(AudioStreamSelector::StreamIndex { index: 3 })
         ));
     }
 

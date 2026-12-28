@@ -2843,6 +2843,12 @@ impl DynamicSubtitlePluginProvider {
 }
 
 impl SubtitlePluginProvider for DynamicSubtitlePluginProvider {
+    fn set_installed_plugins(&self, installed: &[scryer_application::InstalledPluginResources]) {
+        if let Some(cache) = crate::resource_cache::shared() {
+            cache.set_installed(installed);
+        }
+    }
+
     fn builtin_descriptor_for_provider(&self, provider_type: &str) -> Option<PluginDescriptor> {
         let _ = provider_type;
         None
@@ -3041,6 +3047,9 @@ impl SubtitlePluginProvider for DynamicSubtitlePluginProvider {
     }
 
     fn upsert_runtime_plugin(&self, plugin: RuntimePluginLoad) -> Result<(), String> {
+        if let Some(cache) = crate::resource_cache::shared() {
+            cache.add_installed(&plugin.descriptor);
+        }
         let affected = {
             let mut guard = self
                 .inner

@@ -9,7 +9,8 @@ use scryer_application::subtitles::missing::{
     rebuild_scope,
 };
 use scryer_application::subtitles::profiles::{
-    SubtitleLanguageProfile, SubtitleProfileCutoff, SubtitleProfileItem,
+    DEFAULT_SUBTITLE_PROFILE_ID, LibrarySubtitleProfile, SubtitleLanguageProfile,
+    SubtitleProfileCutoff, SubtitleProfileItem,
 };
 use scryer_application::subtitles::upgrade::SubtitleUpgradeRow;
 use scryer_application::subtitles::wanted::SubtitleLanguagePref;
@@ -157,6 +158,97 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
         }
         profiles.sort_by_key(|profile| !profile.is_default());
         Ok(profiles)
+    }
+
+    async fn list_subtitle_profiles_page(
+        &self,
+        limit: usize,
+        offset: usize,
+    ) -> AppResult<Vec<SubtitleLanguageProfile>> {
+        // The default is read by its key and the others in name order, so
+        // the name index serves the page. The default is position zero.
+        let mut profiles = Vec::new();
+        if offset == 0 && limit > 0 {
+            profiles.push(
+                self.get_subtitle_profile(DEFAULT_SUBTITLE_PROFILE_ID)
+                    .await?
+                    .unwrap_or_else(SubtitleLanguageProfile::empty_default),
+            );
+        }
+        let others = limit - profiles.len();
+        if others == 0 {
+            return Ok(profiles);
+        }
+        for row in &SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT id, name, items_json, cutoff_kind, cutoff_position
+               FROM subtitle_language_profiles
+              WHERE id <> {}
+              ORDER BY name
+              LIMIT {} OFFSET {}",
+            &[
+                SqlArg::Text(DEFAULT_SUBTITLE_PROFILE_ID.to_string()),
+                SqlArg::I64(i64::try_from(others).unwrap_or(i64::MAX)),
+                SqlArg::I64(i64::try_from(offset.saturating_sub(1)).unwrap_or(i64::MAX)),
+            ],
+        )
+        .await?
+        {
+            profiles.push(profile_from_row(row)?);
+        }
+        Ok(profiles)
+    }
+
+    async fn count_subtitle_profiles(&self) -> AppResult<i64> {
+        let row = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT COUNT(*) AS others FROM subtitle_language_profiles WHERE id <> {}",
+            &[SqlArg::Text(DEFAULT_SUBTITLE_PROFILE_ID.to_string())],
+        )
+        .await?;
+        // The default counts whether or not its row was written.
+        Ok(row
+            .map_or(Ok(0), |row| row.i64("others"))?
+            .saturating_add(1))
+    }
+
+    async fn list_libraries_of_subtitle_profiles(
+        &self,
+        profile_ids: &[String],
+    ) -> AppResult<Vec<(String, String)>> {
+        let mut rows = fetch_in(&self.datastore, profile_ids, |list| {
+            format!(
+                "SELECT library_id, profile_id FROM library_subtitle_profiles
+                  WHERE profile_id IN ({list})"
+            )
+        })
+        .await?
+        .iter()
+        .map(|row| Ok((row.text("library_id")?, row.text("profile_id")?)))
+        .collect::<AppResult<Vec<_>>>()?;
+        rows.sort();
+        Ok(rows)
+    }
+
+    async fn list_named_library_subtitle_profiles(&self) -> AppResult<Vec<LibrarySubtitleProfile>> {
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT l.library_id, l.profile_id, p.name AS profile_name
+               FROM library_subtitle_profiles l
+               JOIN subtitle_language_profiles p ON p.id = l.profile_id
+              ORDER BY l.library_id",
+            &[],
+        )
+        .await?
+        .iter()
+        .map(|row| {
+            Ok(LibrarySubtitleProfile {
+                library_id: row.text("library_id")?,
+                profile_id: row.text("profile_id")?,
+                profile_name: row.text("profile_name")?,
+            })
+        })
+        .collect()
     }
 
     async fn get_subtitle_profile(
@@ -862,36 +954,50 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
     async fn list_due_subtitle_upgrades(
         &self,
         now: DateTime<Utc>,
+        skip_facets: &[scryer_domain::MediaFacet],
         limit: usize,
     ) -> AppResult<Vec<SubtitleUpgradeRow>> {
-        SqlRuntime::fetch_all(
-            self.datastore.read_exec(),
+        let mut args = vec![self.datastore.timestamp_text_arg(&due_text(now))?];
+        // A row whose title is gone stays in, so the pass can drop it.
+        let skip = if skip_facets.is_empty() {
+            String::new()
+        } else {
+            args.extend(
+                skip_facets
+                    .iter()
+                    .map(|facet| SqlArg::Text(facet.as_str().to_string())),
+            );
+            format!(
+                "AND NOT EXISTS (SELECT 1 FROM titles t
+                      WHERE t.id = subtitle_upgrades.title_id AND t.facet IN ({}))",
+                placeholders(skip_facets.len())
+            )
+        };
+        args.push(SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)));
+        let sql = format!(
             "SELECT subtitle_download_id, media_file_id, title_id, score, content_hash,
                     attempts, due_at, expires_at
                FROM subtitle_upgrades
-              WHERE due_at <= {}
+              WHERE due_at <= {{}} {skip}
               ORDER BY due_at, subtitle_download_id
-              LIMIT {}",
-            &[
-                self.datastore.timestamp_text_arg(&due_text(now))?,
-                SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)),
-            ],
-        )
-        .await?
-        .iter()
-        .map(|row| {
-            Ok(SubtitleUpgradeRow {
-                subtitle_download_id: row.text("subtitle_download_id")?,
-                media_file_id: row.text("media_file_id")?,
-                title_id: row.text("title_id")?,
-                score: i32::try_from(row.i64("score")?).unwrap_or(i32::MAX),
-                content_hash: row.text("content_hash")?,
-                attempts: i32::try_from(row.i64("attempts")?).unwrap_or(i32::MAX),
-                due_at: row.timestamp("due_at")?,
-                expires_at: row.timestamp("expires_at")?,
+              LIMIT {{}}"
+        );
+        SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
+            .await?
+            .iter()
+            .map(|row| {
+                Ok(SubtitleUpgradeRow {
+                    subtitle_download_id: row.text("subtitle_download_id")?,
+                    media_file_id: row.text("media_file_id")?,
+                    title_id: row.text("title_id")?,
+                    score: i32::try_from(row.i64("score")?).unwrap_or(i32::MAX),
+                    content_hash: row.text("content_hash")?,
+                    attempts: i32::try_from(row.i64("attempts")?).unwrap_or(i32::MAX),
+                    due_at: row.timestamp("due_at")?,
+                    expires_at: row.timestamp("expires_at")?,
+                })
             })
-        })
-        .collect()
+            .collect()
     }
 
     async fn reschedule_subtitle_upgrades(

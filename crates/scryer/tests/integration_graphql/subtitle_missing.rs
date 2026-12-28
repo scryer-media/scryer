@@ -508,6 +508,79 @@ async fn an_upgrade_record_replaces_the_old_row_and_its_watch_in_one_write() {
     assert!(upgrade_rows(&ctx).await.is_empty());
 }
 
+/// A facet turned off for the instance is left out of the due rows, so its
+/// rows neither fill the page nor go away.
+#[tokio::test]
+async fn due_upgrades_leave_out_a_skipped_facet_and_keep_its_rows() {
+    let ctx = TestContext::new().await;
+    let (movie, movie_file) = seed_missing_movie(&ctx).await;
+    let series = create_catalog_title(
+        &ctx,
+        "Watched Series Fixture",
+        MediaFacet::Series,
+        vec![ExternalId::new("tvdb", "77002")],
+        vec![],
+        true,
+    )
+    .await;
+    let series_file = ctx
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: series.id.clone(),
+            file_path: "/synthetic/series/Watched Series Fixture/S01E01.mkv".to_string(),
+            size_bytes: 1_024,
+            quality_label: Some("1080p".into()),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    let downloads = SubtitleDownloadStore::new(ctx.db.datastore());
+    let wanted = SubtitleWantedStore::new(ctx.db.datastore());
+    let now = chrono::DateTime::from_timestamp(Utc::now().timestamp(), 0).unwrap();
+    for (id, title, file, minutes_due) in [
+        ("movie-sub", &movie, &movie_file, 10),
+        ("series-sub", &series, &series_file, 5),
+    ] {
+        let path = format!("/synthetic/{id}.eng.srt");
+        downloads
+            .insert(&synthetic_download(id, &title.id, file, &path))
+            .await
+            .unwrap();
+        wanted
+            .save_subtitle_upgrade(
+                &scryer_application::subtitles::upgrade::SubtitleUpgradeRow {
+                    subtitle_download_id: id.to_string(),
+                    media_file_id: file.clone(),
+                    title_id: title.id.clone(),
+                    score: 90,
+                    content_hash: "synthetic".to_string(),
+                    attempts: 0,
+                    due_at: now - Duration::minutes(minutes_due),
+                    expires_at: now + Duration::days(7),
+                },
+            )
+            .await
+            .unwrap();
+    }
+
+    for (skip, first) in [
+        (vec![], "movie-sub"),
+        (vec![MediaFacet::Movie], "series-sub"),
+    ] {
+        let due = wanted
+            .list_due_subtitle_upgrades(now, &skip, 1)
+            .await
+            .unwrap();
+        assert_eq!(
+            due.iter()
+                .map(|row| row.subtitle_download_id.as_str())
+                .collect::<Vec<_>>(),
+            vec![first]
+        );
+    }
+    assert_eq!(upgrade_rows(&ctx).await, vec!["movie-sub", "series-sub"]);
+}
+
 /// A subtitle the operator adjusted keeps its row, id and provider details,
 /// takes the synced flag, is marked adjusted, and is never upgraded again;
 /// other subtitles keep their watch. A discovered subtitle stays discovered.
@@ -1028,4 +1101,141 @@ async fn an_unreadable_title_keeps_its_rows() {
     assert_eq!(stored_rows(&ctx, &title.id).await, rows);
     assert!(stored_rows(&ctx, "gone-title").await.is_empty());
     assert_eq!(worker_state(&ctx).await.0, 0, "the marks are cleared");
+}
+
+#[tokio::test]
+async fn subtitle_language_profiles_are_read_a_page_at_a_time() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    let wanted = SubtitleWantedStore::new(ctx.db.datastore());
+    for (id, name) in [("p3", "Cedar"), ("p1", "Alder"), ("p2", "Birch")] {
+        wanted
+            .save_subtitle_profile(&SubtitleLanguageProfile {
+                id: id.to_string(),
+                name: name.to_string(),
+                items: Vec::new(),
+                cutoff: SubtitleProfileCutoff::None,
+            })
+            .await
+            .unwrap();
+    }
+    for (library_id, profile_id) in [
+        ("movie_default_library", "p3"),
+        ("series_default_library", "p1"),
+    ] {
+        wanted
+            .set_library_subtitle_profile(library_id, Some(profile_id))
+            .await
+            .unwrap();
+    }
+    let page = async |limit: i32, offset: i32| {
+        let body = gql(
+            &ctx,
+            "query($limit: Int!, $offset: Int!) {
+               subtitleLanguageProfiles(limit: $limit, offset: $offset) {
+                 items { id name libraryIds }
+                 totalCount
+                 hasMore
+                 libraryProfiles { libraryId profileId profileName }
+               }
+             }",
+            json!({ "limit": limit, "offset": offset }),
+        )
+        .await;
+        assert_no_errors(&body);
+        body["data"]["subtitleLanguageProfiles"].clone()
+    };
+    // Whichever page is read, every library's profile comes with it.
+    let libraries = json!([
+        { "libraryId": "movie_default_library", "profileId": "p3", "profileName": "Cedar" },
+        { "libraryId": "series_default_library", "profileId": "p1", "profileName": "Alder" },
+    ]);
+    assert_eq!(
+        page(2, 0).await,
+        json!({
+            "items": [
+                { "id": "default", "name": "Default", "libraryIds": [] },
+                { "id": "p1", "name": "Alder", "libraryIds": ["series_default_library"] },
+            ],
+            "totalCount": 4,
+            "hasMore": true,
+            "libraryProfiles": libraries,
+        })
+    );
+    assert_eq!(
+        page(2, 2).await,
+        json!({
+            "items": [
+                { "id": "p2", "name": "Birch", "libraryIds": [] },
+                { "id": "p3", "name": "Cedar", "libraryIds": ["movie_default_library"] },
+            ],
+            "totalCount": 4,
+            "hasMore": false,
+            "libraryProfiles": libraries,
+        })
+    );
+    // A page size below one reads one row, a negative offset the first page.
+    let first = page(0, -5).await;
+    assert_eq!(
+        first["items"],
+        json!([{ "id": "default", "name": "Default", "libraryIds": [] }])
+    );
+    assert_eq!(first["hasMore"], json!(true));
+    let past = page(2, 4).await;
+    assert_eq!(past["items"], json!([]));
+    assert_eq!(past["hasMore"], json!(false));
+
+    // Naming a library's profile answers with the profile it now uses.
+    let body = gql(
+        &ctx,
+        "mutation {
+           setLibrarySubtitleLanguageProfile(
+             libraryId: \"movie_default_library\", profileId: \"p1\"
+           ) { id libraryIds }
+         }",
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&body);
+    assert_eq!(
+        body["data"]["setLibrarySubtitleLanguageProfile"],
+        json!({
+            "id": "p1",
+            "libraryIds": ["movie_default_library", "series_default_library"],
+        })
+    );
+}
+
+#[tokio::test]
+async fn a_page_of_subtitle_language_profiles_holds_at_most_two_hundred() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    let wanted = SubtitleWantedStore::new(ctx.db.datastore());
+    for index in 0..201 {
+        wanted
+            .save_subtitle_profile(&SubtitleLanguageProfile {
+                id: format!("p{index:03}"),
+                name: format!("Profile {index:03}"),
+                items: Vec::new(),
+                cutoff: SubtitleProfileCutoff::None,
+            })
+            .await
+            .unwrap();
+    }
+    for (query, expected) in [
+        (
+            "{ subtitleLanguageProfiles { items { id } totalCount } }",
+            50,
+        ),
+        (
+            "{ subtitleLanguageProfiles(limit: 100000) { items { id } totalCount } }",
+            200,
+        ),
+    ] {
+        let body = gql(&ctx, query, json!({})).await;
+        assert_no_errors(&body);
+        let page = &body["data"]["subtitleLanguageProfiles"];
+        assert_eq!(page["items"].as_array().unwrap().len(), expected);
+        assert_eq!(page["totalCount"], json!(202));
+    }
 }

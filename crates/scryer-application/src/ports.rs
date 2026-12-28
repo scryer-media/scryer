@@ -26,8 +26,8 @@ use scryer_domain::{
 };
 use scryer_plugin_sdk::{
     ArchivePluginFormat, ArchivePluginProcessRequest, ArchivePluginProcessResponse,
-    SubtitleSyncAlignSkipReason, SubtitleSyncAudioCodec, SubtitleSyncMediaMetadataSnapshot,
-    SubtitleSyncOptions,
+    AudioStreamSelector, SubtitleSyncAlignSkipReason, SubtitleSyncAudioCodec,
+    SubtitleSyncMediaMetadataSnapshot, SubtitleSyncOptions,
 };
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -5588,6 +5588,19 @@ pub trait ShowRepository: Send + Sync {
         &self,
         collection_id: &str,
     ) -> AppResult<Vec<ScopedExternalId>>;
+    /// The scoped external ids of these collections: for each, the rows
+    /// `list_collection_external_ids` returns, in the same order. SQL stores
+    /// read them together; the default reads each collection's.
+    async fn list_external_ids_for_collections(
+        &self,
+        collection_ids: &[String],
+    ) -> AppResult<Vec<ScopedExternalId>> {
+        let mut ids = Vec::new();
+        for collection_id in collection_ids {
+            ids.extend(self.list_collection_external_ids(collection_id).await?);
+        }
+        Ok(ids)
+    }
     async fn list_collections_for_titles(
         &self,
         title_ids: &[String],
@@ -5776,6 +5789,19 @@ pub trait ShowRepository: Send + Sync {
         let mut ids = Vec::new();
         for episode in self.list_episodes_for_title(title_id).await? {
             ids.extend(self.list_episode_external_ids(&episode.id).await?);
+        }
+        Ok(ids)
+    }
+    /// The scoped external ids of these episodes: for each, the rows
+    /// `list_episode_external_ids` returns, in the same order. SQL stores
+    /// read them together; the default reads each episode's.
+    async fn list_external_ids_for_episodes(
+        &self,
+        episode_ids: &[String],
+    ) -> AppResult<Vec<ScopedExternalId>> {
+        let mut ids = Vec::new();
+        for episode_id in episode_ids {
+            ids.extend(self.list_episode_external_ids(episode_id).await?);
         }
         Ok(ids)
     }
@@ -13172,6 +13198,22 @@ pub trait MediaFileRepository: Send + Sync {
             .collect())
     }
 
+    /// The rows of [`Self::list_media_file_subtitle_facts_for_titles`] that
+    /// belong to these files of `title_ids`. SQL stores read the files by id
+    /// alone, so a file moved to another title may be among them.
+    async fn list_media_file_subtitle_facts_for_files(
+        &self,
+        title_ids: &[String],
+        media_file_ids: &[String],
+    ) -> AppResult<Vec<MediaFileSubtitleFacts>> {
+        let wanted = media_file_ids.iter().collect::<HashSet<_>>();
+        let mut facts = self
+            .list_media_file_subtitle_facts_for_titles(title_ids)
+            .await?;
+        facts.retain(|file| wanted.contains(&file.id));
+        Ok(facts)
+    }
+
     /// [`Self::list_live_media_files_for_episode_ids`] as summaries: the same
     /// rows in the same order.
     async fn list_live_media_file_summaries_for_episode_ids(
@@ -17685,9 +17727,8 @@ pub struct SubtitleSyncJob {
     pub sync_options: SubtitleSyncOptions,
     pub expected_codec: Option<SubtitleSyncAudioCodec>,
     pub media_metadata: Option<SubtitleSyncMediaMetadataSnapshot>,
-    /// The language tag of the audio track to align against; `None` lets
-    /// the sync engine take the default track.
-    pub audio_language: Option<String>,
+    /// The audio track to align against.
+    pub audio_selector: AudioStreamSelector,
 }
 
 /// A subtitle as the sync engine re-timed it.
@@ -17782,7 +17823,18 @@ pub trait NotificationPluginProvider: Send + Sync {
     }
 }
 
+/// One installed plugin that may declare downloaded resources.
+#[derive(Clone, Debug)]
+pub struct InstalledPluginResources {
+    pub plugin_id: String,
+    /// What it declares. `None` when its stored descriptor cannot be read.
+    pub descriptor: Option<scryer_plugin_sdk::PluginDescriptor>,
+}
+
 pub trait SubtitlePluginProvider: Send + Sync {
+    /// Told every installed subtitle plugin, disabled ones too, whenever that
+    /// changes, so what they downloaded is kept and the rest may go.
+    fn set_installed_plugins(&self, _installed: &[InstalledPluginResources]) {}
     fn client_for_config(
         &self,
         config: &scryer_domain::SubtitleProviderConfig,
@@ -18996,6 +19048,18 @@ pub trait SubtitleDownloadRepository: Send + Sync {
         &self,
         media_file_id: &str,
     ) -> AppResult<Vec<scryer_domain::SubtitleBlocklistEntry>>;
+    /// The blocklist entries of these media files. SQL stores read them
+    /// together; the default reads each file's.
+    async fn list_blocklist_for_media_files(
+        &self,
+        media_file_ids: &[String],
+    ) -> AppResult<Vec<scryer_domain::SubtitleBlocklistEntry>> {
+        let mut entries = Vec::new();
+        for media_file_id in media_file_ids {
+            entries.extend(self.list_blocklist_for_media_file(media_file_id).await?);
+        }
+        Ok(entries)
+    }
     async fn insert(&self, download: &scryer_domain::SubtitleDownload) -> AppResult<()>;
     /// Record `download` in place of `replaced_id`, whose file an upgrade
     /// has just replaced, and stop watching the replaced one for upgrades.
@@ -19094,10 +19158,19 @@ pub trait SubtitleDownloadRepository: Send + Sync {
 /// and the stored list of media files still missing a wanted subtitle.
 #[async_trait]
 pub trait SubtitleWantedRepository: Send + Sync {
-    /// Every profile, the default first, then by name.
+    /// Every profile, the default first, then by name. Only for the pass that
+    /// works out every title's profile; a request reads a page.
     async fn list_subtitle_profiles(
         &self,
     ) -> AppResult<Vec<crate::subtitles::profiles::SubtitleLanguageProfile>>;
+    /// One page of the profiles, the default first, then by name.
+    async fn list_subtitle_profiles_page(
+        &self,
+        limit: usize,
+        offset: usize,
+    ) -> AppResult<Vec<crate::subtitles::profiles::SubtitleLanguageProfile>>;
+    /// How many profiles there are, the default included.
+    async fn count_subtitle_profiles(&self) -> AppResult<i64>;
     /// One profile, when it exists.
     async fn get_subtitle_profile(
         &self,
@@ -19114,6 +19187,17 @@ pub trait SubtitleWantedRepository: Send + Sync {
     async fn count_subtitle_profile_users(&self, profile_id: &str) -> AppResult<i64>;
     /// `(library_id, profile_id)` for every library that names a profile.
     async fn list_library_subtitle_profiles(&self) -> AppResult<Vec<(String, String)>>;
+    /// `(library_id, profile_id)` for the libraries that name one of these
+    /// profiles, in library id order.
+    async fn list_libraries_of_subtitle_profiles(
+        &self,
+        profile_ids: &[String],
+    ) -> AppResult<Vec<(String, String)>>;
+    /// Every library that names a profile, with that profile's name, in
+    /// library id order.
+    async fn list_named_library_subtitle_profiles(
+        &self,
+    ) -> AppResult<Vec<crate::subtitles::profiles::LibrarySubtitleProfile>>;
     /// Name a profile for a library, or `None` to use the default.
     async fn set_library_subtitle_profile(
         &self,
@@ -19245,10 +19329,13 @@ pub trait SubtitleWantedRepository: Send + Sync {
         &self,
         row: &crate::subtitles::upgrade::SubtitleUpgradeRow,
     ) -> AppResult<()>;
-    /// Up to `limit` upgrade rows due at `now`, in due order.
+    /// Up to `limit` upgrade rows due at `now`, in due order. SQL stores
+    /// leave out titles of `skip_facets`, so their rows never fill the page; a
+    /// store that keeps no facets may return them.
     async fn list_due_subtitle_upgrades(
         &self,
         now: DateTime<Utc>,
+        skip_facets: &[MediaFacet],
         limit: usize,
     ) -> AppResult<Vec<crate::subtitles::upgrade::SubtitleUpgradeRow>>;
     /// Move these rows to `due_at` and count one more attempt for each.

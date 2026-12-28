@@ -12190,6 +12190,8 @@ const cs: LocaleDictionary = {
     "Jednotka nebo svazek složky titulu chybí.",
   "error.missingDriveNamed":
     "Složka titulu {{titleFolder}} není dostupná: chybí jednotka nebo svazek {{missingDrive}}.",
+  "error.downloadClientFolderBehindLinkNamed":
+    "Složka v nastavení klienta pro stahování je odkaz nebo k ní vede cesta přes odkaz. Zadejte místo toho tuto cestu: {{realPath}}",
   "error.downloadClientFolderUnreachableNamed":
     "Složku {{folder}} z nastavení klienta pro stahování nelze použít. Zkontrolujte, že jde o úplnou cestu k existující složce, ke které má Scryer přístup.",
   "error.weaverVersionUnsupportedNamed":
@@ -12812,6 +12814,10 @@ const cs: LocaleDictionary = {
     "Složku z nastavení klienta pro stahování nelze použít. Zkontrolujte, že jde o úplnou cestu k existující složce, ke které má Scryer přístup.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
     "Složka jen pro čtení v nastavení klienta pro stahování leží uvnitř složky, kterou klient smí měnit. Zvolte složky, které se nepřekrývají.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_WRITABLE_FOLDER_INSIDE_WRITABLE":
+    "Zapisovatelná složka v nastavení klienta pro stahování leží uvnitř jiné složky, kterou klient smí měnit. Zvolte složky, které se nepřekrývají.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_BEHIND_LINK":
+    "Složka v nastavení klienta pro stahování je odkaz nebo k ní vede cesta přes odkaz. Zadejte skutečnou cestu, na kterou odkaz ukazuje.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "Indexer se nepodařilo kontaktovat.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

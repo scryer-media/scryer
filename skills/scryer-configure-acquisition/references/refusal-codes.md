@@ -104,6 +104,14 @@ Refused write = GraphQL error. Branch on `extensions.reason` (and
   setting the client may only read (facts `fieldKey`, `folder`) lies inside
   another of its folder settings that it may change; pick folders that do not
   overlap.
+- `INTEGRATION_DOWNLOAD_CLIENT_WRITABLE_FOLDER_INSIDE_WRITABLE`: a folder
+  setting the client may change (facts `fieldKey`, `folder`) lies inside
+  another of its folder settings that it may change; pick folders that do not
+  overlap.
+- `INTEGRATION_DOWNLOAD_CLIENT_FOLDER_BEHIND_LINK`: a folder setting of a
+  folder-based client (facts `fieldKey`, `folder`) is a link, or a folder on
+  the way to it is (fact `link`); save the folder's real path instead (fact
+  `realPath`, absent when the link leads nowhere).
 - `INTEGRATION_ACTION_PERMISSION_DENIED`: user lacks the permission.
 
 Remote path mappings (`remote_path_mappings`), all prefixed

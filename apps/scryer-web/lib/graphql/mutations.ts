@@ -4064,6 +4064,7 @@ export const setTitleSubtitleLanguageProfileMutation = `mutation SetTitleSubtitl
   setTitleSubtitleLanguageProfile(titleId: $titleId, profileId: $profileId) {
     assignedProfileId
     effectiveProfileId
+    effectiveProfileName
   }
 }`;
 

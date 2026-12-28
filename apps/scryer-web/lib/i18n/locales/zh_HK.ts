@@ -10802,6 +10802,8 @@ const zh_HK: LocaleDictionary = {
     "作品資料夾所在的磁碟機或磁碟區不見了。",
   "error.missingDriveNamed":
     "無法存取作品資料夾 {{titleFolder}}：磁碟機或磁碟區 {{missingDrive}} 不見了。",
+  "error.downloadClientFolderBehindLinkNamed":
+    "下載客戶端設定中的一個資料夾是連結，或需要經過連結才能到達。請改為輸入此路徑：{{realPath}}",
   "error.downloadClientFolderUnreachableNamed":
     "無法使用下載客戶端設定中的資料夾 {{folder}}。請確認它是 Scryer 可以存取的現有資料夾的完整路徑。",
   "error.weaverVersionUnsupportedNamed":
@@ -11380,6 +11382,10 @@ const zh_HK: LocaleDictionary = {
     "無法使用下載客戶端設定中的資料夾。請確認它是 Scryer 可以存取的現有資料夾的完整路徑。",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
     "下載客戶端設定中的一個唯讀資料夾位於客戶端可以修改的資料夾內。請選擇互不重疊的資料夾。",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_WRITABLE_FOLDER_INSIDE_WRITABLE":
+    "下載客戶端設定中的一個可寫入資料夾位於客戶端可以修改的另一個資料夾內。請選擇互不重疊的資料夾。",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_BEHIND_LINK":
+    "下載客戶端設定中的一個資料夾是連結，或需要經過連結才能到達。請輸入連結指向的真實路徑。",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "無法連線到索引器。",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":
