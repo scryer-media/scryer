@@ -428,14 +428,19 @@ impl SubtitleProviderClient for WasmSubtitleClient {
             None => None,
         };
         let input_root = generator_input_root(request)?;
-        let staged_resources = self
+        // The lease stays held until the call has answered.
+        let (resource_dir, resources, _lease) = match self
             .stage_resources(
                 &subtitle.capabilities.generator_resources,
                 &request.languages,
             )
-            .await?;
+            .await?
+        {
+            Some((dir, resources, lease)) => (Some(dir), resources, Some(lease)),
+            None => (None, Vec::new(), None),
+        };
         let mut allowed_paths = vec![(input_root, GUEST_INPUT_ROOT)];
-        if let Some((dir, _)) = &staged_resources {
+        if let Some(dir) = &resource_dir {
             allowed_paths.push((dir.as_path(), GUEST_RESOURCE_ROOT));
         }
         let spec = build_subtitle_spec(
@@ -492,9 +497,7 @@ impl SubtitleProviderClient for WasmSubtitleClient {
                 codec_header_size_bytes,
             },
             languages: request.languages.clone(),
-            resources: staged_resources
-                .map(|(_, resources)| resources)
-                .unwrap_or_default(),
+            resources,
         };
 
         // A generator invocation is the one subtitle operation with filesystem
@@ -612,15 +615,24 @@ impl SubtitleProviderClient for WasmSubtitleClient {
     }
 }
 
+/// The directory a call opens for its resources, what is in it, and the claim
+/// that keeps it there.
+type StagedResources = (
+    PathBuf,
+    Vec<crate::types::StagedPluginResource>,
+    crate::resource_cache::ResourceLease,
+);
+
 impl WasmSubtitleClient {
     /// Fetches, or finds in the cache, the declared resources that serve one
-    /// of `languages`, and says where the plugin reads them. `None` when no
-    /// resource serves the call.
+    /// of `languages`, and says where the plugin reads them. The lease keeps
+    /// them cached and is held until the call ends. `None` when no resource
+    /// serves the call.
     async fn stage_resources(
         &self,
         declared: &[crate::types::PluginResource],
         languages: &[String],
-    ) -> AppResult<Option<(PathBuf, Vec<crate::types::StagedPluginResource>)>> {
+    ) -> AppResult<Option<StagedResources>> {
         let wanted: Vec<_> = declared
             .iter()
             .filter(|resource| {
@@ -641,6 +653,7 @@ impl WasmSubtitleClient {
         };
         let cache = crate::resource_cache::shared()
             .ok_or_else(|| unavailable("the plugin resource cache is not configured".into()))?;
+        let lease = cache.lease(&self.descriptor.id);
         let mut staged = Vec::with_capacity(wanted.len());
         for resource in wanted {
             cache
@@ -666,7 +679,7 @@ impl WasmSubtitleClient {
                 blake3: resource.blake3.clone(),
             });
         }
-        Ok(Some((cache.plugin_dir(&self.descriptor.id), staged)))
+        Ok(Some((cache.plugin_dir(&self.descriptor.id), staged, lease)))
     }
 }
 

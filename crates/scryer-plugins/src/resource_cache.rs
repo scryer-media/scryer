@@ -14,15 +14,28 @@
 //! directory, refused as soon as it passes the declared size, and hashed
 //! with BLAKE3 as it arrives. Only a body of exactly the declared size and
 //! hash is renamed onto its name; anything else leaves nothing behind.
+//!
+//! The files together take at most [`MAX_CACHE_BYTES`]. A fetch that would
+//! pass that first evicts files that no installed plugin declares, those
+//! stored longest ago first, and is refused when that does not make room. The
+//! same eviction runs on the first use after the installed plugins changed.
+//! Never evicted: a file an installed plugin declares, enabled or not; any
+//! file of an installed plugin whose descriptor cannot be read; and any file
+//! of a plugin with a call running. Nothing is evicted until the installed
+//! plugins are known. Only files at the names this module builds are counted
+//! or removed.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
-use scryer_application::disk::{Access, Disk, Parents, Replace, Staged};
-use scryer_plugin_sdk::PluginResource;
+use scryer_application::InstalledPluginResources;
+use scryer_application::disk::{
+    Access, Disk, EntryKind, Parents, PathReading, Remove, Replace, Staged,
+};
+use scryer_plugin_sdk::{PluginDescriptor, PluginResource};
 
 /// The most redirects followed for one resource.
 pub const MAX_REDIRECTS: usize = 5;
@@ -35,6 +48,14 @@ pub const FETCH_STALL: std::time::Duration = std::time::Duration::from_secs(120)
 /// Bytes gathered before they are handed to the writer thread.
 const WRITE_BATCH: usize = 1 << 20;
 
+/// The most all cached resources take together: 256 GiB, far past the models
+/// any set of plugins needs.
+pub const MAX_CACHE_BYTES: u64 = 256 * 1024 * 1024 * 1024;
+
+/// The most checked files remembered. Past it the memory starts over, and a
+/// file is hashed once more when it is next used.
+const MAX_VERIFIED: usize = 4096;
+
 /// Why a resource is not available.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ResourceError {
@@ -46,6 +67,8 @@ pub enum ResourceError {
     /// The body is longer or shorter than declared.
     SizeMismatch,
     HashMismatch,
+    /// The cache holds as much as it may, all of it needed.
+    CacheFull,
     Transport(String),
     Storage(String),
 }
@@ -58,6 +81,7 @@ impl std::fmt::Display for ResourceError {
             Self::Status(status) => write!(f, "server answered {status}"),
             Self::SizeMismatch => write!(f, "size differs from the declared size"),
             Self::HashMismatch => write!(f, "BLAKE3 differs from the declared hash"),
+            Self::CacheFull => write!(f, "the plugin resource cache is full"),
             Self::Transport(message) => write!(f, "transfer failed: {message}"),
             Self::Storage(message) => write!(f, "cannot store the resource: {message}"),
         }
@@ -133,33 +157,145 @@ impl ResourceTransport for EgressTransport {
     }
 }
 
-/// The process's resource cache, rooted beside the Wasmtime cache.
+/// The process's resource cache, rooted beside the Wasmtime cache. `None`
+/// until the Wasmtime runtime has its cache directory.
 pub(crate) fn shared() -> Option<&'static ResourceCache> {
-    static SHARED: std::sync::OnceLock<Option<ResourceCache>> = std::sync::OnceLock::new();
-    SHARED
-        .get_or_init(|| {
-            crate::wasmtime_host::engine::plugin_resource_root().map(ResourceCache::new)
-        })
-        .as_ref()
+    static SHARED: std::sync::OnceLock<ResourceCache> = std::sync::OnceLock::new();
+    if let Some(cache) = SHARED.get() {
+        return Some(cache);
+    }
+    let root = crate::wasmtime_host::engine::plugin_resource_root()?;
+    Some(SHARED.get_or_init(|| ResourceCache::new(root)))
 }
 
 /// The resource cache rooted at one directory.
 #[derive(Clone)]
 pub struct ResourceCache {
     root: PathBuf,
+    max_bytes: u64,
     /// Files whose hash was checked by this process, so a call does not
-    /// rehash a large file it already trusts.
+    /// rehash a large file it already trusts. At most [`MAX_VERIFIED`].
     verified: Arc<Mutex<HashSet<PathBuf>>>,
-    /// One fetch per file at a time.
+    claims: Arc<Mutex<Claims>>,
+    /// One fetch or eviction at a time.
     fetching: Arc<tokio::sync::Mutex<()>>,
+}
+
+/// What must be kept.
+#[derive(Default)]
+struct Claims {
+    /// What the installed plugins declare; `None` until it is known.
+    installed: Option<Declared>,
+    /// Set when `installed` changed since the last eviction.
+    changed: bool,
+    /// How many calls of each plugin run, by the plugin's directory.
+    in_use: HashMap<PathBuf, usize>,
+}
+
+#[derive(Default)]
+struct Declared {
+    files: HashSet<PathBuf>,
+    /// Directories of installed plugins whose declarations are unreadable.
+    whole_plugins: HashSet<PathBuf>,
+}
+
+/// A call's claim on one plugin's cached files: while it is held, none of
+/// them is evicted.
+pub struct ResourceLease {
+    claims: Arc<Mutex<Claims>>,
+    dir: PathBuf,
+}
+
+impl Drop for ResourceLease {
+    fn drop(&mut self) {
+        let mut claims = lock(&self.claims);
+        if let Some(calls) = claims.in_use.get_mut(&self.dir) {
+            *calls = calls.saturating_sub(1);
+            if *calls == 0 {
+                claims.in_use.remove(&self.dir);
+            }
+        }
+    }
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// One cached file, as the directory listing found it.
+struct CachedFile {
+    path: PathBuf,
+    len: u64,
+    stored: Option<std::time::SystemTime>,
 }
 
 impl ResourceCache {
     pub fn new(root: impl Into<PathBuf>) -> Self {
+        Self::with_budget(root, MAX_CACHE_BYTES)
+    }
+
+    fn with_budget(root: impl Into<PathBuf>, max_bytes: u64) -> Self {
         Self {
             root: root.into(),
+            max_bytes,
             verified: Arc::default(),
+            claims: Arc::default(),
             fetching: Arc::default(),
+        }
+    }
+
+    /// Replaces what the installed plugins declare. Every installed plugin
+    /// that can declare resources must be in `installed`, disabled ones too.
+    pub fn set_installed(&self, installed: &[InstalledPluginResources]) {
+        let mut declared = Declared::default();
+        for plugin in installed {
+            match &plugin.descriptor {
+                Some(descriptor) => self.declare(&mut declared, descriptor),
+                None => {
+                    let dir = self.plugin_dir(&plugin.plugin_id);
+                    declared.whole_plugins.insert(dir);
+                }
+            }
+        }
+        lock(&self.verified).retain(|path| declared.files.contains(path));
+        let mut claims = lock(&self.claims);
+        claims.installed = Some(declared);
+        claims.changed = true;
+    }
+
+    /// Adds what one plugin declares, for a plugin loaded since the last
+    /// [`Self::set_installed`]. Nothing while that is still to come.
+    pub fn add_installed(&self, descriptor: &PluginDescriptor) {
+        if let Some(declared) = &mut lock(&self.claims).installed {
+            self.declare(declared, descriptor);
+        }
+    }
+
+    fn declare(&self, declared: &mut Declared, descriptor: &PluginDescriptor) {
+        let Some(subtitle) = descriptor.subtitle() else {
+            return;
+        };
+        let dir = self.plugin_dir(&descriptor.id);
+        declared.files.extend(
+            subtitle
+                .capabilities
+                .generator_resources
+                .iter()
+                .map(|resource| dir.join(Self::relative_path(resource))),
+        );
+    }
+
+    /// Keeps `plugin_id`'s cached files from eviction for as long as the
+    /// lease is held. Take it before [`Self::ensure`] and hold it until the
+    /// plugin has read the files.
+    pub fn lease(&self, plugin_id: &str) -> ResourceLease {
+        let dir = self.plugin_dir(plugin_id);
+        *lock(&self.claims).in_use.entry(dir.clone()).or_default() += 1;
+        ResourceLease {
+            claims: self.claims.clone(),
+            dir,
         }
     }
 
@@ -190,8 +326,15 @@ impl ResourceCache {
             .join(Self::relative_path(resource));
         let _fetching = self.fetching.lock().await;
         if self.cached_and_valid(&path, resource).await? {
+            if lock(&self.claims).changed {
+                // The file is here either way; room matters to a fetch only.
+                if let Err(error) = self.make_room(0, &path).await {
+                    tracing::warn!(error = %error, "plugin resource cache not trimmed");
+                }
+            }
             return Ok(path);
         }
+        self.make_room(resource.size_bytes, &path).await?;
         if !fetch_into(&path, resource, transport).await? {
             // Another process stored a file under this name first. It is
             // trusted only once it has been read and checked like any other.
@@ -202,11 +345,79 @@ impl ResourceCache {
             }
             return Ok(path);
         }
-        self.verified
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .insert(path.clone());
+        self.remember(path.clone());
         Ok(path)
+    }
+
+    fn remember(&self, path: PathBuf) {
+        let mut verified = lock(&self.verified);
+        if verified.len() >= MAX_VERIFIED && !verified.contains(&path) {
+            verified.clear();
+        }
+        verified.insert(path);
+    }
+
+    /// Evicts until `incoming` more bytes fit the budget, keeping `wanted`
+    /// and everything claimed. Called with [`Self::fetching`] held.
+    async fn make_room(&self, incoming: u64, wanted: &Path) -> Result<(), ResourceError> {
+        lock(&self.claims).changed = false;
+        let root = self.root.clone();
+        let files = tokio::task::spawn_blocking(move || cached_files(&root))
+            .await
+            .map_err(|error| ResourceError::Storage(error.to_string()))?
+            .map_err(ResourceError::Storage)?;
+        let mut total = files
+            .iter()
+            .fold(incoming, |total, file| total.saturating_add(file.len));
+        if total <= self.max_bytes {
+            return Ok(());
+        }
+        let mut evictable = {
+            let claims = lock(&self.claims);
+            let Some(installed) = &claims.installed else {
+                return Err(ResourceError::CacheFull);
+            };
+            files
+                .into_iter()
+                .filter(|file| {
+                    let plugin = file.path.parent().and_then(Path::parent);
+                    file.path != wanted
+                        && !installed.files.contains(&file.path)
+                        && plugin.is_some_and(|dir| {
+                            !installed.whole_plugins.contains(dir)
+                                && !claims.in_use.contains_key(dir)
+                        })
+                })
+                .collect::<Vec<_>>()
+        };
+        evictable
+            .sort_by(|left, right| (left.stored, &left.path).cmp(&(right.stored, &right.path)));
+        for file in evictable {
+            if total <= self.max_bytes {
+                break;
+            }
+            lock(&self.verified).remove(&file.path);
+            Disk::process()
+                .remove(file.path.clone(), Remove::File)
+                .await
+                .map_err(|error| ResourceError::Storage(error.to_string()))?;
+            total = total.saturating_sub(file.len);
+            // The two directories this module made for the file, when nothing
+            // else is in them; one that is not empty refuses and stays.
+            for dir in file.path.ancestors().skip(1).take(2) {
+                if Disk::process()
+                    .remove(dir.to_path_buf(), Remove::EmptyDir)
+                    .await
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        }
+        if total > self.max_bytes {
+            return Err(ResourceError::CacheFull);
+        }
+        Ok(())
     }
 
     /// Whether `path` holds `resource`. A file that does not match is a
@@ -217,11 +428,7 @@ impl ResourceCache {
         path: &Path,
         resource: &PluginResource,
     ) -> Result<bool, ResourceError> {
-        let known = self
-            .verified
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .contains(path);
+        let known = lock(&self.verified).contains(path);
         let path_owned = path.to_path_buf();
         let expected = resource.blake3.clone();
         let size = resource.size_bytes;
@@ -255,21 +462,72 @@ impl ResourceCache {
         match check {
             None => Ok(false),
             Some(true) => {
-                self.verified
-                    .lock()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner())
-                    .insert(path.to_path_buf());
+                self.remember(path.to_path_buf());
                 Ok(true)
             }
             Some(false) => {
                 Disk::process()
-                    .remove(path.to_path_buf(), scryer_application::disk::Remove::File)
+                    .remove(path.to_path_buf(), Remove::File)
                     .await
                     .map_err(|error| ResourceError::Storage(error.to_string()))?;
                 Ok(false)
             }
         }
     }
+}
+
+/// Every file under `root` at a name this module builds; a staging file
+/// is not one. A cache that was never used has none.
+///
+/// Probes: one listing of the root, one per plugin and one per hash in it,
+/// and one read of each file for its size and age, which no listing carries
+/// everywhere. It runs before a fetch and once after the installed plugins
+/// changed, never for a file that is found in the cache otherwise.
+fn cached_files(root: &Path) -> Result<Vec<CachedFile>, String> {
+    let disk = Disk::process();
+    let named = |dir: &Path, kind: EntryKind, accept: fn(&str) -> bool| {
+        let mut found = Vec::new();
+        match disk.entries_blocking(dir, |_| true) {
+            Ok(entries) => {
+                for entry in entries {
+                    if entry.name().to_str().is_some_and(accept)
+                        && entry.kind().map_err(|error| error.to_string())? == kind
+                    {
+                        found.push(entry.into_path());
+                    }
+                }
+                Ok(found)
+            }
+            Err(error) if error.reason() == scryer_application::disk::reason::DISK_PATH_MISSING => {
+                Ok(found)
+            }
+            Err(error) => Err(error.to_string()),
+        }
+    };
+    let mut files = Vec::new();
+    for plugin in named(root, EntryKind::Directory, |name| is_hex(name, 16))? {
+        for hash in named(&plugin, EntryKind::Directory, |name| is_hex(name, 64))? {
+            for path in named(&hash, EntryKind::File, |name| {
+                !(name.starts_with(".scry") && name.ends_with(".partial"))
+            })? {
+                if let PathReading::Known { len, modified, .. } = disk.fresh_blocking(&path) {
+                    files.push(CachedFile {
+                        path,
+                        len: len.unwrap_or(0),
+                        stored: modified,
+                    });
+                }
+            }
+        }
+    }
+    Ok(files)
+}
+
+fn is_hex(name: &str, digits: usize) -> bool {
+    name.len() == digits
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 fn stalled() -> ResourceError {
@@ -627,6 +885,182 @@ mod tests {
         assert_eq!(std::fs::read(got).unwrap(), CONTENT);
         assert_eq!(fake.calls.load(Ordering::SeqCst), 1);
         assert_eq!(std::fs::read(neighbour).unwrap(), b"neighbour");
+    }
+
+    fn describing(plugin_id: &str, resources: Vec<PluginResource>) -> PluginDescriptor {
+        PluginDescriptor {
+            settings: Vec::new(),
+            id: plugin_id.to_string(),
+            name: "Fixture".to_string(),
+            version: "1.0.0".to_string(),
+            sdk_version: crate::types::SDK_VERSION.to_string(),
+            sdk_constraint: crate::types::current_sdk_constraint(),
+            socket_permissions: Vec::new(),
+            provider: crate::types::ProviderDescriptor::Subtitle(
+                crate::types::SubtitleDescriptor {
+                    provider_type: "fixture-subtitles".to_string(),
+                    provider_aliases: Vec::new(),
+                    config_fields: Vec::new(),
+                    default_base_url: None,
+                    allowed_hosts: Vec::new(),
+                    capabilities: crate::types::SubtitleCapabilities {
+                        generator_resources: resources,
+                        ..Default::default()
+                    },
+                },
+            ),
+        }
+    }
+
+    fn installed(plugin_id: &str, resources: Vec<PluginResource>) -> InstalledPluginResources {
+        InstalledPluginResources {
+            plugin_id: plugin_id.to_string(),
+            descriptor: Some(describing(plugin_id, resources)),
+        }
+    }
+
+    /// Stores `content` as `plugin`'s resource with a set age and returns its
+    /// declaration and path.
+    fn store(
+        cache: &ResourceCache,
+        plugin: &str,
+        content: &[u8],
+        age_seconds: u64,
+    ) -> (PluginResource, PathBuf) {
+        let resource = declared("https://m.example/stored", content);
+        let path = cache
+            .plugin_dir(plugin)
+            .join(ResourceCache::relative_path(&resource));
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, content).unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_modified(
+                std::time::SystemTime::UNIX_EPOCH
+                    + std::time::Duration::from_secs(1_000_000 - age_seconds),
+            )
+            .unwrap();
+        (resource, path)
+    }
+
+    /// A fetch past the budget evicts what no installed plugin declares,
+    /// oldest first and no more than it must. Declared files, a leased
+    /// plugin's files, files of a plugin with an unreadable descriptor and
+    /// anything not at a name the cache builds all stay.
+    #[tokio::test]
+    async fn a_fetch_past_the_budget_evicts_only_unclaimed_files_oldest_first() {
+        let root = tempfile::tempdir().unwrap();
+        // Seven stored files of ten bytes, and room for the eighth only when
+        // one of them goes.
+        let cache = ResourceCache::with_budget(root.path(), 70);
+        let (kept, declared_path) = store(&cache, "installed", b"declared--", 900);
+        let (_, stale_path) = store(&cache, "installed", b"old-model-", 500);
+        let (_, oldest_path) = store(&cache, "removed", b"oldest----", 800);
+        let (_, newer_path) = store(&cache, "removed", b"newer-----", 100);
+        let (_, running_path) = store(&cache, "running", b"running---", 950);
+        let (_, unreadable_path) = store(&cache, "unreadable", b"unreadable", 960);
+        let (_, spare_path) = store(&cache, "removed", b"spare-----", 50);
+        let not_ours = [
+            root.path().join("notes.txt"),
+            root.path().join("0123456789abcdef").join("notes.txt"),
+            root.path().join("operator-folder").join("model.bin"),
+        ];
+        for path in &not_ours {
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(
+                path,
+                b"a neighbour larger than the whole budget of this cache, kept untouched",
+            )
+            .unwrap();
+        }
+        let wanted = declared("https://m.example/new", b"new-model-");
+        let mut fake = Fake::default();
+        fake.answers.insert(
+            "https://m.example/new".into(),
+            Answer::Body(b"new-model-".to_vec()),
+        );
+        cache.set_installed(&[
+            installed("installed", vec![kept, wanted.clone()]),
+            InstalledPluginResources {
+                plugin_id: "unreadable".into(),
+                descriptor: None,
+            },
+        ]);
+        let lease = cache.lease("running");
+
+        let fetched = cache.ensure("installed", &wanted, &fake).await.unwrap();
+
+        assert_eq!(std::fs::read(fetched).unwrap(), b"new-model-");
+        assert!(!oldest_path.exists());
+        assert!(!oldest_path.parent().unwrap().exists());
+        for path in [
+            &declared_path,
+            &stale_path,
+            &newer_path,
+            &spare_path,
+            &running_path,
+            &unreadable_path,
+        ] {
+            assert!(path.exists(), "{}", path.display());
+        }
+        for path in &not_ours {
+            assert!(path.exists(), "{}", path.display());
+        }
+        drop(lease);
+        assert!(lock(&cache.claims).in_use.is_empty());
+    }
+
+    /// With every file claimed, or before the installed plugins are known, a
+    /// fetch past the budget is refused and nothing is removed or fetched.
+    #[tokio::test]
+    async fn a_full_cache_refuses_a_fetch_and_keeps_every_file() {
+        let root = tempfile::tempdir().unwrap();
+        let cache = ResourceCache::with_budget(root.path(), 15);
+        let (kept, path) = store(&cache, "p", b"declared--", 10);
+        let wanted = declared("https://m.example/new", b"new-model-");
+        let fake = Fake::default();
+
+        let unknown = cache.ensure("p", &wanted, &fake).await.unwrap_err();
+        assert_eq!(unknown, ResourceError::CacheFull);
+        cache.set_installed(&[installed("p", vec![kept, wanted.clone()])]);
+        let claimed = cache.ensure("p", &wanted, &fake).await.unwrap_err();
+
+        assert_eq!(claimed, ResourceError::CacheFull);
+        assert!(path.exists());
+        assert_eq!(fake.calls.load(Ordering::SeqCst), 0);
+    }
+
+    /// A plugin's removal frees its files on the next use of the cache, with
+    /// no fetch needed, once the cache is past its budget.
+    #[tokio::test]
+    async fn the_next_use_after_an_uninstall_trims_the_cache() {
+        let root = tempfile::tempdir().unwrap();
+        let cache = ResourceCache::with_budget(root.path(), 15);
+        let (kept, kept_path) = store(&cache, "stays", b"declared--", 10);
+        let (_, gone_path) = store(&cache, "goes", b"gone------", 5);
+        cache.set_installed(&[installed("stays", vec![kept.clone()])]);
+
+        let fake = Fake::default();
+        assert_eq!(
+            cache.ensure("stays", &kept, &fake).await.unwrap(),
+            kept_path
+        );
+
+        assert!(kept_path.exists());
+        assert!(!gone_path.exists());
+    }
+
+    #[test]
+    fn the_memory_of_checked_files_is_bounded() {
+        let cache = ResourceCache::new("/fixture/plugin-resources");
+        for index in 0..=MAX_VERIFIED {
+            cache.remember(PathBuf::from(format!("/fixture/{index}")));
+        }
+        assert_eq!(lock(&cache.verified).len(), 1);
+        cache.set_installed(&[]);
+        assert!(lock(&cache.verified).is_empty());
     }
 
     #[test]
