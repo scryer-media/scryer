@@ -18026,6 +18026,7 @@ const sv: LocaleDictionary = {
   "optical.menu.pending": "Skivans meny visas när skivan har kopierats.",
   "optical.menu.fetchingAhead":
     "Hämtar och ritar skivans meny… Det kan ta många minuter; titlar kan väljas under tiden.",
+  "optical.import.runInBackground": "Kör i bakgrunden",
   "optical.menu.fetchingProtected":
     "Läser den skyddade menyn från skivan: {{read}} av {{total}}",
   "optical.menu.aheadNoRegistration":

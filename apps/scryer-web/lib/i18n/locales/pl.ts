@@ -18127,6 +18127,7 @@ const pl: LocaleDictionary = {
   "optical.menu.pending": "Menu płyty zostanie pokazane po skopiowaniu płyty.",
   "optical.menu.fetchingAhead":
     "Pobieranie i rysowanie menu płyty… Może to potrwać wiele minut; w tym czasie można wybierać tytuły.",
+  "optical.import.runInBackground": "Uruchom w tle",
   "optical.menu.fetchingProtected":
     "Odczyt chronionego menu z płyty: {{read}} z {{total}}",
   "optical.menu.aheadNoRegistration":

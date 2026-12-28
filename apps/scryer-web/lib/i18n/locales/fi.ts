@@ -17949,6 +17949,7 @@ const fi: LocaleDictionary = {
   "optical.menu.pending": "Levyn valikko näytetään, kun levy on kopioitu.",
   "optical.menu.fetchingAhead":
     "Haetaan ja piirretään levyn valikkoa… Tämä voi kestää monta minuuttia; nimikkeitä voi valita sillä välin.",
+  "optical.import.runInBackground": "Suorita taustalla",
   "optical.menu.fetchingProtected":
     "Luetaan suojattua valikkoa levyltä: {{read}} / {{total}}",
   "optical.menu.aheadNoRegistration":

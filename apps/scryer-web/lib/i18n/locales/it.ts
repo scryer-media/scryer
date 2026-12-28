@@ -18237,6 +18237,7 @@ const it: LocaleDictionary = {
     "Il menu del disco viene mostrato quando il disco è stato copiato.",
   "optical.menu.fetchingAhead":
     "Recupero e disegno del menu del disco… Possono volerci molti minuti; nel frattempo si possono scegliere i titoli.",
+  "optical.import.runInBackground": "Esegui in background",
   "optical.menu.fetchingProtected":
     "Lettura del menu protetto dal disco: {{read}} di {{total}}",
   "optical.menu.aheadNoRegistration":

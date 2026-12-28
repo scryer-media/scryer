@@ -18160,6 +18160,7 @@ const ru: LocaleDictionary = {
   "optical.menu.pending": "Меню диска появится, когда диск будет скопирован.",
   "optical.menu.fetchingAhead":
     "Получение и отрисовка меню диска… Это может занять много минут; тем временем можно выбирать тайтлы.",
+  "optical.import.runInBackground": "Выполнить в фоновом режиме",
   "optical.menu.fetchingProtected":
     "Чтение защищённого меню с диска: {{read}} из {{total}}",
   "optical.menu.aheadNoRegistration":

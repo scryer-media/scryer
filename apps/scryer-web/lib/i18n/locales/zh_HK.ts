@@ -16202,6 +16202,7 @@ const zh_HK: LocaleDictionary = {
   "optical.menu.pending": "光碟複製完成後，會顯示光碟選單。",
   "optical.menu.fetchingAhead":
     "正在取得並繪製光碟選單… 這可能需要較長時間；期間可以選擇標題。",
+  "optical.import.runInBackground": "轉到後台運行",
   "optical.menu.fetchingProtected":
     "正在從光碟讀取受保護的選單：{{read}} / {{total}}",
   "optical.menu.aheadNoRegistration":

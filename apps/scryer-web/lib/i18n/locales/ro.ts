@@ -18332,6 +18332,7 @@ const ro: LocaleDictionary = {
   "optical.menu.pending": "Meniul discului apare după ce discul a fost copiat.",
   "optical.menu.fetchingAhead":
     "Se preia și se desenează meniul discului… Poate dura multe minute; între timp se pot alege titluri.",
+  "optical.import.runInBackground": "Rulează în fundal",
   "optical.menu.fetchingProtected":
     "Se citește meniul protejat de pe disc: {{read}} din {{total}}",
   "optical.menu.aheadNoRegistration":

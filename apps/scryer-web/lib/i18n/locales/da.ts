@@ -17968,6 +17968,7 @@ const da: LocaleDictionary = {
   "optical.menu.pending": "Diskens menu vises, når disken er kopieret.",
   "optical.menu.fetchingAhead":
     "Henter og tegner diskens menu… Det kan tage mange minutter; titler kan vælges imens.",
+  "optical.import.runInBackground": "Kør i baggrunden",
   "optical.menu.fetchingProtected":
     "Læser den beskyttede menu fra disken: {{read}} af {{total}}",
   "optical.menu.aheadNoRegistration":

@@ -18405,6 +18405,7 @@ const el: LocaleDictionary = {
     "Το μενού του δίσκου εμφανίζεται μόλις αντιγραφεί ο δίσκος.",
   "optical.menu.fetchingAhead":
     "Λήψη και σχεδίαση του μενού του δίσκου… Μπορεί να διαρκέσει πολλά λεπτά· στο μεταξύ μπορείτε να επιλέξετε τίτλους.",
+  "optical.import.runInBackground": "Εκτέλεση στο παρασκήνιο",
   "optical.menu.fetchingProtected":
     "Ανάγνωση του προστατευμένου μενού από τον δίσκο: {{read}} από {{total}}",
   "optical.menu.aheadNoRegistration":

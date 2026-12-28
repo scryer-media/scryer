@@ -20,6 +20,7 @@ import {
   opticalReadProgress,
   opticalReadProgressLabel,
   opticalReadStoppedAt,
+  opticalImportRunsUnattended,
 } from "./optical-import-status.ts";
 import {
   opticalDriveCanEject,
@@ -668,4 +669,33 @@ test("a failed read says how much of it had arrived, when any had", () => {
     opticalReadStoppedAt({ ...failed, readPhase: "READING" }, say),
     null,
   );
+});
+
+test("an import at work by itself is told from one that waits or is over", () => {
+  const unattended = [
+    "starting",
+    "queued",
+    "reading",
+    "waitingForWorker",
+    "importing",
+  ] as const;
+  const attended = [
+    "inspecting",
+    "inspectionFailed",
+    "inspected",
+    "heldForDisc",
+    "readFailed",
+    "readPaused",
+    "awaitingSelection",
+    "titleFailed",
+    "titleHeld",
+    "completed",
+    "cancelled",
+    "expired",
+    "failed",
+  ] as const;
+  for (const status of unattended)
+    assert.equal(opticalImportRunsUnattended(status), true, status);
+  for (const status of attended)
+    assert.equal(opticalImportRunsUnattended(status), false, status);
 });

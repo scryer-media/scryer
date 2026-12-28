@@ -17561,6 +17561,7 @@ const ko: LocaleDictionary = {
   "optical.menu.pending": "디스크 메뉴는 디스크 복사가 끝나면 표시됩니다.",
   "optical.menu.fetchingAhead":
     "디스크 메뉴를 가져와 그리는 중… 오래 걸릴 수 있으며, 그동안 타이틀을 선택할 수 있습니다.",
+  "optical.import.runInBackground": "백그라운드에서 실행",
   "optical.menu.fetchingProtected":
     "디스크에서 보호된 메뉴를 읽는 중: {{total}} 중 {{read}}",
   "optical.menu.aheadNoRegistration":

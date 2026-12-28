@@ -18378,6 +18378,7 @@ const fr: LocaleDictionary = {
     "Le menu du disque s'affiche une fois le disque copié.",
   "optical.menu.fetchingAhead":
     "Récupération et dessin du menu du disque… Cela peut prendre de nombreuses minutes ; les titres peuvent être choisis en attendant.",
+  "optical.import.runInBackground": "Exécuter en arrière-plan",
   "optical.menu.fetchingProtected":
     "Lecture du menu protégé depuis le disque : {{read}} sur {{total}}",
   "optical.menu.aheadNoRegistration":

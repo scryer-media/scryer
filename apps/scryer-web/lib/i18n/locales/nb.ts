@@ -18005,6 +18005,7 @@ const nb: LocaleDictionary = {
   "optical.menu.pending": "Platens meny vises når platen er kopiert.",
   "optical.menu.fetchingAhead":
     "Henter og tegner platens meny… Dette kan ta mange minutter; titler kan velges i mellomtiden.",
+  "optical.import.runInBackground": "Kjør i bakgrunnen",
   "optical.menu.fetchingProtected":
     "Leser den beskyttede menyen fra platen: {{read}} av {{total}}",
   "optical.menu.aheadNoRegistration":

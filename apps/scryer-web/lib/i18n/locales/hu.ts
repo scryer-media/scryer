@@ -18030,6 +18030,7 @@ const hu: LocaleDictionary = {
   "optical.menu.pending": "A lemez menüje a lemez átmásolása után jelenik meg.",
   "optical.menu.fetchingAhead":
     "A lemez menüjének lekérése és kirajzolása… Ez sok percig is tarthat; közben lehet címeket választani.",
+  "optical.import.runInBackground": "Futtatás a háttérben",
   "optical.menu.fetchingProtected":
     "A védett menü olvasása a lemezről: {{read}} / {{total}}",
   "optical.menu.aheadNoRegistration":

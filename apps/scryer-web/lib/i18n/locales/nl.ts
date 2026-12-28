@@ -18076,6 +18076,7 @@ const nl: LocaleDictionary = {
     "Het menu van de schijf wordt getoond zodra de schijf is gekopieerd.",
   "optical.menu.fetchingAhead":
     "Het menu van de schijf wordt opgehaald en getekend… Dit kan vele minuten duren; intussen kunnen titels worden gekozen.",
+  "optical.import.runInBackground": "Op de achtergrond uitvoeren",
   "optical.menu.fetchingProtected":
     "Het beveiligde menu wordt van de schijf gelezen: {{read}} van {{total}}",
   "optical.menu.aheadNoRegistration":

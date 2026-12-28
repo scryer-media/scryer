@@ -16179,6 +16179,7 @@ const zh_CN: LocaleDictionary = {
   "optical.menu.pending": "光盘复制完成后，将显示光盘菜单。",
   "optical.menu.fetchingAhead":
     "正在获取并绘制光盘菜单… 这可能需要较长时间；期间可以选择标题。",
+  "optical.import.runInBackground": "转到后台运行",
   "optical.menu.fetchingProtected":
     "正在从光盘读取受保护的菜单：{{read}} / {{total}}",
   "optical.menu.aheadNoRegistration":

@@ -167,6 +167,7 @@ import {
 import {
   opticalAttentionMessage,
   opticalImportAwaitsStart,
+  opticalImportRunsUnattended,
   opticalImportMapsEpisodes,
   opticalImportCanCancel,
   opticalImportChangeConcerns,
@@ -2430,7 +2431,10 @@ function OpticalImportDialogContent({
                 variant={readFailed && canReadAgain ? "outline" : "primary"}
                 onClick={onClose}
               >
-                {t("label.close")}
+                {presentation !== null &&
+                opticalImportRunsUnattended(presentation.status)
+                  ? t("optical.import.runInBackground")
+                  : t("label.close")}
               </Button>
             )}
           </>

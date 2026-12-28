@@ -18003,6 +18003,7 @@ const ja: LocaleDictionary = {
     "ディスクのメニューは、ディスクのコピーが終わると表示されます。",
   "optical.menu.fetchingAhead":
     "ディスクのメニューを取得して描画しています… 何分もかかることがあります。その間もタイトルを選択できます。",
+  "optical.import.runInBackground": "バックグラウンドで実行",
   "optical.menu.fetchingProtected":
     "ディスクから保護されたメニューを読み取り中: {{total}} 中 {{read}}",
   "optical.menu.aheadNoRegistration":

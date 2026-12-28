@@ -17650,6 +17650,7 @@ const en: LocaleDictionary = {
     "The disc's menu is shown once the disc has been copied.",
   "optical.menu.fetchingAhead":
     "Getting and drawing the disc's menu… This can take many minutes; titles can be chosen meanwhile.",
+  "optical.import.runInBackground": "Run in background",
   "optical.menu.fetchingProtected":
     "Reading the protected menu from the disc: {{read}} of {{total}}",
   "optical.menu.aheadNoRegistration":

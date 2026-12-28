@@ -17776,6 +17776,7 @@ const cs: LocaleDictionary = {
     "Nabídka disku se zobrazí, jakmile bude disk zkopírován.",
   "optical.menu.fetchingAhead":
     "Načítá a vykresluje se nabídka disku… Může to trvat mnoho minut; tituly lze mezitím vybírat.",
+  "optical.import.runInBackground": "Spustit na pozadí",
   "optical.menu.fetchingProtected":
     "Čtení chráněné nabídky z disku: {{read}} z {{total}}",
   "optical.menu.aheadNoRegistration":

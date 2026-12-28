@@ -17712,6 +17712,7 @@ const tr: LocaleDictionary = {
     "Diskin menüsü, disk kopyalandıktan sonra gösterilir.",
   "optical.menu.fetchingAhead":
     "Diskin menüsü alınıp çiziliyor… Bu uzun sürebilir; bu sırada başlıklar seçilebilir.",
+  "optical.import.runInBackground": "Arka planda çalıştır",
   "optical.menu.fetchingProtected":
     "Korumalı menü diskten okunuyor: {{read}} / {{total}}",
   "optical.menu.aheadNoRegistration":

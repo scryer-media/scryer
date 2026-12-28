@@ -18184,6 +18184,7 @@ const pt_BR: LocaleDictionary = {
     "O menu do disco é exibido depois que o disco é copiado.",
   "optical.menu.fetchingAhead":
     "Obtendo e desenhando o menu do disco… Isso pode levar muitos minutos; enquanto isso, é possível escolher títulos.",
+  "optical.import.runInBackground": "Executar em segundo plano",
   "optical.menu.fetchingProtected":
     "Lendo o menu protegido do disco: {{read}} de {{total}}",
   "optical.menu.aheadNoRegistration":

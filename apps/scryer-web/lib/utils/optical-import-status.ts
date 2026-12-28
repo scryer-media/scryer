@@ -438,6 +438,37 @@ export function opticalImportOpens(
 }
 
 /**
+ * Whether an import is at work by itself: it goes on with its window closed
+ * and nothing waits for the operator.
+ */
+export function opticalImportRunsUnattended(
+  status: OpticalImportStatus,
+): boolean {
+  switch (status) {
+    case "starting":
+    case "queued":
+    case "reading":
+    case "waitingForWorker":
+    case "importing":
+      return true;
+    case "inspecting":
+    case "inspectionFailed":
+    case "inspected":
+    case "heldForDisc":
+    case "readFailed":
+    case "readPaused":
+    case "awaitingSelection":
+    case "titleFailed":
+    case "titleHeld":
+    case "completed":
+    case "cancelled":
+    case "expired":
+    case "failed":
+      return false;
+  }
+}
+
+/**
  * Whether the viewer can cancel an import: it is open or failed, and the
  * server says the viewer is its owner or an administrator.
  */

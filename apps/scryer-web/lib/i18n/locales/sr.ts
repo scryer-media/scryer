@@ -17989,6 +17989,7 @@ const sr: LocaleDictionary = {
   "optical.menu.pending": "Мени диска се приказује када се диск ископира.",
   "optical.menu.fetchingAhead":
     "Преузима се и исцртава мени диска… То може потрајати много минута; у међувремену се могу бирати наслови.",
+  "optical.import.runInBackground": "Покрени у позадини",
   "optical.menu.fetchingProtected":
     "Читање заштићеног менија са диска: {{read}} од {{total}}",
   "optical.menu.aheadNoRegistration":
