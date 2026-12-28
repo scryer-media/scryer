@@ -41,6 +41,12 @@ scryer_application::reason_codes! {
         SubtitleSyncOutputPathMismatch => "PLUGIN_SUBTITLE_SYNC_OUTPUT_PATH_MISMATCH",
         /// The selected Newznab provider profile is invalid.
         NewznabProfileInvalid => "PLUGIN_NEWZNAB_PROFILE_INVALID",
+        /// The plugin file is not a WebAssembly component.
+        ArtifactNotComponent => "PLUGIN_ARTIFACT_NOT_COMPONENT",
+        /// the plugin needs {interface}, a WASI version this version of Scryer does not support
+        WasiVersionUnsupported => "PLUGIN_WASI_VERSION_UNSUPPORTED",
+        /// the plugin was built for a WASI version whose files cannot be used with the plugin contract it implements
+        WasiFilesUnsupported => "PLUGIN_WASI_FILES_UNSUPPORTED",
     }
 }
 
@@ -73,6 +79,9 @@ mod tests {
                 "PLUGIN_SUBTITLE_SYNC_OUTPUT_NOT_FILE",
                 "PLUGIN_SUBTITLE_SYNC_OUTPUT_PATH_MISMATCH",
                 "PLUGIN_NEWZNAB_PROFILE_INVALID",
+                "PLUGIN_ARTIFACT_NOT_COMPONENT",
+                "PLUGIN_WASI_VERSION_UNSUPPORTED",
+                "PLUGIN_WASI_FILES_UNSUPPORTED",
             ]
         );
     }

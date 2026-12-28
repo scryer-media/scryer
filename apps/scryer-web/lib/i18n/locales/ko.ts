@@ -2601,6 +2601,12 @@ const ko: LocaleDictionary = {
     "압축 파일 플러그인 경로가 안전한 상대 경로가 아닙니다.",
   "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
     "플러그인 아티팩트에는 다이제스트가 하나 이상 있어야 합니다.",
+  "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
+    "플러그인 파일이 WebAssembly 컴포넌트가 아닙니다.",
+  "error.reason.PLUGIN_WASI_FILES_UNSUPPORTED":
+    "이 플러그인은 해당 플러그인 계약으로는 파일을 사용할 수 없는 WASI 버전용으로 빌드되었습니다.",
+  "error.reason.PLUGIN_WASI_VERSION_UNSUPPORTED":
+    "이 플러그인은 현재 Scryer 버전에서 지원하지 않는 WASI 버전용으로 빌드되었습니다.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "이 플러그인 아티팩트에는 리디렉션이 허용되지 않습니다.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":

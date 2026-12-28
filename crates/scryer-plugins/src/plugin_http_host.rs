@@ -660,15 +660,11 @@ impl PluginHttpHost {
 
     /// Arm the per-operation indexer HTTP error capture on THIS host.
     ///
-    /// Reachable only from this module's own tests since the wasip1 command
-    /// indexer was removed: the surviving component indexer arms an equivalent
+    /// Only this module's own tests call it. An indexer arms an equivalent
     /// capture on `ComponentHost`, which projects it through the same
     /// [`Self::record_captured_response`] / [`Self::record_transport_failure`]
-    /// recorders. The pair is kept here — rather than deleted along with its
-    /// tests — because `request()` still fills `final_response` on this host,
-    /// and removing only the setter would leave that capture silently inert
-    /// instead of removed. Unifying the two capture implementations is the
-    /// follow-up; this is not the change that should decide it.
+    /// recorders. `request()` fills `final_response` on this host, so the
+    /// setter stays with the capture it arms.
     #[allow(dead_code)]
     pub(crate) fn begin_indexer_error_capture(&self, context: IndexerErrorCaptureContext) {
         match self.state.lock() {
@@ -1164,10 +1160,8 @@ impl PluginHttpHost {
 
     /// The last 429 explanation this host recorded for `plugin_id`.
     ///
-    /// Its only production caller was the command-ABI indexer's rate-limit
-    /// reprojection, removed with that runtime; the component indexer reads
-    /// rate limiting from its own host. Retained with the recording path that
-    /// still populates it.
+    /// Only tests read it: an indexer reads rate limiting from its own host.
+    /// It stays with the recording path that fills it.
     #[allow(dead_code)]
     pub(crate) fn rate_limit_message(&self, plugin_id: &str) -> HostResult<Option<String>> {
         let host_state = self
@@ -1181,8 +1175,7 @@ impl PluginHttpHost {
     }
 
     /// The immutable accounting identity takes precedence over error capture.
-    /// Error capture remains a fallback for legacy callers while adapters are
-    /// migrated to set the accounting context explicitly.
+    /// Error capture is the fallback for a caller that set only that context.
     fn request_tally(state: &Arc<Mutex<PluginHttpHostState>>) -> Option<IndexerRequestTally> {
         let state = state.lock().ok()?;
         state

@@ -13831,6 +13831,12 @@ const cs: LocaleDictionary = {
     "Cesta archivního pluginu není bezpečná relativní cesta.",
   "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
     "Artefakt pluginu musí obsahovat alespoň jeden otisk.",
+  "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
+    "Soubor pluginu není komponenta WebAssembly.",
+  "error.reason.PLUGIN_WASI_FILES_UNSUPPORTED":
+    "Plugin byl sestaven pro verzi WASI, jejíž soubory nelze používat s jeho kontraktem pluginu.",
+  "error.reason.PLUGIN_WASI_VERSION_UNSUPPORTED":
+    "Plugin byl sestaven pro verzi WASI, kterou tato verze Scryeru nepodporuje.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "Přesměrování nejsou pro tento artefakt pluginu povolena.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":

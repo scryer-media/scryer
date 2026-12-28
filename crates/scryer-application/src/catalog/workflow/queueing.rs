@@ -1594,7 +1594,7 @@ impl AppUseCase {
             DownloadSubmissionPurpose::Standard,
             profile_slot.clone(),
             release_listing_json,
-            best.http.clone(),
+            best.http.as_deref().cloned(),
         )
         .await
     }

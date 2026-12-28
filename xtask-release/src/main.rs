@@ -3812,6 +3812,7 @@ dependencies = ["curve25519-dalek 5.1.0"]
         for expected in [
             PathBuf::from("Cargo.lock"),
             PathBuf::from("crates/scryer-release-parser/fuzz/Cargo.lock"),
+            PathBuf::from("test-plugins/test-components/Cargo.lock"),
             PathBuf::from("test-plugins/test-indexer/Cargo.lock"),
         ] {
             assert!(

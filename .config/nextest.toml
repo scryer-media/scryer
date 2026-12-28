@@ -5,7 +5,7 @@ command = ["cargo", "xtask", "build-test-plugin-fixture"]
 slow-timeout = { period = "60s", terminate-after = 5 }
 
 [[profile.default.scripts]]
-filter = '(package(scryer-plugins) & binary(wasm_integration)) | (package(scryer-plugins) & kind(lib) & test(/^indexer_adapter::tests::/)) | (package(scryer) & binary(integration_plugins))'
+filter = '(package(scryer-plugins) & binary(wasm_integration)) | (package(scryer-plugins) & kind(lib) & test(/^(indexer_adapter::tests|wasmtime_host::wasi::generation_tests)::/)) | (package(scryer) & binary(integration_plugins))'
 setup = "build-test-plugin-fixture"
 
 [test-groups.wasm-integration]

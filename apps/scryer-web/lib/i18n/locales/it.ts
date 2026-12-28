@@ -2638,6 +2638,12 @@ const it: LocaleDictionary = {
     "Il percorso del plugin di archivio non è un percorso relativo sicuro.",
   "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
     "L'artefatto del plugin deve includere almeno un digest.",
+  "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
+    "Il file del plugin non è un componente WebAssembly.",
+  "error.reason.PLUGIN_WASI_FILES_UNSUPPORTED":
+    "Il plugin è stato compilato per una versione di WASI i cui file non possono essere usati con il suo contratto di plugin.",
+  "error.reason.PLUGIN_WASI_VERSION_UNSUPPORTED":
+    "Il plugin è stato compilato per una versione di WASI non supportata da questa versione di Scryer.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "I reindirizzamenti non sono consentiti per questo artefatto del plugin.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":

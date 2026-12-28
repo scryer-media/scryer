@@ -4,13 +4,13 @@
 //! Everything else uses the `sonic-rs` functions in the parent module. Use
 //! this module only for:
 //!
-//! 1. **Replies from legacy WASM plugins:** [`from_slice`] and
-//!    [`from_slice_bounded`]. `sonic-rs` rejects invalid UTF-8 anywhere in
-//!    the input, including inside fields the target type skips; `serde_json`
-//!    checks only the strings it decodes. Plugins built before the host moved
-//!    to `sonic-rs` can return such replies. Input that is valid UTF-8 is
-//!    decoded by `sonic-rs`, exactly as the parent module does it; only input
-//!    that is not goes to `serde_json`.
+//! 1. **Replies from legacy WASM plugins:** [`from_slice`],
+//!    [`from_slice_bounded`] and [`from_slice_seed`]. `sonic-rs` rejects
+//!    invalid UTF-8 anywhere in the input, including inside fields the target
+//!    type skips; `serde_json` checks only the strings it decodes. Plugins
+//!    built before the host moved to `sonic-rs` can return such replies. Input
+//!    that is valid UTF-8 is decoded by `sonic-rs`, exactly as the parent
+//!    module does it; only input that is not goes to `serde_json`.
 //! 2. **A library API that requires `serde_json` itself**, for example a
 //!    type whose `Deserialize` is only implemented against a
 //!    `serde_json::Deserializer`: [`from_str`] and [`from_str_bounded`], which
@@ -49,8 +49,10 @@
 //! digits of a `\u` escape inside a string the target skips, so it accepts a
 //! malformed one there that `serde_json` refuses.
 
+use std::marker::PhantomData;
+
 use serde::Deserialize;
-use serde::de::IgnoredAny;
+use serde::de::{DeserializeSeed, IgnoredAny};
 
 use super::depth::Guarded;
 use super::{JsonError, JsonErrorKind, Limits, check_size};
@@ -94,14 +96,31 @@ pub fn from_slice_bounded<'a, T: Deserialize<'a>>(
     bytes: &'a [u8],
     limits: Limits,
 ) -> Result<T, JsonError> {
+    decode_reply(bytes, PhantomData::<T>, limits)
+}
+
+/// Decode one reply through `seed`, with the tolerance of [`from_slice`] and
+/// [`Limits::DEFAULT`]. The seed may hand parts of the reply on as they are
+/// read, so nothing of it is held twice.
+pub fn from_slice_seed<'a, S: DeserializeSeed<'a>>(
+    bytes: &'a [u8],
+    seed: S,
+) -> Result<S::Value, JsonError> {
+    decode_reply(bytes, seed, Limits::DEFAULT)
+}
+
+fn decode_reply<'a, S: DeserializeSeed<'a>>(
+    bytes: &'a [u8],
+    seed: S,
+    limits: Limits,
+) -> Result<S::Value, JsonError> {
     check_size(bytes.len(), limits)?;
     match Reply::new(bytes) {
-        Reply::Text(text) => super::decode(text, limits),
+        Reply::Text(text) => super::from_str_seed_bounded(text, seed, limits),
         // `serde_json` does not check UTF-8 in values it skips, so a second
         // pass cannot vouch for these bytes: the decode's own report stands.
-        Reply::Bytes(bytes) => {
-            decode(serde_json::Deserializer::from_slice(bytes), limits).map_err(Failure::into_error)
-        }
+        Reply::Bytes(bytes) => decode(serde_json::Deserializer::from_slice(bytes), seed, limits)
+            .map_err(Failure::into_error),
     }
 }
 
@@ -111,8 +130,12 @@ pub fn from_str_bounded<'a, T: Deserialize<'a>>(
     limits: Limits,
 ) -> Result<T, JsonError> {
     check_size(text.len(), limits)?;
-    decode(serde_json::Deserializer::from_str(text), limits)
-        .map_err(|error| classified(error, serde_json::from_str::<IgnoredAny>(text)))
+    decode(
+        serde_json::Deserializer::from_str(text),
+        PhantomData::<T>,
+        limits,
+    )
+    .map_err(|error| classified(error, serde_json::from_str::<IgnoredAny>(text)))
 }
 
 /// The failed decode's error, or the first fault in the input when the
@@ -143,12 +166,13 @@ enum Failure {
     Decode(JsonError),
 }
 
-fn decode<'a, R: serde_json::de::Read<'a>, T: Deserialize<'a>>(
+fn decode<'a, R: serde_json::de::Read<'a>, S: DeserializeSeed<'a>>(
     mut de: serde_json::Deserializer<R>,
+    seed: S,
     limits: Limits,
-) -> Result<T, Failure> {
+) -> Result<S::Value, Failure> {
     let budget = limits.budget(SERDE_JSON_MAX_DEPTH, 0);
-    let value = match T::deserialize(Guarded::new(&mut de, &budget)) {
+    let value = match seed.deserialize(Guarded::new(&mut de, &budget)) {
         Ok(value) => value,
         Err(error) => {
             let error = JsonError::from_fault(error, JsonError::from_serde_json);

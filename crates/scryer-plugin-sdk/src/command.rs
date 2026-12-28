@@ -2,7 +2,7 @@
 //!
 //! One JSON [`PluginCommandRequest`] in, one matching [`PluginCommandResponse`]
 //! out. Today the envelope travels as the opaque UTF-8 payload of each plugin
-//! family's WIT world (`process` on the WASI Preview 2 component hosts); the
+//! family's WIT world (`process` on the component hosts); the
 //! `scryer.plugin.command_abi` custom section and [`COMMAND_ABI_VERSION`] pin
 //! which revision of the envelope an artifact speaks.
 

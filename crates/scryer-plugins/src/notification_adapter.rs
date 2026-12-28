@@ -36,13 +36,13 @@ pub(crate) const NOTIFICATION_PLUGIN_TIMEOUT: std::time::Duration =
 /// One runtime, one construction: the config, the allowed hosts, the timeout
 /// and — the part that matters for this family — the `SocketHost` and
 /// `ProcessHost` are all decided in `create_notification_client` in the loader
-/// and reach the guest through the spec's `CommandHost`.
+/// and reach the guest through the spec's `HostServices`.
 pub struct WasmNotificationClient {
     spec: PluginInstanceSpec,
     /// One invocation at a time.
     ///
     /// The component is instance-per-request, but the channel's socket handle
-    /// table is not: it lives in the `CommandHost` and is torn down by
+    /// table is not: it lives in the `HostServices` and is torn down by
     /// `SocketHost::cleanup` after every send. Two concurrent sends would
     /// therefore close each other's sockets.
     invocation_lock: tokio::sync::Mutex<()>,
@@ -147,7 +147,7 @@ impl NotificationClient for WasmNotificationClient {
                 PluginNotificationCommand::Send(request),
                 // The reply names no payload: whatever is left in the store
                 // goes with it.
-                open_payloads(&self.descriptor, &self.spec.command_host, 0)?,
+                open_payloads(&self.descriptor, &self.spec.host_services, 0)?,
                 "notification_send",
             )
             .await?;
@@ -542,7 +542,7 @@ mod component_routing_tests {
     use super::*;
     use crate::held_guest_tests::{FAULT, GuestReply, GuestWorld, HeldPart, HeldStep, guest};
     use crate::process_host::ProcessHost;
-    use crate::wasmtime_host::command_host::CommandHost;
+    use crate::wasmtime_host::host_services::HostServices;
     use crate::wasmtime_host::notification_component_host::tests::{
         echo_listener, loopback_permission, notification_descriptor, socket_fixture_component,
     };
@@ -550,14 +550,14 @@ mod component_routing_tests {
     use scryer_plugin_sdk::command::PluginCommandResponse;
 
     /// The channel a component notifier is built from, wired exactly as the
-    /// loader wires it: one `SocketHost` reaching the `CommandHost` service
+    /// loader wires it: one `SocketHost` reaching the `HostServices` service
     /// arms.
     fn component_channel(
         descriptor: &PluginDescriptor,
         port: u16,
     ) -> (WasmNotificationClient, SocketHost) {
         let socket_host = SocketHost::from_descriptor(descriptor, None);
-        let command_host = CommandHost::for_notification(
+        let host_services = HostServices::for_notification(
             descriptor.id.clone(),
             std::collections::BTreeMap::new(),
             Vec::new(),
@@ -573,7 +573,7 @@ mod component_routing_tests {
             preopens: Vec::new(),
             timeout: NOTIFICATION_PLUGIN_TIMEOUT,
             memory_max_bytes: None,
-            command_host,
+            host_services,
         };
         (
             WasmNotificationClient::new_component(
@@ -685,7 +685,7 @@ mod component_routing_tests {
             GuestReply::whole(&sent),
             &encode(failed),
         );
-        let command_host = CommandHost::for_notification(
+        let host_services = HostServices::for_notification(
             descriptor.id.clone(),
             std::collections::BTreeMap::new(),
             vec!["127.0.0.1".to_string()],
@@ -702,7 +702,7 @@ mod component_routing_tests {
                 preopens: Vec::new(),
                 timeout: NOTIFICATION_PLUGIN_TIMEOUT,
                 memory_max_bytes: None,
-                command_host,
+                host_services,
             },
             descriptor,
             "Fixture Channel".to_string(),

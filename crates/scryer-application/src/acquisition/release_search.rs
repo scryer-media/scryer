@@ -2782,7 +2782,7 @@ fn candidate_numbering_contradicts_subject(
 fn candidate_revision(candidate: &IndexerSearchResult) -> i32 {
     candidate
         .parsed_release_metadata
-        .as_ref()
+        .as_deref()
         .map_or_default(crate::acquisition::scoring::revision_rank)
 }
 
@@ -4209,7 +4209,7 @@ impl AppUseCase {
                 continue;
             }
             if let Some(decision) = candidate.quality_profile_decision.as_mut() {
-                let parsed = candidate.parsed_release_metadata.as_ref();
+                let parsed = candidate.parsed_release_metadata.as_deref();
                 let facts = crate::admission::CandidateFacts::new(
                     decision.tier_index,
                     parsed.map_or_default(crate::acquisition::scoring::revision_rank),
@@ -6026,7 +6026,7 @@ mod tests {
             indexer_subtitles: None,
             indexer_grabs: None,
             password_hint: None,
-            parsed_release_metadata: Some(crate::parse_release_metadata(release_title)),
+            parsed_release_metadata: Some(Box::new(crate::parse_release_metadata(release_title))),
             quality_profile_decision: None,
             extra: Default::default(),
             response_attributes: Default::default(),
@@ -6690,10 +6690,11 @@ mod tests {
         release: &str,
     ) -> IndexerSearchResult {
         let mut candidate = make_candidate(release, None);
-        candidate.parsed_release_metadata = Some(crate::parse_release_metadata_for_target(
-            release,
-            &subject.title_evidence.parse_context,
-        ));
+        candidate.parsed_release_metadata =
+            Some(Box::new(crate::parse_release_metadata_for_target(
+                release,
+                &subject.title_evidence.parse_context,
+            )));
         candidate.quality_profile_decision = Some(allowed_quality_decision(2400));
         candidate
     }
@@ -6930,10 +6931,11 @@ mod tests {
             episode_id: format!("ep-{wanted_episode}"),
         };
         let mut candidate = make_candidate(release, None);
-        candidate.parsed_release_metadata = Some(crate::parse_release_metadata_for_target(
-            release,
-            &subject.title_evidence.parse_context,
-        ));
+        candidate.parsed_release_metadata =
+            Some(Box::new(crate::parse_release_metadata_for_target(
+                release,
+                &subject.title_evidence.parse_context,
+            )));
         candidate.quality_profile_decision = Some(allowed_quality_decision(2400));
         candidate.coverage_scope = coverage_scope;
         let mut profile = QualityProfile::default();
@@ -7782,7 +7784,7 @@ mod tests {
             &format!("{}.S01E01.The.Complete.Series.1080p.WEB-DL", title.name),
             None,
         );
-        candidate.parsed_release_metadata = Some(
+        candidate.parsed_release_metadata = Some(Box::new(
             crate::analyze_release_for_target(
                 &candidate.title,
                 &subject.title_evidence.parse_context,
@@ -7791,7 +7793,7 @@ mod tests {
             .expect("numbered episode")
             .projected
             .clone(),
-        );
+        ));
         // The fixture has no quality admission decision. It must reach that
         // gate instead of rejecting a supported identity because of its title.
         assert_eq!(

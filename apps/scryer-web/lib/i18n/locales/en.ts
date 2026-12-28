@@ -3133,6 +3133,12 @@ const en: LocaleDictionary = {
     "The archive plugin path is not a safe relative path.",
   "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
     "The plugin artifact must include at least one digest.",
+  "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
+    "The plugin file is not a WebAssembly component.",
+  "error.reason.PLUGIN_WASI_FILES_UNSUPPORTED":
+    "The plugin was built for a WASI version whose files cannot be used with its plugin contract.",
+  "error.reason.PLUGIN_WASI_VERSION_UNSUPPORTED":
+    "The plugin was built for a WASI version that this version of Scryer does not support.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "Redirects are not allowed for this plugin artifact.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":

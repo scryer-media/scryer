@@ -2626,6 +2626,12 @@ const nl: LocaleDictionary = {
     "Het pad van de archiefplugin is geen veilig relatief pad.",
   "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
     "Het pluginartefact moet minstens één digest bevatten.",
+  "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
+    "Het pluginbestand is geen WebAssembly-component.",
+  "error.reason.PLUGIN_WASI_FILES_UNSUPPORTED":
+    "De plugin is gebouwd voor een WASI-versie waarvan de bestanden niet met het plugincontract kunnen worden gebruikt.",
+  "error.reason.PLUGIN_WASI_VERSION_UNSUPPORTED":
+    "De plugin is gebouwd voor een WASI-versie die deze versie van Scryer niet ondersteunt.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "Doorverwijzingen zijn niet toegestaan voor dit pluginartefact.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":

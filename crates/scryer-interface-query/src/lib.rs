@@ -5197,11 +5197,9 @@ impl UtilityQueries {
             .iter()
             .map(|payload| payload.channel_type.as_str())
             .collect();
-        let reasons = app
-            .plugin_component_blockers_for_providers(&provider_types)
-            .await;
-        for (payload, reason) in payloads.iter_mut().zip(reasons) {
-            payload.blocked_reason = reason;
+        let blockers = app.plugin_blockers_for_providers(&provider_types).await;
+        for (payload, blocker) in payloads.iter_mut().zip(blockers) {
+            payload.blocked_reason = blocker.map(|blocker| blocker.sentence());
         }
         Ok(payloads)
     }

@@ -565,7 +565,7 @@ impl AppUseCase {
 
         let canonical_source = candidate.canonical_download_source();
         let pending = PendingRelease {
-            http_release: candidate.http.clone(),
+            http_release: candidate.http.as_deref().cloned(),
             id: Id::new().0,
             wanted_item_id: wanted.id.clone(),
             title_id: title.id.clone(),

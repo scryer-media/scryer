@@ -1877,7 +1877,7 @@ impl AppUseCase {
                 }
                 if result.parsed_release_metadata.is_none() {
                     result.parsed_release_metadata =
-                        Some(crate::parse_release_metadata(&result.title));
+                        Some(Box::new(crate::parse_release_metadata(&result.title)));
                 }
                 result
             })
@@ -2491,7 +2491,7 @@ impl AppUseCase {
             let release_facts = self
                 .grabbed_release_facts(
                     &result.title,
-                    result.parsed_release_metadata.as_ref(),
+                    result.parsed_release_metadata.as_deref(),
                     result.size_bytes,
                     Some(source_kind),
                     grab_indexer,
@@ -2572,7 +2572,7 @@ impl AppUseCase {
         let mut facts = self
             .grabbed_release_facts(
                 &result.title,
-                result.parsed_release_metadata.as_ref(),
+                result.parsed_release_metadata.as_deref(),
                 result.size_bytes,
                 Some(source_kind),
                 indexer,
@@ -2659,7 +2659,8 @@ impl AppUseCase {
             )
         })?;
         if result.parsed_release_metadata.is_none() {
-            result.parsed_release_metadata = Some(crate::parse_release_metadata(&result.title));
+            result.parsed_release_metadata =
+                Some(Box::new(crate::parse_release_metadata(&result.title)));
         }
         Ok(result)
     }

@@ -21,6 +21,7 @@ use scryer_plugin_sdk::{
 };
 
 use super::*;
+use crate::wasmtime_host::host_services::HostServices;
 use crate::wasmtime_host::subtitle_component_host::tests as fixtures;
 
 fn list_descriptor_json(id: &str) -> String {
@@ -127,7 +128,9 @@ fn an_arbitrary_component_fails_list_world_validation() {
     let error = validate_list_component(&wasm)
         .expect_err("an arbitrary component must not pass list-world validation");
     assert!(
-        error.contains("scryer:lists/list-provider@1.0.0"),
+        error
+            .to_string()
+            .contains("scryer:lists/list-provider@1.0.0"),
         "{error}"
     );
 }
@@ -152,7 +155,7 @@ fn describe_returns_a_list_provider_descriptor() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn process_round_trips_a_fetch_through_the_shared_host_call() {
-    let spec = fixtures::test_spec(host_call_fixture(), fixtures::configured_command_host());
+    let spec = fixtures::test_spec(host_call_fixture(), fixtures::configured_host_services());
     let response = process_list_component(
         &spec,
         fetch_request(),
@@ -170,7 +173,7 @@ async fn process_round_trips_a_fetch_through_the_shared_host_call() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn process_drives_the_async_export_and_the_typed_runtime() {
-    let spec = fixtures::test_spec(runtime_fixture(), fixtures::configured_command_host());
+    let spec = fixtures::test_spec(runtime_fixture(), fixtures::configured_host_services());
     let response = process_list_component(
         &spec,
         fetch_request(),
@@ -187,7 +190,7 @@ async fn process_drives_the_async_export_and_the_typed_runtime() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_disabled_host_answers_in_band_rather_than_failing_the_call() {
-    let spec = fixtures::test_spec(host_call_fixture(), CommandHost::disabled());
+    let spec = fixtures::test_spec(host_call_fixture(), HostServices::disabled());
     let response = process_list_component(
         &spec,
         fetch_request(),
@@ -210,7 +213,7 @@ async fn an_open_error_code_reaches_the_host_intact() {
     ))
     .expect("fixture list component WAT must assemble");
     // A disabled host makes the fixture answer with its failure document.
-    let spec = fixtures::test_spec(wasm, CommandHost::disabled());
+    let spec = fixtures::test_spec(wasm, HostServices::disabled());
     let response = process_list_component(
         &spec,
         fetch_request(),
@@ -236,7 +239,7 @@ async fn a_non_json_response_is_a_protocol_failure() {
         &fixtures::expected_host_response_bytes(),
     ))
     .expect("fixture list component WAT must assemble");
-    let spec = fixtures::test_spec(wasm, fixtures::configured_command_host());
+    let spec = fixtures::test_spec(wasm, fixtures::configured_host_services());
     let error = process_list_component(
         &spec,
         fetch_request(),

@@ -2328,6 +2328,12 @@ const zh_CN: LocaleDictionary = {
     "压缩包插件路径不是安全的相对路径。",
   "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
     "插件成品必须包含至少一个摘要。",
+  "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
+    "插件文件不是 WebAssembly 元件。",
+  "error.reason.PLUGIN_WASI_FILES_UNSUPPORTED":
+    "该插件是为某个 WASI 版本构建的，而其插件契约无法使用该 WASI 版本的文件功能。",
+  "error.reason.PLUGIN_WASI_VERSION_UNSUPPORTED":
+    "该插件是为此版本 Scryer 不支持的 WASI 版本构建的。",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "此插件成品不允许重新导向。",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":

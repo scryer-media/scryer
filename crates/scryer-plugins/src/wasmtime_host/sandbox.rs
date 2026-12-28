@@ -1,4 +1,4 @@
-//! WASI Preview 2 sandbox and store limits for the component hosts.
+//! WASI sandbox and store limits for the component hosts.
 //!
 //! Per invocation: a memory cap enforced by a tracking `ResourceLimiter`, and a
 //! WASI context whose only authority is the spec's preopened directories plus a
@@ -7,9 +7,9 @@
 
 use scryer_application::disk::{Disk, ScratchDir};
 use scryer_application::{AppError, AppResult};
-use wasmtime_wasi::p2::pipe::{MemoryInputPipe, MemoryOutputPipe};
-use wasmtime_wasi::{FsPerms, WasiCtx, WasiCtxBuilder};
+use wasmtime_wasi::{FsPerms, WasiCtx};
 
+use super::wasi::{self, CapturedOutput, WasiGenerations};
 use crate::runtime_backing::PreopenSpec;
 
 /// Provisional default memory cap for an archive instance: 1 GiB.
@@ -104,17 +104,17 @@ pub(crate) const DEFAULT_ARCHIVE_TABLE_ELEMENTS: usize = 1_000_000;
 /// large-member spill.
 pub(crate) const SCRATCH_GUEST_PATH: &str = "/tmp";
 
-/// argv[0] presented to the guest command for a process invocation.
+/// The program name every guest sees as `argv[0]`, whatever its family. Guests
+/// can read it through WASI, so the value does not change.
 const GUEST_ARGV0: &str = "scryer-archive-plugin";
 
-/// WASI subcommand arg for a describe invocation. The command binary
-/// self-describes when run as `<argv0> describe` — i.e. `"describe"` in argv[1],
-/// which the guest reads via `std::env::args().nth(1)` (coordinated guest
-/// contract) — printing its `PluginDescriptor` JSON to stdout and exiting 0.
+/// `argv[1]` of a describe invocation. The host calls the world's `describe`
+/// export; the argument only lets a guest see through WASI which kind of
+/// invocation it is in, so the value does not change.
 const DESCRIBE_ARG: &str = "describe";
 
-/// stdout capacity. Generous — the response is a JSON file listing; a write past
-/// this bound traps and is reported as a plugin failure.
+/// stdout capacity (diagnostic only); a write past this bound traps and is
+/// reported as a plugin failure.
 const STDOUT_CAPACITY_BYTES: usize = 64 * 1024 * 1024;
 /// stderr capacity (diagnostic only; the logged/attached portion is tailed).
 const STDERR_CAPACITY_BYTES: usize = 4 * 1024 * 1024;
@@ -196,15 +196,15 @@ impl wasmtime::ResourceLimiter for HostLimits {
     }
 }
 
-/// A built WASI Preview 2 context for one archive component invocation.
+/// A built WASI context for one component invocation.
 ///
-/// The component protocol carries the request and the response through the
-/// world's `process` export, so p2 stdio is diagnostics only: stdin is empty
+/// The request and the response travel through the world's `process` export, so
+/// stdio is diagnostics only: stdin is empty
 /// and stdout/stderr are captured for the failure message.
 pub(crate) struct PreparedComponentSandbox {
     pub(crate) wasi: WasiCtx,
-    pub(crate) stdout: MemoryOutputPipe,
-    pub(crate) stderr: MemoryOutputPipe,
+    pub(crate) stdout: CapturedOutput,
+    pub(crate) stderr: CapturedOutput,
     /// Kept alive for the invocation; dropped (and removed) afterwards.
     pub(crate) _scratch: ScratchDir,
 }
@@ -212,22 +212,25 @@ pub(crate) struct PreparedComponentSandbox {
 /// [`build_component_sandbox`] away from the async worker: creating the scratch
 /// folder and opening the preopens are blocking filesystem calls.
 pub(crate) async fn prepare_component_sandbox(
+    generations: WasiGenerations,
     preopens: &[PreopenSpec],
 ) -> AppResult<PreparedComponentSandbox> {
     let preopens = preopens.to_vec();
-    tokio::task::spawn_blocking(move || build_component_sandbox(&preopens))
+    tokio::task::spawn_blocking(move || build_component_sandbox(generations, &preopens))
         .await
         .map_err(|error| {
             AppError::Repository(format!("plugin sandbox setup did not finish: {error}"))
         })?
 }
 
-/// Build the WASI Preview 2 sandbox for one component invocation.
+/// Build the WASI sandbox for one invocation of a component that imports
+/// `generations`.
 ///
 /// Directory authority is exactly the spec's preopens (read-only source,
 /// writable output) plus a private rw scratch dir exposed at `TMPDIR`. Nothing
 /// else is reachable — no network, no host env, no inherited stdio.
 pub(crate) fn build_component_sandbox(
+    generations: WasiGenerations,
     preopens: &[PreopenSpec],
 ) -> AppResult<PreparedComponentSandbox> {
     let scratch = Disk::process()
@@ -239,15 +242,11 @@ pub(crate) fn build_component_sandbox(
             ))
         })?;
 
-    let stdout = MemoryOutputPipe::new(STDOUT_CAPACITY_BYTES);
-    let stderr = MemoryOutputPipe::new(STDERR_CAPACITY_BYTES);
+    let stdout = CapturedOutput::new(STDOUT_CAPACITY_BYTES);
+    let stderr = CapturedOutput::new(STDERR_CAPACITY_BYTES);
 
-    let mut builder = WasiCtxBuilder::new();
+    let mut builder = wasi::context_builder(generations, &stdout, &stderr);
     builder
-        .allow_blocking_current_thread(false)
-        .stdin(MemoryInputPipe::new(Vec::<u8>::new()))
-        .stdout(stdout.clone())
-        .stderr(stderr.clone())
         .args(&[GUEST_ARGV0])
         .env("TMPDIR", SCRATCH_GUEST_PATH);
 
@@ -318,18 +317,16 @@ pub(crate) fn client_folder_unreachable(
     )
 }
 
-/// A minimal WASI Preview 2 context for a describe invocation: no filesystem,
+/// A minimal WASI context for a describe invocation: no filesystem,
 /// no network, captured stdio. A describe call is a pure function of the
 /// artifact.
-pub(crate) fn build_component_describe_sandbox() -> (WasiCtx, MemoryOutputPipe) {
-    let stderr = MemoryOutputPipe::new(STDERR_CAPACITY_BYTES);
-    let mut builder = WasiCtxBuilder::new();
-    builder
-        .allow_blocking_current_thread(false)
-        .stdin(MemoryInputPipe::new(Vec::<u8>::new()))
-        .stdout(MemoryOutputPipe::new(STDOUT_CAPACITY_BYTES))
-        .stderr(stderr.clone())
-        .args(&[GUEST_ARGV0, DESCRIBE_ARG]);
+pub(crate) fn build_component_describe_sandbox(
+    generations: WasiGenerations,
+) -> (WasiCtx, CapturedOutput) {
+    let stdout = CapturedOutput::new(STDOUT_CAPACITY_BYTES);
+    let stderr = CapturedOutput::new(STDERR_CAPACITY_BYTES);
+    let mut builder = wasi::context_builder(generations, &stdout, &stderr);
+    builder.args(&[GUEST_ARGV0, DESCRIBE_ARG]);
     (builder.build(), stderr)
 }
 
@@ -470,7 +467,8 @@ mod tests {
             PreopenSpec::writable(output.path(), "/scryer/output"),
         ];
 
-        let sandbox = build_component_sandbox(&preopens).expect("build component sandbox");
+        let sandbox = build_component_sandbox(WasiGenerations::default(), &preopens)
+            .expect("build component sandbox");
 
         assert!(sandbox.stdout.contents().is_empty());
         assert!(sandbox.stderr.contents().is_empty());
@@ -482,9 +480,10 @@ mod tests {
         let missing = std::env::temp_dir().join("scryer-archive-component-missing-preopen");
         let _ = std::fs::remove_dir_all(&missing);
 
-        let Err(error) =
-            build_component_sandbox(&[PreopenSpec::read_only(&missing, "/scryer/source")])
-        else {
+        let Err(error) = build_component_sandbox(
+            WasiGenerations::default(),
+            &[PreopenSpec::read_only(&missing, "/scryer/source")],
+        ) else {
             panic!("a missing preopen must fail the invocation, not be skipped");
         };
 
@@ -553,10 +552,13 @@ mod tests {
         let drop = drop.to_string_lossy().into_owned();
         let watch = watch.to_string_lossy().into_owned();
 
-        let sandbox = build_component_sandbox(&[
-            PreopenSpec::client_folder(&drop, true, origin("torrent_folder", &drop)),
-            PreopenSpec::client_folder(&watch, false, origin("watch_folder", &watch)),
-        ])
+        let sandbox = build_component_sandbox(
+            WasiGenerations::default(),
+            &[
+                PreopenSpec::client_folder(&drop, true, origin("torrent_folder", &drop)),
+                PreopenSpec::client_folder(&watch, false, origin("watch_folder", &watch)),
+            ],
+        )
         .expect("both folders open");
 
         assert_eq!(
@@ -573,7 +575,7 @@ mod tests {
     /// and nothing else, as before.
     #[tokio::test]
     async fn a_sandbox_without_client_folders_reaches_only_scratch() {
-        let sandbox = build_component_sandbox(&[]).expect("sandbox");
+        let sandbox = build_component_sandbox(WasiGenerations::default(), &[]).expect("sandbox");
 
         assert_eq!(
             reachable_directories(sandbox).await,
@@ -590,11 +592,14 @@ mod tests {
         let missing = missing.to_string_lossy().into_owned();
 
         let saved = format!("  {missing}/  ");
-        let Err(error) = build_component_sandbox(&[PreopenSpec::client_folder(
-            &missing,
-            true,
-            origin("watch_folder", saved.trim()),
-        )]) else {
+        let Err(error) = build_component_sandbox(
+            WasiGenerations::default(),
+            &[PreopenSpec::client_folder(
+                &missing,
+                true,
+                origin("watch_folder", saved.trim()),
+            )],
+        ) else {
             panic!("a missing client folder must refuse the invocation");
         };
 

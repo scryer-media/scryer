@@ -5124,7 +5124,7 @@ async fn acquisition_cycle_submits_one_hundred_episode_fallbacks_after_empty_pac
                     indexer_subtitles: None,
                     indexer_grabs: None,
                     password_hint: None,
-                    parsed_release_metadata: Some(parsed_release_metadata),
+                    parsed_release_metadata: Some(Box::new(parsed_release_metadata)),
                     quality_profile_decision: Some(
                         crate::quality::profile::QualityProfileDecision {
                             release_score: 100,
@@ -10524,7 +10524,9 @@ impl IndexerClient for PendingStatusAssertingIndexerClient {
                 indexer_subtitles: None,
                 indexer_grabs: None,
                 password_hint: None,
-                parsed_release_metadata: Some(crate::parse_release_metadata(&self.release_title)),
+                parsed_release_metadata: Some(Box::new(crate::parse_release_metadata(
+                    &self.release_title,
+                ))),
                 quality_profile_decision: None,
                 extra: Default::default(),
                 response_attributes: Default::default(),
@@ -15981,7 +15983,9 @@ impl IndexerClient for AmbiguousIdentityIndexerClient {
                         indexer_subtitles: None,
                         indexer_grabs: None,
                         password_hint: None,
-                        parsed_release_metadata: Some(crate::parse_release_metadata(release_title)),
+                        parsed_release_metadata: Some(Box::new(crate::parse_release_metadata(
+                            release_title,
+                        ))),
                         quality_profile_decision: Some(
                             crate::quality::profile::QualityProfileDecision {
                                 release_score: 100,
@@ -22037,7 +22041,7 @@ fn streamed_rss_result(indexer_id: &str, guid: &str, title: &str) -> IndexerSear
         indexer_subtitles: None,
         indexer_grabs: None,
         password_hint: None,
-        parsed_release_metadata: Some(crate::parse_release_metadata(title)),
+        parsed_release_metadata: Some(Box::new(crate::parse_release_metadata(title))),
         quality_profile_decision: None,
         extra: Default::default(),
         response_attributes: Default::default(),

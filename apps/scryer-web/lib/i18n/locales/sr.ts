@@ -3156,6 +3156,12 @@ const sr: LocaleDictionary = {
     "Путања додатка за архиве није безбедна релативна путања.",
   "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
     "Артефакт додатка мора да садржи бар један отисак.",
+  "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
+    "Датотека додатка није WebAssembly компонента.",
+  "error.reason.PLUGIN_WASI_FILES_UNSUPPORTED":
+    "Додатак је направљен за верзију WASI-ја чије датотеке не могу да се користе са његовим уговором додатка.",
+  "error.reason.PLUGIN_WASI_VERSION_UNSUPPORTED":
+    "Додатак је направљен за верзију WASI-ја коју ова верзија Scryer-а не подржава.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "Преусмеравања нису дозвољена за овај артефакт додатка.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":

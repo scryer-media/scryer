@@ -1536,7 +1536,7 @@ fn bootstrap_plugins_inner(
     .with_plugin_installations(plugin_repo.clone())
     .with_plugin_descriptor_loader(plugin_descriptor_loader.clone())
     // The runtime environment carries one capability-token set: the WASI
-    // targets this host can instantiate plus the wasm features it detected.
+    // targets this host advertises plus the wasm features it detected.
     // Production assembles it via `scryer_plugins::detect_plugin_runtime_capabilities`;
     // tests name the feature half and inherit the same target the fleet builds for.
     .with_supported_plugin_required_features(
@@ -1545,7 +1545,7 @@ fn bootstrap_plugins_inner(
             .copied()
             .map(str::to_string)
             .chain(std::iter::once(
-                crate::plugins::catalog::CATALOG_V3_RUNTIME_WASIP2.to_string(),
+                crate::WasiTarget::Wasip2.as_str().to_string(),
             )),
     );
     let plugin_provider = provider.map(Arc::new);
@@ -3234,7 +3234,7 @@ async fn plugin_blocked_count_is_kept_apart_from_the_update_count() {
         .push(make_installation("alpha", "0.1.0", false, true));
     h.plugin_repo.installations.lock().await.push(beta.clone());
     h.app
-        .set_plugin_component_blocker(&beta, Some("incompatible contract".into()))
+        .set_plugin_blocker(&beta, Some(incompatible("incompatible contract")))
         .await
         .unwrap();
 
@@ -4742,9 +4742,9 @@ async fn builtin_settings_failure_isolates_only_the_misconfigured_plugin() {
         provider.builtin_settings.lock().unwrap()["synthetic-valid"]["required_value"],
         "fixture-value"
     );
-    assert_eq!(
+    assert_matches!(
         h.app.runtime.plugins.compatibility_blockers.read().await["synthetic-invalid"],
-        "plugin settings require configuration"
+        PluginBlocker::SettingsRequired
     );
     assert_eq!(
         h.plugin_repo
@@ -4864,7 +4864,15 @@ async fn load_outcome(h: &TestHarness) -> LoadOutcome {
     let mut builtins = provider.builtin_provider_types();
     builtins.sort();
     (
-        h.app.runtime.plugins.compatibility_blockers.read().await.clone(),
+        h.app
+            .runtime
+            .plugins
+            .compatibility_blockers
+            .read()
+            .await
+            .iter()
+            .map(|(plugin_id, blocker)| (plugin_id.clone(), blocker.sentence()))
+            .collect(),
         runtime_plugins,
         builtins,
     )
@@ -4978,7 +4986,7 @@ async fn boot_load_reports_plugins_with_incompatible_sdk_contracts() {
 }
 
 #[tokio::test]
-async fn clearing_a_component_blocker_loads_the_recovered_plugin() {
+async fn clearing_a_plugin_blocker_loads_the_recovered_plugin() {
     let h = bootstrap_plugins(Some(MockPluginProvider::new()));
     let provider = h.plugin_provider.clone().unwrap();
     let original = official_catalog_installation("synthetic-recovering", "0.1.0");
@@ -4989,7 +4997,7 @@ async fn clearing_a_component_blocker_loads_the_recovered_plugin() {
     );
     assert!(
         !h.app
-            .repair_plugin_component_installation(original)
+            .repair_plugin_installation_compatibility(original)
             .await
             .unwrap()
     );
@@ -5000,7 +5008,7 @@ async fn clearing_a_component_blocker_loads_the_recovered_plugin() {
         .await
         .unwrap();
     h.app
-        .set_plugin_component_blocker(&installation, Some("incompatible contract".into()))
+        .set_plugin_blocker(&installation, Some(incompatible("incompatible contract")))
         .await
         .unwrap();
     let reloads_before = provider.reload_count.load(Ordering::Relaxed);
@@ -5594,7 +5602,12 @@ fn bootstrap_plugins_with_settings(
 
 const AUTO_UPDATE_WASM_BYTES: &[u8] = b"persisted plugin artifact";
 
-mod component_upgrade_tests;
+mod plugin_compatibility_tests;
+
+/// A compatibility blocker whose cause carries `message`.
+fn incompatible(message: &str) -> PluginBlocker {
+    PluginBlocker::Incompatible(Arc::new(AppError::Validation(message.into())))
+}
 
 fn official_catalog_installation(plugin_id: &str, version: &str) -> PluginInstallation {
     let mut installation = make_installation(plugin_id, version, false, true);

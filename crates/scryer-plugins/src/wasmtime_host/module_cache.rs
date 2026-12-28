@@ -11,9 +11,12 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Condvar, LazyLock, Mutex};
 use std::time::Instant;
 
+use wasmtime::Engine;
 use wasmtime::component::Component;
 
+use super::component_facts::ComponentFacts;
 use super::engine;
+use super::error::{ComponentLoadError, HostLoadError};
 
 const MAX_READY_MODULES_PER_FLAVOR: usize = 128;
 
@@ -28,6 +31,18 @@ pub(crate) enum ModuleFlavor {
 }
 
 impl ModuleFlavor {
+    /// The family as messages name it.
+    pub(crate) const fn noun(self) -> &'static str {
+        match self {
+            Self::Indexer => "indexer",
+            Self::Archive => "archive",
+            Self::Subtitle => "subtitle",
+            Self::DownloadClient => "download client",
+            Self::Notification => "notification",
+            Self::ListProvider => "list",
+        }
+    }
+
     fn label(self) -> &'static str {
         match self {
             Self::Indexer => "indexer_component",
@@ -49,7 +64,22 @@ struct ModuleKey {
 enum ModuleEntry {
     Ready(ReadyModule),
     Loading(Arc<ModuleWaiter>),
-    Failed(String),
+    Failed(ComponentLoadError),
+}
+
+/// A compiled component and what the host reads from it once, when it compiles
+/// it, for every later instantiation.
+pub(crate) struct CompiledModule {
+    pub(crate) component: Component,
+    pub(crate) facts: ComponentFacts,
+}
+
+impl CompiledModule {
+    fn compile(engine: &Engine, wasm: &[u8]) -> Result<Self, ComponentLoadError> {
+        let component = Component::from_binary(engine, wasm).map_err(HostLoadError::Compile)?;
+        let facts = ComponentFacts::read(&component)?;
+        Ok(Self { component, facts })
+    }
 }
 
 /// A compiled module and, once a host has built it, that host's linked,
@@ -57,12 +87,12 @@ enum ModuleEntry {
 /// the module and lives exactly as long as the module's slot: an evicted
 /// module drops it, and different bytes have a different slot.
 struct ReadyModule {
-    component: Arc<Component>,
+    module: Arc<CompiledModule>,
     binding: Option<Arc<dyn Any + Send + Sync>>,
 }
 
 struct ModuleWaiter {
-    result: Mutex<Option<Result<Arc<Component>, String>>>,
+    result: Mutex<Option<Result<Arc<CompiledModule>, ComponentLoadError>>>,
     ready: Condvar,
 }
 
@@ -74,7 +104,7 @@ impl ModuleWaiter {
         }
     }
 
-    fn wait(&self) -> Result<Arc<Component>, String> {
+    fn wait(&self) -> Result<Arc<CompiledModule>, ComponentLoadError> {
         let mut result = self
             .result
             .lock()
@@ -88,7 +118,7 @@ impl ModuleWaiter {
         result.clone().expect("module waiter result must be set")
     }
 
-    fn finish(&self, result: Result<Arc<Component>, String>) {
+    fn finish(&self, result: Result<Arc<CompiledModule>, ComponentLoadError>) {
         let mut slot = self
             .result
             .lock()
@@ -112,11 +142,11 @@ impl ModuleRegistry {
         self.recency.push_back(key.clone());
     }
 
-    fn insert_ready(&mut self, key: ModuleKey, artifact: Arc<Component>) {
+    fn insert_ready(&mut self, key: ModuleKey, artifact: Arc<CompiledModule>) {
         self.entries.insert(
             key.clone(),
             ModuleEntry::Ready(ReadyModule {
-                component: artifact,
+                module: artifact,
                 binding: None,
             }),
         );
@@ -148,8 +178,21 @@ impl ModuleRegistry {
 static MODULE_REGISTRY: LazyLock<Mutex<ModuleRegistry>> =
     LazyLock::new(|| Mutex::new(ModuleRegistry::default()));
 
-pub(crate) fn indexer_component(wasm: &[u8]) -> Result<Arc<Component>, String> {
-    component_for(ModuleFlavor::Indexer, wasm)
+#[cfg(test)]
+pub(crate) fn indexer_module(wasm: &[u8]) -> Result<Arc<CompiledModule>, ComponentLoadError> {
+    module_for(ModuleFlavor::Indexer, wasm)
+}
+
+#[cfg(test)]
+fn module_for(
+    flavor: ModuleFlavor,
+    wasm: &[u8],
+) -> Result<Arc<CompiledModule>, ComponentLoadError> {
+    let key = ModuleKey {
+        flavor,
+        wasm_digest: *blake3::hash(wasm).as_bytes(),
+    };
+    module_for_key(key, wasm)
 }
 
 /// A deliberate plugin load retries a prior compilation failure. This is used
@@ -261,55 +304,47 @@ pub(crate) fn schedule_rehydration(artifacts: Vec<RehydrationArtifact>) {
         .expect("spawn plugin module rehydration worker");
 }
 
-fn component_for(flavor: ModuleFlavor, wasm: &[u8]) -> Result<Arc<Component>, String> {
-    let key = ModuleKey {
-        flavor,
-        wasm_digest: *blake3::hash(wasm).as_bytes(),
-    };
-    component_for_key(key, wasm)
-}
-
 /// The compiled module for `wasm` and the binding `build` makes from it,
 /// reused across invocations for as long as the module stays cached. `build`
 /// runs only when the module's slot holds no binding of type `T` yet; it must
-/// depend on nothing but the component, since every later invocation of the
+/// depend on nothing but the module, since every later invocation of the
 /// same bytes receives what it returned. A failed build is not retained.
 pub(crate) fn binding_for<T: Any + Send + Sync>(
     flavor: ModuleFlavor,
     wasm: &[u8],
-    build: impl FnOnce(&Arc<Component>) -> Result<T, String>,
-) -> Result<(Arc<Component>, Arc<T>), String> {
+    build: impl FnOnce(&Arc<CompiledModule>) -> Result<T, ComponentLoadError>,
+) -> Result<(Arc<CompiledModule>, Arc<T>), ComponentLoadError> {
     let key = ModuleKey {
         flavor,
         wasm_digest: *blake3::hash(wasm).as_bytes(),
     };
-    let component = component_for_key(key.clone(), wasm)?;
+    let module = module_for_key(key.clone(), wasm)?;
     {
         let registry = MODULE_REGISTRY
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         if let Some(ModuleEntry::Ready(ready)) = registry.entries.get(&key)
-            && Arc::ptr_eq(&ready.component, &component)
+            && Arc::ptr_eq(&ready.module, &module)
             && let Some(binding) = ready.binding.clone()
             && let Ok(binding) = binding.downcast::<T>()
         {
-            return Ok((component, binding));
+            return Ok((module, binding));
         }
     }
 
-    let binding = Arc::new(build(&component)?);
+    let binding = Arc::new(build(&module)?);
     let mut registry = MODULE_REGISTRY
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     if let Some(ModuleEntry::Ready(ready)) = registry.entries.get_mut(&key)
-        && Arc::ptr_eq(&ready.component, &component)
+        && Arc::ptr_eq(&ready.module, &module)
     {
         ready.binding = Some(Arc::clone(&binding) as Arc<dyn Any + Send + Sync>);
     }
-    Ok((component, binding))
+    Ok((module, binding))
 }
 
-fn component_for_key(key: ModuleKey, wasm: &[u8]) -> Result<Arc<Component>, String> {
+fn module_for_key(key: ModuleKey, wasm: &[u8]) -> Result<Arc<CompiledModule>, ComponentLoadError> {
     let flavor = key.flavor;
     enum Resolution {
         Wait(Arc<ModuleWaiter>),
@@ -322,7 +357,7 @@ fn component_for_key(key: ModuleKey, wasm: &[u8]) -> Result<Arc<Component>, Stri
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         match registry.entries.get(&key) {
             Some(ModuleEntry::Ready(ready)) => {
-                let artifact = ready.component.clone();
+                let artifact = ready.module.clone();
                 registry.touch(&key);
                 tracing::debug!(
                     module_flavor = flavor.label(),
@@ -362,16 +397,13 @@ fn compile_registered(
     waiter: Arc<ModuleWaiter>,
     source: &'static str,
     plugin: Option<(&str, &str)>,
-) -> Result<Arc<Component>, String> {
+) -> Result<Arc<CompiledModule>, ComponentLoadError> {
     let started = Instant::now();
-    // Every surviving flavor is a WASI Preview 2 component, so they all compile
-    // on the one async engine.
+    // Every flavor is a component, so they all compile on the one async engine.
     let engine = engine::shared_async_engine();
     engine::prepare_cache_cleanup();
     let (cache_hits_before, cache_misses_before) = engine::cache_statistics();
-    let result = Component::from_binary(engine, wasm)
-        .map(Arc::new)
-        .map_err(|error| format!("failed to compile plugin component: {error:#}"));
+    let result = CompiledModule::compile(engine, wasm).map(Arc::new);
 
     let registered_waiter = {
         let mut registry = MODULE_REGISTRY
@@ -442,8 +474,8 @@ mod tests {
     fn component_registry_reuses_the_same_bounded_slot() {
         let wasm = wat::parse_str("(component)").expect("component WAT must parse");
 
-        let first = indexer_component(&wasm).expect("first component must compile");
-        let second = indexer_component(&wasm).expect("second component must reuse cache");
+        let first = indexer_module(&wasm).expect("first component must compile");
+        let second = indexer_module(&wasm).expect("second component must reuse cache");
 
         assert!(Arc::ptr_eq(&first, &second));
     }
@@ -454,7 +486,7 @@ mod tests {
 
         struct Binding(usize);
         let builds = AtomicUsize::new(0);
-        let build = |_: &Arc<Component>| -> Result<Binding, String> {
+        let build = |_: &Arc<CompiledModule>| -> Result<Binding, ComponentLoadError> {
             Ok(Binding(builds.fetch_add(1, Ordering::SeqCst)))
         };
         let wasm = wat::parse_str("(component)").expect("component WAT must parse");
@@ -479,7 +511,7 @@ mod tests {
         let failed = binding_for(
             ModuleFlavor::Subtitle,
             &wasm,
-            |_| -> Result<Binding, String> { Err("refused".into()) },
+            |_| -> Result<Binding, ComponentLoadError> { Err("refused".into()) },
         );
         assert!(failed.is_err());
         let (_, after_failure) =
@@ -493,8 +525,8 @@ mod tests {
         let first_wasm = Arc::clone(&wasm);
         let second_wasm = Arc::clone(&wasm);
 
-        let first = std::thread::spawn(move || component_for(ModuleFlavor::Archive, &first_wasm));
-        let second = std::thread::spawn(move || component_for(ModuleFlavor::Archive, &second_wasm));
+        let first = std::thread::spawn(move || module_for(ModuleFlavor::Archive, &first_wasm));
+        let second = std::thread::spawn(move || module_for(ModuleFlavor::Archive, &second_wasm));
         let first = first
             .join()
             .expect("first request must not panic")
@@ -510,7 +542,7 @@ mod tests {
     #[test]
     fn registry_uses_a_per_flavor_lru() {
         let wasm = wat::parse_str("(component)").expect("component WAT must parse");
-        let component = indexer_component(&wasm).expect("component must compile");
+        let component = indexer_module(&wasm).expect("component must compile");
         let mut registry = ModuleRegistry::default();
         let indexer_keys = (0..=MAX_READY_MODULES_PER_FLAVOR)
             .map(|index| ModuleKey {

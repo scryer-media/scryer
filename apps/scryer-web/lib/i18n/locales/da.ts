@@ -3169,6 +3169,12 @@ const da: LocaleDictionary = {
     "Arkivpluginnets sti er ikke en sikker relativ sti.",
   "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
     "Plugin-artefaktet skal indeholde mindst én digest.",
+  "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
+    "Pluginfilen er ikke en WebAssembly-komponent.",
+  "error.reason.PLUGIN_WASI_FILES_UNSUPPORTED":
+    "Pluginnet er bygget til en WASI-version, hvis filer ikke kan bruges med dets pluginkontrakt.",
+  "error.reason.PLUGIN_WASI_VERSION_UNSUPPORTED":
+    "Pluginnet er bygget til en WASI-version, som denne version af Scryer ikke understøtter.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "Omdirigeringer er ikke tilladt for dette plugin-artefakt.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":

@@ -561,7 +561,7 @@ fn evaluate_candidate(
     };
 
     let mut scored_result = IndexerSearchResult {
-        parsed_release_metadata: Some(displayed_release_metadata),
+        parsed_release_metadata: Some(Box::new(displayed_release_metadata)),
         quality_profile_decision: Some(decision),
         // Carry the coverage the scoring pass already resolved (D21);
         // the auto evaluator has no catalog of its own and cannot
@@ -1832,7 +1832,7 @@ pub(crate) fn dedupe_cross_indexer_release_results(
     for (idx, result) in results.iter().enumerate() {
         let key = result
             .parsed_release_metadata
-            .as_ref()
+            .as_deref()
             .map_or_default(crate::release_dedup::build_release_dedup_key);
         if key.is_empty() {
             continue;
@@ -3513,7 +3513,7 @@ impl AppUseCase {
                             result, now,
                         ),
                     ),
-                    result.http.clone(),
+                    result.http.as_deref().cloned(),
                     &signing_key,
                 ) {
                     Ok(token) => Some(token),

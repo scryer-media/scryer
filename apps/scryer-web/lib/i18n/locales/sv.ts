@@ -3159,6 +3159,12 @@ const sv: LocaleDictionary = {
     "Arkivpluginets sökväg är inte en säker relativ sökväg.",
   "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
     "Pluginartefakten måste innehålla minst en kontrollsumma.",
+  "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
+    "Pluginfilen är inte en WebAssembly-komponent.",
+  "error.reason.PLUGIN_WASI_FILES_UNSUPPORTED":
+    "Pluginet är byggt för en WASI-version vars filer inte kan användas med dess pluginkontrakt.",
+  "error.reason.PLUGIN_WASI_VERSION_UNSUPPORTED":
+    "Pluginet är byggt för en WASI-version som den här versionen av Scryer inte stöder.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "Omdirigeringar är inte tillåtna för den här pluginartefakten.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":

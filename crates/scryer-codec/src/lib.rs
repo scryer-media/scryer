@@ -25,7 +25,7 @@
 //!   WASM plugin replies) goes through [`json::legacy`].
 //! - SIMD: on x86-64 it uses SSE2 in every build and AVX2 only when the build
 //!   enables the `avx2` target feature; it does not detect CPU features at
-//!   run time. On aarch64 it uses NEON. Other targets, `wasm32-wasip2`
+//!   run time. On aarch64 it uses NEON. Other targets, the WASI ones
 //!   included, use its portable fallback. This crate never changes build
 //!   target features.
 //! - The parser has its own nesting cap of 254 levels. The codec's depth

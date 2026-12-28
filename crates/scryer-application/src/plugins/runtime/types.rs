@@ -153,9 +153,6 @@ impl AppUseCase {
         }
     }
 }
-/// Blocker recorded for an enabled plugin whose saved settings do not validate.
-const SETTINGS_BLOCKER: &str = "plugin settings require configuration";
-
 /// Whether an installation runs from its own persisted artifact rather than
 /// a bundled builtin.
 fn installation_runs_persisted_artifact(installation: &PluginInstallation) -> bool {
@@ -198,7 +195,9 @@ pub struct RuntimePluginLoadReport {
 impl AppUseCase {
     /// Blockers that survive a reload. Settings blockers are re-evaluated on
     /// every load, so they are dropped here and recomputed.
-    async fn retained_compatibility_blockers(&self) -> std::collections::HashMap<String, String> {
+    async fn retained_compatibility_blockers(
+        &self,
+    ) -> std::collections::HashMap<String, PluginBlocker> {
         let mut blockers = self
             .runtime
             .plugins
@@ -206,7 +205,7 @@ impl AppUseCase {
             .read()
             .await
             .clone();
-        blockers.retain(|_, reason| reason != SETTINGS_BLOCKER);
+        blockers.retain(|_, blocker| !matches!(blocker, PluginBlocker::SettingsRequired));
         blockers
     }
 
@@ -376,8 +375,10 @@ impl AppUseCase {
                         plugin_id = installation.plugin_id.as_str(),
                         "skipping plugin whose settings require configuration"
                     );
-                    settings_blockers
-                        .insert(installation.plugin_id.clone(), SETTINGS_BLOCKER.to_string());
+                    settings_blockers.insert(
+                        installation.plugin_id.clone(),
+                        PluginBlocker::SettingsRequired,
+                    );
                 }
             }
         }
@@ -451,8 +452,10 @@ impl AppUseCase {
                         plugin_id = installation.plugin_id.as_str(),
                         "skipping builtin whose settings require configuration"
                     );
-                    settings_blockers
-                        .insert(installation.plugin_id.clone(), SETTINGS_BLOCKER.to_string());
+                    settings_blockers.insert(
+                        installation.plugin_id.clone(),
+                        PluginBlocker::SettingsRequired,
+                    );
                     disabled_builtins.push(installation.provider_type.clone());
                     continue;
                 }
@@ -467,7 +470,7 @@ impl AppUseCase {
         report.settings_blocked.sort();
         {
             let mut blockers = self.runtime.plugins.compatibility_blockers.write().await;
-            blockers.retain(|_, reason| reason != SETTINGS_BLOCKER);
+            blockers.retain(|_, blocker| !matches!(blocker, PluginBlocker::SettingsRequired));
             blockers.extend(settings_blockers);
         }
         if let Some(provider) = self.services.integrations.plugin_provider.available() {

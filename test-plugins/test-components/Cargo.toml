@@ -1,0 +1,48 @@
+[workspace]
+
+[package]
+name = "test-components"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+scryer-plugin-sdk = { path = "../../crates/scryer-plugin-sdk" }
+serde_json = "1"
+wit-bindgen = { version = "0.63", features = ["async"] }
+
+[[example]]
+name = "archive"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "archive_async"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "download_client"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "indexer_json"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "indexer_rows"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "limited_writer"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "list"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "notification"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "subtitle"
+crate-type = ["cdylib"]

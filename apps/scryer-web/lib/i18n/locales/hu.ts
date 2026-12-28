@@ -3182,6 +3182,12 @@ const hu: LocaleDictionary = {
     "Az archívumbővítmény útvonala nem biztonságos relatív útvonal.",
   "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
     "A bővítménycsomagnak legalább egy kivonatot tartalmaznia kell.",
+  "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
+    "A bővítményfájl nem WebAssembly-összetevő.",
+  "error.reason.PLUGIN_WASI_FILES_UNSUPPORTED":
+    "A bővítmény olyan WASI-verzióhoz készült, amelynek fájljai nem használhatók a bővítmény szerződésével.",
+  "error.reason.PLUGIN_WASI_VERSION_UNSUPPORTED":
+    "A bővítmény olyan WASI-verzióhoz készült, amelyet a Scryer ezen verziója nem támogat.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "Ennél a bővítménycsomagnál az átirányítások nem engedélyezettek.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":

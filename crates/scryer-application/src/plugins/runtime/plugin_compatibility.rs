@@ -1,3 +1,23 @@
+/// Why an installed plugin is held out of service on this host.
+#[derive(Clone, Debug)]
+pub enum PluginBlocker {
+    /// The plugin's saved settings do not validate.
+    SettingsRequired,
+    /// The compatibility check refused the installation. The typed cause keeps
+    /// its own reason code.
+    Incompatible(Arc<AppError>),
+}
+
+impl PluginBlocker {
+    /// The sentence shown to the operator.
+    pub fn sentence(&self) -> String {
+        match self {
+            Self::SettingsRequired => "plugin settings require configuration".to_string(),
+            Self::Incompatible(error) => error.to_string(),
+        }
+    }
+}
+
 fn same_plugin_identity(installation: &PluginInstallation, descriptor: &PluginDescriptor) -> bool {
     installation.plugin_id == descriptor.id
         && normalize_provider_key(&installation.provider_type)
@@ -7,7 +27,7 @@ fn same_plugin_identity(installation: &PluginInstallation, descriptor: &PluginDe
                 && is_indexer_plugin_type(descriptor.plugin_type())))
 }
 
-fn component_replacement_has_same_origin(
+fn replacement_has_same_origin(
     installation: &PluginInstallation,
     resolved: &CatalogPluginResolution,
 ) -> bool {
@@ -23,12 +43,12 @@ fn component_replacement_has_same_origin(
         && installation.source_kind == resolved.source_kind
 }
 
-const COMPONENT_BLOCKER_RETAINED: &str =
+const BLOCKER_RETAINED: &str =
     "The original installation and its configuration have been retained.";
 
 /// Whether a catalog entry serves the same provider as an installed plugin.
 ///
-/// Deliberately looser than `component_replacement_has_same_origin`: it ignores
+/// Deliberately looser than `replacement_has_same_origin`: it ignores
 /// the provenance an in-place upgrade needs, so it can find the build an
 /// operator could install by hand.
 fn catalog_entry_serves_same_provider(
@@ -69,7 +89,7 @@ impl AppUseCase {
     /// Repair one startup compatibility target, independently of routine
     /// auto-update policy. The caller journals the original row and digest.
     /// Validation completes before the store atomically replaces row + bytes.
-    pub async fn repair_plugin_component_installation(
+    pub async fn repair_plugin_installation_compatibility(
         &self,
         installation: PluginInstallation,
     ) -> AppResult<bool> {
@@ -87,7 +107,7 @@ impl AppUseCase {
                 .load_runtime_plugin_for_installation(&installation)
                 .await
             && self
-                .validate_component_upgrade_runtime(&installation, &current)
+                .validate_plugin_compatibility(&installation, &current)
                 .await
                 .is_ok()
         {
@@ -114,13 +134,16 @@ impl AppUseCase {
         let resolutions = self.resolved_catalog_plugins().await?;
         let Some(resolved) = resolutions
             .iter()
-            .find(|resolved| component_replacement_has_same_origin(&installation, resolved))
+            .find(|resolved| replacement_has_same_origin(&installation, resolved))
             .cloned()
         else {
             // One generic sentence covered three different operator actions.
             // Say which one this is.
-            return Err(AppError::validation_refused(crate::PluginReason::ComponentUpgradeBlocked, self.component_blocker_reason(&installation, &resolutions)
-                    .await));
+            return Err(AppError::validation_refused(
+                crate::PluginReason::ComponentUpgradeBlocked,
+                self.compatibility_blocker_reason(&installation, &resolutions)
+                    .await,
+            ));
         };
         let reporter = PluginInstallProgressReporter::new(self, "system", &installation.plugin_id);
         let prepared = self
@@ -131,7 +154,7 @@ impl AppUseCase {
             .await?;
         let bytes = validated.persisted_wasm_bytes.clone();
         let (updated, runtime) = validated.into_updated_installation(installation.clone())?;
-        self.validate_component_upgrade_runtime(&installation, &runtime)
+        self.validate_plugin_compatibility(&installation, &runtime)
             .await?;
         self.services
             .customization
@@ -141,9 +164,9 @@ impl AppUseCase {
         Ok(true)
     }
 
-    /// Why this installation has no component replacement, phrased as the step
+    /// Why this installation has no compatible replacement, phrased as the step
     /// the operator can actually take.
-    async fn component_blocker_reason(
+    async fn compatibility_blocker_reason(
         &self,
         installation: &PluginInstallation,
         resolutions: &[CatalogPluginResolution],
@@ -155,7 +178,7 @@ impl AppUseCase {
             catalog_entry_serves_same_provider(installation, &resolved.catalog_entry)
         }) {
             return format!(
-                "This build was not installed from the plugin catalog, so it cannot be upgraded in place. A compatible build of {} ({}) is available in the catalog; install it to replace this one. {COMPONENT_BLOCKER_RETAINED}",
+                "This build was not installed from the plugin catalog, so it cannot be upgraded in place. A compatible build of {} ({}) is available in the catalog; install it to replace this one. {BLOCKER_RETAINED}",
                 available.catalog_entry.name, available.release.version,
             );
         }
@@ -172,29 +195,32 @@ impl AppUseCase {
         {
             return match catalog_successor_for(&catalog, entry) {
                 Some(successor) => format!(
-                    "{} is deprecated and has no build for this version of Scryer. It is replaced by {} ({}); install that plugin and move this configuration to it. {COMPONENT_BLOCKER_RETAINED}",
+                    "{} is deprecated and has no build for this version of Scryer. It is replaced by {} ({}); install that plugin and move this configuration to it. {BLOCKER_RETAINED}",
                     entry.name, successor.name, successor.id,
                 ),
                 None => format!(
-                    "{} is deprecated, has no build for this version of Scryer, and has no replacement in the catalog, so it cannot run on this version. {COMPONENT_BLOCKER_RETAINED}",
+                    "{} is deprecated, has no build for this version of Scryer, and has no replacement in the catalog, so it cannot run on this version. {BLOCKER_RETAINED}",
                     entry.name,
                 ),
             };
         }
 
         format!(
-            "No compatible component is published for {} by its original publisher and source repository. {COMPONENT_BLOCKER_RETAINED}",
+            "No compatible component is published for {} by its original publisher and source repository. {BLOCKER_RETAINED}",
             installation.name,
         )
     }
 
-    async fn validate_component_upgrade_runtime(
+    async fn validate_plugin_compatibility(
         &self,
         installation: &PluginInstallation,
         runtime: &RuntimePluginLoad,
     ) -> AppResult<()> {
         if !same_plugin_identity(installation, &runtime.descriptor) {
-            return Err(AppError::validation_refused(crate::PluginReason::ComponentReplacementChangedPluginIdentity, "Component replacement changed plugin identity"));
+            return Err(AppError::validation_refused(
+                crate::PluginReason::ComponentReplacementChangedPluginIdentity,
+                "Component replacement changed plugin identity",
+            ));
         }
         let loader = self.services.customization.plugin_descriptor_loader.clone();
         let bytes = runtime.wasm_bytes.clone();
@@ -206,7 +232,10 @@ impl AppUseCase {
                 })??;
         if serde_json::to_value(&descriptor).ok() != serde_json::to_value(&runtime.descriptor).ok()
         {
-            return Err(AppError::validation_refused(crate::PluginReason::ComponentDescriptorDiffersPersistedMetadata, "Component descriptor differs from its persisted metadata"));
+            return Err(AppError::validation_refused(
+                crate::PluginReason::ComponentDescriptorDiffersPersistedMetadata,
+                "Component descriptor differs from its persisted metadata",
+            ));
         }
         ensure_host_process_capability_allowed(&descriptor, installation.support_tier)?;
         validate_sdk_contract(
@@ -215,7 +244,9 @@ impl AppUseCase {
             &plugin_descriptor_sdk_constraint(&descriptor),
             SDK_VERSION,
         )
-        .map_err(|message| AppError::validation_refused(crate::PluginReason::DescriptorSdkIncompatible, message))?;
+        .map_err(|message| {
+            AppError::validation_refused(crate::PluginReason::DescriptorSdkIncompatible, message)
+        })?;
         Ok(())
     }
 
@@ -224,10 +255,7 @@ impl AppUseCase {
     /// Blockers are keyed by plugin id, but the provider-test and health paths
     /// only know the provider type the operator configured, so fall back to
     /// resolving through the installation list.
-    pub async fn plugin_component_blocker_for_provider(
-        &self,
-        provider_type: &str,
-    ) -> Option<String> {
+    pub async fn plugin_blocker_for_provider(&self, provider_type: &str) -> Option<PluginBlocker> {
         let blockers = self
             .runtime
             .plugins
@@ -239,8 +267,8 @@ impl AppUseCase {
             return None;
         }
         let key = normalize_provider_key(provider_type);
-        if let Some(reason) = blockers.get(&key) {
-            return Some(reason.clone());
+        if let Some(blocker) = blockers.get(&key) {
+            return Some(blocker.clone());
         }
         self.services
             .customization
@@ -253,12 +281,12 @@ impl AppUseCase {
             .and_then(|installation| blockers.get(&installation.plugin_id).cloned())
     }
 
-    /// [`Self::plugin_component_blocker_for_provider`] for each provider in
+    /// [`Self::plugin_blocker_for_provider`] for each provider in
     /// order, reading the blockers once and the installation list at most once.
-    pub async fn plugin_component_blockers_for_providers(
+    pub async fn plugin_blockers_for_providers(
         &self,
         provider_types: &[&str],
-    ) -> Vec<Option<String>> {
+    ) -> Vec<Option<PluginBlocker>> {
         let blockers = self
             .runtime
             .plugins
@@ -270,11 +298,11 @@ impl AppUseCase {
             return vec![None; provider_types.len()];
         }
         let mut installations: Option<Option<Vec<PluginInstallation>>> = None;
-        let mut reasons = Vec::with_capacity(provider_types.len());
+        let mut found = Vec::with_capacity(provider_types.len());
         for provider_type in provider_types {
             let key = normalize_provider_key(provider_type);
-            if let Some(reason) = blockers.get(&key) {
-                reasons.push(Some(reason.clone()));
+            if let Some(blocker) = blockers.get(&key) {
+                found.push(Some(blocker.clone()));
                 continue;
             }
             if installations.is_none() {
@@ -287,7 +315,7 @@ impl AppUseCase {
                         .ok(),
                 );
             }
-            reasons.push(
+            found.push(
                 installations
                     .as_ref()
                     .and_then(Option::as_ref)
@@ -299,7 +327,7 @@ impl AppUseCase {
                     .and_then(|installation| blockers.get(&installation.plugin_id).cloned()),
             );
         }
-        reasons
+        found
     }
 
     /// Refuse a provider connection or notification test when the plugin behind
@@ -312,25 +340,27 @@ impl AppUseCase {
         &self,
         provider_type: &str,
     ) -> AppResult<()> {
-        match self
-            .plugin_component_blocker_for_provider(provider_type)
-            .await
-        {
-            Some(reason) => Err(AppError::validation_refused(crate::PluginReason::BlockedVersionScryerSoCannotTested, format!(
-                "The '{provider_type}' plugin is blocked on this version of Scryer, so it cannot be tested. {reason}"
-            ))),
+        match self.plugin_blocker_for_provider(provider_type).await {
+            Some(blocker) => Err(AppError::validation_refused(
+                crate::PluginReason::BlockedVersionScryerSoCannotTested,
+                format!(
+                    "The '{provider_type}' plugin is blocked on this version of Scryer, so it cannot be tested. {}",
+                    blocker.sentence()
+                ),
+            )),
             None => Ok(()),
         }
     }
 
-    pub async fn set_plugin_component_blocker(
+    /// Hold an installation out of service, or clear what held it.
+    pub async fn set_plugin_blocker(
         &self,
         installation: &PluginInstallation,
-        reason: Option<String>,
+        blocker: Option<PluginBlocker>,
     ) -> AppResult<()> {
         let mut blockers = self.runtime.plugins.compatibility_blockers.write().await;
-        if let Some(reason) = reason {
-            blockers.insert(installation.plugin_id.clone(), reason);
+        if let Some(blocker) = blocker {
+            blockers.insert(installation.plugin_id.clone(), blocker);
         } else {
             blockers.remove(&installation.plugin_id);
         }

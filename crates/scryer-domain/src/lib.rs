@@ -10513,7 +10513,7 @@ pub struct FieldCondition {
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ConfigFieldDef {
     /// Config key name (e.g. "custom_endpoint"). Used as the JSON key in
-    /// `config_json` and the Extism config key.
+    /// `config_json` and the key the plugin reads it under.
     pub key: String,
     /// Human-readable label for the form field.
     pub label: String,

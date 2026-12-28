@@ -48,7 +48,7 @@ members = [
     "crates/scryer-media-types",
     "crates/scryer-interface-transcode-link",
 ]
-exclude = ["test-plugins/test-indexer", "benchmarks/criterion"]
+exclude = ["test-plugins/test-components", "test-plugins/test-indexer", "benchmarks/criterion"]
 resolver = "2"
 
 [workspace.package]
@@ -88,8 +88,8 @@ sonic-rs = "0.5.12"
 # compatibility. `parallel-compilation` spreads Cranelift's per-function work
 # across cores; without it every cold plugin compile, at install and at startup
 # rehydration, runs on one thread.
-wasmtime = { version = "~51.0.2", default-features = false, features = ["runtime", "cranelift", "std", "component-model-async", "cache", "parallel-compilation"] }
-wasmtime-wasi = { version = "~51.0.2", default-features = false, features = ["p2"] }
+wasmtime = { version = "~52.0.1", default-features = false, features = ["runtime", "cranelift", "std", "component-model-async", "cache", "parallel-compilation"] }
+wasmtime-wasi = { version = "~52.0.1", default-features = false, features = ["p2", "p3"] }
 semver = "1"
 metrics = "0.25"
 security-framework = "3"

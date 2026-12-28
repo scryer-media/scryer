@@ -1,5 +1,5 @@
-//! Test indexer fixture: a `scryer:indexer/indexer-plugin@1.1.0` component
-//! built for `wasm32-wasip2`, the only shape the plugin loader accepts.
+//! Test indexer fixture: a `scryer:indexer/indexer-plugin@1.1.0` component,
+//! built for every WASI target the plugin loader accepts.
 //!
 //! It answers a search with one deterministic result, except the query
 //! [`LISTING_QUERY`], which reads a listing from the configured base URL one

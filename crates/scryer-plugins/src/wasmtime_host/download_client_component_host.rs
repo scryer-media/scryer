@@ -1,74 +1,68 @@
-//! WASI Preview 2 host for download-client components.
+//! Host for download-client components.
 //!
-//! The subtitle host is this file's template, and the difference between them
-//! is only which family package the world comes from: both import the shared
-//! `scryer:host/services@1.0.0` interface and both carry the command ABI's
-//! [`PluginCommandRequest`]/[`PluginCommandResponse`] JSON envelope on
-//! `process`. A download client needs *config, plugin state, HTTP and
-//! host-owned archive extraction*, which [`CommandHost`] already implements
-//! once, so this host binds `host-call` straight to that service layer.
+//! A download client needs *config, plugin state, HTTP and host-owned archive
+//! extraction*, which [`HostServices`] implements once. Contract 1.0 reaches
+//! them through the encoded door (`scryer:host/services@1.0.0`) and carries the
+//! SDK's [`PluginCommandRequest`]/[`PluginCommandResponse`] JSON envelope on
+//! `process`.
 //!
 //! Plugin state is what makes the shared service layer load-bearing for this
 //! family rather than merely available: the guest instance is dropped after
 //! every `process` call, so a client that authenticates once keeps its session
-//! cookie in the host's state map. The [`CommandHost`] handed to
+//! cookie in the host's state map. The [`HostServices`] handed to
 //! [`process_download_client_component`] belongs to the configured client, not
-//! to the invocation, so the cookie outlives the instance that stored it —
-//! exactly as it does on the wasip1 command path.
+//! to the invocation, so the cookie outlives the instance that stored it.
 //!
-//! Instance-per-request, exactly as the command protocol is: one `process` call
-//! per plugin invocation, then the whole `Store` is dropped. The only folders
-//! this family is given are the ones a client's own settings name, for a
-//! plugin whose descriptor asks for them (see
+//! The only folders this family is given are the ones a client's own settings
+//! name, for a plugin whose descriptor asks for them (see
 //! `download_client_adapter::client_folder_grants`); every other client gets
 //! none.
 //!
-//! # Two contracts on one linker
+//! # Contract 1.1
 //!
-//! This host serves both `scryer:download-client/download-client@1.0.0` and
-//! `@1.1.0`, the way the subtitle host serves its two. What an artifact imports
-//! decides which one it speaks, and a 1.0 client runs as it did before. 1.1
-//! adds the typed runtime import and the `payload` interface: the torrent or
-//! NZB of an add stays on the host, and the guest names the place in a request
-//! body where it goes. Both HTTP doors of 1.1 end in
-//! [`CommandHost`], so allowed hosts, the assigned proxy, redirects and the
+//! What an artifact imports decides which contract it speaks, and a 1.0 client
+//! runs as it did before. 1.1 adds the typed runtime import and the `payload`
+//! interface: the torrent or NZB of an add stays on the host, and the guest
+//! names the place in a request body where it goes. Both HTTP doors of 1.1 end
+//! in [`HostServices`], so allowed hosts, the assigned proxy, redirects and the
 //! invocation's deadline are applied by the same code as for 1.0.
 
-use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::borrow::Cow;
 
 use bytes::Bytes;
-use scryer_application::{AppError, AppResult};
+use scryer_application::AppResult;
 use scryer_plugin_sdk::PluginDescriptor;
 use scryer_plugin_sdk::command::{PluginCommandRequest, PluginCommandResponse};
-use tracing::Instrument;
-use wasmtime::component::{Component, HasSelf, Linker, ResourceTable};
-use wasmtime::{Engine, Store};
-use wasmtime_wasi::{WasiCtx, WasiCtxView, WasiView};
+use wasmtime::Store;
+use wasmtime::component::{Accessor, HasSelf, Linker};
 
+use super::component_facts::{ComponentFacts, ContractImport};
+use super::deadline::DeadlinePolicy;
+use super::error::{
+    self, ComponentLoadError, FailureDetail, HostInterface, HostLoadError, PluginHostKind,
+    RunFailure, contract_invocation_errors,
+};
+use super::family_host::{
+    self, CommandFamily, ComponentFamily, ComponentInvocation, InstanceCtx, InstanceFamily,
+    LinkedComponent, ProcessResult, family_events,
+};
+use super::guest_http;
+use super::held_payload::{ComposedHead, ComposedHttpError, GuestBodyPart, HeldPayloads};
+use super::host_services::HostServices;
+use super::module_cache::ModuleFlavor;
+use super::services_host::{self, http_response, runtime};
+use super::wasi::WasiGenerations;
+use crate::plugin_http_host::HostHttpErrorKind;
 use crate::runtime_backing::PluginInstanceSpec;
-use crate::wasmtime_host::command_host::CommandHost;
-use crate::wasmtime_host::family_component_host::{
-    DESCRIBE_TIMEOUT, HostCallError, HostCallFailure, stderr_suffix, tail_of,
-};
-use crate::wasmtime_host::held_payload::{
-    ComposedHead, ComposedHttpError, GuestBodyPart, HeldPayloads,
-};
-use crate::wasmtime_host::host_call_wire::{GuestHttpRequest, GuestHttpResponse};
-use crate::wasmtime_host::sandbox::{self, HostLimits, PreparedComponentSandbox};
-use crate::wasmtime_host::{engine, error, family_component_host, module_cache};
 
 mod contract_v1_0 {
     wasmtime::component::bindgen!({
         world: "scryer:download-client/download-client@1.0.0",
-        // Two packages, two paths, host package first — the layout the subtitle
-        // world established so `import scryer:host/services@1.0.0` resolves
-        // against one canonical copy of `scryer:host` with no `deps/`
-        // duplicates and no symlinks to keep in sync.
+        // Two packages, two paths, host package first, so that
+        // `import scryer:host/services@1.0.0` resolves against one canonical
+        // copy of `scryer:host` with no `deps/` duplicates and no symlinks to
+        // keep in sync.
         path: ["wit/host-v1.0.0", "wit/download-client-v1.0.0"],
-        // The WIT signature stays synchronous so a guest needs no async runtime
-        // to call it, while the host implementation may await: the service
-        // layer reaches HTTP and archive extraction.
         imports: { default: async },
         exports: { default: async },
     });
@@ -82,240 +76,100 @@ mod contract_v1_1 {
             "wit/runtime-v1.0.0",
             "wit/download-client-v1.1.0",
         ],
+        // The payload interface answers in the runtime's own types.
+        with: {
+            "scryer:runtime/host@1.0.0": crate::wasmtime_host::services_host::runtime,
+        },
         imports: { default: async },
         exports: { default: async },
     });
 }
+contract_invocation_errors!(contract_v1_0, contract_v1_1);
 
-use self::contract_v1_0::InvocationError;
-use self::contract_v1_0::scryer::host::services::{Host as ServicesHost, HostError};
+use contract_v1_1::scryer::download_client::payload;
+
+const CONTRACT_V1_0: &str = "scryer:download-client/download-client@1.0.0";
+const CONTRACT_V1_1: &str = "scryer:download-client/download-client@1.1.0";
 
 /// Identifying context for one download-client component invocation.
-pub(crate) struct DownloadClientComponentInvocation<'a> {
-    pub(crate) plugin_id: &'a str,
-    pub(crate) plugin_version: &'a str,
-    pub(crate) operation: &'a str,
+pub(crate) type DownloadClientComponentInvocation<'a> = ComponentInvocation<'a>;
+
+/// Which revision of the download-client world an artifact implements.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum DownloadClientContractVersion {
+    V1_0,
+    V1_1,
 }
 
-/// Compile-and-link validation for a download-client component artifact,
-/// mirroring `validate_subtitle_component`.
-pub(crate) fn validate_download_client_component(wasm: &[u8]) -> Result<(), String> {
-    DownloadClientComponentRuntime::new(engine::shared_async_engine(), wasm).map(|_| ())
-}
+pub(crate) struct DownloadClientFamily;
 
-/// Store data for one download-client component invocation.
-pub(crate) struct DownloadClientComponentCtx {
-    table: ResourceTable,
-    wasi: WasiCtx,
-    limits: HostLimits,
-    command_host: CommandHost,
-    /// The zero of the monotonic clock this instance reports to the guest.
-    clock_origin: Instant,
-    /// When this invocation must be finished, on the same timebase.
-    deadline: Instant,
-    /// Holds the torrent or NZB of the add this instance serves, and nothing
-    /// else.
-    payloads: HeldPayloads,
-    payload: Option<u32>,
-}
+type Ctx = InstanceCtx<DownloadClientFamily>;
 
-impl WasiView for DownloadClientComponentCtx {
-    fn ctx(&mut self) -> WasiCtxView<'_> {
-        WasiCtxView {
-            ctx: &mut self.wasi,
-            table: &mut self.table,
+/// The torrent or NZB of the add an instance serves, among its held payloads.
+pub(crate) struct AddPayload(Option<u32>);
+
+impl InstanceFamily for DownloadClientFamily {
+    type State = AddPayload;
+
+    family_events! {
+        noun: "download client",
+        target: "scryer_plugins::download_client",
+        span: "download_client_plugin_invoke",
+        stderr: debug(tail => tail),
+    }
+
+    /// Whether sending the same request again can help is what this family's
+    /// guests ask of a failure.
+    fn transport_error(kind: HostHttpErrorKind) -> runtime::TransportError {
+        use runtime::TransportError;
+        match kind {
+            // Sending the same request again cannot help.
+            HostHttpErrorKind::InvalidRequest | HostHttpErrorKind::RequestTooLarge => {
+                TransportError::InvalidRequest
+            }
+            // Nothing is wrong with the request; the route or the server may
+            // change.
+            HostHttpErrorKind::Transport
+            | HostHttpErrorKind::RouteUnavailable
+            | HostHttpErrorKind::RedirectFailed => TransportError::Transport,
+            HostHttpErrorKind::ForbiddenOrigin
+            | HostHttpErrorKind::Timeout
+            | HostHttpErrorKind::ResponseTooLarge
+            | HostHttpErrorKind::Cancelled
+            | HostHttpErrorKind::QuotaRefused
+            | HostHttpErrorKind::Capacity => services_host::transport_error(kind),
         }
-    }
-}
-
-impl ServicesHost for DownloadClientComponentCtx {
-    /// The shared host import, backed by the client's own [`CommandHost`].
-    ///
-    /// The service layer is synchronous and can block — `ArchiveExtract` drives
-    /// a nested extractor invocation through a runtime handle — so it runs on
-    /// the blocking pool rather than on this async worker, exactly as the
-    /// core-module `scryer_host_call` shim does. A `CommandHost` is a cheap
-    /// `Arc` clone, so the move costs nothing and the state map stays shared.
-    async fn host_call(&mut self, request: Vec<u8>) -> Result<Vec<u8>, HostError> {
-        match family_component_host::dispatch_host_call(&self.command_host, request).await {
-            Ok(response) => Ok(response),
-            Err(HostCallError::Service { failure, error }) => {
-                tracing::debug!(
-                    target: "scryer_plugins::download_client",
-                    error = error.as_str(),
-                    "download client component host-call failed",
-                );
-                Err(match failure {
-                    HostCallFailure::InvalidRequest => HostError::InvalidRequest,
-                    HostCallFailure::Failed => HostError::Failed,
-                })
-            }
-            Err(HostCallError::Task(error)) => {
-                tracing::debug!(
-                    target: "scryer_plugins::download_client",
-                    error = %error,
-                    "download client component host-call task failed",
-                );
-                Err(HostError::Failed)
-            }
-        }
-    }
-}
-
-/// The typed runtime import of contract 1.1, answered from the same
-/// [`CommandHost`] as the encoded door.
-impl contract_v1_1::scryer::runtime::host::Host for DownloadClientComponentCtx {
-    async fn monotonic_now_ms(&mut self) -> u64 {
-        self.clock_origin
-            .elapsed()
-            .as_millis()
-            .try_into()
-            .unwrap_or(u64::MAX)
-    }
-
-    async fn operation_deadline_monotonic_ms(&mut self) -> u64 {
-        self.deadline
-            .saturating_duration_since(self.clock_origin)
-            .as_millis()
-            .try_into()
-            .unwrap_or(u64::MAX)
-    }
-
-    async fn wall_now_ms(&mut self) -> u64 {
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_millis()
-            .try_into()
-            .unwrap_or(u64::MAX)
-    }
-
-    async fn config_get(&mut self, key: String) -> Option<String> {
-        self.command_host.config_get(&key)
-    }
-
-    /// Profiles are an indexer concept: a download client has none.
-    async fn provider_profile(&mut self) -> Option<Vec<u8>> {
-        None
-    }
-
-    async fn state_get(&mut self, key: String) -> Option<Vec<u8>> {
-        self.command_host.state_get(&key)
-    }
-
-    async fn state_cas(
-        &mut self,
-        key: String,
-        expected: Option<Vec<u8>>,
-        replacement: Option<Vec<u8>>,
-    ) -> bool {
-        self.command_host.state_cas(key, expected, replacement)
-    }
-
-    async fn log(
-        &mut self,
-        level: contract_v1_1::scryer::runtime::host::LogLevel,
-        message: String,
-    ) {
-        use contract_v1_1::scryer::runtime::host::LogLevel;
-
-        match level {
-            LogLevel::Trace => {
-                tracing::trace!(target: "scryer_plugins::download_client", "{message}")
-            }
-            LogLevel::Debug => {
-                tracing::debug!(target: "scryer_plugins::download_client", "{message}")
-            }
-            LogLevel::Info => {
-                tracing::info!(target: "scryer_plugins::download_client", "{message}")
-            }
-            LogLevel::Warn => {
-                tracing::warn!(target: "scryer_plugins::download_client", "{message}")
-            }
-            LogLevel::Error => {
-                tracing::error!(target: "scryer_plugins::download_client", "{message}")
-            }
-        }
-    }
-}
-
-impl contract_v1_1::scryer::runtime::host::HostWithStore<DownloadClientComponentCtx>
-    for HasSelf<DownloadClientComponentCtx>
-{
-    /// One HTTP request through the service layer the encoded door uses.
-    async fn http(
-        accessor: &wasmtime::component::Accessor<DownloadClientComponentCtx, Self>,
-        request: contract_v1_1::scryer::runtime::host::HttpRequest,
-    ) -> Result<
-        contract_v1_1::scryer::runtime::host::HttpResponse,
-        contract_v1_1::scryer::runtime::host::TransportError,
-    > {
-        let command_host = accessor.with(|mut access| access.get().command_host.clone());
-        let response = family_component_host::dispatch_http_request(
-            &command_host,
-            GuestHttpRequest {
-                url: request.url,
-                method: Some(request.method),
-                headers: request
-                    .headers
-                    .into_iter()
-                    .map(|header| (header.name, header.value))
-                    .collect(),
-                body: request.body.into(),
-            },
-        )
-        .await
-        .map_err(http_transport_error)?;
-        Ok(http_response(response))
-    }
-
-    /// A sleep that cannot outlive the invocation.
-    async fn sleep(
-        accessor: &wasmtime::component::Accessor<DownloadClientComponentCtx, Self>,
-        duration_ms: u64,
-    ) {
-        let deadline = accessor.with(|mut access| access.get().deadline);
-        let remaining = deadline.saturating_duration_since(Instant::now());
-        tokio::time::sleep(Duration::from_millis(duration_ms).min(remaining)).await;
     }
 }
 
 /// The payload held for this command, and requests that carry it.
-impl contract_v1_1::scryer::download_client::payload::Host for DownloadClientComponentCtx {
-    async fn info(
-        &mut self,
-    ) -> Option<contract_v1_1::scryer::download_client::payload::PayloadInfo> {
-        let length = self.payloads.length(self.payload?).ok()?;
-        Some(
-            contract_v1_1::scryer::download_client::payload::PayloadInfo {
-                length: length as u64,
-            },
-        )
+impl payload::Host for Ctx {
+    async fn info(&mut self) -> Option<payload::PayloadInfo> {
+        let length = self.payloads.length(self.state.0?).ok()?;
+        Some(payload::PayloadInfo {
+            length: length as u64,
+        })
     }
 
     async fn read(&mut self, offset: u64, length: u32) -> Vec<u8> {
-        self.payload
+        self.state
+            .0
             .and_then(|payload| self.payloads.read(payload, offset, length).ok())
             .unwrap_or_default()
     }
 }
 
-impl contract_v1_1::scryer::download_client::payload::HostWithStore<DownloadClientComponentCtx>
-    for HasSelf<DownloadClientComponentCtx>
-{
+impl payload::HostWithStore<Ctx> for HasSelf<Ctx> {
     async fn http(
-        accessor: &wasmtime::component::Accessor<DownloadClientComponentCtx, Self>,
-        head: contract_v1_1::scryer::download_client::payload::HttpHead,
-        body: Vec<contract_v1_1::scryer::download_client::payload::Part>,
-    ) -> Result<
-        contract_v1_1::scryer::runtime::host::HttpResponse,
-        contract_v1_1::scryer::download_client::payload::HttpError,
-    > {
-        use contract_v1_1::scryer::download_client::payload::{HttpError, Part};
+        accessor: &Accessor<Ctx, Self>,
+        head: payload::HttpHead,
+        body: Vec<payload::Part>,
+    ) -> Result<runtime::HttpResponse, payload::HttpError> {
+        use payload::{HttpError, Part};
 
-        let (command_host, payloads, payload) = accessor.with(|mut access| {
+        let (host_services, payloads, payload) = accessor.with(|mut access| {
             let ctx = access.get();
-            (ctx.command_host.clone(), ctx.payloads.clone(), ctx.payload)
+            (ctx.host_services.clone(), ctx.payloads.clone(), ctx.state.0)
         });
         let parts = body
             .into_iter()
@@ -329,8 +183,8 @@ impl contract_v1_1::scryer::download_client::payload::HostWithStore<DownloadClie
                     .ok_or(HttpError::NoPayload),
             })
             .collect::<Result<_, _>>()?;
-        family_component_host::dispatch_composed_http_request(
-            &command_host,
+        guest_http::dispatch_composed_http_request(
+            &host_services,
             &payloads,
             ComposedHead {
                 method: head.method,
@@ -342,7 +196,7 @@ impl contract_v1_1::scryer::download_client::payload::HostWithStore<DownloadClie
                     .collect(),
             },
             parts,
-            CommandHost::send_http,
+            HostServices::send_http,
         )
         .await
         .map(http_response)
@@ -350,586 +204,187 @@ impl contract_v1_1::scryer::download_client::payload::HostWithStore<DownloadClie
             ComposedHttpError::Payload(_) => HttpError::NoPayload,
             ComposedHttpError::RepeatedPayload => HttpError::RepeatedPayload,
             ComposedHttpError::PartsTooLarge { .. } => HttpError::PartsTooLarge,
-            ComposedHttpError::Transport(kind) => HttpError::Transport(http_transport_error(kind)),
+            ComposedHttpError::Transport(kind) => {
+                HttpError::Transport(DownloadClientFamily::transport_error(kind))
+            }
         })
     }
 }
 
-/// The response as both HTTP doors of this world return it. The body is moved.
-fn http_response(
-    response: GuestHttpResponse,
-) -> contract_v1_1::scryer::runtime::host::HttpResponse {
-    contract_v1_1::scryer::runtime::host::HttpResponse {
-        status: response.status,
-        headers: response
-            .headers
-            .into_iter()
-            .map(|(name, value)| contract_v1_1::scryer::runtime::host::Header { name, value })
-            .collect(),
-        body: response.body.into(),
-    }
+pub(crate) enum DownloadClientBound {
+    V1_0(contract_v1_0::DownloadClientPre<Ctx>),
+    V1_1(contract_v1_1::DownloadClientPre<Ctx>),
 }
 
-/// Map the host-owned HTTP failure fact into this world's generated enum.
-fn http_transport_error(
-    kind: crate::plugin_http_host::HostHttpErrorKind,
-) -> contract_v1_1::scryer::runtime::host::TransportError {
-    use crate::plugin_http_host::HostHttpErrorKind;
-    use contract_v1_1::scryer::runtime::host::TransportError;
-    match kind {
-        HostHttpErrorKind::ForbiddenOrigin => TransportError::ForbiddenOrigin,
-        // Sending the same request again cannot help.
-        HostHttpErrorKind::InvalidRequest | HostHttpErrorKind::RequestTooLarge => {
-            TransportError::InvalidRequest
-        }
-        HostHttpErrorKind::Timeout => TransportError::Timeout,
-        HostHttpErrorKind::ResponseTooLarge => TransportError::ResponseTooLarge,
-        HostHttpErrorKind::Cancelled | HostHttpErrorKind::QuotaRefused => TransportError::Cancelled,
-        HostHttpErrorKind::Capacity => TransportError::Capacity,
-        // Nothing is wrong with the request; the route or the server may change.
-        HostHttpErrorKind::Transport
-        | HostHttpErrorKind::RouteUnavailable
-        | HostHttpErrorKind::RedirectFailed => TransportError::Transport,
-    }
-}
-
-/// Which revision of the download-client world an artifact implements.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum DownloadClientContractVersion {
-    V1_0,
-    V1_1,
-}
-
-impl DownloadClientContractVersion {
-    pub(crate) const fn as_str(self) -> &'static str {
-        match self {
-            Self::V1_0 => "scryer:download-client/download-client@1.0.0",
-            Self::V1_1 => "scryer:download-client/download-client@1.1.0",
-        }
-    }
-}
-
-enum DownloadClientInstancePre {
-    V1_0(contract_v1_0::DownloadClientPre<DownloadClientComponentCtx>),
-    V1_1(contract_v1_1::DownloadClientPre<DownloadClientComponentCtx>),
-}
-
-enum DownloadClientPlugin {
+pub(crate) enum DownloadClientPlugin {
     V1_0(contract_v1_0::DownloadClient),
     V1_1(contract_v1_1::DownloadClient),
 }
 
-/// The imports only a 1.1 client names. Either one is enough: a guest that
-/// never touches one of them does not import it. The exports cannot tell the
-/// revisions apart, because the type check accepts a sync or an async lift of
-/// `process` for both.
-const V1_1_IMPORTS: [&str; 2] = [
-    "scryer:runtime/host@1.0.0",
-    "scryer:download-client/payload@1.1.0",
-];
+impl ComponentFamily for DownloadClientFamily {
+    const FLAVOR: ModuleFlavor = ModuleFlavor::DownloadClient;
+    const DEADLINE: DeadlinePolicy = DeadlinePolicy::TrapWhenSpent;
 
-fn declared_contract(engine: &Engine, component: &Component) -> DownloadClientContractVersion {
-    if component
-        .component_type()
-        .imports(engine)
-        .any(|(name, _)| V1_1_IMPORTS.contains(&name))
-    {
-        DownloadClientContractVersion::V1_1
-    } else {
-        DownloadClientContractVersion::V1_0
+    type Ctx = Ctx;
+    type Revision = DownloadClientContractVersion;
+    type Bound = DownloadClientBound;
+
+    /// Either import is enough: a 1.1 guest that never touches one of them
+    /// does not name it.
+    fn revision(facts: &ComponentFacts) -> DownloadClientContractVersion {
+        if facts.imports(ContractImport::RuntimeHost)
+            || facts.imports(ContractImport::DownloadClientPayload)
+        {
+            DownloadClientContractVersion::V1_1
+        } else {
+            DownloadClientContractVersion::V1_0
+        }
+    }
+
+    fn link(
+        linker: &mut Linker<Ctx>,
+        _generations: WasiGenerations,
+    ) -> Result<(), ComponentLoadError> {
+        services_host::add_services_to_linker(linker)?;
+        services_host::add_runtime_to_linker(linker)?;
+        payload::add_to_linker::<Ctx, HasSelf<Ctx>>(linker, |ctx| ctx).map_err(|error| {
+            HostLoadError::Register {
+                family: Self::FLAVOR,
+                interface: HostInterface::Payload,
+                error,
+            }
+        })?;
+        Ok(())
+    }
+
+    fn bind(
+        revision: DownloadClientContractVersion,
+        component: &LinkedComponent<'_, Ctx>,
+    ) -> Result<DownloadClientBound, HostLoadError> {
+        match revision {
+            DownloadClientContractVersion::V1_0 => component
+                .bind(CONTRACT_V1_0, contract_v1_0::DownloadClientPre::new)
+                .map(DownloadClientBound::V1_0),
+            DownloadClientContractVersion::V1_1 => component
+                .bind(CONTRACT_V1_1, contract_v1_1::DownloadClientPre::new)
+                .map(DownloadClientBound::V1_1),
+        }
     }
 }
 
-/// A compiled download-client component plus its pre-instantiated world
-/// binding.
-pub(crate) struct DownloadClientComponentRuntime {
-    component: Arc<Component>,
-    instance_pre: DownloadClientInstancePre,
-}
+impl CommandFamily for DownloadClientFamily {
+    const KIND: PluginHostKind = PluginHostKind::DownloadClient;
 
-impl DownloadClientComponentRuntime {
-    /// The runtime for `wasm`, linked once per cached module and shared by
-    /// every invocation of the same bytes. Each invocation still builds its own
-    /// `Store` in [`Self::instantiate`], so nothing a guest does outlives it.
-    pub(crate) fn new(engine: &Engine, wasm: &[u8]) -> Result<Arc<Self>, String> {
-        let (component, runtime) = module_cache::binding_for(
-            module_cache::ModuleFlavor::DownloadClient,
-            wasm,
-            |component| Self::link(engine, Arc::clone(component)),
-        )?;
-        if !Engine::same(component.engine(), engine) {
-            return Err(
-                "download client component cache returned an artifact for a different engine"
-                    .into(),
-            );
-        }
-        Ok(runtime)
-    }
+    type Plugin = DownloadClientPlugin;
+    type Content = Option<Bytes>;
+    type Reply = PluginCommandResponse;
 
-    fn link(engine: &Engine, component: Arc<Component>) -> Result<Self, String> {
-        if !Engine::same(component.engine(), engine) {
-            return Err(
-                "download client component cache returned an artifact for a different engine"
-                    .into(),
-            );
-        }
-        let mut linker = Linker::new(engine);
-        wasmtime_wasi::p2::add_to_linker_async(&mut linker)
-            .map_err(|error| format!("failed to register WASI Preview 2: {error}"))?;
-        // Both contracts import `scryer:host/services@1.0.0`, which can be
-        // registered once: through the 1.0 world, whose only import it is. The
-        // two interfaces 1.1 adds go on top, and a 1.0 client never names them.
-        contract_v1_0::DownloadClient::add_to_linker::<
-            DownloadClientComponentCtx,
-            HasSelf<DownloadClientComponentCtx>,
-        >(&mut linker, |ctx| ctx)
-        .map_err(|error| format!("failed to register download client component host: {error:#}"))?;
-        contract_v1_1::scryer::runtime::host::add_to_linker::<
-            DownloadClientComponentCtx,
-            HasSelf<DownloadClientComponentCtx>,
-        >(&mut linker, |ctx| ctx)
-        .map_err(|error| format!("failed to register download client runtime host: {error:#}"))?;
-        contract_v1_1::scryer::download_client::payload::add_to_linker::<
-            DownloadClientComponentCtx,
-            HasSelf<DownloadClientComponentCtx>,
-        >(&mut linker, |ctx| ctx)
-        .map_err(|error| format!("failed to register download client payload host: {error:#}"))?;
-        let raw_instance_pre = linker.instantiate_pre(&component).map_err(|error| {
-            format!("failed to preinstantiate download client component: {error:#}")
-        })?;
-        let declared = declared_contract(engine, &component);
-        let instance_pre = match declared {
-            DownloadClientContractVersion::V1_0 => {
-                contract_v1_0::DownloadClientPre::new(raw_instance_pre)
-                    .map(DownloadClientInstancePre::V1_0)
-            }
-            DownloadClientContractVersion::V1_1 => {
-                contract_v1_1::DownloadClientPre::new(raw_instance_pre)
-                    .map(DownloadClientInstancePre::V1_1)
-            }
-        }
-        .map_err(|error| {
-            format!(
-                "download client component exports do not match {}: {error:#}",
-                declared.as_str()
-            )
-        })?;
-        Ok(Self {
-            component,
-            instance_pre,
-        })
-    }
-
-    /// Which revision of the world this artifact speaks.
-    pub(crate) const fn contract_version(&self) -> DownloadClientContractVersion {
-        match &self.instance_pre {
-            DownloadClientInstancePre::V1_0(_) => DownloadClientContractVersion::V1_0,
-            DownloadClientInstancePre::V1_1(_) => DownloadClientContractVersion::V1_1,
-        }
+    /// The store holds the torrent or NZB of the add it serves, and nothing
+    /// else.
+    fn store_content(payload: Option<Bytes>) -> (HeldPayloads, AddPayload) {
+        let payloads = HeldPayloads::open(payload.as_ref().map_or(0, Bytes::len));
+        let payload = payload.and_then(|payload| payloads.supply(payload).ok());
+        (payloads, AddPayload(payload))
     }
 
     async fn instantiate(
-        &self,
-        wasi: WasiCtx,
-        command_host: CommandHost,
-        payload: Option<Bytes>,
-        memory_max_bytes: Option<usize>,
-        timeout: Duration,
-    ) -> Result<(Store<DownloadClientComponentCtx>, DownloadClientPlugin), wasmtime::Error> {
-        let clock_origin = Instant::now();
-        let payloads = HeldPayloads::open(payload.as_ref().map_or(0, Bytes::len));
-        let payload = payload.and_then(|payload| payloads.supply(payload).ok());
-        let mut store = Store::new(
-            self.component.engine(),
-            DownloadClientComponentCtx {
-                table: ResourceTable::new(),
-                wasi,
-                limits: HostLimits::new(memory_max_bytes),
-                command_host,
-                clock_origin,
-                deadline: clock_origin + timeout,
-                payloads,
-                payload,
-            },
-        );
-        store.limiter(|ctx: &mut DownloadClientComponentCtx| &mut ctx.limits);
-        store.set_epoch_deadline(engine::deadline_ticks(timeout));
-        let plugin = match &self.instance_pre {
-            DownloadClientInstancePre::V1_0(instance_pre) => instance_pre
-                .instantiate_async(&mut store)
+        bound: &DownloadClientBound,
+        store: &mut Store<Ctx>,
+    ) -> wasmtime::Result<DownloadClientPlugin> {
+        Ok(match bound {
+            DownloadClientBound::V1_0(pre) => {
+                DownloadClientPlugin::V1_0(pre.instantiate_async(store).await?)
+            }
+            DownloadClientBound::V1_1(pre) => {
+                DownloadClientPlugin::V1_1(pre.instantiate_async(store).await?)
+            }
+        })
+    }
+
+    async fn call_describe(
+        plugin: &DownloadClientPlugin,
+        store: &mut Store<Ctx>,
+    ) -> wasmtime::Result<Vec<u8>> {
+        match plugin {
+            DownloadClientPlugin::V1_0(plugin) => plugin.call_describe(store).await,
+            DownloadClientPlugin::V1_1(plugin) => plugin.call_describe(store).await,
+        }
+    }
+
+    async fn call_process(
+        plugin: &DownloadClientPlugin,
+        store: &mut Store<Ctx>,
+        request: Cow<'_, [u8]>,
+    ) -> ProcessResult {
+        match plugin {
+            DownloadClientPlugin::V1_0(plugin) => plugin
+                .call_process(store, &request)
                 .await
-                .map(DownloadClientPlugin::V1_0)?,
-            DownloadClientInstancePre::V1_1(instance_pre) => instance_pre
-                .instantiate_async(&mut store)
-                .await
-                .map(DownloadClientPlugin::V1_1)?,
-        };
-        Ok((store, plugin))
+                .map(|reply| reply.map_err(Into::into)),
+            DownloadClientPlugin::V1_1(plugin) => {
+                let request = request.into_owned();
+                store
+                    .run_concurrent(async move |accessor| {
+                        plugin.call_process(accessor, request).await
+                    })
+                    .await
+                    .flatten()
+                    .map(|reply| reply.map_err(Into::into))
+            }
+        }
+    }
+
+    /// A 1.0 guest would take an add without its bytes for a link.
+    fn refusal(bound: &DownloadClientBound, payload: &Option<Bytes>) -> Option<RunFailure> {
+        match bound {
+            DownloadClientBound::V1_0(_) if payload.is_some() => Some(error::protocol_failure(
+                FailureDetail::HeldPayloadNotInContract {
+                    family: Self::FLAVOR,
+                    contract: CONTRACT_V1_0,
+                },
+            )),
+            DownloadClientBound::V1_0(_) | DownloadClientBound::V1_1(_) => None,
+        }
     }
 }
 
-/// Extract a descriptor from a download-client component through the world's
-/// `describe` export.
-///
-/// The loader's descriptor path is synchronous while component guests run on
-/// the async engine, so the call is driven on a private current-thread runtime
-/// on its own thread — safe from inside a Tokio worker (no nested `block_on`)
-/// and from a plain thread alike. Describe happens on install and reload, never
-/// per invocation.
-pub(crate) fn download_client_component_describe(wasm: &[u8]) -> Result<PluginDescriptor, String> {
-    std::thread::scope(|scope| {
-        scope
-            .spawn(|| {
-                let runtime = tokio::runtime::Builder::new_current_thread()
-                    .enable_all()
-                    .build()
-                    .map_err(|error| {
-                        format!(
-                            "failed to start download client component describe runtime: {error}"
-                        )
-                    })?;
-                runtime.block_on(describe_async(wasm))
-            })
-            .join()
-            .map_err(|_| "download client component describe thread panicked".to_string())?
-    })
+/// Compile-and-link validation for a download-client component artifact.
+pub(crate) fn validate_download_client_component(wasm: &[u8]) -> Result<(), ComponentLoadError> {
+    family_host::validate::<DownloadClientFamily>(wasm)
 }
 
-async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, String> {
-    let runtime = DownloadClientComponentRuntime::new(engine::shared_async_engine(), wasm)?;
-    let (wasi, stderr) = sandbox::build_component_describe_sandbox();
-    // Describe is a pure function of the artifact: no services, so a guest that
-    // reaches for the host during describe is told `Unsupported` in-band rather
-    // than being handed a configured client.
-    let (mut store, plugin) = runtime
-        .instantiate(wasi, CommandHost::disabled(), None, None, DESCRIBE_TIMEOUT)
-        .await
-        .map_err(|error| {
-            format!("failed to instantiate download client component for describe: {error:#}")
-        })?;
-    let descriptor_json = call_describe(&mut store, &plugin).await.map_err(|error| {
-        let denied = store.data().limits.memory_denied;
-        let failure = error::classify_error(&error, denied);
-        let stderr_tail = tail_of(&stderr);
-        format!(
-            "download client component describe failed ({:?}): {}{}",
-            failure.kind,
-            failure.detail,
-            stderr_suffix(&stderr_tail)
-        )
-    })?;
-    // Plugin-produced JSON: decoded with the tolerance plugins were built against.
-    scryer_codec::json::legacy::from_slice::<PluginDescriptor>(&descriptor_json).map_err(|error| {
-        format!(
-            "download client component describe returned invalid PluginDescriptor JSON: {error}"
-        )
-    })
-}
-
-/// Call `describe` on whichever contract the artifact speaks.
-async fn call_describe(
-    store: &mut Store<DownloadClientComponentCtx>,
-    plugin: &DownloadClientPlugin,
-) -> Result<Vec<u8>, wasmtime::Error> {
-    match plugin {
-        DownloadClientPlugin::V1_0(plugin) => plugin.call_describe(&mut *store).await,
-        DownloadClientPlugin::V1_1(plugin) => plugin.call_describe(&mut *store).await,
-    }
-}
-
-/// Call `process` on whichever contract the artifact speaks. 1.1 exports an
-/// `async func`, driven by the store's concurrent scheduler; it takes the
-/// request, where the synchronous export of 1.0 borrows it for the whole call.
-async fn call_process(
-    store: &mut Store<DownloadClientComponentCtx>,
-    plugin: &DownloadClientPlugin,
-    request: Vec<u8>,
-) -> Result<Result<Vec<u8>, InvocationError>, wasmtime::Error> {
-    match plugin {
-        DownloadClientPlugin::V1_0(plugin) => plugin.call_process(&mut *store, &request).await,
-        DownloadClientPlugin::V1_1(plugin) => store
-            .run_concurrent(async move |accessor| plugin.call_process(accessor, request).await)
-            .await?
-            .map(|result| {
-                result.map_err(|error| match error {
-                    contract_v1_1::InvocationError::Failed => InvocationError::Failed,
-                    contract_v1_1::InvocationError::Cancelled => InvocationError::Cancelled,
-                    contract_v1_1::InvocationError::InvalidResponse => {
-                        InvocationError::InvalidResponse
-                    }
-                })
-            }),
-    }
-}
-
-/// Compile (or reuse) the component off the async worker, with the same
-/// preparation timeout the other component paths use.
-async fn prepare_download_client_component(
-    wasm: Arc<Vec<u8>>,
-    timeout: Duration,
-) -> Result<Arc<DownloadClientComponentRuntime>, String> {
-    let prepare = tokio::task::spawn_blocking(move || {
-        DownloadClientComponentRuntime::new(engine::shared_async_engine(), &wasm)
-    });
-    match tokio::time::timeout(timeout, prepare).await {
-        Ok(Ok(result)) => result,
-        Ok(Err(error)) => Err(format!(
-            "download client component preparation task failed: {error}"
-        )),
-        Err(_) => Err(format!(
-            "timed out waiting for download client component rehydration after {} ms",
-            timeout.as_millis()
-        )),
-    }
+/// Extract a descriptor through the world's `describe` export.
+pub(crate) fn download_client_component_describe(
+    wasm: &[u8],
+) -> Result<PluginDescriptor, ComponentLoadError> {
+    family_host::describe::<DownloadClientFamily>(wasm)
 }
 
 /// Instantiate the download-client component and run one command
-/// request→response exchange.
-///
-/// `payload` is the torrent or NZB of an add whose request leaves the bytes
-/// out, for a client that declares `host_held_payload`.
+/// request→response exchange. `payload` is the torrent or NZB of an add, for a
+/// plugin that lets the host keep it.
 pub(crate) async fn process_download_client_component(
     spec: &PluginInstanceSpec,
     request: PluginCommandRequest,
     payload: Option<Bytes>,
     invocation: DownloadClientComponentInvocation<'_>,
 ) -> AppResult<PluginCommandResponse> {
-    let span = tracing::info_span!(
-        "download_client_plugin_invoke",
-        plugin_id = invocation.plugin_id,
-        plugin_version = invocation.plugin_version,
-        operation = invocation.operation,
-    );
-    // The span instruments the future rather than an `enter()` guard held
-    // across the awaits below: a guard that straddles an await is left behind
-    // on whichever worker entered it once tokio moves the task, and that
-    // worker then panics on the next span it opens.
-    instrumented_download_client_component(spec, request, payload, invocation)
-        .instrument(span)
-        .await
-}
-
-async fn instrumented_download_client_component(
-    spec: &PluginInstanceSpec,
-    request: PluginCommandRequest,
-    payload: Option<Bytes>,
-    invocation: DownloadClientComponentInvocation<'_>,
-) -> AppResult<PluginCommandResponse> {
-    let started = Instant::now();
-    let request_bytes = scryer_codec::json::to_vec(&request).map_err(|error| {
-        AppError::Repository(format!(
-            "failed to serialize download client plugin command: {error}"
-        ))
-    })?;
-    let request_len = request_bytes.len();
-    // The encoded copy is the one the guest reads; holding the typed one
-    // beside it for the whole call would double a payload-bearing request.
-    drop(request);
-
-    let runtime = prepare_download_client_component(Arc::clone(&spec.wasm), spec.timeout)
-        .await
-        .map_err(|error| {
-            AppError::Repository(format!(
-                "download client plugin {}@{} failed to prepare: {error}",
-                invocation.plugin_id, invocation.plugin_version
-            ))
-        })?;
-
-    // The guest would take an add without its bytes for a link.
-    if payload.is_some() && runtime.contract_version() == DownloadClientContractVersion::V1_0 {
-        let failure = error::protocol_failure(format!(
-            "download client declares host_held_payload but implements {}",
-            DownloadClientContractVersion::V1_0.as_str()
-        ));
-        return Err(finish_error(
-            &invocation,
-            spec.timeout,
-            "",
-            &failure,
-            started,
-            request_len,
-        ));
-    }
-
-    let PreparedComponentSandbox {
-        wasi,
-        stdout: _stdout,
-        stderr,
-        _scratch,
-    } = sandbox::prepare_component_sandbox(&spec.preopens).await?;
-
-    let (mut store, plugin) = match runtime
-        .instantiate(
-            wasi,
-            spec.command_host.for_invocation(spec.timeout),
-            payload,
-            spec.memory_max_bytes,
-            spec.timeout,
-        )
-        .await
-    {
-        Ok(instantiated) => instantiated,
-        Err(error) => {
-            let failure = error::classify_error(&error, false);
-            return Err(finish_error(
-                &invocation,
-                spec.timeout,
-                &tail_of(&stderr),
-                &failure,
-                started,
-                request_len,
-            ));
-        }
-    };
-
-    let call_result = call_process(&mut store, &plugin, request_bytes).await;
-    let denied = store.data().limits.memory_denied;
-    let stderr_tail = tail_of(&stderr);
-
-    if !stderr_tail.is_empty() {
-        tracing::debug!(
-            target: "scryer_plugins::download_client",
-            plugin_id = invocation.plugin_id,
-            stderr = stderr_tail.as_str(),
-            "download client plugin stderr",
-        );
-    }
-
-    let response_bytes = match call_result {
-        Ok(Ok(response_bytes)) => response_bytes,
-        Ok(Err(invocation_error)) => {
-            let failure = error::protocol_failure(format!(
-                "download client component reported {}",
-                invocation_error_label(invocation_error)
-            ));
-            return Err(finish_error(
-                &invocation,
-                spec.timeout,
-                &stderr_tail,
-                &failure,
-                started,
-                request_len,
-            ));
-        }
-        Err(error) => {
-            let failure = error::classify_error(&error, denied);
-            return Err(finish_error(
-                &invocation,
-                spec.timeout,
-                &stderr_tail,
-                &failure,
-                started,
-                request_len,
-            ));
-        }
-    };
-
-    if denied {
-        let failure = error::classify_error(
-            &wasmtime::Error::msg("guest exceeded the configured memory cap"),
-            true,
-        );
-        return Err(finish_error(
-            &invocation,
-            spec.timeout,
-            &stderr_tail,
-            &failure,
-            started,
-            request_len,
-        ));
-    }
-
-    // Plugin-produced JSON: decoded with the tolerance plugins were built against.
-    let response: PluginCommandResponse =
-        match scryer_codec::json::legacy::from_slice(&response_bytes) {
-            Ok(response) => response,
-            Err(error) => {
-                let failure = error::protocol_failure(format!(
-                    "download client component returned invalid PluginCommandResponse JSON: {error}"
-                ));
-                return Err(finish_error(
-                    &invocation,
-                    spec.timeout,
-                    &stderr_tail,
-                    &failure,
-                    started,
-                    request_len,
-                ));
-            }
-        };
-
-    if response.abi_version != scryer_plugin_sdk::command::COMMAND_ABI_VERSION {
-        let failure = error::protocol_failure(format!(
-            "download client component response used unsupported ABI version {}",
-            response.abi_version
-        ));
-        return Err(finish_error(
-            &invocation,
-            spec.timeout,
-            &stderr_tail,
-            &failure,
-            started,
-            request_len,
-        ));
-    }
-
-    tracing::debug!(
-        target: "scryer_plugins::download_client",
-        plugin_id = invocation.plugin_id,
-        plugin_version = invocation.plugin_version,
-        operation = invocation.operation,
-        duration_ms = started.elapsed().as_millis() as u64,
-        request_bytes = request_len,
-        response_bytes = response_bytes.len(),
-        disposition = "ok",
-        "download client plugin invocation complete",
-    );
-
-    Ok(response)
-}
-
-const fn invocation_error_label(error: InvocationError) -> &'static str {
-    match error {
-        InvocationError::Failed => "failed",
-        InvocationError::Cancelled => "cancelled",
-        InvocationError::InvalidResponse => "invalid-response",
-    }
-}
-
-fn finish_error(
-    invocation: &DownloadClientComponentInvocation<'_>,
-    budget: Duration,
-    stderr_tail: &str,
-    failure: &error::RunFailure,
-    started: Instant,
-    request_len: usize,
-) -> AppError {
-    tracing::debug!(
-        target: "scryer_plugins::download_client",
-        plugin_id = invocation.plugin_id,
-        plugin_version = invocation.plugin_version,
-        operation = invocation.operation,
-        duration_ms = started.elapsed().as_millis() as u64,
-        request_bytes = request_len,
-        disposition = ?failure.kind,
-        "download client plugin invocation failed",
-    );
-    error::to_app_error(
-        failure,
-        &error::InvocationContext {
-            plugin_kind: error::PluginHostKind::DownloadClient,
-            plugin_id: invocation.plugin_id,
-            plugin_version: invocation.plugin_version,
-            operation: invocation.operation,
-            budget,
-            stderr_tail,
-        },
-    )
+    family_host::process_command::<DownloadClientFamily>(spec, request, payload, invocation).await
 }
 
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::wasmtime_host::family_host::FamilyRuntime;
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    async fn prepare_download_client_component(
+        wasm: Arc<Vec<u8>>,
+        timeout: Duration,
+    ) -> Result<Arc<FamilyRuntime<DownloadClientFamily>>, ComponentLoadError> {
+        family_host::prepare(wasm, timeout).await
+    }
     use std::assert_matches;
     use std::collections::BTreeMap;
 
@@ -956,7 +411,7 @@ pub(crate) mod tests {
 
     /// The state key/value the fixture round-trips through `host-call`. This is
     /// the cookie-persistence path in miniature: the value exists only in the
-    /// host's `CommandHost` state map, so a guest can only produce the expected
+    /// host's `HostServices` state map, so a guest can only produce the expected
     /// response bytes by actually reaching the service layer.
     const FIXTURE_STATE_KEY: &str = "session_cookie";
     pub(crate) const FIXTURE_STATE_VALUE: &str = "fixture-session-cookie";
@@ -1253,8 +708,8 @@ pub(crate) mod tests {
         .expect("fixture download client component WAT must assemble")
     }
 
-    fn configured_command_host() -> CommandHost {
-        CommandHost::with_archive_provider(
+    fn configured_host_services() -> HostServices {
+        HostServices::with_archive_provider(
             "fixture-download-client".to_string(),
             BTreeMap::new(),
             Vec::new(),
@@ -1265,13 +720,13 @@ pub(crate) mod tests {
         )
     }
 
-    fn test_spec(wasm: Vec<u8>, command_host: CommandHost) -> PluginInstanceSpec {
+    fn test_spec(wasm: Vec<u8>, host_services: HostServices) -> PluginInstanceSpec {
         PluginInstanceSpec {
             wasm: Arc::new(wasm),
             preopens: Vec::new(),
             timeout: Duration::from_secs(30),
             memory_max_bytes: None,
-            command_host,
+            host_services,
         }
     }
 
@@ -1301,17 +756,13 @@ pub(crate) mod tests {
 
     #[test]
     fn a_core_module_download_client_artifact_fails_world_validation() {
-        let core_module = wat::parse_str(
-            r#"(module
-                (memory (export "memory") 1)
-                (func (export "_start")))"#,
-        )
-        .expect("core module WAT must parse");
+        let core_module = wat::parse_str(r#"(module (memory (export "memory") 1))"#)
+            .expect("core module WAT must parse");
 
         let error = validate_download_client_component(&core_module)
             .expect_err("a core module must not validate as a download client component");
         assert!(
-            error.contains("component") || error.contains("compile"),
+            error.to_string().contains("component") || error.to_string().contains("compile"),
             "{error}"
         );
     }
@@ -1322,7 +773,10 @@ pub(crate) mod tests {
 
         let error = validate_download_client_component(&wasm)
             .expect_err("an arbitrary component must not pass download-client-world validation");
-        assert!(error.contains("exports do not match"), "{error}");
+        assert!(
+            error.to_string().contains("exports do not match"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -1354,9 +808,9 @@ pub(crate) mod tests {
 
         assert!(Arc::ptr_eq(&first, &second));
         assert!(!Arc::ptr_eq(&first, &changed));
-        assert!(!Arc::ptr_eq(&first.component, &changed.component));
+        assert!(!Arc::ptr_eq(&first.module, &changed.module));
 
-        let spec = test_spec(fixture_component(), configured_command_host());
+        let spec = test_spec(fixture_component(), configured_host_services());
         for _ in 0..2 {
             let response = process_download_client_component(
                 &spec,
@@ -1377,7 +831,7 @@ pub(crate) mod tests {
     fn a_download_client_component_does_not_validate_as_an_archive_component() {
         let error = crate::wasmtime_host::validate_archive_component(&fixture_component())
             .expect_err("a download client component must not satisfy the archive world");
-        assert!(!error.is_empty(), "{error}");
+        assert_matches!(error, ComponentLoadError::Host(_));
     }
 
     /// The subtitle and download-client worlds import the same shared services
@@ -1411,11 +865,11 @@ pub(crate) mod tests {
 
     /// The end-to-end host path: the command envelope crosses as JSON, the
     /// shared `scryer:host/services@1.0.0` import is callable and reaches the
-    /// client's own `CommandHost` state, and the response deserializes into the
+    /// client's own `HostServices` state, and the response deserializes into the
     /// SDK command types.
     #[tokio::test(flavor = "multi_thread")]
     async fn process_round_trips_the_command_envelope_through_the_shared_host_call() {
-        let spec = test_spec(fixture_component(), configured_command_host());
+        let spec = test_spec(fixture_component(), configured_host_services());
 
         let response =
             process_download_client_component(&spec, test_connection_request(), None, invocation())
@@ -1438,9 +892,9 @@ pub(crate) mod tests {
     /// the writing guest has run and sees the value afterwards.
     #[tokio::test(flavor = "multi_thread")]
     async fn client_state_outlives_the_instance_that_stored_it() {
-        let command_host = configured_command_host();
-        let reader = test_spec(read_only_fixture_component(), command_host.clone());
-        let writer = test_spec(fixture_component(), command_host.clone());
+        let host_services = configured_host_services();
+        let reader = test_spec(read_only_fixture_component(), host_services.clone());
+        let writer = test_spec(fixture_component(), host_services.clone());
 
         let before = process_download_client_component(
             &reader,
@@ -1480,7 +934,7 @@ pub(crate) mod tests {
     /// a guest that ignores the host.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_mismatched_host_response_drives_the_guest_failure_branch() {
-        let spec = test_spec(mismatched_fixture_component(), configured_command_host());
+        let spec = test_spec(mismatched_fixture_component(), configured_host_services());
 
         let response =
             process_download_client_component(&spec, test_connection_request(), None, invocation())
@@ -1503,7 +957,7 @@ pub(crate) mod tests {
     /// documents.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_disabled_host_reports_unsupported_in_band() {
-        let spec = test_spec(fixture_component(), CommandHost::disabled());
+        let spec = test_spec(fixture_component(), HostServices::disabled());
 
         let response =
             process_download_client_component(&spec, test_connection_request(), None, invocation())
@@ -1531,7 +985,7 @@ pub(crate) mod tests {
             true,
         ))
         .expect("fixture download client component WAT must assemble");
-        let spec = test_spec(wasm, configured_command_host());
+        let spec = test_spec(wasm, configured_host_services());
 
         let error =
             process_download_client_component(&spec, test_connection_request(), None, invocation())

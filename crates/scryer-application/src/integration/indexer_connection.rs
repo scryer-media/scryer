@@ -7573,7 +7573,7 @@ mod tests {
                 .compatibility_blockers
                 .write()
                 .await
-                .insert("cardigann".into(), "synthetic incompatibility".into());
+                .insert("cardigann".into(), crate::PluginBlocker::SettingsRequired);
 
             let values = BTreeMap::from([("definition".to_string(), "alpha".to_string())]);
             let answer = app

@@ -44,8 +44,9 @@ impl NotificationMutations {
         let fields = app.notification_provider_config_fields(channel.channel_type.as_str());
         let mut payload = from_notification_channel_with_fields(channel, &fields);
         payload.blocked_reason = app
-            .plugin_component_blocker_for_provider(&payload.channel_type)
-            .await;
+            .plugin_blocker_for_provider(&payload.channel_type)
+            .await
+            .map(|blocker| blocker.sentence());
         Ok(payload)
     }
 
@@ -99,8 +100,9 @@ impl NotificationMutations {
         let fields = app.notification_provider_config_fields(channel.channel_type.as_str());
         let mut payload = from_notification_channel_with_fields(channel, &fields);
         payload.blocked_reason = app
-            .plugin_component_blocker_for_provider(&payload.channel_type)
-            .await;
+            .plugin_blocker_for_provider(&payload.channel_type)
+            .await
+            .map(|blocker| blocker.sentence());
         Ok(payload)
     }
 

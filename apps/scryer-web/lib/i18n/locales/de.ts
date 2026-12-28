@@ -2649,6 +2649,12 @@ const de: LocaleDictionary = {
     "Der Pfad des Archiv-Plugins ist kein sicherer relativer Pfad.",
   "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
     "Das Plugin-Artefakt muss mindestens einen Digest enthalten.",
+  "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
+    "Die Plugin-Datei ist keine WebAssembly-Komponente.",
+  "error.reason.PLUGIN_WASI_FILES_UNSUPPORTED":
+    "Das Plugin wurde für eine WASI-Version erstellt, deren Dateien mit seinem Plugin-Vertrag nicht verwendet werden können.",
+  "error.reason.PLUGIN_WASI_VERSION_UNSUPPORTED":
+    "Das Plugin wurde für eine WASI-Version erstellt, die diese Version von Scryer nicht unterstützt.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "Weiterleitungen sind für dieses Plugin-Artefakt nicht erlaubt.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":

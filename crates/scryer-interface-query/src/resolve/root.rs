@@ -477,8 +477,9 @@ pub fn from_interactive_release_search_snapshot(
         .cloned()
         .map(|mut result| {
             if snapshot.raw_page.is_some() && result.parsed_release_metadata.is_none() {
-                result.parsed_release_metadata =
-                    Some(scryer_application::parse_release_metadata(&result.title));
+                result.parsed_release_metadata = Some(Box::new(
+                    scryer_application::parse_release_metadata(&result.title),
+                ));
             }
             crate::mappers::from_search_result(result)
         })

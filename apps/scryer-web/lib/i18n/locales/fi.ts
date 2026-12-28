@@ -3159,6 +3159,12 @@ const fi: LocaleDictionary = {
     "Arkistoliitännäisen polku ei ole turvallinen suhteellinen polku.",
   "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
     "Liitännäisen artefaktissa on oltava vähintään yksi tiiviste.",
+  "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
+    "Liitännäistiedosto ei ole WebAssembly-komponentti.",
+  "error.reason.PLUGIN_WASI_FILES_UNSUPPORTED":
+    "Liitännäinen on koottu WASI-versiolle, jonka tiedostoja ei voi käyttää sen liitännäissopimuksen kanssa.",
+  "error.reason.PLUGIN_WASI_VERSION_UNSUPPORTED":
+    "Liitännäinen on koottu WASI-versiolle, jota tämä Scryerin versio ei tue.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "Uudelleenohjaukset eivät ole sallittuja tälle liitännäisen artefaktille.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":

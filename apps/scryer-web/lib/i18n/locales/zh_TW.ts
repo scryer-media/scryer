@@ -12575,6 +12575,12 @@ const zh_TW: LocaleDictionary = {
     "壓縮檔外掛路徑不是安全的相對路徑。",
   "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
     "外掛成品必須包含至少一個摘要。",
+  "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
+    "外掛檔案不是 WebAssembly 元件。",
+  "error.reason.PLUGIN_WASI_FILES_UNSUPPORTED":
+    "此外掛是為某個 WASI 版本建置的，而其外掛合約無法使用該 WASI 版本的檔案功能。",
+  "error.reason.PLUGIN_WASI_VERSION_UNSUPPORTED":
+    "此外掛是為這個 Scryer 版本不支援的 WASI 版本建置的。",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "此外掛成品不允許重新導向。",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":

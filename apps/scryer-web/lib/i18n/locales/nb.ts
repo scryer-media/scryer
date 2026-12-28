@@ -3159,6 +3159,12 @@ const nb: LocaleDictionary = {
     "Stien til arkivprogramtillegget er ikke en trygg relativ sti.",
   "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
     "Artefakten for programtillegget må ha minst ett sammendrag.",
+  "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
+    "Programtilleggsfilen er ikke en WebAssembly-komponent.",
+  "error.reason.PLUGIN_WASI_FILES_UNSUPPORTED":
+    "Programtillegget er bygget for en WASI-versjon med filer som ikke kan brukes med programtilleggets kontrakt.",
+  "error.reason.PLUGIN_WASI_VERSION_UNSUPPORTED":
+    "Programtillegget er bygget for en WASI-versjon som denne versjonen av Scryer ikke støtter.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "Omdirigeringer er ikke tillatt for denne artefakten.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":

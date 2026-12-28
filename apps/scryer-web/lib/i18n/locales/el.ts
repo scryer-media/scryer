@@ -3219,6 +3219,12 @@ const el: LocaleDictionary = {
     "Η διαδρομή του πρόσθετου αρχειοθηκών δεν είναι ασφαλής σχετική διαδρομή.",
   "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
     "Το πακέτο του πρόσθετου πρέπει να περιέχει τουλάχιστον μία σύνοψη (digest).",
+  "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
+    "Το αρχείο του πρόσθετου δεν είναι στοιχείο WebAssembly.",
+  "error.reason.PLUGIN_WASI_FILES_UNSUPPORTED":
+    "Το πρόσθετο δημιουργήθηκε για έκδοση του WASI της οποίας τα αρχεία δεν μπορούν να χρησιμοποιηθούν με το συμβόλαιο προσθέτου του.",
+  "error.reason.PLUGIN_WASI_VERSION_UNSUPPORTED":
+    "Το πρόσθετο δημιουργήθηκε για έκδοση του WASI που δεν υποστηρίζεται από αυτή την έκδοση του Scryer.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "Οι ανακατευθύνσεις δεν επιτρέπονται για αυτό το πακέτο πρόσθετου.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":
