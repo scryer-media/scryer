@@ -18599,9 +18599,6 @@ const el: LocaleDictionary = {
     "Ολόκληρος ο δίσκος στέλνεται στο Scryer, επειδή ο εργάτης δεν μπορεί να αντιγράψει τους τίτλους του.",
   "optical.place.alreadyStarted":
     "Ολόκληρος ο δίσκος στέλνεται στο Scryer, επειδή μια προηγούμενη ανάγνωση έστειλε ήδη ένα μέρος του.",
-  "optical.withheld.title": "Τίτλοι που το Scryer δεν μπορεί να εισαγάγει",
-  "optical.withheld.help":
-    "Αυτοί οι τίτλοι έχουν αρκετή διάρκεια για επεισόδιο, οπότε ένα επεισόδιο αυτού του δίσκου μπορεί να είναι ανάμεσά τους.",
   "optical.reader.ready": "{{reader}} έτοιμο",
   "optical.reader.missingExecutable": "{{reader}}: δεν είναι εγκατεστημένο",
   "optical.reader.missingKeys": "{{reader}}: λείπει το αρχείο κλειδιών",

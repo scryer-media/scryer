@@ -18221,9 +18221,6 @@ const hu: LocaleDictionary = {
     "A teljes lemez a Scryerhez kerül, mert a feldolgozó nem tudja kimásolni a címeit.",
   "optical.place.alreadyStarted":
     "A teljes lemez a Scryerhez kerül, mert egy korábbi beolvasás már elküldte egy részét.",
-  "optical.withheld.title": "Címek, amelyeket a Scryer nem tud importálni",
-  "optical.withheld.help":
-    "Ezek a címek elég hosszúak ahhoz, hogy epizódok legyenek, ezért a lemez valamelyik epizódja köztük lehet.",
   "optical.reader.ready": "{{reader}} kész",
   "optical.reader.missingExecutable": "{{reader}}: nincs telepítve",
   "optical.reader.missingKeys": "{{reader}}: hiányzik a kulcsfájl",

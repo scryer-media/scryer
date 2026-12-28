@@ -40,7 +40,6 @@ import {
   OpticalStartAnswers,
   type OpticalProfileOption,
 } from "@/components/views/optical/optical-start-answers";
-import { OpticalTitlesWithheld } from "@/components/views/optical/optical-titles-withheld";
 import {
   OpticalEarlyStills,
   OpticalPreviewsUnavailable,
@@ -2153,10 +2152,6 @@ function OpticalImportDialogContent({
                 />
               </section>
             ) : null}
-            <OpticalTitlesWithheld
-              id="optical-import-withheld"
-              titles={withheld}
-            />
             {suggestionAnswer?.status === "OTHER_TITLE" &&
             suggestionAnswer.importId === suggestionsFor ? (
               <p
@@ -2181,6 +2176,8 @@ function OpticalImportDialogContent({
                 previewAvailability={previewAvailability}
                 earlyPreviews={earlyPreviews}
                 titles={mappingTitles}
+                // A read of chosen titles lists those alone.
+                withheld={titlesMode ? undefined : withheld}
                 removed={titlesMode ? [] : removedTitles}
                 episodes={episodes}
                 assignments={mapped}
@@ -2249,6 +2246,7 @@ function OpticalImportDialogContent({
                   <OpticalFilmTitleList
                     id="optical-import-titles"
                     folder={shown}
+                    withheld={titlesMode ? undefined : withheld}
                     value={selection}
                     onChange={(value) => pickFilm(value?.titleId ?? null)}
                   />

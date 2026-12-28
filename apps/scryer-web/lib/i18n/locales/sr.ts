@@ -18166,9 +18166,6 @@ const sr: LocaleDictionary = {
     "Цео диск се шаље у Scryer јер радник не може да копира његове наслове.",
   "optical.place.alreadyStarted":
     "Цео диск се шаље у Scryer јер је раније читање већ послало његов део.",
-  "optical.withheld.title": "Наслови које Scryer не може да увезе",
-  "optical.withheld.help":
-    "Ови наслови су довољно дуги да буду епизода, па међу њима може бити епизода са овог диска.",
   "optical.reader.ready": "{{reader}} спреман",
   "optical.reader.missingExecutable": "{{reader}}: није инсталиран",
   "optical.reader.missingKeys": "{{reader}}: недостаје датотека кључева",

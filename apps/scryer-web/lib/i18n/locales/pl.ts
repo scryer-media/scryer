@@ -18312,9 +18312,6 @@ const pl: LocaleDictionary = {
     "Cała płyta jest wysyłana do Scryera, ponieważ węzeł roboczy nie może skopiować jej tytułów.",
   "optical.place.alreadyStarted":
     "Cała płyta jest wysyłana do Scryera, ponieważ wcześniejszy odczyt wysłał już jej część.",
-  "optical.withheld.title": "Tytuły, których Scryer nie może zaimportować",
-  "optical.withheld.help":
-    "Te tytuły są wystarczająco długie, by być odcinkiem, więc może być wśród nich odcinek z tej płyty.",
   "optical.reader.ready": "{{reader}} gotowy",
   "optical.reader.missingExecutable": "{{reader}}: nie zainstalowano",
   "optical.reader.missingKeys": "{{reader}}: brak pliku kluczy",

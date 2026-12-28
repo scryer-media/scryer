@@ -16332,9 +16332,6 @@ const zh_CN: LocaleDictionary = {
     "由于该工作节点无法复制标题，整张光盘将发送到 Scryer。",
   "optical.place.alreadyStarted":
     "由于先前的读取已发送部分内容，整张光盘将发送到 Scryer。",
-  "optical.withheld.title": "Scryer 无法导入的标题",
-  "optical.withheld.help":
-    "这些标题的长度足以是一集，因此此光盘的某一集可能就在其中。",
   "optical.reader.ready": "{{reader}} 就绪",
   "optical.reader.missingExecutable": "{{reader}}：未安装",
   "optical.reader.missingKeys": "{{reader}}：缺少密钥文件",

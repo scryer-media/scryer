@@ -16354,9 +16354,6 @@ const zh_HK: LocaleDictionary = {
     "由於該工作節點無法複製標題，整張光碟會傳送到 Scryer。",
   "optical.place.alreadyStarted":
     "由於先前的讀取已傳送部分內容，整張光碟會傳送到 Scryer。",
-  "optical.withheld.title": "Scryer 無法匯入的標題",
-  "optical.withheld.help":
-    "這些標題的長度足以是一集，因此此光碟的某一集可能就在其中。",
   "optical.reader.ready": "{{reader}} 就緒",
   "optical.reader.missingExecutable": "{{reader}}：未安裝",
   "optical.reader.missingKeys": "{{reader}}：缺少密鑰檔案",

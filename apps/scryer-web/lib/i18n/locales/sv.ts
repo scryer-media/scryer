@@ -18213,9 +18213,6 @@ const sv: LocaleDictionary = {
     "Hela skivan skickas till Scryer eftersom arbetaren inte kan kopiera titlarna.",
   "optical.place.alreadyStarted":
     "Hela skivan skickas till Scryer eftersom en tidigare läsning redan har skickat en del av den.",
-  "optical.withheld.title": "Titlar som Scryer inte kan importera",
-  "optical.withheld.help":
-    "De här titlarna är långa nog för att vara ett avsnitt, så ett av skivans avsnitt kan finnas bland dem.",
   "optical.reader.ready": "{{reader}} redo",
   "optical.reader.missingExecutable": "{{reader}}: inte installerad",
   "optical.reader.missingKeys": "{{reader}}: nyckelfil saknas",

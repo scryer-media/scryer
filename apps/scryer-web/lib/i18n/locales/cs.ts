@@ -17956,9 +17956,6 @@ const cs: LocaleDictionary = {
     "Celý disk se posílá do Scryeru, protože worker neumí jeho tituly zkopírovat.",
   "optical.place.alreadyStarted":
     "Celý disk se posílá do Scryeru, protože jeho část už poslalo dřívější čtení.",
-  "optical.withheld.title": "Tituly, které Scryer nemůže importovat",
-  "optical.withheld.help":
-    "Tyto tituly jsou dost dlouhé na to, aby byly epizodou, takže mezi nimi může být některá epizoda z tohoto disku.",
   "optical.reader.ready": "{{reader}} připraven",
   "optical.reader.missingExecutable": "{{reader}}: není nainstalován",
   "optical.reader.missingKeys": "{{reader}}: chybí soubor s klíči",

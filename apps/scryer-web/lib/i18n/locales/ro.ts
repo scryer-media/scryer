@@ -18519,9 +18519,6 @@ const ro: LocaleDictionary = {
     "Întregul disc este trimis către Scryer, deoarece lucrătorul nu îi poate copia titlurile.",
   "optical.place.alreadyStarted":
     "Întregul disc este trimis către Scryer, deoarece o citire anterioară a trimis deja o parte din el.",
-  "optical.withheld.title": "Titluri pe care Scryer nu le poate importa",
-  "optical.withheld.help":
-    "Aceste titluri sunt destul de lungi pentru a fi un episod, așa că printre ele se poate afla un episod de pe acest disc.",
   "optical.reader.ready": "{{reader}} pregătit",
   "optical.reader.missingExecutable": "{{reader}}: nu este instalat",
   "optical.reader.missingKeys": "{{reader}}: lipsește fișierul de chei",

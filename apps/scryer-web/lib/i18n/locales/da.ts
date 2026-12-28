@@ -18155,9 +18155,6 @@ const da: LocaleDictionary = {
     "Hele disken sendes til Scryer, fordi arbejderen ikke kan kopiere dens titler.",
   "optical.place.alreadyStarted":
     "Hele disken sendes til Scryer, fordi en tidligere læsning allerede har sendt en del af den.",
-  "optical.withheld.title": "Titler, som Scryer ikke kan importere",
-  "optical.withheld.help":
-    "Disse titler er lange nok til at være et afsnit, så et af diskens afsnit kan være blandt dem.",
   "optical.reader.ready": "{{reader}} klar",
   "optical.reader.missingExecutable": "{{reader}}: ikke installeret",
   "optical.reader.missingKeys": "{{reader}}: nøglefil mangler",

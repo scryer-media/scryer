@@ -18570,9 +18570,6 @@ const fr: LocaleDictionary = {
     "Le disque entier est envoyé à Scryer, car le worker ne peut pas copier ses titres.",
   "optical.place.alreadyStarted":
     "Le disque entier est envoyé à Scryer, car une lecture précédente en a déjà envoyé une partie.",
-  "optical.withheld.title": "Titres que Scryer ne peut pas importer",
-  "optical.withheld.help":
-    "Ces titres sont assez longs pour être un épisode ; un épisode de ce disque peut donc se trouver parmi eux.",
   "optical.reader.ready": "{{reader}} prêt",
   "optical.reader.missingExecutable": "{{reader}} : non installé",
   "optical.reader.missingKeys": "{{reader}} : fichier de clés manquant",

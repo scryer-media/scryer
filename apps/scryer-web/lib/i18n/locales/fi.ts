@@ -18137,9 +18137,6 @@ const fi: LocaleDictionary = {
     "Koko levy lähetetään Scryeriin, koska työntekijä ei voi kopioida sen nimikkeitä.",
   "optical.place.alreadyStarted":
     "Koko levy lähetetään Scryeriin, koska aiempi luku lähetti jo osan siitä.",
-  "optical.withheld.title": "Nimikkeet, joita Scryer ei voi tuoda",
-  "optical.withheld.help":
-    "Nämä nimikkeet ovat riittävän pitkiä jaksoiksi, joten niiden joukossa voi olla tämän levyn jakso.",
   "optical.reader.ready": "{{reader}} valmis",
   "optical.reader.missingExecutable": "{{reader}}: ei asennettu",
   "optical.reader.missingKeys": "{{reader}}: avaintiedosto puuttuu",
