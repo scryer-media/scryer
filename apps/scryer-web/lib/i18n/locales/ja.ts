@@ -18185,18 +18185,22 @@ const ja: LocaleDictionary = {
   "optical.reader.makemkvNetwork":
     "MakeMKV は実行時にネットワーク経由で提供元に接続します。Scryer はこれを無効にできません。",
   "optical.place.worker":
-    "ディスクは読み取ったワーカーに残ります。そのワーカーがタイトルを作成し、タイトルだけを Scryer に送ります。",
+    "ディスクから読み取った内容は、読み取ったワーカーに残ります。そのワーカーがタイトルを作成し、タイトルだけを Scryer に送ります。",
   "optical.place.profileEncodes":
-    "ディスクを読み取るワーカーが品質プロファイルでタイトルをエンコードできないため、ディスク全体を Scryer に送ります。",
+    "ディスクを読み取るワーカーが品質プロファイルでタイトルをエンコードできないため、ディスクから読み取った内容を Scryer に送ります。",
   "optical.place.discFormat": "DVD のため、ディスク全体を Scryer に送ります。",
   "optical.place.titlesNotChosen":
     "読み取り前にタイトルが選択されていないため、ディスク全体を Scryer に送ります。",
   "optical.place.workerTooOld":
-    "このワーカーのバージョンでは自身のコピーからタイトルを作成できないため、ディスク全体を Scryer に送ります。",
+    "このワーカーのバージョンでは自身のコピーからタイトルを作成できないため、ディスクから読み取った内容を Scryer に送ります。",
   "optical.place.workerCannotCopy":
-    "ワーカーがタイトルをコピーできないため、ディスク全体を Scryer に送ります。",
+    "ワーカーがタイトルをコピーできないため、ディスクから読み取った内容を Scryer に送ります。",
+  "optical.place.workerGetsNoJobs":
+    "ディスクを読み取るワーカーに現在トランスコードジョブが割り当てられないため、ディスクから読み取った内容を Scryer に送ります。",
+  "optical.place.workerLacksRoom":
+    "ワーカーにタイトルを作成するための空き容量が足りないため、ディスクから読み取った内容を Scryer に送ります。",
   "optical.place.alreadyStarted":
-    "以前の読み取りですでに一部が送られているため、ディスク全体を Scryer に送ります。",
+    "以前の読み取りですでに一部が送られているため、ディスクから読み取った内容を Scryer に送ります。",
   "optical.reader.ready": "{{reader}} 準備完了",
   "optical.reader.missingExecutable": "{{reader}}: 未インストール",
   "optical.reader.missingKeys": "{{reader}}: キーファイルがありません",

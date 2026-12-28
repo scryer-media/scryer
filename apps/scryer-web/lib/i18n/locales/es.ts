@@ -18480,19 +18480,23 @@ const es: LocaleDictionary = {
   "optical.reader.makemkvNetwork":
     "MakeMKV se comunica con su fabricante por la red cuando se ejecuta, y Scryer no puede desactivarlo.",
   "optical.place.worker":
-    "El disco se queda en el worker que lo lee. Este crea los títulos y envía solo esos a Scryer.",
+    "Lo que se lee del disco se queda en el worker que lo lee. Este crea los títulos y envía solo esos a Scryer.",
   "optical.place.profileEncodes":
-    "Se envía el disco completo a Scryer porque el worker que lo lee no puede codificar sus títulos con el perfil de calidad.",
+    "Lo que se lee del disco se envía a Scryer porque el worker que lo lee no puede codificar los títulos con el perfil de calidad.",
   "optical.place.discFormat":
     "Se envía el disco completo a Scryer porque es un DVD.",
   "optical.place.titlesNotChosen":
     "Se envía el disco completo a Scryer porque no se eligió ningún título antes de la lectura.",
   "optical.place.workerTooOld":
-    "Se envía el disco completo a Scryer porque la versión del worker no puede crear títulos desde su propia copia.",
+    "Lo que se lee del disco se envía a Scryer porque la versión del worker no puede crear títulos desde su propia copia.",
   "optical.place.workerCannotCopy":
-    "Se envía el disco completo a Scryer porque el worker no puede copiar sus títulos.",
+    "Lo que se lee del disco se envía a Scryer porque el worker no puede copiar los títulos.",
+  "optical.place.workerGetsNoJobs":
+    "Lo que se lee del disco se envía a Scryer porque el worker que lo lee no recibe tareas de transcodificación en este momento.",
+  "optical.place.workerLacksRoom":
+    "Lo que se lee del disco se envía a Scryer porque el worker no tiene suficiente espacio libre para crear los títulos.",
   "optical.place.alreadyStarted":
-    "Se envía el disco completo a Scryer porque una lectura anterior ya envió una parte.",
+    "Lo que se lee del disco se envía a Scryer porque una lectura anterior ya envió una parte.",
   "optical.reader.ready": "{{reader}} listo",
   "optical.reader.missingExecutable": "{{reader}}: no instalado",
   "optical.reader.missingKeys": "{{reader}}: falta el archivo de claves",

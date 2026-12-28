@@ -1301,6 +1301,7 @@ impl crate::transcoding::jobs::TranscodeAssembler for JoinedOnlyAssembler {
     async fn assemble(
         &self,
         _request: crate::transcoding::jobs::AssemblyRequest,
+        _progress: crate::transcoding::jobs::JoinProgress,
     ) -> Result<crate::transcoding::jobs::AssembledFile, crate::transcoding::jobs::AssemblyFailure>
     {
         unreachable!("the job is joined already")

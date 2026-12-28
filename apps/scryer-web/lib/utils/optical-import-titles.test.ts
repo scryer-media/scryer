@@ -52,6 +52,7 @@ test("a title's bar shows only while something is done with it", () => {
   assert.deepEqual(bar("COPYING", 9000, 3600), { percent: 100 });
   assert.deepEqual(bar("ENCODING", 10, null), { percent: null });
   assert.deepEqual(bar("JOINING", 5, 0), { percent: null });
+  assert.deepEqual(bar("JOINING", "3", "4"), { percent: 75 });
   assert.deepEqual(opticalTitleBar({ stage: "PLACING", copy: null }), {
     percent: null,
   });

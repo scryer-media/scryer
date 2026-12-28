@@ -18305,19 +18305,23 @@ const pl: LocaleDictionary = {
   "optical.reader.makemkvNetwork":
     "MakeMKV podczas działania łączy się przez sieć ze swoim producentem i Scryer nie może tego wyłączyć.",
   "optical.place.worker":
-    "Płyta zostaje na węźle roboczym, który ją odczytuje. Ten węzeł tworzy tytuły i wysyła do Scryera tylko je.",
+    "To, co jest odczytywane z płyty, zostaje na węźle roboczym, który ją odczytuje. Ten węzeł tworzy tytuły i wysyła do Scryera tylko je.",
   "optical.place.profileEncodes":
-    "Cała płyta jest wysyłana do Scryera, ponieważ węzeł roboczy, który ją odczytuje, nie może zakodować jej tytułów z profilem jakości.",
+    "To, co jest odczytywane z płyty, jest wysyłane do Scryera, ponieważ węzeł roboczy, który ją odczytuje, nie może zakodować tytułów z profilem jakości.",
   "optical.place.discFormat":
     "Cała płyta jest wysyłana do Scryera, ponieważ to DVD.",
   "optical.place.titlesNotChosen":
     "Cała płyta jest wysyłana do Scryera, ponieważ przed odczytem nie wybrano żadnego tytułu.",
   "optical.place.workerTooOld":
-    "Cała płyta jest wysyłana do Scryera, ponieważ wersja węzła roboczego nie potrafi tworzyć tytułów z własnej kopii.",
+    "To, co jest odczytywane z płyty, jest wysyłane do Scryera, ponieważ wersja węzła roboczego nie potrafi tworzyć tytułów z własnej kopii.",
   "optical.place.workerCannotCopy":
-    "Cała płyta jest wysyłana do Scryera, ponieważ węzeł roboczy nie może skopiować jej tytułów.",
+    "To, co jest odczytywane z płyty, jest wysyłane do Scryera, ponieważ węzeł roboczy nie może skopiować tytułów.",
+  "optical.place.workerGetsNoJobs":
+    "To, co jest odczytywane z płyty, jest wysyłane do Scryera, ponieważ węzeł roboczy, który ją odczytuje, nie dostaje teraz zadań transkodowania.",
+  "optical.place.workerLacksRoom":
+    "To, co jest odczytywane z płyty, jest wysyłane do Scryera, ponieważ węzeł roboczy ma za mało wolnego miejsca, aby utworzyć tytuły.",
   "optical.place.alreadyStarted":
-    "Cała płyta jest wysyłana do Scryera, ponieważ wcześniejszy odczyt wysłał już jej część.",
+    "To, co jest odczytywane z płyty, jest wysyłane do Scryera, ponieważ wcześniejszy odczyt wysłał już część.",
   "optical.reader.ready": "{{reader}} gotowy",
   "optical.reader.missingExecutable": "{{reader}}: nie zainstalowano",
   "optical.reader.missingKeys": "{{reader}}: brak pliku kluczy",

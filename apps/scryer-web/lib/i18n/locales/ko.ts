@@ -17740,18 +17740,22 @@ const ko: LocaleDictionary = {
   "optical.reader.makemkvNetwork":
     "MakeMKV는 실행될 때 네트워크를 통해 제작사에 연결하며, Scryer는 이를 끌 수 없습니다.",
   "optical.place.worker":
-    "디스크는 읽은 워커에 남습니다. 그 워커가 타이틀을 만들어 타이틀만 Scryer로 보냅니다.",
+    "디스크에서 읽은 내용은 읽은 워커에 남습니다. 그 워커가 타이틀을 만들어 타이틀만 Scryer로 보냅니다.",
   "optical.place.profileEncodes":
-    "디스크를 읽는 워커가 품질 프로필로 타이틀을 인코딩할 수 없어 디스크 전체를 Scryer로 보냅니다.",
+    "디스크를 읽는 워커가 품질 프로필로 타이틀을 인코딩할 수 없어 디스크에서 읽은 내용을 Scryer로 보냅니다.",
   "optical.place.discFormat": "DVD이므로 디스크 전체를 Scryer로 보냅니다.",
   "optical.place.titlesNotChosen":
     "읽기 전에 선택한 타이틀이 없으므로 디스크 전체를 Scryer로 보냅니다.",
   "optical.place.workerTooOld":
-    "이 워커 버전은 자체 사본에서 타이틀을 만들 수 없으므로 디스크 전체를 Scryer로 보냅니다.",
+    "이 워커 버전은 자체 사본에서 타이틀을 만들 수 없으므로 디스크에서 읽은 내용을 Scryer로 보냅니다.",
   "optical.place.workerCannotCopy":
-    "워커가 타이틀을 복사할 수 없으므로 디스크 전체를 Scryer로 보냅니다.",
+    "워커가 타이틀을 복사할 수 없으므로 디스크에서 읽은 내용을 Scryer로 보냅니다.",
+  "optical.place.workerGetsNoJobs":
+    "디스크를 읽는 워커에 지금은 트랜스코딩 작업이 배정되지 않으므로 디스크에서 읽은 내용을 Scryer로 보냅니다.",
+  "optical.place.workerLacksRoom":
+    "워커에 타이틀을 만들 여유 공간이 부족하므로 디스크에서 읽은 내용을 Scryer로 보냅니다.",
   "optical.place.alreadyStarted":
-    "이전 읽기에서 이미 일부를 보냈으므로 디스크 전체를 Scryer로 보냅니다.",
+    "이전 읽기에서 이미 일부를 보냈으므로 디스크에서 읽은 내용을 Scryer로 보냅니다.",
   "optical.reader.ready": "{{reader}} 준비됨",
   "optical.reader.missingExecutable": "{{reader}}: 설치되지 않음",
   "optical.reader.missingKeys": "{{reader}}: 키 파일 없음",

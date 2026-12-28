@@ -17887,19 +17887,23 @@ const tr: LocaleDictionary = {
   "optical.reader.makemkvNetwork":
     "MakeMKV çalışırken ağ üzerinden üreticisiyle iletişim kurar ve Scryer bunu kapatamaz.",
   "optical.place.worker":
-    "Disk, onu okuyan çalışanda kalır. Çalışan başlıkları oluşturur ve Scryer'a yalnızca onları gönderir.",
+    "Diskten okunanlar, diski okuyan çalışanda kalır. Çalışan başlıkları oluşturur ve Scryer'a yalnızca onları gönderir.",
   "optical.place.profileEncodes":
-    "Diski okuyan çalışan başlıklarını kalite profiliyle kodlayamadığı için diskin tamamı Scryer'a gönderilir.",
+    "Diski okuyan çalışan başlıkları kalite profiliyle kodlayamadığı için diskten okunanlar Scryer'a gönderilir.",
   "optical.place.discFormat":
     "DVD olduğu için diskin tamamı Scryer'a gönderilir.",
   "optical.place.titlesNotChosen":
     "Okumadan önce başlık seçilmediği için diskin tamamı Scryer'a gönderilir.",
   "optical.place.workerTooOld":
-    "Çalışanın sürümü kendi kopyasından başlık oluşturamadığı için diskin tamamı Scryer'a gönderilir.",
+    "Çalışanın sürümü kendi kopyasından başlık oluşturamadığı için diskten okunanlar Scryer'a gönderilir.",
   "optical.place.workerCannotCopy":
-    "Çalışan başlıklarını kopyalayamadığı için diskin tamamı Scryer'a gönderilir.",
+    "Çalışan başlıkları kopyalayamadığı için diskten okunanlar Scryer'a gönderilir.",
+  "optical.place.workerGetsNoJobs":
+    "Diski okuyan çalışana şu anda dönüştürme işi verilmediği için diskten okunanlar Scryer'a gönderilir.",
+  "optical.place.workerLacksRoom":
+    "Çalışanda başlıkları oluşturmaya yetecek boş alan olmadığı için diskten okunanlar Scryer'a gönderilir.",
   "optical.place.alreadyStarted":
-    "Önceki bir okuma bir kısmını zaten gönderdiği için diskin tamamı Scryer'a gönderilir.",
+    "Önceki bir okuma bir kısmını zaten gönderdiği için diskten okunanlar Scryer'a gönderilir.",
   "optical.reader.ready": "{{reader}} hazır",
   "optical.reader.missingExecutable": "{{reader}}: yüklü değil",
   "optical.reader.missingKeys": "{{reader}}: anahtar dosyası eksik",

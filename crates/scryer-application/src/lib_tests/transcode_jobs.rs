@@ -3579,6 +3579,7 @@ impl crate::transcoding::jobs::TranscodeAssembler for CountingAssembler {
     async fn assemble(
         &self,
         _request: crate::transcoding::jobs::AssemblyRequest,
+        _progress: crate::transcoding::jobs::JoinProgress,
     ) -> Result<crate::transcoding::jobs::AssembledFile, crate::transcoding::jobs::AssemblyFailure>
     {
         self.calls.fetch_add(1, AtomicOrdering::SeqCst);
@@ -3825,6 +3826,7 @@ impl crate::transcoding::jobs::TranscodeAssembler for GatedAssembler {
     async fn assemble(
         &self,
         _request: crate::transcoding::jobs::AssemblyRequest,
+        _progress: crate::transcoding::jobs::JoinProgress,
     ) -> Result<crate::transcoding::jobs::AssembledFile, crate::transcoding::jobs::AssemblyFailure>
     {
         self.calls.fetch_add(1, AtomicOrdering::SeqCst);
@@ -3837,6 +3839,134 @@ impl crate::transcoding::jobs::TranscodeAssembler for GatedAssembler {
             detail: "synthetic".to_string(),
         })
     }
+}
+
+/// Stands in for the join: hands its progress to the test, then joins once
+/// the gate is released.
+#[derive(Default)]
+struct ProgressAssembler {
+    progress: StdMutex<Option<crate::transcoding::jobs::JoinProgress>>,
+    gate: crate::transcoding::jobs::ProofGate,
+}
+
+#[async_trait::async_trait]
+impl crate::transcoding::jobs::TranscodeAssembler for ProgressAssembler {
+    fn available(&self) -> bool {
+        true
+    }
+
+    async fn assemble(
+        &self,
+        _request: crate::transcoding::jobs::AssemblyRequest,
+        progress: crate::transcoding::jobs::JoinProgress,
+    ) -> Result<crate::transcoding::jobs::AssembledFile, crate::transcoding::jobs::AssemblyFailure>
+    {
+        *self.progress.lock().unwrap() = Some(progress);
+        self.gate.entered.add_permits(1);
+        if let Ok(permit) = self.gate.release.acquire().await {
+            permit.forget();
+        }
+        Err(crate::transcoding::jobs::AssemblyFailure {
+            code: None,
+            detail: "synthetic".to_string(),
+        })
+    }
+}
+
+#[tokio::test]
+async fn a_join_shows_on_its_run_how_far_it_is() {
+    let mut f = fixture();
+    let scratch = tempfile::tempdir().expect("scratch");
+    let assembler = Arc::new(ProgressAssembler::default());
+    f.app.services.config.transcode_assembler = assembler.clone();
+    f.app.services.config.transcode_scratch = Some(scratch.path().to_path_buf());
+    f.app.services.config.transcode_scratch_floor = 0;
+    f.app
+        .transcode_queue()
+        .set_join_progress_every(std::time::Duration::from_millis(1));
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Only", software_worker()).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    f.pass().await;
+    for (segment, name) in [(Some(0), "r1-v0.mkv"), (None, "r1-side.mkv")] {
+        let path = scratch.path().join(name);
+        std::fs::write(&path, b"synthetic piece").expect("written");
+        f.app
+            .record_transcode_piece(
+                &worker,
+                &job.id,
+                TranscodePiece {
+                    run: 1,
+                    segment,
+                    path: path.to_string_lossy().into_owned(),
+                    size: 15,
+                    crc: None,
+                    item: None,
+                    blake3: None,
+                },
+            )
+            .await
+            .expect("recorded");
+    }
+    f.app
+        .transcode_pass_ended(
+            &worker,
+            &job.id,
+            1,
+            pass_end(TranscodePassOutcome::Done, "PASS_DONE"),
+        )
+        .await
+        .expect("answered");
+    tokio::time::timeout(
+        std::time::Duration::from_secs(60),
+        assembler.gate.entered.acquire(),
+    )
+    .await
+    .expect("the join began")
+    .expect("gate open")
+    .forget();
+    let join = assembler
+        .progress
+        .lock()
+        .unwrap()
+        .clone()
+        .expect("the join's progress");
+    let shows = async |done: i64| {
+        let shown = wait_for("the run to show the join's progress", || async {
+            f.app
+                .running_transcode_jobs(&f.admin, None)
+                .await
+                .expect("running")
+                .into_iter()
+                .find(|running| running.id == job.id)
+                .and_then(|running| running.progress)
+                .filter(|progress| progress.done == Some(done))
+        })
+        .await;
+        assert_eq!(shown.total, Some(30), "both pieces' bytes");
+        assert_eq!(shown.unit, Some(crate::JobProgressUnit::Bytes));
+        assert_eq!(
+            shown.phase.as_deref(),
+            Some(crate::transcoding::jobs::TranscodePhase::Assembling.code())
+        );
+    };
+    // The pieces and the read back of the joined file are half each.
+    shows(0).await;
+    join.joined(15);
+    shows(7).await;
+    join.joined(15);
+    shows(15).await;
+    join.checked(15);
+    shows(22).await;
+    join.checked(15);
+    shows(29).await;
+    join.finish();
+    shows(30).await;
+    assembler.gate.release.add_permits(1);
+    wait_for("the join to end", || async {
+        (f.job(&job.id).await.state != TranscodeJobState::Assembling).then_some(())
+    })
+    .await;
 }
 
 #[tokio::test]
@@ -3965,6 +4095,7 @@ impl crate::transcoding::jobs::TranscodeAssembler for JoiningAssembler {
     async fn assemble(
         &self,
         request: crate::transcoding::jobs::AssemblyRequest,
+        _progress: crate::transcoding::jobs::JoinProgress,
     ) -> Result<crate::transcoding::jobs::AssembledFile, crate::transcoding::jobs::AssemblyFailure>
     {
         std::fs::write(&request.output, b"synthetic joined").expect("joined");
@@ -5057,6 +5188,7 @@ impl crate::transcoding::jobs::TranscodeAssembler for CreateNewAssembler {
     async fn assemble(
         &self,
         request: crate::transcoding::jobs::AssemblyRequest,
+        _progress: crate::transcoding::jobs::JoinProgress,
     ) -> Result<crate::transcoding::jobs::AssembledFile, crate::transcoding::jobs::AssemblyFailure>
     {
         use std::io::Write;
@@ -5095,6 +5227,7 @@ impl crate::transcoding::jobs::TranscodeAssembler for ShortVideoAssembler {
     async fn assemble(
         &self,
         request: crate::transcoding::jobs::AssemblyRequest,
+        _progress: crate::transcoding::jobs::JoinProgress,
     ) -> Result<crate::transcoding::jobs::AssembledFile, crate::transcoding::jobs::AssemblyFailure>
     {
         use crate::transcoding::jobs::output_check::OutputTrackTiming;
@@ -5689,6 +5822,8 @@ async fn a_pass_with_nothing_queued_reads_no_facet_setting_and_writes_nothing() 
 #[derive(Default)]
 struct DiscAssembler {
     requests: StdMutex<Vec<crate::transcoding::jobs::DiscAppendRequest>>,
+    /// The bytes each append is measured against.
+    totals: StdMutex<Vec<u64>>,
     fail: StdMutex<Option<(crate::transcoding::jobs::DiscAppendFault, Option<u32>)>>,
 }
 
@@ -5701,6 +5836,7 @@ impl crate::transcoding::jobs::TranscodeAssembler for DiscAssembler {
     async fn assemble(
         &self,
         _request: crate::transcoding::jobs::AssemblyRequest,
+        _progress: crate::transcoding::jobs::JoinProgress,
     ) -> Result<crate::transcoding::jobs::AssembledFile, crate::transcoding::jobs::AssemblyFailure>
     {
         panic!("a disc's copy never joins segments");
@@ -5709,9 +5845,11 @@ impl crate::transcoding::jobs::TranscodeAssembler for DiscAssembler {
     async fn append_disc(
         &self,
         request: crate::transcoding::jobs::DiscAppendRequest,
+        progress: crate::transcoding::jobs::JoinProgress,
     ) -> Result<crate::transcoding::jobs::DiscAppended, crate::transcoding::jobs::DiscAppendFailure>
     {
         use crate::transcoding::jobs::{AssembledFile, DiscAppendFailure, DiscAppended};
+        self.totals.lock().unwrap().push(progress.total());
         self.requests.lock().unwrap().push(request.clone());
         let mut title = std::fs::read(&request.output).unwrap_or_default();
         if request.title_pieces.is_empty() {
@@ -6173,6 +6311,11 @@ async fn a_disc_title_is_copied_item_by_item_into_one_file() {
         vec![0, 1, 2]
     );
     assert!(requests.iter().all(|request| request.piece.is_some()));
+    assert_eq!(
+        *d.assembler.totals.lock().unwrap(),
+        [15, 15, 15],
+        "each append is measured against its piece"
+    );
     assert_eq!(
         requests[0].record,
         d.scratch.path().join(&d.job.id).join("title.mkv.append")
@@ -10030,6 +10173,7 @@ impl crate::transcoding::jobs::TranscodeAssembler for ResumingAssembler {
     async fn assemble(
         &self,
         _request: crate::transcoding::jobs::AssemblyRequest,
+        _progress: crate::transcoding::jobs::JoinProgress,
     ) -> Result<crate::transcoding::jobs::AssembledFile, crate::transcoding::jobs::AssemblyFailure>
     {
         Err(crate::transcoding::jobs::AssemblyFailure {

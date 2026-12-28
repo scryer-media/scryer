@@ -18214,19 +18214,23 @@ const hu: LocaleDictionary = {
   "optical.reader.makemkvNetwork":
     "A MakeMKV futás közben a hálózaton keresztül kapcsolatba lép a gyártójával, és ezt a Scryer nem tudja kikapcsolni.",
   "optical.place.worker":
-    "A lemez azon a feldolgozón marad, amelyik beolvassa. Az elkészíti a címeket, és csak azokat küldi el a Scryernek.",
+    "A lemezről beolvasott tartalom azon a feldolgozón marad, amelyik beolvassa. Az elkészíti a címeket, és csak azokat küldi el a Scryernek.",
   "optical.place.profileEncodes":
-    "A teljes lemez a Scryerhez kerül, mert az azt beolvasó feldolgozó nem tudja a címeit a minőségi profillal kódolni.",
+    "A lemezről beolvasott tartalom a Scryerhez kerül, mert az azt beolvasó feldolgozó nem tudja a címeket a minőségi profillal kódolni.",
   "optical.place.discFormat":
     "A teljes lemez a Scryerhez kerül, mert ez egy DVD.",
   "optical.place.titlesNotChosen":
     "A teljes lemez a Scryerhez kerül, mert a beolvasás előtt nem választottak ki címet.",
   "optical.place.workerTooOld":
-    "A teljes lemez a Scryerhez kerül, mert a feldolgozó verziója nem tud a saját másolatából címeket készíteni.",
+    "A lemezről beolvasott tartalom a Scryerhez kerül, mert a feldolgozó verziója nem tud a saját másolatából címeket készíteni.",
   "optical.place.workerCannotCopy":
-    "A teljes lemez a Scryerhez kerül, mert a feldolgozó nem tudja kimásolni a címeit.",
+    "A lemezről beolvasott tartalom a Scryerhez kerül, mert a feldolgozó nem tudja kimásolni a címeket.",
+  "optical.place.workerGetsNoJobs":
+    "A lemezről beolvasott tartalom a Scryerhez kerül, mert az azt beolvasó feldolgozó jelenleg nem kap átkódolási feladatot.",
+  "optical.place.workerLacksRoom":
+    "A lemezről beolvasott tartalom a Scryerhez kerül, mert a feldolgozón nincs elég szabad hely a címek elkészítéséhez.",
   "optical.place.alreadyStarted":
-    "A teljes lemez a Scryerhez kerül, mert egy korábbi beolvasás már elküldte egy részét.",
+    "A lemezről beolvasott tartalom a Scryerhez kerül, mert egy korábbi beolvasás már elküldte egy részét.",
   "optical.reader.ready": "{{reader}} kész",
   "optical.reader.missingExecutable": "{{reader}}: nincs telepítve",
   "optical.reader.missingKeys": "{{reader}}: hiányzik a kulcsfájl",

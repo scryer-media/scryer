@@ -46,7 +46,8 @@ use scryer_application::transcoding::jobs::resume::{
 };
 use scryer_application::transcoding::jobs::{
     AssembledFile, AssemblyFailure, AssemblyRequest, DiscAppendFailure, DiscAppendRequest,
-    DiscAppended, TranscodeAssembler, TranscodeJob, TranscodeJobQuery, TranscodeJobState,
+    DiscAppended, JoinProgress, TranscodeAssembler, TranscodeJob, TranscodeJobQuery,
+    TranscodeJobState,
 };
 use scryer_application::transcoding::local_ffmpeg::{LOCAL_FFMPEG_ENABLED_KEY, ManagedBinary};
 use scryer_application::{
@@ -330,10 +331,14 @@ impl TranscodeAssembler for TimedJoin {
         MatroskaJoinAssembler.available()
     }
 
-    async fn assemble(&self, request: AssemblyRequest) -> Result<AssembledFile, AssemblyFailure> {
+    async fn assemble(
+        &self,
+        request: AssemblyRequest,
+        progress: JoinProgress,
+    ) -> Result<AssembledFile, AssemblyFailure> {
         let what = format!("assemble {}", request.job_id);
         let started = Instant::now();
-        let result = MatroskaJoinAssembler.assemble(request).await;
+        let result = MatroskaJoinAssembler.assemble(request, progress).await;
         self.record(what, started, &result);
         result
     }
@@ -366,10 +371,11 @@ impl TranscodeAssembler for TimedJoin {
     async fn append_disc(
         &self,
         request: DiscAppendRequest,
+        progress: JoinProgress,
     ) -> Result<DiscAppended, DiscAppendFailure> {
         let what = format!("append item {}", request.item);
         let started = Instant::now();
-        let result = MatroskaJoinAssembler.append_disc(request).await;
+        let result = MatroskaJoinAssembler.append_disc(request, progress).await;
         self.record(what, started, &result);
         result
     }

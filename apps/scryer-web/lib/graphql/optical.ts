@@ -4,13 +4,15 @@ import { OPTICAL_TITLE_PIECE_FIELDS } from "../utils/optical-piece-types.ts";
 /** Where the files a disc's read copied are kept for its titles. */
 export type OpticalDiscPlace = "SCRYER" | "WORKER";
 
-/** Why a read sends the disc's files to Scryer. */
+/** Why a read sends what it reads of the disc to Scryer. */
 export type OpticalUploadReason =
   | "OPTICAL_UPLOAD_PROFILE_ENCODES"
   | "OPTICAL_UPLOAD_DISC_FORMAT"
   | "OPTICAL_UPLOAD_TITLES_NOT_CHOSEN"
   | "OPTICAL_UPLOAD_WORKER_TOO_OLD"
   | "OPTICAL_UPLOAD_WORKER_CANNOT_COPY"
+  | "OPTICAL_UPLOAD_WORKER_GETS_NO_JOBS"
+  | "OPTICAL_UPLOAD_WORKER_LACKS_ROOM"
   | "OPTICAL_UPLOAD_ALREADY_STARTED";
 
 /** The optical import settings, all saved together. */

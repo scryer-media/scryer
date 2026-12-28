@@ -9,6 +9,7 @@
 use std::io::{self, BufReader, BufWriter, Read, Seek, Write};
 use std::ops::Range;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use async_trait::async_trait;
 use scryer_application::disk::{Disk, DiskFile, Open};
@@ -30,7 +31,7 @@ use scryer_application::transcoding::jobs::resume::{
 use scryer_application::transcoding::jobs::{
     AssembledFile, AssemblyCheck, AssemblyFailure, AssemblyMetadata, AssemblyRequest,
     AssemblySideEnd, DiscAppendFailure, DiscAppendFault, DiscAppendRequest, DiscAppended,
-    TranscodeAssembler,
+    JoinProgress, TranscodeAssembler,
 };
 use scryer_transcode_link::join::{
     AppendPlan, Appender, Boundary, ChapterMark, Connection, CopyCheck, DolbyVisionLayers,
@@ -61,12 +62,70 @@ const SIDE_IDLE_NS: u64 = scryer_transcode_command::translate::SIDE_INTERLEAVE_D
 const IO_BUFFER: usize = 128 * 1024;
 
 /// A piece or source the join reads, opened through the disk service.
-struct DiskInput(PathBuf);
+struct DiskInput {
+    path: PathBuf,
+    /// Counts what is read of a piece; `None` for a source read only for its
+    /// chapters and attachments.
+    count: Option<PieceCount>,
+}
+
+impl DiskInput {
+    fn piece(path: PathBuf, progress: &JoinProgress) -> Self {
+        Self {
+            path,
+            count: Some(PieceCount {
+                progress: progress.clone(),
+                reached: AtomicU64::new(0),
+            }),
+        }
+    }
+
+    fn source(path: PathBuf) -> Self {
+        Self { path, count: None }
+    }
+}
 
 impl InputSource for DiskInput {
     fn open(&self) -> io::Result<Box<dyn Read + '_>> {
-        let file = Disk::process().open_blocking(&self.0, Open::read().sequentially())?;
-        Ok(Box::new(BufReader::with_capacity(IO_BUFFER, file)))
+        let file = Disk::process().open_blocking(&self.path, Open::read().sequentially())?;
+        Ok(match &self.count {
+            Some(count) => Box::new(BufReader::with_capacity(IO_BUFFER, count.reading(file))),
+            None => Box::new(BufReader::with_capacity(IO_BUFFER, file)),
+        })
+    }
+}
+
+/// How far a piece has been read, by any of the times it was opened.
+struct PieceCount {
+    progress: JoinProgress,
+    reached: AtomicU64,
+}
+
+impl PieceCount {
+    /// `file`, the piece from its start, counted as it is read.
+    fn reading<R>(&self, file: R) -> CountedPiece<'_, R> {
+        CountedPiece {
+            inner: file,
+            at: 0,
+            count: self,
+        }
+    }
+}
+
+struct CountedPiece<'a, R> {
+    inner: R,
+    at: u64,
+    count: &'a PieceCount,
+}
+
+impl<R: Read> Read for CountedPiece<'_, R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let read = self.inner.read(buf)?;
+        self.at += read as u64;
+        // Only bytes no earlier read of the piece reached are new.
+        let before = self.count.reached.fetch_max(self.at, Ordering::Relaxed);
+        self.count.progress.joined(self.at.saturating_sub(before));
+        Ok(read)
     }
 }
 
@@ -80,15 +139,23 @@ impl TranscodeAssembler for MatroskaJoinAssembler {
         true
     }
 
-    async fn assemble(&self, request: AssemblyRequest) -> Result<AssembledFile, AssemblyFailure> {
-        tokio::task::spawn_blocking(move || assemble_blocking(&request))
-            .await
-            .unwrap_or_else(|error| {
-                Err(AssemblyFailure {
-                    code: None,
-                    detail: format!("the join task ended early: {error}"),
-                })
+    async fn assemble(
+        &self,
+        request: AssemblyRequest,
+        progress: JoinProgress,
+    ) -> Result<AssembledFile, AssemblyFailure> {
+        tokio::task::spawn_blocking(move || {
+            let joined = assemble_blocking(&request, &progress)?;
+            progress.finish();
+            Ok(joined)
+        })
+        .await
+        .unwrap_or_else(|error| {
+            Err(AssemblyFailure {
+                code: None,
+                detail: format!("the join task ended early: {error}"),
             })
+        })
     }
 
     async fn cut_side_ends(
@@ -138,17 +205,22 @@ impl TranscodeAssembler for MatroskaJoinAssembler {
     async fn append_disc(
         &self,
         request: DiscAppendRequest,
+        progress: JoinProgress,
     ) -> Result<DiscAppended, DiscAppendFailure> {
-        tokio::task::spawn_blocking(move || append_disc_blocking(&request))
-            .await
-            .unwrap_or_else(|error| {
-                Err(DiscAppendFailure {
-                    fault: DiscAppendFault::Other,
-                    code: None,
-                    track: None,
-                    detail: format!("the append task ended early: {error}"),
-                })
+        tokio::task::spawn_blocking(move || {
+            let appended = append_disc_blocking(&request, &progress)?;
+            progress.finish();
+            Ok(appended)
+        })
+        .await
+        .unwrap_or_else(|error| {
+            Err(DiscAppendFailure {
+                fault: DiscAppendFault::Other,
+                code: None,
+                track: None,
+                detail: format!("the append task ended early: {error}"),
             })
+        })
     }
 }
 
@@ -643,7 +715,10 @@ fn working_file(path: &std::path::Path, what: &str) -> Result<JoinFile, DiscAppe
         })
 }
 
-fn append_disc_blocking(request: &DiscAppendRequest) -> Result<DiscAppended, DiscAppendFailure> {
+fn append_disc_blocking(
+    request: &DiscAppendRequest,
+    progress: &JoinProgress,
+) -> Result<DiscAppended, DiscAppendFailure> {
     let plan = append_plan(&request.disc)?;
     let layers = dolby_vision_layers(&request.disc)?;
     let last = plan.items.len();
@@ -666,14 +741,14 @@ fn append_disc_blocking(request: &DiscAppendRequest) -> Result<DiscAppended, Dis
             .title_pieces
             .iter()
             .cloned()
-            .map(DiskInput)
+            .map(|piece| DiskInput::piece(piece, progress))
             .collect();
         for (item, piece) in pieces.iter().enumerate() {
             check_piece_tracks(&request.disc, item, piece)?;
         }
         append_all_layered(plan, layers, &pieces, output, record)
             .map_err(|error| join_failure(&error))?;
-        return title_digest(request);
+        return title_digest(request, progress);
     }
     let mut appender = Appender::open_layered(plan, layers, output, record)
         .map_err(|error| join_failure(&error))?;
@@ -686,7 +761,7 @@ fn append_disc_blocking(request: &DiscAppendRequest) -> Result<DiscAppended, Dis
                 format!("play item {} has no piece to add", request.item),
             ));
         };
-        let piece = DiskInput(piece.clone());
+        let piece = DiskInput::piece(piece.clone(), progress);
         check_piece_tracks(&request.disc, request.item, &piece)?;
         appender
             .append(&piece)
@@ -707,11 +782,14 @@ fn append_disc_blocking(request: &DiscAppendRequest) -> Result<DiscAppended, Dis
         return Ok(DiscAppended::Appended { next });
     }
     appender.finish().map_err(|error| join_failure(&error))?;
-    title_digest(request)
+    title_digest(request, progress)
 }
 
 /// The finished title's file, digested.
-fn title_digest(request: &DiscAppendRequest) -> Result<DiscAppended, DiscAppendFailure> {
+fn title_digest(
+    request: &DiscAppendRequest,
+    progress: &JoinProgress,
+) -> Result<DiscAppended, DiscAppendFailure> {
     let file = Disk::process()
         .open_blocking(&request.output, Open::read().sequentially())
         .map_err(|error| {
@@ -721,13 +799,15 @@ fn title_digest(request: &DiscAppendRequest) -> Result<DiscAppended, DiscAppendF
                 format!("reading the title's file: {error}"),
             )
         })?;
-    digest(file).map(DiscAppended::Finished).map_err(|error| {
-        append_failure(
-            JoinReason::OutputUnwritable,
-            None,
-            format!("reading the title's file: {error}"),
-        )
-    })
+    digest(file, progress)
+        .map(DiscAppended::Finished)
+        .map_err(|error| {
+            append_failure(
+                JoinReason::OutputUnwritable,
+                None,
+                format!("reading the title's file: {error}"),
+            )
+        })
 }
 
 fn read_failure(code: Option<StoredReason<PieceReason>>, detail: String) -> PieceReadFailure {
@@ -928,7 +1008,10 @@ fn track_timing(report: &JoinReport<()>) -> Vec<OutputTrackTiming> {
         .collect()
 }
 
-fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, AssemblyFailure> {
+fn assemble_blocking(
+    request: &AssemblyRequest,
+    progress: &JoinProgress,
+) -> Result<AssembledFile, AssemblyFailure> {
     // `create_new`: the output must not exist, so nothing else is replaced.
     // Read back through the same handle for its digest.
     let file = Disk::process()
@@ -959,7 +1042,7 @@ fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, Assembl
         && whole(side)
     {
         // The video was copied: the side stream is the whole file.
-        let mut input = Disk::process()
+        let input = Disk::process()
             .open_blocking(&side.path, Open::read().sequentially())
             .map_err(|error| {
                 io_failure(
@@ -968,6 +1051,11 @@ fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, Assembl
                     &error.into(),
                 )
             })?;
+        let count = PieceCount {
+            progress: progress.clone(),
+            reached: AtomicU64::new(0),
+        };
+        let mut input = count.reading(input);
         io::copy(&mut input, &mut sink).map_err(|error| {
             io_failure(
                 JoinReason::OutputUnwritable,
@@ -986,7 +1074,7 @@ fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, Assembl
             .side
             .iter()
             .map(|side| SidePiece {
-                source: DiskInput(side.path.clone()),
+                source: DiskInput::piece(side.path.clone(), progress),
                 tracks: (1u64..)
                     .zip(&side.tracks)
                     .map(|(track, given)| TrackContinuation {
@@ -1012,7 +1100,7 @@ fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, Assembl
                 .video_segments
                 .iter()
                 .cloned()
-                .map(DiskInput)
+                .map(|segment| DiskInput::piece(segment, progress))
                 .collect(),
             side,
             metadata: request.metadata.as_ref().map(|metadata| match metadata {
@@ -1020,7 +1108,7 @@ fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, Assembl
                     source,
                     attachments,
                 } => MetadataInput::File {
-                    source: DiskInput(source.clone()),
+                    source: DiskInput::source(source.clone()),
                     attachments: *attachments,
                 },
                 AssemblyMetadata::Chapters(chapters) => {
@@ -1069,11 +1157,11 @@ fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, Assembl
         )
     })?;
     let mut joined = if tracks.is_some() {
-        digest(file)
+        digest(file, progress)
     } else {
         // The side stream was copied whole: its tracks are read in the
         // same pass as its digest.
-        digest_reading_tracks(file, copies.as_ref()).map(|(mut joined, read, found)| {
+        digest_reading_tracks(file, copies.as_ref(), progress).map(|(mut joined, read, found)| {
             tracks = read;
             outcomes = found;
             joined.tracks = None;
@@ -1208,17 +1296,19 @@ impl RangeSource for DiskRange<'_> {
 }
 
 /// Reads a hashing reader's bytes through to its hasher.
-struct Hashing<R> {
+struct Hashing<'a, R> {
     inner: R,
+    progress: &'a JoinProgress,
     hasher: blake3::Hasher,
     size: u64,
 }
 
-impl<R: Read> Read for Hashing<R> {
+impl<R: Read> Read for Hashing<'_, R> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         let read = self.inner.read(buf)?;
         self.hasher.update(&buf[..read]);
         self.size += read as u64;
+        self.progress.checked(read as u64);
         Ok(read)
     }
 }
@@ -1230,6 +1320,7 @@ impl<R: Read> Read for Hashing<R> {
 fn digest_reading_tracks(
     file: DiskFile,
     copies: Option<&CopyCheck>,
+    progress: &JoinProgress,
 ) -> io::Result<(
     AssembledFile,
     Option<Vec<OutputTrackTiming>>,
@@ -1237,6 +1328,7 @@ fn digest_reading_tracks(
 )> {
     let mut hashing = Hashing {
         inner: BufReader::with_capacity(1 << 20, file),
+        progress,
         hasher: blake3::Hasher::new(),
         size: 0,
     };
@@ -1287,7 +1379,7 @@ fn digest_reading_tracks(
     ))
 }
 
-fn digest(file: DiskFile) -> io::Result<AssembledFile> {
+fn digest(file: DiskFile, progress: &JoinProgress) -> io::Result<AssembledFile> {
     let mut reader = BufReader::with_capacity(1 << 20, file);
     let mut hasher = blake3::Hasher::new();
     let mut size = 0u64;
@@ -1298,6 +1390,7 @@ fn digest(file: DiskFile) -> io::Result<AssembledFile> {
             break;
         }
         hasher.update(&buffer[..read]);
+        progress.checked(read as u64);
         size += read as u64;
     }
     Ok(AssembledFile {
@@ -1339,6 +1432,92 @@ pub(crate) mod tests {
         assert_eq!(JoinReason::CODES, scryer_transcode_link::join::reasons::ALL);
     }
 
+    /// Every byte of a piece counts once, however often the piece is opened.
+    #[test]
+    fn a_piece_read_again_from_its_start_counts_no_byte_twice() {
+        let progress = JoinProgress::new(20, 0);
+        let count = PieceCount {
+            progress: progress.clone(),
+            reached: AtomicU64::new(0),
+        };
+        let bytes = [7u8; 10];
+        let mut buf = [0u8; 4];
+        let mut seen = Vec::new();
+        let mut first = count.reading(&bytes[..]);
+        while first.read(&mut buf).unwrap() > 0 {
+            seen.push(progress.done());
+        }
+        assert_eq!(seen, [4, 8, 10]);
+        let mut again = count.reading(&bytes[..]);
+        while again.read(&mut buf).unwrap() > 0 {
+            assert_eq!(progress.done(), 10);
+        }
+        let mut other = [7u8; 5].as_slice();
+        PieceCount {
+            progress: progress.clone(),
+            reached: AtomicU64::new(0),
+        }
+        .reading(&mut other)
+        .read_exact(&mut buf)
+        .unwrap();
+        assert_eq!(progress.done(), 14, "another piece counts on");
+    }
+
+    /// The joined file is read back once, and a join ends at its total only
+    /// when it succeeded.
+    #[tokio::test]
+    async fn a_join_counts_its_read_back_and_ends_at_its_total() {
+        const EACH: u64 = 10_000_000;
+        let dir = scratch("progress");
+        let request = |segments: Vec<PathBuf>, output: &str| AssemblyRequest {
+            check: None,
+            job_id: "synthetic-job".into(),
+            video_segments: segments,
+            video_turn: None,
+            side: Vec::new(),
+            side_tracks: 0,
+            output: dir.join(output),
+            metadata: None,
+        };
+        let a = dir.join("r1-s0.mkv");
+        let b = dir.join("r1-s1.mkv");
+        std::fs::write(&a, segment(0, 5)).unwrap();
+        std::fs::write(&b, segment(5, 5)).unwrap();
+        for output in ["r1-joined.mkv", "r2-joined.mkv", "r3-joined.mkv"] {
+            let _ = std::fs::remove_file(dir.join(output));
+        }
+        let progress = JoinProgress::new(EACH, EACH);
+        let file = assemble_blocking(
+            &request(vec![a.clone(), b.clone()], "r1-joined.mkv"),
+            &progress,
+        )
+        .expect("joined");
+        assert_eq!(progress.done(), (EACH + file.size) / 2);
+
+        let pieces = [&a, &b]
+            .iter()
+            .map(|path| std::fs::metadata(path).unwrap().len())
+            .sum();
+        let progress = JoinProgress::new(pieces, pieces);
+        MatroskaJoinAssembler
+            .assemble(
+                request(vec![a.clone(), b.clone()], "r2-joined.mkv"),
+                progress.clone(),
+            )
+            .await
+            .expect("joined");
+        assert_eq!((progress.done(), progress.total()), (pieces, pieces));
+
+        std::fs::write(&b, b"not matroska").unwrap();
+        let progress = JoinProgress::new(pieces, pieces);
+        MatroskaJoinAssembler
+            .assemble(request(vec![a, b], "r3-joined.mkv"), progress.clone())
+            .await
+            .expect_err("not matroska");
+        assert!(progress.done() < pieces);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     #[tokio::test]
     async fn joins_segments_and_the_side_stream_with_its_attachments() {
         let dir = scratch("join");
@@ -1365,16 +1544,19 @@ pub(crate) mod tests {
         let output = dir.join("r1-joined.mkv");
         let _ = std::fs::remove_file(&output);
         let file = MatroskaJoinAssembler
-            .assemble(AssemblyRequest {
-                check: None,
-                job_id: "synthetic-job".into(),
-                video_segments: vec![a, b],
-                video_turn: None,
-                side: vec![AssemblySide::whole(side, 1)],
-                side_tracks: 1,
-                output: output.clone(),
-                metadata: None,
-            })
+            .assemble(
+                AssemblyRequest {
+                    check: None,
+                    job_id: "synthetic-job".into(),
+                    video_segments: vec![a, b],
+                    video_turn: None,
+                    side: vec![AssemblySide::whole(side, 1)],
+                    side_tracks: 1,
+                    output: output.clone(),
+                    metadata: None,
+                },
+                JoinProgress::new(0, 0),
+            )
             .await
             .expect("joined");
         let bytes = std::fs::read(&output).unwrap();
@@ -1411,7 +1593,7 @@ pub(crate) mod tests {
             metadata: None,
         };
         let file = MatroskaJoinAssembler
-            .assemble(request(270.0, "r1-joined.mkv"))
+            .assemble(request(270.0, "r1-joined.mkv"), JoinProgress::new(0, 0))
             .await
             .expect("joined");
         let tracks = file.tracks.expect("the join's tracks");
@@ -1420,7 +1602,7 @@ pub(crate) mod tests {
         // A segment already stating another turn is refused.
         std::fs::copy(dir.join("r1-joined.mkv"), &b).unwrap();
         let failure = MatroskaJoinAssembler
-            .assemble(request(90.0, "r2-joined.mkv"))
+            .assemble(request(90.0, "r2-joined.mkv"), JoinProgress::new(0, 0))
             .await
             .expect_err("another turn");
         assert_eq!(
@@ -1439,16 +1621,19 @@ pub(crate) mod tests {
         let output = dir.join("r1-joined.mkv");
         let _ = std::fs::remove_file(&output);
         let file = MatroskaJoinAssembler
-            .assemble(AssemblyRequest {
-                check: None,
-                job_id: "synthetic-job".into(),
-                video_segments: vec![],
-                video_turn: None,
-                side: vec![AssemblySide::whole(side.clone(), 1)],
-                side_tracks: 1,
-                output: output.clone(),
-                metadata: None,
-            })
+            .assemble(
+                AssemblyRequest {
+                    check: None,
+                    job_id: "synthetic-job".into(),
+                    video_segments: vec![],
+                    video_turn: None,
+                    side: vec![AssemblySide::whole(side.clone(), 1)],
+                    side_tracks: 1,
+                    output: output.clone(),
+                    metadata: None,
+                },
+                JoinProgress::new(0, 0),
+            )
             .await
             .expect("copied");
         assert_eq!(std::fs::read(&output).unwrap(), side_bytes);
@@ -1505,22 +1690,25 @@ pub(crate) mod tests {
             turn: None,
         };
         let joined = MatroskaJoinAssembler
-            .assemble(AssemblyRequest {
-                check: Some(scryer_application::transcoding::jobs::AssemblyCheck {
-                    check,
-                    source: source.clone(),
-                    worker_edges: None,
-                    run: 1,
-                    copies: Vec::new(),
-                }),
-                job_id: "synthetic-job".into(),
-                video_segments: vec![],
-                video_turn: None,
-                side: vec![AssemblySide::whole(side, 2)],
-                side_tracks: 2,
-                output: output.clone(),
-                metadata: None,
-            })
+            .assemble(
+                AssemblyRequest {
+                    check: Some(scryer_application::transcoding::jobs::AssemblyCheck {
+                        check,
+                        source: source.clone(),
+                        worker_edges: None,
+                        run: 1,
+                        copies: Vec::new(),
+                    }),
+                    job_id: "synthetic-job".into(),
+                    video_segments: vec![],
+                    video_turn: None,
+                    side: vec![AssemblySide::whole(side, 2)],
+                    side_tracks: 2,
+                    output: output.clone(),
+                    metadata: None,
+                },
+                JoinProgress::new(0, 0),
+            )
             .await
             .expect("copied");
         let tracks = joined.tracks.expect("tracks read");
@@ -1617,27 +1805,30 @@ pub(crate) mod tests {
                     }
                 }
                 MatroskaJoinAssembler
-                    .assemble(AssemblyRequest {
-                        check: Some(scryer_application::transcoding::jobs::AssemblyCheck {
-                            check: OutputCheck {
-                                timing: SourceTiming::default(),
-                                tracks: vec![0, 1],
-                                encoded: None,
-                                turn: None,
-                            },
-                            source: check.source.clone(),
-                            worker_edges: None,
-                            run: 1,
-                            copies: check.copies.clone(),
-                        }),
-                        job_id: job.into(),
-                        video_segments: vec![],
-                        video_turn: None,
-                        side: vec![AssemblySide::whole(side, 2)],
-                        side_tracks: 2,
-                        output,
-                        metadata: None,
-                    })
+                    .assemble(
+                        AssemblyRequest {
+                            check: Some(scryer_application::transcoding::jobs::AssemblyCheck {
+                                check: OutputCheck {
+                                    timing: SourceTiming::default(),
+                                    tracks: vec![0, 1],
+                                    encoded: None,
+                                    turn: None,
+                                },
+                                source: check.source.clone(),
+                                worker_edges: None,
+                                run: 1,
+                                copies: check.copies.clone(),
+                            }),
+                            job_id: job.into(),
+                            video_segments: vec![],
+                            video_turn: None,
+                            side: vec![AssemblySide::whole(side, 2)],
+                            side_tracks: 2,
+                            output,
+                            metadata: None,
+                        },
+                        JoinProgress::new(0, 0),
+                    )
                     .await
                     .expect("copied")
             }
@@ -1683,19 +1874,22 @@ pub(crate) mod tests {
         let output = dir.join("r1-joined.mkv");
         let _ = std::fs::remove_file(&output);
         MatroskaJoinAssembler
-            .assemble(AssemblyRequest {
-                check: None,
-                job_id: "synthetic-job".into(),
-                video_segments: vec![a],
-                video_turn: None,
-                side: Vec::new(),
-                side_tracks: 0,
-                output: output.clone(),
-                metadata: Some(AssemblyMetadata::File {
-                    source: source.clone(),
-                    attachments: true,
-                }),
-            })
+            .assemble(
+                AssemblyRequest {
+                    check: None,
+                    job_id: "synthetic-job".into(),
+                    video_segments: vec![a],
+                    video_turn: None,
+                    side: Vec::new(),
+                    side_tracks: 0,
+                    output: output.clone(),
+                    metadata: Some(AssemblyMetadata::File {
+                        source: source.clone(),
+                        attachments: true,
+                    }),
+                },
+                JoinProgress::new(0, 0),
+            )
             .await
             .expect("joined");
         let bytes = std::fs::read(&output).unwrap();
@@ -1719,16 +1913,19 @@ pub(crate) mod tests {
         let output = dir.join("r1-joined.mkv");
         let _ = std::fs::remove_file(&output);
         let failure = MatroskaJoinAssembler
-            .assemble(AssemblyRequest {
-                check: None,
-                job_id: "synthetic-job".into(),
-                video_segments: vec![a.clone()],
-                video_turn: None,
-                side: Vec::new(),
-                side_tracks: 0,
-                output: output.clone(),
-                metadata: None,
-            })
+            .assemble(
+                AssemblyRequest {
+                    check: None,
+                    job_id: "synthetic-job".into(),
+                    video_segments: vec![a.clone()],
+                    video_turn: None,
+                    side: Vec::new(),
+                    side_tracks: 0,
+                    output: output.clone(),
+                    metadata: None,
+                },
+                JoinProgress::new(0, 0),
+            )
             .await
             .expect_err("not matroska");
         assert_eq!(
@@ -1737,16 +1934,19 @@ pub(crate) mod tests {
         );
         // An output that already exists is never written over.
         let failure = MatroskaJoinAssembler
-            .assemble(AssemblyRequest {
-                check: None,
-                job_id: "synthetic-job".into(),
-                video_segments: vec![a],
-                video_turn: None,
-                side: Vec::new(),
-                side_tracks: 0,
-                output: output.clone(),
-                metadata: None,
-            })
+            .assemble(
+                AssemblyRequest {
+                    check: None,
+                    job_id: "synthetic-job".into(),
+                    video_segments: vec![a],
+                    video_turn: None,
+                    side: Vec::new(),
+                    side_tracks: 0,
+                    output: output.clone(),
+                    metadata: None,
+                },
+                JoinProgress::new(0, 0),
+            )
             .await
             .expect_err("exists");
         assert_eq!(
@@ -1881,19 +2081,22 @@ pub(crate) mod tests {
             let output = dir.join("r1-joined.mkv");
             let _ = std::fs::remove_file(&output);
             MatroskaJoinAssembler
-                .assemble(AssemblyRequest {
-                    check: None,
-                    job_id: "synthetic-job".into(),
-                    video_segments: vec![video],
-                    video_turn: None,
-                    side: Vec::new(),
-                    side_tracks: 0,
-                    output: output.clone(),
-                    metadata: Some(AssemblyMetadata::Chapters(vec![chapter(
-                        0,
-                        Some("Synthetic Opening"),
-                    )])),
-                })
+                .assemble(
+                    AssemblyRequest {
+                        check: None,
+                        job_id: "synthetic-job".into(),
+                        video_segments: vec![video],
+                        video_turn: None,
+                        side: Vec::new(),
+                        side_tracks: 0,
+                        output: output.clone(),
+                        metadata: Some(AssemblyMetadata::Chapters(vec![chapter(
+                            0,
+                            Some("Synthetic Opening"),
+                        )])),
+                    },
+                    JoinProgress::new(0, 0),
+                )
                 .await
                 .expect("joined");
             let bytes = std::fs::read(&output).unwrap();
@@ -2161,7 +2364,7 @@ pub(crate) mod tests {
             let mut asked = request(&dir, &title, 2, None);
             asked.title_pieces = pieces.clone();
             let appended = MatroskaJoinAssembler
-                .append_disc(asked.clone())
+                .append_disc(asked.clone(), JoinProgress::new(0, 0))
                 .await
                 .expect("appended");
             let DiscAppended::Finished(file) = appended else {
@@ -2194,7 +2397,7 @@ pub(crate) mod tests {
             }
             // Asked again after a stop, the finished title is not appended to.
             let again = MatroskaJoinAssembler
-                .append_disc(asked)
+                .append_disc(asked, JoinProgress::new(0, 0))
                 .await
                 .expect("again");
             assert!(matches!(again, DiscAppended::Finished(_)));
@@ -2215,7 +2418,7 @@ pub(crate) mod tests {
             let mut asked = request(&dir, &title, 1, None);
             asked.title_pieces = pieces;
             let refused = MatroskaJoinAssembler
-                .append_disc(asked)
+                .append_disc(asked, JoinProgress::new(0, 0))
                 .await
                 .expect_err("the second piece has audio its item did not carry");
             assert_eq!(refused.fault, DiscAppendFault::Tracks);
@@ -2238,7 +2441,10 @@ pub(crate) mod tests {
                 let bytes = piece(item, ac3(item));
                 let path = write_piece(&dir, item, &bytes);
                 let appended = MatroskaJoinAssembler
-                    .append_disc(request(&dir, &disc, item, Some(path.clone())))
+                    .append_disc(
+                        request(&dir, &disc, item, Some(path.clone())),
+                        JoinProgress::new(0, 0),
+                    )
                     .await
                     .expect("appended");
                 // The piece is only read.
@@ -2266,6 +2472,24 @@ pub(crate) mod tests {
             std::fs::remove_dir_all(&dir).unwrap();
         }
 
+        /// An append that does not finish the title counts its piece, which
+        /// it opens more than once, and reads nothing back.
+        #[test]
+        fn an_append_counts_its_piece_once() {
+            let dir = scratch("disc-progress");
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let bytes = piece(0, ac3(0));
+            let path = write_piece(&dir, 0, &bytes);
+            let size = bytes.len() as u64;
+            let progress = JoinProgress::new(size * 2, 0);
+            let appended = append_disc_blocking(&request(&dir, &disc(3), 0, Some(path)), &progress)
+                .expect("appended");
+            assert_eq!(appended, DiscAppended::Appended { next: 1 });
+            assert_eq!(progress.done(), size);
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+
         #[tokio::test]
         async fn an_item_already_in_the_title_is_not_added_again() {
             let dir = scratch("disc-resume");
@@ -2274,14 +2498,17 @@ pub(crate) mod tests {
             let disc = disc(2);
             let first = write_piece(&dir, 0, &piece(0, ac3(0)));
             MatroskaJoinAssembler
-                .append_disc(request(&dir, &disc, 0, Some(first)))
+                .append_disc(
+                    request(&dir, &disc, 0, Some(first)),
+                    JoinProgress::new(0, 0),
+                )
                 .await
                 .expect("appended");
             let size = std::fs::metadata(dir.join("title.mkv")).unwrap().len();
             // A stop after the append and before the job recorded it asks
             // for the same item again, its piece gone.
             let again = MatroskaJoinAssembler
-                .append_disc(request(&dir, &disc, 0, None))
+                .append_disc(request(&dir, &disc, 0, None), JoinProgress::new(0, 0))
                 .await
                 .expect("already in");
             assert_eq!(again, DiscAppended::Appended { next: 1 });
@@ -2291,13 +2518,16 @@ pub(crate) mod tests {
             );
             // An item past the next is another job's record.
             let ahead = MatroskaJoinAssembler
-                .append_disc(request(&dir, &disc, 1, None))
+                .append_disc(request(&dir, &disc, 1, None), JoinProgress::new(0, 0))
                 .await
                 .expect_err("no piece for the next item");
             assert_eq!(ahead.fault, DiscAppendFault::Other);
             let second = write_piece(&dir, 1, &piece(1, ac3(1)));
             let finished = MatroskaJoinAssembler
-                .append_disc(request(&dir, &disc, 1, Some(second)))
+                .append_disc(
+                    request(&dir, &disc, 1, Some(second)),
+                    JoinProgress::new(0, 0),
+                )
                 .await
                 .expect("finished");
             assert!(matches!(finished, DiscAppended::Finished(_)));
@@ -2312,7 +2542,10 @@ pub(crate) mod tests {
             let disc = disc(2);
             let wrong = write_piece(&dir, 0, &piece(0, SynthTrack::opus(2, 0x02)));
             let failure = MatroskaJoinAssembler
-                .append_disc(request(&dir, &disc, 0, Some(wrong)))
+                .append_disc(
+                    request(&dir, &disc, 0, Some(wrong)),
+                    JoinProgress::new(0, 0),
+                )
                 .await
                 .expect_err("opus is not the title's ac3");
             assert_eq!(failure.fault, DiscAppendFault::Tracks);
@@ -2334,7 +2567,7 @@ pub(crate) mod tests {
             disc.items[0].out_45k += 45_000;
             let path = write_piece(&dir, 0, &piece(0, ac3(0)));
             let failure = MatroskaJoinAssembler
-                .append_disc(request(&dir, &disc, 0, Some(path)))
+                .append_disc(request(&dir, &disc, 0, Some(path)), JoinProgress::new(0, 0))
                 .await
                 .expect_err("too short");
             assert_eq!(failure.fault, DiscAppendFault::SeamCheck, "{failure:?}");
@@ -2437,7 +2670,7 @@ pub(crate) mod tests {
                 &piece_with(vec![SynthTrack::truehd(2, 2), SynthTrack::ac3(3, 3)]),
             );
             let appended = MatroskaJoinAssembler
-                .append_disc(request(&dir, &disc, 0, Some(path)))
+                .append_disc(request(&dir, &disc, 0, Some(path)), JoinProgress::new(0, 0))
                 .await
                 .expect("appended");
             assert!(
@@ -2472,7 +2705,7 @@ pub(crate) mod tests {
             ] {
                 let path = write_piece(&dir, 0, &piece_with(audio));
                 let failure = MatroskaJoinAssembler
-                    .append_disc(request(&dir, &disc, 0, Some(path)))
+                    .append_disc(request(&dir, &disc, 0, Some(path)), JoinProgress::new(0, 0))
                     .await
                     .expect_err(name);
                 assert_eq!(failure.fault, DiscAppendFault::Tracks, "{name}");
@@ -2587,7 +2820,10 @@ pub(crate) mod tests {
             let bytes = dolby_vision_piece(None);
             let path = write_piece(&dir, 0, &bytes);
             let appended = MatroskaJoinAssembler
-                .append_disc(request(&dir, &disc, 0, Some(path.clone())))
+                .append_disc(
+                    request(&dir, &disc, 0, Some(path.clone())),
+                    JoinProgress::new(0, 0),
+                )
                 .await
                 .expect("appended");
             assert!(
@@ -2625,7 +2861,7 @@ pub(crate) mod tests {
             let (in_ms, _) = ITEMS[0];
             let path = write_piece(&dir, 0, &dolby_vision_piece(Some(in_ms + 5 * FRAME)));
             let failure = MatroskaJoinAssembler
-                .append_disc(request(&dir, &disc, 0, Some(path)))
+                .append_disc(request(&dir, &disc, 0, Some(path)), JoinProgress::new(0, 0))
                 .await
                 .expect_err("a kept frame has no layer");
             assert_eq!(failure.fault, DiscAppendFault::DolbyVision, "{failure:?}");
@@ -2645,7 +2881,7 @@ pub(crate) mod tests {
             // The base layer and audio only, as a copy that lost the layer.
             let path = write_piece(&dir, 0, &piece(0, ac3(0)));
             let failure = MatroskaJoinAssembler
-                .append_disc(request(&dir, &disc, 0, Some(path)))
+                .append_disc(request(&dir, &disc, 0, Some(path)), JoinProgress::new(0, 0))
                 .await
                 .expect_err("no layer track");
             assert_eq!(failure.fault, DiscAppendFault::Tracks);

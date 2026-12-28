@@ -18187,19 +18187,23 @@ const nb: LocaleDictionary = {
   "optical.reader.makemkvNetwork":
     "MakeMKV kontakter leverandøren sin over nettverket når det kjører, og Scryer kan ikke slå det av.",
   "optical.place.worker":
-    "Platen blir på arbeideren som leser den. Den lager titlene og sender bare dem til Scryer.",
+    "Det som leses fra platen, blir på arbeideren som leser den. Den lager titlene og sender bare dem til Scryer.",
   "optical.place.profileEncodes":
-    "Hele platen sendes til Scryer fordi arbeideren som leser den, ikke kan kode titlene med kvalitetsprofilen.",
+    "Det som leses fra platen, sendes til Scryer fordi arbeideren som leser den, ikke kan kode titlene med kvalitetsprofilen.",
   "optical.place.discFormat":
     "Hele platen sendes til Scryer fordi det er en DVD.",
   "optical.place.titlesNotChosen":
     "Hele platen sendes til Scryer fordi ingen tittel ble valgt før lesingen.",
   "optical.place.workerTooOld":
-    "Hele platen sendes til Scryer fordi arbeiderens versjon ikke kan lage titler fra sin egen kopi.",
+    "Det som leses fra platen, sendes til Scryer fordi arbeiderens versjon ikke kan lage titler fra sin egen kopi.",
   "optical.place.workerCannotCopy":
-    "Hele platen sendes til Scryer fordi arbeideren ikke kan kopiere titlene.",
+    "Det som leses fra platen, sendes til Scryer fordi arbeideren ikke kan kopiere titlene.",
+  "optical.place.workerGetsNoJobs":
+    "Det som leses fra platen, sendes til Scryer fordi arbeideren som leser den, ikke får omkodingsjobber for øyeblikket.",
+  "optical.place.workerLacksRoom":
+    "Det som leses fra platen, sendes til Scryer fordi arbeideren har for lite ledig plass til å lage titlene.",
   "optical.place.alreadyStarted":
-    "Hele platen sendes til Scryer fordi en tidligere lesing allerede har sendt en del av den.",
+    "Det som leses fra platen, sendes til Scryer fordi en tidligere lesing allerede har sendt en del av det.",
   "optical.reader.ready": "{{reader}} klar",
   "optical.reader.missingExecutable": "{{reader}}: ikke installert",
   "optical.reader.missingKeys": "{{reader}}: nøkkelfil mangler",

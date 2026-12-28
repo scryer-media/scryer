@@ -18148,19 +18148,23 @@ const da: LocaleDictionary = {
   "optical.reader.makemkvNetwork":
     "MakeMKV kontakter sin udgiver over netværket, når det kører, og Scryer kan ikke slå det fra.",
   "optical.place.worker":
-    "Disken bliver på den arbejder, der læser den. Den laver titlerne og sender kun dem til Scryer.",
+    "Det, der læses fra disken, bliver på den arbejder, der læser den. Den laver titlerne og sender kun dem til Scryer.",
   "optical.place.profileEncodes":
-    "Hele disken sendes til Scryer, fordi arbejderen, der læser den, ikke kan kode dens titler med kvalitetsprofilen.",
+    "Det, der læses fra disken, sendes til Scryer, fordi arbejderen, der læser den, ikke kan kode titlerne med kvalitetsprofilen.",
   "optical.place.discFormat":
     "Hele disken sendes til Scryer, fordi det er en DVD.",
   "optical.place.titlesNotChosen":
     "Hele disken sendes til Scryer, fordi ingen titel blev valgt før læsningen.",
   "optical.place.workerTooOld":
-    "Hele disken sendes til Scryer, fordi arbejderens version ikke kan lave titler fra sin egen kopi.",
+    "Det, der læses fra disken, sendes til Scryer, fordi arbejderens version ikke kan lave titler fra sin egen kopi.",
   "optical.place.workerCannotCopy":
-    "Hele disken sendes til Scryer, fordi arbejderen ikke kan kopiere dens titler.",
+    "Det, der læses fra disken, sendes til Scryer, fordi arbejderen ikke kan kopiere titlerne.",
+  "optical.place.workerGetsNoJobs":
+    "Det, der læses fra disken, sendes til Scryer, fordi arbejderen, der læser den, ikke får transkodningsjob i øjeblikket.",
+  "optical.place.workerLacksRoom":
+    "Det, der læses fra disken, sendes til Scryer, fordi arbejderen har for lidt ledig plads til at lave titlerne.",
   "optical.place.alreadyStarted":
-    "Hele disken sendes til Scryer, fordi en tidligere læsning allerede har sendt en del af den.",
+    "Det, der læses fra disken, sendes til Scryer, fordi en tidligere læsning allerede har sendt en del af det.",
   "optical.reader.ready": "{{reader}} klar",
   "optical.reader.missingExecutable": "{{reader}}: ikke installeret",
   "optical.reader.missingKeys": "{{reader}}: nøglefil mangler",

@@ -1021,16 +1021,21 @@ impl AppUseCase {
         let view = self.transcode_worker_view(&row.worker_id).await?;
         // A worker that reads discs may still be given no title: what it held
         // would wait for it, and no other worker can read that.
-        let check_in = view
+        let Some(check_in) = view
             .worker
             .check_in
             .as_ref()
-            .filter(|check_in| view.given_jobs_unpaused() && !check_in.scratch_below_floor);
-        let able = |able: &dyn Fn(&crate::transcoding::workers::WorkerCheckIn) -> bool| {
-            check_in.is_some_and(able)
+            .filter(|_| view.given_jobs_unpaused())
+        else {
+            return Ok(OpticalPlace::uploaded(
+                OpticalUploadReason::WorkerGetsNoJobs,
+            ));
         };
+        if check_in.scratch_below_floor {
+            return Ok(OpticalPlace::uploaded(OpticalUploadReason::WorkerLacksRoom));
+        }
         if profile.is_remux() {
-            if !able(&crate::transcoding::jobs::copies_disc_titles) {
+            if !crate::transcoding::jobs::copies_disc_titles(check_in) {
                 return Ok(OpticalPlace::uploaded(
                     OpticalUploadReason::WorkerCannotCopy,
                 ));
@@ -1040,18 +1045,18 @@ impl AppUseCase {
             // Its titles are encoded where the disc is, by that worker.
             let needs = plan::EncoderNeeds::least_of(profile)?;
             let depths = self.transcode_queue().encoder_depths(&row.worker_id);
+            let encodes = self.worker_makes_titles(&row.worker_id)
+                && plan::choose_encoder_for(needs.as_ref(), check_in, depths.as_deref()).is_some();
+            if !encodes {
+                return Ok(OpticalPlace::uploaded(OpticalUploadReason::ProfileEncodes));
+            }
             // It makes each title's file beside what it read.
             let room = read.title_room().is_none_or(|room| {
                 free_scratch(&view)
                     .is_none_or(|free| free >= read.total_bytes().saturating_add(room))
             });
-            let encodes = room
-                && self.worker_makes_titles(&row.worker_id)
-                && able(&|check_in| {
-                    plan::choose_encoder_for(needs.as_ref(), check_in, depths.as_deref()).is_some()
-                });
-            if !encodes {
-                return Ok(OpticalPlace::uploaded(OpticalUploadReason::ProfileEncodes));
+            if !room {
+                return Ok(OpticalPlace::uploaded(OpticalUploadReason::WorkerLacksRoom));
             }
         }
         // What Scryer has of the disc is not read and sent for nothing.

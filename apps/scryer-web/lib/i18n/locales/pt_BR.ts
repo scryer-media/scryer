@@ -18368,19 +18368,23 @@ const pt_BR: LocaleDictionary = {
   "optical.reader.makemkvNetwork":
     "O MakeMKV se comunica com o fabricante pela rede quando é executado, e o Scryer não pode desativar isso.",
   "optical.place.worker":
-    "O disco fica no worker que o lê. Ele cria os títulos e envia somente eles ao Scryer.",
+    "O que é lido do disco fica no worker que o lê. Ele cria os títulos e envia somente eles ao Scryer.",
   "optical.place.profileEncodes":
-    "O disco inteiro é enviado ao Scryer porque o worker que o lê não consegue codificar os títulos com o perfil de qualidade.",
+    "O que é lido do disco é enviado ao Scryer porque o worker que o lê não consegue codificar os títulos com o perfil de qualidade.",
   "optical.place.discFormat":
     "O disco inteiro é enviado ao Scryer porque é um DVD.",
   "optical.place.titlesNotChosen":
     "O disco inteiro é enviado ao Scryer porque nenhum título foi escolhido antes da leitura.",
   "optical.place.workerTooOld":
-    "O disco inteiro é enviado ao Scryer porque a versão do worker não consegue criar títulos a partir da própria cópia.",
+    "O que é lido do disco é enviado ao Scryer porque a versão do worker não consegue criar títulos a partir da própria cópia.",
   "optical.place.workerCannotCopy":
-    "O disco inteiro é enviado ao Scryer porque o worker não consegue copiar os títulos.",
+    "O que é lido do disco é enviado ao Scryer porque o worker não consegue copiar os títulos.",
+  "optical.place.workerGetsNoJobs":
+    "O que é lido do disco é enviado ao Scryer porque o worker que o lê não recebe trabalhos de transcodificação no momento.",
+  "optical.place.workerLacksRoom":
+    "O que é lido do disco é enviado ao Scryer porque o worker não tem espaço livre suficiente para criar os títulos.",
   "optical.place.alreadyStarted":
-    "O disco inteiro é enviado ao Scryer porque uma leitura anterior já enviou parte dele.",
+    "O que é lido do disco é enviado ao Scryer porque uma leitura anterior já enviou uma parte.",
   "optical.reader.ready": "{{reader}} pronto",
   "optical.reader.missingExecutable": "{{reader}}: não instalado",
   "optical.reader.missingKeys": "{{reader}}: arquivo de chaves ausente",

@@ -37,6 +37,8 @@ pub mod worker_title;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -1661,13 +1663,98 @@ pub struct DiscAppendFailure {
     pub detail: String,
 }
 
+/// How far a join or an append has come, shared by the task that does it and
+/// the one that shows it. It holds counts only, the latest ones: counting
+/// never waits, and a count nobody looked at is lost to the next.
+///
+/// The work is reading the pieces and then, when the file is finished by it,
+/// reading that file back for its digest. Both move [`Self::done`], which is
+/// told against the pieces' bytes: with a read back as large as the pieces,
+/// half of them are done when the last piece is in.
+#[derive(Clone, Debug)]
+pub struct JoinProgress(Arc<JoinCounts>);
+
+#[derive(Debug)]
+struct JoinCounts {
+    pieces: u64,
+    read_back: u64,
+    joined: AtomicU64,
+    checked: AtomicU64,
+    finished: AtomicBool,
+}
+
+impl JoinProgress {
+    /// Of work that reads `pieces` bytes and then reads back about
+    /// `read_back` bytes, none when it does not finish the file.
+    pub fn new(pieces: u64, read_back: u64) -> Self {
+        Self(Arc::new(JoinCounts {
+            pieces,
+            read_back,
+            joined: AtomicU64::new(0),
+            checked: AtomicU64::new(0),
+            finished: AtomicBool::new(false),
+        }))
+    }
+
+    /// `bytes` more of the pieces were read, each byte counted once however
+    /// often it is read.
+    pub fn joined(&self, bytes: u64) {
+        self.0.joined.fetch_add(bytes, Ordering::Relaxed);
+    }
+
+    /// `bytes` more of the finished file were read back.
+    pub fn checked(&self, bytes: u64) {
+        self.0.checked.fetch_add(bytes, Ordering::Relaxed);
+    }
+
+    /// Everything is done, whatever part of the pieces it had no use for.
+    pub fn finish(&self) {
+        self.0.finished.store(true, Ordering::Relaxed);
+    }
+
+    /// The bytes [`Self::done`] is told against.
+    pub fn total(&self) -> u64 {
+        match self.0.pieces {
+            0 => self.0.read_back,
+            pieces => pieces,
+        }
+    }
+
+    /// How much of [`Self::total`] is done. It never goes back, and is the
+    /// total only once the work is finished.
+    pub fn done(&self) -> u64 {
+        let total = self.total();
+        if self.0.finished.load(Ordering::Relaxed) {
+            return total;
+        }
+        // The read back starts when the pieces are in, read to their ends or
+        // not.
+        let checked = self.0.checked.load(Ordering::Relaxed);
+        let joined = match checked {
+            0 => self.0.joined.load(Ordering::Relaxed).min(self.0.pieces),
+            _ => self.0.pieces,
+        };
+        let work = u128::from(self.0.pieces) + u128::from(self.0.read_back);
+        let done = u128::from(joined) + u128::from(checked.min(self.0.read_back));
+        let done = (u128::from(total) * done).checked_div(work).unwrap_or(0);
+        u64::try_from(done)
+            .unwrap_or(u64::MAX)
+            .min(total.saturating_sub(1))
+    }
+}
+
 /// Joins a finished run's pieces into one Matroska file in Scryer's scratch.
 #[async_trait]
 pub trait TranscodeAssembler: Send + Sync {
     /// Whether this build can join pieces. A job whose pieces are all in
     /// waits in [`TranscodeJobState::Assembling`] while it cannot.
     fn available(&self) -> bool;
-    async fn assemble(&self, request: AssemblyRequest) -> Result<AssembledFile, AssemblyFailure>;
+    /// Join the pieces, counting in `progress` as it goes.
+    async fn assemble(
+        &self,
+        request: AssemblyRequest,
+        progress: JoinProgress,
+    ) -> Result<AssembledFile, AssemblyFailure>;
 
     /// Where each track of a stopped run's side stream ends. `starts` is,
     /// per side track, where the run started it.
@@ -1723,10 +1810,12 @@ pub trait TranscodeAssembler: Send + Sync {
     }
 
     /// Add a disc job's play-item piece to its title's file, and finish the
-    /// file once it holds every item. Never writes the piece or the disc.
+    /// file once it holds every item, counting in `progress` as it goes.
+    /// Never writes the piece or the disc.
     async fn append_disc(
         &self,
         _request: DiscAppendRequest,
+        _progress: JoinProgress,
     ) -> Result<DiscAppended, DiscAppendFailure> {
         Err(DiscAppendFailure {
             fault: DiscAppendFault::Other,
@@ -1746,7 +1835,11 @@ impl TranscodeAssembler for UnavailableTranscodeAssembler {
         false
     }
 
-    async fn assemble(&self, _request: AssemblyRequest) -> Result<AssembledFile, AssemblyFailure> {
+    async fn assemble(
+        &self,
+        _request: AssemblyRequest,
+        _progress: JoinProgress,
+    ) -> Result<AssembledFile, AssemblyFailure> {
         Err(AssemblyFailure {
             code: None,
             detail: "this build cannot join transcode pieces".to_string(),
