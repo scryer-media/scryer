@@ -657,6 +657,8 @@ const pt_BR: LocaleDictionary = {
     "A unidade ou o volume da pasta do título está ausente.",
   "error.missingDriveNamed":
     "Não é possível acessar a pasta do título {{titleFolder}}: a unidade ou o volume {{missingDrive}} está ausente.",
+  "error.downloadClientFolderBehindLinkNamed":
+    "Uma pasta das configurações do cliente de download é um link ou é acessada por meio de um. Informe este caminho no lugar: {{realPath}}",
   "error.downloadClientFolderUnreachableNamed":
     "Não é possível usar a pasta {{folder}} das configurações do cliente de download. Verifique se é o caminho completo de uma pasta existente que o Scryer pode acessar.",
   "error.weaverVersionUnsupportedNamed":

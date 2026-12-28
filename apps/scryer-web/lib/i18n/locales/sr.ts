@@ -1201,6 +1201,8 @@ const sr: LocaleDictionary = {
     "Диск или волумен фасцикле наслова недостаје.",
   "error.missingDriveNamed":
     "Фасцикла наслова {{titleFolder}} није доступна: недостаје диск или волумен {{missingDrive}}.",
+  "error.downloadClientFolderBehindLinkNamed":
+    "Фасцикла из подешавања клијента за преузимање је веза или се до ње стиже преко везе. Уместо тога унесите ову путању: {{realPath}}",
   "error.downloadClientFolderUnreachableNamed":
     "Фасцикла {{folder}} из подешавања клијента за преузимање не може да се користи. Проверите да ли је то пуна путања постојеће фасцикле којој Scryer може да приступи.",
   "error.weaverVersionUnsupportedNamed":

@@ -577,6 +577,8 @@ const zh_CN: LocaleDictionary = {
     "作品文件夹所在的磁盘机或磁盘区不见了。",
   "error.missingDriveNamed":
     "无法访问作品文件夹 {{titleFolder}}：磁盘机或磁盘区 {{missingDrive}} 不见了。",
+  "error.downloadClientFolderBehindLinkNamed":
+    "下载客户端设置中的一个文件夹是链接，或需要经过链接才能到达。请改为输入此路径：{{realPath}}",
   "error.downloadClientFolderUnreachableNamed":
     "无法使用下载客户端设置中的文件夹 {{folder}}。请确认它是 Scryer 可以访问的现有文件夹的完整路径。",
   "error.weaverVersionUnsupportedNamed":

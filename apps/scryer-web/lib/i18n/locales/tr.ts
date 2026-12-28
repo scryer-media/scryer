@@ -1189,6 +1189,8 @@ const tr: LocaleDictionary = {
     "Yapım klasörünün sürücüsü veya birimi eksik.",
   "error.missingDriveNamed":
     "Yapım klasörüne ulaşılamıyor: {{titleFolder}}. Eksik sürücü veya birim: {{missingDrive}}.",
+  "error.downloadClientFolderBehindLinkNamed":
+    "İndirme istemcisi ayarlarındaki bir klasör ya bir bağlantı ya da ona bir bağlantı üzerinden erişiliyor. Bunun yerine şu yolu girin: {{realPath}}",
   "error.downloadClientFolderUnreachableNamed":
     "İndirme istemcisi ayarlarındaki {{folder}} klasörü kullanılamıyor. Scryer'ın erişebildiği, var olan bir klasörün tam yolu olduğunu kontrol edin.",
   "error.weaverVersionUnsupportedNamed":

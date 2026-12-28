@@ -1211,6 +1211,8 @@ const uk: LocaleDictionary = {
     "Диска або тому папки тайтлу немає.",
   "error.missingDriveNamed":
     "Папка тайтлу {{titleFolder}} недосяжна: диска або тому {{missingDrive}} немає.",
+  "error.downloadClientFolderBehindLinkNamed":
+    "Тека з налаштувань клієнта завантаження є посиланням або доступна через посилання. Вкажіть натомість цей шлях: {{realPath}}",
   "error.downloadClientFolderUnreachableNamed":
     "Не вдається використати теку {{folder}} з налаштувань клієнта завантаження. Переконайтеся, що це повний шлях до наявної теки, до якої Scryer має доступ.",
   "error.weaverVersionUnsupportedNamed":

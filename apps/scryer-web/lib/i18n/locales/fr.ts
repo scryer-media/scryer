@@ -656,6 +656,8 @@ const fr: LocaleDictionary = {
     "Le lecteur ou le volume du dossier du titre est absent.",
   "error.missingDriveNamed":
     "Le dossier du titre {{titleFolder}} est inaccessible : le lecteur ou le volume {{missingDrive}} est absent.",
+  "error.downloadClientFolderBehindLinkNamed":
+    "Un dossier des paramètres du client de téléchargement est un lien ou est atteint par un lien. Saisissez plutôt ce chemin : {{realPath}}",
   "error.downloadClientFolderUnreachableNamed":
     "Le dossier {{folder}} des paramètres du client de téléchargement ne peut pas être utilisé. Vérifiez qu'il s'agit du chemin complet d'un dossier existant auquel Scryer peut accéder.",
   "error.weaverVersionUnsupportedNamed":

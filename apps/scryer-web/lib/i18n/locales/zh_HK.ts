@@ -10802,6 +10802,8 @@ const zh_HK: LocaleDictionary = {
     "作品資料夾所在的磁碟機或磁碟區不見了。",
   "error.missingDriveNamed":
     "無法存取作品資料夾 {{titleFolder}}：磁碟機或磁碟區 {{missingDrive}} 不見了。",
+  "error.downloadClientFolderBehindLinkNamed":
+    "下載客戶端設定中的一個資料夾是連結，或需要經過連結才能到達。請改為輸入此路徑：{{realPath}}",
   "error.downloadClientFolderUnreachableNamed":
     "無法使用下載客戶端設定中的資料夾 {{folder}}。請確認它是 Scryer 可以存取的現有資料夾的完整路徑。",
   "error.weaverVersionUnsupportedNamed":

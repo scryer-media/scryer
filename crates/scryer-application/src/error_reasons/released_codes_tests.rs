@@ -1289,8 +1289,6 @@ const RELEASED: &[(&str, &str)] = &[
     (crate::IntegrationReason::DownloadClientConnectionTestFailed.code(), "INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED"),
     (crate::IntegrationReason::DownloadClientFolderUnreachable.code(), "INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE"),
     (crate::IntegrationReason::DownloadClientReadOnlyFolderInsideWritable.code(), "INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE"),
-    (crate::IntegrationReason::DownloadClientWritableFolderInsideWritable.code(), "INTEGRATION_DOWNLOAD_CLIENT_WRITABLE_FOLDER_INSIDE_WRITABLE"),
-    (crate::IntegrationReason::DownloadClientFolderBehindLink.code(), "INTEGRATION_DOWNLOAD_CLIENT_FOLDER_BEHIND_LINK"),
     (crate::IntegrationReason::BaseUrlInvalid.code(), "INTEGRATION_BASE_URL_INVALID"),
     (crate::IntegrationReason::BaseUrlHostRequired.code(), "INTEGRATION_BASE_URL_HOST_REQUIRED"),
     (crate::IntegrationReason::BaseUrlCredentialsForbidden.code(), "INTEGRATION_BASE_URL_CREDENTIALS_FORBIDDEN"),
@@ -1435,6 +1433,7 @@ const RELEASED: &[(&str, &str)] = &[
     (error_reasons::integration::DOWNLOAD_CLIENT_FOLDER_FIELD_FACT, "fieldKey"),
     (error_reasons::integration::DOWNLOAD_CLIENT_FOLDER_FACT, "folder"),
     (error_reasons::integration::DOWNLOAD_CLIENT_FOLDER_LINK_FACT, "link"),
+    (error_reasons::integration::DOWNLOAD_CLIENT_FOLDER_REAL_PATH_FACT, "realPath"),
     (crate::DiscoveryReason::PendingDiscoveryRemovalMissingSubjectKey.code(), "DISCOVERY_PENDING_DISCOVERY_REMOVAL_MISSING_SUBJECT_KEY"),
     (crate::DiscoveryReason::PendingDiscoveryRematchMissingPreviousSubjectKey.code(), "DISCOVERY_PENDING_DISCOVERY_REMATCH_MISSING_PREVIOUS_SUBJECT_KEY"),
     (crate::DiscoveryReason::PendingDiscoveryChangeMissingSubjectKey.code(), "DISCOVERY_PENDING_DISCOVERY_CHANGE_MISSING_SUBJECT_KEY"),
@@ -3785,8 +3784,12 @@ const NOT_YET_RELEASED: &[&str] = &[
     // SourceFolder
     "AWAY",
     "PRESENT",
+    // IntegrationReason
+    "INTEGRATION_DOWNLOAD_CLIENT_WRITABLE_FOLDER_INSIDE_WRITABLE",
+    "INTEGRATION_DOWNLOAD_CLIENT_FOLDER_BEHIND_LINK",
     // LocalFfmpegReason
     "TRANSCODE_LOCAL_FFMPEG_OUTDATED",
+    "TRANSCODE_LOCAL_FFMPEG_REMOVE_FAILED",
     // ManagedWorkerReason
     "TRANSCODE_MANAGED_WORKER_NOT_INSTALLED",
     "TRANSCODE_MANAGED_WORKER_PLATFORM_UNSUPPORTED",
@@ -3807,6 +3810,7 @@ const NOT_YET_RELEASED: &[&str] = &[
     "TRANSCODE_MANAGED_WORKER_NEW_BINARY_DID_NOT_RUN",
     "TRANSCODE_MANAGED_WORKER_NEW_BINARY_WRONG_VERSION",
     "TRANSCODE_MANAGED_WORKER_OUTDATED",
+    "TRANSCODE_MANAGED_WORKER_REMOVE_FAILED",
     // LinkFailure
     "TRANSCODE_LINK_PORT_IN_USE",
     "TRANSCODE_LINK_NOT_PERMITTED",

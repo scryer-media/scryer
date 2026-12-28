@@ -1227,6 +1227,8 @@ const ro: LocaleDictionary = {
     "Unitatea sau volumul folderului titlului lipsește.",
   "error.missingDriveNamed":
     "Folderul titlului {{titleFolder}} nu poate fi accesat: unitatea sau volumul {{missingDrive}} lipsește.",
+  "error.downloadClientFolderBehindLinkNamed":
+    "Un folder din setările clientului de descărcare este o legătură sau este accesat printr-o legătură. Introduceți în schimb această cale: {{realPath}}",
   "error.downloadClientFolderUnreachableNamed":
     "Folderul {{folder}} din setările clientului de descărcare nu poate fi folosit. Verificați că este calea completă a unui folder existent la care Scryer are acces.",
   "error.weaverVersionUnsupportedNamed":

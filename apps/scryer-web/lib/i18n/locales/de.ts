@@ -656,6 +656,8 @@ const de: LocaleDictionary = {
     "Das Laufwerk oder Volume des Titelordners fehlt.",
   "error.missingDriveNamed":
     "Der Titelordner {{titleFolder}} ist nicht erreichbar: Laufwerk oder Volume {{missingDrive}} fehlt.",
+  "error.downloadClientFolderBehindLinkNamed":
+    "Ein Ordner aus den Einstellungen des Download-Clients ist eine Verknüpfung oder wird über eine erreicht. Gib stattdessen diesen Pfad an: {{realPath}}",
   "error.downloadClientFolderUnreachableNamed":
     "Der Ordner {{folder}} aus den Einstellungen des Download-Clients kann nicht verwendet werden. Prüfe, ob es der vollständige Pfad eines vorhandenen Ordners ist, auf den Scryer zugreifen kann.",
   "error.weaverVersionUnsupportedNamed":

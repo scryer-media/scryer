@@ -12190,6 +12190,8 @@ const cs: LocaleDictionary = {
     "Jednotka nebo svazek složky titulu chybí.",
   "error.missingDriveNamed":
     "Složka titulu {{titleFolder}} není dostupná: chybí jednotka nebo svazek {{missingDrive}}.",
+  "error.downloadClientFolderBehindLinkNamed":
+    "Složka v nastavení klienta pro stahování je odkaz nebo k ní vede cesta přes odkaz. Zadejte místo toho tuto cestu: {{realPath}}",
   "error.downloadClientFolderUnreachableNamed":
     "Složku {{folder}} z nastavení klienta pro stahování nelze použít. Zkontrolujte, že jde o úplnou cestu k existující složce, ke které má Scryer přístup.",
   "error.weaverVersionUnsupportedNamed":

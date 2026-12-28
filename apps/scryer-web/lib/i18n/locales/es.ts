@@ -659,6 +659,8 @@ const es: LocaleDictionary = {
     "Falta la unidad o el volumen de la carpeta del título.",
   "error.missingDriveNamed":
     "No se puede llegar a la carpeta del título {{titleFolder}}: falta la unidad o el volumen {{missingDrive}}.",
+  "error.downloadClientFolderBehindLinkNamed":
+    "Una carpeta de la configuración del cliente de descarga es un enlace o se accede a ella a través de uno. Introduce esta ruta en su lugar: {{realPath}}",
   "error.downloadClientFolderUnreachableNamed":
     "No se puede usar la carpeta {{folder}} de la configuración del cliente de descarga. Comprueba que sea la ruta completa de una carpeta existente a la que Scryer pueda acceder.",
   "error.weaverVersionUnsupportedNamed":

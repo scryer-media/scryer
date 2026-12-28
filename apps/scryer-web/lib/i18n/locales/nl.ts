@@ -649,6 +649,8 @@ const nl: LocaleDictionary = {
     "Het station of volume van de titelmap ontbreekt.",
   "error.missingDriveNamed":
     "Titelmap {{titleFolder}} is niet bereikbaar: station of volume {{missingDrive}} ontbreekt.",
+  "error.downloadClientFolderBehindLinkNamed":
+    "Een map uit de instellingen van de downloadclient is een koppeling of wordt via een koppeling bereikt. Voer in plaats daarvan dit pad in: {{realPath}}",
   "error.downloadClientFolderUnreachableNamed":
     "De map {{folder}} uit de instellingen van de downloadclient kan niet worden gebruikt. Controleer of het het volledige pad is van een bestaande map waar Scryer bij kan.",
   "error.weaverVersionUnsupportedNamed":

@@ -212,6 +212,39 @@ test("an unreachable download-client folder names the folder from its facts", ()
   }
 });
 
+test("a download-client folder behind a link names the path to enter from its facts", () => {
+  const refusal = (facts: Record<string, unknown>) => ({
+    graphQLErrors: [
+      {
+        message: "server sentence",
+        extensions: {
+          code: "VALIDATION_ERROR",
+          reason: "INTEGRATION_DOWNLOAD_CLIENT_FOLDER_BEHIND_LINK",
+          ...facts,
+        },
+      },
+    ],
+  });
+  assert.equal(
+    userFacingGraphQlErrorMessage(
+      refusal({
+        fieldKey: "watch_folder",
+        folder: "/fixture/watch",
+        link: "/fixture/watch",
+        realPath: "/fixture/real",
+      }),
+      "Failed",
+    ),
+    "A folder in the download client's settings is a link, or is reached through one. Enter this path instead: /fixture/real",
+  );
+  for (const facts of [{}, { realPath: "" }, { realPath: 7 }]) {
+    assert.equal(
+      userFacingGraphQlErrorMessage(refusal(facts), "Failed"),
+      "A folder in the download client's settings is a link, or is reached through one. Enter the real path the link leads to.",
+    );
+  }
+});
+
 test("a payload too large for a download client names the client and both sizes", () => {
   const refusal = (facts: Record<string, unknown>) => ({
     graphQLErrors: [

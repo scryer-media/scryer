@@ -8607,6 +8607,8 @@ const ru: LocaleDictionary = {
     "Диск или том, на котором находится папка тайтла, отсутствует.",
   "error.missingDriveNamed":
     "Папка тайтла {{titleFolder}} недоступна: диск или том {{missingDrive}} отсутствует.",
+  "error.downloadClientFolderBehindLinkNamed":
+    "Папка из настроек клиента загрузки является ссылкой или доступна через ссылку. Укажите вместо неё этот путь: {{realPath}}",
   "error.downloadClientFolderUnreachableNamed":
     "Не удаётся использовать папку {{folder}} из настроек клиента загрузки. Убедитесь, что это полный путь к существующей папке, к которой у Scryer есть доступ.",
   "error.weaverVersionUnsupportedNamed":

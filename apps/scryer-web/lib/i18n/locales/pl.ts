@@ -1225,6 +1225,8 @@ const pl: LocaleDictionary = {
     "Brakuje dysku lub woluminu folderu tytułu.",
   "error.missingDriveNamed":
     "Folder tytułu {{titleFolder}} jest nieosiągalny: brakuje dysku lub woluminu {{missingDrive}}.",
+  "error.downloadClientFolderBehindLinkNamed":
+    "Folder z ustawień klienta pobierania jest dowiązaniem lub prowadzi do niego dowiązanie. Zamiast tego wpisz tę ścieżkę: {{realPath}}",
   "error.downloadClientFolderUnreachableNamed":
     "Nie można użyć folderu {{folder}} z ustawień klienta pobierania. Sprawdź, czy to pełna ścieżka istniejącego folderu, do którego Scryer ma dostęp.",
   "error.weaverVersionUnsupportedNamed":

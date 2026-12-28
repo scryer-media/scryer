@@ -287,7 +287,7 @@ pub(crate) fn build_component_sandbox(
                 .pin_still_named_blocking(pinned)
                 .map_err(|error| unopened(origin, error))?
         {
-            return Err(client_folder_behind_link(origin, path));
+            return Err(client_folder_behind_link(origin, &preopen.host_path, path));
         }
     }
 
@@ -330,7 +330,9 @@ fn pin_client_folders(preopens: &[PreopenSpec]) -> AppResult<Vec<Option<PinnedFo
             .map_err(|error| unopened(origin, error))?;
         pinned.push(Some(match found {
             FolderPin::Pinned(folder) => folder,
-            FolderPin::Link { at } => return Err(client_folder_behind_link(origin, &at)),
+            FolderPin::Link { at } => {
+                return Err(client_folder_behind_link(origin, &preopen.host_path, &at));
+            }
             FolderPin::NotAFolder { .. } => {
                 return Err(client_folder_unreachable(
                     &origin.setting,
@@ -365,31 +367,67 @@ fn unopened(origin: &ClientFolderOrigin, error: scryer_application::disk::DiskEr
     )
 }
 
-/// The refusal for a client folder that is a link, or lies behind one.
-fn client_folder_behind_link(origin: &ClientFolderOrigin, link: &std::path::Path) -> AppError {
+/// `folder` with every link resolved, spelled the way an operator enters it.
+/// `None` when it leads nowhere, cannot be read, or has a name that is not
+/// text and so could not be entered.
+///
+/// Probes: one resolve.
+fn real_folder_path(folder: &std::path::Path) -> Option<String> {
+    let real = Disk::process().canonicalize_blocking(folder).ok()?;
+    real.to_str().map(without_verbatim_prefix)
+}
+
+/// Windows resolves `C:\x` to `\\?\C:\x` and `\\server\share` to
+/// `\\?\UNC\server\share`; this gives the plain spelling back.
+fn without_verbatim_prefix(path: &str) -> String {
+    if let Some(share) = path.strip_prefix(r"\\?\UNC\") {
+        return format!(r"\\{share}");
+    }
+    path.strip_prefix(r"\\?\").unwrap_or(path).to_string()
+}
+
+/// The refusal for a client folder that is a link, or lies behind one. It
+/// names the folder's real path when there is one.
+fn client_folder_behind_link(
+    origin: &ClientFolderOrigin,
+    folder: &std::path::Path,
+    link: &std::path::Path,
+) -> AppError {
     use scryer_application::RefusalFact;
     use scryer_application::error_reasons::integration;
 
     let setting = &origin.setting;
+    let mut facts = vec![
+        RefusalFact::new(
+            integration::DOWNLOAD_CLIENT_FOLDER_FIELD_FACT,
+            setting.as_str(),
+        ),
+        RefusalFact::new(
+            integration::DOWNLOAD_CLIENT_FOLDER_FACT,
+            origin.folder.as_str(),
+        ),
+        RefusalFact::new(
+            integration::DOWNLOAD_CLIENT_FOLDER_LINK_FACT,
+            link.to_string_lossy().into_owned(),
+        ),
+    ];
+    let advice = match real_folder_path(folder) {
+        Some(real) => {
+            let advice = format!("Enter this path instead: {real}");
+            facts.push(RefusalFact::new(
+                integration::DOWNLOAD_CLIENT_FOLDER_REAL_PATH_FACT,
+                real,
+            ));
+            advice
+        }
+        None => "Enter the real path the link leads to.".to_string(),
+    };
     AppError::validation_refused_with_facts(
         scryer_application::IntegrationReason::DownloadClientFolderBehindLink,
         format!(
-            "The folder in the download client's {setting} setting is a link, or is reached through one. Enter the real path the link leads to."
+            "The folder in the download client's {setting} setting is a link, or is reached through one. {advice}"
         ),
-        vec![
-            RefusalFact::new(
-                integration::DOWNLOAD_CLIENT_FOLDER_FIELD_FACT,
-                setting.as_str(),
-            ),
-            RefusalFact::new(
-                integration::DOWNLOAD_CLIENT_FOLDER_FACT,
-                origin.folder.as_str(),
-            ),
-            RefusalFact::new(
-                integration::DOWNLOAD_CLIENT_FOLDER_LINK_FACT,
-                link.to_string_lossy().into_owned(),
-            ),
-        ],
+        facts,
     )
 }
 
@@ -707,6 +745,75 @@ mod tests {
                 (SCRATCH_GUEST_PATH.to_string(), true),
             ]
         );
+    }
+
+    /// The refusal of a folder behind a link carries the path to enter
+    /// instead. A link that leads nowhere has none, and is refused the same.
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_behind_a_link_is_refused_with_its_real_path() {
+        use scryer_application::RefusalFact;
+        use scryer_application::error_reasons::integration;
+
+        let temp = tempfile::tempdir().expect("fixture root");
+        let root = temp.path().canonicalize().expect("fixture root resolves");
+        std::fs::create_dir_all(root.join("real/deep")).unwrap();
+        std::os::unix::fs::symlink("real", root.join("linked")).unwrap();
+        std::os::unix::fs::symlink("missing", root.join("dangling")).unwrap();
+
+        for (folder, link, real) in [
+            ("linked", "linked", Some("real")),
+            ("linked/deep", "linked", Some("real/deep")),
+            ("dangling", "dangling", None),
+        ] {
+            let text = |name: &str| root.join(name).to_string_lossy().into_owned();
+            let saved = text(folder);
+            let Err(error) = build_component_sandbox(
+                WasiGenerations::default(),
+                &[PreopenSpec::client_folder(
+                    &saved,
+                    true,
+                    origin("watch_folder", &saved),
+                )],
+            ) else {
+                panic!("{folder} must be refused");
+            };
+
+            let mut facts = vec![
+                RefusalFact::new(
+                    integration::DOWNLOAD_CLIENT_FOLDER_FIELD_FACT,
+                    "watch_folder",
+                ),
+                RefusalFact::new(integration::DOWNLOAD_CLIENT_FOLDER_FACT, saved.as_str()),
+                RefusalFact::new(integration::DOWNLOAD_CLIENT_FOLDER_LINK_FACT, text(link)),
+            ];
+            facts.extend(real.map(|real| {
+                RefusalFact::new(
+                    integration::DOWNLOAD_CLIENT_FOLDER_REAL_PATH_FACT,
+                    text(real),
+                )
+            }));
+            assert_eq!(
+                error.validation_reason(),
+                Some("INTEGRATION_DOWNLOAD_CLIENT_FOLDER_BEHIND_LINK")
+            );
+            assert_eq!(error.refusal_facts(), facts, "{folder}");
+            if let Some(real) = real {
+                assert!(error.to_string().contains(&text(real)), "{folder}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_resolved_windows_path_is_spelled_the_way_it_is_entered() {
+        for (resolved, entered) in [
+            (r"\\?\C:\Watch", r"C:\Watch"),
+            (r"\\?\UNC\nas\share\Watch", r"\\nas\share\Watch"),
+            (r"C:\Watch", r"C:\Watch"),
+            ("/data/watch", "/data/watch"),
+        ] {
+            assert_eq!(without_verbatim_prefix(resolved), entered);
+        }
     }
 
     /// A granted folder replaced by a link is refused, whether the link takes

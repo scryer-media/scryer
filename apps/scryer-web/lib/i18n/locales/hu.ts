@@ -1219,6 +1219,8 @@ const hu: LocaleDictionary = {
     "A címmappa meghajtója vagy kötete hiányzik.",
   "error.missingDriveNamed":
     "A(z) {{titleFolder}} címmappa nem érhető el: a(z) {{missingDrive}} meghajtó vagy kötet hiányzik.",
+  "error.downloadClientFolderBehindLinkNamed":
+    "A letöltőkliens beállításaiban megadott egyik mappa hivatkozás, vagy hivatkozáson keresztül érhető el. Adja meg helyette ezt az elérési utat: {{realPath}}",
   "error.downloadClientFolderUnreachableNamed":
     "A letöltőkliens beállításaiban megadott {{folder}} mappa nem használható. Ellenőrizze, hogy egy létező mappa teljes elérési útja-e, és hogy a Scryer hozzáfér-e.",
   "error.weaverVersionUnsupportedNamed":

@@ -644,6 +644,8 @@ const ko: LocaleDictionary = {
     "타이틀 폴더가 있는 드라이브 또는 볼륨이 없습니다.",
   "error.missingDriveNamed":
     "타이틀 폴더 {{titleFolder}}에 접근할 수 없습니다. 드라이브 또는 볼륨 {{missingDrive}}이(가) 없습니다.",
+  "error.downloadClientFolderBehindLinkNamed":
+    "다운로드 클라이언트 설정의 폴더가 링크이거나 링크를 거쳐 연결됩니다. 대신 다음 경로를 입력하세요: {{realPath}}",
   "error.downloadClientFolderUnreachableNamed":
     "다운로드 클라이언트 설정의 폴더 {{folder}}을(를) 사용할 수 없습니다. Scryer가 접근할 수 있는 기존 폴더의 전체 경로인지 확인하세요.",
   "error.weaverVersionUnsupportedNamed":

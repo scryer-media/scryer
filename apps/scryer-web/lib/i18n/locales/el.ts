@@ -1234,6 +1234,8 @@ const el: LocaleDictionary = {
     "Λείπει η μονάδα δίσκου ή ο τόμος του φακέλου του τίτλου.",
   "error.missingDriveNamed":
     "Ο φάκελος τίτλου {{titleFolder}} δεν είναι προσβάσιμος: λείπει η μονάδα δίσκου ή ο τόμος {{missingDrive}}.",
+  "error.downloadClientFolderBehindLinkNamed":
+    "Ένας φάκελος στις ρυθμίσεις του προγράμματος λήψης είναι σύνδεσμος ή η διαδρομή του περνά από σύνδεσμο. Εισαγάγετε αντί γι' αυτόν αυτή τη διαδρομή: {{realPath}}",
   "error.downloadClientFolderUnreachableNamed":
     "Δεν είναι δυνατή η χρήση του φακέλου {{folder}} από τις ρυθμίσεις του προγράμματος λήψης. Ελέγξτε ότι είναι η πλήρης διαδρομή ενός υπάρχοντος φακέλου στον οποίο έχει πρόσβαση το Scryer.",
   "error.weaverVersionUnsupportedNamed":

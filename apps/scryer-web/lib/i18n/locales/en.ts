@@ -1191,6 +1191,8 @@ const en: LocaleDictionary = {
     "The drive or volume of the title folder is missing.",
   "error.missingDriveNamed":
     "Title folder {{titleFolder}} cannot be reached: drive or volume {{missingDrive}} is missing.",
+  "error.downloadClientFolderBehindLinkNamed":
+    "A folder in the download client's settings is a link, or is reached through one. Enter this path instead: {{realPath}}",
   "error.downloadClientFolderUnreachableNamed":
     "The folder {{folder}} in the download client's settings cannot be used. Check that it is the full path of an existing folder that Scryer can access.",
   "error.weaverVersionUnsupportedNamed":

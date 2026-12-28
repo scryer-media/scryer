@@ -1211,6 +1211,8 @@ const sv: LocaleDictionary = {
     "Enheten eller volymen för titelmappen saknas.",
   "error.missingDriveNamed":
     "Titelmappen {{titleFolder}} kan inte nås: enheten eller volymen {{missingDrive}} saknas.",
+  "error.downloadClientFolderBehindLinkNamed":
+    "En mapp i nedladdningsklientens inställningar är en länk eller nås via en länk. Ange den här sökvägen i stället: {{realPath}}",
   "error.downloadClientFolderUnreachableNamed":
     "Mappen {{folder}} i nedladdningsklientens inställningar kan inte användas. Kontrollera att det är den fullständiga sökvägen till en befintlig mapp som Scryer har åtkomst till.",
   "error.weaverVersionUnsupportedNamed":

@@ -1204,6 +1204,8 @@ const nb: LocaleDictionary = {
     "Disken eller volumet for tittelmappen mangler.",
   "error.missingDriveNamed":
     "Tittelmappen {{titleFolder}} kan ikke nås: disken eller volumet {{missingDrive}} mangler.",
+  "error.downloadClientFolderBehindLinkNamed":
+    "En mappe i nedlastingsklientens innstillinger er en lenke eller nås gjennom en lenke. Skriv inn denne banen i stedet: {{realPath}}",
   "error.downloadClientFolderUnreachableNamed":
     "Mappen {{folder}} i nedlastingsklientens innstillinger kan ikke brukes. Kontroller at det er den fullstendige banen til en eksisterende mappe som Scryer har tilgang til.",
   "error.weaverVersionUnsupportedNamed":
