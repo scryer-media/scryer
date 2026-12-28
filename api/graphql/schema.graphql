@@ -46906,9 +46906,9 @@ type SubtitleResyncPreviewPayload {
 	"""
 	offsetMs: Int!
 	"""
-	Why the engine left the timing alone, such as `weak_alignment`.
+	Why the engine left the timing alone.
 	"""
-	skippedReason: String
+	skippedReason: SubtitleSyncSkipReasonValue
 	"""
 	The re-timed subtitle when the engine aligned it.
 	"""
@@ -47140,6 +47140,60 @@ type SubtitleStreamDetailPayload {
 	Whether the subtitle is the default stream.
 	"""
 	default: Boolean!
+}
+
+"""
+Why the sync engine left a subtitle's timing alone.
+"""
+enum SubtitleSyncSkipReasonValue {
+	"""
+	Subtitle sync is turned off.
+	"""
+	DISABLED
+	"""
+	The subtitle is forced; forced subtitles are not re-timed.
+	"""
+	FORCED_SUBTITLE
+	"""
+	The subtitle scored high enough not to need a re-sync.
+	"""
+	SCORE_ABOVE_THRESHOLD
+	"""
+	The subtitle sync plugin is not installed.
+	"""
+	SUBTITLE_SYNC_PLUGIN_NOT_INSTALLED
+	"""
+	The installed subtitle sync plugin is too old to use.
+	"""
+	SUBTITLE_SYNC_PLUGIN_REQUIRED
+	"""
+	The subtitle's format cannot be re-timed.
+	"""
+	UNSUPPORTED_SUBTITLE_FORMAT
+	"""
+	The audio track could not be read.
+	"""
+	AUDIO_DECODE_FAILED
+	"""
+	Too little speech or reference text was found to align against.
+	"""
+	NOT_ENOUGH_REFERENCE_SPANS
+	"""
+	No timing matched well enough.
+	"""
+	WEAK_ALIGNMENT
+	"""
+	Parts of the subtitle matched at different offsets.
+	"""
+	LOW_ALIGNMENT_CONSISTENCY
+	"""
+	The offset found is larger than the allowed maximum.
+	"""
+	OFFSET_EXCEEDS_MAXIMUM
+	"""
+	The subtitle is already in sync.
+	"""
+	OFFSET_TOO_SMALL
 }
 
 """

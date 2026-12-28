@@ -508,6 +508,79 @@ async fn an_upgrade_record_replaces_the_old_row_and_its_watch_in_one_write() {
     assert!(upgrade_rows(&ctx).await.is_empty());
 }
 
+/// A facet turned off for the instance is left out of the due rows, so its
+/// rows neither fill the page nor go away.
+#[tokio::test]
+async fn due_upgrades_leave_out_a_skipped_facet_and_keep_its_rows() {
+    let ctx = TestContext::new().await;
+    let (movie, movie_file) = seed_missing_movie(&ctx).await;
+    let series = create_catalog_title(
+        &ctx,
+        "Watched Series Fixture",
+        MediaFacet::Series,
+        vec![ExternalId::new("tvdb", "77002")],
+        vec![],
+        true,
+    )
+    .await;
+    let series_file = ctx
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: series.id.clone(),
+            file_path: "/synthetic/series/Watched Series Fixture/S01E01.mkv".to_string(),
+            size_bytes: 1_024,
+            quality_label: Some("1080p".into()),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    let downloads = SubtitleDownloadStore::new(ctx.db.datastore());
+    let wanted = SubtitleWantedStore::new(ctx.db.datastore());
+    let now = chrono::DateTime::from_timestamp(Utc::now().timestamp(), 0).unwrap();
+    for (id, title, file, minutes_due) in [
+        ("movie-sub", &movie, &movie_file, 10),
+        ("series-sub", &series, &series_file, 5),
+    ] {
+        let path = format!("/synthetic/{id}.eng.srt");
+        downloads
+            .insert(&synthetic_download(id, &title.id, file, &path))
+            .await
+            .unwrap();
+        wanted
+            .save_subtitle_upgrade(
+                &scryer_application::subtitles::upgrade::SubtitleUpgradeRow {
+                    subtitle_download_id: id.to_string(),
+                    media_file_id: file.clone(),
+                    title_id: title.id.clone(),
+                    score: 90,
+                    content_hash: "synthetic".to_string(),
+                    attempts: 0,
+                    due_at: now - Duration::minutes(minutes_due),
+                    expires_at: now + Duration::days(7),
+                },
+            )
+            .await
+            .unwrap();
+    }
+
+    for (skip, first) in [
+        (vec![], "movie-sub"),
+        (vec![MediaFacet::Movie], "series-sub"),
+    ] {
+        let due = wanted
+            .list_due_subtitle_upgrades(now, &skip, 1)
+            .await
+            .unwrap();
+        assert_eq!(
+            due.iter()
+                .map(|row| row.subtitle_download_id.as_str())
+                .collect::<Vec<_>>(),
+            vec![first]
+        );
+    }
+    assert_eq!(upgrade_rows(&ctx).await, vec!["movie-sub", "series-sub"]);
+}
+
 /// A subtitle the operator adjusted keeps its row, id and provider details,
 /// takes the synced flag, is marked adjusted, and is never upgraded again;
 /// other subtitles keep their watch. A discovered subtitle stays discovered.

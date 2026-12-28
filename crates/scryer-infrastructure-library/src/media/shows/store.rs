@@ -416,6 +416,18 @@ impl ShowRepository for ShowStore {
         list_collection_external_ids_query(self.read_target(), collection_id).await
     }
 
+    async fn list_external_ids_for_collections(
+        &self,
+        collection_ids: &[String],
+    ) -> AppResult<Vec<ScopedExternalId>> {
+        list_scoped_external_ids_query(
+            self.read_target(),
+            ExternalIdScope::Collection,
+            collection_ids,
+        )
+        .await
+    }
+
     async fn list_collections_for_titles(
         &self,
         title_ids: &[String],
@@ -629,6 +641,14 @@ impl ShowRepository for ShowStore {
         episode_id: &str,
     ) -> AppResult<Vec<ScopedExternalId>> {
         list_episode_external_ids_query(self.read_target(), episode_id).await
+    }
+
+    async fn list_external_ids_for_episodes(
+        &self,
+        episode_ids: &[String],
+    ) -> AppResult<Vec<ScopedExternalId>> {
+        list_scoped_external_ids_query(self.read_target(), ExternalIdScope::Episode, episode_ids)
+            .await
     }
 
     async fn list_episode_external_ids_for_title(
@@ -1774,6 +1794,52 @@ async fn list_collection_external_ids_query(
     )
     .await?;
     rows.iter().map(row_to_scoped_external_id).collect()
+}
+
+/// What a scoped external id belongs to.
+#[derive(Clone, Copy)]
+enum ExternalIdScope {
+    Collection,
+    Episode,
+}
+
+/// The external ids of many collections or episodes: each one's rows as
+/// [`list_collection_external_ids_query`] or
+/// [`list_episode_external_ids_query`] returns them.
+async fn list_scoped_external_ids_query(
+    target: SqlTarget<'_>,
+    scope: ExternalIdScope,
+    scope_ids: &[String],
+) -> AppResult<Vec<ScopedExternalId>> {
+    if scope_ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let (table, column) = match scope {
+        ExternalIdScope::Collection => ("collection_external_ids", "collection_id"),
+        ExternalIdScope::Episode => ("episode_external_ids", "episode_id"),
+    };
+    // A split list is distinct, so each scope's rows come from one statement.
+    let (scope_ids, per_statement) = id_list_statements(
+        scope_ids,
+        1,
+        0,
+        max_binds_for_target(target),
+        SQL_BIND_CHUNK,
+    );
+    let mut external_ids = Vec::new();
+    for chunk in scope_ids.chunks(per_statement) {
+        let sql = format!(
+            "SELECT {column} AS scope_id, source, external_id, provenance, source_scope \
+             FROM {table} WHERE {column} IN ({}) \
+             ORDER BY {column} ASC, source ASC, external_id ASC, source_scope ASC",
+            bind_placeholders(chunk.len())
+        );
+        let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+        for row in &SqlRuntime::fetch_all(SqlExec::Target(target), &sql, &args).await? {
+            external_ids.push(row_to_scoped_external_id(row)?);
+        }
+    }
+    Ok(external_ids)
 }
 
 async fn list_collections_for_titles_query(
@@ -4496,6 +4562,14 @@ mod collection_ordered_path_tests {
             );
         }
         assert_eq!(key(&batched), key(&per_episode));
+        let picked = super::list_scoped_external_ids_query(
+            target(),
+            super::ExternalIdScope::Episode,
+            &["ep-a2".into(), "ep-none".into(), "ep-a1".into()],
+        )
+        .await
+        .expect("listing by episode ids");
+        assert_eq!(key(&picked), key(&per_episode));
         assert_eq!(
             key(&batched),
             [

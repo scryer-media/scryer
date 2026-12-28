@@ -35,6 +35,7 @@ import type {
   ExternalSubtitleRecord,
   ImageSubtitleSource,
   SubtitleResyncPreview,
+  SubtitleSyncSkipReason,
   SubtitleTextPreview,
   SubtitleToolsMediaFile,
 } from "@/lib/types/subtitles";
@@ -50,14 +51,20 @@ const EMBEDDED_TEXT_CODECS = new Set([
 const MATROSKA_CONTAINERS = ["matroska", "webm", "mkv"];
 const NO_CHOICE = "none";
 
-/** Sync engine skip codes, grouped by what the operator can do about them. */
-const SKIP_REASON_KEYS: Readonly<Record<string, string>> = {
-  offset_too_small: "subtitle.tools.skip.alreadyInSync",
-  offset_exceeds_maximum: "subtitle.tools.skip.offsetTooLarge",
-  audio_decode_failed: "subtitle.tools.skip.audioUnreadable",
-  unsupported_subtitle_format: "subtitle.tools.skip.formatUnsupported",
-  subtitle_sync_plugin_not_installed: "subtitle.tools.skip.pluginMissing",
-  subtitle_sync_plugin_required: "subtitle.tools.skip.pluginMissing",
+/** Sync engine skip reasons, grouped by what the operator can do about them. */
+const SKIP_REASON_KEYS: Readonly<Record<SubtitleSyncSkipReason, string>> = {
+  DISABLED: "subtitle.tools.skip.noMatch",
+  FORCED_SUBTITLE: "subtitle.tools.skip.noMatch",
+  SCORE_ABOVE_THRESHOLD: "subtitle.tools.skip.noMatch",
+  SUBTITLE_SYNC_PLUGIN_NOT_INSTALLED: "subtitle.tools.skip.pluginMissing",
+  SUBTITLE_SYNC_PLUGIN_REQUIRED: "subtitle.tools.skip.pluginMissing",
+  UNSUPPORTED_SUBTITLE_FORMAT: "subtitle.tools.skip.formatUnsupported",
+  AUDIO_DECODE_FAILED: "subtitle.tools.skip.audioUnreadable",
+  NOT_ENOUGH_REFERENCE_SPANS: "subtitle.tools.skip.noMatch",
+  WEAK_ALIGNMENT: "subtitle.tools.skip.noMatch",
+  LOW_ALIGNMENT_CONSISTENCY: "subtitle.tools.skip.noMatch",
+  OFFSET_EXCEEDS_MAXIMUM: "subtitle.tools.skip.offsetTooLarge",
+  OFFSET_TOO_SMALL: "subtitle.tools.skip.alreadyInSync",
 };
 
 function isEmbeddedTextReference(
@@ -320,9 +327,12 @@ export function SubtitleToolsDialog({
     }
   }, [client, onApplied, onClose, previewed, setGlobalStatus, subtitle.id, t]);
 
-  const skipKey = resync?.skippedReason
-    ? (SKIP_REASON_KEYS[resync.skippedReason] ?? "subtitle.tools.skip.noMatch")
-    : null;
+  // A reason this build does not know has no key and reads as no match.
+  const skippedReason = resync?.skippedReason;
+  const skipKey =
+    skippedReason && Object.hasOwn(SKIP_REASON_KEYS, skippedReason)
+      ? SKIP_REASON_KEYS[skippedReason]
+      : null;
 
   return (
     <Dialog

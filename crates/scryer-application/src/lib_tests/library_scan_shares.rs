@@ -673,6 +673,7 @@ async fn a_file_restored_to_a_share_is_tracked_again() {
             episode_ids: None,
             media_row: None,
             link_target: None,
+            swap: None,
         },
         crate::location::model::VerificationDepth::Full,
     )

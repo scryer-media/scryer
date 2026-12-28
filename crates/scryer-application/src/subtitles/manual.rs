@@ -74,10 +74,24 @@ pub struct SubtitleResyncPreview {
     pub subtitle_id: String,
     pub aligned: bool,
     pub offset_ms: i64,
-    /// Why the engine did not re-time the subtitle, as a stable label.
-    pub skipped_reason: Option<String>,
+    /// Why the engine did not re-time the subtitle.
+    pub skipped_reason: Option<sync::SyncSkipReason>,
     /// The re-timed subtitle, cut to [`MAX_SUBTITLE_PREVIEW_BYTES`].
     pub preview: Option<SubtitleTextPreview>,
+}
+
+/// Where the container keeps the audio stream the catalog lists at `index`.
+/// The catalog's list follows the last scan's streams; when the two differ
+/// in length, as for a file whose list was imported, no position is taken.
+fn audio_container_index(media_file: &TitleMediaFile, index: usize) -> Option<u32> {
+    let streams = media_file
+        .analysis_details
+        .program_streams(scryer_media_types::StreamKind::Audio)
+        .collect::<Vec<_>>();
+    if streams.len() != media_file.audio_streams.len() {
+        return None;
+    }
+    streams.get(index)?.metadata.container_index
 }
 
 struct ManualSubtitle {
@@ -397,10 +411,7 @@ impl AppUseCase {
             subtitle_id: subtitle.record.id.clone(),
             aligned: preview.result.applied,
             offset_ms: preview.result.offset_ms,
-            skipped_reason: preview
-                .result
-                .skipped_reason
-                .map(|reason| reason.label().to_string()),
+            skipped_reason: preview.result.skipped_reason,
             preview: preview
                 .rewritten
                 .map(|bytes| text_preview(&subtitle, &bytes, None)),
@@ -656,6 +667,7 @@ impl AppUseCase {
                         )
                     })?;
                 Some(sync::SyncAudioTrack {
+                    container_index: audio_container_index(&subtitle.media_file, index),
                     language: stream.language.clone().unwrap_or_default(),
                     codec: stream.codec.clone(),
                     profile: stream.profile.clone(),

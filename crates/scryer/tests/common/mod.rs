@@ -940,6 +940,15 @@ impl SubtitleDownloadRepository for TestLibraryStateStore {
             .await
     }
 
+    async fn list_blocklist_for_media_files(
+        &self,
+        media_file_ids: &[String],
+    ) -> AppResult<Vec<scryer_domain::SubtitleBlocklistEntry>> {
+        self.subtitle_downloads
+            .list_blocklist_for_media_files(media_file_ids)
+            .await
+    }
+
     async fn insert(&self, download: &scryer_domain::SubtitleDownload) -> AppResult<()> {
         self.subtitle_downloads.insert(download).await
     }

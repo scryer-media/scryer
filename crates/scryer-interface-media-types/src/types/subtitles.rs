@@ -114,6 +114,36 @@ pub struct SubtitleResyncInput {
     pub embedded_subtitle_stream: Option<i32>,
 }
 
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// Why the sync engine left a subtitle's timing alone.
+pub enum SubtitleSyncSkipReasonValue {
+    /// Subtitle sync is turned off.
+    Disabled,
+    /// The subtitle is forced; forced subtitles are not re-timed.
+    ForcedSubtitle,
+    /// The subtitle scored high enough not to need a re-sync.
+    ScoreAboveThreshold,
+    /// The subtitle sync plugin is not installed.
+    SubtitleSyncPluginNotInstalled,
+    /// The installed subtitle sync plugin is too old to use.
+    SubtitleSyncPluginRequired,
+    /// The subtitle's format cannot be re-timed.
+    UnsupportedSubtitleFormat,
+    /// The audio track could not be read.
+    AudioDecodeFailed,
+    /// Too little speech or reference text was found to align against.
+    NotEnoughReferenceSpans,
+    /// No timing matched well enough.
+    WeakAlignment,
+    /// Parts of the subtitle matched at different offsets.
+    LowAlignmentConsistency,
+    /// The offset found is larger than the allowed maximum.
+    OffsetExceedsMaximum,
+    /// The subtitle is already in sync.
+    OffsetTooSmall,
+}
+
 #[derive(SimpleObject)]
 /// A re-sync worked out by the sync engine. Nothing is written.
 pub struct SubtitleResyncPreviewPayload {
@@ -123,8 +153,8 @@ pub struct SubtitleResyncPreviewPayload {
     pub aligned: bool,
     /// Offset the engine found, in milliseconds.
     pub offset_ms: i32,
-    /// Why the engine left the timing alone, such as `weak_alignment`.
-    pub skipped_reason: Option<String>,
+    /// Why the engine left the timing alone.
+    pub skipped_reason: Option<SubtitleSyncSkipReasonValue>,
     /// The re-timed subtitle when the engine aligned it.
     pub preview: Option<SubtitleTextPreviewPayload>,
 }

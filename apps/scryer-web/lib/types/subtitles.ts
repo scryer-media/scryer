@@ -69,11 +69,26 @@ export type SubtitleOcrState = "IMMEDIATE" | "BACKLOG" | "FAILED";
 /** Which files the Wanted subtitles list keeps by their OCR state. */
 export type SubtitleMissingOcrFilter = "ANY" | SubtitleOcrState | "NONE";
 
+/** Why the sync engine left a subtitle's timing alone. */
+export type SubtitleSyncSkipReason =
+  | "DISABLED"
+  | "FORCED_SUBTITLE"
+  | "SCORE_ABOVE_THRESHOLD"
+  | "SUBTITLE_SYNC_PLUGIN_NOT_INSTALLED"
+  | "SUBTITLE_SYNC_PLUGIN_REQUIRED"
+  | "UNSUPPORTED_SUBTITLE_FORMAT"
+  | "AUDIO_DECODE_FAILED"
+  | "NOT_ENOUGH_REFERENCE_SPANS"
+  | "WEAK_ALIGNMENT"
+  | "LOW_ALIGNMENT_CONSISTENCY"
+  | "OFFSET_EXCEEDS_MAXIMUM"
+  | "OFFSET_TOO_SMALL";
+
 export type SubtitleResyncPreview = {
   externalSubtitleId: string;
   aligned: boolean;
   offsetMs: number;
-  skippedReason: string | null;
+  skippedReason: SubtitleSyncSkipReason | null;
   preview: SubtitleTextPreview | null;
 };
 

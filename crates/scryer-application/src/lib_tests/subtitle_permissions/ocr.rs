@@ -322,6 +322,76 @@ async fn an_imported_file_is_made_at_once_and_its_language_is_not_searched() {
     assert_eq!(fixture.wanted.writes(), writes);
 }
 
+/// A file that arrived while no generator was installed waits; installing one
+/// wakes the worker for it.
+#[tokio::test]
+async fn installing_a_generator_wakes_the_worker_for_files_already_waiting() {
+    let fixture = seed_ocr_import(true).await;
+    let movie = fixture.base.movie_media_file_id.clone();
+    let control = &fixture.base.search_control;
+    let output = control.generator_output.lock().unwrap().take();
+    let wake = fixture.app().runtime.plugins.subtitle_ocr_wake.clone();
+    fixture.import_movie().await;
+    tokio::time::timeout(BOUND, wake.notified())
+        .await
+        .expect("the import woke the worker");
+    assert_eq!(fixture.immediate_pass().await, 0);
+    assert_eq!(
+        fixture.state(&movie).await,
+        Some((Some(SubtitleOcrState::Immediate), None))
+    );
+
+    // A reload that installs no generator wakes nothing: a wake it left
+    // would be taken by this first poll.
+    fixture.app().reload_plugin_providers().await.unwrap();
+    assert!(
+        tokio::time::timeout(std::time::Duration::ZERO, wake.notified())
+            .await
+            .is_err()
+    );
+
+    *control.generator_on_reload.lock().unwrap() = output;
+    fixture.app().reload_plugin_providers().await.unwrap();
+    tokio::time::timeout(BOUND, wake.notified())
+        .await
+        .expect("the installed generator woke the worker");
+    assert_eq!(fixture.immediate_pass().await, 1);
+    assert_eq!(fixture.row(&movie).await, None);
+
+    // The same generators again are no news.
+    fixture.app().reload_plugin_providers().await.unwrap();
+    assert!(
+        tokio::time::timeout(std::time::Duration::ZERO, wake.notified())
+            .await
+            .is_err()
+    );
+}
+
+/// Working one file's row out again reads that file, not its whole title.
+#[tokio::test]
+async fn both_lanes_work_out_only_the_rows_of_the_files_they_worked() {
+    let fixture = seed_ocr_import(true).await;
+    let movie = fixture.base.movie_media_file_id.clone();
+    let series = fixture.base.series_media_file_id.clone();
+    fixture.import_movie().await;
+    let title_reads = fixture.wanted.title_reads();
+
+    assert_eq!(fixture.immediate_pass().await, 1);
+    let summary = fixture
+        .app()
+        .run_subtitle_ocr_backlog_until(
+            &CancellationToken::new(),
+            Utc::now() + chrono::Duration::hours(5),
+            &Utc::now,
+        )
+        .await
+        .unwrap();
+    assert_eq!((summary.made, summary.failed, summary.left), (1, 0, 0));
+    assert_eq!(fixture.row(&movie).await, None);
+    assert_eq!(fixture.row(&series).await, None);
+    assert_eq!(fixture.wanted.title_reads(), title_reads);
+}
+
 #[tokio::test]
 async fn an_idle_pass_writes_nothing() {
     let fixture = seed_ocr(true, true).await;
