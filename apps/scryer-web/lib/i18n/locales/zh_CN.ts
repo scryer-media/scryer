@@ -16326,18 +16326,22 @@ const zh_CN: LocaleDictionary = {
   "optical.reader.makemkvNetwork":
     "MakeMKV 运行时会通过网络联系其开发商，Scryer 无法关闭此行为。",
   "optical.place.worker":
-    "光盘保留在读取它的工作节点上。该节点制作标题，并且只将标题发送到 Scryer。",
+    "从光盘读取的内容保留在读取它的工作节点上。该节点制作标题，并且只将标题发送到 Scryer。",
   "optical.place.profileEncodes":
-    "由于读取光盘的工作节点无法按质量配置文件对标题进行编码，整张光盘将发送到 Scryer。",
+    "由于读取光盘的工作节点无法按质量配置文件对标题进行编码，从光盘读取的内容将发送到 Scryer。",
   "optical.place.discFormat": "由于这是 DVD，整张光盘将发送到 Scryer。",
   "optical.place.titlesNotChosen":
     "由于读取前未选择标题，整张光盘将发送到 Scryer。",
   "optical.place.workerTooOld":
-    "由于该工作节点的版本无法从自己的副本制作标题，整张光盘将发送到 Scryer。",
+    "由于该工作节点的版本无法从自己的副本制作标题，从光盘读取的内容将发送到 Scryer。",
   "optical.place.workerCannotCopy":
-    "由于该工作节点无法复制标题，整张光盘将发送到 Scryer。",
+    "由于该工作节点无法复制标题，从光盘读取的内容将发送到 Scryer。",
+  "optical.place.workerGetsNoJobs":
+    "由于读取光盘的工作节点目前不会被分配转码任务，从光盘读取的内容将发送到 Scryer。",
+  "optical.place.workerLacksRoom":
+    "由于该工作节点没有足够的可用空间来制作标题，从光盘读取的内容将发送到 Scryer。",
   "optical.place.alreadyStarted":
-    "由于先前的读取已发送部分内容，整张光盘将发送到 Scryer。",
+    "由于先前的读取已发送部分内容，从光盘读取的内容将发送到 Scryer。",
   "optical.reader.ready": "{{reader}} 就绪",
   "optical.reader.missingExecutable": "{{reader}}：未安装",
   "optical.reader.missingKeys": "{{reader}}：缺少密钥文件",

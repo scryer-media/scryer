@@ -218,7 +218,8 @@ pub enum OpticalDiscPlaceValue {
 }
 
 /// Why what a read reads, the whole disc or the parts of it the chosen titles
-/// play, is sent to Scryer and does not stay on the worker that reads it. Each value is the `OPTICAL_*` code Scryer stores.
+/// play, is sent to Scryer and does not stay on the worker that reads it.
+/// Each value is the `OPTICAL_*` code Scryer stores.
 #[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
 #[graphql(name = "OpticalUploadReason")]
 pub enum OpticalUploadReasonValue {
@@ -239,7 +240,15 @@ pub enum OpticalUploadReasonValue {
     /// The worker reads discs, but cannot copy a title's streams.
     #[graphql(name = "OPTICAL_UPLOAD_WORKER_CANNOT_COPY")]
     WorkerCannotCopy,
-    /// Scryer has some of the disc from an earlier read already.
+    /// The worker reads discs, but is given no transcode jobs now, so nothing
+    /// would make the titles from what it kept.
+    #[graphql(name = "OPTICAL_UPLOAD_WORKER_GETS_NO_JOBS")]
+    WorkerGetsNoJobs,
+    /// The worker's scratch folder has no room to make a title beside what it
+    /// reads.
+    #[graphql(name = "OPTICAL_UPLOAD_WORKER_LACKS_ROOM")]
+    WorkerLacksRoom,
+    /// Scryer has some of what is read from an earlier read already.
     #[graphql(name = "OPTICAL_UPLOAD_ALREADY_STARTED")]
     AlreadyStarted,
 }

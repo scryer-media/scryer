@@ -1071,6 +1071,7 @@ impl scryer_application::transcoding::jobs::TranscodeAssembler for KeepJoinedCop
     async fn assemble(
         &self,
         request: scryer_application::transcoding::jobs::AssemblyRequest,
+        progress: scryer_application::transcoding::jobs::JoinProgress,
     ) -> Result<
         scryer_application::transcoding::jobs::AssembledFile,
         scryer_application::transcoding::jobs::AssemblyFailure,
@@ -1078,7 +1079,7 @@ impl scryer_application::transcoding::jobs::TranscodeAssembler for KeepJoinedCop
         let dir = self.copies.join(&request.job_id);
         let output = request.output.clone();
         let joined = scryer_interface_transcode_link::MatroskaJoinAssembler
-            .assemble(request)
+            .assemble(request, progress)
             .await?;
         tokio::fs::create_dir_all(&dir)
             .await

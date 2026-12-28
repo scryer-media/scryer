@@ -26,13 +26,15 @@ test("an open import says where its disc goes, and why it is sent", () => {
         "OPTICAL_UPLOAD_TITLES_NOT_CHOSEN",
         "OPTICAL_UPLOAD_WORKER_TOO_OLD",
         "OPTICAL_UPLOAD_WORKER_CANNOT_COPY",
+        "OPTICAL_UPLOAD_WORKER_GETS_NO_JOBS",
+        "OPTICAL_UPLOAD_WORKER_LACKS_ROOM",
         "OPTICAL_UPLOAD_ALREADY_STARTED",
       ] as const
     ).map((discUploadReason) =>
       opticalDiscPlaceKey({ ...row, discUploadReason }),
     ),
   ];
-  assert.equal(new Set(keys).size, 7);
+  assert.equal(new Set(keys).size, 9);
   for (const key of keys) assert.ok(key !== null && key in en, String(key));
   assert.equal(
     opticalDiscPlaceKey({ ...row, state: "COMPLETED", discPlace: "WORKER" }),

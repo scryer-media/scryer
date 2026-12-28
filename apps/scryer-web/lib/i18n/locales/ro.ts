@@ -18512,19 +18512,23 @@ const ro: LocaleDictionary = {
   "optical.reader.makemkvNetwork":
     "MakeMKV contactează producătorul prin rețea când rulează, iar Scryer nu poate dezactiva acest lucru.",
   "optical.place.worker":
-    "Discul rămâne pe lucrătorul care îl citește. Acesta creează titlurile și le trimite doar pe ele către Scryer.",
+    "Ce se citește de pe disc rămâne pe lucrătorul care îl citește. Acesta creează titlurile și le trimite doar pe ele către Scryer.",
   "optical.place.profileEncodes":
-    "Întregul disc este trimis către Scryer, deoarece lucrătorul care îl citește nu poate codifica titlurile cu profilul de calitate.",
+    "Ce se citește de pe disc este trimis către Scryer, deoarece lucrătorul care îl citește nu poate codifica titlurile cu profilul de calitate.",
   "optical.place.discFormat":
     "Întregul disc este trimis către Scryer, deoarece este un DVD.",
   "optical.place.titlesNotChosen":
     "Întregul disc este trimis către Scryer, deoarece niciun titlu nu a fost ales înainte de citire.",
   "optical.place.workerTooOld":
-    "Întregul disc este trimis către Scryer, deoarece versiunea lucrătorului nu poate crea titluri din propria copie.",
+    "Ce se citește de pe disc este trimis către Scryer, deoarece versiunea lucrătorului nu poate crea titluri din propria copie.",
   "optical.place.workerCannotCopy":
-    "Întregul disc este trimis către Scryer, deoarece lucrătorul nu îi poate copia titlurile.",
+    "Ce se citește de pe disc este trimis către Scryer, deoarece lucrătorul nu poate copia titlurile.",
+  "optical.place.workerGetsNoJobs":
+    "Ce se citește de pe disc este trimis către Scryer, deoarece lucrătorul care îl citește nu primește lucrări de transcodare în acest moment.",
+  "optical.place.workerLacksRoom":
+    "Ce se citește de pe disc este trimis către Scryer, deoarece lucrătorul nu are suficient spațiu liber pentru a crea titlurile.",
   "optical.place.alreadyStarted":
-    "Întregul disc este trimis către Scryer, deoarece o citire anterioară a trimis deja o parte din el.",
+    "Ce se citește de pe disc este trimis către Scryer, deoarece o citire anterioară a trimis deja o parte.",
   "optical.reader.ready": "{{reader}} pregătit",
   "optical.reader.missingExecutable": "{{reader}}: nu este instalat",
   "optical.reader.missingKeys": "{{reader}}: lipsește fișierul de chei",

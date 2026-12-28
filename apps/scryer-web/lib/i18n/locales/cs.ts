@@ -17949,19 +17949,23 @@ const cs: LocaleDictionary = {
   "optical.reader.makemkvNetwork":
     "MakeMKV se při spuštění spojí po síti se svým výrobcem a Scryer to nemůže vypnout.",
   "optical.place.worker":
-    "Disk zůstává na workeru, který ho čte. Ten vytvoří tituly a do Scryeru pošle jen je.",
+    "To, co se z disku přečte, zůstává na workeru, který ho čte. Ten vytvoří tituly a do Scryeru pošle jen je.",
   "optical.place.profileEncodes":
-    "Celý disk se posílá do Scryeru, protože worker, který ho čte, neumí jeho tituly překódovat podle profilu kvality.",
+    "To, co se z disku přečte, se posílá do Scryeru, protože worker, který ho čte, neumí tituly překódovat podle profilu kvality.",
   "optical.place.discFormat":
     "Celý disk se posílá do Scryeru, protože jde o DVD.",
   "optical.place.titlesNotChosen":
     "Celý disk se posílá do Scryeru, protože před čtením nebyl vybrán žádný titul.",
   "optical.place.workerTooOld":
-    "Celý disk se posílá do Scryeru, protože verze workeru neumí vytvářet tituly z vlastní kopie.",
+    "To, co se z disku přečte, se posílá do Scryeru, protože verze workeru neumí vytvářet tituly z vlastní kopie.",
   "optical.place.workerCannotCopy":
-    "Celý disk se posílá do Scryeru, protože worker neumí jeho tituly zkopírovat.",
+    "To, co se z disku přečte, se posílá do Scryeru, protože worker neumí tituly zkopírovat.",
+  "optical.place.workerGetsNoJobs":
+    "To, co se z disku přečte, se posílá do Scryeru, protože worker, který ho čte, teď nedostává žádné úlohy překódování.",
+  "optical.place.workerLacksRoom":
+    "To, co se z disku přečte, se posílá do Scryeru, protože worker má na vytvoření titulů málo volného místa.",
   "optical.place.alreadyStarted":
-    "Celý disk se posílá do Scryeru, protože jeho část už poslalo dřívější čtení.",
+    "To, co se z disku přečte, se posílá do Scryeru, protože část už poslalo dřívější čtení.",
   "optical.reader.ready": "{{reader}} připraven",
   "optical.reader.missingExecutable": "{{reader}}: není nainstalován",
   "optical.reader.missingKeys": "{{reader}}: chybí soubor s klíči",

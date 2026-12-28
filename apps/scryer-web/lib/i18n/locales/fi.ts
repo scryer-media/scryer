@@ -18130,19 +18130,23 @@ const fi: LocaleDictionary = {
   "optical.reader.makemkvNetwork":
     "MakeMKV ottaa ajettaessa yhteyden valmistajaansa verkon kautta, eikä Scryer voi estää sitä.",
   "optical.place.worker":
-    "Levy pysyy työntekijällä, joka lukee sen. Työntekijä tekee nimikkeet ja lähettää vain ne Scryeriin.",
+    "Levyltä luettu sisältö pysyy työntekijällä, joka lukee levyn. Työntekijä tekee nimikkeet ja lähettää vain ne Scryeriin.",
   "optical.place.profileEncodes":
-    "Koko levy lähetetään Scryeriin, koska sen lukeva työntekijä ei voi koodata sen nimikkeitä laatuprofiililla.",
+    "Levyltä luettu sisältö lähetetään Scryeriin, koska levyn lukeva työntekijä ei voi koodata nimikkeitä laatuprofiililla.",
   "optical.place.discFormat":
     "Koko levy lähetetään Scryeriin, koska se on DVD.",
   "optical.place.titlesNotChosen":
     "Koko levy lähetetään Scryeriin, koska yhtään nimikettä ei valittu ennen lukua.",
   "optical.place.workerTooOld":
-    "Koko levy lähetetään Scryeriin, koska työntekijän versio ei osaa tehdä nimikkeitä omasta kopiostaan.",
+    "Levyltä luettu sisältö lähetetään Scryeriin, koska työntekijän versio ei osaa tehdä nimikkeitä omasta kopiostaan.",
   "optical.place.workerCannotCopy":
-    "Koko levy lähetetään Scryeriin, koska työntekijä ei voi kopioida sen nimikkeitä.",
+    "Levyltä luettu sisältö lähetetään Scryeriin, koska työntekijä ei voi kopioida nimikkeitä.",
+  "optical.place.workerGetsNoJobs":
+    "Levyltä luettu sisältö lähetetään Scryeriin, koska levyn lukevalle työntekijälle ei anneta tällä hetkellä transkoodaustöitä.",
+  "optical.place.workerLacksRoom":
+    "Levyltä luettu sisältö lähetetään Scryeriin, koska työntekijällä on liian vähän vapaata tilaa nimikkeiden tekemiseen.",
   "optical.place.alreadyStarted":
-    "Koko levy lähetetään Scryeriin, koska aiempi luku lähetti jo osan siitä.",
+    "Levyltä luettu sisältö lähetetään Scryeriin, koska aiempi luku lähetti jo osan siitä.",
   "optical.reader.ready": "{{reader}} valmis",
   "optical.reader.missingExecutable": "{{reader}}: ei asennettu",
   "optical.reader.missingKeys": "{{reader}}: avaintiedosto puuttuu",

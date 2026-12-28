@@ -18563,19 +18563,23 @@ const fr: LocaleDictionary = {
   "optical.reader.makemkvNetwork":
     "MakeMKV contacte son éditeur par le réseau lorsqu'il s'exécute, et Scryer ne peut pas le désactiver.",
   "optical.place.worker":
-    "Le disque reste sur le worker qui le lit. Celui-ci crée les titres et n'envoie qu'eux à Scryer.",
+    "Ce qui est lu du disque reste sur le worker qui le lit. Celui-ci crée les titres et n'envoie qu'eux à Scryer.",
   "optical.place.profileEncodes":
-    "Le disque entier est envoyé à Scryer, car le worker qui le lit ne peut pas encoder ses titres avec le profil de qualité.",
+    "Ce qui est lu du disque est envoyé à Scryer, car le worker qui le lit ne peut pas encoder les titres avec le profil de qualité.",
   "optical.place.discFormat":
     "Le disque entier est envoyé à Scryer, car c'est un DVD.",
   "optical.place.titlesNotChosen":
     "Le disque entier est envoyé à Scryer, car aucun titre n'a été choisi avant la lecture.",
   "optical.place.workerTooOld":
-    "Le disque entier est envoyé à Scryer, car la version du worker ne peut pas créer de titres à partir de sa propre copie.",
+    "Ce qui est lu du disque est envoyé à Scryer, car la version du worker ne peut pas créer de titres à partir de sa propre copie.",
   "optical.place.workerCannotCopy":
-    "Le disque entier est envoyé à Scryer, car le worker ne peut pas copier ses titres.",
+    "Ce qui est lu du disque est envoyé à Scryer, car le worker ne peut pas copier les titres.",
+  "optical.place.workerGetsNoJobs":
+    "Ce qui est lu du disque est envoyé à Scryer, car le worker qui le lit ne reçoit aucune tâche de transcodage pour le moment.",
+  "optical.place.workerLacksRoom":
+    "Ce qui est lu du disque est envoyé à Scryer, car le worker n'a pas assez d'espace libre pour créer les titres.",
   "optical.place.alreadyStarted":
-    "Le disque entier est envoyé à Scryer, car une lecture précédente en a déjà envoyé une partie.",
+    "Ce qui est lu du disque est envoyé à Scryer, car une lecture précédente en a déjà envoyé une partie.",
   "optical.reader.ready": "{{reader}} prêt",
   "optical.reader.missingExecutable": "{{reader}} : non installé",
   "optical.reader.missingKeys": "{{reader}} : fichier de clés manquant",

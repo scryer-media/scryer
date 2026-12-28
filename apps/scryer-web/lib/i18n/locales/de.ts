@@ -18429,19 +18429,23 @@ const de: LocaleDictionary = {
   "optical.reader.makemkvNetwork":
     "MakeMKV kontaktiert beim Ausführen seinen Hersteller über das Netzwerk, und Scryer kann das nicht abschalten.",
   "optical.place.worker":
-    "Die Disc bleibt auf dem Worker, der sie liest. Er erstellt die Titel und sendet nur diese an Scryer.",
+    "Was von der Disc gelesen wird, bleibt auf dem Worker, der sie liest. Er erstellt die Titel und sendet nur diese an Scryer.",
   "optical.place.profileEncodes":
-    "Die ganze Disc wird an Scryer gesendet, weil der Worker, der sie liest, ihre Titel nicht mit dem Qualitätsprofil kodieren kann.",
+    "Was von der Disc gelesen wird, wird an Scryer gesendet, weil der Worker, der sie liest, die Titel nicht mit dem Qualitätsprofil kodieren kann.",
   "optical.place.discFormat":
     "Die ganze Disc wird an Scryer gesendet, weil sie eine DVD ist.",
   "optical.place.titlesNotChosen":
     "Die ganze Disc wird an Scryer gesendet, weil vor dem Lesen kein Titel gewählt wurde.",
   "optical.place.workerTooOld":
-    "Die ganze Disc wird an Scryer gesendet, weil die Version des Workers keine Titel aus der eigenen Kopie erstellen kann.",
+    "Was von der Disc gelesen wird, wird an Scryer gesendet, weil die Version des Workers keine Titel aus der eigenen Kopie erstellen kann.",
   "optical.place.workerCannotCopy":
-    "Die ganze Disc wird an Scryer gesendet, weil der Worker ihre Titel nicht kopieren kann.",
+    "Was von der Disc gelesen wird, wird an Scryer gesendet, weil der Worker die Titel nicht kopieren kann.",
+  "optical.place.workerGetsNoJobs":
+    "Was von der Disc gelesen wird, wird an Scryer gesendet, weil der Worker, der sie liest, derzeit keine Transkodierungsaufträge erhält.",
+  "optical.place.workerLacksRoom":
+    "Was von der Disc gelesen wird, wird an Scryer gesendet, weil der Worker zu wenig freien Speicherplatz hat, um die Titel zu erstellen.",
   "optical.place.alreadyStarted":
-    "Die ganze Disc wird an Scryer gesendet, weil ein früherer Lesevorgang schon einen Teil davon gesendet hat.",
+    "Was von der Disc gelesen wird, wird an Scryer gesendet, weil ein früherer Lesevorgang schon einen Teil davon gesendet hat.",
   "optical.reader.ready": "{{reader}} bereit",
   "optical.reader.missingExecutable": "{{reader}}: nicht installiert",
   "optical.reader.missingKeys": "{{reader}}: Schlüsseldatei fehlt",

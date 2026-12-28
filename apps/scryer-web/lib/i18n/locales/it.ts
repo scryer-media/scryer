@@ -18423,19 +18423,23 @@ const it: LocaleDictionary = {
   "optical.reader.makemkvNetwork":
     "MakeMKV contatta il suo produttore tramite la rete quando è in esecuzione, e Scryer non può disattivarlo.",
   "optical.place.worker":
-    "Il disco resta sul worker che lo legge. Il worker ne crea i titoli e invia solo quelli a Scryer.",
+    "Ciò che viene letto dal disco resta sul worker che lo legge. Il worker crea i titoli e invia solo quelli a Scryer.",
   "optical.place.profileEncodes":
-    "L'intero disco viene inviato a Scryer perché il worker che lo legge non può codificare i suoi titoli con il profilo di qualità.",
+    "Ciò che viene letto dal disco viene inviato a Scryer perché il worker che lo legge non può codificare i titoli con il profilo di qualità.",
   "optical.place.discFormat":
     "L'intero disco viene inviato a Scryer perché è un DVD.",
   "optical.place.titlesNotChosen":
     "L'intero disco viene inviato a Scryer perché nessun titolo è stato scelto prima della lettura.",
   "optical.place.workerTooOld":
-    "L'intero disco viene inviato a Scryer perché la versione del worker non può creare titoli dalla propria copia.",
+    "Ciò che viene letto dal disco viene inviato a Scryer perché la versione del worker non può creare titoli dalla propria copia.",
   "optical.place.workerCannotCopy":
-    "L'intero disco viene inviato a Scryer perché il worker non può copiarne i titoli.",
+    "Ciò che viene letto dal disco viene inviato a Scryer perché il worker non può copiare i titoli.",
+  "optical.place.workerGetsNoJobs":
+    "Ciò che viene letto dal disco viene inviato a Scryer perché il worker che lo legge al momento non riceve lavori di transcodifica.",
+  "optical.place.workerLacksRoom":
+    "Ciò che viene letto dal disco viene inviato a Scryer perché il worker non ha abbastanza spazio libero per creare i titoli.",
   "optical.place.alreadyStarted":
-    "L'intero disco viene inviato a Scryer perché una lettura precedente ne ha già inviato una parte.",
+    "Ciò che viene letto dal disco viene inviato a Scryer perché una lettura precedente ne ha già inviato una parte.",
   "optical.reader.ready": "{{reader}} pronto",
   "optical.reader.missingExecutable": "{{reader}}: non installato",
   "optical.reader.missingKeys": "{{reader}}: file delle chiavi mancante",

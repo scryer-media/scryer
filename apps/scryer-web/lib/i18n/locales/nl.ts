@@ -18257,19 +18257,23 @@ const nl: LocaleDictionary = {
   "optical.reader.makemkvNetwork":
     "MakeMKV neemt tijdens het draaien via het netwerk contact op met de leverancier, en Scryer kan dat niet uitschakelen.",
   "optical.place.worker":
-    "De schijf blijft op de worker die hem leest. Die maakt de titels en stuurt alleen die naar Scryer.",
+    "Wat van de schijf wordt gelezen, blijft op de worker die hem leest. Die maakt de titels en stuurt alleen die naar Scryer.",
   "optical.place.profileEncodes":
-    "De hele schijf wordt naar Scryer gestuurd, omdat de worker die hem leest de titels niet met het kwaliteitsprofiel kan coderen.",
+    "Wat van de schijf wordt gelezen, wordt naar Scryer gestuurd, omdat de worker die hem leest de titels niet met het kwaliteitsprofiel kan coderen.",
   "optical.place.discFormat":
     "De hele schijf wordt naar Scryer gestuurd, omdat het een dvd is.",
   "optical.place.titlesNotChosen":
     "De hele schijf wordt naar Scryer gestuurd, omdat er vóór het lezen geen titel is gekozen.",
   "optical.place.workerTooOld":
-    "De hele schijf wordt naar Scryer gestuurd, omdat de versie van de worker geen titels kan maken van zijn eigen kopie.",
+    "Wat van de schijf wordt gelezen, wordt naar Scryer gestuurd, omdat de versie van de worker geen titels kan maken van zijn eigen kopie.",
   "optical.place.workerCannotCopy":
-    "De hele schijf wordt naar Scryer gestuurd, omdat de worker de titels niet kan kopiëren.",
+    "Wat van de schijf wordt gelezen, wordt naar Scryer gestuurd, omdat de worker de titels niet kan kopiëren.",
+  "optical.place.workerGetsNoJobs":
+    "Wat van de schijf wordt gelezen, wordt naar Scryer gestuurd, omdat de worker die hem leest op dit moment geen transcodeertaken krijgt.",
+  "optical.place.workerLacksRoom":
+    "Wat van de schijf wordt gelezen, wordt naar Scryer gestuurd, omdat de worker te weinig vrije ruimte heeft om de titels te maken.",
   "optical.place.alreadyStarted":
-    "De hele schijf wordt naar Scryer gestuurd, omdat een eerdere lezing al een deel heeft gestuurd.",
+    "Wat van de schijf wordt gelezen, wordt naar Scryer gestuurd, omdat een eerdere lezing al een deel heeft gestuurd.",
   "optical.reader.ready": "{{reader}} gereed",
   "optical.reader.missingExecutable": "{{reader}}: niet geïnstalleerd",
   "optical.reader.missingKeys": "{{reader}}: sleutelbestand ontbreekt",

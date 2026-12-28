@@ -70,7 +70,8 @@ no `copyMode` is sent. `OpticalStartCheck.graphql` answers what it decided:
 - `SELECTED_TITLES`: only the chosen titles, each made into its own MKV by
   MakeMKV, on a worker whose MakeMKV is registered. The start scans the disc
   for its titles first (step 6). A title MakeMKV does not deliver as its own
-  file can still be read alone, by the parts of the disc it plays. No new
+  file can still be read alone, by the parts of the disc it plays; Scryer
+  decides where those parts are left, as for a whole disc (below). No new
   previews are made once the read started, the stills taken before it stay
   (step 7), the
   menu is there only when the worker drew it (step 7), and a title added
@@ -87,25 +88,32 @@ Either way each title is then transcoded with the transcode profile its
 quality profile names, or kept as a remux, its streams copied unchanged,
 when the quality profile names none.
 
-A read of the whole disc leaves the disc's files in one of two places,
-which Scryer decides when the read starts (`discPlace` on
-`OpticalImport.graphql`):
+A read of the whole disc, and a read of the parts of it the chosen titles
+play, leaves what it reads in one of two places, which Scryer decides when
+the read starts (`discPlace` on `OpticalImport.graphql`). A title MakeMKV
+makes into its own file is always sent to Scryer: `discPlace` is `SCRYER`
+then, and `discUploadReason` is null.
 
-- `WORKER`: the disc stays on the worker that read it. That worker copies
+- `WORKER`: what is read stays on the worker that read it. That worker copies
   or encodes each title and sends only the results to Scryer, piece by
   piece. This is so when the disc is a Blu-ray or UHD, its titles were
-  chosen before the read, and the worker can do what the title's transcode
-  profile asks. An encode follows that worker's schedule and the pause
-  switch. No new previews are made then once the read has started; the menu
-  still comes, as that worker draws it (step 7). The titles wait for that
+  chosen before the read, and the worker is given transcode jobs, can do what
+  the title's transcode profile asks and has room for it. No setting
+  sends such titles to another worker. An encode follows that worker's
+  schedule and the pause switch. No new previews are made then once the read
+  has started; the menu still comes, as that worker draws it (step 7). The titles wait for that
   one worker whenever it is away.
-- `SCRYER`: the whole disc is sent to Scryer, and any worker can go on from
+- `SCRYER`: what is read is sent to Scryer, and any worker can go on from
   there. `discUploadReason` says why: `OPTICAL_UPLOAD_PROFILE_ENCODES` (the
   worker cannot encode the titles with the profile from its own copy),
   `OPTICAL_UPLOAD_DISC_FORMAT` (a DVD), `OPTICAL_UPLOAD_TITLES_NOT_CHOSEN`,
   `OPTICAL_UPLOAD_WORKER_TOO_OLD` (update the worker),
-  `OPTICAL_UPLOAD_WORKER_CANNOT_COPY` or `OPTICAL_UPLOAD_ALREADY_STARTED`
-  (an earlier read already sent part of it).
+  `OPTICAL_UPLOAD_WORKER_CANNOT_COPY` (the worker cannot copy a title's
+  streams), `OPTICAL_UPLOAD_WORKER_GETS_NO_JOBS` (the worker that reads the
+  disc is given no transcode jobs now: look at it in
+  Settings → Transcoding), `OPTICAL_UPLOAD_WORKER_LACKS_ROOM` (its scratch
+  folder has too little free space to make the titles) or
+  `OPTICAL_UPLOAD_ALREADY_STARTED` (an earlier read already sent part of it).
 
 ## Procedure
 
@@ -416,8 +424,9 @@ which Scryer decides when the read starts (`discPlace` on
    whichever reader it is; at the end of a whole-disc read it is
    `totalBytes`. `readerKind` names the reader that runs: from the moment
    the read is given to its worker when only one can run, otherwise once the
-   worker says so, and is null while that is not known. With `discPlace` `WORKER` nothing is
-   copied then, and the read ends with its reader. Both are
+   worker says so, and is null while that is not known. With `discPlace`
+   `WORKER`, whether the whole disc is read or the parts the chosen titles
+   play, nothing is copied then, and the read ends with its reader. Both are
    written as they move, at least about once a minute, and a read that
    `FAILED` keeps them as they were when it stopped. What reached Scryer of
    a whole-disc read is kept with the import: reading the same disc again
@@ -489,8 +498,8 @@ which Scryer decides when the read starts (`discPlace` on
    which may be before the read is `READY`:
    `OpticalPreviewAvailability.graphql` answers `AVAILABLE` or
    `NOT_COPIED_YET` for each title, or `DISC_ON_WORKER` for all of them when
-   `discPlace` is `WORKER`. The worker draws the menu at the end of the
-   read, and it is `NOT_READY` until then. Where the worker has a registered
+   `discPlace` is `WORKER`, because what is read never comes to Scryer. The
+   worker draws the menu at the end of the read, and it is `NOT_READY` until then. Where the worker has a registered
    MakeMKV and its library, a disc's menu is fetched and drawn right after
    the inspection, before any read: `fetchingAhead` is true while that runs,
    which takes minutes as a rule (`status` can be `AVAILABLE` already), and up to two and a half hours for a
@@ -554,8 +563,11 @@ which Scryer decides when the read starts (`discPlace` on
    `RUNNING`, `PLACED`, `HELD`, `FAILED`, `CANCELLED`), its `reasonCode`,
    and `progress`: its `stage` (`WAITING_FOR_DISC`, `QUEUED`, `PAUSED`,
    `COPYING`, `ENCODING`, `JOINING`, `PLACING`, then `PLACED`, `HELD`,
-   `FAILED` or `CANCELLED`) and, while a copy runs, `copy` with `done` of
-   `total`. An import that ended has `state`
+   `FAILED` or `CANCELLED`) and, while its job runs, `copy` with how far
+   that stage is: `done` of `total` in the `unit` it names. A stage can have
+   several passes, each counted from the start: while it is `COPYING`, each
+   part of the disc is copied and then added to the title's file, and adding
+   it is counted in bytes, as `JOINING` is. An import that ended has `state`
    `COMPLETED`, `CANCELLED`, `EXPIRED` or `FAILED`. A held, failed or cancelled title can
    be tried again with `RetryOpticalTitles.graphql` (`discTitleId: null`
    for all of them). While `readPhase` is `PAUSED` or `FAILED`, that starts

@@ -33284,7 +33284,8 @@ enum OpticalUploadFaultKind {
 
 """
 Why what a read reads, the whole disc or the parts of it the chosen titles
-play, is sent to Scryer and does not stay on the worker that reads it. Each value is the `OPTICAL_*` code Scryer stores.
+play, is sent to Scryer and does not stay on the worker that reads it.
+Each value is the `OPTICAL_*` code Scryer stores.
 """
 enum OpticalUploadReason {
 	"""
@@ -33310,7 +33311,17 @@ enum OpticalUploadReason {
 	"""
 	OPTICAL_UPLOAD_WORKER_CANNOT_COPY
 	"""
-	Scryer has some of the disc from an earlier read already.
+	The worker reads discs, but is given no transcode jobs now, so nothing
+	would make the titles from what it kept.
+	"""
+	OPTICAL_UPLOAD_WORKER_GETS_NO_JOBS
+	"""
+	The worker's scratch folder has no room to make a title beside what it
+	reads.
+	"""
+	OPTICAL_UPLOAD_WORKER_LACKS_ROOM
+	"""
+	Scryer has some of what is read from an earlier read already.
 	"""
 	OPTICAL_UPLOAD_ALREADY_STARTED
 }

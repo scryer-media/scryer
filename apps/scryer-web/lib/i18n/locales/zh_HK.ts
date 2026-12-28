@@ -16348,18 +16348,22 @@ const zh_HK: LocaleDictionary = {
   "optical.reader.makemkvNetwork":
     "MakeMKV 執行時會透過網絡聯絡其開發商，Scryer 無法關閉此行為。",
   "optical.place.worker":
-    "光碟保留在讀取它的工作節點上。該節點製作標題，並只將標題傳送到 Scryer。",
+    "從光碟讀取的內容保留在讀取它的工作節點上。該節點製作標題，並只將標題傳送到 Scryer。",
   "optical.place.profileEncodes":
-    "由於讀取光碟的工作節點無法按質素設定檔將標題編碼，整張光碟會傳送到 Scryer。",
+    "由於讀取光碟的工作節點無法按質素設定檔將標題編碼，從光碟讀取的內容會傳送到 Scryer。",
   "optical.place.discFormat": "由於這是 DVD，整張光碟會傳送到 Scryer。",
   "optical.place.titlesNotChosen":
     "由於讀取前未選擇標題，整張光碟會傳送到 Scryer。",
   "optical.place.workerTooOld":
-    "由於該工作節點的版本無法從自己的副本製作標題，整張光碟會傳送到 Scryer。",
+    "由於該工作節點的版本無法從自己的副本製作標題，從光碟讀取的內容會傳送到 Scryer。",
   "optical.place.workerCannotCopy":
-    "由於該工作節點無法複製標題，整張光碟會傳送到 Scryer。",
+    "由於該工作節點無法複製標題，從光碟讀取的內容會傳送到 Scryer。",
+  "optical.place.workerGetsNoJobs":
+    "由於讀取光碟的工作節點目前不會獲分配轉碼工作，從光碟讀取的內容會傳送到 Scryer。",
+  "optical.place.workerLacksRoom":
+    "由於該工作節點沒有足夠的可用空間製作標題，從光碟讀取的內容會傳送到 Scryer。",
   "optical.place.alreadyStarted":
-    "由於先前的讀取已傳送部分內容，整張光碟會傳送到 Scryer。",
+    "由於先前的讀取已傳送部分內容，從光碟讀取的內容會傳送到 Scryer。",
   "optical.reader.ready": "{{reader}} 就緒",
   "optical.reader.missingExecutable": "{{reader}}：未安裝",
   "optical.reader.missingKeys": "{{reader}}：缺少密鑰檔案",

@@ -199,6 +199,8 @@ impl From<OpticalUploadReason> for OpticalUploadReasonValue {
             OpticalUploadReason::TitlesNotChosen => Self::TitlesNotChosen,
             OpticalUploadReason::WorkerTooOld => Self::WorkerTooOld,
             OpticalUploadReason::WorkerCannotCopy => Self::WorkerCannotCopy,
+            OpticalUploadReason::WorkerGetsNoJobs => Self::WorkerGetsNoJobs,
+            OpticalUploadReason::WorkerLacksRoom => Self::WorkerLacksRoom,
             OpticalUploadReason::AlreadyStarted => Self::AlreadyStarted,
         }
     }

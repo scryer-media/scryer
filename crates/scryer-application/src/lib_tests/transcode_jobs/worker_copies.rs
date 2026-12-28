@@ -770,14 +770,14 @@ async fn stretches_are_sent_when_their_worker_would_never_make_the_titles() {
         scratch_below_floor: true,
         ..software_worker()
     };
-    let cannot_copy = OpticalPlace::uploaded(OpticalUploadReason::WorkerCannotCopy);
-    let encodes = OpticalPlace::uploaded(OpticalUploadReason::ProfileEncodes);
+    let no_room = OpticalPlace::uploaded(OpticalUploadReason::WorkerLacksRoom);
+    let no_jobs = OpticalPlace::uploaded(OpticalUploadReason::WorkerGetsNoJobs);
     let kept = OpticalPlace::WORKER;
     for (name, check_in, copied, encoded) in [
         ("Room", with_free(need), kept, kept),
-        ("Tight", with_free(need - 1), kept, encodes),
-        ("Below floor", below_floor, cannot_copy, encodes),
-        ("No ffmpeg", lacks_ffmpeg, cannot_copy, encodes),
+        ("Tight", with_free(need - 1), kept, no_room),
+        ("Below floor", below_floor, no_room, no_room),
+        ("No ffmpeg", lacks_ffmpeg, no_jobs, no_jobs),
     ] {
         let worker = f.worker(name, check_in).await;
         says_it_makes(

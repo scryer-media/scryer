@@ -67,6 +67,8 @@ const UPLOAD_REASON_KEYS: Readonly<Record<OpticalUploadReason, string>> = {
   OPTICAL_UPLOAD_TITLES_NOT_CHOSEN: "optical.place.titlesNotChosen",
   OPTICAL_UPLOAD_WORKER_TOO_OLD: "optical.place.workerTooOld",
   OPTICAL_UPLOAD_WORKER_CANNOT_COPY: "optical.place.workerCannotCopy",
+  OPTICAL_UPLOAD_WORKER_GETS_NO_JOBS: "optical.place.workerGetsNoJobs",
+  OPTICAL_UPLOAD_WORKER_LACKS_ROOM: "optical.place.workerLacksRoom",
   OPTICAL_UPLOAD_ALREADY_STARTED: "optical.place.alreadyStarted",
 };
 

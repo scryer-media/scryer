@@ -18206,19 +18206,23 @@ const sv: LocaleDictionary = {
   "optical.reader.makemkvNetwork":
     "MakeMKV kontaktar sin leverantör över nätverket när det körs, och Scryer kan inte stänga av det.",
   "optical.place.worker":
-    "Skivan stannar på arbetaren som läser den. Den skapar titlarna och skickar bara dem till Scryer.",
+    "Det som läses från skivan stannar på arbetaren som läser den. Den skapar titlarna och skickar bara dem till Scryer.",
   "optical.place.profileEncodes":
-    "Hela skivan skickas till Scryer eftersom arbetaren som läser den inte kan koda titlarna med kvalitetsprofilen.",
+    "Det som läses från skivan skickas till Scryer eftersom arbetaren som läser den inte kan koda titlarna med kvalitetsprofilen.",
   "optical.place.discFormat":
     "Hela skivan skickas till Scryer eftersom det är en DVD.",
   "optical.place.titlesNotChosen":
     "Hela skivan skickas till Scryer eftersom ingen titel valdes före läsningen.",
   "optical.place.workerTooOld":
-    "Hela skivan skickas till Scryer eftersom arbetarens version inte kan skapa titlar från sin egen kopia.",
+    "Det som läses från skivan skickas till Scryer eftersom arbetarens version inte kan skapa titlar från sin egen kopia.",
   "optical.place.workerCannotCopy":
-    "Hela skivan skickas till Scryer eftersom arbetaren inte kan kopiera titlarna.",
+    "Det som läses från skivan skickas till Scryer eftersom arbetaren inte kan kopiera titlarna.",
+  "optical.place.workerGetsNoJobs":
+    "Det som läses från skivan skickas till Scryer eftersom arbetaren som läser den inte får några omkodningsjobb just nu.",
+  "optical.place.workerLacksRoom":
+    "Det som läses från skivan skickas till Scryer eftersom arbetaren har för lite ledigt utrymme för att skapa titlarna.",
   "optical.place.alreadyStarted":
-    "Hela skivan skickas till Scryer eftersom en tidigare läsning redan har skickat en del av den.",
+    "Det som läses från skivan skickas till Scryer eftersom en tidigare läsning redan har skickat en del av det.",
   "optical.reader.ready": "{{reader}} redo",
   "optical.reader.missingExecutable": "{{reader}}: inte installerad",
   "optical.reader.missingKeys": "{{reader}}: nyckelfil saknas",

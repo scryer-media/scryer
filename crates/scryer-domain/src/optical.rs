@@ -140,17 +140,21 @@ optical_codes!(OpticalUploadReason {
     TitlesNotChosen => "OPTICAL_UPLOAD_TITLES_NOT_CHOSEN",
     WorkerTooOld => "OPTICAL_UPLOAD_WORKER_TOO_OLD",
     WorkerCannotCopy => "OPTICAL_UPLOAD_WORKER_CANNOT_COPY",
+    WorkerGetsNoJobs => "OPTICAL_UPLOAD_WORKER_GETS_NO_JOBS",
+    WorkerLacksRoom => "OPTICAL_UPLOAD_WORKER_LACKS_ROOM",
     AlreadyStarted => "OPTICAL_UPLOAD_ALREADY_STARTED",
 });
 
 impl OpticalUploadReason {
     /// Every reason what a read reads is sent to Scryer.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 8] = [
         Self::ProfileEncodes,
         Self::DiscFormat,
         Self::TitlesNotChosen,
         Self::WorkerTooOld,
         Self::WorkerCannotCopy,
+        Self::WorkerGetsNoJobs,
+        Self::WorkerLacksRoom,
         Self::AlreadyStarted,
     ];
 }

@@ -60,7 +60,7 @@ use super::plan::{self, PlannedEncoder, TranscodePass};
 use super::refusal::TranscodeReason;
 use super::{
     AssemblyMetadata, AssemblyRequest, DiscAppendFailure, DiscAppendFault, DiscAppendRequest,
-    DiscAppended, KeptMappedSource, MAX_OPEN_JOBS, MAX_RUNS, SCRATCH_RECHECK,
+    DiscAppended, JoinProgress, KeptMappedSource, MAX_OPEN_JOBS, MAX_RUNS, SCRATCH_RECHECK,
     TranscodeExecutorKind, TranscodeJob, TranscodeJobFailure, TranscodeJobFilter,
     TranscodeJobStage, TranscodeJobState, TranscodeLedger, TranscodeMappedChoice, TranscodePhase,
     TranscodePiece, TranscodeSource, TranscodeSourceMode, TranscodeSourceUse, TranscodeSubject,
@@ -94,6 +94,8 @@ const RATE_INTERVAL: StdDuration = StdDuration::from_secs(2);
 /// Least time between two announcements that the copies of a read disc's
 /// titles came further.
 const COPY_PROGRESS_EVERY: StdDuration = StdDuration::from_secs(10);
+/// How often a join that moved is shown on its run.
+const JOIN_PROGRESS_EVERY: StdDuration = StdDuration::from_secs(1);
 /// How long the dispatcher waits before trying again after a pass failed.
 const RETRY_AFTER_ERROR: StdDuration = StdDuration::from_secs(30);
 /// How long a job's next run waits for the report of the run that was
@@ -337,6 +339,9 @@ pub struct TranscodeQueue {
     /// The time between rechecks of waiting joins as a test sets it.
     #[cfg(test)]
     scratch_recheck_every: std::sync::Mutex<Option<StdDuration>>,
+    /// How often joins are shown as a test sets it.
+    #[cfg(test)]
+    join_progress_every: std::sync::Mutex<Option<StdDuration>>,
     /// Every library volume's free bytes as a test sets them, in place of a
     /// read of the volume.
     #[cfg(test)]
@@ -690,6 +695,27 @@ impl TranscodeQueue {
             return every;
         }
         SCRATCH_RECHECK
+    }
+
+    fn join_progress_every(&self) -> StdDuration {
+        #[cfg(test)]
+        if let Some(every) = *self
+            .join_progress_every
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+        {
+            return every;
+        }
+        JOIN_PROGRESS_EVERY
+    }
+
+    /// Show joins every `every` from now on.
+    #[cfg(test)]
+    pub(crate) fn set_join_progress_every(&self, every: StdDuration) {
+        *self
+            .join_progress_every
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner()) = Some(every);
     }
 
     /// Recheck waiting joins only every `every` from now on.
@@ -1875,6 +1901,52 @@ fn dvd_audio_carried(disc: &super::disc::DiscRemux) -> bool {
                     .is_some_and(|track| carried.contains(&track.stream_id()))
             })
         })
+}
+
+/// The bytes of the pieces a job's join reads: its held segments and its side
+/// streams.
+fn join_bytes(job: &TranscodeJob) -> u64 {
+    let sides = job
+        .ledger
+        .pieces
+        .iter()
+        .filter(|piece| piece.segment.is_none());
+    job.ledger
+        .held_segments()
+        .into_iter()
+        .chain(sides)
+        .fold(0u64, |sum, piece| sum.saturating_add(piece.size))
+}
+
+/// The work of adding play item `item` to its title's file, or every kept
+/// piece of a DVD title. The append that brings the last item in reads the
+/// whole title back.
+fn append_progress(job: &TranscodeJob, disc: &super::disc::DiscRemux, item: usize) -> JoinProgress {
+    if disc.every_item_copied() {
+        let pieces = job
+            .ledger
+            .pieces
+            .iter()
+            .filter(|piece| piece.item.is_some())
+            .fold(0u64, |sum, piece| sum.saturating_add(piece.size));
+        return JoinProgress::new(pieces, pieces);
+    }
+    let piece = job.ledger.side(job.run).map_or(0, |piece| piece.size);
+    let last = item.saturating_add(1) >= disc.items.len();
+    JoinProgress::new(piece, if last { disc.total_bytes() } else { 0 })
+}
+
+/// A run's progress in bytes; without a total while there is nothing to
+/// measure against.
+fn byte_progress(phase: TranscodePhase, done: u64, total: u64) -> JobRunProgress {
+    let long = |bytes: u64| i64::try_from(bytes).unwrap_or(i64::MAX);
+    JobRunProgress {
+        done: Some(long(done)),
+        total: (total > 0).then(|| long(total)),
+        unit: Some(JobProgressUnit::Bytes),
+        phase: Some(phase.code().to_string()),
+        ..JobRunProgress::default()
+    }
 }
 
 /// A DVD title's kept pieces, one per play item in order; `None` when an
@@ -7208,16 +7280,7 @@ impl AppUseCase {
                 else {
                     return Ok(());
                 };
-                job.ledger
-                    .held_segments()
-                    .into_iter()
-                    .chain(
-                        job.ledger
-                            .pieces
-                            .iter()
-                            .filter(|piece| piece.segment.is_none()),
-                    )
-                    .fold(0u64, |sum, piece| sum.saturating_add(piece.size))
+                join_bytes(job)
             };
             let (short, freed) = {
                 let _check = queue.scratch_check.lock().await;
@@ -7245,7 +7308,7 @@ impl AppUseCase {
                 return Ok(());
             }
         }
-        let (request, leftover) = {
+        let (request, leftover, bytes) = {
             let mut state = queue.state.lock().await;
             let Some(job) = state.jobs.get(job_id).cloned() else {
                 return Ok(());
@@ -7315,15 +7378,25 @@ impl AppUseCase {
                 side_tracks: u32::try_from(job.plan.tracks.len()).unwrap_or(u32::MAX),
                 output,
             };
+            let bytes = join_bytes(&job);
             self.store_transcode_job(&mut state, job).await?;
-            (request, leftover)
+            (request, leftover, bytes)
         };
         // Removed with the lock released, and before the join writes there.
         if let Some(leftover) = leftover {
             remove_scratch_file(self.transcode_scratch(), job_id, &leftover).await;
         }
         let output = request.output.clone();
-        let result = assembler.assemble(request).await;
+        // The joined file is about as large as its pieces.
+        let progress = JoinProgress::new(bytes, bytes);
+        let result = self
+            .show_join_progress(
+                job_id,
+                TranscodePhase::Assembling,
+                &progress,
+                assembler.assemble(request, progress.clone()),
+            )
+            .await;
         // The join has written what it will: scratch's free space shows it.
         drop(reservation);
         let mut state = queue.state.lock().await;
@@ -7386,6 +7459,64 @@ impl AppUseCase {
                 )
                 .await
             }
+        }
+    }
+
+    /// Wait for `join`, showing `progress` on the job's run as it goes: at
+    /// its start, then at most every [`JOIN_PROGRESS_EVERY`] and only when it
+    /// moved, and once more at the end. The join counts on its own and is
+    /// never held up by this. Nothing is stored: a join a restart interrupts
+    /// starts again.
+    async fn show_join_progress<T>(
+        &self,
+        job_id: &str,
+        phase: TranscodePhase,
+        progress: &JoinProgress,
+        join: impl Future<Output = T>,
+    ) -> T {
+        tokio::pin!(join);
+        let mut looks = tokio::time::interval(self.transcode_queue().join_progress_every());
+        looks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        let mut shown = None;
+        loop {
+            // Neither loses anything when the other is ready first: the join
+            // stays pinned here, and a look not taken is taken later.
+            let ended = tokio::select! {
+                ended = &mut join => Some(ended),
+                _ = looks.tick() => None,
+            };
+            let done = progress.done();
+            if shown != Some(done) {
+                shown = Some(done);
+                self.note_join_progress(job_id, phase, done, progress.total())
+                    .await;
+            }
+            if let Some(ended) = ended {
+                return ended;
+            }
+        }
+    }
+
+    /// Show how far a job's join or append is while the job is still at it,
+    /// and tell the import it is of, at the rate its copies are told.
+    async fn note_join_progress(&self, job_id: &str, phase: TranscodePhase, done: u64, total: u64) {
+        let queue = self.transcode_queue();
+        let mut state = queue.state.lock().await;
+        let Some(job) = state
+            .jobs
+            .get(job_id)
+            .filter(|job| job.state == TranscodeJobState::Assembling)
+        else {
+            return;
+        };
+        let import_id = job.subject.import_id().map(str::to_string);
+        if let Some(run) = state.runs.get_mut(job_id) {
+            run.show_progress(byte_progress(phase, done, total)).await;
+        }
+        if let Some(import_id) = import_id
+            && state.tells_copy_progress(&import_id, Instant::now())
+        {
+            self.announce_optical_import_of(&import_id).await;
         }
     }
 
@@ -7515,7 +7646,7 @@ impl AppUseCase {
                 )
                 .await;
         }
-        let request =
+        let (request, progress) =
             {
                 let mut state = queue.state.lock().await;
                 let Some(mut job) = state.jobs.get(job_id).cloned().filter(|job| {
@@ -7556,7 +7687,8 @@ impl AppUseCase {
                     },
                     false => Vec::new(),
                 };
-                DiscAppendRequest {
+                let progress = append_progress(&job, &disc, item);
+                let request = DiscAppendRequest {
                     job_id: job_id.to_string(),
                     piece: job
                         .ledger
@@ -7567,7 +7699,8 @@ impl AppUseCase {
                     item,
                     output,
                     record,
-                }
+                };
+                (request, progress)
             };
         // The item's copy has ended: its clip is held to the record taken
         // when the job was queued before its piece is added.
@@ -7591,7 +7724,15 @@ impl AppUseCase {
                 .await;
         }
         let result = match fit {
-            crate::disk::Fit::Fits => Some(assembler.append_disc(request).await),
+            crate::disk::Fit::Fits => Some(
+                self.show_join_progress(
+                    job_id,
+                    TranscodePhase::Appending,
+                    &progress,
+                    assembler.append_disc(request, progress.clone()),
+                )
+                .await,
+            ),
             crate::disk::Fit::Moved | crate::disk::Fit::Gone => None,
             crate::disk::Fit::Unread(detail) => Some(Err(DiscAppendFailure {
                 fault: DiscAppendFault::Other,

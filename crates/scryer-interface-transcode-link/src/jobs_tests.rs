@@ -1946,7 +1946,7 @@ async fn a_later_runs_copied_tracks_are_checked_against_what_it_was_served() {
         CopiedTrack, OutputCheck, SourceTiming, TrackCheck,
     };
     use scryer_application::transcoding::jobs::{
-        AssemblyCheck, AssemblyRequest, AssemblySide, TranscodeAssembler,
+        AssemblyCheck, AssemblyRequest, AssemblySide, JoinProgress, TranscodeAssembler,
     };
     use scryer_transcode_link::join::synth::{SynthFile, SynthPacket, SynthTrack, packet_bytes};
 
@@ -2025,33 +2025,36 @@ async fn a_later_runs_copied_tracks_are_checked_against_what_it_was_served() {
         let side = fixture.folder.0.join("r2-side.mkv");
         std::fs::write(&side, side_bytes).unwrap();
         let joined = MatroskaJoinAssembler
-            .assemble(AssemblyRequest {
-                check: Some(AssemblyCheck {
-                    check: OutputCheck {
-                        timing: SourceTiming::default(),
-                        tracks: vec![0, 1],
-                        encoded: None,
-                        turn: None,
-                    },
-                    source: fixture.source.clone(),
-                    worker_edges: None,
-                    run: 2,
-                    copies: [(0, 1), (1, 2)]
-                        .map(|(index, source_track)| CopiedTrack {
-                            output_index: index,
-                            stream: index as u32,
-                            source_track,
-                        })
-                        .to_vec(),
-                }),
-                job_id: JOB.into(),
-                video_segments: vec![],
-                video_turn: None,
-                side: vec![AssemblySide::whole(side, 2)],
-                side_tracks: 2,
-                output: fixture.folder.0.join("r2-joined.mkv"),
-                metadata: None,
-            })
+            .assemble(
+                AssemblyRequest {
+                    check: Some(AssemblyCheck {
+                        check: OutputCheck {
+                            timing: SourceTiming::default(),
+                            tracks: vec![0, 1],
+                            encoded: None,
+                            turn: None,
+                        },
+                        source: fixture.source.clone(),
+                        worker_edges: None,
+                        run: 2,
+                        copies: [(0, 1), (1, 2)]
+                            .map(|(index, source_track)| CopiedTrack {
+                                output_index: index,
+                                stream: index as u32,
+                                source_track,
+                            })
+                            .to_vec(),
+                    }),
+                    job_id: JOB.into(),
+                    video_segments: vec![],
+                    video_turn: None,
+                    side: vec![AssemblySide::whole(side, 2)],
+                    side_tracks: 2,
+                    output: fixture.folder.0.join("r2-joined.mkv"),
+                    metadata: None,
+                },
+                JoinProgress::new(0, 0),
+            )
             .await
             .expect("copied");
         let found = joined

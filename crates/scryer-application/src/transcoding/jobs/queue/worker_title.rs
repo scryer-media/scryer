@@ -82,13 +82,7 @@ pub(super) fn job_encoder(
 
 /// The progress of a pass that makes a title's file.
 pub(super) fn build_progress(done: u64, total: u64) -> JobRunProgress {
-    JobRunProgress {
-        done: Some(i64::try_from(done).unwrap_or(i64::MAX)),
-        total: Some(i64::try_from(total).unwrap_or(i64::MAX)),
-        unit: Some(JobProgressUnit::Bytes),
-        phase: Some(TranscodePhase::Appending.code().to_string()),
-        ..JobRunProgress::default()
-    }
+    super::byte_progress(TranscodePhase::Appending, done, total)
 }
 
 /// What a run of the job shows as it starts: a title's encode goes on from
