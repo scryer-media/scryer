@@ -906,7 +906,7 @@ impl UnreadBoundary {
 /// `error` with the folder named first, its reason code kept.
 fn boundary_error_at(path: &Path, error: &AppError) -> AppError {
     let text = format!("{}: {error}", path.display());
-    match crate::reason_codes::CarriedReason::of_validation(&error) {
+    match crate::reason_codes::CarriedReason::of_validation(error) {
         Some(reason) => AppError::validation_refused(reason, text),
         None => AppError::Repository(text),
     }
@@ -928,7 +928,7 @@ fn disk_error_or(
 /// One folder's listing as the walk reads it: a local one entry by entry, a
 /// network share's whole, its entries' kinds with it.
 enum BoundaryListing {
-    Local(tokio::fs::ReadDir),
+    Local(Box<tokio::fs::ReadDir>),
     Share(std::vec::IntoIter<Listed>),
 }
 
@@ -947,7 +947,9 @@ impl BoundaryListing {
             let listed = Disk::process().list(path).await?;
             return Ok(Self::Share(listed.into_iter()));
         }
-        tokio::fs::read_dir(path).await.map(Self::Local)
+        tokio::fs::read_dir(path)
+            .await
+            .map(|entries| Self::Local(Box::new(entries)))
     }
 
     async fn next_entry(&mut self) -> std::io::Result<Option<BoundaryListed>> {

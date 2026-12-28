@@ -100,7 +100,6 @@ impl From<IndexerClientRecord> for IndexerClientPayload {
 /// whole instance. While login is on, the default actor is the local-IP login
 /// bypass and is refused. Login is read live so a change applies to the next
 /// request.
-
 pub(crate) fn management_session(ctx: &Context<'_>) -> bool {
     if ctx.data_opt::<AuthlessDefaultSession>().is_some() {
         return !auth_runtime_from_ctx(ctx)

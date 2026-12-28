@@ -464,7 +464,6 @@ impl ManifestSha256 {
 /// Stream the archive into a staging file beside `dest` and check it. The
 /// staging file is never committed: dropping the returned [`Staged`]
 /// removes it. `stop` ends the download, once the writer let go of the file.
-#[expect(clippy::too_many_arguments)]
 async fn download_archive(
     reasons: &'static InstallReasons,
     client: &reqwest::Client,

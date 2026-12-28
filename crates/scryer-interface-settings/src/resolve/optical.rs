@@ -20,7 +20,6 @@ use std::collections::{HashMap, HashSet};
 /// The caller as a viewer of optical imports, read once for the request and
 /// only when the query selects `viewerCanCancel`: on the import itself, or
 /// on each of a page's `items` when `in_items`.
-
 pub(crate) async fn import_viewer(
     ctx: &Context<'_>,
     app: &AppUseCase,

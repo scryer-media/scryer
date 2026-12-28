@@ -1235,8 +1235,7 @@ mod tests {
             None,
         )
         .await
-        .err()
-        .expect("a refusal");
+        .expect_err("a refusal");
 
         assert_eq!(
             refused.reason(),

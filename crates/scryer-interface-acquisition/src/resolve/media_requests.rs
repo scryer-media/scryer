@@ -10,7 +10,6 @@ use scryer_interface_core::to_gql_error;
 /// override. Supplying both at once is refused rather than resolved by
 /// precedence — an approver who typed a number *and* ticked forever has not
 /// said what they want.
-
 pub(crate) fn lease_override(
     lease_days: Option<i32>,
     lease_forever: Option<bool>,

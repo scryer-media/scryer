@@ -75,7 +75,6 @@ pub(crate) fn from_metadata_search_item(
 /// The non-hidden directories (and, when asked, regular files) under `path`,
 /// sorted by lowercased name. Links are not followed into. Windows has no
 /// folder at `/`, so there it lists the drives. Blocking.
-
 pub(crate) fn browse_path_entries(
     path: &str,
     include_files: bool,
@@ -326,7 +325,6 @@ pub(crate) fn wanted_item_types(
 /// a failure to load them degrades to requests without policy detail: a request
 /// list that errors because a trace row could not be read is strictly worse than
 /// one that shows the requests.
-
 pub(crate) async fn media_requests_with_policy(
     ctx: &Context<'_>,
     app: &scryer_application::AppUseCase,
@@ -939,7 +937,6 @@ pub(crate) fn media_issue_status(
 /// keep describing every file in the plan, so apply still validates the whole
 /// plan against the fingerprint the caller previewed. `budget`, when set, is
 /// consumed across successive calls so one sample can span several plans.
-
 pub(crate) fn scope_rename_plan_items(
     plan: &mut RenamePlan,
     renamable_only: bool,

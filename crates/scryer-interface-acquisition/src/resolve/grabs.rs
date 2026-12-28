@@ -6,7 +6,6 @@ use scryer_interface_core::to_gql_error;
 use scryer_interface_media::types::*;
 
 /// Queue a release of an interactive search that has no catalog title behind it.
-
 pub async fn queue_unlinked_release(
     app: &AppUseCase,
     actor: &User,
@@ -87,7 +86,6 @@ pub(crate) async fn run_grab(
 }
 
 /// What the job run records for a finished grab.
-
 pub(crate) fn grab_job_report(result: &GqlResult<GrabJobResultPayload>) -> GrabJobReport {
     let payload = match result {
         Ok(payload) => payload,

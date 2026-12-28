@@ -9,7 +9,6 @@ use scryer_interface_core::to_gql_error;
 
 /// The cached backdrop for a looked-up title; a title without one has none,
 /// rather than the placeholder an owner alone would be given.
-
 pub(crate) fn title_backdrop_url(
     app: &AppUseCase,
     upstream_url: Option<&str>,
@@ -28,7 +27,6 @@ pub(crate) fn title_backdrop_url(
 
 /// Whether a calendar event of the stored facet stands for the title itself
 /// rather than for one of its episodes.
-
 pub(crate) fn is_whole_title_event(title_facet: &str) -> bool {
     facet_definition_by_id(title_facet).is_some_and(|definition| !definition.has_episodes)
 }
@@ -112,7 +110,6 @@ pub(crate) fn from_metadata_search_item(
 
 /// Fills `presentInLibraryIds` for every result of one search response with
 /// one presence read. `groups` pairs each facet with its results.
-
 pub(crate) async fn attach_library_presence(
     app: &AppUseCase,
     actor: &scryer_domain::User,
@@ -157,7 +154,6 @@ pub(crate) async fn attach_library_presence(
 
 /// A movie's stored resolution as the calendar labels it: `1080P` reads
 /// `1080p`, as an episode's does; any other quality name is kept as stored.
-
 pub(crate) fn calendar_movie_quality_label(resolution: String) -> String {
     match resolution.strip_suffix('P') {
         Some(lines) if !lines.is_empty() && lines.bytes().all(|byte| byte.is_ascii_digit()) => {
@@ -169,7 +165,6 @@ pub(crate) fn calendar_movie_quality_label(resolution: String) -> String {
 
 /// Provider identifiers for a companion anime movie, in the same source order
 /// the domain uses to derive a movie's canonical selection key.
-
 pub(crate) fn metadata_anime_movie_external_ids(
     movie: &scryer_application::AnimeMovie,
 ) -> Vec<ExternalIdPayload> {
@@ -194,7 +189,6 @@ pub(crate) fn metadata_anime_movie_external_ids(
 
 /// Where a title can be watched, read from the gateway only when the
 /// operation selects it. A title with no gateway id has nothing to ask for.
-
 pub(crate) async fn title_watch_providers_payload(
     app: &AppUseCase,
     actor: &User,
@@ -226,7 +220,6 @@ pub(crate) async fn title_watch_providers_payload(
 /// The trailers of a title outside or inside the library, read from the
 /// gateway only when the operation selects them. A title with no gateway id
 /// has none to ask for.
-
 pub(crate) async fn title_trailers_payload(
     app: &AppUseCase,
     actor: &User,

@@ -3935,10 +3935,6 @@ fn episode_identifies_file(episode: &crate::ParsedEpisodeMetadata) -> bool {
         || episode.air_date.is_some()
 }
 
-/// Reason code for a file whose anime numbering has more than one equally-good
-/// reading. It is a hold, never a discard: the file is fine, only Scryer's
-/// reading of its numbering is undecided.
-
 /// The file's own modified date, used only to break an otherwise dead-even tie
 /// between two anime numbering readings. Absent when the file system has no
 /// usable timestamp, in which case the tie simply stands.

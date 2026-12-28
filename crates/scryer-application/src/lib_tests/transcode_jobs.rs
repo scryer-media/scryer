@@ -6683,6 +6683,10 @@ use crate::transcoding::jobs::refusal::PlanWait;
 
 /// What an [`AtmosAnalyzer`] says of a file.
 #[derive(Clone)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "a test double; boxing the details would only add noise to every case"
+)]
 enum SourceAnswer {
     Reads(AnalysisDetails),
     /// The file cannot be read just now.

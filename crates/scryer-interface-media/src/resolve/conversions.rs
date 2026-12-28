@@ -89,7 +89,6 @@ impl FromApplication<scryer_application::ReleaseDecidingStep> for ReleaseDecidin
 /// The deciding step recorded as text (on a grab or in a decision's
 /// explanation), or `None` for records that predate it or name a step this
 /// build does not know.
-
 pub fn deciding_step_from_recorded(value: Option<&str>) -> Option<ReleaseDecidingStepValue> {
     value
         .and_then(scryer_application::ReleaseDecidingStep::parse)
@@ -155,7 +154,6 @@ impl FromApplication<scryer_application::RecordedReleaseDecisionCode> for Releas
 
 /// The typed form of a stored decision code, or `None` when there is none or
 /// this build does not know it.
-
 pub fn release_decision_from_recorded(value: Option<&str>) -> Option<ReleaseDecisionCodeValue> {
     value
         .and_then(scryer_application::RecordedReleaseDecisionCode::parse)

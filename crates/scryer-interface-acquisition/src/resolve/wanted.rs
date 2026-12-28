@@ -9,7 +9,6 @@ use scryer_interface_media::types::*;
 /// cutover removed the per-item `trigger*WantedSearch` mutations (the convergence
 /// cursor and `triggerAcquisitionSearch` own search now), but the media-request
 /// approval flow still reports its post-approval search via this payload.
-
 pub(crate) fn wanted_search_payload(outcome: WantedSearchOutcome) -> WantedSearchPayload {
     WantedSearchPayload {
         queued_count: outcome.queued_count as i32,
@@ -18,7 +17,6 @@ pub(crate) fn wanted_search_payload(outcome: WantedSearchOutcome) -> WantedSearc
 }
 
 /// Queue a saved standby candidate, confirming title-wide conflicts first.
-
 pub(crate) async fn queue_standby_release(
     app: &AppUseCase,
     actor: &User,
@@ -68,7 +66,6 @@ pub(crate) async fn queue_standby_release(
 }
 
 /// Grab a pending release now.
-
 pub(crate) async fn force_grab_pending_release(
     app: &AppUseCase,
     actor: &User,

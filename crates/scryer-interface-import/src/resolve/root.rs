@@ -221,7 +221,6 @@ impl ApplyFileChunks {
 /// Progress reporting for the finalize apply walk. It owns the tracked
 /// session's snapshot-build counters so the chunk walk can publish as it goes
 /// without the caller re-deriving totals.
-
 pub(crate) struct ExternalImportApplyProgress<'a> {
     pub(crate) app: &'a scryer_application::AppUseCase,
     pub(crate) session_id: &'a str,
@@ -343,7 +342,6 @@ pub(crate) async fn clear_external_import_monitor_apply_targets(
 
 /// Whether titles of the facet come from the source: Radarr manages films and
 /// Sonarr manages series.
-
 pub(crate) fn source_manages_facet(kind: AppArrSourceKind, facet: &MediaFacet) -> bool {
     let managed = match kind {
         AppArrSourceKind::Radarr => MetadataEntity::Movie,
@@ -1062,7 +1060,6 @@ pub(crate) fn push_quality_profile_application(
 }
 
 /// Whether libraries of the facet have a Monitor specials setting.
-
 pub(crate) fn monitors_specials(facet: &MediaFacet) -> bool {
     facet_definition(facet)
         .settings
@@ -2538,7 +2535,6 @@ pub(crate) async fn capture_external_import_arr_source_warmup(
 /// Apply the validated finalize input: walk every selected source's snapshot,
 /// remap paths, merge monitored state per library, rewrite the apply snapshot,
 /// and apply the derived library settings. Runs off the request future.
-
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn run_external_import_finalize_job(
     app: scryer_application::AppUseCase,

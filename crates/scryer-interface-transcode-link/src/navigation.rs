@@ -174,7 +174,7 @@ fn frame_limit(target: Target) -> Option<u64> {
     match target {
         Target::Navigation { .. } => Some(MAX_NAVIGATION_BYTES),
         Target::MenuPages { .. } => Some(MAX_MENU_PAGES_BYTES),
-        Target::EarlyPreview { .. } => Some(MAX_FRAME_BYTES as u64),
+        Target::EarlyPreview { .. } => Some(MAX_FRAME_BYTES),
         Target::Video { .. }
         | Target::Side { .. }
         | Target::CompareSource { .. }

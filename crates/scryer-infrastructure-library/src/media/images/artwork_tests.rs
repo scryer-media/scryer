@@ -1095,8 +1095,7 @@ pub(super) fn photo_jpeg(width: u32, height: u32) -> Vec<u8> {
             ((x + y) * 160 / (width + height) + grain) as u8,
         ])
     });
-    let out = crate::test_jpeg::rgb(&photo, 90);
-    out
+    crate::test_jpeg::rgb(&photo, 90)
 }
 
 /// `jpeg` rewritten as a progressive JPEG by the local `jpegtran`, in

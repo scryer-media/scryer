@@ -185,8 +185,7 @@ fn orient_memory() {
 
 fn photo_jpeg(width: u32, height: u32) -> Vec<u8> {
     let rgb = image::DynamicImage::ImageRgba8(source(width, height, Source::PhotoLike)).to_rgb8();
-    let out = crate::test_jpeg::rgb(&rgb, 90);
-    out
+    crate::test_jpeg::rgb(&rgb, 90)
 }
 
 /// `jpeg` rewritten as a progressive JPEG by the local `jpegtran`, in

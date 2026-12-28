@@ -96,7 +96,6 @@ impl QualityProfileAssignmentPayload {
 /// Whether a file or row of `key` sits among more than one quality profile:
 /// the title's enabled profiles, plus `key` itself when it is an added one
 /// the title no longer keeps files under.
-
 pub(crate) fn title_has_multiple_quality_profiles(
     key: &scryer_domain::ProfileSlot,
     profiles: Option<&[scryer_application::TitleQualityProfileView]>,

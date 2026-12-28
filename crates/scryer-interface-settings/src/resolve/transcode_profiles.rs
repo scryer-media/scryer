@@ -236,7 +236,6 @@ impl From<transcoding::TranscodeSettingsState> for TranscodeSettingsPayload {
 
 /// `profiles` as payloads, with `usedBy` filled in only when `selected`:
 /// one usage read for the whole list.
-
 pub(crate) async fn profile_payloads(
     ctx: &Context<'_>,
     profiles: Vec<app_profiles::TranscodeProfile>,
@@ -263,7 +262,6 @@ pub(crate) async fn profile_payloads(
 }
 
 /// One profile as a payload, `usedBy` filled in only when selected.
-
 pub(crate) async fn profile_payload(
     ctx: &Context<'_>,
     profile: app_profiles::TranscodeProfile,

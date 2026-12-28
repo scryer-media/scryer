@@ -377,7 +377,6 @@ pub(crate) async fn resolve_update_title_options(
 
 /// The added quality profiles a new title starts with switched off, or
 /// `None` when the client sent no choice.
-
 pub(crate) async fn switched_off_profiles_for_add(
     app: &scryer_application::AppUseCase,
     actor: &scryer_domain::User,

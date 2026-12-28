@@ -57,7 +57,6 @@ pub(crate) fn queue_download_conflict_payload(
 }
 
 /// Queue a signed candidate with an operator-selected client and category.
-
 pub(crate) async fn queue_indexer_search_assignment(
     app: &AppUseCase,
     actor: &User,
@@ -132,7 +131,6 @@ pub(crate) async fn queue_indexer_search_assignment(
 }
 
 /// Queue a signed candidate for an existing title.
-
 pub(crate) async fn queue_existing_title_download(
     app: &AppUseCase,
     actor: &User,
@@ -197,7 +195,6 @@ pub(crate) async fn queue_existing_title_download(
 }
 
 /// Queue an operator-chosen release to replace the existing primary file.
-
 pub(crate) async fn queue_replacement_release(
     app: &AppUseCase,
     actor: &User,

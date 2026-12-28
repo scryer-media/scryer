@@ -9,7 +9,6 @@ use scryer_application::AppError;
 /// arrives as a perfectly valid `Int` and has to be refused here. The range
 /// itself belongs to the workflow; this only rejects what cannot be a link
 /// setting at all.
-
 pub(crate) fn proxy_link_setting(value: Option<i32>, field: &str) -> GqlResult<Option<u16>> {
     value
         .map(|value| {
@@ -25,7 +24,6 @@ pub(crate) fn proxy_link_setting(value: Option<i32>, field: &str) -> GqlResult<O
 
 /// The patch form of [`proxy_link_setting`]: omission preserves, null restores
 /// the engine's default.
-
 pub(crate) fn optional_proxy_link_setting(
     value: MaybeUndefined<i32>,
     field: &str,
@@ -41,7 +39,6 @@ pub(crate) fn optional_proxy_link_setting(
 ///
 /// Whether a protocol is *allowed* for the provider is the workflow's call —
 /// this only rejects a value that names no protocol at all.
-
 pub(crate) fn parse_challenge_solver_protocol(
     raw: Option<&str>,
 ) -> GqlResult<Option<scryer_domain::ChallengeSolverProtocol>> {
@@ -72,7 +69,6 @@ pub(crate) fn download_client_config_fields(
 
 /// The fields that decide which stored values a save keeps when it omits
 /// them. Values a payload redacted for want of field definitions are kept.
-
 pub(crate) fn download_client_merge_fields(
     config_fields: Vec<scryer_domain::ConfigFieldDef>,
     client_type: &str,

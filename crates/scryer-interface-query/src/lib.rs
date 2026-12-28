@@ -2749,7 +2749,7 @@ impl ActivityQueries {
             )
             .await
             .map_err(to_gql_error)?;
-        Ok(from_pending_import_connection(connection, offset).map_err(to_gql_error)?)
+        from_pending_import_connection(connection, offset).map_err(to_gql_error)
     }
 
     /// Search metadata candidates for one pending import.
@@ -4226,10 +4226,7 @@ impl AcquisitionQueries {
             .title_acquisition_diagnostics(&actor, title_id.as_ref(), selection.read())
             .await
             .map_err(to_gql_error)?;
-        Ok(
-            from_title_acquisition_diagnostics_selecting(diagnostics, selection)
-                .map_err(to_gql_error)?,
-        )
+        from_title_acquisition_diagnostics_selecting(diagnostics, selection).map_err(to_gql_error)
     }
 
     /// Return the outcome of a finished background grab started with `startGrab`.

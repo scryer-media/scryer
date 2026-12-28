@@ -413,6 +413,7 @@ fn current_restart_spec() -> io::Result<RestartSpec> {
 }
 
 /// The status a server run by an app exits with to be started again.
+#[cfg(unix)]
 const APP_OWNED_RESTART_STATUS: i32 = 75;
 
 #[cfg(unix)]

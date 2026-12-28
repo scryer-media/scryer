@@ -199,7 +199,6 @@ pub(crate) async fn job_run_state_stream_from_domain_events(
 }
 
 /// Every service as it is now, read again after the stream lagged.
-
 pub(crate) type ServiceResync = std::sync::Arc<
     dyn Fn() -> Pin<Box<dyn Future<Output = Vec<scryer_application::ServiceStatus>> + Send>>
         + Send

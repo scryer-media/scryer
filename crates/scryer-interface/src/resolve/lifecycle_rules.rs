@@ -7,7 +7,6 @@ use scryer_application::lifecycle_rules::{LifecyclePreviewSelection, LifecyclePr
 
 /// A schedule input in domain form, refused with the same code a scheduled
 /// script uses when its kind is missing a field.
-
 pub(crate) fn rule_schedule(
     input: Option<ScriptScheduleInput>,
 ) -> GqlResult<Option<scryer_domain::ScriptSchedule>> {
@@ -41,7 +40,6 @@ pub(crate) fn diagnostic_payload(
 /// rule set and previewing an unsaved draft answer different questions, and
 /// accepting both at once would make it ambiguous which source produced the
 /// outcomes the caller is about to act on.
-
 pub(crate) fn preview_source(
     input: &mut PreviewLifecycleRuleInput,
 ) -> GqlResult<LifecyclePreviewSource> {
@@ -70,7 +68,6 @@ pub(crate) fn preview_source(
 
 /// Resolve which titles a preview should evaluate. Exactly one selection form
 /// is accepted so the caller always knows what the returned rows cover.
-
 pub(crate) fn preview_selection(
     input: &mut PreviewLifecycleRuleInput,
 ) -> GqlResult<LifecyclePreviewSelection> {

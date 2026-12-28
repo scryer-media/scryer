@@ -4689,7 +4689,7 @@ async fn set_episodes_monitored_refuses_an_unknown_id_like_a_forbidden_one_witho
 
     for error in [&forbidden, &unknown, &mixed] {
         assert_eq!(
-            crate::AuthorizationReason::of(&error),
+            crate::AuthorizationReason::of(error),
             Some(crate::AuthorizationReason::LibraryAccessDenied),
             "{error}"
         );

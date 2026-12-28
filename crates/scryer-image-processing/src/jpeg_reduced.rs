@@ -124,8 +124,7 @@ mod tests {
                 ((x + y) / 2) as u8,
             ])
         });
-        let out = crate::test_jpeg::rgb(&picture, 95);
-        out
+        crate::test_jpeg::rgb(&picture, 95)
     }
 
     /// In every orientation the picture stays as it is turned, and a decode

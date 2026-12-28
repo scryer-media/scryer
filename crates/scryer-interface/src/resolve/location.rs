@@ -11,7 +11,6 @@ use scryer_application::location::classify::DestinationRequest;
 /// exactly one", so this is where that is said. Sending none, or both, is a
 /// request that does not describe a plan, and it is refused before the
 /// application is asked to rebuild anything.
-
 pub(crate) enum StartLocationTarget {
     Selection {
         title_ids: Vec<String>,

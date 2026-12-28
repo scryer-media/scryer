@@ -10,7 +10,6 @@ use scryer_application::request_rules::RequestRulePreviewSource;
 /// rule set and previewing an unsaved draft answer different questions, and
 /// accepting both at once would make it ambiguous which source produced the
 /// verdict the author is about to act on.
-
 pub(crate) fn request_preview_source(
     input: &mut PreviewRequestRuleInput,
 ) -> GqlResult<RequestRulePreviewSource> {
@@ -32,7 +31,6 @@ pub(crate) fn request_preview_source(
 
 /// A rule set returned without its revision, with declared actions read only
 /// when the selection asks for them.
-
 pub(crate) async fn rule_set_payload(
     ctx: &Context<'_>,
     app: &scryer_application::AppUseCase,
@@ -64,7 +62,6 @@ pub(crate) async fn rule_set_payload(
 /// Read after a mutation that returns a rule set, when the selection asks for
 /// the count, so the payload a client stores is the same shape the list query
 /// hands it.
-
 pub(crate) async fn decision_count(
     app: &scryer_application::AppUseCase,
     actor: &scryer_domain::User,

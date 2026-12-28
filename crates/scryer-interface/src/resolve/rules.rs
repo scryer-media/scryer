@@ -55,7 +55,6 @@ pub(crate) async fn tracked_rule_pack_payload(
 
 /// The builder-model change an input field asks for: omitted keeps the stored
 /// document, null clears it, and a value replaces it.
-
 pub(crate) fn builder_model_change(
     // graphql-turbo's JSON scalar is built on serde_json::Value.
     field: MaybeUndefined<Json<serde_json::Value>>,
@@ -73,7 +72,6 @@ pub(crate) fn parse_facets(input: &[String]) -> GqlResult<Vec<scryer_domain::Med
 
 /// Listing facts for a tested release name. `extra` must be a JSON object;
 /// the application bounds its contents like a live listing's.
-
 pub(crate) fn listing_input(
     input: Option<RuleSetTestListingInput>,
 ) -> GqlResult<scryer_application::RuleSetTestListingInput> {

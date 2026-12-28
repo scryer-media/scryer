@@ -7,7 +7,6 @@ use scryer_interface_core::{
 
 /// The permissions stored on a user's own account, from the request's shared
 /// load when there is one.
-
 pub(crate) async fn user_own_permissions(
     ctx: &Context<'_>,
     user_id: &ID,
@@ -29,7 +28,6 @@ pub(crate) async fn user_own_permissions(
 
 /// A title's quality profiles from the request's shared load, or null when the
 /// title is not visible to the caller.
-
 pub(crate) async fn title_quality_profiles(
     ctx: &Context<'_>,
     title_id: &str,
@@ -52,7 +50,6 @@ pub(crate) async fn title_quality_profiles(
 }
 
 /// The quality profile `key` names on a title.
-
 pub(crate) async fn quality_profile_assignment(
     ctx: &Context<'_>,
     title_id: &str,
@@ -66,7 +63,6 @@ pub(crate) async fn quality_profile_assignment(
 }
 
 /// Name both sides of each pairing from one batched title read.
-
 pub fn from_film_file_link(record: &scryer_application::FilmFileLink) -> FilmFileLinkPayload {
     FilmFileLinkPayload {
         state: match record.state {
@@ -152,7 +148,6 @@ pub async fn same_film_pairing_payloads(
 /// What a release-decisions page query reads: the total is counted only for
 /// `totalCount` or `hasMore`, and explanations are parsed only for the item
 /// fields that read them.
-
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct ReleaseDecisionsPageSelection {
     pub(crate) total: bool,
@@ -172,7 +167,6 @@ impl ReleaseDecisionsPageSelection {
 
 /// The explanation fields a resolver returning one wanted item reads from its
 /// latest decision.
-
 pub(crate) fn wanted_item_explanation_selection(ctx: &Context<'_>) -> ExplanationSelection {
     ExplanationSelection::of(ctx.look_ahead().field("latestReleaseDecision"))
 }
@@ -191,7 +185,6 @@ pub(crate) fn from_media_server_playback_link(
 
 /// A title's stored content ratings, through the request's loader when there is one, so
 /// sibling fields and titles in a list share one read.
-
 pub(crate) async fn title_content_ratings(
     ctx: &Context<'_>,
     title_id: &str,
@@ -216,7 +209,6 @@ pub(crate) async fn title_content_ratings(
 
 /// A title's episode progress counts, through the request's loader when there is
 /// one, so sibling count fields and titles in a list share one read.
-
 pub(crate) async fn title_episode_progress(
     ctx: &Context<'_>,
     title_id: &str,
@@ -240,7 +232,6 @@ pub(crate) async fn title_episode_progress(
 
 /// A title's countable episode counts: specials and unnamed, TBA or undated
 /// placeholder episodes left out. Null when the title has none.
-
 pub(crate) async fn title_countable_episode_progress(
     ctx: &Context<'_>,
     title_id: &str,
@@ -252,7 +243,6 @@ pub(crate) async fn title_countable_episode_progress(
 
 /// A collection's episode progress counts, through the request's loader when
 /// there is one.
-
 pub(crate) async fn collection_episode_progress(
     ctx: &Context<'_>,
     title_id: &str,
@@ -278,7 +268,6 @@ pub(crate) async fn collection_episode_progress(
 /// Whether the caller holds privileged access to `library_id`. Nested fields
 /// that expose acquisition state answer empty or null without it, so pages a
 /// viewer can open keep loading.
-
 pub(crate) async fn caller_has_privileged_access(
     ctx: &Context<'_>,
     library_id: &str,
@@ -365,7 +354,6 @@ impl TitlePayload {
 
 /// Whether the caller may see what is stored on this account rather than
 /// only what checks use.
-
 pub(crate) async fn stored_permissions_visible(
     ctx: &Context<'_>,
     account_id: &ID,
