@@ -3993,19 +3993,21 @@ impl MediaFileRepository for MediaFileStore {
                     .map(|row| row.text("episode_id"))
                     .collect::<AppResult<Vec<_>>>()?;
                     // An episode the replacement also covers that has no
-                    // primary file in its quality profile is filled by this
+                    // other file in its quality profile is filled by this
                     // import, so the replacement is primary there too, as a
-                    // fresh import would be.
+                    // fresh import would be. One that has files but no
+                    // primary, a replaced additional file's included, is left
+                    // so: only the operator promotes a file there.
                     let empty_episode_ids = SqlRuntime::fetch_all(
                         SqlExec::Tx(tx),
                         "SELECT replacement_link.episode_id
                            FROM file_episode_map replacement_link
                           WHERE replacement_link.file_id = {}
                             AND NOT EXISTS (
-                                SELECT 1 FROM file_episode_map primary_link
-                                 WHERE primary_link.episode_id = replacement_link.episode_id
-                                   AND primary_link.profile_slot = replacement_link.profile_slot
-                                   AND primary_link.role = 'primary'
+                                SELECT 1 FROM file_episode_map other_link
+                                 WHERE other_link.episode_id = replacement_link.episode_id
+                                   AND other_link.profile_slot = replacement_link.profile_slot
+                                   AND other_link.file_id <> replacement_link.file_id
                             )",
                         &[SqlArg::Text(replacement_file_id.clone())],
                     )

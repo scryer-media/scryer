@@ -442,6 +442,72 @@ async fn a_multi_episode_upgrade_is_primary_for_an_episode_it_fills() {
     assert_eq!(title_role, "primary");
 }
 
+/// With no primary for an episode, a file that replaces an additional one is
+/// additional there and for the title. A file that replaces a primary is
+/// primary for that file's episode only: an episode where it replaces an
+/// additional file, or where an unreplaced additional file is alone, gets no
+/// primary.
+#[tokio::test]
+async fn an_upgrade_of_an_additional_file_stays_additional() {
+    let (services, store) = services().await;
+    let main = ProfileSlot::main();
+    let old = add_episode_file(&store, "main-old", &main, &[1]).await;
+    let bystander = add_episode_file(&store, "main-bystander", &main, &[1]).await;
+    let staged = add_episode_file(&store, "main-new-staged", &main, &[1]).await;
+    // An import records each of these as additional for the title.
+    sqlx::query("UPDATE media_files SET role = 'additional' WHERE title_id = ?")
+        .bind(SERIES)
+        .execute(services.pool())
+        .await
+        .expect("title roles should update");
+    store
+        .replace_media_file_for_upgrade(&old, &staged, &path_of("main-old"), &[])
+        .await
+        .expect("the replacement takes over");
+    assert_eq!(
+        episode_roles(&services, 1).await,
+        sorted(vec![
+            row(&bystander, "additional", &main),
+            row(&staged, "additional", &main),
+        ])
+    );
+    assert_eq!(
+        title_roles(&services, SERIES).await,
+        sorted(vec![
+            row(&bystander, "additional", &main),
+            row(&staged, "additional", &main),
+        ])
+    );
+
+    let primary = add_episode_file(&store, "main-primary", &main, &[2]).await;
+    store
+        .set_media_file_roles_for_episode(SERIES, &episode(2), &primary, &[])
+        .await
+        .expect("the operator picks a primary for episode 2");
+    let both = add_episode_file(&store, "main-both-staged", &main, &[1, 2]).await;
+    store
+        .replace_media_file_for_upgrade(
+            &primary,
+            &both,
+            &path_of("main-primary"),
+            std::slice::from_ref(&staged),
+        )
+        .await
+        .expect("the replacement takes over");
+    assert_eq!(
+        episode_roles(&services, 1).await,
+        sorted(vec![
+            row(&both, "additional", &main),
+            row(&bystander, "additional", &main),
+            row(&staged, "additional", &main),
+        ])
+    );
+    assert_eq!(
+        episode_roles(&services, 2).await,
+        vec![row(&both, "primary", &main)]
+    );
+}
+
 /// An episode that already has a primary in the replacement's quality
 /// profile, from a file the upgrade does not replace, keeps it.
 #[tokio::test]
