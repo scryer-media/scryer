@@ -987,6 +987,52 @@ async fn a_piece_the_job_no_longer_wants_is_deleted_and_refused() {
     .expect("the unwanted piece is deleted");
 }
 
+/// A worker that stopped a run on its own, with the lease still its own, has
+/// that run settled by its next status. A run that ended any other way, or
+/// whose report the queue answered, is not.
+#[tokio::test]
+async fn a_run_its_worker_cancelled_is_settled_by_the_next_status() {
+    let fixture = Fixture::new("cancelled-settle", 10);
+    fixture.grant();
+    fixture.jobs.leases().allow_run(WORKER, JOB, 1);
+    let pass = fixture.pass_lease(1);
+
+    fixture
+        .jobs
+        .report(
+            &fixture.sink,
+            WORKER,
+            &pass,
+            report(PassEnd::PassFfmpegFailed),
+        )
+        .await
+        .unwrap();
+    assert_eq!(fixture.jobs.take_settle(WORKER), None, "it failed");
+
+    *fixture.sink.answer.lock().unwrap() = Some(TranscodeRunAnswer::Continue {
+        job_id: JOB.to_string(),
+        run: 1,
+        title_build: false,
+    });
+    fixture
+        .jobs
+        .report(&fixture.sink, WORKER, &pass, report(PassEnd::PassCancelled))
+        .await
+        .unwrap();
+    assert_eq!(fixture.jobs.take_settle(WORKER), None, "the queue answered");
+
+    fixture
+        .jobs
+        .report(&fixture.sink, WORKER, &pass, report(PassEnd::PassCancelled))
+        .await
+        .unwrap();
+    assert_eq!(
+        fixture.jobs.take_settle(WORKER),
+        Some(HashMap::from([(JOB.to_string(), 1)]))
+    );
+    assert_eq!(fixture.jobs.take_settle(WORKER), None, "settled once");
+}
+
 #[tokio::test]
 async fn a_report_goes_to_the_queue_and_its_answer_is_pushed() {
     let mut fixture = Fixture::new("report", 10);

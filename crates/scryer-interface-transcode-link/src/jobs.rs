@@ -3017,6 +3017,7 @@ impl LinkJobs {
             return Ok(());
         }
         let not_held = report.end == PassEnd::PassNotHeld;
+        let cancelled = report.end == PassEnd::PassCancelled;
         let drive = self
             .lock()
             .jobs
@@ -3064,6 +3065,13 @@ impl LinkJobs {
             // What kept the worker from taking it is over once a status
             // says so.
             self.watch_holds(worker_id);
+        }
+        if cancelled && matches!(answer, TranscodeRunAnswer::Nothing) {
+            // The worker stopped a run it still holds the lease of, and no
+            // one told it to. Its next status settles the run as one held
+            // over a reconnect is settled; a worker that is going away
+            // sends none, and is settled when it is back.
+            self.settle_later(worker_id, [(pass.job().to_owned(), pass.run())]);
         }
         self.act(worker_id, answer);
         Ok(())
