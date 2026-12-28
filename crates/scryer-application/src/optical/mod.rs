@@ -49,6 +49,7 @@ mod starts_waiting;
 mod suggestions;
 #[cfg(test)]
 pub(crate) mod test_harness;
+mod title_episodes;
 mod title_pieces;
 #[cfg(feature = "runtime-media-analysis")]
 pub mod titles;

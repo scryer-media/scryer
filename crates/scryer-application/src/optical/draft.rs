@@ -19,6 +19,7 @@ use scryer_domain::{
 use tracing::warn;
 
 use super::access::MAX_OPTICAL_DISC_TITLES_PAGE;
+use super::title_episodes::check_episodes_of_title;
 use super::{OpticalTitlePieces, refusal};
 use crate::{AppError, AppResult, AppUseCase};
 
@@ -427,12 +428,7 @@ impl AppUseCase {
             }
             None => Vec::new(),
         };
-        super::episodes::check_episodes_of_title(
-            title_id.unwrap_or_default(),
-            ids.iter(),
-            &episodes,
-        )
-        .map(|_| ())
+        check_episodes_of_title(title_id.unwrap_or_default(), ids.iter(), &episodes).map(|_| ())
     }
 
     /// Write `change` and announce it, unless it changes nothing.
