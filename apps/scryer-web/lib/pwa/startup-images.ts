@@ -95,7 +95,7 @@ type Rgb = readonly [number, number, number];
 type Pixels = { width: number; height: number; data: Uint8Array };
 
 const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
-const RGB = 2;
+const PALETTE = 3;
 const RGBA = 6;
 
 /** The byte a PNG row filter predicts from its neighbours. */
@@ -207,6 +207,109 @@ function chunk(type: string, body: Uint8Array): Buffer {
   return out;
 }
 
+/** The most colors a palette PNG holds. */
+const PALETTE_SIZE = 256;
+
+type Palette = {
+  /** RGB triples; entry 0 is the background, exactly. */
+  colors: Uint8Array;
+  /** One palette entry per pixel of the art. */
+  indexes: Uint8Array;
+};
+
+/**
+ * Reduces the art to a palette by median cut: the colors are split, along the
+ * channel they spread widest on and at the middle of their pixels, until
+ * there are as many groups as the palette has room for. Each group becomes
+ * its average color. The icon has a few thousand colors on a smooth
+ * gradient, which 255 of them reproduce without visible steps, and a palette
+ * image is about a third of the size of a full color one.
+ */
+function toPalette(art: Uint8Array, background: Rgb): Palette {
+  const backgroundKey =
+    (background[0] << 16) | (background[1] << 8) | background[2];
+  const counts = new Map<number, number>();
+  for (let at = 0; at < art.length; at += 3) {
+    const key = (art[at] << 16) | (art[at + 1] << 8) | art[at + 2];
+    if (key !== backgroundKey) counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+
+  const channel = (key: number, index: number) =>
+    (key >> (16 - index * 8)) & 255;
+  const widest = (keys: number[]) => {
+    let best = { index: 0, range: -1 };
+    for (let index = 0; index < 3; index += 1) {
+      let low = 255;
+      let high = 0;
+      for (const key of keys) {
+        const value = channel(key, index);
+        if (value < low) low = value;
+        if (value > high) high = value;
+      }
+      if (high - low > best.range) best = { index, range: high - low };
+    }
+    return best;
+  };
+
+  type Group = { keys: number[]; index: number; range: number };
+  const group = (keys: number[]): Group => ({ keys, ...widest(keys) });
+  const groups: Group[] = counts.size > 0 ? [group([...counts.keys()])] : [];
+  while (groups.length < PALETTE_SIZE - 1) {
+    let pick = -1;
+    for (let at = 0; at < groups.length; at += 1) {
+      if (
+        groups[at].range > 0 &&
+        (pick < 0 || groups[at].range > groups[pick].range)
+      ) {
+        pick = at;
+      }
+    }
+    if (pick < 0) break;
+    const { keys, index } = groups[pick];
+    keys.sort((a, b) => channel(a, index) - channel(b, index));
+    let pixels = 0;
+    for (const key of keys) pixels += counts.get(key) ?? 0;
+    let cut = 0;
+    for (let seen = 0; cut < keys.length - 1; cut += 1) {
+      seen += counts.get(keys[cut]) ?? 0;
+      if (seen * 2 >= pixels) break;
+    }
+    // Colors that share the middle value stay on one side.
+    const middle = channel(keys[cut], index);
+    let split = keys.findIndex((key) => channel(key, index) > middle);
+    if (split < 0)
+      split = keys.findIndex((key) => channel(key, index) === middle);
+    groups[pick] = group(keys.slice(0, split));
+    groups.push(group(keys.slice(split)));
+  }
+
+  const colors = new Uint8Array((groups.length + 1) * 3);
+  colors.set(background, 0);
+  const entryOf = new Map<number, number>([[backgroundKey, 0]]);
+  groups.forEach(({ keys }, at) => {
+    const sum = [0, 0, 0];
+    let pixels = 0;
+    for (const key of keys) {
+      const count = counts.get(key) ?? 0;
+      pixels += count;
+      for (let c = 0; c < 3; c += 1) sum[c] += channel(key, c) * count;
+      entryOf.set(key, at + 1);
+    }
+    for (let c = 0; c < 3; c += 1) {
+      colors[(at + 1) * 3 + c] = Math.round(sum[c] / pixels);
+    }
+  });
+
+  const indexes = new Uint8Array(art.length / 3);
+  for (let at = 0; at < indexes.length; at += 1) {
+    const from = at * 3;
+    indexes[at] =
+      entryOf.get((art[from] << 16) | (art[from + 1] << 8) | art[from + 2]) ??
+      0;
+  }
+  return { colors, indexes };
+}
+
 /** Draws one start screen: the icon in the middle of a solid color. */
 export function drawStartupImage(
   image: StartupImage,
@@ -214,67 +317,32 @@ export function drawStartupImage(
   background: Rgb,
 ): Buffer {
   const { width, height, iconWidth } = image;
-  const art = iconOver(icon, iconWidth, background);
-  const left = Math.floor((width - iconWidth) / 2) * 3;
+  const { colors, indexes } = toPalette(
+    iconOver(icon, iconWidth, background),
+    background,
+  );
+  const left = Math.floor((width - iconWidth) / 2);
   const top = Math.floor((height - iconWidth) / 2);
 
-  const stride = width * 3;
-  const plain = new Uint8Array(stride);
-  for (let x = 0; x < stride; x += 1) plain[x] = background[x % 3];
-
-  const rows = Buffer.alloc((stride + 1) * height);
-  const candidate = new Uint8Array(stride);
-  let above = new Uint8Array(stride);
-  for (let y = 0; y < height; y += 1) {
-    const artRow = y - top;
-    let row = plain;
-    if (artRow >= 0 && artRow < iconWidth) {
-      row = plain.slice();
-      row.set(
-        art.subarray(artRow * iconWidth * 3, (artRow + 1) * iconWidth * 3),
-        left,
-      );
-    }
-    const at = y * (stride + 1);
-    // A row equal to the one above is all zeroes under the "up" filter.
-    if (row === above) {
-      rows[at] = 2;
-      continue;
-    }
-    // Otherwise the filter that leaves the smallest differences packs best.
-    let best = Infinity;
-    for (let filter = 0; filter <= 4; filter += 1) {
-      let cost = 0;
-      for (let x = 0; x < stride; x += 1) {
-        const byte =
-          (row[x] -
-            predicted(
-              filter,
-              x >= 3 ? row[x - 3] : 0,
-              above[x],
-              x >= 3 ? above[x - 3] : 0,
-            )) &
-          255;
-        candidate[x] = byte;
-        cost += byte < 128 ? byte : 256 - byte;
-      }
-      if (cost < best) {
-        best = cost;
-        rows[at] = filter;
-        rows.set(candidate, at + 1);
-      }
-    }
-    above = row;
+  // One byte a pixel after each row's filter byte. Both start as zero: no
+  // filter, and the background, which is palette entry 0.
+  const rows = Buffer.alloc((width + 1) * height);
+  for (let y = 0; y < iconWidth; y += 1) {
+    rows.set(
+      indexes.subarray(y * iconWidth, (y + 1) * iconWidth),
+      (top + y) * (width + 1) + 1 + left,
+    );
   }
 
   const header = Buffer.alloc(13);
   header.writeUInt32BE(width, 0);
   header.writeUInt32BE(height, 4);
   header[8] = 8;
-  header[9] = RGB;
+  header[9] = PALETTE;
   return Buffer.concat([
     PNG_SIGNATURE,
     chunk("IHDR", header),
+    chunk("PLTE", colors),
     chunk("IDAT", deflateSync(rows, { level: constants.Z_BEST_COMPRESSION })),
     chunk("IEND", new Uint8Array(0)),
   ]);
