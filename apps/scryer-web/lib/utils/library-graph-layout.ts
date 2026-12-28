@@ -18,7 +18,9 @@ function cross(o: LayoutPoint, a: LayoutPoint, b: LayoutPoint): number {
 }
 
 /** The convex hull of the points, counter-clockwise, without repeats. */
-export function convexHull(points: readonly LayoutPoint[]): LayoutPoint[] {
+export function convexHull<Point extends LayoutPoint>(
+  points: readonly Point[],
+): Point[] {
   const sorted = [...points].sort((a, b) => a.x - b.x || a.y - b.y);
   const unique = sorted.filter(
     (point, index) =>
@@ -29,7 +31,7 @@ export function convexHull(points: readonly LayoutPoint[]): LayoutPoint[] {
   if (unique.length < 3) {
     return unique;
   }
-  const lower: LayoutPoint[] = [];
+  const lower: Point[] = [];
   for (const point of unique) {
     while (
       lower.length >= 2 &&
@@ -39,7 +41,7 @@ export function convexHull(points: readonly LayoutPoint[]): LayoutPoint[] {
     }
     lower.push(point);
   }
-  const upper: LayoutPoint[] = [];
+  const upper: Point[] = [];
   for (let index = unique.length - 1; index >= 0; index -= 1) {
     const point = unique[index];
     while (
