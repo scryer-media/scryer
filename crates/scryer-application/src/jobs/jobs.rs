@@ -926,18 +926,16 @@ impl AppUseCase {
         }
         match run.job_key {
             JobKey::SubtitleSearch => {
-                let Some(scope) = run.operation_type.strip_prefix("episode_subtitle_search:")
+                let Some(scope) =
+                    crate::subtitles::run_scope::SubtitleRunScope::from_stored(&run.operation_type)
                 else {
-                    return Ok(false);
-                };
-                let Some((library_id, _title_id)) = scope.split_once(':') else {
                     return Ok(false);
                 };
                 let actor = self.attach_user_authorization(actor.clone()).await?;
                 match self
                     .require_library_permission(
                         &actor,
-                        library_id,
+                        scope.library_id(),
                         scryer_domain::LibraryPermission::ManageSubtitles,
                     )
                     .await

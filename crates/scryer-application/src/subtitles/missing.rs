@@ -1305,6 +1305,59 @@ impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
         Ok(profiles)
     }
 
+    async fn list_subtitle_profiles_page(
+        &self,
+        limit: usize,
+        offset: usize,
+    ) -> AppResult<Vec<SubtitleLanguageProfile>> {
+        Ok(self
+            .list_subtitle_profiles()
+            .await?
+            .into_iter()
+            .skip(offset)
+            .take(limit)
+            .collect())
+    }
+
+    async fn count_subtitle_profiles(&self) -> AppResult<i64> {
+        Ok(i64::try_from(self.list_subtitle_profiles().await?.len()).unwrap_or(i64::MAX))
+    }
+
+    async fn list_libraries_of_subtitle_profiles(
+        &self,
+        profile_ids: &[String],
+    ) -> AppResult<Vec<(String, String)>> {
+        let mut rows = self
+            .state()
+            .libraries
+            .iter()
+            .filter(|(_, profile)| profile_ids.contains(profile))
+            .map(|(library, profile)| (library.clone(), profile.clone()))
+            .collect::<Vec<_>>();
+        rows.sort();
+        Ok(rows)
+    }
+
+    async fn list_named_library_subtitle_profiles(
+        &self,
+    ) -> AppResult<Vec<crate::subtitles::profiles::LibrarySubtitleProfile>> {
+        let state = self.state();
+        let mut rows = state
+            .libraries
+            .iter()
+            .filter_map(|(library, profile_id)| {
+                let profile = state.profiles.iter().find(|one| one.id == *profile_id)?;
+                Some(crate::subtitles::profiles::LibrarySubtitleProfile {
+                    library_id: library.clone(),
+                    profile_id: profile_id.clone(),
+                    profile_name: profile.name.clone(),
+                })
+            })
+            .collect::<Vec<_>>();
+        rows.sort_by(|a, b| a.library_id.cmp(&b.library_id));
+        Ok(rows)
+    }
+
     async fn get_subtitle_profile(
         &self,
         profile_id: &str,
