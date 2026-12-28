@@ -16,6 +16,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { LoadingMark } from "@/components/common/loading-mark";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Translate } from "@/components/root/types";
@@ -519,7 +520,11 @@ export function DiscMenuNotice({
         role="status"
         className="flex items-start gap-2 text-sm text-muted-foreground"
       >
-        <Disc3 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        {menu?.fetchingAhead ? (
+          <LoadingMark className="mt-0.5 h-4 w-4 shrink-0" />
+        ) : (
+          <Disc3 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        )}
         <div className="min-w-0 space-y-1">
           <p>{t(menuWaitKey(menu), protectedMenuRead(menu) ?? undefined)}</p>
           <OpticalReadCauseLine id={`${idPrefix}-fetch-cause`} cause={cause} />
