@@ -62,6 +62,7 @@ import { useTranscodingAvailable } from "@/lib/hooks/use-transcoding-available";
 import {
   audioStreamsForFile,
   formatMediaFileSize,
+  hasNoSubtitles,
   mediaFileBaseName,
 } from "@/lib/utils/media-info-format";
 import { SubtitleSearchModal } from "@/components/views/subtitle-search-modal";
@@ -742,11 +743,15 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
                     streams={selectedTitleSubtitleStreams}
                     presentation="selected-title"
                   />
-                ) : (
+                ) : null}
+                {hasNoSubtitles(
+                  selectedTitleSubtitleStreams.length,
+                  downloads.length,
+                ) ? (
                   <span className="inline-flex items-center rounded-[6px] bg-[var(--scry-chip)] px-[9px] py-[3px] text-[10.5px] font-semibold text-[var(--scry-muted2)]">
                     {t("uiText.noSubs")}
                   </span>
-                )}
+                ) : null}
                 <MediaInfoButton
                   id={selectorId(mediaInfoIdPrefix, file.id)}
                   file={file}

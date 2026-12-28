@@ -817,3 +817,14 @@ export function mediaFileBaseName(
   if (!trimmed) return null;
   return trimmed.split(/[\\/]/).filter(Boolean).pop() ?? trimmed;
 }
+
+/**
+ * Whether to say a file has no subtitles: it carries none of its own and no
+ * subtitle file stands beside it.
+ */
+export function hasNoSubtitles(
+  embeddedTrackCount: number,
+  externalSubtitleCount: number,
+): boolean {
+  return embeddedTrackCount === 0 && externalSubtitleCount === 0;
+}

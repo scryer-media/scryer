@@ -15,6 +15,7 @@ import {
   formatLanguage,
   formatListingExtraValue,
   formatMediaFileSize,
+  hasNoSubtitles,
   mediaFileBaseName,
   mediaInfoReleaseListingSection,
   mediaInfoSections,
@@ -594,4 +595,10 @@ test("formatLanguage names the codes media tools write that Intl does not know",
   assert.equal(formatLanguage("ger"), names.of("ger"));
   assert.equal(formatLanguage("und"), "?");
   assert.equal(formatLanguage(null), "?");
+});
+
+test("a file with only external subtitles is not reported as having none", () => {
+  assert.equal(hasNoSubtitles(0, 1), false);
+  assert.equal(hasNoSubtitles(2, 0), false);
+  assert.equal(hasNoSubtitles(0, 0), true);
 });
