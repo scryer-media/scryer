@@ -1,5 +1,13 @@
-import { Plus, Trash2, Edit, CircleMinus } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  CircleMinus,
+  Edit,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import {
   Dialog,
   DialogContent,
@@ -38,6 +46,10 @@ import type {
 } from "@/lib/types/settings";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
+import {
+  moveSubtitleProfileItem,
+  subtitleProfileItemKeys,
+} from "@/lib/utils/subtitle-profile-items";
 
 const ROW_CLASS =
   "flex flex-col gap-2 rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2 sm:flex-row sm:items-center sm:justify-between";
@@ -373,6 +385,7 @@ export function SubtitleProfileEditorDialog({
     }
     update({ items, cutoff, cutoffPosition });
   };
+  const itemKeys = subtitleProfileItemKeys(draft.items);
   const cutoffValue =
     draft.cutoff === "ITEM" && draft.cutoffPosition !== null
       ? `item:${draft.cutoffPosition}`
@@ -418,7 +431,7 @@ export function SubtitleProfileEditorDialog({
               triggerId="settings-subtitle-profile-languages"
             />
             {draft.items.map((item, index) => (
-              <div key={`${item.language.code}:${index}`} className={ROW_CLASS}>
+              <div key={itemKeys[index]} className={ROW_CLASS}>
                 <p className="min-w-0 text-sm font-medium text-[var(--scry-ink2)]">
                   {itemLabel(item, t("settings.sub.forcedRow"))}
                 </p>
@@ -492,6 +505,36 @@ export function SubtitleProfileEditorDialog({
                         })
                       }
                     />
+                  </div>
+                  <div className="flex shrink-0 gap-1">
+                    <IconButton
+                      id={selectorId(
+                        "settings-subtitle-profile-item",
+                        String(index),
+                        "move-up",
+                      )}
+                      label={`${t("label.moveUp")}: ${itemLabel(item, t("settings.sub.forcedRow"))}`}
+                      disabled={index === 0}
+                      onClick={() =>
+                        update(moveSubtitleProfileItem(draft, index, index - 1))
+                      }
+                    >
+                      <ArrowUp className="h-3.5 w-3.5" />
+                    </IconButton>
+                    <IconButton
+                      id={selectorId(
+                        "settings-subtitle-profile-item",
+                        String(index),
+                        "move-down",
+                      )}
+                      label={`${t("label.moveDown")}: ${itemLabel(item, t("settings.sub.forcedRow"))}`}
+                      disabled={index === draft.items.length - 1}
+                      onClick={() =>
+                        update(moveSubtitleProfileItem(draft, index, index + 1))
+                      }
+                    >
+                      <ArrowDown className="h-3.5 w-3.5" />
+                    </IconButton>
                   </div>
                   <Button
                     id={selectorId(
