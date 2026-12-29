@@ -4,6 +4,9 @@ import test from "node:test";
 import type { LibraryRecord } from "../types/index.ts";
 import {
   indexOwnRequests,
+  liveRequestState,
+  openedRequestLocationState,
+  openedRequestState,
   ownRequestPresentation,
   requestKeyForTargetKey,
   requestKeysForExternalIds,
@@ -61,6 +64,30 @@ test("external ids key as the server keys discovery targets", () => {
     ),
     ["tmdb:movie:7"],
   );
+});
+
+test("a title opened from a request tells how that request stands", () => {
+  const state = liveRequestState(request());
+  assert.equal(state, "PENDING");
+  const carried = openedRequestLocationState({
+    targetKey: "tmdb:movie:201",
+    state: "PENDING",
+  });
+  assert.equal(openedRequestState(carried, "tmdb:movie:201"), "PENDING");
+  assert.equal(openedRequestState(carried, "tmdb:movie:202"), null);
+});
+
+test("a title opened any other way tells of no request", () => {
+  for (const carried of [
+    null,
+    undefined,
+    "PENDING",
+    {},
+    { openedRequest: null },
+    { openedRequest: { targetKey: "tmdb:movie:201", state: "LATER" } },
+  ]) {
+    assert.equal(openedRequestState(carried, "tmdb:movie:201"), null);
+  }
 });
 
 test("a movie request does not mark a series with the same number", () => {

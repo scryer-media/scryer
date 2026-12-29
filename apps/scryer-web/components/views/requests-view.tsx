@@ -95,7 +95,10 @@ import {
 import { formatAudioLanguageLabels } from "@/lib/constants/audio-languages";
 import { useRequester } from "@/lib/context/requester-context";
 import { useTranslate } from "@/lib/context/translate-context";
-import { OWN_TITLE_STATE_LABEL_KEY } from "@/lib/utils/own-request-state";
+import {
+  liveRequestState,
+  OWN_TITLE_STATE_LABEL_KEY,
+} from "@/lib/utils/own-request-state";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import {
   facetPassesToggles,
@@ -1265,6 +1268,17 @@ export function RequestsView({
       ? []
       : discoveryTargetKeys(request.facet, request.externalIds);
 
+  const openRequestTitle = (
+    request: MediaRequestRecord,
+    targetKeys: string[],
+  ) =>
+    openDiscoveryTitle(
+      request.facet,
+      targetKeys,
+      undefined,
+      liveRequestState(request),
+    );
+
   const requestMenuEntries = (request: MediaRequestRecord): ItemMenuEntry[] => {
     const disabled = actionRequestId !== null;
     const rowActions = mediaRequestRowActions(mode, request.status);
@@ -1276,7 +1290,7 @@ export function RequestsView({
         id: "open",
         label: t("title.menuOpen"),
         icon: PanelRightOpen,
-        onSelect: () => void openDiscoveryTitle(request.facet, targetKeys),
+        onSelect: () => void openRequestTitle(request, targetKeys),
       });
     }
     if (rowActions.resolve) {
@@ -1558,9 +1572,7 @@ export function RequestsView({
                 variant="secondary"
                 data-request-open-title
                 aria-label={`${t("title.menuOpen")}: ${request.title}`}
-                onClick={() =>
-                  void openDiscoveryTitle(request.facet, targetKeys)
-                }
+                onClick={() => void openRequestTitle(request, targetKeys)}
               >
                 <PanelRightOpen className="h-4 w-4" />
                 {t("title.menuOpen")}

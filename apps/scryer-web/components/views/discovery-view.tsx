@@ -2,7 +2,7 @@ import * as React from "react";
 import { PANEL_ICON_TILE_CLASS } from "@/lib/utils/panel-styles";
 import type { CSSProperties } from "react";
 import type { LucideIcon } from "lucide-react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { useClient } from "urql";
 import {
   ArrowLeft,
@@ -131,6 +131,7 @@ import {
   DISCOVERY_PANEL_PARAM,
   discoveryLookUpFacet,
 } from "@/lib/utils/discovery-target-keys";
+import { openedRequestState } from "@/lib/utils/own-request-state";
 
 /** One section opened as a full grid, paged by the container. */
 export type DiscoverySectionGridModel = {
@@ -2114,6 +2115,7 @@ export function DiscoveryView({
   // button steps through a walk between titles and a link reopens the panel.
   // The trail is the walk; the cards are the titles seen along it.
   const [searchParams, setSearchParams] = useSearchParams();
+  const { state: locationState } = useLocation();
   const panelParam = searchParams.get(DISCOVERY_PANEL_PARAM);
   const [panelCards, setPanelCards] = React.useState<
     ReadonlyMap<string, DiscoveryHomeCard>
@@ -2230,19 +2232,31 @@ export function DiscoveryView({
     const facet = itemFacet(item);
     return facet !== null && facets.has(facet);
   };
+  const panelRequest = panelSubject
+    ? discoveryTitle(
+        panelSubject,
+        panelFacet,
+        panelFacet !== null && requestableFacetSet.has(panelFacet),
+      )
+    : null;
+  // A requester's own requests are at hand. Anyone else is told of the request
+  // they opened the title from. The panel itself says what is in a library.
+  const panelRequestState =
+    requestOnly || !panelSubject
+      ? panelRequest?.state === "IN_LIBRARY"
+        ? null
+        : (panelRequest?.state ?? null)
+      : openedRequestState(locationState, panelSubject.targetKey);
   const titlePanel = panelSubject ? (
     <DiscoveryTitlePanel
       subject={panelSubject}
       typeLabel={itemTypeLabel(panelSubject, panelFacet)}
+      requestState={panelRequestState}
       canAdd={panelFacet !== null && manageableFacetSet.has(panelFacet)}
       canRequest={
         panelFacet !== null &&
         !manageableFacetSet.has(panelFacet) &&
-        discoveryTitle(
-          panelSubject,
-          panelFacet,
-          requestableFacetSet.has(panelFacet),
-        ).canRequest
+        panelRequest?.canRequest === true
       }
       onAction={() => onAction(panelSubject)}
       onDismiss={() => {

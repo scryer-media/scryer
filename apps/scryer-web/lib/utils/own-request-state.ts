@@ -105,7 +105,9 @@ export function indexOwnRequests(
  * The state a request still speaks for. An approved request whose title was
  * removed says nothing any more: the title can be asked for again.
  */
-function liveRequestState(request: OwnMediaRequest): OwnRequestState | null {
+export function liveRequestState(
+  request: Pick<OwnMediaRequest, "status" | "createdTitleId">,
+): OwnRequestState | null {
   switch (request.status) {
     case "PENDING":
     case "REJECTED":
@@ -115,6 +117,37 @@ function liveRequestState(request: OwnMediaRequest): OwnRequestState | null {
     case "CANCELED":
       return null;
   }
+}
+
+/**
+ * What a page change into the discovery title panel carries when it starts at
+ * a request: the title it opens, and how the request for it stands.
+ */
+export type OpenedRequest = { targetKey: string; state: OwnRequestState };
+
+export function openedRequestLocationState(request: OpenedRequest): {
+  openedRequest: OpenedRequest;
+} {
+  return { openedRequest: request };
+}
+
+function isOwnRequestState(value: unknown): value is OwnRequestState {
+  return value === "PENDING" || value === "APPROVED" || value === "REJECTED";
+}
+
+/** How the request `targetKey` was opened from stands; null for any other. */
+export function openedRequestState(
+  locationState: unknown,
+  targetKey: string,
+): OwnRequestState | null {
+  if (typeof locationState !== "object" || locationState === null) return null;
+  const { openedRequest } = locationState as {
+    openedRequest?: Partial<Record<keyof OpenedRequest, unknown>> | null;
+  };
+  return openedRequest?.targetKey === targetKey &&
+    isOwnRequestState(openedRequest.state)
+    ? openedRequest.state
+    : null;
 }
 
 /**
