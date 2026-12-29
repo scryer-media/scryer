@@ -5290,14 +5290,17 @@ impl UtilityQueries {
         let setup_complete = app.setup_complete().await.map_err(to_gql_error)?;
 
         let selection = ctx.look_ahead();
-        let (has_download_clients, has_indexers) = app
-            .setup_integration_presence(
-                &actor,
-                selection.field("hasDownloadClients").exists(),
-                selection.field("hasIndexers").exists(),
-            )
-            .await
-            .map_err(to_gql_error)?;
+        let want_download_clients = selection.field("hasDownloadClients").exists();
+        let want_indexers = selection.field("hasIndexers").exists();
+        // Any signed-in caller may read whether setup is complete; only the
+        // presence fields need a permission.
+        let (has_download_clients, has_indexers) = if want_download_clients || want_indexers {
+            app.setup_integration_presence(&actor, want_download_clients, want_indexers)
+                .await
+                .map_err(to_gql_error)?
+        } else {
+            (false, false)
+        };
 
         Ok(SetupStatusPayload {
             setup_complete,

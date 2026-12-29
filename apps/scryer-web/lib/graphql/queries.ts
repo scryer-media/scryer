@@ -1270,7 +1270,7 @@ export const movieSidePanelOverviewQuery = `query MovieSidePanelOverview($id: ID
   }
   externalSubtitles(titleId: $id) {${EXTERNAL_SUBTITLE_FIELDS}
   }
-  setupStatus {
+  setupStatus @include(if: $includePrivileged) {
     hasDownloadClients
   }
 }`;
@@ -1282,7 +1282,7 @@ export const seriesSidePanelOverviewQuery = `query SeriesSidePanelOverview($id: 
   }
   externalSubtitles(titleId: $id) {${EXTERNAL_SUBTITLE_FIELDS}
   }
-  setupStatus {
+  setupStatus @include(if: $includePrivileged) {
     hasDownloadClients
   }
 }`;
@@ -2535,8 +2535,9 @@ export type ReactiveRefreshQueryActionInput =
       blocklistLimit: number;
       projection: TitleSidePanelOverviewProjection;
       /**
-       * Whether to ask for the title's history and release blocklist, which
-       * the server refuses to callers without privileged library access.
+       * Whether to ask for the title's history and release blocklist, and
+       * whether a download client is configured, all of which the server
+       * refuses to callers without privileged library access.
        * Omitted means yes.
        */
       includePrivileged?: boolean;
@@ -2570,7 +2571,7 @@ export type ReactiveRefreshQueryActionPlan =
       titleHistoryAlias?: string;
       titleReleaseBlocklistAlias?: string;
       externalSubtitlesAlias: string;
-      setupStatusAlias: string;
+      setupStatusAlias?: string;
     }
   | {
       key: string;
@@ -2630,7 +2631,9 @@ export function buildReactiveRefreshQuery(
           ? `titleSidePanelOverviewBlocklistAction${index}`
           : undefined;
         const externalSubtitlesAlias = `titleSidePanelOverviewExternalSubtitlesAction${index}`;
-        const setupStatusAlias = `titleSidePanelOverviewSetupStatusAction${index}`;
+        const setupStatusAlias = includePrivileged
+          ? `titleSidePanelOverviewSetupStatusAction${index}`
+          : undefined;
 
         variableDefinitions.push(`$${titleIdVariableName}: ID!`);
         if (titleReleaseBlocklistAlias) {
@@ -2656,9 +2659,11 @@ export function buildReactiveRefreshQuery(
         fields.push(
           `  ${externalSubtitlesAlias}: externalSubtitles(titleId: $${titleIdVariableName}) {\n${EXTERNAL_SUBTITLE_FIELDS}\n  }`,
         );
-        fields.push(
-          `  ${setupStatusAlias}: setupStatus {\n    hasDownloadClients\n  }`,
-        );
+        if (setupStatusAlias) {
+          fields.push(
+            `  ${setupStatusAlias}: setupStatus {\n    hasDownloadClients\n  }`,
+          );
+        }
         variables[titleIdVariableName] = action.titleId;
         if (titleReleaseBlocklistAlias) {
           variables[blocklistLimitVariableName] = action.blocklistLimit;
