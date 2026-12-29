@@ -14024,7 +14024,9 @@ const da: LocaleDictionary = {
   "lists.followed.heading": "Fulgte lister",
   "lists.followed.empty": "Der følges endnu ingen offentlige lister.",
   "lists.followed.emptyManager":
-    "Ingen offentlige lister endnu. Indsæt en liste-URL ovenfor, eller vælg en fra kataloget nedenfor.",
+    "Ingen offentlige lister endnu. Vælg en under “Gennemse lister” nedenfor, eller vælg “Brugerdefineret” der for at indsætte en liste-URL.",
+  "lists.followed.emptyPersonal":
+    "Ingen personlige lister endnu. Følg en fra dine konti nedenfor.",
   "lists.table.list": "Liste",
   "lists.table.coverage": "Dækning",
   "lists.table.mode": "Tilstand",

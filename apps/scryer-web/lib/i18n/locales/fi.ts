@@ -13991,7 +13991,9 @@ const fi: LocaleDictionary = {
   "lists.followed.heading": "Seuratut listat",
   "lists.followed.empty": "Julkisia listoja ei vielä seurata.",
   "lists.followed.emptyManager":
-    "Julkisia listoja ei vielä ole. Liitä listan URL yllä tai valitse lista alla olevasta luettelosta.",
+    "Julkisia listoja ei vielä ole. Valitse lista alta kohdasta ”Selaa listoja” tai valitse siellä ”Mukautettu” ja liitä listan URL.",
+  "lists.followed.emptyPersonal":
+    "Henkilökohtaisia listoja ei vielä ole. Ala seurata listaa alla olevista tileistäsi.",
   "lists.table.list": "Lista",
   "lists.table.coverage": "Kattavuus",
   "lists.table.mode": "Tila",

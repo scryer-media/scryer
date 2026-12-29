@@ -14083,7 +14083,9 @@ const sv: LocaleDictionary = {
   "lists.followed.heading": "Följda listor",
   "lists.followed.empty": "Inga offentliga listor följs än.",
   "lists.followed.emptyManager":
-    "Inga offentliga listor än. Klistra in en list-URL ovan eller välj en från katalogen nedan.",
+    "Inga offentliga listor än. Välj en under ”Bläddra bland listor” nedan, eller välj ”Anpassad” där för att klistra in en list-URL.",
+  "lists.followed.emptyPersonal":
+    "Inga personliga listor än. Följ en från dina konton nedan.",
   "lists.table.list": "Lista",
   "lists.table.coverage": "Täckning",
   "lists.table.mode": "Läge",

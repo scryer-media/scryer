@@ -10223,7 +10223,8 @@ const zh_HK: LocaleDictionary = {
   "lists.followed.heading": "已追蹤的清單",
   "lists.followed.empty": "尚未追蹤任何公開清單。",
   "lists.followed.emptyManager":
-    "尚無公開清單。請在上方貼上清單 URL，或從下方目錄中選擇。",
+    "尚無公開清單。請在下方的「瀏覽清單」中選擇，或在其中選擇「自訂」並貼上清單 URL。",
+  "lists.followed.emptyPersonal": "尚無個人清單。請從下方您的帳戶追蹤清單。",
   "lists.table.list": "清單",
   "lists.table.coverage": "涵蓋範圍",
   "lists.table.mode": "模式",

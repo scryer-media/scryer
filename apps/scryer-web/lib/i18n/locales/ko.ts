@@ -12780,7 +12780,9 @@ const ko: LocaleDictionary = {
   "lists.followed.heading": "팔로우 중인 목록",
   "lists.followed.empty": "아직 팔로우 중인 공개 목록이 없습니다.",
   "lists.followed.emptyManager":
-    "아직 공개 목록이 없습니다. 위에 URL을 붙여넣거나 아래 카탈로그에서 고르세요.",
+    "아직 공개 목록이 없습니다. 아래 '목록 둘러보기'에서 고르거나, 그곳에서 '사용자 지정'을 선택해 목록 URL을 붙여넣으세요.",
+  "lists.followed.emptyPersonal":
+    "아직 개인 목록이 없습니다. 아래의 내 계정에서 목록을 팔로우하세요.",
   "lists.table.list": "목록",
   "lists.table.coverage": "보유율",
   "lists.table.mode": "모드",

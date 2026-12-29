@@ -14151,7 +14151,9 @@ const pl: LocaleDictionary = {
   "lists.followed.heading": "Obserwowane listy",
   "lists.followed.empty": "Nie obserwujesz jeszcze żadnych publicznych list.",
   "lists.followed.emptyManager":
-    "Brak publicznych list. Wklej adres URL listy powyżej lub wybierz listę z katalogu poniżej.",
+    "Brak publicznych list. Wybierz listę poniżej w sekcji „Przeglądaj listy” lub wybierz tam „Niestandardowe”, aby wkleić adres URL listy.",
+  "lists.followed.emptyPersonal":
+    "Brak osobistych list. Zacznij obserwować listę ze swoich kont poniżej.",
   "lists.table.list": "Lista",
   "lists.table.coverage": "Pokrycie",
   "lists.table.mode": "Tryb",

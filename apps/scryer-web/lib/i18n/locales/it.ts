@@ -13275,7 +13275,9 @@ const it: LocaleDictionary = {
   "lists.followed.heading": "Liste seguite",
   "lists.followed.empty": "Nessuna lista pubblica seguita per ora.",
   "lists.followed.emptyManager":
-    "Ancora nessuna lista pubblica. Incolla un URL qui sopra o scegline una dal catalogo qui sotto.",
+    "Ancora nessuna lista pubblica. Scegline una qui sotto in «Sfoglia le liste» oppure scegli lì «Personalizzato» per incollare l'URL di una lista.",
+  "lists.followed.emptyPersonal":
+    "Ancora nessuna lista personale. Seguine una dai tuoi account qui sotto.",
   "lists.table.list": "Lista",
   "lists.table.coverage": "Copertura",
   "lists.table.mode": "Modalità",

@@ -11264,7 +11264,9 @@ const cs: LocaleDictionary = {
   "lists.followed.heading": "Sledované seznamy",
   "lists.followed.empty": "Zatím nejsou sledovány žádné veřejné seznamy.",
   "lists.followed.emptyManager":
-    "Zatím žádné veřejné seznamy. Vložte výše adresu URL seznamu nebo vyberte některý z katalogu níže.",
+    "Zatím žádné veřejné seznamy. Vyberte některý níže v části „Procházet seznamy“, nebo tam zvolte „Vlastní“ a vložte adresu URL seznamu.",
+  "lists.followed.emptyPersonal":
+    "Zatím žádné osobní seznamy. Začněte některý sledovat ze svých účtů níže.",
   "lists.table.list": "Seznam",
   "lists.table.coverage": "Pokrytí",
   "lists.table.mode": "Režim",

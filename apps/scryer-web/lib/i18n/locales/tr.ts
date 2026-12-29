@@ -13801,7 +13801,9 @@ const tr: LocaleDictionary = {
   "lists.followed.heading": "Takip edilen listeler",
   "lists.followed.empty": "Henüz takip edilen ortak liste yok.",
   "lists.followed.emptyManager":
-    "Henüz ortak liste yok. Yukarıya bir liste URL'si yapıştırın veya aşağıdaki katalogdan birini seçin.",
+    "Henüz ortak liste yok. Aşağıdaki “Listelere göz at” bölümünden birini seçin veya orada “Özel” seçeneğini seçip bir liste URL'si yapıştırın.",
+  "lists.followed.emptyPersonal":
+    "Henüz kişisel liste yok. Aşağıdaki hesaplarınızdan bir liste takip edin.",
   "lists.table.list": "Liste",
   "lists.table.coverage": "Kapsam",
   "lists.table.mode": "Mod",

@@ -6,6 +6,7 @@ import { LoadingMark } from "@/components/common/loading-mark";
 import { PageTabStrip } from "@/components/common/page-tab-strip";
 import { UnderlineFilterButton } from "@/components/common/underline-filter-button";
 import type { ListsSection } from "@/components/root/types";
+import { followedListsEmptyKey } from "@/lib/utils/followed-lists-empty";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useItemMenu } from "@/components/ui/item-menu";
@@ -379,9 +380,7 @@ export function ListsView(props: ListsViewProps) {
                     id="lists-empty"
                     className="text-[13px] text-[var(--scry-muted)]"
                   >
-                    {canManageLists
-                      ? t("lists.followed.emptyManager")
-                      : t("lists.followed.empty")}
+                    {t(followedListsEmptyKey(section, canManageLists))}
                   </p>
                 ) : (
                   <ListTable

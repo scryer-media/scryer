@@ -14313,7 +14313,9 @@ const ro: LocaleDictionary = {
   "lists.followed.heading": "Liste urmărite",
   "lists.followed.empty": "Încă nu se urmărește nicio listă publică.",
   "lists.followed.emptyManager":
-    "Încă nu există liste publice. Lipiți mai sus URL-ul unei liste sau alegeți una din catalogul de mai jos.",
+    "Încă nu există liste publice. Alegeți una mai jos, la „Răsfoiește liste”, sau alegeți acolo „Personalizat” pentru a lipi URL-ul unei liste.",
+  "lists.followed.emptyPersonal":
+    "Încă nu există liste personale. Urmăriți una din conturile dvs. de mai jos.",
   "lists.table.list": "Listă",
   "lists.table.coverage": "Acoperire",
   "lists.table.mode": "Mod",

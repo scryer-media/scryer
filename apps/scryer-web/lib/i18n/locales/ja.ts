@@ -13108,7 +13108,9 @@ const ja: LocaleDictionary = {
   "lists.followed.heading": "フォロー中のリスト",
   "lists.followed.empty": "フォロー中の公開リストはまだありません。",
   "lists.followed.emptyManager":
-    "公開リストはまだありません。上に URL を貼り付けるか、下のカタログから選んでください。",
+    "公開リストはまだありません。下の「リストを探す」から選ぶか、そこで「カスタム」を選んでリストの URL を貼り付けてください。",
+  "lists.followed.emptyPersonal":
+    "個人リストはまだありません。下の自分のアカウントからリストをフォローしてください。",
   "lists.table.list": "リスト",
   "lists.table.coverage": "カバー率",
   "lists.table.mode": "モード",

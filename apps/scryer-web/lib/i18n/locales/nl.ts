@@ -11975,7 +11975,9 @@ const nl: LocaleDictionary = {
   "lists.followed.heading": "Gevolgde lijsten",
   "lists.followed.empty": "Er worden nog geen openbare lijsten gevolgd.",
   "lists.followed.emptyManager":
-    "Nog geen openbare lijsten. Plak hierboven een URL of kies er een uit de catalogus hieronder.",
+    "Nog geen openbare lijsten. Kies er hieronder een bij ‘Lijsten bekijken’, of kies daar ‘Aangepast’ om de URL van een lijst te plakken.",
+  "lists.followed.emptyPersonal":
+    "Nog geen persoonlijke lijsten. Volg er een via je accounts hieronder.",
   "lists.table.list": "Lijst",
   "lists.table.coverage": "Dekking",
   "lists.table.mode": "Modus",

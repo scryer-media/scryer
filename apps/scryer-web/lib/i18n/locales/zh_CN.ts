@@ -11722,7 +11722,9 @@ const zh_CN: LocaleDictionary = {
   "lists.followed.heading": "已关注的列表",
   "lists.followed.empty": "尚未关注任何公开列表。",
   "lists.followed.emptyManager":
-    "还没有公开列表。在上方粘贴 URL，或从下方目录中选择。",
+    "还没有公开列表。请在下方的“浏览列表”中选择，或在其中选择“自订”并粘贴列表 URL。",
+  "lists.followed.emptyPersonal":
+    "还没有个人列表。请从下方你的账户中关注列表。",
   "lists.table.list": "列表",
   "lists.table.coverage": "覆盖率",
   "lists.table.mode": "模式",

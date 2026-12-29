@@ -14037,7 +14037,9 @@ const hu: LocaleDictionary = {
   "lists.followed.heading": "Követett listák",
   "lists.followed.empty": "Még nincs követett nyilvános lista.",
   "lists.followed.emptyManager":
-    "Még nincsenek nyilvános listák. Illesszen be fent egy lista-URL-t, vagy válasszon egyet az alábbi katalógusból.",
+    "Még nincsenek nyilvános listák. Válasszon egyet alább a „Listák böngészése” részben, vagy válassza ott az „Egyéni” lehetőséget egy lista-URL beillesztéséhez.",
+  "lists.followed.emptyPersonal":
+    "Még nincsenek személyes listák. Kövessen egyet az alábbi fiókjaiból.",
   "lists.table.list": "Lista",
   "lists.table.coverage": "Lefedettség",
   "lists.table.mode": "Mód",
