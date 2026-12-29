@@ -18946,6 +18946,8 @@ const pt_BR: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "Recuperar nomes de arquivos",
   "tvSetup.privacyDiscdbShort": "Consulta de título de Blu-ray",
   "tvApp.shareRemoveAsk": "Remover {{share}}?",
+  "validation.wholeNumberRange":
+    "Digite um número inteiro de {{min}} a {{max}}.",
 };
 
 export default pt_BR;

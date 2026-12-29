@@ -16811,6 +16811,7 @@ const zh_CN: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "恢复文件名",
   "tvSetup.privacyDiscdbShort": "蓝光标题查询",
   "tvApp.shareRemoveAsk": "要移除 {{share}} 吗？",
+  "validation.wholeNumberRange": "请输入 {{min}} 到 {{max}} 之间的整数。",
 };
 
 export default zh_CN;

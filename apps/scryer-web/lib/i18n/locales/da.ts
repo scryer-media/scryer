@@ -18716,6 +18716,7 @@ const da: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "Gendannelse af filnavne",
   "tvSetup.privacyDiscdbShort": "Opslag af Blu-ray-titel",
   "tvApp.shareRemoveAsk": "Fjern {{share}}?",
+  "validation.wholeNumberRange": "Indtast et heltal fra {{min}} til {{max}}.",
 };
 
 export default da;

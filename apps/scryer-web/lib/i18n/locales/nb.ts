@@ -18756,6 +18756,8 @@ const nb: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "Gjenoppretting av filnavn",
   "tvSetup.privacyDiscdbShort": "Oppslag av Blu-ray-tittel",
   "tvApp.shareRemoveAsk": "Fjerne {{share}}?",
+  "validation.wholeNumberRange":
+    "Skriv inn et heltall fra {{min}} til {{max}}.",
 };
 
 export default nb;

@@ -18837,6 +18837,8 @@ const nl: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "Bestandsnamen herstellen",
   "tvSetup.privacyDiscdbShort": "Blu-ray-titel opzoeken",
   "tvApp.shareRemoveAsk": "{{share}} verwijderen?",
+  "validation.wholeNumberRange":
+    "Voer een geheel getal in van {{min}} tot {{max}}.",
 };
 
 export default nl;

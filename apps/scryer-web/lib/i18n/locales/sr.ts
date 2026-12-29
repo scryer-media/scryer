@@ -18720,6 +18720,7 @@ const sr: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "Опоравак имена датотека",
   "tvSetup.privacyDiscdbShort": "Претрага Blu-ray наслова",
   "tvApp.shareRemoveAsk": "Уклонити {{share}}?",
+  "validation.wholeNumberRange": "Унесите цео број од {{min}} до {{max}}.",
 };
 
 export default sr;

@@ -18766,6 +18766,7 @@ const uk: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "Відновлення назв файлів",
   "tvSetup.privacyDiscdbShort": "Пошук тайтла на Blu-ray",
   "tvApp.shareRemoveAsk": "Вилучити {{share}}?",
+  "validation.wholeNumberRange": "Введіть ціле число від {{min}} до {{max}}.",
 };
 
 export default uk;

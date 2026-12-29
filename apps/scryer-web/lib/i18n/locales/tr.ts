@@ -18440,6 +18440,8 @@ const tr: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "Dosya adı kurtarma",
   "tvSetup.privacyDiscdbShort": "Blu-ray başlık sorgusu",
   "tvApp.shareRemoveAsk": "{{share}} kaldırılsın mı?",
+  "validation.wholeNumberRange":
+    "{{min}} ile {{max}} arasında bir tam sayı girin.",
 };
 
 export default tr;

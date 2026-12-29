@@ -19008,6 +19008,8 @@ const it: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "Recupero dei nomi dei file",
   "tvSetup.privacyDiscdbShort": "Ricerca del titolo Blu-ray",
   "tvApp.shareRemoveAsk": "Rimuovere {{share}}?",
+  "validation.wholeNumberRange":
+    "Inserisci un numero intero da {{min}} a {{max}}.",
 };
 
 export default it;

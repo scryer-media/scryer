@@ -18778,6 +18778,7 @@ const sv: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "Återställning av filnamn",
   "tvSetup.privacyDiscdbShort": "Uppslagning av Blu-ray-titel",
   "tvApp.shareRemoveAsk": "Ta bort {{share}}?",
+  "validation.wholeNumberRange": "Ange ett heltal från {{min}} till {{max}}.",
 };
 
 export default sv;

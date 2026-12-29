@@ -18911,6 +18911,7 @@ const ru: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "Восстановление имён файлов",
   "tvSetup.privacyDiscdbShort": "Поиск тайтла на Blu-ray",
   "tvApp.shareRemoveAsk": "Удалить {{share}}?",
+  "validation.wholeNumberRange": "Введите целое число от {{min}} до {{max}}.",
 };
 
 export default ru;

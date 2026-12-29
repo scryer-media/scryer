@@ -18690,6 +18690,7 @@ const fi: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "Tiedostonimien palautus",
   "tvSetup.privacyDiscdbShort": "Blu-ray-nimikkeen haku",
   "tvApp.shareRemoveAsk": "Poistetaanko {{share}}?",
+  "validation.wholeNumberRange": "Anna kokonaisluku väliltä {{min}}–{{max}}.",
 };
 
 export default fi;

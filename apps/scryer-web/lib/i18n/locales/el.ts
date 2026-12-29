@@ -19189,6 +19189,8 @@ const el: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "Ανάκτηση ονομάτων αρχείων",
   "tvSetup.privacyDiscdbShort": "Αναζήτηση τίτλου Blu-ray",
   "tvApp.shareRemoveAsk": "Κατάργηση του {{share}};",
+  "validation.wholeNumberRange":
+    "Εισαγάγετε ακέραιο αριθμό από {{min}} έως {{max}}.",
 };
 
 export default el;

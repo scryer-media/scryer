@@ -19094,6 +19094,8 @@ const ro: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "Recuperarea numelor de fișiere",
   "tvSetup.privacyDiscdbShort": "Căutarea titlului Blu-ray",
   "tvApp.shareRemoveAsk": "Eliminați {{share}}?",
+  "validation.wholeNumberRange":
+    "Introdu un număr întreg de la {{min}} la {{max}}.",
 };
 
 export default ro;

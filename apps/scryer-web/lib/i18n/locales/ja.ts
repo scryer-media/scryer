@@ -18771,6 +18771,8 @@ const ja: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "ファイル名の復元",
   "tvSetup.privacyDiscdbShort": "Blu-ray タイトルの照会",
   "tvApp.shareRemoveAsk": "{{share}} を削除しますか？",
+  "validation.wholeNumberRange":
+    "{{min}} から {{max}} までの整数を入力してください。",
 };
 
 export default ja;

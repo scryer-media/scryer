@@ -18512,6 +18512,7 @@ const cs: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "Obnova názvů souborů",
   "tvSetup.privacyDiscdbShort": "Vyhledání titulu na Blu-ray",
   "tvApp.shareRemoveAsk": "Odebrat {{share}}?",
+  "validation.wholeNumberRange": "Zadejte celé číslo od {{min}} do {{max}}.",
 };
 
 export default cs;

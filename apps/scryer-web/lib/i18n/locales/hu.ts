@@ -18789,6 +18789,8 @@ const hu: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "Fájlnevek visszaállítása",
   "tvSetup.privacyDiscdbShort": "Blu-ray-cím keresése",
   "tvApp.shareRemoveAsk": "Eltávolítja ezt: {{share}}?",
+  "validation.wholeNumberRange":
+    "Adjon meg egy egész számot {{min}} és {{max}} között.",
 };
 
 export default hu;

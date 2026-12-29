@@ -24,6 +24,7 @@ import {
   settingsAcquisitionWalkIntensityOptionId,
 } from "@/lib/utils/dom-ids";
 import { PANEL_TITLE_CLASS } from "@/lib/utils/panel-styles";
+import { isWholeNumberInRange } from "@/lib/utils/whole-number-range";
 
 const WALK_INTENSITIES: AcquisitionWalkIntensity[] = [
   "QUIET",
@@ -51,6 +52,9 @@ type Props = {
   onSave: (next: AcquisitionSettings) => Promise<boolean>;
 };
 
+/** The hours a torrent may stall, as the server accepts them. */
+const STALLED_TIMEOUT_HOURS = { min: 1, max: 720 };
+
 const HELP_CLASS = "text-xs leading-relaxed text-muted-foreground";
 
 function NumberField({
@@ -58,6 +62,7 @@ function NumberField({
   label,
   help,
   unit,
+  range,
   value,
   disabled,
   onChange,
@@ -66,10 +71,16 @@ function NumberField({
   label: string;
   help: string;
   unit?: string;
+  /** The accepted numbers; one outside them is refused under the field. */
+  range?: { min: number; max: number };
   value: number;
   disabled: boolean;
   onChange: (value: number) => void;
 }) {
+  const t = useTranslate();
+  const invalid =
+    range !== undefined &&
+    !isWholeNumberInRange(String(value), range.min, range.max);
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
@@ -79,6 +90,8 @@ function NumberField({
           {...integerInputProps}
           value={Number.isFinite(value) ? value : 0}
           disabled={disabled}
+          aria-invalid={invalid || undefined}
+          aria-describedby={invalid ? `${id}-error` : undefined}
           onChange={(event) => {
             const digits = sanitizeDigits(event.target.value);
             onChange(digits === "" ? 0 : Number(digits));
@@ -92,6 +105,15 @@ function NumberField({
         ) : null}
       </div>
       <p className={HELP_CLASS}>{help}</p>
+      {invalid ? (
+        <p
+          id={`${id}-error`}
+          role="alert"
+          className="text-xs leading-relaxed text-[var(--scry-danger-text)]"
+        >
+          {t("validation.wholeNumberRange", range)}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -251,6 +273,7 @@ export function SettingsAcquisitionSection({
           label={t("settings.stalledTorrentTimeout")}
           help={t("settings.stalledTorrentTimeoutHelp")}
           unit={t("unit.hours")}
+          range={STALLED_TIMEOUT_HOURS}
           value={draft.stalledTorrentTimeoutHours}
           disabled={disabled}
           onChange={(stalledTorrentTimeoutHours) =>
@@ -262,7 +285,14 @@ export function SettingsAcquisitionSection({
       <div>
         <Button
           id="settings-acquisition-save"
-          disabled={disabled}
+          disabled={
+            disabled ||
+            !isWholeNumberInRange(
+              String(draft.stalledTorrentTimeoutHours),
+              STALLED_TIMEOUT_HOURS.min,
+              STALLED_TIMEOUT_HOURS.max,
+            )
+          }
           onClick={() => void save()}
         >
           {saving ? <LoadingMark className="mr-1 h-4 w-4" /> : null}

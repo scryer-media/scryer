@@ -18293,6 +18293,8 @@ const ko: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "파일 이름 복구",
   "tvSetup.privacyDiscdbShort": "블루레이 타이틀 조회",
   "tvApp.shareRemoveAsk": "{{share}}을(를) 제거할까요?",
+  "validation.wholeNumberRange":
+    "{{min}}에서 {{max}} 사이의 정수를 입력하세요.",
 };
 
 export default ko;
