@@ -38,7 +38,15 @@ import {
 } from "@/lib/graphql/transcoding";
 import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
-import { transcodeErrorMessage } from "@/lib/utils/transcode-error-message";
+import {
+  transcodeErrorMessage,
+  transcodeWorkerHealthMessage,
+} from "@/lib/utils/transcode-error-message";
+import {
+  TRANSCODE_WORKER_PROBING,
+  workerCapabilitiesStanding,
+  type WorkerCapabilitiesStanding,
+} from "@/lib/utils/transcode-worker-state";
 
 type WorkerCapabilitiesResult = {
   transcodeWorkerCapabilities?: TranscodeWorkerCapabilities | null;
@@ -190,7 +198,7 @@ function CodecList({
 
 /**
  * What one worker's ffmpeg and hardware reported at its last check-in, read
- * only when the dialog opens.
+ * only when the dialog opens, or once its first tests end while it is open.
  */
 export function TranscodeWorkerCapabilitiesDialog({
   worker,
@@ -207,6 +215,7 @@ export function TranscodeWorkerCapabilitiesDialog({
       query={transcodeWorkerCapabilitiesQuery}
       variableName="workerId"
       id={worker.id}
+      standing={workerCapabilitiesStanding(worker)}
       pick={pickWorkerCapabilities}
       onClose={onClose}
     />
@@ -219,6 +228,7 @@ function TranscodeCapabilitiesDialog<Result>({
   query,
   variableName,
   id,
+  standing,
   pick,
   onClose,
 }: {
@@ -227,6 +237,7 @@ function TranscodeCapabilitiesDialog<Result>({
   query: string;
   variableName: string;
   id: string;
+  standing: WorkerCapabilitiesStanding;
   pick: (data: Result | undefined) => TranscodeWorkerCapabilities | null;
   onClose: () => void;
 }) {
@@ -237,7 +248,9 @@ function TranscodeCapabilitiesDialog<Result>({
   const [capabilities, setCapabilities] =
     useState<TranscodeWorkerCapabilities | null>(null);
 
+  const reported = standing === "REPORTED";
   useEffect(() => {
+    if (!reported) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -264,7 +277,7 @@ function TranscodeCapabilitiesDialog<Result>({
     return () => {
       cancelled = true;
     };
-  }, [client, id, pick, query, setGlobalStatus, t, variableName]);
+  }, [client, id, pick, query, reported, setGlobalStatus, t, variableName]);
 
   const family = (value: TranscodeWorkerHardwareFamily) =>
     FAMILY_NAMES[value] ?? t("label.unknown");
@@ -278,7 +291,20 @@ function TranscodeCapabilitiesDialog<Result>({
     values.length > 0 ? values.join(", ") : null;
 
   const body = (() => {
-    if (loading) {
+    if (standing === "CHECKING") {
+      return (
+        <div
+          id="settings-transcoding-capabilities-checking"
+          data-code={TRANSCODE_WORKER_PROBING}
+          role="status"
+          className="flex items-start gap-2 text-sm text-muted-foreground"
+        >
+          <LoadingMark className="mt-0.5 h-4 w-4 shrink-0" />
+          {transcodeWorkerHealthMessage(TRANSCODE_WORKER_PROBING, t)}
+        </div>
+      );
+    }
+    if (reported && loading) {
       return (
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <LoadingMark className="h-4 w-4" />
@@ -286,7 +312,7 @@ function TranscodeCapabilitiesDialog<Result>({
         </div>
       );
     }
-    if (!capabilities) {
+    if (!reported || !capabilities) {
       return (
         <p
           id="settings-transcoding-capabilities-none"

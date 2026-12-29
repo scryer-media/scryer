@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { TranscodeWorkerCheckIn } from "@/lib/graphql/transcoding";
 import {
+  workerCapabilitiesStanding,
   workerIsPaused,
   workerIsProbing,
   workerReportedProblems,
@@ -39,6 +40,24 @@ test("a worker still testing is starting up, with no problem of its own", () => 
   const worker = { checkIn: checkIn(["WORKER_PROBING"]), problems: [] };
   assert.equal(workerIsProbing(worker), true);
   assert.deepEqual(workerReportedProblems(worker), []);
+});
+
+test("a worker still testing has not reported its capabilities", () => {
+  const probing = checkIn(["WORKER_PROBING"]);
+  assert.equal(
+    workerCapabilitiesStanding({ connected: true, checkIn: probing }),
+    "CHECKING",
+  );
+  assert.equal(
+    workerCapabilitiesStanding({ connected: false, checkIn: probing }),
+    "NOT_REPORTED",
+  );
+  for (const connected of [true, false]) {
+    assert.equal(
+      workerCapabilitiesStanding({ connected, checkIn: checkIn([]) }),
+      "REPORTED",
+    );
+  }
 });
 
 test("a problem reported while testing is still a problem", () => {

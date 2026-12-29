@@ -22,6 +22,22 @@ export function workerIsProbing({ checkIn }: Reported): boolean {
   return checkIn?.healthProblems.includes(TRANSCODE_WORKER_PROBING) ?? false;
 }
 
+/** What can be said of a worker's ffmpeg and hardware. */
+export type WorkerCapabilitiesStanding =
+  "REPORTED" | "CHECKING" | "NOT_REPORTED";
+
+/**
+ * Whether the worker has reported its ffmpeg and hardware. While its first
+ * tests run the lists it sends are empty, which says nothing of what it has;
+ * one that disconnected during them reported nothing.
+ */
+export function workerCapabilitiesStanding(
+  worker: Reported & Pick<TranscodeWorker, "connected">,
+): WorkerCapabilitiesStanding {
+  if (!workerIsProbing(worker)) return "REPORTED";
+  return worker.connected ? "CHECKING" : "NOT_REPORTED";
+}
+
 /** Whether the worker is paused on its machine. */
 export function workerIsPaused({ checkIn }: Reported): boolean {
   return checkIn?.healthProblems.includes(TRANSCODE_WORKER_PAUSED) ?? false;
