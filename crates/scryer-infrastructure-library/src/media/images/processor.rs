@@ -5,6 +5,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::normalize_title_image_source_url;
 use super::{MAX_SOURCE_BYTES, encode_policy, pixels};
+use crate::media::images::raster::codec::avif::pool_threads;
+use crate::media::images::raster::jpeg::ProgressiveRows;
+use crate::media::images::raster::limits::MAX_SOURCE_PIXELS;
 use async_trait::async_trait;
 use reqwest::header::{CONTENT_LENGTH, CONTENT_TYPE, ETAG, LAST_MODIFIED};
 use scryer_application::host_tier::host_tier;
@@ -12,9 +15,6 @@ use scryer_application::{
     AppError, AppResult, TitleImageKind, TitleImageProcessor, TitleImageSourceResult,
     TitleImageVariantSpec,
 };
-use scryer_image_processing::codec::avif::pool_threads;
-use scryer_image_processing::jpeg::ProgressiveRows;
-use scryer_image_processing::limits::MAX_SOURCE_PIXELS;
 use scryer_outbound_http::{
     OutboundHttpClient, OutboundHttpError, RateLimitRegistry, RequestPolicy,
     no_redirect_reqwest_client,
@@ -476,10 +476,10 @@ mod tests {
     use crate::media::images::encode_policy::{
         BACKGROUND_AVIF_QUALITY, BACKGROUND_AVIF_SPEED, POSTER_AVIF_QUALITY, POSTER_AVIF_SPEED,
     };
+    use crate::media::images::raster::Rgba8;
+    use crate::media::images::raster::artwork::encode_avif;
     use crate::media::images::synthesize_local_title_image_url;
     use image::{DynamicImage, ImageFormat, RgbaImage};
-    use scryer_image_processing::Rgba8;
-    use scryer_image_processing::artwork::encode_avif;
     use std::borrow::Cow;
     use std::collections::HashMap;
     use std::io::Cursor;

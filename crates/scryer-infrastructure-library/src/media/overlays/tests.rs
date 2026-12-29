@@ -19,7 +19,7 @@ use super::render::{
     pixel_identity,
 };
 use super::*;
-use scryer_image_processing::{Rgba8, artwork};
+use crate::media::images::raster::{Rgba8, artwork};
 
 /// `image`'s pixels as the image crate holds them.
 fn rgba8(image: &image::RgbaImage) -> Rgba8 {
@@ -548,7 +548,7 @@ fn rendering_a_poster_measures_its_peak_memory() {
             rgba8(&pixels).view(),
             crate::media::images::encode_policy::POSTER_AVIF_SPEED,
             crate::media::images::encode_policy::POSTER_AVIF_QUALITY,
-            scryer_image_processing::codec::avif::pool_threads(),
+            crate::media::images::raster::codec::avif::pool_threads(),
         )
     })
     .expect("encode");
@@ -584,8 +584,9 @@ fn masters_are_avif_within_the_bounds_and_never_enlarged() {
         let master = encode_master(&poster(ImageFormat::Png, width, height)).expect("master");
         assert_eq!(image::guess_format(&master).unwrap(), ImageFormat::Avif);
         assert!(!has_marker(&master), "a master never carries a marker");
-        let picture = scryer_image_processing::codec::avif_decode::read_avif(&master, u64::MAX)
-            .expect("decode master");
+        let picture =
+            crate::media::images::raster::codec::avif_decode::read_avif(&master, u64::MAX)
+                .expect("decode master");
         assert_eq!(
             (picture.width(), picture.height()),
             expected,
@@ -2164,7 +2165,7 @@ fn measure_a_full_poster_render() {
             image.view(),
             POSTER_AVIF_SPEED,
             POSTER_AVIF_QUALITY,
-            scryer_image_processing::codec::avif::pool_threads(),
+            crate::media::images::raster::codec::avif::pool_threads(),
         )
     };
     const RUNS: usize = 5;

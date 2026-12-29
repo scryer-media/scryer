@@ -1,6 +1,5 @@
 //! EXIF orientation applied to decoded pixels.
 
-#[cfg(feature = "codecs")]
 use super::ImageResult;
 use super::Rgba8;
 
@@ -129,7 +128,6 @@ pub fn for_each_upright_row<E>(
 /// stored row first, so those are held as they come, without an upright copy;
 /// `start` is called after that decode, so what it makes is never beside the
 /// decoder.
-#[cfg(feature = "codecs")]
 pub(crate) fn feed_upright_rows<T>(
     stored: (u32, u32),
     bytes: usize,

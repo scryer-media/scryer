@@ -1,5 +1,5 @@
 use super::*;
-use crate::codec::avif_decode::{AlphaOutput, DecodeLimits, read_avif};
+use crate::media::images::raster::codec::avif_decode::{AlphaOutput, DecodeLimits, read_avif};
 
 /// The items of an encoded file.
 const COLOR_ID: u16 = 1;

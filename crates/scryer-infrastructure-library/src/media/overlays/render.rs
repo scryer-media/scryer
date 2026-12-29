@@ -30,10 +30,10 @@ use crate::media::images::encode_policy::{
     TEMPLATE_PREVIEW_WEBP_QUALITY, poster_avif,
 };
 use crate::media::images::pixels::{self, artwork_error, load_premultiplied};
+use crate::media::images::raster::codec::webp;
+use crate::media::images::raster::png::encode_png_with;
+use crate::media::images::raster::{Rgba8, Rgba8View, alpha, artwork};
 use crate::media::images::sniff::{ImageFormat, sniff};
-use scryer_image_processing::codec::webp;
-use scryer_image_processing::png::encode_png_with;
-use scryer_image_processing::{Rgba8, Rgba8View, alpha, artwork};
 
 /// Inter Bold, SIL Open Font License 1.1: `assets/overlays/Inter-OFL.txt`.
 static EMBEDDED_FONT: &[u8] = include_bytes!("../../../assets/overlays/Inter-Bold.ttf");
@@ -1120,9 +1120,9 @@ mod stage_measure {
     //! read in place as the source; without it a seeded-noise poster is used.
 
     use super::*;
-    use scryer_image_processing::codec::avif_decode::{AlphaOutput, read_avif};
-    use scryer_image_processing::png::PngCompression;
-    const PIXEL_LIMIT: u64 = scryer_image_processing::limits::MAX_SOURCE_PIXELS;
+    use crate::media::images::raster::codec::avif_decode::{AlphaOutput, read_avif};
+    use crate::media::images::raster::png::PngCompression;
+    const PIXEL_LIMIT: u64 = crate::media::images::raster::limits::MAX_SOURCE_PIXELS;
 
     const RUNS: usize = 15;
 

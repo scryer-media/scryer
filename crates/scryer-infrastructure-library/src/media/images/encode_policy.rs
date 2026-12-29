@@ -2,10 +2,10 @@
 //! image is for. AVIF speeds are avif-turbo's (lower is slower and smaller);
 //! qualities run to 100.
 
+use crate::media::images::raster::codec::webp::WebpChroma;
+use crate::media::images::raster::png::PngCompression;
 use scryer_application::TitleImageKind;
 use scryer_application::host_tier::HostTier;
-use scryer_image_processing::codec::webp::WebpChroma;
-use scryer_image_processing::png::PngCompression;
 
 /// Title posters, their width copies and the overlay copies the UI serves
 /// and media servers receive. Their size matters, so they take the slower,

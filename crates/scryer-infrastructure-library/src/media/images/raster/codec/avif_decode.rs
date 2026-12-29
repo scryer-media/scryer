@@ -6,8 +6,10 @@ use avif_turbo::{DecodeError, Transform};
 
 use image_resize_turbo::{OpaqueResize, PixelLayout, ResizeOptions, RowSink, TranslucentResize};
 
-use crate::limits::resize_memory;
-use crate::{ImageError, ImageResult, Rgba8, decode_failed, orient, pictures};
+use crate::media::images::raster::limits::resize_memory;
+use crate::media::images::raster::{
+    ImageError, ImageResult, Rgba8, decode_failed, orient, pictures,
+};
 
 /// How alpha lands in the output: straight, as `image` and the encoders
 /// expect, or multiplied into the colour, as tiny-skia's canvas holds it.
@@ -110,7 +112,7 @@ impl AvifStill<'_> {
 
 /// `still` turned upright for EXIF `orientation` and resized to each of
 /// `sizes`: the same pixels as [`AvifStill::to_rgba`] turned upright, through
-/// [`resize_many`](crate::artwork::resize_many).
+/// [`resize_many`](crate::media::images::raster::artwork::resize_many).
 ///
 /// The rows go from the decoder straight into the resize, and no whole source
 /// exists. Orientations 3 to 8 need the last stored row first, so for those

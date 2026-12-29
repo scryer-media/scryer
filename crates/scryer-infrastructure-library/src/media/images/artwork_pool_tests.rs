@@ -8,8 +8,8 @@ use scryer_application::TitleImageProcessor;
 use super::encode_policy::{POSTER_AVIF_QUALITY, POSTER_AVIF_SPEED};
 use super::pixels;
 use super::processor::HttpTitleImageProcessor;
+use crate::media::images::raster::Rgba8;
 use crate::media::overlays::encode_master;
-use scryer_image_processing::Rgba8;
 
 /// `image` as artwork AVIF, the encode title images and overlay renders call.
 fn encode_artwork_avif(image: &image::RgbaImage) -> scryer_application::AppResult<Vec<u8>> {

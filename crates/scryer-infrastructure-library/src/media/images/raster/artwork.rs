@@ -4,11 +4,9 @@
 use image_resize_turbo::{OpaqueResize, PixelLayout, ResizeOptions, TranslucentResize};
 
 use super::{ImageError, ImageResult, Rgba8, Rgba8View, limits, pictures};
-#[cfg(feature = "codecs")]
-use crate::codec::avif as avif_encoder;
+use crate::media::images::raster::codec::avif as avif_encoder;
 
 /// The EXIF orientation of `bytes`, when the container carries one.
-#[cfg(feature = "codecs")]
 pub fn read_exif_orientation(bytes: &[u8]) -> Option<u16> {
     let mut cursor = std::io::Cursor::new(bytes);
     let reader = exif::Reader::new().read_from_container(&mut cursor).ok()?;
@@ -31,7 +29,6 @@ pub fn scaled_height(source_width: u32, source_height: u32, target_width: u32) -
 
 /// AVIF on an artwork worker, on up to `threads` threads of its pool, which
 /// the bytes do not depend on; a strided view is packed first.
-#[cfg(feature = "codecs")]
 pub fn encode_avif(
     picture: Rgba8View<'_>,
     speed: u8,
@@ -58,7 +55,6 @@ pub fn encode_avif(
 
 /// [`encode_avif`] of a picture the caller gives up: its pixels are freed
 /// before the encode runs, once the encoder has read them. Same bytes.
-#[cfg(feature = "codecs")]
 pub fn encode_avif_owned(
     picture: Rgba8,
     speed: u8,
